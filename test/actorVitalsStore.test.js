@@ -1052,3 +1052,151 @@ test("V0: una riga per ogni token agganciato comparso, con l'esito del ripristin
     [{ nome: "Karmakar", pfAllArrivo: "20/36", esito: "già ripristinato" }],
   ]);
 });
+
+// Lots V2, N4 and V4 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md: a store whose room read can be held, whose item writes
+// can fail or be crossed by another writer, and whose timers the test runs.
+function waitingHarness(actors, { items = [], failUpdates = 0, crossOnce = null } = {}) {
+  const META = "com.thebigpicture.initiative/meta";
+  let metadata = { [ACTOR_VITALS_ROOM_KEY]: { schemaVersion: 1, actors: structuredClone(actors) } };
+  const scene = { items: structuredClone(items) };
+  let handler = null;
+  let release = null;
+  let gate = null;
+  let failures = failUpdates;
+  let cross = crossOnce;
+  const timers = [];
+  const store = createActorVitalsStore({
+    api: {
+      getMetadata: async () => {
+        if (gate) await gate;
+        return structuredClone(metadata);
+      },
+      setMetadata: async (update) => { metadata = { ...metadata, ...structuredClone(update) }; },
+    },
+    itemsApi: {
+      getItems: async () => structuredClone(scene.items),
+      updateItems: async (ids, updater) => {
+        if (failures > 0) { failures -= 1; throw new Error("owlbear-refused"); }
+        if (cross) { cross(scene.items); cross = null; }
+        const drafts = structuredClone(scene.items.filter((item) => ids.includes(item.id)));
+        updater(drafts);
+        scene.items = scene.items.map((item) => drafts.find((draft) => draft.id === item.id) || item);
+      },
+    },
+    storage: new Storage(),
+    now: () => 5000,
+    getSceneEpoch: () => 1,
+    isSceneEpochCurrent: alwaysCurrent,
+    subscribeItems: (listener) => { handler = listener; return () => {}; },
+    subscribeEpoch: () => () => {},
+    logger: null,
+    setTimer: (fn) => { timers.push(fn); },
+  });
+  const token = (id, actorProfileId, hp, hpMax) => ({
+    id, layer: "CHARACTER", metadata: { [META]: { actorProfileId, attitude: "pc", hp, hpMax } },
+  });
+  return {
+    store, scene, token, timers,
+    hold: () => { gate = new Promise((resolve) => { release = resolve; }); },
+    release: () => { gate = null; release?.(); },
+    deliver: (event) => handler(event),
+    addedEvent: (added) => ({
+      sceneEpoch: 1,
+      flags: { added: true },
+      items: structuredClone(added),
+      removedItems: [],
+      allItems: structuredClone(scene.items),
+      changedRecords: added.map((item) => ({ before: null, after: { id: item.id, item: structuredClone(item) } })),
+    }),
+    changedEvent: (id) => {
+      const item = scene.items.find((entry) => entry.id === id);
+      return {
+        sceneEpoch: 1,
+        flags: {},
+        items: structuredClone([item]),
+        removedItems: [],
+        allItems: structuredClone(scene.items),
+        changedRecords: [{ before: { id, item: structuredClone(item) }, after: { id, item: structuredClone(item) } }],
+      };
+    },
+    runTimer: async (until) => {
+      timers.shift()();
+      for (let turn = 0; turn < 100 && !until(); turn += 1) await new Promise((resolve) => setImmediate(resolve));
+    },
+    hpOf: (id) => {
+      const meta = scene.items.find((item) => item.id === id)?.metadata?.[META] || {};
+      return `${meta.hp}/${meta.hpMax}`;
+    },
+    room: () => metadata[ACTOR_VITALS_ROOM_KEY]?.actors || {},
+  };
+}
+
+test("V2: un token trascinato mentre la scena fa il primo ripristino lo prende appena finisce, e i PF dell'asset non battono il registro", async () => {
+  const h = waitingHarness({ "actor-b": { hp: 11, hpMax: 40, updatedAt: 1000, revision: 1 } });
+  h.hold();
+  const started = h.store.start({ authority: "GM" });
+  const b = h.token("b", "actor-b", 40, 40);
+  h.scene.items.push(b);
+  await new Promise((resolve) => setImmediate(resolve));
+  await h.deliver(h.addedEvent([b]));
+  assert.equal(h.hpOf("b"), "40/40");
+  assert.equal(h.room()["actor-b"].hp, 11, "the asset's hit points are not saved while it waits");
+  h.release();
+  await started;
+  assert.equal(h.hpOf("b"), "11/40");
+  assert.equal(h.room()["actor-b"].hp, 11);
+});
+
+test("V2: un primo ripristino della scena fallito si riprova una volta", async () => {
+  const h = waitingHarness({ "actor-a": { hp: 20, hpMax: 36, updatedAt: 1000, revision: 1 } }, {
+    failUpdates: 1,
+  });
+  h.scene.items.push(h.token("a", "actor-a", 35, 36));
+  await assert.rejects(h.store.start({ authority: "GM" }));
+  assert.equal(h.hpOf("a"), "35/36");
+  assert.equal(h.timers.length, 1);
+  await h.runTimer(() => h.hpOf("a") === "20/36");
+  assert.equal(h.hpOf("a"), "20/36");
+  // The scene is restored now: a token dropped later takes its hit points at once.
+  const b = h.token("b", "actor-a", 0, 0);
+  h.scene.items.push(b);
+  await h.deliver(h.addedEvent([b]));
+  assert.equal(h.hpOf("b"), "20/36");
+});
+
+test("N4: un token appena comparso cambiato tra piano e scrittura non salva i suoi PF e si ripristina di nuovo", async () => {
+  const h = waitingHarness({ "actor-b": { hp: 11, hpMax: 40, updatedAt: 1000, revision: 1 } }, {
+    // The memory by name writes its old hit points just before the store's write.
+    crossOnce: (items) => {
+      const meta = items.find((item) => item.id === "b").metadata["com.thebigpicture.initiative/meta"];
+      meta.hp = 35;
+      meta.hpMax = 36;
+    },
+  });
+  await h.store.start({ authority: "GM" });
+  const b = h.token("b", "actor-b", 0, 0);
+  h.scene.items.push(b);
+  await h.deliver(h.addedEvent([b]));
+  assert.equal(h.hpOf("b"), "35/36");
+  assert.equal(h.room()["actor-b"].hp, 11, "the crossing write is not saved as the newest");
+  // Its change event comes while it waits: still not saved.
+  await h.deliver(h.changedEvent("b"));
+  assert.equal(h.room()["actor-b"].hp, 11);
+  assert.equal(h.timers.length, 1);
+  await h.runTimer(() => h.hpOf("b") === "11/40");
+  assert.equal(h.hpOf("b"), "11/40");
+  assert.equal(h.room()["actor-b"].hp, 11);
+  // Restored: from now on its changes are saved as ever.
+  h.scene.items.find((item) => item.id === "b").metadata["com.thebigpicture.initiative/meta"].hp = 7;
+  await h.deliver(h.changedEvent("b"));
+  assert.equal(h.room()["actor-b"].hp, 7);
+});
+
+test("V4: i PF salvati come seme hanno la data più vecchia possibile", async () => {
+  const h = waitingHarness({});
+  await h.store.start({ authority: "GM" });
+  await h.store.saveCanonicalHP("actor-x", 35, 36, { force: true, seed: true });
+  assert.deepEqual([h.room()["actor-x"].hp, h.room()["actor-x"].updatedAt], [35, 1]);
+  await h.store.saveCanonicalHP("actor-y", 20, 36, { force: true });
+  assert.equal(h.room()["actor-y"].updatedAt, 5000);
+});

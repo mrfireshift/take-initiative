@@ -239,6 +239,9 @@ export function createActorVitalsStore({
   subscribeItems = null,
   subscribeEpoch = null,
   logger = console,
+  setTimer = setTimeout,
+  retryDelayMs = 300,
+  sceneRetryDelayMs = 1000,
   // After a restore, the automatic Privo di sensi follows the restored hit points (null: nothing, as in most tests).
   reconcileZeroHP = null,
   // Trasformazioni, decision G41: a token still in a form whose creature was hurt or healed elsewhere: the form ends and
@@ -267,6 +270,10 @@ export function createActorVitalsStore({
   let lastReconciledEpoch = null;
   let hydratedEpoch = null;
   let hydratedItems = new Map();
+  // Lots V2 and N4 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md: the tokens that appeared or got linked whose restore is
+  // still waiting (the scene's first restore not done yet, or a restore tried again): they do not save their hit points
+  // in the registry until then. The tokens restored with the scene save as ever.
+  const awaitingRestore = new Set();
 
   const canWrite = () => runtimeAuthority === ACTOR_VITALS_AUTHORITIES.GM;
 
@@ -382,6 +389,9 @@ export function createActorVitalsStore({
     sceneEpoch = getSceneEpoch(),
     sourceRevision = null,
     force = false,
+    // Lot V4 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md (C7): hit points that are only a fallback (the legacy memory by
+    // name at start-up) are dated the oldest possible, as the other seeds, so an import or the server beat them.
+    seed = false,
   } = {}) {
     const id = normalizeActorProfileId(actorProfileId);
     const nextHP = normalizeHP(hp);
@@ -407,7 +417,7 @@ export function createActorVitalsStore({
         && Number(current.hpMax) === nextHPMax) {
         return previous;
       }
-      const next = upsertActorVitalsRecord(previous, id, nextHP, nextHPMax, { now });
+      const next = upsertActorVitalsRecord(previous, id, nextHP, nextHPMax, { now: seed ? () => 0 : now });
       return next;
     }, { sceneEpoch, reason: "canonical-hp" });
   }
@@ -447,7 +457,7 @@ export function createActorVitalsStore({
   ) {
     // appeared (lot S1 of docs/STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md): these tokens appeared in the scene or got linked;
     // only the play state's restore reads it, to give them the character's faction.
-    const { itemIds = null, baseline = itemIds === null, appeared = false } = options || {};
+    const { itemIds = null, baseline = itemIds === null, appeared = false, attempt = 0 } = options || {};
     // Lot A5: the play state of the tokens of this round, once their hit points are restored.
     const restoreStateOf = async (sceneItems, requestedItemIds) => {
       if (typeof restoreState !== "function" || stopped || !isSceneEpochCurrent(sceneEpoch)) return;
@@ -572,6 +582,7 @@ export function createActorVitalsStore({
           const actorProfileId = actorProfileIdFromItem(item);
           if (actorProfileId && requestedItemIds.has(itemId(item))) {
             hydratedItems.set(itemId(item), actorProfileId);
+            awaitingRestore.delete(itemId(item));
           }
         }
         if (baseline) hydratedEpoch = sceneEpoch;
@@ -645,18 +656,39 @@ export function createActorVitalsStore({
           logger?.warn?.("[actorVitals] zero HP conditions:", error?.message || error);
         });
       }
+      // Lot N4 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md (I3): a token that just appeared or got linked and changed
+      // between the plan and the write (another writer at its arrival, such as the memory by name) does not save its
+      // hit points as the newest: its restore is tried again once, a moment later. The second time, as ever.
+      const retryActors = new Set(appeared && attempt === 0 ? changedCanonicalByActor.keys() : []);
+      const retryIds = new Set(sceneItems
+        .filter((item) => requestedItemIds.has(itemId(item)) && retryActors.has(actorProfileIdFromItem(item)))
+        .map((item) => itemId(item)));
       for (const [actorProfileId, hp] of changedCanonicalByActor) {
+        if (retryActors.has(actorProfileId)) continue;
         await saveCanonicalHP(actorProfileId, hp.hp, hp.hpMax, { sceneEpoch });
       }
       for (const item of sceneItems) {
         const actorProfileId = actorProfileIdFromItem(item);
         if (actorProfileId && requestedItemIds.has(itemId(item))) {
+          if (retryIds.has(itemId(item))) {
+            hydratedItems.delete(itemId(item));
+            awaitingRestore.add(itemId(item));
+            continue;
+          }
           hydratedItems.set(itemId(item), actorProfileId);
+          awaitingRestore.delete(itemId(item));
         }
       }
       if (baseline) hydratedEpoch = sceneEpoch;
       lastReconciledEpoch = sceneEpoch;
-      await restoreStateOf(sceneItems, requestedItemIds);
+      await restoreStateOf(sceneItems, new Set([...requestedItemIds].filter((id) => !retryIds.has(id))));
+      if (retryIds.size) {
+        setTimer(() => {
+          if (stopped || !isSceneEpochCurrent(sceneEpoch)) return;
+          void restoreAwaiting(sceneEpoch, { ids: retryIds, attempt: attempt + 1 })
+            .catch((error) => logger?.warn?.("[actorVitals] restore again:", error?.message || error));
+        }, retryDelayMs);
+      }
       return nextRegistry;
     };
     const result = reconcileQueue.then(run, run);
@@ -668,7 +700,33 @@ export function createActorVitalsStore({
     if (!canWrite() || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
     const items = await itemsApi.getItems();
     if (!isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
-    return reconcileSceneItems(items, sceneEpoch, { baseline: true });
+    const result = await reconcileSceneItems(items, sceneEpoch, { baseline: true });
+    // Lot V2 (C2): the tokens that appeared while the scene's first restore ran get theirs now.
+    await restoreAwaiting(sceneEpoch);
+    return result;
+  }
+
+  // Lots V2 and N4: the waiting tokens (ids: only these) still in the scene with an identity are restored as tokens
+  // that appeared.
+  async function restoreAwaiting(sceneEpoch = getSceneEpoch(), { ids = null, attempt = 0 } = {}) {
+    if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch) || !awaitingRestore.size) return latestRegistry;
+    const items = await itemsApi.getItems();
+    if (stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
+    const itemIds = new Set(items
+      .filter((item) => awaitingRestore.has(itemId(item)) && (!ids || ids.has(itemId(item))) && actorProfileIdFromItem(item))
+      .map((item) => itemId(item)));
+    if (!itemIds.size) return latestRegistry;
+    return reconcileSceneItems(items, sceneEpoch, { itemIds, baseline: false, appeared: true, attempt });
+  }
+
+  // Lot V2 (C3): a scene's first restore that failed leaves a line in the log and is tried again once.
+  function reconcileCurrentSceneFailed(sceneEpoch, error, attempt = 0) {
+    logger?.warn?.("[actorVitals] scene restore:", error?.message || error);
+    if (attempt > 0) return;
+    setTimer(() => {
+      if (stopped || !isSceneEpochCurrent(sceneEpoch)) return;
+      void reconcileCurrentScene(sceneEpoch).catch((again) => reconcileCurrentSceneFailed(sceneEpoch, again, attempt + 1));
+    }, sceneRetryDelayMs);
   }
 
   // Lot A4: hit points of these actors arrived from the archive server. Their tokens in the scene take them by the
@@ -718,23 +776,26 @@ export function createActorVitalsStore({
       && actorProfileIdFromItem(candidates.find((item) => itemId(item) === id))).map(([id]) => id);
     const alreadyRestored = new Set(appearedIds.filter((id) => hydratedItems.get(id)
       === actorProfileIdFromItem(candidates.find((item) => itemId(item) === id))));
-    if (baseReady) {
-      for (const item of candidates) {
-        const id = itemId(item);
-        const actorProfileId = actorProfileIdFromItem(item);
-        if (!id || !actorProfileId || hydratedItems.get(id) === actorProfileId) continue;
-        // Lot V1 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md: the event's own record says whether the token was there
-        // before (null = it was not), even when a live read made while the previous event was handled already
-        // holds it; the store's last list counts only for tokens the event does not speak of.
-        const before = beforeById.has(id) ? beforeById.get(id) : (previousById.get(id) ?? null);
-        const wasAdded = event?.flags?.added === true && !before;
-        const wasLinked = !!before
-          && actorProfileIdFromItem(before) !== actorProfileId;
-        if (!wasAdded && !wasLinked) continue;
-        hydrationIds.add(id);
-        // Claim before the await so duplicate events cannot plan two hydrations.
-        hydratedItems.set(id, actorProfileId);
+    for (const item of candidates) {
+      const id = itemId(item);
+      const actorProfileId = actorProfileIdFromItem(item);
+      if (!id || !actorProfileId || hydratedItems.get(id) === actorProfileId) continue;
+      // Lot V1 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md: the event's own record says whether the token was there
+      // before (null = it was not), even when a live read made while the previous event was handled already
+      // holds it; the store's last list counts only for tokens the event does not speak of.
+      const before = beforeById.has(id) ? beforeById.get(id) : (previousById.get(id) ?? null);
+      const wasAdded = event?.flags?.added === true && !before;
+      const wasLinked = !!before
+        && actorProfileIdFromItem(before) !== actorProfileId;
+      if (!wasAdded && !wasLinked) continue;
+      // Lot V2 (C2): the scene's first restore is still running; the token waits for it.
+      if (!baseReady) {
+        awaitingRestore.add(id);
+        continue;
       }
+      hydrationIds.add(id);
+      // Claim before the await so duplicate events cannot plan two hydrations.
+      hydratedItems.set(id, actorProfileId);
     }
     if (hydrationIds.size) {
       await reconcileSceneItems(currentItems, sceneEpoch, {
@@ -752,7 +813,7 @@ export function createActorVitalsStore({
           pfAllArrivo: `${meta.hp}/${meta.hpMax}`,
           esito: hydrationIds.has(id) ? "ripristinato"
             : alreadyRestored.has(id) ? "già ripristinato"
-              : !baseReady ? "saltato: la scena non ha finito il primo ripristino"
+              : !baseReady ? "in attesa: la scena non ha finito il primo ripristino"
                 : "saltato",
         };
       }));
@@ -766,6 +827,9 @@ export function createActorVitalsStore({
       if (hydratedActors.has(actorProfileId)) continue;
       const primary = primaryByActor.get(actorProfileId);
       if (!primary) continue;
+      // Lots V2 and N4: a token whose restore is waiting does not write its hit points (the asset's, or another
+      // writer's) over the registry's.
+      if (awaitingRestore.has(itemId(primary))) continue;
       const hp = validCanonicalHP(primary);
       if (hp) {
         await saveCanonicalHP(actorProfileId, hp.hp, hp.hpMax, {
@@ -817,13 +881,14 @@ export function createActorVitalsStore({
           lastReconciledEpoch = null;
           hydratedEpoch = null;
           hydratedItems.clear();
+          awaitingRestore.clear();
           return;
         }
         if (!canWrite()) {
           void refresh("scene-ready").catch(() => {});
           return;
         }
-        void reconcileCurrentScene(epoch).catch(() => {});
+        void reconcileCurrentScene(epoch).catch((error) => reconcileCurrentSceneFailed(epoch, error));
       });
     }
     if (typeof globalThis.addEventListener === "function") {
@@ -834,8 +899,15 @@ export function createActorVitalsStore({
       globalThis.addEventListener("storage", onStorage);
       storageUnsubscribe = () => globalThis.removeEventListener("storage", onStorage);
     }
-    if (canWrite()) await reconcileCurrentScene(getSceneEpoch());
-    else await refresh("player-start");
+    if (canWrite()) {
+      const sceneEpoch = getSceneEpoch();
+      try {
+        await reconcileCurrentScene(sceneEpoch);
+      } catch (error) {
+        reconcileCurrentSceneFailed(sceneEpoch, error);
+        throw error;
+      }
+    } else await refresh("player-start");
     return latestRegistry;
   }
 
@@ -853,6 +925,7 @@ export function createActorVitalsStore({
     currentItems = [];
     hydratedEpoch = null;
     hydratedItems.clear();
+    awaitingRestore.clear();
   }
 
   return {

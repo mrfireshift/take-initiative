@@ -243,7 +243,8 @@ async function bootstrapActorVitalsRuntime() {
           link.actorProfileId,
           legacyHP.hp,
           legacyHP.hpMax,
-          { sceneEpoch: migrationEpoch, force: true },
+          // Lot V4 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md: a seed, beaten by any real record.
+          { sceneEpoch: migrationEpoch, force: true, seed: true },
         );
       }
     }
@@ -478,6 +479,52 @@ OBR.onReady(async () => {
         if (dropped.length) console.info("[actor-archive] token trascinati", dropped);
       });
       window.addEventListener("pagehide", () => unsubscribeDroppedTokens(), { once: true });
+      // Lot N0 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md: a character token without an identity that enters initiative
+      // (an asset of Owlbear's bar), at once and two seconds later: its identity, hit points on the token and in the
+      // registry, faction and card, to tell in a room test which writer gave what.
+      const describeEntered = (item, registry) => {
+        const meta = item?.metadata?.[`${ID}/meta`] || {};
+        const id = actorProfileIdFromItem(item);
+        const record = id ? registry?.actors?.[id] : null;
+        const time = (at) => (at > 1 ? new Date(at).toLocaleTimeString("it-IT") : at === 1 ? "seme" : "");
+        return {
+          nome: item?.name,
+          identita: id ? `…${String(id).slice(-8)}` : "",
+          pfToken: `${meta.hp}/${meta.hpMax}`,
+          pfRegistro: record ? `${record.hp}/${record.hpMax} ${time(record.updatedAt)}` : "-",
+          fazione: String(meta.attitude || ""),
+          scheda: !!meta.initiativeCard,
+        };
+      };
+      const unsubscribeEnteredTokens = subscribeSceneItemChanges((event) => {
+        if (!actorArchiveEnabled()) return;
+        const entered = (Array.isArray(event?.changedRecords) ? event.changedRecords : [])
+          .filter((record) => {
+            const after = record?.after?.item;
+            const before = record?.before?.item;
+            return after?.layer === "CHARACTER" && !after.attachedTo
+              && after.metadata?.[`${ID}/meta`]?.inInitiative === true
+              && before?.metadata?.[`${ID}/meta`]?.inInitiative !== true
+              && !actorProfileIdFromItem(before);
+          })
+          .map((record) => record.after.item);
+        if (!entered.length) return;
+        const ids = entered.map((item) => item.id);
+        const sceneEpoch = currentSceneEpoch();
+        void (async () => {
+          const registry = await actorVitalsStore.read().catch(() => null);
+          console.info("[actor-archive] ingresso in iniziativa", entered.map((item) => describeEntered(item, registry)));
+          setTimeout(() => {
+            if (!isCurrentSceneEpoch(sceneEpoch)) return;
+            void (async () => {
+              const items = await OBR.scene.items.getItems(ids);
+              const later = await actorVitalsStore.read().catch(() => null);
+              console.info("[actor-archive] ingresso in iniziativa, due secondi dopo", items.map((item) => describeEntered(item, later)));
+            })().catch(() => {});
+          }, 2000);
+        })().catch(() => {});
+      }, { domains: ["tracker"] });
+      window.addEventListener("pagehide", () => unsubscribeEnteredTokens(), { once: true });
       const unsubscribeRelinkEpoch = subscribeSceneEpoch(({ phase }) => {
         if (phase === "unload") relinkTried.clear();
         if (phase === "ready") void relinkActorTokens();

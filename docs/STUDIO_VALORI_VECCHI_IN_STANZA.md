@@ -455,6 +455,30 @@ L'utente ha approvato N3 e N2:
 
 Le prove sono in [PROVE_IN_STANZA.md](PROVE_IN_STANZA.md), D5 (N2, N3).
 
+### Esito di N0, N4 con V2, N5 e V4
+
+28 novembre 2026, sera, su richiesta dell'utente («procedi coi lotti mancanti»). **N1 non è fatto**: la prova dell'Esc
+ha smentito I1. **V5 non è fatto**: è A7, con le sue prove (decisione D3).
+
+- **N0** (`background.js`): con l'archivio acceso, un token senza identità che entra in iniziativa scrive
+  `[actor-archive] ingresso in iniziativa`, e due secondi dopo `…, due secondi dopo`: identità, PF sul token e nel
+  registro (con l'ora, «seme» per i semi), fazione, scheda.
+- **V2 e N4** (`actorVitalsStore.js`): un token comparso o agganciato il cui ripristino aspetta non salva i suoi PF nel
+  registro. Aspetta se la scena non ha finito il primo ripristino (C2): lo prende appena finisce. Aspetta anche se è
+  cambiato fra il piano e la scrittura del suo ripristino (N4): si riprova dopo 300 ms, la seconda volta come prima.
+  Un primo ripristino della scena fallito lascia `[actorVitals] scene restore:` nel log e si riprova una volta dopo un
+  secondo (C3). I token ripristinati con la scena salvano come sempre: la regola non tocca chi c'era già.
+- **N5** (`initiativeCards.js`, `rememberedActorAttitudesForItems`, e il blocco del «+» in `initiativeList.js`): con
+  l'archivio acceso, un token senza identità il cui nome e la cui immagine portano a una sola scheda con identità prende
+  la fazione ricordata dal personaggio (PG o alleato), dopo il registro delle fazioni della stanza e prima di
+  «nemico». Il menu contestuale non cambia: lì la fazione la sceglie il GM.
+- **V4** (`saveCanonicalHP` con `seed`, `background.js` all'avvio): i PF presi dalla memoria per nome all'avvio sono un
+  seme, con la data 1, e qualunque record vero li batte.
+
+Test: V2 (token arrivato durante il primo ripristino, primo ripristino fallito), N4 (scrittura in mezzo, riprova, poi
+salvataggio normale), V4 (seme datato 1). N5 non ha un test unitario: legge il registro delle schede e l'archivio
+attraverso l'SDK; va provato in stanza. Prove in [PROVE_IN_STANZA.md](PROVE_IN_STANZA.md), D5.
+
 ### Cosa non ho verificato, per questa strada
 
 - I1 non è riprodotto: serve il tracker vero o il banco. È letto nel codice, riga per riga.

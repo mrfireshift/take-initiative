@@ -58,7 +58,8 @@ import {
   METADATA_OWNERSHIP,
   writeRoomMetadataKey,
 } from "./metadataKeyScoped.js";
-import { withLocalActorArchiveSection } from "./actorArchiveCore.js";
+import { ACTOR_ARCHIVE_KIND_ACTOR, withLocalActorArchiveSection } from "./actorArchiveCore.js";
+import { ACTOR_STATE_ARCHIVE_SECTION, rememberedActorAttitude } from "./actorStateArchiveCore.js";
 import { actorArchiveEnabled, createActorArchiveStore, notifyActorArchiveDirty } from "./actorArchiveStore.js";
 import { readActorArchiveServer } from "./actorArchiveConfig.js";
 import { droppedRoomCardsNoticeText, initiativeCardArchiveWrites, initiativeCardRegistryFromArchive } from "./initiativeCardArchiveCore.js";
@@ -1174,6 +1175,38 @@ export async function realignStaleInitiativeCards(items = [], { isCurrent = () =
  * inequivocabile. È una migrazione esplicita del runtime, non una lettura:
  * l'ID viene generato qui e mai in una funzione read-only.
  */
+// Lot N5 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md (I4): for tokens without an identity (an asset dragged from Owlbear's
+// bar holds none of the plugin's data), the faction their character keeps in the actor archive, PG or alleato, when
+// name and image lead to one card with an identity. Read by the tracker's «+» before it makes them enemies. An empty map
+// with the archive off or unreadable.
+export async function rememberedActorAttitudesForItems(items = []) {
+  const result = new Map();
+  const archive = initiativeCardArchive();
+  if (!archive) return result;
+  const bare = (Array.isArray(items) ? items : []).filter((item) => item?.id && !actorProfileIdFromItem(item));
+  if (!bare.length) return result;
+  try {
+    const { registry } = await readInitiativeCardRegistry();
+    const actorByItem = new Map();
+    for (const item of bare) {
+      const match = resolveInitiativeCardActorMatch(registry, item);
+      if (match.status === "matched" && match.actorProfileId) actorByItem.set(item.id, String(match.actorProfileId));
+    }
+    if (!actorByItem.size) return result;
+    const records = await archive.store.list(archive.roomId);
+    const attitudeByActor = new Map(records
+      .filter((record) => record?.kind === ACTOR_ARCHIVE_KIND_ACTOR)
+      .map((record) => [String(record.id), rememberedActorAttitude(record.sections?.[ACTOR_STATE_ARCHIVE_SECTION]?.value?.attitude)]));
+    for (const [itemId, actorProfileId] of actorByItem) {
+      const attitude = attitudeByActor.get(actorProfileId);
+      if (attitude) result.set(itemId, attitude);
+    }
+  } catch (error) {
+    console.warn("[initiative-card] fazione ricordata:", error?.message || error);
+  }
+  return result;
+}
+
 export async function migrateInitiativeCardActorIdentities(
   items = [],
   { isCurrent = () => true } = {},

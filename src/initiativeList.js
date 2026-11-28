@@ -205,6 +205,7 @@ import { buildLegendaryResourcePips } from "./initiativeCardBossClassic.js";
 import { buildClassicTrackerCard } from "./initiativeCardClassicBuilder.js";
 import {
   getInitiativeCard,
+  rememberedActorAttitudesForItems,
   restoreInitiativeCardQuickActionsFromMemory,
 } from "./initiativeCards.js";
 import {
@@ -1896,6 +1897,10 @@ function makeAddAllInitiativeBtn() {
         ? await readFactionRegistry({ isCurrent: () => __isCurrentSceneOperation(sceneEpoch, "add-all-initiative") })
         : {};
       if (!__isCurrentSceneOperation(sceneEpoch, "add-all-initiative")) return;
+      // Lot N5 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md: a PG or ally dragged from Owlbear's bar (no plugin data) takes
+      // its character's faction from the actor archive, after the room's faction registry, before «nemico».
+      const rememberedAttitudes = await rememberedActorAttitudesForItems(pending);
+      if (!__isCurrentSceneOperation(sceneEpoch, "add-all-initiative")) return;
       const resolvedAttitudes = new Map();
       let unknownCount = 0;
       for (const item of pending) {
@@ -1903,8 +1908,9 @@ function makeAddAllInitiativeBtn() {
         const registered = knownFactionAssignmentEnabled
           ? registeredAttitudeForItem(item, registry)
           : "";
-        if (!previous.attitude && !registered) unknownCount += 1;
-        resolvedAttitudes.set(item.id, registered || previous.attitude || "enemy");
+        const remembered = rememberedAttitudes.get(item.id) || "";
+        if (!previous.attitude && !registered && !remembered) unknownCount += 1;
+        resolvedAttitudes.set(item.id, registered || previous.attitude || remembered || "enemy");
       }
       await OBR.scene.items.updateItems(ids, (drafts) => {
         for (const item of drafts) {
