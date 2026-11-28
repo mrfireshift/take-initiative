@@ -564,7 +564,11 @@ export async function applyHPMemoryToSceneForMissingHP(
     const liveItems = await OBR.scene.items.getItems();
     if (!isCurrent(sceneEpoch)) return;
     const liveById = new Map(liveItems.map(item => [item.id, item]));
+    // Lot N3 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md (I3): a token that took its character's identity meanwhile (a
+    // token entering initiative, linked by the tracker or the background) has its hit points from the actor registry:
+    // the memory by name does not write over them.
     targets = sharedHpHydrationTargets(liveItems, targets.filter(target => liveById.has(target.id)
+      && !actorProfileIdFromItem(liveById.get(target.id), META_KEY)
       && JSON.stringify(sharedHpFieldsSnapshot(liveById.get(target.id))) === JSON.stringify(target.expectedFields)));
     if (!targets.length) return;
 
@@ -575,7 +579,7 @@ export async function applyHPMemoryToSceneForMissingHP(
       const allowed = new Set(targets.filter(target => canApplySharedHpHydration(target, draftsById)).map(target => target.id));
       for (const it of list) {
         const t = targets.find(x => x.id === it.id);
-        if (!t || !allowed.has(it.id)
+        if (!t || !allowed.has(it.id) || (!t.sharedHpGuard && actorProfileIdFromItem(it, META_KEY))
           || JSON.stringify(sharedHpFieldsSnapshot(it)) !== JSON.stringify(t.expectedFields)) continue;
 
         // Meta esistente del plugin

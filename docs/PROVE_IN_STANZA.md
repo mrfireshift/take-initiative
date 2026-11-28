@@ -113,12 +113,12 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C9. Animazioni | 8 |
 | C10. Compilazione lasciata con un clic fuori | 3 |
 | C11. Modalità di movimento sulla riga del nome | 3 |
-| **D. Avvisi, registro e gioco online** | **53** |
+| **D. Avvisi, registro e gioco online** | **55** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
 | D3. Gioco online | 6 |
 | D4. Dadi online | 2 |
-| D5. Archivio degli attori | 29 |
+| D5. Archivio degli attori | 31 |
 | **E. Verifiche guidate: bugfix e fluidità** | **11** |
 | E1. Verifica del bugfix (L23) e controlli a mano | 8 |
 | E2. Fluidità e misure, facoltative | 3 |
@@ -132,7 +132,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **783** |
+| **Totale** | **785** |
 
 ## A. Incantesimi
 
@@ -1551,6 +1551,8 @@ L'archivio è spento finché non lo accendi: sta in Opzioni → **Archivio degli
 - [ ] **Due PG trascinati di fila (V1):** in una scena aperta trascina dalla barra due PG agganciati uno subito dopo l'altro, meglio se uno dei due non è ancora agganciato: tutti e due hanno subito i loro PF (non 0/0, non quelli dell'asset), la fazione e Aiuto se ce l'hanno. Nella console dello sfondo c'è `[actorVitals] token comparsi` con «ripristinato» per ognuno. (voce nuova: STUDIO_VALORI_VECCHI_IN_STANZA.md, V1)
 - [ ] **La scheda di un PG trascinato (V3):** in una scena cambia la CA di un PG e salva la scheda. In un'altra scena già aperta trascina lo stesso PG dalla barra e, senza aprire la sua scheda, guarda la CA nella console degli attacchi: è quella nuova. (voce nuova: STUDIO_VALORI_VECCHI_IN_STANZA.md, V3)
 - [ ] **Riallinea la scena e versione dello sfondo (V0):** Opzioni → Archivio degli attori → **Riallinea la scena**: i personaggi della scena riprendono scheda, PF e stato senza ricaricare, e nella console dello sfondo compare `[actor-archive] riaggancio` con la tabella dei token. All'avvio lo sfondo scrive `[take-initiative] sfondo:` con la versione, la stessa di Opzioni → Manutenzione. (voce nuova: STUDIO_VALORI_VECCHI_IN_STANZA.md, V0)
+- [ ] **Slot all'ingresso in iniziativa (N2):** con l'archivio acceso, un PG che in un'altra scena ha speso slot e risorse: trascinalo dalla barra e mettilo in iniziativa. Entro un secondo ha gli slot spesi (non pieni), anche se all'ingresso cambiano le sue pill (Indebolimento della scheda, condizioni a 0 PF). Spendine uno: nell'altra scena, alla sua apertura, il conto è quello nuovo. (voce nuova: STUDIO_VALORI_VECCHI_IN_STANZA.md, N2)
+- [ ] **PF all'ingresso in iniziativa (N3):** con l'archivio acceso, colpisci un PG in una scena; in un'altra trascinalo dalla barra e mettilo in iniziativa: ha i PF del colpo, non quelli vecchi della memoria per nome, e dopo F5 sono gli stessi. (voce nuova: STUDIO_VALORI_VECCHI_IN_STANZA.md, N3)
 
 ## E. Verifiche guidate: bugfix e fluidità
 

@@ -71,6 +71,8 @@ export function createActorStateArchive({
   notifyDirty = () => notifyActorArchiveDirty(ACTOR_STATE_ARCHIVE_SECTION),
   notifyFailure = (message) => OBR.notification.show(message, "WARNING"),
   logger = console,
+  setTimer = setTimeout,
+  retryDelayMs = 500,
 } = {}) {
   let store = null;
   let failureTold = false;
@@ -133,7 +135,7 @@ export function createActorStateArchive({
    * hit points it has just taken. appeared (lot S1): these tokens appeared in the scene or got linked, and take the
    * character's faction too. Returns the ids written.
    */
-  async function restore(itemIds = [], { sceneEpoch = getSceneEpoch(), appeared = false } = {}) {
+  async function restore(itemIds = [], { sceneEpoch = getSceneEpoch(), appeared = false, attempt = 0 } = {}) {
     const archive = target();
     if (!archive || !isSceneEpochCurrent(sceneEpoch)) return [];
     claimEpoch(sceneEpoch);
@@ -191,6 +193,8 @@ export function createActorStateArchive({
       }
     }
     const written = [];
+    // Lot N2 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md (I2): the tokens that changed between the plan and the write.
+    const stale = new Set();
     if (plans.size && isSceneEpochCurrent(sceneEpoch)) {
       await itemsApi.updateItems([...plans.keys()], (drafts) => {
         if (!isSceneEpochCurrent(sceneEpoch)) return;
@@ -202,6 +206,7 @@ export function createActorStateArchive({
           // reaches the archive by the other road. Aid, Heroes' Feast and the faction still come, on what the token holds
           // now: other writers change its pills at the same moment (the card's exhaustion, the 0 HP conditions after the
           // hit points' restore), and the carried pills were lost (room test of S4, 28/11).
+          if (actorStateFieldsSnapshot(current) !== plan.expected) stale.add(itemId(draft));
           const target = actorStateFieldsSnapshot(current) === plan.expected
             ? plan.state
             : {
@@ -218,7 +223,20 @@ export function createActorStateArchive({
       });
     }
     if (!isSceneEpochCurrent(sceneEpoch)) return written;
-    for (const item of tokens) restoredItems.set(itemId(item), actorProfileIdFromItem(item));
+    // Lot N2: a token whose slots, temporary hit points or death saves were left as they were is not counted restored (its
+    // changes would write them to the archive as the newest) and is restored again in half a second, twice at most; after
+    // that it is counted restored as before, so its play still reaches the archive.
+    const retry = attempt < 2 ? [...stale] : [];
+    for (const item of tokens) {
+      if (!retry.includes(itemId(item))) restoredItems.set(itemId(item), actorProfileIdFromItem(item));
+    }
+    if (retry.length) {
+      setTimer(() => {
+        if (!isSceneEpochCurrent(sceneEpoch)) return;
+        void restore(retry, { sceneEpoch, appeared, attempt: attempt + 1 })
+          .catch((error) => logger?.warn?.("[actor-state] restore again:", error?.message || error));
+      }, retryDelayMs);
+    }
     if (dirty) notifyDirty();
     return written;
   }

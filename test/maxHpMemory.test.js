@@ -203,3 +203,32 @@ test("X0: il registro salva dal token primario la creatura senza i suoi effetti"
   assert.deepEqual({ hp: harness.record().hp, hpMax: harness.record().hpMax }, { hp: 40, hpMax: 100 });
   harness.store.stop();
 });
+
+// Lot N3 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md (I3): a token entering initiative takes its identity while the memory
+// by name reads; the memory does not write its hit points over the actor registry's.
+test("N3: la memoria per nome non scrive i PF su un token che nel frattempo ha preso l'identità", async () => {
+  const bare = legacyPc("mira", { hp: null, hpMax: null });
+  const linked = structuredClone(bare);
+  linked.metadata[META_KEY].actorProfileId = "actor-a";
+  resetSdk([linked], {
+    [HP_MEMORY_KEY]: { "Mira||https://assets.test/Mira.png": { hp: 35, hpMax: 36, attitude: "pc", t: 1 } },
+  });
+  await applyHPMemoryToSceneForMissingHP(currentSceneEpoch(), {
+    candidateIds: ["mira"], items: [bare], itemsComplete: true, isCurrent: () => true,
+  });
+  const meta = sdkState.items[0].metadata[META_KEY];
+  assert.deepEqual({ hp: meta.hp, hpMax: meta.hpMax }, { hp: undefined, hpMax: undefined });
+  assert.equal(sdkState.updates, 0);
+});
+
+test("N3: senza identità la memoria per nome riempie ancora il token", async () => {
+  const bare = legacyPc("mira", { hp: null, hpMax: null });
+  resetSdk([bare], {
+    [HP_MEMORY_KEY]: { "Mira||https://assets.test/Mira.png": { hp: 35, hpMax: 36, attitude: "pc", t: 1 } },
+  });
+  await applyHPMemoryToSceneForMissingHP(currentSceneEpoch(), {
+    candidateIds: ["mira"], items: [bare], itemsComplete: true, isCurrent: () => true,
+  });
+  const meta = sdkState.items[0].metadata[META_KEY];
+  assert.deepEqual({ hp: meta.hp, hpMax: meta.hpMax }, { hp: 35, hpMax: 36 });
+});

@@ -55,6 +55,8 @@ function scene(items) {
 function service(sceneHarness, { enabled = true, now = () => 1000, archiveStore = null } = {}) {
   const store = archiveStore || createActorArchiveStore({ indexedDB: createVersionedIndexedDB() });
   const counters = { dirty: 0, failures: [] };
+  // Lot N2: the restores planned again, run by the test.
+  const timers = [];
   let epoch = 1;
   const archive = createActorStateArchive({
     enabled: () => enabled,
@@ -69,11 +71,13 @@ function service(sceneHarness, { enabled = true, now = () => 1000, archiveStore 
     notifyDirty: () => { counters.dirty += 1; },
     notifyFailure: (message) => { counters.failures.push(message); },
     logger: null,
+    setTimer: (fn) => { timers.push(fn); },
   });
   return {
     archive,
     store,
     counters,
+    timers,
     nextScene: () => { epoch += 1; return epoch; },
     stored: async (id = "actor-a") => (await store.get(ROOM, "actor", id))?.sections.state || null,
     // A change of the scene's tokens, as the dispatcher classifies it.
@@ -498,4 +502,51 @@ test("S4: Aiuto arriva anche se un'altra scrittura cambia le pill tra il piano e
   const meta = items[0].metadata[META];
   assert.deepEqual([meta.hp, meta.hpMax, meta.conditions.instances.map((pill) => pill.id), meta.attitude], [20, 54, ["exh", "carried-aid:token-a"], "pc"]);
   assert.equal(meta.classFeatureState.resources["spell-slot-1"].current, 3, "the slot spent in between stays");
+});
+
+// Lot N2 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md (I2): a token whose slots were left as they were, because it changed
+// between the plan and the write, is restored again and is not counted restored until then.
+test("N2: lo stato saltato per una scrittura in mezzo si riprova; fino ad allora il token non scrive l'archivio", async () => {
+  let items = [token("token-a", { hp: 20, hpMax: 49, classFeatureState: { version: 1, resources: slots(4), instances: [] } })];
+  let interfere = true;
+  const harness = {
+    get: () => items,
+    set: (next) => { items = next; },
+    api: {
+      getItems: async () => items,
+      updateItems: async (ids, updater) => {
+        if (interfere) {
+          // The tracker, at the same moment: the 0 HP conditions or the card's pills change the token.
+          interfere = false;
+          items = items.map((item) => {
+            const meta = structuredClone(item.metadata[META]);
+            meta.conditions = { version: 2, instances: [{ id: "exh", condition: "Indebolimento", active: true, level: 1, type: "initiative-card", expiry: { mode: "manual" } }] };
+            return { ...item, metadata: { [META]: meta } };
+          });
+        }
+        const drafts = items.filter((item) => ids.includes(item.id)).map((item) => structuredClone(item));
+        updater(drafts);
+        const byId = new Map(drafts.map((item) => [item.id, item]));
+        items = items.map((item) => byId.get(item.id) || item);
+      },
+    },
+  };
+  const live = service(harness, { now: () => 9000 });
+  const stored = { ...actorStateFromMeta({ classFeatureState: { version: 1, resources: slots(1), instances: [] } }), updatedAt: 500 };
+  await live.store.update(ROOM, "actor", "actor-a", (record) => withServerActorArchiveSection(record, "state", { rev: 1, at: 1, value: stored }).record);
+  await live.archive.restore(["token-a"], { sceneEpoch: 1, appeared: true });
+  assert.equal(items[0].metadata[META].classFeatureState.resources["spell-slot-1"].current, 4, "skipped in the race");
+  assert.equal(live.timers.length, 1);
+  // Not restored yet: a change of the token does not write its full slots to the archive as the newest.
+  await live.change((next) => { next[0].metadata[META].tempHp = 3; });
+  assert.equal((await live.stored()).value.updatedAt, 500);
+  // Half a second later: the archive's slots arrive, and from then on the token's play goes to the archive.
+  live.timers.shift()();
+  for (let turn = 0; turn < 50 && items[0].metadata[META].classFeatureState.resources["spell-slot-1"].current !== 1; turn += 1) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.equal(items[0].metadata[META].classFeatureState.resources["spell-slot-1"].current, 1);
+  assert.equal(live.timers.length, 0);
+  await live.change((next) => { next[0].metadata[META].classFeatureState.resources["spell-slot-1"].current = 0; });
+  assert.equal((await live.stored()).value.resources["spell-slot-1"].current, 0);
 });

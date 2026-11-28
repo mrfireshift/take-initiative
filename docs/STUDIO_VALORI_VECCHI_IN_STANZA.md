@@ -15,6 +15,25 @@ Episodi dello stesso giorno, tutti risolti da F5 o uscendo e rientrando:
 - scena di combattimento vuota, PG trascinati dalla barra in basso: **alcuni** token a 0/0 PF fino a F5;
 - «per caricare correttamente le schede ci è voluto un F5 nella scena».
 
+## Correzione dopo la prova in produzione (28 novembre, sera)
+
+Con V0 in produzione, quattro PG trascinati dalla barra in basso (Zorya, Vàlaxir, Gunter, Dars) arrivano tutti con
+`datiDelPlugin: false`: **gli asset della barra sono immagini nude**, senza identità, senza PF, senza scheda. Nessuna
+riga `token comparsi`, nessun `riaggancio`. I personaggi si caricano **quando entrano in iniziativa**.
+
+Quindi, per il caso dell'utente:
+
+- **C1, C2 e C5 non c'entrano con il trascinamento dalla barra.** Riguardano un token che compare già agganciato, cioè
+  una copia incollata da un'altra scena o un token duplicato. I meccanismi restano veri, V1 e V3 restano giusti, ma
+  non spiegano questo sintomo. La premessa «l'asset porta l'identità» veniva dalle prove del mattino ed era sbagliata.
+- La strada vera è l'ingresso in iniziativa di un token senza dati del plugin: è studiata sotto, in
+  [La strada dell'ingresso in iniziativa](#la-strada-dellingresso-in-iniziativa-asset-senza-dati-del-plugin), con cause
+  e lotti suoi (I1–I5, N0–N5).
+- Restano validi per ogni strada: C3, C4 (copie locali), C6 (pagine con versioni diverse), C7, e il fatto che un
+  ricaricamento non cambia i dati salvati.
+
+Le parti qui sotto sono lasciate come scritte, con una nota dove questo fatto le cambia.
+
 ## In breve
 
 1. Un ricaricamento non cambia nessun dato salvato: rifà soltanto il **ripristino di tutta la scena** (PF, stato di
@@ -64,8 +83,9 @@ ogni volta. **Le memorie che contano sono altre**, e dicono «questo token l'ho 
 | **Avvio (F5) e apertura di una scena** | `realignStaleInitiativeCards` su tutta la scena (`background.js:346-359`); il tracker ridà le schede ai token in iniziativa senza azioni rapide | `reconcileCurrentScene`: **tutti** i token agganciati prendono il registro (`actorVitalsStore.js:667-672`) | subito dopo i PF, sugli stessi token |
 | **Import da file** | l'import scrive solo l'archivio; poi il messaggio `imported` → `relinkActorTokens({ realignAll: true })` (`background.js:366-413`): aggancio, schede, e `realignActors` su **tutti** i personaggi della scena | come sopra | come sopra |
 | **Arrivo dal server** | `onCardsPulled` → schede di tutta la scena | `onVitalsPulled` → `realignActors` dei soli personaggi arrivati | `onStatePulled`, idem |
-| **Token che compare in una scena aperta, già agganciato** (l'asset o la copia porta l'identità) | **nessuno** (C5) | `handleItemEvent`: una volta, se l'evento è riconosciuto come «comparso» (`actorVitalsStore.js:713-735`) | solo dentro quel ripristino |
+| **Token che compare in una scena aperta, già agganciato** (una copia incollata; **non** un asset della barra, che arriva nudo) | **nessuno** (C5) | `handleItemEvent`: una volta, se l'evento è riconosciuto come «comparso» (`actorVitalsStore.js:713-735`) | solo dentro quel ripristino |
 | **Token che compare senza identità** (PG o alleato) | dopo l'aggancio: `realignInitiativeCards` | 300 ms, poi aggancio (`background.js:418-434`) e `realignActors` degli agganciati: due occasioni | idem |
+| **Token nudo che entra in iniziativa** (il caso dell'utente) | vedi la sezione dell'ingresso in iniziativa: scrivono in quattro, da due pagine | | |
 
 Il server si legge all'avvio, a ogni apertura di scena e quando questa pagina scrive qualcosa
 (`actorArchiveSyncRuntime.js:164-178`): non c'è una lettura periodica. Quello che arriva riallinea i token.
@@ -223,7 +243,232 @@ d'iniziativa né le barre; un ripristino in più cambia `meta.hp` e le barre seg
 Le prove sono in [PROVE_IN_STANZA.md](PROVE_IN_STANZA.md), D5 (V0, V1, V3). Se dopo V1 un token resta ancora vecchio,
 la riga `token comparsi` dice se è C2 («la scena non ha finito il primo ripristino»): allora serve V2.
 
+## La strada dell'ingresso in iniziativa (asset senza dati del plugin)
+
+28 novembre 2026, sera. Seguito dello studio, nessun codice cambiato. Il sintomo, detto meglio dall'utente: dopo aver
+messo i PG **in iniziativa** alcuni valori erano vecchi; uscire e rientrare dalla stanza li correggeva.
+
+### Cosa succede, passo per passo
+
+Un token trascinato dalla barra non ha `com.thebigpicture.initiative/meta`: per il plugin non esiste finché non entra
+in iniziativa. L'ingresso è una scrittura sola, piccola:
+
+- dal menu del token (`ctx-add.ts:80-91`): `initiative` 10, la fazione scelta dal GM, `inInitiative: true`;
+- dal «+» del tracker (`initiativeList.js:1892-1923`): la fazione viene dal registro delle fazioni (stanza e copia
+  locale `…/factionRegistry/local`, anche questa comune a tutte le stanze), altrimenti quella del token, altrimenti
+  **nemico**.
+
+Nessuno dei due scrive PF, scheda o identità. Li portano dopo, **quattro scrittori da due pagine**, ognuno per conto
+suo. I tempi sono quelli del codice; i ritardi veri di Owlbear non li ho misurati.
+
+| Quando | Pagina | Chi | Cosa scrive sul token | Da dove |
+| --- | --- | --- | --- | --- |
+| subito | tracker | l'evento degli item: `reconcileStateWithItems`, `renderAll("items-fallback")`, poi **parte la compilazione delle iniziative** (`initiativeList.js:12866-12872`) | niente (ordine d'iniziativa nella scena) | |
+| subito | tracker | `quickActionHydration` → `restoreInitiativeCardQuickActionsFromMemory` → `loadInitiativeCard(hydrate)` (`initiativeList.js:12780-12797`, `initiativeCards.js:747-880`) | **scheda, identità** (presa dalla voce del registro trovata per nome e immagine), pill dell'Indebolimento | registro delle schede: copia locale, archivio, stanza |
+| 150 ms | tracker | `legacyHpHydration` → `scheduleHPMemoryAutofill` → `applyHPMemoryToSceneForMissingHP` (`initiativeList.js:12879-12893`, `hpMemory.js:491-622`) | **PF e PF massimi**, fazione se manca | memoria per nome e immagine: stanza e copia locale |
+| 300 ms | sfondo | l'aggancio (`background.js:440-456`, `migrateInitiativeCardActorIdentities`): con `inInitiative` un token senza fazione vale «alleato» (`actorIdentityCore.js:95-105`) | **identità** (solo quella) | registro delle schede |
+| quando arriva l'identità, da chiunque | sfondo | store dei PF, `wasLinked` (`actorVitalsStore.js:714-735`) | **PF del registro**, condizioni a 0 PF | registro dei PF |
+| subito dopo | sfondo | `actorStateArchive.restore` con `appeared` | **slot, risorse, PF temporanei, tiri contro la morte, fazione, Aiuto e Banchetto** | sezione `state` dell'archivio |
+| se l'aggancio l'ha fatto lo sfondo | sfondo | `realignInitiativeCards`, poi `realignActors`: una seconda passata di PF e stato | come sopra | |
+
+Tre cose da notare:
+
+- **Chi aggancia è una gara** tra il tracker (con la scheda) e lo sfondo (dopo 300 ms, senza scheda). Se vince il
+  tracker, lo sfondo non trova più nessuno da agganciare e **la seconda passata non c'è** (`background.js`,
+  `if (!realignAll && !linked.size) return`).
+- **La memoria per nome è ferma da quando il personaggio ha un'identità.** Si aggiorna solo dai token senza identità
+  (`hpMemory.js:85-99`, `pcKeyFromItem` dà `null` per un token agganciato). Per un PG agganciato da settimane contiene i
+  PF di allora, o quelli di una prova in un'altra stanza. È da lì che viene un valore «vecchio» come 35/36: ogni token
+  nudo che entra in iniziativa lo riceve per primo, e deve poi essere corretto dall'aggancio.
+- La compilazione delle iniziative parte da sola e **ferma i ridisegni del tracker** finché dura.
+
+### Cause, in ordine di probabilità
+
+**I1. Il tracker del GM resta al disegno dell'ingresso finché dura la compilazione delle iniziative (letto nel codice,
+non riprodotto).** All'ingresso il tracker ridisegna una volta e subito dopo accende la compilazione
+(`startInitiativeFillMode`, `initiativeList.js:7810-7826`: `__suspendRenders = true`). Da lì ogni ridisegno torna
+«rimandato»: quello intero (`initiativeList.js:11977-11979` e `11996-11998`) e quello delle singole card
+(`initiativeList.js:11928-11931`, `11860-11863`). La scheda, i PF del registro, la fazione, Aiuto e gli slot arrivano
+**dopo** quel primo disegno, tra 150 ms e qualche secondo. Il tracker mostra quindi quello che c'era al primo disegno:
+niente PF, oppure i PF della memoria per nome (vecchi), secondo quanto è stato veloce ogni scrittore. Per questo
+«alcuni». I dati sui token sono giusti: è solo il disegno. Tutto si ridisegna quando la compilazione finisce
+(`finishInitiativeFillMode`: ultima iniziativa scritta, Esc, clic fuori) o quando si ricarica.
+
+- A favore: è l'unica causa che non richiede una gara persa; succede a ogni ingresso; è lo stesso meccanismo del
+  «tracker fermo» del 21/11 (608d3fab aveva corretto il caso in cui la compilazione restava accesa per sempre).
+- Contro: se il GM scrive subito le iniziative non la vede. Non so se nell'episodio la compilazione era ancora
+  aperta. La finestra dei giocatori non ha la compilazione e disegna giusto.
+
+**I2. Lo stato di gioco non arriva al token se il token cambia mentre viene scritto, e poi l'archivio lo perde
+(riprodotto).** Il ripristino dello stato fa un piano, poi scrive. Se tra le due cose il token è cambiato in uno dei
+campi che guarda (pill, incantesimi, PF, fazione, stato delle capacità), **slot, risorse, PF temporanei e tiri contro
+la morte restano com'erano** (`actorStateArchive.js:201-212`); dopo 205e25bd arrivano comunque fazione, Aiuto e
+Banchetto. All'ingresso in iniziativa il token cambia proprio in quel momento: la scheda rimette la pill
+dell'Indebolimento, la memoria per nome scrive i PF, le condizioni a 0 PF. La collisione è già stata vista in stanza
+(secondo giro della prova di S4). Poi:
+
+- il token viene comunque segnato come «ripristinato» (`actorStateArchive.js:221`);
+- un ricaricamento, **finché lo stato del token non cambia**, lo ripara: l'archivio è ancora giusto;
+- al **primo cambio** di stato del token (uno slot speso, PF temporanei, una pill) lo stato del token, con gli slot
+  pieni, viene scritto sull'archivio con la data di adesso (`actorStateArchive.js:240-262`) e va al server. Da lì il
+  ricaricamento non ripara più.
+
+Riprodotto: archivio con 1 slot su 4; il token cambia tra piano e scrittura; il token resta senza slot spesi; un
+servizio nuovo (il ricaricamento) li rimette; senza ricaricare, al primo cambio l'archivio ha `resources: {}`.
+
+**I3. La memoria per nome scrive i PF vecchi mentre lo store sta ripristinando quelli veri, e i vecchi vincono
+(riprodotto).** L'autoriempimento decide chi riempire sulla lista di token dell'evento d'ingresso (senza identità) e
+prima di scrivere ricontrolla solo che i campi dei PF siano uguali (`hpMemory.js:562-568`), **non** che il token sia
+ancora senza identità. Se scrive tra il piano e la scrittura dello store, lo store vede il token cambiato, non
+ripristina (`actorVitalsStore.js:592-600`) e salva i PF trovati sul token come i più recenti
+(`actorVitalsStore.js:648-650`): nel registro, nell'archivio e sul server. Riprodotto: registro 20/36, memoria per nome
+35/36 → token 35/36 e registro 35/36 con la data di adesso. **Non si cura ricaricando**, quindi non è il sintomo
+dell'utente; ma è la stessa strada, ed è una perdita di dati. La finestra è stretta (decine o centinaia di
+millisecondi) e cade proprio intorno ai 150 ms dell'autoriempimento.
+
+**I4. Entrata dal «+» come nemico (letto nel codice).** Un PG nudo che il registro delle fazioni della stanza non
+conosce entra come **nemico**. La memoria per nome e l'aggancio dello sfondo lo saltano (vogliono PG o alleato). Lo
+aggancia solo il tracker, con la scheda; poi lo stato gli dà la fazione del personaggio. Funziona, ma dipende da una
+sola pagina, e nel frattempo il token è un nemico (colore, regole di visibilità dei PF ai giocatori).
+
+**I5. Senza scheda con contenuto, niente identità dal tracker.** Il tracker aggancia solo se il registro ha una scheda
+con azioni rapide, incantesimi o classi (`initiativeCardRegistryCore.js:472-496`). Resta l'aggancio dello sfondo, che
+vuole l'archivio acceso e una sola scheda per nome e immagine. Con due identità (Ezmerelda) lo sfondo non aggancia
+(«ambiguo») e il tracker prende la scheda salvata per ultima: è il caso dello 0/0 che resta.
+
+Le copie locali (C4) contano anche qui, e sono quattro: alle tre già dette si aggiunge `…/factionRegistry/local`. Non
+spiegano un valore che il ricaricamento corregge, per le stesse ragioni di C4.
+
+### Dare l'identità già al trascinamento?
+
+**Cosa vorrebbe dire.** Quando un token CHARACTER compare e nome e immagine portano a **una sola** scheda di PG o
+alleato con identità, lo sfondo gli scrive subito `actorProfileId`. Oggi non può: l'aggancio vuole un token PG o
+alleato, e un token nudo non ha fazione; servirebbe una regola nuova («la scheda è di un PG o di un alleato», dalla
+fazione ricordata nello stato dell'archivio, S1).
+
+**Cosa si guadagna.** All'ingresso in iniziativa il token è già a posto: la memoria per nome lo salta (I3 sparisce),
+il primo disegno del tracker ha già i valori giusti (I1 non si vede più per i PG), e tra piano e scrittura dello stato
+non c'è più la ressa (I2 molto meno probabile).
+
+**Cosa costa.** Appena il token ha l'identità, lo store dei PF e lo stato lo trattano come «agganciato» e gli scrivono
+tutto: PF, slot, pill di Aiuto, e la **fazione**. Cioè un token fuori dall'iniziativa avrebbe fazione e PF.
+
+- **Contro «barre e fazione solo in iniziativa»:** la fazione sì, verrebbe scritta prima. Si può tenere fuori (lo
+  stato dà la fazione solo all'ingresso), ma è una regola in più nel ripristino dello stato. Le barre: sono montate
+  dal tracker e non ho trovato in `hpbar-items.js` un controllo su `inInitiative`; **non ho verificato** se un token con
+  PF ma fuori dall'iniziativa riceve la barra. Va verificato prima di decidere.
+- **Token che non sono il personaggio:** un'immagine del PG usata per un'illusione, un Simulacro, una statua, una
+  scena di viaggio. Oggi restano immagini nude. Con l'aggancio al trascinamento diventano il personaggio: PF
+  condivisi con il token vero. Oggi lo stesso rischio c'è solo se entrano in iniziativa.
+- **Scritture in più:** ogni PG trascinato in ogni scena riceve metadata, anche dove non si combatte. Pochi byte per
+  l'identità, qualche kB se arriva anche la scheda (V3 la riallinea). Sono metadata del token, non della stanza: il
+  budget della stanza non è toccato. Il registro delle schede si riscrive solo se cambia.
+- **Mostri:** l'aggancio non vale per le schede dei mostri (D1 del bugfix), e deve restare così.
+
+**Alternative, senza toccare il momento dell'aggancio:**
+
+- **A. Mettere ordine all'ingresso** (N2, N3, N4 sotto): la memoria per nome non scrive su un token che ha già o sta
+  per avere un'identità; lo stato saltato si riprova; un token appena agganciato non scrive i suoi PF nel registro.
+  Toglie I2 e I3 lasciando tutto il resto com'è.
+- **B. Far ridisegnare il tracker** (N1): toglie I1, che è la più probabile, per tutti i token e non solo per i PG.
+- **C. Solo l'identità al trascinamento, i dati all'ingresso:** il token prende `actorProfileId` subito, ma PF, stato
+  e fazione arrivano quando entra in iniziativa. Rispetta «barre e fazione solo in iniziativa», ma chiede allo store
+  dei PF e allo stato di aspettare `inInitiative`: è un cambio della regola «un token agganciato è ripristinato», che
+  oggi vale anche per i token fuori dall'iniziativa nelle scene aperte. Rischio medio-alto.
+
+**Parere:** non come primo passo. I1 è un difetto di disegno e l'aggancio anticipato lo nasconde solo per i PG; I2 e
+I3 si chiudono con A, con patch piccole e senza cambiare cosa è un token agganciato. L'aggancio al trascinamento
+si può riprendere dopo, se le prove dicono che l'ingresso è ancora lento o instabile.
+
+### Lotti proposti
+
+Nessun lotto tocca l'ordine d'iniziativa, il turno attivo o gli item delle barre.
+
+| Lotto | Cosa | File | Tocca PF, token, stanza? | Rischio |
+| --- | --- | --- | --- | --- |
+| **N0** | Diagnostica: lo sfondo scrive `[actor-archive] ingresso in iniziativa` per ogni token nudo che entra, e due secondi dopo una seconda riga con identità, chi l'ha data, PF del token e del registro, stato del token uguale o no a quello dell'archivio | `background.js` (solo `console.info`) | no | minimo |
+| **N1** | I1: durante la compilazione il tracker ridisegna le card **che non hanno un editor aperto** quando i loro dati cambiano. In alternativa, più piccola: la compilazione parte dopo che i token entrati si sono assestati (identità arrivata, o un secondo) | `initiativeList.js` (`__runScheduledIncrementalTrackerItems`, oppure la sola chiamata a `startInitiativeFillMode` di riga 12871) | no: solo disegno | **medio**: è il file fragile, e `renderAll()` protegge apposta gli editor aperti. La patch non deve passare da `renderAll`; va vista in vista compatta e in vista espansa |
+| **N2** | I2: un token il cui stato è stato saltato per la collisione **non** viene segnato come ripristinato e il ripristino si riprova dopo mezzo secondo, due volte al massimo | `actorStateArchive.js` | sì: metadata del token (slot, PF temporanei); non i PF, non la stanza | basso-medio: la riprova usa lo stesso controllo «è cambiato nel frattempo» |
+| **N3** | I3, lato memoria: l'autoriempimento ricontrolla dal vivo, e nella scrittura, che il token sia ancora senza identità | `hpMemory.js` (due condizioni in più) | sì: PF, ma solo scritture in meno | basso. `hpMemory` non viene tolta né aggirata: i token mai agganciati restano come oggi |
+| **N4** | I3, lato store: un token che ha appena preso l'identità e cambia tra piano e scrittura non salva i suoi PF nel registro; il ripristino si riprova una volta. È la regola di V2 | `actorVitalsStore.js` | sì: PF e registro (stanza, archivio, server) | medio: sincronizzazione dei PF. Da guardare: due token dello stesso personaggio, PF condivisi, forme |
+| **N5** | I4: il «+» dà a un token nudo la fazione ricordata dal personaggio (PG o alleato) quando nome e immagine portano a una sola scheda con identità, prima di «nemico» | `initiativeList.js`, il blocco del «+» | sì: fazione del token all'ingresso | basso-medio: file fragile, ma è un blocco isolato; il registro delle fazioni della stanza resta più forte (regola di S1) |
+
+Ordine consigliato: **N0** e le prove sotto, per sapere quale causa è vera; poi **N3** e **N2** (piccoli, fermano le
+perdite); **N1** con la sua patch prevista; **N4** insieme a V2. N5 e l'aggancio al trascinamento dopo.
+
+### Decisioni
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| E1 | N0 subito, e le tre prove sotto prima di altro codice? | **sì**: la prova 1 costa un tasto |
+| E2 | N1: si tocca `initiativeList.js` per ridisegnare le card durante la compilazione? Quale delle due forme? | **sì, la seconda** (la compilazione parte dopo l'assestamento): un solo punto, nessun ridisegno nuovo. La prima solo se non basta |
+| E3 | N2 e N3: via libera? | **sì** |
+| E4 | N4: vale insieme a D2 (un token non ancora ripristinato non scrive i suoi PF)? | **sì**, con V2 |
+| E5 | Identità al trascinamento | **no per ora**; si rivede dopo N1–N4. Se sì, va decisa prima la regola per fazione e barre fuori dall'iniziativa |
+| E6 | La memoria per nome per i personaggi che hanno un'identità: si smette di usarla del tutto? | è A7 (`hpMemory` solo per i token mai collegati); N3 ne anticipa la parte che fa danni |
+
+### Prove per l'utente
+
+Quando, dopo l'ingresso in iniziativa, un PG mostra valori vecchi. **Senza ricaricare.**
+
+1. **I1 in un tasto.** Guarda se un badge dell'iniziativa è tratteggiato o ha il campo aperto (la compilazione è
+   accesa). Premi **Esc** nel campo dell'iniziativa aperto, o scrivi le iniziative fino all'ultima. Se i valori vanno a posto da soli, era
+   il disegno fermo: i dati erano giusti.
+2. **I1, controprova.** Prima di Esc guarda la finestra dei giocatori sullo schermo del tavolo e le barre sulla mappa:
+   se lì i PF sono giusti e nel tracker del GM no, è I1.
+3. **I2 e I3: i dati.** Opzioni → Archivio degli attori → **Riallinea la scena**. Nella console dello sfondo la riga
+   `[actor-archive] riaggancio, token della scena` dà `pfToken` e `pfRegistro` con l'ora.
+   - PF giusti nel registro, e dopo il riallineamento anche slot e risorse a posto → era I2 (lo stato saltato).
+   - `pfRegistro` con i PF vecchi e l'ora dell'ingresso in iniziativa → è I3: la memoria per nome ha vinto. Qui il
+     ricaricamento non aiuta; i PF giusti vanno rimessi a mano.
+4. **Da dove viene il numero vecchio.** Nella console del contesto `background.html`:
+
+   ```js
+   Object.entries(JSON.parse(localStorage.getItem("com.thebigpicture.initiative/hpMemory/local") || "{}"))
+     .filter(([key]) => /dars|gunter|zorya|laxir/i.test(key))
+     .map(([key, entry]) => ({ nome: key.split("||")[0], pf: `${entry.hp}/${entry.hpMax}`,
+       del: entry.t ? new Date(entry.t).toLocaleString("it-IT") : "", fazione: entry.attitude || "" }));
+   ```
+
+   Se i PF «vecchi» visti nel tracker sono quelli di questa tabella, vengono dalla memoria per nome. Lo script non è
+   stato provato dentro Owlbear; la memoria della stanza (`…/hpMemory` nei metadata) non si legge dalla console.
+5. **Il disegno fermo, nel dettaglio.** Nel contesto del tracker: `__tbpInitiativeDiagnostics.enable()`, poi metti un PG
+   in iniziativa. Le righe `render:incremental-skipped-suspended` e i ridisegni «deferred» dopo l'ingresso dicono che
+   i dati sono arrivati e il tracker non li ha disegnati.
+
+### Esito della prova dell'Esc, di N2 e di N3
+
+28 novembre 2026, sera. **I1 smentita:** in stanza i valori sono già giusti mentre il bordo dell'iniziativa è ancora
+tratteggiato, quindi il tracker fermo alla compilazione non è la causa. N1 resta in sospeso.
+
+L'utente ha approvato N3 e N2:
+
+- **N3** (`hpMemory.js`, `applyHPMemoryToSceneForMissingHP`): prima di scrivere, la memoria per nome ricontrolla che il
+  token sia ancora senza identità, sia nella rilettura dal vivo sia dentro la scrittura. I membri di un gruppo a PF
+  condivisi (`sharedHpGuard`) restano come prima. Test: un token che prende l'identità mentre la memoria legge non
+  riceve i PF della memoria; senza identità la memoria lo riempie ancora. Senza la correzione il primo fallisce.
+- **N2** (`actorStateArchive.js`, `restore`): un token cambiato fra il piano e la scrittura non è contato ripristinato
+  e si ripristina di nuovo dopo mezzo secondo, due volte al massimo; dopo, è contato come prima, così il suo gioco
+  arriva comunque all'archivio. Aiuto, Banchetto e fazione continuano ad arrivare già al primo giro (205e25bd). Test:
+  gli slot saltati nella gara arrivano al secondo giro, e fino ad allora un cambio del token non scrive l'archivio.
+  Senza la correzione fallisce.
+
+Le prove sono in [PROVE_IN_STANZA.md](PROVE_IN_STANZA.md), D5 (N2, N3).
+
+### Cosa non ho verificato, per questa strada
+
+- I1 non è riprodotto: serve il tracker vero o il banco. È letto nel codice, riga per riga.
+- I tempi veri dei quattro scrittori in stanza, e quindi quanto spesso capitano I2 e I3. Le collisioni di I2 sono già
+  state viste in stanza; I3 no.
+- Quali valori erano vecchi nell'episodio (PF, slot, fazione, scheda): l'utente ha detto «alcuni valori».
+- Se le barre sulla mappa compaiono per un token con PF fuori dall'iniziativa.
+- Le riproduzioni sono un secondo script fuori dal repository, sui moduli veri: I2 (con il ricaricamento che ripara e
+  l'archivio che poi perde gli slot), I3, e il controllo (senza scrittura in mezzo il token prende i PF del registro).
+
 ## Prove in stanza per confermare la diagnosi
+
+*Scritte prima della prova in produzione: valgono per i token che compaiono già agganciati e per l'import. Per
+l'ingresso in iniziativa vedi «Prove per l'utente» qui sopra.*
 
 Da fare **prima** di ricaricare, quando un token mostra valori vecchi. Non sono state fatte: lo studio non ha aperto
 Owlbear. Le prove nuove non sono ancora in `PROVE_IN_STANZA.md`.
@@ -237,11 +482,11 @@ Owlbear. Le prove nuove non sono ancora in `PROVE_IN_STANZA.md`.
    (C1, C7), un'ora di un'altra prova vuol dire copia locale (C4).
 2. **In incognito.** La stessa sequenza in una finestra in incognito (copie locali vuote). Se il difetto resta, non
    sono le copie locali.
-3. **C1 a comando.** Scena aperta da qualche secondo. Trascina dalla barra un PG **senza** identità (Karmakar) e,
-   entro due secondi, uno **con** identità (Anyanca). Atteso oggi: il secondo può restare con i valori dell'asset. Poi
-   rifai trascinandoli a dieci secondi l'uno dall'altro: atteso giusto.
-4. **C5 a comando.** In una scena cambia la CA di un PG e salva. Apri un'altra scena, aspetta, trascina lo stesso PG
-   dalla barra (asset con identità). **Senza aprire la scheda** (aprirla la riallinea): dove il plugin mostra la CA
+3. **C1 a comando.** *Non si può fare con la barra: gli asset arrivano nudi. Vale solo con token copiati da un'altra
+   scena (Ctrl+C, Ctrl+V), che portano l'identità.* Scena aperta da qualche secondo. Incolla un PG **senza** identità e,
+   entro due secondi, uno **con** identità. Prima di V1 il secondo poteva restare con i valori della copia.
+4. **C5 a comando.** *Come sopra: solo con un token copiato da un'altra scena.* In una scena cambia la CA di un PG e
+   salva. Apri un'altra scena, aspetta, incolla lo stesso PG copiato prima del cambio. **Senza aprire la scheda** (aprirla la riallinea): dove il plugin mostra la CA
    senza la scheda, per esempio nella console degli attacchi, è quella vecchia. Cambia scena e torna: è quella nuova.
 5. **C6.** Dopo un deploy, senza F5: Opzioni → Manutenzione mostra la versione delle Opzioni. Se una prova fallisce e
    dopo F5 riesce senza altre differenze, rifalla partendo da F5: se non fallisce più, era la pagina vecchia.
@@ -308,10 +553,11 @@ stanze che non sono ancora in un archivio stanno solo lì.
 
 - Dentro Owlbear: i tempi veri (quanto dura il ripristino di un token, quando parte l'evento del secondo), e quindi
   quanto spesso capita C1. Il meccanismo è riprodotto, la frequenza no.
-- Che l'asset della barra porti davvero i metadata del plugin: lo dicono le prove del 28/11, non l'ho riletto.
+- ~~Che l'asset della barra porti davvero i metadata del plugin~~: **smentito** dalla prova in produzione, gli asset
+  arrivano nudi (vedi la correzione in testa).
 - Quale build girava in ogni episodio (C6).
-- Il tracker: disegna dai metadata del token e non l'ho trovato a tenere PF vecchi, ma `initiativeList.js` non l'ho
-  letto tutto.
+- Il tracker: nella prima stesura non l'avevo trovato a tenere valori vecchi. **Li tiene**, durante la compilazione
+  delle iniziative (I1, nella sezione dell'ingresso in iniziativa).
 - Le riproduzioni sono uno script fuori dal repository, sui moduli veri di `actorVitalsStore.js`: il controllo (due
   token a distanza), C1 a 0/0 con il riavvio che ripara, C1 con PF validi che battono il registro, C3, C4 con e
   senza copia locale. Nessun test è stato aggiunto al repository.
