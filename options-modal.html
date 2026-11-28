@@ -15,6 +15,11 @@
       .five-tools-archive-status { font-weight: var(--obrt-weight-regular); }
       .five-tools-archive-status[data-tone="error"] { color: #fecaca; }
       .five-tools-archive-status[data-tone="ok"] { color: #bbf7d0; }
+      /* Riunire due identità (docs/STUDIO_RIUNIRE_IDENTITA.md, R1–R2): one box per character with more than one identity. */
+      .actor-archive-duplicates { display: grid; gap: 8px; }
+      .actor-archive-duplicate { display: grid; gap: 6px; margin: 0; padding: 8px 10px; border: 1px solid rgba(148,163,184,.28); border-radius: 10px; }
+      .actor-archive-duplicate legend { padding: 0 4px; font-weight: var(--obrt-weight-medium, 600); }
+      .actor-archive-duplicate-choice { display: flex; gap: 8px; align-items: baseline; font-weight: var(--obrt-weight-regular); cursor: pointer; }
     </style>
     <style>
       html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
@@ -348,6 +353,10 @@
                 <button class="secondary" type="button" data-action="actor-archive-realign">Riallinea la scena</button>
               </div>
               <small class="five-tools-archive-status" data-actor-archive-realign-status role="status" aria-live="polite"></small>
+            </div>
+            <div class="option-field five-tools-archive">
+              <span>Personaggi doppi</span>
+              <div class="actor-archive-duplicates" data-actor-archive-duplicates></div>
             </div>
           </article>
         </section>

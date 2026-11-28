@@ -692,7 +692,13 @@ const actorArchiveSection = document.querySelector("[data-actor-archive]");
 if (actorArchiveSection) {
   import("./actorArchivePanel.js").then(({ mountActorArchivePanel }) => {
     // Lot A6: the panel's file buttons and status are for the room open, known once OBR is ready.
-    actorArchivePanel = mountActorArchivePanel(actorArchiveSection, { getRoomId: () => OBR.room.id });
+    actorArchivePanel = mountActorArchivePanel(actorArchiveSection, {
+      getRoomId: () => OBR.room.id,
+      // Lot R1 of docs/STUDIO_RIUNIRE_IDENTITA.md: the open scene's tokens of each identity.
+      getSceneItems: async () => (await OBR.scene.isReady()) ? OBR.scene.items.getItems() : [],
+      // Lot R2: «Riunisci», loaded when the GM uses it.
+      mergeIdentities: (args) => import("./actorIdentityMerge.js").then(({ mergeActorIdentities }) => mergeActorIdentities(args)),
+    });
     OBR.onReady(() => actorArchivePanel?.refresh?.());
   }, (error) => {
     console.warn("[options-panel] archivio degli attori:", error?.message || error);

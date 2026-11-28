@@ -60,6 +60,7 @@ import {
 } from "./metadataKeyScoped.js";
 import { ACTOR_ARCHIVE_KIND_ACTOR, withLocalActorArchiveSection } from "./actorArchiveCore.js";
 import { ACTOR_STATE_ARCHIVE_SECTION, rememberedActorAttitude } from "./actorStateArchiveCore.js";
+import { actorIdentityMergedRegistry } from "./actorIdentityMergeCore.js";
 import { actorArchiveEnabled, createActorArchiveStore, notifyActorArchiveDirty } from "./actorArchiveStore.js";
 import { readActorArchiveServer } from "./actorArchiveConfig.js";
 import { droppedRoomCardsNoticeText, initiativeCardArchiveWrites, initiativeCardRegistryFromArchive } from "./initiativeCardArchiveCore.js";
@@ -1205,6 +1206,19 @@ export async function rememberedActorAttitudesForItems(items = []) {
     console.warn("[initiative-card] fazione ricordata:", error?.message || error);
   }
   return result;
+}
+
+// Lot R2 of docs/STUDIO_RIUNIRE_IDENTITA.md («Riunisci»): the keys of the identity fromId, and every entry with it or with
+// intoId, lead to the newer card of the two with the identity intoId, dated now; in the Room, the old local copy and the
+// archive, by the registry's usual write (and its room budget). Returns the entry written, or null (no card of either).
+export async function mergeInitiativeCardActorIdentity({ fromId, intoId, fromKeys = [] } = {}) {
+  let written = null;
+  await updateRoomCards((registry) => {
+    const { registry: next, entry } = actorIdentityMergedRegistry(registry, { fromId, intoId, fromKeys });
+    written = entry;
+    return next;
+  });
+  return written;
 }
 
 export async function migrateInitiativeCardActorIdentities(

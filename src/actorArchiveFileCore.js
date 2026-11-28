@@ -104,6 +104,8 @@ export function actorArchiveContentCounts(records) {
   for (const record of Array.isArray(records) ? records : []) {
     if (!plainObject(record?.sections) || !Object.keys(record.sections).length) continue;
     if (record.kind === ACTOR_ARCHIVE_KIND_ACTOR) {
+      // Lot R2 of docs/STUDIO_RIUNIRE_IDENTITA.md: an identity merged into another is a reference, not a character.
+      if (plainObject(record.sections.card?.value) && record.sections.card.value.mergedInto) continue;
       if (hasCard(record)) actors += 1;
       else hpOnly += 1;
     } else if (record.kind === ACTOR_ARCHIVE_KIND_CARD_KEY) cards += 1;

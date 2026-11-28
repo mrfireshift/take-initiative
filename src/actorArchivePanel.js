@@ -20,6 +20,11 @@ import {
   parseActorArchiveFile,
 } from "./actorArchiveFileCore.js";
 import {
+  actorIdentityDuplicateLines,
+  actorIdentityDuplicates,
+  actorIdentityMergeConfirmText,
+} from "./actorIdentityDuplicatesCore.js";
+import {
   ACTOR_ARCHIVE_MIN_KEY_LENGTH,
   ACTOR_ARCHIVE_STATUS_KEY,
   normalizeActorArchiveUrl,
@@ -177,6 +182,9 @@ export function mountActorArchivePanel(root, {
   getRoomId = () => "",
   createStore = createActorArchiveStore,
   notifyDirty = notifyActorArchiveDirty,
+  getSceneItems = async () => [],
+  // Lot R2: «Riunisci» ({ fromId, intoId } → { tokens }); null: the list stays read-only.
+  mergeIdentities = null,
 } = {}) {
   const enabledInput = root?.querySelector("[data-actor-archive-enabled]");
   const urlInput = root?.querySelector("[data-actor-archive-url]");
@@ -187,6 +195,7 @@ export function mountActorArchivePanel(root, {
   const importButton = root?.querySelector('[data-action="actor-archive-import"]');
   const fileInput = root?.querySelector("[data-actor-archive-file]");
   const fileStatusNode = root?.querySelector("[data-actor-archive-file-status]");
+  const duplicatesNode = root?.querySelector("[data-actor-archive-duplicates]");
   // Lot V0 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md: the open scene's characters take again their card, hit points and
   // play state from the registry and the archive, by the road an import takes (no file); the remedy without a reload.
   const realignButton = root?.querySelector('[data-action="actor-archive-realign"]');
@@ -234,9 +243,124 @@ export function mountActorArchivePanel(root, {
       return;
     }
     try {
-      sayOn(fileStatusNode, actorArchiveCountsText(actorArchiveContentCounts(await archiveStore().list(room))));
+      const records = await archiveStore().list(room);
+      sayOn(fileStatusNode, actorArchiveCountsText(actorArchiveContentCounts(records)));
     } catch {
       sayOn(fileStatusNode, "L'archivio di questo browser non si legge.", "error");
+    }
+  }
+
+  // Lot R1: the characters with more than one identity, one line per identity; the scene's tokens are counted when the
+  // scene is read. Lot R2: a choice of the identity that stays (the proposed one first) and «Riunisci», confirmed.
+  const mergeChoice = new Map();
+  let mergeConfirming = "";
+  let mergeBusy = false;
+  let mergeMessage = null;
+  const element = (tag, attributes = {}, text = "") => {
+    const node = host.document.createElement(tag);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+    if (text) node.textContent = text;
+    return node;
+  };
+  async function renderDuplicates() {
+    if (!duplicatesNode || !host.document) return;
+    const room = roomId();
+    if (!actorArchiveEnabled() || !room) {
+      duplicatesNode.replaceChildren(element("small", { class: "five-tools-archive-status" },
+        actorArchiveEnabled() ? "" : "Accendi l'archivio per vedere i personaggi doppi."));
+      return;
+    }
+    let records = [];
+    let items = [];
+    try { records = await archiveStore().list(room); } catch { return; }
+    try { items = await getSceneItems(); } catch {}
+    const groups = actorIdentityDuplicates(records, { items });
+    const children = [];
+    if (mergeMessage) {
+      const note = element("small", { class: "five-tools-archive-status", role: "status" }, mergeMessage.text);
+      note.dataset.tone = mergeMessage.kind;
+      note.dataset.state = mergeMessage.kind;
+      children.push(note);
+    }
+    if (!groups.length) {
+      children.push(element("small", { class: "five-tools-archive-status" }, actorIdentityDuplicateLines([])[0]));
+      duplicatesNode.replaceChildren(...children);
+      return;
+    }
+    groups.forEach((group, index) => {
+      const lines = actorIdentityDuplicateLines([group]);
+      const box = element("fieldset", { class: "actor-archive-duplicate" });
+      box.append(element("legend", {}, lines[0]));
+      const chosen = group.identities.some((identity) => identity.id === mergeChoice.get(group.name))
+        ? mergeChoice.get(group.name) : group.proposedId;
+      group.identities.forEach((identity, position) => {
+        const label = element("label", { class: "actor-archive-duplicate-choice" });
+        const radio = element("input", { type: "radio", name: `actor-archive-duplicate-${index}`, value: identity.id });
+        radio.checked = identity.id === chosen;
+        radio.disabled = !mergeIdentities || mergeBusy;
+        radio.addEventListener("change", () => {
+          mergeChoice.set(group.name, identity.id);
+          mergeConfirming = "";
+          void renderDuplicates();
+        });
+        label.append(radio, element("span", {}, lines[position + 1].trim()));
+        box.append(label);
+      });
+      if (mergeIdentities) {
+        const confirming = mergeConfirming === group.name;
+        const row = element("div", { class: "five-tools-archive-row" });
+        const button = element("button", { class: "secondary", type: "button" }, confirming ? "Conferma" : "Riunisci");
+        button.disabled = mergeBusy;
+        button.addEventListener("click", () => { void onMerge(group, chosen); });
+        row.append(button);
+        if (confirming) {
+          const cancel = element("button", { class: "secondary", type: "button" }, "Annulla");
+          cancel.disabled = mergeBusy;
+          cancel.addEventListener("click", () => { mergeConfirming = ""; void renderDuplicates(); });
+          row.append(cancel);
+        }
+        box.append(row);
+        if (confirming) {
+          const warning = element("small", { class: "five-tools-archive-status" }, actorIdentityMergeConfirmText(group, chosen));
+          warning.dataset.tone = "error";
+          warning.dataset.state = "error";
+          box.append(warning);
+        }
+      }
+      children.push(box);
+    });
+    duplicatesNode.replaceChildren(...children);
+  }
+
+  async function onMerge(group, survivorId) {
+    if (mergeBusy || !mergeIdentities) return;
+    if (mergeConfirming !== group.name) {
+      mergeConfirming = group.name;
+      mergeMessage = null;
+      await renderDuplicates();
+      return;
+    }
+    mergeBusy = true;
+    mergeMessage = { text: `Riunisco ${group.name}…`, kind: "" };
+    await renderDuplicates();
+    try {
+      let tokens = 0;
+      for (const identity of group.identities) {
+        if (identity.id === survivorId) continue;
+        tokens += (await mergeIdentities({ fromId: identity.id, intoId: survivorId }))?.tokens || 0;
+      }
+      mergeMessage = {
+        text: `${group.name}: riunita in …${String(survivorId).slice(-8)}.${tokens ? ` ${tokens} token della scena ${tokens === 1 ? "aggiornato" : "aggiornati"}.` : ""} I token delle altre scene restano com'erano.`,
+        kind: "ok",
+      };
+    } catch (error) {
+      mergeMessage = { text: `Riunione non riuscita: ${error?.message || error}`, kind: "error" };
+    } finally {
+      mergeBusy = false;
+      mergeConfirming = "";
+      mergeChoice.delete(group.name);
+      await renderFileLine();
+      await renderDuplicates();
     }
   }
 
@@ -247,6 +371,7 @@ export function mountActorArchivePanel(root, {
     keyInput.placeholder = server ? "Salvata: lascia vuoto per tenerla" : `Almeno ${ACTOR_ARCHIVE_MIN_KEY_LENGTH} caratteri`;
     say(actorArchiveStatusText({ enabled: enabledInput.checked, server, status: readActorArchiveStatus(), roomId: roomId() }));
     void renderFileLine();
+    if (!mergeBusy && !mergeConfirming) void renderDuplicates();
   };
 
   const onExport = async () => {
