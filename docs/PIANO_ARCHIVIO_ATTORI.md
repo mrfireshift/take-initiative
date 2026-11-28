@@ -982,5 +982,95 @@ Cosa ha trovato, e cosa è stato corretto (non committato):
   stanza; gli altri si contano a parte, nella riga («3 personaggi, 18 con i soli PF e 0 schede senza personaggio») e nel
   messaggio dell'import. Visto nella stanza di prova.
 
+**Richiesta dell'utente, compito successivo (28/11):** dopo la prova 7 (slot, risorse e PF temporanei tra le scene,
+superata in produzione), anche le pill dovrebbero passare da una scena all'altra con il personaggio. Oggi lo stato di
+gioco (A5) porta i PF temporanei senza la pill che li ha dati, e le capacità accese restano della scena: va studiato
+quali pill seguono il personaggio e quali restano legate alla scena (aure, zone, concentrazione).
+
 Restano da fare a mano, con le scene: le prove di PF, quiete, slot e risorse, tiri salvezza contro la morte, riposo,
 file vecchio e spegnimento, la prova a server spento e quelle con due computer.
+
+## A6 bis: il riaggancio dopo l'import, la patch prevista
+
+Scritta prima del codice. L'utente ha dato il via, con H1 e H2 come proposte. È il passo rimandato di G3: nella prova in stanza i token messi in una stanza
+nuova hanno preso i PF dell'archivio solo al primo riavvio del plugin, perché si agganciano ai personaggi solo lì.
+
+### Cosa c'è oggi
+
+- All'avvio, lo sfondo del GM aggancia i token PG e alleati della scena aperta che non hanno ancora un personaggio
+  (`migrateInitiativeCardActorIdentities`). Il token prende l'`actorProfileId` solo quando nome e immagine portano a
+  una sola scheda. Poi parte il registro dei PF, che ripristina PF e stato di gioco.
+- All'apertura di una scena il registro ripristina i token già agganciati, ma nessuno aggancia quelli nuovi. In una
+  stanza nuova con più scene, i token delle altre scene restano staccati finché il plugin non riparte mentre la scena
+  è aperta.
+
+### La patch
+
+1. **Il pannello avvisa lo sfondo.** Dopo un import che ha preso qualcosa, manda sul canale dell'archivio il messaggio
+   `imported`, oltre a `sync-now`.
+2. **Lo sfondo riaggancia la scena aperta.** Il servizio di A3 riceve il messaggio e chiama `onImported`. Lo sfondo:
+   - aggancia i token senza personaggio con la stessa funzione dell'avvio;
+   - riallinea le schede dei token (la strada di R1b);
+   - riallinea PF e stato di gioco di tutti i personaggi della scena, con la strada dei PF arrivati dal server
+     (`realignActors`, lotti A4 e A5).
+3. **Lo stesso all'apertura di ogni scena (H2).** Con l'archivio acceso, all'apertura di una scena lo sfondo aggancia i
+   token nuovi della scena prima del ripristino. Così una stanza nuova si sistema scena per scena, senza ricaricare.
+4. **Il messaggio dell'import cambia:** «I token della scena aperta sono già agganciati; quelli delle altre scene alla
+   loro apertura.»
+
+Con l'archivio spento non cambia niente: il messaggio parte solo da un import, che chiede l'archivio acceso, e
+l'aggancio all'apertura della scena è solo con l'archivio acceso.
+
+| Pezzo | File |
+| --- | --- |
+| Messaggio e testo | `src/actorArchivePanel.js` |
+| `onImported` sul canale | `src/actorArchiveSyncRuntime.js` |
+| Riaggancio e aggancio all'apertura della scena | `src/background.js` |
+
+### Rischi
+
+| Rischio | Come lo tengo |
+| --- | --- |
+| Scritture sui token: l'identità | la funzione dell'avvio, così com'è: solo PG e alleati, solo quando nome e immagine portano a una sola scheda; un caso ambiguo resta staccato |
+| Scritture sui token: PF e stato di gioco | la strada del ripristino di A4 e A5, che rilegge il token e scarta un ripristino se il token è cambiato nel frattempo |
+| La memoria vecchia dei PF (`hpMemory`) | il passo dell'avvio che la consulta per i token appena agganciati non si ripete: serve alle stanze senza archivio |
+| Cambio di scena a metà | ogni passo controlla l'epoca della scena e si ferma se è cambiata |
+| Due finestre del GM | ognuna riaggancia, come all'avvio; le scritture sono le stesse e la seconda non trova niente da fare |
+| Giocatori | tutto avviene nello sfondo del GM |
+
+Turni, ordine d'iniziativa e barre sulla mappa non sono toccati. `initiativeList.js` non è toccato.
+
+### Decisioni
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| H1 | Dopo un import, lo sfondo riaggancia subito la scena aperta | **sì** |
+| H2 | Con l'archivio acceso, all'apertura di ogni scena lo sfondo aggancia i token nuovi | **sì**: senza, una stanza nuova va ricaricata in ogni scena |
+
+## Esito di A6 bis (28 novembre 2026)
+
+Fatto come previsto sopra, non committato.
+
+- `src/actorArchivePanel.js`: dopo un import che ha preso qualcosa il pannello manda `imported` (al posto di
+  `sync-now`); il messaggio dice «I token della scena aperta li prendono adesso, quelli delle altre scene alla loro
+  apertura».
+- `src/actorArchiveSyncRuntime.js`: `imported` fa partire subito un giro, come `sync-now`, e chiama `onImported`.
+- `src/background.js`: `relinkActorTokens`, con l'archivio acceso: aggancia i token della scena senza personaggio
+  (`migrateInitiativeCardActorIdentities`, la funzione dell'avvio), riallinea le schede (R1b) e poi PF e stato di gioco
+  (`realignActors`). Dopo un import per tutti i personaggi della scena (H1), all'apertura di ogni scena solo per quelli
+  appena agganciati (H2).
+
+**Test:** il servizio che riceve `imported` (un giro subito e `onImported`), il messaggio e i testi del pannello. Suite
+completa verde, 6.694 test; build riuscita in una cartella temporanea.
+
+**Non provato:** il riaggancio vero, dentro Owlbear. `background.js` non ha test di unità, e per la prova servono token
+non ancora agganciati, che si mettono solo a mano.
+
+### Prova in stanza di A6 bis
+
+Con la build che contiene A6 bis (la locale, oppure Render dopo il push) e l'archivio acceso:
+
+1. In una stanza nuova, con una scena aperta, metti i token di due PG dalla libreria degli asset. Importa il file
+   dell'archivio della campagna **senza ricaricare**: i token prendono subito scheda, PF e slot dell'archivio.
+2. Nella stessa stanza apri un'altra scena dove metti i token degli stessi PG, poi riaprila (o aprila dopo averli
+   messi): i token prendono scheda, PF e slot senza ricaricare la stanza.

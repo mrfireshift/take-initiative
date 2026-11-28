@@ -64,7 +64,8 @@ export function actorArchiveConflictNotice(conflicts) {
 /**
  * obr: the SDK (room.id, notification). onCardsPulled: called after cards arrived from the server, to realign the
  * scene's tokens. onVitalsPulled(actorProfileIds): the same for hit points (lot A4), onStatePulled(actorProfileIds) for
- * the play state of other characters (lot A5). subscribeSceneReady(listener):
+ * the play state of other characters (lot A5). onImported(): a page of the plugin imported a file into the archive
+ * (lot A6 bis), to relink the open scene's tokens. subscribeSceneReady(listener):
  * calls listener at every scene opening and returns its unsubscribe. Returns { syncNow, stop }.
  */
 export function mountActorArchiveSync({
@@ -74,6 +75,7 @@ export function mountActorArchiveSync({
   onCardsPulled = null,
   onVitalsPulled = null,
   onStatePulled = null,
+  onImported = null,
   subscribeSceneReady = null,
   host = globalThis,
   setTimer = (callback, delay) => setTimeout(callback, delay),
@@ -159,7 +161,11 @@ export function mountActorArchiveSync({
       const type = event?.data?.type;
       // Hit points and play state (lot A5) alike: after two seconds of quiet.
       if (type === ACTOR_VITALS_ARCHIVE_SECTION || type === "state") schedule(ACTOR_ARCHIVE_VITALS_QUIET_MS, { quiet: true });
-      else schedule(type === "sync-now" ? 0 : DIRTY_DELAY_MS);
+      else schedule(type === "sync-now" || type === "imported" ? 0 : DIRTY_DELAY_MS);
+      // Lot A6 bis (decision H1): after an import the open scene's tokens are relinked at once.
+      if (type === "imported" && typeof onImported === "function" && !stopped) {
+        Promise.resolve().then(onImported).catch((error) => console.warn("[actor-archive] relink after import:", error?.message || error));
+      }
     };
   }
   const onStorage = (event) => {

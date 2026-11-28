@@ -14,7 +14,7 @@ mock.module("@owlbear-rodeo/sdk", {
   } },
 });
 
-const { ACTOR_ARCHIVE_FLAG_KEY, createActorArchiveStore } = await import("../src/actorArchiveStore.js");
+const { ACTOR_ARCHIVE_FLAG_KEY, createActorArchiveStore, notifyActorArchiveDirty } = await import("../src/actorArchiveStore.js");
 const { createActorArchiveSync } = await import("../src/actorArchiveSync.js");
 const {
   ACTOR_ARCHIVE_FILE_FORMAT,
@@ -173,9 +173,9 @@ test("A6 importa in un'altra stanza: le sezioni vanno in coda, salgono al server
   const result = await importActorArchiveRoomFile({ store: laptop, roomId: ROOM_B, text: file.json,
     notifyDirty: (type) => dirty.push(type) });
   assert.deepEqual(result, { ok: true, actors: 1, hpOnly: 0, cards: 1, older: 0, same: 0, skipped: 0, sameRoom: false });
-  assert.deepEqual(dirty, ["sync-now"]);
+  assert.deepEqual(dirty, ["imported"], "the background synchronizes and relinks the open scene (A6 bis)");
   assert.equal(actorArchiveImportText(result),
-    "Importati 1 personaggio e 1 scheda senza personaggio. Ricarica la stanza: i token si agganciano ai personaggi all'avvio del plugin.");
+    "Importati 1 personaggio e 1 scheda senza personaggio. I token della scena aperta li prendono adesso, quelli delle altre scene alla loro apertura.");
   const pending = await laptop.listPending(ROOM_B);
   assert.deepEqual(pending.map((entry) => [entry.record.id, entry.record.name, entry.pending.map((section) => section.section)]), [
     ["actor-brina", "Brina", ["card", "vitals", "state"]],
@@ -203,7 +203,7 @@ test("A6 importa in un'altra stanza: le sezioni vanno in coda, salgono al server
   // Into the room it came from, the tokens take it at the next scene opening.
   const back = newStore();
   const same = await importActorArchiveRoomFile({ store: back, roomId: ROOM_A, text: file.json, notifyDirty: () => {} });
-  assert.match(actorArchiveImportText(same), /alla prossima scena aperta\.$/);
+  assert.match(actorArchiveImportText(same), /alla loro apertura\.$/);
   assert.equal((await importActorArchiveRoomFile({ store: back, roomId: ROOM_A, text: "{}" })).ok, false);
 });
 
@@ -220,9 +220,9 @@ test("A6 testi: lo stato della stanza aperta, l'ultimo conflitto, quanto c'è ne
   assert.equal(actorArchiveCountsText({ actors: 6, cards: 1 }), "In questa stanza: 6 personaggi e 1 scheda senza personaggio.");
   assert.equal(actorArchiveCountsText({ actors: 3, hpOnly: 18, cards: 0 }), "In questa stanza: 3 personaggi, 18 con i soli PF e 0 schede senza personaggio.");
   assert.equal(actorArchiveImportText({ ok: true, actors: 3, hpOnly: 18, cards: 0, sameRoom: false }),
-    "Importati 3 personaggi e 18 con i soli PF. Ricarica la stanza: i token si agganciano ai personaggi all'avvio del plugin.");
+    "Importati 3 personaggi e 18 con i soli PF. I token della scena aperta li prendono adesso, quelli delle altre scene alla loro apertura.");
   assert.equal(actorArchiveImportText({ ok: true, actors: 2, cards: 0, older: 3, skipped: 2, sameRoom: true }),
-    "Importati 2 personaggi. 3 sezioni più vecchie di quelle di questa stanza lasciate stare. 2 voci non leggibili saltate. I token li prendono alla prossima scena aperta.");
+    "Importati 2 personaggi. 3 sezioni più vecchie di quelle di questa stanza lasciate stare. 2 voci non leggibili saltate. I token della scena aperta li prendono adesso, quelli delle altre scene alla loro apertura.");
 });
 
 test("A6 servizio (G4): lo stato ricorda l'ultimo conflitto della stanza finché non ne arriva un altro", async () => {
@@ -260,6 +260,35 @@ test("A6 servizio (G4): lo stato ricorda l'ultimo conflitto della stanza finché
       values.set(ACTOR_ARCHIVE_STATUS_KEY, JSON.stringify({ ...second, roomId: ROOM_B }));
       await runtime.syncNow();
       assert.equal(JSON.parse(values.get(ACTOR_ARCHIVE_STATUS_KEY)).conflict, undefined);
+    } finally {
+      runtime.stop();
+    }
+  });
+});
+
+test("A6 bis: il messaggio «imported» sincronizza subito e chiede allo sfondo di riagganciare la scena aperta (H1)", async () => {
+  const values = new Map([[ACTOR_ARCHIVE_FLAG_KEY, "1"], [ACTOR_ARCHIVE_SERVER_KEY, JSON.stringify(SERVER)]]);
+  await withLocalStorage(values, async () => {
+    const timers = [];
+    let relinked = 0;
+    const runtime = mountActorArchiveSync({
+      obr: { room: { id: ROOM_A }, notification: { show: async () => {} } },
+      store: newStore(),
+      fetch: createArchiveServerReference({ key: KEY }).fetch,
+      onImported: async () => { relinked += 1; },
+      host: null,
+      setTimer: (callback, delay) => { timers.push(delay); return timers.length; },
+      clearTimer: () => {},
+    });
+    try {
+      timers.length = 0;
+      notifyActorArchiveDirty("imported");
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      assert.equal(relinked, 1);
+      assert.deepEqual(timers, [0], "a round at once, as «sync-now»");
+      notifyActorArchiveDirty("dirty");
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      assert.equal(relinked, 1, "only an import relinks");
     } finally {
       runtime.stop();
     }

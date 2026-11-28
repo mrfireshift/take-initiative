@@ -71,7 +71,7 @@ import {
   saveActorCanonicalHP,
   startActorVitalsRuntime,
 } from "./actorVitalsStore.js";
-import { isLegacyActorMigrationEligible } from "./actorIdentityCore.js";
+import { actorProfileIdFromItem, isLegacyActorMigrationEligible } from "./actorIdentityCore.js";
 import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
 import { createSharedHpInitiativeController } from "./sharedHpInitiativeController.js";
 import { planSharedHpFactions } from "./sharedHpCore.js";
@@ -98,6 +98,7 @@ import { retainActorVitalsRegistryWithinByteBudget } from "./actorVitalsCore.js"
 import { retainPlayerAssignmentMemoryWithinByteBudget } from "./playerAssignmentMemoryCore.js";
 import { roomBudgetPruningNotice } from "./roomBudgetNoticeCore.js";
 import { mountActorArchiveSync } from "./actorArchiveSyncRuntime.js";
+import { actorArchiveEnabled } from "./actorArchiveStore.js";
 import { mountActorStateArchive } from "./actorStateArchive.js";
 import { perfBootPage } from "./perfProbe.js";
 import { mountSecondGmWarning } from "./secondGmWarning.js";
@@ -357,6 +358,34 @@ OBR.onReady(async () => {
         if (phase === "ready") void realignInitiativeCards();
       });
       window.addEventListener("pagehide", () => unsubscribeCardEpoch(), { once: true });
+      // Archivio degli attori, lotto A6 bis: with the archive on, the scene's character tokens that have no character
+      // yet are linked as at start-up (only one card for their name and image), then the linked characters take their
+      // card, hit points and play state by the roads of R1b, A4 and A5. After an import every character of the scene
+      // is realigned (decision H1); at a scene opening only the ones just linked, the others the registry restores
+      // already (decision H2). A changed scene stops it.
+      const relinkActorTokens = async ({ realignAll = false } = {}) => {
+        const sceneEpoch = currentSceneEpoch();
+        const isCurrent = () => isCurrentSceneEpoch(sceneEpoch);
+        try {
+          if (!actorArchiveEnabled() || !await OBR.scene.isReady() || !isCurrent()) return;
+          const migration = await migrateInitiativeCardActorIdentities(await OBR.scene.items.getItems(), { isCurrent });
+          if (!isCurrent()) return;
+          const linked = new Set((migration.links || []).map((link) => link.actorProfileId).filter(Boolean));
+          if (!realignAll && !linked.size) return;
+          await realignInitiativeCards();
+          if (!isCurrent()) return;
+          const actorIds = realignAll
+            ? (await OBR.scene.items.getItems()).map((item) => actorProfileIdFromItem(item)).filter(Boolean)
+            : [...linked];
+          await actorVitalsStore.realignActors(actorIds, sceneEpoch);
+        } catch (error) {
+          console.warn("[actor-archive] relink:", error?.message || error);
+        }
+      };
+      const unsubscribeRelinkEpoch = subscribeSceneEpoch(({ phase }) => {
+        if (phase === "ready") void relinkActorTokens();
+      });
+      window.addEventListener("pagehide", () => unsubscribeRelinkEpoch(), { once: true });
       // Archivio degli attori, lotto A3: with the archive on and a server configured in this browser (the Options),
       // the working archive and the server are kept aligned; cards that arrive realign the scene's tokens.
       const actorArchiveSync = mountActorArchiveSync({
@@ -366,6 +395,8 @@ OBR.onReady(async () => {
         onVitalsPulled: (actorProfileIds) => actorVitalsStore.realignActors(actorProfileIds),
         // Lot A5: the play state comes by the same road, right after the hit points.
         onStatePulled: (actorProfileIds) => actorVitalsStore.realignActors(actorProfileIds),
+        // Lot A6 bis (decision H1): a file imported from the Options relinks the open scene at once.
+        onImported: () => relinkActorTokens({ realignAll: true }),
         subscribeSceneReady: (listener) => subscribeSceneEpoch(({ phase }) => { if (phase === "ready") listener(); }),
       });
       window.addEventListener("pagehide", () => actorArchiveSync.stop(), { once: true });

@@ -89,11 +89,8 @@ export function actorArchiveImportText(result) {
     parts.push(`${counted(result.older, "sezione più vecchia", "sezioni più vecchie")} di quelle di questa stanza ${result.older === 1 ? "lasciata" : "lasciate"} stare.`);
   }
   if (result.skipped) parts.push(`${counted(result.skipped, "voce non leggibile saltata", "voci non leggibili saltate")}.`);
-  if (imported) {
-    parts.push(result.sameRoom
-      ? "I token li prendono alla prossima scena aperta."
-      : "Ricarica la stanza: i token si agganciano ai personaggi all'avvio del plugin.");
-  }
+  // Lot A6 bis (decisions H1, H2): the GM's background relinks the open scene at once, the others when they open.
+  if (imported) parts.push("I token della scena aperta li prendono adesso, quelli delle altre scene alla loro apertura.");
   return parts.join(" ");
 }
 
@@ -140,7 +137,9 @@ export async function importActorArchiveRoomFile({ store, roomId, text, notifyDi
     else if (write.kind !== ACTOR_ARCHIVE_KIND_ACTOR) cards.add(write.id);
     else (withCard.has(write.id) ? actors : hpOnly).add(write.id);
   }
-  if (actors.size || hpOnly.size || cards.size) notifyDirty("sync-now");
+  // Lot A6 bis: «imported» also tells the GM's background to relink the open scene's tokens (decision H1); the
+  // background synchronizes at once on it, as on «sync-now».
+  if (actors.size || hpOnly.size || cards.size) notifyDirty("imported");
   return {
     ok: true,
     actors: actors.size,

@@ -112,12 +112,12 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C8. Interfaccia del tracker (studio contro Baldur's Gate 3) | 7 |
 | C9. Animazioni | 8 |
 | C10. Compilazione lasciata con un clic fuori | 3 |
-| **D. Avvisi, registro e gioco online** | **43** |
+| **D. Avvisi, registro e gioco online** | **45** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
 | D3. Gioco online | 6 |
 | D4. Dadi online | 2 |
-| D5. Archivio degli attori | 19 |
+| D5. Archivio degli attori | 21 |
 | **E. Verifiche guidate: bugfix e fluidità** | **11** |
 | E1. Verifica del bugfix (L23) e controlli a mano | 8 |
 | E2. Fluidità e misure, facoltative | 3 |
@@ -131,7 +131,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **770** |
+| **Totale** | **772** |
 
 ## A. Incantesimi
 
@@ -1509,29 +1509,31 @@ Fonte: [PIANO_DADI_ONLINE.md](PIANO_DADI_ONLINE.md), lotto D-4; memoria `online-
 
 ### D5. Archivio degli attori
 
-Fonte: [PIANO_ARCHIVIO_ATTORI.md](PIANO_ARCHIVIO_ATTORI.md), lotti A1, A3, A4, A5 e A6 («Prova in stanza di A1», «Prova in stanza di A3», «Prova in stanza di A4», «Prova in stanza di A5», «Prova in stanza di A6»); memoria `actor-archive-study`. Fatto il 28/11.
+Fonte: [PIANO_ARCHIVIO_ATTORI.md](PIANO_ARCHIVIO_ATTORI.md), lotti A1, A3, A4, A5, A6 e A6 bis («Prova in stanza di A1», «Prova in stanza di A3», «Prova in stanza di A4», «Prova in stanza di A5», «Prova in stanza di A6», «Prova in stanza di A6 bis»); memoria `actor-archive-study`. Fatto il 28/11.
 
 L'archivio è spento finché non lo accendi: sta in Opzioni → **Archivio degli attori**, e vale per questo browser. Le prove con due computer vogliono la stessa versione del plugin su entrambi, quindi la build pubblicata.
 
 - [ ] **Acceso senza errori (A1):** Opzioni → **Archivio degli attori** → accendi **Usa l'archivio in questo browser**. Apri e salva le schede di due PG: non compare l'avviso «Archivio delle schede non disponibile». (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A1)
-- [ ] **Spegnere non perde niente (A1):** spegni l'archivio e ricarica: le schede dei due PG sono quelle appena salvate. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A1)
+- [x] **Spegnere non perde niente (A1):** spegni l'archivio e ricarica: le schede dei due PG sono quelle appena salvate. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A1)
 - [ ] **Salva e prova (A3):** con l'indirizzo del server e la sua chiave, **Salva e prova** dice «Collegato e salvato» e il campo della chiave si svuota. Con una chiave sbagliata dice che non è la sua e non salva. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A3)
-- [ ] **Primo caricamento (A3):** con l'archivio acceso e il server impostato, salva la scheda di un PG e riapri le Opzioni: lo stato dice «a posto. Niente in coda». Sul server, nella cartella dei dati, c'è un file con il nome della stanza. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A3)
+- [x] **Primo caricamento (A3):** con l'archivio acceso e il server impostato, salva la scheda di un PG e riapri le Opzioni: lo stato dice «a posto. Niente in coda». Sul server, nella cartella dei dati, c'è un file con il nome della stanza. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A3)
 - [ ] **Secondo computer (A3):** sull'altro computer, nella stessa stanza, imposta il server e accendi l'archivio: la scheda del PG è quella salvata sul primo. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A3)
 - [ ] **Andata e ritorno (A3):** sul secondo computer cambia la CA del PG e salva. Sul primo, alla prossima scena aperta, la scheda e il token hanno la CA nuova, senza avvisi. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A3)
-- [ ] **Server spento (A3):** con il server non raggiungibile salva una scheda: il salvataggio riesce e compare una volta sola «Archivio online non raggiungibile». Tornato il server, entro mezzo minuto lo stato torna «Niente in coda». (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A3)
-- [ ] **PF verso il server (A4):** con l'archivio acceso e il server impostato, colpisci un PG, aspetta qualche secondo e riapri le Opzioni: lo stato dice «a posto. Niente in coda». Apri un'altra scena con un token dello stesso PG preparato prima: ha i PF del colpo. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A4)
-- [ ] **Due secondi di quiete (A4):** F12 → **Rete**, filtro `archivio`. Tre colpi allo stesso PG a un secondo l'uno dall'altro danno un giro solo (una lettura `GET` e una scrittura `PUT`), circa due secondi dopo l'ultimo. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A4)
+- [x] **Server spento (A3):** con il server non raggiungibile salva una scheda: il salvataggio riesce e compare una volta sola «Archivio online non raggiungibile». Tornato il server, entro mezzo minuto lo stato torna «Niente in coda». (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A3)
+- [x] **PF verso il server (A4):** con l'archivio acceso e il server impostato, colpisci un PG, aspetta qualche secondo e riapri le Opzioni: lo stato dice «a posto. Niente in coda». Apri un'altra scena con un token dello stesso PG preparato prima: ha i PF del colpo. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A4)
+- [x] **Due secondi di quiete (A4):** F12 → **Rete**, filtro `archivio`. Tre colpi allo stesso PG a un secondo l'uno dall'altro danno un giro solo (una lettura `GET` e una scrittura `PUT`), circa due secondi dopo l'ultimo. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A4)
 - [ ] **PF sul secondo computer (A4):** sull'altro computer, nella stessa stanza, apri la scena: il PG ha i PF del primo. Colpiscilo lì; sul primo, alla prossima scena aperta, il token ha i PF nuovi. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A4)
-- [ ] **Spegnere non perde i PF (A4):** spegni l'archivio e ricarica: i PF restano quelli dell'ultimo colpo. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A4)
-- [ ] **Slot e risorse tra le scene (A5):** in una scena un PG spende uno slot di 1° livello e una risorsa di classe, e prende PF temporanei da una pill. Apri un'altra scena con un suo token preparato prima: slot e risorsa sono spesi, i PF temporanei sono gli stessi ma senza la pill, e le capacità accese nella prima scena (Ira, Forma Selvatica) non ci sono. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A5)
-- [ ] **Tiri salvezza contro la morte (A5):** un PG a 0 PF con un fallimento arriva nella scena dopo a 0 PF con lo stesso conto. Curato sopra 0, nella prima scena il conto non c'è più. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A5)
-- [ ] **Riposo lungo (A5):** dopo un riposo lungo in una scena, l'altra scena alla sua apertura ha il token con slot e risorse pieni. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A5)
+- [x] **Spegnere non perde i PF (A4):** spegni l'archivio e ricarica: i PF restano quelli dell'ultimo colpo. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A4)
+- [x] **Slot e risorse tra le scene (A5):** in una scena un PG spende uno slot di 1° livello e una risorsa di classe, e prende PF temporanei da una pill. Apri un'altra scena con un suo token preparato prima: slot e risorsa sono spesi, i PF temporanei sono gli stessi ma senza la pill, e le capacità accese nella prima scena (Ira, Forma Selvatica) non ci sono. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A5)
+- [x] **Tiri salvezza contro la morte (A5):** un PG a 0 PF con un fallimento arriva nella scena dopo a 0 PF con lo stesso conto. Curato sopra 0, nella prima scena il conto non c'è più. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A5)
+- [x] **Riposo lungo (A5):** dopo un riposo lungo in una scena, l'altra scena alla sua apertura ha il token con slot e risorse pieni. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A5)
 - [ ] **Stato sul secondo computer (A5):** sull'altro computer, nella stessa stanza, il PG ha gli slot spesi sul primo. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A5)
 - [x] **Esporta su file (A6):** Opzioni → Archivio degli attori → **Esporta su file**: scarica `take-initiative-archivio-AAAA-MM-GG.json` e la riga sotto i pulsanti dice quanti personaggi e quante schede senza personaggio. Nel file non ci sono l'indirizzo del server né la chiave. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A6)
 - [x] **Importa in un'altra stanza (A6):** in una stanza nuova accendi l'archivio, **Importa da file** con quel file e ricarica la stanza. Un token di un PG con lo stesso nome e la stessa immagine ha la sua scheda, i suoi PF e i suoi slot. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A6; 28/11: PF giusti dopo il ricaricamento, slot non guardati)
-- [ ] **Un file vecchio non cancella niente (A6):** colpisci un PG, poi importa il file esportato prima del colpo: il pannello dice che una sezione più vecchia è stata lasciata stare, e alla prossima scena il PG ha i PF del colpo. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A6)
+- [x] **Un file vecchio non cancella niente (A6):** colpisci un PG, poi importa il file esportato prima del colpo: il pannello dice che una sezione più vecchia è stata lasciata stare, e alla prossima scena il PG ha i PF del colpo. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A6)
 - [ ] **L'ultimo conflitto resta nelle Opzioni (A6):** dopo l'avviso di un conflitto tra i due computer, le Opzioni dicono «Ultimo conflitto alle …» con lo stesso testo. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A6)
+- [ ] **Riaggancio subito dopo l'import (A6 bis):** in una stanza nuova metti i token di due PG dalla libreria degli asset, poi importa il file dell'archivio **senza ricaricare**: i token prendono subito scheda, PF e slot. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A6 bis)
+- [ ] **Aggancio all'apertura della scena (A6 bis):** nella stessa stanza metti i token degli stessi PG in un'altra scena e riaprila: prendono scheda, PF e slot senza ricaricare la stanza. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A6 bis)
 
 ## E. Verifiche guidate: bugfix e fluidità
 
