@@ -499,6 +499,29 @@ export function createActorVitalsStore({
         }
       }
 
+      // Room test of 29/11 (Ezmerelda linked, 87/87 on the token, no hit points in the registry): for each character
+      // asked here without a record, whether it is seeded from its token, or why not.
+      const unseeded = [];
+      for (const actorProfileId of actorsToHydrate) {
+        const stored = actorVitalsRecordFor(registry, actorProfileId);
+        if (isAbsentActorVitalsRecord(stored) || isValidActorVitalsRecord(stored)) continue;
+        if (initializations.some((initialization) => initialization.actorProfileId === actorProfileId)) continue;
+        const primary = primaryByActor.get(actorProfileId);
+        const meta = primary?.metadata?.[`${ID}/meta`] || {};
+        unseeded.push({
+          identita: `…${String(actorProfileId).slice(-8)}`,
+          primario: primary ? `${primary.name || primary.id} (${primary.layer || "?"})` : "nessuno",
+          pfPrimario: `${meta.hp}/${meta.hpMax}`,
+          registro: stored ? JSON.stringify(stored) : "nessuno",
+        });
+      }
+      if (unseeded.length) logger?.info?.("[actorVitals] senza PF e senza seme", unseeded);
+      if (initializations.length) {
+        logger?.info?.("[actorVitals] seme dal token", initializations.map((initialization) => ({
+          identita: `…${String(initialization.actorProfileId).slice(-8)}`,
+          pf: `${initialization.hp}/${initialization.hpMax}`,
+        })));
+      }
       if (initializations.length) {
         const liveBeforeRegistryCommit = sortItems(await itemsApi.getItems());
         if (stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
