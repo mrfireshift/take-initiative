@@ -112,12 +112,12 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C8. Interfaccia del tracker (studio contro Baldur's Gate 3) | 7 |
 | C9. Animazioni | 8 |
 | C10. Compilazione lasciata con un clic fuori | 3 |
-| **D. Avvisi, registro e gioco online** | **45** |
+| **D. Avvisi, registro e gioco online** | **47** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
 | D3. Gioco online | 6 |
 | D4. Dadi online | 2 |
-| D5. Archivio degli attori | 21 |
+| D5. Archivio degli attori | 23 |
 | **E. Verifiche guidate: bugfix e fluidità** | **11** |
 | E1. Verifica del bugfix (L23) e controlli a mano | 8 |
 | E2. Fluidità e misure, facoltative | 3 |
@@ -131,7 +131,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **772** |
+| **Totale** | **774** |
 
 ## A. Incantesimi
 
@@ -1534,6 +1534,8 @@ L'archivio è spento finché non lo accendi: sta in Opzioni → **Archivio degli
 - [ ] **L'ultimo conflitto resta nelle Opzioni (A6):** dopo l'avviso di un conflitto tra i due computer, le Opzioni dicono «Ultimo conflitto alle …» con lo stesso testo. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A6)
 - [x] **Riaggancio subito dopo l'import (A6 bis):** in una stanza nuova metti i token di due PG dalla libreria degli asset, poi importa il file dell'archivio **senza ricaricare**: i token prendono subito scheda, PF e slot. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A6 bis)
 - [x] **Aggancio all'apertura della scena (A6 bis):** nella stessa stanza metti i token degli stessi PG in un'altra scena e riaprila: prendono scheda, PF e slot senza ricaricare la stanza. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A6 bis)
+- [ ] **La fazione segue il PG (S1):** con l'archivio acceso, un PG che nella sua stanza è **PG** arriva come PG in una stanza nuova quando metti il suo token dalla libreria (anche se l'asset lo salva neutrale) e importi il file, o quando apri una scena dove lo metti. (voce nuova: STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md, S1)
+- [ ] **Un cambio in scena resta lì (S1):** in una scena rendi il PG neutrale o nemico; in un'altra scena il suo token resta PG, e un token nuovo dello stesso PG arriva PG. Se lo fai alleato, i token nuovi arrivano alleati. (voce nuova: STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md, S1)
 
 ## E. Verifiche guidate: bugfix e fluidità
 

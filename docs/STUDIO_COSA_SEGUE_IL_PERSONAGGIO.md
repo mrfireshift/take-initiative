@@ -1,0 +1,258 @@
+# Studio: cosa segue il personaggio
+
+28 novembre 2026. Studio, nessun codice. Nasce dalle prove in stanza dell'archivio degli attori
+([PIANO_ARCHIVIO_ATTORI.md](PIANO_ARCHIVIO_ATTORI.md)):
+
+- dopo la prova 7 l'utente ha chiesto che anche le **pill** passino da una scena all'altra con il personaggio;
+- nella prova di A6 bis Karmakar, **PG** nella stanza della campagna, è arrivato **Neutrale** in una stanza nuova.
+
+**Regola già decisa dall'utente (28/11):** la fazione segue il personaggio, ma un cambio fatto in una scena resta di
+quella scena.
+
+## Cosa segue già il personaggio
+
+| Cosa | Come | Da |
+| --- | --- | --- |
+| Scheda | registro delle schede e archivio | R1, A1, A3 |
+| PF e PF massimi | registro dei PF e archivio | A4 |
+| Slot, risorse di classe e dei talenti | sezione `state` dell'archivio | A5 |
+| PF temporanei (senza la pill che li ha dati) | sezione `state` | A5 |
+| Tiri salvezza contro la morte (solo a 0 PF) | sezione `state` | A5 |
+| Indebolimento di base | scheda (`initiativeCard.exhaustion`), ricostruito come pill | prima dell'archivio |
+
+**Non segue:** le altre pill, gli incantesimi attivi, la concentrazione, le capacità accese (Ira, Forma Selvatica), le
+trasformazioni, la fazione.
+
+## Come vivono le pill
+
+Le pill stanno nei metadata del token, in `meta.conditions.instances`. Accanto ci sono gli incantesimi attivi
+(`…/spells`) e la concentrazione (`…/concentration`). Ogni pill ha un nome, un tipo e i suoi meccanismi; molte
+puntano ad altre cose della scena:
+
+- **chi l'ha data:** `sourceId`, il token di chi lancia, afferra o emana l'aura;
+- **da cosa dipende:** `parentEffectId`, l'incantesimo sul token di chi lancia o la capacità accesa;
+- **quando finisce:** `expiry`. I modi sono `manual`, `rounds`, `turn-start`, `turn-end` e `concentration`, e si
+  contano sull'iniziativa della scena: il round in cui è nata è un numero assoluto di quella scena, i turni portano
+  l'id di un token di quella scena. Non esistono durate in minuti o in ore;
+- **cosa c'è sulla mappa:** zone, aure e pedine di incantesimo puntano all'incantesimo, e la pulizia toglie quello che
+  resta senza incantesimo.
+
+Oggi nessun pezzo del plugin copia pill da un token all'altro.
+
+## Quali pill possono seguire il personaggio
+
+Una pill può passare in un'altra scena solo se non dipende da niente di quella da cui viene.
+
+| Tipo di pill | Esempi | Proposta |
+| --- | --- | --- |
+| Condizione a durata manuale, senza chi l'ha data | Avvelenato da un veleno, Maledetto, Assordato | **segue** |
+| Condizione di posizione o di presa | Prono, Afferrato, Trattenuto | **resta**: è la situazione della scena (D2) |
+| Livelli di Indebolimento in più, dati da un effetto | contributi di Indebolimento | **segue**, come le altre pill manuali |
+| Effetto di incantesimo a concentrazione | Benedizione, Velocità | **resta**: dipende dalla concentrazione di chi lancia, che è della scena |
+| Effetto di incantesimo con durata in round o turni | Scudo della fede (rounds) | **resta**: il conto è dell'iniziativa della scena |
+| Effetto di incantesimo a durata manuale, senza concentrazione | Armatura magica, Aiuto, Banchetto degli eroi | **segue**, staccato dall'incantesimo di chi l'ha lanciato (D4 per quelli che cambiano i PF) |
+| Capacità accesa e le sue pill | Ira, Aura di protezione | **resta** (già deciso in A5) |
+| Aure e zone | aura di un'arma, zona di un incantesimo | **resta**: sono oggetti della mappa |
+| Trasformazione | Forma Selvatica, Metamorfosi | **resta**: cambia token, scala e PF della scena |
+| Concentrazione | — | **resta**: è legata all'incantesimo attivo |
+
+La regola in una riga: **segue una pill a durata manuale, senza concentrazione, che non viene da una capacità accesa,
+da un'aura o da una zona e non è una trasformazione**, tranne Prono, Afferrato e Trattenuto.
+
+Una pill che segue si stacca dalla scena da cui viene: niente `sourceId`, niente `parentEffectId`, niente round o
+turni. Resta il nome di chi l'ha data, per la scritta. Toglierla in un'altra scena non tocca l'incantesimo di chi l'ha
+lanciata.
+
+## Come passano le pill
+
+Come gli slot (A5): la sezione `state` dell'archivio prende anche l'elenco delle pill che seguono.
+
+- **Durante la scena:** mettere o togliere una di quelle pill su un token già ripristinato la scrive nell'archivio.
+- **All'apertura di una scena:** il token prende le pill dell'archivio. Le pill che seguono, già sul token, si
+  sostituiscono; quelle della scena restano.
+- **Tra i due computer:** come lo stato, vale il server (E4).
+
+È diverso dalla fazione: per le pill vale l'archivio a ogni apertura di scena, come per gli slot (D3). Così una pill
+tolta in una scena, per esempio un veleno curato, non torna fuori in un'altra.
+
+## La fazione
+
+**Oggi.** La fazione (`attitude`: PG, alleato, neutrale, nemico) è un campo del token. Quando un token entra
+nell'iniziativa, il tracker (`initiativeList.js`) prende in quest'ordine:
+
+1. il registro delle fazioni (per immagine), che vive nei metadata della stanza e in una copia nel browser;
+2. la fazione che il token ha già, anche quella salvata nell'asset;
+3. altrimenti «nemico».
+
+In una stanza nuova il registro è vuoto, e Karmakar ha preso «neutrale» dal suo asset.
+
+**Proposta, con la regola dell'utente:**
+
+- l'archivio ricorda la fazione del personaggio. La prende dal token la prima volta e poi da ogni cambio che il GM fa
+  sul token principale del personaggio;
+- un token che **compare o si aggancia** in una scena prende la fazione dell'archivio, prima di entrare
+  nell'iniziativa;
+- i token che già stanno in una scena tengono la loro: un cambio fatto in una scena resta di quella scena, e
+  all'apertura di una scena la fazione non si ripristina (D5).
+
+Il registro delle fazioni della stanza resta più forte quando il token entra nell'iniziativa, perché vive in
+`initiativeList.js` e quel file non si tocca (D6). Se la stanza ha registrato Karmakar come neutrale, vince la stanza.
+
+## Rischi
+
+| Rischio | Come lo tengo |
+| --- | --- |
+| Una pill che segue resta senza l'incantesimo da cui viene, e un pezzo del plugin la toglie come orfana | la copia si stacca (`parentEffectId`, `sourceId`, fine del genitore); da verificare nel lotto con i test della pulizia |
+| Pill che cambiano i PF massimi o i PF temporanei (Aiuto, Banchetto, Vita falsata) | in un lotto a parte (D4), dopo aver verificato l'ordine con la regola M0 della memoria dei PF: PF prima, pill dopo |
+| Scritture sui token all'apertura della scena | la strada di A5, che rilegge il token e scarta il ripristino se è cambiato |
+| La fazione scritta mentre il token entra nell'iniziativa | si scrive solo quando il token compare o si aggancia, prima che il GM lo aggiunga; `initiativeList.js` non si tocca |
+| Due finestre del GM, due computer | come lo stato di A5: vale il server |
+
+Turni, ordine d'iniziativa e barre sulla mappa non sono toccati.
+
+## Lotti proposti
+
+| Lotto | Cosa | Tocca |
+| --- | --- | --- |
+| **S1** | La fazione segue il personaggio (D5, D6) | `actorStateArchiveCore.js`, `actorStateArchive.js`, l'aggancio dei token |
+| **S2** | Il classificatore delle pill che seguono, puro e con i test (D1, D2) | file nuovo |
+| **S3** | Le pill semplici seguono il personaggio (condizioni, effetti manuali, Indebolimento in più) | sezione `state`, ripristino di A5 |
+| **S4** | Le pill che cambiano PF massimi e PF temporanei (D4) | memoria dei PF (M0), A5 |
+
+Ogni lotto con la sua patch prevista prima del codice, come nel piano dell'archivio.
+
+## Decisioni
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| D1 | Segue una pill a durata manuale, senza concentrazione, non da capacità accese, aure o zone, non una trasformazione | **sì** |
+| D2 | Prono, Afferrato e Trattenuto restano della scena anche se manuali | **sì** |
+| D3 | Le pill seguono come gli slot: a ogni apertura di scena vale l'archivio | **sì**: una pill tolta non torna fuori |
+| D4 | Le pill che cambiano PF massimi o PF temporanei in un lotto a parte (S4) | **sì** |
+| D5 | Fazione: l'archivio prende l'ultimo cambio del GM sul token principale; la riceve solo un token che compare o si aggancia | **sì**: è la regola dell'utente |
+| D6 | Il registro delle fazioni della stanza resta più forte all'ingresso nell'iniziativa | **sì**: `initiativeList.js` non si tocca |
+
+## Valutazione di costi e prestazioni (28 novembre 2026)
+
+Chiesta dall'utente, che temeva un costo in fluidità. L'ha fatta un agente (Fable 5.2, sforzo alto) leggendo il
+codice, senza misure: i pesi delle pill sono stime dai campi.
+
+**La fluidità non è il problema.** Con l'archivio spento il costo è zero. Acceso:
+
+- **S1 (fazione):** nessun costo a un colpo o a un tick. Un cambio di fazione costa una transazione IndexedDB e un giro
+  col server, ma capita quasi mai. Quando un token compare, la fazione entra nella stessa scrittura degli slot.
+- **S3 (pill):** a ogni tick di round o di turno, l'ascolto aprirebbe una transazione IndexedDB per ogni PG con una
+  pill che scala, solo per scoprire che quelle che seguono sono uguali. Sono pochi millisecondi nello sfondo, e una
+  firma tenuta in memoria li toglie. All'apertura di una scena costa al massimo una scrittura in più. Non tocca la
+  Cronologia né la stanza.
+- **Peso:** fino a circa 3 KB per personaggio nell'archivio. Niente nei metadata della stanza.
+
+**Il problema è il rapporto tra beneficio e rischio di S3:**
+
+- «durata manuale» non vuol dire «lunga»: ci sono 52 effetti manuali in 26 file (azioni dei boss, manovre, zone). Al
+  contrario, il catalogo converte le ore in round, quindi alcuni effetti lunghi non seguirebbero. La regola di D1
+  sbaglia in tutti e due i versi;
+- con D3 una pill vecchia resterebbe finché il GM non la toglie: S3 può creare lavoro invece di toglierlo;
+- il ripristino scriverebbe le pill fuori dal coordinatore degli effetti, e un comando in volo fallirebbe
+  (`stale-effects-plan`). Con un solo laptop è raro;
+- veleno, maledizione e malattia sono etichette che il GM rimette con due clic: è la regola «ciò che è facile al
+  tavolo resta pill».
+
+**I casi veri sono Aiuto (8 ore) e Banchetto degli eroi (24 ore):** cambiano i PF massimi, e oggi nella scena dopo il
+PG arriva al massimo base, senza il bonus. Ma è S4, e tocca la memoria dei PF (M0).
+
+**Da verificare per S1:** se all'ingresso nell'iniziativa il registro della stanza scrive «neutrale» sul token
+principale, l'archivio lo prenderebbe per un cambio del GM.
+
+| Opzione | Fluidità | Rischio | Beneficio |
+| --- | --- | --- | --- |
+| S1 | costo nullo | basso | reale, visto in prova |
+| S3 come proposto | quasi nullo | medio-alto | basso |
+| S4 come proposto | quasi nullo | alto | medio (Aiuto, Banchetto) |
+| Elenco chiuso (Aiuto, Banchetto, Indebolimento in più) e ripristino a richiesta dal coordinatore | nullo all'apertura | medio, solo per i PF | medio |
+| Lasciare le pill alla scena | nullo | nullo | — |
+
+**Raccomandazione:** S1 sì. S2 e S3 no, non per la fluidità ma perché il beneficio è basso. Aiuto e Banchetto solo
+se al tavolo mancano davvero: elenco chiuso, ripristino a richiesta passando dal coordinatore (con Annulla), lotto a
+parte con il rischio sui PF scritto prima.
+
+## Decisioni dell'utente (28 novembre 2026)
+
+Dopo la valutazione l'utente ha scelto: **S1 (la fazione) e anche Aiuto e Banchetto degli eroi.** Le altre pill
+restano alla scena. Quindi:
+
+- **S2 e S3 non si fanno**, e D1, D2 e D3 cadono: niente classificatore generale, niente pill semplici che seguono.
+- **D4 diventa il lotto S4:** seguono solo **Aiuto** e **Banchetto degli eroi**, da un elenco chiuso. Il come
+  (all'apertura della scena o a richiesta dal coordinatore, con Annulla) si decide nella sua patch prevista, dopo S1,
+  perché tocca la memoria dei PF (M0).
+- **D5 e D6 restano**, con una precisazione in S1 qui sotto: l'archivio ricorda solo **PG** e **alleato**.
+
+## S1: la patch prevista
+
+Scritta prima del codice. L'utente ha dato il via il 28/11: scrive la fazione sui token.
+
+### La regola
+
+- **Cosa ricorda l'archivio.** La sezione `state` del personaggio prende anche `attitude`, ma solo se è **PG** o
+  **alleato**. Se il token principale diventa neutrale o nemico in una scena (per esempio un alleato affascinato, o il
+  registro delle fazioni della stanza), l'archivio tiene la fazione di prima: è un cambio di quella scena.
+- **Quando la prende.** La prima volta che lo stato del personaggio entra nell'archivio, e poi a ogni cambio di stato
+  del token principale già ripristinato, come gli slot. Un personaggio che ha già lo stato ma non la fazione (gli
+  archivi di oggi) la prende dal suo token all'apertura della scena.
+- **Chi la riceve.** Solo un token che **compare** in una scena (messo dalla libreria, incollato) o che si **aggancia**
+  al personaggio. Il ripristino all'apertura della scena non la tocca: i token che già stanno in una scena tengono la
+  loro (D5).
+- **Il registro della stanza** resta più forte quando il token entra nell'iniziativa (D6). Se scrive «neutrale» sul
+  token, quel cambio resta della scena, e l'archivio tiene PG.
+
+### Le modifiche
+
+| File | Cosa |
+| --- | --- |
+| `src/actorStateArchiveCore.js` | `attitude` nello stato (solo PG e alleato); `actorStateRestoreMeta` la scrive solo con l'opzione `appeared`; il confronto prima della scrittura comprende la fazione |
+| `src/actorStateArchive.js` | `restore(ids, { appeared })`; la scrittura nell'archivio tiene la fazione già ricordata quando quella del token non è PG o alleato; la fazione mancante si prende dal token |
+| `src/actorVitalsStore.js` | `reconcileSceneItems` accetta `appeared` e lo passa al ripristino dello stato; lo usa solo il ramo dei token comparsi o agganciati (`handleItemEvent`) |
+
+L'aggancio dopo un import (A6 bis) passa da lì, perché un token che si aggancia è un token «agganciato» per il
+dispatcher.
+
+### Rischi
+
+| Rischio | Come lo tengo |
+| --- | --- |
+| La fazione decide cosa vedono i giocatori (PF dei nemici, statblock) | si scrive solo PG o alleato, e solo su un token che compare o si aggancia: un nemico non diventa mai PG per l'archivio |
+| Un token che non è davvero quel personaggio (un doppelganger con la sua immagine) | si aggancia solo con l'identità sull'asset o con una sola scheda per nome e immagine, come oggi |
+| Gara con l'ingresso nell'iniziativa | la fazione si scrive quando il token compare, prima che il GM lo aggiunga; `initiativeList.js` non si tocca |
+| Gara con il GM che cambia la fazione nello stesso momento | la scrittura rilegge il token e lo lascia stare se è cambiato, come gli slot |
+| `actorVitalsStore.js` è la sincronizzazione dei PF | cambia solo un'opzione passata al ripristino dello stato, dopo i PF |
+
+Con l'archivio spento non cambia niente.
+
+### Test previsti
+
+- la regola pura: PG e alleato si ricordano, neutrale e nemico no; la fazione si scrive solo con `appeared`;
+- un token che compare prende PG dall'archivio; uno già presente alla riapertura della scena tiene la sua;
+- un token che diventa neutrale in scena: la scena lo tiene, l'archivio tiene PG;
+- un archivio senza fazione la prende dal token all'apertura della scena;
+- con lo store dei PF vero: il ramo dei token comparsi passa `appeared`, quello dell'apertura della scena no.
+
+## Esito di S1 (28 novembre 2026)
+
+Fatto come previsto sopra.
+
+- `src/actorStateArchiveCore.js`: lo stato porta `attitude` solo se è PG o alleato (`rememberedActorAttitude`); il
+  confronto la conta; `actorStateRestoreMeta(meta, value, { appeared })` la scrive solo per un token comparso o
+  agganciato. Il campo `attitude` entra tra quelli ascoltati e nel controllo prima della scrittura.
+- `src/actorStateArchive.js`: `restore(ids, { appeared })`; una scrittura senza fazione (un token neutrale o nemico)
+  tiene quella già ricordata; un archivio senza fazione la prende dal token principale all'apertura della scena,
+  tenendo la sua data e i suoi slot.
+- `src/actorVitalsStore.js`: `reconcileSceneItems` accetta `appeared` e lo passa al ripristino dello stato; lo
+  passa solo il ramo dei token comparsi o agganciati (`handleItemEvent`).
+
+Come per gli slot, nella scena scrive nell'archivio il **token principale** del personaggio (l'id più basso): un cambio
+di fazione su un altro token dello stesso personaggio resta della scena.
+
+**Test:** quattro in `test/actorStateArchive.test.js` (la regola; un token comparso e uno già nella scena; un archivio
+di prima senza fazione; con lo store dei PF vero, chi passa `appeared`).
+
+**Non provato:** dentro Owlbear. Le prove sono nella sezione D5 di `PROVE_IN_STANZA.md`.

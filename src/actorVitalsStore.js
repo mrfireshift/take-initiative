@@ -445,7 +445,9 @@ export function createActorVitalsStore({
     sceneEpoch = getSceneEpoch(),
     options = {},
   ) {
-    const { itemIds = null, baseline = itemIds === null } = options || {};
+    // appeared (lot S1 of docs/STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md): these tokens appeared in the scene or got linked;
+    // only the play state's restore reads it, to give them the character's faction.
+    const { itemIds = null, baseline = itemIds === null, appeared = false } = options || {};
     // Lot A5: the play state of the tokens of this round, once their hit points are restored.
     const restoreStateOf = async (sceneItems, requestedItemIds) => {
       if (typeof restoreState !== "function" || stopped || !isSceneEpochCurrent(sceneEpoch)) return;
@@ -454,7 +456,7 @@ export function createActorVitalsStore({
         .map((item) => itemId(item));
       if (!ids.length) return;
       await Promise.resolve()
-        .then(() => restoreState(ids, { sceneEpoch }))
+        .then(() => restoreState(ids, { sceneEpoch, appeared }))
         .catch((error) => logger?.warn?.("[actorVitals] play state restore:", error?.message || error));
     };
     const run = async () => {
@@ -728,6 +730,7 @@ export function createActorVitalsStore({
       await reconcileSceneItems(currentItems, sceneEpoch, {
         itemIds: hydrationIds,
         baseline: false,
+        appeared: true,
       });
     }
     const hydratedActors = new Set(

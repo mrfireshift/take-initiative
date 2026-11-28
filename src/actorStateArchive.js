@@ -109,11 +109,16 @@ export function createActorStateArchive({
   // seed: the archive had no state and the token gives it; a fallback, not a change, dated the oldest possible
   // (updatedAt 1) so any real state beats it, as one imported from a file (room test of lot A6 bis, as the hit points'
   // seed of actorVitalsStore.js).
-  async function writeState(archive, actorProfileId, state, { seed = false } = {}) {
+  // Lot S1: a token that is not PG or ally gives no faction, and the one the archive remembers stays (a change made in
+  // a scene stays there). keepDate: the stored state only gains its faction (archives written before S1), with its date.
+  async function writeState(archive, actorProfileId, state, { seed = false, keepDate = false } = {}) {
     let changed = false;
     await archive.store.update(archive.roomId, ACTOR_ARCHIVE_KIND_ACTOR, actorProfileId, (record) => {
-      if (sameActorState(record.sections[ACTOR_STATE_ARCHIVE_SECTION]?.value, state)) return record;
-      const written = withLocalActorArchiveSection(record, ACTOR_STATE_ARCHIVE_SECTION, { ...state, updatedAt: seed ? 1 : now() });
+      const stored = normalizeActorStateValue(record.sections[ACTOR_STATE_ARCHIVE_SECTION]?.value);
+      const next = !state.attitude && stored?.attitude ? { ...state, attitude: stored.attitude } : { ...state };
+      if (sameActorState(stored, next)) return record;
+      const updatedAt = seed ? 1 : keepDate && stored?.updatedAt ? stored.updatedAt : now();
+      const written = withLocalActorArchiveSection(record, ACTOR_STATE_ARCHIVE_SECTION, { ...next, updatedAt });
       changed = written.changed;
       return written.changed ? written.record : record;
     });
@@ -122,9 +127,10 @@ export function createActorStateArchive({
 
   /**
    * Archive → token, for these tokens (ids) of the scene. Called after the hit points' restore, so a token reads here the
-   * hit points it has just taken. Returns the ids written.
+   * hit points it has just taken. appeared (lot S1): these tokens appeared in the scene or got linked, and take the
+   * character's faction too. Returns the ids written.
    */
-  async function restore(itemIds = [], { sceneEpoch = getSceneEpoch() } = {}) {
+  async function restore(itemIds = [], { sceneEpoch = getSceneEpoch(), appeared = false } = {}) {
     const archive = target();
     if (!archive || !isSceneEpochCurrent(sceneEpoch)) return [];
     claimEpoch(sceneEpoch);
@@ -157,13 +163,21 @@ export function createActorStateArchive({
         if (await writeState(archive, actorProfileId, state, { seed: true })) dirty = true;
         stateByActor.set(actorProfileId, state);
       }
+      // Lot S1: a character whose state has no faction yet (archives written before S1) takes its token's, PG or ally.
+      for (const actorProfileId of new Set(tokens.map(actorProfileIdFromItem))) {
+        const state = stateByActor.get(actorProfileId);
+        const attitude = actorStateFromMeta(metaOf(primaryByActor.get(actorProfileId))).attitude;
+        if (!state || state.attitude || !attitude) continue;
+        if (await writeState(archive, actorProfileId, { ...state, attitude }, { keepDate: true })) dirty = true;
+        stateByActor.set(actorProfileId, { ...state, attitude });
+      }
     } catch (error) {
       failed(error);
       return [];
     }
     for (const item of tokens) {
       const state = stateByActor.get(actorProfileIdFromItem(item));
-      if (state && actorStateRestoreMeta(metaOf(item), state)) {
+      if (state && actorStateRestoreMeta(metaOf(item), state, { appeared })) {
         plans.set(itemId(item), { state, expected: actorStateFieldsSnapshot(metaOf(item)) });
       }
     }
@@ -175,7 +189,7 @@ export function createActorStateArchive({
           const plan = plans.get(itemId(draft));
           // Changed since the plan: left as it is; its change reaches the archive by the other road.
           if (!plan || actorStateFieldsSnapshot(metaOf(draft)) !== plan.expected) continue;
-          const next = actorStateRestoreMeta(metaOf(draft), plan.state);
+          const next = actorStateRestoreMeta(metaOf(draft), plan.state, { appeared });
           if (!next) continue;
           draft.metadata = { ...(draft.metadata || {}), [META]: next };
           written.push(itemId(draft));

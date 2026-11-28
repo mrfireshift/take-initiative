@@ -290,3 +290,74 @@ test("A6 bis prova in stanza: lo stato che un token porta in una stanza nuova ce
   const again = await importActorArchiveRoomFile({ store: fresh.store, roomId: ROOM, text: file, notifyDirty: () => {} });
   assert.equal(again.older, 1);
 });
+
+// Lot S1 of docs/STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md: the character's faction (PG or ally) follows it, but only to a
+// token that appears in a scene or gets linked; a change made in a scene stays there.
+test("S1 regole: la fazione ricordata è solo PG o alleato, e si scrive solo su un token comparso", () => {
+  assert.equal(actorStateFromMeta({ attitude: "pc" }).attitude, "pc");
+  assert.equal(actorStateFromMeta({ attitude: "ally" }).attitude, "ally");
+  assert.equal(Object.hasOwn(actorStateFromMeta({ attitude: "neutral" }), "attitude"), false);
+  assert.equal(Object.hasOwn(actorStateFromMeta({ attitude: "enemy" }), "attitude"), false);
+  const state = { resources: {}, tempHp: 0, deathSaves: { successes: 0, failures: 0 }, attitude: "pc", updatedAt: 5 };
+  assert.equal(actorStateRestoreMeta({ attitude: "neutral" }, state), null, "the scene opening leaves the faction alone");
+  assert.equal(actorStateRestoreMeta({ attitude: "neutral" }, state, { appeared: true }).attitude, "pc");
+  assert.equal(actorStateRestoreMeta({ attitude: "pc" }, state, { appeared: true }), null, "already PG: nothing");
+  assert.equal(sameActorState({ ...state, attitude: "ally" }, state), false, "the faction counts in the comparison");
+});
+
+test("S1: un token comparso prende PG dall'archivio, uno già nella scena tiene la sua; un cambio in scena resta lì", async () => {
+  const harness = scene([token("token-a", { attitude: "pc" })]);
+  const live = service(harness, { now: () => 5000 });
+  await live.archive.restore(["token-a"], { sceneEpoch: 1 });
+  assert.equal((await live.stored()).value.attitude, "pc", "the first time the archive takes the token's");
+
+  // Another scene: a token already there (neutral) and one that appears (from the asset, neutral).
+  const other = scene([token("token-b", { attitude: "neutral" }), token("token-c", { attitude: "neutral" })]);
+  const two = service(other, { archiveStore: live.store, now: () => 6000 });
+  await two.archive.restore(["token-b"], { sceneEpoch: 1 });
+  assert.equal(other.get()[0].metadata[META].attitude, "neutral", "the scene opening leaves it");
+  await two.archive.restore(["token-c"], { sceneEpoch: 1, appeared: true });
+  assert.equal(other.get()[1].metadata[META].attitude, "pc", "the token that appeared takes the character's");
+
+  // As for the slots, the scene's primary token (the lowest id, token-b) writes the archive. Becoming an ally is a
+  // change of the character, and is remembered; becoming an enemy (a charm, the room's registry) stays in the scene.
+  await two.change((items) => { items[0].metadata[META].attitude = "ally"; });
+  assert.equal((await two.stored()).value.attitude, "ally");
+  await two.change((items) => { items[0].metadata[META].attitude = "enemy"; });
+  assert.equal(other.get()[0].metadata[META].attitude, "enemy");
+  assert.equal((await two.stored()).value.attitude, "ally");
+});
+
+test("S1: un archivio di prima, senza fazione, la prende dal token all'apertura della scena, con la sua data", async () => {
+  const harness = scene([token("token-a", { attitude: "pc", classFeatureState: { version: 1, resources: slots(2), instances: [] } })]);
+  const live = service(harness, { now: () => 9000 });
+  await live.store.update(ROOM, "actor", "actor-a", (record) => withServerActorArchiveSection(record, "state",
+    { rev: 3, at: 1, value: { resources: slots(1), tempHp: 0, deathSaves: { successes: 0, failures: 0 }, updatedAt: 700 } }).record);
+  await live.archive.restore(["token-a"], { sceneEpoch: 1 });
+  const section = await live.stored();
+  assert.deepEqual([section.value.attitude, section.value.updatedAt, section.value.resources["spell-slot-1"].current],
+    ["pc", 700, 1], "the faction is added, the date and the slots stay the archive's");
+  assert.equal(harness.get()[0].metadata[META].classFeatureState.resources["spell-slot-1"].current, 1);
+});
+
+test("S1 con lo store dei PF: solo i token comparsi o agganciati passano appeared al ripristino dello stato", async () => {
+  const calls = [];
+  const harness = scene([token("token-a", {})]);
+  let metadata = {};
+  const vitals = createActorVitalsStore({
+    api: { getMetadata: async () => structuredClone(metadata), setMetadata: async (update) => { metadata = { ...metadata, ...update }; } },
+    itemsApi: harness.api,
+    storage: null,
+    getSceneEpoch: () => 1,
+    isSceneEpochCurrent: () => true,
+    subscribeItems: () => () => {},
+    subscribeEpoch: () => () => {},
+    logger: null,
+    restoreState: async (ids, options) => { calls.push({ ids, appeared: options?.appeared === true }); return []; },
+  });
+  await vitals.reconcileCurrentScene(1);
+  await vitals.reconcileSceneItems(harness.get(), 1, { itemIds: new Set(["token-a"]), baseline: false, appeared: true });
+  await vitals.realignActors(["actor-a"], 1);
+  assert.deepEqual(calls.map((call) => call.appeared), [false, true, false],
+    "scene opening no, a token that appeared yes, hit points pulled from the server no");
+});
