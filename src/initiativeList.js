@@ -2505,8 +2505,8 @@ Object.assign(movementReadoutLine.style, {
 // are one step smaller than before, never below 10px.
 const movementReadoutValue = document.createElement("strong");
 Object.assign(movementReadoutValue.style, {
-  // It gives way first (28/11): the mode beside it keeps its word, the metres on the right never shrink.
-  flex: "0 1 auto",
+  // It takes the row's free space and gives way first (28/11): the mode and the metres stay together on the right, whole.
+  flex: "1 1 auto",
   minWidth: "0",
   overflow: "hidden",
   fontSize: "12px",
@@ -2571,7 +2571,7 @@ Object.assign(movementModeMenu.style, {
 const movementReadoutMeta = document.createElement("span");
 Object.assign(movementReadoutMeta.style, {
   flex: "0 0 auto",
-  // Pushes the numbers and the lock to the right edge; the name and the mode stay together on the left.
+  // The numbers at the right edge, the mode just before them.
   marginLeft: "auto",
   color: "rgba(255,255,255,.72)",
   fontVariantNumeric: "tabular-nums",
@@ -2625,7 +2625,7 @@ movementCompactLimitControl.appendChild(movementCompactLimitCheckbox);
 // The mode and its speed beside the name. A tile with the menu when the GM can choose among several modes, plain text
 // otherwise (syncMovementModeSelect); the base speed and the conditions are in the tooltip.
 const movementModeChip = document.createElement("span");
-// Beside the name on the first row (28/11): as wide as its word, 22px tall as a menu.
+// On the first row beside the metres, at the right (28/11): as wide as its word, 22px tall as a menu.
 Object.assign(movementModeChip.style, {
   position: "relative",
   flex: "0 0 auto",

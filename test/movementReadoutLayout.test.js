@@ -22,11 +22,11 @@ test("name, mode and metres, then the allowance with lock and reset, and the bar
   assert.match(tracker, /movementReadoutLine\.style\.justifyContent = "space-between";\s+\/\/[^\n]*\n\s+movementReadoutLine\.style\.display = "none";/);
 });
 
-test("the mode as wide as its word, the name giving way first, the metres never", () => {
+test("the mode as wide as its word beside the metres, the name giving way first, the metres never", () => {
   assert.match(style("movementModeChip"), /flex: "0 0 auto",[\s\S]*height: "22px",/);
   assert.match(style("movementLimitControl"), /width: "26px",\s+height: "26px",/);
   assert.match(style("movementResetButton"), /width: "26px",\s+height: "26px",/);
-  assert.match(style("movementReadoutValue"), /flex: "0 1 auto",/);
+  assert.match(style("movementReadoutValue"), /flex: "1 1 auto",/);
   assert.match(style("movementReadoutMeta"), /flex: "0 0 auto",\s+\/\/[^\n]*\n\s+marginLeft: "auto",/);
   // Its speed is the metres' "/ 9 m": the mode shows its word.
   assert.ok(tracker.includes("movementModeLabel.textContent = snapshot.activeModeLabel;"));
