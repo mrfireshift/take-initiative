@@ -949,3 +949,106 @@ test("L7: il ripristino tra scene sopra 0 PF chiude il conteggio dei TS contro l
   assert.equal(meta.deathSaves, undefined);
   assert.deepEqual(reconciled, [{ ids: ["aria"], sceneEpoch: 2 }]);
 });
+
+// Lot V1 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md (C1): a token dropped while the store is still restoring another one
+// is already in the store's last list (a live read), but the event says it was not there before.
+function raceHarness(actors, { logger = null } = {}) {
+  const META = "com.thebigpicture.initiative/meta";
+  let metadata = { [ACTOR_VITALS_ROOM_KEY]: { schemaVersion: 1, actors: structuredClone(actors) } };
+  const scene = { items: [] };
+  let handler = null;
+  const store = createActorVitalsStore({
+    api: {
+      getMetadata: async () => structuredClone(metadata),
+      setMetadata: async (update) => { metadata = { ...metadata, ...structuredClone(update) }; },
+    },
+    itemsApi: {
+      getItems: async () => structuredClone(scene.items),
+      updateItems: async (ids, updater) => updater(scene.items.filter((item) => ids.includes(item.id))),
+    },
+    storage: new Storage(),
+    now: () => 5000,
+    getSceneEpoch: () => 1,
+    isSceneEpochCurrent: alwaysCurrent,
+    subscribeItems: (listener) => { handler = listener; return () => {}; },
+    subscribeEpoch: () => () => {},
+    logger,
+  });
+  const token = (id, actorProfileId, hp, hpMax) => ({
+    id, layer: "CHARACTER", metadata: { [META]: { actorProfileId, attitude: "pc", hp, hpMax } },
+  });
+  const addedEvent = (added) => ({
+    sceneEpoch: 1,
+    flags: { added: true },
+    items: structuredClone(added),
+    removedItems: [],
+    allItems: structuredClone(scene.items),
+    changedRecords: added.map((item) => ({ before: null, after: { id: item.id, item: structuredClone(item) } })),
+  });
+  return {
+    store, scene, token, addedEvent,
+    deliver: (event) => handler(event),
+    hpOf: (id) => {
+      const meta = scene.items.find((item) => item.id === id)?.metadata?.[META] || {};
+      return `${meta.hp}/${meta.hpMax}`;
+    },
+    room: () => metadata[ACTOR_VITALS_ROOM_KEY]?.actors || {},
+  };
+}
+
+test("V1: un token trascinato mentre il precedente si ripristina prende i PF del registro, non resta a 0/0", async () => {
+  const h = raceHarness({
+    "actor-a": { hp: 20, hpMax: 36, updatedAt: 1000, revision: 1 },
+    "actor-b": { hp: 11, hpMax: 40, updatedAt: 1000, revision: 1 },
+  });
+  await h.store.start({ authority: "GM" });
+  const a = h.token("a", "actor-a", 35, 36);
+  h.scene.items.push(a);
+  const eventA = h.addedEvent([a]);
+  const b = h.token("b", "actor-b", 0, 0);
+  h.scene.items.push(b);
+  const eventB = h.addedEvent([b]);
+  await h.deliver(eventA);
+  await h.deliver(eventB);
+  assert.equal(h.hpOf("a"), "20/36");
+  assert.equal(h.hpOf("b"), "11/40");
+  // A second event for B does not restore it twice.
+  await h.deliver(eventB);
+  assert.equal(h.hpOf("b"), "11/40");
+});
+
+test("V1: i PF vecchi dell'asset di un token trascinato durante la gara non battono il registro", async () => {
+  const h = raceHarness({
+    "actor-a": { hp: 20, hpMax: 36, updatedAt: 1000, revision: 1 },
+    "actor-b": { hp: 11, hpMax: 40, updatedAt: 1000, revision: 1 },
+  });
+  await h.store.start({ authority: "GM" });
+  const a = h.token("a", "actor-a", 35, 36);
+  h.scene.items.push(a);
+  const eventA = h.addedEvent([a]);
+  const b = h.token("b", "actor-b", 40, 40);
+  h.scene.items.push(b);
+  const eventB = h.addedEvent([b]);
+  await h.deliver(eventA);
+  await h.deliver(eventB);
+  assert.equal(h.hpOf("b"), "11/40");
+  assert.equal(h.room()["actor-b"].hp, 11);
+});
+
+test("V0: una riga per ogni token agganciato comparso, con l'esito del ripristino", async () => {
+  const lines = [];
+  const h = raceHarness({ "actor-a": { hp: 20, hpMax: 36, updatedAt: 1000, revision: 1 } }, {
+    logger: { info: (...args) => lines.push(args), warn: () => {} },
+  });
+  await h.store.start({ authority: "GM" });
+  const a = h.token("a", "actor-a", 0, 0);
+  a.name = "Karmakar";
+  h.scene.items.push(a);
+  await h.deliver(h.addedEvent([a]));
+  await h.deliver(h.addedEvent([a]));
+  const outcomes = lines.filter(([label]) => label === "[actorVitals] token comparsi").map(([, rows]) => rows);
+  assert.deepEqual(outcomes, [
+    [{ nome: "Karmakar", pfAllArrivo: "0/0", esito: "ripristinato" }],
+    [{ nome: "Karmakar", pfAllArrivo: "20/36", esito: "già ripristinato" }],
+  ]);
+});

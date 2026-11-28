@@ -113,12 +113,12 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C9. Animazioni | 8 |
 | C10. Compilazione lasciata con un clic fuori | 3 |
 | C11. Modalità di movimento sulla riga del nome | 3 |
-| **D. Avvisi, registro e gioco online** | **50** |
+| **D. Avvisi, registro e gioco online** | **53** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
 | D3. Gioco online | 6 |
 | D4. Dadi online | 2 |
-| D5. Archivio degli attori | 26 |
+| D5. Archivio degli attori | 29 |
 | **E. Verifiche guidate: bugfix e fluidità** | **11** |
 | E1. Verifica del bugfix (L23) e controlli a mano | 8 |
 | E2. Fluidità e misure, facoltative | 3 |
@@ -132,7 +132,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **780** |
+| **Totale** | **783** |
 
 ## A. Incantesimi
 
@@ -1548,6 +1548,9 @@ L'archivio è spento finché non lo accendi: sta in Opzioni → **Archivio degli
 - [ ] **Aiuto e Banchetto seguono il PG (S4):** con l'archivio acceso, lancia Aiuto su un PG da 30 PF (35/35). Apri un'altra scena con un suo token preparato prima: ha la pill di Aiuto e 30/35 (i PF attuali non risalgono). Togliere la pill lì non chiude l'incantesimo di chi l'ha lanciato. Lo stesso con il Banchetto degli eroi, con le sue immunità. (voce nuova: STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md, S4)
 - [ ] **Il riposo lungo chiude Aiuto ovunque (S4):** fai un riposo lungo nella scena del lancio: Aiuto se ne va e il massimo torna 30; apri l'altra scena: anche lì Aiuto non c'è più e il massimo è 30. Un PG in Forma Selvatica non riceve né perde Aiuto finché la forma dura. (voce nuova: STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md, S4)
 - [ ] **Un PG trascinato in una scena aperta si aggancia subito:** con l'archivio acceso, trascina un PG dalla barra in basso in una scena già aperta: entro un attimo ha la sua scheda, i suoi PF (non 0/0), la fazione e Aiuto se ce l'ha, senza ricaricare. (voce nuova: STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md, prova di S4)
+- [ ] **Due PG trascinati di fila (V1):** in una scena aperta trascina dalla barra due PG agganciati uno subito dopo l'altro, meglio se uno dei due non è ancora agganciato: tutti e due hanno subito i loro PF (non 0/0, non quelli dell'asset), la fazione e Aiuto se ce l'hanno. Nella console dello sfondo c'è `[actorVitals] token comparsi` con «ripristinato» per ognuno. (voce nuova: STUDIO_VALORI_VECCHI_IN_STANZA.md, V1)
+- [ ] **La scheda di un PG trascinato (V3):** in una scena cambia la CA di un PG e salva la scheda. In un'altra scena già aperta trascina lo stesso PG dalla barra e, senza aprire la sua scheda, guarda la CA nella console degli attacchi: è quella nuova. (voce nuova: STUDIO_VALORI_VECCHI_IN_STANZA.md, V3)
+- [ ] **Riallinea la scena e versione dello sfondo (V0):** Opzioni → Archivio degli attori → **Riallinea la scena**: i personaggi della scena riprendono scheda, PF e stato senza ricaricare, e nella console dello sfondo compare `[actor-archive] riaggancio` con la tabella dei token. All'avvio lo sfondo scrive `[take-initiative] sfondo:` con la versione, la stessa di Opzioni → Manutenzione. (voce nuova: STUDIO_VALORI_VECCHI_IN_STANZA.md, V0)
 
 ## E. Verifiche guidate: bugfix e fluidità
 

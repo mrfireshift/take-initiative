@@ -176,6 +176,7 @@ export function mountActorArchivePanel(root, {
   host = globalThis,
   getRoomId = () => "",
   createStore = createActorArchiveStore,
+  notifyDirty = notifyActorArchiveDirty,
 } = {}) {
   const enabledInput = root?.querySelector("[data-actor-archive-enabled]");
   const urlInput = root?.querySelector("[data-actor-archive-url]");
@@ -186,6 +187,10 @@ export function mountActorArchivePanel(root, {
   const importButton = root?.querySelector('[data-action="actor-archive-import"]');
   const fileInput = root?.querySelector("[data-actor-archive-file]");
   const fileStatusNode = root?.querySelector("[data-actor-archive-file-status]");
+  // Lot V0 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md: the open scene's characters take again their card, hit points and
+  // play state from the registry and the archive, by the road an import takes (no file); the remedy without a reload.
+  const realignButton = root?.querySelector('[data-action="actor-archive-realign"]');
+  const realignStatusNode = root?.querySelector("[data-actor-archive-realign-status]");
   if (!enabledInput || !urlInput || !keyInput || !saveButton || !statusNode) return { dispose() {} };
   const fileControls = !!(exportButton && importButton && fileInput && fileStatusNode);
 
@@ -212,6 +217,9 @@ export function mountActorArchivePanel(root, {
     const room = roomId();
     exportButton.disabled = fileBusy || !enabled || !room;
     importButton.disabled = fileBusy || !enabled || !room;
+    if (realignButton) realignButton.disabled = !enabled || !room;
+    if (realignStatusNode && !enabled) sayOn(realignStatusNode, "Accendi l'archivio per riallineare la scena.");
+    else if (realignStatusNode && realignStatusNode.textContent === "Accendi l'archivio per riallineare la scena.") sayOn(realignStatusNode, "");
     if (fileMessage && fileMessage.room !== room) fileMessage = null;
     if (fileMessage) {
       sayOn(fileStatusNode, fileMessage.text, fileMessage.kind);
@@ -287,6 +295,14 @@ export function mountActorArchivePanel(root, {
     }
   };
 
+  const onRealign = () => {
+    if (!roomId() || !actorArchiveEnabled()) return;
+    notifyDirty("imported");
+    if (realignStatusNode) {
+      sayOn(realignStatusNode, "Riallineo i personaggi della scena aperta: schede, PF e stato di gioco dal registro e dall'archivio.", "ok");
+    }
+  };
+
   const onToggle = () => {
     try {
       if (enabledInput.checked) host.localStorage.setItem(ACTOR_ARCHIVE_FLAG_KEY, "1");
@@ -354,6 +370,7 @@ export function mountActorArchivePanel(root, {
     importButton.addEventListener("click", onImportClick);
     fileInput.addEventListener("change", onFileChosen);
   }
+  realignButton?.addEventListener("click", onRealign);
   host.addEventListener?.("storage", onStorage);
   render();
 
@@ -368,6 +385,7 @@ export function mountActorArchivePanel(root, {
         importButton.removeEventListener("click", onImportClick);
         fileInput.removeEventListener("change", onFileChosen);
       }
+      realignButton?.removeEventListener("click", onRealign);
       host.removeEventListener?.("storage", onStorage);
     },
   };

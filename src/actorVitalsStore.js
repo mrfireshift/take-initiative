@@ -711,12 +711,22 @@ export function createActorVitalsStore({
         .filter(([id]) => id),
     );
     const hydrationIds = new Set();
-    if (Number(hydratedEpoch) === Number(sceneEpoch)) {
+    const baseReady = Number(hydratedEpoch) === Number(sceneEpoch);
+    // Lot V0 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md: the linked tokens this event says appeared, and whether each
+    // one was already restored, for the line written below.
+    const appearedIds = [...beforeById].filter(([id, before]) => !before
+      && actorProfileIdFromItem(candidates.find((item) => itemId(item) === id))).map(([id]) => id);
+    const alreadyRestored = new Set(appearedIds.filter((id) => hydratedItems.get(id)
+      === actorProfileIdFromItem(candidates.find((item) => itemId(item) === id))));
+    if (baseReady) {
       for (const item of candidates) {
         const id = itemId(item);
         const actorProfileId = actorProfileIdFromItem(item);
         if (!id || !actorProfileId || hydratedItems.get(id) === actorProfileId) continue;
-        const before = beforeById.get(id) ?? previousById.get(id) ?? null;
+        // Lot V1 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md: the event's own record says whether the token was there
+        // before (null = it was not), even when a live read made while the previous event was handled already
+        // holds it; the store's last list counts only for tokens the event does not speak of.
+        const before = beforeById.has(id) ? beforeById.get(id) : (previousById.get(id) ?? null);
         const wasAdded = event?.flags?.added === true && !before;
         const wasLinked = !!before
           && actorProfileIdFromItem(before) !== actorProfileId;
@@ -732,6 +742,20 @@ export function createActorVitalsStore({
         baseline: false,
         appeared: true,
       });
+    }
+    if (appearedIds.length) {
+      logger?.info?.("[actorVitals] token comparsi", appearedIds.map((id) => {
+        const item = candidates.find((candidate) => itemId(candidate) === id);
+        const meta = item?.metadata?.[`${ID}/meta`] || {};
+        return {
+          nome: item?.name,
+          pfAllArrivo: `${meta.hp}/${meta.hpMax}`,
+          esito: hydrationIds.has(id) ? "ripristinato"
+            : alreadyRestored.has(id) ? "già ripristinato"
+              : !baseReady ? "saltato: la scena non ha finito il primo ripristino"
+                : "saltato",
+        };
+      }));
     }
     const hydratedActors = new Set(
       [...hydrationIds]

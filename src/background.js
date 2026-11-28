@@ -78,6 +78,7 @@ import { planSharedHpFactions } from "./sharedHpCore.js";
 import { mountHPBarsBackgroundRuntime } from "./hpBarRuntime.js";
 import { enqueueInitiativeStateReducer } from "./initiativeStateGateway.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
+import { buildInfoLabel } from "./buildInfo.js";
 import {
   mountFireballVisualRenderer,
   unmountFireballVisualRenderer,
@@ -291,6 +292,9 @@ const optionalRuntimes = [
 ];
 
 OBR.onReady(async () => {
+  // Lot V0 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md: which build the background runs (after a deploy it stays the old
+  // one until the room is reloaded, while the Options open with the new one).
+  console.info("[take-initiative] sfondo:", buildInfoLabel());
   mountSpatialSceneSnapshotService();
   await mountHistoryOwner().catch((error) => {
     console.warn("[history-owner] bootstrap:", error?.message || error);
@@ -358,6 +362,25 @@ OBR.onReady(async () => {
         if (phase === "ready") void realignInitiativeCards();
       });
       window.addEventListener("pagehide", () => unsubscribeCardEpoch(), { once: true });
+      // Lot V3 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md (C5): a token that appears in an open scene already linked to
+      // its character (dragged from the library) gets the registry's card at once, as at the scene opening; until now
+      // only a reload or opening its sheet did it. R1b writes only the tokens whose card is older than the registry's.
+      let cardRealignTimer = null;
+      const unsubscribeCardItems = subscribeSceneItemChanges((event) => {
+        const appeared = (Array.isArray(event?.changedRecords) ? event.changedRecords : [])
+          .some((record) => !record?.before && record?.after?.item?.layer === "CHARACTER"
+            && !record.after.item.attachedTo && actorProfileIdFromItem(record.after.item));
+        if (!appeared) return;
+        if (cardRealignTimer !== null) clearTimeout(cardRealignTimer);
+        cardRealignTimer = setTimeout(() => {
+          cardRealignTimer = null;
+          void realignInitiativeCards();
+        }, 300);
+      }, { domains: ["hp-memory-autofill", "tracker"] });
+      window.addEventListener("pagehide", () => {
+        unsubscribeCardItems();
+        if (cardRealignTimer !== null) clearTimeout(cardRealignTimer);
+      }, { once: true });
       // Archivio degli attori, lotto A6 bis: with the archive on, the scene's character tokens that have no character
       // yet are linked as at start-up (only one card for their name and image), then the linked characters take their
       // card, hit points and play state by the roads of R1b, A4 and A5. After an import every character of the scene
