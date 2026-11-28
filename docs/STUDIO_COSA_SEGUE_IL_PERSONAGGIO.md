@@ -374,3 +374,14 @@ Per rifare la prova: dopo il deploy, aprire **prima** la scena dove i PG hanno A
 compare. Corretto con il via dell'utente: con l'archivio acceso, lo sfondo aggancia un token PG o alleato appena compare
 in una scena aperta, o appena diventa PG o alleato lì (`background.js`, la stessa funzione di A6 bis). Ogni token si
 prova una volta per nome, immagine e fazione, così uno senza scheda non si riprova a ogni cambio.
+
+**Secondo giro della prova (28/11).** Con Aiuto ormai nell'archivio (Dars e Gunter, «Aiuto:5»), i token trascinati
+nell'altra scena prendevano i PF ma non Aiuto, e il massimo scendeva alla base. Dopo l'aggancio, altri pezzi del plugin
+scrivono le pill del token nello stesso momento (la scheda rimette l'Indebolimento, le condizioni a 0 PF dopo il
+ripristino dei PF); il ripristino dello stato vedeva il token cambiato dal suo piano e lasciava stare tutto. Corretto:
+in quel caso slot, PF temporanei e tiri contro la morte restano come sono, ma Aiuto, Banchetto e la fazione si
+applicano su quello che il token ha in quel momento. Test in `test/actorStateArchive.test.js`.
+
+**Ezmerelda** ha due copie nella libreria («D'Avenir» e «d'Avenir») e quindi due identità nell'archivio: una con la
+scheda e senza stato, l'altra con lo stato. Il plugin non le riunisce da solo (collegare e scollegare a mano è un lavoro
+rimasto per dopo).

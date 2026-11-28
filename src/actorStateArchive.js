@@ -196,9 +196,21 @@ export function createActorStateArchive({
         if (!isSceneEpochCurrent(sceneEpoch)) return;
         for (const draft of drafts) {
           const plan = plans.get(itemId(draft));
-          // Changed since the plan: left as it is; its change reaches the archive by the other road.
-          if (!plan || actorStateFieldsSnapshot(metaOf(draft)) !== plan.expected) continue;
-          const next = actorStateRestoreMeta(metaOf(draft), plan.state, { appeared });
+          if (!plan) continue;
+          const current = metaOf(draft);
+          // Changed since the plan: the slots, temporary hit points and death saves stay as they are, their change
+          // reaches the archive by the other road. Aid, Heroes' Feast and the faction still come, on what the token holds
+          // now: other writers change its pills at the same moment (the card's exhaustion, the 0 HP conditions after the
+          // hit points' restore), and the carried pills were lost (room test of S4, 28/11).
+          const target = actorStateFieldsSnapshot(current) === plan.expected
+            ? plan.state
+            : {
+              ...actorStateFromMeta(current),
+              ...(Array.isArray(plan.state.carriedPills) ? { carriedPills: plan.state.carriedPills } : {}),
+              ...(plan.state.attitude ? { attitude: plan.state.attitude } : {}),
+              updatedAt: plan.state.updatedAt,
+            };
+          const next = actorStateRestoreMeta(current, target, { appeared });
           if (!next) continue;
           draft.metadata = { ...(draft.metadata || {}), [META]: next };
           written.push(itemId(draft));

@@ -447,3 +447,38 @@ test("S4: una lista della prima versione (maxHpPills, che non vedeva l'Aiuto di 
   assert.deepEqual([meta.hp, meta.hpMax, meta.conditions.instances.length], [35, 35, 1], "Aid stays on the token");
   assert.deepEqual((await live.stored()).value.carriedPills.map((pill) => pill.id), ["carried-aid"]);
 });
+
+// Room test of S4 (28/11): after a dragged token is linked, other writers change its pills at the same moment (the card's
+// exhaustion, the 0 HP conditions); the restore saw a token changed since its plan and let Aid go.
+test("S4: Aiuto arriva anche se un'altra scrittura cambia le pill tra il piano e la scrittura; gli slot no", async () => {
+  let items = [token("token-a", { hp: 20, hpMax: 49, classFeatureState: { version: 1, resources: slots(4), instances: [] } })];
+  const exhaustion = { id: "exh", condition: "Indebolimento", active: true, level: 1, type: "initiative-card", expiry: { mode: "manual" } };
+  const harness = {
+    get: () => items,
+    set: (next) => { items = next; },
+    api: {
+      getItems: async () => items,
+      updateItems: async (ids, updater) => {
+        // Another writer, just before: the pills change, and a slot is spent.
+        items = items.map((item) => {
+          const meta = structuredClone(item.metadata[META]);
+          meta.conditions = { version: 2, instances: [exhaustion] };
+          meta.classFeatureState.resources["spell-slot-1"].current = 3;
+          return { ...item, metadata: { [META]: meta } };
+        });
+        const drafts = items.filter((item) => ids.includes(item.id)).map((item) => structuredClone(item));
+        updater(drafts);
+        const byId = new Map(drafts.map((item) => [item.id, item]));
+        items = items.map((item) => byId.get(item.id) || item);
+      },
+    },
+  };
+  const live = service(harness, { now: () => 9000 });
+  const stored = { ...actorStateFromMeta({ hp: 20, hpMax: 54, attitude: "pc", classFeatureState: { version: 1, resources: slots(1), instances: [] },
+    conditions: conditionsOf(aidPill()) }), updatedAt: 500 };
+  await live.store.update(ROOM, "actor", "actor-a", (record) => withServerActorArchiveSection(record, "state", { rev: 1, at: 1, value: stored }).record);
+  await live.archive.restore(["token-a"], { sceneEpoch: 1, appeared: true });
+  const meta = items[0].metadata[META];
+  assert.deepEqual([meta.hp, meta.hpMax, meta.conditions.instances.map((pill) => pill.id), meta.attitude], [20, 54, ["exh", "carried-aid"], "pc"]);
+  assert.equal(meta.classFeatureState.resources["spell-slot-1"].current, 3, "the slot spent in between stays");
+});
