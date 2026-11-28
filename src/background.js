@@ -61,7 +61,8 @@ import { mountCombatLogEventSink } from "./combatLog.js";
 import { mountHistoryOwner } from "./historyOwner.js";
 import { undoHistoryThrough } from "./history.js";
 import { readLegacyHPMemoryForItem } from "./hpMemory.js";
-import { migrateInitiativeCardActorIdentities, realignStaleInitiativeCards } from "./initiativeCards.js";
+import { migrateInitiativeCardActorIdentities, readInitiativeCardRegistry, realignStaleInitiativeCards } from "./initiativeCards.js";
+import { resolveInitiativeCardActorMatch } from "./initiativeCardRegistryCore.js";
 import {
   actorVitalsRecordFor,
   isValidActorVitalsRecord,
@@ -71,7 +72,7 @@ import {
   saveActorCanonicalHP,
   startActorVitalsRuntime,
 } from "./actorVitalsStore.js";
-import { actorProfileIdFromItem, isLegacyActorMigrationEligible } from "./actorIdentityCore.js";
+import { actorProfileIdFromItem, isLegacyActorMigrationEligible, legacyActorIdentityKeys } from "./actorIdentityCore.js";
 import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
 import { createSharedHpInitiativeController } from "./sharedHpInitiativeController.js";
 import { planSharedHpFactions } from "./sharedHpCore.js";
@@ -392,9 +393,29 @@ OBR.onReady(async () => {
         const isCurrent = () => isCurrentSceneEpoch(sceneEpoch);
         try {
           if (!actorArchiveEnabled() || !await OBR.scene.isReady() || !isCurrent()) return;
-          const migration = await migrateInitiativeCardActorIdentities(await OBR.scene.items.getItems(), { isCurrent });
+          const sceneItems = await OBR.scene.items.getItems();
+          const migration = await migrateInitiativeCardActorIdentities(sceneItems, { isCurrent });
           if (!isCurrent()) return;
           const linked = new Set((migration.links || []).map((link) => link.actorProfileId).filter(Boolean));
+          // Room test of 29/11 (Gunter, Dars and Ezmerelda without an identity after entering initiative, linked after
+          // F5): the characters this relink tried and did not link, with what the card registry answered for them.
+          const tried = sceneItems.filter((item) => item.layer === "CHARACTER" && !item.attachedTo
+            && !actorProfileIdFromItem(item) && isLegacyActorMigrationEligible(item));
+          const linkedItemIds = new Set((migration.links || []).map((link) => link.itemId));
+          const missed = tried.filter((item) => !linkedItemIds.has(item.id));
+          if (missed.length) {
+            const { registry } = await readInitiativeCardRegistry().catch(() => ({ registry: {} }));
+            console.info("[actor-archive] riaggancio, non agganciati", missed.map((item) => {
+              const match = resolveInitiativeCardActorMatch(registry, item);
+              return {
+                nome: item.name,
+                chiavi: legacyActorIdentityKeys(item).map((key) => `${key.slice(0, 60)}${registry?.[key] ? " ✓" : " ✗"}`),
+                esito: match.status,
+                identitaTrovate: (match.matches || []).map((entry) => String(entry.actorProfileId || "senza").slice(-8)),
+                ambiguoNellaScena: (migration.ambiguousIds || []).includes(item.id),
+              };
+            }));
+          }
           // What the relink did, for the room tests: one line after an import, or at a scene opening that linked some.
           if (realignAll || linked.size || migration.ambiguousIds?.length) {
             console.info("[actor-archive] riaggancio", { dopoImport: realignAll, agganciati: linked.size,
