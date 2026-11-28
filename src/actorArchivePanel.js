@@ -2,7 +2,23 @@
 // The switch of this browser (decision E9), the archive server's address and key, «Salva e prova» and the outcome of
 // the last synchronization. Outside the options' draft and their «Salva», as the «Giocatori» panel: it writes at once,
 // in this browser only. The key is never shown again once saved.
-import { ACTOR_ARCHIVE_FLAG_KEY, actorArchiveEnabled, notifyActorArchiveDirty } from "./actorArchiveStore.js";
+// Lot A6: the room's archive exported to a file and imported from one, how much the archive holds, the last conflict.
+import {
+  ACTOR_ARCHIVE_FLAG_KEY,
+  actorArchiveEnabled,
+  createActorArchiveStore,
+  notifyActorArchiveDirty,
+} from "./actorArchiveStore.js";
+import { ACTOR_ARCHIVE_KIND_ACTOR, withLocalActorArchiveSection } from "./actorArchiveCore.js";
+import {
+  actorArchiveContentCounts,
+  actorArchiveFileContent,
+  actorArchiveFileName,
+  actorArchiveImportAccepts,
+  actorArchiveImportedValue,
+  actorArchiveImportPlan,
+  parseActorArchiveFile,
+} from "./actorArchiveFileCore.js";
 import {
   ACTOR_ARCHIVE_MIN_KEY_LENGTH,
   ACTOR_ARCHIVE_STATUS_KEY,
@@ -18,41 +34,241 @@ function clockTime(at) {
   return Number.isFinite(date.getTime()) ? date.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "";
 }
 
-// What the status line says of the last synchronization; pure, for the tests.
-export function actorArchiveStatusText({ enabled, server, status } = {}) {
+// What the status line says of the last synchronization; pure, for the tests. roomId: the room open (lot A6), whose
+// status alone the line tells.
+export function actorArchiveStatusText({ enabled, server, status, roomId = "" } = {}) {
   if (!enabled) return "Spento: il plugin lavora come prima, con le schede in questo browser e nella stanza.";
-  if (!server) return "Acceso senza server: le schede usate in ogni stanza vanno nell'archivio di questo browser.";
+  if (!server) return "Acceso senza server: schede, PF e stato di gioco restano solo in questo browser. Esporta un file per averne una copia.";
   if (!status) return "Server impostato: la prima sincronizzazione parte tra poco.";
+  if (roomId && status.roomId && status.roomId !== roomId) return "Server impostato: la prima sincronizzazione di questa stanza parte tra poco.";
   const pending = Number(status.pending) || 0;
   const queue = pending === 0 ? "Niente in coda." : pending === 1 ? "Una scrittura in coda." : `${pending} scritture in coda.`;
   const time = clockTime(status.at);
-  return status.ok
+  const line = status.ok
     ? `Ultima sincronizzazione${time ? ` alle ${time}` : ""}: a posto. ${queue}`
     : `Ultima sincronizzazione${time ? ` alle ${time}` : ""} non riuscita (${String(status.error || "errore")}). ${queue}`;
+  // Decision G4: the notice of a conflict goes away after a few seconds, the Options keep the last one.
+  const conflictText = String(status.conflict?.text || "").replace(/Archivio: /g, "").trim();
+  if (!conflictText) return line;
+  const conflictTime = clockTime(status.conflict.at);
+  return `${line} Ultimo conflitto${conflictTime ? ` alle ${conflictTime}` : ""}: ${conflictText}`;
+}
+
+function counted(count, one, many) {
+  return count === 1 ? `1 ${one}` : `${count} ${many}`;
+}
+
+// How much this room's archive holds (lot A6).
+export function actorArchiveCountsText({ actors = 0, cards = 0 } = {}) {
+  if (!actors && !cards) return "In questa stanza l'archivio è vuoto.";
+  return `In questa stanza: ${counted(actors, "personaggio", "personaggi")} e ${counted(cards, "scheda senza personaggio", "schede senza personaggio")}.`;
+}
+
+// What the GM reads after an import (lot A6).
+export function actorArchiveImportText(result) {
+  if (!result?.ok) return String(result?.error || "Importazione non riuscita.");
+  const parts = [];
+  const imported = result.actors || result.cards;
+  if (imported) {
+    const taken = [];
+    if (result.actors) taken.push(counted(result.actors, "personaggio", "personaggi"));
+    if (result.cards) taken.push(counted(result.cards, "scheda senza personaggio", "schede senza personaggio"));
+    parts.push(`Importati ${taken.join(" e ")}.`);
+  } else {
+    parts.push("Niente di nuovo da importare.");
+  }
+  if (result.older) {
+    parts.push(`${counted(result.older, "sezione più vecchia", "sezioni più vecchie")} di quelle di questa stanza ${result.older === 1 ? "lasciata" : "lasciate"} stare.`);
+  }
+  if (result.skipped) parts.push(`${counted(result.skipped, "voce non leggibile saltata", "voci non leggibili saltate")}.`);
+  if (imported) {
+    parts.push(result.sameRoom
+      ? "I token li prendono alla prossima scena aperta."
+      : "Ricarica la stanza: i token si agganciano ai personaggi all'avvio del plugin.");
+  }
+  return parts.join(" ");
+}
+
+// Lot A6: the file of a room's archive. { name, json, counts }.
+export async function exportActorArchiveRoomFile({ store, roomId, now = Date.now } = {}) {
+  const records = await store.list(roomId);
+  const at = now();
+  return {
+    name: actorArchiveFileName(at),
+    json: JSON.stringify(actorArchiveFileContent(records, { roomId, now: at }), null, 2),
+    counts: actorArchiveContentCounts(records),
+  };
+}
+
+// Lot A6: a file into a room's archive, section by section, the newer one staying (decision G1). Each section taken is a
+// write of this computer: it goes into the outbox and, with a server, to the other computer. The tokens are not
+// written (decision G3). { ok, actors, cards, older, same, skipped, sameRoom } or { ok: false, error }.
+export async function importActorArchiveRoomFile({ store, roomId, text, notifyDirty = notifyActorArchiveDirty, now = Date.now } = {}) {
+  const parsed = parseActorArchiveFile(text);
+  if (!parsed.ok) return parsed;
+  const plan = actorArchiveImportPlan(await store.list(roomId), parsed.records);
+  const actors = new Set();
+  const cards = new Set();
+  let older = plan.older;
+  for (const write of plan.writes) {
+    let changed = false;
+    // Checked again inside the transaction: the archive may have changed since the plan was read.
+    await store.update(roomId, write.kind, write.id, (record) => {
+      const currentValue = record.sections[write.section]?.value ?? null;
+      if (!actorArchiveImportAccepts(write.section, currentValue, write.value)) return record;
+      const value = actorArchiveImportedValue(write.section, write.kind, currentValue, write.value);
+      const name = write.name && (write.section === "card" || !record.name) ? write.name : undefined;
+      const result = withLocalActorArchiveSection(record, write.section, value, { name, now });
+      changed = result.changed;
+      return result.changed ? result.record : record;
+    });
+    if (!changed) older += 1;
+    else (write.kind === ACTOR_ARCHIVE_KIND_ACTOR ? actors : cards).add(write.id);
+  }
+  if (actors.size || cards.size) notifyDirty("sync-now");
+  return {
+    ok: true,
+    actors: actors.size,
+    cards: cards.size,
+    older,
+    same: plan.same,
+    skipped: parsed.skippedRecords + parsed.skippedSections,
+    sameRoom: !!parsed.roomId && parsed.roomId === roomId,
+  };
+}
+
+function downloadText(host, name, content) {
+  const document = host.document;
+  const url = host.URL.createObjectURL(new host.Blob([content], { type: "application/json" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = name;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  host.setTimeout(() => host.URL.revokeObjectURL(url), 1000);
 }
 
 /**
  * root: the section's element, with [data-actor-archive-enabled], [data-actor-archive-url], [data-actor-archive-key],
- * [data-action="actor-archive-save"] and [data-actor-archive-status]. Returns { dispose }.
+ * [data-action="actor-archive-save"] and [data-actor-archive-status]; for lot A6 also
+ * [data-action="actor-archive-export"], [data-action="actor-archive-import"], [data-actor-archive-file] and
+ * [data-actor-archive-file-status]. getRoomId: the room open. Returns { refresh, dispose }.
  */
-export function mountActorArchivePanel(root, { fetch = globalThis.fetch, host = globalThis } = {}) {
+export function mountActorArchivePanel(root, {
+  fetch = globalThis.fetch,
+  host = globalThis,
+  getRoomId = () => "",
+  createStore = createActorArchiveStore,
+} = {}) {
   const enabledInput = root?.querySelector("[data-actor-archive-enabled]");
   const urlInput = root?.querySelector("[data-actor-archive-url]");
   const keyInput = root?.querySelector("[data-actor-archive-key]");
   const saveButton = root?.querySelector('[data-action="actor-archive-save"]');
   const statusNode = root?.querySelector("[data-actor-archive-status]");
+  const exportButton = root?.querySelector('[data-action="actor-archive-export"]');
+  const importButton = root?.querySelector('[data-action="actor-archive-import"]');
+  const fileInput = root?.querySelector("[data-actor-archive-file]");
+  const fileStatusNode = root?.querySelector("[data-actor-archive-file-status]");
   if (!enabledInput || !urlInput || !keyInput || !saveButton || !statusNode) return { dispose() {} };
+  const fileControls = !!(exportButton && importButton && fileInput && fileStatusNode);
 
-  const say = (text, kind = "") => {
-    statusNode.textContent = text;
-    statusNode.dataset.state = kind;
+  // data-tone is what the stylesheet colours.
+  const sayOn = (node, text, kind = "") => {
+    node.textContent = text;
+    node.dataset.state = kind;
+    node.dataset.tone = kind;
   };
+  const say = (text, kind = "") => sayOn(statusNode, text, kind);
+  const roomId = () => {
+    try { return String(getRoomId() || ""); } catch { return ""; }
+  };
+  let store = null;
+  const archiveStore = () => (store ||= createStore());
+  let fileBusy = false;
+  // What an export or an import just said, in which room; null: the line tells how much the archive holds.
+  let fileMessage = null;
+  const sayFile = (text, kind, room) => { fileMessage = { text, kind, room }; };
+
+  async function renderFileLine() {
+    if (!fileControls) return;
+    const enabled = actorArchiveEnabled();
+    const room = roomId();
+    exportButton.disabled = fileBusy || !enabled || !room;
+    importButton.disabled = fileBusy || !enabled || !room;
+    if (fileMessage && fileMessage.room !== room) fileMessage = null;
+    if (fileMessage) {
+      sayOn(fileStatusNode, fileMessage.text, fileMessage.kind);
+      return;
+    }
+    if (!enabled) {
+      sayOn(fileStatusNode, "Accendi l'archivio per esportarlo o importarlo.");
+      return;
+    }
+    if (!room) {
+      sayOn(fileStatusNode, "");
+      return;
+    }
+    try {
+      sayOn(fileStatusNode, actorArchiveCountsText(actorArchiveContentCounts(await archiveStore().list(room))));
+    } catch {
+      sayOn(fileStatusNode, "L'archivio di questo browser non si legge.", "error");
+    }
+  }
+
   const render = () => {
     const server = readActorArchiveServer();
     enabledInput.checked = actorArchiveEnabled();
     if (host.document?.activeElement !== urlInput) urlInput.value = server?.url || urlInput.value || "";
     keyInput.placeholder = server ? "Salvata: lascia vuoto per tenerla" : `Almeno ${ACTOR_ARCHIVE_MIN_KEY_LENGTH} caratteri`;
-    say(actorArchiveStatusText({ enabled: enabledInput.checked, server, status: readActorArchiveStatus() }));
+    say(actorArchiveStatusText({ enabled: enabledInput.checked, server, status: readActorArchiveStatus(), roomId: roomId() }));
+    void renderFileLine();
+  };
+
+  const onExport = async () => {
+    const room = roomId();
+    if (fileBusy || !room || !actorArchiveEnabled()) return;
+    fileBusy = true;
+    sayFile("Esporto…", "", room);
+    await renderFileLine();
+    try {
+      const file = await exportActorArchiveRoomFile({ store: archiveStore(), roomId: room });
+      if (!file.counts.actors && !file.counts.cards) {
+        sayFile("In questa stanza l'archivio è vuoto: niente da esportare.", "error", room);
+      } else {
+        downloadText(host, file.name, file.json);
+        sayFile(`Esportato in ${file.name}. ${actorArchiveCountsText(file.counts)}`, "ok", room);
+      }
+    } catch (error) {
+      sayFile(`Esportazione non riuscita: ${error?.message || error}`, "error", room);
+    } finally {
+      fileBusy = false;
+      await renderFileLine();
+    }
+  };
+
+  const onImportClick = () => {
+    if (fileBusy || !roomId() || !actorArchiveEnabled()) return;
+    fileInput.click();
+  };
+
+  const onFileChosen = async () => {
+    const file = fileInput.files?.[0];
+    fileInput.value = "";
+    const room = roomId();
+    if (!file || fileBusy || !room || !actorArchiveEnabled()) return;
+    fileBusy = true;
+    sayFile("Importo…", "", room);
+    await renderFileLine();
+    try {
+      const result = await importActorArchiveRoomFile({ store: archiveStore(), roomId: room, text: await file.text() });
+      sayFile(actorArchiveImportText(result), result.ok ? "ok" : "error", room);
+    } catch (error) {
+      sayFile(`Importazione non riuscita: ${error?.message || error}`, "error", room);
+    } finally {
+      fileBusy = false;
+      await renderFileLine();
+    }
   };
 
   const onToggle = () => {
@@ -64,6 +280,7 @@ export function mountActorArchivePanel(root, { fetch = globalThis.fetch, host = 
       return;
     }
     notifyActorArchiveDirty("sync-now");
+    fileMessage = null;
     render();
   };
 
@@ -82,14 +299,22 @@ export function mountActorArchivePanel(root, { fetch = globalThis.fetch, host = 
       say(`La chiave deve avere almeno ${ACTOR_ARCHIVE_MIN_KEY_LENGTH} caratteri.`, "error");
       return;
     }
+    // The key travels in a header: a character a header cannot carry (a typographic quote, a line break copied with
+    // it) makes the browser refuse the call before it leaves, and it would look like a server that does not answer.
+    const badCharacter = [...key].find((character) => !/[\x21-\x7E]/.test(character));
+    if (badCharacter !== undefined) {
+      say(`La chiave contiene un carattere che non va (${badCharacter === " " ? "uno spazio" : `«${badCharacter}», codice ${badCharacter.codePointAt(0)}`}): ricopia solo ciò che sta tra gli apici. Non ho salvato.`, "error");
+      return;
+    }
     saveButton.disabled = true;
     say("Provo il collegamento…");
-    const answer = await createActorArchiveSync({ fetch }).ping({ url, key });
+    const answer = await createActorArchiveSync({ fetch }).ping({ url, key }, { roomId: roomId() });
     saveButton.disabled = false;
     if (!answer.ok) {
+      if (!answer.status) console.warn("[actor-archive] prova del collegamento:", answer.error);
       say(answer.status === 401 ? "Il server risponde, ma la chiave non è la sua. Non ho salvato."
         : answer.status ? `Il server risponde ${answer.status} (${answer.error}). Non ho salvato.`
-          : "Il server non risponde: controlla indirizzo, porta e certificato. Non ho salvato.", "error");
+          : `Il server non risponde (${answer.error}): controlla indirizzo, porta e certificato. Non ho salvato.`, "error");
       return;
     }
     if (!writeActorArchiveServer({ url, key })) {
@@ -108,13 +333,25 @@ export function mountActorArchivePanel(root, { fetch = globalThis.fetch, host = 
   };
   enabledInput.addEventListener("change", onToggle);
   saveButton.addEventListener("click", onSave);
+  if (fileControls) {
+    exportButton.addEventListener("click", onExport);
+    importButton.addEventListener("click", onImportClick);
+    fileInput.addEventListener("change", onFileChosen);
+  }
   host.addEventListener?.("storage", onStorage);
   render();
 
   return {
+    // Lot A6: once the room is known (OBR ready).
+    refresh: render,
     dispose() {
       enabledInput.removeEventListener("change", onToggle);
       saveButton.removeEventListener("click", onSave);
+      if (fileControls) {
+        exportButton.removeEventListener("click", onExport);
+        importButton.removeEventListener("click", onImportClick);
+        fileInput.removeEventListener("change", onFileChosen);
+      }
       host.removeEventListener?.("storage", onStorage);
     },
   };

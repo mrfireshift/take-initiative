@@ -312,7 +312,7 @@
             <div class="option-card-heading">
               <div>
                 <h3>Archivio online</h3>
-                <p>In prova. Tiene le schede dei personaggi su un tuo server, uguali su tutti i tuoi computer. Spento, il plugin lavora come prima.</p>
+                <p>In prova. Tiene schede, PF e stato di gioco dei personaggi su un tuo server, uguali su tutti i tuoi computer. Spento, il plugin lavora come prima.</p>
               </div>
             </div>
             <label class="option-toggle compact">
@@ -332,6 +332,15 @@
                 <button class="secondary" type="button" data-action="actor-archive-save">Salva e prova</button>
               </div>
               <small class="five-tools-archive-status" data-actor-archive-status role="status" aria-live="polite"></small>
+            </div>
+            <div class="option-field five-tools-archive">
+              <span>Copia su file</span>
+              <div class="five-tools-archive-row">
+                <button class="secondary" type="button" data-action="actor-archive-export">Esporta su file</button>
+                <button class="secondary" type="button" data-action="actor-archive-import">Importa da file</button>
+                <input type="file" accept=".json,application/json" hidden data-actor-archive-file />
+              </div>
+              <small class="five-tools-archive-status" data-actor-archive-file-status role="status" aria-live="polite"></small>
             </div>
           </article>
         </section>

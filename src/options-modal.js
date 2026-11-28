@@ -691,7 +691,9 @@ let actorArchivePanel = null;
 const actorArchiveSection = document.querySelector("[data-actor-archive]");
 if (actorArchiveSection) {
   import("./actorArchivePanel.js").then(({ mountActorArchivePanel }) => {
-    actorArchivePanel = mountActorArchivePanel(actorArchiveSection);
+    // Lot A6: the panel's file buttons and status are for the room open, known once OBR is ready.
+    actorArchivePanel = mountActorArchivePanel(actorArchiveSection, { getRoomId: () => OBR.room.id });
+    OBR.onReady(() => actorArchivePanel?.refresh?.());
   }, (error) => {
     console.warn("[options-panel] archivio degli attori:", error?.message || error);
   });

@@ -8,6 +8,9 @@ import {
   withServerActorArchiveSection,
 } from "./actorArchiveCore.js";
 
+// The largest point the server takes (15 digits): a read from there returns no record.
+const CONNECTION_CHECK_SINCE = "999999999999999";
+
 function address(url, query) {
   return `${url}${url.includes("?") ? "&" : "?"}${new URLSearchParams(query)}`;
 }
@@ -153,9 +156,14 @@ export function createActorArchiveSync({ store, fetch = globalThis.fetch, prefer
   }
 
   // The server's greeting: { ok, status, error }. For the «Salva e prova» of the Options.
-  async function ping(server) {
+  // With roomId it reads that room's changes from the farthest point instead of asking ?ping=1: a request whose address
+  // holds «ping» is stopped by some blockers of trackers in the GM's browser (net::ERR_BLOCKED_BY_CLIENT). It also
+  // proves that the server can use its data folder. Nothing comes back but the room's counter.
+  async function ping(server, { roomId = "" } = {}) {
     try {
-      const { status, data } = await call(server, "GET", { ping: 1 });
+      const room = String(roomId || "").trim();
+      const query = room ? { room, since: CONNECTION_CHECK_SINCE } : { ping: 1 };
+      const { status, data } = await call(server, "GET", query);
       return { ok: status === 200 && data?.ok === true, status, error: status === 200 ? "" : String(data?.errore || `risposta ${status}`) };
     } catch (error) {
       return { ok: false, status: 0, error: String(error?.message || error || "errore") };

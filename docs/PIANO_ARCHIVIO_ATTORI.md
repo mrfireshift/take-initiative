@@ -1,6 +1,6 @@
 # Piano: l'archivio degli attori
 
-28 novembre 2026. Solo piano: nessun codice è cambiato.
+28 novembre 2026. Piano, poi applicato a lotti: gli esiti sono nelle sezioni «Esito di A…».
 
 Segue [STUDIO_ARCHIVIO_ATTORI.md](STUDIO_ARCHIVIO_ATTORI.md). Le decisioni D1–D6 di quello studio sono prese:
 la casa dei dati è un archivio online su un server dell'utente, raggiungibile dai suoi due computer; nel
@@ -469,3 +469,515 @@ Dai due computer serve la stessa versione del plugin su entrambi, quindi la buil
    primo.
 6. Cambia la CA sul secondo e salva. Sul primo, alla prossima scena aperta o entro pochi secondi dalla prossima
    scrittura, la scheda ha la CA nuova.
+
+## A4: la patch prevista
+
+Scritta prima del codice, come chiede AGENTS.md: A4 sta sulla sincronizzazione dei PF e scrive sui token all'apertura
+della scena. Il codice aspetta il via dell'utente.
+
+### Dove passano oggi i PF
+
+Tutto in `src/actorVitalsStore.js`, che gira solo nello sfondo del GM. Nessun'altra pagina legge o scrive
+`actorVitals`, a parte la migrazione all'avvio in `src/background.js` (`bootstrapActorVitalsRuntime`), che passa da
+`actorVitalsStore.read` e `saveActorCanonicalHP`.
+
+| Funzione | Cosa fa oggi |
+| --- | --- |
+| `readRegistry` | unisce il `localStorage` (`…/actorVitals/local`, tutte le stanze) e la stanza (`…/actorVitals`); vince il record con `updatedAt` più recente |
+| `writeRegistry` | in coda: rilegge le due copie, applica la modifica, riscrive **tutto** il `localStorage` e la chiave della stanza, con il budget di 2.500 byte |
+| `reconcileSceneItems` | all'apertura della scena (e per un token aggiunto o collegato dopo): il registro → token, una volta per token, con la rilettura del token prima di scrivere |
+| `handleItemEvent` | durante la scena: ogni cambio dei PF del token → `saveCanonicalHP` o `invalidateCanonicalHP` |
+
+È già la forma delle regole 1 e 2. A4 non la cambia: cambia da dove legge e dove scrive.
+
+### Cosa cambia
+
+Con l'interruttore acceso (`actorArchiveEnabled()`) e solo per il GM. Spento, `actorVitalsStore.js` fa esattamente
+ciò che fa oggi: l'archivio non viene nemmeno aperto.
+
+- **Lettura.** `readRegistry` unisce tre fonti: il vecchio `localStorage`, la sezione `vitals` dell'archivio di questa
+  stanza e la stanza. Vince il record più recente, con lo stesso confronto di oggi (`mergeActorVitalsRegistries`).
+- **Scrittura.** `writeRegistry` scrive nell'archivio, sezione `vitals` della voce dell'attore, solo i record che la
+  scrittura ha cambiato, più quelli che la stanza ha e l'archivio no. È la regola di A1 per le schede: l'archivio di
+  una stanza tiene i PF dei personaggi di quella stanza, non quelli delle altre campagne del vecchio `localStorage`.
+  Una voce, una transazione.
+- **La stanza e il vecchio `localStorage`** si scrivono come oggi.
+- **Il valore della sezione** è il record di oggi, così com'è: `{ hp, hpMax, updatedAt, revision }`, oppure
+  `{ hpState: "absent", updatedAt, revision }`. Nessuna forma nuova.
+- **Verso il server dopo due secondi di quiete (E6).** Una scrittura dei PF avvisa il servizio di A3 con un messaggio
+  suo (`vitals`). Il servizio aspetta due secondi, e ogni nuovo colpo li fa ripartire. Una scrittura di scheda resta a
+  400 ms e, se arriva, porta con sé anche i PF in coda.
+- **PF arrivati dal server.** Se un giro porta PF nuovi di personaggi con un token nella scena, lo sfondo riallinea
+  quei token con la strada di oggi (`reconcileSceneItems` per quei token, che rilegge il token prima di scrivere). È
+  ciò che R1b fa per le schede quando arrivano schede dal server. Senza questo, all'apertura della scena il
+  riallineamento dei PF partirebbe prima che le novità del server siano arrivate.
+
+### Due decisioni da prendere
+
+**F1. Il vecchio `localStorage` dei PF, finché l'archivio è in prova.** Proposta: **resta in lettura e in scrittura**,
+come per le schede in A1. Spegnere l'interruttore non fa perdere niente, e i personaggi che oggi stanno solo lì (fuori
+dal budget della stanza) restano trovati. Il prezzo: il difetto P7 (i PF di tutte le stanze spinti nella stanza)
+resta fino ad A7, come oggi.
+
+**F2. Un conflitto sui PF tra i due computer.** E4 dice: vale il server. Per i PF ha lo stesso guaio trovato in A3 per
+le schede. Il registro dei PF ordina già per data (`updatedAt`): il valore scartato dall'archivio resterebbe nel
+vecchio `localStorage` e nella stanza con una data più recente, e tornerebbe a vincere alla prima lettura. Per tenere
+davvero «vale il server» bisognerebbe riscrivere anche quelle due copie, cioè scritture in più sulla stanza.
+
+Proposta: **come per le schede, vale il valore con la data più recente.** Se è quello di questo computer, resta in coda
+e sale al server sopra l'altro; se è quello del server, quello locale si scarta e il GM riceve un avviso con il nome
+del personaggio. Il limite è lo stesso delle schede: l'orologio dei due computer, che conta solo per due colpi a pochi
+secondi l'uno dall'altro su due computer diversi.
+
+### Cosa resta rimandato
+
+- **P7:** il vecchio `localStorage` dei PF e il suo spingere nella stanza i PF delle altre stanze. Si tolgono in A7
+  (E8).
+- **Lo stato di gioco** (PF temporanei, tiri salvezza contro la morte, risorse): A5. Anche la cancellazione dei tiri
+  salvezza contro la morte quando un ripristino porta i PF sopra 0 (`metadataWithCanonicalHP`) resta com'è.
+- **`hpMemory`**, la memoria dei token mai collegati: non è toccata.
+- **Il nome della voce.** Una voce che ha solo i PF non ha un nome finché la scheda non viene salvata: l'avviso di un
+  conflitto dice allora «un personaggio».
+- **Esporta e importa, avvisi in Opzioni:** A6.
+
+### I pezzi
+
+| Pezzo | File | Cosa fa |
+| --- | --- | --- |
+| Traduttore | `src/actorVitalsArchiveCore.js`, nuovo e puro | voci dell'archivio → registro dei PF; scritture che una modifica chiede all'archivio; regola del conflitto (F2) |
+| Store | `src/actorVitalsStore.js` | un'opzione `archive` in `createActorVitalsStore` (spenta nei test di oggi); `readRegistry` e `writeRegistry` la usano; una funzione per riallineare i token di alcuni attori |
+| Servizio | `src/actorArchiveSyncRuntime.js` | il messaggio `vitals` a due secondi; la regola del conflitto anche per i PF; l'avviso per i PF; un aggancio quando arrivano PF dal server |
+| Aggancio | `src/background.js` | passa al servizio il riallineamento dei PF |
+
+`initiativeList.js` non è toccato. Le barre sulla mappa leggono i PF del token, e il token si scrive solo dalle strade
+di oggi.
+
+### Rischi
+
+| Rischio | Come lo tengo |
+| --- | --- |
+| È la sincronizzazione dei PF | l'interruttore parte spento: spento, `readRegistry` e `writeRegistry` sono quelli di oggi; i test di oggi restano tutti com'erano |
+| Scritture sui token all'apertura della scena | nessuna strada nuova: il riallineamento è `reconcileSceneItems`, che rilegge il token e non scrive se nel frattempo è cambiato |
+| Il riallineamento dopo un giro col server riscrive un token appena colpito | il colpo è una scrittura con l'ora di adesso, più recente del valore arrivato: il registro tiene il colpo e il token non viene toccato |
+| Cicli tra token, archivio e server | i PF che tornano dal server con lo stesso valore non cambiano il registro; un token che ha già quei PF non viene scritto; lo sfondo non scrive la stanza a ogni giro |
+| Una richiesta al server a ogni colpo | due secondi di quiete (E6): un combattimento manda una richiesta per pausa, non per colpo |
+| IndexedDB non disponibile o bloccato | si legge e scrive come oggi (`localStorage` e stanza), con un avviso al GM una volta per pagina |
+| Più lavoro a ogni colpo | una transazione IndexedDB per personaggio cambiato, accanto alle due scritture di oggi |
+| I giocatori | l'archivio si usa solo con l'autorità del GM; i giocatori leggono dai token come oggi |
+
+### Test
+
+- il traduttore, puro: registro ↔ voci, record assente compreso; solo i record cambiati e quelli della stanza che
+  l'archivio non ha; la regola del conflitto;
+- `test/actorVitalsStore.test.js`, con l'interruttore acceso e il finto IndexedDB:
+  - un colpo scrive la sezione `vitals` dell'attore, il vecchio `localStorage` e la stanza;
+  - un personaggio fuori dalla stanza e dal `localStorage` torna sul token dall'archivio all'apertura della scena;
+  - i PF di un'altra stanza del vecchio `localStorage` non entrano nell'archivio;
+  - PF arrivati dal server riallineano il token, ma non un token colpito dopo;
+  - con l'interruttore spento l'archivio non viene aperto;
+- `test/actorArchiveSync.test.js`, due computer e il server di riferimento: i PF salgono e scendono; un conflitto
+  tiene il valore più recente e avvisa solo quando perde quello locale; il servizio aspetta due secondi dopo un colpo
+  e 400 ms dopo una scheda;
+- tutti i test di oggi verdi.
+
+## Esito di A4 (28 novembre 2026)
+
+L'utente ha dato il via e ha approvato F1 e F2 come proposte. Fatto come previsto sopra, non committato.
+
+- `src/actorVitalsArchiveCore.js`, nuovo e puro: `actorVitalsRegistryFromArchive`, `actorVitalsArchiveWrites`,
+  `actorVitalsArchiveAccepts` e `actorVitalsArchivePrefersLocal` (F2).
+- `src/actorVitalsStore.js`:
+  - l'opzione `archive` di `createActorVitalsStore`: `readRegistry` e `writeRegistry` la usano solo con l'autorità del
+    GM e l'interruttore acceso; spenta, le due funzioni fanno ciò che facevano;
+  - `realignActors`, che manda i token di alcuni attori per `reconcileSceneItems`;
+  - `createActorVitalsArchive`, l'adattatore verso l'archivio della stanza, passato allo store vero.
+- `src/actorArchiveSyncRuntime.js`: il messaggio `vitals` a due secondi di quiete; la regola del conflitto per sezione
+  (`actorArchivePrefersLocal`); l'avviso «su un altro computer ci sono PF più recenti per …»; `onVitalsPulled`.
+- `src/background.js`: `onVitalsPulled` riallinea i token con `actorVitalsStore.realignActors`.
+
+Una regola aggiunta scrivendolo: dentro la transazione l'archivio prende un record dei PF solo se non ne ha uno o ne ha
+uno più vecchio (`actorVitalsArchiveAccepts`). Così una scrittura partita da una lettura vecchia non rimette PF più
+vecchi di quelli già arrivati dal server.
+
+**Test:** dieci in `test/actorVitalsArchive.test.js`: il traduttore; lo store con il finto IndexedDB (un colpo scrive
+archivio, vecchio `localStorage` e stanza, senza i PF delle altre stanze; un personaggio che è solo nell'archivio torna
+sul token; PF arrivati dal server riallineano il token ma non uno colpito dopo; interruttore spento; archivio che non si
+legge); due computer con il server di riferimento (andata e ritorno, conflitto nei due sensi); il servizio (due secondi
+di quiete, una scheda che non aspetta, il riallineamento). Suite completa: verde, 6.679 test. Build riuscita in una cartella
+temporanea.
+
+**Nel browser vero**, con il server di sviluppo e l'IndexedDB di Chrome, con lo store vero e una stanza di prova poi
+cancellata: un colpo arriva nella sezione `vitals` (in coda, revisione 0), lo sfondo riceve il messaggio `vitals`, e il
+token di un'altra scena, con la stanza vuota, prende dall'archivio i PF del colpo.
+
+**Non provato:** dentro Owlbear, contro il server vero e dai due computer; i due secondi di quiete con i timer veri
+(nei test sono finti).
+
+### Prova in stanza di A4
+
+Con l'archivio acceso e il server impostato (passi 1 e 2 della prova di A3):
+
+1. In una scena colpisci un PG, aspetta qualche secondo e riapri le Opzioni: lo stato dice «a posto. Niente in coda».
+2. Apri un'altra scena con un token dello stesso PG preparato prima: ha i PF del colpo.
+3. Durante un combattimento: F12 → **Rete**, filtro `archivio`. Tre colpi allo stesso PG a un secondo l'uno dall'altro
+   danno un giro solo (una lettura `GET` e una scrittura `PUT`), circa due secondi dopo l'ultimo.
+4. Sul secondo computer, nella stessa stanza, apri la scena: il PG ha i PF del primo. Colpiscilo lì; sul primo, alla
+   prossima scena aperta, il token ha i PF nuovi.
+5. Spegni l'archivio e ricarica: i PF restano quelli, perché la vecchia copia è stata scritta lo stesso.
+
+## A5: la patch prevista
+
+Scritta prima del codice, come chiede AGENTS.md: A5 scrive sui token all'apertura della scena, accanto al ripristino
+dei PF. Il codice aspetta il via dell'utente.
+
+### Le due cose da sapere prima (misurate il 28/11)
+
+**Il peso dello stato di un PG.** Misurato con il catalogo vero, nel caso peggiore: ogni riserva che le capacità
+attive del PG possono spendere, tutte spese, più gli slot, 12 PF temporanei e un conto dei tiri salvezza contro la
+morte.
+
+| PG | Riserve | Stato intero |
+| --- | --- | --- |
+| Paladino 9 (Vendetta) | 6 | 508 B |
+| Druido 9 (Luna) | 6 | 463 B |
+| Ladro 9 (Assassino) | 0 | 96 B |
+| Mago 9 (Abiurazione) | 6 | 461 B |
+| Chierico 9 (Crepuscolo) | 7 | 569 B |
+| Bardo 9 (Sapienza) | 6 | 466 B |
+| Monaco 9 (Ombra) | 1 | 157 B |
+| Stregone 5 / Warlock 4 | 6 | 499 B |
+| **Gli otto insieme** | | **3.219 B** |
+
+Un talento con una riserva sua (Fortunato) aggiunge una voce, circa 65 B come le altre. Il server accetta 64 kB per valore: lo stato non
+pone problemi di spazio, e non passa dalla stanza.
+
+**Gli eventi.** Non vanno estesi. Ogni cambio nei metadata del plugin su un token dà il dominio `tracker`
+(`sceneItemChangeDispatcherCore.js`, `trackerMetaSignature` copre tutti i campi), e ogni record dell'evento porta la
+firma di ogni campo prima e dopo. Quindi un cambio di `classFeatureState`, `tempHp` o `deathSaves` si riconosce con
+`changedSceneItemMetadataKeys`, senza leggere il token intero. `actorVitalsStore.js` ascolta già lo stesso dominio.
+
+### Cosa segue il personaggio (D3)
+
+| Campo del token | Nella sezione `state` | All'apertura della scena |
+| --- | --- | --- |
+| `classFeatureState.resources` (slot, slot del Patto, risorse di classe e dei talenti) | la mappa intera | il token prende la mappa dell'archivio. Una riserva che l'archivio non ha è piena, come oggi su un token nuovo |
+| `classFeatureState.instances` (Ira, Forma Selvatica, capacità accese) | no | restano del token |
+| `tempHp` | il numero | il token prende il numero; se cambia, `tempHpSource` si toglie: i PF temporanei arrivano senza la pill che li aveva dati |
+| `deathSaves` | successi e fallimenti | solo se il token, dopo il ripristino dei PF, è a 0 PF; sopra 0 il conto si toglie |
+
+Il valore della sezione: `{ resources, tempHp, deathSaves, updatedAt }`.
+
+### Cosa cambia
+
+Con l'interruttore acceso e solo per il GM. Spento, niente cambia: il modulo nuovo non legge e non scrive.
+
+- **All'apertura della scena, archivio → token.** Il ripristino dello stato parte da dentro `reconcileSceneItems`
+  di `actorVitalsStore.js`, subito dopo i PF, con un aggancio nuovo (`restoreState`, come gli agganci di oggi
+  `reconcileZeroHP` e `endTransformations`). Così vale per gli stessi token e nelle stesse occasioni dei PF: tutti i
+  token all'apertura della scena, un token incollato o collegato dopo, una volta sola; e viene dopo i PF, che oggi
+  cancellano i tiri salvezza contro la morte quando portano i PF sopra 0. Il modulo rilegge i token, scrive solo
+  quelli diversi dall'archivio, e dentro la scrittura scarta un token cambiato nel frattempo, come fanno i PF.
+- **La prima volta.** Un PG che nell'archivio non ha ancora uno stato lo prende dal suo token, come i PF.
+- **Durante la scena, token → archivio.** Il modulo ascolta il dominio `tracker`. Per un token collegato e già
+  ripristinato in questa scena, un cambio di uno dei tre campi scrive la sezione `state` dell'attore, dal token
+  primario (lo stesso di `actorVitalsStore.js`: l'id più basso tra i token dello stesso attore).
+- **Verso il server dopo due secondi di quiete (E6),** con un messaggio `state` trattato come `vitals`.
+- **Stato arrivato dal server.** Riallinea i token di quei personaggi per la strada di A4 (`realignActors`, che passa
+  dai PF e poi dall'aggancio).
+- **Un conflitto tra i due computer: vale il server (E4).** Per lo stato E4 regge com'è: lo stato non ha altre copie
+  (né stanza né `localStorage`) che possano riportare in vita il valore scartato. Il token viene riallineato al valore
+  del server e il GM riceve un avviso: «su un altro computer lo stato di gioco di … è più recente. Uso quello.»
+
+### I pezzi
+
+| Pezzo | File | Cosa fa |
+| --- | --- | --- |
+| Regole | `src/actorStateArchiveCore.js`, nuovo e puro | lo stato di un token; il confronto; i campi che il ripristino scrive |
+| Servizio | `src/actorStateArchive.js`, nuovo | il ripristino (l'aggancio) e l'ascolto dei cambi, con l'archivio della stanza |
+| PF | `src/actorVitalsStore.js` | l'aggancio `restoreState`, chiamato alla fine di `reconcileSceneItems` sui token di quel giro; nient'altro |
+| Sincronizzazione | `src/actorArchiveSyncRuntime.js` | il messaggio `state`; l'avviso del conflitto; `onStatePulled` |
+| Aggancio | `src/background.js` | monta il servizio nello sfondo del GM e lo passa allo store dei PF |
+
+Le scritture sui token passano da `OBR.scene.items.updateItems`, come il ripristino dei PF, senza voce nella
+Cronologia.
+
+### Cosa resta rimandato
+
+- Pill, concentrazione, incantesimi attivi, capacità accese: restano della scena (D3).
+- Le pill **Stabile** e **Morto**: sono pill, restano della scena. Un PG stabilizzato in una scena arriva nell'altra a
+  0 PF con il suo conto, senza la pill.
+- Il riposo vale ancora per i token della scena aperta; gli altri token del PG lo prendono all'apertura della loro
+  scena, dall'archivio.
+- I token senza `actorProfileId` e i mostri: niente stato fuori dal token, come oggi.
+- Esporta e importa, avvisi in Opzioni: A6.
+
+### Rischi
+
+| Rischio | Come lo tengo |
+| --- | --- |
+| Scritture sui token all'apertura della scena | solo i token collegati il cui stato è diverso dall'archivio; rilettura del token e scarto se è cambiato nel frattempo; una volta per token, nelle stesse occasioni dei PF |
+| L'ordine con i PF | l'aggancio parte dopo il ripristino dei PF, sullo stesso giro e sugli stessi token, quindi legge i PF già ripristinati |
+| Un cambio subito all'apertura della scena, prima del ripristino | il modulo non salva un token non ancora ripristinato: il suo stato vecchio non sale nell'archivio. Il prezzo: uno slot speso nel primo istante dopo l'apertura, prima del ripristino, si perde. La finestra è quella che hanno oggi i PF, tra la scena pronta e il ripristino |
+| Cicli tra token, archivio e server | dopo un ripristino il token ha lo stato dell'archivio: il cambio che ne nasce non scrive niente; lo stato che torna dal server con lo stesso valore non cambia l'archivio |
+| L'ascolto a ogni cambio di token | prima guarda solo le firme dei tre campi nell'evento; il resto del lavoro parte solo se uno è cambiato |
+| Forma Selvatica e trasformazioni | `instances` e pill restano del token; i PF temporanei si scrivono dopo che il ripristino dei PF ha chiuso la forma (G41), perché l'aggancio viene dopo |
+| La sincronizzazione dei PF | l'unica riga nuova in `actorVitalsStore.js` è la chiamata all'aggancio, che non tocca PF né registro; senza aggancio (i test di oggi) lo store è quello di adesso |
+| I giocatori | il servizio parte solo nello sfondo del GM; i giocatori leggono dai token come oggi |
+
+PF, turni, ordine d'iniziativa e barre sulla mappa non cambiano strada. `initiativeList.js` non è toccato.
+
+### Test
+
+- le regole, pure: lo stato di un token; il ripristino di risorse, PF temporanei (con `tempHpSource` tolto solo se
+  cambiano) e tiri salvezza contro la morte (solo a 0 PF);
+- il servizio, con il finto IndexedDB: all'apertura della scena il token prende lo stato; la prima volta lo stato
+  sale dal token; un cambio sul token scrive l'archivio, uno sullo stato appena ripristinato no; un token non ancora
+  ripristinato non scrive; interruttore spento;
+- con lo store dei PF vero: un PG a 0 PF con due fallimenti arriva nella scena dopo con i due fallimenti; un PG
+  curato sopra 0 arriva senza conto;
+- due computer con il server di riferimento: lo stato sale e scende; un conflitto lo vince il server, con l'avviso;
+- tutti i test di oggi verdi.
+
+## Esito di A5 (28 novembre 2026)
+
+L'utente ha dato il via. Fatto come previsto sopra, non committato.
+
+- `src/actorStateArchiveCore.js`, nuovo e puro: `actorStateFromMeta`, `normalizeActorStateValue`, `sameActorState`,
+  `actorStateRestoreMeta` (le regole della tabella «Cosa segue il personaggio») e `actorStateFieldsSnapshot`.
+- `src/actorStateArchive.js`, nuovo: `restore` (archivio → token, la prima volta token → archivio) e l'ascolto dei
+  cambi (token → archivio), solo per i token già ripristinati nella scena.
+- `src/actorVitalsStore.js`: l'aggancio `restoreState`, chiamato alla fine di `reconcileSceneItems` sui token di quel
+  giro. Lo store vero carica il modulo dello stato solo con l'archivio acceso.
+- `src/actorArchiveSyncRuntime.js`: il messaggio `state` a due secondi di quiete, l'avviso del conflitto sullo stato e
+  `onStatePulled`, solo per i personaggi che non sono già stati riallineati per i PF nello stesso giro.
+- `src/background.js`: monta l'ascolto dello stato e passa `onStatePulled` a `realignActors`.
+
+**Test:** sette in `test/actorStateArchive.test.js`: le regole; la prima volta e il ripristino in un'altra scena; i
+cambi durante la scena (uno slot sì, i PF no, un token non ripristinato no, una scena nuova no); interruttore spento;
+con lo store dei PF vero, un PG a 0 PF con i suoi fallimenti e uno curato senza conto; due computer con il server di
+riferimento e il conflitto vinto dal server; il servizio. Suite completa: verde, 6.686 test. Build riuscita in una cartella
+temporanea.
+
+**Nel browser vero**, con il server di sviluppo, l'IndexedDB di Chrome, lo store dei PF e il servizio dello stato veri
+e una stanza di prova poi cancellata: nella scena A un PG spende uno slot, prende 6 PF temporanei e scende a 0 PF con
+un fallimento. Nella scena B, con la stanza vuota, il suo token preparato prima arriva a 0 PF, con lo slot speso, i 6
+PF temporanei senza la vecchia fonte, il fallimento, e l'Ira della scena B al suo posto. La voce dell'attore ha le
+sezioni `vitals` e `state`.
+
+**Non provato:** dentro Owlbear (eventi veri del dispatcher, coordinatore degli effetti, riposo), contro il server vero
+e dai due computer.
+
+### Prova in stanza di A5
+
+Con l'archivio acceso e il server impostato:
+
+1. In una scena un PG incantatore spende uno slot di 1° livello e una risorsa di classe (per esempio Incanalare
+   divinità), e prende PF temporanei da una pill (Vita falsata).
+2. Apri un'altra scena con un token dello stesso PG preparato prima: ha lo slot e la risorsa spesi e gli stessi PF
+   temporanei, senza la pill. Le capacità accese nella prima scena (Ira, Forma Selvatica) non ci sono.
+3. Un PG a 0 PF con un fallimento nei tiri salvezza contro la morte: nella scena dopo è a 0 PF con lo stesso conto.
+   Curalo sopra 0 e torna nella prima scena: il conto non c'è più.
+4. Riposo lungo in una scena: nell'altra scena, alla sua apertura, il token ha slot e risorse pieni.
+5. Sul secondo computer, nella stessa stanza: il PG ha gli slot spesi sul primo.
+
+## A6: la patch prevista
+
+Scritta prima del codice. L'utente ha dato il via, con G1–G4 come proposte.
+
+### Cosa c'è già
+
+Gli avvisi che A6 doveva portare ci sono quasi tutti, arrivati con A3–A5:
+
+- **server non raggiungibile:** un avviso finché un giro non riesce di nuovo, e lo stato in Opzioni dice «non
+  riuscita (…)»;
+- **scritture in coda:** lo stato in Opzioni le conta («3 scritture in coda»);
+- **conflitto:** un avviso con il nome del personaggio e la sezione (scheda, PF, stato di gioco).
+
+Mancano quattro cose:
+
+1. un avviso sparisce dopo pochi secondi, e le Opzioni non ricordano il conflitto;
+2. le Opzioni aperte in un'altra stanza mostrano lo stato della stanza di prima;
+3. il testo del pannello parla solo di schede, mentre da A4 e A5 l'archivio tiene anche PF e stato di gioco;
+4. acceso senza server, l'archivio sta solo in questo browser, e niente dice al GM come farne una copia.
+
+### I pezzi
+
+| Pezzo | File | Cosa fa |
+| --- | --- | --- |
+| File | `src/actorArchiveFileCore.js`, nuovo e puro | dall'archivio di una stanza al contenuto del file, e dal file alle scritture da fare |
+| Pannello | `src/actorArchivePanel.js`, `options-modal.html` | «Esporta su file», «Importa da file», quanti personaggi ha l'archivio, l'ultimo conflitto, i testi nuovi |
+| Servizio | `src/actorArchiveSyncRuntime.js`, `src/actorArchiveConfig.js` | lo stato ricorda l'ultimo conflitto |
+| Opzioni | `src/options-modal.js` | passa al pannello la stanza aperta |
+
+### Esporta
+
+- Prende tutte le voci di questa stanza dall'archivio di lavoro: i personaggi (scheda, PF, stato di gioco) e le
+  schede senza personaggio, cioè gli statblock dei mostri (G2).
+- Scrive un file JSON, `take-initiative-archivio-AAAA-MM-GG.json`. Nel file c'è un'intestazione che dice cosa è,
+  la data e la stanza da cui viene, poi le voci con il nome e il valore di ogni sezione.
+- Nel file non ci sono le revisioni del server, la coda, l'indirizzo del server né la chiave. Revisioni e coda
+  valgono solo per la stanza e per il computer che le hanno.
+
+### Importa
+
+- Legge un file esportato, anche da un'altra stanza: è la strada di E1 per portare un PG in un'altra campagna.
+- Rifiuta un file che non è un archivio del plugin, che ha un formato più nuovo o che è troppo grande (5 MB).
+  Voci e sezioni che non si leggono si saltano, e il pannello dice quante.
+- **Per ogni sezione vince la più recente (G1)**, con la data del valore, la regola di sempre:
+  - la scheda con la data della scheda (`entry.updatedAt`, come in A3);
+  - i PF con l'ordine del registro (`compareActorVitalsRecords`, come in A4);
+  - lo stato di gioco con la sua data (`updatedAt`).
+
+  Una sezione che manca in questa stanza si prende sempre. Una uguale non si riscrive.
+- Ogni sezione presa è una scrittura di questo computer: va in coda e, con il server impostato, sale al server e
+  arriva anche sull'altro computer.
+- Il pannello dice cosa ha fatto: «Importati 4 personaggi e 12 schede senza personaggio; 2 sezioni più vecchie di
+  quelle di questa stanza lasciate stare».
+
+### Cosa succede ai token
+
+L'import scrive solo l'archivio. I token prendono ciò che è cambiato alla prossima apertura di una scena, con le
+strade di A1, A4 e A5 (**G3**).
+
+In una stanza nuova c'è un passo in più: i token si agganciano al personaggio all'avvio del plugin, quando nome e
+immagine portano a una sola scheda. Per questo, dopo un import in un'altra stanza, il pannello chiede di
+ricaricare la stanza.
+
+### Gli avvisi che mancano
+
+- **L'ultimo conflitto resta nelle Opzioni (G4).** Lo stato ricorda quando è successo e lo stesso testo
+  dell'avviso: «Ultimo conflitto alle 21:03: su un altro computer c'è una versione più recente della scheda di
+  Elora. Uso quella.» Resta finché non ne arriva un altro.
+- **Lo stato è della stanza aperta.** Se l'ultima sincronizzazione è di un'altra stanza, il pannello dice «la
+  prima sincronizzazione di questa stanza parte tra poco».
+- **I testi dicono schede, PF e stato di gioco.** Acceso senza server: «Schede, PF e stato di gioco restano solo
+  in questo browser. Esporta un file per averne una copia.»
+- **Quanto c'è nell'archivio.** Accanto ai pulsanti: «In questa stanza: 6 personaggi e 14 schede senza
+  personaggio.»
+
+### Rimandato
+
+- La scelta dei personaggi da importare: per ora si importa tutto il file.
+- Un import che sostituisce l'archivio della stanza, per tornare a una copia più vecchia: con G1 le sezioni più
+  vecchie si lasciano stare.
+- Riallineare subito la scena aperta dopo un import (vedi G3).
+
+### Rischi
+
+| Rischio | Come lo tengo |
+| --- | --- |
+| Un file vecchio cancella il lavoro di una sessione | G1: una sezione più vecchia di quella della stanza non entra |
+| Un file rotto o di altro tipo | intestazione e formato controllati, dimensione massima, ogni voce e sezione normalizzata come quelle dell'archivio; niente si scrive se l'intestazione non va |
+| La chiave o l'indirizzo del server nel file | non ci sono: l'export legge solo le voci dell'archivio, e un test lo controlla |
+| PF e stato di gioco | l'import non scrive sui token. I valori presi arrivano ai token alla prossima scena aperta, con le regole già provate di A4 e A5 |
+| Il budget della stanza | non cambia. I PF importati possono entrare nella copia di PF della stanza alla prossima scrittura del registro, con il suo budget di sempre e la sua regola di cosa tenere |
+| Giocatori | la sezione è solo del GM, e i pulsanti funzionano solo con l'archivio acceso |
+
+Turni, ordine d'iniziativa e barre sulla mappa non sono toccati. `initiativeList.js` non è toccato.
+
+### Decisioni
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| G1 | All'import, per ogni sezione vince la più recente | **sì**: un file vecchio non cancella niente. Per tornare indietro serve un import che sostituisce (rimandato) |
+| G2 | L'export prende anche le schede senza personaggio (statblock dei mostri) | **sì**: chi porta una campagna in un'altra stanza vuole anche i mostri |
+| G3 | Dopo l'import non si scrive sui token: arrivano alla prossima scena aperta, o ricaricando la stanza | **sì**: A6 resta fuori dalle scritture sui token. Riallineare subito la scena aperta è un passo in più, da aggiungere dopo le prove in stanza |
+| G4 | L'ultimo conflitto resta scritto nelle Opzioni | **sì** |
+
+## Esito di A6 (28 novembre 2026)
+
+Fatto come previsto sopra, non committato.
+
+- `src/actorArchiveFileCore.js`, nuovo e puro: il contenuto del file, il nome del file, la lettura di un file con i
+  suoi controlli, la regola G1 e il piano dell'import.
+- `src/actorArchivePanel.js`: «Esporta su file» e «Importa da file», la riga con quanto c'è nell'archivio, i testi
+  nuovi, lo stato solo della stanza aperta, l'ultimo conflitto. L'import riprova la regola G1 dentro la transazione di
+  ogni voce.
+- `options-modal.html`: i due pulsanti e il testo che dice schede, PF e stato di gioco.
+- `src/options-modal.js`: passa al pannello la stanza aperta e lo ridisegna quando Owlbear è pronto.
+- `src/actorArchiveSyncRuntime.js`: lo stato ricorda l'ultimo conflitto della stanza (G4).
+- `src/actorArchiveConfig.js`: solo il commento sulla forma dello stato.
+
+In più, una piccola correzione di A3: il pannello scriveva l'esito in un attributo che il foglio di stile non legge, e gli
+errori non erano rossi. Ora li colora.
+
+**Test:** sei in `test/actorArchiveFile.test.js`:
+
+- l'export, senza revisioni, coda, indirizzo e chiave;
+- i file sbagliati e le voci rotte;
+- la regola G1;
+- l'import in un'altra stanza, che va in coda, sale al server di riferimento e arriva all'altro computer, poi lo stesso
+  file di nuovo e un file più vecchio di un colpo;
+- i testi;
+- il servizio che ricorda il conflitto.
+
+Suite completa: verde, 6.692 test. Build riuscita in una cartella temporanea.
+
+**Nel browser vero**, con il server di sviluppo, l'IndexedDB di Chrome e il pannello montato sulla pagina delle Opzioni
+(con due stanze di prova poi cancellate):
+
+- l'export scarica il file con le due voci e niente revisioni;
+- cambiando stanza la riga dice «l'archivio è vuoto»;
+- l'import porta le due voci con le loro sezioni in coda;
+- lo stesso file di nuovo dice «Niente di nuovo da importare»;
+- un file sbagliato è rifiutato, in rosso.
+
+Il banco ha trovato un difetto, corretto: cambiando stanza restava il messaggio dell'export della stanza di prima.
+
+**Non provato:**
+
+- dentro Owlbear (il salvataggio del file da una finestra modale di Owlbear, l'aggancio dei token dopo un import in
+  una stanza nuova);
+- contro il server vero e dai due computer.
+
+### Prova in stanza di A6
+
+Con l'archivio acceso:
+
+1. Opzioni → **Archivio degli attori** → **Esporta su file**. Si scarica `take-initiative-archivio-AAAA-MM-GG.json`,
+   e la riga sotto i pulsanti dice quanti personaggi e quante schede senza personaggio.
+2. In una stanza nuova accendi l'archivio, **Importa da file** con quel file e ricarica la stanza. Un token di un PG
+   con lo stesso nome e la stessa immagine ha la sua scheda, i suoi PF e i suoi slot.
+3. Nella stanza di prima colpisci un PG, poi importa il file esportato prima del colpo. Il pannello dice che una
+   sezione più vecchia è stata lasciata stare, e alla prossima scena il PG ha i PF del colpo.
+4. Con i due computer, dopo l'avviso di un conflitto le Opzioni dicono «Ultimo conflitto alle …».
+
+### Prova in stanza di A6, 28 novembre 2026
+
+Fatta da Claude nel Chrome dell'utente, con la build locale, il server sul NAS e una stanza di prova («Prova archivio»).
+I token li ha messi l'utente, che ha anche scelto il file da importare: Owlbear non accetta il trascinamento simulato, e
+la finestra di Windows per scegliere il file non si guida da fuori.
+
+| Prova | Esito |
+| --- | --- |
+| Salva e prova (A3) | riuscita dopo due correzioni, sotto |
+| Primo caricamento (A3) | nel plugin «a posto. Niente in coda», nella campagna e nella stanza di prova; il file sul NAS non è stato guardato |
+| Esporta su file (A6) | riuscita: 21 voci, senza chiave, indirizzo e revisioni |
+| Importa in un'altra stanza (A6) | riuscita dopo il ricaricamento del plugin: Anyanca 180/180, Karmakar 21/36, Dervos 8/98; slot non guardati |
+
+Cosa ha trovato, e cosa è stato corretto (non committato):
+
+- **Un'estensione del browser bloccava la prova del collegamento.** `archivio.php?ping=1` finiva in
+  `net::ERR_BLOCKED_BY_CLIENT`: le liste contro il tracciamento bloccano gli indirizzi con «ping». «Salva e prova» ora
+  legge le novità della stanza aperta da un punto oltre la fine (`?room=…&since=999999999999999`): nessuna voce torna
+  indietro, il server non cambia, e la prova controlla anche la cartella dei dati. `?ping=1` resta solo senza stanza.
+- **Il pannello diceva «non risponde» per ogni errore del browser.** Ora mette il motivo tra parentesi e lo scrive nella
+  console, e prima della prova rifiuta una chiave con un carattere che un'intestazione non porta (apici tipografici,
+  spazi, a capo).
+- **Dopo l'import i token avevano ancora i PF dell'asset** (Karmakar 35/36, Anyanca 80/100), perché il plugin non era
+  stato ricaricato: i token di una stanza nuova si agganciano ai personaggi solo all'avvio del plugin, come dice il
+  messaggio dell'import. Al primo riavvio (alle 15:46, causato dal server di sviluppo) si sono agganciati e hanno preso
+  i PF dell'archivio. Nessun difetto, ma un passo facile da dimenticare: riagganciare subito dopo un import resta il
+  passo rimandato di G3.
+- **Una prima diagnosi sbagliata, e una correzione che resta.** Prima di leggere la Cronologia il fallimento è stato
+  attribuito ai PF che un token scrive nel registro quando questo non li ha, datati al momento in cui compare. Non era
+  la causa (i token non erano agganciati), ma il caso esiste: un token già agganciato, con PF vecchi, che compare dove il
+  registro non ha ancora il personaggio (un import fatto dopo, il secondo computer prima della prima sincronizzazione)
+  batteva i PF veri. Correzione approvata dall'utente: l'inizializzazione dal token (`reconcileSceneItems`) ha la data
+  più vecchia possibile, quindi qualsiasi record vero la batte; il primo colpo dopo ha la data di adesso, come prima.
+  Test in `test/actorVitalsArchive.test.js`, che senza la correzione fallisce.
+- **Da sistemare, non corretto:** la riga «In questa stanza: 21 personaggi» conta anche le voci che hanno solo i PF,
+  senza scheda e senza nome (18 su 21 nella stanza della campagna).
+
+Restano da fare a mano, con le scene: le prove di PF, quiete, slot e risorse, tiri salvezza contro la morte, riposo,
+file vecchio e spegnimento, la prova a server spento e quelle con due computer.

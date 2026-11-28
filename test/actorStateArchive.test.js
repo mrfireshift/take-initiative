@@ -1,0 +1,265 @@
+import test, { mock } from "node:test";
+import assert from "node:assert/strict";
+import { createVersionedIndexedDB } from "../test-support/fakeVersionedIndexedDb.js";
+import { createArchiveServerReference } from "../test-support/archiveServerReference.js";
+
+// Archivio degli attori (docs/PIANO_ARCHIVIO_ATTORI.md), lotto A5: the play state (decision D3) between the scene's
+// tokens and the room's working archive, and between the GM's two computers through the archive server.
+mock.module("@owlbear-rodeo/sdk", {
+  exports: { default: {
+    onReady: () => {},
+    room: { id: "", getMetadata: async () => ({}), setMetadata: async () => {} },
+    notification: { show: async () => {} },
+    scene: { items: { getItems: async () => [], onChange: () => () => {}, updateItems: async () => {} } },
+  } },
+});
+
+const { createActorArchiveStore } = await import("../src/actorArchiveStore.js");
+const { withServerActorArchiveSection } = await import("../src/actorArchiveCore.js");
+const { createActorArchiveSync } = await import("../src/actorArchiveSync.js");
+const { classifySceneItemChanges } = await import("../src/sceneItemChangeDispatcherCore.js");
+const { actorStateFromMeta, actorStateRestoreMeta, sameActorState } = await import("../src/actorStateArchiveCore.js");
+const { createActorStateArchive } = await import("../src/actorStateArchive.js");
+const { actorArchiveConflictNotice, actorArchivePrefersLocal } = await import("../src/actorArchiveSyncRuntime.js");
+const { ACTOR_VITALS_ROOM_KEY, createActorVitalsStore } = await import("../src/actorVitalsStore.js");
+
+const ROOM = "stanza-1";
+const KEY = "chiave-di-prova-lunga-almeno-trentadue-caratteri";
+const SERVER = { url: "https://archivio.test/archivio.php", key: KEY };
+const META = "com.thebigpicture.initiative/meta";
+const slots = (first, second = 3) => ({ "spell-slot-1": { current: first, maximum: 4, unlimited: false },
+  "spell-slot-2": { current: second, maximum: 3, unlimited: false } });
+const rage = { instanceId: "rage-1", featureId: "barbaro-ira", sourceId: "token-a", targetIds: ["token-a"] };
+
+function token(id, meta, actorProfileId = "actor-a") {
+  return { id, layer: "CHARACTER", metadata: { [META]: { actorProfileId, hp: 20, hpMax: 27, ...meta } } };
+}
+
+function scene(items) {
+  let current = items;
+  return {
+    get: () => current,
+    set: (next) => { current = next; },
+    api: {
+      getItems: async () => current,
+      updateItems: async (ids, updater) => {
+        const drafts = current.filter((item) => ids.includes(item.id)).map((item) => structuredClone(item));
+        updater(drafts);
+        const byId = new Map(drafts.map((item) => [item.id, item]));
+        current = current.map((item) => byId.get(item.id) || item);
+      },
+    },
+  };
+}
+
+function service(sceneHarness, { enabled = true, now = () => 1000, archiveStore = null } = {}) {
+  const store = archiveStore || createActorArchiveStore({ indexedDB: createVersionedIndexedDB() });
+  const counters = { dirty: 0, failures: [] };
+  let epoch = 1;
+  const archive = createActorStateArchive({
+    enabled: () => enabled,
+    getRoomId: () => ROOM,
+    createStore: () => store,
+    itemsApi: sceneHarness.api,
+    subscribeItems: () => () => {},
+    subscribeEpoch: () => () => {},
+    getSceneEpoch: () => epoch,
+    isSceneEpochCurrent: (value) => Number(value) === epoch,
+    now,
+    notifyDirty: () => { counters.dirty += 1; },
+    notifyFailure: (message) => { counters.failures.push(message); },
+    logger: null,
+  });
+  return {
+    archive,
+    store,
+    counters,
+    nextScene: () => { epoch += 1; return epoch; },
+    stored: async (id = "actor-a") => (await store.get(ROOM, "actor", id))?.sections.state || null,
+    // A change of the scene's tokens, as the dispatcher classifies it.
+    change: async (mutate) => {
+      const before = sceneHarness.get();
+      const after = structuredClone(before);
+      mutate(after);
+      sceneHarness.set(after);
+      await archive.handleItemEvent({ ...classifySceneItemChanges(before, after), sceneEpoch: epoch });
+    },
+  };
+}
+
+test("A5 regole: lo stato del token e il ripristino di risorse, PF temporanei e tiri salvezza", () => {
+  const meta = { hp: 0, hpMax: 27, tempHp: 5, tempHpSource: "pill-1", deathSaves: { successes: 1, failures: 2 },
+    classFeatureState: { version: 1, resources: slots(1), instances: [rage] } };
+  const state = actorStateFromMeta(meta);
+  assert.deepEqual(state, { resources: slots(1), tempHp: 5, deathSaves: { successes: 1, failures: 2 } });
+
+  // A token of another scene, stale: full slots, no temporary HP, Rage on.
+  const stale = { hp: 0, hpMax: 27, classFeatureState: { version: 1, resources: {}, instances: [rage] } };
+  const restored = actorStateRestoreMeta(stale, { ...state, updatedAt: 9 });
+  assert.deepEqual(restored.classFeatureState, { version: 1, resources: slots(1), instances: [rage] }, "Rage stays the scene's");
+  assert.equal(restored.tempHp, 5);
+  assert.equal(Object.hasOwn(restored, "tempHpSource"), false, "they come without the pill that gave them");
+  assert.deepEqual(restored.deathSaves, { successes: 1, failures: 2 }, "at 0 HP the tally comes");
+  assert.equal(actorStateRestoreMeta(restored, state), null, "already aligned: nothing to write");
+
+  // Above 0 HP the tally goes; temporary HP that do not change keep their source.
+  const healed = actorStateRestoreMeta({ ...meta, hp: 12 }, state);
+  assert.deepEqual([Object.hasOwn(healed, "deathSaves"), healed.tempHpSource], [false, "pill-1"]);
+  // Spent pools the archive does not hold are full again; temporary HP gone are deleted.
+  const reset = actorStateRestoreMeta(meta, { resources: {}, tempHp: 0, deathSaves: {} });
+  assert.deepEqual([reset.classFeatureState.resources, Object.hasOwn(reset, "tempHp")], [{}, false]);
+  // A token that never had a class feature state does not get an empty one.
+  assert.equal(actorStateRestoreMeta({ hp: 20, hpMax: 27 }, { resources: {}, tempHp: 0, deathSaves: {} }), null);
+  assert.equal(sameActorState({ ...state, updatedAt: 1 }, { ...state, updatedAt: 2 }), true, "dates do not count");
+});
+
+test("A5: la prima volta lo stato sale dal token, poi un token di un'altra scena lo prende", async () => {
+  const first = scene([token("token-a", { classFeatureState: { version: 1, resources: slots(1, 0), instances: [] }, tempHp: 4 })]);
+  const one = service(first);
+  assert.deepEqual(await one.archive.restore(["token-a"], { sceneEpoch: 1 }), [], "its own state: nothing to write");
+  const section = await one.stored();
+  assert.deepEqual([section.value.resources, section.value.tempHp, section.dirty], [slots(1, 0), 4, true]);
+  assert.equal(one.counters.dirty, 1);
+
+  // Another scene, the same archive: a token prepared before, slots full and no temporary HP.
+  const second = scene([token("token-b", {})]);
+  const two = service(second, { archiveStore: one.store });
+  assert.deepEqual(await two.archive.restore(["token-b"], { sceneEpoch: 1 }), ["token-b"]);
+  const meta = second.get()[0].metadata[META];
+  assert.deepEqual([meta.classFeatureState.resources, meta.tempHp], [slots(1, 0), 4]);
+  assert.equal(two.counters.dirty, 0, "a restore writes no archive");
+});
+
+test("A5: durante la scena un cambio va nell'archivio; il ripristino e i token non ripristinati no", async () => {
+  const harness = scene([token("token-a", { classFeatureState: { version: 1, resources: slots(4), instances: [] } }),
+    token("token-x", {}, "actor-x")]);
+  const live = service(harness, { now: () => 5000 });
+  await live.archive.restore(["token-a"], { sceneEpoch: 1 });
+  const dirtyAfterRestore = live.counters.dirty;
+
+  await live.change((items) => { items[0].metadata[META].classFeatureState.resources["spell-slot-1"].current = 2; });
+  assert.equal((await live.stored()).value.resources["spell-slot-1"].current, 2);
+  assert.equal(live.counters.dirty, dirtyAfterRestore + 1);
+
+  // A change that is not the state (the name, the HP) writes nothing.
+  await live.change((items) => { items[0].metadata[META].hp = 10; });
+  assert.equal(live.counters.dirty, dirtyAfterRestore + 1);
+  // A token never restored in this scene stays out of the archive.
+  await live.change((items) => { items[1].metadata[META].tempHp = 7; });
+  assert.equal(await live.stored("actor-x"), null);
+  // A new scene: nothing restored yet, nothing written.
+  live.nextScene();
+  await live.change((items) => { items[0].metadata[META].tempHp = 9; });
+  assert.equal((await live.stored()).value.tempHp, 0);
+});
+
+test("A5: con l'interruttore spento non legge e non scrive", async () => {
+  const harness = scene([token("token-a", { tempHp: 3 })]);
+  const off = service(harness, { enabled: false });
+  assert.deepEqual(await off.archive.restore(["token-a"], { sceneEpoch: 1 }), []);
+  await off.change((items) => { items[0].metadata[META].tempHp = 1; });
+  assert.equal(await off.stored(), null);
+  assert.equal(off.counters.dirty, 0);
+});
+
+test("A5 con i PF: un PG a 0 PF arriva con i suoi fallimenti, uno curato sopra 0 senza conto", async () => {
+  const run = async (archivedHp) => {
+    const harness = scene([token("token-b", { hp: 20, hpMax: 27, deathSaves: { successes: 0, failures: 1 } })]);
+    const state = service(harness);
+    await state.store.update(ROOM, "actor", "actor-a", (record) => withServerActorArchiveSection(record, "state",
+      { rev: 1, at: 1, value: { resources: {}, tempHp: 0, deathSaves: { successes: 0, failures: 2 }, updatedAt: 1 } }).record);
+    let metadata = { [ACTOR_VITALS_ROOM_KEY]: { schemaVersion: 1, actors: { "actor-a": { hp: archivedHp, hpMax: 27, updatedAt: 50, revision: 1 } } } };
+    const vitals = createActorVitalsStore({
+      api: { getMetadata: async () => structuredClone(metadata), setMetadata: async (update) => { metadata = { ...metadata, ...update }; } },
+      itemsApi: harness.api,
+      storage: null,
+      getSceneEpoch: () => 1,
+      isSceneEpochCurrent: () => true,
+      subscribeItems: () => () => {},
+      subscribeEpoch: () => () => {},
+      logger: null,
+      restoreState: (ids, options) => state.archive.restore(ids, options),
+    });
+    await vitals.reconcileCurrentScene(1);
+    return harness.get()[0].metadata[META];
+  };
+  const dying = await run(0);
+  assert.deepEqual([dying.hp, dying.deathSaves], [0, { successes: 0, failures: 2 }], "after the HP: 0 HP, the tally comes");
+  const healed = await run(15);
+  assert.deepEqual([healed.hp, Object.hasOwn(healed, "deathSaves")], [15, false]);
+});
+
+test("A5: lo stato tra i due computer; nel conflitto vince il server (E4), con l'avviso", async () => {
+  const server = createArchiveServerReference({ key: KEY });
+  const computer = () => {
+    const store = createActorArchiveStore({ indexedDB: createVersionedIndexedDB() });
+    const sync = createActorArchiveSync({ store, fetch: server.fetch, preferLocal: actorArchivePrefersLocal });
+    return {
+      store,
+      sync: () => sync.sync(ROOM, SERVER),
+      spend: (current, updatedAt) => store.writeSection(ROOM, "actor", "actor-a", "state",
+        { resources: slots(current), tempHp: 0, deathSaves: { successes: 0, failures: 0 }, updatedAt }, { name: "Brina" }),
+      slot: async () => (await store.get(ROOM, "actor", "actor-a")).sections.state.value.resources["spell-slot-1"].current,
+    };
+  };
+  const workstation = computer();
+  const laptop = computer();
+  await workstation.spend(3, 100);
+  await workstation.sync();
+  const pulled = await laptop.sync();
+  assert.deepEqual(pulled.pulledSections.map((entry) => entry.section), ["state"]);
+  assert.equal(await laptop.slot(), 3);
+
+  // Even when the laptop's write is the later one, the server's wins: no other copy of the state contradicts it.
+  await workstation.spend(2, 200);
+  await laptop.spend(1, 300);
+  await workstation.sync();
+  const lost = await laptop.sync();
+  assert.deepEqual(lost.conflicts.map((conflict) => conflict.section), ["state"]);
+  assert.equal(await laptop.slot(), 2);
+  assert.equal(actorArchiveConflictNotice(lost.conflicts), "Archivio: su un altro computer lo stato di gioco di Brina è più recente. Uso quello.");
+});
+
+test("A5 servizio: lo stato aspetta due secondi di quiete e riallinea una volta sola i personaggi arrivati", async () => {
+  const { ACTOR_ARCHIVE_FLAG_KEY, notifyActorArchiveDirty } = await import("../src/actorArchiveStore.js");
+  const { ACTOR_ARCHIVE_SERVER_KEY } = await import("../src/actorArchiveConfig.js");
+  const { ACTOR_ARCHIVE_VITALS_QUIET_MS, mountActorArchiveSync } = await import("../src/actorArchiveSyncRuntime.js");
+  const server = createArchiveServerReference({ key: KEY });
+  const other = createActorArchiveStore({ indexedDB: createVersionedIndexedDB() });
+  const state = { resources: slots(2), tempHp: 0, deathSaves: { successes: 0, failures: 0 }, updatedAt: 1 };
+  await other.writeSection(ROOM, "actor", "actor-a", "vitals", { hp: 5, hpMax: 27, updatedAt: 1, revision: 1 });
+  await other.writeSection(ROOM, "actor", "actor-a", "state", state);
+  await other.writeSection(ROOM, "actor", "actor-b", "state", state);
+  await createActorArchiveSync({ store: other, fetch: server.fetch }).sync(ROOM, SERVER);
+
+  const values = new Map([[ACTOR_ARCHIVE_FLAG_KEY, "1"], [ACTOR_ARCHIVE_SERVER_KEY, JSON.stringify(SERVER)]]);
+  const previousStorage = globalThis.localStorage;
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true,
+    value: { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)), removeItem: (key) => values.delete(key) } });
+  const timers = [];
+  const callbacks = [];
+  const calls = [];
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
+  const runtime = mountActorArchiveSync({
+    obr: { room: { id: ROOM }, notification: { show: async () => {} } },
+    store: createActorArchiveStore({ indexedDB: createVersionedIndexedDB() }),
+    fetch: server.fetch,
+    onVitalsPulled: async (ids) => { calls.push(["vitals", ids]); },
+    onStatePulled: async (ids) => { calls.push(["state", ids]); },
+    host: null,
+    setTimer: (callback, delay) => { timers.push(delay); callbacks.push(callback); return timers.length; },
+    clearTimer: () => {},
+  });
+  try {
+    callbacks[0]();
+    await settle();
+    assert.deepEqual(calls, [["vitals", ["actor-a"]], ["state", ["actor-b"]]], "actor-a took its state with its hit points");
+    timers.length = 0;
+    notifyActorArchiveDirty("state");
+    await settle();
+    assert.deepEqual(timers, [ACTOR_ARCHIVE_VITALS_QUIET_MS]);
+  } finally {
+    runtime.stop();
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: previousStorage });
+  }
+});

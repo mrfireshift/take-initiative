@@ -161,7 +161,8 @@ più a quell'epoch. Per i token già collegati:
    confrontato con il token e ripristinato anche se il token contiene HP
    presenti ma obsoleti;
 2. se il record non esiste, gli HP canonici validi del token inizializzano il
-   registro;
+   registro, con la data più vecchia possibile (`updatedAt` 1): sono un ripiego, e
+   qualsiasi record vero li batte (dalla prova in stanza di A6 del 28/11/2026);
 3. i token senza `actorProfileId` mantengono il comportamento legacy;
 4. un token non collegato non può ricevere il record di un altro attore.
 
@@ -214,6 +215,24 @@ La chiave Room storica
 per token privi di `actorProfileId` e per migrazioni legacy inequivocabili. I
 mostri, i token non collegati e i profili senza ID non vengono accidentalmente
 uniti a un record nuovo.
+
+## Archivio degli attori (lotto A4)
+
+Con l'archivio degli attori acceso nel browser del GM (`docs/PIANO_ARCHIVIO_ATTORI.md`, spento per default), il
+registro unisce una terza copia: la sezione `vitals` della voce dell'attore nell'archivio di lavoro della stanza
+(IndexedDB), allineata con il server dell'archivio. Il valore è il record di questo registro, così com'è. Le regole non
+cambiano: vince il record più recente, il token comanda dentro la scena e il registro all'apertura della scena.
+
+- Ogni scrittura del registro copia nell'archivio i record cambiati e quelli della stanza che l'archivio non ha; la
+  stanza e `…/actorVitals/local` si scrivono come prima.
+- Verso il server i PF partono dopo due secondi di quiete. In un conflitto tra i due computer resta il valore più
+  recente; quando perde quello locale il GM riceve un avviso.
+- PF arrivati dal server riallineano i token di quei personaggi nella scena aperta, con la stessa strada
+  dell'apertura della scena (`realignActors` → `reconcileSceneItems`).
+
+Dal lotto A5, alla fine di `reconcileSceneItems` l'aggancio `restoreState` porta sugli stessi token lo stato di gioco
+dell'archivio (slot e risorse, PF temporanei, tiri salvezza contro la morte; `src/actorStateArchive.js`). Viene dopo
+il ripristino dei PF: il conto dei tiri salvezza contro la morte arriva solo a un token che, dopo i PF, è a 0.
 
 ## Limiti e lavoro futuro
 

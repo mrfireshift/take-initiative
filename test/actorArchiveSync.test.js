@@ -144,6 +144,17 @@ test("A3: server irraggiungibile, risposta persa, chiave sbagliata: niente si pe
   assert.equal(refused.error.includes("x".repeat(40)), false, "the key is never in a message");
   assert.deepEqual(await laptop.ping(), { ok: true, status: 200, error: "" });
   assert.equal((await wrongKey.ping({ ...SERVER, key: "x".repeat(40) })).ok, false);
+
+  // «Salva e prova» in a room: no «ping» in the address, which some blockers of trackers stop; nothing to download.
+  const addresses = [];
+  const watched = createActorArchiveSync({ store: laptop.store, fetch: (url, init) => {
+    addresses.push(String(url));
+    return server.fetch(url, init);
+  } });
+  assert.deepEqual(await watched.ping(SERVER, { roomId: ROOM }), { ok: true, status: 200, error: "" });
+  assert.equal((await watched.ping({ ...SERVER, key: "x".repeat(40) }, { roomId: ROOM })).status, 401);
+  assert.equal(addresses.some((url) => url.includes("ping")), false);
+  assert.match(addresses[0], /\?room=stanza-1&since=999999999999999$/);
 });
 
 test("A3: un server che ha perso i dati riceve di nuovo ciò che è in coda", async () => {

@@ -30,6 +30,14 @@ import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { DEATH_SAVES_FIELD } from "./deathSaveCore.js";
 import { maxHpBaseValues, maxHpEffectiveValues } from "./maxHpModifierCore.js";
 import { transformationHpPill, transformationNormalHp } from "./transformationHpCore.js";
+import { ACTOR_ARCHIVE_KIND_ACTOR, withLocalActorArchiveSection } from "./actorArchiveCore.js";
+import { actorArchiveEnabled, createActorArchiveStore, notifyActorArchiveDirty } from "./actorArchiveStore.js";
+import {
+  ACTOR_VITALS_ARCHIVE_SECTION,
+  actorVitalsArchiveAccepts,
+  actorVitalsArchiveWrites,
+  actorVitalsRegistryFromArchive,
+} from "./actorVitalsArchiveCore.js";
 
 export const ACTOR_VITALS_ROOM_KEY = `${ID}/actorVitals`;
 export const ACTOR_VITALS_LOCAL_KEY = `${ID}/actorVitals/local`;
@@ -236,6 +244,12 @@ export function createActorVitalsStore({
   // Trasformazioni, decision G41: a token still in a form whose creature was hurt or healed elsewhere: the form ends and
   // the registry's HP come back, in one command of the coordinator (null: the token is left as it is).
   endTransformations = null,
+  // Archivio degli attori, lotto A4: the room's working archive (createActorVitalsArchive), or null. Its read() gives
+  // null with the archive switched off in this browser, and then everything here is as before.
+  archive = null,
+  // Archivio degli attori, lotto A5: after the hit points' restore, the play state of the same tokens
+  // (actorStateArchive.js), called with their ids. null: nothing, as in the tests of the hit points.
+  restoreState = null,
 } = {}) {
   let runtimeAuthority = normalizeAuthority(authority);
   let stopped = false;
@@ -257,12 +271,26 @@ export function createActorVitalsStore({
   const canWrite = () => runtimeAuthority === ACTOR_VITALS_AUTHORITIES.GM;
 
   const getLocal = () => readLocalRegistry(storage, localKey);
+  // The archive's part of the last read, for the Room's change events (null: archive off or unreadable).
+  let latestArchive = null;
+
+  // Lot A4: the GM's only; null with the archive off, unreadable or missing.
+  async function readArchive() {
+    if (!archive || !canWrite()) return null;
+    latestArchive = await archive.read().catch(() => null);
+    return latestArchive;
+  }
+
+  const mergeSources = (local, archived, room) => (archived
+    ? mergeActorVitalsRegistries(local, archived, room)
+    : mergeActorVitalsRegistries(local, room));
 
   async function readRegistry() {
     const local = getLocal();
+    const archived = await readArchive();
     const metadata = await api?.getMetadata?.().catch?.(() => ({})) || {};
     const room = normalizeActorVitalsRegistry(metadata?.[roomKey]);
-    latestRegistry = mergeActorVitalsRegistries(local, room);
+    latestRegistry = mergeSources(local, archived, room);
     return clone(latestRegistry) || normalizeActorVitalsRegistry({});
   }
 
@@ -286,11 +314,12 @@ export function createActorVitalsStore({
     const write = async () => {
       if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
       const local = getLocal();
+      const archived = await readArchive();
       // A failed read gives no snapshot: the writer then reads the room for its budget, as before.
       const roomSnapshot = await api?.getMetadata?.().catch?.(() => null) || null;
       const metadata = roomSnapshot || {};
       if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
-      const previous = mergeActorVitalsRegistries(local, metadata?.[roomKey]);
+      const previous = mergeSources(local, archived, metadata?.[roomKey]);
       const next = normalizeActorVitalsRegistry(
         typeof updater === "function" ? updater(clone(previous)) : updater,
       );
@@ -302,6 +331,14 @@ export function createActorVitalsStore({
       if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
       const localWritten = writeLocalRegistry(storage, next, localKey);
       if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) return next;
+      // Lot A4: the records this write changed go to the archive too; the Room is written as before.
+      if (archived) {
+        await archive.write(actorVitalsArchiveWrites(previous, next, {
+          archiveRegistry: archived,
+          roomRegistry: metadata?.[roomKey],
+        })).catch(() => {});
+        if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) return next;
+      }
       try {
         await writeRoomMetadataKey(
           api,
@@ -409,6 +446,17 @@ export function createActorVitalsStore({
     options = {},
   ) {
     const { itemIds = null, baseline = itemIds === null } = options || {};
+    // Lot A5: the play state of the tokens of this round, once their hit points are restored.
+    const restoreStateOf = async (sceneItems, requestedItemIds) => {
+      if (typeof restoreState !== "function" || stopped || !isSceneEpochCurrent(sceneEpoch)) return;
+      const ids = sceneItems
+        .filter((item) => requestedItemIds.has(itemId(item)) && actorProfileIdFromItem(item))
+        .map((item) => itemId(item));
+      if (!ids.length) return;
+      await Promise.resolve()
+        .then(() => restoreState(ids, { sceneEpoch }))
+        .catch((error) => logger?.warn?.("[actorVitals] play state restore:", error?.message || error));
+    };
     const run = async () => {
       if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
       const sceneItems = sortItems(items);
@@ -452,13 +500,17 @@ export function createActorVitalsStore({
       }
 
       let nextRegistry = registry;
+      // A token that seeds the registry is a fallback, not a change of hit points: dated the oldest possible (the
+      // record gets updatedAt 1), so any real record beats it, as one imported from a file, the archive's or the other
+      // computer's (found in a room test of lot A6). The first real change after it is dated now, as ever.
+      const seededAt = () => 0;
       for (const initialization of initializations) {
         nextRegistry = upsertActorVitalsRecord(
           nextRegistry,
           initialization.actorProfileId,
           initialization.hp,
           initialization.hpMax,
-          { now },
+          { now: seededAt },
         );
       }
       const restoreById = new Map();
@@ -522,6 +574,7 @@ export function createActorVitalsStore({
         }
         if (baseline) hydratedEpoch = sceneEpoch;
         lastReconciledEpoch = sceneEpoch;
+        await restoreStateOf(sceneItems, requestedItemIds);
         return nextRegistry;
       }
 
@@ -601,6 +654,7 @@ export function createActorVitalsStore({
       }
       if (baseline) hydratedEpoch = sceneEpoch;
       lastReconciledEpoch = sceneEpoch;
+      await restoreStateOf(sceneItems, requestedItemIds);
       return nextRegistry;
     };
     const result = reconcileQueue.then(run, run);
@@ -613,6 +667,22 @@ export function createActorVitalsStore({
     const items = await itemsApi.getItems();
     if (!isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
     return reconcileSceneItems(items, sceneEpoch, { baseline: true });
+  }
+
+  // Lot A4: hit points of these actors arrived from the archive server. Their tokens in the scene take them by the
+  // scene opening's road (reconcileSceneItems), which reads each token again and leaves one changed meanwhile; a hit
+  // given here after them is newer, and the registry keeps it.
+  async function realignActors(actorProfileIds = [], sceneEpoch = getSceneEpoch()) {
+    if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
+    const wanted = new Set([...(actorProfileIds || [])].map(normalizeActorProfileId).filter(Boolean));
+    if (!wanted.size) return latestRegistry;
+    const items = await itemsApi.getItems();
+    if (stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
+    const itemIds = new Set(sortItems(items)
+      .filter((item) => wanted.has(actorProfileIdFromItem(item)))
+      .map((item) => itemId(item)));
+    if (!itemIds.size) return latestRegistry;
+    return reconcileSceneItems(items, sceneEpoch, { itemIds, baseline: false });
   }
 
   async function handleItemEvent(event) {
@@ -701,7 +771,7 @@ export function createActorVitalsStore({
       roomUnsubscribe = api.onMetadataChange((metadata) => {
         if (stopped) return;
         const incoming = normalizeActorVitalsRegistry(metadata?.[roomKey]);
-        const merged = mergeActorVitalsRegistries(getLocal(), incoming);
+        const merged = mergeSources(getLocal(), latestArchive, incoming);
         latestRegistry = merged;
         emitChange("room-metadata", merged);
       });
@@ -769,6 +839,7 @@ export function createActorVitalsStore({
     invalidateCanonicalHP,
     reconcileSceneItems,
     reconcileCurrentScene,
+    realignActors,
     getSnapshot: () => clone(latestRegistry) || normalizeActorVitalsRegistry({}),
     getState: () => ({
       started,
@@ -792,8 +863,86 @@ async function endTransformationsAfterRestore(restores, options) {
   return endTransformationsForRestoredHp(restores, options);
 }
 
+/**
+ * Archivio degli attori, lotto A4: the `vitals` sections of this room's working archive (actorArchiveStore.js), for
+ * createActorVitalsStore. read() gives the registry they hold, or null with the archive switched off in this browser
+ * (decision E9: then the store is not even opened) or unreadable. write(writes) stores [{ id, value }], each in its
+ * own transaction, and tells the GM's background that hit points wait for the server. A failure is told once.
+ */
+export function createActorVitalsArchive({
+  enabled = actorArchiveEnabled,
+  getRoomId = () => OBR.room.id,
+  createStore = () => createActorArchiveStore(),
+  notifyDirty = () => notifyActorArchiveDirty(ACTOR_VITALS_ARCHIVE_SECTION),
+  notifyFailure = (message) => OBR.notification.show(message, "WARNING"),
+  logger = console,
+} = {}) {
+  let store = null;
+  let failureTold = false;
+
+  function target() {
+    if (!enabled()) return null;
+    let roomId = "";
+    try { roomId = String(getRoomId() || ""); } catch {}
+    if (!roomId) return null;
+    store ||= createStore();
+    return { store, roomId };
+  }
+
+  function failed(error) {
+    logger?.warn?.("[actorVitals] archivio di lavoro:", error?.message || error);
+    if (failureTold) return;
+    failureTold = true;
+    try {
+      void Promise.resolve(notifyFailure("Archivio dei PF non disponibile in questo browser: uso la copia di prima."))
+        .catch(() => {});
+    } catch {}
+  }
+
+  async function read() {
+    const archive = target();
+    if (!archive) return null;
+    try {
+      return actorVitalsRegistryFromArchive(await archive.store.list(archive.roomId));
+    } catch (error) {
+      failed(error);
+      return null;
+    }
+  }
+
+  async function write(writes = []) {
+    const archive = target();
+    if (!archive || !writes.length) return false;
+    let changed = false;
+    try {
+      for (const { id, value } of writes) {
+        await archive.store.update(archive.roomId, ACTOR_ARCHIVE_KIND_ACTOR, id, (record) => {
+          if (!actorVitalsArchiveAccepts(record.sections[ACTOR_VITALS_ARCHIVE_SECTION]?.value, value)) return record;
+          const written = withLocalActorArchiveSection(record, ACTOR_VITALS_ARCHIVE_SECTION, value);
+          if (written.changed) changed = true;
+          return written.changed ? written.record : record;
+        });
+      }
+    } catch (error) {
+      failed(error);
+    }
+    if (changed) notifyDirty();
+    return changed;
+  }
+
+  return Object.freeze({ read, write });
+}
+
+// Lot A5: the play state, loaded only with the archive switched on in this browser.
+async function restoreStateAfterRestore(itemIds, options) {
+  if (!actorArchiveEnabled()) return [];
+  const { actorStateArchive } = await import("./actorStateArchive.js");
+  return actorStateArchive.restore(itemIds, options);
+}
+
 export const actorVitalsStore = createActorVitalsStore({ reconcileZeroHP: reconcileZeroHPAfterRestore,
-  endTransformations: endTransformationsAfterRestore });
+  endTransformations: endTransformationsAfterRestore, archive: createActorVitalsArchive(),
+  restoreState: restoreStateAfterRestore });
 
 export async function startActorVitalsRuntime(options = {}) {
   return actorVitalsStore.start(options);

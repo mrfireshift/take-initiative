@@ -1,0 +1,255 @@
+// Archivio degli attori (docs/PIANO_ARCHIVIO_ATTORI.md), lotto A5: the play state of the characters (decision D3)
+// between the scene's tokens and the room's working archive, in the GM's background. Two roads, as for the hit points:
+// - archive → token: restore(), called by actorVitalsStore.js right after its hit points' restore, on the same tokens
+//   (the scene opening, a token pasted or linked later, a realignment after the server). A character without a state in
+//   the archive gets its token's;
+// - token → archive: during the scene, a change of the state of a token already restored writes the actor's section.
+// Only with the archive switched on in this browser (decision E9): off, nothing here reads or writes.
+import OBR from "@owlbear-rodeo/sdk";
+import { ID } from "./constants.js";
+import {
+  actorProfileIdFromItem as tokenActorProfileId,
+  isActorIdentityCandidate,
+} from "./actorIdentityCore.js";
+import { ACTOR_ARCHIVE_KIND_ACTOR, withLocalActorArchiveSection } from "./actorArchiveCore.js";
+import { actorArchiveEnabled, createActorArchiveStore, notifyActorArchiveDirty } from "./actorArchiveStore.js";
+import {
+  ACTOR_STATE_ARCHIVE_SECTION,
+  ACTOR_STATE_META_FIELDS,
+  actorStateFieldsSnapshot,
+  actorStateFromMeta,
+  actorStateRestoreMeta,
+  normalizeActorStateValue,
+  sameActorState,
+} from "./actorStateArchiveCore.js";
+import { changedSceneItemMetadataKeys } from "./sceneItemChangeDispatcherCore.js";
+import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
+import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
+
+const META = `${ID}/meta`;
+
+function itemId(item) {
+  return String(item?.id || "").trim();
+}
+
+// The same identity as the hit points' (actorVitalsStore.js): none for a monster's card.
+function actorProfileIdFromItem(item) {
+  return isActorIdentityCandidate(item) ? tokenActorProfileId(item) : "";
+}
+
+function sortItems(items) {
+  return [...(Array.isArray(items) ? items : [])]
+    .filter((item) => item?.id)
+    .sort((left, right) => itemId(left).localeCompare(itemId(right)));
+}
+
+// The token whose state an actor's record follows: the lowest id among its tokens, as for the hit points.
+function primaryItemsByActor(items) {
+  const byActor = new Map();
+  for (const item of sortItems(items)) {
+    const actorProfileId = actorProfileIdFromItem(item);
+    if (actorProfileId && !byActor.has(actorProfileId)) byActor.set(actorProfileId, item);
+  }
+  return byActor;
+}
+
+function metaOf(item) {
+  const meta = item?.metadata?.[META];
+  return meta && typeof meta === "object" ? meta : {};
+}
+
+export function createActorStateArchive({
+  enabled = actorArchiveEnabled,
+  getRoomId = () => OBR.room.id,
+  createStore = () => createActorArchiveStore(),
+  itemsApi = OBR.scene.items,
+  subscribeItems = subscribeSceneItemChanges,
+  subscribeEpoch = subscribeSceneEpoch,
+  getSceneEpoch = currentSceneEpoch,
+  isSceneEpochCurrent = isCurrentSceneEpoch,
+  now = Date.now,
+  notifyDirty = () => notifyActorArchiveDirty(ACTOR_STATE_ARCHIVE_SECTION),
+  notifyFailure = (message) => OBR.notification.show(message, "WARNING"),
+  logger = console,
+} = {}) {
+  let store = null;
+  let failureTold = false;
+  // The tokens restored in this scene (id → actor): only their changes go to the archive.
+  let restoredEpoch = null;
+  const restoredItems = new Map();
+  let unsubscribeItems = null;
+  let unsubscribeEpoch = null;
+
+  function target() {
+    if (!enabled()) return null;
+    let roomId = "";
+    try { roomId = String(getRoomId() || ""); } catch {}
+    if (!roomId) return null;
+    store ||= createStore();
+    return { store, roomId };
+  }
+
+  function failed(error) {
+    logger?.warn?.("[actor-state] archivio di lavoro:", error?.message || error);
+    if (failureTold) return;
+    failureTold = true;
+    try {
+      void Promise.resolve(notifyFailure("Archivio dello stato di gioco non disponibile in questo browser: slot e risorse restano sui token."))
+        .catch(() => {});
+    } catch {}
+  }
+
+  function claimEpoch(sceneEpoch) {
+    if (Number(restoredEpoch) === Number(sceneEpoch)) return;
+    restoredEpoch = sceneEpoch;
+    restoredItems.clear();
+  }
+
+  // The actor's section takes this state, unless it already holds it. true when it changed.
+  async function writeState(archive, actorProfileId, state) {
+    let changed = false;
+    await archive.store.update(archive.roomId, ACTOR_ARCHIVE_KIND_ACTOR, actorProfileId, (record) => {
+      if (sameActorState(record.sections[ACTOR_STATE_ARCHIVE_SECTION]?.value, state)) return record;
+      const written = withLocalActorArchiveSection(record, ACTOR_STATE_ARCHIVE_SECTION, { ...state, updatedAt: now() });
+      changed = written.changed;
+      return written.changed ? written.record : record;
+    });
+    return changed;
+  }
+
+  /**
+   * Archive → token, for these tokens (ids) of the scene. Called after the hit points' restore, so a token reads here the
+   * hit points it has just taken. Returns the ids written.
+   */
+  async function restore(itemIds = [], { sceneEpoch = getSceneEpoch() } = {}) {
+    const archive = target();
+    if (!archive || !isSceneEpochCurrent(sceneEpoch)) return [];
+    claimEpoch(sceneEpoch);
+    const requested = new Set([...(itemIds || [])].map(String));
+    let records;
+    let liveItems;
+    try {
+      records = await archive.store.list(archive.roomId);
+      liveItems = sortItems(await itemsApi.getItems());
+    } catch (error) {
+      failed(error);
+      return [];
+    }
+    if (!isSceneEpochCurrent(sceneEpoch)) return [];
+    const stateByActor = new Map(records
+      .filter((record) => record.kind === ACTOR_ARCHIVE_KIND_ACTOR)
+      .map((record) => [record.id, normalizeActorStateValue(record.sections[ACTOR_STATE_ARCHIVE_SECTION]?.value)])
+      .filter(([, state]) => state));
+    const tokens = liveItems.filter((item) => requested.has(itemId(item)) && actorProfileIdFromItem(item));
+    const primaryByActor = primaryItemsByActor(liveItems);
+
+    let dirty = false;
+    const plans = new Map();
+    try {
+      for (const actorProfileId of new Set(tokens.map(actorProfileIdFromItem))) {
+        if (stateByActor.has(actorProfileId)) continue;
+        // The first time: the character's state comes from its token.
+        const primary = primaryByActor.get(actorProfileId);
+        const state = actorStateFromMeta(metaOf(primary));
+        if (await writeState(archive, actorProfileId, state)) dirty = true;
+        stateByActor.set(actorProfileId, state);
+      }
+    } catch (error) {
+      failed(error);
+      return [];
+    }
+    for (const item of tokens) {
+      const state = stateByActor.get(actorProfileIdFromItem(item));
+      if (state && actorStateRestoreMeta(metaOf(item), state)) {
+        plans.set(itemId(item), { state, expected: actorStateFieldsSnapshot(metaOf(item)) });
+      }
+    }
+    const written = [];
+    if (plans.size && isSceneEpochCurrent(sceneEpoch)) {
+      await itemsApi.updateItems([...plans.keys()], (drafts) => {
+        if (!isSceneEpochCurrent(sceneEpoch)) return;
+        for (const draft of drafts) {
+          const plan = plans.get(itemId(draft));
+          // Changed since the plan: left as it is; its change reaches the archive by the other road.
+          if (!plan || actorStateFieldsSnapshot(metaOf(draft)) !== plan.expected) continue;
+          const next = actorStateRestoreMeta(metaOf(draft), plan.state);
+          if (!next) continue;
+          draft.metadata = { ...(draft.metadata || {}), [META]: next };
+          written.push(itemId(draft));
+        }
+      });
+    }
+    if (!isSceneEpochCurrent(sceneEpoch)) return written;
+    for (const item of tokens) restoredItems.set(itemId(item), actorProfileIdFromItem(item));
+    if (dirty) notifyDirty();
+    return written;
+  }
+
+  // Token → archive: the state of a restored token changed.
+  async function handleItemEvent(event) {
+    const sceneEpoch = event?.sceneEpoch ?? getSceneEpoch();
+    if (!isSceneEpochCurrent(sceneEpoch) || Number(restoredEpoch) !== Number(sceneEpoch)) return;
+    const changed = (Array.isArray(event?.changedRecords) ? event.changedRecords : []).filter((record) => {
+      if (!record?.after?.item) return false;
+      const keys = changedSceneItemMetadataKeys(record.before, record.after);
+      return ACTOR_STATE_META_FIELDS.some((field) => keys.has(field));
+    });
+    if (!changed.length) return;
+    const actors = new Set();
+    for (const record of changed) {
+      const id = itemId(record.after.item);
+      const actorProfileId = actorProfileIdFromItem(record.after.item);
+      if (actorProfileId && restoredItems.get(id) === actorProfileId) actors.add(actorProfileId);
+    }
+    if (!actors.size) return;
+    const archive = target();
+    if (!archive) return;
+    const allItems = Array.isArray(event?.allItems) && event.allItems.length
+      ? event.allItems
+      : changed.map((record) => record.after.item);
+    const primaryByActor = primaryItemsByActor(allItems);
+    let dirty = false;
+    try {
+      for (const actorProfileId of actors) {
+        const primary = primaryByActor.get(actorProfileId);
+        if (!primary || restoredItems.get(itemId(primary)) !== actorProfileId) continue;
+        if (await writeState(archive, actorProfileId, actorStateFromMeta(metaOf(primary)))) dirty = true;
+      }
+    } catch (error) {
+      failed(error);
+    }
+    if (dirty) notifyDirty();
+  }
+
+  function mount() {
+    if (unsubscribeItems) return;
+    unsubscribeItems = subscribeItems((event) => {
+      void handleItemEvent(event).catch((error) => logger?.warn?.("[actor-state] change:", error?.message || error));
+    }, { domains: ["tracker"] });
+    unsubscribeEpoch = typeof subscribeEpoch === "function"
+      ? subscribeEpoch(({ phase }) => {
+        if (phase !== "unload") return;
+        restoredEpoch = null;
+        restoredItems.clear();
+      })
+      : null;
+  }
+
+  function unmount() {
+    unsubscribeItems?.();
+    unsubscribeEpoch?.();
+    unsubscribeItems = null;
+    unsubscribeEpoch = null;
+    restoredEpoch = null;
+    restoredItems.clear();
+  }
+
+  return Object.freeze({ restore, handleItemEvent, mount, unmount });
+}
+
+export const actorStateArchive = createActorStateArchive();
+
+export function mountActorStateArchive() {
+  actorStateArchive.mount();
+  return () => actorStateArchive.unmount();
+}

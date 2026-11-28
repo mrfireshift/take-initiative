@@ -98,6 +98,7 @@ import { retainActorVitalsRegistryWithinByteBudget } from "./actorVitalsCore.js"
 import { retainPlayerAssignmentMemoryWithinByteBudget } from "./playerAssignmentMemoryCore.js";
 import { roomBudgetPruningNotice } from "./roomBudgetNoticeCore.js";
 import { mountActorArchiveSync } from "./actorArchiveSyncRuntime.js";
+import { mountActorStateArchive } from "./actorStateArchive.js";
 import { perfBootPage } from "./perfProbe.js";
 import { mountSecondGmWarning } from "./secondGmWarning.js";
 import { mountPlayerAssignmentMemory } from "./playerAssignmentMemory.js";
@@ -361,9 +362,16 @@ OBR.onReady(async () => {
       const actorArchiveSync = mountActorArchiveSync({
         obr: OBR,
         onCardsPulled: realignInitiativeCards,
+        // Lot A4: hit points that arrive realign the scene's tokens of those characters, by the scene opening's road.
+        onVitalsPulled: (actorProfileIds) => actorVitalsStore.realignActors(actorProfileIds),
+        // Lot A5: the play state comes by the same road, right after the hit points.
+        onStatePulled: (actorProfileIds) => actorVitalsStore.realignActors(actorProfileIds),
         subscribeSceneReady: (listener) => subscribeSceneEpoch(({ phase }) => { if (phase === "ready") listener(); }),
       });
       window.addEventListener("pagehide", () => actorArchiveSync.stop(), { once: true });
+      // Lot A5: the play state of the restored tokens goes to the archive while the scene lasts (archive on only).
+      const unmountActorState = mountActorStateArchive();
+      window.addEventListener("pagehide", () => unmountActorState(), { once: true });
     }
     await Promise.all(optionalRuntimes.map(([selector, lifecycle]) => (
       bindOptionalRuntimeOption({

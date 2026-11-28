@@ -64,7 +64,8 @@ export function writeActorArchiveServer(value) {
   }
 }
 
-// The last synchronization: { at, ok, error, pending, pulled, pushed, roomId }, or null. Never the key.
+// The last synchronization: { at, ok, error, pending, pulled, pushed, roomId, conflict? }, or null. Never the key.
+// conflict (lot A6): { at, text } of the last conflict in that room.
 export function readActorArchiveStatus() {
   try {
     const value = JSON.parse(storage()?.getItem(ACTOR_ARCHIVE_STATUS_KEY) || "null");
