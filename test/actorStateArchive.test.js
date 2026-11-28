@@ -263,3 +263,30 @@ test("A5 servizio: lo stato aspetta due secondi di quiete e riallinea una volta 
     Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: previousStorage });
   }
 });
+
+// Room test of lot A6 bis: tokens taken from the asset library are already linked; the first opening wrote their play
+// state into the archive dated now, and an import found the file's real state «older». A seed is now dated 1.
+test("A6 bis prova in stanza: lo stato che un token porta in una stanza nuova cede a quello di un file", async () => {
+  const { importActorArchiveRoomFile } = await import("../src/actorArchivePanel.js");
+  const { actorArchiveFileContent } = await import("../src/actorArchiveFileCore.js");
+  const harness = scene([token("token-a", { classFeatureState: { version: 1, resources: slots(4), instances: [] } })]);
+  const fresh = service(harness, { now: () => 9_000 });
+  await fresh.archive.restore(["token-a"], { sceneEpoch: 1 });
+  assert.equal((await fresh.stored()).value.updatedAt, 1, "the token's state, dated the oldest possible");
+
+  const fileState = { resources: slots(2), tempHp: 0, deathSaves: { successes: 0, failures: 0 }, updatedAt: 500 };
+  const file = JSON.stringify(actorArchiveFileContent([
+    { kind: "actor", id: "actor-a", name: "Anyanca", sections: { state: { rev: 2, at: 1, value: fileState } } },
+  ], { roomId: "stanza-campagna", now: 600 }));
+  const result = await importActorArchiveRoomFile({ store: fresh.store, roomId: ROOM, text: file, notifyDirty: () => {} });
+  assert.equal(result.older, 0, "the file's state is taken");
+  fresh.nextScene();
+  await fresh.archive.restore(["token-a"], { sceneEpoch: 2 });
+  assert.equal(harness.get()[0].metadata[META].classFeatureState.resources["spell-slot-1"].current, 2);
+
+  // A real change during the scene is dated now, and an older file no longer goes over it.
+  await fresh.change((items) => { items[0].metadata[META].classFeatureState.resources["spell-slot-1"].current = 1; });
+  assert.equal((await fresh.stored()).value.updatedAt, 9_000);
+  const again = await importActorArchiveRoomFile({ store: fresh.store, roomId: ROOM, text: file, notifyDirty: () => {} });
+  assert.equal(again.older, 1);
+});

@@ -106,11 +106,14 @@ export function createActorStateArchive({
   }
 
   // The actor's section takes this state, unless it already holds it. true when it changed.
-  async function writeState(archive, actorProfileId, state) {
+  // seed: the archive had no state and the token gives it; a fallback, not a change, dated the oldest possible
+  // (updatedAt 1) so any real state beats it, as one imported from a file (room test of lot A6 bis, as the hit points'
+  // seed of actorVitalsStore.js).
+  async function writeState(archive, actorProfileId, state, { seed = false } = {}) {
     let changed = false;
     await archive.store.update(archive.roomId, ACTOR_ARCHIVE_KIND_ACTOR, actorProfileId, (record) => {
       if (sameActorState(record.sections[ACTOR_STATE_ARCHIVE_SECTION]?.value, state)) return record;
-      const written = withLocalActorArchiveSection(record, ACTOR_STATE_ARCHIVE_SECTION, { ...state, updatedAt: now() });
+      const written = withLocalActorArchiveSection(record, ACTOR_STATE_ARCHIVE_SECTION, { ...state, updatedAt: seed ? 1 : now() });
       changed = written.changed;
       return written.changed ? written.record : record;
     });
@@ -151,7 +154,7 @@ export function createActorStateArchive({
         // The first time: the character's state comes from its token.
         const primary = primaryByActor.get(actorProfileId);
         const state = actorStateFromMeta(metaOf(primary));
-        if (await writeState(archive, actorProfileId, state)) dirty = true;
+        if (await writeState(archive, actorProfileId, state, { seed: true })) dirty = true;
         stateByActor.set(actorProfileId, state);
       }
     } catch (error) {

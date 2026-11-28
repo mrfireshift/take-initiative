@@ -1074,3 +1074,21 @@ Con la build che contiene A6 bis (la locale, oppure Render dopo il push) e l'arc
    dell'archivio della campagna **senza ricaricare**: i token prendono subito scheda, PF e slot dell'archivio.
 2. Nella stessa stanza apri un'altra scena dove metti i token degli stessi PG, poi riaprila (o aprila dopo averli
    messi): i token prendono scheda, PF e slot senza ricaricare la stanza.
+
+### Prova in stanza di A6 bis, 28 novembre 2026: cosa ha trovato
+
+In produzione (b7268665), in una stanza nuova: l'utente ha messo Karmakar e Anyanca dalla libreria degli asset, ha
+cambiato a mano i loro PF (100/148, 90/180) e ha importato un file dell'archivio. Il pannello ha detto «Niente di nuovo
+da importare. 7 sezioni più vecchie di quelle di questa stanza lasciate stare».
+
+- **I token della libreria sono già agganciati:** l'asset porta con sé l'`actorProfileId` del personaggio. Appena
+  messi in scena, scheda, PF e stato di gioco sono entrati nell'archivio della stanza nuova.
+- **I PF cambiati a mano sono cambi veri** e restano, più recenti del file: è G1, giusto così.
+- **Lo stato di gioco del token entrava nell'archivio con la data di adesso**, alla prima apertura (`writeState` in
+  `src/actorStateArchive.js`), e batteva quello vero del file. È lo stesso difetto corretto per i PF in 5f6b413d.
+  Corretto (non committato): lo stato che un token porta perché l'archivio non lo aveva ha la data più vecchia
+  possibile (`updatedAt` 1). Un cambio vero durante la scena ha la data di adesso, come prima. Test in
+  `test/actorStateArchive.test.js`, che senza la correzione fallisce. Suite verde, 6.695 test.
+
+Nella stanza della prova lo stato di Karmakar e Anyanca resta quello entrato prima della correzione. Per rifare la
+prova 1 serve un'altra stanza nuova, senza cambiare i PF a mano prima dell'import.
