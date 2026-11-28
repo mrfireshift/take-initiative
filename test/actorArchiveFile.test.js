@@ -79,7 +79,7 @@ test("A6 esporta: le voci della stanza, senza revisioni, coda, indirizzo e chiav
 
   const file = await exportActorArchiveRoomFile({ store, roomId: ROOM_A, now: () => new Date(2026, 10, 28, 21, 3).getTime() });
   assert.equal(file.name, "take-initiative-archivio-2026-11-28.json");
-  assert.deepEqual(file.counts, { actors: 1, cards: 2 });
+  assert.deepEqual(file.counts, { actors: 1, hpOnly: 0, cards: 2 });
   const content = JSON.parse(file.json);
   assert.equal(content.format, ACTOR_ARCHIVE_FILE_FORMAT);
   assert.equal(content.version, 1);
@@ -98,7 +98,13 @@ test("A6 esporta: le voci della stanza, senza revisioni, coda, indirizzo e chiav
     assert.equal(file.json.includes(word), false, word);
   }
   assert.equal(actorArchiveFileName(new Date(2026, 0, 5).getTime()), "take-initiative-archivio-2026-01-05.json");
-  assert.deepEqual(actorArchiveContentCounts([]), { actors: 0, cards: 0 });
+  assert.deepEqual(actorArchiveContentCounts([]), { actors: 0, hpOnly: 0, cards: 0 });
+  // An actor with hit points only (a token whose card was never saved) is not counted as a character.
+  assert.deepEqual(actorArchiveContentCounts([
+    { kind: "actor", id: "actor-a", sections: { card: { value: card("Brina", 1) }, vitals: { value: vitals(1, 2, 3) } } },
+    { kind: "actor", id: "actor-b", sections: { vitals: { value: vitals(4, 5, 6) } } },
+    { kind: "actor", id: "actor-c", sections: { card: { value: null }, state: { value: state(0, 0, 1) } } },
+  ]), { actors: 1, hpOnly: 2, cards: 0 });
 });
 
 test("A6 file: un file che non è un archivio non scrive niente, le voci rotte si saltano", () => {
@@ -151,8 +157,8 @@ test("A6 regole (G1): per ogni sezione resta la più recente; quella che manca e
     ["actor-tobia", "vitals"],
     ["asset:goblin.png", "card"],
   ]);
-  assert.deepEqual([plan.actors, plan.cards, plan.older, plan.same], [2, 1, 1, 1],
-    "Brina's older hit points stay; her play state is the same");
+  assert.deepEqual([plan.actors, plan.hpOnly, plan.cards, plan.older, plan.same], [1, 1, 1, 1, 1],
+    "Brina's older hit points stay; her play state is the same; Tobia has hit points only");
 });
 
 test("A6 importa in un'altra stanza: le sezioni vanno in coda, salgono al server e arrivano all'altro computer", async () => {
@@ -166,7 +172,7 @@ test("A6 importa in un'altra stanza: le sezioni vanno in coda, salgono al server
   const dirty = [];
   const result = await importActorArchiveRoomFile({ store: laptop, roomId: ROOM_B, text: file.json,
     notifyDirty: (type) => dirty.push(type) });
-  assert.deepEqual(result, { ok: true, actors: 1, cards: 1, older: 0, same: 0, skipped: 0, sameRoom: false });
+  assert.deepEqual(result, { ok: true, actors: 1, hpOnly: 0, cards: 1, older: 0, same: 0, skipped: 0, sameRoom: false });
   assert.deepEqual(dirty, ["sync-now"]);
   assert.equal(actorArchiveImportText(result),
     "Importati 1 personaggio e 1 scheda senza personaggio. Ricarica la stanza: i token si agganciano ai personaggi all'avvio del plugin.");
@@ -212,6 +218,9 @@ test("A6 testi: lo stato della stanza aperta, l'ultimo conflitto, quanto c'è ne
   } }), "Ultima sincronizzazione alle 21:03: a posto. Niente in coda. Ultimo conflitto alle 21:03: su un altro computer lo stato di gioco di Brina è più recente. Uso quello.");
   assert.equal(actorArchiveCountsText({ actors: 0, cards: 0 }), "In questa stanza l'archivio è vuoto.");
   assert.equal(actorArchiveCountsText({ actors: 6, cards: 1 }), "In questa stanza: 6 personaggi e 1 scheda senza personaggio.");
+  assert.equal(actorArchiveCountsText({ actors: 3, hpOnly: 18, cards: 0 }), "In questa stanza: 3 personaggi, 18 con i soli PF e 0 schede senza personaggio.");
+  assert.equal(actorArchiveImportText({ ok: true, actors: 3, hpOnly: 18, cards: 0, sameRoom: false }),
+    "Importati 3 personaggi e 18 con i soli PF. Ricarica la stanza: i token si agganciano ai personaggi all'avvio del plugin.");
   assert.equal(actorArchiveImportText({ ok: true, actors: 2, cards: 0, older: 3, skipped: 2, sameRoom: true }),
     "Importati 2 personaggi. 3 sezioni più vecchie di quelle di questa stanza lasciate stare. 2 voci non leggibili saltate. I token li prendono alla prossima scena aperta.");
 });

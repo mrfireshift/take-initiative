@@ -89,16 +89,26 @@ export function actorArchiveFileContent(records, { roomId = "", now = Date.now()
   };
 }
 
-// How many characters and cards without a character a room's archive holds.
+// An actor's record with a card: a character the GM knows by name. One without (hit points, play state) is a token's
+// actor whose card was never saved: counted apart (found in the room test of lot A6, 18 of the campaign's 21).
+function hasCard(record) {
+  const value = record?.sections?.card?.value;
+  return value !== null && value !== undefined;
+}
+
+// How many characters, actors with hit points only and cards without a character a room's archive holds.
 export function actorArchiveContentCounts(records) {
   let actors = 0;
+  let hpOnly = 0;
   let cards = 0;
   for (const record of Array.isArray(records) ? records : []) {
     if (!plainObject(record?.sections) || !Object.keys(record.sections).length) continue;
-    if (record.kind === ACTOR_ARCHIVE_KIND_ACTOR) actors += 1;
-    else if (record.kind === ACTOR_ARCHIVE_KIND_CARD_KEY) cards += 1;
+    if (record.kind === ACTOR_ARCHIVE_KIND_ACTOR) {
+      if (hasCard(record)) actors += 1;
+      else hpOnly += 1;
+    } else if (record.kind === ACTOR_ARCHIVE_KIND_CARD_KEY) cards += 1;
   }
-  return { actors, cards };
+  return { actors, hpOnly, cards };
 }
 
 function cardEntry(value) {
@@ -208,8 +218,9 @@ export function actorArchiveImportedValue(section, kind, currentValue, value) {
 }
 
 /**
- * What the import does to a room's archive: { writes: [{ kind, id, name, section, value }], actors, cards, older, same }.
- * actors, cards: how many characters and cards without a character take something; older: sections left alone because
+ * What the import does to a room's archive: { writes: [{ kind, id, name, section, value }], actors, hpOnly, cards, older,
+ * same }. actors, hpOnly, cards: how many characters (with a card, in the file or in the room), actors with hit points
+ * only and cards without a character take something; older: sections left alone because
  * the room's is newer; same: sections the room already has.
  */
 export function actorArchiveImportPlan(currentRecords, fileRecords) {
@@ -218,6 +229,7 @@ export function actorArchiveImportPlan(currentRecords, fileRecords) {
     .map((record) => [`${record.kind}|${record.id}`, record]));
   const writes = [];
   const actors = new Set();
+  const hpOnly = new Set();
   const cards = new Set();
   let older = 0;
   let same = 0;
@@ -235,8 +247,10 @@ export function actorArchiveImportPlan(currentRecords, fileRecords) {
         continue;
       }
       writes.push({ kind: record.kind, id: record.id, name: record.name, section, value: jsonClone(value) });
-      (record.kind === ACTOR_ARCHIVE_KIND_ACTOR ? actors : cards).add(record.id);
+      if (record.kind !== ACTOR_ARCHIVE_KIND_ACTOR) cards.add(record.id);
+      else if (hasCard({ sections: record.sections }) || hasCard(held)) actors.add(record.id);
+      else hpOnly.add(record.id);
     }
   }
-  return { writes, actors: actors.size, cards: cards.size, older, same };
+  return { writes, actors: actors.size, hpOnly: hpOnly.size, cards: cards.size, older, same };
 }

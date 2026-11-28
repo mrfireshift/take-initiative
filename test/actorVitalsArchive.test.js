@@ -315,7 +315,7 @@ test("A6 prova in stanza: i PF che un token porta in una stanza nuova cedono a q
     { kind: "actor", id: "actor-k", name: "Karmakar", sections: { vitals: { rev: 3, at: 1, value: vitals(21, 36, 100, 97) } } },
   ], { roomId: "stanza-campagna", now: 6_000 }));
   const result = await importActorArchiveRoomFile({ store: archiveStore, roomId: ROOM, text: file, notifyDirty: () => {} });
-  assert.deepEqual([result.actors, result.older], [1, 0], "the file's hit points are taken");
+  assert.deepEqual([result.actors, result.hpOnly, result.older], [0, 1, 0], "the file's hit points are taken (no card: hit points only)");
   await store.realignActors(["actor-k"], 1);
   assert.deepEqual([item.metadata[META].hp, item.metadata[META].hpMax], [21, 36]);
 

@@ -976,8 +976,11 @@ Cosa ha trovato, e cosa è stato corretto (non committato):
   batteva i PF veri. Correzione approvata dall'utente: l'inizializzazione dal token (`reconcileSceneItems`) ha la data
   più vecchia possibile, quindi qualsiasi record vero la batte; il primo colpo dopo ha la data di adesso, come prima.
   Test in `test/actorVitalsArchive.test.js`, che senza la correzione fallisce.
-- **Da sistemare, non corretto:** la riga «In questa stanza: 21 personaggi» conta anche le voci che hanno solo i PF,
-  senza scheda e senza nome (18 su 21 nella stanza della campagna).
+- **Il conteggio confondeva:** la riga «In questa stanza: 21 personaggi» contava anche le voci che hanno solo i PF,
+  senza scheda e senza nome (18 su 21 nella stanza della campagna): i token di personaggi la cui scheda non è mai stata
+  salvata. Corretto nel commit dopo 5f6b413d: personaggio è chi ha una scheda, nel file o già nella
+  stanza; gli altri si contano a parte, nella riga («3 personaggi, 18 con i soli PF e 0 schede senza personaggio») e nel
+  messaggio dell'import. Visto nella stanza di prova.
 
 Restano da fare a mano, con le scene: le prove di PF, quiete, slot e risorse, tiri salvezza contro la morte, riposo,
 file vecchio e spegnimento, la prova a server spento e quelle con due computer.

@@ -58,22 +58,30 @@ function counted(count, one, many) {
   return count === 1 ? `1 ${one}` : `${count} ${many}`;
 }
 
-// How much this room's archive holds (lot A6).
-export function actorArchiveCountsText({ actors = 0, cards = 0 } = {}) {
-  if (!actors && !cards) return "In questa stanza l'archivio è vuoto.";
-  return `In questa stanza: ${counted(actors, "personaggio", "personaggi")} e ${counted(cards, "scheda senza personaggio", "schede senza personaggio")}.`;
+function italianJoin(parts) {
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} e ${parts.at(-1)}` : parts.join("");
+}
+
+// How much this room's archive holds (lot A6). The actors with hit points only are told apart from the characters.
+export function actorArchiveCountsText({ actors = 0, hpOnly = 0, cards = 0 } = {}) {
+  if (!actors && !hpOnly && !cards) return "In questa stanza l'archivio è vuoto.";
+  const parts = [counted(actors, "personaggio", "personaggi")];
+  if (hpOnly) parts.push(`${hpOnly} con i soli PF`);
+  parts.push(counted(cards, "scheda senza personaggio", "schede senza personaggio"));
+  return `In questa stanza: ${italianJoin(parts)}.`;
 }
 
 // What the GM reads after an import (lot A6).
 export function actorArchiveImportText(result) {
   if (!result?.ok) return String(result?.error || "Importazione non riuscita.");
   const parts = [];
-  const imported = result.actors || result.cards;
+  const imported = result.actors || result.hpOnly || result.cards;
   if (imported) {
     const taken = [];
     if (result.actors) taken.push(counted(result.actors, "personaggio", "personaggi"));
+    if (result.hpOnly) taken.push(`${result.hpOnly} con i soli PF`);
     if (result.cards) taken.push(counted(result.cards, "scheda senza personaggio", "schede senza personaggio"));
-    parts.push(`Importati ${taken.join(" e ")}.`);
+    parts.push(`Importati ${italianJoin(taken)}.`);
   } else {
     parts.push("Niente di nuovo da importare.");
   }
@@ -102,12 +110,18 @@ export async function exportActorArchiveRoomFile({ store, roomId, now = Date.now
 
 // Lot A6: a file into a room's archive, section by section, the newer one staying (decision G1). Each section taken is a
 // write of this computer: it goes into the outbox and, with a server, to the other computer. The tokens are not
-// written (decision G3). { ok, actors, cards, older, same, skipped, sameRoom } or { ok: false, error }.
+// written (decision G3). { ok, actors, hpOnly, cards, older, same, skipped, sameRoom } or { ok: false, error }.
 export async function importActorArchiveRoomFile({ store, roomId, text, notifyDirty = notifyActorArchiveDirty, now = Date.now } = {}) {
   const parsed = parseActorArchiveFile(text);
   if (!parsed.ok) return parsed;
-  const plan = actorArchiveImportPlan(await store.list(roomId), parsed.records);
+  const current = await store.list(roomId);
+  const plan = actorArchiveImportPlan(current, parsed.records);
+  // A character has a card, in the file or already in the room; an actor without is one with hit points only.
+  const withCard = new Set([...current, ...parsed.records]
+    .filter((record) => record.kind === ACTOR_ARCHIVE_KIND_ACTOR && record.sections?.card)
+    .map((record) => record.id));
   const actors = new Set();
+  const hpOnly = new Set();
   const cards = new Set();
   let older = plan.older;
   for (const write of plan.writes) {
@@ -123,12 +137,14 @@ export async function importActorArchiveRoomFile({ store, roomId, text, notifyDi
       return result.changed ? result.record : record;
     });
     if (!changed) older += 1;
-    else (write.kind === ACTOR_ARCHIVE_KIND_ACTOR ? actors : cards).add(write.id);
+    else if (write.kind !== ACTOR_ARCHIVE_KIND_ACTOR) cards.add(write.id);
+    else (withCard.has(write.id) ? actors : hpOnly).add(write.id);
   }
-  if (actors.size || cards.size) notifyDirty("sync-now");
+  if (actors.size || hpOnly.size || cards.size) notifyDirty("sync-now");
   return {
     ok: true,
     actors: actors.size,
+    hpOnly: hpOnly.size,
     cards: cards.size,
     older,
     same: plan.same,
@@ -233,7 +249,7 @@ export function mountActorArchivePanel(root, {
     await renderFileLine();
     try {
       const file = await exportActorArchiveRoomFile({ store: archiveStore(), roomId: room });
-      if (!file.counts.actors && !file.counts.cards) {
+      if (!file.counts.actors && !file.counts.hpOnly && !file.counts.cards) {
         sayFile("In questa stanza l'archivio è vuoto: niente da esportare.", "error", room);
       } else {
         downloadText(host, file.name, file.json);
