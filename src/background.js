@@ -383,6 +383,29 @@ OBR.onReady(async () => {
             ? (await OBR.scene.items.getItems()).map((item) => actorProfileIdFromItem(item)).filter(Boolean)
             : [...linked];
           await actorVitalsStore.realignActors(actorIds, sceneEpoch);
+          // After an import, for the room tests: the scene's characters, linked or not, their hit points on the token
+          // and the ones the registry holds for them.
+          if (realignAll && isCurrent()) {
+            const registry = await actorVitalsStore.read();
+            const time = (at) => (at ? new Date(at).toLocaleTimeString("it-IT") : "");
+            console.info("[actor-archive] riaggancio, token della scena", (await OBR.scene.items.getItems())
+              .filter((item) => item.layer === "CHARACTER" && (actorProfileIdFromItem(item) || isLegacyActorMigrationEligible(item)
+                || item.metadata?.[`${ID}/meta`]?.initiativeCard))
+              .map((item) => {
+                const meta = item.metadata?.[`${ID}/meta`] || {};
+                const id = actorProfileIdFromItem(item);
+                const record = id ? registry?.actors?.[id] : null;
+                return {
+                  nome: item.name,
+                  agganciato: !!id,
+                  fazione: String(meta.attitude || ""),
+                  inIniziativa: meta.inInitiative === true,
+                  idSullaScheda: !!meta.initiativeCard?.actorProfileId,
+                  pfToken: `${meta.hp}/${meta.hpMax}`,
+                  pfRegistro: record ? `${record.hp}/${record.hpMax} ${time(record.updatedAt)}` : "-",
+                };
+              }));
+          }
         } catch (error) {
           console.warn("[actor-archive] relink:", error?.message || error);
         }
