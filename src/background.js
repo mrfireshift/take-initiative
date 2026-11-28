@@ -371,6 +371,11 @@ OBR.onReady(async () => {
           const migration = await migrateInitiativeCardActorIdentities(await OBR.scene.items.getItems(), { isCurrent });
           if (!isCurrent()) return;
           const linked = new Set((migration.links || []).map((link) => link.actorProfileId).filter(Boolean));
+          // What the relink did, for the room tests: one line after an import, or at a scene opening that linked some.
+          if (realignAll || linked.size || migration.ambiguousIds?.length) {
+            console.info("[actor-archive] riaggancio", { dopoImport: realignAll, agganciati: linked.size,
+              ambigui: migration.ambiguousIds?.length || 0 });
+          }
           if (!realignAll && !linked.size) return;
           await realignInitiativeCards();
           if (!isCurrent()) return;
