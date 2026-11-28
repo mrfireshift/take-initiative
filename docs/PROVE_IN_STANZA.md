@@ -1532,8 +1532,8 @@ L'archivio è spento finché non lo accendi: sta in Opzioni → **Archivio degli
 - [x] **Importa in un'altra stanza (A6):** in una stanza nuova accendi l'archivio, **Importa da file** con quel file e ricarica la stanza. Un token di un PG con lo stesso nome e la stessa immagine ha la sua scheda, i suoi PF e i suoi slot. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A6; 28/11: PF giusti dopo il ricaricamento, slot non guardati)
 - [x] **Un file vecchio non cancella niente (A6):** colpisci un PG, poi importa il file esportato prima del colpo: il pannello dice che una sezione più vecchia è stata lasciata stare, e alla prossima scena il PG ha i PF del colpo. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A6)
 - [ ] **L'ultimo conflitto resta nelle Opzioni (A6):** dopo l'avviso di un conflitto tra i due computer, le Opzioni dicono «Ultimo conflitto alle …» con lo stesso testo. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A6)
-- [ ] **Riaggancio subito dopo l'import (A6 bis):** in una stanza nuova metti i token di due PG dalla libreria degli asset, poi importa il file dell'archivio **senza ricaricare**: i token prendono subito scheda, PF e slot. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A6 bis)
-- [ ] **Aggancio all'apertura della scena (A6 bis):** nella stessa stanza metti i token degli stessi PG in un'altra scena e riaprila: prendono scheda, PF e slot senza ricaricare la stanza. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A6 bis)
+- [x] **Riaggancio subito dopo l'import (A6 bis):** in una stanza nuova metti i token di due PG dalla libreria degli asset, poi importa il file dell'archivio **senza ricaricare**: i token prendono subito scheda, PF e slot. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A6 bis)
+- [x] **Aggancio all'apertura della scena (A6 bis):** nella stessa stanza metti i token degli stessi PG in un'altra scena e riaprila: prendono scheda, PF e slot senza ricaricare la stanza. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A6 bis)
 
 ## E. Verifiche guidate: bugfix e fluidità
 

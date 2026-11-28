@@ -1100,3 +1100,23 @@ la vecchia copia locale dei PF (P7), comune a tutte le stanze del browser, che s
 
 Nella stanza della prova lo stato di Karmakar e Anyanca resta quello entrato prima della correzione. Per rifare la
 prova 1 serve un'altra stanza nuova, senza cambiare i PF a mano prima dell'import.
+
+### Prova in stanza di A6 bis, terzo giro (28 novembre 2026)
+
+In una finestra in incognito, quindi con la copia locale e l'archivio vuoti come per un GM nuovo, con 7501c242:
+riferimento esportato da «Prova archivio» (Karmakar 77/148, Anyanca 123/180 con uno slot speso), stanza nuova,
+token dalla libreria, import senza ricaricare. **Prova 1 superata** (riaggancio subito dopo l'import), **prova 2
+superata** (aggancio all'apertura di un'altra scena).
+
+I fallimenti dei giri prima venivano dalla vecchia copia locale dei PF (P7), che in quel browser aveva i valori delle
+prove fatte a mano in altre stanze, più recenti del file. Si toglie in A7.
+
+**Trovato, da decidere:** Karmakar arriva con una **fazione diversa** da quella che ha nella stanza da cui viene. La
+fazione è un dato del token, non del personaggio: non passa dall'archivio, e nella stanza nuova la mette l'asset o la
+regola delle fazioni automatiche di quella stanza.
+
+Oggi la fazione la mette il tracker quando un token entra nell'iniziativa: prima il registro delle fazioni automatiche
+della stanza, poi quella che il token ha già (anche dall'asset), altrimenti «nemico». **Decisione dell'utente:** la
+fazione segue il personaggio, ma un cambio fatto in una scena resta di quella scena. Va studiata insieme alle pill
+(compito successivo: cosa segue il personaggio tra scene e stanze), perché tocca l'ingresso nell'iniziativa
+(`initiativeList.js`), i PF condivisi e chi si aggancia (solo PG e alleati).
