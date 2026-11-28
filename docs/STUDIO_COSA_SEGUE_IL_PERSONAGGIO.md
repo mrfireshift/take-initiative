@@ -369,6 +369,8 @@ mano, con `spellId`). Corretto:
 
 Per rifare la prova: dopo il deploy, aprire **prima** la scena dove i PG hanno Aiuto, poi l'altra.
 
-**Trovato anche, da decidere:** i token trascinati dalla barra in basso in una scena già aperta restano staccati dal
-personaggio (0/0 PF) fino al ricaricamento: l'aggancio parte all'apertura di una scena e dopo un import, non quando un
-token compare.
+**Trovato anche:** i token trascinati dalla barra in basso in una scena già aperta restavano staccati dal personaggio
+(0/0 PF) fino al ricaricamento: l'aggancio partiva all'apertura di una scena e dopo un import, non quando un token
+compare. Corretto con il via dell'utente: con l'archivio acceso, lo sfondo aggancia un token PG o alleato appena compare
+in una scena aperta, o appena diventa PG o alleato lì (`background.js`, la stessa funzione di A6 bis). Ogni token si
+prova una volta per nome, immagine e fazione, così uno senza scheda non si riprova a ogni cambio.

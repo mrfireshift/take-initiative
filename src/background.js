@@ -410,10 +410,32 @@ OBR.onReady(async () => {
           console.warn("[actor-archive] relink:", error?.message || error);
         }
       };
+      // A token that appears in an open scene (dragged from the library) or becomes PG or ally there is linked too, at
+      // once: without this it kept its asset's values (0/0 HP) until a reload (room test of S4, 28/11). Each token is
+      // tried once for the same name, image and faction, so one without a card is not tried again at every change.
+      const relinkTried = new Map();
+      let relinkTimer = null;
+      const relinkKey = (item) => [item.name, item.image?.url, item.metadata?.[`${ID}/meta`]?.attitude].join("\u001f");
+      const unsubscribeRelinkItems = subscribeSceneItemChanges((event) => {
+        if (!actorArchiveEnabled()) return;
+        const candidates = (Array.isArray(event?.changedRecords) ? event.changedRecords : [])
+          .map((record) => record?.after?.item)
+          .filter((item) => item?.id && item.layer === "CHARACTER" && !item.attachedTo
+            && !actorProfileIdFromItem(item) && isLegacyActorMigrationEligible(item)
+            && relinkTried.get(item.id) !== relinkKey(item));
+        if (!candidates.length) return;
+        for (const item of candidates) relinkTried.set(item.id, relinkKey(item));
+        if (relinkTimer !== null) clearTimeout(relinkTimer);
+        relinkTimer = setTimeout(() => {
+          relinkTimer = null;
+          void relinkActorTokens();
+        }, 300);
+      }, { domains: ["hp-memory-autofill", "tracker"] });
       const unsubscribeRelinkEpoch = subscribeSceneEpoch(({ phase }) => {
+        if (phase === "unload") relinkTried.clear();
         if (phase === "ready") void relinkActorTokens();
       });
-      window.addEventListener("pagehide", () => unsubscribeRelinkEpoch(), { once: true });
+      window.addEventListener("pagehide", () => { unsubscribeRelinkEpoch(); unsubscribeRelinkItems(); }, { once: true });
       // Archivio degli attori, lotto A3: with the archive on and a server configured in this browser (the Options),
       // the working archive and the server are kept aligned; cards that arrive realign the scene's tokens.
       const actorArchiveSync = mountActorArchiveSync({
