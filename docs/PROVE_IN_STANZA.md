@@ -113,12 +113,12 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C9. Animazioni | 8 |
 | C10. Compilazione lasciata con un clic fuori | 3 |
 | C11. Modalità di movimento sulla riga del nome | 3 |
-| **D. Avvisi, registro e gioco online** | **60** |
+| **D. Avvisi, registro e gioco online** | **61** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
 | D3. Gioco online | 6 |
 | D4. Dadi online | 2 |
-| D5. Archivio degli attori | 36 |
+| D5. Archivio degli attori | 37 |
 | **E. Verifiche guidate: bugfix e fluidità** | **11** |
 | E1. Verifica del bugfix (L23) e controlli a mano | 8 |
 | E2. Fluidità e misure, facoltative | 3 |
@@ -132,7 +132,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **790** |
+| **Totale** | **791** |
 
 ## A. Incantesimi
 
@@ -1558,6 +1558,7 @@ L'archivio è spento finché non lo accendi: sta in Opzioni → **Archivio degli
 - [ ] **Trascinato appena aperta la scena (V2):** apri una scena piena e, subito, trascina un PG agganciato (incollato da un'altra scena con Ctrl+C/Ctrl+V): dopo un attimo ha i PF del registro, e la riga `token comparsi` dice «in attesa» o «ripristinato», mai «saltato». (voce nuova: STUDIO_VALORI_VECCHI_IN_STANZA.md, V2)
 - [ ] **Personaggi doppi (R1):** Opzioni → Archivio degli attori → **Personaggi doppi**: Ezmerelda compare con due identità; quella con PF e stato di gioco è segnata «(proposta da tenere)»; gli altri PG no. (voce nuova: STUDIO_RIUNIRE_IDENTITA.md, R1)
 - [ ] **Riunisci (R2):** prima **Esporta su file**. Poi, con la proposta scelta, **Riunisci** → leggi il riepilogo → **Conferma**: «riunita in …», l'elenco dice «Nessun personaggio doppio». Trascina Ezmerelda dalla barra in una scena nuova e mettila in iniziativa: ha i PF della campagna, Aiuto e la sua fazione, anche dopo F5. (voce nuova: STUDIO_RIUNIRE_IDENTITA.md, R2)
+- [ ] **PNG ricorrente:** nella vecchia scena apri la scheda di Ezmerelda → Modifica: sotto «Note brevi» c'è «PNG ricorrente» (su un PG non c'è). Accendila e salva: nella console dello sfondo `[actorVitals] seme dal token` con i suoi PF. Dopo «Riunisci», trascinata dalla barra in una scena nuova e messa in iniziativa, ha i suoi PF e Aiuto. Un goblin nemico con statblock resta come prima. (voce nuova: STUDIO_RIUNIRE_IDENTITA.md, PNG ricorrente)
 
 ## E. Verifiche guidate: bugfix e fluidità
 

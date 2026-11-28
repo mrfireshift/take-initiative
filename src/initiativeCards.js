@@ -37,6 +37,7 @@ import {
   actorProfileIdFromRegistryEntry,
   createActorProfileId,
   isActorIdentityCandidate,
+  FOLLOWS_CHARACTER_FIELD,
   isLegacyActorMigrationEligible,
   normalizeActorProfileId,
 } from "./actorIdentityCore.js";
@@ -132,6 +133,8 @@ export function sanitizeInitiativeCard(value) {
   if (Object.hasOwn(source, SPELLBOOK_FIELD)) normalized[SPELLBOOK_FIELD] = sanitizeSpellbook(source[SPELLBOOK_FIELD]);
   // Come la specie: null toglie lo statblock del mostro, le schede senza restano invariate.
   if (Object.hasOwn(source, MONSTER_PROFILE_FIELD)) normalized[MONSTER_PROFILE_FIELD] = sanitizeMonsterProfile(source[MONSTER_PROFILE_FIELD]);
+  // «PNG ricorrente» (docs/STUDIO_RIUNIRE_IDENTITA.md): only on the cards that have it.
+  if (Object.hasOwn(source, FOLLOWS_CHARACTER_FIELD)) normalized[FOLLOWS_CHARACTER_FIELD] = source[FOLLOWS_CHARACTER_FIELD] === true;
   // Come la specie: i talenti (featCatalog.js), solo se scelti o già presenti; un id sconosciuto resta.
   if (Object.hasOwn(source, FEATS_FIELD)) normalized[FEATS_FIELD] = sanitizeFeats(source[FEATS_FIELD]);
   // Come i talenti: le forme rapide di Forma Selvatica (transformationFormsCore.js, G37), solo se salvate o già presenti.
@@ -213,6 +216,9 @@ function mergeProfile(base, value) {
   }
   if (Object.hasOwn(value, MONSTER_PROFILE_FIELD) || Object.hasOwn(base || {}, MONSTER_PROFILE_FIELD)) {
     merged[MONSTER_PROFILE_FIELD] = value[MONSTER_PROFILE_FIELD] !== undefined ? cleanValue[MONSTER_PROFILE_FIELD] : cleanBase[MONSTER_PROFILE_FIELD];
+  }
+  if (Object.hasOwn(value, FOLLOWS_CHARACTER_FIELD) || Object.hasOwn(base || {}, FOLLOWS_CHARACTER_FIELD)) {
+    merged[FOLLOWS_CHARACTER_FIELD] = value[FOLLOWS_CHARACTER_FIELD] !== undefined ? cleanValue[FOLLOWS_CHARACTER_FIELD] : cleanBase[FOLLOWS_CHARACTER_FIELD];
   }
   if (Object.hasOwn(value, FEATS_FIELD) || Object.hasOwn(base || {}, FEATS_FIELD)) {
     merged[FEATS_FIELD] = value[FEATS_FIELD] !== undefined ? cleanValue[FEATS_FIELD] : cleanBase[FEATS_FIELD];

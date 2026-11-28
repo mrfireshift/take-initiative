@@ -117,6 +117,9 @@
     .notes[hidden] { display:none; }
     .notes span { display:block; margin-bottom:4px; color:var(--accent-bright); font-size:var(--obrt-type-caption); font-weight:var(--obrt-weight-bold); letter-spacing:.07em; text-transform:uppercase; }
     .notes p { margin:0; color:rgba(255,255,255,.86); font-size:var(--obrt-type-secondary); line-height:1.35; white-space:pre-wrap; overflow-wrap:anywhere; }
+    /* «PNG ricorrente» (docs/STUDIO_RIUNIRE_IDENTITA.md): a checkbox on its own row of the form. */
+    .form-grid label.follows-character { display:flex; flex-direction:row; gap:8px; align-items:center; }
+    .form-grid label.follows-character input { width:auto; min-height:0; margin:0; }
     .statblock-text summary { cursor:pointer; list-style:none; }
     .statblock-text summary::-webkit-details-marker { display:none; }
     .statblock-text summary span::before { content:"▸ "; }
@@ -564,6 +567,7 @@
           <label>Altri bonus attacco<input id="otherBonusAttackInput" type="number" min="-20" max="20" inputmode="numeric" placeholder="0" title="Oggetti e altro che le tabelle delle classi non conoscono" /></label>
           <label>Altri bonus TS<input id="otherBonusSavesInput" type="number" min="-20" max="20" inputmode="numeric" placeholder="0" title="Su tutti e sei i tiri salvezza: Mantello della Protezione +1, Anello della Protezione +1…" /></label>
           <label class="label-wide">Note brevi<textarea id="notesInput" maxlength="280" rows="2"></textarea></label>
+          <label id="followsCharacterLabel" class="label-wide follows-character" hidden title="Per un PNG con uno statblock che torna in più scene (Ezmerelda, un compagno): i suoi PF, il suo stato e la sua scheda lo seguono come quelli di un PG. Lascialo spento per i mostri con più copie."><input id="followsCharacterInput" type="checkbox" /><span>PNG ricorrente: PF, stato e scheda lo seguono tra le scene, come un PG</span></label>
         </div>
         <span class="section-title">Modificatori di caratteristica</span>
         <div id="abilityModifierInputs" class="save-inputs"></div>

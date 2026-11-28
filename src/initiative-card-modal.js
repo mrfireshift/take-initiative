@@ -76,6 +76,7 @@ import {
   sheetImportSectionSummary,
 } from "./characterSheetImportCore.js";
 import { MONSTER_PROFILE_FIELD, MONSTER_PROFILE_STATBLOCK_FIELDS, monsterProfileWithImportChoices, monsterSpeedsText, sanitizeMonsterProfile } from "./monsterProfileCore.js";
+import { FOLLOWS_CHARACTER_FIELD } from "./actorIdentityCore.js";
 import { fiveToolsCollection, fiveToolsImportSummary, fiveToolsMonsterLabel, fiveToolsMonsterToStatblock, fiveToolsMonsters, fiveToolsSearch, isFiveToolsData }
   from "./fiveToolsMonsterCore.js";
 import { createFiveToolsArchivePanel } from "./fiveToolsArchivePanel.js";
@@ -4586,6 +4587,7 @@ function applySheetImport() {
       legendary: pendingMonsterLegendary,
     });
   }
+  syncFollowsCharacterBox();
   const labelsById = new Map([...SHEET_IMPORT_SECTIONS.map((section) => [section.id, section.label]), ["hitPoints", "Punti ferita (dopo Salva)"],
     ["name", "Nome del token (dopo Salva)"], ["portrait", "Ritratto del token (dopo Salva)"], ["tokenSize", "Dimensione del token (dopo Salva)"],
     ["statblockText", "Testo dello statblock (dopo Salva)"], ["legendary", "Leggendario (dopo Salva)"]]);
@@ -4593,6 +4595,12 @@ function applySheetImport() {
     `Compilato: ${chosen.map((id) => labelsById.get(id)).join(", ")}. Controlla le schede e premi Salva.`,
     "success",
   );
+}
+
+// «PNG ricorrente» (docs/STUDIO_RIUNIRE_IDENTITA.md): the box shows on a card with a stat block only.
+function syncFollowsCharacterBox() {
+  const label = $("followsCharacterLabel");
+  if (label) label.hidden = !draftMonsterProfile;
 }
 
 // Both editors save into quickActions: the quick actions first, then the attacks.
@@ -5479,6 +5487,8 @@ function setEditing(active) {
   buildQuickActionEditor();
   buildSpellbookEditor();
   draftMonsterProfile = Object.hasOwn(profile || {}, MONSTER_PROFILE_FIELD) ? sanitizeMonsterProfile(profile[MONSTER_PROFILE_FIELD]) : undefined;
+  if ($("followsCharacterInput")) $("followsCharacterInput").checked = profile?.[FOLLOWS_CHARACTER_FIELD] === true;
+  syncFollowsCharacterBox();
   pendingMonsterHitPoints = null;
   pendingMonsterName = "";
   pendingMonsterPortrait = null;
@@ -5869,6 +5879,9 @@ $("form").addEventListener("submit", async (event) => {
     }
     // Come il libro: il profilo del mostro si scrive solo se importato o già presente.
     const monsterPatch = draftMonsterProfile !== undefined ? { [MONSTER_PROFILE_FIELD]: draftMonsterProfile } : {};
+    // «PNG ricorrente»: written when the box shows (a stat block) or the card already has it.
+    const followsCharacterPatch = draftMonsterProfile || Object.hasOwn(profile || {}, FOLLOWS_CHARACTER_FIELD)
+      ? { [FOLLOWS_CHARACTER_FIELD]: !!draftMonsterProfile && $("followsCharacterInput")?.checked === true } : {};
     // Come i talenti: «Altri bonus» si scrive solo se usato o già presente.
     const otherBonuses = collectOtherBonuses();
     const otherBonusesPatch = Object.keys(otherBonuses).length || Object.hasOwn(profile || {}, OTHER_BONUSES_FIELD)
@@ -5894,6 +5907,7 @@ $("form").addEventListener("submit", async (event) => {
       ...featsPatch,
       ...spellbookPatch,
       ...monsterPatch,
+      ...followsCharacterPatch,
       ...otherBonusesPatch,
     }, {
       isCurrent: () => sceneLifecycle.isCurrent(operation),

@@ -5,6 +5,9 @@ import { isMonsterProfileCard } from "./monsterProfileCore.js";
 export const ACTOR_PROFILE_ID_FIELD = "actorProfileId";
 export const ACTOR_PROFILE_ID_PREFIX = "actor_";
 export const ACTOR_META_KEY = `${ID}/meta`;
+// docs/STUDIO_RIUNIRE_IDENTITA.md, «PNG ricorrente»: a card with a monster's stat block whose hit points, play state and
+// card follow the character across scenes, as a PC's (Ezmerelda, 29/11).
+export const FOLLOWS_CHARACTER_FIELD = "followsCharacter";
 
 function plainObject(value) {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -107,9 +110,10 @@ export function isLegacyActorMigrationEligible(item) {
 // A monster's card (an imported stat block) that is not a PC's is never an actor (decision D1 of the bugfix pass): its
 // namesakes share the stat block, never an identity or the hit points. A boss without a stat block (Auril and its
 // shared hit points) stays one, as a character does. card: the card being saved or read (default: the token's).
+// A card with «PNG ricorrente» on (FOLLOWS_CHARACTER_FIELD) is one too, with its stat block.
 export function isActorIdentityCandidate(item, card = item?.metadata?.[ACTOR_META_KEY]?.initiativeCard) {
   const attitude = String(item?.metadata?.[ACTOR_META_KEY]?.attitude || "").trim().toLowerCase();
-  return attitude === "pc" || !isMonsterProfileCard(card);
+  return attitude === "pc" || card?.[FOLLOWS_CHARACTER_FIELD] === true || !isMonsterProfileCard(card);
 }
 
 export function isValidActorIdentityItem(item) {

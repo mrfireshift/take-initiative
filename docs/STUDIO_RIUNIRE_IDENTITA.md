@@ -169,3 +169,53 @@ solo GM, archivio acceso), `test/actorIdentityDuplicates.test.js` (testo della c
 in un banco nel browser (archivio finto): scelta, conferma, elenco vuoto dopo, conteggio che scende di uno.
 
 Resta **R3**: i token con l'identità tolta nelle altre scene e sul secondo computer.
+
+## Ezmerelda e la regola D1: l'interruttore «PNG ricorrente»
+
+29 novembre 2026, prova in stanza. Il token di Ezmerelda nella vecchia scena è agganciato e ha 87/87 (82 più i 5 di
+Aiuto), ma nessuna delle sue tre identità ha PF nel registro, nell'archivio o nella copia del browser. La diagnostica
+(f347f3b5, 902bb01c) dice «riallineo {personaggi: 5, token: 4}»: lo store dei PF non conta il suo token.
+
+**Perché.** Decisione D1 del giro di bugfix (`isActorIdentityCandidate`, `actorIdentityCore.js`): un token la cui scheda
+è uno statblock di mostro importato non è mai un personaggio, salvo un PG; così tre «Goblin» incollati non condividono i
+PF. Ezmerelda è un'alleata con uno statblock: il riaggancio le dà un'identità (vale per PG e alleati), ma PF e stato di
+gioco la ignorano. Le tre identità sono un problema a parte (R2).
+
+**Decisione dell'utente: B**, un interruttore sulla scheda, non tutti gli alleati come PG.
+
+### La patch prevista
+
+- **Campo della scheda** `followsCharacter` (vero o falso), solo sulle schede che lo hanno: salvato, unito e ripulito
+  come gli altri campi facoltativi (`sanitizeInitiativeCard`, `mergeStoredCardProfile` in `initiativeCards.js`). Le
+  schede dei mostri non vanno nel registro della stanza: il campo sta nella copia del browser, nell'archivio e sul token.
+  Niente peso sul budget della stanza.
+- **Regola** (`isActorIdentityCandidate`): un token è un personaggio se è un PG, se la sua scheda non è uno statblock,
+  **o se la sua scheda ha l'interruttore acceso**. Una sola riga; la usano lo store dei PF, lo stato di gioco e il
+  salvataggio della scheda (che a una scheda con l'interruttore dà o tiene l'identità come a un PG).
+- **Scheda** (`initiative-card-modal.js`, `initiative-card-modal.html`): nella parte dello statblock, una casella
+  **«PNG ricorrente: PF, stato e scheda lo seguono tra le scene, come un PG»**, visibile solo se la scheda ha uno
+  statblock. Spenta per tutte le schede che esistono oggi.
+- **Cosa succede accendendola** e salvando: il token cambia scheda; lo store dei PF lo vede come un personaggio appena
+  agganciato e lo ripristina. Se l'identità non ha PF, li prende dal token come seme (data 1). Poi i PF, gli slot, la
+  fazione, Aiuto e Banchetto lo seguono come per un PG.
+- **Spegnendola** si torna alla regola D1: l'identità resta, ma PF e stato non la seguono più.
+
+**Rischi:** tocca la sincronizzazione dei PF, ma solo per le schede con l'interruttore acceso, che oggi non esistono.
+I token incollati di una scheda con l'interruttore condividono i PF: è voluto, sono lo stesso personaggio. Niente su
+turni, ordine d'iniziativa, barre (seguono i PF come sempre) e `initiativeList.js`.
+
+**Test:** la regola con e senza interruttore; il campo che passa da salvataggio, unione e pulizia; lo store dei PF che
+semina e ripristina un alleato con statblock e interruttore, e ignora quello senza.
+
+**Per Ezmerelda, dopo il deploy:** aprire la scheda del token della vecchia scena, accendere «PNG ricorrente» e salvare
+(in console `[actorVitals] seme dal token` con 82/82); poi «Riunisci» sulle tre identità; poi trascinarla dalla barra in
+una scena nuova: arriva con i suoi PF e Aiuto.
+
+### Esito dell'interruttore
+
+29 novembre 2026, approvato dall'utente. Fatto come nella patch prevista: `FOLLOWS_CHARACTER_FIELD` e la regola in
+`actorIdentityCore.js`; il campo in `sanitizeInitiativeCard` e `mergeStoredCardProfile`; la casella «PNG ricorrente» nel
+modulo della scheda, sotto «Note brevi», solo con uno statblock. Test `test/followsCharacter.test.js` (regola, campo,
+seme dello store dei PF con e senza interruttore; senza la correzione falliscono). Provata nel banco della scheda: la
+casella c'è sul goblin alleato con statblock, non su Mira; accesa e salvata, il token ha `followsCharacter: true` e
+un'identità; riaperta la scheda, resta accesa.
