@@ -60,7 +60,8 @@ import {
 } from "./metadataKeyScoped.js";
 import { withLocalActorArchiveSection } from "./actorArchiveCore.js";
 import { actorArchiveEnabled, createActorArchiveStore, notifyActorArchiveDirty } from "./actorArchiveStore.js";
-import { initiativeCardArchiveWrites, initiativeCardRegistryFromArchive } from "./initiativeCardArchiveCore.js";
+import { readActorArchiveServer } from "./actorArchiveConfig.js";
+import { droppedRoomCardsNoticeText, initiativeCardArchiveWrites, initiativeCardRegistryFromArchive } from "./initiativeCardArchiveCore.js";
 
 const META_KEY = `${ID}/meta`;
 const ROOM_CARD_KEY = `${ID}/initiativeCards`;
@@ -548,7 +549,7 @@ function rememberDroppedRoomCardsNotice(roomId, signature) {
   }
 }
 
-async function noticeDroppedRoomCards(names) {
+async function noticeDroppedRoomCards(names, { archived = false } = {}) {
   const signature = JSON.stringify(names);
   const roomId = droppedRoomCardsNoticeRoomId();
   if (!names.length) {
@@ -562,7 +563,8 @@ async function noticeDroppedRoomCards(names) {
   rememberDroppedRoomCardsNotice(roomId, signature);
   try {
     if (await OBR.player.getRole() !== "GM") return;
-    await OBR.notification.show(`Registro delle schede pieno: ${names.join(", ")} ${names.length === 1 ? "resta" : "restano"} solo in questo browser (non nella stanza).`, "WARNING");
+    const server = archived && !!readActorArchiveServer();
+    await OBR.notification.show(droppedRoomCardsNoticeText(names, { archived, server }), server ? "INFO" : "WARNING");
   } catch {}
 }
 
@@ -610,7 +612,7 @@ async function updateRoomCards(updater, { isCurrent = () => true, roomOnly = fal
     } catch (error) {
       if (!localWritten) throw error;
     }
-    void noticeDroppedRoomCards(droppedNames);
+    void noticeDroppedRoomCards(droppedNames, { archived: archiveWritten });
     return next;
   };
   initiativeCardWriteQueue = initiativeCardWriteQueue.then(write, write);

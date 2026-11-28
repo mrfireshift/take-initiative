@@ -134,3 +134,14 @@ export function initiativeCardArchiveWrites(previous, next, { archiveRegistry = 
 export function initiativeCardArchivePrefersLocal(section, localValue, serverValue) {
   return section === "card" && updatedAtOf(localValue?.entry) > updatedAtOf(serverValue?.entry);
 }
+
+// What the GM reads when the Room's registry is full. With the actor archive on (docs/PIANO_ARCHIVIO_ATTORI.md) the card
+// is not «only in this browser»: it is in the room's archive, and on the server when one is set (28/11, in play).
+export function droppedRoomCardsNoticeText(names, { archived = false, server = false } = {}) {
+  const list = names.join(", ");
+  const one = names.length === 1;
+  if (!archived) return `Registro delle schede pieno: ${list} ${one ? "resta" : "restano"} solo in questo browser (non nella stanza).`;
+  return server
+    ? `Registro della stanza pieno: ${list} non ${one ? "entra" : "entrano"} nella stanza, ma ${one ? "è" : "sono"} nell'archivio e sul server.`
+    : `Registro della stanza pieno: ${list} non ${one ? "entra" : "entrano"} nella stanza, ma ${one ? "è" : "sono"} nell'archivio di questo browser. Esporta un file per averne una copia.`;
+}
