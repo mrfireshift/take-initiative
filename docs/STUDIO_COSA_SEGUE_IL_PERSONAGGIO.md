@@ -354,3 +354,21 @@ presente, forma, stato di prima; due scene con il riposo lungo e lo scatto di ro
 
 **Non provato:** dentro Owlbear (il lancio vero dalla console, il riposo vero, i chip delle pill). Le prove sono
 nella sezione D5 di `PROVE_IN_STANZA.md`.
+
+### Prova in stanza di S4, 28 novembre 2026: cosa ha trovato
+
+Nella campagna, con Aiuto lanciato prima della patch su Dars, Gunter ed Ezmerelda, la pill non arrivava nell'altra
+scena: l'archivio aveva imparato «nessun Aiuto». **La pill di un lancio non porta il nome dell'incantesimo**
+(`spellId`): per il plugin il suo effetto è «aid-vitality», e S4 cercava «aid» (i test usavano una pill costruita a
+mano, con `spellId`). Corretto:
+
+- Aiuto si riconosce anche come «aid-vitality», il Banchetto anche come «heroes-feast-benefits»;
+- la lista nello stato si chiama `carriedPills`: la prima (`maxHpPills`), che non vedeva l'Aiuto di un lancio, vale
+  come assente e si rilegge dal token principale all'apertura della scena. Senza questo, la correzione avrebbe tolto
+  Aiuto dalla scena del lancio, perché l'archivio diceva «nessuno».
+
+Per rifare la prova: dopo il deploy, aprire **prima** la scena dove i PG hanno Aiuto, poi l'altra.
+
+**Trovato anche, da decidere:** i token trascinati dalla barra in basso in una scena già aperta restano staccati dal
+personaggio (0/0 PF) fino al ricaricamento: l'aggancio parte all'apertura di una scena e dopo un import, non quando un
+token compare.

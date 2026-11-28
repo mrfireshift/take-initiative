@@ -174,7 +174,7 @@ export function createActorStateArchive({
         const fromToken = actorStateFromMeta(metaOf(primaryByActor.get(actorProfileId)));
         const backfill = {
           ...(!state.attitude && fromToken.attitude ? { attitude: fromToken.attitude } : {}),
-          ...(!Array.isArray(state.maxHpPills) ? { maxHpPills: fromToken.maxHpPills } : {}),
+          ...(!Array.isArray(state.carriedPills) ? { carriedPills: fromToken.carriedPills } : {}),
         };
         if (!Object.keys(backfill).length) continue;
         if (await writeState(archive, actorProfileId, { ...state, ...backfill }, { keepDate: true })) dirty = true;

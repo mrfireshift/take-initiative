@@ -7,8 +7,9 @@
 // - attitude: the character's faction, only PG («pc») or ally (lot S1 of docs/STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md).
 //   A token that turns neutral or an enemy in a scene keeps that change in the scene; the archive keeps PG or ally, and
 //   gives it only to a token that appears in a scene or gets linked (restore option `appeared`);
-// - maxHpPills: the character's Aid and Heroes' Feast pills (lot S4), a closed list, copied without anything of the scene
-//   they come from. A state written before S4 has no such list: its pills are left alone until it gets one.
+// - carriedPills: the character's Aid and Heroes' Feast pills (lot S4), a closed list, copied without anything of the
+//   scene they come from. A state without this list (written before S4, or with the first S4 list, `carriedPills`, which
+//   did not recognize the Aid of a cast) leaves the pills alone until it gets one.
 // The features switched on (classFeatureState.instances), the pills, concentration and the active spells stay with the
 // scene's token. Pure: reading and writing the archive and the tokens is actorStateArchive.js.
 import { CLASS_FEATURE_STATE_FIELD, CLASS_FEATURE_STATE_VERSION, normalizeClassFeatureState } from "./classFeatureCore.js";
@@ -40,6 +41,12 @@ function nonNegativeInteger(value) {
 // (their maxHp stack): Aid and Heroes' Feast. The copy keeps what the pill does and says, and drops what ties it to the
 // scene it comes from (who cast it, the spell it ends on removal, its rounds).
 export const CARRIED_MAX_HP_STACKS = Object.freeze(["aid", "heroes-feast"]);
+// The effect a pill counts as (its maxHp stack) for each of them: a cast's Aid has no spellId and counts as its effect,
+// «aid-vitality» (room test of S4, 28/11); Heroes' Feast says «heroes-feast».
+const CARRIED_KEY_BY_STACK = new Map([
+  ["aid", "aid"], ["aid-vitality", "aid"],
+  ["heroes-feast", "heroes-feast"], ["heroes-feast-benefits", "heroes-feast"],
+]);
 const CARRIED_PILL_FIELDS = Object.freeze(["condition", "type", "spellId", "effectId", "effectKind", "summaryParts",
   "displayLabel", "effectDetail", "theme", "magical", "mechanics", "sourceName"]);
 
@@ -50,7 +57,7 @@ function conditionInstancesOf(meta) {
 
 export function carriedPillKey(instance) {
   const modifier = maxHpModifierOf(instance);
-  return modifier && CARRIED_MAX_HP_STACKS.includes(modifier.stack) ? modifier.stack : "";
+  return modifier ? CARRIED_KEY_BY_STACK.get(modifier.stack) || "" : "";
 }
 
 export function carriedPillCopy(instance) {
@@ -98,7 +105,7 @@ export function actorStateFromMeta(meta = {}) {
     tempHp: nonNegativeInteger(source.tempHp),
     deathSaves: tally(source[DEATH_SAVES_FIELD]),
     ...(attitude ? { attitude } : {}),
-    maxHpPills: carriedPillsOf(conditionInstancesOf(source)),
+    carriedPills: carriedPillsOf(conditionInstancesOf(source)),
   };
 }
 
@@ -110,10 +117,10 @@ export function normalizeActorStateValue(value) {
     tempHp: value.tempHp,
     [DEATH_SAVES_FIELD]: value.deathSaves,
     attitude: value.attitude,
-    conditions: Array.isArray(value.maxHpPills) ? value.maxHpPills : [],
+    conditions: Array.isArray(value.carriedPills) ? value.carriedPills : [],
   });
   // Lot S4: a state written before has no list, which is not «no pills».
-  if (!Array.isArray(value.maxHpPills)) delete state.maxHpPills;
+  if (!Array.isArray(value.carriedPills)) delete state.carriedPills;
   return { ...state, updatedAt: nonNegativeInteger(value.updatedAt) };
 }
 
@@ -122,8 +129,8 @@ export function sameActorState(left, right) {
   const a = normalizeActorStateValue(left);
   const b = normalizeActorStateValue(right);
   if (!a || !b) return a === b;
-  return JSON.stringify([a.resources, a.tempHp, a.deathSaves, a.attitude || "", a.maxHpPills ?? null])
-    === JSON.stringify([b.resources, b.tempHp, b.deathSaves, b.attitude || "", b.maxHpPills ?? null]);
+  return JSON.stringify([a.resources, a.tempHp, a.deathSaves, a.attitude || "", a.carriedPills ?? null])
+    === JSON.stringify([b.resources, b.tempHp, b.deathSaves, b.attitude || "", b.carriedPills ?? null]);
 }
 
 /**
@@ -184,9 +191,9 @@ export function actorStateRestoreMeta(meta = {}, value = null, { appeared = fals
   // one it has stays as it is; a token in a form is left alone while the form lasts (decision S4-D3). The maximum and
   // the hit points move with them, by decision M0 of CAP-MAXHP: from the token's base (its maximum without its pills
   // before) to the maximum with its pills after; the hit points do not go up again (decision S4-D2).
-  if (Array.isArray(target.maxHpPills) && !transformationHpPill(source.conditions)) {
+  if (Array.isArray(target.carriedPills) && !transformationHpPill(source.conditions)) {
     const instances = conditionInstancesOf(source);
-    const wanted = new Map(target.maxHpPills.map((pill) => [carriedPillKey(pill), pill]));
+    const wanted = new Map(target.carriedPills.map((pill) => [carriedPillKey(pill), pill]));
     const present = new Set(instances.map(carriedPillKey).filter(Boolean));
     const kept = instances.filter((instance) => {
       const key = carriedPillKey(instance);
