@@ -7,19 +7,24 @@
 // - attitude: the character's faction, only PG («pc») or ally (lot S1 of docs/STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md).
 //   A token that turns neutral or an enemy in a scene keeps that change in the scene; the archive keeps PG or ally, and
 //   gives it only to a token that appears in a scene or gets linked (restore option `appeared`);
-// - carriedPills: the character's Aid and Heroes' Feast pills (lot S4), a closed list, copied without anything of the
-//   scene they come from. A state without this list (written before S4, or with the first S4 list, `carriedPills`, which
-//   did not recognize the Aid of a cast) leaves the pills alone until it gets one.
+// - carriedEffects: the character's Aid and Heroes' Feast (lot S4), a closed list: [{ key, pill, spell }], the pill and,
+//   for Aid, the record of the spell the target holds (the tracker's «Aiuto (M) ×» chip), copied without anything of the
+//   scene they come from. A state without this list (written before S4, or with the earlier lists `maxHpPills` and
+//   `carriedPills`) leaves them alone until it gets one, from the character's token.
 // The features switched on (classFeatureState.instances), the pills, concentration and the active spells stay with the
 // scene's token. Pure: reading and writing the archive and the tokens is actorStateArchive.js.
 import { CLASS_FEATURE_STATE_FIELD, CLASS_FEATURE_STATE_VERSION, normalizeClassFeatureState } from "./classFeatureCore.js";
 import { DEATH_SAVES_FIELD, readDeathSaves } from "./deathSaveCore.js";
 import { transformationHpPill, transformationNormalHp } from "./transformationHpCore.js";
 import { maxHpBaseValues, maxHpEffectiveValues, maxHpModifierOf } from "./maxHpModifierCore.js";
+import { ID } from "./constants.js";
 
 export const ACTOR_STATE_ARCHIVE_SECTION = "state";
+// The active spells a token holds, inside its plugin metadata (spells.js).
+const SPELLS_FIELD = `${ID}/spells`;
 // The fields of the token's plugin metadata whose change may change the state.
-export const ACTOR_STATE_META_FIELDS = Object.freeze([CLASS_FEATURE_STATE_FIELD, "tempHp", DEATH_SAVES_FIELD, "attitude", "conditions"]);
+export const ACTOR_STATE_META_FIELDS = Object.freeze([CLASS_FEATURE_STATE_FIELD, "tempHp", DEATH_SAVES_FIELD, "attitude", "conditions",
+  SPELLS_FIELD]);
 // Lot S1: the factions the archive remembers for a character.
 const REMEMBERED_ATTITUDES = new Set(["pc", "ally"]);
 
@@ -70,17 +75,59 @@ export function carriedPillCopy(instance) {
   return { ...copy, id: `carried-${key}`, active: true, expiry: { mode: "manual" }, manualRemoval: true };
 }
 
-// One per effect, the strongest (decision M2 of CAP-MAXHP), by effect.
-function carriedPillsOf(instances) {
+// The spell record a target holds for Aid, as the tracker shows it («Aiuto (M) ×»): its name, its spell, its duration
+// and its chips, without the caster's token (not in the other scene) and without the cast's instance.
+const CARRIED_SPELL_FIELDS = Object.freeze(["name", "spellId", "turns", "casterName", "expiry", "summaryParts"]);
+
+export function carriedSpellCopy(spell) {
+  if (!plainObject(spell) || !String(spell.name || "").trim()) return null;
+  const copy = {};
+  for (const field of CARRIED_SPELL_FIELDS) {
+    if (spell[field] !== undefined) copy[field] = JSON.parse(JSON.stringify(spell[field]));
+  }
+  return { ...copy, conc: false };
+}
+
+function spellsOf(meta) {
+  const value = meta?.[SPELLS_FIELD];
+  return Array.isArray(value) ? value : [];
+}
+
+// One per effect, the strongest (decision M2 of CAP-MAXHP), with the spell record its pill hangs on, when there is one.
+function carriedEffectsOf(meta) {
+  const spells = spellsOf(meta);
   const byKey = new Map();
-  for (const instance of Array.isArray(instances) ? instances : []) {
-    const copy = carriedPillCopy(instance);
-    if (!copy) continue;
-    const key = carriedPillKey(copy);
+  for (const instance of conditionInstancesOf(meta)) {
+    const pill = carriedPillCopy(instance);
+    if (!pill) continue;
+    const key = carriedPillKey(pill);
     const current = byKey.get(key);
-    if (!current || Math.abs(maxHpModifierOf(copy).amount) > Math.abs(maxHpModifierOf(current).amount)) byKey.set(key, copy);
+    if (current && Math.abs(maxHpModifierOf(pill).amount) <= Math.abs(maxHpModifierOf(current.pill).amount)) continue;
+    const parent = String(instance.parentEffectId || "").trim();
+    const record = parent ? spells.find((spell) => String(spell?.instanceId || "") === parent) : null;
+    byKey.set(key, { key, pill, spell: carriedSpellCopy(record) });
   }
   return [...byKey.keys()].sort().map((key) => byKey.get(key));
+}
+
+function normalizeCarriedEffects(entries) {
+  const byKey = new Map();
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    const pill = carriedPillCopy(entry?.pill);
+    if (!pill) continue;
+    const key = carriedPillKey(pill);
+    if (!byKey.has(key)) byKey.set(key, { key, pill, spell: carriedSpellCopy(entry?.spell) });
+  }
+  return [...byKey.keys()].sort().map((key) => byKey.get(key));
+}
+
+// What a token gets of one of them: the pill and its spell record under an instance of this token alone, so the
+// tracker's × on the chip ends this copy and nothing of the cast or of the other tokens.
+function carriedEffectOnToken(entry, tokenId) {
+  const id = `carried-${entry.key}${tokenId ? `:${tokenId}` : ""}`;
+  const spell = entry.spell ? { ...JSON.parse(JSON.stringify(entry.spell)), instanceId: id } : null;
+  const pill = { ...JSON.parse(JSON.stringify(entry.pill)), id, ...(spell ? { parentEffectId: id, endsParentOnRemoval: true } : {}) };
+  return { pill, spell };
 }
 
 function sortedResources(resources) {
@@ -105,7 +152,7 @@ export function actorStateFromMeta(meta = {}) {
     tempHp: nonNegativeInteger(source.tempHp),
     deathSaves: tally(source[DEATH_SAVES_FIELD]),
     ...(attitude ? { attitude } : {}),
-    carriedPills: carriedPillsOf(conditionInstancesOf(source)),
+    carriedEffects: carriedEffectsOf(source),
   };
 }
 
@@ -117,10 +164,10 @@ export function normalizeActorStateValue(value) {
     tempHp: value.tempHp,
     [DEATH_SAVES_FIELD]: value.deathSaves,
     attitude: value.attitude,
-    conditions: Array.isArray(value.carriedPills) ? value.carriedPills : [],
   });
-  // Lot S4: a state written before has no list, which is not «no pills».
-  if (!Array.isArray(value.carriedPills)) delete state.carriedPills;
+  // Lot S4: a state written before has no list, which is not «none».
+  if (Array.isArray(value.carriedEffects)) state.carriedEffects = normalizeCarriedEffects(value.carriedEffects);
+  else delete state.carriedEffects;
   return { ...state, updatedAt: nonNegativeInteger(value.updatedAt) };
 }
 
@@ -129,8 +176,8 @@ export function sameActorState(left, right) {
   const a = normalizeActorStateValue(left);
   const b = normalizeActorStateValue(right);
   if (!a || !b) return a === b;
-  return JSON.stringify([a.resources, a.tempHp, a.deathSaves, a.attitude || "", a.carriedPills ?? null])
-    === JSON.stringify([b.resources, b.tempHp, b.deathSaves, b.attitude || "", b.carriedPills ?? null]);
+  return JSON.stringify([a.resources, a.tempHp, a.deathSaves, a.attitude || "", a.carriedEffects ?? null])
+    === JSON.stringify([b.resources, b.tempHp, b.deathSaves, b.attitude || "", b.carriedEffects ?? null]);
 }
 
 /**
@@ -142,7 +189,7 @@ export function sameActorState(left, right) {
  * - the faction (lot S1) comes only to a token that appeared in the scene or got linked (`appeared`): the tokens already
  *   in a scene keep theirs, so a change made in a scene stays there.
  */
-export function actorStateRestoreMeta(meta = {}, value = null, { appeared = false } = {}) {
+export function actorStateRestoreMeta(meta = {}, value = null, { appeared = false, tokenId = "" } = {}) {
   const source = plainObject(meta) ? meta : {};
   const target = normalizeActorStateValue(value);
   if (!target) return null;
@@ -187,25 +234,35 @@ export function actorStateRestoreMeta(meta = {}, value = null, { appeared = fals
     changed = true;
   }
 
-  // Lot S4: Aid and Heroes' Feast. A pill the token lacks comes as a detached copy, one the archive no longer holds goes,
-  // one it has stays as it is; a token in a form is left alone while the form lasts (decision S4-D3). The maximum and
-  // the hit points move with them, by decision M0 of CAP-MAXHP: from the token's base (its maximum without its pills
-  // before) to the maximum with its pills after; the hit points do not go up again (decision S4-D2).
-  if (Array.isArray(target.carriedPills) && !transformationHpPill(source.conditions)) {
+  // Lot S4: Aid and Heroes' Feast. One the token lacks comes as a detached copy (the pill and, for Aid, the spell record
+  // the tracker shows, under an instance of this token: `tokenId`), one the archive no longer holds goes with its spell
+  // record on this token, one it has stays as it is; a token in a form is left alone while the form lasts (S4-D3). The
+  // maximum and the hit points move with them, by decision M0 of CAP-MAXHP: from the token's base (its maximum without its
+  // pills before) to the maximum with its pills after; the hit points do not go up again (decision S4-D2).
+  if (Array.isArray(target.carriedEffects) && !transformationHpPill(source.conditions)) {
     const instances = conditionInstancesOf(source);
-    const wanted = new Map(target.carriedPills.map((pill) => [carriedPillKey(pill), pill]));
+    const spells = spellsOf(source);
+    const wanted = new Map(target.carriedEffects.map((entry) => [entry.key, entry]));
     const present = new Set(instances.map(carriedPillKey).filter(Boolean));
+    const removedParents = new Set();
     const kept = instances.filter((instance) => {
       const key = carriedPillKey(instance);
-      return !key || wanted.has(key);
+      if (!key || wanted.has(key)) return true;
+      const parent = String(instance.parentEffectId || "").trim();
+      if (parent) removedParents.add(parent);
+      return false;
     });
-    const added = [...wanted].filter(([key]) => key && !present.has(key)).map(([, pill]) => JSON.parse(JSON.stringify(pill)));
+    const added = [...wanted].filter(([key]) => !present.has(key)).map(([, entry]) => carriedEffectOnToken(entry, tokenId));
     if (kept.length !== instances.length || added.length) {
-      const nextInstances = [...kept, ...added];
+      const nextInstances = [...kept, ...added.map((effect) => effect.pill)];
       const nextConditions = Array.isArray(source.conditions)
         ? nextInstances
         : { version: 2, ...(plainObject(source.conditions) ? source.conditions : {}), instances: nextInstances };
       next.conditions = nextConditions;
+      // This token's record of a spell whose pill goes, and the copies' records; the caster's own record is not here.
+      const keptSpells = spells.filter((spell) => !removedParents.has(String(spell?.instanceId || "")));
+      const addedSpells = added.map((effect) => effect.spell).filter(Boolean);
+      if (keptSpells.length !== spells.length || addedSpells.length) next[SPELLS_FIELD] = [...keptSpells, ...addedSpells];
       const hp = Number(source.hp);
       const hpMax = Number(source.hpMax);
       if (Number.isFinite(hp) && Number.isFinite(hpMax) && hpMax > 0) {

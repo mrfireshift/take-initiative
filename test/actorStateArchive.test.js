@@ -91,7 +91,7 @@ test("A5 regole: lo stato del token e il ripristino di risorse, PF temporanei e 
   const meta = { hp: 0, hpMax: 27, tempHp: 5, tempHpSource: "pill-1", deathSaves: { successes: 1, failures: 2 },
     classFeatureState: { version: 1, resources: slots(1), instances: [rage] } };
   const state = actorStateFromMeta(meta);
-  assert.deepEqual(state, { resources: slots(1), tempHp: 5, deathSaves: { successes: 1, failures: 2 }, carriedPills: [] });
+  assert.deepEqual(state, { resources: slots(1), tempHp: 5, deathSaves: { successes: 1, failures: 2 }, carriedEffects: [] });
 
   // A token of another scene, stale: full slots, no temporary HP, Rage on.
   const stale = { hp: 0, hpMax: 27, classFeatureState: { version: 1, resources: {}, instances: [rage] } };
@@ -378,6 +378,11 @@ const feastPill = () => ({
 });
 const blessPill = { id: "pill-bless", condition: "Benedizione", active: true, type: "spell", spellId: "bless", expiry: { mode: "concentration" } };
 const conditionsOf = (...instances) => ({ version: 2, instances });
+const SPELLS = "com.thebigpicture.initiative/spells";
+// The record a cast writes on each target (spell:upsert): the tracker's «Aiuto (M) ×» chip.
+const aidRecord = () => ({ name: "Aiuto", spellId: "aid", turns: 1, conc: false, casterId: "token-cleric", casterName: "Mirta",
+  instanceId: "spell-aid-1", expiry: { mode: "manual" }, appliedAt: { round: 3 }, castContext: { slotLevel: 2 },
+  summaryParts: [{ id: "aid-max-hp", label: "PF max +5" }] });
 
 test("S4 regole: la copia staccata di Aiuto, e solo Aiuto e Banchetto seguono il personaggio", () => {
   const copy = carriedPillCopy(aidPill());
@@ -385,23 +390,35 @@ test("S4 regole: la copia staccata di Aiuto, e solo Aiuto e Banchetto seguono il
   assert.equal(carriedPillCopy({ ...aidPill(), effectId: "", spellId: "aid" }).id, "carried-aid", "a pill that names the spell");
   for (const field of ["sourceId", "parentEffectId", "endsParentOnRemoval", "appliedAt"]) assert.equal(Object.hasOwn(copy, field), false, field);
   assert.equal(carriedPillCopy(blessPill), null);
-  const state = actorStateFromMeta({ conditions: conditionsOf(aidPill(), feastPill(), blessPill) });
-  assert.deepEqual(state.carriedPills.map((pill) => pill.id), ["carried-aid", "carried-heroes-feast"]);
+  const state = actorStateFromMeta({ conditions: conditionsOf(aidPill(), feastPill(), blessPill), [SPELLS]: [aidRecord()] });
+  assert.deepEqual(state.carriedEffects.map((entry) => [entry.key, entry.pill.id, entry.spell?.name ?? null]),
+    [["aid", "carried-aid", "Aiuto"], ["heroes-feast", "carried-heroes-feast", null]]);
+  const record = state.carriedEffects[0].spell;
+  for (const field of ["casterId", "instanceId", "appliedAt", "castContext"]) assert.equal(Object.hasOwn(record, field), false, field);
+  assert.deepEqual([record.casterName, record.expiry.mode, record.conc], ["Mirta", "manual", false]);
 });
 
 test("S4 regole: arriva con il massimo e senza alzare i PF attuali, se ne va, resta se c'è già; una forma resta com'è", () => {
-  const state = actorStateFromMeta({ conditions: conditionsOf(aidPill()) });
+  const state = actorStateFromMeta({ conditions: conditionsOf(aidPill()), [SPELLS]: [aidRecord()] });
   const value = { ...state, updatedAt: 9 };
-  // Scene B: the character at its base, 30/30: Aid arrives, 30/35 (M0, decision S4-D2).
-  const arrived = actorStateRestoreMeta({ hp: 30, hpMax: 30, conditions: conditionsOf(blessPill) }, value);
+  // Scene B: the character at its base, 30/30: Aid arrives, 30/35 (M0, decision S4-D2), as the cast shows it: the spell
+  // record (the «Aiuto (M) ×» chip) and the pill hanging on it, under an instance of this token alone.
+  const arrived = actorStateRestoreMeta({ hp: 30, hpMax: 30, conditions: conditionsOf(blessPill) }, value, { tokenId: "token-b" });
   assert.deepEqual([arrived.hp, arrived.hpMax], [30, 35]);
-  assert.deepEqual(arrived.conditions.instances.map((pill) => pill.id), ["pill-bless", "carried-aid"]);
+  assert.deepEqual(arrived.conditions.instances.map((pill) => pill.id), ["pill-bless", "carried-aid:token-b"]);
+  const pill = arrived.conditions.instances[1];
+  assert.deepEqual([pill.parentEffectId, pill.endsParentOnRemoval], ["carried-aid:token-b", true]);
+  assert.deepEqual(arrived[SPELLS].map((spell) => [spell.name, spell.instanceId, spell.casterName, spell.expiry.mode]),
+    [["Aiuto", "carried-aid:token-b", "Mirta", "manual"]]);
   // Scene A, where it was cast: the pill is there already, nothing changes and nothing doubles.
-  assert.equal(actorStateRestoreMeta({ hp: 35, hpMax: 35, conditions: conditionsOf(aidPill()) }, value), null);
-  // Removed elsewhere (by hand or by the long rest): it goes here too, and the maximum goes back to 30.
+  assert.equal(actorStateRestoreMeta({ hp: 35, hpMax: 35, conditions: conditionsOf(aidPill()), [SPELLS]: [aidRecord()] }, value), null);
+  // Removed elsewhere (by hand or by the long rest): it goes here too with this token's record of the spell, and the
+  // maximum goes back to 30; another spell's record stays.
   const none = { ...actorStateFromMeta({}), updatedAt: 10 };
-  const gone = actorStateRestoreMeta({ hp: 33, hpMax: 35, conditions: conditionsOf(aidPill(), blessPill) }, none);
+  const other = { name: "Benedizione", instanceId: "spell-bless-1", casterId: "token-cleric" };
+  const gone = actorStateRestoreMeta({ hp: 33, hpMax: 35, conditions: conditionsOf(aidPill(), blessPill), [SPELLS]: [aidRecord(), other] }, none);
   assert.deepEqual([gone.hp, gone.hpMax, gone.conditions.instances.map((pill) => pill.id)], [30, 30, ["pill-bless"]]);
+  assert.deepEqual(gone[SPELLS].map((spell) => spell.name), ["Benedizione"]);
   // A token in a form (S4-D3): left alone.
   const form = { id: "form", condition: "Forma Selvatica", active: true, mechanics: { transformation: { kind: "wild-shape", form: { name: "Orso" }, formHp: 20, stash: { hp: 30, hpMax: 30 } } } };
   assert.equal(actorStateRestoreMeta({ hp: 20, hpMax: 20, conditions: conditionsOf(form) }, value), null);
@@ -414,13 +431,13 @@ test("S4: Aiuto lanciato in una scena arriva nell'altra; tolto (riposo lungo), s
   const first = scene([token("token-a", { hp: 35, hpMax: 35, conditions: conditionsOf(aidPill()) })]);
   const one = service(first, { now: () => 5000 });
   await one.archive.restore(["token-a"], { sceneEpoch: 1 });
-  assert.deepEqual((await one.stored()).value.carriedPills.map((pill) => pill.id), ["carried-aid"]);
+  assert.deepEqual((await one.stored()).value.carriedEffects.map((entry) => entry.key), ["aid"]);
 
   const second = scene([token("token-b", { hp: 30, hpMax: 30 })]);
   const two = service(second, { archiveStore: one.store, now: () => 6000 });
   await two.archive.restore(["token-b"], { sceneEpoch: 1 });
   const arrived = second.get()[0].metadata[META];
-  assert.deepEqual([arrived.hp, arrived.hpMax, arrived.conditions.instances.map((pill) => pill.id)], [30, 35, ["carried-aid"]]);
+  assert.deepEqual([arrived.hp, arrived.hpMax, arrived.conditions.instances.map((pill) => pill.id)], [30, 35, ["carried-aid:token-b"]]);
 
   // A tick of the round on scene A that does not touch Aid: no write (the signature in memory).
   await one.change((items) => { items[0].metadata[META].conditions.instances.push({ ...blessPill, expiry: { mode: "rounds", remaining: 9 } }); });
@@ -430,22 +447,22 @@ test("S4: Aiuto lanciato in una scena arriva nell'altra; tolto (riposo lungo), s
 
   // The long rest ends Aid in scene A: at the opening of scene B it goes, and the maximum goes back to 30.
   await one.change((items) => { items[0].metadata[META].conditions.instances = items[0].metadata[META].conditions.instances.slice(1); items[0].metadata[META].hpMax = 30; items[0].metadata[META].hp = 30; });
-  assert.deepEqual((await one.stored()).value.carriedPills, []);
+  assert.deepEqual((await one.stored()).value.carriedEffects, []);
   two.nextScene();
   await two.archive.restore(["token-b"], { sceneEpoch: 2 });
   const after = second.get()[0].metadata[META];
   assert.deepEqual([after.hp, after.hpMax, after.conditions.instances.length], [30, 30, 0]);
 });
 
-test("S4: una lista della prima versione (maxHpPills, che non vedeva l'Aiuto di un lancio) vale come assente e si rilegge dal token", async () => {
+test("S4: le liste delle versioni di prima (maxHpPills, carriedPills) valgono come assenti e si rileggono dal token", async () => {
   const harness = scene([token("token-a", { hp: 35, hpMax: 35, conditions: conditionsOf(aidPill()) })]);
   const live = service(harness, { now: () => 9000 });
   await live.store.update(ROOM, "actor", "actor-a", (record) => withServerActorArchiveSection(record, "state",
-    { rev: 2, at: 1, value: { resources: {}, tempHp: 0, deathSaves: { successes: 0, failures: 0 }, attitude: "pc", maxHpPills: [], updatedAt: 1 } }).record);
+    { rev: 2, at: 1, value: { resources: {}, tempHp: 0, deathSaves: { successes: 0, failures: 0 }, attitude: "pc", maxHpPills: [], carriedPills: [], updatedAt: 1 } }).record);
   await live.archive.restore(["token-a"], { sceneEpoch: 1 });
   const meta = harness.get()[0].metadata[META];
   assert.deepEqual([meta.hp, meta.hpMax, meta.conditions.instances.length], [35, 35, 1], "Aid stays on the token");
-  assert.deepEqual((await live.stored()).value.carriedPills.map((pill) => pill.id), ["carried-aid"]);
+  assert.deepEqual((await live.stored()).value.carriedEffects.map((entry) => entry.key), ["aid"]);
 });
 
 // Room test of S4 (28/11): after a dragged token is linked, other writers change its pills at the same moment (the card's
@@ -479,6 +496,6 @@ test("S4: Aiuto arriva anche se un'altra scrittura cambia le pill tra il piano e
   await live.store.update(ROOM, "actor", "actor-a", (record) => withServerActorArchiveSection(record, "state", { rev: 1, at: 1, value: stored }).record);
   await live.archive.restore(["token-a"], { sceneEpoch: 1, appeared: true });
   const meta = items[0].metadata[META];
-  assert.deepEqual([meta.hp, meta.hpMax, meta.conditions.instances.map((pill) => pill.id), meta.attitude], [20, 54, ["exh", "carried-aid"], "pc"]);
+  assert.deepEqual([meta.hp, meta.hpMax, meta.conditions.instances.map((pill) => pill.id), meta.attitude], [20, 54, ["exh", "carried-aid:token-a"], "pc"]);
   assert.equal(meta.classFeatureState.resources["spell-slot-1"].current, 3, "the slot spent in between stays");
 });

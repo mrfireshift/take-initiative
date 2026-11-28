@@ -385,3 +385,13 @@ applicano su quello che il token ha in quel momento. Test in `test/actorStateArc
 **Ezmerelda** ha due copie nella libreria («D'Avenir» e «d'Avenir») e quindi due identità nell'archivio: una con la
 scheda e senza stato, l'altra con lo stato. Il plugin non le riunisce da solo (collegare e scollegare a mano è un lavoro
 rimasto per dopo).
+
+**La copia uguale a quella del lancio (28/11, chiesto dall'utente).** Un lancio di Aiuto scrive su ogni bersaglio due
+cose: il **record dell'incantesimo** (la chip «Aiuto (M) ×» del tracker) e la **pill dell'effetto** legata a quello.
+La copia portava solo la pill, e si vedeva diversa. Ora l'archivio tiene anche il record del bersaglio, e un token di
+un'altra scena riceve tutti e due sotto un'istanza solo sua (`carried-aid:<token>`): il tracker mostra «Aiuto (M) ×» come
+nella scena del lancio, e la × chiude solo quella copia. Il record non ha il token di chi lancia (non è nella scena), ma
+ne tiene il nome. Quando Aiuto se ne va, se ne va anche il record di quel token; quello di chi l'ha lanciato non si
+tocca. La lista nello stato si chiama `carriedEffects`: quelle di prima valgono come assenti e si rileggono dal token.
+Sulla mappa la copia si vede come pill dell'effetto, perché le etichette degli incantesimi partono dal token di chi
+lancia.

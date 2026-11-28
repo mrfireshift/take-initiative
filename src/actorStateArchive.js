@@ -174,7 +174,7 @@ export function createActorStateArchive({
         const fromToken = actorStateFromMeta(metaOf(primaryByActor.get(actorProfileId)));
         const backfill = {
           ...(!state.attitude && fromToken.attitude ? { attitude: fromToken.attitude } : {}),
-          ...(!Array.isArray(state.carriedPills) ? { carriedPills: fromToken.carriedPills } : {}),
+          ...(!Array.isArray(state.carriedEffects) ? { carriedEffects: fromToken.carriedEffects } : {}),
         };
         if (!Object.keys(backfill).length) continue;
         if (await writeState(archive, actorProfileId, { ...state, ...backfill }, { keepDate: true })) dirty = true;
@@ -186,7 +186,7 @@ export function createActorStateArchive({
     }
     for (const item of tokens) {
       const state = stateByActor.get(actorProfileIdFromItem(item));
-      if (state && actorStateRestoreMeta(metaOf(item), state, { appeared })) {
+      if (state && actorStateRestoreMeta(metaOf(item), state, { appeared, tokenId: itemId(item) })) {
         plans.set(itemId(item), { state, expected: actorStateFieldsSnapshot(metaOf(item)) });
       }
     }
@@ -206,11 +206,11 @@ export function createActorStateArchive({
             ? plan.state
             : {
               ...actorStateFromMeta(current),
-              ...(Array.isArray(plan.state.carriedPills) ? { carriedPills: plan.state.carriedPills } : {}),
+              ...(Array.isArray(plan.state.carriedEffects) ? { carriedEffects: plan.state.carriedEffects } : {}),
               ...(plan.state.attitude ? { attitude: plan.state.attitude } : {}),
               updatedAt: plan.state.updatedAt,
             };
-          const next = actorStateRestoreMeta(current, target, { appeared });
+          const next = actorStateRestoreMeta(current, target, { appeared, tokenId: itemId(draft) });
           if (!next) continue;
           draft.metadata = { ...(draft.metadata || {}), [META]: next };
           written.push(itemId(draft));
