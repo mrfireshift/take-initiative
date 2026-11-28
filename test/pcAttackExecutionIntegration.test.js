@@ -372,6 +372,24 @@ test("a missed cantrip attack plays no Embers animation", async () => {
   assert.deepEqual(visuals, []);
 });
 
+// Found at the table (29/11): a save-or-suck cantrip played its animation on a creature that saved.
+test("a passed save that leaves the creature as it was plays no Embers animation; a failed one does", async () => {
+  Object.assign(meta("aria").initiativeCard, { characterBuild: [{ classId: "bardo", level: 5 }], spellSaveDC: 13,
+    quickActions: [sword, { id: "cantrip", label: "Trucchetto", kind: "attack", source: { kind: "cantrip" } }] });
+  const presentation = await runtime.getPcAttackPresentation("aria", "cantrip");
+  await runtime.executePcAttack({ sourceId: "aria", actionId: "cantrip", spellId: "vicious-mockery", targetId: "ghoul",
+    sceneIdentity: presentation.sceneIdentity, expectedAction: presentation.action, expectedDefenses: {}, outcome: "passed", componentAmounts: { c1: 5 },
+    attackInstanceId: "mockery-saved" });
+  await tick();
+  assert.equal(meta("ghoul").hp, 30);
+  assert.deepEqual(visuals, [], "saved: nothing reached it");
+  await runtime.executePcAttack({ sourceId: "aria", actionId: "cantrip", spellId: "vicious-mockery", targetId: "ghoul",
+    sceneIdentity: presentation.sceneIdentity, expectedAction: presentation.action, expectedDefenses: {}, outcome: "failed", componentAmounts: { c1: 5 },
+    attackInstanceId: "mockery-failed" });
+  await tick();
+  assert.deepEqual(visuals.map(({ spellId, targetIds }) => [spellId, targetIds]), [["vicious-mockery", ["ghoul"]]]);
+});
+
 test("a failed save against Frostbite: damage, spell instance and pill in one command; one Undo removes them all", async () => {
   Object.assign(meta("aria").initiativeCard, { characterBuild: [{ classId: "druido", level: 5 }], spellSaveDC: 13,
     quickActions: [sword, { id: "cantrip", label: "Trucchetto", kind: "attack", source: { kind: "cantrip" } }] });
@@ -609,8 +627,8 @@ test("an area cantrip: the creatures near the caster proposed from the map; one 
   const again = await runtime.executePcAttackArea(request);
   assert.equal(again.duplicate, true);
   await tick();
-  assert.deepEqual(visuals.map(({ spellId, targetIds, persistent }) => [spellId, targetIds, persistent]), [["tasha-turbine-di-spade", ["ghoul", "imp"], false]],
-    "the area cantrip is offered to the renderer once, with every creature hit; a retry sends nothing");
+  assert.deepEqual(visuals.map(({ spellId, targetIds, persistent }) => [spellId, targetIds, persistent]), [["tasha-turbine-di-spade", ["ghoul"], false]],
+    "the area cantrip is offered to the renderer once, with the creatures it reached (not the Imp, who saved and took nothing); a retry sends nothing");
   assert.equal(meta("ghoul").hp, 23);
   const entries = (await history.getHistoryEntries()).filter((entry) => entry.kind === "pc-attack");
   assert.equal(entries.length, 1);

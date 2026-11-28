@@ -120,7 +120,8 @@ const newId =() => `pc-attack:${globalThis.crypto?.randomUUID?.() || Date.now().
 const refreshPillLabels = async ids => {const {refreshConditionLabels}=await import("./conditions.js");await refreshConditionLabels(ids);};
 // The cantrip's Embers animation: the same matched visual the spell panel sends, decorative and best-effort; a
 // cantrip without one is ignored by the renderer. Its loop (persistent) lasts with the cantrip's pill: lifecycleId is
-// the spell instance on the target; without a pill (a miss, a passed save) only the one-shot layers are sent.
+// the spell instance on the target; without a pill (a passed save with half damage) only the one-shot layers are sent.
+// Nothing on a miss or on a save that left the creature as it was (29/11).
 async function emitCantripVisual({spellId,casterId,targetIds,eventId,lifecycleId=eventId,persistent=false,sceneEpoch}) {
   const {emitMatchedSpellVisual}=await import("./embersMatchedVisualRenderer.js");
   return emitMatchedSpellVisual({spellId,casterId,targetIds,eventId,lifecycleId,persistent,sceneEpoch});
@@ -312,7 +313,11 @@ export function createPcAttackRuntime({
       // its second creature). The pill's spell instance is the loop's lifecycle.
       const woven=plan.causality.weaponCantrip;
       const withPill=plan.operations.some(operation=>operation.type==="spell:upsert");
-      if(result.duplicate!==true && request.outcome!=="miss") animateCantrip({spellId:plan.causality.cantrip?.spellId || plan.causality.spell?.spellId || woven?.spellId,casterId:scope.item.id,
+      // Only on a creature the cantrip reached (29/11): never on a miss, nor on a save that left it as it was (a passed
+      // save-or-suck: no pill, no damage) or an immune one; a passed save with half damage still shows.
+      const reached=!["miss","immune"].includes(request.outcome)
+        && (request.outcome!=="passed" || withPill || plan.change?.changed===true);
+      if(result.duplicate!==true && reached) animateCantrip({spellId:plan.causality.cantrip?.spellId || plan.causality.spell?.spellId || woven?.spellId,casterId:scope.item.id,
         targetIds:[targetItem.id,...(woven?.secondaryTargetId?[woven.secondaryTargetId]:[])],eventId:attackInstanceId,
         lifecycleId:withPill?`${attackInstanceId}:spell`:attackInstanceId,persistent:withPill,scope});
       const warnings=[];
@@ -470,8 +475,11 @@ export function createPcAttackRuntime({
           error.message="Lo stato è cambiato prima del commit (creature, profilo o turno). Riapri l'attacco e verifica.";
         throw error;
       }
-      if(result.duplicate!==true) animateCantrip({spellId:plan.causality.cantrip?.spellId,casterId:scope.item.id,
-        targetIds:plan.rows.map(row=>row.item.id),eventId:attackInstanceId,scope});
+      // The creatures the area reached (29/11): not the immune ones, nor a passed save that took nothing; none, no animation.
+      const reachedIds=plan.rows.filter(row=>row.outcome!=="immune" && !(row.outcome==="passed" && row.factor==="zero"))
+        .map(row=>row.item.id);
+      if(result.duplicate!==true && reachedIds.length) animateCantrip({spellId:plan.causality.cantrip?.spellId,casterId:scope.item.id,
+        targetIds:reachedIds,eventId:attackInstanceId,scope});
       const warnings=[];
       if(result.duplicate!==true && scope.isCurrent()) for(const row of plan.changes) {
         try {warnings.push(...(await postDamage({item:row.item,change:row.change,result,sceneEpoch:scope.epoch,

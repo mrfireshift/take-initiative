@@ -35,7 +35,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | A16. Stabilizzare e riportare in vita (CAP-STABILIZE) | 4 |
 | A17. Tre incantesimi singoli e il terreno (CAP-DURATION, CAP-MODE, CAP-REPEAT-HEAL, CAP-TERRAIN) | 7 |
 | A18. PF massimi (CAP-MAXHP) | 12 |
-| **B. Console attacchi, mostri e capacità** | **364** |
+| **B. Console attacchi, mostri e capacità** | **366** |
 | B1. Pannello attacchi, lotti 1–5 | 27 |
 | B2. Pannello attacchi dopo la prova dell'utente | 15 |
 | B3. Console Boss (lotto 7) | 9 |
@@ -101,6 +101,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B72. Reazioni al danno, Indomitable, trucchetti dei druidi | 4 |
 | B73. Intralciare liberato a mano, concentrazione e prese del Vine Blight | 5 |
 | B74. CD, attacco degli incantesimi e tiri salvezza automatici | 4 |
+| B75. Animazioni solo sulle creature raggiunte | 2 |
 | **C. Tracker e UX** | **48** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
@@ -132,7 +133,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **791** |
+| **Totale** | **793** |
 
 ## A. Incantesimi
 
@@ -1323,6 +1324,13 @@ Fonte: richiesta del 28/11 (bonus di competenza tabellati). Le voci sono nuove: 
 - [ ] **Altri bonus:** +1 in «Altri bonus TS» alza tutti e sei i TS; +1 in «Altri bonus CD» alza la CD. Salvata, la scheda li tiene e la console e gli avvisi usano i valori nuovi.
 - [ ] **Multiclasse:** Guerriero 2 / Mago 5: TS di Forza e Costituzione (prima classe), CD del Mago. Resiliente (Cos) aggiunge il TS di Costituzione.
 - [ ] **Schede già salvate:** un PG salvato con valori scritti a mano mostra quelli calcolati alla prima apertura del GM; un mostro importato e un PG senza livello tengono i loro.
+
+### B75. Animazioni solo sulle creature raggiunte
+
+Fonte: segnalazione del 29/11 (animazioni Embers anche su un colpo mancato o su un TS superato). Le voci sono nuove. Servono le animazioni Embers accese nella stanza.
+
+- [ ] **Console attacchi:** un Raggio di gelo mancato e una Beffa crudele con TS superato non mostrano animazioni; con il colpo o con il TS fallito sì. Una Turbine di spade con una creatura che fallisce e una che supera anima solo la prima.
+- [ ] **Pannello incantesimi:** Blocca persone su due creature, una supera e una fallisce: l'animazione parte solo sulla seconda; se superano tutte, nessuna animazione. Un attacco con incantesimo mancato non anima nulla; Palla di fuoco esplode comunque.
 
 ## C. Tracker e UX
 

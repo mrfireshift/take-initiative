@@ -2867,11 +2867,18 @@ export async function executeSpellApplication({
       postCommitPending: true,
     });
   }
-  if (applicationPlan.phasePlan?.phase !== "prepare" && !boardTokenRule) {
+  // Only on the creatures the spell reached (29/11): never on a missed attack, nor on a creature whose passed save left it
+  // as it was (a save-or-suck: the command changed nothing on it); a passed save with half damage still shows.
+  const changedTargetIds = new Set(changedIds || []);
+  const visualTargetIds = intent.attackOutcome === "miss" ? [] : (targetIds || []).filter((targetId) => (
+    intent.saveOutcomes?.[targetId] !== "passed" || changedTargetIds.has(targetId)
+  ));
+  if (applicationPlan.phasePlan?.phase !== "prepare" && !boardTokenRule
+    && (visualTargetIds.length || !(targetIds || []).length) && intent.attackOutcome !== "miss") {
     void emitMatchedSpellVisual({
       spellId: spell?.id,
       casterId,
-      targetIds,
+      targetIds: visualTargetIds,
       eventId: instanceId,
       lifecycleId: instanceId,
       sceneEpoch: matchedVisualSceneEpoch,

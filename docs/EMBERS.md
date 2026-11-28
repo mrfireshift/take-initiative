@@ -37,15 +37,22 @@ di classe contiene un solo ID: `bardo-ispirazione-bardica`.
 ### Console attacchi PG
 
 Anche la console attacchi (`src/pcAttackExecution.js`) invia la visuale
-matched dei trucchetti, dopo il commit e una sola volta, con qualsiasi esito:
+matched dei trucchetti, dopo il commit e una sola volta, solo sulle creature
+raggiunte (29/11): niente su un colpo mancato, su una creatura immune o su un TS
+superato che l’ha lasciata com’era; un TS superato con metà danni la mostra.
 - il trucchetto dell’attacco, oppure quello intrecciato all’arma; Lama
   Verdefiamma salta sulla seconda creatura;
-- tutte le creature di un attacco ad area.
+- le creature raggiunte da un attacco ad area; nessuna, nessuna visuale.
+
+Lo stesso vale per il pannello incantesimi (`src/spellApplicationExecutor.js`):
+niente visuale su un attacco con incantesimo mancato, e niente sui bersagli che
+hanno superato il TS e che il comando non ha cambiato. Le visuali delle aree
+(Palla di fuoco e le altre) restano: l’area esplode comunque.
 
 I loop (layer `persistent` attaccati al bersaglio) durano quanto la pill del
 trucchetto. Il loro `lifecycleId` è l’istanza spell sul bersaglio
 (`<attackInstanceId>:spell`), quindi finiscono e si reidratano con lei. Senza
-pill (colpo mancato, TS superato) si inviano solo i layer one-shot
+pill (un TS superato con metà danni) si inviano solo i layer one-shot
 (`persistent: false` in `emitMatchedSpellVisual`).
 
 Tutti i clip vengono dalla libreria JB2A gratuita. Un clip con l’arte fuori dal
