@@ -77,6 +77,8 @@ export function createActorStateArchive({
   // The tokens restored in this scene (id → actor): only their changes go to the archive.
   let restoredEpoch = null;
   const restoredItems = new Map();
+  // Lot S4: per character, the state last written from the scene's primary token.
+  const lastSignature = new Map();
   let unsubscribeItems = null;
   let unsubscribeEpoch = null;
 
@@ -103,6 +105,7 @@ export function createActorStateArchive({
     if (Number(restoredEpoch) === Number(sceneEpoch)) return;
     restoredEpoch = sceneEpoch;
     restoredItems.clear();
+    lastSignature.clear();
   }
 
   // The actor's section takes this state, unless it already holds it. true when it changed.
@@ -163,13 +166,19 @@ export function createActorStateArchive({
         if (await writeState(archive, actorProfileId, state, { seed: true })) dirty = true;
         stateByActor.set(actorProfileId, state);
       }
-      // Lot S1: a character whose state has no faction yet (archives written before S1) takes its token's, PG or ally.
+      // Lots S1 and S4: a state written before has no faction or no list of Aid and Heroes' Feast; it takes its token's,
+      // keeping its date and slots.
       for (const actorProfileId of new Set(tokens.map(actorProfileIdFromItem))) {
         const state = stateByActor.get(actorProfileId);
-        const attitude = actorStateFromMeta(metaOf(primaryByActor.get(actorProfileId))).attitude;
-        if (!state || state.attitude || !attitude) continue;
-        if (await writeState(archive, actorProfileId, { ...state, attitude }, { keepDate: true })) dirty = true;
-        stateByActor.set(actorProfileId, { ...state, attitude });
+        if (!state) continue;
+        const fromToken = actorStateFromMeta(metaOf(primaryByActor.get(actorProfileId)));
+        const backfill = {
+          ...(!state.attitude && fromToken.attitude ? { attitude: fromToken.attitude } : {}),
+          ...(!Array.isArray(state.maxHpPills) ? { maxHpPills: fromToken.maxHpPills } : {}),
+        };
+        if (!Object.keys(backfill).length) continue;
+        if (await writeState(archive, actorProfileId, { ...state, ...backfill }, { keepDate: true })) dirty = true;
+        stateByActor.set(actorProfileId, { ...state, ...backfill });
       }
     } catch (error) {
       failed(error);
@@ -230,7 +239,12 @@ export function createActorStateArchive({
       for (const actorProfileId of actors) {
         const primary = primaryByActor.get(actorProfileId);
         if (!primary || restoredItems.get(itemId(primary)) !== actorProfileId) continue;
-        if (await writeState(archive, actorProfileId, actorStateFromMeta(metaOf(primary)))) dirty = true;
+        const state = actorStateFromMeta(metaOf(primary));
+        // Lot S4: the pills change at every round's tick; a state the same as the last one written opens no transaction.
+        const signature = JSON.stringify(state);
+        if (lastSignature.get(actorProfileId) === signature) continue;
+        if (await writeState(archive, actorProfileId, state)) dirty = true;
+        lastSignature.set(actorProfileId, signature);
       }
     } catch (error) {
       failed(error);
@@ -248,6 +262,7 @@ export function createActorStateArchive({
         if (phase !== "unload") return;
         restoredEpoch = null;
         restoredItems.clear();
+        lastSignature.clear();
       })
       : null;
   }
@@ -259,6 +274,7 @@ export function createActorStateArchive({
     unsubscribeEpoch = null;
     restoredEpoch = null;
     restoredItems.clear();
+    lastSignature.clear();
   }
 
   return Object.freeze({ restore, handleItemEvent, mount, unmount });

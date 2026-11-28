@@ -112,12 +112,12 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C8. Interfaccia del tracker (studio contro Baldur's Gate 3) | 7 |
 | C9. Animazioni | 8 |
 | C10. Compilazione lasciata con un clic fuori | 3 |
-| **D. Avvisi, registro e gioco online** | **47** |
+| **D. Avvisi, registro e gioco online** | **49** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
 | D3. Gioco online | 6 |
 | D4. Dadi online | 2 |
-| D5. Archivio degli attori | 23 |
+| D5. Archivio degli attori | 25 |
 | **E. Verifiche guidate: bugfix e fluidità** | **11** |
 | E1. Verifica del bugfix (L23) e controlli a mano | 8 |
 | E2. Fluidità e misure, facoltative | 3 |
@@ -131,7 +131,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **774** |
+| **Totale** | **776** |
 
 ## A. Incantesimi
 
@@ -1536,6 +1536,8 @@ L'archivio è spento finché non lo accendi: sta in Opzioni → **Archivio degli
 - [x] **Aggancio all'apertura della scena (A6 bis):** nella stessa stanza metti i token degli stessi PG in un'altra scena e riaprila: prendono scheda, PF e slot senza ricaricare la stanza. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A6 bis)
 - [ ] **La fazione segue il PG (S1):** con l'archivio acceso, un PG che nella sua stanza è **PG** arriva come PG in una stanza nuova quando metti il suo token dalla libreria (anche se l'asset lo salva neutrale) e importi il file, o quando apri una scena dove lo metti. (voce nuova: STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md, S1)
 - [ ] **Un cambio in scena resta lì (S1):** in una scena rendi il PG neutrale o nemico; in un'altra scena il suo token resta PG, e un token nuovo dello stesso PG arriva PG. Se lo fai alleato, i token nuovi arrivano alleati. (voce nuova: STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md, S1)
+- [ ] **Aiuto e Banchetto seguono il PG (S4):** con l'archivio acceso, lancia Aiuto su un PG da 30 PF (35/35). Apri un'altra scena con un suo token preparato prima: ha la pill di Aiuto e 30/35 (i PF attuali non risalgono). Togliere la pill lì non chiude l'incantesimo di chi l'ha lanciato. Lo stesso con il Banchetto degli eroi, con le sue immunità. (voce nuova: STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md, S4)
+- [ ] **Il riposo lungo chiude Aiuto ovunque (S4):** fai un riposo lungo nella scena del lancio: Aiuto se ne va e il massimo torna 30; apri l'altra scena: anche lì Aiuto non c'è più e il massimo è 30. Un PG in Forma Selvatica non riceve né perde Aiuto finché la forma dura. (voce nuova: STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md, S4)
 
 ## E. Verifiche guidate: bugfix e fluidità
 

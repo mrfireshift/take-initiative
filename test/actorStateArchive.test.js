@@ -18,7 +18,7 @@ const { createActorArchiveStore } = await import("../src/actorArchiveStore.js");
 const { withServerActorArchiveSection } = await import("../src/actorArchiveCore.js");
 const { createActorArchiveSync } = await import("../src/actorArchiveSync.js");
 const { classifySceneItemChanges } = await import("../src/sceneItemChangeDispatcherCore.js");
-const { actorStateFromMeta, actorStateRestoreMeta, sameActorState } = await import("../src/actorStateArchiveCore.js");
+const { actorStateFromMeta, actorStateRestoreMeta, carriedPillCopy, sameActorState } = await import("../src/actorStateArchiveCore.js");
 const { createActorStateArchive } = await import("../src/actorStateArchive.js");
 const { actorArchiveConflictNotice, actorArchivePrefersLocal } = await import("../src/actorArchiveSyncRuntime.js");
 const { ACTOR_VITALS_ROOM_KEY, createActorVitalsStore } = await import("../src/actorVitalsStore.js");
@@ -91,7 +91,7 @@ test("A5 regole: lo stato del token e il ripristino di risorse, PF temporanei e 
   const meta = { hp: 0, hpMax: 27, tempHp: 5, tempHpSource: "pill-1", deathSaves: { successes: 1, failures: 2 },
     classFeatureState: { version: 1, resources: slots(1), instances: [rage] } };
   const state = actorStateFromMeta(meta);
-  assert.deepEqual(state, { resources: slots(1), tempHp: 5, deathSaves: { successes: 1, failures: 2 } });
+  assert.deepEqual(state, { resources: slots(1), tempHp: 5, deathSaves: { successes: 1, failures: 2 }, maxHpPills: [] });
 
   // A token of another scene, stale: full slots, no temporary HP, Rage on.
   const stale = { hp: 0, hpMax: 27, classFeatureState: { version: 1, resources: {}, instances: [rage] } };
@@ -360,4 +360,77 @@ test("S1 con lo store dei PF: solo i token comparsi o agganciati passano appeare
   await vitals.realignActors(["actor-a"], 1);
   assert.deepEqual(calls.map((call) => call.appeared), [false, true, false],
     "scene opening no, a token that appeared yes, hit points pulled from the server no");
+});
+
+// Lot S4 of docs/STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md: Aid and Heroes' Feast follow the character, the maximum by M0.
+const aidPill = (amount = 5) => ({
+  id: "pill-aid-1", condition: "Aiuto", active: true, type: "spell", spellId: "aid", effectId: "aid-vitality",
+  sourceId: "token-cleric", parentEffectId: "spell-aid-1", endsParentOnRemoval: true, manualRemoval: true,
+  expiry: { mode: "manual" }, appliedAt: { round: 3, actorId: "token-cleric" },
+  summaryParts: [{ id: "aid-max-hp", label: `PF max +${amount}` }],
+  mechanics: { maxHp: { amount, raisesCurrent: true, restEnds: "long" } },
+});
+const feastPill = () => ({
+  id: "pill-feast-1", condition: "Banchetto degli eroi", active: true, spellId: "heroes-feast", effectId: "heroes-feast-benefits",
+  manualRemoval: true, expiry: { mode: "manual" },
+  mechanics: { maxHp: { amount: 11, raisesCurrent: true, stack: "heroes-feast" }, damageDefenses: { immunities: ["poison"] } },
+});
+const blessPill = { id: "pill-bless", condition: "Benedizione", active: true, type: "spell", spellId: "bless", expiry: { mode: "concentration" } };
+const conditionsOf = (...instances) => ({ version: 2, instances });
+
+test("S4 regole: la copia staccata di Aiuto, e solo Aiuto e Banchetto seguono il personaggio", () => {
+  const copy = carriedPillCopy(aidPill());
+  assert.deepEqual([copy.id, copy.spellId, copy.mechanics.maxHp.amount], ["carried-aid", "aid", 5]);
+  for (const field of ["sourceId", "parentEffectId", "endsParentOnRemoval", "appliedAt"]) assert.equal(Object.hasOwn(copy, field), false, field);
+  assert.equal(carriedPillCopy(blessPill), null);
+  const state = actorStateFromMeta({ conditions: conditionsOf(aidPill(), feastPill(), blessPill) });
+  assert.deepEqual(state.maxHpPills.map((pill) => pill.id), ["carried-aid", "carried-heroes-feast"]);
+});
+
+test("S4 regole: arriva con il massimo e senza alzare i PF attuali, se ne va, resta se c'è già; una forma resta com'è", () => {
+  const state = actorStateFromMeta({ conditions: conditionsOf(aidPill()) });
+  const value = { ...state, updatedAt: 9 };
+  // Scene B: the character at its base, 30/30: Aid arrives, 30/35 (M0, decision S4-D2).
+  const arrived = actorStateRestoreMeta({ hp: 30, hpMax: 30, conditions: conditionsOf(blessPill) }, value);
+  assert.deepEqual([arrived.hp, arrived.hpMax], [30, 35]);
+  assert.deepEqual(arrived.conditions.instances.map((pill) => pill.id), ["pill-bless", "carried-aid"]);
+  // Scene A, where it was cast: the pill is there already, nothing changes and nothing doubles.
+  assert.equal(actorStateRestoreMeta({ hp: 35, hpMax: 35, conditions: conditionsOf(aidPill()) }, value), null);
+  // Removed elsewhere (by hand or by the long rest): it goes here too, and the maximum goes back to 30.
+  const none = { ...actorStateFromMeta({}), updatedAt: 10 };
+  const gone = actorStateRestoreMeta({ hp: 33, hpMax: 35, conditions: conditionsOf(aidPill(), blessPill) }, none);
+  assert.deepEqual([gone.hp, gone.hpMax, gone.conditions.instances.map((pill) => pill.id)], [30, 30, ["pill-bless"]]);
+  // A token in a form (S4-D3): left alone.
+  const form = { id: "form", condition: "Forma Selvatica", active: true, mechanics: { transformation: { kind: "wild-shape", form: { name: "Orso" }, formHp: 20, stash: { hp: 30, hpMax: 30 } } } };
+  assert.equal(actorStateRestoreMeta({ hp: 20, hpMax: 20, conditions: conditionsOf(form) }, value), null);
+  // A state written before S4 has no list: the pills are left alone.
+  assert.equal(actorStateRestoreMeta({ hp: 35, hpMax: 35, conditions: conditionsOf(aidPill()) },
+    { resources: {}, tempHp: 0, deathSaves: { successes: 0, failures: 0 }, updatedAt: 3 }), null);
+});
+
+test("S4: Aiuto lanciato in una scena arriva nell'altra; tolto (riposo lungo), se ne va anche lì; uno scatto di round non scrive", async () => {
+  const first = scene([token("token-a", { hp: 35, hpMax: 35, conditions: conditionsOf(aidPill()) })]);
+  const one = service(first, { now: () => 5000 });
+  await one.archive.restore(["token-a"], { sceneEpoch: 1 });
+  assert.deepEqual((await one.stored()).value.maxHpPills.map((pill) => pill.id), ["carried-aid"]);
+
+  const second = scene([token("token-b", { hp: 30, hpMax: 30 })]);
+  const two = service(second, { archiveStore: one.store, now: () => 6000 });
+  await two.archive.restore(["token-b"], { sceneEpoch: 1 });
+  const arrived = second.get()[0].metadata[META];
+  assert.deepEqual([arrived.hp, arrived.hpMax, arrived.conditions.instances.map((pill) => pill.id)], [30, 35, ["carried-aid"]]);
+
+  // A tick of the round on scene A that does not touch Aid: no write (the signature in memory).
+  await one.change((items) => { items[0].metadata[META].conditions.instances.push({ ...blessPill, expiry: { mode: "rounds", remaining: 9 } }); });
+  const dirtyAfterBless = one.counters.dirty;
+  await one.change((items) => { items[0].metadata[META].conditions.instances[1].expiry.remaining = 8; });
+  assert.equal(one.counters.dirty, dirtyAfterBless, "the same Aid: nothing written");
+
+  // The long rest ends Aid in scene A: at the opening of scene B it goes, and the maximum goes back to 30.
+  await one.change((items) => { items[0].metadata[META].conditions.instances = items[0].metadata[META].conditions.instances.slice(1); items[0].metadata[META].hpMax = 30; items[0].metadata[META].hp = 30; });
+  assert.deepEqual((await one.stored()).value.maxHpPills, []);
+  two.nextScene();
+  await two.archive.restore(["token-b"], { sceneEpoch: 2 });
+  const after = second.get()[0].metadata[META];
+  assert.deepEqual([after.hp, after.hpMax, after.conditions.instances.length], [30, 30, 0]);
 });

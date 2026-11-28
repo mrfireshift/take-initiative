@@ -6,16 +6,19 @@
 // - deathSaves: the death save tally (meta.deathSaves);
 // - attitude: the character's faction, only PG («pc») or ally (lot S1 of docs/STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md).
 //   A token that turns neutral or an enemy in a scene keeps that change in the scene; the archive keeps PG or ally, and
-//   gives it only to a token that appears in a scene or gets linked (restore option `appeared`).
+//   gives it only to a token that appears in a scene or gets linked (restore option `appeared`);
+// - maxHpPills: the character's Aid and Heroes' Feast pills (lot S4), a closed list, copied without anything of the scene
+//   they come from. A state written before S4 has no such list: its pills are left alone until it gets one.
 // The features switched on (classFeatureState.instances), the pills, concentration and the active spells stay with the
 // scene's token. Pure: reading and writing the archive and the tokens is actorStateArchive.js.
 import { CLASS_FEATURE_STATE_FIELD, CLASS_FEATURE_STATE_VERSION, normalizeClassFeatureState } from "./classFeatureCore.js";
 import { DEATH_SAVES_FIELD, readDeathSaves } from "./deathSaveCore.js";
-import { transformationNormalHp } from "./transformationHpCore.js";
+import { transformationHpPill, transformationNormalHp } from "./transformationHpCore.js";
+import { maxHpBaseValues, maxHpEffectiveValues, maxHpModifierOf } from "./maxHpModifierCore.js";
 
 export const ACTOR_STATE_ARCHIVE_SECTION = "state";
 // The fields of the token's plugin metadata whose change may change the state.
-export const ACTOR_STATE_META_FIELDS = Object.freeze([CLASS_FEATURE_STATE_FIELD, "tempHp", DEATH_SAVES_FIELD, "attitude"]);
+export const ACTOR_STATE_META_FIELDS = Object.freeze([CLASS_FEATURE_STATE_FIELD, "tempHp", DEATH_SAVES_FIELD, "attitude", "conditions"]);
 // Lot S1: the factions the archive remembers for a character.
 const REMEMBERED_ATTITUDES = new Set(["pc", "ally"]);
 
@@ -31,6 +34,46 @@ function plainObject(value) {
 function nonNegativeInteger(value) {
   const number = Math.floor(Number(value));
   return Number.isFinite(number) && number > 0 ? number : 0;
+}
+
+// Lot S4 (docs/STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md): the pills that follow the character, by the effect they count as
+// (their maxHp stack): Aid and Heroes' Feast. The copy keeps what the pill does and says, and drops what ties it to the
+// scene it comes from (who cast it, the spell it ends on removal, its rounds).
+export const CARRIED_MAX_HP_STACKS = Object.freeze(["aid", "heroes-feast"]);
+const CARRIED_PILL_FIELDS = Object.freeze(["condition", "type", "spellId", "effectId", "effectKind", "summaryParts",
+  "displayLabel", "effectDetail", "theme", "magical", "mechanics", "sourceName"]);
+
+function conditionInstancesOf(meta) {
+  const value = meta?.conditions;
+  return Array.isArray(value) ? value : Array.isArray(value?.instances) ? value.instances : [];
+}
+
+export function carriedPillKey(instance) {
+  const modifier = maxHpModifierOf(instance);
+  return modifier && CARRIED_MAX_HP_STACKS.includes(modifier.stack) ? modifier.stack : "";
+}
+
+export function carriedPillCopy(instance) {
+  const key = carriedPillKey(instance);
+  if (!key) return null;
+  const copy = {};
+  for (const field of CARRIED_PILL_FIELDS) {
+    if (instance[field] !== undefined) copy[field] = JSON.parse(JSON.stringify(instance[field]));
+  }
+  return { ...copy, id: `carried-${key}`, active: true, expiry: { mode: "manual" }, manualRemoval: true };
+}
+
+// One per effect, the strongest (decision M2 of CAP-MAXHP), by effect.
+function carriedPillsOf(instances) {
+  const byKey = new Map();
+  for (const instance of Array.isArray(instances) ? instances : []) {
+    const copy = carriedPillCopy(instance);
+    if (!copy) continue;
+    const key = carriedPillKey(copy);
+    const current = byKey.get(key);
+    if (!current || Math.abs(maxHpModifierOf(copy).amount) > Math.abs(maxHpModifierOf(current).amount)) byKey.set(key, copy);
+  }
+  return [...byKey.keys()].sort().map((key) => byKey.get(key));
 }
 
 function sortedResources(resources) {
@@ -55,6 +98,7 @@ export function actorStateFromMeta(meta = {}) {
     tempHp: nonNegativeInteger(source.tempHp),
     deathSaves: tally(source[DEATH_SAVES_FIELD]),
     ...(attitude ? { attitude } : {}),
+    maxHpPills: carriedPillsOf(conditionInstancesOf(source)),
   };
 }
 
@@ -66,7 +110,10 @@ export function normalizeActorStateValue(value) {
     tempHp: value.tempHp,
     [DEATH_SAVES_FIELD]: value.deathSaves,
     attitude: value.attitude,
+    conditions: Array.isArray(value.maxHpPills) ? value.maxHpPills : [],
   });
+  // Lot S4: a state written before has no list, which is not «no pills».
+  if (!Array.isArray(value.maxHpPills)) delete state.maxHpPills;
   return { ...state, updatedAt: nonNegativeInteger(value.updatedAt) };
 }
 
@@ -75,8 +122,8 @@ export function sameActorState(left, right) {
   const a = normalizeActorStateValue(left);
   const b = normalizeActorStateValue(right);
   if (!a || !b) return a === b;
-  return JSON.stringify([a.resources, a.tempHp, a.deathSaves, a.attitude || ""])
-    === JSON.stringify([b.resources, b.tempHp, b.deathSaves, b.attitude || ""]);
+  return JSON.stringify([a.resources, a.tempHp, a.deathSaves, a.attitude || "", a.maxHpPills ?? null])
+    === JSON.stringify([b.resources, b.tempHp, b.deathSaves, b.attitude || "", b.maxHpPills ?? null]);
 }
 
 /**
@@ -133,13 +180,44 @@ export function actorStateRestoreMeta(meta = {}, value = null, { appeared = fals
     changed = true;
   }
 
+  // Lot S4: Aid and Heroes' Feast. A pill the token lacks comes as a detached copy, one the archive no longer holds goes,
+  // one it has stays as it is; a token in a form is left alone while the form lasts (decision S4-D3). The maximum and
+  // the hit points move with them, by decision M0 of CAP-MAXHP: from the token's base (its maximum without its pills
+  // before) to the maximum with its pills after; the hit points do not go up again (decision S4-D2).
+  if (Array.isArray(target.maxHpPills) && !transformationHpPill(source.conditions)) {
+    const instances = conditionInstancesOf(source);
+    const wanted = new Map(target.maxHpPills.map((pill) => [carriedPillKey(pill), pill]));
+    const present = new Set(instances.map(carriedPillKey).filter(Boolean));
+    const kept = instances.filter((instance) => {
+      const key = carriedPillKey(instance);
+      return !key || wanted.has(key);
+    });
+    const added = [...wanted].filter(([key]) => key && !present.has(key)).map(([, pill]) => JSON.parse(JSON.stringify(pill)));
+    if (kept.length !== instances.length || added.length) {
+      const nextInstances = [...kept, ...added];
+      const nextConditions = Array.isArray(source.conditions)
+        ? nextInstances
+        : { version: 2, ...(plainObject(source.conditions) ? source.conditions : {}), instances: nextInstances };
+      next.conditions = nextConditions;
+      const hp = Number(source.hp);
+      const hpMax = Number(source.hpMax);
+      if (Number.isFinite(hp) && Number.isFinite(hpMax) && hpMax > 0) {
+        const base = maxHpBaseValues({ hp, hpMax }, source);
+        const effective = maxHpEffectiveValues(base, { conditions: nextConditions });
+        next.hp = effective.hp;
+        next.hpMax = effective.hpMax;
+      }
+      changed = true;
+    }
+  }
+
   return changed ? next : null;
 }
 
 // What the restore compares before writing a token: the fields it may change, as they were when it was planned.
 export function actorStateFieldsSnapshot(meta = {}) {
   const source = plainObject(meta) ? meta : {};
-  return JSON.stringify([...ACTOR_STATE_META_FIELDS, "tempHpSource", "hp"].map((field) => (
+  return JSON.stringify([...ACTOR_STATE_META_FIELDS, "tempHpSource", "hp", "hpMax"].map((field) => (
     Object.hasOwn(source, field) ? [field, source[field]] : [field]
   )));
 }

@@ -256,3 +256,101 @@ di fazione su un altro token dello stesso personaggio resta della scena.
 di prima senza fazione; con lo store dei PF vero, chi passa `appeared`).
 
 **Non provato:** dentro Owlbear. Le prove sono nella sezione D5 di `PROVE_IN_STANZA.md`.
+
+## S4: la patch prevista
+
+Scritta prima del codice. L'utente ha dato il via il 28/11, con S4-D1–D4 come proposte: tocca le pill e i PF massimi dei token.
+
+### Come funzionano oggi Aiuto e Banchetto
+
+- Sono pill con `mechanics.maxHp`: Aiuto (`spellId` «aid», +5 e altri 5 per ogni slot sopra il 2°) e Banchetto degli
+  eroi (`stack` «heroes-feast», 2d10). Il Banchetto dà anche l'immunità al veleno e a Spaventato e il vantaggio ai TS di
+  Saggezza. Si chiudono a mano (M8) o con il riposo lungo (Aiuto, M11).
+- **La memoria dei PF (M0)** tiene il personaggio senza questi bonus. Ogni token li riprende dalle **sue** pill: in
+  un'altra scena, senza la pill, il PG ha il massimo base.
+- La pill di Aiuto sul bersaglio punta all'incantesimo di chi l'ha lanciato e, se tolta, chiude anche quello
+  (`endsParentOnRemoval`).
+
+### La patch
+
+1. **Cosa ricorda l'archivio.** Lo stato del personaggio prende anche l'elenco delle sue pill di Aiuto e Banchetto, da
+   un **elenco chiuso** (solo questi due): nome, incantesimo, meccanica (`maxHp` e le difese del Banchetto), scritte.
+   Senza chi l'ha lanciata, senza legame con l'incantesimo, senza round.
+2. **All'apertura della scena** (S4-D1), dopo i PF, come gli slot: il token prende le pill dell'archivio.
+   - Una pill che il token non ha arriva come **copia staccata**: toglierla in quella scena non chiude l'incantesimo di
+     chi l'ha lanciata.
+   - Una pill che il token ha ma l'archivio no (tolta in un'altra scena, o chiusa dal riposo) se ne va.
+   - Una pill che il token ha già, per esempio quella vera nella scena del lancio, resta com'è.
+3. **PF massimi e PF attuali nella stessa scrittura**, con la regola M0: dalla base del token (massimo senza le sue
+   pill di prima) al massimo con le pill di dopo. I PF attuali **non salgono** di nuovo (S4-D2): come nell'esempio di
+   M0, il PG arriva a 30/35, non a 35/35.
+4. **Durante la scena:** mettere o togliere Aiuto o Banchetto sul token principale aggiorna l'archivio. Il riposo
+   lungo che chiude Aiuto in una scena lo chiude anche nelle altre, alla loro apertura (S4-D4).
+5. **Un token in una forma** (Forma Selvatica, Metamorfosi) non riceve né perde queste pill finché la forma dura: i suoi
+   PF sono quelli della forma (S4-D3).
+
+### Le prestazioni
+
+L'ascolto dello stato guarda già i cambi dei token ripristinati. Con le pill deve guardare anche `conditions`, che
+cambia a ogni scatto di round per le pill a durata. Per non aprire una transazione IndexedDB a ogni scatto, l'ascolto
+tiene in memoria la firma dell'ultimo stato scritto per ogni personaggio e scrive solo se cambia: uno scatto di round
+che non tocca Aiuto e Banchetto non costa niente.
+
+### Le modifiche
+
+| File | Cosa |
+| --- | --- |
+| `src/actorStateArchiveCore.js` | l'elenco chiuso, la copia staccata delle due pill, il loro posto nello stato e nel confronto; `actorStateRestoreMeta` aggiunge e toglie le pill e riscrive PF e massimo con `maxHpBaseValues` e `maxHpEffectiveValues` |
+| `src/actorStateArchive.js` | l'ascolto anche di `conditions`, con la firma in memoria |
+
+`actorVitalsStore.js`, la memoria dei PF e il coordinatore degli effetti non si toccano.
+
+### Rischi
+
+| Rischio | Come lo tengo |
+| --- | --- |
+| PF massimi sbagliati | PF e massimo si scrivono insieme alle pill, con le funzioni di M0 già provate; i test coprono arrivo, partenza e la pill già presente |
+| Il bonus contato due volte (pill vera e copia nella stessa scena) | una pill si confronta per incantesimo (`stack`): se il token ha già Aiuto non arriva la copia; e M2 conta comunque un solo Aiuto |
+| La scrittura passa fuori dal coordinatore degli effetti: un comando in volo sullo stesso token fallisce (`stale-effects-plan`) | succede solo all'apertura della scena e a un token che compare, quando di solito non ci sono comandi; il comando si ripete |
+| Niente voce nella Cronologia, quindi niente Annulla per il ripristino | come gli slot; la pill si toglie a mano |
+| La memoria dei PF che si muove | non cambia: la base resta quella, e lanciare o togliere un bonus non scrive la memoria (M0) |
+| Una forma | escluso (S4-D3) |
+| Due computer | vale il server (E4), come per tutto lo stato |
+
+Con l'archivio spento non cambia niente.
+
+### Decisioni
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| S4-D1 | Aiuto e Banchetto arrivano da soli all'apertura della scena, come gli slot (e non con un pulsante a richiesta) | **sì**: niente da ricordare al tavolo; il pulsante con Annulla è più sicuro ma chiede un clic per PG e per scena |
+| S4-D2 | Nella scena dopo, i PF attuali non salgono di nuovo: sale il massimo, come in M0 (30/35) | **sì** |
+| S4-D3 | Un token in una forma non riceve né perde Aiuto e Banchetto finché la forma dura | **sì** |
+| S4-D4 | Tolte in una scena (a mano o dal riposo), se ne vanno anche dalle altre alla loro apertura | **sì**: come gli slot |
+
+### Test previsti
+
+- la copia staccata: niente chi l'ha lanciata, niente legame, niente chiusura dell'incantesimo;
+- arrivo in un'altra scena: 30/30 diventa 30/35, con la pill; il Banchetto con le sue difese;
+- partenza: la pill tolta altrove se ne va e il massimo torna 30;
+- la pill già presente resta e non si raddoppia; un token in una forma non cambia;
+- il riposo lungo che chiude Aiuto in una scena lo chiude anche nell'altra;
+- uno scatto di round che non tocca le due pill non scrive l'archivio.
+
+## Esito di S4 (28 novembre 2026)
+
+Fatto come previsto sopra.
+
+- `src/actorStateArchiveCore.js`: l'elenco chiuso (`CARRIED_MAX_HP_STACKS`: «aid», «heroes-feast»), la copia staccata
+  (`carriedPillCopy`, id `carried-<effetto>`, senza chi l'ha lanciata, senza legame con l'incantesimo, senza round), la
+  lista `maxHpPills` nello stato e nel confronto. `actorStateRestoreMeta` aggiunge e toglie le pill e riscrive PF e
+  massimo con `maxHpBaseValues` e `maxHpEffectiveValues` (M0); un token in una forma resta com'è. Uno stato scritto prima
+  di S4 non ha la lista e non tocca le pill; la prende dal token principale all'apertura della scena.
+- `src/actorStateArchive.js`: l'ascolto guarda anche `conditions`, con la firma dell'ultimo stato scritto in memoria
+  per ogni personaggio: uno scatto di round che non tocca Aiuto e Banchetto non apre transazioni.
+
+**Test:** tre in `test/actorStateArchive.test.js` (la copia e l'elenco chiuso; arrivo a 30/35, partenza, pill già
+presente, forma, stato di prima; due scene con il riposo lungo e lo scatto di round che non scrive).
+
+**Non provato:** dentro Owlbear (il lancio vero dalla console, il riposo vero, i chip delle pill). Le prove sono
+nella sezione D5 di `PROVE_IN_STANZA.md`.
