@@ -454,6 +454,30 @@ OBR.onReady(async () => {
           void relinkActorTokens();
         }, 300);
       }, { domains: ["hp-memory-autofill", "tracker"] });
+      // Lot V0 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md, room test of 28/11: what each character token dropped in the
+      // open scene brings with it (an asset without the plugin's data is no plugin token until it enters initiative).
+      const unsubscribeDroppedTokens = subscribeSceneItemChanges((event) => {
+        if (!actorArchiveEnabled()) return;
+        const dropped = (Array.isArray(event?.changedRecords) ? event.changedRecords : [])
+          .filter((record) => !record?.before && record?.after?.item?.layer === "CHARACTER" && !record.after.item.attachedTo)
+          .map((record) => {
+            const item = record.after.item;
+            const meta = item.metadata?.[`${ID}/meta`];
+            const id = actorProfileIdFromItem(item);
+            return {
+              nome: item.name,
+              datiDelPlugin: !!meta,
+              identita: id ? `…${String(id).slice(-8)}` : "",
+              fazione: String(meta?.attitude || ""),
+              inIniziativa: meta?.inInitiative === true,
+              pf: meta ? `${meta.hp}/${meta.hpMax}` : "",
+              scheda: !!meta?.initiativeCard,
+              riaggancio: !id && isLegacyActorMigrationEligible(item),
+            };
+          });
+        if (dropped.length) console.info("[actor-archive] token trascinati", dropped);
+      });
+      window.addEventListener("pagehide", () => unsubscribeDroppedTokens(), { once: true });
       const unsubscribeRelinkEpoch = subscribeSceneEpoch(({ phase }) => {
         if (phase === "unload") relinkTried.clear();
         if (phase === "ready") void relinkActorTokens();
