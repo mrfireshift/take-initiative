@@ -626,6 +626,16 @@ export function createActorVitalsStore({
       const livePrimaryByActor = primaryItemsByActor(liveItems);
       const changedCanonicalByActor = new Map();
       const safeRestoreById = new Map();
+      // Room test of 29/11 (tokens dropped in a new scene, right only after F5): the planned restores left because the
+      // token changed meanwhile, in the background's console.
+      const skippedRestores = [];
+      const skippedRow = (item, update, step) => {
+        const meta = item?.metadata?.[`${ID}/meta`] || {};
+        return { nome: item?.name || itemId(item), passo: step, pianificati: update.absent ? "assenti" : `${update.hp}/${update.hpMax}`,
+          primaSulToken: JSON.stringify(update.expectedFields), oraSulToken: `${meta.hp}/${meta.hpMax}`,
+          salvatiComeNuovi: itemId(livePrimaryByActor.get(update.actorProfileId)) === itemId(item) && !!validCanonicalHP(item)
+            && !(appeared && attempt === 0) };
+      };
       for (const [id, update] of restoreById) {
         const liveItem = liveItems.find((item) => itemId(item) === id);
         const liveHP = validCanonicalHP(liveItem);
@@ -633,6 +643,7 @@ export function createActorVitalsStore({
           safeRestoreById.set(id, update);
           continue;
         }
+        if (liveItem) skippedRestores.push(skippedRow(liveItem, update, "rilettura"));
         if (liveItem
           && itemId(livePrimaryByActor.get(update.actorProfileId)) === id
           && liveHP) {
@@ -656,6 +667,7 @@ export function createActorVitalsStore({
             if (!update || !allowedIds.has(item.id)) continue;
             const current = validCanonicalHP(item);
             if (!sameCanonicalHPFields(item, update.expectedFields)) {
+              skippedRestores.push(skippedRow(item, update, "scrittura"));
               if (itemId(livePrimaryByActor.get(update.actorProfileId)) === itemId(item)
                 && current) {
                 changedCanonicalByActor.set(update.actorProfileId, current);
@@ -675,6 +687,7 @@ export function createActorVitalsStore({
           }
         });
       }
+      if (skippedRestores.length) logger?.info?.("[actorVitals] ripristino saltato: il token è cambiato", skippedRestores);
       if (transformationRestores.length && typeof endTransformations === "function" && isSceneEpochCurrent(sceneEpoch)) {
         await endTransformations(transformationRestores, { sceneEpoch }).catch((error) => {
           logger?.warn?.("[actorVitals] transformation restore:", error?.message || error);
