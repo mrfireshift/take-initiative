@@ -138,8 +138,9 @@ export async function importActorArchiveRoomFile({ store, roomId, text, notifyDi
     else (withCard.has(write.id) ? actors : hpOnly).add(write.id);
   }
   // Lot A6 bis: «imported» also tells the GM's background to relink the open scene's tokens (decision H1); the
-  // background synchronizes at once on it, as on «sync-now».
-  if (actors.size || hpOnly.size || cards.size) notifyDirty("imported");
+  // background synchronizes at once on it, as on «sync-now». After every import that read the file, also one that took
+  // nothing: the scene may hold tokens not linked yet whose characters the archive already has (room test, 28/11).
+  notifyDirty("imported");
   return {
     ok: true,
     actors: actors.size,

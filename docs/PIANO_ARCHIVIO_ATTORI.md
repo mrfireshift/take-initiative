@@ -1090,5 +1090,13 @@ da importare. 7 sezioni più vecchie di quelle di questa stanza lasciate stare»
   possibile (`updatedAt` 1). Un cambio vero durante la scena ha la data di adesso, come prima. Test in
   `test/actorStateArchive.test.js`, che senza la correzione fallisce. Suite verde, 6.695 test.
 
+Seconda prova, in una stanza nuova («Prova 4», con d32e6a67): Anyanca, già agganciata dall'asset, ha preso i PF più
+recenti del personaggio; Karmakar no, perché il suo asset non porta l'identità e l'import, con «Niente di nuovo da
+importare», non chiedeva il riaggancio. Al ricaricamento si è agganciato e ha preso i PF giusti. Corretto: il pannello
+chiede il riaggancio della scena aperta dopo **ogni** import riuscito, anche quando non c'è niente da prendere.
+
+I PF che si vedono in una stanza nuova sono quelli più recenti del personaggio anche se vengono da un'altra stanza: è
+la vecchia copia locale dei PF (P7), comune a tutte le stanze del browser, che si toglie in A7.
+
 Nella stanza della prova lo stato di Karmakar e Anyanca resta quello entrato prima della correzione. Per rifare la
 prova 1 serve un'altra stanza nuova, senza cambiare i PF a mano prima dell'import.

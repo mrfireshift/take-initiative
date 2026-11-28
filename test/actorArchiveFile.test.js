@@ -193,7 +193,7 @@ test("A6 importa in un'altra stanza: le sezioni vanno in coda, salgono al server
   // The same file again: nothing new. After a newer hit here, the file's older hit points are left alone.
   const again = await importActorArchiveRoomFile({ store: laptop, roomId: ROOM_B, text: file.json, notifyDirty: (type) => dirty.push(type) });
   assert.equal(actorArchiveImportText(again), "Niente di nuovo da importare.");
-  assert.equal(dirty.length, 1);
+  assert.deepEqual(dirty, ["imported", "imported"], "also an import that took nothing relinks the open scene");
   await laptop.writeSection(ROOM_B, "actor", "actor-brina", "vitals", vitals(3, 27, 500));
   const older = await importActorArchiveRoomFile({ store: laptop, roomId: ROOM_B, text: file.json, notifyDirty: () => {} });
   assert.equal(older.older, 1);
