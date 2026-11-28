@@ -2505,7 +2505,8 @@ Object.assign(movementReadoutLine.style, {
 // are one step smaller than before, never below 10px.
 const movementReadoutValue = document.createElement("strong");
 Object.assign(movementReadoutValue.style, {
-  flex: "1 1 auto",
+  // It gives way first (28/11): the mode beside it keeps its word, the metres on the right never shrink.
+  flex: "0 1 auto",
   minWidth: "0",
   overflow: "hidden",
   fontSize: "12px",
@@ -2624,12 +2625,12 @@ movementCompactLimitControl.appendChild(movementCompactLimitCheckbox);
 // The mode and its speed beside the name. A tile with the menu when the GM can choose among several modes, plain text
 // otherwise (syncMovementModeSelect); the base speed and the conditions are in the tooltip.
 const movementModeChip = document.createElement("span");
-// It takes the row's width beside the lock and the reset, at their height (layout X).
+// Beside the name on the first row (28/11): as wide as its word, 22px tall as a menu.
 Object.assign(movementModeChip.style, {
   position: "relative",
-  flex: "1 1 auto",
+  flex: "0 0 auto",
   minWidth: "0",
-  height: "26px",
+  height: "22px",
   display: "inline-flex",
   alignItems: "center",
   boxSizing: "border-box",
@@ -2702,9 +2703,9 @@ movementLimitCheckbox.addEventListener("blur", () => {
   movementLimitControl.style.outline = "";
 });
 
-// Layout X of the movement panel (18/11): the name and the metres on the first row; the mode (the whole row's width),
-// the lock and the reset on the second; Scatto and Bonus on the third; the bar last. Every control is 26px tall.
-// For the players the mode is plain text, at the left edge like the bar under it.
+// Layout X of the movement panel (18/11), one row shorter since 28/11: the name, the mode and the metres on the first
+// row; Scatto, Bonus, the lock and the reset on the second (the GM's); the bar last. The second row's controls are 26px
+// tall, the mode's menu 22px. For the players the mode is plain text beside the name, and the second row is not there.
 const movementReadoutHead = document.createElement("div");
 Object.assign(movementReadoutHead.style, {
   display: "flex",
@@ -2714,14 +2715,10 @@ Object.assign(movementReadoutHead.style, {
   // The squares after the metres ("· 3/10") at the panel's 10px; the name and the metres set their own.
   fontSize: "10px",
 });
-movementReadoutHead.append(movementReadoutValue, movementReadoutMeta);
-movementReadoutLine.append(
-  movementModeChip,
-  movementCompactLimitControl,
-  movementLimitControl,
-);
-// The third row: the allowance (Scatto, Bonus). Always open for the GM, with no click to show it; the players never see
-// it (syncMovementControlsAccess).
+movementReadoutHead.append(movementReadoutValue, movementModeChip, movementReadoutMeta);
+movementReadoutLine.append(movementCompactLimitControl);
+// The second row: the allowance (Scatto, Bonus), the lock and the reset. Always open for the GM, with no click to show
+// it; the players never see it (syncMovementControlsAccess).
 const movementDetails = document.createElement("div");
 Object.assign(movementDetails.style, {
   display: "none",
@@ -2748,7 +2745,7 @@ for (const stepper of [movementDashStepper, movementBonusStepper]) {
   stepper.value.style.fontSize = "10px";
   stepper.wrap.style.borderRadius = "8px";
 }
-// It also moves the token back to where the turn started: the same ↺ as Reset round, beside the lock on the mode's row.
+// It also moves the token back to where the turn started: the same ↺ as Reset round, beside the lock after Bonus.
 const movementResetButton = document.createElement("button");
 movementResetButton.type = "button";
 movementResetButton.textContent = "↺";
@@ -2774,8 +2771,7 @@ Object.assign(movementResetButton.style, {
   lineHeight: "1",
   cursor: "pointer",
 });
-movementReadoutLine.append(movementResetButton);
-movementDetails.append(movementDashStepper.wrap, movementBonusStepper.wrap);
+movementDetails.append(movementDashStepper.wrap, movementBonusStepper.wrap, movementLimitControl, movementResetButton);
 movementReadout.append(movementReadoutHead, movementReadoutLine, movementDetails, movementReadoutTrack);
 topRow.appendChild(movementReadout);
 
@@ -2820,6 +2816,13 @@ function movementModeRestingBorder() {
 function setMovementModeMenuOpen(open, focusOption = false) {
   movementModeMenuOpen = open === true && movementModeMenu.childElementCount > 0;
   movementModeMenu.style.display = movementModeMenuOpen ? "block" : "none";
+  // In the middle of the first row (28/11): it opens towards the side of the panel with room for it.
+  if (movementModeMenuOpen) {
+    const chip = movementModeChip.getBoundingClientRect();
+    const panel = movementReadout.getBoundingClientRect();
+    const toRight = chip.left + movementModeMenu.offsetWidth <= panel.right;
+    Object.assign(movementModeMenu.style, toRight ? { left: "0", right: "auto" } : { left: "auto", right: "0" });
+  }
   movementModeTrigger.setAttribute("aria-expanded", movementModeMenuOpen ? "true" : "false");
   if (movementSpeedCell) {
     movementSpeedCell.style.borderColor = movementModeMenuOpen
@@ -2885,10 +2888,10 @@ function syncMovementModeSelect(snapshot) {
     Object.assign(movementSpeedCell.style, {
       cursor: selectable ? "pointer" : "default",
       padding: selectable ? "0 18px 0 6px" : "0",
-      // As plain text (the players, or a single mode) it has no frame: its first letter lines up with the bar's start.
+      // As plain text (the players, or a single mode) it has no frame.
       borderWidth: selectable ? "1px" : "0",
-      // A control's height only with the menu; as text the row is as tall as the lock and the reset beside it, if any.
-      height: selectable ? "26px" : "auto",
+      // A control's height only with the menu; as text it is a word beside the name.
+      height: selectable ? "22px" : "auto",
       background: selectable ? "rgba(255,255,255,.05)" : "transparent",
       borderColor: selectable && focused ? "rgba(96,165,250,.75)" : movementModeRestingBorder(),
     });
@@ -2973,10 +2976,11 @@ subscribeSpeedCheckState((snapshot) => {
       ? " (base " + movementNumber(snapshot.modeBaseSpeedMeters) + " m)"
       : "")
     + (snapshot.conditionSummary ? "; " + snapshot.conditionSummary : "");
-  movementReadoutLine.title = movementSummaryTitle;
+  movementReadoutHead.title = movementSummaryTitle;
   movementReadoutTrack.title = movementSummaryTitle;
 
-  movementModeLabel.textContent = snapshot.activeModeLabel + " " + movementNumber(snapshot.speedMeters) + " m";
+  // The mode's word alone: its speed is the "/ 9 m" beside it, and the menu and the tooltip have it (28/11).
+  movementModeLabel.textContent = snapshot.activeModeLabel;
 
   movementDashStepper.value.textContent = "Scatto ×" + snapshot.dashCount;
   movementBonusStepper.value.textContent = "Bonus " + movementNumber(snapshot.bonusMeters) + " m";
@@ -4186,6 +4190,7 @@ function applyTrackerLayout() {
     movementCompactLimitControl.style.display = IS_GM ? "inline-flex" : "none";
     movementReadoutMeta.textContent = movementReadoutSummary(latestMovementSnapshot, true);
     movementReadoutLine.style.justifyContent = "center";
+    movementReadoutLine.style.display = "flex";
     Object.assign(movementReadoutMeta.style, {
       flex: "1 1 auto",
       minWidth: "0",
@@ -4277,6 +4282,8 @@ function applyTrackerLayout() {
     syncMovementControlsAccess();
     renderMovementReadoutMeta(latestMovementSnapshot);
     movementReadoutLine.style.justifyContent = "space-between";
+    // Only the compact layout's limit lives on it: in the expanded one the row is not drawn (28/11).
+    movementReadoutLine.style.display = "none";
     Object.assign(movementReadoutMeta.style, {
       flex: "0 0 auto",
       minWidth: "",

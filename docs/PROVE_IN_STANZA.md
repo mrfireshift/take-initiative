@@ -101,7 +101,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B72. Reazioni al danno, Indomitable, trucchetti dei druidi | 4 |
 | B73. Intralciare liberato a mano, concentrazione e prese del Vine Blight | 5 |
 | B74. CD, attacco degli incantesimi e tiri salvezza automatici | 4 |
-| **C. Tracker e UX** | **45** |
+| **C. Tracker e UX** | **48** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
 | C3. Riposo del gruppo (U6′) | 3 |
@@ -112,6 +112,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C8. Interfaccia del tracker (studio contro Baldur's Gate 3) | 7 |
 | C9. Animazioni | 8 |
 | C10. Compilazione lasciata con un clic fuori | 3 |
+| C11. Modalità di movimento sulla riga del nome | 3 |
 | **D. Avvisi, registro e gioco online** | **50** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
@@ -131,7 +132,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **777** |
+| **Totale** | **780** |
 
 ## A. Incantesimi
 
@@ -1451,6 +1452,14 @@ Fonte: correzione del 21/11 del tracker fermo («cambio fazione, tolgo qualcuno 
 - [ ] **Il clic fuori:** aggiungi due token in iniziativa dal menu di Owlbear; la compilazione si apre sulla prima creatura. Scrivi un numero e clicca sulla mappa. I bordi tratteggiati spariscono, il numero resta e le card si riordinano.
 - [ ] **I tre casi:** subito dopo, dal menu di una card cambia la fazione, poi togli una creatura dall'iniziativa, poi svuota l'iniziativa con ×. Ogni volta il tracker cambia subito, senza ricaricare, sia nella finestra del GM sia sullo schermo del tavolo. Ripeti in vista compatta e in vista estesa, riaprendo ogni volta la compilazione.
 - [ ] **La compilazione con i tasti:** aggiungi di nuovo dei token. **Invio** e **Tab** passano alla creatura successiva senza chiudere la compilazione; **Esc** e **Ctrl+Invio** la chiudono come prima.
+
+### C11. Modalità di movimento sulla riga del nome
+
+Fonte: richiesta del 28/11 (riquadro Movimento del tracker esteso più basso), test in `test/movementReadoutLayout.test.js`. Le voci sono nuove. Il riquadro ha ora due righe: nome, modalità e metri; poi Scatto, Bonus, lucchetto e ↺.
+
+- [ ] **Vista estesa, GM:** di turno una creatura con due modalità (per esempio un mostro che scala): la prima riga dice nome, «Camminare ▾» e «0 / 9 m · 0/6»; la seconda Scatto, Bonus, lucchetto e ↺. Il menu si apre sotto la modalità senza uscire dal tracker e il cambio di modalità aggiorna i metri.
+- [ ] **Nome lungo:** con un nome lungo il nome si accorcia con i puntini, la modalità e i metri restano interi; il tooltip della riga dice tutto. Prova anche sullo schermo del tavolo, con il tracker ingrandito.
+- [ ] **Giocatori e vista compatta:** sullo schermo dei giocatori il riquadro è una riga sola (nome, modalità come testo, metri) più la barra; in vista compatta la linguetta del movimento è come prima.
 
 ## D. Avvisi, registro e gioco online
 
