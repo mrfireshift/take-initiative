@@ -544,6 +544,11 @@ OBR.onReady(async () => {
         subscribeSceneReady: (listener) => subscribeSceneEpoch(({ phase }) => { if (phase === "ready") listener(); }),
       });
       window.addEventListener("pagehide", () => actorArchiveSync.stop(), { once: true });
+      // Room test of 29/11: the hit points' store, readable from the background's console.
+      globalThis.__tbpActorVitals = {
+        state: () => ({ ...actorVitalsStore.getState(), sceneEpoch: currentSceneEpoch() }),
+        read: () => actorVitalsStore.read(),
+      };
       // Lot A5: the play state of the restored tokens goes to the archive while the scene lasts (archive on only).
       const unmountActorState = mountActorStateArchive();
       window.addEventListener("pagehide", () => unmountActorState(), { once: true });

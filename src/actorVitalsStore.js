@@ -470,7 +470,13 @@ export function createActorVitalsStore({
         .catch((error) => logger?.warn?.("[actorVitals] play state restore:", error?.message || error));
     };
     const run = async () => {
-      if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
+      if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) {
+        if (!baseline) {
+          logger?.info?.("[actorVitals] ripristino fermato", { canWrite: canWrite(), stopped, sceneEpoch,
+            currentEpoch: getSceneEpoch() });
+        }
+        return latestRegistry;
+      }
       const sceneItems = sortItems(items);
       currentItems = sceneItems;
       if (baseline && Number(hydratedEpoch) !== Number(sceneEpoch)) {
@@ -756,15 +762,22 @@ export function createActorVitalsStore({
   // scene opening's road (reconcileSceneItems), which reads each token again and leaves one changed meanwhile; a hit
   // given here after them is newer, and the registry keeps it.
   async function realignActors(actorProfileIds = [], sceneEpoch = getSceneEpoch()) {
-    if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
+    // Room test of 29/11: why a realignment did nothing, in the background's console.
+    const skipped = (reason) => {
+      logger?.info?.("[actorVitals] riallineamento fermato:", reason, { canWrite: canWrite(), stopped, sceneEpoch,
+        currentEpoch: getSceneEpoch() });
+      return latestRegistry;
+    };
+    if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) return skipped("prima di leggere la scena");
     const wanted = new Set([...(actorProfileIds || [])].map(normalizeActorProfileId).filter(Boolean));
     if (!wanted.size) return latestRegistry;
     const items = await itemsApi.getItems();
-    if (stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
+    if (stopped || !isSceneEpochCurrent(sceneEpoch)) return skipped("dopo aver letto la scena");
     const itemIds = new Set(sortItems(items)
       .filter((item) => wanted.has(actorProfileIdFromItem(item)))
       .map((item) => itemId(item)));
     if (!itemIds.size) return latestRegistry;
+    logger?.info?.("[actorVitals] riallineo", { personaggi: wanted.size, token: itemIds.size });
     return reconcileSceneItems(items, sceneEpoch, { itemIds, baseline: false });
   }
 
@@ -970,6 +983,9 @@ export function createActorVitalsStore({
       authority: runtimeAuthority,
       canWrite: canWrite(),
       lastReconciledEpoch,
+      hydratedEpoch,
+      hydratedItems: hydratedItems.size,
+      awaitingRestore: [...awaitingRestore],
       queuedWrites: queuedWriteCount,
     }),
   };
