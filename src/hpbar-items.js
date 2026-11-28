@@ -790,7 +790,7 @@ async function flushQueued(){
     }
 
   } catch (e) {
-    console.warn("[hpbar] flush error:", e?.message || e);
+    console.warn("[hpbar] flush error:", describeHPBarError(e));
     if (isCurrentSceneEpoch(operationEpoch)) {
       for (const [tokenId, pending] of entries) {
         if (pending.epoch !== _sceneEpoch) continue;
@@ -810,6 +810,20 @@ async function flushQueued(){
     if (epoch !== _sceneEpoch || _tokenRevision.get(tokenId) !== revision) continue;
     await syncHPTextNow(tokenId, hp, hpMax);
   }
+}
+
+// An error of the flush as text: Owlbear's come as { error: { name, message } }, and a reconcile that gave up keeps
+// the last refusal in `cause`. Without this the console showed only «{error: {…}}» (found in a room test, 28/11).
+function describeHPBarError(error) {
+  const text = (value) => {
+    if (!value) return "";
+    if (typeof value !== "object") return String(value);
+    const message = value.message || value.error?.message || value.error?.name;
+    if (message) return String(message);
+    try { return JSON.stringify(value); } catch { return String(value); }
+  };
+  const main = text(error);
+  return error?.cause ? `${main} ← ${text(error.cause)}` : main;
 }
 
 /* ========= Entrypoint pubblico ========= */
