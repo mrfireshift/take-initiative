@@ -404,6 +404,23 @@ equipaggiamento di partenza, taglie, stile di vita e oggetti insoliti, i talenti
 e le parti non SRD dei capitoli 7–9 (attività durante il viaggio, interazioni
 sociali, griglia, descrizione dei danni).
 
+La Guida del DM (`dmg2014`) segue la stessa strada: `join-dmg.cjs`,
+`dmg2014-pulizia.cjs` (che tiene anche le righe di soli numeri delle tabelle,
+come "1° 25 50 75 100"), `repair:ocr` con `--tesseract`,
+`dmg2014-correzioni.cjs` e `dmg2014-bozza-indice.cjs`. L'indice copre la
+creazione degli incontri e gli incontri casuali (cap. 3), gli ambienti
+d'avventura senza le trappole (cap. 5), il tempo tra le avventure (cap. 6),
+le regole del tavolo, il combattimento, gli inseguimenti e l'equipaggiamento
+d'assedio (cap. 8) e il laboratorio del DM (cap. 9), in quattro argomenti:
+Strumenti del DM, Avventura, Combattimento e il nuovo **Regole opzionali**.
+Le voci che il compendio SRD ha già (la follia) restano fuori. Delle tabelle,
+quelle a dado si trovano da sole (anche "d12+d8"); le altre sono in
+`dmg2014-tabelle.cjs`, quasi tutte trascritte dalle immagini delle pagine
+perché l'OCR perde righe e legge male i numeri. Una voce `tables` con
+`drop: true` toglie dal testo un gruppo di righe senza metterci una tabella:
+le illustrazioni lette come lettere e la colonna di una tabella che l'OCR
+legge dopo il testo vicino.
+
 La cartella privata contiene `sorgenti/` (file grezzi e database completi),
 `testi/<manuale>/incantesimi.json` e `capacita.json` (scritti dai generatori) e
 `pacchetti/`. Per aggiornare i pacchetti dopo una modifica:
@@ -417,6 +434,8 @@ npm run repair:ocr -- --book=tasha
 npm run generate:private-rules -- --book=tasha
 npm run repair:ocr -- --book=phb2014 --tesseract
 npm run generate:private-rules -- --book=phb2014
+npm run repair:ocr -- --book=dmg2014 --tesseract
+npm run generate:private-rules -- --book=dmg2014
 npm run packs:build
 npm run check:private-texts -- --dist=dist
 ```
