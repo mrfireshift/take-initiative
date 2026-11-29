@@ -40,12 +40,27 @@
     .target-card > :not(.form-label):not(.picker-dropdown):not(.target-select) { grid-column: 1 / -1; }
     /* What the roll has to beat (docs/STUDIO_INFO_RAPIDE_PG.md): under the target, always in sight. */
     .target-card > #pc-attack-target-facts { grid-column: 2 / -1; }
-    /* 30/11: small pills, the look of «✦ Magica»: the target's value (CA 16, TS Des +2, CD 15), the d20 it needs, and in
-       amber the effects on its AC. The closed selector shows only name and hit points: the value is said once. */
-    .target-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 4px 0 0; font-variant-numeric: tabular-nums; }
-    .target-chip { display: inline-flex; align-items: center; min-height: 20px; padding: 0 7px; border: 1px solid var(--line); border-radius: var(--obrt-radius-pill); color: var(--text); font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-semibold); line-height: 1; white-space: nowrap; }
-    .target-chip.need { color: var(--muted); font-weight: var(--obrt-weight-medium); }
-    .target-chip.effect { border-color: rgba(253, 230, 138, .42); background: rgba(161, 98, 7, .22); color: var(--warn-text); font-weight: var(--obrt-weight-medium); }
+    /* The «Statblock» tab (30/11): while it shows, the form keeps only its tabs and the quick reference. */
+    #pc-attack-form[data-statblock="true"] > :not(#pc-attack-picker):not(#pc-attack-statblock) { display: none !important; }
+    #pc-attack-form[data-statblock="true"] #pc-attack-picker > :not(#pc-attack-picker-tabs) { display: none !important; }
+    body:has(#pc-attack-form[data-statblock="true"]) :is(#pc-attack-apply-row, #pc-attack-reaction) { display: none !important; }
+    /* The sheet's «Statblock originale», copied (initiative-card-modal.html). */
+    .statblock-view { color: var(--text); font-size: var(--obrt-type-secondary); line-height: 1.4; text-wrap: pretty; }
+    .statblock-view p { margin: 0; }
+    .statblock-view p + p { margin-top: 4px; }
+    .statblock-view .statblock-text-line { color: rgba(255, 255, 255, .78); }
+    .statblock-view b { color: #fff; font-weight: var(--obrt-weight-bold); }
+    .statblock-view .statblock-text-title { margin: 10px 0 4px; padding-bottom: 2px; border-bottom: 1px solid rgba(147, 197, 253, .28); color: #bfdbfe; font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-bold); }
+    .statblock-view .statblock-text-missing { color: rgba(255, 255, 255, .6); font-style: italic; }
+    /* 30/11: one sentence under the target, «CA 20 (influenzata da Scudo della Fede). Serve 6 o più per colpire.»: the
+       value in the text's colour and bold, what influences it in amber, the d20 in the accent blue. Optically under the
+       selector's text (its 10px padding inside the border), close under it: the card's 8px row gap is taken back to 4px.
+       The closed selector shows only name and hit points: the value is said once. */
+    .target-facts { margin: -4px 0 0; padding-left: 10px; color: var(--muted); font-size: var(--obrt-type-secondary); line-height: 1.35; font-variant-numeric: tabular-nums; text-wrap: pretty; }
+    .target-fact { color: var(--text); font-weight: var(--obrt-weight-bold); white-space: nowrap; }
+    .target-facts-line { display: block; }
+    .target-fact.influence { color: var(--warn-text); font-weight: var(--obrt-weight-medium); white-space: normal; }
+    .target-fact.need { color: #93c5fd; font-weight: var(--obrt-weight-semibold); white-space: normal; }
     .target-select { width: 100%; min-height: var(--obrt-h-control-md); padding: 0 10px; border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: var(--surface); }
     /* The picker: weapon attacks, cantrips and attack spells of the actor, one tab each, then the entry. */
     .picker { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--obrt-space-lg); }
@@ -252,6 +267,7 @@
           <input class="picker-search" id="pc-attack-picker-search" type="search" autocomplete="off" spellcheck="false" aria-label="Cerca nell'elenco" hidden />
           <div class="picker-list" id="pc-attack-picker-list" role="group" aria-label="Incantesimi" hidden></div>
         </section>
+        <section class="statblock-view" id="pc-attack-statblock" aria-label="Statblock" hidden></section>
         <p class="action-facts" id="pc-attack-subtitle"></p>
         <p class="caster-state" id="pc-attack-caster" hidden></p>
         <section class="grapple" id="pc-attack-grapple" aria-label="Presa" hidden></section>

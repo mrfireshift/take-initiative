@@ -305,6 +305,31 @@ selettori. Scelte dell'utente:
 - **Concentrazione.** La riga «Concentrazione» del lanciatore resta dov'era: serve soprattutto ai lanci di
   incantesimi, che non hanno il riquadro dell'attacco.
 
+**Seconda prova dell'utente (30/11).**
+
+- **Etichette, non pill, su due righe.** Sotto il bersaglio:
+  - prima riga «CA 20. Serve 6 o più per colpire.», con la CA in bianco e grassetto e il d20 in azzurro;
+  - seconda riga, in ambra, «(Influenzata da Scudo della Fede, +2)», con più effetti separati da punto e virgola.
+
+  La riga è allineata al testo del selettore (10 px dentro) e sta 4 px sotto.
+- **Gli effetti contano.** Gli effetti sulla CA contano, quando si possono calcolare, nel numero e nel d20
+  (`targetEffectiveArmorClass`):
+  - i bonus fissi, da `mechanics.armorClass.bonus` o dall'etichetta del riepilogo («CA +2», «+5 CA», «+1 CA e TS»);
+  - il minimo di Pelle coriacea, applicato dopo i bonus («minimo 16»);
+  - Armatura magica («CA 13 + Des») dipende dall'armatura indossata: «CA 13 + Des, non contata».
+
+  Il tooltip dice la CA della scheda e quella con gli effetti. Questo cambia la decisione del 29/11 («nominati, non
+  sommati»): ora il numero mostrato è quello effettivo.
+- **Scheda «Statblock».** Nella console di un mostro importato (5eTools o testo incollato: la regola della scheda,
+  `monsterStatblockTextRef`) c'è una quarta scheda, «Statblock» (`pcAttackStatblockCore.js`).
+  - È una copia semplice di «Statblock originale» in fondo alla scheda del mostro: le righe d'intestazione, poi le
+    sezioni con le voci, con gli stessi stili.
+  - Una prima versione con un riquadro di valori in italiano è stata scartata dall'utente: «deve semplicemente mostrare
+    una replica dello statblock della scheda del mostro».
+  - Mentre è aperta, la console nasconde il modulo dell'attacco, «Registra» e la casella della reazione.
+
+  Prove in stanza: B77.
+
 **Fuori da questo lavoro.**
 
 - **Console Boss.** Ha un suo selettore (`boss-actions.js`) e non mostra ancora la CA dei bersagli. Le due console

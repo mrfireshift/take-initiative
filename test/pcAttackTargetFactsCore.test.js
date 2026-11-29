@@ -11,18 +11,19 @@ const token = (meta, name = "Goblin") => ({ id: "t", name, metadata: { [META_KEY
 test("Console: tiro per colpire, CA del bersaglio e il d20 che serve con il bonus noto", () => {
   const target = token({ attitude: "enemy", initiativeCard: { armorClass: 15 } });
   assert.deepEqual(pcAttackTargetFacts({ targetItem: target, rollsToHit: true, attackBonus: 5 }),
-    { main: "CA 15", need: "serve 10+ sul d20", effects: [], title: "Goblin: CA 15. Con +5 al tiro serve 10+ sul d20." });
+    { main: "CA 15", influence: "", need: "Serve 10 o più per colpire", effects: [],
+      title: "Goblin: CA 15 sulla scheda. Con +5 al tiro: serve 10 o più per colpire." });
   const unknown = pcAttackTargetFacts({ targetItem: target, rollsToHit: true, attackBonus: null });
   assert.equal(unknown.main, "CA 15");
   assert.equal(unknown.need, "", "no bonus known: only the AC");
   assert.match(unknown.title, /confronta il totale con la CA/);
-  assert.equal(pcAttackTargetFacts({ targetItem: target, rollsToHit: true, attackBonus: 14 }).need, "colpisce con 2+ sul d20");
-  assert.equal(pcAttackTargetFacts({ targetItem: target, rollsToHit: true, attackBonus: -6 }).need, "colpisce solo con 20");
+  assert.equal(pcAttackTargetFacts({ targetItem: target, rollsToHit: true, attackBonus: 14 }).need, "Colpisce con qualsiasi tiro tranne 1");
+  assert.equal(pcAttackTargetFacts({ targetItem: target, rollsToHit: true, attackBonus: -6 }).need, "Colpisce solo con 20");
   assert.equal(pcAttackTargetFacts({ targetItem: token({ initiativeCard: {} }), rollsToHit: true, attackBonus: 5 }).main, "CA —");
   assert.equal(pcAttackTargetFacts({ targetItem: null, rollsToHit: true }), null);
 });
 
-test("Console: gli effetti sulla CA si nominano accanto, senza sommarli", () => {
+test("Console: «CA 23. Serve 16 o più per colpire.» e «(Influenzata da …, +2)»: gli effetti che si possono contare entrano nella CA e nel d20", () => {
   const meta = { initiativeCard: { armorClass: 18 }, conditions: { instances: [
     { id: "a", condition: "Scudo della Fede", active: true, spellId: "shield-of-faith",
       summaryParts: [{ id: "shield-of-faith-armor-class", label: "CA +2" }], mechanics: { armorClass: { bonus: 2 } } },
@@ -32,12 +33,15 @@ test("Console: gli effetti sulla CA si nominano accanto, senza sommarli", () => 
     { id: "e", condition: "Vincolo di interdizione", active: true, mechanics: { armorClass: { bonus: 1 } } },
   ] } };
   assert.deepEqual(targetArmorClassEffects(meta), [
-    { name: "Scudo della Fede", label: "CA +2" }, { name: "Velocità", label: "CA +2" }, { name: "Vincolo di interdizione", label: "CA +1" },
+    { name: "Scudo della Fede", label: "CA +2", bonus: 2 }, { name: "Velocità", label: "CA +2", bonus: 2 },
+    { name: "Vincolo di interdizione", label: "CA +1", bonus: 1 },
   ]);
   const facts = pcAttackTargetFacts({ targetItem: token(meta, "Dars"), rollsToHit: true, attackBonus: 7 });
-  assert.equal(facts.main, "CA 18", "the sheet's number, nothing added");
+  assert.equal(facts.main, "CA 23", "18 + 2 + 2 + 1");
+  assert.equal(facts.influence, "Influenzata da Scudo della Fede, +2; Velocità, +2; Vincolo di interdizione, +1");
+  assert.equal(facts.need, "Serve 16 o più per colpire");
   assert.deepEqual(facts.effects, ["Scudo della Fede: CA +2", "Velocità: CA +2", "Vincolo di interdizione: CA +1"]);
-  assert.match(facts.title, /non sommati/);
+  assert.match(facts.title, /CA 18 sulla scheda, 23 con gli effetti attivi/);
 });
 
 test("Console: in una forma la CA è della forma", () => {
@@ -46,17 +50,17 @@ test("Console: in una forma la CA è della forma", () => {
     active: true, mechanics: { transformation: { kind: "wild-shape", keepsMind: true, form } } }] } };
   const facts = pcAttackTargetFacts({ targetItem: token(meta, "Tara"), rollsToHit: true, attackBonus: 4 });
   assert.equal(facts.main, "CA 11");
-  assert.equal(facts.need, "serve 7+ sul d20");
+  assert.equal(facts.need, "Serve 7 o più per colpire");
   assert.match(facts.title, /forma: Orso bruno/);
 });
 
 test("Console: tiro salvezza, il bonus del bersaglio, la CD e il d20 che lo supera", () => {
   const target = token({ attitude: "enemy", initiativeCard: { savingThrows: { dex: 2 }, abilityModifiers: { dex: 2 }, monster: { source: "manual" } } });
   assert.deepEqual(pcAttackTargetFacts({ targetItem: target, save: { ability: "dex", dc: 15 } }),
-    { main: "TS Des +2 · CD 15", need: "lo supera con 13+ sul d20", effects: [],
-      title: "Goblin: tiro salvezza su Des +2 contro CD 15. Goblin lo supera con 13+ sul d20." });
-  assert.equal(pcAttackTargetFacts({ targetItem: target, save: { ability: "dex", dc: 3 } }).need, "lo supera sempre");
-  assert.equal(pcAttackTargetFacts({ targetItem: target, save: { ability: "dex", dc: 25 } }).need, "non può superarlo");
+    { main: "TS Des +2 · CD 15", influence: "", need: "Lo supera con 13 o più", effects: [],
+      title: "Goblin: tiro salvezza su Des +2 contro CD 15. Goblin lo supera con 13 o più." });
+  assert.equal(pcAttackTargetFacts({ targetItem: target, save: { ability: "dex", dc: 3 } }).need, "Lo supera sempre");
+  assert.equal(pcAttackTargetFacts({ targetItem: target, save: { ability: "dex", dc: 25 } }).need, "Non può superarlo");
   const noDc = pcAttackTargetFacts({ targetItem: target, save: { ability: "dex", dc: null } });
   assert.equal(noDc.main, "TS Des +2");
   assert.equal(noDc.need, "");
@@ -73,4 +77,21 @@ test("Console: il bonus al tiro che la console conosce", () => {
   assert.equal(pcAttackRollBonus({ spell: { spellId: "magic-missile", delivery: "auto" } }, { spellAttackBonus: 7 }), null);
   assert.equal(pcAttackSaveDC({ saveDC: 13, save: "con" }), 13);
   assert.equal(pcAttackSaveDC({ cantrip: { spellId: "sacred-flame", save: "dex" } }, { spellSaveDC: 15 }), 15);
+});
+
+test("Console: Pelle coriacea alza la CA al minimo, Armatura magica resta nominata ma non contata", async () => {
+  const { targetEffectiveArmorClass } = await import("../src/pcAttackTargetFactsCore.js");
+  const part = (id, condition, label) => ({ id, condition, active: true, summaryParts: [{ id: `${id}-armor-class`, label }] });
+  const meta = { initiativeCard: { armorClass: 12 }, conditions: { instances: [
+    part("barkskin", "Pelle coriacea", "CA min 16"), part("mage", "Armatura magica", "CA 13 + Des"), part("shield", "Scudo", "+5 CA"),
+  ] } };
+  const effects = targetArmorClassEffects(meta);
+  assert.deepEqual(effects.map((effect) => [effect.name, effect.bonus ?? null, effect.floor ?? null]),
+    [["Pelle coriacea", null, 16], ["Armatura magica", null, null], ["Scudo", 5, null]]);
+  assert.deepEqual(targetEffectiveArmorClass(12, effects), { armorClass: 17, uncounted: ["Armatura magica"] }, "12 + 5, above the floor");
+  assert.deepEqual(targetEffectiveArmorClass(9, effects.slice(0, 2)), { armorClass: 16, uncounted: ["Armatura magica"] });
+  const facts = pcAttackTargetFacts({ targetItem: token(meta, "Dars"), rollsToHit: true, attackBonus: 5 });
+  assert.equal(facts.main, "CA 17");
+  assert.equal(facts.influence, "Influenzata da Pelle coriacea, minimo 16; Armatura magica, CA 13 + Des, non contata; Scudo, +5");
+  assert.match(facts.title, /Non contati: Armatura magica/);
 });

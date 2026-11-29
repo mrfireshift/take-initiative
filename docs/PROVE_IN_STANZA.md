@@ -35,7 +35,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | A16. Stabilizzare e riportare in vita (CAP-STABILIZE) | 4 |
 | A17. Tre incantesimi singoli e il terreno (CAP-DURATION, CAP-MODE, CAP-REPEAT-HEAL, CAP-TERRAIN) | 7 |
 | A18. PF massimi (CAP-MAXHP) | 12 |
-| **B. Console attacchi, mostri e capacità** | **371** |
+| **B. Console attacchi, mostri e capacità** | **374** |
 | B1. Pannello attacchi, lotti 1–5 | 27 |
 | B2. Pannello attacchi dopo la prova dell'utente | 15 |
 | B3. Console Boss (lotto 7) | 9 |
@@ -103,6 +103,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B74. CD, attacco degli incantesimi e tiri salvezza automatici | 4 |
 | B75. Animazioni solo sulle creature raggiunte | 2 |
 | B76. CA e tiri salvezza del bersaglio nella console | 4 |
+| B77. Scheda «Statblock» nella console attacchi | 3 |
 | **C. Tracker e UX** | **61** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
@@ -137,7 +138,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **825** |
+| **Totale** | **828** |
 
 ## A. Incantesimi
 
@@ -1341,10 +1342,18 @@ Fonte: segnalazione del 29/11 (animazioni Embers anche su un colpo mancato o su 
 
 Fonte: richiesta dell'utente del 29/11 («devono essere sempre chiari i valori più utili, come la CA del bersaglio»), decisioni nella sezione «Console attacchi» di `docs/STUDIO_INFO_RAPIDE_PG.md`, test in `test/pcAttackTargetFactsCore.test.js`. Le voci sono nuove.
 
-- [ ] **Tiro per colpire:** scegli un bersaglio con la CA sulla scheda. Il selettore chiuso dice solo nome e PF; sotto, una pill piccola «CA 15». Con un attacco di mostro (bonus stampato) o un incantesimo d'attacco c'è anche la pill «serve N+»; con un'arma di un PG senza bonus scritto solo la CA. Il menu aperto dei bersagli mostra la CA accanto ai PF di ogni creatura. Il multiattacco di un mostro è la prima riga del riquadro dell'attacco, non più tra i due selettori.
-- [ ] **Effetti sulla CA:** con Scudo della fede, Velocità o Vincolo di interdizione sul bersaglio, accanto compare una pill ambra «Scudo della Fede: CA +2». Il numero della CA non cambia: gli effetti sono nominati, non sommati.
-- [ ] **Tiro salvezza:** un trucchetto con TS su un bersaglio solo (Fiamma sacra) mostra «TS Des +2 · CD 15» e «lo supera con 13+ sul d20». Un attacco ad area non mostra la riga: il TS resta nella riga di ogni creatura.
+- [ ] **Tiro per colpire:** scegli un bersaglio con la CA sulla scheda. Il selettore chiuso dice solo nome e PF; sotto, una riga «CA 15», allineata al testo del selettore. Con un attacco di mostro (bonus stampato) o un incantesimo d'attacco continua con «Serve 10 o più per colpire.»; con un'arma di un PG senza bonus scritto solo la CA. Il menu aperto dei bersagli mostra la CA accanto ai PF di ogni creatura. Il multiattacco di un mostro è la prima riga del riquadro dell'attacco, non più tra i due selettori.
+- [ ] **Effetti sulla CA:** con Scudo della fede sul bersaglio (CA 18) la prima riga dice «CA 20. Serve N o più per colpire.» e la seconda, in ambra, «(Influenzata da Scudo della Fede, +2)»: l'effetto è contato nella CA e nel d20. Pelle coriacea alza la CA a 16 se è più bassa («minimo 16»); Armatura magica compare come «CA 13 + Des, non contata». Il tooltip dice la CA della scheda e il conto.
+- [ ] **Tiro salvezza:** un trucchetto con TS su un bersaglio solo (Fiamma sacra) mostra «TS Des +2 · CD 15. Lo supera con 13 o più.». Un attacco ad area non mostra la riga: il TS resta nella riga di ogni creatura.
 - [ ] **Forma e niente CA:** un druido in Forma selvatica come bersaglio mostra la CA della forma, e il tooltip dice di quale forma. Un bersaglio senza CA sulla scheda mostra «CA —». Il Dardo incantato non mostra niente.
+
+### B77. Scheda «Statblock» nella console attacchi
+
+Fonte: richiesta dell'utente del 30/11 («anche nella console attacchi serva una quick reference per lo statblock del mostro»), sezione «Console attacchi» di `docs/STUDIO_INFO_RAPIDE_PG.md`, test in `test/pcAttackStatblockCore.test.js`. Le voci sono nuove.
+
+- [ ] **Chi ce l'ha:** apri la console di un mostro importato (da 5eTools o da un testo incollato): accanto ad Attacchi, Capacità e Azioni c'è «Statblock». Un PG, o un mostro scritto a mano senza statblock, non ce l'ha.
+- [ ] **Uguale alla scheda:** la scheda mostra lo stesso testo di «Statblock originale» in fondo alla scheda del mostro: le righe d'intestazione (Armor Class, Hit Points, Speed, le caratteristiche, Senses…), poi tratti, Actions, Reactions e Legendary Actions. Se il testo non è in questo browser lo dice, come la scheda.
+- [ ] **Le altre schede:** con «Statblock» aperta non si vedono il modulo dell'attacco, «Registra» e la casella della reazione; tornando ad Attacchi o Azioni la console è com'era.
 
 ## C. Tracker e UX
 

@@ -14,6 +14,7 @@ import { PC_ATTACK_OUTCOME_LABELS, MAX_PC_ATTACK_EXTRAS, pcAttackPreview, pcAtta
   pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackDefenseText,
   pcAttackRollBonus, pcAttackSaveDC } from "./pcAttackCore.js";
 import { pcAttackTargetFacts } from "./pcAttackTargetFactsCore.js";
+import { pcAttackHasStatblock, pcAttackStatblockLines } from "./pcAttackStatblockCore.js";
 import { transformationArmorClassView } from "./transformationFormsCore.js";
 import { MONSTER_PROFILE_FIELD, sanitizeMonsterProfile } from "./monsterProfileCore.js";
 import { PC_ATTACK_MONSTER_GROUP_TITLES, pcAttackMonsterActionText, pcAttackMonsterTraitEntries } from "./pcAttackMonsterTraitsCore.js";
@@ -297,6 +298,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const targetNote=$("pc-attack-target-note");
   // What the roll has to beat, under the target (docs/STUDIO_INFO_RAPIDE_PG.md): the AC or the save, the d20 it needs.
   const targetFacts=$("pc-attack-target-facts");
+  // The «Statblock» tab (30/11): a monster's quick reference, shown in place of the attack's form while it is chosen.
+  const statblockBox=$("pc-attack-statblock");
+  let statblockShown=false;
   const outcomes=$("pc-attack-outcomes"),damage=$("pc-attack-damage"),defensesBox=$("pc-attack-defenses");
   const total=$("pc-attack-total"),apply=$("pc-attack-apply"),undoButton=$("pc-attack-undo");
   const extrasSection=$("pc-attack-extras-section"),ridersBox=$("pc-attack-riders"),extrasBox=$("pc-attack-extras"),addExtra=$("pc-attack-add-extra");
@@ -1250,11 +1254,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(!picker) return;
     const entries=presentation?.picker || [];
     const current=currentEntry();
-    picker.hidden=entries.length<2 || !current;
+    // A monster has the «Statblock» tab too: the tabs show even with a single attack.
+    const hasStatblock=pcAttackHasStatblock(presentation?.item);
+    if(!hasStatblock) statblockShown=false;
+    picker.hidden=(entries.length<2 && !hasStatblock) || !current;
     pickerNamesEntry=false;
     pickerNamesRange=false;
-    if(picker.hidden){pickerSignature="";return;}
-    const tabs=pcAttackPickerTabs(entries),inTab=entries.filter(entry=>entry.tab===current.tab);
+    if(picker.hidden){pickerSignature="";renderStatblock();return;}
+    const tabs=[...pcAttackPickerTabs(entries),...(hasStatblock?[{id:"statblock",label:"Statblock"}]:[])],inTab=entries.filter(entry=>entry.tab===current.tab);
     // The spells and features tabs are lists (by level, by group); the other tabs keep the select.
     const asList=["spells","features"].includes(current.tab) && !!pickerList;
     // A row or the menu's button names the entry; a tab with a single entry has neither.
@@ -1336,6 +1343,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       pickerTabs.replaceChildren(...tabs.map(tab=>{
         const button=node("button",tab.label);button.type="button";button.dataset.pickerTab=tab.id;
         button.addEventListener("click",()=>{
+          if(tab.id==="statblock"){statblockShown=true;renderPicker();return;}
+          if(statblockShown){statblockShown=false;if(tab.id===currentEntry()?.tab){renderPicker();return;}}
           if(tab.id===currentEntry()?.tab) return;
           chooseEntry(pcAttackPickerDefault(presentation?.picker,{tab:tab.id,lastAttack:presentation?.item?.metadata?.[META_KEY]?.pcAttackState?.lastAttack}));
         });
@@ -1375,7 +1384,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(pickerList) pickerList.dataset.otherOpen=String(otherShown);
     }
     pickerTabs.hidden=tabs.length<2;
-    for(const button of pickerTabs.querySelectorAll("button")){button.setAttribute("aria-pressed",String(button.dataset.pickerTab===current.tab));button.disabled=busy;}
+    for(const button of pickerTabs.querySelectorAll("button")){
+      button.setAttribute("aria-pressed",String(statblockShown?button.dataset.pickerTab==="statblock":button.dataset.pickerTab===current.tab));
+      button.disabled=busy && button.dataset.pickerTab!=="statblock";
+    }
+    renderStatblock();
     const asDropdown=!asList && !!pickerDropdown && !!dropdownButton && inTab.length>=2;
     pickerSelect.hidden=asList || asDropdown || inTab.length<2;
     if(!asList){pickerSelect.value=current.key;pickerSelect.disabled=busy;}
@@ -2731,6 +2744,28 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     }
     renderTargetFacts();
   }
+  // The «Statblock» tab: a plain copy of the stat block at the bottom of the monster's sheet (pcAttackStatblockCore.js), drawn
+  // as the sheet draws it. The form's other parts are hidden by the CSS while it shows (data-statblock on the form).
+  function renderStatblock() {
+    if(!statblockBox) return;
+    const shown=statblockShown && pcAttackHasStatblock(presentation?.item);
+    if(form) form.dataset.statblock=String(shown);
+    statblockBox.hidden=!shown;
+    if(!shown) return;
+    const lines=pcAttackStatblockLines(monsterView);
+    const signature=JSON.stringify(lines);
+    if(statblockBox.dataset.signature===signature) return;
+    statblockBox.dataset.signature=signature;
+    statblockBox.replaceChildren(...(!lines
+      ?[node("p","Il testo non è in questo browser: reimporta il mostro (o aggiungi il suo libro all'archivio).","statblock-text-missing")]
+      :lines.map(line=>{
+        if(line.kind==="title") return node("h4",line.text,"statblock-text-title");
+        const paragraph=node("p","",line.kind==="entry"?"statblock-text-entry":"statblock-text-line");
+        if(line.label) paragraph.append(node("b",line.kind==="entry"?`${line.label}. `:`${line.label} `));
+        paragraph.append(documentRef.createTextNode(line.text));
+        return paragraph;
+      })));
+  }
   function renderTargetFacts() {
     if(!targetFacts) return;
     if(!presentation || !draft?.targetId){targetFacts.hidden=true;return;}
@@ -2741,11 +2776,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       save:ability?{ability,dc:pcAttackSaveDC(attack,attackerCard)}:null});
     targetFacts.hidden=!facts;
     if(!facts) return;
-    // One pill per value («CA 16», or «TS Des +2» and «CD 15»), the d20 («serve 10+»), each effect on the AC in amber.
-    targetFacts.replaceChildren(
-      ...facts.main.split(" · ").map(text=>node("span",text,"target-chip")),
-      ...(facts.need?[node("span",facts.need.replace(/ sul d20$/u,""),"target-chip need")]:[]),
-      ...facts.effects.map(text=>node("span",text,"target-chip effect")));
+    // Two lines (30/11): «CA 20. Serve 6 o più per colpire.», then «(Influenzata da Scudo della Fede, +2)».
+    const first=node("span","","target-facts-line");
+    first.append(node("span",facts.main,"target-fact"),...(facts.need?[documentRef.createTextNode(". "),node("span",`${facts.need}.`,"target-fact need")]:[]));
+    targetFacts.replaceChildren(first,...(facts.influence?[node("span",`(${facts.influence})`,"target-facts-line target-fact influence")]:[]));
     targetFacts.title=facts.title;
   }
   // The focus follows the GM's own click to what is typed next, never a live update: after an outcome that deals
