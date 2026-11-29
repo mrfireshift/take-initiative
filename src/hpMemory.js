@@ -2,6 +2,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { sharedHpHydrationTargets, sharedHpFieldsSnapshot, canApplySharedHpHydration } from "./sharedHpHydrationCore.js";
 import { ID } from "./constants.js";
+import { actorArchiveEnabled } from "./actorArchiveStore.js";
 import { actorProfileIdFromItem } from "./actorIdentityCore.js";
 import {
   readSceneItemsSnapshot,
@@ -128,7 +129,14 @@ function mergeHPMaps(...sources) {
   return merged;
 }
 
+// Lot A7 of docs/PIANO_ARCHIVIO_ATTORI.md (G1, G3), A7b: with the actor archive on, the memory by name (the tokens never linked) lives in the room only; the old
+// copy of the browser, shared by every room, is neither read nor written.
+function oldLocalHPCopyRetired() {
+  return actorArchiveEnabled();
+}
+
 function readLocalHPMap() {
+  if (oldLocalHPCopyRetired()) return {};
   try {
     if (typeof localStorage === "undefined") return {};
     return normalizeHPMap(JSON.parse(localStorage.getItem(LOCAL_HP_KEY) || "{}"));
@@ -138,6 +146,7 @@ function readLocalHPMap() {
 }
 
 function writeLocalHPMap(map) {
+  if (oldLocalHPCopyRetired()) return true; // as before, a room write that fails does not throw
   try {
     if (typeof localStorage === "undefined") return false;
     localStorage.setItem(LOCAL_HP_KEY, JSON.stringify(normalizeHPMap(map)));

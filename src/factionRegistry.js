@@ -1,5 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { actorArchiveEnabled } from "./actorArchiveStore.js";
 import {
   mergeFactionAssets,
   normalizeFactionRegistry,
@@ -17,7 +18,14 @@ export const FACTION_CONFIGURATOR_ID = `${ID}/faction-configurator`;
 const FACTION_REGISTRY_LOCAL_KEY = `${ID}/factionRegistry/local`;
 let factionRegistryWriteQueue = Promise.resolve();
 
+// Lot A7 of docs/PIANO_ARCHIVIO_ATTORI.md (G1, G3), A7b: with the actor archive on, the factions by name live in the room only (a character's own faction
+// follows it in the archive, S1); the old copy of the browser, shared by every room, is neither read nor written.
+function oldLocalFactionCopyRetired() {
+  return actorArchiveEnabled();
+}
+
 function readLocalFactionRegistry() {
+  if (oldLocalFactionCopyRetired()) return {};
   try {
     return normalizeFactionRegistry(JSON.parse(localStorage.getItem(FACTION_REGISTRY_LOCAL_KEY) || "{}"));
   } catch {
@@ -26,6 +34,7 @@ function readLocalFactionRegistry() {
 }
 
 function writeLocalFactionRegistry(registry) {
+  if (oldLocalFactionCopyRetired()) return true; // as before, a room write that fails does not throw
   try {
     localStorage.setItem(FACTION_REGISTRY_LOCAL_KEY, JSON.stringify(normalizeFactionRegistry(registry)));
     return true;

@@ -279,7 +279,10 @@ export function createActorVitalsStore({
 
   const canWrite = () => runtimeAuthority === ACTOR_VITALS_AUTHORITIES.GM;
 
-  const getLocal = () => readLocalRegistry(storage, localKey);
+  // Lot A7 of docs/PIANO_ARCHIVIO_ATTORI.md (G1): once the actor archive was read (on and working), the old copy of the
+  // browser (P7), shared by every room, is neither read nor written: the archive and the room hold this room's hit
+  // points. Archive off, failing, or none (players): as before.
+  const getLocal = (archived = latestArchive) => (archived ? normalizeActorVitalsRegistry({}) : readLocalRegistry(storage, localKey));
   // The archive's part of the last read, for the Room's change events (null: archive off or unreadable).
   let latestArchive = null;
 
@@ -295,8 +298,8 @@ export function createActorVitalsStore({
     : mergeActorVitalsRegistries(local, room));
 
   async function readRegistry() {
-    const local = getLocal();
     const archived = await readArchive();
+    const local = getLocal(archived);
     const metadata = await api?.getMetadata?.().catch?.(() => ({})) || {};
     const room = normalizeActorVitalsRegistry(metadata?.[roomKey]);
     latestRegistry = mergeSources(local, archived, room);
@@ -322,8 +325,8 @@ export function createActorVitalsStore({
   } = {}) {
     const write = async () => {
       if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
-      const local = getLocal();
       const archived = await readArchive();
+      const local = getLocal(archived);
       // A failed read gives no snapshot: the writer then reads the room for its budget, as before.
       const roomSnapshot = await api?.getMetadata?.().catch?.(() => null) || null;
       const metadata = roomSnapshot || {};
@@ -338,7 +341,7 @@ export function createActorVitalsStore({
       }
       latestRegistry = next;
       if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
-      const localWritten = writeLocalRegistry(storage, next, localKey);
+      const localWritten = archived ? true : writeLocalRegistry(storage, next, localKey);
       if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) return next;
       // Lot A4: the records this write changed go to the archive too; the Room is written as before.
       if (archived) {

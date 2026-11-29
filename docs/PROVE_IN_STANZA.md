@@ -114,12 +114,12 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C9. Animazioni | 8 |
 | C10. Compilazione lasciata con un clic fuori | 3 |
 | C11. Modalità di movimento sulla riga del nome | 3 |
-| **D. Avvisi, registro e gioco online** | **67** |
+| **D. Avvisi, registro e gioco online** | **68** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
 | D3. Gioco online | 6 |
 | D4. Dadi online | 2 |
-| D5. Archivio degli attori | 43 |
+| D5. Archivio degli attori | 44 |
 | **E. Verifiche guidate: bugfix e fluidità** | **11** |
 | E1. Verifica del bugfix (L23) e controlli a mano | 8 |
 | E2. Fluidità e misure, facoltative | 3 |
@@ -133,7 +133,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **799** |
+| **Totale** | **800** |
 
 ## A. Incantesimi
 
@@ -1568,6 +1568,7 @@ L'archivio è spento finché non lo accendi: sta in Opzioni → **Archivio degli
 - [ ] **Riunisci (R2):** prima **Esporta su file**. Poi, con la proposta scelta, **Riunisci** → leggi il riepilogo → **Conferma**: «riunita in …», l'elenco dice «Nessun personaggio doppio». Trascina Ezmerelda dalla barra in una scena nuova e mettila in iniziativa: ha i PF della campagna, Aiuto e la sua fazione, anche dopo F5. (voce nuova: STUDIO_RIUNIRE_IDENTITA.md, R2)
 - [ ] **Il rimando nelle altre scene e sul secondo computer (R3):** dopo «Riunisci», apri un'altra scena con un token dell'identità tolta (o ricarica la stanza sul secondo computer): in console `[actor-archive] rimando: token passati all'identità che resta`, e il token ha i PF, lo stato e la scheda dell'identità tenuta. «Personaggi doppi» dice «Nessun personaggio doppio» anche sul secondo computer. (voce nuova: STUDIO_RIUNIRE_IDENTITA.md, R3)
 - [ ] **Salva gli attori della scena (SA1–SA3):** in una scena di una campagna nata prima dell'archivio, Opzioni → Archivio degli attori → **Salva gli attori della scena**: la riga dice quanti personaggi sono nell'archivio e chi è senza scheda o con più schede; «Esporta su file» li conta; sul secondo computer una scena nuova con quei PG li ha con scheda, PF e stato. Una scheda più recente nel registro non viene sostituita da quella del token. (voce nuova: STUDIO_SALVA_ATTORI_SCENA.md, SA1–SA3)
+- [ ] **Via le vecchie copie del browser (A7a, A7b):** prima, «Salva gli attori della scena» nelle scene della campagna. Poi, con l'archivio acceso, in una stanza di prova cambia i PF di un PG; nella stanza della campagna lo stesso PG non prende quei PF (prima sì, senza incognito). Schede, PF, memoria per nome dei mostri e fazioni della campagna restano quelli di prima. (voce nuova: PIANO_ARCHIVIO_ATTORI.md, A7a–A7b)
 - [ ] **PNG ricorrente:** nella vecchia scena apri la scheda di Ezmerelda → Modifica: sotto «Note brevi» c'è «PNG ricorrente» (su un PG non c'è). Accendila e salva: dopo un attimo il suo personaggio ha i PF del token nel registro (lo dice la tabella di «Riallinea la scena», `pfRegistro`). Dopo «Riunisci», trascinata dalla barra in una scena nuova e messa in iniziativa, ha i suoi PF e Aiuto. Un goblin nemico con statblock resta come prima. (voce nuova: STUDIO_RIUNIRE_IDENTITA.md, PNG ricorrente)
 - [ ] **Aiuto porta anche i PF attuali:** Ezmerelda con Aiuto a 87/87 (82 più 5), trascinata in una scena nuova e messa in iniziativa, arriva a 87/87, non 82/87. Toglile 2 PF e portala in un'altra scena: 85/87. Nella scena del lancio, riaprendola, resta 87/87. (voce nuova: STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md, 29/11)
 - [ ] **Tutti agganciati all'ingresso (Q0–Q3):** in una scena che non usi da tempo trascina dalla barra i PG ed Ezmerelda e mettili in iniziativa: senza F5 e senza «Riallinea la scena» hanno tutti identità, PF del registro e scheda (riga `due secondi dopo`). Se compare `[actor-archive] identità persa`, mandala: dice chi l'ha tolta. Un PG mai salvato prende ancora i PF per nome. (voce nuova: STUDIO_VALORI_VECCHI_IN_STANZA.md, Q0–Q3)

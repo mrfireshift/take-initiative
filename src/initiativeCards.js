@@ -246,7 +246,16 @@ function roomEntryProfile(entry) {
   return entry.profile && typeof entry.profile === "object" ? entry.profile : entry;
 }
 
+// Lot A7 of docs/PIANO_ARCHIVIO_ATTORI.md (G1, G3): with this room's actor archive in use (on, the room known), the old copy of the browser, shared by every
+// room, is neither read nor written: a newer card of another room no longer wins here. Archive off: as before.
+// Only after the archive was read: with IndexedDB unavailable or failing, the old copy stays the safety net (A1).
+let initiativeCardArchiveReadOk = false;
+function oldLocalCardCopyRetired() {
+  return initiativeCardArchiveReadOk && !!initiativeCardArchive();
+}
+
 function readLocalInitiativeCards() {
+  if (oldLocalCardCopyRetired()) return {};
   try {
     if (typeof localStorage === "undefined") return {};
     return normalizeInitiativeCardRegistry(
@@ -404,6 +413,7 @@ function winnerQuickActionsForHydration(winner, tokenRaw, roomProfile) {
 }
 
 function writeLocalInitiativeCards(registry) {
+  if (oldLocalCardCopyRetired()) return false;
   try {
     if (typeof localStorage === "undefined") return false;
     localStorage.setItem(
@@ -448,10 +458,16 @@ function noticeInitiativeCardArchiveFailure(error) {
 // This room's cards in the working archive, as a registry; {} with the archive off or unreadable.
 async function readArchiveInitiativeCards() {
   const archive = initiativeCardArchive();
-  if (!archive) return {};
+  if (!archive) {
+    initiativeCardArchiveReadOk = false;
+    return {};
+  }
   try {
-    return initiativeCardRegistryFromArchive(await archive.store.list(archive.roomId));
+    const registry = initiativeCardRegistryFromArchive(await archive.store.list(archive.roomId));
+    initiativeCardArchiveReadOk = true;
+    return registry;
   } catch (error) {
+    initiativeCardArchiveReadOk = false;
     noticeInitiativeCardArchiveFailure(error);
     return {};
   }
@@ -490,11 +506,12 @@ async function roomClassFeatureDefaults() {
 
 // Exported for the player assignment memory (lots GA2 and GA4 of docs/STUDIO_GIOCO_ONLINE.md), which loads it lazily.
 export async function readInitiativeCardRegistry() {
-  const local = readLocalInitiativeCards();
   const classFeatureDefaults = await roomClassFeatureDefaults();
   const metadata = await OBR.room.getMetadata().catch(() => ({}));
   const room = decodeInitiativeCardRegistryFromRoom(metadata?.[ROOM_CARD_KEY], classFeatureDefaults);
   const archive = await readArchiveInitiativeCards();
+  // A7a: read after the archive, which says whether the old copy is still needed.
+  const local = readLocalInitiativeCards();
   // `room`: this Room's cards alone (the local copy holds every room's), for the «Giocatori» panel (GA4).
   return { metadata, room, registry: mergeInitiativeCardRegistries(local, archive, room) };
 }

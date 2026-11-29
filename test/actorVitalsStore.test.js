@@ -1275,3 +1275,39 @@ test("Verifica: un ripristino dei PF annullato da un'altra scrittura viene rifat
   await h.runTimer(() => true);
   assert.equal(h.hpOf("b"), "30/44");
 });
+
+// Lot A7a of docs/PIANO_ARCHIVIO_ATTORI.md (G1): with the actor archive on, the old copy of the browser, shared by every
+// room (P7), is neither read nor written: newer hit points written in another room no longer win in this one (C4).
+test("A7a: con l'archivio acceso la vecchia copia del browser non vince e non si scrive; spento, come prima", async () => {
+  const META = "com.thebigpicture.initiative/meta";
+  const previousStorage = globalThis.localStorage;
+  const run = async (archiveOn) => {
+    globalThis.localStorage = { getItem: (key) => (archiveOn && key === "com.thebigpicture.initiative/actor-archive" ? "1" : null), setItem() {}, removeItem() {} };
+    const local = new Storage(JSON.stringify({ schemaVersion: 1, actors: { "actor-a": { hp: 35, hpMax: 36, updatedAt: 2000, revision: 3 } } }));
+    let metadata = { [ACTOR_VITALS_ROOM_KEY]: { schemaVersion: 1, actors: { "actor-a": { hp: 20, hpMax: 36, updatedAt: 1000, revision: 1 } } } };
+    const items = [{ id: "t", layer: "CHARACTER", metadata: { [META]: { actorProfileId: "actor-a", hp: 20, hpMax: 36 } } }];
+    const store = createActorVitalsStore({
+      api: { getMetadata: async () => structuredClone(metadata), setMetadata: async (update) => { metadata = { ...metadata, ...structuredClone(update) }; } },
+      itemsApi: { getItems: async () => structuredClone(items), updateItems: async (ids, updater) => updater(items.filter((item) => ids.includes(item.id))) },
+      storage: local,
+      archive: { read: async () => (archiveOn ? { schemaVersion: 1, actors: {} } : null), write: async () => {} },
+      getSceneEpoch: () => 1,
+      isSceneEpochCurrent: alwaysCurrent,
+      subscribeItems: () => () => {},
+      subscribeEpoch: () => () => {},
+      logger: null,
+      setTimer: () => {},
+    });
+    await store.start({ authority: "GM" });
+    await store.saveCanonicalHP("actor-a", 18, 36, { force: true });
+    return { hp: `${items[0].metadata[META].hp}/${items[0].metadata[META].hpMax}`, localWrites: local.writes };
+  };
+  try {
+    assert.deepEqual(await run(true), { hp: "20/36", localWrites: 0 });
+    const off = await run(false);
+    assert.equal(off.hp, "35/36", "archive off: the old copy's newer value still wins, as before");
+    assert.ok(off.localWrites > 0);
+  } finally {
+    globalThis.localStorage = previousStorage;
+  }
+});

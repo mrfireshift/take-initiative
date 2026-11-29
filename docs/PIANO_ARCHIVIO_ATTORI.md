@@ -1120,3 +1120,59 @@ della stanza, poi quella che il token ha già (anche dall'asset), altrimenti «n
 fazione segue il personaggio, ma un cambio fatto in una scena resta di quella scena. Va studiata insieme alle pill
 (compito successivo: cosa segue il personaggio tra scene e stanze), perché tocca l'ingresso nell'iniziativa
 (`initiativeList.js`), i PF condivisi e chi si aggancia (solo PG e alleati).
+
+## A7: la patch prevista
+
+29 novembre 2026, dopo le prove in stanza di A4–A6 (anche con due computer) e dello studio
+[STUDIO_VALORI_VECCHI_IN_STANZA.md](STUDIO_VALORI_VECCHI_IN_STANZA.md).
+
+### Le vecchie copie del browser
+
+Quattro chiavi del `localStorage` sono **comuni a tutte le stanze** e si uniscono a ogni lettura: un valore più recente
+scritto in un'altra stanza vince in questa (C4 dello studio, già visto nelle prove):
+
+| Chiave | Cosa | Chi la legge e la scrive |
+| --- | --- | --- |
+| `…/initiativeCards/local` | le schede di tutte le stanze | `initiativeCards.js` (`readLocalInitiativeCards`, `writeLocalInitiativeCards`) |
+| `…/actorVitals/local` | i PF dei personaggi di tutte le stanze (P7) | `actorVitalsStore.js` (`getLocal`, `writeLocalRegistry`) |
+| `…/hpMemory/local` | la memoria per nome dei PF | `hpMemory.js` (`readLocalHPMap`, `writeLocalHPMap`) |
+| `…/factionRegistry/local` | le fazioni ricordate per nome | `factionRegistry.js` |
+
+### La proposta, per lotti
+
+| Lotto | Cosa | Tocca | Rischio |
+| --- | --- | --- | --- |
+| **A7a** | Con l'archivio acceso, schede e PF **non leggono né scrivono** più `…/initiativeCards/local` e `…/actorVitals/local`: archivio della stanza e stanza. Spento l'archivio, tutto come oggi (le copie restano dove sono, ferme all'ultima scrittura) | `initiativeCards.js` (lettura e scrittura del registro), `actorVitalsStore.js` (`mergeSources`, `writeRegistry`) | medio: ogni lettura di scheda e di PF. Una scheda usata in questa stanza ma rimasta **solo** nella vecchia copia (mai riscritta dopo l'accensione) non si trova più: prima si preme «Salva gli attori della scena» in ogni scena della campagna |
+| **A7b** | Con l'archivio acceso, la memoria per nome e le fazioni per nome non leggono né scrivono le loro copie del browser: solo la stanza. Servono ai token mai collegati (mostri, PNG) | `hpMemory.js`, `factionRegistry.js` | basso-medio: i mostri e i PNG; un valore oltre il budget della stanza si perde invece di restare nel browser |
+| **A7c** | La stanza: le copie dei PF nella stanza (`…/actorVitals`) non si scrivono più, e il registro delle schede nella stanza tiene solo le schede del gruppo (PG, alleati, PNG ricorrenti), con il budget liberato (E8) | `actorVitalsStore.js`, `initiativeCards.js`, budget della stanza | **alto**: i due computer si scambiano PF e schede **solo** attraverso il server; un computer con l'archivio spento non vede più i PF dell'altro. Va con un server sempre acceso |
+
+### Decisioni
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| G1 | A7a: con l'archivio acceso via le vecchie copie di schede e PF | **sì** |
+| G2 | Prima di A7a, un giro di «Salva gli attori della scena» nelle scene di ogni campagna in corso | **sì**: è il modo di non perdere schede rimaste solo nella vecchia copia |
+| G3 | A7b: anche memoria per nome e fazioni solo nella stanza, con l'archivio acceso | **sì** |
+| G4 | A7c: togliere le copie nella stanza | **non ora**: con l'archivio acceso le copie nella stanza sono la rete se il server non risponde o un computer ha l'archivio spento. Si rivede quando l'archivio non sarà più un interruttore |
+
+**Test:** con l'archivio acceso, un valore più recente nella vecchia copia (un'altra stanza) non vince più (oggi sì: C4);
+spento, tutto come oggi; la scrittura non tocca più la vecchia copia.
+
+**Prova in stanza:** in incognito non serve più: con l'archivio acceso, i PF di prova di un'altra stanza non compaiono
+in questa. Prima della prova, «Salva gli attori della scena» nelle scene della campagna.
+
+### Esito di A7a e A7b
+
+29 novembre 2026, G1–G4 approvate dall'utente (A7c rimandato).
+
+- **A7a, schede** (`initiativeCards.js`): quando l'archivio della stanza è stato letto (acceso, stanza nota, IndexedDB
+  che risponde), `readLocalInitiativeCards` dà un registro vuoto e `writeLocalInitiativeCards` non scrive. Spento, o
+  IndexedDB che non risponde: la vecchia copia resta la rete, come in A1. Due test di A1 aggiornati: la vecchia copia
+  non si scrive più e la scheda di un'altra stanza che stava solo lì non entra.
+- **A7a, PF** (`actorVitalsStore.js`): con l'archivio letto la vecchia copia non entra nella lettura né nella scrittura;
+  una stanza che non risponde non perde il valore, che è già nell'archivio. Senza archivio (i giocatori) o spento: come
+  prima. Test: un valore più recente della vecchia copia non vince e la copia non si scrive; spento, vince come prima.
+- **A7b** (`hpMemory.js`, `factionRegistry.js`): con l'archivio acceso, memoria per nome e fazioni per nome solo nella
+  stanza; una scrittura della stanza che fallisce non lancia, come prima.
+
+Le copie del browser restano dove sono, ferme all'ultima scrittura: spegnendo l'archivio si torna a leggerle.

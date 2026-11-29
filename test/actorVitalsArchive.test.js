@@ -139,7 +139,9 @@ test("A4 traduttore: l'archivio non torna a PF più vecchi, e nel conflitto vinc
   assert.equal(actorArchivePrefersLocal("card", { entry: { updatedAt: 3 } }, { entry: { updatedAt: 2 } }), true, "the cards' rule stays");
 });
 
-test("A4: un colpo scrive la sezione dei PF, il vecchio localStorage e la stanza, senza i PF delle altre stanze", async () => {
+// A7a of docs/PIANO_ARCHIVIO_ATTORI.md (29/11): with the archive read, the old local copy, shared by every room, is not
+// written any more.
+test("A4: un colpo scrive la sezione dei PF e la stanza, senza i PF delle altre stanze; la vecchia copia non più (A7a)", async () => {
   const { store, counters, room, local, archived } = harness({
     room: { [ACTOR_VITALS_ROOM_KEY]: registry({ "actor-a": vitals(10, 10, 1), "actor-room": vitals(5, 8, 2) }) },
     local: registry({ "actor-other": vitals(3, 3, 3) }),
@@ -149,7 +151,7 @@ test("A4: un colpo scrive la sezione dei PF, il vecchio localStorage e la stanza
   assert.equal((await archived("actor-room")).value.hp, 5, "the Room's actor comes in");
   assert.equal(await archived("actor-other"), null, "another room's stays out");
   assert.equal(room().actors["actor-a"].hp, 4, "the Room is written as before");
-  assert.equal(local().actors["actor-a"].hp, 4, "and the old local copy too");
+  assert.equal(local().actors["actor-a"], undefined, "A7a: the old local copy is not written any more");
   assert.equal(counters.dirty, 1);
   // The same hit points again write nothing anywhere.
   await store.saveCanonicalHP("actor-a", 4, 10, { sceneEpoch: 1 });

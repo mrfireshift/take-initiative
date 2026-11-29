@@ -1087,7 +1087,9 @@ function archiveBrowser({ archive = true } = {}) {
   };
 }
 
-test("A1: un salvataggio scrive la voce dell'attore nell'archivio della stanza, la vecchia copia locale e la stanza", async () => {
+// A7a of docs/PIANO_ARCHIVIO_ATTORI.md (29/11): with the archive read, the old local copy, shared by every room, is no
+// longer written nor read.
+test("A1: un salvataggio scrive la voce dell'attore nell'archivio della stanza e la stanza; la vecchia copia non più (A7a)", async () => {
   reset();
   storedProfile().quickActions = [];
   const browser = archiveBrowser();
@@ -1100,7 +1102,7 @@ test("A1: un salvataggio scrive la voce dell'attore nell'archivio della stanza, 
     assert.equal(card.value.entry.profile.armorClass, 17);
     assert.deepEqual(card.value.keys, ["hero"], "the registry keys the actor answers to");
     assert.equal(card.dirty, true, "in the outbox, for the server of a later lot");
-    assert.equal(JSON.parse(browser.local.get(OLD_LOCAL_CARDS_KEY)).hero.profile.armorClass, 17, "the old local copy is written too");
+    assert.equal(browser.local.get(OLD_LOCAL_CARDS_KEY), undefined, "A7a: the old local copy is not written any more");
     assert.equal(roomCardRegistry().hero.profile.armorClass, 17, "the Room as before");
 
     // The registry read back gives the archive's card, also with the Room and the old copy emptied.
@@ -1120,7 +1122,7 @@ test("A1: un salvataggio scrive la voce dell'attore nell'archivio della stanza, 
   }
 });
 
-test("A1: l'archivio di una stanza prende le schede usate lì e quelle già nella stanza, non le altre della vecchia copia", async () => {
+test("A1: l'archivio di una stanza prende le schede usate lì e quelle già nella stanza; la vecchia copia non si legge più (A7a)", async () => {
   reset();
   storedProfile().quickActions = [];
   const browser = archiveBrowser();
@@ -1131,13 +1133,8 @@ test("A1: l'archivio di una stanza prende le schede usate lì e quelle già nell
     await runtime.cards.saveInitiativeCard("hero", "Hero", { armorClass: 17 }, { commandId: "a1-scope", transportTimeoutMs: 100 });
     const ids = () => browser.records().map((record) => `${record.kind}:${record.id}`).sort();
     assert.deepEqual(ids(), ["actor:actor-hero", "card-key:dars"], "the card saved here and the one the Room already held");
-    assert.equal((await runtime.cards.readInitiativeCardRegistry()).registry.zorya.profile.armorClass, 13, "the old copy is still read");
-
-    // Zorya's sheet opened here: she becomes a card of this room.
-    scene.items.push({ id: "zorya-token", name: "Zorya", layer: "CHARACTER", metadata: { [META_KEY]: {} } });
-    await runtime.cards.loadInitiativeCard(clone(scene.items.at(-1)), { hydrate: true });
-    assert.equal(ids().length, 3);
-    assert.equal(browser.records().some((record) => record.sections.card.value.entry.name === "Zorya"), true);
+    assert.equal((await runtime.cards.readInitiativeCardRegistry()).registry.zorya, undefined,
+      "A7a: another room's card, only in the old copy, does not come in");
   } finally {
     browser.close();
     await stopRuntime(runtime);
