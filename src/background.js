@@ -541,6 +541,14 @@ OBR.onReady(async () => {
               const items = await OBR.scene.items.getItems(ids);
               const later = await actorVitalsStore.read().catch(() => null);
               console.info("[actor-archive] ingresso in iniziativa, due secondi dopo", items.map((item) => describeEntered(item, later)));
+              // Room test of 29/11: in some scenes the relink at the entry did not run, and Gunter, Dars and Ezmerelda
+              // kept the memory by name's values until F5, while «Riallinea la scena» linked them. A token still
+              // without an identity two seconds after the entry is relinked again, once.
+              const unlinked = items.filter((item) => !actorProfileIdFromItem(item) && isLegacyActorMigrationEligible(item));
+              if (unlinked.length && isCurrentSceneEpoch(sceneEpoch)) {
+                console.info("[actor-archive] riaggancio ritentato", unlinked.map((item) => item.name));
+                await relinkActorTokens();
+              }
             })().catch(() => {});
           }, 2000);
         })().catch(() => {});
