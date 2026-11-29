@@ -4,6 +4,10 @@ import { readFileSync } from "node:fs";
 import { runArchiveServerChecks } from "../scripts/archiveServerCheckCore.mjs";
 import {
   ARCHIVE_DEFAULT_ORIGINS,
+  ARCHIVE_LIBRARY_MAX_BODY_BYTES,
+  ARCHIVE_LIBRARY_MAX_VALUE_BYTES,
+  ARCHIVE_LIBRARY_PREFIX,
+  ARCHIVE_LIBRARY_SECTIONS,
   ARCHIVE_MAX_BODY_BYTES,
   ARCHIVE_MAX_ROOM_RECORDS,
   ARCHIVE_MAX_VALUE_BYTES,
@@ -77,9 +81,42 @@ test("A2: lo script PHP dichiara gli stessi limiti e le stesse sezioni del rifer
   assert.equal(constant("TI_TEST_ROOM_PREFIX"), `'${ARCHIVE_TEST_ROOM_PREFIX}'`);
   assert.equal(constant("TI_SECTIONS"), "['actor' => ['card', 'vitals', 'state'], 'card-key' => ['card']]");
   assert.equal(constant("TI_DEFAULT_ORIGINS"), `[${ARCHIVE_DEFAULT_ORIGINS.map((origin) => `'${origin}'`).join(", ")}]`);
-  assert.deepEqual(ARCHIVE_SECTIONS, Object.fromEntries(Object.entries(ACTOR_ARCHIVE_SECTIONS).map(([kind, sections]) => [kind, [...sections]])));
+  // Lot L1 of docs/STUDIO_LIBRERIA_CONTENUTI.md: the content library's space, kinds and limits.
+  assert.equal(constant("TI_LIBRARY_PREFIX"), `'${ARCHIVE_LIBRARY_PREFIX}'`);
+  assert.equal(constant("TI_LIBRARY_SECTIONS"), "['statblock' => ['item'], 'boss-profile' => ['item'], 'buff' => ['item'], 'aura' => ['item']]");
+  assert.equal(Number(constant("TI_LIBRARY_MAX_BODY_BYTES")), ARCHIVE_LIBRARY_MAX_BODY_BYTES);
+  assert.equal(Number(constant("TI_LIBRARY_MAX_VALUE_BYTES")), ARCHIVE_LIBRARY_MAX_VALUE_BYTES);
+  assert.deepEqual({ ...ARCHIVE_SECTIONS, ...ARCHIVE_LIBRARY_SECTIONS }, Object.fromEntries(Object.entries(ACTOR_ARCHIVE_SECTIONS).map(([kind, sections]) => [kind, [...sections]])));
   // No secret and no address of a real server in the repository.
   const example = readFileSync(new URL("../server/archive/config.esempio.php", import.meta.url), "utf8");
   assert.match(example, /'key' => 'METTI-QUI-/);
   assert.doesNotMatch(php + example, /synology|\.me\b|192\.168\./i);
+});
+
+test("L1: uno script della versione 1 non conosce la libreria, e i controlli dicono di reinstallarlo", async () => {
+  const old = createArchiveServerReference({ key: KEY, library: false });
+  assert.equal(old.handle({ query: { room: "~libreria", since: "0" }, headers: { "x-ti-key": KEY } }).status, 400);
+  assert.equal(old.handle({ query: { room: "stanza", since: "0" }, headers: { "x-ti-key": KEY } }).status, 200, "the rooms answer as before");
+  const failed = (await runArchiveServerChecks({ fetch: old.fetch, url: URL_BASE, key: KEY, room: "prova-test" })).filter((result) => !result.ok);
+  assert.match(failed.find((result) => result.name.startsWith("risponde al saluto"))?.detail || "", /reinstalla archivio.php/);
+  assert.ok(failed.every((result) => result.name.startsWith("risponde al saluto") || /libreria/.test(result.name)), failed.map((result) => result.name).join("; "));
+});
+
+test("L1: la libreria e le stanze non si scambiano tipi, limiti e cancellazioni", () => {
+  const server = createArchiveServerReference({ key: KEY });
+  const put = (room, kind, section, json, id = "x") => server.handle({ method: "PUT", query: { room }, headers: { "x-ti-key": KEY },
+    body: JSON.stringify({ kind, id, name: "", section, baseRev: 0, at: 1, json }) }).status;
+  assert.equal(put("~libreria", "statblock", "item", "{}"), 200);
+  assert.equal(put("~libreria", "boss-profile", "item", "{}"), 200);
+  assert.equal(put("~libreria", "buff", "item", "{}"), 200);
+  assert.equal(put("~libreria", "aura", "item", "{}"), 200);
+  assert.equal(put("~libreria", "actor", "card", "{}"), 400);
+  assert.equal(put("stanza", "statblock", "item", "{}"), 400);
+  assert.equal(put("~libreria", "statblock", "card", "{}"), 400);
+  const big = JSON.stringify("x".repeat(ARCHIVE_LIBRARY_MAX_VALUE_BYTES - 10));
+  assert.equal(put("~libreria", "statblock", "item", big, "grande"), 200);
+  assert.equal(put("stanza", "card-key", "card", big, "grande"), 413);
+  assert.equal(server.handle({ method: "DELETE", query: { room: "~libreria" }, headers: { "x-ti-key": KEY } }).status, 403);
+  assert.equal(server.handle({ method: "GET", query: { room: "~~doppio", since: "0" }, headers: { "x-ti-key": KEY } }).status, 400);
+  assert.equal(server.handle({ method: "GET", query: { ping: "1" }, headers: { "x-ti-key": KEY } }).body.protocollo, 2);
 });

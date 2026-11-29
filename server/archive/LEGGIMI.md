@@ -3,6 +3,10 @@
 Lotto A2 di [PIANO_ARCHIVIO_ATTORI.md](../../docs/PIANO_ARCHIVIO_ATTORI.md). È uno script solo, senza database:
 tiene un file JSON per stanza e risponde al plugin dai computer del GM. I giocatori non lo chiamano mai.
 
+Dalla versione 2 (lotto L1 di [STUDIO_LIBRERIA_CONTENUTI.md](../../docs/STUDIO_LIBRERIA_CONTENUTI.md)) tiene anche la
+**libreria dei contenuti** del GM, cioè ciò che vale in ogni stanza: oggi gli statblock dei mostri importati. Sta in un
+file a parte, `~libreria.json`, accanto a quelli delle stanze.
+
 Su questo computer non c'è PHP: lo script si prova sul server vero, con il programma descritto più sotto, che
 dice quale risposta non torna. Il 28 novembre 2026 ha passato tutti e quindici i controlli su un server con
 PHP 8.2.
@@ -45,7 +49,8 @@ node scripts/check-archive-server.mjs https://<nome>:<porta>/archivio.php
 ```
 
 Il programma lavora in una stanza sua, `prova-…`, e alla fine la cancella. Non legge né scrive le stanze delle
-campagne. Deve finire con «Tutti i 15 controlli passati».
+campagne. Per la libreria lavora in uno spazio suo, `~prova-…`, e alla fine lo cancella: la libreria vera non la tocca.
+Deve finire con «Tutti i 22 controlli passati».
 
 | Cosa dice | Cosa vuol dire |
 | --- | --- |
@@ -56,6 +61,7 @@ campagne. Deve finire con «Tutti i 15 controlli passati».
 | `500` «cartella dei dati assente o non scrivibile» | `data_dir` è sbagliato, o manca il permesso di scrittura |
 | «restituisce il valore identico…» fallito | lo script ha riscritto il valore invece di conservarlo com'è |
 | una riga `NO` su `DELETE` o `PUT` | il server web non passa quel metodo a PHP |
+| «è lo script della versione 1» | sul server c'è ancora lo script vecchio: aggiornalo (sotto) |
 
 ## Cosa tiene al sicuro
 
@@ -63,14 +69,25 @@ campagne. Deve finire con «Tutti i 15 controlli passati».
 - **Solo HTTPS.** In chiaro la chiave si leggerebbe sulla rete.
 - **I dati fuori dalla cartella pubblicata.** Il server web non li serve mai direttamente.
 - **Le origini.** Da un browser risponde solo al plugin.
-- **I limiti.** 128 kB per richiesta, 64 kB per sezione, 2.000 voci per stanza.
-- **Le stanze di prova.** Si cancella solo una stanza il cui nome comincia per `prova-`.
+- **I limiti.** 128 kB per richiesta, 64 kB per sezione, 2.000 voci per stanza. Nella libreria 256 kB per richiesta
+  e 128 kB per voce, perché un profilo delle azioni di un boss arriva già a 49 kB.
+- **Le stanze di prova.** Si cancella solo una stanza il cui nome comincia per `prova-`, o `~prova-` nella libreria.
+- **Ogni cosa al suo posto.** Una stanza tiene solo attori e chiavi delle schede, la libreria solo i suoi contenuti.
 
 Tieni aggiornati il sistema del server e PHP: lo script è esposto a Internet.
 
+## Aggiornare lo script
+
+Quando esce una versione nuova di `archivio.php` cambia solo lo script, non la configurazione né i dati.
+
+1. Apri sul server la copia installata e annota la riga `TI_CONFIG_PATH`.
+2. Sostituiscila con il nuovo `archivio.php` e rimetti quella riga.
+3. Rifai la prova qui sopra.
+
 ## Copie di riserva
 
-Basta copiare la cartella `dati`: un file `.json` per stanza. I file `.lock` si possono ignorare.
+Basta copiare la cartella `dati`: un file `.json` per stanza e `~libreria.json` per la libreria. I file `.lock` si
+possono ignorare.
 
 ## Il protocollo
 

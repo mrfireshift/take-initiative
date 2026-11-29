@@ -84,5 +84,45 @@ export function createMonsterStatblockTextStore({ indexedDB = globalThis.indexed
         return { persisted: false, reason: fiveToolsArchiveErrorText(error) };
       }
     },
+    // La libreria dei contenuti (docs/STUDIO_LIBRERIA_CONTENUTI.md, lot L5): every record of this browser, read only,
+    // the session's ones too.
+    async list() {
+      const byKey = new Map();
+      try {
+        const db = await open();
+        for (const record of await requestResult(db.transaction([STORE], "readonly").objectStore(STORE).getAll())) {
+          if (isMonsterStatblockTextRecord(record)) byKey.set(record.key, record);
+        }
+      } catch {}
+      for (const [key, record] of session) byKey.set(key, record);
+      return [...byKey.values()];
+    },
+    // Lot L5: keeps a record that came from the library only if this browser has none for its reference or an older
+    // one, read and written in one transaction, so it never covers an import made at the same moment.
+    // { persisted, written, reason }.
+    async putIfNewer(record) {
+      if (!isMonsterStatblockTextRecord(record)) throw new Error("Testo dello statblock non valido.");
+      const sessionRecord = session.get(record.key);
+      if (sessionRecord && Number(sessionRecord.savedAt) >= Number(record.savedAt)) return { persisted: false, written: false, reason: "" };
+      try {
+        const db = await open();
+        const tx = db.transaction([STORE], "readwrite");
+        const done = transactionDone(tx);
+        const store = tx.objectStore(STORE);
+        let written = false;
+        const request = store.get(record.key);
+        request.onsuccess = () => {
+          const kept = request.result;
+          if (isMonsterStatblockTextRecord(kept) && Number(kept.savedAt) >= Number(record.savedAt)) return;
+          store.put(record);
+          written = true;
+        };
+        await done;
+        if (written) session.delete(record.key);
+        return { persisted: true, written, reason: "" };
+      } catch (error) {
+        return { persisted: false, written: false, reason: fiveToolsArchiveErrorText(error) };
+      }
+    },
   };
 }

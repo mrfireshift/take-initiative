@@ -705,8 +705,17 @@ if (actorArchiveSection) {
   });
 }
 
+// La libreria dei contenuti (docs/STUDIO_LIBRERIA_CONTENUTI.md, lot L5): its switch, beside the archive it shares the server with.
+let contentLibraryPanel = null;
+if (actorArchiveSection) {
+  import("./contentLibraryPanel.js").then(({ mountContentLibraryPanel }) => {
+    contentLibraryPanel = mountContentLibraryPanel(actorArchiveSection);
+  }, (error) => console.warn("[options-panel] libreria:", error?.message || error));
+}
+
 window.addEventListener("pagehide", () => {
   playerAssignmentPanel?.dispose();
   actorArchivePanel?.dispose();
+  contentLibraryPanel?.dispose();
   sceneLifecycle.dispose();
 });

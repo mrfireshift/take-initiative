@@ -4,12 +4,15 @@
 // described in test-support/archiveServerReference.js, whose answers it must give one for one:
 // scripts/check-archive-server.mjs tries it. Installation: LEGGIMI.md in this folder.
 // No key and no address live here: they are in the configuration file, outside the published folder.
+// Protocol 2 (docs/STUDIO_LIBRERIA_CONTENUTI.md, lot L1): a name that starts with «~» is a space of the GM's content
+// library, which no Owlbear room can be: «~libreria», and «~prova-…» for the checking program. It takes the library's
+// kinds only, with larger limits (decision L-D8); a room takes the actors' kinds only.
 declare(strict_types=1);
 
 // The only line to change in the installed copy: where the configuration file is (see config.esempio.php).
 const TI_CONFIG_PATH = '/percorso/fuori/dal/sito/ti-archivio/config.php';
 
-const TI_PROTOCOL = 1;
+const TI_PROTOCOL = 2;
 const TI_SERVICE = 'take-initiative-archivio';
 const TI_MIN_KEY_LENGTH = 32;
 const TI_MAX_BODY_BYTES = 131072;
@@ -17,6 +20,10 @@ const TI_MAX_VALUE_BYTES = 65536;
 const TI_MAX_ROOM_RECORDS = 2000;
 const TI_TEST_ROOM_PREFIX = 'prova-';
 const TI_SECTIONS = ['actor' => ['card', 'vitals', 'state'], 'card-key' => ['card']];
+const TI_LIBRARY_PREFIX = '~';
+const TI_LIBRARY_SECTIONS = ['statblock' => ['item'], 'boss-profile' => ['item'], 'buff' => ['item'], 'aura' => ['item']];
+const TI_LIBRARY_MAX_BODY_BYTES = 262144;
+const TI_LIBRARY_MAX_VALUE_BYTES = 131072;
 const TI_DEFAULT_ORIGINS = ['https://take-initiative.onrender.com', 'http://localhost:5173'];
 const TI_KEY_PLACEHOLDER = 'METTI-QUI-';
 
@@ -104,9 +111,14 @@ if ($method === 'GET' && isset($_GET['ping']) && !isset($_GET['room'])) {
 }
 
 $room = $_GET['room'] ?? '';
-if (!is_string($room) || preg_match('/^[A-Za-z0-9_-]{1,80}$/', $room) !== 1) {
+if (!is_string($room) || preg_match('/^~?[A-Za-z0-9_-]{1,80}$/', $room) !== 1) {
     ti_refuse(400, 'stanza non valida');
 }
+$isLibrary = str_starts_with($room, TI_LIBRARY_PREFIX);
+$spaceName = $isLibrary ? substr($room, strlen(TI_LIBRARY_PREFIX)) : $room;
+$sectionsByKind = $isLibrary ? TI_LIBRARY_SECTIONS : TI_SECTIONS;
+$maxBodyBytes = $isLibrary ? TI_LIBRARY_MAX_BODY_BYTES : TI_MAX_BODY_BYTES;
+$maxValueBytes = $isLibrary ? TI_LIBRARY_MAX_VALUE_BYTES : TI_MAX_VALUE_BYTES;
 $dir = rtrim((string) ($config['data_dir'] ?? ''), '/');
 if ($dir === '' || !@is_dir($dir) || !@is_writable($dir)) {
     ti_refuse(500, 'cartella dei dati assente o non scrivibile');
@@ -131,7 +143,7 @@ if ($method === 'GET') {
 }
 
 if ($method === 'DELETE') {
-    if (!str_starts_with($room, TI_TEST_ROOM_PREFIX)) {
+    if (!str_starts_with($spaceName, TI_TEST_ROOM_PREFIX)) {
         ti_refuse(403, 'si cancella solo una stanza di prova');
     }
     if (is_file($file) && !@unlink($file)) {
@@ -144,8 +156,8 @@ if ($method !== 'PUT') {
     ti_refuse(405, 'metodo non previsto');
 }
 
-$raw = file_get_contents('php://input', false, null, 0, TI_MAX_BODY_BYTES + 1);
-if ($raw === false || strlen($raw) > TI_MAX_BODY_BYTES) {
+$raw = file_get_contents('php://input', false, null, 0, $maxBodyBytes + 1);
+if ($raw === false || strlen($raw) > $maxBodyBytes) {
     ti_refuse(413, 'richiesta troppo grande');
 }
 $write = json_decode($raw, true, 16);
@@ -160,7 +172,7 @@ $json = $write['json'] ?? null;
 $name = is_string($write['name'] ?? null) && strlen($write['name']) <= 480 ? $write['name'] : '';
 $baseRev = ti_integer($write['baseRev'] ?? null);
 $at = ti_integer($write['at'] ?? null);
-if (!is_string($kind) || !isset(TI_SECTIONS[$kind]) || !is_string($section) || !in_array($section, TI_SECTIONS[$kind], true)) {
+if (!is_string($kind) || !isset($sectionsByKind[$kind]) || !is_string($section) || !in_array($section, $sectionsByKind[$kind], true)) {
     ti_refuse(400, 'tipo o sezione non validi');
 }
 if (!is_string($id) || $id === '' || strlen($id) > 4096) {
@@ -169,7 +181,7 @@ if (!is_string($id) || $id === '' || strlen($id) > 4096) {
 if ($baseRev === null || $at === null) {
     ti_refuse(400, 'revisione o data non valide');
 }
-if (!is_string($json) || strlen($json) > TI_MAX_VALUE_BYTES) {
+if (!is_string($json) || strlen($json) > $maxValueBytes) {
     ti_refuse(413, 'valore assente o troppo grande');
 }
 // The value is stored as the text it came as, never rebuilt: only checked to be JSON.

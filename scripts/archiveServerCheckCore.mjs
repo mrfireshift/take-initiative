@@ -1,7 +1,9 @@
 // Archivio degli attori (docs/PIANO_ARCHIVIO_ATTORI.md), lotto A2: the checks an archive server must pass. They speak
 // the protocol described in test-support/archiveServerReference.js to a real address (scripts/check-archive-server.mjs)
 // or to the reference itself (test/archiveServerCheck.test.js). They work in a room of their own, `prova-…`, and delete
-// it at the end: no campaign's room is read or written.
+// it at the end: no campaign's room is read or written. The content library's checks (protocol 2, lot L1 of
+// docs/STUDIO_LIBRERIA_CONTENUTI.md) work in a library space of their own, `~prova-…`, deleted at the end too: the GM's
+// library, `~libreria`, is never read or written.
 const ORIGIN = "https://take-initiative.onrender.com";
 
 function describe(value) {
@@ -42,7 +44,8 @@ export async function runArchiveServerChecks({ fetch, url, key, room = `prova-${
 
   await check("risponde al saluto con la chiave giusta", async () => {
     const answer = await call("GET", { ping: 1 });
-    return expectStatus(answer, 200) || (answer.data?.ok === true && answer.data.protocollo === 1 ? "" : `risposta inattesa: ${describe(answer.data)}`);
+    if (answer.status === 200 && answer.data?.ok === true && answer.data.protocollo === 1) return "è lo script della versione 1, senza la libreria: reinstalla archivio.php";
+    return expectStatus(answer, 200) || (answer.data?.ok === true && answer.data.protocollo === 2 ? "" : `risposta inattesa: ${describe(answer.data)}`);
   });
   await check("rifiuta una chiave sbagliata o assente", async () => {
     const wrong = await call("GET", { ping: 1 }, { headers: { "X-TI-Key": "x".repeat(40) }, withKey: false });
@@ -112,6 +115,40 @@ export async function runArchiveServerChecks({ fetch, url, key, room = `prova-${
       if (answer.status !== status) return `${describe(typeof body === "string" ? body : { ...body, json: undefined })}: ${expectStatus(answer, status)}`;
     }
     return "";
+  });
+  const library = `~${room}`;
+  const statblock = (extra = {}) => ({ kind: "statblock", id: "goblin|mm", name: "Goblin", section: "item", baseRev: 0, at: T0,
+    json: JSON.stringify({ key: "goblin|mm", ref: "goblin|mm", name: "Goblin", kind: "text", data: "Goblin di prova.", savedAt: T0 }), ...extra });
+  await check("la libreria accetta uno statblock e lo restituisce identico", async () => {
+    const put = await call("PUT", { room: library }, { body: statblock() });
+    if (put.status !== 200) return expectStatus(put, 200);
+    if (put.data?.rev !== 1 || put.data.seq !== 1) return describe(put.data);
+    const answer = await call("GET", { room: library, since: 0 });
+    const record = answer.data?.records?.[0];
+    return answer.data?.records?.length === 1 && record.kind === "statblock" && record.sections.item.json === statblock().json ? "" : describe(answer.data);
+  });
+  await check("la libreria rifiuta una scrittura partita da una revisione vecchia", async () => {
+    const answer = await call("PUT", { room: library }, { body: statblock({ at: T0 + 1000, json: JSON.stringify({ altro: true }) }) });
+    return expectStatus(answer, 409) || (answer.data?.section?.rev === 1 ? "" : describe(answer.data));
+  });
+  await check("la libreria tiene un valore da 100 kB, una stanza no", async () => {
+    const json = JSON.stringify("x".repeat(100000));
+    const inLibrary = await call("PUT", { room: library }, { body: statblock({ id: "grande|prova", json }) });
+    const inRoom = await call("PUT", { room }, { body: write({ id: "actor-grande", json }) });
+    return expectStatus(inLibrary, 200) || expectStatus(inRoom, 413);
+  });
+  await check("la libreria rifiuta un valore oltre i 128 kB", async () => (
+    expectStatus(await call("PUT", { room: library }, { body: statblock({ id: "troppo|prova", json: JSON.stringify("x".repeat(140000)) }) }), 413)));
+  await check("ogni tipo resta al suo posto: attori nelle stanze, contenuti nella libreria", async () => (
+    expectStatus(await call("PUT", { room: library }, { body: write({ id: "actor-fuori-posto" }) }), 400)
+    || expectStatus(await call("PUT", { room }, { body: statblock({ id: "fuori|posto" }) }), 400)
+    || expectStatus(await call("PUT", { room: library }, { body: statblock({ kind: "pet" }) }), 400)));
+  await check("non cancella la libreria vera", async () => expectStatus(await call("DELETE", { room: "~libreria" }), 403));
+  await check("cancella lo spazio di prova della libreria", async () => {
+    const removed = await call("DELETE", { room: library });
+    if (removed.status !== 200) return expectStatus(removed, 200);
+    const answer = await call("GET", { room: library, since: 0 });
+    return answer.data?.seq === 0 && answer.data.records.length === 0 ? "" : describe(answer.data);
   });
   await check("non cancella una stanza che non è di prova", async () => expectStatus(await call("DELETE", { room: "campagna-vera" }), 403));
   await check("cancella la stanza di prova", async () => {

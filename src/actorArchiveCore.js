@@ -16,6 +16,11 @@ export const ACTOR_ARCHIVE_KIND_CARD_KEY = "card-key";
 export const ACTOR_ARCHIVE_SECTIONS = Object.freeze({
   [ACTOR_ARCHIVE_KIND_ACTOR]: Object.freeze(["card", "vitals", "state"]),
   [ACTOR_ARCHIVE_KIND_CARD_KEY]: Object.freeze(["card"]),
+  // The content library (docs/STUDIO_LIBRERIA_CONTENUTI.md, lot L2): kept in the space «~libreria», never in a room.
+  statblock: Object.freeze(["item"]),
+  "boss-profile": Object.freeze(["item"]),
+  buff: Object.freeze(["item"]),
+  aura: Object.freeze(["item"]),
 });
 // A card-key record is found by a registry key, which may be an image address.
 const MAX_ID_LENGTH = 1024;

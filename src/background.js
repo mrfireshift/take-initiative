@@ -100,6 +100,7 @@ import { retainActorVitalsRegistryWithinByteBudget } from "./actorVitalsCore.js"
 import { retainPlayerAssignmentMemoryWithinByteBudget } from "./playerAssignmentMemoryCore.js";
 import { roomBudgetPruningNotice } from "./roomBudgetNoticeCore.js";
 import { mountActorArchiveSync } from "./actorArchiveSyncRuntime.js";
+import { mountContentLibrarySync } from "./contentLibrarySyncRuntime.js";
 import { actorArchiveEnabled, createActorArchiveStore } from "./actorArchiveStore.js";
 import { actorIdentityMergeMap, actorIdentityMergedTokenMeta } from "./actorIdentityMergeCore.js";
 import { mountActorStateArchive } from "./actorStateArchive.js";
@@ -660,6 +661,10 @@ OBR.onReady(async () => {
         subscribeSceneReady: (listener) => subscribeSceneEpoch(({ phase }) => { if (phase === "ready") listener(); }),
       });
       window.addEventListener("pagehide", () => actorArchiveSync.stop(), { once: true });
+      // La libreria dei contenuti (docs/STUDIO_LIBRERIA_CONTENUTI.md, lot L5): with the library on in this browser and the
+      // archive's server configured, the monsters' stat blocks follow the GM on every computer. Scene and tokens untouched.
+      const contentLibrarySync = mountContentLibrarySync({ obr: OBR });
+      window.addEventListener("pagehide", () => contentLibrarySync.stop(), { once: true });
       // Lot A5: the play state of the restored tokens goes to the archive while the scene lasts (archive on only).
       const unmountActorState = mountActorStateArchive();
       window.addEventListener("pagehide", () => unmountActorState(), { once: true });

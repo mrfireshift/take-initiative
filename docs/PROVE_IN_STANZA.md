@@ -114,12 +114,13 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C9. Animazioni | 8 |
 | C10. Compilazione lasciata con un clic fuori | 3 |
 | C11. Modalità di movimento sulla riga del nome | 3 |
-| **D. Avvisi, registro e gioco online** | **68** |
+| **D. Avvisi, registro e gioco online** | **74** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
 | D3. Gioco online | 6 |
 | D4. Dadi online | 2 |
 | D5. Archivio degli attori | 44 |
+| D6. Libreria dei contenuti: gli statblock su tutti i computer | 6 |
 | **E. Verifiche guidate: bugfix e fluidità** | **11** |
 | E1. Verifica del bugfix (L23) e controlli a mano | 8 |
 | E2. Fluidità e misure, facoltative | 3 |
@@ -133,7 +134,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **800** |
+| **Totale** | **806** |
 
 ## A. Incantesimi
 
@@ -1574,6 +1575,19 @@ L'archivio è spento finché non lo accendi: sta in Opzioni → **Archivio degli
 - [ ] **Tutti agganciati all'ingresso (Q0–Q3):** in una scena che non usi da tempo trascina dalla barra i PG ed Ezmerelda e mettili in iniziativa: senza F5 e senza «Riallinea la scena» hanno tutti identità, PF del registro e scheda (riga `due secondi dopo`). Se compare `[actor-archive] identità persa`, mandala: dice chi l'ha tolta. Un PG mai salvato prende ancora i PF per nome. (voce nuova: STUDIO_VALORI_VECCHI_IN_STANZA.md, Q0–Q3)
 - [ ] **Verifica dei ripristini:** apri prima la scena dove Ezmerelda ha 87/87 con Aiuto (console: `registro aggiornato con i PF interi`). Poi in una scena nuova trascina PG ed Ezmerelda e mettili in iniziativa: entro due o tre secondi, senza «Riallinea», hanno PF del registro e Aiuto (Ezmerelda 87/87). Se compare `ripristino annullato da un'altra scrittura, rifatto`, è la verifica che ha riparato. (voce nuova: STUDIO_VALORI_VECCHI_IN_STANZA.md, verifica dei ripristini)
 - [ ] **Riallineamento a scritture finite:** in una scena nuova trascina dalla barra PG ed Ezmerelda e mettili in iniziativa, senza premere «Riallinea la scena». Entro 2–5 secondi compare `[actor-archive] riallineo i token appena entrati` e tutti hanno identità, PF del registro, scheda e Aiuto. Ripeti tre volte: il risultato è sempre lo stesso. (voce nuova: STUDIO_VALORI_VECCHI_IN_STANZA.md, riallineamento a scritture finite)
+
+### D6. Libreria dei contenuti: gli statblock su tutti i computer
+
+Fonte: [STUDIO_LIBRERIA_CONTENUTI.md](STUDIO_LIBRERIA_CONTENUTI.md), lotti L1, L2 e L5 (§10 e «Esito del primo giro»); memoria `content-library-study`. Fatto il 29/11.
+
+La libreria è spenta finché non la accendi: sta in Opzioni → **Archivio degli attori** → **Libreria**, e vale per questo browser. Usa il server e la chiave dell'archivio. Serve la build pubblicata su tutti e due i computer e lo script del server aggiornato.
+
+- [ ] **Lo script aggiornato (L1):** reinstallato `archivio.php` sul server dell'archivio, `node scripts/check-archive-server.mjs` finisce con «Tutti i 22 controlli passati». L'archivio degli attori lavora come prima: le schede si salvano e lo stato dice «Niente in coda». (voce nuova: STUDIO_LIBRERIA_CONTENUTI.md, L1)
+- [ ] **Accesa sul laptop (L5):** accendi **Usa la libreria in questo browser**: entro qualche secondo la riga sotto dice «Allineata alle …: 14 statblock nella libreria». Sul server, nella cartella dei dati, c'è `~libreria.json`. (voce nuova: STUDIO_LIBRERIA_CONTENUTI.md, L5)
+- [ ] **L'unione sulla workstation (L5):** accendila sulla workstation: la riga dice 17 statblock. Ricarica la stanza sul laptop: anche lì 17. Sulla workstation, un token di Manticore (importato solo sul laptop) mostra il riquadro «Testo dello statblock» nella console degli attacchi; sul laptop lo stesso per Intellect Devourer. (voce nuova: STUDIO_LIBRERIA_CONTENUTI.md, L5)
+- [ ] **Un import nuovo arriva (L5):** sulla workstation importa lo statblock di un mostro nuovo nella sua scheda. Sul laptop ricarica la stanza: la riga dice uno statblock in più e la console di un token di quel mostro mostra il testo. Una console già aperta prima dell'arrivo lo mostra dopo averla riaperta. (voce nuova: STUDIO_LIBRERIA_CONTENUTI.md, L5)
+- [ ] **Server spento (L5):** con il server non raggiungibile importa uno statblock: l'import riesce, compare una volta sola «Libreria: Server non raggiungibile…» e la riga dice «Non allineata». Tornato il server, entro mezzo minuto la riga torna «Allineata» con lo statblock in più. (voce nuova: STUDIO_LIBRERIA_CONTENUTI.md, L5)
+- [ ] **Spenta non chiama nessuno (L5):** spegni la libreria e ricarica la stanza. F12 → **Rete**, filtro `archivio`: nessuna richiesta con `~libreria` (con `%7Elibreria` nell'indirizzo), mentre quelle dell'archivio degli attori continuano. Gli statblock restano tutti. (voce nuova: STUDIO_LIBRERIA_CONTENUTI.md, L5)
 
 ## E. Verifiche guidate: bugfix e fluidità
 

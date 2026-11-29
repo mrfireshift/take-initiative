@@ -11,9 +11,12 @@
 //                                 → 200 { ok, rev, seq } when baseRev is the section's revision (0 for a new one)
 //                                 → 409 { ok: false, errore, section, seq } when it is not: `section` is the server's
 //   DELETE ?room=prova-…          → { ok }: only a room of the checking program can be deleted
+// Protocol 2 (docs/STUDIO_LIBRERIA_CONTENUTI.md, lot L1): a name that starts with «~» is a space of the GM's content
+// library, which no Owlbear room can be: «~libreria», and «~prova-…» for the checking program. It takes the library's
+// kinds only, with larger limits (decision L-D8); a room takes the actors' kinds only.
 // `json` is the section's value as JSON text: the server stores and returns it as it came, without reading it, so an
 // empty object never comes back as an empty list.
-export const ARCHIVE_PROTOCOL = 1;
+export const ARCHIVE_PROTOCOL = 2;
 export const ARCHIVE_SERVICE = "take-initiative-archivio";
 export const ARCHIVE_MIN_KEY_LENGTH = 32;
 export const ARCHIVE_MAX_BODY_BYTES = 131072;
@@ -21,9 +24,14 @@ export const ARCHIVE_MAX_VALUE_BYTES = 65536;
 export const ARCHIVE_MAX_ROOM_RECORDS = 2000;
 export const ARCHIVE_TEST_ROOM_PREFIX = "prova-";
 export const ARCHIVE_SECTIONS = Object.freeze({ actor: ["card", "vitals", "state"], "card-key": ["card"] });
+export const ARCHIVE_LIBRARY_PREFIX = "~";
+export const ARCHIVE_LIBRARY_SECTIONS = Object.freeze({ statblock: ["item"], "boss-profile": ["item"], buff: ["item"], aura: ["item"] });
+export const ARCHIVE_LIBRARY_MAX_BODY_BYTES = 262144;
+export const ARCHIVE_LIBRARY_MAX_VALUE_BYTES = 131072;
 export const ARCHIVE_DEFAULT_ORIGINS = Object.freeze(["https://take-initiative.onrender.com", "http://localhost:5173"]);
 
 const ROOM_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;
+const SPACE_PATTERN = /^~?[A-Za-z0-9_-]{1,80}$/;
 const byteLength = (text) => new TextEncoder().encode(text).length;
 
 function integer(value) {
@@ -41,7 +49,8 @@ function isJsonText(text) {
 
 // request: { method, query: { room, since, ping }, headers (lower-case names), body (text) }
 // → { status, headers, body (object, or null for an answer without one) }
-export function createArchiveServerReference({ key, origins = ARCHIVE_DEFAULT_ORIGINS } = {}) {
+// library: false answers as a script of protocol 1, without the library's spaces (the client's tests of an old server).
+export function createArchiveServerReference({ key, origins = ARCHIVE_DEFAULT_ORIGINS, library = true } = {}) {
   const rooms = new Map();
 
   function handle({ method = "GET", query = {}, headers = {}, body = "" } = {}) {
@@ -66,10 +75,15 @@ export function createArchiveServerReference({ key, origins = ARCHIVE_DEFAULT_OR
     if (String(headers["x-ti-key"] || "") !== key) return refuse(401, "chiave mancante o sbagliata");
 
     if (method === "GET" && query.ping !== undefined && query.room === undefined) {
-      return reply(200, { ok: true, servizio: ARCHIVE_SERVICE, protocollo: ARCHIVE_PROTOCOL });
+      return reply(200, { ok: true, servizio: ARCHIVE_SERVICE, protocollo: library ? ARCHIVE_PROTOCOL : 1 });
     }
     const roomId = String(query.room ?? "");
-    if (!ROOM_PATTERN.test(roomId)) return refuse(400, "stanza non valida");
+    if (!(library ? SPACE_PATTERN : ROOM_PATTERN).test(roomId)) return refuse(400, "stanza non valida");
+    const isLibrary = roomId.startsWith(ARCHIVE_LIBRARY_PREFIX);
+    const spaceName = isLibrary ? roomId.slice(ARCHIVE_LIBRARY_PREFIX.length) : roomId;
+    const sectionsByKind = isLibrary ? ARCHIVE_LIBRARY_SECTIONS : ARCHIVE_SECTIONS;
+    const maxBodyBytes = isLibrary ? ARCHIVE_LIBRARY_MAX_BODY_BYTES : ARCHIVE_MAX_BODY_BYTES;
+    const maxValueBytes = isLibrary ? ARCHIVE_LIBRARY_MAX_VALUE_BYTES : ARCHIVE_MAX_VALUE_BYTES;
     const room = rooms.get(roomId) || { seq: 0, records: new Map() };
 
     if (method === "GET") {
@@ -80,13 +94,13 @@ export function createArchiveServerReference({ key, origins = ARCHIVE_DEFAULT_OR
     }
 
     if (method === "DELETE") {
-      if (!roomId.startsWith(ARCHIVE_TEST_ROOM_PREFIX)) return refuse(403, "si cancella solo una stanza di prova");
+      if (!spaceName.startsWith(ARCHIVE_TEST_ROOM_PREFIX)) return refuse(403, "si cancella solo una stanza di prova");
       rooms.delete(roomId);
       return reply(200, { ok: true });
     }
 
     if (method !== "PUT") return refuse(405, "metodo non previsto");
-    if (byteLength(String(body)) > ARCHIVE_MAX_BODY_BYTES) return refuse(413, "richiesta troppo grande");
+    if (byteLength(String(body)) > maxBodyBytes) return refuse(413, "richiesta troppo grande");
     let write = null;
     try { write = JSON.parse(String(body)); } catch {}
     if (!write || typeof write !== "object" || Array.isArray(write)) return refuse(400, "il corpo non è JSON");
@@ -94,10 +108,10 @@ export function createArchiveServerReference({ key, origins = ARCHIVE_DEFAULT_OR
     const name = typeof write.name === "string" ? write.name.slice(0, 120) : "";
     const baseRev = integer(write.baseRev);
     const at = integer(write.at);
-    if (!Object.hasOwn(ARCHIVE_SECTIONS, kind) || !ARCHIVE_SECTIONS[kind].includes(section)) return refuse(400, "tipo o sezione non validi");
+    if (!Object.hasOwn(sectionsByKind, kind) || !sectionsByKind[kind].includes(section)) return refuse(400, "tipo o sezione non validi");
     if (typeof id !== "string" || !id || id.length > 1024) return refuse(400, "id non valido");
     if (baseRev === null || at === null) return refuse(400, "revisione o data non valide");
-    if (typeof json !== "string" || byteLength(json) > ARCHIVE_MAX_VALUE_BYTES) return refuse(413, "valore assente o troppo grande");
+    if (typeof json !== "string" || byteLength(json) > maxValueBytes) return refuse(413, "valore assente o troppo grande");
     if (!isJsonText(json)) return refuse(400, "il valore non è JSON");
 
     const recordKey = `${kind}|${id}`;

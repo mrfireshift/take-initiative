@@ -3,7 +3,8 @@
 Stato: studio, 29/11. Nessun codice del plugin scritto. Decisioni L-D1…L-D7 approvate dal GM il 29/11 come proposte.
 L0 fatto il 29/11 (§9, «Esito di L0»): buff e aure vuoti, statblock e profili dei boss diversi tra i due computer,
 pacchetti uguali. Il 29/11 il GM ha approvato l'ordine nuovo dei lotti e L-D8 (128 kB per valore nella libreria).
-Patch prevista del primo giro, L1 + L2 + L5, nel §10: in attesa del via.
+Primo giro (L1 + L2 + L5) approvato e fatto il 29/11 (§10, «Esito del primo giro»): resta da reinstallare lo script sul
+server e la prova in stanza D6.
 
 Continua `docs/STUDIO_ARCHIVIO_ATTORI.md` e `docs/PIANO_ARCHIVIO_ATTORI.md`: lì il server tiene i dati degli attori di
 una stanza, qui si chiede se può tenere anche ciò che il GM prepara una volta e usa in ogni stanza.
@@ -513,3 +514,39 @@ Rischi:
    - uno statblock importato sull'uno compare nella console dell'altro;
    - a server spento l'import funziona e parte al ritorno della rete;
    - spegnendo la casella non parte più niente.
+
+### Esito del primo giro (29/11)
+
+Approvato dal GM il 29/11 e fatto come scritto sopra, senza deviazioni.
+
+- **L1.** `archivio.php` e il server di riferimento parlano il protocollo 2: lo spazio `~…`, i quattro tipi della
+  libreria, 128 kB per valore e 256 kB per richiesta, la cancellazione solo di `~prova-…`. Il programma di verifica
+  ha 22 controlli: i 15 di prima e 7 della libreria. Su uno script della versione 1 il primo controllo dice di
+  reinstallarlo. Il `LEGGIMI.md` del server spiega la libreria e come aggiornare lo script.
+- **L2.** I quattro tipi in `ACTOR_ARCHIVE_SECTIONS`, e il modulo nuovo `contentLibraryCore.js`.
+- **L5.** Questi i pezzi:
+  - nel deposito degli statblock, `list` e `putIfNewer`;
+  - nel caricatore, l'avviso sul canale;
+  - il servizio `contentLibrarySyncRuntime.js`, montato nello sfondo del GM;
+  - la scheda «Libreria» nelle Opzioni (`contentLibraryPanel.js`), provata al banco: accesa senza server dice di
+    impostarlo, spenta torna «Spenta».
+- **Prove automatiche.**
+  - Le prove nuove sono 10: 8 in `test/contentLibrary.test.js` e 2 in `test/archiveServerCheck.test.js`.
+    Coprono l'unione 14 + 3 = 17, la versione più recente anche dopo un 409, la libreria spenta, lo script vecchio,
+    il server irraggiungibile, `putIfNewer` e l'avviso del caricatore.
+  - In una copia pulita (HEAD più questi file) passano tutte le 6.756 prove.
+  - Nella cartella condivisa ne fallisce una, A4 dei PF: viene da `actorVitalsStore.js`, che un'altra sessione sta
+    cambiando, non da questi file.
+- **Build** riuscita, fuori da `dist`.
+- **Prove in stanza:** D6 in `docs/PROVE_IN_STANZA.md`, sei voci.
+
+Una cosa da sapere: lo specchio fa un giro all'avvio dello sfondo, quando salvi uno statblock o cambi l'interruttore, e
+quando torna la rete. Uno statblock importato sull'altro computer arriva quindi al prossimo caricamento della stanza,
+non mentre giochi. Se dopo la prova serve prima, basta un giro anche a ogni apertura di scena, come fa l'archivio
+degli attori: è una riga.
+
+Resta:
+
+- il GM reinstalla lo script sul server (L-D6), guidato, e fa girare la verifica;
+- la prova in stanza D6;
+- poi L4, i profili dei boss, con la sua patch scritta qui prima del codice.

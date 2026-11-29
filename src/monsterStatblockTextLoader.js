@@ -2,6 +2,7 @@ import { createFiveToolsArchiveStore } from "./fiveToolsArchiveStore.js";
 import { fiveToolsCollection, fiveToolsMonsterToStatblock } from "./fiveToolsMonsterCore.js";
 import { monsterStatblockTextRecord, monsterStatblockTextView } from "./monsterStatblockTextCore.js";
 import { createMonsterStatblockTextStore } from "./monsterStatblockTextStore.js";
+import { notifyContentLibraryDirty } from "./contentLibraryCore.js";
 
 // A monster's full stat block as the sheet and the console read it (fase 4, lotti 4b e 5): the record kept at its import,
 // else, for a 5eTools monster, the monster in the archive's books kept in this browser. { header, sections } or null when
@@ -43,7 +44,10 @@ export function createMonsterStatblockTextLoader({ store = createMonsterStatbloc
     async put(record) {
       const prefix = `${String(record?.ref || "").toLowerCase()}::`;
       for (const key of [...views.keys()]) if (key.startsWith(prefix)) views.delete(key);
-      return store.put(record);
+      const kept = await store.put(record);
+      // La libreria dei contenuti, lot L5: the GM's background sends it to the library when it is switched on.
+      notifyContentLibraryDirty("statblock");
+      return kept;
     },
   };
 }
