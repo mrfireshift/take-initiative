@@ -1,7 +1,8 @@
 # Studio: la libreria dei contenuti sul server dell'archivio
 
 Stato: studio, 29/11. Nessun codice del plugin scritto. Decisioni L-D1…L-D7 approvate dal GM il 29/11 come proposte.
-L0: righe di misura pronte e provate al banco (§9), in attesa dei risultati dei due computer.
+L0 fatto il 29/11 (§9, «Esito di L0»): buff e aure vuoti, statblock e profili dei boss diversi tra i due computer,
+pacchetti uguali. Ordine dei lotti rivisto e decisione nuova L-D8 (limite per valore della libreria) in attesa.
 
 Continua `docs/STUDIO_ARCHIVIO_ATTORI.md` e `docs/PIANO_ARCHIVIO_ATTORI.md`: lì il server tiene i dati degli attori di
 una stanza, qui si chiede se può tenere anche ciò che il GM prepara una volta e usa in ogni stanza.
@@ -17,7 +18,7 @@ questo riguarda dati personali del GM, uguali in tutte le stanze e in tutte le c
 ## 2. Che cosa c'è oggi
 
 Letto nel codice il 29/11. I pesi dei pacchetti sono misurati sui file costruiti; gli altri pesi non sono misurati
-(servono i browser del GM, lotto L0).
+(servono i browser del GM, lotto L0). I pesi veri dei due computer sono nel §9, «Esito di L0».
 
 | Contenuto | Dove sta | Un elemento | Peso | Sull'altro computer |
 |---|---|---|---|---|
@@ -155,6 +156,7 @@ Ordine proposto: L0, poi L1–L3 insieme (il primo giro completo, sui contenuti 
 | **L-D5** | Interruttore? | Stesso server e stessa chiave dell'archivio, casella «Libreria» a parte, spenta finché non è provata |
 | **L-D6** | Reinstallare lo script sul server una volta? | Sì: senza, i tipi nuovi sono rifiutati |
 | **L-D7** | «Esporta» e «Importa» della libreria in un file? | Sì, come copia di sicurezza anche a server spento |
+| **L-D8** | Limite per valore nello spazio `libreria` (aggiunta dopo L0, in attesa)? | 128 kB per valore e 256 kB per richiesta, solo per la libreria; le stanze restano come sono |
 
 ## 9. L0: la misura
 
@@ -331,6 +333,54 @@ una chiave di 99.000 caratteri. È vicino al limite di 64 kB per valore del serv
 potrebbe non entrare in un record. Da guardare con i pesi veri prima di L1, perché decide se il tipo `boss-profile`
 chiede un limite più alto o un record diviso.
 
-### Esito di L0
+### Esito di L0 (29/11)
 
-In attesa dei risultati dei due computer.
+Misurato nei due browser del GM, nel contesto `background.html` del plugin di produzione, alle 10:34 e 10:35.
+
+| Deposito | Laptop | Workstation | In comune | Unione |
+|---|---|---|---|---|
+| Statblock dei mostri | 14, 29,7 kB, il più grande 4,7 kB | 3, 6,4 kB | nessuno | 17, circa 36 kB |
+| Profili dei boss | 3 profili, 3 revisioni, 108,5 kB | 2 profili, 2 revisioni, 80,8 kB | Auril F2 e F3, stesse revisioni | 3 revisioni, 108,5 kB: alla workstation manca Shothragoth (27,7 kB) |
+| Buff salvati | nessuno | nessuno | | 0 |
+| Preset di aure | nessuno | nessuno | | 0 |
+| Pacchetti privati | PHB, Tasha, Xanathar, 1,23 MB | gli stessi, 1,23 MB | tutti e tre | |
+| Libri 5eTools | BGDIA, MM, MTF, XMM: 2,47 MB | MM, XMM: 2,02 MB | MM, XMM | alla workstation mancano BGDIA e MTF |
+| localStorage dell'origine | 350.887 caratteri, 7,0% | 236.050 caratteri, 4,7% | | |
+| Spazio del browser | 4,7 MB, non persistente | 5,2 MB, non persistente | | |
+
+Che cosa dice:
+
+1. **Il problema è reale per statblock e profili dei boss.** Dei 17 statblock nessuno è su tutti e due i computer.
+   Shothragoth c'è solo sul laptop. Tutti gli statblock sono di tipo `5etools`, anche quelli importati da testo
+   (riferimento `…|testo`): lo stesso mostro importato da testo sui due computer ha la stessa chiave e vince il
+   `savedAt` più recente, come vuole la regola 2.
+2. **Buff e aure sono vuoti su tutti e due.** Lo specchio di L3 oggi non porterebbe niente. Era il primo giro solo
+   perché erano i contenuti più piccoli, non perché servissero.
+3. **Lo spazio di localStorage non è un rischio per L4.** L'unione dei profili aggiunge 27,7 kB alla workstation e
+   niente al laptop. La chiave dei profili è sotto i 111.000 caratteri, contro i circa 5 milioni concessi. La chiave
+   più grande è `initiativeCards/local` (186.000 caratteri sul laptop), che appartiene all'archivio degli attori.
+4. **Il limite per valore del server sì.** La revisione più grande, Auril F2, pesa 49.791 byte: il 76% dei 65.536
+   ammessi. La richiesta intera, con il valore escapato dentro il corpo, fa 52.210 byte, sotto i 131.072. Il JSON è
+   annidato a 8 livelli contro i 64 del server (misurato sulla stessa revisione nelle prove). Entra oggi. Un boss con
+   più azioni potrebbe non entrare, e il valore rifiutato resterebbe solo su quel computer.
+5. **I pacchetti privati sono già su tutti e due i computer.** L-D4 è confermata: L8 non serve. Fa eccezione Tasha,
+   reimportato sul laptop il 16/11 (449,7 kB) e fermo al 30/10 sulla workstation (449,5 kB). Basta reimportare il
+   file sulla workstation.
+6. **I libri 5eTools pesano da 70 kB a 1,12 MB l'uno**, 2,47 MB sul laptop: conferma di sincronizzarne solo l'elenco
+   (L7). Gli statblock salvati portano già i loro dati, quindi la console mostra il testo anche senza il libro.
+7. **La libreria sul server sarebbe piccola.** Oggi sono 20 record e circa 145 kB, riscritti interi a ogni
+   salvataggio: un file della stessa taglia di quello di una stanza.
+8. **Lo spazio del browser non è persistente** su nessuno dei due computer. Con 5 MB usati su 10 GB uno sfratto è
+   improbabile: il rischio vero resta la pulizia dei dati del sito, ed è quello che la libreria copre.
+
+Che cosa cambia nella raccomandazione:
+
+- **A e C restano.** B (L8) cade.
+- **Ordine nuovo:** L1 + L2 + L5 (server, tipi, specchio degli statblock), con l'interruttore «Libreria» già in
+  questo primo giro (L-D5); poi L4 (profili dei boss), L7 (elenco dei libri), L6 («Esporta», «Importa», stato), e
+  L3 (buff e aure) per ultimo. I tipi `buff` e `aura` entrano comunque nel server con L1, così L3 non chiede una
+  seconda reinstallazione.
+- **Decisione nuova, L-D8:** il limite per valore nello spazio `libreria`. Proposta: 128 kB per valore e 256 kB per
+  richiesta, solo per `libreria` (le stanze restano a 64 e 128 kB). Sono due costanti nello script che il GM
+  reinstalla comunque con L1, e il profilo più grande arriverebbe al 38%. L'alternativa è tenere 64 kB e far dire
+  allo specchio «profilo troppo grande per il server: resta su questo computer».
