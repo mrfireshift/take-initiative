@@ -2,7 +2,8 @@
 
 Stato: studio, 29/11. Nessun codice del plugin scritto. Decisioni L-D1…L-D7 approvate dal GM il 29/11 come proposte.
 L0 fatto il 29/11 (§9, «Esito di L0»): buff e aure vuoti, statblock e profili dei boss diversi tra i due computer,
-pacchetti uguali. Ordine dei lotti rivisto e decisione nuova L-D8 (limite per valore della libreria) in attesa.
+pacchetti uguali. Il 29/11 il GM ha approvato l'ordine nuovo dei lotti e L-D8 (128 kB per valore nella libreria).
+Patch prevista del primo giro, L1 + L2 + L5, nel §10: in attesa del via.
 
 Continua `docs/STUDIO_ARCHIVIO_ATTORI.md` e `docs/PIANO_ARCHIVIO_ATTORI.md`: lì il server tiene i dati degli attori di
 una stanza, qui si chiede se può tenere anche ciò che il GM prepara una volta e usa in ogni stanza.
@@ -156,7 +157,7 @@ Ordine proposto: L0, poi L1–L3 insieme (il primo giro completo, sui contenuti 
 | **L-D5** | Interruttore? | Stesso server e stessa chiave dell'archivio, casella «Libreria» a parte, spenta finché non è provata |
 | **L-D6** | Reinstallare lo script sul server una volta? | Sì: senza, i tipi nuovi sono rifiutati |
 | **L-D7** | «Esporta» e «Importa» della libreria in un file? | Sì, come copia di sicurezza anche a server spento |
-| **L-D8** | Limite per valore nello spazio `libreria` (aggiunta dopo L0, in attesa)? | 128 kB per valore e 256 kB per richiesta, solo per la libreria; le stanze restano come sono |
+| **L-D8** | Limite per valore nello spazio `libreria` (aggiunta dopo L0, approvata il 29/11)? | 128 kB per valore e 256 kB per richiesta, solo per la libreria; le stanze restano come sono |
 
 ## 9. L0: la misura
 
@@ -376,7 +377,7 @@ Che cosa dice:
 Che cosa cambia nella raccomandazione:
 
 - **A e C restano.** B (L8) cade.
-- **Ordine nuovo:** L1 + L2 + L5 (server, tipi, specchio degli statblock), con l'interruttore «Libreria» già in
+- **Ordine nuovo (approvato il 29/11):** L1 + L2 + L5 (server, tipi, specchio degli statblock), con l'interruttore «Libreria» già in
   questo primo giro (L-D5); poi L4 (profili dei boss), L7 (elenco dei libri), L6 («Esporta», «Importa», stato), e
   L3 (buff e aure) per ultimo. I tipi `buff` e `aura` entrano comunque nel server con L1, così L3 non chiede una
   seconda reinstallazione.
@@ -384,3 +385,131 @@ Che cosa cambia nella raccomandazione:
   richiesta, solo per `libreria` (le stanze restano a 64 e 128 kB). Sono due costanti nello script che il GM
   reinstalla comunque con L1, e il profilo più grande arriverebbe al 38%. L'alternativa è tenere 64 kB e far dire
   allo specchio «profilo troppo grande per il server: resta su questo computer».
+
+## 10. Patch prevista del primo giro: L1 + L2 + L5
+
+Scritta il 29/11, prima del codice. Il primo giro porta gli statblock dei mostri da un computer all'altro, dietro
+l'interruttore «Libreria», spento finché non è provato (L-D5). Profili dei boss (L4), elenco dei libri (L7), «Esporta»
+e «Importa» (L6) e buff e aure (L3) vengono dopo, ciascuno con la sua patch scritta qui.
+
+Non tocca: `src/initiativeList.js`, metadata di scena, stanza o token, PF, turno, barre, il formato dei depositi
+esistenti, il motore `actorArchiveSync.js`, il servizio dell'archivio `actorArchiveSyncRuntime.js` e il pannello
+`actorArchivePanel.js`, sui quali lavora un'altra sessione.
+
+### L1: il server
+
+**Lo spazio della libreria.** Il parametro `room` accetta, oltre ai nomi di stanza di oggi
+(`[A-Za-z0-9_-]{1,80}`), un nome che comincia con `~`: `~libreria` per la libreria vera, `~prova-…` per il programma
+di verifica. Una stanza di Owlbear non può chiamarsi così, perché il suo nome non ha mai `~`. Il file è `~libreria.json`
+accanto a quelli delle stanze, con lo stesso blocco e la stessa scrittura per intero.
+
+**I tipi.** Nella libreria i tipi `statblock`, `boss-profile`, `buff` e `aura`, ognuno con una sezione sola, `item`.
+Entrano tutti e quattro ora, così L3 e L4 non chiedono di reinstallare lo script. Nelle stanze restano solo `actor` e
+`card-key`: un tipo della libreria in una stanza, o uno delle stanze nella libreria, riceve 400 «tipo o sezione non
+validi».
+
+**I limiti (L-D8).** Nella libreria 131.072 byte per valore e 262.144 per richiesta. Nelle stanze restano 65.536 e
+131.072. Cancellare si può solo `~prova-…`, come oggi solo `prova-…`.
+
+**Il protocollo** passa da 1 a 2. La risposta a `?ping=1` lo dice. Uno script vecchio, interrogato sulla libreria,
+risponde 400 «stanza non valida»: il plugin lo traduce in «Il server dell'archivio va aggiornato».
+
+File:
+
+- `server/archive/archivio.php`: costanti `TI_PROTOCOL` = 2, `TI_LIBRARY_SECTIONS`, `TI_LIBRARY_MAX_VALUE_BYTES`,
+  `TI_LIBRARY_MAX_BODY_BYTES`; il controllo del nome di `room` riconosce `~`; tipi, limiti e cancellazione scelti
+  dallo spazio. Il resto dello script non cambia.
+- `test-support/archiveServerReference.js`: le stesse regole, risposta per risposta.
+- `scripts/archiveServerCheckCore.mjs`: controlli nuovi in uno spazio `~prova-…`, cancellato alla fine. Uno
+  statblock entra; un valore da 100 kB entra nella libreria ed è rifiutato in una stanza; `actor` è rifiutato nella
+  libreria e `statblock` in una stanza; un 409 nella libreria come nelle stanze; il protocollo è 2.
+- `server/archive/LEGGIMI.md`: la libreria, la versione 2 e come aggiornare lo script.
+
+Rischio: basso. Le stanze rispondono come prima, e i controlli di oggi restano tutti.
+
+### L2: i tipi della libreria nel browser
+
+- `src/actorArchiveCore.js`: `ACTOR_ARCHIVE_SECTIONS` aggiunge i quattro tipi, con la sola sezione `item`. Sono
+  quattro righe e nessun'altra funzione cambia. La copia di lavoro (`actorArchiveStore.js`) e il motore li tengono
+  così come sono, con `roomId` = `~libreria`. Ogni elenco dell'archivio degli attori è per stanza (`list(roomId)`),
+  quindi pannello, esportazione e «Riunisci» non vedono mai i record della libreria.
+- `src/contentLibraryCore.js` (nuovo, puro):
+  - `CONTENT_LIBRARY_SPACE` = `~libreria`;
+  - `CONTENT_LIBRARY_FLAG_KEY` = `${ID}/content-library`, acceso con `"1"` come l'archivio, e
+    `contentLibraryEnabled()`;
+  - `CONTENT_LIBRARY_STATUS_KEY`;
+  - `contentLibraryPrefersLocal(section, local, server)`: vince la data più recente del valore (`savedAt` degli
+    statblock, poi `updatedAt` di buff e aure), e a parità quella del server. È la regola 2 e la L-D2;
+  - `contentLibraryServerError(text)`: «stanza non valida» diventa «Il server dell'archivio va aggiornato:
+    reinstalla lo script».
+
+Rischio: basso. Il file `actorArchiveCore.js` lo tocca anche l'altra sessione: nel commit vanno solo le mie quattro
+righe.
+
+### L5: lo specchio degli statblock
+
+- `src/monsterStatblockTextStore.js`: due metodi nuovi, gli unici cambi del deposito. Il formato resta quello di oggi.
+  - `list()` legge tutti i record con `getAll`, solo in lettura.
+  - `putIfNewer(record)` legge e scrive nella stessa transazione: scrive solo se la chiave manca o se il `savedAt`
+    tenuto è più vecchio. Così un record arrivato dal server non copre mai un import fatto nello stesso istante.
+- `src/monsterStatblockTextLoader.js`, in `put`: una riga dopo il salvataggio, `notifyContentLibraryDirty()`.
+  È l'unica strada da cui oggi un import arriva al deposito (`initiative-card-modal.js`).
+- `src/contentLibrarySyncRuntime.js` (nuovo): `mountContentLibrarySync({ store, statblocks, fetch, host, … })`, sul
+  modello del servizio dell'archivio ma separato da lui. Usa un motore `createActorArchiveSync` suo, con
+  `contentLibraryPrefersLocal`.
+  - Quando parte: all'avvio, quando cambia l'interruttore o l'indirizzo del server, a un avviso del canale nativo
+    `${ID}/content-library` (BroadcastChannel, niente broadcast di Owlbear), quando torna la rete, e ogni 30 secondi
+    finché resta qualcosa da mandare.
+  - Un giro: niente se l'interruttore è spento o il server non è configurato. Poi tre passi.
+    1. Ogni statblock locale più recente del suo record (o senza record) va nella posta in uscita, con
+       `writeSection("~libreria", "statblock", key, "item", record, { name })`.
+    2. `sync("~libreria", server)`.
+    3. Ogni record della libreria valido (`isMonsterStatblockTextRecord`) va nel deposito con `putIfNewer`.
+  - Ogni giro confronta tutti gli statblock nelle due direzioni, non solo quelli appena arrivati: sono 17, e un
+    salvataggio fallito si ripara al giro dopo.
+  - Lo stato va in `CONTENT_LIBRARY_STATUS_KEY`: quando, se è riuscito, cosa resta da mandare, quanti arrivati e
+    quanti mandati, l'errore tradotto.
+  - Mai una notifica di Owlbear a ogni errore. Una sola, come fa l'archivio, finché un giro non riesce.
+- `src/background.js`: una chiamata a `mountContentLibrarySync` e il suo `stop` in `pagehide`, accanto a quella
+  dell'archivio. Non dipende dall'interruttore dell'archivio degli attori: usa lo stesso server e la stessa chiave,
+  ma ha la sua casella.
+- Opzioni: `options-modal.html` aggiunge, sotto l'archivio, la casella «Libreria: gli statblock dei mostri su tutti i
+  tuoi computer» e una riga di stato. `src/contentLibraryPanel.js` (nuovo) la gestisce, montato da
+  `src/options-modal.js` accanto a `mountActorArchivePanel`, con una riga. `actorArchivePanel.js` non si tocca.
+
+Rischi:
+
+- **Console già aperta.** Il caricatore tiene in memoria le letture per riferimento. Una console aperta prima che lo
+  statblock arrivasse resta senza «Testo dello statblock» fino alla riapertura. Di solito non succede: il giro parte
+  all'avvio dello sfondo, prima delle console.
+- **Due schede di Owlbear aperte dal GM.** Due specchi fanno due giri. Le transazioni del deposito e i 409 del server
+  li tengono in ordine, come per l'archivio di oggi.
+- **Script non aggiornato.** La libreria resta ferma e lo stato lo dice. L'archivio degli attori non se ne accorge:
+  usa le stanze, che rispondono come prima.
+- **Cancellazioni.** Il deposito degli statblock non ne ha: niente segnaposto in questo giro. Arriveranno con il primo
+  deposito che toglie elementi (L3, L4).
+
+### Prove automatiche
+
+- `test/archiveServerCheck.test.js`: il server di riferimento passa tutti i controlli, i vecchi e i nuovi.
+- `test/contentLibrary.test.js` (nuovo), con `test-support/fakeVersionedIndexedDb.js` e il server di riferimento:
+  - due «computer» con 14 e 3 statblock finiscono entrambi con 17;
+  - uno statblock reimportato sull'uno vince sull'altro, e uno più vecchio non copre il più recente;
+  - con l'interruttore spento non parte nessuna richiesta;
+  - uno script vecchio (il riferimento senza `~`) lascia la posta in uscita intatta e lo stato «va aggiornato»;
+  - `putIfNewer` non scrive un record più vecchio;
+  - il servizio non riceve Owlbear e non scrive niente fuori dai due depositi.
+- Le prove di oggi dell'archivio (`actorArchive*.test.js`) passano senza cambiamenti.
+- Build: `npx vite build --outDir <scratchpad> --emptyOutDir`.
+
+### Che cosa fa il GM, dopo il commit e il deploy
+
+1. Reinstalla `archivio.php` sul server dell'archivio, rimettendo la sua riga `TI_CONFIG_PATH`. Lo guido passo per
+   passo, con L-D6.
+2. Fa girare `scripts/check-archive-server.mjs`: tutti i controlli devono passare.
+3. Accende la casella «Libreria» sul laptop, poi sulla workstation, e controlla nelle Opzioni che tutti e due
+   dicano 17 statblock.
+4. Le prove in stanza vanno in `docs/PROVE_IN_STANZA.md`:
+   - uno statblock importato sull'uno compare nella console dell'altro;
+   - a server spento l'import funziona e parte al ritorno della rete;
+   - spegnendo la casella non parte più niente.
