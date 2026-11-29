@@ -472,13 +472,7 @@ export function createActorVitalsStore({
         .catch((error) => logger?.warn?.("[actorVitals] play state restore:", error?.message || error));
     };
     const run = async () => {
-      if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) {
-        if (!baseline) {
-          logger?.info?.("[actorVitals] ripristino fermato", { canWrite: canWrite(), stopped, sceneEpoch,
-            currentEpoch: getSceneEpoch() });
-        }
-        return latestRegistry;
-      }
+      if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
       const sceneItems = sortItems(items);
       currentItems = sceneItems;
       if (baseline && Number(hydratedEpoch) !== Number(sceneEpoch)) {
@@ -507,29 +501,6 @@ export function createActorVitalsStore({
         }
       }
 
-      // Room test of 29/11 (Ezmerelda linked, 87/87 on the token, no hit points in the registry): for each character
-      // asked here without a record, whether it is seeded from its token, or why not.
-      const unseeded = [];
-      for (const actorProfileId of actorsToHydrate) {
-        const stored = actorVitalsRecordFor(registry, actorProfileId);
-        if (isAbsentActorVitalsRecord(stored) || isValidActorVitalsRecord(stored)) continue;
-        if (initializations.some((initialization) => initialization.actorProfileId === actorProfileId)) continue;
-        const primary = primaryByActor.get(actorProfileId);
-        const meta = primary?.metadata?.[`${ID}/meta`] || {};
-        unseeded.push({
-          identita: `…${String(actorProfileId).slice(-8)}`,
-          primario: primary ? `${primary.name || primary.id} (${primary.layer || "?"})` : "nessuno",
-          pfPrimario: `${meta.hp}/${meta.hpMax}`,
-          registro: stored ? JSON.stringify(stored) : "nessuno",
-        });
-      }
-      if (unseeded.length) logger?.info?.("[actorVitals] senza PF e senza seme", unseeded);
-      if (initializations.length) {
-        logger?.info?.("[actorVitals] seme dal token", initializations.map((initialization) => ({
-          identita: `…${String(initialization.actorProfileId).slice(-8)}`,
-          pf: `${initialization.hp}/${initialization.hpMax}`,
-        })));
-      }
       if (initializations.length) {
         const liveBeforeRegistryCommit = sortItems(await itemsApi.getItems());
         if (stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
@@ -641,16 +612,6 @@ export function createActorVitalsStore({
       const livePrimaryByActor = primaryItemsByActor(liveItems);
       const changedCanonicalByActor = new Map();
       const safeRestoreById = new Map();
-      // Room test of 29/11 (tokens dropped in a new scene, right only after F5): the planned restores left because the
-      // token changed meanwhile, in the background's console.
-      const skippedRestores = [];
-      const skippedRow = (item, update, step) => {
-        const meta = item?.metadata?.[`${ID}/meta`] || {};
-        return { nome: item?.name || itemId(item), passo: step, pianificati: update.absent ? "assenti" : `${update.hp}/${update.hpMax}`,
-          primaSulToken: JSON.stringify(update.expectedFields), oraSulToken: `${meta.hp}/${meta.hpMax}`,
-          salvatiComeNuovi: itemId(livePrimaryByActor.get(update.actorProfileId)) === itemId(item) && !!validCanonicalHP(item)
-            && !(appeared && attempt === 0) };
-      };
       for (const [id, update] of restoreById) {
         const liveItem = liveItems.find((item) => itemId(item) === id);
         const liveHP = validCanonicalHP(liveItem);
@@ -658,7 +619,6 @@ export function createActorVitalsStore({
           safeRestoreById.set(id, update);
           continue;
         }
-        if (liveItem) skippedRestores.push(skippedRow(liveItem, update, "rilettura"));
         if (liveItem
           && itemId(livePrimaryByActor.get(update.actorProfileId)) === id
           && liveHP) {
@@ -684,7 +644,6 @@ export function createActorVitalsStore({
             if (!update || !allowedIds.has(item.id)) continue;
             const current = validCanonicalHP(item);
             if (!sameCanonicalHPFields(item, update.expectedFields)) {
-              skippedRestores.push(skippedRow(item, update, "scrittura"));
               if (itemId(livePrimaryByActor.get(update.actorProfileId)) === itemId(item)
                 && current) {
                 changedCanonicalByActor.set(update.actorProfileId, current);
@@ -706,7 +665,6 @@ export function createActorVitalsStore({
           }
         });
       }
-      if (skippedRestores.length) logger?.info?.("[actorVitals] ripristino saltato: il token è cambiato", skippedRestores);
       if (transformationRestores.length && typeof endTransformations === "function" && isSceneEpochCurrent(sceneEpoch)) {
         await endTransformations(transformationRestores, { sceneEpoch }).catch((error) => {
           logger?.warn?.("[actorVitals] transformation restore:", error?.message || error);
@@ -821,22 +779,15 @@ export function createActorVitalsStore({
   // scene opening's road (reconcileSceneItems), which reads each token again and leaves one changed meanwhile; a hit
   // given here after them is newer, and the registry keeps it.
   async function realignActors(actorProfileIds = [], sceneEpoch = getSceneEpoch()) {
-    // Room test of 29/11: why a realignment did nothing, in the background's console.
-    const skipped = (reason) => {
-      logger?.info?.("[actorVitals] riallineamento fermato:", reason, { canWrite: canWrite(), stopped, sceneEpoch,
-        currentEpoch: getSceneEpoch() });
-      return latestRegistry;
-    };
-    if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) return skipped("prima di leggere la scena");
+    if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
     const wanted = new Set([...(actorProfileIds || [])].map(normalizeActorProfileId).filter(Boolean));
     if (!wanted.size) return latestRegistry;
     const items = await itemsApi.getItems();
-    if (stopped || !isSceneEpochCurrent(sceneEpoch)) return skipped("dopo aver letto la scena");
+    if (stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
     const itemIds = new Set(sortItems(items)
       .filter((item) => wanted.has(actorProfileIdFromItem(item)))
       .map((item) => itemId(item)));
     if (!itemIds.size) return latestRegistry;
-    logger?.info?.("[actorVitals] riallineo", { personaggi: wanted.size, token: itemIds.size });
     return reconcileSceneItems(items, sceneEpoch, { itemIds, baseline: false });
   }
 

@@ -674,6 +674,17 @@ scena»: riaggancio, schede (R1b), PF e stato di gioco (`realignActors`). Idempo
 Riga `[actor-archive] riallineo i token appena entrati` con i nomi. I passi legati agli eventi restano: quando
 funzionano, il riallineamento non trova niente da scrivere.
 
+### Esito in stanza e pulizia (29/11)
+
+Prova in produzione di 5cc3465f: per la prima volta tutti i token entrati in iniziativa sono allineati senza «Riallinea la
+scena» (identità, PF del registro, scheda, Aiuto; Ezmerelda 87/87, registro 87/82). Su richiesta dell'utente sono tolte le
+righe di console temporanee della ricerca: `token trascinati`, `ingresso in iniziativa` e `due secondi dopo` (N0),
+`seme dal token` e `senza PF e senza seme`, `riallineo` e `riallineamento fermato`/`ripristino fermato`,
+`ripristino saltato`, `riaggancio, non agganciati`, `__tbpActorVitals`. Restano: `[take-initiative] sfondo` (versione),
+`[actor-archive] riaggancio` (e la tabella dopo un import o «Riallinea la scena»), `riallineo i token appena entrati`,
+`identità persa`, `[actorVitals] token comparsi`, `ripristino annullato da un'altra scrittura, rifatto` (PF e stato),
+`registro aggiornato con i PF interi`. Q2 continua a segnare i token non agganciati, senza la riga.
+
 ### La prova per l'utente
 
 Con la build di adesso, senza codice nuovo. Dopo un F5, in una scena quasi vuota: trascina i cinque token, mettili in

@@ -61,8 +61,7 @@ import { mountCombatLogEventSink } from "./combatLog.js";
 import { mountHistoryOwner } from "./historyOwner.js";
 import { undoHistoryThrough } from "./history.js";
 import { readLegacyHPMemoryForItem } from "./hpMemory.js";
-import { migrateInitiativeCardActorIdentities, readInitiativeCardRegistry, realignStaleInitiativeCards } from "./initiativeCards.js";
-import { resolveInitiativeCardActorMatch } from "./initiativeCardRegistryCore.js";
+import { migrateInitiativeCardActorIdentities, realignStaleInitiativeCards } from "./initiativeCards.js";
 import {
   actorVitalsRecordFor,
   isValidActorVitalsRecord,
@@ -72,7 +71,7 @@ import {
   saveActorCanonicalHP,
   startActorVitalsRuntime,
 } from "./actorVitalsStore.js";
-import { actorProfileIdFromItem, isLegacyActorMigrationEligible, legacyActorIdentityKeys } from "./actorIdentityCore.js";
+import { actorProfileIdFromItem, isLegacyActorMigrationEligible } from "./actorIdentityCore.js";
 import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
 import { createSharedHpInitiativeController } from "./sharedHpInitiativeController.js";
 import { planSharedHpFactions } from "./sharedHpCore.js";
@@ -422,26 +421,13 @@ OBR.onReady(async () => {
             }
             if (!isCurrent()) return;
           }
-          // Room test of 29/11 (Gunter, Dars and Ezmerelda without an identity after entering initiative, linked after
-          // F5): the characters this relink tried and did not link, with what the card registry answered for them.
+          // Lot Q2: the characters this relink tried and did not link (no single card for them) are not tried again by the
+          // listener for the same name, image and faction.
           const tried = sceneItems.filter((item) => item.layer === "CHARACTER" && !item.attachedTo
             && !actorProfileIdFromItem(item) && isLegacyActorMigrationEligible(item));
           const linkedItemIds = new Set((migration.links || []).map((link) => link.itemId));
           const missed = tried.filter((item) => !linkedItemIds.has(item.id));
           for (const item of missed) relinkTried.set(item.id, relinkKey(item));
-          if (missed.length) {
-            const { registry } = await readInitiativeCardRegistry().catch(() => ({ registry: {} }));
-            console.info("[actor-archive] riaggancio, non agganciati", missed.map((item) => {
-              const match = resolveInitiativeCardActorMatch(registry, item);
-              return {
-                nome: item.name,
-                chiavi: legacyActorIdentityKeys(item).map((key) => `${key.slice(0, 60)}${registry?.[key] ? " ✓" : " ✗"}`),
-                esito: match.status,
-                identitaTrovate: (match.matches || []).map((entry) => String(entry.actorProfileId || "senza").slice(-8)),
-                ambiguoNellaScena: (migration.ambiguousIds || []).includes(item.id),
-              };
-            }));
-          }
           // What the relink did, for the room tests: one line after an import, or at a scene opening that linked some.
           if (realignAll || linked.size || migration.ambiguousIds?.length) {
             console.info("[actor-archive] riaggancio", { dopoImport: realignAll, agganciati: linked.size,
@@ -521,76 +507,6 @@ OBR.onReady(async () => {
           void relinkActorTokens();
         }, 300);
       }, { domains: ["hp-memory-autofill", "tracker"] });
-      // Lot V0 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md, room test of 28/11: what each character token dropped in the
-      // open scene brings with it (an asset without the plugin's data is no plugin token until it enters initiative).
-      const unsubscribeDroppedTokens = subscribeSceneItemChanges((event) => {
-        if (!actorArchiveEnabled()) return;
-        const dropped = (Array.isArray(event?.changedRecords) ? event.changedRecords : [])
-          .filter((record) => !record?.before && record?.after?.item?.layer === "CHARACTER" && !record.after.item.attachedTo)
-          .map((record) => {
-            const item = record.after.item;
-            const meta = item.metadata?.[`${ID}/meta`];
-            const id = actorProfileIdFromItem(item);
-            return {
-              nome: item.name,
-              datiDelPlugin: !!meta,
-              identita: id ? `…${String(id).slice(-8)}` : "",
-              fazione: String(meta?.attitude || ""),
-              inIniziativa: meta?.inInitiative === true,
-              pf: meta ? `${meta.hp}/${meta.hpMax}` : "",
-              scheda: !!meta?.initiativeCard,
-              riaggancio: !id && isLegacyActorMigrationEligible(item),
-            };
-          });
-        if (dropped.length) console.info("[actor-archive] token trascinati", dropped);
-      });
-      window.addEventListener("pagehide", () => unsubscribeDroppedTokens(), { once: true });
-      // Lot N0 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md: a character token without an identity that enters initiative
-      // (an asset of Owlbear's bar), at once and two seconds later: its identity, hit points on the token and in the
-      // registry, faction and card, to tell in a room test which writer gave what.
-      const describeEntered = (item, registry) => {
-        const meta = item?.metadata?.[`${ID}/meta`] || {};
-        const id = actorProfileIdFromItem(item);
-        const record = id ? registry?.actors?.[id] : null;
-        const time = (at) => (at > 1 ? new Date(at).toLocaleTimeString("it-IT") : at === 1 ? "seme" : "");
-        return {
-          nome: item?.name,
-          identita: id ? `…${String(id).slice(-8)}` : "",
-          pfToken: `${meta.hp}/${meta.hpMax}`,
-          pfRegistro: record ? `${record.hp}/${record.hpMax} ${time(record.updatedAt)}` : "-",
-          fazione: String(meta.attitude || ""),
-          scheda: !!meta.initiativeCard,
-        };
-      };
-      const unsubscribeEnteredTokens = subscribeSceneItemChanges((event) => {
-        if (!actorArchiveEnabled()) return;
-        const entered = (Array.isArray(event?.changedRecords) ? event.changedRecords : [])
-          .filter((record) => {
-            const after = record?.after?.item;
-            const before = record?.before?.item;
-            return after?.layer === "CHARACTER" && !after.attachedTo
-              && after.metadata?.[`${ID}/meta`]?.inInitiative === true
-              && before?.metadata?.[`${ID}/meta`]?.inInitiative !== true
-              && !actorProfileIdFromItem(before);
-          })
-          .map((record) => record.after.item);
-        if (!entered.length) return;
-        const ids = entered.map((item) => item.id);
-        const sceneEpoch = currentSceneEpoch();
-        void (async () => {
-          const registry = await actorVitalsStore.read().catch(() => null);
-          console.info("[actor-archive] ingresso in iniziativa", entered.map((item) => describeEntered(item, registry)));
-          setTimeout(() => {
-            if (!isCurrentSceneEpoch(sceneEpoch)) return;
-            void (async () => {
-              const items = await OBR.scene.items.getItems(ids);
-              const later = await actorVitalsStore.read().catch(() => null);
-              console.info("[actor-archive] ingresso in iniziativa, due secondi dopo", items.map((item) => describeEntered(item, later)));
-            })().catch(() => {});
-          }, 2000);
-        })().catch(() => {});
-      }, { domains: ["tracker"] });
-      window.addEventListener("pagehide", () => unsubscribeEnteredTokens(), { once: true });
       // Riallineamento a scritture finite (docs/STUDIO_VALORI_VECCHI_IN_STANZA.md, 29/11). At the entry into initiative
       // the tracker and the background write the same tokens in the same second (initiative, faction, card, link,
       // hit points, play state); Owlbear has no atomic write of one field, so some writes undo others, and a step tied
@@ -678,11 +594,6 @@ OBR.onReady(async () => {
         subscribeSceneReady: (listener) => subscribeSceneEpoch(({ phase }) => { if (phase === "ready") listener(); }),
       });
       window.addEventListener("pagehide", () => actorArchiveSync.stop(), { once: true });
-      // Room test of 29/11: the hit points' store, readable from the background's console.
-      globalThis.__tbpActorVitals = {
-        state: () => ({ ...actorVitalsStore.getState(), sceneEpoch: currentSceneEpoch() }),
-        read: () => actorVitalsStore.read(),
-      };
       // Lot A5: the play state of the restored tokens goes to the archive while the scene lasts (archive on only).
       const unmountActorState = mountActorStateArchive();
       window.addEventListener("pagehide", () => unmountActorState(), { once: true });
