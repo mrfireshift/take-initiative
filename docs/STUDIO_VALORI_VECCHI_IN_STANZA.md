@@ -660,6 +660,20 @@ studiare se la verifica mostra sovrapposizioni frequenti.
 Test: i ripristini annullati tornano una volta e non si verificano di nuovo (senza la correzione falliscono); il
 ricaricamento con Aiuto insegna al registro 35/30 senza toccare il token.
 
+### Riallineamento a scritture finite (29/11)
+
+Prova con 5a7fbfbe: Aiuto su Ezmerelda giusto, ma all'ingresso in iniziativa il risultato cambia da una prova all'altra
+(questa volta il riaggancio dello sfondo non parte, Gunter agganciato dal tracker resta senza PF senza che lo store lo
+abbia ripristinato, Dars ed Ezmerelda senza identità), e solo «Riallinea la scena» sistema. Ogni passo legato a un
+evento (V1, Q2, Q3, la verifica) può saltare quando l'evento arriva fuso con un altro o una scrittura ne annulla
+un'altra; «Riallinea la scena» guarda lo stato e funziona sempre.
+
+Approvato dall'utente: lo sfondo (`background.js`) si segna i token che compaiono o entrano in iniziativa e, quando
+nessuna scrittura li tocca per un secondo (al massimo quattro dal primo), fa per loro soli ciò che fa «Riallinea la
+scena»: riaggancio, schede (R1b), PF e stato di gioco (`realignActors`). Idempotente: un token già giusto non è scritto.
+Riga `[actor-archive] riallineo i token appena entrati` con i nomi. I passi legati agli eventi restano: quando
+funzionano, il riallineamento non trova niente da scrivere.
+
 ### La prova per l'utente
 
 Con la build di adesso, senza codice nuovo. Dopo un F5, in una scena quasi vuota: trascina i cinque token, mettili in

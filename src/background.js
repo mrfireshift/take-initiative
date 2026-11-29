@@ -591,6 +591,74 @@ OBR.onReady(async () => {
         })().catch(() => {});
       }, { domains: ["tracker"] });
       window.addEventListener("pagehide", () => unsubscribeEnteredTokens(), { once: true });
+      // Riallineamento a scritture finite (docs/STUDIO_VALORI_VECCHI_IN_STANZA.md, 29/11). At the entry into initiative
+      // the tracker and the background write the same tokens in the same second (initiative, faction, card, link,
+      // hit points, play state); Owlbear has no atomic write of one field, so some writes undo others, and a step tied
+      // to one event can miss it. «Riallinea la scena», which compares the tokens with the registry, always worked.
+      // So the tokens that appear or enter initiative are noted; when no write touched them for a second (at most four
+      // after the first), they get what «Riallinea la scena» gives, for them alone: link, card, hit points, play state.
+      // Idempotent: a token already right is not written.
+      const SETTLE_QUIET_MS = 1000;
+      const SETTLE_MAX_MS = 4000;
+      const settling = new Map();
+      let settleTimer = null;
+      let settleEpoch = null;
+      const runSettledRealign = async () => {
+        settleTimer = null;
+        const sceneEpoch = settleEpoch;
+        const ids = [...settling.keys()];
+        settling.clear();
+        if (!ids.length || !actorArchiveEnabled() || !isCurrentSceneEpoch(sceneEpoch)) return;
+        try {
+          await relinkActorTokens();
+          if (!isCurrentSceneEpoch(sceneEpoch)) return;
+          await realignInitiativeCards();
+          if (!isCurrentSceneEpoch(sceneEpoch)) return;
+          const items = await OBR.scene.items.getItems(ids);
+          const actorIds = [...new Set(items.map((item) => actorProfileIdFromItem(item)).filter(Boolean))];
+          console.info("[actor-archive] riallineo i token appena entrati", items.map((item) => item.name));
+          if (actorIds.length) await actorVitalsStore.realignActors(actorIds, sceneEpoch);
+        } catch (error) {
+          console.warn("[actor-archive] riallineamento a scritture finite:", error?.message || error);
+        }
+      };
+      const scheduleSettledRealign = () => {
+        if (settleTimer !== null) clearTimeout(settleTimer);
+        const first = Math.min(...settling.values());
+        const wait = Math.max(0, Math.min(SETTLE_QUIET_MS, first + SETTLE_MAX_MS - Date.now()));
+        settleTimer = setTimeout(() => { void runSettledRealign(); }, wait);
+      };
+      const unsubscribeSettleItems = subscribeSceneItemChanges((event) => {
+        if (!actorArchiveEnabled()) return;
+        const records = Array.isArray(event?.changedRecords) ? event.changedRecords : [];
+        let touched = false;
+        for (const record of records) {
+          const after = record?.after?.item;
+          if (!after?.id || after.layer !== "CHARACTER" || after.attachedTo) continue;
+          const before = record?.before?.item;
+          const entered = after.metadata?.[`${ID}/meta`]?.inInitiative === true
+            && before?.metadata?.[`${ID}/meta`]?.inInitiative !== true;
+          if (!record.before || entered) {
+            if (!settling.has(after.id)) settling.set(after.id, Date.now());
+            settleEpoch = currentSceneEpoch();
+            touched = true;
+          } else if (settling.has(after.id)) {
+            touched = true;
+          }
+        }
+        if (touched && settling.size) scheduleSettledRealign();
+      });
+      const unsubscribeSettleEpoch = subscribeSceneEpoch(({ phase }) => {
+        if (phase !== "unload") return;
+        settling.clear();
+        if (settleTimer !== null) clearTimeout(settleTimer);
+        settleTimer = null;
+      });
+      window.addEventListener("pagehide", () => {
+        unsubscribeSettleItems();
+        unsubscribeSettleEpoch();
+        if (settleTimer !== null) clearTimeout(settleTimer);
+      }, { once: true });
       const unsubscribeRelinkEpoch = subscribeSceneEpoch(({ phase }) => {
         if (phase === "unload") relinkTried.clear();
         if (phase === "ready") void relinkActorTokens();
