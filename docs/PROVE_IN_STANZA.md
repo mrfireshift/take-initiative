@@ -103,7 +103,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B74. CD, attacco degli incantesimi e tiri salvezza automatici | 4 |
 | B75. Animazioni solo sulle creature raggiunte | 2 |
 | B76. CA e tiri salvezza del bersaglio nella console | 4 |
-| **C. Tracker e UX** | **55** |
+| **C. Tracker e UX** | **61** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
 | C3. Riposo del gruppo (U6′) | 3 |
@@ -116,6 +116,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C10. Compilazione lasciata con un clic fuori | 3 |
 | C11. Modalità di movimento sulla riga del nome | 3 |
 | C12. «Il gruppo» e i valori chiave dei PG | 7 |
+| C13. Personaggi caricati fuori dall'iniziativa | 6 |
 | **D. Avvisi, registro e gioco online** | **75** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
@@ -136,7 +137,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **819** |
+| **Totale** | **825** |
 
 ## A. Incantesimi
 
@@ -1493,6 +1494,17 @@ Fonte: richiesta dell'utente del 29/11 (non chiedere più le percezioni passive)
 - [ ] **Chi se ne accorge?:** scrivi 15: le righe con PP almeno 15 diventano verdi con ✓, le altre più tenui; la riga in alto dice quanti se ne accorgono. L'ordine per PP mette in cima la più alta e resta alla riapertura.
 - [ ] **Scheda e card:** nella scheda di un PG si scrivono Intuizione e Indagare passive, che compaiono nella vista solo se scritte. Nella finestra del GM il tooltip dell'icona della scheda sulla card di un PG dice «CA · Percezione passiva · CD», in vista compatta e in vista estesa.
 - [ ] **Schermo dei giocatori:** la finestra dei giocatori non ha il pulsante né la voce del menu, e il tooltip dell'icona della scheda dice solo «Apri scheda personaggio».
+
+### C13. Personaggi caricati fuori dall'iniziativa
+
+Fonte: richiesta dell'utente del 29/11, decisioni F1–F6 di `docs/STUDIO_CARICAMENTO_FUORI_INIZIATIVA.md`, test in `test/actorIdentityCore.test.js`, `test/groupRestCore.test.js` e `test/partyGlanceCore.test.js`. Le voci sono nuove. Servono l'archivio degli attori acceso e un PG, e un PNG ricorrente alleato, già passati dal tracker almeno una volta.
+
+- [ ] **Trascinato dalla barra:** in una scena senza combattimento, trascina dalla barra di Owlbear il token del PG. In un paio di secondi ha la fazione PG, la barra dei PF sulla mappa con i suoi PF, e la scheda. Il tracker non lo mostra finché non lo aggiungi.
+- [ ] **«Il gruppo»:** il PG compare in «Colpo d'occhio» con i PF e i valori della scheda, senza la nota «mai entrato nel tracker». In «Riposo» c'è, e un riposo lungo lo porta al massimo senza che entri in iniziativa.
+- [ ] **PNG ricorrente:** lo stesso con un alleato con «PNG ricorrente» acceso: prende la fazione alleato, la barra e i PF, e compare in tutte e due le schede di «Il gruppo». Un alleato senza «PNG ricorrente» si carica ma non compare nel gruppo.
+- [ ] **Chi resta nudo:** un mostro trascinato dalla barra resta senza dati. Il token di un PG messo sul livello degli oggetti, come una statua, resta senza dati e senza barra.
+- [ ] **Poi in iniziativa:** aggiungi il PG con il «+»: entra come PG, con i suoi PF, senza valori vecchi e senza ricaricare.
+- [ ] **Archivio spento:** con l'archivio spento il token trascinato resta nudo. «Colpo d'occhio» lo mostra comunque con i valori della scheda e la nota «mai entrato nel tracker».
 
 ## D. Avvisi, registro e gioco online
 

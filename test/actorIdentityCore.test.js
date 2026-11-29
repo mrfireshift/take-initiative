@@ -118,3 +118,24 @@ test("due attori distinti con stesso nome e ritratto non vengono fusi dopo il co
     metadataWithActorProfileId(itemB.metadata[META_KEY], "actor-b").actorProfileId,
   );
 });
+
+test("K1: i token nudi del livello dei personaggi ricordati come PG o alleati sono candidati al collegamento", async () => {
+  const { bareActorRelinkIds, isBareActorRelinkCandidate } = await import("../src/actorIdentityCore.js");
+  const bare = { id: "nyx", name: "Nyx", layer: "CHARACTER", metadata: {} };
+  const statue = { id: "statue", name: "Nyx", layer: "PROP", metadata: {} };
+  const attached = { id: "ring", name: "Nyx", layer: "CHARACTER", attachedTo: "nyx", metadata: {} };
+  const known = { id: "aria", layer: "CHARACTER", metadata: { [META_KEY]: { attitude: "pc" } } };
+  const inInitiative = { id: "bob", layer: "CHARACTER", metadata: { [META_KEY]: { inInitiative: true } } };
+  const linked = { id: "lia", layer: "CHARACTER", metadata: { [META_KEY]: { actorProfileId: "actor_lia" } } };
+  assert.equal(isBareActorRelinkCandidate(bare), true);
+  assert.equal(isBareActorRelinkCandidate(statue), false, "F5: a statue on the PROP layer stays bare");
+  assert.equal(isBareActorRelinkCandidate(attached), false);
+  assert.equal(isBareActorRelinkCandidate(known), false, "a token with a faction takes the old road");
+  assert.equal(isBareActorRelinkCandidate(inInitiative), false);
+  assert.equal(isBareActorRelinkCandidate(linked), false);
+  const goblin = { id: "goblin", name: "Goblin", layer: "CHARACTER", metadata: {} };
+  const ezmerelda = { id: "ez", name: "Ezmerelda", layer: "CHARACTER", metadata: {} };
+  const remembered = new Map([["nyx", "pc"], ["ez", "ally"], ["goblin", "enemy"], ["statue", "pc"]]);
+  assert.deepEqual([...bareActorRelinkIds([bare, statue, goblin, ezmerelda, known], remembered)], ["nyx", "ez"]);
+  assert.deepEqual([...bareActorRelinkIds([bare, goblin], new Map())], [], "nothing remembered, nothing linked");
+});

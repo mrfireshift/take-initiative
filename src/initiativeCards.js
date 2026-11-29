@@ -1259,14 +1259,17 @@ export async function mergeInitiativeCardActorIdentity({ fromId, intoId, fromKey
   return written;
 }
 
+// extraEligibleIds (docs/STUDIO_CARICAMENTO_FUORI_INIZIATIVA.md, K1): bare tokens the actor archive remembers as PC or
+// ally (bareActorRelinkIds); they are linked only to an identity that exists already, never to a new one.
 export async function migrateInitiativeCardActorIdentities(
   items = [],
-  { isCurrent = () => true } = {},
+  { isCurrent = () => true, extraEligibleIds = null } = {},
 ) {
+  const extra = extraEligibleIds instanceof Set ? extraEligibleIds : new Set();
   const candidates = (Array.isArray(items) ? items : []).filter((item) => (
     item?.id
     && !actorProfileIdFromItem(item)
-    && isLegacyActorMigrationEligible(item)
+    && (isLegacyActorMigrationEligible(item) || extra.has(item.id))
   ));
   if (!candidates.length || !isCurrent()) return { changedIds: [], ambiguousIds: [], links: [] };
 
@@ -1280,6 +1283,8 @@ export async function migrateInitiativeCardActorIdentities(
       if (match.status === "ambiguous") ambiguousIds.push(item.id);
       continue;
     }
+    // A bare token takes an identity the archive already knows, never a new one.
+    if (!isLegacyActorMigrationEligible(item) && !match.actorProfileId) continue;
     decisions.push({ item, match });
   }
 

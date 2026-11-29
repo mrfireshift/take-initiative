@@ -7,6 +7,7 @@ import { DEATH_SAVE_DEAD_CONDITION } from "./deathSaveCore.js";
 import { returnFromDeathCondition, returnFromDeathPill } from "./stabilizeSpellRules.js";
 import { planMaxHpChange } from "./maxHpModifierCore.js";
 import { TRANSFORMATION_REVERTED_FLAG, transformationHpPill, transformationStashOf } from "./transformationHpCore.js";
+import { FOLLOWS_CHARACTER_FIELD } from "./actorIdentityCore.js";
 
 // Lot U6' of the system UX audit, "Riposo del gruppo": the party's short and long rest in one command (PHB 2014,
 // p. 186). The resources come back as on each character's sheet (classFeatureRuntime.js); on a long rest the HP go to
@@ -26,11 +27,18 @@ const activePills = (meta) => {
 // shares another's hit points. sharedHp: the character is in a group of shared hit points (its source or a linked
 // one), where the coordinator takes only damage, healing or temporary hit points (sharedHpCore.js): it rests without
 // an HP write.
+// Decision F4 of docs/STUDIO_CARICAMENTO_FUORI_INIZIATIVA.md (29/11): the party is the PCs and the recurring NPCs, the
+// allies whose card follows them between scenes («PNG ricorrente»); never another ally, a neutral or an enemy.
+export function isGroupRestMemberMeta(meta = {}) {
+  const attitude = text(meta?.attitude);
+  return attitude === "pc" || (attitude === "ally" && meta?.initiativeCard?.[FOLLOWS_CHARACTER_FIELD] === true);
+}
+
 export function groupRestMembers(items = []) {
   const list = Array.isArray(items) ? items : [];
   const sources = new Set(list.map((item) => text(item?.metadata?.[META_KEY]?.sharedHpSourceId)).filter(Boolean));
   return list
-    .filter((item) => item?.id && text(item.metadata?.[META_KEY]?.attitude) === "pc" && !isSpellBoardTokenItem(item)
+    .filter((item) => item?.id && isGroupRestMemberMeta(item.metadata?.[META_KEY]) && !isSpellBoardTokenItem(item)
       && !text(item.metadata?.[META_KEY]?.sharedHpSourceId))
     .map((item) => {
       const meta = item.metadata?.[META_KEY] || {};

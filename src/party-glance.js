@@ -199,10 +199,12 @@ async function bareCharacters(items) {
     rememberedActorAttitudesForItems(candidates).catch(() => new Map()),
   ]);
   for (const item of candidates) {
+    // A PC, or an ally whose card follows it between scenes (a recurring NPC, decision F4).
     const attitude = remembered.get(item.id);
-    if (attitude && attitude !== "pc") continue;
+    if (attitude && attitude !== "pc" && attitude !== "ally") continue;
     const profile = await loadInitiativeCard(item, { hydrate: false, registry }).catch(() => null);
-    if (attitude === "pc" || partyGlanceCardLooksLikeCharacter(profile)) found.set(item.id, profile || {});
+    const member = attitude === "pc" || (attitude === "ally" ? profile?.followsCharacter === true : partyGlanceCardLooksLikeCharacter(profile));
+    if (member) found.set(item.id, profile || {});
   }
   return found;
 }

@@ -789,7 +789,9 @@ export function createActorVitalsStore({
   // Lot A4: hit points of these actors arrived from the archive server. Their tokens in the scene take them by the
   // scene opening's road (reconcileSceneItems), which reads each token again and leaves one changed meanwhile; a hit
   // given here after them is newer, and the registry keeps it.
-  async function realignActors(actorProfileIds = [], sceneEpoch = getSceneEpoch()) {
+  // appeared (docs/STUDIO_CARICAMENTO_FUORI_INIZIATIVA.md, K2): the tokens were bare and just got linked outside the
+  // initiative; they are restored as tokens that appeared, so the play state gives them their character's faction too.
+  async function realignActors(actorProfileIds = [], sceneEpoch = getSceneEpoch(), { appeared = false } = {}) {
     if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
     const wanted = new Set([...(actorProfileIds || [])].map(normalizeActorProfileId).filter(Boolean));
     if (!wanted.size) return latestRegistry;
@@ -799,7 +801,7 @@ export function createActorVitalsStore({
       .filter((item) => wanted.has(actorProfileIdFromItem(item)))
       .map((item) => itemId(item)));
     if (!itemIds.size) return latestRegistry;
-    return reconcileSceneItems(items, sceneEpoch, { itemIds, baseline: false });
+    return reconcileSceneItems(items, sceneEpoch, { itemIds, baseline: false, appeared: appeared === true });
   }
 
   async function handleItemEvent(event) {

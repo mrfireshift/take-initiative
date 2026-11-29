@@ -107,6 +107,24 @@ export function isLegacyActorMigrationEligible(item) {
   return attitude === "pc" || attitude === "ally";
 }
 
+// docs/STUDIO_CARICAMENTO_FUORI_INIZIATIVA.md, lot K1: a token dragged from Owlbear's bar holds none of the plugin's
+// data, not even its faction, so isLegacyActorMigrationEligible leaves it out until it enters the initiative. A bare
+// token on the CHARACTER layer (F5: a statue on the PROP layer stays bare), not attached, without identity, faction or
+// initiative, is a candidate the relink may link when the actor archive remembers its character as a PC or an ally.
+export function isBareActorRelinkCandidate(item) {
+  return !!item?.id && item.layer === "CHARACTER" && !item.attachedTo && !actorProfileIdFromItem(item)
+    && !legacyActorAttitude(item);
+}
+
+// The bare candidates whose character the archive remembers as PC or ally (remembered: item id → faction, as
+// rememberedActorAttitudesForItems gives it). Never a monster: monsters are never actors (D1 of the bugfix pass).
+export function bareActorRelinkIds(items = [], remembered = new Map()) {
+  const factions = remembered instanceof Map ? remembered : new Map();
+  return new Set((Array.isArray(items) ? items : [])
+    .filter((item) => isBareActorRelinkCandidate(item) && ["pc", "ally"].includes(String(factions.get(item.id) || "")))
+    .map((item) => item.id));
+}
+
 // A monster's card (an imported stat block) that is not a PC's is never an actor (decision D1 of the bugfix pass): its
 // namesakes share the stat block, never an identity or the hit points. A boss without a stat block (Auril and its
 // shared hit points) stays one, as a character does. card: the card being saved or read (default: the token's).

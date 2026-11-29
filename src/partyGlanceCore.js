@@ -9,6 +9,7 @@ import { derivedCharacterStats } from "./characterDerivedStatsCore.js";
 import { CONCENTRATION_KEY } from "./concentrationSaveReminderCore.js";
 import { activeTransformation, transformedCardView } from "./transformationFormsCore.js";
 import { MONSTER_PROFILE_FIELD } from "./monsterProfileCore.js";
+import { FOLLOWS_CHARACTER_FIELD } from "./actorIdentityCore.js";
 
 const META_KEY = `${ID}/meta`;
 export const PARTY_GLANCE_POPOVER_ID = `${ID}/party-glance`;
@@ -62,14 +63,24 @@ export function partyGlanceBareCandidates(items = []) {
     && !text(item.metadata?.[META_KEY]?.attitude));
 }
 
-// Without the faction the actor archive remembers, a card is a character's when it has classes and is no stat block.
+// Without the faction the actor archive remembers, a card is a character's when it has classes and is no stat block,
+// or a recurring NPC's (decision F4 of docs/STUDIO_CARICAMENTO_FUORI_INIZIATIVA.md).
 export function partyGlanceCardLooksLikeCharacter(profile) {
+  if (profile?.[FOLLOWS_CHARACTER_FIELD] === true) return true;
   return Array.isArray(profile?.characterBuild) && profile.characterBuild.length > 0 && !profile[MONSTER_PROFILE_FIELD];
 }
 
-// A bare token read as a PC: a copy with the faction, for the members' filter; the token itself is never written.
-function withPartyFaction(item) {
-  return { ...item, metadata: { ...(item.metadata || {}), [META_KEY]: { ...(item.metadata?.[META_KEY] || {}), attitude: "pc" } } };
+// The faction a bare member is read with: a recurring NPC is an ally, a character a PC.
+export function partyGlanceBareFaction(profile) {
+  return profile?.[FOLLOWS_CHARACTER_FIELD] === true ? "ally" : "pc";
+}
+
+// A bare token read as a member: a copy with its faction and card, for the members' filter; the token itself is never
+// written.
+function withPartyFaction(item, profile) {
+  const meta = item.metadata?.[META_KEY] || {};
+  return { ...item, metadata: { ...(item.metadata || {}),
+    [META_KEY]: { ...meta, attitude: partyGlanceBareFaction(profile), initiativeCard: meta.initiativeCard || profile || {} } } };
 }
 
 /**
@@ -80,7 +91,7 @@ function withPartyFaction(item) {
 export function partyGlanceRows(items = [], { profileOf = () => ({}), bareCharacters = new Map() } = {}) {
   // bareCharacters: id → card of the PCs found by partyGlanceBareCandidates (the registry's card, read only).
   const bare = bareCharacters instanceof Map ? bareCharacters : new Map();
-  const list = (Array.isArray(items) ? items : []).map((item) => (bare.has(item?.id) ? withPartyFaction(item) : item));
+  const list = (Array.isArray(items) ? items : []).map((item) => (bare.has(item?.id) ? withPartyFaction(item, bare.get(item.id)) : item));
   const byId = new Map(list.filter((item) => item?.id).map((item) => [item.id, item]));
   return groupRestMembers(list).map((member) => {
     const item = byId.get(member.id);

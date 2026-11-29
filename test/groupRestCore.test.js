@@ -158,3 +158,16 @@ test("M11: il tempo passa anche per chi è a 0 PF, che non scrive PF; per un mor
   assert.deepEqual(planGroupRestPillEndings({ members, longRest: true }), [{ type: "condition:remove-instances",
     removals: [{ itemId: "omar", instanceId: "aid-1" }] }]);
 });
+
+test("F4: il gruppo sono i PG e i PNG ricorrenti alleati, non gli altri alleati né un nemico ricorrente", async () => {
+  const { isGroupRestMemberMeta } = await import("../src/groupRestCore.js");
+  const items = [
+    token("omar", "Omar", { attitude: "pc", hp: 30, hpMax: 40 }),
+    token("ez", "Ezmerelda", { attitude: "ally", hp: 50, hpMax: 60, initiativeCard: { followsCharacter: true } }),
+    token("wolf", "Lupo", { attitude: "ally", hp: 11, hpMax: 11 }),
+    token("strahd", "Strahd", { attitude: "enemy", hp: 144, hpMax: 144, initiativeCard: { followsCharacter: true } }),
+  ];
+  assert.deepEqual(groupRestMembers(items).map((member) => member.id), ["ez", "omar"]);
+  assert.equal(isGroupRestMemberMeta({ attitude: "ally", initiativeCard: { followsCharacter: false } }), false);
+  assert.equal(isGroupRestMemberMeta({ attitude: "pc" }), true);
+});

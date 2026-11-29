@@ -61,7 +61,7 @@ import { mountCombatLogEventSink } from "./combatLog.js";
 import { mountHistoryOwner } from "./historyOwner.js";
 import { undoHistoryThrough } from "./history.js";
 import { readLegacyHPMemoryForItem } from "./hpMemory.js";
-import { migrateInitiativeCardActorIdentities, readInitiativeCardRegistry, realignStaleInitiativeCards, saveSceneCardsToRegistry } from "./initiativeCards.js";
+import { loadInitiativeCard, migrateInitiativeCardActorIdentities, readInitiativeCardRegistry, realignStaleInitiativeCards, rememberedActorAttitudesForItems, saveSceneCardsToRegistry } from "./initiativeCards.js";
 import { actorSceneSavePlan } from "./actorSceneSaveCore.js";
 import {
   actorVitalsRecordFor,
@@ -72,7 +72,7 @@ import {
   saveActorCanonicalHP,
   startActorVitalsRuntime,
 } from "./actorVitalsStore.js";
-import { actorProfileIdFromItem, isLegacyActorMigrationEligible } from "./actorIdentityCore.js";
+import { actorProfileIdFromItem, bareActorRelinkIds, isBareActorRelinkCandidate, isLegacyActorMigrationEligible } from "./actorIdentityCore.js";
 import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
 import { createSharedHpInitiativeController } from "./sharedHpInitiativeController.js";
 import { planSharedHpFactions } from "./sharedHpCore.js";
@@ -456,7 +456,15 @@ OBR.onReady(async () => {
             if (legacyHP) legacyHPByItemId.set(item.id, legacyHP);
           }
           if (!isCurrent()) return;
-          const migration = await migrateInitiativeCardActorIdentities(sceneItems, { isCurrent });
+          // docs/STUDIO_CARICAMENTO_FUORI_INIZIATIVA.md, K1: the bare tokens (dragged from Owlbear's bar, never in the
+          // initiative) whose character the archive remembers as PC or ally are linked too, outside the initiative; their
+          // hit points, play state and faction then come by the roads of a token just linked. Tried once each.
+          const bareCandidates = sceneItems.filter((item) => isBareActorRelinkCandidate(item)
+            && relinkTried.get(item.id) !== relinkKey(item));
+          const remembered = bareCandidates.length ? await rememberedActorAttitudesForItems(bareCandidates) : new Map();
+          if (!isCurrent()) return;
+          const extraEligibleIds = bareActorRelinkIds(bareCandidates, remembered);
+          const migration = await migrateInitiativeCardActorIdentities(sceneItems, { isCurrent, extraEligibleIds });
           if (!isCurrent()) return;
           const linked = new Set([...(migration.links || []).map((link) => link.actorProfileId).filter(Boolean), ...remapped]);
           // Lot Q1: with the memory by name no longer writing a token the registry can link, a character without hit
@@ -473,23 +481,39 @@ OBR.onReady(async () => {
           }
           // Lot Q2: the characters this relink tried and did not link (no single card for them) are not tried again by the
           // listener for the same name, image and faction.
-          const tried = sceneItems.filter((item) => item.layer === "CHARACTER" && !item.attachedTo
-            && !actorProfileIdFromItem(item) && isLegacyActorMigrationEligible(item));
+          const tried = [...sceneItems.filter((item) => item.layer === "CHARACTER" && !item.attachedTo
+            && !actorProfileIdFromItem(item) && isLegacyActorMigrationEligible(item)), ...bareCandidates];
           const linkedItemIds = new Set((migration.links || []).map((link) => link.itemId));
           const missed = tried.filter((item) => !linkedItemIds.has(item.id));
           for (const item of missed) relinkTried.set(item.id, relinkKey(item));
           // What the relink did, for the room tests: one line after an import, or at a scene opening that linked some.
           if (realignAll || linked.size || migration.ambiguousIds?.length) {
             console.info("[actor-archive] riaggancio", { dopoImport: realignAll, agganciati: linked.size,
+              fuoriIniziativa: (migration.links || []).filter((link) => extraEligibleIds.has(link.itemId)).length,
               ambigui: migration.ambiguousIds?.length || 0 });
           }
           if (!realignAll && !linked.size) return;
           await realignInitiativeCards();
           if (!isCurrent()) return;
-          const actorIds = realignAll
+          // K2 (docs/STUDIO_CARICAMENTO_FUORI_INIZIATIVA.md): a bare token just linked takes its card as at the entry into
+          // initiative (the tracker does it only for tokens in initiative), and its hit points and play state as a token
+          // that appeared, so the state gives it its character's faction too.
+          const bareLinks = (migration.links || []).filter((link) => extraEligibleIds.has(link.itemId));
+          const bareActorIds = new Set(bareLinks.map((link) => link.actorProfileId));
+          if (bareLinks.length) {
+            const { registry } = await readInitiativeCardRegistry();
+            for (const item of await OBR.scene.items.getItems(bareLinks.map((link) => link.itemId))) {
+              if (!isCurrent()) return;
+              await loadInitiativeCard(item, { hydrate: true, registry, recordHistory: false });
+            }
+            if (!isCurrent()) return;
+            await actorVitalsStore.realignActors([...bareActorIds], sceneEpoch, { appeared: true });
+            if (!isCurrent()) return;
+          }
+          const actorIds = (realignAll
             ? (await OBR.scene.items.getItems()).map((item) => actorProfileIdFromItem(item)).filter(Boolean)
-            : [...linked];
-          await actorVitalsStore.realignActors(actorIds, sceneEpoch);
+            : [...linked]).filter((actorProfileId) => !bareActorIds.has(actorProfileId));
+          if (actorIds.length) await actorVitalsStore.realignActors(actorIds, sceneEpoch);
           // After an import, for the room tests: the scene's characters, linked or not, their hit points on the token
           // and the ones the registry holds for them.
           if (realignAll && isCurrent()) {
@@ -548,7 +572,7 @@ OBR.onReady(async () => {
         const candidates = records
           .map((record) => record?.after?.item)
           .filter((item) => item?.id && item.layer === "CHARACTER" && !item.attachedTo
-            && !actorProfileIdFromItem(item) && isLegacyActorMigrationEligible(item)
+            && !actorProfileIdFromItem(item) && (isLegacyActorMigrationEligible(item) || isBareActorRelinkCandidate(item))
             && relinkTried.get(item.id) !== relinkKey(item));
         if (!candidates.length) return;
         if (relinkTimer !== null) clearTimeout(relinkTimer);
@@ -556,7 +580,10 @@ OBR.onReady(async () => {
           relinkTimer = null;
           void relinkActorTokens();
         }, 300);
-      }, { domains: ["hp-memory-autofill", "tracker"] });
+        // K1 (docs/STUDIO_CARICAMENTO_FUORI_INIZIATIVA.md): a token dragged from Owlbear's bar has none of the plugin's
+        // data, so its arrival carries no domain; the events that add an item are listened to as well.
+      }, { filter: (event) => event?.flags?.added === true
+        || ["hp-memory-autofill", "tracker"].some((domain) => event?.domains?.includes(domain)) });
       // Riallineamento a scritture finite (docs/STUDIO_VALORI_VECCHI_IN_STANZA.md, 29/11). At the entry into initiative
       // the tracker and the background write the same tokens in the same second (initiative, faction, card, link,
       // hit points, play state); Owlbear has no atomic write of one field, so some writes undo others, and a step tied

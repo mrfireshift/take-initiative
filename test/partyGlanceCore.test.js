@@ -166,3 +166,14 @@ test("29/11: un PG mai entrato nel tracker (nessuna fazione sul token) entra nel
   assert.equal(bare.metadata["com.thebigpicture.initiative/meta"], undefined, "the token itself is never written");
   assert.equal(rows.find((row) => row.id === "aria").outsideTracker, false);
 });
+
+test("F4: un PNG ricorrente nudo entra nel colpo d'occhio come alleato, con lo statblock della sua scheda", async () => {
+  const { partyGlanceCardLooksLikeCharacter, partyGlanceBareFaction } = await import("../src/partyGlanceCore.js");
+  const card = { armorClass: 14, passivePerception: 13, followsCharacter: true, monster: { source: "manual" } };
+  assert.equal(partyGlanceCardLooksLikeCharacter(card), true);
+  assert.equal(partyGlanceBareFaction(card), "ally");
+  assert.equal(partyGlanceCardLooksLikeCharacter({ monster: { source: "manual" } }), false, "a plain monster is not");
+  const ez = { id: "ez", name: "Ezmerelda", layer: "CHARACTER", metadata: {} };
+  const rows = partyGlanceRows([ez], { profileOf, bareCharacters: new Map([["ez", card]]) });
+  assert.deepEqual(rows.map((row) => [row.id, row.armorClass, row.passivePerception]), [["ez", 14, 13]]);
+});
