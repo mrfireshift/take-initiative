@@ -1,0 +1,168 @@
+// «Il gruppo» (docs/STUDIO_INFO_RAPIDE_PG.md, lot Q0): the key values of the party at a glance, for the GM only. One
+// row per player character of the scene, in initiative or not (the members of «Riposo del gruppo»): AC, the passive
+// Perception, Insight and Investigation, the spell save DC, the speed, the six saves and the state (HP, concentration,
+// exhaustion, a form). Read only: nothing here writes.
+import { ID } from "./constants.js";
+import { groupRestMembers } from "./groupRestCore.js";
+import { abilityModifier } from "./abilityModifiersCore.js";
+import { derivedCharacterStats } from "./characterDerivedStatsCore.js";
+import { CONCENTRATION_KEY } from "./concentrationSaveReminderCore.js";
+import { activeTransformation, transformedCardView } from "./transformationFormsCore.js";
+
+const META_KEY = `${ID}/meta`;
+export const PARTY_GLANCE_POPOVER_ID = `${ID}/party-glance`;
+export const PARTY_GLANCE_WIDTH = 540;
+export const PARTY_GLANCE_SAVES = Object.freeze([
+  ["str", "For"], ["dex", "Des"], ["con", "Cos"], ["int", "Int"], ["wis", "Sag"], ["cha", "Car"],
+]);
+export const PARTY_GLANCE_SORTS = Object.freeze(["name", "passivePerception"]);
+// The passive scores and the ability their estimate reads (D7: 10 + the modifier, shown only as a hint).
+const PASSIVES = Object.freeze([
+  ["passivePerception", "wis"], ["passiveInsight", "wis"], ["passiveInvestigation", "int"],
+]);
+
+const finite = (value) => (value === null || value === undefined || value === "" || !Number.isFinite(Number(value))
+  ? null : Number(value));
+const text = (value) => String(value ?? "").trim();
+
+function portraitOf(item) {
+  const image = item?.image;
+  const url = image && typeof image === "object" ? image.url || image.src || image.href : null;
+  return typeof url === "string" && url ? url : null;
+}
+
+function concentrationNames(meta) {
+  const value = meta?.[CONCENTRATION_KEY];
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  return [...new Set(Object.entries(value)
+    .map(([key, entry]) => text(entry?.name || entry?.spellName || key))
+    .filter(Boolean))];
+}
+
+// The saves the character is proficient in: the class tables' (characterDerivedStatsCore.js); for a sheet without a
+// level, a save at least 2 above its modifier.
+function proficientSaves(profile) {
+  const derived = derivedCharacterStats(profile);
+  if (derived) return new Set(derived.proficientSaves);
+  const saves = new Set();
+  for (const [key] of PARTY_GLANCE_SAVES) {
+    const save = finite(profile?.savingThrows?.[key]);
+    const modifier = abilityModifier(profile?.abilityModifiers, key);
+    if (save !== null && modifier !== null && save - modifier >= 2) saves.add(key);
+  }
+  return saves;
+}
+
+/**
+ * The rows of «Il gruppo», by name. items: the scene's items; profileOf(item): the character's card as the sheet reads
+ * it (getInitiativeCard). In a form (Wild Shape, Polymorph) the AC and the saves are the form's, as the sheet shows
+ * them (transformedCardView), and form names it.
+ */
+export function partyGlanceRows(items = [], { profileOf = () => ({}) } = {}) {
+  const list = Array.isArray(items) ? items : [];
+  const byId = new Map(list.filter((item) => item?.id).map((item) => [item.id, item]));
+  return groupRestMembers(list).map((member) => {
+    const item = byId.get(member.id);
+    const meta = item?.metadata?.[META_KEY] || {};
+    const own = profileOf(item) || {};
+    const transformation = activeTransformation(meta);
+    const card = transformation ? transformedCardView(own, transformation) : own;
+    const proficient = proficientSaves(own);
+    const estimates = {};
+    const passives = {};
+    for (const [field, ability] of PASSIVES) {
+      passives[field] = finite(own[field]);
+      const modifier = abilityModifier(card.abilityModifiers, ability);
+      estimates[field] = modifier === null ? null : 10 + modifier;
+    }
+    return {
+      id: member.id,
+      name: member.name,
+      portrait: portraitOf(item),
+      armorClass: finite(card.armorClass),
+      ...passives,
+      estimates,
+      spellSaveDC: finite(own.spellSaveDC),
+      speed: finite(own.speed),
+      saves: PARTY_GLANCE_SAVES.map(([key, label]) => ({
+        key, label, value: finite(card.savingThrows?.[key]), proficient: proficient.has(key),
+      })),
+      tracked: member.tracked,
+      hp: member.hp,
+      hpMax: member.hpMax,
+      tempHp: member.tempHp,
+      down: member.down === true && !member.dead,
+      dead: member.dead === true,
+      concentration: concentrationNames(meta),
+      exhaustion: Math.max(0, Math.floor(Number(own.exhaustion) || 0)),
+      form: transformation ? text(transformation.form.name) || null : null,
+    };
+  });
+}
+
+// By name, or by passive Perception from the highest (the ones without it last, by name).
+export function sortPartyGlanceRows(rows = [], sort = "name") {
+  const list = [...(Array.isArray(rows) ? rows : [])];
+  const byName = (left, right) => String(left.name).localeCompare(String(right.name), "it");
+  if (sort !== "passivePerception") return list.sort(byName);
+  return list.sort((left, right) => {
+    const a = left.passivePerception;
+    const b = right.passivePerception;
+    if (a === null && b === null) return byName(left, right);
+    if (a === null) return 1;
+    if (b === null) return -1;
+    return b - a || byName(left, right);
+  });
+}
+
+// «Chi se ne accorge?» (D6): the number the GM types, a whole number from 1 to 99, else null.
+export function partyGlanceThreshold(value) {
+  const raw = text(value);
+  if (!/^\d{1,2}$/.test(raw)) return null;
+  const number = Number(raw);
+  return number >= 1 ? number : null;
+}
+
+// true: the passive Perception reaches the number; false: it does not; null: no number, or no passive Perception.
+export function partyGlanceNotices(row, threshold) {
+  if (threshold === null || threshold === undefined || row?.passivePerception === null || row?.passivePerception === undefined) {
+    return null;
+  }
+  return row.passivePerception >= threshold;
+}
+
+export function signedNumber(value) {
+  const number = finite(value);
+  if (number === null) return "—";
+  return number > 0 ? `+${number}` : number < 0 ? `−${Math.abs(number)}` : "+0";
+}
+
+// The speed in metres, Italian decimals: 9 → "9 m", 7.5 → "7,5 m".
+export function speedText(value) {
+  const number = finite(value);
+  return number === null ? "—" : `${String(number).replace(".", ",")} m`;
+}
+
+// The state under the saves (D4): HP, form, concentration, exhaustion; [] when nothing is worth saying but the HP.
+export function partyGlanceStateParts(row) {
+  const parts = [];
+  if (row?.dead) parts.push("Morto");
+  else if (row?.tracked) {
+    parts.push(`PF ${row.hp}/${row.hpMax}${row.tempHp > 0 ? ` +${row.tempHp}` : ""}`);
+    if (row.down) parts.push("a 0 PF");
+  }
+  if (row?.form) parts.push(`in forma di ${row.form}`);
+  if (row?.concentration?.length) parts.push(`Conc.: ${row.concentration.join(", ")}`);
+  if (row?.exhaustion > 0) parts.push(`Indebolimento ${row.exhaustion}`);
+  return parts;
+}
+
+// The title of a passive score's cell (D7): the estimate when the sheet has none, never in the cell itself.
+export function partyGlancePassiveTitle(row, field, label) {
+  const value = row?.[field];
+  if (value !== null && value !== undefined) return `${label}: ${value}`;
+  const estimate = row?.estimates?.[field];
+  return estimate === null || estimate === undefined
+    ? `${label}: non scritta nella scheda`
+    : `${label}: non scritta nella scheda (stima ≈ ${estimate}, 10 + modificatore, senza competenza)`;
+}

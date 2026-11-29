@@ -5,6 +5,7 @@ export const COMPACT_ADMIN_MENU_ACTIONS = Object.freeze([
   "reset-round",
   "history",
   "group-rest",
+  "party-glance",
   "add-all",
   "map-labels",
   "options",

@@ -203,6 +203,8 @@ import { writePlayerAssignment } from "./playerAssignmentWriter.js";
 import { rememberPlayerAssignment } from "./playerAssignmentMemory.js";
 import { buildLegendaryResourcePips } from "./initiativeCardBossClassic.js";
 import { buildClassicTrackerCard } from "./initiativeCardClassicBuilder.js";
+import { PARTY_GLANCE_POPOVER_ID, PARTY_GLANCE_WIDTH } from "./partyGlanceCore.js";
+import { transformationArmorClassView } from "./transformationFormsCore.js";
 import {
   getInitiativeCard,
   rememberedActorAttitudesForItems,
@@ -2238,6 +2240,72 @@ async function openGroupRestPopover() {
   }
 }
 
+// «Il gruppo» (docs/STUDIO_INFO_RAPIDE_PG.md, lot Q2): the party's AC, passive scores, DC and saves (party-glance.html),
+// GM only. A header button beside «Riposo del gruppo»'s; in the compact layout the "…" menu's item clicks it
+// ([data-party-glance]).
+function makePartyGlanceBtn() {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.dataset.partyGlance = "1";
+  b.title = "Il gruppo: CA, percezione passiva, CD e TS dei PG (solo GM)";
+  b.setAttribute("aria-label", "Il gruppo");
+  // The History button's look, beside it.
+  Object.assign(b.style, {
+    width: "24px",
+    height: "24px",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    border: "1px solid rgba(147,197,253,.62)",
+    background: "rgba(30,64,175,.58)",
+    color: "#fff",
+    borderRadius: "8px",
+    cursor: "pointer",
+    boxShadow: "inset 0 1px 0 rgba(255,255,255,.08)",
+    padding: "0",
+  });
+  const icon = document.createElement("img");
+  icon.src = (import.meta.env.BASE_URL || "/") + "party-glance.svg";
+  icon.alt = "";
+  Object.assign(icon.style, { width: "14px", height: "14px", display: "block", pointerEvents: "none" });
+  b.appendChild(icon);
+  b.addEventListener("click", (event) => {
+    event.stopPropagation();
+    void openPartyGlancePopover();
+  });
+  return b;
+}
+
+async function openPartyGlancePopover() {
+  const popupId = PARTY_GLANCE_POPOVER_ID;
+  if (!await beginTrackerPopoverToggle(popupId)) return;
+  try {
+    const anchorPosition = await trackerPanelAnchorAfterToggle(popupId);
+    // The anchor goes with the URL: the panel opens a character's sheet beside itself.
+    const query = new URLSearchParams({
+      left: String(Math.round(Number(anchorPosition?.left) || 0)),
+      top: String(Math.round(Number(anchorPosition?.top) || 0)),
+    });
+    await openTrackedPopover({
+      id: popupId,
+      url: `/party-glance.html?${query}`,
+      width: PARTY_GLANCE_WIDTH,
+      height: 320,
+      anchorReference: "POSITION",
+      anchorPosition,
+      anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
+      transformOrigin: { horizontal: "LEFT", vertical: "TOP" },
+      disableClickAway: true,
+      marginThreshold: 12,
+      hidePaper: true,
+    });
+    __openTrackerPopoverId = popupId;
+  } catch (err) {
+    __openTrackerPopoverId = "";
+    console.warn("[party-glance] popover open error:", err?.message || err);
+  }
+}
+
 // The History and combat log panel, toggled by its button. participant (lot U3c of the system UX audit): a creature's
 // name, from "Ultime modifiche…" on its card; the panel opens on the log filtered on it, and reopens when it is open.
 async function openHistoryPopover({ participant = "" } = {}) {
@@ -3462,7 +3530,8 @@ const compactMoreButton = mkBtn("…");
 const COMPACT_ADMIN_MENU_ID = `${ID}/compact-admin-menu`;
 const COMPACT_ADMIN_MENU_CHANNEL = `${ID}/compact-admin-menu`;
 const COMPACT_ADMIN_MENU_WIDTH = 216;
-const COMPACT_ADMIN_MENU_HEIGHT = 256;
+// Eight items (lot Q2 of docs/STUDIO_INFO_RAPIDE_PG.md added «Il gruppo»): 34px more than seven.
+const COMPACT_ADMIN_MENU_HEIGHT = 290;
 // The compact panel has no room for the map labels' mode: the "…" menu cycles it through this hidden button, and
 // a notification says the mode just chosen.
 const EFFECTS_DISPLAY_MODE_MENU_LABELS = Object.freeze({
@@ -3801,6 +3870,7 @@ function applyAdminMenuPresentation(compact) {
     [roundActions.querySelector("[data-add-all-initiative='1']"), "Aggiungi attori", false],
     [roundHistorySlot.querySelector("[data-options-panel='1']"), "Opzioni", false],
     [roundHistorySlot.querySelector("[data-group-rest='1']"), "Riposo del gruppo", false],
+    [roundHistorySlot.querySelector("[data-party-glance='1']"), "Il gruppo", false],
     [roundPill.querySelector("[data-clear-initiative='1']"), "Svuota iniziativa", true],
   ];
 
@@ -5543,6 +5613,13 @@ function entryFromSceneItem(it, characterBuildBySourceId = null) {
       return { max, current };
     })(),
     bossActionBinding: initiativeCard.bossActionBinding || null,
+    // Lot Q4 of docs/STUDIO_INFO_RAPIDE_PG.md: a character's AC (a form's while it lasts), passive Perception and spell
+    // save DC for the sheet icon's tooltip, on the GM's client only.
+    sheetGlance: IS_GM && meta.attitude === "pc" ? {
+      armorClass: transformationArmorClassView(initiativeCard, meta).armorClass,
+      passivePerception: initiativeCard.passivePerception ?? null,
+      spellSaveDC: initiativeCard.spellSaveDC ?? null,
+    } : null,
     // ⚡ lists the quick actions, then the favourite spells of the character's spellbook.
     quickActions: IS_GM
       ? spellbookTrackerQuickActions(initiativeCard)
@@ -8193,6 +8270,7 @@ const TRACKER_POPOVER_TOGGLE_CHANNEL = `${ID}/tracker-popover-toggle`;
 const TRACKER_POPOVER_IDS = [
   `${ID}/history-modal`,
   `${ID}/group-rest`,
+  PARTY_GLANCE_POPOVER_ID,
   `${ID}/effects-modal`,
   `${ID}/spells-modal`,
   `${ID}/reference-modal`,
@@ -12298,6 +12376,7 @@ try {
   const hasClearBtn = !!roundPill.querySelector('[data-clear-initiative="1"]');
   const hasHistoryBtn = !!roundPill.querySelector('[data-history="1"]');
   const hasGroupRestBtn = !!roundPill.querySelector('[data-group-rest="1"]');
+  const hasPartyGlanceBtn = !!roundPill.querySelector('[data-party-glance="1"]');
   if (IS_GM) {
     if (!roundResetSlot.isConnected) roundPill.prepend(roundResetSlot);
     if (!roundActions.isConnected) roundPill.appendChild(roundActions);
@@ -12307,6 +12386,7 @@ try {
     if (!hasOptionsBtn) roundHistorySlot.appendChild(optionsPanelButton);
     if (!hasHistoryBtn) roundHistorySlot.appendChild(makeHistoryBtn());
     if (!hasGroupRestBtn) roundHistorySlot.querySelector('[data-history="1"]')?.after(makeGroupRestBtn());
+    if (!hasPartyGlanceBtn) roundHistorySlot.querySelector('[data-group-rest="1"]')?.after(makePartyGlanceBtn());
     // "Aggiungi attori" and "Svuota iniziativa" in one group at the header's far end, a divider between them.
     if (!hasClearBtn) roundActions.append(roundDangerDivider, makeClearInitiativeBtn());
   } else {
@@ -12316,6 +12396,7 @@ try {
     if (hasClearBtn) roundPill.querySelector('[data-clear-initiative="1"]').remove();
     if (hasHistoryBtn) roundPill.querySelector('[data-history="1"]').remove();
     if (hasGroupRestBtn) roundPill.querySelector('[data-group-rest="1"]').remove();
+    if (hasPartyGlanceBtn) roundPill.querySelector('[data-party-glance="1"]').remove();
     if (roundResetSlot.isConnected) roundResetSlot.remove();
     if (roundActions.isConnected) roundActions.remove();
     if (roundHistorySlot.isConnected) roundHistorySlot.remove();

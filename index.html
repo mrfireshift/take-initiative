@@ -80,6 +80,12 @@
         to { opacity: 1; }
       }
 
+      /* «Il gruppo» (docs/STUDIO_INFO_RAPIDE_PG.md): the extended header's round row has room for one party button, so
+         «Riposo del gruppo» opens from the party panel there; the compact "…" menu keeps both items. */
+      [data-tracker-layout="classic"] [data-group-rest="1"] {
+        display: none !important;
+      }
+
       /* The round in the compact bar's left column: a small caption over a number large enough for the table. */
       [data-tracker-layout="compact"] #tbp-round-label {
         display: flex;

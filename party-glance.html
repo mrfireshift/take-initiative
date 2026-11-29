@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Il gruppo</title>
+  <link rel="stylesheet" href="/ui-typography.css" />
+  <link rel="stylesheet" href="/popover-glass.css" />
+  <link rel="stylesheet" href="/party-glance.css" />
+</head>
+<body>
+  <div class="glass-shell" data-glass-popover="1" data-popover-id="com.thebigpicture.initiative/party-glance">
+    <header data-drag-handle draggable="true">
+      <div class="heading"><h1>Il gruppo</h1><div class="subtitle" id="summary">Caricamento…</div></div>
+      <button id="close" class="close" type="button" aria-label="Chiudi">×</button>
+    </header>
+    <div class="notice-row">
+      <label for="threshold">Chi se ne accorge?</label>
+      <input id="threshold" type="text" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="CD" title="Il tiro di Furtività del mostro o la CD della trappola: si accende chi ha la percezione passiva almeno uguale" />
+      <span id="noticeSummary" class="notice-summary" role="status" aria-live="polite"></span>
+    </div>
+    <main>
+      <div class="table" role="table" aria-label="Valori chiave dei personaggi">
+        <div class="columns" role="row">
+          <button id="sortName" class="column-name sort" type="button" role="columnheader" title="Ordina per nome">Nome</button>
+          <!-- Two groups (29/11): first, boxed, the values the GM reads most (CA, CD, Velocità); then the passive checks, what a
+               roll is compared with. Full words in the header, but CA and CD, the sheet's own terms. -->
+          <div class="group combat">
+            <span class="group-title">Combattimento</span>
+            <span role="columnheader" title="Classe Armatura">CA</span>
+            <span role="columnheader" title="CD dei tiri salvezza contro i suoi incantesimi">CD</span>
+            <span role="columnheader" title="Velocità a piedi">Velocità</span>
+          </div>
+          <div class="group passives">
+            <span class="group-title">Prove passive</span>
+            <button id="sortPerception" class="sort" type="button" role="columnheader" title="Percezione passiva: ordina dalla più alta">Percezione</button>
+            <span role="columnheader" title="Intuizione passiva">Intuizione</span>
+            <span role="columnheader" title="Indagare passiva">Indagare</span>
+          </div>
+        </div>
+        <div id="members" class="list"></div>
+      </div>
+    </main>
+    <footer>
+      <div id="status" role="status" aria-live="polite"></div>
+      <button id="groupRest" class="button" type="button" title="Riposo breve o lungo per tutti i PG">Riposo del gruppo…</button>
+    </footer>
+  </div>
+  <script type="module" src="/src/popoverDrag.js"></script>
+  <script type="module" src="/src/party-glance.js"></script>
+</body>
+</html>

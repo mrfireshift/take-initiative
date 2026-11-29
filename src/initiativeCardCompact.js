@@ -17,7 +17,7 @@ import { COMPACT_CARD_WIDTH } from "./constants.js";
 import { cardPlayerAssignmentTitle } from "./playerAssignmentCore.js";
 import { HIT_AREA_MIN_SIZE, extendHitArea } from "./hitAreaCore.js";
 import { CARD_ICON_BUTTON_SIZE, buildCardIconGlyph, markHiddenTokenPortrait, styleCardIconButton } from "./cardIconButton.js";
-import { canOpenInitiativeCardSheet, initiativeCardSheetLabel } from "./initiativeCardSheetAccessCore.js";
+import { canOpenInitiativeCardSheet, initiativeCardSheetLabel, initiativeCardSheetTitle } from "./initiativeCardSheetAccessCore.js";
 import { trackerDeathSaves, VITAL_STATE } from "./trackerVitalStateCore.js";
 import { quickHPBarSegments, quickHPStateOf, TEMP_HP_COLOR } from "./quickHpCore.js";
 
@@ -665,8 +665,9 @@ export function buildCompactSheetButton(
   const button = document.createElement("button");
   button.type = "button";
   button.dataset.compactSheetButton = "1";
-  button.title = `Apri ${initiativeCardSheetLabel(entry).toLocaleLowerCase("it")}`;
-  button.setAttribute("aria-label", button.title);
+  // Lot Q4 of docs/STUDIO_INFO_RAPIDE_PG.md: the tooltip adds a character's key values on the GM's screen.
+  button.title = initiativeCardSheetTitle(entry);
+  button.setAttribute("aria-label", `Apri ${initiativeCardSheetLabel(entry).toLocaleLowerCase("it")}`);
   styleCardIconButton(button, "sheet");
   Object.assign(button.style, {
     position: "absolute",

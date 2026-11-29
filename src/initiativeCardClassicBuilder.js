@@ -28,7 +28,7 @@ import {
   writeHPBarTempSegment,
 } from "./initiativeCardCompact.js";
 import { quickHPBarSegments } from "./quickHpCore.js";
-import { canOpenInitiativeCardSheet, initiativeCardSheetLabel, showsReactionIndicator } from "./initiativeCardSheetAccessCore.js";
+import { canOpenInitiativeCardSheet, initiativeCardSheetLabel, initiativeCardSheetTitle, showsReactionIndicator } from "./initiativeCardSheetAccessCore.js";
 import { cardPlayerAssignmentTitle, playerPillColors } from "./playerAssignmentCore.js";
 import { fitCardToChipDock } from "./initiativeChipOverflow.js";
 import { buildReactionIndicator } from "./reactionIndicator.js";
@@ -1157,8 +1157,9 @@ if ((IS_GM || _playerCanSeeHP) && !e.__groupCollapsed && !isLairId(e.id) && !isE
   if (canOpenInitiativeCardSheet(e, { isGM: IS_GM })) {
     initiativeCardButton = document.createElement("button");
     initiativeCardButton.type = "button";
-    initiativeCardButton.title = `Apri ${initiativeCardSheetLabel(e).toLocaleLowerCase("it")}`;
-    initiativeCardButton.setAttribute("aria-label", initiativeCardButton.title);
+    // Lot Q4 of docs/STUDIO_INFO_RAPIDE_PG.md: the tooltip adds a character's key values on the GM's screen.
+    initiativeCardButton.title = initiativeCardSheetTitle(e);
+    initiativeCardButton.setAttribute("aria-label", `Apri ${initiativeCardSheetLabel(e).toLocaleLowerCase("it")}`);
     // Same look as the reaction indicator (cardIconButton.js), in the sheet's blue.
     styleCardIconButton(initiativeCardButton, "sheet");
     initiativeCardButton.style.cursor = "pointer";

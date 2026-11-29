@@ -22,3 +22,19 @@ export function showsReactionIndicator(entry, { isGM = false } = {}) {
   if (isGM === true) return true;
   return entry?.onlinePlayerView !== true && ["pc", "ally"].includes(entry?.attitude);
 }
+
+// The sheet icon's tooltip (docs/STUDIO_INFO_RAPIDE_PG.md, lot Q4): «Apri scheda personaggio», and on the GM's screen a
+// character's AC, passive Perception and spell save DC under it (entry.sheetGlance, set on the GM's client only). A
+// native tooltip: the browser draws it outside the tracker's frame.
+export function initiativeCardSheetTitle(entry) {
+  const base = `Apri ${initiativeCardSheetLabel(entry).toLocaleLowerCase("it")}`;
+  const glance = entry?.sheetGlance;
+  if (!glance || typeof glance !== "object") return base;
+  const known = (value) => value !== null && value !== undefined && Number.isFinite(Number(value));
+  const parts = [
+    known(glance.armorClass) ? `CA ${glance.armorClass}` : "",
+    known(glance.passivePerception) ? `Percezione passiva ${glance.passivePerception}` : "",
+    known(glance.spellSaveDC) ? `CD ${glance.spellSaveDC}` : "",
+  ].filter(Boolean);
+  return parts.length ? [base, parts.join(" · ")].join("\n") : base;
+}

@@ -671,7 +671,7 @@ export function pcAttackSaveLabel(attack, card = {}) {
   return `TS ${ability}${dc ? ` (CD ${dc})` : ""}`;
 }
 
-function pcAttackSaveDC(attack, card = {}) {
+export function pcAttackSaveDC(attack, card = {}) {
   // A monster's action prints its own DC: never the card's spell save DC.
   if (Number.isInteger(attack?.saveDC)) return attack.saveDC;
   if (attack?.mode) return pcAttackActivationSaveDC(getPcAttackActivation(attack.mode.id), card) || null;
@@ -693,6 +693,18 @@ function pcAttackFeatSpellAttackBonus(attack, card = {}) {
   const proficiency = proficiencyBonusForLevel(totalCharacterLevel(card?.characterBuild));
   const modifier = abilityModifier(card?.abilityModifiers, ability);
   return proficiency === null || modifier === null ? null : proficiency + modifier;
+}
+
+// The bonus an attack roll adds (docs/STUDIO_INFO_RAPIDE_PG.md, console): a monster's printed bonus or one written in the
+// quick action, else a spell's (the feat's, decision S3, or the card's); null for a save, an automatic hit, or a weapon
+// whose bonus the card does not know.
+export function pcAttackRollBonus(attack, card = {}) {
+  // An attack roll can miss: an automatic hit (Magic Missile) rolls nothing.
+  if (!attack || !pcAttackOutcomesFor(attack).includes("miss")) return null;
+  if (Number.isInteger(attack.attackBonus)) return attack.attackBonus;
+  if (!attack.cantrip && !attack.spell) return null;
+  const bonus = pcAttackFeatSpellAttackBonus(attack, card) ?? card?.spellAttackBonus;
+  return Number.isInteger(bonus) ? bonus : null;
 }
 
 // Spell Sniper (lot F3b-3 of docs/STUDIO_TALENTI.md, decision S8): a spell that needs an attack roll has its range doubled

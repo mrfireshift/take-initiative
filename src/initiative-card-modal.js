@@ -5,6 +5,7 @@ import {
 } from "./constants.js";
 import {
   SAVE_KEYS,
+  PASSIVE_SKILL_FIELDS,
   getInitiativeCard,
   loadInitiativeCard,
   hasInitiativeCardValues,
@@ -4424,7 +4425,8 @@ function clearSheetImportSection(id) {
     for (const row of innateSpellRows()) row.remove();
     syncQuickActionAddState();
   } else if (id === "stats") {
-    for (const inputId of ["armorClassInput", "speedInput", "passivePerceptionInput", "spellSaveDCInput", "spellAttackBonusInput"]) $(inputId).value = "";
+    for (const inputId of ["armorClassInput", "speedInput", "passivePerceptionInput", "passiveInsightInput", "passiveInvestigationInput",
+      "spellSaveDCInput", "spellAttackBonusInput"]) $(inputId).value = "";
   } else if (id === "abilities" || id === "saves") {
     for (const key of ABILITY_KEYS) $(`${id === "abilities" ? "ability" : "save"}-${key}`).value = "";
   } else if (id === "defenses") {
@@ -4529,6 +4531,8 @@ function applySheetImport() {
         armorClass: "armorClassInput",
         speed: "speedInput",
         passivePerception: "passivePerceptionInput",
+        passiveInsight: "passiveInsightInput",
+        passiveInvestigation: "passiveInvestigationInput",
         spellSaveDC: "spellSaveDCInput",
         spellAttackBonus: "spellAttackBonusInput",
       };
@@ -5000,6 +5004,12 @@ function renderView() {
   $("armorClass").textContent = valueText(armorClass.armorClass);
   $("armorClass").title = armorClass.title;
   $("passivePerception").textContent = valueText(profile.passivePerception);
+  // Insight and Investigation, passive (docs/STUDIO_INFO_RAPIDE_PG.md, D5): shown only when written.
+  for (const field of PASSIVE_SKILL_FIELDS) {
+    const value = Number.isFinite(profile[field]) ? profile[field] : null;
+    $(field).textContent = valueText(value);
+    $(`${field}Stat`).hidden = value === null;
+  }
   $("speed").textContent = valueText(profile.speed, profile.speed === null ? "" : " m");
   const otherSpeeds = monsterSpeedsText(profile[MONSTER_PROFILE_FIELD]);
   $("speedModes").textContent = otherSpeeds;
@@ -5493,6 +5503,7 @@ function setEditing(active) {
   }
   $("armorClassInput").value = profile.armorClass ?? "";
   $("passivePerceptionInput").value = profile.passivePerception ?? "";
+  for (const field of PASSIVE_SKILL_FIELDS) $(`${field}Input`).value = profile[field] ?? "";
   $("speedInput").value = profile.speed ?? "";
   $("exhaustionInput").value = profile.exhaustion ?? 0;
   $("spellSaveDCInput").value = profile.spellSaveDC ?? "";
@@ -5900,6 +5911,10 @@ $("form").addEventListener("submit", async (event) => {
     const otherBonuses = collectOtherBonuses();
     const otherBonusesPatch = Object.keys(otherBonuses).length || Object.hasOwn(profile || {}, OTHER_BONUSES_FIELD)
       ? { [OTHER_BONUSES_FIELD]: otherBonuses } : {};
+    // Come «Altri bonus»: Intuizione e Indagare passive si scrivono solo se date o già presenti.
+    const passiveSkillsPatch = Object.fromEntries(PASSIVE_SKILL_FIELDS
+      .filter((field) => $(`${field}Input`).value !== "" || Object.hasOwn(profile || {}, field))
+      .map((field) => [field, $(`${field}Input`).value]));
     await saveInitiativeCard(item.id, item.name, {
       armorClass: $("armorClassInput").value,
       passivePerception: $("passivePerceptionInput").value,
@@ -5923,6 +5938,7 @@ $("form").addEventListener("submit", async (event) => {
       ...monsterPatch,
       ...followsCharacterPatch,
       ...otherBonusesPatch,
+      ...passiveSkillsPatch,
     }, {
       isCurrent: () => sceneLifecycle.isCurrent(operation),
       commandId: ownerSceneContext.commandId,

@@ -1,0 +1,71 @@
+/* «Il gruppo» (docs/STUDIO_INFO_RAPIDE_PG.md): the party's key values, GM only. The look of «Riposo del gruppo». */
+* { box-sizing: border-box; }
+html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: transparent; }
+body { color: var(--obrt-text); font-family: var(--obrt-font-ui); font-size: var(--obrt-type-body); line-height: var(--obrt-leading-normal); }
+button, input { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+.glass-shell { width: 100%; height: 100%; min-height: 0 !important; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; overflow: hidden; }
+header { min-height: var(--obrt-header-height, 44px); display: flex; align-items: center; gap: var(--obrt-space-md); padding: var(--obrt-header-pad-y, 8px) var(--obrt-header-pad-x, 12px); border-bottom: 1px solid var(--obrt-header-border, rgba(148, 163, 184, .20)); }
+.heading { flex: 1; min-width: 0; }
+h1 { margin: 0; font-size: var(--obrt-title-size, 16px); font-weight: var(--obrt-title-weight, 700); letter-spacing: var(--obrt-tracking-tight); }
+.subtitle { margin-top: 2px; color: var(--obrt-muted); font-size: var(--obrt-type-secondary); }
+.close { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: var(--obrt-close-size, 28px); height: var(--obrt-close-size, 28px); padding: 0; border: 1px solid transparent; border-radius: var(--obrt-close-radius, 8px); background: transparent; font-size: var(--obrt-close-font, 18px); line-height: 1; cursor: pointer; }
+.close:hover { background: var(--obrt-close-hover, rgba(255, 255, 255, .08)); }
+
+/* «Chi se ne accorge?»: the number the GM types, never saved. */
+.notice-row { display: flex; align-items: center; gap: var(--obrt-space-md); padding: var(--obrt-space-md) var(--obrt-header-pad-x, 12px); border-bottom: 1px solid var(--obrt-line); }
+.notice-row label { font-weight: var(--obrt-weight-semibold); }
+#threshold { width: 48px; min-height: var(--obrt-h-control-sm); padding: 3px 8px; border: 1px solid var(--obrt-line); border-radius: var(--obrt-radius-md); background: var(--obrt-surface); text-align: center; font-variant-numeric: tabular-nums; }
+.notice-summary { min-width: 0; color: var(--obrt-muted); font-size: var(--obrt-type-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+main { min-height: 0; padding: var(--obrt-space-md) var(--obrt-header-pad-x, 12px) var(--obrt-space-lg); overflow-y: auto; }
+/* The columns: portrait and name, then two groups of three. First, boxed, the combat values the GM reads most (CA, CD,
+   Velocità); then the passive checks, unboxed, in sky blue (what a roll is compared with). Full words in the header,
+   but CA and CD, the sheet's own terms (29/11). */
+.columns, .values { display: grid; grid-template-columns: minmax(0, 1fr) 150px 222px; align-items: stretch; column-gap: 8px; }
+.group { display: grid; align-items: center; text-align: center; }
+.combat { grid-template-columns: 40px 40px 66px; border: 1px solid rgba(148, 163, 184, .38); border-radius: var(--obrt-radius-md); background: rgba(255, 255, 255, .07); }
+.passives { grid-template-columns: repeat(3, 74px); }
+.columns { padding: 0 var(--obrt-space-lg) var(--obrt-space-sm); color: var(--obrt-muted); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); }
+.columns .column-name { align-self: end; justify-self: start; text-align: left; font-weight: var(--obrt-weight-bold); letter-spacing: var(--obrt-tracking-wide); text-transform: uppercase; }
+.columns .group { row-gap: 1px; padding: 3px 0 4px; }
+.columns .combat { color: var(--obrt-text); }
+.columns .passives { color: #bae6fd; }
+.group-title { grid-column: 1 / -1; font-size: 9px; font-weight: var(--obrt-weight-bold); letter-spacing: var(--obrt-tracking-wide); text-transform: uppercase; opacity: .85; }
+.sort { padding: 2px 3px; border: 0; border-radius: var(--obrt-radius-sm, 5px); background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.sort:hover { color: var(--obrt-text); background: rgba(255, 255, 255, .06); }
+.sort[aria-pressed="true"] { color: #93c5fd; }
+.sort[aria-pressed="true"]::after { content: " ▾"; }
+.list { display: grid; gap: var(--obrt-space-sm); }
+.row { display: grid; gap: 3px; padding: var(--obrt-space-sm) var(--obrt-space-lg); border: 1px solid var(--obrt-line); border-radius: var(--obrt-radius-lg); background: var(--obrt-surface-soft); }
+.row.notices { border-color: rgba(74, 222, 128, .7); background: rgba(22, 163, 74, .16); }
+.row.misses { opacity: .62; }
+.identity { min-width: 0; display: flex; align-items: center; gap: var(--obrt-space-md); padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
+.identity:hover .name { text-decoration: underline; }
+.portrait { flex: 0 0 26px; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: rgba(30, 41, 59, .9); border: 1px solid rgba(147, 197, 253, .45); font-size: 12px; font-weight: 700; }
+.portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--obrt-weight-semibold); }
+.value { text-align: center; font-size: 15px; font-weight: var(--obrt-weight-bold); font-variant-numeric: tabular-nums; }
+.value.missing { color: var(--obrt-muted); font-weight: var(--obrt-weight-medium); }
+.value.speed { font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-semibold); }
+.values .combat { min-height: 30px; }
+.values .combat .value { font-size: 16px; }
+.values .passives .value { color: #bae6fd; }
+.row.notices .value.perception { color: #86efac; }
+.row.notices .value.perception::after { content: "✓"; margin-left: 1px; font-size: 11px; }
+/* The saves and the state, one quieter line. */
+.details { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; color: var(--obrt-muted); font-size: var(--obrt-type-secondary); font-variant-numeric: tabular-nums; }
+.saves-title { color: var(--obrt-muted); font-weight: var(--obrt-weight-semibold); }
+.save b { color: var(--obrt-text); }
+.save.proficient { color: var(--obrt-text); font-weight: var(--obrt-weight-bold); }
+.state { color: #fcd34d; }
+.state.down { color: #fca5a5; }
+.empty { padding: var(--obrt-space-xl); border: 1px dashed var(--obrt-line); border-radius: var(--obrt-radius-lg); color: var(--obrt-muted); font-size: var(--obrt-type-secondary); text-align: center; }
+button:focus-visible, input:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+/* «Riposo del gruppo…»: in the extended header the party button stands in for the rest's own. */
+footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--obrt-space-md); padding: var(--obrt-footer-pad-y, 8px) var(--obrt-footer-pad-x, 12px); border-top: 1px solid var(--obrt-footer-border, rgba(148, 163, 184, .20)); }
+#status { flex: 1; min-width: 0; color: var(--obrt-muted); font-size: var(--obrt-type-secondary); }
+#status:empty { visibility: hidden; }
+.button { min-height: var(--obrt-h-control-sm, 26px); padding: 3px var(--obrt-space-lg); border: 1px solid var(--obrt-line); border-radius: var(--obrt-radius-md); background: var(--obrt-surface); cursor: pointer; font-weight: var(--obrt-weight-medium); }
+.button:hover { background: rgba(51, 65, 85, .7); border-color: rgba(148, 163, 184, .4); }
+#status[data-tone="error"] { color: #fca5a5; }

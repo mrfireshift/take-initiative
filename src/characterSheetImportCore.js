@@ -48,6 +48,8 @@ export const SHEET_IMPORT_STAT_LABELS = Object.freeze({
   armorClass: "CA",
   speed: "Velocità",
   passivePerception: "Percezione passiva",
+  passiveInsight: "Intuizione passiva",
+  passiveInvestigation: "Indagare passiva",
   spellSaveDC: "CD incantesimi",
   spellAttackBonus: "Attacco incantesimi",
 });
@@ -152,10 +154,13 @@ function importedStats(data) {
     armorClass: integer(data.armorClass ?? data.ac ?? data.ca),
     speed: importedSpeed(walkingSpeedOf(data.speed ?? data.velocita ?? data.velocità)),
     passivePerception: integer(data.passivePerception),
+    passiveInsight: integer(data.passiveInsight),
+    passiveInvestigation: integer(data.passiveInvestigation),
     spellSaveDC: integer(data.spellSaveDC ?? data.spellSaveDc),
     spellAttackBonus: integer(data.spellAttackBonus),
   };
-  const limits = { armorClass: [0, 99], passivePerception: [0, 99], spellSaveDC: [0, 99], spellAttackBonus: [-99, 99] };
+  const limits = { armorClass: [0, 99], passivePerception: [0, 99], passiveInsight: [0, 99],
+    passiveInvestigation: [0, 99], spellSaveDC: [0, 99], spellAttackBonus: [-99, 99] };
   const stats = {};
   for (const key of STAT_KEYS) {
     let value = values[key];

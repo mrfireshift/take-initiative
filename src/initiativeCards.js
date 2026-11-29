@@ -75,6 +75,9 @@ const initiativeCardHydrationCompleted = new Set();
 const initiativeCardHydrationInFlight = new Map();
 export const INITIATIVE_CARD_FIELD = "initiativeCard";
 export const SAVE_KEYS = ["str", "dex", "con", "int", "wis", "cha"];
+// Insight and Investigation, passive (docs/STUDIO_INFO_RAPIDE_PG.md, D5): typed or imported like the passive Perception,
+// optional like the defenses: a card without them keeps its shape.
+export const PASSIVE_SKILL_FIELDS = Object.freeze(["passiveInsight", "passiveInvestigation"]);
 
 export function initiativeCardNameKey(name) {
   return String(name || "")
@@ -143,6 +146,9 @@ export function sanitizeInitiativeCard(value) {
   }
   // «Altri bonus» of the DC, the spell attack and the saves (characterDerivedStatsCore.js), only when given or present.
   if (Object.hasOwn(source, OTHER_BONUSES_FIELD)) normalized[OTHER_BONUSES_FIELD] = sanitizeOtherBonuses(source[OTHER_BONUSES_FIELD]);
+  for (const field of PASSIVE_SKILL_FIELDS) {
+    if (Object.hasOwn(source, field)) normalized[field] = optionalInteger(source[field], 0, 99);
+  }
   const actorProfileId = actorProfileIdFromProfile(source);
   if (actorProfileId) normalized[ACTOR_PROFILE_ID_FIELD] = actorProfileId;
   // The DC, the spell attack and the saves the class tables give, never the typed ones (28/11).
@@ -230,6 +236,11 @@ function mergeProfile(base, value) {
   if (Object.hasOwn(value, OTHER_BONUSES_FIELD) || Object.hasOwn(base || {}, OTHER_BONUSES_FIELD)) {
     merged[OTHER_BONUSES_FIELD] = value[OTHER_BONUSES_FIELD] !== undefined ? cleanValue[OTHER_BONUSES_FIELD] : cleanBase[OTHER_BONUSES_FIELD];
   }
+  for (const field of PASSIVE_SKILL_FIELDS) {
+    if (Object.hasOwn(value, field) || Object.hasOwn(base || {}, field)) {
+      merged[field] = value[field] !== undefined ? cleanValue[field] ?? null : cleanBase[field] ?? null;
+    }
+  }
   const actorProfileId = actorProfileIdFromProfile(value) || actorProfileIdFromProfile(base);
   if (actorProfileId) merged[ACTOR_PROFILE_ID_FIELD] = actorProfileId;
   // The merged classes, modifiers and feats decide, as in sanitizeInitiativeCard.
@@ -312,6 +323,7 @@ const INITIATIVE_CARD_KNOWN_FIELDS = new Set([
   FEATS_FIELD,
   TRANSFORMATION_FORMS_FIELD,
   OTHER_BONUSES_FIELD,
+  ...PASSIVE_SKILL_FIELDS,
   "characterBuild",
   "enabledClassFeatureIds",
   "classFeaturesConfigured",
@@ -1030,6 +1042,7 @@ export function restoreInitiativeCardQuickActionsFromMemory(itemIds) {
 export function hasInitiativeCardValues(profile) {
   return profile?.armorClass !== null ||
     profile?.passivePerception !== null ||
+    PASSIVE_SKILL_FIELDS.some((field) => Number.isFinite(profile?.[field])) ||
     profile?.speed !== null ||
     profile?.spellSaveDC !== null ||
     profile?.spellAttackBonus !== null ||

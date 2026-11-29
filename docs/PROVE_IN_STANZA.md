@@ -35,7 +35,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | A16. Stabilizzare e riportare in vita (CAP-STABILIZE) | 4 |
 | A17. Tre incantesimi singoli e il terreno (CAP-DURATION, CAP-MODE, CAP-REPEAT-HEAL, CAP-TERRAIN) | 7 |
 | A18. PF massimi (CAP-MAXHP) | 12 |
-| **B. Console attacchi, mostri e capacità** | **366** |
+| **B. Console attacchi, mostri e capacità** | **370** |
 | B1. Pannello attacchi, lotti 1–5 | 27 |
 | B2. Pannello attacchi dopo la prova dell'utente | 15 |
 | B3. Console Boss (lotto 7) | 9 |
@@ -102,7 +102,8 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B73. Intralciare liberato a mano, concentrazione e prese del Vine Blight | 5 |
 | B74. CD, attacco degli incantesimi e tiri salvezza automatici | 4 |
 | B75. Animazioni solo sulle creature raggiunte | 2 |
-| **C. Tracker e UX** | **48** |
+| B76. CA e tiri salvezza del bersaglio nella console | 4 |
+| **C. Tracker e UX** | **54** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
 | C3. Riposo del gruppo (U6′) | 3 |
@@ -114,6 +115,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C9. Animazioni | 8 |
 | C10. Compilazione lasciata con un clic fuori | 3 |
 | C11. Modalità di movimento sulla riga del nome | 3 |
+| C12. «Il gruppo» e i valori chiave dei PG | 6 |
 | **D. Avvisi, registro e gioco online** | **75** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
@@ -134,7 +136,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **807** |
+| **Totale** | **817** |
 
 ## A. Incantesimi
 
@@ -1333,6 +1335,15 @@ Fonte: segnalazione del 29/11 (animazioni Embers anche su un colpo mancato o su 
 - [ ] **Console attacchi:** un Raggio di gelo mancato e una Beffa crudele con TS superato non mostrano animazioni; con il colpo o con il TS fallito sì. Una Turbine di spade con una creatura che fallisce e una che supera anima solo la prima.
 - [ ] **Pannello incantesimi:** Blocca persone su due creature, una supera e una fallisce: l'animazione parte solo sulla seconda; se superano tutte, nessuna animazione. Un attacco con incantesimo mancato non anima nulla; Palla di fuoco esplode comunque.
 
+### B76. CA e tiri salvezza del bersaglio nella console
+
+Fonte: richiesta dell'utente del 29/11 («devono essere sempre chiari i valori più utili, come la CA del bersaglio»), decisioni nella sezione «Console attacchi» di `docs/STUDIO_INFO_RAPIDE_PG.md`, test in `test/pcAttackTargetFactsCore.test.js`. Le voci sono nuove.
+
+- [ ] **Tiro per colpire:** scegli un bersaglio con la CA sulla scheda. Sotto il selettore compare «CA 15». Con un attacco di mostro (bonus stampato) o un incantesimo d'attacco compare anche «serve N+ sul d20»; con un'arma di un PG senza bonus scritto solo la CA. Il menu dei bersagli mostra la CA accanto ai PF di ogni creatura.
+- [ ] **Effetti sulla CA:** con Scudo della fede, Velocità o Vincolo di interdizione sul bersaglio, sotto la CA compare «+ Scudo della Fede: CA +2» in giallo. Il numero della CA non cambia: gli effetti sono nominati, non sommati.
+- [ ] **Tiro salvezza:** un trucchetto con TS su un bersaglio solo (Fiamma sacra) mostra «TS Des +2 · CD 15» e «lo supera con 13+ sul d20». Un attacco ad area non mostra la riga: il TS resta nella riga di ogni creatura.
+- [ ] **Forma e niente CA:** un druido in Forma selvatica come bersaglio mostra la CA della forma, e il tooltip dice di quale forma. Un bersaglio senza CA sulla scheda mostra «CA —». Il Dardo incantato non mostra niente.
+
 ## C. Tracker e UX
 
 Fonte: [PROVA_STANZA_AUDIT_UX.md](PROVA_STANZA_AUDIT_UX.md), i controlli dei lotti dell'[audit UX di sistema](AUDIT_UX_SISTEMA.md).
@@ -1469,6 +1480,17 @@ Fonte: richiesta del 28/11 (riquadro Movimento del tracker esteso più basso), t
 - [ ] **Vista estesa, GM:** di turno una creatura con due modalità (per esempio un mostro che scala): la prima riga dice nome, «Camminare ▾» e «0 / 9 m · 0/6»; la seconda Scatto, Bonus, lucchetto e ↺. Il menu si apre sotto la modalità senza uscire dal tracker e il cambio di modalità aggiorna i metri.
 - [ ] **Nome lungo:** con un nome lungo il nome si accorcia con i puntini, la modalità e i metri restano interi; il tooltip della riga dice tutto. Prova anche sullo schermo del tavolo, con il tracker ingrandito.
 - [ ] **Giocatori e vista compatta:** sullo schermo dei giocatori il riquadro è una riga sola (nome, modalità come testo, metri) più la barra; in vista compatta la linguetta del movimento è come prima.
+
+### C12. «Il gruppo» e i valori chiave dei PG
+
+Fonte: richiesta dell'utente del 29/11 (non chiedere più le percezioni passive), decisioni D1–D9 di `docs/STUDIO_INFO_RAPIDE_PG.md`, test in `test/partyGlanceCore.test.js`. Le voci sono nuove. Servono tre PG con CA, percezione passiva e classi sulla scheda.
+
+- [ ] **Vista estesa:** nella riga del round c'è il pulsante «Il gruppo» al posto di «Riposo del gruppo», e il pulsante rosso «Svuota» si vede intero. Un clic apre il popover con tutti i PG della scena, anche senza nessuno in iniziativa; un altro clic lo chiude. «Riposo del gruppo…» in fondo apre il riposo di sempre.
+- [ ] **Vista compatta:** il menu «…» ha sia «Riposo del gruppo» sia «Il gruppo», e ognuna apre il suo popover.
+- [ ] **I valori:** sulla prima riga, subito dopo il nome, un riquadro «Combattimento» con CA, CD e Velocità in grande; a destra, senza riquadro e in azzurro, «Prove passive» con Percezione, Intuizione e Indagare. Sulla seconda riga i Tiri salvezza (competenze in grassetto), i PF, la concentrazione e l'Indebolimento. Un valore cambiato nella scheda si vede subito. Una PP non scritta mostra «—» e la stima nel tooltip. Un clic sul nome apre la scheda.
+- [ ] **Chi se ne accorge?:** scrivi 15: le righe con PP almeno 15 diventano verdi con ✓, le altre più tenui; la riga in alto dice quanti se ne accorgono. L'ordine per PP mette in cima la più alta e resta alla riapertura.
+- [ ] **Scheda e card:** nella scheda di un PG si scrivono Intuizione e Indagare passive, che compaiono nella vista solo se scritte. Nella finestra del GM il tooltip dell'icona della scheda sulla card di un PG dice «CA · Percezione passiva · CD», in vista compatta e in vista estesa.
+- [ ] **Schermo dei giocatori:** la finestra dei giocatori non ha il pulsante né la voce del menu, e il tooltip dell'icona della scheda dice solo «Apri scheda personaggio».
 
 ## D. Avvisi, registro e gioco online
 

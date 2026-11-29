@@ -11,7 +11,10 @@ import { PC_ATTACK_OUTCOME_LABELS, MAX_PC_ATTACK_EXTRAS, pcAttackPreview, pcAtta
   pcAttackCantripDiceFor, pcAttackCantripIds, pcAttackResolvedAction, pcAttackOutcomesFor, pcAttackSaveLabel, pcAttackDamageFactor,
   pcAttackCantripPillLabels, pcAttackWeaponCantripOptions, pcAttackActionWeaponCantripIds, pcAttackQuiveringPalm,
   pcAttackModeOptions, pcAttackAreaPreview, pcAttackAreaRowDamage, pcAttackActionPanelCantripIds, pcAttackSpellIds, pcAttackWithSpellType, pcAttackOpenSpellCast, pcAttackReadiedRelease,
-  pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackDefenseText } from "./pcAttackCore.js";
+  pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackDefenseText,
+  pcAttackRollBonus, pcAttackSaveDC } from "./pcAttackCore.js";
+import { pcAttackTargetFacts } from "./pcAttackTargetFactsCore.js";
+import { transformationArmorClassView } from "./transformationFormsCore.js";
 import { MONSTER_PROFILE_FIELD, sanitizeMonsterProfile } from "./monsterProfileCore.js";
 import { PC_ATTACK_MONSTER_GROUP_TITLES, pcAttackMonsterActionText, pcAttackMonsterTraitEntries } from "./pcAttackMonsterTraitsCore.js";
 import { TRANSFORMATION_FORM_GROUP_TITLES, transformationFormEntries, transformationFormOf, transformationFormStatblockRef } from "./transformationStatblockCore.js";
@@ -292,6 +295,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const $=id=>documentRef.getElementById(id);
   const form=$("pc-attack-form"),status=$("pc-attack-status"),targetSelect=$("pc-attack-target"),hint=$("pc-attack-target-hint");
   const targetNote=$("pc-attack-target-note");
+  // What the roll has to beat, under the target (docs/STUDIO_INFO_RAPIDE_PG.md): the AC or the save, the d20 it needs.
+  const targetFacts=$("pc-attack-target-facts");
   const outcomes=$("pc-attack-outcomes"),damage=$("pc-attack-damage"),defensesBox=$("pc-attack-defenses");
   const total=$("pc-attack-total"),apply=$("pc-attack-apply"),undoButton=$("pc-attack-undo");
   const extrasSection=$("pc-attack-extras-section"),ridersBox=$("pc-attack-riders"),extrasBox=$("pc-attack-extras"),addExtra=$("pc-attack-add-extra");
@@ -2467,6 +2472,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       // A monster's attack: its bonus, reach or range, recharge and uses, as its stat block prints them; the uses left and a
       // recharge already used from the actor's resources.
       ...pcAttackMonsterTags(attack,presentation?.item?.metadata?.[META_KEY]?.classFeatureState?.resources || {})]);
+    // A cantrip or a mode changed here can turn an attack roll into a save: the line under the target follows.
+    renderTargetFacts();
   }
   // Mirror Image on the target of an attack roll (lotto C): the d20 to aim at a duplicate; a hit on one destroys it
   // with the spell's own action, and the attack is not recorded on the caster.
@@ -2663,7 +2670,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // the one place the choice is read from. Built again only when something in it changes: a live update leaves it open.
   function renderTargetMenu(control,button,menu,value,disabled,choose) {
     if(!button || !menu) return;
-    const choices=[{id:"",name:"—",hp:"",title:""},...presentation.targets.map(item=>({id:item.id,...bossTargetParts(item),title:bossTargetLabel(item)}))];
+    // Each creature's AC beside its hit points (a form's while it lasts), so the menu compares the targets.
+    const choices=[{id:"",name:"—",hp:"",title:""},...presentation.targets.map(item=>{
+      const parts=bossTargetParts(item);
+      const ac=transformationArmorClassView(item?.metadata?.[META_KEY]?.initiativeCard || {},item?.metadata?.[META_KEY] || {}).armorClass;
+      return {id:item.id,...parts,hp:[Number.isFinite(ac)?`CA ${ac}`:"",parts.hp].filter(Boolean).join(" · "),title:bossTargetLabel(item)};
+    })];
     const signature=JSON.stringify(choices);
     if(menu.dataset.signature!==signature) {
       const focused=control.isOpen()?documentRef.activeElement?.dataset?.targetId:undefined;
@@ -2714,6 +2726,24 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         items:[presentation.item,...presentation.targets]});
       targetNote.textContent=notes.join(" ");targetNote.hidden=!notes.length;
     }
+    renderTargetFacts();
+  }
+  function renderTargetFacts() {
+    if(!targetFacts) return;
+    if(!presentation || !draft?.targetId){targetFacts.hidden=true;return;}
+    const attack=resolved(),attackerCard=presentation?.item?.metadata?.[META_KEY]?.initiativeCard || {};
+    const ability=pcAttackSave(attack);
+    const facts=isArea() || !draft?.targetId?null:pcAttackTargetFacts({targetItem:targetById(draft.targetId),
+      rollsToHit:pcAttackOutcomesFor(attack).includes("miss"),attackBonus:pcAttackRollBonus(attack,attackerCard),
+      save:ability?{ability,dc:pcAttackSaveDC(attack,attackerCard)}:null});
+    targetFacts.hidden=!facts;
+    if(!facts) return;
+    $("pc-attack-target-facts-main").textContent=facts.main;
+    $("pc-attack-target-facts-need").textContent=facts.need;
+    $("pc-attack-target-facts-need").hidden=!facts.need;
+    $("pc-attack-target-facts-effects").textContent=facts.effects.length?`+ ${facts.effects.join(" · ")}`:"";
+    $("pc-attack-target-facts-effects").hidden=!facts.effects.length;
+    targetFacts.title=facts.title;
   }
   // The focus follows the GM's own click to what is typed next, never a live update: after an outcome that deals
   // damage, the first damage field still empty; after ticking an extra, its amount.

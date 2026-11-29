@@ -37,6 +37,12 @@
     /* The target card: the same two columns; «Creature colpite», the area, the hint and Quivering Palm below, full width. */
     .target-card { grid-template-columns: var(--form-label) minmax(0, 1fr); align-items: center; column-gap: var(--obrt-space-md); }
     .target-card > :not(.form-label):not(.picker-dropdown):not(.target-select) { grid-column: 1 / -1; }
+    /* What the roll has to beat (docs/STUDIO_INFO_RAPIDE_PG.md): under the target, always in sight. */
+    .target-card > #pc-attack-target-facts { grid-column: 2 / -1; }
+    .target-facts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--obrt-space-md); margin: 4px 0 0; font-variant-numeric: tabular-nums; line-height: 1.3; }
+    .target-facts-main { color: var(--obrt-text, #fff); font-size: 15px; font-weight: var(--obrt-weight-bold, 700); white-space: nowrap; }
+    .target-facts-need { color: #bfdbfe; font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-semibold, 600); white-space: nowrap; }
+    .target-facts-effects { flex-basis: 100%; color: #fcd34d; font-size: var(--obrt-type-secondary); }
     .target-select { width: 100%; min-height: var(--obrt-h-control-md); padding: 0 10px; border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: var(--surface); }
     /* The picker: weapon attacks, cantrips and attack spells of the actor, one tab each, then the entry. */
     .picker { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--obrt-space-lg); }
@@ -307,6 +313,7 @@
             <div class="picker-menu" id="pc-attack-target-menu" role="group" aria-label="Bersagli" hidden></div>
           </div>
           <select class="target-select" id="pc-attack-target" aria-label="Bersaglio" hidden></select>
+          <p class="target-facts" id="pc-attack-target-facts" hidden><span class="target-facts-main" id="pc-attack-target-facts-main"></span><span class="target-facts-need" id="pc-attack-target-facts-need"></span><span class="target-facts-effects" id="pc-attack-target-facts-effects"></span></p>
           <div class="area" id="pc-attack-area" hidden>
             <div class="section-head">
               <span class="caption">Creature colpite</span>
