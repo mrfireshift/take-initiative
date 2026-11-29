@@ -3,6 +3,7 @@
 // repository). Each of the GM's computers has its own copy. Also the last synchronization's outcome, which the
 // background writes and the Options panel shows.
 import { ID } from "./constants.js";
+import { actorArchiveEnabled } from "./actorArchiveStore.js";
 
 export const ACTOR_ARCHIVE_SERVER_KEY = `${ID}/actor-archive/server`;
 export const ACTOR_ARCHIVE_STATUS_KEY = `${ID}/actor-archive/status`;
@@ -79,4 +80,18 @@ export function writeActorArchiveStatus(status) {
   try {
     storage()?.setItem(ACTOR_ARCHIVE_STATUS_KEY, JSON.stringify(status));
   } catch {}
+}
+
+// Lot A7c of docs/PIANO_ARCHIVIO_ATTORI.md (H1-H5): with the actor archive on and a server set in this browser, the room's copies become a duplicate of
+// what goes through the server: the hit points' copy is no longer written (and is taken away once), and its space goes
+// to the card registry. Without a server the room stays the way the two computers share hit points and cards.
+export function actorArchiveServerSyncOn({ enabled = actorArchiveEnabled, server = readActorArchiveServer } = {}) {
+  return !!enabled() && !!server();
+}
+
+// The room card registry's budget: its own plus the hit points' copy's (ROOM_METADATA_DOMAIN_MAX_BYTES), with A7c on.
+export const ROOM_CARDS_BUDGET_WITH_SERVER_BYTES = 4_450 + 2_500;
+
+export function roomCardsBudgetBytes(on = actorArchiveServerSyncOn()) {
+  return on ? ROOM_CARDS_BUDGET_WITH_SERVER_BYTES : undefined;
 }

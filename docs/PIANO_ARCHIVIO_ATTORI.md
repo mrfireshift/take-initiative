@@ -1176,3 +1176,60 @@ in questa. Prima della prova, «Salva gli attori della scena» nelle scene della
   stanza; una scrittura della stanza che fallisce non lancia, come prima.
 
 Le copie del browser restano dove sono, ferme all'ultima scrittura: spegnendo l'archivio si torna a leggerle.
+
+## A7c: la patch prevista
+
+29 novembre 2026, su richiesta dell'utente dopo la prova di A7a e A7b (G4 diceva «non ora»).
+
+### Cosa c'è nella stanza oggi
+
+| Chiave della stanza | Budget | Chi la legge | A cosa serve, con l'archivio e il server |
+| --- | --- | --- | --- |
+| `…/actorVitals` (copia dei PF dei personaggi) | 2.500 byte | solo lo store dei PF dello sfondo del GM (`actorVitalsStore.js`) | a far vedere i PF fra due computer del GM **senza** archivio o senza server; con archivio e server la stessa cosa passa dal server |
+| `…/initiativeCards` (registro delle schede) | 4.450 byte | ogni pagina del GM (`readInitiativeCardRegistry`) | le schede dei personaggi agganciati sono già nell'archivio e sul server; la stanza è la rete se il server non risponde. È la chiave che si riempie (l'avviso «Registro delle schede pieno» di Dars) |
+
+I giocatori non leggono né l'una né l'altra: i loro dati stanno sui token.
+
+### La proposta
+
+| Lotto | Cosa | File | Rischio |
+| --- | --- | --- | --- |
+| **A7c-1** | Con l'archivio acceso **e un server impostato**, lo store dei PF non scrive più la copia dei PF nella stanza. La legge ancora (se un altro computer del GM la scrive, la sua data decide come oggi) | `actorVitalsStore.js` (`writeRegistry`) | medio: un secondo computer del GM con l'archivio spento non vede più i PF di questo |
+| **A7c-2** | Una volta, con le stesse condizioni, la copia dei PF si **toglie** dalla stanza, per liberare il suo spazio | `background.js` (all'avvio dello sfondo) | basso: i PF sono nell'archivio e sul server |
+| **A7c-3** | Il registro delle schede nella stanza prende il budget liberato: da 4.450 a 6.950 byte, con le stesse condizioni | `initiativeCards.js` (il `roomBudget` della scrittura), `roomMetadataBudget.js` (il controllo del budget all'avvio) | medio: il budget della stanza; il totale resta quello di oggi, cambia solo come è diviso |
+
+La parte «la stanza tiene solo le schede del gruppo» dell'idea iniziale (E8) **non** si fa: una voce del registro non dice se il personaggio è un PG, un alleato o altro, e i mostri già non entrano nella stanza. Il budget più grande basta a togliere l'avviso del registro pieno.
+
+**Condizione comune:** archivio acceso e server impostato in questo browser. Senza server la stanza resta l'unico modo per far vedere PF e schede all'altro computer, e non si tocca.
+
+### Decisioni
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| H1 | A7c solo con archivio acceso **e** server impostato | **sì** |
+| H2 | Tutti i computer del GM che usano la stanza hanno archivio e server (non si mescola con un computer con l'archivio spento) | **sì**: è la condizione per non perdere i PF fra i computer |
+| H3 | La copia dei PF nella stanza si toglie una volta per liberare spazio | **sì** |
+| H4 | Il budget delle schede nella stanza sale a 6.950 byte (quello dei PF ceduto alle schede) | **sì** |
+| H5 | Niente filtro «solo schede del gruppo» | **sì** |
+
+**Test:** con archivio e server la copia dei PF non si scrive e, all'avvio, si toglie; senza server, o con l'archivio spento,
+tutto come oggi; il budget delle schede è 6.950 solo con archivio e server.
+
+**Prova in stanza:** con archivio e server, colpisci un PG; sul secondo computer (archivio e server accesi) arriva dal
+server; l'avviso «Registro delle schede pieno» non torna nella stanza della campagna.
+
+### Esito di A7c
+
+29 novembre 2026, H1–H5 approvate dall'utente.
+
+- **Condizione** (`actorArchiveConfig.js`, `actorArchiveServerSyncOn`): archivio acceso e server impostato in questo
+  browser.
+- **A7c-1** (`actorVitalsStore.js`, `writeRegistry`): con la condizione e l'archivio letto, la copia dei PF nella stanza
+  non si scrive; la lettura resta.
+- **A7c-2** (`background.js`, all'avvio dello sfondo del GM): una volta, la chiave dei PF si toglie dalla stanza; riga
+  `[actor-archive] copia dei PF tolta dalla stanza`.
+- **A7c-3** (`initiativeCards.js` e il controllo del budget all'avvio in `background.js`): il registro delle schede nella
+  stanza ha 6.950 byte (4.450 + 2.500).
+
+Test: la condizione, il budget delle schede, lo store che con la condizione non scrive la stanza e senza la scrive come
+prima. La rimozione all'avvio e il budget nella stanza vera si provano in stanza.

@@ -102,6 +102,7 @@ import { roomBudgetPruningNotice } from "./roomBudgetNoticeCore.js";
 import { mountActorArchiveSync } from "./actorArchiveSyncRuntime.js";
 import { mountContentLibrarySync } from "./contentLibrarySyncRuntime.js";
 import { actorArchiveEnabled, createActorArchiveStore } from "./actorArchiveStore.js";
+import { actorArchiveServerSyncOn, roomCardsBudgetBytes } from "./actorArchiveConfig.js";
 import { actorIdentityMergeMap, actorIdentityMergedTokenMeta } from "./actorIdentityMergeCore.js";
 import { mountActorStateArchive } from "./actorStateArchive.js";
 import { perfBootPage } from "./perfProbe.js";
@@ -129,6 +130,8 @@ async function reconcileRoomMetadataBudget() {
     {
       key: METADATA_OWNERSHIP.INITIATIVE_CARDS.key,
       retain: retainInitiativeCardRegistryWithinByteBudget,
+      // Lot A7c-3: the space of the hit points' copy too, with the archive on and a server set.
+      domainMaxBytes: roomCardsBudgetBytes(),
     },
     {
       key: METADATA_OWNERSHIP.REGISTRY.key,
@@ -257,6 +260,20 @@ async function bootstrapActorVitalsRuntime() {
   await startActorVitalsRuntime({ authority: "GM" }).catch((error) => {
     console.warn("[actorVitals] runtime bootstrap:", error?.message || error);
   });
+  // Lot A7c-2 of docs/PIANO_ARCHIVIO_ATTORI.md (H3): with the archive on and a server set, the room's copy of the hit
+  // points is no longer written; once, it is taken away, and its space goes to the card registry (A7c-3).
+  if (actorArchiveServerSyncOn()) {
+    try {
+      const key = METADATA_OWNERSHIP.ACTOR_VITALS.key;
+      const metadata = await OBR.room.getMetadata();
+      if (metadata && Object.prototype.hasOwnProperty.call(metadata, key) && metadata[key] !== undefined) {
+        await OBR.room.setMetadata({ [key]: undefined });
+        console.info("[actor-archive] copia dei PF tolta dalla stanza: passano dall'archivio e dal server");
+      }
+    } catch (error) {
+      console.warn("[actor-archive] copia dei PF nella stanza:", error?.message || error);
+    }
+  }
 }
 
 const optionalRuntimes = [

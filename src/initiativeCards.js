@@ -63,7 +63,7 @@ import { ACTOR_ARCHIVE_KIND_ACTOR, withLocalActorArchiveSection } from "./actorA
 import { ACTOR_STATE_ARCHIVE_SECTION, rememberedActorAttitude } from "./actorStateArchiveCore.js";
 import { actorIdentityMergedRegistry } from "./actorIdentityMergeCore.js";
 import { actorArchiveEnabled, createActorArchiveStore, notifyActorArchiveDirty } from "./actorArchiveStore.js";
-import { readActorArchiveServer } from "./actorArchiveConfig.js";
+import { readActorArchiveServer, roomCardsBudgetBytes } from "./actorArchiveConfig.js";
 import { droppedRoomCardsNoticeText, initiativeCardArchiveWrites, initiativeCardRegistryFromArchive } from "./initiativeCardArchiveCore.js";
 
 const META_KEY = `${ID}/meta`;
@@ -623,6 +623,8 @@ async function updateRoomCards(updater, { isCurrent = () => true, roomOnly = fal
         {
           runtime: "initiativeCards",
           roomBudget: {
+            // Lot A7c of docs/PIANO_ARCHIVIO_ATTORI.md (H1-H5), A7c-3: with the archive on and a server set, the space of the hit points' copy too.
+            domainMaxBytes: roomCardsBudgetBytes(),
             // The last pass decides what the Room keeps (a safe budget first, a hard one after).
             retain: (value, maxBytes) => {
               const retained = retainInitiativeCardRegistryWithinByteBudget(value, maxBytes);

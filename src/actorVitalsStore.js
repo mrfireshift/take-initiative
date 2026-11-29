@@ -32,6 +32,7 @@ import { maxHpBaseValues, maxHpEffectiveValuesWithin } from "./maxHpModifierCore
 import { transformationHpPill, transformationNormalHp } from "./transformationHpCore.js";
 import { ACTOR_ARCHIVE_KIND_ACTOR, withLocalActorArchiveSection } from "./actorArchiveCore.js";
 import { actorArchiveEnabled, createActorArchiveStore, notifyActorArchiveDirty } from "./actorArchiveStore.js";
+import { actorArchiveServerSyncOn } from "./actorArchiveConfig.js";
 import {
   ACTOR_VITALS_ARCHIVE_SECTION,
   actorVitalsArchiveAccepts,
@@ -244,6 +245,8 @@ export function createActorVitalsStore({
   sceneRetryDelayMs = 1000,
   // Verifica dei ripristini (docs/STUDIO_VALORI_VECCHI_IN_STANZA.md, 29/11): how long after a restore its write is checked.
   verifyDelayMs = 1500,
+  // Lot A7c of docs/PIANO_ARCHIVIO_ATTORI.md (H1-H5), A7c-1: true when the room's copy of the hit points is no longer written (archive on, a server set).
+  roomCopyRetired = () => false,
   // After a restore, the automatic Privo di sensi follows the restored hit points (null: nothing, as in most tests).
   reconcileZeroHP = null,
   // Trasformazioni, decision G41: a token still in a form whose creature was hurt or healed elsewhere: the form ends and
@@ -350,6 +353,11 @@ export function createActorVitalsStore({
           roomRegistry: metadata?.[roomKey],
         })).catch(() => {});
         if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) return next;
+      }
+      // A7c-1: with the archive read and a server set, the hit points go through the archive and the server only.
+      if (archived && roomCopyRetired()) {
+        emitChange(reason, next);
+        return next;
       }
       try {
         await writeRoomMetadataKey(
@@ -1098,7 +1106,8 @@ async function restoreStateAfterRestore(itemIds, options) {
   return actorStateArchive.restore(itemIds, options);
 }
 
-export const actorVitalsStore = createActorVitalsStore({ reconcileZeroHP: reconcileZeroHPAfterRestore,
+export const actorVitalsStore = createActorVitalsStore({ roomCopyRetired: () => actorArchiveServerSyncOn(),
+  reconcileZeroHP: reconcileZeroHPAfterRestore,
   endTransformations: endTransformationsAfterRestore, archive: createActorVitalsArchive(),
   restoreState: restoreStateAfterRestore });
 

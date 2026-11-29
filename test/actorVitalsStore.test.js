@@ -1311,3 +1311,41 @@ test("A7a: con l'archivio acceso la vecchia copia del browser non vince e non si
     globalThis.localStorage = previousStorage;
   }
 });
+
+// Lot A7c of docs/PIANO_ARCHIVIO_ATTORI.md (H1-H5): with the archive on and a server set, the room's copy of the hit
+// points is no longer written (they go through the archive and the server); without, as before.
+test("A7c: con archivio e server la copia dei PF nella stanza non si scrive; senza, come prima", async () => {
+  const { actorArchiveServerSyncOn, roomCardsBudgetBytes, ROOM_CARDS_BUDGET_WITH_SERVER_BYTES } = await import("../src/actorArchiveConfig.js");
+  assert.equal(actorArchiveServerSyncOn({ enabled: () => true, server: () => ({ url: "https://x" }) }), true);
+  assert.equal(actorArchiveServerSyncOn({ enabled: () => true, server: () => null }), false);
+  assert.equal(actorArchiveServerSyncOn({ enabled: () => false, server: () => ({ url: "https://x" }) }), false);
+  assert.equal(roomCardsBudgetBytes(true), ROOM_CARDS_BUDGET_WITH_SERVER_BYTES);
+  assert.equal(roomCardsBudgetBytes(false), undefined);
+  const run = async (retired) => {
+    let roomWrites = 0;
+    const archived = [];
+    const actors = {};
+    const store = createActorVitalsStore({
+      api: { getMetadata: async () => ({}), setMetadata: async () => { roomWrites += 1; } },
+      itemsApi: { getItems: async () => [], updateItems: async () => {} },
+      storage: new Storage(),
+      archive: {
+        read: async () => ({ schemaVersion: 1, actors: structuredClone(actors) }),
+        write: async (writes) => { archived.push(...writes); for (const write of writes) actors[write.id] = write.value; },
+      },
+      getSceneEpoch: () => 1,
+      isSceneEpochCurrent: alwaysCurrent,
+      subscribeItems: () => () => {},
+      subscribeEpoch: () => () => {},
+      logger: null,
+      setTimer: () => {},
+      roomCopyRetired: () => retired,
+    });
+    await store.start({ authority: "GM" });
+    await store.saveCanonicalHP("actor-a", 18, 36, { force: true });
+    return { roomWrites, archived: archived.length, read: (await store.read()).actors["actor-a"]?.hp };
+  };
+  assert.deepEqual(await run(true), { roomWrites: 0, archived: 1, read: 18 });
+  const off = await run(false);
+  assert.ok(off.roomWrites > 0);
+});
