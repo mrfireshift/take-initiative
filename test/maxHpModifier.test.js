@@ -5,6 +5,7 @@ import {
   maxHpBonusFromInstances,
   maxHpBonusOf,
   maxHpEffectiveValues,
+  maxHpEffectiveValuesWithin,
   maxHpModifierOf,
   maxHpModifiersFromInstances,
 } from "../src/maxHpModifierCore.js";
@@ -45,16 +46,20 @@ test("CAP-MAXHP, M2: lo stesso incantesimo vale una volta, il più forte; incant
   assert.equal(maxHpBonusOf({}), 0);
 });
 
-test("CAP-MAXHP, M0: la memoria tiene la creatura come se gli effetti finissero adesso", () => {
+// 29/11 (Ezmerelda with Aid at 87/87 arrived at 82/87): the maximum without the effects, the current hit points whole; a
+// token without the pills cuts them to its maximum (maxHpEffectiveValuesWithin).
+test("CAP-MAXHP, M0: la memoria tiene il massimo senza gli effetti e i PF attuali interi", () => {
   const aid = { conditions: [pill("a1", 5, { raisesCurrent: true })] };
-  assert.deepEqual(maxHpBaseValues({ hp: 35, hpMax: 35 }, aid), { hp: 30, hpMax: 30 });
-  assert.deepEqual(maxHpBaseValues({ hp: 32, hpMax: 35 }, aid), { hp: 30, hpMax: 30 });
+  assert.deepEqual(maxHpBaseValues({ hp: 35, hpMax: 35 }, aid), { hp: 35, hpMax: 30 });
+  assert.deepEqual(maxHpBaseValues({ hp: 32, hpMax: 35 }, aid), { hp: 32, hpMax: 30 });
   assert.deepEqual(maxHpBaseValues({ hp: 27, hpMax: 35 }, aid), { hp: 27, hpMax: 30 });
+  assert.deepEqual(maxHpEffectiveValuesWithin({ hp: 32, hpMax: 30 }, aid), { hp: 32, hpMax: 35 });
+  assert.deepEqual(maxHpEffectiveValuesWithin({ hp: 32, hpMax: 30 }, {}), { hp: 30, hpMax: 30 });
   // A reduction: the maximum comes back, the hit points stay.
   const harm = { conditions: [pill("h1", -49, { spellId: "harm" })] };
   assert.deepEqual(maxHpBaseValues({ hp: 40, hpMax: 51 }, harm), { hp: 40, hpMax: 100 });
   // The maximum is never below 1.
-  assert.deepEqual(maxHpBaseValues({ hp: 3, hpMax: 3 }, aid), { hp: 1, hpMax: 1 });
+  assert.deepEqual(maxHpBaseValues({ hp: 3, hpMax: 3 }, aid), { hp: 3, hpMax: 1 });
 });
 
 test("CAP-MAXHP, M0: senza pill i valori restano quelli di oggi, anche i temporanei del vecchio formato", () => {

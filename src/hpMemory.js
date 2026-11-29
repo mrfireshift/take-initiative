@@ -20,7 +20,7 @@ import {
 } from "./metadataKeyScoped.js";
 import { ROOM_METADATA_DOMAIN_MAX_BYTES } from "./roomMetadataBudget.js";
 import { retainHPMapWithinByteBudget } from "./hpMemoryRetention.js";
-import { maxHpBaseValues, maxHpEffectiveValues } from "./maxHpModifierCore.js";
+import { maxHpBaseValues, maxHpEffectiveValuesWithin } from "./maxHpModifierCore.js";
 import { transformationStashForMeta } from "./transformationHpCore.js";
 
 let __attSubMounted = false;        // evita doppie subscribe
@@ -553,7 +553,7 @@ export async function applyHPMemoryToSceneForMissingHP(
       const nHP = Math.max(0, Math.floor(Number(memo.hp) || 0));
       const nMax = Math.max(0, Math.floor(Number(memo.hpMax) || 0));
       // CAP-MAXHP (decision M0): the memory keeps the creature without its effects; this token adds its own pills'.
-      const values = nMax > 0 ? maxHpEffectiveValues({ hp: nHP, hpMax: nMax }, it.metadata?.[META_KEY]) : { hp: nHP, hpMax: nMax };
+      const values = nMax > 0 ? maxHpEffectiveValuesWithin({ hp: nHP, hpMax: nMax }, it.metadata?.[META_KEY]) : { hp: nHP, hpMax: nMax };
       return [{ id: it.id, hp: values.hp, hpMax: values.hpMax, attitude: memo.attitude }];
     });
 

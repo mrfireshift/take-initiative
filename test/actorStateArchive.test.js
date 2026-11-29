@@ -550,3 +550,19 @@ test("N2: lo stato saltato per una scrittura in mezzo si riprova; fino ad allora
   await live.change((next) => { next[0].metadata[META].classFeatureState.resources["spell-slot-1"].current = 0; });
   assert.equal((await live.stored()).value.resources["spell-slot-1"].current, 0);
 });
+
+// 29/11, room test: Ezmerelda with Aid at 87/87 arrived in a new scene at 82/87. The hit points' restore had already cut
+// the token to 82/82 (no pill yet); when Aid arrives, the token's hit points come from the registry (87/82, kept whole).
+test("Aiuto in un'altra scena: i PF attuali vengono dal registro, interi; a 0 restano a 0", () => {
+  const state = { ...actorStateFromMeta({ conditions: conditionsOf(aidPill()), [SPELLS]: [aidRecord()] }), updatedAt: 9 };
+  const cut = { hp: 82, hpMax: 82 };
+  const whole = actorStateRestoreMeta(cut, state, { tokenId: "t", vitals: { hp: 87, hpMax: 82 } });
+  assert.deepEqual([whole.hp, whole.hpMax], [87, 87]);
+  const hurt = actorStateRestoreMeta(cut, state, { tokenId: "t", vitals: { hp: 85, hpMax: 82 } });
+  assert.deepEqual([hurt.hp, hurt.hpMax], [85, 87]);
+  const down = actorStateRestoreMeta({ hp: 0, hpMax: 82 }, state, { tokenId: "t", vitals: { hp: 0, hpMax: 82 } });
+  assert.deepEqual([down.hp, down.hpMax], [0, 87]);
+  // Without the registry's values, as before: from the token.
+  const before = actorStateRestoreMeta(cut, state, { tokenId: "t" });
+  assert.deepEqual([before.hp, before.hpMax], [82, 87]);
+});

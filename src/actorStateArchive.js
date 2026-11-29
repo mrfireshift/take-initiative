@@ -135,11 +135,13 @@ export function createActorStateArchive({
    * hit points it has just taken. appeared (lot S1): these tokens appeared in the scene or got linked, and take the
    * character's faction too. Returns the ids written.
    */
-  async function restore(itemIds = [], { sceneEpoch = getSceneEpoch(), appeared = false, attempt = 0 } = {}) {
+  // vitals (29/11): the hit points' registry the restore just used, { actors: { [actorProfileId]: record } }, or null.
+  async function restore(itemIds = [], { sceneEpoch = getSceneEpoch(), appeared = false, attempt = 0, vitals = null } = {}) {
     const archive = target();
     if (!archive || !isSceneEpochCurrent(sceneEpoch)) return [];
     claimEpoch(sceneEpoch);
     const requested = new Set([...(itemIds || [])].map(String));
+    const vitalsOf = (item) => vitals?.actors?.[actorProfileIdFromItem(item)] || null;
     let records;
     let liveItems;
     try {
@@ -188,7 +190,7 @@ export function createActorStateArchive({
     }
     for (const item of tokens) {
       const state = stateByActor.get(actorProfileIdFromItem(item));
-      if (state && actorStateRestoreMeta(metaOf(item), state, { appeared, tokenId: itemId(item) })) {
+      if (state && actorStateRestoreMeta(metaOf(item), state, { appeared, tokenId: itemId(item), vitals: vitalsOf(item) })) {
         plans.set(itemId(item), { state, expected: actorStateFieldsSnapshot(metaOf(item)) });
       }
     }
@@ -215,7 +217,7 @@ export function createActorStateArchive({
               ...(plan.state.attitude ? { attitude: plan.state.attitude } : {}),
               updatedAt: plan.state.updatedAt,
             };
-          const next = actorStateRestoreMeta(current, target, { appeared, tokenId: itemId(draft) });
+          const next = actorStateRestoreMeta(current, target, { appeared, tokenId: itemId(draft), vitals: vitalsOf(draft) });
           if (!next) continue;
           draft.metadata = { ...(draft.metadata || {}), [META]: next };
           written.push(itemId(draft));
@@ -233,7 +235,7 @@ export function createActorStateArchive({
     if (retry.length) {
       setTimer(() => {
         if (!isSceneEpochCurrent(sceneEpoch)) return;
-        void restore(retry, { sceneEpoch, appeared, attempt: attempt + 1 })
+        void restore(retry, { sceneEpoch, appeared, attempt: attempt + 1, vitals })
           .catch((error) => logger?.warn?.("[actor-state] restore again:", error?.message || error));
       }, retryDelayMs);
     }

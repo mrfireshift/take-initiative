@@ -1200,3 +1200,23 @@ test("V4: i PF salvati come seme hanno la data più vecchia possibile", async ()
   await h.store.saveCanonicalHP("actor-y", 20, 36, { force: true });
   assert.equal(h.room()["actor-y"].updatedAt, 5000);
 });
+
+test("29/11: il ripristino dello stato riceve i PF del registro, per Aiuto che arriva dopo il ripristino dei PF", async () => {
+  const calls = [];
+  const items = [{ id: "t1", layer: "CHARACTER", metadata: { "com.thebigpicture.initiative/meta": { actorProfileId: "actor-ez", attitude: "ally", hp: 0, hpMax: 0 } } }];
+  const store = createActorVitalsStore({
+    api: { getMetadata: async () => ({ [ACTOR_VITALS_ROOM_KEY]: { schemaVersion: 1, actors: { "actor-ez": { hp: 87, hpMax: 82, updatedAt: 9, revision: 1 } } } }), setMetadata: async () => {} },
+    itemsApi: { getItems: async () => structuredClone(items), updateItems: async (ids, updater) => updater(items.filter((item) => ids.includes(item.id))) },
+    storage: new Storage(),
+    getSceneEpoch: () => 1,
+    isSceneEpochCurrent: alwaysCurrent,
+    subscribeItems: () => () => {},
+    subscribeEpoch: () => () => {},
+    logger: null,
+    setTimer: () => {},
+    restoreState: async (ids, options) => { calls.push({ ids, vitals: options.vitals?.actors?.["actor-ez"] }); return []; },
+  });
+  await store.start({ authority: "GM" });
+  assert.deepEqual(items[0].metadata["com.thebigpicture.initiative/meta"].hp, 82, "no Aid yet: cut to the maximum");
+  assert.deepEqual(calls.map((call) => [call.ids, call.vitals?.hp, call.vitals?.hpMax]), [[["t1"], 87, 82]]);
+});

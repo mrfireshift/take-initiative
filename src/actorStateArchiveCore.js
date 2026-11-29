@@ -16,7 +16,7 @@
 import { CLASS_FEATURE_STATE_FIELD, CLASS_FEATURE_STATE_VERSION, normalizeClassFeatureState } from "./classFeatureCore.js";
 import { DEATH_SAVES_FIELD, readDeathSaves } from "./deathSaveCore.js";
 import { transformationHpPill, transformationNormalHp } from "./transformationHpCore.js";
-import { maxHpBaseValues, maxHpEffectiveValues, maxHpModifierOf } from "./maxHpModifierCore.js";
+import { maxHpBaseValues, maxHpEffectiveValuesWithin, maxHpModifierOf } from "./maxHpModifierCore.js";
 import { ID } from "./constants.js";
 
 export const ACTOR_STATE_ARCHIVE_SECTION = "state";
@@ -189,7 +189,10 @@ export function sameActorState(left, right) {
  * - the faction (lot S1) comes only to a token that appeared in the scene or got linked (`appeared`): the tokens already
  *   in a scene keep theirs, so a change made in a scene stays there.
  */
-export function actorStateRestoreMeta(meta = {}, value = null, { appeared = false, tokenId = "" } = {}) {
+// vitals (29/11): the character's hit points in the registry ({ hp, hpMax }, as maxHpBaseValues keeps them). When Aid or
+// Heroes' Feast arrives or goes, the token's hit points come from them, not from the token's own, which the hit points'
+// restore has just cut to the maximum without the pill.
+export function actorStateRestoreMeta(meta = {}, value = null, { appeared = false, tokenId = "", vitals = null } = {}) {
   const source = plainObject(meta) ? meta : {};
   const target = normalizeActorStateValue(value);
   if (!target) return null;
@@ -266,8 +269,11 @@ export function actorStateRestoreMeta(meta = {}, value = null, { appeared = fals
       const hp = Number(source.hp);
       const hpMax = Number(source.hpMax);
       if (Number.isFinite(hp) && Number.isFinite(hpMax) && hpMax > 0) {
-        const base = maxHpBaseValues({ hp, hpMax }, source);
-        const effective = maxHpEffectiveValues(base, { conditions: nextConditions });
+        const registered = plainObject(vitals) && Number.isFinite(Number(vitals.hp)) && Number(vitals.hpMax) > 0
+          ? { hp: Math.max(0, Math.floor(Number(vitals.hp))), hpMax: Math.floor(Number(vitals.hpMax)) }
+          : null;
+        const base = registered || maxHpBaseValues({ hp, hpMax }, source);
+        const effective = maxHpEffectiveValuesWithin(base, { conditions: nextConditions });
         next.hp = effective.hp;
         next.hpMax = effective.hpMax;
       }

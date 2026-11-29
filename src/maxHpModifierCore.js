@@ -55,12 +55,15 @@ export function maxHpModifiersOf(meta) {
 }
 
 // Decision M0: what the memory keeps of hit points read on a token with these pills: the maximum without their bonus
-// (at least 1), the hit points within it. values: numbers the caller has already checked.
+// (at least 1). values: numbers the caller has already checked.
+// Changed on 29/11 (room test, Ezmerelda with Aid at 87/87 arrived at 82/87): the current hit points are kept as they are,
+// also above that maximum, so a token that has the same pills gets them back whole (Aid and Heroes' Feast raise them
+// too, PHB 2014). A token without them cuts them to its maximum (maxHpEffectiveValues), as before.
 export function maxHpBaseValues(values = {}, meta = null) {
   const bonus = maxHpBonusOf(meta);
   if (!bonus) return { hp: values.hp, hpMax: values.hpMax };
   const hpMax = Math.max(1, Math.floor(Number(values.hpMax)) - bonus);
-  return { hp: Math.max(0, Math.min(Math.floor(Number(values.hp)), hpMax)), hpMax };
+  return { hp: Math.max(0, Math.floor(Number(values.hp))), hpMax };
 }
 
 // The other way: the hit points a token with these pills gets from base ones (the memory's), its maximum with their
@@ -70,6 +73,15 @@ export function maxHpEffectiveValues(values = {}, meta = null) {
   if (!bonus) return { hp: values.hp, hpMax: values.hpMax };
   const hpMax = Math.max(1, Math.floor(Number(values.hpMax)) + bonus);
   return { hp: Math.max(0, Math.min(Math.floor(Number(values.hp)), hpMax)), hpMax };
+}
+
+// 29/11: what a token gets from the memories (whose current hit points are kept whole, maxHpBaseValues), within its
+// maximum. A token without the pills that raised them cuts them (87/82 is 82/82): above the maximum they would read as
+// temporary hit points (quickHpCore). maxHpEffectiveValues keeps them, for the old encoding of temporary hit points.
+export function maxHpEffectiveValuesWithin(values = {}, meta = null) {
+  const effective = maxHpEffectiveValues(values, meta);
+  const hpMax = Math.floor(Number(effective.hpMax));
+  return Number.isFinite(hpMax) && hpMax > 0 && Number(effective.hp) > hpMax ? { hp: hpMax, hpMax: effective.hpMax } : effective;
 }
 
 // Lotto X1, decisions M1–M3: what a command does to one creature when its pills change the bonus. state: its hit points

@@ -395,3 +395,26 @@ ne tiene il nome. Quando Aiuto se ne va, se ne va anche il record di quel token;
 tocca. La lista nello stato si chiama `carriedEffects`: quelle di prima valgono come assenti e si rileggono dal token.
 Sulla mappa la copia si vede come pill dell'effetto, perché le etichette degli incantesimi partono dal token di chi
 lancia.
+
+## Aiuto porta anche i PF attuali (29/11, cambia S4-D2 e M0)
+
+Prova in stanza del 29/11: Ezmerelda con Aiuto a 87/87 (82 più 5) arrivava in una scena nuova a 82/87. Con M0 il
+registro teneva 82/82 (i PF attuali tagliati al massimo senza la pill) e, con S4-D2, Aiuto arrivato in un'altra scena
+alzava solo il massimo. Per il PHB Aiuto alza massimo **e** PF attuali: l'utente ha chiesto di cambiare la regola.
+
+- **Cosa si ricorda** (`maxHpBaseValues`, `maxHpModifierCore.js`): il massimo senza il bonus delle pill (come prima) e i
+  PF attuali **interi**, anche sopra quel massimo: 87/87 con Aiuto è 87/82, 85/87 è 85/82. Un token senza la pill li
+  taglia al suo massimo: 82/82. Lo fa `maxHpEffectiveValuesWithin`, usata dove le memorie scrivono sui token (ripristino
+  dei PF, fine di una forma, arrivo di Aiuto, memoria per nome): sopra il massimo i PF si leggerebbero come temporanei
+  (`quickHpCore.js`). `maxHpEffectiveValues` resta com'era, per il vecchio formato dei temporanei; un vecchio registro con
+  i temporanei dentro i PF li perde passando di scena (i temporanei viaggiano nello stato di gioco da CAP-TEMP).
+- **Quando Aiuto o il Banchetto arrivano o se ne vanno** su un token (`actorStateRestoreMeta`), i PF vengono dal registro
+  che il ripristino dei PF ha appena usato (lo store li passa al ripristino dello stato), non dal token appena tagliato:
+  87/82 con Aiuto è 87/87, 85/82 è 85/87, 0 resta 0. Senza il registro, come prima.
+- **Passaggio dalla regola vecchia:** un registro scritto prima tiene i PF tagliati (82/82). Un token che ha Aiuto e i
+  PF interi (87/87) non viene «ripristinato» a 82/87: è la sua versione tagliata, non un cambio. Alla sua prossima
+  modifica il registro impara il valore intero.
+- **Cambia:** gettare Aiuto scrive il registro (35/35 è 35/30), prima no.
+
+Test: `test/maxHpMemory.test.js` (memoria e registro con i PF interi, il passaggio), `test/actorStateArchive.test.js`
+(Aiuto in un'altra scena con i PF del registro), `test/actorVitalsStore.test.js` (lo store passa il registro).

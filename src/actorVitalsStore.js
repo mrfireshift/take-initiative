@@ -28,7 +28,7 @@ import {
 } from "./sceneEpoch.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { DEATH_SAVES_FIELD } from "./deathSaveCore.js";
-import { maxHpBaseValues, maxHpEffectiveValues } from "./maxHpModifierCore.js";
+import { maxHpBaseValues, maxHpEffectiveValuesWithin } from "./maxHpModifierCore.js";
 import { transformationHpPill, transformationNormalHp } from "./transformationHpCore.js";
 import { ACTOR_ARCHIVE_KIND_ACTOR, withLocalActorArchiveSection } from "./actorArchiveCore.js";
 import { actorArchiveEnabled, createActorArchiveStore, notifyActorArchiveDirty } from "./actorArchiveStore.js";
@@ -146,7 +146,7 @@ function metadataWithCanonicalHP(item, hp, hpMax) {
     : {};
   // CAP-MAXHP (decision M0): the registry keeps the creature without its effects; this token gets back the bonus or
   // reduction of its own pills.
-  const effective = maxHpEffectiveValues({ hp, hpMax }, previous);
+  const effective = maxHpEffectiveValuesWithin({ hp, hpMax }, previous);
   const next = {
     ...previous,
     hp: effective.hp,
@@ -459,14 +459,14 @@ export function createActorVitalsStore({
     // only the play state's restore reads it, to give them the character's faction.
     const { itemIds = null, baseline = itemIds === null, appeared = false, attempt = 0 } = options || {};
     // Lot A5: the play state of the tokens of this round, once their hit points are restored.
-    const restoreStateOf = async (sceneItems, requestedItemIds) => {
+    const restoreStateOf = async (sceneItems, requestedItemIds, registry = null) => {
       if (typeof restoreState !== "function" || stopped || !isSceneEpochCurrent(sceneEpoch)) return;
       const ids = sceneItems
         .filter((item) => requestedItemIds.has(itemId(item)) && actorProfileIdFromItem(item))
         .map((item) => itemId(item));
       if (!ids.length) return;
       await Promise.resolve()
-        .then(() => restoreState(ids, { sceneEpoch, appeared }))
+        .then(() => restoreState(ids, { sceneEpoch, appeared, vitals: registry }))
         .catch((error) => logger?.warn?.("[actorVitals] play state restore:", error?.message || error));
     };
     const run = async () => {
@@ -584,7 +584,10 @@ export function createActorVitalsStore({
           if (!requestedItemIds.has(itemId(item))) continue;
           if (actorProfileIdFromItem(item) !== actorProfileId) continue;
           const current = validCanonicalHP(item);
-          if (!current || current.hp !== hp || current.hpMax !== hpMax) {
+          // 29/11: a registry written before Aid kept current hit points whole holds them cut to the maximum without
+          // the pill (87/87 with Aid kept as 82/82). That is this token's own value, not a change: the token stays.
+          const oldCut = !!current && current.hpMax === hpMax && current.hp > current.hpMax && hp === current.hpMax;
+          if (!current || ((current.hp !== hp || current.hpMax !== hpMax) && !oldCut)) {
             // G41: in a form, the HP of the token are the form's; the restore ends it rather than write over them.
             const form = transformationHpPill(item?.metadata?.[`${ID}/meta`]?.conditions);
             restoreById.set(item.id, {
@@ -616,7 +619,7 @@ export function createActorVitalsStore({
         }
         if (baseline) hydratedEpoch = sceneEpoch;
         lastReconciledEpoch = sceneEpoch;
-        await restoreStateOf(sceneItems, requestedItemIds);
+        await restoreStateOf(sceneItems, requestedItemIds, nextRegistry);
         return nextRegistry;
       }
 
@@ -675,7 +678,7 @@ export function createActorVitalsStore({
               continue;
             }
             if (update.transformationInstanceId && !update.absent) {
-              const effective = maxHpEffectiveValues({ hp: update.hp, hpMax: update.hpMax }, item.metadata?.[`${ID}/meta`] || {});
+              const effective = maxHpEffectiveValuesWithin({ hp: update.hp, hpMax: update.hpMax }, item.metadata?.[`${ID}/meta`] || {});
               transformationRestores.push({ itemId: item.id, instanceId: update.transformationInstanceId, ...effective,
                 expectedFields: update.expectedFields });
               continue;
@@ -723,7 +726,7 @@ export function createActorVitalsStore({
       }
       if (baseline) hydratedEpoch = sceneEpoch;
       lastReconciledEpoch = sceneEpoch;
-      await restoreStateOf(sceneItems, new Set([...requestedItemIds].filter((id) => !retryIds.has(id))));
+      await restoreStateOf(sceneItems, new Set([...requestedItemIds].filter((id) => !retryIds.has(id))), nextRegistry);
       if (retryIds.size) {
         setTimer(() => {
           if (stopped || !isSceneEpochCurrent(sceneEpoch)) return;

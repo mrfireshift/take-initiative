@@ -82,11 +82,12 @@ function resetSdk(items = [], room = {}) {
   sdkState.updates = 0;
 }
 
-test("X0: la memoria salva il PG senza il bonus di Aiuto", async () => {
+// 29/11 (Ezmerelda with Aid, 87/87, arrived at 82/87): the maximum without Aid's bonus, the current hit points whole.
+test("X0: la memoria salva il PG senza il bonus di Aiuto al massimo, con i PF attuali interi", async () => {
   resetSdk([legacyPc("mira", { hp: 32, hpMax: 35, conditions: [aidPill()] })]);
   await syncHPBatchToMemory([{ itemId: "mira", hp: 32, hpMax: 35 }],
     { sceneEpoch: currentSceneEpoch(), items: sdkState.items, isCurrent: () => true });
-  assert.deepEqual({ hp: memoryEntry().hp, hpMax: memoryEntry().hpMax }, { hp: 30, hpMax: 30 });
+  assert.deepEqual({ hp: memoryEntry().hp, hpMax: memoryEntry().hpMax }, { hp: 32, hpMax: 30 });
 });
 
 test("X0: valori e pill dello stesso momento: la memoria rilegge il token dopo il comando", async () => {
@@ -189,10 +190,10 @@ test("X0: il registro salva dal token primario la creatura senza i suoi effetti"
   const token = actorToken("t1", { hp: 30, hpMax: 30 });
   const harness = vitalsHarness({ items: [token], record: { hp: 30, hpMax: 30 } });
   await harness.store.start();
-  // Aid: 35/35, the base does not change and the registry is not written.
+  // Aid: 35/35, the maximum without the bonus stays 30 and the current hit points are kept whole (29/11).
   token.metadata[META_KEY] = { ...token.metadata[META_KEY], hp: 35, hpMax: 35, conditions: [aidPill()] };
   await harness.dispatch({ sceneEpoch: 1, revision: 2, items: [token], allItems: [token], flags: {} });
-  assert.equal(harness.sets(), 0);
+  assert.deepEqual({ hp: harness.record().hp, hpMax: harness.record().hpMax }, { hp: 35, hpMax: 30 });
   // 8 damage: 27/35, the registry keeps 27/30.
   token.metadata[META_KEY] = { ...token.metadata[META_KEY], hp: 27 };
   await harness.dispatch({ sceneEpoch: 1, revision: 3, items: [token], allItems: [token], flags: {} });
