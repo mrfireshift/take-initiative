@@ -91,7 +91,7 @@ import { monsterLegendarySummary, planMonsterLegendary, setMonsterLegendary } fr
 import { PC_ATTACK_MONSTER_GROUP_TITLES, legendaryActionCost, pcAttackMonsterTraitEntries } from "./pcAttackMonsterTraitsCore.js";
 import { createLocalOptionsStore } from "./options/localOptionsStore.js";
 import { hasCanonicalHitPoints, monsterHitPointsSummary, monsterNamesakes } from "./monsterHitPointsImportCore.js";
-import { openPcAttackPopover } from "./pcAttackLauncher.js";
+import { openPcAttackConsoleOnEntry, openPcAttackPopover } from "./pcAttackLauncher.js";
 import { pcAttackBreathActionId } from "./pcAttackBreathId.js";
 import { PC_ATTACK_CANTRIPS } from "./pcAttackCantripCatalog.js";
 import { PC_ATTACK_SPELLS } from "./pcAttackSpellCatalog.js";
@@ -182,7 +182,7 @@ import { spellTeleportDestinationPosition } from "./spellTeleportCore.js";
 import { speciesTeleportInfo, speciesTeleportRuleId } from "./speciesTeleportCore.js";
 import { speciesNaturalWeaponAction, speciesNaturalWeaponState } from "./speciesNaturalWeaponCore.js";
 import { readableResourceExpression } from "./resourceExpressionText.js";
-import { transformationArmorClassView } from "./transformationFormsCore.js";
+import { transformationArmorClassView, transformationTemplateOf } from "./transformationFormsCore.js";
 
 const META_KEY = `${ID}/meta`;
 const MODAL_ID = `${ID}/initiative-card-modal`;
@@ -2424,6 +2424,18 @@ function buildSpeciesHpTraitControls(feature, state, active = []) {
   return controls;
 }
 
+// Trasformazioni (docs/PIANO_TRASFORMAZIONI.md): Wild Shape and its elemental form start from the attack console, where
+// the form is chosen; from here the pill would carry no form (no HP of the form, no attacks, no size). One way only: the
+// sheet opens the console on the feature.
+function buildTransformationConsoleControl(feature) {
+  return classFeatureButton(
+    "Scegli la forma…",
+    "Apre la console attacchi su questa capacità: lì scegli la forma e la attivi, con i suoi PF, attacchi e taglia",
+    () => openPcAttackConsoleOnEntry(item.id, `feature::${feature.id}`),
+    `${feature.name}: scegli la forma nella console attacchi.`,
+  );
+}
+
 function buildResourceOnlyControls(feature) {
   // Lot F5-1 of docs/STUDIO_TALENTI.md: a card that gives temporary hit points (Inspiring Leader's speech, the Chef's
   // treat) says so; the command reads the creatures selected on the map.
@@ -3072,6 +3084,8 @@ function renderClassFeatures() {
             appendFeatureControl(buildTwinnedSpellControls(feature));
           } else if (adapter === "resource-only") {
             appendFeatureControl(buildResourceOnlyControls(feature));
+          } else if (transformationTemplateOf(feature) && runtimeSupport.ready) {
+            appendFeatureControl(buildTransformationConsoleControl(feature));
           } else {
           const enabledList = (Array.isArray(enabled) ? enabled : []).map((entry) => entry.id);
           const choiceControl = classFeatureChoiceControl(feature, {

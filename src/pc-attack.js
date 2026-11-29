@@ -3613,6 +3613,15 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // The turn controller (pcAttackTurnController.js) asks whether a console is open: an open one is never reloaded.
   if(typeof api.broadcast?.onMessage==="function") offPing=api.broadcast.onMessage(PC_ATTACK_CONSOLE_CHANNEL,event=>{
     if(event?.data?.type==="follow"){followTurn(String(event.data.sourceId || ""),String(event.data.name || ""));return;}
+    // An entry asked from elsewhere (openPcAttackConsoleOnEntry: the sheet's Wild Shape): another actor follows as a turn
+    // does, and its remembered entry is that one; the same actor moves to it, unless the GM is in the middle of something.
+    if(event?.data?.type==="entry"){
+      const next=String(event.data.sourceId || ""),key=String(event.data.key || "");
+      if(next && next!==sourceId){followTurn(next);return;}
+      const entry=(presentation?.picker || []).find(item=>item.key===key);
+      if(entry && entry.key!==currentEntry()?.key && !busy && !launchBusy && !invalidated && !(draft && draftLocked(draft))) chooseEntry(entry);
+      return;
+    }
     if(event?.data?.type!=="ping") return;
     void Promise.resolve().then(()=>api.broadcast.sendMessage(PC_ATTACK_CONSOLE_CHANNEL,{type:"pong",sourceId,actionId},{destination:"LOCAL"})).catch(()=>{});
   });

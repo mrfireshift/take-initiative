@@ -1047,8 +1047,8 @@ La Forma Selvatica del druido e cinque incantesimi trasformano una creatura: **T
 - **Da un token nella stanza…** (in **Altra forma…**) prende la forma da un mostro della scena. Se la sua card viene da 5eTools (segnata «5eTools»), la forma si legge dall'archivio, con tipo e GS. Altrimenti si costruisce dai numeri della card, e tipo e GS li scegli tu, come per un testo incollato.
 - **Statblock** apre lo statblock completo della forma scelta: tratti, multiattacco, azioni.
 - **Usa il ritratto della forma sul token**: compare, già spuntata, se nelle Opzioni c'è l'indirizzo delle immagini di 5eTools e il ritratto della forma esiste. Il token e la card del tracker prendono il ritratto finché dura la forma.
-- **Dalla scheda personaggio** la Forma Selvatica mette la pill senza forma: per i PF, gli attacchi e la taglia la forma si sceglie dalla console.
-- **La durata** è metà del livello da druido, in ore, anche quando la Forma Selvatica parte dalla scheda personaggio.
+- **Dalla scheda personaggio** la Forma Selvatica (e la Forma Selvatica Elementale) ha il pulsante **Scegli la forma…**, che apre la console attacchi già su quella capacità: la forma si sceglie e si attiva lì, sempre con i suoi PF, attacchi e taglia. Se la console è già aperta, passa a quella voce.
+- **La durata** è metà del livello da druido, in ore.
 - **Circolo della Luna:** la Forma Selvatica è un'azione bonus. In forma, **Forma Selvatica da Combattimento** cura spendendo uno slot: scegli lo slot e scrivi i d8 tirati al tavolo. Dal 10° c'è la **Forma Selvatica Elementale**, con i quattro elementali.
 
 #### In forma

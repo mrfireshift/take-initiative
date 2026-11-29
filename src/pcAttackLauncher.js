@@ -26,6 +26,18 @@ export async function openPcAttackConsoleForActor(sourceId) {
   await openPcAttackQuery(new URLSearchParams({source:String(sourceId)}));
 }
 
+// The console on one entry of its picker (its key, as pcAttackPickerEntries makes it: "feature::<id>"), asked from
+// elsewhere: the character sheet's Wild Shape, whose form is chosen there (docs/PIANO_TRASFORMAZIONI.md). A console that
+// opens reads the entry as the last one used with the actor; an open one, which Owlbear does not reload, moves to it.
+export async function openPcAttackConsoleOnEntry(sourceId, entryKey) {
+  if(!sourceId || !entryKey || String(sourceId).startsWith("__") || String(sourceId).includes("::")) return;
+  if(await OBR.player.getRole()!=="GM") return;
+  try{globalThis.localStorage?.setItem(`${ID}/pc-attack-last-entry/${sourceId}`,String(entryKey));}catch{}
+  await openPcAttackQuery(new URLSearchParams({source:String(sourceId)}));
+  await Promise.resolve(OBR.broadcast.sendMessage(PC_ATTACK_CONSOLE_CHANNEL,{type:"entry",sourceId:String(sourceId),key:String(entryKey)},
+    {destination:"LOCAL"})).catch(()=>{});
+}
+
 async function openPcAttackQuery(query) {
   await openTrackedPopover({id:PC_ATTACK_POPOVER_ID,url:`/pc-attack.html?${query}`,
     width:PC_ATTACK_WIDTH,height:PC_ATTACK_HEIGHT,anchorReference:"POSITION",anchorPosition:{left:80,top:60},

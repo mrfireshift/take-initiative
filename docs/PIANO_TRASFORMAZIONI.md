@@ -999,6 +999,25 @@ voce B58.
   `test/transformationHpIntegration.test.js` (coordinatore vero),
   `test/transformationConsoleChange.test.js` (nuovo, la console).
 
+### La Forma Selvatica dalla scheda (29/11)
+
+Segnalato dall'utente: dalla console la Forma Selvatica funziona con la sua UI,
+dalla scheda personaggio no. La scheda aveva il pulsante generico **Attiva**, che
+metteva la pill senza forma: niente PF della forma, attacchi né taglia. Due strade
+per la stessa capacità, con esiti diversi.
+- Ora una sola strada: nella scheda, Forma Selvatica e Forma Selvatica Elementale
+  hanno **Scegli la forma…** (`buildTransformationConsoleControl` in
+  `initiative-card-modal.js`), che apre la console su Capacità → la capacità
+  (`openPcAttackConsoleOnEntry` in `pcAttackLauncher.js`).
+- La console che si apre legge la voce come l'ultima usata con l'attore; una già
+  aperta, che Owlbear non ricarica, riceve il messaggio `entry` sul suo canale e
+  passa alla voce (o all'attore, come per un turno). Se il GM sta registrando
+  qualcosa, resta dov'è.
+- La durata senza forma (`transformationFeatureWithDuration`) resta per chi
+  attiva la capacità senza forma da altre strade.
+- Test: `test/transformationConsoleChange.test.js` (il messaggio `entry`).
+  Prova in stanza: voce B58, «Dalla scheda».
+
 ## 5. W5: il piano esatto della strada (a)
 
 ### 5.1 L'idea, in tre piani puri

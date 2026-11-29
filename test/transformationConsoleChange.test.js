@@ -51,6 +51,7 @@ const sword = { id: "sword", label: "Spada", kind: "attack", range: "melee", att
 
 function fixture({ kind = "shapechange", sourceId = "kriv" } = {}) {
   const documentRef = createDocument();
+  const listeners = [];
   const pill = { id: "spell:shape:kriv", condition: kind === "shapechange" ? "Trasformazione" : "Forme Animali", active: true, type: "spell",
     sourceId: kind === "shapechange" ? "kriv" : "mage", sourceName: kind === "shapechange" ? "Kriv" : "Maga", parentEffectId: "cast-1",
     mechanics: { transformation: { kind, keepsMind: true, keepsFeatures: kind === "shapechange", canCast: kind === "shapechange", form: OGRE,
@@ -66,6 +67,8 @@ function fixture({ kind = "shapechange", sourceId = "kriv" } = {}) {
     scene: { isReady: async () => true, onReadyChange: () => () => {}, onMetadataChange: () => () => {},
       items: { getItems: async (ids) => Array.isArray(ids) ? items.filter((item) => ids.includes(item.id)) : items, onChange: () => () => {} } },
     popover: { close: async () => {} },
+    // The console's channel (pcAttackLauncher.js): the messages the test sends, as another page of the plugin would.
+    broadcast: { onMessage: (channel, listener) => { listeners.push(listener); return () => {}; }, sendMessage: async () => {} },
   };
   const runtime = {
     getPcAttackPresentation: async () => ({ item: items.find((item) => item.id === sourceId), action: null, actionId: "",
@@ -75,7 +78,7 @@ function fixture({ kind = "shapechange", sourceId = "kriv" } = {}) {
   const calls = [];
   const formChangeRuntime = { changeTransformationForm: async (request) => { calls.push(request); return { label: `Kriv: Trasformazione · ${request.form.name}` }; } };
   const controller = bootPcAttack(documentRef, { api, runtime, sourceId, actionId: "", schedule: (callback) => setTimeout(callback, 0), formChangeRuntime });
-  return { $: (id) => documentRef.getElementById(id), controller, calls };
+  return { $: (id) => documentRef.getElementById(id), controller, calls, send: (data) => listeners.forEach((listener) => listener({ data })) };
 }
 
 async function openChange(f) {
@@ -108,4 +111,14 @@ test("G28: Forme Animali: le forme rapide sono quelle di chi lancia, e il testo 
   assert.match(textOf(f.$("pc-attack-launch")), /Con un'azione di Maga: una forma nuova per questa creatura/u);
   const options = f.$("pc-attack-launch").querySelectorAll("select")[0].children.map((option) => option.textContent);
   assert.ok(options.some((text) => text.includes("Brown Bear")) && options.some((text) => text.includes("Ogre")), options.join(" | "));
+});
+
+// The character sheet's Wild Shape opens the console on its entry (openPcAttackConsoleOnEntry): an open console, which
+// Owlbear does not reload, moves to the entry it is sent.
+test("una console aperta passa alla voce chiesta da un'altra pagina (la Forma Selvatica della scheda)", async () => {
+  const f = fixture();
+  await f.controller.ready; await tick();
+  assert.doesNotMatch(String(f.$("pc-attack-launch").textContent || "") + textOf(f.$("pc-attack-launch")), /Con un'azione: una forma nuova/u);
+  f.send({ type: "entry", sourceId: "kriv", key: "form::change" }); await tick();
+  assert.match(textOf(f.$("pc-attack-launch")), /Con un'azione: una forma nuova, con le stesse regole della prima\./u);
 });
