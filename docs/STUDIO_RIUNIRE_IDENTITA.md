@@ -219,3 +219,47 @@ modulo della scheda, sotto «Note brevi», solo con uno statblock. Test `test/fo
 seme dello store dei PF con e senza interruttore; senza la correzione falliscono). Provata nel banco della scheda: la
 casella c'è sul goblin alleato con statblock, non su Mira; accesa e salvata, il token ha `followsCharacter: true` e
 un'identità; riaperta la scheda, resta accesa.
+
+## R3: la patch prevista
+
+**Il caso.** Dopo «Riunisci» (R2) l'identità tolta `B` è nell'archivio come rimando `{ mergedInto: A }`, e il registro
+delle schede porta già ad `A`. Ma i token di `B` nelle scene non aperte, e quelli del secondo computer (che riceve il
+rimando dal server), hanno ancora `B`: aprendo la loro scena prendono i PF e lo stato di `B`, cioè quelli di prima.
+
+**Cosa fa R3** (decisione R4):
+
+1. **Nucleo puro** (`actorIdentityMergeCore.js`, `actorIdentityMergeMap(records)`): dai record dell'archivio della
+   stanza, la mappa `B → A` dei rimandi, seguendo le catene (`B → A → C` dà `B → C`) e fermandosi a un giro.
+2. **Sfondo** (`background.js`, dentro `relinkActorTokens`, prima della migrazione): i token della scena con
+   un'identità che ha un rimando prendono quella che resta (`actorIdentityMergedTokenMeta`, la stessa scrittura di R2:
+   identità nei metadata e nella scheda del token). Poi i PF e lo stato di quei personaggi per la strada di sempre
+   (`realignActors`). Una riga in console: `[actor-archive] rimando: token passati all'identità che resta`.
+3. **Quando parte:** il riaggancio gira già all'apertura di ogni scena, all'arrivo dei token, dopo un import, dopo
+   «Riallinea la scena» e nel riallineamento a scritture finite. In più, sul secondo computer, quando dal server
+   arrivano schede (`onCardsPulled`, dove arriva anche il rimando).
+4. Idempotente: senza rimandi, o senza token con un'identità tolta, non scrive niente.
+
+**File:** `src/actorIdentityMergeCore.js` (una funzione), `src/background.js`. Test del nucleo (catene, giro, record
+senza rimando). Niente su `initiativeList.js`, turni, ordine d'iniziativa, barre.
+
+**Rischi:**
+
+| Cosa | Rischio | Come lo tengo |
+| --- | --- | --- |
+| Identità dei token | medio | solo i token con un'identità riunita, la stessa scrittura di R2 e dell'aggancio |
+| PF | basso | i token prendono quelli di `A`, come i token della scena di R2 |
+| Un rimando sbagliato (riunione per errore) | per decisione R5 | non si annulla; vale in tutte le scene alla loro apertura |
+| Budget della stanza | nessuno | non scrive la stanza |
+
+**Prova in stanza dopo R3:** riunire due identità di prova; aprire un'altra scena con un token dell'identità tolta: ha
+l'identità che resta, i suoi PF e il suo stato; sul secondo computer lo stesso, dopo che il server ha portato il
+rimando.
+
+### Esito di R3
+
+29 novembre 2026, approvato dall'utente. Fatto come nella patch prevista: `actorIdentityMergeMap` nel nucleo (test:
+catene, giro, record senza rimando, voci che non sono personaggi); in `background.js` il riaggancio legge i rimandi
+dall'archivio della stanza e passa i token della scena all'identità che resta prima della migrazione, poi riallinea
+schede, PF e stato di quei personaggi come per un token appena agganciato. Parte anche quando dal server arrivano schede
+(`onCardsPulled`), così il secondo computer applica il rimando senza riaprire la scena. Lo sfondo non ha test unitari:
+la prova è in stanza.

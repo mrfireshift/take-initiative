@@ -10,6 +10,7 @@ import {
   actorIdentityReferenceCard,
 } from "../src/actorIdentityMergeCore.js";
 import { playerMemoryKeyOfItem } from "../src/playerAssignmentMemoryCore.js";
+import * as core from "../src/actorIdentityMergeCore.js";
 import { actorIdentityDuplicates } from "../src/actorIdentityDuplicatesCore.js";
 import { actorArchiveContentCounts } from "../src/actorArchiveFileCore.js";
 
@@ -80,4 +81,19 @@ test("R2: il rimando non è più un personaggio doppio e non conta nell'archivio
   ];
   assert.deepEqual(actorIdentityDuplicates(records), []);
   assert.deepEqual(actorArchiveContentCounts(records), { actors: 1, hpOnly: 0, cards: 0 });
+});
+
+test("R3: la mappa dei rimandi segue le catene, si ferma ai giri e ignora chi non è riunito", () => {
+  const { actorIdentityMergeMap } = core;
+  const ref = (id, into) => ({ kind: "actor", id, sections: { card: { value: actorIdentityReferenceCard(into) } } });
+  const map = actorIdentityMergeMap([
+    ref("actor-b", "actor-a"),
+    ref("actor-a", "actor-c"),
+    { kind: "actor", id: "actor-c", sections: { card: { value: { entry: {}, keys: [] } } } },
+    ref("actor-x", "actor-y"),
+    ref("actor-y", "actor-x"),
+    { kind: "card", id: "asset:goblin", sections: { card: { value: actorIdentityReferenceCard("actor-a") } } },
+  ]);
+  assert.deepEqual([...map].sort(), [["actor-a", "actor-c"], ["actor-b", "actor-c"]]);
+  assert.equal(actorIdentityMergeMap([]).size, 0);
 });

@@ -87,3 +87,26 @@ export function actorIdentityMergedPlayerMemory(memory, { fromId, intoId } = {})
   delete next[fromKey];
   return next;
 }
+
+// Lot R3: the room archive's references (an identity merged into another), as a map from the identity taken away to
+// the one that stays, along chains (B → A → C gives B → C) and stopping at a loop. records: the room's archive records.
+export function actorIdentityMergeMap(records = []) {
+  const next = new Map();
+  for (const record of Array.isArray(records) ? records : []) {
+    if (record?.kind !== "actor") continue;
+    const from = normalizeActorProfileId(record.id);
+    const into = actorIdentityMergedInto(record?.sections?.card?.value);
+    if (from && into && from !== into) next.set(from, into);
+  }
+  const resolved = new Map();
+  for (const from of next.keys()) {
+    const seen = new Set([from]);
+    let into = next.get(from);
+    while (next.has(into) && !seen.has(into)) {
+      seen.add(into);
+      into = next.get(into);
+    }
+    if (!seen.has(into)) resolved.set(from, into);
+  }
+  return resolved;
+}

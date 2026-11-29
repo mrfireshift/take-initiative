@@ -99,7 +99,8 @@ import { retainActorVitalsRegistryWithinByteBudget } from "./actorVitalsCore.js"
 import { retainPlayerAssignmentMemoryWithinByteBudget } from "./playerAssignmentMemoryCore.js";
 import { roomBudgetPruningNotice } from "./roomBudgetNoticeCore.js";
 import { mountActorArchiveSync } from "./actorArchiveSyncRuntime.js";
-import { actorArchiveEnabled } from "./actorArchiveStore.js";
+import { actorArchiveEnabled, createActorArchiveStore } from "./actorArchiveStore.js";
+import { actorIdentityMergeMap, actorIdentityMergedTokenMeta } from "./actorIdentityMergeCore.js";
 import { mountActorStateArchive } from "./actorStateArchive.js";
 import { perfBootPage } from "./perfProbe.js";
 import { mountSecondGmWarning } from "./secondGmWarning.js";
@@ -391,12 +392,42 @@ OBR.onReady(async () => {
       // name and image), by name, image and faction; the listener below does not try them again for the same ones.
       const relinkTried = new Map();
       const relinkKey = (item) => [item.name, item.image?.url, item.metadata?.[`${ID}/meta`]?.attitude].join("\u001f");
+      // Lot R3 of docs/STUDIO_RIUNIRE_IDENTITA.md: the room archive's references («Riunisci»: B merged into A).
+      let mergeArchiveStore = null;
+      const readMergeMap = async () => {
+        let roomId = "";
+        try { roomId = String(OBR.room.id || ""); } catch {}
+        if (!roomId) return new Map();
+        mergeArchiveStore ||= createActorArchiveStore();
+        return actorIdentityMergeMap(await mergeArchiveStore.list(roomId).catch(() => []));
+      };
       const relinkActorTokens = async ({ realignAll = false } = {}) => {
         const sceneEpoch = currentSceneEpoch();
         const isCurrent = () => isCurrentSceneEpoch(sceneEpoch);
         try {
           if (!actorArchiveEnabled() || !await OBR.scene.isReady() || !isCurrent()) return;
-          const sceneItems = await OBR.scene.items.getItems();
+          let sceneItems = await OBR.scene.items.getItems();
+          // Lot R3: the scene's tokens of an identity merged into another (in a scene not open at the merge, or on the
+          // other computer, which got the reference from the server) take the one that stays, as «Riunisci» gives it to
+          // the open scene's tokens; their hit points and play state follow below, as for a token just linked.
+          const remapped = new Set();
+          const mergeMap = await readMergeMap();
+          if (mergeMap.size && isCurrent()) {
+            const merged = sceneItems.filter((item) => mergeMap.has(actorProfileIdFromItem(item)));
+            if (merged.length) {
+              await OBR.scene.items.updateItems(merged.map((item) => item.id), (drafts) => {
+                for (const draft of drafts) {
+                  const into = mergeMap.get(actorProfileIdFromItem(draft));
+                  if (!into) continue;
+                  draft.metadata = { ...(draft.metadata || {}), [`${ID}/meta`]: actorIdentityMergedTokenMeta(draft.metadata?.[`${ID}/meta`], into) };
+                  remapped.add(into);
+                }
+              });
+              console.info("[actor-archive] rimando: token passati all'identità che resta", merged.map((item) => item.name));
+              if (!isCurrent()) return;
+              sceneItems = await OBR.scene.items.getItems();
+            }
+          }
           // Lot Q1: the hit points the memory by name holds for the tokens about to be linked, read before the link
           // (the memory reads only tokens without an identity); seeded below when the character has none.
           const legacyHPByItemId = new Map();
@@ -408,7 +439,7 @@ OBR.onReady(async () => {
           if (!isCurrent()) return;
           const migration = await migrateInitiativeCardActorIdentities(sceneItems, { isCurrent });
           if (!isCurrent()) return;
-          const linked = new Set((migration.links || []).map((link) => link.actorProfileId).filter(Boolean));
+          const linked = new Set([...(migration.links || []).map((link) => link.actorProfileId).filter(Boolean), ...remapped]);
           // Lot Q1: with the memory by name no longer writing a token the registry can link, a character without hit
           // points in the registry takes the memory's as a seed (the oldest date), as at start-up.
           if (legacyHPByItemId.size && (migration.links || []).length) {
@@ -584,7 +615,8 @@ OBR.onReady(async () => {
       // the working archive and the server are kept aligned; cards that arrive realign the scene's tokens.
       const actorArchiveSync = mountActorArchiveSync({
         obr: OBR,
-        onCardsPulled: realignInitiativeCards,
+        // Lot R3: cards that arrive may bring a reference («Riunisci» on the other computer): the relink applies it.
+        onCardsPulled: () => relinkActorTokens().then(realignInitiativeCards),
         // Lot A4: hit points that arrive realign the scene's tokens of those characters, by the scene opening's road.
         onVitalsPulled: (actorProfileIds) => actorVitalsStore.realignActors(actorProfileIds),
         // Lot A5: the play state comes by the same road, right after the hit points.
