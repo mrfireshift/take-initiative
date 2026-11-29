@@ -52,6 +52,10 @@
     .statblock-view b { color: #fff; font-weight: var(--obrt-weight-bold); }
     .statblock-view .statblock-text-title { margin: 10px 0 4px; padding-bottom: 2px; border-bottom: 1px solid rgba(147, 197, 253, .28); color: #bfdbfe; font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-bold); }
     .statblock-view .statblock-text-missing { color: rgba(255, 255, 255, .6); font-style: italic; }
+    .statblock-abilities { width: 100%; margin: 6px 0; border-collapse: collapse; border-top: 1px solid rgba(147, 197, 253, .28); border-bottom: 1px solid rgba(147, 197, 253, .28); table-layout: fixed; font-variant-numeric: tabular-nums; }
+    .statblock-abilities th, .statblock-abilities td { padding: 3px 0 0; text-align: center; white-space: nowrap; }
+    .statblock-abilities th { color: #fff; font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-bold); }
+    .statblock-abilities td { padding: 1px 0 4px; color: rgba(255, 255, 255, .78); font-size: var(--obrt-type-secondary); }
     /* 30/11: one sentence under the target, «CA 20 (influenzata da Scudo della Fede). Serve 6 o più per colpire.»: the
        value in the text's colour and bold, what influences it in amber, the d20 in the accent blue. Optically under the
        selector's text (its 10px padding inside the border), close under it: the card's 8px row gap is taken back to 4px.
@@ -282,6 +286,11 @@
               <button class="picker-dropdown-button" id="pc-attack-help-button" type="button" aria-haspopup="true" aria-expanded="false" aria-label="Creatura dell'aiuto"></button>
               <div class="picker-menu" id="pc-attack-help-menu" role="group" aria-label="Creature" hidden></div>
             </div>
+          </div>
+          <!-- Stabilizzare (30/11): the Medicine check's outcome, or the healer's kit. -->
+          <div class="form-row" id="pc-attack-stabilize-row" hidden>
+            <span class="form-label">Esito</span>
+            <div class="segmented" id="pc-attack-stabilize-outcomes" role="group" aria-label="Esito del primo soccorso"></div>
           </div>
           <div class="form-row" id="pc-attack-hide-row">
             <span class="form-label">Furtività</span>

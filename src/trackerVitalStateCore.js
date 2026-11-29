@@ -24,18 +24,20 @@ function isPC(attitude) {
 
 // The state at a given HP, and the one the card would show at 0 HP (vitalStateAtZero): syncTrackerHPNow reads the
 // latter when the HP fall to 0 between two renders, before the card is drawn again.
-export function trackerVitalState({ attitude, hp, hpMax, conditions } = {}) {
+// deathSaves (decision S4, 30/11): the creature rolls death saves though not a PC (a recurring ally), as rollsDeathSaves
+// says from its metadata.
+export function trackerVitalState({ attitude, hp, hpMax, conditions, deathSaves: rollsSaves = false } = {}) {
   const instances = conditionInstances(conditions);
   if (isDeadByDeathSaves(instances)) return VITAL_STATE.DEAD;
   const maximum = Number(hpMax);
   const current = Number(hp);
   if (!Number.isFinite(maximum) || maximum <= 0 || !Number.isFinite(current) || current > 0) return VITAL_STATE.ALIVE;
-  if (isPC(attitude)) return VITAL_STATE.DOWN;
+  if (isPC(attitude) || rollsSaves === true) return VITAL_STATE.DOWN;
   return instances.some((instance) => conditionKey(instance) === UNCONSCIOUS) ? VITAL_STATE.DOWN : VITAL_STATE.DEAD;
 }
 
-export function trackerVitalStateAtZero({ attitude, conditions } = {}) {
-  return trackerVitalState({ attitude, hp: 0, hpMax: 1, conditions });
+export function trackerVitalStateAtZero({ attitude, conditions, deathSaves = false } = {}) {
+  return trackerVitalState({ attitude, hp: 0, hpMax: 1, conditions, deathSaves });
 }
 
 // Dead whatever the HP: the condition Morto. The card keeps its skull when the HP change between renders.
@@ -45,8 +47,8 @@ export function isDeadByCondition(conditions) {
 
 // The death saves a card shows: those of a PC who is down and not stable, from meta.deathSaves (0 to 3 each).
 // Null for every other creature.
-export function trackerDeathSaves({ attitude, vitalState, conditions, deathSaves } = {}) {
-  if (vitalState !== VITAL_STATE.DOWN || !isPC(attitude)) return null;
+export function trackerDeathSaves({ attitude, vitalState, conditions, deathSaves, rollsDeathSaves = false } = {}) {
+  if (vitalState !== VITAL_STATE.DOWN || !(isPC(attitude) || rollsDeathSaves === true)) return null;
   if (isStableByDeathSaves(conditionInstances(conditions))) return null;
   return readDeathSaves({ deathSaves });
 }

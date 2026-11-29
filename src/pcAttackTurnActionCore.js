@@ -34,13 +34,18 @@ import { withSpellCastCost } from "./spellCastRecordCore.js";
 import { planPcTurnActionVia } from "./pcAttackTurnActionViaCore.js";
 import { abilityModifier } from "./abilityModifiersCore.js";
 import { QUICK_HP_MODES, calculateQuickHPChange } from "./quickHpCore.js";
+import { DEATH_SAVES_FIELD, DEATH_SAVE_STABLE_CONDITION, deathSaveConditionOperation, isDyingPC } from "./deathSaveCore.js";
 
 const META_KEY = `${ID}/meta`;
 
-export const PC_TURN_ACTION_KINDS = Object.freeze(["dash", "disengage", "dodge", "help", "hide", "ready"]);
+export const PC_TURN_ACTION_KINDS = Object.freeze(["dash", "disengage", "dodge", "help", "hide", "ready", "stabilize"]);
 export const PC_TURN_ACTION_KEY_PREFIX = "turn-action::";
 const LABELS = Object.freeze({ dash: "Scatto", disengage: "Disimpegno", dodge: "Schivata", help: "Aiuto", hide: "Nascondersi",
-  ready: "Preparare" });
+  ready: "Preparare", stabilize: "Stabilizzare" });
+// Stabilize a Creature (PHB 2014, p. 197; decisions S1–S3 of docs/STUDIO_STABILIZZARE_E_GRUPPO_DALLE_SCHEDE.md): a dying
+// creature, a Wisdom (Medicine) check DC 10, or a healer's kit without a check. The kit's uses stay at the table.
+export const PC_STABILIZE_OUTCOMES = Object.freeze(["success", "fail", "kit"]);
+export const PC_STABILIZE_OUTCOME_LABELS = Object.freeze({ success: "Riuscita", fail: "Fallita", kit: "Kit da guaritore" });
 export const DISENGAGE_CONDITION = "Disimpegno";
 // The name Patient Defense's pill has: a Dodge from either is the same pill (attackAdvantagePillsCore.js, which the save
 // panels read too).
@@ -60,6 +65,7 @@ export const PC_TURN_ACTION_NOTES = Object.freeze({
   dodge: "Fino all'inizio del suo prossimo turno gli attacchi contro hanno svantaggio, se vede chi attacca, e i TS su Destrezza hanno vantaggio. Finisce prima se è incapacitato o la sua velocità scende a 0: allora toglila a mano.",
   help: "Fino all'inizio del suo prossimo turno: un alleato ha vantaggio alla prossima prova del compito in cui lo aiuta, oppure il primo attacco di un alleato contro un nemico entro 1,5 m da lui ha vantaggio. La distanza resta al tavolo.",
   hide: "Una prova di Destrezza (Furtività): il totale fa da CD per chi lo cerca. Nascosto, ha vantaggio al primo attacco e si rivela attaccando; se viene trovato, togli la pill a mano.",
+  stabilize: "Primo soccorso a una creatura morente: prova di Saggezza (Medicina) con CD 10. Se riesce, o con un kit da guaritore (un uso, senza prova), la creatura è stabile: smette di tirare contro la morte e resta a 0 PF, priva di sensi. Gli usi del kit restano al tavolo.",
   ready: "Che cosa e quando si dice al tavolo. Fino all'inizio del suo prossimo turno si innesca con la reazione, dal menu della card: «Innesca con un attacco» apre questa console fuori turno, «Innesca senza attacco» segna solo la reazione.",
 });
 // Preparare → Un incantesimo (lots T6b–T6e): the hold is no pill to trigger but a spell to release (lot T6c, T6d).
@@ -162,6 +168,13 @@ export function pcTurnActionBlocker({ kind = "", sourceItem = null, turnState = 
       return `${targetItem.name || "La creatura"} ha già il suo aiuto.`;
   }
   if (kind === "ready" && hasReadied(sourceItem)) return "Ha già un'azione preparata.";
+  if (kind === "stabilize") {
+    if (!targetItem?.id) return "Scegli la creatura morente.";
+    if (targetItem.id === sourceItem.id) return "Si stabilizza un'altra creatura.";
+    if (!isDyingPC(targetItem.metadata?.[META_KEY] || {}, conditionInstancesOf(targetItem)))
+      return `${targetItem.name || "La creatura"} non sta morendo: serve una creatura a 0 PF che tira contro la morte, né stabile né morta.`;
+    if (!PC_STABILIZE_OUTCOMES.includes(mode)) return "Scegli l'esito: Riuscita, Fallita o Kit da guaritore.";
+  }
   if (kind === "hide") {
     if (hasActiveCondition(sourceItem, HIDDEN_CONDITION)) return "È già nascosto.";
     if (Number.isNaN(stealthTotal(stealth))) return `Furtività: un numero intero da 0 a ${MAX_STEALTH}, o niente.`;
@@ -221,42 +234,58 @@ export function buildPcTurnActionMutation({ kind = "", sourceItem, attackInstanc
   const turn = appliedAt?.turnKey ? appliedAt : null;
   const total = kind === "hide" ? stealthTotal(stealth) : null;
   const pill = actionPill({ kind, sourceItem, targetItem, mode, stealth: total, sourceName });
-  const holder = pill?.holder || sourceItem;
+  // Stabilize: no pill of its own; on a success or with the kit, «Stabile» on the dying creature and its tally emptied.
+  const stabilized = kind === "stabilize" && (mode === "success" || mode === "kit");
+  const holder = pill?.holder || (kind === "stabilize" ? targetItem : sourceItem);
   const holderName = holder.name || holder.id;
   const instanceId = pill ? bossGroupConditionInstanceId(attackInstanceId, pill.condition, holder.id) : "";
   const speedTurnKey = resolveSpeedCheckTurn(turnState).turnKey;
   const dashes = kind === "dash" ? consoleDashCount(sourceItem, speedTurnKey) + 1 : 0;
-  const label = kind === "help" ? `${sourceName}: ${name}${viaText} → ${holderName}` : `${sourceName}: ${name}${viaText}`;
+  const label = kind === "help" ? `${sourceName}: ${name}${viaText} → ${holderName}`
+    : kind === "stabilize" ? `${sourceName}: ${name} → ${holderName} (${PC_STABILIZE_OUTCOME_LABELS[mode].toLocaleLowerCase("it")})`
+      : `${sourceName}: ${name}${viaText}`;
+  const holderMeta = holder.metadata?.[META_KEY] || {};
   const causality = {
     actor: { id: sourceItem.id, tokenId: sourceItem.id, name: sourceName, role: "attacker" },
     cause: { kind: PC_ATTACK_HISTORY_KIND, actionName: name, attackInstanceId, turnAction: kind },
     action: { id: `turn-action:${kind}`, label: name },
-    turnAction: { kind, ...(kind === "dash" ? { dashes } : { condition: pill.condition }), ...(kind === "help" ? { mode } : {}),
+    turnAction: { kind, ...(kind === "dash" ? { dashes } : pill ? { condition: pill.condition } : {}), ...(kind === "help" ? { mode } : {}),
+      ...(kind === "stabilize" ? { outcome: mode, ...(stabilized ? { condition: DEATH_SAVE_STABLE_CONDITION } : {}) } : {}),
       ...(total !== null && kind === "hide" ? { stealth: total } : {}),
       ...(viaPlan ? { via: { featureId: viaPlan.featureId, name: viaPlan.name, ...(viaPlan.spent ? { spent: viaPlan.spent } : {}),
         ...(viaPlan.tempHp ? { tempHp: viaPlan.tempHp } : {}), ...(viaPlan.warning ? { warning: viaPlan.warning } : {}) } } : {}),
       ...(cure ? { fortitude: { name: "Tempra Nanica", roll: cure.roll, con: cure.con, amount: cure.amount, before: cure.change.hp,
         after: cure.change.afterHP } } : {}) },
     ...(turn ? { turn } : {}),
-    targets: [{ id: holder.id, name: holderName, ...(pill ? { conditions: [{ condition: pill.condition, instanceId }] } : {}) }],
+    targets: [{ id: holder.id, name: holderName, ...(pill ? { conditions: [{ condition: pill.condition, instanceId }] } : {}),
+      ...(stabilized ? { conditions: [{ condition: DEATH_SAVE_STABLE_CONDITION }] } : {}) }],
   };
   const operations = [...(pill ? [{
     type: "condition:add", targetIds: [holder.id], conditionName: pill.condition, instanceIds: { [holder.id]: instanceId },
     options: { sourceId: sourceItem.id, sourceName, parentEffectId: "", type: "automatic", manualRemoval: true, ...pill.options,
       ...(appliedAt ? { appliedAt } : {}) },
   }, { type: "condition:automate", subjectIds: [holder.id] }] : []), ...(viaPlan?.operations || []),
+    // Stabilize: the death saves' own pill, as three successes put it (deathSaveCore.js).
+    ...(stabilized ? [deathSaveConditionOperation(holder.id, DEATH_SAVE_STABLE_CONDITION,
+      mode === "kit" ? `Stabilizzata da ${sourceName} con un kit da guaritore.` : `Stabilizzata da ${sourceName} (Medicina CD 10).`)] : []),
     // Dwarven Fortitude's cure (lot F8-3), as a species' cure writes it.
     ...(cure?.change?.changed ? [{ type: "hp:set", updates: [{ itemId: sourceItem.id, hp: cure.change.afterHP, hpMax: cure.change.hpMax,
       tempHp: cure.change.afterTempHp, hpIntent: { mode: QUICK_HP_MODES.HEAL, amount: cure.amount, eventId: attackInstanceId },
       expectedHP: bossMetadataSnapshot(sourceItem.metadata?.[META_KEY] || {}, "hp"),
       expectedHPMax: bossMetadataSnapshot(sourceItem.metadata?.[META_KEY] || {}, "hpMax") }] }] : [])];
+  // A stable creature's tally goes back to none (deathSaveCore.js: «both counts go back to zero when it becomes stable»).
+  const tallyPatch = stabilized && Object.hasOwn(holderMeta, DEATH_SAVES_FIELD)
+    ? { id: holder.id, fields: { [DEATH_SAVES_FIELD]: { mode: "delete", expected: bossMetadataSnapshot(holderMeta, DEATH_SAVES_FIELD) } } }
+    : null;
   return {
-    condition: pill?.condition || "", causality, manualText: "", labelTargetIds: pill ? [holder.id] : [],
+    condition: pill?.condition || (stabilized ? DEATH_SAVE_STABLE_CONDITION : ""), causality, manualText: "",
+    labelTargetIds: pill || stabilized ? [holder.id] : [],
     operations,
     options: {
       commandId: attackInstanceId, correlationId: attackInstanceId, sourceId: sourceItem.id, targetIds: [holder.id],
       kind: PC_ATTACK_HISTORY_KIND, label,
       ...(kind === "dash" ? { metadataPatches: [dashStatePatch(sourceItem, speedTurnKey, dashes)] } : {}),
+      ...(tallyPatch ? { metadataPatches: [tallyPatch] } : {}),
       history: { kind: PC_ATTACK_HISTORY_KIND, label, payload: { causality, damageComponents: [] } },
     },
   };

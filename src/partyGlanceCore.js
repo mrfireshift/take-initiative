@@ -9,7 +9,7 @@ import { derivedCharacterStats } from "./characterDerivedStatsCore.js";
 import { CONCENTRATION_KEY } from "./concentrationSaveReminderCore.js";
 import { activeTransformation, transformedCardView } from "./transformationFormsCore.js";
 import { MONSTER_PROFILE_FIELD } from "./monsterProfileCore.js";
-import { FOLLOWS_CHARACTER_FIELD } from "./actorIdentityCore.js";
+import { FOLLOWS_CHARACTER_FIELD, actorProfileIdFromItem } from "./actorIdentityCore.js";
 
 const META_KEY = `${ID}/meta`;
 export const PARTY_GLANCE_POPOVER_ID = `${ID}/party-glance`;
@@ -83,6 +83,33 @@ function withPartyFaction(item, profile) {
     [META_KEY]: { ...meta, attitude: partyGlanceBareFaction(profile), initiativeCard: meta.initiativeCard || profile || {} } } };
 }
 
+// Decision S5 of docs/STUDIO_STABILIZZARE_E_GRUPPO_DALLE_SCHEDE.md (30/11): the characters with no token in the scene,
+// read from the actor archive's records of the room (kind "actor": the card, the hit points' registry, the play state
+// with the remembered faction). Each becomes a virtual item, id «archive:<actor>», never written anywhere; the members'
+// filter then keeps the PCs and the recurring allies, as for the tokens.
+export const PARTY_GLANCE_ARCHIVE_PREFIX = "archive:";
+export function partyGlanceArchiveItems(records = [], sceneItems = []) {
+  const onBoard = new Set((Array.isArray(sceneItems) ? sceneItems : []).map((item) => actorProfileIdFromItem(item)).filter(Boolean));
+  return (Array.isArray(records) ? records : [])
+    .filter((record) => record?.kind === "actor" && text(record.id) && !onBoard.has(record.id))
+    .map((record) => {
+      const entry = record.sections?.card?.value?.entry;
+      const profile = entry && typeof entry === "object" ? (entry.profile && typeof entry.profile === "object" ? entry.profile : entry) : {};
+      const vitals = record.sections?.vitals?.value || {};
+      const state = record.sections?.state?.value || {};
+      const meta = {
+        attitude: text(state.attitude),
+        ...(Number.isFinite(Number(vitals.hp)) && vitals.hp !== null ? { hp: Number(vitals.hp) } : {}),
+        ...(Number.isFinite(Number(vitals.hpMax)) && vitals.hpMax !== null ? { hpMax: Number(vitals.hpMax) } : {}),
+        ...(Number(state.tempHp) > 0 ? { tempHp: Number(state.tempHp) } : {}),
+        ...(state.deathSaves && typeof state.deathSaves === "object" ? { deathSaves: state.deathSaves } : {}),
+        initiativeCard: { ...profile, actorProfileId: record.id },
+      };
+      return { id: `${PARTY_GLANCE_ARCHIVE_PREFIX}${record.id}`, name: text(record.name) || "Personaggio", layer: "CHARACTER",
+        metadata: { [META_KEY]: meta } };
+    });
+}
+
 /**
  * The rows of «Il gruppo», by name. items: the scene's items; profileOf(item): the character's card as the sheet reads
  * it (getInitiativeCard). In a form (Wild Shape, Polymorph) the AC and the saves are the form's, as the sheet shows
@@ -130,6 +157,8 @@ export function partyGlanceRows(items = [], { profileOf = () => ({}), bareCharac
       form: transformation ? text(transformation.form.name) || null : null,
       // Never in the tracker: its hit points are not on the token.
       outsideTracker: bare.has(member.id),
+      // No token in the scene: read from the actor archive (S5).
+      offScene: String(member.id).startsWith(PARTY_GLANCE_ARCHIVE_PREFIX),
     };
   });
 }

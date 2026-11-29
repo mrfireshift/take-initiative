@@ -1,14 +1,22 @@
 import { conditionKey } from "./conditionRulesCore.js";
+import { FOLLOWS_CHARACTER_FIELD } from "./actorIdentityCore.js";
 
 export const ZERO_HP_UNCONSCIOUS_TYPE = "hp-zero";
 // The type a reminder's damage gave its Privo di sensi before it used the one above: still the automatic pill.
 const LEGACY_ZERO_HP_UNCONSCIOUS_TYPES = new Set([ZERO_HP_UNCONSCIOUS_TYPE, "zero-hp-unconscious"]);
 
-export function shouldPCBeUnconsciousAtZeroHP(meta = {}) {
+// Who rolls death saves: a PC, and since 30/11 an ally whose card follows it between scenes («PNG ricorrente», decision
+// S4 of docs/STUDIO_STABILIZZARE_E_GRUPPO_DALLE_SCHEDE.md). Any other creature dies at 0 HP; a recurring enemy too.
+export function rollsDeathSaves(meta = {}) {
   const attitude = String(meta?.attitude || "").trim().toLocaleLowerCase("it");
+  return attitude === "pc" || (attitude === "ally" && meta?.initiativeCard?.[FOLLOWS_CHARACTER_FIELD] === true);
+}
+
+// At 0 HP, unconscious and rolling death saves (the name says PC; it is every creature of rollsDeathSaves).
+export function shouldPCBeUnconsciousAtZeroHP(meta = {}) {
   const hp = Number(meta?.hp);
   const hpMax = Number(meta?.hpMax);
-  return attitude === "pc"
+  return rollsDeathSaves(meta)
     && Number.isFinite(hp)
     && Number.isFinite(hpMax)
     && hpMax > 0

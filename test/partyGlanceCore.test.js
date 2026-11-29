@@ -177,3 +177,26 @@ test("F4: un PNG ricorrente nudo entra nel colpo d'occhio come alleato, con lo s
   const rows = partyGlanceRows([ez], { profileOf, bareCharacters: new Map([["ez", card]]) });
   assert.deepEqual(rows.map((row) => [row.id, row.armorClass, row.passivePerception]), [["ez", 14, 13]]);
 });
+
+test("S5: i personaggi senza token si leggono dall'archivio, solo PG e PNG ricorrenti, e chi è in scena non si ripete", async () => {
+  const { partyGlanceArchiveItems } = await import("../src/partyGlanceCore.js");
+  const actor = (id, name, attitude, card = {}, vitals = { hp: 20, hpMax: 30 }) => ({ kind: "actor", id, name,
+    sections: { card: { value: { keys: [name.toLowerCase()], entry: { profile: card } } }, vitals: { value: vitals }, state: { value: { attitude } } } });
+  const records = [
+    actor("actor_aria", "Aria", "pc", { armorClass: 16, passivePerception: 17 }),
+    actor("actor_ez", "Ezmerelda", "ally", { armorClass: 15, followsCharacter: true }),
+    actor("actor_wolf", "Lupo", "ally", { armorClass: 13 }),
+    actor("actor_brom", "Brom", "pc", { armorClass: 18 }),
+    { kind: "card-key", id: "goblin", name: "Goblin", sections: {} },
+  ];
+  const scene = [token("brom-token", "Brom", { attitude: "pc", actorProfileId: "actor_brom", hp: 44, hpMax: 44, initiativeCard: { armorClass: 18 } })];
+  const virtual = partyGlanceArchiveItems(records, scene);
+  assert.deepEqual(virtual.map((item) => item.id), ["archive:actor_aria", "archive:actor_ez", "archive:actor_wolf"], "Brom is on the board");
+  const rows = partyGlanceRows([...scene, ...virtual], { profileOf });
+  assert.deepEqual(rows.map((row) => [row.name, row.offScene]), [["Aria", true], ["Brom", false], ["Ezmerelda", true]],
+    "the plain ally stays out; a recurring one is in (F4)");
+  const aria = rows.find((row) => row.name === "Aria");
+  assert.equal(aria.armorClass, 16);
+  assert.equal(aria.passivePerception, 17);
+  assert.deepEqual([aria.hp, aria.hpMax], [20, 30]);
+});

@@ -102,7 +102,8 @@ export function deriveClassicCardPresentation(
     : entry?.vitalState || (hpVisible && hpMax > 0 && hpValue <= 0 ? VITAL_STATE.DOWN : VITAL_STATE.ALIVE);
   const knockedOut = vitalState !== VITAL_STATE.ALIVE;
   const dead = vitalState === VITAL_STATE.DEAD;
-  const deathSaves = trackerDeathSaves({ attitude, vitalState, conditions: entry?.conditions, deathSaves: entry?.deathSaves });
+  const deathSaves = trackerDeathSaves({ attitude, vitalState, conditions: entry?.conditions, deathSaves: entry?.deathSaves,
+    rollsDeathSaves: entry?.rollsDeathSaves === true });
   const playerCardHasHP = !isGM && !entry?.__groupCollapsed && hpVisible && hpMax > 0;
   const playerBossVerticalOffset = isBoss && !isGM && !playerCardHasHP
     ? (hasLegendary ? 16 : 7)

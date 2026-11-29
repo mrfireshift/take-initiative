@@ -300,6 +300,7 @@ import {
 } from "./initiativeCardCompact.js";
 import { quickHPBarSegments, quickHPStateOf } from "./quickHpCore.js";
 import { isDeadByCondition, trackerVitalState, trackerVitalStateAtZero } from "./trackerVitalStateCore.js";
+import { rollsDeathSaves } from "./hpConditionRulesCore.js";
 import { compactScrollFadeEdges } from "./compactScrollFadeCore.js";
 import {
   compactTrackerGroupProgress,
@@ -5599,8 +5600,11 @@ function entryFromSceneItem(it, characterBuildBySourceId = null) {
     // Lot L4 of the tracker UI study: alive, down (KO) or dead (skull), from the real HP before the players'
     // projection strips them (D3a); the state at 0 HP and the condition Morto let syncTrackerHPNow draw the right
     // badge between two renders; a PC's death saves for the card.
-    vitalState: trackerVitalState({ attitude: meta.attitude, hp: meta.hp, hpMax: meta.hpMax, conditions: meta.conditions }),
-    vitalStateAtZero: trackerVitalStateAtZero({ attitude: meta.attitude, conditions: meta.conditions }),
+    // Decision S4 of docs/STUDIO_STABILIZZARE_E_GRUPPO_DALLE_SCHEDE.md: a recurring ally rolls death saves as a PC does.
+    rollsDeathSaves: rollsDeathSaves(meta),
+    vitalState: trackerVitalState({ attitude: meta.attitude, hp: meta.hp, hpMax: meta.hpMax, conditions: meta.conditions,
+      deathSaves: rollsDeathSaves(meta) }),
+    vitalStateAtZero: trackerVitalStateAtZero({ attitude: meta.attitude, conditions: meta.conditions, deathSaves: rollsDeathSaves(meta) }),
     deadByCondition: isDeadByCondition(meta.conditions),
     deathSaves: meta.deathSaves ?? null,
     isEpic: !!meta.epic,

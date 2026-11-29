@@ -39,6 +39,7 @@ test("the Azioni tab: Scatto, Disimpegno and Schivata first, then Lotta and Spin
     ["turn-action::help", "actions", "turn-action", "Aiuto"],
     ["turn-action::hide", "actions", "turn-action", "Nascondersi"],
     ["turn-action::ready", "actions", "turn-action", "Preparare"],
+    ["turn-action::stabilize", "actions", "turn-action", "Stabilizzare"],
   ]);
   assert.deepEqual(PC_ATTACK_PICKER_TABS.map((tab) => tab.label), ["Attacchi", "Trucchetti", "Incantesimi", "Capacità", "Azioni"]);
   assert.ok(pcAttackManeuverEntries().every((entry) => entry.tab === "actions"), "Lotta and Spinta moved there (D1)");
@@ -143,3 +144,30 @@ test("the Combat Log says what the action left", () => {
   assert.match(lines("disengage"), /Azione: Disimpegno · niente attacchi di opportunità fino alla fine del turno/);
   assert.match(lines("dodge"), /Azione: Schivata · fino all'inizio del suo prossimo turno/);
 });
+
+test("Stabilizzare (S1–S3): una creatura morente, Medicina CD 10 o il kit; con successo Stabile e tiri azzerati", () => {
+  const dying = { id: "omar", name: "Omar", metadata: { [META]: { attitude: "pc", hp: 0, hpMax: 30,
+    deathSaves: { successes: 1, failures: 2 }, conditions: { instances: [] } } } };
+  const awake = { id: "lia", name: "Lia", metadata: { [META]: { attitude: "pc", hp: 12, hpMax: 30 } } };
+  const goblin = { id: "gob", name: "Goblin", metadata: { [META]: { attitude: "enemy", hp: 0, hpMax: 7 } } };
+  const aria = creature("aria");
+  assert.match(pcTurnActionBlocker({ kind: "stabilize", sourceItem: aria, turnState, mode: "success" }), /creatura morente/);
+  assert.match(pcTurnActionBlocker({ kind: "stabilize", sourceItem: aria, turnState, targetItem: awake, mode: "success" }), /non sta morendo/);
+  assert.match(pcTurnActionBlocker({ kind: "stabilize", sourceItem: aria, turnState, targetItem: goblin, mode: "success" }), /non sta morendo/,
+    "a monster at 0 HP is dead (S3)");
+  assert.match(pcTurnActionBlocker({ kind: "stabilize", sourceItem: aria, turnState, targetItem: dying }), /Scegli l'esito/);
+  assert.equal(pcTurnActionBlocker({ kind: "stabilize", sourceItem: aria, turnState, targetItem: dying, mode: "kit" }), "");
+  const success = plan("stabilize", aria, { targetItem: dying, mode: "success" });
+  assert.deepEqual(success.operations.map((operation) => [operation.type, operation.conditionName, operation.targetIds]),
+    [["condition:add", "Stabile", ["omar"]]]);
+  assert.deepEqual(success.options.metadataPatches[0].fields.deathSaves.mode, "delete");
+  assert.match(success.options.label, /Stabilizzare → Omar \(riuscita\)/);
+  const fail = plan("stabilize", aria, { targetItem: dying, mode: "fail" });
+  assert.deepEqual(fail.operations, [], "a failed check changes nothing but the History");
+  assert.equal(fail.options.metadataPatches, undefined);
+  const recurring = { id: "ez", name: "Ezmerelda", metadata: { [META]: { attitude: "ally", hp: 0, hpMax: 40,
+    initiativeCard: { followsCharacter: true } } } };
+  assert.equal(pcTurnActionBlocker({ kind: "stabilize", sourceItem: aria, turnState, targetItem: recurring, mode: "kit" }), "",
+    "a recurring ally rolls death saves (S4) and can be stabilized");
+});
+

@@ -1,6 +1,6 @@
 import { ID } from "./constants.js";
 import { conditionKey } from "./conditionRulesCore.js";
-import { resolveZeroHPUnconsciousAction, shouldPCBeUnconsciousAtZeroHP } from "./hpConditionRulesCore.js";
+import { resolveZeroHPUnconsciousAction, rollsDeathSaves, shouldPCBeUnconsciousAtZeroHP } from "./hpConditionRulesCore.js";
 import { quickHPStateOf } from "./quickHpCore.js";
 
 // Death saving throws (PHB 2014, p. 197). A PC at 0 HP rolls a d20 at the start of each of its turns:
@@ -127,7 +127,8 @@ export function planDeathSaveHpChange({
   meta = {}, instances = [], hpAfter, hpMax, damage = 0, critical = false, instantDeath = false, deathDetail = "",
   hitsAtZero = undefined,
 } = {}) {
-  const pc = String(meta?.attitude || "").trim().toLocaleLowerCase("it") === "pc";
+  // A PC, or a recurring ally (rollsDeathSaves, decision S4).
+  const pc = rollsDeathSaves(meta);
   if (instantDeath === true && Number(hpAfter) <= 0 && Number(hpMax ?? meta?.hpMax) > 0 && !isDeadByDeathSaves(instances)) {
     return {
       ...(pc ? { deathSaves: { value: { successes: 0, failures: LIMIT } } } : {}),

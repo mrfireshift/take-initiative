@@ -28,3 +28,15 @@ test("Statblock: le righe come le disegna la scheda, intestazione poi sezioni", 
   ]);
   assert.equal(pcAttackStatblockLines(null), null, "not in this browser");
 });
+
+test("Statblock: la riga delle sei caratteristiche diventa una tabella, come nei manuali", async () => {
+  const { statblockAbilityScores } = await import("../src/pcAttackStatblockCore.js");
+  const row = "STR 14 (+2)  DEX 11 (+0)  CON 13 (+1)  INT 1 (−5)  WIS 3 (−4)  CHA 1 (−5)";
+  assert.deepEqual(statblockAbilityScores(row).map((score) => `${score.ability} ${score.score} ${score.modifier}`),
+    ["STR 14 +2", "DEX 11 +0", "CON 13 +1", "INT 1 −5", "WIS 3 −4", "CHA 1 −5"]);
+  assert.equal(statblockAbilityScores("STR 14 (+2)  DEX 11 (+0)"), null, "not the whole row");
+  assert.equal(statblockAbilityScores("Medium construct, unaligned"), null);
+  const lines = pcAttackStatblockLines({ header: [{ label: "", text: row }], sections: [] });
+  assert.equal(lines[0].kind, "abilities");
+  assert.equal(lines[0].scores.length, 6);
+});

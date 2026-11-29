@@ -174,7 +174,8 @@ test("the classic card follows the same state", () => {
 });
 
 test("the tracker builds the state from the real HP, passes the death saves' option, and draws KO or the skull between renders", () => {
-  assert.ok(tracker.includes("vitalState: trackerVitalState({ attitude: meta.attitude, hp: meta.hp, hpMax: meta.hpMax, conditions: meta.conditions }),"));
+  assert.ok(tracker.includes("vitalState: trackerVitalState({ attitude: meta.attitude, hp: meta.hp, hpMax: meta.hpMax, conditions: meta.conditions,"));
+  assert.ok(tracker.includes("rollsDeathSaves: rollsDeathSaves(meta),"), "decision S4: a recurring ally rolls death saves");
   assert.ok(tracker.includes("deathSaves: meta.deathSaves ?? null,"));
   assert.ok(tracker.includes("deathSaves: projectionPolicy.deathSaves,"));
   const compact = tracker.slice(tracker.indexOf("function renderCompactTrack("));
@@ -184,4 +185,19 @@ test("the tracker builds the state from the real HP, passes the death saves' opt
   assert.ok(sync.includes('const dead = deadByCondition || (downByHP && card.dataset.vitalAtZero === "dead");'));
   assert.ok(sync.includes("koBadge = buildVitalStateBadge(vitalKind, {"));
   assert.ok(sync.includes('if (concentrationBadge) concentrationBadge.style.display = knockedOut ? "none" : "";'));
+});
+
+test("S4: un alleato con «PNG ricorrente» va KO e tira contro la morte come un PG; un nemico ricorrente muore", async () => {
+  const { rollsDeathSaves, shouldPCBeUnconsciousAtZeroHP } = await import("../src/hpConditionRulesCore.js");
+  const recurring = { attitude: "ally", hp: 0, hpMax: 30, initiativeCard: { followsCharacter: true } };
+  assert.equal(rollsDeathSaves(recurring), true);
+  assert.equal(shouldPCBeUnconsciousAtZeroHP(recurring), true);
+  assert.equal(rollsDeathSaves({ attitude: "ally", initiativeCard: { followsCharacter: false } }), false);
+  assert.equal(rollsDeathSaves({ attitude: "enemy", initiativeCard: { followsCharacter: true } }), false);
+  assert.equal(shouldPCBeUnconsciousAtZeroHP({ attitude: "ally", hp: 0, hpMax: 30 }), false, "a plain ally dies as before");
+  assert.equal(trackerVitalState({ attitude: "ally", hp: 0, hpMax: 30, conditions: [], deathSaves: true }), VITAL_STATE.DOWN);
+  assert.equal(trackerVitalState({ attitude: "ally", hp: 0, hpMax: 30, conditions: [] }), VITAL_STATE.DEAD);
+  assert.deepEqual(trackerDeathSaves({ attitude: "ally", vitalState: VITAL_STATE.DOWN, conditions: [], deathSaves: { successes: 1, failures: 2 },
+    rollsDeathSaves: true }), { successes: 1, failures: 2 });
+  assert.equal(trackerDeathSaves({ attitude: "ally", vitalState: VITAL_STATE.DOWN, conditions: [], deathSaves: { successes: 1, failures: 0 } }), null);
 });

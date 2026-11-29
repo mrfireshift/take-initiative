@@ -4,11 +4,13 @@ import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { getInitiativeCard, loadInitiativeCard, readInitiativeCardRegistry, rememberedActorAttitudesForItems } from "./initiativeCards.js";
 import { openTrackedPopover } from "./popoverDragHost.js";
+import { actorArchiveEnabled, createActorArchiveStore } from "./actorArchiveStore.js";
 import { mountPartyTabs } from "./partyTabs.js";
 import {
   PARTY_GLANCE_POPOVER_ID,
   PARTY_GLANCE_SORTS,
   PARTY_GLANCE_WIDTH,
+  partyGlanceArchiveItems,
   partyGlanceBareCandidates,
   partyGlanceCardLooksLikeCharacter,
   partyGlanceNotices,
@@ -36,6 +38,7 @@ let sort = readSort();
 let isGM = false;
 let unsubscribeItems = null;
 let heightFrame = 0;
+let archiveStore = null;
 
 const SAVE_NAMES = Object.freeze({ str: "Forza", dex: "Destrezza", con: "Costituzione", int: "Intelligenza", wis: "Saggezza", cha: "Carisma" });
 const PASSIVE_COLUMNS = Object.freeze([
@@ -112,13 +115,21 @@ function render() {
   const list = $("members");
   list.replaceChildren();
   const threshold = partyGlanceThreshold($("threshold").value);
-  $("summary").textContent = rows.length === 1 ? "1 personaggio nella scena" : `${rows.length} personaggi nella scena`;
+  // S5 (30/11): the characters with a token in the scene, then those read from the archive.
+  const inScene = rows.filter((row) => !row.offScene);
+  const offScene = rows.filter((row) => row.offScene);
+  $("summary").textContent = [inScene.length === 1 ? "1 personaggio nella scena" : `${inScene.length} personaggi nella scena`,
+    ...(offScene.length ? [`${offScene.length} fuori scena`] : [])].join(" · ");
   $("sortName").setAttribute("aria-pressed", String(sort === "name"));
   $("sortPerception").setAttribute("aria-pressed", String(sort === "passivePerception"));
   if (!rows.length) list.append(node("div", "empty", "Nessun personaggio (PG) nella scena."));
   let noticing = 0;
   let unknown = 0;
-  for (const row of sortPartyGlanceRows(rows, sort)) {
+  const ordered = [...sortPartyGlanceRows(inScene, sort), ...sortPartyGlanceRows(offScene, sort)];
+  for (const row of ordered) {
+    if (offScene.length && (row === ordered[0] || row === ordered[inScene.length])) {
+      list.append(node("div", "group-heading", row.offScene ? "Fuori scena" : "In scena"));
+    }
     const notices = partyGlanceNotices(row, threshold);
     if (notices === true) noticing += 1;
     if (threshold !== null && notices === null) unknown += 1;
@@ -127,9 +138,11 @@ function render() {
     const values = node("div", "values");
     const identity = node("button", "identity");
     identity.type = "button";
-    identity.title = `Apri la scheda di ${row.name}`;
+    identity.title = row.offScene ? `${row.name}: fuori scena, letto dall'archivio degli attori` : `Apri la scheda di ${row.name}`;
     identity.append(portrait(row), node("span", "name", row.name));
-    identity.addEventListener("click", () => openSheet(row));
+    // A character out of the scene has no token whose sheet could open.
+    if (row.offScene) identity.disabled = true;
+    else identity.addEventListener("click", () => openSheet(row));
     // First the boxed combat values, then the passive checks (29/11: two groups, full words in the header).
     const passives = node("div", "group passives");
     for (const [field, label, extra] of PASSIVE_COLUMNS) {
@@ -209,13 +222,30 @@ async function bareCharacters(items) {
   return found;
 }
 
+// S5: the room's actors in the archive (only with the archive on), read only.
+async function archiveRecords() {
+  if (!actorArchiveEnabled()) return [];
+  let roomId = "";
+  try { roomId = String(OBR.room.id || ""); } catch {}
+  if (!roomId) return [];
+  archiveStore ||= createActorArchiveStore();
+  return archiveStore.list(roomId);
+}
+
 async function load() {
   const items = await OBR.scene.items.getItems();
-  const bare = await bareCharacters(items).catch((error) => {
-    console.warn("[party-glance] personaggi fuori dal tracker:", error?.message || error);
-    return new Map();
-  });
-  rows = partyGlanceRows(items, { profileOf: getInitiativeCard, bareCharacters: bare });
+  const [bare, records] = await Promise.all([
+    bareCharacters(items).catch((error) => {
+      console.warn("[party-glance] personaggi fuori dal tracker:", error?.message || error);
+      return new Map();
+    }),
+    archiveRecords().catch((error) => {
+      console.warn("[party-glance] archivio degli attori:", error?.message || error);
+      return [];
+    }),
+  ]);
+  const virtual = partyGlanceArchiveItems(records, items);
+  rows = partyGlanceRows([...items, ...virtual], { profileOf: getInitiativeCard, bareCharacters: bare });
   render();
 }
 

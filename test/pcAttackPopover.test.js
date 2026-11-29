@@ -1716,7 +1716,7 @@ test("the ⚡ quick actions stay out of the console: a card of quick actions onl
   // Only what every creature can do: the Azioni tab (Scatto, Disimpegno, Schivata, Aiuto, Nascondersi, Preparare, Lotta,
   // Spinta), no Capacità tab, no quick action. It opens on Scatto.
   assert.deepEqual(pickerOptions(f), ["turn-action::dash", "turn-action::disengage", "turn-action::dodge", "turn-action::help", "turn-action::hide",
-    "turn-action::ready", "maneuver::grapple", "maneuver::shove"]);
+    "turn-action::ready", "turn-action::stabilize", "maneuver::grapple", "maneuver::shove"]);
   assert.equal(f.$("pc-attack-picker-tabs").hidden, true);
   assert.equal(f.$("pc-attack-launch-button").textContent, "Registra");
 });

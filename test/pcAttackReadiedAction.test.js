@@ -26,8 +26,9 @@ const turnState = { round: 2, order: ["aria", "ghoul"], current: 0 };
 const readied = (name = READIED_ACTION_CONDITION) => ({ conditions: { instances: [{ id: "r1", condition: name, sourceId: "aria", active: true }] } });
 
 test("Preparare: in the Azioni tab after Nascondersi, on the creature's own turn, once", () => {
-  assert.deepEqual(pcAttackTurnActionEntries().map((entry) => entry.key).slice(-1), ["turn-action::ready"]);
-  assert.equal(pcAttackTurnActionEntries().at(-1).label, "Preparare");
+  // Stabilizzare (30/11) comes after it.
+  assert.deepEqual(pcAttackTurnActionEntries().map((entry) => entry.key).slice(-2), ["turn-action::ready", "turn-action::stabilize"]);
+  assert.equal(pcAttackTurnActionEntries().at(-2).label, "Preparare");
   assert.match(PC_TURN_ACTION_NOTES.ready, /Innesca con un attacco/);
   assert.equal(pcTurnActionBlocker({ kind: "ready", sourceItem: creature("aria"), turnState }), "");
   assert.match(pcTurnActionBlocker({ kind: "ready", sourceItem: creature("aria"), turnState: { ...turnState, current: 1 } }), /Solo nel turno della creatura/);

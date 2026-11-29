@@ -52,6 +52,7 @@ import { pcAttackPickerDefault, pcAttackPickerEntries, pcAttackPickerEntryFor, p
 import { spellGrantedActionsForItem } from "./spellGrantedActionsCore.js";
 import { PC_MANEUVER_CONTEST, PC_MANEUVER_NOTES, PC_MANEUVER_OUTCOMES, PC_MANEUVER_OUTCOME_LABELS, PC_SHOVE_EFFECTS, PC_SHOVE_EFFECT_LABELS,
   pcAttackManeuverEntries, pcGrappleHolds, pcGrapplePinOffered, PC_GRAPPLE_PIN_NOTE, pcGrapplesOn, pcManeuverBlocker, pcManeuverLabel } from "./pcAttackManeuverCore.js";
+import { PC_STABILIZE_OUTCOMES, PC_STABILIZE_OUTCOME_LABELS } from "./pcAttackTurnActionCore.js";
 import { PC_HELP_MODES, PC_HELP_MODE_LABELS, PC_READY_SPELL_NOTE, PC_TURN_ACTION_NOTES, pcAttackTargetNotes, pcAttackTurnActionEntries,
   pcTurnActionBlocker, pcTurnActionLabel, pcTurnActionTurnBlocker, pcDwarvenFortitudeOffered, pcDwarvenFortitudePlan } from "./pcAttackTurnActionCore.js";
 import { isEpicActionId, isLairId, splitParagonId } from "./initiativeSelectionProjectionCore.js";
@@ -319,6 +320,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const helpTargetRow=$("pc-attack-help-target-row"),helpCaption=$("pc-attack-help-caption"),hideRow=$("pc-attack-hide-row"),hideStealth=$("pc-attack-hide-stealth");
   // Dwarven Fortitude (lot F8-3 of docs/STUDIO_TALENTI.md): its roll with the Dodge.
   const fortitudeRow=$("pc-attack-fortitude-row"),fortitudeInput=$("pc-attack-fortitude");
+  const stabilizeRow=$("pc-attack-stabilize-row"),stabilizeOutcomes=$("pc-attack-stabilize-outcomes");
   // Ready (Preparare, lots T3 and T6b): an action (the pill), or a spell of the book, prepared in the spell panel.
   const readyModeRow=$("pc-attack-ready-mode-row"),readyModes=$("pc-attack-ready-modes"),readySpellRow=$("pc-attack-ready-spell-row"),readySpell=$("pc-attack-ready-spell");
   const readySlotRow=$("pc-attack-ready-slot-row"),readySlot=$("pc-attack-ready-slot");
@@ -2157,6 +2159,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const rerenderTurnAction=()=>{const entry=currentEntry();if(launching() && entry?.mode==="turn-action")renderTurnAction(entry);};
   helpModes?.replaceChildren(...PC_HELP_MODES.map(mode=>choiceButton(PC_HELP_MODE_LABELS[mode],false,
     ()=>{turnActionDraft={...turnActionDraft,mode,modePicked:true};rerenderTurnAction();},{helpMode:mode})));
+  // Stabilizzare: the outcome goes in the draft's mode, as Help's.
+  stabilizeOutcomes?.replaceChildren(...PC_STABILIZE_OUTCOMES.map(outcome=>choiceButton(PC_STABILIZE_OUTCOME_LABELS[outcome],false,
+    ()=>{turnActionDraft={...turnActionDraft,mode:outcome,modePicked:true};rerenderTurnAction();},{stabilizeOutcome:outcome})));
   hideStealth?.addEventListener("input",()=>{turnActionDraft.stealth=String(hideStealth.value ?? "").trim();rerenderTurnAction();});
   fortitudeInput?.addEventListener("input",()=>{turnActionDraft.fortitude=String(fortitudeInput.value ?? "").trim();rerenderTurnAction();});
   // Ready (lot T6b, decision P1): an action, the pill of T3; or a spell of the book, held here in one click (after lot T6e):
@@ -2194,7 +2199,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   function turnActionRequest(entry) {
     const kind=entry.turnAction;
-    return {kind,...(kind==="help"?{targetId:turnActionDraft.targetId,mode:turnActionDraft.mode}:{}),
+    return {kind,...(kind==="help" || kind==="stabilize"?{targetId:turnActionDraft.targetId,mode:turnActionDraft.mode}:{}),
       ...(kind==="hide" && turnActionDraft.stealth!==""?{stealth:Number(turnActionDraft.stealth)}:{}),
       ...(kind==="dodge" && turnActionDraft.fortitude!==""?{fortitude:turnActionDraft.fortitude}:{})};
   }
@@ -2211,16 +2216,18 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function renderTurnAction(entry) {
     const kind=entry.turnAction;
     if(turnActionDraft.kind!==kind){turnActionDraft=emptyTurnActionDraft(kind);if(hideStealth)hideStealth.value="";if(fortitudeInput)fortitudeInput.value="";}
-    if(kind==="help") {
+    if(kind==="help" || kind==="stabilize") {
       if(turnActionDraft.targetId && !targetById(turnActionDraft.targetId)) turnActionDraft={...turnActionDraft,targetId:"",picked:false};
       if(!turnActionDraft.picked) turnActionDraft.targetId=selection.status==="single" && targetById(selection.target?.id)?selection.target.id:"";
+    }
+    if(kind==="help") {
       // Its own side's creature: a check; the other side's: an attack. A neutral one, or a neutral helper: the GM says.
       if(!turnActionDraft.modePicked) {
         const actorSide=sideOfItem(presentation?.item),targetSide=sideOfItem(targetById(turnActionDraft.targetId));
         turnActionDraft.mode=!turnActionDraft.targetId || actorSide==="neutral" || targetSide==="neutral"?"":targetSide===actorSide?"check":"attack";
       }
     }
-    const target=kind==="help"?targetById(turnActionDraft.targetId):null;
+    const target=kind==="help" || kind==="stabilize"?targetById(turnActionDraft.targetId):null;
     $("pc-attack-title").textContent=actorName();
     $("pc-attack-subtitle").textContent=pickerNamesEntry?"":`${plainLabel(entry.label)} · Azione`;
     const request=turnActionRequest(entry);
@@ -2245,16 +2252,19 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         return `Schivata fino all'inizio del suo prossimo turno.${cure?.change?` Tempra Nanica: ${cure.roll} ${cure.con<0?"−":"+"} ${Math.abs(cure.con)} = ${cure.amount} PF, ${cure.change.hp} → ${cure.change.afterHP}.`:""}`;})(),
       help:turnActionDraft.mode==="attack"?`${targetName}: il primo attacco di un alleato contro di lui ha vantaggio.`:`${targetName}: vantaggio alla prossima prova del compito.`,
       hide:request.stealth!==undefined?`Nascosto, Furtività ${request.stealth}.`:"Nascosto, senza il totale di Furtività.",
+      stabilize:turnActionDraft.mode==="fail"?`${targetName}: la prova di Medicina è fallita, continua a tirare contro la morte.`
+        :`${targetName}: stabile, smette di tirare contro la morte.`,
       ready:readyChosen?`${readyChosen.label} (${readyCost}): si tiene con la concentrazione fino all'inizio del suo prossimo turno e si rilascia con la reazione.`
         :"Azione preparata fino all'inizio del suo prossimo turno."}[kind] || "";
     total.title=total.textContent;
     // Help's creature and mode, Hide's Stealth, Ready's mode and spell: above the card, their state from the draft.
     const fortitudeOffered=kind==="dodge" && pcDwarvenFortitudeOffered(presentation?.item);
-    if(turnActionBox) turnActionBox.hidden=!["help","hide","ready"].includes(kind) && !fortitudeOffered;
+    if(turnActionBox) turnActionBox.hidden=!["help","hide","ready","stabilize"].includes(kind) && !fortitudeOffered;
     if(fortitudeRow) fortitudeRow.hidden=!fortitudeOffered;
     if(fortitudeInput) fortitudeInput.disabled=busy || invalidated || launchBusy;
     if(helpModeRow) helpModeRow.hidden=kind!=="help";
-    if(helpTargetRow) helpTargetRow.hidden=kind!=="help";
+    if(helpTargetRow) helpTargetRow.hidden=kind!=="help" && kind!=="stabilize";
+    if(stabilizeRow) stabilizeRow.hidden=kind!=="stabilize";
     if(hideRow) hideRow.hidden=kind!=="hide";
     if(readyModeRow) readyModeRow.hidden=kind!=="ready";
     if(readySpellRow) readySpellRow.hidden=!readySpellMode;
@@ -2290,6 +2300,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         button.setAttribute("aria-pressed",String(button.dataset.helpMode===turnActionDraft.mode));button.disabled=busy || invalidated;
       }
       if(helpCaption) helpCaption.textContent=turnActionDraft.mode==="attack"?"Nemico":turnActionDraft.mode==="check"?"Alleato":"Creatura";
+      renderTargetMenu(helpControl,helpButton,helpMenu,turnActionDraft.targetId,busy || invalidated,
+        id=>{turnActionDraft={...turnActionDraft,targetId:id,picked:!!id};rerenderTurnAction();});
+    }
+    if(kind==="stabilize") {
+      for(const button of stabilizeOutcomes?.querySelectorAll("button") || []) {
+        button.setAttribute("aria-pressed",String(button.dataset.stabilizeOutcome===turnActionDraft.mode));button.disabled=busy || invalidated;
+      }
+      if(helpCaption) helpCaption.textContent="Creatura";
       renderTargetMenu(helpControl,helpButton,helpMenu,turnActionDraft.targetId,busy || invalidated,
         id=>{turnActionDraft={...turnActionDraft,targetId:id,picked:!!id};rerenderTurnAction();});
     }
@@ -2760,6 +2778,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       ?[node("p","Il testo non è in questo browser: reimporta il mostro (o aggiungi il suo libro all'archivio).","statblock-text-missing")]
       :lines.map(line=>{
         if(line.kind==="title") return node("h4",line.text,"statblock-text-title");
+        // The six abilities in a table, as in the books (30/11): the names over the score and modifier.
+        if(line.kind==="abilities") {
+          const table=node("table","","statblock-abilities");
+          const head=node("tr"),body=node("tr");
+          for(const row of line.scores){head.append(node("th",row.ability));body.append(node("td",`${row.score} (${row.modifier})`));}
+          table.append(head,body);
+          return table;
+        }
         const paragraph=node("p","",line.kind==="entry"?"statblock-text-entry":"statblock-text-line");
         if(line.label) paragraph.append(node("b",line.kind==="entry"?`${line.label}. `:`${line.label} `));
         paragraph.append(documentRef.createTextNode(line.text));

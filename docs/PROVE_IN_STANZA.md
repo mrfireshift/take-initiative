@@ -35,7 +35,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | A16. Stabilizzare e riportare in vita (CAP-STABILIZE) | 4 |
 | A17. Tre incantesimi singoli e il terreno (CAP-DURATION, CAP-MODE, CAP-REPEAT-HEAL, CAP-TERRAIN) | 7 |
 | A18. PF massimi (CAP-MAXHP) | 12 |
-| **B. Console attacchi, mostri e capacità** | **374** |
+| **B. Console attacchi, mostri e capacità** | **378** |
 | B1. Pannello attacchi, lotti 1–5 | 27 |
 | B2. Pannello attacchi dopo la prova dell'utente | 15 |
 | B3. Console Boss (lotto 7) | 9 |
@@ -104,7 +104,8 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B75. Animazioni solo sulle creature raggiunte | 2 |
 | B76. CA e tiri salvezza del bersaglio nella console | 4 |
 | B77. Scheda «Statblock» nella console attacchi | 3 |
-| **C. Tracker e UX** | **61** |
+| B78. «Stabilizzare» e TS contro la morte dei PNG ricorrenti | 4 |
+| **C. Tracker e UX** | **62** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
 | C3. Riposo del gruppo (U6′) | 3 |
@@ -116,7 +117,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C9. Animazioni | 8 |
 | C10. Compilazione lasciata con un clic fuori | 3 |
 | C11. Modalità di movimento sulla riga del nome | 3 |
-| C12. «Il gruppo» e i valori chiave dei PG | 7 |
+| C12. «Il gruppo» e i valori chiave dei PG | 8 |
 | C13. Personaggi caricati fuori dall'iniziativa | 6 |
 | **D. Avvisi, registro e gioco online** | **75** |
 | D1. Avvisi di reazione | 13 |
@@ -138,7 +139,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **828** |
+| **Totale** | **833** |
 
 ## A. Incantesimi
 
@@ -1352,8 +1353,17 @@ Fonte: richiesta dell'utente del 29/11 («devono essere sempre chiari i valori p
 Fonte: richiesta dell'utente del 30/11 («anche nella console attacchi serva una quick reference per lo statblock del mostro»), sezione «Console attacchi» di `docs/STUDIO_INFO_RAPIDE_PG.md`, test in `test/pcAttackStatblockCore.test.js`. Le voci sono nuove.
 
 - [ ] **Chi ce l'ha:** apri la console di un mostro importato (da 5eTools o da un testo incollato): accanto ad Attacchi, Capacità e Azioni c'è «Statblock». Un PG, o un mostro scritto a mano senza statblock, non ce l'ha.
-- [ ] **Uguale alla scheda:** la scheda mostra lo stesso testo di «Statblock originale» in fondo alla scheda del mostro: le righe d'intestazione (Armor Class, Hit Points, Speed, le caratteristiche, Senses…), poi tratti, Actions, Reactions e Legendary Actions. Se il testo non è in questo browser lo dice, come la scheda.
+- [ ] **Uguale alla scheda:** la scheda mostra lo stesso testo di «Statblock originale» in fondo alla scheda del mostro: le righe d'intestazione (Armor Class, Hit Points, Speed, Senses…), con le sei caratteristiche in una tabella STR DEX CON INT WIS CHA come nei manuali, poi tratti, Actions, Reactions e Legendary Actions. La tabella c'è anche in «Statblock originale» della scheda. Se il testo non è in questo browser lo dice, come la scheda.
 - [ ] **Le altre schede:** con «Statblock» aperta non si vedono il modulo dell'attacco, «Registra» e la casella della reazione; tornando ad Attacchi o Azioni la console è com'era.
+
+### B78. «Stabilizzare» e TS contro la morte dei PNG ricorrenti
+
+Fonte: richiesta dell'utente del 30/11, decisioni S1–S4 di `docs/STUDIO_STABILIZZARE_E_GRUPPO_DALLE_SCHEDE.md`, test in `test/pcAttackTurnActions.test.js` e `test/trackerVitalState.test.js`. Le voci sono nuove.
+
+- [ ] **L'azione:** nel turno di un PG, nella console scheda Azioni, dopo Preparare c'è «Stabilizzare». Scegli la creatura (un PG a 0 PF che tira contro la morte) e l'esito: Riuscita (Medicina CD 10), Fallita o Kit da guaritore. Con Riuscita o Kit la creatura prende «Stabile», i suoi tiri contro la morte si azzerano e all'inizio del suo turno non arriva più l'avviso del tiro. «Annulla» rimette tutto com'era.
+- [ ] **Chi no:** una creatura con PF, una già stabile o morta, o un mostro a 0 PF non si possono stabilizzare: la riga in basso dice perché. Con Fallita resta solo la voce della Cronologia.
+- [ ] **PNG ricorrente:** un alleato con «PNG ricorrente» acceso, a 0 PF, va KO come un PG (badge KO, pallini dei tiri), prende «Privo di sensi», riceve l'avviso del TS contro la morte nel suo turno, e un danno a 0 PF conta come fallimento. Si può stabilizzare. In vista compatta e in vista espansa.
+- [ ] **Chi muore ancora:** un alleato senza «PNG ricorrente», un nemico (anche ricorrente) e un mostro a 0 PF sono morti come prima (teschio).
 
 ## C. Tracker e UX
 
@@ -1502,6 +1512,7 @@ Fonte: richiesta dell'utente del 29/11 (non chiedere più le percezioni passive)
 - [ ] **I valori:** sulla prima riga, subito dopo il nome, un riquadro «Combattimento» con CA, CD e Velocità in grande; a destra, senza riquadro e in azzurro, «Prove passive» con Percezione, Intuizione e Indagare. Sulla seconda riga i Tiri salvezza (competenze in grassetto), i PF, la concentrazione e l'Indebolimento. Un valore cambiato nella scheda si vede subito. Una PP non scritta mostra «—» e la stima nel tooltip. Un clic sul nome apre la scheda.
 - [ ] **Chi se ne accorge?:** scrivi 15: le righe con PP almeno 15 diventano verdi con ✓, le altre più tenui; la riga in alto dice quanti se ne accorgono. L'ordine per PP mette in cima la più alta e resta alla riapertura.
 - [ ] **Scheda e card:** nella scheda di un PG si scrivono Intuizione e Indagare passive, che compaiono nella vista solo se scritte. Nella finestra del GM il tooltip dell'icona della scheda sulla card di un PG dice «CA · Percezione passiva · CD», in vista compatta e in vista estesa.
+- [ ] **Fuori scena:** con l'archivio degli attori acceso, togli dal tabellone il token di un PG già salvato. In «Colpo d'occhio» le righe si dividono in «In scena» e «Fuori scena»: il PG è sotto «Fuori scena», con CA, prove passive e PF dell'archivio, e il suo nome non apre la scheda. «Riposo» elenca solo chi ha un token (S6). Un alleato senza «PNG ricorrente» non compare.
 - [ ] **Schermo dei giocatori:** la finestra dei giocatori non ha il pulsante né la voce del menu, e il tooltip dell'icona della scheda dice solo «Apri scheda personaggio».
 
 ### C13. Personaggi caricati fuori dall'iniziativa

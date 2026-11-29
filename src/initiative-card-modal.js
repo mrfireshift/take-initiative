@@ -21,6 +21,7 @@ import {
   getQuickActionSpellOptions,
 } from "./spells-srd.js";
 import { getSpellsFromItem } from "./spells.js";
+import { statblockAbilityScores } from "./pcAttackStatblockCore.js";
 import { DAMAGE_TYPES, DAMAGE_DEFENSES_FIELD, sanitizeDamageDefenses, damageDefenseFor, damageDefenseTag, hasDamageDefenses, markNonmagicalDefenses, profileDamageDefenses } from "./damageDefensesCore.js";
 import {
   SPECIES, SPECIES_FIELD, SUPERNATURAL_GIFTS, SUPERNATURAL_GIFT_FIELD, getSpecies, sanitizeSpecies, sanitizeSupernaturalGift,
@@ -5066,6 +5067,24 @@ async function renderStatblockText() {
     body.replaceChildren(missing);
   } else {
     const nodes = view.header.map((row) => {
+      // The six abilities in a table, as in the books (30/11).
+      const scores = !row.label ? statblockAbilityScores(row.text) : null;
+      if (scores) {
+        const table = document.createElement("table");
+        table.className = "statblock-abilities";
+        const head = document.createElement("tr");
+        const body = document.createElement("tr");
+        for (const score of scores) {
+          const th = document.createElement("th");
+          th.textContent = score.ability;
+          const td = document.createElement("td");
+          td.textContent = `${score.score} (${score.modifier})`;
+          head.appendChild(th);
+          body.appendChild(td);
+        }
+        table.append(head, body);
+        return table;
+      }
       const line = document.createElement("p");
       line.className = "statblock-text-line";
       if (row.label) {
