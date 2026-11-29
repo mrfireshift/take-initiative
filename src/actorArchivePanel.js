@@ -8,7 +8,9 @@ import {
   actorArchiveEnabled,
   createActorArchiveStore,
   notifyActorArchiveDirty,
+  openActorArchiveChannel,
 } from "./actorArchiveStore.js";
+import { actorSceneSaveText } from "./actorSceneSaveCore.js";
 import { ACTOR_ARCHIVE_KIND_ACTOR, withLocalActorArchiveSection } from "./actorArchiveCore.js";
 import {
   actorArchiveContentCounts,
@@ -182,6 +184,7 @@ export function mountActorArchivePanel(root, {
   getRoomId = () => "",
   createStore = createActorArchiveStore,
   notifyDirty = notifyActorArchiveDirty,
+  openChannel = openActorArchiveChannel,
   getSceneItems = async () => [],
   // Lot R2: «Riunisci» ({ fromId, intoId } → { tokens }); null: the list stays read-only.
   mergeIdentities = null,
@@ -199,6 +202,8 @@ export function mountActorArchivePanel(root, {
   // Lot V0 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md: the open scene's characters take again their card, hit points and
   // play state from the registry and the archive, by the road an import takes (no file); the remedy without a reload.
   const realignButton = root?.querySelector('[data-action="actor-archive-realign"]');
+  // «Salva gli attori della scena» (docs/STUDIO_SALVA_ATTORI_SCENA.md, SA3): the background saves, the line says how it went.
+  const saveSceneButton = root?.querySelector('[data-action="actor-archive-save-scene"]');
   const realignStatusNode = root?.querySelector("[data-actor-archive-realign-status]");
   if (!enabledInput || !urlInput || !keyInput || !saveButton || !statusNode) return { dispose() {} };
   const fileControls = !!(exportButton && importButton && fileInput && fileStatusNode);
@@ -227,6 +232,7 @@ export function mountActorArchivePanel(root, {
     exportButton.disabled = fileBusy || !enabled || !room;
     importButton.disabled = fileBusy || !enabled || !room;
     if (realignButton) realignButton.disabled = !enabled || !room;
+    if (saveSceneButton) saveSceneButton.disabled = !enabled || !room || saveSceneBusy;
     if (realignStatusNode && !enabled) sayOn(realignStatusNode, "Accendi l'archivio per riallineare la scena.");
     else if (realignStatusNode && realignStatusNode.textContent === "Accendi l'archivio per riallineare la scena.") sayOn(realignStatusNode, "");
     if (fileMessage && fileMessage.room !== room) fileMessage = null;
@@ -420,6 +426,37 @@ export function mountActorArchivePanel(root, {
     }
   };
 
+  let saveSceneBusy = false;
+  let saveSceneTimer = null;
+  const saveSceneChannel = saveSceneButton ? openChannel() : null;
+  const onSaveSceneDone = (event) => {
+    if (event?.data?.type !== "save-scene-done" || !saveSceneBusy) return;
+    saveSceneBusy = false;
+    if (saveSceneTimer !== null) host.clearTimeout?.(saveSceneTimer);
+    saveSceneTimer = null;
+    const result = event.data.result || {};
+    if (realignStatusNode) {
+      sayOn(realignStatusNode, result.ok === false ? `Salvataggio non riuscito: ${result.error || "errore"}.` : actorSceneSaveText(result),
+        result.ok === false ? "error" : "ok");
+    }
+    void renderFileLine();
+  };
+  saveSceneChannel?.addEventListener?.("message", onSaveSceneDone);
+  const onSaveScene = () => {
+    if (saveSceneBusy || !roomId() || !actorArchiveEnabled()) return;
+    saveSceneBusy = true;
+    if (saveSceneButton) saveSceneButton.disabled = true;
+    if (realignStatusNode) sayOn(realignStatusNode, "Salvo i personaggi della scena aperta…");
+    notifyDirty("save-scene");
+    // No answer (the background of an older version, or closed): the button comes back.
+    saveSceneTimer = host.setTimeout?.(() => {
+      if (!saveSceneBusy) return;
+      saveSceneBusy = false;
+      if (realignStatusNode) sayOn(realignStatusNode, "Nessuna risposta dallo sfondo: ricarica la stanza (F5) e riprova.", "error");
+      void renderFileLine();
+    }, 20000) ?? null;
+  };
+
   const onRealign = () => {
     if (!roomId() || !actorArchiveEnabled()) return;
     notifyDirty("imported");
@@ -496,6 +533,7 @@ export function mountActorArchivePanel(root, {
     fileInput.addEventListener("change", onFileChosen);
   }
   realignButton?.addEventListener("click", onRealign);
+  saveSceneButton?.addEventListener("click", onSaveScene);
   host.addEventListener?.("storage", onStorage);
   render();
 
@@ -511,6 +549,9 @@ export function mountActorArchivePanel(root, {
         fileInput.removeEventListener("change", onFileChosen);
       }
       realignButton?.removeEventListener("click", onRealign);
+      saveSceneButton?.removeEventListener("click", onSaveScene);
+      saveSceneChannel?.removeEventListener?.("message", onSaveSceneDone);
+      saveSceneChannel?.close?.();
       host.removeEventListener?.("storage", onStorage);
     },
   };

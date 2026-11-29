@@ -1328,6 +1328,53 @@ export async function migrateInitiativeCardActorIdentities(
   };
 }
 
+// «Salva gli attori della scena» (docs/STUDIO_SALVA_ATTORI_SCENA.md), lot SA2: the cards the plan chose (missing from
+// the registry, or older than the token's) go to the registry with the token's own date, never now, and the tokens are
+// not written. Even with no card to write, the registry's write brings to the archive the Room's entries it lacks.
+// writes: [{ itemId, keys, updatedAt }] (actorSceneSavePlan). Returns how many cards it wrote.
+export async function saveSceneCardsToRegistry(writes = []) {
+  const list = (Array.isArray(writes) ? writes : []).filter((write) => write?.itemId && Array.isArray(write.keys) && write.keys.length);
+  const items = list.length ? await OBR.scene.items.getItems(list.map((write) => write.itemId)) : [];
+  const itemsById = new Map(items.map((item) => [item.id, item]));
+  let written = 0;
+  await updateRoomCards((next) => {
+    for (const write of list) {
+      const item = itemsById.get(write.itemId);
+      const raw = item?.metadata?.[META_KEY]?.[INITIATIVE_CARD_FIELD];
+      if (!item || !raw || typeof raw !== "object") continue;
+      const actorProfileId = actorProfileIdFromItem(item) || actorProfileIdFromProfile(raw);
+      const profile = profileForStorage(
+        item.name,
+        { ...raw, ...(actorProfileId ? { [ACTOR_PROFILE_ID_FIELD]: actorProfileId } : {}) },
+        item.metadata?.[META_KEY]?.conditions
+      );
+      const storedProfile = {
+        ...mergeStoredCardProfile(raw, profile),
+        quickActions: storageQuickActions(profile, raw),
+        ...(actorProfileId ? { [ACTOR_PROFILE_ID_FIELD]: actorProfileId } : {}),
+      };
+      for (const key of write.keys) {
+        const previousEntry = next[key] && typeof next[key] === "object" ? next[key] : {};
+        // A newer entry under this key (written meanwhile) stays.
+        if (Math.max(0, Number(previousEntry.updatedAt) || 0) >= write.updatedAt
+          && actorProfileIdFromRegistryEntry(previousEntry) === actorProfileId) continue;
+        const entry = {
+          ...previousEntry,
+          ...(actorProfileId ? { [ACTOR_PROFILE_ID_FIELD]: actorProfileId } : {}),
+          name: String(item.name || ""),
+          profile: storedProfile,
+          updatedAt: write.updatedAt,
+        };
+        delete entry.deleted;
+        next[key] = entry;
+      }
+      written += 1;
+    }
+    return next;
+  });
+  return written;
+}
+
 export async function syncInitiativeCardRegistryFromItems(itemIds) {
   const ids = Array.from(new Set((itemIds || []).filter(Boolean)));
   if (!ids.length) return;

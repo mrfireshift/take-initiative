@@ -61,7 +61,8 @@ import { mountCombatLogEventSink } from "./combatLog.js";
 import { mountHistoryOwner } from "./historyOwner.js";
 import { undoHistoryThrough } from "./history.js";
 import { readLegacyHPMemoryForItem } from "./hpMemory.js";
-import { migrateInitiativeCardActorIdentities, realignStaleInitiativeCards } from "./initiativeCards.js";
+import { migrateInitiativeCardActorIdentities, readInitiativeCardRegistry, realignStaleInitiativeCards, saveSceneCardsToRegistry } from "./initiativeCards.js";
+import { actorSceneSavePlan } from "./actorSceneSaveCore.js";
 import {
   actorVitalsRecordFor,
   isValidActorVitalsRecord,
@@ -623,6 +624,39 @@ OBR.onReady(async () => {
         onStatePulled: (actorProfileIds) => actorVitalsStore.realignActors(actorProfileIds),
         // Lot A6 bis (decision H1): a file imported from the Options relinks the open scene at once.
         onImported: () => relinkActorTokens({ realignAll: true }),
+        // «Salva gli attori della scena» (docs/STUDIO_SALVA_ATTORI_SCENA.md, SA2): relink (no new identity), then the
+        // cards missing or older in the registry, hit points and play state as seeds for the characters without them, and
+        // the registry's hit points the archive lacks. Never over a newer value; the tokens are not written.
+        onSaveScene: async () => {
+          const sceneEpoch = currentSceneEpoch();
+          if (!actorArchiveEnabled() || !await OBR.scene.isReady()) throw new Error("Apri una scena con l'archivio acceso.");
+          await relinkActorTokens();
+          if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("La scena è cambiata: riprova.");
+          const roomId = String(OBR.room.id || "");
+          mergeArchiveStore ||= createActorArchiveStore();
+          const [items, { registry: cardRegistry }, vitalsRegistry, archiveRecords] = await Promise.all([
+            OBR.scene.items.getItems(),
+            readInitiativeCardRegistry(),
+            actorVitalsStore.read(),
+            mergeArchiveStore.list(roomId),
+          ]);
+          const plan = actorSceneSavePlan({ items, cardRegistry, vitalsRegistry, archiveRecords });
+          const cards = await saveSceneCardsToRegistry(plan.cardWrites);
+          for (const seed of plan.hpSeeds) {
+            await saveActorCanonicalHP(seed.actorProfileId, seed.hp, seed.hpMax, { sceneEpoch, force: true, seed: true });
+          }
+          for (const entry of plan.vitalsToArchive) {
+            await mergeArchiveStore.writeSection(roomId, "actor", entry.actorProfileId, "vitals", entry.record);
+          }
+          for (const seed of plan.stateSeeds) {
+            await mergeArchiveStore.writeSection(roomId, "actor", seed.actorProfileId, "state", seed.state);
+          }
+          console.info("[actor-archive] attori della scena salvati", { personaggi: plan.characters.length, schede: cards,
+            semiPF: plan.hpSeeds.length, semiStato: plan.stateSeeds.length, pfNellArchivio: plan.vitalsToArchive.length,
+            senzaScheda: plan.noCard, conPiuSchede: plan.ambiguous });
+          return { characters: plan.characters.length, cards, hpSeeds: plan.hpSeeds.length, stateSeeds: plan.stateSeeds.length,
+            vitalsToArchive: plan.vitalsToArchive.length, noCard: plan.noCard, ambiguous: plan.ambiguous };
+        },
         subscribeSceneReady: (listener) => subscribeSceneEpoch(({ phase }) => { if (phase === "ready") listener(); }),
       });
       window.addEventListener("pagehide", () => actorArchiveSync.stop(), { once: true });

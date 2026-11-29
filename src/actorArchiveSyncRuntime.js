@@ -76,6 +76,8 @@ export function mountActorArchiveSync({
   onVitalsPulled = null,
   onStatePulled = null,
   onImported = null,
+  // «Salva gli attori della scena» (docs/STUDIO_SALVA_ATTORI_SCENA.md, SA2): the save, whose result goes back to the panel.
+  onSaveScene = null,
   subscribeSceneReady = null,
   host = globalThis,
   setTimer = (callback, delay) => setTimeout(callback, delay),
@@ -165,6 +167,15 @@ export function mountActorArchiveSync({
       // Lot A6 bis (decision H1): after an import the open scene's tokens are relinked at once.
       if (type === "imported" && typeof onImported === "function" && !stopped) {
         Promise.resolve().then(onImported).catch((error) => console.warn("[actor-archive] relink after import:", error?.message || error));
+      }
+      // Lot SA2: the open scene's characters to the archive, then at once to the server; the result to the panel.
+      if (type === "save-scene" && typeof onSaveScene === "function" && !stopped) {
+        Promise.resolve().then(onSaveScene)
+          .then((result) => ({ ok: true, ...(result || {}) }), (error) => ({ ok: false, error: String(error?.message || error) }))
+          .then((result) => {
+            try { channel.postMessage({ type: "save-scene-done", result }); } catch {}
+            schedule(0);
+          });
       }
     };
   }
