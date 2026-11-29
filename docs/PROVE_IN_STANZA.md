@@ -35,7 +35,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | A16. Stabilizzare e riportare in vita (CAP-STABILIZE) | 4 |
 | A17. Tre incantesimi singoli e il terreno (CAP-DURATION, CAP-MODE, CAP-REPEAT-HEAL, CAP-TERRAIN) | 7 |
 | A18. PF massimi (CAP-MAXHP) | 12 |
-| **B. Console attacchi, mostri e capacità** | **370** |
+| **B. Console attacchi, mostri e capacità** | **371** |
 | B1. Pannello attacchi, lotti 1–5 | 27 |
 | B2. Pannello attacchi dopo la prova dell'utente | 15 |
 | B3. Console Boss (lotto 7) | 9 |
@@ -95,7 +95,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B66. Lottatore: vantaggio e Immobilizza | 4 |
 | B67. Tempra Nanica | 4 |
 | B68. Incantesimi a ricarica e testo dello statblock nella console | 4 |
-| B69. Santuario del Crepuscolo homebrew | 9 |
+| B69. Santuario del Crepuscolo homebrew | 10 |
 | B70. Cure a 0 PF: Imposizione delle Mani e Rigenerazione | 2 |
 | B71. Wizard of Wines: Gift of the Gulthias, Speed of the Adder, Guardian of the Gulthias | 6 |
 | B72. Reazioni al danno, Indomitable, trucchetti dei druidi | 4 |
@@ -136,7 +136,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **817** |
+| **Totale** | **818** |
 
 ## A. Incantesimi
 
@@ -1281,6 +1281,7 @@ Fonte: richiesta dell'utente del 22/11, decisioni D1–D7 di `docs/STUDIO_SANTUA
 - [ ] **Nemici e fine:** un nemico che finisce il turno nella sfera non riceve l'offerta. Il chierico a 0 PF, o stordito, chiude il Santuario da solo, cerchio e pill compresi.
 - [ ] **L'ufficiale:** torna alla versione di Tasha e riattivala. L'offerta arriva anche ai nemici, ha il campo del d6 e i pulsanti delle condizioni, e non segna la reazione. Anche questa versione si chiude da sola quando il chierico va a 0 PF.
 - [ ] **Le due viste:** in vista compatta e in vista estesa la card del chierico mostra la reazione usata, e quella dell'alleato i suoi PF temporanei.
+- [ ] **Niente CD:** con la CD degli incantesimi scritta sulla scheda del chierico, l'avviso del Santuario non mostra nessuna CD, né nel testo né come pill. Lo stesso per i promemoria di cura di Spirito Guaritore e Aura di Vita, mentre un tiro salvezza di zona, per esempio Raggio Lunare, mostra ancora la sua CD.
 
 ### B70. Cure a 0 PF: Imposizione delle Mani e Rigenerazione
 

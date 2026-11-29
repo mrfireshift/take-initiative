@@ -496,3 +496,46 @@ test("Nube di Pugnali e Tentacoli Neri aprono il box danno senza TS", () => {
   assert.equal(tentacles.resolution.mode, "manual-damage");
   assert.equal(tentacles.resolution.damage.dice, "3d6");
 });
+
+// The caster's spell save DC belongs to a saving throw only (docs/STUDIO_SANTUARIO_HOMEBREW.md, «Esito»): a heal or
+// temporary hit points showed it after their label (Twilight Sanctuary, Healing Spirit, Aura of Life).
+test("una cura o dei PF temporanei non mostrano la CD del caster, un tiro salvezza sì", () => {
+  const itemsById = new Map([
+    ["zone", { id: "zone", name: "Zona", metadata: { [SPELL_STATIC_ZONE_META_KEY]: { casterId: "caster" } } }],
+    ["caster", { id: "caster", name: "Sera", metadata: { [META_KEY]: { initiativeCard: { spellSaveDC: 15 } } } }],
+    ["target", { id: "target", name: "Mira", metadata: { [META_KEY]: { hp: 4, hpMax: 10 } } }],
+  ]);
+  const notice = (activation) => zoneTriggerNoticeFromActivation({
+    zoneItemId: "zone",
+    targetIds: ["target"],
+    event: "turn-start",
+    ...activation,
+  }, itemsById);
+
+  const heal = notice({
+    id: "heal",
+    resolution: "manual-heal",
+    label: "Il caster può far recuperare 1d6 PF.",
+    healing: { dice: "1d6", baseSlot: 0, additionalPerSlotAbove: 0 },
+  });
+  const tempHp = notice({
+    id: "temp-hp",
+    event: "turn-end",
+    resolution: "manual-heal",
+    label: "Santuario: PF temporanei pari a 1d6 + livello da Chierico, oppure togli Affascinato o Spaventato.",
+    resolutionData: { temporaryHp: true, healing: { dice: "1d6", baseSlot: 0, additionalPerSlotAbove: 0 } },
+  });
+  for (const value of [heal, tempHp]) {
+    assert.equal(value.dc, undefined, value.activationId);
+    assert.doesNotMatch(zoneTriggerNoticeDetail(value), /CD/u, value.activationId);
+  }
+
+  const save = notice({ id: "save", resolution: "manual-save", ability: "con", label: "TS Costituzione nella zona" });
+  assert.equal(save.dc, 15);
+  assert.equal(zoneTriggerNoticeDetail(save), "TS Costituzione CD 15 (Sera)");
+  // A save told only by its label keeps the caster's DC too.
+  const told = notice({ id: "told", label: "TS Saggezza entrando nell'aura" });
+  assert.equal(told.dc, 15);
+  // A DC written in the trigger stays, whatever the reminder.
+  assert.equal(notice({ id: "written", resolution: "manual-heal", dc: 12, healing: { dice: "1d6", baseSlot: 0, additionalPerSlotAbove: 0 } }).dc, 12);
+});

@@ -137,11 +137,18 @@ export function zoneTriggerNoticeFromActivation(
   const explicitDC = optionalDC(
     activation?.dc ?? activation?.resolutionData?.dc ?? activation?.resolution?.dc,
   );
+  // The caster's spell save DC belongs to a saving throw only: a manual save, an ability, or a «TS …» label. A heal
+  // or temporary hit points (Twilight Sanctuary, Healing Spirit, Aura of Life) asks for none, and showed the caster's DC.
+  const asksSave = activation?.resolution === "manual-save"
+    || !!normalizedText(activation?.ability || activation?.resolutionData?.ability, "", 20)
+    || /^TS\s/iu.test(normalizedText(activation?.label, "", 160));
   const dc = explicitDC !== null
     ? explicitDC
-    : optionalDC(
-      source.get(casterId)?.metadata?.[META_KEY]?.initiativeCard?.spellSaveDC,
-    );
+    : asksSave
+      ? optionalDC(
+        source.get(casterId)?.metadata?.[META_KEY]?.initiativeCard?.spellSaveDC,
+      )
+      : null;
 
   const casterName = normalizedText(source.get(casterId)?.name, "", 100);
   const spellName = normalizedText(

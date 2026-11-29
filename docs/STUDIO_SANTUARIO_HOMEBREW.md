@@ -205,6 +205,13 @@ AGENTS.md chiede di spiegarli prima di toccare PF, turno, metadata e barre.
    - Al cambio di turno il plugin toglie «Reazione usata» prima che l'aura legga la fine del turno.
    - Ora l'aura ricorda lo stato della reazione visto all'ultima passata (`sourceReaction` nei suoi metadata), e al cambio di turno conta quello. Lo fanno solo le aure che costano la reazione.
 
+### La CD negli avvisi di cura (22/11, dopo la prova dell'utente)
+
+L'utente ha visto una CD nell'avviso del Santuario.
+- La causa: per un promemoria di zona o di aura senza CD propria, `zoneTriggerNoticeFromActivation` prendeva la CD degli incantesimi dalla scheda di chi lo genera. `zoneTriggerNoticeDetail` la aggiungeva dopo il testo e il popup la mostrava come pill «CD N», anche senza un tiro salvezza.
+- La rassegna: 120 promemoria di zone e aure, 87 con la CD. Era fuori posto in 5, tutti di cura: i due Santuari, Spirito Guaritore (all'entrata e a inizio turno) e Aura di Vita. I promemoria degli effetti, le aure personalizzate e quelle dei boss mettono la CD solo con un tiro salvezza.
+- La correzione: la CD di chi lancia si prende solo per un tiro salvezza, cioè con la risoluzione `manual-save`, una caratteristica o un'etichetta «TS …». Una CD scritta nel trigger resta. Gli altri 82 promemoria con la CD non cambiano.
+
 ### Verifiche
 
 - `npm test` verde; `npm run check:spells` verde; build fuori da `dist` riuscita, `dist` intatta.

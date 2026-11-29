@@ -30,6 +30,7 @@ import {
   reminderTemporaryHpBonus,
 } from "../src/reminderResolutionCore.js";
 import { REACTION_USED_CONDITION } from "../src/reactionTrackerCore.js";
+import { zoneTriggerNoticeDetail } from "../src/zoneTriggerNoticeCore.js";
 
 const META_KEY = `${ID}/meta`;
 const STATE_KEY = `${ID}/state`;
@@ -192,6 +193,16 @@ test("D2, D3, D5: a fine turno l'offerta va al chierico, ai neutrali e agli alle
   // The pending activation the aura keeps has the level too: a notice drawn again from it shows the same sum.
   const pending = steps[3].auraItem.metadata[CLASS_FEATURE_AURA_META_KEY].triggerRuntime.pending;
   assert.equal(pending.find((entry) => entry.targetIds.includes("neutral"))?.resolutionData?.temporaryHpBonus, 5);
+});
+
+test("l'avviso del Santuario non mostra la CD degli incantesimi del chierico: non c'è un tiro salvezza", () => {
+  for (const featureId of [HOMEBREW, OFFICIAL]) {
+    const value = fixture({ featureId });
+    value.items[0].metadata[META_KEY].initiativeCard.spellSaveDC = 15;
+    const notice = walk(value, ROUND)[3].notices[0];
+    assert.equal(notice.dc, undefined, featureId);
+    assert.doesNotMatch(zoneTriggerNoticeDetail(notice), /CD/u, featureId);
+  }
 });
 
 test("D5: con la reazione del chierico già usata non c'è offerta", () => {
