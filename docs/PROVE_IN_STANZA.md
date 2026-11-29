@@ -1341,8 +1341,8 @@ Fonte: segnalazione del 29/11 (animazioni Embers anche su un colpo mancato o su 
 
 Fonte: richiesta dell'utente del 29/11 («devono essere sempre chiari i valori più utili, come la CA del bersaglio»), decisioni nella sezione «Console attacchi» di `docs/STUDIO_INFO_RAPIDE_PG.md`, test in `test/pcAttackTargetFactsCore.test.js`. Le voci sono nuove.
 
-- [ ] **Tiro per colpire:** scegli un bersaglio con la CA sulla scheda. Sotto il selettore compare «CA 15». Con un attacco di mostro (bonus stampato) o un incantesimo d'attacco compare anche «serve N+ sul d20»; con un'arma di un PG senza bonus scritto solo la CA. Il menu dei bersagli mostra la CA accanto ai PF di ogni creatura.
-- [ ] **Effetti sulla CA:** con Scudo della fede, Velocità o Vincolo di interdizione sul bersaglio, sotto la CA compare «+ Scudo della Fede: CA +2» in giallo. Il numero della CA non cambia: gli effetti sono nominati, non sommati.
+- [ ] **Tiro per colpire:** scegli un bersaglio con la CA sulla scheda. Il selettore chiuso dice solo nome e PF; sotto, una pill piccola «CA 15». Con un attacco di mostro (bonus stampato) o un incantesimo d'attacco c'è anche la pill «serve N+»; con un'arma di un PG senza bonus scritto solo la CA. Il menu aperto dei bersagli mostra la CA accanto ai PF di ogni creatura. Il multiattacco di un mostro è la prima riga del riquadro dell'attacco, non più tra i due selettori.
+- [ ] **Effetti sulla CA:** con Scudo della fede, Velocità o Vincolo di interdizione sul bersaglio, accanto compare una pill ambra «Scudo della Fede: CA +2». Il numero della CA non cambia: gli effetti sono nominati, non sommati.
 - [ ] **Tiro salvezza:** un trucchetto con TS su un bersaglio solo (Fiamma sacra) mostra «TS Des +2 · CD 15» e «lo supera con 13+ sul d20». Un attacco ad area non mostra la riga: il TS resta nella riga di ogni creatura.
 - [ ] **Forma e niente CA:** un druido in Forma selvatica come bersaglio mostra la CA della forma, e il tooltip dice di quale forma. Un bersaglio senza CA sulla scheda mostra «CA —». Il Dardo incantato non mostra niente.
 

@@ -294,6 +294,17 @@ mostri («+14 al tiro») e per gli incantesimi. Il TS di ogni creatura c'era sol
 - Gli attacchi ad area restano come prima, con il TS nella riga di ogni creatura.
 - Il d20 di un attacco va da 2 a 20 (l'1 manca sempre, il 20 colpisce sempre); un TS non ha successi automatici.
 
+**Gerarchia visiva (30/11, dopo la prima prova dell'utente).** La CA si vedeva due volte (nel selettore e nella riga
+grande sotto). La riga occupava spazio con uno stile diverso dal plugin, e la nota del multiattacco stava tra i due
+selettori. Scelte dell'utente:
+- **Pill piccole.** Il selettore chiuso mostra solo nome e PF; sotto ci sono pill piccole con lo stile di «✦ Magica»:
+  «CA 16» (o «TS Des +2» e «CD 15»), «serve 10+», e in ambra gli effetti sulla CA. Il menu aperto tiene la CA accanto
+  ai PF per confrontare i bersagli.
+- **Multiattacco.** Il multiattacco di un mostro è la prima riga del riquadro dell'attacco (`#pc-attack-multiattack`),
+  sopra «+6 al tiro · portata».
+- **Concentrazione.** La riga «Concentrazione» del lanciatore resta dov'era: serve soprattutto ai lanci di
+  incantesimi, che non hanno il riquadro dell'attacco.
+
 **Fuori da questo lavoro.**
 
 - **Console Boss.** Ha un suo selettore (`boss-actions.js`) e non mostra ancora la CA dei bersagli. Le due console

@@ -2674,7 +2674,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const choices=[{id:"",name:"—",hp:"",title:""},...presentation.targets.map(item=>{
       const parts=bossTargetParts(item);
       const ac=transformationArmorClassView(item?.metadata?.[META_KEY]?.initiativeCard || {},item?.metadata?.[META_KEY] || {}).armorClass;
-      return {id:item.id,...parts,hp:[Number.isFinite(ac)?`CA ${ac}`:"",parts.hp].filter(Boolean).join(" · "),title:bossTargetLabel(item)};
+      // The open menu compares the targets' AC; the closed button shows only the hit points (30/11): the chosen target's
+      // value is in the pills under it.
+      return {id:item.id,...parts,hp:[Number.isFinite(ac)?`CA ${ac}`:"",parts.hp].filter(Boolean).join(" · "),buttonHp:parts.hp,title:bossTargetLabel(item)};
     })];
     const signature=JSON.stringify(choices);
     if(menu.dataset.signature!==signature) {
@@ -2692,7 +2694,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // A click in flight on the button keeps what it pressed: its content changes only when the choice does.
     if(button.dataset.signature!==JSON.stringify(chosen)) {
       button.dataset.signature=JSON.stringify(chosen);
-      button.replaceChildren(node("span",chosen.name,"picker-row-name"),...(chosen.hp?[node("span",chosen.hp,"picker-row-hp")]:[]),node("span","","picker-dropdown-caret"));
+      const buttonHp=chosen.buttonHp ?? chosen.hp;
+      button.replaceChildren(node("span",chosen.name,"picker-row-name"),...(buttonHp?[node("span",buttonHp,"picker-row-hp")]:[]),node("span","","picker-dropdown-caret"));
       button.title=chosen.title;
     }
     button.disabled=disabled;
@@ -2738,11 +2741,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       save:ability?{ability,dc:pcAttackSaveDC(attack,attackerCard)}:null});
     targetFacts.hidden=!facts;
     if(!facts) return;
-    $("pc-attack-target-facts-main").textContent=facts.main;
-    $("pc-attack-target-facts-need").textContent=facts.need;
-    $("pc-attack-target-facts-need").hidden=!facts.need;
-    $("pc-attack-target-facts-effects").textContent=facts.effects.length?`+ ${facts.effects.join(" · ")}`:"";
-    $("pc-attack-target-facts-effects").hidden=!facts.effects.length;
+    // One pill per value («CA 16», or «TS Des +2» and «CD 15»), the d20 («serve 10+»), each effect on the AC in amber.
+    targetFacts.replaceChildren(
+      ...facts.main.split(" · ").map(text=>node("span",text,"target-chip")),
+      ...(facts.need?[node("span",facts.need.replace(/ sul d20$/u,""),"target-chip need")]:[]),
+      ...facts.effects.map(text=>node("span",text,"target-chip effect")));
     targetFacts.title=facts.title;
   }
   // The focus follows the GM's own click to what is typed next, never a live update: after an outcome that deals
