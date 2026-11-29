@@ -165,13 +165,15 @@ function vitalsHarness({ items, record }) {
   };
 }
 
-test("X0: ricaricare una scena con Aiuto non riscrive il token", async () => {
+// 29/11: a registry of the old rule (30/30 for 35/35 with Aid) does not cut the token, and learns the whole current hit
+// points (35/30), its date moved by one millisecond only (the record's was 1).
+test("X0: ricaricare una scena con Aiuto non riscrive il token, e il registro impara i PF interi", async () => {
   const token = actorToken("t1", { hp: 35, hpMax: 35, conditions: [aidPill()] });
   const harness = vitalsHarness({ items: [token], record: { hp: 30, hpMax: 30 } });
   await harness.store.reconcileCurrentScene(1);
   assert.equal(harness.updates(), 0);
   assert.deepEqual({ hp: token.metadata[META_KEY].hp, hpMax: token.metadata[META_KEY].hpMax }, { hp: 35, hpMax: 35 });
-  assert.equal(harness.sets(), 0);
+  assert.deepEqual({ hp: harness.record().hp, hpMax: harness.record().hpMax, updatedAt: harness.record().updatedAt }, { hp: 35, hpMax: 30, updatedAt: 2 });
 });
 
 test("X0: il ripristino da un'altra scena aggiunge il bonus delle pill del token", async () => {

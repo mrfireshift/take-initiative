@@ -1250,3 +1250,28 @@ test("Q3: un token che perde l'identità e la riprende viene ripristinato di nuo
   assert.equal(h.hpOf("b"), "11/40");
   assert.equal(h.room()["actor-b"].hp, 11);
 });
+
+// Verifica dei ripristini (29/11): Vàlaxir, linked by the tracker at the entry, had no hit points two seconds later,
+// while the registry held 44/44: another write on the token sent back its metadata read before the restore.
+test("Verifica: un ripristino dei PF annullato da un'altra scrittura viene rifatto una volta", async () => {
+  const META = "com.thebigpicture.initiative/meta";
+  const h = waitingHarness({ "actor-v": { hp: 44, hpMax: 44, updatedAt: 1000, revision: 1 } });
+  await h.store.start({ authority: "GM" });
+  const bare = { id: "v", name: "Vàlaxir", layer: "CHARACTER", metadata: { [META]: { actorProfileId: "actor-v", attitude: "pc", inInitiative: true } } };
+  h.scene.items.push(structuredClone(bare));
+  await h.deliver(h.addedEvent([bare]));
+  assert.equal(h.hpOf("v"), "44/44");
+  assert.equal(h.timers.length, 1, "the check");
+  // Another page sends back the token without hit points.
+  h.scene.items[0] = structuredClone(bare);
+  await h.runTimer(() => h.hpOf("v") === "44/44");
+  assert.equal(h.hpOf("v"), "44/44");
+  assert.equal(h.timers.length, 0, "not checked again");
+  // A token changed by the GM after the restore is not touched by the check.
+  const b = h.token("b", "actor-v", 10, 44);
+  h.scene.items.push(b);
+  await h.deliver(h.addedEvent([b]));
+  h.scene.items.find((item) => item.id === "b").metadata[META].hp = 30;
+  await h.runTimer(() => true);
+  assert.equal(h.hpOf("b"), "30/44");
+});

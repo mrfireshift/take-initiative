@@ -114,12 +114,12 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C9. Animazioni | 8 |
 | C10. Compilazione lasciata con un clic fuori | 3 |
 | C11. Modalità di movimento sulla riga del nome | 3 |
-| **D. Avvisi, registro e gioco online** | **63** |
+| **D. Avvisi, registro e gioco online** | **64** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
 | D3. Gioco online | 6 |
 | D4. Dadi online | 2 |
-| D5. Archivio degli attori | 39 |
+| D5. Archivio degli attori | 40 |
 | **E. Verifiche guidate: bugfix e fluidità** | **11** |
 | E1. Verifica del bugfix (L23) e controlli a mano | 8 |
 | E2. Fluidità e misure, facoltative | 3 |
@@ -133,7 +133,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **795** |
+| **Totale** | **796** |
 
 ## A. Incantesimi
 
@@ -1569,6 +1569,7 @@ L'archivio è spento finché non lo accendi: sta in Opzioni → **Archivio degli
 - [ ] **PNG ricorrente:** nella vecchia scena apri la scheda di Ezmerelda → Modifica: sotto «Note brevi» c'è «PNG ricorrente» (su un PG non c'è). Accendila e salva: nella console dello sfondo `[actorVitals] seme dal token` con i suoi PF. Dopo «Riunisci», trascinata dalla barra in una scena nuova e messa in iniziativa, ha i suoi PF e Aiuto. Un goblin nemico con statblock resta come prima. (voce nuova: STUDIO_RIUNIRE_IDENTITA.md, PNG ricorrente)
 - [ ] **Aiuto porta anche i PF attuali:** Ezmerelda con Aiuto a 87/87 (82 più 5), trascinata in una scena nuova e messa in iniziativa, arriva a 87/87, non 82/87. Toglile 2 PF e portala in un'altra scena: 85/87. Nella scena del lancio, riaprendola, resta 87/87. (voce nuova: STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md, 29/11)
 - [ ] **Tutti agganciati all'ingresso (Q0–Q3):** in una scena che non usi da tempo trascina dalla barra i PG ed Ezmerelda e mettili in iniziativa: senza F5 e senza «Riallinea la scena» hanno tutti identità, PF del registro e scheda (riga `due secondi dopo`). Se compare `[actor-archive] identità persa`, mandala: dice chi l'ha tolta. Un PG mai salvato prende ancora i PF per nome. (voce nuova: STUDIO_VALORI_VECCHI_IN_STANZA.md, Q0–Q3)
+- [ ] **Verifica dei ripristini:** apri prima la scena dove Ezmerelda ha 87/87 con Aiuto (console: `registro aggiornato con i PF interi`). Poi in una scena nuova trascina PG ed Ezmerelda e mettili in iniziativa: entro due o tre secondi, senza «Riallinea», hanno PF del registro e Aiuto (Ezmerelda 87/87). Se compare `ripristino annullato da un'altra scrittura, rifatto`, è la verifica che ha riparato. (voce nuova: STUDIO_VALORI_VECCHI_IN_STANZA.md, verifica dei ripristini)
 
 ## E. Verifiche guidate: bugfix e fluidità
 

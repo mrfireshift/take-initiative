@@ -73,6 +73,8 @@ export function createActorStateArchive({
   logger = console,
   setTimer = setTimeout,
   retryDelayMs = 500,
+  // Verifica dei ripristini (docs/STUDIO_VALORI_VECCHI_IN_STANZA.md, 29/11): how long after a restore its write is checked.
+  verifyDelayMs = 1500,
 } = {}) {
   let store = null;
   let failureTold = false;
@@ -136,7 +138,7 @@ export function createActorStateArchive({
    * character's faction too. Returns the ids written.
    */
   // vitals (29/11): the hit points' registry the restore just used, { actors: { [actorProfileId]: record } }, or null.
-  async function restore(itemIds = [], { sceneEpoch = getSceneEpoch(), appeared = false, attempt = 0, vitals = null } = {}) {
+  async function restore(itemIds = [], { sceneEpoch = getSceneEpoch(), appeared = false, attempt = 0, vitals = null, verify = true } = {}) {
     const archive = target();
     if (!archive || !isSceneEpochCurrent(sceneEpoch)) return [];
     claimEpoch(sceneEpoch);
@@ -195,6 +197,8 @@ export function createActorStateArchive({
       }
     }
     const written = [];
+    // Verifica dei ripristini: each written token's fields before the write.
+    const writtenBefore = new Map();
     // Lot N2 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md (I2): the tokens that changed between the plan and the write.
     const stale = new Set();
     if (plans.size && isSceneEpochCurrent(sceneEpoch)) {
@@ -221,6 +225,8 @@ export function createActorStateArchive({
           if (!next) continue;
           draft.metadata = { ...(draft.metadata || {}), [META]: next };
           written.push(itemId(draft));
+          writtenBefore.set(itemId(draft), { snapshot: actorStateFieldsSnapshot(current), actorProfileId: actorProfileIdFromItem(draft),
+            name: draft.name });
         }
       });
     }
@@ -238,6 +244,28 @@ export function createActorStateArchive({
         void restore(retry, { sceneEpoch, appeared, attempt: attempt + 1, vitals })
           .catch((error) => logger?.warn?.("[actor-state] restore again:", error?.message || error));
       }, retryDelayMs);
+    }
+    // Verifica dei ripristini (29/11): Owlbear's updateItems sends back the whole metadata it read, so another write on
+    // the same token a moment later (the tracker's card at the entry into initiative) can undo this one: Aid was lost.
+    // A moment later the written tokens are read again; one back to its fields before the write is restored once more.
+    const checked = written.filter((id) => !retry.includes(id));
+    if (verify && checked.length) {
+      setTimer(() => {
+        if (!isSceneEpochCurrent(sceneEpoch)) return;
+        void (async () => {
+          const live = sortItems(await itemsApi.getItems());
+          if (!isSceneEpochCurrent(sceneEpoch)) return;
+          const undone = checked.filter((id) => {
+            const item = live.find((candidate) => itemId(candidate) === id);
+            const before = writtenBefore.get(id);
+            return item && before && actorProfileIdFromItem(item) === before.actorProfileId
+              && actorStateFieldsSnapshot(metaOf(item)) === before.snapshot;
+          });
+          if (!undone.length) return;
+          logger?.info?.("[actor-state] ripristino annullato da un'altra scrittura, rifatto", undone.map((id) => writtenBefore.get(id)?.name || id));
+          await restore(undone, { sceneEpoch, appeared, attempt: 2, vitals, verify: false });
+        })().catch((error) => logger?.warn?.("[actor-state] restore check:", error?.message || error));
+      }, verifyDelayMs);
     }
     if (dirty) notifyDirty();
     return written;

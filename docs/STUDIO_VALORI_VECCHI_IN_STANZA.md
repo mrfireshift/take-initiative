@@ -637,6 +637,29 @@ va persa. Il rilancio dei due secondi (c8d671b5) è tolto.
 
 Q2 e Q1 nello sfondo non hanno test unitari: la prova è in stanza (D5).
 
+### Verifica dei ripristini e PF interi di Aiuto (29/11)
+
+Prova in stanza con 3dc45827: il riaggancio aggancia tutti (Q2), ma due secondi dopo Vàlaxir, agganciato dal tracker,
+non ha PF (registro 44/44) e Aiuto non arriva a nessuno, senza righe «ripristino saltato»; «Riallinea la scena» sistema.
+Lettura: le scritture dello sfondo sono state fatte e poi annullate da un'altra scrittura sullo stesso token (la scheda
+del tracker all'ingresso), per lo stesso motivo di Q1. Ezmerelda arriva a 82/87 perché il suo registro è ancora 82/82
+(regola vecchia). L'utente ha scelto la verifica dei ripristini; F3 (un solo scrittore dei metadata dei token) resta da
+studiare se la verifica mostra sovrapposizioni frequenti.
+
+- **Verifica dei PF** (`actorVitalsStore.js`, `verifyRestores`): un secondo e mezzo dopo un ripristino che ha scritto,
+  fuori dal ripristino di tutta la scena, i token scritti si rileggono; uno tornato ai campi dei PF di prima, con lo
+  stesso personaggio, si ripristina ancora una volta (con il suo stato), senza un'altra verifica. Riga
+  `[actorVitals] ripristino annullato da un'altra scrittura, rifatto`. Un token cambiato dal GM nel frattempo non è
+  toccato.
+- **Verifica dello stato** (`actorStateArchive.js`): lo stesso per slot, fazione, Aiuto e Banchetto, contro i campi del
+  token prima della scrittura. Riga `[actor-state] ripristino annullato da un'altra scrittura, rifatto`.
+- **PF interi di Aiuto nel registro**: aprendo una scena dove il token principale ha i PF interi con Aiuto (87/87) e il
+  registro la versione tagliata (82/82), il registro impara 87/82, con la data spostata di un millesimo. Riga
+  `[actorVitals] registro aggiornato con i PF interi`.
+
+Test: i ripristini annullati tornano una volta e non si verificano di nuovo (senza la correzione falliscono); il
+ricaricamento con Aiuto insegna al registro 35/30 senza toccare il token.
+
 ### La prova per l'utente
 
 Con la build di adesso, senza codice nuovo. Dopo un F5, in una scena quasi vuota: trascina i cinque token, mettili in

@@ -546,6 +546,10 @@ test("N2: lo stato saltato per una scrittura in mezzo si riprova; fino ad allora
     await new Promise((resolve) => setImmediate(resolve));
   }
   assert.equal(items[0].metadata[META].classFeatureState.resources["spell-slot-1"].current, 1);
+  // The check of the retry's write (verifica dei ripristini, 29/11): nothing undone, nothing written again.
+  assert.equal(live.timers.length, 1);
+  live.timers.shift()();
+  for (let turn = 0; turn < 20; turn += 1) await new Promise((resolve) => setImmediate(resolve));
   assert.equal(live.timers.length, 0);
   await live.change((next) => { next[0].metadata[META].classFeatureState.resources["spell-slot-1"].current = 0; });
   assert.equal((await live.stored()).value.resources["spell-slot-1"].current, 0);
@@ -565,4 +569,34 @@ test("Aiuto in un'altra scena: i PF attuali vengono dal registro, interi; a 0 re
   // Without the registry's values, as before: from the token.
   const before = actorStateRestoreMeta(cut, state, { tokenId: "t" });
   assert.deepEqual([before.hp, before.hpMax], [82, 87]);
+});
+
+// Verifica dei ripristini (docs/STUDIO_VALORI_VECCHI_IN_STANZA.md, 29/11): the tracker's card write at the entry into
+// initiative sent back the token's metadata read before the restore, and Aid was gone. A moment later the restore is
+// checked: a token back to its fields before the write is restored once more.
+test("Verifica: Aiuto cancellato da un'altra scrittura subito dopo il ripristino torna una volta", async () => {
+  let items = [token("token-b", { hp: 30, hpMax: 30 })];
+  const harness = { get: () => items, set: (next) => { items = next; }, api: {
+    getItems: async () => items,
+    updateItems: async (ids, updater) => {
+      const drafts = items.filter((item) => ids.includes(item.id)).map((item) => structuredClone(item));
+      updater(drafts);
+      const byId = new Map(drafts.map((item) => [item.id, item]));
+      items = items.map((item) => byId.get(item.id) || item);
+    },
+  } };
+  const live = service(harness, { now: () => 9000 });
+  const stored = { ...actorStateFromMeta({ conditions: conditionsOf(aidPill()), [SPELLS]: [aidRecord()] }), updatedAt: 500 };
+  await live.store.update(ROOM, "actor", "actor-a", (record) => withServerActorArchiveSection(record, "state", { rev: 1, at: 1, value: stored }).record);
+  const before = structuredClone(items[0]);
+  await live.archive.restore(["token-b"], { sceneEpoch: 1, appeared: true });
+  assert.deepEqual(items[0].metadata[META].conditions.instances.map((pill) => pill.id), ["carried-aid:token-b"]);
+  // Another page sends back the token as it read it before the restore.
+  items = [structuredClone(before)];
+  assert.equal(live.timers.length, 1);
+  live.timers.shift()();
+  for (let turn = 0; turn < 50 && !items[0].metadata[META].conditions; turn += 1) await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(items[0].metadata[META].conditions.instances.map((pill) => pill.id), ["carried-aid:token-b"]);
+  assert.deepEqual([items[0].metadata[META].hp, items[0].metadata[META].hpMax], [30, 35]);
+  assert.equal(live.timers.length, 0, "the second restore is not checked again");
 });

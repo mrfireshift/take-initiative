@@ -242,6 +242,8 @@ export function createActorVitalsStore({
   setTimer = setTimeout,
   retryDelayMs = 300,
   sceneRetryDelayMs = 1000,
+  // Verifica dei ripristini (docs/STUDIO_VALORI_VECCHI_IN_STANZA.md, 29/11): how long after a restore its write is checked.
+  verifyDelayMs = 1500,
   // After a restore, the automatic Privo di sensi follows the restored hit points (null: nothing, as in most tests).
   reconcileZeroHP = null,
   // Trasformazioni, decision G41: a token still in a form whose creature was hurt or healed elsewhere: the form ends and
@@ -457,7 +459,7 @@ export function createActorVitalsStore({
   ) {
     // appeared (lot S1 of docs/STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md): these tokens appeared in the scene or got linked;
     // only the play state's restore reads it, to give them the character's faction.
-    const { itemIds = null, baseline = itemIds === null, appeared = false, attempt = 0 } = options || {};
+    const { itemIds = null, baseline = itemIds === null, appeared = false, attempt = 0, verify = true } = options || {};
     // Lot A5: the play state of the tokens of this round, once their hit points are restored.
     const restoreStateOf = async (sceneItems, requestedItemIds, registry = null) => {
       if (typeof restoreState !== "function" || stopped || !isSceneEpochCurrent(sceneEpoch)) return;
@@ -555,11 +557,12 @@ export function createActorVitalsStore({
         );
       }
       const restoreById = new Map();
+      const wholeHpUpgrades = new Map();
       // Se più token condividono l'ID, il token primario deterministico è la
       // sola sorgente iniziale; tutti gli altri ricevono lo stesso snapshot.
       // Questo evita che un duplicato appena aggiunto vinca per ultimo e
       // riattivi un ciclo di scritture.
-      for (const [actorProfileId] of primaryByActor) {
+      for (const [actorProfileId, primary] of primaryByActor) {
         if (!actorsToHydrate.has(actorProfileId)) continue;
         const stored = actorVitalsRecordFor(nextRegistry, actorProfileId);
         if (!stored) continue;
@@ -587,6 +590,8 @@ export function createActorVitalsStore({
           // 29/11: a registry written before Aid kept current hit points whole holds them cut to the maximum without
           // the pill (87/87 with Aid kept as 82/82). That is this token's own value, not a change: the token stays.
           const oldCut = !!current && current.hpMax === hpMax && current.hp > current.hpMax && hp === current.hpMax;
+          // ...and the registry learns them, from the character's primary token, its date moved by one millisecond only.
+          if (oldCut && itemId(primary) === itemId(item)) wholeHpUpgrades.set(actorProfileId, current);
           if (!current || ((current.hp !== hp || current.hpMax !== hpMax) && !oldCut)) {
             // G41: in a form, the HP of the token are the form's; the restore ends it rather than write over them.
             const form = transformationHpPill(item?.metadata?.[`${ID}/meta`]?.conditions);
@@ -605,6 +610,13 @@ export function createActorVitalsStore({
           sceneEpoch,
           reason: "initialize-from-token",
         });
+      }
+      if (wholeHpUpgrades.size && canWrite() && !stopped && isSceneEpochCurrent(sceneEpoch)) {
+        logger?.info?.("[actorVitals] registro aggiornato con i PF interi", [...wholeHpUpgrades].map(([actorProfileId, hp]) => ({
+          identita: `…${String(actorProfileId).slice(-8)}`, pf: `${hp.hp}/${hp.hpMax}` })));
+        for (const [actorProfileId, hp] of wholeHpUpgrades) {
+          nextRegistry = await saveCanonicalHP(actorProfileId, hp.hp, hp.hpMax, { sceneEpoch, force: true, seed: true });
+        }
       }
       const groupedRestores = sharedHpHydrationTargets(sceneItems, [...restoreById].map(([id, update]) => ({ id, ...update })));
       restoreById.clear();
@@ -659,6 +671,8 @@ export function createActorVitalsStore({
       for (const { id, ...update } of sharedSafeRestores) safeRestoreById.set(id, update);
       const restoredIds = [];
       const transformationRestores = [];
+      // Verifica dei ripristini: the tokens this restore wrote, with their fields before it.
+      const writtenRestores = [];
       if (safeRestoreById.size) {
         await itemsApi.updateItems([...safeRestoreById.keys()], (drafts) => {
           if (stopped || !isSceneEpochCurrent(sceneEpoch)) return;
@@ -687,6 +701,8 @@ export function createActorVitalsStore({
               ? metadataWithoutCanonicalHP(item)
               : metadataWithCanonicalHP(item, update.hp, update.hpMax);
             if (!update.absent) restoredIds.push(item.id);
+            writtenRestores.push({ id: item.id, name: item.name, actorProfileId: update.actorProfileId,
+              expectedFields: update.expectedFields });
           }
         });
       }
@@ -734,11 +750,38 @@ export function createActorVitalsStore({
             .catch((error) => logger?.warn?.("[actorVitals] restore again:", error?.message || error));
         }, retryDelayMs);
       }
+      // Verifica dei ripristini (29/11): Owlbear's updateItems sends back the whole metadata it read, so another write on
+      // the same token a moment later (the tracker's card, the initiative fill at the entry) can undo this one. A moment
+      // later the written tokens are read again; one back to its fields before the restore is restored once more.
+      const verified = writtenRestores.filter((written) => !retryIds.has(written.id));
+      if (!baseline && verify && verified.length) {
+        setTimer(() => {
+          if (stopped || !isSceneEpochCurrent(sceneEpoch)) return;
+          void verifyRestores(verified, sceneEpoch)
+            .catch((error) => logger?.warn?.("[actorVitals] restore check:", error?.message || error));
+        }, verifyDelayMs);
+      }
       return nextRegistry;
     };
     const result = reconcileQueue.then(run, run);
     reconcileQueue = result.catch(() => {});
     return result;
+  }
+
+  // Verifica dei ripristini: the tokens whose restore was undone (their hit points' fields are again the ones the restore
+  // replaced, with the same character) are restored once more, with their play state; not verified again.
+  async function verifyRestores(written, sceneEpoch) {
+    if (!canWrite() || stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
+    const items = await itemsApi.getItems();
+    if (stopped || !isSceneEpochCurrent(sceneEpoch)) return latestRegistry;
+    const byId = new Map(items.map((item) => [itemId(item), item]));
+    const undone = written.filter((entry) => {
+      const live = byId.get(entry.id);
+      return live && actorProfileIdFromItem(live) === entry.actorProfileId && sameCanonicalHPFields(live, entry.expectedFields);
+    });
+    if (!undone.length) return latestRegistry;
+    logger?.info?.("[actorVitals] ripristino annullato da un'altra scrittura, rifatto", undone.map((entry) => entry.name || entry.id));
+    return reconcileSceneItems(items, sceneEpoch, { itemIds: new Set(undone.map((entry) => entry.id)), baseline: false, verify: false });
   }
 
   async function reconcileCurrentScene(sceneEpoch = getSceneEpoch()) {
