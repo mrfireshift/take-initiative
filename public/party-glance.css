@@ -4,7 +4,7 @@ html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background:
 body { color: var(--obrt-text); font-family: var(--obrt-font-ui); font-size: var(--obrt-type-body); line-height: var(--obrt-leading-normal); }
 button, input { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
-.glass-shell { width: 100%; height: 100%; min-height: 0 !important; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; overflow: hidden; }
+.glass-shell { width: 100%; height: 100%; min-height: 0 !important; display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; overflow: hidden; }
 header { min-height: var(--obrt-header-height, 44px); display: flex; align-items: center; gap: var(--obrt-space-md); padding: var(--obrt-header-pad-y, 8px) var(--obrt-header-pad-x, 12px); border-bottom: 1px solid var(--obrt-header-border, rgba(148, 163, 184, .20)); }
 .heading { flex: 1; min-width: 0; }
 h1 { margin: 0; font-size: var(--obrt-title-size, 16px); font-weight: var(--obrt-title-weight, 700); letter-spacing: var(--obrt-tracking-tight); }
@@ -60,9 +60,11 @@ main { min-height: 0; padding: var(--obrt-space-md) var(--obrt-header-pad-x, 12p
 .save.proficient { color: var(--obrt-text); font-weight: var(--obrt-weight-bold); }
 .state { color: #fcd34d; }
 .state.down { color: #fca5a5; }
+.state.outside { color: var(--obrt-muted); font-style: italic; }
 .empty { padding: var(--obrt-space-xl); border: 1px dashed var(--obrt-line); border-radius: var(--obrt-radius-lg); color: var(--obrt-muted); font-size: var(--obrt-type-secondary); text-align: center; }
 button:focus-visible, input:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
-/* «Riposo del gruppo…»: in the extended header the party button stands in for the rest's own. */
+/* The status line, shown only with something to say (the rest is its own tab since 29/11). */
+footer:has(#status:empty) { display: none; }
 footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--obrt-space-md); padding: var(--obrt-footer-pad-y, 8px) var(--obrt-footer-pad-x, 12px); border-top: 1px solid var(--obrt-footer-border, rgba(148, 163, 184, .20)); }
 #status { flex: 1; min-width: 0; color: var(--obrt-muted); font-size: var(--obrt-type-secondary); }
 #status:empty { visibility: hidden; }

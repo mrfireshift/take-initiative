@@ -2210,7 +2210,8 @@ function makeGroupRestBtn() {
   b.appendChild(icon);
   b.addEventListener("click", (event) => {
     event.stopPropagation();
-    void openGroupRestPopover();
+    // The «Riposo» tab of «Il gruppo» (29/11, docs/STUDIO_INFO_RAPIDE_PG.md).
+    void openPartyGlancePopover("rest");
   });
   return b;
 }
@@ -2271,26 +2272,36 @@ function makePartyGlanceBtn() {
   b.appendChild(icon);
   b.addEventListener("click", (event) => {
     event.stopPropagation();
-    void openPartyGlancePopover();
+    void openPartyGlancePopover("glance");
   });
   return b;
 }
 
-async function openPartyGlancePopover() {
+// tab: "glance" («Colpo d'occhio») or "rest" («Riposo»), two pages of the same popover (partyTabs.js). Open on the
+// other tab, it moves to the one asked instead of closing.
+let __partyGlanceTab = "";
+async function openPartyGlancePopover(tab = "glance") {
   const popupId = PARTY_GLANCE_POPOVER_ID;
+  const page = tab === "rest" ? "/group-rest.html" : "/party-glance.html";
+  if (__openTrackerPopoverId === popupId && __partyGlanceTab && __partyGlanceTab !== tab) {
+    await OBR.popover.close(popupId).catch(() => {});
+    setOpenTrackerPopoverId();
+  }
   if (!await beginTrackerPopoverToggle(popupId)) return;
+  __partyGlanceTab = tab;
   try {
     const anchorPosition = await trackerPanelAnchorAfterToggle(popupId);
     // The anchor goes with the URL: the panel opens a character's sheet beside itself.
     const query = new URLSearchParams({
       left: String(Math.round(Number(anchorPosition?.left) || 0)),
       top: String(Math.round(Number(anchorPosition?.top) || 0)),
+      popover: popupId,
     });
     await openTrackedPopover({
       id: popupId,
-      url: `/party-glance.html?${query}`,
+      url: `${page}?${query}`,
       width: PARTY_GLANCE_WIDTH,
-      height: 320,
+      height: tab === "rest" ? 520 : 320,
       anchorReference: "POSITION",
       anchorPosition,
       anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

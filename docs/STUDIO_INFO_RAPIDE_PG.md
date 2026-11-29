@@ -211,6 +211,22 @@ risparmiare spazio o clic visibili.
     tooltip. Non si confondono più con «Int» di Intuizione, che è sparita.
   - Il popover passa da 460 a 540 px di larghezza.
 
+- **Dopo il commit `918c32dc` (29/11):**
+  - **PG fuori dall'iniziativa.** L'utente ha segnalato che con i token fuori dall'iniziativa il popover restava vuoto.
+    Un token tolto dall'iniziativa perde solo il flag e tiene la fazione, quindi c'era già. Un token mai entrato nel
+    tracker (trascinato dalla barra di Owlbear) invece non ha nessun dato del plugin, nemmeno la fazione.
+    - Ora «Il gruppo» lo prende per PG se l'archivio degli attori ne ricorda la fazione (`rememberedActorAttitudesForItems`,
+      la strada del «+» del tracker). Senza archivio, lo prende se la sua scheda nel registro ha classi e non è uno
+      statblock.
+    - La scheda è quella del registro, letta senza scrivere niente (`loadInitiativeCard`, `hydrate: false`).
+    - La riga dice «mai entrato nel tracker: PF non sul token».
+    - «Riposo» non lo elenca, perché scrive sui token.
+  - **Schede, non pulsanti annidati.** L'utente preferisce schede al pulsante «Riposo del gruppo…» nel fondo. Ora il
+    popover «Il gruppo» ha due schede, «Colpo d'occhio» (`party-glance.html`) e «Riposo» (`group-rest.html`), come
+    quelle della scheda personaggio (`partyTabs.js`, `party-tabs.css`).
+    - Ogni scheda è la sua pagina, aperta nello stesso popover con la stessa query: ancora e id del popover.
+    - Nel menu «…» le due voci aprono lo stesso popover, ognuna sulla sua scheda.
+
 ## Lotti (fatti il 29/11)
 
 Tutti fatti; test in `test/partyGlanceCore.test.js`. Q1 ha anche il pulsante «Riposo del gruppo…» (D2 rivista).

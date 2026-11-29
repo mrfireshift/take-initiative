@@ -103,7 +103,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B74. CD, attacco degli incantesimi e tiri salvezza automatici | 4 |
 | B75. Animazioni solo sulle creature raggiunte | 2 |
 | B76. CA e tiri salvezza del bersaglio nella console | 4 |
-| **C. Tracker e UX** | **54** |
+| **C. Tracker e UX** | **55** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
 | C3. Riposo del gruppo (U6′) | 3 |
@@ -115,7 +115,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C9. Animazioni | 8 |
 | C10. Compilazione lasciata con un clic fuori | 3 |
 | C11. Modalità di movimento sulla riga del nome | 3 |
-| C12. «Il gruppo» e i valori chiave dei PG | 6 |
+| C12. «Il gruppo» e i valori chiave dei PG | 7 |
 | **D. Avvisi, registro e gioco online** | **75** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
@@ -136,7 +136,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **818** |
+| **Totale** | **819** |
 
 ## A. Incantesimi
 
@@ -1486,8 +1486,9 @@ Fonte: richiesta del 28/11 (riquadro Movimento del tracker esteso più basso), t
 
 Fonte: richiesta dell'utente del 29/11 (non chiedere più le percezioni passive), decisioni D1–D9 di `docs/STUDIO_INFO_RAPIDE_PG.md`, test in `test/partyGlanceCore.test.js`. Le voci sono nuove. Servono tre PG con CA, percezione passiva e classi sulla scheda.
 
-- [ ] **Vista estesa:** nella riga del round c'è il pulsante «Il gruppo» al posto di «Riposo del gruppo», e il pulsante rosso «Svuota» si vede intero. Un clic apre il popover con tutti i PG della scena, anche senza nessuno in iniziativa; un altro clic lo chiude. «Riposo del gruppo…» in fondo apre il riposo di sempre.
-- [ ] **Vista compatta:** il menu «…» ha sia «Riposo del gruppo» sia «Il gruppo», e ognuna apre il suo popover.
+- [ ] **Vista estesa:** nella riga del round c'è il pulsante «Il gruppo» al posto di «Riposo del gruppo», e il pulsante rosso «Svuota» si vede intero. Un clic apre il popover sulla scheda «Colpo d'occhio»; un altro clic lo chiude. La scheda «Riposo» mostra il riposo di sempre e l'altezza cambia con la scheda. Chiuso con ×, si riapre con un clic.
+- [ ] **Vista compatta:** il menu «…» ha sia «Riposo del gruppo» sia «Il gruppo»: aprono lo stesso popover, ognuna sulla sua scheda. Con il popover aperto su una scheda, l'altra voce lo porta sull'altra scheda invece di chiuderlo.
+- [ ] **PG fuori dall'iniziativa:** svuota l'iniziativa: i PG restano nel popover. Poi trascina sulla mappa, dalla barra di Owlbear, il token di un PG che ha la scheda salvata e che non è mai entrato nel tracker di questa scena. Il token compare in «Colpo d'occhio» con i valori della sua scheda e la nota «mai entrato nel tracker: PF non sul token». Il token non cambia: niente fazione né scheda scritte su di lui. Non compare in «Riposo», che scrive sui token.
 - [ ] **I valori:** sulla prima riga, subito dopo il nome, un riquadro «Combattimento» con CA, CD e Velocità in grande; a destra, senza riquadro e in azzurro, «Prove passive» con Percezione, Intuizione e Indagare. Sulla seconda riga i Tiri salvezza (competenze in grassetto), i PF, la concentrazione e l'Indebolimento. Un valore cambiato nella scheda si vede subito. Una PP non scritta mostra «—» e la stima nel tooltip. Un clic sul nome apre la scheda.
 - [ ] **Chi se ne accorge?:** scrivi 15: le righe con PP almeno 15 diventano verdi con ✓, le altre più tenui; la riga in alto dice quanti se ne accorgono. L'ordine per PP mette in cima la più alta e resta alla riapertura.
 - [ ] **Scheda e card:** nella scheda di un PG si scrivono Intuizione e Indagare passive, che compaiono nella vista solo se scritte. Nella finestra del GM il tooltip dell'icona della scheda sulla card di un PG dice «CA · Percezione passiva · CD», in vista compatta e in vista estesa.

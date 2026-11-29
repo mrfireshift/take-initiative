@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/ui-typography.css" />
   <link rel="stylesheet" href="/popover-glass.css" />
   <link rel="stylesheet" href="/party-glance.css" />
+  <link rel="stylesheet" href="/party-tabs.css" />
 </head>
 <body>
   <div class="glass-shell" data-glass-popover="1" data-popover-id="com.thebigpicture.initiative/party-glance">
@@ -14,6 +15,10 @@
       <div class="heading"><h1>Il gruppo</h1><div class="subtitle" id="summary">Caricamento…</div></div>
       <button id="close" class="close" type="button" aria-label="Chiudi">×</button>
     </header>
+    <nav class="party-tabs" aria-label="Il gruppo">
+      <button class="party-tab" type="button" data-party-tab="glance">Colpo d'occhio</button>
+      <button class="party-tab" type="button" data-party-tab="rest">Riposo</button>
+    </nav>
     <div class="notice-row">
       <label for="threshold">Chi se ne accorge?</label>
       <input id="threshold" type="text" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="CD" title="Il tiro di Furtività del mostro o la CD della trappola: si accende chi ha la percezione passiva almeno uguale" />
@@ -43,7 +48,6 @@
     </main>
     <footer>
       <div id="status" role="status" aria-live="polite"></div>
-      <button id="groupRest" class="button" type="button" title="Riposo breve o lungo per tutti i PG">Riposo del gruppo…</button>
     </footer>
   </div>
   <script type="module" src="/src/popoverDrag.js"></script>

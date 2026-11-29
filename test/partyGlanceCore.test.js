@@ -143,3 +143,26 @@ test("Q4: il tooltip dell'icona della scheda aggiunge CA, PP e CD solo con i val
   assert.equal(initiativeCardSheetTitle({ attitude: "pc", sheetGlance: { armorClass: null } }), "Apri scheda personaggio");
   assert.equal(initiativeCardSheetTitle({ attitude: "enemy" }), "Apri statblock");
 });
+
+test("29/11: un PG mai entrato nel tracker (nessuna fazione sul token) entra nel gruppo con la scheda del registro", async () => {
+  const { partyGlanceBareCandidates, partyGlanceCardLooksLikeCharacter } = await import("../src/partyGlanceCore.js");
+  const bare = { id: "nyx", name: "Nyx", layer: "CHARACTER", metadata: {} };
+  const prop = { id: "barrel", name: "Barile", layer: "PROP", metadata: {} };
+  const known = token("aria", "Aria", { attitude: "pc", hp: 20, hpMax: 27, initiativeCard: { armorClass: 16 } });
+  const goblin = token("goblin", "Goblin", { attitude: "enemy" });
+  assert.deepEqual(partyGlanceBareCandidates([bare, prop, known, goblin]).map((item) => item.id), ["nyx"],
+    "only CHARACTER tokens without a faction");
+  assert.equal(partyGlanceCardLooksLikeCharacter({ characterBuild: [{ classId: "ladro", level: 3 }] }), true);
+  assert.equal(partyGlanceCardLooksLikeCharacter({ characterBuild: [{ classId: "ladro", level: 3 }], monster: { source: "manual" } }), false);
+  assert.equal(partyGlanceCardLooksLikeCharacter({ armorClass: 12 }), false, "a card without classes is no proof");
+  const nyxCard = { armorClass: 14, passivePerception: 15, characterBuild: [{ classId: "ladro", level: 3 }] };
+  const rows = partyGlanceRows([bare, known, goblin], { profileOf, bareCharacters: new Map([["nyx", nyxCard]]) });
+  assert.deepEqual(rows.map((row) => row.id), ["aria", "nyx"]);
+  const nyx = rows.find((row) => row.id === "nyx");
+  assert.equal(nyx.armorClass, 14);
+  assert.equal(nyx.passivePerception, 15);
+  assert.equal(nyx.outsideTracker, true);
+  assert.deepEqual(partyGlanceStateParts(nyx), ["mai entrato nel tracker: PF non sul token"]);
+  assert.equal(bare.metadata["com.thebigpicture.initiative/meta"], undefined, "the token itself is never written");
+  assert.equal(rows.find((row) => row.id === "aria").outsideTracker, false);
+});

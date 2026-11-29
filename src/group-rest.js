@@ -7,10 +7,15 @@ import { takeGroupRest } from "./classFeatureRuntime.js";
 import { getEffectsMutationSceneContext } from "./effectsMutations.js";
 import { getInitiativeCard, initiativeCardBaseExhaustion, saveInitiativeCard } from "./initiativeCards.js";
 import { syncHPBatchToMemory } from "./hpMemory.js";
+import { mountPartyTabs, partyPopoverId } from "./partyTabs.js";
 
 // Lot U6' of the system UX audit: "Riposo del gruppo", the party's short and long rest from the tracker (groupRestCore.js,
 // classFeatureRuntime.js takeGroupRest). GM only.
-const POPOVER_ID = `${ID}/group-rest`;
+// Since 29/11 the «Riposo» tab of «Il gruppo» (docs/STUDIO_INFO_RAPIDE_PG.md): it runs in the party's popover, whose id
+// the tracker puts in the query.
+const POPOVER_ID = partyPopoverId(`${ID}/group-rest`);
+const TRACKER_POPOVER_TOGGLE_CHANNEL = `${ID}/tracker-popover-toggle`;
+const REST_HEIGHT = 520;
 const lifecycle = createSceneLifecycleAdapter({ obr: OBR });
 const $ = (id) => document.getElementById(id);
 let members = [];
@@ -166,11 +171,19 @@ async function rest(longRest) {
 
 $("short-rest").addEventListener("click", () => void rest(false));
 $("long-rest").addEventListener("click", () => void rest(true));
-$("close").addEventListener("click", () => OBR.popover.close(POPOVER_ID));
+// Closed here, the tracker's button opens it again with one click.
+$("close").addEventListener("click", () => {
+  void OBR.broadcast.sendMessage(TRACKER_POPOVER_TOGGLE_CHANNEL, { type: "closed", id: POPOVER_ID }, { destination: "LOCAL" }).catch(() => {});
+  void OBR.popover.close(POPOVER_ID);
+});
+mountPartyTabs("rest");
 
 OBR.onReady(async () => {
   try {
     isGM = (await OBR.player.getRole()) === "GM";
+    // From the «Colpo d'occhio» tab the popover is as tall as its rows: the rest keeps its own height.
+    const viewportHeight = Number(await OBR.viewport.getHeight().catch(() => 900)) || 900;
+    void OBR.popover.setHeight(POPOVER_ID, Math.max(320, Math.min(REST_HEIGHT, Math.floor(viewportHeight - 92)))).catch(() => {});
     await lifecycle.mount();
     if (!isGM) {
       setStatus("Il riposo del gruppo è disponibile solo per il GM.", "error");

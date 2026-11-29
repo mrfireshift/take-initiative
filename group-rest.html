@@ -3,17 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Riposo del gruppo</title>
+  <title>Il gruppo · Riposo</title>
   <link rel="stylesheet" href="/ui-typography.css" />
   <link rel="stylesheet" href="/popover-glass.css" />
   <link rel="stylesheet" href="/group-rest.css" />
+  <link rel="stylesheet" href="/party-tabs.css" />
 </head>
 <body>
   <div class="glass-shell" data-glass-popover="1" data-popover-id="com.thebigpicture.initiative/group-rest">
     <header data-drag-handle draggable="true">
-      <div class="heading"><h1>Riposo del gruppo</h1><div class="subtitle" id="summary">Caricamento…</div></div>
+      <div class="heading"><h1>Il gruppo</h1><div class="subtitle" id="summary">Caricamento…</div></div>
       <button id="close" class="close" type="button" aria-label="Chiudi">×</button>
     </header>
+    <nav class="party-tabs" aria-label="Il gruppo">
+      <button class="party-tab" type="button" data-party-tab="glance">Colpo d'occhio</button>
+      <button class="party-tab" type="button" data-party-tab="rest">Riposo</button>
+    </nav>
     <main>
       <div class="list-heading"><span class="caption">Personaggi</span><span class="caption">PF recuperati</span></div>
       <div id="members" class="list"></div>

@@ -8,6 +8,7 @@ import { abilityModifier } from "./abilityModifiersCore.js";
 import { derivedCharacterStats } from "./characterDerivedStatsCore.js";
 import { CONCENTRATION_KEY } from "./concentrationSaveReminderCore.js";
 import { activeTransformation, transformedCardView } from "./transformationFormsCore.js";
+import { MONSTER_PROFILE_FIELD } from "./monsterProfileCore.js";
 
 const META_KEY = `${ID}/meta`;
 export const PARTY_GLANCE_POPOVER_ID = `${ID}/party-glance`;
@@ -53,18 +54,38 @@ function proficientSaves(profile) {
   return saves;
 }
 
+// A token that never entered the tracker holds none of the plugin's data, not even its faction (an asset dragged from
+// Owlbear's bar): a character on the CHARACTER layer without a faction may still be a PC of the party (29/11: «se i
+// token sono fuori dall'iniziativa, la quick reference non si riempie»). These are the tokens to look up.
+export function partyGlanceBareCandidates(items = []) {
+  return (Array.isArray(items) ? items : []).filter((item) => item?.id && item.layer === "CHARACTER"
+    && !text(item.metadata?.[META_KEY]?.attitude));
+}
+
+// Without the faction the actor archive remembers, a card is a character's when it has classes and is no stat block.
+export function partyGlanceCardLooksLikeCharacter(profile) {
+  return Array.isArray(profile?.characterBuild) && profile.characterBuild.length > 0 && !profile[MONSTER_PROFILE_FIELD];
+}
+
+// A bare token read as a PC: a copy with the faction, for the members' filter; the token itself is never written.
+function withPartyFaction(item) {
+  return { ...item, metadata: { ...(item.metadata || {}), [META_KEY]: { ...(item.metadata?.[META_KEY] || {}), attitude: "pc" } } };
+}
+
 /**
  * The rows of «Il gruppo», by name. items: the scene's items; profileOf(item): the character's card as the sheet reads
  * it (getInitiativeCard). In a form (Wild Shape, Polymorph) the AC and the saves are the form's, as the sheet shows
  * them (transformedCardView), and form names it.
  */
-export function partyGlanceRows(items = [], { profileOf = () => ({}) } = {}) {
-  const list = Array.isArray(items) ? items : [];
+export function partyGlanceRows(items = [], { profileOf = () => ({}), bareCharacters = new Map() } = {}) {
+  // bareCharacters: id → card of the PCs found by partyGlanceBareCandidates (the registry's card, read only).
+  const bare = bareCharacters instanceof Map ? bareCharacters : new Map();
+  const list = (Array.isArray(items) ? items : []).map((item) => (bare.has(item?.id) ? withPartyFaction(item) : item));
   const byId = new Map(list.filter((item) => item?.id).map((item) => [item.id, item]));
   return groupRestMembers(list).map((member) => {
     const item = byId.get(member.id);
     const meta = item?.metadata?.[META_KEY] || {};
-    const own = profileOf(item) || {};
+    const own = (bare.has(member.id) ? bare.get(member.id) : profileOf(item)) || {};
     const transformation = activeTransformation(meta);
     const card = transformation ? transformedCardView(own, transformation) : own;
     const proficient = proficientSaves(own);
@@ -96,6 +117,8 @@ export function partyGlanceRows(items = [], { profileOf = () => ({}) } = {}) {
       concentration: concentrationNames(meta),
       exhaustion: Math.max(0, Math.floor(Number(own.exhaustion) || 0)),
       form: transformation ? text(transformation.form.name) || null : null,
+      // Never in the tracker: its hit points are not on the token.
+      outsideTracker: bare.has(member.id),
     };
   });
 }
@@ -147,6 +170,7 @@ export function speedText(value) {
 export function partyGlanceStateParts(row) {
   const parts = [];
   if (row?.dead) parts.push("Morto");
+  else if (row?.outsideTracker) parts.push("mai entrato nel tracker: PF non sul token");
   else if (row?.tracked) {
     parts.push(`PF ${row.hp}/${row.hpMax}${row.tempHp > 0 ? ` +${row.tempHp}` : ""}`);
     if (row.down) parts.push("a 0 PF");

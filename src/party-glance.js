@@ -2,12 +2,15 @@ import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
-import { getInitiativeCard } from "./initiativeCards.js";
+import { getInitiativeCard, loadInitiativeCard, readInitiativeCardRegistry, rememberedActorAttitudesForItems } from "./initiativeCards.js";
 import { openTrackedPopover } from "./popoverDragHost.js";
+import { mountPartyTabs } from "./partyTabs.js";
 import {
   PARTY_GLANCE_POPOVER_ID,
   PARTY_GLANCE_SORTS,
   PARTY_GLANCE_WIDTH,
+  partyGlanceBareCandidates,
+  partyGlanceCardLooksLikeCharacter,
   partyGlanceNotices,
   partyGlancePassiveTitle,
   partyGlanceRows,
@@ -24,7 +27,6 @@ import {
 const TRACKER_POPOVER_TOGGLE_CHANNEL = `${ID}/tracker-popover-toggle`;
 const SORT_KEY = `${ID}/party-glance/sort`;
 const SHEET_POPOVER_ID = `${ID}/initiative-card-modal`;
-const GROUP_REST_POPOVER_ID = `${ID}/group-rest`;
 const lifecycle = createSceneLifecycleAdapter({ obr: OBR });
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
@@ -148,7 +150,7 @@ function render() {
       details.append(part);
     }
     for (const text of partyGlanceStateParts(row)) {
-      details.append(node("span", `state${/^Morto$|a 0 PF/.test(text) ? " down" : text.startsWith("PF ") ? " hp" : ""}`, text));
+      details.append(node("span", `state${/^Morto$|a 0 PF/.test(text) ? " down" : text.startsWith("mai entrato") ? " outside" : ""}`, text));
     }
     element.append(values, details);
     list.append(element);
@@ -174,7 +176,11 @@ async function fitHeight() {
   const style = getComputedStyle(main);
   const fixed = [...document.querySelector(".glass-shell").children]
     .filter((child) => child !== main && child.tagName !== "SCRIPT")
-    .reduce((sum, child) => sum + child.getBoundingClientRect().height, 0);
+    // With their margins: the tabs stand 8px below the header.
+    .reduce((sum, child) => {
+      const box = getComputedStyle(child);
+      return sum + child.getBoundingClientRect().height + parseFloat(box.marginTop || 0) + parseFloat(box.marginBottom || 0);
+    }, 0);
   const needed = Math.ceil(fixed + table.getBoundingClientRect().height
     + parseFloat(style.paddingTop || 0) + parseFloat(style.paddingBottom || 0) + 2);
   const viewportHeight = Number(await OBR.viewport.getHeight().catch(() => 900)) || 900;
@@ -182,9 +188,32 @@ async function fitHeight() {
   await OBR.popover.setHeight(PARTY_GLANCE_POPOVER_ID, height).catch(() => {});
 }
 
+// The PCs whose tokens never entered the tracker (no faction on the token): the faction the actor archive remembers, or
+// a card of the registry with classes. Their card is the registry's, read without writing anything (hydrate false).
+async function bareCharacters(items) {
+  const candidates = partyGlanceBareCandidates(items);
+  const found = new Map();
+  if (!candidates.length) return found;
+  const [{ registry }, remembered] = await Promise.all([
+    readInitiativeCardRegistry(),
+    rememberedActorAttitudesForItems(candidates).catch(() => new Map()),
+  ]);
+  for (const item of candidates) {
+    const attitude = remembered.get(item.id);
+    if (attitude && attitude !== "pc") continue;
+    const profile = await loadInitiativeCard(item, { hydrate: false, registry }).catch(() => null);
+    if (attitude === "pc" || partyGlanceCardLooksLikeCharacter(profile)) found.set(item.id, profile || {});
+  }
+  return found;
+}
+
 async function load() {
   const items = await OBR.scene.items.getItems();
-  rows = partyGlanceRows(items, { profileOf: getInitiativeCard });
+  const bare = await bareCharacters(items).catch((error) => {
+    console.warn("[party-glance] personaggi fuori dal tracker:", error?.message || error);
+    return new Map();
+  });
+  rows = partyGlanceRows(items, { profileOf: getInitiativeCard, bareCharacters: bare });
   render();
 }
 
@@ -195,23 +224,8 @@ function close() {
 }
 
 $("close").addEventListener("click", close);
-// «Riposo del gruppo» in this panel's place (the extended header has one button for both).
-$("groupRest").addEventListener("click", () => {
-  close();
-  void openTrackedPopover({
-    id: GROUP_REST_POPOVER_ID,
-    url: "/group-rest.html",
-    width: 420,
-    height: 520,
-    anchorReference: "POSITION",
-    anchorPosition: { ...anchor },
-    anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
-    transformOrigin: { horizontal: "LEFT", vertical: "TOP" },
-    disableClickAway: true,
-    marginThreshold: 12,
-    hidePaper: true,
-  }).catch((error) => console.warn("[party-glance] group rest:", error?.message || error));
-});
+// «Colpo d'occhio» and «Riposo», two tabs of the same popover (29/11).
+mountPartyTabs("glance");
 $("threshold").addEventListener("input", () => {
   const input = $("threshold");
   const digits = input.value.replace(/\D/g, "").slice(0, 2);
