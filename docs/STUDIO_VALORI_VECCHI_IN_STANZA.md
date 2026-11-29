@@ -489,6 +489,181 @@ attraverso l'SDK; va provato in stanza. Prove in [PROVE_IN_STANZA.md](PROVE_IN_S
 - Le riproduzioni sono un secondo script fuori dal repository, sui moduli veri: I2 (con il ricaricamento che ripara e
   l'archivio che poi perde gli slot), I3, e il controllo (senza scrittura in mezzo il token prende i PF del registro).
 
+## Perché il riaggancio all'ingresso non parte in certe scene
+
+29 novembre 2026. Studio, nessun codice cambiato. Riguarda il rilancio dopo due secondi (c8d671b5), che l'utente vuole
+sostituire con una correzione della causa.
+
+### I fatti
+
+Bundle 7d937425, archivio acceso, GM. Gli asset della barra arrivano nudi.
+
+- **Scena A**, usata di recente: cinque token messi in iniziativa. Nel log dello sfondo: `ingresso in iniziativa (5)`,
+  `riaggancio {agganciati: 5}`, `[actorVitals] riallineo`, `due secondi dopo`. Tutto giusto.
+- **Scena B**, non usata da tempo, dopo un F5: `ingresso in iniziativa (5)`, poi `due secondi dopo` con Zorya e
+  Vàlaxir agganciati e con i PF del registro, e Gunter (38/38), Dars (6/49) ed Ezmerelda (0/0) senza identità e senza
+  scheda. **Nessuna** riga `riaggancio`, `riaggancio, non agganciati`, `[actorVitals]`, nessun avviso `relink:`.
+  «Riallinea la scena» e F5 sistemano tutti.
+
+### Dove il riaggancio può tacere
+
+L'ascolto è in `background.js:461-477`, il riaggancio in `background.js:391-455`. Un token è candidato se è un
+CHARACTER senza identità, PG o alleato (`isLegacyActorMigrationEligible`: con `inInitiative` e senza fazione vale
+«alleato»), e se non è già in `relinkTried` con lo stesso nome, immagine e fazione. I candidati vengono segnati come
+provati **subito**, prima di provare (riga 472), poi dopo 300 ms parte `relinkActorTokens`.
+
+Da lì il codice scrive sempre una riga, tranne in quattro punti:
+
+| # | Dove | Quando tace | In scena B? |
+| --- | --- | --- | --- |
+| 1 | l'ascolto, `background.js:466-471` | nessun candidato: i token sono già in `relinkTried` con la stessa chiave | **no**: prima dell'ingresso un token nudo non è idoneo, quindi non può essere stato provato; `relinkTried` si scrive solo lì |
+| 2 | `background.js:395`, primo controllo | archivio spento, scena non pronta, epoca cambiata | **no**: la riga `due secondi dopo` esce solo se l'epoca presa all'ingresso è ancora quella (`background.js:539`); ogni scarico della scena aumenta l'epoca (`sceneEpoch.js`), quindi tra 0 e 2 secondi l'epoca era valida |
+| 3 | `background.js:398`, dopo la migrazione | epoca cambiata durante la migrazione | **no**, per lo stesso motivo |
+| 4 | `background.js:399-424` | al momento della lettura non c'è **nessun** token senza identità e idoneo: niente «non agganciati», niente «riaggancio» | **è l'unico che resta** |
+
+Un errore scrive `[actor-archive] relink:`. Le chiamate a Owlbear scadono dopo 5 secondi con un errore
+(`MessageBus.js`, `sendAsync`), quindi un'attesa infinita lì non c'è. Una coda bloccata del registro delle schede
+bloccherebbe anche «Riallinea la scena», che invece funziona. Il dispatcher consegna lo stesso evento all'ascolto del
+riaggancio e a quello della riga `ingresso in iniziativa` (stessi filtri di dominio, `sceneItemEvents.js:65`): se uno
+l'ha visto, l'ha visto anche l'altro. Lo sfondo stampato due volte (due pagine vive) raddoppierebbe le righe, non le
+toglierebbe.
+
+**Quindi in scena B il riaggancio è partito, e quando ha letto la scena tutti e cinque i token avevano un'identità.**
+Gliel'aveva data il tracker, che aggancia per conto suo con la scheda (`initiativeList.js:12780-12797`,
+`loadInitiativeCard`): in A è arrivato prima lo sfondo (e ha scritto la sua riga), in B il tracker. Non è una scena
+«dove il riaggancio non parte»: è una scena dove il tracker è stato più veloce di 350 ms. Dopo un F5, in una scena
+quasi vuota, il tracker ha meno da disegnare.
+
+### Perché poi tre token sono senza identità
+
+Qui c'è la causa vera, e non sta nel riaggancio.
+
+**L'`updateItems` di Owlbear non scrive un campo: rimette tutto `metadata`.** L'SDK legge gli item, applica la
+funzione, e per ogni item cambiato manda la chiave di primo livello intera
+(`node_modules/@owlbear-rodeo/sdk/lib/api/scene/SceneItemsApi.js:35-66`: `nextUpdates[index][key] =
+nextState[index][key]`, con `key` = `metadata`). Tra la lettura e l'invio passa il tempo che la pagina ci mette a
+riprendere la parola. Se in quel tempo un'altra pagina scrive lo stesso token, la seconda scrittura **cancella la
+prima**, anche se toccano campi diversi. Non ho letto il codice di Owlbear dal lato suo: do per vero che un
+aggiornamento parziale sostituisca le chiavi che porta, come l'SDK è costruito per fare.
+
+All'ingresso in iniziativa scrivono lo stesso token, da due pagine:
+
+- **il tracker, da sé:** la memoria per nome (`hpMemory.js:576`), 150 ms dopo l'ingresso. Il tracker in quel momento
+  sta ridisegnando e accendendo la compilazione: è la pagina più lenta a riprendere la parola;
+- **lo sfondo**, per conto del tracker: scheda, identità e Indebolimento (il coordinatore), un token alla volta;
+- **lo sfondo**, da sé: l'identità (migrazione), i PF del registro, lo stato.
+
+La memoria per nome legge i token (Zorya e Vàlaxir hanno già l'identità: N3 li salta), poi il tracker resta occupato;
+intanto arrivano scheda e identità di Gunter, Dars ed Ezmerelda; poi la memoria per nome manda il suo `metadata`,
+quello di prima, con i PF aggiunti. Risultato: **identità vuota, scheda assente, PF della memoria per nome**. È
+esattamente la riga `due secondi dopo` della scena B: 38/38, 6/49, 0/0, `scheda: false`. N3 controlla che il token sia
+senza identità, ma sulla lettura di quella pagina: non può vedere quello che arriva dopo.
+
+**Riprodotto con l'SDK vero** (la classe `SceneItemsApi` di `node_modules`, due pagine, una lenta): la pagina lenta
+scrive i PF e il token perde identità e scheda scritte nel frattempo dall'altra.
+
+### Perché nessuno rimedia
+
+- **Il riaggancio dello sfondo prova una volta sola.** Il token è in `relinkTried` dal momento dell'ingresso, con la
+  stessa chiave: quando perde l'identità è di nuovo un candidato, ma l'ascolto lo scarta (`background.js:470`).
+  Riprodotto con il dispatcher vero e l'ascolto copiato com'è: un solo giro, nessun candidato, e dopo la perdita
+  dell'identità nessun altro giro. La nota sopra l'ascolto dice che «provato» serve a non riprovare un token **senza
+  scheda**; ma il segno viene messo prima di sapere com'è andata, anche a un token che la scheda ce l'ha.
+- **Lo store dei PF ripristina una volta sola.** `hydratedItems` ricorda token → personaggio
+  (`actorVitalsStore.js:834`). Se il token perde l'identità e poi la riprende (il tracker gliela ridà quando vede la
+  scheda sparire), per lo store è «già ripristinato»: restano i PF della memoria per nome, e al primo evento possono
+  essere salvati nel registro come i più recenti (`actorVitalsStore.js:878-890`).
+- «Riallinea la scena» e F5 non guardano l'evento ma lo **stato** della scena: per questo sistemano.
+
+### Quanto è sicuro
+
+- **Certo** (letto e riprodotto): l'`updateItems` dell'SDK rimette tutto `metadata`; il riaggancio prova una volta e
+  segna prima di provare; lo store ripristina una volta per token e personaggio.
+- **Certo, per esclusione:** in scena B il riaggancio è partito e non ha trovato nessuno. Non ho trovato nel codice
+  un altro modo di tacere compatibile con le righe viste.
+- **Probabile, non provato in stanza:** che a togliere l'identità sia stata proprio la memoria per nome del tracker.
+  I PF dei tre token sono i suoi, e non c'è un altro scrittore lento su quei token in quel momento; ma lo stesso
+  effetto lo dà qualunque pagina, anche un'altra estensione che scrive i suoi metadata sul token.
+- **Punto debole:** dopo la perdita il tracker dovrebbe ridare scheda e identità da solo (la scheda cambiata lo fa
+  ripartire). A due secondi non l'aveva ancora fatto. Non so se l'ha fatto dopo: la prova sotto lo dice.
+
+### La correzione della causa
+
+Il rilancio di c8d671b5 riprova dopo due secondi: copre il caso solo se la perdita avviene entro due secondi, e non
+tocca né la scrittura che cancella né i PF. Al suo posto, tre cose piccole:
+
+| Lotto | Cosa | File | Tocca token, PF, stanza? | Rischio |
+| --- | --- | --- | --- | --- |
+| **Q1** | **Togliere lo scrittore che cancella.** Con l'archivio acceso la memoria per nome non scrive un token che il registro delle schede sa agganciare (la stessa regola della migrazione: nome e immagine portano a una sola scheda con identità). Quel token riceve i PF dal registro, all'aggancio. Se il registro non ha i suoi PF, lo sfondo li semina dalla memoria per nome come fa già all'avvio (`background.js:219-254`, data «seme») | `hpMemory.js` (una condizione), `background.js` (il seme dentro `relinkActorTokens`) | PF: una scrittura in meno sul token; il seme è quello dell'avvio. Stanza: niente di nuovo | basso-medio. `hpMemory` resta per i token che il registro non conosce. Da provare: un PG mai salvato, che deve continuare a ricevere i PF per nome |
+| **Q2** | **Il riaggancio guarda lo stato, non l'evento.** «Provato» si segna **dopo** il giro e solo ai token per cui il registro non ha una scheda sola (i `missed` di oggi); un token che **perde** l'identità torna candidato. Via il rilancio dei due secondi | `background.js`, l'ascolto e `relinkActorTokens` | token: l'identità, come oggi. Stanza: il registro delle schede si scrive solo se la migrazione aggancia, come oggi | basso |
+| **Q3** | **Lo store dimentica un token che perde l'identità** (`hydratedItems`, `awaitingRestore`): quando la riprende viene ripristinato di nuovo, e nel frattempo non salva i suoi PF | `actorVitalsStore.js`, `handleItemEvent` | PF: un ripristino in più, con i controlli di sempre | basso-medio: sincronizzazione dei PF |
+| **Q0** | Una riga `[actor-archive] identità persa` quando un token in iniziativa passa da un'identità a nessuna, con i campi cambiati nello stesso evento (PF comparsi = memoria per nome) | `background.js`, solo `console.info` | no | minimo |
+
+Q1 toglie la causa nota; Q2 e Q3 fanno sì che una perdita, da qualunque pagina venga, si ripari da sola. Nessuno tocca
+`initiativeList.js`, l'ordine d'iniziativa, il turno o le barre.
+
+**Quello che resta fuori.** Il difetto è della piattaforma: ogni scrittura di una pagina può cancellarne una di
+un'altra sullo stesso token. La cura completa è far passare dallo sfondo **tutte** le scritture dei metadata del token
+fatte dal tracker (la memoria per nome, l'ingresso dal «+», le iniziative della compilazione), come già fanno gli
+effetti. È un lavoro più grande e tocca `initiativeList.js`: da decidere a parte. Le altre estensioni non si possono
+governare.
+
+**Decisioni.**
+
+| # | Domanda | Proposta |
+| --- | --- | --- |
+| F1 | Q0, Q2 e Q3 insieme, al posto del rilancio di c8d671b5? | **sì** |
+| F2 | Q1: la memoria per nome non scrive più i token che il registro sa agganciare (archivio acceso)? | **sì**: è anche la fine dei «PF vecchi per un attimo» |
+| F3 | Portare allo sfondo le altre scritture del tracker sui token? | **da studiare dopo**, se Q0 mostra altre perdite |
+
+### Esito di Q0–Q3
+
+29 novembre 2026, approvati dall'utente (F1, F2). Verificato nel codice dell'SDK: `updateItems` rimanda tutta la chiave
+`metadata` letta prima (`SceneItemsApi.js`, le patch di primo livello), quindi una scrittura di un'altra pagina in mezzo
+va persa. Il rilancio dei due secondi (c8d671b5) è tolto.
+
+- **Q2** (`background.js`): l'ascolto del riaggancio prende i token senza identità finché un giro non ha trovato per loro
+  nessuna scheda unica; «provato» (`relinkTried`) lo scrive il riaggancio, dopo il giro, solo per quelli. Un token che
+  perde l'identità torna candidato.
+- **Q3** (`actorVitalsStore.js`, `handleItemEvent`): un token che perde l'identità esce da `hydratedItems`; quando la
+  riprende è ripristinato di nuovo dal registro. Test: perso con i PF della memoria per nome, ripreso, torna ai PF del
+  registro e il registro non cambia; senza la correzione fallisce.
+- **Q1** (`hpMemory.js`, `background.js`): con l'archivio acceso la memoria per nome lascia al riaggancio i token che il
+  registro delle schede sa agganciare (una scheda con identità per nome e immagine). Il riaggancio, se il personaggio non
+  ha PF nel registro, li semina dalla memoria per nome con la data più vecchia, come all'avvio. Test: con la scheda non
+  scrive, senza la scheda scrive come prima; senza la correzione fallisce.
+- **Q0** (`background.js`): `[actor-archive] identità persa`, con nome, identità di prima, PF prima e dopo, scheda e i
+  campi cambiati nello stesso evento.
+
+Q2 e Q1 nello sfondo non hanno test unitari: la prova è in stanza (D5).
+
+### La prova per l'utente
+
+Con la build di adesso, senza codice nuovo. Dopo un F5, in una scena quasi vuota: trascina i cinque token, mettili in
+iniziativa, aspetta la riga `due secondi dopo`. Se qualcuno è senza identità:
+
+1. **Aspetta dieci secondi, senza toccare niente**, poi Opzioni → Archivio degli attori → **Riallinea la scena** e
+   leggi la riga `[actor-archive] riaggancio {dopoImport: true, agganciati: N}`.
+   - **N = 0:** i token avevano già ripreso l'identità (dal tracker) quando hai premuto. La catena è quella scritta
+     sopra, compreso il punto debole. Nella riga `riaggancio, token della scena` guarda `pfToken` e `pfRegistro` di
+     Dars: se sono uguali e sono i PF della memoria per nome, lo store li ha salvati (è quello che Q3 ferma).
+   - **N = 3:** erano ancora senza identità dopo dieci secondi: il tracker non rimedia, e Q2 è indispensabile.
+2. **La controprova di Q1.** Nella console del contesto `background.html`, prima di trascinare:
+
+   ```js
+   localStorage.setItem("com.thebigpicture.initiative/hpMemory/local", "{}");
+   ```
+
+   Toglie la copia locale della memoria per nome; quella nella stanza resta, quindi vale solo se la stanza non ha
+   voci per quei personaggi (in una stanza nuova, o in incognito). Senza memoria per nome non c'è scrittore lento:
+   se la perdita sparisce, era lei.
+3. Con c8d671b5 in produzione: la riga `riaggancio ritentato` dice che a due secondi qualcuno era senza identità. Se
+   dopo quella riga i PF sono ancora quelli vecchi, è Q3.
+
+Le riproduzioni sono un terzo script fuori dal repository: l'`updateItems` dell'SDK vero fra due pagine; l'ascolto
+del riaggancio sul dispatcher vero con i token già agganciati (tace, e non riparte dopo la perdita); il controllo
+(token ancora senza identità al giro: li vede, come in scena A).
+
 ## Prove in stanza per confermare la diagnosi
 
 *Scritte prima della prova in produzione: valgono per i token che compaiono già agganciati e per l'import. Per

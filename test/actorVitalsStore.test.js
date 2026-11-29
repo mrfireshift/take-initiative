@@ -1220,3 +1220,33 @@ test("29/11: il ripristino dello stato riceve i PF del registro, per Aiuto che a
   assert.deepEqual(items[0].metadata["com.thebigpicture.initiative/meta"].hp, 82, "no Aid yet: cut to the maximum");
   assert.deepEqual(calls.map((call) => [call.ids, call.vitals?.hp, call.vitals?.hpMax]), [[["t1"], 87, 82]]);
 });
+
+// Lot Q3 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md (29/11): another page's write sent back a token's old metadata and
+// wiped its identity; the memory by name wrote its hit points. When the token takes its identity again, it is restored
+// again from the registry, and its hit points of the meantime are not saved as the newest.
+test("Q3: un token che perde l'identità e la riprende viene ripristinato di nuovo", async () => {
+  const META = "com.thebigpicture.initiative/meta";
+  const h = waitingHarness({ "actor-b": { hp: 11, hpMax: 40, updatedAt: 1000, revision: 1 } });
+  await h.store.start({ authority: "GM" });
+  const b = h.token("b", "actor-b", 0, 0);
+  h.scene.items.push(b);
+  await h.deliver(h.addedEvent([b]));
+  assert.equal(h.hpOf("b"), "11/40");
+  const record = (before, after) => ({ sceneEpoch: 1, flags: {}, items: [structuredClone(after)], removedItems: [],
+    allItems: structuredClone(h.scene.items), changedRecords: [{ before: { id: "b", item: structuredClone(before) }, after: { id: "b", item: structuredClone(after) } }] });
+  // Lost: no identity, the memory by name's 35/36.
+  const linked = structuredClone(h.scene.items[0]);
+  const bare = structuredClone(linked);
+  delete bare.metadata[META].actorProfileId;
+  bare.metadata[META].hp = 35;
+  bare.metadata[META].hpMax = 36;
+  h.scene.items[0] = structuredClone(bare);
+  await h.deliver(record(linked, bare));
+  // Taken again (the tracker gives it back), still with 35/36 on the token.
+  const relinked = structuredClone(bare);
+  relinked.metadata[META].actorProfileId = "actor-b";
+  h.scene.items[0] = structuredClone(relinked);
+  await h.deliver(record(bare, relinked));
+  assert.equal(h.hpOf("b"), "11/40");
+  assert.equal(h.room()["actor-b"].hp, 11);
+});

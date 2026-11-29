@@ -488,6 +488,26 @@ async function isGMAuthorized() {
   return String(role || "").toUpperCase() === "GM";
 }
 
+// Lot Q1: removes from `eligible` ({ item, key }) the tokens the card registry can link; true when it removed some.
+async function linkableTokensLeftToTheLink(eligible) {
+  try {
+    const { actorArchiveEnabled } = await import("./actorArchiveStore.js");
+    if (!actorArchiveEnabled()) return false;
+    const { readInitiativeCardRegistry } = await import("./initiativeCards.js");
+    const { resolveInitiativeCardActorMatch } = await import("./initiativeCardRegistryCore.js");
+    const { registry } = await readInitiativeCardRegistry();
+    const before = eligible.length;
+    for (let index = eligible.length - 1; index >= 0; index -= 1) {
+      const { item, key } = eligible[index];
+      if (!key) continue;
+      if (resolveInitiativeCardActorMatch(registry, item).status === "matched") eligible.splice(index, 1);
+    }
+    return eligible.length !== before;
+  } catch {
+    return false;
+  }
+}
+
 export async function applyHPMemoryToSceneForMissingHP(
   sceneEpoch = currentSceneEpoch(),
   rawOptions = {},
@@ -544,6 +564,12 @@ export async function applyHPMemoryToSceneForMissingHP(
     }
 
     if (!eligible.length) return;
+    // Lot Q1 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md: with the actor archive on, a token the card registry can link
+    // (one card with an identity for its name and image) is left to the link, which gives it the registry's hit points;
+    // this write sent back the token's old metadata and wiped the identity just given by another page (29/11).
+    if (await linkableTokensLeftToTheLink(eligible)) {
+      if (!eligible.length) return;
+    }
     const map = await readRoomHPMap(sceneEpoch);
     if (!isCurrent(sceneEpoch)) return;
     let targets = eligible.flatMap(({ item: it, key }) => {

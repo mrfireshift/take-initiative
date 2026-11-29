@@ -233,3 +233,30 @@ test("N3: senza identità la memoria per nome riempie ancora il token", async ()
   const meta = sdkState.items[0].metadata[META_KEY];
   assert.deepEqual({ hp: meta.hp, hpMax: meta.hpMax }, { hp: 35, hpMax: 36 });
 });
+
+// Lot Q1 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md (29/11): with the actor archive on, the memory by name leaves a token
+// the card registry can link to the link (its write sent back the token's old metadata and wiped the identity just given
+// by another page). A PC whose card was never saved still takes its hit points by name.
+test("Q1: con l'archivio acceso la memoria per nome non scrive un token che il registro sa agganciare", async () => {
+  const storage = new Map([["com.thebigpicture.initiative/actor-archive", "1"]]);
+  const previous = globalThis.localStorage;
+  globalThis.localStorage = { getItem: (key) => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, String(value)), removeItem: (key) => storage.delete(key) };
+  try {
+    const room = { [HP_MEMORY_KEY]: { "Mira||https://assets.test/Mira.png": { hp: 35, hpMax: 36, attitude: "pc", t: 1 } } };
+    // A card with an identity for Mira's name: left to the link.
+    storage.set("com.thebigpicture.initiative/initiativeCards/local", JSON.stringify({
+      mira: { actorProfileId: "actor-mira", name: "Mira", updatedAt: 5, profile: { actorProfileId: "actor-mira", armorClass: 15 } },
+    }));
+    resetSdk([legacyPc("mira", { hp: null, hpMax: null })], room);
+    await applyHPMemoryToSceneForMissingHP(currentSceneEpoch(), { isCurrent: () => true });
+    assert.equal(sdkState.updates, 0);
+    // No card: the memory by name fills it, as before.
+    storage.delete("com.thebigpicture.initiative/initiativeCards/local");
+    resetSdk([legacyPc("mira", { hp: null, hpMax: null })], room);
+    await applyHPMemoryToSceneForMissingHP(currentSceneEpoch(), { isCurrent: () => true });
+    const meta = sdkState.items[0].metadata[META_KEY];
+    assert.deepEqual({ hp: meta.hp, hpMax: meta.hpMax }, { hp: 35, hpMax: 36 });
+  } finally {
+    globalThis.localStorage = previous;
+  }
+});

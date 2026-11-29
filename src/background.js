@@ -388,21 +388,47 @@ OBR.onReady(async () => {
       // card, hit points and play state by the roads of R1b, A4 and A5. After an import every character of the scene
       // is realigned (decision H1); at a scene opening only the ones just linked, the others the registry restores
       // already (decision H2). A changed scene stops it.
+      // Lot Q2 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md: the tokens a relink could not link (no single card for their
+      // name and image), by name, image and faction; the listener below does not try them again for the same ones.
+      const relinkTried = new Map();
+      const relinkKey = (item) => [item.name, item.image?.url, item.metadata?.[`${ID}/meta`]?.attitude].join("\u001f");
       const relinkActorTokens = async ({ realignAll = false } = {}) => {
         const sceneEpoch = currentSceneEpoch();
         const isCurrent = () => isCurrentSceneEpoch(sceneEpoch);
         try {
           if (!actorArchiveEnabled() || !await OBR.scene.isReady() || !isCurrent()) return;
           const sceneItems = await OBR.scene.items.getItems();
+          // Lot Q1: the hit points the memory by name holds for the tokens about to be linked, read before the link
+          // (the memory reads only tokens without an identity); seeded below when the character has none.
+          const legacyHPByItemId = new Map();
+          for (const item of sceneItems) {
+            if (item.layer !== "CHARACTER" || item.attachedTo || actorProfileIdFromItem(item) || !isLegacyActorMigrationEligible(item)) continue;
+            const legacyHP = await readLegacyHPMemoryForItem(item, sceneEpoch).catch(() => null);
+            if (legacyHP) legacyHPByItemId.set(item.id, legacyHP);
+          }
+          if (!isCurrent()) return;
           const migration = await migrateInitiativeCardActorIdentities(sceneItems, { isCurrent });
           if (!isCurrent()) return;
           const linked = new Set((migration.links || []).map((link) => link.actorProfileId).filter(Boolean));
+          // Lot Q1: with the memory by name no longer writing a token the registry can link, a character without hit
+          // points in the registry takes the memory's as a seed (the oldest date), as at start-up.
+          if (legacyHPByItemId.size && (migration.links || []).length) {
+            const existingVitals = await actorVitalsStore.read();
+            for (const link of migration.links || []) {
+              const legacyHP = legacyHPByItemId.get(link.itemId);
+              if (!legacyHP || !isCurrent()
+                || isValidActorVitalsRecord(actorVitalsRecordFor(existingVitals, link.actorProfileId))) continue;
+              await saveActorCanonicalHP(link.actorProfileId, legacyHP.hp, legacyHP.hpMax, { sceneEpoch, force: true, seed: true });
+            }
+            if (!isCurrent()) return;
+          }
           // Room test of 29/11 (Gunter, Dars and Ezmerelda without an identity after entering initiative, linked after
           // F5): the characters this relink tried and did not link, with what the card registry answered for them.
           const tried = sceneItems.filter((item) => item.layer === "CHARACTER" && !item.attachedTo
             && !actorProfileIdFromItem(item) && isLegacyActorMigrationEligible(item));
           const linkedItemIds = new Set((migration.links || []).map((link) => link.itemId));
           const missed = tried.filter((item) => !linkedItemIds.has(item.id));
+          for (const item of missed) relinkTried.set(item.id, relinkKey(item));
           if (missed.length) {
             const { registry } = await readInitiativeCardRegistry().catch(() => ({ registry: {} }));
             console.info("[actor-archive] riaggancio, non agganciati", missed.map((item) => {
@@ -456,20 +482,39 @@ OBR.onReady(async () => {
         }
       };
       // A token that appears in an open scene (dragged from the library) or becomes PG or ally there is linked too, at
-      // once: without this it kept its asset's values (0/0 HP) until a reload (room test of S4, 28/11). Each token is
-      // tried once for the same name, image and faction, so one without a card is not tried again at every change.
-      const relinkTried = new Map();
+      // once: without this it kept its asset's values (0/0 HP) until a reload (room test of S4, 28/11).
+      // Lot Q2 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md: the relink looks at the token's state, not at one event. A token
+      // is a candidate while it has no identity, until a relink found no single card for it (relinkTried, written by
+      // the relink); one that loses its identity (another page's write sent back its old metadata, 29/11) is again.
       let relinkTimer = null;
-      const relinkKey = (item) => [item.name, item.image?.url, item.metadata?.[`${ID}/meta`]?.attitude].join("\u001f");
       const unsubscribeRelinkItems = subscribeSceneItemChanges((event) => {
         if (!actorArchiveEnabled()) return;
-        const candidates = (Array.isArray(event?.changedRecords) ? event.changedRecords : [])
+        const records = Array.isArray(event?.changedRecords) ? event.changedRecords : [];
+        // Lot Q0: a token in initiative that had an identity and has none now, with what else changed in the event.
+        const lost = records.filter((record) => record?.after?.item && actorProfileIdFromItem(record?.before?.item)
+          && !actorProfileIdFromItem(record.after.item));
+        if (lost.length) {
+          console.info("[actor-archive] identità persa", lost.map((record) => {
+            const before = record.before.item.metadata?.[`${ID}/meta`] || {};
+            const after = record.after.item.metadata?.[`${ID}/meta`] || {};
+            return {
+              nome: record.after.item.name,
+              identitaPrima: `…${String(actorProfileIdFromItem(record.before.item)).slice(-8)}`,
+              pfPrima: `${before.hp}/${before.hpMax}`,
+              pfDopo: `${after.hp}/${after.hpMax}`,
+              schedaDopo: !!after.initiativeCard,
+              campiCambiati: [...new Set([...Object.keys(before), ...Object.keys(after)])]
+                .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key])),
+            };
+          }));
+          for (const record of lost) relinkTried.delete(record.after.item.id);
+        }
+        const candidates = records
           .map((record) => record?.after?.item)
           .filter((item) => item?.id && item.layer === "CHARACTER" && !item.attachedTo
             && !actorProfileIdFromItem(item) && isLegacyActorMigrationEligible(item)
             && relinkTried.get(item.id) !== relinkKey(item));
         if (!candidates.length) return;
-        for (const item of candidates) relinkTried.set(item.id, relinkKey(item));
         if (relinkTimer !== null) clearTimeout(relinkTimer);
         relinkTimer = setTimeout(() => {
           relinkTimer = null;
@@ -541,14 +586,6 @@ OBR.onReady(async () => {
               const items = await OBR.scene.items.getItems(ids);
               const later = await actorVitalsStore.read().catch(() => null);
               console.info("[actor-archive] ingresso in iniziativa, due secondi dopo", items.map((item) => describeEntered(item, later)));
-              // Room test of 29/11: in some scenes the relink at the entry did not run, and Gunter, Dars and Ezmerelda
-              // kept the memory by name's values until F5, while «Riallinea la scena» linked them. A token still
-              // without an identity two seconds after the entry is relinked again, once.
-              const unlinked = items.filter((item) => !actorProfileIdFromItem(item) && isLegacyActorMigrationEligible(item));
-              if (unlinked.length && isCurrentSceneEpoch(sceneEpoch)) {
-                console.info("[actor-archive] riaggancio ritentato", unlinked.map((item) => item.name));
-                await relinkActorTokens();
-              }
             })().catch(() => {});
           }, 2000);
         })().catch(() => {});

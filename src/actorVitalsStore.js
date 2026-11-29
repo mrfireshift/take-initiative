@@ -828,6 +828,12 @@ export function createActorVitalsStore({
       && actorProfileIdFromItem(candidates.find((item) => itemId(item) === id))).map(([id]) => id);
     const alreadyRestored = new Set(appearedIds.filter((id) => hydratedItems.get(id)
       === actorProfileIdFromItem(candidates.find((item) => itemId(item) === id))));
+    // Lot Q3 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md: a token that lost its identity (another page sent back its old
+    // metadata, 29/11) is forgotten; when it takes it again it is restored again, as a token just linked.
+    for (const item of candidates) {
+      const id = itemId(item);
+      if (id && hydratedItems.has(id) && !actorProfileIdFromItem(item)) hydratedItems.delete(id);
+    }
     for (const item of candidates) {
       const id = itemId(item);
       const actorProfileId = actorProfileIdFromItem(item);
