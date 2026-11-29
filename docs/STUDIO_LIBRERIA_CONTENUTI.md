@@ -3,8 +3,8 @@
 Stato: studio, 29/11. Nessun codice del plugin scritto. Decisioni L-D1…L-D7 approvate dal GM il 29/11 come proposte.
 L0 fatto il 29/11 (§9, «Esito di L0»): buff e aure vuoti, statblock e profili dei boss diversi tra i due computer,
 pacchetti uguali. Il 29/11 il GM ha approvato l'ordine nuovo dei lotti e L-D8 (128 kB per valore nella libreria).
-Primo giro (L1 + L2 + L5) approvato e fatto il 29/11 (§10, «Esito del primo giro»): resta da reinstallare lo script sul
-server e la prova in stanza D6.
+Primo giro (L1 + L2 + L5) approvato e fatto il 29/11 (§10, «Esito del primo giro»); lo script del server è alla versione
+2 e passa i 22 controlli. Restano il deploy e la prova in stanza D6.
 
 Continua `docs/STUDIO_ARCHIVIO_ATTORI.md` e `docs/PIANO_ARCHIVIO_ATTORI.md`: lì il server tiene i dati degli attori di
 una stanza, qui si chiede se può tenere anche ciò che il GM prepara una volta e usa in ogni stanza.
@@ -547,6 +547,7 @@ degli attori: è una riga.
 
 Resta:
 
-- il GM reinstalla lo script sul server (L-D6), guidato, e fa girare la verifica;
+- ~~il GM reinstalla lo script sul server (L-D6) e fa girare la verifica~~: fatto il 29/11, tutti i 22 controlli passati
+  sul server dell'archivio;
 - la prova in stanza D6;
 - poi L4, i profili dei boss, con la sua patch scritta qui prima del codice.
