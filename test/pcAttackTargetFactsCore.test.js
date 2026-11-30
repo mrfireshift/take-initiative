@@ -105,3 +105,19 @@ test("Console: la pill di un incantesimo si chiama come l'effetto («+2 CA»): l
   assert.equal(facts.influence, "Influenzata da Scudo della fede, +2");
   assert.equal(facts.main, "CA 20");
 });
+
+test("Console: l'effetto di un incantesimo rimanda alla sua voce con parentEffectId («Influenzata da +5 CA» di Scudo, prova in stanza del 30/11)", () => {
+  const meta = { initiativeCard: { armorClass: 10 },
+    "com.thebigpicture.initiative/spells": [{ name: "Scudo", instanceId: "spell-1", spellId: "shield" },
+      { name: "Benedizione", instanceId: "spell-2", spellId: "" }],
+    conditions: { instances: [
+      { id: "a", condition: "+5 CA", active: true, type: "spell", parentEffectId: "spell-1", effectId: "armor-class-bonus",
+        summaryParts: [{ id: "shield-armor-class", label: "+5 CA" }], mechanics: { armorClass: { bonus: 5 } } },
+      { id: "b", condition: "+1 CA", active: true, type: "spell", parentEffectId: "spell-2",
+        summaryParts: [{ id: "custom-armor-class", label: "+1 CA" }] },
+    ] } };
+  const facts = pcAttackTargetFacts({ targetItem: token(meta, "Anyanca"), rollsToHit: true, attackBonus: 6 });
+  assert.equal(facts.influence, "Influenzata da Scudo, +5; Benedizione, +1", "the spell's name, from the catalog or its entry");
+  assert.equal(facts.main, "CA 16");
+  assert.equal(facts.need, "Serve 10 o più per colpire");
+});

@@ -39,15 +39,21 @@ function armorClassChange(instance, label) {
 // 16») or a mechanics bonus. [{ name, label, bonus?, floor? }], one per effect name.
 export function targetArmorClassEffects(meta) {
   const effects = new Map();
+  const spells = Array.isArray(meta?.[`${ID}/spells`]) ? meta[`${ID}/spells`] : [];
   for (const instance of activeInstances(meta)) {
     const parts = Array.isArray(instance.summaryParts) ? instance.summaryParts : [];
     const part = parts.find((entry) => /armor-class/.test(text(entry?.id)));
     const mechanicsBonus = finite(instance.mechanics?.armorClass?.bonus);
     const label = text(part?.label) || (mechanicsBonus !== null ? `CA ${signed(mechanicsBonus)}` : "");
     if (!label) continue;
-    // A spell's pill is named by its effect («+2 CA»): the spell's own name comes first (30/11, room test of B76).
-    const spell = text(instance.spellId) ? getSpellDefinition(text(instance.spellId)) : null;
-    const name = text(spell?.displayName) || text(spell?.name) || text(instance.condition) || text(instance.displayLabel) || text(instance.spellId);
+    // A spell's pill is named by its effect («+2 CA»): the spell's own name comes first (30/11, room tests of B76). The
+    // effect carries no spellId: it points to its spell's entry (meta[ID/spells]) through parentEffectId.
+    const parent = text(instance.parentEffectId)
+      ? spells.find((entry) => text(entry?.instanceId) === text(instance.parentEffectId)) : null;
+    const spellId = text(instance.spellId) || text(parent?.spellId);
+    const spell = spellId ? getSpellDefinition(spellId) : null;
+    const name = text(spell?.displayName) || text(parent?.name) || text(spell?.name) || text(instance.condition)
+      || text(instance.displayLabel) || spellId;
     if (name && !effects.has(name)) effects.set(name, { name, label, ...armorClassChange(instance, label) });
   }
   return [...effects.values()];
