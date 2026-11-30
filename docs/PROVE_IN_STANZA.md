@@ -105,7 +105,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B76. CA e tiri salvezza del bersaglio nella console | 4 |
 | B77. Scheda «Statblock» nella console attacchi | 3 |
 | B78. «Stabilizzare» e TS contro la morte dei PNG ricorrenti | 4 |
-| **C. Tracker e UX** | **62** |
+| **C. Tracker e UX** | **68** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
 | C3. Riposo del gruppo (U6′) | 3 |
@@ -119,6 +119,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C11. Modalità di movimento sulla riga del nome | 3 |
 | C12. «Il gruppo» e i valori chiave dei PG | 8 |
 | C13. Personaggi caricati fuori dall'iniziativa | 6 |
+| C14. Valori chiave sulle card (CA, CD, TS) | 6 |
 | **D. Avvisi, registro e gioco online** | **75** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
@@ -139,7 +140,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **833** |
+| **Totale** | **839** |
 
 ## A. Incantesimi
 
@@ -1525,6 +1526,17 @@ Fonte: richiesta dell'utente del 29/11, decisioni F1–F6 di `docs/STUDIO_CARICA
 - [ ] **Chi resta nudo:** un mostro trascinato dalla barra resta senza dati. Il token di un PG messo sul livello degli oggetti, come una statua, resta senza dati e senza barra.
 - [ ] **Poi in iniziativa:** aggiungi il PG con il «+»: entra come PG, con i suoi PF, senza valori vecchi e senza ricaricare.
 - [ ] **Archivio spento:** con l'archivio spento il token trascinato resta nudo. «Colpo d'occhio» lo mostra comunque con i valori della scheda e la nota «mai entrato nel tracker».
+
+### C14. Valori chiave sulle card (CA, CD, TS)
+
+Fonte: richiesta dell'utente del 30/11, decisioni P1–P6 di `docs/STUDIO_INFO_SULLE_CARD.md`, test in `test/cardPeekCore.test.js`. Le voci sono nuove.
+
+- [ ] **Vista espansa, tenere premuto:** tieni premuto «Il gruppo» per mezzo secondo. Su tutte le card, PG e mostri, compare una fascia con CA e CD a sinistra e i sei TS in una piccola tabella (For Des Cos Int Sag Car). Il ritratto e il nome restano visibili. Rilasciando le fasce spariscono e il popover non si apre.
+- [ ] **Clic breve:** un clic breve su «Il gruppo» apre il popover come prima, senza fasce.
+- [ ] **Vista compatta:** nel menu «…» la voce «Valori sulle card» le accende e resta accesa («accesi» accanto al nome) finché non la scegli di nuovo. Le fasce coprono nome e PF, il ritratto resta visibile. Passando alla vista espansa si spengono.
+- [ ] **Tasto Alt:** con il tracker attivo (dopo un clic su di esso), tieni premuto Alt: le fasce compaiono nelle due viste e spariscono al rilascio, o quando passi a un'altra finestra.
+- [ ] **Valori giusti:** un PG con la scheda mostra CA, CD e i TS con le competenze; un mostro senza CD mostra solo la CA, e per i TS che lo statblock non elenca il modificatore della caratteristica. In Forma selvatica la CA è della forma. Un valore che manca è un trattino. Le Azioni Epiche, le Tane e i gruppi chiusi non hanno fascia.
+- [ ] **Schermo dei giocatori:** la finestra dei giocatori non ha fasce, né la voce del menu; Alt non fa niente.
 
 ## D. Avvisi, registro e gioco online
 

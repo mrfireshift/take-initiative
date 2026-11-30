@@ -10,6 +10,7 @@ const COMPACT_ADMIN_MENU_ACTION_SELECTORS = Object.freeze({
   history: "[data-history='1']",
   "group-rest": "[data-group-rest='1']",
   "party-glance": "[data-party-glance='1']",
+  "card-peek": "[data-card-peek-toggle='1']",
   "add-all": "[data-add-all-initiative='1']",
   "map-labels": "[data-map-labels-cycle='1']",
   options: "[data-options-panel='1']",

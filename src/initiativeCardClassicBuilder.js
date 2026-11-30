@@ -41,6 +41,7 @@ import {
 } from "./cardIconButton.js";
 import { extendHitArea } from "./hitAreaCore.js";
 import { hasReactionUsed } from "./reactionTrackerCore.js";
+import { buildCardPeek } from "./cardPeekCore.js";
 
 export function buildClassicTrackerCard(e, context) {
   // A Paragon's extra turn (`boss::p1`) is a card of the same token: what the card writes goes to the token.
@@ -1282,6 +1283,11 @@ if (IS_GM) {
   bindHPEditorForEntry(pill, hpFill, setHPDeltaButtonActive, e);
 }
 }
+      // docs/STUDIO_INFO_SULLE_CARD.md: the band of key values, hidden until the GM holds it up (data-peek on the root).
+      if (IS_GM && e.cardPeek && !e.__groupCollapsed) {
+        const peekBand = buildCardPeek(e.cardPeek, { layout: "classic", left: CONTENT_LEFT - 6 });
+        if (peekBand) card.appendChild(peekBand);
+      }
       // The launchers stand on the portrait: in the header, whose height is the portrait's, however the card grows.
       mountTrackerQuickActions?.(card, e, { anchor: header });
       __applyTrackerSelectionState(card);

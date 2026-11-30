@@ -205,6 +205,7 @@ import { buildLegendaryResourcePips } from "./initiativeCardBossClassic.js";
 import { buildClassicTrackerCard } from "./initiativeCardClassicBuilder.js";
 import { PARTY_GLANCE_POPOVER_ID, PARTY_GLANCE_WIDTH } from "./partyGlanceCore.js";
 import { transformationArmorClassView } from "./transformationFormsCore.js";
+import { cardPeekValues } from "./cardPeekCore.js";
 import {
   getInitiativeCard,
   rememberedActorAttitudesForItems,
@@ -2271,11 +2272,84 @@ function makePartyGlanceBtn() {
   icon.alt = "";
   Object.assign(icon.style, { width: "14px", height: "14px", display: "block", pointerEvents: "none" });
   b.appendChild(icon);
+  b.title = "Il gruppo: CA, percezione passiva, CD e TS dei PG (solo GM). Tieni premuto per vedere CA, CD e TS su tutte le card";
+  // docs/STUDIO_INFO_SULLE_CARD.md (P1): held past a quarter of a second it shows the cards' band and opens nothing.
+  bindCardPeekHold(b, { delayMs: CARD_PEEK_HOLD_MS });
   b.addEventListener("click", (event) => {
     event.stopPropagation();
+    if (b.__cardPeekSwallowClick) {
+      b.__cardPeekSwallowClick = false;
+      return;
+    }
     void openPartyGlancePopover("glance");
   });
   return b;
+}
+
+// docs/STUDIO_INFO_SULLE_CARD.md: the key values (AC, spell save DC, saves) on every card while the GM holds them up.
+// Each card carries its band, hidden; a source here (a held button, the Alt key) sets data-peek on the tracker's root
+// and the CSS of index.html shows the bands. No render, no write: only an attribute.
+const CARD_PEEK_HOLD_MS = 250;
+const __cardPeekSources = new Set();
+function setCardPeekSource(source, on) {
+  if (on) __cardPeekSources.add(source);
+  else __cardPeekSources.delete(source);
+  if (__cardPeekSources.size) container.dataset.peek = "true";
+  else delete container.dataset.peek;
+}
+// Holding the button shows the bands (after delayMs; at once with 0); releasing it hides them. After a hold past the
+// delay, the click that follows is marked to be swallowed (__cardPeekSwallowClick).
+// Bound before the role is known: the buttons are only placed in the GM's tracker, and the players' cards have no band.
+function bindCardPeekHold(button, { delayMs = 0 } = {}) {
+  const source = Symbol("card-peek-hold");
+  let timer = 0;
+  const release = () => {
+    clearTimeout(timer);
+    timer = 0;
+    if (__cardPeekSources.has(source)) {
+      setCardPeekSource(source, false);
+      if (delayMs > 0) button.__cardPeekSwallowClick = true;
+    }
+  };
+  button.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    button.__cardPeekSwallowClick = false;
+    try { button.setPointerCapture(event.pointerId); } catch {}
+    clearTimeout(timer);
+    if (delayMs > 0) timer = setTimeout(() => setCardPeekSource(source, true), delayMs);
+    else setCardPeekSource(source, true);
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) button.addEventListener(type, release);
+  // A long press on a touch screen opens no menu.
+  button.addEventListener("contextmenu", (event) => {
+    if (__cardPeekSources.has(source)) event.preventDefault();
+  });
+  // From the keyboard, Space or Enter held down does the same, with no delay.
+  button.addEventListener("keydown", (event) => {
+    if ((event.key === " " || event.key === "Enter") && !event.repeat && delayMs === 0) setCardPeekSource(source, true);
+  });
+  button.addEventListener("keyup", (event) => {
+    if (event.key === " " || event.key === "Enter") release();
+  });
+  button.addEventListener("blur", release);
+}
+// P3: the Alt key, held while the tracker has the keyboard, does the same in both views; leaving the window lets go.
+let __cardPeekAltMounted = false;
+function __mountCardPeekAltKey() {
+  if (__cardPeekAltMounted || !IS_GM) return;
+  __cardPeekAltMounted = true;
+  window.addEventListener("keydown", (event) => {
+    if (event.key !== "Alt" || event.repeat) return;
+    event.preventDefault();
+    setCardPeekSource("alt", true);
+  });
+  window.addEventListener("keyup", (event) => {
+    if (event.key === "Alt") setCardPeekSource("alt", false);
+  });
+  window.addEventListener("blur", () => setCardPeekSource("alt", false));
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) setCardPeekSource("alt", false);
+  });
 }
 
 // tab: "glance" («Colpo d'occhio») or "rest" («Riposo»), two pages of the same popover (partyTabs.js). Open on the
@@ -3539,11 +3613,22 @@ Object.assign(compactHeaderRow.style, {
 });
 const compactAdminMenu = document.createElement("div");
 const compactMoreButton = mkBtn("…");
+// P2 of docs/STUDIO_INFO_SULLE_CARD.md: in the compact view «Il gruppo» lives in the "…" menu and the column under the
+// round has no room for a button of its own (measured at the bench, 30/11): the menu's «Valori sulle card» switches the
+// bands on until chosen again, through this hidden button.
+const cardPeekToggleButton = document.createElement("button");
+cardPeekToggleButton.type = "button";
+cardPeekToggleButton.dataset.cardPeekToggle = "1";
+cardPeekToggleButton.style.display = "none";
+cardPeekToggleButton.addEventListener("click", () => {
+  setCardPeekSource("toggle", !__cardPeekSources.has("toggle"));
+});
 const COMPACT_ADMIN_MENU_ID = `${ID}/compact-admin-menu`;
 const COMPACT_ADMIN_MENU_CHANNEL = `${ID}/compact-admin-menu`;
 const COMPACT_ADMIN_MENU_WIDTH = 216;
-// Eight items (lot Q2 of docs/STUDIO_INFO_RAPIDE_PG.md added «Il gruppo»): 34px more than seven.
-const COMPACT_ADMIN_MENU_HEIGHT = 290;
+// Nine items (lot Q2 of docs/STUDIO_INFO_RAPIDE_PG.md added «Il gruppo», docs/STUDIO_INFO_SULLE_CARD.md «Valori sulle
+// card»): 34px each.
+const COMPACT_ADMIN_MENU_HEIGHT = 324;
 // The compact panel has no room for the map labels' mode: the "…" menu cycles it through this hidden button, and
 // a notification says the mode just chosen.
 const EFFECTS_DISPLAY_MODE_MENU_LABELS = Object.freeze({
@@ -3626,7 +3711,8 @@ function __openCompactAdminMenu() {
     await OBR.popover.open({
       id: COMPACT_ADMIN_MENU_ID,
       url: `/compact-admin-menu.html?request=${encodeURIComponent(requestId)}&mapLabels=${
-        encodeURIComponent(normalizeEffectsDisplayModeControlValue(effectsDisplayModeControl.dataset.mode))}`,
+        encodeURIComponent(normalizeEffectsDisplayModeControlValue(effectsDisplayModeControl.dataset.mode))}${
+        __cardPeekSources.has("toggle") ? "&cardPeek=1" : ""}`,
       width: COMPACT_ADMIN_MENU_WIDTH,
       height: COMPACT_ADMIN_MENU_HEIGHT,
       anchorReference: "POSITION",
@@ -4138,7 +4224,7 @@ function mountCompactSideControls() {
   roundStatus.remove();
   compactHeaderRow.replaceChildren();
   if (IS_GM) {
-    compactAdminMenu.replaceChildren(roundResetSlot, roundHistorySlot, roundActions, mapLabelsCycleButton);
+    compactAdminMenu.replaceChildren(roundResetSlot, roundHistorySlot, roundActions, mapLabelsCycleButton, cardPeekToggleButton);
     compactBottomControls.replaceChildren(layoutToggleButton, compactMoreButton);
   } else {
     compactAdminMenu.replaceChildren();
@@ -4151,6 +4237,8 @@ function mountCompactSideControls() {
 
 function restoreClassicHeader() {
   setCompactAdminMenuOpen(false);
+  // The compact menu's switch has no place in the extended view: the bands go off with it.
+  setCardPeekSource("toggle", false);
   compactHeaderRow.replaceChildren();
   compactAdminMenu.replaceChildren();
   compactBottomControls.replaceChildren();
@@ -5635,6 +5723,9 @@ function entryFromSceneItem(it, characterBuildBySourceId = null) {
       passivePerception: initiativeCard.passivePerception ?? null,
       spellSaveDC: initiativeCard.spellSaveDC ?? null,
     } : null,
+    // docs/STUDIO_INFO_SULLE_CARD.md: the AC, spell save DC and saves of every creature, for the band the GM holds up
+    // on the cards; on the GM's client only.
+    cardPeek: IS_GM ? cardPeekValues(it) : null,
     // ⚡ lists the quick actions, then the favourite spells of the character's spellbook.
     quickActions: IS_GM
       ? spellbookTrackerQuickActions(initiativeCard)
@@ -12284,6 +12375,7 @@ try {
       IS_GM = String(role).toUpperCase() === "GM";
       __mountHistoryUndoShortcut();
       __mountTurnShortcut();
+      __mountCardPeekAltKey();
       __mountTurnNoticeReplayListener();
       await mountSpeedCheckEnabledSync({ authority: IS_GM });
       OBR.broadcast.onMessage(`${ID}/compact-speed-readout`, (event) => {

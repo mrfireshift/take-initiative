@@ -11,6 +11,8 @@ const requestId = params.get("request") || "";
 // The current mode of the effect labels on the map; choosing the item moves to the next one.
 const MAP_LABEL_MODES = Object.freeze({ compact: "compatte", all: "complete", selected: "complete sui selezionati" });
 const mapLabelsMode = MAP_LABEL_MODES[params.get("mapLabels")] || MAP_LABEL_MODES.selected;
+// docs/STUDIO_INFO_SULLE_CARD.md (P2): the key values on the cards, on until chosen again.
+const cardPeekOn = params.get("cardPeek") === "1";
 const shell = document.querySelector("#shell");
 const menu = document.querySelector("#menu");
 let closeOnBlurArmed = false;
@@ -69,6 +71,7 @@ if (requestId) {
     { action: "history", label: "Cronologia", icon: "history.svg" },
     { action: "group-rest", label: "Riposo del gruppo", icon: "group-rest.svg" },
     { action: "party-glance", label: "Il gruppo", icon: "party-glance.svg" },
+    { action: "card-peek", label: "Valori sulle card", detail: cardPeekOn ? "accesi" : "spenti", icon: "👁" },
     { action: "map-labels", label: "Etichette mappa", detail: mapLabelsMode, icon: "☷" },
     { action: "options", label: "Opzioni", icon: "options.svg" },
     { action: "add-all", label: "Aggiungi attori", icon: "+" },

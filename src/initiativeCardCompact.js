@@ -19,6 +19,7 @@ import { HIT_AREA_MIN_SIZE, extendHitArea } from "./hitAreaCore.js";
 import { CARD_ICON_BUTTON_SIZE, buildCardIconGlyph, markHiddenTokenPortrait, styleCardIconButton } from "./cardIconButton.js";
 import { canOpenInitiativeCardSheet, initiativeCardSheetLabel, initiativeCardSheetTitle } from "./initiativeCardSheetAccessCore.js";
 import { trackerDeathSaves, VITAL_STATE } from "./trackerVitalStateCore.js";
+import { buildCardPeek } from "./cardPeekCore.js";
 import { quickHPBarSegments, quickHPStateOf, TEMP_HP_COLOR } from "./quickHpCore.js";
 
 // Lot L4 of the tracker UI study: a creature at 0 HP. KO keeps some colour; a dead one turns grey. The classic card
@@ -556,6 +557,11 @@ export function buildCompactCardShell(
     card.dataset.groupDeck = "1";
   }
   card.__selectionBaseShadow = card.style.boxShadow;
+  // docs/STUDIO_INFO_SULLE_CARD.md: the band of key values, hidden until the GM holds it up (data-peek on the root).
+  if (entry?.cardPeek && !entry.__groupCollapsed) {
+    const peekBand = buildCardPeek(entry.cardPeek, { layout: "compact" });
+    if (peekBand) card.appendChild(peekBand);
+  }
   return card;
 }
 

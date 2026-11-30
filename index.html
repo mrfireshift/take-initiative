@@ -86,6 +86,12 @@
         display: none !important;
       }
 
+      /* The cards' band of key values (docs/STUDIO_INFO_SULLE_CARD.md): built hidden in each GM card, shown while the
+         GM holds «Il gruppo», «👁» or Alt (data-peek on the tracker's root). */
+      [data-peek="true"] [data-card-peek="1"] {
+        display: block !important;
+      }
+
       /* The round in the compact bar's left column: a small caption over a number large enough for the table. */
       [data-tracker-layout="compact"] #tbp-round-label {
         display: flex;
