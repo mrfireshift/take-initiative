@@ -33,14 +33,14 @@ test("Console: «CA 23. Serve 16 o più per colpire.» e «(Influenzata da …, 
     { id: "e", condition: "Vincolo di interdizione", active: true, mechanics: { armorClass: { bonus: 1 } } },
   ] } };
   assert.deepEqual(targetArmorClassEffects(meta), [
-    { name: "Scudo della Fede", label: "CA +2", bonus: 2 }, { name: "Velocità", label: "CA +2", bonus: 2 },
+    { name: "Scudo della fede", label: "CA +2", bonus: 2 }, { name: "Velocità", label: "CA +2", bonus: 2 },
     { name: "Vincolo di interdizione", label: "CA +1", bonus: 1 },
   ]);
   const facts = pcAttackTargetFacts({ targetItem: token(meta, "Dars"), rollsToHit: true, attackBonus: 7 });
   assert.equal(facts.main, "CA 23", "18 + 2 + 2 + 1");
-  assert.equal(facts.influence, "Influenzata da Scudo della Fede, +2; Velocità, +2; Vincolo di interdizione, +1");
+  assert.equal(facts.influence, "Influenzata da Scudo della fede, +2; Velocità, +2; Vincolo di interdizione, +1");
   assert.equal(facts.need, "Serve 16 o più per colpire");
-  assert.deepEqual(facts.effects, ["Scudo della Fede: CA +2", "Velocità: CA +2", "Vincolo di interdizione: CA +1"]);
+  assert.deepEqual(facts.effects, ["Scudo della fede: CA +2", "Velocità: CA +2", "Vincolo di interdizione: CA +1"]);
   assert.match(facts.title, /CA 18 sulla scheda, 23 con gli effetti attivi/);
 });
 
@@ -94,4 +94,14 @@ test("Console: Pelle coriacea alza la CA al minimo, Armatura magica resta nomina
   assert.equal(facts.main, "CA 17");
   assert.equal(facts.influence, "Influenzata da Pelle coriacea, minimo 16; Armatura magica, CA 13 + Des, non contata; Scudo, +5");
   assert.match(facts.title, /Non contati: Armatura magica/);
+});
+
+test("Console: la pill di un incantesimo si chiama come l'effetto («+2 CA»): la riga usa il nome dell'incantesimo", () => {
+  const meta = { initiativeCard: { armorClass: 18 }, conditions: { instances: [
+    { id: "a", condition: "+2 CA", active: true, spellId: "shield-of-faith", summaryParts: [{ id: "shield-of-faith-armor-class", label: "CA +2" }],
+      mechanics: { armorClass: { bonus: 2 } } },
+  ] } };
+  const facts = pcAttackTargetFacts({ targetItem: token(meta, "Dars"), rollsToHit: true, attackBonus: 7 });
+  assert.equal(facts.influence, "Influenzata da Scudo della fede, +2");
+  assert.equal(facts.main, "CA 20");
 });

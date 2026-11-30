@@ -6,6 +6,7 @@
 import { ID } from "./constants.js";
 import { activeTransformation, transformationArmorClassView } from "./transformationFormsCore.js";
 import { pcAttackTargetSaveBonus } from "./pcAttackCore.js";
+import { getSpellDefinition } from "./spells-srd.js";
 
 const META_KEY = `${ID}/meta`;
 export const PC_ATTACK_TARGET_SAVE_SHORT = Object.freeze({ str: "For", dex: "Des", con: "Cos", int: "Int", wis: "Sag", cha: "Car" });
@@ -44,7 +45,9 @@ export function targetArmorClassEffects(meta) {
     const mechanicsBonus = finite(instance.mechanics?.armorClass?.bonus);
     const label = text(part?.label) || (mechanicsBonus !== null ? `CA ${signed(mechanicsBonus)}` : "");
     if (!label) continue;
-    const name = text(instance.condition) || text(instance.displayLabel) || text(instance.spellId);
+    // A spell's pill is named by its effect («+2 CA»): the spell's own name comes first (30/11, room test of B76).
+    const spell = text(instance.spellId) ? getSpellDefinition(text(instance.spellId)) : null;
+    const name = text(spell?.displayName) || text(spell?.name) || text(instance.condition) || text(instance.displayLabel) || text(instance.spellId);
     if (name && !effects.has(name)) effects.set(name, { name, label, ...armorClassChange(instance, label) });
   }
   return [...effects.values()];
