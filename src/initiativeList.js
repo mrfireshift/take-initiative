@@ -235,7 +235,7 @@ import { executeSpellBoardTokenStateUpdate } from "./spellApplicationExecutor.js
 import { SPELL_TURN_PROMPT_ACTION_CHANNEL } from "./callLightningTurnPromptController.js";
 import { DELAYED_BLAST_FIREBALL_ID, DELAYED_BLAST_FIREBALL_POPOVER_HEIGHT } from "./delayedBlastFireballRules.js";
 import { spellActiveResolutionPopoverId } from "./spellActiveResolutionCore.js";
-import { buildBossActionsLauncher, buildTrackerConsoleLauncher, buildTrackerQuickActionLauncher, trackerHasConsoleEntries, trackerQuickActionsForGroup } from "./trackerQuickActions.js";
+import { buildBossActionsLauncher, buildTrackerConsoleLauncher, buildTrackerQuickActionLauncher, buildTrackerStatblockLauncher, trackerHasConsoleEntries, trackerQuickActionsForGroup } from "./trackerQuickActions.js";
 import {
   CLASS_FEATURE_BY_ID,
   buildClassFeatureContextEntries,
@@ -9472,9 +9472,13 @@ function __mountTrackerQuickActions(card, sourceEntry, { compact = false, anchor
     ||
     !card
     || !sourceEntry
-    || sourceEntry.__groupCollapsed
     || isLairId(sourceEntry.id)
   ) {
+    return;
+  }
+  // A collapsed group has only the stat block's circle (P3 of docs/STUDIO_POPOUT_STATBLOCK.md): its first monster's.
+  if (sourceEntry.__groupCollapsed) {
+    __mountStatblockLauncher(anchor || card, sourceEntry, { compact, offset: 0, belowCorner: false });
     return;
   }
   // An Epic Action card is its boss's turn: only the Boss Actions circle, a reminder that opens its boss's console.
@@ -9543,6 +9547,27 @@ function __mountTrackerQuickActions(card, sourceEntry, { compact = false, anchor
       launchers += 1;
     }
   }
+  __mountStatblockLauncher(host, sourceEntry, { compact, offset: launchers, belowCorner });
+}
+
+// The stat block popout's circle (docs/STUDIO_POPOUT_STATBLOCK.md, P1–P3): last in the launchers' column, on a monster
+// with its stat block in this browser; on a collapsed group, its first such member. A Paragon's extra turn is the token's.
+function __mountStatblockLauncher(host, sourceEntry, { compact = false, offset = 0, belowCorner = false } = {}) {
+  const members = sourceEntry.__groupCollapsed && Array.isArray(sourceEntry.__groupMembers) ? sourceEntry.__groupMembers : [sourceEntry];
+  const monster = members.find((entry) => entry?.hasStatblock === true);
+  if (!monster) return;
+  const itemId = splitParagonId(monster.id).baseId;
+  const launcher = buildTrackerStatblockLauncher({
+    offset,
+    compact,
+    belowCorner,
+    iconUrl: (import.meta.env.BASE_URL || "/") + "statblock-popout.svg",
+    onOpen: () => {
+      void import("./statblockPopout.js").then((module) => module.openStatblockPopout(itemId))
+        .catch((error) => console.warn("[statblock-popout]", error?.message || error));
+    },
+  });
+  if (launcher) host.appendChild(launcher);
 }
 
 async function __getInitiativeCardContextMenuPlacement(event) {

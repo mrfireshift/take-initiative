@@ -105,7 +105,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B76. CA e tiri salvezza del bersaglio nella console | 4 |
 | B77. Scheda «Statblock» nella console attacchi | 3 |
 | B78. «Stabilizzare» e TS contro la morte dei PNG ricorrenti | 4 |
-| **C. Tracker e UX** | **77** |
+| **C. Tracker e UX** | **78** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
 | C3. Riposo del gruppo (U6′) | 3 |
@@ -120,7 +120,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C12. «Il gruppo» e i valori chiave dei PG | 8 |
 | C13. Personaggi caricati fuori dall'iniziativa | 6 |
 | C14. Valori chiave sulle card (CA, CD, TS) | 7 |
-| C15. Statblock a parte, da tenere a schermo | 8 |
+| C15. Statblock a parte, da tenere a schermo | 9 |
 | **D. Avvisi, registro e gioco online** | **75** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
@@ -141,7 +141,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **848** |
+| **Totale** | **849** |
 
 ## A. Incantesimi
 
@@ -1545,6 +1545,7 @@ Fonte: richiesta dell'utente del 30/11, decisioni P1–P6 di `docs/STUDIO_INFO_S
 Fonte: richiesta dell'utente del 01/12, decisioni D1–D6 di `docs/STUDIO_POPOUT_STATBLOCK.md`, test in `test/statblockPopoutCore.test.js`. Le voci sono nuove. Serve un mostro con lo statblock in questo browser (importato da 5eTools o incollato).
 
 - [ ] **Aperture:** il pulsante con l'icona dello statblock (solo icona, tooltip «Statblock a parte») nella scheda «Statblock» della console attacchi e accanto a «Statblock originale» nella scheda del mostro (il clic non apre né chiude il riquadro della scheda); nel menu della card non c'è più. Ognuna apre lo stesso riquadro, a destra della mappa; riaprire lo stesso mostro non ne apre un secondo.
+- [ ] **Cerchietto sulla card:** sulle card dei mostri con lo statblock, solo per il GM, c'è un cerchietto azzurro con l'icona dello statblock nella colonna di ⚡ e 🗡️: nella vista espansa in basso a sinistra del ritratto, nella compatta l'ultimo della colonna di destra. Un clic apre il riquadro e non seleziona la card. Su un gruppo chiuso sta sotto il ± e apre lo statblock del primo; nessun cerchietto su PG, Azioni Epiche e Tane.
 - [ ] **Formattazione:** lo statblock è quello della console e della scheda: etichette in grassetto, tabella delle caratteristiche, titoli delle sezioni; uno statblock incollato tiene i suoi a capo.
 - [ ] **Testata viva:** nome, CA e PF in testa; con Scudo sul mostro la CA sale e sotto compare «(Influenzata da Scudo, +5)»; le condizioni sono pill con il nome. Un danno o una condizione nuova si vedono subito, senza riaprire.
 - [ ] **Pillola:** «−» lo riduce a una pillola «Goblin · CA 15 · PF 7/7»; un clic sulla pillola (o «+») lo riapre alla misura di prima. Riquadro e pillola si trascinano dalla testata e restano dove li lasci.

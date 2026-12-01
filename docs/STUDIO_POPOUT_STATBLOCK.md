@@ -153,3 +153,14 @@ La richiesta dell'utente:
 | **P2** | Disegno: cerchietto da 15 px come ⚡ e 🗡️, icona dello statblock in azzurro | **sì** |
 | **P3** | Su un gruppo chiuso (mazzo di goblin): il cerchietto apre lo statblock del primo | **sì** |
 
+**Esito del pulsantino (01/12).** P1–P3 approvate e fatte.
+- `buildTrackerStatblockLauncher` (`trackerQuickActions.js`): il cerchietto dei lanciatori con l'icona dello statblock
+  in azzurro; nella vista espansa al posto fisso `statblock` (un passo e mezzo sotto il centro del ritratto), nella vista
+  compatta dopo l'ultimo lanciatore della colonna di destra.
+- `__mountStatblockLauncher` (`initiativeList.js`), chiamato da `__mountTrackerQuickActions`: solo per il GM, sulle card
+  con `hasStatblock`; su un gruppo chiuso, il primo mostro del gruppo con lo statblock; il turno in più di un Paragon apre
+  il suo token. Niente su Azioni Epiche e Tane.
+- Al banco, nelle due viste: Auril (Boss Epico, quarto della colonna nella vista espansa, sotto «E» e Console Boss nella
+  compatta), due goblin, il gruppo chiuso dei goblin (sotto il ±). Il clic apre il riquadro giusto e non seleziona la
+  card.
+

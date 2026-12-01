@@ -15,7 +15,8 @@ const LAUNCHER_PITCH = LAUNCHER_SIZE + 2 * LAUNCHER_RING;
 // The column straddles the portrait rim, a few px left of where the badge stands in the player view, towards
 // the list's edge; no further, or the list would clip the ring of the active card (scaled 1.035 about its centre).
 const CLASSIC_LAUNCHER_AXIS = -12;
-const CLASSIC_LAUNCHER_SLOT = Object.freeze({ boss: -1.5, quick: -0.5, console: 0.5, spells: 0, attacks: 1 });
+// The stat block popout (docs/STUDIO_POPOUT_STATBLOCK.md, P1) a pitch and a half below, at the portrait's lower left.
+const CLASSIC_LAUNCHER_SLOT = Object.freeze({ boss: -1.5, quick: -0.5, console: 0.5, statblock: 1.5, spells: 0, attacks: 1 });
 // The compact card: a column on the portrait's right, rings touching as in the classic card, the first circle level
 // with the portrait's top. The initiative badge and the character sheet hold the left side, the KO badge sits on the
 // portrait; only an Epic Boss keeps a badge in the top-right corner ("E"), and there the column starts below it.
@@ -137,6 +138,56 @@ export function buildTrackerConsoleLauncher({
   });
   container.appendChild(button);
   container.__consoleButton = button;
+  return container;
+}
+
+// The stat block popout (docs/STUDIO_POPOUT_STATBLOCK.md, P1–P2): the launchers' circle with the stat block's icon,
+// in light blue; one click opens the monster's popout (or brings it back unfolded).
+export function buildTrackerStatblockLauncher({
+  offset = 0,
+  compact = false,
+  belowCorner = false,
+  iconUrl = "",
+  onOpen = () => {},
+  documentRef = globalThis.document,
+} = {}) {
+  if (!documentRef) return null;
+  const position = launcherPosition("statblock", offset, compact, belowCorner);
+  const container = documentRef.createElement("div");
+  container.dataset.trackerStatblockLauncher = "1";
+  container.dataset.cardSelectionIgnore = "1";
+  Object.assign(container.style, {
+    position: "absolute", left: position.left, right: position.right, bottom: "auto", top: position.top, zIndex: "12", pointerEvents: "auto",
+  });
+  const button = documentRef.createElement("button");
+  button.type = "button";
+  button.title = "Statblock a parte: un riquadro da tenere a schermo";
+  button.setAttribute("aria-label", "Statblock a parte");
+  button.dataset.cardSelectionIgnore = "1";
+  Object.assign(button.style, {
+    boxSizing: "border-box", minWidth: `${LAUNCHER_SIZE}px`, width: `${LAUNCHER_SIZE}px`, height: `${LAUNCHER_SIZE}px`, padding: "0",
+    display: "flex", alignItems: "center", justifyContent: "center", border: "0", borderRadius: "50%",
+    background: "linear-gradient(180deg,rgba(51,65,85,.98),rgba(15,23,42,.98))", color: "#bfdbfe",
+    lineHeight: "1", cursor: "pointer",
+    boxShadow: `0 0 0 ${LAUNCHER_RING}px #93c5fd,0 2px 6px rgba(0,0,0,.85)`,
+  });
+  if (iconUrl) {
+    // statblock-popout.svg, painted in the button's colour through a mask, as the Console Boss's skull.
+    const icon = documentRef.createElement("span");
+    icon.setAttribute("aria-hidden", "true");
+    const mask = `url("${iconUrl}") center / contain no-repeat`;
+    Object.assign(icon.style, { display: "block", width: "9px", height: "9px", backgroundColor: "currentColor", mask, WebkitMask: mask });
+    button.appendChild(icon);
+  }
+  // The same 24px click area as the other launchers.
+  extendHitArea(button, { documentRef });
+  button.addEventListener("pointerdown", (event) => { event.preventDefault(); event.stopPropagation(); });
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    onOpen(event);
+  });
+  container.appendChild(button);
   return container;
 }
 

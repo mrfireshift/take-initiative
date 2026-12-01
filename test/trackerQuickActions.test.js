@@ -6,6 +6,7 @@ import {
   buildBossActionsLauncher,
   buildTrackerConsoleLauncher,
   buildTrackerQuickActionLauncher,
+  buildTrackerStatblockLauncher,
   compactLauncherSlot,
   trackerQuickActionSummary,
   trackerHasConsoleEntries,
@@ -232,6 +233,24 @@ test("the attack console's launcher (🗡️) opens the console in one click, ha
   await button.dispatch("click");
   assert.deepEqual(opened, [true]);
   assert.equal(buildTrackerConsoleLauncher({ documentRef: null }), null);
+});
+
+test("the stat block popout's circle (docs/STUDIO_POPOUT_STATBLOCK.md, P1–P2): a pitch and a half below the portrait's centre, in light blue", async () => {
+  const opened = [];
+  const launcher = buildTrackerStatblockLauncher({ iconUrl: "/statblock-popout.svg", onOpen: () => opened.push(true), documentRef: createTestDocument() });
+  const button = launcher.children[0];
+  assert.equal(launcher.dataset.trackerStatblockLauncher, "1");
+  assert.equal(button.attributes["aria-label"], "Statblock a parte");
+  // Under 🗡️ (calc(50% + 1px)), rings touching: the portrait's lower left.
+  assert.deepEqual([launcher.style.left, launcher.style.top], ["-19.5px", "calc(50% + 18px)"]);
+  assert.match(button.style.boxShadow, /^0 0 0 1px #93c5fd,/);
+  assert.match(button.children[0].style.mask, /statblock-popout\.svg/);
+  await button.dispatch("click");
+  assert.deepEqual(opened, [true]);
+  // The compact card: its place in the right-hand column, after the launchers before it.
+  const compact = buildTrackerStatblockLauncher({ compact: true, offset: 2, documentRef: createTestDocument() });
+  assert.deepEqual([compact.style.right, compact.style.top], ["6px", "42px"]);
+  assert.equal(buildTrackerStatblockLauncher({ documentRef: null }), null);
 });
 
 test("the console launcher shows on cards with attacks, spells, a class or a species", () => {
