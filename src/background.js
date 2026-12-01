@@ -108,6 +108,7 @@ import { mountActorStateArchive } from "./actorStateArchive.js";
 import { perfBootPage } from "./perfProbe.js";
 import { mountSecondGmWarning } from "./secondGmWarning.js";
 import { mountPlayerAssignmentMemory } from "./playerAssignmentMemory.js";
+import { CARD_PEEK_CHANNEL, CARD_PEEK_TOOL_ID, CARD_PEEK_TOOL_SHORTCUT } from "./cardPeekCore.js";
 
 perfBootPage(OBR, { observeTraffic: true, observeSdk: true });
 
@@ -175,6 +176,30 @@ async function runHistoryUndoTool() {
   } finally {
     historyUndoToolInProgress = false;
   }
+}
+
+// docs/STUDIO_INFO_SULLE_CARD.md: Alt+V switches the key values on the tracker's cards, from anywhere in the room (GM).
+async function mountCardPeekTool() {
+  const role = await OBR.player.getRole().catch(() => "");
+  if (role !== "GM") return false;
+  try {
+    await OBR.tool.remove(CARD_PEEK_TOOL_ID);
+  } catch {}
+  await OBR.tool.create({
+    id: CARD_PEEK_TOOL_ID,
+    shortcut: CARD_PEEK_TOOL_SHORTCUT,
+    icons: [{
+      icon: "/card-peek.svg",
+      label: "Valori sulle card: CA, CD e TS (Take Initiative)",
+      filter: { roles: ["GM"] },
+    }],
+    onClick: () => {
+      void OBR.broadcast.sendMessage(CARD_PEEK_CHANNEL, { type: "toggle" }, { destination: "LOCAL" }).catch(() => {});
+      // Stateless, as Undo: it never becomes the active tool.
+      return false;
+    },
+  });
+  return true;
 }
 
 async function mountHistoryUndoTool() {
@@ -722,6 +747,9 @@ OBR.onReady(async () => {
     )));
     // Registra Undo per ultimo tra i tool custom dell'estensione,
     // così Owlbear lo colloca in fondo alla sezione dei tool custom.
+    await mountCardPeekTool().catch((error) => {
+      console.warn("[card-peek] tool bootstrap:", error?.message || error);
+    });
     await mountHistoryUndoTool().catch((error) => {
       console.warn("[history] host Undo tool bootstrap:", error?.message || error);
     });

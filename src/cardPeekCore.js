@@ -6,6 +6,12 @@ import { transformationArmorClassView } from "./transformationFormsCore.js";
 import { pcAttackTargetSaveBonus } from "./pcAttackCore.js";
 
 const META_KEY = `${ID}/meta`;
+// Alt+V, a stateless tool of Owlbear (background.js, as Alt+Z for Undo): Owlbear hears it with the focus on the map, where
+// the tracker's own keys never arrive; it says only that the keys were pressed, so it switches the bands on and off. The
+// tracker listens on this local channel.
+export const CARD_PEEK_TOOL_ID = `${ID}/card-peek-toggle`;
+export const CARD_PEEK_TOOL_SHORTCUT = "Alt+V";
+export const CARD_PEEK_CHANNEL = `${ID}/card-peek`;
 export const CARD_PEEK_SAVES = Object.freeze([["str", "For"], ["dex", "Des"], ["con", "Cos"], ["int", "Int"], ["wis", "Sag"], ["cha", "Car"]]);
 
 const finite = (value) => (value === null || value === undefined || value === "" || !Number.isFinite(Number(value))

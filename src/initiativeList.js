@@ -205,7 +205,7 @@ import { buildLegendaryResourcePips } from "./initiativeCardBossClassic.js";
 import { buildClassicTrackerCard } from "./initiativeCardClassicBuilder.js";
 import { PARTY_GLANCE_POPOVER_ID, PARTY_GLANCE_WIDTH } from "./partyGlanceCore.js";
 import { transformationArmorClassView } from "./transformationFormsCore.js";
-import { cardPeekValues } from "./cardPeekCore.js";
+import { CARD_PEEK_CHANNEL, cardPeekValues } from "./cardPeekCore.js";
 import {
   getInitiativeCard,
   rememberedActorAttitudesForItems,
@@ -2272,7 +2272,7 @@ function makePartyGlanceBtn() {
   icon.alt = "";
   Object.assign(icon.style, { width: "14px", height: "14px", display: "block", pointerEvents: "none" });
   b.appendChild(icon);
-  b.title = "Il gruppo: CA, percezione passiva, CD e TS dei PG (solo GM). Tieni premuto per vedere CA, CD e TS su tutte le card";
+  b.title = "Il gruppo: CA, percezione passiva, CD e TS dei PG (solo GM). Tieni premuto per vedere CA, CD e TS su tutte le card; Alt+V li accende e li spegne";
   // docs/STUDIO_INFO_SULLE_CARD.md (P1): held past a quarter of a second it shows the cards' band and opens nothing.
   bindCardPeekHold(b, { delayMs: CARD_PEEK_HOLD_MS });
   b.addEventListener("click", (event) => {
@@ -2296,6 +2296,9 @@ function setCardPeekSource(source, on) {
   else __cardPeekSources.delete(source);
   if (__cardPeekSources.size) container.dataset.peek = "true";
   else delete container.dataset.peek;
+  // The switch (Alt+V, the compact menu's item) stays on: «Il gruppo» shows it in the extended view (index.html).
+  if (__cardPeekSources.has("toggle")) container.dataset.peekToggle = "true";
+  else delete container.dataset.peekToggle;
 }
 // Holding the button shows the bands (after delayMs; at once with 0); releasing it hides them. After a hold past the
 // delay, the click that follows is marked to be swallowed (__cardPeekSwallowClick).
@@ -2333,12 +2336,27 @@ function bindCardPeekHold(button, { delayMs = 0 } = {}) {
   });
   button.addEventListener("blur", release);
 }
+// Alt+V from anywhere in the room (background.js): the switch, in both views.
+let __cardPeekChannelMounted = false;
+function __mountCardPeekChannel() {
+  if (__cardPeekChannelMounted || !IS_GM) return;
+  __cardPeekChannelMounted = true;
+  OBR.broadcast.onMessage(CARD_PEEK_CHANNEL, (event) => {
+    if (event?.data?.type === "toggle") setCardPeekSource("toggle", !__cardPeekSources.has("toggle"));
+  });
+}
 // P3: the Alt key, held while the tracker has the keyboard, does the same in both views; leaving the window lets go.
 let __cardPeekAltMounted = false;
 function __mountCardPeekAltKey() {
   if (__cardPeekAltMounted || !IS_GM) return;
   __cardPeekAltMounted = true;
   window.addEventListener("keydown", (event) => {
+    // Alt+V with the tracker's focus: Owlbear does not hear it here, so the tracker switches the bands itself.
+    if (event.altKey && event.code === "KeyV" && !event.repeat) {
+      event.preventDefault();
+      setCardPeekSource("toggle", !__cardPeekSources.has("toggle"));
+      return;
+    }
     if (event.key !== "Alt" || event.repeat) return;
     event.preventDefault();
     setCardPeekSource("alt", true);
@@ -4237,7 +4255,7 @@ function mountCompactSideControls() {
 
 function restoreClassicHeader() {
   setCompactAdminMenuOpen(false);
-  // The compact menu's switch has no place in the extended view: the bands go off with it.
+  // A change of view switches the bands off (the compact menu's item, Alt+V): the new cards start plain.
   setCardPeekSource("toggle", false);
   compactHeaderRow.replaceChildren();
   compactAdminMenu.replaceChildren();
@@ -12376,6 +12394,7 @@ try {
       __mountHistoryUndoShortcut();
       __mountTurnShortcut();
       __mountCardPeekAltKey();
+      __mountCardPeekChannel();
       __mountTurnNoticeReplayListener();
       await mountSpeedCheckEnabledSync({ authority: IS_GM });
       OBR.broadcast.onMessage(`${ID}/compact-speed-readout`, (event) => {

@@ -111,5 +111,18 @@ Il CSS di `index.html` la mostra quando la radice del tracker ha `data-peek="tru
 Al banco, con CA, CD e TS scritti sui token: le fasce di Auril, Sera, Dars, Mira e dei due goblin nelle due viste; la
 pressione, il clic breve, Alt e l'interruttore del menu.
 
+## Alt+V, interruttore da tutta la stanza (01/12)
+
+Alt tenuto premuto funziona solo con il fuoco nel tracker: con il fuoco sulla mappa i tasti arrivano a Owlbear. L'utente ha
+chiesto una scorciatoia anche per la vista espansa.
+- **Alt+V** è uno strumento di Owlbear senza stato, registrato da `background.js` come Alt+Z per «Annulla» (solo GM, icona
+  `card-peek.svg`). Owlbear dice solo che il tasto è premuto, non quando si rilascia: è un **interruttore**, non una
+  pressione.
+- Lo strumento manda `{type: "toggle"}` sul canale locale `CARD_PEEK_CHANNEL`; il tracker accende o spegne la stessa
+  sorgente della voce del menu compatto. Con il fuoco nel tracker, Alt+V lo intercetta il tracker stesso.
+- Fasce accese: «Il gruppo» illuminato nella vista espansa (`data-peek-toggle`), «accesi · Alt+V» nel menu compatto.
+- Incolla in Owlbear è Ctrl+V/Cmd+V; le guide di Owlbear usano Alt solo con il trascinamento (duplica). Non c'è un elenco
+  completo delle scorciatoie: la prova nella stanza vera (C14) dice se Alt+V è libero; se non lo è, si passa ad Alt+Q.
+
 Prova in stanza: C14.
 
