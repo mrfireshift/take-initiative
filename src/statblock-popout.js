@@ -139,7 +139,7 @@ async function unfoldHeight() {
 }
 
 // Owlbear resizes the popover one side at a time, each a message of its own: while the fold or the unfold runs, the
-// resizes in between (the pill's width with the full height, 02/12 on the bench) say nothing about the state.
+// resizes in between (the pill's width with the full height, 01/12 on the bench) say nothing about the state.
 let folding = 0;
 let foldQueue = Promise.resolve();
 

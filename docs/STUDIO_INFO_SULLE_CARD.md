@@ -127,7 +127,7 @@ chiesto una scorciatoia anche per la vista espansa.
 
 Prova in stanza: C14.
 
-## Alt+X con il fuoco in un altro riquadro (02/12)
+## Alt+X con il fuoco in un altro riquadro (01/12)
 
 L'utente: «Alt+X non è affidabile nel mostrare le info rapide, soprattutto se ho aperto un popup precedentemente».
 

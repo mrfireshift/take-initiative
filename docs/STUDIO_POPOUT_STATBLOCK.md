@@ -164,7 +164,7 @@ La richiesta dell'utente:
   compatta), due goblin, il gruppo chiuso dei goblin (sotto il ±). Il clic apre il riquadro giusto e non seleziona la
   card.
 
-## Il ciclo di riduzione, corretto (02/12)
+## Il ciclo di riduzione, corretto (01/12)
 
 L'utente: «il ciclo di riduzione a icona ha dei problemi significativi». Al banco, simulando l'ordine di Owlbear (ogni
 lato del riquadro cambia con un messaggio a parte, e la pagina riceve un `resize` in mezzo):

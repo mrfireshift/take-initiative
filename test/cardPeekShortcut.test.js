@@ -1,4 +1,4 @@
-// Alt+X from any popover of the plugin (docs/STUDIO_INFO_SULLE_CARD.md, 02/12): with the focus in the attack console, a
+// Alt+X from any popover of the plugin (docs/STUDIO_INFO_SULLE_CARD.md, 01/12): with the focus in the attack console, a
 // stat block popout or a panel, neither Owlbear nor the tracker hears the keys; each page passes them to the tracker.
 import test, { mock } from "node:test";
 import assert from "node:assert/strict";
