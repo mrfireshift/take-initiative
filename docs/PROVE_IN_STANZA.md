@@ -105,7 +105,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B76. CA e tiri salvezza del bersaglio nella console | 4 |
 | B77. Scheda «Statblock» nella console attacchi | 3 |
 | B78. «Stabilizzare» e TS contro la morte dei PNG ricorrenti | 4 |
-| **C. Tracker e UX** | **69** |
+| **C. Tracker e UX** | **77** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
 | C3. Riposo del gruppo (U6′) | 3 |
@@ -120,6 +120,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C12. «Il gruppo» e i valori chiave dei PG | 8 |
 | C13. Personaggi caricati fuori dall'iniziativa | 6 |
 | C14. Valori chiave sulle card (CA, CD, TS) | 7 |
+| C15. Statblock a parte, da tenere a schermo | 8 |
 | **D. Avvisi, registro e gioco online** | **75** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
@@ -140,7 +141,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **840** |
+| **Totale** | **848** |
 
 ## A. Incantesimi
 
@@ -1538,6 +1539,19 @@ Fonte: richiesta dell'utente del 30/11, decisioni P1–P6 di `docs/STUDIO_INFO_S
 - [ ] **Alt+X (01/12):** con il fuoco sulla mappa, Alt+X accende le fasce e «Il gruppo» si illumina (in compatta la voce del menu dice «accesi · Alt+X»); di nuovo Alt+X le spegne. Con un token selezionato, o dopo Ctrl+C su un token, Alt+X non incolla, non duplica e non cambia strumento. Con il fuoco nel tracker fa lo stesso. Nella barra di Owlbear c'è l'icona dell'occhio, solo per il GM.
 - [ ] **Valori giusti:** un PG con la scheda mostra CA, CD e i TS con le competenze; un mostro senza CD mostra solo la CA, e per i TS che lo statblock non elenca il modificatore della caratteristica. In Forma selvatica la CA è della forma. Un valore che manca è un trattino. Le Azioni Epiche, le Tane e i gruppi chiusi non hanno fascia.
 - [ ] **Schermo dei giocatori:** la finestra dei giocatori non ha fasce, né la voce del menu; Alt non fa niente.
+
+### C15. Statblock a parte, da tenere a schermo
+
+Fonte: richiesta dell'utente del 01/12, decisioni D1–D6 di `docs/STUDIO_POPOUT_STATBLOCK.md`, test in `test/statblockPopoutCore.test.js`. Le voci sono nuove. Serve un mostro con lo statblock in questo browser (importato da 5eTools o incollato).
+
+- [ ] **Tre aperture:** «⧉ A parte» nella scheda «Statblock» della console attacchi, «Statblock a parte» nel menu della card del mostro (tasto destro, sotto «Statblock»), «⧉ A parte» accanto a «Statblock originale» nella scheda del mostro (il clic non apre né chiude il riquadro della scheda). Ognuna apre lo stesso riquadro, a destra della mappa; riaprire lo stesso mostro non ne apre un secondo.
+- [ ] **Formattazione:** lo statblock è quello della console e della scheda: etichette in grassetto, tabella delle caratteristiche, titoli delle sezioni; uno statblock incollato tiene i suoi a capo.
+- [ ] **Testata viva:** nome, CA e PF in testa; con Scudo sul mostro la CA sale e sotto compare «(Influenzata da Scudo, +5)»; le condizioni sono pill con il nome. Un danno o una condizione nuova si vedono subito, senza riaprire.
+- [ ] **Pillola:** «−» lo riduce a una pillola «Goblin · CA 15 · PF 7/7»; un clic sulla pillola (o «+») lo riapre alla misura di prima. Riquadro e pillola si trascinano dalla testata e restano dove li lasci.
+- [ ] **Più mostri:** due o tre riquadri aperti insieme, ognuno il suo; ridotti, stanno in fila come pillole.
+- [ ] **Ricaricamento:** ricaricando Owlbear, i riquadri lasciati aperti si riaprono, ridotti o no come erano. Cambiando scena si chiudono e tornano quando la scena torna.
+- [ ] **Chiusura:** «×» lo chiude e non si riapre al ricaricamento; togliere il mostro dalla scena chiude il suo riquadro.
+- [ ] **Schermo dei giocatori:** la finestra dei giocatori non ha né i pulsanti, né la voce del menu, né i riquadri.
 
 ## D. Avvisi, registro e gioco online
 

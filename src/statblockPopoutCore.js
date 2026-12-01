@@ -1,0 +1,116 @@
+// A monster's stat block in a popover of its own, left on the GM's screen as a quick reference and folded to a pill
+// (docs/STUDIO_POPOUT_STATBLOCK.md, 01/12). Pure: the popover's id and size, its live header from the token, and the list
+// of the popouts left open in this browser, which a reload opens again (D4).
+import { ID } from "./constants.js";
+import { pcAttackTargetFacts } from "./pcAttackTargetFactsCore.js";
+import { getSpellDefinition } from "./spells-srd.js";
+
+const META_KEY = `${ID}/meta`;
+export const STATBLOCK_POPOUT_PREFIX = `${ID}/statblock-popout/`;
+export const STATBLOCK_POPOUT_WIDTH = 380;
+export const STATBLOCK_POPOUT_HEIGHT = 560;
+// D5: folded, the popover is a pill with the name, the AC and the HP.
+export const STATBLOCK_POPOUT_PILL = Object.freeze({ width: 236, height: 40 });
+export const STATBLOCK_POPOUTS_KEY = `${ID}/statblock-popouts`;
+export const STATBLOCK_POPOUTS_MAX = 12;
+
+const text = (value) => String(value ?? "").trim();
+const finite = (value) => (value === null || value === undefined || value === "" || !Number.isFinite(Number(value))
+  ? null : Number(value));
+
+// One popover per monster (D2): opening the same monster again finds the one already open.
+export function statblockPopoutId(itemId) {
+  return `${STATBLOCK_POPOUT_PREFIX}${text(itemId)}`;
+}
+
+export function statblockPopoutUrl(itemId) {
+  return `/statblock-popout.html?item=${encodeURIComponent(text(itemId))}`;
+}
+
+// Where a new popout opens: on the right of the map, each new one a little lower, away from the tracker's usual side.
+export function statblockPopoutAnchor(index = 0, viewportWidth = 1200) {
+  const step = 28 * Math.max(0, Math.min(8, Math.floor(Number(index) || 0)));
+  const width = Number(viewportWidth) || 1200;
+  return { left: Math.max(12, Math.round(width - STATBLOCK_POPOUT_WIDTH - 72 - step)), top: 72 + step };
+}
+
+// The names on the creature: its conditions and the spells on it, a spell's effect by its spell's name («+5 CA» is
+// Scudo), once each.
+export function statblockPopoutEffectNames(meta) {
+  const value = meta?.conditions;
+  const instances = Array.isArray(value) ? value : Array.isArray(value?.instances) ? value.instances : [];
+  const spells = Array.isArray(meta?.[`${ID}/spells`]) ? meta[`${ID}/spells`] : [];
+  const names = [];
+  for (const instance of instances) {
+    if (!instance || typeof instance !== "object" || instance.active === false) continue;
+    const parent = text(instance.parentEffectId)
+      ? spells.find((entry) => text(entry?.instanceId) === text(instance.parentEffectId)) : null;
+    const spellId = text(instance.spellId) || text(parent?.spellId);
+    const spell = spellId ? getSpellDefinition(spellId) : null;
+    const name = text(spell?.displayName) || text(parent?.name) || text(instance.displayLabel) || text(instance.condition);
+    if (name && !names.includes(name)) names.push(name);
+  }
+  return names;
+}
+
+// D3: the header, live from the token. { name, hp: "PF 28/105" (+ «+5 temp»), armorClass: "CA 17" with the effects that
+// can be counted, influence: "Influenzata da Scudo, +5" or "", effects: [names], pill: "Goblin · CA 15 · PF 7/7" }.
+export function statblockPopoutHead(item) {
+  const meta = item?.metadata?.[META_KEY];
+  if (!item || !meta || typeof meta !== "object") return null;
+  const name = text(item.name) || text(meta.initiativeCard?.name) || "Mostro";
+  const hp = finite(meta.hp);
+  const hpMax = finite(meta.hpMax);
+  const tempHp = finite(meta.tempHp);
+  const hpText = hp === null && hpMax === null ? "PF —"
+    : `PF ${hp ?? "—"}/${hpMax ?? "—"}${tempHp !== null && tempHp > 0 ? ` (+${tempHp} temp.)` : ""}`;
+  const facts = pcAttackTargetFacts({ targetItem: item, rollsToHit: true, attackBonus: null });
+  const armorClass = facts?.main || "CA —";
+  return {
+    name,
+    hp: hpText,
+    armorClass,
+    influence: facts?.influence || "",
+    effects: statblockPopoutEffectNames(meta),
+    pill: [name, armorClass, hpText].join(" · "),
+  };
+}
+
+// The popouts left open in this browser, for this room: [{ itemId, minimized }], most recent last.
+export function readStatblockPopouts(raw) {
+  let value = raw;
+  if (typeof raw === "string") {
+    try { value = JSON.parse(raw); } catch { value = null; }
+  }
+  if (!Array.isArray(value)) return [];
+  const seen = new Set();
+  const list = [];
+  for (const entry of value) {
+    const itemId = text(entry?.itemId);
+    if (!itemId || seen.has(itemId)) continue;
+    seen.add(itemId);
+    list.push({ itemId, minimized: entry?.minimized === true });
+  }
+  return list.slice(-STATBLOCK_POPOUTS_MAX);
+}
+
+export function withStatblockPopout(list, itemId, { minimized = false } = {}) {
+  const id = text(itemId);
+  const rest = readStatblockPopouts(list).filter((entry) => entry.itemId !== id);
+  return id ? [...rest, { itemId: id, minimized: minimized === true }].slice(-STATBLOCK_POPOUTS_MAX) : rest;
+}
+
+// The same list with one popout's folded state changed, in place (the order is kept).
+export function withStatblockPopoutMinimized(list, itemId, minimized) {
+  const id = text(itemId);
+  return readStatblockPopouts(list).map((entry) => (entry.itemId === id ? { ...entry, minimized: minimized === true } : entry));
+}
+
+export function withoutStatblockPopout(list, itemId) {
+  const id = text(itemId);
+  return readStatblockPopouts(list).filter((entry) => entry.itemId !== id);
+}
+
+export function statblockPopoutsStorageKey(roomId) {
+  return `${STATBLOCK_POPOUTS_KEY}/${text(roomId) || "room"}`;
+}

@@ -1,0 +1,83 @@
+// Opening a monster's stat block popout (docs/STUDIO_POPOUT_STATBLOCK.md): from the attack console, the card's menu and
+// the monster's sheet (D1), and again after a reload for the ones left open (D4). GM only: the callers are the GM's.
+import OBR from "@owlbear-rodeo/sdk";
+import { openTrackedPopover } from "./popoverDragHost.js";
+import {
+  STATBLOCK_POPOUT_HEIGHT,
+  STATBLOCK_POPOUT_PILL,
+  STATBLOCK_POPOUT_WIDTH,
+  readStatblockPopouts,
+  statblockPopoutAnchor,
+  statblockPopoutId,
+  statblockPopoutUrl,
+  statblockPopoutsStorageKey,
+  withStatblockPopout,
+  withoutStatblockPopout,
+} from "./statblockPopoutCore.js";
+import { pcAttackHasStatblock } from "./pcAttackStatblockCore.js";
+
+function roomId(obr) {
+  try { return String(obr.room.id || ""); } catch { return ""; }
+}
+
+export function readOpenStatblockPopouts(obr = OBR) {
+  try { return readStatblockPopouts(localStorage.getItem(statblockPopoutsStorageKey(roomId(obr)))); } catch { return []; }
+}
+
+export function writeOpenStatblockPopouts(list, obr = OBR) {
+  try { localStorage.setItem(statblockPopoutsStorageKey(roomId(obr)), JSON.stringify(readStatblockPopouts(list))); } catch {}
+}
+
+export function forgetStatblockPopout(itemId, obr = OBR) {
+  writeOpenStatblockPopouts(withoutStatblockPopout(readOpenStatblockPopouts(obr), itemId), obr);
+}
+
+async function openPopover(itemId, { minimized = false, index = 0, obr = OBR } = {}) {
+  const [viewportWidth, viewportHeight] = await Promise.all([
+    Promise.resolve().then(() => obr.viewport.getWidth()).catch(() => 1200),
+    Promise.resolve().then(() => obr.viewport.getHeight()).catch(() => 800),
+  ]);
+  const height = minimized ? STATBLOCK_POPOUT_PILL.height
+    : Math.max(240, Math.min(STATBLOCK_POPOUT_HEIGHT, Math.floor((Number(viewportHeight) || 800) - 120)));
+  // The position the popout was dragged to wins (popoverDragHost.js keeps it per popover).
+  await openTrackedPopover({
+    id: statblockPopoutId(itemId),
+    url: statblockPopoutUrl(itemId),
+    width: minimized ? STATBLOCK_POPOUT_PILL.width : STATBLOCK_POPOUT_WIDTH,
+    height,
+    anchorReference: "POSITION",
+    anchorPosition: statblockPopoutAnchor(index, viewportWidth),
+    anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
+    transformOrigin: { horizontal: "LEFT", vertical: "TOP" },
+    disableClickAway: true,
+    marginThreshold: 12,
+    hidePaper: true,
+  });
+}
+
+// Opens the popout of a token's stat block, unfolded. An open one stays the same page (Owlbear keeps a popover reopened
+// with the same URL) and unfolds.
+export async function openStatblockPopout(itemId, { obr = OBR } = {}) {
+  const id = String(itemId || "").trim();
+  if (!id) return false;
+  const list = readOpenStatblockPopouts(obr);
+  const known = list.findIndex((entry) => entry.itemId === id);
+  writeOpenStatblockPopouts(withStatblockPopout(list, id, { minimized: false }), obr);
+  await openPopover(id, { index: known >= 0 ? known : list.length, obr });
+  return true;
+}
+
+// D4: after a reload, the popouts left open in this room, for the monsters still in this scene, folded or not as they
+// were. Those of another scene stay in the list for when it comes back.
+export async function reopenStatblockPopouts(items = [], { obr = OBR } = {}) {
+  const present = new Map((Array.isArray(items) ? items : []).map((item) => [String(item?.id || ""), item]));
+  const list = readOpenStatblockPopouts(obr);
+  let opened = 0;
+  for (const [index, entry] of list.entries()) {
+    const item = present.get(entry.itemId);
+    if (!item || !pcAttackHasStatblock(item)) continue;
+    await openPopover(entry.itemId, { minimized: entry.minimized, index, obr }).catch(() => {});
+    opened += 1;
+  }
+  return opened;
+}

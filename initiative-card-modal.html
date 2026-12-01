@@ -130,6 +130,10 @@
     .statblock-text b { color:#fff; font-weight:var(--obrt-weight-bold); }
     .statblock-text .statblock-text-title { margin:10px 0 4px; padding-bottom:2px; border-bottom:1px solid rgba(var(--faction-rgb),.28); color:var(--accent-bright); font-size:var(--obrt-type-secondary); font-weight:var(--obrt-weight-bold); }
     .statblock-text .statblock-text-missing { color:rgba(255,255,255,.6); font-style:italic; }
+    /* «⧉ A parte» (docs/STUDIO_POPOUT_STATBLOCK.md): the stat block in a popout of its own. */
+    .statblock-text summary { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    .statblock-popout-button { padding:2px 9px; border:1px solid rgba(var(--faction-rgb),.45); border-radius:8px; background:rgba(var(--faction-rgb),.18); color:#fff; font:inherit; font-size:var(--obrt-type-caption); cursor:pointer; }
+    .statblock-popout-button:hover { background:rgba(var(--faction-rgb),.32); }
     /* The six abilities in a table, as in the books (30/11). */
     .statblock-abilities { width:100%; margin:6px 0; border-collapse:collapse; border-top:1px solid rgba(var(--faction-rgb),.28); border-bottom:1px solid rgba(var(--faction-rgb),.28); table-layout:fixed; font-variant-numeric:tabular-nums; }
     .statblock-abilities th, .statblock-abilities td { padding:3px 0 0; text-align:center; white-space:nowrap; }
@@ -499,7 +503,7 @@
       <div id="saves" class="saves"></div>
       <div id="damageDefensesBlock" class="notes" hidden><span>Difese ai danni</span><p id="damageDefenses"></p></div>
       <div id="notesBlock" class="notes" hidden><span>Note</span><p id="notes"></p></div>
-      <details id="statblockTextBlock" class="notes statblock-text" hidden><summary><span>Statblock originale</span></summary><div id="statblockText"></div></details>
+      <details id="statblockTextBlock" class="notes statblock-text" hidden><summary><span>Statblock originale</span><button id="statblockPopout" class="statblock-popout-button" type="button" title="Apri lo statblock in un riquadro a parte, da tenere a schermo (si riduce a una pillola)">⧉ A parte</button></summary><div id="statblockText"></div></details>
     </section>
     <section id="spellbookView" role="tabpanel" aria-labelledby="spellbookTab" hidden>
       <div class="spellbook-summary">

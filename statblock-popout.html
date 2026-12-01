@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Statblock</title>
+  <link rel="stylesheet" href="/ui-typography.css" />
+  <link rel="stylesheet" href="/popover-glass.css" />
+  <link rel="stylesheet" href="/statblock-popout.css" />
+</head>
+<body>
+  <!-- A monster's stat block on its own (docs/STUDIO_POPOUT_STATBLOCK.md): a live header from the token, the stat block
+       under it; «−» folds it to a pill (name · CA · PF), a click on the pill unfolds it. GM only. -->
+  <div class="glass-shell" data-glass-popover="1" data-popover-id="">
+    <header data-drag-handle draggable="true" title="Trascina per spostare">
+      <div class="heading" id="heading">
+        <h1 id="name">Statblock</h1>
+        <div class="vitals"><span id="armorClass" class="armor-class"></span><span id="hp" class="hp"></span></div>
+        <div id="pill" class="pill-text" hidden></div>
+      </div>
+      <button id="minimize" class="icon" type="button" title="Riduci" aria-label="Riduci" aria-expanded="true">&minus;</button>
+      <button id="close" class="close" type="button" aria-label="Chiudi" title="Chiudi">×</button>
+    </header>
+    <div class="facts" id="facts">
+      <div id="influence" class="influence" hidden></div>
+      <div id="effects" class="effects" hidden></div>
+    </div>
+    <main><div id="statblock" class="statblock-view"><p class="statblock-text-missing">Caricamento…</p></div></main>
+  </div>
+  <script type="module" src="/src/popoverDrag.js"></script>
+  <script type="module" src="/src/statblock-popout.js"></script>
+</body>
+</html>

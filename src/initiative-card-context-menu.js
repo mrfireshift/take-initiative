@@ -343,6 +343,12 @@ function render(payload) {
   }
   if (payload.showInitiativeCard) {
     makeAction(root, payload.sheetLabel || "Scheda personaggio", "character-sheet.svg", "initiative-card");
+    // docs/STUDIO_POPOUT_STATBLOCK.md: the monster's stat block in a popout, kept on the screen.
+    if (payload.showStatblockPopout) {
+      makeAction(root, "Statblock a parte", "statblock-popout.svg", "statblock-popout", {
+        title: "Apri lo statblock in un riquadro a parte, da tenere a schermo (si riduce a una pillola)",
+      });
+    }
     divider(root);
   } else if (!payload.expandedTokenMenu || payload.showRecentChanges) {
     divider(root);

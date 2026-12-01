@@ -46,12 +46,15 @@
     body:has(#pc-attack-form[data-statblock="true"]) :is(#pc-attack-apply-row, #pc-attack-reaction) { display: none !important; }
     /* The sheet's «Statblock originale», copied (initiative-card-modal.html). */
     .statblock-view { color: var(--text); font-size: var(--obrt-type-secondary); line-height: 1.4; text-wrap: pretty; }
-    .statblock-view p { margin: 0; }
+    .statblock-view p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
     .statblock-view p + p { margin-top: 4px; }
     .statblock-view .statblock-text-line { color: rgba(255, 255, 255, .78); }
     .statblock-view b { color: #fff; font-weight: var(--obrt-weight-bold); }
     .statblock-view .statblock-text-title { margin: 10px 0 4px; padding-bottom: 2px; border-bottom: 1px solid rgba(147, 197, 253, .28); color: #bfdbfe; font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-bold); }
     .statblock-view .statblock-text-missing { color: rgba(255, 255, 255, .6); font-style: italic; }
+    /* «⧉ A parte» (docs/STUDIO_POPOUT_STATBLOCK.md): top right of the stat block. */
+    .statblock-popout-button { float: right; margin: 0 0 6px 8px; padding: 3px 9px; border: 1px solid rgba(147, 197, 253, .45); border-radius: 8px; background: rgba(30, 64, 175, .35); color: #fff; font: inherit; font-size: var(--obrt-type-caption); cursor: pointer; }
+    .statblock-popout-button:hover { background: rgba(37, 99, 235, .55); }
     .statblock-abilities { width: 100%; margin: 6px 0; border-collapse: collapse; border-top: 1px solid rgba(147, 197, 253, .28); border-bottom: 1px solid rgba(147, 197, 253, .28); table-layout: fixed; font-variant-numeric: tabular-nums; }
     .statblock-abilities th, .statblock-abilities td { padding: 3px 0 0; text-align: center; white-space: nowrap; }
     .statblock-abilities th { color: #fff; font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-bold); }

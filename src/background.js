@@ -109,6 +109,7 @@ import { perfBootPage } from "./perfProbe.js";
 import { mountSecondGmWarning } from "./secondGmWarning.js";
 import { mountPlayerAssignmentMemory } from "./playerAssignmentMemory.js";
 import { CARD_PEEK_CHANNEL, CARD_PEEK_TOOL_ID, CARD_PEEK_TOOL_SHORTCUT } from "./cardPeekCore.js";
+import { reopenStatblockPopouts } from "./statblockPopout.js";
 
 perfBootPage(OBR, { observeTraffic: true, observeSdk: true });
 
@@ -408,6 +409,24 @@ OBR.onReady(async () => {
         if (phase === "ready") void realignInitiativeCards();
       });
       window.addEventListener("pagehide", () => unsubscribeCardEpoch(), { once: true });
+      // docs/STUDIO_POPOUT_STATBLOCK.md (D4): the stat block popouts left open open again, after a reload or when their
+      // scene comes back, for the GM only.
+      const reopenStatblocks = async () => {
+        const sceneEpoch = currentSceneEpoch();
+        try {
+          if ((await OBR.player.getRole().catch(() => "")) !== "GM") return;
+          if (!await OBR.scene.isReady() || !isCurrentSceneEpoch(sceneEpoch)) return;
+          const items = await OBR.scene.items.getItems();
+          if (isCurrentSceneEpoch(sceneEpoch)) await reopenStatblockPopouts(items);
+        } catch (error) {
+          console.warn("[statblock-popout] reopen:", error?.message || error);
+        }
+      };
+      void reopenStatblocks();
+      const unsubscribeStatblockEpoch = subscribeSceneEpoch(({ phase }) => {
+        if (phase === "ready") void reopenStatblocks();
+      });
+      window.addEventListener("pagehide", () => unsubscribeStatblockEpoch(), { once: true });
       // Lot V3 of docs/STUDIO_VALORI_VECCHI_IN_STANZA.md (C5): a token that appears in an open scene already linked to
       // its character (dragged from the library) gets the registry's card at once, as at the scene opening; until now
       // only a reload or opening its sheet did it. R1b writes only the tokens whose card is older than the registry's.

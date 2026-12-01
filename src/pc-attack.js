@@ -2771,10 +2771,17 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     statblockBox.hidden=!shown;
     if(!shown) return;
     const lines=pcAttackStatblockLines(monsterView);
-    const signature=JSON.stringify(lines);
+    const signature=JSON.stringify([presentation?.item?.id || "",lines]);
     if(statblockBox.dataset.signature===signature) return;
     statblockBox.dataset.signature=signature;
-    statblockBox.replaceChildren(...(!lines
+    // docs/STUDIO_POPOUT_STATBLOCK.md (D1): the same stat block in a popout of its own, left on the screen.
+    const popoutItemId=presentation?.item?.id || "";
+    const popout=node("button","⧉ A parte","statblock-popout-button");
+    popout.type="button";
+    popout.title="Apri lo statblock in un riquadro a parte, da tenere a schermo (si riduce a una pillola)";
+    popout.addEventListener("click",()=>{void import("./statblockPopout.js").then(module=>module.openStatblockPopout(popoutItemId))
+      .catch(error=>setStatus(String(error?.message || error),"error"));});
+    statblockBox.replaceChildren(popout,...(!lines
       ?[node("p","Il testo non è in questo browser: reimporta il mostro (o aggiungi il suo libro all'archivio).","statblock-text-missing")]
       :lines.map(line=>{
         if(line.kind==="title") return node("h4",line.text,"statblock-text-title");
