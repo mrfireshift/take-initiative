@@ -206,6 +206,7 @@ import { buildClassicTrackerCard } from "./initiativeCardClassicBuilder.js";
 import { PARTY_GLANCE_POPOVER_ID, PARTY_GLANCE_WIDTH } from "./partyGlanceCore.js";
 import { transformationArmorClassView } from "./transformationFormsCore.js";
 import { CARD_PEEK_CHANNEL, cardPeekValues } from "./cardPeekCore.js";
+import { isCardPeekShortcut } from "./cardPeekShortcutCore.js";
 import { pcAttackHasStatblock } from "./pcAttackStatblockCore.js";
 import {
   getInitiativeCard,
@@ -2353,7 +2354,7 @@ function __mountCardPeekAltKey() {
   __cardPeekAltMounted = true;
   window.addEventListener("keydown", (event) => {
     // Alt+X with the tracker's focus: Owlbear does not hear it here, so the tracker switches the bands itself.
-    if (event.altKey && event.code === "KeyX" && !event.repeat) {
+    if (isCardPeekShortcut(event)) {
       event.preventDefault();
       setCardPeekSource("toggle", !__cardPeekSources.has("toggle"));
       return;

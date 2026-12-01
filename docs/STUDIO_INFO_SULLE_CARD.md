@@ -127,3 +127,16 @@ chiesto una scorciatoia anche per la vista espansa.
 
 Prova in stanza: C14.
 
+## Alt+X con il fuoco in un altro riquadro (02/12)
+
+L'utente: «Alt+X non è affidabile nel mostrare le info rapide, soprattutto se ho aperto un popup precedentemente».
+
+**La causa.** I tasti vanno solo al documento che ha il fuoco. Owlbear sente Alt+X con il fuoco sulla mappa, il tracker
+con il fuoco nel tracker; con il fuoco in un altro riquadro del plugin (la console attacchi, lo statblock a parte, un
+pannello) non lo sente nessuno.
+
+**La correzione.** `src/cardPeekShortcut.js`, caricato da ogni pagina del plugin tranne il tracker (che sente i tasti da
+sé), lo sfondo e le due pagine di rimando: Alt+X manda `{type: "toggle"}` sul canale locale del tracker, come lo
+strumento di Owlbear. Le costanti e il test del tasto stanno in `src/cardPeekShortcutCore.js` (puro); `cardPeekCore.js`
+le riesporta con gli stessi nomi. Al banco: Alt+X nel riquadro dello statblock accende e spegne le fasce del tracker.
+
