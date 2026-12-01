@@ -2776,9 +2776,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     statblockBox.dataset.signature=signature;
     // docs/STUDIO_POPOUT_STATBLOCK.md (D1): the same stat block in a popout of its own, left on the screen.
     const popoutItemId=presentation?.item?.id || "";
-    const popout=node("button","⧉ A parte","statblock-popout-button");
+    // Only the icon (01/12): the tooltip says what it does.
+    const popout=node("button","","statblock-popout-button");
+    const popoutIcon=node("img");
+    popoutIcon.src=`${import.meta.env?.BASE_URL || "/"}statblock-popout.svg`;popoutIcon.alt="";
+    popout.append(popoutIcon);
     popout.type="button";
-    popout.title="Apri lo statblock in un riquadro a parte, da tenere a schermo (si riduce a una pillola)";
+    popout.title="Statblock a parte: un riquadro da tenere a schermo (si riduce a una pillola)";
+    popout.setAttribute("aria-label","Statblock a parte");
     popout.addEventListener("click",()=>{void import("./statblockPopout.js").then(module=>module.openStatblockPopout(popoutItemId))
       .catch(error=>setStatus(String(error?.message || error),"error"));});
     statblockBox.replaceChildren(popout,...(!lines

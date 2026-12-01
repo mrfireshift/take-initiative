@@ -84,8 +84,6 @@ export function buildInitiativeCardContextMenuPayload({
     showInitiativeCard: !isBulkScope && canOpenInitiativeCardSheet(sourceEntry, { isGM: true }),
     ...(!isBulkScope && canOpenInitiativeCardSheet(sourceEntry, { isGM: true })
       ? { sheetLabel: initiativeCardSheetLabel(sourceEntry) } : {}),
-    // docs/STUDIO_POPOUT_STATBLOCK.md (D1): a monster with its stat block in this browser, in a popout of its own.
-    ...(!isBulkScope && !sourceEntry?.__groupCollapsed && sourceEntry?.hasStatblock === true ? { showStatblockPopout: true } : {}),
     showBossMenu: !isBulkScope && sourceEntry?.attitude === "enemy",
     ...(classFeatures.length ? { classFeatures } : {}),
     ...(showClassFeatureResourceReset ? { showClassFeatureResourceReset: true } : {}),
@@ -154,9 +152,6 @@ export async function routeInitiativeCardContextMenuAction(
   }
   if (action === "initiative-card") {
     return invoke("openInitiativeCard", sourceEntry);
-  }
-  if (action === "statblock-popout") {
-    return invoke("openStatblockPopout", sourceEntry);
   }
   if (action === "recent-changes") {
     return invoke("openRecentChanges", sourceEntry);

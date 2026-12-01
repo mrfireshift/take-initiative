@@ -24,7 +24,6 @@ export const INITIATIVE_CARD_MENU_ACTIONS = Object.freeze([
   "class-feature-deactivate",
   "class-feature-reset-resources",
   "initiative-card",
-  "statblock-popout",
   "recent-changes",
   "attitude",
   "boss-mode",

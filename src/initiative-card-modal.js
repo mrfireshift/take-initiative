@@ -5047,7 +5047,7 @@ function renderView() {
 }
 
 // The full stat block at the bottom of the Stats tab: an NPC's sheet, for the GM, from this browser's memory.
-// docs/STUDIO_POPOUT_STATBLOCK.md (D1): «⧉ A parte» on «Statblock originale» opens the stat block in a popout of its own;
+// docs/STUDIO_POPOUT_STATBLOCK.md (D1): the icon button on «Statblock originale» opens the stat block in a popout of its own;
 // the click neither opens nor closes the details.
 $("statblockPopout")?.addEventListener("click", (event) => {
   event.preventDefault();

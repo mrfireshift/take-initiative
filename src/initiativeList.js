@@ -5745,7 +5745,7 @@ function entryFromSceneItem(it, characterBuildBySourceId = null) {
     // docs/STUDIO_INFO_SULLE_CARD.md: the AC, spell save DC and saves of every creature, for the band the GM holds up
     // on the cards; on the GM's client only.
     cardPeek: IS_GM ? cardPeekValues(it) : null,
-    // docs/STUDIO_POPOUT_STATBLOCK.md: the card's menu offers «Statblock a parte» (GM only).
+    // docs/STUDIO_POPOUT_STATBLOCK.md: a monster with its stat block in this browser (GM only), for its popout.
     hasStatblock: IS_GM && pcAttackHasStatblock(it),
     // ⚡ lists the quick actions, then the favourite spells of the character's spellbook.
     quickActions: IS_GM
@@ -9632,9 +9632,6 @@ async function __handleInitiativeCardContextMenuAction(context, data, sceneEpoch
     deactivateClassFeature: __deactivateClassFeatureFromContext,
     resetClassFeatureResources: __resetClassFeatureResourcesFromContext,
     openInitiativeCard: openInitiativeCardPopup,
-    // A Paragon's extra turn is a card of the same token: the token's stat block.
-    openStatblockPopout: (entry) => import("./statblockPopout.js")
-      .then((module) => module.openStatblockPopout(entry?.__paragonBaseId || entry?.id)),
     openRecentChanges: (entry) => openHistoryPopover({ participant: String(entry?.name || "") }),
     setAttitude: (ids, attitude) => __setCardAttitude(ids, attitude, sceneEpoch),
     setBossMode: (entry, mode) => __setCardBossMode(entry, mode, sceneEpoch),

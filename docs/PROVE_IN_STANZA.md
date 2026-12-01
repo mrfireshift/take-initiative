@@ -1544,7 +1544,7 @@ Fonte: richiesta dell'utente del 30/11, decisioni P1–P6 di `docs/STUDIO_INFO_S
 
 Fonte: richiesta dell'utente del 01/12, decisioni D1–D6 di `docs/STUDIO_POPOUT_STATBLOCK.md`, test in `test/statblockPopoutCore.test.js`. Le voci sono nuove. Serve un mostro con lo statblock in questo browser (importato da 5eTools o incollato).
 
-- [ ] **Tre aperture:** «⧉ A parte» nella scheda «Statblock» della console attacchi, «Statblock a parte» nel menu della card del mostro (tasto destro, sotto «Statblock»), «⧉ A parte» accanto a «Statblock originale» nella scheda del mostro (il clic non apre né chiude il riquadro della scheda). Ognuna apre lo stesso riquadro, a destra della mappa; riaprire lo stesso mostro non ne apre un secondo.
+- [ ] **Aperture:** il pulsante con l'icona dello statblock (solo icona, tooltip «Statblock a parte») nella scheda «Statblock» della console attacchi e accanto a «Statblock originale» nella scheda del mostro (il clic non apre né chiude il riquadro della scheda); nel menu della card non c'è più. Ognuna apre lo stesso riquadro, a destra della mappa; riaprire lo stesso mostro non ne apre un secondo.
 - [ ] **Formattazione:** lo statblock è quello della console e della scheda: etichette in grassetto, tabella delle caratteristiche, titoli delle sezioni; uno statblock incollato tiene i suoi a capo.
 - [ ] **Testata viva:** nome, CA e PF in testa; con Scudo sul mostro la CA sale e sotto compare «(Influenzata da Scudo, +5)»; le condizioni sono pill con il nome. Un danno o una condizione nuova si vedono subito, senza riaprire.
 - [ ] **Pillola:** «−» lo riduce a una pillola «Goblin · CA 15 · PF 7/7»; un clic sulla pillola (o «+») lo riapre alla misura di prima. Riquadro e pillola si trascinano dalla testata e restano dove li lasci.

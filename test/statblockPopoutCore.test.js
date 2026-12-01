@@ -15,7 +15,8 @@ import {
   withStatblockPopoutMinimized,
   withoutStatblockPopout,
 } from "../src/statblockPopoutCore.js";
-import { buildInitiativeCardContextMenuPayload, routeInitiativeCardContextMenuAction } from "../src/initiativeMenuActionsCore.js";
+import { buildInitiativeCardContextMenuPayload } from "../src/initiativeMenuActionsCore.js";
+import { isAllowedInitiativeCardMenuAction } from "../src/menuPopoverProtocolCore.js";
 
 const META_KEY = "com.thebigpicture.initiative/meta";
 const SPELLS_KEY = "com.thebigpicture.initiative/spells";
@@ -61,23 +62,18 @@ test("Statblock a parte: l'elenco dei riquadri aperti, riaperti dopo un ricarica
   assert.equal(statblockPopoutsStorageKey("room-1"), "com.thebigpicture.initiative/statblock-popouts/room-1");
 });
 
-test("Statblock a parte: la voce del menu della card, solo per una creatura con lo statblock in questo browser (D1)", async () => {
+test("Statblock a parte: non è più una voce del menu della card (01/12)", () => {
   const monster = { id: "g", name: "Goblin", attitude: "enemy", hasStatblock: true };
-  assert.equal(buildInitiativeCardContextMenuPayload({ sourceEntry: monster, scopeIds: ["g"] }).showStatblockPopout, true);
-  assert.equal(buildInitiativeCardContextMenuPayload({ sourceEntry: { ...monster, hasStatblock: false }, scopeIds: ["g"] }).showStatblockPopout, undefined);
-  assert.equal(buildInitiativeCardContextMenuPayload({ sourceEntry: monster, scopeIds: ["g", "h"] }).showStatblockPopout, undefined, "not for a selection");
-  const opened = [];
-  assert.equal(await routeInitiativeCardContextMenuAction({ sourceEntry: monster, scopeIds: ["g"] }, { action: "statblock-popout" },
-    { openStatblockPopout: (entry) => opened.push(entry.id) }), true);
-  assert.deepEqual(opened, ["g"]);
+  assert.equal(buildInitiativeCardContextMenuPayload({ sourceEntry: monster, scopeIds: ["g"] }).showStatblockPopout, undefined);
+  assert.equal(isAllowedInitiativeCardMenuAction("statblock-popout"), false);
 });
 
-test("Statblock a parte: le tre aperture e la riapertura sono collegate", async () => {
+test("Statblock a parte: le aperture (console e scheda, pulsanti con l'icona) e la riapertura sono collegate", async () => {
   const { readFileSync } = await import("node:fs");
   const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-  assert.match(read("src/pc-attack.js"), /⧉ A parte[\s\S]*openStatblockPopout/);
+  assert.match(read("src/pc-attack.js"), /statblock-popout\.svg[\s\S]*openStatblockPopout/);
   assert.match(read("src/initiative-card-modal.js"), /\$\("statblockPopout"\)[\s\S]*openStatblockPopout/);
-  assert.match(read("src/initiative-card-context-menu.js"), /"Statblock a parte", "statblock-popout\.svg", "statblock-popout"/);
+  assert.doesNotMatch(read("src/initiative-card-context-menu.js"), /statblock-popout/);
   assert.match(read("src/background.js"), /reopenStatblockPopouts\(items\)/);
   assert.match(read("vite.config.js"), /statblock-popout\.html/);
 });
