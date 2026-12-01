@@ -164,3 +164,23 @@ La richiesta dell'utente:
   compatta), due goblin, il gruppo chiuso dei goblin (sotto il ±). Il clic apre il riquadro giusto e non seleziona la
   card.
 
+## Il ciclo di riduzione, corretto (02/12)
+
+L'utente: «il ciclo di riduzione a icona ha dei problemi significativi». Al banco, simulando l'ordine di Owlbear (ogni
+lato del riquadro cambia con un messaggio a parte, e la pagina riceve un `resize` in mezzo):
+- riducendo, il `resize` con la larghezza della pillola e l'altezza ancora piena faceva credere al riquadro di essere
+  stato riaperto: tornava «−», l'elenco lo segnava non ridotto;
+- il clic dopo misurava come altezza da ripristinare i 40 px della pillola: riaperto, restava 380 × 40.
+
+Correzioni (`src/statblock-popout.js`):
+- durante una riduzione o un'espansione, e per 400 ms dopo, i `resize` non contano; e conta solo un riquadro più grande
+  della pillola in entrambi i lati;
+- i clic si mettono in coda (un triplo clic finisce ridotto, come deve);
+- l'altezza da ripristinare non è mai quella della pillola, e non supera lo schermo;
+- riaperto, il riquadro rientra nello schermo (una pillola lasciata in basso): lo sposta l'host del trascinamento;
+- all'avvio lo stato ridotto si legge dall'elenco, non dalla misura della pagina.
+
+Al banco (il pannello nascosto non manda `resize`: inviati a mano nel punto del ciclo dove Owlbear li manda): tre cicli
+completi, triplo clic, pillola trascinata in fondo e riaperta (rientra), riapertura dal cerchietto mentre è ridotto,
+riapertura ridotta dopo un ricaricamento.
+

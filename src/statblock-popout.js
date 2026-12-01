@@ -16,6 +16,7 @@ import {
   withStatblockPopoutMinimized,
 } from "./statblockPopoutCore.js";
 import { forgetStatblockPopout, readOpenStatblockPopouts, writeOpenStatblockPopouts } from "./statblockPopout.js";
+import { POPOVER_DRAG_CHANNEL } from "./popoverDrag.js";
 
 // A monster's stat block on its own (docs/STUDIO_POPOUT_STATBLOCK.md, lots SP1–SP4). Read only: the header follows the
 // token (D3), the stat block is the attack console's «Statblock» tab. GM only; it closes by itself when its monster
@@ -130,22 +131,57 @@ function rememberMinimized() {
   writeOpenStatblockPopouts(withStatblockPopoutMinimized(readOpenStatblockPopouts(), itemId, minimized));
 }
 
-// D5: «−» folds to a pill, «+» or a click on the pill unfolds to the size it had.
-async function setMinimized(on) {
-  if (on === minimized) return;
-  if (on) {
-    unfoldedHeight = Number(await OBR.popover.getHeight(popoverId).catch(() => 0)) || STATBLOCK_POPOUT_HEIGHT;
-    minimized = true;
-    renderMinimized();
-    await OBR.popover.setWidth(popoverId, STATBLOCK_POPOUT_PILL.width).catch(() => {});
-    await OBR.popover.setHeight(popoverId, STATBLOCK_POPOUT_PILL.height).catch(() => {});
-  } else {
-    minimized = false;
-    renderMinimized();
-    await OBR.popover.setWidth(popoverId, STATBLOCK_POPOUT_WIDTH).catch(() => {});
-    await OBR.popover.setHeight(popoverId, unfoldedHeight || STATBLOCK_POPOUT_HEIGHT).catch(() => {});
+// The height to unfold to: the one it had, never a pill's (a fold measured mid-way), at most the viewport's.
+async function unfoldHeight() {
+  const viewport = Number(await OBR.viewport.getHeight().catch(() => 0)) || 800;
+  const wanted = unfoldedHeight > STATBLOCK_POPOUT_PILL.height + 24 ? unfoldedHeight : STATBLOCK_POPOUT_HEIGHT;
+  return Math.max(240, Math.min(wanted, Math.floor(viewport - 120)));
+}
+
+// Owlbear resizes the popover one side at a time, each a message of its own: while the fold or the unfold runs, the
+// resizes in between (the pill's width with the full height, 02/12 on the bench) say nothing about the state.
+let folding = 0;
+let foldQueue = Promise.resolve();
+
+// D5: «−» folds to a pill, «+» or a click on the pill unfolds to the size it had. The clicks queue: a second one waits
+// for the first to finish.
+function setMinimized(on) {
+  foldQueue = foldQueue.then(() => applyMinimized(on)).catch(() => {});
+  return foldQueue;
+}
+
+async function applyMinimized(on) {
+  if (on === minimized || closing) return;
+  folding += 1;
+  try {
+    if (on) {
+      const height = Number(await OBR.popover.getHeight(popoverId).catch(() => 0));
+      if (height > STATBLOCK_POPOUT_PILL.height + 24) unfoldedHeight = height;
+      minimized = true;
+      renderMinimized();
+      rememberMinimized();
+      await OBR.popover.setHeight(popoverId, STATBLOCK_POPOUT_PILL.height).catch(() => {});
+      await OBR.popover.setWidth(popoverId, STATBLOCK_POPOUT_PILL.width).catch(() => {});
+    } else {
+      minimized = false;
+      renderMinimized();
+      rememberMinimized();
+      await OBR.popover.setWidth(popoverId, STATBLOCK_POPOUT_WIDTH).catch(() => {});
+      await OBR.popover.setHeight(popoverId, await unfoldHeight()).catch(() => {});
+      // A pill left near the bottom of the screen: the unfolded popout is moved back inside it, as a drag is
+      // (popoverDragHost.js keeps it within the viewport); a drag of nothing leaves it where it is otherwise.
+      void OBR.broadcast.sendMessage(POPOVER_DRAG_CHANNEL, {
+        type: "drag-end",
+        id: popoverId,
+        dragId: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
+        deltaX: 0,
+        deltaY: 0,
+      }, { destination: "LOCAL" }).catch(() => {});
+    }
+  } finally {
+    // The last resize of the fold arrives after the call that asked it: a moment more before reading resizes again.
+    setTimeout(() => { folding -= 1; }, 400);
   }
-  rememberMinimized();
 }
 
 $("minimize").addEventListener("click", (event) => {
@@ -159,10 +195,11 @@ $("close").addEventListener("click", (event) => {
 $("heading").addEventListener("click", () => {
   if (minimized) void setMinimized(false);
 });
-// Opened again from a card or the console while folded (openStatblockPopout opens it at full size): the page is the
-// same, so it reads its size to know it is unfolded.
+// Opened again at full size from a card or the console while folded (openStatblockPopout): the page is the same, so it
+// reads its size to know it is unfolded. Only both sides count, and never while a fold of its own runs.
 window.addEventListener("resize", () => {
-  if (minimized && window.innerHeight > STATBLOCK_POPOUT_PILL.height + 24) {
+  if (folding > 0 || !minimized) return;
+  if (window.innerHeight > STATBLOCK_POPOUT_PILL.height + 24 && window.innerWidth > STATBLOCK_POPOUT_PILL.width + 24) {
     minimized = false;
     renderMinimized();
     rememberMinimized();
@@ -176,8 +213,11 @@ OBR.onReady(async () => {
       await close({ forget: false });
       return;
     }
-    // Opened folded after a reload (D4): the pill at once.
-    minimized = window.innerHeight <= STATBLOCK_POPOUT_PILL.height + 24;
+    // Opened folded after a reload (D4): the pill at once. The list says so (openStatblockPopout writes it unfolded
+    // before opening); the size only when the page has one.
+    const entry = readOpenStatblockPopouts().find((popout) => popout.itemId === itemId);
+    minimized = entry ? entry.minimized === true
+      : window.innerHeight > 0 && window.innerHeight <= STATBLOCK_POPOUT_PILL.height + 24;
     renderMinimized();
     await lifecycle.mount();
     await refresh();
