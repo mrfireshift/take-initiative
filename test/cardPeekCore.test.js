@@ -51,9 +51,9 @@ test("Valori sulle card: il menu «…» della vista compatta accende e spegne l
     { action: "card-peek", selector: "[data-card-peek-toggle='1']" });
 });
 
-test("Valori sulle card: Alt+V è uno strumento di Owlbear senza stato, che parla al tracker su un canale locale", async () => {
+test("Valori sulle card: Alt+X è uno strumento di Owlbear senza stato, che parla al tracker su un canale locale", async () => {
   const { CARD_PEEK_TOOL_SHORTCUT, CARD_PEEK_CHANNEL, CARD_PEEK_TOOL_ID } = await import("../src/cardPeekCore.js");
-  assert.equal(CARD_PEEK_TOOL_SHORTCUT, "Alt+V");
+  assert.equal(CARD_PEEK_TOOL_SHORTCUT, "Alt+X");
   assert.equal(CARD_PEEK_CHANNEL, "com.thebigpicture.initiative/card-peek");
   assert.equal(CARD_PEEK_TOOL_ID, "com.thebigpicture.initiative/card-peek-toggle");
   const { readFileSync } = await import("node:fs");

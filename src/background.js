@@ -178,7 +178,7 @@ async function runHistoryUndoTool() {
   }
 }
 
-// docs/STUDIO_INFO_SULLE_CARD.md: Alt+V switches the key values on the tracker's cards, from anywhere in the room (GM).
+// docs/STUDIO_INFO_SULLE_CARD.md: Alt+X switches the key values on the tracker's cards, from anywhere in the room (GM).
 async function mountCardPeekTool() {
   const role = await OBR.player.getRole().catch(() => "");
   if (role !== "GM") return false;
