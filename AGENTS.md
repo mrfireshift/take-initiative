@@ -81,3 +81,14 @@ For every task:
 6. Report the changed files, what changed, and the build result.
 
 If a requested change could affect HP sync, active turn, initiative order, map HP bars, or metadata loops, stop and explain the risk before editing.
+
+## Communication with the user
+
+Whenever you ask the user to approve one or more decisions, always summarize them in the same message, even if they are already written in a study or plan. For each decision give:
+
+- its label (for example D4);
+- what it decides, in one sentence;
+- the options;
+- the recommended option and what it implies.
+
+Never ask a bare question such as "Approve D4–D7?": without the summary the user cannot tell what is being asked.
