@@ -121,13 +121,14 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C13. Personaggi caricati fuori dall'iniziativa | 6 |
 | C14. Valori chiave sulle card (CA, CD, TS) | 7 |
 | C15. Statblock a parte, da tenere a schermo | 10 |
-| **D. Avvisi, registro e gioco online** | **75** |
+| **D. Avvisi, registro e gioco online** | **78** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
 | D3. Gioco online | 6 |
 | D4. Dadi online | 2 |
 | D5. Archivio degli attori | 45 |
 | D6. Libreria dei contenuti: gli statblock su tutti i computer | 6 |
+| D7. I dati di Take Initiative in un file, per il VTT | 3 |
 | **E. Verifiche guidate: bugfix e fluidità** | **11** |
 | E1. Verifica del bugfix (L23) e controlli a mano | 8 |
 | E2. Fluidità e misure, facoltative | 3 |
@@ -141,7 +142,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **850** |
+| **Totale** | **853** |
 
 ## A. Incantesimi
 
@@ -1674,6 +1675,16 @@ La libreria è spenta finché non la accendi: sta in Opzioni → **Archivio degl
 - [ ] **Un import nuovo arriva (L5):** sulla workstation importa lo statblock di un mostro nuovo nella sua scheda. Sul laptop ricarica la stanza: la riga dice uno statblock in più e la console di un token di quel mostro mostra il testo. Una console già aperta prima dell'arrivo lo mostra dopo averla riaperta. (voce nuova: STUDIO_LIBRERIA_CONTENUTI.md, L5)
 - [ ] **Server spento (L5):** con il server non raggiungibile importa uno statblock: l'import riesce, compare una volta sola «Libreria: Server non raggiungibile…» e la riga dice «Non allineata». Tornato il server, entro mezzo minuto la riga torna «Allineata» con lo statblock in più. (voce nuova: STUDIO_LIBRERIA_CONTENUTI.md, L5)
 - [ ] **Spenta non chiama nessuno (L5):** spegni la libreria e ricarica la stanza. F12 → **Rete**, filtro `archivio`: nessuna richiesta con `~libreria` (con `%7Elibreria` nell'indirizzo), mentre quelle dell'archivio degli attori continuano. Gli statblock restano tutti. (voce nuova: STUDIO_LIBRERIA_CONTENUTI.md, L5)
+
+### D7. I dati di Take Initiative in un file, per il VTT
+
+Fonte: `docs/PIANO_FASE_3.md` di take-initiative-vtt, lotto F3-5 («Esito di F3-5»). Fatto il 02/12.
+
+Si prova con Owlbear, nella stanza della campagna da portare nel VTT. Il file serve al lotto F3-6, che lo importerà nel VTT.
+
+- [ ] **Esporta (F3-5):** Opzioni → Manutenzione → **Esporta i dati di Take Initiative** → **Esporta**: scarica `take-initiative-dati-AAAA-MM-GG.json` e la riga accanto dice quanti registri della stanza, chiavi locali, voci dell'archivio degli attori e della libreria, sessioni del registro dei combattimenti, cronologie, libri 5eTools, statblock e pacchetti privati. I numeri sono plausibili per la campagna (per esempio tanti registri della stanza quanti ne usa, i libri 5eTools caricati in questo browser). (voce nuova: PIANO_FASE_3.md di take-initiative-vtt, F3-5)
+- [ ] **Niente segreti (F3-5):** apri il file con un editor e cerca l'indirizzo del server dell'archivio e la sua chiave: non ci sono. (voce nuova: PIANO_FASE_3.md di take-initiative-vtt, F3-5)
+- [ ] **Non cambia niente (F3-5):** dopo l'esportazione la stanza è come prima: nessun avviso, tracker, schede e Opzioni uguali; ricaricando, tutto resta. (voce nuova: PIANO_FASE_3.md di take-initiative-vtt, F3-5)
 
 ## E. Verifiche guidate: bugfix e fluidità
 

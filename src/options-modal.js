@@ -55,12 +55,15 @@ const previewNode = document.getElementById("player-preview");
 const hpMatrix = document.getElementById("hp-matrix");
 const saveButton = document.querySelector('[data-action="save"]');
 const cleanupButton = document.querySelector('[data-action="cleanup-runtime"]');
+const exportCampaignButton = document.querySelector('[data-action="export-campaign-data"]');
+const exportCampaignStatus = document.querySelector("[data-campaign-export-status]");
 const sceneLifecycle = createSceneLifecycleAdapter({ obr: OBR });
 let draft = null;
 let editScope = "room";
 let dirty = false;
 let saving = false;
 let cleaning = false;
+let exportingCampaign = false;
 let savedLayout = "classic";
 // The draft as the panel loaded it, and the scene it was loaded in: Salva writes only what the GM changed since, and
 // only in that scene.
@@ -573,6 +576,38 @@ async function cleanRuntimeData() {
   }
 }
 
+// Lot F3-5 (take-initiative-vtt, docs/PIANO_FASE_3.md): Take Initiative's data to a file, for the VTT. The same in the
+// two versions; the file is downloaded by this page.
+async function exportCampaignDataFile() {
+  if (exportingCampaign) return;
+  exportingCampaign = true;
+  if (exportCampaignButton) exportCampaignButton.disabled = true;
+  if (exportCampaignStatus) { exportCampaignStatus.dataset.tone = ""; exportCampaignStatus.textContent = "Esportazione in corso…"; }
+  try {
+    const { exportCampaignData } = await import("./campaignTransfer.js");
+    const { campaignCountsText } = await import("./campaignTransferCore.js");
+    const file = await exportCampaignData();
+    const url = URL.createObjectURL(new Blob([file.json], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = file.name;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const size = file.json.length >= 1048576 ? `${(file.json.length / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(file.json.length / 1024))} KB`;
+    const message = `Esportato ${file.name} (${size}): ${campaignCountsText(file.counts)}.`;
+    if (exportCampaignStatus) { exportCampaignStatus.dataset.tone = "ok"; exportCampaignStatus.textContent = message; }
+  } catch (error) {
+    const message = `Esportazione non riuscita: ${error?.message || error}`;
+    if (exportCampaignStatus) { exportCampaignStatus.dataset.tone = "error"; exportCampaignStatus.textContent = message; }
+    await OBR.notification.show(message, "ERROR").catch(() => {});
+  } finally {
+    exportingCampaign = false;
+    if (exportCampaignButton) exportCampaignButton.disabled = false;
+  }
+}
+
 function bindControls() {
   root.addEventListener("click", (event) => {
     const scope = event.target.closest("[data-scope]")?.dataset.scope;
@@ -592,6 +627,7 @@ function bindControls() {
     if (action === "close") closeModal();
     if (action === "open-faction-configurator") void openFactionConfigurator();
     if (action === "cleanup-runtime") void cleanRuntimeData();
+    if (action === "export-campaign-data") void exportCampaignDataFile();
     if (action === "test-fivetools-archive") void testFiveToolsArchive();
     if (action === "test-fivetools-images") void testFiveToolsImages();
     if (action === "save") void save();
