@@ -3,10 +3,18 @@
   "private": true,
   "version": "2.0.0",
   "type": "module",
+  "imports": {
+    "#platform": {
+      "vtt": "./src/platform/vtt/index.js",
+      "default": "./src/platform/obr/index.js"
+    }
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:vtt": "vite build --mode vtt",
     "test": "node --experimental-test-module-mocks --test",
+    "test:vtt": "node --conditions=vtt --experimental-test-module-mocks --test",
     "test:local-store": "node scripts/test-local-store.mjs",
     "verify:version": "node scripts/check-version-sync.mjs",
     "verify:dist": "node scripts/check-version-sync.mjs --dist",

@@ -1,0 +1,17 @@
+// Owlbear Rodeo's implementation of Take Initiative's platform layer ("#platform", package.json "imports"; lotto L0 of
+// the VTT's docs/STUDIO_VTT.md). Owlbear is the host the plugin was written for: none of the extra capabilities exists
+// here, and the plugin keeps its own compensations. The "vtt" condition picks src/platform/vtt/index.js instead; the
+// two must keep the same exports (mirror rule in AGENTS.md, checked by test/platformContract.test.js).
+import { normalizeCapabilities } from "../capabilityNames.js";
+
+export const platformName = "obr";
+
+const CAPABILITIES = normalizeCapabilities({});
+
+export function capabilities() {
+  return CAPABILITIES;
+}
+
+export function hasCapability(name) {
+  return CAPABILITIES[name] === true;
+}

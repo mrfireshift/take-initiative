@@ -82,6 +82,18 @@ For every task:
 
 If a requested change could affect HP sync, active turn, initiative order, map HP bars, or metadata loops, stop and explain the risk before editing.
 
+## Two platform versions (mirror rule)
+
+Take Initiative is built in two versions from this same repository: the Owlbear Rodeo extension (`npm run build`, `dist/`) and the version for its own VTT, take-initiative-vtt (`npm run build:vtt`, `dist-vtt/`). Every change must work in both. See the VTT's `docs/STUDIO_VTT.md` (decisions D1–D7) and `docs/PIANO_FASE_1.md` (lot L0).
+
+- The core (rules, pages, tracker, consoles) is shared. Platform differences live only under `src/platform/`: `obr/` and `vtt/` are the two implementations of the same services, imported as `#platform` (`package.json` "imports", condition `vtt`).
+- A change to a platform service updates both implementations in the same commit, with the same exports.
+- A commit is finished only when `npm test` and `npm run test:vtt` both pass.
+- `@owlbear-rodeo/sdk` stays the base API in the core. In the VTT build it resolves to `src/platform/vtt/sdk.js`, which forwards to the VTT's host: do not import Owlbear internals the VTT cannot provide.
+- A feature that needs a capability Owlbear lacks (`src/platform/capabilityNames.js`) must degrade on Owlbear in a declared way, approved by the user. Never make a feature VTT-only silently.
+- Never move or rename existing files to build the platform layer: wrap the Owlbear code where it is.
+- Room tests (`docs/PROVE_IN_STANZA.md`) record the result in both hosts once the VTT can run them.
+
 ## Communication with the user
 
 Whenever you ask the user to approve one or more decisions, always summarize them in the same message, even if they are already written in a study or plan. For each decision give:

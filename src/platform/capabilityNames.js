@@ -1,0 +1,27 @@
+// The capabilities a host can offer Take Initiative beyond what Owlbear Rodeo gives (platform layer, lotto L0 of the
+// VTT's docs/STUDIO_VTT.md). The core asks the platform ("#platform") before using one; the Owlbear version answers
+// false to all of them, and a feature that needs one degrades on Owlbear in a declared way. Pure, shared by the two
+// implementations and by the contract test.
+export const CAPABILITY_NAMES = Object.freeze([
+  // A write changes only the fields it names: concurrent writes on other fields of the same item survive.
+  "fieldWrites",
+  // Campaign (room) data without the 16 kB ceiling of Owlbear's room metadata.
+  "roomStorageUnlimited",
+  // Messages addressed to one connection or user, without the 16 kB ceiling.
+  "addressedMessages",
+  // Windows with an order (the clicked one in front), a readable position and an open state.
+  "windowManagement",
+  // Storage kept by the host's server, shared by every computer of the GM.
+  "serverStorage",
+  // The host filters what each player receives (hidden items, GM-only keys).
+  "privacyFilters",
+  // Walls, lights and vision computed by the host.
+  "dynamicVision",
+]);
+
+// Every known capability as a boolean: true only when the host says exactly true. Unknown names are ignored, so an
+// older Take Initiative keeps working with a newer host.
+export function normalizeCapabilities(raw = {}) {
+  const source = raw && typeof raw === "object" ? raw : {};
+  return Object.freeze(Object.fromEntries(CAPABILITY_NAMES.map((name) => [name, source[name] === true])));
+}

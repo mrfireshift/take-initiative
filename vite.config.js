@@ -1,5 +1,5 @@
 // vite.config.js
-import { defineConfig } from "vite";
+import { defaultClientConditions, defineConfig } from "vite";
 import { readFileSync } from "node:fs";
 import { createBuildMetadata } from "./scripts/build-metadata.mjs";
 import { devManifestPlugin } from "./scripts/dev-manifest.mjs";
@@ -8,11 +8,25 @@ import path from "node:path";   // 👈 usa path cross-platform (Windows ok)
 
 const packageJson = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8"));
 
-export default defineConfig(() => {
+// `--mode vtt` builds the version of Take Initiative for its own VTT (take-initiative-vtt, lotto L0): the "vtt"
+// condition picks src/platform/vtt/ for "#platform" (package.json "imports"), the Owlbear Rodeo SDK becomes the facade
+// over the VTT's host, and the output goes to dist-vtt/. Any other mode is the Owlbear version, unchanged.
+const vttBuild = () => ({
+  resolve: {
+    conditions: ["vtt", ...defaultClientConditions],
+    alias: [{ find: /^@owlbear-rodeo\/sdk$/, replacement: path.resolve(process.cwd(), "src/platform/vtt/sdk.js") }],
+  },
+  build: { outDir: "dist-vtt" },
+});
+
+export default defineConfig(({ mode }) => {
   const buildInfo = createBuildMetadata({ version: packageJson.version });
+  const vtt = mode === "vtt" ? vttBuild() : null;
 
   return {
   base: "/", // (se userai GitHub Pages con sottocartella, poi lo cambiamo)
+
+  ...(vtt ? { resolve: vtt.resolve } : {}),
 
   define: {
     __TAKE_INITIATIVE_BUILD_INFO__: JSON.stringify(buildInfo),
@@ -42,6 +56,7 @@ export default defineConfig(() => {
   },
 
   build: {
+    ...(vtt ? vtt.build : {}),
     rollupOptions: {
       // 👇 usa percorsi ASSOLUTI (Windows-friendly)
       input: {
