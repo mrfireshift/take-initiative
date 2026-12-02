@@ -66,12 +66,22 @@ export default OBR;
 // Owlbear's path commands.
 export const Command = Object.freeze({ MOVE: 0, LINE: 1, QUAD: 2, CONIC: 3, CUBIC: 4, CLOSE: 5 });
 
-// The item builders the plugin uses, with Owlbear's layout of the fields: style setters in `style` (in `text.style` for
-// texts and labels), text setters in `text`, everything else on the item. The host completes the item when it is added.
+// The item builders the plugin uses, with the layout and the defaults of Owlbear's builders: style setters in `style`;
+// for texts and labels the text's own (font, colours, padding) in `text.style`, and a label's own (background, corners,
+// pointer, view limits) in `style`, as the plugin later changes them (item.style.backgroundColor); text setters in
+// `text`, everything else on the item. The host completes the item when it is added.
 const STYLE_SETTERS = new Set(["fillColor", "fillOpacity", "strokeColor", "strokeOpacity", "strokeWidth", "strokeDash",
   "fontFamily", "fontSize", "fontWeight", "textAlign", "textAlignVertical", "lineHeight", "padding",
   "backgroundColor", "backgroundOpacity", "cornerRadius", "pointerDirection", "pointerWidth", "pointerHeight",
   "maxViewScale", "minViewScale", "tension", "closed"]);
+const TEXT_STYLE_SETTERS = new Set(["fillColor", "fillOpacity", "strokeColor", "strokeOpacity", "strokeWidth",
+  "fontFamily", "fontSize", "fontWeight", "textAlign", "textAlignVertical", "lineHeight", "padding"]);
+const textStyle = (padding, textAlign, textAlignVertical) => ({
+  padding, fontFamily: "Roboto", fontSize: 16, fontWeight: 400, textAlign, textAlignVertical,
+  fillColor: "white", fillOpacity: 1, strokeColor: "white", strokeOpacity: 1, strokeWidth: 0, lineHeight: 1.5,
+});
+const LABEL_STYLE = Object.freeze({ backgroundColor: "#3D4051", backgroundOpacity: 1, cornerRadius: 8, pointerDirection: "DOWN",
+  pointerWidth: 4, pointerHeight: 4 });
 const TEXT_SETTERS = Object.freeze({ plainText: "plainText", richText: "richText", textType: "type" });
 const DEFAULT_LAYERS = Object.freeze({ IMAGE: "PROP", LABEL: "TEXT", TEXT: "TEXT", PATH: "DRAWING", SHAPE: "DRAWING",
   LINE: "DRAWING", CURVE: "DRAWING" });
@@ -84,13 +94,16 @@ const builder = (type) => (image, grid) => {
     id: newId(), type, name: "", layer: DEFAULT_LAYERS[type], visible: true, locked: false, rotation: 0,
     position: { x: 0, y: 0 }, scale: { x: 1, y: 1 }, zIndex: Date.now(), metadata: {},
     ...(type === "IMAGE" ? { image, grid } : {}),
-    ...(textual ? { text: { type: "PLAIN", plainText: "", style: {} } } : { style: {} }),
+    ...(type === "LABEL" ? { text: { type: "PLAIN", plainText: "", style: textStyle(8, "CENTER", "MIDDLE") }, style: { ...LABEL_STYLE } }
+      : type === "TEXT" ? { text: { type: "PLAIN", plainText: "", style: textStyle(0, "LEFT", "TOP") } }
+        : { style: {} }),
   };
   const api = new Proxy({}, {
     get: (_target, key) => (key === "build" ? () => item : (value) => {
       if (textual && TEXT_SETTERS[key]) item.text[TEXT_SETTERS[key]] = value;
       else if (textual && (key === "width" || key === "height")) item.text[key] = value;
-      else if (STYLE_SETTERS.has(key) && type !== "IMAGE") (textual ? item.text.style : item.style)[key] = value;
+      else if (textual && TEXT_STYLE_SETTERS.has(key)) item.text.style[key] = value;
+      else if (STYLE_SETTERS.has(key) && type !== "IMAGE" && type !== "TEXT") item.style[key] = value;
       else item[key] = value;
       return api;
     }),
