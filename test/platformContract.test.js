@@ -46,3 +46,7 @@ test("the VTT's host must speak the same major version of the contract", () => {
   assert.match(hostContractError({ contractVersion: `${CONTRACT_MAJOR}.0` }), /API di base/);
   assert.equal(hostContractError({ contractVersion: `${CONTRACT_MAJOR}.3`, sdk: {} }), null);
 });
+
+test("F3-6: outside a host there are no sources of the pictures", async () => {
+  assert.equal(await platform.imageSources(), null);
+});

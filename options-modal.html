@@ -20,6 +20,9 @@
       .actor-archive-duplicate { display: grid; gap: 6px; margin: 0; padding: 8px 10px; border: 1px solid rgba(148,163,184,.28); border-radius: 10px; }
       .actor-archive-duplicate legend { padding: 0 4px; font-weight: var(--obrt-weight-medium, 600); }
       .actor-archive-duplicate-choice { display: flex; gap: 8px; align-items: baseline; font-weight: var(--obrt-weight-regular); cursor: pointer; }
+      /* Importa i dati di Take Initiative (lotto F3-6 del VTT): what the file would change, one line per section. */
+      .campaign-import-plan { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 18px; font-weight: var(--obrt-weight-regular); }
+      .campaign-import-buttons { display: flex; gap: 6px; }
     </style>
     <style>
       html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
@@ -402,6 +405,24 @@
             <div class="option-card-actions inline">
               <small class="five-tools-archive-status" data-campaign-export-status role="status"></small>
               <button class="secondary" type="button" data-action="export-campaign-data">Esporta</button>
+            </div>
+          </article>
+          <article class="option-card compact-card maintenance-card">
+            <div class="option-card-heading">
+              <div>
+                <h3>Importa i dati di Take Initiative</h3>
+                <p>Legge un file esportato qui sopra, anche dall'altra versione, e mostra che cosa cambierebbe. Voce per voce resta la più recente; opzioni e preset arrivano dal file. Prima di scrivere scarica i dati di adesso. Dopo l'importazione ricarica la stanza.</p>
+              </div>
+            </div>
+            <ul class="campaign-import-plan" data-campaign-import-plan hidden></ul>
+            <div class="option-card-actions inline">
+              <small class="five-tools-archive-status" data-campaign-import-status role="status"></small>
+              <span class="campaign-import-buttons">
+                <button class="secondary" type="button" data-action="campaign-import-choose">Scegli il file</button>
+                <button class="secondary" type="button" data-action="campaign-import-cancel" hidden>Annulla</button>
+                <button class="secondary" type="button" data-action="campaign-import-apply" hidden>Importa</button>
+                <input type="file" accept=".json,application/json" hidden data-campaign-import-file />
+              </span>
             </div>
           </article>
           <article class="option-card compact-card maintenance-card">

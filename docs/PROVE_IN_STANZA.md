@@ -121,14 +121,14 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C13. Personaggi caricati fuori dall'iniziativa | 6 |
 | C14. Valori chiave sulle card (CA, CD, TS) | 7 |
 | C15. Statblock a parte, da tenere a schermo | 10 |
-| **D. Avvisi, registro e gioco online** | **78** |
+| **D. Avvisi, registro e gioco online** | **82** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
 | D3. Gioco online | 6 |
 | D4. Dadi online | 2 |
 | D5. Archivio degli attori | 45 |
 | D6. Libreria dei contenuti: gli statblock su tutti i computer | 6 |
-| D7. I dati di Take Initiative in un file, per il VTT | 3 |
+| D7. I dati di Take Initiative in un file, per il VTT | 7 |
 | **E. Verifiche guidate: bugfix e fluidità** | **11** |
 | E1. Verifica del bugfix (L23) e controlli a mano | 8 |
 | E2. Fluidità e misure, facoltative | 3 |
@@ -142,7 +142,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **853** |
+| **Totale** | **857** |
 
 ## A. Incantesimi
 
@@ -1678,13 +1678,17 @@ La libreria è spenta finché non la accendi: sta in Opzioni → **Archivio degl
 
 ### D7. I dati di Take Initiative in un file, per il VTT
 
-Fonte: `docs/PIANO_FASE_3.md` di take-initiative-vtt, lotto F3-5 («Esito di F3-5»). Fatto il 02/12.
+Fonte: `docs/PIANO_FASE_3.md` di take-initiative-vtt, lotti F3-5 e F3-6 («Esito di F3-5», «Esito di F3-6»). Fatto il 02/12.
 
-Si prova con Owlbear, nella stanza della campagna da portare nel VTT. Il file serve al lotto F3-6, che lo importerà nel VTT.
+Si prova con Owlbear, nella stanza della campagna da portare nel VTT, e con una stanza di prova. L'ultima voce si prova nel VTT.
 
 - [ ] **Esporta (F3-5):** Opzioni → Manutenzione → **Esporta i dati di Take Initiative** → **Esporta**: scarica `take-initiative-dati-AAAA-MM-GG.json` e la riga accanto dice quanti registri della stanza, chiavi locali, voci dell'archivio degli attori e della libreria, sessioni del registro dei combattimenti, cronologie, libri 5eTools, statblock e pacchetti privati. I numeri sono plausibili per la campagna (per esempio tanti registri della stanza quanti ne usa, i libri 5eTools caricati in questo browser). (voce nuova: PIANO_FASE_3.md di take-initiative-vtt, F3-5)
 - [ ] **Niente segreti (F3-5):** apri il file con un editor e cerca l'indirizzo del server dell'archivio e la sua chiave: non ci sono. (voce nuova: PIANO_FASE_3.md di take-initiative-vtt, F3-5)
 - [ ] **Non cambia niente (F3-5):** dopo l'esportazione la stanza è come prima: nessun avviso, tracker, schede e Opzioni uguali; ricaricando, tutto resta. (voce nuova: PIANO_FASE_3.md di take-initiative-vtt, F3-5)
+- [ ] **Il piano (F3-6):** in una stanza di prova, Opzioni → Manutenzione → **Importa i dati di Take Initiative** → **Scegli il file** con il file esportato dalla campagna. Sotto compare il piano: la data e la versione del file, i registri della stanza, le chiavi del browser, l'archivio degli attori, la libreria, i record, e la riga «Il file viene da un'altra stanza». Niente è ancora cambiato; **Annulla** lo toglie. (voce nuova: PIANO_FASE_3.md di take-initiative-vtt, F3-6)
+- [ ] **Importa (F3-6):** **Importa**: scarica prima `take-initiative-dati-AAAA-MM-GG-prima-dell-importazione.json`, poi la riga dice «Importato: …». Ricarica la stanza: le fazioni dei token, le schede, le opzioni della stanza, i preset, le sessioni del registro dei combattimenti e i libri 5eTools sono quelli della campagna. Nessun avviso di spazio della stanza. (voce nuova: PIANO_FASE_3.md di take-initiative-vtt, F3-6)
+- [ ] **Una seconda volta (F3-6):** lo stesso file scelto di nuovo dice «Niente da importare». Esportando la stanza di prova, i numeri della riga sono quelli della campagna. (voce nuova: PIANO_FASE_3.md di take-initiative-vtt, F3-6)
+- [ ] **Nel VTT (F3-6):** nella finestra del GM del VTT, con la campagna importata dal backup di Owlbear, importa lo stesso file: il piano dice quante chiavi passano all'indirizzo del VTT. Dopo il ricaricamento, un PG messo dalla Libreria arriva PG, con la sua scheda e i suoi PF. (voce nuova: PIANO_FASE_3.md di take-initiative-vtt, F3-6)
 
 ## E. Verifiche guidate: bugfix e fluidità
 

@@ -22,3 +22,18 @@ export function capabilities() {
 export function hasCapability(name) {
   return capabilities()[name] === true;
 }
+
+// Lot F3-6 of the VTT (docs/PIANO_FASE_3.md): the host's list of where the items' pictures came from, so the data
+// Take Initiative keys by a picture's address (factions, cards, the memory by name) follow the picture to its address
+// in the VTT. { items: [{ from, to }], library: [{ id, to }] }: `from` is the address in Owlbear's backup (a remote
+// address or a path in the package), `id` the id of a library entry imported from Owlbear (the id of Owlbear's asset).
+// null outside the host or with a host older than contract 1.1.
+export async function imageSources() {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.imageSources !== "function") return null;
+  try {
+    return await host.imageSources();
+  } catch {
+    return null;
+  }
+}

@@ -286,6 +286,7 @@ export function createVersionedIndexedDB() {
           return;
         }
         const needsUpgrade = !database || version > database.version;
+        const storesBefore = database ? new Map(database.stores) : null;
         if (!database) {
           database = { version: 0, stores: new Map(), connections: new Set(), upgradeTransaction: null };
           databases.set(name, database);
@@ -297,8 +298,18 @@ export function createVersionedIndexedDB() {
           database.upgradeTransaction = makeTransaction(database, [...database.stores.keys()], "versionchange", true);
           request.transaction = database.upgradeTransaction;
           request.onupgradeneeded?.({ target: request, oldVersion, newVersion: version });
-          database.upgradeTransaction.completed = true;
+          const aborted = database.upgradeTransaction.aborted;
+          database.upgradeTransaction.completed = !aborted;
           database.upgradeTransaction = null;
+          // As in a browser: an upgrade aborted leaves the database as it was, and one that was not there is not made.
+          if (aborted) {
+            if (!oldVersion) databases.delete(name);
+            else { database.version = oldVersion; database.stores = storesBefore; }
+            request.result = undefined;
+            request.error = Object.assign(new Error("AbortError"), { name: "AbortError" });
+            request.onerror?.({ target: request });
+            return;
+          }
         }
         request.onsuccess?.({ target: request });
       });

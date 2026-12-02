@@ -64,6 +64,17 @@ let dirty = false;
 let saving = false;
 let cleaning = false;
 let exportingCampaign = false;
+// Lot F3-6 of the VTT: the import of the same file, in two steps (the plan, then the writes).
+const importCampaignPlan = document.querySelector("[data-campaign-import-plan]");
+const importCampaignStatus = document.querySelector("[data-campaign-import-status]");
+const importCampaignFile = document.querySelector("[data-campaign-import-file]");
+const importCampaignButtons = {
+  choose: document.querySelector('[data-action="campaign-import-choose"]'),
+  cancel: document.querySelector('[data-action="campaign-import-cancel"]'),
+  apply: document.querySelector('[data-action="campaign-import-apply"]'),
+};
+let preparedCampaignImport = null;
+let importingCampaign = false;
 let savedLayout = "classic";
 // The draft as the panel loaded it, and the scene it was loaded in: Salva writes only what the GM changed since, and
 // only in that scene.
@@ -608,7 +619,86 @@ async function exportCampaignDataFile() {
   }
 }
 
+function downloadJson(name, json) {
+  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = name;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function showCampaignImport({ lines = [], status = "", tone = "", ready = false } = {}) {
+  if (importCampaignPlan) {
+    importCampaignPlan.replaceChildren(...lines.map((line) => {
+      const item = document.createElement("li");
+      item.textContent = line;
+      return item;
+    }));
+    importCampaignPlan.hidden = !lines.length;
+  }
+  if (importCampaignStatus) { importCampaignStatus.dataset.tone = tone; importCampaignStatus.textContent = status; }
+  if (importCampaignButtons.choose) { importCampaignButtons.choose.hidden = ready; importCampaignButtons.choose.disabled = importingCampaign; }
+  if (importCampaignButtons.cancel) { importCampaignButtons.cancel.hidden = !ready; importCampaignButtons.cancel.disabled = importingCampaign; }
+  if (importCampaignButtons.apply) { importCampaignButtons.apply.hidden = !ready; importCampaignButtons.apply.disabled = importingCampaign; }
+}
+
+// The file chosen: read, planned, shown. Nothing is written yet.
+async function planCampaignImportFile(file) {
+  if (!file || importingCampaign) return;
+  importingCampaign = true;
+  preparedCampaignImport = null;
+  showCampaignImport({ status: `Lettura di ${file.name}…` });
+  try {
+    const { prepareCampaignImport } = await import("./campaignImport.js");
+    const prepared = await prepareCampaignImport({ text: await file.text() });
+    importingCampaign = false;
+    if (!prepared.ok) { showCampaignImport({ status: prepared.error, tone: "error" }); return; }
+    if (!prepared.plan.writesSomething) { showCampaignImport({ lines: prepared.lines, status: "Niente da importare.", tone: "ok" }); return; }
+    preparedCampaignImport = prepared;
+    showCampaignImport({ lines: prepared.lines, status: "«Importa» scarica prima i dati di adesso, poi scrive.", ready: true });
+  } catch (error) {
+    importingCampaign = false;
+    showCampaignImport({ status: `Lettura non riuscita: ${error?.message || error}`, tone: "error" });
+  }
+}
+
+// The plan confirmed: the data as they are now downloaded first, then the writes.
+async function applyCampaignImportFile() {
+  const prepared = preparedCampaignImport;
+  if (!prepared || importingCampaign) return;
+  importingCampaign = true;
+  showCampaignImport({ lines: prepared.lines, status: "Importazione in corso…", ready: true });
+  try {
+    downloadJson(prepared.safety.name, prepared.safety.json);
+    const { applyCampaignImport } = await import("./campaignImport.js");
+    const result = await applyCampaignImport(prepared);
+    preparedCampaignImport = null;
+    importingCampaign = false;
+    const count = (value, one, many) => `${value} ${value === 1 ? one : many}`;
+    const parts = [count(result.room, "registro della stanza", "registri della stanza"), count(result.local, "chiave del browser", "chiavi del browser"), `${result.records} record`];
+    if (result.archive?.ok) parts.push(count(result.archive.actors + result.archive.hpOnly + result.archive.cards, "voce dell'archivio degli attori", "voci dell'archivio degli attori"));
+    if (result.library) parts.push(count(result.library, "elemento della libreria", "elementi della libreria"));
+    showCampaignImport({
+      status: `Importato: ${parts.join(", ")}. I dati di prima sono in ${prepared.safety.name}. Ricarica la stanza.`,
+      tone: "ok",
+    });
+  } catch (error) {
+    importingCampaign = false;
+    const message = `Importazione non riuscita: ${error?.message || error}`;
+    showCampaignImport({ lines: prepared.lines, status: message, tone: "error", ready: true });
+    await OBR.notification.show(message, "ERROR").catch(() => {});
+  }
+}
+
 function bindControls() {
+  importCampaignFile?.addEventListener("change", () => {
+    const file = importCampaignFile.files?.[0];
+    importCampaignFile.value = "";
+    void planCampaignImportFile(file);
+  });
   root.addEventListener("click", (event) => {
     const scope = event.target.closest("[data-scope]")?.dataset.scope;
     if (scope === "room" || scope === "scene") {
@@ -628,6 +718,9 @@ function bindControls() {
     if (action === "open-faction-configurator") void openFactionConfigurator();
     if (action === "cleanup-runtime") void cleanRuntimeData();
     if (action === "export-campaign-data") void exportCampaignDataFile();
+    if (action === "campaign-import-choose") importCampaignFile?.click();
+    if (action === "campaign-import-cancel") { preparedCampaignImport = null; showCampaignImport(); }
+    if (action === "campaign-import-apply") void applyCampaignImportFile();
     if (action === "test-fivetools-archive") void testFiveToolsArchive();
     if (action === "test-fivetools-images") void testFiveToolsImages();
     if (action === "save") void save();

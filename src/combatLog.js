@@ -125,6 +125,12 @@ function storageFailure(error, fallbackMessage) {
   return new CombatLogStorageError(code, messages[code] || fallbackMessage, error);
 }
 
+// Lot F3-6 of the VTT (campaignImport.js): the database opened, and made with its stores when it was not there, before the
+// import writes the file's records into it.
+export function openCombatLogDatabase() {
+  return openDatabase();
+}
+
 function openDatabase() {
   if (dbPromise) return dbPromise;
   let databasePromise;
