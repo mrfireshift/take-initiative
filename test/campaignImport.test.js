@@ -134,6 +134,17 @@ test("F3-6: un registro con date si unisce voce per voce, la più recente resta;
   assert.deepEqual(core.mergeCampaignRegistry(`${ID}/options-room`, { x: 1 }, { x: 2 }), { value: { x: 2 }, status: "replaced", added: 0, replaced: 1, older: 0, same: 0 });
   assert.equal(core.mergeCampaignRegistry(`${ID}/ui`, undefined, { x: 2 }).status, "new");
   assert.equal(core.mergeCampaignRegistry(`${ID}/ui`, { x: 2 }, { x: 2 }).status, "same");
+  // F3-7, A3 on Owlbear: Take Initiative rewrites the options and the shared interface with a new stamp when a room
+  // loads. A value that differs only in its stamp is the same; one that differs in something else comes from the file.
+  assert.equal(core.mergeCampaignRegistry(`${ID}/options-room`, { x: 1, updatedAt: 9 }, { x: 1, updatedAt: 3 }).status, "same");
+  assert.equal(core.mergeCampaignRegistry(`${ID}/ui`, { open: true, at: 9 }, { open: true, at: 3 }).status, "same");
+  assert.deepEqual(core.mergeCampaignRegistry(`${ID}/options-room`, { x: 1, updatedAt: 9 }, { x: 2, updatedAt: 3 }).value, { x: 2, updatedAt: 3 });
+  const local = core.planCampaignImport(
+    { roomId: ROOM, room: {}, local: { [`${ID}/options-local`]: JSON.stringify({ scale: 0.9, updatedAt: 3 }), [`${ID}/presets`]: JSON.stringify({ a: 1, updatedAt: 3 }) }, actorArchive: {}, databases: {} },
+    { roomId: ROOM, roomMetadata: {}, local: { [`${ID}/options-local`]: JSON.stringify({ updatedAt: 9, scale: 0.9 }), [`${ID}/presets`]: JSON.stringify({ a: 2, updatedAt: 9 }) } },
+  );
+  assert.deepEqual([local.local.same, local.local.replaced], [1, 1]);
+  assert.deepEqual(Object.keys(local.local.writes), [`${ID}/presets`]);
 });
 
 test("F3-7: un registro più grande dello spazio della stanza entra con le voci più recenti, come all'avvio", () => {

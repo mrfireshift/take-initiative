@@ -262,6 +262,22 @@ const entriesCount = (value, field) => {
  * One registry of the room (or its local copy) with the file's: { value, status, added, replaced, older, same }.
  * status: "new" (not there), "same", "merged" (entry by entry), "replaced" (the file's value taken).
  */
+// The stamps Take Initiative puts on a whole value it rewrites (options, shared interface): a value that differs from
+// another only in them is the same value. Take Initiative rewrites them when a room loads (esito di F3-7, A3).
+const VALUE_STAMPS = Object.freeze(["updatedAt", "at"]);
+
+function withoutStamps(value) {
+  if (!isObject(value)) return value;
+  const rest = { ...value };
+  for (const field of VALUE_STAMPS) delete rest[field];
+  return rest;
+}
+
+// True when the two values differ at most in their stamps.
+export function sameCampaignValue(current, incoming) {
+  return stableJson(withoutStamps(current)) === stableJson(withoutStamps(incoming));
+}
+
 export function mergeCampaignRegistry(key, current, incoming) {
   const rule = REGISTRY_RULES[key];
   if (current === undefined || current === null) {
@@ -270,6 +286,7 @@ export function mergeCampaignRegistry(key, current, incoming) {
   }
   if (stableJson(current) === stableJson(incoming)) return { value: current, status: "same", added: 0, replaced: 0, older: 0, same: 1 };
   if (!rule || !isObject(current) || !isObject(incoming)) {
+    if (sameCampaignValue(current, incoming)) return { value: current, status: "same", added: 0, replaced: 0, older: 0, same: 1 };
     return { value: clone(incoming), status: "replaced", added: 0, replaced: 1, older: 0, same: 0 };
   }
   const packed = isPackedInitiativeCardRegistry(current) || isPackedInitiativeCardRegistry(incoming);
@@ -431,6 +448,9 @@ export function planCampaignImport(content, current, { cardsBudgetBytes } = {}) 
         continue;
       }
     }
+    const currentValue = parsedJson(held);
+    const incomingValue = parsedJson(text);
+    if (currentValue !== undefined && incomingValue !== undefined && sameCampaignValue(currentValue, incomingValue)) { local.same += 1; continue; }
     localWrites[key] = text;
     local.replaced += 1;
   }
