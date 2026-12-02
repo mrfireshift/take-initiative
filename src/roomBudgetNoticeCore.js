@@ -37,8 +37,8 @@ function cardsPart(names) {
   return `${names.length === 1 ? "la scheda" : "le schede"} di ${list}`;
 }
 
-// "" when the compaction dropped nothing.
-export function roomBudgetPruningNotice(plan) {
+// What the compaction took out, in words ([] when nothing): also the campaign import's (lot F3-7 of the VTT).
+export function roomBudgetPrunedParts(plan) {
   const updates = plan?.updates && typeof plan.updates === "object" ? plan.updates : {};
   const previousValues = plan?.previousValues && typeof plan.previousValues === "object" ? plan.previousValues : {};
   const cardNames = Object.hasOwn(updates, CARDS_KEY)
@@ -54,6 +54,16 @@ export function roomBudgetPruningNotice(plan) {
     factions ? (factions === 1 ? "una fazione ricordata" : `${factions} fazioni ricordate`) : "",
     players ? (players === 1 ? "un giocatore assegnato" : `${players} giocatori assegnati`) : "",
   ].filter(Boolean);
-  if (!parts.length) return "";
-  return `Memoria della stanza piena. Tolti dalla stanza all'avvio: ${italianList(parts)}. In questo browser restano le copie già salvate.`;
+  return parts;
+}
+
+export function roomBudgetPrunedText(plan) {
+  return italianList(roomBudgetPrunedParts(plan));
+}
+
+// "" when the compaction dropped nothing.
+export function roomBudgetPruningNotice(plan) {
+  const dropped = roomBudgetPrunedText(plan);
+  if (!dropped) return "";
+  return `Memoria della stanza piena. Tolti dalla stanza all'avvio: ${dropped}. In questo browser restano le copie già salvate.`;
 }

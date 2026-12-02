@@ -93,11 +93,7 @@ import {
   METADATA_OWNERSHIP,
   reconcileOwnedRoomMetadataBudget,
 } from "./metadataKeyScoped.js";
-import { retainHPMapWithinByteBudget } from "./hpMemoryRetention.js";
-import { retainFactionRegistryWithinByteBudget } from "./factionRegistryCore.js";
-import { retainInitiativeCardRegistryWithinByteBudget } from "./initiativeCardRegistryCore.js";
-import { retainActorVitalsRegistryWithinByteBudget } from "./actorVitalsCore.js";
-import { retainPlayerAssignmentMemoryWithinByteBudget } from "./playerAssignmentMemoryCore.js";
+import { ownedRoomMetadataBudgetEntries } from "./roomMetadataBudgetEntries.js";
 import { roomBudgetPruningNotice } from "./roomBudgetNoticeCore.js";
 import { mountActorArchiveSync } from "./actorArchiveSyncRuntime.js";
 import { mountContentLibrarySync } from "./contentLibrarySyncRuntime.js";
@@ -120,33 +116,12 @@ let historyUndoToolInProgress = false;
 async function reconcileRoomMetadataBudget() {
   const role = await OBR.player.getRole().catch(() => "PLAYER");
   if (String(role).toUpperCase() !== "GM") return null;
-  const plan = await reconcileOwnedRoomMetadataBudget(OBR.room, [
-    {
-      key: METADATA_OWNERSHIP.ACTOR_VITALS.key,
-      retain: retainActorVitalsRegistryWithinByteBudget,
-    },
-    {
-      key: METADATA_OWNERSHIP.ROOM_MEMORY.key,
-      retain: retainHPMapWithinByteBudget,
-    },
-    {
-      key: METADATA_OWNERSHIP.INITIATIVE_CARDS.key,
-      retain: retainInitiativeCardRegistryWithinByteBudget,
-      // Lot A7c-3: the space of the hit points' copy too, with the archive on and a server set.
-      domainMaxBytes: roomCardsBudgetBytes(),
-    },
-    {
-      key: METADATA_OWNERSHIP.REGISTRY.key,
-      retain: retainFactionRegistryWithinByteBudget,
-    },
-    { key: METADATA_OWNERSHIP.ROOM_OPTIONS.key },
-    { key: METADATA_OWNERSHIP.SHARED_UI.key },
-    { key: METADATA_OWNERSHIP.SPEED_CHECK_CONTROL.key },
-    {
-      key: METADATA_OWNERSHIP.PLAYER_ASSIGNMENTS.key,
-      retain: retainPlayerAssignmentMemoryWithinByteBudget,
-    },
-  ], { runtime: "background-room-metadata-budget" });
+  // Lot A7c-3: the cards have the space of the hit points' copy too, with the archive on and a server set.
+  const plan = await reconcileOwnedRoomMetadataBudget(
+    OBR.room,
+    ownedRoomMetadataBudgetEntries({ cardsBudgetBytes: roomCardsBudgetBytes() }),
+    { runtime: "background-room-metadata-budget" },
+  );
   // Studio archivio attori, lotto R0: the GM is told what the compaction took out of the Room (until now the console only).
   const notice = roomBudgetPruningNotice(plan);
   if (notice) await OBR.notification.show(notice, "WARNING").catch(() => {});

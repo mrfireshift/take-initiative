@@ -121,14 +121,14 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C13. Personaggi caricati fuori dall'iniziativa | 6 |
 | C14. Valori chiave sulle card (CA, CD, TS) | 7 |
 | C15. Statblock a parte, da tenere a schermo | 10 |
-| **D. Avvisi, registro e gioco online** | **82** |
+| **D. Avvisi, registro e gioco online** | **83** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
 | D3. Gioco online | 6 |
 | D4. Dadi online | 2 |
 | D5. Archivio degli attori | 45 |
 | D6. Libreria dei contenuti: gli statblock su tutti i computer | 6 |
-| D7. I dati di Take Initiative in un file, per il VTT | 7 |
+| D7. I dati di Take Initiative in un file, per il VTT | 8 |
 | **E. Verifiche guidate: bugfix e fluidità** | **11** |
 | E1. Verifica del bugfix (L23) e controlli a mano | 8 |
 | E2. Fluidità e misure, facoltative | 3 |
@@ -142,7 +142,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **857** |
+| **Totale** | **858** |
 
 ## A. Incantesimi
 
@@ -1689,6 +1689,7 @@ Si prova con Owlbear, nella stanza della campagna da portare nel VTT, e con una 
 - [ ] **Importa (F3-6):** **Importa**: scarica prima `take-initiative-dati-AAAA-MM-GG-prima-dell-importazione.json`, poi la riga dice «Importato: …». Ricarica la stanza: le fazioni dei token, le schede, le opzioni della stanza, i preset, le sessioni del registro dei combattimenti e i libri 5eTools sono quelli della campagna. Nessun avviso di spazio della stanza. (voce nuova: PIANO_FASE_3.md di take-initiative-vtt, F3-6)
 - [ ] **Una seconda volta (F3-6):** lo stesso file scelto di nuovo dice «Niente da importare». Esportando la stanza di prova, i numeri della riga sono quelli della campagna. (voce nuova: PIANO_FASE_3.md di take-initiative-vtt, F3-6)
 - [ ] **Nel VTT (F3-6):** nella finestra del GM del VTT, con la campagna importata dal backup di Owlbear, importa lo stesso file: il piano dice quante chiavi passano all'indirizzo del VTT. Dopo il ricaricamento, un PG messo dalla Libreria arriva PG, con la sua scheda e i suoi PF. (voce nuova: PIANO_FASE_3.md di take-initiative-vtt, F3-6)
+- [ ] **Lo spazio della stanza (F3-7):** in una stanza di prova, senza il server dell'archivio impostato, importa il file di una campagna con molte schede: il piano dice «non tutto entra nella stanza» e nomina le schede che restano solo nel browser, con l'invito a impostare il server. Importa e ricarica: nessun avviso «Memoria della stanza piena». Lo stesso file di nuovo dice «Niente da importare». Con il server impostato, lo stesso file in un'altra stanza di prova entra tutto. (voce nuova: PIANO_FASE_3.md di take-initiative-vtt, F3-7)
 
 ## E. Verifiche guidate: bugfix e fluidità
 

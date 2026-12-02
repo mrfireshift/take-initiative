@@ -24,7 +24,9 @@ const { FIVE_TOOLS_ARCHIVE_DB_NAME } = await import("../src/fiveToolsArchiveStor
 const { CONTENT_LIBRARY_SPACE } = await import("../src/contentLibraryCore.js");
 const { CAMPAIGN_DATABASES } = await import("../src/campaignTransferCore.js");
 const { packInitiativeCardRegistryForRoom, unpackInitiativeCardRegistryFromRoom } = await import("../src/initiativeCardRegistryCore.js");
-const { ACTOR_ARCHIVE_SERVER_KEY } = await import("../src/actorArchiveConfig.js");
+const { ACTOR_ARCHIVE_SERVER_KEY, ROOM_CARDS_BUDGET_WITH_SERVER_BYTES } = await import("../src/actorArchiveConfig.js");
+const { ROOM_METADATA_DOMAIN_MAX_BYTES, compactOwnedRoomMetadata } = await import("../src/roomMetadataBudget.js");
+const { ownedRoomMetadataBudgetEntries } = await import("../src/roomMetadataBudgetEntries.js");
 
 const ROOM = "stanza-di-owlbear";
 const ASSET = "f086298b-3843-4c98-a4d3-0963f976ef87";
@@ -134,15 +136,46 @@ test("F3-6: un registro con date si unisce voce per voce, la più recente resta;
   assert.equal(core.mergeCampaignRegistry(`${ID}/ui`, { x: 2 }, { x: 2 }).status, "same");
 });
 
-test("F3-6: su Owlbear un registro che non entra nella stanza resta com'è; nel VTT il tetto non c'è", () => {
+test("F3-7: un registro più grande dello spazio della stanza entra con le voci più recenti, come all'avvio", () => {
   const big = Object.fromEntries(Array.from({ length: 80 }, (_, index) => [`https://images.owlbear.rodeo/x/items/${index}.png`, { attitude: "pc", name: "Un nome abbastanza lungo", updatedAt: index + 1 }]));
   const content = { roomId: ROOM, room: { [FACTIONS]: big, [`${ID}/ui`]: { open: true } }, local: {}, actorArchive: {}, databases: {} };
-  const owlbear = core.planCampaignImport(content, { roomId: ROOM, roomMetadata: {} }, { roomUnlimited: false });
-  assert.deepEqual(Object.keys(owlbear.room.writes), [`${ID}/ui`]);
-  assert.equal(owlbear.room.rows.find((row) => row.key === FACTIONS).tooBig, true);
-  assert.match(owlbear.warnings.join(" "), /Troppo grandi per la stanza di Owlbear, restano come sono: fazioni/);
-  const vtt = core.planCampaignImport(content, { roomId: ROOM, roomMetadata: {} }, { roomUnlimited: true });
-  assert.deepEqual(Object.keys(vtt.room.writes).sort(), [FACTIONS, `${ID}/ui`].sort());
+  const plan = core.planCampaignImport(content, { roomId: ROOM, roomMetadata: {} });
+  assert.deepEqual(Object.keys(plan.room.writes).sort(), [FACTIONS, `${ID}/ui`].sort());
+  const kept = Object.values(plan.room.writes[FACTIONS]).map((entry) => entry.updatedAt);
+  assert.ok(kept.length > 0 && kept.length < 80);
+  assert.equal(Math.min(...kept), 80 - kept.length + 1); // the newest ones
+  // What the background would do at start-up: nothing more.
+  assert.equal(compactOwnedRoomMetadata(plan.room.writes, ownedRoomMetadataBudgetEntries()).pruned, false);
+  assert.equal(plan.room.rows.find((row) => row.key === FACTIONS).trimmed, true);
+  assert.match(plan.warnings.join(" "), new RegExp(`restano solo in questo browser: ${80 - kept.length} fazioni ricordate\\.`));
+  assert.match(core.campaignImportPlanLines(plan).join("\n"), /fazioni: dal file \(non tutto entra nella stanza\)/);
+});
+
+test("F3-7: le schede entrano nello spazio che hanno con il server dell'archivio; senza, il piano dice chi resta fuori", () => {
+  // Cards that do not compress: a long sheet each.
+  let seed = 7;
+  const noise = (length) => Array.from({ length }, () => { seed = (seed * 1103515245 + 12345) % 2147483648; return (seed >>> 8).toString(36).slice(-1); }).join("");
+  const cards = Object.fromEntries(Array.from({ length: 6 }, (_, index) => [`pg${index}`, { name: `PG ${index}`, updatedAt: index + 1, notes: noise(900) }]));
+  const packed = packInitiativeCardRegistryForRoom(cards);
+  const bytes = JSON.stringify(packed).length;
+  assert.ok(bytes > ROOM_METADATA_DOMAIN_MAX_BYTES["initiative-cards"] && bytes < ROOM_CARDS_BUDGET_WITH_SERVER_BYTES, String(bytes));
+  const content = { roomId: ROOM, room: { [CARDS]: packed }, local: {}, actorArchive: {}, databases: {} };
+
+  const without = core.planCampaignImport(content, { roomId: ROOM, roomMetadata: {} });
+  const kept = Object.keys(unpackInitiativeCardRegistryFromRoom(without.room.writes[CARDS]));
+  assert.ok(kept.length < 6 && kept.includes("pg5"));
+  assert.match(without.warnings.join(" "), /restano solo in questo browser: (la scheda|le schede) di PG 0/);
+  assert.match(without.warnings.join(" "), /imposta il server nelle Opzioni e scegli di nuovo il file/);
+  // The same file again into the room as the import left it: nothing to write, the plan still says who stays out.
+  const again = core.planCampaignImport(content, { roomId: ROOM, roomMetadata: without.room.writes });
+  assert.deepEqual(again.room.writes, {});
+  assert.equal(again.writesSomething, false);
+  assert.match(core.campaignImportPlanLines(again).join(" "), /schede: niente da cambiare \(non tutto entra nella stanza\)/);
+
+  const withServer = core.planCampaignImport(content, { roomId: ROOM, roomMetadata: {} }, { cardsBudgetBytes: ROOM_CARDS_BUDGET_WITH_SERVER_BYTES });
+  assert.deepEqual(withServer.room.writes[CARDS], packed);
+  assert.equal(withServer.room.rows[0].trimmed, false);
+  assert.deepEqual(withServer.warnings, []);
 });
 
 test("F3-6: i record: nuovi aggiunti, più recenti presi, gli altri lasciati; da un'altra stanza passano a questa", () => {
@@ -202,7 +235,7 @@ test("F3-6: esporta → importa in una stanza vuota → esporta dà lo stesso fi
 
   const to = place(ROOM);
   globalThis.indexedDB = to.indexedDB; // the combat log opens its database through the global
-  const prepared = await prepareCampaignImport({ text: exported.json, ...to, sources: null, roomUnlimited: true, now });
+  const prepared = await prepareCampaignImport({ text: exported.json, ...to, sources: null, now });
   assert.equal(prepared.ok, true);
   assert.equal(prepared.plan.writesSomething, true);
   assert.equal(prepared.images, null);
@@ -218,7 +251,7 @@ test("F3-6: esporta → importa in una stanza vuota → esporta dà lo stesso fi
   assert.deepEqual(JSON.parse(again.json), JSON.parse(exported.json));
 
   // The same file once more: nothing to import.
-  const twice = await prepareCampaignImport({ text: exported.json, ...to, sources: null, roomUnlimited: true, now });
+  const twice = await prepareCampaignImport({ text: exported.json, ...to, sources: null, now });
   assert.equal(twice.plan.writesSomething, false);
   assert.match(twice.lines.at(-1), /Niente da importare/);
 });

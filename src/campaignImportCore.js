@@ -20,12 +20,9 @@ import {
   packInitiativeCardRegistryForRoom,
   unpackInitiativeCardRegistryFromRoom,
 } from "./initiativeCardRegistryCore.js";
-import {
-  ROOM_METADATA_DOMAIN_MAX_BY_KEY,
-  ROOM_METADATA_SAFE_LIMIT_BYTES,
-  jsonBytes,
-  roomMetadataBytes,
-} from "./roomMetadataBudget.js";
+import { compactOwnedRoomMetadata } from "./roomMetadataBudget.js";
+import { ownedRoomMetadataBudgetEntries } from "./roomMetadataBudgetEntries.js";
+import { roomBudgetPrunedText } from "./roomBudgetNoticeCore.js";
 import { ACTOR_ARCHIVE_KIND_ACTOR, ACTOR_ARCHIVE_KIND_CARD_KEY, actorArchiveSectionNames } from "./actorArchiveCore.js";
 import { CONTENT_LIBRARY_SECTION, contentLibraryDate } from "./contentLibraryCore.js";
 import { actorArchiveImportPlan, parseActorArchiveFile } from "./actorArchiveFileCore.js";
@@ -363,9 +360,14 @@ export function libraryImportPlan(currentRecords, file) {
 /**
  * What the import would do, from the file's content (already moved to the VTT's addresses) and what the room and the
  * browser hold now. current: { roomId, roomMetadata (all of the room's), local: { key: text }, databases: { name:
- * { stores } }, actorRecords, libraryRecords }. roomUnlimited: the host has no cap on the room (the VTT).
+ * { stores } }, actorRecords, libraryRecords }. cardsBudgetBytes: the cards' space in the room, as the background
+ * reckons it (roomCardsBudgetBytes; undefined for the default one).
+ *
+ * The room's registries fit its space the way the GM's background fits them at start-up, in both versions (the VTT's
+ * Take Initiative keeps Owlbear's space, esito di F3-7): what the import writes is what stays. The entries that do not
+ * fit stay in this browser's copies, which the file fills too.
  */
-export function planCampaignImport(content, current, { roomUnlimited = false } = {}) {
+export function planCampaignImport(content, current, { cardsBudgetBytes } = {}) {
   const roomId = String(current?.roomId || "");
   const sameRoom = !!content.roomId && content.roomId === roomId;
   const warnings = [];
@@ -376,22 +378,40 @@ export function planCampaignImport(content, current, { roomUnlimited = false } =
   const roomNow = isObject(current?.roomMetadata) ? current.roomMetadata : {};
   for (const [key, incoming] of Object.entries(content.room || {})) {
     const merged = mergeCampaignRegistry(key, roomNow[key], incoming);
-    const row = { key, status: merged.status, added: merged.added, replaced: merged.replaced, older: merged.older, same: merged.same, tooBig: false };
-    if (merged.status !== "same") {
-      const max = ROOM_METADATA_DOMAIN_MAX_BY_KEY[key];
-      if (!roomUnlimited && max && jsonBytes(merged.value) > max) row.tooBig = true;
-      else roomWrites[key] = merged.value;
-    }
+    const row = { key, status: merged.status, added: merged.added, replaced: merged.replaced, older: merged.older, same: merged.same, trimmed: false };
+    if (merged.status !== "same") roomWrites[key] = merged.value;
     roomRows.push(row);
   }
   let roomTooBig = false;
-  if (!roomUnlimited && Object.keys(roomWrites).length && roomMetadataBytes({ ...roomNow, ...roomWrites }) > ROOM_METADATA_SAFE_LIMIT_BYTES) {
-    roomTooBig = true;
-    for (const key of Object.keys(roomWrites)) delete roomWrites[key];
-    warnings.push("I registri non entrano nello spazio della stanza di Owlbear: la stanza resta com'è.");
+  let roomTrimmed = "";
+  if (Object.keys(roomWrites).length) {
+    const fitted = compactOwnedRoomMetadata({ ...roomNow, ...roomWrites }, ownedRoomMetadataBudgetEntries({ cardsBudgetBytes }));
+    if (!fitted.fitsHard) {
+      roomTooBig = true;
+      for (const key of Object.keys(roomWrites)) delete roomWrites[key];
+      warnings.push("I registri non entrano nello spazio della stanza: la stanza resta com'è.");
+    } else if (fitted.pruned) {
+      // A registry of the room's own may shrink to make space for the file's: it is written shrunk now rather than at
+      // the next start-up.
+      for (const [key, value] of Object.entries(fitted.updates)) {
+        roomWrites[key] = value;
+        const row = roomRows.find((entry) => entry.key === key);
+        if (row) row.trimmed = true;
+      }
+      // What fits may be what the room already holds (the same file again): nothing to write.
+      for (const row of roomRows) {
+        if (!Object.hasOwn(roomWrites, row.key) || JSON.stringify(roomWrites[row.key]) !== JSON.stringify(roomNow[row.key])) continue;
+        delete roomWrites[row.key];
+        Object.assign(row, { status: "same", added: 0, replaced: 0 });
+      }
+      roomTrimmed = roomBudgetPrunedText(fitted);
+      if (roomTrimmed) {
+        const cardsShort = Object.hasOwn(fitted.updates, ROOM_CARDS) && cardsBudgetBytes === undefined;
+        warnings.push(`Non entrano nello spazio della stanza, e restano solo in questo browser: ${roomTrimmed}.`
+          + (cardsShort ? " Con l'archivio degli attori acceso e il server impostato, le schede hanno più spazio: imposta il server nelle Opzioni e scegli di nuovo il file." : ""));
+      }
+    }
   }
-  const tooBig = roomRows.filter((row) => row.tooBig).map((row) => row.key);
-  if (tooBig.length) warnings.push(`Troppo grandi per la stanza di Owlbear, restano come sono: ${tooBig.map(registryLabel).join(", ")}.`);
 
   // The local keys.
   const localWrites = {};
@@ -449,7 +469,7 @@ export function planCampaignImport(content, current, { roomUnlimited = false } =
     sameRoom,
     exportedAt: content.exportedAt,
     plugin: content.plugin,
-    room: { writes: roomWrites, rows: roomRows, tooBig: roomTooBig },
+    room: { writes: roomWrites, rows: roomRows, tooBig: roomTooBig, trimmed: roomTrimmed },
     local: { writes: localWrites, ...local },
     archive,
     databases,
@@ -488,15 +508,15 @@ const count = (value, one, many) => `${value} ${value === 1 ? one : many}`;
 
 function registryRowText(row) {
   const label = registryLabel(row.key);
-  if (row.tooBig) return `${label}: troppo grande per la stanza`;
-  if (row.status === "same") return `${label}: niente da cambiare`;
-  if (row.status === "new") return `${label}: dal file`;
-  if (row.status === "replaced") return `${label}: dal file, al posto di quello della stanza`;
+  const short = row.trimmed ? " (non tutto entra nella stanza)" : "";
+  if (row.status === "same") return `${label}: niente da cambiare${short}`;
+  if (row.status === "new") return `${label}: dal file${short}`;
+  if (row.status === "replaced") return `${label}: dal file, al posto di quello della stanza${short}`;
   const parts = [];
   if (row.added) parts.push(count(row.added, "voce nuova", "voci nuove"));
   if (row.replaced) parts.push(count(row.replaced, "più recente", "più recenti"));
   if (row.older) parts.push(count(row.older, "più vecchia lasciata", "più vecchie lasciate"));
-  return `${label}: ${parts.join(", ")}`;
+  return `${label}: ${parts.join(", ")}${short}`;
 }
 
 // The plan in lines, for the GM.
