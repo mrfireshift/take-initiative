@@ -109,7 +109,7 @@ import { perfBootPage } from "./perfProbe.js";
 import { mountSecondGmWarning } from "./secondGmWarning.js";
 import { mountPlayerAssignmentMemory } from "./playerAssignmentMemory.js";
 import { CARD_PEEK_CHANNEL, CARD_PEEK_TOOL_ID, CARD_PEEK_TOOL_SHORTCUT } from "./cardPeekCore.js";
-import { reopenStatblockPopouts } from "./statblockPopout.js";
+import { mountStatblockPopoutRaiser, reopenStatblockPopouts } from "./statblockPopout.js";
 
 perfBootPage(OBR, { observeTraffic: true, observeSdk: true });
 
@@ -423,6 +423,12 @@ OBR.onReady(async () => {
         }
       };
       void reopenStatblocks();
+      // docs/STUDIO_ORDINE_RIQUADRI.md: the background brings a clicked stat block popout to the front (GM only).
+      void OBR.player.getRole().then((role) => {
+        if (role !== "GM") return;
+        const unsubscribeRaiser = mountStatblockPopoutRaiser();
+        window.addEventListener("pagehide", () => unsubscribeRaiser?.(), { once: true });
+      }).catch(() => {});
       const unsubscribeStatblockEpoch = subscribeSceneEpoch(({ phase }) => {
         if (phase === "ready") void reopenStatblocks();
       });

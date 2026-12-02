@@ -89,6 +89,27 @@ async function moveTrackedPopover(id, deltaX, deltaY) {
   await OBR.popover.open(next);
 }
 
+// Bringing a popover to the front (docs/STUDIO_ORDINE_RIQUADRI.md, 02/12). Owlbear stacks its popovers in the order it
+// mounts them and has no z-order: reopening one as it is (a drag, way A) leaves it where it was in the pile (seen in the
+// room). So it is closed, Owlbear is left a moment to take it away, and it is opened again where it was and at its size:
+// mounted last, it is on top. Its page loads again, so only for the read-only ones (the stat block popouts).
+export const POPOVER_RAISE_WAIT_MS = 150;
+
+export async function raiseTrackedPopover(id, { waitMs = POPOVER_RAISE_WAIT_MS, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = {}) {
+  const current = trackedPopovers.get(id) || standbyPopovers.get(id);
+  if (!current) return false;
+  const read = (call, fallback) => Promise.resolve().then(call).catch(() => fallback);
+  const [rawWidth, rawHeight] = await Promise.all([
+    read(() => OBR.popover.getWidth(id), current.width),
+    read(() => OBR.popover.getHeight(id), current.height),
+  ]);
+  const next = { ...current, width: Number(rawWidth) || current.width, height: Number(rawHeight) || current.height };
+  await OBR.popover.close(id).catch(() => {});
+  if (Number(waitMs) > 0) await wait(Number(waitMs));
+  await openTrackedPopover(next);
+  return true;
+}
+
 function cancelTakeOver(id) {
   clearTimeout(takeOvers.get(id));
   takeOvers.delete(id);

@@ -4,6 +4,7 @@ import test, { mock } from "node:test";
 // Two iframes (two module instances) share one simulated SDK: the broadcast reaches both, like OBR's LOCAL messages.
 const listeners = new Map();
 const opened = [];
+const closed = [];
 const sdk = {
   onReady(callback) { callback(); },
   broadcast: {
@@ -16,6 +17,7 @@ const sdk = {
   },
   popover: {
     async open(options) { opened.push(options); },
+    async close(id) { closed.push(id); },
     getWidth: async () => 380,
     getHeight: async () => 560,
   },
@@ -95,3 +97,26 @@ test("the others keep up with where it is: a takeover starts from the last posit
   assert.deepEqual(opened[0].anchorPosition, { left: 120, top: 60 });
   listeners.get(POPOVER_DRAG_CHANNEL).add(trackerListener);
 });
+
+test("bringing a popover to the front (docs/STUDIO_ORDINE_RIQUADRI.md): closed, a wait, opened again where it is and at its size", async () => {
+  await tracker.openTrackedPopover(options("statblock-a"));
+  await tick();
+  // Moved by a drag first: the front comes back where it was left.
+  await sdk.broadcast.sendMessage(POPOVER_DRAG_CHANNEL, { type: "drag-end", id: "statblock-a", dragId: "f", deltaX: 10, deltaY: 5 });
+  await tick();
+  opened.length = 0;
+  closed.length = 0;
+  const waits = [];
+  assert.equal(await tracker.raiseTrackedPopover("statblock-a", { waitMs: 150, wait: async (ms) => { waits.push([ms, closed.length, opened.length]); } }), true);
+  assert.deepEqual(closed, ["statblock-a"]);
+  assert.deepEqual(waits, [[150, 1, 0]], "the wait comes after the close and before the open");
+  assert.equal(opened.length, 1);
+  assert.deepEqual([opened[0].id, opened[0].url, opened[0].width, opened[0].height], ["statblock-a", "/pc-attack.html", 380, 560]);
+  assert.deepEqual(opened[0].anchorPosition, { left: 90, top: 65 });
+  // Way B (no wait): no wait at all; a popover nobody opened: nothing.
+  waits.length = 0;
+  await tracker.raiseTrackedPopover("statblock-a", { waitMs: 0, wait: async (ms) => { waits.push(ms); } });
+  assert.deepEqual(waits, []);
+  assert.equal(await tracker.raiseTrackedPopover("never-opened"), false);
+});
+

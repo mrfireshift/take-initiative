@@ -15,7 +15,8 @@ import {
   statblockPopoutId,
   withStatblockPopoutMinimized,
 } from "./statblockPopoutCore.js";
-import { forgetStatblockPopout, readOpenStatblockPopouts, writeOpenStatblockPopouts } from "./statblockPopout.js";
+import { forgetStatblockPopout, readOpenStatblockPopouts, readTopStatblockPopout, requestStatblockPopoutRaise,
+  writeOpenStatblockPopouts } from "./statblockPopout.js";
 import { POPOVER_DRAG_CHANNEL } from "./popoverDrag.js";
 
 // A monster's stat block on its own (docs/STUDIO_POPOUT_STATBLOCK.md, lots SP1–SP4). Read only: the header follows the
@@ -37,6 +38,10 @@ let minimized = false;
 // The height to unfold to: the one it had when folded.
 let unfoldedHeight = 0;
 let closing = false;
+// docs/STUDIO_ORDINE_RIQUADRI.md: brought to the front, the page loads again; where the stat block was scrolled is kept
+// for this tab (sessionStorage) and put back once the text is drawn.
+const SCROLL_KEY = `${ID}/statblock-popout-scroll/${itemId}`;
+let scrollRestored = false;
 
 function node(tag, textValue = "", className = "") {
   const element = document.createElement(tag);
@@ -97,7 +102,33 @@ function renderStatblock(lines) {
       paragraph.append(document.createTextNode(line.text));
       return paragraph;
     })));
+  if (!scrollRestored && lines) {
+    scrollRestored = true;
+    let top = 0;
+    try { top = Number(sessionStorage.getItem(SCROLL_KEY)) || 0; } catch {}
+    if (top > 0) document.querySelector("main")?.scrollTo?.({ top });
+  }
 }
+
+document.querySelector("main")?.addEventListener("scroll", (event) => {
+  try { sessionStorage.setItem(SCROLL_KEY, String(Math.round(event.currentTarget.scrollTop || 0))); } catch {}
+}, { passive: true });
+
+// docs/STUDIO_ORDINE_RIQUADRI.md (02/12): Owlbear keeps the popout opened last on top and has no other way to change the
+// order; a click on a popout that is not the one on top asks the background to close it and open it again (it comes
+// back last, so on top). After the click has done its own work: a fold or an unfold first, then the move (a drag is no
+// click, and «×» closes it anyway).
+let raiseTimer = 0;
+window.addEventListener("click", (event) => {
+  if (closing || event.target?.closest?.("#close")) return;
+  if (readTopStatblockPopout() === itemId) return;
+  clearTimeout(raiseTimer);
+  raiseTimer = setTimeout(() => {
+    void foldQueue.then(() => new Promise((resolve) => setTimeout(resolve, 120))).then(() => {
+      if (!closing && readTopStatblockPopout() !== itemId) void requestStatblockPopoutRaise(itemId);
+    });
+  }, 0);
+}, true);
 
 async function close({ forget = true } = {}) {
   if (closing) return;

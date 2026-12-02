@@ -14,6 +14,9 @@ import {
   withStatblockPopout,
   withStatblockPopoutMinimized,
   withoutStatblockPopout,
+  statblockPopoutRaiseWait,
+  STATBLOCK_POPOUT_CHANNEL,
+  STATBLOCK_POPOUT_TOP_KEY,
 } from "../src/statblockPopoutCore.js";
 import { buildInitiativeCardContextMenuPayload } from "../src/initiativeMenuActionsCore.js";
 import { isAllowedInitiativeCardMenuAction } from "../src/menuPopoverProtocolCore.js";
@@ -77,3 +80,20 @@ test("Statblock a parte: le aperture (console e scheda, pulsanti con l'icona) e 
   assert.match(read("src/background.js"), /reopenStatblockPopouts\(items\)/);
   assert.match(read("vite.config.js"), /statblock-popout\.html/);
 });
+
+test("Statblock a parte in primo piano (docs/STUDIO_ORDINE_RIQUADRI.md): il canale, il ricordo di chi è davanti, l'attesa tra chiusura e riapertura", async () => {
+  assert.equal(STATBLOCK_POPOUT_CHANNEL, "com.thebigpicture.initiative/statblock-popout");
+  assert.equal(STATBLOCK_POPOUT_TOP_KEY, "com.thebigpicture.initiative/statblock-popout-top");
+  assert.equal(statblockPopoutRaiseWait(null), 150);
+  assert.equal(statblockPopoutRaiseWait(""), 150);
+  assert.equal(statblockPopoutRaiseWait("0"), 0, "way B, tried in the room");
+  assert.equal(statblockPopoutRaiseWait("300"), 300);
+  assert.equal(statblockPopoutRaiseWait("99999"), 2000);
+  assert.equal(statblockPopoutRaiseWait("x", 150), 150);
+  const { readFileSync } = await import("node:fs");
+  const page = readFileSync(new URL("../src/statblock-popout.js", import.meta.url), "utf8");
+  assert.match(page, /readTopStatblockPopout\(\) === itemId\) return/, "a click on the one on top does nothing");
+  assert.match(page, /requestStatblockPopoutRaise\(itemId\)/);
+  assert.match(readFileSync(new URL("../src/background.js", import.meta.url), "utf8"), /mountStatblockPopoutRaiser\(\)/);
+});
+

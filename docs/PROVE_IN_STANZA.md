@@ -105,7 +105,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B76. CA e tiri salvezza del bersaglio nella console | 4 |
 | B77. Scheda «Statblock» nella console attacchi | 3 |
 | B78. «Stabilizzare» e TS contro la morte dei PNG ricorrenti | 4 |
-| **C. Tracker e UX** | **78** |
+| **C. Tracker e UX** | **79** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
 | C3. Riposo del gruppo (U6′) | 3 |
@@ -120,7 +120,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C12. «Il gruppo» e i valori chiave dei PG | 8 |
 | C13. Personaggi caricati fuori dall'iniziativa | 6 |
 | C14. Valori chiave sulle card (CA, CD, TS) | 7 |
-| C15. Statblock a parte, da tenere a schermo | 9 |
+| C15. Statblock a parte, da tenere a schermo | 10 |
 | **D. Avvisi, registro e gioco online** | **75** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
@@ -141,7 +141,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **849** |
+| **Totale** | **850** |
 
 ## A. Incantesimi
 
@@ -1550,6 +1550,7 @@ Fonte: richiesta dell'utente del 01/12, decisioni D1–D6 di `docs/STUDIO_POPOUT
 - [ ] **Testata viva:** nome, CA e PF in testa; con Scudo sul mostro la CA sale e sotto compare «(Influenzata da Scudo, +5)»; le condizioni sono pill con il nome. Un danno o una condizione nuova si vedono subito, senza riaprire.
 - [ ] **Pillola:** «−» lo riduce a una pillola «Goblin · CA 15 · PF 7/7»; un clic sulla pillola (o «+») lo riapre alla misura di prima. Ripeti riduci e riapri cinque volte di fila, anche cliccando in fretta: resta sempre o pillola o riquadro intero, mai una pillola larga o un riquadro schiacciato. Trascina la pillola in fondo allo schermo e riaprila: il riquadro rientra nello schermo. Riquadro e pillola si trascinano dalla testata e restano dove li lasci.
 - [ ] **Più mostri:** due o tre riquadri aperti insieme, ognuno il suo; ridotti, stanno in fila come pillole.
+- [ ] **In primo piano (2/12):** due statblock sovrapposti; un clic su quello sotto (sul testo, sulla testata o su «−») lo porta sopra, nella stessa posizione e misura, con il testo scorso dov'era; un clic su quello sopra non fa niente. Annota quanto si vede il lampo della ricarica; se dà fastidio, nella console del browser `localStorage.setItem("com.thebigpicture.initiative/statblock-popout-raise-wait", "0")` e ricarica: con 0 il lampo è più corto, ma forse non va più davanti. Con una pillola: un clic la porta sopra, e la riapre.
 - [ ] **Ricaricamento:** ricaricando Owlbear, i riquadri lasciati aperti si riaprono, ridotti o no come erano. Cambiando scena si chiudono e tornano quando la scena torna.
 - [ ] **Chiusura:** «×» lo chiude e non si riapre al ricaricamento; togliere il mostro dalla scena chiude il suo riquadro.
 - [ ] **Schermo dei giocatori:** la finestra dei giocatori non ha né i pulsanti, né la voce del menu, né i riquadri.

@@ -1,13 +1,17 @@
 // Opening a monster's stat block popout (docs/STUDIO_POPOUT_STATBLOCK.md): from the attack console, the card's menu and
 // the monster's sheet (D1), and again after a reload for the ones left open (D4). GM only: the callers are the GM's.
 import OBR from "@owlbear-rodeo/sdk";
-import { openTrackedPopover } from "./popoverDragHost.js";
+import { POPOVER_RAISE_WAIT_MS, openTrackedPopover, raiseTrackedPopover } from "./popoverDragHost.js";
 import {
+  STATBLOCK_POPOUT_CHANNEL,
   STATBLOCK_POPOUT_HEIGHT,
+  STATBLOCK_POPOUT_RAISE_WAIT_KEY,
+  STATBLOCK_POPOUT_TOP_KEY,
   STATBLOCK_POPOUT_PILL,
   STATBLOCK_POPOUT_WIDTH,
   readStatblockPopouts,
   statblockPopoutAnchor,
+  statblockPopoutRaiseWait,
   statblockPopoutId,
   statblockPopoutUrl,
   statblockPopoutsStorageKey,
@@ -26,6 +30,15 @@ export function readOpenStatblockPopouts(obr = OBR) {
 
 export function writeOpenStatblockPopouts(list, obr = OBR) {
   try { localStorage.setItem(statblockPopoutsStorageKey(roomId(obr)), JSON.stringify(readStatblockPopouts(list))); } catch {}
+}
+
+// The stat block popout on top of the others, as far as this browser knows: the last one opened or brought to the front.
+export function readTopStatblockPopout() {
+  try { return String(localStorage.getItem(STATBLOCK_POPOUT_TOP_KEY) || ""); } catch { return ""; }
+}
+
+function rememberTopStatblockPopout(itemId) {
+  try { localStorage.setItem(STATBLOCK_POPOUT_TOP_KEY, String(itemId || "")); } catch {}
 }
 
 export function forgetStatblockPopout(itemId, obr = OBR) {
@@ -64,6 +77,7 @@ export async function openStatblockPopout(itemId, { obr = OBR } = {}) {
   const known = list.findIndex((entry) => entry.itemId === id);
   writeOpenStatblockPopouts(withStatblockPopout(list, id, { minimized: false }), obr);
   await openPopover(id, { index: known >= 0 ? known : list.length, obr });
+  rememberTopStatblockPopout(id);
   return true;
 }
 
@@ -77,7 +91,33 @@ export async function reopenStatblockPopouts(items = [], { obr = OBR } = {}) {
     const item = present.get(entry.itemId);
     if (!item || !pcAttackHasStatblock(item)) continue;
     await openPopover(entry.itemId, { minimized: entry.minimized, index, obr }).catch(() => {});
+    rememberTopStatblockPopout(entry.itemId);
     opened += 1;
   }
   return opened;
 }
+
+// docs/STUDIO_ORDINE_RIQUADRI.md (02/12): the background brings a stat block popout to the front when the popout asks
+// (a click on it while another is on top). The popout cannot do it itself: closing it ends its own page. One at a time.
+export function mountStatblockPopoutRaiser({ obr = OBR } = {}) {
+  let queue = Promise.resolve();
+  return obr.broadcast.onMessage(STATBLOCK_POPOUT_CHANNEL, (event) => {
+    const data = event?.data;
+    if (data?.type !== "raise" || !String(data.itemId || "").trim()) return;
+    const itemId = String(data.itemId).trim();
+    queue = queue.then(async () => {
+      let raw = null;
+      try { raw = localStorage.getItem(STATBLOCK_POPOUT_RAISE_WAIT_KEY); } catch {}
+      if (await raiseTrackedPopover(statblockPopoutId(itemId), { waitMs: statblockPopoutRaiseWait(raw, POPOVER_RAISE_WAIT_MS) })) {
+        rememberTopStatblockPopout(itemId);
+      }
+    }).catch((error) => console.warn("[statblock-popout] raise:", error?.message || error));
+  });
+}
+
+// The popout's own request (statblock-popout.js).
+export function requestStatblockPopoutRaise(itemId, { obr = OBR } = {}) {
+  return obr.broadcast.sendMessage(STATBLOCK_POPOUT_CHANNEL, { type: "raise", itemId: String(itemId || "") }, { destination: "LOCAL" })
+    .catch(() => {});
+}
+

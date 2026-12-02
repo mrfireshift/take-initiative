@@ -13,6 +13,18 @@ export const STATBLOCK_POPOUT_HEIGHT = 560;
 export const STATBLOCK_POPOUT_PILL = Object.freeze({ width: 236, height: 40 });
 export const STATBLOCK_POPOUTS_KEY = `${ID}/statblock-popouts`;
 export const STATBLOCK_POPOUTS_MAX = 12;
+// docs/STUDIO_ORDINE_RIQUADRI.md (02/12): a click on a stat block popout under another asks the background to bring it to
+// the front; the popout last brought there (or opened) is remembered, so a click on it does nothing.
+export const STATBLOCK_POPOUT_CHANNEL = `${ID}/statblock-popout`;
+export const STATBLOCK_POPOUT_TOP_KEY = `${ID}/statblock-popout-top`;
+// The wait between closing and opening again (ms): "0" in this key tries way B (no wait) in the room.
+export const STATBLOCK_POPOUT_RAISE_WAIT_KEY = `${ID}/statblock-popout-raise-wait`;
+
+// The wait to use: the key's number when it is one (0 to 2000 ms), else the default.
+export function statblockPopoutRaiseWait(raw, fallback = 150) {
+  const value = raw === null || raw === undefined || String(raw).trim() === "" ? NaN : Number(raw);
+  return Number.isFinite(value) ? Math.max(0, Math.min(2000, Math.round(value))) : fallback;
+}
 
 const text = (value) => String(value ?? "").trim();
 const finite = (value) => (value === null || value === undefined || value === "" || !Number.isFinite(Number(value))
