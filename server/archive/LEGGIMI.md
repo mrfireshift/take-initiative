@@ -26,7 +26,9 @@ PHP 8.2.
      -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 48 | ForEach-Object { [char]$_ })
      ```
    - `data_dir`: il percorso completo della cartella `dati`;
-   - `origins`: lascia quelle che ci sono.
+   - `origins`: lascia quelle che ci sono. Servono tutte: il plugin su Owlbear, la sua build locale e la versione
+     per il VTT (`http://127.0.0.1:5300` e `http://localhost:5300`). Un server installato prima del VTT non le ha:
+     aggiungile al `config.php` che c'è, altrimenti nel VTT «Salva e prova» dice «Failed to fetch».
 
    Salva il file in UTF-8 **senza BOM**. In PowerShell 5.1 `Set-Content -Encoding UTF8` aggiunge il BOM, che in
    testa a un file incluso esce prima delle intestazioni e le rompe.
@@ -68,7 +70,7 @@ Deve finire con «Tutti i 22 controlli passati».
 - **La chiave.** Ogni richiesta la porta nell'intestazione `X-TI-Key`. Senza, lo script risponde 401 e basta.
 - **Solo HTTPS.** In chiaro la chiave si leggerebbe sulla rete.
 - **I dati fuori dalla cartella pubblicata.** Il server web non li serve mai direttamente.
-- **Le origini.** Da un browser risponde solo al plugin.
+- **Le origini.** Da un browser risponde solo al plugin, su Owlbear e nel VTT.
 - **I limiti.** 128 kB per richiesta, 64 kB per sezione, 2.000 voci per stanza. Nella libreria 256 kB per richiesta
   e 128 kB per voce, perché un profilo delle azioni di un boss arriva già a 49 kB.
 - **Le stanze di prova.** Si cancella solo una stanza il cui nome comincia per `prova-`, o `~prova-` nella libreria.

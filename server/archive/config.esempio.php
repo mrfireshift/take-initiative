@@ -7,6 +7,10 @@ return [
     'key' => 'METTI-QUI-UNA-CHIAVE-LUNGA-E-CASUALE',
     // Where the rooms' files are written: a folder outside the published one, writable by the web server's user.
     'data_dir' => '/percorso/fuori/dal/sito/ti-archivio/dati',
-    // Who may call from a browser: the plugin in production and the local build.
-    'origins' => ['https://take-initiative.onrender.com', 'http://localhost:5173'],
+    // Who may call from a browser: the plugin in production, the local build, and the VTT version (the VTT's app and
+    // `pnpm play` at 127.0.0.1:5300, `pnpm dev` at localhost:5300).
+    'origins' => [
+        'https://take-initiative.onrender.com', 'http://localhost:5173',
+        'http://127.0.0.1:5300', 'http://localhost:5300',
+    ],
 ];
