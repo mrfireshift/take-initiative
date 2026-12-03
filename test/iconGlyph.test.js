@@ -14,6 +14,8 @@ const ICONS = readdirSync(publicDir).filter((file) => file.endsWith(".svg") && !
 const MARKS = new Set(["icon.svg", "plugin-icon.svg", "icon-dev.svg", "plugin-icon-dev.svg"]);
 // Glyphs drawn below 16 pixels on the cards may be filled (IC-D8).
 const SMALL = new Set(["spells.svg", "reaction.svg", "hidden-token.svg"]);
+// The panels of the tracker's bar keep Take Initiative's own filled drawings (docs/ICONE.md, «I disegni di Take Initiative»).
+const OWN_FILLED = new Set(["conditions-panel.svg", "spells-panel.svg", "quick-damage.svg", "speed-panel.svg"]);
 
 function fakeElement(tagName) {
   const attributes = new Map();
@@ -114,7 +116,7 @@ test("icons: the files follow the guide (grid 24, currentColor, nothing an edito
       .filter(() => !(SMALL.has(file) && /<mask/.test(text)));
     if (colours.length) say(`fixed colours ${colours.join(", ")}`);
     if (!/currentColor/.test(text)) say("no currentColor");
-    if (!SMALL.has(file) && !/stroke-width="2"/.test(text)) say("not a stroke of 2");
+    if (!SMALL.has(file) && !OWN_FILLED.has(file) && !/stroke-width="2"/.test(text)) say("not a stroke of 2");
   }
   assert.deepEqual(problems, []);
 });

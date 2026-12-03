@@ -123,6 +123,8 @@ export function buildGlobalPanelButton(
     background: "transparent",
     boxShadow: "none",
     cursor: "pointer",
+    // A <button> does not inherit the text's colour: the icon, a mask of this colour, would be black on the dark bar.
+    color: "rgba(255,255,255,.88)",
   });
   // The icon as a mask of the button's colour (docs/ICONE.md, IC-D7): `invert` is no longer used.
   const icon = document.createElement("img");

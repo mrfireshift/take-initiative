@@ -79,16 +79,12 @@ composed ones add a stroke of their own.
 | `boss-remove.svg` | `skull`, with a stroke across |
 | `elevation.svg` | `move-vertical` |
 | `shared-hp.svg` | `link` |
-| `conditions-panel.svg` | `heart-pulse` |
 | `conditions.svg` | `scan-eye` |
-| `spells-panel.svg` | `wand-sparkles` |
 | `character-sheet.svg` | `file-user` |
 | `history.svg` | `history` |
 | `options.svg` | `settings` |
 | `group-rest.svg` | `flame-kindling` |
-| `speed-panel.svg` | `footprints` |
 | `lair-actions.svg` | `mountain`, with a cave |
-| `quick-damage.svg` | `sword`, with a drop |
 | `reference.svg` | `book-open-text` |
 | `info.svg` | `info` |
 | `log-clear.svg` | `list-x` |

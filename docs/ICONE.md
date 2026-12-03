@@ -102,6 +102,8 @@ Del guscio, disegnate a mano: `fog` (Nebbia), `ruler` (Righello), `dot` (lo stat
 
 Di Take Initiative (IC-3, IC-4), i file di `public/` e da dove vengono: le righe di Lucide sono nelle sue note di terze parti; a mano le sagome ad area (`aoe-*`), `clock`, `distance-3d`, `table-side`, `party-glance`, `card-peek`, `statblock-popout`, `modalita-compatta`, `modalita-estesa`; pieni, sotto i 16 pixel, `spells`, `reaction`, `hidden-token` (IC-D8).
 
+**I disegni di Take Initiative.** I quattro pannelli della barra del tracker (`conditions-panel`, `spells-panel`, `quick-damage`, `speed-panel`: Condizioni, Incantesimi, Effetti, Movimento) restano i disegni originali del plugin, pieni: chi usa Take Initiative li riconosce da quelli (deciso il 03/12, dopo IC-4). Seguono il resto della guida (griglia 24, `currentColor`, niente resti dell'editor), non il tratto 2. Un altro disegno originale torna allo stesso modo, e si aggiunge qui.
+
 Il vocabolario cresce lotto per lotto (IC-1 nel guscio, IC-4 e IC-5 in Take Initiative): una riga per ogni significato nuovo, prima di usarlo. In Take Initiative il nome del file dice il significato (`close.svg` è `x`, `reset.svg` è `rotate-ccw`, `active-turn.svg` è `swords`): la tabella delle sue note di terze parti fa da indice.
 
 ## La tavola
