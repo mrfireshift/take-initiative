@@ -53,3 +53,9 @@ export function floors() {
 export function onFloorsChange() {
   return () => {};
 }
+
+// UI-16 of the VTT: what the GM may copy. On Owlbear Ctrl+C and Ctrl+V stay Owlbear's own, which copy everything, PCs
+// included: a declared difference between the two versions (D6 of the VTT's docs/STUDIO_VTT.md). Nobody takes the rule.
+export function offerCopyRule() {
+  return false;
+}

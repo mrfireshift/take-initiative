@@ -109,3 +109,17 @@ export function onFloorsChange(listener) {
     return () => {};
   }
 }
+
+// UI-16 of the VTT (docs/PIANO_INTERFACCIA.md, UI-D24 (a), contract 1.6): the rule of what the GM may copy
+// (vttCopyRuleCore.js), or null to take it back. true when the host took it; false outside the host or with a host
+// older than 1.6.
+export function offerCopyRule(rule) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.offerCopyRule !== "function") return false;
+  try {
+    host.offerCopyRule(rule ?? null);
+    return true;
+  } catch {
+    return false;
+  }
+}

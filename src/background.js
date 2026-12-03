@@ -61,6 +61,7 @@ import { mountCombatLogEventSink } from "./combatLog.js";
 import { mountHistoryOwner } from "./historyOwner.js";
 import { undoHistoryThrough } from "./history.js";
 import { mountVttUndoOffer } from "./historyVttUndo.js";
+import { mountVttCopyRule } from "./vttCopyRule.js";
 import { readLegacyHPMemoryForItem } from "./hpMemory.js";
 import { loadInitiativeCard, migrateInitiativeCardActorIdentities, readInitiativeCardRegistry, realignStaleInitiativeCards, rememberedActorAttitudesForItems, saveSceneCardsToRegistry } from "./initiativeCards.js";
 import { actorSceneSavePlan } from "./actorSceneSaveCore.js";
@@ -770,6 +771,10 @@ OBR.onReady(async () => {
     // F3-D10 of the VTT: in the VTT the GM's Ctrl+Z reaches Take Initiative's undo too (on Owlbear nothing mounts).
     void mountVttUndoOffer().catch((error) => {
       console.warn("[history] Ctrl+Z del VTT:", error?.message || error);
+    });
+    // UI-16 of the VTT: what the GM may copy there (on Owlbear nothing mounts).
+    void mountVttCopyRule().catch((error) => {
+      console.warn("[copia] regola del VTT:", error?.message || error);
     });
     void mountSpellAuraController();
     void mountClassFeatureAuraController();
