@@ -50,3 +50,25 @@ test("the VTT's host must speak the same major version of the contract", () => {
 test("F3-6: outside a host there are no sources of the pictures", async () => {
   assert.equal(await platform.imageSources(), null);
 });
+
+test("UI-6: outside a host a window is never dragged live; with a host of contract 1.4 it is, step by step", async () => {
+  assert.equal(platform.canDragWindow(), false);
+  assert.equal(platform.dragWindow("ti/x", { phase: "start", dx: 0, dy: 0 }), false);
+  const vtt = await import("../src/platform/vtt/index.js");
+  const steps = [];
+  const previous = globalThis.window;
+  try {
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.3`, sdk: {} } };
+    assert.equal(vtt.canDragWindow(), false);
+    assert.equal(vtt.dragWindow("ti/x", { phase: "start", dx: 0, dy: 0 }), false);
+    globalThis.window.__tivttHost = { contractVersion: `${CONTRACT_MAJOR}.4`, sdk: {}, dragWindow: (id, step) => steps.push([id, step]) };
+    assert.equal(vtt.canDragWindow(), true);
+    assert.equal(vtt.dragWindow("ti/x", { phase: "move", dx: 3, dy: 4 }), true);
+    assert.deepEqual(steps, [["ti/x", { phase: "move", dx: 3, dy: 4 }]]);
+    globalThis.window.__tivttHost.dragWindow = () => { throw new Error("gone"); };
+    assert.equal(vtt.dragWindow("ti/x", { phase: "end", dx: 3, dy: 4 }), false);
+  } finally {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  }
+});

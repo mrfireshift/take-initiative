@@ -33,3 +33,13 @@ export async function cacheAnimations() {
 export function offerUndo() {
   return false;
 }
+
+// UI-6 of the VTT: a window dragged live by its page. Owlbear moves a popover only when the plugin opens it again: the
+// pages keep their HTML5 drag, and the popover moves at the end of it.
+export function canDragWindow() {
+  return false;
+}
+
+export function dragWindow() {
+  return false;
+}

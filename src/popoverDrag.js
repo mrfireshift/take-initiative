@@ -1,5 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { bindLiveWindowDrag } from "./liveWindowDrag.js";
 
 export const POPOVER_DRAG_CHANNEL = `${ID}/popover-drag`;
 
@@ -10,17 +11,37 @@ function pointerCoordinate(event, primary, fallback) {
   return Number.isFinite(second) ? second : null;
 }
 
-export function initializePopoverDrag(popoverRoot = document.querySelector("[data-popover-id]")) {
+function sendDragEnd(root, deltaX, deltaY) {
+  void OBR.broadcast.sendMessage(POPOVER_DRAG_CHANNEL, {
+    type: "drag-end",
+    id: root.dataset.popoverId,
+    dragId: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
+    deltaX,
+    deltaY,
+  }, { destination: "LOCAL" }).catch(() => {});
+}
+
+export function initializePopoverDrag(popoverRoot = document.querySelector("[data-popover-id]"), { bindLive = bindLiveWindowDrag } = {}) {
   const root = popoverRoot;
   if (!root || root.dataset.popoverDragReady === "1") return;
   root.dataset.popoverDragReady = "1";
+
+  // UI-6 of the VTT: where the host can move the window, it follows the pointer (the same message at the end).
+  const live = bindLive(root, {
+    id: () => root.dataset.popoverId,
+    handleFor: (target) => {
+      const handle = target.closest?.("[data-drag-handle]");
+      return handle && root.contains(handle) ? handle : null;
+    },
+    onEnd: (deltaX, deltaY) => sendDragEnd(root, deltaX, deltaY),
+  });
 
   const findDragHandle = () => root.querySelector("[data-drag-handle], header, .header, h1, .title") || null;
   const markDragHandle = () => {
     const handle = findDragHandle();
     if (!handle) return;
     handle.dataset.dragHandle = "1";
-    handle.draggable = true;
+    handle.draggable = !live;
     if (!handle.title) handle.title = "Trascina per spostare";
   };
 
@@ -31,6 +52,7 @@ export function initializePopoverDrag(popoverRoot = document.querySelector("[dat
   observer.observe(root, { childList: true, subtree: true });
 
   root.addEventListener("dragstart", (event) => {
+    if (live) return;
     const target = event.target instanceof Element ? event.target : null;
     const handle = target?.closest("[data-drag-handle]");
     if (!handle || !root.contains(handle) || target.closest("button, input, select, textarea, details, [contenteditable='true']")) {
@@ -62,13 +84,7 @@ export function initializePopoverDrag(popoverRoot = document.querySelector("[dat
     const deltaX = endX - state.startX;
     const deltaY = endY - state.startY;
     if (Math.abs(deltaX) + Math.abs(deltaY) < 4) return;
-    void OBR.broadcast.sendMessage(POPOVER_DRAG_CHANNEL, {
-      type: "drag-end",
-      id: root.dataset.popoverId,
-      dragId: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`,
-      deltaX,
-      deltaY,
-    }, { destination: "LOCAL" }).catch(() => {});
+    sendDragEnd(root, deltaX, deltaY);
   });
 }
 

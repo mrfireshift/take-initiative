@@ -64,3 +64,23 @@ export function offerUndo(offer) {
     return false;
   }
 }
+
+// UI-6 of the VTT (docs/PIANO_INTERFACCIA.md, UI-D9, contract 1.4): a page dragged by its header moves its window while
+// the pointer moves. canDragWindow: whether the host can; dragWindow(id, { phase, dx, dy }): one step of the gesture
+// ("start", "move", "end", "cancel"; the travel since "start" in CSS pixels). false outside the host or with a host older
+// than 1.4: the page keeps its HTML5 drag.
+export function canDragWindow() {
+  const host = findHost();
+  return Boolean(host && !hostContractError(host) && typeof host.dragWindow === "function");
+}
+
+export function dragWindow(id, step) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.dragWindow !== "function") return false;
+  try {
+    host.dragWindow(id, step);
+    return true;
+  } catch {
+    return false;
+  }
+}
