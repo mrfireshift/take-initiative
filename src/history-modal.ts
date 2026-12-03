@@ -1,3 +1,4 @@
+import { buildIconGlyph } from "./iconGlyph.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import {
@@ -391,11 +392,8 @@ function button(label: string, tone = "default", iconPath = "", iconOnly = false
     gap: "6px",
   });
   if (iconPath) {
-    const icon = document.createElement("img");
-    icon.src = `${import.meta.env.BASE_URL || "/"}${iconPath}`;
-    icon.alt = "";
-    Object.assign(icon.style, { width: "14px", height: "14px", flex: "0 0 auto", filter: "brightness(0) invert(1)", pointerEvents: "none" });
-    control.appendChild(icon);
+    // The icon as a mask of the button's colour (docs/ICONE.md, IC-D7).
+    control.appendChild(buildIconGlyph(iconPath, 14));
   }
   const text = document.createElement("span");
   text.dataset.buttonLabel = "1";

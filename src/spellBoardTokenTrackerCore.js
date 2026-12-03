@@ -1,3 +1,4 @@
+import { setPicture } from "./iconGlyph.js";
 import {
   SPELL_BOARD_TOKEN_META_KEY,
   getSpellBoardTokenRule,
@@ -308,7 +309,7 @@ export function buildSpellBoardTokenCompanionCard(
 
   const icon = documentRef.createElement("img");
   icon.dataset.spellBoardTokenCompanionPortrait = "1";
-  icon.src = companion.iconUrl;
+  setPicture(icon, companion.iconUrl);
   icon.alt = "";
   icon.setAttribute("aria-hidden", "true");
   Object.assign(icon.style, {
@@ -500,7 +501,7 @@ export function appendSpellBoardTokenCompanions(
       alignItems: "center", height: `${portraitSize}px`, pointerEvents: "none" });
     previewMembers.forEach((companion, index) => {
       const portrait = documentRef.createElement("img");
-      portrait.src = companion.iconUrl || "/quick-damage.svg";
+      setPicture(portrait, companion.iconUrl || "/quick-damage.svg");
       portrait.alt = "";
       portrait.title = companion.label;
       Object.assign(portrait.style, { width: `${portraitSize}px`, height: `${portraitSize}px`,

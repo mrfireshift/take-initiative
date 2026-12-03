@@ -1,3 +1,4 @@
+import { setPicture } from "./iconGlyph.js";
 import { buildSpellChips } from "./spells.js";
 import { spellPillHasActions } from "./spellPillActionsCore.js";
 import {
@@ -374,7 +375,7 @@ Object.assign(avatarWrap.style, {
 let avatarInner;
 if (e.portrait) {
   avatarInner = document.createElement("img");
-  avatarInner.src = e.portrait;
+  setPicture(avatarInner, e.portrait);
   avatarInner.alt = e.name;
   Object.assign(avatarInner.style, {
     width: "100%",

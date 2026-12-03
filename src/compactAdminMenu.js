@@ -1,3 +1,4 @@
+import { buildIconGlyph } from "./iconGlyph.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import {
@@ -30,10 +31,8 @@ function iconNode(icon) {
   const node = document.createElement("span");
   node.className = "icon";
   if (icon.endsWith(".svg")) {
-    const image = document.createElement("img");
-    image.src = `${import.meta.env.BASE_URL || "/"}${icon}`;
-    image.alt = "";
-    node.appendChild(image);
+    // The icon as a mask of the item's colour (docs/ICONE.md, IC-D7).
+    node.appendChild(buildIconGlyph(icon, 16));
   } else {
     node.textContent = icon;
   }

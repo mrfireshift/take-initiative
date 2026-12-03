@@ -1,3 +1,4 @@
+import { paintIcons, setPicture } from "./iconGlyph.js";
 import OBR from "@owlbear-rodeo/sdk";
 import {
   ID,
@@ -185,6 +186,9 @@ import { speciesTeleportInfo, speciesTeleportRuleId } from "./speciesTeleportCor
 import { speciesNaturalWeaponAction, speciesNaturalWeaponState } from "./speciesNaturalWeaponCore.js";
 import { readableResourceExpression } from "./resourceExpressionText.js";
 import { transformationArmorClassView, transformationTemplateOf } from "./transformationFormsCore.js";
+
+// The icons the page writes in its HTML (data-icon), as masks of the text's colour (docs/ICONE.md, IC-D7).
+paintIcons(document);
 
 const META_KEY = `${ID}/meta`;
 const MODAL_ID = `${ID}/initiative-card-modal`;
@@ -4973,7 +4977,7 @@ function renderPortrait() {
   if (!source) return;
   const image = document.createElement("img");
   image.alt = "";
-  image.src = source;
+  setPicture(image, source);
   image.addEventListener("load", () => { fallback.style.display = "none"; });
   image.addEventListener("error", () => image.remove());
   portrait.appendChild(image);

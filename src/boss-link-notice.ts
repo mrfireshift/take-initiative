@@ -1,5 +1,6 @@
 // Rimebound Link: the GM's popover card (the model of the speed warning). The payload is the card built by
 // bossLinkNoticeCard: tone, eyebrow, title, lines, badge, the boss's name and portrait.
+import { setPicture } from "./iconGlyph.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { BOSS_LINK_NOTICE_POPOVER_ID } from "./bossLinkNoticeHost.js";
 import { leaveNoticeThen } from "./noticeLeave.js";
@@ -68,7 +69,7 @@ function renderCard(card: Card | null) {
   if (card.portrait) {
     const image = document.createElement("img");
     image.alt = "";
-    image.src = card.portrait;
+    setPicture(image, card.portrait);
     image.addEventListener("load", () => fallback.remove());
     image.addEventListener("error", () => image.remove());
     portrait.appendChild(image);

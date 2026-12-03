@@ -1,3 +1,4 @@
+import { paintIcon } from "./iconGlyph.js";
 import {
   createButton,
   createNode,
@@ -234,14 +235,13 @@ export function renderSpellCatalogCombobox(
         : "Seleziona un incantesimo per aprire il riferimento",
     },
   });
-  reference.append(createNode(documentRef, "img", {
+  reference.append(paintIcon(createNode(documentRef, "img", {
     className: "unified-reference-button__icon",
     attributes: {
-      src: "/info.svg",
       alt: "",
       "aria-hidden": "true",
     },
-  }));
+  }), "info.svg"));
   reference.addEventListener("click", (event) => {
     event.stopPropagation();
     callbacks.onReference?.(model.selectedKey);

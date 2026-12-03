@@ -1,3 +1,4 @@
+import { setPicture } from "./iconGlyph.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { leaveNoticeThen } from "./noticeLeave.js";
@@ -77,7 +78,7 @@ function renderWarning(value: any) {
   if (warning.portrait) {
     const image = document.createElement("img");
     image.alt = "";
-    image.src = warning.portrait;
+    setPicture(image, warning.portrait);
     image.addEventListener("load", () => fallback.remove());
     image.addEventListener("error", () => image.remove());
     portrait.appendChild(image);

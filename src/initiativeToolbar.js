@@ -1,3 +1,4 @@
+import { paintIcon } from "./iconGlyph.js";
 function toolbarDocument(documentRef) {
   if (!documentRef?.createElement) {
     throw new TypeError("A document with createElement is required");
@@ -123,17 +124,16 @@ export function buildGlobalPanelButton(
     boxShadow: "none",
     cursor: "pointer",
   });
+  // The icon as a mask of the button's colour (docs/ICONE.md, IC-D7): `invert` is no longer used.
   const icon = document.createElement("img");
-  icon.src = `${baseUrl}${iconPath}`;
   icon.alt = "";
   Object.assign(icon.style, {
     width: "15px",
     height: "15px",
     display: "block",
-    objectFit: "contain",
-    filter: invert ? "brightness(0) invert(1)" : "none",
     pointerEvents: "none",
   });
+  paintIcon(icon, iconPath, baseUrl);
   button.appendChild(icon);
   decorateToolbarControl(button, title, { documentRef });
   return button;

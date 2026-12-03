@@ -80,8 +80,10 @@ test("i builder toolbar conservano struttura, caption e icona", () => {
   assert.equal(toolbar.heading.textContent, "Incontro");
   assert.deepEqual(toolbar.section.children, [toolbar.heading, content]);
   assert.equal(panel.attributes["aria-label"], "Spells");
-  assert.equal(panel.children[0].src, "/plugin/spells.svg");
-  assert.equal(panel.children[0].style.filter, "brightness(0) invert(1)");
+  // The icon as a mask of the button's colour (docs/ICONE.md, IC-D7), never an inverted picture.
+  assert.match(panel.children[0].style.mask, /url\("\/plugin\/spells\.svg"\)/);
+  assert.equal(panel.children[0].style.backgroundColor, "currentColor");
+  assert.notEqual(panel.children[0].style.filter, "brightness(0) invert(1)");
   assert.equal(panel.querySelector("[data-toolbar-caption='1']").textContent, "Spells");
 });
 

@@ -1,3 +1,4 @@
+import { setPicture } from "./iconGlyph.js";
 import {
   spellPillCounter,
   spellExpiryDescription,
@@ -733,7 +734,7 @@ export function buildCompactCardPortrait(
 
   if (entry.portrait) {
     const image = document.createElement("img");
-    image.src = entry.portrait;
+    setPicture(image, entry.portrait);
     image.alt = "";
     Object.assign(image.style, {
       width: "100%",

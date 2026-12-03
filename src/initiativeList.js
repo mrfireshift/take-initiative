@@ -1,3 +1,4 @@
+import { paintIcon } from "./iconGlyph.js";
 import OBR, { buildLabel } from "@owlbear-rodeo/sdk";
 import { openBossActionsPopover } from "./bossActionsLauncher.js";
 import { openPcAttackConsoleForActor, openPcAttackPopover, PC_ATTACK_SPELL_LAUNCH_CHANNEL } from "./pcAttackLauncher.js";
@@ -1528,9 +1529,9 @@ function updateLayoutToggleButton() {
     ? "Trascina per spostare il tracker. Doppio clic per ricentrare"
     : "Trascina per spostare il tracker. Clic per portarlo sull'altro lato dello schermo";
   trackerDragHandle.setAttribute("aria-label", trackerDragHandle.title);
-  layoutToggleIcon.src = compact
-    ? "/modalita-estesa.svg"
-    : "/modalita-compatta.svg";
+  paintIcon(layoutToggleIcon, compact
+    ? "modalita-estesa.svg"
+    : "modalita-compatta.svg");
   layoutToggleButton.title = compact
     ? "Passa alla modalità estesa"
     : "Passa alla modalità compatta";
@@ -1576,7 +1577,7 @@ playerScreenButton.style.display = "none";
 playerScreenButton.title = "Il mio schermo: Segui, dimensione del tracker, animazioni";
 playerScreenButton.setAttribute("aria-label", playerScreenButton.title);
 const playerScreenIcon = document.createElement("img");
-playerScreenIcon.src = (import.meta.env.BASE_URL || "/") + "options.svg";
+paintIcon(playerScreenIcon, "options.svg");
 playerScreenIcon.alt = "";
 playerScreenIcon.setAttribute("aria-hidden", "true");
 Object.assign(playerScreenIcon.style, { width: "16px", height: "16px", display: "block", pointerEvents: "none" });
@@ -1975,13 +1976,12 @@ function makeOptionsBtn() {
     padding: "0",
   });
   const icon = document.createElement("img");
-  icon.src = (import.meta.env.BASE_URL || "/") + "options.svg";
+  paintIcon(icon, "options.svg");
   icon.alt = "";
   Object.assign(icon.style, {
     width: "12px",
     height: "12px",
     display: "block",
-    filter: "brightness(0) invert(1)",
     pointerEvents: "none",
   });
   b.appendChild(icon);
@@ -2168,7 +2168,7 @@ function makeHistoryBtn() {
     padding: "0",
   });
   const icon = document.createElement("img");
-  icon.src = (import.meta.env.BASE_URL || "/") + "history.svg";
+  paintIcon(icon, "history.svg");
   icon.alt = "";
   Object.assign(icon.style, {
     width: "14px",
@@ -2208,7 +2208,7 @@ function makeGroupRestBtn() {
     padding: "0",
   });
   const icon = document.createElement("img");
-  icon.src = (import.meta.env.BASE_URL || "/") + "group-rest.svg";
+  paintIcon(icon, "group-rest.svg");
   icon.alt = "";
   Object.assign(icon.style, { width: "14px", height: "14px", display: "block", pointerEvents: "none" });
   b.appendChild(icon);
@@ -2270,7 +2270,7 @@ function makePartyGlanceBtn() {
     padding: "0",
   });
   const icon = document.createElement("img");
-  icon.src = (import.meta.env.BASE_URL || "/") + "party-glance.svg";
+  paintIcon(icon, "party-glance.svg");
   icon.alt = "";
   Object.assign(icon.style, { width: "14px", height: "14px", display: "block", pointerEvents: "none" });
   b.appendChild(icon);
@@ -2641,10 +2641,9 @@ function ensureGlobalPanelControls() {
       control.prepend(icon);
     }
     const icon = control.querySelector("img");
-    icon.src = `${import.meta.env.BASE_URL || "/"}${iconPath}`;
+    paintIcon(icon, iconPath);
     icon.alt = "";
     icon.style.display = "block";
-    icon.style.objectFit = "contain";
     icon.style.pointerEvents = "none";
     let caption = control.querySelector("[data-toolbar-caption='1']");
     if (!caption) {

@@ -1,3 +1,4 @@
+import { paintIcon } from "./iconGlyph.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import {
@@ -103,14 +104,11 @@ function iconNode(icon, color) {
     dot.style.background = color;
     return dot;
   }
-  const image = document.createElement("img");
+  // The icon as a mask of the item's colour (docs/ICONE.md, IC-D7).
+  const image = document.createElement("span");
   image.className = "icon";
-  image.src = asset(icon);
-  image.alt = "";
-  if (!["conditions-panel.svg", "spells-panel.svg", "character-sheet.svg"].includes(icon)) {
-    image.style.filter = "brightness(0) invert(1)";
-  }
-  return image;
+  image.setAttribute("aria-hidden", "true");
+  return paintIcon(image, icon);
 }
 
 function makeAction(parent, label, icon, action, options = {}) {

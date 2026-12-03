@@ -1,3 +1,4 @@
+import { setPicture } from "./iconGlyph.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { lazyModule } from "./lazyModule.js";
@@ -175,7 +176,7 @@ function render(role: string, warnings: Warning[] = warningsFromURL()) {
     if (primary.portrait) {
       const image = document.createElement("img");
       image.alt = "";
-      image.src = primary.portrait;
+      setPicture(image, primary.portrait);
       image.addEventListener("load", () => fallback.remove());
       image.addEventListener("error", () => image.remove());
       portrait.appendChild(image);

@@ -1,10 +1,11 @@
+import { paintIcon } from "./iconGlyph.js";
 export function makeReferenceButton(title, onClick) {
   const button = document.createElement("button");
   button.type = "button";
   button.title = title;
   button.setAttribute("aria-label", title);
   const icon = document.createElement("img");
-  icon.src = "/info.svg";
+  paintIcon(icon, "info.svg");
   icon.alt = "";
   icon.setAttribute("aria-hidden", "true");
   Object.assign(icon.style, {

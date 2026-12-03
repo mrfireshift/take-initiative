@@ -421,9 +421,9 @@ test("il controller completa cast area, placement, undo e reset senza duplicare 
   assert.equal(root.querySelector("#spell-unified-sticky-damage"), null);
   assert.equal(root.querySelector('[data-undo-capable="true"]'), null);
   assert.equal(root.querySelector(".unified-quiet-button"), null);
-  assert.equal(
-    requiredNode(root, ".unified-reference-button").querySelector("img")?.getAttribute("src"),
-    "/info.svg",
+  assert.match(
+    String(requiredNode(root, ".unified-reference-button").querySelector("img")?.style?.mask),
+    /url\("\/info\.svg"\)/,
   );
   assert.equal(root.querySelector(".unified-placement h2"), null);
   assert.equal(root.querySelector(".unified-placement-card__status"), null);

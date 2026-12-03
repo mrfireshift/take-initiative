@@ -33,3 +33,5 @@ perf-runs/
 
 # Private packs of the DM encyclopedia (docs/PIANO_COMPENDIO_REGOLE_FASE_2.md): manual texts, never in the repo
 *.private-pack.json
+# The icon board (npm run icone)
+.icone/

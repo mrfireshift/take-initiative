@@ -1,3 +1,4 @@
+import { setPicture } from "./iconGlyph.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID, REMINDER_HISTORY_REARM_CHANNEL, RUNTIME_CACHE_CLEANUP_CHANNEL } from "./constants.js";
 import { historyReminderReplayWithdrawal } from "./historyReminderReplayCore.js";
@@ -288,7 +289,7 @@ function buildPanel(notice: TurnNotice) {
   if (notice.currentPortrait) {
     const image = document.createElement("img");
     image.alt = "";
-    image.src = notice.currentPortrait;
+    setPicture(image, notice.currentPortrait);
     image.addEventListener("load", () => fallback.remove());
     image.addEventListener("error", () => image.remove());
     portrait.appendChild(image);
@@ -1327,7 +1328,7 @@ function renderSaveReminderBatch(batch: any) {
     if (primary.portrait) {
       const image = document.createElement("img");
       image.alt = "";
-      image.src = primary.portrait;
+      setPicture(image, primary.portrait);
       image.addEventListener("load", () => fallback.remove());
       image.addEventListener("error", () => image.remove());
       portrait.appendChild(image);
