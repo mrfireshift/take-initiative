@@ -9,6 +9,8 @@ import {
   spatialDistance,
 } from "./distance3dCore.js";
 import { isSpellBoardTokenActor } from "./spellBoardTokenCore.js";
+import { floors, onFloorsChange } from "#platform";
+import { createFloorHeights } from "./floorHeightCore.js";
 
 export const DISTANCE_3D_POPOVER_ID = `${ID}/distance-3d-popover`;
 export const DISTANCE_3D_CHANNEL = `${ID}/distance-3d-events`;
@@ -23,6 +25,15 @@ export function isElevationToken(item) {
 
 export function readElevation(item) {
   return normalizeElevation(item?.metadata?.[TOKEN_META_KEY]?.[ELEVATION_FIELD]);
+}
+
+// MP-3 of the VTT: the height for the distances, the base of the token's floor plus its elevation. The label, the
+// elevation window and the landings stay on the elevation, the height above the token's own floor. On Owlbear the base
+// is always 0.
+const floorHeights = createFloorHeights({ read: floors, listen: onFloorsChange });
+
+export function readAbsoluteElevation(item) {
+  return normalizeElevation(floorHeights.baseOf(item?.id) + readElevation(item));
 }
 
 export function readClimbing(item) {
@@ -127,7 +138,7 @@ export function measureItems(origin, target, context) {
     targetGeometry.size
   );
   return {
-    ...spatialDistance(planar.distance, readElevation(origin), readElevation(target)),
+    ...spatialDistance(planar.distance, readAbsoluteElevation(origin), readAbsoluteElevation(target)),
     squares: planar.squares,
   };
 }

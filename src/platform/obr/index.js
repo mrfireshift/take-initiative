@@ -43,3 +43,13 @@ export function canDragWindow() {
 export function dragWindow() {
   return false;
 }
+
+// MP-3 of the VTT: the floors of a scene, for the absolute height. Owlbear has no floors: every token is on one ground
+// at height 0, and its elevation is its height, as before.
+export function floors() {
+  return null;
+}
+
+export function onFloorsChange() {
+  return () => {};
+}

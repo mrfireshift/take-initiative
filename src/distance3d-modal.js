@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { onFloorsChange } from "#platform";
 import {
   DISTANCE_3D_CHANNEL,
   loadDistanceContext,
@@ -182,6 +183,8 @@ OBR.onReady(async () => {
   OBR.player.onChange(() => void refresh());
   OBR.scene.items.onChange(() => void refresh());
   OBR.scene.grid.onChange(() => void refresh());
+  // MP-3 of the VTT: a token changing floor, or a floor moving in height, changes the distances but not the items.
+  onFloorsChange(() => void refresh());
   await refresh();
 });
 

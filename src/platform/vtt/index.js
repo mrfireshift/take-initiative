@@ -84,3 +84,28 @@ export function dragWindow(id, step) {
     return false;
   }
 }
+
+// MP-3 of the VTT (docs/PIANO_MULTIPIANO.md, MP-D2, contract 1.5): the floors of the active scene, so the distances in
+// 3D use the absolute height (the floor's base plus the token's elevation). floors(): { ground, floors: [{ id, name, base
+// }], items: { <itemId>: <floorId> } } for the items off the ground floor, or null outside the host or with a host older
+// than 1.5. onFloorsChange(listener): called with the new snapshot after a change; returns the unsubscribe.
+export function floors() {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.floors !== "function") return null;
+  try {
+    return host.floors() ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function onFloorsChange(listener) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.onFloorsChange !== "function") return () => {};
+  try {
+    const stop = host.onFloorsChange(listener);
+    return typeof stop === "function" ? stop : () => {};
+  } catch {
+    return () => {};
+  }
+}
