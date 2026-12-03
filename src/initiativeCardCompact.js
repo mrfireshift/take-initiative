@@ -1,4 +1,4 @@
-import { setPicture } from "./iconGlyph.js";
+import { setIconContent, setPicture } from "./iconGlyph.js";
 import {
   spellPillCounter,
   spellExpiryDescription,
@@ -283,7 +283,7 @@ export function compactStatusBadge(
 function appendCompactEffectRemoveButton(pill, title, run, documentRef) {
   const terminate = compactDocument(documentRef).createElement("button");
   terminate.type = "button";
-  terminate.textContent = "×";
+  setIconContent(terminate, "close.svg");
   terminate.dataset.cardSelectionIgnore = "1";
   terminate.title = title;
   terminate.setAttribute("aria-label", terminate.title);
@@ -416,7 +416,7 @@ export function __buildCompactEffectPill(
   if (effect.kind === "spell" && effect.actionsSpell && typeof onSpellActions === "function") {
     const actions = compactDocument(documentRef).createElement("button");
     actions.type = "button";
-    actions.textContent = "⚡";
+    setIconContent(actions, "quick-actions.svg");
     actions.dataset.cardSelectionIgnore = "1";
     actions.dataset.spellPillActions = "1";
     actions.title = `Azioni di ${effect.actionsSpell.name || effect.label}`;
@@ -1357,8 +1357,11 @@ export function syncCompactEffectsToggleState({
       : (opened ? "Nascondi gli effetti" : `Mostra ${hiddenCount === 1 ? "1 effetto" : `${hiddenCount} effetti`}`);
 
   if (moreEffectsButton) {
-    moreEffectsButton.textContent = otherToggle || !opened ? `+${hiddenCount}` : "−";
-    // Writing the text drops the children: the clickable square goes back in.
+    if (otherToggle || !opened) {
+      moreEffectsButton.textContent = `+${hiddenCount}`;
+      if (moreEffectsButton.dataset) delete moreEffectsButton.dataset.iconContent;
+    } else setIconContent(moreEffectsButton, "minus.svg");
+    // Writing the text (or the icon) drops the children: the clickable square goes back in.
     if (moreEffectsButton.__hitArea) moreEffectsButton.appendChild(moreEffectsButton.__hitArea);
     moreEffectsButton.style.display = opened && otherToggle ? "none" : "inline-flex";
     moreEffectsButton.setAttribute("aria-expanded", expanded);

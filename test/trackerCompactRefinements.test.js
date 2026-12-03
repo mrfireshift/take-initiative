@@ -108,7 +108,7 @@ test("without the label the row holds '+N' for every effect, and the drawer clos
   assert.equal(three.moreEffectsButton.attributes["aria-label"], "Mostra 3 effetti");
 
   syncCompactEffectsToggleState({ previewPill: null, moreEffectsButton: three.moreEffectsButton, effectsCount: 3, opened: true, hiddenCount: 3 });
-  assert.equal(three.moreEffectsButton.textContent, "−");
+  assert.equal(three.moreEffectsButton.dataset.iconContent, "minus.svg");
   assert.equal(three.moreEffectsButton.style.display, "inline-flex");
   assert.equal(three.moreEffectsButton.attributes["aria-expanded"], "true");
   assert.equal(three.moreEffectsButton.attributes["aria-label"], "Nascondi gli effetti");
@@ -123,7 +123,7 @@ test("without the label the row holds '+N' for every effect, and the drawer clos
     requestToggle: async () => (opened = !opened),
   });
   await button.dispatch("click", createTestEvent());
-  assert.equal(button.textContent, "−");
+  assert.equal(button.dataset.iconContent, "minus.svg");
   await button.dispatch("click", createTestEvent());
   assert.equal(button.textContent, "+1");
 

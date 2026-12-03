@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/ui-typography.css" />
   <link rel="stylesheet" href="/popover-glass.css" />
   <link rel="stylesheet" href="/rules-text.css" />
+  <link rel="stylesheet" href="/ui-icons.css" />
   <style>
     :root { --muted:rgba(255,255,255,.66); --line:rgba(148,163,184,.20); }
     html, body { margin:0; width:100%; height:100%; overflow:hidden; background:transparent; color:#fff; }
@@ -75,7 +76,7 @@
   <div class="shell" data-glass-popover="1" data-popover-id="com.thebigpicture.initiative/reference-modal">
     <main class="panel">
       <header class="heading" data-drag-handle draggable="true" title="Trascina per spostare"><h1>Enciclopedia DM</h1><button id="packsToggle" class="packs-toggle" type="button" aria-pressed="false" title="Testi privati dei manuali">Pacchetti</button></header>
-      <button class="close" id="close" type="button" title="Chiudi">×</button>
+      <button class="close" id="close" type="button" title="Chiudi" aria-label="Chiudi"><span class="ti-icon ti-icon-close" aria-hidden="true"></span></button>
       <div class="tabs" role="tablist" aria-label="Tipo di riferimento">
         <button type="button" data-tab="conditions" class="active" aria-selected="true">Condizioni</button>
         <button type="button" data-tab="spells" aria-selected="false">Incantesimi</button>

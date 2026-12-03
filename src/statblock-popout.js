@@ -18,6 +18,7 @@ import {
 import { forgetStatblockPopout, readOpenStatblockPopouts, readTopStatblockPopout, requestStatblockPopoutRaise,
   writeOpenStatblockPopouts } from "./statblockPopout.js";
 import { POPOVER_DRAG_CHANNEL } from "./popoverDrag.js";
+import { setIconContent } from "./iconGlyph.js";
 
 // A monster's stat block on its own (docs/STUDIO_POPOUT_STATBLOCK.md, lots SP1–SP4). Read only: the header follows the
 // token (D3), the stat block is the attack console's «Statblock» tab. GM only; it closes by itself when its monster
@@ -152,7 +153,7 @@ async function refresh() {
 function renderMinimized() {
   document.body.dataset.minimized = String(minimized);
   const button = $("minimize");
-  button.textContent = minimized ? "+" : "−";
+  setIconContent(button, minimized ? "plus.svg" : "minus.svg");
   button.title = minimized ? "Espandi" : "Riduci";
   button.setAttribute("aria-label", button.title);
   button.setAttribute("aria-expanded", String(!minimized));

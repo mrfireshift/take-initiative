@@ -36,6 +36,7 @@ import { loadMonsterReactions, loadReactionSceneGrid } from "./reactionSceneCont
 import { hasReactionUsed } from "./reactionTrackerCore.js";
 import { DODGE_SAVE_NOTE, dodgeSaveAdvantage, isDodging, SHIELD_MASTER_SAVE_NOTE, SHIELD_MASTER_SAVE_TITLE, shieldMasterDexSave } from "./attackAdvantagePillsCore.js";
 import { perfBootPage } from "./perfProbe.js";
+import { setIconContent } from "./iconGlyph.js";
 
 perfBootPage(OBR);
 
@@ -214,7 +215,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
     minimized=!!next;
     if(documentRef.body?.dataset)documentRef.body.dataset.minimized=String(minimized);
     const toggle=$("boss-minimize");
-    if(toggle){toggle.textContent=minimized?"+":"−";toggle.title=minimized?"Ripristina":"Riduci";toggle.setAttribute("aria-label",toggle.title);toggle.setAttribute("aria-expanded",String(!minimized));}
+    if(toggle){setIconContent(toggle, minimized?"plus.svg":"minus.svg");toggle.title=minimized?"Ripristina":"Riduci";toggle.setAttribute("aria-label",toggle.title);toggle.setAttribute("aria-expanded",String(!minimized));}
     writeSession(MINIMIZED_STORAGE_KEY,minimized || null);
     renderHeader();
     try {
@@ -440,7 +441,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
         input.addEventListener("input",()=>{row.amount=input.value.trim();persistDraft();refreshBossDamageView();});
         line.append(node("span","−","damage-reaction-effect"),input);
       }
-      const remove=button("✕","damage-reaction-remove");remove.disabled=busy;
+      const remove=setIconContent(button("","damage-reaction-remove"),"close.svg");remove.disabled=busy;
       remove.title="Togli la reazione: niente viene speso";remove.setAttribute("aria-label",remove.title);
       remove.addEventListener("click",()=>{draft.damageReactions=(draft.damageReactions || []).filter(other=>other.key!==row.key);persistDraft();renderBossDamageReactions();refreshBossDamageView();});
       line.appendChild(remove);
@@ -1796,7 +1797,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
       tag.hidden=!!groupComponents().length && outcome==="failed";
       row.dataset.damageless=String(!groupComponents().length);
       row.appendChild(tag);
-      const remove=button("×","icon-button group-remove");remove.title=`Togli ${item?.name || id}`;remove.setAttribute("aria-label",remove.title);remove.disabled=busy;
+      const remove=setIconContent(button("","icon-button group-remove"),"close.svg");remove.title=`Togli ${item?.name || id}`;remove.setAttribute("aria-label",remove.title);remove.disabled=busy;
       remove.addEventListener("click",()=>{if(!busy)setGroup(draft.targetIds.filter(entry=>entry!==id));});
       row.appendChild(remove);list.appendChild(row);
     }

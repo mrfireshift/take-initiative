@@ -1,4 +1,4 @@
-import { paintIcon } from "./iconGlyph.js";
+import { paintIcon, setIconContent } from "./iconGlyph.js";
 import {
   createButton,
   createNode,
@@ -249,11 +249,12 @@ export function renderSpellCatalogCombobox(
   trailingControls.append(reference);
 
   const toggle = createButton(documentRef, {
-    label: model.expanded ? "▴" : "▾",
+    label: "",
     className: "unified-combobox-toggle",
     ariaLabel: model.expanded ? "Chiudi catalogo" : "Apri catalogo",
     attributes: { "aria-controls": "spell-unified-catalog-list" },
   });
+  setIconContent(toggle, model.expanded ? "chevron-up.svg" : "chevron-down.svg");
   toggle.addEventListener("click", () => callbacks.onToggle?.());
   trailingControls.append(toggle);
 

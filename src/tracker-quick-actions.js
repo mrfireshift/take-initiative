@@ -1,5 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { setIconContent } from "./iconGlyph.js";
 import {
   createMenuMessage,
   readStoredMenuPayload,
@@ -111,7 +112,7 @@ function render(payload, openSection = null) {
     back.title = "Torna al menu";
     const icon = document.createElement("span");
     icon.className = "icon";
-    icon.textContent = "‹";
+    setIconContent(icon, "chevron-left.svg");
     const label = document.createElement("span");
     label.className = "label";
     label.textContent = openSection.title;
@@ -158,7 +159,7 @@ function render(payload, openSection = null) {
     count.textContent = String(section.actionIds.length);
     const chevron = document.createElement("span");
     chevron.className = "chevron";
-    chevron.textContent = "›";
+    setIconContent(chevron, "chevron-right.svg");
     button.append(label, count, chevron);
     button.addEventListener("click", (event) => {
       event.preventDefault();

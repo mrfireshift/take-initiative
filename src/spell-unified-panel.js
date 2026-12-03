@@ -102,6 +102,7 @@ import {
   buildUnifiedPanelViewModel,
   renderSpellUnifiedPanel,
 } from "./spellUnifiedPanelViewCore.js";
+import { setIconContent } from "./iconGlyph.js";
 
 const MODAL_ID = `${ID}/spells-modal`;
 const TOGGLE_CHANNEL = `${ID}/tracker-popover-toggle`;
@@ -3481,7 +3482,7 @@ export function bootSpellUnifiedPanel(
         input.addEventListener("input", () => { row.amount = input.value.trim(); update(); });
         line.append(node("span", "−", "damage-reaction-effect"), input);
       }
-      const remove = node("button", "✕", "damage-reaction-remove");
+      const remove = setIconContent(node("button", "", "damage-reaction-remove"), "close.svg");
       remove.type = "button"; remove.disabled = busy;
       remove.title = "Togli la reazione: niente viene speso";
       remove.setAttribute("aria-label", remove.title);

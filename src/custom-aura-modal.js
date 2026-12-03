@@ -139,7 +139,7 @@ function pillTemplate(pill, pillIndex, readOnly = false) {
           <span class="sub-card-title">${escapeAttribute(title)}</span>
           <span class="badge ${kindClass}">${kindLabel}</span>
         </div>
-        <span class="chevron ${isExpanded ? "open" : ""}">▾</span>
+        <span class="chevron ti-icon ti-icon-chevron-down ${isExpanded ? "open" : ""}" aria-hidden="true"></span>
         <button class="button-sm danger" type="button" data-action="delete-pill" style="margin-left:4px;"${disabled(readOnly)}>Rimuovi</button>
       </div>
       ${isExpanded ? `
@@ -210,7 +210,7 @@ function reminderTemplate(rem, remIndex, readOnly = false) {
         <div class="sub-card-summary">
           <span class="sub-card-title">${escapeAttribute(summaryTitle)}</span>
         </div>
-        <span class="chevron ${isExpanded ? "open" : ""}">▾</span>
+        <span class="chevron ti-icon ti-icon-chevron-down ${isExpanded ? "open" : ""}" aria-hidden="true"></span>
         <button class="button-sm danger" type="button" data-action="delete-reminder" style="margin-left:4px;"${disabled(readOnly)}>Rimuovi</button>
       </div>
       ${isExpanded ? `

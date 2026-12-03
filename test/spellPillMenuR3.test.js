@@ -14,7 +14,7 @@ test("L20: «Apri nel pannello» torna con l'incantesimo dopo un Annulla della s
 
 test("L20: il menu resta aperto mentre si seleziona la creatura sulla mappa, e si chiude con la ×", () => {
   assert.match(read("../src/initiativeList.js"), /url: `\/spell-pill-actions\.html\?\$\{query\.toString\(\)\}`,[\s\S]{0,400}hidePaper: true,\n(\s+\/\/.*\n)+\s+disableClickAway: true,/);
-  assert.match(read("../spell-pill-actions.html"), /<button id="close" class="close" type="button" aria-label="Chiudi" title="Chiudi">×<\/button>/);
+  assert.match(read("../spell-pill-actions.html"), /<button id="close" class="close" type="button" aria-label="Chiudi" title="Chiudi"><span class="ti-icon ti-icon-close" aria-hidden="true"><\/span><\/button>/);
   assert.match(menu, /\$\("close"\)\.addEventListener\("click", close\);/);
   assert.match(menu, /if \(event\.key === "Escape"\) close\(\);/);
 });

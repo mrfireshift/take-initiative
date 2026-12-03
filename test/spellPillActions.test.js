@@ -37,7 +37,7 @@ test("the classic pill: ⚡ opens the actions with the spell, the pill itself st
   const chip = buildSpellChips([spell], { onActions: (value, event) => opened.push([value, event?.type]) }).children[0];
   const button = chip.querySelector('[data-spell-pill-actions="1"]');
   assert.ok(button);
-  assert.equal(button.textContent, "⚡");
+  assert.equal(button.dataset.iconContent, "quick-actions.svg");
   assert.equal(button.dataset.cardSelectionIgnore, "1", "it never selects the token");
   let propagation = true;
   await button.emit("click", { stopPropagation() { propagation = false; } });

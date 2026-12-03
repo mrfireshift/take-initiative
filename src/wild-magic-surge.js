@@ -103,7 +103,7 @@ function renderRow() {
   $("note").textContent = notes.join(" ");
   const dice = healDice(row);
   $("heal-row").hidden = !dice;
-  $("heal-roll").textContent = dice ? `🎲 Tira ${dice}` : "";
+  $("heal-roll-label").textContent = dice ? ` Tira ${dice}` : "";
   $("heal-total").value = "";
   renderSummary();
   fillBuilder(row);

@@ -20,8 +20,8 @@ test("the classic card: name whole, ×N after it, the deck, the arrow where the 
   assert.ok(classic.includes("nameLabel.textContent = e.__groupCollapsed ? e.__groupBase : e.name;"));
   assert.ok(classic.includes("groupCount.textContent = `×${e.__groupCount}`;"));
   assert.ok(classic.includes("groupDeckShadow(c.border, { rgba, step: 4 })"));
-  const arrows = [...classic.matchAll(/textContent = "(▸|▾)";[\s\S]{0,400}?left: "(\d+)px"/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(arrows, [["▸", "24"], ["▾", "24"]]);
+  const arrows = [...classic.matchAll(/setIconContent\(chev, "(chevron-right|chevron-down)\.svg"\);[\s\S]{0,400}?left: "(\d+)px"/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(arrows, [["chevron-right", "24"], ["chevron-down", "24"]]);
   // The group's ± on the portrait's ring (left slot), so the name keeps its row.
   assert.ok(classic.includes("placeCardToolInRadialSlot(groupDeltaButton, 1);"));
   assert.ok(classic.includes("cardToolsDock.appendChild(groupDeltaButton);"));

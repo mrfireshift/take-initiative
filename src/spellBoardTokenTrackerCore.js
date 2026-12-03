@@ -1,4 +1,4 @@
-import { setPicture } from "./iconGlyph.js";
+import { setIconContent, setPicture } from "./iconGlyph.js";
 import {
   SPELL_BOARD_TOKEN_META_KEY,
   getSpellBoardTokenRule,
@@ -547,7 +547,7 @@ export function appendSpellBoardTokenCompanions(
       children[0].__setCompanionGroupSummary(isCollapsed ? summary : null);
       portraits.style.display = isCollapsed ? "flex" : "none";
       if (isCollapsed) children[0].style.paddingLeft = `${portraitsWidth}px`;
-      toggle.textContent = isCollapsed ? "▸" : "▾";
+      setIconContent(toggle, isCollapsed ? "chevron-right.svg" : "chevron-down.svg");
       toggle.setAttribute("aria-expanded", String(!isCollapsed));
     };
     toggle.addEventListener?.("click", (event) => {

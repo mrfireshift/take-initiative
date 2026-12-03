@@ -5,6 +5,7 @@ import {
   createSelect,
   createStatusChip,
 } from "./spellUnifiedPanelDom.js";
+import { setIconContent } from "./iconGlyph.js";
 
 function renderLaneSummary(documentRef, execution) {
   const laneList = createNode(documentRef, "div", {
@@ -224,20 +225,22 @@ export function renderCompositionPanel(documentRef, model, callbacks = {}) {
     const current = countOf(option);
     const step = (delta) => callbacks.onCompositionChange?.(option.id, String(Math.max(0, current + delta)));
     const remove = createButton(documentRef, {
-      label: "−",
+      label: "",
       className: "unified-darts__step",
       ariaLabel: `Un oggetto ${option.label.toLocaleLowerCase("it")} in meno`,
       disabled: current <= 0,
       attributes: { "data-composition-step": "remove", "data-composition-size": option.id },
     });
+    setIconContent(remove, "minus.svg");
     remove.addEventListener("click", () => step(-1));
     const add = createButton(documentRef, {
-      label: "+",
+      label: "",
       className: "unified-darts__step",
       ariaLabel: `Un oggetto ${option.label.toLocaleLowerCase("it")} in più`,
       disabled: cost + costOf(option) > maximum,
       attributes: { "data-composition-step": "add", "data-composition-size": option.id },
     });
+    setIconContent(add, "plus.svg");
     add.addEventListener("click", () => step(1));
     grid.append(createNode(documentRef, "div", {
       className: `unified-composition__size${current ? " is-used" : ""}`,

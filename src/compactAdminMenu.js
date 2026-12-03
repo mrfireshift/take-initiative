@@ -66,15 +66,15 @@ function addAction({ action, label, icon, danger = false, detail = "" }) {
 
 if (requestId) {
   [
-    { action: "reset-round", label: "Reset round", icon: "↺" },
+    { action: "reset-round", label: "Reset round", icon: "reset.svg" },
     { action: "history", label: "Cronologia", icon: "history.svg" },
     { action: "group-rest", label: "Riposo del gruppo", icon: "group-rest.svg" },
     { action: "party-glance", label: "Il gruppo", icon: "party-glance.svg" },
-    { action: "card-peek", label: "Valori sulle card", detail: `${cardPeekOn ? "accesi" : "spenti"} · Alt+X`, icon: "👁" },
-    { action: "map-labels", label: "Etichette mappa", detail: mapLabelsMode, icon: "☷" },
+    { action: "card-peek", label: "Valori sulle card", detail: `${cardPeekOn ? "accesi" : "spenti"} · Alt+X`, icon: "card-peek.svg" },
+    { action: "map-labels", label: "Etichette mappa", detail: mapLabelsMode, icon: "map-labels.svg" },
     { action: "options", label: "Opzioni", icon: "options.svg" },
-    { action: "add-all", label: "Aggiungi attori", icon: "+" },
-    { action: "clear-initiative", label: "Svuota iniziativa", icon: "×", danger: true },
+    { action: "add-all", label: "Aggiungi attori", icon: "plus.svg" },
+    { action: "clear-initiative", label: "Svuota iniziativa", icon: "delete.svg", danger: true },
   ].forEach(addAction);
 
   shell.tabIndex = -1;

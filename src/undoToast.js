@@ -1,6 +1,8 @@
 // A short notice with "Annulla" at the bottom of the tracker, in place of a confirmation dialog (decision D3): the
 // action happens at once, and the GM has a few seconds to take it back. One toast at a time: a new one replaces the
 // previous, which can no longer be undone. It lives in <body>, outside the tracker's root, so renders leave it alone.
+import { setIconContent } from "./iconGlyph.js";
+
 export const UNDO_TOAST_DURATION_MS = 8000;
 
 let currentToast = null;
@@ -59,7 +61,7 @@ export function showUndoToast({
   const closeButton = documentRef.createElement("button");
   closeButton.type = "button";
   closeButton.className = "obrt-btn obrt-btn--ghost obrt-btn--icon";
-  closeButton.textContent = "×";
+  setIconContent(closeButton, "close.svg");
   closeButton.title = "Chiudi";
   closeButton.setAttribute("aria-label", "Chiudi");
 

@@ -23,6 +23,7 @@ import { findQuickAction } from "./quickActionsCore.js";
 import { executeConditionApplication } from "./conditionApplicationExecutor.js";
 import { createBuffComposer } from "./buffComposer.js";
 import { applyBuffSpell } from "./buffSpellApplication.js";
+import { setIconContent } from "./iconGlyph.js";
 
 const META_KEY = `${ID}/meta`;
 const STATE_KEY = `${ID}/state`;
@@ -242,7 +243,7 @@ async function render(sourceId: string, preservedTargetIds: string[] | null = nu
   close.id = "close";
   close.type = "button";
   close.className = "effects-close-button";
-  close.textContent = "×";
+  setIconContent(close, "close.svg");
   close.title = "Chiudi";
   close.setAttribute("aria-label", "Chiudi");
   close.addEventListener("click", closeEffectsPopover);

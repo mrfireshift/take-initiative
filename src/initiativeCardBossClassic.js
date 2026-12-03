@@ -1,3 +1,5 @@
+import { setIconContent } from "./iconGlyph.js";
+
 function bossDocument(documentRef) {
   if (!documentRef?.createElement) {
     throw new TypeError("A document with createElement is required");
@@ -343,10 +345,10 @@ export function buildClassicLegendaryResourceDock(
     const makeButton = (text, delta) => {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = text;
       button.title = delta < 0
         ? `Riduci ${resourceName} massime`
         : `Aumenta ${resourceName} massime`;
+      setIconContent(button, text);
       Object.assign(button.style, {
         width: `${resourceConfig.controlWidth}px`,
         minWidth: `${resourceConfig.controlWidth}px`,
@@ -374,7 +376,7 @@ export function buildClassicLegendaryResourceDock(
       });
       return button;
     };
-    controls.append(makeButton("+", 1), makeButton("−", -1));
+    controls.append(makeButton("plus.svg", 1), makeButton("minus.svg", -1));
     return controls;
   };
 
@@ -485,7 +487,7 @@ export function buildClassicParagonDock(
       boxShadow: "0 1px 3px rgba(0,0,0,.4)",
       transition: "transform var(--obrt-motion-fast, 120ms) ease, background-color var(--obrt-motion-fast, 120ms) ease, border-color var(--obrt-motion-fast, 120ms) ease",
     });
-    button.textContent = text;
+    setIconContent(button, text, { label: delta < 0 ? "Un'azione Paragon in meno" : "Un'azione Paragon in più" });
     button.addEventListener("mouseenter", () => {
       button.style.transform = "translateY(-1px)";
     });
@@ -529,6 +531,6 @@ export function buildClassicParagonDock(
     userSelect: "none",
   });
 
-  dock.append(makeButton("−", -1), makeButton("+", 1), label);
+  dock.append(makeButton("minus.svg", -1), makeButton("plus.svg", 1), label);
   return dock;
 }

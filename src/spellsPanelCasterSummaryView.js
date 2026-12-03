@@ -1,4 +1,5 @@
 import { getSpellDefinition } from "./spells-srd.js";
+import { setIconContent } from "./iconGlyph.js";
 
 export function renderCasterConcentrationSummary({
   document: documentRef = globalThis.document,
@@ -27,7 +28,7 @@ export function renderCasterConcentrationSummary({
     const button = documentRef.createElement("button");
     button.className = "iconbtn";
     button.type = "button";
-    button.textContent = "×";
+    setIconContent(button, "close.svg");
     button.title = "Interrompi questa concentrazione";
     button.setAttribute?.("aria-label", "Interrompi questa concentrazione");
     button.addEventListener("click", async (event) => {

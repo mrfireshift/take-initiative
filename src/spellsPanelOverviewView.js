@@ -7,6 +7,7 @@ import {
   spellActiveActionPresentation,
 } from "./spellActiveActionCore.js";
 import { spellTurnsLabel } from "./spellsPanelViewCore.js";
+import { setIconContent } from "./iconGlyph.js";
 
 export function renderSpellOverview({
   document: documentRef = globalThis.document,
@@ -106,7 +107,7 @@ export function renderSpellOverview({
       const terminateTarget = documentRef.createElement("button");
       terminateTarget.type = "button";
       terminateTarget.className = "terminate-spell-target";
-      terminateTarget.textContent = "×";
+      setIconContent(terminateTarget, "close.svg");
       terminateTarget.title = target.title;
       terminateTarget.setAttribute("aria-label", target.title);
       terminateTarget.addEventListener("click", async (event) => {

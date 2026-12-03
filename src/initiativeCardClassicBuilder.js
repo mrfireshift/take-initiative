@@ -1,4 +1,4 @@
-import { setPicture } from "./iconGlyph.js";
+import { setIconContent, setPicture } from "./iconGlyph.js";
 import { buildSpellChips } from "./spells.js";
 import { spellPillHasActions } from "./spellPillActionsCore.js";
 import {
@@ -269,7 +269,7 @@ if (isActive && !IS_GM) {
   const F = Math.round(BADGE_BASE_FONT * K);  // font-size
 
   const activeBadge = document.createElement("div");
-  activeBadge.textContent = "⚔️";
+  setIconContent(activeBadge, "active-turn.svg");
   Object.assign(activeBadge.style, {
     position: "absolute",
     left: IS_BOSS ? "-8px" : `${L}px`,
@@ -601,7 +601,7 @@ if (IS_GM && !isLairId(e.id) && !isEpicActionId(e.id)) {
 if (cardToolsDock && e.__groupCollapsed) {
   const groupDeltaButton = document.createElement("button");
   groupDeltaButton.type = "button";
-  groupDeltaButton.textContent = "±";
+  setIconContent(groupDeltaButton, "hp-adjust.svg");
   groupDeltaButton.title = "Ricalibra PF correnti e massimi di tutto il gruppo";
   groupDeltaButton.setAttribute("aria-label", groupDeltaButton.title);
   Object.assign(groupDeltaButton.style, {
@@ -896,7 +896,7 @@ if (IS_GM) bindInitiativeEditorForEntry(badge, e);
 if (e.__groupCollapsed) {
   const chev = document.createElement("div");
   chev.dataset.cardSelectionIgnore = "1";
-  chev.textContent = "▸";
+  setIconContent(chev, "chevron-right.svg");
   Object.assign(chev.style, {
     position: "absolute",
     // The same place as the open group's ▾ (choice B of 18/11): the arrow no longer jumps 22px, and stays clear of the
@@ -935,7 +935,7 @@ if (e.__groupCollapsed) {
 else if (e.__groupFirst) {
   const chev = document.createElement("div");
   chev.dataset.cardSelectionIgnore = "1";
-  chev.textContent = "▾";
+  setIconContent(chev, "chevron-down.svg");
   Object.assign(chev.style, {
     position: "absolute",
     left: "24px",
@@ -1180,7 +1180,7 @@ if ((IS_GM || _playerCanSeeHP) && !e.__groupCollapsed && !isLairId(e.id) && !isE
   if (IS_GM && e.attitude !== "pc") {
     hpDeltaButton = document.createElement("button");
     hpDeltaButton.type = "button";
-    hpDeltaButton.textContent = "±";
+    setIconContent(hpDeltaButton, "hp-adjust.svg");
     hpDeltaButton.title = "Ricalibra PF correnti e massimi dello stesso +N/-N";
     hpDeltaButton.setAttribute("aria-label", hpDeltaButton.title);
     hpDeltaButton.setAttribute("aria-pressed", "false");

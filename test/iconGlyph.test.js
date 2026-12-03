@@ -82,6 +82,24 @@ test("icons: the pages draw them with the mask, never as pictures or with an inv
   assert.deepEqual(problems, []);
 });
 
+// Lot IC-4: a control shows an icon of public/ (setIconContent, or .ti-icon in the HTML), never a symbol or an emoji
+// standing for one. Signed numbers ("−" + damage), «…» while a value loads and the markers of a list's rows stay text.
+test("icons: no control shows a symbol or an emoji in place of an icon", () => {
+  const SYMBOLS = ["×", "✕", "−", "+", "↺", "▾", "▸", "◂", "▴", "‹", "›", "◀", "▶", "▲", "▼", "⚙", "✎", "±", "⚔️", "⚡", "☷", "⋯", "🪄", "🗡️", "👁", "🎲"];
+  const alternatives = SYMBOLS.map((symbol) => symbol.replace(/[+]/g, "\\$&")).join("|");
+  const inCode = new RegExp(`(\\.textContent\\s*=|\\blabel:|\\bicon:|\\bbutton\\(|\\bmkBtn\\(|\\bmakeButton\\(|node\\("button",)[^;\\n"]{0,60}?"(${alternatives})"\\s*(;|:|\\)|,|$)`);
+  const inMarkup = new RegExp(`<button[^>]*>\\s*(${alternatives})\\s*</button>`);
+  const pages = readdirSync(root).filter((file) => file.endsWith(".html")).map((file) => path.join(root, file));
+  const problems = [];
+  for (const file of [...sources(path.join(root, "src")), ...pages]) {
+    readFileSync(file, "utf8").split("\n").forEach((line, index) => {
+      if (/^\s*(\/\/|\*)/.test(line)) return;
+      if (inCode.test(line) || inMarkup.test(line)) problems.push(`${path.relative(root, file)}:${index + 1} ${line.trim().slice(0, 90)}`);
+    });
+  }
+  assert.deepEqual(problems, []);
+});
+
 test("icons: the files follow the guide (grid 24, currentColor, nothing an editor leaves)", () => {
   const problems = [];
   for (const file of ICONS) {

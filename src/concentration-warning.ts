@@ -1,4 +1,4 @@
-import { setPicture } from "./iconGlyph.js";
+import { setIconContent, setPicture } from "./iconGlyph.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { lazyModule } from "./lazyModule.js";
@@ -319,7 +319,7 @@ function render(role: string, warnings: Warning[] = warningsFromURL()) {
     const close = document.createElement("button");
     close.type = "button";
     close.className = "close";
-    close.textContent = "×";
+    setIconContent(close, "close.svg");
     close.title = "Chiudi senza registrare il tiro";
     close.setAttribute("aria-label", close.title);
     close.addEventListener("click", (event) => {

@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/popover-glass.css" />
   <link rel="stylesheet" href="/console-shell.css" />
   <link rel="stylesheet" href="/console-panel.css" />
+  <link rel="stylesheet" href="/ui-icons.css" />
   <style>
     /* The surge's own: the plugin's glass tinted fuchsia and the d100's card. The rest is the consoles'. */
     :root { --obrt-popover-glass: rgba(112, 30, 110, .62); }
@@ -72,7 +73,7 @@
           <div class="roll-side">
             <span class="caption">Risultato del d100</span>
             <p class="roll-hint">Scrivi il numero tirato al tavolo: il motore trova la riga e applica l'esito dove può.</p>
-            <div class="roll-actions"><button class="small" id="random" type="button" title="Tira il d100 qui">🎲 Tira qui</button></div>
+            <div class="roll-actions"><button class="small" id="random" type="button" title="Tira il d100 qui"><span class="ti-icon ti-icon-dice" aria-hidden="true"></span> Tira qui</button></div>
           </div>
         </div>
         <section class="outcome" id="outcome" hidden>
@@ -82,7 +83,7 @@
           <p class="action-facts" id="note" hidden></p>
           <div class="form-row" id="heal-row" hidden>
             <label class="form-label" for="heal-total">Totale</label>
-            <div class="inline"><input class="amount" id="heal-total" type="number" min="1" inputmode="numeric" aria-label="Totale dei PF recuperati" /><button class="mini-button" id="heal-roll" type="button"></button></div>
+            <div class="inline"><input class="amount" id="heal-total" type="number" min="1" inputmode="numeric" aria-label="Totale dei PF recuperati" /><button class="mini-button" id="heal-roll" type="button"><span class="ti-icon ti-icon-dice" aria-hidden="true"></span><span id="heal-roll-label"></span></button></div>
           </div>
         </section>
         <details class="builder spell-details" id="builder" hidden>

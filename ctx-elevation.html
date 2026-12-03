@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="stylesheet" href="/ui-typography.css" />
+    <link rel="stylesheet" href="/ui-icons.css" />
     <style>
       :root,body{margin:0;background:transparent!important;color:#f8fafc;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
       *{box-sizing:border-box} body{padding:6px 8px;overflow:hidden}
@@ -22,9 +23,9 @@
   </head>
   <body>
     <div class="row">
-      <button type="button" data-step="-1" aria-label="Scendi di una casella">−</button>
+      <button type="button" data-step="-1" aria-label="Scendi di una casella"><span class="ti-icon ti-icon-minus" aria-hidden="true"></span></button>
       <label class="value"><input id="elevation" type="number" inputmode="decimal" /><span id="unit"></span></label>
-      <button type="button" data-step="1" aria-label="Sali di una casella">+</button>
+      <button type="button" data-step="1" aria-label="Sali di una casella"><span class="ti-icon ti-icon-plus" aria-hidden="true"></span></button>
       <button type="button" id="apply" class="apply">Applica</button>
     </div>
     <label class="climbing">

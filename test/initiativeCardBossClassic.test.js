@@ -234,8 +234,8 @@ test("il dock Paragon mantiene ordine meno, più, contatore", async () => {
   );
 
   assert.deepEqual(
-    dock.children.map((child) => child.textContent),
-    ["−", "+", "3"],
+    dock.children.map((child) => child.dataset.iconContent || child.textContent),
+    ["minus.svg", "plus.svg", "3"],
   );
   assert.equal(dock.style.right, "157px");
   await dock.children[0].dispatch("click", eventStub());

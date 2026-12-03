@@ -1,3 +1,5 @@
+import { setIconContent } from "./iconGlyph.js";
+
 export function makeMovementStepper(
   label,
   onDecrease,
@@ -22,8 +24,8 @@ export function makeMovementStepper(
   const value = documentRef.createElement("strong");
   decrease.type = increase.type = "button";
   // The minus sign, not the hyphen: as wide and as high as the "+" beside it.
-  decrease.textContent = "−";
-  increase.textContent = "+";
+  setIconContent(decrease, "minus.svg");
+  setIconContent(increase, "plus.svg");
   value.textContent = label;
   Object.assign(value.style, {
     overflow: "hidden",

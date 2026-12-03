@@ -1,6 +1,7 @@
 import { isAttackQuickAction, sanitizeQuickAction, sanitizeQuickActions } from "./quickActionsCore.js";
 import { isSpellbookQuickAction } from "./spellbookCore.js";
 import { extendHitArea } from "./hitAreaCore.js";
+import { setIconContent } from "./iconGlyph.js";
 
 // ⚡ and the attack console's 🗡️ are 15px circles with a 1px ring. In the classic card they stand in a column
 // centred on the portrait (the card's header, whatever rows of chips the card grows), rings touching: they are the
@@ -80,9 +81,9 @@ export function trackerQuickActionSummary(action) {
 
 // The quick actions (⚡), the spellbook (🪄) and the attacks (🗡️) of a card: one launcher each, over the same menu.
 const TRACKER_LAUNCHER_GROUPS = Object.freeze({
-  quick: { icon: "⚡", name: "azioni rapide", border: "#fde047", color: "#fef08a", open: "rgba(161,98,7,.94)", ring: "rgba(253,224,71,.22)" },
-  spells: { icon: "🪄", name: "incantesimi", border: "#a78bfa", color: "#ddd6fe", open: "rgba(91,33,182,.94)", ring: "rgba(167,139,250,.24)" },
-  attacks: { icon: "🗡️", name: "attacchi", border: "#fb923c", color: "#fed7aa", open: "rgba(154,52,18,.94)", ring: "rgba(251,146,60,.24)" },
+  quick: { icon: "quick-actions.svg", name: "azioni rapide", border: "#fde047", color: "#fef08a", open: "rgba(161,98,7,.94)", ring: "rgba(253,224,71,.22)" },
+  spells: { icon: "spells-panel.svg", name: "incantesimi", border: "#a78bfa", color: "#ddd6fe", open: "rgba(91,33,182,.94)", ring: "rgba(167,139,250,.24)" },
+  attacks: { icon: "attacks.svg", name: "attacchi", border: "#fb923c", color: "#fed7aa", open: "rgba(154,52,18,.94)", ring: "rgba(251,146,60,.24)" },
 });
 
 // Whether the attack console has something to show for this card (its attacks, breath, spells or features), read
@@ -117,7 +118,7 @@ export function buildTrackerConsoleLauncher({
   });
   const button = documentRef.createElement("button");
   button.type = "button";
-  button.textContent = look.icon;
+  setIconContent(button, look.icon);
   button.title = "Apri la console attacchi";
   button.setAttribute("aria-label", button.title);
   button.dataset.cardSelectionIgnore = "1";
@@ -234,7 +235,7 @@ export function buildTrackerQuickActionLauncher({
 
   const toggle = documentRef.createElement("button");
   toggle.type = "button";
-  toggle.textContent = look.icon;
+  setIconContent(toggle, look.icon);
   toggle.title = `${expanded ? "Chiudi" : "Apri"} ${look.name} (${normalizedActions.length})`;
   toggle.setAttribute("aria-label", toggle.title);
   toggle.setAttribute("aria-haspopup", "menu");

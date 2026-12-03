@@ -8,6 +8,7 @@ import {
 import { spellPillCounter, spellExpiryDescription } from "./spellExpiryCore.js";
 import { spellColorFor } from "./spellColorCore.js";
 import { readiedHoldName } from "./reactionTrackerCore.js";
+import { setIconContent } from "./iconGlyph.js";
 
 const META_KEY = ID + "/meta";
 const SPELLS_META_KEY = ID + "/spells";
@@ -304,7 +305,7 @@ export function buildSpellChips(spells, options = {}) {
     if (onActions) {
       const actions = document.createElement("button");
       actions.type = "button";
-      actions.textContent = "⚡";
+      setIconContent(actions, "quick-actions.svg");
       actions.dataset.cardSelectionIgnore = "1";
       actions.dataset.spellPillActions = "1";
       actions.title = `Azioni di ${displayName}`;
@@ -339,7 +340,7 @@ export function buildSpellChips(spells, options = {}) {
     if (onTerminate) {
       const terminate = document.createElement("button");
       terminate.type = "button";
-      terminate.textContent = "×";
+      setIconContent(terminate, "close.svg");
       terminate.dataset.cardSelectionIgnore = "1";
       // The pill of a zone or of an aura stands for the whole spell, not for one target.
       terminate.title = spell?.castContext?.staticZoneOwner === true || spell?.castContext?.mobileAura === true

@@ -75,7 +75,7 @@ test("costruisce un vero pulsante toggle per il popover", async () => {
   assert.ok(launcher);
   const [button] = launcher.children;
   assert.equal(button.tagName, "BUTTON");
-  assert.equal(button.textContent, "⚡");
+  assert.equal(button.dataset.iconContent, "quick-actions.svg");
   assert.equal(button.attributes["aria-haspopup"], "menu");
   assert.equal(button.attributes["aria-expanded"], "true");
   // A 15px circle with a 1px ring drawn outside, on the portrait rim: three fit above the active-turn badge.
@@ -201,9 +201,9 @@ test("azioni rapide (⚡) e attacchi (🗡️) hanno ciascuno il proprio launche
 
   const quick = buildTrackerQuickActionLauncher({ actions, documentRef: createTestDocument() });
   const attacks = buildTrackerQuickActionLauncher({ actions, group: "attacks", offset: 1, documentRef: createTestDocument() });
-  assert.equal(quick.__quickActionToggle.textContent, "⚡");
+  assert.equal(quick.__quickActionToggle.dataset.iconContent, "quick-actions.svg");
   assert.match(quick.__quickActionToggle.title, /azioni rapide \(1\)/);
-  assert.equal(attacks.__quickActionToggle.textContent, "🗡️");
+  assert.equal(attacks.__quickActionToggle.dataset.iconContent, "attacks.svg");
   assert.match(attacks.__quickActionToggle.title, /attacchi \(2\)/);
   assert.equal(attacks.dataset.trackerQuickActions, "attacks");
   // One column straddling the portrait rim, centred on the portrait (the GM view has no active-turn badge): ⚡ half
@@ -225,7 +225,7 @@ test("the attack console's launcher (🗡️) opens the console in one click, ha
   const launcher = buildTrackerConsoleLauncher({ offset: 1, onOpen: () => opened.push(true), documentRef: createTestDocument() });
   const button = launcher.__consoleButton;
   assert.equal(launcher.dataset.trackerConsoleLauncher, "1");
-  assert.equal(button.textContent, "🗡️");
+  assert.equal(button.dataset.iconContent, "attacks.svg");
   assert.equal(button.title, "Apri la console attacchi");
   // ⚡ above (calc(50% - 16px)), the console below, rings touching.
   assert.deepEqual([launcher.style.left, launcher.style.top], ["-19.5px", "calc(50% + 1px)"]);
@@ -272,7 +272,7 @@ test("the spellbook's spells have a launcher of their own (🪄), between ⚡ an
   assert.deepEqual(["quick", "spells", "attacks"].map((group) => trackerQuickActionsForGroup(actions, group).map((entry) => entry.id)),
     [[action.id], ["book:shield"], ["sword"]]);
   const spells = buildTrackerQuickActionLauncher({ actions, group: "spells", offset: 1, documentRef: createTestDocument() });
-  assert.equal(spells.__quickActionToggle.textContent, "🪄");
+  assert.equal(spells.__quickActionToggle.dataset.iconContent, "spells-panel.svg");
   assert.match(spells.__quickActionToggle.title, /incantesimi \(1\)/);
   assert.equal(spells.dataset.trackerQuickActions, "spells");
   assert.equal(spells.__quickActionToggle.dataset.trackerQuickActionToggle, "spells");

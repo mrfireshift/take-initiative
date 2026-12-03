@@ -46,8 +46,8 @@ Contorno, griglia 24, tratto 2 arrotondato, colore dal testo. Le icone generiche
 ## Come si disegnano
 
 - **Nel guscio del VTT.** Le icone del guscio sono componenti Preact in `apps/client/src/shell/icons.tsx`, con l'SVG scritto nel codice e `currentColor`. Le icone delle estensioni (colonna, barra dei modi, menu contestuale, pulsante dell'estensione) passano tutte da `ExtensionIcon` dello stesso file, che le disegna con una maschera del colore del testo (IC-D3).
-- **Nelle pagine di Take Initiative.** Una funzione comune, in `src/iconGlyph.js`, disegna un file di `public/` con la maschera e il colore del testo (IC-D7): `buildIconGlyph` fa un elemento nuovo, `paintIcon` disegna su uno che c'è già, anche un `<img>`, `setPicture` serve dove può arrivare un'immagine o una di queste icone (i ritratti), `paintIcons` disegna gli elementi scritti nell'HTML con `data-icon`. Niente filtri `invert`, niente `<img>` con i colori del file: una prova (`test/iconGlyph.test.js`) lo controlla.
-- **Le emoji e i simboli** (× ✕ ⋯ ▾ ⚙ ↶ 🔒 🗑 👁 ⚡ ⚔️…) non fanno da icona in pulsanti e menu: lì va un'icona disegnata, o una parola. Le emoji restano dove sono dati (IC-D4): condizioni, buff, privilegi di classe, tratti di specie, magia selvaggia, etichette sulla mappa.
+- **Nelle pagine di Take Initiative.** Una funzione comune, in `src/iconGlyph.js`, disegna un file di `public/` con la maschera e il colore del testo (IC-D7): `buildIconGlyph` fa un elemento nuovo, `paintIcon` disegna su uno che c'è già, anche un `<img>`, `setPicture` serve dove può arrivare un'immagine o una di queste icone (i ritratti), `paintIcons` disegna gli elementi scritti nell'HTML con `data-icon`, `setIconContent` mette un'icona dove un controllo mostrava un simbolo (alta come il testo, 1em, e il controllo tiene il suo `aria-label`). Nell'HTML di una pagina un'icona è `<span class="ti-icon ti-icon-close" aria-hidden="true"></span>`, con `public/ui-icons.css` (IC-4). Niente filtri `invert`, niente `<img>` con i colori del file, nessun simbolo al posto di un'icona in un controllo: una prova (`test/iconGlyph.test.js`) lo controlla.
+- **Le emoji e i simboli** (× ✕ ⋯ ▾ ⚙ ↶ 🔒 🗑 👁 ⚡ ⚔️…) non fanno da icona in pulsanti e menu: lì va un'icona disegnata, o una parola. Le emoji restano dove sono dati (IC-D4): condizioni, buff, privilegi di classe, tratti di specie, magia selvaggia, etichette sulla mappa. Restano testo anche i numeri con il segno («−7», «+3»), «…» mentre un valore arriva, «+ Aggiungi…» davanti a una parola e i segni delle righe di un elenco (★ ✦ ✧ ◆ nei menu delle azioni).
 
 ## Un'icona per significato
 
@@ -71,6 +71,13 @@ Lo stesso significato ha la stessa icona, in tutte e due le versioni e nel gusci
 | Apri, chiudi un gruppo | `chevron-right`, `chevron-down` |
 | Sposta su, giù | `chevron-up`, `chevron-down` |
 | Preferito | `star` |
+| Ripristina, azzera | `rotate-ccw` |
+| Correggi i PF (danno o cura) | `diff` |
+| Turno precedente, successivo | `chevron-up`, `chevron-down` in colonna; `chevron-left`, `chevron-right` in riga |
+| Il turno attivo | `swords` |
+| Gli attacchi, la console attacchi | `sword` |
+| Le azioni rapide | `zap` |
+| Le etichette sulla mappa | `tags` |
 | Ingrandisci, riduci la vista | `zoom-in`, `zoom-out` |
 | Mostra tutta la scena | `scan` |
 | Mostra al tavolo | `screen-share` |
@@ -93,9 +100,9 @@ Lo stesso significato ha la stessa icona, in tutte e due le versioni e nel gusci
 
 Del guscio, disegnate a mano: `fog` (Nebbia), `ruler` (Righello), `dot` (lo stato del collegamento, del colore dello stato).
 
-Di Take Initiative (IC-3), i file di `public/` e da dove vengono: le righe di Lucide sono nelle sue note di terze parti; a mano le sagome ad area (`aoe-*`), `clock`, `distance-3d`, `table-side`, `party-glance`, `card-peek`, `statblock-popout`, `modalita-compatta`, `modalita-estesa`; pieni, sotto i 16 pixel, `spells`, `reaction`, `hidden-token` (IC-D8).
+Di Take Initiative (IC-3, IC-4), i file di `public/` e da dove vengono: le righe di Lucide sono nelle sue note di terze parti; a mano le sagome ad area (`aoe-*`), `clock`, `distance-3d`, `table-side`, `party-glance`, `card-peek`, `statblock-popout`, `modalita-compatta`, `modalita-estesa`; pieni, sotto i 16 pixel, `spells`, `reaction`, `hidden-token` (IC-D8).
 
-Il vocabolario cresce lotto per lotto (IC-1 nel guscio, IC-4 e IC-5 in Take Initiative): una riga per ogni significato nuovo, prima di usarlo.
+Il vocabolario cresce lotto per lotto (IC-1 nel guscio, IC-4 e IC-5 in Take Initiative): una riga per ogni significato nuovo, prima di usarlo. In Take Initiative il nome del file dice il significato (`close.svg` è `x`, `reset.svg` è `rotate-ccw`, `active-turn.svg` è `swords`): la tabella delle sue note di terze parti fa da indice.
 
 ## La tavola
 

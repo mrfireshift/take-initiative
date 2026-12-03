@@ -83,11 +83,11 @@ test("lo stepper conserva struttura, stile e ordine delle callback", () => {
   assert.equal(result.wrap.style.gridTemplateColumns, "20px minmax(0, 1fr) 20px");
   assert.equal(decrease.title, undefined);
   assert.deepEqual(decrease.attributes, {});
-  assert.equal(decrease.textContent, "−");
+  assert.equal(decrease.dataset.iconContent, "minus.svg");
   assert.equal(decrease.type, "button");
   assert.equal(value, result.value);
   assert.equal(value.textContent, "Bonus 0 m");
-  assert.equal(increase.textContent, "+");
+  assert.equal(increase.dataset.iconContent, "plus.svg");
   assert.equal(increase.type, "button");
 
   const events = [];

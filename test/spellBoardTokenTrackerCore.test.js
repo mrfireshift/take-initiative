@@ -234,7 +234,7 @@ test("le mini-card dello stesso caster si comprimono dal primo elemento", () => 
   assert.equal(card.children.length, 2);
   const toggle = card.children[0].children[2];
   assert.equal(toggle.dataset.spellBoardTokenCompanionToggle, "1");
-  assert.equal(toggle.textContent, "▸", "summoned tokens start collapsed");
+  assert.equal(toggle.dataset.iconContent, "chevron-right.svg", "summoned tokens start collapsed");
   assert.equal(card.style.marginBottom, "22px");
   assert.equal(card.children[1].style.display, "none");
   assert.equal(card.children[0].style.display, "flex", "the collapsed label stays vertically centered");
@@ -244,23 +244,23 @@ test("le mini-card dello stesso caster si comprimono dal primo elemento", () => 
   assert.equal(card.children[0].children[1].children[0].textContent, companions[0].label);
   assert.equal(card.style.marginBottom, "44px");
   assert.equal(card.children[1].style.display, "flex");
-  assert.equal(toggle.textContent, "▾");
+  assert.equal(toggle.dataset.iconContent, "chevron-down.svg");
 
   // The same group re-rendered keeps the GM's choice; a new cast starts collapsed again.
   const again = { style: {}, children: [], appendChild(child) { this.children.push(child); } };
   appendSpellBoardTokenCompanions(again, companions, { compact: true, documentRef: testDocument() });
-  assert.equal(again.children[0].children[2].textContent, "▾");
+  assert.equal(again.children[0].children[2].dataset.iconContent, "chevron-down.svg");
   const recast = spellBoardTokenCompanionsByCasterId([
     ...items,
     boardToken({ id: "weapon-b", instanceId: "cast-a-3", casterId: "caster-a" }),
   ]).get("caster-a");
   const fresh = { style: {}, children: [], appendChild(child) { this.children.push(child); } };
   appendSpellBoardTokenCompanions(fresh, recast, { compact: true, documentRef: testDocument() });
-  assert.equal(fresh.children[0].children[2].textContent, "▸");
+  assert.equal(fresh.children[0].children[2].dataset.iconContent, "chevron-right.svg");
 
   toggle.listeners.click({ stopPropagation() {} });
   assert.equal(card.children[1].style.display, "none");
-  assert.equal(toggle.textContent, "▸");
+  assert.equal(toggle.dataset.iconContent, "chevron-right.svg");
 });
 
 test("collapsed companion groups preview only their first three portraits and hide the preview when expanded", () => {

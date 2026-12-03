@@ -1,4 +1,4 @@
-import { paintIcons, setPicture } from "./iconGlyph.js";
+import { paintIcons, setIconContent, setPicture } from "./iconGlyph.js";
 import OBR from "@owlbear-rodeo/sdk";
 import {
   ID,
@@ -1475,7 +1475,7 @@ function buildSpellbookEntry(spell) {
     const panel = document.createElement("button");
     panel.type = "button";
     panel.className = "spellbook-panel";
-    panel.textContent = "⚙";
+    setIconContent(panel, "options.svg");
     panel.title = `Apri ${spell.label} nel pannello incantesimi: slot, bersagli e scelte`;
     panel.setAttribute("aria-label", panel.title);
     panel.addEventListener("click", () => void launchSpellbookSpell(spell.id, "review", { cost }));
@@ -1485,7 +1485,7 @@ function buildSpellbookEntry(spell) {
     const toggle = document.createElement("button");
     toggle.type = "button";
     toggle.className = "spellbook-panel spellbook-toggle";
-    toggle.textContent = expanded ? "▾" : "▸";
+    setIconContent(toggle, expanded ? "chevron-down.svg" : "chevron-right.svg");
     toggle.title = expanded ? "Nascondi i dettagli" : `Dettagli di ${spell.label}`;
     toggle.setAttribute("aria-label", toggle.title);
     toggle.setAttribute("aria-expanded", String(expanded));
@@ -1824,13 +1824,13 @@ function buildClassFeatureResourceRow(entry) {
     const controls = document.createElement("div");
     controls.className = "class-feature-resource-controls";
     for (const [label, title, adjustment] of [
-      ["−", "Consuma un uso", { delta: -1 }],
-      ["+", "Recupera un uso", { delta: 1 }],
-      ["↺", "Ripristina", { reset: true }],
+      ["minus.svg", "Consuma un uso", { delta: -1 }],
+      ["plus.svg", "Recupera un uso", { delta: 1 }],
+      ["reset.svg", "Ripristina", { reset: true }],
     ]) {
       const button = document.createElement("button");
       button.type = "button";
-      button.textContent = label;
+      setIconContent(button, label, { label: title });
       button.title = title;
       button.disabled = classFeatureMutating;
       button.addEventListener("click", () => void runClassFeatureMutation(
@@ -2982,7 +2982,7 @@ function renderClassFeatures() {
           const end = document.createElement("button");
           end.type = "button";
           end.className = "class-feature-end";
-          end.textContent = "×";
+          setIconContent(end, "close.svg");
           end.title = `Termina ${feature?.name || "capacità"}`;
           end.setAttribute("aria-label", end.title);
           end.disabled = classFeatureMutating;
@@ -3314,7 +3314,7 @@ function renderSpellbookEditor() {
     const pin = document.createElement("button");
     pin.type = "button";
     pin.className = "spellbook-pin";
-    pin.textContent = "★";
+    setIconContent(pin, "star.svg");
     pin.setAttribute("aria-pressed", pinned.has(spell.id) ? "true" : "false");
     const pinFull = !pinned.has(spell.id) && pinned.size >= MAX_SPELLBOOK_PINNED;
     pin.disabled = !spell.launchable || pinFull;
@@ -3336,7 +3336,7 @@ function renderSpellbookEditor() {
     const manual = document.createElement("button");
     manual.type = "button";
     manual.className = "spellbook-pin spellbook-manual";
-    manual.textContent = "✎";
+    setIconContent(manual, "edit.svg");
     manual.setAttribute("aria-pressed", manualIds.includes(spell.id) ? "true" : "false");
     manual.title = manualIds.includes(spell.id)
       ? "Togli il segno «Aggiunto manualmente»"
@@ -3353,7 +3353,7 @@ function renderSpellbookEditor() {
     });
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.textContent = "✕";
+    setIconContent(remove, "close.svg");
     remove.title = `Togli ${spell.label} dal libro`;
     remove.setAttribute("aria-label", remove.title);
     remove.addEventListener("click", () => {
@@ -3532,7 +3532,7 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
   down.title = "Sposta giù";
   const remove = document.createElement("button");
   remove.type = "button";
-  remove.textContent = "×";
+  setIconContent(remove, "close.svg");
   remove.title = "Rimuovi";
   tools.append(up, down, remove);
   head.append(labelInput, tools);
@@ -3743,7 +3743,7 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
     const removeComponent = document.createElement("button");
     removeComponent.type = "button";
     removeComponent.className = "quick-action-icon-button";
-    removeComponent.textContent = "×";
+    setIconContent(removeComponent, "close.svg");
     removeComponent.title = "Rimuovi componente";
     removeComponent.setAttribute("aria-label", "Rimuovi componente");
     removeComponent.addEventListener("click", () => {
@@ -4897,7 +4897,7 @@ function buildClassBuildEditorRow(entry = {}) {
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "class-build-remove";
-  remove.textContent = "×";
+  setIconContent(remove, "close.svg");
   remove.title = "Rimuovi classe";
 
   classSelect.addEventListener("change", () => {
@@ -5293,7 +5293,7 @@ function buildFeatEditorRow(entry = {}) {
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className = "class-build-remove";
-  remove.textContent = "×";
+  setIconContent(remove, "close.svg");
   remove.title = "Rimuovi talento";
   const warning = document.createElement("small");
   warning.className = "feat-editor-warning";

@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/console-panel.css" />
   <link rel="stylesheet" href="/reaction-prompt.css" />
   <link rel="stylesheet" href="/rules-text.css" />
+  <link rel="stylesheet" href="/ui-icons.css" />
   <style>
     .turn-badge { flex: 0 0 auto; padding: 1px 6px; border: 1px solid rgba(253, 230, 138, .42); border-radius: var(--obrt-radius-pill); background: rgba(161, 98, 7, .30); color: var(--warn-text); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); }
     /* Under the header, only when there is somewhere to go: back to the turn's creature, on to the one selected on the map.
@@ -246,7 +247,7 @@
     <header class="header" data-drag-handle draggable="true" title="Trascina per spostare">
       <div class="header-text"><div class="title-row"><h1 class="title" id="pc-attack-title">Attacco</h1><span class="turn-badge" id="pc-attack-turn" hidden></span></div></div>
       <span class="drag-grip" aria-hidden="true"></span>
-      <span id="pc-attack-auto-open-row" hidden><button class="icon-button" id="pc-attack-more" type="button" title="Altre opzioni" aria-label="Altre opzioni" aria-haspopup="true" aria-expanded="false">⋯</button></span>
+      <span id="pc-attack-auto-open-row" hidden><button class="icon-button" id="pc-attack-more" type="button" title="Altre opzioni" aria-label="Altre opzioni" aria-haspopup="true" aria-expanded="false"><span class="ti-icon ti-icon-more" aria-hidden="true"></span></button></span>
       <button class="icon-button" id="pc-attack-minimize" type="button" title="Riduci" aria-label="Riduci" aria-expanded="true">&minus;</button>
       <button class="icon-button" id="pc-attack-close" type="button" title="Chiudi" aria-label="Chiudi">&times;</button>
     </header>

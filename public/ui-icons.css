@@ -1,0 +1,19 @@
+/* The icons of public/ written in a page's HTML (docs/ICONE.md, lot IC-4): a mask of the text's colour, as tall as
+   the text. <span class="ti-icon ti-icon-close" aria-hidden="true"></span>; the button keeps its aria-label. */
+.ti-icon {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+  background-color: currentColor;
+  -webkit-mask: var(--ti-icon) center / contain no-repeat;
+  mask: var(--ti-icon) center / contain no-repeat;
+  pointer-events: none;
+}
+.ti-icon-close { --ti-icon: url("/close.svg"); }
+.ti-icon-plus { --ti-icon: url("/plus.svg"); }
+.ti-icon-minus { --ti-icon: url("/minus.svg"); }
+.ti-icon-more { --ti-icon: url("/more.svg"); }
+.ti-icon-dice { --ti-icon: url("/dice-tool.svg"); }
+.ti-icon-chevron-down { --ti-icon: url("/chevron-down.svg"); }

@@ -1625,10 +1625,10 @@ test("Riduci folds the console to its header and back; a creature selected offer
   const metas = { imp: { initiativeCard: { quickActions: [sword] } } };
   const f = fixture({ metas }); await f.controller.ready; await tick();
   const minimize = f.$("pc-attack-minimize");
-  assert.deepEqual([minimize.textContent, minimize.getAttribute("aria-expanded")], ["−", "true"]);
+  assert.deepEqual([minimize.dataset.iconContent, minimize.getAttribute("aria-expanded")], ["minus.svg", "true"]);
   await minimize.click(); await tick();
   assert.equal(f.documentRef.body.getAttribute("data-minimized"), "true");
-  assert.deepEqual([minimize.textContent, minimize.getAttribute("aria-expanded")], ["+", "false"]);
+  assert.deepEqual([minimize.dataset.iconContent, minimize.getAttribute("aria-expanded")], ["plus.svg", "false"]);
   await minimize.click(); await tick();
   assert.equal(f.documentRef.body.getAttribute("data-minimized"), "false");
   await f.select(["imp"]);

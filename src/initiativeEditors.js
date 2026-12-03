@@ -1,4 +1,5 @@
 import { TEMP_HP_COLOR } from "./quickHpCore.js";
+import { setIconContent } from "./iconGlyph.js";
 
 export function parseInlineMath(input, baseValue) {
   const value = String(input || "").trim();
@@ -454,7 +455,7 @@ export function bindClassicHPEditor({
     wrap.append(hpInput, slash, hpMaxInput);
     if (tempInput) {
       const plus = documentRef.createElement("span");
-      plus.textContent = "+";
+      setIconContent(plus, "plus.svg");
       plus.style.color = TEMP_HP_FIELD_COLOR;
       plus.addEventListener("click", (clickEvent) => {
         clickEvent.stopPropagation();

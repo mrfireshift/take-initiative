@@ -1,4 +1,4 @@
-import { buildIconGlyph } from "./iconGlyph.js";
+import { buildIconGlyph, setIconContent } from "./iconGlyph.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import {
@@ -612,7 +612,7 @@ function makeEventRow(event: any, onDelete: (event: any) => Promise<void>, selec
   confirmation.title = "Eliminare definitivamente questa voce dal registro?";
   Object.assign(confirmation.style, { display: "none", alignItems: "center", gap: "4px", flex: "0 0 auto" });
   const cancel = button("Annulla", "default", "", true);
-  cancel.textContent = "✕";
+  setIconContent(cancel, "close.svg");
   cancel.setAttribute("aria-label", "Annulla");
   cancel.title = "Annulla";
   const confirm = button("Elimina", "danger");
@@ -1174,7 +1174,7 @@ async function render(
   const close = document.createElement("button");
   close.type = "button";
   close.className = "history-close-btn";
-  close.textContent = "×";
+  setIconContent(close, "close.svg");
   close.title = "Chiudi";
   close.setAttribute("aria-label", "Chiudi");
   close.addEventListener("click", closeHistoryPopover);
@@ -1811,7 +1811,7 @@ async function render(
   deleteSelected.dataset.combatLogControl = "delete-selected";
   const deleteSelectedConfirm = compact(button("Conferma", "danger"));
   const deleteSelectedCancel = compact(button("Annulla", "default", "", true));
-  deleteSelectedCancel.textContent = "✕";
+  setIconContent(deleteSelectedCancel, "close.svg");
   deleteSelectedCancel.title = "Annulla";
   Object.assign(deleteSelectedCancel.style, { width: "24px", minWidth: "24px", padding: "0" });
   deleteSelectedConfirm.hidden = true;

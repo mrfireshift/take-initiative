@@ -19,6 +19,7 @@ import {
 } from "./buffPresetCore.js";
 import { createBuffPresetStore } from "./buffPresetStore.js";
 import { loadBuffSpellChoices, loadBuffSpellOptions } from "./buffSpellApplication.js";
+import { setIconContent } from "./iconGlyph.js";
 
 const EMPTY_BUFF = Object.freeze({ name: "", icon: "✨", duration: 1, unit: "minutes" });
 
@@ -101,8 +102,7 @@ export function createBuffComposer({ cell, documentRef = globalThis.document, st
     const type = select([[BUFF_ALL_DAMAGE_TYPES, "Tutti i danni"], ...DAMAGE_TYPES.map((entry) => [entry.id, entry.label])]);
     type.value = row.type;
     type.classList.add("effects-control");
-    const remove = button("×", "danger");
-    remove.title = "Rimuovi difesa";
+    const remove = setIconContent(button("", "danger"), "close.svg", { label: "Rimuovi difesa" });
     remove.addEventListener("click", () => line.remove());
     line.append(kind, type, remove);
     defenseList.appendChild(line);

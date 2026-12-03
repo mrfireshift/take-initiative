@@ -1,5 +1,6 @@
 import { CHIP_GAP_PX } from "./initiativeChipFallback.js";
 import { openReferencePopover } from "./referencePopover.js";
+import { setIconContent } from "./iconGlyph.js";
 
 export const MAX_VISIBLE_CHIPS = 3;
 
@@ -118,7 +119,7 @@ export function mountChipsWithOverflow(
 
   const more = documentRef.createElement("button");
   more.type = "button";
-  more.textContent = "…";
+  setIconContent(more, "more.svg");
   more.dataset.cardSelectionIgnore = "1";
   more.setAttribute("aria-expanded", "false");
   more.setAttribute("aria-label", `Mostra altri ${hidden.length} effetti`);
@@ -144,7 +145,7 @@ export function mountChipsWithOverflow(
       "aria-label",
       expanded ? "Comprimi effetti" : `Mostra altri ${hidden.length} effetti`,
     );
-    more.textContent = expanded ? "−" : "…";
+    setIconContent(more, expanded ? "minus.svg" : "more.svg");
     more.style.background = expanded ? "rgba(59,130,246,.64)" : "rgba(0,0,0,.72)";
     more.title = expanded ? "Comprimi effetti" : `Mostra altri ${hidden.length} effetti`;
   };

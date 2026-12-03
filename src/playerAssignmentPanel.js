@@ -20,6 +20,7 @@ import {
   playerAssignmentPanelTargets,
 } from "./playerAssignmentPanelCore.js";
 import { writePlayerAssignment } from "./playerAssignmentWriter.js";
+import { setIconContent } from "./iconGlyph.js";
 
 const MEMORY_KEY = METADATA_OWNERSHIP.PLAYER_ASSIGNMENTS.key;
 const CARD_KEY = `${ID}/initiativeCards`;
@@ -93,7 +94,7 @@ export function mountPlayerAssignmentPanel(container, { obr = OBR, isCurrent = (
       select.value = row.userId && choices.some((choice) => choice.id === row.userId) ? row.userId : "";
       line.append(name, select);
       if (row.inRegistry) {
-        line.append(button("✕", "playerAssignmentRemove", row.id, "Togli dal registro delle schede di questa stanza"));
+        line.append(setIconContent(button("", "playerAssignmentRemove", row.id, "Togli dal registro delle schede di questa stanza"), "close.svg"));
       }
       return line;
     };

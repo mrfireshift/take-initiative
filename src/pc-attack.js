@@ -66,6 +66,7 @@ import { loadMonsterReactions, loadReactionSceneGrid } from "./reactionSceneCont
 import { pcBreathAreaRuleId, pcMonsterAreaRuleId } from "./pcAttackBreathId.js";
 import "./popoverDrag.js";
 import { perfBootPage } from "./perfProbe.js";
+import { setIconContent } from "./iconGlyph.js";
 
 perfBootPage(OBR);
 
@@ -961,7 +962,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         who.addEventListener("change",()=>{entry.targetId=who.value;renderState();});
         const amount=amountInput(entry.amount,"PF temporanei");amount.dataset.tempHpField="amount";
         amount.addEventListener("input",()=>{entry.amount=amount.value.trim();renderState();});
-        const remove=node("button","×","lead-remove");remove.type="button";remove.title="Rimuovi creatura";remove.setAttribute("aria-label","Rimuovi creatura");
+        const remove=setIconContent(node("button","","lead-remove"),"close.svg");remove.type="button";remove.title="Rimuovi creatura";remove.setAttribute("aria-label","Rimuovi creatura");
         remove.addEventListener("click",()=>{state.tempHp.splice(index,1);if(!state.tempHp.length)state.tempHp.push({targetId:"",amount:""});updateActivations();renderState();});
         row.append(remove,who,amount);return row;
       });
@@ -1191,7 +1192,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // Components added on the fly for this attack only (Booming Blade, Hunter's Mark, a magic weapon).
   function renderExtras() {
     extrasBox.replaceChildren(...draft.extras.map((extra,index)=>{
-      const remove=node("button","×","lead-remove");remove.type="button";remove.title="Rimuovi componente";remove.setAttribute("aria-label","Rimuovi componente");
+      const remove=setIconContent(node("button","","lead-remove"),"close.svg");remove.type="button";remove.title="Rimuovi componente";remove.setAttribute("aria-label","Rimuovi componente");
       remove.addEventListener("click",()=>{draft.extras.splice(index,1);renderExtras();renderState();});
       const type=typeSelect(DAMAGE_TYPES.map(entry=>entry.id),extra.type,{placeholder:"Tipo"});type.dataset.extraField="type";type.setAttribute("aria-label","Tipo di danno extra");
       type.addEventListener("change",()=>{extra.type=type.value;renderState();});
@@ -2994,7 +2995,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         input.addEventListener("input",()=>{row.amount=input.value.trim();renderState();});
         line.append(node("span","−","damage-reaction-effect"),input);
       }
-      const remove=node("button","✕","damage-reaction-remove");remove.type="button";remove.disabled=busy;
+      const remove=setIconContent(node("button","","damage-reaction-remove"),"close.svg");remove.type="button";remove.disabled=busy;
       remove.title="Togli la reazione: niente viene speso";remove.setAttribute("aria-label",remove.title);
       remove.addEventListener("click",()=>{draft.damageReactions=(draft.damageReactions || []).filter(other=>other.key!==row.key);damageReactionsSignature="";renderState();});
       line.append(remove);
@@ -3353,7 +3354,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function renderMinimized() {
     documentRef.body?.setAttribute?.("data-minimized",String(!!minimizedHeight));
     if(!minimizeButton) return;
-    minimizeButton.textContent=minimizedHeight?"+":"−";
+    setIconContent(minimizeButton, minimizedHeight?"plus.svg":"minus.svg");
     minimizeButton.title=minimizedHeight?"Espandi":"Riduci";
     minimizeButton.setAttribute("aria-label",minimizeButton.title);
     minimizeButton.setAttribute("aria-expanded",String(!minimizedHeight));

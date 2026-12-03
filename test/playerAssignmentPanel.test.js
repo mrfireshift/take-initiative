@@ -195,7 +195,7 @@ test("GA4 nel pannello: la scelta va prima nella memoria, poi al token del track
   panel.dispose();
 });
 
-test("GA4 dopo la prova (P2–P4): riepilogo, PG in cima, altre schede a parte, ✕ chiede nella riga e toglie dalla stanza", async () => {
+test("GA4 dopo la prova (P2–P4): riepilogo, PG in cima, altre schede a parte, la × chiede nella riga e toglie dalla stanza", async () => {
   env = { room: { [MEMORY_KEY]: { [nameKey("Gundren")]: "user-mario" } }, cards: structuredClone(registry), forgotten: [], items: [], log: [] };
   const container = new FakeElement("div");
   const summary = new FakeElement("span");
@@ -229,6 +229,6 @@ test("GA4 dopo la prova (P2–P4): riepilogo, PG in cima, altre schede a parte, 
   assert.deepEqual(env.forgotten, [{ actorProfileId: "", name: "Gundren" }]);
   assert.equal(container.children.find((node) => node.className === "player-assignment-others").children[0].textContent,
     "Altre schede (1)", "the row is gone");
-  assert.equal(find("playerAssignmentRemove", `actor:${lyraId}`)?.textContent, "✕");
+  assert.equal(find("playerAssignmentRemove", `actor:${lyraId}`)?.dataset.iconContent, "close.svg");
   panel.dispose();
 });

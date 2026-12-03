@@ -28,6 +28,7 @@ import {
   CLASS_FEATURE_MAX_VISIBLE_DURATION_ROUNDS,
   classFeatureConditionResourceDie,
 } from "./classFeatureCore.js";
+import { setIconContent } from "./iconGlyph.js";
 
 const META_KEY = `${ID}/meta`;
 const COND_LABEL_META = `${ID}/condLabel`;
@@ -1627,7 +1628,7 @@ export function buildConditionChips(cond = {}, opts = {}) {
     if (canTerminateClassFeature || canRemoveCondition) {
       const terminate = document.createElement("button");
       terminate.type = "button";
-      terminate.textContent = "×";
+      setIconContent(terminate, "close.svg");
       terminate.dataset.cardSelectionIgnore = "1";
       terminate.title = canTerminateClassFeature
         ? `Termina ${group.name}`

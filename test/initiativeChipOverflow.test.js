@@ -187,20 +187,20 @@ test("il toggle overflow mantiene righe, aria, stop propagation e z-index corren
   assert.deepEqual(row1.children.slice(0, 2), chips.slice(0, 2));
   assert.deepEqual(row2.children, chips.slice(2));
   assert.equal(row2.style.display, "none");
-  assert.equal(more.textContent, "…");
+  assert.equal(more.dataset.iconContent, "more.svg");
   assert.equal(row1.style.flexWrap, "wrap", "chips sit side by side and wrap to the next line");
   assert.equal(more.attributes["aria-expanded"], "false");
 
   let stopped = 0;
   more.dispatch("click", { stopPropagation: () => { stopped += 1; } });
   assert.equal(row2.style.display, "flex");
-  assert.equal(more.textContent, "−");
+  assert.equal(more.dataset.iconContent, "minus.svg");
   assert.equal(more.attributes["aria-expanded"], "true");
   assert.equal(owner.style.zIndex, "30");
 
   more.dispatch("click", { stopPropagation: () => { stopped += 1; } });
   assert.equal(row2.style.display, "none");
-  assert.equal(more.textContent, "…");
+  assert.equal(more.dataset.iconContent, "more.svg");
   assert.equal(more.attributes["aria-expanded"], "false");
   assert.equal(owner.style.zIndex, "30");
   assert.equal(stopped, 2);
@@ -315,7 +315,7 @@ test("L20: il «…» aperto resta aperto quando la card viene ricostruita", () 
   first.more.dispatch("click", { stopPropagation() {} });
   const rebuilt = build();
   assert.equal(rebuilt.row2.style.display, "flex", "the rebuilt card opens it again");
-  assert.equal(rebuilt.more.textContent, "−");
+  assert.equal(rebuilt.more.dataset.iconContent, "minus.svg");
   assert.equal(rebuilt.more.attributes["aria-expanded"], "true");
   assert.equal(build("goblin").row2.style.display, "none", "another card keeps its own");
   rebuilt.more.dispatch("click", { stopPropagation() {} });

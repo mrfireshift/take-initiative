@@ -107,9 +107,9 @@ function cardMarkup(clock, index) {
         <span class="clock-progress">${percent}%</span>
       </div>
       <div class="clock-controls">
-        ${isGM ? `<button type="button" class="step-button" data-action="decrement" data-id="${escapeHtml(clock.id)}" aria-label="Arretra ${escapeHtml(clock.name)}">−</button>` : ""}
+        ${isGM ? `<button type="button" class="step-button" data-action="decrement" data-id="${escapeHtml(clock.id)}" aria-label="Arretra ${escapeHtml(clock.name)}"><span class="ti-icon ti-icon-minus" aria-hidden="true"></span></button>` : ""}
         <div class="clock-meter" aria-hidden="true"><span></span></div>
-        ${isGM ? `<button type="button" class="step-button increment" data-action="increment" data-id="${escapeHtml(clock.id)}" aria-label="Avanza ${escapeHtml(clock.name)}">+</button>` : ""}
+        ${isGM ? `<button type="button" class="step-button increment" data-action="increment" data-id="${escapeHtml(clock.id)}" aria-label="Avanza ${escapeHtml(clock.name)}"><span class="ti-icon ti-icon-plus" aria-hidden="true"></span></button>` : ""}
       </div>
     </div>
     ${settingsMarkup(clock, index)}
@@ -201,7 +201,7 @@ function render() {
     const draft = captureClocksPanelDraft(app);
     app.innerHTML = `<header class="clock-header" data-drag-handle draggable="true" title="Trascina per spostare">
       <span class="clock-header-spacer"></span>
-      <button type="button" class="icon-button" data-action="toggle-compact" aria-label="${compact ? "Espandi" : "Compatta"}" title="${compact ? "Espandi" : "Compatta"}">${compact ? "+" : "−"}</button>
+      <button type="button" class="icon-button" data-action="toggle-compact" aria-label="${compact ? "Espandi" : "Compatta"}" title="${compact ? "Espandi" : "Compatta"}"><span class="ti-icon ti-icon-${compact ? "plus" : "minus"}" aria-hidden="true"></span></button>
     </header>
     ${createMarkup()}
     <section class="clock-list">

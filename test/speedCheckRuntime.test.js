@@ -795,7 +795,7 @@ test("the clear-initiative button drains and clears movement after the scene sta
   const start = source.indexOf("function makeClearInitiativeBtn()");
   const body = source.slice(start, source.indexOf("let __historyUndoShortcutMounted", start));
   const dependencies = {
-    document: { createElement: () => button }, OBR: sdk, META_KEY,
+    document: { createElement: () => button }, OBR: sdk, META_KEY, setIconContent: () => button,
     currentSceneEpoch: () => env.epoch, __isCurrentSceneOperation: (epoch) => epoch === env.epoch && env.ready,
     async resetTrackerState() { env.turn = { order: [], current: 0, round: 1 }; api.syncSpeedCheckTurn(env.turn); },
     clearSpeedCheckCombatMovement: api.clearSpeedCheckCombatMovement,

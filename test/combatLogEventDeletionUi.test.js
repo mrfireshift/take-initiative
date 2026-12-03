@@ -4,6 +4,7 @@ import { runInNewContext } from "node:vm";
 import test from "node:test";
 import { transformSync } from "esbuild";
 import { FakeNode } from "../test-support/fakeBossActionsDom.js";
+import { setIconContent } from "../src/iconGlyph.js";
 
 const source = readFileSync(new URL("../src/history-modal.ts", import.meta.url), "utf8");
 const rowSource = source.slice(source.indexOf("function bindRowSelection("), source.indexOf("function undoReadinessLabel("));
@@ -15,6 +16,7 @@ function fixture() {
     document,
     Event: class { constructor(type) { this.type = type; } },
     queueMicrotask,
+    setIconContent,
     getCombatLogCategoryMeta: () => ({ tone: "#fff", label: "Nota" }),
     formatCombatLogTimestamp: () => "12:00",
     categoryBadge: () => document.createElement("span"),

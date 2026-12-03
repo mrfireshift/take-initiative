@@ -647,7 +647,7 @@ test("Soul-Numbing Cold: map-selected group without area or damage, at most thre
   await f.$("boss-group-use-selection").click();
   assert.equal(groupRows(f).length,4);
   assert.match(f.$("boss-apply-hint").textContent,/Al massimo 3 bersagli: togline 1/);
-  await groupRows(f).find(row=>row.dataset.targetId==="goblin").querySelectorAll("button").find(b=>b.textContent==="×").click();await tick();
+  await groupRows(f).find(row=>row.dataset.targetId==="goblin").querySelectorAll("button").find(b=>b.dataset.iconContent==="close.svg").click();await tick();
   for(const id of ["sera"])await groupOutcome(f,id,"failed").click();
   assert.equal(apply(f).disabled,false);
   await submit(f);
@@ -705,7 +705,7 @@ test("Mark of the Frostmaiden: one creature from the map, Marchio on a failure, 
   assert.match(f.$("boss-apply-hint").textContent,/Un solo bersaglio: togline 1/);
   assert.match(textOf(groupRows(f).find(row=>row.dataset.targetId==="dars")),/Marchio/);
   assert.match(textOf(groupRows(f).find(row=>row.dataset.targetId==="mira")),/Già marchiato/);
-  await groupRows(f).find(row=>row.dataset.targetId==="mira").querySelectorAll("button").find(b=>b.textContent==="×").click();await tick();
+  await groupRows(f).find(row=>row.dataset.targetId==="mira").querySelectorAll("button").find(b=>b.dataset.iconContent==="close.svg").click();await tick();
   assert.equal(apply(f).disabled,false);
   await submit(f);
   assert.deepEqual(f.calls[0].targetIds,["dars"]);

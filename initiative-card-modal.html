@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/ui-typography.css" />
   <link rel="stylesheet" href="/popover-glass.css" />
   <link rel="stylesheet" href="/rules-text.css" />
+  <link rel="stylesheet" href="/ui-icons.css" />
   <style>
     :root {
       --faction-rgb:96,165,250;
@@ -465,7 +466,7 @@
       <div class="header-actions">
         <button id="edit" class="edit" type="button">Modifica</button>
         <button id="sheetImportToggle" class="edit" type="button" aria-expanded="false" aria-controls="sheetImport" hidden>Importa</button>
-        <button id="close" class="close" type="button" aria-label="Chiudi" title="Chiudi">×</button>
+        <button id="close" class="close" type="button" aria-label="Chiudi" title="Chiudi"><span class="ti-icon ti-icon-close" aria-hidden="true"></span></button>
       </div>
     </header>
     <nav class="card-tabs" role="tablist" aria-label="Contenuto scheda personaggio">
@@ -492,7 +493,7 @@
         <div class="stat stat-wide"><span>Percezione passiva</span><strong id="passivePerception">-</strong></div>
         <div id="passiveInsightStat" class="stat stat-wide" hidden><span>Intuizione passiva</span><strong id="passiveInsight">-</strong></div>
         <div id="passiveInvestigationStat" class="stat stat-wide" hidden><span>Indagare passiva</span><strong id="passiveInvestigation">-</strong></div>
-        <div class="stat stat-wide"><span>Indebolimento</span><div class="exhaustion-stepper"><button id="exhaustionDown" type="button" title="Riduci Indebolimento">−</button><strong id="exhaustion">0</strong><button id="exhaustionUp" type="button" title="Aumenta Indebolimento">+</button></div></div>
+        <div class="stat stat-wide"><span>Indebolimento</span><div class="exhaustion-stepper"><button id="exhaustionDown" type="button" title="Riduci Indebolimento" aria-label="Riduci Indebolimento"><span class="ti-icon ti-icon-minus" aria-hidden="true"></span></button><strong id="exhaustion">0</strong><button id="exhaustionUp" type="button" title="Aumenta Indebolimento" aria-label="Aumenta Indebolimento"><span class="ti-icon ti-icon-plus" aria-hidden="true"></span></button></div></div>
         <div class="stat stat-wide"><span>CD incantesimi</span><strong id="spellSaveDC">-</strong></div>
         <div class="stat stat-wide"><span>Attacco incantesimi</span><strong id="spellAttackBonus">-</strong></div>
       </div>

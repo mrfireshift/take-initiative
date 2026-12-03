@@ -1,4 +1,4 @@
-import { paintIcon } from "./iconGlyph.js";
+import { paintIcon, setIconContent } from "./iconGlyph.js";
 import OBR, { buildLabel } from "@owlbear-rodeo/sdk";
 import { openBossActionsPopover } from "./bossActionsLauncher.js";
 import { openPcAttackConsoleForActor, openPcAttackPopover, PC_ATTACK_SPELL_LAUNCH_CHANNEL } from "./pcAttackLauncher.js";
@@ -1325,8 +1325,8 @@ function mkBtn(txt) {
   return buildToolbarButton(txt);
 }
 
-const btnPrev = mkBtn("\u25B2");
-const btnNext = mkBtn("\u25BC");
+const btnPrev = setIconContent(mkBtn(""), "chevron-up.svg");
+const btnNext = setIconContent(mkBtn(""), "chevron-down.svg");
 
 // pill “Turno N”
 const roundPill = document.createElement("div");
@@ -1737,7 +1737,7 @@ function makeRoundResetBtn() {
   b.type = "button";
   b.dataset.resetRound = "1";
   b.title = "Resetta il round a 1 (solo GM)";
-  b.textContent = "↺";
+  setIconContent(b, "reset.svg");
   Object.assign(b.style, {
     width: "24px",
     height: "24px",
@@ -1855,7 +1855,7 @@ function makeAddAllInitiativeBtn() {
   b.type = "button";
   b.dataset.addAllInitiative = "1";
   b.title = "Aggiungi tutti i token della scena all'iniziativa (solo GM)";
-  b.textContent = "+";
+  setIconContent(b, "plus.svg");
   Object.assign(b.style, {
     width: "24px",
     height: "24px",
@@ -1996,7 +1996,7 @@ function makeClearInitiativeBtn() {
   b.type = "button";
   b.dataset.clearInitiative = "1";
   b.title = "Rimuovi tutte le card dall'iniziativa (solo GM)";
-  b.textContent = "×";
+  setIconContent(b, "delete.svg");
   Object.assign(b.style, {
     width: "24px",
     height: "24px",
@@ -2927,7 +2927,7 @@ for (const stepper of [movementDashStepper, movementBonusStepper]) {
 // It also moves the token back to where the turn started: the same ↺ as Reset round, beside the lock after Bonus.
 const movementResetButton = document.createElement("button");
 movementResetButton.type = "button";
-movementResetButton.textContent = "↺";
+setIconContent(movementResetButton, "reset.svg");
 movementResetButton.title = "Azzera movimento: il token torna alla casella d'inizio turno";
 movementResetButton.setAttribute("aria-label", "Azzera movimento");
 Object.assign(movementResetButton.style, {
@@ -3480,7 +3480,7 @@ Object.assign(effectsDisplayModeControl.style, {
   overflow: "hidden",
 });
 const effectsDisplayModeIcon = document.createElement("span");
-effectsDisplayModeIcon.textContent = "☷";
+setIconContent(effectsDisplayModeIcon, "map-labels.svg");
 effectsDisplayModeIcon.setAttribute("aria-hidden", "true");
 Object.assign(effectsDisplayModeIcon.style, {
   display: "none",
@@ -3505,7 +3505,7 @@ Object.assign(effectsDisplayModeValue.style, {
 function buildEffectsDisplayModeArrow(symbol, label) {
   const button = document.createElement("button");
   button.type = "button";
-  button.textContent = symbol;
+  setIconContent(button, symbol, { label });
   button.title = label;
   button.setAttribute("aria-label", label);
   Object.assign(button.style, {
@@ -3543,11 +3543,11 @@ function buildEffectsDisplayModeArrow(symbol, label) {
   return button;
 }
 const effectsDisplayModePreviousButton = buildEffectsDisplayModeArrow(
-  "‹",
+  "chevron-left.svg",
   "Etichette sulla mappa: modalità precedente",
 );
 const effectsDisplayModeNextButton = buildEffectsDisplayModeArrow(
-  "›",
+  "chevron-right.svg",
   "Etichette sulla mappa: modalità successiva",
 );
 effectsDisplayModeControl.append(
@@ -3631,7 +3631,7 @@ Object.assign(compactHeaderRow.style, {
   pointerEvents: "none",
 });
 const compactAdminMenu = document.createElement("div");
-const compactMoreButton = mkBtn("…");
+const compactMoreButton = setIconContent(mkBtn(""), "more.svg");
 // P2 of docs/STUDIO_INFO_SULLE_CARD.md: in the compact view «Il gruppo» lives in the "…" menu and the column under the
 // round has no room for a button of its own (measured at the bench, 30/11): the menu's «Valori sulle card» switches the
 // bands on until chosen again, through this hidden button.
@@ -4218,8 +4218,8 @@ function applyHeaderLayoutPresentation(compact) {
   }
 
   if (compact) {
-    btnPrev.textContent = "◀";
-    btnNext.textContent = "▶";
+    setIconContent(btnPrev, "chevron-left.svg");
+    setIconContent(btnNext, "chevron-right.svg");
     btnPrev.title = "Turno precedente";
     btnNext.title = "Turno successivo";
     btnPrev.setAttribute("aria-label", btnPrev.title);
@@ -4427,10 +4427,10 @@ function applyTrackerLayout() {
       boxSizing: "border-box",
     });
     for (const [button, text, label, primary] of [
-      [btnPrev, "‹", "Turno precedente", false],
-      [btnNext, "›", "Turno successivo", true],
+      [btnPrev, "chevron-left.svg", "Turno precedente", false],
+      [btnNext, "chevron-right.svg", "Turno successivo", true],
     ]) {
-      button.textContent = text;
+      setIconContent(button, text, { size: "16px" });
       button.title = label;
       button.setAttribute("aria-label", label);
       button.tabIndex = 0;
@@ -4562,10 +4562,10 @@ function applyTrackerLayout() {
     // Only the turn buttons: the drag handle is the grab strip above the header; the players have no row.
     classicNavigationRow.style.display = IS_GM ? "grid" : "none";
     for (const [button, text, label, primary] of [
-      [btnPrev, "▲", "Turno precedente", false],
-      [btnNext, "▼", "Turno successivo", true],
+      [btnPrev, "chevron-up.svg", "Turno precedente", false],
+      [btnNext, "chevron-down.svg", "Turno successivo", true],
     ]) {
-      button.textContent = text;
+      setIconContent(button, text, { size: "16px" });
       button.title = label;
       button.setAttribute("aria-label", label);
       Object.assign(button.style, {

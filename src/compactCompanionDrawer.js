@@ -2,7 +2,7 @@
 // never grows downwards. Closed, a narrow tab on the card's right shows up to three portraits and the count; open, the
 // companion rows (the extended card's, with their HP editor and click-to-select) stand in columns as tall as the card,
 // and the cards after it move right. Which drawers are open is remembered for the session, per caster and spells.
-import { setPicture } from "./iconGlyph.js";
+import { setIconContent, setPicture } from "./iconGlyph.js";
 import { appendCompactSideDock } from "./initiativeCardCompact.js";
 import { buildSpellBoardTokenCompanionCard } from "./spellBoardTokenTrackerCore.js";
 import { smoothScrollBehavior } from "./motionPreference.js";
@@ -173,7 +173,7 @@ export function appendCompactCompanionDrawer(
   const apply = () => {
     const open = openDrawers.has(key);
     panel.style.display = open ? "grid" : "none";
-    chevron.textContent = open ? "◂" : "▸";
+    setIconContent(chevron, open ? "chevron-left.svg" : "chevron-right.svg");
     tab.title = `${summary}: ${open ? "chiudi" : "apri"}`;
     tab.setAttribute("aria-label", tab.title);
     tab.setAttribute("aria-expanded", String(open));

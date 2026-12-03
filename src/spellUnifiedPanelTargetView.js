@@ -5,6 +5,7 @@ import {
   createSelect,
 } from "./spellUnifiedPanelDom.js";
 import { transformationFormField } from "./pcAttackTransformationField.js";
+import { setIconContent } from "./iconGlyph.js";
 
 // Trasformazioni, lotto W7 (docs/PIANO_TRASFORMAZIONI.md): the «Forma» of a row, the field of the attack console (W2a)
 // with the caster's quick forms and «Altra forma…». Its own state (the import panel, the search, the text) lives here,
@@ -683,21 +684,23 @@ function renderMagicMissileDarts(documentRef, view, callbacks = {}) {
       attributes: { "data-target-key": target.key },
     });
     const remove = createButton(documentRef, {
-      label: "−",
+      label: "",
       className: "unified-darts__step",
       ariaLabel: `Un dardo in meno a ${target.label}`,
       disabled: !target.canRemove,
       // Out of the Tab order: Tab goes from a dart's box to the next, across the targets.
       attributes: { "data-darts-step": "remove", tabindex: "-1" },
     });
+    setIconContent(remove, "minus.svg");
     remove.addEventListener("click", () => write(target, target.values.slice(0, -1)));
     const add = createButton(documentRef, {
-      label: "+",
+      label: "",
       className: "unified-darts__step",
       ariaLabel: `Un dardo in più a ${target.label}`,
       disabled: !target.canAdd,
       attributes: { "data-darts-step": "add", tabindex: "-1" },
     });
+    setIconContent(add, "plus.svg");
     add.addEventListener("click", () => write(target, [...target.values, null]));
     card.append(createNode(documentRef, "div", {
       className: "unified-darts__target-head",
