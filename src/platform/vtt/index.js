@@ -37,3 +37,16 @@ export async function imageSources() {
     return null;
   }
 }
+
+// F3-D9 of the VTT (docs/PIANO_FASE_3.md, contract 1.2): the animations' clips handed to the host, which keeps them in
+// the campaign's archive ahead of play (JB2A's server lets only Owlbear's pages read them). { kept, failed, ignored }, or
+// null outside the host or with a host older than contract 1.2.
+export async function cacheAnimations(urls) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.cacheAnimations !== "function") return null;
+  try {
+    return await host.cacheAnimations([...urls]);
+  } catch {
+    return null;
+  }
+}

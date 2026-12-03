@@ -21,3 +21,9 @@ export function hasCapability(name) {
 export async function imageSources() {
   return null;
 }
+
+// F3-D9 of the VTT: the animations kept by the host ahead of play. On Owlbear the browser reads them from JB2A's
+// server as they are needed: nothing to keep.
+export async function cacheAnimations() {
+  return null;
+}

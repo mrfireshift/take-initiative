@@ -1336,6 +1336,20 @@ export function effectAssetUrl(effect, variant) {
   return `${EMBERS_ASSET_BASE_URL}/${effect.basename}_${suffix}.webm`;
 }
 
+// Every clip address the matched visuals can ask for, each variant and suffix once. The VTT's host keeps them ahead of
+// play (F3-D9 of take-initiative-vtt: JB2A's server lets only Owlbear's pages read them).
+export function matchedVisualAssetUrls() {
+  const urls = new Set();
+  for (const effect of Object.values(EFFECTS)) {
+    for (const variant of effect.variants ?? []) {
+      for (const suffix of variant.suffixes ?? [variant.suffix]) {
+        if (effect.basename && suffix) urls.add(`${EMBERS_ASSET_BASE_URL}/${effect.basename}_${suffix}.webm`);
+      }
+    }
+  }
+  return [...urls];
+}
+
 export function matchedVisualLayerPlan(layer, sceneDpi = 1) {
   const effect = layer?.effect;
   if (!effect) return null;

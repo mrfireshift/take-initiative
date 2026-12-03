@@ -37,6 +37,14 @@ function fireballAssetUrl(basename, suffix) {
   return `${FIREBALL_ASSET_BASE_URL}/3rd_Level/Fireball/${basename}_${suffix}.webm`;
 }
 
+// Every clip address of Fireball's visual (F3-D9 of take-initiative-vtt: the VTT's host keeps them ahead of play).
+export function fireballAssetUrls() {
+  return [
+    fireballAssetUrl("FireballExplosion_01_Orange", FIREBALL_EXPLOSION_VARIANT.suffix),
+    ...FIREBALL_BEAM_VARIANTS.map((variant) => fireballAssetUrl("FireballBeam_01_Orange", variant.suffix)),
+  ];
+}
+
 function nearestBeamVariant(distanceInGridUnits) {
   const targetDistance = Math.max(0, Number(distanceInGridUnits) || 0) * FIREBALL_WEBM_EFFECT_DPI;
   return FIREBALL_BEAM_VARIANTS.reduce((closest, variant) => {

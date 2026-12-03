@@ -106,6 +106,9 @@ import { mountSecondGmWarning } from "./secondGmWarning.js";
 import { mountPlayerAssignmentMemory } from "./playerAssignmentMemory.js";
 import { CARD_PEEK_CHANNEL, CARD_PEEK_TOOL_ID, CARD_PEEK_TOOL_SHORTCUT } from "./cardPeekCore.js";
 import { mountStatblockPopoutRaiser, reopenStatblockPopouts } from "./statblockPopout.js";
+import { cacheAnimations } from "#platform";
+import { matchedVisualAssetUrls } from "./embersMatchedVisualCore.js";
+import { fireballAssetUrls } from "./fireballVisualCore.js";
 
 perfBootPage(OBR, { observeTraffic: true, observeSdk: true });
 
@@ -210,9 +213,19 @@ async function mountHistoryUndoTool() {
 }
 
 
+// F3-D9 of the VTT: once per page, the animations' clips handed to the platform, which keeps them ahead of play on
+// the VTT and does nothing on Owlbear.
+let animationsHanded = false;
+
 function mountEmbersVisualRenderers() {
   mountFireballVisualRenderer();
   mountEmbersMatchedVisualRenderer();
+  if (!animationsHanded) {
+    animationsHanded = true;
+    cacheAnimations([...matchedVisualAssetUrls(), ...fireballAssetUrls()])
+      .then((report) => { if (report?.failed) console.warn("[embers] animazioni non tenute dal VTT:", report.failed); })
+      .catch(() => {});
+  }
 }
 
 async function unmountEmbersVisualRenderers() {
