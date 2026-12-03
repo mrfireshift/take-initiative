@@ -50,3 +50,17 @@ export async function cacheAnimations(urls) {
     return null;
   }
 }
+
+// F3-D10 of the VTT (docs/PIANO_FASE_3.md, contract 1.3): Take Initiative's latest action that the host's Ctrl+Z may
+// undo, { at, label, undo }, or null when there is none. The host compares it with its own latest gesture, and Ctrl+Z
+// undoes the more recent of the two. true when the host took it; false outside the host or with a host older than 1.3.
+export function offerUndo(offer) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.offerUndo !== "function") return false;
+  try {
+    host.offerUndo(offer ?? null);
+    return true;
+  } catch {
+    return false;
+  }
+}

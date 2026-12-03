@@ -27,3 +27,9 @@ export async function imageSources() {
 export async function cacheAnimations() {
   return null;
 }
+
+// F3-D10 of the VTT: Take Initiative's latest action offered to the host's Ctrl+Z. On Owlbear Ctrl+Z never reaches the
+// plugin, and its undo is Alt+Z: nobody takes the offer.
+export function offerUndo() {
+  return false;
+}
