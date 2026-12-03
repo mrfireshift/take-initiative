@@ -120,7 +120,7 @@ import {
   getTrackerSidePanelAnchor,
   setTrackerLayout,
 } from "./trackerPopover.js";
-import { bindLiveWindowDrag } from "./liveWindowDrag.js";
+import { bindLiveWindowDrag, claimLiveWindowDrag } from "./liveWindowDrag.js";
 import { mountCompactTrackerResizeHandles } from "./trackerCompactResize.js";
 import {
   readFactionRegistry,
@@ -1477,7 +1477,11 @@ if (bindLiveWindowDrag(trackerDragHandle, {
     deltaX,
     deltaY,
   }, { destination: "LOCAL" }),
-})) trackerDragHandle.draggable = false;
+})) {
+  trackerDragHandle.draggable = false;
+  // UI-10 of the VTT: the tracker moves by its own handle, the host's tab over it is not needed.
+  claimLiveWindowDrag(window);
+}
 // Extended tracker: a click (without a drag) moves it to the other side of the screen.
 trackerDragHandle.addEventListener("click", (event) => {
   if (isCompactTrackerLayout()) return;

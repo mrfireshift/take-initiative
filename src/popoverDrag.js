@@ -1,6 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
-import { bindLiveWindowDrag } from "./liveWindowDrag.js";
+import { bindLiveWindowDrag, claimLiveWindowDrag } from "./liveWindowDrag.js";
 
 export const POPOVER_DRAG_CHANNEL = `${ID}/popover-drag`;
 
@@ -21,7 +21,7 @@ function sendDragEnd(root, deltaX, deltaY) {
   }, { destination: "LOCAL" }).catch(() => {});
 }
 
-export function initializePopoverDrag(popoverRoot = document.querySelector("[data-popover-id]"), { bindLive = bindLiveWindowDrag } = {}) {
+export function initializePopoverDrag(popoverRoot = document.querySelector("[data-popover-id]"), { bindLive = bindLiveWindowDrag, claim = claimLiveWindowDrag } = {}) {
   const root = popoverRoot;
   if (!root || root.dataset.popoverDragReady === "1") return;
   root.dataset.popoverDragReady = "1";
@@ -42,6 +42,8 @@ export function initializePopoverDrag(popoverRoot = document.querySelector("[dat
     if (!handle) return;
     handle.dataset.dragHandle = "1";
     handle.draggable = !live;
+    // UI-10 of the VTT: a page with a header that drags live needs no tab from the host.
+    if (live) claim(root.ownerDocument?.defaultView);
     if (!handle.title) handle.title = "Trascina per spostare";
   };
 

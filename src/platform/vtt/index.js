@@ -85,6 +85,20 @@ export function dragWindow(id, step) {
   }
 }
 
+// UI-10 of the VTT (docs/PIANO_INTERFACCIA.md, UI-D13 (a), contract 1.7): the page in this frame moves its window by its
+// own handle, so the host's tab over the window is not needed. `page`: the page's window, which the host matches with
+// its frame. true when the host took it; false outside the host or with a host older than 1.7 (the tab stays).
+export function claimWindowDrag(page) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.claimWindowDrag !== "function") return false;
+  try {
+    host.claimWindowDrag(page);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // MP-3 of the VTT (docs/PIANO_MULTIPIANO.md, MP-D2, contract 1.5): the floors of the active scene, so the distances in
 // 3D use the absolute height (the floor's base plus the token's elevation). floors(): { ground, floors: [{ id, name, base
 // }], items: { <itemId>: <floorId> } } for the items off the ground floor, or null outside the host or with a host older

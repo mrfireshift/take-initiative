@@ -44,6 +44,11 @@ export function dragWindow() {
   return false;
 }
 
+// UI-10 of the VTT: the host's tab over a window. Owlbear has none, and moves its popovers by the pages' HTML5 drag.
+export function claimWindowDrag() {
+  return false;
+}
+
 // MP-3 of the VTT: the floors of a scene, for the absolute height. Owlbear has no floors: every token is on one ground
 // at height 0, and its elevation is its height, as before.
 export function floors() {

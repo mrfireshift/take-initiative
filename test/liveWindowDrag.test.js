@@ -109,3 +109,22 @@ test("UI-6: no HTML5 drag on a bound handle; nothing bound where the host cannot
   assert.equal(send("dragstart", handle).defaultPrevented, false);
   assert.equal(setup({ available: false }).unbind, null);
 });
+
+test("UI-10: the page tells the host once that it moves its window itself; nobody takes it on Owlbear", async () => {
+  const { claimLiveWindowDrag } = await import("../src/liveWindowDrag.js?claim");
+  const page = {};
+  assert.equal(claimLiveWindowDrag(page, { claimWindowDrag: () => false }), false);
+  const told = [];
+  const host = { claimWindowDrag: (view) => { told.push(view); return true; } };
+  assert.equal(claimLiveWindowDrag(page, host), true);
+  assert.equal(claimLiveWindowDrag(page, host), true);
+  assert.deepEqual(told, [page]);
+  assert.equal(claimLiveWindowDrag(null, { claimWindowDrag: () => true }), true);
+});
+
+test("UI-10: the platform's claim, mirrored: false on Owlbear and outside the VTT's host", async () => {
+  const obr = await import("../src/platform/obr/index.js");
+  const vtt = await import("../src/platform/vtt/index.js");
+  assert.equal(obr.claimWindowDrag({}), false);
+  assert.equal(vtt.claimWindowDrag({}), false);
+});

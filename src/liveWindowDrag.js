@@ -5,9 +5,18 @@
 // The travel is measured on the screen (screenX/screenY): the page moves with its window, so its own coordinates under
 // the pointer stay almost the same. At the end the page does what it did at the end of the HTML5 drag (onEnd), and the
 // click that follows the release is swallowed (the extended tracker's handle toggles its side on a click).
-import { canDragWindow, dragWindow } from "#platform";
+import { canDragWindow, claimWindowDrag, dragWindow } from "#platform";
 
 export const LIVE_DRAG_THRESHOLD = 4;
+
+// UI-10 of the VTT (UI-D13 (a), contract 1.7): once a handle is bound, the page tells the host it moves its window
+// itself, and the host takes away its own tab over the window. Only once per page; false where nobody takes it.
+let claimed = false;
+export function claimLiveWindowDrag(view = globalThis.window, platform = { claimWindowDrag }) {
+  if (claimed || !view) return claimed;
+  claimed = platform.claimWindowDrag(view) === true;
+  return claimed;
+}
 
 const CONTROLS = "button, input, select, textarea, details, summary, a[href], [contenteditable='true']";
 
