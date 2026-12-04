@@ -147,7 +147,7 @@ test("il risultato sta sul vassoio, la × lo svuota, Tira è il pulsante princip
   assert.equal(diceTrayHeight(300), 420);
   const page = readFileSync(new URL("../dice-tray.html", import.meta.url), "utf8");
   assert.match(page, /<div id="stage">[\s\S]*<div id="score" class="score" hidden>[\s\S]*<button id="clearTray"/);
-  assert.match(page, /#roll \{[^}]*background: var\(--obrt-btn-primary-bg, #2563eb\);/);
+  assert.match(page, /#roll \{[^}]*background: var\(--obrt-btn-primary-bg, rgb\(var\(--obrt-accent-rgb\)\)\);/);
   const tray = readFileSync(new URL("../src/dice-tray.js", import.meta.url), "utf8");
   assert.match(tray, /if \(shown\) showScore\(result\);/, "a tray emptied during the roll shows no result");
   const scene = readFileSync(new URL("../src/diceScene.js", import.meta.url), "utf8");

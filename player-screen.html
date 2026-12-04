@@ -76,7 +76,7 @@
       /* The label wraps instead of running under the select beside it (Promemoria's note did). */
       .row span { display: grid; gap: 2px; min-width: 0; }
       .row small { color: rgba(255, 255, 255, .62); font-size: var(--obrt-type-micro, 10px); line-height: 1.25; }
-      input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: #93c5fd; cursor: pointer; }
+      input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: rgb(var(--obrt-accent-pale-rgb)); cursor: pointer; }
       select {
         width: 136px;
         padding: 4px 6px;
@@ -86,7 +86,7 @@
         color: #fff;
         font: inherit;
       }
-      input:focus-visible, select:focus-visible { outline: 2px solid rgba(147, 197, 253, .9); outline-offset: 2px; }
+      input:focus-visible, select:focus-visible { outline: 2px solid rgba(var(--obrt-accent-pale-rgb), .9); outline-offset: 2px; }
     </style>
   </head>
   <body>

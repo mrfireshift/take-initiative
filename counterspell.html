@@ -14,7 +14,7 @@
       .row { display: flex; gap: var(--obrt-space-sm); align-items: center; min-width: 0; }
       .row > :first-child { flex: 1 1 auto; min-width: 0; }
       input:not([type="number"]):not([type="checkbox"]) { width: 100%; min-height: var(--obrt-h-control-md); padding: 0 var(--obrt-space-lg); border: 1px solid var(--line); border-radius: var(--obrt-radius-md); outline: none; background: var(--surface); }
-      input:not([type="number"]):not([type="checkbox"]):focus { border-color: rgba(96, 165, 250, .7); }
+      input:not([type="number"]):not([type="checkbox"]):focus { border-color: rgba(var(--obrt-accent-light-rgb), .7); }
       #spellLevel { width: 96px; flex: none; }
       #checkTotal { width: 64px; }
       .hint:empty { display: none; }

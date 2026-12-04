@@ -88,7 +88,7 @@ export function createSpellTargetPicker({
     const checkbox = documentRef.createElement("input");
     checkbox.type = "checkbox";
     checkbox.value = item.id;
-    checkbox.style.accentColor = "#2563eb";
+    checkbox.style.accentColor = "rgb(var(--obrt-accent-rgb))";
     const faction = documentRef.createElement("span");
     faction.className = "spell-target-faction";
     faction.style.background = factionColor(item);

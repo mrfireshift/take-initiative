@@ -1710,7 +1710,7 @@ Fonte: `docs/STUDIO_POPUP.md` di take-initiative-vtt, decisione PU-D3 (a) e lott
 
 Fonte: `docs/STUDIO_POPUP.md` di take-initiative-vtt, decisione PU-D2 (a) e lotto PU-2. Fatto il 04/12. Nel VTT i pannelli prendono il viola del guscio; su Owlbear i colori sono gli stessi, ora scritti come variabili.
 
-- [ ] **Owlbear com'era:** su Owlbear apri il tracker, Opzioni, Registro, Riposo del gruppo, Il gruppo, Condizioni, Incantesimi ed Effetti: «Focus token», le linguette attive, gli interruttori, i pulsanti principali («Salva opzioni», «Aggiungi», «Riposo lungo») e i contatori «N selezionati» sono blu come prima, senza viola da nessuna parte. (voce nuova: STUDIO_POPUP.md di take-initiative-vtt, PU-2)
+- [ ] **Owlbear com'era:** su Owlbear apri il tracker, Opzioni, Registro, Riposo del gruppo, Il gruppo, Condizioni, Incantesimi ed Effetti: «Focus token», le linguette attive, gli interruttori, i pulsanti principali («Salva opzioni», «Aggiungi», «Riposo lungo») e i contatori «N selezionati» sono blu come prima, senza viola da nessuna parte. Lo stesso nella console degli attacchi e del boss, nelle aure, nei dadi, nello statblock a parte, nell'Enciclopedia e nel menu della card. (voce nuova: STUDIO_POPUP.md di take-initiative-vtt, PU-2)
 
 ## E. Verifiche guidate: bugfix e fluidità
 

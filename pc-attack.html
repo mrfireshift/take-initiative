@@ -24,7 +24,7 @@
     body[data-minimized="true"] .reaction-prompt { display: none !important; }
     /* An off-turn action with the creature selected on the map. */
     .use-selected-row { display: flex; min-width: 0; }
-    .use-selected { min-width: 0; overflow: hidden; border-color: rgba(96, 165, 250, .45); text-overflow: ellipsis; }
+    .use-selected { min-width: 0; overflow: hidden; border-color: rgba(var(--obrt-accent-light-rgb), .45); text-overflow: ellipsis; }
     .picker:not([hidden]) + .action-facts { margin-top: -6px; }
     /* Under the menu it describes, level with its text: not in the labels' column. */
     .picker:has(.picker-dropdown:not([hidden])) + .action-facts, .picker:has(.picker-dropdown:not([hidden])) ~ .caster-state { padding-left: calc(var(--form-label) + var(--obrt-space-md) + 11px); }
@@ -51,13 +51,13 @@
     .statblock-view p + p { margin-top: 4px; }
     .statblock-view .statblock-text-line { color: rgba(255, 255, 255, .78); }
     .statblock-view b { color: #fff; font-weight: var(--obrt-weight-bold); }
-    .statblock-view .statblock-text-title { margin: 10px 0 4px; padding-bottom: 2px; border-bottom: 1px solid rgba(147, 197, 253, .28); color: #bfdbfe; font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-bold); }
+    .statblock-view .statblock-text-title { margin: 10px 0 4px; padding-bottom: 2px; border-bottom: 1px solid rgba(var(--obrt-accent-pale-rgb), .28); color: rgb(var(--obrt-accent-text-rgb)); font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-bold); }
     .statblock-view .statblock-text-missing { color: rgba(255, 255, 255, .6); font-style: italic; }
     /* «Statblock a parte» (docs/STUDIO_POPOUT_STATBLOCK.md): an icon button, top right of the stat block. */
-    .statblock-popout-button { float: right; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin: 0 0 6px 8px; padding: 0; border: 1px solid rgba(147, 197, 253, .45); border-radius: 8px; background: rgba(30, 64, 175, .35); cursor: pointer; }
+    .statblock-popout-button { float: right; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin: 0 0 6px 8px; padding: 0; border: 1px solid rgba(var(--obrt-accent-pale-rgb), .45); border-radius: 8px; background: rgba(var(--obrt-accent-deep-rgb), .35); cursor: pointer; }
     .statblock-popout-button img { width: 15px; height: 15px; display: block; pointer-events: none; }
-    .statblock-popout-button:hover { background: rgba(37, 99, 235, .55); }
-    .statblock-abilities { width: 100%; margin: 6px 0; border-collapse: collapse; border-top: 1px solid rgba(147, 197, 253, .28); border-bottom: 1px solid rgba(147, 197, 253, .28); table-layout: fixed; font-variant-numeric: tabular-nums; }
+    .statblock-popout-button:hover { background: rgba(var(--obrt-accent-rgb), .55); }
+    .statblock-abilities { width: 100%; margin: 6px 0; border-collapse: collapse; border-top: 1px solid rgba(var(--obrt-accent-pale-rgb), .28); border-bottom: 1px solid rgba(var(--obrt-accent-pale-rgb), .28); table-layout: fixed; font-variant-numeric: tabular-nums; }
     .statblock-abilities th, .statblock-abilities td { padding: 3px 0 0; text-align: center; white-space: nowrap; }
     .statblock-abilities th { color: #fff; font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-bold); }
     .statblock-abilities td { padding: 1px 0 4px; color: rgba(255, 255, 255, .78); font-size: var(--obrt-type-secondary); }
@@ -69,7 +69,7 @@
     .target-fact { color: var(--text); font-weight: var(--obrt-weight-bold); white-space: nowrap; }
     .target-facts-line { display: block; }
     .target-fact.influence { color: var(--warn-text); font-weight: var(--obrt-weight-medium); white-space: normal; }
-    .target-fact.need { color: #93c5fd; font-weight: var(--obrt-weight-semibold); white-space: normal; }
+    .target-fact.need { color: rgb(var(--obrt-accent-pale-rgb)); font-weight: var(--obrt-weight-semibold); white-space: normal; }
     .target-select { width: 100%; min-height: var(--obrt-h-control-md); padding: 0 10px; border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: var(--surface); }
     /* The picker: weapon attacks, cantrips and attack spells of the actor, one tab each, then the entry. */
     .picker { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--obrt-space-lg); }
@@ -107,7 +107,7 @@
     .follow-bar > button { flex: 0 1 auto; max-width: 100%; margin-left: auto; }
     /* Off turn only its button: the pill in the header says the rest. */
     .follow-bar[data-kind="off"] { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; }
-    .follow-bar.ready { border-color: rgba(96, 165, 250, .55); background: rgba(37, 99, 235, .22); color: var(--info-text); }
+    .follow-bar.ready { border-color: rgba(var(--obrt-accent-light-rgb), .55); background: rgba(var(--obrt-accent-rgb), .22); color: var(--info-text); }
     .follow-bar .follow-ready { min-width: 0; min-height: var(--obrt-h-control-md); overflow: hidden; padding: 4px 12px; text-overflow: ellipsis; white-space: nowrap; }
     .launch-details { margin: 0; color: var(--muted); font-size: var(--obrt-type-secondary); line-height: 1.35; text-wrap: pretty; }
     .launch-note { margin: 0; font-size: var(--obrt-type-secondary); line-height: 1.35; text-wrap: pretty; }
@@ -152,7 +152,7 @@
     .magic-tools { display: contents; }
     .magic-toggle { min-height: var(--obrt-hit-min); padding: 0 7px; border: 1px solid var(--line); border-radius: var(--obrt-radius-pill); background: transparent; color: var(--muted); font-size: var(--obrt-type-secondary); white-space: nowrap; cursor: pointer; }
     .magic-toggle:hover:not(:disabled) { background: var(--obrt-hover); }
-    .magic-toggle[aria-pressed="true"] { border-color: rgba(96, 165, 250, .55); background: rgba(37, 99, 235, .28); color: #fff; }
+    .magic-toggle[aria-pressed="true"] { border-color: rgba(var(--obrt-accent-light-rgb), .55); background: rgba(var(--obrt-accent-rgb), .28); color: #fff; }
     .magic-toggle:disabled { opacity: .45; cursor: default; }
     .magic-hint { flex: 1 1 100%; margin-bottom: 2px; color: var(--muted); font-size: var(--obrt-type-caption); line-height: 1.25; text-wrap: pretty; }
     .magic-hint[hidden] { display: none; }

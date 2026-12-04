@@ -49,7 +49,7 @@ label .dice { margin-left: var(--obrt-space-sm); color: var(--muted); font-size:
 .field select { flex: 0 0 auto; width: auto; }
 input[type="number"] { flex: none; width: 64px; height: var(--obrt-hit-min); padding: 2px 4px; border: 1px solid rgba(148, 163, 184, .28); border-radius: var(--obrt-radius-md); outline: none; background: var(--surface); font-weight: var(--obrt-weight-bold); text-align: center; font-variant-numeric: tabular-nums; }
 input[type="number"]::placeholder { color: rgba(255, 255, 255, .42); font-weight: var(--obrt-weight-regular); }
-input[type="number"]:focus { border-color: rgba(96, 165, 250, .7); }
+input[type="number"]:focus { border-color: rgba(var(--obrt-accent-light-rgb), .7); }
 input[type="number"]:disabled { opacity: .45; }
 
 /* What gets filled in, in a box: where a group starts and ends. */

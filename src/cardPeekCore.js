@@ -68,7 +68,7 @@ export function buildCardPeek(peek, { layout = "classic", left = 0, documentRef 
     zIndex: "20",
     padding: compact ? "3px 4px" : "2px 8px",
     borderRadius: compact ? "8px" : "7px",
-    border: "1px solid rgba(147,197,253,.45)",
+    border: "1px solid rgba(var(--obrt-accent-pale-rgb), .45)",
     background: "rgba(8,12,21,.95)",
     boxShadow: "0 2px 8px rgba(0,0,0,.45)",
     color: "#fff",
@@ -78,7 +78,7 @@ export function buildCardPeek(peek, { layout = "classic", left = 0, documentRef 
     boxSizing: "border-box",
   });
   const strong = { fontWeight: "700", whiteSpace: "nowrap" };
-  const muted = { color: "rgba(191,219,254,.72)", whiteSpace: "nowrap" };
+  const muted = { color: "rgba(var(--obrt-accent-text-rgb), .72)", whiteSpace: "nowrap" };
   const grid = documentRef.createElement("div");
   if (compact) {
     band.appendChild(cell(documentRef, lines.head, { ...strong, display: "block", fontSize: "11px", textAlign: "center" }));

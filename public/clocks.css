@@ -62,8 +62,8 @@ button { color: inherit; }
   font-weight: 500;
   line-height: 16px;
 }
-.primary-button { min-height: var(--obrt-btn-height-lg, 36px); padding: 0 14px; border-color: var(--obrt-btn-primary-border, rgba(255, 255, 255, .20)); background: var(--obrt-btn-primary-bg, #2563eb); border-radius: var(--obrt-btn-radius, 8px); font-weight: 700; }
-.primary-button:hover { background: var(--obrt-btn-primary-bg-hover, #1d4ed8); }
+.primary-button { min-height: var(--obrt-btn-height-lg, 36px); padding: 0 14px; border-color: var(--obrt-btn-primary-border, rgba(255, 255, 255, .20)); background: var(--obrt-btn-primary-bg, rgb(var(--obrt-accent-rgb))); border-radius: var(--obrt-btn-radius, 8px); font-weight: 700; }
+.primary-button:hover { background: var(--obrt-btn-primary-bg-hover, rgb(var(--obrt-accent-strong-rgb))); }
 .quiet-button { min-height: 28px; padding: 0 9px; border-radius: var(--obrt-btn-radius, 8px); color: #dbe4f0; font-size: 11px; font-weight: 600; }
 .quiet-button.danger { color: var(--obrt-btn-danger-text, #fecaca); border-color: var(--obrt-btn-danger-border, rgba(248, 113, 113, .42)); background: var(--obrt-btn-danger-bg, rgba(220, 38, 38, .28)); }
 .quiet-button.danger:hover { background: var(--obrt-btn-danger-bg-hover, rgba(220, 38, 38, .46)); }
@@ -90,10 +90,10 @@ button { color: inherit; }
   font-size: 12px;
   font-weight: 600;
 }
-.clock-input:focus, .clock-select:focus { border-color: #60a5fa; box-shadow: 0 0 0 2px rgba(59,130,246,.2); }
+.clock-input:focus, .clock-select:focus { border-color: rgb(var(--obrt-accent-light-rgb)); box-shadow: 0 0 0 2px rgba(var(--obrt-accent-mid-rgb), .2); }
 .clock-color-row { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; }
 .clock-visible-new { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; color: var(--clock-muted); font-size: 10px; cursor: pointer; }
-.clock-visible-new input { margin: 0; accent-color: #60a5fa; }
+.clock-visible-new input { margin: 0; accent-color: rgb(var(--obrt-accent-light-rgb)); }
 .field-label { color: var(--clock-muted); font-size: 9px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .color-choice {
   width: 21px; height: 21px; padding: 0; border: 2px solid transparent; border-radius: 50%; cursor: pointer;

@@ -50,19 +50,19 @@
       cursor: pointer;
     }
     button:hover:not(:disabled) { background: var(--obrt-hover); }
-    button:focus-visible { outline: 2px solid rgba(147,197,253,.9); outline-offset: -2px; }
+    button:focus-visible { outline: 2px solid rgba(var(--obrt-accent-pale-rgb), .9); outline-offset: -2px; }
     button:disabled { cursor: progress; opacity: .6; }
     .emoji { flex: 0 0 15px; width: 15px; text-align: center; }
     /* 11px: OBR's menu is narrower than the card menu, and "Privo di sensi" has to fit in its column. */
     .name { min-width: 0; flex: 1 1 auto; overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
     /* Active on every selected token, or on some of them. */
     button[data-state="on"] {
-      background: rgba(59,130,246,.34);
-      box-shadow: inset 0 0 0 1px rgba(147,197,253,.6);
+      background: rgba(var(--obrt-accent-mid-rgb), .34);
+      box-shadow: inset 0 0 0 1px rgba(var(--obrt-accent-pale-rgb), .6);
     }
     button[data-state="mixed"] {
-      background: rgba(59,130,246,.12);
-      box-shadow: inset 0 0 0 1px rgba(147,197,253,.38);
+      background: rgba(var(--obrt-accent-mid-rgb), .12);
+      box-shadow: inset 0 0 0 1px rgba(var(--obrt-accent-pale-rgb), .38);
     }
     .all {
       border-top: 1px solid rgba(255,255,255,.12);

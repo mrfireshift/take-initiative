@@ -19,7 +19,7 @@ h1 { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; 
 .facts:not(:has(> :not([hidden]))) { display: none; }
 .influence { color: #fcd34d; }
 .effects { display: flex; flex-wrap: wrap; gap: 4px; }
-.effect { padding: 1px 7px; border: 1px solid rgba(147, 197, 253, .35); border-radius: 999px; background: rgba(30, 64, 175, .28); font-size: var(--obrt-type-caption); }
+.effect { padding: 1px 7px; border: 1px solid rgba(var(--obrt-accent-pale-rgb), .35); border-radius: 999px; background: rgba(var(--obrt-accent-deep-rgb), .28); font-size: var(--obrt-type-caption); }
 main { min-height: 0; padding: 8px 12px 12px; overflow-y: auto; }
 .statblock-view { color: var(--obrt-text); font-size: var(--obrt-type-secondary); line-height: 1.4; text-wrap: pretty; }
 /* As the sheet's «Statblock originale» (initiative-card-modal.html, .notes p): the text's own line breaks kept. */
@@ -27,9 +27,9 @@ main { min-height: 0; padding: 8px 12px 12px; overflow-y: auto; }
 .statblock-view p + p { margin-top: 4px; }
 .statblock-view .statblock-text-line { color: rgba(255, 255, 255, .78); }
 .statblock-view b { color: #fff; font-weight: var(--obrt-weight-bold); }
-.statblock-view .statblock-text-title { margin: 10px 0 4px; padding-bottom: 2px; border-bottom: 1px solid rgba(147, 197, 253, .28); color: #bfdbfe; font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-bold); }
+.statblock-view .statblock-text-title { margin: 10px 0 4px; padding-bottom: 2px; border-bottom: 1px solid rgba(var(--obrt-accent-pale-rgb), .28); color: rgb(var(--obrt-accent-text-rgb)); font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-bold); }
 .statblock-view .statblock-text-missing { color: rgba(255, 255, 255, .6); font-style: italic; }
-.statblock-abilities { width: 100%; margin: 6px 0; border-collapse: collapse; border-top: 1px solid rgba(147, 197, 253, .28); border-bottom: 1px solid rgba(147, 197, 253, .28); table-layout: fixed; font-variant-numeric: tabular-nums; }
+.statblock-abilities { width: 100%; margin: 6px 0; border-collapse: collapse; border-top: 1px solid rgba(var(--obrt-accent-pale-rgb), .28); border-bottom: 1px solid rgba(var(--obrt-accent-pale-rgb), .28); table-layout: fixed; font-variant-numeric: tabular-nums; }
 .statblock-abilities th, .statblock-abilities td { padding: 3px 0 0; text-align: center; white-space: nowrap; }
 .statblock-abilities th { color: #fff; font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-bold); }
 .statblock-abilities td { padding: 1px 0 4px; color: rgba(255, 255, 255, .78); font-size: var(--obrt-type-secondary); }

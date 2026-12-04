@@ -72,7 +72,7 @@
         background: rgba(255,255,255,.12);
       }
       button:focus-visible {
-        outline: 2px solid rgba(147,197,253,.9);
+        outline: 2px solid rgba(var(--obrt-accent-pale-rgb), .9);
         outline-offset: -2px;
       }
       button:active:not(:disabled) { transform: scale(.985); }
@@ -146,12 +146,12 @@
       .quick-conditions .name { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       /* Active on every creature of the card, or on some of a group. */
       .quick-conditions button[data-state="on"] {
-        background: rgba(59,130,246,.34);
-        box-shadow: inset 0 0 0 1px rgba(147,197,253,.6);
+        background: rgba(var(--obrt-accent-mid-rgb), .34);
+        box-shadow: inset 0 0 0 1px rgba(var(--obrt-accent-pale-rgb), .6);
       }
       .quick-conditions button[data-state="mixed"] {
-        background: rgba(59,130,246,.12);
-        box-shadow: inset 0 0 0 1px rgba(147,197,253,.38);
+        background: rgba(var(--obrt-accent-mid-rgb), .12);
+        box-shadow: inset 0 0 0 1px rgba(var(--obrt-accent-pale-rgb), .38);
       }
       @media (prefers-reduced-motion: reduce) {
         .glass-shell, button { transition: none !important; }
