@@ -9,12 +9,12 @@
       :root,body{margin:0;background:transparent!important;color:#f8fafc;font-family:"Helvetica Neue",Helvetica,Arial,sans-serif}
       *{box-sizing:border-box} body{padding:6px 8px;overflow:hidden}
       .row{display:grid;grid-template-columns:30px minmax(76px,1fr) 30px 82px;gap:6px;align-items:center}
-      button,input{height:32px;border:1px solid rgba(148,163,184,.26);border-radius:9px;background:rgba(15,23,42,.66);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+      button,input{height:32px;border:1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .26);border-radius:9px;background:rgba(var(--obrt-surface-rgb, 15, 23, 42), .66);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
       button{padding:0;font-size:17px;font-weight:700;cursor:pointer}
-      button:hover{border-color:rgba(148,163,184,.48);background:rgba(30,41,59,.82)}
+      button:hover{border-color:rgba(var(--obrt-neutral-rgb, 148, 163, 184), .48);background:rgba(var(--obrt-raised-rgb, 30, 41, 59), .82)}
       .value{position:relative;min-width:0}.value input{width:100%;padding:0 25px 0 9px;text-align:center;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;outline:none}
       .value input:focus{border-color:rgba(var(--obrt-accent-light-rgb), .68);box-shadow:0 0 0 2px rgba(var(--obrt-accent-rgb), .16)}
-      .value span{position:absolute;right:9px;top:50%;transform:translateY(-50%);color:rgba(226,232,240,.58);font-size:10px;pointer-events:none}
+      .value span{position:absolute;right:9px;top:50%;transform:translateY(-50%);color:rgba(var(--obrt-neutral-pale-rgb, 226, 232, 240), .58);font-size:10px;pointer-events:none}
       .apply{background:rgba(var(--obrt-accent-rgb), .88);border-color:rgba(var(--obrt-accent-light-rgb), .72);font-size:11px;letter-spacing:.01em}
       .apply:hover{background:rgb(var(--obrt-accent-rgb));border-color:rgb(var(--obrt-accent-pale-rgb))}
       .climbing{display:flex;align-items:center;gap:7px;min-height:24px;padding:2px 3px 0;font-size:12px;font-weight:700;user-select:none;cursor:pointer}

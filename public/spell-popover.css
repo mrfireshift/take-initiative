@@ -47,7 +47,7 @@ select { width: 100%; min-height: var(--obrt-h-control-md); padding: 0 var(--obr
 .field label { flex: 1 1 auto; min-width: 0; font-weight: var(--obrt-weight-semibold); }
 label .dice { margin-left: var(--obrt-space-sm); color: var(--muted); font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-regular); font-variant-numeric: tabular-nums; }
 .field select { flex: 0 0 auto; width: auto; }
-input[type="number"] { flex: none; width: 64px; height: var(--obrt-hit-min); padding: 2px 4px; border: 1px solid rgba(148, 163, 184, .28); border-radius: var(--obrt-radius-md); outline: none; background: var(--surface); font-weight: var(--obrt-weight-bold); text-align: center; font-variant-numeric: tabular-nums; }
+input[type="number"] { flex: none; width: 64px; height: var(--obrt-hit-min); padding: 2px 4px; border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28); border-radius: var(--obrt-radius-md); outline: none; background: var(--surface); font-weight: var(--obrt-weight-bold); text-align: center; font-variant-numeric: tabular-nums; }
 input[type="number"]::placeholder { color: rgba(255, 255, 255, .42); font-weight: var(--obrt-weight-regular); }
 input[type="number"]:focus { border-color: rgba(var(--obrt-accent-light-rgb), .7); }
 input[type="number"]:disabled { opacity: .45; }
@@ -77,6 +77,6 @@ input[type="number"]:disabled { opacity: .45; }
 .status-bar:has(> .status[hidden]), .status-bar:has(> .status:empty) { display: none; }
 
 /* The fixed row of the popups not yet on .apply-row: what is missing on the left, the main button on the right. */
-.footer { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--obrt-space-xs) var(--obrt-space-md); padding: var(--obrt-space-lg) var(--obrt-space-xl); border-top: 1px solid var(--line); background: rgba(15, 23, 42, .32); }
+.footer { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--obrt-space-xs) var(--obrt-space-md); padding: var(--obrt-space-lg) var(--obrt-space-xl); border-top: 1px solid var(--line); background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .32); }
 .footer #summary, .footer .status { order: 1; flex: 1 1 0; min-width: 0; }
 .footer .apply { order: 2; min-width: 96px; margin-left: auto; }

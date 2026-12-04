@@ -26,9 +26,9 @@
         width: calc(100% - 8px);
         min-height: 126px;
         padding: 14px 66px 14px 106px;
-        border: 2px solid #080b10;
+        border: 2px solid rgb(var(--obrt-ground-rgb, 8, 11, 16));
         border-radius: 8px;
-        background: linear-gradient(115deg, var(--accent-deep) 0%, rgba(27, 22, 14, .97) 48%, rgba(10, 11, 14, .98) 100%);
+        background: linear-gradient(115deg, var(--accent-deep) 0%, rgba(27, 22, 14, .97) 48%, rgba(var(--obrt-ground-rgb, 10, 11, 14), .98) 100%);
         box-shadow:
           0 0 0 2px var(--accent),
           0 0 22px 5px var(--accent-soft),
@@ -53,9 +53,9 @@
         width: 83px;
         height: 83px;
         overflow: hidden;
-        border: 2px solid #080b10;
+        border: 2px solid rgb(var(--obrt-ground-rgb, 8, 11, 16));
         border-radius: 50%;
-        background: rgba(4,7,11,.96);
+        background: rgba(var(--obrt-ground-rgb, 4, 7, 11), .96);
         box-shadow:
           0 0 0 2px var(--accent),
           0 0 14px 3px var(--accent-soft),
@@ -69,7 +69,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background: radial-gradient(circle at 35% 30%, var(--accent-deep), #090d13 72%);
+        background: radial-gradient(circle at 35% 30%, var(--accent-deep), rgb(var(--obrt-ground-rgb, 9, 13, 19)) 72%);
         font-family: var(--obrt-font-display, Georgia, "Times New Roman", serif);
         font-size: 35px;
         font-weight: 800;
@@ -115,9 +115,9 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        border: 2px solid #080b10;
+        border: 2px solid rgb(var(--obrt-ground-rgb, 8, 11, 16));
         border-radius: 50%;
-        background: rgba(5,9,14,.88);
+        background: rgba(var(--obrt-ground-rgb, 5, 9, 14), .88);
         box-shadow: 0 0 0 1px var(--accent), inset 0 0 12px var(--accent-soft);
         line-height: 1;
         z-index: 1;

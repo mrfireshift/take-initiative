@@ -53,10 +53,10 @@
         min-height: 126px;
         overflow: visible;
         padding: 14px 62px 14px 106px;
-        border: 2px solid #080b10;
+        border: 2px solid rgb(var(--obrt-ground-rgb, 8, 11, 16));
         border-radius: 8px;
         background:
-          linear-gradient(115deg, var(--accent-deep) 0%, rgba(18, 24, 34, .97) 48%, rgba(8, 12, 18, .98) 100%);
+          linear-gradient(115deg, var(--accent-deep) 0%, rgba(var(--obrt-surface-rgb, 18, 24, 34), .97) 48%, rgba(8, 12, 18, .98) 100%);
         box-shadow:
           0 0 0 2px var(--accent),
           0 0 22px 5px var(--accent-soft),
@@ -103,9 +103,9 @@
         width: 83px;
         height: 83px;
         overflow: hidden;
-        border: 2px solid #080b10;
+        border: 2px solid rgb(var(--obrt-ground-rgb, 8, 11, 16));
         border-radius: 50%;
-        background: rgba(4, 7, 11, .96);
+        background: rgba(var(--obrt-ground-rgb, 4, 7, 11), .96);
         box-shadow:
           0 0 0 2px var(--accent),
           0 0 14px 3px var(--accent-soft),
@@ -124,7 +124,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background: radial-gradient(circle at 35% 30%, var(--accent-deep), #090d13 72%);
+        background: radial-gradient(circle at 35% 30%, var(--accent-deep), rgb(var(--obrt-ground-rgb, 9, 13, 19)) 72%);
         color: #fff;
         font-family: var(--obrt-font-display, Georgia, "Times New Roman", serif);
         font-size: 35px;
@@ -161,9 +161,9 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        border: 2px solid #080b10;
+        border: 2px solid rgb(var(--obrt-ground-rgb, 8, 11, 16));
         border-radius: 50%;
-        background: rgba(5, 9, 14, .88);
+        background: rgba(var(--obrt-ground-rgb, 5, 9, 14), .88);
         box-shadow: 0 0 0 1px var(--accent), inset 0 0 12px var(--accent-soft);
         color: #fff;
         font-variant-numeric: tabular-nums;
@@ -258,10 +258,10 @@
         min-height: 56px;
         margin: 4px;
         padding: 6px 10px 6px 48px;
-        border: 1px solid #080b10;
+        border: 1px solid rgb(var(--obrt-ground-rgb, 8, 11, 16));
         border-radius: 7px;
         background:
-          linear-gradient(115deg, var(--accent-deep) 0%, rgba(27, 20, 18, .97) 48%, rgba(10, 11, 14, .98) 100%);
+          linear-gradient(115deg, var(--accent-deep) 0%, rgba(27, 20, 18, .97) 48%, rgba(var(--obrt-ground-rgb, 10, 11, 14), .98) 100%);
         box-shadow:
           0 0 0 1px var(--accent),
           0 0 14px 3px var(--accent-soft),
@@ -287,9 +287,9 @@
         width: 33px;
         height: 33px;
         overflow: hidden;
-        border: 2px solid #080b10;
+        border: 2px solid rgb(var(--obrt-ground-rgb, 8, 11, 16));
         border-radius: 50%;
-        background: rgba(4,7,11,.96);
+        background: rgba(var(--obrt-ground-rgb, 4, 7, 11), .96);
         box-shadow:
           0 0 0 2px var(--accent),
           0 0 10px 2px var(--accent-soft),
@@ -307,7 +307,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background: radial-gradient(circle at 35% 30%, var(--accent-deep), #090d13 72%);
+        background: radial-gradient(circle at 35% 30%, var(--accent-deep), rgb(var(--obrt-ground-rgb, 9, 13, 19)) 72%);
         font-family: var(--obrt-font-display, Georgia, "Times New Roman", serif);
         font-size: 15px;
         font-weight: 800;
@@ -477,7 +477,7 @@
         min-height: 19px;
         border: 1px solid rgba(255,255,255,.26);
         border-radius: 4px;
-        background: rgba(4, 8, 13, .82);
+        background: rgba(var(--obrt-ground-rgb, 4, 8, 13), .82);
         color: #fff;
         font: 700 10px/1 var(--obrt-font-ui);
         pointer-events: auto;
@@ -490,7 +490,7 @@
       .zone-resolution button:hover,
       .zone-resolution button.is-selected {
         border-color: var(--accent);
-        background: color-mix(in srgb, var(--accent) 30%, rgba(4,8,13,.88));
+        background: color-mix(in srgb, var(--accent) 30%, rgba(var(--obrt-ground-rgb, 4, 8, 13), .88));
       }
       .zone-resolution button:disabled,
       .zone-resolution input:disabled {
@@ -528,7 +528,7 @@
       .zone-resolution button.zone-resolution-defense[data-ignored="true"] {
         border-style: dashed;
         background: transparent;
-        color: rgba(226,232,240,.6);
+        color: rgba(var(--obrt-neutral-pale-rgb, 226, 232, 240), .6);
         text-decoration: line-through;
       }
       .zone-resolution-damage {
