@@ -122,7 +122,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C13. Personaggi caricati fuori dall'iniziativa | 6 |
 | C14. Valori chiave sulle card (CA, CD, TS) | 7 |
 | C15. Statblock a parte, da tenere a schermo | 10 |
-| **D. Avvisi, registro e gioco online** | **97** |
+| **D. Avvisi, registro e gioco online** | **99** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
 | D3. Gioco online | 6 |
@@ -134,6 +134,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | D9. L'accento del VTT, Owlbear com'era (PU-2) | 1 |
 | D10. La scala dei testi e una sola ✕ (PU-3) | 4 |
 | D11. Un'icona per significato (IC-5) | 3 |
+| D12. Lo statblock dal menu del token (SB-2) | 2 |
 | **E. Verifiche guidate: bugfix e fluidità** | **11** |
 | E1. Verifica del bugfix (L23) e controlli a mano | 8 |
 | E2. Fluidità e misure, facoltative | 3 |
@@ -147,7 +148,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **875** |
+| **Totale** | **877** |
 
 ## A. Incantesimi
 
@@ -1739,6 +1740,13 @@ Fonte: `docs/STUDIO_ICONE.md` di take-initiative-vtt, lotto IC-5, e `docs/ICONE.
 - [ ] **Il menu della card:** su un personaggio con capacità di classe (per esempio un guerriero), il menu della card mostra «Capacità di classe» con una coccarda e «Ricarica risorse di classe» con una batteria. «Azione preparata» ha una clessidra. Con l'azione preparata attiva, «Innesca con un attacco» ha la spada e «Innesca senza attacco» un cerchio con il triangolo; con un incantesimo preparato, «Rilascia…» ha l'icona degli incantesimi. Lo scudo coi puntini resta solo su «Cambia fazione». (voce nuova: STUDIO_ICONE.md di take-initiative-vtt, IC-5)
 - [ ] **Registro, cronologia, Annulla:** il pulsante del Registro nel tracker esteso e la voce «Registro» del menu `…` del tracker compatto (prima «Cronologia») hanno un rotolo scritto. «Ultime modifiche…» nel menu della card tiene l'orologio con la freccia. Lo strumento «Annulla (Take Initiative)» nella barra di Owlbear ha la freccia all'indietro, chiara come le altre icone della barra. (voce nuova: STUDIO_ICONE.md di take-initiative-vtt, IC-5)
 - [ ] **PF condivisi:** collega due token con PF condivisi, il secondo senza immagine: sotto la card del primo il compagno ha l'icona della catena, non più quella di Effetti. Un'evocazione senza immagine ha l'icona degli incantesimi. (voce nuova: STUDIO_ICONE.md di take-initiative-vtt, IC-5)
+
+### D12. Lo statblock dal menu del token (SB-2)
+
+Fonte: `docs/STUDIO_STATBLOCK_CLIC_CENTRALE.md` di take-initiative-vtt, decisione SB-D5 (b) e lotto SB-2. Fatto il 05/12, da provare su Owlbear prima di pubblicare. Nel VTT lo apre anche il clic centrale sul token.
+
+- [ ] **Su un mostro:** clic destro su un goblin con il suo statblock (importato da 5eTools o da testo): nel menu c'è «Statblock» con l'icona dello statblock a parte, e apre la sua finestra. Con la finestra già aperta o ridotta, la voce la riporta davanti e aperta. Con due mostri selezionati si aprono le due finestre. (voce nuova: STUDIO_STATBLOCK_CLIC_CENTRALE.md di take-initiative-vtt, SB-2)
+- [ ] **Non altrove:** su un PG, su un mostro inserito a mano senza statblock e su un token senza card la voce non c'è; il giocatore non la vede mai. (voce nuova: STUDIO_STATBLOCK_CLIC_CENTRALE.md di take-initiative-vtt, SB-2)
 
 ## E. Verifiche guidate: bugfix e fluidità
 

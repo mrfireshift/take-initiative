@@ -14,7 +14,7 @@ const menuFor = (label) => menus.find((menu) => menu.labels.includes(label));
 test("on a player's client the initiative and boss entries never show", () => {
   for (const label of ["Console Boss", "Segna come…", "Rimuovi dall’iniziativa", "Aggiungi all’iniziativa…",
     "Abilita Azioni Leggendarie", "Disabilita Azioni Leggendarie", "Abilita Boss Epico", "Disabilita Boss Epico",
-    "Abilita Boss Paragon", "Disabilita Boss Paragon", "Condizioni…", "PF condivisi"]) {
+    "Abilita Boss Paragon", "Disabilita Boss Paragon", "Condizioni…", "PF condivisi", "Statblock"]) {
     assert.ok(menuFor(label), `${label} is registered`);
     assert.equal(menuFor(label).gmOnly, true, `${label} is for the GM only`);
   }
@@ -34,4 +34,13 @@ test("a player sets the height of a player character only; the GM that of any cr
 test("U2: la Console Boss del token compare per il boss epico e per chi ha un profilo collegato", () => {
   const block = source.split("OBR.contextMenu.create(").find((entry) => entry.includes("/boss-actions`"));
   assert.match(block, /some: \[\s*\{ key: \["metadata", META_KEY, "epic"\], operator: "!=", value: undefined \},\s*\{ key: \["metadata", META_KEY, "initiativeCard", "bossActionBinding"\], operator: "!=", value: undefined \},/u);
+});
+
+// SB-2 of the VTT (docs/STUDIO_STATBLOCK_CLIC_CENTRALE.md): «Statblock» on a monster's token with its stat block, never a
+// PC's; the click checks the sheet's rule again.
+test("SB-2: «Statblock» compare sul mostro con lo statblock, mai su un PG", () => {
+  const block = source.split("OBR.contextMenu.create(").find((entry) => entry.includes("/statblock-popout`"));
+  assert.match(block, /key: \["metadata", META_KEY, "initiativeCard", "monster", "ref"\], operator: "!=", value: undefined/u);
+  assert.match(block, /key: \["metadata", META_KEY, "attitude"\], operator: "!=", value: "pc"/u);
+  assert.match(block, /if \(pcAttackHasStatblock\(item\)\) await openStatblockPopout\(item\.id\)/u);
 });

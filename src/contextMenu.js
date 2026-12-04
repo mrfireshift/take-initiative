@@ -284,6 +284,27 @@ async function toggleEpicBossOn(ids) {
       },
     });
 
+    // SB-2 of the VTT (docs/STUDIO_STATBLOCK_CLIC_CENTRALE.md, SB-D5 (b)): a monster's stat block popout from its token,
+    // in both versions (in the VTT the middle click opens it too). A monster's card with a stat block reference, not a
+    // PC: the sheet's rule (pcAttackHasStatblock), checked again on the click.
+    OBR.contextMenu.create({
+      id: `${ID}/statblock-popout`, group: MENU_GROUP,
+      icons: [{ icon: ASSET("statblock-popout.svg"), label: "Statblock", filter: { roles: ["GM"], every: [
+        isCharacter(),
+        { key: ["metadata", META_KEY, "initiativeCard", "monster", "ref"], operator: "!=", value: undefined },
+        { key: ["metadata", META_KEY, "attitude"], operator: "!=", value: "pc" },
+      ] } }],
+      onClick: async ({ items }) => {
+        if (await OBR.player.getRole() !== "GM") return;
+        const [{ pcAttackHasStatblock }, { openStatblockPopout }] = await Promise.all([
+          import("./pcAttackStatblockCore.js"), import("./statblockPopout.js"),
+        ]);
+        for (const item of items || []) {
+          if (pcAttackHasStatblock(item)) await openStatblockPopout(item.id);
+        }
+      },
+    });
+
     OBR.contextMenu.create({
       id: `${ID}/shared-hp`, group: MENU_GROUP,
       icons: [{ icon: ASSET("shared-hp.svg"), label: "PF condivisi", filter: { roles: ["GM"], every: [isCharacter()] } }],
