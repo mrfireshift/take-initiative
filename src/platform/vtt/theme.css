@@ -34,4 +34,15 @@ html:root {
   --obrt-neutral-rgb: 173, 171, 191;
   --obrt-neutral-light-rgb: 214, 211, 232;
   --obrt-neutral-pale-rgb: 232, 229, 246;
+
+  /* The titles' font (UT-D4 (a)): the shell's --font-title, today its interface font, Figtree; with the campaign's
+     theme, the family the GM chose (TE-D6). The notices' Vollkorn titles follow it too. */
+  --obrt-font-title: var(--obrt-font-ui);
+  --obrt-font-display: var(--obrt-font-title);
+}
+
+/* Which texts are titles: the panels' and windows' titles and their section headings, the menus' and notices' titles.
+   The running text, numbers, fields and names stay in the interface's font, to read well. */
+:is(h1, h2, .title, .obrt-modal-title, .obrt-text-panel-title, .obrt-text-display, .history-title, .effects-title) {
+  font-family: var(--obrt-font-title);
 }

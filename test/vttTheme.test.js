@@ -121,3 +121,11 @@ test("every panel uses the surface tones; what goes to Owlbear or says something
   assert.deepEqual(found, {});
 });
 
+test("in the VTT the titles and the notices' Vollkorn follow the titles' font; Owlbear keeps its fonts", () => {
+  assert.match(vttTheme, /--obrt-font-title: var\(--obrt-font-ui\);/);
+  assert.match(vttTheme, /--obrt-font-display: var\(--obrt-font-title\);/);
+  assert.match(vttTheme, /:is\(h1, h2, \.title, \.obrt-modal-title[^)]*\) \{\s*font-family: var\(--obrt-font-title\);/);
+  assert.doesNotMatch(typography, /--obrt-font-title/);
+  assert.match(typography, /--obrt-font-display: "Vollkorn"/);
+});
+
