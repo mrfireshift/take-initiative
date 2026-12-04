@@ -98,7 +98,7 @@ Lo stesso significato ha la stessa icona, in tutte e due le versioni e nel gusci
 | Il vassoio dei dadi | `dices` |
 | L'aspetto (colori, tratto) | `palette` |
 
-Del guscio, disegnate a mano: `fog` (Nebbia), `ruler` (Righello), `dot` (lo stato del collegamento, del colore dello stato).
+Del guscio, disegnate a mano: `fog` (Nebbia), `ruler` (Righello), `height-view` (Vista delle altezze: un quadretto della mappa inclinata e una creatura sulla sua asta), `dot` (lo stato del collegamento, del colore dello stato).
 
 Di Take Initiative (IC-3, IC-4), i file di `public/` e da dove vengono: le righe di Lucide sono nelle sue note di terze parti; a mano le sagome ad area (`aoe-*`), `clock`, `distance-3d`, `table-side`, `party-glance`, `card-peek`, `statblock-popout`, `modalita-compatta`, `modalita-estesa`; pieni, sotto i 16 pixel, `spells`, `reaction`, `hidden-token` (IC-D8).
 
