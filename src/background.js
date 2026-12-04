@@ -63,6 +63,7 @@ import { undoHistoryThrough } from "./history.js";
 import { mountVttUndoOffer } from "./historyVttUndo.js";
 import { mountVttCopyRule } from "./vttCopyRule.js";
 import { mountElevationArrows } from "./elevationArrows.js";
+import { mountStatblockInspect } from "./statblockInspect.js";
 import { readLegacyHPMemoryForItem } from "./hpMemory.js";
 import { loadInitiativeCard, migrateInitiativeCardActorIdentities, readInitiativeCardRegistry, realignStaleInitiativeCards, rememberedActorAttitudesForItems, saveSceneCardsToRegistry } from "./initiativeCards.js";
 import { actorSceneSavePlan } from "./actorSceneSaveCore.js";
@@ -780,6 +781,10 @@ OBR.onReady(async () => {
     // FQ-2 of the VTT: the arrows of the elevation on a flying token (on Owlbear nothing mounts).
     void mountElevationArrows().catch((error) => {
       console.warn("[quota] freccette del VTT:", error?.message || error);
+    });
+    // SB-1 of the VTT: a monster's stat block with the middle click on its token (on Owlbear nothing mounts).
+    void mountStatblockInspect().catch((error) => {
+      console.warn("[statblock-popout] clic centrale del VTT:", error?.message || error);
     });
     void mountSpellAuraController();
     void mountClassFeatureAuraController();

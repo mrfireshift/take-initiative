@@ -151,3 +151,17 @@ export function offerItemButtons(offer) {
     return false;
   }
 }
+
+// SB-0 of the VTT (docs/STUDIO_STATBLOCK_CLIC_CENTRALE.md, SB-D1 (a), contract 1.12): the answer to a middle click on a
+// token of the GM's map, ({ id }) => …, or null to take it back. true when the host took it; false outside the host or
+// with a host older than 1.12.
+export function offerItemInspect(offer) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.offerItemInspect !== "function") return false;
+  try {
+    host.offerItemInspect(offer ?? null);
+    return true;
+  } catch {
+    return false;
+  }
+}

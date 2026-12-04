@@ -71,3 +71,10 @@ export function offerCopyRule() {
 export function offerItemButtons() {
   return false;
 }
+
+// SB-0 of the VTT: Owlbear's middle button moves the view and never reaches an extension. A monster's stat block opens
+// from the «Statblock» item of the token's context menu, in both versions: a declared difference (SB-D5 (b) of the VTT's
+// docs/STUDIO_STATBLOCK_CLIC_CENTRALE.md, approved on 05/12/2026). Nobody takes the answer.
+export function offerItemInspect() {
+  return false;
+}
