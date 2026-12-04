@@ -62,6 +62,7 @@ import { mountHistoryOwner } from "./historyOwner.js";
 import { undoHistoryThrough } from "./history.js";
 import { mountVttUndoOffer } from "./historyVttUndo.js";
 import { mountVttCopyRule } from "./vttCopyRule.js";
+import { mountElevationArrows } from "./elevationArrows.js";
 import { readLegacyHPMemoryForItem } from "./hpMemory.js";
 import { loadInitiativeCard, migrateInitiativeCardActorIdentities, readInitiativeCardRegistry, realignStaleInitiativeCards, rememberedActorAttitudesForItems, saveSceneCardsToRegistry } from "./initiativeCards.js";
 import { actorSceneSavePlan } from "./actorSceneSaveCore.js";
@@ -775,6 +776,10 @@ OBR.onReady(async () => {
     // UI-16 of the VTT: what the GM may copy there (on Owlbear nothing mounts).
     void mountVttCopyRule().catch((error) => {
       console.warn("[copia] regola del VTT:", error?.message || error);
+    });
+    // FQ-2 of the VTT: the arrows of the elevation on a flying token (on Owlbear nothing mounts).
+    void mountElevationArrows().catch((error) => {
+      console.warn("[quota] freccette del VTT:", error?.message || error);
     });
     void mountSpellAuraController();
     void mountClassFeatureAuraController();

@@ -22,6 +22,20 @@ test("the host's gestures in the History: moves and tokens added or removed, not
   assert.equal(isHostGestureEntry(null), false);
 });
 
+test("FQ-2: a move that only changed the height is Take Initiative's, one that moved the token stays the host's", () => {
+  const at = { x: 100, y: 200 };
+  const up = { id: "t", beforePosition: at, afterPosition: { ...at }, movement: { cells: 0, beforeElevation: 0, afterElevation: 1.5 } };
+  const across = { id: "u", beforePosition: at, afterPosition: { x: 250, y: 200 }, movement: { cells: 1, beforeElevation: 0, afterElevation: 1.5 } };
+  const flat = { id: "v", beforePosition: at, afterPosition: { x: 250, y: 200 }, movement: { cells: 1 } };
+  assert.equal(isHostGestureEntry(entry("a", "move", 1, { changes: [up] })), false);
+  assert.equal(isHostGestureEntry(entry("a", "move", 1, { changes: [up, { ...up, id: "w" }] })), false);
+  assert.equal(isHostGestureEntry(entry("a", "move", 1, { changes: [across] })), true);
+  assert.equal(isHostGestureEntry(entry("a", "move", 1, { changes: [up, flat] })), true);
+  assert.equal(isHostGestureEntry(entry("a", "move", 1, { changes: [{ ...up, movement: { cells: 0 } }] })), true);
+  assert.deepEqual(vttUndoTarget([entry("a", "effects", 10), entry("b", "move", 20, { label: "Movimento: Drago", changes: [up] })]),
+    { id: "b", at: 20, label: "Movimento: Drago", through: true });
+});
+
 test("the offered entry: the latest that is not a gesture, undone through when it is the last", () => {
   assert.equal(vttUndoTarget([]), null);
   assert.equal(vttUndoTarget(null), null);

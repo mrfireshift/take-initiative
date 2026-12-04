@@ -410,6 +410,15 @@ function conditionSpeedForItem(item, baseSpeedMeters, preferredMode = "walk", sp
   return { ...resolved, mobileDashCostMultiplier: dashed.movementCostMultiplier };
 }
 
+// FQ-2 of the VTT (docs/STUDIO_FRECCETTE_QUOTA.md): whether a token has a flying speed, from its card, its stat block's
+// speeds, its class features, conditions and spells, resolved as for its turn (a blocked flight still counts: it has one).
+export async function tokenHasFlyingSpeed(item) {
+  const profile = await loadInitiativeCard(item, { hydrate: false }).catch(() => null);
+  const baseSpeedMeters = Math.max(0, Number(profile?.speed) || 0);
+  const resolved = conditionSpeedForItem(item, baseSpeedMeters, "walk", profile);
+  return (resolved?.movementModes || []).some((mode) => mode?.id === "fly" && Number(mode?.baseSpeedMeters) > 0);
+}
+
 async function liveDirectionalMovementModifiers(state) {
   const declared = Array.isArray(state?.directionalCostModifiers)
     ? state.directionalCostModifiers

@@ -64,3 +64,10 @@ export function onFloorsChange() {
 export function offerCopyRule() {
   return false;
 }
+
+// FQ-1 of the VTT: Owlbear has no button on a token that the hand can click. The elevation stays in the «Quota» item of
+// the context menu, in both versions: a declared difference (FQ-D1 (a) of the VTT's docs/STUDIO_FRECCETTE_QUOTA.md,
+// approved on 04/12/2026). Nobody takes the buttons.
+export function offerItemButtons() {
+  return false;
+}
