@@ -23,7 +23,7 @@ body {
 
 body {
   color: var(--aura-text);
-  font-size: var(--obrt-type-body, 13px);
+  font-size: var(--obrt-type-body);
   line-height: 1.25;
 }
 
@@ -307,7 +307,7 @@ main {
   border-radius: 5px;
   background: rgba(var(--obrt-accent-rgb), .16);
   color: rgb(var(--obrt-accent-pale-rgb));
-  font-size: 11.5px;
+  font-size: var(--obrt-type-body);
   font-weight: var(--obrt-weight-medium, 500);
 }
 
@@ -318,7 +318,7 @@ main {
   border-radius: 4px;
   background: rgba(245, 158, 11, .2);
   color: #fcd34d;
-  font-size: 10.5px;
+  font-size: var(--obrt-type-secondary);
   font-weight: var(--obrt-weight-semibold, 600);
 }
 
@@ -333,7 +333,7 @@ main {
   background: none;
   border: none;
   color: var(--aura-accent);
-  font-size: 11.5px;
+  font-size: var(--obrt-type-body);
   font-weight: var(--obrt-weight-medium, 500);
   cursor: pointer;
   padding: 1px 4px;
@@ -497,7 +497,7 @@ main {
 .preset-item-name {
   overflow: hidden;
   color: var(--aura-text);
-  font-size: 13px;
+  font-size: var(--obrt-type-body);
   font-weight: var(--obrt-weight-semibold, 600);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -525,7 +525,7 @@ main {
 .preset-rename-input {
   min-height: 30px !important;
   padding: 4px 8px !important;
-  font-size: 13px !important;
+  font-size: var(--obrt-type-body) !important;
 }
 
 /* ==========================================================================
@@ -557,7 +557,7 @@ main {
 
 .targeting-include-source {
   min-height: 20px;
-  font-size: 11.5px;
+  font-size: var(--obrt-type-body);
   color: var(--aura-subtle);
   margin-top: 1px;
 }
@@ -714,7 +714,7 @@ input[type="range"] {
   background: var(--obrt-btn-bg, rgba(255, 255, 255, .055));
   color: var(--aura-text);
   cursor: pointer;
-  font-size: var(--obrt-type-body, 13px);
+  font-size: var(--obrt-type-body);
   font-weight: var(--obrt-weight-semibold, 600);
   transition: background-color var(--obrt-motion-fast, 120ms) ease, border-color var(--obrt-motion-fast, 120ms) ease, transform var(--obrt-motion-fast, 120ms) ease;
 }

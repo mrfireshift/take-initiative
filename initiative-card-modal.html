@@ -108,7 +108,7 @@
     .stat span,.section-title { display:block; margin-bottom:5px; color:rgba(255,255,255,.68); font-size:var(--obrt-type-caption); font-weight:var(--obrt-weight-bold); letter-spacing:.07em; text-transform:uppercase; }
     .stat strong { color:#fff; font-size:18px; font-weight:var(--obrt-weight-bold); font-variant-numeric:tabular-nums; text-shadow:0 0 12px rgba(var(--faction-rgb),.16); }
     .exhaustion-stepper { display:flex; align-items:center; justify-content:center; gap:4px; }
-    .exhaustion-stepper button { width:25px; min-height:25px; padding:0; border-radius:8px; font-size:17px; line-height:1; }
+    .exhaustion-stepper button { width:25px; min-height:25px; padding:0; border-radius:8px; font-size: var(--obrt-type-panel-title); line-height:1; }
     .exhaustion-stepper strong { min-width:18px; }
     .section-title { margin:12px 0 7px; color:var(--accent-bright); }
     .saves { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
@@ -195,7 +195,7 @@
     .spellbook-entry { min-width:0; display:flex; flex-wrap:wrap; align-items:center; gap:4px; }
     .spellbook-entry > .quick-action { flex:1 1 0; }
     .spellbook-toggle { font-size:11px; }
-    .spellbook-ritual-badge { display:inline-block; margin-left:5px; padding:0 4px; border:1px solid rgba(var(--faction-rgb),.55); border-radius:4px; color:var(--accent-bright); font-size:9px; line-height:13px; vertical-align:1px; }
+    .spellbook-ritual-badge { display:inline-block; margin-left:5px; padding:0 4px; border:1px solid rgba(var(--faction-rgb),.55); border-radius:4px; color:var(--accent-bright); font-size: var(--obrt-type-caption); line-height:13px; vertical-align:1px; }
     .spellbook-details { flex:1 0 100%; display:grid; gap:6px; padding:8px 10px; border-radius:8px; border:1px solid rgba(var(--faction-rgb),.20); background:rgba(0,0,0,.20); color:rgba(255,255,255,.78); font-size:var(--obrt-type-secondary); line-height:1.4; }
     .spellbook-details > small { color:rgba(255,255,255,.52); font-size:10px; }
     .spellbook-details dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:2px 10px; margin:0; }
@@ -206,7 +206,7 @@
     .spellbook-details .rest-actions { margin:0; }
     .spellbook-entry .quick-action[data-reference="1"] { border:1px solid rgba(var(--faction-rgb),.32); cursor:default; opacity:.62; }
     .spellbook-entry .quick-action[data-reference="1"]:hover { background:linear-gradient(145deg,rgba(var(--faction-rgb),.13),rgba(var(--obrt-ground-rgb, 7, 12, 19), .34)); }
-    .spellbook-panel { width:28px; min-height:28px; padding:0; align-self:center; border-radius:8px; font-size:13px; line-height:1; }
+    .spellbook-panel { width:28px; min-height:28px; padding:0; align-self:center; border-radius:8px; font-size: var(--obrt-type-card-title); line-height:1; }
     .spellbook-add { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px; margin-top:9px; align-items:center; }
     .spellbook-editor-list { display:grid; gap:5px; margin-top:6px; }
     .spellbook-editor-row { min-width:0; display:grid; grid-template-columns:30px minmax(0,1fr) auto auto auto; gap:6px; align-items:center; padding:5px 6px 5px 8px; border:1px solid rgba(var(--faction-rgb),.20); border-radius:8px; background:rgba(0,0,0,.18); }
@@ -247,7 +247,7 @@
     .class-feature-resource-maximum-editable:focus-visible { outline:1px solid rgba(var(--faction-rgb),.62); outline-offset:2px; border-radius:2px; }
     .class-feature-resource-maximum-input { width:34px; min-height:24px; padding:0; border:0; outline:0; background:transparent; color:#fff; font:inherit; font-size:10px; text-align:center; }
     .class-feature-resource-controls button,.class-feature-end { min-width:26px; min-height:26px; padding:2px 7px; border-radius:7px; }
-    .class-feature-end { width:26px; padding:0; border:1px solid rgba(248,113,113,.52); background:rgba(127,29,29,.28); color:#fecaca; font-size:15px; font-weight:800; line-height:1; }
+    .class-feature-end { width:26px; padding:0; border:1px solid rgba(248,113,113,.52); background:rgba(127,29,29,.28); color:#fecaca; font-size: var(--obrt-type-panel-title); font-weight:800; line-height:1; }
     .class-feature-end:hover:not(:disabled) { border-color:#f87171; background:rgba(185,28,28,.62); }
     .class-feature-card { display:grid; gap:7px; }
     .class-feature-subfeature { margin-left:14px; border-left-width:2px; background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(var(--obrt-ground-rgb, 7, 12, 19), .24)); }
@@ -285,7 +285,7 @@
     .class-feature-wild-magic-outcome { display:grid; gap:6px; padding:7px; border-radius:7px; background:rgba(0,0,0,.20); }
     .class-feature-wild-magic-effect,.class-feature-wild-magic-field { display:grid; gap:2px; }
     .class-feature-wild-magic-effect span,.class-feature-wild-magic-field span { color:rgba(255,255,255,.78); font-size:10px; line-height:1.35; }
-    .class-feature-wild-magic-field strong { color:rgba(255,255,255,.58); font-size:9px; text-transform:uppercase; letter-spacing:.04em; }
+    .class-feature-wild-magic-field strong { color:rgba(255,255,255,.58); font-size: var(--obrt-type-caption); text-transform:uppercase; letter-spacing:.04em; }
     .class-feature-spell-link { justify-self:start; min-height:24px !important; padding:3px 6px !important; color:#ddd6fe; font-size:10px; }
     .class-feature-wild-magic-rule { color:#ddd6fe; line-height:1.35; }
     .class-feature-description { margin:0; color:rgba(255,255,255,.76); font-size:10px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -434,9 +434,9 @@
       box-shadow:0 0 0 1px var(--accent), 0 0 12px var(--accent-soft);
     }
     .purifying-spell-card-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-    .purifying-spell-name { font-weight:var(--obrt-weight-bold); font-size:13px; color:#fff; }
+    .purifying-spell-name { font-weight:var(--obrt-weight-bold); font-size: var(--obrt-type-card-title); color:#fff; }
     .purifying-spell-conc-badge {
-      font-size:9px; padding:1px 6px; border-radius:999px; font-weight:var(--obrt-weight-bold);
+      font-size: var(--obrt-type-caption); padding:1px 6px; border-radius:999px; font-weight:var(--obrt-weight-bold);
       background:rgba(234,179,8,.22); color:#fde047; border:1px solid rgba(234,179,8,.45);
     }
     .purifying-spell-caster { font-size:11px; color:rgba(255,255,255,.65); }

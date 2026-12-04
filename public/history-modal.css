@@ -149,7 +149,7 @@ input {
 }
 
 .history-tab-badge {
-  font-size: var(--obrt-type-micro, 9px);
+  font-size: var(--obrt-type-micro);
   font-weight: var(--obrt-weight-bold, 700);
   padding: 1px 5px;
   border-radius: 999px;
@@ -231,7 +231,7 @@ input {
 
 .history-filter-field span {
   color: var(--obrt-muted);
-  font-size: var(--obrt-type-micro, 9px);
+  font-size: var(--obrt-type-micro);
   font-weight: var(--obrt-weight-semibold, 600);
 }
 
@@ -282,7 +282,7 @@ input {
   min-height: 22px !important;
   height: 22px !important;
   padding: 0 7px !important;
-  font-size: var(--obrt-type-micro, 9px) !important;
+  font-size: var(--obrt-type-micro) !important;
   border-radius: 6px !important;
 }
 
@@ -336,7 +336,7 @@ input {
 .history-status-bar {
   padding: 3px 10px;
   min-height: 18px;
-  font-size: var(--obrt-type-micro, 9px);
+  font-size: var(--obrt-type-micro);
   color: var(--obrt-muted);
   border-top: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .1);
   background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .45);
@@ -397,7 +397,7 @@ input {
 }
 
 .undo-row-status {
-  font-size: var(--obrt-type-micro, 9px);
+  font-size: var(--obrt-type-micro);
   font-weight: var(--obrt-weight-semibold, 600);
   white-space: nowrap;
 }

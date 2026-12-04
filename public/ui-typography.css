@@ -36,7 +36,9 @@
   --obrt-motion-base: 180ms;
   --obrt-motion-move: 380ms;
 
-  /* Typographic Scale */
+  /* Typographic Scale. Lot PU-3 of the VTT's docs/STUDIO_POPUP.md (PU-D5, 04/12): six steps, 10, 11, 12, 14, 16 and
+     20 px, and nothing under 10 (PU-D6). A size written in a page or a stylesheet is one of these steps, or a number,
+     a glyph or a title from 18 px up (test/typeScale.test.js). */
   --obrt-type-display: 20px;
   --obrt-type-panel-title: 16px;
   --obrt-type-card-title: 14px;
@@ -189,6 +191,11 @@ input,
 select,
 textarea {
   font: inherit;
+}
+
+/* PU-3: the browser's «smaller» made 8 px notes out of a 10 px line; a small text is the scale's smallest step. */
+small {
+  font-size: var(--obrt-type-caption);
 }
 
 /* Buttons: secondary is the base look; primary for the panel's main action, danger for what removes or clears,

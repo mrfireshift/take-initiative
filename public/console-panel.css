@@ -161,7 +161,7 @@
 .defense-chips:empty { display: none; }
 .defense-chip { min-height: var(--obrt-hit-min); padding: 0 5px; font-variant-numeric: tabular-nums; }
 /* The ✕ says it can be ignored; ignored, the chip is struck through and a click brings it back. */
-.defense-chip[aria-pressed="true"]::after { content: "✕"; margin-left: 4px; font-size: 9px; opacity: .75; }
+.defense-chip[aria-pressed="true"]::after { content: "✕"; margin-left: 4px; font-size: var(--obrt-type-caption); opacity: .75; }
 .defense-note { align-self: center; padding: 0 6px; color: var(--muted); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); }
 /* Total and Registra stay in view whatever the number of extras: outside the scrolling panel. So do the defenses, beside
    the button, under the total they explain. */
@@ -188,7 +188,7 @@
 .status[data-kind="ok"] { color: #bbf7d0; }
 .status[data-kind="warn"] { color: var(--warn-text); }
 .status[data-kind="error"] { color: #fecaca; }
-.status[data-kind="ok"]::before, .status[data-kind="warn"]::before, .status[data-kind="error"]::before { display: inline-grid; place-items: center; width: 14px; height: 14px; margin-right: 6px; border-radius: 50%; color: #fff; font-size: 9px; font-weight: var(--obrt-weight-heavy); vertical-align: 1px; }
+.status[data-kind="ok"]::before, .status[data-kind="warn"]::before, .status[data-kind="error"]::before { display: inline-grid; place-items: center; width: 14px; height: 14px; margin-right: 6px; border-radius: 50%; color: #fff; font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-heavy); vertical-align: 1px; }
 .status[data-kind="ok"]::before { content: "✓"; background: rgba(21, 128, 61, .6); }
 .status[data-kind="warn"]::before { content: "!"; background: rgba(161, 98, 7, .7); }
 .status[data-kind="error"]::before { content: "✕"; background: rgba(185, 28, 28, .7); }

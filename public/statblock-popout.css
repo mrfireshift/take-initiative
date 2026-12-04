@@ -39,4 +39,4 @@ body[data-minimized="true"] .glass-shell { grid-template-rows: 1fr; border-radiu
 body[data-minimized="true"] :is(.facts, main, h1, .vitals) { display: none !important; }
 body[data-minimized="true"] .pill-text { display: block !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-bold); font-variant-numeric: tabular-nums; cursor: pointer; }
 body[data-minimized="true"] header { min-height: 0; height: 100%; padding: 0 4px 0 14px; border-bottom: 0; }
-body[data-minimized="true"] :is(.icon, .close) { width: 24px; height: 24px; font-size: 15px; }
+body[data-minimized="true"] :is(.icon, .close) { width: 24px; height: 24px; font-size: var(--obrt-type-panel-title); }

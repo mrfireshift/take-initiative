@@ -265,7 +265,7 @@ select:disabled {
 .unified-target-limit-toggle__text {
   margin-left: 4px;
   color: var(--unified-muted-text);
-  font-size: 9px;
+  font-size: var(--obrt-type-caption);
   font-weight: var(--obrt-weight-medium);
   line-height: 1.2;
   white-space: nowrap;
@@ -1049,7 +1049,7 @@ select:disabled {
   border-radius: 6px;
   background: var(--unified-surface-strong);
   color: var(--unified-text);
-  font-size: 13px;
+  font-size: var(--obrt-type-card-title);
   font-weight: var(--obrt-weight-bold);
   line-height: 1;
   cursor: pointer;
