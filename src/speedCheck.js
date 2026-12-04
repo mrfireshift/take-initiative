@@ -412,7 +412,13 @@ function conditionSpeedForItem(item, baseSpeedMeters, preferredMode = "walk", sp
 
 // FQ-2 of the VTT (docs/STUDIO_FRECCETTE_QUOTA.md): whether a token has a flying speed, from its card, its stat block's
 // speeds, its class features, conditions and spells, resolved as for its turn (a blocked flight still counts: it has one).
+// A spell's token that is a creature on the map (Mano arcana) flies when its rule says so, as on its caster's turn.
 export async function tokenHasFlyingSpeed(item) {
+  const board = item?.metadata?.[SPELL_BOARD_TOKEN_META_KEY];
+  if (item?.layer === "PROP" && board?.kind === "spell-board-token") {
+    const rule = getSpellBoardTokenRule(board.spellId);
+    return rule?.flies === true && Number(rule.movementMeters) > 0;
+  }
   const profile = await loadInitiativeCard(item, { hydrate: false }).catch(() => null);
   const baseSpeedMeters = Math.max(0, Number(profile?.speed) || 0);
   const resolved = conditionSpeedForItem(item, baseSpeedMeters, "walk", profile);

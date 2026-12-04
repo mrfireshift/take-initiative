@@ -10,6 +10,36 @@ export const ELEVATION_DOWN_BUTTON = "elevation-down";
 
 const stepText = (step, unit) => `${String(Math.round(step * 100) / 100).replace(".", ",")} ${unit || ""}`.trim();
 
+// The token the arrows are for: the one id of a selection of exactly one, or null.
+export function selectedTokenId(selection) {
+  if (!Array.isArray(selection) || selection.length !== 1) return null;
+  const id = selection[0];
+  return typeof id === "string" && id ? id : null;
+}
+
+// Whether a change of the scene's items concerns the chosen token: its id among the changed ones. An event that does not
+// list them may concern it.
+export function eventConcerns(event, itemId) {
+  if (!itemId) return false;
+  const ids = event?.changedIds;
+  return Array.isArray(ids) ? ids.includes(itemId) : true;
+}
+
+// What its flying speed depends on, on the token: its id, name (a monster's namesake finds its card by name), layer, what
+// it is attached to and all its metadata (the card and conditions, the spells under their own key, a spell token's
+// rule), but for its elevation and climbing. Same key, same answer: a press on an arrow changes the height only, and the
+// arrows follow it at once, without working out the speeds again.
+export function flightKey(item, metaKey) {
+  if (!item) return "";
+  const metadata = { ...(item.metadata ?? {}) };
+  const own = metadata[metaKey];
+  if (own && typeof own === "object") {
+    const { elevation: _elevation, climbing: _climbing, ...rest } = own;
+    metadata[metaKey] = rest;
+  }
+  return JSON.stringify([item.id, item.name ?? "", item.layer ?? "", item.attachedTo ?? "", metadata]);
+}
+
 // The buttons for the selection: none unless one token is chosen, it can carry an elevation, and it flies.
 export function elevationArrowButtons({ itemId, elevation, canFly, step, unit }) {
   if (!itemId || !canFly || !(step > 0)) return [];

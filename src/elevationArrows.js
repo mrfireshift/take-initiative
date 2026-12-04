@@ -1,22 +1,38 @@
 // FQ-2 of the VTT (docs/STUDIO_FRECCETTE_QUOTA.md): the background offers the VTT's host two arrows on the token the GM
 // chose, when it flies (elevationArrowsCore.js); a press changes its elevation by one square of the grid, as the «Quota»
 // popup does (writeElevationForItems: same History, same Ctrl+Z, same movement of the turn). On Owlbear nobody takes the
-// buttons and nothing mounts: the elevation stays in the «Quota» menu.
+// buttons and nothing mounts: the elevation stays in the «Quota» menu. The GM's only: the players' pages (and the
+// table's, a player for Take Initiative) never mount it, and the host draws the buttons on the GM's map only.
+//
+// When they show (the arrows must follow the GM's hand, never another token's work):
+// - the selection changes: the arrows of another token go away at once, then the new token's are worked out;
+// - the chosen token changes (its card, conditions, spells, its height): only its own changes, not the scene's others
+//   (auras, labels, the turn's marker change all the time and would hold the arrows back);
+// - the cards' registry in the room changes (a stat block saved), or another scene is ready.
+// One piece of work at a time: a request meanwhile runs once it is done, so the last one always answers. Whether the
+// token flies is kept while what it depends on is the same (flightKey): a press, which changes the height only, gets
+// the arrows back at once.
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { offerItemButtons } from "#platform";
-import { isElevationToken, readElevation, writeElevationForItems } from "./distance3d.js";
+import { isElevationToken, readElevation, TOKEN_META_KEY, writeElevationForItems } from "./distance3d.js";
 import { tokenHasFlyingSpeed } from "./speedCheck.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
-import { ELEVATION_UP_BUTTON, elevationArrowButtons, isTurnOf, nextElevation } from "./elevationArrowsCore.js";
+import { subscribeSceneEpoch } from "./sceneEpoch.js";
+import { ELEVATION_UP_BUTTON, elevationArrowButtons, eventConcerns, flightKey, isTurnOf, nextElevation, selectedTokenId } from "./elevationArrowsCore.js";
 
 const SPEED_COMMAND_CHANNEL = `${ID}/compact-speed-readout`;
 const INITIATIVE_STATE_KEY = `${ID}/state`;
+const ITEM_CHANGE_DELAY_MS = 40;
 
 let mounted = false;
 let selection = [];
-let generation = 0;
+let offeredItem = null;
+let running = false;
+let again = false;
 let timer = 0;
+// Whether the token flies, for the key it was worked out with.
+let flight = { key: "", canFly: false };
 
 async function gridStep() {
   const scale = await OBR.scene.grid.getScale().catch(() => null);
@@ -40,26 +56,58 @@ async function press({ id, item }) {
   await writeElevationForItems([item], after, null);
 }
 
-function offer(buttons) {
+function offer(itemId, buttons) {
+  offeredItem = buttons.length ? itemId : null;
   offerItemButtons(buttons.length ? { buttons, press: (button) => press(button).catch((error) => {
     console.warn("[quota] freccette:", error?.message || error);
   }) } : null);
 }
 
-async function refresh() {
-  const mine = ++generation;
-  const ids = selection;
-  if (ids.length !== 1) { offer([]); return; }
-  const [items, grid] = await Promise.all([OBR.scene.items.getItems(ids).catch(() => []), gridStep()]);
-  const item = items[0];
-  const canFly = item && isElevationToken(item) ? await tokenHasFlyingSpeed(item).catch(() => false) : false;
-  if (mine !== generation) return;
-  offer(elevationArrowButtons({ itemId: item?.id, elevation: item ? readElevation(item) : 0, canFly, ...grid }));
+function withdraw() {
+  if (offeredItem !== null) offer(null, []);
 }
 
-function refreshSoon() {
+// The arrows for a token now: none when it is not on the scene, cannot carry a height or does not fly.
+async function buttonsFor(id) {
+  const [items, grid] = await Promise.all([OBR.scene.items.getItems([id]).catch(() => []), gridStep()]);
+  const item = items.find((candidate) => candidate?.id === id);
+  if (!item || !isElevationToken(item)) return [];
+  const key = flightKey(item, TOKEN_META_KEY);
+  if (flight.key !== key) {
+    const canFly = await tokenHasFlyingSpeed(item).catch(() => false);
+    flight = { key, canFly };
+  }
+  return elevationArrowButtons({ itemId: id, elevation: readElevation(item), canFly: flight.canFly, ...grid });
+}
+
+async function refresh() {
+  if (running) { again = true; return; }
+  running = true;
+  try {
+    do {
+      again = false;
+      const id = selectedTokenId(selection);
+      if (!id) { withdraw(); continue; }
+      let buttons = null;
+      try { buttons = await buttonsFor(id); } catch (error) { console.warn("[quota] freccette:", error?.message || error); }
+      // The GM chose something else meanwhile: the next round answers for it.
+      if (selectedTokenId(selection) !== id) { again = true; continue; }
+      if (buttons) offer(id, buttons);
+      else if (offeredItem !== id) withdraw();
+    } while (again);
+  } finally {
+    running = false;
+  }
+}
+
+function refreshSoon(delay = 0) {
   clearTimeout(timer);
-  timer = setTimeout(() => { timer = 0; void refresh().catch(() => {}); }, 60);
+  timer = setTimeout(() => { timer = 0; void refresh(); }, delay);
+}
+
+// The cards changed elsewhere: the flying speed is worked out again.
+function forgetFlight() {
+  flight = { key: "", canFly: false };
 }
 
 export async function mountElevationArrows() {
@@ -71,17 +119,31 @@ export async function mountElevationArrows() {
   mounted = true;
   selection = (await OBR.player.getSelection().catch(() => [])) || [];
   const stopPlayer = OBR.player.onChange((player) => {
-    const next = Array.isArray(player?.selection) ? player.selection : [];
+    const next = Array.isArray(player?.selection) ? [...player.selection] : [];
     if (next.length === selection.length && next.every((id, index) => id === selection[index])) return;
     selection = next;
+    // Another token's arrows never stay on the map while the new one's are worked out.
+    if (offeredItem !== null && offeredItem !== selectedTokenId(selection)) withdraw();
     refreshSoon();
   });
-  // The token's elevation, conditions and spells change with its item.
-  const stopItems = subscribeSceneItemChanges(() => { if (selection.length === 1) refreshSoon(); });
+  const stopItems = subscribeSceneItemChanges((event) => {
+    if (eventConcerns(event, selectedTokenId(selection))) refreshSoon(ITEM_CHANGE_DELAY_MS);
+  });
+  const stopRoom = OBR.room.onMetadataChange(() => {
+    if (!selectedTokenId(selection)) return;
+    forgetFlight();
+    refreshSoon(ITEM_CHANGE_DELAY_MS);
+  });
+  const stopScene = subscribeSceneEpoch(({ phase }) => {
+    forgetFlight();
+    if (phase === "unload") withdraw();
+    else if (phase === "ready") refreshSoon();
+  });
   globalThis.addEventListener?.("pagehide", () => {
     offerItemButtons(null);
-    stopPlayer?.();
-    stopItems?.();
+    for (const stop of [stopPlayer, stopItems, stopRoom, stopScene]) {
+      try { stop?.(); } catch {}
+    }
     mounted = false;
   });
   refreshSoon();

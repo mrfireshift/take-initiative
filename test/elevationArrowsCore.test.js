@@ -1,7 +1,36 @@
 // FQ-2 of the VTT (docs/STUDIO_FRECCETTE_QUOTA.md): the arrows of the elevation on a flying token.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ELEVATION_DOWN_BUTTON, ELEVATION_UP_BUTTON, elevationArrowButtons, isTurnOf, nextElevation } from "../src/elevationArrowsCore.js";
+import { ELEVATION_DOWN_BUTTON, ELEVATION_UP_BUTTON, elevationArrowButtons, eventConcerns, flightKey, isTurnOf, nextElevation, selectedTokenId } from "../src/elevationArrowsCore.js";
+
+test("FQ-2: the token the arrows are for, chosen alone", () => {
+  assert.equal(selectedTokenId(["drago"]), "drago");
+  assert.equal(selectedTokenId(["drago", "orco"]), null);
+  assert.equal(selectedTokenId([]), null);
+  assert.equal(selectedTokenId(undefined), null);
+  assert.equal(selectedTokenId([""]), null);
+});
+
+test("FQ-2: only the changes of the chosen token start the work again", () => {
+  assert.equal(eventConcerns({ changedIds: ["aura", "drago"] }, "drago"), true);
+  assert.equal(eventConcerns({ changedIds: ["aura", "etichetta"] }, "drago"), false);
+  assert.equal(eventConcerns({ changedIds: [] }, "drago"), false);
+  assert.equal(eventConcerns({}, "drago"), true, "an event that does not say which may concern it");
+  assert.equal(eventConcerns({ changedIds: ["drago"] }, null), false);
+});
+
+test("FQ-2: the height alone keeps the flying speed's key; the card, the name or the layer change it", () => {
+  const META = "ti/meta";
+  const drago = { id: "drago", name: "Drago", layer: "CHARACTER", metadata: { [META]: { elevation: 0, initiativeCard: { speed: 12 } } } };
+  const key = flightKey(drago, META);
+  assert.equal(flightKey({ ...drago, metadata: { [META]: { elevation: 4.5, climbing: true, initiativeCard: { speed: 12 } } } }, META), key);
+  assert.notEqual(flightKey({ ...drago, metadata: { [META]: { elevation: 0, initiativeCard: { speed: 12, monster: { speeds: { fly: 24 } } } } } }, META), key);
+  assert.notEqual(flightKey({ ...drago, name: "Drago rosso" }, META), key);
+  assert.notEqual(flightKey({ ...drago, layer: "PROP" }, META), key);
+  // The spells sit under their own key (Fly given to the token).
+  assert.notEqual(flightKey({ ...drago, metadata: { ...drago.metadata, "ti/spells": [{ id: "fly" }] } }, META), key);
+  assert.equal(flightKey(null, META), "");
+});
 
 test("FQ-2: two arrows on a token that flies, down off on the ground; none for a token that does not", () => {
   assert.deepEqual(elevationArrowButtons({ itemId: "drago", elevation: 0, canFly: true, step: 1.5, unit: "m" }), [
