@@ -39,6 +39,15 @@ html:root {
      theme, the family the GM chose (TE-D6). The notices' Vollkorn titles follow it too. */
   --obrt-font-title: var(--obrt-font-ui);
   --obrt-font-display: var(--obrt-font-title);
+
+  /* Two purples of Owlbear's look that say nothing, defined here alone (on Owlbear every use carries its purple as the
+     fallback): the tint of a group of the tracker's buttons and of the lair's checkbox, which follows the accent; the
+     Options' «Questo browser», which turns neutral, apart from «Stanza» in the accent. */
+  --obrt-tint-rgb: var(--obrt-accent-light-rgb);
+  --obrt-tint-deep-rgb: var(--obrt-accent-deep-rgb);
+  --obrt-local-rgb: var(--obrt-neutral-rgb);
+  --obrt-local-deep-rgb: var(--obrt-neutral-rgb);
+  --obrt-local-text-rgb: var(--obrt-neutral-pale-rgb);
 }
 
 /* Which texts are titles: the panels' and windows' titles and their section headings, the menus' and notices' titles.

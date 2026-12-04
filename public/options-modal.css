@@ -24,7 +24,7 @@ button, select, input { font: inherit; }
 .section-heading { margin-bottom: 5px; }
 .section-heading h2 { margin: 0; font-size: var(--obrt-type-card-title); font-weight: var(--obrt-weight-bold); line-height: 1.2; }
 .scope-badge { display: inline-flex; align-items: center; min-height: 21px; padding: 0 7px; border: 1px solid rgba(var(--obrt-accent-light-rgb), .32); border-radius: 999px; background: rgba(var(--obrt-accent-deep-rgb), .18); color: rgb(var(--obrt-accent-text-rgb)); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-bold); line-height: 1.25; white-space: nowrap; }
-.scope-badge.local { border-color: rgba(167,139,250,.34); background: rgba(91,33,182,.17); color: #ddd6fe; }
+.scope-badge.local { border-color: rgba(var(--obrt-local-rgb, 167, 139, 250), .34); background: rgba(var(--obrt-local-deep-rgb, 91, 33, 182), .17); color: rgb(var(--obrt-local-text-rgb, 221, 214, 254)); }
 .scope-badge.preview { border-color: rgba(52,211,153,.3); background: rgba(6,95,70,.18); color: #a7f3d0; }
 .option-grid { display: grid; gap: 7px; }
 .option-grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }

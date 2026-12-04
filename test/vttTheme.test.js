@@ -129,3 +129,13 @@ test("in the VTT the titles and the notices' Vollkorn follow the titles' font; O
   assert.match(typography, /--obrt-font-display: "Vollkorn"/);
 });
 
+
+test("the purples that say nothing follow the VTT's theme: the tracker's group follows the accent, «Questo browser» turns neutral", async () => {
+  assert.match(vttTheme, /--obrt-tint-rgb: var\(--obrt-accent-light-rgb\);/);
+  assert.match(vttTheme, /--obrt-local-rgb: var\(--obrt-neutral-rgb\);/);
+  assert.doesNotMatch(typography, /--obrt-(tint|local)/);
+  const options = await readFile(new URL("../public/options-modal.css", import.meta.url), "utf8");
+  assert.match(options, /\.scope-badge\.local \{ border-color: rgba\(var\(--obrt-local-rgb, 167, 139, 250\), \.34\);/);
+  const tracker = await readFile(new URL("../src/initiativeList.js", import.meta.url), "utf8");
+  assert.equal(tracker.match(/var\(--obrt-tint(-deep)?-rgb, /g)?.length, 3);
+});

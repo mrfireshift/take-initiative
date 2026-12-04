@@ -1741,9 +1741,9 @@ Object.assign(roundHistorySlot.style, {
   gap: "3px",
   padding: "2px",
   marginLeft: "1px",
-  border: "1px solid rgba(167,139,250,.28)",
+  border: "1px solid rgba(var(--obrt-tint-rgb, 167, 139, 250), .28)",
   borderRadius: "10px",
-  background: "rgba(91,33,182,.10)",
+  background: "rgba(var(--obrt-tint-deep-rgb, 91, 33, 182), .10)",
   boxShadow: "inset 0 1px 0 rgba(255,255,255,.04)",
 });
 
@@ -3410,7 +3410,7 @@ Object.assign(lairChk.style, {
   margin: "0",
   opacity: "1",
   pointerEvents: "auto",
-  accentColor: "#a78bfa",
+  accentColor: "rgb(var(--obrt-tint-rgb, 167, 139, 250))",
 });
 
 const lairLbl = document.createElement("span");
