@@ -8,6 +8,7 @@ import {
 } from "./constants.js";
 import { syncHPBarNow, syncHPTextBatchNow } from "./hpbar-items.js";
 import { syncHPBatchToMemory } from "./hpMemory.js";
+import { fitPopoverToContent } from "./popoverFit.js";
 import { getHistoryEntries, undoHistoryThrough } from "./history.js";
 import {
   HISTORY_UNDO_OUTCOME,
@@ -47,6 +48,7 @@ perfBootPage(OBR);
 const META_KEY = `${ID}/meta`;
 const STATE_KEY = `${ID}/state`;
 const MODAL_ID = `${ID}/quick-hp-modal`;
+fitPopoverToContent({ id: MODAL_ID, selector: "#targetList" });
 const TOGGLE_CHANNEL = `${ID}/tracker-popover-toggle`;
 const SAVE_OUTCOMES = Object.freeze({
   PASSED: "passed",
@@ -524,6 +526,7 @@ function renderTargets() {
     const preview = document.createElement("div");
     preview.className = "hp-preview";
     if (!trackedHP) {
+      preview.classList.add("untracked");
       preview.textContent = mode === QUICK_HP_MODES.SAVE
         ? "PF non tracciati · solo condizioni"
         : "PF non tracciati";

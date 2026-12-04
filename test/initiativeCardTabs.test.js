@@ -73,7 +73,8 @@ test("il cambio tab sincronizza vista, editor e altezza del popover", () => {
 
 test("la Scheda personaggio apre più alta senza ampliare gli altri popover", () => {
   assert.match(trackerSource, /url: `\/initiative-card-modal\.html\?source=\$\{encodeURIComponent\(sourceId\)\}\$\{quickActionId \? `[\s\S]*?` : ""\}`,[\s\S]*?height: 560/);
-  assert.match(trackerSource, /data\.id === `\$\{ID\}\/initiative-card-modal` \? 760 : 560/);
+  // The limits per popover (760 for the sheet, 560 for the others) are in popoverFitCore.js, with their own test.
+  assert.match(trackerSource, /clampPopoverHeight\(data\.height, trackerPopoverLimits\(data\.id\)\)/);
 });
 
 test("l'editor salva build multiclasse e capacità abilitate", () => {

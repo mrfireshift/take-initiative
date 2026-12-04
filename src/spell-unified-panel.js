@@ -51,6 +51,7 @@ import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
 import { planSpeciesSpellCost, speciesSpellCast } from "./speciesInnateSpellCore.js";
 import { featSpellcastingAbility } from "./featCatalog.js";
 import { abilitySaveDC } from "./abilityModifiersCore.js";
+import { fitPopoverToContent } from "./popoverFit.js";
 import { planSpellReactionSpend } from "./spellReactionCore.js";
 import { readiedHoldName } from "./reactionTrackerCore.js";
 import { isCounterspell } from "./counterspellCore.js";
@@ -105,6 +106,7 @@ import {
 import { setIconContent } from "./iconGlyph.js";
 
 const MODAL_ID = `${ID}/spells-modal`;
+fitPopoverToContent({ id: MODAL_ID, selector: "#spell-unified-panel-root" });
 const TOGGLE_CHANNEL = `${ID}/tracker-popover-toggle`;
 const PREPARED_AREA_RESOLUTION_SPELL_IDS = new Set(SPELL_UNIFIED_PREPARED_AREA_SPELL_IDS);
 

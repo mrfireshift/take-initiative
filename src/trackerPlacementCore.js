@@ -55,6 +55,33 @@ export function toggleTrackerSide(placement) {
   return { ...defaultTrackerPlacement(current.side === "right" ? "left" : "right"), top: current.top };
 }
 
+// The host's tool column on the screen's right edge, Owlbear's and the VTT's, with a little air.
+export const SIDE_PANEL_RIGHT_RESERVE = 72;
+
+// A side panel's width (lot PU-1 of the VTT's docs/STUDIO_POPUP.md): as wide as asked, but its right edge stops short
+// of the tool column (the Options at 1280 slipped 14 px under it), down to `minWidth`.
+export function sidePanelWidth({ left = 0, width = 560, minWidth = 320, viewportWidth = 1200 } = {}) {
+  return Math.round(Math.max(minWidth, Math.min(width, viewportWidth - SIDE_PANEL_RIGHT_RESERVE - left)));
+}
+
+// Where the compact tracker's "…" menu opens (lot PU-1 of the VTT's docs/STUDIO_POPUP.md): above the bar, from the
+// button's left edge, so it never covers the cards (it opened beside the button and hid the turn's card); under the
+// bar when there is no room above; leftwards from the button's right edge when there is no room on the right.
+export function compactMenuPlacement({ button, bar, menu, viewportWidth = 1200, gap = 8, margin = 12 }) {
+  const above = bar.top - gap - menu.height >= margin;
+  const rightwards = button.left + menu.width <= viewportWidth - margin;
+  const horizontal = rightwards ? "LEFT" : "RIGHT";
+  const vertical = above ? "BOTTOM" : "TOP";
+  return {
+    anchorPosition: {
+      left: Math.round(rightwards ? button.left : button.right),
+      top: Math.round(above ? bar.top - gap : bar.bottom + gap),
+    },
+    anchorOrigin: { horizontal, vertical },
+    transformOrigin: { horizontal, vertical },
+  };
+}
+
 // Side panels (spells, references, effects) open next to the tracker: to its right when it docks left (the
 // historical position), to its left when it docks right.
 export function trackerSidePanelAnchor(placement, { trackerWidth = 340, viewportWidth = 1200, panelWidth = 560 } = {}) {

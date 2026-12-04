@@ -105,7 +105,7 @@ import {
 import {
   getZeroHPConditionHistoryIds,
 } from "./hpConditionAutomation.js";
-import { contextMenuHorizontalOrigin } from "./trackerPlacementCore.js";
+import { compactMenuPlacement, contextMenuHorizontalOrigin, sidePanelWidth } from "./trackerPlacementCore.js";
 import {
   TRACKER_LAYOUT_CHANNEL,
   TRACKER_LAYOUT_CLASSIC,
@@ -356,6 +356,7 @@ import { buildTieReorderHandle, realTieInitiatives, showsTieReorderHandle } from
 import { canOpenInitiativeCardSheet } from "./initiativeCardSheetAccessCore.js";
 import { installHPBarSlide } from "./hpBarSlide.js";
 import { smoothScrollBehavior } from "./motionPreference.js";
+import { clampPopoverHeight, trackerPopoverLimits } from "./popoverFitCore.js";
 
   // Configurazione condizioni per tag card
 export const CONDITIONS = [
@@ -3708,25 +3709,12 @@ async function __getCompactAdminMenuPlacement() {
   const trackerAnchor = await getCompactTrackerPopoverAnchor();
   const trackerOrigin = __compactTrackerFrameOrigin(trackerAnchor);
   const buttonRect = compactMoreButton.getBoundingClientRect();
-  const buttonLeft = trackerOrigin.left + buttonRect.left;
-  const buttonRight = trackerOrigin.left + buttonRect.right;
-  const buttonBottom = trackerOrigin.top + buttonRect.bottom;
-  const openRight = buttonRight + 8 + COMPACT_ADMIN_MENU_WIDTH <= viewportWidth - 12;
-
-  return {
-    anchorPosition: {
-      left: Math.round(openRight ? buttonRight + 8 : buttonLeft - 8),
-      top: Math.round(buttonBottom),
-    },
-    anchorOrigin: {
-      horizontal: openRight ? "LEFT" : "RIGHT",
-      vertical: "BOTTOM",
-    },
-    transformOrigin: {
-      horizontal: openRight ? "LEFT" : "RIGHT",
-      vertical: "BOTTOM",
-    },
-  };
+  return compactMenuPlacement({
+    button: { left: trackerOrigin.left + buttonRect.left, right: trackerOrigin.left + buttonRect.right },
+    bar: { top: trackerOrigin.top, bottom: trackerOrigin.top + (Number(window.innerHeight) || buttonRect.bottom) },
+    menu: { width: COMPACT_ADMIN_MENU_WIDTH, height: COMPACT_ADMIN_MENU_HEIGHT },
+    viewportWidth,
+  });
 }
 
 function __openCompactAdminMenu() {
@@ -8302,7 +8290,7 @@ function mkLegendaryResistancePips(resistances, onSet) {
   return mkLegendaryResourcePips(resistances, onSet, "enemy", "resistance");
 }
 
-async function getTrackerPopoverAnchor() {
+async function getTrackerPopoverAnchor(panelWidth = 560) {
   let trackerWidth = 340;
   try {
     trackerWidth = Math.max(240, Number(await OBR.action.getWidth()) || trackerWidth);
@@ -8314,7 +8302,7 @@ async function getTrackerPopoverAnchor() {
   );
   trackerWidth = Math.max(trackerWidth, viewportWidth);
   // The extended tracker may dock right: the panel opens on its free side.
-  if (!isCompactTrackerLayout()) return getTrackerSidePanelAnchor({ trackerWidth });
+  if (!isCompactTrackerLayout()) return getTrackerSidePanelAnchor({ trackerWidth, panelWidth });
   return { left: Math.ceil(trackerWidth) + 14, top: 52 };
 }
 
@@ -8382,16 +8370,23 @@ async function openGlobalQuickHPPopup(options = {}) {
   await openQuickHPPopup(options);
 }
 
+const OPTIONS_POPUP_WIDTH = 720;
+
 async function openOptionsPopup() {
   const popupId = OPTIONS_POPUP_ID;
   if (!await beginTrackerPopoverToggle(popupId)) return;
-  const anchorPosition = await getTrackerPopoverAnchor();
-  const viewportHeight = await OBR.viewport.getHeight().catch(() => 900);
+  const anchorPosition = await getTrackerPopoverAnchor(OPTIONS_POPUP_WIDTH);
+  const [viewportHeight, viewportWidth] = await Promise.all([
+    OBR.viewport.getHeight().catch(() => 900),
+    OBR.viewport.getWidth().catch(() => 0),
+  ]);
   try {
     await openTrackedPopover({
       id: popupId,
       url: "/options-modal.html",
-      width: 720,
+      width: Number(viewportWidth) > 0
+        ? sidePanelWidth({ left: anchorPosition.left, width: OPTIONS_POPUP_WIDTH, minWidth: 560, viewportWidth: Number(viewportWidth) })
+        : OPTIONS_POPUP_WIDTH,
       height: Math.max(360, Math.min(800, Math.floor(Number(viewportHeight) - 92))),
       anchorReference: "POSITION",
       anchorPosition,
@@ -8448,8 +8443,7 @@ function mountTrackerPopoverToggleListener() {
       setOpenTrackerPopoverId();
     }
     if (data?.type === "resize" && data.id === __openTrackerPopoverId) {
-      const maxHeight = data.id === `${ID}/initiative-card-modal` ? 760 : 560;
-      const height = Math.max(320, Math.min(maxHeight, Math.round(Number(data.height) || 0)));
+      const height = clampPopoverHeight(data.height, trackerPopoverLimits(data.id));
       void OBR.popover.setHeight(data.id, height).catch(() => {});
     }
   });

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { contextMenuHorizontalOrigin, defaultTrackerPlacement, moveTrackerPlacement, normalizeTrackerPlacement, toggleTrackerSide, trackerPlacementFrame,
+import { compactMenuPlacement, contextMenuHorizontalOrigin, defaultTrackerPlacement, moveTrackerPlacement, normalizeTrackerPlacement, sidePanelWidth, toggleTrackerSide, trackerPlacementFrame,
   trackerSidePanelAnchor } from "../src/trackerPlacementCore.js";
 
 const screen = { width: 340, viewportWidth: 2000, viewportHeight: 1000 };
@@ -46,6 +46,25 @@ test("side panels open on the free side of the extended tracker", () => {
   assert.deepEqual(trackerSidePanelAnchor(defaultTrackerPlacement("right"), { trackerWidth: 340, viewportWidth: 2000, panelWidth: 560 }),
     { left: 2000 - 96 - 340 - 14 - 560, top: 52 });
   assert.equal(trackerSidePanelAnchor(defaultTrackerPlacement("right"), { trackerWidth: 340, viewportWidth: 800, panelWidth: 560 }).left, 12);
+});
+
+test("a side panel stops short of the tool column on the right, down to its minimum", () => {
+  assert.equal(sidePanelWidth({ left: 514, width: 720, minWidth: 560, viewportWidth: 1600 }), 720);
+  assert.equal(sidePanelWidth({ left: 514, width: 720, minWidth: 560, viewportWidth: 1280 }), 1280 - 72 - 514);
+  assert.equal(sidePanelWidth({ left: 700, width: 720, minWidth: 560, viewportWidth: 1280 }), 560);
+});
+
+test("the compact menu opens above the bar, clear of its cards; under it at the top; leftwards at the right edge", () => {
+  const menu = { width: 216, height: 324 };
+  assert.deepEqual(compactMenuPlacement({ button: { left: 566, right: 602 }, bar: { top: 730, bottom: 878 }, menu, viewportWidth: 1600 }), {
+    anchorPosition: { left: 566, top: 722 },
+    anchorOrigin: { horizontal: "LEFT", vertical: "BOTTOM" },
+    transformOrigin: { horizontal: "LEFT", vertical: "BOTTOM" },
+  });
+  const top = compactMenuPlacement({ button: { left: 566, right: 602 }, bar: { top: 20, bottom: 168 }, menu, viewportWidth: 1600 });
+  assert.deepEqual([top.anchorPosition, top.transformOrigin.vertical], [{ left: 566, top: 176 }, "TOP"]);
+  const right = compactMenuPlacement({ button: { left: 1500, right: 1536 }, bar: { top: 730, bottom: 878 }, menu, viewportWidth: 1600 });
+  assert.deepEqual([right.anchorPosition.left, right.transformOrigin.horizontal], [1536, "RIGHT"]);
 });
 
 test("wiring: the handle shows in both layouts, a click switches side, the drag routes by layout", async () => {

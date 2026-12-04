@@ -24,6 +24,9 @@ import { executeConditionApplication } from "./conditionApplicationExecutor.js";
 import { createBuffComposer } from "./buffComposer.js";
 import { applyBuffSpell } from "./buffSpellApplication.js";
 import { setIconContent } from "./iconGlyph.js";
+import { fitPopoverToContent } from "./popoverFit.js";
+
+fitPopoverToContent({ id: `${ID}/effects-modal`, selector: ".effects-scroll" });
 
 const META_KEY = `${ID}/meta`;
 const STATE_KEY = `${ID}/state`;

@@ -75,6 +75,8 @@
     .faction { width: 8px; height: 8px; flex: 0 0 auto; border-radius: var(--obrt-radius-pill); box-shadow: 0 0 7px currentColor; }
     .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--obrt-type-body); font-weight: var(--obrt-weight-semibold); }
     .hp-preview { min-width: 104px; text-align: right; font-size: var(--obrt-type-body); font-weight: var(--obrt-weight-medium); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    /* PU-1 of the VTT's docs/STUDIO_POPUP.md: the long notes wrap on two lines instead of cutting the name short. */
+    .hp-preview.untracked { max-width: 150px; white-space: normal; line-height: 1.15; }
     .before { color: var(--muted); }
     .delta.damage { color: #fca5a5; }
     .delta.heal { color: #86efac; }
@@ -101,7 +103,7 @@
     .bulk-panel > .reaction-notes { display: grid; gap: 2px; padding: var(--obrt-space-sm) var(--obrt-space-md); border-top: 1px solid rgba(148, 163, 184, .14); color: #fde68a; font-size: var(--obrt-type-secondary); }
     .bulk-panel > .reaction-notes:empty { display: none; }
     .footer { flex: 0 0 auto; min-height: 42px; padding-top: 9px; border-top: 1px solid var(--obrt-footer-border, rgba(148, 163, 184, .20)); }
-    .summary { min-width: 0; flex: 1 1 auto; color: var(--muted); font-size: var(--obrt-type-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .summary { min-width: 0; flex: 1 1 auto; color: var(--muted); font-size: var(--obrt-type-secondary); line-height: 1.2; }
     .footer-actions { flex: 0 0 auto; }
     .apply { min-width: 150px; min-height: var(--obrt-btn-height-lg); padding: 7px 14px; border: 1px solid var(--obrt-btn-primary-border); border-radius: var(--obrt-btn-radius); background: var(--obrt-btn-primary-bg); color: #fff; font-size: var(--obrt-type-body); font-weight: var(--obrt-weight-bold); cursor: pointer; transition: background-color var(--obrt-motion-fast, 120ms) ease; }
     .apply.damage { background: #dc2626; }
