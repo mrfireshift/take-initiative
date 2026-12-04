@@ -3,26 +3,26 @@
    build alone links this file into every page, after the others (vite.config.js, `--mode vtt`); on Owlbear nothing
    changes. html:root wins over ui-typography.css's :root whatever the order. The colours that say something
    (factions, damage, cure, temporary HP, concentration, the movement bar) never follow it. Today the values are the
-   shell's fixed ones (UT-D1 (a)); with the campaign's theme (TE-4 of the VTT's docs/STUDIO_TEMA.md) they come from it,
-   live, by the same rules. */
+   shell's (UT-D1 (a)), derived by themeTokensCore.js from the host's theme with nothing chosen; with the campaign's
+   theme, themeLive.js writes the same variables on the page's root, live (UT-5, TE-4 of the VTT's docs/STUDIO_TEMA.md). */
 html:root {
   /* The accent (PU-D2 (a)). Filled with white text (primary buttons, the switch's knob track, the active tab): deep
      enough to read. */
-  --obrt-accent-rgb: 124, 88, 224;
-  --obrt-accent-strong-rgb: 108, 72, 204;
-  --obrt-accent-deep-rgb: 84, 56, 166;
-  --obrt-accent-mid-rgb: 150, 112, 240;
+  --obrt-accent-rgb: 124, 92, 214;
+  --obrt-accent-strong-rgb: 109, 81, 188;
+  --obrt-accent-deep-rgb: 87, 64, 150;
+  --obrt-accent-mid-rgb: 156, 123, 235;
   /* Borders, rings and accent text: the shell's own purple and two lighter steps. */
   --obrt-accent-light-rgb: 187, 153, 255;
   --obrt-accent-pale-rgb: 207, 184, 255;
-  --obrt-accent-text-rgb: 224, 211, 255;
+  --obrt-accent-text-rgb: 224, 209, 255;
 
   /* The surfaces (UT-D2 (a)). Defined here alone: on Owlbear every use carries its own slate as the fallback,
      rgba(var(--obrt-surface-rgb, 15, 23, 42), .72), so Owlbear keeps its exact colours. Darkest to lightest:
      - ground: under everything, the darkest backdrops (on Owlbear 2,6,23 … 10,14,24); the shell's --app-bg, darker;
      - surface: panels, rows, fields, menus (15,23,42); the shell's --field;
      - raised, raised-strong, raised-max: what stands on them, hover and pressed (30,41,59; 51,65,85; 71,85,105); the
-       shell's --paper, --paper-2 and one step more;
+       shell's --paper, --paper-2 and a step towards the text, as long as the accent still reads on it;
      - neutral, neutral-light, neutral-pale: lines, quiet fills and secondary text (148,163,184; 203,213,225;
        226,232,240); the shell's text over its paper at 66 %, 85 % and 93 %.
      White text and white or black veils stay as they are (UT-D3 (a)): they read on any dark surface. */
@@ -30,10 +30,10 @@ html:root {
   --obrt-surface-rgb: 24, 27, 41;
   --obrt-raised-rgb: 34, 38, 57;
   --obrt-raised-strong-rgb: 43, 48, 73;
-  --obrt-raised-max-rgb: 60, 66, 98;
-  --obrt-neutral-rgb: 173, 171, 191;
-  --obrt-neutral-light-rgb: 214, 211, 232;
-  --obrt-neutral-pale-rgb: 232, 229, 246;
+  --obrt-raised-max-rgb: 55, 60, 84;
+  --obrt-neutral-rgb: 173, 172, 188;
+  --obrt-neutral-light-rgb: 213, 211, 225;
+  --obrt-neutral-pale-rgb: 229, 227, 241;
 
   /* The titles' font (UT-D4 (a)): the shell's --font-title, today its interface font, Figtree; with the campaign's
      theme, the family the GM chose (TE-D6). The notices' Vollkorn titles follow it too. */
@@ -45,4 +45,13 @@ html:root {
    The running text, numbers, fields and names stay in the interface's font, to read well. */
 :is(h1, h2, .title, .obrt-modal-title, .obrt-text-panel-title, .obrt-text-display, .history-title, .effects-title) {
   font-family: var(--obrt-font-title);
+}
+
+/* The panels' texture (TE-D7 (a), UT-5): the campaign's image under the paper's veil, over the glass, in the panels
+   that draw their own glass. Only with a theme that has one: themeLive.js sets --obrt-panel-texture. */
+[data-glass-popover="1"]:not([data-tracker-layout="compact"]) {
+  background-image: var(--obrt-panel-texture, none) !important;
+  background-size: var(--obrt-panel-texture-size, auto) !important;
+  background-repeat: var(--obrt-panel-texture-repeat, repeat) !important;
+  background-position: center !important;
 }

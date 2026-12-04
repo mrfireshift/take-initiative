@@ -24,7 +24,12 @@ const vttBuild = () => ({
       name: "take-initiative-vtt-theme",
       transformIndexHtml: {
         order: "pre",
-        handler: (html) => html.replace("</head>", '    <link rel="stylesheet" href="/src/platform/vtt/theme.css" />\n  </head>'),
+        // UT-5: and the module that follows the campaign's theme, live (src/platform/vtt/themeLive.js).
+        handler: (html) => html.replace(
+          "</head>",
+          '    <link rel="stylesheet" href="/src/platform/vtt/theme.css" />\n'
+            + '    <script type="module" src="/src/platform/vtt/themeLive.js"></script>\n  </head>',
+        ),
       },
     },
   ],
