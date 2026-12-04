@@ -90,7 +90,7 @@ export function setToolbarToggleVisual(wrap, active, { compact } = {}) {
   wrap.style.background = active
     ? "linear-gradient(180deg, rgba(var(--obrt-accent-rgb), .88), rgba(var(--obrt-accent-deep-rgb), .72))"
     : "linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025))";
-  wrap.style.borderColor = active ? "rgba(var(--obrt-accent-pale-rgb), .8)" : "rgba(148,163,184,.24)";
+  wrap.style.borderColor = active ? "rgba(var(--obrt-accent-pale-rgb), .8)" : "rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)";
   wrap.style.boxShadow = active
     ? "inset 0 1px 0 rgba(255,255,255,.2), 0 5px 14px rgba(var(--obrt-accent-deep-rgb), .26)"
     : compact ? "none" : "inset 0 1px 0 rgba(255,255,255,.04)";
@@ -176,9 +176,9 @@ export function applyToolbarLayoutPresentation(
     padding: "5px",
     overflow: "hidden",
     boxSizing: "border-box",
-    border: "1px solid rgba(148,163,184,.22)",
+    border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .22)",
     borderRadius: "14px",
-    background: "linear-gradient(180deg, rgba(16,21,31,.78), rgba(7,11,18,.72))",
+    background: "linear-gradient(180deg, rgba(var(--obrt-surface-rgb, 16, 21, 31), .78), rgba(var(--obrt-ground-rgb, 7, 11, 18), .72))",
     boxShadow: "inset 0 1px 0 rgba(255,255,255,.05)",
   } : {
     display: "flex",
@@ -195,9 +195,9 @@ export function applyToolbarLayoutPresentation(
     padding: "6px 4px",
     overflow: "hidden",
     boxSizing: "border-box",
-    border: "1px solid rgba(148,163,184,.24)",
+    border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)",
     borderRadius: "14px",
-    background: "linear-gradient(180deg, rgba(31,39,51,.82), rgba(18,24,34,.78))",
+    background: "linear-gradient(180deg, rgba(var(--obrt-raised-rgb, 31, 39, 51), .82), rgba(var(--obrt-surface-rgb, 18, 24, 34), .78))",
     boxShadow: "inset 0 1px 0 rgba(255,255,255,.07), 0 8px 20px rgba(0,0,0,.22)",
   });
 
@@ -238,8 +238,8 @@ export function applyToolbarLayoutPresentation(
     gap: classic ? "3px" : "4px",
     padding: classic ? "0 0 0 7px" : "5px 0 0",
     boxSizing: "border-box",
-    borderLeft: classic ? "1px solid rgba(148,163,184,.24)" : "none",
-    borderTop: classic ? "none" : "1px solid rgba(148,163,184,.24)",
+    borderLeft: classic ? "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)" : "none",
+    borderTop: classic ? "none" : "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)",
   });
   Object.assign(globalPanelsWrap.style, {
     display: "contents",
@@ -269,7 +269,7 @@ export function applyToolbarLayoutPresentation(
       borderRadius: classic ? "10px" : "9px",
       border: active
         ? "1px solid rgba(var(--obrt-accent-pale-rgb), .8)"
-        : "1px solid rgba(148,163,184,.24)",
+        : "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)",
       background: active
         ? "linear-gradient(180deg, rgba(var(--obrt-accent-rgb), .88), rgba(var(--obrt-accent-deep-rgb), .72))"
         : "linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025))",

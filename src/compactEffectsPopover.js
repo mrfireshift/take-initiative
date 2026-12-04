@@ -27,7 +27,7 @@ function effectTone(effect) {
       border: `hsla(${hue}, 80%, 55%, .55)`,
     };
   }
-  return { background: "rgba(8,12,21,.94)", border: "rgba(255,255,255,.38)" };
+  return { background: "rgba(var(--obrt-ground-rgb, 8, 12, 21), .94)", border: "rgba(255,255,255,.38)" };
 }
 
 function buildPill(effect) {

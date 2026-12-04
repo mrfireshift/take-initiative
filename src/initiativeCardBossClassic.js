@@ -74,7 +74,7 @@ export function buildLegendaryResourcePips(
         : "none",
       borderRadius: isResistance ? "0" : "1px",
       border: isResistance ? "none" : "1px solid rgba(255,255,255,.28)",
-      background: isResistance ? "rgba(15,23,42,.92)" : "rgba(0,0,0,.58)",
+      background: isResistance ? "rgba(var(--obrt-surface-rgb, 15, 23, 42), .92)" : "rgba(0,0,0,.58)",
       boxShadow: isResistance ? "none" : "inset 0 0 0 1px rgba(0,0,0,.5)",
       filter: isResistance
         ? "drop-shadow(0 0 1px rgba(147,197,253,.85))"

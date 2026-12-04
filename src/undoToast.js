@@ -40,7 +40,7 @@ export function showUndoToast({
     boxSizing: "border-box",
     border: "1px solid var(--obrt-line-strong, rgba(255,255,255,.28))",
     borderRadius: "10px",
-    background: "rgba(13,18,27,.97)",
+    background: "rgba(var(--obrt-surface-rgb, 13, 18, 27), .97)",
     boxShadow: "0 8px 22px rgba(0,0,0,.5)",
     color: "#fff",
     fontSize: "var(--obrt-type-body, 12px)",

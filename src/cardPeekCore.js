@@ -69,7 +69,7 @@ export function buildCardPeek(peek, { layout = "classic", left = 0, documentRef 
     padding: compact ? "3px 4px" : "2px 8px",
     borderRadius: compact ? "8px" : "7px",
     border: "1px solid rgba(var(--obrt-accent-pale-rgb), .45)",
-    background: "rgba(8,12,21,.95)",
+    background: "rgba(var(--obrt-ground-rgb, 8, 12, 21), .95)",
     boxShadow: "0 2px 8px rgba(0,0,0,.45)",
     color: "#fff",
     fontVariantNumeric: "tabular-nums",

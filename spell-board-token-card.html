@@ -22,8 +22,8 @@
       background:linear-gradient(135deg,rgba(var(--faction-rgb),.045),transparent 35%);
     }
     .header { display:flex; align-items:center; gap:12px; margin-bottom:10px; padding:4px; }
-    .portrait { flex:0 0 56px; width:56px; height:56px; overflow:hidden; border:2px solid #080b10; border-radius:50%;
-      background:rgba(4,7,11,.92); box-shadow:0 0 0 2px var(--accent),0 0 18px var(--accent-soft); }
+    .portrait { flex:0 0 56px; width:56px; height:56px; overflow:hidden; border:2px solid rgb(var(--obrt-ground-rgb, 8, 11, 16)); border-radius:50%;
+      background:rgba(var(--obrt-ground-rgb, 4, 7, 11), .92); box-shadow:0 0 0 2px var(--accent),0 0 18px var(--accent-soft); }
     .portrait img { width:100%; height:100%; display:block; object-fit:cover; }
     .heading { flex:1; min-width:0; }
     .eyebrow { color:var(--accent-bright); font-size:var(--obrt-type-caption); font-weight:var(--obrt-weight-bold); letter-spacing:.07em; text-transform:uppercase; }
@@ -37,11 +37,11 @@
     .hp span, .stat span { color:rgba(255,255,255,.7); font-size:var(--obrt-type-caption); font-weight:var(--obrt-weight-bold); letter-spacing:.07em; text-transform:uppercase; }
     .hp strong { margin-top:3px; font-size:22px; font-weight:var(--obrt-weight-bold); font-variant-numeric:tabular-nums; }
     .stat { min-height:64px; padding:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; border-radius:7px; text-align:center;
-      background:linear-gradient(160deg,rgba(var(--faction-rgb),.075),rgba(7,12,19,.28)); border:1px solid rgba(var(--faction-rgb),.24); }
+      background:linear-gradient(160deg,rgba(var(--faction-rgb),.075),rgba(var(--obrt-ground-rgb, 7, 12, 19), .28)); border:1px solid rgba(var(--faction-rgb),.24); }
     .stat strong { font-size:18px; font-weight:var(--obrt-weight-bold); font-variant-numeric:tabular-nums; }
     .stat small { color:rgba(255,255,255,.62); font-size:10px; }
     .notes { margin-top:10px; padding:9px 11px; border-radius:7px; color:rgba(255,255,255,.84); font-size:var(--obrt-type-secondary); line-height:1.35;
-      background:rgba(7,12,19,.28); border:1px solid rgba(var(--faction-rgb),.2); }
+      background:rgba(var(--obrt-ground-rgb, 7, 12, 19), .28); border:1px solid rgba(var(--faction-rgb),.2); }
     .notes p { margin:0 0 4px; }
     .notes p:last-child { margin:0; }
   </style>

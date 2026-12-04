@@ -184,7 +184,7 @@ export function applyClassicCardFrame(
   const document = classicDocument(documentRef);
   card.style.position = "relative";
   card.style.marginLeft = "20px";
-  card.style.background = `linear-gradient(105deg, ${rgba(faction.base, .38)} 0%, ${rgba(faction.base, .16)} 58%, rgba(31,39,51,.94) 100%)`;
+  card.style.background = `linear-gradient(105deg, ${rgba(faction.base, .38)} 0%, ${rgba(faction.base, .16)} 58%, rgba(var(--obrt-raised-rgb, 31, 39, 51), .94) 100%)`;
   card.style.border = "none";
   card.style.borderRadius = `${rInner}px`;
   card.style.overflow = "visible";

@@ -76,7 +76,7 @@ export function buildEffectSummaryContainer(
       overflow: preview ? "hidden" : "visible",
       border: "1px solid rgba(255,255,255,.38)",
       borderRadius: "999px",
-      background: "rgba(8,12,21,.82)",
+      background: "rgba(var(--obrt-ground-rgb, 8, 12, 21), .82)",
       color: "#fff",
       fontFamily: "var(--obrt-font-ui)",
       fontSize: preview ? "7px" : "8px",

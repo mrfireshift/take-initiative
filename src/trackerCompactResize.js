@@ -38,7 +38,7 @@ function mountResizeStyle() {
       width: 2px;
       height: 34px;
       border-radius: 999px;
-      background: rgba(148, 163, 184, .22);
+      background: rgba(var(--obrt-neutral-rgb, 148, 163, 184), .22);
       transform: translate(-50%, -50%);
       transition: background-color var(--obrt-motion-fast, 120ms) ease, box-shadow var(--obrt-motion-fast, 120ms) ease;
     }

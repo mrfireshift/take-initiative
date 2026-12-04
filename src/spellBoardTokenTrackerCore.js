@@ -247,7 +247,7 @@ export function buildSpellBoardTokenCompanionCard(
   const factionBase = faction?.base || "#1e40af";
   const factionBorder = faction?.border || "rgba(147,197,253,.72)";
   const factionBackground = faction?.base
-    ? `linear-gradient(145deg, ${rgbaColor(factionBase, .76, "rgba(30,64,175,.86)")}, ${rgbaColor(factionBase, .5, "rgba(30,64,175,.66)")} 56%, rgba(20,27,37,.95))`
+    ? `linear-gradient(145deg, ${rgbaColor(factionBase, .76, "rgba(30,64,175,.86)")}, ${rgbaColor(factionBase, .5, "rgba(30,64,175,.66)")} 56%, rgba(var(--obrt-surface-rgb, 20, 27, 37), .95))`
     : "rgba(30,64,175,.86)";
   const hasHP = Number.isFinite(Number(companion?.hp))
     && Number.isFinite(Number(companion?.hpMax))
@@ -322,7 +322,7 @@ export function buildSpellBoardTokenCompanionCard(
     border: `2px solid ${factionBorder}`,
     borderRadius: "50%",
     boxSizing: "border-box",
-    background: "rgba(15,23,42,.96)",
+    background: "rgba(var(--obrt-surface-rgb, 15, 23, 42), .96)",
     boxShadow: "0 2px 6px rgba(0,0,0,.55)",
     objectFit: "cover",
     zIndex: "2",
@@ -507,7 +507,7 @@ export function appendSpellBoardTokenCompanions(
       Object.assign(portrait.style, { width: `${portraitSize}px`, height: `${portraitSize}px`,
         flex: `0 0 ${portraitSize}px`, marginLeft: index ? `-${portraitOverlap}px` : "0",
         borderRadius: "50%", border: `1px solid ${faction?.border || "rgba(255,255,255,.7)"}`,
-        boxSizing: "border-box", background: "#0f172a", objectFit: "cover",
+        boxSizing: "border-box", background: "rgb(var(--obrt-surface-rgb, 15, 23, 42))", objectFit: "cover",
         boxShadow: "0 1px 3px rgba(0,0,0,.65)", zIndex: String(previewMembers.length - index) });
       portraits.appendChild(portrait);
     });
@@ -527,7 +527,7 @@ export function appendSpellBoardTokenCompanions(
       padding: "0",
       border: "0",
       borderRadius: "50%",
-      background: "rgba(15,23,42,.55)",
+      background: "rgba(var(--obrt-surface-rgb, 15, 23, 42), .55)",
       color: "#fff",
       fontSize: "12px",
       lineHeight: "16px",

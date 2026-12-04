@@ -171,7 +171,7 @@ test("un toggle spento resta riconoscibile anche nel pannello compatto", () => {
   const documentRef = createTestDocument();
   const control = documentRef.createElement("label");
   setToolbarToggleVisual(control, false, { compact: true });
-  assert.equal(control.style.borderColor, "rgba(148,163,184,.24)");
+  assert.equal(control.style.borderColor, "rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)");
   assert.equal(
     control.style.background,
     "linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025))",

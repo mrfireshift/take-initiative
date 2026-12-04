@@ -62,7 +62,7 @@
         content: "";
         position: absolute;
         inset: 0;
-        background-color: var(--obrt-popover-glass, rgba(42, 47, 64, .62));
+        background-color: var(--obrt-popover-glass, rgba(var(--obrt-raised-rgb, 42, 47, 64), .62));
         background-image: var(--obrt-tracker-frost-image, none);
         pointer-events: none;
       }
@@ -100,7 +100,7 @@
         color: #fff;
         border: 1px solid var(--obrt-popover-border, rgba(255, 255, 255, .16));
         border-radius: 7px 7px 2px 2px;
-        background-color: var(--obrt-popover-glass, rgba(42, 47, 64, .62));
+        background-color: var(--obrt-popover-glass, rgba(var(--obrt-raised-rgb, 42, 47, 64), .62));
         background-image: var(--obrt-tracker-frost-image, none);
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06);
       }
@@ -174,7 +174,7 @@
 
       #speed-mode option {
         color: #fff;
-        background: var(--obrt-select-bg, #0f172a);
+        background: var(--obrt-select-bg, rgb(var(--obrt-surface-rgb, 15, 23, 42)));
       }
 
       #speed-limit-control {

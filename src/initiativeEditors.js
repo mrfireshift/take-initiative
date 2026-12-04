@@ -938,7 +938,7 @@ export function enableClassicCardRename({
         padding: "2px 7px",
         border: `1px solid ${borderColor}`,
         borderRadius: "7px",
-        background: "rgba(5,9,15,.96)",
+        background: "rgba(var(--obrt-ground-rgb, 5, 9, 15), .96)",
         color: "#fff",
         font: "inherit",
         fontSize: "14px",

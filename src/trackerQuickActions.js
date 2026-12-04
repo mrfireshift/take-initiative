@@ -125,7 +125,7 @@ export function buildTrackerConsoleLauncher({
   Object.assign(button.style, {
     boxSizing: "border-box", minWidth: `${LAUNCHER_SIZE}px`, width: `${LAUNCHER_SIZE}px`, height: `${LAUNCHER_SIZE}px`, padding: "0",
     display: "flex", alignItems: "center", justifyContent: "center", border: "0", borderRadius: "50%",
-    background: "linear-gradient(180deg,rgba(51,65,85,.98),rgba(15,23,42,.98))", color: look.color,
+    background: "linear-gradient(180deg,rgba(var(--obrt-raised-strong-rgb, 51, 65, 85), .98),rgba(var(--obrt-surface-rgb, 15, 23, 42), .98))", color: look.color,
     fontSize: "9px", fontWeight: "700", lineHeight: "1", cursor: "pointer",
     boxShadow: `0 0 0 ${LAUNCHER_RING}px ${look.border},0 2px 6px rgba(0,0,0,.85)`,
   });
@@ -168,7 +168,7 @@ export function buildTrackerStatblockLauncher({
   Object.assign(button.style, {
     boxSizing: "border-box", minWidth: `${LAUNCHER_SIZE}px`, width: `${LAUNCHER_SIZE}px`, height: `${LAUNCHER_SIZE}px`, padding: "0",
     display: "flex", alignItems: "center", justifyContent: "center", border: "0", borderRadius: "50%",
-    background: "linear-gradient(180deg,rgba(51,65,85,.98),rgba(15,23,42,.98))", color: "#bfdbfe",
+    background: "linear-gradient(180deg,rgba(var(--obrt-raised-strong-rgb, 51, 65, 85), .98),rgba(var(--obrt-surface-rgb, 15, 23, 42), .98))", color: "#bfdbfe",
     lineHeight: "1", cursor: "pointer",
     boxShadow: `0 0 0 ${LAUNCHER_RING}px #93c5fd,0 2px 6px rgba(0,0,0,.85)`,
   });
@@ -255,7 +255,7 @@ export function buildTrackerQuickActionLauncher({
     borderRadius: "50%",
     background: expanded
       ? look.open
-      : "linear-gradient(180deg,rgba(51,65,85,.98),rgba(15,23,42,.98))",
+      : "linear-gradient(180deg,rgba(var(--obrt-raised-strong-rgb, 51, 65, 85), .98),rgba(var(--obrt-surface-rgb, 15, 23, 42), .98))",
     color: look.color,
     fontSize: "9px",
     fontWeight: "700",
@@ -327,7 +327,7 @@ export function buildBossActionsLauncher({
     justifyContent: "center",
     border: "0",
     borderRadius: "50%",
-    background: "linear-gradient(180deg,rgba(51,65,85,.98),rgba(15,23,42,.98))",
+    background: "linear-gradient(180deg,rgba(var(--obrt-raised-strong-rgb, 51, 65, 85), .98),rgba(var(--obrt-surface-rgb, 15, 23, 42), .98))",
     color: bound ? "#fecaca" : "rgba(254,202,202,.5)",
     fontSize: "9px",
     lineHeight: "1",

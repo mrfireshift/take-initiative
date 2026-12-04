@@ -254,7 +254,7 @@ export function compactStatusBadge(
       ? { background: "#1e3a8a", border: "#93c5fd" }
       : tone === "legendary"
         ? { background: "#991b1b", border: "#fca5a5" }
-        : { background: "rgba(8,12,21,.92)", border: "rgba(255,255,255,.34)" };
+        : { background: "rgba(var(--obrt-ground-rgb, 8, 12, 21), .92)", border: "rgba(255,255,255,.34)" };
   Object.assign(badge.style, {
     minWidth: "17px",
     height: "17px",
@@ -367,14 +367,14 @@ export function __buildCompactEffectPill(
     ? effect.theme
     : null;
   const background = effectTheme
-    ? themeColor(effectTheme.background, "rgba(8,12,21,.94)")
+    ? themeColor(effectTheme.background, "rgba(var(--obrt-ground-rgb, 8, 12, 21), .94)")
     : effect.kind === "buff"
     ? "#15803d"
     : effect.kind === "debuff"
       ? "#b91c1c"
       : effect.kind === "concentration"
         ? "#2563eb"
-        : resolvedSpellColor?.solid || "rgba(8,12,21,.94)";
+        : resolvedSpellColor?.solid || "rgba(var(--obrt-ground-rgb, 8, 12, 21), .94)";
   const border = effectTheme
     ? themeColor(effectTheme.accent, "rgba(255,255,255,.38)")
     : effect.kind === "buff"
@@ -535,7 +535,7 @@ export function buildCompactCardShell(
     borderRadius: "11px",
     background: active
       ? `linear-gradient(155deg, ${rgba(faction.base, .86)}, ${rgba(faction.base, .60)} 56%, rgba(24,31,41,.96))`
-      : `linear-gradient(155deg, ${rgba(faction.base, .50)}, ${rgba(faction.base, .30)} 54%, rgba(20,27,37,.95))`,
+      : `linear-gradient(155deg, ${rgba(faction.base, .50)}, ${rgba(faction.base, .30)} 54%, rgba(var(--obrt-surface-rgb, 20, 27, 37), .95))`,
     boxShadow: active
       ? `0 0 0 2px ${rgba(faction.border, .92)}, 0 0 16px 3px ${rgba(faction.border, .48)}, inset 0 1px 0 rgba(255,255,255,.18)`
       : `0 4px 10px rgba(0,0,0,.28), inset 0 0 0 1px ${rgba(faction.border, .12)}`,
@@ -593,7 +593,7 @@ export function buildCompactCardIndicators(
     justifyContent: "center",
     border: `1px solid ${rgba(faction.border, active ? .98 : .78)}`,
     borderRadius: "999px",
-    background: "rgba(7,11,18,.96)",
+    background: "rgba(var(--obrt-ground-rgb, 7, 11, 18), .96)",
     color: "#fff",
     fontSize: "11px",
     fontWeight: "700",
@@ -725,7 +725,7 @@ export function buildCompactCardPortrait(
     border: `2px solid ${faction.border}`,
     borderRadius: "50%",
     boxSizing: "border-box",
-    background: `linear-gradient(145deg, ${rgba(faction.base, .42)}, rgba(31,39,51,.94))`,
+    background: `linear-gradient(145deg, ${rgba(faction.base, .42)}, rgba(var(--obrt-raised-rgb, 31, 39, 51), .94))`,
     boxShadow: active
       ? `0 0 0 1px ${rgba(faction.border, .92)}, 0 0 9px ${rgba(faction.border, .36)}, 0 3px 9px rgba(0,0,0,.38)`
       : "0 3px 9px rgba(0,0,0,.38)",
@@ -755,7 +755,7 @@ export function buildCompactCardPortrait(
       placeItems: "center",
       fontSize: "23px",
       fontWeight: "700",
-      background: `linear-gradient(145deg, ${rgba(faction.base, .60)}, rgba(8,12,21,.92))`,
+      background: `linear-gradient(145deg, ${rgba(faction.base, .60)}, rgba(var(--obrt-ground-rgb, 8, 12, 21), .92))`,
     });
     portrait.appendChild(fallback);
   }
@@ -1104,9 +1104,9 @@ export function appendCompactEffectsDrawer(
     alignItems: "stretch",
     gap: `${EFFECTS_DRAWER_GAP}px`,
     padding: `${EFFECTS_DRAWER_PADDING}px`,
-    border: "1px solid rgba(148,163,184,.42)",
+    border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .42)",
     borderRadius: "10px",
-    background: "rgba(13,18,27,.9)",
+    background: "rgba(var(--obrt-surface-rgb, 13, 18, 27), .9)",
     boxShadow: "0 4px 10px rgba(0,0,0,.28)",
     zIndex: "6",
     pointerEvents: "auto",
@@ -1446,7 +1446,7 @@ export function enableCompactCardRename({
         padding: "1px 4px",
         border: `1px solid ${borderColor}`,
         borderRadius: "5px",
-        background: "rgba(5,9,15,.97)",
+        background: "rgba(var(--obrt-ground-rgb, 5, 9, 15), .97)",
         color: "#fff",
         fontSize: "var(--obrt-type-tracker-name, 11px)",
         fontWeight: "700",
@@ -1553,7 +1553,7 @@ export function buildCompactConditionIconChip(effect, { documentRef = globalThis
     boxSizing: "border-box",
     border: `1px solid ${color}`,
     borderRadius: "5px",
-    background: "rgba(7,11,18,.92)",
+    background: "rgba(var(--obrt-ground-rgb, 7, 11, 18), .92)",
     boxShadow: "0 1px 4px rgba(0,0,0,.45)",
   });
   const emoji = document.createElement("span");
@@ -1744,7 +1744,7 @@ function createCompactMoreEffectsButton(document) {
     justifyContent: "center",
     border: "1px solid rgba(255,255,255,.34)",
     borderRadius: "999px",
-    background: "rgba(8,12,21,.92)",
+    background: "rgba(var(--obrt-ground-rgb, 8, 12, 21), .92)",
     color: "#fff",
     fontFamily: "inherit",
     fontSize: "var(--obrt-type-micro, 10px)",

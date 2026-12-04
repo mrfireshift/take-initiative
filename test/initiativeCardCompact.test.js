@@ -478,7 +478,7 @@ test("la concentrazione senza spell tracciata resta un effetto autonomo", () => 
 test("i badge compatti conservano palette e attributi per ogni tono", () => {
   const documentRef = createTestDocument();
   const cases = [
-    ["neutral", "rgba(8,12,21,.92)", "1px solid rgba(255,255,255,.34)"],
+    ["neutral", "rgba(var(--obrt-ground-rgb, 8, 12, 21), .92)", "1px solid rgba(255,255,255,.34)"],
     ["concentration", "#2563eb", "1px solid #93c5fd"],
     ["resistance", "#1e3a8a", "1px solid #93c5fd"],
     ["legendary", "#991b1b", "1px solid #fca5a5"],

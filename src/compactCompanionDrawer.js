@@ -99,7 +99,7 @@ export function appendCompactCompanionDrawer(
     boxSizing: "border-box",
     border: `1px solid ${border}`,
     borderRadius: "8px",
-    background: "rgba(13,18,27,.86)",
+    background: "rgba(var(--obrt-surface-rgb, 13, 18, 27), .86)",
     color: "#fff",
     font: "inherit",
     fontSize: "var(--obrt-type-micro, 10px)",
@@ -119,7 +119,7 @@ export function appendCompactCompanionDrawer(
       borderRadius: "50%",
       border: `1px solid ${border}`,
       boxSizing: "border-box",
-      background: "#0f172a",
+      background: "rgb(var(--obrt-surface-rgb, 15, 23, 42))",
       objectFit: "cover",
       pointerEvents: "none",
     });
@@ -149,7 +149,7 @@ export function appendCompactCompanionDrawer(
     boxSizing: "border-box",
     border: `1px solid ${border}`,
     borderRadius: "8px",
-    background: "rgba(13,18,27,.72)",
+    background: "rgba(var(--obrt-surface-rgb, 13, 18, 27), .72)",
   });
   for (const companion of list) {
     const row = buildSpellBoardTokenCompanionCard(companion, {

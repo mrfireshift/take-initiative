@@ -1344,8 +1344,8 @@ Object.assign(roundPill.style, {
   fontWeight: "500",
   lineHeight: "1",
   color: "#fff",
-  background: "linear-gradient(180deg, rgba(14,19,31,.82), rgba(8,12,21,.76))",
-  border: "1px solid rgba(148,163,184,.28)",
+  background: "linear-gradient(180deg, rgba(var(--obrt-ground-rgb, 14, 19, 31), .82), rgba(var(--obrt-ground-rgb, 8, 12, 21), .76))",
+  border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28)",
   borderRadius: "18px",
   boxShadow: "0 8px 22px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.05)",
   userSelect: "none",
@@ -1379,7 +1379,7 @@ Object.assign(roundResetSlot.style, {
   display: "inline-flex",
   alignItems: "center",
   paddingRight: "7px",
-  borderRight: "1px solid rgba(148,163,184,.22)",
+  borderRight: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .22)",
 });
 
 
@@ -1424,7 +1424,7 @@ Object.assign(trackerDragHandle.style, {
   alignItems: "center",
   justifyContent: "center",
   padding: "0",
-  border: "1px solid rgba(148,163,184,.28)",
+  border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28)",
   borderRadius: "8px",
   background: "rgba(0,0,0,.34)",
   color: "rgba(255,255,255,.82)",
@@ -1517,7 +1517,7 @@ Object.assign(layoutToggleButton.style, {
   alignItems: "center",
   justifyContent: "center",
   padding: "0",
-  border: "1px solid rgba(148,163,184,.28)",
+  border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28)",
   borderRadius: "8px",
   background: "rgba(0,0,0,.34)",
   color: "#fff",
@@ -1716,7 +1716,7 @@ Object.assign(roundActions.style, {
   gap: "3px",
   padding: "2px",
   marginLeft: "1px",
-  border: "1px solid rgba(148,163,184,.26)",
+  border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .26)",
   borderRadius: "10px",
   background: "rgba(255,255,255,.035)",
   boxShadow: "inset 0 1px 0 rgba(255,255,255,.04)",
@@ -1730,7 +1730,7 @@ Object.assign(roundDangerDivider.style, {
   width: "1px",
   height: "18px",
   margin: "0 1px",
-  background: "rgba(148,163,184,.34)",
+  background: "rgba(var(--obrt-neutral-rgb, 148, 163, 184), .34)",
   flex: "0 0 1px",
 });
 
@@ -2483,9 +2483,9 @@ Object.assign(viewOptionsRow.style, {
   justifyContent: "space-between",
   gap: "4px",
   padding: "4px",
-  border: "1px solid rgba(148,163,184,.2)",
+  border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .2)",
   borderRadius: "13px",
-  background: "rgba(8,12,21,.46)",
+  background: "rgba(var(--obrt-ground-rgb, 8, 12, 21), .46)",
   boxShadow: "inset 0 1px 0 rgba(255,255,255,.04)",
 });
 
@@ -2501,7 +2501,7 @@ Object.assign(toolOptionsGroup.style, {
   alignItems: "center",
   gap: "2px",
   paddingLeft: "5px",
-  borderLeft: "1px solid rgba(148,163,184,.2)",
+  borderLeft: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .2)",
 });
 function makeToolbarSection(title, content) {
   return buildToolbarSection(title, content);
@@ -2530,7 +2530,7 @@ Object.assign(zoomToggleWrap.style, {
   padding: "0 7px",
   boxSizing: "border-box",
   background: "transparent",
-  border: "1px solid rgba(148,163,184,.24)",
+  border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)",
   borderRadius: "7px",
   userSelect: "none",
   cursor: "pointer",
@@ -2616,7 +2616,7 @@ function setTrackedMoveButtonActive(active, { commit = true } = {}) {
     : "linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025))";
   trackedMoveButton.style.borderColor = active
     ? "rgba(var(--obrt-accent-pale-rgb), .8)"
-    : "rgba(148,163,184,.24)";
+    : "rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)";
   trackedMoveButton.style.boxShadow = active
     ? "inset 0 1px 0 rgba(255,255,255,.2), 0 5px 14px rgba(var(--obrt-accent-deep-rgb), .26)"
     : "inset 0 1px 0 rgba(255,255,255,.04)";
@@ -2680,9 +2680,9 @@ Object.assign(movementReadout.style, {
   flexDirection: "column",
   gap: "5px",
   padding: "6px 8px",
-  border: "1px solid rgba(148,163,184,.22)",
+  border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .22)",
   borderRadius: "14px",
-  background: "linear-gradient(180deg, rgba(16,21,31,.78), rgba(7,11,18,.72))",
+  background: "linear-gradient(180deg, rgba(var(--obrt-surface-rgb, 16, 21, 31), .78), rgba(var(--obrt-ground-rgb, 7, 11, 18), .72))",
   boxShadow: "inset 0 1px 0 rgba(255,255,255,.05)",
   color: "#fff",
   userSelect: "none",
@@ -2758,9 +2758,9 @@ Object.assign(movementModeMenu.style, {
   zIndex: "30",
   overflow: "hidden",
   padding: "4px",
-  border: "1px solid rgba(148,163,184,.34)",
+  border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .34)",
   borderRadius: "8px",
-  background: "var(--obrt-select-bg, #0f172a)",
+  background: "var(--obrt-select-bg, rgb(var(--obrt-surface-rgb, 15, 23, 42)))",
   boxShadow: "0 10px 24px rgba(0,0,0,.42)",
 });
 const movementReadoutMeta = document.createElement("span");
@@ -2833,7 +2833,7 @@ Object.assign(movementModeChip.style, {
   border: "1px solid transparent",
   borderRadius: "8px",
   background: "transparent",
-  color: "rgba(203,213,225,.88)",
+  color: "rgba(var(--obrt-neutral-light-rgb, 203, 213, 225), .88)",
   fontSize: "10px",
   fontWeight: "600",
   whiteSpace: "nowrap",
@@ -2862,7 +2862,7 @@ Object.assign(movementLimitControl.style, {
   alignItems: "center",
   justifyContent: "center",
   boxSizing: "border-box",
-  border: "1px solid rgba(148,163,184,.24)",
+  border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)",
   borderRadius: "8px",
   color: "#fff",
   cursor: "pointer",
@@ -2955,9 +2955,9 @@ Object.assign(movementResetButton.style, {
   justifyContent: "center",
   padding: "0",
   boxSizing: "border-box",
-  border: "1px solid rgba(148,163,184,.28)",
+  border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28)",
   borderRadius: "8px",
-  background: "rgba(8,12,21,.72)",
+  background: "rgba(var(--obrt-ground-rgb, 8, 12, 21), .72)",
   boxShadow: "inset 0 1px 0 rgba(255,255,255,.05)",
   color: "#fff",
   font: "inherit",
@@ -3006,7 +3006,7 @@ movementCompactLimitCheckbox.addEventListener("change", () => {
 let movementModeMenuOpen = false;
 // The mode's resting border: the tile's when it opens the menu, none when it is plain text.
 function movementModeRestingBorder() {
-  return movementModeTrigger.style.display === "none" ? "transparent" : "rgba(148,163,184,.24)";
+  return movementModeTrigger.style.display === "none" ? "transparent" : "rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)";
 }
 function setMovementModeMenuOpen(open, focusOption = false) {
   movementModeMenuOpen = open === true && movementModeMenu.childElementCount > 0;
@@ -3225,7 +3225,7 @@ Object.assign(trackerEmptyNotice.style, {
   gap: "8px",
   padding: "16px 12px",
   boxSizing: "border-box",
-  color: "rgba(226,232,240,.78)",
+  color: "rgba(var(--obrt-neutral-pale-rgb, 226, 232, 240), .78)",
   fontSize: "12px",
   fontWeight: "600",
   textAlign: "center",
@@ -3395,7 +3395,7 @@ Object.assign(lairToggleWrap.style, {
   padding: "0 7px",
   boxSizing: "border-box",
   background: "transparent",
-  border: "1px solid rgba(148,163,184,.24)",
+  border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)",
   borderRadius: "7px",
   userSelect: "none",
   cursor: "pointer",
@@ -3487,7 +3487,7 @@ Object.assign(effectsDisplayModeControl.style, {
   gap: "2px",
   padding: "0 3px",
   boxSizing: "border-box",
-  border: "1px solid rgba(148,163,184,.24)",
+  border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)",
   borderRadius: "7px",
   background: "rgba(255,255,255,.045)",
   color: "rgba(255,255,255,.88)",
@@ -3978,9 +3978,9 @@ function applyAdminMenuPresentation(compact) {
     gap: "3px",
     padding: "6px",
     boxSizing: "border-box",
-    border: "1px solid rgba(148,163,184,.32)",
+    border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .32)",
     borderRadius: "12px",
-    background: "rgba(13,18,27,.98)",
+    background: "rgba(var(--obrt-surface-rgb, 13, 18, 27), .98)",
     boxShadow: "0 12px 30px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.07)",
   });
 
@@ -4019,7 +4019,7 @@ function applyAdminMenuPresentation(compact) {
       padding: "0 9px",
       borderRadius: "8px",
       textAlign: "left",
-      border: danger ? "1px solid rgba(248,113,113,.42)" : "1px solid rgba(148,163,184,.20)",
+      border: danger ? "1px solid rgba(248,113,113,.42)" : "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .20)",
       background: danger
         ? "linear-gradient(180deg, rgba(127,29,29,.78), rgba(69,10,10,.72))"
         : "linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025))",
@@ -4100,7 +4100,7 @@ function applyHeaderLayoutPresentation(compact) {
     gridColumn: compact ? "1" : "auto",
     paddingRight: classic ? "3px" : "0",
     paddingTop: "0",
-    borderRight: classic ? "1px solid rgba(148,163,184,.24)" : "none",
+    borderRight: classic ? "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)" : "none",
     borderTop: "none",
   });
   Object.assign(roundHistorySlot.style, {
@@ -4156,7 +4156,7 @@ function applyHeaderLayoutPresentation(compact) {
     borderRadius: compact ? "9px" : "6px",
     background: "transparent",
     boxShadow: "none",
-    color: compact ? "" : "rgba(203,213,225,.72)",
+    color: compact ? "" : "rgba(var(--obrt-neutral-light-rgb, 203, 213, 225), .72)",
     cursor: "grab",
   });
   // Extended: a thin strip, 6x2 small dots.
@@ -4186,8 +4186,8 @@ function applyHeaderLayoutPresentation(compact) {
     padding: "0",
     gap: "0",
     justifyContent: "center",
-    border: "1px solid rgba(148,163,184,.24)",
-    background: "rgba(8,12,21,.72)",
+    border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)",
+    background: "rgba(var(--obrt-ground-rgb, 8, 12, 21), .72)",
     boxShadow: "inset 0 1px 0 rgba(255,255,255,.05)",
     color: "#fff",
     fontSize: "9px",
@@ -4206,8 +4206,8 @@ function applyHeaderLayoutPresentation(compact) {
     alignSelf: "center",
     justifySelf: "center",
     boxSizing: "border-box",
-    border: classic ? "1px solid rgba(148,163,184,.28)" : "1px solid rgba(148,163,184,.24)",
-    background: classic ? "rgba(0,0,0,.34)" : "rgba(8,12,21,.72)",
+    border: classic ? "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28)" : "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)",
+    background: classic ? "rgba(0,0,0,.34)" : "rgba(var(--obrt-ground-rgb, 8, 12, 21), .72)",
     borderRadius: classic ? "10px" : "9px",
   });
   layoutToggleIcon.style.width = classic ? "16px" : "15px";
@@ -4233,7 +4233,7 @@ function applyHeaderLayoutPresentation(compact) {
       boxShadow: "inset 0 1px 0 rgba(255,255,255,.18), 0 4px 10px rgba(var(--obrt-accent-deep-rgb), .28)",
     });
     Object.assign(btnPrev.style, {
-      border: "1px solid rgba(148,163,184,.28)",
+      border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28)",
       background: "rgba(255,255,255,.055)",
       boxShadow: "none",
     });
@@ -4293,7 +4293,7 @@ function applyTrackerLayout() {
       boxSizing: "border-box",
       border: "1px solid var(--obrt-popover-border, rgba(255,255,255,.16))",
       borderRadius: "16px",
-      backgroundColor: "var(--obrt-popover-glass, rgba(42,47,64,.62))",
+      backgroundColor: "var(--obrt-popover-glass, rgba(var(--obrt-raised-rgb, 42, 47, 64), .62))",
       backgroundImage: "var(--obrt-tracker-frost-image, none)",
       boxShadow: "0 8px 20px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.05)",
     });
@@ -4362,9 +4362,9 @@ function applyTrackerLayout() {
       gap: "5px",
       padding: "7px",
       boxSizing: "border-box",
-      border: "1px solid rgba(148,163,184,.32)",
+      border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .32)",
       borderRadius: "12px",
-      background: "rgba(13,18,27,.98)",
+      background: "rgba(var(--obrt-surface-rgb, 13, 18, 27), .98)",
       boxShadow: "0 12px 30px rgba(0,0,0,.48), inset 0 1px 0 rgba(255,255,255,.07)",
     });
     Object.assign(movementReadout.style, {
@@ -4448,7 +4448,7 @@ function applyTrackerLayout() {
         borderRadius: "10px",
         background: primary
           ? "linear-gradient(180deg, rgba(var(--obrt-accent-rgb), .90), rgba(var(--obrt-accent-deep-rgb), .78))"
-          : "rgba(8,12,21,.28)",
+          : "rgba(var(--obrt-ground-rgb, 8, 12, 21), .28)",
         boxShadow: primary ? "inset 0 1px 0 rgba(255,255,255,.16)" : "none",
         fontSize: "24px",
       });
@@ -4509,7 +4509,7 @@ function applyTrackerLayout() {
       padding: "4px",
       paddingBottom: "4px",
       boxSizing: "border-box",
-      border: "1px solid rgba(148,163,184,.25)",
+      border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .25)",
       borderRadius: "16px",
       background: "linear-gradient(180deg, rgba(25,25,27,.88), rgba(13,15,20,.84))",
       boxShadow: "0 14px 34px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.07)",
@@ -4525,7 +4525,7 @@ function applyTrackerLayout() {
       justifyContent: "flex-start",
       padding: "4px 6px",
       borderRadius: "12px",
-      background: "linear-gradient(180deg, rgba(14,19,31,.82), rgba(8,12,21,.76))",
+      background: "linear-gradient(180deg, rgba(var(--obrt-ground-rgb, 14, 19, 31), .82), rgba(var(--obrt-ground-rgb, 8, 12, 21), .76))",
     });
     Object.assign(trackWrap.style, {
       flex: "1 1 auto",
@@ -4558,7 +4558,7 @@ function applyTrackerLayout() {
       gap: "4px",
       padding: "0 2px",
       boxSizing: "border-box",
-      border: "1px solid rgba(148,163,184,.20)",
+      border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .20)",
       borderRadius: "10px",
       background: "rgba(9,13,21,.44)",
     });
@@ -4603,19 +4603,19 @@ function injectScrollbarStyles() {
   .tbp-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
   .tbp-scroll::-webkit-scrollbar-track { background: transparent; }
   .tbp-scroll::-webkit-scrollbar-thumb {
-    background-color: rgba(148,163,184,0.38);
+    background-color: rgba(var(--obrt-neutral-rgb, 148, 163, 184), 0.38);
     border-radius: 999px;
     border: 2px solid transparent;
     background-clip: padding-box;
   }
-  .tbp-scroll:hover::-webkit-scrollbar-thumb { background-color: rgba(148,163,184,0.58); }
-  .tbp-scroll::-webkit-scrollbar-thumb:active { background-color: rgba(148,163,184,0.76); }
-  .tbp-scroll { scrollbar-width: thin; scrollbar-color: rgba(148,163,184,0.38) transparent; }
+  .tbp-scroll:hover::-webkit-scrollbar-thumb { background-color: rgba(var(--obrt-neutral-rgb, 148, 163, 184), 0.58); }
+  .tbp-scroll::-webkit-scrollbar-thumb:active { background-color: rgba(var(--obrt-neutral-rgb, 148, 163, 184), 0.76); }
+  .tbp-scroll { scrollbar-width: thin; scrollbar-color: rgba(var(--obrt-neutral-rgb, 148, 163, 184), 0.38) transparent; }
   .tbp-scroll[data-compact-scroll="1"]::-webkit-scrollbar { height: 4px; }
-  .tbp-scroll[data-compact-scroll="1"]::-webkit-scrollbar-thumb { background-color: rgba(148,163,184,.42); border-width: 1px; }
+  .tbp-scroll[data-compact-scroll="1"]::-webkit-scrollbar-thumb { background-color: rgba(var(--obrt-neutral-rgb, 148, 163, 184), .42); border-width: 1px; }
   .tbp-scroll[data-compact-scroll="1"]:hover::-webkit-scrollbar-thumb,
-  .tbp-scroll[data-compact-scroll="1"].is-scrolling::-webkit-scrollbar-thumb { background-color: rgba(148,163,184,.58); }
-  .tbp-scroll[data-compact-scroll="1"] { scrollbar-color: rgba(148,163,184,.42) transparent; }
+  .tbp-scroll[data-compact-scroll="1"].is-scrolling::-webkit-scrollbar-thumb { background-color: rgba(var(--obrt-neutral-rgb, 148, 163, 184), .58); }
+  .tbp-scroll[data-compact-scroll="1"] { scrollbar-color: rgba(var(--obrt-neutral-rgb, 148, 163, 184), .42) transparent; }
   .tbp-scroll[data-compact-scroll="1"] {
     --tbp-fade-left: 0px;
     --tbp-fade-right: 0px;
@@ -4625,7 +4625,7 @@ function injectScrollbarStyles() {
   .tbp-scroll[data-compact-scroll="1"][data-fade-left="1"] { --tbp-fade-left: 28px; }
   .tbp-scroll[data-compact-scroll="1"][data-fade-right="1"] { --tbp-fade-right: 28px; }
   .tbp-scroll[data-compact-scroll="1"]:hover,
-  .tbp-scroll[data-compact-scroll="1"].is-scrolling { scrollbar-color: rgba(148,163,184,.58) transparent; }
+  .tbp-scroll[data-compact-scroll="1"].is-scrolling { scrollbar-color: rgba(var(--obrt-neutral-rgb, 148, 163, 184), .58) transparent; }
   `;
   document.head.appendChild(s);
 }
