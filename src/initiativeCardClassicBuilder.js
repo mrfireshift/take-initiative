@@ -835,8 +835,9 @@ if (trackerSpells.length) {
     const spellChipOptions = canTerminate && !spell.trackerConcentrationOnly
       ? { onTerminate: (entry) => __terminateSpellOnTrackerCard(cardTokenId, entry) }
       : {};
-    // The ⚡ of a spell with active actions: they run from the pill, without the spell panel.
-    if (canTerminate && !spell.trackerConcentrationOnly && spell.instanceId
+    // The ⚡ of a spell with active actions: they run from the pill, without the spell panel. Also on the caster's
+    // concentration pill (05/12): Hunter's Mark whose marked creature is gone has no other pill to move it from.
+    if (canTerminate && spell.instanceId
       && typeof __openSpellPillActions === "function" && spellPillHasActions(spell)) {
       spellChipOptions.onActions = (entry, event) => __openSpellPillActions(e, entry, event);
     }

@@ -21,7 +21,10 @@ export function classicCardSpells(entry) {
   if (entry?.isConcentrating && !spells.some(spell => spell.trackerConcentration)) {
     // The name as cast (concSpellName), not the lowercase key the concentration is stored under.
     spells.push({ name: entry.concSpellName || entry.concSpellKey || "Concentrazione", trackerConcentration: true,
-      trackerConcentrationOnly: true });
+      trackerConcentrationOnly: true,
+      // The concentration's instance and spell, for the ⚡ of a spell with actions (05/12).
+      ...(entry.concInstanceId ? { instanceId: entry.concInstanceId } : {}),
+      ...(entry.concSpellId ? { spellId: entry.concSpellId } : {}) });
   }
   return spells;
 }

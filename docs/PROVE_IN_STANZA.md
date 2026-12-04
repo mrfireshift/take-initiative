@@ -35,7 +35,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | A16. Stabilizzare e riportare in vita (CAP-STABILIZE) | 4 |
 | A17. Tre incantesimi singoli e il terreno (CAP-DURATION, CAP-MODE, CAP-REPEAT-HEAL, CAP-TERRAIN) | 7 |
 | A18. PF massimi (CAP-MAXHP) | 12 |
-| **B. Console attacchi, mostri e capacità** | **378** |
+| **B. Console attacchi, mostri e capacità** | **381** |
 | B1. Pannello attacchi, lotti 1–5 | 27 |
 | B2. Pannello attacchi dopo la prova dell'utente | 15 |
 | B3. Console Boss (lotto 7) | 9 |
@@ -105,6 +105,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B76. CA e tiri salvezza del bersaglio nella console | 4 |
 | B77. Scheda «Statblock» nella console attacchi | 3 |
 | B78. «Stabilizzare» e TS contro la morte dei PNG ricorrenti | 4 |
+| B79. Marchio del cacciatore senza bersaglio e CD nella console | 3 |
 | **C. Tracker e UX** | **79** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
@@ -146,7 +147,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **872** |
+| **Totale** | **875** |
 
 ## A. Incantesimi
 
@@ -1371,6 +1372,14 @@ Fonte: richiesta dell'utente del 30/11, decisioni S1–S4 di `docs/STUDIO_STABIL
 - [ ] **Chi no:** una creatura con PF, una già stabile o morta, o un mostro a 0 PF non si possono stabilizzare: la riga in basso dice perché. Con Fallita resta solo la voce della Cronologia.
 - [ ] **PNG ricorrente:** un alleato con «PNG ricorrente» acceso, a 0 PF, va KO come un PG (badge KO, pallini dei tiri), prende «Privo di sensi», riceve l'avviso del TS contro la morte nel suo turno, e un danno a 0 PF conta come fallimento. Si può stabilizzare. In vista compatta e in vista espansa.
 - [ ] **Chi muore ancora:** un alleato senza «PNG ricorrente», un nemico (anche ricorrente) e un mostro a 0 PF sono morti come prima (teschio).
+
+### B79. Marchio del cacciatore senza bersaglio e CD nella console
+
+Fonte: segnalazione del 04/12, test in `test/pcAttackSpellCheck.test.js`. Le voci sono nuove. Da provare su Owlbear e, quando ci gira, sul VTT.
+
+- [ ] **Il ⚡ sul lanciatore:** un PG lancia Marchio del cacciatore su un goblin. Nella vista estesa la pill di concentrazione del PG ha il ⚡ come quella del goblin; cancella il goblin dalla mappa: dal ⚡ del PG si apre «Sposta il marchio», che lo sposta sulla creatura selezionata. Lo stesso con Sortilegio.
+- [ ] **Il popup viola nel turno:** nel turno del PG (in un turno dopo il lancio), porta il goblin marchiato a 0 PF o cancellalo: il popup viola «Marchio del cacciatore» compare subito, senza aspettare il turno dopo; se il goblin torna sopra 0 PF il popup si chiude. Togliere il PG dall'iniziativa passa il turno: il popup torna al suo turno successivo.
+- [ ] **CD nella console:** nella scheda Incantesimi della console attacchi di un PG e di un mostro, la riga fissa di un incantesimo con TS dice «TS Destrezza CD 12» (la CD della scheda o dello statblock); un incantesimo d'attacco dice «Attacco +N»; Benedizione non dice nulla in più.
 
 ## C. Tracker e UX
 

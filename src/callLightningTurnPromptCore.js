@@ -178,7 +178,7 @@ const TURN_PROMPT_SPELLS = Object.freeze([
     executionKind: "active-action",
     targetSelection: true,
     requiresLinkedTargetDown: true,
-    choiceHint: "La creatura marchiata è a 0 PF: con un'azione bonus puoi spostare il marchio su una nuova creatura.",
+    choiceHint: "La creatura marchiata è a 0 PF o non è più sulla mappa: con un'azione bonus puoi spostare il marchio su una nuova creatura.",
   }),
   Object.freeze({
     spellId: "phb2014-sortilegio",
@@ -189,7 +189,7 @@ const TURN_PROMPT_SPELLS = Object.freeze([
     executionKind: "active-action",
     targetSelection: true,
     requiresLinkedTargetDown: true,
-    choiceHint: "La creatura maledetta è a 0 PF: con un'azione bonus puoi maledire una nuova creatura, con la stessa caratteristica.",
+    choiceHint: "La creatura maledetta è a 0 PF o non è più sulla mappa: con un'azione bonus puoi maledire una nuova creatura, con la stessa caratteristica.",
   }),
   Object.freeze({
     spellId: "tasha-sudario-spirituale",

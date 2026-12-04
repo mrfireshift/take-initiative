@@ -44,6 +44,7 @@ import { pcAttackFeatureForm, pcAttackFeatureRequest } from "./pcAttackFeatureFo
 import { transformationFormField } from "./pcAttackTransformationField.js";
 import { getSpellCatalog, getSpellDefinition } from "./spells-srd.js";
 import { spellCanBeReadied } from "./spellCastPhaseCore.js";
+import { pcAttackSpellCheckLabel } from "./pcAttackSpellCheckCore.js";
 import { hasReactionUsed, hasReadiedAction, isOffTurn, isReactionClassFeature, readiedHoldName } from "./reactionTrackerCore.js";
 import { openTrackedPopover } from "./popoverDragHost.js";
 import { WILD_MAGIC_SURGE_POPOVER_HEIGHT } from "./wildMagicSurgeCore.js";
@@ -1947,6 +1948,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         const shownCost=pickerNamesEntry?"":cost;
         if(shownCost) total.append(costTag(shownCost));
         if(details.range) total.append(node("span",`${shownCost?" · ":""}${details.range}`));
+        // 05/12: its save and DC, or its attack bonus, from the caster's sheet (pcAttackSpellCheckCore.js).
+        const check=pcAttackSpellCheckLabel(entry.spellId,meta.initiativeCard);
+        if(check) total.append(node("span",`${shownCost || details.range?" · ":""}${check}`));
       }
       total.title=isFeature?feature.detailText:details?[details.castingTime,details.range].filter(Boolean).join(" · "):"";
     }

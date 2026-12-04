@@ -358,11 +358,14 @@ export async function mountCallLightningTurnPromptController() {
       }
     }
   });
+  // Also the hit points and a token taken off the scene (05/12): Hunter's Mark and Hex offer to move when their creature
+  // drops to 0 HP or is deleted during the caster's own turn, not only at the start of its next one.
   unsubscribeItems = subscribeSceneItemChanges(
     () => { void requestCurrentTurn(); },
     {
-      domains: ["effects", "zone"],
-      filter: (event) => !event?.derived?.output,
+      filter: (event) => !event?.derived?.output
+        && (["effects", "zone", "hp"].some((domain) => event?.domains?.includes(domain))
+          || (Array.isArray(event?.removedItems) && event.removedItems.length > 0)),
     },
   );
   unsubscribeSceneReady = OBR.scene.onReadyChange((ready) => {

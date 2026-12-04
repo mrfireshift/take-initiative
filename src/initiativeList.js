@@ -5782,6 +5782,20 @@ function entryFromSceneItem(it, characterBuildBySourceId = null) {
       const [key] = Object.keys(conc);
       return key ? String(conc[key]?.name || "").trim() || key : null;
     })(),
+    // Its instance and spell (05/12): the caster's concentration pill opens the spell's actions with its ⚡ (Hunter's
+    // Mark whose creature is gone: only the caster's pill is left to move it).
+    concInstanceId: (() => {
+      const conc = meta[CONC_META_KEY];
+      if (!conc || typeof conc !== "object") return null;
+      const [key] = Object.keys(conc);
+      return key ? String(conc[key]?.instanceId || "").trim() || null : null;
+    })(),
+    concSpellId: (() => {
+      const conc = meta[CONC_META_KEY];
+      if (!conc || typeof conc !== "object") return null;
+      const [key] = Object.keys(conc);
+      return key ? String(conc[key]?.spellId || "").trim() || null : null;
+    })(),
   };
 }
 
