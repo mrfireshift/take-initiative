@@ -93,8 +93,8 @@
       }
       /* Switched on (Alt+X): «Il gruppo» lit, so the GM sees why the bands stay. */
       [data-peek-toggle="true"] [data-party-glance="1"] {
-        background: rgba(59,130,246,.92) !important;
-        box-shadow: 0 0 0 2px rgba(191,219,254,.75), inset 0 1px 0 rgba(255,255,255,.18) !important;
+        background: rgba(var(--obrt-accent-mid-rgb), .92) !important;
+        box-shadow: 0 0 0 2px rgba(var(--obrt-accent-text-rgb), .75), inset 0 1px 0 rgba(255,255,255,.18) !important;
       }
 
       /* The round in the compact bar's left column: a small caption over a number large enough for the table. */
@@ -141,7 +141,7 @@
         width: 30px !important;
         min-width: 30px !important;
         padding: 0 !important;
-        outline: 1px solid rgba(147, 197, 253, .72);
+        outline: 1px solid rgba(var(--obrt-accent-pale-rgb), .72);
         outline-offset: 1px;
       }
       [data-compact-card="1"] [data-badge="init"] input {

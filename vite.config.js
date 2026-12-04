@@ -17,6 +17,17 @@ const vttBuild = () => ({
     alias: [{ find: /^@owlbear-rodeo\/sdk$/, replacement: path.resolve(process.cwd(), "src/platform/vtt/sdk.js") }],
   },
   build: { outDir: "dist-vtt" },
+  plugins: [
+    // Every page gets the VTT's accent (src/platform/vtt/accent.css, lot PU-2 of the VTT's docs/STUDIO_POPUP.md):
+    // a stylesheet in the head, so no page shows the blue first.
+    {
+      name: "take-initiative-vtt-accent",
+      transformIndexHtml: {
+        order: "pre",
+        handler: (html) => html.replace("</head>", '    <link rel="stylesheet" href="/src/platform/vtt/accent.css" />\n  </head>'),
+      },
+    },
+  ],
 });
 
 export default defineConfig(({ mode }) => {
@@ -39,6 +50,7 @@ export default defineConfig(({ mode }) => {
     }),
     // `npm run dev` only: the measurement session saves the probe's exports in perf-runs/ (src/perfSessionRunner.js).
     perfRunsDevPlugin(),
+    ...(vtt ? vtt.plugins : []),
     {
       name: "take-initiative-build-info",
       generateBundle() {

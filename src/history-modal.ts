@@ -371,13 +371,13 @@ function button(label: string, tone = "default", iconPath = "", iconOnly = false
     minHeight: "32px",
     padding: "0 10px",
     border: tone === "primary"
-      ? "1px solid rgba(96,165,250,.72)"
+      ? "1px solid rgba(var(--obrt-accent-light-rgb), .72)"
       : tone === "danger"
         ? "1px solid rgba(248,113,113,.72)"
         : "1px solid rgba(148,163,184,.24)",
     borderRadius: "8px",
     background: tone === "primary"
-      ? "#2563eb"
+      ? "rgb(var(--obrt-accent-rgb))"
       : tone === "danger"
         ? "rgba(153,27,27,.42)"
         : "#0f172a",
@@ -839,7 +839,7 @@ function makeUndoPanel(undoState: any, onDone: (message: string) => Promise<void
         checkbox.disabled = readiness?.undoable !== true;
         if (selected) {
           row.classList.add("selected");
-          row.style.background = "rgba(30,64,175,.28)";
+          row.style.background = "rgba(var(--obrt-accent-deep-rgb), .28)";
         } else {
           row.classList.remove("selected");
           row.style.background = "rgba(15,23,42,.72)";
@@ -867,7 +867,7 @@ function makeUndoPanel(undoState: any, onDone: (message: string) => Promise<void
       Object.assign(row.style, { display: "grid", gridTemplateColumns: "auto minmax(0,1fr) auto", alignItems: "center", gap: "7px", padding: "6px 8px", borderRadius: "7px" });
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
-      checkbox.style.accentColor = "#2563eb";
+      checkbox.style.accentColor = "rgb(var(--obrt-accent-rgb))";
       const text = document.createElement("span");
       text.className = "undo-row-label";
       text.textContent = String(entry?.label || "Modifica");

@@ -100,7 +100,7 @@
   --obrt-muted: rgba(255, 255, 255, .66);
   --obrt-dim: rgba(255, 255, 255, .48);
   --obrt-line: rgba(148, 163, 184, .20);
-  --obrt-line-strong: rgba(96, 165, 250, .52);
+  --obrt-line-strong: rgba(var(--obrt-accent-light-rgb), .52);
   --obrt-surface: #0f172a;
   --obrt-surface-soft: rgba(15, 23, 42, .58);
   --obrt-surface-row: rgba(15, 23, 42, .72);
@@ -112,7 +112,17 @@
   --obrt-faction-enemy: #ef4444;
   --obrt-faction-ally: #22c55e;
   --obrt-faction-neutral: #eab308;
-  --obrt-accent: #2563eb;
+  /* The accent and its shades (lot PU-2 of the VTT's docs/STUDIO_POPUP.md): Take Initiative's blue here, on Owlbear;
+     the VTT gives them its shell's purple (src/platform/vtt/accent.css). Triplets, for rgba(var(--…), alpha).
+     Colours that say something (factions, damage, cure, temporary HP, the movement bar) do not use them. */
+  --obrt-accent-rgb: 37, 99, 235;
+  --obrt-accent-strong-rgb: 29, 78, 216;
+  --obrt-accent-deep-rgb: 30, 64, 175;
+  --obrt-accent-mid-rgb: 59, 130, 246;
+  --obrt-accent-light-rgb: 96, 165, 250;
+  --obrt-accent-pale-rgb: 147, 197, 253;
+  --obrt-accent-text-rgb: 191, 219, 254;
+  --obrt-accent: rgb(var(--obrt-accent-rgb));
   --obrt-danger: #dc2626;
   --obrt-warning: #f59e0b;
   --obrt-success: #16a34a;
@@ -131,7 +141,7 @@
   --obrt-btn-bg: rgba(255, 255, 255, .055);
   --obrt-btn-bg-hover: rgba(255, 255, 255, .10);
   --obrt-btn-primary-bg: var(--obrt-accent);
-  --obrt-btn-primary-bg-hover: #1d4ed8;
+  --obrt-btn-primary-bg-hover: rgb(var(--obrt-accent-strong-rgb));
   --obrt-btn-primary-border: rgba(255, 255, 255, .20);
   --obrt-btn-danger-bg: rgba(220, 38, 38, .28);
   --obrt-btn-danger-bg-hover: rgba(220, 38, 38, .46);

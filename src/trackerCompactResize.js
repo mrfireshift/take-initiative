@@ -45,8 +45,8 @@ function mountResizeStyle() {
     .tbp-compact-resize-handle:hover::after,
     .tbp-compact-resize-handle:focus-visible::after,
     .tbp-compact-resize-handle[data-resizing="1"]::after {
-      background: rgba(96, 165, 250, .88);
-      box-shadow: 0 0 8px rgba(59, 130, 246, .55);
+      background: rgba(var(--obrt-accent-light-rgb), .88);
+      box-shadow: 0 0 8px rgba(var(--obrt-accent-mid-rgb), .55);
     }
   `;
   document.head.appendChild(style);

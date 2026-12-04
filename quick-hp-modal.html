@@ -42,7 +42,7 @@
     .amount-wrap { display: grid; gap: var(--obrt-space-xs); }
     .caption { color: var(--muted); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-bold); letter-spacing: var(--obrt-tracking-wide); text-transform: uppercase; line-height: var(--obrt-leading-snug); }
     .amount { width: 100%; height: 42px; padding: 5px 10px; border: 1px solid rgba(148, 163, 184, .28); border-radius: var(--obrt-radius-lg); outline: none; background: var(--surface); color: #fff; font-size: 22px; font-weight: var(--obrt-weight-bold); text-align: center; font-variant-numeric: tabular-nums; }
-    .amount:focus { border-color: rgba(96, 165, 250, .7); box-shadow: 0 0 0 2px rgba(37, 99, 235, .18); }
+    .amount:focus { border-color: rgba(var(--obrt-accent-light-rgb), .7); box-shadow: 0 0 0 2px rgba(var(--obrt-accent-rgb), .18); }
     /* The value sits next to Apply, under the targets: choose the mode, tick the targets, type the value, apply. */
     .footer .amount-wrap { display: flex; align-items: center; gap: var(--obrt-space-sm); }
     .footer .amount { width: 92px; height: var(--obrt-btn-height-lg, 36px); font-size: 18px; }
@@ -55,22 +55,22 @@
     .target-section { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: var(--obrt-space-sm); overflow: hidden; }
     .target-header { display: flex; flex-direction: column; gap: var(--obrt-space-xs); width: 100%; }
     .target-heading { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 20px; }
-    .target-count { color: #60a5fa; font-size: var(--obrt-type-body); font-weight: var(--obrt-weight-medium); }
+    .target-count { color: rgb(var(--obrt-accent-light-rgb)); font-size: var(--obrt-type-body); font-weight: var(--obrt-weight-medium); }
     .target-actions { display: flex; align-items: center; gap: var(--obrt-space-xs); width: 100%; }
     .target-actions, .bulk-actions, .footer-actions { gap: 5px; }
     .small { min-height: 27px; padding: 4px 9px; border: 1px solid var(--obrt-btn-border); border-radius: var(--obrt-btn-radius); background: var(--obrt-btn-bg); color: inherit; cursor: pointer; }
     .target-name-filter { flex: 1 1 auto; min-width: 0; width: auto; min-height: var(--obrt-h-control-sm); padding: 4px var(--obrt-space-md); border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: var(--surface); color: inherit; font-size: var(--obrt-type-secondary); outline: none; }
     .faction-toggle { min-height: var(--obrt-h-control-sm); padding: 0 var(--obrt-space-md); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); border-radius: var(--obrt-radius-md); }
-    .faction-toggle.active { background: rgba(37, 99, 235, .42); border-color: rgba(96, 165, 250, .72); }
+    .faction-toggle.active { background: rgba(var(--obrt-accent-rgb), .42); border-color: rgba(var(--obrt-accent-light-rgb), .72); }
     .faction-toggle.active[data-hp-faction=pc] { background: rgba(56, 189, 248, .30); border-color: rgba(56, 189, 248, .60); color: #bae6fd; }
     .faction-toggle.active[data-hp-faction=ally] { background: rgba(34, 197, 94, .30); border-color: rgba(34, 197, 94, .60); color: #bbf7d0; }
     .faction-toggle.active[data-hp-faction=neutral] { background: rgba(234, 179, 8, .30); border-color: rgba(234, 179, 8, .60); color: #fef08a; }
     .faction-toggle.active[data-hp-faction=enemy] { background: rgba(239, 68, 68, .30); border-color: rgba(239, 68, 68, .60); color: #fecaca; }
     .target-list { flex: 1 1 0; min-height: 0; display: grid; align-content: start; gap: 5px; padding: var(--obrt-space-md); overflow-y: auto; border: 1px solid var(--line); border-radius: var(--obrt-radius-lg); background: var(--surface-soft); scrollbar-width: thin; }
     .target { display: grid; grid-template-columns: 20px minmax(105px, 1fr) minmax(104px, auto) minmax(145px, auto); align-items: center; gap: 7px; min-height: 46px; padding: 6px 8px; border: 1px solid rgba(148, 163, 184, .14); border-radius: var(--obrt-radius-md); background: var(--surface-row); cursor: pointer; transition: border-color var(--obrt-motion-fast, 120ms) ease, background-color var(--obrt-motion-fast, 120ms) ease; }
-    .target.selected { border-color: rgba(96, 165, 250, .62); background: rgba(30, 64, 175, .24); }
+    .target.selected { border-color: rgba(var(--obrt-accent-light-rgb), .62); background: rgba(var(--obrt-accent-deep-rgb), .24); }
     .target.disabled { opacity: .46; cursor: default; }
-    .target input { accent-color: #2563eb; }
+    .target input { accent-color: rgb(var(--obrt-accent-rgb)); }
     .identity { min-width: 0; display: flex; align-items: center; gap: 7px; }
     .faction { width: 8px; height: 8px; flex: 0 0 auto; border-radius: var(--obrt-radius-pill); box-shadow: 0 0 7px currentColor; }
     .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--obrt-type-body); font-weight: var(--obrt-weight-semibold); }
@@ -95,8 +95,8 @@
     .bulk-panel { flex: 0 0 auto; border: 1px solid var(--line); border-radius: var(--obrt-radius-lg); background: var(--surface-soft); overflow: hidden; }
     .bulk-row { min-height: 42px; padding: var(--obrt-space-md); }
     .bulk-actions { margin-left: auto; }
-    .bulk-actions .small { min-width: 0; color: #bfdbfe; font-size: var(--obrt-type-secondary); }
-    .bulk-panel > .status { min-height: 30px; padding: var(--obrt-space-md); border-top: 1px solid rgba(148, 163, 184, .14); color: #bfdbfe; font-size: var(--obrt-type-secondary); }
+    .bulk-actions .small { min-width: 0; color: rgb(var(--obrt-accent-text-rgb)); font-size: var(--obrt-type-secondary); }
+    .bulk-panel > .status { min-height: 30px; padding: var(--obrt-space-md); border-top: 1px solid rgba(148, 163, 184, .14); color: rgb(var(--obrt-accent-text-rgb)); font-size: var(--obrt-type-secondary); }
     /* No message, no row: the empty status left a bordered box under "Imposta selezionati". */
     .bulk-panel > .status:empty { display: none; }
     /* Lot U3a: what Warding Bond and Death Ward will do to this command, one line each. */

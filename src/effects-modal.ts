@@ -501,7 +501,7 @@ async function render(sourceId: string, preservedTargetIds: string[] | null = nu
     checkbox.type = "checkbox";
     checkbox.checked = initialIds.has(target.id);
     checkbox.value = target.id;
-    checkbox.style.accentColor = "#2563eb";
+    checkbox.style.accentColor = "rgb(var(--obrt-accent-rgb))";
     checkbox.style.margin = "0";
     const faction = document.createElement("span");
     const color = factionColor(target);
@@ -630,7 +630,7 @@ async function render(sourceId: string, preservedTargetIds: string[] | null = nu
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
       checkbox.disabled = row.managed;
-      checkbox.style.accentColor = "#2563eb";
+      checkbox.style.accentColor = "rgb(var(--obrt-accent-rgb))";
       checkbox.addEventListener("change", () => {
         if (checkbox.checked) selectedEffectRows.add(key);
         else selectedEffectRows.delete(key);

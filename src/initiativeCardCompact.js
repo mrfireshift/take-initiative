@@ -444,7 +444,7 @@ export function __buildCompactEffectPill(
       cursor: "pointer",
     });
     actions.addEventListener("mouseenter", () => {
-      actions.style.background = "rgba(37,99,235,.8)";
+      actions.style.background = "rgba(var(--obrt-accent-rgb), .8)";
     });
     actions.addEventListener("mouseleave", () => {
       actions.style.background = "rgba(0,0,0,.28)";

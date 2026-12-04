@@ -1,0 +1,17 @@
+/* The VTT's accent (lot PU-2 of take-initiative-vtt's docs/STUDIO_POPUP.md, decision PU-D2 (a)): in the VTT, Take
+   Initiative's accent is the shell's purple (its --accent, #bb99ff, Owlbear's), so one screen has one accent. Only the
+   shades of public/ui-typography.css change: primary buttons, active tabs, switches, counts and focus rings follow;
+   the colours that say something (factions, damage, cure, temporary HP, the movement bar) stay.
+   The VTT build alone links this file into every page, after the others (vite.config.js, `--mode vtt`); on Owlbear
+   nothing changes. html:root wins over ui-typography.css's :root whatever the order. */
+html:root {
+  /* Filled with white text (primary buttons, the switch's knob track, the active tab): deep enough to read. */
+  --obrt-accent-rgb: 124, 88, 224;
+  --obrt-accent-strong-rgb: 108, 72, 204;
+  --obrt-accent-deep-rgb: 84, 56, 166;
+  --obrt-accent-mid-rgb: 150, 112, 240;
+  /* Borders, rings and accent text: the shell's own purple and two lighter steps. */
+  --obrt-accent-light-rgb: 187, 153, 255;
+  --obrt-accent-pale-rgb: 207, 184, 255;
+  --obrt-accent-text-rgb: 224, 211, 255;
+}

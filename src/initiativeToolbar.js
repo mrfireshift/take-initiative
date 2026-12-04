@@ -88,11 +88,11 @@ export function decorateToolbarControl(
 export function setToolbarToggleVisual(wrap, active, { compact } = {}) {
   wrap.setAttribute("aria-pressed", active ? "true" : "false");
   wrap.style.background = active
-    ? "linear-gradient(180deg, rgba(37,99,235,.88), rgba(30,64,175,.72))"
+    ? "linear-gradient(180deg, rgba(var(--obrt-accent-rgb), .88), rgba(var(--obrt-accent-deep-rgb), .72))"
     : "linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025))";
-  wrap.style.borderColor = active ? "rgba(147,197,253,.8)" : "rgba(148,163,184,.24)";
+  wrap.style.borderColor = active ? "rgba(var(--obrt-accent-pale-rgb), .8)" : "rgba(148,163,184,.24)";
   wrap.style.boxShadow = active
-    ? "inset 0 1px 0 rgba(255,255,255,.2), 0 5px 14px rgba(30,64,175,.26)"
+    ? "inset 0 1px 0 rgba(255,255,255,.2), 0 5px 14px rgba(var(--obrt-accent-deep-rgb), .26)"
     : compact ? "none" : "inset 0 1px 0 rgba(255,255,255,.04)";
 }
 
@@ -268,13 +268,13 @@ export function applyToolbarLayoutPresentation(
       overflow: "hidden",
       borderRadius: classic ? "10px" : "9px",
       border: active
-        ? "1px solid rgba(147,197,253,.8)"
+        ? "1px solid rgba(var(--obrt-accent-pale-rgb), .8)"
         : "1px solid rgba(148,163,184,.24)",
       background: active
-        ? "linear-gradient(180deg, rgba(37,99,235,.88), rgba(30,64,175,.72))"
+        ? "linear-gradient(180deg, rgba(var(--obrt-accent-rgb), .88), rgba(var(--obrt-accent-deep-rgb), .72))"
         : "linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025))",
       boxShadow: active
-        ? "inset 0 1px 0 rgba(255,255,255,.2), 0 5px 14px rgba(30,64,175,.26)"
+        ? "inset 0 1px 0 rgba(255,255,255,.2), 0 5px 14px rgba(var(--obrt-accent-deep-rgb), .26)"
         : "inset 0 1px 0 rgba(255,255,255,.04)",
     });
     const icon = control.querySelector("img");

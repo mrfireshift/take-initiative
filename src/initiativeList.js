@@ -1982,8 +1982,8 @@ function makeOptionsBtn() {
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    border: "1px solid rgba(147,197,253,.55)",
-    background: "rgba(30,64,175,.48)",
+    border: "1px solid rgba(var(--obrt-accent-pale-rgb), .55)",
+    background: "rgba(var(--obrt-accent-deep-rgb), .48)",
     color: "#fff",
     lineHeight: "1",
     borderRadius: "8px",
@@ -2172,8 +2172,8 @@ function makeHistoryBtn() {
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    border: "1px solid rgba(147,197,253,.62)",
-    background: "rgba(30,64,175,.58)",
+    border: "1px solid rgba(var(--obrt-accent-pale-rgb), .62)",
+    background: "rgba(var(--obrt-accent-deep-rgb), .58)",
     color: "#fff",
     fontSize: "14px",
     fontWeight: "700",
@@ -2215,8 +2215,8 @@ function makeGroupRestBtn() {
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    border: "1px solid rgba(147,197,253,.62)",
-    background: "rgba(30,64,175,.58)",
+    border: "1px solid rgba(var(--obrt-accent-pale-rgb), .62)",
+    background: "rgba(var(--obrt-accent-deep-rgb), .58)",
     color: "#fff",
     borderRadius: "8px",
     cursor: "pointer",
@@ -2277,8 +2277,8 @@ function makePartyGlanceBtn() {
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    border: "1px solid rgba(147,197,253,.62)",
-    background: "rgba(30,64,175,.58)",
+    border: "1px solid rgba(var(--obrt-accent-pale-rgb), .62)",
+    background: "rgba(var(--obrt-accent-deep-rgb), .58)",
     color: "#fff",
     borderRadius: "8px",
     cursor: "pointer",
@@ -2546,7 +2546,7 @@ Object.assign(zoomChk.style, {
   margin: "0",
   opacity: "1",
   pointerEvents: "auto",
-  accentColor: "#60a5fa",
+  accentColor: "rgb(var(--obrt-accent-light-rgb))",
 });
 zoomChk.title = "Centra automaticamente la scena sul token attivo";
 
@@ -2612,13 +2612,13 @@ function setTrackedMoveButtonActive(active, { commit = true } = {}) {
   if (commit) setSpeedCheckEnabled(trackedMoveActive);
   trackedMoveButton.setAttribute("aria-pressed", active ? "true" : "false");
   trackedMoveButton.style.background = active
-    ? "linear-gradient(180deg, rgba(37,99,235,.88), rgba(30,64,175,.72))"
+    ? "linear-gradient(180deg, rgba(var(--obrt-accent-rgb), .88), rgba(var(--obrt-accent-deep-rgb), .72))"
     : "linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025))";
   trackedMoveButton.style.borderColor = active
-    ? "rgba(147,197,253,.8)"
+    ? "rgba(var(--obrt-accent-pale-rgb), .8)"
     : "rgba(148,163,184,.24)";
   trackedMoveButton.style.boxShadow = active
-    ? "inset 0 1px 0 rgba(255,255,255,.2), 0 5px 14px rgba(30,64,175,.26)"
+    ? "inset 0 1px 0 rgba(255,255,255,.2), 0 5px 14px rgba(var(--obrt-accent-deep-rgb), .26)"
     : "inset 0 1px 0 rgba(255,255,255,.04)";
 }
 
@@ -2813,7 +2813,7 @@ Object.assign(movementCompactLimitCheckbox.style, {
   width: "13px",
   height: "13px",
   margin: "0",
-  accentColor: "#3b82f6",
+  accentColor: "rgb(var(--obrt-accent-mid-rgb))",
   cursor: "pointer",
 });
 movementCompactLimitControl.appendChild(movementCompactLimitCheckbox);
@@ -2891,7 +2891,7 @@ movementLimitControl.append(movementLimitCheckbox, movementLimitIcon);
 setToolbarToggleVisual(movementLimitControl, false);
 movementLimitCheckbox.addEventListener("focus", () => {
   if (movementLimitCheckbox.matches(":focus-visible")) {
-    movementLimitControl.style.outline = "2px solid rgba(147,197,253,.75)";
+    movementLimitControl.style.outline = "2px solid rgba(var(--obrt-accent-pale-rgb), .75)";
   }
 });
 movementLimitCheckbox.addEventListener("blur", () => {
@@ -3021,7 +3021,7 @@ function setMovementModeMenuOpen(open, focusOption = false) {
   movementModeTrigger.setAttribute("aria-expanded", movementModeMenuOpen ? "true" : "false");
   if (movementSpeedCell) {
     movementSpeedCell.style.borderColor = movementModeMenuOpen
-      ? "rgba(96,165,250,.75)"
+      ? "rgba(var(--obrt-accent-light-rgb), .75)"
       : movementModeRestingBorder();
   }
   if (movementModeMenuOpen && focusOption) {
@@ -3040,7 +3040,7 @@ movementModeTrigger.addEventListener("keydown", (event) => {
   setMovementModeMenuOpen(true, true);
 });
 movementModeTrigger.addEventListener("focus", () => {
-  if (movementSpeedCell) movementSpeedCell.style.borderColor = "rgba(96,165,250,.75)";
+  if (movementSpeedCell) movementSpeedCell.style.borderColor = "rgba(var(--obrt-accent-light-rgb), .75)";
 });
 movementModeTrigger.addEventListener("blur", () => {
   if (!movementModeMenuOpen && movementSpeedCell) {
@@ -3088,7 +3088,7 @@ function syncMovementModeSelect(snapshot) {
       // A control's height only with the menu; as text it is a word beside the name.
       height: selectable ? "22px" : "auto",
       background: selectable ? "rgba(255,255,255,.05)" : "transparent",
-      borderColor: selectable && focused ? "rgba(96,165,250,.75)" : movementModeRestingBorder(),
+      borderColor: selectable && focused ? "rgba(var(--obrt-accent-light-rgb), .75)" : movementModeRestingBorder(),
     });
   }
   if (!selectable) return;
@@ -3129,7 +3129,7 @@ function syncMovementModeSelect(snapshot) {
   for (const option of movementModeMenu.querySelectorAll("[role='option']")) {
     const selected = option.dataset.mode === snapshot.activeMode;
     option.setAttribute("aria-selected", selected ? "true" : "false");
-    option.style.background = selected ? "rgba(37,99,235,.42)" : "transparent";
+    option.style.background = selected ? "rgba(var(--obrt-accent-rgb), .42)" : "transparent";
   }
   movementModeTrigger.title = `Modalità attiva: ${snapshot.activeModeLabel}`;
 }
@@ -3543,7 +3543,7 @@ function buildEffectsDisplayModeArrow(symbol, label) {
     transition: "background var(--obrt-motion-fast, 120ms) ease, color var(--obrt-motion-fast, 120ms) ease, transform var(--obrt-motion-fast, 120ms) ease",
   });
   button.addEventListener("pointerenter", () => {
-    button.style.background = "rgba(96,165,250,.18)";
+    button.style.background = "rgba(var(--obrt-accent-light-rgb), .18)";
     button.style.color = "#ffffff";
   });
   button.addEventListener("pointerleave", () => {
@@ -4050,8 +4050,8 @@ function applyClassicRoundButtonColors() {
       boxShadow: "inset 0 1px 0 rgba(255,255,255,.08)",
     }],
     [roundPill.querySelector('[data-options-panel="1"]'), {
-      border: "1px solid rgba(147,197,253,.55)",
-      background: "rgba(30,64,175,.48)",
+      border: "1px solid rgba(var(--obrt-accent-pale-rgb), .55)",
+      background: "rgba(var(--obrt-accent-deep-rgb), .48)",
       boxShadow: "inset 0 1px 0 rgba(255,255,255,.08)",
     }],
     [roundPill.querySelector('[data-clear-initiative="1"]'), {
@@ -4060,8 +4060,8 @@ function applyClassicRoundButtonColors() {
       boxShadow: "inset 0 1px 0 rgba(255,255,255,.08)",
     }],
     [roundPill.querySelector('[data-history="1"]'), {
-      border: "1px solid rgba(147,197,253,.62)",
-      background: "rgba(30,64,175,.58)",
+      border: "1px solid rgba(var(--obrt-accent-pale-rgb), .62)",
+      background: "rgba(var(--obrt-accent-deep-rgb), .58)",
       boxShadow: "inset 0 1px 0 rgba(255,255,255,.08)",
     }],
   ];
@@ -4173,9 +4173,9 @@ function applyHeaderLayoutPresentation(compact) {
     padding: "0",
     gap: "0",
     justifyContent: "center",
-    border: "1px solid rgba(147,197,253,.62)",
+    border: "1px solid rgba(var(--obrt-accent-pale-rgb), .62)",
     borderRadius: "10px",
-    background: "rgba(30,64,175,.58)",
+    background: "rgba(var(--obrt-accent-deep-rgb), .58)",
     boxShadow: "inset 0 1px 0 rgba(255,255,255,.08)",
     color: "#fff",
     fontSize: "9px",
@@ -4228,9 +4228,9 @@ function applyHeaderLayoutPresentation(compact) {
     btnPrev.setAttribute("aria-label", btnPrev.title);
     btnNext.setAttribute("aria-label", btnNext.title);
     Object.assign(btnNext.style, {
-      border: "1px solid rgba(96,165,250,.86)",
-      background: "linear-gradient(180deg, rgba(37,99,235,.92), rgba(30,64,175,.82))",
-      boxShadow: "inset 0 1px 0 rgba(255,255,255,.18), 0 4px 10px rgba(30,64,175,.28)",
+      border: "1px solid rgba(var(--obrt-accent-light-rgb), .86)",
+      background: "linear-gradient(180deg, rgba(var(--obrt-accent-rgb), .92), rgba(var(--obrt-accent-deep-rgb), .82))",
+      boxShadow: "inset 0 1px 0 rgba(255,255,255,.18), 0 4px 10px rgba(var(--obrt-accent-deep-rgb), .28)",
     });
     Object.assign(btnPrev.style, {
       border: "1px solid rgba(148,163,184,.28)",
@@ -4444,10 +4444,10 @@ function applyTrackerLayout() {
         height: "100%",
         minHeight: "28px",
         padding: "0",
-        border: primary ? "1px solid rgba(96,165,250,.82)" : "1px solid transparent",
+        border: primary ? "1px solid rgba(var(--obrt-accent-light-rgb), .82)" : "1px solid transparent",
         borderRadius: "10px",
         background: primary
-          ? "linear-gradient(180deg, rgba(37,99,235,.90), rgba(30,64,175,.78))"
+          ? "linear-gradient(180deg, rgba(var(--obrt-accent-rgb), .90), rgba(var(--obrt-accent-deep-rgb), .78))"
           : "rgba(8,12,21,.28)",
         boxShadow: primary ? "inset 0 1px 0 rgba(255,255,255,.16)" : "none",
         fontSize: "24px",
@@ -4578,9 +4578,9 @@ function applyTrackerLayout() {
         height: "26px",
         minHeight: "",
         padding: "0 6px",
-        border: primary ? "1px solid rgba(96,165,250,.58)" : "1px solid transparent",
+        border: primary ? "1px solid rgba(var(--obrt-accent-light-rgb), .58)" : "1px solid transparent",
         borderRadius: "8px",
-        background: primary ? "rgba(37,99,235,.34)" : "transparent",
+        background: primary ? "rgba(var(--obrt-accent-rgb), .34)" : "transparent",
         boxShadow: primary ? "inset 0 1px 0 rgba(255,255,255,.10)" : "none",
         fontSize: "15px",
       });

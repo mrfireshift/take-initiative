@@ -146,7 +146,7 @@ export function mountChipsWithOverflow(
       expanded ? "Comprimi effetti" : `Mostra altri ${hidden.length} effetti`,
     );
     setIconContent(more, expanded ? "minus.svg" : "more.svg");
-    more.style.background = expanded ? "rgba(59,130,246,.64)" : "rgba(0,0,0,.72)";
+    more.style.background = expanded ? "rgba(var(--obrt-accent-mid-rgb), .64)" : "rgba(0,0,0,.72)";
     more.title = expanded ? "Comprimi effetti" : `Mostra altri ${hidden.length} effetti`;
   };
   more.addEventListener("click", (event) => {

@@ -105,7 +105,7 @@ test("decorateToolbarControl e toggle visuale preservano stati classic e compact
   assert.equal(control.attributes["aria-pressed"], "true");
   assert.equal(
     control.style.background,
-    "linear-gradient(180deg, rgba(37,99,235,.88), rgba(30,64,175,.72))",
+    "linear-gradient(180deg, rgba(var(--obrt-accent-rgb), .88), rgba(var(--obrt-accent-deep-rgb), .72))",
   );
 });
 
@@ -145,7 +145,7 @@ test("la presentazione toolbar passa tra layout esteso e compatto", () => {
   assert.equal(encounterToolbar.heading.style.display, "block");
   assert.equal(activeControl.style.width, "100%");
   assert.equal(activeControl.querySelector("[data-toolbar-caption='1']").style.display, "block");
-  assert.match(activeControl.style.border, /147,197,253/);
+  assert.match(activeControl.style.border, /--obrt-accent-pale-rgb/);
   // The caption has the button's whole width and ends in "…" rather than touching the edges.
   assert.equal(activeControl.style.padding, "0");
   assert.equal(activeControl.querySelector("[data-toolbar-caption='1']").style.textOverflow, "ellipsis");

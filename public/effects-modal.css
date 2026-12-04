@@ -2,12 +2,12 @@
   --effects-text: var(--obrt-text, #fff);
   --effects-muted: var(--obrt-muted, rgba(255, 255, 255, .66));
   --effects-line: var(--obrt-line, rgba(148, 163, 184, .20));
-  --effects-line-strong: rgba(96, 165, 250, .52);
+  --effects-line-strong: rgba(var(--obrt-accent-light-rgb), .52);
   --effects-surface: var(--obrt-surface-row, rgba(15, 23, 42, .72));
   --effects-surface-soft: var(--obrt-surface-soft, rgba(15, 23, 42, .58));
   --effects-surface-strong: var(--obrt-surface, #0f172a);
-  --effects-primary: #2563eb;
-  --effects-primary-hover: #1d4ed8;
+  --effects-primary: rgb(var(--obrt-accent-rgb));
+  --effects-primary-hover: rgb(var(--obrt-accent-strong-rgb));
 }
 
 html, body {
@@ -155,8 +155,8 @@ html, body {
 }
 
 .effects-control:focus {
-  border-color: rgba(96, 165, 250, .7);
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, .18);
+  border-color: rgba(var(--obrt-accent-light-rgb), .7);
+  box-shadow: 0 0 0 2px rgba(var(--obrt-accent-rgb), .18);
 }
 
 .effects-target-section {
@@ -182,7 +182,7 @@ html, body {
 }
 
 .effects-target-count {
-  color: #60a5fa;
+  color: rgb(var(--obrt-accent-light-rgb));
   font-size: var(--obrt-type-body, 12px);
   font-weight: var(--obrt-weight-medium, 500);
 }
@@ -210,8 +210,8 @@ html, body {
 }
 
 .effects-search-input:focus {
-  border-color: rgba(96, 165, 250, .7);
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, .18);
+  border-color: rgba(var(--obrt-accent-light-rgb), .7);
+  box-shadow: 0 0 0 2px rgba(var(--obrt-accent-rgb), .18);
 }
 
 .effects-faction-btn {
@@ -233,8 +233,8 @@ html, body {
 }
 
 .effects-faction-btn[aria-pressed="true"] {
-  background: rgba(37, 99, 235, .42);
-  border-color: rgba(96, 165, 250, .72);
+  background: rgba(var(--obrt-accent-rgb), .42);
+  border-color: rgba(var(--obrt-accent-light-rgb), .72);
 }
 
 .effects-faction-btn[aria-pressed="true"][data-faction="pc"] {
@@ -289,8 +289,8 @@ html, body {
 }
 
 .effects-target-row.selected {
-  border-color: rgba(96, 165, 250, .62);
-  background: rgba(30, 64, 175, .24);
+  border-color: rgba(var(--obrt-accent-light-rgb), .62);
+  background: rgba(var(--obrt-accent-deep-rgb), .24);
 }
 
 .effects-target-dot {
@@ -370,14 +370,14 @@ html, body {
 }
 
 .effects-btn-primary {
-  background: var(--obrt-btn-primary-bg, #2563eb);
+  background: var(--obrt-btn-primary-bg, rgb(var(--obrt-accent-rgb)));
   border-color: var(--obrt-btn-primary-border, rgba(255, 255, 255, .20));
   color: #fff;
   font-weight: var(--obrt-weight-bold, 700);
 }
 
 .effects-btn-primary:hover:not(:disabled) {
-  background: var(--obrt-btn-primary-bg-hover, #1d4ed8);
+  background: var(--obrt-btn-primary-bg-hover, rgb(var(--obrt-accent-strong-rgb)));
 }
 
 .effects-btn-danger {

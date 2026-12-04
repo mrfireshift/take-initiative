@@ -121,7 +121,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C13. Personaggi caricati fuori dall'iniziativa | 6 |
 | C14. Valori chiave sulle card (CA, CD, TS) | 7 |
 | C15. Statblock a parte, da tenere a schermo | 10 |
-| **D. Avvisi, registro e gioco online** | **89** |
+| **D. Avvisi, registro e gioco online** | **90** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
 | D3. Gioco online | 6 |
@@ -130,6 +130,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | D6. Libreria dei contenuti: gli statblock su tutti i computer | 6 |
 | D7. I dati di Take Initiative in un file, per il VTT | 8 |
 | D8. I popup alti quanto il contenuto (PU-1) | 6 |
+| D9. L'accento del VTT, Owlbear com'era (PU-2) | 1 |
 | **E. Verifiche guidate: bugfix e fluidità** | **11** |
 | E1. Verifica del bugfix (L23) e controlli a mano | 8 |
 | E2. Fluidità e misure, facoltative | 3 |
@@ -143,7 +144,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **864** |
+| **Totale** | **865** |
 
 ## A. Incantesimi
 
@@ -1704,6 +1705,12 @@ Fonte: `docs/STUDIO_POPUP.md` di take-initiative-vtt, decisione PU-D3 (a) e lott
 - [ ] **La scheda:** la Scheda personaggio si apre e cambia altezza tra le schede come prima. (voce nuova: STUDIO_POPUP.md di take-initiative-vtt, PU-1)
 - [ ] **Opzioni in una finestra stretta:** con la finestra del browser larga circa 1280 pixel, **Opzioni** si ferma prima della colonna degli strumenti di Owlbear a destra. A 1600 è larga come prima. Con il tracker agganciato a destra, Opzioni si apre a sinistra del tracker senza coprirlo. (voce nuova: STUDIO_POPUP.md di take-initiative-vtt, PU-1)
 - [ ] **Il menu del tracker compatto:** nel tracker compatto in basso, il pulsante **…** apre il menu sopra la barra, senza coprire le card. Con la barra spostata in alto, il menu si apre sotto. (voce nuova: STUDIO_POPUP.md di take-initiative-vtt, PU-1)
+
+### D9. L'accento del VTT, Owlbear com'era (PU-2)
+
+Fonte: `docs/STUDIO_POPUP.md` di take-initiative-vtt, decisione PU-D2 (a) e lotto PU-2. Fatto il 04/12. Nel VTT i pannelli prendono il viola del guscio; su Owlbear i colori sono gli stessi, ora scritti come variabili.
+
+- [ ] **Owlbear com'era:** su Owlbear apri il tracker, Opzioni, Registro, Riposo del gruppo, Il gruppo, Condizioni, Incantesimi ed Effetti: «Focus token», le linguette attive, gli interruttori, i pulsanti principali («Salva opzioni», «Aggiungi», «Riposo lungo») e i contatori «N selezionati» sono blu come prima, senza viola da nessuna parte. (voce nuova: STUDIO_POPUP.md di take-initiative-vtt, PU-2)
 
 ## E. Verifiche guidate: bugfix e fluidità
 
