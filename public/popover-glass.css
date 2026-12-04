@@ -1,7 +1,7 @@
 @import url("/ui-scrollbars.css");
 
 :root {
-  --obrt-popover-glass: rgba(42, 47, 64, .62);
+  --obrt-popover-glass: rgba(var(--obrt-raised-rgb, 42, 47, 64), .62);
   --obrt-popover-border: rgba(255, 255, 255, .16);
   --obrt-popover-backdrop: blur(18px) saturate(125%);
   --obrt-tracker-frost-image:

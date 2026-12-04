@@ -1,8 +1,8 @@
 :root {
   --obrt-scrollbar-size: 8px;
-  --obrt-scrollbar-thumb: rgba(148, 163, 184, .38);
-  --obrt-scrollbar-thumb-hover: rgba(148, 163, 184, .58);
-  --obrt-scrollbar-thumb-active: rgba(148, 163, 184, .76);
+  --obrt-scrollbar-thumb: rgba(var(--obrt-neutral-rgb, 148, 163, 184), .38);
+  --obrt-scrollbar-thumb-hover: rgba(var(--obrt-neutral-rgb, 148, 163, 184), .58);
+  --obrt-scrollbar-thumb-active: rgba(var(--obrt-neutral-rgb, 148, 163, 184), .76);
 }
 
 * {

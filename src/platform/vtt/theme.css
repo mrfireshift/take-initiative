@@ -1,0 +1,37 @@
+/* The VTT's theme for Take Initiative (lots PU-2 and UT of take-initiative-vtt's docs/STUDIO_POPUP.md): in the VTT,
+   Take Initiative takes the shell's colours (its apps/client/src/shell/theme.css), so one screen has one look. The VTT
+   build alone links this file into every page, after the others (vite.config.js, `--mode vtt`); on Owlbear nothing
+   changes. html:root wins over ui-typography.css's :root whatever the order. The colours that say something
+   (factions, damage, cure, temporary HP, concentration, the movement bar) never follow it. Today the values are the
+   shell's fixed ones (UT-D1 (a)); with the campaign's theme (TE-4 of the VTT's docs/STUDIO_TEMA.md) they come from it,
+   live, by the same rules. */
+html:root {
+  /* The accent (PU-D2 (a)). Filled with white text (primary buttons, the switch's knob track, the active tab): deep
+     enough to read. */
+  --obrt-accent-rgb: 124, 88, 224;
+  --obrt-accent-strong-rgb: 108, 72, 204;
+  --obrt-accent-deep-rgb: 84, 56, 166;
+  --obrt-accent-mid-rgb: 150, 112, 240;
+  /* Borders, rings and accent text: the shell's own purple and two lighter steps. */
+  --obrt-accent-light-rgb: 187, 153, 255;
+  --obrt-accent-pale-rgb: 207, 184, 255;
+  --obrt-accent-text-rgb: 224, 211, 255;
+
+  /* The surfaces (UT-D2 (a)). Defined here alone: on Owlbear every use carries its own slate as the fallback,
+     rgba(var(--obrt-surface-rgb, 15, 23, 42), .72), so Owlbear keeps its exact colours. Darkest to lightest:
+     - ground: under everything, the darkest backdrops (on Owlbear 2,6,23 … 10,14,24); the shell's --app-bg, darker;
+     - surface: panels, rows, fields, menus (15,23,42); the shell's --field;
+     - raised, raised-strong, raised-max: what stands on them, hover and pressed (30,41,59; 51,65,85; 71,85,105); the
+       shell's --paper, --paper-2 and one step more;
+     - neutral, neutral-light, neutral-pale: lines, quiet fills and secondary text (148,163,184; 203,213,225;
+       226,232,240); the shell's text over its paper at 66 %, 85 % and 93 %.
+     White text and white or black veils stay as they are (UT-D3 (a)): they read on any dark surface. */
+  --obrt-ground-rgb: 14, 15, 22;
+  --obrt-surface-rgb: 24, 27, 41;
+  --obrt-raised-rgb: 34, 38, 57;
+  --obrt-raised-strong-rgb: 43, 48, 73;
+  --obrt-raised-max-rgb: 60, 66, 98;
+  --obrt-neutral-rgb: 173, 171, 191;
+  --obrt-neutral-light-rgb: 214, 211, 232;
+  --obrt-neutral-pale-rgb: 232, 229, 246;
+}

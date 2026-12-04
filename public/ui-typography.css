@@ -99,13 +99,13 @@
   --obrt-text: #fff;
   --obrt-muted: rgba(255, 255, 255, .66);
   --obrt-dim: rgba(255, 255, 255, .48);
-  --obrt-line: rgba(148, 163, 184, .20);
+  --obrt-line: rgba(var(--obrt-neutral-rgb, 148, 163, 184), .20);
   --obrt-line-strong: rgba(var(--obrt-accent-light-rgb), .52);
-  --obrt-surface: #0f172a;
-  --obrt-surface-soft: rgba(15, 23, 42, .58);
-  --obrt-surface-row: rgba(15, 23, 42, .72);
+  --obrt-surface: rgb(var(--obrt-surface-rgb, 15, 23, 42));
+  --obrt-surface-soft: rgba(var(--obrt-surface-rgb, 15, 23, 42), .58);
+  --obrt-surface-row: rgba(var(--obrt-surface-rgb, 15, 23, 42), .72);
   --obrt-hover: rgba(255, 255, 255, .08);
-  --obrt-surface-0: #080b10;
+  --obrt-surface-0: rgb(var(--obrt-ground-rgb, 8, 11, 16));
 
   /* Role Colors: one value per role, in place of the near-duplicates spread across the files */
   --obrt-faction-pc: #3aa7ff;
@@ -137,7 +137,7 @@
   --obrt-btn-height-lg: var(--obrt-h-control-lg);
   --obrt-btn-radius: var(--obrt-radius-md);
   --obrt-btn-pad-x: var(--obrt-space-xl);
-  --obrt-btn-border: rgba(148, 163, 184, .28);
+  --obrt-btn-border: rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28);
   --obrt-btn-bg: rgba(255, 255, 255, .055);
   --obrt-btn-bg-hover: rgba(255, 255, 255, .10);
   --obrt-btn-primary-bg: var(--obrt-accent);
@@ -166,7 +166,7 @@
   --obrt-footer-gap: var(--obrt-space-md);
 
   /* Carets & Forms */
-  --obrt-select-bg: #0f172a;
+  --obrt-select-bg: rgb(var(--obrt-surface-rgb, 15, 23, 42));
   --obrt-select-caret-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M2 2 6 6 10 2' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 
   font-family: var(--obrt-font-ui);
@@ -392,7 +392,7 @@ select optgroup {
 }
 
 select:disabled {
-  background-color: #374151 !important;
+  background-color: rgb(var(--obrt-raised-strong-rgb, 55, 65, 81)) !important;
   color: rgba(255,255,255,.62);
 }
 

@@ -18,13 +18,13 @@ const vttBuild = () => ({
   },
   build: { outDir: "dist-vtt" },
   plugins: [
-    // Every page gets the VTT's accent (src/platform/vtt/accent.css, lot PU-2 of the VTT's docs/STUDIO_POPUP.md):
-    // a stylesheet in the head, so no page shows the blue first.
+    // Every page gets the VTT's theme (src/platform/vtt/theme.css, lots PU-2 and UT of the VTT's docs/STUDIO_POPUP.md):
+    // a stylesheet in the head, so no page shows Owlbear's colours first.
     {
-      name: "take-initiative-vtt-accent",
+      name: "take-initiative-vtt-theme",
       transformIndexHtml: {
         order: "pre",
-        handler: (html) => html.replace("</head>", '    <link rel="stylesheet" href="/src/platform/vtt/accent.css" />\n  </head>'),
+        handler: (html) => html.replace("</head>", '    <link rel="stylesheet" href="/src/platform/vtt/theme.css" />\n  </head>'),
       },
     },
   ],

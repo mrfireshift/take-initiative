@@ -1,10 +1,11 @@
-// Lot PU-2 of the VTT's docs/STUDIO_POPUP.md: the accent's shades, blue on Owlbear, the shell's purple in the VTT.
+// Lots PU-2 and UT of the VTT's docs/STUDIO_POPUP.md: the accent's shades, blue on Owlbear, the shell's purple in the
+// VTT; the surfaces, Owlbear's slates as fallbacks, the shell's surfaces in the VTT.
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 
 const typography = await readFile(new URL("../public/ui-typography.css", import.meta.url), "utf8");
-const vttAccent = await readFile(new URL("../src/platform/vtt/accent.css", import.meta.url), "utf8");
+const vttTheme = await readFile(new URL("../src/platform/vtt/theme.css", import.meta.url), "utf8");
 const viteConfig = await readFile(new URL("../vite.config.js", import.meta.url), "utf8");
 const shades = (css) => Object.fromEntries([...css.matchAll(/(--obrt-accent[a-z-]*-rgb):\s*([\d, ]+);/g)].map((m) => [m[1], m[2].trim()]));
 
@@ -22,15 +23,33 @@ test("on Owlbear the shades are Take Initiative's blues, as before", () => {
 });
 
 test("the VTT gives every shade a purple, with the shell's own as the light one", () => {
-  const vtt = shades(vttAccent);
+  const vtt = shades(vttTheme);
   assert.deepEqual(Object.keys(vtt).sort(), Object.keys(shades(typography)).sort());
   assert.equal(vtt["--obrt-accent-light-rgb"], "187, 153, 255");
-  assert.match(vttAccent, /^html:root \{/m);
+  assert.match(vttTheme, /^html:root \{/m);
 });
 
-test("only the VTT build links the VTT's accent, in every page's head", () => {
-  assert.match(viteConfig, /href="\/src\/platform\/vtt\/accent\.css"/);
+test("only the VTT build links the VTT's theme, in every page's head", () => {
+  assert.match(viteConfig, /href="\/src\/platform\/vtt\/theme\.css"/);
   assert.match(viteConfig, /\.\.\.\(vtt \? vtt\.plugins : \[\]\)/);
+});
+
+const tones = ["ground", "surface", "raised", "raised-strong", "raised-max", "neutral", "neutral-light", "neutral-pale"];
+const toneDefinitions = (css) => Object.fromEntries([...css.matchAll(/--obrt-([a-z-]+)-rgb:\s*([\d, ]+);/g)]
+  .filter((m) => tones.includes(m[1])).map((m) => [m[1], m[2].trim().split(/,\s*/).map(Number)]));
+
+test("the surface tones are the VTT's alone: Owlbear reads its own slates as fallbacks", () => {
+  assert.deepEqual(toneDefinitions(typography), {});
+  const vtt = toneDefinitions(vttTheme);
+  assert.deepEqual(Object.keys(vtt), tones);
+  // Darkest to lightest, always dark surfaces under light lines and text (TE-D3).
+  const light = ([r, g, b]) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const steps = tones.map((tone) => light(vtt[tone]));
+  assert.deepEqual([...steps].sort((a, b) => a - b), steps);
+  assert.ok(light(vtt["raised-max"]) < 80 && light(vtt.neutral) > 150);
+  assert.match(typography, /--obrt-surface: rgb\(var\(--obrt-surface-rgb, 15, 23, 42\)\);/);
+  assert.match(typography, /--obrt-line: rgba\(var\(--obrt-neutral-rgb, 148, 163, 184\), \.20\);/);
+  assert.match(typography, /--obrt-select-bg: rgb\(var\(--obrt-surface-rgb, 15, 23, 42\)\);/);
 });
 
 test("every panel uses the shades; the colours that say something stay blue", async () => {
