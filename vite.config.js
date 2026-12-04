@@ -24,10 +24,12 @@ const vttBuild = () => ({
       name: "take-initiative-vtt-theme",
       transformIndexHtml: {
         order: "pre",
-        // UT-5: and the module that follows the campaign's theme, live (src/platform/vtt/themeLive.js).
+        // UT-5: and the module that follows the campaign's theme, live (src/platform/vtt/themeLive.js); TE-7 of the
+        // VTT: before it, the window's «Riduci le animazioni» (displayLive.js), ahead of every page's own scripts.
         handler: (html) => html.replace(
           "</head>",
           '    <link rel="stylesheet" href="/src/platform/vtt/theme.css" />\n'
+            + '    <script type="module" src="/src/platform/vtt/displayLive.js"></script>\n'
             + '    <script type="module" src="/src/platform/vtt/themeLive.js"></script>\n  </head>',
         ),
       },
