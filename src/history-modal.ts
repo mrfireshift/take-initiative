@@ -488,7 +488,7 @@ function categoryBadge(event: any) {
     borderRadius: "999px",
     color: meta.tone,
     background: "rgb(var(--obrt-surface-rgb, 15, 23, 42))",
-    fontSize: "var(--obrt-type-micro, 9px)",
+    fontSize: "var(--obrt-type-micro)",
     fontWeight: "var(--obrt-weight-bold, 700)",
     letterSpacing: ".04em",
     textTransform: "uppercase",
@@ -541,7 +541,7 @@ function appendDetailSections(parent: HTMLElement, event: any) {
   Object.assign(technical.style, {
     marginTop: "7px",
     color: "rgba(255,255,255,.4)",
-    fontSize: "var(--obrt-type-micro, 9px)",
+    fontSize: "var(--obrt-type-micro)",
     lineHeight: "1.3",
     overflowWrap: "anywhere",
   });
@@ -882,7 +882,7 @@ function makeUndoPanel(undoState: any, onDone: (message: string) => Promise<void
       }`;
       state.textContent = undoReadinessLabel(readiness);
       Object.assign(state.style, {
-        fontSize: "9px",
+        fontSize: "10px",
         color: readiness?.undoable === true
           ? "#86efac"
           : readiness?.status === HISTORY_UNDO_READINESS_STATUS.CONFLICT
@@ -1734,7 +1734,7 @@ async function render(
   pageHint.textContent = isPartial ? "Filtri sulla pagina caricata" : "";
   pageHint.setAttribute("aria-live", "polite");
   pageHint.style.display = isPartial ? "inline" : "none";
-  Object.assign(pageHint.style, { color: "var(--obrt-muted)", fontSize: "var(--obrt-type-micro, 9px)", overflowWrap: "anywhere" });
+  Object.assign(pageHint.style, { color: "var(--obrt-muted)", fontSize: "var(--obrt-type-micro)", overflowWrap: "anywhere" });
   pageControls.append(loadOlder, loadAll, pageHint);
   loadOlder.addEventListener("click", async () => {
     if (combatLogPageLoading || !combatLogPageState.hasOlder || !session?.id) return;

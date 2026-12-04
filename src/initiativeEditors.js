@@ -89,7 +89,7 @@ export function bindClassicInitiativeEditor({
       outline: "none",
       background: "transparent",
       color: "#fff",
-      fontSize: "15px",
+      fontSize: "16px",
       fontWeight: "700",
       textAlign: "center",
       lineHeight: "1",

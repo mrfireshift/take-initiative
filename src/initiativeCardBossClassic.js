@@ -312,7 +312,7 @@ export function buildClassicLegendaryResourceDock(
     Object.assign(label.style, {
       flex: "0 0 auto",
       color: "rgba(255,255,255,.74)",
-      fontSize: "7px",
+      fontSize: "10px",
       fontWeight: "700",
       lineHeight: "1",
       letterSpacing: ".04em",
@@ -361,7 +361,7 @@ export function buildClassicLegendaryResourceDock(
         border: "1px solid rgba(255,255,255,.18)",
         background: "rgba(0,0,0,.68)",
         color: "#fff",
-        fontSize: "9px",
+        fontSize: "10px",
         fontWeight: "700",
         lineHeight: "1",
         cursor: "pointer",

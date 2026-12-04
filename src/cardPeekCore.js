@@ -82,7 +82,7 @@ export function buildCardPeek(peek, { layout = "classic", left = 0, documentRef 
   const grid = documentRef.createElement("div");
   if (compact) {
     band.appendChild(cell(documentRef, lines.head, { ...strong, display: "block", fontSize: "11px", textAlign: "center" }));
-    Object.assign(grid.style, { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", columnGap: "4px", fontSize: "9px" });
+    Object.assign(grid.style, { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", columnGap: "4px", fontSize: "10px" });
     for (const save of lines.saves) {
       const pair = documentRef.createElement("span");
       Object.assign(pair.style, { display: "flex", justifyContent: "space-between", gap: "2px" });

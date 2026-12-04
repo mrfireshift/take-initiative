@@ -49,7 +49,7 @@ export function buildToolbarSection(
   Object.assign(heading.style, {
     display: "none",
     color: "rgba(255,255,255,.58)",
-    fontSize: "9px",
+    fontSize: "10px",
     fontWeight: "700",
     letterSpacing: ".08em",
     textTransform: "uppercase",
@@ -166,14 +166,15 @@ export function applyToolbarLayoutPresentation(
     maxWidth: "none",
     height: "auto",
     minHeight: "68px",
-    gridTemplateColumns: "minmax(88px, 2fr) minmax(0, 4fr)",
+    // PU-3 of the VTT: with the captions at 10px the four tools need about 212px; the view options keep 88px.
+    gridTemplateColumns: "minmax(88px, 1fr) minmax(0, 2.4fr)",
     gridAutoRows: "auto",
     alignItems: "stretch",
     justifyItems: "stretch",
     alignContent: "normal",
     justifyContent: "stretch",
-    gap: "6px",
-    padding: "5px",
+    gap: "4px",
+    padding: "4px",
     overflow: "hidden",
     boxSizing: "border-box",
     border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .22)",
@@ -235,8 +236,8 @@ export function applyToolbarLayoutPresentation(
       : "repeat(2, minmax(0, 1fr))",
     alignItems: "center",
     justifyContent: classic ? "center" : "stretch",
-    gap: classic ? "3px" : "4px",
-    padding: classic ? "0 0 0 7px" : "5px 0 0",
+    gap: classic ? "2px" : "4px",
+    padding: classic ? "0 0 0 4px" : "5px 0 0",
     boxSizing: "border-box",
     borderLeft: classic ? "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)" : "none",
     borderTop: classic ? "none" : "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)",
@@ -286,13 +287,15 @@ export function applyToolbarLayoutPresentation(
     const caption = control.querySelector("[data-toolbar-caption='1']");
     if (caption) {
       caption.style.display = "block";
-      caption.style.width = "100%";
-      caption.style.maxWidth = "100%";
-      caption.style.fontSize = classic ? "7.5px" : "var(--obrt-type-micro, 10px)";
-      caption.style.fontWeight = classic ? "600" : "500";
+      caption.style.fontSize = classic ? "10px" : "var(--obrt-type-micro, 10px)";
+      caption.style.fontWeight = "500";
       caption.style.lineHeight = "1";
-      // Lot L7 of the tracker UI study: in Figtree "Incantesimi" misses the compact square by a pixel at -.02em.
-      caption.style.letterSpacing = classic ? "-.02em" : "-.04em";
+      // Lot L7 of the tracker UI study: in Figtree "Incantesimi" misses the compact square by a pixel at -.02em. PU-3
+      // of the VTT: the extended layout too, and its caption may use the button's 1px borders («Movimento» is 48px).
+      caption.style.letterSpacing = "-.04em";
+      caption.style.margin = classic ? "0 -1px" : "";
+      caption.style.width = classic ? "calc(100% + 2px)" : "100%";
+      caption.style.maxWidth = classic ? "none" : "100%";
       caption.style.whiteSpace = "nowrap";
       caption.style.overflow = "hidden";
       caption.style.textOverflow = "ellipsis";

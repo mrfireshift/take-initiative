@@ -1574,7 +1574,7 @@ export function buildConditionChips(cond = {}, opts = {}) {
           borderRadius: "999px",
           background: "rgba(255,255,255,.16)",
           border: "1px solid rgba(255,255,255,.28)",
-          fontSize: compact ? "8px" : "9px",
+          fontSize: "10px",
           fontWeight: "700",
           lineHeight: "1",
           flex: "0 0 auto",

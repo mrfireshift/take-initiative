@@ -34,6 +34,25 @@ test("pages and stylesheets write only the scale's sizes", async () => {
   assert.deepEqual(off, []);
 });
 
+// PU-3b: the sizes the code writes into its pages ("Npx" on a fontSize line). Scene items take numbers, in scene units.
+const sources = async (dir) => (await readdir(new URL(dir, root), { recursive: true }))
+  .filter((name) => /\.(js|ts)$/.test(name)).map((name) => `${dir}${name.replaceAll("\\", "/")}`);
+
+test("the code writes only the scale's sizes into its pages", async () => {
+  const off = [];
+  for (const file of await sources("src/")) {
+    for (const [index, line] of (await read(file)).split("\n").entries()) {
+      // The value only, ternaries included: up to the next comma, semicolon or brace.
+      for (const value of line.matchAll(/fontSize\s*[:=]\s*([^,;}]*)/g)) {
+        for (const px of value[1].matchAll(/"[^"]*?([0-9.]+)px[^"]*"/g)) {
+          if (!onScale(Number(px[1]))) off.push(`${file}:${index + 1}: ${value[0].trim()}`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(off, []);
+});
+
 test("a small text is the scale's smallest step, not the browser's «smaller»", async () => {
   assert.match(await read("public/ui-typography.css"), /\nsmall \{\n  font-size: var\(--obrt-type-caption\);\n\}/);
 });

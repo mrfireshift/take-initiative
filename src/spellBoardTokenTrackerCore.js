@@ -283,7 +283,7 @@ export function buildSpellBoardTokenCompanionCard(
     background: factionBackground,
     color: "#fff",
     fontFamily: 'var(--obrt-font-ui, "Helvetica Neue", Helvetica, Arial, sans-serif)',
-    fontSize: compact ? "8px" : "9px",
+    fontSize: "10px",
     fontWeight: "700",
     lineHeight: "1",
     overflow: "visible",
@@ -367,7 +367,7 @@ export function buildSpellBoardTokenCompanionCard(
       overflow: "hidden",
       textOverflow: "ellipsis",
       opacity: ".86",
-      fontSize: compact ? "7px" : "8px",
+      fontSize: "10px",
       whiteSpace: "nowrap",
       pointerEvents: "auto",
       cursor: "text",
@@ -421,7 +421,7 @@ export function buildSpellBoardTokenCompanionCard(
       overflow: "hidden",
       textOverflow: "ellipsis",
       opacity: ".82",
-      fontSize: compact ? "6px" : "8px",
+      fontSize: "10px",
       whiteSpace: "nowrap",
     });
     content.appendChild(action);

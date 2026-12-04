@@ -1174,7 +1174,7 @@ const EPIC_TAG_CFG = {
   },
   action: {
     label: "Azione Epica",
-    fontSize: 9, fontWeight: 500, padX: 8, padY: 2, radius: 999,
+    fontSize: 10, fontWeight: 500, padX: 8, padY: 2, radius: 999,
     bg: "rgba(255, 0, 0, 1)", color: "#fff",
     border: "1px solid rgba(6, 0, 0, 1)", letterSpacing: .2
   }
@@ -1370,7 +1370,7 @@ Object.assign(roundLabel.style, {
   flex: "0 0 auto",
   overflow: "visible",
   whiteSpace: "nowrap",
-  fontSize: "15px",
+  fontSize: "16px",
   fontWeight: "700",
 });
 
@@ -1428,7 +1428,7 @@ Object.assign(trackerDragHandle.style, {
   borderRadius: "8px",
   background: "rgba(0,0,0,.34)",
   color: "rgba(255,255,255,.82)",
-  fontSize: "15px",
+  fontSize: "16px",
   lineHeight: "1",
   cursor: "grab",
   touchAction: "none",
@@ -1881,7 +1881,7 @@ function makeAddAllInitiativeBtn() {
     border: "1px solid rgba(74,222,128,.68)",
     background: "rgba(21,128,61,.62)",
     color: "#fff",
-    fontSize: "15px",
+    fontSize: "16px",
     fontWeight: "700",
     lineHeight: "1",
     borderRadius: "8px",
@@ -2557,7 +2557,7 @@ Object.assign(zoomLbl.style, {
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
-  fontSize: "8px",
+  fontSize: "10px",
   fontWeight: "600",
   lineHeight: "1",
   color: "rgba(255,255,255,.88)",
@@ -3474,7 +3474,7 @@ const EFFECTS_DISPLAY_MODE_LABELS = Object.freeze({
 const EFFECTS_DISPLAY_MODE_SHORT_LABELS = Object.freeze({
   compact: "Compatte",
   all: "Complete",
-  selected: "Su selezione",
+  selected: "Selezione",
 });
 const EFFECTS_DISPLAY_MODE_VALUES = Object.freeze(["compact", "all", "selected"]);
 const effectsDisplayModeControl = document.createElement("div");
@@ -3512,7 +3512,7 @@ Object.assign(effectsDisplayModeValue.style, {
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
-  fontSize: "8px",
+  fontSize: "10px",
   fontWeight: "600",
   lineHeight: "1",
   textAlign: "center",
@@ -3534,7 +3534,7 @@ function buildEffectsDisplayModeArrow(symbol, label) {
     background: "transparent",
     color: "rgba(255,255,255,.78)",
     fontFamily: "inherit",
-    fontSize: "15px",
+    fontSize: "16px",
     fontWeight: "700",
     lineHeight: "18px",
     textAlign: "center",
@@ -3810,10 +3810,11 @@ function applyEncounterCheckboxPresentation(compact) {
       maxWidth: "100%",
       height: compact ? "28px" : "24px",
       minHeight: compact ? "28px" : "24px",
-      padding: "0 7px",
+      // PU-3 of the VTT: two pixels less at the sides, so «Focus token» at 10px fits the extended layout.
+      padding: compact ? "0 7px" : "0 5px",
       flexDirection: "row",
       justifyContent: compact ? "center" : "flex-start",
-      gap: "6px",
+      gap: compact ? "6px" : "5px",
       borderRadius: "7px",
       boxSizing: "border-box",
       overflow: "hidden",
@@ -3831,7 +3832,7 @@ function applyEncounterCheckboxPresentation(compact) {
     Object.assign(label.style, {
       display: "block",
       maxWidth: "100%",
-      fontSize: compact ? "var(--obrt-type-micro, 10px)" : "8px",
+      fontSize: "var(--obrt-type-micro, 10px)",
       fontWeight: "600",
       lineHeight: "1",
       textAlign: compact ? "center" : "left",
@@ -3895,7 +3896,7 @@ function applyEffectsDisplayModeControlPresentation(compact) {
       flex: "0 0 16px",
       width: "16px",
       height: "20px",
-      fontSize: "15px",
+      fontSize: "16px",
       lineHeight: "18px",
     });
   }
@@ -4087,7 +4088,7 @@ function applyHeaderLayoutPresentation(compact) {
   roundStatus.style.gap = classic ? "4px" : "3px";
   roundStatus.style.paddingBottom = "0";
   roundStatus.style.borderBottom = "none";
-  roundLabel.style.fontSize = classic ? "15px" : "13px";
+  roundLabel.style.fontSize = classic ? "16px" : "14px";
   roundLabel.style.whiteSpace = classic ? "nowrap" : "normal";
   roundActions.style.width = classic ? "auto" : "100%";
   roundActions.style.display = classic ? "flex" : "contents";
@@ -4178,7 +4179,7 @@ function applyHeaderLayoutPresentation(compact) {
     background: "rgba(var(--obrt-accent-deep-rgb), .58)",
     boxShadow: "inset 0 1px 0 rgba(255,255,255,.08)",
     color: "#fff",
-    fontSize: "9px",
+    fontSize: "10px",
   } : {
     width: "26px",
     minWidth: "26px",
@@ -4190,7 +4191,7 @@ function applyHeaderLayoutPresentation(compact) {
     background: "rgba(var(--obrt-ground-rgb, 8, 12, 21), .72)",
     boxShadow: "inset 0 1px 0 rgba(255,255,255,.05)",
     color: "#fff",
-    fontSize: "9px",
+    fontSize: "10px",
   });
   layoutToggleButton.style.gridColumn = playerClassic ? "3" : "";
   // The players' «Schermo» button (Online profile) takes the empty column left of the round, mirroring the layout
@@ -4378,7 +4379,7 @@ function applyTrackerLayout() {
       gap: "3px",
       padding: "3px 8px",
       borderRadius: "10px",
-      fontSize: "9px",
+      fontSize: "10px",
       textAlign: "center",
       cursor: "default",
       pointerEvents: "auto",
@@ -4394,7 +4395,7 @@ function applyTrackerLayout() {
       minWidth: "0",
       width: "100%",
       overflow: "hidden",
-      fontSize: "9px",
+      fontSize: "10px",
       textAlign: "center",
       textOverflow: "ellipsis",
     });
@@ -4582,7 +4583,7 @@ function applyTrackerLayout() {
         borderRadius: "8px",
         background: primary ? "rgba(var(--obrt-accent-rgb), .34)" : "transparent",
         boxShadow: primary ? "inset 0 1px 0 rgba(255,255,255,.10)" : "none",
-        fontSize: "15px",
+        fontSize: "16px",
       });
     }
     classicNavigationRow.replaceChildren(...(IS_GM ? [btnPrev, btnNext] : []));

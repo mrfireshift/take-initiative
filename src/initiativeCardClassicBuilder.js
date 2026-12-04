@@ -477,7 +477,7 @@ Object.assign(nameLabel.style, {
   flex: e.__groupCollapsed ? "0 1 auto" : "1 1 auto",
   minWidth: "0",
   textAlign: "left",
-  fontSize: "15px",
+  fontSize: "16px",
   fontWeight: "700",
   letterSpacing: "-.01em",
   whiteSpace: "nowrap",
@@ -525,7 +525,7 @@ if (e.assignedPlayer && !e.__groupCollapsed) {
     border: "1px solid rgba(0,0,0,.72)",
     background: colors.background,
     color: colors.text,
-    fontSize: "9px",
+    fontSize: "10px",
     fontWeight: "700",
     letterSpacing: ".2px",
     lineHeight: "12px",
@@ -726,7 +726,7 @@ if (playerPillOverhang && !epicTagDocks.length) card.style.marginTop = `${player
     gap: "6px",
     flex: "1 1 auto",
     minWidth: "0",                 // necessario per ellissi in flex
-    fontSize: "15px",
+    fontSize: "16px",
     fontWeight: "700",
     textAlign: "left",
     whiteSpace: "nowrap",
@@ -1263,12 +1263,12 @@ if ((IS_GM || _playerCanSeeHP) && !e.__groupCollapsed && !isLairId(e.id) && !isE
   for (const icon of hpRowIcons) icon.style.marginBottom = CARD_ICON_LIFT;
 
   if (legendaryHPRow) {
-    hpCaption.style.fontSize = "9px";
+    hpCaption.style.fontSize = "10px";
     hpCaption.style.lineHeight = "11px";
     legendaryHPRow.append(hpCaption, pill, ...hpRowIcons);
     hpControlsRow.appendChild(hpBarSlot);
   } else if (bossTopRow) {
-    hpCaption.style.fontSize = "9px";
+    hpCaption.style.fontSize = "10px";
     hpCaption.style.lineHeight = "11px";
     bossTopRow.append(hpCaption, pill, ...hpRowIcons);
     hpControlsRow.appendChild(hpBarSlot);
