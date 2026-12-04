@@ -152,6 +152,9 @@ export function classFeatureAuraTargetIds({
   area = null,
   candidates = [],
   metaKey = "",
+  // MP-7 of the VTT: the aura's centre at its source's height (areaMembershipTargetIds).
+  centreHeight = null,
+  multiplier = 1,
 } = {}) {
   const hasTargetEffects = !!(aura?.targetEffects?.length || aura?.targetEffect);
   const hasTriggers = !!aura?.triggerPolicy?.triggers?.length;
@@ -162,6 +165,8 @@ export function classFeatureAuraTargetIds({
     area,
     candidates,
     metaKey,
+    centreHeight,
+    multiplier,
   });
   if (aura.membershipMode !== "selected") return ids;
   const selected = new Set(uniqueIds(aura.activation?.targetIds || []));

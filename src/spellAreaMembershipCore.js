@@ -1,4 +1,5 @@
 import { areaContainsBounds, areaHitsBounds } from "./aoeGeometryCore.js";
+import { areaAtHeight, areaSolid, riseInSquares } from "./areaHeightCore.js";
 
 const uniqueIds = (values = []) => Array.from(new Set(
   (Array.isArray(values) ? values : [])
@@ -203,6 +204,11 @@ export function areaMembershipTargetIds({
   candidates = [],
   metaKey = "",
   membershipPaddingSquares = undefined,
+  // MP-7 of the VTT: with the height of the area's centre (or base) and the scene's units per square, a sphere, a
+  // cylinder or a cube takes only the candidates at its height (each candidate's `height`, its absolute height). Without
+  // them, every height, as before.
+  centreHeight = null,
+  multiplier = 1,
 } = {}) {
   if (!rule || !area) return [];
   const normalizedSourceId = String(sourceId || "").trim();
@@ -215,8 +221,11 @@ export function areaMembershipTargetIds({
     ? rule.zonePolicy?.membershipPaddingSquares
     : membershipPaddingSquares;
   const membershipArea = areaWithCellPadding(area, paddingSquares);
+  const solid = Number.isFinite(Number(centreHeight)) && centreHeight !== null
+    ? areaSolid({ rule, type: area?.type })
+    : null;
   return uniqueIds(candidates
-    .filter(({ item, bounds }) => {
+    .filter(({ item, bounds, height }) => {
       const targetId = String(item?.id || "").trim();
       if (!targetId || !bounds) return false;
       if (!targeting.includeCaster && targetId === normalizedSourceId) {
@@ -228,9 +237,13 @@ export function areaMembershipTargetIds({
       if (filter === "friendly" && targetGroup !== sourceGroup) return false;
       if (filter === "non-hostile" && targetGroup === "enemy") return false;
       if (filter === "pc" && !isPlayerCharacter(item, metaKey)) return false;
+      // The area sliced at the candidate's height first, then padded: a padding is the rule's margin around the area.
+      const seen = solid && Number.isFinite(Number(height))
+        ? areaWithCellPadding(areaAtHeight(area, solid, riseInSquares(height, centreHeight, multiplier)), paddingSquares)
+        : membershipArea;
       return targeting.containment === "fully-inside"
-        ? areaContainsBounds(membershipArea, bounds)
-        : areaHitsBounds(membershipArea, bounds);
+        ? areaContainsBounds(seen, bounds)
+        : areaHitsBounds(seen, bounds);
     })
     .map(({ item }) => item.id));
 }

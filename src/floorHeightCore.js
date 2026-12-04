@@ -13,6 +13,15 @@ export function floorBaseOf(snapshot, itemId) {
   return Number.isFinite(base) ? base : 0;
 }
 
+// MP-7: the base of the floor the window works on (contract 1.10, the snapshot's `current`), where an area laid on a
+// point stands: the ground floor's without one, 0 without a snapshot.
+export function currentFloorBase(snapshot) {
+  const list = Array.isArray(snapshot?.floors) ? snapshot.floors : [];
+  const floor = list.find((entry) => entry?.id === snapshot?.current) ?? list.find((entry) => entry?.id === snapshot?.ground);
+  const base = Number(floor?.base);
+  return Number.isFinite(base) ? base : 0;
+}
+
 // The floors kept up to date: read once the host answers, then refreshed by its changes. Before a host answers (or on
 // Owlbear) each call asks again. read: () => snapshot | null; listen: (listener) => unsubscribe.
 export function createFloorHeights({ read, listen }) {

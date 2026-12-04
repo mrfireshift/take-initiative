@@ -521,3 +521,26 @@ test("SP-B04A — la membership di Unto espone Terreno difficile come pill stand
   assert.equal("effectKind" in addition.options, false);
   assert.equal(addition.options.mechanics.movement.costMultiplier, 2);
 });
+
+test("MP-7: con l'altezza del centro, una zona sferica prende solo chi sta alla sua altezza", async () => {
+  const { buildCircleArea } = await import("../src/aoeGeometryCore.js");
+  const rule = getSpellAreaRuleById("fireball:cast");
+  // Raggio di 4 caselle da 100 pixel, centro nell'angolo (0, 0); caselle da 1,5 m.
+  const area = buildCircleArea({ x: 0, y: 0 }, { x: 400, y: 0 }, 100);
+  const candidates = [
+    { item: token("caster", { attitude: "pc" }), bounds: bounds(-900, 0), height: 0 },
+    { item: token("near", { attitude: "enemy" }), bounds: bounds(200, 0), height: 2 },
+    { item: token("far", { attitude: "enemy" }), bounds: bounds(0, 0), height: -3 },
+    { item: token("flying", { attitude: "enemy" }), bounds: bounds(0, 0), height: 18 },
+  ];
+  const base = { sourceId: "caster", rule, area, metaKey: META, candidates };
+  // Senza altezza del centro: come prima, ogni quota.
+  assert.deepEqual(areaMembershipTargetIds(base), ["near", "far", "flying"]);
+  // La Palla di fuoco sulle mura, a 6 m: l'orco 4 m sotto e 3 m di lato sì, quello 9 m sotto no, chi vola a 12 m sopra no.
+  assert.deepEqual(areaMembershipTargetIds({ ...base, centreHeight: 6, multiplier: 1.5 }), ["near"]);
+  // Il margine della regola si aggiunge dopo il taglio in altezza.
+  assert.deepEqual(
+    areaMembershipTargetIds({ ...base, centreHeight: 0, multiplier: 1.5, membershipPaddingSquares: 1 }),
+    ["near", "far"],
+  );
+});

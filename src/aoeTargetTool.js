@@ -68,6 +68,10 @@ import {
 } from "./spellMultiAreaCore.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { currentSceneEpoch } from "./sceneEpoch.js";
+import { areaCentreHeight, areaSolid, splitByHeight } from "./areaHeightCore.js";
+import { readAbsoluteElevation } from "./distance3d.js";
+import { currentFloorBase, floorBaseOf } from "./floorHeightCore.js";
+import { floors } from "#platform";
 
 const TOOL_ID = `${ID}/aoe-target-tool`;
 const MODE_IDS = {
@@ -1575,7 +1579,33 @@ function trackedInitiativeItem(item, orderedSet) {
   );
 }
 
-async function findHitTargetIds(area, rule = null) {
+// MP-7 of the VTT: the height of an area's centre (a sphere) or base (a column). An area on a creature (the spell's
+// anchor) or from its caster starts at that creature's height; one laid on a point at the base of the floor it lies on
+// (an area on the map: its own floor; else the floor the window works on, contract 1.10), plus its own elevation.
+async function areaCentreHeightOf(rule, areaItem) {
+  const runtime = rule && spellPlacementSession?.rule === rule ? spellPlacementSession : null;
+  const anchorId = String(runtime?.context?.anchorTargetId || "").trim()
+    || (rule?.placement?.anchor === "caster" ? String(runtime?.session?.casterId || "").trim() : "");
+  if (anchorId) {
+    const [anchor] = await OBR.scene.items.getItems([anchorId]).catch(() => []);
+    if (anchor) return areaCentreHeight({ fromCaster: true, casterHeight: readAbsoluteElevation(anchor) });
+  }
+  const snapshot = floors();
+  const elevation = Number(areaItem?.metadata?.[AREA_META_KEY]?.elevation);
+  return areaCentreHeight({
+    floorBase: areaItem?.id ? floorBaseOf(snapshot, areaItem.id) : currentFloorBase(snapshot),
+    elevation: Number.isFinite(elevation) ? elevation : 0,
+  });
+}
+
+// The creatures an area would take but for their height (MP-7), named.
+function showOutOfHeight(ids, candidates) {
+  if (!ids.length) return;
+  const names = ids.map((id) => String(candidates.find((item) => item.id === id)?.name || "").trim() || "Token");
+  void OBR.notification.show(`Fuori in altezza: ${names.join(", ")}`, "INFO").catch(() => {});
+}
+
+async function findHitTargetIds(area, rule = null, { areaItem = null } = {}) {
   const sceneMetadata = await OBR.scene.getMetadata().catch(() => ({}));
   const order = sceneMetadata?.[STATE_KEY]?.order || [];
   const orderedSet = new Set(order.map((id) => String(id).split("::p")[0]));
@@ -1585,24 +1615,37 @@ async function findHitTargetIds(area, rule = null) {
     catch { return null; }
   }));
   const containsOnly = rule?.zonePolicy?.membershipTargeting?.containment === "fully-inside";
-  return candidates
-    .filter((item, index) => containsOnly
-      ? areaContainsBounds(area, bounds[index])
-      : areaHitsBounds(area, bounds[index]))
-    .map((item) => item.id);
+  const hits = containsOnly ? areaContainsBounds : areaHitsBounds;
+  // MP-7: a sphere, a cylinder or a cube takes only the creatures at its height; cones and lines take every height.
+  const solid = areaSolid({ rule, type: area?.type });
+  if (!solid) return candidates.filter((item, index) => hits(area, bounds[index])).map((item) => item.id);
+  const [centreHeight, scale] = await Promise.all([
+    areaCentreHeightOf(rule, areaItem),
+    OBR.scene.grid.getScale().catch(() => ({ parsed: { multiplier: 1.5 } })),
+  ]);
+  const { hit, outOfHeight } = splitByHeight({
+    area,
+    solid,
+    centreHeight,
+    multiplier: Number(scale?.parsed?.multiplier) || 1.5,
+    hits,
+    candidates: candidates.map((item, index) => ({ id: item.id, bounds: bounds[index], height: readAbsoluteElevation(item) })),
+  });
+  showOutOfHeight(outOfHeight, candidates);
+  return hit;
 }
 
-async function selectAreaTargets(area) {
+async function selectAreaTargets(area, areaItem = null) {
   const revision = ++areaSelectionRevision;
-  const targetIds = await findHitTargetIds(area);
+  const targetIds = await findHitTargetIds(area, null, { areaItem });
   if (revision !== areaSelectionRevision) return [];
   if (targetIds.length) await OBR.player.select(targetIds, true);
   else await OBR.player.deselect();
   return targetIds;
 }
 
-async function selectAreaTargetsAndOpen(area, panel) {
-  const targetIds = await selectAreaTargets(area);
+async function selectAreaTargetsAndOpen(area, panel, areaItem = null) {
+  const targetIds = await selectAreaTargets(area, areaItem);
   if (!targetIds.length) {
     await OBR.notification.show("Nessun token nell'area.", "INFO");
     return;
@@ -1755,6 +1798,8 @@ function transformSignature(item) {
     rotation: Number(item?.rotation) || 0,
     scaleX: Number(item?.scale?.x) || 1,
     scaleY: Number(item?.scale?.y) || 1,
+    // MP-7: «Imposta quota…» on the area proposes its targets again, as a move does.
+    elevation: Number(item?.metadata?.[AREA_META_KEY]?.elevation) || 0,
   };
 }
 
@@ -1762,7 +1807,8 @@ function sameTransform(a, b) {
   return !!a && !!b
     && a.x === b.x && a.y === b.y
     && a.rotation === b.rotation
-    && a.scaleX === b.scaleX && a.scaleY === b.scaleY;
+    && a.scaleX === b.scaleX && a.scaleY === b.scaleY
+    && (a.elevation || 0) === (b.elevation || 0);
 }
 
 function scheduleMovedAreaSelection(item) {
@@ -1773,7 +1819,7 @@ function scheduleMovedAreaSelection(item) {
     const current = pendingMovedArea;
     pendingMovedArea = null;
     const area = translatedAreaFromItem(current);
-    if (area) void selectAreaTargets(area);
+    if (area) void selectAreaTargets(area, current);
   }, 90);
 }
 
@@ -2573,7 +2619,7 @@ OBR.onReady(async () => {
     onClick: (context) => {
       const item = context.items?.find((entry) => entry?.metadata?.[AREA_META_KEY]?.type);
       const area = translatedAreaFromItem(item);
-      if (area) void selectAreaTargets(area);
+      if (area) void selectAreaTargets(area, item);
     },
   });
   await OBR.contextMenu.create({
@@ -2594,7 +2640,7 @@ OBR.onReady(async () => {
     onClick: (context) => {
       const item = context.items?.find((entry) => entry?.metadata?.[AREA_META_KEY]?.type);
       const area = translatedAreaFromItem(item);
-      if (area) void selectAreaTargetsAndOpen(area, "conditions");
+      if (area) void selectAreaTargetsAndOpen(area, "conditions", item);
     },
   });
   await OBR.contextMenu.create({
@@ -2615,7 +2661,7 @@ OBR.onReady(async () => {
     onClick: (context) => {
       const item = context.items?.find((entry) => entry?.metadata?.[AREA_META_KEY]?.type);
       const area = translatedAreaFromItem(item);
-      if (area) void selectAreaTargetsAndOpen(area, "spells");
+      if (area) void selectAreaTargetsAndOpen(area, "spells", item);
     },
   });
   await OBR.contextMenu.create({
@@ -2636,7 +2682,7 @@ OBR.onReady(async () => {
     onClick: (context) => {
       const item = context.items?.find((entry) => entry?.metadata?.[AREA_META_KEY]?.type);
       const area = translatedAreaFromItem(item);
-      if (area) void selectAreaTargetsAndOpen(area, "quick-hp");
+      if (area) void selectAreaTargetsAndOpen(area, "quick-hp", item);
     },
   });
 });

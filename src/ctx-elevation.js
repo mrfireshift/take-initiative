@@ -11,6 +11,7 @@ import {
   spellZoneHoverElevation,
   spellZoneHoverMaxSquares,
 } from "./spellStaticZoneCore.js";
+import { AOE_AREA_META_KEY } from "./aoeStyle.js";
 
 const input = document.querySelector("#elevation");
 const climbingInput = document.querySelector("#climbing");
@@ -26,6 +27,31 @@ const zoneMode = new URLSearchParams(location.search).get("zone") === "1";
 // The coordinator is heavy: loaded alongside, as in ctx-conditions.ts.
 const mutationsModule = zoneMode ? import("./effectsMutations.js") : null;
 let zones = [];
+// MP-7 of the VTT: opened on an area laid on the map, the height of its centre (or base) above its floor.
+const areaMode = new URLSearchParams(location.search).get("area") === "1";
+let areas = [];
+
+const areaElevation = (item) => {
+  const value = Number(item?.metadata?.[AOE_AREA_META_KEY]?.elevation);
+  return Number.isFinite(value) ? value : 0;
+};
+
+async function applyAreaHeight(operation) {
+  const typed = input.value.trim();
+  if (typed === "" && mixedElevation) return true;
+  const value = typed === "" ? 0 : Number(typed.replace(",", "."));
+  if (!Number.isFinite(value)) return false;
+  const ids = new Set(areas.map((area) => area.id));
+  await OBR.scene.items.updateItems((item) => ids.has(item.id), (items) => {
+    for (const item of items) {
+      item.metadata = {
+        ...(item.metadata || {}),
+        [AOE_AREA_META_KEY]: { ...(item.metadata?.[AOE_AREA_META_KEY] || {}), elevation: value },
+      };
+    }
+  });
+  return sceneLifecycle.isCurrent(operation);
+}
 
 function hoverZone(item) {
   const metadata = item?.metadata?.[SPELL_STATIC_ZONE_META_KEY];
@@ -70,6 +96,17 @@ function closeSoon() {
 async function apply() {
   const operation = sceneLifecycle.capture({ operationId: `ctx-elevation:${Date.now().toString(36)}` });
   if (!sceneLifecycle.isCurrent(operation)) return;
+  if (areaMode) {
+    try {
+      if (!await applyAreaHeight(operation)) return;
+    } catch (error) {
+      console.warn("[ctx-elevation] quota dell'area:", error?.message || error);
+      void OBR.notification.show("Quota non salvata: l'area è cambiata nel frattempo. Riprova.", "WARNING").catch(() => {});
+      return;
+    }
+    closeSoon();
+    return;
+  }
   if (zoneMode) {
     try {
       if (!await applyZoneHeight(operation)) return;
@@ -119,6 +156,23 @@ OBR.onReady(async () => {
   ]);
   if (!sceneLifecycle.isReady()) return;
   const selected = new Set(selection || []);
+  if (areaMode) {
+    areas = await OBR.scene.items.getItems((item) => selected.has(item.id) && !!item?.metadata?.[AOE_AREA_META_KEY]?.type);
+    if (!sceneLifecycle.isReady()) return;
+    const heights = areas.map(areaElevation);
+    const same = heights.length && heights.every((value) => value === heights[0]);
+    mixedElevation = !same && heights.length > 1;
+    step = Math.max(0.01, Number(scale?.parsed?.multiplier) || 1);
+    input.value = same ? String(heights[0]) : "";
+    input.placeholder = same ? "0" : "Valori diversi";
+    input.step = String(step);
+    unitLabel.textContent = String(scale?.parsed?.unit || "");
+    // The climbing box is a creature's.
+    climbingInput.closest("label")?.remove();
+    input.focus();
+    input.select();
+    return;
+  }
   if (zoneMode) {
     zones = await OBR.scene.items.getItems((item) => selected.has(item.id) && hoverZone(item));
     if (!sceneLifecycle.isReady()) return;

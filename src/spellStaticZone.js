@@ -37,9 +37,14 @@ import {
   staticSpellZoneMetadata,
   scopedStaticSpellZoneTargetIds,
   spellStaticZoneFollowCasterPosition,
+  spellZoneHoverElevation,
   translatedZoneArea,
   translatedZoneTriggerAreas,
 } from "./spellStaticZoneCore.js";
+import { areaCentreHeight } from "./areaHeightCore.js";
+import { readAbsoluteElevation } from "./distance3d.js";
+import { floorBaseOf } from "./floorHeightCore.js";
+import { floors } from "#platform";
 import {
   SPELL_BOARD_TOKEN_META_KEY,
   spellBoardTokenItems,
@@ -1558,6 +1563,31 @@ function restoredStaticSpellZoneActivationIds(event) {
   return [...new Set(restored)];
 }
 
+// MP-7 of the VTT: the height of a zone's centre (a sphere) or base (a column). A zone that follows its caster is at
+// the caster's height; one laid on the map at the base of its floor, plus the height it hovers at (the Watery Sphere)
+// and its own elevation («Imposta quota…»). A child zone stands where its root does.
+function zoneCentreHeight(item, zoneMetadata, byId, snapshot) {
+  const root = zoneMetadata?.role === "root" ? item : byId.get(zoneMetadata?.parentId) || item;
+  const rootMetadata = root?.metadata?.[SPELL_STATIC_ZONE_META_KEY] || zoneMetadata;
+  const caster = rootMetadata?.followCaster === true ? byId.get(rootMetadata.casterId) : null;
+  if (caster) return areaCentreHeight({ fromCaster: true, casterHeight: readAbsoluteElevation(caster) });
+  const own = Number(root?.metadata?.[AOE_AREA_META_KEY]?.elevation);
+  return areaCentreHeight({
+    floorBase: floorBaseOf(snapshot, root?.id),
+    elevation: spellZoneHoverElevation(root) + (Number.isFinite(own) ? own : 0),
+  });
+}
+
+// The scene's units per square, for the heights of MP-7 (1,5 by default, as the rules count).
+async function zoneHeightMultiplier() {
+  try {
+    const scale = await OBR.scene.grid.getScale();
+    return Number(scale?.parsed?.multiplier) || 1.5;
+  } catch {
+    return 1.5;
+  }
+}
+
 async function reconcileStaticSpellZones(
   sceneMetadataOverride = null,
   rearmActivationIds = [],
@@ -1843,6 +1873,7 @@ async function reconcileStaticSpellZones(
     item,
     bounds: boundsById.get(item.id),
     center: boundsCenter(boundsById.get(item.id)),
+    height: readAbsoluteElevation(item),
   }));
   const suppressGeometricActivationTargetIds = historyUndoGeometricSuppressionTargetIds(
     historyUndoMovementSuppressions,
@@ -1860,8 +1891,13 @@ async function reconcileStaticSpellZones(
   const initiativeState = sceneMetadata?.[STATE_KEY] || {};
   const activeInitiativeActorId = currentInitiativeActorId(initiativeState);
 
+  const heightMultiplier = await zoneHeightMultiplier();
+  if (!isCurrentSceneEpoch(sceneEpoch)) return;
+  const floorSnapshot = floors();
+
   for (const item of [...zoneRoots, ...childZones]) {
     const zoneMetadata = item.metadata[SPELL_STATIC_ZONE_META_KEY];
+    const centreHeight = zoneCentreHeight(item, zoneMetadata, byId, floorSnapshot);
     const previousRuntime = normalizeSpellZoneTriggerRuntime(zoneMetadata?.triggerRuntime);
     const baseRule = getSpellAreaRuleById(zoneMetadata.ruleId);
     const rule = getSpellAreaRuleForPlacement(
@@ -1904,6 +1940,8 @@ async function reconcileStaticSpellZones(
         area,
         candidates,
         metaKey: META_KEY,
+        centreHeight,
+        multiplier: heightMultiplier,
       }),
     });
     if (
@@ -1938,6 +1976,8 @@ async function reconcileStaticSpellZones(
           candidates,
           metaKey: META_KEY,
           membershipPaddingSquares: 0,
+          centreHeight,
+          multiplier: heightMultiplier,
         }),
       })
       : [];
@@ -1987,6 +2027,8 @@ async function reconcileStaticSpellZones(
           area: triggerArea,
           candidates,
           metaKey: META_KEY,
+          centreHeight,
+          multiplier: heightMultiplier,
           ...(trigger.targetArea === "proximity"
             ? { membershipPaddingSquares: trigger.proximityPaddingSquares }
             : {}),

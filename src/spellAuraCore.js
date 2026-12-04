@@ -116,6 +116,9 @@ export function mobileAuraTargetIds({
   area = null,
   candidates = [],
   metaKey = "",
+  // MP-7 of the VTT: the aura's centre at its source's height (areaMembershipTargetIds).
+  centreHeight = null,
+  multiplier = 1,
 } = {}) {
   if (!aura) return [];
   return areaMembershipTargetIds({
@@ -124,6 +127,8 @@ export function mobileAuraTargetIds({
     area,
     candidates,
     metaKey,
+    centreHeight,
+    multiplier,
   });
 }
 

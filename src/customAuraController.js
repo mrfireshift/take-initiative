@@ -36,6 +36,7 @@ import {
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { getSpatialSceneSnapshotService } from "./spatialSceneSnapshot.js";
+import { readAbsoluteElevation } from "./distance3d.js";
 import { broadcastConcentrationWarnings } from "./concentrationSaveReminder.js";
 import {
   createSceneMetadataKeyWatcher,
@@ -387,6 +388,8 @@ async function reconcileCustomAuras({
   const candidates = creatures.map((item) => ({
     item,
     bounds: boundsById.get(item.id),
+    // MP-7 of the VTT: an aura takes only the creatures at its height.
+    height: readAbsoluteElevation(item),
   }));
   const dpi = Math.max(1, Number(dpiValue) || 150);
   const gridScale = {
@@ -451,6 +454,8 @@ async function reconcileCustomAuras({
       area,
       candidates,
       metaKey: META_KEY,
+      centreHeight: readAbsoluteElevation(source),
+      multiplier: gridScale.multiplier,
     });
     const currentTurnKey = currentInitiativeTurnKey(sceneMetadata?.[STATE_KEY] || {});
     const existingRuntime = normalizeSpellZoneTriggerRuntime(

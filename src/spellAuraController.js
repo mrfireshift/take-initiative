@@ -28,6 +28,7 @@ import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { reconcileOwnedSceneItems } from "./sceneItemReconcileCore.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import { getSpatialSceneSnapshotService } from "./spatialSceneSnapshot.js";
+import { readAbsoluteElevation } from "./distance3d.js";
 import {
   createSceneMetadataKeyWatcher,
   sceneMetadataKeyDigest,
@@ -318,6 +319,8 @@ async function reconcileSpellAuras({
   const candidates = creatures.map((item) => ({
     item,
     bounds: boundsById.get(item.id),
+    // MP-7 of the VTT: an aura takes only the creatures at its height.
+    height: readAbsoluteElevation(item),
   }));
   const dpi = Math.max(1, Number(dpiValue) || 150);
   const gridScale = {
@@ -372,6 +375,8 @@ async function reconcileSpellAuras({
       area,
       candidates,
       metaKey: META_KEY,
+      centreHeight: readAbsoluteElevation(caster),
+      multiplier: gridScale.multiplier,
     });
     operations.push(...mobileAuraMembershipPlan({
       aura,

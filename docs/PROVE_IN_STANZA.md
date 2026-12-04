@@ -2144,6 +2144,15 @@ Fonte: [SMOKE-CHECKLIST-MANUALE.md](audits/SMOKE-CHECKLIST-MANUALE.md), sezioni 
   giusto, una sola volta.
 - [ ] **13.7 (DRAG, MAP)** Aura o zona mobile: muovi la sorgente. Atteso: la
   zona la segue.
+- [ ] **13.8 (MAP)** Quota delle aree (MP-7 del VTT). Un token a quota 0
+  e uno a +12 m nello stesso punto; un cerchio di 6 m di raggio su di loro.
+  Atteso: si seleziona solo quello a terra; l'avviso dice «Fuori in altezza»
+  con il nome dell'altro. Un cono sugli stessi token li prende tutti e due.
+- [ ] **13.9 (MAP)** Tasto destro sull'area → **Imposta quota…** a 9 m.
+  Atteso: ora si seleziona quello a +12 m e non quello a terra.
+- [ ] **13.10 (MAP)** Un'aura (Spiriti guardiani) su un token a terra, un
+  nemico in volo a +12 m dentro il cerchio. Atteso: il nemico non entra
+  nell'aura; abbassato a quota 0, entra.
 
 #### 14. Etichette ed elementi sulla mappa
 

@@ -98,3 +98,12 @@ test("the distance in 3D between tokens on different floors counts the floors' b
     else globalThis.window = previous;
   }
 });
+
+test("MP-7: the base of the window's floor, from the snapshot's current (contract 1.10)", async () => {
+  const { currentFloorBase } = await import("../src/floorHeightCore.js");
+  const snapshot = { ground: "terra", floors: [{ id: "terra", base: 0 }, { id: "mura", base: 6 }], items: {} };
+  assert.equal(currentFloorBase({ ...snapshot, current: "mura" }), 6);
+  assert.equal(currentFloorBase(snapshot), 0);
+  assert.equal(currentFloorBase({ ...snapshot, current: "sparito" }), 0);
+  assert.equal(currentFloorBase(null), 0);
+});

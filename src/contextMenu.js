@@ -10,6 +10,7 @@
   import { ID } from "./constants.js";
   import { SPELL_BOARD_TOKEN_ACTOR_SPELL_IDS, SPELL_BOARD_TOKEN_META_KEY } from "./spellBoardTokenCore.js";
   import { SPELL_STATIC_ZONE_META_KEY, SPELL_ZONE_HOVER_MAX_SQUARES } from "./spellStaticZoneCore.js";
+  import { AOE_AREA_META_KEY } from "./aoeStyle.js";
   import { openTrackedPopover } from "./popoverDragHost.js";
   import {
     enqueueInitiativeStateReducer,
@@ -480,6 +481,30 @@ async function toggleEpicBossOn(ids) {
         },
       });
     }
+
+    // MP-7 of the VTT: the height of an area laid on the map, above the base of its floor; its targets are proposed again.
+    OBR.contextMenu.create({
+      id: `${ID}/area-elevation`,
+      group: MENU_GROUP,
+      icons: [{
+        icon: ICON_ELEVATION,
+        label: "Imposta quota…",
+        filter: {
+          roles: ["GM"],
+          every: [
+            { key: ["metadata", AOE_AREA_META_KEY, "type"], operator: "!=", value: undefined },
+            // The zones that hold creatures up have their own entry (CAP-CARRIAGE, below).
+            ...Object.keys(SPELL_ZONE_HOVER_MAX_SQUARES).map((spellId) => (
+              { key: ["metadata", SPELL_STATIC_ZONE_META_KEY, "spellId"], operator: "!=", value: spellId }
+            )),
+          ],
+        },
+      }],
+      embed: {
+        url: "/ctx-elevation.html?area=1",
+        height: 44,
+      },
+    });
 
     OBR.contextMenu.create({
       id: `${ID}/custom-aura-manage`,
