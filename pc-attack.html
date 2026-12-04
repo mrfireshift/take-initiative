@@ -179,7 +179,7 @@
     .temp-hp-list { grid-column: 1 / -1; display: grid; gap: 4px; margin-top: 4px; }
     .temp-hp-row { display: grid; grid-template-columns: var(--lead) minmax(0, 1fr) 64px; column-gap: 6px; align-items: center; }
     .temp-hp-row .inline-select { min-width: 0; }
-    .temp-hp-add { justify-self: start; min-height: var(--obrt-hit-min); margin-left: calc(var(--lead) + 6px); padding: 2px 8px; border: 1px dashed rgba(148, 163, 184, .35); border-radius: var(--obrt-radius-md); background: transparent; color: var(--info-text); font-size: var(--obrt-type-secondary); cursor: pointer; }
+    .temp-hp-add { justify-self: start; min-height: var(--obrt-hit-min); margin-left: calc(var(--lead) + 6px); padding: 2px 8px; border: 1px dashed rgba(var(--obrt-neutral-rgb, 148, 163, 184), .35); border-radius: var(--obrt-radius-md); background: transparent; color: var(--info-text); font-size: var(--obrt-type-secondary); cursor: pointer; }
     .temp-hp-add:disabled { opacity: .45; cursor: default; }
     /* Area attacks: one roll for all, so the damage comes first; then the creatures; the notes and the details after them.
        The damage card's parts join the view to be ordered (they keep their order: damage 1, extras 2, notes 3, 4, 5). */
@@ -226,7 +226,7 @@
     .grapple-row .mini-button { flex: 0 0 auto; white-space: nowrap; }
     .grapple-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--obrt-type-secondary); }
     .extra-fields { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 6px; }
-    .field { height: var(--obrt-hit-min); min-width: 0; padding: 2px 6px; border: 1px solid rgba(148, 163, 184, .28); border-radius: var(--obrt-radius-md); outline: none; background: var(--surface); font-size: var(--obrt-type-secondary); }
+    .field { height: var(--obrt-hit-min); min-width: 0; padding: 2px 6px; border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28); border-radius: var(--obrt-radius-md); outline: none; background: var(--surface); font-size: var(--obrt-type-secondary); }
     .lead-remove { width: var(--obrt-hit-min); height: var(--obrt-hit-min); padding: 0; border: 0; border-radius: var(--obrt-radius-md); background: transparent; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; }
     .lead-remove:hover { background: var(--obrt-hover); color: #fff; }
     .temp-hp-row .lead-remove { margin-inline: calc((var(--lead) - var(--obrt-hit-min)) / 2); }
@@ -234,7 +234,7 @@
     .add-extra { flex: 0 0 auto; margin-left: auto; margin-right: -6px; min-height: var(--obrt-hit-min); padding: 0 6px; border: 0; border-radius: var(--obrt-radius-md); background: transparent; color: var(--info-text); font-size: var(--obrt-type-secondary); white-space: nowrap; cursor: pointer; }
     .add-extra:hover { background: var(--obrt-hover); }
     .add-extra:disabled { opacity: .45; cursor: default; }
-    .reaction-row { flex: 0 0 auto; display: flex; align-items: center; padding: var(--obrt-space-md) var(--obrt-space-xl) 0; border-top: 1px solid var(--line); background: rgba(15, 23, 42, .32); color: var(--muted); font-size: var(--obrt-type-secondary); }
+    .reaction-row { flex: 0 0 auto; display: flex; align-items: center; padding: var(--obrt-space-md) var(--obrt-space-xl) 0; border-top: 1px solid var(--line); background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .32); color: var(--muted); font-size: var(--obrt-type-secondary); }
     .reaction-row[hidden] { display: none; }
     .reaction-row:not([hidden]) + .apply-row { border-top: 0; }
     .reaction-toggle { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }

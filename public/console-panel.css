@@ -142,7 +142,7 @@
 .spell-rules { font-size: var(--obrt-type-secondary); line-height: 1.4; }
 .segmented button[aria-pressed="true"][data-outcome=critical] { color: var(--warn-text); background: rgba(161, 98, 7, .45); }
 .amount::placeholder { color: rgba(255, 255, 255, .42); font-weight: var(--obrt-weight-regular); }
-.amount { width: 64px; height: var(--obrt-hit-min); padding: 2px 4px; border: 1px solid rgba(148, 163, 184, .28); border-radius: var(--obrt-radius-md); outline: none; background: var(--surface); font-weight: var(--obrt-weight-bold); text-align: center; font-variant-numeric: tabular-nums; }
+.amount { width: 64px; height: var(--obrt-hit-min); padding: 2px 4px; border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28); border-radius: var(--obrt-radius-md); outline: none; background: var(--surface); font-weight: var(--obrt-weight-bold); text-align: center; font-variant-numeric: tabular-nums; }
 .amount:focus, .field:focus { border-color: rgba(var(--obrt-accent-light-rgb), .7); }
 .amount:disabled { opacity: .45; }
 /* A section's title with its button on the right: one line, even when the section holds nothing else. */
@@ -165,7 +165,7 @@
 .defense-note { align-self: center; padding: 0 6px; color: var(--muted); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); }
 /* Total and Registra stay in view whatever the number of extras: outside the scrolling panel. So do the defenses, beside
    the button, under the total they explain. */
-.apply-row { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px var(--obrt-space-sm); padding: var(--obrt-space-lg) var(--obrt-space-xl); border-top: 1px solid var(--line); background: rgba(15, 23, 42, .32); }
+.apply-row { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px var(--obrt-space-sm); padding: var(--obrt-space-lg) var(--obrt-space-xl); border-top: 1px solid var(--line); background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .32); }
 .apply-row[hidden] { display: none; }
 .apply-row .total { grid-column: 1; grid-row: 1; }
 .apply-row .defense-chips { grid-column: 1; grid-row: 2; }

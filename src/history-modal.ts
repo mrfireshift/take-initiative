@@ -374,13 +374,13 @@ function button(label: string, tone = "default", iconPath = "", iconOnly = false
       ? "1px solid rgba(var(--obrt-accent-light-rgb), .72)"
       : tone === "danger"
         ? "1px solid rgba(248,113,113,.72)"
-        : "1px solid rgba(148,163,184,.24)",
+        : "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)",
     borderRadius: "8px",
     background: tone === "primary"
       ? "rgb(var(--obrt-accent-rgb))"
       : tone === "danger"
         ? "rgba(153,27,27,.42)"
-        : "#0f172a",
+        : "rgb(var(--obrt-surface-rgb, 15, 23, 42))",
     color: "#fff",
     font: "inherit",
     fontSize: "var(--obrt-type-body, 12px)",
@@ -487,7 +487,7 @@ function categoryBadge(event: any) {
     padding: "2px 6px",
     borderRadius: "999px",
     color: meta.tone,
-    background: "#0f172a",
+    background: "rgb(var(--obrt-surface-rgb, 15, 23, 42))",
     fontSize: "var(--obrt-type-micro, 9px)",
     fontWeight: "var(--obrt-weight-bold, 700)",
     letterSpacing: ".04em",
@@ -677,7 +677,7 @@ function makeEventRow(event: any, onDelete: (event: any) => Promise<void>, selec
       padding: "6px 8px",
       borderLeft: `3px solid ${meta.tone}`,
       borderRadius: "7px",
-      background: "rgba(15,23,42,.46)",
+      background: "rgba(var(--obrt-surface-rgb, 15, 23, 42), .46)",
     });
     boundary.append(top);
     if (selecting) bindRowSelection(boundary, top);
@@ -695,7 +695,7 @@ function makeEventRow(event: any, onDelete: (event: any) => Promise<void>, selec
     display: "block",
     borderLeft: `3px solid ${meta.tone}`,
     borderRadius: "7px",
-    background: "rgba(15,23,42,.72)",
+    background: "rgba(var(--obrt-surface-rgb, 15, 23, 42), .72)",
     overflow: "visible",
   });
   details.addEventListener("toggle", () => {
@@ -795,9 +795,9 @@ function makeUndoPanel(undoState: any, onDone: (message: string) => Promise<void
         gap: "8px",
         padding: "8px 9px",
         marginBottom: "6px",
-        border: "1px solid rgba(148,163,184,.16)",
+        border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .16)",
         borderRadius: "7px",
-        background: "rgba(15,23,42,.5)",
+        background: "rgba(var(--obrt-surface-rgb, 15, 23, 42), .5)",
         color: "var(--obrt-muted)",
         fontSize: "10px",
         lineHeight: "1.35",
@@ -842,7 +842,7 @@ function makeUndoPanel(undoState: any, onDone: (message: string) => Promise<void
           row.style.background = "rgba(var(--obrt-accent-deep-rgb), .28)";
         } else {
           row.classList.remove("selected");
-          row.style.background = "rgba(15,23,42,.72)";
+          row.style.background = "rgba(var(--obrt-surface-rgb, 15, 23, 42), .72)";
         }
         row.style.cursor = readiness?.undoable === true ? "pointer" : "not-allowed";
         row.style.opacity = readiness?.undoable === true ? "1" : ".68";
@@ -2022,9 +2022,9 @@ async function render(
       roundDetails.open = !combatLogUiState.collapsedRounds.has(roundKey);
       Object.assign(roundDetails.style, {
         display: "block",
-        border: "1px solid rgba(148,163,184,.16)",
+        border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .16)",
         borderRadius: "8px",
-        background: "rgba(15,23,42,.34)",
+        background: "rgba(var(--obrt-surface-rgb, 15, 23, 42), .34)",
         overflow: "visible",
       });
       roundDetails.addEventListener("toggle", () => {
@@ -2054,9 +2054,9 @@ async function render(
         turnDetails.open = !combatLogUiState.collapsedTurns.has(turnKey);
         Object.assign(turnDetails.style, {
           display: "block",
-          border: "1px solid rgba(148,163,184,.12)",
+          border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .12)",
           borderRadius: "7px",
-          background: "rgba(15,23,42,.28)",
+          background: "rgba(var(--obrt-surface-rgb, 15, 23, 42), .28)",
           overflow: "visible",
         });
         turnDetails.addEventListener("toggle", () => {

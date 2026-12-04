@@ -1,11 +1,11 @@
 :root {
   --effects-text: var(--obrt-text, #fff);
   --effects-muted: var(--obrt-muted, rgba(255, 255, 255, .66));
-  --effects-line: var(--obrt-line, rgba(148, 163, 184, .20));
+  --effects-line: var(--obrt-line, rgba(var(--obrt-neutral-rgb, 148, 163, 184), .20));
   --effects-line-strong: rgba(var(--obrt-accent-light-rgb), .52);
-  --effects-surface: var(--obrt-surface-row, rgba(15, 23, 42, .72));
-  --effects-surface-soft: var(--obrt-surface-soft, rgba(15, 23, 42, .58));
-  --effects-surface-strong: var(--obrt-surface, #0f172a);
+  --effects-surface: var(--obrt-surface-row, rgba(var(--obrt-surface-rgb, 15, 23, 42), .72));
+  --effects-surface-soft: var(--obrt-surface-soft, rgba(var(--obrt-surface-rgb, 15, 23, 42), .58));
+  --effects-surface-strong: var(--obrt-surface, rgb(var(--obrt-surface-rgb, 15, 23, 42)));
   --effects-primary: rgb(var(--obrt-accent-rgb));
   --effects-primary-hover: rgb(var(--obrt-accent-strong-rgb));
 }
@@ -25,7 +25,7 @@ html, body {
 * {
   box-sizing: border-box;
   scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, .55) transparent;
+  scrollbar-color: rgba(var(--obrt-neutral-rgb, 148, 163, 184), .55) transparent;
 }
 
 .glass-shell {
@@ -44,8 +44,8 @@ html, body {
   justify-content: space-between;
   min-height: var(--obrt-header-height, 44px);
   padding: var(--obrt-header-pad-y, 8px) var(--obrt-header-pad-x, 12px);
-  border-bottom: 1px solid var(--obrt-header-border, rgba(148, 163, 184, .20));
-  background: rgba(15, 23, 42, .24);
+  border-bottom: 1px solid var(--obrt-header-border, rgba(var(--obrt-neutral-rgb, 148, 163, 184), .20));
+  background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .24);
   cursor: grab;
   user-select: none;
 }
@@ -144,7 +144,7 @@ html, body {
   height: var(--obrt-h-control-md, 32px);
   padding: 5px var(--obrt-space-md, 8px);
   border-radius: var(--obrt-radius-md, 8px);
-  border: 1px solid rgba(148, 163, 184, .28);
+  border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28);
   background: var(--effects-surface-strong);
   color: var(--effects-text);
   font: inherit;
@@ -199,7 +199,7 @@ html, body {
   min-width: 0;
   min-height: var(--obrt-h-control-sm, 28px);
   padding: 4px var(--obrt-space-md, 8px);
-  border: 1px solid rgba(148, 163, 184, .28);
+  border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28);
   border-radius: var(--obrt-radius-md, 8px);
   background: var(--effects-surface-strong);
   color: inherit;
@@ -217,7 +217,7 @@ html, body {
 .effects-faction-btn {
   min-height: var(--obrt-h-control-sm, 28px);
   padding: 0 var(--obrt-space-md, 8px);
-  border: 1px solid rgba(148, 163, 184, .28);
+  border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28);
   border-radius: var(--obrt-radius-md, 8px);
   background: var(--effects-surface-strong);
   color: var(--effects-text);
@@ -281,7 +281,7 @@ html, body {
   min-width: 0;
   min-height: 34px;
   padding: 5px var(--obrt-space-md, 8px);
-  border: 1px solid rgba(148, 163, 184, .14);
+  border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .14);
   border-radius: var(--obrt-radius-md, 8px);
   background: var(--effects-surface);
   cursor: pointer;
@@ -343,13 +343,13 @@ html, body {
   padding: var(--obrt-space-sm, 6px) var(--obrt-space-md, 8px);
   border-radius: var(--obrt-radius-md, 8px);
   background: var(--effects-surface);
-  border: 1px solid rgba(148, 163, 184, .14);
+  border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .14);
 }
 
 .effects-btn {
   min-height: var(--obrt-btn-height, 32px);
   padding: 6px var(--obrt-btn-pad-x, 12px);
-  border: 1px solid var(--obrt-btn-border, rgba(148, 163, 184, .28));
+  border: 1px solid var(--obrt-btn-border, rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28));
   border-radius: var(--obrt-btn-radius, 8px);
   background: var(--obrt-btn-bg, rgba(255, 255, 255, .055));
   color: var(--effects-text);

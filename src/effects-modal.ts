@@ -354,9 +354,9 @@ async function render(sourceId: string, preservedTargetIds: string[] | null = nu
     maxHeight: "220px",
     overflowY: "auto",
     padding: "5px",
-    border: "1px solid rgba(148,163,184,.28)",
+    border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28)",
     borderRadius: "10px",
-    background: "rgba(15,23,42,.97)",
+    background: "rgba(var(--obrt-surface-rgb, 15, 23, 42), .97)",
     boxShadow: "0 8px 20px rgba(0,0,0,.45)",
   });
 

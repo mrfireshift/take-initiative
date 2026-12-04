@@ -1,11 +1,11 @@
 :root {
   --aura-text: #f8fafc;
-  --aura-muted: rgba(226, 232, 240, .72);
-  --aura-subtle: rgba(226, 232, 240, .62);
-  --aura-line: rgba(148, 163, 184, .22);
-  --aura-field: rgba(15, 23, 42, .32);
-  --aura-surface: rgba(15, 23, 42, .24);
-  --aura-surface-hover: rgba(30, 41, 59, .45);
+  --aura-muted: rgba(var(--obrt-neutral-pale-rgb, 226, 232, 240), .72);
+  --aura-subtle: rgba(var(--obrt-neutral-pale-rgb, 226, 232, 240), .62);
+  --aura-line: rgba(var(--obrt-neutral-rgb, 148, 163, 184), .22);
+  --aura-field: rgba(var(--obrt-surface-rgb, 15, 23, 42), .32);
+  --aura-surface: rgba(var(--obrt-surface-rgb, 15, 23, 42), .24);
+  --aura-surface-hover: rgba(var(--obrt-raised-rgb, 30, 41, 59), .45);
   --aura-accent: rgb(var(--obrt-accent-light-rgb));
   --aura-accent-deep: rgb(var(--obrt-accent-rgb));
 }
@@ -55,7 +55,7 @@ footer {
 header {
   min-height: var(--obrt-header-height, 44px);
   padding: var(--obrt-header-pad-y, 8px) var(--obrt-header-pad-x, 12px);
-  border-bottom: 1px solid var(--obrt-header-border, rgba(148, 163, 184, .20));
+  border-bottom: 1px solid var(--obrt-header-border, rgba(var(--obrt-neutral-rgb, 148, 163, 184), .20));
   box-sizing: border-box;
 }
 
@@ -64,7 +64,7 @@ header > div { min-width: 0; }
 footer {
   justify-content: flex-end;
   padding: var(--obrt-footer-pad-y, 10px) var(--obrt-footer-pad-x, 12px);
-  border-top: 1px solid var(--obrt-footer-border, rgba(148, 163, 184, .20));
+  border-top: 1px solid var(--obrt-footer-border, rgba(var(--obrt-neutral-rgb, 148, 163, 184), .20));
 }
 
 h1 {
@@ -130,9 +130,9 @@ main {
   display: grid;
   gap: 12px;
   padding: 32px 16px;
-  border: 1px dashed rgba(148, 163, 184, .28);
+  border: 1px dashed rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28);
   border-radius: 12px;
-  background: rgba(15, 23, 42, .15);
+  background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .15);
   text-align: center;
 }
 
@@ -160,7 +160,7 @@ main {
 
 .empty {
   padding: 24px 14px;
-  border: 1px dashed rgba(148, 163, 184, .28);
+  border: 1px dashed rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28);
   border-radius: 10px;
   color: var(--aura-subtle);
   line-height: 1.45;
@@ -170,7 +170,7 @@ main {
 
 .sub-empty {
   padding: 12px 10px;
-  border: 1px dashed rgba(148, 163, 184, .2);
+  border: 1px dashed rgba(var(--obrt-neutral-rgb, 148, 163, 184), .2);
   border-radius: 8px;
   color: var(--aura-subtle);
   font-size: var(--obrt-type-secondary, 12px);
@@ -205,8 +205,8 @@ main {
 
 .aura-summary-card.is-disabled {
   opacity: .72;
-  background: rgba(15, 23, 42, .14);
-  border-color: rgba(148, 163, 184, .12);
+  background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .14);
+  border-color: rgba(var(--obrt-neutral-rgb, 148, 163, 184), .12);
 }
 
 .aura-summary-card.is-disabled .aura-summary-name {
@@ -280,7 +280,7 @@ main {
   gap: 6px;
   padding: 6px 8px;
   border-radius: 6px;
-  background: rgba(30, 41, 59, .45);
+  background: rgba(var(--obrt-raised-rgb, 30, 41, 59), .45);
   border: 1px solid rgba(var(--obrt-accent-light-rgb), .22);
 }
 
@@ -350,7 +350,7 @@ main {
   display: grid;
   gap: 6px;
   padding-top: 7px;
-  border-top: 1px solid rgba(148, 163, 184, .14);
+  border-top: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .14);
 }
 
 .section-header {
@@ -380,9 +380,9 @@ main {
 .sub-card {
   display: grid;
   gap: 0;
-  border: 1px solid rgba(148, 163, 184, .2);
+  border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .2);
   border-radius: 8px;
-  background: rgba(15, 23, 42, .35);
+  background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .35);
   overflow: hidden;
   transition: border-color var(--obrt-motion-fast, 120ms) ease;
 }
@@ -427,8 +427,8 @@ main {
   display: grid;
   gap: 8px;
   padding: 10px;
-  border-top: 1px solid rgba(148, 163, 184, .14);
-  background: rgba(15, 23, 42, .2);
+  border-top: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .14);
+  background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .2);
 }
 
 .chevron {
@@ -636,7 +636,7 @@ select,
 textarea {
   width: 100%;
   min-width: 0;
-  border: 1px solid rgba(148, 163, 184, .28);
+  border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28);
   border-radius: 8px;
   outline: 0;
   background: var(--aura-field);
@@ -666,7 +666,7 @@ textarea {
 }
 
 input::placeholder,
-textarea::placeholder { color: rgba(226, 232, 240, .4); }
+textarea::placeholder { color: rgba(var(--obrt-neutral-pale-rgb, 226, 232, 240), .4); }
 
 input:focus,
 select:focus,
@@ -688,7 +688,7 @@ input[type="color"] {
   height: 30px;
   min-height: 30px;
   padding: 2px 4px;
-  border: 1px solid rgba(148, 163, 184, .28);
+  border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28);
   border-radius: 8px;
   background: var(--aura-field);
   cursor: pointer;
@@ -709,7 +709,7 @@ input[type="range"] {
 .button {
   min-height: var(--obrt-btn-height, 32px);
   padding: 6px 12px;
-  border: 1px solid var(--obrt-btn-border, rgba(148, 163, 184, .28));
+  border: 1px solid var(--obrt-btn-border, rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28));
   border-radius: var(--obrt-btn-radius, 8px);
   background: var(--obrt-btn-bg, rgba(255, 255, 255, .055));
   color: var(--aura-text);
@@ -744,7 +744,7 @@ input[type="range"] {
 .button-sm {
   min-height: 26px;
   padding: 2px 8px;
-  border: 1px solid var(--obrt-btn-border, rgba(148, 163, 184, .28));
+  border: 1px solid var(--obrt-btn-border, rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28));
   border-radius: var(--obrt-btn-radius, 8px);
   background: var(--obrt-btn-bg, rgba(255, 255, 255, .055));
   color: var(--aura-text);

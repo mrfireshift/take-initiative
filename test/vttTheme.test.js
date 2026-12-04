@@ -85,3 +85,39 @@ test("every panel uses the shades; the colours that say something stay blue", as
   assert.deepEqual(tracker.split("\n").filter((line) => literal.test(line)).map((line) => line.trim().slice(0, 40)),
     ['background: "#3b82f6",', "movementReadoutBar.style.background = sn"]);
 });
+
+test("every panel uses the surface tones; what goes to Owlbear or says something keeps its slate", async () => {
+  const slates = ["2,6,23", "14,19,31", "8,11,16", "8,12,21", "7,12,19", "4,7,11", "4,8,13", "7,11,18", "5,9,14", "10,14,24",
+    "5,9,15", "5,10,20", "10,11,14", "9,13,19", "15,23,42", "13,18,27", "17,24,39", "16,21,31", "18,24,34", "20,27,37",
+    "30,41,59", "31,39,51", "42,47,64", "51,65,85", "55,65,81", "71,85,105", "148,163,184", "165,180,200", "203,213,225",
+    "226,232,240"];
+  const hex = (rgb) => "#" + rgb.split(",").map((n) => Number(n).toString(16).padStart(2, "0")).join("");
+  const literal = new RegExp(slates.map((rgb) => String.raw`rgba?\(\s*${rgb.replaceAll(",", String.raw`\s*,\s*`)}\b|${hex(rgb)}(?![0-9a-f])`).join("|"), "i");
+  // Files a slate may stay in, with how many lines: Owlbear's items (auras, areas, labels, bars, text strokes), the
+  // exported snapshot, the species' looks, the knocked-out grey, the log's «Altro», the group stage's animated base.
+  const allowed = new Map([
+    ["src/aoeTargetTool.js", 1], ["src/bossAuraCore.js", 2], ["src/combatLogPresentationCore.js", 1],
+    ["src/combatSnapshot.js", 1], ["src/combatSnapshotCore.js", 9], ["src/conditions.js", 2],
+    ["src/effectsLayoutCore.js", 2], ["src/elevationLabel.js", 3], ["src/hpbar-items.js", 4], ["src/main.js", 1],
+    ["src/playerAssignmentCore.js", 1], ["src/speciesCatalogEberron.js", 2], ["src/speciesCatalogRavnicaTheros.js", 1],
+    ["src/speciesCatalogSpelljammerDragonlance.js", 1], ["src/speciesCatalogVoloMordenkainen.js", 4],
+    ["src/speciesCatalogWildemountRavenloft.js", 2], ["src/speciesTraitCore.js", 1], ["src/spellAreaStyleCore.js", 1],
+    ["src/spellBoardToken.js", 1], ["src/spellStaticZone.js", 1], ["src/spells-tag.js", 2],
+    ["src/initiativeCardClassicBuilder.js", 1], ["src/initiativeEditors.js", 1], ["src/initiativeCardCompact.js", 1],
+    ["src/initiativeList.js", 4],
+  ]);
+  const root = new URL("../", import.meta.url);
+  const pages = (await readdir(root)).filter((name) => name.endsWith(".html"));
+  const styles = (await readdir(new URL("public/", root))).filter((name) => name.endsWith(".css")).map((name) => `public/${name}`);
+  const code = (await readdir(new URL("src/", root), { recursive: true }))
+    .filter((name) => /\.(js|ts)$/.test(name)).map((name) => `src/${name.replaceAll("\\", "/")}`)
+    .filter((name) => !name.startsWith("src/platform/"));
+  const found = {};
+  for (const file of [...pages, ...styles, ...code]) {
+    const text = await readFile(new URL(file, root), "utf8");
+    const count = text.split("\n").filter((line) => literal.test(line)).length;
+    if (count > (allowed.get(file) ?? 0)) found[file] = count;
+  }
+  assert.deepEqual(found, {});
+});
+
