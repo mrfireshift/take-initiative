@@ -116,6 +116,12 @@ composed ones add a stroke of their own.
 | `attacks.svg` | `sword` |
 | `quick-actions.svg` | `zap` |
 | `map-labels.svg` | `tags` |
+| `combat-log.svg` | `scroll-text` |
+| `undo.svg` | `undo-2` |
+| `class-feature.svg` | `award` |
+| `class-feature-recharge.svg` | `battery-charging` |
+| `readied-action.svg` | `hourglass` |
+| `readied-trigger.svg` | `circle-play` |
 
 ```
 ISC License

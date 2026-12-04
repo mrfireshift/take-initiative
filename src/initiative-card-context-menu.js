@@ -248,7 +248,7 @@ function classFeatureMenuEntries(features) {
         const remaining = Number(instance?.remainingRounds);
         entries.push({
           label: `Termina ${feature.label || feature.plainName || feature.featureId}`,
-          icon: "mark.svg",
+          icon: "class-feature.svg",
           action: "class-feature-deactivate",
           options: {
             value: instance?.instanceId,
@@ -264,7 +264,7 @@ function classFeatureMenuEntries(features) {
 
     entries.push({
       label: `Attiva ${feature.label || feature.plainName || feature.featureId}`,
-      icon: "mark.svg",
+      icon: "class-feature.svg",
       action: "class-feature-activate",
       options: {
         value: feature.featureId,
@@ -323,10 +323,10 @@ function render(payload) {
 
   const classFeatureEntries = classFeatureMenuEntries(payload.classFeatures);
   if (classFeatureEntries.length) {
-    addSubmenu(root, "Capacità di classe", "mark.svg", classFeatureEntries);
+    addSubmenu(root, "Capacità di classe", "class-feature.svg", classFeatureEntries);
   }
   if (payload.showClassFeatureResourceReset) {
-    makeAction(root, "Ricarica risorse di classe", "mark.svg", "class-feature-reset-resources", {
+    makeAction(root, "Ricarica risorse di classe", "class-feature-recharge.svg", "class-feature-reset-resources", {
       title: "Ripristina tutte le risorse di classe disponibili",
     });
   }
@@ -348,7 +348,7 @@ function render(payload) {
 
   if (payload.showReadiedActionMenu) {
     // Readied action: until the start of the creature's next turn; going off uses its reaction.
-    makeAction(root, payload.hasReadiedAction ? "Annulla azione preparata" : "Azione preparata", "mark.svg", "readied-action", {
+    makeAction(root, payload.hasReadiedAction ? "Annulla azione preparata" : "Azione preparata", "readied-action.svg", "readied-action", {
       current: !!payload.hasReadiedAction,
       trailing: payload.hasReadiedAction ? "Attiva" : "",
       title: payload.hasReadiedAction
@@ -360,18 +360,18 @@ function render(payload) {
     if (payload.hasReadiedAction && payload.readiedSpell) {
       // A readied spell (lots T6c and T6d of docs/STUDIO_AZIONI_DI_TURNO.md): released in the spell panel, or in the attack
       // console for the spells it records, its targets then, with the reaction; any other way to set it off would lose it.
-      makeAction(root, `Rilascia ${payload.readiedSpell.name || "l'incantesimo"}`, "mark.svg", "readied-spell-release", {
+      makeAction(root, `Rilascia ${payload.readiedSpell.name || "l'incantesimo"}`, "spells-panel.svg", "readied-spell-release", {
         title: "Rilascio con la reazione, senza slot: nella console attacchi per gli incantesimi che registra, altrimenti nel pannello incantesimi",
       });
     } else if (payload.hasReadiedAction) {
       // With an attack: the attack console on the creature, off turn, its reaction ticked; the attack registered with the
       // reaction removes the readied action. Without: the pill goes and the reaction is marked, in one step.
       if (payload.readiedAttack) {
-        makeAction(root, "Innesca con un attacco", "mark.svg", "readied-action-attack", {
+        makeAction(root, "Innesca con un attacco", "attacks.svg", "readied-action-attack", {
           title: "Apre la console attacchi fuori turno, con la reazione: l'attacco registrato toglie l'azione preparata",
         });
       }
-      makeAction(root, payload.readiedAttack ? "Innesca senza attacco" : "Innesca azione preparata", "mark.svg", "readied-action-trigger", {
+      makeAction(root, payload.readiedAttack ? "Innesca senza attacco" : "Innesca azione preparata", "readied-trigger.svg", "readied-action-trigger", {
         title: "Toglie l'azione preparata e segna la reazione come usata",
       });
     }

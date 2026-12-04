@@ -20,7 +20,7 @@ export function sharedHpTrackerChildren(items, sourceId) {
   return items.filter(item => group.memberIds.includes(item.id) && item.id !== sourceId)
     .map(item => ({ id: item.id, itemId: item.id, casterId: sourceId, instanceId: `shared-hp:${sourceId}`,
       sharedHp: true, label: item.name || item.id, name: item.name || item.id,
-      iconUrl: item.image?.url || item.image?.src || item.image?.href || item.src || "/quick-damage.svg",
+      iconUrl: item.image?.url || item.image?.src || item.image?.href || item.src || "/shared-hp.svg",
       attitude: meta.attitude || "ally", hp: meta.hp ?? null, hpMax: meta.hpMax ?? null,
     })).sort((a, b) => a.label.localeCompare(b.label, "it") || a.id.localeCompare(b.id));
 }

@@ -67,7 +67,7 @@ function addAction({ action, label, icon, danger = false, detail = "" }) {
 if (requestId) {
   [
     { action: "reset-round", label: "Reset round", icon: "reset.svg" },
-    { action: "history", label: "Cronologia", icon: "history.svg" },
+    { action: "history", label: "Registro", icon: "combat-log.svg" },
     { action: "group-rest", label: "Riposo del gruppo", icon: "group-rest.svg" },
     { action: "party-glance", label: "Il gruppo", icon: "party-glance.svg" },
     { action: "card-peek", label: "Valori sulle card", detail: `${cardPeekOn ? "accesi" : "spenti"} · Alt+X`, icon: "card-peek.svg" },

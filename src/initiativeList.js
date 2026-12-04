@@ -2184,7 +2184,7 @@ function makeHistoryBtn() {
     padding: "0",
   });
   const icon = document.createElement("img");
-  paintIcon(icon, "history.svg");
+  paintIcon(icon, "combat-log.svg");
   icon.alt = "";
   Object.assign(icon.style, {
     width: "14px",

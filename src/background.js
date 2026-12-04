@@ -202,7 +202,7 @@ async function mountHistoryUndoTool() {
     id: HISTORY_UNDO_TOOL_ID,
     shortcut: HISTORY_UNDO_TOOL_SHORTCUT,
     icons: [{
-      icon: "/history.svg",
+      icon: "/undo.svg",
       label: "Annulla (Take Initiative)",
       filter: { roles: ["GM"] },
     }],

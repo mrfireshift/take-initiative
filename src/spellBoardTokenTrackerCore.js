@@ -501,7 +501,7 @@ export function appendSpellBoardTokenCompanions(
       alignItems: "center", height: `${portraitSize}px`, pointerEvents: "none" });
     previewMembers.forEach((companion, index) => {
       const portrait = documentRef.createElement("img");
-      setPicture(portrait, companion.iconUrl || "/quick-damage.svg");
+      setPicture(portrait, companion.iconUrl || (companion.sharedHp ? "/shared-hp.svg" : "/spells-panel.svg"));
       portrait.alt = "";
       portrait.title = companion.label;
       Object.assign(portrait.style, { width: `${portraitSize}px`, height: `${portraitSize}px`,

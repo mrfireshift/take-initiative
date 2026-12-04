@@ -65,7 +65,7 @@ test("the card menu: «Innesca con un attacco» for a creature the console shows
   assert.deepEqual(calls, ["aria"]);
   // The menu's words: with an attack, then without; a creature without attacks keeps the one entry as before.
   const menu = readFileSync(new URL("../src/initiative-card-context-menu.js", import.meta.url), "utf8");
-  assert.ok(menu.includes('makeAction(root, "Innesca con un attacco", "mark.svg", "readied-action-attack"'));
+  assert.ok(menu.includes('makeAction(root, "Innesca con un attacco", "attacks.svg", "readied-action-attack"'));
   assert.ok(menu.includes('payload.readiedAttack ? "Innesca senza attacco" : "Innesca azione preparata"'));
   const tracker = readFileSync(new URL("../src/initiativeList.js", import.meta.url), "utf8");
   const handler = tracker.slice(tracker.indexOf("async function __triggerReadiedActionWithAttackFromContext"));

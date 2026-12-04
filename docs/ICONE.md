@@ -89,7 +89,14 @@ Lo stesso significato ha la stessa icona, in tutte e due le versioni e nel gusci
 | Creatura nuova | `user-round-plus` |
 | Video | `play` |
 | La griglia (una scena o un livello senza immagine) | `hash` |
-| Cronologia | `history` |
+| Cronologia (le modifiche da annullare, anche di una sola card) | `history` |
+| Il registro combattimento | `scroll-text` |
+| La fazione (Segna come…, Cambia fazione) | `shield-ellipsis` |
+| I PF condivisi | `link` |
+| Le capacità di classe | `award` |
+| Ricarica le risorse | `battery-charging` |
+| L'azione preparata | `hourglass` |
+| Innesca (un'azione preparata) | `circle-play` |
 | Informazioni, il riferimento di una regola | `info` |
 | Conferma, annulla (una scelta in corso) | `circle-check`, `circle-x` |
 | Esporta, scarica | `download` |

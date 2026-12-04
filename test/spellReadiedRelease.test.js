@@ -136,7 +136,7 @@ test("the card's menu: «Rilascia Palla di fuoco» for a held spell, in place of
     { releaseReadiedSpell: async (sourceEntry) => calls.push(sourceEntry.id) }), true);
   assert.deepEqual(calls, ["maga"]);
   const menu = source("initiative-card-context-menu.js");
-  assert.ok(menu.includes('makeAction(root, `Rilascia ${payload.readiedSpell.name || "l\'incantesimo"}`, "mark.svg", "readied-spell-release"'));
+  assert.ok(menu.includes('makeAction(root, `Rilascia ${payload.readiedSpell.name || "l\'incantesimo"}`, "spells-panel.svg", "readied-spell-release"'));
   assert.ok(menu.includes("if (payload.hasReadiedAction && payload.readiedSpell) {"), "no «Innesca» for a held spell");
   const tracker = source("initiativeList.js");
   const handler = tracker.slice(tracker.indexOf("async function __releaseReadiedSpellFromContext"));

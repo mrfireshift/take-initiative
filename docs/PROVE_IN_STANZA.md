@@ -121,7 +121,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C13. Personaggi caricati fuori dall'iniziativa | 6 |
 | C14. Valori chiave sulle card (CA, CD, TS) | 7 |
 | C15. Statblock a parte, da tenere a schermo | 10 |
-| **D. Avvisi, registro e gioco online** | **94** |
+| **D. Avvisi, registro e gioco online** | **97** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
 | D3. Gioco online | 6 |
@@ -132,6 +132,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | D8. I popup alti quanto il contenuto (PU-1) | 6 |
 | D9. L'accento del VTT, Owlbear com'era (PU-2) | 1 |
 | D10. La scala dei testi e una sola ✕ (PU-3) | 4 |
+| D11. Un'icona per significato (IC-5) | 3 |
 | **E. Verifiche guidate: bugfix e fluidità** | **11** |
 | E1. Verifica del bugfix (L23) e controlli a mano | 8 |
 | E2. Fluidità e misure, facoltative | 3 |
@@ -145,7 +146,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **869** |
+| **Totale** | **872** |
 
 ## A. Incantesimi
 
@@ -1721,6 +1722,14 @@ Fonte: `docs/STUDIO_POPUP.md` di take-initiative-vtt, decisioni PU-D5–PU-D8 (a
 - [ ] **Le card:** nel tracker esteso il nome è un po' più grande (16 pixel): i nomi lunghi finiscono con i puntini un po' prima. Le pillole «Boss Epico» e «Azione Epica», il giocatore assegnato, la scritta sotto i PF, i cerchi ⚡ e 🗡️ e i contatori degli incantesimi sui token non escono dai loro bordi. (voce nuova: STUDIO_POPUP.md di take-initiative-vtt, PU-3)
 - [ ] **I pannelli:** in Opzioni le note sotto l'archivio 5eTools e in Il gruppo i titoli dei gruppi si leggono come le altre etichette. Nel Registro, in Clock, nelle aure e nella scheda nulla va a capo dove prima stava su una riga. (voce nuova: STUDIO_POPUP.md di take-initiative-vtt, PU-3)
 - [ ] **Una sola ✕:** Incantesimi, la console effetti manuali, le impostazioni delle aree, le fazioni, la console del boss e degli attacchi e Magia selvaggia chiudono con la stessa ✕ di Opzioni, grande come quella. Nelle console i tre pulsanti in alto sono un po' più grandi e il nome resta su una riga. (voce nuova: STUDIO_POPUP.md di take-initiative-vtt, PU-3)
+
+### D11. Un'icona per significato (IC-5)
+
+Fonte: `docs/STUDIO_ICONE.md` di take-initiative-vtt, lotto IC-5, e `docs/ICONE.md`. Fatto il 04/12, da provare su Owlbear prima di pubblicare.
+
+- [ ] **Il menu della card:** su un personaggio con capacità di classe (per esempio un guerriero), il menu della card mostra «Capacità di classe» con una coccarda e «Ricarica risorse di classe» con una batteria. «Azione preparata» ha una clessidra. Con l'azione preparata attiva, «Innesca con un attacco» ha la spada e «Innesca senza attacco» un cerchio con il triangolo; con un incantesimo preparato, «Rilascia…» ha l'icona degli incantesimi. Lo scudo coi puntini resta solo su «Cambia fazione». (voce nuova: STUDIO_ICONE.md di take-initiative-vtt, IC-5)
+- [ ] **Registro, cronologia, Annulla:** il pulsante del Registro nel tracker esteso e la voce «Registro» del menu `…` del tracker compatto (prima «Cronologia») hanno un rotolo scritto. «Ultime modifiche…» nel menu della card tiene l'orologio con la freccia. Lo strumento «Annulla (Take Initiative)» nella barra di Owlbear ha la freccia all'indietro, chiara come le altre icone della barra. (voce nuova: STUDIO_ICONE.md di take-initiative-vtt, IC-5)
+- [ ] **PF condivisi:** collega due token con PF condivisi, il secondo senza immagine: sotto la card del primo il compagno ha l'icona della catena, non più quella di Effetti. Un'evocazione senza immagine ha l'icona degli incantesimi. (voce nuova: STUDIO_ICONE.md di take-initiative-vtt, IC-5)
 
 ## E. Verifiche guidate: bugfix e fluidità
 

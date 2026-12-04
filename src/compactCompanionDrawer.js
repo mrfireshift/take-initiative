@@ -109,7 +109,7 @@ export function appendCompactCompanionDrawer(
   });
   list.slice(0, 3).forEach((companion, index) => {
     const portrait = documentRef.createElement("img");
-    setPicture(portrait, companion.iconUrl || "/quick-damage.svg");
+    setPicture(portrait, companion.iconUrl || (companion.sharedHp ? "/shared-hp.svg" : "/spells-panel.svg"));
     portrait.alt = "";
     portrait.setAttribute("aria-hidden", "true");
     Object.assign(portrait.style, {
