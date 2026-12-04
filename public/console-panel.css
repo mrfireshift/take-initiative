@@ -27,7 +27,8 @@
 /* The header says who acts, on one line: what it does is under the picker. Its grip stands apart from the name, and both
    off the window's edge. */
 .header { min-height: 40px; padding-top: var(--obrt-space-xs); padding-bottom: var(--obrt-space-xs); padding-left: 6px; }
-.header .icon-button { width: var(--obrt-hit-min); height: var(--obrt-hit-min); }
+/* PU-3c of the VTT (PU-D8): the header's buttons are the size of every other window's ✕. */
+.header .icon-button { width: var(--obrt-close-size, 28px); height: var(--obrt-close-size, 28px); }
 /* The actor's name; an amber pill when it acts on another's turn. */
 .title-row { min-width: 0; display: flex; align-items: center; gap: 6px; }
 /* The menu of the header's ⋯: the turn auto-open (pcAttackTurnController.js), local to this browser. */
