@@ -3,7 +3,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  STATBLOCK_PEEK_ID,
   STATBLOCK_POPOUTS_MAX,
+  statblockBesideToken,
+  statblockPeekUrl,
+  statblockWheelStep,
   readStatblockPopouts,
   statblockPopoutAnchor,
   statblockPopoutEffectNames,
@@ -97,3 +101,34 @@ test("Statblock a parte in primo piano (docs/STUDIO_ORDINE_RIQUADRI.md): il cana
   assert.match(readFileSync(new URL("../src/background.js", import.meta.url), "utf8"), /mountStatblockPopoutRaiser\(\)/);
 });
 
+
+// SB-D6 of take-initiative-vtt: beside the token, on its right, else on its left, the bottom edges level, inside.
+test("the stat block beside its token: right, else left, bottom at the token's bottom, inside the viewport", () => {
+  const size = { width: 300, height: 400 };
+  const viewport = { width: 1200, height: 800 };
+  // Room on the right: 8 px from the token, the bottom edges level.
+  assert.deepEqual(statblockBesideToken({ left: 200, top: 500, width: 50, height: 50 }, size, viewport), { left: 258, top: 150 });
+  // No room on the right: on the left.
+  assert.deepEqual(statblockBesideToken({ left: 1000, top: 500, width: 50, height: 50 }, size, viewport), { left: 692, top: 150 });
+  // A token high up: the window does not go above the top margin.
+  assert.equal(statblockBesideToken({ left: 200, top: 20, width: 50, height: 50 }, size, viewport).top, 12);
+  // Below the bottom: kept inside.
+  assert.equal(statblockBesideToken({ left: 200, top: 900, width: 50, height: 50 }, size, viewport).top, 388);
+  // No room on either side: the roomier side, kept inside.
+  const narrow = statblockBesideToken({ left: 150, top: 500, width: 100, height: 50 }, size, { width: 420, height: 800 });
+  assert.ok(narrow.left >= 12 && narrow.left + 300 <= 420 - 12, JSON.stringify(narrow));
+});
+
+// SB-D7, SB-D8, SB-D10 of take-initiative-vtt.
+test("the middle button's steps in each mode, and the one preview window", () => {
+  assert.equal(statblockWheelStep("hold", "press"), "open-peek");
+  assert.equal(statblockWheelStep("hold", "release"), "close-peek");
+  assert.equal(statblockWheelStep("hold", "cancel"), "close-peek");
+  assert.equal(statblockWheelStep("click", "press"), null);
+  assert.equal(statblockWheelStep("click", "release"), "open-popout");
+  assert.equal(statblockWheelStep("click", "cancel"), null);
+  assert.equal(statblockWheelStep(undefined, "press"), "open-peek");
+  assert.equal(statblockWheelStep("hold", "other"), null);
+  assert.equal(STATBLOCK_PEEK_ID, "com.thebigpicture.initiative/statblock-peek");
+  assert.equal(statblockPeekUrl("gnoll"), `${statblockPopoutUrl("gnoll")}&peek=1`);
+});

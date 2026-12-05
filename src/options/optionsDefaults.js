@@ -83,6 +83,12 @@ export const DEFAULT_LOCAL_OPTIONS = deepFreeze({
     // On: a player sees only the reminders about their own characters, in the Online profile only (menu «Schermo»).
     playerRemindersMineOnly: false,
   },
+  // The VTT's own options (Opzioni → «Tavolo virtuale», shown in the VTT version only; docs/STUDIO_STATBLOCK_CLIC_CENTRALE.md
+  // of take-initiative-vtt). statblockWheel (SB-D7): the middle button on a monster shows its stat block beside the token
+  // while held ("hold") or opens it until closed ("click").
+  vtt: {
+    statblockWheel: "hold",
+  },
 });
 
 const DEFAULT_HP_SURFACE = Object.freeze({

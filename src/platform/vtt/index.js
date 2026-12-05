@@ -165,3 +165,16 @@ export function offerItemInspect(offer) {
     return false;
   }
 }
+
+// SB-4 (contract 1.13): the phases of the middle button on a token of the GM's map ({ id, phase: "press" | "release" |
+// "cancel", box }, box in the units of anchorPosition). false when the host is older: then offerItemInspect.
+export function offerItemPeek(offer) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.offerItemPeek !== "function") return false;
+  try {
+    host.offerItemPeek(offer ?? null);
+    return true;
+  } catch {
+    return false;
+  }
+}

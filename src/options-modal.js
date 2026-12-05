@@ -22,6 +22,7 @@ import { buildInfoLabel } from "./buildInfo.js";
 import { createReactionPromptOption } from "./reactionPromptOption.js";
 import { normalizeReactionPromptOptions } from "./reactionPromptOptionsCore.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
+import { platformName } from "#platform";
 
 const MODAL_ID = `${ID}/options-modal`;
 // Lot U11 (UX-18): which build the room is running.
@@ -267,6 +268,8 @@ function render() {
     badge.textContent = editScope === "room" ? "Stanza" : "Scena";
   }
   for (const node of document.querySelectorAll("[data-room-only]")) node.hidden = editScope !== "room";
+  // The VTT's own section (SB-D9 of take-initiative-vtt): in its version only.
+  for (const node of document.querySelectorAll("[data-platform-only]")) node.hidden = node.dataset.platformOnly !== platformName;
   for (const node of document.querySelectorAll("[data-room-section]")) node.hidden = editScope !== "room";
   for (const node of document.querySelectorAll(".scene-mode, .scene-choice")) node.hidden = editScope !== "scene";
   for (const node of document.querySelectorAll(".room-value")) node.hidden = editScope === "scene";

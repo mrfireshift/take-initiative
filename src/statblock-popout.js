@@ -11,6 +11,7 @@ import {
   STATBLOCK_POPOUT_HEIGHT,
   STATBLOCK_POPOUT_PILL,
   STATBLOCK_POPOUT_WIDTH,
+  STATBLOCK_PEEK_ID,
   statblockPopoutHead,
   statblockPopoutId,
   withStatblockPopoutMinimized,
@@ -25,12 +26,20 @@ import { setIconContent } from "./iconGlyph.js";
 // leaves the scene, and forgets it (D4).
 const META_KEY = `${ID}/meta`;
 const itemId = new URLSearchParams(location.search).get("item") || "";
-const popoverId = statblockPopoutId(itemId);
+// SB-D10 of the VTT (docs/STUDIO_STATBLOCK_CLIC_CENTRALE.md of take-initiative-vtt): the preview beside the token while
+// the middle button is held. The same stat block, but no pill, no list of the popouts, no raising, no scroll kept: it
+// comes and goes with the button.
+const peek = new URLSearchParams(location.search).get("peek") === "1";
+const popoverId = peek ? STATBLOCK_PEEK_ID : statblockPopoutId(itemId);
 const lifecycle = createSceneLifecycleAdapter({ obr: OBR });
 const loader = createMonsterStatblockTextLoader();
 const $ = (id) => document.getElementById(id);
 const shell = document.querySelector("[data-popover-id]");
 if (shell) shell.dataset.popoverId = popoverId;
+if (peek) {
+  document.body.dataset.peek = "true";
+  $("minimize").hidden = true;
+}
 
 let unsubscribeItems = null;
 let headSignature = "";
@@ -42,7 +51,7 @@ let closing = false;
 // docs/STUDIO_ORDINE_RIQUADRI.md: brought to the front, the page loads again; where the stat block was scrolled is kept
 // for this tab (sessionStorage) and put back once the text is drawn.
 const SCROLL_KEY = `${ID}/statblock-popout-scroll/${itemId}`;
-let scrollRestored = false;
+let scrollRestored = peek;
 
 function node(tag, textValue = "", className = "") {
   const element = document.createElement(tag);
@@ -112,6 +121,7 @@ function renderStatblock(lines) {
 }
 
 document.querySelector("main")?.addEventListener("scroll", (event) => {
+  if (peek) return;
   try { sessionStorage.setItem(SCROLL_KEY, String(Math.round(event.currentTarget.scrollTop || 0))); } catch {}
 }, { passive: true });
 
@@ -121,7 +131,7 @@ document.querySelector("main")?.addEventListener("scroll", (event) => {
 // click, and «×» closes it anyway).
 let raiseTimer = 0;
 window.addEventListener("click", (event) => {
-  if (closing || event.target?.closest?.("#close")) return;
+  if (peek || closing || event.target?.closest?.("#close")) return;
   if (readTopStatblockPopout() === itemId) return;
   clearTimeout(raiseTimer);
   raiseTimer = setTimeout(() => {
@@ -134,7 +144,7 @@ window.addEventListener("click", (event) => {
 async function close({ forget = true } = {}) {
   if (closing) return;
   closing = true;
-  if (forget) forgetStatblockPopout(itemId);
+  if (forget && !peek) forgetStatblockPopout(itemId);
   await OBR.popover.close(popoverId).catch(() => {});
 }
 
@@ -160,6 +170,7 @@ function renderMinimized() {
 }
 
 function rememberMinimized() {
+  if (peek) return;
   writeOpenStatblockPopouts(withStatblockPopoutMinimized(readOpenStatblockPopouts(), itemId, minimized));
 }
 
@@ -230,7 +241,7 @@ $("heading").addEventListener("click", () => {
 // Opened again at full size from a card or the console while folded (openStatblockPopout): the page is the same, so it
 // reads its size to know it is unfolded. Only both sides count, and never while a fold of its own runs.
 window.addEventListener("resize", () => {
-  if (folding > 0 || !minimized) return;
+  if (peek || folding > 0 || !minimized) return;
   if (window.innerHeight > STATBLOCK_POPOUT_PILL.height + 24 && window.innerWidth > STATBLOCK_POPOUT_PILL.width + 24) {
     minimized = false;
     renderMinimized();
@@ -247,8 +258,8 @@ OBR.onReady(async () => {
     }
     // Opened folded after a reload (D4): the pill at once. The list says so (openStatblockPopout writes it unfolded
     // before opening); the size only when the page has one.
-    const entry = readOpenStatblockPopouts().find((popout) => popout.itemId === itemId);
-    minimized = entry ? entry.minimized === true
+    const entry = peek ? null : readOpenStatblockPopouts().find((popout) => popout.itemId === itemId);
+    minimized = peek ? false : entry ? entry.minimized === true
       : window.innerHeight > 0 && window.innerHeight <= STATBLOCK_POPOUT_PILL.height + 24;
     renderMinimized();
     await lifecycle.mount();

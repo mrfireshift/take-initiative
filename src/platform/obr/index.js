@@ -78,3 +78,8 @@ export function offerItemButtons() {
 export function offerItemInspect() {
   return false;
 }
+
+// SB-4 of the VTT: the same difference, for the preview held under the middle button (SB-D7).
+export function offerItemPeek() {
+  return false;
+}

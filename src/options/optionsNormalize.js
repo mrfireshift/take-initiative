@@ -103,6 +103,7 @@ export function normalizeLocalOptions(value, { legacy = {} } = {}) {
   const legacyTools = objectOrEmpty(legacySource.tools);
   const runtime = objectOrEmpty(source.runtime);
   const legacyRuntime = objectOrEmpty(legacySource.runtime);
+  const vtt = objectOrEmpty(source.vtt);
 
   return {
     ...source,
@@ -208,8 +209,15 @@ export function normalizeLocalOptions(value, { legacy = {} } = {}) {
       playerAnimations: booleanOr(runtime.playerAnimations, defaults.runtime.playerAnimations),
       playerRemindersMineOnly: booleanOr(runtime.playerRemindersMineOnly, defaults.runtime.playerRemindersMineOnly),
     },
+    vtt: {
+      ...vtt,
+      statblockWheel: enumOr(vtt.statblockWheel, STATBLOCK_WHEEL_MODES, defaults.vtt.statblockWheel),
+    },
   };
 }
+
+// SB-D7 of the VTT: «Tieni premuto» or «Clic».
+export const STATBLOCK_WHEEL_MODES = Object.freeze(["hold", "click"]);
 
 const HP_VISIBILITY = ["exact", "bar", "status", "hidden"];
 const EFFECT_VISIBILITY = ["all", "summary", "hidden"];

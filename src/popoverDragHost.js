@@ -40,6 +40,12 @@ function isTopLeftPopover(options) {
     && Number.isFinite(options?.anchorPosition?.top);
 }
 
+// The place a drag left a popover at, forgotten: its next opening goes where it is asked (SB-D6 of the VTT: beside a
+// token).
+export function forgetPopoverPosition(id) {
+  try { localStorage.removeItem(positionKey(id)); } catch {}
+}
+
 function withStoredPosition(options) {
   // The tracker keeps its own placement (side and distance): never a stale generic position.
   if (!isTopLeftPopover(options) || options.id === `${ID}/tracker-popover`) return options;

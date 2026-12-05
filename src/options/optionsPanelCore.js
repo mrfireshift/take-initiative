@@ -44,6 +44,9 @@ export function normalizeOptionsPanelDraft(value = {}) {
     runtime: {
       combatLog: localInput.combatLog,
     },
+    vtt: {
+      statblockWheel: localInput.statblockWheel,
+    },
   });
   const room = normalizeRoomOptions({
     profile: roomInput.profile,
@@ -93,6 +96,7 @@ export function normalizeOptionsPanelDraft(value = {}) {
       fiveToolsArchive: local.tools.fiveToolsArchive,
       fiveToolsImages: local.tools.fiveToolsImages,
       fiveTools2024: local.tools.fiveTools2024,
+      statblockWheel: local.vtt.statblockWheel,
     },
     room: {
       profile: room.profile,
@@ -172,6 +176,9 @@ export function buildOptionsPanelPatches(draft) {
       },
       runtime: {
         combatLog: normalized.local.combatLog,
+      },
+      vtt: {
+        statblockWheel: normalized.local.statblockWheel,
       },
     },
     room: {

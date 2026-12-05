@@ -126,3 +126,41 @@ export function withoutStatblockPopout(list, itemId) {
 export function statblockPopoutsStorageKey(roomId) {
   return `${STATBLOCK_POPOUTS_KEY}/${text(roomId) || "room"}`;
 }
+
+// ---- The stat block beside its token, from the middle button of the VTT (docs/STUDIO_STATBLOCK_CLIC_CENTRALE.md of
+// take-initiative-vtt, SB-D6–SB-D10) ----
+
+// SB-D10: the preview while the button is held, one window for every monster: no pill, no list, no reopening.
+export const STATBLOCK_PEEK_ID = `${ID}/statblock-peek`;
+
+export function statblockPeekUrl(itemId) {
+  return `${statblockPopoutUrl(itemId)}&peek=1`;
+}
+
+// SB-D6: where a window of `size` goes beside the token's `box` (both in the viewport's pixels): on its right, else on
+// its left when the right has no room, else on the side with more room; its bottom edge at the token's bottom edge,
+// inside the viewport by `margin`.
+export function statblockBesideToken(box, size, viewport, { gap = 8, margin = 12 } = {}) {
+  const left = Number(box?.left) || 0;
+  const top = Number(box?.top) || 0;
+  const right = left + Math.max(0, Number(box?.width) || 0);
+  const bottom = top + Math.max(0, Number(box?.height) || 0);
+  const width = Math.max(1, Number(size?.width) || STATBLOCK_POPOUT_WIDTH);
+  const height = Math.max(1, Number(size?.height) || STATBLOCK_POPOUT_HEIGHT);
+  const viewportWidth = Math.max(width + 2 * margin, Number(viewport?.width) || 1200);
+  const viewportHeight = Math.max(height + 2 * margin, Number(viewport?.height) || 800);
+  const roomRight = viewportWidth - margin - (right + gap);
+  const roomLeft = left - gap - margin;
+  const onRight = roomRight >= width || (roomLeft < width && roomRight >= roomLeft);
+  const x = onRight ? right + gap : left - gap - width;
+  const clamp = (value, max) => Math.round(Math.max(margin, Math.min(value, max)));
+  return { left: clamp(x, viewportWidth - margin - width), top: clamp(bottom - height, viewportHeight - margin - height) };
+}
+
+// SB-D7: what a phase of the middle button does in each mode. "hold": the preview opens at the press and closes at the
+// release, or when the press became a move of the view (SB-D8); "click": the release opens the popout of SB-1.
+export function statblockWheelStep(mode, phase) {
+  if (mode === "click") return phase === "release" ? "open-popout" : null;
+  if (phase === "press") return "open-peek";
+  return phase === "release" || phase === "cancel" ? "close-peek" : null;
+}

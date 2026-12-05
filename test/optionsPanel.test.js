@@ -76,6 +76,7 @@ test("OPTIONS-003: il draft normalizza dati parziali e produce sole patch approv
     fiveToolsArchive: "",
     fiveToolsImages: "",
     fiveTools2024: false,
+    statblockWheel: "hold",
   });
   assert.equal(patches.room.turn.popup, false);
   assert.equal(patches.room.automation.knownFactionAssignment, true);
@@ -185,6 +186,22 @@ test("the 5eTools images: empty by default, saved as the folder that holds besti
   const html = readFileSync(new URL("../options-modal.html", import.meta.url), "utf8");
   assert.match(html, /data-local="fiveToolsImages"/);
   assert.match(html, /data-action="test-fivetools-images"/);
+});
+
+// SB-4 of take-initiative-vtt (SB-D7, SB-D9): the middle button's mode, a local option of the VTT version, «Tieni
+// premuto» by default, in the section «Tavolo virtuale» that only the VTT version shows.
+test("the middle button's stat block: hold by default, click when chosen, anything else is hold", () => {
+  assert.equal(normalizeOptionsPanelDraft({}).local.statblockWheel, "hold");
+  const draft = normalizeOptionsPanelDraft({ local: { statblockWheel: "click" } });
+  assert.equal(draft.local.statblockWheel, "click");
+  assert.deepEqual(buildOptionsPanelPatches(draft).local.vtt, { statblockWheel: "click" });
+  assert.equal(normalizeOptionsPanelDraft({ local: { statblockWheel: "drag" } }).local.statblockWheel, "hold");
+  assert.equal(resolveOptions({ local: { vtt: { statblockWheel: "click" } }, room: {}, scene: {} }).local.vtt.statblockWheel, "click");
+  const html = readFileSync(new URL("../options-modal.html", import.meta.url), "utf8");
+  assert.match(html, /data-platform-only="vtt" hidden/);
+  assert.match(html, /<select data-local="statblockWheel">/);
+  const modal = readFileSync(new URL("../src/options-modal.js", import.meta.url), "utf8");
+  assert.ok(modal.includes("node.hidden = node.dataset.platformOnly !== platformName;"));
 });
 
 test("OPTIONS-003: automatic faction assignment is saved in Room", () => {
