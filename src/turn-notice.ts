@@ -1164,6 +1164,24 @@ function openZoneResponseIds(entries: any[], itemsById: Map<string, any> | null 
     .filter(Boolean);
 }
 
+// A player's window in the VTT never receives a hidden zone (F4-10 and F4-11 of the VTT): its pending activation is not
+// there to keep the reminder open, so the entries of a zone the window cannot see stay until the panel's timeout, as the
+// informational ones do. On Owlbear the zone is always there and nothing changes.
+function hiddenZoneEntryIds(entries: any[], itemsById: Map<string, any>) {
+  if (noticeRole === "GM") return [];
+  return (Array.isArray(entries) ? entries : [])
+    .filter((entry: any) => {
+      const activation = entry?.resolution?.activation;
+      const zoneIds = [
+        activation?.zoneItemId,
+        ...(Array.isArray(activation?.zoneItemIds) ? activation.zoneItemIds : []),
+      ].map((id: any) => String(id || "").trim()).filter(Boolean);
+      return zoneIds.length > 0 && zoneIds.every((id: string) => !itemsById.has(id));
+    })
+    .map((entry: any) => String(entry?.activationId || "").trim())
+    .filter(Boolean);
+}
+
 function reminderRowRequiresPersistentDisplay(row: any) {
   return row?.spellId === "prismatic-wall"
     && row.resolution?.mode === "manual-save";
@@ -1706,7 +1724,8 @@ async function syncPendingZoneNotices() {
             && !entry?.resolution
           ))
           .map((entry: any) => entry.activationId)
-          .concat(openResponseIds),
+          .concat(openResponseIds)
+          .concat(hiddenZoneEntryIds(currentEntries, itemsById)),
       },
     );
     const nextCurrentBatch = pruneEffectSaveReminderNoticeBatch(

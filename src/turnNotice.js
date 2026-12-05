@@ -60,7 +60,7 @@ export function buildTurnNoticePayload(state, entriesById) {
     currentName: entryName(currentId, entriesById),
     nextName: entryName(nextId, entriesById),
     ...(unknownToPlayers(entryForId(nextId, entriesById))
-      ? { nextPlayerName: nextKnownName(order, current, entriesById) }
+      ? { nextPlayerName: nextKnownName(order, current, entriesById), nextKnownId: nextKnownId(order, current, entriesById) }
       : {}),
     ...(unknownToPlayers(currentEntry) ? { currentHidden: true } : {}),
     // Online room profile (lot O4a): who plays this turn and the next known one, so each player's screen can say
@@ -109,4 +109,13 @@ export function isInitiativeTurnTransition(previousState, nextState) {
 
 export function isTurnNoticeForScene(payload, sceneEpoch, sceneReady = true) {
   return sceneReady === true && Number(payload?.sceneEpoch) === Number(sceneEpoch);
+}
+
+// F4-11 of the VTT (docs/PIANO_FASE_4B.md): the copy of a notice the players get. A hidden next creature is neither
+// named nor identified to them: the next visible one takes its place, as their screen already shows it. The GM keeps the
+// whole notice on this client. A notice whose next creature is known goes to everybody as it is.
+export function turnNoticeForPlayers(notice) {
+  if (!notice || typeof notice !== "object" || !Object.hasOwn(notice, "nextPlayerName")) return notice;
+  const { nextKnownId: known, ...rest } = notice;
+  return { ...rest, nextId: known || "", nextName: notice.nextPlayerName };
 }

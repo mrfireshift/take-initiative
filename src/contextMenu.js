@@ -18,8 +18,8 @@
   } from "./initiativeStateGateway.js";
   import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
   import { createParagonToggleExecutor } from "./paragonToggleCore.js";
-  import { runtimeOptionsService } from "./options/optionsRuntime.js";
-  import { selectElevationLabelsEnabled } from "./options/optionsSelectors.js";
+  import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
+  import { selectElevationLabelsEnabled, selectOnlineRoomProfile } from "./options/optionsSelectors.js";
   import {
     bindOptionalRuntimeOption,
     createOptionalRuntimeLifecycle,
@@ -430,8 +430,10 @@ async function toggleEpicBossOn(ids) {
       },
     });
 
-    // The GM sets the height of any creature, a player that of a player character (attitude "pc") only.
-    OBR.contextMenu.create({
+    // The GM sets the height of any creature, a player that of a player character (attitude "pc") only. In the Online
+    // profile each player has a character of their own: the entry shows on that player's characters only (assigned by
+    // the GM, else created by the player), the ones the VTT's server lets them write (F4-11 of the VTT).
+    const createElevationMenu = (ownerId = "") => OBR.contextMenu.create({
       id: `${ID}/token-elevation`,
       group: MENU_GROUP,
       icons: [{
@@ -446,7 +448,14 @@ async function toggleEpicBossOn(ids) {
         label: "Imposta quota…",
         filter: {
           roles: ["PLAYER"],
-          every: [isCharacter(), { key: ["metadata", META_KEY, "attitude"], value: "pc" }],
+          every: [
+            ...(ownerId ? [
+              { key: ["metadata", META_KEY, "assignedPlayer", "id"], value: ownerId, coordinator: "||" },
+              { key: "createdUserId", value: ownerId },
+            ] : []),
+            isCharacter(),
+            { key: ["metadata", META_KEY, "attitude"], value: "pc" },
+          ],
         },
       }],
       embed: {
@@ -454,6 +463,19 @@ async function toggleEpicBossOn(ids) {
         height: 72,
       },
     });
+    void createElevationMenu();
+    void startRuntimeOptions().then(async () => {
+      if (await OBR.player.getRole().catch(() => "GM") === "GM") return;
+      const playerId = String(await OBR.player.getId().catch(() => "") || "");
+      if (!playerId) return;
+      let shownOwner = "";
+      runtimeOptionsService.subscribe(selectOnlineRoomProfile, (online) => {
+        const ownerId = online === true ? playerId : "";
+        if (ownerId === shownOwner) return;
+        shownOwner = ownerId;
+        void createElevationMenu(ownerId).catch(() => {});
+      });
+    }).catch(() => {});
 
     // The same entry for a spell's token that is a creature on the map (Mano arcana): it lives on the PROP layer.
     for (const spellId of SPELL_BOARD_TOKEN_ACTOR_SPELL_IDS) {

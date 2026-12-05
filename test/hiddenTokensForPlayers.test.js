@@ -3,7 +3,7 @@ import test, { mock } from "node:test";
 import { readFileSync } from "node:fs";
 
 import { classifySceneItemSnapshots, createSceneItemsSnapshot } from "../src/sceneItemChangeDispatcherCore.js";
-import { buildTurnNoticePayload } from "../src/turnNotice.js";
+import { buildTurnNoticePayload, turnNoticeForPlayers } from "../src/turnNotice.js";
 import { __groupKey } from "../src/initiativeOrderCore.js";
 import { collectEffectsInvalidation } from "../src/effectsReconcilerCore.js";
 
@@ -90,7 +90,15 @@ test("L16 (OP-02): il turno di una creatura nascosta non manda avvisi ai giocato
   assert.equal(Object.hasOwn(notice, "currentHidden"), false);
   const hiddenTurn = buildTurnNoticePayload({ order: ["pc", "lurker", "orc"], current: 1, round: 1 }, entries);
   assert.equal(hiddenTurn.currentHidden, true);
-  assert.match(tracker, /TURN_NOTICE_CHANNEL, \{[\s\S]{0,200}\}, \{ destination: notice\?\.currentHidden \? "LOCAL" : "ALL" \}\);/);
+  // F4-11 of the VTT: the players' copy names and identifies the next visible creature, never the hidden one; the
+  // whole notice stays with the GM (LOCAL), the copy goes to the others (REMOTE).
+  const copy = turnNoticeForPlayers(notice);
+  assert.equal(copy.nextName, "Orco");
+  assert.equal(copy.nextId, "orc");
+  assert.equal(Object.hasOwn(copy, "nextKnownId"), false);
+  const known = buildTurnNoticePayload({ order: ["pc", "orc", "lurker"], current: 0, round: 1 }, entries);
+  assert.equal(turnNoticeForPlayers(known), known);
+  assert.match(tracker, /if \(notice\?\.currentHidden\) await send\(notice, "LOCAL"\);\s*else if \(forPlayers === notice\) await send\(notice, "ALL"\);\s*else \{\s*await send\(notice, "LOCAL"\);\s*await send\(forPlayers, "REMOTE"\);/);
   const page = read("../src/turn-notice.ts");
   assert.match(page, /const shownNextName = noticeRole !== "GM" && notice\.nextPlayerName \? notice\.nextPlayerName : notice\.nextName;/);
 });
@@ -196,4 +204,19 @@ test("le pill di un token nascosto non compaiono sullo schermo dei giocatori e s
   assert.deepEqual([invalidation.conditions, invalidation.concentration], [["orc"], ["orc"]]);
   assert.match(read("../src/effectsLayout.js"),
     /if \(effectsProjection\.role !== "GM" && item\.visible === false\) return null;\n\s+const spells = getSpellWidgetLayoutData\(projectedItem\);/);
+});
+
+// F4-11 of the VTT: there a player's window never receives a hidden creature or zone (the server keeps them), so the
+// pages read the missing item as hidden.
+test("F4-11: nel VTT il turno di una creatura che non arriva lascia accesa l'ultima card visibile", () => {
+  const source = read("../src/initiativeList.js");
+  assert.match(source, /const stateClean = __playerAbsentTurnState\(\n\s+sanitizeState\(stateRaw \?\? \{ order: \[\], current: 0 \}, byId\),\n\s+stateRaw,\n\s+byId,\n\s+\);/);
+  assert.match(source, /function __playerAbsentTurnState\(clean, raw, byId\) \{\n\s+if \(IS_GM \|\| [^\n]+\n\s+const activeId = raw\.order\[raw\.current\];\n\s+if \(!activeId \|\| byId\.has\(activeId\)\) return clean;\n\s+let index = __playerLastVisibleActiveId \? clean\.order\.indexOf\(__playerLastVisibleActiveId\) : -1;/);
+});
+
+test("F4-11: nel VTT il promemoria di una zona che non arriva resta fino al timeout del pannello", () => {
+  const source = read("../src/turn-notice.ts");
+  assert.match(source, /\.concat\(openResponseIds\)\n\s+\.concat\(hiddenZoneEntryIds\(currentEntries, itemsById\)\),/);
+  assert.match(source, /function hiddenZoneEntryIds\(entries: any\[\], itemsById: Map<string, any>\) \{\n\s+if \(noticeRole === "GM"\) return \[\];/);
+  assert.match(source, /return zoneIds\.length > 0 && zoneIds\.every\(\(id: string\) => !itemsById\.has\(id\)\);/);
 });

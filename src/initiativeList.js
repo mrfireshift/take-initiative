@@ -96,6 +96,7 @@ import {
 import {
   buildTurnNoticePayload,
   isInitiativeTurnTransition,
+  turnNoticeForPlayers,
 } from "./turnNotice.js";
 import { shouldSuppressTurnNoticeBroadcast } from "./turnNoticeHostCore.js";
 import {
@@ -7044,7 +7045,7 @@ function __mountTurnNoticeReplayListener() {
     void OBR.broadcast.sendMessage(TURN_NOTICE_CHANNEL, {
       type: "show-turn-notice",
       sceneEpoch,
-      ...notice,
+      ...turnNoticeForPlayers(notice),
       noticeId: (Date.now() * 1000) + (++__turnNoticeSequence % 1000),
       replayFor: connectionId,
     }, { destination: "REMOTE" }).catch(() => {});
@@ -7053,13 +7054,19 @@ function __mountTurnNoticeReplayListener() {
 
 async function __sendTurnNoticePayload(notice, sceneEpoch) {
   if (!__isCurrentSceneOperation(sceneEpoch, "turn-notice")) return false;
-  // Lot L16: a hidden creature's turn is announced to the GM only (this client); the players get nothing.
-  await OBR.broadcast.sendMessage(TURN_NOTICE_CHANNEL, {
-    type: "show-turn-notice",
-    sceneEpoch,
-    ...notice,
-    noticeId: (Date.now() * 1000) + (++__turnNoticeSequence % 1000),
-  }, { destination: notice?.currentHidden ? "LOCAL" : "ALL" });
+  // Lot L16: a hidden creature's turn is announced to the GM only (this client); the players get nothing. F4-11 of the
+  // VTT: a hidden next creature stays with the GM too; the players get the copy that names the next visible one.
+  const noticeId = (Date.now() * 1000) + (++__turnNoticeSequence % 1000);
+  const forPlayers = turnNoticeForPlayers(notice);
+  const send = (payload, destination) => OBR.broadcast.sendMessage(TURN_NOTICE_CHANNEL, {
+    type: "show-turn-notice", sceneEpoch, ...payload, noticeId,
+  }, { destination });
+  if (notice?.currentHidden) await send(notice, "LOCAL");
+  else if (forPlayers === notice) await send(notice, "ALL");
+  else {
+    await send(notice, "LOCAL");
+    await send(forPlayers, "REMOTE");
+  }
   return __isCurrentSceneOperation(sceneEpoch, "turn-notice");
 }
 
@@ -10367,6 +10374,21 @@ function __playerTrackState(state, entries) {
   return index >= 0 ? { ...state, current: index } : state;
 }
 
+// In the VTT a player's window never receives a hidden creature (F4-10 and F4-11 of the VTT): its id stays in the
+// order, and sanitizeState drops it, falling back on another entry. During its turn the last visible active entry stays
+// lit, as __playerTrackState does on Owlbear; a window opened during that turn lights the visible entry before it.
+function __playerAbsentTurnState(clean, raw, byId) {
+  if (IS_GM || !Array.isArray(raw?.order) || !clean?.order?.length) return clean;
+  const activeId = raw.order[raw.current];
+  if (!activeId || byId.has(activeId)) return clean;
+  let index = __playerLastVisibleActiveId ? clean.order.indexOf(__playerLastVisibleActiveId) : -1;
+  for (let step = 1; index < 0 && step < raw.order.length; step += 1) {
+    const before = raw.order[(raw.current - step + raw.order.length) % raw.order.length];
+    index = clean.order.indexOf(before);
+  }
+  return index >= 0 && index !== clean.current ? { ...clean, current: index } : clean;
+}
+
 function __trackerCardHasOpenEditor(card) {
   if (!(card instanceof HTMLElement)) return false;
   if (card.dataset.renaming === "1") return true;
@@ -12341,7 +12363,11 @@ if (!__isCurrentSceneOperation(sceneEpoch, "render-build", { reason, renderRevis
 __activeLabelEntriesById = byId;
 
 
-  const stateClean = sanitizeState(stateRaw ?? { order: [], current: 0 }, byId);
+  const stateClean = __playerAbsentTurnState(
+    sanitizeState(stateRaw ?? { order: [], current: 0 }, byId),
+    stateRaw,
+    byId,
+  );
   if (__isStaleNavigationState(stateClean)) {
     __initiativeDiag("render:skipped-stale-before-commit", {
       renderRevision,

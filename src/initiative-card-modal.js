@@ -5747,8 +5747,10 @@ OBR.onReady(async () => {
     );
     if (!item) throw new Error("Token non trovato");
     applyFactionTheme();
-    // The realignment of the Room registry and of the token runs after the first render (deferWrites).
-    profile = await loadInitiativeCard(item, { hydrate: isGM, deferWrites: true });
+    // The realignment of the Room registry and of the token runs after the first render (deferWrites). A player reads
+    // their own token only (F4-11 of the VTT's docs/PIANO_FASE_4B.md): online the room's cards by name, with the
+    // monsters' stat blocks, never reach them; the GM keeps the token aligned with the room's card.
+    profile = await loadInitiativeCard(item, { hydrate: isGM, deferWrites: true, ...(isGM ? {} : { registry: {} }) });
     populateQuickActionDatalists();
     populateSpellbookDatalist();
     buildAbilityModifierInputs();

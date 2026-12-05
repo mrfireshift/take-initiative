@@ -29,6 +29,16 @@ test("a player sets the height of a player character only; the GM that of any cr
   assert.match(icons[1], /key: \["metadata", META_KEY, "attitude"\], value: "pc"/u);
 });
 
+// F4-11 of the VTT: in the Online profile the entry shows on the player's own characters only, those the VTT's server
+// lets them write. The owner's two filters come first, joined by «||», so the rest joins them with «&&» (Owlbear's
+// coordinators join left to right).
+test("F4-11: nel profilo Online «Imposta quota…» compare solo sui personaggi del giocatore", () => {
+  const block = source.split("OBR.contextMenu.create(").find((entry) => entry.includes("/token-elevation`"));
+  assert.match(block, /\.\.\.\(ownerId \? \[\s*\{ key: \["metadata", META_KEY, "assignedPlayer", "id"\], value: ownerId, coordinator: "\|\|" \},\s*\{ key: "createdUserId", value: ownerId \},\s*\] : \[\]\),\s*isCharacter\(\),/u);
+  assert.match(source, /runtimeOptionsService\.subscribe\(selectOnlineRoomProfile, \(online\) => \{\s*const ownerId = online === true \? playerId : "";/u);
+  assert.match(source, /if \(await OBR\.player\.getRole\(\)\.catch\(\(\) => "GM"\) === "GM"\) return;/u);
+});
+
 // Lot U2 of the system UX audit: the token's Console Boss follows the card's launcher, an Epic boss or a creature bound
 // to a boss profile.
 test("U2: la Console Boss del token compare per il boss epico e per chi ha un profilo collegato", () => {

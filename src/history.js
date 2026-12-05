@@ -25,6 +25,7 @@ import {
 import { historyEntryMatchesUndoBefore } from "./historyUndoCore.js";
 import { normalizeElevation } from "./distance3dCore.js";
 import { perfJsonBytes, perfNow, perfProbeEnabled, perfRecord, perfSince } from "./perfProbe.js";
+import { broadcastDestinationForTokens } from "./hiddenTokenBroadcast.js";
 
 const META_KEY = `${ID}/meta`;
 const SPELLS_META_KEY = `${ID}/spells`;
@@ -2131,7 +2132,9 @@ async function reannounceHistoryReminderEntries(entries = [], sceneEpoch = curre
           historyEntryId: String(entry?.id || "").trim(),
           sceneEpoch,
         },
-        { destination: "ALL" },
+        // Only the GM's controllers re-arm a reminder: its descriptor (target, zone, spell) stays in this client, and
+        // a hidden creature's reminder never reaches the players (F4-11 of the VTT's docs/PIANO_FASE_4B.md).
+        { destination: "LOCAL" },
       );
       rearmSent.add(replayKey);
       replayed.push(activationId);
@@ -2186,7 +2189,8 @@ async function reannounceHistoryReminderEntries(entries = [], sceneEpoch = curre
           sceneEpoch: replaySceneEpoch,
           ...(warningRuntimeScope ? { warningRuntimeScope } : {}),
         },
-        { destination: "ALL" },
+        // Lot L16, as the live warning: a creature the GM keeps hidden keeps its warning with the GM (F4-11).
+        { destination: await broadcastDestinationForTokens([replayWarning.targetId]) },
       );
       replayed.push(String(entry?.payload?.activationId || ""));
     }

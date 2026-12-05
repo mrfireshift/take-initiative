@@ -1,5 +1,5 @@
 // vite.config.js
-import { defaultClientConditions, defineConfig } from "vite";
+import { build as viteBuild, defaultClientConditions, defineConfig } from "vite";
 import { readFileSync } from "node:fs";
 import { createBuildMetadata } from "./scripts/build-metadata.mjs";
 import { devManifestPlugin } from "./scripts/dev-manifest.mjs";
@@ -32,6 +32,25 @@ const vttBuild = () => ({
             + '    <script type="module" src="/src/platform/vtt/displayLive.js"></script>\n'
             + '    <script type="module" src="/src/platform/vtt/themeLive.js"></script>\n  </head>',
         ),
+      },
+    },
+    // F4-11 of the VTT (docs/PIANO_FASE_4B.md, F4-D18 (a), contract 1.16): the filters the VTT's server applies to what
+    // each player receives, bundled alone next to the pages (src/platform/vtt/recipientFilters.js), without the SDK.
+    {
+      name: "take-initiative-vtt-recipient-filters",
+      apply: "build",
+      async closeBundle() {
+        await viteBuild({
+          configFile: false,
+          logLevel: "warn",
+          build: {
+            outDir: "dist-vtt",
+            emptyOutDir: false,
+            minify: false,
+            target: "node22",
+            lib: { entry: path.resolve(process.cwd(), "src/platform/vtt/recipientFilters.js"), formats: ["es"], fileName: () => "recipient-filters.js" },
+          },
+        });
       },
     },
   ],
