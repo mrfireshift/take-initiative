@@ -106,7 +106,7 @@ Lo stesso significato ha la stessa icona, in tutte e due le versioni e nel gusci
 | L'aspetto (colori, tratto) | `palette` |
 | I modi del disegno del guscio: linea, freccia, rettangolo, cerchio, poligono, gomma | `slash`, `move-up-right`, `square`, `circle`, `pentagon`, `eraser` |
 
-Del guscio, disegnate a mano: `fog` (Nebbia), `ruler` (Righello), `height-view` (Vista delle altezze: un quadretto della mappa inclinata e una creatura sulla sua asta), `draw` (Disegno: una matita e un tratto ondulato), `laser` (il laser del disegno: un punto luminoso e la sua scia), `dot` (lo stato del collegamento, del colore dello stato).
+Del guscio, disegnate a mano: `fog` (Nebbia), `ruler` (Righello), `height-view` (Vista delle altezze: un quadretto della mappa inclinata e una creatura sulla sua asta), `draw` (Disegno: una matita e un tratto ondulato), `laser` (il laser del disegno: un punto luminoso e la sua scia), `swap` (lo scambio di riempimento e traccia del disegno: una freccia piegata con una punta a ogni capo), `dot` (lo stato del collegamento, del colore dello stato).
 
 Di Take Initiative (IC-3, IC-4), i file di `public/` e da dove vengono: le righe di Lucide sono nelle sue note di terze parti; a mano le sagome ad area (`aoe-*`), `clock`, `distance-3d`, `table-side`, `party-glance`, `card-peek`, `statblock-popout`, `modalita-compatta`, `modalita-estesa`; pieni, sotto i 16 pixel, `spells`, `reaction`, `hidden-token` (IC-D8).
 
