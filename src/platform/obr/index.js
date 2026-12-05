@@ -79,6 +79,12 @@ export function offerItemInspect() {
   return false;
 }
 
+// SB-5 of the VTT: a window that follows a token is the VTT's (SB-D11 (a)); on Owlbear the stat block opens from the
+// token's menu where Take Initiative puts it.
+export function keepWindowBesideItem() {
+  return false;
+}
+
 // SB-4 of the VTT: the same difference, for the preview held under the middle button (SB-D7).
 export function offerItemPeek() {
   return false;

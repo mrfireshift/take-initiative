@@ -166,6 +166,19 @@ export function offerItemInspect(offer) {
   }
 }
 
+// SB-5 (contract 1.14, SB-D11 (a)): the window `windowId` kept beside the token `itemId` by the host, as the view or the
+// token moves, until the user moves it by hand or it closes; null lets it go. false when the host is older.
+export function keepWindowBesideItem(windowId, itemId) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.keepWindowBesideItem !== "function") return false;
+  try {
+    host.keepWindowBesideItem(String(windowId || ""), itemId ? String(itemId) : null);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // SB-4 (contract 1.13): the phases of the middle button on a token of the GM's map ({ id, phase: "press" | "release" |
 // "cancel", box }, box in the units of anchorPosition). false when the host is older: then offerItemInspect.
 export function offerItemPeek(offer) {

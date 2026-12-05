@@ -124,3 +124,21 @@ test("the platform layer for the phases: Owlbear takes none; the VTT hands them 
     else globalThis.window = previous;
   }
 });
+
+test("SB-5: the window beside a token: Owlbear does without; the VTT asks a host of 1.14 and newer", () => {
+  assert.equal(obr.keepWindowBesideItem("peek", "gnoll"), false);
+  const previous = globalThis.window;
+  try {
+    assert.equal(vtt.keepWindowBesideItem("peek", "gnoll"), false);
+    globalThis.window = { __tivttHost: { contractVersion: "1.13", sdk: {}, offerItemPeek: () => {} } };
+    assert.equal(vtt.keepWindowBesideItem("peek", "gnoll"), false);
+    const asked = [];
+    globalThis.window = { __tivttHost: { contractVersion: "1.14", sdk: {}, keepWindowBesideItem: (...args) => asked.push(args) } };
+    assert.equal(vtt.keepWindowBesideItem("peek", "gnoll"), true);
+    assert.equal(vtt.keepWindowBesideItem("peek", null), true);
+    assert.deepEqual(asked, [["peek", "gnoll"], ["peek", null]]);
+  } finally {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  }
+});

@@ -1,6 +1,7 @@
 // Opening a monster's stat block popout (docs/STUDIO_POPOUT_STATBLOCK.md): from the attack console, the card's menu and
 // the monster's sheet (D1), and again after a reload for the ones left open (D4). GM only: the callers are the GM's.
 import OBR from "@owlbear-rodeo/sdk";
+import { keepWindowBesideItem } from "#platform";
 import { POPOVER_RAISE_WAIT_MS, forgetPopoverPosition, openTrackedPopover, raiseTrackedPopover } from "./popoverDragHost.js";
 import {
   STATBLOCK_POPOUT_CHANNEL,
@@ -73,6 +74,8 @@ async function openPopover(itemId, { minimized = false, index = 0, beside = null
     marginThreshold: 12,
     hidePaper: true,
   });
+  // SB-D11 of the VTT: the host keeps it beside the token as the map moves, until it is moved by hand.
+  if (besideToken) keepWindowBesideItem(statblockPopoutId(itemId), itemId);
 }
 
 // Opens the popout of a token's stat block, unfolded. An open one stays the same page (Owlbear keeps a popover reopened
@@ -112,6 +115,7 @@ export async function openStatblockPeek(itemId, beside, { obr = OBR } = {}) {
     marginThreshold: 12,
     hidePaper: true,
   });
+  keepWindowBesideItem(STATBLOCK_PEEK_ID, id);
   return true;
 }
 
