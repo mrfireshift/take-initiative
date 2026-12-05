@@ -387,3 +387,19 @@ test("lo snapshot completo viene aggiornato e invalidato insieme al lifecycle", 
   assert.deepEqual(resumed.items.map((item) => item.id), ["scene-b-token"]);
   assert.ok(resumed.generation > suspended.generation);
 });
+
+test("ME-0 del VTT: la sola quota di un token rimisura aure e zone, che contano l'altezza da MP-7", () => {
+  const lifted = token({ metadata: { [META_KEY]: { hp: 10, hpMax: 10, attitude: "enemy", elevation: 6 } } });
+  const event = classifySceneItemChanges([token()], [lifted]);
+  assert.equal(event.flags.movement, false);
+  assert.ok(event.domains.includes("elevation"));
+  assert.ok(event.domains.includes("aura"));
+  assert.ok(event.domains.includes("zone"));
+  assert.equal(event.flags.trackerStructure, false);
+
+  // Arrampicarsi non cambia l'altezza: niente aure né zone.
+  const climbing = token({ metadata: { [META_KEY]: { hp: 10, hpMax: 10, attitude: "enemy", climbing: true } } });
+  const climbEvent = classifySceneItemChanges([token()], [climbing]);
+  assert.equal(climbEvent.domains.includes("aura"), false);
+  assert.equal(climbEvent.domains.includes("zone"), false);
+});

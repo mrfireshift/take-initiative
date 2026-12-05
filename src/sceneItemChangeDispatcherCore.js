@@ -347,6 +347,9 @@ function markPluginTokenChange(flags, before, after, lifecycleChange) {
   flags.conditions ||= conditionsChanged;
   flags.concentration ||= spellsChanged || concentrationChanged;
   flags.reminderResolutions ||= changedKeys.has(REMINDER_RESOLUTIONS_META_FIELD);
+  // ME-0 of the VTT (docs/PIANO_MULTIPIANO_EVOLUTIVO.md): auras and zones measure in 3D since MP-7, so a token lifted or
+  // lowered may enter or leave them without moving on the map.
+  const elevationChanged = changedKeys.has("elevation");
   flags.aura ||= lifecycleChange
     || visibilityChanged
     || movementChanged
@@ -356,9 +359,11 @@ function markPluginTokenChange(flags, before, after, lifecycleChange) {
     || attitudeChanged
     || conditionsChanged
     || changedKeys.has("classFeatureState")
-    || changedKeys.has("customAuras");
+    || changedKeys.has("customAuras")
+    || elevationChanged;
   // A token resized: its auras start from its new footprint, and that footprint may be inside a zone now.
-  flags.zone ||= lifecycleChange || movementChanged || tokenScaleChanged || spellsChanged || concentrationChanged || attitudeChanged || conditionsChanged;
+  flags.zone ||= lifecycleChange || movementChanged || tokenScaleChanged || spellsChanged || concentrationChanged || attitudeChanged || conditionsChanged
+    || elevationChanged;
   flags.preparedSpells ||= lifecycleChange || movementChanged || spellsChanged || concentrationChanged;
   flags.elevation ||= lifecycleChange
     || before?.geometrySignature !== after?.geometrySignature

@@ -29,6 +29,7 @@ import { reconcileOwnedSceneItems } from "./sceneItemReconcileCore.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import { getSpatialSceneSnapshotService } from "./spatialSceneSnapshot.js";
 import { readAbsoluteElevation } from "./distance3d.js";
+import { onFloorsChange } from "#platform";
 import {
   createSceneMetadataKeyWatcher,
   sceneMetadataKeyDigest,
@@ -51,6 +52,7 @@ let unsubscribeItems = null;
 let unsubscribeGrid = null;
 let unsubscribeSceneReady = null;
 let unsubscribeSceneMetadata = null;
+let unsubscribeFloors = null;
 let unsubscribeRuntimeHistoryRearm = null;
 let requestedReason = "event";
 let requestedForce = false;
@@ -553,6 +555,9 @@ export async function mountSpellAuraController() {
   unsubscribeGrid = OBR.scene.grid.onChange(() => {
     requestSpellAuraReconcile({ reason: "grid" });
   });
+  // ME-0 of the VTT (docs/PIANO_MULTIPIANO_EVOLUTIVO.md): a token moved to another floor changes its height, not its
+  // item: the floors' event measures the auras again.
+  unsubscribeFloors = onFloorsChange(() => requestSpellAuraReconcile({ reason: "floors", force: true }));
   unsubscribeSceneReady = OBR.scene.onReadyChange((ready) => {
     if (!ready) {
       if (recoveryTimer) clearTimeout(recoveryTimer);
@@ -594,6 +599,8 @@ export function unmountSpellAuraController() {
   unsubscribeSceneReady = null;
   unsubscribeSceneMetadata?.();
   unsubscribeSceneMetadata = null;
+  unsubscribeFloors?.();
+  unsubscribeFloors = null;
   unsubscribeRuntimeHistoryRearm?.();
   unsubscribeRuntimeHistoryRearm = null;
   if (timer) clearTimeout(timer);

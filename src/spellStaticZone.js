@@ -44,7 +44,7 @@ import {
 import { areaCentreHeight } from "./areaHeightCore.js";
 import { readAbsoluteElevation } from "./distance3d.js";
 import { floorBaseOf } from "./floorHeightCore.js";
-import { floors } from "#platform";
+import { floors, onFloorsChange } from "#platform";
 import {
   SPELL_BOARD_TOKEN_META_KEY,
   spellBoardTokenItems,
@@ -144,6 +144,7 @@ let unsubscribeItems = null;
 let unsubscribeImmediateMovement = null;
 let unsubscribeSceneReady = null;
 let unsubscribeSceneMetadata = null;
+let unsubscribeFloors = null;
 let unsubscribeRuntimeCacheCleanup = null;
 let unsubscribeRuntimeHistoryRearm = null;
 let unsubscribeRuntimeHistoryUndo = null;
@@ -2453,6 +2454,9 @@ export async function mountStaticSpellZoneController() {
     }
     requestStaticSpellZoneReconcile({ reason: "scene-ready", force: true });
   });
+  // ME-0 of the VTT (docs/PIANO_MULTIPIANO_EVOLUTIVO.md): a token moved to another floor changes its height, not its
+  // item: the floors' event measures the zones again.
+  unsubscribeFloors = onFloorsChange(() => requestStaticSpellZoneReconcile({ reason: "floors", force: true }));
   unsubscribeSceneMetadata = OBR.scene.onMetadataChange((metadata) => {
     const observed = stateMetadataWatcher.initialized
       ? stateMetadataWatcher.observe(metadata)
@@ -2502,6 +2506,8 @@ export function unmountStaticSpellZoneController() {
   unsubscribeSceneReady = null;
   unsubscribeSceneMetadata?.();
   unsubscribeSceneMetadata = null;
+  unsubscribeFloors?.();
+  unsubscribeFloors = null;
   unsubscribeRuntimeCacheCleanup?.();
   unsubscribeRuntimeCacheCleanup = null;
   unsubscribeRuntimeHistoryRearm?.();
