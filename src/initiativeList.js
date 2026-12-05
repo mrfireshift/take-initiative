@@ -1340,7 +1340,7 @@ Object.assign(roundPill.style, {
   minHeight: "52px",
   boxSizing: "border-box",
   padding: "8px 12px",
-  fontSize: "12px",
+  fontSize: "var(--obrt-type-body, 12px)",
   fontWeight: "500",
   lineHeight: "1",
   color: "#fff",
@@ -1370,7 +1370,7 @@ Object.assign(roundLabel.style, {
   flex: "0 0 auto",
   overflow: "visible",
   whiteSpace: "nowrap",
-  fontSize: "16px",
+  fontSize: "var(--obrt-fixed-md, 16px)",
   fontWeight: "700",
 });
 
@@ -1428,7 +1428,7 @@ Object.assign(trackerDragHandle.style, {
   borderRadius: "8px",
   background: "rgba(0,0,0,.34)",
   color: "rgba(255,255,255,.82)",
-  fontSize: "16px",
+  fontSize: "var(--obrt-fixed-md, 16px)",
   lineHeight: "1",
   cursor: "grab",
   touchAction: "none",
@@ -1521,7 +1521,7 @@ Object.assign(layoutToggleButton.style, {
   borderRadius: "8px",
   background: "rgba(0,0,0,.34)",
   color: "#fff",
-  fontSize: "16px",
+  fontSize: "var(--obrt-fixed-md, 16px)",
   lineHeight: "1",
   cursor: "pointer",
 });
@@ -1763,7 +1763,7 @@ function makeRoundResetBtn() {
     border: "1px solid rgba(255,255,255,.18)",
     background: "rgba(0,0,0,.45)",
     color: "#fff",
-    fontSize: "12px",
+    fontSize: "var(--obrt-type-body, 12px)",
     fontWeight: "700",
     lineHeight: "1",
     borderRadius: "8px",
@@ -1881,7 +1881,7 @@ function makeAddAllInitiativeBtn() {
     border: "1px solid rgba(74,222,128,.68)",
     background: "rgba(21,128,61,.62)",
     color: "#fff",
-    fontSize: "16px",
+    fontSize: "var(--obrt-fixed-md, 16px)",
     fontWeight: "700",
     lineHeight: "1",
     borderRadius: "8px",
@@ -2022,7 +2022,7 @@ function makeClearInitiativeBtn() {
     border: "1px solid rgba(248,113,113,.55)",
     background: "rgba(127,29,29,.55)",
     color: "#fff",
-    fontSize: "14px",
+    fontSize: "var(--obrt-fixed-sm, 14px)",
     fontWeight: "700",
     lineHeight: "1",
     borderRadius: "8px",
@@ -2175,7 +2175,7 @@ function makeHistoryBtn() {
     border: "1px solid rgba(var(--obrt-accent-pale-rgb), .62)",
     background: "rgba(var(--obrt-accent-deep-rgb), .58)",
     color: "#fff",
-    fontSize: "14px",
+    fontSize: "var(--obrt-fixed-sm, 14px)",
     fontWeight: "700",
     lineHeight: "1",
     borderRadius: "8px",
@@ -2557,7 +2557,7 @@ Object.assign(zoomLbl.style, {
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
-  fontSize: "10px",
+  fontSize: "var(--obrt-type-caption, 10px)",
   fontWeight: "600",
   lineHeight: "1",
   color: "rgba(255,255,255,.88)",
@@ -2694,7 +2694,7 @@ Object.assign(movementReadoutLine.style, {
   alignItems: "center",
   justifyContent: "space-between",
   gap: "5px",
-  fontSize: "10px",
+  fontSize: "var(--obrt-type-caption, 10px)",
 });
 // The name, on the first row with the metres (layout X): it gives way before them, with an ellipsis. The panel's texts
 // are one step smaller than before, never below 10px.
@@ -2704,7 +2704,7 @@ Object.assign(movementReadoutValue.style, {
   flex: "1 1 auto",
   minWidth: "0",
   overflow: "hidden",
-  fontSize: "12px",
+  fontSize: "var(--obrt-type-body, 12px)",
   lineHeight: "1.15",
   fontWeight: "700",
   fontVariantNumeric: "tabular-nums",
@@ -2775,7 +2775,7 @@ Object.assign(movementReadoutMeta.style, {
 const movementReadoutMeters = document.createElement("span");
 Object.assign(movementReadoutMeters.style, {
   color: "#fff",
-  fontSize: "11px",
+  fontSize: "var(--obrt-type-secondary, 11px)",
   fontWeight: "700",
 });
 const movementReadoutCells = document.createElement("span");
@@ -2834,7 +2834,7 @@ Object.assign(movementModeChip.style, {
   borderRadius: "8px",
   background: "transparent",
   color: "rgba(var(--obrt-neutral-light-rgb, 203, 213, 225), .88)",
-  fontSize: "10px",
+  fontSize: "var(--obrt-type-caption, 10px)",
   fontWeight: "600",
   whiteSpace: "nowrap",
 });
@@ -2908,7 +2908,7 @@ Object.assign(movementReadoutHead.style, {
   gap: "6px",
   minWidth: "0",
   // The squares after the metres ("· 3/10") at the panel's 10px; the name and the metres set their own.
-  fontSize: "10px",
+  fontSize: "var(--obrt-type-caption, 10px)",
 });
 movementReadoutHead.append(movementReadoutValue, movementModeChip, movementReadoutMeta);
 movementReadoutLine.append(movementCompactLimitControl);
@@ -2937,7 +2937,7 @@ for (const stepper of [movementDashStepper, movementBonusStepper]) {
   stepper.wrap.style.minWidth = "0";
   // One step smaller, as the rest of the panel; the − + buttons keep their size. The tile is 26px tall (2px of padding
   // and 1px of border around the 20px buttons), with the radius of the lock and the reset.
-  stepper.value.style.fontSize = "10px";
+  stepper.value.style.fontSize = "var(--obrt-type-caption, 10px)";
   stepper.wrap.style.borderRadius = "8px";
 }
 // It also moves the token back to where the turn started: the same ↺ as Reset round, beside the lock after Bonus.
@@ -2961,7 +2961,7 @@ Object.assign(movementResetButton.style, {
   boxShadow: "inset 0 1px 0 rgba(255,255,255,.05)",
   color: "#fff",
   font: "inherit",
-  fontSize: "14px",
+  fontSize: "var(--obrt-type-card-title, 14px)",
   fontWeight: "700",
   lineHeight: "1",
   cursor: "pointer",
@@ -3112,7 +3112,7 @@ function syncMovementModeSelect(snapshot) {
         borderRadius: "5px",
         background: "transparent",
         color: "#fff",
-        fontSize: "11px",
+        fontSize: "var(--obrt-type-secondary, 11px)",
         fontWeight: "700",
         textAlign: "left",
         cursor: "pointer",
@@ -3226,7 +3226,7 @@ Object.assign(trackerEmptyNotice.style, {
   padding: "16px 12px",
   boxSizing: "border-box",
   color: "rgba(var(--obrt-neutral-pale-rgb, 226, 232, 240), .78)",
-  fontSize: "12px",
+  fontSize: "var(--obrt-type-body, 12px)",
   fontWeight: "600",
   textAlign: "center",
   whiteSpace: "nowrap",
@@ -3246,7 +3246,7 @@ Object.assign(trackerEmptyAddButton.style, {
   boxShadow: "inset 0 1px 0 rgba(255,255,255,.08)",
   color: "#fff",
   fontFamily: "inherit",
-  fontSize: "12px",
+  fontSize: "var(--obrt-type-body, 12px)",
   fontWeight: "700",
   cursor: "pointer",
 });
@@ -3262,8 +3262,8 @@ function __syncTrackerEmptyNotice(empty) {
   const compact = isCompactTrackerLayout();
   // Extended: under the header, in the list's flow. Compact: centred over the empty strip.
   Object.assign(trackerEmptyNotice.style, compact
-    ? { position: "absolute", inset: "0", padding: "0 8px", fontSize: "11px" }
-    : { position: "static", inset: "", padding: "16px 12px", fontSize: "12px" });
+    ? { position: "absolute", inset: "0", padding: "0 8px", fontSize: "var(--obrt-type-secondary, 11px)" }
+    : { position: "static", inset: "", padding: "16px 12px", fontSize: "var(--obrt-type-body, 12px)" });
   trackerEmptyNotice.style.display = IS_GM && empty ? "flex" : "none";
 }
 // A full render waits while a card is being renamed (it would destroy the input): it runs once the rename closes.
@@ -3420,7 +3420,7 @@ Object.assign(lairLbl.style, {
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
-  fontSize: "10px",
+  fontSize: "var(--obrt-type-caption, 10px)",
   fontWeight: "700",
   color: "rgba(255,255,255,.88)",
   pointerEvents: "none",
@@ -3500,7 +3500,7 @@ setIconContent(effectsDisplayModeIcon, "map-labels.svg");
 effectsDisplayModeIcon.setAttribute("aria-hidden", "true");
 Object.assign(effectsDisplayModeIcon.style, {
   display: "none",
-  fontSize: "16px",
+  fontSize: "var(--obrt-fixed-md, 16px)",
   lineHeight: "1",
   pointerEvents: "none",
 });
@@ -3512,7 +3512,8 @@ Object.assign(effectsDisplayModeValue.style, {
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
-  fontSize: "10px",
+  // TE-14: a fixed slot, like the tools' captions: the smallest step, which follows no role.
+  fontSize: "var(--obrt-type-micro, 10px)",
   fontWeight: "600",
   lineHeight: "1",
   textAlign: "center",
@@ -3534,7 +3535,7 @@ function buildEffectsDisplayModeArrow(symbol, label) {
     background: "transparent",
     color: "rgba(255,255,255,.78)",
     fontFamily: "inherit",
-    fontSize: "16px",
+    fontSize: "var(--obrt-fixed-md, 16px)",
     fontWeight: "700",
     lineHeight: "18px",
     textAlign: "center",
@@ -3859,7 +3860,7 @@ function applyEffectsDisplayModeControlPresentation(compact) {
       background: "linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.025))",
     });
     effectsDisplayModeIcon.style.display = "inline";
-    effectsDisplayModeIcon.style.fontSize = "10px";
+    effectsDisplayModeIcon.style.fontSize = "var(--obrt-type-caption, 10px)";
     effectsDisplayModeValue.style.display = "none";
     for (const button of [effectsDisplayModePreviousButton, effectsDisplayModeNextButton]) {
       Object.assign(button.style, {
@@ -3867,7 +3868,7 @@ function applyEffectsDisplayModeControlPresentation(compact) {
         flex: "0 0 7px",
         width: "7px",
         height: "22px",
-        fontSize: "11px",
+        fontSize: "var(--obrt-type-secondary, 11px)",
         lineHeight: "20px",
       });
     }
@@ -3888,7 +3889,7 @@ function applyEffectsDisplayModeControlPresentation(compact) {
     background: "rgba(255,255,255,.045)",
   });
   effectsDisplayModeIcon.style.display = "none";
-  effectsDisplayModeIcon.style.fontSize = "16px";
+  effectsDisplayModeIcon.style.fontSize = "var(--obrt-fixed-md, 16px)";
   effectsDisplayModeValue.style.display = "inline";
   for (const button of [effectsDisplayModePreviousButton, effectsDisplayModeNextButton]) {
     Object.assign(button.style, {
@@ -3896,7 +3897,7 @@ function applyEffectsDisplayModeControlPresentation(compact) {
       flex: "0 0 16px",
       width: "16px",
       height: "20px",
-      fontSize: "16px",
+      fontSize: "var(--obrt-fixed-md, 16px)",
       lineHeight: "18px",
     });
   }
@@ -3953,7 +3954,7 @@ function ensureAdminMenuLabel(control, text) {
     textOverflow: "ellipsis",
     textAlign: "left",
     pointerEvents: "none",
-    fontSize: "10px",
+    fontSize: "var(--obrt-type-caption, 10px)",
     fontWeight: "700",
   });
   return label;
@@ -4088,7 +4089,7 @@ function applyHeaderLayoutPresentation(compact) {
   roundStatus.style.gap = classic ? "4px" : "3px";
   roundStatus.style.paddingBottom = "0";
   roundStatus.style.borderBottom = "none";
-  roundLabel.style.fontSize = classic ? "16px" : "14px";
+  roundLabel.style.fontSize = classic ? "var(--obrt-fixed-md, 16px)" : "var(--obrt-fixed-sm, 14px)";
   roundLabel.style.whiteSpace = classic ? "nowrap" : "normal";
   roundActions.style.width = classic ? "auto" : "100%";
   roundActions.style.display = classic ? "flex" : "contents";
@@ -4179,7 +4180,7 @@ function applyHeaderLayoutPresentation(compact) {
     background: "rgba(var(--obrt-accent-deep-rgb), .58)",
     boxShadow: "inset 0 1px 0 rgba(255,255,255,.08)",
     color: "#fff",
-    fontSize: "10px",
+    fontSize: "var(--obrt-type-caption, 10px)",
   } : {
     width: "26px",
     minWidth: "26px",
@@ -4191,7 +4192,7 @@ function applyHeaderLayoutPresentation(compact) {
     background: "rgba(var(--obrt-ground-rgb, 8, 12, 21), .72)",
     boxShadow: "inset 0 1px 0 rgba(255,255,255,.05)",
     color: "#fff",
-    fontSize: "10px",
+    fontSize: "var(--obrt-type-caption, 10px)",
   });
   layoutToggleButton.style.gridColumn = playerClassic ? "3" : "";
   // The players' «Schermo» button (Online profile) takes the empty column left of the round, mirroring the layout
@@ -4379,7 +4380,7 @@ function applyTrackerLayout() {
       gap: "3px",
       padding: "3px 8px",
       borderRadius: "10px",
-      fontSize: "10px",
+      fontSize: "var(--obrt-type-caption, 10px)",
       textAlign: "center",
       cursor: "default",
       pointerEvents: "auto",
@@ -4395,7 +4396,7 @@ function applyTrackerLayout() {
       minWidth: "0",
       width: "100%",
       overflow: "hidden",
-      fontSize: "10px",
+      fontSize: "var(--obrt-type-caption, 10px)",
       textAlign: "center",
       textOverflow: "ellipsis",
     });
@@ -4583,7 +4584,7 @@ function applyTrackerLayout() {
         borderRadius: "8px",
         background: primary ? "rgba(var(--obrt-accent-rgb), .34)" : "transparent",
         boxShadow: primary ? "inset 0 1px 0 rgba(255,255,255,.10)" : "none",
-        fontSize: "16px",
+        fontSize: "var(--obrt-fixed-md, 16px)",
       });
     }
     classicNavigationRow.replaceChildren(...(IS_GM ? [btnPrev, btnNext] : []));

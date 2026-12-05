@@ -477,7 +477,7 @@ Object.assign(nameLabel.style, {
   flex: e.__groupCollapsed ? "0 1 auto" : "1 1 auto",
   minWidth: "0",
   textAlign: "left",
-  fontSize: "16px",
+  fontSize: "var(--obrt-fixed-md, 16px)",
   fontWeight: "700",
   letterSpacing: "-.01em",
   whiteSpace: "nowrap",
@@ -525,7 +525,7 @@ if (e.assignedPlayer && !e.__groupCollapsed) {
     border: "1px solid rgba(0,0,0,.72)",
     background: colors.background,
     color: colors.text,
-    fontSize: "10px",
+    fontSize: "var(--obrt-type-caption, 10px)",
     fontWeight: "700",
     letterSpacing: ".2px",
     lineHeight: "12px",
@@ -548,7 +548,7 @@ if (e.__groupCollapsed && e.__groupCount > 1) {
     borderRadius: "999px",
     background: "rgba(0,0,0,.55)",
     border: "1px solid rgba(255,255,255,.28)",
-    fontSize: "12px",
+    fontSize: "var(--obrt-type-body, 12px)",
     fontWeight: "800",
     lineHeight: "1.2",
   });
@@ -614,7 +614,7 @@ if (cardToolsDock && e.__groupCollapsed) {
     border: "1px solid rgba(255,255,255,.22)",
     background: "rgba(0,0,0,.52)",
     color: "#fff",
-    fontSize: "14px",
+    fontSize: "var(--obrt-fixed-sm, 14px)",
     fontWeight: "700",
     lineHeight: "1",
     cursor: "pointer",
@@ -726,7 +726,7 @@ if (playerPillOverhang && !epicTagDocks.length) card.style.marginTop = `${player
     gap: "6px",
     flex: "1 1 auto",
     minWidth: "0",                 // necessario per ellissi in flex
-    fontSize: "16px",
+    fontSize: "var(--obrt-fixed-md, 16px)",
     fontWeight: "700",
     textAlign: "left",
     whiteSpace: "nowrap",
@@ -770,7 +770,7 @@ if (playerPillOverhang && !epicTagDocks.length) card.style.marginTop = `${player
   alignItems: "center",
   justifyContent: "center",
   padding: "0",
-  fontSize: "16px",
+  fontSize: "var(--obrt-fixed-md, 16px)",
   fontWeight: "700",
   lineHeight: "1",
   color: "#fff",
@@ -911,7 +911,7 @@ if (e.__groupCollapsed) {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    fontSize: "14px",
+    fontSize: "var(--obrt-fixed-sm, 14px)",
     fontWeight: "700",
     color: "#fff",
     background: "rgba(0,0,0,.80)",
@@ -948,7 +948,7 @@ else if (e.__groupFirst) {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    fontSize: "14px",
+    fontSize: "var(--obrt-fixed-sm, 14px)",
     fontWeight: "700",
     color: "#fff",
     background: "rgba(0,0,0,.80)",
@@ -1062,7 +1062,7 @@ if ((IS_GM || _playerCanSeeHP) && !e.__groupCollapsed && !isLairId(e.id) && !isE
   pill.style.position = "relative";
   pill.style.marginRight = "0";
   pill.style.padding = "0";
-  pill.style.fontSize = "12px";
+  pill.style.fontSize = "var(--obrt-type-body, 12px)";
   pill.style.fontWeight = "700";
   pill.style.lineHeight = "13px";
   pill.style.color = "#fff";
@@ -1198,7 +1198,7 @@ if ((IS_GM || _playerCanSeeHP) && !e.__groupCollapsed && !isLairId(e.id) && !isE
       border: "1px solid rgba(255,255,255,.22)",
       background: "rgba(0,0,0,.52)",
       color: "#fff",
-      fontSize: "12px",
+      fontSize: "var(--obrt-type-body, 12px)",
       fontWeight: "700",
       lineHeight: "1",
       cursor: "pointer",
@@ -1235,7 +1235,7 @@ if ((IS_GM || _playerCanSeeHP) && !e.__groupCollapsed && !isLairId(e.id) && !isE
         clientY: rect.top + (rect.height / 2),
       }));
     });
-    hpDeltaButton.style.fontSize = "12px";
+    hpDeltaButton.style.fontSize = "var(--obrt-type-body, 12px)";
   }
 
   // Reaction indicator (reactionTrackerCore.js): who sees it in showsReactionIndicator.
@@ -1251,7 +1251,7 @@ if ((IS_GM || _playerCanSeeHP) && !e.__groupCollapsed && !isLairId(e.id) && !isE
   hpCaption.textContent = "PF";
   Object.assign(hpCaption.style, {
     color: "rgba(255,255,255,.62)",
-    fontSize: "11px",
+    fontSize: "var(--obrt-type-secondary, 11px)",
     fontWeight: "700",
     lineHeight: "13px",
     pointerEvents: "none",
@@ -1264,12 +1264,12 @@ if ((IS_GM || _playerCanSeeHP) && !e.__groupCollapsed && !isLairId(e.id) && !isE
   for (const icon of hpRowIcons) icon.style.marginBottom = CARD_ICON_LIFT;
 
   if (legendaryHPRow) {
-    hpCaption.style.fontSize = "10px";
+    hpCaption.style.fontSize = "var(--obrt-type-caption, 10px)";
     hpCaption.style.lineHeight = "11px";
     legendaryHPRow.append(hpCaption, pill, ...hpRowIcons);
     hpControlsRow.appendChild(hpBarSlot);
   } else if (bossTopRow) {
-    hpCaption.style.fontSize = "10px";
+    hpCaption.style.fontSize = "var(--obrt-type-caption, 10px)";
     hpCaption.style.lineHeight = "11px";
     bossTopRow.append(hpCaption, pill, ...hpRowIcons);
     hpControlsRow.appendChild(hpBarSlot);

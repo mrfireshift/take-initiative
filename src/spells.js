@@ -251,7 +251,7 @@ export function buildSpellChips(spells, options = {}) {
       marker.setAttribute("aria-label", marker.title);
       Object.assign(marker.style, { display: "inline-flex", alignItems: "center", justifyContent: "center",
         flex: "0 0 auto", width: "12px", height: "12px", borderRadius: "50%",
-        fontSize: "10px", fontWeight: "800", lineHeight: "1", background: "rgba(0,0,0,.4)",
+        fontSize: "var(--obrt-type-caption, 10px)", fontWeight: "800", lineHeight: "1", background: "rgba(0,0,0,.4)",
         border: "1px solid rgba(255,255,255,.45)", boxSizing: "border-box" });
       chip.appendChild(marker);
     }
@@ -294,7 +294,7 @@ export function buildSpellChips(spells, options = {}) {
       background: color.solid,
       border: `2px solid ${color.border}`,
       boxShadow: "0 1px 0 rgba(0,0,0,0.35)",
-      fontSize: "10px",
+      fontSize: "var(--obrt-type-caption, 10px)",
       fontWeight: "500",
       lineHeight: "1",
       color: "#e6eefc",
@@ -320,7 +320,7 @@ export function buildSpellChips(spells, options = {}) {
         background: "rgba(0,0,0,.28)",
         color: "inherit",
         font: "inherit",
-        fontSize: "10px",
+        fontSize: "var(--obrt-type-caption, 10px)",
         lineHeight: "12px",
         cursor: "pointer",
       });
@@ -357,7 +357,7 @@ export function buildSpellChips(spells, options = {}) {
         background: "rgba(0,0,0,.22)",
         color: "inherit",
         font: "inherit",
-        fontSize: "10px",
+        fontSize: "var(--obrt-type-caption, 10px)",
         fontWeight: "800",
         lineHeight: "10px",
         cursor: "pointer",

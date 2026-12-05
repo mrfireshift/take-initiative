@@ -81,8 +81,8 @@ export function buildCardPeek(peek, { layout = "classic", left = 0, documentRef 
   const muted = { color: "rgba(var(--obrt-accent-text-rgb), .72)", whiteSpace: "nowrap" };
   const grid = documentRef.createElement("div");
   if (compact) {
-    band.appendChild(cell(documentRef, lines.head, { ...strong, display: "block", fontSize: "11px", textAlign: "center" }));
-    Object.assign(grid.style, { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", columnGap: "4px", fontSize: "10px" });
+    band.appendChild(cell(documentRef, lines.head, { ...strong, display: "block", fontSize: "var(--obrt-type-secondary, 11px)", textAlign: "center" }));
+    Object.assign(grid.style, { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", columnGap: "4px", fontSize: "var(--obrt-type-caption, 10px)" });
     for (const save of lines.saves) {
       const pair = documentRef.createElement("span");
       Object.assign(pair.style, { display: "flex", justifyContent: "space-between", gap: "2px" });
@@ -96,11 +96,11 @@ export function buildCardPeek(peek, { layout = "classic", left = 0, documentRef 
       gridTemplateRows: "auto auto",
       columnGap: "4px",
       alignItems: "baseline",
-      fontSize: "10px",
+      fontSize: "var(--obrt-type-caption, 10px)",
     });
-    grid.append(cell(documentRef, lines.armorClass, { ...strong, fontSize: "12px", paddingRight: "4px" }),
+    grid.append(cell(documentRef, lines.armorClass, { ...strong, fontSize: "var(--obrt-type-body, 12px)", paddingRight: "4px" }),
       ...lines.saves.map((save) => cell(documentRef, save.label, { ...muted, textAlign: "center" })),
-      cell(documentRef, lines.spellSaveDC, { ...strong, fontSize: "12px", paddingRight: "4px" }),
+      cell(documentRef, lines.spellSaveDC, { ...strong, fontSize: "var(--obrt-type-body, 12px)", paddingRight: "4px" }),
       ...lines.saves.map((save) => cell(documentRef, save.value, { ...strong, textAlign: "center" })));
   }
   band.appendChild(grid);

@@ -42,17 +42,17 @@ main { min-height: 0; padding: var(--obrt-space-md) var(--obrt-header-pad-x, 12p
 .row.misses { opacity: .62; }
 .identity { min-width: 0; display: flex; align-items: center; gap: var(--obrt-space-md); padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer; }
 .identity:hover .name { text-decoration: underline; }
-.portrait { flex: 0 0 26px; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: rgba(var(--obrt-raised-rgb, 30, 41, 59), .9); border: 1px solid rgba(var(--obrt-accent-pale-rgb), .45); font-size: 12px; font-weight: 700; }
+.portrait { flex: 0 0 26px; width: 26px; height: 26px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: rgba(var(--obrt-raised-rgb, 30, 41, 59), .9); border: 1px solid rgba(var(--obrt-accent-pale-rgb), .45); font-size: var(--obrt-type-body); font-weight: 700; }
 .portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--obrt-weight-semibold); }
 .value { text-align: center; font-size: var(--obrt-type-panel-title); font-weight: var(--obrt-weight-bold); font-variant-numeric: tabular-nums; }
 .value.missing { color: var(--obrt-muted); font-weight: var(--obrt-weight-medium); }
 .value.speed { font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-semibold); }
 .values .combat { min-height: 30px; }
-.values .combat .value { font-size: 16px; }
+.values .combat .value { font-size: var(--obrt-fixed-md); }
 .values .passives .value { color: #bae6fd; }
 .row.notices .value.perception { color: #86efac; }
-.row.notices .value.perception::after { content: "✓"; margin-left: 1px; font-size: 11px; }
+.row.notices .value.perception::after { content: "✓"; margin-left: 1px; font-size: var(--obrt-type-secondary); }
 /* The saves and the state, one quieter line. */
 .details { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; color: var(--obrt-muted); font-size: var(--obrt-type-secondary); font-variant-numeric: tabular-nums; }
 .saves-title { color: var(--obrt-muted); font-weight: var(--obrt-weight-semibold); }

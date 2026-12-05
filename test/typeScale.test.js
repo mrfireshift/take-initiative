@@ -34,6 +34,21 @@ test("pages and stylesheets write only the scale's sizes", async () => {
   assert.deepEqual(off, []);
 });
 
+// TE-14 (the VTT's docs/STUDIO_TEMA.md): the steps under 18 px are the roles' variables, so in the VTT they follow the
+// GM's choices, or the fixed sizes (--obrt-fixed-*), which follow none; a px is left only as a var()'s fallback. Numbers,
+// glyphs and titles from 18 px up stay free.
+const handSizes = (text) => [...text.matchAll(/font(?:-size)?\s*:([^;{}]*)/g)]
+  .flatMap((match) => [...match[1].replace(/var\([^()]*\)/g, "").matchAll(/([0-9.]+)px/g)]
+    .filter((px) => Number(px[1]) < 18).map(() => match[0].trim().slice(0, 90)));
+
+test("pages and stylesheets write the steps under 18 px as the roles' variables", async () => {
+  const off = [];
+  for (const file of files.filter((name) => name !== "public/ui-typography.css")) {
+    for (const text of handSizes(await read(file))) off.push(`${file}: ${text}`);
+  }
+  assert.deepEqual(off, []);
+});
+
 // PU-3b: the sizes the code writes into its pages ("Npx" on a fontSize line). Scene items take numbers, in scene units.
 const sources = async (dir) => (await readdir(new URL(dir, root), { recursive: true }))
   .filter((name) => /\.(js|ts)$/.test(name)).map((name) => `${dir}${name.replaceAll("\\", "/")}`);
@@ -46,11 +61,18 @@ test("the code writes only the scale's sizes into its pages", async () => {
       for (const value of line.matchAll(/fontSize\s*[:=]\s*([^,;}]*)/g)) {
         for (const px of value[1].matchAll(/"[^"]*?([0-9.]+)px[^"]*"/g)) {
           if (!onScale(Number(px[1]))) off.push(`${file}:${index + 1}: ${value[0].trim()}`);
+          // TE-14: under 18 px only as a role's variable, with the step as its fallback.
+          else if (Number(px[1]) < 18 && !/^"var\(--obrt-(?:type|fixed)-[a-z-]+, [0-9.]+px\)"$/.test(px[0])) off.push(`${file}:${index + 1}: ${value[0].trim()}`);
         }
       }
     }
   }
   assert.deepEqual(off, []);
+});
+
+test("the fixed sizes are steps of the scale", async () => {
+  const typography = await read("public/ui-typography.css");
+  assert.deepEqual(["sm", "md"].map((name) => Number(typography.match(new RegExp(`--obrt-fixed-${name}:\\s*([0-9.]+)px`))?.[1])), [14, 16]);
 });
 
 test("a small text is the scale's smallest step, not the browser's «smaller»", async () => {

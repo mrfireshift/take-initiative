@@ -139,7 +139,7 @@ main {
 .empty-text {
   margin: 0;
   color: var(--aura-text);
-  font-size: 14px;
+  font-size: var(--obrt-type-card-title);
   font-weight: var(--obrt-weight-medium, 500);
 }
 
@@ -229,7 +229,7 @@ main {
 .aura-summary-name {
   overflow: hidden;
   color: var(--aura-text);
-  font-size: 14px;
+  font-size: var(--obrt-type-card-title);
   font-weight: var(--obrt-weight-semibold, 600);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -417,7 +417,7 @@ main {
 .sub-card-title {
   overflow: hidden;
   color: var(--aura-text);
-  font-size: 12px;
+  font-size: var(--obrt-type-body);
   font-weight: var(--obrt-weight-semibold, 600);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -434,7 +434,7 @@ main {
 .chevron {
   flex: 0 0 auto;
   color: var(--aura-subtle);
-  font-size: 11px;
+  font-size: var(--obrt-type-secondary);
   transition: transform var(--obrt-motion-base, 180ms) ease;
 }
 
@@ -446,7 +446,7 @@ main {
   flex: 0 0 auto;
   padding: 2px 6px;
   border-radius: 4px;
-  font-size: 10px;
+  font-size: var(--obrt-type-caption);
   font-weight: var(--obrt-weight-semibold, 600);
   text-transform: uppercase;
   letter-spacing: .03em;
@@ -505,7 +505,7 @@ main {
 
 .preset-item-meta {
   color: var(--aura-muted);
-  font-size: 11px;
+  font-size: var(--obrt-type-secondary);
 }
 
 .preset-item-actions {
@@ -619,7 +619,7 @@ label.field {
 }
 
 .toggle-sm {
-  font-size: 11px;
+  font-size: var(--obrt-type-secondary);
   min-height: 20px;
   margin: 0;
 }
@@ -749,7 +749,7 @@ input[type="range"] {
   background: var(--obrt-btn-bg, rgba(255, 255, 255, .055));
   color: var(--aura-text);
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--obrt-type-body);
   font-weight: var(--obrt-weight-medium, 500);
   transition: background-color var(--obrt-motion-fast, 120ms) ease, border-color var(--obrt-motion-fast, 120ms) ease;
 }

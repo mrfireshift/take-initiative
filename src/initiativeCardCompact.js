@@ -304,7 +304,7 @@ function appendCompactEffectRemoveButton(pill, title, run, documentRef) {
     background: "rgba(0,0,0,.22)",
     color: "inherit",
     font: "inherit",
-    fontSize: "10px",
+    fontSize: "var(--obrt-type-caption, 10px)",
     fontWeight: "800",
     lineHeight: "10px",
     cursor: "pointer",
@@ -405,7 +405,7 @@ export function __buildCompactEffectPill(
       ? themeColor(effectTheme.text, "#fff")
       : "#fff",
     fontFamily: "var(--obrt-font-ui)",
-    fontSize: "10px",
+    fontSize: "var(--obrt-type-caption, 10px)",
     fontWeight: "600",
     lineHeight: preview ? "12px" : "15px",
     textAlign: "center",
@@ -439,7 +439,7 @@ export function __buildCompactEffectPill(
       background: "rgba(0,0,0,.28)",
       color: "inherit",
       font: "inherit",
-      fontSize: "10px",
+      fontSize: "var(--obrt-type-caption, 10px)",
       lineHeight: "11px",
       cursor: "pointer",
     });
@@ -595,7 +595,7 @@ export function buildCompactCardIndicators(
     borderRadius: "999px",
     background: "rgba(var(--obrt-ground-rgb, 7, 11, 18), .96)",
     color: "#fff",
-    fontSize: "11px",
+    fontSize: "var(--obrt-type-secondary, 11px)",
     fontWeight: "700",
     boxShadow: "0 2px 6px rgba(0,0,0,.56)",
     zIndex: "4",
@@ -1561,7 +1561,7 @@ export function buildCompactConditionIconChip(effect, { documentRef = globalThis
   emoji.setAttribute("aria-hidden", "true");
   emoji.textContent = effect.icon;
   Object.assign(emoji.style, {
-    fontSize: "10px",
+    fontSize: "var(--obrt-type-caption, 10px)",
     lineHeight: "1",
     pointerEvents: "none",
   });
@@ -1583,7 +1583,7 @@ export function buildCompactConditionIconChip(effect, { documentRef = globalThis
       background: "#f8fafc",
       color: "#0b1220",
       fontFamily: "var(--obrt-font-ui)",
-      fontSize: "10px",
+      fontSize: "var(--obrt-type-caption, 10px)",
       fontWeight: "800",
       lineHeight: "10px",
       textAlign: "center",

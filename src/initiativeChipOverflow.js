@@ -6,7 +6,7 @@ export const MAX_VISIBLE_CHIPS = 3;
 
 export function styleChipPill(element, { compact = true } = {}) {
   Object.assign(element.style, {
-    fontSize: compact ? "10px" : "11px",
+    fontSize: compact ? "var(--obrt-type-caption, 10px)" : "var(--obrt-type-secondary, 11px)",
     fontWeight: "600",
     padding: compact ? "1px 6px" : "2px 8px",
     borderRadius: "999px",
@@ -102,7 +102,7 @@ export function mountChipsWithOverflow(
     if (compact) Object.assign(chip.style, {
       display: "inline-flex", alignItems: "center", boxSizing: "border-box",
       height: "16px", minHeight: "16px", maxHeight: "16px",
-      fontSize: "10px", padding: "0 5px", borderWidth: "1.5px",
+      fontSize: "var(--obrt-type-caption, 10px)", padding: "0 5px", borderWidth: "1.5px",
     });
   }
   if (chips.length <= limit) {
@@ -130,7 +130,7 @@ export function mountChipsWithOverflow(
     maxHeight: "16px",
     boxSizing: "border-box",
     padding: "0 6px",
-    fontSize: "11px",
+    fontSize: "var(--obrt-type-secondary, 11px)",
     fontFamily: "inherit",
     borderColor: "rgba(255,255,255,.24)",
     boxShadow: "none",

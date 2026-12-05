@@ -79,7 +79,7 @@ export function buildEffectSummaryContainer(
       background: "rgba(var(--obrt-ground-rgb, 8, 12, 21), .82)",
       color: "#fff",
       fontFamily: "var(--obrt-font-ui)",
-      fontSize: "10px",
+      fontSize: "var(--obrt-type-caption, 10px)",
       fontWeight: "600",
       lineHeight: preview ? "12px" : "1",
       textAlign: "center",

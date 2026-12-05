@@ -35,16 +35,16 @@ test("the mode as wide as its word beside the metres, the name giving way first,
 });
 
 test("the texts one step smaller, none below 10px; a smaller padding; the mode's menu opens where there is room", () => {
-  assert.match(style("movementReadoutValue"), /fontSize: "12px",/);
-  assert.match(style("movementReadoutMeters"), /fontSize: "11px",/);
-  assert.match(style("movementModeChip"), /fontSize: "10px",/);
-  assert.ok(block.includes('stepper.value.style.fontSize = "10px";'));
-  for (const size of block.matchAll(/fontSize: "(\d+(?:\.\d+)?)px"/g)) assert.ok(Number(size[1]) >= 10, size[0]);
+  assert.match(style("movementReadoutValue"), /fontSize: "var\(--obrt-type-body, 12px\)",/);
+  assert.match(style("movementReadoutMeters"), /fontSize: "var\(--obrt-type-secondary, 11px\)",/);
+  assert.match(style("movementModeChip"), /fontSize: "var\(--obrt-type-caption, 10px\)",/);
+  assert.ok(block.includes('stepper.value.style.fontSize = "var(--obrt-type-caption, 10px)";'));
+  for (const size of block.matchAll(/fontSize: "(?:var\(--obrt-type-[a-z-]+, )?(\d+(?:\.\d+)?)px/g)) assert.ok(Number(size[1]) >= 10, size[0]);
   assert.match(style("movementReadout"), /gap: "5px",\s+padding: "6px 8px",/);
   assert.match(tracker, /gap: "5px",\s+padding: "6px 8px",\s+borderRadius: "14px",/);
   assert.match(tracker, /padding: selectable \? "0 18px 0 6px" : "0",/);
   assert.match(tracker, /borderWidth: selectable \? "1px" : "0",/);
   assert.match(tracker, /height: selectable \? "22px" : "auto",/);
-  assert.match(style("movementReadoutHead"), /fontSize: "10px",/);
+  assert.match(style("movementReadoutHead"), /fontSize: "var\(--obrt-type-caption, 10px\)",/);
   assert.match(tracker, /const toRight = chip\.left \+ movementModeMenu\.offsetWidth <= panel\.right;/);
 });

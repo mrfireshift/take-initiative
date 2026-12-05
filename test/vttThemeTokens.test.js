@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { THEME_VARIABLES, contrast, fontFaceRules, parseHex, themeVariables } from "../src/platform/vtt/themeTokensCore.js";
+import { ROLE_SELECTORS, THEME_VARIABLES, TEXT_ROLES, contrast, fontFaceRules, parseHex, roleRules, textRoleChoices, themeVariables } from "../src/platform/vtt/themeTokensCore.js";
 
 const themeCss = await readFile(new URL("../src/platform/vtt/theme.css", import.meta.url), "utf8");
 const viteConfig = await readFile(new URL("../vite.config.js", import.meta.url), "utf8");
@@ -78,6 +78,57 @@ test("the panels' texture lies under the paper's veil: tiled for the VTT's own i
   assert.equal(picture["--obrt-panel-texture-size"], "auto, cover");
   assert.equal(themeVariables({ ...SHELL, texture: { url: "javascript:x", tile: true, veil: 0.5 } })["--obrt-panel-texture"], undefined);
   assert.match(themeCss, /\[data-glass-popover="1"\]:not\(\[data-tracker-layout="compact"\]\) \{\s*background-image: var\(--obrt-panel-texture, none\) !important;/);
+});
+
+// TE-14 (contract 1.15): the text's family and the six roles.
+test("with no text family and no roles chosen nothing of the texts changes (a 1.14 host sends neither)", () => {
+  const vars = themeVariables(SHELL);
+  assert.equal(vars["--obrt-font-ui"], undefined);
+  assert.ok(!Object.keys(vars).some((name) => name.startsWith("--obrt-type-") || name.includes("weight")));
+  assert.equal(roleRules(SHELL), "");
+  assert.equal(roleRules({ ...SHELL, textRoles: {} }), "");
+});
+
+test("the text's family goes before the interface's, and the titles without a family follow it", () => {
+  const theme = { ...SHELL, textFont: "Inter", textFontFaces: [{ weight: 400, style: "normal", range: "U+0000-00FF", url: "/files/t" }] };
+  const vars = themeVariables(theme);
+  assert.equal(vars["--obrt-font-ui"], '"Inter", "Figtree", "Helvetica Neue", Helvetica, Arial, sans-serif');
+  assert.equal(vars["--obrt-font-title"], "var(--obrt-font-ui)");
+  assert.equal(fontFaceRules(theme), '@font-face { font-family: "Inter"; font-style: normal; font-weight: 400; font-display: swap; unicode-range: U+0000-00FF; src: url("/files/t") format("woff2"); }');
+  const both = { ...theme, titleFont: "Cinzel", fontFaces: [{ weight: 700, style: "normal", range: "", url: "/files/c" }] };
+  assert.equal(themeVariables(both)["--obrt-font-title"], '"Cinzel", var(--obrt-font-ui)');
+  assert.equal(fontFaceRules(both).split("\n").length, 2);
+});
+
+test("a role's size is its step of PU-3 and the tracker's, never the smallest step of the fixed slots", () => {
+  const vars = themeVariables({ ...SHELL, textRoles: { display: { size: 24 }, title: { size: 18.5, weight: 800 }, heading: { size: 15 },
+    body: { size: 13, weight: 500 }, label: { size: 12 }, caption: { size: 11 } } });
+  assert.deepEqual(Object.fromEntries(Object.entries(vars).filter(([name]) => /type|weight/.test(name))), {
+    "--obrt-type-display": "24px", "--obrt-type-panel-title": "18.5px", "--obrt-title-weight": "800", "--obrt-type-card-title": "15px",
+    "--obrt-type-body": "13px", "--obrt-weight-regular": "500", "--obrt-type-secondary": "12px", "--obrt-type-tracker-name": "12px",
+    "--obrt-type-caption": "11px", "--obrt-type-tracker-meta": "11px",
+  });
+  assert.ok(Object.keys(vars).every((name) => THEME_VARIABLES.includes(name)));
+  // The glyphs in fixed boxes and the smallest step of the fixed slots follow no role.
+  assert.ok(!THEME_VARIABLES.some((name) => name.startsWith("--obrt-fixed-") || name === "--obrt-type-micro"));
+});
+
+test("a role's family, weight, case and spacing go to its texts, only the fields chosen", () => {
+  const rules = roleRules({ ...SHELL, textRoles: { title: { family: "text", tracking: 0.02 }, caption: { letterCase: "small-caps", weight: 600 }, body: { size: 13 } } });
+  assert.equal(rules, [
+    `html:root :is(${ROLE_SELECTORS.title}) { font-family: var(--obrt-font-ui); letter-spacing: 0.02em; }`,
+    `html:root :is(${ROLE_SELECTORS.caption}) { font-weight: 600; text-transform: none; font-variant-caps: all-small-caps; }`,
+  ].join("\n"));
+  assert.match(roleRules({ ...SHELL, textRoles: { heading: { letterCase: "upper", family: "title" } } }),
+    /\{ font-family: var\(--obrt-font-title\); text-transform: uppercase; font-variant-caps: normal; \}$/);
+  assert.deepEqual(Object.keys(ROLE_SELECTORS), [...TEXT_ROLES]);
+});
+
+test("the roles' wrong fields are left out", () => {
+  assert.deepEqual(textRoleChoices({ title: { size: "20", weight: 1200, family: "serif", letterCase: "lower", tracking: 3 }, huge: { size: 30 },
+    body: { size: 12.3, weight: 450.4, tracking: -0.0104 } }), { body: { size: 12.5, weight: 450, tracking: -0.01 } });
+  assert.deepEqual(textRoleChoices(null), {});
+  assert.deepEqual(textRoleChoices("x"), {});
 });
 
 test("only the VTT build adds the live theme to every page", () => {

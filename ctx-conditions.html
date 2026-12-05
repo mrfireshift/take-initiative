@@ -19,7 +19,7 @@
       background: transparent !important;
       color: var(--obrt-text);
       font-family: var(--obrt-font-ui, "Helvetica Neue", Helvetica, Arial, sans-serif);
-      font-size: 12px;
+      font-size: var(--obrt-type-body);
     }
     .wrap {
       box-sizing: border-box;
@@ -54,7 +54,7 @@
     button:disabled { cursor: progress; opacity: .6; }
     .emoji { flex: 0 0 15px; width: 15px; text-align: center; }
     /* 11px: OBR's menu is narrower than the card menu, and "Privo di sensi" has to fit in its column. */
-    .name { min-width: 0; flex: 1 1 auto; overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+    .name { min-width: 0; flex: 1 1 auto; overflow: hidden; font-size: var(--obrt-type-secondary); text-overflow: ellipsis; white-space: nowrap; }
     /* Active on every selected token, or on some of them. */
     button[data-state="on"] {
       background: rgba(var(--obrt-accent-mid-rgb), .34);

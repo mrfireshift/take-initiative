@@ -47,7 +47,7 @@ button { color: inherit; }
 }
 .icon-button:hover, .step-button:hover, .quiet-button:hover { background: var(--obrt-btn-bg-hover, rgba(255, 255, 255, .10)); border-color: rgba(255,255,255,.25); }
 .icon-button:active, .step-button:active, .quiet-button:active, .primary-button:active { transform: translateY(1px); }
-.icon-button { height: var(--obrt-btn-height, 32px); min-width: var(--obrt-btn-height, 32px); padding: 0 9px; border-radius: var(--obrt-btn-radius, 8px); font-size: 11px; font-weight: 700; }
+.icon-button { height: var(--obrt-btn-height, 32px); min-width: var(--obrt-btn-height, 32px); padding: 0 9px; border-radius: var(--obrt-btn-radius, 8px); font-size: var(--obrt-type-secondary); font-weight: 700; }
 .clock-header .icon-button {
   flex: 0 0 18px;
   width: 18px !important;
@@ -58,13 +58,13 @@ button { color: inherit; }
   max-height: 18px;
   padding: 0 !important;
   border-radius: 6px !important;
-  font-size: 12px !important;
+  font-size: var(--obrt-type-body) !important;
   font-weight: 500;
   line-height: 16px;
 }
 .primary-button { min-height: var(--obrt-btn-height-lg, 36px); padding: 0 14px; border-color: var(--obrt-btn-primary-border, rgba(255, 255, 255, .20)); background: var(--obrt-btn-primary-bg, rgb(var(--obrt-accent-rgb))); border-radius: var(--obrt-btn-radius, 8px); font-weight: 700; }
 .primary-button:hover { background: var(--obrt-btn-primary-bg-hover, rgb(var(--obrt-accent-strong-rgb))); }
-.quiet-button { min-height: 28px; padding: 0 9px; border-radius: var(--obrt-btn-radius, 8px); color: #dbe4f0; font-size: 11px; font-weight: 600; }
+.quiet-button { min-height: 28px; padding: 0 9px; border-radius: var(--obrt-btn-radius, 8px); color: #dbe4f0; font-size: var(--obrt-type-secondary); font-weight: 600; }
 .quiet-button.danger { color: var(--obrt-btn-danger-text, #fecaca); border-color: var(--obrt-btn-danger-border, rgba(248, 113, 113, .42)); background: var(--obrt-btn-danger-bg, rgba(220, 38, 38, .28)); }
 .quiet-button.danger:hover { background: var(--obrt-btn-danger-bg-hover, rgba(220, 38, 38, .46)); }
 
@@ -87,12 +87,12 @@ button { color: inherit; }
   border-radius: 9px;
   outline: none;
   background: rgba(8, 13, 24, .78);
-  font-size: 12px;
+  font-size: var(--obrt-type-body);
   font-weight: 600;
 }
 .clock-input:focus, .clock-select:focus { border-color: rgb(var(--obrt-accent-light-rgb)); box-shadow: 0 0 0 2px rgba(var(--obrt-accent-mid-rgb), .2); }
 .clock-color-row { grid-column: 1 / -1; display: flex; align-items: center; gap: 7px; }
-.clock-visible-new { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; color: var(--clock-muted); font-size: 10px; cursor: pointer; }
+.clock-visible-new { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; color: var(--clock-muted); font-size: var(--obrt-type-caption); cursor: pointer; }
 .clock-visible-new input { margin: 0; accent-color: rgb(var(--obrt-accent-light-rgb)); }
 .field-label { color: var(--clock-muted); font-size: var(--obrt-type-caption); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .color-choice {
@@ -126,8 +126,8 @@ button { color: inherit; }
 .clock-ring-value { position: absolute; font-size: var(--obrt-type-card-title); font-weight: 700; text-shadow: 0 1px 2px #000; }
 .clock-main { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
 .clock-summary { min-width: 0; display: flex; align-items: center; gap: 6px; }
-.clock-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; font-weight: 700; }
-.clock-progress { margin-left: auto; flex: 0 0 auto; color: var(--clock-muted); font-size: 11px; font-weight: 700; }
+.clock-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--obrt-type-card-title); font-weight: 700; }
+.clock-progress { margin-left: auto; flex: 0 0 auto; color: var(--clock-muted); font-size: var(--obrt-type-secondary); font-weight: 700; }
 .visibility-pill { flex: 0 0 auto; padding: 2px 6px; border-radius: 999px; color: #fde68a; background: rgba(146,64,14,.35); font-size: var(--obrt-type-caption); font-weight: 700; }
 .clock-controls { display: flex; align-items: center; gap: 6px; }
 .step-button { width: 36px; height: 32px; padding: 0; border-radius: 9px; font-size: 18px; font-weight: 600; }
@@ -136,7 +136,7 @@ button { color: inherit; }
 .clock-meter > span { display: block; width: var(--clock-percent); height: 100%; border-radius: inherit; background: var(--clock-color); transition: width .2s ease; }
 
 .clock-settings { grid-column: 1 / -1; border-top: 1px solid rgba(255,255,255,.09); padding-top: 8px; }
-.clock-settings summary { width: max-content; cursor: pointer; color: var(--clock-muted); font-size: 10px; font-weight: 700; list-style: none; }
+.clock-settings summary { width: max-content; cursor: pointer; color: var(--clock-muted); font-size: var(--obrt-type-caption); font-weight: 700; list-style: none; }
 .clock-settings summary::-webkit-details-marker { display: none; }
 .clock-settings-grid { margin-top: 8px; display: grid; grid-template-columns: minmax(0,1fr) 72px; gap: 7px; }
 .clock-settings-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -169,11 +169,11 @@ body[data-compact="true"] .clock-list {
 body[data-compact="true"] .clock-list::-webkit-scrollbar { display: none; }
 body[data-compact="true"] .clock-card { padding: 6px 7px; grid-template-columns: 48px minmax(0, 1fr); gap: 7px; border-radius: 11px; }
 body[data-compact="true"] .clock-ring-wrap, body[data-compact="true"] .clock-ring { width: 48px; height: 48px; }
-body[data-compact="true"] .clock-ring-value { font-size: 10px; }
+body[data-compact="true"] .clock-ring-value { font-size: var(--obrt-type-caption); }
 body[data-compact="true"] .clock-main { gap: 4px; }
-body[data-compact="true"] .clock-name { font-size: 12px; }
-body[data-compact="true"] .clock-progress { font-size: 10px; }
-body[data-compact="true"] .step-button { width: 30px; height: 27px; font-size: 16px; }
+body[data-compact="true"] .clock-name { font-size: var(--obrt-type-body); }
+body[data-compact="true"] .clock-progress { font-size: var(--obrt-type-caption); }
+body[data-compact="true"] .step-button { width: 30px; height: 27px; font-size: var(--obrt-fixed-md); }
 body[data-compact="true"] .clock-meter { height: 4px; }
 
 body[data-player="true"] .clock-card { grid-template-columns: 68px minmax(0, 1fr); }

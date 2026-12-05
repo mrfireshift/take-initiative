@@ -59,7 +59,7 @@ test("il fallback raggruppa le istanze, rispetta cap e conserva lo stile compact
   });
 
   assert.deepEqual(labels(fragment), ["Accecato x2", "Custom"]);
-  assert.equal(fragment.children[0].style.fontSize, "10px");
+  assert.equal(fragment.children[0].style.fontSize, "var(--obrt-type-caption, 10px)");
   assert.equal(fragment.children[0].style.padding, "1px 5px");
 });
 
@@ -74,7 +74,7 @@ test("il fallback legacy mantiene ordine whitelist, flag extra e custom", () => 
   });
 
   assert.deepEqual(labels(fragment), ["Prono", "Extra", "Marchiato"]);
-  assert.equal(fragment.children[0].style.fontSize, "11px");
+  assert.equal(fragment.children[0].style.fontSize, "var(--obrt-type-secondary, 11px)");
   assert.equal(fragment.children[0].style.padding, "2px 6px");
 });
 

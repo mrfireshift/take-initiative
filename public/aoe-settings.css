@@ -32,14 +32,14 @@ header { justify-content: space-between; }
 
 h1 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--obrt-type-panel-title);
   line-height: 1;
 }
 
 header p {
   margin: 4px 0 0;
   color: rgb(var(--obrt-neutral-rgb, 148, 163, 184));
-  font-size: 10px;
+  font-size: var(--obrt-type-caption);
   font-weight: 600;
 }
 
@@ -79,19 +79,19 @@ button {
 .setting-label {
   flex: 0 0 66px;
   color: rgb(var(--obrt-neutral-light-rgb, 203, 213, 225));
-  font-size: 11px;
+  font-size: var(--obrt-type-secondary);
   font-weight: 700;
   letter-spacing: .04em;
   text-transform: uppercase;
 }
 
 .setting-row--range input { min-width: 0; flex: 1; }
-.setting-row--range output { width: 38px; color: rgb(var(--obrt-neutral-pale-rgb, 226, 232, 240)); font-size: 12px; text-align: right; }
+.setting-row--range output { width: 38px; color: rgb(var(--obrt-neutral-pale-rgb, 226, 232, 240)); font-size: var(--obrt-type-body); text-align: right; }
 
 .setting-row--color .color-copy {
   flex: 1;
   color: rgb(var(--obrt-neutral-pale-rgb, 226, 232, 240));
-  font-size: 12px;
+  font-size: var(--obrt-type-body);
 }
 
 .setting-row--color input {

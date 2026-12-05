@@ -2,9 +2,10 @@
 // follows the campaign's theme, live. The VTT build alone adds this module to every page (vite.config.js); before the
 // host answers, and with a host older than contract 1.9, the page keeps theme.css's values, the shell's own.
 import { findHost, hostContractError } from "./hostContractCore.js";
-import { THEME_VARIABLES, fontFaceRules, themeVariables } from "./themeTokensCore.js";
+import { THEME_VARIABLES, fontFaceRules, roleRules, themeVariables } from "./themeTokensCore.js";
 
-const FONT_STYLE_ID = "take-initiative-vtt-title-font";
+// The campaign's font files and the text roles' rules (TE-14).
+const FONT_STYLE_ID = "take-initiative-vtt-theme-texts";
 
 function applyTheme(theme) {
   const vars = themeVariables(theme);
@@ -14,7 +15,7 @@ function applyTheme(theme) {
     if (name in vars) root.style.setProperty(name, vars[name]);
     else root.style.removeProperty(name);
   }
-  const rules = fontFaceRules(theme);
+  const rules = [fontFaceRules(theme), roleRules(theme)].filter(Boolean).join("\n");
   let style = document.getElementById(FONT_STYLE_ID);
   if (!rules) {
     style?.remove();

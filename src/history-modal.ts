@@ -777,12 +777,12 @@ function makeUndoPanel(undoState: any, onDone: (message: string) => Promise<void
     const unavailable = document.createElement("div");
     unavailable.className = "undo-status-warning";
     unavailable.textContent = "Impossibile verificare con precisione le azioni annullabili. Attendi il completamento degli aggiornamenti della scena.";
-    Object.assign(unavailable.style, { padding: "10px", fontSize: "11px", lineHeight: "1.4" });
+    Object.assign(unavailable.style, { padding: "10px", fontSize: "var(--obrt-type-secondary, 11px)", lineHeight: "1.4" });
     list.appendChild(unavailable);
   } else if (!newest.length) {
     const empty = document.createElement("div");
     empty.textContent = "Nessuna operazione reversibile.";
-    Object.assign(empty.style, { padding: "18px", textAlign: "center", color: "var(--obrt-muted)", fontSize: "11px" });
+    Object.assign(empty.style, { padding: "18px", textAlign: "center", color: "var(--obrt-muted)", fontSize: "var(--obrt-type-secondary, 11px)" });
     list.appendChild(empty);
   } else {
     if (undoRows.nonUndoable.length) {
@@ -799,7 +799,7 @@ function makeUndoPanel(undoState: any, onDone: (message: string) => Promise<void
         borderRadius: "7px",
         background: "rgba(var(--obrt-surface-rgb, 15, 23, 42), .5)",
         color: "var(--obrt-muted)",
-        fontSize: "10px",
+        fontSize: "var(--obrt-type-caption, 10px)",
         lineHeight: "1.35",
       });
       const summaryText = document.createElement("span");
@@ -882,7 +882,7 @@ function makeUndoPanel(undoState: any, onDone: (message: string) => Promise<void
       }`;
       state.textContent = undoReadinessLabel(readiness);
       Object.assign(state.style, {
-        fontSize: "10px",
+        fontSize: "var(--obrt-type-caption, 10px)",
         color: readiness?.undoable === true
           ? "#86efac"
           : readiness?.status === HISTORY_UNDO_READINESS_STATUS.CONFLICT
@@ -1303,7 +1303,7 @@ async function render(
   }
   exportTarget.disabled = !exportCandidates.length || combatLogStorageAction;
   const exportTargetField = document.createElement("label");
-  Object.assign(exportTargetField.style, { display: "grid", gap: "2px", fontSize: "10px", color: "var(--obrt-muted)" });
+  Object.assign(exportTargetField.style, { display: "grid", gap: "2px", fontSize: "var(--obrt-type-caption, 10px)", color: "var(--obrt-muted)" });
   exportTargetField.append(document.createTextNode("Da esportare"), exportTarget);
   const exportSession = () => exportCandidates.find((candidate: any) => candidate.id === combatLogExportSessionId) || session;
   // The current registro is exported once it has events; an archived one whenever it is chosen.

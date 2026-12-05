@@ -36,7 +36,7 @@ function __chip(label, compact=true) {
   const s = document.createElement("span");
   s.textContent = String(label);
   Object.assign(s.style, {
-    fontSize: compact ? "10px" : "11px",
+    fontSize: compact ? "var(--obrt-type-caption, 10px)" : "var(--obrt-type-secondary, 11px)",
     fontWeight: "700",
     padding: compact ? "1px 5px" : "2px 6px",
     borderRadius: "999px",

@@ -28,7 +28,7 @@ export function makeReferenceButton(title, onClick) {
     background: "rgba(var(--obrt-accent-rgb), .18)",
     border: "1px solid rgba(var(--obrt-accent-light-rgb), .36)",
     color: "#fff",
-    fontSize: "16px",
+    fontSize: "var(--obrt-fixed-md, 16px)",
     lineHeight: "1",
     cursor: "pointer",
   });

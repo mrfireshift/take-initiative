@@ -49,7 +49,7 @@ export function buildToolbarSection(
   Object.assign(heading.style, {
     display: "none",
     color: "rgba(255,255,255,.58)",
-    fontSize: "10px",
+    fontSize: "var(--obrt-type-caption, 10px)",
     fontWeight: "700",
     letterSpacing: ".08em",
     textTransform: "uppercase",
@@ -72,7 +72,8 @@ export function decorateToolbarControl(
     maxWidth: "100%",
     overflow: "hidden",
     color: "rgba(255,255,255,.88)",
-    fontSize: "10px",
+    // TE-14: the captions under the tools fill a fixed slot, so they stay on the smallest step and do not follow the roles.
+    fontSize: "var(--obrt-type-micro, 10px)",
     fontWeight: "600",
     lineHeight: "1.1",
     textOverflow: "ellipsis",
@@ -287,7 +288,7 @@ export function applyToolbarLayoutPresentation(
     const caption = control.querySelector("[data-toolbar-caption='1']");
     if (caption) {
       caption.style.display = "block";
-      caption.style.fontSize = classic ? "10px" : "var(--obrt-type-micro, 10px)";
+      caption.style.fontSize = "var(--obrt-type-micro, 10px)";
       caption.style.fontWeight = "500";
       caption.style.lineHeight = "1";
       // Lot L7 of the tracker UI study: in Figtree "Incantesimi" misses the compact square by a pixel at -.02em. PU-3

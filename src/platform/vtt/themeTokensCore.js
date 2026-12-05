@@ -1,4 +1,4 @@
-// UT-5 of the VTT's docs/STUDIO_POPUP.md (TE-4 of its docs/STUDIO_TEMA.md): the campaign's theme, as the host hands it
+// UT-5 of the VTT's docs/STUDIO_POPUP.md (TE-4 and TE-14 of its docs/STUDIO_TEMA.md): the campaign's theme, as the host hands it
 // (contract 1.9, `theme()` and `onThemeChange`), becomes Take Initiative's variables. The host's colours are already
 // readable (its contrast rules); the tones it does not send are derived here, by fixed rules, so the defaults give the
 // values of theme.css exactly. Pure: tested in test/vttThemeTokens.test.js.
@@ -74,6 +74,11 @@ export function themeVariables(theme) {
   };
   const family = cssFamily(theme.titleFont);
   vars["--obrt-font-title"] = family ? `${family}, var(--obrt-font-ui)` : "var(--obrt-font-ui)";
+  // TE-14 (contract 1.15): the text's family before the interface's own; the titles without a family of their own
+  // follow it through --obrt-font-title. With a 1.14 host the field is missing and Take Initiative keeps Figtree.
+  const textFamily = cssFamily(theme.textFont);
+  if (textFamily) vars["--obrt-font-ui"] = `${textFamily}, ${UI_FONT_STACK}`;
+  Object.assign(vars, roleVariables(theme.textRoles));
   const texture = theme.texture;
   const url = texture ? cssUrl(texture.url) : null;
   if (url) {
@@ -94,7 +99,87 @@ export const THEME_VARIABLES = Object.freeze([
   "--obrt-ground-rgb", "--obrt-surface-rgb", "--obrt-raised-rgb", "--obrt-raised-strong-rgb", "--obrt-raised-max-rgb",
   "--obrt-neutral-rgb", "--obrt-neutral-light-rgb", "--obrt-neutral-pale-rgb",
   "--obrt-font-title", "--obrt-panel-texture", "--obrt-panel-texture-size", "--obrt-panel-texture-repeat",
+  "--obrt-font-ui", "--obrt-title-weight", "--obrt-weight-regular",
+  "--obrt-type-display", "--obrt-type-panel-title", "--obrt-type-card-title", "--obrt-type-body", "--obrt-type-secondary",
+  "--obrt-type-caption", "--obrt-type-tracker-name", "--obrt-type-tracker-meta",
 ]);
+
+// ui-typography.css's interface stack, behind the campaign's text family.
+const UI_FONT_STACK = '"Figtree", "Helvetica Neue", Helvetica, Arial, sans-serif';
+
+// TE-14 (TE-D11 (b) of the VTT's docs/STUDIO_TEMA.md): the six roles of the shell and of Take Initiative. Each role's
+// size is PU-3's step (and the tracker's names and details, equal to them with nothing chosen); its other fields go to
+// the texts of that role (ROLE_SELECTORS, roleRules). The smallest step (--obrt-type-micro) follows no role: it is for
+// the texts in fixed slots, the tools' captions and the badges, which a bigger size would cut.
+export const TEXT_ROLES = Object.freeze(["display", "title", "heading", "body", "label", "caption"]);
+const ROLE_SIZE_VARIABLES = Object.freeze({
+  display: ["--obrt-type-display"],
+  title: ["--obrt-type-panel-title"],
+  heading: ["--obrt-type-card-title"],
+  body: ["--obrt-type-body"],
+  label: ["--obrt-type-secondary", "--obrt-type-tracker-name"],
+  caption: ["--obrt-type-caption", "--obrt-type-tracker-meta"],
+});
+// The weights that stand for a role in every page: the panels' titles, the running text.
+const ROLE_WEIGHT_VARIABLES = Object.freeze({ title: "--obrt-title-weight", body: "--obrt-weight-regular" });
+// Which texts are of which role. The titles are theme.css's titles; the classes are ui-typography.css's.
+export const ROLE_SELECTORS = Object.freeze({
+  display: ".obrt-text-display",
+  title: "h1, .title, .obrt-modal-title, .obrt-text-panel-title, .history-title, .effects-title",
+  heading: "h2, .obrt-text-card-title",
+  body: "body, .obrt-text-body",
+  label: ".obrt-text-secondary",
+  caption: ".obrt-text-caption, .obrt-text-micro",
+});
+
+const finiteIn = (value, min, max) => (typeof value === "number" && Number.isFinite(value) && value >= min && value <= max ? value : null);
+
+// The host's textRoles (only the roles and fields changed) → each role's fields, checked; {} with nothing usable.
+export function textRoleChoices(roles) {
+  const choices = {};
+  if (!roles || typeof roles !== "object") return choices;
+  for (const role of TEXT_ROLES) {
+    const raw = roles[role];
+    if (!raw || typeof raw !== "object") continue;
+    const choice = {};
+    if (raw.family === "title" || raw.family === "text") choice.family = raw.family;
+    const size = finiteIn(raw.size, 8, 48);
+    if (size !== null) choice.size = Math.round(size * 2) / 2;
+    const weight = finiteIn(raw.weight, 100, 900);
+    if (weight !== null) choice.weight = Math.round(weight);
+    if (["normal", "small-caps", "upper"].includes(raw.letterCase)) choice.letterCase = raw.letterCase;
+    const tracking = finiteIn(raw.tracking, -0.5, 0.5);
+    if (tracking !== null) choice.tracking = Math.round(tracking * 1000) / 1000;
+    if (Object.keys(choice).length) choices[role] = choice;
+  }
+  return choices;
+}
+
+// The roles' sizes and the weights that stand for them, as variables.
+function roleVariables(roles) {
+  const vars = {};
+  for (const [role, choice] of Object.entries(textRoleChoices(roles))) {
+    if (choice.size !== undefined) for (const name of ROLE_SIZE_VARIABLES[role]) vars[name] = `${choice.size}px`;
+    if (choice.weight !== undefined && ROLE_WEIGHT_VARIABLES[role]) vars[ROLE_WEIGHT_VARIABLES[role]] = String(choice.weight);
+  }
+  return vars;
+}
+
+// The roles' family, weight, case and spacing on their texts, as CSS rules: only the fields changed, so a role or a
+// field not chosen keeps each page's own. "" with nothing changed.
+export function roleRules(theme) {
+  return Object.entries(textRoleChoices(theme?.textRoles)).map(([role, choice]) => {
+    const declarations = [];
+    if (choice.family) declarations.push(`font-family: ${choice.family === "title" ? "var(--obrt-font-title)" : "var(--obrt-font-ui)"}`);
+    if (choice.weight !== undefined) declarations.push(`font-weight: ${choice.weight}`);
+    if (choice.letterCase) {
+      declarations.push(`text-transform: ${choice.letterCase === "upper" ? "uppercase" : "none"}`);
+      declarations.push(`font-variant-caps: ${choice.letterCase === "small-caps" ? "all-small-caps" : "normal"}`);
+    }
+    if (choice.tracking !== undefined) declarations.push(`letter-spacing: ${choice.tracking}em`);
+    return declarations.length ? `html:root :is(${ROLE_SELECTORS[role]}) { ${declarations.join("; ")}; }` : "";
+  }).filter(Boolean).join("\n");
+}
 
 // A family's name as a CSS string, or null.
 function cssFamily(name) {
@@ -111,11 +196,16 @@ function cssUrl(value) {
   return `url("${url.replace(/["\\]/g, (c) => encodeURIComponent(c))}")`;
 }
 
-// The titles' font files as @font-face rules, "" when there are none.
+// The titles' and the text's font files as @font-face rules, "" when there are none.
 export function fontFaceRules(theme) {
-  const family = cssFamily(theme?.titleFont);
-  if (!family || !Array.isArray(theme?.fontFaces)) return "";
-  return theme.fontFaces.map((face) => {
+  return [familyFaceRules(theme?.titleFont, theme?.fontFaces), familyFaceRules(theme?.textFont, theme?.textFontFaces)]
+    .filter(Boolean).join("\n");
+}
+
+function familyFaceRules(name, faces) {
+  const family = cssFamily(name);
+  if (!family || !Array.isArray(faces)) return "";
+  return faces.map((face) => {
     const url = cssUrl(face?.url);
     const weight = Number(face?.weight);
     if (!url || !Number.isFinite(weight)) return "";

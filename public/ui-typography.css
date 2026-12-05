@@ -50,6 +50,11 @@
   /* Tracker cards (compact and classic) at 100% scale. */
   --obrt-type-tracker-name: 11px;
   --obrt-type-tracker-meta: 10px;
+  /* TE-14 of the VTT's docs/STUDIO_TEMA.md: sizes in a box of fixed size (icon buttons, badges, steppers, a portrait's
+     initials, the tracker's names and round), on the scale's steps but outside the text roles: in the VTT they keep
+     their size whatever the GM chooses for the texts. */
+  --obrt-fixed-sm: 14px;
+  --obrt-fixed-md: 16px;
 
   /* Font Weights */
   --obrt-weight-regular: 400;

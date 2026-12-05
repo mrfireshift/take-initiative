@@ -45,7 +45,7 @@ export function buildTieReorderHandle({ compact = false, documentRef = globalThi
     alignItems: "center",
     justifyContent: "center",
     color: "rgba(255,255,255,.85)",
-    fontSize: "12px",
+    fontSize: "var(--obrt-type-body, 12px)",
     lineHeight: "1",
     cursor: "grab",
     zIndex: "9",

@@ -155,7 +155,7 @@ test("il modal mantiene il click solo sui controlli e il layer zona sopra l'iniz
   assert.match(turnNoticeHtml, /#notice-stack \{[\s\S]{0,260}pointer-events: none;/);
   assert.match(turnNoticeHtml, /#app \{[\s\S]{0,180}z-index: 1;/);
   assert.match(turnNoticeHtml, /#zone-app \{[\s\S]{0,220}z-index: 3;/);
-  assert.match(turnNoticeHtml, /\.zone-resolution button,[\s\S]{0,280}pointer-events: auto;/);
+  assert.match(turnNoticeHtml, /\.zone-resolution button,[\s\S]{0,300}pointer-events: auto;/);
 });
 
 test("le micropill del notice non ereditano il layout del testo istruttivo", () => {

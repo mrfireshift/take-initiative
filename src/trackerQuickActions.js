@@ -126,7 +126,7 @@ export function buildTrackerConsoleLauncher({
     boxSizing: "border-box", minWidth: `${LAUNCHER_SIZE}px`, width: `${LAUNCHER_SIZE}px`, height: `${LAUNCHER_SIZE}px`, padding: "0",
     display: "flex", alignItems: "center", justifyContent: "center", border: "0", borderRadius: "50%",
     background: "linear-gradient(180deg,rgba(var(--obrt-raised-strong-rgb, 51, 65, 85), .98),rgba(var(--obrt-surface-rgb, 15, 23, 42), .98))", color: look.color,
-    fontSize: "10px", fontWeight: "700", lineHeight: "1", cursor: "pointer",
+    fontSize: "var(--obrt-type-caption, 10px)", fontWeight: "700", lineHeight: "1", cursor: "pointer",
     boxShadow: `0 0 0 ${LAUNCHER_RING}px ${look.border},0 2px 6px rgba(0,0,0,.85)`,
   });
   // The same 24px click area as the other launchers.
@@ -257,7 +257,7 @@ export function buildTrackerQuickActionLauncher({
       ? look.open
       : "linear-gradient(180deg,rgba(var(--obrt-raised-strong-rgb, 51, 65, 85), .98),rgba(var(--obrt-surface-rgb, 15, 23, 42), .98))",
     color: look.color,
-    fontSize: "10px",
+    fontSize: "var(--obrt-type-caption, 10px)",
     fontWeight: "700",
     lineHeight: "1",
     cursor: "pointer",
@@ -329,7 +329,7 @@ export function buildBossActionsLauncher({
     borderRadius: "50%",
     background: "linear-gradient(180deg,rgba(var(--obrt-raised-strong-rgb, 51, 65, 85), .98),rgba(var(--obrt-surface-rgb, 15, 23, 42), .98))",
     color: bound ? "#fecaca" : "rgba(254,202,202,.5)",
-    fontSize: "10px",
+    fontSize: "var(--obrt-type-caption, 10px)",
     lineHeight: "1",
     cursor: "pointer",
     boxShadow: `0 0 0 ${LAUNCHER_RING}px ${bound ? "#f87171" : "rgba(248,113,113,.45)"},0 2px 6px rgba(0,0,0,.85)`,

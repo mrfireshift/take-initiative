@@ -84,7 +84,7 @@ test("costruisce un vero pulsante toggle per il popover", async () => {
   assert.equal(button.style.height, "15px");
   assert.equal(button.style.border, "0");
   assert.match(button.style.boxShadow, /^0 0 0 1px #fde047,/);
-  assert.equal(button.style.fontSize, "10px");
+  assert.equal(button.style.fontSize, "var(--obrt-type-caption, 10px)");
   assert.equal(button.style.borderRadius, "50%");
 
   await button.dispatch("click");

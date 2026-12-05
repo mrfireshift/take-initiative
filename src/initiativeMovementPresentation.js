@@ -29,7 +29,7 @@ export function makeMovementStepper(
   value.textContent = label;
   Object.assign(value.style, {
     overflow: "hidden",
-    fontSize: "11px",
+    fontSize: "var(--obrt-type-secondary, 11px)",
     textAlign: "center",
     textOverflow: "ellipsis",
     whiteSpace: "nowrap",
@@ -49,7 +49,7 @@ export function makeMovementStepper(
       background: "rgba(var(--obrt-ground-rgb, 8, 12, 21), .72)",
       boxShadow: "inset 0 1px 0 rgba(255,255,255,.05)",
       color: "#fff",
-      fontSize: "14px",
+      fontSize: "var(--obrt-fixed-sm, 14px)",
       lineHeight: "1",
       cursor: "pointer",
     });

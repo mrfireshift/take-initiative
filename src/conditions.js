@@ -1574,7 +1574,7 @@ export function buildConditionChips(cond = {}, opts = {}) {
           borderRadius: "999px",
           background: "rgba(255,255,255,.16)",
           border: "1px solid rgba(255,255,255,.28)",
-          fontSize: "10px",
+          fontSize: "var(--obrt-type-caption, 10px)",
           fontWeight: "700",
           lineHeight: "1",
           flex: "0 0 auto",
@@ -1590,7 +1590,7 @@ export function buildConditionChips(cond = {}, opts = {}) {
       ? group.theme.background
       : "rgba(0,0,0,.72)";
     Object.assign(chip.style, {
-      fontSize: compact ? "10px" : "11px",
+      fontSize: compact ? "var(--obrt-type-caption, 10px)" : "var(--obrt-type-secondary, 11px)",
       fontWeight: "500",
       padding: compact ? "2px 6px" : "4px 8px",
       display: "inline-flex",
@@ -1644,7 +1644,7 @@ export function buildConditionChips(cond = {}, opts = {}) {
         background: "rgba(0,0,0,.22)",
         color: "inherit",
         font: "inherit",
-        fontSize: compact ? "10px" : "11px",
+        fontSize: compact ? "var(--obrt-type-caption, 10px)" : "var(--obrt-type-secondary, 11px)",
         fontWeight: "800",
         lineHeight: compact ? "10px" : "12px",
         flex: "0 0 auto",
@@ -1711,7 +1711,7 @@ export function buildSpellEffectChips(cond = {}, opts = {}) {
       color: "#fff",
       border: `2px solid ${border}`,
       boxShadow: "0 1px 0 rgba(0,0,0,.35)",
-      fontSize: compact ? "10px" : "11px",
+      fontSize: compact ? "var(--obrt-type-caption, 10px)" : "var(--obrt-type-secondary, 11px)",
       fontWeight: "600",
       lineHeight: "1",
       whiteSpace: "nowrap",
