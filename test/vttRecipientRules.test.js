@@ -70,6 +70,11 @@ test("a player who does not own a monster never reads its card, its boss state o
     assert.ok(!reduced.keep.includes(secret), secret);
   }
   assert.deepEqual(reduced.byPolicy.initiativeCard, { keepFields: ["characterBuild"], onlyAttitudes: ["pc", "ally"] });
+  // F4-D16 (a): the HP as «Cosa vedono i giocatori» shows them, never a rule left pending.
+  assert.equal(reduced.byPolicy.hp.modes.bar, "proportion100");
+  assert.equal(reduced.byPolicy.hp.modes.hidden, "downOrNot");
+  assert.deepEqual(reduced.byPolicy.tempHp, { policy: "playerView.hp", onlyMode: "exact" });
+  assert.ok(!JSON.stringify(RECIPIENT_RULES).includes("pending"));
   // The owner of a character writes only its height.
   assert.deepEqual(ITEM_KEYS[`${ID}/meta`].write, { gm: "all", owner: ["elevation", "climbing"] });
 });

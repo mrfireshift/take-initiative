@@ -17,7 +17,6 @@
 //
 // A field `policy` names the room option that decides it (`${ID}/options-room`, src/options/optionsDefaults.js), so the
 // server leaves a player what the GM's «Cosa vedono i giocatori» already shows in the browser, no more.
-// `pending` marks a rule that waits for a decision of the user (named there).
 //
 // Channels: `send` is who may send on it (a player's message on a "gm" channel is dropped), `deliver` who receives it.
 // Channels Take Initiative sends only LOCAL (inside one window) never reach the server and are not listed.
@@ -26,6 +25,17 @@ import { ID } from "../../constants.js";
 export const RECIPIENT_RULES_VERSION = 1;
 
 const META = `${ID}/meta`;
+
+// F4-D16 (a): what each mode of «Cosa vedono i giocatori» leaves of a creature's HP; the widest mode of its attitude
+// among the surfaces wins (exact > bar > status > hidden).
+const HP_MODES = Object.freeze({
+  surfaces: Object.freeze(["trackerClassic", "trackerCompact", "map"]),
+  order: Object.freeze(["exact", "bar", "status", "hidden"]),
+  exact: "true",
+  bar: "proportion100",
+  status: "proportion100",
+  hidden: "downOrNot",
+});
 
 // What a player who does not own a token reads of its `${ID}/meta`.
 const TOKEN_META_REDUCED = Object.freeze({
@@ -37,10 +47,12 @@ const TOKEN_META_REDUCED = Object.freeze({
   // Kept, cut down by a room option, as optionsProjection.js does in the browser.
   byPolicy: Object.freeze({
     // The dead or KO mark and the «bar» and «status» modes are computed from these in the player's tracker
-    // (src/trackerVitalStateCore.js, src/options/optionsProjection.js): F4-D16 decides what the server leaves.
-    hp: Object.freeze({ policy: "playerView.hp", pending: "F4-D16" }),
-    hpMax: Object.freeze({ policy: "playerView.hp", pending: "F4-D16" }),
-    tempHp: Object.freeze({ policy: "playerView.hp", pending: "F4-D16" }),
+    // (src/trackerVitalStateCore.js, src/options/optionsProjection.js). F4-D16 (a): by the creature's attitude, the
+    // widest mode among trackerClassic, trackerCompact and map: «exact» the true HP; «bar» or «status» the HP as a
+    // proportion of 100 (hpMax 100); «hidden» only down or not (hp 0 or 1 of 1). The temporary HP only with «exact».
+    hp: Object.freeze({ policy: "playerView.hp", modes: HP_MODES }),
+    hpMax: Object.freeze({ policy: "playerView.hp", modes: HP_MODES }),
+    tempHp: Object.freeze({ policy: "playerView.hp", onlyMode: "exact" }),
     // The instances marked `mechanics.gmOnly` never; the rest by the effects' policy.
     conditions: Object.freeze({ policy: "playerView.effects.conditions", dropGmOnly: true }),
     [`${ID}/spells`]: Object.freeze({ policy: "playerView.effects.spells" }),
