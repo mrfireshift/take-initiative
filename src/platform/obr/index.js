@@ -89,3 +89,13 @@ export function keepWindowBesideItem() {
 export function offerItemPeek() {
   return false;
 }
+
+// ME-3 of the VTT: floors, links and transfers are the VTT's. On Owlbear there is no host to offer a service to, and
+// no transfer to hear.
+export function provide() {
+  return false;
+}
+
+export function onTransfer() {
+  return () => {};
+}

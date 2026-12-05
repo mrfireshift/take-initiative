@@ -62,6 +62,7 @@ import { mountHistoryOwner } from "./historyOwner.js";
 import { undoHistoryThrough } from "./history.js";
 import { mountVttUndoOffer } from "./historyVttUndo.js";
 import { mountVttCopyRule } from "./vttCopyRule.js";
+import { mountFloorTransfer } from "./floorTransfer.js";
 import { mountElevationArrows } from "./elevationArrows.js";
 import { mountStatblockInspect } from "./statblockInspect.js";
 import { readLegacyHPMemoryForItem } from "./hpMemory.js";
@@ -777,6 +778,10 @@ OBR.onReady(async () => {
     // UI-16 of the VTT: what the GM may copy there (on Owlbear nothing mounts).
     void mountVttCopyRule().catch((error) => {
       console.warn("[copia] regola del VTT:", error?.message || error);
+    });
+    // ME-3 of the VTT: the answer to a token taking a link between floors (on Owlbear nothing mounts).
+    void mountFloorTransfer().catch((error) => {
+      console.warn("[piani] passaggio del VTT:", error?.message || error);
     });
     // FQ-2 of the VTT: the arrows of the elevation on a flying token (on Owlbear nothing mounts).
     void mountElevationArrows().catch((error) => {

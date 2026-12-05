@@ -191,3 +191,31 @@ export function offerItemPeek(offer) {
     return false;
   }
 }
+
+// ME-3 of the VTT (docs/PIANO_MULTIPIANO_EVOLUTIVO.md, contract 1.18): a token takes a link from one floor to another.
+// provide(name, handler): a service of Take Initiative by name, or null to take it back; today "transfer", the validator
+// the GM's window asks before a transfer ({ rid, items, link: { id, kind, length, modes }, from, to, by, override } →
+// { accept: true, patch, charge } | { accept: false, reason }). true when the host took it; false outside the host or
+// with a host older than 1.18. onTransfer(listener): called in the GM's window after a transfer was written ({ rid,
+// items, from, to, reason, linkId, length, charge, override, by, at }); returns the unsubscribe.
+export function provide(name, handler) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.provide !== "function") return false;
+  try {
+    host.provide(String(name || ""), typeof handler === "function" ? handler : null);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function onTransfer(listener) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.onTransfer !== "function") return () => {};
+  try {
+    const stop = host.onTransfer(listener);
+    return typeof stop === "function" ? stop : () => {};
+  } catch {
+    return () => {};
+  }
+}

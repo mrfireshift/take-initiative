@@ -17,6 +17,9 @@ export const CAPABILITY_NAMES = Object.freeze([
   "privacyFilters",
   // Walls, lights and vision computed by the host.
   "dynamicVision",
+  // Floors in a scene, links between them and the transfer of a token from one to another (ME-3 of the VTT, contract
+  // 1.18).
+  "sceneFloors",
 ]);
 
 // Every known capability as a boolean: true only when the host says exactly true. Unknown names are ignored, so an
