@@ -1,5 +1,5 @@
 // What the VTT's server leaves a player of Take Initiative's shared data (F4-11 of the VTT's docs/PIANO_FASE_4B.md,
-// decision F4-D18 (a), contract 1.16): the rules of recipientRules.js applied with Take Initiative's own options
+// decision F4-D18 (a), contract 1.16; `seen` in the context since 1.17): the rules of recipientRules.js applied with Take Initiative's own options
 // («Cosa vedono i giocatori», the room's options with the scene's overrides, src/options/), so that the logic stays
 // here and the VTT only calls it. `npm run build:vtt` bundles this module alone into dist-vtt/recipient-filters.js; the
 // server imports it at start. Pure, without the SDK or a window: it runs in Node.
@@ -103,6 +103,17 @@ function readKey(rule, value, { owner }, context) {
     if (owner) return value;
     const { reduce } = read;
     if (reduce.keep) return isObject(value) ? reduceTokenMeta(value, reduce, context) : value;
+    // Fields keyed by item id keep only the items the player sees (all of them with a VTT older than 1.17, which gives
+    // no `seen`); fields the players never need go.
+    if ((reduce.onlySeenKeys || reduce.drop) && isObject(value)) {
+      const out = { ...value };
+      for (const field of reduce.drop ?? []) delete out[field];
+      const seen = typeof context?.seen === "function" ? context.seen : null;
+      for (const field of reduce.onlySeenKeys ?? []) {
+        if (seen && isObject(out[field])) out[field] = Object.fromEntries(Object.entries(out[field]).filter(([id]) => seen(id)));
+      }
+      return out;
+    }
     if (reduce.listField && isObject(value) && Array.isArray(value[reduce.listField])) {
       const where = Object.entries(reduce.onlyWhere ?? {});
       return { ...value, [reduce.listField]: value[reduce.listField].filter((entry) => isObject(entry) && where.every(([field, wanted]) => entry[field] === wanted)) };
@@ -132,8 +143,8 @@ export function roomMetadata(metadata, { room, scene } = {}) {
   return filterKeys(metadata, RECIPIENT_RULES.room, { owner: false }, { room, scene }, true);
 }
 
-export function sceneMetadata(metadata, { room, scene } = {}) {
-  return filterKeys(metadata, RECIPIENT_RULES.scene, { owner: false }, { room, scene }, true);
+export function sceneMetadata(metadata, { room, scene, seen } = {}) {
+  return filterKeys(metadata, RECIPIENT_RULES.scene, { owner: false }, { room, scene, seen }, true);
 }
 
 // Another player's entry (the own one reaches its player whole).

@@ -101,3 +101,17 @@ test("writes, the options that change everything, the channels", () => {
   assert.deepEqual(channelRule(`${ID}/effects-mutation-command`), { send: "gm", deliver: "gm" });
   assert.equal(channelRule("altro"), null);
 });
+
+test("the tracker's state (the VTT's F4-15): a hidden creature's extra initiatives never, the groups rolled never; the order whole", () => {
+  const state = {
+    order: ["hidden", "goblin", "aria"], current: 1, round: 2,
+    paragonInits: { hidden: [20], goblin: [15, 5] }, seededGroups: { "enemy::Drago": { initiative: true } },
+  };
+  const seen = (id) => id !== "hidden";
+  assert.deepEqual(sceneMetadata({ [`${ID}/state`]: state }, { seen }), {
+    [`${ID}/state`]: { order: ["hidden", "goblin", "aria"], current: 1, round: 2, paragonInits: { goblin: [15, 5] } },
+  });
+  // A VTT older than contract 1.17 gives no `seen`: the extra initiatives stay, the groups still go.
+  assert.deepEqual(sceneMetadata({ [`${ID}/state`]: state }, {})[`${ID}/state`].paragonInits, state.paragonInits);
+  assert.equal(sceneMetadata({ [`${ID}/state`]: state }, {})[`${ID}/state`].seededGroups, undefined);
+});

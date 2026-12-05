@@ -81,7 +81,10 @@ Lo stesso significato ha la stessa icona, in tutte e due le versioni e nel gusci
 | Ingrandisci, riduci la vista | `zoom-in`, `zoom-out` |
 | Mostra tutta la scena | `scan` |
 | Mostra al tavolo | `screen-share` |
+| La vista del GM per i giocatori (Porta qui i giocatori, Tienili con me, Torna al GM) | `users` |
 | Acceso, spento su questo schermo | `monitor`, `monitor-off` |
+| La finestra del tavolo, aperta e chiusa; una campagna al tavolo | `monitor`, `monitor-off` |
+| Una campagna online | `globe` |
 | Sposta (lo strumento); solo spostamento | `move` |
 | Rotazione e dimensione libere | `rotate-cw` |
 | Porta davanti, porta dietro | `arrow-up-to-line`, `arrow-down-to-line` |

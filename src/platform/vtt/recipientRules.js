@@ -106,7 +106,12 @@ export const ITEM_KEYS = Object.freeze({
 export const SCENE_KEYS = Object.freeze({
   // The order holds the ids of hidden creatures too: opaque ids, and the player's tracker keeps the last visible card
   // lit on a hidden creature's turn with them. Known limit: a player can count the hidden creatures in the order.
-  [`${ID}/state`]: Object.freeze({ read: "all", write: "gm" }),
+  // A hidden creature's extra initiatives (a paragon's) never reach the player, nor the groups already rolled, whose
+  // names may name a hidden creature (the VTT's F4-15, contract 1.17's `seen`).
+  [`${ID}/state`]: Object.freeze({
+    read: Object.freeze({ reduce: Object.freeze({ onlySeenKeys: Object.freeze(["paragonInits"]), drop: Object.freeze(["seededGroups"]) }) }),
+    write: "gm",
+  }),
   // Only the clocks the GM shows (`visible: true`); «Solo GM» clocks never.
   [`${ID}/clocks`]: Object.freeze({ read: Object.freeze({ reduce: Object.freeze({ listField: "clocks", onlyWhere: Object.freeze({ visible: true }) }) }), write: "gm" }),
   [`${ID}/options-scene`]: Object.freeze({ read: "all", write: "gm" }),
