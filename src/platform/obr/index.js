@@ -99,3 +99,8 @@ export function provide() {
 export function onTransfer() {
   return () => {};
 }
+
+// The Owlbear host never requests a relink of a stored VTT image.
+export function mountImageRelink() {
+  return () => {};
+}

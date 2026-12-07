@@ -2279,3 +2279,7 @@ Fonte: [SMOKE-CHECKLIST-MANUALE.md](audits/SMOKE-CHECKLIST-MANUALE.md), sezioni 
 - [ ] **18.5 (PERS)** Partita lunga: 10 round con molte operazioni, poi
   ricarica. Atteso: la History resta consultabile; nessun errore
   `metadata too large` in console.
+
+### Esito tecnico del VTT · LA-RL-2
+
+Il 07/12, Chrome headless in una stanza temporanea del VTT ha caricato la build del plugin e verificato la migrazione originale–WebP di un token in una scena inattiva. Dopo la conferma, il token conservava i PF correnti, la memoria dei PF e la fazione; l'immagine da ripristinare dopo una trasformazione puntava alla copia con larghezza, altezza, DPI e offset conservati. La versione per Owlbear non riceve la richiesta di sostituzione del VTT. [Piano della libreria](../../take-initiative-vtt/docs/PIANO_LIBRERIA_ASSET.md)

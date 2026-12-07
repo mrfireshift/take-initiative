@@ -6,6 +6,7 @@
 import { ID } from "./constants.js";
 import {
   actorArchiveKey,
+  actorArchiveSectionNames,
   emptyActorArchiveRecord,
   normalizeActorArchiveRecord,
   pendingActorArchiveSections,
@@ -175,6 +176,34 @@ export function createActorArchiveStore({ indexedDB = globalThis.indexedDB } = {
     return { record, changed };
   }
 
+  // A portrait can be a key on several records. Check the entire room and write its changed cards within the same
+  // transaction, so two plugin pages cannot claim the same portrait between the read and the writes.
+  async function updateRoomCards(roomId, updater) {
+    const room = String(roomId ?? "").trim();
+    if (!room) throw new Error("actor-archive-invalid-room");
+    const tx = await transaction("readwrite");
+    const done = transactionDone(tx);
+    const store = tx.objectStore(RECORDS);
+    let failure;
+    const request = store.index(ROOM_INDEX).getAll(room);
+    request.onsuccess = () => {
+      try {
+        const records = request.result.map(normalizeActorArchiveRecord).filter(Boolean);
+        for (const record of updater(records)) {
+          const next = normalizeActorArchiveRecord(record);
+          if (!next || next.roomId !== room || !actorArchiveSectionNames(next.kind).includes("card")) {
+            throw new Error("actor-archive-invalid-record");
+          }
+          store.put(next);
+        }
+      } catch (error) {
+        failure = error;
+        tx.abort();
+      }
+    };
+    try { await done; } catch (error) { throw failure ?? error; }
+  }
+
   function remove(roomId, kind, id) {
     return update(roomId, kind, id, () => null);
   }
@@ -204,7 +233,7 @@ export function createActorArchiveStore({ indexedDB = globalThis.indexedDB } = {
     await done;
   }
 
-  return Object.freeze({ get, list, update, writeSection, remove, listPending, getCursor, setCursor });
+  return Object.freeze({ get, list, update, updateRoomCards, writeSection, remove, listPending, getCursor, setCursor });
 }
 
 // Lot A3: a page that wrote to the archive tells the GM's background, which sends the outbox to the server. A native

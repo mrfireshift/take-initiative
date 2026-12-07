@@ -62,6 +62,7 @@ import { mountHistoryOwner } from "./historyOwner.js";
 import { undoHistoryThrough } from "./history.js";
 import { mountVttUndoOffer } from "./historyVttUndo.js";
 import { mountVttCopyRule } from "./vttCopyRule.js";
+import { mountImageRelink } from "#platform";
 import { mountFloorTransfer } from "./floorTransfer.js";
 import { mountElevationArrows } from "./elevationArrows.js";
 import { mountStatblockInspect } from "./statblockInspect.js";
@@ -747,7 +748,8 @@ OBR.onReady(async () => {
         },
         subscribeSceneReady: (listener) => subscribeSceneEpoch(({ phase }) => { if (phase === "ready") listener(); }),
       });
-      window.addEventListener("pagehide", () => actorArchiveSync.stop(), { once: true });
+      const unmountImageRelink = mountImageRelink({ obr: OBR, sync: actorArchiveSync.syncNow });
+      window.addEventListener("pagehide", () => { unmountImageRelink(); actorArchiveSync.stop(); }, { once: true });
       // La libreria dei contenuti (docs/STUDIO_LIBRERIA_CONTENUTI.md, lot L5): with the library on in this browser and the
       // archive's server configured, the monsters' stat blocks follow the GM on every computer. Scene and tokens untouched.
       const contentLibrarySync = mountContentLibrarySync({ obr: OBR });

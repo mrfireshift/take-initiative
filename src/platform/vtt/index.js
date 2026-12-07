@@ -219,3 +219,5 @@ export function onTransfer(listener) {
     return () => {};
   }
 }
+
+export { mountImageRelink } from "./imageRelink.js";
