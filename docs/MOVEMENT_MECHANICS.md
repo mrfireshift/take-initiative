@@ -243,9 +243,11 @@ il sostegno. Il VTT lo vede, Take Initiative decide (`provide("fall")`,
   vengono dall'altezza assoluta (base del piano più quota) fino al primo piano
   che sostiene: 1d6 ogni 3 m interi, al massimo 20d6, come le cadute delle zone;
 - con «Cade» il VTT scrive in un solo gruppo il token sul piano che lo sostiene
-  e la quota riportata a 0: Ctrl+Z del VTT annulla la caduta intera;
+  e la quota riportata a 0, in un solo passo dell'Annulla del VTT («Caduta»);
 - a caduta avvenuta (`onTransfer` con `reason: "fall"`) il token riceve la
-  pillola della caduta: i danni chiesti subito, Prono se li subisce;
+  pillola della caduta: i danni chiesti subito, Prono se li subisce. La
+  pillola è un passo dell'Annulla a sé: il primo Ctrl+Z la toglie, il secondo
+  riporta il token;
 - un token che smette di volare sopra il vuoto propone la caduta allo stesso
   modo (`proposeFall`).
 

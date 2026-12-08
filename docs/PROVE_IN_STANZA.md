@@ -2114,7 +2114,8 @@ Fonte: [SMOKE-CHECKLIST-MANUALE.md](audits/SMOKE-CHECKLIST-MANUALE.md), sezioni 
   `PROVE_MULTIPIANO.md` del VTT, sezione 15). Spingi un token sulla botola
   aperta di una balconata a 4,5 m. Atteso: il GM legge «Caduta da 4,5 m · 1d6»;
   con «Cade» il token è al piano sotto a quota 0, con la pillola dei danni e
-  Prono se li subisce; Ctrl+Z del VTT lo riporta sulla balconata. Un token con
+  Prono se li subisce; il primo Ctrl+Z del VTT toglie la pillola, il secondo
+  lo riporta sulla balconata. Un token con
   velocità di volo non cade; uno che smette di volare sopra la botola sì.
 
 #### 9. Boss e Boss Actions
