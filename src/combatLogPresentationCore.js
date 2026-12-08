@@ -1017,6 +1017,11 @@ function eventSummary(event, targets, outcomes) {
     const lines = [...hpLines, ...facetLines];
     return lines.join(" · ") || "Variazione PF registrata";
   }
+  // ME-6 of the VTT: «Scala → Mura 4,5 m», the link and what it cost (floorTransferCore.js).
+  if (event?.kind === "floor-transfer") {
+    const label = stringValue(event?.label) || "Passaggio";
+    return targets.map((target) => `${target.name}: ${label}`).join(" · ") || label;
+  }
   if (category === "movement") {
     const facetTargets = Array.isArray(event?.facets?.movement?.targets) ? event.facets.movement.targets : [];
     const movement = targets.map((target) => {

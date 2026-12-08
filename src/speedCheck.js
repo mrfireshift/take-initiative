@@ -1276,6 +1276,13 @@ async function processSpeedCheckMovement(movement, turn) {
   if (!beforeCell || !afterCell || !rawBefore || !rawAfter) return;
   // A teleport (or its Undo) is not walked: nothing charged or given back, the next step starts where it landed.
   if (movement?.relocation === true && !verticalMovement) {
+    // A transfer between floors of the VTT (ME-6) writes its cost in the same change that moves the token: adopt it
+    // before persisting, so this write does not put back the total it had before.
+    if (state === movementState) {
+      const [item] = await OBR.scene.items.getItems([state.itemId]).catch(() => []);
+      if (!isCurrentSpeedOperation(sceneEpoch, generation)) return;
+      if (item && state === movementState) applyPersistedMovementItem(item);
+    }
     state.lastCell = afterCell;
     notifyMovementState();
     await persistMovementState(state);

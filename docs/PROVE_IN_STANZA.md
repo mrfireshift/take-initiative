@@ -2104,6 +2104,12 @@ Fonte: [SMOKE-CHECKLIST-MANUALE.md](audits/SMOKE-CHECKLIST-MANUALE.md), sezioni 
   costo raddoppiato solo dentro la zona.
 - [ ] **8.6** Layout compatto. Atteso: il pulsante Movimento mostra solo il
   riepilogo.
+- [ ] **8.7 (MAP, solo nel VTT)** Collegamenti tra i piani (ME-6 del VTT,
+  `PROVE_MULTIPIANO.md` del VTT, sezione 13). Il token di turno prende una
+  scala di 6 m camminando. Atteso: il tracker conta 6 m in più, il Combat Log
+  ha «Scala → Mura 6 m», la Cronologia nessuna voce; Ctrl+Z del VTT riporta
+  token e movimento. Con il limite al movimento e meno metri: «Mancano … m»,
+  e «Passa comunque» addebita fino al residuo.
 
 #### 9. Boss e Boss Actions
 

@@ -36,7 +36,8 @@ export function combatEventCategory(kind) {
   if (value === "class-feature" || value.startsWith("class-feature-") || value === "initiative-card" || value === "resource") {
     return EVENT_CATEGORY_BY_KIND.resource;
   }
-  if (value === "move" || value === "movement") return EVENT_CATEGORY_BY_KIND.movement;
+  // ME-6 of the VTT: a link between floors taken in a fight (floorTransferCore.js), a movement of its own.
+  if (value === "move" || value === "movement" || value === "floor-transfer") return EVENT_CATEGORY_BY_KIND.movement;
   if (value === "turn" || value === "round") return EVENT_CATEGORY_BY_KIND.turn;
   if (value === "scene" || value === "initiative" || value.startsWith("scene-") || value.startsWith("initiative-")) {
     return EVENT_CATEGORY_BY_KIND.roster;
@@ -494,6 +495,9 @@ export function combatEventDetail(event) {
       return `${target.name}: ${numberText(before.hp)}/${numberText(before.hpMax)} → ${numberText(after.hp)}/${numberText(after.hpMax)} (${signed})`;
     }).join(" | ");
   }
+  if (event?.kind === "floor-transfer") {
+    return targets.map((target) => `${target.name}: ${event?.label || "Passaggio"}`).join(" | ");
+  }
   if (combatEventCategory(event?.kind) === "movement") {
     return targets.map((target) => {
       const vertical = Number(target?.verticalMeters) || 0;
@@ -539,7 +543,8 @@ export function aggregateCombatLogEvents(events) {
   }
 
   for (const event of normalizedEvents) {
-    if (event?.category !== EVENT_CATEGORY_BY_KIND.movement) {
+    // A link between floors keeps its own line: its cost is not cells walked.
+    if (event?.category !== EVENT_CATEGORY_BY_KIND.movement || event?.kind === "floor-transfer") {
       output.push(event);
       continue;
     }

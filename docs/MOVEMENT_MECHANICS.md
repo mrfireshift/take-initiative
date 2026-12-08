@@ -205,6 +205,32 @@ quando il flag di scalata non è attivo.
 Se il limite al movimento è attivo e la distanza verticale eccede il residuo,
 la quota precedente viene ripristinata.
 
+## Collegamenti tra i piani (solo nel VTT)
+
+Nel VTT un token passa da un piano all'altro con un collegamento (scala, scala a
+pioli, botola, portale, ascensore, passaggio). La finestra del GM chiede a Take
+Initiative prima di eseguire (`provide("transfer")`, `src/floorTransferCore.js`):
+
+- paga solo il token di turno in combattimento, con lo Speed Tracker acceso;
+  un altro token, un portale o un ascensore (senza modalità) e i passaggi fuori
+  dal combattimento non costano;
+- la lunghezza del collegamento costa come un passo della stessa lunghezza
+  nella modalità del token (`movementCostForSegment`): Prono e la scalata senza
+  velocità di scalata aggiungono 1,5 m ogni 1,5 m, il terreno difficile del
+  profilo moltiplica. Chi vola passa dove si cammina o si scala; chi cammina
+  scala una scala a pioli; un collegamento che non ammette la modalità del token
+  viene rifiutato («Qui non si passa in modalità Camminare.»);
+- con il limite al movimento acceso, un residuo che non basta rifiuta con
+  «Mancano 1,5 m.»; senza il limite il costo supera il residuo come una
+  camminata. La deroga del GM («Passa comunque») addebita fino al residuo;
+- il costo è una modifica di `speedCheckMovement` del token, scritta dal VTT
+  nello stesso gruppo del passaggio: il tracker la adotta, e Ctrl+Z del VTT
+  riporta piano, posizione e costo insieme. Nella History di Take Initiative
+  non c'è una voce; il Combat Log ha una riga per passaggio («Scala → Mura
+  4,5 m», con «· deroga» quando serve);
+- lo spostamento nel piano (arrivo al centro di un portale) è annunciato come
+  ricollocazione: non si paga come camminata.
+
 ## Limiti intenzionali
 
 - Il resolver non determina se il token si trovi in aria, acqua o su una
