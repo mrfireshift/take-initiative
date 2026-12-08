@@ -68,6 +68,7 @@ import { pcBreathAreaRuleId, pcMonsterAreaRuleId } from "./pcAttackBreathId.js";
 import "./popoverDrag.js";
 import { perfBootPage } from "./perfProbe.js";
 import { setIconContent } from "./iconGlyph.js";
+import { registerInPageMenu } from "./inPageMenus.js";
 
 perfBootPage(OBR);
 
@@ -340,6 +341,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const pickerSearch=$("pc-attack-picker-search");
   // A menu the console draws (the picker's, a target's): its button opens it, Esc or a click elsewhere closes it, the
   // arrows move through its rows.
+  const menuRegistrations=[];
   function drawnMenu(container,button,menu) {
     let open=false;
     function setOpen(next,{focus=false}={}) {
@@ -362,6 +364,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       rows[Math.max(0,Math.min(rows.length-1,at+(event.key==="ArrowDown"?1:-1)))]?.focus?.();
     });
     documentRef.addEventListener?.("click",event=>{if(open && !event.target?.closest?.(container))setOpen(false);});
+    // MN-3: also a press outside the console's window, another menu opening, Escape before the console's keys.
+    menuRegistrations.push(registerInPageMenu({doc:documentRef,isOpen:()=>open,close:options=>setOpen(false,options),inside:[container]}));
     return {isOpen:()=>open,setOpen};
   }
   // The attacks and cantrips in a menu of its own: the entry in use on its button, the cost of each on the right.
@@ -388,6 +392,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   setMoreOpen(false);
   moreButton?.addEventListener("click",()=>setMoreOpen(!moreOpen()));
   documentRef.addEventListener?.("click",event=>{if(moreOpen() && !event.target?.closest?.("#pc-attack-more-menu, #pc-attack-more"))setMoreOpen(false);});
+  menuRegistrations.push(registerInPageMenu({doc:documentRef,isOpen:moreOpen,close:options=>setMoreOpen(false,options),inside:["#pc-attack-more-menu","#pc-attack-more"]}));
   const attackView=$("pc-attack-attack-view"),launchBox=$("pc-attack-launch"),casterLine=$("pc-attack-caster");
   // A monster's card: its Multiattack over the Attacchi tab, its action's note (what the console does not automate).
   const multiattackLine=$("pc-attack-multiattack"),monsterNote=$("pc-attack-monster-note");
@@ -3312,6 +3317,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function unmountLiveUpdates() {unsubscribers.splice(0).forEach(unsubscribe=>{try{unsubscribe();}catch{}});}
   function destroy() {
     unmountLiveUpdates();
+    for(const off of menuRegistrations.splice(0))off();
     reactionPrompt.destroy();
     try{offPing?.();}catch{}
     try{offAutoOpen?.();}catch{}

@@ -31,6 +31,7 @@ import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRun
 import { selectDiceSoundsEnabled, selectDiceStyle } from "./options/optionsSelectors.js";
 // The header moves the panel, as in the other panels of the plugin (the tracker opens it with openTrackedPopover).
 import "./popoverDrag.js";
+import { registerInPageMenu } from "./inPageMenus.js";
 
 const POPOVER_ID = `${ID}/dice-tray`;
 const DIE_BUTTONS = [4, 6, 8, 10, 12, 20, 100];
@@ -118,6 +119,16 @@ function chooseStyle(key) {
     tools: { ...(current.tools || {}), diceStyle: currentStyle },
   })).catch((error) => console.warn("[dice-tray] stile non salvato:", error?.message || error));
 }
+
+// MN-3: the style menu also closes at a press outside it (in the tray or outside its window) and at Escape.
+registerInPageMenu({
+  isOpen: () => !styleMenu.hidden,
+  close: (options) => {
+    showStyleMenu(false);
+    if (options?.focus) styleButton.focus();
+  },
+  inside: [styleMenu, styleButton],
+});
 
 // The style menu and the history share the tray's space: one at a time.
 function showStyleMenu(show) {

@@ -358,6 +358,7 @@ import { canOpenInitiativeCardSheet } from "./initiativeCardSheetAccessCore.js";
 import { installHPBarSlide } from "./hpBarSlide.js";
 import { smoothScrollBehavior } from "./motionPreference.js";
 import { clampPopoverHeight, trackerPopoverLimits } from "./popoverFitCore.js";
+import { registerInPageMenu } from "./inPageMenus.js";
 
   // Configurazione condizioni per tag card
 export const CONDITIONS = [
@@ -3068,6 +3069,15 @@ document.addEventListener("click", (event) => {
   if (movementModeMenuOpen && !movementSpeedCell?.contains(event.target)) {
     setMovementModeMenuOpen(false);
   }
+});
+// MN-3: also a press outside the tracker's window, another menu opening, Escape before the tracker's keys.
+registerInPageMenu({
+  isOpen: () => movementModeMenuOpen,
+  close: (options) => {
+    setMovementModeMenuOpen(false);
+    if (options?.focus) movementModeTrigger.focus();
+  },
+  inside: () => [movementSpeedCell, movementModeTrigger, movementModeMenu],
 });
 
 let latestMovementSnapshot = null;

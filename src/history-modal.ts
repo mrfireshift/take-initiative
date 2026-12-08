@@ -1,4 +1,5 @@
 import { buildIconGlyph, setIconContent } from "./iconGlyph.js";
+import { registerInPageMenu } from "./inPageMenus.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import {
@@ -444,6 +445,15 @@ function toolbarMenu(label: string, iconPath: string, controls: HTMLElement[]) {
     window.setTimeout(() => {
       if (!wrap.contains(document.activeElement)) setOpen(false);
     }, 0);
+  });
+  // MN-3: also a press outside it that moves no focus (in the log or outside its window), another menu, Escape.
+  registerInPageMenu({
+    isOpen: () => menu.style.display !== "none",
+    close: (options?: { focus?: boolean }) => {
+      setOpen(false);
+      if (options?.focus) trigger.focus();
+    },
+    inside: [wrap],
   });
   wrap.append(trigger, menu);
   return wrap;

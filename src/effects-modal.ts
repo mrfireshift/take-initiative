@@ -8,6 +8,7 @@ import {
   refreshConditionLabels,
 } from "./conditions.js";
 import { compactSpellEffectLabel } from "./effectLabelCore.js";
+import { registerInPageMenu } from "./inPageMenus.js";
 import {
   conditionMutationOperations,
   getEffectsMutationSceneContext,
@@ -401,6 +402,15 @@ async function render(sourceId: string, preservedTargetIds: string[] | null = nu
     if (!actorButton.disabled) setActorMenuOpen(actorMenu.style.display === "none");
   });
   actorPicker.append(actorButton, actorCaret, actorMenu);
+  // MN-3: also a press outside it (in the form or outside its window), another menu, Escape before the form's keys.
+  registerInPageMenu({
+    isOpen: () => actorPicker.isConnected && actorMenu.style.display !== "none",
+    close: (options?: { focus?: boolean }) => {
+      setActorMenuOpen(false);
+      if (options?.focus) actorButton.focus();
+    },
+    inside: [actorPicker],
+  });
   scroll.addEventListener("pointerdown", () => setActorMenuOpen(false));
 
   const actorCell = document.createElement("div");

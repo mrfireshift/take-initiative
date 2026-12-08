@@ -37,6 +37,7 @@ import { hasReactionUsed } from "./reactionTrackerCore.js";
 import { DODGE_SAVE_NOTE, dodgeSaveAdvantage, isDodging, SHIELD_MASTER_SAVE_NOTE, SHIELD_MASTER_SAVE_TITLE, shieldMasterDexSave } from "./attackAdvantagePillsCore.js";
 import { perfBootPage } from "./perfProbe.js";
 import { setIconContent } from "./iconGlyph.js";
+import { registerInPageMenu } from "./inPageMenus.js";
 
 perfBootPage(OBR);
 
@@ -2328,6 +2329,11 @@ export function bootBossActions(documentRef=document, overrides={}) {
     if(moreOpen() && !event.target?.closest?.("#boss-more-menu, #boss-more"))setMoreOpen(false);
     if(draft?.picker && !event.target?.closest?.("#boss-target-dropdown"))closeTargetMenu();
   });
+  // MN-3: also a press outside the console's window, another menu opening, Escape before the console's keys.
+  const menuRegistrations=[
+    registerInPageMenu({doc:documentRef,isOpen:moreOpen,close:options=>setMoreOpen(false,options),inside:["#boss-more-menu","#boss-more"]}),
+    registerInPageMenu({doc:documentRef,isOpen:()=>!!draft?.picker,close:options=>closeTargetMenu(options),inside:["#boss-target-dropdown"]}),
+  ];
   $("boss-manage-open")?.addEventListener("click",()=>{setMoreOpen(false);if(!busy){renderLibrary(presentation?.profile);setView("manage");}});
   // The turn auto-open (pcAttackTurnController.js): a local option of this browser, switched here or in the options
   // panel; until touched it follows the attack console's Mostri (pcAttackAutoOpenOption.js).
@@ -2429,6 +2435,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
   });
   function destroy() {
     unmountLiveUpdates();
+    for(const off of menuRegistrations.splice(0))off();
     bossReactionPrompt.destroy();
     try{offPing?.();}catch{}
     offPing=null;
