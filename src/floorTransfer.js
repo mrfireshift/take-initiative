@@ -6,14 +6,17 @@
 // ME-7 (contract 1.20, floorFallCore.js): it also answers the host's service "fall" (a flyer does not fall), puts the pill
 // of a fall on the token the host told fell, and proposes the fall of a token whose flight ended while nothing holds
 // under it at its height.
+// ME-8 (contract 1.21, floorFlightCore.js): a token whose height changed (or that moved at a height) and that has another
+// floor of reference there asks the host to move it to that floor, with the same absolute height.
 import OBR from "@owlbear-rodeo/sdk";
-import { floors, onTransfer, proposeFall, provide, supportBelow } from "#platform";
+import { floorAt, floors, onTransfer, proposeFall, provide, requestTransfer, supportBelow } from "#platform";
 import { ID } from "./constants.js";
 import { appendCombatLogEvent } from "./combatLog.js";
 import { suppressMovementHistory } from "./history.js";
 import { answerFloorTransfer, floorTransferLogEvent } from "./floorTransferCore.js";
 import { resolveSpeedCheckTurn } from "./speedCheckCore.js";
 import { answerFloorFall, flightEnded, floorFallOperation } from "./floorFallCore.js";
+import { flightCandidate, flightTransferRequest } from "./floorFlightCore.js";
 import { gridScaleParts } from "./distance3dCore.js";
 import { runEffectsMutation } from "./effectsMutations.js";
 import { tokenHasFlyingSpeed } from "./speedCheck.js";
@@ -148,6 +151,23 @@ async function watchFlights(event) {
   }
 }
 
+// ME-8: the flights between floors, from the records of the change (before and after Take Initiative's write).
+let flightRids = 0;
+function watchFloorFlights(event) {
+  for (const record of Array.isArray(event?.changedRecords) ? event.changedRecords : []) {
+    const before = record?.before?.item;
+    const after = record?.after?.item;
+    if (!flightCandidate(before, after, META_KEY)) continue;
+    const target = floorAt(after.id);
+    if (!target || target.floor === target.current) continue;
+    const request = flightTransferRequest({
+      id: after.id, target, meta: after.metadata?.[META_KEY], metaKey: META_KEY, rid: `${Date.now().toString(36)}-${++flightRids}`,
+      before: before.metadata?.[META_KEY]?.elevation, after: after.metadata?.[META_KEY]?.elevation,
+    });
+    if (request) requestTransfer(request);
+  }
+}
+
 export async function mountFloorTransfer() {
   if (mounted) return true;
   const role = await OBR.player.getRole().catch(() => "");
@@ -162,7 +182,10 @@ export async function mountFloorTransfer() {
     if (event?.reason === "fall") void fallen(event).catch(() => {});
     else void logTransfer(event).catch(() => {});
   });
-  stopFlights = subscribeSceneItemChanges((event) => { void watchFlights(event).catch(() => {}); });
+  stopFlights = subscribeSceneItemChanges((event) => {
+    try { watchFloorFlights(event); } catch { /* the next change asks again */ }
+    void watchFlights(event).catch(() => {});
+  });
   // The page going away takes its answer with it: the host waits for the next one, then asks the GM.
   globalThis.addEventListener?.("pagehide", () => {
     provide("transfer", null);

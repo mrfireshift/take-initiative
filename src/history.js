@@ -24,6 +24,7 @@ import {
 } from "./historyUndoCleanupCore.js";
 import { historyEntryMatchesUndoBefore } from "./historyUndoCore.js";
 import { normalizeElevation } from "./distance3dCore.js";
+import { floorRebased } from "./floorFlightCore.js";
 import { perfJsonBytes, perfNow, perfProbeEnabled, perfRecord, perfSince } from "./perfProbe.js";
 import { broadcastDestinationForTokens } from "./hiddenTokenBroadcast.js";
 
@@ -1626,6 +1627,8 @@ export async function mountMovementHistoryWatcher() {
         : itemElevation(record?.before?.item);
       __movementElevations.set(item.id, next);
       if (previous === next) continue;
+      // ME-8 of the VTT: the host rewrote the elevation on another floor, the same absolute height (its «Volo»).
+      if (floorRebased(record?.before?.item, item, META_KEY)) continue;
       if ((__suppressedElevations.get(item.id) || 0) > now || (__suppressedMovements.get(item.id)?.until || 0) > now) continue;
       const position = itemPosition(item);
       if (!position) continue;

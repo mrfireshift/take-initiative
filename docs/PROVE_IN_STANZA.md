@@ -2117,6 +2117,14 @@ Fonte: [SMOKE-CHECKLIST-MANUALE.md](audits/SMOKE-CHECKLIST-MANUALE.md), sezioni 
   Prono se li subisce; il primo Ctrl+Z del VTT toglie la pillola, il secondo
   lo riporta sulla balconata. Un token con
   velocità di volo non cade; uno che smette di volare sopra la botola sì.
+- [ ] **8.9 (MAP, solo nel VTT)** Volo tra i piani (ME-8 del VTT,
+  `PROVE_MULTIPIANO.md` del VTT, sezione 16). In un castello con le Mura a 6 m
+  e il cortile aperto, alza con le frecce un token che vola nel cortile fino a
+  7,5 m. Atteso: passati 6 m è sulle Mura a 1,5 m; la Cronologia ha una sola
+  voce di quota e lo Speed Tracker conta solo la salita; il primo Ctrl+Z del
+  VTT («Volo») lo riporta su Terra, il secondo toglie la quota. Sceso a 0 sopra
+  il cortile torna su Terra a 6 m. Un token accanto al cortile che sale oltre
+  6 m: «… attraversa il solaio di Mura».
 
 #### 9. Boss e Boss Actions
 

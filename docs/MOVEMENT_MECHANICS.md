@@ -251,6 +251,30 @@ il sostegno. Il VTT lo vede, Take Initiative decide (`provide("fall")`,
 - un token che smette di volare sopra il vuoto propone la caduta allo stesso
   modo (`proposeFall`).
 
+## Volo tra i piani (solo nel VTT)
+
+Nel VTT, con «Il volo cambia piano» acceso nella scena (lo è da sé quando c'è
+un'apertura), un token che vola resta sul piano alla sua altezza. Take
+Initiative scrive la quota come sempre: frecce, finestra Quota, Speed Tracker,
+con la sua Cronologia e il suo Annulla. Poi lo sfondo del GM
+(`src/floorTransfer.js`, `src/floorFlightCore.js`) chiede al VTT `floorAt`:
+
+- se a quell'altezza assoluta c'è un altro piano sotto il token (un piano
+  «Pieno» nella sua estensione, una superficie, un'apertura che sostiene),
+  chiede `requestTransfer` con `reason: "flight"`: il token passa a quel piano
+  con la stessa altezza assoluta, ricalcolata come quota sul piano nuovo. Nel
+  cortile, passata la base delle Mura a 6 m, una quota di 7 diventa 1 sulle
+  Mura; scendendo a 0 sopra il cortile torna su Terra a 6;
+- all'aperto, fuori dall'estensione di un piano, il piano non cambia: il drago
+  accanto alla torre resta sul suo, e il VTT lo disegna anche al livello del
+  piano alla sua altezza;
+- la riscrittura del VTT porta il campo `floorRebase`: la Cronologia e lo
+  Speed Tracker la saltano, e il volo non costa movimento in più. È un passo
+  dell'Annulla del VTT a sé («Volo»): il primo Ctrl+Z riporta il piano, il
+  secondo la quota;
+- quando la quota passa il solaio di un piano dove questo sostiene, il GM legge
+  «… attraversa il solaio di Mura» per qualche secondo. Niente si blocca.
+
 ## Limiti intenzionali
 
 - Il resolver non determina se il token si trovi in aria, acqua o su una

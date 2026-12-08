@@ -109,6 +109,15 @@ export function proposeFall() {
   return false;
 }
 
+// ME-8 of the VTT: the floor of reference of a flyer, and the transfer to it. Owlbear has no floors.
+export function floorAt() {
+  return null;
+}
+
+export function requestTransfer() {
+  return false;
+}
+
 // The Owlbear host never requests a relink of a stored VTT image.
 export function mountImageRelink() {
   return () => {};

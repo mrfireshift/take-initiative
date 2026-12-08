@@ -33,6 +33,7 @@ import {
   startingMovementMode,
 } from "./speedCheckCore.js";
 import { normalizeElevation } from "./distance3dCore.js";
+import { floorRebased } from "./floorFlightCore.js";
 import { activeBossSeamTerrainAreas, bossSeamTerrainSourceItems } from "./bossSeamTerrainCore.js";
 import { activePrimalBlizzardTerrainAreas, primalBlizzardTerrainCenter, primalBlizzardTerrainSources } from "./bossAuraTerrainCore.js";
 import { getSpatialSceneSnapshotService } from "./spatialSceneSnapshot.js";
@@ -758,6 +759,8 @@ function mountSpeedMetadataListener() {
       const beforeElevation = snapshotElevation(record.before);
       const afterElevation = snapshotElevation(record.after);
       if (Math.abs(afterElevation - beforeElevation) < 0.001) continue;
+      // ME-8 of the VTT: the host's rewriting on another floor (the same absolute height) is not a climb.
+      if (floorRebased(record.before.item, record.after.item, META_KEY)) continue;
 
       const reset = suppressedElevationResets.get(itemId);
       if (reset?.until <= Date.now()) {

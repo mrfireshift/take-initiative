@@ -247,4 +247,37 @@ export function proposeFall(itemId) {
   }
 }
 
+// ME-8 of the VTT (docs/PIANO_MULTIPIANO_EVOLUTIVO.md, contract 1.21): the flight between floors. floorAt(itemId, at):
+// the floor of reference at the token's absolute height, where it is there under it (its support or its extent), as
+// { floor, base, current, height, crosses } in the unit of the scene's grid; `at` ({ x, y, height, from }) asks for
+// another point; null outside the host, with a host older than 1.21, with «Il volo cambia piano» off. requestTransfer
+// (request): the GM's window moves the token to that floor with the patch (reason "flight"); true when it took it.
+export function floorAt(itemId, at) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.floorAt !== "function" || !itemId) return null;
+  try {
+    const result = host.floorAt(String(itemId), at && typeof at === "object" ? at : undefined);
+    if (!result || typeof result !== "object" || typeof result.floor !== "string" || !Number.isFinite(result.height)) return null;
+    return {
+      floor: result.floor,
+      base: Number(result.base) || 0,
+      current: typeof result.current === "string" ? result.current : "",
+      height: result.height,
+      crosses: Array.isArray(result.crosses) ? result.crosses.map(String) : [],
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function requestTransfer(request) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.requestTransfer !== "function" || !request || typeof request !== "object") return false;
+  try {
+    return host.requestTransfer(request) === true;
+  } catch {
+    return false;
+  }
+}
+
 export { mountImageRelink } from "./imageRelink.js";
