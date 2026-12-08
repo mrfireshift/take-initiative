@@ -231,11 +231,30 @@ Initiative prima di eseguire (`provide("transfer")`, `src/floorTransferCore.js`)
 - lo spostamento nel piano (arrivo al centro di un portale) è annunciato come
   ricollocazione: non si paga come camminata.
 
+## Cadute tra i piani (solo nel VTT)
+
+Nel VTT un token a quota 0 su un piano sopra il terreno, in un punto dove niente
+lo sostiene (una botola aperta, fuori dal pavimento di un piano «Vuoto»), perde
+il sostegno. Il VTT lo vede, Take Initiative decide (`provide("fall")`,
+`src/floorFallCore.js`):
+
+- chi ha una velocità di volo non cade, e il GM non vede niente;
+- un altro cade: il GM legge «Caduta da 4,5 m · 1d6» con «Cade» e «Resta». I dadi
+  vengono dall'altezza assoluta (base del piano più quota) fino al primo piano
+  che sostiene: 1d6 ogni 3 m interi, al massimo 20d6, come le cadute delle zone;
+- con «Cade» il VTT scrive in un solo gruppo il token sul piano che lo sostiene
+  e la quota riportata a 0: Ctrl+Z del VTT annulla la caduta intera;
+- a caduta avvenuta (`onTransfer` con `reason: "fall"`) il token riceve la
+  pillola della caduta: i danni chiesti subito, Prono se li subisce;
+- un token che smette di volare sopra il vuoto propone la caduta allo stesso
+  modo (`proposeFall`).
+
 ## Limiti intenzionali
 
 - Il resolver non determina se il token si trovi in aria, acqua o su una
   parete: la modalità viene scelta dal DM.
-- La caduta e la discesa forzata non vengono automatizzate.
+- Fuori dal VTT la caduta e la discesa forzata non vengono automatizzate; nel
+  VTT solo la caduta tra i piani, confermata dal GM.
 - Le zone supportate possono dichiarare terreno difficile tramite un effetto
   di appartenenza. Il profilo lo riceve come `costMultiplier` e ne conserva la
   categoria per le immunità selettive.

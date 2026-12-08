@@ -100,6 +100,15 @@ export function onTransfer() {
   return () => {};
 }
 
+// ME-7 of the VTT: what holds under a token, and a fall proposed to the GM. Owlbear has no floors: nothing to ask.
+export function supportBelow() {
+  return null;
+}
+
+export function proposeFall() {
+  return false;
+}
+
 // The Owlbear host never requests a relink of a stored VTT image.
 export function mountImageRelink() {
   return () => {};

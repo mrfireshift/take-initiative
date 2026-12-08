@@ -3,13 +3,21 @@
 // speed check's snapshot of the turn from the tracker page, the token's meta, the cells of the two ends), announces the
 // move in the plane as a relocation before saying yes, and writes the Combat Log's line once per rid when the host says
 // the transfer happened (onTransfer). On Owlbear nobody takes it: no floors.
+// ME-7 (contract 1.20, floorFallCore.js): it also answers the host's service "fall" (a flyer does not fall), puts the pill
+// of a fall on the token the host told fell, and proposes the fall of a token whose flight ended while nothing holds
+// under it at its height.
 import OBR from "@owlbear-rodeo/sdk";
-import { floors, onTransfer, provide } from "#platform";
+import { floors, onTransfer, proposeFall, provide, supportBelow } from "#platform";
 import { ID } from "./constants.js";
 import { appendCombatLogEvent } from "./combatLog.js";
 import { suppressMovementHistory } from "./history.js";
 import { answerFloorTransfer, floorTransferLogEvent } from "./floorTransferCore.js";
 import { resolveSpeedCheckTurn } from "./speedCheckCore.js";
+import { answerFloorFall, flightEnded, floorFallOperation } from "./floorFallCore.js";
+import { gridScaleParts } from "./distance3dCore.js";
+import { runEffectsMutation } from "./effectsMutations.js";
+import { tokenHasFlyingSpeed } from "./speedCheck.js";
+import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 
 const META_KEY = ID + "/meta";
 const STATE_KEY = ID + "/state";
@@ -21,6 +29,7 @@ let latestSnapshot = null;
 let snapshotWaiters = [];
 let stopSnapshots = null;
 let stopTransfers = null;
+let stopFlights = null;
 // rid → what the answer said, for the Combat Log's line; and the rids already written.
 const answers = new Map();
 const logged = new Set();
@@ -96,21 +105,71 @@ async function logTransfer(event) {
   if (entry) await appendCombatLogEvent(entry);
 }
 
+// The scene's grid: its unit and how many of them a square is.
+async function gridUnits() {
+  const scale = typeof OBR.scene?.grid?.getScale === "function" ? await OBR.scene.grid.getScale().catch(() => null) : null;
+  const { multiplier, unit } = gridScaleParts(scale || {});
+  return { perSquare: Number(multiplier) > 0 ? Number(multiplier) : 1.5, unit: unit || "m" };
+}
+
+// ME-7: whether the token falls.
+async function answerFall(query) {
+  const tokenId = Array.isArray(query?.items) ? String(query.items[0] || "") : "";
+  const [items, units] = await Promise.all([tokenId ? OBR.scene.items.getItems([tokenId]).catch(() => []) : [], gridUnits()]);
+  const item = items[0];
+  const flies = item ? await tokenHasFlyingSpeed(item).catch(() => false) : false;
+  return answerFloorFall(query, { flies, meta: item?.metadata?.[META_KEY] || null, metaKey: META_KEY, ...units });
+}
+
+// ME-7: the pill of a fall the host told, once per rid.
+async function fallen(event) {
+  const rid = String(event?.rid || "");
+  if (!rid || logged.has(rid)) return;
+  const operation = floorFallOperation(event, await gridUnits());
+  if (!operation) return;
+  logged.add(rid);
+  if (logged.size > 200) logged.delete(logged.values().next().value);
+  await runEffectsMutation([operation], { kind: "floor-fall", label: operation.conditionName, targetIds: operation.targetIds });
+}
+
+// ME-7: the tokens with nothing under them at their height, and whether they flew when last seen; one that stops flying
+// is proposed to fall (the host asks again, and the GM decides).
+const flying = new Map();
+async function watchFlights(event) {
+  const ids = Array.isArray(event?.changedIds) ? event.changedIds : null;
+  const items = await OBR.scene.items.getItems(ids || undefined).catch(() => []);
+  for (const item of items) {
+    if (item?.layer !== "CHARACTER" && item?.layer !== "MOUNT") continue;
+    const below = supportBelow(item.id);
+    if (!below || !(below.drop > 0)) { flying.delete(item.id); continue; }
+    const now = await tokenHasFlyingSpeed(item).catch(() => false);
+    if (flightEnded(flying.get(item.id), now)) proposeFall(item.id);
+    flying.set(item.id, now);
+  }
+}
+
 export async function mountFloorTransfer() {
   if (mounted) return true;
   const role = await OBR.player.getRole().catch(() => "");
   if (role !== "GM") return false;
   if (!provide("transfer", answer)) return false;
+  provide("fall", answerFall);
   mounted = true;
   stopSnapshots = OBR.broadcast.onMessage(SPEED_STATE_CHANNEL, (event) => {
     if (event?.data?.type === "speed-state") keepSnapshot(event.data.snapshot);
   });
-  stopTransfers = onTransfer((event) => { void logTransfer(event).catch(() => {}); });
+  stopTransfers = onTransfer((event) => {
+    if (event?.reason === "fall") void fallen(event).catch(() => {});
+    else void logTransfer(event).catch(() => {});
+  });
+  stopFlights = subscribeSceneItemChanges((event) => { void watchFlights(event).catch(() => {}); });
   // The page going away takes its answer with it: the host waits for the next one, then asks the GM.
   globalThis.addEventListener?.("pagehide", () => {
     provide("transfer", null);
+    provide("fall", null);
     if (typeof stopSnapshots === "function") stopSnapshots();
     if (typeof stopTransfers === "function") stopTransfers();
+    if (typeof stopFlights === "function") stopFlights();
     mounted = false;
   });
   return true;

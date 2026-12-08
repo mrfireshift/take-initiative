@@ -220,4 +220,31 @@ export function onTransfer(listener) {
   }
 }
 
+// ME-7 of the VTT (docs/PIANO_MULTIPIANO_EVOLUTIVO.md, contract 1.20): the loss of support. supportBelow(itemId, at):
+// the floor that holds under a token, at its place and absolute height unless `at` ({ x, y, height }) says otherwise,
+// as { floor, base, drop } in the unit of the scene's grid; null outside the host, with a host older than 1.20, or for a
+// token that is not there. proposeFall(itemId): the GM's window looks whether the token falls now (its flight ended),
+// asks the service "fall" (provide) and shows the GM «Cade» and «Resta»; true when the host took it.
+export function supportBelow(itemId, at) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.supportBelow !== "function") return null;
+  try {
+    const result = host.supportBelow(String(itemId || ""), at && typeof at === "object" ? at : undefined);
+    return result && typeof result === "object" && typeof result.floor === "string" && Number.isFinite(result.drop) ? { floor: result.floor, base: Number(result.base) || 0, drop: result.drop } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function proposeFall(itemId) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.proposeFall !== "function" || !itemId) return false;
+  try {
+    host.proposeFall(String(itemId));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export { mountImageRelink } from "./imageRelink.js";
