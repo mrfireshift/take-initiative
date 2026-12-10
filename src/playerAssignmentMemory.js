@@ -4,6 +4,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { METADATA_OWNERSHIP, writeRoomMetadataKey } from "./metadataKeyScoped.js";
+import { roomMetadataLimits } from "./roomMetadataSpace.js";
 import {
   adoptedOwnerForItem,
   localPlayerNamesWith,
@@ -51,7 +52,8 @@ export async function rememberPlayerAssignment(item, player, { obr = OBR } = {})
 export async function updatePlayerAssignmentMemory(update, { obr = OBR } = {}) {
   const metadata = await obr.room.getMetadata();
   const current = normalizePlayerAssignmentMemory(metadata?.[MEMORY_KEY]);
-  const next = retainPlayerAssignmentMemoryWithinByteBudget(update(current));
+  // Lot L1a of the VTT's docs/PIANO_FASE_5.md: without a room ceiling (the VTT's host), every assignment stays.
+  const next = retainPlayerAssignmentMemoryWithinByteBudget(update(current), roomMetadataLimits().domainMaxBytes(undefined));
   if (JSON.stringify(next) === JSON.stringify(current)) return true;
   await writeRoomMetadataKey(obr.room, METADATA_OWNERSHIP.PLAYER_ASSIGNMENTS, next, { runtime: "player-assignment-memory" });
   return true;

@@ -9,6 +9,7 @@ import {
   roomMetadataBytes,
   topOwnedRoomMetadataKeys,
 } from "./roomMetadataBudget.js";
+import { roomMetadataLimits } from "./roomMetadataSpace.js";
 
 export {
   ROOM_METADATA_DOMAIN_MAX_BY_KEY,
@@ -226,6 +227,8 @@ async function writeMetadataKey(
     skipUnchanged = false,
     // Room only: the room metadata the caller has just read, so the budget plan does not read them again.
     metadataSnapshot: providedMetadataSnapshot = null,
+    // Room only: the ceilings (roomMetadataSpace.js, lot L1a of the VTT's docs/PIANO_FASE_5.md); endless in the VTT.
+    roomLimits = scope === "room" ? roomMetadataLimits() : null,
   } = {},
 ) {
   const domain = String(contract?.domain || "unknown-domain");
@@ -257,10 +260,12 @@ async function writeMetadataKey(
         key,
         value,
         {
-          domainMaxBytes: roomBudget.domainMaxBytes
+          domainMaxBytes: roomLimits.domainMaxBytes(roomBudget.domainMaxBytes
             ?? ROOM_METADATA_DOMAIN_MAX_BYTES[domain]
-            ?? Number.MAX_SAFE_INTEGER,
+            ?? Number.MAX_SAFE_INTEGER),
           retain: roomBudget.retain,
+          safeLimitBytes: roomLimits.safeLimitBytes,
+          hardLimitBytes: roomLimits.hardLimitBytes,
         },
       );
       if (!roomPlan.fitsHard) {
@@ -353,11 +358,13 @@ export function writeRoomMetadataKey(api, contract, value, options = {}) {
 export async function reconcileOwnedRoomMetadataBudget(
   api,
   entries = [],
-  { logger = console, runtime = "roomMetadataBudget" } = {},
+  { logger = console, runtime = "roomMetadataBudget", roomLimits = roomMetadataLimits() } = {},
 ) {
   if (!api || typeof api.getMetadata !== "function" || typeof api.setMetadata !== "function") {
     throw new TypeError(`[metadata-key:room/${runtime}] API Room incompleta.`);
   }
+  // Lot L1a of the VTT's docs/PIANO_FASE_5.md: a room without a ceiling has nothing to compact, and the GM no notice.
+  if (roomLimits.unlimited) return { updates: {}, previousValues: {}, pruned: false, unlimited: true };
   const metadata = await api.getMetadata();
   const plan = compactOwnedRoomMetadata(metadata, entries);
   if (!plan.fitsHard) {

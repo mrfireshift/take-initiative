@@ -380,11 +380,11 @@ export function libraryImportPlan(currentRecords, file) {
  * { stores } }, actorRecords, libraryRecords }. cardsBudgetBytes: the cards' space in the room, as the background
  * reckons it (roomCardsBudgetBytes; undefined for the default one).
  *
- * The room's registries fit its space the way the GM's background fits them at start-up, in both versions (the VTT's
- * Take Initiative keeps Owlbear's space, esito di F3-7): what the import writes is what stays. The entries that do not
- * fit stay in this browser's copies, which the file fills too.
+ * The room's registries fit its space the way the GM's background fits them at start-up: what the import writes is
+ * what stays. The entries that do not fit stay in this browser's copies, which the file fills too. Since lot L1a of the
+ * VTT's docs/PIANO_FASE_5.md, a room without a ceiling (roomUnlimited, the VTT's host) takes them whole.
  */
-export function planCampaignImport(content, current, { cardsBudgetBytes } = {}) {
+export function planCampaignImport(content, current, { cardsBudgetBytes, roomUnlimited = false } = {}) {
   const roomId = String(current?.roomId || "");
   const sameRoom = !!content.roomId && content.roomId === roomId;
   const warnings = [];
@@ -401,7 +401,8 @@ export function planCampaignImport(content, current, { cardsBudgetBytes } = {}) 
   }
   let roomTooBig = false;
   let roomTrimmed = "";
-  if (Object.keys(roomWrites).length) {
+  // Lot L1a of the VTT's docs/PIANO_FASE_5.md: a room without a ceiling (roomUnlimited) takes the registries whole.
+  if (Object.keys(roomWrites).length && !roomUnlimited) {
     const fitted = compactOwnedRoomMetadata({ ...roomNow, ...roomWrites }, ownedRoomMetadataBudgetEntries({ cardsBudgetBytes }));
     if (!fitted.fitsHard) {
       roomTooBig = true;

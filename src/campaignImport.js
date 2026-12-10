@@ -4,6 +4,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { imageSources } from "#platform";
 import { roomCardsBudgetBytes } from "./actorArchiveConfig.js";
+import { roomStorageUnlimited } from "./roomMetadataSpace.js";
 import { createActorArchiveStore } from "./actorArchiveStore.js";
 import { importActorArchiveRoomFile } from "./actorArchivePanel.js";
 import { CONTENT_LIBRARY_SECTION, CONTENT_LIBRARY_SPACE, notifyContentLibraryDirty } from "./contentLibraryCore.js";
@@ -95,7 +96,7 @@ export async function prepareCampaignImport({
     actorRecords: await actorStore.list(roomId).catch(() => []),
     libraryRecords: await actorStore.list(CONTENT_LIBRARY_SPACE).catch(() => []),
   };
-  const plan = planCampaignImport(content, current, { cardsBudgetBytes });
+  const plan = planCampaignImport(content, current, { cardsBudgetBytes, roomUnlimited: roomStorageUnlimited() });
   const images = imageSourceList ? { moved: moved.moved, missing: moved.missing } : null;
   return {
     ok: true,

@@ -122,7 +122,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C13. Personaggi caricati fuori dall'iniziativa | 6 |
 | C14. Valori chiave sulle card (CA, CD, TS) | 7 |
 | C15. Statblock a parte, da tenere a schermo | 10 |
-| **D. Avvisi, registro e gioco online** | **100** |
+| **D. Avvisi, registro e gioco online** | **102** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
 | D3. Gioco online | 6 |
@@ -135,6 +135,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | D10. La scala dei testi e una sola ✕ (PU-3) | 4 |
 | D11. Un'icona per significato (IC-5) | 3 |
 | D12. Lo statblock dal menu del token (SB-2, SB-4) | 3 |
+| D13. Lo strato di piattaforma, Owlbear come prima (fase 5 del VTT) | 2 |
 | **E. Verifiche guidate: bugfix e fluidità** | **11** |
 | E1. Verifica del bugfix (L23) e controlli a mano | 8 |
 | E2. Fluidità e misure, facoltative | 3 |
@@ -148,7 +149,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **878** |
+| **Totale** | **880** |
 
 ## A. Incantesimi
 
@@ -1748,6 +1749,13 @@ Fonte: `docs/STUDIO_STATBLOCK_CLIC_CENTRALE.md` di take-initiative-vtt, decision
 - [ ] **Su un mostro:** clic destro su un goblin con il suo statblock (importato da 5eTools o da testo): nel menu c'è «Statblock» con l'icona dello statblock a parte, e apre la sua finestra. Con la finestra già aperta o ridotta, la voce la riporta davanti e aperta. Con due mostri selezionati si aprono le due finestre. (voce nuova: STUDIO_STATBLOCK_CLIC_CENTRALE.md di take-initiative-vtt, SB-2)
 - [ ] **Non altrove:** su un PG, su un mostro inserito a mano senza statblock e su un token senza card la voce non c'è; il giocatore non la vede mai. (voce nuova: STUDIO_STATBLOCK_CLIC_CENTRALE.md di take-initiative-vtt, SB-2)
 - [ ] **Le Opzioni:** nelle Opzioni di Take Initiative su Owlbear non c'è la sezione «Tavolo virtuale» (con «Statblock con la rotella»): è solo della versione per il VTT. (voce nuova: STUDIO_STATBLOCK_CLIC_CENTRALE.md di take-initiative-vtt, SB-4)
+
+### D13. Lo strato di piattaforma, Owlbear come prima (fase 5 del VTT)
+
+Fonte: `docs/PIANO_FASE_5.md` di take-initiative-vtt, decisione F5-D1 (a). Ogni lotto della fase cambia Take Initiative solo nella versione per il VTT, e su Owlbear deve restare com'era. Queste voci si fanno prima di pubblicare la versione per Owlbear, nell'ordine dei lotti: la sigla dice a quale lotto risale un errore. Con voci di L5 o L6 aperte non si pubblica.
+
+- [ ] **L1a, la memoria della stanza:** in una stanza di prova, una ventina di PG e PNG con i PF cambiati, passati per due scene: all'avvio del GM compare ancora l'avviso «Memoria della stanza piena…» quando la stanza è piena, come prima. I PF di chi resta nella stanza tornano giusti nella seconda scena. (voce nuova: PIANO_FASE_5.md di take-initiative-vtt, L1a)
+- [ ] **L1a, l'importazione:** la voce «Lo spazio della stanza (F3-7)» di D7 dà lo stesso esito di prima: senza il server dell'archivio il piano dice «non tutto entra nella stanza». (voce nuova: PIANO_FASE_5.md di take-initiative-vtt, L1a)
 
 ## E. Verifiche guidate: bugfix e fluidità
 
