@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { recordDatabase } from "#platform";
 import { ID } from "./constants.js";
 import {
   serializeCombatLogText,
@@ -142,7 +143,7 @@ function openDatabase() {
       if (dbPromise === databasePromise) dbPromise = null;
       reject(storageFailure(error, "Impossibile aprire il registro combattimento."));
     };
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    const request = recordDatabase().open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(SESSION_STORE)) {

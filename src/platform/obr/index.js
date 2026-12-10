@@ -122,3 +122,8 @@ export function requestTransfer() {
 export function mountImageRelink() {
   return () => {};
 }
+
+// L1b of the VTT (F5-D11): where Take Initiative's stores keep their records. On Owlbear, the browser's IndexedDB.
+export function recordDatabase() {
+  return globalThis.indexedDB;
+}

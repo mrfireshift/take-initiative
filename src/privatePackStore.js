@@ -1,3 +1,4 @@
+import { recordDatabase } from "#platform";
 import { ID } from "./constants.js";
 import { fiveToolsArchiveErrorText } from "./fiveToolsArchiveStore.js";
 import { privatePackSummary, validatePrivatePack } from "./privatePackCore.js";
@@ -28,7 +29,7 @@ function transactionDone(tx) {
   });
 }
 
-export function createPrivatePackStore({ indexedDB = globalThis.indexedDB, now = () => Date.now() } = {}) {
+export function createPrivatePackStore({ indexedDB = recordDatabase(), now = () => Date.now() } = {}) {
   // The packs kept for this session only, by id: those IndexedDB could not take. { info, pack }.
   const session = new Map();
   let dbPromise = null;

@@ -1,3 +1,4 @@
+import { recordDatabase } from "#platform";
 import { ID } from "./constants.js";
 import { isMonsterStatblockTextRecord, monsterStatblockTextKey } from "./monsterStatblockTextCore.js";
 import { fiveToolsArchiveErrorText } from "./fiveToolsArchiveStore.js";
@@ -25,7 +26,7 @@ function transactionDone(tx) {
   });
 }
 
-export function createMonsterStatblockTextStore({ indexedDB = globalThis.indexedDB } = {}) {
+export function createMonsterStatblockTextStore({ indexedDB = recordDatabase() } = {}) {
   const session = new Map();
   let dbPromise = null;
 

@@ -1,3 +1,4 @@
+import { recordDatabase } from "#platform";
 import { ID } from "./constants.js";
 import {
   HISTORY_LOCAL_STORE_FLAG_KEY,
@@ -140,7 +141,7 @@ function createLocalStoreConnection(indexedDB) {
 export const LOCAL_STORE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 export async function pruneLocalStores({
-  indexedDB = globalThis.indexedDB,
+  indexedDB = recordDatabase(),
   now = Date.now(),
   maxAgeMs = LOCAL_STORE_MAX_AGE_MS,
   keepHistoryStoreIds = [],
@@ -165,7 +166,7 @@ export async function pruneLocalStores({
   return { historyRemoved, recoveryRemoved };
 }
 
-export function createLocalHistoryDatabase({ indexedDB = globalThis.indexedDB } = {}) {
+export function createLocalHistoryDatabase({ indexedDB = recordDatabase() } = {}) {
   const connection = createLocalStoreConnection(indexedDB);
   return Object.freeze({
     get: (storeId) => connection.get(HISTORY_STORES, storeId),
@@ -174,7 +175,7 @@ export function createLocalHistoryDatabase({ indexedDB = globalThis.indexedDB } 
 }
 
 // The journal is what recovers a command after a crash: its writes ask for strict durability.
-export function createLocalRecoveryDatabase({ indexedDB = globalThis.indexedDB } = {}) {
+export function createLocalRecoveryDatabase({ indexedDB = recordDatabase() } = {}) {
   const connection = createLocalStoreConnection(indexedDB);
   return Object.freeze({
     get: (scopeId) => connection.get(RECOVERY_STORES, scopeId),

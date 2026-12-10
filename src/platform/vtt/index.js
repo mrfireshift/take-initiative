@@ -4,6 +4,7 @@
 // AGENTS.md, checked by test/platformContract.test.js).
 import { normalizeCapabilities } from "../capabilityNames.js";
 import { findHost, hostContractError } from "./hostContractCore.js";
+import { createRecordDatabase } from "./recordDatabase.js";
 
 export const platformName = "vtt";
 
@@ -278,6 +279,28 @@ export function requestTransfer(request) {
   } catch {
     return false;
   }
+}
+
+// L1b of the VTT's docs/PIANO_FASE_5.md (F5-D11 (a)): where Take Initiative's stores keep their records. In the GM's
+// window of a host with serverStorage (contract 1.22), the database of src/platform/vtt/recordDatabase.js on the host's
+// memory: on the server, the campaign's or the library's. Elsewhere (the table, a player, a host before 1.22, Node), the
+// browser's IndexedDB, as on Owlbear.
+const LIBRARY_DATABASES = new Set(["fivetools-archive", "monster-statblocks", "private-packs"]);
+const recordDatabases = new WeakMap();
+
+function recordDatabasePlace(name) {
+  return LIBRARY_DATABASES.has(String(name).split(".").pop()) ? "library" : "campaign";
+}
+
+function memoryRecordDatabase() {
+  const memory = hasCapability("serverStorage") ? findHost()?.memory : null;
+  if (!memory || typeof memory.open !== "function") return null;
+  if (!recordDatabases.has(memory)) recordDatabases.set(memory, createRecordDatabase(memory, { placeOf: recordDatabasePlace }));
+  return recordDatabases.get(memory);
+}
+
+export function recordDatabase() {
+  return memoryRecordDatabase() ?? globalThis.indexedDB;
 }
 
 export { mountImageRelink } from "./imageRelink.js";

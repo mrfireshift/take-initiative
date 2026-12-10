@@ -3,6 +3,7 @@
 // Every write is one read-write transaction that reads the record, changes it and puts it back: IndexedDB runs such
 // transactions on a store one after the other, also across the plugin's pages (they share the database), so two pages
 // writing at once do not cancel each other (P3 of docs/STUDIO_ARCHIVIO_ATTORI.md). A0: nothing uses it yet.
+import { recordDatabase } from "#platform";
 import { ID } from "./constants.js";
 import {
   actorArchiveKey,
@@ -47,7 +48,7 @@ function transactionDone(tx) {
   });
 }
 
-export function createActorArchiveStore({ indexedDB = globalThis.indexedDB } = {}) {
+export function createActorArchiveStore({ indexedDB = recordDatabase() } = {}) {
   let dbPromise = null;
   // The writes of this page, one after the other; across pages the transactions do it.
   let writeQueue = Promise.resolve();

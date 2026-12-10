@@ -1,3 +1,5 @@
+import { createMemoryIndexedDB } from "./memoryRecordDatabase.js";
+
 function clone(value) {
   return value === undefined ? undefined : structuredClone(value);
 }
@@ -44,6 +46,8 @@ function requestError(tx, request, error) {
 }
 
 export function createVersionedIndexedDB() {
+  // L1b of the VTT: TI_RECORD_DATABASE=memory runs the same tests on the VTT's record database.
+  if (globalThis.process?.env?.TI_RECORD_DATABASE === "memory") return createMemoryIndexedDB();
   const databases = new Map();
 
   function makeTransaction(database, names, mode = "readonly", upgrade = false) {
@@ -347,7 +351,8 @@ export function createVersionedIndexedDB() {
 }
 
 export const versionedKeyRange = {
-  only(value) { return { kind: "only", value }; },
+  // lower and upper as in IndexedDB's own ranges, for the VTT's record database.
+  only(value) { return { kind: "only", value, lower: value, upper: value, lowerOpen: false, upperOpen: false }; },
   bound(lower, upper, lowerOpen = false, upperOpen = false) {
     return { kind: "bound", lower, upper, lowerOpen, upperOpen };
   },

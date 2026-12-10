@@ -1,7 +1,7 @@
 // Lot F3-5: Take Initiative's data to a file (the rules are in campaignTransferCore.js). The same code in the two
 // versions (decision F3-D6): the room's metadata through the SDK, the local keys and the databases of this browser.
 import OBR from "@owlbear-rodeo/sdk";
-import { platformName } from "#platform";
+import { platformName, recordDatabase } from "#platform";
 import { BUILD_INFO } from "./buildInfo.js";
 import { createActorArchiveStore } from "./actorArchiveStore.js";
 import { actorArchiveFileContent } from "./actorArchiveFileCore.js";
@@ -68,7 +68,7 @@ export async function readDatabase(indexedDB, database) {
 export async function exportCampaignData({
   obr = OBR,
   storage = globalThis.localStorage,
-  indexedDB = globalThis.indexedDB,
+  indexedDB = recordDatabase(),
   actorStore = createActorArchiveStore({ indexedDB }),
   plugin = { version: BUILD_INFO.version, commit: BUILD_INFO.commit, platform: platformName },
   now = Date.now,

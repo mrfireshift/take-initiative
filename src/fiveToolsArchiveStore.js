@@ -1,3 +1,4 @@
+import { recordDatabase } from "#platform";
 import { ID } from "./constants.js";
 import { FIVE_TOOLS_ARCHIVE_RECORD_VERSION } from "./fiveToolsArchiveCore.js";
 
@@ -42,7 +43,7 @@ export function fiveToolsArchiveErrorText(error) {
   return String(error?.message || error || "errore sconosciuto");
 }
 
-export function createFiveToolsArchiveStore({ indexedDB = globalThis.indexedDB } = {}) {
+export function createFiveToolsArchiveStore({ indexedDB = recordDatabase() } = {}) {
   // The books kept for this session only, by code: those IndexedDB could not take.
   const session = new Map();
   let dbPromise = null;

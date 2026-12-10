@@ -2,7 +2,7 @@
 // campaignImportCore.js). The same code in the two versions (decision F3-D6); in the VTT the keys made with a picture's
 // address follow the picture, from the sources the host gives.
 import OBR from "@owlbear-rodeo/sdk";
-import { imageSources } from "#platform";
+import { imageSources, recordDatabase } from "#platform";
 import { roomCardsBudgetBytes } from "./actorArchiveConfig.js";
 import { roomStorageUnlimited } from "./roomMetadataSpace.js";
 import { createActorArchiveStore } from "./actorArchiveStore.js";
@@ -73,7 +73,7 @@ export async function prepareCampaignImport({
   text,
   obr = OBR,
   storage = globalThis.localStorage,
-  indexedDB = globalThis.indexedDB,
+  indexedDB = recordDatabase(),
   actorStore = createActorArchiveStore({ indexedDB }),
   sources = undefined,
   cardsBudgetBytes = roomCardsBudgetBytes(),
@@ -115,7 +115,7 @@ export async function prepareCampaignImport({
 export async function applyCampaignImport(prepared, {
   obr = OBR,
   storage = globalThis.localStorage,
-  indexedDB = globalThis.indexedDB,
+  indexedDB = recordDatabase(),
   actorStore = createActorArchiveStore({ indexedDB }),
   notifyDirty = undefined,
   notifyLibrary = notifyContentLibraryDirty,
