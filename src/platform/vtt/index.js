@@ -5,6 +5,7 @@
 import { normalizeCapabilities } from "../capabilityNames.js";
 import { findHost, hostContractError } from "./hostContractCore.js";
 import { createRecordDatabase } from "./recordDatabase.js";
+import { RECORDS_MOVED_NOTICE, moveBrowserRecords, recordDatabasePlace } from "./recordMigration.js";
 
 export const platformName = "vtt";
 
@@ -284,18 +285,26 @@ export function requestTransfer(request) {
 // L1b of the VTT's docs/PIANO_FASE_5.md (F5-D11 (a)): where Take Initiative's stores keep their records. In the GM's
 // window of a host with serverStorage (contract 1.22), the database of src/platform/vtt/recordDatabase.js on the host's
 // memory: on the server, the campaign's or the library's. Elsewhere (the table, a player, a host before 1.22, Node), the
-// browser's IndexedDB, as on Owlbear.
-const LIBRARY_DATABASES = new Set(["fivetools-archive", "monster-statblocks", "private-packs"]);
+// browser's IndexedDB, as on Owlbear. Before a page reads a database for the first time, the records this browser
+// already has go to the server (L1b-3, src/platform/vtt/recordMigration.js), with one notice per page.
 const recordDatabases = new WeakMap();
+let movedNotice = false;
 
-function recordDatabasePlace(name) {
-  return LIBRARY_DATABASES.has(String(name).split(".").pop()) ? "library" : "campaign";
+function bringBrowserRecords(name, archive) {
+  const host = findHost();
+  return moveBrowserRecords({ name, archive, roomId: host?.sdk?.room?.id }).then((result) => {
+    if (!result?.moved || movedNotice) return;
+    movedNotice = true;
+    try { host?.sdk?.notification?.show?.(RECORDS_MOVED_NOTICE); } catch { /* the notice is a courtesy */ }
+  });
 }
 
 function memoryRecordDatabase() {
   const memory = hasCapability("serverStorage") ? findHost()?.memory : null;
   if (!memory || typeof memory.open !== "function") return null;
-  if (!recordDatabases.has(memory)) recordDatabases.set(memory, createRecordDatabase(memory, { placeOf: recordDatabasePlace }));
+  if (!recordDatabases.has(memory)) {
+    recordDatabases.set(memory, createRecordDatabase(memory, { placeOf: recordDatabasePlace, prepare: bringBrowserRecords }));
+  }
   return recordDatabases.get(memory);
 }
 

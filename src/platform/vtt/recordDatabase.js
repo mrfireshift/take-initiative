@@ -684,7 +684,7 @@ class RecordConnection {
  * The database of Take Initiative's records on the host's memory. placeOf(name) says where a database lives:
  * "campaign" or "library". The answer has IndexedDB's open().
  */
-export function createRecordDatabase(memory, { placeOf = () => "campaign" } = {}) {
+export function createRecordDatabase(memory, { placeOf = () => "campaign", prepare = null } = {}) {
   function open(name, version) {
     if (version !== undefined && !(Number.isInteger(version) && version > 0)) {
       throw new TypeError("Versione del database non valida.");
@@ -708,6 +708,11 @@ export function createRecordDatabase(memory, { placeOf = () => "campaign" } = {}
         return;
       }
       await archive.exclusive(async () => {
+        // L1b-3: what the archive must hold before a page reads it (the browser's records, once). A failure is
+        // reported and the open goes on with what the server has.
+        if (prepare) {
+          try { await prepare(String(name), archive); } catch (error) { report(error); }
+        }
         const stored = archive.get(SCHEMA_KEY);
         const schema = stored && typeof stored === "object" && stored.stores ? stored : emptySchema();
         const oldVersion = Number(schema.version) || 0;
@@ -758,4 +763,71 @@ export function createRecordDatabase(memory, { placeOf = () => "campaign" } = {}
     open,
     cmp: (a, b) => compareKeys(checkKey(a), checkKey(b)),
   });
+}
+
+// Chunks of one merge: below the server's limits of a request (96 MB, 20,000 changes).
+const MERGE_CHUNK_BYTES = 24 * 1024 * 1024;
+const MERGE_CHUNK_CHANGES = 5000;
+
+/**
+ * L1b-3 (F5-D13–F5-D15 (a)): records from elsewhere into a database's archive, inside its exclusive turn. source:
+ * { version, stores: { name: { keyPath, indexes: { name: { keyPath, unique } }, records } } }. A record the archive
+ * lacks is added; one it has stays, unless choose(store, held, incoming) gives the value to put in its place. The
+ * archive's schema stays; the stores it lacks are added; without a schema it takes the source's. Written in chunks:
+ * every chunk adds or replaces whole records, so a merge stopped half way and done again gives the same result.
+ * { added, replaced }.
+ */
+export async function mergeIntoArchive(archive, source, { choose = () => undefined } = {}) {
+  const held = archive.get(SCHEMA_KEY);
+  const hasSchema = !!(held && typeof held === "object" && held.stores);
+  if (!hasSchema && !Object.keys(source?.stores || {}).length) return { added: 0, replaced: 0 };
+  const schema = hasSchema ? copySchema(held) : { version: Number(source?.version) || 1, stores: {} };
+  let schemaChanged = !hasSchema;
+  for (const [name, store] of Object.entries(source?.stores || {})) {
+    if (schema.stores[name] || store?.keyPath === null || store?.keyPath === undefined) continue;
+    schema.stores[name] = {
+      keyPath: Array.isArray(store.keyPath) ? [...store.keyPath] : String(store.keyPath),
+      indexes: Object.fromEntries(Object.entries(store.indexes || {}).map(([index, value]) => [index, {
+        keyPath: Array.isArray(value?.keyPath) ? [...value.keyPath] : String(value?.keyPath ?? ""),
+        unique: !!value?.unique,
+      }])),
+    };
+    schemaChanged = true;
+  }
+  const chunks = [[]];
+  let bytes = 0;
+  const push = (change) => {
+    const size = change.value === undefined ? change.key.length : JSON.stringify(change.value).length + change.key.length;
+    if (chunks.at(-1).length && (bytes + size > MERGE_CHUNK_BYTES || chunks.at(-1).length >= MERGE_CHUNK_CHANGES)) {
+      chunks.push([]);
+      bytes = 0;
+    }
+    chunks.at(-1).push(change);
+    bytes += size;
+  };
+  if (schemaChanged) push({ key: SCHEMA_KEY, value: schema });
+  let added = 0;
+  let replaced = 0;
+  for (const [name, store] of Object.entries(source?.stores || {})) {
+    const keyPath = schema.stores[name]?.keyPath;
+    if (keyPath === null || keyPath === undefined) continue;
+    for (const record of Array.isArray(store?.records) ? store.records : []) {
+      const key = keyAtPath(record, keyPath);
+      if (key === undefined) continue;
+      const id = recordKey(name, key);
+      let value;
+      try { value = jsonCopy(record); } catch { continue; }
+      if (!archive.has(id)) {
+        push({ key: id, value });
+        added += 1;
+        continue;
+      }
+      const next = choose(name, archive.get(id), value);
+      if (next === undefined) continue;
+      push({ key: id, value: jsonCopy(next) });
+      replaced += 1;
+    }
+  }
+  for (const chunk of chunks) if (chunk.length) await archive.write(chunk);
+  return { added, replaced };
 }
