@@ -159,6 +159,15 @@ export async function portraitAddress(url) {
   return url;
 }
 
+// DG-5c of the VTT: the portraits of «Dati» kept in the VTT's Raccolta. On Owlbear no Raccolta: the address as it is.
+export function portraitSharing() {
+  return false;
+}
+
+export async function sharedPortrait(url) {
+  return url;
+}
+
 // DG-0 of the VTT (docs/STUDIO_DATI_DI_GIOCO.md, DG-D6 (a)): how the actor archive is used. On Owlbear null: the
 // browser's switch decides, and the archive server and the library are the GM's own, as before.
 export function actorArchivePolicy() {

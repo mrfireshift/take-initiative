@@ -266,6 +266,12 @@ async function bootstrapActorVitalsRuntime() {
         roomId: OBR.room.id, items: await OBR.scene.items.getItems(), readRegistry: readInitiativeCardRegistry, store: createMonsterModelStore(),
       });
       if (report.adopted) console.info(`[monster-models] ${report.adopted} mostri diventati modelli`);
+      // DG-5c of the VTT: the adopted monsters' portraits kept in its Raccolta.
+      if (report.adopted) {
+        const { shareMonsterPortraits } = await import("./monsterModelPortraits.js");
+        const shared = await shareMonsterPortraits(createMonsterModelStore());
+        if (shared.moved || shared.missing) console.info(`[monster-models] ritratti nella Raccolta: ${shared.moved}, non trovati: ${shared.missing}`);
+      }
     })().catch((error) => console.warn("[monster-models] passaggio dei mostri:", error?.message || error));
 
     const migrationEpoch = currentSceneEpoch();

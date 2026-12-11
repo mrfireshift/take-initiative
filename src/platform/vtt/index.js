@@ -444,6 +444,23 @@ export async function portraitAddress(url) {
   return host.keepImage(url);
 }
 
+// DG-5c of the VTT (its docs/STUDIO_DATI_DI_GIOCO.md, DG5-D9 (a), contract 1.33): the portraits of the monsters of
+// «Dati» kept in the VTT's Raccolta, shared by the library's campaigns, so that they show in every campaign.
+// portraitSharing: whether the host keeps them (the GM's window from 1.33). sharedPortrait: the address of the portrait
+// in the Raccolta (/raccolta/files/<hash>), the host keeping it there as an entry named `name`; an address already
+// there, and every address without the host's keeper, comes back as it is. Fails with the host's reason.
+const SHARED_PORTRAIT = /^(?:https?:\/\/[^/]+)?\/raccolta\/files\/[0-9a-f]{64}$/;
+
+export function portraitSharing() {
+  const host = findHost();
+  return !!host && !hostContractError(host) && typeof host.keepPortrait === "function";
+}
+
+export async function sharedPortrait(url, name = "") {
+  if (!url || SHARED_PORTRAIT.test(String(url)) || !portraitSharing()) return url;
+  return findHost().keepPortrait(url, String(name || ""));
+}
+
 // L2-3 of the VTT (docs/PIANO_FASE_5.md): the largest message between the pages of one window (LOCAL). The host keeps
 // LOCAL in the window, with no limit: null. Outside a host (Node, a page without the VTT), Owlbear's 16 kB.
 export function localMessageLimit() {

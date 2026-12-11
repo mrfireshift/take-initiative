@@ -1,10 +1,10 @@
 // DG-5b of the VTT (its docs/STUDIO_DATI_DI_GIOCO.md, DG5-D5…D8 all (a); contract 1.31, MONSTERS_SERVICE): the
 // monsters of «Dati» offered to the VTT's Dock, from the GM's background. "list" gives them (key, name, book, the
-// portrait's address); "place" lays the monster's token, an enemy with its card and out of the initiative, in the free
+// portrait's address as it is: DG-5c keeps it in the Raccolta, and nothing is kept in the campaign until a placing); "place" lays the monster's token, an enemy with its card and out of the initiative, in the free
 // cell nearest to `at` (a point of the scene) or to the view's centre, and answers the outcome the Dock shows.
 // On Owlbear `provide` offers nothing: there is no Dock there.
 import OBR from "@owlbear-rodeo/sdk";
-import { portraitAddress, provide } from "#platform";
+import { provide } from "#platform";
 import { monsterModelServiceAnswer, monsterModelServiceEntry } from "./monsterModelCore.js";
 import { createMonsterModelStore } from "./monsterModelStore.js";
 
@@ -16,8 +16,7 @@ const models = () => (store ??= createMonsterModelStore()).list();
 async function answer(request) {
   if (request?.type === "list") {
     const list = await models();
-    return Promise.all(list.map(async (model) => monsterModelServiceEntry(model,
-      model.portrait ? await portraitAddress(model.portrait).catch(() => "") : "")));
+    return list.map((model) => monsterModelServiceEntry(model, model.portrait || ""));
   }
   if (request?.type === "place") {
     const key = typeof request.key === "string" ? request.key : "";

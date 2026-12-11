@@ -1,7 +1,10 @@
 // DG-4b of the VTT (its docs/STUDIO_DATI_DI_GIOCO.md, DG-D7 (a)): the centre's «Mostri», the models of the GM's library
 // (monsterModelStore.js): the list with search, book and portrait, each model's stat block, «Togli»; «Nuovo mostro» and
 // «Apri» open the sheet's editor on a model (DG4-D5 (a), monsterModelEditor.js). It writes on no token: a token keeps
-// its own copy of the card.
+// its own copy of the card. DG-5c: «Ripara ritratti», in the VTT, keeps the portraits in its Raccolta
+// (monsterModelPortraits.js).
+import { portraitSharing } from "#platform";
+import { monsterPortraitsText, shareMonsterPortraits } from "./monsterModelPortraits.js";
 import { monsterModelFacts, monsterModelInitials, monsterModelSearch } from "./monsterModelCore.js";
 import { createMonsterModelStore, notifyMonsterModelsChanged, onMonsterModelsChanged } from "./monsterModelStore.js";
 import { createMonsterStatblockTextLoader } from "./monsterStatblockTextLoader.js";
@@ -18,6 +21,7 @@ export function mountMonsterModelPanel(container, {
   onChanged = onMonsterModelsChanged,
   timers = globalThis,
   openEditor = (ref) => import("./monsterModelEditor.js").then(({ openMonsterModelEditor }) => openMonsterModelEditor(ref)),
+  portraits = { offered: portraitSharing, share: (target) => shareMonsterPortraits(target) },
 } = {}) {
   if (!container) return { refresh: async () => {}, dispose() {} };
   const state = { models: [], query: "", open: "", armed: "", busy: false, message: { text: "", tone: "" } };
@@ -122,6 +126,14 @@ export function mountMonsterModelPanel(container, {
     create.addEventListener("click", () => void Promise.resolve(openEditor("")).catch((error) => console.warn("[monster-models] scheda:", error?.message || error)));
     const bar = el("div", "monster-model-bar");
     bar.append(search, create);
+    if (portraits.offered()) {
+      const repair = el("button", "secondary", "Ripara ritratti");
+      repair.type = "button";
+      repair.dataset.monsterModelPortraits = "1";
+      repair.disabled = state.busy;
+      repair.addEventListener("click", () => void repairPortraits());
+      bar.append(repair);
+    }
     const list = el("div", "pack-list");
     list.dataset.monsterModelList = "1";
     const nodes = [bar, list];
@@ -181,6 +193,19 @@ export function mountMonsterModelPanel(container, {
     }
     state.busy = false;
     if (state.open === model.key) state.open = "";
+    await refresh();
+  }
+
+  async function repairPortraits() {
+    state.busy = true;
+    state.message = { text: "Ritratti in corso…", tone: "" };
+    render();
+    try {
+      state.message = { text: monsterPortraitsText(await portraits.share(store)), tone: "ok" };
+    } catch (error) {
+      state.message = { text: `Ritratti non riparati: ${error?.message || error}.`, tone: "error" };
+    }
+    state.busy = false;
     await refresh();
   }
 

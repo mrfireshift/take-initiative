@@ -88,7 +88,7 @@ import { createFiveToolsArchivePanel } from "./fiveToolsArchivePanel.js";
 import { monsterStatblockOf, monsterStatblockSectionsToClear, monsterStatblockTargets, sameMonsterStatblock } from "./monsterStatblockShareCore.js";
 import { setTokenDisplayName, statblockReplacesHitPoints, statblockTokenName } from "./tokenNameCore.js";
 import { setTokenPortrait, tokenPortraitUrl } from "./tokenPortraitCore.js";
-import { portraitAddress } from "#platform";
+import { portraitAddress, sharedPortrait } from "#platform";
 import { MONSTER_TOKEN_SIZES, monsterTokenSizeText, planMonsterTokenSize } from "./tokenSizeCore.js";
 import { fiveToolsTokenUrl } from "./fiveToolsArchiveCore.js";
 import { fiveToolsBase, loadFiveToolsSource } from "./fiveToolsSource.js";
@@ -5997,6 +5997,8 @@ async function saveMonsterModel(submit) {
     }
     const { model, other, error } = monsterModelAfterSave({ previous: monsterModel, card, portrait, importApplied: modelImportApplied, changed: editorChanged });
     if (error) throw new Error(error);
+    // DG-5c of the VTT: the portrait kept in its Raccolta, for every campaign; one not found keeps its address.
+    if (model.portrait) model.portrait = await sharedPortrait(model.portrait, model.name).catch(() => model.portrait);
     const store = await monsterModelStore();
     if (!monsterModel || other) {
       const existing = await store.get(model.ref);
