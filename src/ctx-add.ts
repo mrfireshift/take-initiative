@@ -30,7 +30,7 @@ async function getCtxItemsSafe(): Promise<string[]> {
 /* ----------------------- THEME (identico a ctx-mark) ----------------------- */
 export function applyTheme(t: Theme) {
   const text  = t.text?.primary ?? (t.mode === "DARK" ? "#fff" : "#111");
-  const hover = t.mode === "DARK" ? "rgba(255,255,255,.06)" : "rgba(0,0,0,.06)";
+  const hover = t.mode === "DARK" ? "rgba(255,255,255,.12)" : "rgba(0,0,0,.08)";
   const r = document.documentElement.style;
   r.setProperty("--obrt-text", text);
   r.setProperty("--obrt-hover", hover);

@@ -89,11 +89,10 @@ async function dumpItems(ids, label) {
   }
 
   /* ----------------------- Altezza submenu (embed) ------------------------ */
-  const ROW_H = 28;
-  const GAP_Y = 6;
-  const PAD_Y = 8;
-  const EMBED_3ROWS_H = PAD_Y * 2 + ROW_H * 3 + GAP_Y * 2; // = 124px
-  const EMBED_4ROWS_H = PAD_Y * 2 + ROW_H * 4 + GAP_Y * 3; // = 170px circa
+  // ctx-mark.html and ctx-add.html: four rows of the card menu (31px), 4px around (MC-D4 of the VTT).
+  const ROW_H = 31;
+  const PAD_Y = 4;
+  const EMBED_4ROWS_H = PAD_Y * 2 + ROW_H * 4; // = 132px
   // ctx-conditions.html: 7 rows of quick conditions (28px, 2px apart), the "Tutte le condizioni…" row, 6px padding.
   const CONDITIONS_EMBED_H = 6 * 2 + 28 * 7 + 2 * 6 + 4 + 34;
 
