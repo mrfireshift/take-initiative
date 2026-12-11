@@ -5,6 +5,7 @@
 // DG4-D3 (a): only a monster's card with a reference makes a model; a card filled by hand, without an import, does not.
 import { ID } from "./constants.js";
 import { isMonsterProfileCard } from "./monsterProfileCore.js";
+import { normalizedItemName } from "./factionRegistryCore.js";
 import { monsterStatblockOf } from "./monsterStatblockShareCore.js";
 import { monsterStatblockTextKey } from "./monsterStatblockTextCore.js";
 
@@ -14,6 +15,15 @@ export const MONSTER_MODEL_ORIGINS = Object.freeze(["adopted", "import"]);
 export const MAX_MONSTER_MODEL_RECORD = 256 * 1024;
 const MAX_NAME = 80;
 const MAX_PORTRAIT = 2048;
+// DG4-D6 (a): the other names a model answers to, those of the tokens it came from or was saved from for everyone.
+const MAX_NAMES = 20;
+
+// The names, as the registry compares them (normalizedItemName), without the model's own.
+function namesOf(values, own) {
+  const ownName = normalizedItemName(own);
+  return [...new Set((Array.isArray(values) ? values : []).map((value) => normalizedItemName(value).slice(0, MAX_NAME)))]
+    .filter((value) => value && value !== ownName).slice(0, MAX_NAMES);
+}
 
 export const monsterModelKey = (ref) => monsterStatblockTextKey(ref);
 
@@ -29,9 +39,9 @@ const portraitOf = (value) => {
   return url && url.length <= MAX_PORTRAIT && !url.startsWith("data:") ? url : "";
 };
 
-// The model of a monster's card: { version, key, ref, name, book, source, card, portrait, edited, origin, updatedAt },
-// or null (not a monster's card, no reference, too large).
-export function monsterModelFromCard({ name = "", card = null, portrait = "", origin = "adopted", updatedAt = 0 } = {}, now = Date.now()) {
+// The model of a monster's card: { version, key, ref, name, names, book, source, card, portrait, edited, origin,
+// updatedAt }, or null (not a monster's card, no reference, too large). `name` (a token's) and `names` join the names.
+export function monsterModelFromCard({ name = "", names = [], card = null, portrait = "", origin = "adopted", updatedAt = 0 } = {}, now = Date.now()) {
   if (!isMonsterProfileCard(card)) return null;
   const ref = String(card.monster?.ref || "").trim();
   const key = monsterModelKey(ref);
@@ -42,10 +52,12 @@ export function monsterModelFromCard({ name = "", card = null, portrait = "", or
     version: MONSTER_MODEL_VERSION, key, ref: ref.slice(0, 120),
     // The monster's name is the reference's (a token's may be «Goblin 2», or a character's under a transformation).
     name: String(ref.split("|")[0] || name || "").trim().slice(0, MAX_NAME),
+    names: [],
     book: monsterModelBook(ref, source), source, card: statblock, portrait: portraitOf(portrait), edited: false,
     origin: MONSTER_MODEL_ORIGINS.includes(origin) ? origin : "adopted",
     updatedAt: Number(updatedAt) > 0 ? Number(updatedAt) : now,
   };
+  model.names = namesOf([...(Array.isArray(names) ? names : []), name], model.name);
   return JSON.stringify(model).length <= MAX_MONSTER_MODEL_RECORD ? model : null;
 }
 
@@ -75,14 +87,17 @@ export function monsterModelsToAdopt({ registry = {}, tokens = [], known = new S
   }
   const chosen = new Map();
   const portraits = new Map();
+  const names = new Map();
   for (const candidate of candidates) {
     const model = monsterModelFromCard({ ...candidate, origin: "adopted" }, now);
     if (!model || known.has(model.key)) continue;
     if (model.portrait && !portraits.has(model.key)) portraits.set(model.key, model.portrait);
+    names.set(model.key, [...(names.get(model.key) || []), ...model.names]);
     const current = chosen.get(model.key);
     if (!current || model.updatedAt > current.updatedAt) chosen.set(model.key, model);
   }
-  return [...chosen.values()].map((model) => (model.portrait ? model : { ...model, portrait: portraits.get(model.key) || "" }));
+  return [...chosen.values()].map((model) => ({ ...model, portrait: model.portrait || portraits.get(model.key) || "",
+    names: namesOf(names.get(model.key), model.name) }));
 }
 
 // DG-4b: the centre's list, by name (then book), with the models whose name or book holds every word of the query
@@ -122,9 +137,12 @@ export function monsterModelEditorUrl(ref = "") {
 // The model the editor's Salva writes: { model, other, error }. `card` is the editor's card (mergeInitiativeCardFields);
 // an import applied since the opening makes the model the import's, a save without one is a correction («modificata»).
 // `other`: the card is now another monster's (a block of another monster imported over it), a model of its own.
-export function monsterModelAfterSave({ previous = null, card = null, portrait = "", importApplied = false, changed = false } = {}, now = Date.now()) {
+export function monsterModelAfterSave({ previous = null, card = null, portrait = "", importApplied = false, changed = false, name = "" } = {}, now = Date.now()) {
   const model = monsterModelFromCard({
     card,
+    // DG4-D6 (a): the names it had, with the token's it is saved from.
+    name,
+    names: previous && previous.key === monsterModelKey(card?.monster?.ref) ? previous.names : [],
     portrait: portrait || previous?.portrait || "",
     origin: importApplied || !previous ? "import" : previous.origin,
     updatedAt: now,
@@ -149,4 +167,45 @@ export function monsterModelTokenTargets(items = [], sourceId = "", card = null)
 // Whether the editor's card makes «Solo questo token / Salva per tutti»: a monster's card with a reference.
 export function monsterModelSaveChoice(monsterProfile) {
   return !!monsterModelKey(monsterProfile?.ref);
+}
+
+// DG-4d, DG4-D6 (a): the models by the names a token may have (the model's own and its other names, as the registry
+// compares them), the newest winning a name two share; and by reference, for DG4-D7 (a).
+export function monsterModelIndex(models = []) {
+  const byName = new Map();
+  const byKey = new Map();
+  for (const model of (Array.isArray(models) ? models : []).filter(isMonsterModel)) {
+    byKey.set(model.key, model);
+    for (const name of [normalizedItemName(model.name), ...(Array.isArray(model.names) ? model.names : [])]) {
+      if (!name) continue;
+      const current = byName.get(name);
+      if (!current || Number(model.updatedAt) > Number(current.updatedAt)) byName.set(name, model);
+    }
+  }
+  return { byName, byKey };
+}
+
+// The model a token without a card takes (by its name), never a character's.
+export function monsterModelForItem(index, item) {
+  if (!index?.byName || String(item?.metadata?.[`${ID}/meta`]?.attitude || "").trim().toLowerCase() === "pc") return null;
+  return index.byName.get(normalizedItemName(item)) || null;
+}
+
+export function monsterModelHasRef(index, ref) {
+  const key = monsterModelKey(ref);
+  return !!key && !!index?.byKey?.has(key);
+}
+
+// DG-4d: the registry's entry a token's hydration reads, with the library (DG4-D2, DG4-D6 and DG4-D7, all (a)).
+// - A token with a card keeps it: a monster's entry whose model the library has is ignored ("ignored").
+// - A token without a card takes the model of its name, or the model of the monster's entry it finds ("model").
+// - Otherwise the registry's entry as it is ("registry"). `entryIsMonster`: a monster's card, not a character's.
+export function monsterModelRegistryEntry({ index = null, item = null, entry = null, hasTokenCard = false, entryIsMonster = false } = {}) {
+  if (!index?.byName || !index?.byKey) return { entry, source: "registry" };
+  const profile = entry?.profile && typeof entry.profile === "object" ? entry.profile : entry;
+  const entryModel = entryIsMonster ? index.byKey.get(monsterModelKey(profile?.monster?.ref)) || null : null;
+  if (hasTokenCard) return entryModel ? { entry: null, source: "ignored" } : { entry, source: "registry" };
+  const model = monsterModelForItem(index, item) || entryModel;
+  if (!model) return { entry, source: "registry" };
+  return { entry: { name: String(item?.name || ""), profile: structuredClone(model.card), updatedAt: Number(model.updatedAt) || 0 }, source: "model" };
 }

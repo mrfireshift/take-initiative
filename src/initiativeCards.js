@@ -826,12 +826,33 @@ function newerRegistryCardProfile(item, tokenRaw, registry, { sameActorOnly = fa
 }
 
 // recordHistory false: the token's realignment writes no History entry (lot R1b).
-export async function loadInitiativeCard(item, { hydrate = false, registry, deferWrites = false, recordHistory = true } = {}) {
+// monsterModels (DG-4d): the library's index (monsterModelLookup.js); read for a GM's hydration when not given, never
+// for a reading without hydration (a player's).
+export async function loadInitiativeCard(item, { hydrate = false, registry, deferWrites = false, recordHistory = true, monsterModels } = {}) {
   const resolvedRegistry = registry === undefined
     ? (await readInitiativeCardRegistry()).registry
     : registry;
   const keys = initiativeCardRegistryKeys(item);
-  const roomEntry = findInitiativeCardRegistryEntry(resolvedRegistry, item);
+  const registryEntry = findInitiativeCardRegistryEntry(resolvedRegistry, item);
+  // DG-4d: a token without a card takes its monster's model; a token with a card keeps it against a monster's entry
+  // the library has (DG4-D2, DG4-D6 and DG4-D7, all (a)).
+  // Loaded only here (monsterModelLookup.js): its core would bring the spell catalog to the light pages.
+  const lookup = hydrate || monsterModels
+    ? await import("./monsterModelLookup.js").catch(() => null)
+    : null;
+  const modelIndex = monsterModels !== undefined
+    ? monsterModels
+    : hydrate && lookup ? await lookup.readMonsterModelIndex() : null;
+  const registryProfile = roomEntryProfile(registryEntry);
+  const cardOfToken = item?.metadata?.[META_KEY]?.[INITIATIVE_CARD_FIELD];
+  const { entry: roomEntry, source: roomSource } = !lookup ? { entry: registryEntry, source: "registry" } : lookup.monsterModelRegistryEntry({
+    index: modelIndex,
+    item,
+    entry: registryEntry,
+    hasTokenCard: !!(cardOfToken && typeof cardOfToken === "object"),
+    entryIsMonster: !!registryProfile && registryEntry?.deleted !== true && isMonsterProfileCard(registryProfile)
+      && !isActorIdentityCandidate(item, registryProfile),
+  });
   const roomProfile = roomEntryProfile(roomEntry);
   const roomDeleted = roomEntry?.deleted === true;
   const hasRoomVersion = !!roomProfile || roomDeleted;
@@ -943,7 +964,8 @@ export async function loadInitiativeCard(item, { hydrate = false, registry, defe
     // Read-through migration: ogni apertura GM riallinea chiave asset, fallback
     // nome, metadata stanza e backup locale, anche per schede legacy.
     await runInitiativeCardHydrationWrites(async () => {
-      await updateRoomCards((next) => {
+      // An entry the library makes ignored is left as it is.
+      if (roomSource !== "ignored") await updateRoomCards((next) => {
         const previousEntry = roomEntry && typeof roomEntry === "object" ? roomEntry : {};
         const entry = {
           ...previousEntry,
@@ -1031,16 +1053,25 @@ export function restoreInitiativeCardQuickActionsFromMemory(itemIds) {
     if (typeof options.isCurrent === "function" && !options.isCurrent()) {
       throw new Error("scene-stale-after-card-registry-read");
     }
-    const candidates = initiativeCardQuickActionMemoryCandidates(eligible, registry, {
+    const registryCandidates = initiativeCardQuickActionMemoryCandidates(eligible, registry, {
       metadataKey: META_KEY,
       profileField: INITIATIVE_CARD_FIELD,
     });
+    // DG-4d: a token without a card whose name has a monster in the library takes its card too (DG4-D6 (a)).
+    const lookup = await import("./monsterModelLookup.js").catch(() => null);
+    const monsterModels = lookup ? await lookup.readMonsterModelIndex() : null;
+    if (typeof options.isCurrent === "function" && !options.isCurrent()) {
+      throw new Error("scene-stale-after-card-models-read");
+    }
+    const candidates = [...registryCandidates, ...eligible.filter((item) => !registryCandidates.includes(item)
+      && !item.metadata?.[META_KEY]?.[INITIATIVE_CARD_FIELD]
+      && !!lookup?.monsterModelForItem(monsterModels, item))];
     const restoredIds = [];
     for (const item of candidates) {
       if (typeof options.isCurrent === "function" && !options.isCurrent()) {
         throw new Error("scene-stale-before-card-hydrate");
       }
-      const profile = await loadInitiativeCard(item, { hydrate: true, registry });
+      const profile = await loadInitiativeCard(item, { hydrate: true, registry, monsterModels });
       if (typeof options.isCurrent === "function" && !options.isCurrent()) {
         throw new Error("scene-stale-after-card-hydrate");
       }

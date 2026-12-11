@@ -130,7 +130,7 @@ test("le azioni rapide vengono reidratate dalla memoria senza aprire la scheda",
   );
   assert.match(
     initiativeCardsSource,
-    /loadInitiativeCard\(item,\s*\{\s*hydrate:\s*true,\s*registry\s*\}\)/,
+    /loadInitiativeCard\(item,\s*\{\s*hydrate:\s*true,\s*registry(?:,\s*monsterModels)?\s*\}\)/,
   );
   assert.match(
     initiativeSource,

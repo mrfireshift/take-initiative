@@ -6045,7 +6045,7 @@ async function writeMonsterModelFromToken(card, { importApplied = false, changed
     const previous = await store.get(card?.[MONSTER_PROFILE_FIELD]?.ref);
     const differs = !previous || JSON.stringify(monsterStatblockOf(card)) !== JSON.stringify(previous.card);
     const { model, error } = monsterModelAfterSave({ previous, card, portrait: portrait || previous?.portrait || tokenPortraitUrl(item),
-      importApplied, changed: changed && differs });
+      importApplied, changed: changed && differs, name: item?.name });
     if (error) return `Mostro della libreria non aggiornato: ${error}`;
     const kept = await store.put(model);
     const { notifyMonsterModelsChanged } = await import("./monsterModelStore.js");

@@ -1210,3 +1210,61 @@ test("A1: togliere un personaggio dalla stanza («Giocatori») non lo toglie dal
     await stopRuntime(runtime);
   }
 });
+
+// DG-4d of the VTT's docs/STUDIO_DATI_DI_GIOCO.md (DG4-D2, DG4-D6, DG4-D7 (a)): the library's monster models at the GM's
+// hydration of a card.
+const { monsterModelFromCard, monsterModelIndex } = await import("../src/monsterModelCore.js");
+const monsterCard = (ref, armorClass, extra = {}) => ({ armorClass, notes: "", quickActions: [], monster: { source: "5etools", ref }, ...extra });
+const monsterToken = (id, name, card) => ({ id, name, layer: "CHARACTER", metadata: { [META_KEY]: { attitude: "enemy", ...(card ? { initiativeCard: card } : {}) } } });
+
+test("DG-4d: un token senza scheda prende quella del mostro della libreria, per nome o per uno dei suoi altri nomi", async () => {
+  reset();
+  const models = monsterModelIndex([monsterModelFromCard({ name: "Goblin capo", card: monsterCard("Goblin|MM", 15) }, 500)]);
+  assert.deepEqual(models.byName.get("goblin capo")?.names, ["goblin capo"]);
+  scene.items = [monsterToken("g-capo", "Goblin capo"), monsterToken("g-nome", "Goblin")];
+  const runtime = await startRuntime();
+  try {
+    for (const item of clone(scene.items)) {
+      const profile = await runtime.cards.loadInitiativeCard(item, { hydrate: true, registry: {}, monsterModels: models });
+      assert.equal(profile.armorClass, 15, item.name);
+      const stored = scene.items.find((candidate) => candidate.id === item.id).metadata[META_KEY].initiativeCard;
+      assert.equal(stored.armorClass, 15);
+      assert.equal(stored.monster.ref, "Goblin|MM");
+      assert.equal(stored.updatedAt, 500);
+    }
+    // A character's token never takes a monster's model.
+    const pc = { id: "pc", name: "Goblin", layer: "CHARACTER", metadata: { [META_KEY]: { attitude: "pc" } } };
+    scene.items.push(pc);
+    const profile = await runtime.cards.loadInitiativeCard(clone(pc), { hydrate: true, registry: {}, monsterModels: models });
+    assert.equal(profile.armorClass, null);
+  } finally {
+    await stopRuntime(runtime);
+  }
+});
+
+test("DG-4d: un token con la sua scheda la tiene contro una voce più recente di un mostro che la libreria ha; senza il mostro il registro vale come prima", async () => {
+  reset();
+  const tokenCard = monsterCard("Goblin|MM", 12, { updatedAt: 10 });
+  const registry = { goblin: { name: "Goblin", profile: monsterCard("Goblin|MM", 18), updatedAt: 99 } };
+  room.metadata = {};
+  scene.items = [monsterToken("g1", "Goblin", tokenCard), monsterToken("o1", "Orco")];
+  const runtime = await startRuntime();
+  try {
+    const withModel = monsterModelIndex([monsterModelFromCard({ card: monsterCard("Goblin|MM", 16) }, 50)]);
+    let profile = await runtime.cards.loadInitiativeCard(clone(scene.items[0]), { hydrate: true, registry, monsterModels: withModel });
+    assert.equal(profile.armorClass, 12, "DG4-D2: the token keeps its copy");
+    assert.equal(Object.hasOwn(roomCardRegistry(), "goblin"), false, "an ignored entry is not rewritten");
+    // Without the model in the library, the registry's newer entry wins as before (DG4-D7 (a)).
+    profile = await runtime.cards.loadInitiativeCard(clone(scene.items[0]), { hydrate: false, registry, monsterModels: monsterModelIndex([]) });
+    assert.equal(profile.armorClass, 18);
+    // A token without a card finds the registry's monster entry by its name and takes the library's model of it.
+    const orcRegistry = { orco: { name: "Orco", profile: monsterCard("Orc|MM", 13), updatedAt: 99 } };
+    const orcModels = monsterModelIndex([monsterModelFromCard({ card: monsterCard("Orc|MM", 14) }, 60)]);
+    profile = await runtime.cards.loadInitiativeCard(clone(scene.items[1]), { registry: orcRegistry, monsterModels: orcModels });
+    assert.equal(profile.armorClass, 14);
+    profile = await runtime.cards.loadInitiativeCard(clone(scene.items[1]), { registry: orcRegistry, monsterModels: null });
+    assert.equal(profile.armorClass, 13);
+  } finally {
+    await stopRuntime(runtime);
+  }
+});
