@@ -136,3 +136,15 @@ test("L3: un frammento rifiutato per troppe richieste aspetta e riparte, un altr
     /message too large/,
   );
 });
+
+test("L2-3 of the VTT: without a limit (the VTT's host keeps LOCAL in the window) a large message goes whole", async () => {
+  const { buildChunkedTransportMessages } = await import("../src/effectsMutationTransportCore.js");
+  const { localMessageLimit } = await import("#platform");
+  const value = { notes: Array.from({ length: 40 }, (_, index) => `${index}:${"x".repeat(1000)}`) };
+  const direct = { requestId: "r1", value };
+  assert.deepEqual(buildChunkedTransportMessages("r1", direct, value, "prova-chunk-v1", undefined, { limit: null }), [direct]);
+  assert.ok(buildChunkedTransportMessages("r1", direct, value, "prova-chunk-v1", undefined, { limit: 16 * 1024 }).length > 1);
+  // Outside a host, in both versions, Owlbear's limit: the chunks as before.
+  assert.equal(localMessageLimit(), 16 * 1024);
+  assert.ok(buildChunkedTransportMessages("r1", direct, value, "prova-chunk-v1").length > 1);
+});

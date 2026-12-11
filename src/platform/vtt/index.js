@@ -337,6 +337,13 @@ export async function portraitAddress(url) {
   return host.keepImage(url);
 }
 
+// L2-3 of the VTT (docs/PIANO_FASE_5.md): the largest message between the pages of one window (LOCAL). The host keeps
+// LOCAL in the window, with no limit: null. Outside a host (Node, a page without the VTT), Owlbear's 16 kB.
+export function localMessageLimit() {
+  const host = findHost();
+  return host && !hostContractError(host) ? null : 16 * 1024;
+}
+
 // L2 of the VTT (docs/PIANO_FASE_5.md, contract 1.25, capability addressedMessages): a message of Take Initiative's to
 // some players (by OBR.player.id) and/or the GM ({ players, gm }), which the server delivers to their windows alone;
 // they hear it as OBR.broadcast.onMessage hears a broadcast. true when the host sent it; false without the capability,

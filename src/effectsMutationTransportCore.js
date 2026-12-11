@@ -1,3 +1,5 @@
+import { localMessageLimit } from "#platform";
+
 export const EFFECTS_MUTATION_RESULT_CHUNK_TYPE = "effects-mutation-result-chunk-v1";
 export const EFFECTS_MUTATION_COMMAND_CHUNK_TYPE = "effects-mutation-command-chunk-v1";
 
@@ -55,8 +57,11 @@ function splitUtf8(serialized, targetBytes = CHUNK_PAYLOAD_TARGET_BYTES) {
 
 // A message travels whole when it fits one broadcast, else as chunks of value's JSON: Owlbear refuses a broadcast over
 // 16 kB. The receiver's assembler (createChunkedTransportAssembler, same type) gives back what the whole message carried.
-export function buildChunkedTransportMessages(requestId, directMessage, value, type, tooLargeError = `${type}-too-large`) {
-  if (effectsMutationTransportJsonBytes(directMessage) <= DIRECT_MESSAGE_MAX_BYTES) {
+// limit: the platform's (L2-3 of the VTT): null, as in the VTT's host where LOCAL stays in the window, sends it whole.
+export function buildChunkedTransportMessages(
+  requestId, directMessage, value, type, tooLargeError = `${type}-too-large`, { limit = localMessageLimit() } = {},
+) {
+  if (limit === null || effectsMutationTransportJsonBytes(directMessage) <= DIRECT_MESSAGE_MAX_BYTES) {
     return [directMessage];
   }
 

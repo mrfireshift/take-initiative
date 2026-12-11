@@ -129,6 +129,12 @@ export async function portraitAddress(url) {
   return url;
 }
 
+// L2-3 of the VTT: the largest message between the pages of one window (LOCAL). Owlbear's broadcast refuses one over
+// 16 kB: the plugin sends larger ones in chunks.
+export function localMessageLimit() {
+  return 16 * 1024;
+}
+
 // L2 of the VTT: a message to some players or to the GM alone. Owlbear has no recipients: the caller broadcasts as
 // before, and each page keeps what is its own.
 export async function sendTo() {
