@@ -1,5 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { projectReminderNotices } from "./optionsProjection.js";
+import { hasCapability, sendTo } from "#platform";
+import { isDeathSaveReminderNotice, projectReminderNotices } from "./optionsProjection.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./optionsRuntime.js";
 import { selectOnlineRoomProfile, selectReminderProjectionPolicy } from "./optionsSelectors.js";
 import { playerAssignmentOfItem, withNoticeTargetPlayers } from "../playerAssignmentCore.js";
@@ -95,10 +96,30 @@ export async function sendProjectedReminderPayload(channel, payload = {}) {
     deliveries.push(sendProjectedPayload(channel, payload, "LOCAL", gmNotices));
   }
   if (playerNotices.length) {
-    deliveries.push(sendProjectedPayload(channel, payload, "REMOTE", playerNotices));
+    deliveries.push(sendPlayerNotices(channel, payload, playerNotices));
   }
   await Promise.all(deliveries);
   return { gm: gmNotices.length, player: playerNotices.length };
+}
+
+// L2 of the VTT: a death save of an assigned character goes to its player alone; on Owlbear it reaches everybody and
+// the other screens drop it (noticeReachesPlayer). Every other notice still goes to all: «solo i miei» is each screen's
+// own choice. The rest says the death saves went elsewhere, so that a screen keeps its reminders as with one payload.
+export async function sendPlayerNotices(channel, payload, notices, {
+  available = () => hasCapability("addressedMessages"), send = sendTo,
+} = {}) {
+  const own = notices.filter((notice) => isDeathSaveReminderNotice(notice)
+    && Array.isArray(notice?.targetPlayerIds) && notice.targetPlayerIds.length);
+  if (!own.length || !available()) return sendProjectedPayload(channel, payload, "REMOTE", notices);
+  const rest = notices.filter((notice) => !own.includes(notice));
+  const byPlayers = new Map();
+  for (const notice of own) {
+    const key = [...new Set(notice.targetPlayerIds.map(String))].sort().join("\n");
+    byPlayers.set(key, [...(byPlayers.get(key) || []), notice]);
+  }
+  if (rest.length) await sendProjectedPayload(channel, { ...payload, deathSavesElsewhere: true }, "REMOTE", rest);
+  for (const [key, group] of byPlayers) await send({ players: key.split("\n") }, channel, { ...payload, notices: group });
+  return undefined;
 }
 
 function sendProjectedPayload(channel, basePayload, destination, notices) {

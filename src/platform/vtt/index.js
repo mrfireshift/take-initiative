@@ -337,4 +337,17 @@ export async function portraitAddress(url) {
   return host.keepImage(url);
 }
 
+// L2 of the VTT (docs/PIANO_FASE_5.md, contract 1.25, capability addressedMessages): a message of Take Initiative's to
+// some players (by OBR.player.id) and/or the GM ({ players, gm }), which the server delivers to their windows alone;
+// they hear it as OBR.broadcast.onMessage hears a broadcast. true when the host sent it; false without the capability,
+// and the caller broadcasts as on Owlbear. Fails with the host's reason.
+export async function sendTo(recipients, channel, data) {
+  if (!hasCapability("addressedMessages")) return false;
+  const host = findHost();
+  if (!host || typeof host.sendTo !== "function") return false;
+  const players = Array.isArray(recipients?.players) ? recipients.players.map(String).filter(Boolean) : [];
+  await host.sendTo({ players, gm: recipients?.gm === true }, channel, data);
+  return true;
+}
+
 export { mountImageRelink } from "./imageRelink.js";

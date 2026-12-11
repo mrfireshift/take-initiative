@@ -129,6 +129,12 @@ export async function portraitAddress(url) {
   return url;
 }
 
+// L2 of the VTT: a message to some players or to the GM alone. Owlbear has no recipients: the caller broadcasts as
+// before, and each page keeps what is its own.
+export async function sendTo() {
+  return false;
+}
+
 // The Owlbear host never requests a relink of a stored VTT image.
 export function mountImageRelink() {
   return () => {};

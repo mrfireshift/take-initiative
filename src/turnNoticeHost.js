@@ -381,8 +381,10 @@ export function mountTurnNoticeHost() {
     const restNotices = noticesForThisScreen(allRest.notices);
     const rest = restNotices.length === (allRest.notices || []).length ? allRest : { ...allRest, notices: restNotices };
     if (deathSaves.length) void receiveDeathSaveNotices(deathSaves, event.data.rearmActivationIds);
-    // As before: without death saves the payload always goes on, an empty one closes the previous reminders.
-    if (!allDeathSaves.length || rest.notices.length) receiveNoticePayload(rest);
+    // As before: without death saves the payload always goes on, an empty one closes the previous reminders. The rest of
+    // a payload whose death saves went to their players alone (L2 of the VTT) counts as one that had them.
+    const hadDeathSaves = allDeathSaves.length > 0 || event.data.deathSavesElsewhere === true;
+    if (!hadDeathSaves || rest.notices.length) receiveNoticePayload(rest);
   });
   // A History Undo closes the death save the previous Undo reopened (historyReminderReplayCore.js).
   OBR.broadcast.onMessage(REMINDER_HISTORY_REARM_CHANNEL, (event) => {

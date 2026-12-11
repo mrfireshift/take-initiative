@@ -95,6 +95,32 @@ test("the sender (H4): the table only with the screen option, online always; one
   assert.equal(obr.sent.at(-1).data.type, "clear", "a console that closes clears its prompt");
 });
 
+test("L2 of the VTT: online with addressed messages, each player gets only their characters' rows; one who lost them gets the clear", async () => {
+  const obr = fakeObr();
+  const OTHER = "a1b2c3d4-0000-4000-8000-000000000002";
+  const knight = creature("knight", { initiativeCard: { armorClass: 15, spellbook: { spellIds: ["shield"] } },
+    assignedPlayer: { id: OTHER, name: "Bruno" } }, "Ser");
+  const addressedSent = [];
+  const addressed = { available: () => true, send: async (recipients, channel, data) => { addressedSent.push({ recipients, channel, data }); return true; } };
+  const online = createReactionNoticeBroadcaster({ obr, online: async () => true, addressed });
+  const both = { phase: "before", signature: "before|draft|both", items: [orc, mage, knight],
+    list: ["mage", "knight"].flatMap((targetId) => reactionPromptCandidates({ event: event(targetId), items: [orc, mage, knight],
+      state: { ...state, order: ["orc", "mage", "knight"] }, options: npcsOn }, "before")) };
+  assert.deepEqual(both.list.map((candidate) => candidate.reactorId), ["mage", "knight"]);
+  await online.update({ shown: both, event: event("mage"), options: {} });
+  assert.deepEqual(obr.sent, [], "nothing to everybody");
+  assert.deepEqual(addressedSent.map(({ recipients, data }) => [recipients.players, data.type, data.rows.map((row) => row.reactorName)]),
+    [[[PLAYER], "show", ["Mira"]], [[OTHER], "show", ["Ser"]]]);
+  // Same prompt, Bruno's row gone: Anna's rows again, Bruno the clear.
+  addressedSent.length = 0;
+  await online.update({ shown: { ...both, list: both.list.filter((candidate) => candidate.reactorId === "mage") }, event: event("mage"), options: {} });
+  assert.deepEqual(addressedSent.map(({ recipients, data }) => [recipients.players, data.type]), [[[PLAYER], "show"], [[OTHER], "clear"]]);
+  // Without the capability (Owlbear): the whole prompt to everybody, as before.
+  const owlbear = createReactionNoticeBroadcaster({ obr, online: async () => true, addressed: { available: () => false, send: async () => false } });
+  await owlbear.update({ shown: both, event: event("mage"), options: {} });
+  assert.deepEqual(obr.sent.map((message) => [message.data.type, message.data.rows.length, message.destination]), [["show", 2, "REMOTE"]]);
+});
+
 test("the GM's prompt: a player's Usa lights the row's Usa; Ignora is only a sign; another prompt's answer is not heard", async () => {
   const doc = { createElement: (tag) => new FakeNode(doc, tag) };
   const box = new FakeNode(doc, "div");

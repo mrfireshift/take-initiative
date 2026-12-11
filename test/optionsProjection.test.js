@@ -204,7 +204,9 @@ test("OPTIONS-002: i reminder pubblici usano solo la consegna REMOTE redatta", (
   assert.match(broadcast, /reminderSenderIsGMPromise/);
   assert.match(broadcast, /Promise\.all\(\[/);
   assert.match(broadcast, /sendProjectedPayload\(channel, payload, "LOCAL", gmNotices\)/);
-  assert.match(broadcast, /sendProjectedPayload\(channel, payload, "REMOTE", playerNotices\)/);
+  // The player copy goes REMOTE, redacted; with the VTT's addressed messages a death save goes to its player alone (L2).
+  assert.match(broadcast, /sendPlayerNotices\(channel, payload, playerNotices\)/);
+  assert.match(broadcast, /sendProjectedPayload\(channel, payload, "REMOTE", notices\)/);
   assert.doesNotMatch(broadcast, /destination: "ALL"/);
 
   for (const file of [

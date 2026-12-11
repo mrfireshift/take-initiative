@@ -21,6 +21,10 @@ test("both implementations export the same names", async () => {
   assert.deepEqual(Object.keys(platform).sort(), Object.keys(obr).sort());
 });
 
+test("L2 of the VTT: outside a host with addressed messages, sendTo sends nothing and says so", async () => {
+  assert.equal(await platform.sendTo({ players: ["p1"], gm: true }, "canale", { a: 1 }), false);
+});
+
 test("capabilities name every known capability, as booleans; outside a host all are off", () => {
   const capabilities = platform.capabilities();
   assert.deepEqual(Object.keys(capabilities).sort(), [...CAPABILITY_NAMES].sort());

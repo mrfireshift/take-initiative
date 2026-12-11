@@ -48,7 +48,9 @@ test("il GM annota la copia per i giocatori e l'host filtra senza perdere la chi
   assert.match(broadcast, /await noticeTokenInfo\(rawNotices, \{ withPlayers: online \}\)/);
   assert.match(broadcast, /withNoticeTargetPlayers\(withoutHiddenTokenNotices\(projectedPlayerNotices, tokenInfo\.hidden\), tokenInfo\.playersByToken\)/);
   assert.match(host, /const deathSaves = noticesForThisScreen\(allDeathSaves, \{ deathSave: true \}\);/);
-  assert.match(host, /if \(!allDeathSaves\.length \|\| rest\.notices\.length\) receiveNoticePayload\(rest\);/);
+  // L2 of the VTT: the rest of a payload whose death saves went to their players alone counts as one that had them.
+  assert.match(host, /const hadDeathSaves = allDeathSaves\.length > 0 \|\| event\.data\.deathSavesElsewhere === true;/);
+  assert.match(host, /if \(!hadDeathSaves \|\| rest\.notices\.length\) receiveNoticePayload\(rest\);/);
 });
 
 test("chi entra a combattimento in corso chiede il turno al GM, che risponde solo a lui e solo in Online", () => {

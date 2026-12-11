@@ -2,6 +2,7 @@
 // the table (R6a) it only says who can react, with what and why: the GM clicks. Online (R6b) the player's own rows
 // have Usa and Ignora; the answer goes to the GM, whose prompt lights the row (decision H5). It writes nothing.
 import OBR from "@owlbear-rodeo/sdk";
+import { sendTo } from "#platform";
 import { REACTION_NOTICE_CHANNEL, REACTION_NOTICE_POPOVER_ID, normalizeReactionNotice } from "./reactionNoticeCore.js";
 
 const box = document.getElementById("reaction-notice");
@@ -32,8 +33,12 @@ async function answer(row, choice, foot) {
   let playerName = "";
   try { playerName = await OBR.player.getName(); } catch {}
   try {
-    await OBR.broadcast.sendMessage(REACTION_NOTICE_CHANNEL, { type: "answer", promptId: notice.promptId, key: row.key, choice,
-      playerId: notice.selfId, playerName: playerName || row.reactorName }, { destination: "REMOTE" });
+    const reply = { type: "answer", promptId: notice.promptId, key: row.key, choice,
+      playerId: notice.selfId, playerName: playerName || row.reactorName };
+    // The answer is the GM's (L2 of the VTT); on Owlbear it goes to everybody, and only the GM's prompt hears it.
+    if (!(await sendTo({ gm: true }, REACTION_NOTICE_CHANNEL, reply))) {
+      await OBR.broadcast.sendMessage(REACTION_NOTICE_CHANNEL, reply, { destination: "REMOTE" });
+    }
     foot.replaceChildren(element("span", choice === "use" ? "Inviato al GM: conferma lui." : "Il GM lo sa.", "reaction-notice-sent"));
   } catch {
     answered = false;
