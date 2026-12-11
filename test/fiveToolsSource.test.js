@@ -118,3 +118,27 @@ test("ET-4: the portrait's address: on Owlbear and outside a host as it is; in t
     await assert.rejects(vtt.portraitAddress(copy), /non è nella copia/);
   });
 });
+
+test("DG-3: the copy managed from the centre: in the VTT from 1.28 the host's three functions; on Owlbear and before, none", async () => {
+  const obr = await import("../src/platform/obr/index.js");
+  assert.equal(obr.fiveToolsCopyManager(), null);
+  assert.equal(platform.fiveToolsCopyManager(), null);
+  const vtt = await import("../src/platform/vtt/index.js");
+  await withGlobal("window", { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.27`, sdk: {} } }, async () => {
+    assert.equal(vtt.fiveToolsCopyManager(), null);
+    const asked = [];
+    const state = { source: null, running: false };
+    globalThis.window.__tivttHost = {
+      contractVersion: `${CONTRACT_MAJOR}.28`, sdk: {},
+      fiveToolsState: async () => state, fiveToolsUpdate: async () => { asked.push("update"); return state; },
+      fiveToolsSetSource: async (source) => { asked.push(source); return state; },
+    };
+    const manager = vtt.fiveToolsCopyManager();
+    assert.equal(await manager.state(), state);
+    await manager.update();
+    await manager.setSource({ data: "o/src", images: "o/img" });
+    assert.deepEqual(asked, ["update", { data: "o/src", images: "o/img" }]);
+    delete globalThis.window.__tivttHost.fiveToolsSetSource;
+    assert.equal(vtt.fiveToolsCopyManager(), null);
+  });
+});

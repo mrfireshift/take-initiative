@@ -14,6 +14,11 @@ export function loadFiveToolsSource() {
   return loading;
 }
 
+// DG-3 of the VTT: the copy changed (the centre «Dati» updated it or wrote its source): the next load asks again.
+export function forgetFiveToolsSource() {
+  loading = null;
+}
+
 // The copy, once it answered: { data, images, version, updatedAt } or null.
 export function fiveToolsSourceNow() {
   return source;

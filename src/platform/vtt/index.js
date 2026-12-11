@@ -394,6 +394,20 @@ export async function fiveToolsSource() {
   }
 }
 
+// DG-3 of the VTT (docs/STUDIO_DATI_DI_GIOCO.md, contract 1.28, DG-D5 (b)): the copy of 5eTools of the VTT's server,
+// managed from the centre «Dati»: { state, update, setSource }, the host's fiveToolsState, fiveToolsUpdate and
+// fiveToolsSetSource. In the GM's window of a host of 1.28; null elsewhere (the table, a player, an older host, Node).
+export function fiveToolsCopyManager() {
+  const host = findHost();
+  if (!host || hostContractError(host)) return null;
+  if (typeof host.fiveToolsState !== "function" || typeof host.fiveToolsUpdate !== "function" || typeof host.fiveToolsSetSource !== "function") return null;
+  return {
+    state: () => host.fiveToolsState(),
+    update: () => host.fiveToolsUpdate(),
+    setSource: (source) => host.fiveToolsSetSource(source),
+  };
+}
+
 // ET-4 of the VTT (docs/STUDIO_5ETOOLS_LOCALE.md, contract 1.24, ET-D8 (a)): the address a portrait is written with on
 // a token. A picture of the VTT's copy of 5eTools is kept in the campaign by the host, and its address there
 // (/files/<hash>) is written instead: the token never carries the copy's key, and the picture travels with the

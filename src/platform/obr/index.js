@@ -138,6 +138,12 @@ export async function fiveToolsSource() {
   return null;
 }
 
+// DG-3 of the VTT: the copy of 5eTools of the VTT's server, managed from the centre «Dati». Owlbear has none: the
+// centre shows only the addresses of this browser (Dati → Fonti → 5eTools).
+export function fiveToolsCopyManager() {
+  return null;
+}
+
 // ET-4 of the VTT: the address a portrait is written with on a token. On Owlbear, the address as it is.
 export async function portraitAddress(url) {
   return url;

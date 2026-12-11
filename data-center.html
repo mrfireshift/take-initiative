@@ -32,6 +32,11 @@
       .actor-archive-duplicate-choice { display: flex; gap: 8px; align-items: baseline; font-weight: var(--obrt-weight-regular); cursor: pointer; }
       .campaign-import-plan { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 18px; font-weight: var(--obrt-weight-regular); }
       .campaign-import-buttons { display: flex; gap: 6px; }
+      /* DG-3: the copy of 5eTools of the VTT's server (fiveToolsCopyPanel.js). */
+      .five-tools-copy-facts { margin: 4px 0 0; padding-left: 18px; color: var(--obrt-muted); font-size: var(--obrt-type-secondary); }
+      .five-tools-copy-error { margin: 4px 0 0; color: #fecaca; font-size: var(--obrt-type-secondary); }
+      .five-tools-copy-form { display: grid; gap: 6px; margin-top: 6px; }
+      .five-tools-copy-form[hidden], [data-fivetools-copy-actions][hidden] { display: none; }
       /* The private packs (privatePackPanel.js), as in the Enciclopedia's Pacchetti. */
       .data-packs { display: grid; gap: 6px; margin-top: 6px; font-weight: var(--obrt-weight-regular); }
       .pack-list { display: flex; flex-direction: column; gap: 6px; }
@@ -82,6 +87,34 @@
               <div><h2 id="sources-title">Fonti</h2></div>
               <span class="scope-badge local">Questo browser</span>
             </div>
+            <article class="option-card compact-card" data-fivetools-copy-card hidden>
+              <div class="option-card-heading">
+                <div>
+                  <h3>Copia di 5eTools del server</h3>
+                  <p data-fivetools-copy-line role="status" aria-live="polite"></p>
+                </div>
+              </div>
+              <ul class="five-tools-copy-facts" data-fivetools-copy-facts></ul>
+              <p class="five-tools-copy-error" data-fivetools-copy-error role="alert" hidden></p>
+              <form class="five-tools-copy-form" data-fivetools-copy-form hidden>
+                <div class="option-field">
+                  <label for="fiveToolsCopyData">Dati</label>
+                  <input id="fiveToolsCopyData" type="text" autocomplete="off" spellcheck="false" placeholder="proprietario/nome" data-fivetools-copy-input="data" />
+                </div>
+                <div class="option-field">
+                  <label for="fiveToolsCopyImages">Immagini</label>
+                  <input id="fiveToolsCopyImages" type="text" autocomplete="off" spellcheck="false" placeholder="proprietario/nome" data-fivetools-copy-input="images" />
+                </div>
+                <div class="data-actions">
+                  <button class="secondary" type="button" data-action="fivetools-copy-cancel">Annulla</button>
+                  <button class="secondary" type="submit" data-action="fivetools-copy-save">Salva</button>
+                </div>
+              </form>
+              <div class="data-actions" data-fivetools-copy-actions>
+                <button class="secondary" type="button" data-action="fivetools-copy-edit">Fonte…</button>
+                <button class="secondary" type="button" data-action="fivetools-copy-update">Aggiorna ora</button>
+              </div>
+            </article>
             <article class="option-card compact-card">
               <div class="option-card-heading"><div><h3>5eTools</h3></div></div>
               <div class="option-field five-tools-archive">

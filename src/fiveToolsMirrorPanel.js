@@ -104,14 +104,15 @@ export function mountFiveToolsMirrorPanel(root, {
   };
   root.addEventListener("click", onClick);
   fill();
-  // ET-3 of the VTT: the copy in use, said where the addresses are.
-  void Promise.resolve().then(loadSource).then((source) => {
+  // ET-3 of the VTT: the copy in use, said where the addresses are; read again when the centre says it changed (DG-3).
+  const sayCopy = () => Promise.resolve().then(loadSource).then((source) => {
     if (!source) return;
     for (const node of [archiveStatus, imagesStatus]) setStatus(node, `In uso: ${fiveToolsSourceLabel(source)}.`, "ok");
   }).catch((error) => console.warn("[data-center] 5eTools:", error?.message || error));
+  void sayCopy();
   return {
     save,
-    refresh: fill,
+    refresh: () => { fill(); return sayCopy(); },
     dispose() { root.removeEventListener("click", onClick); },
   };
 }

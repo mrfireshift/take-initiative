@@ -1,9 +1,10 @@
 // DG-2 of the VTT (its docs/STUDIO_DATI_DI_GIOCO.md): the page of the centre «Dati». It mounts the components that were
 // in the Options (the archive of the actors, the library, the addresses of 5eTools, the transfer of Take Initiative's
-// data), in the sheet (the books of 5eTools) and in the Enciclopedia (the private packs), each in its section. No datum changes place: the components keep their
+// data), in the sheet (the books of 5eTools) and in the Enciclopedia (the private packs), each in its section; since
+// DG-3 the VTT's copy of 5eTools, which was in the VTT's portal. No datum changes place: the components keep their
 // stores. For the GM.
 import OBR from "@owlbear-rodeo/sdk";
-import { platformName } from "#platform";
+import { fiveToolsCopyManager, platformName } from "#platform";
 import { DATA_CENTER_SECTIONS, closeDataCenter } from "./dataCenterPopover.js";
 
 const root = document.getElementById("data-center-app");
@@ -34,6 +35,16 @@ async function mountBooks() {
   return booksPanel.refresh();
 }
 
+// DG-3: a new copy of the VTT's server (a first copy, an update): the books and the line of the addresses read it again.
+let mirrorPanel = null;
+async function copyChanged() {
+  const { forgetFiveToolsSource, loadFiveToolsSource } = await import("./fiveToolsSource.js");
+  forgetFiveToolsSource();
+  await loadFiveToolsSource().catch(() => null);
+  mirrorPanel?.refresh?.();
+  if (booksPanel) await booksPanel.refresh?.();
+}
+
 let packsPanel = null;
 async function mountPacks() {
   if (packsPanel) return packsPanel.refresh();
@@ -51,8 +62,18 @@ function showSection(section) {
 
 function mountPanels() {
   for (const node of root.querySelectorAll("[data-platform-only]")) node.hidden = node.dataset.platformOnly !== platformName;
+  // DG-3 of the VTT: the copy of 5eTools of the VTT's server, where the platform has it.
+  const copyManager = fiveToolsCopyManager();
+  if (copyManager) {
+    import("./fiveToolsCopyPanel.js").then(({ mountFiveToolsCopyPanel }) => {
+      const panel = mountFiveToolsCopyPanel(root, { manager: copyManager, onCopyChanged: () => void copyChanged() });
+      disposers.push(panel);
+      void panel.refresh();
+    }, (error) => console.warn("[data-center] copia di 5eTools:", error?.message || error));
+  }
   import("./fiveToolsMirrorPanel.js").then(({ mountFiveToolsMirrorPanel }) => {
-    disposers.push(mountFiveToolsMirrorPanel(root));
+    mirrorPanel = mountFiveToolsMirrorPanel(root);
+    disposers.push(mirrorPanel);
   }, (error) => console.warn("[data-center] 5eTools:", error?.message || error));
   import("./actorArchivePanel.js").then(({ mountActorArchivePanel }) => {
     const panel = mountActorArchivePanel(root, {
