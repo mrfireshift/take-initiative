@@ -108,6 +108,7 @@ export default defineConfig(({ mode }) => {
         ctxElevation: path.resolve(process.cwd(), "ctx-elevation.html"),
         ctxSpells: path.resolve(process.cwd(), "ctx-spells.html"),
         ctxConditions: path.resolve(process.cwd(), "ctx-conditions.html"),
+        ctxMonster: path.resolve(process.cwd(), "ctx-monster.html"),
         effectsModal: path.resolve(process.cwd(), "effects-modal.html"),
         effectDuration: path.resolve(process.cwd(), "effect-duration.html"),
         spellPillActions: path.resolve(process.cwd(), "spell-pill-actions.html"),

@@ -209,3 +209,30 @@ export function monsterModelRegistryEntry({ index = null, item = null, entry = n
   if (!model) return { entry, source: "registry" };
   return { entry: { name: String(item?.name || ""), profile: structuredClone(model.card), updatedAt: Number(model.updatedAt) || 0 }, source: "model" };
 }
+
+// DG-5 (DG-D8 (a)): the tokens «Assegna» brings a model to: the selected creatures (CHARACTER, not attached), never a
+// character's token.
+export function monsterModelAssignTargets(items = [], selection = []) {
+  const wanted = new Set((Array.isArray(selection) ? selection : []).map(String));
+  return (Array.isArray(items) ? items : []).filter((item) => wanted.has(String(item?.id))
+    && item.layer === "CHARACTER" && !item.attachedTo
+    && String(item.metadata?.[`${ID}/meta`]?.attitude || "").trim().toLowerCase() !== "pc");
+}
+
+// DG5-D3 (a): where «Posa» puts a token: the cell at the middle of the view (`center`, a cell's centre), else the
+// nearest free one around it, ring by ring. A cell is taken when a creature's position is in it.
+export function monsterModelPlacementSpot(center = { x: 0, y: 0 }, dpi = 150, occupied = [], maxRing = 8) {
+  const size = Number(dpi) > 0 ? Number(dpi) : 150;
+  const taken = (spot) => (Array.isArray(occupied) ? occupied : [])
+    .some((point) => Math.abs(Number(point?.x) - spot.x) < size / 2 && Math.abs(Number(point?.y) - spot.y) < size / 2);
+  for (let ring = 0; ring <= maxRing; ring += 1) {
+    for (let dy = -ring; dy <= ring; dy += 1) {
+      for (let dx = -ring; dx <= ring; dx += 1) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+        const spot = { x: center.x + dx * size, y: center.y + dy * size };
+        if (!taken(spot)) return spot;
+      }
+    }
+  }
+  return { x: center.x, y: center.y };
+}

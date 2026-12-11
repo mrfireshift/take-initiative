@@ -187,3 +187,9 @@ export function mountImageRelink() {
 export function recordDatabase() {
   return globalThis.indexedDB;
 }
+
+// DG-5 of the VTT (docs/STUDIO_DATI_DI_GIOCO.md, DG5-D2 (a)): the picture of a token «Posa» makes for a monster without
+// a portrait. Owlbear does not take a picture written in the page: Take Initiative's own.
+export function monsterTokenImage() {
+  return { url: new URL("/tokens/monster.svg", String(globalThis.location?.origin || "http://localhost")).href, width: 256, height: 256, mime: "image/svg+xml" };
+}

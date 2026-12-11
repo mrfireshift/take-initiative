@@ -72,11 +72,15 @@ test("Manuali: a pack imported or removed is said to the Enciclopedia", async ()
   assert.equal(list.length, 0);
 });
 
-test("the tool «Dati» is the GM's and never becomes the active tool", async () => {
+test("«Dati» opens from the Options, no longer from the tools' column (DG-D1 revised on 11/12)", async () => {
   const source = readFileSync(new URL("../src/dataCenterTool.js", import.meta.url), "utf8");
   assert.match(source, /if \(role !== "GM"\) return false;/);
-  assert.match(source, /void toggleDataCenter\(\);\n\s+return false;/);
-  assert.match(readFileSync(new URL("../src/background.js", import.meta.url), "utf8"), /await mountDataCenterTool\(\)/);
+  assert.match(source, /export async function removeDataCenterTool\(\)/);
+  const background = readFileSync(new URL("../src/background.js", import.meta.url), "utf8");
+  assert.match(background, /await removeDataCenterTool\(\)/);
+  assert.doesNotMatch(background, /mountDataCenterTool\(\)/);
+  const options = readFileSync(new URL("../options-modal.html", import.meta.url), "utf8");
+  assert.match(options, /data-action="open-data-center">Apri «Dati»</);
 });
 
 function fakeRoot() {

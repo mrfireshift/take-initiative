@@ -44,7 +44,7 @@ import {
   reconcileReferenceTool,
   unmountReferenceTool,
 } from "./referenceTool.js";
-import { mountDataCenterTool } from "./dataCenterTool.js";
+import { removeDataCenterTool } from "./dataCenterTool.js";
 import "./aoeTargetTool.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
 import {
@@ -787,8 +787,8 @@ OBR.onReady(async () => {
         lifecycle,
       }).ready
     )));
-    // DG-2 of the VTT: the centre «Dati», always there for the GM.
-    await mountDataCenterTool().catch((error) => {
+    // DG-2 of the VTT, then DG-D1 revised (11/12): the centre «Dati» opens from the Options, not from the column.
+    await removeDataCenterTool().catch((error) => {
       console.warn("[data-center] tool bootstrap:", error?.message || error);
     });
     // Registra Undo per ultimo tra i tool custom dell'estensione,

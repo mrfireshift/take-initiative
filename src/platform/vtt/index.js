@@ -452,3 +452,14 @@ export async function sendTo(recipients, channel, data) {
 }
 
 export { mountImageRelink } from "./imageRelink.js";
+
+// DG-5 of the VTT (docs/STUDIO_DATI_DI_GIOCO.md, DG5-D2 (a)): the picture of a token «Posa» makes for a monster without
+// a portrait: the red circle with the initials, as the creatures of the VTT's dock.
+export function monsterTokenImage(name = "") {
+  const words = String(name).replace(/^\(\d+\)\s*/, "").split(/\s+/).filter(Boolean);
+  const initials = (words.length > 1 ? words.slice(0, 2).map((word) => [...word][0]).join("") : [...(words[0] || "?")].slice(0, 2).join("")).toUpperCase();
+  const escaped = initials.replace(/[<>&"']/g, (char) => `&#${char.charCodeAt(0)};`);
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><circle cx="128" cy="128" r="122" fill="#b91c1c" stroke="#fff" stroke-width="10"/>'
+    + `<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="96" font-weight="700" fill="#fff">${escaped}</text></svg>`;
+  return { url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, width: 256, height: 256, mime: "image/svg+xml" };
+}

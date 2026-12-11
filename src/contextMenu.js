@@ -305,6 +305,17 @@ async function toggleEpicBossOn(ids) {
       },
     });
 
+    // DG-5 of the VTT (docs/STUDIO_DATI_DI_GIOCO.md, DG5-D4 (a)): «Mostro…», a monster of Dati → Mostri for the selected
+    // creatures (ctx-monster.html): its stat block, hit points, size and Legendary. Never a PC's token.
+    OBR.contextMenu.create({
+      id: `${ID}/monster-model-assign`, group: MENU_GROUP,
+      icons: [{ icon: ASSET("data-center.svg"), label: "Mostro…", filter: { roles: ["GM"], every: [
+        isCharacter(),
+        { key: ["metadata", META_KEY, "attitude"], operator: "!=", value: "pc" },
+      ] } }],
+      embed: { url: "/ctx-monster.html", height: 6 * 2 + 32 + 6 + 152 },
+    });
+
     OBR.contextMenu.create({
       id: `${ID}/shared-hp`, group: MENU_GROUP,
       icons: [{ icon: ASSET("shared-hp.svg"), label: "PF condivisi", filter: { roles: ["GM"], every: [isCharacter()] } }],

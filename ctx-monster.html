@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mostro</title>
+  <link rel="stylesheet" href="/ui-typography.css" />
+  <style>
+    /* "Mostro…" in the token menu (DG-5a): the look of "Condizioni…" (ctx-conditions.html) for the rows, the field of
+       "Imposta quota…" (ctx-elevation.html). Colours follow the theme's text (ctx-monster.js). */
+    :root {
+      --obrt-text: #fff;
+      --obrt-hover: rgba(255,255,255,.08);
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: transparent !important;
+      color: var(--obrt-text);
+      font-family: var(--obrt-font-ui, "Helvetica Neue", Helvetica, Arial, sans-serif);
+      font-size: var(--obrt-type-body);
+    }
+    .wrap { box-sizing: border-box; display: grid; gap: 4px; padding: 6px; }
+    input {
+      box-sizing: border-box;
+      width: 100%;
+      height: 32px;
+      padding: 0 9px;
+      border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .26);
+      border-radius: 9px;
+      background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .66);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.04);
+      color: #fff;
+      font: inherit;
+      outline: none;
+    }
+    input:focus { border-color: rgba(var(--obrt-accent-light-rgb), .68); box-shadow: 0 0 0 2px rgba(var(--obrt-accent-rgb), .16); }
+    .list { display: grid; gap: 2px; height: 152px; overflow-y: auto; align-content: start; }
+    button {
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      min-height: 28px;
+      padding: 4px 5px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled), button[data-first] { background: var(--obrt-hover); }
+    button:focus-visible { outline: 2px solid rgba(var(--obrt-accent-pale-rgb), .9); outline-offset: -2px; }
+    button:disabled { cursor: progress; opacity: .6; }
+    .name { min-width: 0; flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .book { flex: 0 0 auto; opacity: .62; font-size: var(--obrt-type-secondary); font-weight: 400; }
+    .message { margin: 4px 5px; opacity: .7; font-size: var(--obrt-type-secondary); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <input id="search" type="search" placeholder="Cerca un mostro" aria-label="Cerca un mostro dei Dati" autocomplete="off" />
+    <div id="list" class="list" role="listbox" aria-label="Mostri dei Dati"></div>
+  </div>
+  <script type="module" src="/src/ctx-monster.js"></script>
+  <script type="module" src="/src/cardPeekShortcut.js"></script>
+</body>
+</html>

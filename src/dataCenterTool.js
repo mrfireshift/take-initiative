@@ -25,6 +25,14 @@ async function toggleDataCenter() {
   }
 }
 
+// DG-D1 revised on 11/12 (the VTT's docs/STUDIO_DATI_DI_GIOCO.md): the centre opens from the Options, not from the
+// tools' column. The tool of an older version is taken away; mountDataCenterTool stays for a later choice.
+export async function removeDataCenterTool() {
+  unsubscribe?.();
+  unsubscribe = null;
+  try { await OBR.tool.remove(DATA_CENTER_TOOL_ID); } catch {}
+}
+
 export async function mountDataCenterTool() {
   const role = await OBR.player.getRole().catch(() => "");
   if (role !== "GM") return false;
