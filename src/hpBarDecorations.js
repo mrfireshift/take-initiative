@@ -1,0 +1,117 @@
+// L6-4 of the VTT's docs/PIANO_FASE_5.md (F5-D27 (a), F5-D28 (a)): in a host that draws decorations (contract 1.34) the
+// HP bar and its number are no items. Each window works them out from the token it sees, with the same place, colours
+// and rules as the items the GM writes on Owlbear (hpbar-items.js): background, fill, the temporary hit points' part,
+// the number. What the players may not see carries visible: false, as the items do: the host fades it for the GM and
+// leaves it out for the table and the players. A player's window has the hit points already cut down by the server
+// («Cosa vedono i giocatori», F4-D16 (a)): the same rules give the same answer on them.
+//
+// L6-4a: the pure part. Nothing mounts yet.
+import { buildShape, buildText } from "@owlbear-rodeo/sdk";
+import { ID } from "./constants.js";
+import {
+  BAR_BG_COLOR, BAR_BG_OPACITY, BAR_BORDER_COLOR, BAR_FILL_OPACITY, BAR_INSET, HP_TEXT_FONT_SIZE,
+  barLayoutFromBounds, hpColorByPct, hpTextPosition,
+} from "./hpbar-items.js";
+import { mapHpDisclosure } from "./options/optionsProjection.js";
+import { quickHPBarSegments, quickHPStateOf, TEMP_HP_COLOR } from "./quickHpCore.js";
+
+export const HP_DECORATION_SOURCE = "hp";
+const META_KEY = `${ID}/meta`;
+const ITEM_ONLY = ["id", "position", "createdUserId", "lastModified", "lastModifiedUserId", "metadata", "attachedTo"];
+const clamp01 = (n) => Math.max(0, Math.min(1, n));
+
+// A token that has hit points of its own (hpbar-items.js: hasCanonicalHP).
+export function hasCanonicalHp(token) {
+  const meta = token?.metadata?.[META_KEY];
+  return !!meta && ((meta.hp ?? null) !== null || (meta.hpMax ?? null) !== null);
+}
+
+// An image token's bounds as if it were not rotated, from the item alone (no call to the host per token): its picture's
+// size and its anchor (grid.offset) in the scene's dpi, times its scale. null for any other item.
+export function imageTokenBounds(token, sceneDpi) {
+  const width = Number(token?.image?.width), height = Number(token?.image?.height);
+  const gridDpi = Number(token?.grid?.dpi), dpi = Number(sceneDpi);
+  const x = Number(token?.position?.x), y = Number(token?.position?.y);
+  if (token?.type !== "IMAGE" || !(width > 0 && height > 0 && gridDpi > 0 && dpi > 0) || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  const unit = dpi / gridDpi;
+  const scaleX = Math.abs(Number(token?.scale?.x ?? 1)) || 0, scaleY = Math.abs(Number(token?.scale?.y ?? 1)) || 0;
+  const offsetX = Number(token?.grid?.offset?.x ?? width / 2), offsetY = Number(token?.grid?.offset?.y ?? height / 2);
+  const flipX = Number(token?.scale?.x ?? 1) < 0, flipY = Number(token?.scale?.y ?? 1) < 0;
+  const left = x - (flipX ? width - offsetX : offsetX) * unit * scaleX;
+  const top = y - (flipY ? height - offsetY : offsetY) * unit * scaleY;
+  const w = width * unit * scaleX, h = height * unit * scaleY;
+  return { min: { x: left, y: top }, max: { x: left + w, y: top + h }, width: w, height: h, center: { x: left + w / 2, y: top + h / 2 } };
+}
+
+function decoration(item) {
+  for (const field of ITEM_ONLY) delete item[field];
+  return item;
+}
+
+// The bar's decorations for a token: bg, fg, temp (while there are temporary hit points shown) and the number. bounds:
+// the token's bounds as if not rotated (imageTokenBounds); policy: the players' HP policy ({ map: { pc, ally, … } }).
+export function hpBarDecorationsOf(token, bounds, policy) {
+  if (!token?.id || !bounds || !hasCanonicalHp(token)) return [];
+  const meta = token.metadata[META_KEY];
+  const hp = Number(meta.hp) || 0, hpMax = Number(meta.hpMax) || 0;
+  const tempHp = Math.max(0, Math.floor(Number(meta.tempHp) || 0));
+  const { barW, barH, leftX, topY, tokenZ } = barLayoutFromBounds(bounds, token.zIndex);
+  const at = { x: Number(token.position?.x) || 0, y: Number(token.position?.y) || 0 };
+  const offset = (x, y) => ({ x: x - at.x, y: y - at.y });
+  const attitude = String(meta.attitude || "").toLowerCase().trim() || null;
+  const disclosure = mapHpDisclosure({ hp, hpMax, attitude }, policy);
+  const pct = disclosure.mode === "status" ? disclosure.ratio : clamp01(hpMax > 0 ? hp / hpMax : 0);
+  const tokenVisible = token.visible !== false;
+  const barVisible = disclosure.mode !== "hidden" && tokenVisible;
+  const textVisible = disclosure.mode === "exact" && tokenVisible;
+  const showTemp = disclosure.mode === "exact" || disclosure.mode === "hidden";
+  const segments = showTemp ? quickHPBarSegments({ hp, hpMax, tempHp }) : { hpRatio: pct, tempRatio: 0 };
+  const inner = Math.max(0, barW - BAR_INSET * 2);
+  const fillW = Math.floor(inner * segments.hpRatio);
+  const tempW = Math.floor(inner * segments.tempRatio);
+  const innerH = Math.max(1, barH - BAR_INSET * 2);
+  const shape = (kind, width, height, x, y, z, fill, opacity, stroke, strokeWidth) => ({
+    ...decoration(buildShape()
+      .shapeType("RECTANGLE")
+      .width(width).height(height)
+      .layer("ATTACHMENT")
+      .disableAttachmentBehavior(["ROTATION", "VISIBLE", "COPY", "SCALE"])
+      .visible(barVisible)
+      .zIndex(z)
+      .fillColor(fill).fillOpacity(opacity)
+      .strokeColor(stroke).strokeWidth(strokeWidth)
+      .name(`HPBAR_${kind.toUpperCase()}`)
+      .build()),
+    id: `${token.id}|${kind}`, attachedTo: token.id, type: "SHAPE", offset: offset(x, y),
+  });
+  const list = [
+    shape("bg", barW, barH, leftX, topY, tokenZ + 2, BAR_BG_COLOR, BAR_BG_OPACITY, BAR_BORDER_COLOR, 1),
+    shape("fg", fillW, innerH, leftX + BAR_INSET, topY + BAR_INSET, tokenZ + 3, hpColorByPct(pct), BAR_FILL_OPACITY, "transparent", 0),
+  ];
+  if (tempW > 0) list.push(shape("temp", tempW, innerH, leftX + BAR_INSET + fillW, topY + BAR_INSET, tokenZ + 4, TEMP_HP_COLOR, BAR_FILL_OPACITY, "transparent", 0));
+  const state = quickHPStateOf({ hp, hpMax, tempHp });
+  const text = `${state.hp}/${state.hpMax}${state.tempHp > 0 ? ` +${state.tempHp}` : ""}`;
+  const position = hpTextPosition(leftX, topY, barW, barH, text);
+  list.push({
+    ...decoration(buildText()
+      .plainText(text)
+      .textType("PLAIN")
+      .fontFamily('"Helvetica Neue", Helvetica, Arial, sans-serif')
+      .fontSize(HP_TEXT_FONT_SIZE)
+      .fontWeight(700)
+      .lineHeight(1)
+      .textAlign("CENTER")
+      .textAlignVertical("MIDDLE")
+      .fillColor("#f8fafc")
+      .strokeColor("rgba(2,6,23,0.9)")
+      .strokeWidth(2)
+      .layer("ATTACHMENT")
+      .disableAttachmentBehavior(["ROTATION", "VISIBLE", "COPY", "SCALE"])
+      .zIndex(tokenZ + 1000)
+      .visible(textVisible)
+      .name("HP Text")
+      .build()),
+    id: `${token.id}|text`, attachedTo: token.id, type: "TEXT", offset: offset(position.x, position.y),
+  });
+  return list;
+}

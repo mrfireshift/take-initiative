@@ -98,7 +98,7 @@ test("every panel uses the surface tones; what goes to Owlbear or says something
   const allowed = new Map([
     ["src/activeTurnDecorations.js", 1], ["src/aoeTargetTool.js", 1], ["src/bossAuraCore.js", 2], ["src/combatLogPresentationCore.js", 1],
     ["src/combatSnapshot.js", 1], ["src/combatSnapshotCore.js", 9], ["src/conditions.js", 2],
-    ["src/effectsLayoutCore.js", 2], ["src/elevationLabel.js", 3], ["src/hpbar-items.js", 4], ["src/main.js", 1],
+    ["src/effectsLayoutCore.js", 2], ["src/elevationLabel.js", 3], ["src/hpBarDecorations.js", 1], ["src/hpbar-items.js", 4], ["src/main.js", 1],
     ["src/playerAssignmentCore.js", 1], ["src/speciesCatalogEberron.js", 2], ["src/speciesCatalogRavnicaTheros.js", 1],
     ["src/speciesCatalogSpelljammerDragonlance.js", 1], ["src/speciesCatalogVoloMordenkainen.js", 4],
     ["src/speciesCatalogWildemountRavenloft.js", 2], ["src/speciesTraitCore.js", 1], ["src/spellAreaStyleCore.js", 1],

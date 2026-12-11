@@ -15,14 +15,14 @@ const HPTEXT_META_FLAG = `${ID}/hptext`;  // text item: { targetId }
 
 /* ========= Parametri estetici/posizionamento ========= */
 // Barra “mini”: sottile, centrata, sotto al bordo, con lieve sovrapposizione
-const OVERLAP_FRAC     = 0.25; // quanto “entra” nel token (in % dell’altezza)
-const GAP_FRAC         = 0.02; // piccolo distacco verso il basso
-const BAR_INSET        = 2;
-const BAR_BG_COLOR     = "#0f172a";
-const BAR_BG_OPACITY   = 0.82;
-const BAR_BORDER_COLOR = "rgba(255,255,255,0.34)";
-const BAR_FILL_OPACITY = 0.96;
-const HP_TEXT_FONT_SIZE = 12;
+export const OVERLAP_FRAC     = 0.25; // quanto “entra” nel token (in % dell’altezza)
+export const GAP_FRAC         = 0.02; // piccolo distacco verso il basso
+export const BAR_INSET        = 2;
+export const BAR_BG_COLOR     = "#0f172a";
+export const BAR_BG_OPACITY   = 0.82;
+export const BAR_BORDER_COLOR = "rgba(255,255,255,0.34)";
+export const BAR_FILL_OPACITY = 0.96;
+export const HP_TEXT_FONT_SIZE = 12;
 const HP_WIDGET_RECOVERY_DELAY_MS = 500;
 let   IS_GM            = false;
 
@@ -128,7 +128,7 @@ function hasStatusProjection() {
   return Object.values(playerHpPolicy?.map || {}).includes("status");
 }
 
-function hpColorByPct(p){
+export function hpColorByPct(p){
   if (p > 0.66) return "#22c55e"; // verde
   if (p > 0.33) return "#f59e0b"; // ambra
   return "#ef4444";               // rosso
@@ -147,7 +147,7 @@ function hpTextValue(hp, hpMax, tokenId = "") {
   return `${state.hp}/${state.hpMax}${state.tempHp > 0 ? ` +${state.tempHp}` : ""}`;
 }
 
-function hpTextPosition(leftX, topY, barW, barH, value) {
+export function hpTextPosition(leftX, topY, barW, barH, value) {
   const estimatedWidth = String(value || "").length * HP_TEXT_FONT_SIZE * 0.58;
   return {
     x: Math.round(leftX + Math.max(BAR_INSET, (barW - estimatedWidth) / 2)),
@@ -298,7 +298,7 @@ async function getItemById(id) {
 /* ========= Dimensioni e layout proporzionali ========= */
 
 // Spessore/larghezza proporzionali alla taglia del token
-function computeBarSizeByToken(bbox){
+export function computeBarSizeByToken(bbox){
   const W = bbox.width;
   const H = bbox.height;
 
@@ -321,7 +321,11 @@ async function computeBarLayout(tokenId, tokenSnapshot = null){
   // Measured on the token as if it were not rotated (lot L20): the bar follows its scale, never its rotation.
   const sceneDpi = await Promise.resolve().then(() => OBR.scene.grid.getDpi()).catch(() => null);
   b = unrotatedTokenBounds(b, tokenItem, sceneDpi);
+  return barLayoutFromBounds(b, tokenItem?.zIndex);
+}
 
+// The bar's place from the token's bounds as if it were not rotated (L6-4a of the VTT: the decorations use it too).
+export function barLayoutFromBounds(b, zIndex = 0) {
   const { barW, barH } = computeBarSizeByToken(b);
 
   // sotto al token: 2% di distacco e 6% di sovrapposizione al bordo
@@ -332,7 +336,7 @@ async function computeBarLayout(tokenId, tokenSnapshot = null){
   const leftX = Math.round(cx - barW / 2);
   const topY  = Math.round(b.max.y - overlap + gap);
 
-  const tokenZ    = tokenItem?.zIndex ?? 0;
+  const tokenZ    = zIndex ?? 0;
 
   return { barW, barH, leftX, topY, tokenZ };
 }
