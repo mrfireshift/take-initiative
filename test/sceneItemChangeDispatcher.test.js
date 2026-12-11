@@ -283,6 +283,34 @@ test("debounces derived work while immediate subscribers receive every movement"
   assert.deepEqual(batched[0].items[0].position, { x: 140, y: 0 });
 });
 
+test("L3-2 del VTT: il segno dell'Annulla dell'host arriva negli eventi; un lotto è un Annulla solo se lo è tutto", async () => {
+  let emit;
+  const dispatcher = createSceneItemChangeDispatcher({
+    initialItems: [token()],
+    subscribeSource(callback) {
+      emit = callback;
+      return () => {};
+    },
+    setTimer(callback) { return callback; },
+    clearTimer() {},
+  });
+  const immediate = [];
+  const batched = [];
+  dispatcher.subscribe((event) => immediate.push(event), { immediate: true });
+  dispatcher.subscribe((event) => batched.push(event));
+
+  emit([token({ position: { x: 70, y: 0 } })], { origin: "undo" });
+  emit([token({ position: { x: 140, y: 0 } })], { origin: "undo" });
+  await dispatcher.flush();
+  emit([token({ position: { x: 70, y: 0 } })], { origin: "redo" });
+  emit([token({ position: { x: 0, y: 0 } })]);
+  await dispatcher.flush();
+  emit([token({ position: { x: 70, y: 0 } })], { origin: "plugin" });
+
+  assert.deepEqual(immediate.map((event) => event.origin), ["undo", "undo", "redo", undefined, undefined]);
+  assert.deepEqual(batched.map((event) => event.origin), ["undo", undefined]);
+});
+
 test("un cambio scena idrata il baseline senza trasformarlo in aggiunte o rimozioni", async () => {
   let emit;
   let pendingTimer = null;

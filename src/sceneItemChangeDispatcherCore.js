@@ -618,8 +618,11 @@ export function createSceneItemChangeDispatcher({
     batchId = null,
     correlationId = null,
     commandId = null,
+    origin = null,
   } = {}) {
     if (epoch !== undefined) event.sceneEpoch = epoch;
+    // L3-2 of the VTT's docs/PIANO_FASE_5.md: "undo" or "redo" when the host's own Undo or Redo wrote these items.
+    if (origin) event.origin = origin;
     event.revision = revision;
     event.generation = generation;
     event.batchId = batchId || `scene-items:${revision}`;
@@ -673,6 +676,7 @@ export function createSceneItemChangeDispatcher({
         batchId: `scene-items-batch:${++batchSequence}`,
         correlationId: batchCorrelation?.correlationId,
         commandId: batchCorrelation?.commandId,
+        origin: batchCorrelation?.origin,
       },
     );
     batchBaseSnapshot = null;
@@ -708,6 +712,7 @@ export function createSceneItemChangeDispatcher({
         || "",
     ).trim() || null;
     const commandId = String(sourceContext?.commandId || "").trim() || null;
+    const origin = sourceContext?.origin === "undo" || sourceContext?.origin === "redo" ? sourceContext.origin : null;
     const nextGeneration = snapshotGeneration + 1;
     const immediateEvent = attachContext(
       classifySceneItemSnapshots(currentSnapshot, nextSnapshot),
@@ -717,12 +722,16 @@ export function createSceneItemChangeDispatcher({
         generation: nextGeneration,
         correlationId,
         commandId,
+        origin,
       },
     );
     if (!immediateEvent.flags.any) return;
     if (!batchBaseSnapshot) {
       batchBaseSnapshot = currentSnapshot;
-      batchCorrelation = { correlationId, commandId };
+      batchCorrelation = { correlationId, commandId, origin };
+    } else if (batchCorrelation && batchCorrelation.origin !== origin) {
+      // A batch is an Undo (or a Redo) only when every change in it is.
+      batchCorrelation.origin = null;
     }
     if (batchEpoch === null) batchEpoch = sourceEpoch;
     currentSnapshot = nextSnapshot;

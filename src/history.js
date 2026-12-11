@@ -27,6 +27,7 @@ import { normalizeElevation } from "./distance3dCore.js";
 import { floorRebased } from "./floorFlightCore.js";
 import { perfJsonBytes, perfNow, perfProbeEnabled, perfRecord, perfSince } from "./perfProbe.js";
 import { broadcastDestinationForTokens } from "./hiddenTokenBroadcast.js";
+import { hasCapability } from "#platform";
 
 const META_KEY = `${ID}/meta`;
 const SPELLS_META_KEY = `${ID}/spells`;
@@ -536,7 +537,8 @@ export async function mountSceneHistoryWatcher() {
     const currentById = new Map(currentItems.filter((item) => item?.id).map((item) => [item.id, item]));
     const pending = [];
 
-    if (Date.now() >= __historyRestoreSuppressedUntil) {
+    // L3-2 of the VTT: a token the host's Undo put back or took away is not a new entry (the entry it undid stays).
+    if (Date.now() >= __historyRestoreSuppressedUntil && event?.origin !== "undo") {
       for (const item of event?.items || []) {
         if (consumeHistoryRestoreSuppression(item?.id)) continue;
         const change = sceneTokenHistoryChange(__sceneHistorySnapshot.get(item?.id), item);
@@ -1608,7 +1610,7 @@ export async function mountMovementHistoryWatcher() {
 
   // A change of elevation joins the pending move of its token: one event for a move up and across. A token whose
   // position is being restored (an Undo, a speed check reset) or whose elevation an effect wrote is left out.
-  subscribeSceneItemChanges(({ items: changes, changedRecords = [], sceneEpoch }) => {
+  subscribeSceneItemChanges(({ items: changes, changedRecords = [], sceneEpoch, origin }) => {
     const eventEpoch = sceneEpoch ?? currentSceneEpoch();
     if (!isCurrentSceneEpoch(eventEpoch)) return;
     const now = Date.now();
@@ -1627,6 +1629,8 @@ export async function mountMovementHistoryWatcher() {
         : itemElevation(record?.before?.item);
       __movementElevations.set(item.id, next);
       if (previous === next) continue;
+      // L3-2 of the VTT: the height given back by the host's Undo is not a move.
+      if (origin === "undo") continue;
       // ME-8 of the VTT: the host rewrote the elevation on another floor, the same absolute height (its «Volo»).
       if (floorRebased(record?.before?.item, item, META_KEY)) continue;
       if ((__suppressedElevations.get(item.id) || 0) > now || (__suppressedMovements.get(item.id)?.until || 0) > now) continue;
@@ -1647,15 +1651,21 @@ export async function mountMovementHistoryWatcher() {
     if (elevationChanged) scheduleMovementFlush(eventEpoch);
   }, { immediate: true, filter: (event) => event.flags.elevation });
 
-  subscribeSceneItemChanges(async ({ items: changes, changedRecords = [], sceneEpoch }) => {
+  subscribeSceneItemChanges(async ({ items: changes, changedRecords = [], sceneEpoch, origin }) => {
     const eventEpoch = sceneEpoch ?? currentSceneEpoch();
     if (!isCurrentSceneEpoch(eventEpoch)) return;
     const now = Date.now();
     let movementChanged = false;
     let nativeUndoAvailable = false;
-    try {
-      nativeUndoAvailable = await OBR.scene.history.canRedo();
-    } catch {}
+    if (hasCapability("changeOrigin")) {
+      // L3-2 of the VTT's docs/PIANO_FASE_5.md: the host marks the writes of its own Undo, in every window. A move
+      // from another window stays a move, and a Redo is a new move (F5-D20 (a)), as it is on Owlbear.
+      nativeUndoAvailable = origin === "undo";
+    } else {
+      try {
+        nativeUndoAvailable = await OBR.scene.history.canRedo();
+      } catch {}
+    }
     if (!isCurrentSceneEpoch(eventEpoch)) return;
     const nativeUndoCorrections = [];
 
