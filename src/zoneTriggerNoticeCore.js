@@ -1,3 +1,4 @@
+import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { ID } from "./constants.js";
 import { SPELL_STATIC_ZONE_META_KEY } from "./spellStaticZoneCore.js";
 import {
@@ -40,13 +41,7 @@ function normalizeTarget(value) {
 }
 
 function itemPortrait(item) {
-  return normalizedText(
-    item?.image?.url
-    || item?.image?.src
-    || item?.asset?.image?.url,
-    "",
-    2048,
-  );
+  return normalizedText(tokenPortraitUrl(item), "", 2048);
 }
 
 function spellSlotLevel(item, instanceId) {

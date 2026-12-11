@@ -1,3 +1,4 @@
+import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import {
   CUSTOM_AURA_META_KEY,
   CUSTOM_AURA_EFFECT_TYPE,
@@ -39,7 +40,7 @@ function concentrationWarningsFromActivations(aura, activations, itemsById) {
         concentration: meta[CONCENTRATION_KEY],
         dc: reminder.dc ?? 10,
         cause: aura.name || "Aura",
-        portrait: String(item?.image?.url || ""),
+        portrait: tokenPortraitUrl(item),
         attitude: meta.attitude || "neutral",
         eventId: `${activation.id}:${targetId}`,
       });

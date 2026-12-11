@@ -1,3 +1,4 @@
+import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { ID } from "./constants.js";
 import { initiativeTurnKeyAtOrdinal, initiativeTurnMarkOrdinal } from "./turnBoundaryCore.js";
 import { fleshToStoneReminderForInstance } from "./fleshToStoneRules.js";
@@ -297,12 +298,7 @@ export function effectSaveReminderSourceIds(items = []) {
 }
 
 function itemPortrait(item) {
-  return String(
-    item?.image?.url
-    || item?.image?.src
-    || item?.asset?.image?.url
-    || ""
-  ).trim().slice(0, 2048);
+  return tokenPortraitUrl(item).slice(0, 2048);
 }
 
 function actorId(value) {

@@ -5,6 +5,7 @@
 //
 // The boss token keeps one field, merged into its metadata: { enabled, name, holder, breaker, brokenRound? }. The link
 // is active in every canonical round except the one recorded in brokenRound, so nothing listens to the round change.
+import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { ID } from "./constants.js";
 
 const META_KEY = `${ID}/meta`;
@@ -74,7 +75,7 @@ export function planBossLinkResistance({ items = [], groups = [], round, applied
     if (!state?.active) continue;
     const damaged = Array.isArray(group.damageHitIds) ? group.damageHitIds : [];
     const holders = damaged.filter((id) => id !== source.id);
-    const portrait = text(source.image?.url).slice(0, 2048);
+    const portrait = tokenPortraitUrl(source).slice(0, 2048);
     if (holders.length) {
       notices.push({ kind: "resisted", sourceId: source.id, sourceName: source.name || "", portrait, name: state.name, holder: state.holder,
         targets: holders.map((id) => byId.get(id)?.name || id), applied: holders.every((id) => applied.has(id)) });

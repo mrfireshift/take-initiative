@@ -85,7 +85,7 @@ import { fiveToolsCollection, fiveToolsImportSummary, fiveToolsMonsterLabel, fiv
 import { createFiveToolsArchivePanel } from "./fiveToolsArchivePanel.js";
 import { monsterStatblockOf, monsterStatblockSectionsToClear, monsterStatblockTargets, sameMonsterStatblock } from "./monsterStatblockShareCore.js";
 import { setTokenDisplayName, statblockReplacesHitPoints, statblockTokenName } from "./tokenNameCore.js";
-import { setTokenPortrait } from "./tokenPortraitCore.js";
+import { setTokenPortrait, tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { portraitAddress } from "#platform";
 import { MONSTER_TOKEN_SIZES, monsterTokenSizeText, planMonsterTokenSize } from "./tokenSizeCore.js";
 import { fiveToolsTokenUrl } from "./fiveToolsArchiveCore.js";
@@ -4989,7 +4989,7 @@ function renderPortrait() {
   const fallback = $("portraitFallback");
   const name = String(item?.name || "").trim();
   fallback.textContent = name.slice(0, 1).toUpperCase() || "?";
-  const source = String(item?.image?.url || item?.image?.src || item?.image?.href || item?.data?.src || "").trim();
+  const source = tokenPortraitUrl(item);
   portrait.querySelector("img")?.remove();
   fallback.style.display = "grid";
   if (!source) return;

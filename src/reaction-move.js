@@ -3,6 +3,7 @@
 // screens too (lot R6). Usa on Opportunity Attack opens the attack console off turn for the reacting creature, the
 // mover selected (the flow of lot R3c: Registra spends the reaction); Halo of Spores uses its feature. It closes with
 // Ignora, after Usa, or when the turn changes (J5).
+import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { reactionTurnKey } from "./opportunityAttackCore.js";
@@ -21,7 +22,7 @@ let closing = false;
 
 // The prompt's rows drawn as the centre-screen reminders (turn-notice.html, .zone-notice): one card per reaction, with
 // the reacting creature's portrait; Usa, "Non chiedere più" and Ignora are the prompt's own buttons, moved.
-const portraitUrl = (item) => String(item?.image?.url || item?.image?.src || item?.image?.href || item?.data?.src || "");
+const portraitUrl = (item) => tokenPortraitUrl(item);
 function node(tag, text = "", className = "") {
   const element = document.createElement(tag);
   if (text) element.textContent = text;

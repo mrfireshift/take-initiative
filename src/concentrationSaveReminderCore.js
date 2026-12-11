@@ -1,3 +1,4 @@
+import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { ID } from "./constants.js";
 import { readiedHoldName } from "./reactionTrackerCore.js";
 import { FEATS_FIELD, getFeat, sanitizeFeats } from "./featCatalog.js";
@@ -45,11 +46,7 @@ function concentrationSaveDC(damage) {
 }
 
 function portraitUrl(item) {
-  return text(
-    item?.image?.url
-    || item?.image?.src
-    || item?.asset?.image?.url,
-  );
+  return tokenPortraitUrl(item);
 }
 
 // Whether the token holds at least one concentration (the same reading as the save warning).

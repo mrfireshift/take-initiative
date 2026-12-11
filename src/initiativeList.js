@@ -1,3 +1,4 @@
+import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { paintIcon, setIconContent } from "./iconGlyph.js";
 import OBR, { buildLabel } from "@owlbear-rodeo/sdk";
 import { openBossActionsPopover } from "./bossActionsLauncher.js";
@@ -5657,14 +5658,7 @@ async function nudgeSelectionBy(dxCells, dyCells, doubleStep = false) {
 
     // ===== Image URL dal token
     function getTokenImageUrl(it) {
-      if (it.image && typeof it.image === "object") {
-        if (typeof it.image.url === "string") return it.image.url;
-        if (typeof it.image.src === "string") return it.image.src;
-        if (typeof it.image.href === "string") return it.image.href;
-      }
-      if (typeof it.src === "string") return it.src;
-      if (it.data && typeof it.data.src === "string") return it.data.src;
-      return null;
+      return tokenPortraitUrl(it) || null;
     }
 
 function entryFromSceneItem(it, characterBuildBySourceId = null) {

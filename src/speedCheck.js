@@ -1,3 +1,4 @@
+import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { getInitiativeCard, loadInitiativeCard } from "./initiativeCards.js";
@@ -323,7 +324,7 @@ export function mountSpeedCheckStateBroadcast() {
 }
 
 function portraitUrl(item) {
-  return String(item?.image?.url || item?.image?.src || item?.image?.href || item?.data?.src || "");
+  return tokenPortraitUrl(item);
 }
 
 function validPoint(value) {

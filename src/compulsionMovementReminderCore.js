@@ -1,3 +1,4 @@
+import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { ID } from "./constants.js";
 import { buildDeferredEffectResolution, buildEffectSaveReminderResolution } from "./reminderResolutionCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
@@ -37,12 +38,7 @@ function spellSaveDC(item) {
 }
 
 function itemPortrait(item) {
-  return String(
-    item?.image?.url
-      || item?.image?.src
-      || item?.asset?.image?.url
-      || "",
-  ).trim().slice(0, 2048);
+  return tokenPortraitUrl(item).slice(0, 2048);
 }
 
 function movedTargetIds(changedRecords = []) {

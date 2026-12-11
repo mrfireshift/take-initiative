@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { fiveToolsTokenPath, fiveToolsTokenUrl, normalizeFiveToolsImagesBase } from "../src/fiveToolsArchiveCore.js";
 import { fiveToolsMonsterToStatblock } from "../src/fiveToolsMonsterCore.js";
-import { setTokenPortrait } from "../src/tokenPortraitCore.js";
+import { setTokenPortrait, tokenPortraitUrl } from "../src/tokenPortraitCore.js";
 
 const IMAGES = "https://raw.githubusercontent.com/5etools-mirror-3/5etools-img/main/";
 
@@ -52,4 +52,19 @@ test("il ritratto mantiene l'ingombro del token: stesse caselle in larghezza, l'
     assert.equal(setTokenPortrait(bad, { url: "x", width: 10, height: 10 }), false);
   }
   assert.equal(setTokenPortrait(structuredClone(item), { url: "", width: 10, height: 10 }), false);
+});
+
+// DG-1 del VTT (docs/STUDIO_DATI_DI_GIOCO.md del VTT): un solo lettore del ritratto, con la catena più larga dei 14 punti.
+test("the one portrait reader: the image first, then the asset, then the older fields; trimmed, empty when none", () => {
+  assert.equal(tokenPortraitUrl({ image: { url: " /files/a.webp ", src: "b" }, asset: { image: { url: "c" } } }), "/files/a.webp");
+  assert.equal(tokenPortraitUrl({ image: { url: "", src: "b" } }), "b");
+  assert.equal(tokenPortraitUrl({ image: { href: "h" } }), "h");
+  assert.equal(tokenPortraitUrl({ image: {}, asset: { image: { url: "c" } } }), "c");
+  assert.equal(tokenPortraitUrl({ asset: { image: { src: "cs" } } }), "cs");
+  assert.equal(tokenPortraitUrl({ asset: { url: "au" } }), "au");
+  assert.equal(tokenPortraitUrl({ data: { src: "d" }, src: "s" }), "d");
+  assert.equal(tokenPortraitUrl({ src: "s" }), "s");
+  assert.equal(tokenPortraitUrl({ image: { url: "   " }, src: "s" }), "s");
+  assert.equal(tokenPortraitUrl({ image: { url: 42 } }), "");
+  for (const none of [null, undefined, {}, { image: null }]) assert.equal(tokenPortraitUrl(none), "");
 });

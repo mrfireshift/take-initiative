@@ -1,3 +1,4 @@
+import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { ID } from "./constants.js";
 import { CLASS_FEATURE_RESOURCE_POOL_BY_ID, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import {
@@ -27,13 +28,7 @@ function hpValue(item) {
 }
 
 function portraitUrl(item) {
-  return String(
-    item?.image?.url
-      || item?.image?.src
-      || item?.image?.href
-      || item?.data?.src
-      || "",
-  ).trim().slice(0, 2048);
+  return tokenPortraitUrl(item).slice(0, 2048);
 }
 
 export function isZeroHPTransition(beforeItem, afterItem) {

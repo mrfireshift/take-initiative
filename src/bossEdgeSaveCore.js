@@ -1,5 +1,6 @@
 // Hurl beyond the edge: the DEX save as a reminder on the "Appeso al bordo" pill. A success keeps the
 // creature hanging (the pill stays); a failure means it falls (the pill goes, the fall is the GM's).
+import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { buildEffectSaveReminderResolution } from "./reminderResolutionCore.js";
 import { ID } from "./constants.js";
 
@@ -37,6 +38,6 @@ export function bossEdgeSaveNotice({ item = null, edge = null, sourceName = "", 
     ...(sourceName ? { sourceName: String(sourceName).slice(0, 100) } : {}),
     kind: "effect-save",
     resolution,
-    target: { id: item.id, name: String(item.name || "Token").slice(0, 100), portrait: String(item?.image?.url || "").slice(0, 2048) },
+    target: { id: item.id, name: String(item.name || "Token").slice(0, 100), portrait: tokenPortraitUrl(item).slice(0, 2048) },
   };
 }

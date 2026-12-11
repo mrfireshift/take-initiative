@@ -2,6 +2,7 @@
 // row per player character of the scene, in initiative or not (the members of «Riposo del gruppo»): AC, the passive
 // Perception, Insight and Investigation, the spell save DC, the speed, the six saves and the state (HP, concentration,
 // exhaustion, a form). Read only: nothing here writes.
+import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { ID } from "./constants.js";
 import { groupRestMembers } from "./groupRestCore.js";
 import { abilityModifier } from "./abilityModifiersCore.js";
@@ -28,9 +29,7 @@ const finite = (value) => (value === null || value === undefined || value === ""
 const text = (value) => String(value ?? "").trim();
 
 function portraitOf(item) {
-  const image = item?.image;
-  const url = image && typeof image === "object" ? image.url || image.src || image.href : null;
-  return typeof url === "string" && url ? url : null;
+  return tokenPortraitUrl(item) || null;
 }
 
 function concentrationNames(meta) {
