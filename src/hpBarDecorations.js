@@ -5,8 +5,11 @@
 // leaves it out for the table and the players. A player's window has the hit points already cut down by the server
 // («Cosa vedono i giocatori», F4-D16 (a)): the same rules give the same answer on them.
 //
-// L6-4a: the pure part. Nothing mounts yet.
-import { buildShape, buildText } from "@owlbear-rodeo/sdk";
+// L6-4b: each window mounts it from the background (hpBarRuntime.js) and gives its bars to the host; the item writers
+// stay off (hpbar-items.js: mountHPBars) and take the old bars away once.
+import OBR, { buildShape, buildText } from "@owlbear-rodeo/sdk";
+import { hasCapability, offerDecorations } from "#platform";
+import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { ID } from "./constants.js";
 import {
   BAR_BG_COLOR, BAR_BG_OPACITY, BAR_BORDER_COLOR, BAR_FILL_OPACITY, BAR_INSET, HP_TEXT_FONT_SIZE,
@@ -114,4 +117,76 @@ export function hpBarDecorationsOf(token, bounds, policy) {
     id: `${token.id}|text`, attachedTo: token.id, type: "TEXT", offset: offset(position.x, position.y),
   });
   return list;
+}
+
+// Every token's bar, from the items as they are: no call to the host per token.
+export function hpBarDecorationsOfItems(items = [], sceneDpi, policy) {
+  const list = [];
+  for (const token of items) {
+    if (!hasCanonicalHp(token)) continue;
+    list.push(...hpBarDecorationsOf(token, imageTokenBounds(token, sceneDpi), policy));
+  }
+  return list;
+}
+
+let mounted = false;
+let timer = 0;
+let revision = 0;
+let unsubscribers = [];
+let policy = { map: { pc: "exact", ally: "exact", neutral: "hidden", enemy: "hidden" } };
+
+async function offerNow() {
+  const own = ++revision;
+  try {
+    const [items, dpi] = await Promise.all([OBR.scene.items.getItems(), OBR.scene.grid.getDpi().catch(() => 150)]);
+    if (!mounted || own !== revision) return;
+    const list = hpBarDecorationsOfItems(items, dpi, policy);
+    offerDecorations(HP_DECORATION_SOURCE, list.length ? list : null);
+  } catch (error) {
+    console.warn("[hp-decorations]", error);
+  }
+}
+
+function schedule() {
+  if (!mounted) return;
+  clearTimeout(timer);
+  timer = setTimeout(() => { timer = 0; void offerNow(); }, 50);
+}
+
+// The players' HP policy («Cosa vedono i giocatori»): a change draws the bars again.
+export function setHPBarDecorationPolicy(next) {
+  if (!next || typeof next !== "object" || JSON.stringify(next) === JSON.stringify(policy)) return;
+  policy = next;
+  schedule();
+}
+
+export async function mountHPBarDecorations() {
+  if (mounted || !hasCapability("tokenDecorations")) return false;
+  mounted = true;
+  unsubscribers = [
+    subscribeSceneItemChanges(schedule, { domains: ["hp", "token-scale"], immediate: true }),
+    OBR.scene.grid.onChange(schedule),
+  ];
+  window.addEventListener("pagehide", unmountHPBarDecorations, { once: true });
+  schedule();
+  return true;
+}
+
+export async function unmountHPBarDecorations() {
+  if (!mounted) return;
+  mounted = false;
+  revision++;
+  clearTimeout(timer);
+  timer = 0;
+  for (const stop of unsubscribers) stop?.();
+  unsubscribers = [];
+  offerDecorations(HP_DECORATION_SOURCE, null);
+}
+
+export async function reconcileHPBarDecorations() {
+  if (!mounted) return false;
+  clearTimeout(timer);
+  timer = 0;
+  await offerNow();
+  return true;
 }

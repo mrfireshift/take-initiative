@@ -1,5 +1,6 @@
 // src/hpbar-items.js
 import OBR, { buildShape, buildText } from "@owlbear-rodeo/sdk";
+import { hasCapability } from "#platform";
 import { ID } from "./constants.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { reconcileOwnedSceneItems } from "./sceneItemReconcileCore.js";
@@ -886,6 +887,13 @@ export async function removeHPWidgetsNow(tokenId) {
 
 export async function mountHPBars(){
   const { deferInitialSync = false, observeSceneItems = true } = arguments[0] || {};
+  // L6-4b of the VTT: with a host that draws decorations the bars are decorations (hpBarDecorations.js). Nothing here
+  // mounts, in the background or in the tracker, so no bar item is written (the quick fill and the number included);
+  // the GM's old bars and numbers go away once, as when the option is turned off.
+  if (hasCapability("tokenDecorations")) {
+    await cleanupOwnedHPWidgets().catch((error) => console.warn("[hpbar] cleanup:", error?.message || error));
+    return false;
+  }
   _runtimeEnabled = true;
   if (_mounted) {
     if (!deferInitialSync && IS_GM) await queueCanonicalHPItems();
