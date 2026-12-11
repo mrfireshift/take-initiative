@@ -1,7 +1,7 @@
 // Opening a monster's stat block popout (docs/STUDIO_POPOUT_STATBLOCK.md): from the attack console, the card's menu and
 // the monster's sheet (D1), and again after a reload for the ones left open (D4). GM only: the callers are the GM's.
 import OBR from "@owlbear-rodeo/sdk";
-import { keepWindowBesideItem } from "#platform";
+import { hasCapability, keepWindowBesideItem, raiseWindow } from "#platform";
 import { POPOVER_RAISE_WAIT_MS, forgetPopoverPosition, openTrackedPopover, raiseTrackedPopover } from "./popoverDragHost.js";
 import {
   STATBLOCK_POPOUT_CHANNEL,
@@ -148,6 +148,12 @@ export function mountStatblockPopoutRaiser({ obr = OBR } = {}) {
     if (data?.type !== "raise" || !String(data.itemId || "").trim()) return;
     const itemId = String(data.itemId).trim();
     queue = queue.then(async () => {
+      // L4-2 of the VTT's docs/PIANO_FASE_5.md: the host raises the window itself, without closing it (no reload, no
+      // flash, it stays beside its token). A window it does not have open is not opened again.
+      if (hasCapability("windowManagement")) {
+        if (raiseWindow(statblockPopoutId(itemId))) rememberTopStatblockPopout(itemId);
+        return;
+      }
       let raw = null;
       try { raw = localStorage.getItem(STATBLOCK_POPOUT_RAISE_WAIT_KEY); } catch {}
       if (await raiseTrackedPopover(statblockPopoutId(itemId), { waitMs: statblockPopoutRaiseWait(raw, POPOVER_RAISE_WAIT_MS) })) {
