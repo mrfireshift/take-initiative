@@ -24,6 +24,7 @@ import {
 } from "./transformationFormsCore.js";
 
 import { createLocalOptionsStore } from "./options/localOptionsStore.js";
+import { fiveToolsBase, loadFiveToolsSource } from "./fiveToolsSource.js";
 import { transformationFormEntries, transformationFormStatblockRef, transformationStatblockText } from "./transformationStatblockCore.js";
 
 // The forms' stat blocks read in this page, by reference: { state, view } (16/11/2026).
@@ -43,14 +44,18 @@ async function loadFormStatblock(ref) {
 
 const IMPORTED = "__imported__";
 
-// The GM's 5eTools image mirror, from this browser's options ("" for a player, or without one).
+// The GM's 5eTools images: the VTT's copy (ET-3 of the VTT, fiveToolsSource.js), else the mirror of this browser's
+// options ("" for a player, or without one).
 function fiveToolsImagesBase() {
+  let fromOptions = "";
   try {
-    return String(createLocalOptionsStore().readPersisted()?.tools?.fiveToolsImages || "");
+    fromOptions = String(createLocalOptionsStore().readPersisted()?.tools?.fiveToolsImages || "");
   } catch {
-    return "";
+    fromOptions = "";
   }
+  return fiveToolsBase("images", fromOptions);
 }
+void loadFiveToolsSource();
 
 // The size of a portrait once it has loaded, or null (missing in the mirror, too slow).
 function loadPortraitSize(documentRef, url) {
@@ -83,6 +88,8 @@ function loadArchive() {
       import("./fiveToolsArchiveStore.js"),
       import("./fiveToolsMonsterCore.js"),
     ]);
+    // ET-3 of the VTT: the copy's address of the portraits is known before the first form is shown.
+    await loadFiveToolsSource();
     return fiveToolsCollection(await createFiveToolsArchiveStore().allData());
   })().catch(() => ({ monsters: [], pool: [] }));
   return archivePromise;

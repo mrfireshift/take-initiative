@@ -1,0 +1,103 @@
+// ET-3 of the VTT (its docs/STUDIO_5ETOOLS_LOCALE.md, contract 1.23, ET-D7 (a)): the VTT's copy of 5eTools comes before
+// the addresses of the options; on Owlbear, outside a host and in a window without the copy, the options hold.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as platform from "#platform";
+import { CONTRACT_MAJOR } from "../src/platform/vtt/hostContractCore.js";
+import {
+  fiveToolsArchiveIndexUrl, fiveToolsSourceLabel, fiveToolsSourceOf, fiveToolsTokenUrl, normalizeFiveToolsArchiveBase, normalizeFiveToolsImagesBase,
+} from "../src/fiveToolsArchiveCore.js";
+
+const COPY = {
+  data: "https://vtt.example/5etools/0123456789abcdef0123456789abcdef/data/",
+  images: "https://vtt.example/5etools/0123456789abcdef0123456789abcdef/img/",
+  version: "a1b2c3d", updatedAt: "2026-12-11T10:00:00.000Z",
+};
+
+function withGlobal(name, value, work) {
+  const had = Object.prototype.hasOwnProperty.call(globalThis, name);
+  const previous = globalThis[name];
+  Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  const restore = () => {
+    if (had) Object.defineProperty(globalThis, name, { value: previous, configurable: true, writable: true });
+    else delete globalThis[name];
+  };
+  try {
+    const result = work();
+    if (result && typeof result.then === "function") return result.finally(restore);
+    restore();
+    return result;
+  } catch (error) {
+    restore();
+    throw error;
+  }
+}
+
+test("the copy's bases are Take Initiative's: the index and a token read from them", () => {
+  const source = fiveToolsSourceOf(COPY);
+  assert.deepEqual(source, COPY);
+  assert.equal(fiveToolsArchiveIndexUrl(source.data), `${COPY.data}bestiary/index.json`);
+  assert.equal(fiveToolsTokenUrl(source.images, "bestiary/tokens/MM/Goblin.webp"), `${COPY.images}bestiary/tokens/MM/Goblin.webp`);
+  assert.equal(fiveToolsSourceOf(null), null);
+  assert.equal(fiveToolsSourceOf({ data: COPY.data }), null);
+  assert.equal(fiveToolsSourceOf({ ...COPY, images: "ftp://x/" }), null);
+  assert.equal(fiveToolsSourceOf({ ...COPY, data: "https://user:pw@vtt.example/data/" }), null);
+});
+
+test("http only for a local server or the page's own server", () => {
+  const lan = "http://192.168.1.20:5173/5etools/k/data/";
+  assert.equal(normalizeFiveToolsArchiveBase(lan), "");
+  assert.equal(normalizeFiveToolsArchiveBase("http://127.0.0.1:5173/5etools/k/data/"), "http://127.0.0.1:5173/5etools/k/data/");
+  withGlobal("location", { origin: "http://192.168.1.20:5173" }, () => {
+    assert.equal(normalizeFiveToolsArchiveBase(lan), lan);
+    assert.equal(normalizeFiveToolsImagesBase("http://192.168.1.20:5173/5etools/k/img/"), "http://192.168.1.20:5173/5etools/k/img/");
+    assert.equal(normalizeFiveToolsArchiveBase("http://192.168.1.21:5173/5etools/k/data/"), "");
+  });
+  withGlobal("location", { origin: "null" }, () => assert.equal(normalizeFiveToolsArchiveBase(lan), ""));
+});
+
+test("the options' line says the copy and its date", () => {
+  assert.equal(fiveToolsSourceLabel(COPY), `Copia del VTT del ${new Date(COPY.updatedAt).toLocaleDateString("it-IT")}`);
+  assert.equal(fiveToolsSourceLabel({ updatedAt: "" }), "Copia del VTT");
+});
+
+test("outside a host there is no copy", async () => {
+  assert.equal(await platform.fiveToolsSource(), null);
+});
+
+test("the VTT's layer: the host's copy from 1.23, checked; nothing before, without one, or when it fails", async () => {
+  const vtt = await import("../src/platform/vtt/index.js");
+  await withGlobal("window", { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.22`, sdk: {} } }, async () => {
+    assert.equal(await vtt.fiveToolsSource(), null);
+    globalThis.window.__tivttHost = { contractVersion: `${CONTRACT_MAJOR}.23`, sdk: {}, fiveTools: async () => COPY };
+    assert.deepEqual(await vtt.fiveToolsSource(), COPY);
+    globalThis.window.__tivttHost.fiveTools = async () => null;
+    assert.equal(await vtt.fiveToolsSource(), null);
+    globalThis.window.__tivttHost.fiveTools = async () => ({ data: "not an address", images: COPY.images });
+    assert.equal(await vtt.fiveToolsSource(), null);
+    globalThis.window.__tivttHost.fiveTools = async () => { throw new Error("gone"); };
+    assert.equal(await vtt.fiveToolsSource(), null);
+    globalThis.window.__tivttHost = { contractVersion: "2.0", sdk: {}, fiveTools: async () => COPY };
+    assert.equal(await vtt.fiveToolsSource(), null);
+  });
+  const obr = await import("../src/platform/obr/index.js");
+  assert.equal(await obr.fiveToolsSource(), null);
+});
+
+test("the pages' base: the copy's when there is one, else the options'", async () => {
+  if (platform.platformName !== "vtt") {
+    const { fiveToolsBase, loadFiveToolsSource } = await import("../src/fiveToolsSource.js");
+    assert.equal(await loadFiveToolsSource(), null);
+    assert.equal(fiveToolsBase("archive", "https://mirror.example/data/"), "https://mirror.example/data/");
+    assert.equal(fiveToolsBase("images", ""), "");
+    return;
+  }
+  await withGlobal("window", { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.23`, sdk: {}, fiveTools: async () => COPY } }, async () => {
+    const { fiveToolsBase, fiveToolsSourceNow, loadFiveToolsSource } = await import(`../src/fiveToolsSource.js?vtt=${Date.now()}`);
+    assert.equal(fiveToolsBase("archive", "https://mirror.example/data/"), "https://mirror.example/data/");
+    await loadFiveToolsSource();
+    assert.deepEqual(fiveToolsSourceNow(), COPY);
+    assert.equal(fiveToolsBase("archive", "https://mirror.example/data/"), COPY.data);
+    assert.equal(fiveToolsBase("images", "https://mirror.example/img/"), COPY.images);
+  });
+});

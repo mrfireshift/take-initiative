@@ -105,3 +105,28 @@ test("aggiornare un libro lo riscarica; un errore di rete si dice e non cancella
   assert.match(textOf(container), /non scaricato: Il file scaricato non è un bestiario di 5eTools/);
   assert.match(textOf(container), /Monster Manual \(2014\) \(MM\) .*1 mostri/);
 });
+
+test("ET-3 del VTT: un libro che la copia non ha arriva dall'indirizzo delle opzioni", async () => {
+  const COPY = "http://127.0.0.1:5173/5etools/k/data/";
+  const log = [];
+  // The laptop's copy: the index of every book, the bestiary of none yet (ET-D3 (c)).
+  const fetchImpl = async (url) => {
+    log.push(url);
+    if (url === `${COPY}bestiary/index.json`) return { ok: true, status: 200, text: async () => JSON.stringify(files["bestiary/index.json"]) };
+    if (url.startsWith(COPY)) return { ok: false, status: 404, text: async () => "" };
+    return fakeFetch()(url);
+  };
+  const container = new FakeNode(doc, "div");
+  const view = createFiveToolsArchivePanel({ container, documentRef: doc, store: createFiveToolsArchiveStore({ indexedDB: createVersionedIndexedDB() }),
+    client: createFiveToolsArchiveClient({ fetchImpl }), readBase: () => COPY, readFallbackBase: () => BASE });
+  await view.refresh();
+  await view.loadIndex();
+  assert.equal(await view.addBook("MM"), true);
+  assert.deepEqual(log, [`${COPY}bestiary/index.json`, `${COPY}bestiary/bestiary-mm.json`, `${BASE}bestiary/bestiary-mm.json`]);
+  // Without a fallback the copy's error stays.
+  const alone = createFiveToolsArchivePanel({ container: new FakeNode(doc, "div"), documentRef: doc, store: createFiveToolsArchiveStore({ indexedDB: createVersionedIndexedDB() }),
+    client: createFiveToolsArchiveClient({ fetchImpl }), readBase: () => COPY });
+  await alone.refresh();
+  await alone.loadIndex();
+  assert.equal(await alone.addBook("MM"), false);
+});

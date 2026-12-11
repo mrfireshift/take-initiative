@@ -4,6 +4,7 @@
 // AGENTS.md, checked by test/platformContract.test.js).
 import { normalizeCapabilities } from "../capabilityNames.js";
 import { findHost, hostContractError } from "./hostContractCore.js";
+import { fiveToolsSourceOf } from "../../fiveToolsArchiveCore.js";
 import { createRecordDatabase } from "./recordDatabase.js";
 import { RECORDS_MOVED_NOTICE, moveBrowserRecords, recordDatabasePlace } from "./recordMigration.js";
 
@@ -310,6 +311,19 @@ function memoryRecordDatabase() {
 
 export function recordDatabase() {
   return memoryRecordDatabase() ?? globalThis.indexedDB;
+}
+
+// ET-3 of the VTT (docs/STUDIO_5ETOOLS_LOCALE.md, contract 1.23, ET-D7 (a)): the copy of 5eTools on the VTT's server,
+// { data, images, version, updatedAt }, its bases full addresses of the server with its key. In the GM's window of a
+// host with the copy; null elsewhere (the table, a player, a host before 1.23, a server without copy, Node).
+export async function fiveToolsSource() {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.fiveTools !== "function") return null;
+  try {
+    return fiveToolsSourceOf(await host.fiveTools());
+  } catch {
+    return null;
+  }
 }
 
 export { mountImageRelink } from "./imageRelink.js";

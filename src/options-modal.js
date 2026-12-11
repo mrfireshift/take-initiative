@@ -845,6 +845,18 @@ if (actorArchiveSection) {
   }, (error) => console.warn("[options-panel] libreria:", error?.message || error));
 }
 
+// ET-3 of the VTT (its docs/STUDIO_5ETOOLS_LOCALE.md, ET-D7 (a)): the VTT's copy of 5eTools comes before the two
+// addresses of 5eTools, which stay as the fallback for a server without the copy. On Owlbear there is none.
+import("./fiveToolsSource.js").then(async ({ loadFiveToolsSource }) => {
+  const source = await loadFiveToolsSource();
+  if (!source) return;
+  const { fiveToolsSourceLabel } = await import("./fiveToolsArchiveCore.js");
+  for (const status of document.querySelectorAll("[data-fivetools-archive-status], [data-fivetools-images-status]")) {
+    status.textContent = `In uso: ${fiveToolsSourceLabel(source)}.`;
+    status.dataset.tone = "ok";
+  }
+}, (error) => console.warn("[options-panel] 5eTools:", error?.message || error));
+
 window.addEventListener("pagehide", () => {
   playerAssignmentPanel?.dispose();
   actorArchivePanel?.dispose();

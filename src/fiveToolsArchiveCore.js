@@ -57,13 +57,23 @@ export function fiveToolsBookLabel(book) {
   return `${info.name}${info.name !== info.code ? ` (${info.code})` : ""}${info.rules2024 ? " · regole 2024" : ""}`;
 }
 
+// An address an archive may have: https, or http for a local server or for the page's own server (the VTT's copy of
+// 5eTools, served by the server that serves this page, ET-3 of the VTT's docs/STUDIO_5ETOOLS_LOCALE.md); never
+// credentials in it.
+function archiveAddressOk(url) {
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  let page = "";
+  try { page = globalThis.location?.origin || ""; } catch { page = ""; }
+  const samePage = !!page && page !== "null" && url.origin === page;
+  return (url.protocol === "https:" || (url.protocol === "http:" && (local || samePage))) && !url.username && !url.password;
+}
+
 // The base the GM wrote, as the folder of the data: "…/data/" from "…/data", "…/data/" or "…/data/bestiary/index.json".
 // https only (http just for a local server), never credentials in the address; "" when it is not one.
 export function normalizeFiveToolsArchiveBase(value) {
   let url;
   try { url = new URL(String(value || "").trim()); } catch { return ""; }
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  if (!(url.protocol === "https:" || (url.protocol === "http:" && local)) || url.username || url.password) return "";
+  if (!archiveAddressOk(url)) return "";
   url.search = "";
   url.hash = "";
   url.pathname = url.pathname.replace(/\/bestiary\/(?:index\.json|bestiary-[a-z0-9-]+\.json)?$/i, "/").replace(/\/?$/, "/");
@@ -130,8 +140,7 @@ export function fiveToolsArchiveSizeLabel(bytes) {
 export function normalizeFiveToolsImagesBase(value) {
   let url;
   try { url = new URL(String(value || "").trim()); } catch { return ""; }
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
-  if (!(url.protocol === "https:" || (url.protocol === "http:" && local)) || url.username || url.password) return "";
+  if (!archiveAddressOk(url)) return "";
   url.search = "";
   url.hash = "";
   url.pathname = url.pathname.replace(/\/bestiary(?:\/tokens(?:\/.*)?)?\/?$/i, "/").replace(/\/?$/, "/");
@@ -147,6 +156,23 @@ export function fiveToolsTokenPath(monster) {
   const source = String(monster.token?.source || monster.source || "").trim();
   if (!name || !/^[A-Za-z0-9-]{1,24}$/.test(source)) return "";
   return `bestiary/tokens/${source}/${encodeURIComponent(name)}.webp`;
+}
+
+// ET-3 of the VTT (docs/STUDIO_5ETOOLS_LOCALE.md, ET-D7 (a)): the copy of 5eTools on the VTT's server, as the platform
+// layer gives it ({ data, images, version, updatedAt }), with its two bases normalized; null when it is not one. Where
+// there is a copy, it comes before the addresses of the options, which stay as the fallback.
+export function fiveToolsSourceOf(value) {
+  if (!value || typeof value !== "object") return null;
+  const data = normalizeFiveToolsArchiveBase(value.data);
+  const images = normalizeFiveToolsImagesBase(value.images);
+  if (!data || !images) return null;
+  return { data, images, version: String(value.version || ""), updatedAt: String(value.updatedAt || "") };
+}
+
+// "Copia del VTT del 11/12/2026", for the options.
+export function fiveToolsSourceLabel(source) {
+  const date = new Date(source?.updatedAt || "");
+  return Number.isNaN(date.getTime()) ? "Copia del VTT" : `Copia del VTT del ${date.toLocaleDateString("it-IT")}`;
 }
 
 export function fiveToolsTokenUrl(base, path) {

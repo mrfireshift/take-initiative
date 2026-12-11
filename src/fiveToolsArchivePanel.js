@@ -8,7 +8,7 @@ import { fiveToolsArchiveBookForSource, fiveToolsArchiveSizeLabel, fiveToolsBook
 
 export function createFiveToolsArchivePanel({
   container, documentRef = globalThis.document, store = createFiveToolsArchiveStore(), client = createFiveToolsArchiveClient(),
-  readBase = () => "", onChange = () => {}, allow2024 = () => false,
+  readBase = () => "", readFallbackBase = () => "", onChange = () => {}, allow2024 = () => false,
 } = {}) {
   let cached = [];
   let index = null;
@@ -21,6 +21,18 @@ export function createFiveToolsArchivePanel({
     return node;
   };
   const say = (text, tone = "") => { message = { text, tone }; render(); };
+  // ET-3 of the VTT: the base read first (the VTT's copy), then the options' one when that fails. On the laptop the copy
+  // keeps only the books already added (ET-D3 (c)): a new book comes from the options' address, and the copy follows.
+  async function fromArchive(work) {
+    const base = readBase();
+    const fallback = readFallbackBase();
+    try {
+      return await work(base);
+    } catch (error) {
+      if (!fallback || fallback === base) throw error;
+      return work(fallback);
+    }
+  }
 
   function bookRow(entry) {
     const row = el("div", "five-tools-book");
@@ -92,7 +104,7 @@ export function createFiveToolsArchivePanel({
     busy = true;
     say("Leggo l'elenco dei libri dell'archivio…");
     try {
-      index = await client.books(readBase(), { allow2024: allow2024() });
+      index = await fromArchive((base) => client.books(base, { allow2024: allow2024() }));
       busy = false;
       say(`${index.filter((book) => !book.disabled).length} libri disponibili.`);
       return index;
@@ -114,7 +126,7 @@ export function createFiveToolsArchivePanel({
     busy = true;
     say(`${update ? "Aggiorno" : "Scarico"} ${fiveToolsBookLabel(book)}…`);
     try {
-      const record = await client.download(readBase(), book);
+      const record = await fromArchive((base) => client.download(base, book));
       const saved = await store.put(record);
       busy = false;
       await refresh();

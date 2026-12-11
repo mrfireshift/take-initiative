@@ -523,6 +523,22 @@ ritratto. L'immagine resta sul mirror: il token ne salva solo l'indirizzo,
 quindi se il mirror sparisce il token resta senza immagine finché non ne
 scegli un'altra in Owlbear Rodeo.
 
+### Nel VTT: la copia di 5eTools del server
+
+Nella versione per il VTT (take-initiative-vtt), il server del VTT può tenere
+una copia di 5eTools, che si attiva dal suo portale. Quando c'è, la finestra del
+GM legge dati e immagini da lì, senza GitHub, e la copia vale prima dei due
+indirizzi delle opzioni. Sotto i due campi le opzioni scrivono **In uso: Copia
+del VTT del …**. Gli indirizzi scritti restano come ripiego per un server
+senza copia. La copia la vede solo la finestra del GM: in Owlbear Rodeo,
+sul tavolo e nelle finestre dei giocatori non c'è.
+
+**Archivio online**, **Aggiungi libro**, **Aggiorna**, la base di un mostro
+derivato, l'anteprima del ritratto e il ritratto di una forma in **Altra
+forma…** prendono tutti l'indirizzo della copia. Sul laptop la copia tiene solo
+i libri già aggiunti: un libro nuovo, e il suo ritratto finché il server non ha
+copiato le sue immagini, arrivano dagli indirizzi delle opzioni.
+
 ### Prompt per un assistente
 
 Allega lo statblock (testo, immagine o PDF) e incolla:

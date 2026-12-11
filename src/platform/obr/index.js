@@ -118,6 +118,12 @@ export function requestTransfer() {
   return false;
 }
 
+// ET-3 of the VTT: the copy of 5eTools on the VTT's server. Owlbear has none: Take Initiative reads the addresses the GM
+// wrote in the options, as before.
+export async function fiveToolsSource() {
+  return null;
+}
+
 // The Owlbear host never requests a relink of a stored VTT image.
 export function mountImageRelink() {
   return () => {};

@@ -88,6 +88,7 @@ import { setTokenDisplayName, statblockReplacesHitPoints, statblockTokenName } f
 import { setTokenPortrait } from "./tokenPortraitCore.js";
 import { MONSTER_TOKEN_SIZES, monsterTokenSizeText, planMonsterTokenSize } from "./tokenSizeCore.js";
 import { fiveToolsTokenUrl } from "./fiveToolsArchiveCore.js";
+import { fiveToolsBase, loadFiveToolsSource } from "./fiveToolsSource.js";
 import { monsterStatblockTextRecord, monsterStatblockTextRef } from "./monsterStatblockTextCore.js";
 import { createMonsterStatblockTextLoader } from "./monsterStatblockTextLoader.js";
 import { monsterLegendarySummary, planMonsterLegendary, setMonsterLegendary } from "./monsterLegendaryCore.js";
@@ -3986,8 +3987,8 @@ let fiveToolsArchivePanel = null;
 let fiveToolsLocalOptions = null;
 const allFiveToolsInputs = () => [...fiveToolsArchiveInputs, ...fiveToolsInputs];
 // The 2024 stat blocks, turned on in this browser's options (fase 3, lotto 6, decision D1).
-const fiveTools2024 = () => fiveToolsArchiveBase("fiveTools2024") === true;
-function fiveToolsArchiveBase(key = "fiveToolsArchive") {
+const fiveTools2024 = () => fiveToolsOption("fiveTools2024") === true;
+function fiveToolsOption(key) {
   try {
     fiveToolsLocalOptions ||= createLocalOptionsStore();
     return fiveToolsLocalOptions.readPersisted()?.tools?.[key] || "";
@@ -3995,10 +3996,18 @@ function fiveToolsArchiveBase(key = "fiveToolsArchive") {
     return "";
   }
 }
+// ET-3 of the VTT: the VTT's copy of 5eTools comes before the addresses of the options (fiveToolsSource.js).
+function fiveToolsArchiveBase(key = "fiveToolsArchive") {
+  if (key === "fiveToolsArchive") return fiveToolsBase("archive", fiveToolsOption(key));
+  if (key === "fiveToolsImages") return fiveToolsBase("images", fiveToolsOption(key));
+  return fiveToolsOption(key);
+}
+void loadFiveToolsSource().then(() => fiveToolsArchivePanel?.render());
 function archivePanel() {
   fiveToolsArchivePanel ||= createFiveToolsArchivePanel({
     container: $("sheetImportArchiveBody"),
     readBase: fiveToolsArchiveBase,
+    readFallbackBase: () => fiveToolsOption("fiveToolsArchive"),
     allow2024: fiveTools2024,
     onChange: (data) => { fiveToolsArchiveInputs = data; renderFiveToolsPicker(); },
   });
@@ -4224,7 +4233,9 @@ async function readFiveToolsMonster(monster, { retried = false } = {}) {
   renderSheetImportResult(parsed, {
     summary: fiveToolsImportSummary(converted, monster),
     report: converted.report,
-    portrait: fiveToolsTokenUrl(fiveToolsArchiveBase("fiveToolsImages"), converted.block.portrait?.fiveTools),
+    // ET-3 of the VTT: the copy's portrait, else the options' mirror (a book just added, its images not yet copied).
+    portrait: [...new Set([fiveToolsArchiveBase("fiveToolsImages"), fiveToolsOption("fiveToolsImages")]
+      .map((base) => fiveToolsTokenUrl(base, converted.block.portrait?.fiveTools)).filter(Boolean))],
   });
 }
 
@@ -4312,7 +4323,7 @@ function renderSheetImportResult(result, { summary = "", report = [], portrait =
   }
   $("sheetImportSections").replaceChildren(...rows);
   if (result.hitPoints) void appendSheetImportHitPoints(result);
-  if (portrait) void appendSheetImportPortrait(result, portrait);
+  if (portrait?.length) void appendSheetImportPortrait(result, portrait);
   if (result.monster && result.tokenSize) void appendSheetImportTokenSize(result);
   $("sheetImportSections").hidden = false;
   $("sheetImportApplyRow").hidden = false;
@@ -4392,15 +4403,21 @@ async function appendSheetImportTokenSize(result) {
 
 // The monster's portrait from 5eTools' images (fase 4, lotto 3): offered only once the file has loaded (its size keeps
 // the token's footprint), off by default; a monster without one in the mirror offers nothing.
-async function appendSheetImportPortrait(result, url) {
+// ET-3 of the VTT: the addresses in order, the first that loads.
+async function appendSheetImportPortrait(result, urls) {
   const image = new Image();
-  const loaded = await new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(false), 15000);
-    image.onload = () => { clearTimeout(timer); resolve(image.naturalWidth > 0 && image.naturalHeight > 0); };
-    image.onerror = () => { clearTimeout(timer); resolve(false); };
-    image.src = url;
-  });
-  if (sheetImportResult !== result || !loaded) return;
+  let url = "";
+  for (const candidate of [urls].flat().filter(Boolean)) {
+    const loaded = await new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(false), 15000);
+      image.onload = () => { clearTimeout(timer); resolve(image.naturalWidth > 0 && image.naturalHeight > 0); };
+      image.onerror = () => { clearTimeout(timer); resolve(false); };
+      image.src = candidate;
+    });
+    if (sheetImportResult !== result) return;
+    if (loaded) { url = candidate; break; }
+  }
+  if (!url) return;
   const label = document.createElement("label");
   label.className = "sheet-import-hp-option sheet-import-portrait";
   const box = document.createElement("input");
