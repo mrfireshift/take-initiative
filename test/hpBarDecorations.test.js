@@ -68,3 +68,14 @@ test("L6-4a: no hit points, no bar", () => {
   assert.deepEqual(hpBarDecorationsOf(token({ attitude: "pc" }), imageTokenBounds(token({}), 150), policy), []);
   assert.deepEqual(hpBarDecorationsOf(token({ hp: 1, hpMax: 1 }), null, policy), []);
 });
+
+test("L6-4c: the fluidity check reads the decorations as the bar items they replace", async () => {
+  const { evaluateHpWidgets } = await import("../src/fluidityRoomCheck.js");
+  const { hpBarDecorationsAsItems } = await import("../src/hpBarDecorations.js");
+  assert.deepEqual(hpBarDecorationsAsItems(), []); // nothing mounted here
+  const as = hpBarDecorationsOf(token({ hp: 15, hpMax: 20, attitude: "pc" }), imageTokenBounds(token({}), 150), policy).map((entry) => {
+    const kind = entry.id.split("|")[1];
+    return { ...entry, text: { plainText: entry.plainText }, metadata: kind === "text" ? { "com.thebigpicture.initiative/hptext": { targetId: "drago" } } : { "com.thebigpicture.initiative/hpbar": { kind, targetId: "drago" } } };
+  });
+  assert.deepEqual(evaluateHpWidgets(as, "drago", 15, 20).problems, []);
+});

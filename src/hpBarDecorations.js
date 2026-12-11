@@ -133,7 +133,35 @@ let mounted = false;
 let timer = 0;
 let revision = 0;
 let unsubscribers = [];
+let offered = [];
 let policy = { map: { pc: "exact", ally: "exact", neutral: "hidden", enemy: "hidden" } };
+const shownListeners = new Set();
+
+// L6-4c: whether this window draws the bars as decorations, and who wants to know when that changes (the elevation
+// label sits above the bar).
+export function hpBarDecorationsShown() {
+  return mounted;
+}
+
+export function onHPBarDecorationsShown(listener) {
+  shownListeners.add(listener);
+  return () => shownListeners.delete(listener);
+}
+
+function tellShown() {
+  for (const listener of shownListeners) {
+    try { listener(mounted); } catch (error) { console.warn("[hp-decorations]", error); }
+  }
+}
+
+// Where a token's bar starts (its top left corner), as drawn here: null without a bar.
+export function hpBarDecorationAt(token, sceneDpi) {
+  if (!mounted || !hasCanonicalHp(token)) return null;
+  const bounds = imageTokenBounds(token, sceneDpi);
+  if (!bounds) return null;
+  const { leftX, topY } = barLayoutFromBounds(bounds, token.zIndex);
+  return { x: leftX, y: topY };
+}
 
 async function offerNow() {
   const own = ++revision;
@@ -141,6 +169,7 @@ async function offerNow() {
     const [items, dpi] = await Promise.all([OBR.scene.items.getItems(), OBR.scene.grid.getDpi().catch(() => 150)]);
     if (!mounted || own !== revision) return;
     const list = hpBarDecorationsOfItems(items, dpi, policy);
+    offered = list;
     offerDecorations(HP_DECORATION_SOURCE, list.length ? list : null);
   } catch (error) {
     console.warn("[hp-decorations]", error);
@@ -160,6 +189,20 @@ export function setHPBarDecorationPolicy(next) {
   schedule();
 }
 
+// L6-4c: the bars this window gives the host, as the bar items they replace (their metadata, size, text, visibility),
+// for the fluidity room check (fluidityRoomCheck.js), which reads the bars from the scene's items.
+export function hpBarDecorationsAsItems() {
+  if (!mounted) return [];
+  return offered.map((entry) => {
+    const [targetId, kind] = [entry.attachedTo, entry.id.slice(entry.attachedTo.length + 1)];
+    return {
+      ...entry,
+      id: `${HP_DECORATION_SOURCE}/${entry.id}`,
+      metadata: kind === "text" ? { [`${ID}/hptext`]: { targetId } } : { [`${ID}/hpbar`]: { kind, targetId } },
+    };
+  });
+}
+
 export async function mountHPBarDecorations() {
   if (mounted || !hasCapability("tokenDecorations")) return false;
   mounted = true;
@@ -169,6 +212,7 @@ export async function mountHPBarDecorations() {
   ];
   window.addEventListener("pagehide", unmountHPBarDecorations, { once: true });
   schedule();
+  tellShown();
   return true;
 }
 
@@ -180,7 +224,9 @@ export async function unmountHPBarDecorations() {
   timer = 0;
   for (const stop of unsubscribers) stop?.();
   unsubscribers = [];
+  offered = [];
   offerDecorations(HP_DECORATION_SOURCE, null);
+  tellShown();
 }
 
 export async function reconcileHPBarDecorations() {

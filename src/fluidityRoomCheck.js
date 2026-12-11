@@ -25,6 +25,19 @@ const BAR_INSET = 2;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const text = (node) => String(node?.textContent || "").replace(/\s+/g, " ").trim();
 
+// L6-4c of the VTT: with the bars as decorations (hpBarDecorations.js) there is no bar item; the checks read the bars
+// this page draws as the items they replace. On Owlbear, and in the tests, nothing is added.
+async function sceneItemsWithBars(obr) {
+  const items = await obr.scene.items.getItems();
+  try {
+    const { hpBarDecorationsAsItems } = await import("./hpBarDecorations.js");
+    const bars = hpBarDecorationsAsItems();
+    return bars.length ? [...items, ...bars] : items;
+  } catch {
+    return items;
+  }
+}
+
 // ---- pure checks (tested in test/fluidityRoomCheck.test.js) ----
 
 // The token's map widgets as the bar code leaves them: one background and one fill shape and one label attached to
@@ -517,7 +530,7 @@ export async function runFluidityCheck({
 
     // S6, S7: one HP change reaches the tracker and the map widgets, then the HP goes back.
     {
-      const items = await obr.scene.items.getItems();
+      const items = await sceneItemsWithBars(obr);
       const candidates = items.filter((item) => item?.metadata?.[META_KEY]?.inInitiative === true && Number(item.metadata[META_KEY].hpMax) > 0);
       const token = candidates.find((item) => item.metadata[META_KEY].attitude === "enemy") || candidates[0];
       if (!token) {
@@ -535,10 +548,10 @@ export async function runFluidityCheck({
         for (const value of [changed, original]) {
           await writeHp(value);
           const result = await waitFor(async () => {
-            const evaluated = evaluateHpWidgets(await obr.scene.items.getItems(), token.id, value, hpMax);
+            const evaluated = evaluateHpWidgets(await sceneItemsWithBars(obr), token.id, value, hpMax);
             return evaluated.ok ? evaluated : null;
           }, { timeoutMs: 5000, wait, now });
-          if (!result) problems.push(`${value}/${hpMax}: ${evaluateHpWidgets(await obr.scene.items.getItems(), token.id, value, hpMax).problems.join(", ")}`);
+          if (!result) problems.push(`${value}/${hpMax}: ${evaluateHpWidgets(await sceneItemsWithBars(obr), token.id, value, hpMax).problems.join(", ")}`);
           const card = (await client.tryRequest("index", "snapshot"))?.cards?.find((entry) => entry.itemId === token.id);
           if (card && card.hpMode === "exact" && !card.hpText.includes(String(value))) problems.push(`card del tracker «${card.hpText}» invece di ${value}`);
           await wait(800);
@@ -648,7 +661,7 @@ export async function watchFluidity({
     if (notice?.received) lastReceived = notice.received;
     const active = tracker?.active || null;
     // L16: the bars, auras and cards of the tokens hidden from the players (runBugfixCheck hides one for a while).
-    const sceneItems = await obr?.scene?.items?.getItems?.().catch(() => null);
+    const sceneItems = obr?.scene?.items?.getItems ? await sceneItemsWithBars(obr).catch(() => null) : null;
     const hiddenLeaks = sceneItems?.length && tracker ? hiddenTokenLeaks(sceneItems, (tracker.cards || []).map((card) => card.itemId)) : [];
     samples.push({
       at: now(),
@@ -890,7 +903,7 @@ export async function runBugfixCheck({
 
     // L16: a hidden token keeps its bars and auras to the GM.
     {
-      const items = await obr.scene.items.getItems();
+      const items = await sceneItemsWithBars(obr);
       const state = await readState();
       const candidates = items.filter((item) => item?.metadata?.[META_KEY]?.inInitiative === true && item.visible !== false
         && Number(item.metadata[META_KEY].hpMax) > 0 && item.id !== baseActorId(state.activeId));
@@ -907,16 +920,16 @@ export async function runBugfixCheck({
         log(`[verifica] L16: ${token.name} nascosto per ${Math.round(hideMs / 1000)} s. Sul tavolo non deve vedersi nulla di suo.`);
         await writeVisible(token.id, false);
         const hiddenOk = await waitFor(async () => {
-          const current = await obr.scene.items.getItems();
+          const current = await sceneItemsWithBars(obr);
           return hiddenTokenLeaks(current, []).every((leak) => leak.tokenId !== token.id) ? current : null;
         }, { timeoutMs: 5000, wait, now });
-        const widgets = own(hiddenOk || await obr.scene.items.getItems());
-        const leaks = hiddenOk ? [] : hiddenTokenLeaks(await obr.scene.items.getItems(), []).filter((leak) => leak.tokenId === token.id);
+        const widgets = own(hiddenOk || await sceneItemsWithBars(obr));
+        const leaks = hiddenOk ? [] : hiddenTokenLeaks(await sceneItemsWithBars(obr), []).filter((leak) => leak.tokenId === token.id);
         await wait(hideMs);
         await writeVisible(token.id, true);
         restore.hiddenId = "";
         const shownAgain = await waitFor(async () => {
-          const mine = own(await obr.scene.items.getItems());
+          const mine = own(await sceneItemsWithBars(obr));
           return mine.length && mine.every((item) => item.visible !== false) ? mine : null;
         }, { timeoutMs: 5000, wait, now });
         row("L16 · token nascosto: barre e aure solo al GM", hiddenOk && shownAgain ? "ok" : "ATTENZIONE",

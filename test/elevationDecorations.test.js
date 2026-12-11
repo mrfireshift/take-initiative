@@ -17,7 +17,10 @@ function builder() {
   }) });
   return proxy;
 }
-mock.module("@owlbear-rodeo/sdk", { exports: { default: { player: { getRole: async () => "GM" } }, buildLabel: builder } });
+// The bars' module (L6-4c) comes along: its builders and the SDK's other calls are inert here.
+const inert = new Proxy(() => {}, { get: () => inert, apply: () => inert });
+const sdk = new Proxy({ player: { getRole: async () => "GM" } }, { get: (target, key) => target[key] ?? inert });
+mock.module("@owlbear-rodeo/sdk", { exports: { default: sdk, buildLabel: builder, buildShape: builder, buildText: builder } });
 mock.module("../src/sceneItemEvents.js", { exports: { subscribeSceneItemChanges: () => () => {} } });
 const { elevationDecorationsOf, mountElevationDecorations } = await import("../src/elevationDecorations.js");
 
@@ -46,4 +49,14 @@ test("L6-1: above the HP bar when there is one, as the item", () => {
 
 test("L6-1: nothing mounts without the host's capability (Owlbear, or no host)", async () => {
   assert.equal(await mountElevationDecorations(), false);
+});
+
+test("L6-4c: with the bars as decorations, above the bar drawn here, not above an old bar item", () => {
+  const bar = { id: "barra", metadata: { [HP_BAR]: { kind: "bg", targetId: "drago" } }, position: { x: 1, y: 1 } };
+  const [above] = elevationDecorationsOf([token("drago", 500, 300, 3), bar], "m", (item) => (item.id === "drago" ? { x: 450, y: 340 } : null));
+  const [byItem] = elevationDecorationsOf([token("drago", 500, 300, 3), { ...bar, position: { x: 450, y: 340 } }], "m");
+  assert.deepEqual(above.offset, byItem.offset);
+  const [none] = elevationDecorationsOf([token("drago", 500, 300, 3), bar], "m", () => null);
+  const [noBar] = elevationDecorationsOf([token("drago", 500, 300, 3)], "m");
+  assert.deepEqual(none.offset, noBar.offset);
 });

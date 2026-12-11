@@ -9,6 +9,7 @@ import { readElevation } from "./distance3d.js";
 import { ID } from "./constants.js";
 import { buildElevationLabelItem, elevationLabelTokens, labelSpec } from "./elevationLabel.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
+import { hpBarDecorationAt, onHPBarDecorationsShown } from "./hpBarDecorations.js";
 
 export const ELEVATION_DECORATION_SOURCE = "elevation";
 const HP_BAR_META = `${ID}/hpbar`;
@@ -16,15 +17,18 @@ const HP_BAR_META = `${ID}/hpbar`;
 const ITEM_ONLY = ["id", "position", "createdUserId", "lastModified", "lastModifiedUserId"];
 
 // The decorations of these items: one label for each token raised or lowered, above its HP bar when it has one.
-export function elevationDecorationsOf(items = [], unit = "") {
-  const hpBarsByOwner = new Map(items
+// hpBarAt: where a token's bar is when the bars are decorations too (L6-4c: hpBarDecorationAt); without, the bar items.
+export function elevationDecorationsOf(items = [], unit = "", hpBarAt = null) {
+  const hpBarsByOwner = hpBarAt ? new Map() : new Map(items
     .filter((item) => item?.metadata?.[HP_BAR_META]?.kind === "bg")
     .map((item) => [item.metadata[HP_BAR_META].targetId, item]));
   const decorations = [];
   for (const token of elevationLabelTokens(items)) {
     const elevation = readElevation(token);
     if (elevation === 0) continue;
-    const spec = { ...labelSpec(token, elevation, unit, hpBarsByOwner.get(token.id)), visible: true };
+    const decorationBar = hpBarAt ? hpBarAt(token) : null;
+    const hpBar = decorationBar ? { position: decorationBar } : hpBarsByOwner.get(token.id);
+    const spec = { ...labelSpec(token, elevation, unit, hpBar), visible: true };
     const label = buildElevationLabelItem(token, spec);
     for (const field of ITEM_ONLY) delete label[field];
     decorations.push({
@@ -46,12 +50,15 @@ let unsubscribers = [];
 async function offerNow() {
   const own = ++revision;
   try {
-    const [items, scale] = await Promise.all([
+    const [items, scale, dpi] = await Promise.all([
       OBR.scene.items.getItems(),
       OBR.scene.grid.getScale().catch(() => ({ parsed: { unit: "" } })),
+      OBR.scene.grid.getDpi().catch(() => 150),
     ]);
     if (!mounted || own !== revision) return;
-    offerDecorations(ELEVATION_DECORATION_SOURCE, elevationDecorationsOf(items, String(scale?.parsed?.unit || "").trim()));
+    // The bars are decorations in every window that draws decorations: the label sits above the bar drawn here.
+    const hpBarAt = (token) => hpBarDecorationAt(token, dpi);
+    offerDecorations(ELEVATION_DECORATION_SOURCE, elevationDecorationsOf(items, String(scale?.parsed?.unit || "").trim(), hpBarAt));
   } catch (error) {
     console.warn("[elevation-decorations]", error);
   }
@@ -69,6 +76,7 @@ export async function mountElevationDecorations() {
   unsubscribers = [
     subscribeSceneItemChanges(schedule, { domains: ["elevation", "hp", "token-scale"], immediate: true }),
     OBR.scene.grid.onChange(schedule),
+    onHPBarDecorationsShown(schedule),
   ];
   window.addEventListener("pagehide", unmountElevationDecorations, { once: true });
   schedule();
