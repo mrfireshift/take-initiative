@@ -26,6 +26,9 @@ export const CAPABILITY_NAMES = Object.freeze([
   // The items' change events say which items changed, came and went since the last one, with a revision (L5-1 of the
   // VTT's docs/PIANO_FASE_5.md, contract 1.30).
   "itemDiffs",
+  // What Take Initiative draws on the tokens, drawn by the host without items (offerDecorations, L6-0 of the VTT's
+  // docs/PIANO_FASE_5.md, contract 1.34).
+  "tokenDecorations",
 ]);
 
 // Every known capability as a boolean: true only when the host says exactly true. Unknown names are ignored, so an

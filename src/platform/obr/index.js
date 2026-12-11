@@ -104,6 +104,12 @@ export async function hostMeasures() {
   return null;
 }
 
+// L6-0 of the VTT: Owlbear draws only items. HP bars, labels and pills stay the items Take Initiative writes, in this
+// version: a declared difference (F5-D27 (a) of the VTT's docs/PIANO_FASE_5.md, approved on 11/12/2026).
+export function offerDecorations() {
+  return false;
+}
+
 // L5-3 of the VTT: nobody on Owlbear listens to the fight's events.
 export function reportGameEvent() {
   return false;

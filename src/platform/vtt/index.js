@@ -247,6 +247,22 @@ export function reportGameEvent(event) {
   }
 }
 
+// L6-0 of the VTT (docs/PIANO_FASE_5.md, F5-D27 (a), contract 1.34): what a part of Take Initiative draws on the tokens
+// of this window, given whole each time, by source ("hp", "turn", "effects"…): [{ id, attachedTo, type: "LABEL" |
+// "SHAPE" | "TEXT", offset: { x, y } from the token's position, …the fields of the item it builds on Owlbear }], or null
+// to take them back. The host draws them, never as items. true when the host took them; false outside the host or with
+// a host older than 1.34: then the items, as on Owlbear.
+export function offerDecorations(source, decorations) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.offerDecorations !== "function") return false;
+  try {
+    host.offerDecorations(source, decorations ?? null);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // SB-4 (contract 1.13): the phases of the middle button on a token of the GM's map ({ id, phase: "press" | "release" |
 // "cancel", box }, box in the units of anchorPosition). false when the host is older: then offerItemInspect.
 export function offerItemPeek(offer) {

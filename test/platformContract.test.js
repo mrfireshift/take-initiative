@@ -134,6 +134,27 @@ test("L5-3 of the VTT: the game events go to a host that takes them, and nowhere
   }
 });
 
+test("L6-0 of the VTT: the decorations go to a host that takes them, and nowhere else", async () => {
+  const bar = [{ id: "fg", attachedTo: "drago", type: "SHAPE", offset: { x: -50, y: 60 } }];
+  assert.equal(platform.offerDecorations("hp", bar), false);
+  const previous = globalThis.window;
+  try {
+    const vtt = await import("../src/platform/vtt/index.js?l6-0");
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.33`, sdk: {}, capabilities: {} } };
+    assert.equal(vtt.offerDecorations("hp", bar), false);
+    const seen = [];
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.34`, sdk: {}, capabilities: { tokenDecorations: true }, offerDecorations: (source, list) => { seen.push([source, list]); } } };
+    assert.equal(vtt.offerDecorations("hp", bar), true);
+    assert.equal(vtt.offerDecorations("hp"), true);
+    assert.deepEqual(seen, [["hp", bar], ["hp", null]]);
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.34`, sdk: {}, capabilities: {}, offerDecorations: () => { throw new Error("no"); } } };
+    assert.equal(vtt.offerDecorations("hp", bar), false);
+  } finally {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  }
+});
+
 test("L9-2 of the VTT: the host's measures only from a host that offers them", async () => {
   assert.equal(await platform.hostMeasures(), null);
   const previous = globalThis.window;
