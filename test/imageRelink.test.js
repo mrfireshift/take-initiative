@@ -114,3 +114,33 @@ test("LA-RL-2: a room card cannot take over a portrait being migrated from the a
   } } }];
   assert.equal((await performImageRelink({ ...request, targets }, { storage, store, roomId: () => "one" })).ok, false);
 });
+
+// ET-5 of the VTT (docs/STUDIO_5ETOOLS_LOCALE.md): a token's 5eTools portrait on GitHub moves to the campaign's file.
+const github = "https://raw.githubusercontent.com/5etools-mirror-3/5etools-img/main/bestiary/tokens/MM/Goblin.webp";
+test("ET-5: a 5eTools portrait on GitHub moves to the campaign's file, with memory, factions, cards and pills", () => {
+  const goblin = "Goblin", hpOld = goblin + "||" + github, hpNew = goblin + "||" + to;
+  const pill = { active: true, mechanics: { transformation: { kind: "wildShape", portrait: { url: github, width: 280, height: 280, mime: "image/webp" } } } };
+  const query = { roomId: "one", pair: { from: github, to }, targets: [
+    { col: "room", id: "room", metadata: {
+      [hp]: { [hpOld]: hitPoints }, [factions]: { [github]: faction },
+      [cards]: packInitiativeCardRegistryForRoom({ ["asset:" + github]: { name: goblin, updatedAt: 5, profile: {} } }),
+    } },
+    { col: "item", id: "druid", metadata: { [meta]: { conditions: [pill], transformationTokenBefore: { image: savedImage } } } },
+  ] };
+  const result = prepareImageRelinkEdits(query);
+  assert.equal(result.ok, true);
+  const edits = Object.fromEntries(result.edits.map((edit) => [edit.key, edit.value]));
+  assert.deepEqual(edits[hp], { [hpNew]: hitPoints });
+  assert.deepEqual(edits[factions], { [to]: faction });
+  assert.ok(unpackInitiativeCardRegistryFromRoom(edits[cards])["asset:" + to]);
+  assert.equal(edits[meta].conditions[0].mechanics.transformation.portrait.url, to);
+  assert.equal(edits[meta].conditions[0].mechanics.transformation.kind, "wildShape");
+  assert.deepEqual(edits[meta].transformationTokenBefore, { image: savedImage });
+  assert.deepEqual(prepareImageRelinkEdits({ ...query, targets: [{ col: "room", id: "room", metadata: edits }] }), { ok: true, edits: [] });
+});
+
+test("ET-5: only GitHub's 5eTools tokens may be the old address, and the new one is always a campaign file", () => {
+  assert.equal(prepareImageRelinkEdits({ roomId: "one", pair: { from: "https://example.test/Goblin.webp", to }, targets: [] }).ok, false);
+  assert.equal(prepareImageRelinkEdits({ roomId: "one", pair: { from: github, to: github.replace("MM", "MPMM") }, targets: [] }).ok, false);
+  assert.equal(prepareImageRelinkEdits({ roomId: "one", pair: { from: github, to }, targets: [] }).ok, true);
+});

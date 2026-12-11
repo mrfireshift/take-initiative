@@ -1,4 +1,5 @@
-// LA-RL-2: live VTT images have a pair of local addresses. This plan is separate from an Owlbear import.
+// LA-RL-2: live VTT images have a pair of local addresses (ET-5: or a 5eTools portrait on GitHub and a local one). This
+// plan is separate from an Owlbear import.
 import { ID } from "../../constants.js";
 import {
   isPackedInitiativeCardRegistry, mergeInitiativeCardRegistries, packInitiativeCardRegistryForRoom, ROOM_CARD_ALIAS_FIELD, unpackInitiativeCardRegistryFromRoom,
@@ -9,6 +10,9 @@ import { ACTOR_ARCHIVE_KIND_CARD_KEY, emptyActorArchiveRecord, withLocalActorArc
 const HP = ID + "/hpMemory", FACTIONS = ID + "/factionRegistry", CARDS = ID + "/initiativeCards", META = ID + "/meta";
 const registries = [HP, FACTIONS, CARDS];
 const address = /^\/files\/[0-9a-f]{64}$/;
+// ET-5 of the VTT (docs/STUDIO_5ETOOLS_LOCALE.md, ET-D9 (a)): a token's 5eTools portrait on GitHub (5etools-img, any
+// mirror and branch) may be the address that moves, to the campaign's file of the same picture.
+const fiveToolsToken = /^https:\/\/raw\.githubusercontent\.com\/[^/?#]+\/[^/?#]+\/[^?#]+\/bestiary\/tokens\/[A-Za-z0-9-]{1,24}\/[^/?#]+\.webp$/i;
 const object = (value) => !!value && typeof value === "object" && !Array.isArray(value);
 const canonical = (value) => JSON.stringify(value, (_key, item) =>
   object(item) ? Object.fromEntries(Object.keys(item).sort().map((key) => [key, item[key]])) : item);
@@ -16,7 +20,27 @@ const same = (left, right) => left === right || canonical(left) === canonical(ri
 const deferred = (reason) => ({ ok: false, reason });
 const conflict = () => { throw new Error("Esistono già dati diversi per questa copia WebP."); };
 const valid = ({ pair, roomId, targets } = {}) => typeof roomId === "string" && roomId && Array.isArray(targets)
-  && typeof pair?.from === "string" && typeof pair?.to === "string" && address.test(pair.from) && address.test(pair.to) && pair.from !== pair.to;
+  && typeof pair?.from === "string" && typeof pair?.to === "string" && (address.test(pair.from) || fiveToolsToken.test(pair.from))
+  && address.test(pair.to) && pair.from !== pair.to;
+
+// The portraits of the transformations on a token's pills (mechanics.transformation.portrait), moved: the token wears
+// the pill's portrait, so a pill left with the old address would put it back.
+function movePillPortraits(meta, pair) {
+  const conditions = meta?.conditions;
+  const list = Array.isArray(conditions) ? conditions : Array.isArray(conditions?.instances) ? conditions.instances : null;
+  if (!list) return meta;
+  let changed = false;
+  const moved = list.map((instance) => {
+    const portrait = instance?.mechanics?.transformation?.portrait;
+    const url = moveUrl(portrait?.url, pair);
+    if (!object(portrait) || url === portrait.url) return instance;
+    changed = true;
+    const transformation = { ...instance.mechanics.transformation, portrait: { ...portrait, url } };
+    return { ...instance, mechanics: { ...instance.mechanics, transformation } };
+  });
+  if (!changed) return meta;
+  return { ...meta, conditions: Array.isArray(conditions) ? moved : { ...conditions, instances: moved } };
+}
 
 function moveUrl(url, { from, to, origin }) {
   if (typeof url !== "string") return url;
@@ -105,6 +129,7 @@ export function prepareImageRelinkEdits(query) {
           if (url !== saved?.image?.url) {
             value = { ...old, transformationTokenBefore: { ...saved, image: { ...saved.image, url, mime: "image/webp" } } };
           }
+          value = movePillPortraits(value, query.pair);
         }
         if (value !== old) edits.push({ col, id, key, value });
       }

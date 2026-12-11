@@ -173,3 +173,11 @@ test("ritratto: un PG senza identità con il ritratto della forma resta lo stess
     { sceneEpoch: currentSceneEpoch(), items: sdkState.items, isCurrent: () => true });
   assert.deepEqual({ hp: memoryEntry().hp, hpMax: memoryEntry().hpMax }, { hp: 34, hpMax: 40 }, "under its own key, not the wolf's");
 });
+
+test("ET-4 and ET-5 of the VTT: a portrait kept in the campaign (/files/<hash>) is a portrait of the pill", async () => {
+  const { sanitizeTransformationPortrait } = await import("../src/transformationFormsCore.js");
+  const url = "/files/" + "c".repeat(64);
+  assert.deepEqual(sanitizeTransformationPortrait({ url, width: 280, height: 280 }), { url, width: 280, height: 280, mime: "image/webp" });
+  assert.equal(sanitizeTransformationPortrait({ url: "/files/abc", width: 280, height: 280 }), null);
+  assert.equal(sanitizeTransformationPortrait({ url: "/altro/" + "c".repeat(64), width: 280, height: 280 }), null);
+});

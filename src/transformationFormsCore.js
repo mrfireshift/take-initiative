@@ -434,10 +434,12 @@ export function transformationFormPortraitUrl(form, imagesBase = "") {
 export function sanitizeTransformationPortrait(value) {
   if (!value || typeof value !== "object") return null;
   const url = String(value.url || "").trim();
+  // ET-4 and ET-5 of the VTT: a portrait kept in the campaign is one of its files, an address of the VTT's server.
+  const campaignFile = /^\/files\/[0-9a-f]{64}$/.test(url);
   let parsed = null;
-  try { parsed = new URL(url); } catch { return null; }
-  const local = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
-  if (url.length > 500 || !(parsed.protocol === "https:" || (parsed.protocol === "http:" && local))) return null;
+  try { parsed = campaignFile ? null : new URL(url); } catch { return null; }
+  const local = ["localhost", "127.0.0.1", "[::1]"].includes(parsed?.hostname);
+  if (!campaignFile && (url.length > 500 || !(parsed.protocol === "https:" || (parsed.protocol === "http:" && local)))) return null;
   const width = boundedInteger(value.width, 1, 8192);
   const height = boundedInteger(value.height, 1, 8192);
   if (width === null || height === null) return null;
