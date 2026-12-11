@@ -53,10 +53,21 @@ async function mountPacks() {
   return packsPanel.refresh();
 }
 
+// DG-4b: the monsters' models of the GM's library.
+let monstersPanel = null;
+async function mountMonsters() {
+  if (monstersPanel) return monstersPanel.refresh();
+  const { mountMonsterModelPanel } = await import("./monsterModelPanel.js");
+  monstersPanel = mountMonsterModelPanel(root?.querySelector("[data-monster-models]"));
+  disposers.push(monstersPanel);
+  return monstersPanel.refresh();
+}
+
 function showSection(section) {
   for (const tab of root.querySelectorAll("[data-section-tab]")) tab.setAttribute("aria-pressed", String(tab.dataset.sectionTab === section));
   for (const node of root.querySelectorAll("[data-section]")) node.hidden = node.dataset.section !== section;
   if (section === "manuali") void mountPacks().catch((error) => console.warn("[data-center] manuali:", error?.message || error));
+  if (section === "mostri") void mountMonsters().catch((error) => console.warn("[data-center] mostri:", error?.message || error));
   if (section === "bestiari") void mountBooks().catch((error) => console.warn("[data-center] bestiari:", error?.message || error));
 }
 

@@ -21,7 +21,7 @@ const page = readFileSync(new URL("../data-center.html", import.meta.url), "utf8
 const options = readFileSync(new URL("../options-modal.html", import.meta.url), "utf8");
 
 test("the centre's page: a tab and a section for each section it has, and the fields its components read", () => {
-  for (const section of ["fonti", "manuali", "bestiari", "personaggi", "trasferimento"]) {
+  for (const section of ["fonti", "manuali", "bestiari", "mostri", "personaggi", "trasferimento"]) {
     assert.ok(DATA_CENTER_SECTIONS.includes(section), section);
     assert.match(page, new RegExp(`data-section-tab="${section}"`));
     assert.match(page, new RegExp(`data-section="${section}"`));

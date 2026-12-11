@@ -19,7 +19,7 @@
       .data-section[hidden] { display: none; }
       .five-tools-archive-row { display: flex; gap: 6px; }
       .five-tools-archive-row input { flex: 1 1 auto; min-width: 0; min-height: 32px; padding: 6px 8px; border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28); border-radius: 10px; background: rgb(var(--obrt-surface-rgb, 15, 23, 42)); color: inherit; font-size: var(--obrt-type-body); font-weight: var(--obrt-weight-regular); }
-      .five-tools-archive-row .secondary, .data-actions .secondary { flex: 0 0 auto; min-height: 32px; padding: 6px 12px; border: 1px solid var(--obrt-btn-border, rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28)); border-radius: var(--obrt-btn-radius, 8px); background: var(--obrt-btn-bg, rgba(255,255,255,.055)); color: inherit; font-size: var(--obrt-type-body); cursor: pointer; }
+      .five-tools-archive-row .secondary, .data-actions .secondary, .monster-model .secondary { flex: 0 0 auto; min-height: 32px; padding: 6px 12px; border: 1px solid var(--obrt-btn-border, rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28)); border-radius: var(--obrt-btn-radius, 8px); background: var(--obrt-btn-bg, rgba(255,255,255,.055)); color: inherit; font-size: var(--obrt-type-body); cursor: pointer; }
       .five-tools-archive-status { font-weight: var(--obrt-weight-regular); }
       .five-tools-archive-status[data-tone="error"] { color: #fecaca; }
       .five-tools-archive-status[data-tone="ok"] { color: #bbf7d0; }
@@ -58,6 +58,16 @@
       .data-books .sheet-import-pool, .five-tools-archive-message { margin: 0; color: var(--obrt-muted); font-size: var(--obrt-type-secondary); }
       .five-tools-archive-message[data-tone="error"] { color: #fecaca; }
       .five-tools-archive-message[data-tone="ok"] { color: #bbf7d0; }
+      /* DG-4b: the monsters' models (monsterModelPanel.js). */
+      .monster-model-search { min-height: 32px; padding: 6px 8px; border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28); border-radius: 10px; background: rgb(var(--obrt-surface-rgb, 15, 23, 42)); color: inherit; font-size: var(--obrt-type-body); }
+      .monster-model { display: grid; gap: 4px; }
+      .monster-model-portrait { flex: 0 0 auto; width: 36px; height: 36px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--obrt-line); border-radius: 50%; background: rgba(255,255,255,.055); }
+      .monster-model-portrait img { width: 100%; height: 100%; object-fit: cover; }
+      .monster-model-initials { color: var(--obrt-muted); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-medium, 600); }
+      .monster-model-statblock { padding: 8px 10px; border: 1px solid var(--obrt-line); border-radius: 9px; font-size: var(--obrt-type-secondary); }
+      .monster-model-statblock p { margin: 0 0 4px; }
+      .monster-model-statblock h4 { margin: 8px 0 4px; font-size: var(--obrt-type-secondary); }
+      .monster-model-statblock .statblock-abilities { width: 100%; margin: 4px 0; border-collapse: collapse; text-align: center; }
     </style>
   </head>
   <body>
@@ -76,6 +86,7 @@
             <button type="button" role="tab" data-section-tab="fonti" aria-pressed="true">Fonti</button>
             <button type="button" role="tab" data-section-tab="manuali" aria-pressed="false">Manuali</button>
             <button type="button" role="tab" data-section-tab="bestiari" aria-pressed="false">Bestiari</button>
+            <button type="button" role="tab" data-section-tab="mostri" aria-pressed="false">Mostri</button>
             <button type="button" role="tab" data-section-tab="personaggi" aria-pressed="false">Personaggi</button>
             <button type="button" role="tab" data-section-tab="trasferimento" aria-pressed="false">Trasferimento</button>
           </div>
@@ -205,6 +216,15 @@
             <article class="option-card compact-card">
               <div class="option-card-heading"><div><h3>Libri di 5eTools</h3></div></div>
               <div class="data-books" data-books></div>
+            </article>
+          </section>
+
+          <section class="options-section data-section" data-section="mostri" aria-labelledby="monsters-title" hidden>
+            <div class="section-heading">
+              <div><h2 id="monsters-title">Mostri</h2></div>
+            </div>
+            <article class="option-card compact-card">
+              <div class="data-packs" data-monster-models></div>
             </article>
           </section>
 

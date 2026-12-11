@@ -8,6 +8,29 @@ import { isMonsterModel, monsterModelKey } from "./monsterModelCore.js";
 import { fiveToolsArchiveErrorText } from "./fiveToolsArchiveStore.js";
 
 export const MONSTER_MODEL_DB_NAME = `${ID}.monster-models`;
+// DG-4b: a page that changed the models (the adoption, the centre) tells the others in this browser.
+export const MONSTER_MODELS_CHANNEL = `${ID}/monster-models`;
+
+export function notifyMonsterModelsChanged() {
+  if (typeof globalThis.BroadcastChannel !== "function") return;
+  try {
+    const channel = new globalThis.BroadcastChannel(MONSTER_MODELS_CHANNEL);
+    channel.postMessage({ type: "changed" });
+    channel.close();
+  } catch {}
+}
+
+export function onMonsterModelsChanged(listener) {
+  if (typeof globalThis.BroadcastChannel !== "function") return () => {};
+  try {
+    const channel = new globalThis.BroadcastChannel(MONSTER_MODELS_CHANNEL);
+    channel.unref?.();
+    channel.onmessage = (event) => { if (event?.data?.type === "changed") listener(); };
+    return () => channel.close();
+  } catch {
+    return () => {};
+  }
+}
 const DB_VERSION = 1;
 const MODELS = "models";
 const ADOPTIONS = "adoptions";

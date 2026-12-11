@@ -1,0 +1,187 @@
+// DG-4b of the VTT (its docs/STUDIO_DATI_DI_GIOCO.md, DG-D7 (a)): the centre's «Mostri», the models of the GM's library
+// (monsterModelStore.js): the list with search, book and portrait, each model's stat block, «Togli». It writes on no
+// token: a token keeps its own copy of the card.
+import { monsterModelFacts, monsterModelInitials, monsterModelSearch } from "./monsterModelCore.js";
+import { createMonsterModelStore, notifyMonsterModelsChanged, onMonsterModelsChanged } from "./monsterModelStore.js";
+import { createMonsterStatblockTextLoader } from "./monsterStatblockTextLoader.js";
+import { pcAttackStatblockLines } from "./pcAttackStatblockCore.js";
+
+// How long «Togli» waits for its confirmation.
+export const MONSTER_MODEL_REMOVE_ARM_MS = 4000;
+
+export function mountMonsterModelPanel(container, {
+  store = createMonsterModelStore(),
+  statblocks = createMonsterStatblockTextLoader(),
+  documentRef = globalThis.document,
+  notifyChanged = notifyMonsterModelsChanged,
+  onChanged = onMonsterModelsChanged,
+  timers = globalThis,
+} = {}) {
+  if (!container) return { refresh: async () => {}, dispose() {} };
+  const state = { models: [], query: "", open: "", armed: "", busy: false, message: { text: "", tone: "" } };
+  const views = new Map();
+  let armTimer = null;
+  const el = (tag, className = "", text = "") => {
+    const node = documentRef.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  };
+
+  function portrait(model) {
+    const box = el("span", "monster-model-portrait");
+    box.setAttribute("aria-hidden", "true");
+    const initials = () => box.replaceChildren(el("span", "monster-model-initials", monsterModelInitials(model.name)));
+    if (!model.portrait) { initials(); return box; }
+    const image = el("img");
+    image.alt = "";
+    image.loading = "lazy";
+    image.addEventListener("error", initials, { once: true });
+    image.src = model.portrait;
+    box.append(image);
+    return box;
+  }
+
+  function statblock(model) {
+    const box = el("div", "monster-model-statblock");
+    box.dataset.monsterModelStatblock = model.key;
+    if (!views.has(model.key)) {
+      box.append(el("p", "packs-message", "Caricamento…"));
+      return box;
+    }
+    const lines = pcAttackStatblockLines(views.get(model.key));
+    if (!lines) {
+      box.append(el("p", "packs-message", "Il testo non è in questo browser: aggiungi il suo libro nei Bestiari."));
+      return box;
+    }
+    for (const line of lines) {
+      if (line.kind === "abilities") {
+        const table = el("table", "statblock-abilities");
+        const head = el("tr");
+        const body = el("tr");
+        for (const score of line.scores) {
+          head.append(el("th", "", score.ability));
+          body.append(el("td", "", `${score.score} (${score.modifier})`));
+        }
+        table.append(head, body);
+        box.append(table);
+      } else if (line.kind === "title") {
+        box.append(el("h4", "", line.text));
+      } else {
+        const text = el("p");
+        if (line.label) text.append(el("b", "", line.kind === "entry" ? `${line.label}. ` : `${line.label} `));
+        text.append(documentRef.createTextNode(line.text));
+        box.append(text);
+      }
+    }
+    return box;
+  }
+
+  function row(model) {
+    const item = el("div", "monster-model");
+    item.dataset.monsterModel = model.key;
+    const head = el("div", "pack-row");
+    const info = el("span", "pack-info");
+    info.append(el("strong", "", model.name), el("small", "", monsterModelFacts(model)));
+    const open = el("button", "secondary", state.open === model.key ? "Chiudi" : "Statblock");
+    open.type = "button";
+    open.dataset.monsterModelOpen = model.key;
+    open.setAttribute("aria-expanded", String(state.open === model.key));
+    open.addEventListener("click", () => void toggle(model));
+    const remove = el("button", "secondary", state.armed === model.key ? "Conferma" : "Togli");
+    remove.type = "button";
+    remove.disabled = state.busy;
+    remove.dataset.monsterModelRemove = model.key;
+    remove.addEventListener("click", () => void removeModel(model));
+    head.append(portrait(model), info, open, remove);
+    item.append(head);
+    if (state.open === model.key) item.append(statblock(model));
+    return item;
+  }
+
+  function render() {
+    const search = el("input", "monster-model-search");
+    search.type = "search";
+    search.placeholder = "Cerca per nome o libro";
+    search.setAttribute("aria-label", "Cerca un mostro");
+    search.value = state.query;
+    search.dataset.monsterModelSearch = "1";
+    search.addEventListener("input", () => {
+      state.query = search.value;
+      renderList();
+    });
+    const list = el("div", "pack-list");
+    list.dataset.monsterModelList = "1";
+    const nodes = [search, list];
+    if (state.message.text) {
+      const message = el("p", "packs-message", state.message.text);
+      message.dataset.tone = state.message.tone;
+      message.setAttribute("role", "status");
+      nodes.push(message);
+    }
+    container.replaceChildren(...nodes);
+    renderList();
+  }
+
+  function renderList() {
+    const list = container.querySelector("[data-monster-model-list]");
+    if (!list) return;
+    const shown = monsterModelSearch(state.models, state.query);
+    if (shown.length) list.replaceChildren(...shown.map(row));
+    else list.replaceChildren(el("p", "packs-message", state.models.length ? "Nessun mostro trovato." : "Nessun mostro nella libreria."));
+  }
+
+  async function toggle(model) {
+    state.open = state.open === model.key ? "" : model.key;
+    renderList();
+    if (!state.open || views.has(model.key)) return;
+    const view = await statblocks.view(model.ref, { fromArchive: model.source === "5etools", revision: String(model.updatedAt) }).catch(() => null);
+    views.set(model.key, view);
+    if (state.open === model.key) renderList();
+  }
+
+  function disarm() {
+    if (armTimer) timers.clearTimeout(armTimer);
+    armTimer = null;
+    state.armed = "";
+  }
+
+  async function removeModel(model) {
+    if (state.armed !== model.key) {
+      disarm();
+      state.armed = model.key;
+      armTimer = timers.setTimeout(() => { armTimer = null; state.armed = ""; renderList(); }, MONSTER_MODEL_REMOVE_ARM_MS);
+      renderList();
+      return;
+    }
+    disarm();
+    state.busy = true;
+    renderList();
+    try {
+      await store.remove(model.ref);
+      state.message = { text: `Tolto: ${model.name}.`, tone: "ok" };
+      notifyChanged();
+    } catch (error) {
+      state.message = { text: `${model.name} non tolto: ${error?.message || error}.`, tone: "error" };
+    }
+    state.busy = false;
+    if (state.open === model.key) state.open = "";
+    await refresh();
+  }
+
+  async function refresh() {
+    state.models = await store.list();
+    views.clear();
+    render();
+  }
+
+  const unsubscribe = onChanged(() => void refresh());
+  render();
+  return {
+    refresh,
+    dispose() {
+      disarm();
+      unsubscribe();
+    },
+  };
+}

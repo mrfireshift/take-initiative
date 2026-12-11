@@ -7,7 +7,7 @@ import { openTrackedPopover } from "./popoverDragHost.js";
 import { getReferenceAnchor } from "./referencePopover.js";
 
 export const DATA_CENTER_ID = `${ID}/data-center`;
-export const DATA_CENTER_SECTIONS = Object.freeze(["fonti", "manuali", "bestiari", "personaggi", "trasferimento"]);
+export const DATA_CENTER_SECTIONS = Object.freeze(["fonti", "manuali", "bestiari", "mostri", "personaggi", "trasferimento"]);
 const TRACKER_POPOVER_TOGGLE_CHANNEL = `${ID}/tracker-popover-toggle`;
 const WIDTH = 600;
 

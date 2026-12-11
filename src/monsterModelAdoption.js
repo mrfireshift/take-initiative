@@ -3,6 +3,7 @@
 // Read only: no token, no registry, no room metadata is written; a model the library already has stays as it is.
 import { ID } from "./constants.js";
 import { monsterModelsToAdopt } from "./monsterModelCore.js";
+import { notifyMonsterModelsChanged } from "./monsterModelStore.js";
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 
 const META_KEY = `${ID}/meta`;
@@ -18,9 +19,11 @@ export function monsterModelTokens(items = []) {
 }
 
 // { adopted, already }. Fails when the library cannot be read or written: tried again at the next opening.
-export async function adoptMonsterModels({ roomId, items = [], readRegistry, store, now = Date.now() } = {}) {
-  return store.adoptRoom(roomId, async (known) => {
+export async function adoptMonsterModels({ roomId, items = [], readRegistry, store, now = Date.now(), notifyChanged = notifyMonsterModelsChanged } = {}) {
+  const report = await store.adoptRoom(roomId, async (known) => {
     const registry = (await readRegistry())?.registry || {};
     return monsterModelsToAdopt({ registry, tokens: monsterModelTokens(items), known }, now);
   }, now);
+  if (report.adopted) notifyChanged();
+  return report;
 }

@@ -83,3 +83,29 @@ export function monsterModelsToAdopt({ registry = {}, tokens = [], known = new S
   }
   return [...chosen.values()].map((model) => (model.portrait ? model : { ...model, portrait: portraits.get(model.key) || "" }));
 }
+
+// DG-4b: the centre's list, by name (then book), with the models whose name or book holds every word of the query
+// (case and accents aside).
+export function monsterModelSearch(models = [], query = "") {
+  const plain = (value) => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const words = plain(query).split(/\s+/).filter(Boolean);
+  return (Array.isArray(models) ? models : []).filter(isMonsterModel)
+    .filter((model) => words.every((word) => plain(`${model.name} ${model.book}`).includes(word)))
+    .sort((left, right) => left.name.localeCompare(right.name, "it") || left.book.localeCompare(right.book));
+}
+
+// The row's small line: "MM · dal tavolo", "testo incollato · importato", "… · modificata".
+export function monsterModelFacts(model) {
+  return [
+    model?.book || (model?.source === "5etools" ? "5eTools" : "testo incollato"),
+    model?.origin === "import" ? "importato" : "dal tavolo",
+    model?.edited ? "modificata" : "",
+  ].filter(Boolean).join(" · ");
+}
+
+// The initials shown without a portrait: "Goblin" → "GO", "Strahd von Zarovich" → "SV".
+export function monsterModelInitials(name = "") {
+  const words = String(name).trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return "?";
+  return (words.length === 1 ? words[0].slice(0, 2) : `${words[0][0]}${words[1][0]}`).toUpperCase();
+}
