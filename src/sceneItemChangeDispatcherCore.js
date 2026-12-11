@@ -220,11 +220,18 @@ function snapshotItem(item) {
   };
 }
 
-export function createSceneItemsSnapshot(items = [], previousSnapshot = null) {
+// L5-2 of the VTT's docs/PIANO_FASE_5.md: `dirtyIds`, the items the host says changed or came since the snapshot before
+// (capability itemDiffs). The others keep their signatures without being read again; one without a previous snapshot is
+// fingerprinted all the same. Without `dirtyIds`, every item is compared as on Owlbear.
+export function createSceneItemsSnapshot(items = [], previousSnapshot = null, dirtyIds = null) {
   return new Map((Array.isArray(items) ? items : [])
     .filter((item) => item?.id)
     .map((item) => {
       const previous = previousSnapshot?.get(item.id);
+      if (dirtyIds) {
+        if (previous?.item && !dirtyIds.has(item.id)) return [item.id, { ...previous, item }];
+        return [item.id, { ...snapshotItem(item), rawJson: null }];
+      }
       const rawJson = rawItemJson(item);
       if (canReuseItemSnapshot(previous, item, rawJson)) {
         return [item.id, { ...previous, item, rawJson }];
@@ -589,6 +596,9 @@ export function createSceneItemChangeDispatcher({
   getEpoch = null,
   setTimer = setTimeout,
   clearTimer = clearTimeout,
+  // L5-2 of the VTT: the host's diffs (`sourceContext.diff`, capability itemDiffs) spare the comparison of the items it
+  // says did not change. Off on Owlbear.
+  useHostDiffs = false,
 } = {}) {
   if (typeof subscribeSource !== "function") {
     throw new TypeError("subscribeSource must be a function");
@@ -606,6 +616,11 @@ export function createSceneItemChangeDispatcher({
   let snapshotGeneration = 0;
   let batchSequence = 0;
   let batchCorrelation = null;
+  // L5-2: the host's revision the current snapshot was built from; null when it is not known (first event, after a
+  // suspension, a resume or a reset), and then the next event is compared whole.
+  let hostRevision = null;
+  let hintedEvents = 0;
+  let wholeEvents = 0;
 
   function currentEpoch() {
     return typeof getEpoch === "function" ? getEpoch() : undefined;
@@ -701,9 +716,18 @@ export function createSceneItemChangeDispatcher({
   function onSourceChange(items = [], sourceContext = null) {
     if (suspended) {
       suspendedRevision += 1;
+      hostRevision = null;
       return;
     }
-    const nextSnapshot = createSceneItemsSnapshot(items, currentSnapshot);
+    // L5-2: the host's diff counts only right after the event the current snapshot came from.
+    const diff = useHostDiffs ? sourceContext?.diff : null;
+    const diffRevision = Number.isInteger(diff?.revision) ? diff.revision : null;
+    const hinted = diffRevision !== null && hostRevision !== null && diffRevision === hostRevision + 1
+      && Array.isArray(diff.changed) && Array.isArray(diff.added);
+    const dirtyIds = hinted ? new Set([...diff.changed, ...diff.added].map(String)) : null;
+    if (hinted) hintedEvents += 1; else wholeEvents += 1;
+    hostRevision = diffRevision;
+    const nextSnapshot = createSceneItemsSnapshot(items, currentSnapshot, dirtyIds);
     const sourceEpoch = currentEpoch();
     const revision = ++sourceRevision;
     const correlationId = String(
@@ -745,6 +769,7 @@ export function createSceneItemChangeDispatcher({
 
   function suspend() {
     clearPendingBatch();
+    hostRevision = null;
     currentSnapshot = new Map();
     suspended = true;
     suspendedRevision += 1;
@@ -759,6 +784,7 @@ export function createSceneItemChangeDispatcher({
       return false;
     }
     clearPendingBatch();
+    hostRevision = null;
     currentSnapshot = createSceneItemsSnapshot(items);
     suspended = false;
     snapshotGeneration += 1;
@@ -771,6 +797,7 @@ export function createSceneItemChangeDispatcher({
 
   function reset(items = []) {
     clearPendingBatch();
+    hostRevision = null;
     currentSnapshot = createSceneItemsSnapshot(items);
     sourceRevision = 0;
     snapshotGeneration += 1;
@@ -824,6 +851,7 @@ export function createSceneItemChangeDispatcher({
       batchSequence,
       suspended,
       subscribers: subscribers.size,
+      hostDiffs: { hinted: hintedEvents, whole: wholeEvents },
     }),
   };
 }

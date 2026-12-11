@@ -431,3 +431,94 @@ test("ME-0 del VTT: la sola quota di un token rimisura aure e zone, che contano 
   assert.equal(climbEvent.domains.includes("aura"), false);
   assert.equal(climbEvent.domains.includes("zone"), false);
 });
+
+// L5-2 of the VTT's docs/PIANO_FASE_5.md: with the host's diffs (capability itemDiffs) the hub fingerprints only the
+// items the host names, and its events must be the same as with the whole comparison, the HP's above all.
+function hostDiffSource() {
+  let handler = null;
+  let revision = 0;
+  let last = new Map();
+  return {
+    subscribeSource: (next) => { handler = next; return () => { handler = null; }; },
+    // As the VTT's host: the ids whose JSON changed, came or went since the emission before.
+    emit(items, { skipRevision = false, withoutDiff = false } = {}) {
+      const changed = [], added = [], removed = [];
+      const now = new Map(items.map((item) => [item.id, JSON.stringify(item)]));
+      for (const [id, text] of now) { if (!last.has(id)) added.push(id); else if (last.get(id) !== text) changed.push(id); }
+      for (const id of last.keys()) if (!now.has(id)) removed.push(id);
+      last = now;
+      revision += skipRevision ? 2 : 1;
+      handler?.(structuredClone(items), withoutDiff ? {} : { diff: { revision, changed, added, removed } });
+    },
+  };
+}
+
+function eventSummary(event) {
+  return {
+    flags: Object.fromEntries(Object.entries(event.flags).filter(([, value]) => value === true)),
+    domains: [...event.domains].sort(),
+    changedIds: [...event.changedIds].sort(),
+    removed: (event.removedItems || []).map((item) => item.id).sort(),
+    hp: (event.items || []).map((item) => [item.id, item.metadata?.[META_KEY]?.hp ?? null]).sort(),
+  };
+}
+
+test("L5-2: with the host's diffs the events are the same as with the whole comparison (HP, attitude, visibility, scale…)", () => {
+  const hinted = hostDiffSource();
+  const whole = hostDiffSource();
+  const withDiffs = createSceneItemChangeDispatcher({ subscribeSource: hinted.subscribeSource, useHostDiffs: true });
+  const withoutDiffs = createSceneItemChangeDispatcher({ subscribeSource: whole.subscribeSource });
+  const seen = { hinted: [], whole: [] };
+  withDiffs.subscribe((event) => seen.hinted.push(eventSummary(event)), { immediate: true });
+  withoutDiffs.subscribe((event) => seen.whole.push(eventSummary(event)), { immediate: true });
+  let items = [token(), token({ id: "token-2", name: "Orco" }), token({ id: "token-3", name: "Mira", metadata: { [META_KEY]: { hp: 20, hpMax: 20, attitude: "pc" } } })];
+  const meta = (id) => items.find((item) => item.id === id).metadata[META_KEY];
+  const steps = [
+    () => {},
+    () => { meta("token-1").hp = 4; },
+    () => { meta("token-2").hpMax = 30; },
+    () => { meta("token-3").tempHp = 5; },
+    () => { meta("token-1").attitude = "ally"; },
+    () => { items.find((item) => item.id === "token-2").visible = false; },
+    () => { items.find((item) => item.id === "token-2").scale = { x: 2, y: 2 }; },
+    () => { meta("token-3").conditions = [{ id: "prone" }]; },
+    () => { items.find((item) => item.id === "token-1").position = { x: 150, y: 0 }; },
+    () => { items.push(token({ id: "token-4", name: "Lupo" })); },
+    () => { items = items.filter((item) => item.id !== "token-2"); },
+    () => { meta("token-1").hp = 0; meta("token-3").hp = 12; },
+    () => { delete meta("token-3").tempHp; },
+    () => { meta("token-4").inInitiative = true; },
+  ];
+  for (const step of steps) {
+    step();
+    hinted.emit(items);
+    whole.emit(items);
+  }
+  assert.deepEqual(seen.hinted, seen.whole);
+  assert.ok(seen.whole.length >= steps.length - 1);
+  // The first event (nothing seen before it) is compared whole; the others by the host's diff.
+  assert.deepEqual(withDiffs.getState().hostDiffs, { hinted: steps.length - 1, whole: 1 });
+  assert.deepEqual(withoutDiffs.getState().hostDiffs, { hinted: 0, whole: steps.length });
+});
+
+test("L5-2: a skipped revision, a suspension or an event without diff go back to the whole comparison", () => {
+  const source = hostDiffSource();
+  const dispatcher = createSceneItemChangeDispatcher({ subscribeSource: source.subscribeSource, useHostDiffs: true });
+  const hp = [];
+  dispatcher.subscribe((event) => hp.push(event.flags.hpBars), { immediate: true });
+  const items = [token()];
+  source.emit(items);
+  items[0].metadata[META_KEY].hp = 3;
+  source.emit(items, { skipRevision: true });
+  items[0].metadata[META_KEY].hp = 2;
+  source.emit(items, { withoutDiff: true });
+  items[0].metadata[META_KEY].hp = 1;
+  source.emit(items);
+  dispatcher.suspend();
+  dispatcher.resume(structuredClone(items));
+  items[0].metadata[META_KEY].hp = 0;
+  source.emit(items);
+  assert.deepEqual(dispatcher.getState().hostDiffs, { hinted: 0, whole: 5 });
+  // The first event adds the token; each of the others changes its HP: the HP flag every time.
+  assert.deepEqual(hp, [true, true, true, true, true]);
+});

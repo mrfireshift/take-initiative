@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { hasCapability } from "#platform";
 import {
   createSceneItemChangeDispatcher,
   hydrateSceneItemChangeDispatcher,
@@ -13,6 +14,8 @@ const dispatcher = createSceneItemChangeDispatcher({
   debounceMs: 50,
   subscribeSource: (handler) => OBR.scene.items.onChange(handler),
   getEpoch: currentSceneEpoch,
+  // L5-2 of the VTT: the host says which items changed (itemDiffs); Owlbear does not.
+  useHostDiffs: hasCapability("itemDiffs"),
 });
 
 let __sceneBaselineRevision = 0;
