@@ -533,9 +533,10 @@ export async function emitFireballVisual({
       visualEvent,
       { destination },
     );
-    // ALL normalmente include il mittente, ma il render locale esplicito evita
-    // di dipendere da questa semantica quando OBR consegna solo ai remoti.
-    scheduleLocalFireballRender(visualEvent);
+    // ALL (and LOCAL, for a hidden caster) reaches this client's background renderer. A popover (the spell panel)
+    // drawing its own copy put a second clip on the GM's screen and left its cleanup to the popover's timers: closed
+    // with the popover, the explosion looped on. Only the page with the renderer mounted draws, as the matched visuals.
+    if (unsubscribe) scheduleLocalFireballRender(visualEvent);
     return { sent: true, renderer: "embers-or-local", sceneEpoch: originEpoch };
   } catch (error) {
     scheduleLocalFireballRender({ ...event, embersExistingItemIds, sceneEpoch: originEpoch });

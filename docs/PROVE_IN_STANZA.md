@@ -122,7 +122,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | C13. Personaggi caricati fuori dall'iniziativa | 6 |
 | C14. Valori chiave sulle card (CA, CD, TS) | 7 |
 | C15. Statblock a parte, da tenere a schermo | 10 |
-| **D. Avvisi, registro e gioco online** | **102** |
+| **D. Avvisi, registro e gioco online** | **103** |
 | D1. Avvisi di reazione | 13 |
 | D2. Registro delle schede nella stanza | 3 |
 | D3. Gioco online | 6 |
@@ -135,7 +135,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | D10. La scala dei testi e una sola ✕ (PU-3) | 4 |
 | D11. Un'icona per significato (IC-5) | 3 |
 | D12. Lo statblock dal menu del token (SB-2, SB-4) | 3 |
-| D13. Lo strato di piattaforma, Owlbear come prima (fase 5 del VTT) | 2 |
+| D13. Lo strato di piattaforma, Owlbear come prima (fase 5 del VTT) | 3 |
 | **E. Verifiche guidate: bugfix e fluidità** | **11** |
 | E1. Verifica del bugfix (L23) e controlli a mano | 8 |
 | E2. Fluidità e misure, facoltative | 3 |
@@ -149,7 +149,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **880** |
+| **Totale** | **881** |
 
 ## A. Incantesimi
 
@@ -1756,6 +1756,7 @@ Fonte: `docs/PIANO_FASE_5.md` di take-initiative-vtt, decisione F5-D1 (a). Ogni 
 
 - [ ] **L1a, la memoria della stanza:** in una stanza di prova, una ventina di PG e PNG con i PF cambiati, passati per due scene: all'avvio del GM compare ancora l'avviso «Memoria della stanza piena…» quando la stanza è piena, come prima. I PF di chi resta nella stanza tornano giusti nella seconda scena. (voce nuova: PIANO_FASE_5.md di take-initiative-vtt, L1a)
 - [ ] **L1a, l'importazione:** la voce «Lo spazio della stanza (F3-7)» di D7 dà lo stesso esito di prima: senza il server dell'archivio il piano dice «non tutto entra nella stanza». (voce nuova: PIANO_FASE_5.md di take-initiative-vtt, L1a)
+- [ ] **Palla di Fuoco del GM:** lanciala dal pannello degli incantesimi e chiudi il pannello subito dopo. Sullo schermo del GM il raggio e l'esplosione si vedono una volta sola e spariscono a fine animazione; i giocatori la vedono come prima. Con il lanciatore nascosto la vede solo il GM. (voce nuova: nel VTT l'esplosione disegnata dal pannello restava in loop dopo la chiusura del pannello, prova T9.6 della fase 5)
 
 ## E. Verifiche guidate: bugfix e fluidità
 

@@ -271,6 +271,27 @@ test("Fireball — un secondo cast reale con una nuova identity produce un nuovo
   await unmountFireballVisualRenderer();
 });
 
+test("Fireball — a page without the renderer (the spell panel) only sends: the background draws it, once", async () => {
+  resetLocal();
+  await unmountFireballVisualRenderer();
+  // The background page of the same client, as another module: it hears the message (ALL reaches it).
+  const heard = [];
+  const stop = sdkStub.broadcast.onMessage("com.thebigpicture.initiative/fireball-visual", (event) => { heard.push(event.data); });
+  try {
+    const result = await emitFireballVisual({
+      preview: { start: { x: 500, y: 500 }, radius: 600, dpi: 150 },
+      casterId: "caster-1",
+      eventId: "fireball-from-panel",
+    });
+    assert.equal(result.sent, true);
+    await sleep(2600);
+    assert.equal(heard.length, 1, "The background renderer gets the cast");
+    assert.equal(localCalls.addItems.length, 0, "The panel draws nothing: its timers would die with it, and the clip would loop on");
+  } finally {
+    stop();
+  }
+});
+
 test("TEST 14 — Fireball Cross-Realm numeric epoch mismatch: renders when wire epoch differs from receiver epoch", async () => {
   resetLocal();
   await unmountFireballVisualRenderer();
