@@ -1,0 +1,85 @@
+// DG-4 of the VTT (its docs/STUDIO_DATI_DI_GIOCO.md, DG-D7 (a)): a monster's model, one per monster in the GM's library,
+// common to every campaign, found by its reference (monster.ref: "Goblin|MM" for 5eTools, "Nome|testo" for a pasted
+// stat block). It holds the playable stat block (monsterStatblockShareCore.js's fields), the portrait and where it came
+// from; the original text stays in monster-statblocks, under the same reference. Pure.
+// DG4-D3 (a): only a monster's card with a reference makes a model; a card filled by hand, without an import, does not.
+import { isMonsterProfileCard } from "./monsterProfileCore.js";
+import { monsterStatblockOf } from "./monsterStatblockShareCore.js";
+import { monsterStatblockTextKey } from "./monsterStatblockTextCore.js";
+
+export const MONSTER_MODEL_VERSION = 1;
+export const MONSTER_MODEL_ORIGINS = Object.freeze(["adopted", "import"]);
+// A card of the Monster Manual's largest monsters, with its quick actions, stays far below this.
+export const MAX_MONSTER_MODEL_RECORD = 256 * 1024;
+const MAX_NAME = 80;
+const MAX_PORTRAIT = 2048;
+
+export const monsterModelKey = (ref) => monsterStatblockTextKey(ref);
+
+// The book of a 5eTools reference ("Goblin|MM" → "MM"); "" for a pasted one ("Nome|testo").
+export function monsterModelBook(ref = "", source = "") {
+  if (source !== "5etools") return "";
+  const book = String(ref).split("|")[1] || "";
+  return /^[A-Za-z0-9-]{1,40}$/.test(book.trim()) ? book.trim().toUpperCase() : "";
+}
+
+const portraitOf = (value) => {
+  const url = typeof value === "string" ? value.trim() : "";
+  return url && url.length <= MAX_PORTRAIT && !url.startsWith("data:") ? url : "";
+};
+
+// The model of a monster's card: { version, key, ref, name, book, source, card, portrait, edited, origin, updatedAt },
+// or null (not a monster's card, no reference, too large).
+export function monsterModelFromCard({ name = "", card = null, portrait = "", origin = "adopted", updatedAt = 0 } = {}, now = Date.now()) {
+  if (!isMonsterProfileCard(card)) return null;
+  const ref = String(card.monster?.ref || "").trim();
+  const key = monsterModelKey(ref);
+  if (!key) return null;
+  const source = String(card.monster?.source || "manual");
+  const statblock = monsterStatblockOf(card);
+  const model = {
+    version: MONSTER_MODEL_VERSION, key, ref: ref.slice(0, 120),
+    // The monster's name is the reference's (a token's may be «Goblin 2», or a character's under a transformation).
+    name: String(ref.split("|")[0] || name || "").trim().slice(0, MAX_NAME),
+    book: monsterModelBook(ref, source), source, card: statblock, portrait: portraitOf(portrait), edited: false,
+    origin: MONSTER_MODEL_ORIGINS.includes(origin) ? origin : "adopted",
+    updatedAt: Number(updatedAt) > 0 ? Number(updatedAt) : now,
+  };
+  return JSON.stringify(model).length <= MAX_MONSTER_MODEL_RECORD ? model : null;
+}
+
+export function isMonsterModel(record) {
+  return !!record && typeof record === "object" && record.version === MONSTER_MODEL_VERSION && typeof record.key === "string" && !!record.key
+    && typeof record.ref === "string" && !!record.card && typeof record.card === "object" && !Array.isArray(record.card);
+}
+
+// The monsters to adopt (DG-4a): from the registry's entries ({ key: { name, profile, updatedAt } }, keys "asset:<url>"
+// and the name) and from the scene's tokens ({ name, card, portrait, attitude }), the newest card for each reference,
+// the portrait of any of them when the newest has none. A reference the library already has (`known`) is left as it is:
+// the adoption never covers a model. Never a character's card.
+export function monsterModelsToAdopt({ registry = {}, tokens = [], known = new Set() } = {}, now = Date.now()) {
+  const candidates = [];
+  const entries = Object.entries(registry && typeof registry === "object" ? registry : {})
+    .filter(([, entry]) => entry && typeof entry === "object" && entry.deleted !== true);
+  // The same card under its image's key and its name's: the image's key gives the portrait.
+  const sameCard = (entry) => `${String(entry.name || "").trim().toLowerCase()}|${Number(entry.updatedAt) || 0}`;
+  const assetOf = new Map(entries.filter(([key]) => key.startsWith("asset:")).map(([key, entry]) => [sameCard(entry), key.slice("asset:".length)]));
+  for (const [, entry] of entries) {
+    const card = entry.profile && typeof entry.profile === "object" ? entry.profile : null;
+    candidates.push({ name: entry.name, card, portrait: assetOf.get(sameCard(entry)) || "", updatedAt: Number(entry.updatedAt) || 0 });
+  }
+  for (const token of Array.isArray(tokens) ? tokens : []) {
+    if (String(token?.attitude || "").trim().toLowerCase() === "pc") continue;
+    candidates.push({ name: token?.name, card: token?.card, portrait: token?.portrait || "", updatedAt: Number(token?.card?.updatedAt) || 0 });
+  }
+  const chosen = new Map();
+  const portraits = new Map();
+  for (const candidate of candidates) {
+    const model = monsterModelFromCard({ ...candidate, origin: "adopted" }, now);
+    if (!model || known.has(model.key)) continue;
+    if (model.portrait && !portraits.has(model.key)) portraits.set(model.key, model.portrait);
+    const current = chosen.get(model.key);
+    if (!current || model.updatedAt > current.updatedAt) chosen.set(model.key, model);
+  }
+  return [...chosen.values()].map((model) => (model.portrait ? model : { ...model, portrait: portraits.get(model.key) || "" }));
+}

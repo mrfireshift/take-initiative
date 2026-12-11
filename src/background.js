@@ -256,6 +256,18 @@ async function bootstrapActorVitalsRuntime() {
       console.warn("[actor-archive] schede dei mostri del browser:", error?.message || error);
     }
 
+    // DG-4a of the VTT (docs/STUDIO_DATI_DI_GIOCO.md): the room's monsters become models of the GM's library, once per
+    // room. It only reads the scene and the registry; it does not wait and writes nothing on them.
+    void (async () => {
+      const [{ adoptMonsterModels }, { createMonsterModelStore }] = await Promise.all([
+        import("./monsterModelAdoption.js"), import("./monsterModelStore.js"),
+      ]);
+      const report = await adoptMonsterModels({
+        roomId: OBR.room.id, items: await OBR.scene.items.getItems(), readRegistry: readInitiativeCardRegistry, store: createMonsterModelStore(),
+      });
+      if (report.adopted) console.info(`[monster-models] ${report.adopted} mostri diventati modelli`);
+    })().catch((error) => console.warn("[monster-models] passaggio dei mostri:", error?.message || error));
+
     const migrationEpoch = currentSceneEpoch();
     const items = await OBR.scene.items.getItems();
     const legacyHPByItemId = new Map();

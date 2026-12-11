@@ -62,6 +62,8 @@ export const CAMPAIGN_DATABASES = Object.freeze([
   Object.freeze({ name: `${ID}.fivetools-archive`, scope: "browser", stores: Object.freeze(["bookInfo", "bookData"]) }),
   Object.freeze({ name: `${ID}.monster-statblocks`, scope: "browser", stores: Object.freeze(["statblocks"]) }),
   Object.freeze({ name: `${ID}.private-packs`, scope: "browser", stores: Object.freeze(["packInfo", "packData"]) }),
+  // DG-4 of the VTT: the monsters' models (the rooms' adoption marks stay in this browser).
+  Object.freeze({ name: `${ID}.monster-models`, scope: "browser", stores: Object.freeze(["models"]) }),
 ]);
 
 const isObject = (value) => !!value && typeof value === "object" && !Array.isArray(value);
@@ -154,6 +156,7 @@ export function campaignCountsText(counts) {
     `${counts.databases?.[`${ID}.fivetools-archive`]?.bookInfo || 0} libri 5eTools`,
     `${counts.databases?.[`${ID}.monster-statblocks`]?.statblocks || 0} statblock`,
     `${counts.databases?.[`${ID}.private-packs`]?.packInfo || 0} pacchetti privati`,
+    `${counts.databases?.[`${ID}.monster-models`]?.models || 0} modelli di mostri`,
   ];
   return parts.join(", ");
 }

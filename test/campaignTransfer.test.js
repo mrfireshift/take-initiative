@@ -22,6 +22,7 @@ const { HISTORY_LOCAL_DB_NAME } = await import("../src/historyLocalStore.js");
 const { FIVE_TOOLS_ARCHIVE_DB_NAME } = await import("../src/fiveToolsArchiveStore.js");
 const { MONSTER_STATBLOCK_TEXT_DB_NAME } = await import("../src/monsterStatblockTextStore.js");
 const { PRIVATE_PACKS_DB_NAME } = await import("../src/privatePackStore.js");
+const { MONSTER_MODEL_DB_NAME } = await import("../src/monsterModelStore.js");
 const { ACTOR_ARCHIVE_SERVER_KEY, ACTOR_ARCHIVE_STATUS_KEY } = await import("../src/actorArchiveConfig.js");
 const { CONTENT_LIBRARY_SPACE } = await import("../src/contentLibraryCore.js");
 
@@ -38,7 +39,7 @@ function memoryStorage(entries) {
 
 test("F3-5: i nomi dei database sono quelli dei loro moduli", () => {
   assert.deepEqual(core.CAMPAIGN_DATABASES.map((database) => database.name),
-    [COMBAT_LOG_DATABASE_NAME, HISTORY_LOCAL_DB_NAME, FIVE_TOOLS_ARCHIVE_DB_NAME, MONSTER_STATBLOCK_TEXT_DB_NAME, PRIVATE_PACKS_DB_NAME]);
+    [COMBAT_LOG_DATABASE_NAME, HISTORY_LOCAL_DB_NAME, FIVE_TOOLS_ARCHIVE_DB_NAME, MONSTER_STATBLOCK_TEXT_DB_NAME, PRIVATE_PACKS_DB_NAME, MONSTER_MODEL_DB_NAME]);
   assert.equal(core.CAMPAIGN_ROOM_KEYS.length, 8);
 });
 

@@ -9,7 +9,8 @@ import { actorArchiveImportAccepts } from "../../actorArchiveFileCore.js";
 import { mergeIntoArchive } from "./recordDatabase.js";
 
 const ACTOR_ARCHIVE = `${ID}.actor-archive`;
-const LIBRARY_DATABASES = new Set(["fivetools-archive", "monster-statblocks", "private-packs"]);
+// DG-4 of the VTT's docs/STUDIO_DATI_DI_GIOCO.md: the monsters' models are the library's too (DG-D7 (a)).
+const LIBRARY_DATABASES = new Set(["fivetools-archive", "monster-statblocks", "private-packs", "monster-models"]);
 export const RECORDS_MOVED_KEY = "take-initiative-vtt/records-moved";
 export const RECORDS_MOVED_NOTICE = "Dati del browser portati sul server.";
 
