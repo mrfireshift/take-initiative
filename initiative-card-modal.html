@@ -454,6 +454,10 @@
       .portrait { flex-basis:54px; width:54px; height:54px; }
       .eyebrow { display:none; }
     }
+    /* DG-4c of the VTT: «Modificata» and «Rileggi dall'originale» of a monster's model corrected by hand. */
+    .monster-model-state { display:flex; align-items:center; gap:8px; margin-top:10px; }
+    .monster-model-state[hidden] { display:none; }
+    .monster-model-badge { padding:3px 8px; border:1px solid currentColor; border-radius:999px; font-size:var(--obrt-type-caption); opacity:.85; }
     /* DG-4b of the VTT: the sheet on a monster's model, without a token (initiative-card-modal.js, openMonsterModel). */
     body[data-card-mode="model"] .overview .hp, body[data-card-mode="model"] #exhaustionStat, body[data-card-mode="model"] #statblockPopout,
     body[data-card-mode="model"] label:has(#exhaustionInput), body[data-card-mode="model"] #followsCharacterLabel { display: none !important; }
@@ -510,6 +514,7 @@
       <div id="saves" class="saves"></div>
       <div id="damageDefensesBlock" class="notes" hidden><span>Difese ai danni</span><p id="damageDefenses"></p></div>
       <div id="notesBlock" class="notes" hidden><span>Note</span><p id="notes"></p></div>
+      <div id="monsterModelState" class="monster-model-state" hidden><span class="monster-model-badge">Modificata</span><button id="statblockReread" class="quick-action-add" type="button">Rileggi dall'originale</button></div>
       <details id="statblockTextBlock" class="notes statblock-text" hidden><summary><span>Statblock originale</span><button id="statblockPopout" class="statblock-popout-button" type="button" title="Statblock a parte: un riquadro da tenere a schermo (si riduce a una pillola)" aria-label="Statblock a parte"><img data-icon="statblock-popout.svg" alt="" /></button></summary><div id="statblockText"></div></details>
     </section>
     <section id="spellbookView" role="tabpanel" aria-labelledby="spellbookTab" hidden>
@@ -665,7 +670,8 @@
       <div id="status" class="status"></div>
       <div class="actions">
         <button id="cancel" type="button">Annulla</button>
-        <button class="primary" type="submit">Salva</button>
+        <button id="saveOnly" type="submit" value="only" hidden>Solo questo token</button>
+        <button id="saveAll" class="primary" type="submit">Salva</button>
       </div>
     </form>
     </div>

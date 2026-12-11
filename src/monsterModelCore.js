@@ -134,3 +134,19 @@ export function monsterModelAfterSave({ previous = null, card = null, portrait =
   model.edited = importApplied || other || !previous ? false : previous.edited === true || changed === true;
   return { model, other, error: "" };
 }
+
+// DG-4c, DG4-D1 (a): «Salva per tutti» gives the stat block to the scene's other tokens of the same monster (the same
+// reference), never a character's; tokens of other scenes keep their copy (DG4-D2).
+export function monsterModelTokenTargets(items = [], sourceId = "", card = null) {
+  const key = monsterModelKey(card?.monster?.ref);
+  if (!key || !isMonsterProfileCard(card)) return [];
+  const meta = `${ID}/meta`;
+  return (Array.isArray(items) ? items : []).filter((item) => item?.id && item.id !== sourceId
+    && String(item.metadata?.[meta]?.attitude || "").trim().toLowerCase() !== "pc"
+    && monsterModelKey(item.metadata?.[meta]?.initiativeCard?.monster?.ref) === key);
+}
+
+// Whether the editor's card makes «Solo questo token / Salva per tutti»: a monster's card with a reference.
+export function monsterModelSaveChoice(monsterProfile) {
+  return !!monsterModelKey(monsterProfile?.ref);
+}

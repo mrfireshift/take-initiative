@@ -14,7 +14,7 @@ import {
   mergeInitiativeCardFields,
   saveInitiativeCard,
 } from "./initiativeCards.js";
-import { MONSTER_MODEL_EDITOR_ID, MONSTER_MODEL_NEW, monsterModelAfterSave } from "./monsterModelCore.js";
+import { MONSTER_MODEL_EDITOR_ID, MONSTER_MODEL_NEW, monsterModelAfterSave, monsterModelSaveChoice, monsterModelTokenTargets } from "./monsterModelCore.js";
 import {
   APPLICABLE_CONDITION_LIST,
   formatConditionName,
@@ -4053,10 +4053,12 @@ function rememberStatblockImportPrefs(prefs) {
 }
 
 // The namesakes of a monster's token get its stat block (fase 4, lotto 1); "" when there is nothing to copy.
-async function shareMonsterStatblock(source, card, { isCurrent = () => true, sceneIdentity = null } = {}) {
+// DG-4c of the VTT: «Salva per tutti» gives it to the tokens of the same monster (monsterModelTokenTargets); a monster's
+// card without a reference keeps the copy to its namesakes.
+async function shareMonsterStatblock(source, card, { isCurrent = () => true, sceneIdentity = null, targetsOf = monsterStatblockTargets } = {}) {
   const items = await OBR.scene.items.getItems();
   if (!isCurrent()) return "";
-  const targets = monsterStatblockTargets(items, source.id, card).filter((target) => !sameMonsterStatblock(getInitiativeCard(target), card));
+  const targets = targetsOf(items, source.id, card).filter((target) => !sameMonsterStatblock(getInitiativeCard(target), card));
   if (!targets.length) return "";
   const statblock = monsterStatblockOf(card);
   const failed = [];
@@ -4640,6 +4642,7 @@ function applySheetImport() {
     });
   }
   syncFollowsCharacterBox();
+  syncSaveChoice();
   const labelsById = new Map([...SHEET_IMPORT_SECTIONS.map((section) => [section.id, section.label]), ["hitPoints", "Punti ferita (dopo Salva)"],
     ["name", "Nome del token (dopo Salva)"], ["portrait", "Ritratto del token (dopo Salva)"], ["tokenSize", "Dimensione del token (dopo Salva)"],
     ["statblockText", "Testo dello statblock (dopo Salva)"], ["legendary", "Leggendario (dopo Salva)"]]);
@@ -5077,6 +5080,7 @@ function renderView() {
   renderAbilityModifiers();
   renderDamageDefenses();
   void renderStatblockText();
+  void renderMonsterModelState();
 }
 
 // The full stat block at the bottom of the Stats tab: an NPC's sheet, for the GM, from this browser's memory.
@@ -5575,6 +5579,7 @@ function setEditing(active) {
   buildQuickActionEditor();
   buildSpellbookEditor();
   draftMonsterProfile = Object.hasOwn(profile || {}, MONSTER_PROFILE_FIELD) ? sanitizeMonsterProfile(profile[MONSTER_PROFILE_FIELD]) : undefined;
+  syncSaveChoice();
   if ($("followsCharacterInput")) $("followsCharacterInput").checked = profile?.[FOLLOWS_CHARACTER_FIELD] === true;
   syncFollowsCharacterBox();
   pendingMonsterHitPoints = null;
@@ -5583,6 +5588,7 @@ function setEditing(active) {
   pendingMonsterTokenSize = "";
   pendingMonsterText = null;
   pendingMonsterLegendary = null;
+  modelImportApplied = false;
   fiveToolsInputs = [];
   $("sheetImportSearch").value = "";
   $("sheetImportPicker").hidden = true;
@@ -6031,6 +6037,99 @@ async function saveMonsterModel(submit) {
   }
 }
 
+// DG-4c of the VTT: «Salva per tutti» from a token's sheet writes the monster's model of the library from the token's
+// card: the import's when one was applied, else «modificata» when it differs. Its status line, or "".
+async function writeMonsterModelFromToken(card, { importApplied = false, changed = false, portrait = "" } = {}) {
+  try {
+    const store = await monsterModelStore();
+    const previous = await store.get(card?.[MONSTER_PROFILE_FIELD]?.ref);
+    const differs = !previous || JSON.stringify(monsterStatblockOf(card)) !== JSON.stringify(previous.card);
+    const { model, error } = monsterModelAfterSave({ previous, card, portrait: portrait || previous?.portrait || tokenPortraitUrl(item),
+      importApplied, changed: changed && differs });
+    if (error) return `Mostro della libreria non aggiornato: ${error}`;
+    const kept = await store.put(model);
+    const { notifyMonsterModelsChanged } = await import("./monsterModelStore.js");
+    notifyMonsterModelsChanged();
+    return kept.persisted ? "" : `Mostro della libreria tenuto solo per questa sessione: ${kept.reason}.`;
+  } catch (error) {
+    return `Mostro della libreria non aggiornato: ${error?.message || error}.`;
+  }
+}
+
+// «Solo questo token» and «Salva per tutti» for a monster's card with a reference, a single «Salva» otherwise.
+function syncSaveChoice() {
+  const all = $("saveAll");
+  const only = $("saveOnly");
+  if (!all || !only) return;
+  const choice = !modelMode && monsterModelSaveChoice(draftMonsterProfile);
+  only.hidden = !choice;
+  all.value = choice ? "all" : "";
+  all.textContent = choice ? "Salva per tutti" : "Salva";
+  all.title = choice ? "Anche il mostro nei Dati e gli altri token di questo mostro nella scena" : "";
+}
+
+// DG-4c: a model corrected by hand shows «Modificata», with «Rileggi dall'originale» (the import of its original stat
+// block, to apply and save).
+async function renderMonsterModelState() {
+  const box = $("monsterModelState");
+  if (!box) return;
+  const ref = isGM && String(item?.metadata?.[META_KEY]?.attitude || "").toLowerCase() !== "pc"
+    ? String(profile?.[MONSTER_PROFILE_FIELD]?.ref || "").trim() : "";
+  box.dataset.ref = ref;
+  if (!ref) { box.hidden = true; return; }
+  const model = modelMode ? monsterModel : await monsterModelStore().then((store) => store.get(ref)).catch(() => null);
+  if (box.dataset.ref !== ref) return;
+  box.hidden = model?.edited !== true;
+}
+
+async function rereadMonsterOriginal() {
+  const monster = profile?.[MONSTER_PROFILE_FIELD];
+  const ref = String(monster?.ref || "").trim();
+  if (!ref || !isGM) return;
+  if (!editing) setEditing(true);
+  setCardTab("stats");
+  setSheetImportOpen(true);
+  const serial = ++sheetImportReadSerial;
+  setSheetImportStatus("Rileggo l'originale…");
+  let record = null;
+  try {
+    const { createMonsterStatblockTextStore } = await import("./monsterStatblockTextStore.js");
+    record = await createMonsterStatblockTextStore().get(ref);
+  } catch {}
+  let original = record?.kind === "5etools" ? record.data : null;
+  if (!original && monster.source === "5etools") {
+    try {
+      const { createFiveToolsArchiveStore } = await import("./fiveToolsArchiveStore.js");
+      const { pool } = fiveToolsCollection(await createFiveToolsArchiveStore().allData(), { allow2024: true });
+      original = pool.find((entry) => `${entry?.name}|${entry?.source}`.toLowerCase() === ref.toLowerCase()) || null;
+    } catch {}
+  }
+  if (serial !== sheetImportReadSerial) return;
+  if (!original) {
+    setSheetImportStatus("L'originale non è in questo browser: reimporta il mostro.", "error");
+    return;
+  }
+  if (monster.source === "5etools") {
+    await readFiveToolsMonster(original);
+    return;
+  }
+  // A stat block pasted as text (statblock da testo): read again as its import did.
+  resetSheetImport();
+  const converted = fiveToolsMonsterToStatblock(original, { allow2024: true });
+  if (converted.error || !converted.block) {
+    setSheetImportStatus(converted.error || "Statblock non leggibile.", "error");
+    return;
+  }
+  const { statblockTextImportSummary } = await import("./monsterStatblockTextImportCore.js");
+  const { portrait: _portrait, ...rest } = converted.block;
+  const block = { ...rest, source: "manual" };
+  const parsed = parseCharacterSheetImport(JSON.stringify(block));
+  parsed.statblockText = record;
+  renderSheetImportResult(parsed, { summary: statblockTextImportSummary(block, converted.counts), report: converted.report });
+}
+
+$("statblockReread")?.addEventListener("click", () => void rereadMonsterOriginal());
+
 // The card's fields as the editor holds them, for the token's card (saveInitiativeCard) or a monster's model (DG-4b):
 // read before anything is written; it throws on a field the GM must fix.
 function collectCardFields() {
@@ -6113,6 +6212,10 @@ $("form").addEventListener("submit", async (event) => {
   const operation = sceneLifecycle.capture({ operationId: `initiative-card-save:${Date.now().toString(36)}` });
   if (!sceneLifecycle.isCurrent(operation) || !isGM || !item) return;
   const submit = event.submitter;
+  // DG-4c of the VTT (DG4-D1 (a)): a monster's card with a reference asks «Solo questo token» or «Salva per tutti»; Enter
+  // is «Solo questo token», the form's first submit button.
+  const saveChoice = monsterModelSaveChoice(draftMonsterProfile) ? (submit?.value === "all" ? "all" : "only") : "";
+  const importApplied = modelImportApplied;
   if (submit) submit.disabled = true;
   $("status").textContent = "";
   try {
@@ -6159,11 +6262,13 @@ $("form").addEventListener("submit", async (event) => {
     const portrait = pendingMonsterPortrait;
     pendingMonsterPortrait = null;
     let portraitStatus = "";
+    let savedPortraitUrl = "";
     if (portrait) {
       try {
         let changed = false;
         // ET-4 of the VTT: a portrait of the VTT's copy is kept in the campaign first (portraitAddress, #platform).
         const kept = { ...portrait, url: await portraitAddress(portrait.url) };
+        savedPortraitUrl = kept.url;
         if (!sceneLifecycle.isCurrent(operation)) return;
         await OBR.scene.items.updateItems([item.id], (drafts) => { changed = setTokenPortrait(drafts[0], kept); });
         portraitStatus = changed ? "Ritratto del token cambiato." : "Ritratto non cambiato: il token non è un'immagine.";
@@ -6226,13 +6331,19 @@ $("form").addEventListener("submit", async (event) => {
     if (!sceneLifecycle.isCurrent(operation)) return;
     profile = getInitiativeCard(item);
     // Tokens with the same name carry the same stat block (fase 4): a monster's card goes to its namesakes, their own
-    // state (hit points, conditions, uses) untouched.
-    const shareStatus = await shareMonsterStatblock(item, profile, { isCurrent: () => sceneLifecycle.isCurrent(operation),
-      sceneIdentity: ownerSceneContext.sceneIdentity });
+    // state (hit points, conditions, uses) untouched. DG-4c of the VTT: a monster with a reference only with «Salva per
+    // tutti», to the tokens of the same monster, and its model in the library first; «Solo questo token» neither.
+    let modelStatus = "";
+    if (saveChoice === "all") {
+      modelStatus = await writeMonsterModelFromToken(profile, { importApplied, changed: editorChanged, portrait: savedPortraitUrl });
+      if (!sceneLifecycle.isCurrent(operation)) return;
+    }
+    const shareStatus = saveChoice === "only" ? "" : await shareMonsterStatblock(item, profile, { isCurrent: () => sceneLifecycle.isCurrent(operation),
+      sceneIdentity: ownerSceneContext.sceneIdentity, ...(saveChoice === "all" ? { targetsOf: monsterModelTokenTargets } : {}) });
     if (!sceneLifecycle.isCurrent(operation)) return;
     renderView();
     setEditing(false);
-    const savedStatus = [nameStatus, portraitStatus, tokenSizeStatus, hitPointsStatus, legendaryStatus, shareStatus, statblockTextStatus].filter(Boolean).join(" ");
+    const savedStatus = [nameStatus, portraitStatus, tokenSizeStatus, hitPointsStatus, legendaryStatus, modelStatus, shareStatus, statblockTextStatus].filter(Boolean).join(" ");
     if (savedStatus) $("status").textContent = savedStatus;
   } catch (err) {
     $("status").textContent = err?.message || "Salvataggio non riuscito";
