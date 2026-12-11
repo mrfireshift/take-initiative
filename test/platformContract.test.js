@@ -114,3 +114,21 @@ test("L4-1 of the VTT: Take Initiative's windows read, followed and raised only 
     else globalThis.window = previous;
   }
 });
+
+test("L9-2 of the VTT: the host's measures only from a host that offers them", async () => {
+  assert.equal(await platform.hostMeasures(), null);
+  const previous = globalThis.window;
+  try {
+    const vtt = await import("../src/platform/vtt/index.js?l9-2");
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.28`, sdk: {}, capabilities: {} } };
+    assert.equal(await vtt.hostMeasures(), null);
+    const measures = { at: "2026-12-11T10:00:00.000Z", roundTripMs: 12, changeToDrawMs: { last: 9, p50: 8, p95: 30, samples: 40 }, memoryMB: 120 };
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.29`, sdk: {}, capabilities: {}, measures: async () => measures } };
+    assert.deepEqual(await vtt.hostMeasures(), measures);
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.29`, sdk: {}, capabilities: {}, measures: async () => { throw new Error("no"); } } };
+    assert.equal(await vtt.hostMeasures(), null);
+  } finally {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  }
+});

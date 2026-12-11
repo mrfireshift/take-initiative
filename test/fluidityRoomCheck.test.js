@@ -175,6 +175,30 @@ test("a whole GM run against a fake room: each step checked, the turn and the HP
   assert.deepEqual(saved, ["gm-turni-fluidita", "verifica-fluidita"]);
 });
 
+test("L9-2 of the VTT: with a host that measures itself, a row of its measures", async (t) => {
+  const room = fakeRoom();
+  const remotes = [
+    installFluidityCheckRemote({ realm: "index", documentRef: room.trackerDocument, windowRef: room.trackerWindow }),
+    installFluidityCheckRemote({ realm: "turn-notice", obr: room.obr, documentRef: room.noticeDocument, windowRef: { location: { search: "" } } }),
+  ];
+  t.after(() => remotes.forEach((stop) => stop()));
+  const probe = {
+    enabled: true, events: [], reset: () => {}, export: () => "{}",
+    hostMeasures: async () => ({ roundTripMs: 12, changeToDrawMs: { last: 9, p50: 8, p95: 30, samples: 40 }, memoryMB: 120 }),
+  };
+  const rows = await runFluidityCheck({
+    probe, obr: room.obr, turns: 1, measureTurns: 0, settleMs: 0,
+    client: createFluidityCheckClient({ timeoutMs: 500 }),
+    save: async () => ({ saved: true, file: null }),
+    wait: () => new Promise((resolve) => setTimeout(resolve, 1)),
+    log: () => {},
+    importTrackerPopover: async () => ({ openTrackerPopover: room.openTrackerPopover }),
+    importBossLauncher: async () => ({ openBossActionsPopover: async () => {} }),
+  });
+  const host = rows.find((row) => row.verifica === "Misure dell'host");
+  assert.deepEqual(host, { verifica: "Misure dell'host", esito: "ok", dettaglio: "server 12 ms · dal cambio al disegno p50 8 ms, p95 30 ms su 40 · memoria 120 MB" });
+});
+
 test("a reloaded tracker and bars that do not follow the HP are reported, and the HP still goes back", async (t) => {
   const room = fakeRoom();
   room.reloadOnOpen = true;

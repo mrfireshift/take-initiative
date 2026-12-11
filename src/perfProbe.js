@@ -1,4 +1,5 @@
 import { ID } from "./constants.js";
+import { hostMeasures, platformName } from "#platform";
 
 // Opt-in performance probe. Off unless localStorage[PERF_PROBE_STORAGE_KEY] === "1" in this browser profile.
 // When off every export is a no-op and the hooks never serialize anything. When on it only observes: it records
@@ -9,6 +10,9 @@ export const PERF_PROBE_STORAGE_KEY = `${ID}/perf-probe`;
 const PERF_PROBE_CHANNEL = `${ID}/perf-probe`;
 const PERF_PROBE_MAX_EVENTS = 5000;
 const KEY_PREFIX = `${ID}/`;
+// L9-2 of the VTT: there the host measures itself (hostMeasures), and its SDK is one object for every page: wrapping it
+// from one page would change it for all. The probe does not wrap it, nor serialize what it receives to count bytes.
+const HOST_MEASURED = platformName === "vtt";
 
 const events = [];
 const realm = realmName();
@@ -148,6 +152,14 @@ function recordBootResources() {
 
 function observeSceneTraffic(obr) {
   // One listener per client, in the background only: what a client receives for every write.
+  if (HOST_MEASURED) {
+    try {
+      obr.scene?.onMetadataChange?.(() => perfRecord("scene-metadata-received", {}));
+      obr.scene?.items?.onChange?.((items) => perfRecord("scene-items-received", { items: Array.isArray(items) ? items.length : 0 }));
+      obr.room?.onMetadataChange?.(() => perfRecord("room-metadata-received", {}));
+    } catch {}
+    return;
+  }
   try {
     obr.scene?.onMetadataChange?.((metadata) => {
       perfRecord("scene-metadata-received", {
@@ -232,7 +244,7 @@ export function perfBootPage(obr, { observeTraffic = false, observeSdk = false }
   if (["index", "turn-notice", "boss-actions"].includes(realm)) {
     void import("./fluidityRoomCheck.js").then((module) => module.installFluidityCheckRemote({ realm, obr })).catch(() => {});
   }
-  if (observeSdk && obr) observeSdkCalls(obr);
+  if (observeSdk && obr && !HOST_MEASURED) observeSdkCalls(obr);
   perfRecord("boot", { stage: "module", sinceNavigationMs: round(perfNow()) });
   recordBootResources();
   observeEntries("paint", (entry) => {
@@ -424,7 +436,42 @@ export function summarizePerfEvents(list = events) {
     boot,
     resources,
     longTasks,
+    host: hostSummary(ofType(list, "host-measures")),
   };
+}
+
+// L9-2 of the VTT: the host's measures taken during the run, the last of them in full.
+function hostSummary(list) {
+  if (!list.length) return null;
+  const last = list[list.length - 1];
+  return {
+    snapshots: list.length,
+    roundTripMs: stats(list, "roundTripMs"),
+    changeToDrawMs: last.changeToDrawMs ?? null,
+    memoryMB: last.memoryMB ?? null,
+  };
+}
+
+// One line for the room check's row (src/fluidityRoomCheck.js).
+export function describeHostMeasures(measures) {
+  const draw = measures?.changeToDrawMs || {};
+  const ms = (value) => (Number.isFinite(value) ? `${round(value)} ms` : "—");
+  return [
+    `server ${ms(measures?.roundTripMs)}`,
+    `dal cambio al disegno p50 ${ms(draw.p50)}, p95 ${ms(draw.p95)} su ${Number(draw.samples) || 0}`,
+    `memoria ${Number.isFinite(measures?.memoryMB) ? `${measures.memoryMB} MB` : "—"}`,
+  ].join(" · ");
+}
+
+// L9-2 of the VTT: the host's measures now, recorded among the events; null where the host gives none (Owlbear).
+export async function perfHostMeasures() {
+  const measures = await hostMeasures().catch(() => null);
+  if (measures) perfRecord("host-measures", {
+    roundTripMs: measures.roundTripMs ?? null,
+    changeToDrawMs: measures.changeToDrawMs ?? null,
+    memoryMB: measures.memoryMB ?? null,
+  });
+  return measures;
 }
 
 function flattenStats(rows) {
@@ -495,6 +542,7 @@ globalThis.__tbpPerf = {
     return "Eventi azzerati.";
   },
   metadataSizes,
+  hostMeasures: perfHostMeasures,
   events,
   // Dev tool (docs/MISURA_CONSOLE_MOSTRI.md), from the background's console: the monster-console measurement blocks.
   async runMonsterSession(options = {}) {

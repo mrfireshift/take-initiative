@@ -222,6 +222,18 @@ export function raiseWindow(id) {
   }
 }
 
+// L9-2 (contract 1.29): the host window's measures for the probes ({ at, roundTripMs, changeToDrawMs: { last, p50,
+// p95, samples }, memoryMB }); null on an older host or when it fails.
+export async function hostMeasures() {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.measures !== "function") return null;
+  try {
+    return (await host.measures()) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // SB-4 (contract 1.13): the phases of the middle button on a token of the GM's map ({ id, phase: "press" | "release" |
 // "cancel", box }, box in the units of anchorPosition). false when the host is older: then offerItemInspect.
 export function offerItemPeek(offer) {

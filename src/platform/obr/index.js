@@ -99,6 +99,11 @@ export function raiseWindow() {
   return false;
 }
 
+// L9-2 of the VTT: Owlbear gives no measures of its own; the probes measure from outside, as before.
+export async function hostMeasures() {
+  return null;
+}
+
 // SB-4 of the VTT: the same difference, for the preview held under the middle button (SB-D7).
 export function offerItemPeek() {
   return false;

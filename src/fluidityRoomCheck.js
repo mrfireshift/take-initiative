@@ -1,6 +1,7 @@
 import { ID } from "./constants.js";
 import { currentAfterOrderChange } from "./initiativeOrderCore.js";
 import { blockSummary, savePerfRun } from "./perfSessionRunner.js";
+import { describeHostMeasures } from "./perfProbe.js";
 
 // Dev tool: the automatic room check of the fluidity lots (docs/PROVA_STANZA_FLUIDITA.md). With the probe on:
 // - the GM, from the background's console: `await __tbpPerf.runFluidityCheck()`;
@@ -393,6 +394,7 @@ export async function runFluidityCheck({
   let movedTurns = 0;
   let hpRestore = null;
   let trackerDiagnostics = null;
+  let hostNow = null;
   try {
     // D6 (V1): the tracker reopened with its own id and URL, without closing it first.
     {
@@ -584,12 +586,17 @@ export async function runFluidityCheck({
         await wait(settleMs);
       }
       trackerDiagnostics = trackerDiagnosticsOf(await client.tryRequest("index", "diagnostics", { action: "stop" }));
+      // L9-2 of the VTT: the host's measures go into the export too.
+      hostNow = typeof probe.hostMeasures === "function" ? await probe.hostMeasures() : null;
       const content = probe.export("turni-fluidita");
       const { file } = await save({ name: "gm-turni-fluidita", content });
       const summary = blockSummary(content);
       row("Misura del cambio turno", missed.length ? "ATTENZIONE" : "ok",
         `tick p50 ${summary.tickP50} ms, p95 ${summary.tickP95} ms su ${summary.ticks} tick${missed.length ? `; turni senza tick: ${missed.join(", ")}` : ""}${file ? ` · ${file}` : ""}`);
     }
+    // L9-2 of the VTT: what the host measures of itself, where it does (not on Owlbear).
+    if (measureTurns <= 0 && typeof probe.hostMeasures === "function") hostNow = await probe.hostMeasures();
+    if (hostNow) row("Misure dell'host", "ok", describeHostMeasures(hostNow));
   } catch (error) {
     row("Verifica interrotta", "ATTENZIONE", String(error?.message || error));
   } finally {

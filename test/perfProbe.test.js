@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  describeHostMeasures,
   perfBootPage,
   perfJsonBytes,
   perfProbeEnabled,
@@ -8,6 +9,7 @@ import {
   perfSetContext,
   summarizePerfEvents,
 } from "../src/perfProbe.js";
+import { platformName } from "#platform";
 import {
   METADATA_OWNERSHIP,
   writeSceneMetadataKey,
@@ -153,6 +155,12 @@ test("perf probe acceso: le chiamate SDK restano le stesse e l'annidata di updat
   await new Promise((resolve) => setTimeout(resolve, 0));
 
   const sdk = globalThis.__tbpPerf.events.filter((event) => event.type === "sdk-call");
+  // L9-2 of the VTT: there the SDK is the host's, one object for every page, and the probe leaves it alone.
+  if (platformName === "vtt") {
+    assert.deepEqual(sdk, []);
+    assert.equal(obr.scene.items.getItems.__tbpPerfWrapped, undefined);
+    return;
+  }
   assert.deepEqual(sdk.map((event) => [event.method, event.nested, event.ids]).sort(), [
     ["scene.items.getItems", false, 1],
     ["scene.items.getItems", true, 1],
@@ -210,4 +218,19 @@ test("export produce JSON con eventi e riepilogo", () => {
   assert.equal(exported.summary.events, 1);
   globalThis.__tbpPerf.disable();
   assert.equal(perfProbeEnabled(), false);
+});
+
+test("L9-2 of the VTT: the host's measures in the summary and in one line for the room check", () => {
+  const summary = summarizePerfEvents([
+    { type: "host-measures", roundTripMs: 10, changeToDrawMs: { last: 5, p50: 6, p95: 20, samples: 3 }, memoryMB: 90 },
+    { type: "host-measures", roundTripMs: 30, changeToDrawMs: { last: 7, p50: 8, p95: 25, samples: 9 }, memoryMB: 95 },
+  ]);
+  assert.deepEqual(summary.host, {
+    snapshots: 2, roundTripMs: { p50: 10, p95: 30, max: 30 }, changeToDrawMs: { last: 7, p50: 8, p95: 25, samples: 9 }, memoryMB: 95,
+  });
+  assert.equal(summarizePerfEvents([]).host, null);
+  assert.equal(describeHostMeasures({ roundTripMs: 12, changeToDrawMs: { p50: 8, p95: 30, samples: 40 }, memoryMB: 120.5 }),
+    "server 12 ms · dal cambio al disegno p50 8 ms, p95 30 ms su 40 · memoria 120.5 MB");
+  assert.equal(describeHostMeasures({ roundTripMs: null, changeToDrawMs: { p50: null, p95: null, samples: 0 }, memoryMB: null }),
+    "server — · dal cambio al disegno p50 —, p95 — su 0 · memoria —");
 });
