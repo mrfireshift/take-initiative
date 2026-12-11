@@ -148,6 +148,7 @@ export default defineConfig(({ mode }) => {
         customAuraModal: path.resolve(process.cwd(), "custom-aura-modal.html"),
         sharedHpModal: path.resolve(process.cwd(), "shared-hp-modal.html"),
         optionsModal: path.resolve(process.cwd(), "options-modal.html"),
+        dataCenter: path.resolve(process.cwd(), "data-center.html"),
       },
     },
   },

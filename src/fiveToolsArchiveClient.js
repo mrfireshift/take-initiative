@@ -26,7 +26,7 @@ export function createFiveToolsArchiveClient({ fetchImpl = globalThis.fetch?.bin
     // The archive's books: [{ code, file, name, year, rules2024, disabled }].
     async books(base, { allow2024 = false } = {}) {
       const url = fiveToolsArchiveIndexUrl(base);
-      if (!url) throw new Error("nessun indirizzo dell'archivio: scrivilo in Opzioni → Console attacchi");
+      if (!url) throw new Error("nessun indirizzo dell'archivio: scrivilo in Dati → Fonti");
       let index;
       try { index = JSON.parse(await fetchText(url, fetchImpl, timeoutMs)); } catch (error) {
         throw error instanceof SyntaxError ? new Error("l'indice dell'archivio non è JSON") : error;

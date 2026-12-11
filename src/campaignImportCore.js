@@ -426,7 +426,7 @@ export function planCampaignImport(content, current, { cardsBudgetBytes, roomUnl
       if (roomTrimmed) {
         const cardsShort = Object.hasOwn(fitted.updates, ROOM_CARDS) && cardsBudgetBytes === undefined;
         warnings.push(`Non entrano nello spazio della stanza, e restano solo in questo browser: ${roomTrimmed}.`
-          + (cardsShort ? " Con l'archivio degli attori acceso e il server impostato, le schede hanno più spazio: imposta il server nelle Opzioni e scegli di nuovo il file." : ""));
+          + (cardsShort ? " Con l'archivio degli attori acceso e il server impostato, le schede hanno più spazio: imposta il server in Dati → Fonti e scegli di nuovo il file." : ""));
       }
     }
   }

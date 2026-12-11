@@ -30,10 +30,11 @@ test("L19: menu Condizioni, quota, proposta delle creature e PF condivisi danno 
   assert.match(shared, /"shared-hp-incompatible-values": "i PF del principale sono cambiati/);
 });
 
-test("L19: un indirizzo 5eTools non valido ferma il salvataggio delle opzioni", () => {
-  const modal = read("../src/options-modal.js");
-  assert.match(modal, /async function save\(\) \{\n\s+if \(saving \|\| !draft\) return;\n\s+const invalidUrls = await invalidFiveToolsFields\(\)/);
-  assert.match(modal, /\["fiveToolsArchiveInput", "Archivio 5eTools", normalizeFiveToolsArchiveBase\]/);
+// DG-2 of the VTT: the addresses are saved in Dati → Fonti (fiveToolsMirrorPanel.js), with the same check.
+test("L19: un indirizzo 5eTools non valido ferma il salvataggio delle fonti", () => {
+  const panel = read("../src/fiveToolsMirrorPanel.js");
+  assert.match(panel, /const invalid = invalidFiveToolsMirrorFields\(values\);\n\s+if \(invalid\.length\) \{/);
+  assert.match(panel, /\{ key: "fiveToolsArchive", label: "Archivio 5eTools", normalize: normalizeFiveToolsArchiveBase \}/);
 });
 
 test("L19: le voci scartate dei pacchetti privati si contano nel pannello Pacchetti", () => {

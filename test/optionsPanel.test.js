@@ -170,8 +170,8 @@ test("the 5eTools archive: empty by default, saved as the data folder, anything 
   }
   assert.equal(selectFiveToolsArchive(resolveOptions({ local: { tools: { fiveToolsArchive: "https://archivio.example/data" } }, room: {}, scene: {} })),
     "https://archivio.example/data/");
-  const html = readFileSync(new URL("../options-modal.html", import.meta.url), "utf8");
-  assert.match(html, /data-local="fiveToolsArchive"/);
+  const html = readFileSync(new URL("../data-center.html", import.meta.url), "utf8");
+  assert.match(html, /data-fivetools-mirror="fiveToolsArchive"/);
   assert.match(html, /data-action="test-fivetools-archive"/);
 });
 
@@ -183,8 +183,8 @@ test("the 5eTools images: empty by default, saved as the folder that holds besti
   assert.equal(draft.local.fiveToolsImages, "https://immagini.example/img/");
   assert.equal(buildOptionsPanelPatches(draft).local.tools.fiveToolsImages, "https://immagini.example/img/");
   assert.equal(normalizeOptionsPanelDraft({ local: { fiveToolsImages: "http://immagini.example/" } }).local.fiveToolsImages, "");
-  const html = readFileSync(new URL("../options-modal.html", import.meta.url), "utf8");
-  assert.match(html, /data-local="fiveToolsImages"/);
+  const html = readFileSync(new URL("../data-center.html", import.meta.url), "utf8");
+  assert.match(html, /data-fivetools-mirror="fiveToolsImages"/);
   assert.match(html, /data-action="test-fivetools-images"/);
 });
 

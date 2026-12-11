@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dati Take Initiative</title>
+    <link rel="stylesheet" href="/ui-typography.css" />
+    <link rel="stylesheet" href="/popover-glass.css" />
+    <link rel="stylesheet" href="/options-modal.css" />
+    <link rel="stylesheet" href="/ui-icons.css" />
+    <style>
+      /* DG-2 of the VTT (docs/STUDIO_DATI_DI_GIOCO.md): the centre «Dati», with the cards and fields of the Options. */
+      html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
+      .glass-shell { width: 100%; height: 100%; min-height: 0 !important; display: flex; flex-direction: column; overflow: hidden; }
+      #data-center-app.panel { flex: 1 1 auto; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr); overflow: hidden; }
+      * { scrollbar-width: thin; scrollbar-color: rgba(var(--obrt-neutral-rgb, 148, 163, 184), .55) transparent; }
+      .data-tabs { flex-wrap: wrap; }
+      .data-tabs button { min-width: 0; }
+      .data-section[hidden] { display: none; }
+      .five-tools-archive-row { display: flex; gap: 6px; }
+      .five-tools-archive-row input { flex: 1 1 auto; min-width: 0; min-height: 32px; padding: 6px 8px; border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28); border-radius: 10px; background: rgb(var(--obrt-surface-rgb, 15, 23, 42)); color: inherit; font-size: var(--obrt-type-body); font-weight: var(--obrt-weight-regular); }
+      .five-tools-archive-row .secondary, .data-actions .secondary { flex: 0 0 auto; min-height: 32px; padding: 6px 12px; border: 1px solid var(--obrt-btn-border, rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28)); border-radius: var(--obrt-btn-radius, 8px); background: var(--obrt-btn-bg, rgba(255,255,255,.055)); color: inherit; font-size: var(--obrt-type-body); cursor: pointer; }
+      .five-tools-archive-status { font-weight: var(--obrt-weight-regular); }
+      .five-tools-archive-status[data-tone="error"] { color: #fecaca; }
+      .five-tools-archive-status[data-tone="ok"] { color: #bbf7d0; }
+      .data-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+      .data-actions small { flex: 1 1 auto; }
+      .data-where { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 18px; font-weight: var(--obrt-weight-regular); }
+      .actor-archive-duplicates { display: grid; gap: 8px; }
+      .actor-archive-duplicate { display: grid; gap: 6px; margin: 0; padding: 8px 10px; border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28); border-radius: 10px; }
+      .actor-archive-duplicate legend { padding: 0 4px; font-weight: var(--obrt-weight-medium, 600); }
+      .actor-archive-duplicate-choice { display: flex; gap: 8px; align-items: baseline; font-weight: var(--obrt-weight-regular); cursor: pointer; }
+      .campaign-import-plan { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 18px; font-weight: var(--obrt-weight-regular); }
+      .campaign-import-buttons { display: flex; gap: 6px; }
+      /* The books of 5eTools (fiveToolsArchivePanel.js), as in the sheet's «Archivio online». */
+      .data-books { display: grid; gap: 6px; margin-top: 6px; font-weight: var(--obrt-weight-regular); }
+      .five-tools-book, .five-tools-add { display: flex; gap: 6px; align-items: center; min-width: 0; }
+      .five-tools-book-info { flex: 1 1 auto; min-width: 0; }
+      .five-tools-book-info strong, .five-tools-book-info small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .five-tools-book-info small { color: var(--obrt-muted); font-size: var(--obrt-type-caption); }
+      .five-tools-add select { flex: 1 1 auto; min-width: 0; min-height: 32px; border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28); border-radius: 8px; background: rgb(var(--obrt-surface-rgb, 15, 23, 42)); color: inherit; font: inherit; font-size: var(--obrt-type-body); }
+      .data-books .quick-action-add { flex: 0 0 auto; min-height: 32px; padding: 6px 12px; border: 1px solid var(--obrt-btn-border, rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28)); border-radius: var(--obrt-btn-radius, 8px); background: var(--obrt-btn-bg, rgba(255,255,255,.055)); color: inherit; font-size: var(--obrt-type-body); cursor: pointer; }
+      .data-books .sheet-import-pool, .five-tools-archive-message { margin: 0; color: var(--obrt-muted); font-size: var(--obrt-type-secondary); }
+      .five-tools-archive-message[data-tone="error"] { color: #fecaca; }
+      .five-tools-archive-message[data-tone="ok"] { color: #bbf7d0; }
+    </style>
+  </head>
+  <body>
+    <div class="glass-shell" data-glass-popover="1" data-popover-id="com.thebigpicture.initiative/data-center">
+      <main id="data-center-app" class="panel">
+        <header class="options-header" data-drag-handle>
+          <div>
+            <p class="options-kicker">Take Initiative</p>
+            <h1>Dati</h1>
+          </div>
+          <button class="icon-button" type="button" data-action="close" aria-label="Chiudi"><span class="ti-icon ti-icon-close" aria-hidden="true"></span></button>
+        </header>
+
+        <div class="options-toolbar">
+          <div class="scope-switch data-tabs" role="tablist" aria-label="Sezioni">
+            <button type="button" role="tab" data-section-tab="fonti" aria-pressed="true">Fonti</button>
+            <button type="button" role="tab" data-section-tab="bestiari" aria-pressed="false">Bestiari</button>
+            <button type="button" role="tab" data-section-tab="personaggi" aria-pressed="false">Personaggi</button>
+            <button type="button" role="tab" data-section-tab="trasferimento" aria-pressed="false">Trasferimento</button>
+          </div>
+        </div>
+
+        <div class="options-scroll">
+          <section class="options-section data-section" data-section="fonti" aria-labelledby="sources-title">
+            <div class="section-heading">
+              <div><h2 id="sources-title">Fonti</h2></div>
+              <span class="scope-badge local">Questo browser</span>
+            </div>
+            <article class="option-card compact-card">
+              <div class="option-card-heading"><div><h3>5eTools</h3></div></div>
+              <div class="option-field five-tools-archive">
+                <label for="fiveToolsArchiveInput">Archivio (cartella dei dati)</label>
+                <div class="five-tools-archive-row">
+                  <input id="fiveToolsArchiveInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…/data/" data-fivetools-mirror="fiveToolsArchive" />
+                  <button class="secondary" type="button" data-action="test-fivetools-archive">Prova</button>
+                </div>
+                <small class="five-tools-archive-status" data-fivetools-archive-status role="status" aria-live="polite"></small>
+              </div>
+              <div class="option-field five-tools-archive">
+                <label for="fiveToolsImagesInput">Immagini (cartella delle immagini)</label>
+                <div class="five-tools-archive-row">
+                  <input id="fiveToolsImagesInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…/5etools-img/main/" data-fivetools-mirror="fiveToolsImages" />
+                  <button class="secondary" type="button" data-action="test-fivetools-images">Prova</button>
+                </div>
+                <small class="five-tools-archive-status" data-fivetools-images-status role="status" aria-live="polite"></small>
+              </div>
+              <label class="option-toggle compact">
+                <span>Anche i mostri delle regole 2024</span>
+                <input type="checkbox" data-fivetools-mirror="fiveTools2024" />
+              </label>
+              <div class="data-actions">
+                <small class="five-tools-archive-status" data-fivetools-mirror-status role="status" aria-live="polite"></small>
+                <button class="secondary" type="button" data-action="fivetools-mirrors-save">Salva</button>
+              </div>
+            </article>
+            <article class="option-card compact-card">
+              <div class="option-card-heading">
+                <div>
+                  <h3>Archivio degli attori</h3>
+                  <p data-platform-only="obr" hidden>In prova. Schede, PF e stato di gioco su un tuo server, uguali su tutti i tuoi computer.</p>
+                </div>
+              </div>
+              <label class="option-toggle compact">
+                <span>Usa l'archivio in questo browser</span>
+                <input type="checkbox" data-actor-archive-enabled />
+              </label>
+              <div class="option-field five-tools-archive" data-actor-archive-server-field>
+                <label for="actorArchiveUrlInput">Indirizzo del server</label>
+                <div class="five-tools-archive-row">
+                  <input id="actorArchiveUrlInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…/archivio.php" data-actor-archive-url />
+                </div>
+              </div>
+              <div class="option-field five-tools-archive">
+                <label for="actorArchiveKeyInput" data-actor-archive-server-field>Chiave del server</label>
+                <div class="five-tools-archive-row" data-actor-archive-server-field>
+                  <input id="actorArchiveKeyInput" type="password" autocomplete="off" spellcheck="false" data-actor-archive-key />
+                  <button class="secondary" type="button" data-action="actor-archive-save">Salva e prova</button>
+                </div>
+                <small class="five-tools-archive-status" data-actor-archive-status role="status" aria-live="polite"></small>
+              </div>
+            </article>
+            <article class="option-card compact-card" data-content-library-card>
+              <div class="option-card-heading">
+                <div>
+                  <h3>Libreria</h3>
+                  <p>In prova. Gli statblock importati su tutti i tuoi computer, con il server dell'archivio.</p>
+                </div>
+              </div>
+              <label class="option-toggle compact">
+                <span>Usa la libreria in questo browser</span>
+                <input type="checkbox" data-content-library-enabled />
+              </label>
+              <small class="five-tools-archive-status" data-content-library-status role="status" aria-live="polite"></small>
+            </article>
+          </section>
+
+          <section class="options-section data-section" data-section="bestiari" aria-labelledby="books-title" hidden>
+            <div class="section-heading">
+              <div><h2 id="books-title">Bestiari</h2></div>
+            </div>
+            <article class="option-card compact-card">
+              <div class="option-card-heading"><div><h3>Libri di 5eTools</h3></div></div>
+              <div class="data-books" data-books></div>
+            </article>
+          </section>
+
+          <section class="options-section data-section" data-section="personaggi" aria-labelledby="characters-title" hidden>
+            <div class="section-heading">
+              <div><h2 id="characters-title">Personaggi</h2></div>
+            </div>
+            <article class="option-card compact-card">
+              <div class="option-field five-tools-archive">
+                <span>Scena aperta</span>
+                <div class="five-tools-archive-row">
+                  <button class="secondary" type="button" data-action="actor-archive-realign">Riallinea la scena</button>
+                  <button class="secondary" type="button" data-action="actor-archive-save-scene" title="Porta nell'archivio i personaggi di questa scena, senza scrivere sopra niente di più recente">Salva gli attori della scena</button>
+                </div>
+                <small class="five-tools-archive-status" data-actor-archive-realign-status role="status" aria-live="polite"></small>
+              </div>
+              <div class="option-field five-tools-archive">
+                <span>Personaggi doppi</span>
+                <div class="actor-archive-duplicates" data-actor-archive-duplicates></div>
+              </div>
+            </article>
+          </section>
+
+          <section class="options-section data-section" data-section="trasferimento" aria-labelledby="transfer-title" hidden>
+            <div class="section-heading">
+              <div><h2 id="transfer-title">Trasferimento</h2></div>
+            </div>
+            <article class="option-card compact-card">
+              <div class="option-card-heading"><div><h3>Dove stanno</h3></div></div>
+              <ul class="data-where" data-platform-only="vtt" hidden>
+                <li>Campagna: archivio degli attori, Cronologia, Combat Log.</li>
+                <li>Biblioteca: libri di 5eTools, statblock, manuali.</li>
+              </ul>
+              <ul class="data-where" data-platform-only="obr" hidden>
+                <li>Stanza: schede, opzioni condivise.</li>
+                <li>Questo browser: libri di 5eTools, statblock, manuali, archivio degli attori.</li>
+                <li>Server dell'archivio, se impostato: archivio degli attori e libreria.</li>
+              </ul>
+            </article>
+            <article class="option-card compact-card">
+              <div class="option-card-heading"><div><h3>Archivio degli attori su file</h3></div></div>
+              <div class="five-tools-archive-row">
+                <button class="secondary" type="button" data-action="actor-archive-export">Esporta su file</button>
+                <button class="secondary" type="button" data-action="actor-archive-import">Importa da file</button>
+                <input type="file" accept=".json,application/json" hidden data-actor-archive-file />
+              </div>
+              <small class="five-tools-archive-status" data-actor-archive-file-status role="status" aria-live="polite"></small>
+            </article>
+            <article class="option-card compact-card">
+              <div class="option-card-heading">
+                <div>
+                  <h3>Esporta i dati di Take Initiative</h3>
+                  <p>Un file JSON con registri, opzioni, preset, archivi, Cronologia, statblock e manuali. Senza indirizzo né chiave del server d'archivio.</p>
+                </div>
+              </div>
+              <div class="data-actions">
+                <small class="five-tools-archive-status" data-campaign-export-status role="status"></small>
+                <button class="secondary" type="button" data-action="export-campaign-data">Esporta</button>
+              </div>
+            </article>
+            <article class="option-card compact-card">
+              <div class="option-card-heading">
+                <div>
+                  <h3>Importa i dati di Take Initiative</h3>
+                  <p>Mostra prima che cosa cambia; voce per voce resta la più recente. Prima di scrivere scarica i dati di adesso.</p>
+                </div>
+              </div>
+              <ul class="campaign-import-plan" data-campaign-import-plan hidden></ul>
+              <div class="data-actions">
+                <small class="five-tools-archive-status" data-campaign-import-status role="status"></small>
+                <span class="campaign-import-buttons">
+                  <button class="secondary" type="button" data-action="campaign-import-choose">Scegli il file</button>
+                  <button class="secondary" type="button" data-action="campaign-import-cancel" hidden>Annulla</button>
+                  <button class="secondary" type="button" data-action="campaign-import-apply" hidden>Importa</button>
+                  <input type="file" accept=".json,application/json" hidden data-campaign-import-file />
+                </span>
+              </div>
+            </article>
+          </section>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="/src/popoverDrag.js"></script>
+    <script type="module" src="/src/data-center.js"></script>
+    <script type="module" src="/src/cardPeekShortcut.js"></script>
+  </body>
+</html>

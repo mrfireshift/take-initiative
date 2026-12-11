@@ -38,13 +38,13 @@ test("accesi: il mostro 2024 si importa, il rapporto dice che le regole restano 
   assert.ok(!fiveToolsMonsterToStatblock(goblin, { allow2024: true }).report.some((line) => /regole 2024/.test(line)), "a 2014 monster says nothing");
 });
 
-test("l'opzione «Statblock 2024»: di questo browser, spenta di default, una casella nel pannello Opzioni", () => {
+test("l'opzione «Statblock 2024»: di questo browser, spenta di default, una casella in Dati → Fonti", () => {
   assert.equal(selectFiveTools2024(resolveOptions({ local: {}, room: {}, scene: {} })), false);
   assert.equal(selectFiveTools2024(resolveOptions({ local: { tools: { fiveTools2024: true } }, room: {}, scene: {} })), true);
   assert.equal(selectFiveTools2024(resolveOptions({ local: { tools: { fiveTools2024: "sì" } }, room: {}, scene: {} })), false, "only true turns it on");
   const draft = normalizeOptionsPanelDraft({ local: { fiveTools2024: true } });
   assert.equal(buildOptionsPanelPatches(draft).local.tools.fiveTools2024, true);
-  assert.match(readFileSync(new URL("../options-modal.html", import.meta.url), "utf8"), /type="checkbox" data-local="fiveTools2024"/);
+  assert.match(readFileSync(new URL("../data-center.html", import.meta.url), "utf8"), /type="checkbox" data-fivetools-mirror="fiveTools2024"/);
 });
 
 // Sotto-lotto 2: i tag 2024 come li stampa il Monster Manual 2025, nel testo dell'adapter e in quello delle regole;

@@ -6,7 +6,7 @@ import { TRACKER_LAYOUT_COMPACT, getTrackerLayout, getTrackerSidePanelAnchor } f
 export const REFERENCE_POPUP_ID = `${ID}/reference-modal`;
 const TRACKER_POPOVER_TOGGLE_CHANNEL = `${ID}/tracker-popover-toggle`;
 
-async function getReferenceAnchor() {
+export async function getReferenceAnchor() {
   let trackerWidth = 340;
   try { trackerWidth = Math.max(240, Number(await OBR.action.getWidth()) || trackerWidth); } catch {}
   const viewportWidth = Math.max(

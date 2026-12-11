@@ -1,0 +1,80 @@
+// DG-2 of the VTT (its docs/STUDIO_DATI_DI_GIOCO.md): the page of the centre «Dati». It mounts the components that were
+// in the Options (the archive of the actors, the library, the addresses of 5eTools, the transfer of Take Initiative's
+// data) and in the sheet (the books of 5eTools), each in its section. No datum changes place: the components keep their
+// stores. For the GM.
+import OBR from "@owlbear-rodeo/sdk";
+import { platformName } from "#platform";
+import { DATA_CENTER_SECTIONS, closeDataCenter } from "./dataCenterPopover.js";
+
+const root = document.getElementById("data-center-app");
+const disposers = [];
+
+export function dataCenterSectionOf(search = "") {
+  const wanted = new URLSearchParams(search).get("sezione") || "";
+  return DATA_CENTER_SECTIONS.includes(wanted) ? wanted : "fonti";
+}
+
+let booksPanel = null;
+async function mountBooks() {
+  if (booksPanel) return booksPanel.refresh?.();
+  const container = root?.querySelector("[data-books]");
+  if (!container) return null;
+  const [{ createFiveToolsArchivePanel }, { createLocalOptionsStore }, { fiveToolsBase, loadFiveToolsSource }] = await Promise.all([
+    import("./fiveToolsArchivePanel.js"), import("./options/localOptionsStore.js"), import("./fiveToolsSource.js"),
+  ]);
+  const options = createLocalOptionsStore();
+  const option = (key) => { try { return options.readPersisted()?.tools?.[key] || ""; } catch { return ""; } };
+  booksPanel = createFiveToolsArchivePanel({
+    container,
+    readBase: () => fiveToolsBase("archive", option("fiveToolsArchive")),
+    readFallbackBase: () => option("fiveToolsArchive"),
+    allow2024: () => option("fiveTools2024") === true,
+  });
+  await loadFiveToolsSource().catch(() => null);
+  return booksPanel.refresh();
+}
+
+function showSection(section) {
+  for (const tab of root.querySelectorAll("[data-section-tab]")) tab.setAttribute("aria-pressed", String(tab.dataset.sectionTab === section));
+  for (const node of root.querySelectorAll("[data-section]")) node.hidden = node.dataset.section !== section;
+  if (section === "bestiari") void mountBooks().catch((error) => console.warn("[data-center] bestiari:", error?.message || error));
+}
+
+function mountPanels() {
+  for (const node of root.querySelectorAll("[data-platform-only]")) node.hidden = node.dataset.platformOnly !== platformName;
+  import("./fiveToolsMirrorPanel.js").then(({ mountFiveToolsMirrorPanel }) => {
+    disposers.push(mountFiveToolsMirrorPanel(root));
+  }, (error) => console.warn("[data-center] 5eTools:", error?.message || error));
+  import("./actorArchivePanel.js").then(({ mountActorArchivePanel }) => {
+    const panel = mountActorArchivePanel(root, {
+      getRoomId: () => OBR.room.id,
+      getSceneItems: async () => (await OBR.scene.isReady()) ? OBR.scene.items.getItems() : [],
+      mergeIdentities: (args) => import("./actorIdentityMerge.js").then(({ mergeActorIdentities }) => mergeActorIdentities(args)),
+    });
+    disposers.push(panel);
+    panel.refresh?.();
+  }, (error) => console.warn("[data-center] archivio degli attori:", error?.message || error));
+  import("./contentLibraryPanel.js").then(({ mountContentLibraryPanel }) => {
+    disposers.push(mountContentLibraryPanel(root));
+  }, (error) => console.warn("[data-center] libreria:", error?.message || error));
+  import("./campaignTransferPanel.js").then(({ mountCampaignTransferPanel }) => {
+    disposers.push(mountCampaignTransferPanel(root, { notifyError: (message) => OBR.notification.show(message, "ERROR").catch(() => {}) }));
+  }, (error) => console.warn("[data-center] trasferimento:", error?.message || error));
+}
+
+if (root) {
+  root.addEventListener("click", (event) => {
+    const tab = event.target.closest("[data-section-tab]");
+    if (tab) { showSection(tab.dataset.sectionTab); return; }
+    if (event.target.closest('[data-action="close"]')) void closeDataCenter();
+  });
+  OBR.onReady(async () => {
+    const role = await OBR.player.getRole().catch(() => "");
+    if (role !== "GM") { void closeDataCenter(); return; }
+    mountPanels();
+    showSection(dataCenterSectionOf(location.search));
+  });
+  window.addEventListener("pagehide", () => {
+    for (const panel of disposers) panel?.dispose?.();
+  });
+}

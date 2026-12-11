@@ -51,7 +51,7 @@ function panel({ base = BASE, log = [] } = {}) {
 test("senza indirizzo il riquadro rimanda alle Opzioni e non va in rete", async () => {
   const { container, view, log } = panel({ base: "" });
   await view.refresh();
-  assert.match(textOf(container), /Nessun archivio: scrivi l'indirizzo in Opzioni → Console attacchi → Archivio 5eTools/);
+  assert.match(textOf(container), /Nessun archivio: scrivi l'indirizzo in Dati → Fonti → 5eTools/);
   assert.deepEqual(log, []);
   assert.equal(await view.ensureSource("MM"), false);
 });

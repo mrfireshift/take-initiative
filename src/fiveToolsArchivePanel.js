@@ -58,7 +58,7 @@ export function createFiveToolsArchivePanel({
     if (!container) return;
     const nodes = [];
     const base = readBase();
-    if (!base) nodes.push(el("p", "sheet-import-pool", "Nessun archivio: scrivi l'indirizzo in Opzioni → Console attacchi → Archivio 5eTools."));
+    if (!base) nodes.push(el("p", "sheet-import-pool", "Nessun archivio: scrivi l'indirizzo in Dati → Fonti → 5eTools."));
     if (cached.length) nodes.push(...cached.map(bookRow));
     else if (base) nodes.push(el("p", "sheet-import-pool", "Nessun libro in memoria: aggiungine uno, una volta sola."));
     if (base) {

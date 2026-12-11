@@ -176,7 +176,7 @@ test("F3-7: le schede entrano nello spazio che hanno con il server dell'archivio
   const kept = Object.keys(unpackInitiativeCardRegistryFromRoom(without.room.writes[CARDS]));
   assert.ok(kept.length < 6 && kept.includes("pg5"));
   assert.match(without.warnings.join(" "), /restano solo in questo browser: (la scheda|le schede) di PG 0/);
-  assert.match(without.warnings.join(" "), /imposta il server nelle Opzioni e scegli di nuovo il file/);
+  assert.match(without.warnings.join(" "), /imposta il server in Dati → Fonti e scegli di nuovo il file/);
   // The same file again into the room as the import left it: nothing to write, the plan still says who stays out.
   const again = core.planCampaignImport(content, { roomId: ROOM, roomMetadata: without.room.writes });
   assert.deepEqual(again.room.writes, {});

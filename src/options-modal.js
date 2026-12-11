@@ -56,26 +56,12 @@ const previewNode = document.getElementById("player-preview");
 const hpMatrix = document.getElementById("hp-matrix");
 const saveButton = document.querySelector('[data-action="save"]');
 const cleanupButton = document.querySelector('[data-action="cleanup-runtime"]');
-const exportCampaignButton = document.querySelector('[data-action="export-campaign-data"]');
-const exportCampaignStatus = document.querySelector("[data-campaign-export-status]");
 const sceneLifecycle = createSceneLifecycleAdapter({ obr: OBR });
 let draft = null;
 let editScope = "room";
 let dirty = false;
 let saving = false;
 let cleaning = false;
-let exportingCampaign = false;
-// Lot F3-6 of the VTT: the import of the same file, in two steps (the plan, then the writes).
-const importCampaignPlan = document.querySelector("[data-campaign-import-plan]");
-const importCampaignStatus = document.querySelector("[data-campaign-import-status]");
-const importCampaignFile = document.querySelector("[data-campaign-import-file]");
-const importCampaignButtons = {
-  choose: document.querySelector('[data-action="campaign-import-choose"]'),
-  cancel: document.querySelector('[data-action="campaign-import-cancel"]'),
-  apply: document.querySelector('[data-action="campaign-import-apply"]'),
-};
-let preparedCampaignImport = null;
-let importingCampaign = false;
 let savedLayout = "classic";
 // The draft as the panel loaded it, and the scene it was loaded in: Salva writes only what the GM changed since, and
 // only in that scene.
@@ -98,56 +84,6 @@ function typedValue(control) {
   if (control.type === "checkbox") return control.checked;
   if (control.dataset.valueType === "boolean") return control.value === "true";
   return control.value;
-}
-
-// Prova (attacchi dei mostri, fase 3): reads the archive's index at the address written, says how many books it holds.
-async function testFiveToolsArchive() {
-  const status = document.querySelector("[data-fivetools-archive-status]");
-  const input = document.getElementById("fiveToolsArchiveInput");
-  const setStatus = (text, tone = "") => { if (status) { status.textContent = text; status.dataset.tone = tone; } };
-  const { fiveToolsArchiveIndexUrl, parseFiveToolsArchiveIndex } = await import("./fiveToolsArchiveCore.js");
-  const url = fiveToolsArchiveIndexUrl(input?.value);
-  if (!url) {
-    setStatus("Indirizzo non valido: serve un indirizzo https della cartella dei dati.", "error");
-    return;
-  }
-  setStatus("Leggo l'indice dell'archivio…");
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
-  try {
-    const response = await fetch(url, { signal: controller.signal, cache: "no-store" });
-    if (!response.ok) throw new Error(`l'archivio risponde ${response.status}`);
-    const books = parseFiveToolsArchiveIndex(await response.json());
-    if (!books.length) throw new Error("all'indirizzo non c'è un indice di bestiari di 5eTools");
-    setStatus(`Archivio raggiungibile: ${books.length} libri, ${books.filter((book) => !book.disabled).length} delle regole 2014. Premi Salva.`, "ok");
-  } catch (error) {
-    setStatus(`Archivio non raggiungibile: ${error?.name === "AbortError" ? "nessuna risposta in 15 secondi" : error?.message || error}.`, "error");
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-// Prova (fase 4, lotto 3): loads one token image from the folder written (the Goblin of the Monster Manual).
-async function testFiveToolsImages() {
-  const status = document.querySelector("[data-fivetools-images-status]");
-  const input = document.getElementById("fiveToolsImagesInput");
-  const setStatus = (text, tone = "") => { if (status) { status.textContent = text; status.dataset.tone = tone; } };
-  const { fiveToolsTokenUrl } = await import("./fiveToolsArchiveCore.js");
-  const url = fiveToolsTokenUrl(input?.value, "bestiary/tokens/MM/Goblin.webp");
-  if (!url) {
-    setStatus("Indirizzo non valido: serve un indirizzo https della cartella delle immagini.", "error");
-    return;
-  }
-  setStatus("Carico un'immagine di prova…");
-  const image = new Image();
-  const loaded = await new Promise((resolve) => {
-    const timer = setTimeout(() => resolve(false), 15000);
-    image.onload = () => { clearTimeout(timer); resolve(true); };
-    image.onerror = () => { clearTimeout(timer); resolve(false); };
-    image.src = url;
-  });
-  if (loaded) setStatus(`Immagini raggiungibili (Goblin, ${image.naturalWidth}×${image.naturalHeight}). Premi Salva.`, "ok");
-  else setStatus("Immagini non raggiungibili: all'indirizzo non c'è bestiary/tokens/MM/Goblin.webp.", "error");
 }
 
 function setControlValue(control, value) {
@@ -438,29 +374,8 @@ function optionsSaveErrorText(error) {
   return OPTIONS_SAVE_ERROR_TEXT[message] || message;
 }
 
-// A 5eTools address that is not https (or a local http), or carries credentials, was replaced in silence by the
-// empty default when saved (lot L19): the save stops and says which field.
-async function invalidFiveToolsFields() {
-  const { normalizeFiveToolsArchiveBase, normalizeFiveToolsImagesBase } = await import("./fiveToolsArchiveCore.js");
-  return [
-    ["fiveToolsArchiveInput", "Archivio 5eTools", normalizeFiveToolsArchiveBase],
-    ["fiveToolsImagesInput", "Immagini 5eTools", normalizeFiveToolsImagesBase],
-  ].filter(([id, , normalize]) => {
-    const value = String(document.getElementById(id)?.value || "").trim();
-    return value && !normalize(value);
-  }).map(([, label]) => label);
-}
-
 async function save() {
   if (saving || !draft) return;
-  const invalidUrls = await invalidFiveToolsFields().catch(() => []);
-  if (invalidUrls.length) {
-    const message = `Indirizzo non valido in «${invalidUrls.join("» e «")}»: serve un indirizzo https completo, senza nome utente né password.`;
-    errorNode.textContent = message;
-    errorNode.hidden = false;
-    statusNode.textContent = message;
-    return;
-  }
   const operation = sceneLifecycle.capture({ operationId: `options-save:${Date.now().toString(36)}` });
   if (!sceneLifecycle.isCurrent(operation)) return;
   saving = true;
@@ -590,118 +505,7 @@ async function cleanRuntimeData() {
   }
 }
 
-// Lot F3-5 (take-initiative-vtt, docs/PIANO_FASE_3.md): Take Initiative's data to a file, for the VTT. The same in the
-// two versions; the file is downloaded by this page.
-async function exportCampaignDataFile() {
-  if (exportingCampaign) return;
-  exportingCampaign = true;
-  if (exportCampaignButton) exportCampaignButton.disabled = true;
-  if (exportCampaignStatus) { exportCampaignStatus.dataset.tone = ""; exportCampaignStatus.textContent = "Esportazione in corso…"; }
-  try {
-    const { exportCampaignData } = await import("./campaignTransfer.js");
-    const { campaignCountsText } = await import("./campaignTransferCore.js");
-    const file = await exportCampaignData();
-    const url = URL.createObjectURL(new Blob([file.json], { type: "application/json" }));
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = file.name;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    const size = file.json.length >= 1048576 ? `${(file.json.length / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(file.json.length / 1024))} KB`;
-    const message = `Esportato ${file.name} (${size}): ${campaignCountsText(file.counts)}.`;
-    if (exportCampaignStatus) { exportCampaignStatus.dataset.tone = "ok"; exportCampaignStatus.textContent = message; }
-  } catch (error) {
-    const message = `Esportazione non riuscita: ${error?.message || error}`;
-    if (exportCampaignStatus) { exportCampaignStatus.dataset.tone = "error"; exportCampaignStatus.textContent = message; }
-    await OBR.notification.show(message, "ERROR").catch(() => {});
-  } finally {
-    exportingCampaign = false;
-    if (exportCampaignButton) exportCampaignButton.disabled = false;
-  }
-}
-
-function downloadJson(name, json) {
-  const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = name;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function showCampaignImport({ lines = [], status = "", tone = "", ready = false } = {}) {
-  if (importCampaignPlan) {
-    importCampaignPlan.replaceChildren(...lines.map((line) => {
-      const item = document.createElement("li");
-      item.textContent = line;
-      return item;
-    }));
-    importCampaignPlan.hidden = !lines.length;
-  }
-  if (importCampaignStatus) { importCampaignStatus.dataset.tone = tone; importCampaignStatus.textContent = status; }
-  if (importCampaignButtons.choose) { importCampaignButtons.choose.hidden = ready; importCampaignButtons.choose.disabled = importingCampaign; }
-  if (importCampaignButtons.cancel) { importCampaignButtons.cancel.hidden = !ready; importCampaignButtons.cancel.disabled = importingCampaign; }
-  if (importCampaignButtons.apply) { importCampaignButtons.apply.hidden = !ready; importCampaignButtons.apply.disabled = importingCampaign; }
-}
-
-// The file chosen: read, planned, shown. Nothing is written yet.
-async function planCampaignImportFile(file) {
-  if (!file || importingCampaign) return;
-  importingCampaign = true;
-  preparedCampaignImport = null;
-  showCampaignImport({ status: `Lettura di ${file.name}…` });
-  try {
-    const { prepareCampaignImport } = await import("./campaignImport.js");
-    const prepared = await prepareCampaignImport({ text: await file.text() });
-    importingCampaign = false;
-    if (!prepared.ok) { showCampaignImport({ status: prepared.error, tone: "error" }); return; }
-    if (!prepared.plan.writesSomething) { showCampaignImport({ lines: prepared.lines, status: "Niente da importare.", tone: "ok" }); return; }
-    preparedCampaignImport = prepared;
-    showCampaignImport({ lines: prepared.lines, status: "«Importa» scarica prima i dati di adesso, poi scrive.", ready: true });
-  } catch (error) {
-    importingCampaign = false;
-    showCampaignImport({ status: `Lettura non riuscita: ${error?.message || error}`, tone: "error" });
-  }
-}
-
-// The plan confirmed: the data as they are now downloaded first, then the writes.
-async function applyCampaignImportFile() {
-  const prepared = preparedCampaignImport;
-  if (!prepared || importingCampaign) return;
-  importingCampaign = true;
-  showCampaignImport({ lines: prepared.lines, status: "Importazione in corso…", ready: true });
-  try {
-    downloadJson(prepared.safety.name, prepared.safety.json);
-    const { applyCampaignImport } = await import("./campaignImport.js");
-    const result = await applyCampaignImport(prepared);
-    preparedCampaignImport = null;
-    importingCampaign = false;
-    const count = (value, one, many) => `${value} ${value === 1 ? one : many}`;
-    const parts = [count(result.room, "registro della stanza", "registri della stanza"), count(result.local, "chiave del browser", "chiavi del browser"), `${result.records} record`];
-    if (result.archive?.ok) parts.push(count(result.archive.actors + result.archive.hpOnly + result.archive.cards, "voce dell'archivio degli attori", "voci dell'archivio degli attori"));
-    if (result.library) parts.push(count(result.library, "elemento della libreria", "elementi della libreria"));
-    showCampaignImport({
-      status: `Importato: ${parts.join(", ")}. I dati di prima sono in ${prepared.safety.name}. Ricarica la stanza.`,
-      tone: "ok",
-    });
-  } catch (error) {
-    importingCampaign = false;
-    const message = `Importazione non riuscita: ${error?.message || error}`;
-    showCampaignImport({ lines: prepared.lines, status: message, tone: "error", ready: true });
-    await OBR.notification.show(message, "ERROR").catch(() => {});
-  }
-}
-
 function bindControls() {
-  importCampaignFile?.addEventListener("change", () => {
-    const file = importCampaignFile.files?.[0];
-    importCampaignFile.value = "";
-    void planCampaignImportFile(file);
-  });
   root.addEventListener("click", (event) => {
     const scope = event.target.closest("[data-scope]")?.dataset.scope;
     if (scope === "room" || scope === "scene") {
@@ -720,12 +524,10 @@ function bindControls() {
     if (action === "close") closeModal();
     if (action === "open-faction-configurator") void openFactionConfigurator();
     if (action === "cleanup-runtime") void cleanRuntimeData();
-    if (action === "export-campaign-data") void exportCampaignDataFile();
-    if (action === "campaign-import-choose") importCampaignFile?.click();
-    if (action === "campaign-import-cancel") { preparedCampaignImport = null; showCampaignImport(); }
-    if (action === "campaign-import-apply") void applyCampaignImportFile();
-    if (action === "test-fivetools-archive") void testFiveToolsArchive();
-    if (action === "test-fivetools-images") void testFiveToolsImages();
+    // DG-2 of the VTT (docs/STUDIO_DATI_DI_GIOCO.md): the archive, the library, the addresses of 5eTools and the
+    // transfer of the data are in the centre «Dati».
+    if (action === "open-data-center") void import("./dataCenterPopover.js").then(({ openDataCenter }) => openDataCenter({ section: "fonti" }))
+      .catch((error) => console.warn("[options-panel] Dati:", error?.message || error));
     if (action === "save") void save();
   });
   root.addEventListener("input", (event) => {
@@ -818,48 +620,7 @@ OBR.onReady(async () => {
   }
 });
 
-// Archivio degli attori, lotto A3: the section's own module, outside the draft and «Salva» as the «Giocatori» panel.
-let actorArchivePanel = null;
-const actorArchiveSection = document.querySelector("[data-actor-archive]");
-if (actorArchiveSection) {
-  import("./actorArchivePanel.js").then(({ mountActorArchivePanel }) => {
-    // Lot A6: the panel's file buttons and status are for the room open, known once OBR is ready.
-    actorArchivePanel = mountActorArchivePanel(actorArchiveSection, {
-      getRoomId: () => OBR.room.id,
-      // Lot R1 of docs/STUDIO_RIUNIRE_IDENTITA.md: the open scene's tokens of each identity.
-      getSceneItems: async () => (await OBR.scene.isReady()) ? OBR.scene.items.getItems() : [],
-      // Lot R2: «Riunisci», loaded when the GM uses it.
-      mergeIdentities: (args) => import("./actorIdentityMerge.js").then(({ mergeActorIdentities }) => mergeActorIdentities(args)),
-    });
-    OBR.onReady(() => actorArchivePanel?.refresh?.());
-  }, (error) => {
-    console.warn("[options-panel] archivio degli attori:", error?.message || error);
-  });
-}
-
-// La libreria dei contenuti (docs/STUDIO_LIBRERIA_CONTENUTI.md, lot L5): its switch, beside the archive it shares the server with.
-let contentLibraryPanel = null;
-if (actorArchiveSection) {
-  import("./contentLibraryPanel.js").then(({ mountContentLibraryPanel }) => {
-    contentLibraryPanel = mountContentLibraryPanel(actorArchiveSection);
-  }, (error) => console.warn("[options-panel] libreria:", error?.message || error));
-}
-
-// ET-3 of the VTT (its docs/STUDIO_5ETOOLS_LOCALE.md, ET-D7 (a)): the VTT's copy of 5eTools comes before the two
-// addresses of 5eTools, which stay as the fallback for a server without the copy. On Owlbear there is none.
-import("./fiveToolsSource.js").then(async ({ loadFiveToolsSource }) => {
-  const source = await loadFiveToolsSource();
-  if (!source) return;
-  const { fiveToolsSourceLabel } = await import("./fiveToolsArchiveCore.js");
-  for (const status of document.querySelectorAll("[data-fivetools-archive-status], [data-fivetools-images-status]")) {
-    status.textContent = `In uso: ${fiveToolsSourceLabel(source)}.`;
-    status.dataset.tone = "ok";
-  }
-}, (error) => console.warn("[options-panel] 5eTools:", error?.message || error));
-
 window.addEventListener("pagehide", () => {
   playerAssignmentPanel?.dispose();
-  actorArchivePanel?.dispose();
-  contentLibraryPanel?.dispose();
   sceneLifecycle.dispose();
 });
