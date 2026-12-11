@@ -236,3 +236,15 @@ export function monsterModelPlacementSpot(center = { x: 0, y: 0 }, dpi = 150, oc
   }
   return { x: center.x, y: center.y };
 }
+
+// DG-5b of the VTT (contract 1.31): a model as the Dock's list shows it (MonsterEntry), and an outcome of
+// monsterModelPlacement.js as the service answers it (MonsterPlaced).
+export function monsterModelServiceEntry(model, portrait = "") {
+  const entry = { key: String(model?.key || ""), name: String(model?.name || ""), book: monsterModelFacts(model).split(" · ")[0] };
+  if (typeof portrait === "string" && portrait) entry.portrait = portrait;
+  return entry;
+}
+
+export function monsterModelServiceAnswer(outcome) {
+  return { text: String(outcome?.text || ""), tone: outcome?.tone === "error" ? "error" : "success" };
+}

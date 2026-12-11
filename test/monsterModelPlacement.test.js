@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { monsterModelAssignTargets, monsterModelFromCard, monsterModelPlacementSpot } from "../src/monsterModelCore.js";
+import { monsterModelAssignTargets, monsterModelFromCard, monsterModelPlacementSpot, monsterModelServiceAnswer, monsterModelServiceEntry } from "../src/monsterModelCore.js";
 import * as obrPlatform from "../src/platform/obr/index.js";
 import * as vttPlatform from "../src/platform/vtt/index.js";
 
@@ -60,4 +60,27 @@ test("DG-5: il piazzamento scrive la scheda come il Salva e dà PF, dimensione e
   assert.match(source, /portraitAddress\(model\.portrait\)/);
   assert.match(source, /\.metadata\(\{ \[META_KEY\]: \{ attitude: "enemy" \} \}\)/);
   assert.match(source, /Seleziona un token nemico\./);
+});
+
+test("DG-5b: il servizio «monsters» dà al Dock del VTT chiave, nome, libro e ritratto, e l'esito della posa", () => {
+  const model = { key: "goblin|mm", name: "Goblin", book: "MM", source: "5etools", origin: "import" };
+  assert.deepEqual(monsterModelServiceEntry(model, "https://example.test/goblin.webp"), { key: "goblin|mm", name: "Goblin", book: "MM", portrait: "https://example.test/goblin.webp" });
+  assert.deepEqual(monsterModelServiceEntry(model), { key: "goblin|mm", name: "Goblin", book: "MM" });
+  assert.deepEqual(monsterModelServiceAnswer({ text: "Goblin posato.", tone: "ok" }), { text: "Goblin posato.", tone: "success" });
+  assert.deepEqual(monsterModelServiceAnswer({ text: "Apri una scena.", tone: "error" }), { text: "Apri una scena.", tone: "error" });
+});
+
+test("DG-5b: lo sfondo del GM offre «monsters» con list e place; la posa accetta il punto del rilascio (DG5-D7) e non mette in iniziativa (DG5-D8)", () => {
+  const service = readFileSync(new URL("../src/monsterModelService.js", import.meta.url), "utf8");
+  assert.match(service, /provide\("monsters", answer\)/);
+  assert.match(service, /role !== "GM"/);
+  assert.match(service, /request\?\.type === "list"/);
+  assert.match(service, /placeMonsterModel\(model, at\)/);
+  const background = readFileSync(new URL("../src/background.js", import.meta.url), "utf8");
+  assert.match(background, /mountMonsterModelService\(\)/);
+  const placement = readFileSync(new URL("../src/monsterModelPlacement.js", import.meta.url), "utf8");
+  assert.match(placement, /export async function placeMonsterModel\(model, at = null\)/);
+  assert.match(placement, /const middle = at \?\? await OBR\.viewport\.inverseTransformPoint/);
+  assert.doesNotMatch(placement, /inInitiative/);
+  assert.equal(obrPlatform.provide("monsters", () => []), false);
 });

@@ -78,10 +78,11 @@ async function tokenImage(model) {
   return monsterTokenImage(model.name);
 }
 
-export async function placeMonsterModel(model) {
+// `at`: a point of the scene where the Dock's monster was dropped (DG5-D7); without it the middle of the view.
+export async function placeMonsterModel(model, at = null) {
   if (!await OBR.scene.isReady().catch(() => false)) return { text: "Apri una scena.", tone: "error" };
   const [width, height, dpi] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight(), OBR.scene.grid.getDpi()]);
-  const middle = await OBR.viewport.inverseTransformPoint({ x: width / 2, y: height / 2 });
+  const middle = at ?? await OBR.viewport.inverseTransformPoint({ x: width / 2, y: height / 2 });
   const center = await OBR.scene.grid.snapPosition(middle, 1, false, true).catch(() => middle);
   const creatures = await OBR.scene.items.getItems((item) => item.layer === "CHARACTER" && !item.attachedTo);
   const spot = monsterModelPlacementSpot(center, dpi, creatures.map((item) => item.position));

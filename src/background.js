@@ -811,6 +811,10 @@ OBR.onReady(async () => {
     void mountFloorTransfer().catch((error) => {
       console.warn("[piani] passaggio del VTT:", error?.message || error);
     });
+    // DG-5b of the VTT: the monsters of «Dati» for its Dock (on Owlbear nothing mounts).
+    void import("./monsterModelService.js").then(({ mountMonsterModelService }) => mountMonsterModelService()).catch((error) => {
+      console.warn("[mostri] servizio del VTT:", error?.message || error);
+    });
     // FQ-2 of the VTT: the arrows of the elevation on a flying token (on Owlbear nothing mounts).
     void mountElevationArrows().catch((error) => {
       console.warn("[quota] freccette del VTT:", error?.message || error);
