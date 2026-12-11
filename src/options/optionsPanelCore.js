@@ -61,7 +61,7 @@ export function normalizeOptionsPanelDraft(value = {}) {
       directReminderResolution: roomInput.directResolution,
       movementReminder: roomInput.movementReminder,
     },
-    map: { activeTurnLabel: roomInput.activeTurnLabel },
+    map: { activeTurnLabel: roomInput.activeTurnLabel, look: roomInput.look },
     automation: {
       knownFactionAssignment: roomInput.knownFactionAssignment
         ?? roomInput.automation?.knownFactionAssignment,
@@ -113,6 +113,7 @@ export function normalizeOptionsPanelDraft(value = {}) {
       movementReminder: room.turn.movementReminder,
       activeTurnLabel: room.map.activeTurnLabel,
       summaryParts: room.uiSync.showEffectSummaryParts,
+      look: room.map.look,
     },
     scene: Object.fromEntries(Object.entries(OPTIONS_PANEL_SCENE_FAMILIES).map(
       ([family, path]) => {
@@ -194,7 +195,7 @@ export function buildOptionsPanelPatches(draft) {
         directReminderResolution: normalized.room.directResolution,
         movementReminder: normalized.room.movementReminder,
       },
-      map: { activeTurnLabel: normalized.room.activeTurnLabel },
+      map: { activeTurnLabel: normalized.room.activeTurnLabel, look: clone(normalized.room.look) },
       automation: {
         knownFactionAssignment: normalized.room.knownFactionAssignment,
       },

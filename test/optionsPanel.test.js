@@ -47,7 +47,7 @@ test("OPTIONS-003: il selector del pannello espone i gruppi senza metadata grezz
   assert.deepEqual(model.scene.popup, { mode: "override", value: true });
   assert.equal(model.scene.hp.mode, "inherit");
   assert.deepEqual(Object.keys(model.room).sort(), [
-    "activeTurnLabel", "directResolution", "effects", "embersAnimations", "hp", "knownFactionAssignment", "movementReminder", "popup", "profile", "reminders", "summaryParts", "trackerOpen", "trackerPlacement", "trackerScale",
+    "activeTurnLabel", "directResolution", "effects", "embersAnimations", "hp", "knownFactionAssignment", "look", "movementReminder", "popup", "profile", "reminders", "summaryParts", "trackerOpen", "trackerPlacement", "trackerScale",
   ]);
   assert.deepEqual(Object.keys(model.scene).sort(), [
     "activeTurnLabel", "directResolution", "effects", "hp", "movementReminder", "popup", "reminders", "summaryParts",
@@ -201,7 +201,8 @@ test("the middle button's stat block: hold by default, click when chosen, anythi
   assert.match(html, /data-platform-only="vtt" hidden/);
   assert.match(html, /<select data-local="statblockWheel">/);
   const modal = readFileSync(new URL("../src/options-modal.js", import.meta.url), "utf8");
-  assert.ok(modal.includes("node.hidden = node.dataset.platformOnly !== platformName;"));
+  // L6-6 of the VTT: a room's section of the VTT is also hidden outside the room's scope.
+  assert.ok(modal.includes("node.hidden = node.dataset.platformOnly !== platformName ||"));
 });
 
 test("OPTIONS-003: automatic faction assignment is saved in Room", () => {

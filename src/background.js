@@ -62,6 +62,7 @@ import {
   selectClocksToolEnabled,
   selectDistance3dToolEnabled,
   selectElevationLabelsEnabled,
+  selectMapDecorationLook,
   selectEmbersAnimationsEnabled,
   selectMapEffectLabelsEnabled,
   selectReferenceToolEnabled,
@@ -75,6 +76,7 @@ import { mountHistoryOwner } from "./historyOwner.js";
 import { undoHistoryThrough } from "./history.js";
 import { mountVttUndoOffer } from "./historyVttUndo.js";
 import { mountDerivedItemsSweep } from "./derivedItemsSweep.js";
+import { setDecorationLook } from "./decorationLook.js";
 import { mountVttCopyRule } from "./vttCopyRule.js";
 import { bringLocalMonsterCards, mountImageRelink } from "#platform";
 import { mountFloorTransfer } from "./floorTransfer.js";
@@ -813,6 +815,9 @@ OBR.onReady(async () => {
       const unmountActorState = mountActorStateArchive();
       window.addEventListener("pagehide", () => unmountActorState(), { once: true });
     }
+    // L6-6 of the VTT: the decorations' look from the Options, in every window (nobody reads it on Owlbear).
+    setDecorationLook(runtimeOptionsService.get(selectMapDecorationLook));
+    runtimeOptionsService.subscribe(selectMapDecorationLook, (look) => { setDecorationLook(look); }, { emitCurrent: false });
     await Promise.all(optionalRuntimes.map(([selector, lifecycle]) => (
       bindOptionalRuntimeOption({
         service: runtimeOptionsService,

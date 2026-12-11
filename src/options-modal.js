@@ -92,6 +92,17 @@ function setControlValue(control, value) {
   if (control.type === "range") renderRangeOutput(control);
 }
 
+// L6-6 of the VTT: the preview of «Aspetto sulla mappa», from the controls as they are (also while a slider moves).
+function renderLookPreview() {
+  const preview = document.querySelector("[data-look-preview]");
+  if (!preview) return;
+  for (const control of document.querySelectorAll("[data-room-look]")) {
+    const [family, field] = control.dataset.roomLook.split(".");
+    if (field === "place") preview.dataset.barPlace = control.value;
+    else preview.style.setProperty(`--look-${family}-${field}`, String(Number(control.value) || 1));
+  }
+}
+
 // Tracker scale sliders: the current value as a percentage next to the label.
 function renderRangeOutput(control) {
   const output = control.closest(".option-range")?.querySelector("output");
@@ -204,9 +215,12 @@ function render() {
     badge.textContent = editScope === "room" ? "Stanza" : "Scena";
   }
   for (const node of document.querySelectorAll("[data-room-only]")) node.hidden = editScope !== "room";
-  // The VTT's own section (SB-D9 of take-initiative-vtt): in its version only.
-  for (const node of document.querySelectorAll("[data-platform-only]")) node.hidden = node.dataset.platformOnly !== platformName;
   for (const node of document.querySelectorAll("[data-room-section]")) node.hidden = editScope !== "room";
+  // The VTT's own sections (SB-D9 of take-initiative-vtt, L6-6): in its version only; a room's section there only in
+  // the room's scope.
+  for (const node of document.querySelectorAll("[data-platform-only]")) {
+    node.hidden = node.dataset.platformOnly !== platformName || (node.matches("[data-room-section]") && editScope !== "room");
+  }
   for (const node of document.querySelectorAll(".scene-mode, .scene-choice")) node.hidden = editScope !== "scene";
   for (const node of document.querySelectorAll(".room-value")) node.hidden = editScope === "scene";
 
@@ -223,6 +237,11 @@ function render() {
   for (const control of document.querySelectorAll("[data-room]")) {
     setControlValue(control, draft.room[control.dataset.room]);
   }
+  // L6-6 of the VTT: the decorations' look (map.look), and its preview.
+  for (const control of document.querySelectorAll("[data-room-look]")) {
+    setControlValue(control, readPath(draft.room.look, control.dataset.roomLook));
+  }
+  renderLookPreview();
   // Online profile (lot O5): the tracker's shared place and size are the table screen's; each player chooses theirs.
   const onlineProfile = draft.room.profile === "online";
   for (const card of document.querySelectorAll("[data-table-profile-only]")) {
@@ -532,6 +551,7 @@ function bindControls() {
   });
   root.addEventListener("input", (event) => {
     if (event.target.matches?.('input[type="range"]')) renderRangeOutput(event.target);
+    if (event.target.matches?.("[data-room-look]")) renderLookPreview();
   });
   root.addEventListener("change", (event) => {
     const control = event.target;
@@ -539,6 +559,10 @@ function bindControls() {
       draft.local[control.dataset.local] = typedValue(control);
     } else if (control.matches("[data-room]")) {
       draft.room[control.dataset.room] = typedValue(control);
+    } else if (control.matches("[data-room-look]")) {
+      const field = control.dataset.roomLook.split(".")[1];
+      writePath(draft.room.look, control.dataset.roomLook, field === "place" ? control.value : Number(control.value));
+      renderLookPreview();
     } else if (control.matches("[data-scene-mode]")) {
       const family = control.dataset.sceneMode;
       draft.scene[family].mode = control.value;

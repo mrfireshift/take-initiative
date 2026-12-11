@@ -6,10 +6,13 @@
 // hides it with a hidden token and fades it for the GM. On Owlbear, or with an older host, nothing mounts here.
 import OBR, { buildLabel } from "@owlbear-rodeo/sdk";
 import { hasCapability, offerDecorations } from "#platform";
+import { decorationLook, onDecorationLookChange, withDecorationLook } from "./decorationLook.js";
 import { ID } from "./constants.js";
 import { _parseIndexedName } from "./initiativeOrderCore.js";
 import { isEpicActionId, isLairId, splitParagonId } from "./initiativeSelectionProjectionCore.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
+import { hpBarDecorationAt, onHPBarDecorationsShown } from "./hpBarDecorations.js";
+import { readElevation } from "./distance3d.js";
 
 export const ACTIVE_TURN_DECORATION_SOURCE = "turn";
 const STATE_KEY = `${ID}/state`;
@@ -47,15 +50,17 @@ function baseName(name) {
   return String(name || "Unnamed").trim().replace(/^(\(\d+\)\s*)+/, "").trim();
 }
 
-// The label for a token (its bounds and the grid's dpi place it above), or null.
-export function activeTurnDecoration(anchor, bounds, dpi) {
+// The label for a token (its bounds and the grid's dpi place it above), or null. above: the top of what is drawn above
+// the token (L6-6 of the VTT: the HP bar placed above it, and the elevation's label on it): the label goes over it.
+export function activeTurnDecoration(anchor, bounds, dpi, above = null) {
   if (!anchor?.id) return null;
   const text = `Turno di ${baseName(anchor.name)}`;
   const width = Math.min(LABEL_MAX_WIDTH, Math.max(72, Math.ceil(text.length * LABEL_FONT * 0.58 + 24)));
   const minX = Number(bounds?.min?.x), maxX = Number(bounds?.max?.x), minY = Number(bounds?.min?.y);
   const ax = Number(anchor.position?.x) || 0, ay = Number(anchor.position?.y) || 0;
   const x = Number.isFinite(minX) && Number.isFinite(maxX) ? (minX + maxX) / 2 : ax;
-  const top = Number.isFinite(minY) ? minY : ay - Math.max(1, Number(dpi) || 1) / 2;
+  const tokenTop = Number.isFinite(minY) ? minY : ay - Math.max(1, Number(dpi) || 1) / 2;
+  const top = Number.isFinite(above) ? Math.min(tokenTop, above) : tokenTop;
   const label = buildLabel()
     .plainText(text)
     .width(width)
@@ -110,13 +115,24 @@ async function offerNow() {
         OBR.scene.items.getItemBounds([anchorId]).catch(() => null),
         OBR.scene.grid.getDpi().catch(() => 150),
       ]);
-      decoration = activeTurnDecoration(anchor, bounds, dpi);
+      decoration = activeTurnDecoration(anchor, bounds, dpi, aboveTheToken(anchor, dpi));
     }
     if (!mounted || own !== revision) return;
-    offerDecorations(ACTIVE_TURN_DECORATION_SOURCE, decoration ? [decoration] : null);
+    // L6-6: the look set in the Options (the label's tip stays on the token: it grows upwards).
+    offerDecorations(ACTIVE_TURN_DECORATION_SOURCE, decoration ? [withDecorationLook(decoration, decorationLook("activeTurnLabel"))] : null);
   } catch (error) {
     console.warn("[turn-decoration]", error);
   }
+}
+
+// L6-6: the top of the HP bar placed above the token, or of the elevation's label on it (centred 24 above the bar, 21
+// high times its size), with a gap of 3; null with the bar under the token.
+function aboveTheToken(anchor, dpi) {
+  if (decorationLook("hpBars").place !== "above") return null;
+  const bar = hpBarDecorationAt(anchor, dpi);
+  if (!bar) return null;
+  const elevation = readElevation(anchor) !== 0 ? 24 + 10.5 * decorationLook("elevationLabels").size : 0;
+  return bar.y - elevation - 3;
 }
 
 function schedule() {
@@ -131,6 +147,8 @@ export async function mountActiveTurnDecorations() {
   unsubscribers = [
     OBR.scene.onMetadataChange(schedule),
     subscribeSceneItemChanges(schedule, { domains: ["tracker", "token-scale", "movement"] }),
+    onDecorationLookChange(schedule),
+    onHPBarDecorationsShown(schedule),
     OBR.scene.grid.onChange(schedule),
   ];
   window.addEventListener("pagehide", unmountActiveTurnDecorations, { once: true });

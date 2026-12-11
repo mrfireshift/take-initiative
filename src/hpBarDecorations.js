@@ -10,6 +10,7 @@
 import OBR, { buildShape, buildText } from "@owlbear-rodeo/sdk";
 import { hasCapability, offerDecorations } from "#platform";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
+import { decorationLook, onDecorationLookChange, withDecorationLook } from "./decorationLook.js";
 import { ID } from "./constants.js";
 import {
   BAR_BG_COLOR, BAR_BG_OPACITY, BAR_BORDER_COLOR, BAR_FILL_OPACITY, BAR_INSET, HP_TEXT_FONT_SIZE,
@@ -52,13 +53,16 @@ function decoration(item) {
 }
 
 // The bar's decorations for a token: bg, fg, temp (while there are temporary hit points shown) and the number. bounds:
-// the token's bounds as if not rotated (imageTokenBounds); policy: the players' HP policy ({ map: { pc, ally, … } }).
-export function hpBarDecorationsOf(token, bounds, policy) {
+// the token's bounds as if not rotated (imageTokenBounds); policy: the players' HP policy ({ map: { pc, ally, … } });
+// look: the bars' look (L6-6: size of the height and of the number, opacity, under or above the token).
+export function hpBarDecorationsOf(token, bounds, policy, look = { size: 1, opacity: 1, place: "below" }) {
   if (!token?.id || !bounds || !hasCanonicalHp(token)) return [];
   const meta = token.metadata[META_KEY];
   const hp = Number(meta.hp) || 0, hpMax = Number(meta.hpMax) || 0;
   const tempHp = Math.max(0, Math.floor(Number(meta.tempHp) || 0));
-  const { barW, barH, leftX, topY, tokenZ } = barLayoutFromBounds(bounds, token.zIndex);
+  const size = Number(look?.size) || 1, opacity = Number(look?.opacity) || 1;
+  const { barW, barH, leftX, topY, tokenZ } = barLayoutFromBounds(bounds, token.zIndex, { size, place: look?.place });
+  const fontSize = Math.round(HP_TEXT_FONT_SIZE * size);
   const at = { x: Number(token.position?.x) || 0, y: Number(token.position?.y) || 0 };
   const offset = (x, y) => ({ x: x - at.x, y: y - at.y });
   const attitude = String(meta.attitude || "").toLowerCase().trim() || null;
@@ -73,7 +77,7 @@ export function hpBarDecorationsOf(token, bounds, policy) {
   const fillW = Math.floor(inner * segments.hpRatio);
   const tempW = Math.floor(inner * segments.tempRatio);
   const innerH = Math.max(1, barH - BAR_INSET * 2);
-  const shape = (kind, width, height, x, y, z, fill, opacity, stroke, strokeWidth) => ({
+  const shape = (kind, width, height, x, y, z, fill, fillOpacity, stroke, strokeWidth) => withDecorationLook({
     ...decoration(buildShape()
       .shapeType("RECTANGLE")
       .width(width).height(height)
@@ -81,12 +85,12 @@ export function hpBarDecorationsOf(token, bounds, policy) {
       .disableAttachmentBehavior(["ROTATION", "VISIBLE", "COPY", "SCALE"])
       .visible(barVisible)
       .zIndex(z)
-      .fillColor(fill).fillOpacity(opacity)
+      .fillColor(fill).fillOpacity(fillOpacity)
       .strokeColor(stroke).strokeWidth(strokeWidth)
       .name(`HPBAR_${kind.toUpperCase()}`)
       .build()),
     id: `${token.id}|${kind}`, attachedTo: token.id, type: "SHAPE", offset: offset(x, y),
-  });
+  }, { opacity });
   const list = [
     shape("bg", barW, barH, leftX, topY, tokenZ + 2, BAR_BG_COLOR, BAR_BG_OPACITY, BAR_BORDER_COLOR, 1),
     shape("fg", fillW, innerH, leftX + BAR_INSET, topY + BAR_INSET, tokenZ + 3, hpColorByPct(pct), BAR_FILL_OPACITY, "transparent", 0),
@@ -94,13 +98,13 @@ export function hpBarDecorationsOf(token, bounds, policy) {
   if (tempW > 0) list.push(shape("temp", tempW, innerH, leftX + BAR_INSET + fillW, topY + BAR_INSET, tokenZ + 4, TEMP_HP_COLOR, BAR_FILL_OPACITY, "transparent", 0));
   const state = quickHPStateOf({ hp, hpMax, tempHp });
   const text = `${state.hp}/${state.hpMax}${state.tempHp > 0 ? ` +${state.tempHp}` : ""}`;
-  const position = hpTextPosition(leftX, topY, barW, barH, text);
-  list.push({
+  const position = hpTextPosition(leftX, topY, barW, barH, text, fontSize);
+  list.push(withDecorationLook({
     ...decoration(buildText()
       .plainText(text)
       .textType("PLAIN")
       .fontFamily('"Helvetica Neue", Helvetica, Arial, sans-serif')
-      .fontSize(HP_TEXT_FONT_SIZE)
+      .fontSize(fontSize)
       .fontWeight(700)
       .lineHeight(1)
       .textAlign("CENTER")
@@ -115,16 +119,16 @@ export function hpBarDecorationsOf(token, bounds, policy) {
       .name("HP Text")
       .build()),
     id: `${token.id}|text`, attachedTo: token.id, type: "TEXT", offset: offset(position.x, position.y),
-  });
+  }, { opacity }));
   return list;
 }
 
 // Every token's bar, from the items as they are: no call to the host per token.
-export function hpBarDecorationsOfItems(items = [], sceneDpi, policy) {
+export function hpBarDecorationsOfItems(items = [], sceneDpi, policy, look = decorationLook("hpBars")) {
   const list = [];
   for (const token of items) {
     if (!hasCanonicalHp(token)) continue;
-    list.push(...hpBarDecorationsOf(token, imageTokenBounds(token, sceneDpi), policy));
+    list.push(...hpBarDecorationsOf(token, imageTokenBounds(token, sceneDpi), policy, look));
   }
   return list;
 }
@@ -159,7 +163,8 @@ export function hpBarDecorationAt(token, sceneDpi) {
   if (!mounted || !hasCanonicalHp(token)) return null;
   const bounds = imageTokenBounds(token, sceneDpi);
   if (!bounds) return null;
-  const { leftX, topY } = barLayoutFromBounds(bounds, token.zIndex);
+  const { size, place } = decorationLook("hpBars");
+  const { leftX, topY } = barLayoutFromBounds(bounds, token.zIndex, { size, place });
   return { x: leftX, y: topY };
 }
 
@@ -209,6 +214,7 @@ export async function mountHPBarDecorations() {
   unsubscribers = [
     subscribeSceneItemChanges(schedule, { domains: ["hp", "token-scale"], immediate: true }),
     OBR.scene.grid.onChange(schedule),
+    onDecorationLookChange(schedule),
   ];
   window.addEventListener("pagehide", unmountHPBarDecorations, { once: true });
   schedule();

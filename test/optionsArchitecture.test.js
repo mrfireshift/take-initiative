@@ -72,6 +72,13 @@ test("OPTIONS-001: i default versionati riproducono il comportamento legacy", ()
   });
   assert.deepEqual(room.map, {
     hpBars: true, effectLabels: true, activeTurnLabel: true, elevationLabels: true,
+    // L6-6 of the VTT: the decorations' look, as today.
+    look: {
+      hpBars: { size: 1, opacity: 1, place: "below" },
+      effectLabels: { size: 1, opacity: 1 },
+      activeTurnLabel: { size: 1, opacity: 1 },
+      elevationLabels: { size: 1, opacity: 1 },
+    },
   });
   assert.equal(room.tools.clocks, true);
   assert.equal(room.automation.knownFactionAssignment, true);

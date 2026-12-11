@@ -13,7 +13,7 @@ function builder() {
   }) });
   return proxy;
 }
-mock.module("@owlbear-rodeo/sdk", { exports: { default: {}, buildLabel: builder } });
+mock.module("@owlbear-rodeo/sdk", { exports: { default: {}, buildLabel: builder, buildShape: builder, buildText: builder } });
 mock.module("../src/sceneItemEvents.js", { exports: { subscribeSceneItemChanges: () => () => {} } });
 const { activeTurnAnchorId, activeTurnDecoration, activeTurnEntryId, mountActiveTurnDecorations } = await import("../src/activeTurnDecorations.js");
 
@@ -47,4 +47,11 @@ test("L6-2: «Turno di …» above the token's bounds, by its offset; the name's
 
 test("L6-2: nothing mounts without the host's capability (Owlbear, or no host)", async () => {
   assert.equal(await mountActiveTurnDecorations(), false);
+});
+
+test("L6-6: with the HP bar above the token, the turn's label goes over it", () => {
+  const anchor = { id: "a", name: "Mira", position: { x: 500, y: 300 } };
+  const bounds = { min: { x: 450, y: 250 }, max: { x: 560, y: 350 } };
+  assert.equal(activeTurnDecoration(anchor, bounds, 100, 220).offset.y, activeTurnDecoration(anchor, bounds, 100).offset.y - 30);
+  assert.deepEqual(activeTurnDecoration(anchor, bounds, 100, 280).offset, activeTurnDecoration(anchor, bounds, 100).offset, "never lower than the token");
 });

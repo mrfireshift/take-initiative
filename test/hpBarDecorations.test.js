@@ -3,7 +3,7 @@ import test, { mock } from "node:test";
 
 // L6-4a of the VTT's docs/PIANO_FASE_5.md: the HP bar and its number as decorations, the same as the items.
 const recorder = (type) => () => {
-  const item = { id: "nuovo-id", type, metadata: {}, createdUserId: "", position: { x: 0, y: 0 } };
+  const item = { id: "nuovo-id", type, metadata: {}, createdUserId: "", position: { x: 0, y: 0 }, style: {}, text: {} };
   const proxy = new Proxy({}, { get: (_target, key) => (key === "build" ? () => item : (value) => { item[key] = value; return proxy; }) });
   return proxy;
 };
@@ -78,4 +78,18 @@ test("L6-4c: the fluidity check reads the decorations as the bar items they repl
     return { ...entry, text: { plainText: entry.plainText }, metadata: kind === "text" ? { "com.thebigpicture.initiative/hptext": { targetId: "drago" } } : { "com.thebigpicture.initiative/hpbar": { kind, targetId: "drago" } } };
   });
   assert.deepEqual(evaluateHpWidgets(as, "drago", 15, 20).problems, []);
+});
+
+test("L6-6: the bar's look: its height and number times size, its opacities, above the token", () => {
+  const bounds = imageTokenBounds(token({}), 150);
+  const plain = byId(hpBarDecorationsOf(token({ hp: 15, hpMax: 20, attitude: "pc" }), bounds, policy));
+  const big = byId(hpBarDecorationsOf(token({ hp: 15, hpMax: 20, attitude: "pc" }), bounds, policy, { size: 1.5, opacity: 0.5, place: "above" }));
+  assert.equal(big.bg.width, plain.bg.width, "as wide as the token, as before");
+  assert.equal(big.bg.height, Math.round(plain.bg.height * 1.5));
+  assert.equal(big.text.fontSize, 18);
+  assert.ok(big.bg.offset.y + big.bg.height < 0, "above the token's centre");
+  // The recorder keeps the builders' values on top: the look's opacity lands in style (1 × 0.5).
+  assert.equal(big.bg.style.fillOpacity, 0.5);
+  assert.equal(big.text.text.style.fillOpacity, 0.5);
+  assert.equal(plain.bg.style.fillOpacity, undefined, "as today, untouched");
 });

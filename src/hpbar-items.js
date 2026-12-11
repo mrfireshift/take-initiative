@@ -148,11 +148,12 @@ function hpTextValue(hp, hpMax, tokenId = "") {
   return `${state.hp}/${state.hpMax}${state.tempHp > 0 ? ` +${state.tempHp}` : ""}`;
 }
 
-export function hpTextPosition(leftX, topY, barW, barH, value) {
-  const estimatedWidth = String(value || "").length * HP_TEXT_FONT_SIZE * 0.58;
+// fontSize: the number's size (L6-6 of the VTT: the decorations' look may change it; the items keep 12).
+export function hpTextPosition(leftX, topY, barW, barH, value, fontSize = HP_TEXT_FONT_SIZE) {
+  const estimatedWidth = String(value || "").length * fontSize * 0.58;
   return {
     x: Math.round(leftX + Math.max(BAR_INSET, (barW - estimatedWidth) / 2)),
-    y: Math.round(topY + Math.max(0, (barH - HP_TEXT_FONT_SIZE) / 2)),
+    y: Math.round(topY + Math.max(0, (barH - fontSize) / 2)),
   };
 }
 
@@ -326,8 +327,12 @@ async function computeBarLayout(tokenId, tokenSnapshot = null){
 }
 
 // The bar's place from the token's bounds as if it were not rotated (L6-4a of the VTT: the decorations use it too).
-export function barLayoutFromBounds(b, zIndex = 0) {
-  const { barW, barH } = computeBarSizeByToken(b);
+// size and place: the decorations' look in the VTT (L6-6): the bar's height times size, under or above the token; the
+// items keep 1 and "below".
+export function barLayoutFromBounds(b, zIndex = 0, { size = 1, place = "below" } = {}) {
+  const base = computeBarSizeByToken(b);
+  const barW = base.barW;
+  const barH = Math.round(base.barH * size);
 
   // sotto al token: 2% di distacco e 6% di sovrapposizione al bordo
   const gap     = Math.max(1, Math.round(b.height * GAP_FRAC));
@@ -335,7 +340,9 @@ export function barLayoutFromBounds(b, zIndex = 0) {
 
   const cx   = (b.min.x + b.max.x) / 2;
   const leftX = Math.round(cx - barW / 2);
-  const topY  = Math.round(b.max.y - overlap + gap);
+  const topY  = place === "above"
+    ? Math.round(b.min.y + overlap - gap - barH)
+    : Math.round(b.max.y - overlap + gap);
 
   const tokenZ    = zIndex ?? 0;
 

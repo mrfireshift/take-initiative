@@ -149,6 +149,14 @@ export const DEFAULT_ROOM_OPTIONS = deepFreeze({
     effectLabels: true,
     activeTurnLabel: true,
     elevationLabels: true,
+    // L6-6 of the VTT's docs/PIANO_FASE_5.md (F5-D29 (b)): how the decorations look, set in the VTT version only (on
+    // Owlbear nobody reads it). size: from 0.5 to 2; opacity: from 0.2 to 1; the HP bar under or above the token.
+    look: {
+      hpBars: { size: 1, opacity: 1, place: "below" },
+      effectLabels: { size: 1, opacity: 1 },
+      activeTurnLabel: { size: 1, opacity: 1 },
+      elevationLabels: { size: 1, opacity: 1 },
+    },
   },
   tools: {
     clocks: true,

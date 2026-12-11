@@ -79,6 +79,29 @@ function enumOr(value, allowed, fallback) {
   return allowed.includes(value) ? value : fallback;
 }
 
+// L6-6 of the VTT: a number kept between min and max, in steps of 0.05.
+function stepOr(value, min, max, fallback) {
+  const number = Number(value);
+  if (value === null || value === "" || !Number.isFinite(number)) return fallback;
+  return Math.round(Math.min(max, Math.max(min, number)) * 20) / 20;
+}
+
+export const DECORATION_LOOK_FAMILIES = Object.freeze(["hpBars", "effectLabels", "activeTurnLabel", "elevationLabels"]);
+
+// L6-6 of the VTT (F5-D29 (b)): the decorations' look, each family with its size and opacity, the bar with its place.
+export function normalizeDecorationLook(value, defaults = createDefaultRoomOptions().map.look) {
+  const source = objectOrEmpty(value);
+  return Object.fromEntries(DECORATION_LOOK_FAMILIES.map((family) => {
+    const entry = objectOrEmpty(source[family]);
+    const fallback = defaults[family];
+    return [family, {
+      size: stepOr(entry.size, 0.5, 2, fallback.size),
+      opacity: stepOr(entry.opacity, 0.2, 1, fallback.opacity),
+      ...(family === "hpBars" ? { place: enumOr(entry.place, ["below", "above"], fallback.place) } : {}),
+    }];
+  }));
+}
+
 function layeredBoolean(source, legacy, key, fallback) {
   if (typeof source[key] === "boolean") return source[key];
   if (typeof legacy[key] === "boolean") return legacy[key];
@@ -312,6 +335,7 @@ export function normalizeRoomOptions(value) {
       effectLabels: booleanOr(map.effectLabels, defaults.map.effectLabels),
       activeTurnLabel: booleanOr(map.activeTurnLabel, defaults.map.activeTurnLabel),
       elevationLabels: booleanOr(map.elevationLabels, defaults.map.elevationLabels),
+      look: normalizeDecorationLook(map.look, defaults.map.look),
     },
     tools: {
       ...tools,

@@ -10,6 +10,7 @@ import { ID } from "./constants.js";
 import { buildElevationLabelItem, elevationLabelTokens, labelSpec } from "./elevationLabel.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { hpBarDecorationAt, onHPBarDecorationsShown } from "./hpBarDecorations.js";
+import { decorationLook, onDecorationLookChange, withDecorationLook } from "./decorationLook.js";
 
 export const ELEVATION_DECORATION_SOURCE = "elevation";
 const HP_BAR_META = `${ID}/hpbar`;
@@ -18,7 +19,8 @@ const ITEM_ONLY = ["id", "position", "createdUserId", "lastModified", "lastModif
 
 // The decorations of these items: one label for each token raised or lowered, above its HP bar when it has one.
 // hpBarAt: where a token's bar is when the bars are decorations too (L6-4c: hpBarDecorationAt); without, the bar items.
-export function elevationDecorationsOf(items = [], unit = "", hpBarAt = null) {
+// look: the labels' look (L6-6: size and opacity).
+export function elevationDecorationsOf(items = [], unit = "", hpBarAt = null, look = { size: 1, opacity: 1 }) {
   const hpBarsByOwner = hpBarAt ? new Map() : new Map(items
     .filter((item) => item?.metadata?.[HP_BAR_META]?.kind === "bg")
     .map((item) => [item.metadata[HP_BAR_META].targetId, item]));
@@ -31,13 +33,13 @@ export function elevationDecorationsOf(items = [], unit = "", hpBarAt = null) {
     const spec = { ...labelSpec(token, elevation, unit, hpBar), visible: true };
     const label = buildElevationLabelItem(token, spec);
     for (const field of ITEM_ONLY) delete label[field];
-    decorations.push({
+    decorations.push(withDecorationLook({
       ...label,
       id: token.id,
       attachedTo: token.id,
       type: "LABEL",
       offset: { x: spec.x - (Number(token.position?.x) || 0), y: spec.y - (Number(token.position?.y) || 0) },
-    });
+    }, look));
   }
   return decorations;
 }
@@ -58,7 +60,7 @@ async function offerNow() {
     if (!mounted || own !== revision) return;
     // The bars are decorations in every window that draws decorations: the label sits above the bar drawn here.
     const hpBarAt = (token) => hpBarDecorationAt(token, dpi);
-    offerDecorations(ELEVATION_DECORATION_SOURCE, elevationDecorationsOf(items, String(scale?.parsed?.unit || "").trim(), hpBarAt));
+    offerDecorations(ELEVATION_DECORATION_SOURCE, elevationDecorationsOf(items, String(scale?.parsed?.unit || "").trim(), hpBarAt, decorationLook("elevationLabels")));
   } catch (error) {
     console.warn("[elevation-decorations]", error);
   }
@@ -77,6 +79,7 @@ export async function mountElevationDecorations() {
     subscribeSceneItemChanges(schedule, { domains: ["elevation", "hp", "token-scale"], immediate: true }),
     OBR.scene.grid.onChange(schedule),
     onHPBarDecorationsShown(schedule),
+    onDecorationLookChange(schedule),
   ];
   window.addEventListener("pagehide", unmountElevationDecorations, { once: true });
   schedule();

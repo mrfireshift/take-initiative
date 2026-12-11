@@ -122,3 +122,19 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
 .player-assignment-others > summary { cursor: pointer; padding: 2px 4px; color: var(--obrt-muted); font-size: var(--obrt-type-secondary); }
 .player-assignment-orphans { color: var(--obrt-muted); font-weight: var(--obrt-weight-regular); }
 .player-assignment-empty { margin: 0; color: var(--obrt-muted); font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-regular); }
+
+/* L6-6 of the VTT's docs/PIANO_FASE_5.md: «Aspetto sulla mappa», in the VTT version only. The preview draws a token with
+   the four decorations as the sliders set them (--look-<family>-size, --look-<family>-opacity). */
+.look-layout { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 9px; align-items: start; margin-top: 7px; }
+.look-preview { --look-token-top: 90px; position: relative; height: 200px; border: 1px solid var(--obrt-line); border-radius: 9px; background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .58); overflow: hidden; }
+.look-token { position: absolute; left: 45px; top: var(--look-token-top); width: 60px; height: 60px; box-sizing: border-box; border-radius: 50%; border: 3px solid var(--obrt-text); background: rgba(var(--obrt-accent-light-rgb), .35); }
+.look-turn, .look-elevation, .look-pill { position: absolute; padding: 2px 6px; border-radius: 999px; color: var(--obrt-text); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-bold); line-height: 12px; white-space: nowrap; }
+.look-turn { left: 75px; top: calc(var(--look-token-top) - 2px); transform: translate(-50%, -100%) scale(var(--look-activeTurnLabel-size, 1)); transform-origin: 50% 100%; opacity: var(--look-activeTurnLabel-opacity, 1); background: rgba(var(--obrt-accent-rgb, 59, 130, 246), .9); }
+.look-pill { left: 98px; top: calc(var(--look-token-top) - 6px); transform: scale(var(--look-effectLabels-size, 1)); transform-origin: 0 50%; opacity: var(--look-effectLabels-opacity, 1); background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .9); border: 1px solid var(--obrt-line); }
+.look-bar { position: absolute; left: 48px; width: 54px; top: calc(var(--look-token-top) + 49px); height: calc(10px * var(--look-hpBars-size, 1)); box-sizing: border-box; border: 1px solid var(--obrt-line); border-radius: 2px; background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .82); opacity: var(--look-hpBars-opacity, 1); }
+.look-elevation { left: 42px; top: calc(var(--look-token-top) + 47px); transform: translateY(-100%) scale(var(--look-elevationLabels-size, 1)); transform-origin: 0 100%; opacity: var(--look-elevationLabels-opacity, 1); background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .9); }
+.look-preview[data-bar-place="above"] .look-bar { top: calc(var(--look-token-top) + 11px - 10px * var(--look-hpBars-size, 1)); }
+.look-preview[data-bar-place="above"] .look-elevation { top: calc(var(--look-token-top) + 9px - 10px * var(--look-hpBars-size, 1)); }
+.look-preview[data-bar-place="above"] .look-turn { top: calc(var(--look-token-top) + 6px - 10px * var(--look-hpBars-size, 1) - 16px * var(--look-elevationLabels-size, 1)); }
+.look-fill { position: absolute; inset: 1px 25% 1px 1px; background: var(--obrt-hp-high); }
+.look-number { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--obrt-text); font-size: calc(var(--obrt-type-micro) * var(--look-hpBars-size, 1)); font-weight: var(--obrt-weight-bold); }

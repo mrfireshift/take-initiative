@@ -265,6 +265,47 @@
           </div>
         </section>
 
+        <!-- L6-6 of the VTT's docs/PIANO_FASE_5.md (F5-D29 (b)): how the decorations look on the map, in the VTT version only
+             (options-modal.js); saved in the room's options (map.look). -->
+        <section class="options-section" aria-labelledby="look-title" data-platform-only="vtt" data-room-section hidden>
+          <div class="section-heading">
+            <div><h2 id="look-title">Aspetto sulla mappa</h2></div>
+            <span class="scope-badge shared">Stanza</span>
+          </div>
+          <div class="look-layout">
+            <div class="look-preview" data-look-preview aria-hidden="true">
+              <span class="look-turn">Turno di Mira</span>
+              <span class="look-token"></span>
+              <span class="look-pill">Prono</span>
+              <span class="look-elevation">▲ 3 m</span>
+              <span class="look-bar"><span class="look-fill"></span><span class="look-number">15/20</span></span>
+            </div>
+            <div class="option-grid two">
+            <article class="option-card compact-card">
+              <div class="option-card-heading"><div><h3>Barre PF</h3></div></div>
+              <label class="option-field option-range"><span>Grandezza <output>100%</output></span><input type="range" min="0.5" max="2" step="0.05" data-room-look="hpBars.size" aria-label="Grandezza: Barre PF" /></label>
+              <label class="option-field option-range"><span>Opacità <output>100%</output></span><input type="range" min="0.2" max="1" step="0.05" data-room-look="hpBars.opacity" aria-label="Opacità: Barre PF" /></label>
+              <label class="option-field"><span>Posizione</span><select data-room-look="hpBars.place"><option value="below">Sotto il token</option><option value="above">Sopra il token</option></select></label>
+            </article>
+            <article class="option-card compact-card">
+              <div class="option-card-heading"><div><h3>Nome del turno</h3></div></div>
+              <label class="option-field option-range"><span>Grandezza <output>100%</output></span><input type="range" min="0.5" max="2" step="0.05" data-room-look="activeTurnLabel.size" aria-label="Grandezza: Nome del turno" /></label>
+              <label class="option-field option-range"><span>Opacità <output>100%</output></span><input type="range" min="0.2" max="1" step="0.05" data-room-look="activeTurnLabel.opacity" aria-label="Opacità: Nome del turno" /></label>
+            </article>
+            <article class="option-card compact-card">
+              <div class="option-card-heading"><div><h3>Quota</h3></div></div>
+              <label class="option-field option-range"><span>Grandezza <output>100%</output></span><input type="range" min="0.5" max="2" step="0.05" data-room-look="elevationLabels.size" aria-label="Grandezza: Quota" /></label>
+              <label class="option-field option-range"><span>Opacità <output>100%</output></span><input type="range" min="0.2" max="1" step="0.05" data-room-look="elevationLabels.opacity" aria-label="Opacità: Quota" /></label>
+            </article>
+            <article class="option-card compact-card">
+              <div class="option-card-heading"><div><h3>Effetti</h3></div></div>
+              <label class="option-field option-range"><span>Grandezza <output>100%</output></span><input type="range" min="0.5" max="2" step="0.05" data-room-look="effectLabels.size" aria-label="Grandezza: Effetti" /></label>
+              <label class="option-field option-range"><span>Opacità <output>100%</output></span><input type="range" min="0.2" max="1" step="0.05" data-room-look="effectLabels.opacity" aria-label="Opacità: Effetti" /></label>
+            </article>
+            </div>
+          </div>
+        </section>
+
         <section class="options-section" aria-labelledby="automation-title" data-room-section>
           <div class="section-heading">
             <div><h2 id="automation-title">Automazioni e integrazioni</h2></div>

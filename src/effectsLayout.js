@@ -17,6 +17,7 @@ import { readSceneItemsSnapshot } from "./sceneItemEvents.js";
 import { projectSceneItemEffects } from "./options/optionsProjection.js";
 import { attachmentBehaviorsWith, hasAttachmentBehaviors } from "./tokenFootprintCore.js";
 import { hasCapability, offerDecorations } from "#platform";
+import { decorationLook, onDecorationLookChange, withDecorationLook } from "./decorationLook.js";
 
 const META_KEY = `${ID}/meta`;
 const SPELLS_META_KEY = `${ID}/spells`;
@@ -555,10 +556,14 @@ export function effectsDecorationsByTarget(previous, desired, sceneItems, target
   return next;
 }
 
+// L6-6: the pills with the look set in the Options; the group grows away from the token (scaleOffset).
 function offerEffectsDecorations() {
-  const list = [...decorationsByTarget.values()].flat();
+  const look = decorationLook("effectLabels");
+  const list = [...decorationsByTarget.values()].flat().map((entry) => withDecorationLook(entry, look, { scaleOffset: true }));
   offerDecorations(EFFECTS_DECORATION_SOURCE, list.length ? list : null);
 }
+
+onDecorationLookChange(() => { if (decorationsByTarget.size) offerEffectsDecorations(); });
 
 export async function cleanupLocalEffectsLayout() {
   if (decorationsByTarget.size) {

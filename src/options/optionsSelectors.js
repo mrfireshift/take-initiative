@@ -142,6 +142,11 @@ export function selectElevationLabelsEnabled(options) {
   return resolved(options).shared.map.elevationLabels;
 }
 
+// L6-6 of the VTT (F5-D29 (b)): how the decorations look.
+export function selectMapDecorationLook(options) {
+  return clone(resolved(options).shared.map.look);
+}
+
 export function selectClocksToolEnabled(options) {
   return resolved(options).shared.tools.clocks;
 }
@@ -272,6 +277,7 @@ export function selectOptionsPanelModel(options) {
       movementReminder: room.turn.movementReminder,
       activeTurnLabel: room.map.activeTurnLabel,
       summaryParts: room.uiSync.showEffectSummaryParts,
+      look: room.map.look,
     },
     scene: {
       hp: panelSceneEntry(value, "playerView.hp", room.playerView.hp),
