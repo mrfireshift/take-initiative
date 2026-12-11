@@ -5,7 +5,9 @@
 // Lot A6: the room's archive exported to a file and imported from one, how much the archive holds, the last conflict.
 import {
   ACTOR_ARCHIVE_FLAG_KEY,
+  actorArchiveAlwaysOn,
   actorArchiveEnabled,
+  actorArchiveExternalServerAllowed,
   createActorArchiveStore,
   notifyActorArchiveDirty,
   openActorArchiveChannel,
@@ -43,7 +45,9 @@ function clockTime(at) {
 
 // What the status line says of the last synchronization; pure, for the tests. roomId: the room open (lot A6), whose
 // status alone the line tells.
-export function actorArchiveStatusText({ enabled, server, status, roomId = "" } = {}) {
+// alwaysOn (DG-0 of the VTT): the archive the VTT keeps on, on its own server.
+export function actorArchiveStatusText({ enabled, server, status, roomId = "", alwaysOn = false } = {}) {
+  if (alwaysOn) return "Sempre acceso, sul server del VTT.";
   if (!enabled) return "Spento: il plugin lavora come prima, con le schede in questo browser e nella stanza.";
   if (!server) return "Acceso senza server: schede, PF e stato di gioco restano solo in questo browser. Esporta un file per averne una copia.";
   if (!status) return "Server impostato: la prima sincronizzazione parte tra poco.";
@@ -370,12 +374,19 @@ export function mountActorArchivePanel(root, {
     }
   }
 
+  // DG-0 of the VTT (docs/STUDIO_DATI_DI_GIOCO.md): an archive the platform keeps on has no switch to turn, and the
+  // server's fields leave where no outside server is used. What the browser stored stays, for Owlbear.
+  for (const node of root.querySelectorAll?.("[data-actor-archive-server-field]") ?? []) {
+    node.hidden = !actorArchiveExternalServerAllowed();
+  }
   const render = () => {
     const server = readActorArchiveServer();
+    const alwaysOn = actorArchiveAlwaysOn();
     enabledInput.checked = actorArchiveEnabled();
+    enabledInput.disabled = alwaysOn;
     if (host.document?.activeElement !== urlInput) urlInput.value = server?.url || urlInput.value || "";
     keyInput.placeholder = server ? "Salvata: lascia vuoto per tenerla" : `Almeno ${ACTOR_ARCHIVE_MIN_KEY_LENGTH} caratteri`;
-    say(actorArchiveStatusText({ enabled: enabledInput.checked, server, status: readActorArchiveStatus(), roomId: roomId() }));
+    say(actorArchiveStatusText({ enabled: enabledInput.checked, server, status: readActorArchiveStatus(), roomId: roomId(), alwaysOn }));
     void renderFileLine();
     if (!mergeBusy && !mergeConfirming) void renderDuplicates();
   };

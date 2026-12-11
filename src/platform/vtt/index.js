@@ -313,6 +313,34 @@ export function recordDatabase() {
   return memoryRecordDatabase() ?? globalThis.indexedDB;
 }
 
+// DG-0 of the VTT's docs/STUDIO_DATI_DI_GIOCO.md (DG-D6 (a)): in the GM's window with the server's memory (the window
+// where the actor archive lives on the server, L1b-2) the archive is always on, with no switch, and no outside server:
+// neither the PHP archive server nor the library («~libreria») is used, the VTT's server is already where the records
+// live. { alwaysOn, externalServer }. Elsewhere (the table, a player, a host before 1.22) null: the browser's switch
+// decides, as on Owlbear.
+export function actorArchivePolicy() {
+  const memory = hasCapability("serverStorage") ? findHost()?.memory : null;
+  return memory && typeof memory.open === "function" ? Object.freeze({ alwaysOn: true, externalServer: false }) : null;
+}
+
+// DG-0 of the VTT: once per campaign and per browser address, the monsters' cards of the browser's old copy of the card
+// registry (shared by every room, never on the server) go into the campaign's actor archive, which the always-on archive
+// reads in its place. `adopt()` does it and gives how many; the mark is written only when it worked, so a failure is
+// tried again at the next start. 0 outside the server's memory window.
+const MONSTER_CARDS_MOVED_KEY ="take-initiative-vtt/monster-cards-moved";
+
+export async function bringLocalMonsterCards({ roomId, adopt } = {}) {
+  const room = String(roomId || "");
+  if (!room || typeof adopt !== "function" || !actorArchivePolicy()?.alwaysOn) return 0;
+  const mark = `${MONSTER_CARDS_MOVED_KEY}/${room}`;
+  let storage = null;
+  try { storage = globalThis.localStorage ?? null; } catch { storage = null; }
+  if (!storage || storage.getItem(mark)) return 0;
+  const brought = Number(await adopt()) || 0;
+  storage.setItem(mark, new Date().toISOString());
+  return brought;
+}
+
 // ET-3 of the VTT (docs/STUDIO_5ETOOLS_LOCALE.md, contract 1.23, ET-D7 (a)): the copy of 5eTools on the VTT's server,
 // { data, images, version, updatedAt }, its bases full addresses of the server with its key. In the GM's window of a
 // host with the copy; null elsewhere (the table, a player, a host before 1.23, a server without copy, Node).

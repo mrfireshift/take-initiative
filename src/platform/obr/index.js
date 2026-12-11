@@ -129,6 +129,18 @@ export async function portraitAddress(url) {
   return url;
 }
 
+// DG-0 of the VTT (docs/STUDIO_DATI_DI_GIOCO.md, DG-D6 (a)): how the actor archive is used. On Owlbear null: the
+// browser's switch decides, and the archive server and the library are the GM's own, as before.
+export function actorArchivePolicy() {
+  return null;
+}
+
+// DG-0 of the VTT: the monsters' cards of the browser's old copy brought into the archive. Owlbear keeps that copy as it
+// is: nothing to bring.
+export async function bringLocalMonsterCards() {
+  return 0;
+}
+
 // L2-3 of the VTT: the largest message between the pages of one window (LOCAL). Owlbear's broadcast refuses one over
 // 16 kB: the plugin sends larger ones in chunks.
 export function localMessageLimit() {

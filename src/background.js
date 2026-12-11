@@ -62,12 +62,12 @@ import { mountHistoryOwner } from "./historyOwner.js";
 import { undoHistoryThrough } from "./history.js";
 import { mountVttUndoOffer } from "./historyVttUndo.js";
 import { mountVttCopyRule } from "./vttCopyRule.js";
-import { mountImageRelink } from "#platform";
+import { bringLocalMonsterCards, mountImageRelink } from "#platform";
 import { mountFloorTransfer } from "./floorTransfer.js";
 import { mountElevationArrows } from "./elevationArrows.js";
 import { mountStatblockInspect } from "./statblockInspect.js";
 import { readLegacyHPMemoryForItem } from "./hpMemory.js";
-import { loadInitiativeCard, migrateInitiativeCardActorIdentities, readInitiativeCardRegistry, realignStaleInitiativeCards, rememberedActorAttitudesForItems, saveSceneCardsToRegistry } from "./initiativeCards.js";
+import { adoptLocalMonsterCardsIntoArchive, loadInitiativeCard, migrateInitiativeCardActorIdentities, readInitiativeCardRegistry, realignStaleInitiativeCards, rememberedActorAttitudesForItems, saveSceneCardsToRegistry } from "./initiativeCards.js";
 import { actorSceneSavePlan } from "./actorSceneSaveCore.js";
 import {
   actorVitalsRecordFor,
@@ -245,6 +245,15 @@ async function bootstrapActorVitalsRuntime() {
   try {
     const role = await OBR.player.getRole();
     if (role !== "GM") return;
+
+    // DG-0 of the VTT (docs/STUDIO_DATI_DI_GIOCO.md): where the archive is always on, the monsters' cards of the
+    // browser's old copy come into this campaign's archive once. On Owlbear nothing happens.
+    try {
+      const brought = await bringLocalMonsterCards({ roomId: OBR.room.id, adopt: adoptLocalMonsterCardsIntoArchive });
+      if (brought) console.info(`[actor-archive] ${brought} schede di mostri portate dal browser all'archivio`);
+    } catch (error) {
+      console.warn("[actor-archive] schede dei mostri del browser:", error?.message || error);
+    }
 
     const migrationEpoch = currentSceneEpoch();
     const items = await OBR.scene.items.getItems();

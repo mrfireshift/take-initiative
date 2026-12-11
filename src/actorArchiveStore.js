@@ -3,7 +3,7 @@
 // Every write is one read-write transaction that reads the record, changes it and puts it back: IndexedDB runs such
 // transactions on a store one after the other, also across the plugin's pages (they share the database), so two pages
 // writing at once do not cancel each other (P3 of docs/STUDIO_ARCHIVIO_ATTORI.md). A0: nothing uses it yet.
-import { recordDatabase } from "#platform";
+import { actorArchivePolicy, recordDatabase } from "#platform";
 import { ID } from "./constants.js";
 import {
   actorArchiveKey,
@@ -23,8 +23,29 @@ const ROOMS = "rooms";
 
 // Decision E9: off until the archive is proved in a room; "1" in this browser turns it on. Without a usable
 // localStorage (site storage blocked, and IndexedDB with it) it stays off.
+// DG-0 of the VTT (docs/STUDIO_DATI_DI_GIOCO.md, DG-D6 (a)): in the VTT's GM window with the server's memory the
+// platform keeps it always on, with no switch (actorArchivePolicy); on Owlbear the switch decides, as before.
 export const ACTOR_ARCHIVE_FLAG_KEY = `${ID}/actor-archive`;
+export function actorArchiveAlwaysOn() {
+  try {
+    return actorArchivePolicy()?.alwaysOn === true;
+  } catch {
+    return false;
+  }
+}
+
+// DG-0 of the VTT: false where the platform uses no outside server (the VTT's GM window with the server's memory): the
+// PHP archive server and the library are then not called, whatever this browser has stored. True on Owlbear.
+export function actorArchiveExternalServerAllowed() {
+  try {
+    return actorArchivePolicy()?.externalServer !== false;
+  } catch {
+    return true;
+  }
+}
+
 export function actorArchiveEnabled() {
+  if (actorArchiveAlwaysOn()) return true;
   try {
     const storage = globalThis.localStorage;
     return !!storage && typeof storage.getItem === "function" && storage.getItem(ACTOR_ARCHIVE_FLAG_KEY) === "1";

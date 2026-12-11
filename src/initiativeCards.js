@@ -47,7 +47,7 @@ import { DAMAGE_DEFENSES_FIELD, sanitizeDamageDefenses, hasDamageDefenses } from
 import { ABILITY_MODIFIERS_FIELD, sanitizeAbilityModifiers, hasAbilityModifiers } from "./abilityModifiersCore.js";
 import { SPECIES_FIELD, SPECIES_SPELL_ABILITY_FIELD, SUPERNATURAL_GIFT_FIELD, sanitizeSpecies, sanitizeSpeciesSpellAbility, sanitizeSupernaturalGift } from "./speciesTraitCore.js";
 import { SPELLBOOK_FIELD, hasSpellbook, sanitizeSpellbook } from "./spellbookCore.js";
-import { MONSTER_PROFILE_FIELD, sanitizeMonsterProfile } from "./monsterProfileCore.js";
+import { MONSTER_PROFILE_FIELD, isMonsterProfileCard, sanitizeMonsterProfile } from "./monsterProfileCore.js";
 import { FEATS_FIELD, hasFeats, sanitizeFeats } from "./featCatalog.js";
 import { TRANSFORMATION_FORMS_FIELD, sanitizeTransformationForms } from "./transformationFormsCore.js";
 import { OTHER_BONUSES_FIELD, sanitizeOtherBonuses, withDerivedCharacterStats } from "./characterDerivedStatsCore.js";
@@ -267,6 +267,11 @@ function oldLocalCardCopyRetired() {
 
 function readLocalInitiativeCards() {
   if (oldLocalCardCopyRetired()) return {};
+  return readOldLocalInitiativeCardCopy();
+}
+
+// The old copy as the browser holds it, retired or not: for DG-0 of the VTT, which brings its monsters into the archive.
+function readOldLocalInitiativeCardCopy() {
   try {
     if (typeof localStorage === "undefined") return {};
     return normalizeInitiativeCardRegistry(
@@ -507,6 +512,38 @@ async function writeArchiveInitiativeCards(previous, next, archiveRegistry, room
     noticeInitiativeCardArchiveFailure(error);
     return false;
   }
+}
+
+// DG-0 of the VTT (docs/STUDIO_DATI_DI_GIOCO.md, DG-D6 (a)): where the archive is always on, the old copy of the browser
+// is retired (A7) and its monsters' cards, which never go to the Room, would no longer be found by name. They come into
+// this room's archive once (bringLocalMonsterCards of the platform keeps the mark): a card the archive lacks, or holds
+// older, is written; a newer one in the archive stays. Characters' cards stay out: the copy holds every room's, and this
+// room's are in the Room. Gives how many; fails when the archive cannot be read or written, to be tried again.
+export async function adoptLocalMonsterCardsIntoArchive() {
+  const adopt = async () => {
+    if (!initiativeCardArchive()) return 0;
+    const monsters = Object.entries(readOldLocalInitiativeCardCopy())
+      .filter(([, entry]) => isMonsterProfileCard(entry?.profile));
+    if (!monsters.length) return 0;
+    const archiveRegistry = await readArchiveInitiativeCards();
+    if (!initiativeCardArchiveReadOk) throw new Error("initiative-card-archive-unreadable");
+    const next = { ...archiveRegistry };
+    let adopted = 0;
+    for (const [key, entry] of monsters) {
+      const current = archiveRegistry[key];
+      if (current && Number(current.updatedAt || 0) >= Number(entry.updatedAt || 0)) continue;
+      next[key] = entry;
+      adopted += 1;
+    }
+    if (!adopted) return 0;
+    if (!await writeArchiveInitiativeCards(archiveRegistry, next, archiveRegistry, {})) {
+      throw new Error("initiative-card-archive-unwritable");
+    }
+    return adopted;
+  };
+  // In the registry's write queue, so no page's save runs in the middle of it.
+  initiativeCardWriteQueue = initiativeCardWriteQueue.then(adopt, adopt);
+  return initiativeCardWriteQueue;
 }
 
 // Il catalogo è grande: le pagine che non lo usano già lo caricano soltanto

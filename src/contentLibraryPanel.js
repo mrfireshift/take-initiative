@@ -2,6 +2,7 @@
 // line that says how the last round went. The round itself is the GM's background's (contentLibrarySyncRuntime.js):
 // this panel only turns it on or off in this browser and asks it to start.
 import { readActorArchiveServer } from "./actorArchiveConfig.js";
+import { actorArchiveExternalServerAllowed } from "./actorArchiveStore.js";
 import {
   CONTENT_LIBRARY_FLAG_KEY,
   CONTENT_LIBRARY_STATUS_KEY,
@@ -31,6 +32,10 @@ export function mountContentLibraryPanel(root, { host = globalThis } = {}) {
   const enabledInput = root?.querySelector?.("[data-content-library-enabled]");
   const statusNode = root?.querySelector?.("[data-content-library-status]");
   if (!enabledInput || !statusNode) return { dispose() {} };
+  // DG-0 of the VTT (docs/STUDIO_DATI_DI_GIOCO.md): where no outside server is used, the library has nothing to do (its
+  // stat blocks already live in the VTT's server memory), and its card leaves.
+  const card = enabledInput.closest?.("[data-content-library-card]");
+  if (card) card.hidden = !actorArchiveExternalServerAllowed();
 
   function render() {
     const enabled = contentLibraryEnabled(host.localStorage);

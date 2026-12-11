@@ -3,7 +3,7 @@
 // repository). Each of the GM's computers has its own copy. Also the last synchronization's outcome, which the
 // background writes and the Options panel shows.
 import { ID } from "./constants.js";
-import { actorArchiveEnabled } from "./actorArchiveStore.js";
+import { actorArchiveEnabled, actorArchiveExternalServerAllowed } from "./actorArchiveStore.js";
 
 export const ACTOR_ARCHIVE_SERVER_KEY = `${ID}/actor-archive/server`;
 export const ACTOR_ARCHIVE_STATUS_KEY = `${ID}/actor-archive/status`;
@@ -39,7 +39,10 @@ export function normalizeActorArchiveServer(value) {
   return url && key.length >= ACTOR_ARCHIVE_MIN_KEY_LENGTH ? { url, key } : null;
 }
 
+// DG-0 of the VTT (docs/STUDIO_DATI_DI_GIOCO.md, DG-D6 (a)): null where the platform uses no outside server, so the
+// archive's synchronization and the library never start there; what this browser stored stays, for Owlbear.
 export function readActorArchiveServer() {
+  if (!actorArchiveExternalServerAllowed()) return null;
   try {
     return normalizeActorArchiveServer(JSON.parse(storage()?.getItem(ACTOR_ARCHIVE_SERVER_KEY) || "null"));
   } catch {
