@@ -16,6 +16,7 @@ import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import { readSceneItemsSnapshot } from "./sceneItemEvents.js";
 import { projectSceneItemEffects } from "./options/optionsProjection.js";
 import { attachmentBehaviorsWith, hasAttachmentBehaviors } from "./tokenFootprintCore.js";
+import { hasCapability, offerDecorations } from "#platform";
 
 const META_KEY = `${ID}/meta`;
 const SPELLS_META_KEY = `${ID}/spells`;
@@ -522,7 +523,48 @@ async function sdkDeleteGlobalLegacyWidgets(session, itemIds) {
   }
 }
 
+// L6-3 of the VTT's docs/PIANO_FASE_5.md (F5-D27 (a)): in a host that draws decorations (contract 1.34) the pills are
+// no local items. The layout is the same; its widgets go to the host as decorations, kept here by token: a reconcile of
+// some tokens replaces theirs, a full one all of them. The fields of the item that are not the decoration's go.
+export const EFFECTS_DECORATION_SOURCE = "effects";
+const ITEM_ONLY_FIELDS = ["id", "position", "createdUserId", "lastModified", "lastModifiedUserId", "metadata"];
+let decorationsByTarget = new Map();
+
+export function effectsWidgetDecoration(spec, token) {
+  const widget = buildWidget(spec);
+  for (const field of ITEM_ONLY_FIELDS) delete widget[field];
+  return {
+    ...widget,
+    id: spec.identity,
+    attachedTo: spec.targetId,
+    type: "LABEL",
+    offset: { x: spec.x - (Number(token?.position?.x) || 0), y: spec.y - (Number(token?.position?.y) || 0) },
+  };
+}
+
+export function effectsDecorationsByTarget(previous, desired, sceneItems, targetScope) {
+  const next = targetScope instanceof Set
+    ? new Map([...previous].filter(([targetId]) => !targetScope.has(targetId)))
+    : new Map();
+  const byId = new Map((sceneItems || []).map((item) => [item?.id, item]));
+  for (const spec of desired) {
+    const token = byId.get(spec.targetId);
+    if (!token || !spec.identity) continue;
+    next.set(spec.targetId, [...(next.get(spec.targetId) || []), effectsWidgetDecoration(spec, token)]);
+  }
+  return next;
+}
+
+function offerEffectsDecorations() {
+  const list = [...decorationsByTarget.values()].flat();
+  offerDecorations(EFFECTS_DECORATION_SOURCE, list.length ? list : null);
+}
+
 export async function cleanupLocalEffectsLayout() {
+  if (decorationsByTarget.size) {
+    decorationsByTarget = new Map();
+    offerEffectsDecorations();
+  }
   const items = await OBR.scene.local.getItems(isEffectsWidgetItem);
   if (items.length) await OBR.scene.local.deleteItems(items.map((item) => item.id));
   return items.length;
@@ -639,6 +681,12 @@ export async function reconcileEffectsLayout(batch = {}, context = {}) {
       });
     }
     if (stopIfStale("after-global-cleanup")) return { outcome, desiredWidgets: desired.length };
+    if (hasCapability("tokenDecorations")) {
+      decorationsByTarget = effectsDecorationsByTarget(decorationsByTarget, desired, sceneItems, targetScope);
+      offerEffectsDecorations();
+      outcome = "decorations";
+      return { outcome, desiredWidgets: desired.length };
+    }
     localResult = await reconcileOwnedSceneItems({
       desired,
       readItems: async () => {
