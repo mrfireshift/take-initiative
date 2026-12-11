@@ -234,6 +234,19 @@ export async function hostMeasures() {
   }
 }
 
+// L5-3 (contract 1.32): the GM tracker's game events (gameEventsCore.js) to the host, for the VTT's shell («Segui il
+// turno» of the floors). Nothing on an older host.
+export function reportGameEvent(event) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.reportGameEvent !== "function") return false;
+  try {
+    host.reportGameEvent(event);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // SB-4 (contract 1.13): the phases of the middle button on a token of the GM's map ({ id, phase: "press" | "release" |
 // "cancel", box }, box in the units of anchorPosition). false when the host is older: then offerItemInspect.
 export function offerItemPeek(offer) {

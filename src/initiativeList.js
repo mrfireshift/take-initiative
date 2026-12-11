@@ -152,6 +152,9 @@ import {
   selectionIdsForEntry as __selectionIdsForEntry,
   splitParagonId,
 } from "./initiativeSelectionProjectionCore.js";
+// L5-3 of the VTT's docs/PIANO_FASE_5.md: the fight's events to the VTT's host (nothing on Owlbear).
+import { gameEventSummary, gameEventsBetween } from "./gameEventsCore.js";
+import { reportGameEvent } from "#platform";
 import {
   advanceInitiativeState,
   createSerialProcessor,
@@ -447,6 +450,8 @@ let __optimisticNavigationDigest = null;
 let __lastActiveId = null;
 let __lastTurnNoticeActiveId = null;
 let __lastConditionTurnState = null;
+// L5-3 of the VTT: the state as the game events last saw it (gameEventsCore.js); null until the scene's baseline.
+let __gameEventsSummary = null;
 // The furthest turn whose boundaries were counted (turnBoundaryCore.js): ◀ then ▶ never counts a boundary twice.
 let __conditionTurnMark = null;
 let __lastConditionTurnStateConfirmed = null;
@@ -847,6 +852,7 @@ function __resetInitiativeSceneRuntime(sceneEpoch, reason) {
   __lastTurnNoticeDeliveryKey = "";
   __turnNoticeDelivery.reset(reason || "scene-reset");
   __lastConditionTurnState = null;
+  __gameEventsSummary = null;
   __conditionTurnMark = null;
   __playerLastVisibleActiveId = "";
   __lastConditionTurnStateConfirmed = null;
@@ -894,6 +900,7 @@ async function __adoptInitiativeSceneBaseline(
   __lastRoundSeen = Math.max(1, Number(st?.round || 1));
   __lastRoundSeenConfirmed = __lastRoundSeen;
   __lastConditionTurnState = __immutableConditionTurnState(st);
+  __gameEventsSummary = gameEventSummary(st);
   __conditionTurnMark = initiativeTurnMark(__lastConditionTurnState);
   __lastConditionTurnStateConfirmed = __lastConditionTurnState;
   __conditionNavigationHint = null;
@@ -12909,6 +12916,13 @@ async function __processInitiativeMetadata(
       transitionSeq,
     });
     return;
+  }
+
+  // L5-3 of the VTT: the fight's events, from the GM's tracker only, before the tracker draws.
+  if (latestMetadataRevision && __isCurrentSceneOperation(sceneEpoch, "game-events", { metadataRevision })) {
+    const gameEventsBefore = __gameEventsSummary;
+    __gameEventsSummary = gameEventSummary(st);
+    if (IS_GM) for (const event of gameEventsBetween(gameEventsBefore, __gameEventsSummary)) reportGameEvent(event);
   }
 
   await renderCapability("metadata"); // ridisegna UI

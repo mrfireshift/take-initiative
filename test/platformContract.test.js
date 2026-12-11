@@ -115,6 +115,25 @@ test("L4-1 of the VTT: Take Initiative's windows read, followed and raised only 
   }
 });
 
+test("L5-3 of the VTT: the game events go to a host that takes them, and nowhere else", async () => {
+  assert.equal(platform.reportGameEvent({ kind: "combat-end" }), false);
+  const previous = globalThis.window;
+  try {
+    const vtt = await import("../src/platform/vtt/index.js?l5-3");
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.31`, sdk: {}, capabilities: {} } };
+    assert.equal(vtt.reportGameEvent({ kind: "combat-end" }), false);
+    const seen = [];
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.32`, sdk: {}, capabilities: {}, reportGameEvent: (event) => { seen.push(event); } } };
+    assert.equal(vtt.reportGameEvent({ kind: "round", round: 2 }), true);
+    assert.deepEqual(seen, [{ kind: "round", round: 2 }]);
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.32`, sdk: {}, capabilities: {}, reportGameEvent: () => { throw new Error("no"); } } };
+    assert.equal(vtt.reportGameEvent({ kind: "combat-end" }), false);
+  } finally {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  }
+});
+
 test("L9-2 of the VTT: the host's measures only from a host that offers them", async () => {
   assert.equal(await platform.hostMeasures(), null);
   const previous = globalThis.window;

@@ -104,6 +104,11 @@ export async function hostMeasures() {
   return null;
 }
 
+// L5-3 of the VTT: nobody on Owlbear listens to the fight's events.
+export function reportGameEvent() {
+  return false;
+}
+
 // SB-4 of the VTT: the same difference, for the preview held under the middle button (SB-D7).
 export function offerItemPeek() {
   return false;
