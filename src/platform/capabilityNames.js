@@ -23,6 +23,9 @@ export const CAPABILITY_NAMES = Object.freeze([
   // The items' change events say { origin: "undo" | "redo" } when the host's own Undo or Redo wrote them (L3-1 of the
   // VTT's docs/PIANO_FASE_5.md, contract 1.26).
   "changeOrigin",
+  // The items' change events say which items changed, came and went since the last one, with a revision (L5-1 of the
+  // VTT's docs/PIANO_FASE_5.md, contract 1.30).
+  "itemDiffs",
 ]);
 
 // Every known capability as a boolean: true only when the host says exactly true. Unknown names are ignored, so an
