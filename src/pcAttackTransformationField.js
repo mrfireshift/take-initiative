@@ -25,6 +25,7 @@ import {
 
 import { createLocalOptionsStore } from "./options/localOptionsStore.js";
 import { fiveToolsBase, loadFiveToolsSource } from "./fiveToolsSource.js";
+import { portraitAddress } from "#platform";
 import { transformationFormEntries, transformationFormStatblockRef, transformationStatblockText } from "./transformationStatblockCore.js";
 
 // The forms' stat blocks read in this page, by reference: { state, view } (16/11/2026).
@@ -185,9 +186,12 @@ export function transformationFormField({
     if (values.portraitProbe?.url !== url) {
       values.portraitProbe = { url, state: "loading" };
       values.formPortrait = null;
-      void loadPortraitSize(documentRef, url).then((size) => {
+      // ET-4 of the VTT: a portrait of the VTT's copy is kept in the campaign once it has loaded, and the form writes
+      // that address (portraitAddress, #platform); one that cannot be kept is not offered.
+      void loadPortraitSize(documentRef, url).then(async (size) => {
+        const kept = size ? await portraitAddress(url).catch(() => "") : "";
         if (values.portraitProbe?.url !== url) return;
-        values.portraitProbe = size ? { url, state: "ok", ...size } : { url, state: "none" };
+        values.portraitProbe = size && kept ? { url, state: "ok", kept, ...size } : { url, state: "none" };
         rerender();
       });
       return null;
@@ -197,7 +201,7 @@ export function transformationFormField({
       return null;
     }
     const on = values.formPortraitOff !== true;
-    values.formPortrait = on ? { url, width: values.portraitProbe.width, height: values.portraitProbe.height } : null;
+    values.formPortrait = on ? { url: values.portraitProbe.kept || url, width: values.portraitProbe.width, height: values.portraitProbe.height } : null;
     const label = element(documentRef, "label", "feature-transformation-portrait");
     const box = element(documentRef, "input");
     box.type = "checkbox";

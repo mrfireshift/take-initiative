@@ -124,6 +124,11 @@ export async function fiveToolsSource() {
   return null;
 }
 
+// ET-4 of the VTT: the address a portrait is written with on a token. On Owlbear, the address as it is.
+export async function portraitAddress(url) {
+  return url;
+}
+
 // The Owlbear host never requests a relink of a stored VTT image.
 export function mountImageRelink() {
   return () => {};

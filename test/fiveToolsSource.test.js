@@ -101,3 +101,20 @@ test("the pages' base: the copy's when there is one, else the options'", async (
     assert.equal(fiveToolsBase("images", "https://mirror.example/img/"), COPY.images);
   });
 });
+
+test("ET-4: the portrait's address: on Owlbear and outside a host as it is; in the VTT from 1.24 the host's, which may refuse", async () => {
+  const obr = await import("../src/platform/obr/index.js");
+  const copy = `${COPY.images}bestiary/tokens/MM/Goblin.webp`;
+  assert.equal(await obr.portraitAddress(copy), copy);
+  assert.equal(await platform.portraitAddress(copy), copy);
+  const vtt = await import("../src/platform/vtt/index.js");
+  await withGlobal("window", { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.23`, sdk: {} } }, async () => {
+    assert.equal(await vtt.portraitAddress(copy), copy);
+    const asked = [];
+    globalThis.window.__tivttHost = { contractVersion: `${CONTRACT_MAJOR}.24`, sdk: {}, keepImage: async (url) => { asked.push(url); return `/files/${"a".repeat(64)}`; } };
+    assert.equal(await vtt.portraitAddress(copy), `/files/${"a".repeat(64)}`);
+    assert.deepEqual(asked, [copy]);
+    globalThis.window.__tivttHost.keepImage = async () => { throw new Error("Il ritratto non è nella copia di 5eTools."); };
+    await assert.rejects(vtt.portraitAddress(copy), /non è nella copia/);
+  });
+});

@@ -539,6 +539,12 @@ forma…** prendono tutti l'indirizzo della copia. Sul laptop la copia tiene sol
 i libri già aggiunti: un libro nuovo, e il suo ritratto finché il server non ha
 copiato le sue immagini, arrivano dagli indirizzi delle opzioni.
 
+Un ritratto della copia scelto per un token, nell'import o in **Altra forma…**,
+diventa un file della campagna prima di essere scritto sul token. Così viaggia
+con la campagna (anche senza rete sul laptop) e si vede nelle finestre dei
+giocatori. Un ritratto preso dallo specchio delle opzioni resta invece un
+indirizzo, come su Owlbear Rodeo.
+
 ### Prompt per un assistente
 
 Allega lo statblock (testo, immagine o PDF) e incolla:

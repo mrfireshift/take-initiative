@@ -86,6 +86,7 @@ import { createFiveToolsArchivePanel } from "./fiveToolsArchivePanel.js";
 import { monsterStatblockOf, monsterStatblockSectionsToClear, monsterStatblockTargets, sameMonsterStatblock } from "./monsterStatblockShareCore.js";
 import { setTokenDisplayName, statblockReplacesHitPoints, statblockTokenName } from "./tokenNameCore.js";
 import { setTokenPortrait } from "./tokenPortraitCore.js";
+import { portraitAddress } from "#platform";
 import { MONSTER_TOKEN_SIZES, monsterTokenSizeText, planMonsterTokenSize } from "./tokenSizeCore.js";
 import { fiveToolsTokenUrl } from "./fiveToolsArchiveCore.js";
 import { fiveToolsBase, loadFiveToolsSource } from "./fiveToolsSource.js";
@@ -6021,7 +6022,10 @@ $("form").addEventListener("submit", async (event) => {
     if (portrait) {
       try {
         let changed = false;
-        await OBR.scene.items.updateItems([item.id], (drafts) => { changed = setTokenPortrait(drafts[0], portrait); });
+        // ET-4 of the VTT: a portrait of the VTT's copy is kept in the campaign first (portraitAddress, #platform).
+        const kept = { ...portrait, url: await portraitAddress(portrait.url) };
+        if (!sceneLifecycle.isCurrent(operation)) return;
+        await OBR.scene.items.updateItems([item.id], (drafts) => { changed = setTokenPortrait(drafts[0], kept); });
         portraitStatus = changed ? "Ritratto del token cambiato." : "Ritratto non cambiato: il token non è un'immagine.";
       } catch (error) {
         portraitStatus = `Ritratto non cambiato: ${error?.message || error}.`;

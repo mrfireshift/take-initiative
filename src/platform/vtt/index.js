@@ -326,4 +326,15 @@ export async function fiveToolsSource() {
   }
 }
 
+// ET-4 of the VTT (docs/STUDIO_5ETOOLS_LOCALE.md, contract 1.24, ET-D8 (a)): the address a portrait is written with on
+// a token. A picture of the VTT's copy of 5eTools is kept in the campaign by the host, and its address there
+// (/files/<hash>) is written instead: the token never carries the copy's key, and the picture travels with the
+// campaign. Any other address comes back as it is; so does every address outside the host or with a host before 1.24.
+// Fails, with the host's reason, when the copy's picture cannot be kept.
+export async function portraitAddress(url) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.keepImage !== "function") return url;
+  return host.keepImage(url);
+}
+
 export { mountImageRelink } from "./imageRelink.js";
