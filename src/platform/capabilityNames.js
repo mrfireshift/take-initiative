@@ -20,6 +20,9 @@ export const CAPABILITY_NAMES = Object.freeze([
   // Floors in a scene, links between them and the transfer of a token from one to another (ME-3 of the VTT, contract
   // 1.18).
   "sceneFloors",
+  // The items' change events say { origin: "undo" | "redo" } when the host's own Undo or Redo wrote them (L3-1 of the
+  // VTT's docs/PIANO_FASE_5.md, contract 1.26).
+  "changeOrigin",
 ]);
 
 // Every known capability as a boolean: true only when the host says exactly true. Unknown names are ignored, so an
