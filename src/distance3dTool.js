@@ -4,6 +4,7 @@ import {
   DISTANCE_3D_CHANNEL,
   DISTANCE_3D_POPOVER_ID,
 } from "./distance3d.js";
+import { hostWindowOpen } from "./hostWindowOpen.js";
 
 const DISTANCE_3D_TOOL_ID = `${ID}/distance-3d-tool`;
 const DISTANCE_3D_POSITION_KEY = `${ID}/distance-3d-position`;
@@ -97,6 +98,9 @@ async function togglePopover() {
   if (!mounted || !roleAllowed || toggling) return;
   toggling = true;
   try {
+    // L4-3 of the VTT: the host knows (a click away closes the window without the page's «closed»).
+    const known = hostWindowOpen(DISTANCE_3D_POPOVER_ID);
+    if (known !== null) popoverOpen = known;
     if (popoverOpen) {
       await OBR.popover.close(DISTANCE_3D_POPOVER_ID).catch(() => {});
       popoverOpen = false;

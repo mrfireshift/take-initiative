@@ -12,6 +12,7 @@ import {
 } from "./metadataKeyScoped.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import { createActionLauncherReadinessCoordinator } from "./actionLauncherReadinessCore.js";
+import { hostWindowOpen } from "./hostWindowOpen.js";
 import { trackerDismissalFor, writeTrackerDismissal } from "./trackerDismissalCore.js";
 
 const UI_KEY = `${ID}/ui`;
@@ -43,6 +44,12 @@ function readTrackerPopoverHeightWithTimeout() {
 }
 
 async function isTrackerPopoverActuallyOpen() {
+  // L4-3 of the VTT: the host knows; the stored flag follows it.
+  const known = hostWindowOpen(TRACKER_POPOVER_ID);
+  if (known !== null) {
+    if (!known) markTrackerPopoverClosed();
+    return known;
+  }
   if (!isTrackerPopoverOpen()) return false;
   if (typeof OBR.popover?.getHeight !== "function") return true;
   const height = await readTrackerPopoverHeightWithTimeout();

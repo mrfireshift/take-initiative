@@ -4,6 +4,7 @@ import {
   CLOCKS_POPOVER_CHANNEL,
   CLOCKS_POPOVER_ID,
 } from "./clocks.js";
+import { hostWindowOpen } from "./hostWindowOpen.js";
 
 const LEGACY_CLOCKS_ACTION_ID = `${ID}/clocks-action`;
 const CLOCKS_TOOL_ID = `${ID}/clocks-tool`;
@@ -131,6 +132,9 @@ async function toggleClocksPopover() {
   if (!mounted || toggling) return;
   toggling = true;
   try {
+    // L4-3 of the VTT: the host knows (a click away closes the window without the page's «closed»).
+    const known = hostWindowOpen(CLOCKS_POPOVER_ID);
+    if (known !== null) popoverOpen = known;
     if (popoverOpen) await closeClocksPopover();
     else await openClocksPopover();
   } finally {

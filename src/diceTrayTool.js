@@ -5,6 +5,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { DICE_TRAY_POPOVER_ID, DICE_TRAY_STATE_CHANNEL, DICE_TRAY_WIDTH, diceTrayHeight } from "./diceTrayCore.js";
 import { openTrackedPopover } from "./popoverDragHost.js";
+import { hostWindowOpen } from "./hostWindowOpen.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
 import { selectOnlineRoomProfile } from "./options/optionsSelectors.js";
 
@@ -18,6 +19,9 @@ let active = false;
 let toggling = false;
 
 function trayIsOpen() {
+  // L4-3 of the VTT: the host knows, no ping.
+  const known = hostWindowOpen(DICE_TRAY_POPOVER_ID);
+  if (known !== null) return Promise.resolve(known);
   return new Promise((resolve) => {
     const id = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`;
     let settled = false;
