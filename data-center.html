@@ -32,6 +32,16 @@
       .actor-archive-duplicate-choice { display: flex; gap: 8px; align-items: baseline; font-weight: var(--obrt-weight-regular); cursor: pointer; }
       .campaign-import-plan { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 18px; font-weight: var(--obrt-weight-regular); }
       .campaign-import-buttons { display: flex; gap: 6px; }
+      /* The private packs (privatePackPanel.js), as in the Enciclopedia's Pacchetti. */
+      .data-packs { display: grid; gap: 6px; margin-top: 6px; font-weight: var(--obrt-weight-regular); }
+      .pack-list { display: flex; flex-direction: column; gap: 6px; }
+      .pack-row { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid var(--obrt-line); border-radius: 9px; background: rgba(255,255,255,.04); }
+      .pack-row .badge { padding: 4px 7px; border: 1px solid var(--obrt-line); border-radius: 8px; background: rgba(255,255,255,.055); font-size: var(--obrt-type-secondary); }
+      .pack-info { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; }
+      .pack-info small { color: var(--obrt-muted); font-size: var(--obrt-type-caption); }
+      .packs-message { margin: 0; color: var(--obrt-muted); font-size: var(--obrt-type-secondary); }
+      .packs-message[data-tone="ok"] { color: #bbf7d0; }
+      .packs-message[data-tone="error"] { color: #fecaca; }
       /* The books of 5eTools (fiveToolsArchivePanel.js), as in the sheet's «Archivio online». */
       .data-books { display: grid; gap: 6px; margin-top: 6px; font-weight: var(--obrt-weight-regular); }
       .five-tools-book, .five-tools-add { display: flex; gap: 6px; align-items: center; min-width: 0; }
@@ -59,6 +69,7 @@
         <div class="options-toolbar">
           <div class="scope-switch data-tabs" role="tablist" aria-label="Sezioni">
             <button type="button" role="tab" data-section-tab="fonti" aria-pressed="true">Fonti</button>
+            <button type="button" role="tab" data-section-tab="manuali" aria-pressed="false">Manuali</button>
             <button type="button" role="tab" data-section-tab="bestiari" aria-pressed="false">Bestiari</button>
             <button type="button" role="tab" data-section-tab="personaggi" aria-pressed="false">Personaggi</button>
             <button type="button" role="tab" data-section-tab="trasferimento" aria-pressed="false">Trasferimento</button>
@@ -136,6 +147,21 @@
                 <input type="checkbox" data-content-library-enabled />
               </label>
               <small class="five-tools-archive-status" data-content-library-status role="status" aria-live="polite"></small>
+            </article>
+          </section>
+
+          <section class="options-section data-section" data-section="manuali" aria-labelledby="manuals-title" hidden>
+            <div class="section-heading">
+              <div><h2 id="manuals-title">Manuali</h2></div>
+            </div>
+            <article class="option-card compact-card">
+              <div class="option-card-heading">
+                <div>
+                  <h3>Pacchetti privati</h3>
+                  <p>I testi dei manuali fuori dall'SRD, generati dai tuoi PDF. Solo per te: non vanno ai giocatori. Si leggono nell'Enciclopedia.</p>
+                </div>
+              </div>
+              <div class="data-packs" data-packs></div>
             </article>
           </section>
 

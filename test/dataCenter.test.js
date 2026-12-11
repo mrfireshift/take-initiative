@@ -21,14 +21,14 @@ const page = readFileSync(new URL("../data-center.html", import.meta.url), "utf8
 const options = readFileSync(new URL("../options-modal.html", import.meta.url), "utf8");
 
 test("the centre's page: a tab and a section for each section it has, and the fields its components read", () => {
-  for (const section of ["fonti", "bestiari", "personaggi", "trasferimento"]) {
+  for (const section of ["fonti", "manuali", "bestiari", "personaggi", "trasferimento"]) {
     assert.ok(DATA_CENTER_SECTIONS.includes(section), section);
     assert.match(page, new RegExp(`data-section-tab="${section}"`));
     assert.match(page, new RegExp(`data-section="${section}"`));
   }
   for (const field of ["data-actor-archive-enabled", "data-actor-archive-url", "data-actor-archive-key", 'data-action="actor-archive-save"',
     "data-actor-archive-status", 'data-action="actor-archive-export"', "data-actor-archive-file", 'data-action="actor-archive-realign"',
-    "data-actor-archive-duplicates", "data-content-library-enabled", "data-content-library-card", "data-books",
+    "data-actor-archive-duplicates", "data-content-library-enabled", "data-content-library-card", "data-books", "data-packs",
     'data-action="export-campaign-data"', "data-campaign-import-file", 'data-fivetools-mirror="fiveToolsArchive"']) {
     assert.ok(page.includes(field), field);
   }
@@ -46,6 +46,30 @@ test("the Options keep a row «Dati» in place of what moved", () => {
   for (const moved of ["mountActorArchivePanel", "mountContentLibraryPanel", "testFiveToolsArchive", "exportCampaignDataFile"]) {
     assert.ok(!script.includes(moved), moved);
   }
+});
+
+test("the Enciclopedia's «Manuali» opens the centre on Manuali; its Pacchetti panel is gone", () => {
+  const html = readFileSync(new URL("../reference-modal.html", import.meta.url), "utf8");
+  assert.match(html, /<button id="manuals"[^>]*>Manuali<\/button>/);
+  assert.ok(!html.includes('id="packs"'));
+  const script = readFileSync(new URL("../src/reference-modal.js", import.meta.url), "utf8");
+  assert.match(script, /openDataCenter\(\{ section: "manuali" \}\)/);
+  for (const moved of ["renderPacks", "importPacks", "setPacksOpen"]) assert.ok(!script.includes(moved), moved);
+});
+
+test("Manuali: a pack imported or removed is said to the Enciclopedia", async () => {
+  const { mountPrivatePackPanel } = await import("../src/privatePackPanel.js");
+  const said = [];
+  const list = [{ id: "phb", title: "Manuale", badge: "PHB", persisted: true }];
+  const store = { list: async () => list, all: async () => [], remove: async (id) => { list.splice(list.findIndex((p) => p.id === id), 1); } };
+  const children = [];
+  const fakeDoc = { createElement: () => ({ dataset: {}, append() {}, addEventListener() {}, setAttribute() {} }) };
+  const container = { replaceChildren: (...nodes) => { children.splice(0, children.length, ...nodes); } };
+  const panel = mountPrivatePackPanel(container, { store, documentRef: fakeDoc, notifyChanged: () => said.push("changed"), rulesCatalog: async () => ({}) });
+  await panel.refresh();
+  await panel.removePack(list[0]);
+  assert.deepEqual(said, ["changed"]);
+  assert.equal(list.length, 0);
 });
 
 test("the tool «Dati» is the GM's and never becomes the active tool", async () => {

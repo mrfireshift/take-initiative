@@ -1,17 +1,15 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
-import { fiveToolsArchiveSizeLabel } from "./fiveToolsArchiveCore.js";
 import {
   filterRulesCatalogBySource,
   mergeRulesCatalogs,
-  parsePrivatePack,
-  privatePackContentsLabel,
   privateSpellTexts,
   privateTextMissingNote,
   rulesSourceCounts,
   SRD_SOURCE,
 } from "./privatePackCore.js";
 import { createPrivatePackStore } from "./privatePackStore.js";
+import { onPrivatePacksChanged } from "./privatePackPanel.js";
 import { CONDITION_REFERENCE, REFERENCE_SOURCE } from "./referenceData.js";
 import { buildRulesIndex, entryPath, resolveRelated, rulesTree, searchRules } from "./rulesReferenceCore.js";
 import { rulesTextBlock } from "./rulesTextView.js";
@@ -121,15 +119,13 @@ OBR.onReady(() => {
   const search = document.getElementById("search");
   const sourceFilter = document.getElementById("sources");
   const close = document.getElementById("close");
-  const panel = document.querySelector(".panel");
-  const packsToggle = document.getElementById("packsToggle");
-  const packsPanel = document.getElementById("packs");
+  const manualsButton = document.getElementById("manuals");
   const tabs = Array.from(document.querySelectorAll("[data-tab]"));
   if (!results || !detail || !search) return;
 
-  // The private packs this browser keeps (privatePackStore.js) and the state of the Pacchetti panel.
+  // The private packs this browser keeps (privatePackStore.js). DG-2 of the VTT: they are imported and removed in the
+  // centre «Dati» (privatePackPanel.js), which says so on its channel.
   const packStore = createPrivatePackStore();
-  const packs = { open: false, list: [], busy: false, message: { text: "", tone: "" } };
 
   const spells = { status: "idle", list: [] };
   const params = new URLSearchParams(window.location.search);
@@ -294,8 +290,7 @@ OBR.onReady(() => {
     if (rules.status !== "ready") return;
     void packStore.all().then((list) => {
       setRulesCatalog(mergeRulesCatalogs(rules.srd, list));
-      if (packs.open) renderPacks();
-      if (activeTab === "rules" && !packs.open) renderResults();
+      if (activeTab === "rules") renderResults();
     });
   }
 
@@ -476,135 +471,6 @@ OBR.onReady(() => {
     detail.appendChild(source);
   }
 
-  // The Pacchetti panel: the packs this browser keeps, Importa pacchetto… and Rimuovi. It takes the place of the tabs.
-  function packRow(info) {
-    const row = document.createElement("div");
-    row.className = "pack-row";
-    const badge = document.createElement("span");
-    badge.className = "badge";
-    badge.textContent = info.badge;
-    const text = document.createElement("span");
-    text.className = "pack-info";
-    const title = document.createElement("strong");
-    title.textContent = info.title;
-    const meta = document.createElement("small");
-    const imported = info.importedAt ? new Date(info.importedAt).toLocaleDateString("it-IT") : "";
-    meta.textContent = [
-      privatePackContentsLabel(info),
-      info.bytes ? fiveToolsArchiveSizeLabel(info.bytes) : "",
-      imported ? `importato il ${imported}` : "",
-      info.persisted ? "" : "solo per questa sessione",
-    ].filter(Boolean).join(" · ");
-    text.append(title, meta);
-    const remove = document.createElement("button");
-    remove.type = "button";
-    remove.textContent = "Rimuovi";
-    remove.disabled = packs.busy;
-    remove.dataset.packRemove = info.id;
-    remove.addEventListener("click", () => void removePack(info));
-    row.append(badge, text, remove);
-    return row;
-  }
-
-  function renderPacks() {
-    if (!packsPanel) return;
-    const intro = document.createElement("p");
-    intro.className = "packs-intro";
-    intro.textContent = "I pacchetti privati aggiungono i testi dei manuali che non sono nell'SRD. Li generi dai tuoi PDF e restano solo in questo browser: non vanno nella stanza né agli altri giocatori.";
-    const list = document.createElement("div");
-    list.className = "pack-list";
-    if (packs.list.length) list.append(...packs.list.map(packRow));
-    else list.appendChild(emptyNote("Nessun pacchetto importato."));
-    const actions = document.createElement("div");
-    actions.className = "pack-actions";
-    const file = document.createElement("input");
-    file.type = "file";
-    file.accept = ".json,application/json";
-    file.multiple = true;
-    file.hidden = true;
-    file.addEventListener("change", () => void importPacks([...file.files]));
-    const add = document.createElement("button");
-    add.type = "button";
-    add.textContent = "Importa pacchetto…";
-    add.disabled = packs.busy;
-    add.addEventListener("click", () => file.click());
-    actions.append(add, file);
-    const nodes = [intro, list, actions];
-    // A pack entry whose id is taken, or whose topic is unknown, is left out (privatePackCore.js): said, not silent
-    // (lot L19).
-    const skipped = Number(rules.merged?.skipped) || 0;
-    if (skipped > 0) {
-      const note = document.createElement("p");
-      note.className = "packs-message";
-      note.textContent = skipped === 1
-        ? "1 voce dei pacchetti non è mostrata: il suo id è già usato o il suo argomento non esiste."
-        : `${skipped} voci dei pacchetti non sono mostrate: il loro id è già usato o il loro argomento non esiste.`;
-      nodes.push(note);
-    }
-    if (packs.message.text) {
-      const message = document.createElement("p");
-      message.className = `packs-message ${packs.message.tone}`.trim();
-      message.setAttribute("role", "status");
-      message.textContent = packs.message.text;
-      nodes.push(message);
-    }
-    packsPanel.replaceChildren(...nodes);
-  }
-
-  async function reloadPacks() {
-    packs.list = await packStore.list();
-    renderPacks();
-  }
-
-  async function importPacks(files) {
-    if (!files.length) return;
-    packs.busy = true;
-    renderPacks();
-    const done = [];
-    const failed = [];
-    for (const file of files) {
-      const { pack, error } = parsePrivatePack(await file.text().catch(() => ""));
-      if (error) {
-        failed.push(`${file.name}: ${error}`);
-        continue;
-      }
-      const saved = await packStore.put(pack, { bytes: file.size });
-      done.push(saved.persisted ? pack.title.trim() : `${pack.title.trim()} (solo per questa sessione: ${saved.reason})`);
-    }
-    packs.busy = false;
-    packs.message = failed.length
-      ? { text: [done.length ? `Importati: ${done.join(", ")}.` : "", ...failed].filter(Boolean).join(" "), tone: "error" }
-      : { text: `Importati: ${done.join(", ")}.`, tone: "ok" };
-    await reloadPacks();
-    refreshRulesFromPacks();
-    resetSpells();
-  }
-
-  async function removePack(info) {
-    packs.busy = true;
-    renderPacks();
-    await packStore.remove(info.id);
-    packs.busy = false;
-    packs.message = { text: `Rimosso: ${info.title}.`, tone: "ok" };
-    await reloadPacks();
-    refreshRulesFromPacks();
-    resetSpells();
-  }
-
-  function setPacksOpen(open) {
-    packs.open = open;
-    panel?.classList.toggle("packs-open", open);
-    if (packsPanel) packsPanel.hidden = !open;
-    packsToggle?.setAttribute("aria-pressed", String(open));
-    if (packsToggle) packsToggle.textContent = open ? "‹ Enciclopedia" : "Pacchetti";
-    if (open) {
-      packs.message = { text: "", tone: "" };
-      void reloadPacks();
-    } else {
-      renderResults();
-    }
-  }
-
   // The source chips under the search: shown in the Rules tab when a pack adds rules to the SRD's, one per source with
   // its count; a click hides or shows that source's entries, never the last one shown.
   function renderSources() {
@@ -765,7 +631,15 @@ OBR.onReady(() => {
   search.addEventListener("keyup", refreshSearchResults);
   search.addEventListener("compositionend", refreshSearchResults);
   close?.addEventListener("click", closeReferencePopover);
-  packsToggle?.addEventListener("click", () => setPacksOpen(!packs.open));
+  manualsButton?.addEventListener("click", () => {
+    void import("./dataCenterPopover.js").then(({ openDataCenter }) => openDataCenter({ section: "manuali" }))
+      .catch((error) => console.warn("[reference] Manuali:", error?.message || error));
+  });
+  onPrivatePacksChanged(() => {
+    refreshRulesFromPacks();
+    resetSpells();
+    if (activeTab === "spells") renderResults();
+  });
   for (const tab of tabs) {
     const active = tab.dataset.tab === activeTab;
     tab.classList.toggle("active", active);

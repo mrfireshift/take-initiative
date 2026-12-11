@@ -37,10 +37,13 @@ test("L19: un indirizzo 5eTools non valido ferma il salvataggio delle fonti", ()
   assert.match(panel, /\{ key: "fiveToolsArchive", label: "Archivio 5eTools", normalize: normalizeFiveToolsArchiveBase \}/);
 });
 
-test("L19: le voci scartate dei pacchetti privati si contano nel pannello Pacchetti", () => {
+// DG-2 of the VTT: the packs are imported in Dati → Manuali (privatePackPanel.js), which counts the entries left out;
+// the Enciclopedia reads them again when the centre says they changed.
+test("L19: le voci scartate dei pacchetti privati si contano nella sezione Manuali", () => {
+  const panel = read("../src/privatePackPanel.js");
+  assert.match(panel, /packs\.skipped = Number\(mergeRulesCatalogs\(srd, await store\.all\(\)\)\?\.skipped\) \|\| 0;/);
   const reference = read("../src/reference-modal.js");
-  assert.match(reference, /const skipped = Number\(rules\.merged\?\.skipped\) \|\| 0;/);
-  assert.match(reference, /setRulesCatalog\(mergeRulesCatalogs\(rules\.srd, list\)\);\n\s+if \(packs\.open\) renderPacks\(\);/);
+  assert.match(reference, /onPrivatePacksChanged\(\(\) => \{\n\s+refreshRulesFromPacks\(\);/);
 });
 
 test("L19: la scheda non si salva con Invio nella ricerca e chiede prima di chiudere con modifiche", () => {

@@ -1,6 +1,6 @@
 // DG-2 of the VTT (its docs/STUDIO_DATI_DI_GIOCO.md): the page of the centre «Dati». It mounts the components that were
 // in the Options (the archive of the actors, the library, the addresses of 5eTools, the transfer of Take Initiative's
-// data) and in the sheet (the books of 5eTools), each in its section. No datum changes place: the components keep their
+// data), in the sheet (the books of 5eTools) and in the Enciclopedia (the private packs), each in its section. No datum changes place: the components keep their
 // stores. For the GM.
 import OBR from "@owlbear-rodeo/sdk";
 import { platformName } from "#platform";
@@ -34,9 +34,18 @@ async function mountBooks() {
   return booksPanel.refresh();
 }
 
+let packsPanel = null;
+async function mountPacks() {
+  if (packsPanel) return packsPanel.refresh();
+  const { mountPrivatePackPanel } = await import("./privatePackPanel.js");
+  packsPanel = mountPrivatePackPanel(root?.querySelector("[data-packs]"));
+  return packsPanel.refresh();
+}
+
 function showSection(section) {
   for (const tab of root.querySelectorAll("[data-section-tab]")) tab.setAttribute("aria-pressed", String(tab.dataset.sectionTab === section));
   for (const node of root.querySelectorAll("[data-section]")) node.hidden = node.dataset.section !== section;
+  if (section === "manuali") void mountPacks().catch((error) => console.warn("[data-center] manuali:", error?.message || error));
   if (section === "bestiari") void mountBooks().catch((error) => console.warn("[data-center] bestiari:", error?.message || error));
 }
 
