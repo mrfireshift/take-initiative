@@ -182,6 +182,46 @@ export function keepWindowBesideItem(windowId, itemId) {
   }
 }
 
+// L4-1 of the VTT's docs/PIANO_FASE_5.md (contract 1.27, capability windowManagement): Take Initiative's windows as the
+// host shows them. windowState(id): { id, front, modal, left, top, width, height } or null when it is not open (or the
+// host is older). onWindowChange(listener): { id, change: "open" | "close" | "front" }; returns the function that stops
+// it. raiseWindow(id): to the front without reloading its page; false when it is not open or the host is older.
+function windowHost() {
+  const host = findHost();
+  return host && !hostContractError(host) && hasCapability("windowManagement") ? host : null;
+}
+
+export function windowState(id) {
+  const host = windowHost();
+  if (!host || typeof host.windowState !== "function") return null;
+  try {
+    return host.windowState(String(id || "")) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function onWindowChange(listener) {
+  const host = windowHost();
+  if (!host || typeof host.onWindowChange !== "function" || typeof listener !== "function") return () => {};
+  try {
+    const stop = host.onWindowChange((change) => listener({ id: change?.id, change: change?.change }));
+    return typeof stop === "function" ? stop : () => {};
+  } catch {
+    return () => {};
+  }
+}
+
+export function raiseWindow(id) {
+  const host = windowHost();
+  if (!host || typeof host.raiseWindow !== "function") return false;
+  try {
+    return host.raiseWindow(String(id || "")) === true;
+  } catch {
+    return false;
+  }
+}
+
 // SB-4 (contract 1.13): the phases of the middle button on a token of the GM's map ({ id, phase: "press" | "release" |
 // "cancel", box }, box in the units of anchorPosition). false when the host is older: then offerItemInspect.
 export function offerItemPeek(offer) {

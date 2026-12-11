@@ -85,6 +85,20 @@ export function keepWindowBesideItem() {
   return false;
 }
 
+// L4-1 of the VTT: Owlbear does not tell where its popovers are, which is in front, nor raises one; Take Initiative keeps
+// its own ways there (docs/STUDIO_ORDINE_RIQUADRI.md).
+export function windowState() {
+  return null;
+}
+
+export function onWindowChange() {
+  return () => {};
+}
+
+export function raiseWindow() {
+  return false;
+}
+
 // SB-4 of the VTT: the same difference, for the preview held under the middle button (SB-D7).
 export function offerItemPeek() {
   return false;

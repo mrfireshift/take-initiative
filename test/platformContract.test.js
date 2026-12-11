@@ -76,3 +76,41 @@ test("UI-6: outside a host a window is never dragged live; with a host of contra
     else globalThis.window = previous;
   }
 });
+
+test("L4-1 of the VTT: Take Initiative's windows read, followed and raised only with a host of windowManagement", async () => {
+  assert.equal(platform.windowState("ti/x"), null);
+  assert.equal(platform.raiseWindow("ti/x"), false);
+  assert.equal(typeof platform.onWindowChange(() => {}), "function");
+  const previous = globalThis.window;
+  try {
+    // An older host, without the capability: nothing, as on Owlbear.
+    const older = await import("../src/platform/vtt/index.js?l4-1-older");
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.26`, sdk: {}, capabilities: {}, windowState: () => ({ id: "ti/x" }), raiseWindow: () => true } };
+    assert.equal(older.windowState("ti/x"), null);
+    assert.equal(older.raiseWindow("ti/x"), false);
+    // A host of 1.27 that offers it.
+    const vtt = await import("../src/platform/vtt/index.js?l4-1");
+    const listeners = new Set();
+    const raised = [];
+    globalThis.window = { __tivttHost: {
+      contractVersion: `${CONTRACT_MAJOR}.27`, sdk: {}, capabilities: { windowManagement: true },
+      windowState: (id) => (id === "ti/x" ? { id, front: true, modal: false, left: 1, top: 2, width: 3, height: 4 } : null),
+      onWindowChange: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
+      raiseWindow: (id) => { raised.push(id); return id === "ti/x"; },
+    } };
+    assert.deepEqual(vtt.windowState("ti/x"), { id: "ti/x", front: true, modal: false, left: 1, top: 2, width: 3, height: 4 });
+    assert.equal(vtt.windowState("ti/y"), null);
+    assert.equal(vtt.raiseWindow("ti/x"), true);
+    assert.equal(vtt.raiseWindow("ti/y"), false);
+    assert.deepEqual(raised, ["ti/x", "ti/y"]);
+    const heard = [];
+    const stop = vtt.onWindowChange((change) => heard.push(change));
+    for (const listener of listeners) listener({ id: "ti/x", change: "front", extra: 1 });
+    stop();
+    assert.equal(listeners.size, 0);
+    assert.deepEqual(heard, [{ id: "ti/x", change: "front" }]);
+  } finally {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  }
+});
