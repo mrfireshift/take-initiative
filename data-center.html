@@ -59,7 +59,9 @@
       .five-tools-archive-message[data-tone="error"] { color: #fecaca; }
       .five-tools-archive-message[data-tone="ok"] { color: #bbf7d0; }
       /* DG-4b: the monsters' models (monsterModelPanel.js). */
-      .monster-model-search { min-height: 32px; padding: 6px 8px; border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28); border-radius: 10px; background: rgb(var(--obrt-surface-rgb, 15, 23, 42)); color: inherit; font-size: var(--obrt-type-body); }
+      .monster-model-bar { display: flex; gap: 6px; }
+      .monster-model-bar .secondary { flex: 0 0 auto; min-height: 32px; padding: 6px 12px; border: 1px solid var(--obrt-btn-border, rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28)); border-radius: var(--obrt-btn-radius, 8px); background: var(--obrt-btn-bg, rgba(255,255,255,.055)); color: inherit; font-size: var(--obrt-type-body); cursor: pointer; }
+      .monster-model-search { flex: 1 1 auto; min-width: 0; min-height: 32px; padding: 6px 8px; border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28); border-radius: 10px; background: rgb(var(--obrt-surface-rgb, 15, 23, 42)); color: inherit; font-size: var(--obrt-type-body); }
       .monster-model { display: grid; gap: 4px; }
       .monster-model-portrait { flex: 0 0 auto; width: 36px; height: 36px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--obrt-line); border-radius: 50%; background: rgba(255,255,255,.055); }
       .monster-model-portrait img { width: 100%; height: 100%; object-fit: cover; }

@@ -73,6 +73,9 @@ test("the panel: the stat block opens from the library's text, «Togli» asks on
   changed();
   await new Promise((resolve) => setImmediate(resolve));
   assert.ok(find("monsterModel", "wolf|mm"));
+  // A stat block open stays open, read again.
+  assert.match(text(), /Scimitar/);
+  assert.equal(asked.length, 3);
   assert.ok(MONSTER_MODEL_REMOVE_ARM_MS >= 3000);
 });
 
@@ -83,4 +86,48 @@ test("the centre has «Mostri» between Bestiari and Personaggi; the panel write
   assert.match(page, /data-monster-models/);
   const source = readFileSync(new URL("../src/monsterModelPanel.js", import.meta.url), "utf8");
   assert.doesNotMatch(source, /OBR|updateItems|saveInitiativeCard|setMetadata/);
+});
+
+test("DG4-D5 (a): the model after the editor's Salva: the import's, a correction («modificata»), another monster, nothing", async () => {
+  const { monsterModelAfterSave, monsterModelEditorUrl } = await import("../src/monsterModelCore.js");
+  const goblin = { armorClass: 15, quickActions: [], monster: { source: "5etools", ref: "Goblin|MM" } };
+  const fresh = monsterModelAfterSave({ card: goblin, portrait: "/files/g", importApplied: true }, 7);
+  assert.deepEqual([fresh.error, fresh.other, fresh.model.origin, fresh.model.edited, fresh.model.portrait, fresh.model.updatedAt], ["", false, "import", false, "/files/g", 7]);
+  const adopted = model("Goblin|MM", { portrait: "/files/old" });
+  const corrected = monsterModelAfterSave({ previous: adopted, card: { ...goblin, armorClass: 17 }, changed: true }, 8);
+  assert.deepEqual([corrected.model.origin, corrected.model.edited, corrected.model.portrait, corrected.model.card.armorClass], ["adopted", true, "/files/old", 17]);
+  assert.equal(monsterModelAfterSave({ previous: adopted, card: goblin, changed: false }).model.edited, false);
+  assert.equal(monsterModelAfterSave({ previous: { ...adopted, edited: true }, card: goblin, importApplied: true }).model.edited, false);
+  const orc = monsterModelAfterSave({ previous: adopted, card: { ...goblin, monster: { source: "5etools", ref: "Orc|MM" } }, importApplied: true });
+  assert.deepEqual([orc.other, orc.model.key], [true, "orc|mm"]);
+  assert.match(monsterModelAfterSave({ card: { armorClass: 12 } }).error, /Importa un mostro/);
+  assert.equal(monsterModelEditorUrl(""), "/initiative-card-modal.html?model=new");
+  assert.equal(monsterModelEditorUrl("Goblin|MM"), "/initiative-card-modal.html?model=Goblin%7CMM");
+});
+
+test("«Nuovo mostro» and «Apri» open the sheet's editor on a model", async () => {
+  const documentRef = fakeDocument();
+  const container = documentRef.createElement("div");
+  const opened = [];
+  const panel = mountMonsterModelPanel(container, { store: { list: async () => [model("Goblin|MM")] }, statblocks: { view: async () => null }, documentRef,
+    openEditor: (ref) => { opened.push(ref); }, onChanged: () => () => {} });
+  await panel.refresh();
+  const find = (key, value) => documentRef.all(container).find((node) => node.dataset?.[key] === value);
+  find("monsterModelNew", "1").listeners.click[0]();
+  find("monsterModelEdit", "goblin|mm").listeners.click[0]();
+  assert.deepEqual(opened, ["", "Goblin|MM"]);
+});
+
+test("the sheet on a model: no scene, no token written; Salva writes the model and tells the centre", () => {
+  const source = readFileSync(new URL("../src/initiative-card-modal.js", import.meta.url), "utf8");
+  const open = source.slice(source.indexOf("async function openMonsterModel()"), source.indexOf("async function saveMonsterModel("));
+  const save = source.slice(source.indexOf("async function saveMonsterModel("), source.indexOf("// The card's fields as the editor holds them"));
+  for (const part of [open, save]) assert.doesNotMatch(part, /OBR\.scene|saveInitiativeCard\(|updateItems|sceneLifecycle|shareMonsterStatblock/);
+  assert.match(save, /mergeInitiativeCardFields\(profile, collectCardFields\(\)\)/);
+  assert.match(save, /notifyMonsterModelsChanged\(\)/);
+  // The token's Salva reads the same fields as before, through collectCardFields.
+  assert.match(source, /const cardFields = collectCardFields\(\);[\s\S]*await saveInitiativeCard\(item\.id, item\.name, cardFields, \{/);
+  assert.match(source, /if \(modelMode\) \{\n\s+await openMonsterModel\(\);\n\s+return;\n\s+\}\n\s+sceneLifecycle\.subscribe/);
+  const page = readFileSync(new URL("../initiative-card-modal.html", import.meta.url), "utf8");
+  assert.match(page, /body\[data-card-mode="model"\] \.overview \.hp/);
 });

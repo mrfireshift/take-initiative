@@ -11,8 +11,10 @@ import {
   loadInitiativeCard,
   hasInitiativeCardValues,
   initiativeCardBaseExhaustion,
+  mergeInitiativeCardFields,
   saveInitiativeCard,
 } from "./initiativeCards.js";
+import { MONSTER_MODEL_EDITOR_ID, MONSTER_MODEL_NEW, monsterModelAfterSave } from "./monsterModelCore.js";
 import {
   APPLICABLE_CONDITION_LIST,
   formatConditionName,
@@ -193,7 +195,14 @@ import { transformationArmorClassView, transformationTemplateOf } from "./transf
 paintIcons(document);
 
 const META_KEY = `${ID}/meta`;
-const MODAL_ID = `${ID}/initiative-card-modal`;
+// DG-4b of the VTT (docs/STUDIO_DATI_DI_GIOCO.md, DG4-D5 (a)): the sheet opened on a monster's model of the GM's library
+// (?model=<ref>, or ?model=new for a new one), without a token: the same editor and import, Salva writes the model.
+const modelSearch = new URLSearchParams(window.location.search).get("model");
+const modelMode = modelSearch !== null;
+let monsterModel = null;
+// A monster's block applied in the editor since it was opened: the model is the import's, not a correction.
+let modelImportApplied = false;
+const MODAL_ID = modelMode ? MONSTER_MODEL_EDITOR_ID : `${ID}/initiative-card-modal`;
 const TRACKER_POPOVER_TOGGLE_CHANNEL = ID + "/tracker-popover-toggle";
 const sceneLifecycle = createSceneLifecycleAdapter({ obr: OBR });
 
@@ -4295,11 +4304,11 @@ function renderSheetImportResult(result, { summary = "", report = [], portrait =
     box.checked = true;
     box.dataset.sheetImportLegendary = "1";
     const { actions, resistances } = result.legendary;
-    label.append(box, document.createTextNode(`Leggendario: ${actions} azioni${resistances ? `, ${resistances} resistenze` : ""} (anche agli omonimi; mai a chi ha già una modalità boss)`));
+    label.append(box, document.createTextNode(`Leggendario: ${actions} azioni${resistances ? `, ${resistances} resistenze` : ""}${modelMode ? " (ai token nuovi)" : " (anche agli omonimi; mai a chi ha già una modalità boss)"}`));
     rows.push(label);
   }
   // A monster's name for the token (fase 4, lotto 2): only the token in the sheet, after Salva.
-  const newName = result.monster ? statblockTokenName(result.name, item?.name) : "";
+  const newName = result.monster && !modelMode ? statblockTokenName(result.name, item?.name) : "";
   if (newName) {
     const label = document.createElement("label");
     label.className = "sheet-import-hp-option sheet-import-rename";
@@ -4336,7 +4345,7 @@ function renderSheetImportResult(result, { summary = "", report = [], portrait =
 // A monster's hit points: the stat block's average (editable: the plugin never rolls the formula), ticked; replacing the
 // token's current hit points only when asked; the other tokens with its name, when there are some.
 async function appendSheetImportHitPoints(result) {
-  const items = await OBR.scene.items.getItems().catch(() => []);
+  const items = modelMode ? [] : await OBR.scene.items.getItems().catch(() => []);
   if (sheetImportResult !== result) return;
   const self = items.find((entry) => entry.id === item?.id) || item;
   const meta = self?.metadata?.[META_KEY] || {};
@@ -4350,7 +4359,7 @@ async function appendSheetImportHitPoints(result) {
   const title = document.createElement("strong");
   title.textContent = "Punti ferita";
   const summary = document.createElement("small");
-  summary.textContent = `Media dello statblock${result.hitPoints.formula ? ` (${result.hitPoints.formula})` : ""} · dopo Salva`;
+  summary.textContent = `Media dello statblock${result.hitPoints.formula ? ` (${result.hitPoints.formula})` : ""} · ${modelMode ? "ai token nuovi" : "dopo Salva"}`;
   copy.append(title, summary);
   const value = document.createElement("input");
   value.type = "number";
@@ -4387,17 +4396,17 @@ async function appendSheetImportHitPoints(result) {
 
 // The monster's size on the map: offered only when a token would change, on it and on its namesakes, after Salva.
 async function appendSheetImportTokenSize(result) {
-  const items = await OBR.scene.items.getItems().catch(() => []);
+  const items = modelMode ? [] : await OBR.scene.items.getItems().catch(() => []);
   if (sheetImportResult !== result) return;
   const cells = MONSTER_TOKEN_SIZES[result.tokenSize].cells;
-  if (!planMonsterTokenSize({ items, sourceId: item?.id, cells }).targetIds.length) return;
+  if (!modelMode && !planMonsterTokenSize({ items, sourceId: item?.id, cells }).targetIds.length) return;
   const label = document.createElement("label");
   label.className = "sheet-import-hp-option sheet-import-token-size";
   const box = document.createElement("input");
   box.type = "checkbox";
   box.checked = statblockImportPrefs().tokenSize;
   box.dataset.sheetImportTokenSize = result.tokenSize;
-  label.append(box, document.createTextNode(`Dimensione del token: ${monsterTokenSizeText(result.tokenSize)} (anche agli omonimi)`));
+  label.append(box, document.createTextNode(`Dimensione del token: ${monsterTokenSizeText(result.tokenSize)}${modelMode ? " (ai token nuovi)" : " (anche agli omonimi)"}`));
   const rename = $("sheetImportSections").querySelector(".sheet-import-rename");
   $("sheetImportSections").insertBefore(label, rename?.nextSibling || $("sheetImportSections").querySelector(".sheet-import-report, .sheet-import-unresolved"));
 }
@@ -4423,13 +4432,14 @@ async function appendSheetImportPortrait(result, urls) {
   label.className = "sheet-import-hp-option sheet-import-portrait";
   const box = document.createElement("input");
   box.type = "checkbox";
-  box.checked = false;
+  // The model's portrait (DG-4b): on by default, as the monster has no other.
+  box.checked = modelMode && !monsterModel?.portrait;
   box.dataset.sheetImportPortrait = url;
   box.dataset.width = String(image.naturalWidth);
   box.dataset.height = String(image.naturalHeight);
   image.alt = "";
   image.className = "sheet-import-portrait-preview";
-  label.append(box, image, document.createTextNode("Usa il ritratto di 5eTools come immagine del token"));
+  label.append(box, image, document.createTextNode(modelMode ? "Usa il ritratto di 5eTools" : "Usa il ritratto di 5eTools come immagine del token"));
   const rename = $("sheetImportSections").querySelector(".sheet-import-rename");
   $("sheetImportSections").insertBefore(label, rename?.nextSibling || $("sheetImportSections").querySelector(".sheet-import-report, .sheet-import-unresolved"));
 }
@@ -4615,6 +4625,7 @@ function applySheetImport() {
       hitPoints: hpBox ? hpBox.checked : statblockImportPrefs().hitPoints,
       tokenSize: tokenSizeBox ? tokenSizeBox.checked : statblockImportPrefs().tokenSize });
   }
+  if (sheetImportResult.monster) modelImportApplied = true;
   // A monster's block marks the card as a monster's (its source), whatever sections were applied.
   if (sheetImportResult.monster) {
     // The stat block's own fields (immunities, Evasion) are the new block's, never the old monster's (fase 5, lotto 2).
@@ -5727,6 +5738,10 @@ function subscribeToSceneStateChanges() {
 }
 
 OBR.onReady(async () => {
+  if (modelMode) {
+    await openMonsterModel();
+    return;
+  }
   sceneLifecycle.subscribe((event) => {
     if (event.phase === "unavailable") {
       item = null;
@@ -5795,7 +5810,11 @@ OBR.onReady(async () => {
 
 $("close").addEventListener("click", closeInitiativeCardPopover);
 $("edit").addEventListener("click", () => setEditing(true));
-$("cancel").addEventListener("click", () => setEditing(false));
+$("cancel").addEventListener("click", () => {
+  // A new monster's model left without a save (DG-4b): nothing to show, the window closes.
+  if (modelMode && !monsterModel) { editorChanged = false; closeInitiativeCardPopover(); return; }
+  setEditing(false);
+});
 $("statsTab").addEventListener("click", () => setCardTab("stats"));
 $("spellbookTab").addEventListener("click", () => setCardTab("spellbook"));
 $("spellbookAdd").addEventListener("click", addSpellbookSpell);
@@ -5902,8 +5921,195 @@ $("form").addEventListener("click", (event) => {
   if (editing && event.target?.closest?.("button")) setTimeout(() => { if (editing) syncDerivedStats(); }, 0);
 });
 
+// DG-4b of the VTT (docs/STUDIO_DATI_DI_GIOCO.md, DG4-D5 (a)): the sheet on a monster's model, without a token. The
+// model's card is drawn as a token's would be (a stand-in item with no state of its own); what needs a token (hit points,
+// exhaustion, the actions' launch) is hidden by body[data-card-mode="model"].
+let monsterModelStoreInstance = null;
+async function monsterModelStore() {
+  if (!monsterModelStoreInstance) {
+    const { createMonsterModelStore } = await import("./monsterModelStore.js");
+    monsterModelStoreInstance = createMonsterModelStore();
+  }
+  return monsterModelStoreInstance;
+}
+
+function showMonsterModel() {
+  item = {
+    id: "",
+    name: monsterModel?.name || "Nuovo mostro",
+    ...(monsterModel?.portrait ? { image: { url: monsterModel.portrait } } : {}),
+    metadata: { [META_KEY]: { attitude: "enemy", ...(monsterModel ? { initiativeCard: monsterModel.card } : {}) } },
+  };
+  profile = getInitiativeCard(item);
+}
+
+async function openMonsterModel() {
+  document.body.dataset.cardMode = "model";
+  const eyebrow = document.querySelector(".eyebrow");
+  if (eyebrow) eyebrow.textContent = "Mostro";
+  try {
+    isGM = (await OBR.player.getRole()) === "GM";
+    if (!isGM) throw new Error("Solo il GM apre i mostri.");
+    const wanted = modelSearch && modelSearch !== MONSTER_MODEL_NEW ? modelSearch : "";
+    monsterModel = wanted ? await (await monsterModelStore()).get(wanted) : null;
+    if (wanted && !monsterModel) throw new Error("Mostro non trovato: forse è stato tolto.");
+    showMonsterModel();
+    applyFactionTheme();
+    populateQuickActionDatalists();
+    populateSpellbookDatalist();
+    buildAbilityModifierInputs();
+    buildSaveInputs();
+    buildDefenseInputs();
+    renderView();
+    void loadClassFeatureDescriptions()
+      .then(() => { if (!editing) renderClassFeatures(); })
+      .catch((error) => console.warn("[initiative-card] class feature descriptions:", error?.message || error));
+    if (!monsterModel) {
+      setEditing(true);
+      setSheetImportOpen(true);
+    } else {
+      syncCardTabs();
+    }
+  } catch (err) {
+    $("title").textContent = "Mostro non disponibile";
+    $("edit").style.display = "none";
+    $("characterBuildLine").textContent = err?.message || "Errore";
+    $("characterBuildLine").hidden = false;
+  }
+}
+
+async function saveMonsterModel(submit) {
+  if (!isGM) return;
+  if (submit) submit.disabled = true;
+  $("status").textContent = "";
+  try {
+    const card = mergeInitiativeCardFields(profile, collectCardFields());
+    let portrait = "";
+    if (pendingMonsterPortrait) {
+      // ET-4 of the VTT: a portrait of the VTT's copy is kept by the host first, as a token's.
+      portrait = await portraitAddress(pendingMonsterPortrait.url).catch(() => pendingMonsterPortrait.url);
+    }
+    const { model, other, error } = monsterModelAfterSave({ previous: monsterModel, card, portrait, importApplied: modelImportApplied, changed: editorChanged });
+    if (error) throw new Error(error);
+    const store = await monsterModelStore();
+    if (!monsterModel || other) {
+      const existing = await store.get(model.ref);
+      if (existing) throw new Error(`${existing.name} c'è già nei Mostri: aprilo da lì.`);
+    }
+    let statblockTextStatus = "";
+    if (pendingMonsterText) {
+      try {
+        const kept = await statblockTextLoader().put(pendingMonsterText);
+        if (!kept.persisted) statblockTextStatus = `Testo dello statblock tenuto solo per questa sessione: ${kept.reason}.`;
+      } catch (textError) {
+        statblockTextStatus = `Testo dello statblock non salvato: ${textError?.message || textError}.`;
+      }
+    }
+    const kept = await store.put(model);
+    const { notifyMonsterModelsChanged } = await import("./monsterModelStore.js");
+    notifyMonsterModelsChanged();
+    pendingMonsterText = null;
+    pendingMonsterPortrait = null;
+    pendingMonsterHitPoints = null;
+    pendingMonsterTokenSize = "";
+    pendingMonsterLegendary = null;
+    pendingMonsterName = "";
+    modelImportApplied = false;
+    monsterModel = model;
+    if (other || modelSearch === MONSTER_MODEL_NEW || !modelSearch) {
+      try { history.replaceState(null, "", `?model=${encodeURIComponent(model.ref)}`); } catch {}
+    }
+    showMonsterModel();
+    renderView();
+    setEditing(false);
+    const status = [other ? `Salvato come nuovo mostro: ${model.name}.` : "", kept.persisted ? "" : `Tenuto solo per questa sessione: ${kept.reason}.`, statblockTextStatus].filter(Boolean).join(" ");
+    if (status) $("status").textContent = status;
+  } catch (err) {
+    $("status").textContent = err?.message || "Salvataggio non riuscito";
+  } finally {
+    if (submit) submit.disabled = false;
+  }
+}
+
+// The card's fields as the editor holds them, for the token's card (saveInitiativeCard) or a monster's model (DG-4b):
+// read before anything is written; it throws on a field the GM must fix.
+function collectCardFields() {
+  const savingThrows = Object.fromEntries(SAVE_KEYS.map((key) => [key, $(`save-${key}`).value]));
+  const characterBuild = collectCharacterBuildEditor({ validate: true });
+  const damageDefenses = collectDamageDefenses();
+  // Only profiles that use defenses (or already had the field) store it.
+  const defensePatch = hasDamageDefenses(damageDefenses) || Object.hasOwn(profile || {}, DAMAGE_DEFENSES_FIELD)
+    ? { [DAMAGE_DEFENSES_FIELD]: damageDefenses } : {};
+  const abilityModifiers = sanitizeAbilityModifiers(
+    Object.fromEntries(ABILITY_KEYS.map((key) => [key, $(`ability-${key}`).value])),
+  );
+  // Come le difese: il campo si scrive solo se usato o già presente.
+  const abilityPatch = hasAbilityModifiers(abilityModifiers) || Object.hasOwn(profile || {}, ABILITY_MODIFIERS_FIELD)
+    ? { [ABILITY_MODIFIERS_FIELD]: abilityModifiers } : {};
+  const species = collectSpecies();
+  // The option label varies (Marchio, Stirpe, Retaggio...): a message without an article fits every one.
+  if (speciesOptionMissing(species)) throw new Error(`Specie: scegli un'opzione in «${getSpecies(species.id).optionLabel}».`);
+  const speciesPatch = species || Object.hasOwn(profile || {}, SPECIES_FIELD) ? { [SPECIES_FIELD]: species } : {};
+  // Come la specie: il dono si scrive solo se scelto o già presente.
+  const gift = collectSupernaturalGift();
+  const giftPatch = gift || Object.hasOwn(profile || {}, SUPERNATURAL_GIFT_FIELD) ? { [SUPERNATURAL_GIFT_FIELD]: gift } : {};
+  // Come il dono: la caratteristica degli incantesimi di specie si scrive solo se scelta o già presente.
+  const spellAbility = speciesHasSpellAbilityChoice(species?.id) ? sanitizeSpeciesSpellAbility($("speciesSpellAbilityInput").value) : null;
+  const spellAbilityPatch = spellAbility || Object.hasOwn(profile || {}, SPECIES_SPELL_ABILITY_FIELD)
+    ? { [SPECIES_SPELL_ABILITY_FIELD]: spellAbility } : {};
+  // Come la specie: i talenti si scrivono solo se scelti o già presenti.
+  const feats = collectFeats();
+  const featsPatch = feats.length || Object.hasOwn(profile || {}, FEATS_FIELD) ? { [FEATS_FIELD]: feats } : {};
+  // Come la specie: il libro si scrive solo se usato o già presente.
+  const spellbook = sanitizeSpellbook(draftSpellbook);
+  const spellbookPatch = hasSpellbook(spellbook) || Object.hasOwn(profile || {}, SPELLBOOK_FIELD)
+    ? { [SPELLBOOK_FIELD]: spellbook } : {};
+  // Come il libro: il profilo del mostro si scrive solo se importato o già presente.
+  const monsterPatch = draftMonsterProfile !== undefined ? { [MONSTER_PROFILE_FIELD]: draftMonsterProfile } : {};
+  // «PNG ricorrente»: written when the box shows (a stat block) or the card already has it.
+  const followsCharacterPatch = draftMonsterProfile || Object.hasOwn(profile || {}, FOLLOWS_CHARACTER_FIELD)
+    ? { [FOLLOWS_CHARACTER_FIELD]: !!draftMonsterProfile && $("followsCharacterInput")?.checked === true } : {};
+  // Come i talenti: «Altri bonus» si scrive solo se usato o già presente.
+  const otherBonuses = collectOtherBonuses();
+  const otherBonusesPatch = Object.keys(otherBonuses).length || Object.hasOwn(profile || {}, OTHER_BONUSES_FIELD)
+    ? { [OTHER_BONUSES_FIELD]: otherBonuses } : {};
+  // Come «Altri bonus»: Intuizione e Indagare passive si scrivono solo se date o già presenti.
+  const passiveSkillsPatch = Object.fromEntries(PASSIVE_SKILL_FIELDS
+    .filter((field) => $(`${field}Input`).value !== "" || Object.hasOwn(profile || {}, field))
+    .map((field) => [field, $(`${field}Input`).value]));
+  return {
+    armorClass: $("armorClassInput").value,
+    passivePerception: $("passivePerceptionInput").value,
+    speed: $("speedInput").value,
+    exhaustion: $("exhaustionInput").value,
+    spellSaveDC: $("spellSaveDCInput").value,
+    spellAttackBonus: $("spellAttackBonusInput").value,
+    notes: $("notesInput").value,
+    quickActions: collectQuickActions(),
+    characterBuild,
+    enabledClassFeatureIds: collectEnabledClassFeatureIds(characterBuild),
+    classFeaturesConfigured: true,
+    savingThrows,
+    ...defensePatch,
+    ...abilityPatch,
+    ...speciesPatch,
+    ...giftPatch,
+    ...spellAbilityPatch,
+    ...featsPatch,
+    ...spellbookPatch,
+    ...monsterPatch,
+    ...followsCharacterPatch,
+    ...otherBonusesPatch,
+    ...passiveSkillsPatch,
+  };
+}
+
 $("form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (modelMode) {
+    await saveMonsterModel(event.submitter);
+    return;
+  }
   const operation = sceneLifecycle.capture({ operationId: `initiative-card-save:${Date.now().toString(36)}` });
   if (!sceneLifecycle.isCurrent(operation) || !isGM || !item) return;
   const submit = event.submitter;
@@ -5912,36 +6118,7 @@ $("form").addEventListener("submit", async (event) => {
   try {
     const ownerSceneContext = await getEffectsMutationSceneContext({ commandId: operation.operationId });
     if (!sceneLifecycle.isCurrent(operation)) return;
-    const savingThrows = Object.fromEntries(SAVE_KEYS.map((key) => [key, $(`save-${key}`).value]));
-    const characterBuild = collectCharacterBuildEditor({ validate: true });
-    const damageDefenses = collectDamageDefenses();
-    // Only profiles that use defenses (or already had the field) store it.
-    const defensePatch = hasDamageDefenses(damageDefenses) || Object.hasOwn(profile || {}, DAMAGE_DEFENSES_FIELD)
-      ? { [DAMAGE_DEFENSES_FIELD]: damageDefenses } : {};
-    const abilityModifiers = sanitizeAbilityModifiers(
-      Object.fromEntries(ABILITY_KEYS.map((key) => [key, $(`ability-${key}`).value])),
-    );
-    // Come le difese: il campo si scrive solo se usato o già presente.
-    const abilityPatch = hasAbilityModifiers(abilityModifiers) || Object.hasOwn(profile || {}, ABILITY_MODIFIERS_FIELD)
-      ? { [ABILITY_MODIFIERS_FIELD]: abilityModifiers } : {};
-    const species = collectSpecies();
-    // The option label varies (Marchio, Stirpe, Retaggio...): a message without an article fits every one.
-    if (speciesOptionMissing(species)) throw new Error(`Specie: scegli un'opzione in «${getSpecies(species.id).optionLabel}».`);
-    const speciesPatch = species || Object.hasOwn(profile || {}, SPECIES_FIELD) ? { [SPECIES_FIELD]: species } : {};
-    // Come la specie: il dono si scrive solo se scelto o già presente.
-    const gift = collectSupernaturalGift();
-    const giftPatch = gift || Object.hasOwn(profile || {}, SUPERNATURAL_GIFT_FIELD) ? { [SUPERNATURAL_GIFT_FIELD]: gift } : {};
-    // Come il dono: la caratteristica degli incantesimi di specie si scrive solo se scelta o già presente.
-    const spellAbility = speciesHasSpellAbilityChoice(species?.id) ? sanitizeSpeciesSpellAbility($("speciesSpellAbilityInput").value) : null;
-    const spellAbilityPatch = spellAbility || Object.hasOwn(profile || {}, SPECIES_SPELL_ABILITY_FIELD)
-      ? { [SPECIES_SPELL_ABILITY_FIELD]: spellAbility } : {};
-    // Come la specie: i talenti si scrivono solo se scelti o già presenti.
-    const feats = collectFeats();
-    const featsPatch = feats.length || Object.hasOwn(profile || {}, FEATS_FIELD) ? { [FEATS_FIELD]: feats } : {};
-    // Come la specie: il libro si scrive solo se usato o già presente.
-    const spellbook = sanitizeSpellbook(draftSpellbook);
-    const spellbookPatch = hasSpellbook(spellbook) || Object.hasOwn(profile || {}, SPELLBOOK_FIELD)
-      ? { [SPELLBOOK_FIELD]: spellbook } : {};
+    const cardFields = collectCardFields();
     // The monster's full stat block, in this browser only (lotto 4b): the card's reference finds it again. Kept before the
     // card is written, so a console already open finds it when the card's change reloads it (fase 4, lotto 5).
     const statblockText = pendingMonsterText;
@@ -5956,44 +6133,7 @@ $("form").addEventListener("submit", async (event) => {
       }
       if (!sceneLifecycle.isCurrent(operation)) return;
     }
-    // Come il libro: il profilo del mostro si scrive solo se importato o già presente.
-    const monsterPatch = draftMonsterProfile !== undefined ? { [MONSTER_PROFILE_FIELD]: draftMonsterProfile } : {};
-    // «PNG ricorrente»: written when the box shows (a stat block) or the card already has it.
-    const followsCharacterPatch = draftMonsterProfile || Object.hasOwn(profile || {}, FOLLOWS_CHARACTER_FIELD)
-      ? { [FOLLOWS_CHARACTER_FIELD]: !!draftMonsterProfile && $("followsCharacterInput")?.checked === true } : {};
-    // Come i talenti: «Altri bonus» si scrive solo se usato o già presente.
-    const otherBonuses = collectOtherBonuses();
-    const otherBonusesPatch = Object.keys(otherBonuses).length || Object.hasOwn(profile || {}, OTHER_BONUSES_FIELD)
-      ? { [OTHER_BONUSES_FIELD]: otherBonuses } : {};
-    // Come «Altri bonus»: Intuizione e Indagare passive si scrivono solo se date o già presenti.
-    const passiveSkillsPatch = Object.fromEntries(PASSIVE_SKILL_FIELDS
-      .filter((field) => $(`${field}Input`).value !== "" || Object.hasOwn(profile || {}, field))
-      .map((field) => [field, $(`${field}Input`).value]));
-    await saveInitiativeCard(item.id, item.name, {
-      armorClass: $("armorClassInput").value,
-      passivePerception: $("passivePerceptionInput").value,
-      speed: $("speedInput").value,
-      exhaustion: $("exhaustionInput").value,
-      spellSaveDC: $("spellSaveDCInput").value,
-      spellAttackBonus: $("spellAttackBonusInput").value,
-      notes: $("notesInput").value,
-      quickActions: collectQuickActions(),
-      characterBuild,
-      enabledClassFeatureIds: collectEnabledClassFeatureIds(characterBuild),
-      classFeaturesConfigured: true,
-      savingThrows,
-      ...defensePatch,
-      ...abilityPatch,
-      ...speciesPatch,
-      ...giftPatch,
-      ...spellAbilityPatch,
-      ...featsPatch,
-      ...spellbookPatch,
-      ...monsterPatch,
-      ...followsCharacterPatch,
-      ...otherBonusesPatch,
-      ...passiveSkillsPatch,
-    }, {
+    await saveInitiativeCard(item.id, item.name, cardFields, {
       isCurrent: () => sceneLifecycle.isCurrent(operation),
       commandId: ownerSceneContext.commandId,
       sceneIdentity: ownerSceneContext.sceneIdentity,

@@ -3,6 +3,7 @@
 // stat block). It holds the playable stat block (monsterStatblockShareCore.js's fields), the portrait and where it came
 // from; the original text stays in monster-statblocks, under the same reference. Pure.
 // DG4-D3 (a): only a monster's card with a reference makes a model; a card filled by hand, without an import, does not.
+import { ID } from "./constants.js";
 import { isMonsterProfileCard } from "./monsterProfileCore.js";
 import { monsterStatblockOf } from "./monsterStatblockShareCore.js";
 import { monsterStatblockTextKey } from "./monsterStatblockTextCore.js";
@@ -108,4 +109,28 @@ export function monsterModelInitials(name = "") {
   const words = String(name).trim().split(/\s+/).filter(Boolean);
   if (!words.length) return "?";
   return (words.length === 1 ? words[0].slice(0, 2) : `${words[0][0]}${words[1][0]}`).toUpperCase();
+}
+
+// DG-4b, DG4-D5 (a): the sheet's editor opened on a model, without a token (initiative-card-modal.html?model=<ref>).
+export const MONSTER_MODEL_EDITOR_ID = `${ID}/monster-model-editor`;
+export const MONSTER_MODEL_NEW = "new";
+
+export function monsterModelEditorUrl(ref = "") {
+  return `/initiative-card-modal.html?model=${encodeURIComponent(String(ref || "").trim() || MONSTER_MODEL_NEW)}`;
+}
+
+// The model the editor's Salva writes: { model, other, error }. `card` is the editor's card (mergeInitiativeCardFields);
+// an import applied since the opening makes the model the import's, a save without one is a correction («modificata»).
+// `other`: the card is now another monster's (a block of another monster imported over it), a model of its own.
+export function monsterModelAfterSave({ previous = null, card = null, portrait = "", importApplied = false, changed = false } = {}, now = Date.now()) {
+  const model = monsterModelFromCard({
+    card,
+    portrait: portrait || previous?.portrait || "",
+    origin: importApplied || !previous ? "import" : previous.origin,
+    updatedAt: now,
+  }, now);
+  if (!model) return { model: null, other: false, error: "Importa un mostro (5eTools, file, testo o JSON) prima di salvare." };
+  const other = !!previous && previous.key !== model.key;
+  model.edited = importApplied || other || !previous ? false : previous.edited === true || changed === true;
+  return { model, other, error: "" };
 }

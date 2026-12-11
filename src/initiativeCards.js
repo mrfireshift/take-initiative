@@ -348,6 +348,12 @@ function preserveCardProfileUnknowns(...values) {
   return unknown;
 }
 
+// DG-4b of the VTT (docs/STUDIO_DATI_DI_GIOCO.md, DG4-D5 (a)): the card the sheet's Salva makes from the editor's
+// fields, as saveInitiativeCard merges them, without a token: a monster's model edited in the sheet.
+export function mergeInitiativeCardFields(base, value) {
+  return mergeStoredCardProfile(base, value);
+}
+
 function mergeStoredCardProfile(base, value) {
   const merged = mergeProfile(base, value);
   const actorProfileId = actorProfileIdFromProfile(merged)

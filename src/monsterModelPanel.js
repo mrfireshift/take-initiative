@@ -1,6 +1,7 @@
 // DG-4b of the VTT (its docs/STUDIO_DATI_DI_GIOCO.md, DG-D7 (a)): the centre's «Mostri», the models of the GM's library
-// (monsterModelStore.js): the list with search, book and portrait, each model's stat block, «Togli». It writes on no
-// token: a token keeps its own copy of the card.
+// (monsterModelStore.js): the list with search, book and portrait, each model's stat block, «Togli»; «Nuovo mostro» and
+// «Apri» open the sheet's editor on a model (DG4-D5 (a), monsterModelEditor.js). It writes on no token: a token keeps
+// its own copy of the card.
 import { monsterModelFacts, monsterModelInitials, monsterModelSearch } from "./monsterModelCore.js";
 import { createMonsterModelStore, notifyMonsterModelsChanged, onMonsterModelsChanged } from "./monsterModelStore.js";
 import { createMonsterStatblockTextLoader } from "./monsterStatblockTextLoader.js";
@@ -16,6 +17,7 @@ export function mountMonsterModelPanel(container, {
   notifyChanged = notifyMonsterModelsChanged,
   onChanged = onMonsterModelsChanged,
   timers = globalThis,
+  openEditor = (ref) => import("./monsterModelEditor.js").then(({ openMonsterModelEditor }) => openMonsterModelEditor(ref)),
 } = {}) {
   if (!container) return { refresh: async () => {}, dispose() {} };
   const state = { models: [], query: "", open: "", armed: "", busy: false, message: { text: "", tone: "" } };
@@ -88,12 +90,16 @@ export function mountMonsterModelPanel(container, {
     open.dataset.monsterModelOpen = model.key;
     open.setAttribute("aria-expanded", String(state.open === model.key));
     open.addEventListener("click", () => void toggle(model));
+    const edit = el("button", "secondary", "Apri");
+    edit.type = "button";
+    edit.dataset.monsterModelEdit = model.key;
+    edit.addEventListener("click", () => void Promise.resolve(openEditor(model.ref)).catch((error) => console.warn("[monster-models] scheda:", error?.message || error)));
     const remove = el("button", "secondary", state.armed === model.key ? "Conferma" : "Togli");
     remove.type = "button";
     remove.disabled = state.busy;
     remove.dataset.monsterModelRemove = model.key;
     remove.addEventListener("click", () => void removeModel(model));
-    head.append(portrait(model), info, open, remove);
+    head.append(portrait(model), info, edit, open, remove);
     item.append(head);
     if (state.open === model.key) item.append(statblock(model));
     return item;
@@ -110,9 +116,15 @@ export function mountMonsterModelPanel(container, {
       state.query = search.value;
       renderList();
     });
+    const create = el("button", "secondary", "Nuovo mostro");
+    create.type = "button";
+    create.dataset.monsterModelNew = "1";
+    create.addEventListener("click", () => void Promise.resolve(openEditor("")).catch((error) => console.warn("[monster-models] scheda:", error?.message || error)));
+    const bar = el("div", "monster-model-bar");
+    bar.append(search, create);
     const list = el("div", "pack-list");
     list.dataset.monsterModelList = "1";
-    const nodes = [search, list];
+    const nodes = [bar, list];
     if (state.message.text) {
       const message = el("p", "packs-message", state.message.text);
       message.dataset.tone = state.message.tone;
@@ -131,13 +143,16 @@ export function mountMonsterModelPanel(container, {
     else list.replaceChildren(el("p", "packs-message", state.models.length ? "Nessun mostro trovato." : "Nessun mostro nella libreria."));
   }
 
-  async function toggle(model) {
-    state.open = state.open === model.key ? "" : model.key;
-    renderList();
-    if (!state.open || views.has(model.key)) return;
+  async function loadView(model) {
     const view = await statblocks.view(model.ref, { fromArchive: model.source === "5etools", revision: String(model.updatedAt) }).catch(() => null);
     views.set(model.key, view);
     if (state.open === model.key) renderList();
+  }
+
+  async function toggle(model) {
+    state.open = state.open === model.key ? "" : model.key;
+    renderList();
+    if (state.open && !views.has(model.key)) await loadView(model);
   }
 
   function disarm() {
@@ -172,7 +187,10 @@ export function mountMonsterModelPanel(container, {
   async function refresh() {
     state.models = await store.list();
     views.clear();
+    const open = state.models.find((model) => model.key === state.open);
+    if (!open) state.open = "";
     render();
+    if (open) await loadView(open);
   }
 
   const unsubscribe = onChanged(() => void refresh());
