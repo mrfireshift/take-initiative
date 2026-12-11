@@ -6,6 +6,11 @@ import {
   reconcileAllEffectsLabels,
   unmountEffectsReconciler,
 } from "./effectsReconciler.js";
+import {
+  mountElevationDecorations,
+  reconcileElevationDecorations,
+  unmountElevationDecorations,
+} from "./elevationDecorations.js";
 import { mountSpellAuraController } from "./spellAuraController.js";
 import { mountClassFeatureAuraController } from "./classFeatureAuraController.js";
 import { mountCustomAuraController } from "./customAuraController.js";
@@ -50,6 +55,7 @@ import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRun
 import {
   selectClocksToolEnabled,
   selectDistance3dToolEnabled,
+  selectElevationLabelsEnabled,
   selectEmbersAnimationsEnabled,
   selectMapEffectLabelsEnabled,
   selectReferenceToolEnabled,
@@ -331,6 +337,13 @@ const optionalRuntimes = [
     unmount: unmountEffectsReconciler,
     cleanupOwnedOutputs: cleanupOwnedEffectsLabels,
     reconcileFull: reconcileAllEffectsLabels,
+  })],
+  // L6-1 of the VTT: the elevation labels as decorations, in every window (nothing mounts on Owlbear).
+  [selectElevationLabelsEnabled, createOptionalRuntimeLifecycle({
+    name: "map-elevation-decorations",
+    mount: mountElevationDecorations,
+    unmount: unmountElevationDecorations,
+    reconcileFull: reconcileElevationDecorations,
   })],
   [selectClocksToolEnabled, createOptionalRuntimeLifecycle({
     name: "clocks-tool",

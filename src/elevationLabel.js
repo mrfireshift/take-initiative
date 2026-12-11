@@ -4,6 +4,7 @@ import { formatDistance } from "./distance3dCore.js";
 import { readElevation } from "./distance3d.js";
 import { isSpellBoardTokenActor } from "./spellBoardTokenCore.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
+import { hasCapability } from "#platform";
 
 const LABEL_OWNER_META = `${ID}/elevationLabelOf`;
 const LABEL_LAYOUT_META = `${ID}/elevationLabelLayout`;
@@ -40,7 +41,7 @@ function labelText(elevation, unit) {
   return `${arrow} ${formatDistance(Math.abs(elevation), 2)}${suffix}`;
 }
 
-function labelSpec(token, elevation, unit, hpBar) {
+export function labelSpec(token, elevation, unit, hpBar) {
   const width = Math.max(54, Math.min(118, 26 + labelText(elevation, unit).length * 6.5));
   if (hpBar) {
     return {
@@ -77,6 +78,35 @@ function differs(label, spec, tokenId) {
     label.style?.backgroundColor !== spec.color ||
     label.metadata?.[LABEL_LAYOUT_META] !== LABEL_LAYOUT_VERSION ||
     (label.visible !== false) !== spec.visible;
+}
+
+// The label of a token, as the GM writes it on Owlbear; in the VTT the same label is a decoration (L6-1 of the VTT's
+// docs/PIANO_FASE_5.md, elevationDecorations.js).
+export function buildElevationLabelItem(token, spec) {
+  const label = buildLabel()
+    .plainText(spec.text)
+    .position({ x: spec.x, y: spec.y })
+    .width(spec.width).height(LABEL_HEIGHT)
+    .padding(0)
+    .fontFamily('"Helvetica Neue", Helvetica, Arial, sans-serif')
+    .fontSize(13).fontWeight(700).lineHeight(1)
+    .textAlign("CENTER").textAlignVertical("MIDDLE")
+    .fillColor("#f8fafc").strokeColor("rgba(2,6,23,.75)").strokeWidth(1)
+    .backgroundColor(spec.color).backgroundOpacity(0.86)
+    .cornerRadius(LABEL_HEIGHT / 2).pointerWidth(0).pointerHeight(0)
+    .pointerDirection("LEFT").maxViewScale(MAX_VIEW_SCALE)
+    .attachedTo(token.id).layer("TEXT")
+    .visible(spec.visible)
+    .name(`Quota: ${token.name || "Token"}`)
+    .metadata({
+      [LABEL_OWNER_META]: token.id,
+      [LABEL_LAYOUT_META]: LABEL_LAYOUT_VERSION,
+    })
+    .build();
+  label.locked = true;
+  label.disableHit = true;
+  label.zIndex = 220010;
+  return label;
 }
 
 export function elevationLabelTokens(items = []) {
@@ -132,30 +162,7 @@ async function reconcileElevationLabels() {
       const spec = { ...labelSpec(token, elevation, unit, hpBarsByOwner.get(token.id)), visible: token.visible !== false };
       const current = labelsByOwner.get(token.id);
       if (!current) {
-        const label = buildLabel()
-          .plainText(spec.text)
-          .position({ x: spec.x, y: spec.y })
-          .width(spec.width).height(LABEL_HEIGHT)
-          .padding(0)
-          .fontFamily('"Helvetica Neue", Helvetica, Arial, sans-serif')
-          .fontSize(13).fontWeight(700).lineHeight(1)
-          .textAlign("CENTER").textAlignVertical("MIDDLE")
-          .fillColor("#f8fafc").strokeColor("rgba(2,6,23,.75)").strokeWidth(1)
-          .backgroundColor(spec.color).backgroundOpacity(0.86)
-          .cornerRadius(LABEL_HEIGHT / 2).pointerWidth(0).pointerHeight(0)
-          .pointerDirection("LEFT").maxViewScale(MAX_VIEW_SCALE)
-          .attachedTo(token.id).layer("TEXT")
-          .visible(spec.visible)
-          .name(`Quota: ${token.name || "Token"}`)
-          .metadata({
-            [LABEL_OWNER_META]: token.id,
-            [LABEL_LAYOUT_META]: LABEL_LAYOUT_VERSION,
-          })
-          .build();
-        label.locked = true;
-        label.disableHit = true;
-        label.zIndex = 220010;
-        addItems.push(label);
+        addItems.push(buildElevationLabelItem(token, spec));
       } else if (differs(current, spec, token.id)) {
         updates.set(current.id, { tokenId: token.id, spec });
       }
@@ -253,6 +260,13 @@ export async function mountElevationLabelWatcher() {
   // The labels are the GM's to write: a player client left mounted reconciled them too, twice with the GM.
   if (role !== "GM") {
     mounted = false;
+    return false;
+  }
+  // L6-1 of the VTT's docs/PIANO_FASE_5.md: a host that draws decorations gets the labels from every window's
+  // background (elevationDecorations.js); the GM's items made before go once, as when the option is turned off.
+  if (hasCapability("tokenDecorations")) {
+    mounted = false;
+    await cleanupOwnedElevationLabels().catch((error) => console.warn("[elevation-label] cleanup:", error));
     return false;
   }
   unsubscribeItems = subscribeSceneItemChanges(scheduleElevationLabels, {
