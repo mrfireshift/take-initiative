@@ -7,6 +7,11 @@ import {
   unmountEffectsReconciler,
 } from "./effectsReconciler.js";
 import {
+  mountActiveTurnDecorations,
+  reconcileActiveTurnDecorations,
+  unmountActiveTurnDecorations,
+} from "./activeTurnDecorations.js";
+import {
   mountElevationDecorations,
   reconcileElevationDecorations,
   unmountElevationDecorations,
@@ -53,6 +58,7 @@ import { removeDataCenterTool } from "./dataCenterTool.js";
 import "./aoeTargetTool.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
 import {
+  selectActiveTurnLabelEnabled,
   selectClocksToolEnabled,
   selectDistance3dToolEnabled,
   selectElevationLabelsEnabled,
@@ -344,6 +350,13 @@ const optionalRuntimes = [
     mount: mountElevationDecorations,
     unmount: unmountElevationDecorations,
     reconcileFull: reconcileElevationDecorations,
+  })],
+  // L6-2 of the VTT: the turn label as a decoration, in every window (nothing mounts on Owlbear).
+  [selectActiveTurnLabelEnabled, createOptionalRuntimeLifecycle({
+    name: "map-turn-decoration",
+    mount: mountActiveTurnDecorations,
+    unmount: unmountActiveTurnDecorations,
+    reconcileFull: reconcileActiveTurnDecorations,
   })],
   [selectClocksToolEnabled, createOptionalRuntimeLifecycle({
     name: "clocks-tool",

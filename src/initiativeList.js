@@ -154,7 +154,7 @@ import {
 } from "./initiativeSelectionProjectionCore.js";
 // L5-3 of the VTT's docs/PIANO_FASE_5.md: the fight's events to the VTT's host (nothing on Owlbear).
 import { gameEventSummary, gameEventsBetween } from "./gameEventsCore.js";
-import { reportGameEvent } from "#platform";
+import { hasCapability, reportGameEvent } from "#platform";
 import {
   advanceInitiativeState,
   createSerialProcessor,
@@ -1263,7 +1263,12 @@ const EPIC_TAG_CFG = {
     container.__initiativeMounted = true;
     const __activeTurnLabelLifecycle = createOptionalRuntimeLifecycle({
       name: "active-turn-map-label",
-      mount: () => { __activeTurnLabelRuntimeEnabled = true; },
+      // L6-2 of the VTT's docs/PIANO_FASE_5.md: a host that draws decorations gets the label from every window's
+      // background (activeTurnDecorations.js); the label made before goes once, as when the option is turned off.
+      mount: async () => {
+        if (!hasCapability("tokenDecorations")) { __activeTurnLabelRuntimeEnabled = true; return; }
+        await __cleanupOwnedActiveTurnLabels().catch((error) => console.warn("[active-label] cleanup:", error?.message || error));
+      },
       unmount: __unmountActiveTurnLabelRuntime,
       cleanupOwnedOutputs: __cleanupOwnedActiveTurnLabels,
       reconcileFull: __reconcileActiveTurnLabelRuntime,
