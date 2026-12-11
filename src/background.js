@@ -74,6 +74,7 @@ import { mountCombatLogEventSink } from "./combatLog.js";
 import { mountHistoryOwner } from "./historyOwner.js";
 import { undoHistoryThrough } from "./history.js";
 import { mountVttUndoOffer } from "./historyVttUndo.js";
+import { mountDerivedItemsSweep } from "./derivedItemsSweep.js";
 import { mountVttCopyRule } from "./vttCopyRule.js";
 import { bringLocalMonsterCards, mountImageRelink } from "#platform";
 import { mountFloorTransfer } from "./floorTransfer.js";
@@ -834,6 +835,10 @@ OBR.onReady(async () => {
     // F3-D10 of the VTT: in the VTT the GM's Ctrl+Z reaches Take Initiative's undo too (on Owlbear nothing mounts).
     void mountVttUndoOffer().catch((error) => {
       console.warn("[history] Ctrl+Z del VTT:", error?.message || error);
+    });
+    // L6-5 of the VTT: the old derived items of a campaign imported from Owlbear, taken away (on Owlbear nothing mounts).
+    void mountDerivedItemsSweep().catch((error) => {
+      console.warn("[derived-items]", error?.message || error);
     });
     // UI-16 of the VTT: what the GM may copy there (on Owlbear nothing mounts).
     void mountVttCopyRule().catch((error) => {
