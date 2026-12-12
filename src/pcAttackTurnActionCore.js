@@ -337,12 +337,23 @@ export function buildPcReadiedSpellMutation({ sourceItem, spellId = "", slotLeve
 // - an attack roll this attacker makes with a pill's advantage (Help, Distracting Strike, Guiding Bolt), which it spends;
 // - the attacker hidden: advantage, and the attack gives it away; the target hidden: disadvantage, if it is not seen.
 // Nothing about the roll for an attack without one (Magic Missile, an arrow that replaces the roll).
-export function pcAttackTargetNotes({ attack = null, targetItem = null, sourceItem = null, items = [] } = {}) {
+// FV-10b of the VTT (EV-D3 (a): line of sight and cover are proposed): `map`, what the map says ({ cover, sees } from
+// spatial.cover and spatial.canSee; "unknown" on Owlbear, where nothing is added).
+export function pcAttackTargetNotes({ attack = null, targetItem = null, sourceItem = null, items = [], map = null } = {}) {
   if (!attack || !targetItem) return [];
   const save = pcAttackSave(attack);
-  if (save) return save === "dex" && hasActiveCondition(targetItem, DODGE_CONDITION) ? ["Schivata: vantaggio al TS su Destrezza."] : [];
+  if (save) {
+    const notes = save === "dex" && hasActiveCondition(targetItem, DODGE_CONDITION) ? ["Schivata: vantaggio al TS su Destrezza."] : [];
+    if (save === "dex" && COVER_SAVE_NOTES[map?.cover]) notes.push(COVER_SAVE_NOTES[map.cover]);
+    return notes;
+  }
   if (attack.mode || attack.spell?.delivery === "auto") return [];
   const notes = [];
+  // Spell Sniper ignores half and three-quarters cover on a spell's ranged attack.
+  const sniper = !!sourceItem && !!(attack.cantrip || attack.spell) && attack.range === "ranged"
+    && sanitizeFeats(sourceItem.metadata?.[META_KEY]?.initiativeCard?.[FEATS_FIELD]).some((entry) => entry.id === "cecchino-magico");
+  if (COVER_ATTACK_NOTES[map?.cover] && !(sniper && map.cover !== "total")) notes.push(COVER_ATTACK_NOTES[map.cover]);
+  if (map?.sees === "no") notes.push("Non lo vede (proposta): svantaggio all'attacco.");
   if (hasActiveCondition(targetItem, DODGE_CONDITION)) notes.push("Schivata: svantaggio all'attacco, se il bersaglio vede chi attacca.");
   if (hiddenPills(targetItem).length) notes.push("Bersaglio nascosto: svantaggio all'attacco, se chi attacca non lo vede.");
   // Skulker (lot F8-1 of docs/STUDIO_TALENTI.md): a ranged weapon's miss does not reveal it.
@@ -362,6 +373,18 @@ export function pcAttackTargetNotes({ attack = null, targetItem = null, sourceIt
   notes.push(...featAttackNotes({ attack, targetItem, sourceItem }));
   return notes;
 }
+
+// FV-10b: the cover the map proposes (spatial.cover, by the method of the DMG).
+const COVER_ATTACK_NOTES = Object.freeze({
+  half: "Mezza copertura (proposta): +2 alla CA.",
+  "three-quarters": "Tre quarti di copertura (proposta): +5 alla CA.",
+  total: "Copertura totale (proposta): non si può bersagliare.",
+});
+const COVER_SAVE_NOTES = Object.freeze({
+  half: "Mezza copertura (proposta): +2 al TS su Destrezza.",
+  "three-quarters": "Tre quarti di copertura (proposta): +5 al TS su Destrezza.",
+  total: "Copertura totale (proposta): non si può bersagliare.",
+});
 
 // Lot F1 of docs/STUDIO_TALENTI.md: what the feats remind about an attack roll and its damage, never a roll of their own.
 // Crusher's critical gives advantage to the attacks against its target, Slasher's critical disadvantage to its target's

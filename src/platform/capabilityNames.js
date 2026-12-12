@@ -38,6 +38,7 @@ export const CAPABILITY_NAMES = Object.freeze([
   "boardDice",
   // L10-0 of the VTT (contract 1.42): environment, the physical effects of the zones drawn on the map.
   "environmentEffects",
+  "spatialQueries",
 ]);
 
 // Every known capability as a boolean: true only when the host says exactly true. Unknown names are ignored, so an

@@ -378,6 +378,32 @@ export function setZoneEffects(zoneId, effects) {
   }
 }
 
+// FV-10 of the VTT (contract 1.43, capability spatialQueries): the facts of the map with walls, lights, zones and
+// senses, for the rules' proposals. Synchronous. Each answer is "unknown" (or null) outside the host, with one older
+// than 1.43, or when the host cannot answer: Take Initiative then does as without them. Places: a token's id or a point
+// { x, y } of the scene; cells: { x, y, width, height } (the rest ignored), the answer their indices.
+const UNKNOWN_SEEING = Object.freeze({ sees: "unknown", obscured: "unknown", light: "unknown" });
+const UNKNOWN_COVER = Object.freeze({ grade: "unknown", method: "dmg" });
+function askSpatial(fallback, question) {
+  const host = findHost();
+  const spatial = host && !hostContractError(host) ? host.spatial : null;
+  if (!spatial || typeof spatial !== "object") return fallback;
+  try {
+    return question(spatial) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+export const spatial = Object.freeze({
+  lineOfSight: (from, to) => askSpatial("unknown", (s) => s.lineOfSight(from, to)),
+  lineOfEffect: (from, to) => askSpatial("unknown", (s) => s.lineOfEffect(from, to)),
+  cover: (attacker, target) => askSpatial(UNKNOWN_COVER, (s) => s.cover(attacker, target)),
+  lightLevelAt: (point, observer) => askSpatial("unknown", (s) => s.lightLevelAt(point, observer)),
+  canSee: (observer, target) => askSpatial(UNKNOWN_SEEING, (s) => s.canSee(observer, target)),
+  clipCells: (origin, cells, block) => askSpatial(null, (s) => s.clipCells(origin, cells, block)),
+  path: (token, waypoints) => askSpatial(null, (s) => s.path(token, waypoints)),
+});
+
 // SB-4 (contract 1.13): the phases of the middle button on a token of the GM's map ({ id, phase: "press" | "release" |
 // "cancel", box }, box in the units of anchorPosition). false when the host is older: then offerItemInspect.
 export function offerItemPeek(offer) {

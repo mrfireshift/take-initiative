@@ -158,6 +158,20 @@ export function setZoneEffects() {
   return false;
 }
 
+// FV-10 of the VTT: Owlbear knows no walls nor lights for the rules; every answer is "unknown" and Take Initiative
+// proposes as it always did (D6, EV-D12).
+const UNKNOWN_SEEING = Object.freeze({ sees: "unknown", obscured: "unknown", light: "unknown" });
+const UNKNOWN_COVER = Object.freeze({ grade: "unknown", method: "dmg" });
+export const spatial = Object.freeze({
+  lineOfSight: () => "unknown",
+  lineOfEffect: () => "unknown",
+  cover: () => UNKNOWN_COVER,
+  lightLevelAt: () => "unknown",
+  canSee: () => UNKNOWN_SEEING,
+  clipCells: () => null,
+  path: () => null,
+});
+
 // L5-3 of the VTT: nobody on Owlbear listens to the fight's events.
 export function reportGameEvent() {
   return false;

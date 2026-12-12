@@ -71,7 +71,8 @@ import { currentSceneEpoch } from "./sceneEpoch.js";
 import { areaCentreHeight, areaSolid, splitByHeight } from "./areaHeightCore.js";
 import { readAbsoluteElevation } from "./distance3d.js";
 import { currentFloorBase, floorBaseOf } from "./floorHeightCore.js";
-import { floors } from "#platform";
+import { floors, hasCapability, spatial } from "#platform";
+import { areaWallBlock, splitByWalls } from "./areaWallsCore.js";
 
 const TOOL_ID = `${ID}/aoe-target-tool`;
 const MODE_IDS = {
@@ -1605,6 +1606,22 @@ function showOutOfHeight(ids, candidates) {
   void OBR.notification.show(`Fuori in altezza: ${names.join(", ")}`, "INFO").catch(() => {});
 }
 
+// FV-10b of the VTT: the creatures an area would take but for a wall between them and its origin, named.
+function showBehindWall(ids, candidates) {
+  if (!ids.length) return;
+  const names = ids.map((id) => String(candidates.find((item) => item.id === id)?.name || "").trim() || "Token");
+  void OBR.notification.show(`Dietro un muro: ${names.join(", ")}`, "INFO").catch(() => {});
+}
+
+// FV-10b: the area's cells the host keeps from its origin, with its walls (null on Owlbear, or when it does not know).
+function wallsSplit(area, rule, ids, candidates, bounds, hits) {
+  if (!ids.length || !area?.origin || !Array.isArray(area.cells) || !hasCapability("spatialQueries")) return ids;
+  const kept = spatial.clipCells(area.origin, area.cells, areaWallBlock(rule?.spellId));
+  const { hit, behindWall } = splitByWalls({ area, ids, kept, hits, candidates: candidates.map((item, index) => ({ id: item.id, bounds: bounds[index] })) });
+  showBehindWall(behindWall, candidates);
+  return hit;
+}
+
 async function findHitTargetIds(area, rule = null, { areaItem = null } = {}) {
   const sceneMetadata = await OBR.scene.getMetadata().catch(() => ({}));
   const order = sceneMetadata?.[STATE_KEY]?.order || [];
@@ -1618,7 +1635,7 @@ async function findHitTargetIds(area, rule = null, { areaItem = null } = {}) {
   const hits = containsOnly ? areaContainsBounds : areaHitsBounds;
   // MP-7: a sphere, a cylinder or a cube takes only the creatures at its height; cones and lines take every height.
   const solid = areaSolid({ rule, type: area?.type });
-  if (!solid) return candidates.filter((item, index) => hits(area, bounds[index])).map((item) => item.id);
+  if (!solid) return wallsSplit(area, rule, candidates.filter((item, index) => hits(area, bounds[index])).map((item) => item.id), candidates, bounds, hits);
   const [centreHeight, scale] = await Promise.all([
     areaCentreHeightOf(rule, areaItem),
     OBR.scene.grid.getScale().catch(() => ({ parsed: { multiplier: 1.5 } })),
@@ -1632,7 +1649,7 @@ async function findHitTargetIds(area, rule = null, { areaItem = null } = {}) {
     candidates: candidates.map((item, index) => ({ id: item.id, bounds: bounds[index], height: readAbsoluteElevation(item) })),
   });
   showOutOfHeight(outOfHeight, candidates);
-  return hit;
+  return wallsSplit(area, rule, hit, candidates, bounds, hits);
 }
 
 async function selectAreaTargets(area, areaItem = null) {

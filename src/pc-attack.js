@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { hasCapability, spatial } from "#platform";
 import { ID } from "./constants.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import { createPcAttackRuntime, pcAttackSmiteSlotPlans, pcAttackSpellSlotPlan } from "./pcAttackExecution.js";
@@ -2766,8 +2767,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     hint.textContent=message;hint.hidden=!message;
     // What the target's state means for this attack (a creature in Dodge): a reminder, the dice stay the table's.
     if(targetNote) {
+      // FV-10b of the VTT: the cover and the sight the map proposes (nothing on Owlbear).
+      const map=draft.targetId && presentation.item?.id && hasCapability("spatialQueries")
+        ?{cover:spatial.cover(presentation.item.id,draft.targetId).grade,sees:spatial.canSee(presentation.item.id,draft.targetId).sees}:null;
       const notes=pcAttackTargetNotes({attack:resolved(),targetItem:targetById(draft.targetId),sourceItem:presentation.item,
-        items:[presentation.item,...presentation.targets]});
+        items:[presentation.item,...presentation.targets],map});
       targetNote.textContent=notes.join(" ");targetNote.hidden=!notes.length;
     }
     renderTargetFacts();

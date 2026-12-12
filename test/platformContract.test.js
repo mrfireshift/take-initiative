@@ -157,6 +157,32 @@ test("L5-3 of the VTT: the game events go to a host that takes them, and nowhere
   }
 });
 
+test("FV-10 of the VTT: spatial asks a host that answers, and is unknown elsewhere", async () => {
+  assert.equal(platform.spatial.lineOfSight("a", "b"), "unknown");
+  assert.deepEqual(platform.spatial.cover("a", "b"), { grade: "unknown", method: "dmg" });
+  assert.equal(platform.spatial.clipCells({ x: 0, y: 0 }, [], "movement"), null);
+  const previous = globalThis.window;
+  try {
+    const vtt = await import("../src/platform/vtt/index.js?fv-10");
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.42`, sdk: {}, capabilities: {} } };
+    assert.deepEqual(vtt.spatial.canSee("a", "b"), { sees: "unknown", obscured: "unknown", light: "unknown" });
+    const spatial = {
+      lineOfSight: (from, to) => (from === "a" && to === "b" ? "no" : "yes"), lineOfEffect: () => "yes", cover: () => ({ grade: "half", method: "dmg" }),
+      lightLevelAt: () => "dim", canSee: () => { throw new Error("no"); }, clipCells: () => [1], path: () => undefined,
+    };
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.43`, sdk: {}, capabilities: { spatialQueries: true }, spatial } };
+    assert.equal(vtt.spatial.lineOfSight("a", "b"), "no");
+    assert.deepEqual(vtt.spatial.cover("a", "b"), { grade: "half", method: "dmg" });
+    assert.equal(vtt.spatial.lightLevelAt({ x: 0, y: 0 }), "dim");
+    assert.deepEqual(vtt.spatial.canSee("a", "b"), { sees: "unknown", obscured: "unknown", light: "unknown" }, "an answer that fails");
+    assert.deepEqual(vtt.spatial.clipCells({ x: 0, y: 0 }, [], "spread"), [1]);
+    assert.equal(vtt.spatial.path("a", []), null);
+  } finally {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  }
+});
+
 test("L10-2 of the VTT: the zones' effects go to a host that keeps them, and nowhere else", async () => {
   const effects = [{ kind: "darkness", magical: true, level: 2 }];
   assert.equal(platform.setZoneEffects("zona", effects), false);

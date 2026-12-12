@@ -191,3 +191,20 @@ test("the Combat Log says what Help and Hide left", () => {
   assert.match(lines(plan("hide", { stealth: 14 })), /Azione: Nascondersi · Furtività 14/);
   assert.match(lines(plan("hide")), /Azione: Nascondersi · senza il totale di Furtività/);
 });
+
+test("FV-10b of the VTT: the cover and the sight the map proposes, Spell Sniper ignoring half and three-quarters", () => {
+  const attack = pcAttackResolvedAction(sword);
+  assert.deepEqual(pcAttackTargetNotes({ attack, targetItem: ghoul, sourceItem: aria, items: [aria, ghoul], map: { cover: "half", sees: "yes" } }),
+    ["Mezza copertura (proposta): +2 alla CA."]);
+  assert.deepEqual(pcAttackTargetNotes({ attack, targetItem: ghoul, sourceItem: aria, items: [aria, ghoul], map: { cover: "three-quarters", sees: "no" } }),
+    ["Tre quarti di copertura (proposta): +5 alla CA.", "Non lo vede (proposta): svantaggio all'attacco."]);
+  assert.deepEqual(pcAttackTargetNotes({ attack, targetItem: ghoul, sourceItem: aria, items: [aria, ghoul], map: { cover: "unknown", sees: "unknown" } }), [], "Owlbear");
+  assert.deepEqual(pcAttackTargetNotes({ attack: pcAttackResolvedAction(cantrips, "sacred-flame"), targetItem: ghoul, sourceItem: aria, items: [aria, ghoul], map: { cover: "half", sees: "yes" } }),
+    ["Mezza copertura (proposta): +2 al TS su Destrezza."]);
+  const sniper = creature("aria", { initiativeCard: { feats: [{ id: "cecchino-magico" }] } });
+  const bolt = pcAttackResolvedAction(cantrips, "fire-bolt");
+  assert.equal(pcAttackTargetNotes({ attack: bolt, targetItem: ghoul, sourceItem: sniper, items: [sniper, ghoul], map: { cover: "half", sees: "yes" } })
+    .some((note) => note.startsWith("Mezza copertura")), false, "Spell Sniper");
+  assert.ok(pcAttackTargetNotes({ attack: bolt, targetItem: ghoul, sourceItem: sniper, items: [sniper, ghoul], map: { cover: "total", sees: "yes" } })
+    .includes("Copertura totale (proposta): non si può bersagliare."));
+});
