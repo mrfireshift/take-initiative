@@ -29,6 +29,9 @@ export const CAPABILITY_NAMES = Object.freeze([
   // What Take Initiative draws on the tokens, drawn by the host without items (offerDecorations, L6-0 of the VTT's
   // docs/PIANO_FASE_5.md, contract 1.34).
   "tokenDecorations",
+  // The rolls drawn by the host's server, delivered by visibility and kept in the campaign's log (dice, TD-0 of the
+  // VTT's docs/STUDIO_TIRADADI.md, contract 1.35). The tray uses them from TD-1.
+  "serverDice",
 ]);
 
 // Every known capability as a boolean: true only when the host says exactly true. Unknown names are ignored, so an
