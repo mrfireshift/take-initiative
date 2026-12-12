@@ -1,0 +1,60 @@
+// GG-19 of the VTT (contract 1.46): the tracker in a window of any size, in the VTT only.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as obr from "../src/platform/obr/index.js";
+import * as vtt from "../src/platform/vtt/index.js";
+import { applyTrackerFit, FIT_CLASS, FIT_RULES, fitMinimum } from "../src/platform/vtt/trackerFit.js";
+import { CONTRACT_MAJOR } from "../src/platform/vtt/hostContractCore.js";
+
+test("GG-19: Owlbear keeps its fixed tracker: no fit in the window, no rules in the page", () => {
+  assert.deepEqual(obr.windowFit("compact", 156), {});
+  assert.equal(obr.fitTrackerPage({}), false);
+});
+
+test("GG-19: the VTT asks for a fitted window only from a host with fitWindows", async () => {
+  const previous = globalThis.window;
+  try {
+    assert.deepEqual(vtt.windowFit("compact", 156), {});
+    // The capabilities are read once a host answers: a fresh module for each host.
+    const older = await import("../src/platform/vtt/index.js?gg19-older");
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.45`, sdk: {}, capabilities: {} } };
+    assert.deepEqual(older.windowFit("compact", 156), {});
+    assert.equal(older.fitTrackerPage({}), false);
+    const fitting = await import("../src/platform/vtt/index.js?gg19-fit");
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.46`, sdk: {}, capabilities: { fitWindows: true } } };
+    assert.deepEqual(fitting.windowFit("compact", 156), { fit: { width: 360, height: 156 } });
+    assert.deepEqual(fitting.windowFit("classic", 900), { fit: { width: 300, height: 320 } });
+  } finally {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  }
+});
+
+test("GG-19: the smallest window of each view; the compact as tall as it asks, never under 100", () => {
+  assert.deepEqual(fitMinimum("compact", 234), { width: 360, height: 234 });
+  assert.deepEqual(fitMinimum("compact", 40), { width: 360, height: 100 });
+  assert.deepEqual(fitMinimum("compact", undefined), { width: 360, height: 156 });
+  assert.deepEqual(fitMinimum("classic"), { width: 300, height: 320 });
+});
+
+test("GG-19: the page marks its parts, adds its rules once and the class that turns them on", () => {
+  const added = [];
+  const classes = new Set();
+  const documentRef = {
+    documentElement: { classList: { add: (name) => classes.add(name) } },
+    head: { appendChild: (node) => added.push(node) },
+    getElementById: (id) => added.find((node) => node.id === id) ?? null,
+    createElement: () => ({ id: "", textContent: "" }),
+  };
+  const list = { dataset: {} }, round = { dataset: {} };
+  assert.equal(applyTrackerFit(documentRef, { list, round }), true);
+  assert.equal(applyTrackerFit(documentRef, { list, round }), true);
+  assert.equal(added.length, 1);
+  assert.equal(added[0].textContent, FIT_RULES);
+  assert.ok(classes.has(FIT_CLASS));
+  assert.equal(list.dataset.fitPart, "list");
+  assert.equal(round.dataset.fitPart, "round");
+  // Every rule needs the class: nothing changes where the page does not add it.
+  for (const rule of FIT_RULES.split("}").map((part) => part.trim()).filter(Boolean)) assert.match(rule, new RegExp(`^html\\.${FIT_CLASS} `));
+  assert.equal(applyTrackerFit(null, {}), false);
+});

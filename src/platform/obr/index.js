@@ -130,6 +130,16 @@ export function windowView() {
   return {};
 }
 
+// GG-19 of the VTT (contract 1.46): Owlbear's popovers have the size Take Initiative asks; the tracker keeps its fixed
+// layout there.
+export function windowFit() {
+  return {};
+}
+
+export function fitTrackerPage() {
+  return false;
+}
+
 export function windowState() {
   return null;
 }

@@ -154,7 +154,7 @@ import {
 } from "./initiativeSelectionProjectionCore.js";
 // L5-3 of the VTT's docs/PIANO_FASE_5.md: the fight's events to the VTT's host (nothing on Owlbear).
 import { gameEventSummary, gameEventsBetween } from "./gameEventsCore.js";
-import { hasCapability, reportGameEvent } from "#platform";
+import { fitTrackerPage, hasCapability, reportGameEvent } from "#platform";
 import {
   advanceInitiativeState,
   createSerialProcessor,
@@ -3237,6 +3237,8 @@ track.style.paddingBottom = "8px";
 trackWrap.appendChild(track);
 // Lot M5 of the animations study: the HP bars slide to their new width (src/hpBarSlide.js; only the drawing).
 installHPBarSlide(track);
+// GG-19 of the VTT: the tracker follows its window's size there (src/platform/vtt/trackerFit.js); nothing on Owlbear.
+fitTrackerPage({ list: trackWrap, round: roundPill });
 // Lot U11 (UX-08): the GM's empty tracker says so and offers "Aggiungi attori", the header's "+" (in the compact
 // layout, the "…" menu's). Players see nothing. Beside the track, not in it: the card renders replace the track's nodes.
 const trackerEmptyNotice = document.createElement("div");

@@ -4,6 +4,7 @@
 // AGENTS.md, checked by test/platformContract.test.js).
 import { normalizeCapabilities } from "../capabilityNames.js";
 import { findHost, hostContractError } from "./hostContractCore.js";
+import { applyTrackerFit, fitMinimum } from "./trackerFit.js";
 import { fiveToolsSourceOf } from "../../fiveToolsArchiveCore.js";
 import { createRecordDatabase } from "./recordDatabase.js";
 import { RECORDS_MOVED_NOTICE, moveBrowserRecords, recordDatabasePlace } from "./recordMigration.js";
@@ -276,6 +277,17 @@ export function windowView(view) {
   const host = findHost();
   if (!host || hostContractError(host) || typeof view !== "string" || !view) return {};
   return { view };
+}
+
+// GG-19 of the VTT's docs/STUDIO_GESTIONE_GIOCATORI.md (GG-D23 (a), contract 1.46, capability fitWindows): the
+// tracker's window takes any size the user gives it, down to the smallest its view fills, and its page gets that size;
+// fitTrackerPage switches the tracker's own rules on (trackerFit.js). Without the capability, nothing changes.
+export function windowFit(view, height) {
+  return hasCapability("fitWindows") ? { fit: fitMinimum(view, height) } : {};
+}
+
+export function fitTrackerPage(parts) {
+  return hasCapability("fitWindows") && applyTrackerFit(globalThis.document, parts);
 }
 
 // L4-1 of the VTT's docs/PIANO_FASE_5.md (contract 1.27, capability windowManagement): Take Initiative's windows as the
