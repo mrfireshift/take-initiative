@@ -1,6 +1,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { openTrackedPopover } from "./popoverDragHost.js";
+import { windowView } from "#platform";
 import { compactTrackerViewportWidth } from "./trackerCompactSizingCore.js";
 import { localTrackerView, moveTrackerPlacement, normalizeTrackerPlacement, sharedTrackerView, toggleTrackerSide, trackerPlacementFrame,
   trackerSidePanelAnchor } from "./trackerPlacementCore.js";
@@ -366,6 +367,8 @@ export async function openTrackerPopover({ refresh = false, reposition = false, 
     disableClickAway: true,
     marginThreshold: 12,
     hidePaper: true,
+    // GG-18 of the VTT: the host keeps a size per view; nothing on Owlbear.
+    ...windowView(compact ? TRACKER_LAYOUT_COMPACT : TRACKER_LAYOUT_CLASSIC),
   });
   if (compact) {
     const [actualHeight, actualWidth] = await Promise.all([

@@ -269,6 +269,15 @@ export function keepWindowBesideItem(windowId, itemId) {
   }
 }
 
+// GG-18 of the VTT's docs/STUDIO_GESTIONE_GIOCATORI.md (GG-D22 (a), contract 1.45): the view a window opens in, a field
+// of its popover options: the host remembers the size the user gave it per view (the tracker's compact and extended).
+// An older host ignores the field.
+export function windowView(view) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof view !== "string" || !view) return {};
+  return { view };
+}
+
 // L4-1 of the VTT's docs/PIANO_FASE_5.md (contract 1.27, capability windowManagement): Take Initiative's windows as the
 // host shows them. windowState(id): { id, front, modal, left, top, width, height } or null when it is not open (or the
 // host is older). onWindowChange(listener): { id, change: "open" | "close" | "front" }; returns the function that stops

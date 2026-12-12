@@ -265,3 +265,8 @@ test("L9-2 of the VTT: the host's measures only from a host that offers them", a
     else globalThis.window = previous;
   }
 });
+
+test("GG-18 of the VTT: outside a host the tracker's view adds nothing to its window", () => {
+  assert.deepEqual(platform.windowView("compact"), {});
+  assert.deepEqual(platform.windowView(""), {});
+});

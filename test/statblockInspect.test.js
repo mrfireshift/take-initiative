@@ -142,3 +142,21 @@ test("SB-5: the window beside a token: Owlbear does without; the VTT asks a host
     else globalThis.window = previous;
   }
 });
+
+test("GG-18 of the VTT: the tracker's view in its window: nothing on Owlbear nor outside a host, the field in the VTT", () => {
+  assert.deepEqual(obr.windowView("compact"), {});
+  const previous = globalThis.window;
+  try {
+    assert.deepEqual(vtt.windowView("compact"), {});
+    globalThis.window = { __tivttHost: { contractVersion: "1.45", sdk: {} } };
+    assert.deepEqual(vtt.windowView("compact"), { view: "compact" });
+    assert.deepEqual(vtt.windowView("classic"), { view: "classic" });
+    assert.deepEqual(vtt.windowView(""), {});
+    globalThis.window = { __tivttHost: { contractVersion: "2.0", sdk: {} } };
+    assert.deepEqual(vtt.windowView("compact"), {});
+  } finally {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  }
+});
+

@@ -125,6 +125,11 @@ export function keepWindowBesideItem() {
 
 // L4-1 of the VTT: Owlbear does not tell where its popovers are, which is in front, nor raises one; Take Initiative keeps
 // its own ways there (docs/STUDIO_ORDINE_RIQUADRI.md).
+// GG-18 of the VTT (contract 1.45): Owlbear has one size per popover; the tracker's view is not told.
+export function windowView() {
+  return {};
+}
+
 export function windowState() {
   return null;
 }
