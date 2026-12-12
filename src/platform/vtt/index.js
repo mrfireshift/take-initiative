@@ -35,6 +35,14 @@ export function serverDice() {
   return dice && typeof dice.roll === "function" && typeof dice.onRoll === "function" ? dice : null;
 }
 
+// TD-9 of the VTT (docs/STUDIO_TIRADADI.md, contract 1.38, capability boardDice): the dice board, a transparent window
+// over the map ({ open, close, isOpen, pointOnBoard, view, onViewChange }); null outside the host or without it.
+export function diceBoard() {
+  if (!hasCapability("boardDice")) return null;
+  const board = findHost()?.diceBoard;
+  return board && ["open", "close", "isOpen", "pointOnBoard", "view", "onViewChange"].every((name) => typeof board[name] === "function") ? board : null;
+}
+
 // TD-D14 (a) of the VTT (docs/STUDIO_TIRADADI.md, contract 1.37): how the GM plays the campaign in the VTT, "tavolo" or
 // "online", which is Take Initiative's play mode there (its room profile): one switch, the VTT's. null outside the host
 // or with a host of before 1.37: the room profile of Take Initiative's options, as on Owlbear.

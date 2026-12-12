@@ -34,6 +34,8 @@ export const CAPABILITY_NAMES = Object.freeze([
   "serverDice",
   // TD-4 of the VTT (contract 1.36): the GM's dice go to the table (visibility "table"); tableScreen in its window.
   "tableDice",
+  // TD-9 of the VTT (contract 1.38): a transparent window over the map for the dice thrown on it (diceBoard).
+  "boardDice",
 ]);
 
 // Every known capability as a boolean: true only when the host says exactly true. Unknown names are ignored, so an

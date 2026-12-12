@@ -22,6 +22,11 @@ export function serverDice() {
   return null;
 }
 
+// TD-9 of the VTT: Owlbear has no window over its map that lets the clicks through; the dice stay in the tray.
+export function diceBoard() {
+  return null;
+}
+
 // TD-D14 of the VTT: on Owlbear the play mode is the room profile of Take Initiative's options.
 export function campaignMode() {
   return null;
