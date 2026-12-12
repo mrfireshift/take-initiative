@@ -72,10 +72,10 @@ function fakeServer({ fail = null } = {}) {
       n += 1;
       const groups = request.groups.map((group) => ({
         sides: group.sides, sign: group.sign, ...(group.keep ? { keep: group.keep } : {}),
-        dice: Array.from({ length: group.count }, (_, index) => ({ value: group.values ? group.values[index] : Math.min(group.sides, index + 2), kept: !group.keep || index >= group.count - group.keep.count })),
+        dice: Array.from({ length: group.count }, (_, index) => ({ value: Math.min(group.sides, index + 2), kept: !group.keep || index >= group.count - group.keep.count })),
       }));
       const total = groups.reduce((sum, group) => sum + group.sign * group.dice.filter((die) => die.kept).reduce((s, die) => s + die.value, 0), 0) + request.modifier;
-      return { n, id: `srv-${n}`, at: 1000 + n, uid: "p1", role: "player", name: "Mario (registro)", connection: "c1", visibility: request.visibility, groups, modifier: request.modifier, total, data: request.data, ...(request.groups.some((group) => group.values) ? { manual: true } : {}) };
+      return { n, id: `srv-${n}`, at: 1000 + n, uid: "p1", role: "player", name: "Mario (registro)", connection: "c1", visibility: request.visibility, groups, modifier: request.modifier, total, data: request.data };
     },
     onRoll(listener) { listeners.add(listener); return () => listeners.delete(listener); },
   };
@@ -283,44 +283,4 @@ test("TD-4: il riquadro dei tiri altrui sul tavolo è largo 90 mm dello schermo,
   assert.ok(short.height <= 400);
   // Never smaller than the usual window.
   assert.equal(diceNoticeLayout({ pxPerMm: 1, calibrated: true }, 2000).width, NOTICE_WIDTH);
-});
-
-test("TD-5: «A mano» su Owlbear: i valori scritti diventano il tiro, con manual, e vanno agli altri come un tiro estratto", async () => {
-  const { diceRollHeading } = await import("../src/diceTrayCore.js");
-  const sdk = fakeSdk();
-  const service = createDiceService({ sdk });
-  assert.equal(service.canRollManual(), true);
-  const parsed = parsedOf("1d20+1d6+2", "advantage");
-  const record = await service.roll({ parsed, throws: throwsOf(parsed), player, values: [[4, 17], [6]] });
-  assert.equal(record.manual, true);
-  assert.equal(record.total, 17 + 6 + 2);
-  assert.deepEqual(record.groups[0].dice, [{ value: 4, kept: false }, { value: 17, kept: true }]);
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(sdk.sent[0].data.manual, true);
-  assert.equal(diceRollHeading(record), "Mario · a mano");
-  // Values that do not fit the formula: refused, nothing sent.
-  for (const values of [[[21, 3], [6]], [[4, 17]], [[4], [6]], [[4, 1.5], [6]]]) {
-    await assert.rejects(service.roll({ parsed, throws: throwsOf(parsed), player, values }), /Valori non validi/);
-  }
-  assert.equal(sdk.sent.length, 1);
-});
-
-test("TD-5: «A mano» nel VTT: i valori vanno al server con la richiesta, solo con manualDice; torna manual", async () => {
-  const server = fakeServer();
-  const service = createDiceService({ sdk: fakeSdk(), serverDice: () => server, manualDice: () => true });
-  assert.equal(service.canRollManual(), true);
-  const parsed = parsedOf("2d8-1d4");
-  const record = await service.roll({ parsed, throws: throwsOf(parsed), player, values: [[3, 8], [2]] });
-  assert.deepEqual(server.requests[0].groups, [{ sides: 8, count: 2, sign: 1, values: [3, 8] }, { sides: 4, count: 1, sign: -1, values: [2] }]);
-  assert.equal(record.manual, true);
-  assert.equal(record.total, 9);
-  // A drawn roll carries no values.
-  await service.roll({ parsed, throws: throwsOf(parsed), player });
-  assert.equal(server.requests[1].groups.some((group) => "values" in group), false);
-  // A host of before 1.38 would draw: refused, never sent.
-  const olderServer = fakeServer();
-  const older = createDiceService({ sdk: fakeSdk(), serverDice: () => olderServer });
-  assert.equal(older.canRollManual(), false);
-  await assert.rejects(older.roll({ parsed, throws: throwsOf(parsed), player, values: [[3, 8], [2]] }), /a mano non disponibile/);
-  assert.equal(olderServer.requests.length, 0);
 });

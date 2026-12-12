@@ -9,7 +9,6 @@
 //   draws instead (TD-D3). onRoll hears every roll this window may see, its own included.
 import {
   createDiceRollRecord,
-  diceResultFromValues,
   formatDiceFormula,
   normalizeDiceRollRecord,
   rollDiceFormula,
@@ -43,21 +42,18 @@ export function diceRecordFromServerRoll(roll) {
     ...(roll.visibility === "hidden" ? { hidden: true } : {}),
     ...(roll.visibility === "gm" ? { toGm: true } : {}),
     ...(roll.visibility === "table" ? { toTable: true } : {}),
-    ...(roll.manual === true ? { manual: true } : {}),
   });
 }
 
 // The request of the host's dice (DiceRequest of the VTT's contract) for a formula already read.
-// `visibility` (TD-2): "public", "hidden" (the GM's) or "gm" (a player's to the GM). `values` (TD-5): the values of
-// real dice, one list a group, which the server keeps (contract 1.38, capability manualDice).
-export function serverDiceRequest({ parsed, throws, player = {}, character = "", style = "", visibility = "public", values = null }) {
+// `visibility` (TD-2): "public", "hidden" (the GM's) or "gm" (a player's to the GM).
+export function serverDiceRequest({ parsed, throws, player = {}, character = "", style = "", visibility = "public" }) {
   return {
-    groups: parsed.groups.map((group, index) => ({
+    groups: parsed.groups.map((group) => ({
       sides: group.sides,
       count: group.count,
       sign: group.sign < 0 ? -1 : 1,
       ...(group.keep ? { keep: { mode: group.keep.mode === "low" ? "low" : "high", count: group.keep.count } } : {}),
-      ...(Array.isArray(values) ? { values: [...values[index]] } : {}),
     })),
     modifier: parsed.modifier || 0,
     visibility: DICE_VISIBILITIES.includes(visibility) ? visibility : "public",
@@ -87,9 +83,8 @@ export function diceRollPlaceholder(parsed, throws) {
 }
 
 // `readSession`: the history of this browser's session (Owlbear, a VTT without serverDice).
-// `tableDice`: whether the host takes the GM's rolls to the table (TD-4). `manualDice`: whether the host's server keeps
-// the values of real dice (TD-5).
-export function createDiceService({ sdk, serverDice = () => null, tableDice = () => false, manualDice = () => false, readSession = () => [], warn = (...args) => console.warn(...args) }) {
+// `tableDice`: whether the host takes the GM's rolls to the table (TD-4).
+export function createDiceService({ sdk, serverDice = () => null, tableDice = () => false, readSession = () => [], warn = (...args) => console.warn(...args) }) {
   // The others see the roll while the roller's tray plays it; a screen that opens later finds it in the player's
   // metadata (Owlbear Rodeo Dice does the same).
   async function shareRoll(record) {
@@ -101,25 +96,20 @@ export function createDiceService({ sdk, serverDice = () => null, tableDice = ()
   }
 
   // `parsed`: the formula read by parseDiceFormula (with withAdvantage); `throws`: diceThrowParameters for its
-  // physical dice; `visibility`: one of DICE_VISIBILITIES; `values` (TD-5 of the VTT, «A mano»): the values read on real
-  // dice, one list a group of `parsed`, kept instead of drawn and marked `manual`. Resolves with the record of the roll;
-  // fails with the reason.
-  async function roll({ parsed, throws, player = {}, character = "", style = "", visibility = "public", values = null, id = globalThis.crypto.randomUUID() }) {
+  // physical dice; `visibility`: one of DICE_VISIBILITIES. Resolves with the record of the roll; fails with the reason.
+  async function roll({ parsed, throws, player = {}, character = "", style = "", visibility = "public", id = globalThis.crypto.randomUUID() }) {
     if (!parsed?.ok) throw new Error(parsed?.error || "Formula non valida.");
     if (!DICE_VISIBILITIES.includes(visibility)) throw new Error("Visibilità del tiro non valida.");
-    const written = values === null || values === undefined ? null : diceResultFromValues(parsed, values);
-    if (values !== null && values !== undefined && !written) throw new Error("Valori non validi per questi dadi.");
     const host = serverDice();
     if (visibility === "table" && !(host && tableDice())) throw new Error("Tiro al tavolo non disponibile qui.");
     if (host) {
-      if (written && manualDice() !== true) throw new Error("Tiro a mano non disponibile qui.");
-      const record = diceRecordFromServerRoll(await host.roll(serverDiceRequest({ parsed, throws, player, character, style, visibility, values: written ? values : null })));
+      const record = diceRecordFromServerRoll(await host.roll(serverDiceRequest({ parsed, throws, player, character, style, visibility })));
       if (!record) throw new Error("Risposta del server non valida.");
       // TD-3: a screen that opens later reads the server's history, not the player's metadata.
       return record;
     }
     if (visibility === "gm") throw new Error("Tiro al GM non disponibile qui.");
-    const record = createDiceRollRecord({ id, result: written ?? rollDiceFormula(parsed), throws, player, character, style, hidden: visibility === "hidden", manual: Boolean(written) });
+    const record = createDiceRollRecord({ id, result: rollDiceFormula(parsed), throws, player, character, style, hidden: visibility === "hidden" });
     void shareRoll(record);
     return record;
   }
@@ -145,10 +135,6 @@ export function createDiceService({ sdk, serverDice = () => null, tableDice = ()
   // Whether the GM may send a roll to the table (TD-4: the host's dice with tableDice).
   const canRollToTable = () => Boolean(serverDice()) && tableDice() === true;
 
-  // TD-5 of the VTT: whether real dice may be written by hand here (always on Owlbear; with the host's dice, when its
-  // server keeps them).
-  const canRollManual = () => !serverDice() || manualDice() === true;
-
   // TD-3 of the VTT: whether the history is the campaign's, on the server (else this browser's session).
   const historyFromServer = () => typeof serverDice()?.history === "function";
 
@@ -164,5 +150,5 @@ export function createDiceService({ sdk, serverDice = () => null, tableDice = ()
     return { rolls: Array.isArray(session) ? session : [], more: false, server: false };
   }
 
-  return { roll, onRoll, canRollToGm, canRollToTable, canRollManual, historyFromServer, history };
+  return { roll, onRoll, canRollToGm, canRollToTable, historyFromServer, history };
 }

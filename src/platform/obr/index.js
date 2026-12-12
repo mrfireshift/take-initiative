@@ -31,11 +31,6 @@ export function onCampaignModeChange() {
   return () => {};
 }
 
-// TD-5 of the VTT: Owlbear has no host's dice; the tray shares the values written by hand itself.
-export function hostManualDice() {
-  return false;
-}
-
 // TD-4 of the VTT: Owlbear has no table screen and no roll sent to it (an account watching sees what a player sees).
 export function canRollToTable() {
   return false;

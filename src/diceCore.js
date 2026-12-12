@@ -145,26 +145,6 @@ export function rollDiceFormula(parsed, { nextUint32 = cryptoRandomUint32 } = {}
   };
 }
 
-// TD-5 of the VTT (TD-D8 (a)): the result of real dice, from the values read on them and written by hand: one list a
-// group of the formula, one whole value a die, from 1 to its sides. null when they do not fit the formula.
-export function diceResultFromValues(parsed, values) {
-  if (!parsed?.ok || !Array.isArray(values) || values.length !== parsed.groups.length) return null;
-  const groups = [];
-  for (const [index, group] of parsed.groups.entries()) {
-    const list = values[index];
-    if (!Array.isArray(list) || list.length !== group.count
-      || list.some((value) => !Number.isInteger(value) || value < 1 || value > group.sides)) return null;
-    const kept = keptFlags(list, group.keep);
-    groups.push({ sides: group.sides, sign: group.sign, keep: group.keep, dice: list.map((value, die) => ({ value, kept: kept[die] })) });
-  }
-  return {
-    formula: formatDiceFormula(parsed),
-    groups,
-    modifier: parsed.modifier,
-    total: diceRollTotal(groups, parsed.modifier),
-  };
-}
-
 // A d100 is two physical d10: tens (00–90) and units (0–9); 100 is "00" and "0".
 export function percentileDigits(value) {
   const v = Math.max(1, Math.min(100, Math.floor(Number(value) || 1)));
@@ -255,7 +235,7 @@ function cleanVector(value, keys, limit) {
 // The record a roll travels as. `hidden` is the GM's own roll: it never leaves the GM's browser. `style` is the
 // roller's dice style: the others see the dice in it. `toGm` (TD-2 of the VTT): a player's roll to the GM, which the
 // VTT's server delivers to the roller and the GM only; it never travels on Owlbear's broadcast.
-export function createDiceRollRecord({ id, result, throws, player = {}, character = "", style = "", at = Date.now(), hidden = false, manual = false }) {
+export function createDiceRollRecord({ id, result, throws, player = {}, character = "", style = "", at = Date.now(), hidden = false }) {
   return {
     id: String(id || ""),
     playerId: String(player.id || ""),
@@ -270,7 +250,6 @@ export function createDiceRollRecord({ id, result, throws, player = {}, characte
     throws: Array.isArray(throws) ? throws : [],
     at: Math.floor(Number(at) || Date.now()),
     ...(hidden ? { hidden: true } : {}),
-    ...(manual ? { manual: true } : {}),
   };
 }
 
@@ -329,8 +308,6 @@ export function normalizeDiceRollRecord(raw) {
     ...(raw.toTable === true && raw.hidden !== true && raw.toGm !== true ? { toTable: true } : {}),
     // TD-3 of the VTT: the roll's number in the campaign's log, for the pages of the history.
     ...(Number.isSafeInteger(raw.n) && raw.n > 0 ? { n: raw.n } : {}),
-    // TD-5 of the VTT: real dice, the values written by hand.
-    ...(raw.manual === true ? { manual: true } : {}),
   };
 }
 
