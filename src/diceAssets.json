@@ -1137,6 +1137,61 @@
       "density": 1.5,
       "params": {}
     },
+    "redsteel": {
+      "label": "Rosso metallico",
+      "variantOf": "iron",
+      "material": "standard",
+      "maps": {
+        "albedo": "dice/materials/iron/albedo.jpg",
+        "orm": "dice/materials/iron/orm.jpg",
+        "normal": "dice/materials/iron/normal.jpg"
+      },
+      "density": 2,
+      "params": {
+        "metalness": 1,
+        "color": "#e0463c"
+      }
+    },
+    "glassgreen": {
+      "label": "Vetro verde",
+      "variantOf": "glass",
+      "material": "physical",
+      "maps": {
+        "albedo": "dice/materials/glassgreen/albedo.jpg",
+        "mask": "dice/materials/glass/mask.png",
+        "normal": "dice/materials/glass/normal.jpg"
+      },
+      "density": 1.5,
+      "params": {
+        "sheen": 1,
+        "sheenColor": "#7dffa0",
+        "roughness": 0.3,
+        "metalness": 0,
+        "transmission": 1,
+        "thickness": 2,
+        "envMapIntensity": 1,
+        "attenuationColor": "#1fbf4a",
+        "attenuationDistance": 0.08
+      }
+    },
+    "bone": {
+      "label": "Osso",
+      "variantOf": "iron",
+      "material": "physical",
+      "maps": {
+        "albedo": "dice/materials/iron/albedo.jpg",
+        "orm": "dice/materials/iron/orm.jpg",
+        "normal": "dice/materials/iron/normal.jpg"
+      },
+      "density": 1.6,
+      "params": {
+        "metalness": 0,
+        "roughness": 2.2,
+        "color": "#efe4c8",
+        "clearcoat": 0.3,
+        "clearcoatRoughness": 0.6
+      }
+    },
     "tray": {
       "material": "standard",
       "maps": {

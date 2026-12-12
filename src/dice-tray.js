@@ -49,6 +49,7 @@ const DIE_BUTTONS = [4, 6, 8, 10, 12, 20, 100];
 const STYLE_LABELS = Object.freeze({
   galaxy: "Galassia", gemstone: "Gemma", glass: "Vetro", iron: "Ferro",
   nebula: "Nebulosa", sunrise: "Alba", sunset: "Tramonto", walnut: "Noce",
+  redsteel: "Rosso metallico", glassgreen: "Vetro verde", bone: "Osso",
 });
 
 const $ = (id) => document.getElementById(id);

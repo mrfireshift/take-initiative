@@ -41,7 +41,9 @@ test("lo storico della sessione tiene gli ultimi tiri, dal più recente", () => 
 });
 
 test("lo stile dei dadi è una preferenza di questo browser, Ferro per default", () => {
-  assert.equal(DICE_STYLE_KEYS.length, 8);
+  // The Dice's eight, and TD-23's three colour variants.
+  assert.equal(DICE_STYLE_KEYS.length, 11);
+  assert.equal(normalizeLocalOptions({ tools: { diceStyle: "bone" } }).tools.diceStyle, "bone");
   assert.equal(createDefaultLocalOptions().tools.diceStyle, DEFAULT_DICE_STYLE);
   assert.equal(normalizeLocalOptions({ tools: { diceStyle: "glass" } }).tools.diceStyle, "glass");
   assert.equal(normalizeLocalOptions({ tools: { diceStyle: "plastica" } }).tools.diceStyle, "iron");
@@ -163,4 +165,21 @@ test("il risultato sta sul vassoio, la × lo svuota, Tira è il pulsante princip
   assert.match(scene, /function clear\(\) \{\n    rollRevision \+= 1;\n    cancelAnimationFrame\(frameRequest\);\n    stopPlayback\?\.\(\);/);
   assert.match(scene, /\}, \(frames\.length \/ 60\) \* 1000 \+ 1500\);/);
   assert.match(tray, /formula\.value = "";\n  renderCounts\(\);/, "every throw starts from empty dice");
+});
+
+test("TD-23: le varianti di colore (rosso metallico, vetro verde, osso) hanno materiale, etichetta e anteprime", async () => {
+  const { readFileSync, existsSync } = await import("node:fs");
+  const assets = JSON.parse(readFileSync(new URL("../src/diceAssets.json", import.meta.url), "utf8"));
+  const tray = readFileSync(new URL("../src/dice-tray.js", import.meta.url), "utf8");
+  for (const [key, label, of] of [["redsteel", "Rosso metallico", "iron"], ["glassgreen", "Vetro verde", "glass"], ["bone", "Osso", "iron"]]) {
+    const style = assets.styles[key];
+    assert.equal(style.label, label);
+    assert.equal(style.variantOf, of);
+    assert.ok(DICE_STYLE_KEYS.includes(key));
+    assert.match(tray, new RegExp(`${key}: "${label}"`));
+    for (const file of Object.values(style.maps)) assert.ok(existsSync(new URL(`../public/${file}`, import.meta.url)), file);
+    for (const die of ["d4", "d6", "d8", "d10", "d12", "d20", "d100"]) assert.ok(existsSync(new URL(`../public/dice/previews/${key}/${die}.png`, import.meta.url)), `${key}/${die}`);
+  }
+  // Every style of the list has its material.
+  for (const key of DICE_STYLE_KEYS) assert.ok(assets.styles[key], key);
 });

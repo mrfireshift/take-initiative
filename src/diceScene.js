@@ -89,7 +89,7 @@ function loadMaterial(base, key) {
   ))).then((entries) => {
     const maps = Object.fromEntries(entries);
     const params = { ...style.params };
-    for (const colorKey of ["sheenColor", "attenuationColor"]) if (params[colorKey]) params[colorKey] = new Color(params[colorKey]);
+    for (const colorKey of ["color", "sheenColor", "attenuationColor"]) if (params[colorKey]) params[colorKey] = new Color(params[colorKey]);
     const material = style.material === "physical" ? new MeshPhysicalMaterial(params) : new MeshStandardMaterial(params);
     material.map = maps.albedo || null;
     if (maps.orm) {

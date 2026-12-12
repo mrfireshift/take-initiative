@@ -8,10 +8,10 @@ export const DICE_SOUND_COOLDOWN = 0.2;
 // The die's speed at which a sound plays at full volume.
 const FULL_VOLUME_SPEED = 5;
 
-// The Dice's getDieWeightClass: iron dice are heavier, the d4 is lighter.
+// The Dice's getDieWeightClass: iron dice are heavier, the d4 is lighter. TD-23: the red metal too.
 export function dieWeightClass(key, style) {
   const d4 = key === "d4";
-  if (style === "iron") return d4 ? "medium" : "heavy";
+  if (style === "iron" || style === "redsteel") return d4 ? "medium" : "heavy";
   return d4 ? "light" : "medium";
 }
 

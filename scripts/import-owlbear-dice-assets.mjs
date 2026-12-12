@@ -135,15 +135,20 @@ for (const weight of ["light", "medium", "heavy"]) {
   }
 }
 
+// TD-23 of the VTT: the colour variants (scripts/recolor-dice-variants.py) are kept, after the Dice's styles.
+const assetsFile = path.join(root, "src", "diceAssets.json");
+let variants = {};
+try { variants = Object.fromEntries(Object.entries(JSON.parse(readFileSync(assetsFile, "utf8")).styles || {}).filter(([, style]) => style?.variantOf)); } catch {}
+const { tray: trayStyle, ...ownStyles } = styles;
 const assets = {
   source: { repository: "https://github.com/owlbear-rodeo/dice", commit, license: "GPL-3.0" },
   dice,
   tray: { mesh: "dice/meshes/tray.glb", scale: 0.1, offsetY: -0.33, material: "tray" },
-  styles,
+  styles: { ...ownStyles, ...variants, tray: trayStyle },
   environment: "dice/environment.hdr",
   sounds,
 };
-writeFileSync(path.join(root, "src", "diceAssets.json"), `${JSON.stringify(assets, null, 2)}\n`);
+writeFileSync(assetsFile, `${JSON.stringify(assets, null, 2)}\n`);
 writeFileSync(path.join(publicDir, "NOTICE.md"), `# Asset dei dadi 3D
 
 Modelli, materiali, vassoio, mappa di luce, suoni e anteprime vengono da Owlbear Rodeo Dice
@@ -151,5 +156,9 @@ Modelli, materiali, vassoio, mappa di luce, suoni e anteprime vengono da Owlbear
 Copyright (C) 2023 Owlbear Rodeo, distribuiti secondo la GNU GPLv3
 (vedi LICENSE nella radice del repository). Importati con
 scripts/import-owlbear-dice-assets.mjs.
+
+Gli stili Rosso metallico, Vetro verde e Osso sono varianti di colore del Ferro e del Vetro: i loro materiali sono in
+src/diceAssets.json ("variantOf"), le loro immagini (materials/glassgreen, previews/redsteel, previews/glassgreen,
+previews/bone) sono ricolorate da quelle della Dice con scripts/recolor-dice-variants.py, e restano sotto la GPLv3.
 `);
 console.log(`Asset dei dadi importati da ${checkout}${commit ? ` (${commit.slice(0, 8)})` : ""}.`);

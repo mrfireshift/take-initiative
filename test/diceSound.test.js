@@ -14,6 +14,7 @@ test("il suono dipende dal peso del dado e da cosa colpisce, come nella Dice", (
   assert.equal(dieWeightClass("d4", "iron"), "medium");
   assert.equal(dieWeightClass("d20", "glass"), "medium");
   assert.equal(dieWeightClass("d4", "galaxy"), "light");
+  assert.equal(dieWeightClass("d20", "redsteel"), "heavy", "il rosso metallico è di metallo (TD-23)");
   for (const weight of ["light", "medium", "heavy"]) {
     for (const surface of ["dice", "leather", "wood"]) assert.equal(assets.sounds[weight][surface].length, 4, `${weight}/${surface}`);
   }
