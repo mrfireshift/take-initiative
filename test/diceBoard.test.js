@@ -408,7 +408,8 @@ test("TD-25: Lava, Fosforescente, Madreperla e Cristallo si muovono, a 30 fotogr
     { pearl: "shimmer", crystal: "shimmer", phosphor: "pulse", lava: "flow" });
   // The glow runs on the die's own points (no seams between the faces), one clock for every die.
   assert.match(scene, /vDiePoint = position;/);
-  assert.match(scene, /totalEmissiveRadiance \*= 0\.45 \+ 1\.1 \* diceFlow\(vDiePoint, uDiceTime\)/);
+  assert.match(scene, /totalEmissiveRadiance \*= 0\.08 \+ 1\.25 \* pow\(diceFlow\(vDiePoint, uDiceTime\), 1\.6\)/);
+  assert.match(scene, /totalEmissiveRadiance \+= diceRainbow\(vDiePoint, uDiceTime\) \* DICE_SHIMMER/);
   assert.match(scene, /export function animateDiceMaterials\(seconds\)/);
   // The board keeps drawing while such a die is on it, slower when nothing else moves; reduced motion stops it.
   assert.match(scene, /const styleMoving = \(\) => !prefersReducedMotion\(\) && \[\.\.\.rolls\.values\(\)\]\.some\(\(roll\) => roll\.objects\.some\(\(object\) => object\.animated\)\);/);

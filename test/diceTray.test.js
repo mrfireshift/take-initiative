@@ -41,8 +41,8 @@ test("lo storico della sessione tiene gli ultimi tiri, dal più recente", () => 
 });
 
 test("lo stile dei dadi è una preferenza di questo browser, Ferro per default", () => {
-  // The Dice's eight and TD-24's eight; TD-23's variants, stored in a browser, become the default.
-  assert.equal(DICE_STYLE_KEYS.length, 16);
+  // The Dice's eight and TD-24's nine; TD-23's variants, stored in a browser, become the default.
+  assert.equal(DICE_STYLE_KEYS.length, 17);
   assert.equal(normalizeLocalOptions({ tools: { diceStyle: "bone" } }).tools.diceStyle, "iron");
   assert.equal(normalizeLocalOptions({ tools: { diceStyle: "glass" } }).tools.diceStyle, "glass");
   assert.equal(createDefaultLocalOptions().tools.diceStyle, DEFAULT_DICE_STYLE);
@@ -168,11 +168,11 @@ test("il risultato sta sul vassoio, la × lo svuota, Tira è il pulsante princip
   assert.match(tray, /formula\.value = "";\n  renderCounts\(\);/, "every throw starts from empty dice");
 });
 
-test("TD-24: gli otto stili generati hanno materiale, etichetta e anteprime, dopo quelli della Dice; le varianti di TD-23 non ci sono più", async () => {
+test("TD-24: i nove stili generati hanno materiale, etichetta e anteprime, dopo quelli della Dice; le varianti di TD-23 non ci sono più", async () => {
   const { readFileSync, existsSync } = await import("node:fs");
   const assets = JSON.parse(readFileSync(new URL("../src/diceAssets.json", import.meta.url), "utf8"));
   const tray = readFileSync(new URL("../src/dice-tray.js", import.meta.url), "utf8");
-  const labels = { gold: "Oro antico", pearl: "Madreperla", crystal: "Cristallo", phosphor: "Fosforescente", marble: "Marmo", lava: "Lava", dragon: "Pelle di drago", ice: "Ghiaccio" };
+  const labels = { gold: "Oro antico", pearl: "Madreperla", crystal: "Cristallo", phosphor: "Fosforescente", marble: "Marmo", lava: "Lava", dragon: "Pelle di drago", ice: "Ghiaccio", amber: "Ambra" };
   const dice = ["galaxy", "gemstone", "glass", "iron", "nebula", "sunrise", "sunset", "walnut"];
   assert.deepEqual([...DICE_STYLE_KEYS], [...dice, ...Object.keys(labels)]);
   for (const [key, label] of Object.entries(labels)) {

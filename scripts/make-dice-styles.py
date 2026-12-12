@@ -231,9 +231,9 @@ def main():
     strength_full = up(clamp(strength / 2))
     body = mix(rgb(0.95, 0.96, 1.0), up(shards), 0.9 * strength_full)
     out["crystal"] = {
-        "albedo": mix(body, rgb(0.86, 0.87, 0.9), numbers),
+        "albedo": mix(body, rgb(0.6, 0.62, 0.68), numbers),
         "orm": orm(np.ones_like(numbers), mix(0.03, 0.22, numbers), mix(np.zeros_like(numbers), 1.0, numbers)),
-        "alpha": clamp(0.3 + 0.55 * strength_full + numbers),
+        "alpha": clamp(0.58 + 0.4 * strength_full + numbers),
         "emissive": up(shards) * (0.25 + 0.75 * strength_full)[..., None] * (1 - numbers)[..., None],
     }
 
@@ -299,7 +299,26 @@ def main():
     out["ice"] = {
         "albedo": mix(mix(rgb(0.5, 0.78, 1.0), rgb(0.88, 0.95, 1.0), frosty), rgb(0.98, 0.99, 1.0), numbers),
         "orm": orm(np.ones_like(frost), mix(0.04 + 0.55 * frosty, 0.75, numbers), np.zeros_like(frost)),
-        "alpha": clamp(0.62 + 0.38 * frosty + numbers),
+        "alpha": clamp(0.82 + 0.18 * frosty + numbers),
+    }
+
+    # Ambra (the user's picture, 12/12): dark amber resin, deeper and smoky in places, with flakes of gold leaf inside;
+    # the numbers gold. Nearly opaque; it glows a little from within, as resin lit through.
+    depth = up(fbm(P * 1.8, 4, 91))
+    smoke = up(clamp((fbm(P * 2.4, 4, 92) - 0.52) / 0.2))
+    f1, f2, ident = voronoi(P * 3.6 + (np.stack([fbm(P * 2.2, 3, 93 + i) for i in range(3)], -1) - 0.5) * 1.4, 94)
+    torn = clamp((fbm(P * 9.0, 4, 95) - 0.42) / 0.1)
+    flakes = up(clamp((ident - 0.8) / 0.03) * clamp((f2 - f1) / 0.06) * torn)
+    crinkle = up(fbm(P * 16.0, 3, 96))
+    resin = mix(rgb(0.24, 0.06, 0.01), rgb(0.78, 0.32, 0.04), depth ** 1.3)
+    resin = mix(resin, rgb(0.08, 0.03, 0.015), smoke * 0.85)
+    gold_leaf = rgb(1.0, 0.8, 0.38) * (0.7 + 0.45 * crinkle)[..., None]
+    body = mix(resin, gold_leaf, flakes)
+    out["amber"] = {
+        "albedo": mix(body, rgb(0.95, 0.74, 0.32), numbers),
+        "orm": orm(occlusion, mix(mix(0.08, 0.3, flakes), 0.25, numbers), clamp(flakes + numbers)),
+        "alpha": clamp(0.86 + 0.14 * flakes + numbers),
+        "emissive": clamp(resin * (0.3 * (1 - smoke))[..., None] * (1 - numbers)[..., None] + gold_leaf * (0.2 * flakes)[..., None]),
     }
 
     for style, maps in out.items():

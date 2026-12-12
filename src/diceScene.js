@@ -81,46 +81,47 @@ function loadTexture(url, colorSpace) {
 }
 
 // TD-25 of the VTT (TD-D22 (c)): the styles that move ("animation" in src/diceAssets.json). "flow": the glow runs over
-// the die (lava), computed in the shader on the die's own points, so that it crosses the faces without seams; "pulse":
-// the glow breathes (phosphor); "shimmer": the iridescence's colours drift (pearl, crystal; the crystal's shards glow
-// brighter now and then). One clock for all of them,
-// set by the board (animateDiceMaterials) only while such a die is on it and motion is allowed.
+// the die, from dark to bright (lava); "pulse": the glow breathes, from dim to full (phosphor); "shimmer": a band of
+// rainbow light sweeps over the die (pearl, crystal). Flow and shimmer are computed in the shader on the die's own
+// points, so that they cross the faces without seams. The bright parts stay below white: the tone mapping would flatten
+// a change there. One clock for all of them, set by the board (animateDiceMaterials) only while such a die is on it and
+// motion is allowed.
 const animatedMaterials = [];
 const flowTime = { value: 0 };
-const FLOW_VERTEX = ["#include <common>", "#include <common>\nvarying vec3 vDiePoint;", "#include <begin_vertex>", "#include <begin_vertex>\nvDiePoint = position;"];
-const FLOW_FRAGMENT = [
-  "#include <common>",
-  "#include <common>\nvarying vec3 vDiePoint;\nuniform float uDiceTime;\n" +
+const SHADER_VERTEX = ["#include <common>", "#include <common>\nvarying vec3 vDiePoint;", "#include <begin_vertex>", "#include <begin_vertex>\nvDiePoint = position;"];
+const SHADER_COMMON = "#include <common>\nvarying vec3 vDiePoint;\nuniform float uDiceTime;\n" +
   "float diceFlow(vec3 p, float t) {\n" +
-  "  float a = sin(p.x * 3.1 + t * 1.1 + sin(p.y * 2.3 - t * 0.7) * 1.6);\n" +
-  "  float b = sin(p.z * 2.7 - t * 0.9 + sin(p.x * 1.9 + t * 0.5) * 1.4);\n" +
-  "  return 0.5 + 0.25 * (a + b);\n}",
-  "#include <emissivemap_fragment>",
-  "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 0.45 + 1.1 * diceFlow(vDiePoint, uDiceTime);",
-];
+  "  float a = sin(p.x * 3.4 + t * 2.2 + sin(p.y * 2.6 - t * 1.4) * 1.8);\n" +
+  "  float b = sin(p.z * 3.0 - t * 1.8 + sin(p.x * 2.1 + t * 1.1) * 1.6);\n" +
+  "  return clamp(0.5 + 0.3 * (a + b), 0.0, 1.0);\n}\n" +
+  "vec3 diceRainbow(vec3 p, float t) {\n" +
+  "  float s = dot(p, normalize(vec3(0.8, 0.45, 0.35)));\n" +
+  "  float band = pow(0.5 + 0.5 * sin(s * 2.4 - t * 2.0), 6.0);\n" +
+  "  vec3 hue = 0.5 + 0.5 * cos(6.2831 * (s * 0.4 + t * 0.12 + vec3(0.0, 0.33, 0.67)));\n" +
+  "  return hue * band;\n}";
+const SHADER_EMISSIVE = {
+  flow: "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 0.08 + 1.25 * pow(diceFlow(vDiePoint, uDiceTime), 1.6);",
+  shimmer: "#include <emissivemap_fragment>\ntotalEmissiveRadiance += diceRainbow(vDiePoint, uDiceTime) * DICE_SHIMMER;",
+};
 
-function animateMaterial(material, kind) {
-  if (kind === "flow") {
+function animateMaterial(material, kind, strength = 0.45) {
+  if (SHADER_EMISSIVE[kind]) {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uDiceTime = flowTime;
-      shader.vertexShader = shader.vertexShader.replace(FLOW_VERTEX[0], FLOW_VERTEX[1]).replace(FLOW_VERTEX[2], FLOW_VERTEX[3]);
-      shader.fragmentShader = shader.fragmentShader.replace(FLOW_FRAGMENT[0], FLOW_FRAGMENT[1]).replace(FLOW_FRAGMENT[2], FLOW_FRAGMENT[3]);
+      shader.vertexShader = shader.vertexShader.replace(SHADER_VERTEX[0], SHADER_VERTEX[1]).replace(SHADER_VERTEX[2], SHADER_VERTEX[3]);
+      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", SHADER_COMMON)
+        .replace("#include <emissivemap_fragment>", SHADER_EMISSIVE[kind].replace("DICE_SHIMMER", strength.toFixed(3)));
     };
-    material.customProgramCacheKey = () => "dice-flow";
+    material.customProgramCacheKey = () => `dice-${kind}-${strength}`;
   }
-  animatedMaterials.push({ material, kind, glow: material.emissiveIntensity, range: [...(material.iridescenceThicknessRange || [100, 400])] });
+  animatedMaterials.push({ material, kind, glow: material.emissiveIntensity });
 }
 
 // The moving styles at time `seconds`.
 export function animateDiceMaterials(seconds) {
   flowTime.value = seconds;
-  for (const { material, kind, glow, range } of animatedMaterials) {
-    if (kind === "pulse") material.emissiveIntensity = glow * (0.72 + 0.28 * Math.sin(seconds * 1.9));
-    if (kind === "shimmer") {
-      material.iridescenceThicknessRange = [range[0] + 180 * Math.sin(seconds * 0.8), range[1] + 320 * Math.sin(seconds * 0.55 + 1)];
-      // The crystal's shards catch the light now and then.
-      if (material.emissiveMap) material.emissiveIntensity = glow * (0.7 + 0.45 * Math.max(0, Math.sin(seconds * 1.3)) ** 2);
-    }
+  for (const { material, kind, glow } of animatedMaterials) {
+    if (kind === "pulse") material.emissiveIntensity = glow * (0.12 + 0.88 * (0.5 + 0.5 * Math.sin(seconds * 2.6)) ** 1.5);
   }
 }
 
@@ -153,7 +154,7 @@ function loadMaterial(base, key) {
     if (maps.emissive) material.emissiveMap = maps.emissive;
     if (maps.bump) material.bumpMap = maps.bump;
     if (maps.thickness) material.iridescenceThicknessMap = maps.thickness;
-    if (style.animation) animateMaterial(material, style.animation);
+    if (style.animation) animateMaterial(material, style.animation, style.animationStrength);
     return material;
   });
   materialCache.set(cacheKey, promise);
