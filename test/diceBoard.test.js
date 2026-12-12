@@ -301,6 +301,35 @@ test("TD-14: il client riceve dal tabellone lo stato dei dadi lasciati, o niente
   client.stop();
 });
 
+test("TD-30: il client sa quando i dadi di un tiro sono fermi, o va avanti dopo il tempo", async () => {
+  const { createDiceBoardClient } = await import("../src/diceBoardClient.js");
+  const world = fakeBoardWorld();
+  const client = createDiceBoardClient({ obr: world.obr, board: world.board });
+  let done = false;
+  const rest = client.rested("r1", 5000).then(() => { done = true; });
+  world.answer({ type: "rested", id: "r2" });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(done, false);
+  world.answer({ type: "rested", id: "r1" });
+  await rest;
+  assert.equal(done, true);
+  await client.rested("r3", 20);
+  client.stop();
+});
+
+test("TD-30: il risultato nella barra a dadi fermi; un dado si prende anche mentre rotola", async () => {
+  const { readFileSync } = await import("node:fs");
+  const tray = readFileSync(new URL("../src/dice-tray.js", import.meta.url), "utf8");
+  assert.match(tray, /boardClient\.rested\(id\)\.then\(\(\) => \{ if \(scoreFor === id\) showScore\(record\); \}\)/);
+  assert.doesNotMatch(tray, /rememberDiceRoll\(record\);\n    showScore\(record\);\n    setDetail\(""\);/);
+  const board = readFileSync(new URL("../src/dice-board.js", import.meta.url), "utf8");
+  assert.match(board, /\} finally \{\n    rollingRecords\.delete\(id\);\n    send\(\{ type: "rested", id \}\);/);
+  assert.match(board, /onPlayed: \(\) => refreshGrabAreas\(\)/);
+  const scene = readFileSync(new URL("../src/diceScene.js", import.meta.url), "utf8");
+  assert.match(scene, /if \(!roll\.done && !\(roll\.playing && roll\.real\)\) continue;/);
+  assert.match(scene, /if \(roll\.caught\?\.has\(objects\[index\]\)\) return;/);
+});
+
 test("TD-15: i dadi della stessa misura sullo schermo a ogni zoom; sul tavolo della loro misura vera", () => {
   for (const scale of [0.25, 0.6, 1, 2.5]) {
     const zoomed = { ...view, scale };

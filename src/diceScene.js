@@ -453,6 +453,7 @@ export async function createDiceTray({ canvas, base = import.meta.env?.BASE_URL 
     const sounds = typeof onImpact === "function"
       ? audibleImpacts(impacts).map((entry) => ({
         frame: entry.frame,
+        die: entry.die,
         weight: dieWeightClass(dice[entry.die].key, style),
         surface: entry.surface,
         volume: entry.volume,
@@ -535,7 +536,8 @@ export async function createDiceTray({ canvas, base = import.meta.env?.BASE_URL 
 //   tray's roll (values: the promise of the real values). Resolves with the values shown, null if removed meanwhile.
 // - restingPoint(id): the map point where the dice stopped; fade(id): they shrink away and are removed.
 // `onMoved(ids)` (TD-19): the rolls whose dice another throw moved, once they are at rest again.
-export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL || "/", reducedMotion = null, onMoved = null } = {}) {
+// `onPlayed()` (TD-30): after each frame in which a throw played (its dice moved: where they may be caught).
+export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL || "/", reducedMotion = null, onMoved = null, onPlayed = null } = {}) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = SRGBColorSpace;
@@ -668,15 +670,17 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
     lastFrame = now;
     const dt = lastTick ? Math.min(0.05, (now - lastTick) / 1000) : 1 / 60;
     lastTick = now;
+    let played = false;
     for (const roll of [...rolls.values()]) {
       if (roll.hand) stepHand(roll, dt);
-      if (roll.playing) roll.playing.step(now);
+      if (roll.playing) { roll.playing.step(now); played = true; }
       if (roll.fading) {
         const left = 1 - Math.min(1, (now - (roll.fading.start ??= now)) / BOARD_FADE_MS);
         for (const object of roll.objects) object.body.scale.setScalar(Math.max(0.001, left));
         if (left <= 0) { const done = roll.fading.done; removeRoll(roll.id); done(); }
       }
     }
+    if (played && typeof onPlayed === "function") { try { onPlayed(); } catch {} }
     for (const turn of [...turns]) {
       const t = Math.min(1, (now - (turn.start ??= now)) / BOARD_TURN_MS);
       turn.pivot.quaternion.slerpQuaternions(turn.from, turn.to, t * t * (3 - 2 * t));
@@ -883,6 +887,8 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
     };
     const pose = (at) => {
       frames[at].forEach((state, index) => {
+        // TD-30: a die caught while rolling has left the throw.
+        if (roll.caught?.has(objects[index])) return;
         objects[index].body.position.set(...state.position);
         objects[index].body.quaternion.set(state.quaternion.x, state.quaternion.y, state.quaternion.z, state.quaternion.w);
       });
@@ -931,7 +937,7 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
             const index = Math.max(0, Math.min(frames.length - 1, Math.floor(((now - start) / 1000) * 60)));
             pose(index);
             while (nextSound < sounds.length && sounds[nextSound].frame <= index) {
-              try { onImpact(sounds[nextSound]); } catch {}
+              if (!roll.caught?.has(objects[sounds[nextSound].die])) { try { onImpact(sounds[nextSound]); } catch {} }
               nextSound += 1;
             }
             if (index >= frames.length - 1 || failed) finish();
@@ -946,6 +952,15 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
     if (rolls.get(id) !== roll) return null;
     pose(frames.length - 1);
     settle(roll, claims);
+    // TD-30: the dice caught while rolling are not this roll's any more.
+    if (roll.caught?.size) {
+      const kept = objects.map((_, index) => index).filter((index) => !roll.caught.has(objects[index]));
+      roll.objects = kept.map((index) => objects[index]);
+      roll.keys = kept.map((index) => roll.keys[index]);
+      if (roll.real) roll.real = kept.map((index) => roll.real[index]);
+      roll.rest = kept.map((index) => last[index]);
+    }
+    roll.caught = null;
     roll.done = true;
     render();
     return shown;
@@ -962,7 +977,7 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
       const here = (x, y, z) => { const at = across(other, roll, x, z); return [at.x, y, at.z]; };
       other.objects.forEach((object, index) => {
         const key = other.keys[index];
-        if (!key) return;
+        if (!key || other.caught?.has(object)) return;
         const at = object.body.position;
         const q = object.body.quaternion;
         const position = here(at.x, at.y, at.z);
@@ -1017,14 +1032,17 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
   }
 
   // TD-20 (TD-D20 (a)): the dice at rest that a pointer may take from the map: each one's roll, its index there and
-  // its map point. Not the dice of a roll still rolling or fading, nor those another throw is moving.
+  // its map point. Not the dice of a roll fading, nor those another throw is moving; TD-30: those of a roll still
+  // rolling once its values are on them (caught on the fly).
   function liftable() {
     const list = [];
     for (const roll of rolls.values()) {
-      if (roll.hand || roll.fading || !roll.done || !roll.objects.length) continue;
+      if (roll.hand || roll.fading || !roll.objects.length) continue;
+      // TD-30: a die still rolling may be caught too, once the values are on the dice.
+      if (!roll.done && !(roll.playing && roll.real)) continue;
       const scale = roll.group.scale.x * unit;
       roll.objects.forEach((object, index) => {
-        if (object.pushedBy) return;
+        if (object.pushedBy || roll.caught?.has(object)) return;
         list.push({ id: roll.id, index, x: roll.point.x + object.body.position.x * scale, y: roll.point.y + object.body.position.z * scale });
       });
     }
@@ -1036,11 +1054,14 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
   // { sides: the dice taken, a d100 as 100; style, emptied }, or null.
   function lift(fromId, indices, id, point) {
     const from = rolls.get(fromId);
-    if (!from || from.hand || from.fading || !from.done || !from.keys) return null;
+    if (!from || from.hand || from.fading || !from.keys) return null;
+    // TD-30: a die caught while rolling leaves the throw, which plays on with the others.
+    const rolling = !from.done;
+    if (rolling && !(from.playing && from.real)) return null;
     const asked = [...new Set(indices)].filter((index) => Number.isInteger(index) && index >= 0 && index < from.objects.length);
     const withPartners = asked.flatMap((index) => [index, from.objects.indexOf(from.objects[index].partner)]).filter((index) => index >= 0);
     const picked = [...new Set(withPartners)].sort((a, b) => a - b);
-    if (!picked.length || picked.some((index) => from.objects[index].pushedBy)) return null;
+    if (!picked.length || picked.some((index) => from.objects[index].pushedBy || from.caught?.has(from.objects[index]))) return null;
     const scale = from.group.scale.x * unit;
     const objects = picked.map((index) => from.objects[index]);
     const keys = picked.map((index) => from.keys[index]);
@@ -1052,14 +1073,19 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
       y: object.body.position.y,
       quaternion: object.body.quaternion.clone(),
     }));
-    for (const index of [...picked].reverse()) {
-      from.objects.splice(index, 1);
-      from.keys.splice(index, 1);
-      from.real?.splice(index, 1);
-      from.rest?.splice(index, 1);
+    if (rolling) {
+      from.caught ??= new Set();
+      for (const object of objects) from.caught.add(object);
+    } else {
+      for (const index of [...picked].reverse()) {
+        from.objects.splice(index, 1);
+        from.keys.splice(index, 1);
+        from.real?.splice(index, 1);
+        from.rest?.splice(index, 1);
+      }
     }
     for (const object of objects) from.group.remove(object.body);
-    const emptied = !from.objects.length;
+    const emptied = rolling ? from.objects.every((object) => from.caught.has(object)) : !from.objects.length;
     const style = from.style;
     if (emptied) removeRoll(fromId);
     const roll = newRoll(id, point, view.dpi);

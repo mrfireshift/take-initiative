@@ -32,6 +32,11 @@ export function createDiceBoardClient({ obr, board, onBroken = null }) {
       try { onBroken?.(); } catch {}
       return;
     }
+    if (type === "rested" && typeof event.data.id === "string") {
+      restWaiters.get(event.data.id)?.();
+      restWaiters.delete(event.data.id);
+      return;
+    }
     if (type === "released" && typeof event.data.id === "string") {
       answers.get(event.data.id)?.(event.data);
       answers.delete(event.data.id);
@@ -47,6 +52,8 @@ export function createDiceBoardClient({ obr, board, onBroken = null }) {
   const readyWaiters = [];
   // TD-14: the board's answers to a release (the dice's state when let go), by the roll's id.
   const answers = new Map();
+  // TD-30: who waits for the dice of a roll to be at rest, by the roll's id.
+  const restWaiters = new Map();
   // The board open and asked; true when it is ready now.
   function ensure() {
     if (broken) return false;
@@ -104,10 +111,19 @@ export function createDiceBoardClient({ obr, board, onBroken = null }) {
     });
   }
 
+  // Resolves once the dice of the roll `id` are at rest on the board (or gone from it), or after `ms` anyway.
+  function rested(id, ms = 15000) {
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { restWaiters.delete(id); resolve(); }, ms);
+      restWaiters.set(id, () => { clearTimeout(timer); resolve(); });
+    });
+  }
+
   return {
     ensure,
     whenReady,
     released,
+    rested,
     post,
     // Whether the board answers now (the tray throws on it only then; else in the tray).
     ready: () => ready && !broken && board.isOpen(),

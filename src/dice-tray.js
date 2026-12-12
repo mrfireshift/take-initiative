@@ -510,8 +510,11 @@ async function throwOnBoard(parsed) {
   await rollWithServer(parsed, { id, throws: placeholder.throws, place, style, wholeHand: true });
 }
 
-// The server draws the values of a throw already rolling on the board, and the board turns the dice to them.
+// The server draws the values of a throw already rolling on the board, and the board turns the dice to them. TD-30:
+// the result shows once the board says the dice are at rest (a newer throw meanwhile keeps it off).
+let scoreFor = null;
 async function rollWithServer(parsed, { id, throws, place, style, wholeHand }) {
+  scoreFor = id;
   if (wholeHand) resetFormula();
   else for (const toggle of [advantage, disadvantage]) toggle.setAttribute("aria-pressed", "false");
   showScore(null);
@@ -522,8 +525,8 @@ async function rollWithServer(parsed, { id, throws, place, style, wholeHand }) {
     const record = await diceService.roll({ parsed, throws, player, character: await characterName(), style, visibility: visibilityChosen(), board: place });
     boardClient.post({ type: "values", id, record });
     rememberDiceRoll(record);
-    showScore(record);
     setDetail("");
+    void boardClient.rested(id).then(() => { if (scoreFor === id) showScore(record); });
   } catch (error) {
     boardClient.post({ type: "failed", id });
     showScore(null);

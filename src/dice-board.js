@@ -108,7 +108,10 @@ function rested(id, record) {
 const GRAB_RADIUS_UNITS = 0.16;
 let lifting = null;
 
-const mayLift = (id) => boardMayLift(records.get(id), me);
+// TD-30: the record of a roll still rolling, once its values are known (a die may be caught then too).
+const rollingRecords = new Map();
+const recordOf = (id) => records.get(id) ?? rollingRecords.get(id);
+const mayLift = (id) => boardMayLift(recordOf(id), me);
 
 function refreshGrabAreas() {
   if (!scene || !view || typeof host?.setGrabAreas !== "function") return;
@@ -139,7 +142,7 @@ function grabbed(event) {
       .filter((die) => die.distance <= r)
       .sort((a, b) => a.distance - b.distance)[0];
     if (!nearest) return;
-    const record = records.get(nearest.id);
+    const record = recordOf(nearest.id);
     const id = globalThis.crypto.randomUUID();
     const taken = scene.lift(nearest.id, [nearest.index], id, point);
     if (!taken) return;
@@ -178,16 +181,22 @@ const soundHooks = () => (sound ? { onPrepare: (sounds) => sound.prepare(sounds)
 
 // A throw: its dice roll at once from where they were let go; the values come from the server meanwhile (or are in
 // the record already, for the others' rolls).
+// TD-30: in every case the tray hears when the throw is over («rested»): it shows the result then.
 async function play(id, record, place, style, values = null) {
   clearTimeout(idleTimer);
+  if (values) void Promise.resolve(values).then((final) => { if (final) rollingRecords.set(id, final); }, () => {});
+  else rollingRecords.set(id, record);
   try {
     const shown = await scene.throw(id, record, { place, style, values, ...soundHooks() });
-    if (shown === null) return;
+    if (shown === null) { idleCheck(); return; }
     rested(id, values ? await values : record);
   } catch (error) {
     scene.drop(id);
     if (error?.message) console.warn("[dice-board] lancio:", error.message);
     idleCheck();
+  } finally {
+    rollingRecords.delete(id);
+    send({ type: "rested", id });
   }
 }
 
@@ -298,6 +307,8 @@ OBR.onReady(async () => {
     const created = await createDiceBoard({
       canvas,
       base: import.meta.env.BASE_URL || "/",
+      // TD-30: the dice of a throw still rolling may be caught: where they are, at every frame.
+      onPlayed: () => refreshGrabAreas(),
       // TD-19: dice another throw moved: their label follows them, and where they may be taken.
       onMoved: (ids) => {
         for (const id of ids) { const label = labels.get(id); if (label) label.point = null; }
