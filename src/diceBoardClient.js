@@ -9,8 +9,9 @@ import { DICE_BOARD_CHANNEL, DICE_BOARD_URL } from "./diceTrayCore.js";
 const HELLO_EVERY_MS = 250;
 const HELLO_FOR_MS = 15000;
 
-// `onBroken`: called once the board is known not to work here (the tray hides its choice).
-export function createDiceBoardClient({ obr, board, onBroken = null }) {
+// `onBroken`: called once the board is known not to work here (the tray hides its choice). TD-31: `onAgain(id)` when
+// a die taken from the map is thrown again from this window, `onRested(id, record)` once that throw is at rest.
+export function createDiceBoardClient({ obr, board, onBroken = null, onAgain = null, onRested = null }) {
   let ready = false;
   let broken = false;
   let waiting = [];
@@ -35,6 +36,11 @@ export function createDiceBoardClient({ obr, board, onBroken = null }) {
     if (type === "rested" && typeof event.data.id === "string") {
       restWaiters.get(event.data.id)?.();
       restWaiters.delete(event.data.id);
+      if (event.data.record) { try { onRested?.(event.data.id, event.data.record); } catch {} }
+      return;
+    }
+    if (type === "again" && typeof event.data.id === "string") {
+      try { onAgain?.(event.data.id); } catch {}
       return;
     }
     if (type === "released" && typeof event.data.id === "string") {

@@ -323,11 +323,27 @@ test("TD-30: il risultato nella barra a dadi fermi; un dado si prende anche ment
   assert.match(tray, /boardClient\.rested\(id\)\.then\(\(\) => \{ if \(scoreFor === id\) showScore\(record\); \}\)/);
   assert.doesNotMatch(tray, /rememberDiceRoll\(record\);\n    showScore\(record\);\n    setDetail\(""\);/);
   const board = readFileSync(new URL("../src/dice-board.js", import.meta.url), "utf8");
-  assert.match(board, /\} finally \{\n    rollingRecords\.delete\(id\);\n    send\(\{ type: "rested", id \}\);/);
+  assert.match(board, /\} finally \{\n    rollingRecords\.delete\(id\);\n    send\(thrownAgain\.delete\(id\) && final \? \{ type: "rested", id, record: final \} : \{ type: "rested", id \}\);/);
   assert.match(board, /onPlayed: \(\) => refreshGrabAreas\(\)/);
   const scene = readFileSync(new URL("../src/diceScene.js", import.meta.url), "utf8");
   assert.match(scene, /if \(!roll\.done && !\(roll\.playing && roll\.real\)\) continue;/);
   assert.match(scene, /if \(roll\.caught\?\.has\(objects\[index\]\)\) return;/);
+});
+
+test("TD-31: il client avvisa la barra di un dado rilanciato dalla mappa e del suo risultato a dadi fermi", async () => {
+  const { createDiceBoardClient } = await import("../src/diceBoardClient.js");
+  const world = fakeBoardWorld();
+  const seen = [];
+  const client = createDiceBoardClient({ obr: world.obr, board: world.board, onAgain: (id) => seen.push(["again", id]), onRested: (id, record) => seen.push(["rested", id, record.total]) });
+  world.answer({ type: "again", id: "g1" });
+  world.answer({ type: "rested", id: "x" });
+  world.answer({ type: "rested", id: "g1", record: { total: 7 } });
+  assert.deepEqual(seen, [["again", "g1"], ["rested", "g1", 7]]);
+  const { readFileSync } = await import("node:fs");
+  const board = readFileSync(new URL("../src/dice-board.js", import.meta.url), "utf8");
+  assert.match(board, /thrownAgain\.add\(id\);\n  send\(\{ type: "again", id \}\);/);
+  assert.match(board, /send\(thrownAgain\.delete\(id\) && final \? \{ type: "rested", id, record: final \} : \{ type: "rested", id \}\)/);
+  client.stop();
 });
 
 test("TD-15: i dadi della stessa misura sullo schermo a ogni zoom; sul tavolo della loro misura vera", () => {

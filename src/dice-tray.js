@@ -389,7 +389,18 @@ function chosenFormula() {
 // (pointOnBoard). The board simulates the hand and, at the release, gives back the dice's state, which the server keeps
 // with the roll for the others' replay. On Owlbear, and if the board cannot draw here, the tray as always.
 const hostBoard = diceBoard();
-const boardClient = hostBoard ? createDiceBoardClient({ obr: OBR, board: hostBoard, onBroken: () => void enterTray() }) : null;
+// TD-31: a die taken from the map and thrown again: its result in the bar too, once at rest.
+const boardClient = hostBoard ? createDiceBoardClient({
+  obr: OBR,
+  board: hostBoard,
+  onBroken: () => void enterTray(),
+  onAgain: (id) => { scoreFor = id; showScore(null); },
+  onRested: (id, record) => {
+    if (scoreFor !== id) return;
+    rememberDiceRoll(record);
+    showScore(record);
+  },
+}) : null;
 const onBoard = () => Boolean(boardClient) && boardClient.usable();
 let grab = null;
 // A press dragged out is a throw, not a click as well (the click lands on the pressed button, captured).

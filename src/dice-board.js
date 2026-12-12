@@ -166,6 +166,9 @@ function grabbed(event) {
   if (!place) { scene.drop(id); idleCheck(); return; }
   const values = rollAgain(parsed, throws, place, style, visibility);
   values.catch((error) => console.warn("[dice-board] tiro di nuovo:", error?.message || error));
+  // TD-31: the bar of this window shows its result too, once at rest.
+  thrownAgain.add(id);
+  send({ type: "again", id });
   void play(id, { ...diceRollPlaceholder(parsed, []), throws }, place, style, values);
 }
 
@@ -181,22 +184,26 @@ const soundHooks = () => (sound ? { onPrepare: (sounds) => sound.prepare(sounds)
 
 // A throw: its dice roll at once from where they were let go; the values come from the server meanwhile (or are in
 // the record already, for the others' rolls).
-// TD-30: in every case the tray hears when the throw is over («rested»): it shows the result then.
+// TD-30: in every case the tray hears when the throw is over («rested»): it shows the result then. TD-31: for a die
+// thrown again from here, with the record (the tray did not ask the server for it).
+const thrownAgain = new Set();
 async function play(id, record, place, style, values = null) {
+  let final = null;
   clearTimeout(idleTimer);
   if (values) void Promise.resolve(values).then((final) => { if (final) rollingRecords.set(id, final); }, () => {});
   else rollingRecords.set(id, record);
   try {
     const shown = await scene.throw(id, record, { place, style, values, ...soundHooks() });
     if (shown === null) { idleCheck(); return; }
-    rested(id, values ? await values : record);
+    final = values ? await values : record;
+    rested(id, final);
   } catch (error) {
     scene.drop(id);
     if (error?.message) console.warn("[dice-board] lancio:", error.message);
     idleCheck();
   } finally {
     rollingRecords.delete(id);
-    send({ type: "rested", id });
+    send(thrownAgain.delete(id) && final ? { type: "rested", id, record: final } : { type: "rested", id });
   }
 }
 
