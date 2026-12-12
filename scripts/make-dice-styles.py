@@ -271,7 +271,8 @@ def main():
     # orange from within; the numbers gold, set off by a dark halo.
     f1, f2, ident = voronoi(P * 26.0, 51)
     grains = np.select([ident < 0.3, ident < 0.52, ident < 0.62, ident < 0.74], [0, 1, 2, 3], 4)
-    grain_colours = np.array([[0.4, 0.4, 0.42], [0.05, 0.05, 0.06], [0.8, 0.8, 0.78], [0.3, 0.2, 0.19], [0.52, 0.51, 0.5]], np.float32)
+    # Anthracite (the user, 12/12: darker): dark grey grains, the pale ones dimmed.
+    grain_colours = np.array([[0.17, 0.17, 0.18], [0.03, 0.03, 0.035], [0.46, 0.46, 0.45], [0.17, 0.11, 0.1], [0.25, 0.25, 0.26]], np.float32)
     stone = up(grain_colours[grains] * (0.85 + 0.3 * fbm(P * 40.0, 2, 52))[..., None])
     warp = np.stack([fbm(P * 2.0, 3, 53 + i) for i in range(3)], -1) - 0.5
     heat = fbm(P * 2.6 + warp * 1.2, 5, 56)

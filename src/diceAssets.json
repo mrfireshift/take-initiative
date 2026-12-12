@@ -1262,7 +1262,7 @@
         "metalness": 1,
         "emissive": "#ffffff",
         "emissiveIntensity": 1.8,
-        "clearcoat": 0.6,
+        "clearcoat": 0.25,
         "clearcoatRoughness": 0.4
       },
       "animation": "flow"
