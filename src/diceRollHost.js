@@ -8,8 +8,10 @@ import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { normalizeDiceRollRecord } from "./diceCore.js";
 import { diceService } from "./diceService.js";
+import { tableScreen } from "#platform";
 import {
   DICE_NOTICE_DONE_CHANNEL,
+  diceNoticeLayout,
   diceNoticeQueueWith,
   lastRollsFromParty,
   rememberDiceRoll,
@@ -18,12 +20,9 @@ import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRun
 import { selectOnlineRoomProfile } from "./options/optionsSelectors.js";
 
 const NOTICE_POPOVER_ID = `${ID}/dice-notice`;
-const NOTICE_WIDTH = 220;
-const NOTICE_HEIGHT = 330;
 // The notice closes itself when its replay is over; this is the backstop for a page that never says so (a hidden
 // Owlbear tab draws no animation frames).
 const NOTICE_TIMEOUT_MS = 12000;
-
 let mounted = false;
 let active = false;
 let stopListeners = [];
@@ -46,15 +45,16 @@ async function showNext() {
   if (!record) return;
   showing = record.id;
   const height = await OBR.viewport.getHeight().catch(() => 800);
+  const layout = diceNoticeLayout(tableScreen(), height);
   try {
     await OBR.popover.open({
       id: NOTICE_POPOVER_ID,
-      url: `/dice-notice.html?roll=${encodeURIComponent(JSON.stringify(record))}`,
-      width: NOTICE_WIDTH,
-      height: NOTICE_HEIGHT,
+      url: `/dice-notice.html?roll=${encodeURIComponent(JSON.stringify(record))}${layout.scale > 1 ? `&scale=${layout.scale}` : ""}`,
+      width: layout.width,
+      height: layout.height,
       anchorReference: "POSITION",
       // Bottom left, past Owlbear's tool bar: the zoom controls are on the right.
-      anchorPosition: { left: 72, top: (Number(height) || 800) - 16 },
+      anchorPosition: { left: layout.left, top: (Number(height) || 800) - layout.bottom },
       anchorOrigin: { horizontal: "LEFT", vertical: "BOTTOM" },
       transformOrigin: { horizontal: "LEFT", vertical: "BOTTOM" },
       hidePaper: true,

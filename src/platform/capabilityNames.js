@@ -32,6 +32,8 @@ export const CAPABILITY_NAMES = Object.freeze([
   // The rolls drawn by the host's server, delivered by visibility and kept in the campaign's log (dice, TD-0 of the
   // VTT's docs/STUDIO_TIRADADI.md, contract 1.35). The tray uses them from TD-1.
   "serverDice",
+  // TD-4 of the VTT (contract 1.36): the GM's dice go to the table (visibility "table"); tableScreen in its window.
+  "tableDice",
 ]);
 
 // Every known capability as a boolean: true only when the host says exactly true. Unknown names are ignored, so an

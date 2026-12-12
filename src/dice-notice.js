@@ -12,6 +12,9 @@ const RESULT_HOLD_MS = 3500;
 
 const $ = (id) => document.getElementById(id);
 let record = null;
+// TD-4 of the VTT: the table's notice is bigger (diceRollHost.js says by how much).
+const noticeScale = Number(new URLSearchParams(location.search).get("scale"));
+if (Number.isFinite(noticeScale) && noticeScale > 1 && noticeScale <= 6) document.documentElement.style.setProperty("--notice-scale", String(noticeScale));
 try { record = normalizeDiceRollRecord(JSON.parse(new URLSearchParams(location.search).get("roll") || "null")); } catch {}
 
 let doneSent = false;

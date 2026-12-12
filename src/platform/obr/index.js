@@ -22,6 +22,15 @@ export function serverDice() {
   return null;
 }
 
+// TD-4 of the VTT: Owlbear has no table screen and no roll sent to it (an account watching sees what a player sees).
+export function canRollToTable() {
+  return false;
+}
+
+export function tableScreen() {
+  return null;
+}
+
 // Lot F3-6 of the VTT: where the pictures of the items came from, for the data Take Initiative keys by a picture's
 // address. On Owlbear the addresses are the ones the data were written with: nothing to move.
 export async function imageSources() {

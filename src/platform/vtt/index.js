@@ -35,6 +35,25 @@ export function serverDice() {
   return dice && typeof dice.roll === "function" && typeof dice.onRoll === "function" ? dice : null;
 }
 
+// TD-4 of the VTT (contract 1.36, capability tableDice): whether the GM may send a roll to the table.
+export function canRollToTable() {
+  return hasCapability("tableDice") && serverDice() !== null;
+}
+
+// TD-4 of the VTT: the table's measures in the table's window ({ pxPerMm, calibrated }), for the others' rolls shown
+// there big enough to read from the table's edge; null in every other window, outside the host or without tableDice.
+export function tableScreen() {
+  if (!hasCapability("tableDice")) return null;
+  const host = findHost();
+  if (typeof host?.tableScreen !== "function") return null;
+  try {
+    const screen = host.tableScreen();
+    return screen && Number.isFinite(screen.pxPerMm) && screen.pxPerMm > 0 ? { pxPerMm: screen.pxPerMm, calibrated: screen.calibrated === true } : null;
+  } catch {
+    return null;
+  }
+}
+
 // Lot F3-6 of the VTT (docs/PIANO_FASE_3.md): the host's list of where the items' pictures came from, so the data
 // Take Initiative keys by a picture's address (factions, cards, the memory by name) follow the picture to its address
 // in the VTT. { items: [{ from, to }], library: [{ id, to }] }: `from` is the address in Owlbear's backup (a remote

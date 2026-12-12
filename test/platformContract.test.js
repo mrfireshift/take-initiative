@@ -55,6 +55,11 @@ test("TD-1 of the VTT: outside a host with serverDice there are no host's dice (
   assert.equal(platform.serverDice(), null);
 });
 
+test("TD-4 of the VTT: outside a host with tableDice there is no table screen and no roll to the table", () => {
+  assert.equal(platform.canRollToTable(), false);
+  assert.equal(platform.tableScreen(), null);
+});
+
 test("F3-6: outside a host there are no sources of the pictures", async () => {
   assert.equal(await platform.imageSources(), null);
 });

@@ -247,3 +247,40 @@ test("TD-3: «Tiri della serata» prende l'ultima serata (niente pause oltre 6 o
   assert.equal(normalizeDiceRollRecord({ ...history[0], n: 7 }).n, 7);
   assert.equal(normalizeDiceRollRecord({ ...history[0], n: -1 }).n, undefined);
 });
+
+test("TD-4 nel VTT: il GM manda un tiro al tavolo solo con tableDice; torna come toTable con l'etichetta «al tavolo»", async () => {
+  const { diceRollHeading } = await import("../src/diceTrayCore.js");
+  const server = fakeServer();
+  const service = createDiceService({ sdk: fakeSdk(), serverDice: () => server, tableDice: () => true });
+  assert.equal(service.canRollToTable(), true);
+  const parsed = parsedOf("1d20");
+  const record = await service.roll({ parsed, throws: throwsOf(parsed), player: { ...player, name: "GM" }, visibility: "table" });
+  assert.equal(server.requests[0].visibility, "table");
+  assert.equal(record.toTable, true);
+  assert.equal(record.hidden, undefined);
+  assert.match(diceRollHeading(record), /al tavolo$/);
+  // A host of 1.35 (no tableDice) and Owlbear: refused, never sent as public.
+  const older = createDiceService({ sdk: fakeSdk(), serverDice: () => fakeServer() });
+  assert.equal(older.canRollToTable(), false);
+  await assert.rejects(older.roll({ parsed, throws: throwsOf(parsed), player, visibility: "table" }), /tavolo non disponibile/);
+  const sdk = fakeSdk();
+  const owlbear = createDiceService({ sdk, tableDice: () => true });
+  assert.equal(owlbear.canRollToTable(), false);
+  await assert.rejects(owlbear.roll({ parsed, throws: throwsOf(parsed), player, visibility: "table" }), /tavolo non disponibile/);
+  assert.equal(sdk.sent.length, 0);
+});
+
+test("TD-4: il riquadro dei tiri altrui sul tavolo è largo 90 mm dello schermo, al massimo metà dell'altezza; altrove com'era", async () => {
+  const { diceNoticeLayout, NOTICE_WIDTH, NOTICE_HEIGHT } = await import("../src/diceTrayCore.js");
+  assert.deepEqual(diceNoticeLayout(null, 900), { width: NOTICE_WIDTH, height: NOTICE_HEIGHT, left: 72, bottom: 16, scale: 1 });
+  // A big screen measured at 4 px/mm: 360 px wide, 8 mm from the edges.
+  const big = diceNoticeLayout({ pxPerMm: 4, calibrated: true }, 2000);
+  assert.equal(big.width, 360);
+  assert.equal(big.left, 32);
+  assert.equal(big.scale, 1.64);
+  // A short window: never more than half its height.
+  const short = diceNoticeLayout({ pxPerMm: 6, calibrated: true }, 800);
+  assert.ok(short.height <= 400);
+  // Never smaller than the usual window.
+  assert.equal(diceNoticeLayout({ pxPerMm: 1, calibrated: true }, 2000).width, NOTICE_WIDTH);
+});

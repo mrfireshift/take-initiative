@@ -17,7 +17,8 @@ import { DICE_LAST_ROLL_KEY, DICE_ROLL_CHANNEL } from "./diceTrayCore.js";
 
 // TD-2 of the VTT (TD-D4 (a)): who sees a roll. Public: everybody. Hidden: the GM's own roll, the GM alone. To the GM:
 // a player's roll, the roller and the GM; only with the host's dice (on Owlbear the broadcast cannot leave a player out).
-export const DICE_VISIBILITIES = Object.freeze(["public", "hidden", "gm"]);
+// "table" (TD-4 of the VTT): the GM's roll sent to the table, which everybody sees.
+export const DICE_VISIBILITIES = Object.freeze(["public", "hidden", "gm", "table"]);
 
 // The record of the tray from a roll of the host's server: the values, the roller and the time are the server's; the
 // throws, the style, the formula and the character travel in `data`, as the roller's page sent them.
@@ -40,6 +41,7 @@ export function diceRecordFromServerRoll(roll) {
     at: roll.at,
     ...(roll.visibility === "hidden" ? { hidden: true } : {}),
     ...(roll.visibility === "gm" ? { toGm: true } : {}),
+    ...(roll.visibility === "table" ? { toTable: true } : {}),
   });
 }
 
@@ -81,7 +83,8 @@ export function diceRollPlaceholder(parsed, throws) {
 }
 
 // `readSession`: the history of this browser's session (Owlbear, a VTT without serverDice).
-export function createDiceService({ sdk, serverDice = () => null, readSession = () => [], warn = (...args) => console.warn(...args) }) {
+// `tableDice`: whether the host takes the GM's rolls to the table (TD-4).
+export function createDiceService({ sdk, serverDice = () => null, tableDice = () => false, readSession = () => [], warn = (...args) => console.warn(...args) }) {
   // The others see the roll while the roller's tray plays it; a screen that opens later finds it in the player's
   // metadata (Owlbear Rodeo Dice does the same).
   async function shareRoll(record) {
@@ -98,6 +101,7 @@ export function createDiceService({ sdk, serverDice = () => null, readSession = 
     if (!parsed?.ok) throw new Error(parsed?.error || "Formula non valida.");
     if (!DICE_VISIBILITIES.includes(visibility)) throw new Error("Visibilità del tiro non valida.");
     const host = serverDice();
+    if (visibility === "table" && !(host && tableDice())) throw new Error("Tiro al tavolo non disponibile qui.");
     if (host) {
       const record = diceRecordFromServerRoll(await host.roll(serverDiceRequest({ parsed, throws, player, character, style, visibility })));
       if (!record) throw new Error("Risposta del server non valida.");
@@ -128,6 +132,9 @@ export function createDiceService({ sdk, serverDice = () => null, readSession = 
   // Whether a player may roll to the GM here (the host's dice only).
   const canRollToGm = () => Boolean(serverDice());
 
+  // Whether the GM may send a roll to the table (TD-4: the host's dice with tableDice).
+  const canRollToTable = () => Boolean(serverDice()) && tableDice() === true;
+
   // TD-3 of the VTT: whether the history is the campaign's, on the server (else this browser's session).
   const historyFromServer = () => typeof serverDice()?.history === "function";
 
@@ -143,5 +150,5 @@ export function createDiceService({ sdk, serverDice = () => null, readSession = 
     return { rolls: Array.isArray(session) ? session : [], more: false, server: false };
   }
 
-  return { roll, onRoll, canRollToGm, historyFromServer, history };
+  return { roll, onRoll, canRollToGm, canRollToTable, historyFromServer, history };
 }

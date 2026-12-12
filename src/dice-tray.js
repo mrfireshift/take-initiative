@@ -324,9 +324,27 @@ function renderSoundToggle(on) {
   soundToggle.title = on ? "Suoni dei dadi: attivi" : "Suoni dei dadi: spenti";
 }
 
-// The toggle under the tray: the GM's «Nascosto», a player's «Al GM» (TD-2 of the VTT).
+// The toggle under the tray: the GM's «Nascosto», a player's «Al GM» (TD-2 of the VTT). With the table (TD-4), the GM's
+// toggle turns through «Pubblico», «Nascosto» and «Al tavolo» (a public roll of the GM does not reach the table).
+const GM_VISIBILITIES = Object.freeze([
+  { value: "public", label: "Pubblico", title: "Lo vedono i giocatori, non il tavolo" },
+  { value: "hidden", label: "Nascosto", title: "Il tiro resta solo sul tuo schermo" },
+  { value: "table", label: "Al tavolo", title: "Lo vedono i giocatori e il tavolo" },
+]);
+let gmCycles = false;
+
+function renderGmVisibility(value) {
+  const entry = GM_VISIBILITIES.find((item) => item.value === value) || GM_VISIBILITIES[0];
+  hiddenToggle.dataset.visibility = entry.value;
+  hiddenToggle.textContent = entry.label;
+  hiddenToggle.title = entry.title;
+  hiddenToggle.setAttribute("aria-pressed", String(entry.value !== "public"));
+}
+
 function visibilityChosen() {
-  if (hiddenToggle.hidden || hiddenToggle.getAttribute("aria-pressed") !== "true") return "public";
+  if (hiddenToggle.hidden) return "public";
+  if (gmCycles) return hiddenToggle.dataset.visibility || "public";
+  if (hiddenToggle.getAttribute("aria-pressed") !== "true") return "public";
   return isGm ? "hidden" : "gm";
 }
 
@@ -393,6 +411,11 @@ clearTray.addEventListener("click", emptyTray);
 advantage.addEventListener("click", () => setMode(advantage));
 disadvantage.addEventListener("click", () => setMode(disadvantage));
 hiddenToggle.addEventListener("click", () => {
+  if (gmCycles) {
+    const index = GM_VISIBILITIES.findIndex((item) => item.value === hiddenToggle.dataset.visibility);
+    renderGmVisibility(GM_VISIBILITIES[(index + 1) % GM_VISIBILITIES.length].value);
+    return;
+  }
   hiddenToggle.setAttribute("aria-pressed", String(hiddenToggle.getAttribute("aria-pressed") !== "true"));
 });
 rollButton.addEventListener("click", () => void roll());
@@ -441,6 +464,8 @@ OBR.onReady(async () => {
     hiddenToggle.title = "Lo vedete solo tu e il GM";
   }
   hiddenToggle.hidden = !isGm && !diceService.canRollToGm();
+  gmCycles = isGm && diceService.canRollToTable();
+  if (gmCycles) renderGmVisibility("public");
   player = { id: String(OBR.player.id || ""), connectionId: String(connectionId || ""), name: String(name || "") };
   diceService.onRoll((record) => {
     if (!historyPanel.hidden) renderHistory(record);

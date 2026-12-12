@@ -304,6 +304,8 @@ export function normalizeDiceRollRecord(raw) {
     at: Math.floor(finite(raw.at, 0, Number.MAX_SAFE_INTEGER)),
     ...(raw.hidden === true ? { hidden: true } : {}),
     ...(raw.toGm === true && raw.hidden !== true ? { toGm: true } : {}),
+    // TD-4 of the VTT: the GM's roll sent to the table.
+    ...(raw.toTable === true && raw.hidden !== true && raw.toGm !== true ? { toTable: true } : {}),
     // TD-3 of the VTT: the roll's number in the campaign's log, for the pages of the history.
     ...(Number.isSafeInteger(raw.n) && raw.n > 0 ? { n: raw.n } : {}),
   };

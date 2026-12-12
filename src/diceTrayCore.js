@@ -82,13 +82,32 @@ export function diceRollAuthor(record) {
 
 // The tag of a roll not seen by everybody (TD-2 of the VTT): the GM's hidden one, a player's to the GM.
 export function diceRollVisibilityLabel(record) {
-  return record?.hidden ? "nascosto" : record?.toGm ? "al GM" : "";
+  return record?.hidden ? "nascosto" : record?.toGm ? "al GM" : record?.toTable ? "al tavolo" : "";
 }
 
 // "Mario · Eroe · al GM" — the author with the tag, in the history and in the others' replay window.
 export function diceRollHeading(record) {
   const label = diceRollVisibilityLabel(record);
   return label ? `${diceRollAuthor(record)} · ${label}` : diceRollAuthor(record);
+}
+
+// The others' roll in its small window (diceRollHost.js), bottom left past Owlbear's tool bar.
+export const NOTICE_WIDTH = 220;
+export const NOTICE_HEIGHT = 330;
+// TD-4 of the VTT: on the table's screen the notice is as wide as a hand (millimetres of the screen, as the GM measured
+// it), read from the table's edge; never more than half the screen's height. The table's window turns toward the
+// active player (L7): the corner low on the left is in front of them.
+const TABLE_NOTICE_MM = 90;
+const TABLE_NOTICE_MARGIN_MM = 8;
+
+// The notice's size and place: { width, height, left, scale } in the window's pixels.
+export function diceNoticeLayout(screen, viewportHeight) {
+  const height = Number(viewportHeight) || 800;
+  if (!screen) return { width: NOTICE_WIDTH, height: NOTICE_HEIGHT, left: 72, bottom: 16, scale: 1 };
+  const wanted = (TABLE_NOTICE_MM * screen.pxPerMm) / NOTICE_WIDTH;
+  const scale = Math.max(1, Math.min(wanted, (height * 0.5) / NOTICE_HEIGHT));
+  const margin = Math.round(TABLE_NOTICE_MARGIN_MM * screen.pxPerMm);
+  return { width: Math.round(NOTICE_WIDTH * scale), height: Math.round(NOTICE_HEIGHT * scale), left: margin, bottom: margin, scale: Math.round(scale * 100) / 100 };
 }
 
 // TD-3 of the VTT: «Tiri della serata», the evening's rolls as text for the GM (the summary of the session). The
