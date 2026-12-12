@@ -75,6 +75,8 @@ export const DEFAULT_LOCAL_OPTIONS = deepFreeze({
     diceStyle: "iron",
     // The dice's impact sounds in this browser (lot D-5), the tray's 🔊.
     diceSounds: true,
+    // TD-10 of the VTT: in this browser the dice roll on the map (the dice board) or in the tray. Only in the VTT.
+    diceBoard: true,
   },
   runtime: {
     combatLog: true,

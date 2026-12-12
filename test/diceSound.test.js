@@ -48,7 +48,8 @@ test("i suoni si spengono in questo browser e il vassoio li suona agli urti", ()
   assert.equal(selectDiceSoundsEnabled(resolveOptions({ local: { tools: { diceSounds: false } } })), false);
   const scene = readFileSync(new URL("../src/diceScene.js", import.meta.url), "utf8");
   assert.match(scene, /world\.addEventListener\("beginContact"/);
-  assert.match(scene, /wall\(\[0, TRAY\.roof, 0\], \[1, 0, 0\], Math\.PI \/ 2, wallMaterial, null\);/, "the roof makes no sound");
+  // TD-10 of the VTT: the walls come from the box (the tray's, or the board's around a throw).
+  assert.match(scene, /wall\(\[0, box\.roof \?\? TRAY\.roof, 0\], \[1, 0, 0\], Math\.PI \/ 2, wallMaterial, null\);/, "the roof makes no sound");
   const tray = readFileSync(new URL("../src/dice-tray.js", import.meta.url), "utf8");
   assert.match(tray, /if \(!sound \|\| !soundsOn\(\)\) return \{\};/);
   assert.match(tray, /tools: \{ \.\.\.\(current\.tools \|\| \{\}\), diceSounds: on \}/);

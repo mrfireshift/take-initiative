@@ -33,7 +33,10 @@ import {
   rememberDiceRoll,
 } from "./diceTrayCore.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
-import { selectDiceSoundsEnabled, selectDiceStyle } from "./options/optionsSelectors.js";
+import { selectDiceBoardEnabled, selectDiceSoundsEnabled, selectDiceStyle } from "./options/optionsSelectors.js";
+import { diceBoard } from "#platform";
+import { createDiceBoardClient } from "./diceBoardClient.js";
+import { boardBox, boardPlace, boardThrowFromGesture, boardThrowFromTray, boardThrowParameters } from "./diceBoardCore.js";
 // The header moves the panel, as in the other panels of the plugin (the tracker opens it with openTrackedPopover).
 import "./popoverDrag.js";
 import { registerInPageMenu } from "./inPageMenus.js";
@@ -60,6 +63,7 @@ const historyToggle = $("historyToggle");
 const score = $("score");
 const clearTray = $("clearTray");
 const soundToggle = $("soundToggle");
+const stage = $("stage");
 
 let tray = null;
 let sound = null;
@@ -348,13 +352,157 @@ function visibilityChosen() {
   return isGm ? "hidden" : "gm";
 }
 
-async function roll() {
-  if (rolling || !tray) return;
-  sound?.unlock();
+// The formula as the tray reads it, with Vantaggio or Svantaggio.
+function chosenFormula() {
   const mode = advantage.getAttribute("aria-pressed") === "true"
     ? "advantage"
     : disadvantage.getAttribute("aria-pressed") === "true" ? "disadvantage" : null;
-  const parsed = withAdvantage(parseDiceFormula(formula.value), mode);
+  return withAdvantage(parseDiceFormula(formula.value), mode);
+}
+
+// TD-10 of the VTT (TD-D13 (a)): the dice board. The dice are taken by pressing on the tray (or on «Tira») and dragged
+// out of the window onto the map; let go, they are thrown with the gesture's direction and strength, and roll on the
+// map where the others see them too. «Tira» throws them on the map from the bottom of the view. The pointer stays
+// this page's while it is held (setPointerCapture): its points go to the board through the host (pointOnBoard). On
+// Owlbear, and with «Vassoio» in the style menu, the dice roll in the tray as always.
+const hostBoard = diceBoard();
+const boardClient = hostBoard ? createDiceBoardClient({ obr: OBR, board: hostBoard }) : null;
+let boardChosen = true;
+const onBoard = () => Boolean(boardClient) && boardChosen;
+let grab = null;
+let clickTaken = false;
+
+function renderPlaceChoice() {
+  $("placeChoice").hidden = !boardClient;
+  for (const button of document.querySelectorAll("[data-place]")) {
+    button.setAttribute("aria-checked", String((button.dataset.place === "board") === boardChosen));
+  }
+  stage.classList.toggle("grabbable", onBoard());
+}
+
+function choosePlace(onTheBoard) {
+  boardChosen = onTheBoard;
+  renderPlaceChoice();
+  if (onTheBoard) boardClient?.ensure();
+  void runtimeOptionsService.updateLocal((current) => ({
+    ...current,
+    tools: { ...(current.tools || {}), diceBoard: onTheBoard },
+  })).catch((error) => console.warn("[dice-tray] scelta non salvata:", error?.message || error));
+}
+
+const outsideWindow = (event) => event.clientX < 0 || event.clientY < 0 || event.clientX > window.innerWidth || event.clientY > window.innerHeight;
+
+function takeSample(event) {
+  const at = boardClient.pointOnBoard(window, { x: event.clientX, y: event.clientY });
+  if (!at) return null;
+  grab.samples.push({ x: at.x, y: at.y, t: performance.now() });
+  if (grab.samples.length > 40) grab.samples.shift();
+  return at;
+}
+
+function startGrab(event, fromRoll) {
+  if (!onBoard() || event.button !== 0 || rolling || !tray || grab) return;
+  // The tray's own dice only: a press in its menus is a press in its menus.
+  if (!fromRoll && event.target !== $("tray")) return;
+  const parsed = chosenFormula();
+  if (!parsed.ok) return;
+  boardClient.ensure();
+  sound?.unlock();
+  event.currentTarget.setPointerCapture(event.pointerId);
+  grab = { pointerId: event.pointerId, target: event.currentTarget, parsed, id: globalThis.crypto.randomUUID(), samples: [], out: false, fromRoll };
+  takeSample(event);
+  if (!fromRoll) event.preventDefault();
+}
+
+function moveGrab(event) {
+  if (!grab || event.pointerId !== grab.pointerId) return;
+  const at = takeSample(event);
+  if (!at) return;
+  if (!grab.out && outsideWindow(event)) {
+    grab.out = true;
+    stage.classList.add("grabbing");
+    boardClient.post({ type: "hold", id: grab.id, record: diceRollPlaceholder(grab.parsed, []), style: currentStyle, point: at });
+  } else if (grab.out) {
+    boardClient.post({ type: "move", id: grab.id, point: at });
+  }
+}
+
+function endGrab(event) {
+  if (!grab || event.pointerId !== grab.pointerId) return;
+  if (grab.out && event.type === "pointerup") takeSample(event);
+  const ended = grab;
+  grab = null;
+  stage.classList.remove("grabbing");
+  if (event.type === "pointercancel") {
+    if (ended.out) boardClient.post({ type: "drop", id: ended.id });
+    return;
+  }
+  if (!ended.out) return;
+  // A press on «Tira» dragged out is a throw, not a click as well.
+  if (ended.fromRoll) { clickTaken = true; setTimeout(() => { clickTaken = false; }, 0); }
+  const throwing = boardThrowFromGesture(ended.samples, boardClient.view());
+  if (!throwing) { boardClient.post({ type: "drop", id: ended.id }); return; }
+  void throwOnBoard(ended.parsed, throwing, ended.id);
+}
+
+// The throw on the board: the dice roll from where they were let go while the server draws the values, which go to the
+// board as they arrive.
+async function throwOnBoard(parsed, throwing, id = globalThis.crypto.randomUUID()) {
+  if (rolling) return;
+  rolling = true;
+  rollButton.disabled = true;
+  const style = currentStyle;
+  const view = boardClient.view();
+  const placeholder = diceRollPlaceholder(parsed, []);
+  placeholder.throws = boardThrowParameters(physicalDiceOf(placeholder).length, throwing.velocity);
+  const place = boardPlace({ origin: throwing.origin, dpi: view.dpi, box: boardBox(view, throwing) });
+  boardClient.post({ type: "throw", id, record: placeholder, place, style });
+  resetFormula();
+  tray?.clear();
+  showScore(null);
+  clearTray.hidden = true;
+  setDetail(`Tiro: ${formatDiceFormula(parsed)}`);
+  showHistory(false);
+  showStyleMenu(false);
+  try {
+    const record = await diceService.roll({
+      parsed,
+      throws: placeholder.throws,
+      player,
+      character: await characterName(),
+      style,
+      visibility: visibilityChosen(),
+      board: place,
+    });
+    boardClient.post({ type: "values", id, record });
+    rememberDiceRoll(record);
+    showScore(record);
+  } catch (error) {
+    boardClient.post({ type: "failed", id });
+    showScore(null);
+    setDetail(`Tiro non riuscito: ${error?.message || error}`, "error");
+  } finally {
+    rolling = false;
+    rollButton.disabled = false;
+  }
+}
+
+// After a roll the tray starts from empty dice again, as in Owlbear Rodeo Dice; the GM's «Nascosto» stays (a mode).
+function resetFormula() {
+  formula.value = "";
+  renderCounts();
+  for (const toggle of [advantage, disadvantage]) toggle.setAttribute("aria-pressed", "false");
+}
+
+async function roll() {
+  if (clickTaken) { clickTaken = false; return; }
+  if (rolling || !tray) return;
+  sound?.unlock();
+  const parsed = chosenFormula();
+  if (parsed.ok && onBoard()) {
+    void throwOnBoard(parsed, boardThrowFromTray(boardClient.view()));
+    return;
+  }
   if (!parsed.ok) {
     setDetail(parsed.error, "error");
     return;
@@ -375,10 +523,7 @@ async function roll() {
   });
   // Awaited below, through the scene and after it: never an unhandled rejection meanwhile.
   pending.catch(() => {});
-  // Each throw starts from empty dice, as in Owlbear Rodeo Dice; the GM's «Nascosto» stays (a mode, not a die).
-  formula.value = "";
-  renderCounts();
-  for (const toggle of [advantage, disadvantage]) toggle.setAttribute("aria-pressed", "false");
+  resetFormula();
   showScore(null);
   clearTray.hidden = false;
   setDetail(`Tiro: ${formatDiceFormula(parsed)}`);
@@ -419,6 +564,16 @@ hiddenToggle.addEventListener("click", () => {
   hiddenToggle.setAttribute("aria-pressed", String(hiddenToggle.getAttribute("aria-pressed") !== "true"));
 });
 rollButton.addEventListener("click", () => void roll());
+// TD-10: the dice taken from the tray, or from «Tira», and dragged out onto the map.
+for (const [source, fromRoll] of [[stage, false], [rollButton, true]]) {
+  source.addEventListener("pointerdown", (event) => startGrab(event, fromRoll));
+  source.addEventListener("pointermove", moveGrab);
+  source.addEventListener("pointerup", endGrab);
+  source.addEventListener("pointercancel", endGrab);
+}
+for (const button of document.querySelectorAll("[data-place]")) {
+  button.addEventListener("click", () => choosePlace(button.dataset.place === "board"));
+}
 historyToggle.addEventListener("click", () => showHistory(historyPanel.hidden));
 $("historyMore").addEventListener("click", () => void moreHistory());
 $("historyExport").addEventListener("click", () => void exportEvening());
@@ -452,6 +607,10 @@ OBR.onReady(async () => {
   try { currentStyle = normalizeDiceStyle(runtimeOptionsService.get(selectDiceStyle)); } catch {}
   renderStyle();
   try { renderSoundToggle(runtimeOptionsService.get(selectDiceSoundsEnabled) !== false); } catch {}
+  try { boardChosen = runtimeOptionsService.get(selectDiceBoardEnabled) !== false; } catch {}
+  renderPlaceChoice();
+  // The board's page loads with the tray, ready for the first throw.
+  if (onBoard()) boardClient.ensure();
   const [role, name, connectionId] = await Promise.all([
     OBR.player.getRole().catch(() => "PLAYER"),
     OBR.player.getName().catch(() => ""),

@@ -8,7 +8,9 @@ import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { normalizeDiceRollRecord } from "./diceCore.js";
 import { diceService } from "./diceService.js";
-import { tableScreen } from "#platform";
+import { diceBoard, tableScreen } from "#platform";
+import { createDiceBoardClient } from "./diceBoardClient.js";
+import { boardSeesPoint } from "./diceBoardCore.js";
 import {
   DICE_NOTICE_DONE_CHANNEL,
   diceNoticeLayout,
@@ -17,7 +19,7 @@ import {
   rememberDiceRoll,
 } from "./diceTrayCore.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
-import { selectOnlineRoomProfile } from "./options/optionsSelectors.js";
+import { selectDiceBoardEnabled, selectOnlineRoomProfile } from "./options/optionsSelectors.js";
 
 const NOTICE_POPOVER_ID = `${ID}/dice-notice`;
 // The notice closes itself when its replay is over; this is the backstop for a page that never says so (a hidden
@@ -69,11 +71,29 @@ async function showNext() {
   showingTimer = setTimeout(() => void closeNotice().then(showNext), NOTICE_TIMEOUT_MS);
 }
 
+// TD-10 of the VTT: a roll thrown on the map rolls on this window's board at the same place, when the place is in its
+// view and this browser keeps the dice on the map; else the notice as before. The table's window keeps the notice
+// (TD-11: the dice at the miniatures' scale, turned with the table).
+let boardClient = null;
+function boardFor(record) {
+  if (!record.board || tableScreen()) return null;
+  try { if (runtimeOptionsService.get(selectDiceBoardEnabled) === false) return null; } catch {}
+  const board = diceBoard();
+  if (!board || !boardSeesPoint(board.view(), record.board, 24)) return null;
+  boardClient ??= createDiceBoardClient({ obr: OBR, board });
+  return boardClient;
+}
+
 function receiveRoll(raw) {
   const record = normalizeDiceRollRecord(raw);
   if (!record || record.hidden) return;
   rememberDiceRoll(record);
   if (ownConnectionId && record.connectionId === ownConnectionId) return;
+  const board = boardFor(record);
+  if (board) {
+    board.post({ type: "replay", id: record.id, record });
+    return;
+  }
   queue = diceNoticeQueueWith(queue, record);
   void showNext();
 }

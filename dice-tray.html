@@ -122,6 +122,11 @@
       #main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; padding: 0 8px 10px 4px; }
       #stage { position: relative; flex: 1 1 auto; min-height: 0; }
       #tray { display: block; width: 100%; height: 100%; }
+      /* TD-10 of the VTT: the dice are taken from the tray and dragged onto the map. */
+      #stage.grabbable { cursor: grab; touch-action: none; }
+      #stage.grabbing { cursor: grabbing; }
+      .place-choice { margin-top: 12px; }
+      .place-choice .toggle[aria-checked="true"] { border-color: rgba(255, 255, 255, .55); background: rgba(255, 255, 255, .18); color: #fff; }
       #loading {
         position: absolute;
         inset: 0;
@@ -362,6 +367,13 @@
             <div id="styleMenu" class="overlay" hidden>
               <h2>Stile dei dadi</h2>
               <div id="styleList" role="radiogroup" aria-label="Stile dei dadi"></div>
+              <div id="placeChoice" class="place-choice" hidden>
+                <h2>Dove rotolano</h2>
+                <div class="row" role="radiogroup" aria-label="Dove rotolano i dadi">
+                  <button type="button" class="toggle" role="radio" data-place="board">Mappa</button>
+                  <button type="button" class="toggle" role="radio" data-place="tray">Vassoio</button>
+                </div>
+              </div>
             </div>
             <div id="history" class="overlay" hidden>
               <div class="history-head">

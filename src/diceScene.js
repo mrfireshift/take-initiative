@@ -9,12 +9,17 @@ import {
   DirectionalLight,
   Group,
   LinearSRGBColorSpace,
+  Mesh,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
+  OrthographicCamera,
   PCFShadowMap,
   PerspectiveCamera,
+  PlaneGeometry,
   PMREMGenerator,
+  Quaternion,
   Scene,
+  ShadowMaterial,
   SRGBColorSpace,
   TextureLoader,
   Vector3,
@@ -36,6 +41,7 @@ import assets from "./diceAssets.json";
 import { physicalDiceOf } from "./diceCore.js";
 import { dieCentroid, faceSymmetry, multiplyQuaternions, physicalDieAsset, upFaceValue } from "./diceFaceCore.js";
 import { audibleImpacts, dieWeightClass, impactPan } from "./diceSoundCore.js";
+import { BOARD_FADE_MS, boardFrustum, boardUnitPx } from "./diceBoardCore.js";
 
 export const DICE_STYLES = Object.freeze(Object.entries(assets.styles)
   .filter(([key]) => key !== "tray")
@@ -130,8 +136,10 @@ function dieShape(key) {
 }
 
 // Plays the physics of a throw in advance: the pose of every die at 60 frames a second until all of them rest, and
-// every time a die starts touching another die, the floor or a wall (lot D-5: the impact sounds).
-function simulate(dice, throws) {
+// every time a die starts touching another die, the floor or a wall (lot D-5: the impact sounds). `box` (TD-10 of the
+// VTT): the walls, { cx, cz, halfX, halfZ, roof }; the tray's by default.
+const TRAY_BOX = Object.freeze({ cx: 0, cz: 0, halfX: TRAY.halfWidth, halfZ: TRAY.halfDepth, roof: TRAY.roof });
+function simulate(dice, throws, box = TRAY_BOX) {
   const world = new World({ gravity: new Vec3(0, -9.81 * 2, 0), allowSleep: false });
   world.solver.iterations = 12;
   const diceMaterial = new Material("dice");
@@ -150,11 +158,11 @@ function simulate(dice, throws) {
     world.addBody(body);
   };
   wall([0, 0, 0], [1, 0, 0], -Math.PI / 2, floorMaterial, "leather");
-  wall([0, TRAY.roof, 0], [1, 0, 0], Math.PI / 2, wallMaterial, null);
-  wall([TRAY.halfWidth, 0, 0], [0, 1, 0], -Math.PI / 2, wallMaterial);
-  wall([-TRAY.halfWidth, 0, 0], [0, 1, 0], Math.PI / 2, wallMaterial);
-  wall([0, 0, TRAY.halfDepth], [0, 1, 0], Math.PI, wallMaterial);
-  wall([0, 0, -TRAY.halfDepth], [0, 1, 0], 0, wallMaterial);
+  wall([0, box.roof ?? TRAY.roof, 0], [1, 0, 0], Math.PI / 2, wallMaterial, null);
+  wall([box.cx + box.halfX, 0, 0], [0, 1, 0], -Math.PI / 2, wallMaterial);
+  wall([box.cx - box.halfX, 0, 0], [0, 1, 0], Math.PI / 2, wallMaterial);
+  wall([0, 0, box.cz + box.halfZ], [0, 1, 0], Math.PI, wallMaterial);
+  wall([0, 0, box.cz - box.halfZ], [0, 1, 0], 0, wallMaterial);
 
   const bodies = dice.map((die, index) => {
     const shape = dieShape(die.key);
@@ -199,6 +207,41 @@ function simulate(dice, throws) {
     restingFrames = resting ? restingFrames + 1 : 0;
   }
   return { frames, impacts };
+}
+
+// A die drawn as the physics moves it: `body` takes the body's pose, `pivot` the symmetry that shows the value drawn.
+async function makeDieObject(base, key, style) {
+  const entry = assets.dice[key];
+  const [gltf, material] = await Promise.all([loadGltf(assetUrl(base, entry.mesh)), loadMaterial(base, style)]);
+  const mesh = firstMesh(gltf).clone();
+  mesh.material = material;
+  mesh.castShadow = true;
+  mesh.rotation.set(...entry.meshRotation);
+  // The asset's frame: scaled like the collider, then moved so the die's centre is the body's origin.
+  const assetFrame = new Group();
+  assetFrame.scale.setScalar(entry.scale);
+  assetFrame.add(mesh);
+  const centre = dieCentroid(entry);
+  const container = new Group();
+  container.position.set(-centre[0], -centre[1], -centre[2]);
+  container.add(assetFrame);
+  const pivot = new Group();
+  pivot.add(container);
+  const body = new Group();
+  body.add(pivot);
+  return { body, pivot };
+}
+
+// The dice of a record, the values of `final` shown by the symmetries that take each die from where the physics left
+// its top number (TD-1 of the VTT: the values may arrive after the throw was simulated). Returns the values shown.
+function showValues(objects, dice, last) {
+  return dice.map((die, index) => {
+    const entry = assets.dice[die.key];
+    const landed = upFaceValue(entry, last[index].quaternion);
+    const symmetry = faceSymmetry(entry, die.value, landed) || { x: 0, y: 0, z: 0, w: 1 };
+    objects[index].pivot.quaternion.set(symmetry.x, symmetry.y, symmetry.z, symmetry.w);
+    return upFaceValue(entry, multiplyQuaternions(last[index].quaternion, symmetry));
+  });
 }
 
 // The tray drawn in `canvas`. roll(record, { style }) throws the record's dice and resolves with the values shown.
@@ -263,27 +306,7 @@ export async function createDiceTray({ canvas, base = import.meta.env?.BASE_URL 
   };
   const prefersReducedMotion = () => (reducedMotion ?? globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) === true;
 
-  async function dieObject(key, style) {
-    const entry = assets.dice[key];
-    const [gltf, material] = await Promise.all([loadGltf(assetUrl(base, entry.mesh)), loadMaterial(base, style)]);
-    const mesh = firstMesh(gltf).clone();
-    mesh.material = material;
-    mesh.castShadow = true;
-    mesh.rotation.set(...entry.meshRotation);
-    // The asset's frame: scaled like the collider, then moved so the die's centre is the body's origin.
-    const assetFrame = new Group();
-    assetFrame.scale.setScalar(entry.scale);
-    assetFrame.add(mesh);
-    const centre = dieCentroid(entry);
-    const container = new Group();
-    container.position.set(-centre[0], -centre[1], -centre[2]);
-    container.add(assetFrame);
-    const pivot = new Group();
-    pivot.add(container);
-    const body = new Group();
-    body.add(pivot);
-    return { body, pivot };
-  }
+  const dieObject = (key, style) => makeDieObject(base, key, style);
 
   // onImpact({ weight, surface, volume, pan }) is called as each audible impact plays (diceSound.js plays it).
   async function roll(record, { style = DEFAULT_DICE_STYLE, onImpact = null, onPrepare = null, values = null } = {}) {
@@ -318,13 +341,7 @@ export async function createDiceTray({ canvas, base = import.meta.env?.BASE_URL 
     diceGroup.clear();
     for (const object of objects) diceGroup.add(object.body);
     // Each die shows the value drawn: the symmetry that takes it where the physics left the top number.
-    const shown = dice.map((die, index) => {
-      const entry = assets.dice[die.key];
-      const landed = upFaceValue(entry, last[index].quaternion);
-      const symmetry = faceSymmetry(entry, die.value, landed) || { x: 0, y: 0, z: 0, w: 1 };
-      objects[index].pivot.quaternion.set(symmetry.x, symmetry.y, symmetry.z, symmetry.w);
-      return upFaceValue(entry, multiplyQuaternions(last[index].quaternion, symmetry));
-    });
+    const shown = showValues(objects, dice, last);
 
     const pose = (frame) => {
       frame.forEach((state, index) => {
@@ -410,4 +427,279 @@ export async function createDiceTray({ canvas, base = import.meta.env?.BASE_URL 
   await Promise.all([environment, tray]);
   render();
   return { roll, clear, resize, render, dispose };
+}
+
+// TD-10 of the VTT (docs/STUDIO_TIRADADI.md, TD-D13 (a)): the dice board, the same dice rolling on the map. The canvas
+// covers the map (the host's transparent window); an orthographic camera looks straight down, aligned with the map's
+// view (setView), so a die lies on the map where it rolls and is as big as a real die beside a miniature. Nothing but
+// the dice and their shadows is drawn. Each roll has its own group, walls and physics; several may roll at once.
+// - hold(id, record, style, point): the dice of `record` held in the hand over the map point `point`, shaken;
+//   move(id, point) follows the pointer; drop(id) lets them go without a throw.
+// - throw(id, record, { place, style, values }): thrown from `place` ({ x, y, dpi, box } of diceBoardCore.js), as the
+//   tray's roll (values: the promise of the real values). Resolves with the values shown, null if removed meanwhile.
+// - restingPoint(id): the map point where the dice stopped; fade(id): they shrink away and are removed.
+export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL || "/", reducedMotion = null } = {}) {
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputColorSpace = SRGBColorSpace;
+  renderer.toneMapping = ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+  renderer.setPixelRatio(Math.min(2, globalThis.devicePixelRatio || 1));
+
+  const scene = new Scene();
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 80);
+  camera.position.set(0, 40, 0);
+  camera.rotation.set(-Math.PI / 2, 0, 0);
+  const light = new DirectionalLight(0xffffff, 1.2);
+  light.castShadow = true;
+  light.shadow.mapSize.set(1024, 1024);
+  light.shadow.radius = 4;
+  scene.add(light);
+  scene.add(light.target);
+  const pmrem = new PMREMGenerator(renderer);
+  const environment = new HDRLoader().loadAsync(assetUrl(base, assets.environment)).then((texture) => {
+    scene.environment = pmrem.fromEquirectangular(texture).texture;
+    texture.dispose();
+  });
+  const prefersReducedMotion = () => (reducedMotion ?? globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) === true;
+
+  let view = { x: 0, y: 0, scale: 1, dpi: 150, width: 1, height: 1 };
+  let unit = boardUnitPx(view.dpi);
+  const rolls = new Map();
+  let frameRequest = 0;
+  let timer = 0;
+  let disposed = false;
+
+  const render = () => { if (!disposed) renderer.render(scene, camera); };
+  function setView(next) {
+    view = { ...view, ...next };
+    unit = boardUnitPx(view.dpi);
+    Object.assign(camera, boardFrustum(view));
+    camera.updateProjectionMatrix();
+    // The groups are placed in the world of this view's squares.
+    for (const roll of rolls.values()) placeGroup(roll);
+    render();
+  }
+  function resize(width, height) {
+    renderer.setSize(width, height, false);
+    render();
+  }
+
+  // A roll's group at its map point; its dice keep their own size when this scene has other squares than the thrower's.
+  function placeGroup(roll) {
+    roll.group.position.set(roll.point.x / unit, 0, roll.point.y / unit);
+    roll.group.scale.setScalar(roll.dpi ? boardUnitPx(roll.dpi) / unit : 1);
+  }
+
+  function newRoll(id, point, dpi) {
+    removeRoll(id);
+    const group = new Group();
+    scene.add(group);
+    const roll = { id, group, point: { x: point.x, y: point.y }, dpi, objects: [], hand: false, playing: null, fading: null };
+    rolls.set(id, roll);
+    placeGroup(roll);
+    return roll;
+  }
+
+  function removeRoll(id) {
+    const roll = rolls.get(id);
+    if (!roll) return;
+    roll.playing?.finish?.();
+    scene.remove(roll.group);
+    roll.floor?.geometry.dispose();
+    roll.floor?.material.dispose();
+    rolls.delete(id);
+  }
+
+  // The light and its shadows over the latest roll.
+  function lightOver(roll, reach) {
+    const at = roll.group.position;
+    light.position.set(at.x + 0.6, 6, at.z + 0.4);
+    light.target.position.set(at.x, 0, at.z);
+    Object.assign(light.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.5, far: 12 });
+    light.shadow.camera.updateProjectionMatrix();
+  }
+
+  // One clock for every roll: the hands shake, the throws play their frames, the fading dice shrink.
+  const animating = () => [...rolls.values()].some((roll) => roll.hand || roll.playing || roll.fading);
+  function tick(now) {
+    frameRequest = 0;
+    timer = 0;
+    if (disposed) return;
+    for (const roll of [...rolls.values()]) {
+      if (roll.hand) {
+        for (const [index, object] of roll.objects.entries()) {
+          const spin = roll.spins[index];
+          object.body.quaternion.multiply(spin);
+          object.body.position.y = 0.55 + Math.sin(now / 90 + index) * 0.04;
+        }
+      }
+      if (roll.playing) roll.playing.step(now);
+      if (roll.fading) {
+        const left = 1 - Math.min(1, (now - (roll.fading.start ??= now)) / BOARD_FADE_MS);
+        for (const object of roll.objects) object.body.scale.setScalar(Math.max(0.001, left));
+        if (left <= 0) { const done = roll.fading.done; removeRoll(roll.id); done(); }
+      }
+    }
+    render();
+    if (animating()) schedule();
+  }
+  // A hidden page draws no animation frames: a timer keeps the clock going.
+  function schedule() {
+    if (frameRequest || timer) return;
+    if (globalThis.document?.hidden) timer = setTimeout(() => tick(performance.now()), 16);
+    else frameRequest = requestAnimationFrame(tick);
+  }
+
+  async function hold(id, record, style = DEFAULT_DICE_STYLE, point) {
+    const physical = physicalDiceOf(record);
+    const roll = newRoll(id, point, view.dpi);
+    roll.hand = true;
+    const objects = await Promise.all(physical.map((die) => makeDieObject(base, physicalDieAsset(die).key, style)));
+    if (rolls.get(id) !== roll || !roll.hand) return;
+    roll.objects = objects;
+    roll.spins = objects.map(() => new Quaternion().setFromAxisAngle(new Vector3(Math.random(), Math.random(), Math.random()).normalize(), 0.12 + Math.random() * 0.1));
+    const ring = 0.12 + objects.length * 0.015;
+    objects.forEach((object, index) => {
+      const angle = (index / Math.max(1, objects.length)) * Math.PI * 2;
+      object.body.position.set(objects.length > 1 ? Math.cos(angle) * ring : 0, 0.55, objects.length > 1 ? Math.sin(angle) * ring : 0);
+      roll.group.add(object.body);
+    });
+    lightOver(roll, 1.5);
+    schedule();
+  }
+
+  function move(id, point) {
+    const roll = rolls.get(id);
+    if (!roll?.hand) return;
+    roll.point = { x: point.x, y: point.y };
+    placeGroup(roll);
+    lightOver(roll, 1.5);
+    schedule();
+  }
+
+  function drop(id) {
+    removeRoll(id);
+    render();
+  }
+
+  async function throwDice(id, record, { place, style = DEFAULT_DICE_STYLE, values = null, onImpact = null, onPrepare = null } = {}) {
+    const physical = physicalDiceOf(record);
+    const dice = physical.map((die) => ({ ...physicalDieAsset(die), style }));
+    const throws = Array.isArray(record.throws) && record.throws.length === dice.length ? record.throws : null;
+    if (!throws) throw new Error("Lancio senza parametri per ogni dado.");
+    const roll = newRoll(id, { x: place.x, y: place.y }, place.dpi);
+    const box = { ...place.box, roof: 4 };
+    const [objects] = await Promise.all([Promise.all(dice.map((die) => makeDieObject(base, die.key, style))), environment]);
+    if (rolls.get(id) !== roll) return null;
+    roll.objects = objects;
+    // The shadows fall on an invisible floor over the box.
+    roll.floor = new Mesh(new PlaneGeometry(box.halfX * 2 + 1, box.halfZ * 2 + 1), new ShadowMaterial({ opacity: 0.38 }));
+    roll.floor.rotation.x = -Math.PI / 2;
+    roll.floor.position.set(box.cx, 0, box.cz);
+    roll.floor.receiveShadow = true;
+    roll.group.add(roll.floor);
+    lightOver(roll, Math.max(box.halfX, box.halfZ) + 0.6);
+
+    const { frames, impacts } = simulate(dice, throws, box);
+    const last = frames.at(-1);
+    const pose = (frame) => frame.forEach((state, index) => {
+      objects[index].body.position.set(...state.position);
+      objects[index].body.quaternion.set(state.quaternion.x, state.quaternion.y, state.quaternion.z, state.quaternion.w);
+    });
+    for (const object of objects) roll.group.add(object.body);
+    pose(frames[0]);
+    if (values) {
+      let final;
+      try { final = await values; } catch (error) { removeRoll(id); render(); throw error; }
+      if (rolls.get(id) !== roll) return null;
+      const real = physicalDiceOf(final).map((die) => ({ ...physicalDieAsset(die), style }));
+      if (real.length !== dice.length || real.some((die, index) => die.key !== dice[index].key)) throw new Error("Valori diversi dai dadi lanciati.");
+      real.forEach((die, index) => { dice[index] = die; });
+    }
+    const shown = showValues(objects, dice, last);
+    roll.rest = last;
+    if (prefersReducedMotion()) {
+      pose(last);
+      render();
+      return shown;
+    }
+    const sounds = typeof onImpact === "function"
+      ? audibleImpacts(impacts).map((entry) => ({
+        frame: entry.frame, weight: dieWeightClass(dice[entry.die].key, style), surface: entry.surface, volume: entry.volume, pan: 0,
+      }))
+      : [];
+    if (sounds.length && typeof onPrepare === "function") {
+      await Promise.race([Promise.resolve(onPrepare(sounds)).catch(() => {}), new Promise((resolve) => setTimeout(resolve, 1500))]);
+      if (rolls.get(id) !== roll) return null;
+    }
+    await new Promise((resolve) => {
+      let start = null;
+      let nextSound = 0;
+      const watchdog = setTimeout(() => finish(), (frames.length / 60) * 1000 + 1500);
+      const finish = () => {
+        clearTimeout(watchdog);
+        if (roll.playing === playing) roll.playing = null;
+        pose(last);
+        resolve();
+      };
+      const playing = {
+        finish,
+        step(now) {
+          start ??= now;
+          const index = Math.max(0, Math.min(frames.length - 1, Math.floor(((now - start) / 1000) * 60)));
+          pose(frames[index]);
+          while (nextSound < sounds.length && sounds[nextSound].frame <= index) {
+            try { onImpact(sounds[nextSound]); } catch {}
+            nextSound += 1;
+          }
+          if (index >= frames.length - 1) finish();
+        },
+      };
+      roll.playing = playing;
+      schedule();
+    });
+    render();
+    return rolls.get(id) === roll ? shown : null;
+  }
+
+  // Where the dice of a roll stopped, on the map (their middle); null for a roll that is not there.
+  function restingPoint(id) {
+    const roll = rolls.get(id);
+    if (!roll?.rest?.length) return null;
+    const scale = roll.group.scale.x;
+    const middle = roll.rest.reduce((sum, state) => ({ x: sum.x + state.position[0], z: sum.z + state.position[2] }), { x: 0, z: 0 });
+    return {
+      x: roll.point.x + (middle.x / roll.rest.length) * scale * unit,
+      y: roll.point.y + (middle.z / roll.rest.length) * scale * unit,
+    };
+  }
+
+  function fade(id) {
+    const roll = rolls.get(id);
+    if (!roll) return Promise.resolve();
+    if (prefersReducedMotion()) { removeRoll(id); render(); return Promise.resolve(); }
+    return new Promise((done) => {
+      roll.playing?.finish?.();
+      roll.hand = false;
+      roll.fading = { start: null, done };
+      schedule();
+    });
+  }
+
+  const count = () => rolls.size;
+
+  function dispose() {
+    disposed = true;
+    cancelAnimationFrame(frameRequest);
+    clearTimeout(timer);
+    for (const id of [...rolls.keys()]) removeRoll(id);
+    pmrem.dispose();
+    renderer.dispose();
+  }
+
+  await environment;
+  render();
+  return { setView, resize, hold, move, drop, throw: throwDice, restingPoint, fade, count, render, dispose };
 }

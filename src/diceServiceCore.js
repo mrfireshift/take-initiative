@@ -42,12 +42,14 @@ export function diceRecordFromServerRoll(roll) {
     ...(roll.visibility === "hidden" ? { hidden: true } : {}),
     ...(roll.visibility === "gm" ? { toGm: true } : {}),
     ...(roll.visibility === "table" ? { toTable: true } : {}),
+    ...(data.board ? { board: data.board } : {}),
   });
 }
 
 // The request of the host's dice (DiceRequest of the VTT's contract) for a formula already read.
 // `visibility` (TD-2): "public", "hidden" (the GM's) or "gm" (a player's to the GM).
-export function serverDiceRequest({ parsed, throws, player = {}, character = "", style = "", visibility = "public" }) {
+// `board` (TD-10): where on the map the dice were thrown (boardPlace of diceBoardCore.js), for the others' boards.
+export function serverDiceRequest({ parsed, throws, player = {}, character = "", style = "", visibility = "public", board = null }) {
   return {
     groups: parsed.groups.map((group) => ({
       sides: group.sides,
@@ -63,6 +65,7 @@ export function serverDiceRequest({ parsed, throws, player = {}, character = "",
       style: String(style || ""),
       character: String(character || ""),
       playerName: String(player.name || ""),
+      ...(board ? { board } : {}),
     },
   };
 }
@@ -97,13 +100,14 @@ export function createDiceService({ sdk, serverDice = () => null, tableDice = ()
 
   // `parsed`: the formula read by parseDiceFormula (with withAdvantage); `throws`: diceThrowParameters for its
   // physical dice; `visibility`: one of DICE_VISIBILITIES. Resolves with the record of the roll; fails with the reason.
-  async function roll({ parsed, throws, player = {}, character = "", style = "", visibility = "public", id = globalThis.crypto.randomUUID() }) {
+  // `board` (TD-10 of the VTT): where on the map the dice were thrown; only with the host's dice (the others' boards).
+  async function roll({ parsed, throws, player = {}, character = "", style = "", visibility = "public", board = null, id = globalThis.crypto.randomUUID() }) {
     if (!parsed?.ok) throw new Error(parsed?.error || "Formula non valida.");
     if (!DICE_VISIBILITIES.includes(visibility)) throw new Error("Visibilità del tiro non valida.");
     const host = serverDice();
     if (visibility === "table" && !(host && tableDice())) throw new Error("Tiro al tavolo non disponibile qui.");
     if (host) {
-      const record = diceRecordFromServerRoll(await host.roll(serverDiceRequest({ parsed, throws, player, character, style, visibility })));
+      const record = diceRecordFromServerRoll(await host.roll(serverDiceRequest({ parsed, throws, player, character, style, visibility, board })));
       if (!record) throw new Error("Risposta del server non valida.");
       // TD-3: a screen that opens later reads the server's history, not the player's metadata.
       return record;

@@ -4,6 +4,7 @@
 // makes each die land on the value drawn here: the physics never decides a result.
 
 import { normalizeDiceStyle } from "./diceStyles.js";
+import { normalizeBoardPlace } from "./diceBoardCore.js";
 
 export const DICE_SIDES = Object.freeze([4, 6, 8, 10, 12, 20, 100]);
 export const DICE_MAX_COUNT = 30;
@@ -308,6 +309,8 @@ export function normalizeDiceRollRecord(raw) {
     ...(raw.toTable === true && raw.hidden !== true && raw.toGm !== true ? { toTable: true } : {}),
     // TD-3 of the VTT: the roll's number in the campaign's log, for the pages of the history.
     ...(Number.isSafeInteger(raw.n) && raw.n > 0 ? { n: raw.n } : {}),
+    // TD-10 of the VTT: where on the map the dice were thrown (the dice board).
+    ...(normalizeBoardPlace(raw.board) ? { board: normalizeBoardPlace(raw.board) } : {}),
   };
 }
 

@@ -17,6 +17,9 @@ export const DICE_LAST_ROLL_KEY = `${ID}/dice/last-roll`;
 // The toolbar's 🎲 asks whether the tray is open ("ping") and an open tray answers ("pong"): a remembered state got
 // lost whenever the tray closed without a word (diceTrayTool.js).
 export const DICE_TRAY_STATE_CHANNEL = `${ID}/dice-tray/state`;
+// TD-10 of the VTT: the tray and the others' rolls talk to the dice board's page (dice-board.html), in this window.
+export const DICE_BOARD_CHANNEL = `${ID}/dice/board`;
+export const DICE_BOARD_URL = "/dice-board.html";
 export const DICE_TRAY_POPOVER_ID = `${ID}/dice-tray`;
 export const DICE_TRAY_WIDTH = 320;
 

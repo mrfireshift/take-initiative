@@ -220,6 +220,7 @@ export function normalizeLocalOptions(value, { legacy = {} } = {}) {
       fiveTools2024: tools.fiveTools2024 === true,
       diceStyle: normalizeDiceStyle(tools.diceStyle ?? defaults.tools.diceStyle),
       diceSounds: tools.diceSounds !== false,
+      diceBoard: tools.diceBoard !== false,
     },
     runtime: {
       ...runtime,

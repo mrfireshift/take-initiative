@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dadi sul tabellone</title>
+    <link rel="stylesheet" href="/ui-typography.css" />
+    <style>
+      /* TD-10 of the VTT: the dice board, over the map in the host's transparent window, which never takes a click. */
+      html, body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent !important;
+        pointer-events: none;
+        user-select: none;
+      }
+      body {
+        color: #fff;
+        font-family: var(--obrt-font-ui, "Helvetica Neue", Helvetica, Arial, sans-serif);
+        font-size: var(--obrt-type-body, 12px);
+      }
+      #board { position: fixed; inset: 0; display: block; width: 100%; height: 100%; }
+      .board-label {
+        position: fixed;
+        left: 0;
+        top: 0;
+        display: grid;
+        justify-items: center;
+        gap: 1px;
+        padding: 5px 11px 6px;
+        border: 1px solid rgba(255, 255, 255, .16);
+        border-radius: 11px;
+        background: rgba(var(--obrt-ground-rgb, 10, 14, 24), .82);
+        box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+        transform: translate(-50%, calc(-100% - 6px));
+        opacity: 0;
+        transition: opacity var(--obrt-motion-base, 200ms) ease;
+        white-space: nowrap;
+      }
+      .board-label.shown { opacity: 1; }
+      .board-label .who { max-width: 220px; overflow: hidden; text-overflow: ellipsis; color: rgba(255, 255, 255, .72); font-size: var(--obrt-type-caption, 10px); font-weight: var(--obrt-weight-semibold, 600); }
+      .board-label .total { font-size: var(--obrt-type-card-title, 14px); font-weight: var(--obrt-weight-heavy, 800); font-variant-numeric: tabular-nums; }
+      .board-label .detail { color: rgba(255, 255, 255, .62); font-size: var(--obrt-type-caption, 10px); }
+    </style>
+  </head>
+  <body>
+    <canvas id="board" aria-hidden="true"></canvas>
+    <script type="module" src="/src/dice-board.js"></script>
+  <script type="module" src="/src/cardPeekShortcut.js"></script>
+  </body>
+</html>

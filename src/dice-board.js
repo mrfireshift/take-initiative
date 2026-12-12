@@ -1,0 +1,190 @@
+// The dice board's page (TD-10 of the VTT's docs/STUDIO_TIRADADI.md, TD-D13 (a)), in the host's transparent window
+// over the map. The tray (dice-tray.js) and the others' rolls (diceRollHost.js) tell it what to show on
+// DICE_BOARD_CHANNEL, in this window: the dice held in the hand while the pointer drags them out of the tray, their
+// throw, the values once the server sends them, and the others' rolls at the place they were thrown. Resting, the dice
+// keep the total beside them for a while, then fade away. Idle for a while, the page closes its window.
+import OBR from "@owlbear-rodeo/sdk";
+import { diceBoard } from "#platform";
+import { diceRollDetail, normalizeDiceRollRecord } from "./diceCore.js";
+import { BOARD_HOLD_MS, boardToMap, mapToBoard, normalizeBoardPlace } from "./diceBoardCore.js";
+import { DICE_BOARD_CHANNEL, diceRollHeading } from "./diceTrayCore.js";
+import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
+import { selectDiceSoundsEnabled } from "./options/optionsSelectors.js";
+
+// With no dice for this long, the window closes (a WebGL canvas over the whole map is not kept for nothing).
+const IDLE_CLOSE_MS = 12000;
+
+const host = diceBoard();
+const canvas = document.getElementById("board");
+let scene = null;
+let sound = null;
+let view = host?.view() ?? null;
+const waiting = [];
+const labels = new Map();
+const pendingValues = new Map();
+let idleTimer = null;
+
+const send = (data) => void OBR.broadcast.sendMessage(DICE_BOARD_CHANNEL, data, { destination: "LOCAL" }).catch(() => {});
+
+function placeLabels() {
+  if (!scene || !view) return;
+  for (const [id, label] of labels) {
+    const at = label.point ?? scene.restingPoint(id);
+    if (!at) continue;
+    label.point = at;
+    // Above the dice: they spread about half a square around their middle, at any zoom.
+    const screen = mapToBoard(view, { x: at.x, y: at.y - view.dpi * 0.6 });
+    label.node.style.left = `${screen.x}px`;
+    label.node.style.top = `${screen.y}px`;
+  }
+}
+
+function showLabel(id, record) {
+  const node = document.createElement("div");
+  node.className = "board-label";
+  const who = document.createElement("span");
+  who.className = "who";
+  who.textContent = diceRollHeading(record);
+  const total = document.createElement("span");
+  total.className = "total";
+  total.textContent = String(record.total);
+  const detail = document.createElement("span");
+  detail.className = "detail";
+  detail.textContent = diceRollDetail(record);
+  node.append(who, total, detail);
+  document.body.append(node);
+  labels.set(id, { node, point: null });
+  placeLabels();
+  requestAnimationFrame(() => node.classList.add("shown"));
+}
+
+function dropLabel(id) {
+  labels.get(id)?.node.remove();
+  labels.delete(id);
+}
+
+function rested(id, record) {
+  showLabel(id, record);
+  setTimeout(() => {
+    labels.get(id)?.node.classList.remove("shown");
+    void scene?.fade(id).then(() => { dropLabel(id); idleCheck(); });
+  }, BOARD_HOLD_MS);
+}
+
+function idleCheck() {
+  clearTimeout(idleTimer);
+  if (scene?.count()) return;
+  idleTimer = setTimeout(() => {
+    if (!scene?.count()) host?.close();
+  }, IDLE_CLOSE_MS);
+}
+
+const soundHooks = () => (sound ? { onPrepare: (sounds) => sound.prepare(sounds), onImpact: (impact) => void sound.play(impact) } : {});
+
+// A throw: its dice roll at once from where they were let go; the values come from the server meanwhile (or are in
+// the record already, for the others' rolls).
+async function play(id, record, place, style, values = null) {
+  clearTimeout(idleTimer);
+  try {
+    const shown = await scene.throw(id, record, { place, style, values, ...soundHooks() });
+    if (shown === null) return;
+    rested(id, values ? await values : record);
+  } catch (error) {
+    scene.drop(id);
+    if (error?.message) console.warn("[dice-board] lancio:", error.message);
+    idleCheck();
+  }
+}
+
+function handle(data) {
+  if (!data || typeof data !== "object" || typeof data.id !== "string" && data.type !== "hello") return;
+  const at = (point) => (view && point && Number.isFinite(point.x) && Number.isFinite(point.y) ? boardToMap(view, point) : null);
+  switch (data.type) {
+    case "hello":
+      send({ type: "ready" });
+      return;
+    case "hold": {
+      const point = at(data.point);
+      if (point) { clearTimeout(idleTimer); void scene.hold(data.id, data.record, data.style, point); }
+      return;
+    }
+    case "move": {
+      const point = at(data.point);
+      if (point) scene.move(data.id, point);
+      return;
+    }
+    case "drop":
+      scene.drop(data.id);
+      idleCheck();
+      return;
+    case "throw": {
+      const place = normalizeBoardPlace(data.place);
+      if (!place || !data.record) return;
+      let resolve;
+      let reject;
+      const values = new Promise((ok, ko) => { resolve = ok; reject = ko; });
+      values.catch(() => {});
+      pendingValues.set(data.id, { resolve, reject });
+      void play(data.id, data.record, place, data.style, values);
+      return;
+    }
+    case "values": {
+      const record = normalizeDiceRollRecord(data.record);
+      const waitingValues = pendingValues.get(data.id);
+      pendingValues.delete(data.id);
+      if (record) waitingValues?.resolve(record);
+      else waitingValues?.reject(new Error(""));
+      return;
+    }
+    case "failed":
+      pendingValues.get(data.id)?.reject(new Error(""));
+      pendingValues.delete(data.id);
+      return;
+    case "replay": {
+      const record = normalizeDiceRollRecord(data.record);
+      if (record?.board) void play(data.id, record, record.board, record.style);
+      return;
+    }
+    default:
+  }
+}
+
+OBR.broadcast.onMessage(DICE_BOARD_CHANNEL, (event) => {
+  if (!scene) waiting.push(event?.data);
+  else handle(event?.data);
+});
+
+OBR.onReady(async () => {
+  if (!host) return;
+  try {
+    await startRuntimeOptions().catch(() => {});
+    let soundsOn = true;
+    try { soundsOn = runtimeOptionsService.get(selectDiceSoundsEnabled) !== false; } catch {}
+    const [{ createDiceBoard }, soundModule] = await Promise.all([
+      import("./diceScene.js"),
+      // The browser may keep this window quiet: nobody clicks in it.
+      soundsOn ? import("./diceSound.js") : null,
+    ]);
+    sound = soundModule ? soundModule.createDiceSound({ base: import.meta.env.BASE_URL || "/" }) : null;
+    sound?.unlock();
+    const created = await createDiceBoard({ canvas, base: import.meta.env.BASE_URL || "/" });
+    const fit = () => created.resize(canvas.clientWidth, canvas.clientHeight);
+    new ResizeObserver(fit).observe(canvas);
+    fit();
+    view = host.view();
+    created.setView(view);
+    host.onViewChange((next) => {
+      view = next;
+      created.setView(next);
+      placeLabels();
+    });
+    scene = created;
+    // Test hook: what the board shows.
+    window.__diceBoard = { count: () => created.count(), labels: () => [...labels.values()].map((label) => ({ text: label.node.textContent, left: label.node.style.left, top: label.node.style.top })) };
+    for (const data of waiting.splice(0)) handle(data);
+    send({ type: "ready" });
+    idleCheck();
+  } catch (error) {
+    console.warn("[dice-board] avvio:", error?.message || error);
+  }
+});
