@@ -69,6 +69,11 @@ test("TD-4 of the VTT: outside a host with tableDice there is no table screen an
   assert.equal(platform.tableScreen(), null);
 });
 
+test("TD-17 of the VTT: outside a host the table's window is not known", () => {
+  assert.equal(platform.tableOpen(), null);
+  assert.equal(typeof platform.onTableOpenChange(() => {}), "function");
+});
+
 test("F3-6: outside a host there are no sources of the pictures", async () => {
   assert.equal(await platform.imageSources(), null);
 });

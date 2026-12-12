@@ -74,6 +74,31 @@ export function canRollToTable() {
   return hasCapability("tableDice") && serverDice() !== null;
 }
 
+// TD-17 of the VTT (contract 1.39, capability tableDice): whether a table's window is connected to the campaign now.
+// null when the host does not say (outside the host, or before 1.39): «Al tavolo» stays as before.
+export function tableOpen() {
+  if (!hasCapability("tableDice")) return null;
+  const host = findHost();
+  if (typeof host?.tableOpen !== "function") return null;
+  try {
+    return host.tableOpen() === true;
+  } catch {
+    return null;
+  }
+}
+
+// listener(open) after each change; returns the unsubscribe. Nothing to hear without the host.
+export function onTableOpenChange(listener) {
+  const host = findHost();
+  if (!hasCapability("tableDice") || typeof host?.onTableOpenChange !== "function" || typeof listener !== "function") return () => {};
+  try {
+    const stop = host.onTableOpenChange((open) => listener(open === true));
+    return typeof stop === "function" ? stop : () => {};
+  } catch {
+    return () => {};
+  }
+}
+
 // TD-4 of the VTT: the table's measures in the table's window ({ pxPerMm, calibrated }), for the others' rolls shown
 // there big enough to read from the table's edge; null in every other window, outside the host or without tableDice.
 export function tableScreen() {

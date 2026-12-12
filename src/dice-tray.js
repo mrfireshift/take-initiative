@@ -37,7 +37,7 @@ import {
 } from "./diceTrayCore.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
 import { selectDiceSoundsEnabled, selectDiceStyle } from "./options/optionsSelectors.js";
-import { diceBoard } from "#platform";
+import { diceBoard, onTableOpenChange, tableOpen } from "#platform";
 import { createDiceBoardClient } from "./diceBoardClient.js";
 import { boardBox, boardDiceScale, boardPlace, boardThrowFromTray, boardThrowParameters } from "./diceBoardCore.js";
 // The header moves the panel, as in the other panels of the plugin (the tracker opens it with openTrackedPopover).
@@ -343,13 +343,15 @@ function renderSoundToggle(on) {
 }
 
 // The toggle under the tray: the GM's «Nascosto», a player's «Al GM» (TD-2 of the VTT). With the table (TD-4), the GM's
-// toggle turns through «Pubblico», «Nascosto» and «Al tavolo» (a public roll of the GM does not reach the table).
+// toggle turns through «Pubblico», «Nascosto» and «Al tavolo» (a public roll of the GM does not reach the table);
+// «Al tavolo» only while a table's window is connected (TD-17), when the host says so.
 const GM_VISIBILITIES = Object.freeze([
   { value: "public", label: "Pubblico", title: "Lo vedono i giocatori, non il tavolo" },
   { value: "hidden", label: "Nascosto", title: "Il tiro resta solo sul tuo schermo" },
   { value: "table", label: "Al tavolo", title: "Lo vedono i giocatori e il tavolo" },
 ]);
 let gmCycles = false;
+const gmVisibilities = () => (tableOpen() === false ? GM_VISIBILITIES.filter((item) => item.value !== "table") : GM_VISIBILITIES);
 
 function renderGmVisibility(value) {
   const entry = GM_VISIBILITIES.find((item) => item.value === value) || GM_VISIBILITIES[0];
@@ -664,8 +666,9 @@ advantage.addEventListener("click", () => setMode(advantage));
 disadvantage.addEventListener("click", () => setMode(disadvantage));
 hiddenToggle.addEventListener("click", () => {
   if (gmCycles) {
-    const index = GM_VISIBILITIES.findIndex((item) => item.value === hiddenToggle.dataset.visibility);
-    renderGmVisibility(GM_VISIBILITIES[(index + 1) % GM_VISIBILITIES.length].value);
+    const choices = gmVisibilities();
+    const index = choices.findIndex((item) => item.value === hiddenToggle.dataset.visibility);
+    renderGmVisibility(choices[(index + 1) % choices.length].value);
     return;
   }
   hiddenToggle.setAttribute("aria-pressed", String(hiddenToggle.getAttribute("aria-pressed") !== "true"));
@@ -737,6 +740,8 @@ OBR.onReady(async () => {
   hiddenToggle.hidden = !isGm && !diceService.canRollToGm();
   gmCycles = isGm && diceService.canRollToTable();
   if (gmCycles) renderGmVisibility("public");
+  // TD-17: the table's window closed meanwhile: «Al tavolo» goes back to «Pubblico».
+  onTableOpenChange((open) => { if (gmCycles && !open && hiddenToggle.dataset.visibility === "table") renderGmVisibility("public"); });
   player = { id: String(OBR.player.id || ""), connectionId: String(connectionId || ""), name: String(name || "") };
   diceService.onRoll((record) => {
     if (!historyPanel.hidden) renderHistory(record);

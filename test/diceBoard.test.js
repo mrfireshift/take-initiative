@@ -298,3 +298,39 @@ test("TD-15: «Togli i dadi dalla mappa» e l'etichetta più grande", async () =
   assert.match(page, /id="clearBoard"/);
   assert.match(page, /body\.bar \.die-name \{ display: inline;/);
 });
+
+test("TD-17: «Al tavolo» del GM solo con la finestra del tavolo collegata (contratto 1.39)", async () => {
+  const { CONTRACT_MAJOR } = await import("../src/platform/vtt/hostContractCore.js");
+  const vtt = await import("../src/platform/vtt/index.js");
+  const listeners = new Set();
+  let open = false;
+  const host = {
+    contractVersion: `${CONTRACT_MAJOR}.39`, sdk: {}, capabilities: { tableDice: true, serverDice: true },
+    tableOpen: () => open,
+    onTableOpenChange: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
+  };
+  const had = Object.prototype.hasOwnProperty.call(globalThis, "window");
+  const previous = globalThis.window;
+  Object.defineProperty(globalThis, "window", { value: { __tivttHost: host }, configurable: true, writable: true });
+  try {
+    assert.equal(vtt.tableOpen(), false);
+    const heard = [];
+    const stop = vtt.onTableOpenChange((value) => heard.push(value));
+    open = true;
+    for (const listener of listeners) listener(true);
+    assert.equal(vtt.tableOpen(), true);
+    assert.deepEqual(heard, [true]);
+    stop();
+    assert.equal(listeners.size, 0);
+    // A host of 1.38: not known, «Al tavolo» as before.
+    globalThis.window.__tivttHost = { ...host, tableOpen: undefined, onTableOpenChange: undefined };
+    assert.equal(vtt.tableOpen(), null);
+  } finally {
+    if (had) Object.defineProperty(globalThis, "window", { value: previous, configurable: true, writable: true });
+    else delete globalThis.window;
+  }
+  const { readFileSync } = await import("node:fs");
+  const tray = readFileSync(new URL("../src/dice-tray.js", import.meta.url), "utf8");
+  assert.match(tray, /tableOpen\(\) === false \? GM_VISIBILITIES\.filter\(\(item\) => item\.value !== "table"\)/);
+  assert.match(tray, /onTableOpenChange\(\(open\) => \{ if \(gmCycles && !open && hiddenToggle\.dataset\.visibility === "table"\) renderGmVisibility\("public"\); \}\);/);
+});
