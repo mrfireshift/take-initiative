@@ -34,9 +34,9 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const round = (value, digits = 4) => Math.round(value * 10 ** digits) / 10 ** digits;
 
 // TD-15 (after the first trial): the dice keep one size on the screen, whatever the map's zoom: a scene unit is this
-// many CSS pixels (a d20 about 130, TD-16: twice the first size). The table's screen gives its own, for dice of their
-// real size there.
-export const BOARD_UNIT_SCREEN_PX = 480;
+// many CSS pixels (a d20 about 110: TD-16 twice the first size, TD-18 15% less). The table's screen gives its own, for
+// dice of their real size there.
+export const BOARD_UNIT_SCREEN_PX = 408;
 // A d20 of the table's screen is 20 mm across.
 export const BOARD_TABLE_D20_MM = 20;
 const D20_UNITS = 0.27;
