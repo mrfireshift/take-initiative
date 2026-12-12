@@ -3,7 +3,7 @@
 // place of TD-23's three colour variants: a stored or received style no longer here is shown as the default. Kept
 // apart from src/diceAssets.json so that the options can check a stored style without loading the dice data.
 export const DICE_STYLE_KEYS = Object.freeze(["galaxy", "gemstone", "glass", "iron", "nebula", "sunrise", "sunset", "walnut",
-  "gold", "pearl", "crystal", "phosphor", "marble", "lava", "dragon", "ice", "amber"]);
+  "gold", "pearl", "crystal", "phosphor", "marble", "lava", "dragon", "ice", "petals"]);
 export const DEFAULT_DICE_STYLE = "iron";
 
 export function normalizeDiceStyle(value) {

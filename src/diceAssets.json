@@ -1309,26 +1309,29 @@
         "envMapIntensity": 1.6
       }
     },
-    "amber": {
-      "label": "Ambra",
+    "petals": {
+      "label": "Petali",
       "generated": true,
       "material": "physical",
       "maps": {
-        "albedo": "dice/materials/amber/albedo.jpg",
-        "orm": "dice/materials/amber/orm.jpg",
+        "albedo": "dice/materials/petals/albedo.jpg",
+        "orm": "dice/materials/petals/orm.jpg",
         "normal": "dice/materials/iron/normal.jpg",
-        "alpha": "dice/materials/amber/alpha.jpg",
-        "emissive": "dice/materials/amber/emissive.jpg"
+        "emissive": "dice/materials/petals/emissive.jpg"
       },
-      "density": 1.3,
+      "density": 1.4,
       "params": {
-        "transparent": true,
         "metalness": 1,
-        "clearcoat": 0.35,
+        "clearcoat": 0.3,
         "clearcoatRoughness": 0.4,
         "emissive": "#ffffff",
-        "emissiveIntensity": 0.9,
-        "envMapIntensity": 1.3
+        "emissiveIntensity": 1,
+        "iridescence": 0.2,
+        "iridescenceIOR": 1.5,
+        "iridescenceThicknessRange": [
+          250,
+          600
+        ]
       }
     },
     "tray": {

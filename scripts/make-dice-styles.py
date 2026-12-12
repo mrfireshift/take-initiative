@@ -318,26 +318,36 @@ def main():
         "alpha": clamp(0.82 + 0.18 * frosty + numbers),
     }
 
-    # Ambra (the user's picture, 12/12): dark amber resin, deeper and smoky in places, with flakes of gold leaf inside;
-    # the numbers gold. Nearly opaque; it glows a little from within, as resin lit through.
-    depth = up(fbm(P * 1.8, 4, 91))
-    smoke = up(clamp((fbm(P * 2.4, 4, 92) - 0.52) / 0.2))
-    f1, f2, ident = voronoi(P * 3.6 + (np.stack([fbm(P * 2.2, 3, 93 + i) for i in range(3)], -1) - 0.5) * 1.4, 94)
-    torn = clamp((fbm(P * 9.0, 4, 95) - 0.42) / 0.1)
-    flakes = up(clamp((ident - 0.8) / 0.03) * clamp((f2 - f1) / 0.06) * torn)
-    crinkle = up(fbm(P * 16.0, 3, 96))
-    resin = mix(rgb(0.24, 0.06, 0.01), rgb(0.78, 0.32, 0.04), depth ** 1.3)
-    resin = mix(resin, rgb(0.08, 0.03, 0.015), smoke * 0.85)
+    # Petali (the user's reference, 12/12): black resin with pearly silver-grey swirls, small red petals, torn gold
+    # leaf and a little glitter; the numbers gold. Opaque, glossy.
+    warp = np.stack([fbm(P * 1.6, 4, 101 + i) for i in range(3)], -1) - 0.5
+    swirl_line = np.abs(np.sin((P[..., 0] * 1.3 - P[..., 1] * 0.9 + P[..., 2] * 0.7 + fbm(P * 1.4 + warp * 2.0, 5, 104) * 5.5) * np.pi))
+    cloud = clamp((fbm(P * 1.5 + warp * 2.5, 5, 105) - 0.46) / 0.16)
+    swirl = up(clamp(cloud * (0.55 + 0.45 * clamp((0.7 - swirl_line) / 0.7))))
+    mica = up(fbm(P * 30.0, 2, 106))
+    f1, f2, ident = voronoi(P * np.array([5.0, 2.4, 3.6], np.float32) + warp * 1.2, 107)
+    petal_shape = clamp((0.4 - f1) / 0.08) * clamp((ident - 0.78) / 0.02)
+    petals = up(petal_shape * clamp(fbm(P * 7.0, 3, 108) * 2.4 - 0.5))
+    petal_shade = up(fbm(P * 12.0, 3, 109))
+    g1, g2, gident = voronoi(P * 3.2 + warp * 1.6, 110)
+    torn = clamp((fbm(P * 9.0, 4, 111) - 0.42) / 0.1)
+    leaf = up(clamp((gident - 0.84) / 0.03) * clamp((g2 - g1) / 0.06) * torn)
+    crinkle = up(fbm(P * 16.0, 3, 112))
+    s1, s2, sident = voronoi(P * 60.0, 113)
+    glitter = up(clamp((0.12 - s1) / 0.05) * (sident > 0.93))
+    petals_halo = halo(numbers, 17)
+    petals = petals * (1 - petals_halo)
+    leaf = leaf * (1 - petals_halo)
+    resin = mix(rgb(0.018, 0.018, 0.024), rgb(0.64, 0.66, 0.7) * (0.75 + 0.5 * mica)[..., None], swirl * 0.9)
     gold_leaf = rgb(1.0, 0.8, 0.38) * (0.7 + 0.45 * crinkle)[..., None]
-    amber_halo = halo(numbers, 19)
-    flakes = flakes * (1 - amber_halo)
-    body = mix(resin, gold_leaf, flakes) * (1 - 0.7 * amber_halo)[..., None]
-    out["amber"] = {
-        "albedo": mix(body, rgb(1.0, 0.88, 0.55), numbers),
-        "orm": orm(occlusion, mix(mix(0.08, 0.3, flakes), 0.3, numbers), clamp(flakes + numbers)),
-        "alpha": clamp(0.86 + 0.14 * flakes + numbers + amber_halo),
-        "emissive": clamp(resin * (0.3 * (1 - smoke) * (1 - amber_halo))[..., None] * (1 - numbers)[..., None]
-                          + gold_leaf * (0.2 * flakes)[..., None] + rgb(1.0, 0.82, 0.45) * (0.45 * numbers)[..., None]),
+    body = mix(resin, rgb(0.78, 0.03, 0.05) * (0.75 + 0.45 * petal_shade)[..., None], petals)
+    body = mix(body, gold_leaf, leaf)
+    body = mix(body, rgb(0.9, 0.9, 0.95), glitter * 0.7)
+    metal = clamp(swirl * 0.2 + leaf + glitter + numbers)
+    out["petals"] = {
+        "albedo": mix(body, rgb(0.95, 0.76, 0.36), numbers),
+        "orm": orm(occlusion, mix(mix(mix(0.12, 0.3, swirl), 0.45, petals), 0.25, numbers), metal),
+        "emissive": clamp(rgb(1.0, 0.95, 0.85) * (0.35 * glitter)[..., None]),
     }
 
     for style, maps in out.items():

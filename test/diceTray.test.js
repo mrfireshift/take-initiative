@@ -172,7 +172,7 @@ test("TD-24: i nove stili generati hanno materiale, etichetta e anteprime, dopo 
   const { readFileSync, existsSync } = await import("node:fs");
   const assets = JSON.parse(readFileSync(new URL("../src/diceAssets.json", import.meta.url), "utf8"));
   const tray = readFileSync(new URL("../src/dice-tray.js", import.meta.url), "utf8");
-  const labels = { gold: "Oro antico", pearl: "Madreperla", crystal: "Cristallo", phosphor: "Fosforescente", marble: "Marmo", lava: "Lava", dragon: "Pelle di drago", ice: "Ghiaccio", amber: "Ambra" };
+  const labels = { gold: "Oro antico", pearl: "Madreperla", crystal: "Cristallo", phosphor: "Fosforescente", marble: "Marmo", lava: "Lava", dragon: "Pelle di drago", ice: "Ghiaccio", petals: "Petali" };
   const dice = ["galaxy", "gemstone", "glass", "iron", "nebula", "sunrise", "sunset", "walnut"];
   assert.deepEqual([...DICE_STYLE_KEYS], [...dice, ...Object.keys(labels)]);
   for (const [key, label] of Object.entries(labels)) {
@@ -184,7 +184,7 @@ test("TD-24: i nove stili generati hanno materiale, etichetta e anteprime, dopo 
     for (const file of Object.values(style.maps)) assert.ok(existsSync(new URL(`../public/${file}`, import.meta.url)), file);
     for (const die of ["d4", "d6", "d8", "d10", "d12", "d20", "d100"]) assert.ok(existsSync(new URL(`../public/dice/previews/${key}/${die}.png`, import.meta.url)), `${key}/${die}`);
   }
-  for (const old of ["redsteel", "glassgreen", "bone"]) {
+  for (const old of ["redsteel", "glassgreen", "bone", "amber"]) {
     assert.equal(assets.styles[old], undefined, old);
     assert.doesNotMatch(tray, new RegExp(`\\b${old}:`), old);
   }

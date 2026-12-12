@@ -6,6 +6,6 @@ Copyright (C) 2023 Owlbear Rodeo, distribuiti secondo la GNU GPLv3
 (vedi LICENSE nella radice del repository). Importati con
 scripts/import-owlbear-dice-assets.mjs.
 
-Gli stili Oro antico, Madreperla, Cristallo, Fosforescente, Marmo, Lava, Pelle di drago, Ghiaccio e Ambra sono generati
+Gli stili Oro antico, Madreperla, Cristallo, Fosforescente, Marmo, Lava, Pelle di drago, Ghiaccio e Petali sono generati
 ("generated" in src/diceAssets.json): i numeri e la loro incisione vengono dallo stile Ferro della Dice, i motivi da
 scripts/make-dice-styles.py, le anteprime da scripts/render-dice-previews.mjs. Restano sotto la GPLv3.

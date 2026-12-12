@@ -51,7 +51,7 @@ const STYLE_LABELS = Object.freeze({
   nebula: "Nebulosa", sunrise: "Alba", sunset: "Tramonto", walnut: "Noce",
   gold: "Oro antico", pearl: "Madreperla", crystal: "Cristallo", phosphor: "Fosforescente",
   marble: "Marmo", lava: "Lava", dragon: "Pelle di drago", ice: "Ghiaccio",
-  amber: "Ambra",
+  petals: "Petali",
 });
 
 const $ = (id) => document.getElementById(id);
