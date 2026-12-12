@@ -318,11 +318,6 @@ export function selectDiceStyle(options) {
   return resolved(options).local.tools.diceStyle;
 }
 
-// TD-10 of the VTT: whether the dice roll on the map in this browser (where the host has a dice board).
-export function selectDiceBoardEnabled(options) {
-  return resolved(options).local.tools.diceBoard !== false;
-}
-
 // The dice's impact sounds in this browser (lot D-5).
 export function selectDiceSoundsEnabled(options) {
   return resolved(options).local.tools.diceSounds !== false;

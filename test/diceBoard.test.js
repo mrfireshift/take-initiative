@@ -1,16 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  BOARD_BOX_LIMIT,
+  BOARD_HAND_HEIGHT,
   BOARD_MAX_SPEED,
   BOARD_MIN_SPEED,
   BOARD_SQUARE_UNITS,
   boardBox,
   boardFrustum,
+  boardHandPlaces,
+  boardHandPull,
   boardPlace,
   boardSeesPoint,
   boardThrowFromGesture,
   boardThrowFromTray,
   boardThrowParameters,
+  boardThrowsFromHand,
   boardToMap,
   boardUnitPx,
   mapToBoard,
@@ -19,9 +24,6 @@ import {
 import { createDiceRollRecord, normalizeDiceRollRecord, parseDiceFormula, rollDiceFormula } from "../src/diceCore.js";
 import { createDiceService, diceRecordFromServerRoll, serverDiceRequest } from "../src/diceServiceCore.js";
 import { createDefaultLocalOptions } from "../src/options/optionsDefaults.js";
-import { normalizeLocalOptions } from "../src/options/optionsNormalize.js";
-import { resolveOptions } from "../src/options/optionsResolve.js";
-import { selectDiceBoardEnabled } from "../src/options/optionsSelectors.js";
 
 // TD-10 of the VTT's docs/STUDIO_TIRADADI.md (TD-D13 (a)): the dice thrown from the tray onto the map.
 const view = { x: 100, y: 50, scale: 0.5, dpi: 150, width: 1200, height: 800 };
@@ -66,17 +68,24 @@ test("TD-10: il gesto dà il punto di rilascio e la velocità degli ultimi 100 m
   assert.ok(fromTray.velocity.z < 0);
 });
 
-test("TD-10: le sponde stanno attorno al rilascio, avanti nel verso del lancio, dentro la vista", () => {
-  const middle = { origin: boardToMap(view, { x: 600, y: 400 }), velocity: { x: 4, z: 0 } };
-  const box = boardBox(view, middle);
-  assert.ok(box.cx > 0, "avanti nel verso del lancio");
-  assert.ok(box.cx - box.halfX < -BOARD_SQUARE_UNITS + 1e-9 && box.cx + box.halfX > BOARD_SQUARE_UNITS);
-  // Near the right edge of the view the box stops at it.
-  const edge = { origin: boardToMap(view, { x: 1150, y: 400 }), velocity: { x: 4, z: 0 } };
-  const near = boardBox(view, edge);
+test("TD-14: le sponde sono i bordi della vista di chi tira, almeno una casella oltre il rilascio", () => {
   const unit = boardUnitPx(150);
-  const rightEdgeUnits = boardFrustum(view).right - edge.origin.x / unit;
-  assert.ok(near.cx + near.halfX <= Math.max(BOARD_SQUARE_UNITS, rightEdgeUnits) + 1e-3);
+  const frustum = boardFrustum(view);
+  const middle = { origin: boardToMap(view, { x: 600, y: 400 }) };
+  const box = boardBox(view, middle);
+  const ox = middle.origin.x / unit;
+  const oz = middle.origin.y / unit;
+  assert.ok(Math.abs(box.cx - box.halfX - (frustum.left - ox)) < 1e-3, "sponda sinistra al bordo");
+  assert.ok(Math.abs(box.cx + box.halfX - (frustum.right - ox)) < 1e-3, "sponda destra al bordo");
+  assert.ok(Math.abs(box.cz - box.halfZ - (-frustum.top - oz)) < 1e-3, "sponda in alto al bordo");
+  assert.ok(Math.abs(box.cz + box.halfZ - (-frustum.bottom - oz)) < 1e-3, "sponda in basso al bordo");
+  // Let go on the edge of the view: still a square of room.
+  const edge = boardBox(view, { origin: boardToMap(view, { x: 1200, y: 400 }) });
+  assert.ok(edge.cx + edge.halfX >= BOARD_SQUARE_UNITS - 1e-3);
+  // A view zoomed far out: the walls within the limit the record keeps.
+  const far = boardBox({ ...view, scale: 0.01 }, { origin: { x: 0, y: 0 } });
+  assert.ok(far.halfX <= BOARD_BOX_LIMIT && Math.abs(far.cx) <= BOARD_BOX_LIMIT);
+  assert.ok(normalizeBoardPlace(boardPlace({ origin: { x: 0, y: 0 }, dpi: 150, box: far })));
   // The dice start held together, with the gesture's velocity.
   const throws = boardThrowParameters(3, { x: 4, z: 0 }, { nextUint32: (() => { let n = 1; return () => (n = (n * 1103515245 + 12345) >>> 0); })() });
   assert.equal(throws.length, 3);
@@ -108,12 +117,43 @@ test("TD-10: il posto del tiro va nei dati del server e torna nel record; un pos
   assert.deepEqual(thrown.board, place);
 });
 
-test("TD-10: l'opzione locale «Mappa / Vassoio», sulla mappa senza scelta", () => {
-  assert.equal(createDefaultLocalOptions().tools.diceBoard, true);
-  assert.equal(normalizeLocalOptions({ tools: { diceBoard: false } }).tools.diceBoard, false);
-  assert.equal(normalizeLocalOptions({ tools: { diceBoard: "boh" } }).tools.diceBoard, true);
-  assert.equal(selectDiceBoardEnabled(resolveOptions({ local: { tools: { diceBoard: false } } })), false);
-  assert.equal(selectDiceBoardEnabled(resolveOptions({})), true);
+test("TD-12: niente più scelta «Mappa / Vassoio» (TD-D16 (a))", () => {
+  assert.equal("diceBoard" in createDefaultLocalOptions().tools, false);
+});
+
+test("TD-14: il lancio dalla mano: lo stato dei dadi al rilascio, con il tetto alla velocità, arrotondato come nel record", () => {
+  const throws = boardThrowsFromHand([
+    { position: { x: 0.123456, y: 0.05, z: -0.1 }, velocity: { x: 30, y: 0, z: 40 }, angularVelocity: { x: 1, y: 2, z: 3 }, rotation: { x: 0, y: 0, z: 0, w: 2 } },
+    { position: { x: 0, y: 0.6, z: 0 }, velocity: { x: 0, y: -1, z: 0 }, angularVelocity: { x: 0, y: 0, z: 0 } },
+  ]);
+  assert.equal(throws.length, 2);
+  // 50 a second held to the ceiling, the direction kept.
+  assert.ok(Math.abs(Math.hypot(throws[0].velocity.x, throws[0].velocity.z) - BOARD_MAX_SPEED) < 1e-3);
+  assert.ok(Math.abs(throws[0].velocity.x / throws[0].velocity.z - 0.75) < 1e-3);
+  assert.equal(throws[0].position.x, 0.1235);
+  assert.equal(throws[0].position.y, 0.2, "sopra la mappa");
+  assert.deepEqual(throws[0].rotation, { x: 0, y: 0, z: 0, w: 1 });
+  // A die let go still: it simply drops.
+  assert.deepEqual(throws[1].velocity, { x: 0, y: -1, z: 0 });
+  assert.deepEqual(throws[1].rotation, { x: 0, y: 0, z: 0, w: 1 });
+  // The record keeps them as they are: the thrower's dice and the others' replay start alike.
+  const record = normalizeDiceRollRecord({ id: "r9", formula: "2d6", groups: [{ sides: 6, sign: 1, dice: [{ value: 1 }, { value: 2 }] }], modifier: 0, total: 3, throws, at: 1 });
+  assert.deepEqual(record.throws, throws);
+});
+
+test("TD-14: la mano: una molla verso il puntatore che regge i dadi; i dadi attorno al suo centro", () => {
+  // At its place and still, a die is only held up.
+  const still = boardHandPull({ x: 1, y: BOARD_HAND_HEIGHT, z: 2 }, { x: 0, y: 0, z: 0 }, { x: 1, y: BOARD_HAND_HEIGHT, z: 2 });
+  assert.deepEqual(still, { x: 0, y: 19.62, z: 0 });
+  // Away from it, pulled back; moving, held back.
+  assert.ok(boardHandPull({ x: 0, y: BOARD_HAND_HEIGHT, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 1, y: BOARD_HAND_HEIGHT, z: 0 }).x > 0);
+  assert.ok(boardHandPull({ x: 0, y: BOARD_HAND_HEIGHT, z: 0 }, { x: 3, y: 0, z: 0 }, { x: 0, y: BOARD_HAND_HEIGHT, z: 0 }).x < 0);
+  assert.deepEqual(boardHandPlaces(1), [{ x: 0, z: 0 }]);
+  const ring = boardHandPlaces(5);
+  assert.equal(ring.length, 5);
+  for (const [index, place] of ring.entries()) {
+    for (const other of ring.slice(index + 1)) assert.ok(Math.hypot(place.x - other.x, place.z - other.z) > 0.1, "non uno sull'altro");
+  }
 });
 
 // A fake host board and broadcast for the client.
@@ -181,13 +221,46 @@ test("TD-11: il tavolo riceve i tiri sul tabellone, il vassoio lancia sul tabell
   assert.doesNotMatch(host, /record\.board \|\| tableScreen\(\)/);
   assert.match(host, /lost: \(\) => showNotice\(record\)/);
   const tray = readFileSync(new URL("../src/dice-tray.js", import.meta.url), "utf8");
-  assert.match(tray, /onBoard\(\) && \(boardClient\.ready\(\) \|\| await boardClient\.whenReady\(2000\)\)/);
-  // The open tray keeps the board (it closes itself when idle).
-  assert.match(tray, /boardClient\.post\(\{ type: "keep" \}\)/);
-  assert.match(tray, /!boardClient\.ready\(\)/);
+  assert.match(tray, /boardClient\.ready\(\) \|\| await boardClient\.whenReady\(8000\)/);
+  // The open bar keeps the board (it closes itself when idle); a board that cannot draw brings the tray back.
+  assert.match(tray, /boardClient\.post\(\{ type: "keep", style: currentStyle \}\)/);
+  assert.match(tray, /onBroken: \(\) => void enterTray\(\)/);
   const page = readFileSync(new URL("../dice-tray.html", import.meta.url), "utf8");
-  assert.match(page, /#roll\.grabbable \{[^}]*touch-action: none/);
+  assert.match(page, /body\.bar \.picture-button, body\.bar #roll \{[^}]*touch-action: none/);
   const board = readFileSync(new URL("../src/dice-board.js", import.meta.url), "utf8");
   assert.match(board, /send\(\{ type: "broken" \}\)/);
   assert.match(board, /table\.pxPerMm \* 9/);
+});
+
+test("TD-12/TD-13: la barra dei dadi; un dado trascinato è quel dado, «Tira» trascinato è la mano", async () => {
+  const { readFileSync } = await import("node:fs");
+  const tray = readFileSync(new URL("../src/dice-tray.js", import.meta.url), "utf8");
+  // The bar where the host has a board, the tray's 3D box only otherwise.
+  assert.match(tray, /if \(onBoard\(\)\) \{\n    enterBar\(\);/);
+  assert.match(tray, /if \(layout === "tray"\) await enterTray\(\);/);
+  // The dice and «Tira» are taken; a die is itself (a d20 with Vantaggio), «Tira» the formula.
+  assert.match(tray, /for \(const source of \[\.\.\.dieButtons\.values\(\), rollButton\]\)/);
+  assert.match(tray, /if \(source === rollButton\) return chosenFormula\(\);/);
+  assert.match(tray, /parseDiceFormula\(`1d\$\{sides\}`\)/);
+  // The click after a drag is not a die added as well.
+  assert.match(tray, /suppressClickUntil = performance\.now\(\) \+ 400;/);
+  // The board gives back the dice's state for the server.
+  assert.match(tray, /boardClient\.post\(\{ type: "release", id: ended\.id, point, record: placeholder, style \}\)/);
+  const board = readFileSync(new URL("../src/dice-board.js", import.meta.url), "utf8");
+  assert.match(board, /boardThrowsFromHand\(held\.dice\)/);
+  assert.match(board, /send\(\{ type: "released", id: data\.id, throws, place \}\)/);
+  const tool = readFileSync(new URL("../src/diceTrayTool.js", import.meta.url), "utf8");
+  assert.match(tool, /width: bar \? DICE_BAR_WIDTH : DICE_TRAY_WIDTH/);
+});
+
+test("TD-14: il client riceve dal tabellone lo stato dei dadi lasciati, o niente dopo il tempo", async () => {
+  const { createDiceBoardClient } = await import("../src/diceBoardClient.js");
+  const world = fakeBoardWorld();
+  const client = createDiceBoardClient({ obr: world.obr, board: world.board });
+  const answer = client.released("r1", 200);
+  world.answer({ type: "released", id: "r2", throws: [], place: null });
+  world.answer({ type: "released", id: "r1", throws: [1], place: { x: 1 } });
+  assert.deepEqual(await answer, { type: "released", id: "r1", throws: [1], place: { x: 1 } });
+  assert.equal(await client.released("r3", 20), null);
+  client.stop();
 });

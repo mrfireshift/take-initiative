@@ -122,11 +122,29 @@
       #main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; padding: 0 8px 10px 4px; }
       #stage { position: relative; flex: 1 1 auto; min-height: 0; }
       #tray { display: block; width: 100%; height: 100%; }
-      /* TD-10 of the VTT: the dice are taken from the tray and dragged onto the map. */
-      #stage.grabbable, #roll.grabbable { cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-      #stage.grabbing { cursor: grabbing; }
-      .place-choice { margin-top: 12px; }
-      .place-choice .toggle[aria-checked="true"] { border-color: rgba(255, 255, 255, .55); background: rgba(255, 255, 255, .18); color: #fff; }
+      /* TD-12/TD-13 of the VTT: the dice bar. A narrow column (the dice, the hand, the toggles, «Tira», the result); the
+         dice and «Tira» are dragged out onto the map. The style menu and the history open beside it, the window
+         widened meanwhile. */
+      body.bar .picture-button, body.bar #roll { cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+      body.grabbing, body.grabbing * { cursor: grabbing !important; }
+      body.bar header { padding: 6px 4px 4px 10px; }
+      body.bar #sidebar { flex: 0 0 auto; width: 96px; box-sizing: border-box; padding: 2px 6px 10px; }
+      body.bar #main { display: none; }
+      body.bar.panel-open #main { display: flex; padding-left: 0; }
+      body.bar #tray, body.bar #loading, body.bar #score { display: none; }
+      body.bar #controls { width: 100%; gap: 4px; margin-top: 4px; }
+      body.bar #controls .row { flex-direction: column; gap: 4px; align-items: stretch; }
+      body.bar .toggle { flex: none; min-height: 26px; }
+      body.bar #roll { flex: none; padding: 0 6px; }
+      body.bar #formula { padding: 5px 4px; font-size: var(--obrt-type-secondary, 11px); }
+      body.bar #clear { width: 22px; height: 22px; }
+      body.bar #result { width: 100%; min-height: 0; padding: 4px 0 0; text-align: center; }
+      body.bar #detail { font-size: var(--obrt-type-caption, 10px); }
+      body.bar #detail:empty { display: none; }
+      #barScore { display: none; }
+      body.bar #barScore:not([hidden]) { display: block; }
+      #barTotal { font-size: var(--obrt-type-display, 20px); font-weight: var(--obrt-weight-heavy, 800); font-variant-numeric: tabular-nums; line-height: 1.1; }
+      body.bar #sidebarTools { display: flex; gap: 2px; justify-content: center; }
       #loading {
         position: absolute;
         inset: 0;
@@ -367,13 +385,6 @@
             <div id="styleMenu" class="overlay" hidden>
               <h2>Stile dei dadi</h2>
               <div id="styleList" role="radiogroup" aria-label="Stile dei dadi"></div>
-              <div id="placeChoice" class="place-choice" hidden>
-                <h2>Dove rotolano</h2>
-                <div class="row" role="radiogroup" aria-label="Dove rotolano i dadi">
-                  <button type="button" class="toggle" role="radio" data-place="board">Mappa</button>
-                  <button type="button" class="toggle" role="radio" data-place="tray">Vassoio</button>
-                </div>
-              </div>
             </div>
             <div id="history" class="overlay" hidden>
               <div class="history-head">
@@ -385,6 +396,7 @@
             </div>
           </div>
           <div id="result" aria-live="polite">
+            <div id="barScore" hidden><div id="barTotal"></div></div>
             <div id="detail">Scegli i dadi e tira.</div>
           </div>
           <div id="controls">

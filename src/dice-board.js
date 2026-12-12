@@ -6,7 +6,8 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { diceBoard, tableScreen } from "#platform";
 import { diceRollDetail, normalizeDiceRollRecord } from "./diceCore.js";
-import { BOARD_HOLD_MS, boardToMap, mapToBoard, normalizeBoardPlace } from "./diceBoardCore.js";
+import { BOARD_HOLD_MS, BOARD_MIN_SPEED, boardBox, boardPlace, boardThrowParameters, boardThrowsFromHand, boardToMap, mapToBoard, normalizeBoardPlace } from "./diceBoardCore.js";
+import { physicalDiceOf } from "./diceCore.js";
 import { DICE_BOARD_CHANNEL, diceRollHeading } from "./diceTrayCore.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
 import { selectDiceSoundsEnabled } from "./options/optionsSelectors.js";
@@ -37,10 +38,16 @@ function placeLabels() {
     const at = label.point ?? scene.restingPoint(id);
     if (!at) continue;
     label.point = at;
-    // Above the highest die (half a die is about 0,4 of a square), at any zoom.
+    // Above the highest die (half a die is about 0,4 of a square), at any zoom; under the lowest one where the view
+    // has no room above (TD-14: the dice stop against its edges), and never past its sides.
     const screen = mapToBoard(view, { x: at.x, y: at.y - view.dpi * 0.45 });
-    label.node.style.left = `${screen.x}px`;
-    label.node.style.top = `${screen.y}px`;
+    const height = label.node.getBoundingClientRect().height || 60;
+    const below = screen.y - height - 6 < 4 && Number.isFinite(at.bottom);
+    const place = below ? mapToBoard(view, { x: at.x, y: at.bottom + view.dpi * 0.45 }) : screen;
+    const half = (label.node.getBoundingClientRect().width || 120) / 2;
+    label.node.classList.toggle("below", below);
+    label.node.style.left = `${Math.min(window.innerWidth - half - 4, Math.max(half + 4, place.x))}px`;
+    label.node.style.top = `${place.y}px`;
   }
 }
 
@@ -101,16 +108,28 @@ async function play(id, record, place, style, values = null) {
   }
 }
 
+// The values of the roll `id`, which the tray sends once the server answers («values» or «failed»).
+function expectValues(id, start) {
+  let resolve;
+  let reject;
+  const values = new Promise((ok, ko) => { resolve = ok; reject = ko; });
+  values.catch(() => {});
+  pendingValues.set(id, { resolve, reject });
+  start(values);
+}
+
 function handle(data) {
   if (!data || typeof data !== "object" || typeof data.id !== "string" && data.type !== "hello" && data.type !== "keep") return;
+  if (!scene && data.type === "keep") return;
   const at = (point) => (view && point && Number.isFinite(point.x) && Number.isFinite(point.y) ? boardToMap(view, point) : null);
   switch (data.type) {
     case "hello":
       send({ type: "ready" });
       return;
     case "keep":
-      // The tray is open: no idle closing meanwhile.
+      // The bar is open: no idle closing meanwhile; its style's dice ready for the hand.
       idleCheck();
+      if (typeof data.style === "string") void scene.preload(data.style);
       return;
     case "hold": {
       const point = at(data.point);
@@ -126,15 +145,24 @@ function handle(data) {
       scene.drop(data.id);
       idleCheck();
       return;
+    case "release": {
+      // TD-14: the dice let go roll at once from their state in the hand; the tray gets that state for the server (the
+      // others replay it), then sends the values.
+      const point = at(data.point);
+      if (!point || !data.record || !view) return;
+      const held = scene.release(data.id, point);
+      const origin = held?.origin ?? point;
+      const throws = held ? boardThrowsFromHand(held.dice) : boardThrowParameters(physicalDiceOf(data.record).length, { x: 0, z: -BOARD_MIN_SPEED });
+      const place = boardPlace({ origin, dpi: view.dpi, box: boardBox(view, { origin }) });
+      if (!place) { scene.drop(data.id); send({ type: "released", id: data.id, throws: null, place: null }); return; }
+      send({ type: "released", id: data.id, throws, place });
+      expectValues(data.id, (values) => void play(data.id, { ...data.record, throws }, place, data.style, values));
+      return;
+    }
     case "throw": {
       const place = normalizeBoardPlace(data.place);
       if (!place || !data.record) return;
-      let resolve;
-      let reject;
-      const values = new Promise((ok, ko) => { resolve = ok; reject = ko; });
-      values.catch(() => {});
-      pendingValues.set(data.id, { resolve, reject });
-      void play(data.id, data.record, place, data.style, values);
+      expectValues(data.id, (values) => void play(data.id, data.record, place, data.style, values));
       return;
     }
     case "values": {
@@ -191,6 +219,7 @@ OBR.onReady(async () => {
     // Test hook: what the board shows.
     window.__diceBoard = {
       count: () => created.count(),
+      inspect: () => created.inspect(),
       frames: () => created.frameStats(),
       labels: () => [...labels.values()].map((label) => ({ text: label.node.textContent, left: label.node.style.left, top: label.node.style.top, size: Math.round(label.node.getBoundingClientRect().height) })),
     };

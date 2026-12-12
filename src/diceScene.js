@@ -17,7 +17,6 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
-  Quaternion,
   Scene,
   ShadowMaterial,
   SRGBColorSpace,
@@ -41,7 +40,7 @@ import assets from "./diceAssets.json";
 import { physicalDiceOf } from "./diceCore.js";
 import { dieCentroid, faceSymmetry, multiplyQuaternions, physicalDieAsset, upFaceValue } from "./diceFaceCore.js";
 import { audibleImpacts, dieWeightClass, impactPan } from "./diceSoundCore.js";
-import { BOARD_FADE_MS, boardFrustum, boardUnitPx } from "./diceBoardCore.js";
+import { BOARD_FADE_MS, BOARD_HAND_HEIGHT, BOARD_MAX_SECONDS, boardFrustum, boardHandPlaces, boardHandPull, boardUnitPx } from "./diceBoardCore.js";
 
 export const DICE_STYLES = Object.freeze(Object.entries(assets.styles)
   .filter(([key]) => key !== "tray")
@@ -139,7 +138,7 @@ function dieShape(key) {
 // every time a die starts touching another die, the floor or a wall (lot D-5: the impact sounds). `box` (TD-10 of the
 // VTT): the walls, { cx, cz, halfX, halfZ, roof }; the tray's by default.
 const TRAY_BOX = Object.freeze({ cx: 0, cz: 0, halfX: TRAY.halfWidth, halfZ: TRAY.halfDepth, roof: TRAY.roof });
-function simulate(dice, throws, box = TRAY_BOX) {
+function simulate(dice, throws, box = TRAY_BOX, maxSeconds = MAX_SECONDS) {
   const world = new World({ gravity: new Vec3(0, -9.81 * 2, 0), allowSleep: false });
   world.solver.iterations = 12;
   const diceMaterial = new Material("dice");
@@ -198,7 +197,7 @@ function simulate(dice, throws, box = TRAY_BOX) {
     quaternion: { x: body.quaternion.x, y: body.quaternion.y, z: body.quaternion.z, w: body.quaternion.w },
   })));
   record();
-  const maxFrames = Math.ceil(MAX_SECONDS / (STEP * STEPS_PER_FRAME));
+  const maxFrames = Math.ceil(maxSeconds / (STEP * STEPS_PER_FRAME));
   let restingFrames = 0;
   for (let frame = 0; frame < maxFrames && restingFrames < 15; frame += 1) {
     for (let step = 0; step < STEPS_PER_FRAME; step += 1) world.step(STEP);
@@ -518,31 +517,29 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
     rolls.delete(id);
   }
 
-  // The light and its shadows over the latest roll.
-  function lightOver(roll, reach) {
-    const at = roll.group.position;
+  // The light and its shadows over the latest roll (`local`: a point of its group, the hand's middle).
+  function lightOver(roll, reach, local = { x: 0, z: 0 }) {
+    const scale = roll.group.scale.x;
+    const at = { x: roll.group.position.x + local.x * scale, z: roll.group.position.z + local.z * scale };
     light.position.set(at.x + 0.6, 6, at.z + 0.4);
     light.target.position.set(at.x, 0, at.z);
     Object.assign(light.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.5, far: 12 });
     light.shadow.camera.updateProjectionMatrix();
   }
 
-  // One clock for every roll: the hands shake, the throws play their frames, the fading dice shrink.
+  // One clock for every roll: the hands move, the throws play their frames, the fading dice shrink.
   const animating = () => [...rolls.values()].some((roll) => roll.hand || roll.playing || roll.fading);
+  let lastTick = 0;
   function tick(now) {
     frameRequest = 0;
     timer = 0;
     if (disposed) return;
     if (lastFrame) { frameTimes.push(now - lastFrame); if (frameTimes.length > 2000) frameTimes.shift(); }
     lastFrame = now;
+    const dt = lastTick ? Math.min(0.05, (now - lastTick) / 1000) : 1 / 60;
+    lastTick = now;
     for (const roll of [...rolls.values()]) {
-      if (roll.hand) {
-        for (const [index, object] of roll.objects.entries()) {
-          const spin = roll.spins[index];
-          object.body.quaternion.multiply(spin);
-          object.body.position.y = 0.55 + Math.sin(now / 90 + index) * 0.04;
-        }
-      }
+      if (roll.hand) stepHand(roll, dt);
       if (roll.playing) roll.playing.step(now);
       if (roll.fading) {
         const left = 1 - Math.min(1, (now - (roll.fading.start ??= now)) / BOARD_FADE_MS);
@@ -552,7 +549,7 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
     }
     render();
     if (animating()) schedule();
-    else lastFrame = 0;
+    else { lastFrame = 0; lastTick = 0; }
   }
   // A hidden page draws no animation frames: a timer keeps the clock going.
   function schedule() {
@@ -561,31 +558,111 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
     else frameRequest = requestAnimationFrame(tick);
   }
 
-  async function hold(id, record, style = DEFAULT_DICE_STYLE, point) {
-    const physical = physicalDiceOf(record);
+  // TD-14 (TD-D18 (a)): the dice in the hand, simulated. Each die is pulled by a spring to its place around the pointer
+  // (boardHandPull), hanging over the map: they swing, lag behind a quick gesture and knock into one another; a little
+  // random twist keeps them turning, as in a shaking hand. Only on this screen: the throw starts from their state when
+  // they are let go (release), and that state is what the others replay.
+  function handWorld(dice) {
+    const world = new World({ gravity: new Vec3(0, -9.81 * 2, 0), allowSleep: false });
+    world.solver.iterations = 8;
+    const diceMaterial = new Material("hand-dice");
+    const floorMaterial = new Material("hand-floor");
+    world.addContactMaterial(new ContactMaterial(diceMaterial, floorMaterial, { friction: 0.4, restitution: 0.2 }));
+    world.addContactMaterial(new ContactMaterial(diceMaterial, diceMaterial, { friction: 0.1, restitution: 0.25 }));
+    const floor = new Body({ mass: 0, material: floorMaterial, shape: new Plane() });
+    floor.quaternion.setFromAxisAngle(new Vec3(1, 0, 0), -Math.PI / 2);
+    world.addBody(floor);
+    const places = boardHandPlaces(dice.length);
+    const turn = () => (Math.random() - 0.5) * 16;
+    const bodies = dice.map((die, index) => {
+      const shape = dieShape(die.key);
+      const density = Number(assets.styles[die.style]?.density) || 1;
+      const body = new Body({ mass: shape.volume() * density * 1000, material: diceMaterial, shape, angularDamping: 0.04 });
+      body.position.set(places[index].x, BOARD_HAND_HEIGHT, places[index].z);
+      body.quaternion.setFromEuler(Math.random() * Math.PI * 2, Math.random() * Math.PI * 2, Math.random() * Math.PI * 2);
+      body.angularVelocity.set(turn(), turn(), turn());
+      world.addBody(body);
+      return body;
+    });
+    return { world, bodies, places, target: { x: 0, z: 0 }, carry: 0 };
+  }
+
+  function stepHand(roll, dt) {
+    const hand = roll.handState;
+    if (!hand) return;
+    hand.carry = Math.min(hand.carry + dt, 1 / 15);
+    while (hand.carry >= STEP) {
+      hand.bodies.forEach((body, index) => {
+        const place = hand.places[index];
+        const pull = boardHandPull(body.position, body.velocity, { x: hand.target.x + place.x, y: BOARD_HAND_HEIGHT, z: hand.target.z + place.z });
+        body.force.x += pull.x * body.mass;
+        body.force.y += pull.y * body.mass;
+        body.force.z += pull.z * body.mass;
+        const twist = () => (Math.random() - 0.5) * 0.3 * body.mass;
+        body.torque.x += twist();
+        body.torque.y += twist();
+        body.torque.z += twist();
+      });
+      hand.world.step(STEP);
+      hand.carry -= STEP;
+    }
+    roll.objects.forEach((object, index) => {
+      const body = hand.bodies[index];
+      if (!body) return;
+      object.body.position.set(body.position.x, body.position.y, body.position.z);
+      object.body.quaternion.set(body.quaternion.x, body.quaternion.y, body.quaternion.z, body.quaternion.w);
+    });
+    lightOver(roll, 1.5, hand.target);
+  }
+
+  // The hand's middle, in its group, for a map point.
+  function handLocal(roll, point) {
+    const scale = roll.group.scale.x * unit;
+    return { x: (point.x - roll.point.x) / scale, z: (point.y - roll.point.y) / scale };
+  }
+
+  function hold(id, record, style = DEFAULT_DICE_STYLE, point) {
+    const dice = physicalDiceOf(record).map((die) => ({ ...physicalDieAsset(die), style }));
     const roll = newRoll(id, point, view.dpi);
     roll.hand = true;
-    const objects = await Promise.all(physical.map((die) => makeDieObject(base, physicalDieAsset(die).key, style)));
-    if (rolls.get(id) !== roll || !roll.hand) return;
-    roll.objects = objects;
-    roll.spins = objects.map(() => new Quaternion().setFromAxisAngle(new Vector3(Math.random(), Math.random(), Math.random()).normalize(), 0.12 + Math.random() * 0.1));
-    const ring = 0.12 + objects.length * 0.015;
-    objects.forEach((object, index) => {
-      const angle = (index / Math.max(1, objects.length)) * Math.PI * 2;
-      object.body.position.set(objects.length > 1 ? Math.cos(angle) * ring : 0, 0.55, objects.length > 1 ? Math.sin(angle) * ring : 0);
-      roll.group.add(object.body);
-    });
-    lightOver(roll, 1.5);
+    roll.style = style;
+    roll.handState = handWorld(dice);
     schedule();
+    // The dice's pictures follow the bodies once loaded.
+    roll.loading = "pending";
+    return Promise.all(dice.map((die) => makeDieObject(base, die.key, style))).then((objects) => {
+      roll.loading = rolls.get(id) !== roll ? "replaced" : !roll.hand ? "not-hand" : "done";
+      if (rolls.get(id) !== roll || !roll.hand) return;
+      roll.objects = objects;
+      for (const object of objects) roll.group.add(object.body);
+      void renderer.compileAsync(scene, camera).catch(() => {});
+      schedule();
+    }).catch((error) => console.warn("[dice-board] mano:", error?.message || error));
   }
 
   function move(id, point) {
     const roll = rolls.get(id);
-    if (!roll?.hand) return;
-    roll.point = { x: point.x, y: point.y };
-    placeGroup(roll);
-    lightOver(roll, 1.5);
+    if (!roll?.hand || !roll.handState) return;
+    roll.handState.target = handLocal(roll, point);
     schedule();
+  }
+
+  // The dice let go at `point` (a map point): their state for the throw, around that point, and the point itself.
+  // null without dice in the hand.
+  function release(id, point) {
+    const roll = rolls.get(id);
+    const hand = roll?.hand ? roll.handState : null;
+    if (!hand) return null;
+    if (point) hand.target = handLocal(roll, point);
+    const scale = roll.group.scale.x;
+    const origin = { x: roll.point.x + hand.target.x * scale * unit, y: roll.point.y + hand.target.z * scale * unit };
+    const dice = hand.bodies.map((body) => ({
+      position: { x: body.position.x - hand.target.x, y: body.position.y, z: body.position.z - hand.target.z },
+      velocity: { x: body.velocity.x, y: body.velocity.y, z: body.velocity.z },
+      angularVelocity: { x: body.angularVelocity.x, y: body.angularVelocity.y, z: body.angularVelocity.z },
+      rotation: { x: body.quaternion.x, y: body.quaternion.y, z: body.quaternion.z, w: body.quaternion.w },
+    }));
+    return { origin, dice };
   }
 
   function drop(id) {
@@ -593,14 +670,20 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
     render();
   }
 
+  // A throw. It plays at once: with `values` (the thrower's, the promise of the server's record) the dice turn to the
+  // real values when they arrive, while they tumble (a symmetry of each die: only the numbers move, unseen), or at
+  // rest if they come after the roll. The dice of a hand with the same id carry on into the throw.
   async function throwDice(id, record, { place, style = DEFAULT_DICE_STYLE, values = null, onImpact = null, onPrepare = null } = {}) {
     const physical = physicalDiceOf(record);
     const dice = physical.map((die) => ({ ...physicalDieAsset(die), style }));
     const throws = Array.isArray(record.throws) && record.throws.length === dice.length ? record.throws : null;
     if (!throws) throw new Error("Lancio senza parametri per ogni dado.");
+    const previous = rolls.get(id);
+    const carried = previous?.hand && previous.style === style && previous.objects.length === dice.length ? previous.objects : null;
     const roll = newRoll(id, { x: place.x, y: place.y }, place.dpi);
     const box = { ...place.box, roof: 4 };
-    const [objects] = await Promise.all([Promise.all(dice.map((die) => makeDieObject(base, die.key, style))), environment]);
+    const objects = carried || await Promise.all(dice.map((die) => makeDieObject(base, die.key, style)));
+    await environment;
     if (rolls.get(id) !== roll) return null;
     roll.objects = objects;
     // The shadows fall on an invisible floor over the box.
@@ -611,71 +694,70 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
     roll.group.add(roll.floor);
     lightOver(roll, Math.max(box.halfX, box.halfZ) + 0.6);
 
-    const { frames, impacts } = simulate(dice, throws, box);
+    const { frames, impacts } = simulate(dice, throws, box, BOARD_MAX_SECONDS);
     const last = frames.at(-1);
+    roll.rest = last;
     const pose = (frame) => frame.forEach((state, index) => {
       objects[index].body.position.set(...state.position);
       objects[index].body.quaternion.set(state.quaternion.x, state.quaternion.y, state.quaternion.z, state.quaternion.w);
     });
     for (const object of objects) roll.group.add(object.body);
     pose(frames[0]);
-    // TD-11: the dice's shaders compiled and their pictures sent to the GPU now, while the values are on their way,
-    // not on the first frame of the throw (a stall of about 0,3 s, the first throw of a window).
-    const warm = renderer.compileAsync(scene, camera).then(render).catch(() => {});
-    if (values) {
-      let final;
-      try { final = await values; } catch (error) { removeRoll(id); render(); throw error; }
-      if (rolls.get(id) !== roll) return null;
+
+    let shown = null;
+    let failed = null;
+    const apply = (final) => {
       const real = physicalDiceOf(final).map((die) => ({ ...physicalDieAsset(die), style }));
       if (real.length !== dice.length || real.some((die, index) => die.key !== dice[index].key)) throw new Error("Valori diversi dai dadi lanciati.");
-      real.forEach((die, index) => { dice[index] = die; });
-    }
-    const shown = showValues(objects, dice, last);
-    roll.rest = last;
-    await warm;
+      shown = showValues(objects, real, last);
+    };
+    const arrived = values
+      ? Promise.resolve(values).then((final) => { if (rolls.get(id) === roll) apply(final); }).catch((error) => { failed = error; })
+      : Promise.resolve(apply(record));
+    if (!values) await arrived;
+    // Without a hand the dice's shaders compile now (a stall of about 0,3 s on the first frame otherwise, TD-11).
+    if (!carried) await renderer.compileAsync(scene, camera).then(render).catch(() => {});
     if (rolls.get(id) !== roll) return null;
-    if (prefersReducedMotion()) {
-      pose(last);
-      render();
-      return shown;
-    }
     const sounds = typeof onImpact === "function"
       ? audibleImpacts(impacts).map((entry) => ({
         frame: entry.frame, weight: dieWeightClass(dice[entry.die].key, style), surface: entry.surface, volume: entry.volume, pan: 0,
       }))
       : [];
-    if (sounds.length && typeof onPrepare === "function") {
-      await Promise.race([Promise.resolve(onPrepare(sounds)).catch(() => {}), new Promise((resolve) => setTimeout(resolve, 1500))]);
-      if (rolls.get(id) !== roll) return null;
+    // The sounds are prepared while the dice already roll: a sound not ready yet is not played.
+    if (sounds.length && typeof onPrepare === "function") void Promise.resolve(onPrepare(sounds)).catch(() => {});
+    if (!prefersReducedMotion()) {
+      await new Promise((resolve) => {
+        let start = null;
+        let nextSound = 0;
+        const watchdog = setTimeout(() => finish(), (frames.length / 60) * 1000 + 1500);
+        const finish = () => {
+          clearTimeout(watchdog);
+          if (roll.playing === playing) roll.playing = null;
+          resolve();
+        };
+        const playing = {
+          finish,
+          step(now) {
+            start ??= now;
+            const index = Math.max(0, Math.min(frames.length - 1, Math.floor(((now - start) / 1000) * 60)));
+            pose(frames[index]);
+            while (nextSound < sounds.length && sounds[nextSound].frame <= index) {
+              try { onImpact(sounds[nextSound]); } catch {}
+              nextSound += 1;
+            }
+            if (index >= frames.length - 1 || failed) finish();
+          },
+        };
+        roll.playing = playing;
+        schedule();
+      });
     }
-    await new Promise((resolve) => {
-      let start = null;
-      let nextSound = 0;
-      const watchdog = setTimeout(() => finish(), (frames.length / 60) * 1000 + 1500);
-      const finish = () => {
-        clearTimeout(watchdog);
-        if (roll.playing === playing) roll.playing = null;
-        pose(last);
-        resolve();
-      };
-      const playing = {
-        finish,
-        step(now) {
-          start ??= now;
-          const index = Math.max(0, Math.min(frames.length - 1, Math.floor(((now - start) / 1000) * 60)));
-          pose(frames[index]);
-          while (nextSound < sounds.length && sounds[nextSound].frame <= index) {
-            try { onImpact(sounds[nextSound]); } catch {}
-            nextSound += 1;
-          }
-          if (index >= frames.length - 1) finish();
-        },
-      };
-      roll.playing = playing;
-      schedule();
-    });
+    await arrived;
+    if (failed) { if (rolls.get(id) === roll) removeRoll(id); render(); throw failed; }
+    if (rolls.get(id) !== roll) return null;
+    pose(last);
     render();
-    return rolls.get(id) === roll ? shown : null;
+    return shown;
   }
 
   // Where the dice of a roll stopped, on the map: the middle across, the highest die up the screen (the label goes
@@ -686,7 +768,9 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
     const scale = roll.group.scale.x;
     const across = roll.rest.reduce((sum, state) => sum + state.position[0], 0) / roll.rest.length;
     const top = Math.min(...roll.rest.map((state) => state.position[2]));
-    return { x: roll.point.x + across * scale * unit, y: roll.point.y + top * scale * unit };
+    const bottom = Math.max(...roll.rest.map((state) => state.position[2]));
+    // TD-14: also the lowest die, for a label that has no room above the dice (the walls are the view's edges).
+    return { x: roll.point.x + across * scale * unit, y: roll.point.y + top * scale * unit, bottom: roll.point.y + bottom * scale * unit };
   }
 
   function fade(id) {
@@ -702,6 +786,34 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
   }
 
   const count = () => rolls.size;
+  // TD-13: the dice of a style loaded and their shaders compiled before the first one is taken from the bar (else the
+  // die in the hand shows only once its model has arrived).
+  const preloaded = new Map();
+  function preload(style = DEFAULT_DICE_STYLE) {
+    if (preloaded.has(style)) return preloaded.get(style);
+    const keys = [...new Set(Object.keys(assets.dice))];
+    const done = Promise.all(keys.map((key) => makeDieObject(base, key, style))).then(async (objects) => {
+      const shelf = new Group();
+      for (const object of objects) shelf.add(object.body);
+      scene.add(shelf);
+      await renderer.compileAsync(scene, camera).catch(() => {});
+      scene.remove(shelf);
+      render();
+    }).catch(() => {});
+    preloaded.set(style, done);
+    return done;
+  }
+
+  // For the tests: each roll's map point and its dice in the world (scene units).
+  function inspect() {
+    return [...rolls.values()].map((roll) => ({
+      id: roll.id, hand: Boolean(roll.hand), point: roll.point, scale: roll.group.scale.x, objects: roll.objects.length,
+      dice: roll.objects.map((object) => { const at = new Vector3(); object.body.getWorldPosition(at); return [at.x, at.y, at.z].map((n) => Math.round(n * 1000) / 1000); }),
+      bodies: roll.handState?.bodies.map((body) => [body.position.x, body.position.y, body.position.z].map((n) => Math.round(n * 1000) / 1000)) ?? null,
+      target: roll.handState?.target ?? null,
+      loading: roll.loading ?? null,
+    }));
+  }
   // The frames drawn since the last call: how many, the mean and the worst time between two, in ms.
   function frameStats() {
     const times = frameTimes.splice(0);
@@ -726,5 +838,5 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
 
   await environment;
   render();
-  return { setView, resize, hold, move, drop, throw: throwDice, restingPoint, fade, count, frameStats, render, dispose };
+  return { setView, resize, hold, move, release, drop, throw: throwDice, restingPoint, fade, count, preload, inspect, frameStats, render, dispose };
 }

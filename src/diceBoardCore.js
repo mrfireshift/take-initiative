@@ -1,17 +1,25 @@
 // The dice board (TD-10 of the VTT's docs/STUDIO_TIRADADI.md, TD-D13 (a)): the dice thrown from the tray onto the map,
 // where they roll in the map's coordinates and are as big as real dice beside a miniature. Pure: the geometry of the
-// board, the throw read from the gesture, the box of invisible walls around it, and the roll's place in its record.
+// board, the throw read from the gesture or from the dice in the hand (TD-14), the walls at the edges of the view, and
+// the roll's place in its record.
 //
 // The 3D scene keeps the tray's units (diceScene.js): a d20 is about 0.27 of them across. A real d20 is about 20 mm on
 // a square of 25 mm, 0.8 of a square: a square is BOARD_SQUARE_UNITS of the scene. The world of the board is the map's
 // pixels divided by the pixels of a scene unit: world x = map x / unit, world z = map y / unit.
 
 export const BOARD_SQUARE_UNITS = 0.34;
-// The walls stand this many squares from the middle of their box; the box leans ahead of the throw.
-export const BOARD_HALF_SQUARES = 6;
-// The throw's speed, in scene units a second (the tray's throws run at 1–2).
+// The throw's speed, in scene units a second (the tray's throws run at 1–2). TD-14 (TD-D18 (a)): a strong throw crosses
+// half the view; the slowest is only for a throw read from the gesture (the dice in the hand may simply drop).
 export const BOARD_MIN_SPEED = 1.2;
-export const BOARD_MAX_SPEED = 7;
+export const BOARD_MAX_SPEED = 14;
+// TD-14: the dice in the hand hang this high over the map, pulled to the pointer by a spring (its pace in radians a
+// second, and its damping: below 1 they swing a little), each a little apart from the others.
+export const BOARD_HAND_HEIGHT = 0.6;
+export const BOARD_HAND_PACE = 16;
+export const BOARD_HAND_DAMPING = 0.55;
+export const BOARD_HAND_SPREAD = 0.11;
+// The longest a throw on the board rolls (the tray's is 5 s).
+export const BOARD_MAX_SECONDS = 9;
 // The gesture's speed is read on its last 100 ms.
 export const BOARD_GESTURE_MS = 100;
 // «Tira» throws from this many squares above the bottom of the view, towards its middle.
@@ -85,29 +93,69 @@ export function boardThrowFromTray(view) {
   return { origin: boardToMap(view, point), velocity: { x: 0, z: -BOARD_TRAY_THROW_SPEED } };
 }
 
-// The box of the four invisible walls, in scene units around the point the dice are let go (its local origin): it
-// leans ahead of the throw, and stays inside the view (a wall at least one square past the dice where the view allows
-// it). { cx, cz, halfX, halfZ }.
+// The box of the four invisible walls, in scene units around the point the dice are let go (its local origin).
+// TD-14 (TD-D18 (a)): the edges of the thrower's view, so the dice go as far as the throw carries them; at least one
+// square past the point the dice are let go, at most BOARD_BOX_LIMIT units from it (a view zoomed far out).
+// { cx, cz, halfX, halfZ }. `throwing` is { origin } (a map point), as the gesture gives it.
+export const BOARD_BOX_LIMIT = 48;
 export function boardBox(view, throwing) {
   const unit = boardUnitPx(view.dpi);
   const square = BOARD_SQUARE_UNITS;
-  const half = BOARD_HALF_SQUARES * square;
-  const speed = Math.hypot(throwing.velocity.x, throwing.velocity.z) || 1;
-  const lean = half * 0.55;
-  let minX = (throwing.velocity.x / speed) * lean - half;
-  let maxX = (throwing.velocity.x / speed) * lean + half;
-  let minZ = (throwing.velocity.z / speed) * lean - half;
-  let maxZ = (throwing.velocity.z / speed) * lean + half;
-  // The view, in the same units around the origin.
   const frustum = boardFrustum(view);
   const ox = throwing.origin.x / unit;
   const oz = throwing.origin.y / unit;
-  const view0 = { minX: frustum.left - ox, maxX: frustum.right - ox, minZ: -frustum.top - oz, maxZ: -frustum.bottom - oz };
-  minX = Math.min(-square, Math.max(minX, view0.minX));
-  maxX = Math.max(square, Math.min(maxX, view0.maxX));
-  minZ = Math.min(-square, Math.max(minZ, view0.minZ));
-  maxZ = Math.max(square, Math.min(maxZ, view0.maxZ));
+  const minX = clamp(frustum.left - ox, -BOARD_BOX_LIMIT, -square);
+  const maxX = clamp(frustum.right - ox, square, BOARD_BOX_LIMIT);
+  const minZ = clamp(-frustum.top - oz, -BOARD_BOX_LIMIT, -square);
+  const maxZ = clamp(-frustum.bottom - oz, square, BOARD_BOX_LIMIT);
   return { cx: round((minX + maxX) / 2), cz: round((minZ + maxZ) / 2), halfX: round((maxX - minX) / 2), halfZ: round((maxZ - minZ) / 2) };
+}
+
+// TD-14: the throw from the dice in the hand when they are let go: each die's place (around the point they are let go,
+// the box's origin), velocity, spin and orientation, as the hand's physics left them. The speed is held under
+// BOARD_MAX_SPEED, the place above the map and within reach; rounded as the record keeps them, so the thrower's dice
+// roll exactly as the others' replay. Same shape as diceThrowParameters (diceCore.js).
+export function boardThrowsFromHand(dice) {
+  const vector = (value, keys, limit) => Object.fromEntries(keys.map((key) => [key, round(clamp(finite(value?.[key]) ? value[key] : 0, -limit, limit))]));
+  return (Array.isArray(dice) ? dice : []).slice(0, 60).map((die) => {
+    const velocity = vector(die?.velocity, ["x", "y", "z"], 50);
+    const speed = Math.hypot(velocity.x, velocity.y, velocity.z);
+    const scale = speed > BOARD_MAX_SPEED ? BOARD_MAX_SPEED / speed : 1;
+    const position = vector(die?.position, ["x", "y", "z"], 9);
+    const rotation = vector(die?.rotation, ["x", "y", "z", "w"], 1);
+    const length = Math.hypot(rotation.x, rotation.y, rotation.z, rotation.w) || 1;
+    return {
+      position: { ...position, y: round(clamp(position.y, 0.2, 3)) },
+      velocity: { x: round(velocity.x * scale), y: round(velocity.y * scale), z: round(velocity.z * scale) },
+      angularVelocity: vector(die?.angularVelocity, ["x", "y", "z"], 50),
+      rotation: length === 1 && !finite(die?.rotation?.w)
+        ? { x: 0, y: 0, z: 0, w: 1 }
+        : { x: round(rotation.x / length), y: round(rotation.y / length), z: round(rotation.z / length), w: round(rotation.w / length) },
+    };
+  });
+}
+
+// TD-14: the force of the hand's spring on a die, as an acceleration (scene units a second squared): towards its place
+// in the hand, damped by its speed, holding it up against `gravity`.
+export function boardHandPull(position, velocity, target, gravity = 19.62) {
+  const pace = BOARD_HAND_PACE;
+  const damping = 2 * BOARD_HAND_DAMPING * pace;
+  return {
+    x: pace * pace * (target.x - position.x) - damping * velocity.x,
+    y: pace * pace * (target.y - position.y) - damping * velocity.y + gravity,
+    z: pace * pace * (target.z - position.z) - damping * velocity.z,
+  };
+}
+
+// TD-14: the places of `count` dice in the hand around its middle: a little ring, one die in the middle.
+export function boardHandPlaces(count) {
+  const total = Math.max(0, Math.min(60, Math.floor(Number(count) || 0)));
+  if (total <= 1) return Array.from({ length: total }, () => ({ x: 0, z: 0 }));
+  const ring = BOARD_HAND_SPREAD * Math.max(1, Math.sqrt(total / 3));
+  return Array.from({ length: total }, (_, index) => {
+    const angle = (index / total) * Math.PI * 2;
+    return { x: round(Math.cos(angle) * ring), z: round(Math.sin(angle) * ring) };
+  });
 }
 
 // The dice's start for a throw on the board: held together where they are let go, a little above the map, with the

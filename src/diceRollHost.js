@@ -19,7 +19,7 @@ import {
   rememberDiceRoll,
 } from "./diceTrayCore.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
-import { selectDiceBoardEnabled, selectOnlineRoomProfile } from "./options/optionsSelectors.js";
+import { selectOnlineRoomProfile } from "./options/optionsSelectors.js";
 
 const NOTICE_POPOVER_ID = `${ID}/dice-notice`;
 // The notice closes itself when its replay is over; this is the backstop for a page that never says so (a hidden
@@ -72,13 +72,12 @@ async function showNext() {
 }
 
 // TD-10 of the VTT: a roll thrown on the map rolls on this window's board at the same place, when the place is in its
-// view and this browser keeps the dice on the map; else the notice as before. TD-11: the table's window too (it gets
+// view; else the notice as before (TD-D16 (a): no choice of «Vassoio» any more). TD-11: the table's window too (it gets
 // the public rolls only): its map is at the miniatures' scale, so the dice have their real size, and it turns with
 // the table. A board that cannot show it gives the notice.
 let boardClient = null;
 function boardFor(record) {
   if (!record.board) return null;
-  try { if (runtimeOptionsService.get(selectDiceBoardEnabled) === false) return null; } catch {}
   const board = diceBoard();
   if (!board || !boardSeesPoint(board.view(), record.board, 24)) return null;
   boardClient ??= createDiceBoardClient({ obr: OBR, board });
