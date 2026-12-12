@@ -26,6 +26,15 @@ export function hasCapability(name) {
   return capabilities()[name] === true;
 }
 
+// TD-1 of the VTT (docs/STUDIO_TIRADADI.md, contract 1.35, capability serverDice): the host's dice, whose server draws
+// the values, delivers each roll to the windows that may see it and keeps the campaign's log ({ roll, onRoll,
+// history }). null outside the host or without the capability: the roller's browser draws, as on Owlbear.
+export function serverDice() {
+  if (!hasCapability("serverDice")) return null;
+  const dice = findHost()?.dice;
+  return dice && typeof dice.roll === "function" && typeof dice.onRoll === "function" ? dice : null;
+}
+
 // Lot F3-6 of the VTT (docs/PIANO_FASE_3.md): the host's list of where the items' pictures came from, so the data
 // Take Initiative keys by a picture's address (factions, cards, the memory by name) follow the picture to its address
 // in the VTT. { items: [{ from, to }], library: [{ id, to }] }: `from` is the address in Owlbear's backup (a remote

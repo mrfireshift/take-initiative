@@ -51,6 +51,10 @@ test("the VTT's host must speak the same major version of the contract", () => {
   assert.equal(hostContractError({ contractVersion: `${CONTRACT_MAJOR}.3`, sdk: {} }), null);
 });
 
+test("TD-1 of the VTT: outside a host with serverDice there are no host's dice (the browser draws)", () => {
+  assert.equal(platform.serverDice(), null);
+});
+
 test("F3-6: outside a host there are no sources of the pictures", async () => {
   assert.equal(await platform.imageSources(), null);
 });

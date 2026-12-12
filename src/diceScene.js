@@ -202,6 +202,9 @@ function simulate(dice, throws) {
 }
 
 // The tray drawn in `canvas`. roll(record, { style }) throws the record's dice and resolves with the values shown.
+// `values` (TD-1 of the VTT): a promise of the record with the real values, when `record` holds only the shapes and
+// the throws (diceRollPlaceholder): the throw is simulated meanwhile, and the dice turn to the values once they
+// arrive. If it fails, the tray empties and roll fails with its reason.
 export async function createDiceTray({ canvas, base = import.meta.env?.BASE_URL || "/", reducedMotion = null } = {}) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.outputColorSpace = SRGBColorSpace;
@@ -283,7 +286,7 @@ export async function createDiceTray({ canvas, base = import.meta.env?.BASE_URL 
   }
 
   // onImpact({ weight, surface, volume, pan }) is called as each audible impact plays (diceSound.js plays it).
-  async function roll(record, { style = DEFAULT_DICE_STYLE, onImpact = null, onPrepare = null } = {}) {
+  async function roll(record, { style = DEFAULT_DICE_STYLE, onImpact = null, onPrepare = null, values = null } = {}) {
     const revision = ++rollRevision;
     cancelAnimationFrame(frameRequest);
     stopPlayback?.();
@@ -297,11 +300,23 @@ export async function createDiceTray({ canvas, base = import.meta.env?.BASE_URL 
       tray,
     ]);
     if (revision !== rollRevision) return null;
-    diceGroup.clear();
-    for (const object of objects) diceGroup.add(object.body);
 
     const { frames, impacts } = simulate(dice, throws);
     const last = frames.at(-1);
+    if (values) {
+      let final;
+      try { final = await values; } catch (error) {
+        // The previous roll's dice go too: this one did not happen.
+        if (revision === rollRevision) { diceGroup.clear(); render(); }
+        throw error;
+      }
+      if (revision !== rollRevision) return null;
+      const real = physicalDiceOf(final).map((die) => ({ ...physicalDieAsset(die), style }));
+      if (real.length !== dice.length || real.some((die, index) => die.key !== dice[index].key)) throw new Error("Valori diversi dai dadi lanciati.");
+      real.forEach((die, index) => { dice[index] = die; });
+    }
+    diceGroup.clear();
+    for (const object of objects) diceGroup.add(object.body);
     // Each die shows the value drawn: the symmetry that takes it where the physics left the top number.
     const shown = dice.map((die, index) => {
       const entry = assets.dice[die.key];

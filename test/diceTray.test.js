@@ -92,14 +92,18 @@ test("i tiri condivisi portano stile e personaggio, e chi entra dopo legge l'ult
 });
 
 test("il vassoio condivide solo i tiri non nascosti; l'host vive solo nel profilo Online", () => {
+  // TD-1 of the VTT: the sharing moved, unchanged, into the dice service (its behaviour in test/diceService.test.js).
+  const service = readFileSync(new URL("../src/diceServiceCore.js", import.meta.url), "utf8");
+  assert.match(service, /async function shareRoll\(record\) \{\n    if \(record\.hidden\) return;/);
+  assert.match(service, /sdk\.broadcast\.sendMessage\(DICE_ROLL_CHANNEL, record, \{ destination: "REMOTE" \}\)/);
+  assert.match(service, /sdk\.player\.setMetadata\(\{ \[DICE_LAST_ROLL_KEY\]: record \}\)/);
   const tray = readFileSync(new URL("../src/dice-tray.js", import.meta.url), "utf8");
-  assert.match(tray, /async function shareRoll\(record\) \{\n  if \(record\.hidden\) return;/);
-  assert.match(tray, /OBR\.broadcast\.sendMessage\(DICE_ROLL_CHANNEL, record, \{ destination: "REMOTE" \}\)/);
-  assert.match(tray, /OBR\.player\.setMetadata\(\{ \[DICE_LAST_ROLL_KEY\]: record \}\)/);
+  assert.match(tray, /const pending = diceService\.roll\(\{/);
   const host = readFileSync(new URL("../src/diceRollHost.js", import.meta.url), "utf8");
   assert.match(host, /service\.subscribe\(selectOnlineRoomProfile, \(online\) => \(online === true \? start\(\) : stop\(\)\)\)/);
   assert.match(host, /if \(!record \|\| record\.hidden\) return;/);
   assert.match(host, /record\.connectionId === ownConnectionId\) return;/);
+  assert.match(host, /diceService\.onRoll\(receiveRoll\)/);
   const background = readFileSync(new URL("../src/background.js", import.meta.url), "utf8");
   assert.match(background, /mountDiceRollHost\(\);/);
   const config = readFileSync(new URL("../vite.config.js", import.meta.url), "utf8");
@@ -149,7 +153,7 @@ test("il risultato sta sul vassoio, la × lo svuota, Tira è il pulsante princip
   assert.match(page, /<div id="stage">[\s\S]*<div id="score" class="score" hidden>[\s\S]*<button id="clearTray"/);
   assert.match(page, /#roll \{[^}]*background: var\(--obrt-btn-primary-bg, rgb\(var\(--obrt-accent-rgb\)\)\);/);
   const tray = readFileSync(new URL("../src/dice-tray.js", import.meta.url), "utf8");
-  assert.match(tray, /if \(shown\) showScore\(result\);/, "a tray emptied during the roll shows no result");
+  assert.match(tray, /if \(shown\) showScore\(record\);/, "a tray emptied during the roll shows no result");
   const scene = readFileSync(new URL("../src/diceScene.js", import.meta.url), "utf8");
   assert.match(scene, /return revision === rollRevision \? shown : null;/);
   assert.match(scene, /return \{ roll, clear, resize, render, dispose \};/);

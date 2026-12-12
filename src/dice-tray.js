@@ -1,24 +1,23 @@
 // The Online dice tray (docs/PIANO_DADI_ONLINE.md, lot D-3): a popover opened by the 🎲 of the tracker, Online room
-// profile only. The roller's browser draws the values (diceCore.js), the 3D tray shows them (diceScene.js). The
-// GM's hidden roll stays on this screen. Every other roll goes to the other screens (lot D-4, diceRollHost.js) and
-// stays as this player's latest roll in their player metadata.
+// profile only. The dice service draws the values (diceServiceCore.js: the roller's browser on Owlbear, the host's
+// server in the VTT with serverDice, TD-1 of the VTT's docs/STUDIO_TIRADADI.md), the 3D tray shows them
+// (diceScene.js), simulating the throw while the values are on their way. The GM's hidden roll stays on this screen
+// (on Owlbear) or with the GM (in the VTT). Every other roll goes to the other screens (lot D-4, diceRollHost.js).
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import {
-  createDiceRollRecord,
   diceRollDetail,
   diceRollHistoryWith,
   diceThrowParameters,
-  normalizeDiceRollRecord,
+  formatDiceFormula,
   parseDiceFormula,
   physicalDiceOf,
-  rollDiceFormula,
   withAdvantage,
 } from "./diceCore.js";
+import { diceRollPlaceholder } from "./diceServiceCore.js";
+import { diceService } from "./diceService.js";
 import { DICE_STYLE_KEYS, normalizeDiceStyle } from "./diceStyles.js";
 import {
-  DICE_LAST_ROLL_KEY,
-  DICE_ROLL_CHANNEL,
   DICE_TRAY_STATE_CHANNEL,
   assignedCharacterName,
   diceCountsOf,
@@ -218,15 +217,6 @@ async function characterName() {
   try { return assignedCharacterName(await OBR.scene.items.getItems(), player.id); } catch { return ""; }
 }
 
-// The others see the roll while this tray plays it; a screen that opens later finds it in the player metadata.
-async function shareRoll(record) {
-  if (record.hidden) return;
-  await Promise.all([
-    OBR.broadcast.sendMessage(DICE_ROLL_CHANNEL, record, { destination: "REMOTE" }),
-    OBR.player.setMetadata({ [DICE_LAST_ROLL_KEY]: record }),
-  ]).catch((error) => console.warn("[dice-tray] tiro non condiviso:", error?.message || error));
-}
-
 // Lot D-5: the impact sounds, unless this browser turned them off.
 function soundsOn() {
   return soundToggle.getAttribute("aria-pressed") === "true";
@@ -257,32 +247,35 @@ async function roll() {
   }
   rolling = true;
   rollButton.disabled = true;
-  const result = rollDiceFormula(parsed);
   const style = currentStyle;
-  const record = createDiceRollRecord({
-    id: globalThis.crypto.randomUUID(),
-    result,
-    throws: diceThrowParameters(physicalDiceOf(result).length),
+  // The throw is the roller's, the values the service's: the scene simulates the throw while they arrive.
+  const placeholder = diceRollPlaceholder(parsed, []);
+  placeholder.throws = diceThrowParameters(physicalDiceOf(placeholder).length);
+  const pending = diceService.roll({
+    parsed,
+    throws: placeholder.throws,
     player,
     character: await characterName(),
     style,
     hidden: isGm && hiddenToggle.getAttribute("aria-pressed") === "true",
   });
-  void shareRoll(record);
+  // Awaited below, through the scene and after it: never an unhandled rejection meanwhile.
+  pending.catch(() => {});
   // Each throw starts from empty dice, as in Owlbear Rodeo Dice; the GM's «Nascosto» stays (a mode, not a die).
   formula.value = "";
   renderCounts();
   for (const toggle of [advantage, disadvantage]) toggle.setAttribute("aria-pressed", "false");
   showScore(null);
   clearTray.hidden = false;
-  setDetail(`Tiro: ${result.formula}`);
+  setDetail(`Tiro: ${formatDiceFormula(parsed)}`);
   showHistory(false);
   showStyleMenu(false);
   try {
-    const shown = await tray.roll(record, { style, ...soundHooks() });
+    const shown = await tray.roll(placeholder, { style, values: pending, ...soundHooks() });
+    const record = await pending;
     rememberDiceRoll(record);
     // An emptied tray keeps its result off.
-    if (shown) showScore(result);
+    if (shown) showScore(record);
   } catch (error) {
     showScore(null);
     setDetail(`Tiro non riuscito: ${error?.message || error}`, "error");
@@ -346,9 +339,8 @@ OBR.onReady(async () => {
   isGm = role === "GM";
   hiddenToggle.hidden = !isGm;
   player = { id: String(OBR.player.id || ""), connectionId: String(connectionId || ""), name: String(name || "") };
-  OBR.broadcast.onMessage(DICE_ROLL_CHANNEL, (event) => {
-    const record = normalizeDiceRollRecord(event?.data);
-    if (record && !historyPanel.hidden) renderHistory(record);
+  diceService.onRoll((record) => {
+    if (!historyPanel.hidden) renderHistory(record);
   });
   // The 3D code and the assets load with the tray only (three.js, cannon-es and the Dice's models).
   const [{ createDiceTray }, { createDiceSound }] = await Promise.all([import("./diceScene.js"), import("./diceSound.js")]);

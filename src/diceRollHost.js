@@ -1,14 +1,15 @@
 // The others' rolls (docs/PIANO_DADI_ONLINE.md, lot D-4), in the background page of every screen, Online room profile
-// only. A roll reaches the other screens through the broadcast; this host keeps it in the session's history (the
+// only. A roll reaches the other screens through the dice service (diceServiceCore.js: the broadcast on Owlbear, the
+// host's server in the VTT with serverDice, which sends a screen its own rolls too); this host keeps it in the session's history (the
 // tray's ☰) and replays it in a small 3D window that closes by itself, one after the other. A screen that opens later
 // fills the history from the latest roll each player keeps in their player metadata. The GM's hidden roll is never
 // sent, and a screen does not replay its own rolls (the tray already showed them).
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { normalizeDiceRollRecord } from "./diceCore.js";
+import { diceService } from "./diceService.js";
 import {
   DICE_NOTICE_DONE_CHANNEL,
-  DICE_ROLL_CHANNEL,
   diceNoticeQueueWith,
   lastRollsFromParty,
   rememberDiceRoll,
@@ -90,7 +91,7 @@ function start() {
   if (active) return;
   active = true;
   stopListeners = [
-    OBR.broadcast.onMessage(DICE_ROLL_CHANNEL, (event) => receiveRoll(event?.data)),
+    diceService.onRoll(receiveRoll),
     OBR.broadcast.onMessage(DICE_NOTICE_DONE_CHANNEL, (event) => {
       if (event?.data?.id && event.data.id === showing) void closeNotice().then(showNext);
     }),

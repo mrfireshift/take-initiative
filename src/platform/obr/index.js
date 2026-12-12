@@ -16,6 +16,12 @@ export function hasCapability(name) {
   return CAPABILITIES[name] === true;
 }
 
+// TD-1 of the VTT (docs/STUDIO_TIRADADI.md): the dice of the host's server. Owlbear has none: the roller's browser draws
+// the values, as before (diceServiceCore.js).
+export function serverDice() {
+  return null;
+}
+
 // Lot F3-6 of the VTT: where the pictures of the items came from, for the data Take Initiative keys by a picture's
 // address. On Owlbear the addresses are the ones the data were written with: nothing to move.
 export async function imageSources() {
