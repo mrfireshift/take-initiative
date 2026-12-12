@@ -19,7 +19,9 @@ function setPath(target, path, value) {
   cursor[parts.at(-1)] = cloneOptionsValue(value);
 }
 
-export function resolveOptions({ local, room, scene, legacyLocal } = {}) {
+// `hostProfile` (TD-D14 (a) of the VTT): the play mode the host decides ("table" or "online"), in place of the room's
+// profile; null where Take Initiative's options decide it (Owlbear, an older host).
+export function resolveOptions({ local, room, scene, legacyLocal, hostProfile = null } = {}) {
   const normalizedLocal = normalizeLocalOptions(local, { legacy: legacyLocal });
   const normalizedRoom = normalizeRoomOptions(room);
   const normalizedScene = normalizeSceneOptions(scene);
@@ -32,6 +34,8 @@ export function resolveOptions({ local, room, scene, legacyLocal } = {}) {
     setPath(shared, path, entry.value);
     overriddenPaths.push(path);
   }
+  const profileFromHost = hostProfile === "table" || hostProfile === "online" ? hostProfile : null;
+  if (profileFromHost) shared.profile = profileFromHost;
 
   return {
     version: OPTIONS_SCHEMA_VERSION,
@@ -41,6 +45,7 @@ export function resolveOptions({ local, room, scene, legacyLocal } = {}) {
       roomVersion: normalizedRoom.version,
       sceneVersion: normalizedScene.version,
       overriddenPaths,
+      profileFromHost,
       room: cloneOptionsValue(normalizedRoom),
       scene: cloneOptionsValue(normalizedScene),
     },

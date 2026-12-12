@@ -55,6 +55,11 @@ test("TD-1 of the VTT: outside a host with serverDice there are no host's dice (
   assert.equal(platform.serverDice(), null);
 });
 
+test("TD-D14 of the VTT: outside a host the play mode is the options' (no campaign mode)", () => {
+  assert.equal(platform.campaignMode(), null);
+  assert.equal(typeof platform.onCampaignModeChange(() => {}), "function");
+});
+
 test("TD-4 of the VTT: outside a host with tableDice there is no table screen and no roll to the table", () => {
   assert.equal(platform.canRollToTable(), false);
   assert.equal(platform.tableScreen(), null);

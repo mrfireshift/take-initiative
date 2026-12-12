@@ -186,6 +186,11 @@ export function selectOnlineRoomProfile(options) {
   return resolved(options).shared.profile === "online";
 }
 
+// TD-D14 (a) of the VTT: the play mode the VTT's campaign decides ("table" | "online"), or null where the options do.
+export function selectRoomProfileFromHost(options) {
+  return resolved(options).source.profileFromHost ?? null;
+}
+
 // A player's own Segui, read only in the Online profile.
 export function selectPlayerFollowActiveTurn(options) {
   return resolved(options).local.tracker.playerFollowActiveTurn;

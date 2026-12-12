@@ -23,6 +23,7 @@ test("il pannello Opzioni spegne in Online le carte di posizione e dimensione de
   const html = readFileSync(new URL("../options-modal.html", import.meta.url), "utf8");
   const modal = readFileSync(new URL("../src/options-modal.js", import.meta.url), "utf8");
   assert.equal((html.match(/data-table-profile-only/g) || []).length, 2);
-  assert.match(modal, /const onlineProfile = draft\.room\.profile === "online";/);
+  // TD-D14 of the VTT: there the campaign's mode decides, else the room's profile.
+  assert.match(modal, /const onlineProfile = \(profileFromHost \?\? draft\.room\.profile\) === "online";/);
   assert.match(modal, /for \(const control of card\.querySelectorAll\("input, select"\)\) control\.disabled = onlineProfile;/);
 });

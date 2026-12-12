@@ -14,7 +14,7 @@ import {
   runtimeOptionsService,
   startRuntimeOptions,
 } from "./options/optionsRuntime.js";
-import { selectOptionsPanelModel } from "./options/optionsSelectors.js";
+import { selectOptionsPanelModel, selectRoomProfileFromHost } from "./options/optionsSelectors.js";
 import { setTrackerLayout } from "./trackerPopover.js";
 import { planPluginDerivedDataCleanup } from "./pluginDataCleanupCore.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
@@ -242,8 +242,17 @@ function render() {
     setControlValue(control, readPath(draft.room.look, control.dataset.roomLook));
   }
   renderLookPreview();
+  // TD-D14 (a) of the VTT: there the campaign's mode is the play mode; the select shows it, and the VTT's options change it.
+  const profileFromHost = runtimeOptionsService.get(selectRoomProfileFromHost);
+  const profileSelect = document.querySelector('[data-room="profile"]');
+  if (profileSelect) {
+    if (profileFromHost) profileSelect.value = profileFromHost;
+    profileSelect.disabled = Boolean(profileFromHost);
+  }
+  const profileHint = document.querySelector("[data-profile-from-host]");
+  if (profileHint) profileHint.hidden = !profileFromHost;
   // Online profile (lot O5): the tracker's shared place and size are the table screen's; each player chooses theirs.
-  const onlineProfile = draft.room.profile === "online";
+  const onlineProfile = (profileFromHost ?? draft.room.profile) === "online";
   for (const card of document.querySelectorAll("[data-table-profile-only]")) {
     card.classList.toggle("is-profile-inactive", onlineProfile);
     card.title = onlineProfile ? "In modalità Online ogni giocatore sceglie da sé, dal menu ⚙ del suo tracker." : "";
@@ -629,6 +638,8 @@ OBR.onReady(async () => {
       reactionDraft = value;
       render();
     }).catch((error) => console.warn("[options-panel] reaction prompts:", error?.message || error));
+    // TD-D14 (a): the VTT's campaign mode changed (the draft is the same).
+    runtimeOptionsService.subscribe(selectRoomProfileFromHost, () => render(), { emitCurrent: false });
     runtimeOptionsService.subscribe(selectOptionsPanelModel, (model) => {
       if (dirty || saving) return;
       draft = normalizeOptionsPanelDraft(model);

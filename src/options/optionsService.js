@@ -16,7 +16,12 @@ export function createOptionsService({
   localStore: providedLocalStore = null,
   roomStore: providedRoomStore = null,
   sceneStore: providedSceneStore = null,
+  // TD-D14 (a) of the VTT: { get() → "table" | "online" | null, subscribe(listener) → unsubscribe }.
+  hostProfile = null,
 } = {}) {
+  const hostProfileNow = () => {
+    try { return hostProfile?.get?.() ?? null; } catch { return null; }
+  };
   const localStore = providedLocalStore || createLocalOptionsStore();
   const roomStore = providedRoomStore || createRoomOptionsStore({ api: sdk?.room });
   const sceneStore = providedSceneStore || createSceneOptionsStore({ api: sdk?.scene });
@@ -25,6 +30,7 @@ export function createOptionsService({
     room: roomStore.getSnapshot(),
     scene: sceneStore.getSnapshot(),
     legacyLocal: sceneStore.getLegacyLocalOptions(),
+    hostProfile: hostProfileNow(),
   });
   let serializedSnapshot = serialized(snapshot);
   let started = false;
@@ -58,6 +64,7 @@ export function createOptionsService({
       room: roomStore.getSnapshot(),
       scene: sceneStore.getSnapshot(),
       legacyLocal: sceneStore.getLegacyLocalOptions(),
+      hostProfile: hostProfileNow(),
     });
     const nextSerialized = serialized(next);
     if (!force && nextSerialized === serializedSnapshot) return snapshot;
@@ -80,6 +87,14 @@ export function createOptionsService({
         });
       }),
     );
+    if (typeof hostProfile?.subscribe === "function") {
+      try {
+        const unsubscribe = hostProfile.subscribe(() => recompute("host-profile"));
+        if (typeof unsubscribe === "function") storeUnsubscribers.push(unsubscribe);
+      } catch (error) {
+        console.warn("[options] host profile:", error?.message || error);
+      }
+    }
     localStore.setLegacyFallback(sceneStore.getLegacyLocalOptions());
     startPromise = Promise.all([
       localStore.start(),
@@ -136,6 +151,7 @@ export function createOptionsService({
       room,
       scene,
       legacyLocal: sceneStore.getLegacyLocalOptions(),
+      hostProfile: hostProfileNow(),
     }));
   }
 

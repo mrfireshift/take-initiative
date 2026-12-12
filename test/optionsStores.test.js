@@ -381,3 +381,39 @@ test("OPTIONS-003: la diagnostica Room riporta solo dimensioni e chiavi del plug
   assert.equal(diagnostics.ownedEntries.some((entry) => entry.key.includes("other.extension")), false);
   assert.equal(JSON.stringify(diagnostics).includes("non esporre"), false);
 });
+
+test("TD-D14 del VTT: il modo della campagna dell'host è la modalità di gioco; senza host vale quella delle opzioni", async () => {
+  const { selectOnlineRoomProfile, selectRoomProfileFromHost } = await import("../src/options/optionsSelectors.js");
+  const roomApi = new MetadataApi({ [ROOM_OPTIONS_KEY]: { version: 1, profile: "table", updatedAt: 1 } });
+  let mode = "online";
+  const listeners = new Set();
+  const service = createOptionsService({
+    localStore: createLocalOptionsStore({ storage: new MemoryStorage() }),
+    roomStore: createRoomOptionsStore({ api: roomApi }),
+    sceneStore: createSceneOptionsStore({ api: new MetadataApi() }),
+    hostProfile: { get: () => mode, subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); } },
+  });
+  const heard = [];
+  service.subscribe(selectOnlineRoomProfile, (online) => heard.push(online));
+  await service.start();
+  assert.equal(service.get(selectOnlineRoomProfile), true);
+  assert.equal(service.get(selectRoomProfileFromHost), "online");
+  mode = "table";
+  for (const listener of listeners) listener();
+  assert.equal(service.get(selectOnlineRoomProfile), false);
+  assert.deepEqual(heard.slice(-2), [true, false]);
+  assert.equal(roomApi.setCalls.length, 0, "il modo dell'host non si scrive nelle opzioni");
+  service.stop();
+  assert.equal(listeners.size, 0);
+  // Owlbear, or an older host: the room's profile.
+  const plain = createOptionsService({
+    localStore: createLocalOptionsStore({ storage: new MemoryStorage() }),
+    roomStore: createRoomOptionsStore({ api: new MetadataApi({ [ROOM_OPTIONS_KEY]: { version: 1, profile: "online", updatedAt: 1 } }) }),
+    sceneStore: createSceneOptionsStore({ api: new MetadataApi() }),
+    hostProfile: { get: () => null, subscribe: () => () => {} },
+  });
+  await plain.start();
+  assert.equal(plain.get(selectOnlineRoomProfile), true);
+  assert.equal(plain.get(selectRoomProfileFromHost), null);
+  plain.stop();
+});

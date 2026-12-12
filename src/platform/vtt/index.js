@@ -35,6 +35,32 @@ export function serverDice() {
   return dice && typeof dice.roll === "function" && typeof dice.onRoll === "function" ? dice : null;
 }
 
+// TD-D14 (a) of the VTT (docs/STUDIO_TIRADADI.md, contract 1.37): how the GM plays the campaign in the VTT, "tavolo" or
+// "online", which is Take Initiative's play mode there (its room profile): one switch, the VTT's. null outside the host
+// or with a host of before 1.37: the room profile of Take Initiative's options, as on Owlbear.
+export function campaignMode() {
+  const host = findHost();
+  if (typeof host?.campaignMode !== "function") return null;
+  try {
+    const mode = host.campaignMode();
+    return mode === "tavolo" || mode === "online" ? mode : null;
+  } catch {
+    return null;
+  }
+}
+
+// listener(mode) after each change of the campaign's mode; returns the unsubscribe. Nothing to hear without the host.
+export function onCampaignModeChange(listener) {
+  const host = findHost();
+  if (typeof host?.onCampaignModeChange !== "function" || typeof listener !== "function") return () => {};
+  try {
+    const stop = host.onCampaignModeChange((mode) => { if (mode === "tavolo" || mode === "online") listener(mode); });
+    return typeof stop === "function" ? stop : () => {};
+  } catch {
+    return () => {};
+  }
+}
+
 // TD-4 of the VTT (contract 1.36, capability tableDice): whether the GM may send a roll to the table.
 export function canRollToTable() {
   return hasCapability("tableDice") && serverDice() !== null;

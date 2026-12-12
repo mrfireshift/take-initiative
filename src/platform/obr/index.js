@@ -22,6 +22,15 @@ export function serverDice() {
   return null;
 }
 
+// TD-D14 of the VTT: on Owlbear the play mode is the room profile of Take Initiative's options.
+export function campaignMode() {
+  return null;
+}
+
+export function onCampaignModeChange() {
+  return () => {};
+}
+
 // TD-4 of the VTT: Owlbear has no table screen and no roll sent to it (an account watching sees what a player sees).
 export function canRollToTable() {
   return false;
