@@ -2,7 +2,8 @@
 // profile only. The dice service draws the values (diceServiceCore.js: the roller's browser on Owlbear, the host's
 // server in the VTT with serverDice, TD-1 of the VTT's docs/STUDIO_TIRADADI.md), the 3D tray shows them
 // (diceScene.js), simulating the throw while the values are on their way. The GM's hidden roll stays on this screen
-// (on Owlbear) or with the GM (in the VTT). Every other roll goes to the other screens (lot D-4, diceRollHost.js).
+// (on Owlbear) or with the GM (in the VTT); a player's roll «Al GM» (TD-2, the VTT only) goes to the GM alone. Every
+// other roll goes to the other screens (lot D-4, diceRollHost.js).
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import {
@@ -21,7 +22,7 @@ import {
   DICE_TRAY_STATE_CHANNEL,
   assignedCharacterName,
   diceCountsOf,
-  diceRollAuthor,
+  diceRollHeading,
   formulaWithDie,
   readDiceSessionHistory,
   rememberDiceRoll,
@@ -195,7 +196,7 @@ function renderHistory(arrived = null) {
     const item = document.createElement("li");
     const who = document.createElement("span");
     who.className = "who";
-    who.textContent = `${diceRollAuthor(record)}${record.hidden ? " · nascosto" : ""}`;
+    who.textContent = diceRollHeading(record);
     const value = document.createElement("span");
     value.className = "total";
     value.textContent = String(record.total);
@@ -234,6 +235,12 @@ function renderSoundToggle(on) {
   soundToggle.title = on ? "Suoni dei dadi: attivi" : "Suoni dei dadi: spenti";
 }
 
+// The toggle under the tray: the GM's «Nascosto», a player's «Al GM» (TD-2 of the VTT).
+function visibilityChosen() {
+  if (hiddenToggle.hidden || hiddenToggle.getAttribute("aria-pressed") !== "true") return "public";
+  return isGm ? "hidden" : "gm";
+}
+
 async function roll() {
   if (rolling || !tray) return;
   sound?.unlock();
@@ -257,7 +264,7 @@ async function roll() {
     player,
     character: await characterName(),
     style,
-    hidden: isGm && hiddenToggle.getAttribute("aria-pressed") === "true",
+    visibility: visibilityChosen(),
   });
   // Awaited below, through the scene and after it: never an unhandled rejection meanwhile.
   pending.catch(() => {});
@@ -337,7 +344,12 @@ OBR.onReady(async () => {
     OBR.player.getConnectionId().catch(() => ""),
   ]);
   isGm = role === "GM";
-  hiddenToggle.hidden = !isGm;
+  // TD-2 of the VTT: the same toggle is the GM's «Nascosto» and, with the host's dice, a player's «Al GM».
+  if (!isGm) {
+    hiddenToggle.textContent = "Al GM";
+    hiddenToggle.title = "Lo vedete solo tu e il GM";
+  }
+  hiddenToggle.hidden = !isGm && !diceService.canRollToGm();
   player = { id: String(OBR.player.id || ""), connectionId: String(connectionId || ""), name: String(name || "") };
   diceService.onRoll((record) => {
     if (!historyPanel.hidden) renderHistory(record);

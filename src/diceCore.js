@@ -233,7 +233,8 @@ function cleanVector(value, keys, limit) {
 }
 
 // The record a roll travels as. `hidden` is the GM's own roll: it never leaves the GM's browser. `style` is the
-// roller's dice style: the others see the dice in it.
+// roller's dice style: the others see the dice in it. `toGm` (TD-2 of the VTT): a player's roll to the GM, which the
+// VTT's server delivers to the roller and the GM only; it never travels on Owlbear's broadcast.
 export function createDiceRollRecord({ id, result, throws, player = {}, character = "", style = "", at = Date.now(), hidden = false }) {
   return {
     id: String(id || ""),
@@ -302,6 +303,7 @@ export function normalizeDiceRollRecord(raw) {
     throws: throws.length === physical ? throws : [],
     at: Math.floor(finite(raw.at, 0, Number.MAX_SAFE_INTEGER)),
     ...(raw.hidden === true ? { hidden: true } : {}),
+    ...(raw.toGm === true && raw.hidden !== true ? { toGm: true } : {}),
   };
 }
 

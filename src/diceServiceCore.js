@@ -15,6 +15,10 @@ import {
 } from "./diceCore.js";
 import { DICE_LAST_ROLL_KEY, DICE_ROLL_CHANNEL } from "./diceTrayCore.js";
 
+// TD-2 of the VTT (TD-D4 (a)): who sees a roll. Public: everybody. Hidden: the GM's own roll, the GM alone. To the GM:
+// a player's roll, the roller and the GM; only with the host's dice (on Owlbear the broadcast cannot leave a player out).
+export const DICE_VISIBILITIES = Object.freeze(["public", "hidden", "gm"]);
+
 // The record of the tray from a roll of the host's server: the values, the roller and the time are the server's; the
 // throws, the style, the formula and the character travel in `data`, as the roller's page sent them.
 export function diceRecordFromServerRoll(roll) {
@@ -34,11 +38,13 @@ export function diceRecordFromServerRoll(roll) {
     throws: data.throws,
     at: roll.at,
     ...(roll.visibility === "hidden" ? { hidden: true } : {}),
+    ...(roll.visibility === "gm" ? { toGm: true } : {}),
   });
 }
 
 // The request of the host's dice (DiceRequest of the VTT's contract) for a formula already read.
-export function serverDiceRequest({ parsed, throws, player = {}, character = "", style = "", hidden = false }) {
+// `visibility` (TD-2): "public", "hidden" (the GM's) or "gm" (a player's to the GM).
+export function serverDiceRequest({ parsed, throws, player = {}, character = "", style = "", visibility = "public" }) {
   return {
     groups: parsed.groups.map((group) => ({
       sides: group.sides,
@@ -47,7 +53,7 @@ export function serverDiceRequest({ parsed, throws, player = {}, character = "",
       ...(group.keep ? { keep: { mode: group.keep.mode === "low" ? "low" : "high", count: group.keep.count } } : {}),
     })),
     modifier: parsed.modifier || 0,
-    visibility: hidden ? "hidden" : "public",
+    visibility: DICE_VISIBILITIES.includes(visibility) ? visibility : "public",
     data: {
       formula: formatDiceFormula(parsed),
       throws: Array.isArray(throws) ? throws : [],
@@ -85,18 +91,21 @@ export function createDiceService({ sdk, serverDice = () => null, warn = (...arg
   }
 
   // `parsed`: the formula read by parseDiceFormula (with withAdvantage); `throws`: diceThrowParameters for its
-  // physical dice. Resolves with the record of the roll; fails with the reason.
-  async function roll({ parsed, throws, player = {}, character = "", style = "", hidden = false, id = globalThis.crypto.randomUUID() }) {
+  // physical dice; `visibility`: one of DICE_VISIBILITIES. Resolves with the record of the roll; fails with the reason.
+  async function roll({ parsed, throws, player = {}, character = "", style = "", visibility = "public", id = globalThis.crypto.randomUUID() }) {
     if (!parsed?.ok) throw new Error(parsed?.error || "Formula non valida.");
+    if (!DICE_VISIBILITIES.includes(visibility)) throw new Error("Visibilità del tiro non valida.");
     const host = serverDice();
     if (host) {
-      const record = diceRecordFromServerRoll(await host.roll(serverDiceRequest({ parsed, throws, player, character, style, hidden })));
+      const record = diceRecordFromServerRoll(await host.roll(serverDiceRequest({ parsed, throws, player, character, style, visibility })));
       if (!record) throw new Error("Risposta del server non valida.");
-      // Until the history comes from the server (TD-3), a screen that opens later still reads the latest roll here.
-      if (!record.hidden) void Promise.resolve(sdk.player.setMetadata({ [DICE_LAST_ROLL_KEY]: record })).catch(() => {});
+      // Until the history comes from the server (TD-3), a screen that opens later still reads the latest public roll
+      // here: every player reads the metadata, so a hidden roll or one to the GM never goes there.
+      if (!record.hidden && !record.toGm) void Promise.resolve(sdk.player.setMetadata({ [DICE_LAST_ROLL_KEY]: record })).catch(() => {});
       return record;
     }
-    const record = createDiceRollRecord({ id, result: rollDiceFormula(parsed), throws, player, character, style, hidden });
+    if (visibility === "gm") throw new Error("Tiro al GM non disponibile qui.");
+    const record = createDiceRollRecord({ id, result: rollDiceFormula(parsed), throws, player, character, style, hidden: visibility === "hidden" });
     void shareRoll(record);
     return record;
   }
@@ -116,5 +125,8 @@ export function createDiceService({ sdk, serverDice = () => null, warn = (...arg
     });
   }
 
-  return { roll, onRoll };
+  // Whether a player may roll to the GM here (the host's dice only).
+  const canRollToGm = () => Boolean(serverDice());
+
+  return { roll, onRoll, canRollToGm };
 }

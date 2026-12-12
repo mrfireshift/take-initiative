@@ -3,7 +3,7 @@
 // show the values the roller drew, in the roller's style.
 import OBR from "@owlbear-rodeo/sdk";
 import { diceRollDetail, normalizeDiceRollRecord } from "./diceCore.js";
-import { DICE_NOTICE_DONE_CHANNEL, diceRollAuthor } from "./diceTrayCore.js";
+import { DICE_NOTICE_DONE_CHANNEL, diceRollHeading } from "./diceTrayCore.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
 import { selectDiceSoundsEnabled } from "./options/optionsSelectors.js";
 
@@ -22,7 +22,7 @@ function done() {
 }
 
 if (record) {
-  $("who").textContent = diceRollAuthor(record);
+  $("who").textContent = diceRollHeading(record);
   $("formula").textContent = record.formula;
   $("formula").title = diceRollDetail(record);
   $("total").textContent = "…";

@@ -46,7 +46,7 @@ test("TD-1 su Owlbear: il browser estrae, manda il tiro agli altri e lo lascia n
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(sdk.sent.map((entry) => [entry.channel, entry.data.id, entry.options.destination]), [[DICE_ROLL_CHANNEL, record.id, "REMOTE"]]);
   assert.equal(sdk.metadata[0][DICE_LAST_ROLL_KEY].id, record.id);
-  const hidden = await service.roll({ parsed, throws: throwsOf(parsed), player, hidden: true });
+  const hidden = await service.roll({ parsed, throws: throwsOf(parsed), player, visibility: "hidden" });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(hidden.hidden, true);
   assert.equal(sdk.sent.length, 1);
@@ -104,7 +104,7 @@ test("TD-1 nel VTT: la richiesta strutturata va al server, il record viene dai s
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(sdk.metadata[0][DICE_LAST_ROLL_KEY].id, "srv-1");
   // The GM's hidden roll asks for the hidden visibility and stays out of the metadata.
-  const hidden = await service.roll({ parsed, throws, player: { id: "gm", name: "GM" }, hidden: true });
+  const hidden = await service.roll({ parsed, throws, player: { id: "gm", name: "GM" }, visibility: "hidden" });
   assert.equal(server.requests[1].visibility, "hidden");
   assert.equal(hidden.hidden, true);
   await new Promise((resolve) => setImmediate(resolve));
@@ -149,4 +149,46 @@ test("TD-1: i dadi in attesa dei valori hanno le forme e i lanci giusti; un tiro
   assert.equal(record.formula, "2d6-1");
   assert.equal(record.total, 5);
   assert.equal(diceRecordFromServerRoll(null), null);
+});
+
+test("TD-2 nel VTT: il tiro «al GM» chiede la visibilità gm, torna come toGm e non va nei metadata", async () => {
+  const sdk = fakeSdk();
+  const server = fakeServer();
+  const service = createDiceService({ sdk, serverDice: () => server });
+  assert.equal(service.canRollToGm(), true);
+  const parsed = parsedOf("1d20+7");
+  const record = await service.roll({ parsed, throws: throwsOf(parsed), player, character: "Lyra", visibility: "gm" });
+  assert.equal(server.requests[0].visibility, "gm");
+  assert.equal(record.toGm, true);
+  assert.equal(record.hidden, undefined);
+  assert.equal(record.character, "Lyra");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(sdk.metadata.length, 0, "i metadata del giocatore li leggono tutti");
+  await assert.rejects(service.roll({ parsed, throws: throwsOf(parsed), player, visibility: "segreto" }), /Visibilità/);
+});
+
+test("TD-2 su Owlbear: niente tiro «al GM» (il broadcast non esclude nessuno)", async () => {
+  const sdk = fakeSdk();
+  const service = createDiceService({ sdk });
+  assert.equal(service.canRollToGm(), false);
+  const parsed = parsedOf("1d20");
+  await assert.rejects(service.roll({ parsed, throws: throwsOf(parsed), player, visibility: "gm" }), /al GM non disponibile/);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(sdk.sent.length, 0);
+});
+
+test("TD-2: l'etichetta del tiro nello storico e nel riquadro; chi entra dopo non legge i tiri al GM", async () => {
+  const { diceRollHeading, diceRollVisibilityLabel, lastRollsFromParty } = await import("../src/diceTrayCore.js");
+  const { normalizeDiceRollRecord } = await import("../src/diceCore.js");
+  const base = { id: "r1", playerName: "Mario", character: "Eroe", groups: [{ sides: 20, dice: [{ value: 5 }] }], at: 1 };
+  assert.equal(diceRollHeading(normalizeDiceRollRecord({ ...base, toGm: true })), "Mario · Eroe · al GM");
+  assert.equal(diceRollHeading(normalizeDiceRollRecord({ ...base, hidden: true })), "Mario · Eroe · nascosto");
+  assert.equal(diceRollHeading(normalizeDiceRollRecord(base)), "Mario · Eroe");
+  assert.equal(diceRollVisibilityLabel(normalizeDiceRollRecord({ ...base, hidden: true, toGm: true })), "nascosto");
+  assert.equal(normalizeDiceRollRecord({ ...base, hidden: true, toGm: true }).toGm, undefined);
+  const players = [{ metadata: { [DICE_LAST_ROLL_KEY]: { ...base, toGm: true } } }, { metadata: { [DICE_LAST_ROLL_KEY]: { ...base, id: "r2" } } }];
+  assert.deepEqual(lastRollsFromParty(players).map((record) => record.id), ["r2"]);
+  const fromServer = diceRecordFromServerRoll({ id: "s", uid: "p1", connection: "c1", at: 2, visibility: "gm", groups: [{ sides: 20, sign: 1, dice: [{ value: 9, kept: true }] }], modifier: 0, data: { character: "Lyra" } });
+  assert.equal(fromServer.toGm, true);
+  assert.equal(diceRollHeading(fromServer), "Lyra · al GM");
 });

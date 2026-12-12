@@ -55,7 +55,9 @@ test("il vassoio si apre solo dalla barra di Owlbear: la testata del tracker non
   assert.match(tracker, /roundPill\.style\.gridTemplateColumns = playerClassic \? "28px minmax\(0, 1fr\) 28px" : "";/);
   assert.match(tracker, /compactBottomControls\.replaceChildren\(layoutToggleButton, compactMoreButton\);/);
   const page = readFileSync(new URL("../src/dice-tray.js", import.meta.url), "utf8");
-  assert.match(page, /hiddenToggle\.hidden = !isGm;/, "the hidden roll is the GM's alone");
+  // TD-2 of the VTT: «Nascosto» is the GM's; a player's «Al GM» shows only with the host's dice.
+  assert.match(page, /hiddenToggle\.hidden = !isGm && !diceService\.canRollToGm\(\);/);
+  assert.match(page, /return isGm \? "hidden" : "gm";/);
   assert.match(page, /import\("\.\/diceScene\.js"\)/, "the 3D code loads with the tray only");
 });
 

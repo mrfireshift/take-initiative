@@ -80,11 +80,22 @@ export function diceRollAuthor(record) {
   return [record?.playerName, record?.character].filter(Boolean).join(" · ") || "Tiro";
 }
 
+// The tag of a roll not seen by everybody (TD-2 of the VTT): the GM's hidden one, a player's to the GM.
+export function diceRollVisibilityLabel(record) {
+  return record?.hidden ? "nascosto" : record?.toGm ? "al GM" : "";
+}
+
+// "Mario · Eroe · al GM" — the author with the tag, in the history and in the others' replay window.
+export function diceRollHeading(record) {
+  const label = diceRollVisibilityLabel(record);
+  return label ? `${diceRollAuthor(record)} · ${label}` : diceRollAuthor(record);
+}
+
 // The latest roll of each player in the room (their player metadata), checked, newest first.
 export function lastRollsFromParty(players) {
   return (Array.isArray(players) ? players : [])
     .map((player) => normalizeDiceRollRecord(player?.metadata?.[DICE_LAST_ROLL_KEY]))
-    .filter((record) => record && !record.hidden)
+    .filter((record) => record && !record.hidden && !record.toGm)
     .sort((left, right) => right.at - left.at);
 }
 
