@@ -22,8 +22,8 @@ export const BOARD_HAND_SPREAD = 0.11;
 export const BOARD_MAX_SECONDS = 9;
 // The gesture's speed is read on its last 100 ms.
 export const BOARD_GESTURE_MS = 100;
-// «Tira» throws from this many squares above the bottom of the view, towards its middle.
-export const BOARD_TRAY_THROW_SQUARES = 2.5;
+// «Tira» throws from this many squares (of the screen's dice, TD-15/16) above the bottom of the view, towards its middle.
+export const BOARD_TRAY_THROW_SQUARES = 1.5;
 export const BOARD_TRAY_THROW_SPEED = 4;
 // The dice stay at rest with the total beside them for a while, then fade away.
 export const BOARD_HOLD_MS = 4500;
@@ -34,8 +34,9 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const round = (value, digits = 4) => Math.round(value * 10 ** digits) / 10 ** digits;
 
 // TD-15 (after the first trial): the dice keep one size on the screen, whatever the map's zoom: a scene unit is this
-// many CSS pixels (a d20 about 65). The table's screen gives its own, for dice of their real size there.
-export const BOARD_UNIT_SCREEN_PX = 240;
+// many CSS pixels (a d20 about 130, TD-16: twice the first size). The table's screen gives its own, for dice of their
+// real size there.
+export const BOARD_UNIT_SCREEN_PX = 480;
 // A d20 of the table's screen is 20 mm across.
 export const BOARD_TABLE_D20_MM = 20;
 const D20_UNITS = 0.27;

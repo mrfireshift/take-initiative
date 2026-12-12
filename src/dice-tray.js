@@ -189,7 +189,7 @@ function showScore(result) {
   // The bar: small, under «Tira», until the next roll.
   $("barScore").hidden = !result;
   $("barTotal").textContent = result ? String(result.total) : "";
-  $("barScore").title = result ? diceRollDetail(result) : "";
+  $("barDetail").textContent = result ? diceRollDetail(result) : "";
 }
 
 function emptyTray() {
@@ -539,7 +539,7 @@ function resetFormula() {
 // ---- The dice bar (TD-12, TD-D16/D17 (a)) ----
 // A narrow column: the style, the dice, the hand (the formula), Vantaggio, Svantaggio, the visibility, «Tira», the
 // result, the history and the sounds. The style menu and the history open beside it: the window widens meanwhile.
-const BAR_PANEL_WIDTH = 270;
+const BAR_PANEL_WIDTH = 200;
 let layout = "tray";
 
 function enterBar() {

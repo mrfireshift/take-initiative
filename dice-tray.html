@@ -148,9 +148,13 @@
       body.bar #result { width: 100%; min-height: 0; padding: 4px 0 0; text-align: center; }
       body.bar #detail { font-size: var(--obrt-type-caption, 10px); }
       body.bar #detail:empty { display: none; }
+      /* TD-16: the result first in the bar, after «Tira»: the total big, its dice under it. */
       #barScore { display: none; }
-      body.bar #barScore:not([hidden]) { display: block; }
-      #barTotal { font-size: var(--obrt-type-display, 20px); font-weight: var(--obrt-weight-heavy, 800); font-variant-numeric: tabular-nums; line-height: 1.1; }
+      body.bar #barScore:not([hidden]) { display: grid; gap: 2px; justify-items: center; margin-top: 4px; padding: 8px 4px 7px; border: 1px solid rgba(255, 255, 255, .28); border-radius: 12px; background: rgba(255, 255, 255, .1); box-shadow: 0 6px 18px rgba(0, 0, 0, .28); }
+      #barTotal { font-size: calc(var(--obrt-type-display, 20px) * 1.8); font-weight: var(--obrt-weight-heavy, 800); font-variant-numeric: tabular-nums; line-height: 1; color: #fff; }
+      #barDetail { max-width: 100%; color: rgba(255, 255, 255, .72); font-size: var(--obrt-type-caption, 10px); line-height: 1.25; overflow-wrap: anywhere; }
+      #barDetail:empty { display: none; }
+      body.bar #styleList { grid-template-columns: minmax(0, 1fr); }
       body.bar #sidebarTools { display: flex; gap: 2px; justify-content: center; }
       #loading {
         position: absolute;
@@ -407,7 +411,7 @@
             </div>
           </div>
           <div id="result" aria-live="polite">
-            <div id="barScore" hidden><div id="barTotal"></div></div>
+            <div id="barScore" hidden><div id="barTotal"></div><div id="barDetail"></div></div>
             <div id="detail">Scegli i dadi e tira.</div>
           </div>
           <div id="controls">
