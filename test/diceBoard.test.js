@@ -115,3 +115,79 @@ test("TD-10: l'opzione locale «Mappa / Vassoio», sulla mappa senza scelta", ()
   assert.equal(selectDiceBoardEnabled(resolveOptions({ local: { tools: { diceBoard: false } } })), false);
   assert.equal(selectDiceBoardEnabled(resolveOptions({})), true);
 });
+
+// A fake host board and broadcast for the client.
+function fakeBoardWorld() {
+  const listeners = [];
+  const sent = [];
+  const board = { open: () => { board.opened += 1; board.isOpenNow = true; return true; }, close: () => { board.isOpenNow = false; }, isOpen: () => board.isOpenNow, view: () => view, pointOnBoard: () => null, onViewChange: () => () => {}, opened: 0, isOpenNow: false };
+  const obr = {
+    broadcast: {
+      sendMessage: async (channel, data) => { sent.push(data); },
+      onMessage: (channel, listener) => { listeners.push(listener); return () => {}; },
+    },
+  };
+  const answer = (data) => listeners.forEach((listener) => listener({ data }));
+  return { board, obr, sent, answer };
+}
+
+test("TD-11: il client apre il tabellone, tiene i messaggi finché è pronto, poi li manda", async () => {
+  const { createDiceBoardClient } = await import("../src/diceBoardClient.js");
+  const world = fakeBoardWorld();
+  const client = createDiceBoardClient({ obr: world.obr, board: world.board });
+  assert.equal(client.ready(), false);
+  client.post({ type: "replay", id: "a" });
+  assert.equal(world.board.opened, 1);
+  assert.deepEqual(world.sent.map((data) => data.type), ["hello"]);
+  world.answer({ type: "ready" });
+  assert.equal(client.ready(), true);
+  assert.deepEqual(world.sent.map((data) => data.type), ["hello", "replay"]);
+  client.post({ type: "replay", id: "b" });
+  assert.deepEqual(world.sent.at(-1), { type: "replay", id: "b" });
+  assert.equal(await client.whenReady(50), true);
+  // Closed by its page when idle: opened again, ready once it answers.
+  world.board.close();
+  assert.equal(client.ready(), false);
+  const again = client.whenReady(1000);
+  assert.equal(world.board.opened, 2);
+  world.answer({ type: "ready" });
+  assert.equal(await again, true);
+  client.stop();
+});
+
+test("TD-11: un tabellone che non sa disegnare non si usa più; i messaggi tenuti tornano al riquadro", async () => {
+  const { createDiceBoardClient } = await import("../src/diceBoardClient.js");
+  const world = fakeBoardWorld();
+  let brokenCalls = 0;
+  const client = createDiceBoardClient({ obr: world.obr, board: world.board, onBroken: () => { brokenCalls += 1; } });
+  const lost = [];
+  client.post({ type: "replay", id: "a" }, { lost: () => lost.push("a") });
+  world.answer({ type: "broken" });
+  assert.deepEqual(lost, ["a"]);
+  assert.equal(brokenCalls, 1);
+  assert.equal(client.usable(), false);
+  assert.equal(client.ready(), false);
+  assert.equal(world.board.isOpen(), false, "la finestra si chiude");
+  client.post({ type: "replay", id: "b" }, { lost: () => lost.push("b") });
+  assert.deepEqual(lost, ["a", "b"]);
+  assert.equal(client.ensure(), false);
+  assert.equal(world.board.opened, 1, "non si riapre");
+  client.stop();
+});
+
+test("TD-11: il tavolo riceve i tiri sul tabellone, il vassoio lancia sul tabellone solo se è pronto", async () => {
+  const { readFileSync } = await import("node:fs");
+  const host = readFileSync(new URL("../src/diceRollHost.js", import.meta.url), "utf8");
+  assert.doesNotMatch(host, /record\.board \|\| tableScreen\(\)/);
+  assert.match(host, /lost: \(\) => showNotice\(record\)/);
+  const tray = readFileSync(new URL("../src/dice-tray.js", import.meta.url), "utf8");
+  assert.match(tray, /onBoard\(\) && \(boardClient\.ready\(\) \|\| await boardClient\.whenReady\(2000\)\)/);
+  // The open tray keeps the board (it closes itself when idle).
+  assert.match(tray, /boardClient\.post\(\{ type: "keep" \}\)/);
+  assert.match(tray, /!boardClient\.ready\(\)/);
+  const page = readFileSync(new URL("../dice-tray.html", import.meta.url), "utf8");
+  assert.match(page, /#roll\.grabbable \{[^}]*touch-action: none/);
+  const board = readFileSync(new URL("../src/dice-board.js", import.meta.url), "utf8");
+  assert.match(board, /send\(\{ type: "broken" \}\)/);
+  assert.match(board, /table\.pxPerMm \* 9/);
+});

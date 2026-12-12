@@ -1,27 +1,49 @@
 // What the tray and the others' rolls use to talk to the dice board (TD-10 of the VTT): it opens the board's window
 // when it is closed, asks its page whether it is ready, and keeps the messages until it is. The board's page closes its
-// window when idle; the next message opens it again.
+// window when idle; the next message opens it again. TD-11: a board that cannot draw (no WebGL, says «broken») or that
+// does not answer is not used again in this page; the messages kept for it call their `lost` (the tray rolls in the
+// tray, the others' rolls show the notice).
 import { DICE_BOARD_CHANNEL, DICE_BOARD_URL } from "./diceTrayCore.js";
 
 // How often, and for how long, a page not ready yet is asked again.
 const HELLO_EVERY_MS = 250;
 const HELLO_FOR_MS = 15000;
 
-export function createDiceBoardClient({ obr, board }) {
+// `onBroken`: called once the board is known not to work here (the tray hides its choice).
+export function createDiceBoardClient({ obr, board, onBroken = null }) {
   let ready = false;
+  let broken = false;
   let waiting = [];
   let asking = null;
+  const loseWaiting = () => {
+    for (const entry of waiting.splice(0)) { try { entry.lost?.(); } catch {} }
+  };
   const send = (data) => void obr.broadcast.sendMessage(DICE_BOARD_CHANNEL, data, { destination: "LOCAL" }).catch(() => {});
   const stopListening = obr.broadcast.onMessage(DICE_BOARD_CHANNEL, (event) => {
-    if (event?.data?.type !== "ready" || !board.isOpen()) return;
+    const type = event?.data?.type;
+    if (type === "broken") {
+      broken = true;
+      ready = false;
+      clearInterval(asking);
+      asking = null;
+      loseWaiting();
+      for (const resolve of readyWaiters.splice(0)) resolve(false);
+      board.close();
+      try { onBroken?.(); } catch {}
+      return;
+    }
+    if (type !== "ready" || !board.isOpen() || broken) return;
     ready = true;
     clearInterval(asking);
     asking = null;
-    for (const data of waiting.splice(0)) send(data);
+    for (const entry of waiting.splice(0)) send(entry.data);
+    for (const resolve of readyWaiters.splice(0)) resolve(true);
   });
+  const readyWaiters = [];
 
   // The board open and asked; true when it is ready now.
   function ensure() {
+    if (broken) return false;
     if (!board.isOpen()) {
       ready = false;
       board.open(DICE_BOARD_URL);
@@ -34,7 +56,11 @@ export function createDiceBoardClient({ obr, board }) {
         if (ready || Date.now() - started > HELLO_FOR_MS) {
           clearInterval(asking);
           asking = null;
-          if (!ready) waiting = [];
+          if (!ready) {
+            broken = true;
+            loseWaiting();
+            try { onBroken?.(); } catch {}
+          }
           return;
         }
         send({ type: "hello" });
@@ -43,14 +69,34 @@ export function createDiceBoardClient({ obr, board }) {
     return false;
   }
 
-  function post(data) {
+  // True once the board answers, false after `ms` or if it cannot draw; it opens the board if it is closed.
+  function whenReady(ms) {
+    if (ensure() && board.isOpen()) return Promise.resolve(true);
+    if (broken) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      readyWaiters.push(resolve);
+      setTimeout(() => {
+        const at = readyWaiters.indexOf(resolve);
+        if (at >= 0) readyWaiters.splice(at, 1);
+        resolve(ready && !broken && board.isOpen());
+      }, ms);
+    });
+  }
+
+  // `lost`: called if the board never shows it (it cannot draw, or does not answer).
+  function post(data, { lost = null } = {}) {
+    if (broken) { lost?.(); return; }
     if (ensure()) send(data);
-    else waiting.push(data);
+    else waiting.push({ data, lost });
   }
 
   return {
     ensure,
+    whenReady,
     post,
+    // Whether the board answers now (the tray throws on it only then; else in the tray).
+    ready: () => ready && !broken && board.isOpen(),
+    usable: () => !broken,
     view: () => board.view(),
     pointOnBoard: (page, point) => board.pointOnBoard(page, point),
     stop() {

@@ -4,7 +4,7 @@
 // throw, the values once the server sends them, and the others' rolls at the place they were thrown. Resting, the dice
 // keep the total beside them for a while, then fade away. Idle for a while, the page closes its window.
 import OBR from "@owlbear-rodeo/sdk";
-import { diceBoard } from "#platform";
+import { diceBoard, tableScreen } from "#platform";
 import { diceRollDetail, normalizeDiceRollRecord } from "./diceCore.js";
 import { BOARD_HOLD_MS, boardToMap, mapToBoard, normalizeBoardPlace } from "./diceBoardCore.js";
 import { DICE_BOARD_CHANNEL, diceRollHeading } from "./diceTrayCore.js";
@@ -24,6 +24,11 @@ const labels = new Map();
 const pendingValues = new Map();
 let idleTimer = null;
 
+// TD-11: on the table's screen the label is read from a metre and a half away: its total about 9 mm high, measured on
+// that screen (the table's page turns with the table, the label with it).
+const table = tableScreen();
+if (table) document.body.style.setProperty("--label-zoom", String(Math.min(5, Math.max(1, (table.pxPerMm * 9) / 14))));
+
 const send = (data) => void OBR.broadcast.sendMessage(DICE_BOARD_CHANNEL, data, { destination: "LOCAL" }).catch(() => {});
 
 function placeLabels() {
@@ -32,8 +37,8 @@ function placeLabels() {
     const at = label.point ?? scene.restingPoint(id);
     if (!at) continue;
     label.point = at;
-    // Above the dice: they spread about half a square around their middle, at any zoom.
-    const screen = mapToBoard(view, { x: at.x, y: at.y - view.dpi * 0.6 });
+    // Above the highest die (half a die is about 0,4 of a square), at any zoom.
+    const screen = mapToBoard(view, { x: at.x, y: at.y - view.dpi * 0.45 });
     label.node.style.left = `${screen.x}px`;
     label.node.style.top = `${screen.y}px`;
   }
@@ -97,11 +102,15 @@ async function play(id, record, place, style, values = null) {
 }
 
 function handle(data) {
-  if (!data || typeof data !== "object" || typeof data.id !== "string" && data.type !== "hello") return;
+  if (!data || typeof data !== "object" || typeof data.id !== "string" && data.type !== "hello" && data.type !== "keep") return;
   const at = (point) => (view && point && Number.isFinite(point.x) && Number.isFinite(point.y) ? boardToMap(view, point) : null);
   switch (data.type) {
     case "hello":
       send({ type: "ready" });
+      return;
+    case "keep":
+      // The tray is open: no idle closing meanwhile.
+      idleCheck();
       return;
     case "hold": {
       const point = at(data.point);
@@ -180,11 +189,17 @@ OBR.onReady(async () => {
     });
     scene = created;
     // Test hook: what the board shows.
-    window.__diceBoard = { count: () => created.count(), labels: () => [...labels.values()].map((label) => ({ text: label.node.textContent, left: label.node.style.left, top: label.node.style.top })) };
+    window.__diceBoard = {
+      count: () => created.count(),
+      frames: () => created.frameStats(),
+      labels: () => [...labels.values()].map((label) => ({ text: label.node.textContent, left: label.node.style.left, top: label.node.style.top, size: Math.round(label.node.getBoundingClientRect().height) })),
+    };
     for (const data of waiting.splice(0)) handle(data);
     send({ type: "ready" });
     idleCheck();
   } catch (error) {
+    // TD-11: no WebGL here (or the page failed): the tray and the notice take the dice back.
     console.warn("[dice-board] avvio:", error?.message || error);
+    send({ type: "broken" });
   }
 });

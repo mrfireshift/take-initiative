@@ -366,18 +366,19 @@ function chosenFormula() {
 // this page's while it is held (setPointerCapture): its points go to the board through the host (pointOnBoard). On
 // Owlbear, and with «Vassoio» in the style menu, the dice roll in the tray as always.
 const hostBoard = diceBoard();
-const boardClient = hostBoard ? createDiceBoardClient({ obr: OBR, board: hostBoard }) : null;
+const boardClient = hostBoard ? createDiceBoardClient({ obr: OBR, board: hostBoard, onBroken: () => renderPlaceChoice() }) : null;
 let boardChosen = true;
-const onBoard = () => Boolean(boardClient) && boardChosen;
+const onBoard = () => Boolean(boardClient) && boardChosen && boardClient.usable();
 let grab = null;
 let clickTaken = false;
 
 function renderPlaceChoice() {
-  $("placeChoice").hidden = !boardClient;
+  $("placeChoice").hidden = !boardClient?.usable();
   for (const button of document.querySelectorAll("[data-place]")) {
     button.setAttribute("aria-checked", String((button.dataset.place === "board") === boardChosen));
   }
   stage.classList.toggle("grabbable", onBoard());
+  rollButton.classList.toggle("grabbable", onBoard());
 }
 
 function choosePlace(onTheBoard) {
@@ -401,7 +402,9 @@ function takeSample(event) {
 }
 
 function startGrab(event, fromRoll) {
-  if (!onBoard() || event.button !== 0 || rolling || !tray || grab) return;
+  // TD-11: a board not ready leaves the dice in the tray (a press on «Tira» rolls there); it is opened for the next.
+  if (onBoard() && !boardClient.ready()) boardClient.ensure();
+  if (!onBoard() || !boardClient.ready() || event.button !== 0 || rolling || !tray || grab) return;
   // The tray's own dice only: a press in its menus is a press in its menus.
   if (!fromRoll && event.target !== $("tray")) return;
   const parsed = chosenFormula();
@@ -499,7 +502,8 @@ async function roll() {
   if (rolling || !tray) return;
   sound?.unlock();
   const parsed = chosenFormula();
-  if (parsed.ok && onBoard()) {
+  // TD-11: a board closed meanwhile is opened again; one that does not answer soon leaves the dice in the tray.
+  if (parsed.ok && onBoard() && (boardClient.ready() || await boardClient.whenReady(2000))) {
     void throwOnBoard(parsed, boardThrowFromTray(boardClient.view()));
     return;
   }
@@ -609,8 +613,10 @@ OBR.onReady(async () => {
   try { renderSoundToggle(runtimeOptionsService.get(selectDiceSoundsEnabled) !== false); } catch {}
   try { boardChosen = runtimeOptionsService.get(selectDiceBoardEnabled) !== false; } catch {}
   renderPlaceChoice();
-  // The board's page loads with the tray, ready for the first throw.
+  // The board's page loads with the tray, ready for the first throw, and stays while the tray is open (it closes
+  // itself when idle: TD-11, the phone's tray takes longer than that to load).
   if (onBoard()) boardClient.ensure();
+  setInterval(() => { if (onBoard() && !document.hidden) boardClient.post({ type: "keep" }); }, 4000);
   const [role, name, connectionId] = await Promise.all([
     OBR.player.getRole().catch(() => "PLAYER"),
     OBR.player.getName().catch(() => ""),

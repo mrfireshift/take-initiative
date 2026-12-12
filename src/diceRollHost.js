@@ -72,16 +72,22 @@ async function showNext() {
 }
 
 // TD-10 of the VTT: a roll thrown on the map rolls on this window's board at the same place, when the place is in its
-// view and this browser keeps the dice on the map; else the notice as before. The table's window keeps the notice
-// (TD-11: the dice at the miniatures' scale, turned with the table).
+// view and this browser keeps the dice on the map; else the notice as before. TD-11: the table's window too (it gets
+// the public rolls only): its map is at the miniatures' scale, so the dice have their real size, and it turns with
+// the table. A board that cannot show it gives the notice.
 let boardClient = null;
 function boardFor(record) {
-  if (!record.board || tableScreen()) return null;
+  if (!record.board) return null;
   try { if (runtimeOptionsService.get(selectDiceBoardEnabled) === false) return null; } catch {}
   const board = diceBoard();
   if (!board || !boardSeesPoint(board.view(), record.board, 24)) return null;
   boardClient ??= createDiceBoardClient({ obr: OBR, board });
-  return boardClient;
+  return boardClient.usable() ? boardClient : null;
+}
+
+function showNotice(record) {
+  queue = diceNoticeQueueWith(queue, record);
+  void showNext();
 }
 
 function receiveRoll(raw) {
@@ -91,11 +97,10 @@ function receiveRoll(raw) {
   if (ownConnectionId && record.connectionId === ownConnectionId) return;
   const board = boardFor(record);
   if (board) {
-    board.post({ type: "replay", id: record.id, record });
+    board.post({ type: "replay", id: record.id, record }, { lost: () => showNotice(record) });
     return;
   }
-  queue = diceNoticeQueueWith(queue, record);
-  void showNext();
+  showNotice(record);
 }
 
 // A screen that opens late: the latest roll of everyone in the room, its own included, in the history only.

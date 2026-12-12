@@ -34,7 +34,9 @@
         border-radius: 11px;
         background: rgba(var(--obrt-ground-rgb, 10, 14, 24), .82);
         box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
-        transform: translate(-50%, calc(-100% - 6px));
+        /* Its bottom middle 6 px above the anchor; on the table larger, from there (TD-11). */
+        transform-origin: 50% 100%;
+        transform: translate(-50%, calc(-100% - 6px)) scale(var(--label-zoom, 1));
         opacity: 0;
         transition: opacity var(--obrt-motion-base, 200ms) ease;
         white-space: nowrap;

@@ -445,7 +445,10 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
-  renderer.setPixelRatio(Math.min(2, globalThis.devicePixelRatio || 1));
+  // TD-11: on a phone (a finger for a pointer) the canvas over the whole screen is drawn lighter: one pixel per CSS
+  // pixel and smaller shadows.
+  const light_ = globalThis.matchMedia?.("(pointer: coarse)")?.matches === true;
+  renderer.setPixelRatio(light_ ? 1 : Math.min(2, globalThis.devicePixelRatio || 1));
 
   const scene = new Scene();
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 80);
@@ -453,7 +456,7 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
   camera.rotation.set(-Math.PI / 2, 0, 0);
   const light = new DirectionalLight(0xffffff, 1.2);
   light.castShadow = true;
-  light.shadow.mapSize.set(1024, 1024);
+  light.shadow.mapSize.set(light_ ? 512 : 1024, light_ ? 512 : 1024);
   light.shadow.radius = 4;
   scene.add(light);
   scene.add(light.target);
@@ -463,6 +466,9 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
     texture.dispose();
   });
   const prefersReducedMotion = () => (reducedMotion ?? globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) === true;
+  // TD-11: the time between the frames while the dice move, to measure the laptop with the GM's and the table's windows.
+  const frameTimes = [];
+  let lastFrame = 0;
 
   let view = { x: 0, y: 0, scale: 1, dpi: 150, width: 1, height: 1 };
   let unit = boardUnitPx(view.dpi);
@@ -527,6 +533,8 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
     frameRequest = 0;
     timer = 0;
     if (disposed) return;
+    if (lastFrame) { frameTimes.push(now - lastFrame); if (frameTimes.length > 2000) frameTimes.shift(); }
+    lastFrame = now;
     for (const roll of [...rolls.values()]) {
       if (roll.hand) {
         for (const [index, object] of roll.objects.entries()) {
@@ -544,6 +552,7 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
     }
     render();
     if (animating()) schedule();
+    else lastFrame = 0;
   }
   // A hidden page draws no animation frames: a timer keeps the clock going.
   function schedule() {
@@ -610,6 +619,9 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
     });
     for (const object of objects) roll.group.add(object.body);
     pose(frames[0]);
+    // TD-11: the dice's shaders compiled and their pictures sent to the GPU now, while the values are on their way,
+    // not on the first frame of the throw (a stall of about 0,3 s, the first throw of a window).
+    const warm = renderer.compileAsync(scene, camera).then(render).catch(() => {});
     if (values) {
       let final;
       try { final = await values; } catch (error) { removeRoll(id); render(); throw error; }
@@ -620,6 +632,8 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
     }
     const shown = showValues(objects, dice, last);
     roll.rest = last;
+    await warm;
+    if (rolls.get(id) !== roll) return null;
     if (prefersReducedMotion()) {
       pose(last);
       render();
@@ -664,16 +678,15 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
     return rolls.get(id) === roll ? shown : null;
   }
 
-  // Where the dice of a roll stopped, on the map (their middle); null for a roll that is not there.
+  // Where the dice of a roll stopped, on the map: the middle across, the highest die up the screen (the label goes
+  // above them all, TD-11); null for a roll that is not there.
   function restingPoint(id) {
     const roll = rolls.get(id);
     if (!roll?.rest?.length) return null;
     const scale = roll.group.scale.x;
-    const middle = roll.rest.reduce((sum, state) => ({ x: sum.x + state.position[0], z: sum.z + state.position[2] }), { x: 0, z: 0 });
-    return {
-      x: roll.point.x + (middle.x / roll.rest.length) * scale * unit,
-      y: roll.point.y + (middle.z / roll.rest.length) * scale * unit,
-    };
+    const across = roll.rest.reduce((sum, state) => sum + state.position[0], 0) / roll.rest.length;
+    const top = Math.min(...roll.rest.map((state) => state.position[2]));
+    return { x: roll.point.x + across * scale * unit, y: roll.point.y + top * scale * unit };
   }
 
   function fade(id) {
@@ -689,6 +702,18 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
   }
 
   const count = () => rolls.size;
+  // The frames drawn since the last call: how many, the mean and the worst time between two, in ms.
+  function frameStats() {
+    const times = frameTimes.splice(0);
+    if (!times.length) return { frames: 0, meanMs: 0, worstMs: 0 };
+    const sorted = [...times].sort((a, b) => a - b);
+    return {
+      frames: times.length,
+      meanMs: Math.round((times.reduce((sum, time) => sum + time, 0) / times.length) * 10) / 10,
+      p95Ms: Math.round(sorted[Math.floor(sorted.length * 0.95)] * 10) / 10,
+      worstMs: Math.round(sorted.at(-1) * 10) / 10,
+    };
+  }
 
   function dispose() {
     disposed = true;
@@ -701,5 +726,5 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
 
   await environment;
   render();
-  return { setView, resize, hold, move, drop, throw: throwDice, restingPoint, fade, count, render, dispose };
+  return { setView, resize, hold, move, drop, throw: throwDice, restingPoint, fade, count, frameStats, render, dispose };
 }
