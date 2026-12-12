@@ -350,6 +350,20 @@ export function offerDecorations(source, decorations) {
   }
 }
 
+// FV-8 of the VTT (contract 1.41): the tokens' senses ([{ id, darkvision?, blindsight?, tremorsense?, truesight?,
+// devilsSight?, blind? }], metres) for the host's dynamic vision, or null to take them back. true when the host took
+// them; false outside the host or with a host older than 1.41.
+export function offerSenses(source, senses) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.offerSenses !== "function") return false;
+  try {
+    host.offerSenses(source, senses ?? null);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // SB-4 (contract 1.13): the phases of the middle button on a token of the GM's map ({ id, phase: "press" | "release" |
 // "cancel", box }, box in the units of anchorPosition). false when the host is older: then offerItemInspect.
 export function offerItemPeek(offer) {

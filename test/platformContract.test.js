@@ -157,6 +157,27 @@ test("L5-3 of the VTT: the game events go to a host that takes them, and nowhere
   }
 });
 
+test("FV-8 of the VTT: the senses go to a host that takes them, and nowhere else", async () => {
+  const senses = [{ id: "nana", darkvision: 18 }];
+  assert.equal(platform.offerSenses("take-initiative", senses), false);
+  const previous = globalThis.window;
+  try {
+    const vtt = await import("../src/platform/vtt/index.js?fv-8");
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.40`, sdk: {}, capabilities: {} } };
+    assert.equal(vtt.offerSenses("take-initiative", senses), false);
+    const seen = [];
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.41`, sdk: {}, capabilities: { dynamicVision: true }, offerSenses: (source, list) => { seen.push([source, list]); } } };
+    assert.equal(vtt.offerSenses("take-initiative", senses), true);
+    assert.equal(vtt.offerSenses("take-initiative"), true);
+    assert.deepEqual(seen, [["take-initiative", senses], ["take-initiative", null]]);
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.41`, sdk: {}, capabilities: {}, offerSenses: () => { throw new Error("no"); } } };
+    assert.equal(vtt.offerSenses("take-initiative", senses), false);
+  } finally {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  }
+});
+
 test("L6-0 of the VTT: the decorations go to a host that takes them, and nowhere else", async () => {
   const bar = [{ id: "fg", attachedTo: "drago", type: "SHAPE", offset: { x: -50, y: 60 } }];
   assert.equal(platform.offerDecorations("hp", bar), false);

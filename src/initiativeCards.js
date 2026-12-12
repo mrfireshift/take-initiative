@@ -51,6 +51,7 @@ import { MONSTER_PROFILE_FIELD, isMonsterProfileCard, sanitizeMonsterProfile } f
 import { FEATS_FIELD, hasFeats, sanitizeFeats } from "./featCatalog.js";
 import { TRANSFORMATION_FORMS_FIELD, sanitizeTransformationForms } from "./transformationFormsCore.js";
 import { OTHER_BONUSES_FIELD, sanitizeOtherBonuses, withDerivedCharacterStats } from "./characterDerivedStatsCore.js";
+import { SENSES_CARD_FIELD, sanitizeSensesCorrection } from "./tokenSensesCorrectionCore.js";
 import {
   sanitizeCharacterBuild,
   sanitizeEnabledClassFeatureIds,
@@ -146,6 +147,8 @@ export function sanitizeInitiativeCard(value) {
   }
   // «Altri bonus» of the DC, the spell attack and the saves (characterDerivedStatsCore.js), only when given or present.
   if (Object.hasOwn(source, OTHER_BONUSES_FIELD)) normalized[OTHER_BONUSES_FIELD] = sanitizeOtherBonuses(source[OTHER_BONUSES_FIELD]);
+  // FV-8 of the VTT: the GM's correction of the senses, only when given or already there; null takes it away.
+  if (Object.hasOwn(source, SENSES_CARD_FIELD)) normalized[SENSES_CARD_FIELD] = sanitizeSensesCorrection(source[SENSES_CARD_FIELD]);
   for (const field of PASSIVE_SKILL_FIELDS) {
     if (Object.hasOwn(source, field)) normalized[field] = optionalInteger(source[field], 0, 99);
   }
@@ -232,6 +235,9 @@ function mergeProfile(base, value) {
   if (Object.hasOwn(value, TRANSFORMATION_FORMS_FIELD) || Object.hasOwn(base || {}, TRANSFORMATION_FORMS_FIELD)) {
     merged[TRANSFORMATION_FORMS_FIELD] = value[TRANSFORMATION_FORMS_FIELD] !== undefined
       ? cleanValue[TRANSFORMATION_FORMS_FIELD] : cleanBase[TRANSFORMATION_FORMS_FIELD];
+  }
+  if (Object.hasOwn(value, SENSES_CARD_FIELD) || Object.hasOwn(base || {}, SENSES_CARD_FIELD)) {
+    merged[SENSES_CARD_FIELD] = value[SENSES_CARD_FIELD] !== undefined ? cleanValue[SENSES_CARD_FIELD] : cleanBase[SENSES_CARD_FIELD];
   }
   if (Object.hasOwn(value, OTHER_BONUSES_FIELD) || Object.hasOwn(base || {}, OTHER_BONUSES_FIELD)) {
     merged[OTHER_BONUSES_FIELD] = value[OTHER_BONUSES_FIELD] !== undefined ? cleanValue[OTHER_BONUSES_FIELD] : cleanBase[OTHER_BONUSES_FIELD];
@@ -328,6 +334,7 @@ const INITIATIVE_CARD_KNOWN_FIELDS = new Set([
   FEATS_FIELD,
   TRANSFORMATION_FORMS_FIELD,
   OTHER_BONUSES_FIELD,
+  SENSES_CARD_FIELD,
   ...PASSIVE_SKILL_FIELDS,
   "characterBuild",
   "enabledClassFeatureIds",

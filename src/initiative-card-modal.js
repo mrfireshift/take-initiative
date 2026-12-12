@@ -33,6 +33,7 @@ import {
 } from "./speciesTraitCore.js";
 import { ABILITY_KEYS, ABILITY_MODIFIERS_FIELD, sanitizeAbilityModifiers, hasAbilityModifiers, weaponAttackBonusSuggestion } from "./abilityModifiersCore.js";
 import { OTHER_BONUSES_FIELD, derivedCharacterStats, sanitizeOtherBonuses } from "./characterDerivedStatsCore.js";
+import { SENSE_RANGES, SENSES_CARD_FIELD, sanitizeSensesCorrection } from "./tokenSensesCorrectionCore.js";
 import {
   MAX_QUICK_ACTIONS,
   MAX_QUICK_ACTION_ATTACKS,
@@ -88,7 +89,7 @@ import { createFiveToolsArchivePanel } from "./fiveToolsArchivePanel.js";
 import { monsterStatblockOf, monsterStatblockSectionsToClear, monsterStatblockTargets, sameMonsterStatblock } from "./monsterStatblockShareCore.js";
 import { setTokenDisplayName, statblockReplacesHitPoints, statblockTokenName } from "./tokenNameCore.js";
 import { setTokenPortrait, tokenPortraitUrl } from "./tokenPortraitCore.js";
-import { portraitAddress, sharedPortrait } from "#platform";
+import { hasCapability, portraitAddress, sharedPortrait } from "#platform";
 import { MONSTER_TOKEN_SIZES, monsterTokenSizeText, planMonsterTokenSize } from "./tokenSizeCore.js";
 import { fiveToolsTokenUrl } from "./fiveToolsArchiveCore.js";
 import { fiveToolsBase, loadFiveToolsSource } from "./fiveToolsSource.js";
@@ -5603,6 +5604,10 @@ function setEditing(active) {
   $("otherBonusDCInput").value = otherBonuses.spellSaveDC ?? "";
   $("otherBonusAttackInput").value = otherBonuses.spellAttackBonus ?? "";
   $("otherBonusSavesInput").value = otherBonuses.savingThrows ?? "";
+  // FV-8 of the VTT: the GM's correction of the senses, only where the host draws a dynamic vision.
+  const senses = sanitizeSensesCorrection(profile?.[SENSES_CARD_FIELD]) ?? {};
+  for (const name of SENSE_RANGES) $(`sense-${name}Input`).value = senses[name] ?? "";
+  for (const field of document.querySelectorAll(".senses-field")) field.hidden = !hasCapability("dynamicVision");
   syncDerivedStats();
   const defenses = sanitizeDamageDefenses(profile?.[DAMAGE_DEFENSES_FIELD]);
   for (const type of DAMAGE_TYPES) $(`defense-${type.id}`).value = damageDefenseFor(defenses, type.id) || "";
@@ -5645,6 +5650,10 @@ async function adjustExhaustion(delta) {
 }
 
 // «Altri bonus» as the form has them now.
+function collectSensesCorrection() {
+  return sanitizeSensesCorrection(Object.fromEntries(SENSE_RANGES.map((name) => [name, $(`sense-${name}Input`).value])));
+}
+
 function collectOtherBonuses() {
   return sanitizeOtherBonuses({
     spellSaveDC: $("otherBonusDCInput").value,
@@ -6174,6 +6183,9 @@ function collectCardFields() {
   const otherBonuses = collectOtherBonuses();
   const otherBonusesPatch = Object.keys(otherBonuses).length || Object.hasOwn(profile || {}, OTHER_BONUSES_FIELD)
     ? { [OTHER_BONUSES_FIELD]: otherBonuses } : {};
+  // FV-8 of the VTT: like «Altri bonus», written only when given or already there.
+  const sensesCorrection = collectSensesCorrection();
+  const sensesPatch = sensesCorrection || Object.hasOwn(profile || {}, SENSES_CARD_FIELD) ? { [SENSES_CARD_FIELD]: sensesCorrection } : {};
   // Come «Altri bonus»: Intuizione e Indagare passive si scrivono solo se date o già presenti.
   const passiveSkillsPatch = Object.fromEntries(PASSIVE_SKILL_FIELDS
     .filter((field) => $(`${field}Input`).value !== "" || Object.hasOwn(profile || {}, field))
@@ -6201,6 +6213,7 @@ function collectCardFields() {
     ...monsterPatch,
     ...followsCharacterPatch,
     ...otherBonusesPatch,
+    ...sensesPatch,
     ...passiveSkillsPatch,
   };
 }

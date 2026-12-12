@@ -148,6 +148,11 @@ export function offerDecorations() {
   return false;
 }
 
+// FV-8 of the VTT: Owlbear has no dynamic vision; nothing takes the senses (tokenSenses.js does not mount there).
+export function offerSenses() {
+  return false;
+}
+
 // L5-3 of the VTT: nobody on Owlbear listens to the fight's events.
 export function reportGameEvent() {
   return false;
