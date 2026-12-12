@@ -13,7 +13,9 @@ import {
   boardFrustum,
   boardHandPlaces,
   boardHandPull,
+  boardMayLift,
   boardPlace,
+  boardVisibilityAgain,
   boardSeesPoint,
   boardThrowFromGesture,
   boardThrowFromTray,
@@ -333,4 +335,37 @@ test("TD-17: «Al tavolo» del GM solo con la finestra del tavolo collegata (con
   const tray = readFileSync(new URL("../src/dice-tray.js", import.meta.url), "utf8");
   assert.match(tray, /tableOpen\(\) === false \? GM_VISIBILITIES\.filter\(\(item\) => item\.value !== "table"\)/);
   assert.match(tray, /onTableOpenChange\(\(open\) => \{ if \(gmCycles && !open && hiddenToggle\.dataset\.visibility === "table"\) renderGmVisibility\("public"\); \}\);/);
+});
+
+test("TD-20: chi può prendere i dadi dalla mappa, e chi vede il tiro di nuovo", () => {
+  const aria = { playerId: "aria" };
+  assert.equal(boardMayLift(aria, { id: "aria", gm: false }), true);
+  assert.equal(boardMayLift(aria, { id: "bruno", gm: false }), false);
+  assert.equal(boardMayLift(aria, { id: "", gm: false }), false);
+  assert.equal(boardMayLift({ playerId: "" }, { id: "", gm: false }), false);
+  assert.equal(boardMayLift(aria, { id: "gm", gm: true }), true, "il GM prende i dadi di tutti (TD-D21 (a))");
+  assert.equal(boardMayLift(undefined, { id: "aria", gm: true }), false);
+  assert.equal(boardVisibilityAgain({}, { gm: false }), "public");
+  assert.equal(boardVisibilityAgain({ toGm: true }, { gm: false }), "gm");
+  assert.equal(boardVisibilityAgain({ toGm: true }, { gm: true }), "hidden");
+  assert.equal(boardVisibilityAgain({ hidden: true }, { gm: true }), "hidden");
+  assert.equal(boardVisibilityAgain({ toTable: true }, { gm: true, tableOpen: true }), "table");
+  assert.equal(boardVisibilityAgain({ toTable: true }, { gm: true, tableOpen: false }), "public");
+});
+
+test("TD-19/TD-20: i tiri si urtano, i dadi fermi si prendono dalla mappa (contratto 1.40)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const scene = readFileSync(new URL("../src/diceScene.js", import.meta.url), "utf8");
+  // The dice at rest are in the new throw's world, the rolls still rolling are obstacles on their course.
+  assert.match(scene, /function simulate\(dice, throws, box = TRAY_BOX, maxSeconds = MAX_SECONDS, others = \[\]\)/);
+  assert.match(scene, /type: Body\.KINEMATIC/);
+  assert.match(scene, /simulate\(dice, throws, box, BOARD_MAX_SECONDS, others\)/);
+  // A die knocked over turns back to its value.
+  assert.match(scene, /faceSymmetry\(entry, real\.value, upFaceValue\(entry, quaternion\)\)/);
+  assert.match(scene, /return \{ setView,[^}]*liftable, lift,/);
+  const board = readFileSync(new URL("../src/dice-board.js", import.meta.url), "utf8");
+  // Only with a host of 1.40.
+  assert.match(board, /typeof host\?\.setGrabAreas !== "function"/);
+  assert.match(board, /if \(typeof host\.onGrab === "function"\) host\.onGrab\(grabbed\)/);
+  assert.match(board, /diceService\.roll\(\{ parsed, throws, player: \{ id, name, connectionId \}, character, style, visibility, board: place \}\)/);
 });

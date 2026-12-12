@@ -4,11 +4,13 @@
 // throw, the values once the server sends them, and the others' rolls at the place they were thrown. Resting, the dice
 // keep the total beside them for a while, then fade away. Idle for a while, the page closes its window.
 import OBR from "@owlbear-rodeo/sdk";
-import { diceBoard, tableScreen } from "#platform";
-import { diceRollDetail, normalizeDiceRollRecord } from "./diceCore.js";
-import { BOARD_HOLD_MS, BOARD_MIN_SPEED, BOARD_SQUARE_UNITS, BOARD_UNIT_SCREEN_PX, boardBox, boardTableUnitPx, boardPlace, boardThrowParameters, boardThrowsFromHand, boardToMap, mapToBoard, normalizeBoardPlace } from "./diceBoardCore.js";
+import { diceBoard, tableOpen, tableScreen } from "#platform";
+import { diceRollDetail, normalizeDiceRollRecord, parseDiceFormula } from "./diceCore.js";
+import { BOARD_HOLD_MS, BOARD_MIN_SPEED, BOARD_SQUARE_UNITS, BOARD_UNIT_SCREEN_PX, boardBox, boardMayLift, boardVisibilityAgain, boardTableUnitPx, boardPlace, boardThrowParameters, boardThrowsFromHand, boardToMap, mapToBoard, normalizeBoardPlace } from "./diceBoardCore.js";
 import { physicalDiceOf } from "./diceCore.js";
-import { DICE_BOARD_CHANNEL, diceRollHeading } from "./diceTrayCore.js";
+import { DICE_BOARD_CHANNEL, assignedCharacterName, diceRollHeading } from "./diceTrayCore.js";
+import { diceService } from "./diceService.js";
+import { diceRollPlaceholder } from "./diceServiceCore.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
 import { selectDiceSoundsEnabled } from "./options/optionsSelectors.js";
 
@@ -22,6 +24,9 @@ let sound = null;
 let view = host?.view() ?? null;
 const waiting = [];
 const labels = new Map();
+// TD-20: the record of each roll at rest, for who may take its dice from the map.
+const records = new Map();
+const me = { id: "", gm: false };
 const pendingValues = new Map();
 let idleTimer = null;
 
@@ -71,6 +76,7 @@ function showLabel(id, record) {
   node.append(who, total, detail);
   document.body.append(node);
   labels.set(id, { node, point: null });
+  records.set(id, record);
   placeLabels();
   requestAnimationFrame(() => node.classList.add("shown"));
 }
@@ -78,14 +84,84 @@ function showLabel(id, record) {
 function dropLabel(id) {
   labels.get(id)?.node.remove();
   labels.delete(id);
+  records.delete(id);
+  refreshGrabAreas();
 }
 
 function rested(id, record) {
   showLabel(id, record);
+  refreshGrabAreas();
   setTimeout(() => {
     labels.get(id)?.node.classList.remove("shown");
-    void scene?.fade(id).then(() => { dropLabel(id); idleCheck(); });
+    const fading = scene?.fade(id);
+    refreshGrabAreas();
+    void fading?.then(() => { dropLabel(id); idleCheck(); });
   }, BOARD_HOLD_MS);
+}
+
+// ---- TD-20 (TD-D20 (a), TD-D21 (a)): a die at rest taken from the map and thrown again ----
+// Each one takes their own dice, the GM anyone's. The host sends here the presses on the map over them (contract 1.40);
+// the die is lifted into a hand where it lay, follows the pointer, and let go it is a new roll of that die, drawn by
+// the server, in the history, seen by the others as their own rolls are.
+const GRAB_RADIUS_UNITS = 0.16;
+let lifting = null;
+
+const mayLift = (id) => boardMayLift(records.get(id), me);
+
+function refreshGrabAreas() {
+  if (!scene || !view || typeof host?.setGrabAreas !== "function") return;
+  const r = GRAB_RADIUS_UNITS * unitScreenPx;
+  const areas = scene.liftable().filter((die) => mayLift(die.id)).map((die) => ({ ...mapToBoard(view, die), r }));
+  try { host.setGrabAreas(areas); } catch {}
+}
+
+
+async function rollAgain(parsed, throws, place, style, visibility) {
+  const [id, name, connectionId] = await Promise.all([
+    OBR.player.getId().catch(() => ""), OBR.player.getName().catch(() => ""), OBR.player.getConnectionId().catch(() => ""),
+  ]);
+  let character = "";
+  try { character = assignedCharacterName(await OBR.scene.items.getItems(), id); } catch {}
+  return diceService.roll({ parsed, throws, player: { id, name, connectionId }, character, style, visibility, board: place });
+}
+
+function grabbed(event) {
+  if (!scene || !view || !event || !Number.isFinite(event.x) || !Number.isFinite(event.y)) return;
+  const point = boardToMap(view, event);
+  if (event.type === "down") {
+    if (lifting) return;
+    const r = GRAB_RADIUS_UNITS * unitScreenPx;
+    const nearest = scene.liftable()
+      .filter((die) => mayLift(die.id))
+      .map((die) => ({ ...die, distance: Math.hypot(mapToBoard(view, die).x - event.x, mapToBoard(view, die).y - event.y) }))
+      .filter((die) => die.distance <= r)
+      .sort((a, b) => a.distance - b.distance)[0];
+    if (!nearest) return;
+    const record = records.get(nearest.id);
+    const id = globalThis.crypto.randomUUID();
+    const taken = scene.lift(nearest.id, [nearest.index], id, point);
+    if (!taken) return;
+    clearTimeout(idleTimer);
+    if (taken.emptied) dropLabel(nearest.id);
+    else { const label = labels.get(nearest.id); if (label) label.point = null; placeLabels(); }
+    refreshGrabAreas();
+    lifting = { id, sides: taken.sides, style: taken.style, visibility: boardVisibilityAgain(record, { gm: me.gm, tableOpen: tableOpen() === true }) };
+    return;
+  }
+  if (!lifting) return;
+  if (event.type === "move") { scene.move(lifting.id, point); return; }
+  // "up", or "cancel": the die goes where it was let go.
+  const { id, sides, style, visibility } = lifting;
+  lifting = null;
+  const held = scene.release(id, point);
+  const parsed = parseDiceFormula(sides.map((count) => `1d${count}`).join("+"));
+  if (!held || !parsed.ok) { scene.drop(id); idleCheck(); return; }
+  const throws = boardThrowsFromHand(held.dice);
+  const place = boardPlace({ origin: held.origin, dpi: view.dpi, box: boardBox(view, { origin: held.origin }, scene.diceScale()) });
+  if (!place) { scene.drop(id); idleCheck(); return; }
+  const values = rollAgain(parsed, throws, place, style, visibility);
+  values.catch((error) => console.warn("[dice-board] tiro di nuovo:", error?.message || error));
+  void play(id, { ...diceRollPlaceholder(parsed, []), throws }, place, style, values);
 }
 
 function idleCheck() {
@@ -156,6 +232,7 @@ function handle(data) {
         labels.get(id)?.node.classList.remove("shown");
         void scene.fade(id).then(() => { dropLabel(id); idleCheck(); });
       }
+      refreshGrabAreas();
       return;
     case "release": {
       // TD-14: the dice let go roll at once from their state in the hand; the tray gets that state for the server (the
@@ -216,7 +293,16 @@ OBR.onReady(async () => {
     ]);
     sound = soundModule ? soundModule.createDiceSound({ base: import.meta.env.BASE_URL || "/" }) : null;
     sound?.unlock();
-    const created = await createDiceBoard({ canvas, base: import.meta.env.BASE_URL || "/" });
+    const created = await createDiceBoard({
+      canvas,
+      base: import.meta.env.BASE_URL || "/",
+      // TD-19: dice another throw moved: their label follows them, and where they may be taken.
+      onMoved: (ids) => {
+        for (const id of ids) { const label = labels.get(id); if (label) label.point = null; }
+        placeLabels();
+        refreshGrabAreas();
+      },
+    });
     const fit = () => created.resize(canvas.clientWidth, canvas.clientHeight);
     new ResizeObserver(fit).observe(canvas);
     fit();
@@ -227,14 +313,20 @@ OBR.onReady(async () => {
       view = next;
       created.setView(next);
       placeLabels();
+      refreshGrabAreas();
     });
     scene = created;
+    const [id, role] = await Promise.all([OBR.player.getId().catch(() => ""), OBR.player.getRole().catch(() => "PLAYER")]);
+    me.id = id;
+    me.gm = role === "GM";
+    if (typeof host.onGrab === "function") host.onGrab(grabbed);
     // Test hook: what the board shows.
     window.__diceBoard = {
       count: () => created.count(),
       inspect: () => created.inspect(),
       frames: () => created.frameStats(),
       labels: () => [...labels.values()].map((label) => ({ text: label.node.textContent, left: label.node.style.left, top: label.node.style.top, size: Math.round(label.node.getBoundingClientRect().height) })),
+      liftable: () => created.liftable().filter((die) => mayLift(die.id)).map((die) => ({ ...die, board: mapToBoard(view, die) })),
     };
     for (const data of waiting.splice(0)) handle(data);
     send({ type: "ready" });

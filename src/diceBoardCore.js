@@ -28,6 +28,23 @@ export const BOARD_TRAY_THROW_SPEED = 4;
 // The dice stay at rest with the total beside them for a while, then fade away.
 export const BOARD_HOLD_MS = 4500;
 export const BOARD_FADE_MS = 700;
+// TD-19 (TD-D19 (b)): a die another throw knocked over turns back to its value in this long, seen.
+export const BOARD_TURN_MS = 350;
+
+// TD-20 (TD-D21 (a)): who may take a roll's dice from the map: the one who threw it, and the GM anyone's.
+export function boardMayLift(record, { id = "", gm = false } = {}) {
+  if (!record || typeof record !== "object") return false;
+  return gm === true || (Boolean(id) && record.playerId === id);
+}
+
+// TD-20: who sees a die thrown again: as the roll it came from, as far as the one who throws it may (a player's own
+// roll «Al GM» stays so; the GM's to the table only while the table is connected).
+export function boardVisibilityAgain(record, { gm = false, tableOpen = false } = {}) {
+  if (record?.hidden) return gm ? "hidden" : "public";
+  if (record?.toGm) return gm ? "hidden" : "gm";
+  if (record?.toTable) return gm && tableOpen ? "table" : "public";
+  return "public";
+}
 
 const finite = (value) => typeof value === "number" && Number.isFinite(value);
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
