@@ -4,6 +4,9 @@ import {
   BOARD_BOX_LIMIT,
   BOARD_HAND_HEIGHT,
   BOARD_MAX_SPEED,
+  BOARD_UNIT_SCREEN_PX,
+  boardDiceScale,
+  boardTableUnitPx,
   BOARD_MIN_SPEED,
   BOARD_SQUARE_UNITS,
   boardBox,
@@ -232,7 +235,7 @@ test("TD-11: il tavolo riceve i tiri sul tabellone, il vassoio lancia sul tabell
   assert.match(board, /table\.pxPerMm \* 9/);
 });
 
-test("TD-12/TD-13: la barra dei dadi; un dado trascinato è quel dado, «Tira» trascinato è la mano", async () => {
+test("TD-12/TD-13/TD-15: la barra dei dadi; un dado trascinato è quel dado, o la mano se ha dadi; «Tira» trascinato è la mano", async () => {
   const { readFileSync } = await import("node:fs");
   const tray = readFileSync(new URL("../src/dice-tray.js", import.meta.url), "utf8");
   // The bar where the host has a board, the tray's 3D box only otherwise.
@@ -240,8 +243,9 @@ test("TD-12/TD-13: la barra dei dadi; un dado trascinato è quel dado, «Tira» 
   assert.match(tray, /if \(layout === "tray"\) await enterTray\(\);/);
   // The dice and «Tira» are taken; a die is itself (a d20 with Vantaggio), «Tira» the formula.
   assert.match(tray, /for \(const source of \[\.\.\.dieButtons\.values\(\), rollButton\]\)/);
-  assert.match(tray, /if \(source === rollButton\) return chosenFormula\(\);/);
-  assert.match(tray, /parseDiceFormula\(`1d\$\{sides\}`\)/);
+  assert.match(tray, /if \(source === rollButton\) return \{ parsed: chosenFormula\(\), wholeHand: true \};/);
+  assert.match(tray, /if \(formula\.value\.trim\(\)\) \{\n    const text = diceCountsOf\(formula\.value\)\[sides\] \? formula\.value : formulaWithDie\(formula\.value, sides, 1\);/);
+  assert.match(tray, /parseDiceFormula\(`1d\$\{sides\}`\)\), wholeHand: false/);
   // The click after a drag is not a die added as well.
   assert.match(tray, /suppressClickUntil = performance\.now\(\) \+ 400;/);
   // The board gives back the dice's state for the server.
@@ -263,4 +267,34 @@ test("TD-14: il client riceve dal tabellone lo stato dei dadi lasciati, o niente
   assert.deepEqual(await answer, { type: "released", id: "r1", throws: [1], place: { x: 1 } });
   assert.equal(await client.released("r3", 20), null);
   client.stop();
+});
+
+test("TD-15: i dadi della stessa misura sullo schermo a ogni zoom; sul tavolo della loro misura vera", () => {
+  for (const scale of [0.25, 0.6, 1, 2.5]) {
+    const zoomed = { ...view, scale };
+    const diceScale = boardDiceScale(zoomed);
+    // One scene unit of the dice is BOARD_UNIT_SCREEN_PX on the screen.
+    assert.ok(Math.abs(diceScale * boardUnitPx(zoomed.dpi) * scale - BOARD_UNIT_SCREEN_PX) < 1e-6);
+    // The walls in the dice's units: the same screen, the same box.
+    const box = boardBox(zoomed, { origin: boardToMap(zoomed, { x: 600, y: 400 }) }, diceScale);
+    assert.ok(Math.abs(box.halfX - view.width / BOARD_UNIT_SCREEN_PX / 2) < 1e-3, `zoom ${scale}`);
+    // A flick of the same speed on the screen throws as fast.
+    const flick = boardThrowFromGesture([{ x: 300, y: 300, t: 0 }, { x: 420, y: 300, t: 100 }], zoomed, diceScale);
+    assert.ok(Math.abs(flick.velocity.x - 1200 / BOARD_UNIT_SCREEN_PX) < 1e-3);
+  }
+  // A d20 (0.27 of a unit) 20 mm on a table's screen of 4 px a millimetre.
+  assert.ok(Math.abs(boardTableUnitPx(4) * 0.27 - 80) < 1e-6);
+  assert.equal(boardTableUnitPx(undefined), BOARD_UNIT_SCREEN_PX);
+});
+
+test("TD-15: «Togli i dadi dalla mappa» e l'etichetta più grande", async () => {
+  const { readFileSync } = await import("node:fs");
+  const tray = readFileSync(new URL("../src/dice-tray.js", import.meta.url), "utf8");
+  assert.match(tray, /boardClient\.post\(\{ type: "clear" \}\)/);
+  const board = readFileSync(new URL("../src/dice-board.js", import.meta.url), "utf8");
+  assert.match(board, /case "clear":\n[^]*?for \(const id of scene\.thrown\(\)\)/);
+  assert.match(board, /: "1\.5"\);/);
+  const page = readFileSync(new URL("../dice-tray.html", import.meta.url), "utf8");
+  assert.match(page, /id="clearBoard"/);
+  assert.match(page, /body\.bar \.die-name \{ display: inline;/);
 });

@@ -40,7 +40,7 @@ import assets from "./diceAssets.json";
 import { physicalDiceOf } from "./diceCore.js";
 import { dieCentroid, faceSymmetry, multiplyQuaternions, physicalDieAsset, upFaceValue } from "./diceFaceCore.js";
 import { audibleImpacts, dieWeightClass, impactPan } from "./diceSoundCore.js";
-import { BOARD_FADE_MS, BOARD_HAND_HEIGHT, BOARD_MAX_SECONDS, boardFrustum, boardHandPlaces, boardHandPull, boardUnitPx } from "./diceBoardCore.js";
+import { BOARD_FADE_MS, BOARD_HAND_HEIGHT, BOARD_MAX_SECONDS, BOARD_UNIT_SCREEN_PX, boardDiceScale, boardFrustum, boardHandPlaces, boardHandPull, boardUnitPx } from "./diceBoardCore.js";
 
 export const DICE_STYLES = Object.freeze(Object.entries(assets.styles)
   .filter(([key]) => key !== "tray")
@@ -471,6 +471,9 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
 
   let view = { x: 0, y: 0, scale: 1, dpi: 150, width: 1, height: 1 };
   let unit = boardUnitPx(view.dpi);
+  // TD-15: the dice's size on this screen (CSS pixels of a scene unit), whatever the zoom.
+  let unitScreenPx = BOARD_UNIT_SCREEN_PX;
+  let diceScale = boardDiceScale(view, unitScreenPx);
   const rolls = new Map();
   let frameRequest = 0;
   let timer = 0;
@@ -480,21 +483,27 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
   function setView(next) {
     view = { ...view, ...next };
     unit = boardUnitPx(view.dpi);
+    diceScale = boardDiceScale(view, unitScreenPx);
     Object.assign(camera, boardFrustum(view));
     camera.updateProjectionMatrix();
     // The groups are placed in the world of this view's squares.
     for (const roll of rolls.values()) placeGroup(roll);
     render();
   }
+  function setDiceSize(px) {
+    if (!(px > 0)) return;
+    unitScreenPx = px;
+    setView({});
+  }
   function resize(width, height) {
     renderer.setSize(width, height, false);
     render();
   }
 
-  // A roll's group at its map point; its dice keep their own size when this scene has other squares than the thrower's.
+  // A roll's group at its map point, its dice of the screen's size at this zoom (TD-15).
   function placeGroup(roll) {
     roll.group.position.set(roll.point.x / unit, 0, roll.point.y / unit);
-    roll.group.scale.setScalar(roll.dpi ? boardUnitPx(roll.dpi) / unit : 1);
+    roll.group.scale.setScalar(diceScale);
   }
 
   function newRoll(id, point, dpi) {
@@ -521,9 +530,10 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
   function lightOver(roll, reach, local = { x: 0, z: 0 }) {
     const scale = roll.group.scale.x;
     const at = { x: roll.group.position.x + local.x * scale, z: roll.group.position.z + local.z * scale };
-    light.position.set(at.x + 0.6, 6, at.z + 0.4);
+    light.position.set(at.x + 0.6 * scale, 6 * scale, at.z + 0.4 * scale);
     light.target.position.set(at.x, 0, at.z);
-    Object.assign(light.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.5, far: 12 });
+    const wide = reach * scale;
+    Object.assign(light.shadow.camera, { left: -wide, right: wide, top: wide, bottom: -wide, near: 0.5 * scale, far: 12 * scale });
     light.shadow.camera.updateProjectionMatrix();
   }
 
@@ -786,6 +796,8 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
   }
 
   const count = () => rolls.size;
+  // TD-15: the rolls on the board, not the dice in a hand (those go with the pointer).
+  const thrown = () => [...rolls.values()].filter((roll) => !roll.hand).map((roll) => roll.id);
   // TD-13: the dice of a style loaded and their shaders compiled before the first one is taken from the bar (else the
   // die in the hand shows only once its model has arrived).
   const preloaded = new Map();
@@ -838,5 +850,5 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
 
   await environment;
   render();
-  return { setView, resize, hold, move, release, drop, throw: throwDice, restingPoint, fade, count, preload, inspect, frameStats, render, dispose };
+  return { setView, setDiceSize, diceScale: () => diceScale, resize, hold, move, release, drop, throw: throwDice, restingPoint, fade, count, thrown, preload, inspect, frameStats, render, dispose };
 }

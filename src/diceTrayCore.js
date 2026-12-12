@@ -23,7 +23,9 @@ export const DICE_BOARD_URL = "/dice-board.html";
 export const DICE_TRAY_POPOVER_ID = `${ID}/dice-tray`;
 export const DICE_TRAY_WIDTH = 320;
 // TD-12 of the VTT (TD-D16/D17 (a)): the dice bar, where the host has a dice board: a narrow column.
-export const DICE_BAR_WIDTH = 96;
+export const DICE_BAR_WIDTH = 112;
+// Its place: on the left, under Take Initiative's bar.
+export const DICE_BAR_LEFT = 12;
 
 // The tray's height: tall enough for the dice column, never past the viewport.
 export function diceTrayHeight(viewportHeight) {

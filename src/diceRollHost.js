@@ -12,6 +12,8 @@ import { diceBoard, tableScreen } from "#platform";
 import { createDiceBoardClient } from "./diceBoardClient.js";
 import { boardSeesPoint } from "./diceBoardCore.js";
 import {
+  DICE_BAR_LEFT,
+  DICE_BAR_WIDTH,
   DICE_NOTICE_DONE_CHANNEL,
   diceNoticeLayout,
   diceNoticeQueueWith,
@@ -55,8 +57,9 @@ async function showNext() {
       width: layout.width,
       height: layout.height,
       anchorReference: "POSITION",
-      // Bottom left, past Owlbear's tool bar: the zoom controls are on the right.
-      anchorPosition: { left: layout.left, top: (Number(height) || 800) - layout.bottom },
+      // Bottom left, past Owlbear's tool bar: the zoom controls are on the right. In the VTT, past the dice bar too
+      // (TD-15: it stands on the left, from the top).
+      anchorPosition: { left: diceBoard() && !tableScreen() ? Math.max(layout.left, DICE_BAR_LEFT + DICE_BAR_WIDTH + 12) : layout.left, top: (Number(height) || 800) - layout.bottom },
       anchorOrigin: { horizontal: "LEFT", vertical: "BOTTOM" },
       transformOrigin: { horizontal: "LEFT", vertical: "BOTTOM" },
       hidePaper: true,

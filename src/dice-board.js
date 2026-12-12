@@ -6,7 +6,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { diceBoard, tableScreen } from "#platform";
 import { diceRollDetail, normalizeDiceRollRecord } from "./diceCore.js";
-import { BOARD_HOLD_MS, BOARD_MIN_SPEED, boardBox, boardPlace, boardThrowParameters, boardThrowsFromHand, boardToMap, mapToBoard, normalizeBoardPlace } from "./diceBoardCore.js";
+import { BOARD_HOLD_MS, BOARD_MIN_SPEED, BOARD_SQUARE_UNITS, BOARD_UNIT_SCREEN_PX, boardBox, boardTableUnitPx, boardPlace, boardThrowParameters, boardThrowsFromHand, boardToMap, mapToBoard, normalizeBoardPlace } from "./diceBoardCore.js";
 import { physicalDiceOf } from "./diceCore.js";
 import { DICE_BOARD_CHANNEL, diceRollHeading } from "./diceTrayCore.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
@@ -27,8 +27,11 @@ let idleTimer = null;
 
 // TD-11: on the table's screen the label is read from a metre and a half away: its total about 9 mm high, measured on
 // that screen (the table's page turns with the table, the label with it).
+// Elsewhere it is half as big again as the page's text (TD-15: several players' rolls read at a glance).
 const table = tableScreen();
-if (table) document.body.style.setProperty("--label-zoom", String(Math.min(5, Math.max(1, (table.pxPerMm * 9) / 14))));
+document.body.style.setProperty("--label-zoom", table ? String(Math.min(5, Math.max(1, (table.pxPerMm * 9) / 14))) : "1.5");
+// TD-15: the dice's size on this screen, whatever the zoom: their real size on the table's.
+const unitScreenPx = table ? boardTableUnitPx(table.pxPerMm) : BOARD_UNIT_SCREEN_PX;
 
 const send = (data) => void OBR.broadcast.sendMessage(DICE_BOARD_CHANNEL, data, { destination: "LOCAL" }).catch(() => {});
 
@@ -38,12 +41,14 @@ function placeLabels() {
     const at = label.point ?? scene.restingPoint(id);
     if (!at) continue;
     label.point = at;
-    // Above the highest die (half a die is about 0,4 of a square), at any zoom; under the lowest one where the view
-    // has no room above (TD-14: the dice stop against its edges), and never past its sides.
-    const screen = mapToBoard(view, { x: at.x, y: at.y - view.dpi * 0.45 });
+    // Above the highest die (half a die is about 0,45 of a square: of the screen's dice, TD-15); under the lowest one
+    // where the view has no room above (TD-14: the dice stop against its edges), and never past its sides.
+    const gap = 0.45 * BOARD_SQUARE_UNITS * unitScreenPx;
+    const top = mapToBoard(view, at);
+    const screen = { x: top.x, y: top.y - gap };
     const height = label.node.getBoundingClientRect().height || 60;
     const below = screen.y - height - 6 < 4 && Number.isFinite(at.bottom);
-    const place = below ? mapToBoard(view, { x: at.x, y: at.bottom + view.dpi * 0.45 }) : screen;
+    const place = below ? { x: top.x, y: mapToBoard(view, { x: at.x, y: at.bottom }).y + gap } : screen;
     const half = (label.node.getBoundingClientRect().width || 120) / 2;
     label.node.classList.toggle("below", below);
     label.node.style.left = `${Math.min(window.innerWidth - half - 4, Math.max(half + 4, place.x))}px`;
@@ -119,8 +124,8 @@ function expectValues(id, start) {
 }
 
 function handle(data) {
-  if (!data || typeof data !== "object" || typeof data.id !== "string" && data.type !== "hello" && data.type !== "keep") return;
-  if (!scene && data.type === "keep") return;
+  if (!data || typeof data !== "object" || typeof data.id !== "string" && !["hello", "keep", "clear"].includes(data.type)) return;
+  if (!scene && (data.type === "keep" || data.type === "clear")) return;
   const at = (point) => (view && point && Number.isFinite(point.x) && Number.isFinite(point.y) ? boardToMap(view, point) : null);
   switch (data.type) {
     case "hello":
@@ -145,6 +150,13 @@ function handle(data) {
       scene.drop(data.id);
       idleCheck();
       return;
+    case "clear":
+      // TD-15: «Togli i dadi dalla mappa» of the bar: every roll on this screen fades now, with its label.
+      for (const id of scene.thrown()) {
+        labels.get(id)?.node.classList.remove("shown");
+        void scene.fade(id).then(() => { dropLabel(id); idleCheck(); });
+      }
+      return;
     case "release": {
       // TD-14: the dice let go roll at once from their state in the hand; the tray gets that state for the server (the
       // others replay it), then sends the values.
@@ -153,7 +165,7 @@ function handle(data) {
       const held = scene.release(data.id, point);
       const origin = held?.origin ?? point;
       const throws = held ? boardThrowsFromHand(held.dice) : boardThrowParameters(physicalDiceOf(data.record).length, { x: 0, z: -BOARD_MIN_SPEED });
-      const place = boardPlace({ origin, dpi: view.dpi, box: boardBox(view, { origin }) });
+      const place = boardPlace({ origin, dpi: view.dpi, box: boardBox(view, { origin }, scene.diceScale()) });
       if (!place) { scene.drop(data.id); send({ type: "released", id: data.id, throws: null, place: null }); return; }
       send({ type: "released", id: data.id, throws, place });
       expectValues(data.id, (values) => void play(data.id, { ...data.record, throws }, place, data.style, values));
@@ -209,6 +221,7 @@ OBR.onReady(async () => {
     new ResizeObserver(fit).observe(canvas);
     fit();
     view = host.view();
+    created.setDiceSize(unitScreenPx);
     created.setView(view);
     host.onViewChange((next) => {
       view = next;

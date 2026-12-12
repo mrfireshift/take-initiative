@@ -128,7 +128,14 @@
       body.bar .picture-button, body.bar #roll { cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
       body.grabbing, body.grabbing * { cursor: grabbing !important; }
       body.bar header { padding: 6px 4px 4px 10px; }
-      body.bar #sidebar { flex: 0 0 auto; width: 96px; box-sizing: border-box; padding: 2px 6px 10px; }
+      body.bar #sidebar { flex: 0 0 auto; width: 112px; box-sizing: border-box; padding: 2px 6px 10px; }
+      /* TD-15: each die with its name beside it (for who does not know them by sight). */
+      .die-name { display: none; }
+      body.bar .picture-button { width: 100%; height: 38px; display: flex; justify-content: flex-start; gap: 6px; padding: 0 6px; border-radius: 10px; }
+      body.bar .picture-button img { width: 32px; height: 32px; }
+      body.bar .die-name { display: inline; color: rgba(255, 255, 255, .86); font-size: var(--obrt-type-body, 12px); font-weight: var(--obrt-weight-semibold, 600); }
+      body.bar .picture-button .count { top: 1px; right: auto; left: 28px; }
+      #clearBoard[hidden] { display: none; }
       body.bar #main { display: none; }
       body.bar.panel-open #main { display: flex; padding-left: 0; }
       body.bar #tray, body.bar #loading, body.bar #score { display: none; }
@@ -357,6 +364,7 @@
         <nav id="sidebar" aria-label="Dadi">
           <button id="styleButton" class="picture-button" type="button" aria-haspopup="true" aria-expanded="false" title="Stile dei dadi">
             <img id="styleImage" alt="" />
+            <span class="die-name">Stile</span>
           </button>
           <div class="divider" aria-hidden="true"></div>
           <div id="dice" role="group" aria-label="Aggiungi un dado (clic destro per toglierlo)" style="display:contents"></div>
@@ -364,6 +372,9 @@
             <div class="divider" aria-hidden="true"></div>
             <button id="historyToggle" class="icon-button" type="button" aria-pressed="false" title="Storico dei tiri" aria-label="Storico dei tiri">
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.7h3.7M12 8v4.3l2.8 1.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button id="clearBoard" class="icon-button" type="button" title="Togli i dadi dalla mappa" aria-label="Togli i dadi dalla mappa" hidden>
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14.5 4.5l5 5-8.8 8.8H6.2l-2-2a1.6 1.6 0 0 1 0-2.3zM9.8 9.2l5 5M11 18.3h8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
             <button id="soundToggle" class="icon-button" type="button" aria-pressed="true" title="Suoni dei dadi: attivi" aria-label="Suoni dei dadi">
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path class="sound-on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="sound-off" d="M15.5 9.5l5 5M20.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" display="none"/></svg>

@@ -33,6 +33,23 @@ const finite = (value) => typeof value === "number" && Number.isFinite(value);
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const round = (value, digits = 4) => Math.round(value * 10 ** digits) / 10 ** digits;
 
+// TD-15 (after the first trial): the dice keep one size on the screen, whatever the map's zoom: a scene unit is this
+// many CSS pixels (a d20 about 65). The table's screen gives its own, for dice of their real size there.
+export const BOARD_UNIT_SCREEN_PX = 240;
+// A d20 of the table's screen is 20 mm across.
+export const BOARD_TABLE_D20_MM = 20;
+const D20_UNITS = 0.27;
+export function boardTableUnitPx(pxPerMm) {
+  return finite(pxPerMm) && pxPerMm > 0 ? (pxPerMm * BOARD_TABLE_D20_MM) / D20_UNITS : BOARD_UNIT_SCREEN_PX;
+}
+
+// The scale of a roll's dice in the world of the view (map pixels / unit): so many that a unit is `unitScreenPx` on
+// the screen at this zoom. The dice's own world (the throw, the hand, the walls) is in these scaled units.
+export function boardDiceScale(view, unitScreenPx = BOARD_UNIT_SCREEN_PX) {
+  const zoom = finite(view?.scale) && view.scale > 0 ? view.scale : 1;
+  return clamp(unitScreenPx / (boardUnitPx(view?.dpi) * zoom), 0.02, 40);
+}
+
 // The map's pixels of one scene unit, for a scene of `dpi` pixels a square.
 export function boardUnitPx(dpi) {
   return (finite(dpi) && dpi > 0 ? dpi : 150) / BOARD_SQUARE_UNITS;
@@ -68,15 +85,15 @@ export function boardSeesPoint(view, point, margin = 0) {
 // last one where the dice were let go. The velocity is the pointer's on the last BOARD_GESTURE_MS, in scene units a
 // second along the map (x, z), within BOARD_MIN_SPEED and BOARD_MAX_SPEED; a still pointer throws them gently up the
 // screen. `origin` is where they are let go, on the map.
-export function boardThrowFromGesture(samples, view) {
+export function boardThrowFromGesture(samples, view, diceScale = 1) {
   const points = (Array.isArray(samples) ? samples : []).filter((sample) => sample && finite(sample.x) && finite(sample.y) && finite(sample.t));
   if (!points.length || !view) return null;
   const last = points.at(-1);
   const first = points.find((sample) => last.t - sample.t <= BOARD_GESTURE_MS) ?? last;
   const unit = boardUnitPx(view.dpi);
   const seconds = Math.max(0.016, (last.t - first.t) / 1000);
-  let vx = ((last.x - first.x) / view.scale / unit) / seconds;
-  let vz = ((last.y - first.y) / view.scale / unit) / seconds;
+  let vx = ((last.x - first.x) / view.scale / unit / diceScale) / seconds;
+  let vz = ((last.y - first.y) / view.scale / unit / diceScale) / seconds;
   let speed = Math.hypot(vx, vz);
   if (speed < 0.05) { vx = 0; vz = -1; speed = 1; }
   const kept = clamp(speed, BOARD_MIN_SPEED, BOARD_MAX_SPEED);
@@ -87,8 +104,8 @@ export function boardThrowFromGesture(samples, view) {
 }
 
 // «Tira» on the board: from the middle of the bottom of the view, towards the middle of the view.
-export function boardThrowFromTray(view) {
-  const lift = BOARD_TRAY_THROW_SQUARES * (finite(view?.dpi) ? view.dpi : 150) * view.scale;
+export function boardThrowFromTray(view, unitScreenPx = BOARD_UNIT_SCREEN_PX) {
+  const lift = BOARD_TRAY_THROW_SQUARES * BOARD_SQUARE_UNITS * unitScreenPx;
   const point = { x: view.width / 2, y: Math.max(view.height / 2, view.height - lift) };
   return { origin: boardToMap(view, point), velocity: { x: 0, z: -BOARD_TRAY_THROW_SPEED } };
 }
@@ -98,16 +115,18 @@ export function boardThrowFromTray(view) {
 // square past the point the dice are let go, at most BOARD_BOX_LIMIT units from it (a view zoomed far out).
 // { cx, cz, halfX, halfZ }. `throwing` is { origin } (a map point), as the gesture gives it.
 export const BOARD_BOX_LIMIT = 48;
-export function boardBox(view, throwing) {
+// TD-15: in the dice's units (`diceScale`, boardDiceScale): the same screen gives about the same box at any zoom.
+export function boardBox(view, throwing, diceScale = 1) {
   const unit = boardUnitPx(view.dpi);
   const square = BOARD_SQUARE_UNITS;
   const frustum = boardFrustum(view);
   const ox = throwing.origin.x / unit;
   const oz = throwing.origin.y / unit;
-  const minX = clamp(frustum.left - ox, -BOARD_BOX_LIMIT, -square);
-  const maxX = clamp(frustum.right - ox, square, BOARD_BOX_LIMIT);
-  const minZ = clamp(-frustum.top - oz, -BOARD_BOX_LIMIT, -square);
-  const maxZ = clamp(-frustum.bottom - oz, square, BOARD_BOX_LIMIT);
+  const s = finite(diceScale) && diceScale > 0 ? diceScale : 1;
+  const minX = clamp((frustum.left - ox) / s, -BOARD_BOX_LIMIT, -square);
+  const maxX = clamp((frustum.right - ox) / s, square, BOARD_BOX_LIMIT);
+  const minZ = clamp((-frustum.top - oz) / s, -BOARD_BOX_LIMIT, -square);
+  const maxZ = clamp((-frustum.bottom - oz) / s, square, BOARD_BOX_LIMIT);
   return { cx: round((minX + maxX) / 2), cz: round((minZ + maxZ) / 2), halfX: round((maxX - minX) / 2), halfZ: round((maxZ - minZ) / 2) };
 }
 

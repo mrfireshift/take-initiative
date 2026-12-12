@@ -3,7 +3,7 @@
 // (popoverDragHost.js keeps the position), else on the right of the screen.
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
-import { DICE_BAR_WIDTH, DICE_TRAY_POPOVER_ID, DICE_TRAY_STATE_CHANNEL, DICE_TRAY_WIDTH, diceTrayHeight } from "./diceTrayCore.js";
+import { DICE_BAR_LEFT, DICE_BAR_WIDTH, DICE_TRAY_POPOVER_ID, DICE_TRAY_STATE_CHANNEL, DICE_TRAY_WIDTH, diceTrayHeight } from "./diceTrayCore.js";
 import { diceBoard } from "#platform";
 import { openTrackedPopover } from "./popoverDragHost.js";
 import { hostWindowOpen } from "./hostWindowOpen.js";
@@ -57,7 +57,7 @@ async function openTray() {
     width: bar ? DICE_BAR_WIDTH : DICE_TRAY_WIDTH,
     height: diceTrayHeight(height),
     anchorReference: "POSITION",
-    anchorPosition: bar ? { left: 12, top: 64 } : { left: Math.max(12, (Number(width) || 1200) - DICE_TRAY_WIDTH - 72), top: 64 },
+    anchorPosition: bar ? { left: DICE_BAR_LEFT, top: 64 } : { left: Math.max(12, (Number(width) || 1200) - DICE_TRAY_WIDTH - 72), top: 64 },
     anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
     transformOrigin: { horizontal: "LEFT", vertical: "TOP" },
     marginThreshold: 12,
