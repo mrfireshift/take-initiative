@@ -2,9 +2,13 @@
 // the spells' zones, for a host that draws them (contract 1.42, environment.setEffects). A closed vocabulary, neutral to
 // the game's system: obscure (light, heavy), darkness (magical, level), light (bright and dim in metres, colour,
 // magical, level), silence, block, terrain (difficult, magical). The rules are here, the drawing is the host's. The
-// 2014 books, as the spells' catalog. Walls of stone, ice and force (block) come with FV-11 of the VTT.
+// 2014 books, as the spells' catalog.
+// FV-11 of the VTT (contract 1.44): the walls block, with the line of each: a panel of Wall of Stone or Wall of Ice (a
+// panel destroyed is an item gone, and its wall with it), Wall of Force along its line or around its dome.
 // Pure: no SDK.
 import { SPELL_STATIC_ZONE_META_KEY } from "./spellStaticZoneCore.js";
+import { AOE_AREA_META_KEY } from "./aoeStyle.js";
+import { snappedAreaLength } from "./aoeGeometryCore.js";
 
 const darkness = (level) => Object.freeze({ kind: "darkness", magical: true, level });
 const heavy = Object.freeze({ kind: "obscure", grade: "heavy" });
@@ -50,11 +54,48 @@ export const ZONE_EFFECTS_BY_SPELL = Object.freeze({
   "xanathar-maelstrom": Object.freeze([difficult]),
 });
 
-// The effects of a zone's item: only a zone's root (the shape of its cells), by its spell; [] for anything else.
+// FV-11: what the walls stop. Stone and ice: who passes, sight and the spells' effects; force, invisible: who passes and
+// the effects.
+const SOLID_WALL = Object.freeze({ kind: "block", movement: true, sight: true, effects: true });
+const FORCE_WALL = Object.freeze({ kind: "block", movement: true, effects: true });
+export const PANEL_WALLS = Object.freeze({ "wall-of-stone": SOLID_WALL, "wall-of-ice": SOLID_WALL });
+
+const finitePoint = (point) => (point && Number.isFinite(Number(point.x)) && Number.isFinite(Number(point.y)) ? { x: Number(point.x), y: Number(point.y) } : null);
+// A line of the scene in the item's own space (its path's points are the scene's less its position).
+function lineOf(item, start, end) {
+  const a = finitePoint(start), b = finitePoint(end);
+  if (!a || !b || (a.x === b.x && a.y === b.y)) return null;
+  const px = Number(item?.position?.x) || 0, py = Number(item?.position?.y) || 0;
+  return [a.x - px, a.y - py, b.x - px, b.y - py];
+}
+
+// Wall of Force: a line along its drawn edge (as long as the squares it covers), or around its dome.
+function forceWall(item) {
+  const area = item?.metadata?.[AOE_AREA_META_KEY];
+  if (area?.type !== "line") return [FORCE_WALL];
+  const start = finitePoint(area.start), end = finitePoint(area.end), dpi = Number(area.dpi) || 0;
+  if (!start || !end || !(dpi > 0)) return [];
+  const length = Math.hypot(end.x - start.x, end.y - start.y);
+  if (!(length > 0)) return [];
+  const reach = snappedAreaLength(start, end, dpi) * dpi;
+  const line = lineOf(item, start, { x: start.x + ((end.x - start.x) / length) * reach, y: start.y + ((end.y - start.y) / length) * reach });
+  return line ? [{ ...FORCE_WALL, line }] : [];
+}
+
+// The effects of a zone's item: a zone's root (the shape of its cells), by its spell; FV-11: a wall's panel; [] for
+// anything else.
 export function zoneEffectsOf(item) {
   const zone = item?.metadata?.[SPELL_STATIC_ZONE_META_KEY];
-  if (!zone || zone.role !== "root" || !zone.instanceId) return [];
-  return ZONE_EFFECTS_BY_SPELL[String(zone.spellId || "").trim()] ?? [];
+  if (!zone || !zone.instanceId) return [];
+  const spellId = String(zone.spellId || "").trim();
+  if (zone.role === "subzone") {
+    const wall = zone.childKind === "panel" ? PANEL_WALLS[spellId] : null;
+    const line = wall ? lineOf(item, zone.geometry?.start, zone.geometry?.end) : null;
+    return line ? [{ ...wall, line }] : [];
+  }
+  if (zone.role !== "root") return [];
+  if (spellId === "wall-of-force") return forceWall(item);
+  return ZONE_EFFECTS_BY_SPELL[spellId] ?? [];
 }
 
 // The zones of a scene that have effects: [{ id, effects }].

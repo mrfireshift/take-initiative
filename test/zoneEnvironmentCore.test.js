@@ -22,3 +22,19 @@ test("L10-2: every spell of the table is a zone of the catalog", () => {
   const spells = new Set(rules.map((rule) => rule.spellId));
   for (const spellId of Object.keys(ZONE_EFFECTS_BY_SPELL)) assert.ok(spells.has(spellId), spellId);
 });
+
+test("FV-11 of the VTT: each panel of Wall of Stone and Wall of Ice blocks along its line; Wall of Force along its edge or around its dome", async () => {
+  const { AOE_AREA_META_KEY } = await import("../src/aoeStyle.js");
+  const panel = (id, spellId, childKind = "panel") => ({ id, type: "PATH", position: { x: 0, y: 0 }, metadata: { [SPELL_STATIC_ZONE_META_KEY]: {
+    version: 1, role: "subzone", instanceId: "i", spellId, childKind, childIndex: 0, geometry: { type: "line", start: { x: 400, y: 50 }, end: { x: 600, y: 50 }, dpi: 100 } } } });
+  assert.deepEqual(zoneEffectsOf(panel("p", "wall-of-stone")), [{ kind: "block", movement: true, sight: true, effects: true, line: [400, 50, 600, 50] }]);
+  assert.deepEqual(zoneEffectsOf(panel("p", "wall-of-ice")), [{ kind: "block", movement: true, sight: true, effects: true, line: [400, 50, 600, 50] }]);
+  assert.deepEqual(zoneEffectsOf(panel("b", "wall-of-stone", "bar")), [], "a panel's bar");
+  assert.deepEqual(zoneEffectsOf(panel("f", "wall-of-ice", "frigid-air")), [], "the frigid air a panel leaves");
+  assert.deepEqual(zoneEffectsOf(zone("r", "wall-of-stone")), [], "the root covers the whole wall: no block");
+  const force = (area) => ({ ...zone("w", "wall-of-force"), metadata: { ...zone("w", "wall-of-force").metadata, [AOE_AREA_META_KEY]: area } });
+  assert.deepEqual(zoneEffectsOf(force({ type: "line", start: { x: 100, y: 100 }, end: { x: 100, y: 1040 }, dpi: 100 })),
+    [{ kind: "block", movement: true, effects: true, line: [100, 100, 100, 1000] }], "as long as the squares it covers");
+  assert.deepEqual(zoneEffectsOf(force({ type: "circle", start: { x: 100, y: 100 }, end: { x: 300, y: 100 }, dpi: 100 })), [{ kind: "block", movement: true, effects: true }]);
+  assert.deepEqual(sceneZoneEffects([panel("p", "wall-of-stone"), panel("b", "wall-of-stone", "bar")]).map((entry) => entry.id), ["p"]);
+});
