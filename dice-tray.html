@@ -181,6 +181,25 @@
         font-variant-numeric: tabular-nums;
       }
       #historyList .formula { color: rgba(255, 255, 255, .62); font-size: var(--obrt-type-caption, 10px); }
+      /* TD-3 of the VTT: the campaign's history in pages, and the GM's «Tiri della serata». */
+      .history-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+      .history-head h2 { margin-bottom: 8px; }
+      .history-button {
+        padding: 3px 9px;
+        border: 1px solid rgba(255, 255, 255, .18);
+        border-radius: 999px;
+        background: transparent;
+        color: rgba(255, 255, 255, .86);
+        font: inherit;
+        font-size: var(--obrt-type-caption, 10px);
+        font-weight: var(--obrt-weight-semibold, 600);
+        cursor: pointer;
+      }
+      .history-button:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+      .history-button[hidden] { display: none; }
+      .history-button:disabled { opacity: .5; cursor: default; }
+      #historyMore { display: block; margin: 10px auto 0; }
+      #historyMore[hidden] { display: none; }
 
       /* The result over the tray, as in Owlbear Rodeo Dice; the clear button in the tray's top corner. */
       .score {
@@ -345,8 +364,12 @@
               <div id="styleList" role="radiogroup" aria-label="Stile dei dadi"></div>
             </div>
             <div id="history" class="overlay" hidden>
-              <h2>Tiri della sessione</h2>
+              <div class="history-head">
+                <h2 id="historyTitle">Tiri della sessione</h2>
+                <button id="historyExport" class="history-button" type="button" hidden title="Tiri della serata in un file di testo">Esporta</button>
+              </div>
               <ol id="historyList"></ol>
+              <button id="historyMore" class="history-button" type="button" hidden>Altri tiri</button>
             </div>
           </div>
           <div id="result" aria-live="polite">

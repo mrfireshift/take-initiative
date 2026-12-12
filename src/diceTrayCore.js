@@ -91,6 +91,48 @@ export function diceRollHeading(record) {
   return label ? `${diceRollAuthor(record)} · ${label}` : diceRollAuthor(record);
 }
 
+// TD-3 of the VTT: «Tiri della serata», the evening's rolls as text for the GM (the summary of the session). The
+// evening is the latest run of rolls with no pause longer than `pauseMs`: an evening past midnight stays one.
+export const DICE_EVENING_PAUSE_MS = 6 * 60 * 60 * 1000;
+
+// `rolls` newest first, as the history; the evening's, oldest first.
+export function diceEveningRolls(rolls, pauseMs = DICE_EVENING_PAUSE_MS) {
+  const list = (Array.isArray(rolls) ? rolls : []).filter((record) => record && Number.isFinite(record.at));
+  const evening = [];
+  for (const record of list) {
+    const later = evening[evening.length - 1];
+    if (later && later.at - record.at > pauseMs) break;
+    evening.push(record);
+  }
+  return evening.reverse();
+}
+
+const twoDigits = (value) => String(value).padStart(2, "0");
+
+// "Tiri della serata · 12/12/2026" and one line a roll: "21:04  Aria · Lyra · al GM  1d20: 7 · +5 = 12".
+export function diceEveningText(rolls, detail) {
+  const evening = Array.isArray(rolls) ? rolls : [];
+  if (!evening.length) return "";
+  const first = new Date(evening[0].at);
+  const lines = evening.map((record) => {
+    const at = new Date(record.at);
+    return `${twoDigits(at.getHours())}:${twoDigits(at.getMinutes())}  ${diceRollHeading(record)}  ${detail(record)}`;
+  });
+  return [`Tiri della serata · ${twoDigits(first.getDate())}/${twoDigits(first.getMonth() + 1)}/${first.getFullYear()}`, "", ...lines, ""].join("\n");
+}
+
+// When a roll of the history was: the hour today, the day and the hour before (TD-3: the campaign's history).
+export function diceRollWhen(at, now = Date.now()) {
+  const when = new Date(at);
+  const hour = `${twoDigits(when.getHours())}:${twoDigits(when.getMinutes())}`;
+  return when.toDateString() === new Date(now).toDateString() ? hour : `${twoDigits(when.getDate())}/${twoDigits(when.getMonth() + 1)} ${hour}`;
+}
+
+export function diceEveningFileName(rolls) {
+  const first = new Date((Array.isArray(rolls) && rolls[0]?.at) || Date.now());
+  return `tiri-${first.getFullYear()}-${twoDigits(first.getMonth() + 1)}-${twoDigits(first.getDate())}.txt`;
+}
+
 // The latest roll of each player in the room (their player metadata), checked, newest first.
 export function lastRollsFromParty(players) {
   return (Array.isArray(players) ? players : [])

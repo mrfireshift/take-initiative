@@ -7,6 +7,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import {
+  DICE_ROLL_HISTORY_LIMIT,
   diceRollDetail,
   diceRollHistoryWith,
   diceThrowParameters,
@@ -22,7 +23,11 @@ import {
   DICE_TRAY_STATE_CHANNEL,
   assignedCharacterName,
   diceCountsOf,
+  diceEveningFileName,
+  diceEveningRolls,
+  diceEveningText,
   diceRollHeading,
+  diceRollWhen,
   formulaWithDie,
   readDiceSessionHistory,
   rememberDiceRoll,
@@ -138,7 +143,7 @@ function showStyleMenu(show) {
 }
 
 function showHistory(show) {
-  if (show) renderHistory();
+  if (show) void openHistory();
   historyPanel.hidden = !show;
   historyToggle.setAttribute("aria-pressed", String(show));
   if (show) showStyleMenu(false);
@@ -187,11 +192,95 @@ function setMode(button) {
   }
 }
 
-// The session's rolls, this screen's and the others' (the background's host keeps them). `arrived` is a roll just
-// received, which the host may not have written yet.
+// TD-3 of the VTT: with the host's dice the history is the campaign's, read from the server in pages and kept here
+// while the tray is open (it survives a reload: it is read again); else the session's, as before.
+let campaignHistory = null;
+let historyLoading = false;
+
+async function openHistory() {
+  if (!diceService.historyFromServer()) {
+    campaignHistory = null;
+    renderHistory();
+    return;
+  }
+  if (historyLoading) return;
+  historyLoading = true;
+  try {
+    const page = await diceService.history({ limit: DICE_ROLL_HISTORY_LIMIT });
+    campaignHistory = { rolls: page.rolls, more: page.more };
+  } catch (error) {
+    console.warn("[dice-tray] storico:", error?.message || error);
+    campaignHistory = campaignHistory || { rolls: [], more: false, error: true };
+  } finally {
+    historyLoading = false;
+  }
+  renderHistory();
+}
+
+async function moreHistory() {
+  const oldest = campaignHistory?.rolls?.at(-1);
+  if (!oldest?.n || historyLoading) return;
+  historyLoading = true;
+  $("historyMore").disabled = true;
+  try {
+    const page = await diceService.history({ before: oldest.n, limit: DICE_ROLL_HISTORY_LIMIT });
+    campaignHistory = { rolls: [...campaignHistory.rolls, ...page.rolls.filter((record) => !campaignHistory.rolls.some((entry) => entry.id === record.id))], more: page.more };
+  } catch (error) {
+    console.warn("[dice-tray] storico:", error?.message || error);
+  } finally {
+    historyLoading = false;
+    $("historyMore").disabled = false;
+  }
+  renderHistory();
+}
+
+// «Tiri della serata» (GM): the evening's rolls in a text file. With the server, the pages back to the evening's start.
+async function exportEvening() {
+  const button = $("historyExport");
+  button.disabled = true;
+  try {
+    let rolls = [];
+    if (diceService.historyFromServer()) {
+      let page = await diceService.history({ limit: 200 });
+      rolls = page.rolls;
+      for (let round = 0; page.more && round < 25 && diceEveningRolls(rolls).length === rolls.length; round += 1) {
+        page = await diceService.history({ before: rolls.at(-1).n, limit: 200 });
+        rolls = [...rolls, ...page.rolls];
+      }
+    } else {
+      rolls = readDiceSessionHistory();
+    }
+    const evening = diceEveningRolls(rolls);
+    if (!evening.length) return;
+    const url = URL.createObjectURL(new Blob([diceEveningText(evening, diceRollDetail)], { type: "text/plain;charset=utf-8" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = diceEveningFileName(evening);
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) {
+    setDetail(`Esportazione non riuscita: ${error?.message || error}`, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+// The rolls this screen may see, newest first. `arrived` is a roll just received, which the background's host may not
+// have written yet in the session's history.
 function renderHistory(arrived = null) {
   const list = $("historyList");
-  const history = arrived ? diceRollHistoryWith(readDiceSessionHistory(), arrived) : readDiceSessionHistory();
+  let history;
+  if (campaignHistory) {
+    if (arrived) campaignHistory = { ...campaignHistory, rolls: diceRollHistoryWith(campaignHistory.rolls, arrived, Number.MAX_SAFE_INTEGER) };
+    history = campaignHistory.rolls;
+  } else {
+    history = arrived ? diceRollHistoryWith(readDiceSessionHistory(), arrived) : readDiceSessionHistory();
+  }
+  $("historyTitle").textContent = campaignHistory ? "Tiri della campagna" : "Tiri della sessione";
+  $("historyMore").hidden = !campaignHistory?.more;
+  $("historyExport").hidden = !isGm || !history.length;
   list.replaceChildren(...history.map((record) => {
     const item = document.createElement("li");
     const who = document.createElement("span");
@@ -202,14 +291,14 @@ function renderHistory(arrived = null) {
     value.textContent = String(record.total);
     const line = document.createElement("span");
     line.className = "formula";
-    line.textContent = `${record.formula} · ${new Date(record.at).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}`;
+    line.textContent = `${record.formula} · ${diceRollWhen(record.at)}`;
     item.append(who, value, line);
     return item;
   }));
   if (!list.children.length) {
     const empty = document.createElement("li");
     empty.className = "empty";
-    empty.textContent = "Nessun tiro in questa sessione.";
+    empty.textContent = campaignHistory?.error ? "Storico non disponibile." : campaignHistory ? "Nessun tiro." : "Nessun tiro in questa sessione.";
     list.append(empty);
   }
 }
@@ -308,6 +397,8 @@ hiddenToggle.addEventListener("click", () => {
 });
 rollButton.addEventListener("click", () => void roll());
 historyToggle.addEventListener("click", () => showHistory(historyPanel.hidden));
+$("historyMore").addEventListener("click", () => void moreHistory());
+$("historyExport").addEventListener("click", () => void exportEvening());
 styleButton.addEventListener("click", () => showStyleMenu(styleMenu.hidden));
 soundToggle.addEventListener("click", () => {
   const on = !soundsOn();

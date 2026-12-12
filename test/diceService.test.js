@@ -101,14 +101,14 @@ test("TD-1 nel VTT: la richiesta strutturata va al server, il record viene dai s
   assert.deepEqual(record.throws, throws);
   assert.equal(record.total, 3 - 2 + 5);
   assert.equal(sdk.sent.length, 0, "nel VTT il tiro lo consegna il server");
+  // TD-3: a screen that opens later reads the server's history; nothing goes in the player's metadata.
   await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(sdk.metadata[0][DICE_LAST_ROLL_KEY].id, "srv-1");
-  // The GM's hidden roll asks for the hidden visibility and stays out of the metadata.
+  assert.equal(sdk.metadata.length, 0);
+  // The GM's hidden roll asks for the hidden visibility.
   const hidden = await service.roll({ parsed, throws, player: { id: "gm", name: "GM" }, visibility: "hidden" });
   assert.equal(server.requests[1].visibility, "hidden");
   assert.equal(hidden.hidden, true);
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(sdk.metadata.length, 1);
+  assert.equal(record.n, 1);
 });
 
 test("TD-1 nel VTT: un tiro rifiutato o senza risposta fallisce con il motivo e il browser non estrae al suo posto", async () => {
@@ -191,4 +191,59 @@ test("TD-2: l'etichetta del tiro nello storico e nel riquadro; chi entra dopo no
   const fromServer = diceRecordFromServerRoll({ id: "s", uid: "p1", connection: "c1", at: 2, visibility: "gm", groups: [{ sides: 20, sign: 1, dice: [{ value: 9, kept: true }] }], modifier: 0, data: { character: "Lyra" } });
   assert.equal(fromServer.toGm, true);
   assert.equal(diceRollHeading(fromServer), "Lyra · al GM");
+});
+
+test("TD-3 nel VTT: lo storico è quello della campagna, a pagine dal server; su Owlbear quello della sessione", async () => {
+  const pages = [];
+  const rollOf = (n, visibility = "public") => ({ n, id: `r${n}`, at: n * 1000, uid: "p1", role: "player", name: "Aria", connection: "c1", visibility, groups: [{ sides: 6, sign: 1, dice: [{ value: 3, kept: true }] }], modifier: 0, total: 3, data: { formula: "1d6" } });
+  const host = { ...fakeServer(), async history(query) { pages.push(query); return { rolls: [rollOf(3, "gm"), rollOf(2)], more: true }; } };
+  const service = createDiceService({ sdk: fakeSdk(), serverDice: () => host, readSession: () => ["non letto"] });
+  assert.equal(service.historyFromServer(), true);
+  const page = await service.history({ before: 4, limit: 2 });
+  assert.deepEqual(pages, [{ before: 4, limit: 2 }]);
+  assert.deepEqual(page.rolls.map((record) => [record.n, record.toGm === true]), [[3, true], [2, false]]);
+  assert.equal(page.more, true);
+  assert.equal(page.server, true);
+  // A host of TD-0 without history: the session's.
+  const session = [{ id: "s1" }];
+  const owlbear = createDiceService({ sdk: fakeSdk(), readSession: () => session });
+  assert.equal(owlbear.historyFromServer(), false);
+  assert.deepEqual(await owlbear.history(), { rolls: session, more: false, server: false });
+});
+
+test("TD-3: nel VTT il tiro non va più nei metadata del giocatore (chi entra dopo legge lo storico del server)", async () => {
+  const sdk = fakeSdk();
+  const service = createDiceService({ sdk, serverDice: () => fakeServer() });
+  const parsed = parsedOf("1d20");
+  await service.roll({ parsed, throws: throwsOf(parsed), player });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(sdk.metadata.length, 0);
+  assert.equal(sdk.sent.length, 0);
+});
+
+test("TD-3: «Tiri della serata» prende l'ultima serata (niente pause oltre 6 ore) e la scrive in testo", async () => {
+  const { diceEveningFileName, diceEveningRolls, diceEveningText } = await import("../src/diceTrayCore.js");
+  const { diceRollDetail, normalizeDiceRollRecord } = await import("../src/diceCore.js");
+  const at = (day, hour, minute) => new Date(2026, 11, day, hour, minute).getTime();
+  const make = (id, time, extra = {}) => normalizeDiceRollRecord({ id, playerName: "Aria", character: "Lyra", formula: "1d20+5", groups: [{ sides: 20, dice: [{ value: 7 }] }], modifier: 5, at: time, ...extra });
+  // Newest first, as the history: tonight past midnight, then last week.
+  const history = [make("c", at(13, 0, 40)), make("b", at(12, 22, 5), { toGm: true }), make("a", at(12, 21, 4)), make("vecchio", at(5, 23, 0))];
+  const evening = diceEveningRolls(history);
+  assert.deepEqual(evening.map((record) => record.id), ["a", "b", "c"]);
+  assert.equal(diceEveningText(evening, diceRollDetail), [
+    "Tiri della serata · 12/12/2026",
+    "",
+    "21:04  Aria · Lyra  1d20: 7 · +5 = 12",
+    "22:05  Aria · Lyra · al GM  1d20: 7 · +5 = 12",
+    "00:40  Aria · Lyra  1d20: 7 · +5 = 12",
+    "",
+  ].join("\n"));
+  assert.equal(diceEveningFileName(evening), "tiri-2026-12-12.txt");
+  const { diceRollWhen } = await import("../src/diceTrayCore.js");
+  assert.equal(diceRollWhen(at(12, 21, 4), at(12, 23, 0)), "21:04");
+  assert.equal(diceRollWhen(at(5, 9, 30), at(12, 23, 0)), "05/12 09:30");
+  assert.deepEqual(diceEveningRolls([]), []);
+  assert.equal(diceEveningText([], diceRollDetail), "");
+  assert.equal(normalizeDiceRollRecord({ ...history[0], n: 7 }).n, 7);
+  assert.equal(normalizeDiceRollRecord({ ...history[0], n: -1 }).n, undefined);
 });

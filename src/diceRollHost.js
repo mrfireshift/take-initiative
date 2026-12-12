@@ -97,7 +97,8 @@ function start() {
     }),
   ];
   void OBR.player.getConnectionId().then((id) => { ownConnectionId = String(id || ""); }).catch(() => {});
-  void fillHistoryFromParty().catch(() => {});
+  // TD-3 of the VTT: with the host's dice the tray reads the campaign's history from the server.
+  if (!diceService.historyFromServer()) void fillHistoryFromParty().catch(() => {});
 }
 
 function stop() {

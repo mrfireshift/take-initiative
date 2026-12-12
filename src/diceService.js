@@ -3,5 +3,6 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { serverDice } from "#platform";
 import { createDiceService } from "./diceServiceCore.js";
+import { readDiceSessionHistory } from "./diceTrayCore.js";
 
-export const diceService = createDiceService({ sdk: OBR, serverDice });
+export const diceService = createDiceService({ sdk: OBR, serverDice, readSession: () => readDiceSessionHistory() });

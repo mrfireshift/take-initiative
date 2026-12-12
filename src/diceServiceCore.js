@@ -25,6 +25,7 @@ export function diceRecordFromServerRoll(roll) {
   if (!roll || typeof roll !== "object") return null;
   const data = roll.data && typeof roll.data === "object" ? roll.data : {};
   return normalizeDiceRollRecord({
+    n: roll.n,
     id: roll.id,
     playerId: roll.uid,
     connectionId: roll.connection,
@@ -79,7 +80,8 @@ export function diceRollPlaceholder(parsed, throws) {
   };
 }
 
-export function createDiceService({ sdk, serverDice = () => null, warn = (...args) => console.warn(...args) }) {
+// `readSession`: the history of this browser's session (Owlbear, a VTT without serverDice).
+export function createDiceService({ sdk, serverDice = () => null, readSession = () => [], warn = (...args) => console.warn(...args) }) {
   // The others see the roll while the roller's tray plays it; a screen that opens later finds it in the player's
   // metadata (Owlbear Rodeo Dice does the same).
   async function shareRoll(record) {
@@ -99,9 +101,7 @@ export function createDiceService({ sdk, serverDice = () => null, warn = (...arg
     if (host) {
       const record = diceRecordFromServerRoll(await host.roll(serverDiceRequest({ parsed, throws, player, character, style, visibility })));
       if (!record) throw new Error("Risposta del server non valida.");
-      // Until the history comes from the server (TD-3), a screen that opens later still reads the latest public roll
-      // here: every player reads the metadata, so a hidden roll or one to the GM never goes there.
-      if (!record.hidden && !record.toGm) void Promise.resolve(sdk.player.setMetadata({ [DICE_LAST_ROLL_KEY]: record })).catch(() => {});
+      // TD-3: a screen that opens later reads the server's history, not the player's metadata.
       return record;
     }
     if (visibility === "gm") throw new Error("Tiro al GM non disponibile qui.");
@@ -128,5 +128,20 @@ export function createDiceService({ sdk, serverDice = () => null, warn = (...arg
   // Whether a player may roll to the GM here (the host's dice only).
   const canRollToGm = () => Boolean(serverDice());
 
-  return { roll, onRoll, canRollToGm };
+  // TD-3 of the VTT: whether the history is the campaign's, on the server (else this browser's session).
+  const historyFromServer = () => typeof serverDice()?.history === "function";
+
+  // The rolls this screen may read, newest first: a page of the campaign's log on the server (numbers below `before`,
+  // `limit` at most, `more` when older ones are left), or the whole history of this browser's session.
+  async function history({ before, limit } = {}) {
+    const host = serverDice();
+    if (host && typeof host.history === "function") {
+      const page = await host.history({ ...(before ? { before } : {}), ...(limit ? { limit } : {}) });
+      return { rolls: (page?.rolls || []).map(diceRecordFromServerRoll).filter(Boolean), more: page?.more === true, server: true };
+    }
+    const session = readSession();
+    return { rolls: Array.isArray(session) ? session : [], more: false, server: false };
+  }
+
+  return { roll, onRoll, canRollToGm, historyFromServer, history };
 }
