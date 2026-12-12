@@ -1177,7 +1177,8 @@
         "sheenRoughness": 0.4,
         "clearcoat": 1,
         "clearcoatRoughness": 0.12
-      }
+      },
+      "animation": "shimmer"
     },
     "crystal": {
       "label": "Cristallo",
@@ -1208,7 +1209,8 @@
         "envMapIntensity": 2.2,
         "emissive": "#ffffff",
         "emissiveIntensity": 1.1
-      }
+      },
+      "animation": "shimmer"
     },
     "phosphor": {
       "label": "Fosforescente",
@@ -1224,7 +1226,8 @@
       "params": {
         "emissive": "#6dff7a",
         "emissiveIntensity": 1.8
-      }
+      },
+      "animation": "pulse"
     },
     "marble": {
       "label": "Marmo",
@@ -1256,7 +1259,8 @@
       "params": {
         "emissive": "#ffffff",
         "emissiveIntensity": 2.4
-      }
+      },
+      "animation": "flow"
     },
     "dragon": {
       "label": "Pelle di drago",

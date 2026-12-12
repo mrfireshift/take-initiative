@@ -399,3 +399,19 @@ test("TD-19/TD-20: i tiri si urtano, i dadi fermi si prendono dalla mappa (contr
   assert.match(board, /if \(typeof host\.onGrab === "function"\) host\.onGrab\(grabbed\)/);
   assert.match(board, /diceService\.roll\(\{ parsed, throws, player: \{ id, name, connectionId \}, character, style, visibility, board: place \}\)/);
 });
+
+test("TD-25: Lava, Fosforescente, Madreperla e Cristallo si muovono, a 30 fotogrammi al secondo, e mai con il movimento ridotto", async () => {
+  const { readFileSync } = await import("node:fs");
+  const scene = readFileSync(new URL("../src/diceScene.js", import.meta.url), "utf8");
+  const assets = JSON.parse(readFileSync(new URL("../src/diceAssets.json", import.meta.url), "utf8"));
+  assert.deepEqual(Object.fromEntries(Object.entries(assets.styles).filter(([, style]) => style.animation).map(([key, style]) => [key, style.animation])),
+    { pearl: "shimmer", crystal: "shimmer", phosphor: "pulse", lava: "flow" });
+  // The glow runs on the die's own points (no seams between the faces), one clock for every die.
+  assert.match(scene, /vDiePoint = position;/);
+  assert.match(scene, /totalEmissiveRadiance \*= 0\.45 \+ 1\.1 \* diceFlow\(vDiePoint, uDiceTime\)/);
+  assert.match(scene, /export function animateDiceMaterials\(seconds\)/);
+  // The board keeps drawing while such a die is on it, slower when nothing else moves; reduced motion stops it.
+  assert.match(scene, /const styleMoving = \(\) => !prefersReducedMotion\(\) && \[\.\.\.rolls\.values\(\)\]\.some\(\(roll\) => roll\.objects\.some\(\(object\) => object\.animated\)\);/);
+  assert.match(scene, /else if \(styleMoving\(\)\) schedule\(STYLE_FRAME_MS\);/);
+  assert.match(scene, /const STYLE_FRAME_MS = 33;/);
+});
