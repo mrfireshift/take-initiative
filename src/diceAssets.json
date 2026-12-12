@@ -1149,7 +1149,7 @@
       "density": 2,
       "params": {
         "clearcoat": 0.25,
-        "clearcoatRoughness": 0.2,
+        "clearcoatRoughness": 0.4,
         "envMapIntensity": 1.8,
         "metalness": 1
       }
@@ -1176,7 +1176,7 @@
         "sheenColor": "#ffd0e4",
         "sheenRoughness": 0.4,
         "clearcoat": 1,
-        "clearcoatRoughness": 0.12
+        "clearcoatRoughness": 0.4
       },
       "animation": "shimmer",
       "animationStrength": 0.45
@@ -1206,7 +1206,7 @@
           750
         ],
         "clearcoat": 1,
-        "clearcoatRoughness": 0.03,
+        "clearcoatRoughness": 0.4,
         "envMapIntensity": 2.2,
         "emissive": "#ffffff",
         "emissiveIntensity": 1.1
@@ -1243,7 +1243,7 @@
       "density": 2,
       "params": {
         "clearcoat": 0.7,
-        "clearcoatRoughness": 0.15,
+        "clearcoatRoughness": 0.4,
         "metalness": 1
       }
     },
@@ -1257,10 +1257,13 @@
         "normal": "dice/materials/iron/normal.jpg",
         "emissive": "dice/materials/lava/emissive.jpg"
       },
-      "density": 1.8,
+      "density": 2,
       "params": {
+        "metalness": 1,
         "emissive": "#ffffff",
-        "emissiveIntensity": 1.6
+        "emissiveIntensity": 1.8,
+        "clearcoat": 0.6,
+        "clearcoatRoughness": 0.4
       },
       "animation": "flow"
     },
@@ -1302,7 +1305,7 @@
         "sheen": 0.4,
         "sheenColor": "#e6f6ff",
         "clearcoat": 1,
-        "clearcoatRoughness": 0.08,
+        "clearcoatRoughness": 0.4,
         "envMapIntensity": 1.6
       }
     },
@@ -1321,8 +1324,8 @@
       "params": {
         "transparent": true,
         "metalness": 1,
-        "clearcoat": 1,
-        "clearcoatRoughness": 0.05,
+        "clearcoat": 0.35,
+        "clearcoatRoughness": 0.4,
         "emissive": "#ffffff",
         "emissiveIntensity": 0.9,
         "envMapIntensity": 1.3

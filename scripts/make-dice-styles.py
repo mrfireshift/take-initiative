@@ -166,6 +166,14 @@ def mix(a, b, t):
     return a * (1 - t) + b * t
 
 
+def halo(numbers, size=15):
+    """A soft dark ring around the numbers (dilated, blurred, minus the numbers), to read them on a busy pattern."""
+    from PIL import ImageFilter
+    picture = Image.fromarray((clamp(numbers) * 255).astype(np.uint8), "L")
+    grown = picture.filter(ImageFilter.MaxFilter(size)).filter(ImageFilter.GaussianBlur(size / 3))
+    return clamp(np.asarray(grown, np.float32) / 255 - numbers)
+
+
 def clamp(x, lo=0.0, hi=1.0):
     return np.clip(x, lo, hi)
 
@@ -259,19 +267,26 @@ def main():
         "orm": orm(occlusion, mix(0.28 + 0.06 * cloud, 0.3, numbers), mix(np.zeros_like(cloud), 1.0, numbers)),
     }
 
-    # Lava: black basalt split by glowing cracks; the numbers glow as the cracks.
-    warp = np.stack([fbm(P * 2.0, 3, 51 + i) for i in range(3)], -1) - 0.5
-    f1, f2, _ = voronoi(P * 3.0 + warp * 0.7, 52)
-    crack = clamp(1 - (f2 - f1) / 0.09) ** 1.4
-    heat = fbm(P * 4.5, 4, 53)
-    crack_full = up(crack)
-    heat_full = up(heat)
-    rock = rgb(0.075, 0.065, 0.065) * (0.65 + 0.7 * up(fbm(P * 9.0, 4, 54)))[..., None]
-    glow = rgb(1.0, 0.36, 0.04) * (0.55 + 0.45 * heat_full)[..., None]
+    # Lava (the user's picture, 12/12): grey speckled stone, grains of black, white and brown, with patches glowing
+    # orange from within; the numbers gold, set off by a dark halo.
+    f1, f2, ident = voronoi(P * 26.0, 51)
+    grains = np.select([ident < 0.3, ident < 0.52, ident < 0.62, ident < 0.74], [0, 1, 2, 3], 4)
+    grain_colours = np.array([[0.4, 0.4, 0.42], [0.05, 0.05, 0.06], [0.8, 0.8, 0.78], [0.3, 0.2, 0.19], [0.52, 0.51, 0.5]], np.float32)
+    stone = up(grain_colours[grains] * (0.85 + 0.3 * fbm(P * 40.0, 2, 52))[..., None])
+    warp = np.stack([fbm(P * 2.0, 3, 53 + i) for i in range(3)], -1) - 0.5
+    heat = fbm(P * 2.6 + warp * 1.2, 5, 56)
+    patch = up(clamp((heat - 0.5) / 0.14))
+    core = up(clamp((heat - 0.6) / 0.1))
+    glow = mix(rgb(0.92, 0.28, 0.02), rgb(1.0, 0.6, 0.14), core)
+    lava_halo = halo(numbers)
+    patch = patch * (1 - lava_halo)
+    core = core * (1 - lava_halo)
+    body = mix(stone, glow, patch * 0.85)
+    body = body * (1 - 0.55 * lava_halo)[..., None]
     out["lava"] = {
-        "albedo": mix(mix(rock, rgb(0.85, 0.32, 0.06), crack_full), rgb(1.0, 0.72, 0.3), numbers),
-        "orm": orm(occlusion, mix(mix(0.88, 0.55, crack_full), 0.5, numbers), np.zeros_like(heat_full)),
-        "emissive": clamp(mix(glow * crack_full[..., None], rgb(1.0, 0.78, 0.38), numbers)),
+        "albedo": mix(body, rgb(0.95, 0.74, 0.32), numbers),
+        "orm": orm(occlusion, mix(0.38, 0.3, numbers), clamp(numbers)),
+        "emissive": clamp(glow * (patch * (0.35 + 0.65 * core))[..., None] * (1 - numbers)[..., None]),
     }
 
     # Pelle di drago (the user's picture, 12/12): small domed scales, teal and grey, dark between them and misted
@@ -297,7 +312,7 @@ def main():
     cracks = up(clamp(1 - np.abs(np.sin((P[..., 0] * 2.3 - P[..., 2] * 1.9 + fbm(P * 2.6, 4, 72) * 3.0) * np.pi)) / 0.035) * 0.6)
     frosty = clamp(frost + cracks)
     out["ice"] = {
-        "albedo": mix(mix(rgb(0.5, 0.78, 1.0), rgb(0.88, 0.95, 1.0), frosty), rgb(0.98, 0.99, 1.0), numbers),
+        "albedo": mix(mix(rgb(0.5, 0.78, 1.0), rgb(0.88, 0.95, 1.0), frosty), rgb(0.05, 0.16, 0.42), numbers),
         "orm": orm(np.ones_like(frost), mix(0.04 + 0.55 * frosty, 0.75, numbers), np.zeros_like(frost)),
         "alpha": clamp(0.82 + 0.18 * frosty + numbers),
     }
@@ -313,12 +328,15 @@ def main():
     resin = mix(rgb(0.24, 0.06, 0.01), rgb(0.78, 0.32, 0.04), depth ** 1.3)
     resin = mix(resin, rgb(0.08, 0.03, 0.015), smoke * 0.85)
     gold_leaf = rgb(1.0, 0.8, 0.38) * (0.7 + 0.45 * crinkle)[..., None]
-    body = mix(resin, gold_leaf, flakes)
+    amber_halo = halo(numbers, 19)
+    flakes = flakes * (1 - amber_halo)
+    body = mix(resin, gold_leaf, flakes) * (1 - 0.7 * amber_halo)[..., None]
     out["amber"] = {
-        "albedo": mix(body, rgb(0.95, 0.74, 0.32), numbers),
-        "orm": orm(occlusion, mix(mix(0.08, 0.3, flakes), 0.25, numbers), clamp(flakes + numbers)),
-        "alpha": clamp(0.86 + 0.14 * flakes + numbers),
-        "emissive": clamp(resin * (0.3 * (1 - smoke))[..., None] * (1 - numbers)[..., None] + gold_leaf * (0.2 * flakes)[..., None]),
+        "albedo": mix(body, rgb(1.0, 0.88, 0.55), numbers),
+        "orm": orm(occlusion, mix(mix(0.08, 0.3, flakes), 0.3, numbers), clamp(flakes + numbers)),
+        "alpha": clamp(0.86 + 0.14 * flakes + numbers + amber_halo),
+        "emissive": clamp(resin * (0.3 * (1 - smoke) * (1 - amber_halo))[..., None] * (1 - numbers)[..., None]
+                          + gold_leaf * (0.2 * flakes)[..., None] + rgb(1.0, 0.82, 0.45) * (0.45 * numbers)[..., None]),
     }
 
     for style, maps in out.items():
