@@ -519,12 +519,20 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
   let timer = 0;
   let disposed = false;
 
-  // TD-21: a die over the map a little bigger, as seen from above (BOARD_PERSPECTIVE).
+  // TD-21: a die over the map a little bigger, as seen from above (BOARD_PERSPECTIVE). TD-22: the dice of a roll keep
+  // their places on the map at any zoom (its group keeps the scale of its throw), each one of the screen's size.
   function heights() {
     for (const roll of rolls.values()) {
-      for (const object of roll.objects) object.pivot.scale.setScalar(1 + BOARD_PERSPECTIVE * Math.max(0, object.body.position.y - BOARD_REST_HEIGHT));
+      const size = diceScale / roll.group.scale.x;
+      for (const object of roll.objects) object.pivot.scale.setScalar(size * (1 + BOARD_PERSPECTIVE * Math.max(0, object.body.position.y - BOARD_REST_HEIGHT)));
     }
   }
+  // A point (x, z) of the group of `from` in the group of `to`, the same point of the map. Heights stay in the dice's
+  // units: the dice of both are drawn of the screen's size.
+  const across = (from, to, x, z) => ({
+    x: (from.group.position.x - to.group.position.x + x * from.group.scale.x) / to.group.scale.x,
+    z: (from.group.position.z - to.group.position.z + z * from.group.scale.x) / to.group.scale.x,
+  });
   const render = () => { if (!disposed) { heights(); renderer.render(scene, camera); } };
   function setView(next) {
     view = { ...view, ...next };
@@ -546,10 +554,12 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
     render();
   }
 
-  // A roll's group at its map point, its dice of the screen's size at this zoom (TD-15).
+  // A roll's group at its map point, its dice of the screen's size at this zoom (TD-15). TD-22: a thrown roll keeps the
+  // scale of its throw (`anchored`), so that its dice stay where they are on the map when the view zooms; the hand
+  // follows the zoom (its dice go with the pointer).
   function placeGroup(roll) {
     roll.group.position.set(roll.point.x / unit, 0, roll.point.y / unit);
-    roll.group.scale.setScalar(diceScale);
+    roll.group.scale.setScalar(!roll.hand && roll.anchored ? roll.anchored : diceScale);
   }
 
   function newRoll(id, point, dpi) {
@@ -755,6 +765,8 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
     const previous = rolls.get(id);
     const carried = previous?.hand && previous.style === style && previous.objects.length === dice.length ? previous.objects : null;
     const roll = newRoll(id, { x: place.x, y: place.y }, place.dpi);
+    roll.anchored = diceScale;
+    placeGroup(roll);
     roll.style = style;
     roll.keys = dice.map((die) => die.key);
     const box = { ...place.box, roof: 4 };
@@ -797,15 +809,11 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
     roll.claims = claims;
     for (const claim of claims) claim.object.pushedBy = roll.id;
     const posePushed = (index) => {
-      const scale = roll.group.scale.x;
       for (const claim of claims) {
         if (claim.object.pushedBy !== roll.id || rolls.get(claim.owner.id) !== claim.owner) continue;
         const state = pushed[claim.slot][Math.min(index, pushed[claim.slot].length - 1)];
-        claim.object.body.position.set(
-          state.position[0] + (roll.group.position.x - claim.owner.group.position.x) / scale,
-          state.position[1],
-          state.position[2] + (roll.group.position.z - claim.owner.group.position.z) / scale,
-        );
+        const at = across(roll, claim.owner, state.position[0], state.position[2]);
+        claim.object.body.position.set(at.x, state.position[1], at.z);
         claim.object.body.quaternion.set(state.quaternion.x, state.quaternion.y, state.quaternion.z, state.quaternion.w);
       }
     };
@@ -883,25 +891,23 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
   // its walls lie on the map and may be knocked over; a roll still rolling keeps its course, an obstacle; the dice
   // another throw is moving are obstacles where they are. `claims` says which roll's die each lying one is.
   function othersFor(roll, box) {
-    const scale = roll.group.scale.x;
     const others = [];
     const claims = [];
     for (const other of rolls.values()) {
       if (other === roll || other.hand || other.fading || !other.objects.length || !other.keys) continue;
-      const dx = (other.group.position.x - roll.group.position.x) / scale;
-      const dz = (other.group.position.z - roll.group.position.z) / scale;
+      const here = (x, y, z) => { const at = across(other, roll, x, z); return [at.x, y, at.z]; };
       other.objects.forEach((object, index) => {
         const key = other.keys[index];
         if (!key) return;
         const at = object.body.position;
         const q = object.body.quaternion;
-        const position = [at.x + dx, at.y, at.z + dz];
+        const position = here(at.x, at.y, at.z);
         const quaternion = { x: q.x, y: q.y, z: q.z, w: q.w };
         let path = null;
         if (object.pushedBy) path = [{ position, quaternion }];
         else if (!other.done) {
           path = other.frames
-            ? other.frames.slice(other.frameIndex ?? 0).map((frame) => ({ position: [frame[index].position[0] + dx, frame[index].position[1], frame[index].position[2] + dz], quaternion: frame[index].quaternion }))
+            ? other.frames.slice(other.frameIndex ?? 0).map((frame) => ({ position: here(...frame[index].position), quaternion: frame[index].quaternion }))
             : [{ position, quaternion }];
         } else if (Math.abs(position[0] - box.cx) > box.halfX - 0.05 || Math.abs(position[2] - box.cz) > box.halfZ - 0.05) return;
         if (!path) claims.push({ owner: other, object, index, slot: claims.length, from: { position, quaternion } });
@@ -925,11 +931,8 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
       const body = claim.object.body;
       const quaternion = { x: body.quaternion.x, y: body.quaternion.y, z: body.quaternion.z, w: body.quaternion.w };
       // Where it lay, in its roll's group.
-      const scale = roll.group.scale.x;
-      const shift = Math.hypot(
-        body.position.x - claim.from.position[0] + (owner.group.position.x - roll.group.position.x) / scale,
-        body.position.z - claim.from.position[2] + (owner.group.position.z - roll.group.position.z) / scale,
-      );
+      const lay = across(roll, owner, claim.from.position[0], claim.from.position[2]);
+      const shift = Math.hypot(body.position.x - lay.x, body.position.z - lay.z);
       const turned = 1 - Math.abs(quaternion.x * claim.from.quaternion.x + quaternion.y * claim.from.quaternion.y + quaternion.z * claim.from.quaternion.z + quaternion.w * claim.from.quaternion.w);
       if (shift < 0.002 && turned < 1e-5) continue;
       moved.add(owner.id);
@@ -1073,6 +1076,9 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
       values: roll.real?.map((die) => die.value) ?? null,
       done: Boolean(roll.done),
       motion: roll.motion ?? null,
+      // TD-22: the scale each die is drawn at (the screen's dice: diceScale), after the zoom.
+      drawn: roll.objects.map((object) => { heights(); const size = new Vector3(); object.pivot.getWorldScale(size); return Math.round(size.x * 10000) / 10000; }),
+      diceScale: Math.round(diceScale * 10000) / 10000,
     }));
   }
   // The frames drawn since the last call: how many, the mean and the worst time between two, in ms.
