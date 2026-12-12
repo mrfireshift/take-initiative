@@ -41,13 +41,14 @@ test("lo storico della sessione tiene gli ultimi tiri, dal più recente", () => 
 });
 
 test("lo stile dei dadi è una preferenza di questo browser, Ferro per default", () => {
-  // The Dice's eight, and TD-23's three colour variants.
-  assert.equal(DICE_STYLE_KEYS.length, 11);
-  assert.equal(normalizeLocalOptions({ tools: { diceStyle: "bone" } }).tools.diceStyle, "bone");
-  assert.equal(createDefaultLocalOptions().tools.diceStyle, DEFAULT_DICE_STYLE);
+  // The Dice's eight and TD-24's eight; TD-23's variants, stored in a browser, become the default.
+  assert.equal(DICE_STYLE_KEYS.length, 16);
+  assert.equal(normalizeLocalOptions({ tools: { diceStyle: "bone" } }).tools.diceStyle, "iron");
   assert.equal(normalizeLocalOptions({ tools: { diceStyle: "glass" } }).tools.diceStyle, "glass");
+  assert.equal(createDefaultLocalOptions().tools.diceStyle, DEFAULT_DICE_STYLE);
+  assert.equal(normalizeLocalOptions({ tools: { diceStyle: "crystal" } }).tools.diceStyle, "crystal");
   assert.equal(normalizeLocalOptions({ tools: { diceStyle: "plastica" } }).tools.diceStyle, "iron");
-  assert.equal(selectDiceStyle(resolveOptions({ local: { tools: { diceStyle: "walnut" } } })), "walnut");
+  assert.equal(selectDiceStyle(resolveOptions({ local: { tools: { diceStyle: "dragon" } } })), "dragon");
   assert.equal(normalizeDiceStyle(undefined), "iron");
 });
 
@@ -69,10 +70,10 @@ test("i tiri condivisi portano stile e personaggio, e chi entra dopo legge l'ult
   const { DICE_LAST_ROLL_KEY, assignedCharacterName, diceNoticeQueueWith, lastRollsFromParty } = await import("../src/diceTrayCore.js");
   const result = rollDiceFormula(parseDiceFormula("1d20+2"));
   const make = (id, at, extra = {}) => createDiceRollRecord({
-    id, result, throws: [], player: { id: "p-1", name: "Mario" }, style: "galaxy", at, ...extra,
+    id, result, throws: [], player: { id: "p-1", name: "Mario" }, style: "lava", at, ...extra,
   });
   const first = make("11111111-1111-4111-8111-111111111111", 10);
-  assert.equal(normalizeDiceRollRecord(first).style, "galaxy");
+  assert.equal(normalizeDiceRollRecord(first).style, "lava");
   assert.equal(normalizeDiceRollRecord({ ...first, style: "boh" }).style, DEFAULT_DICE_STYLE);
   const later = make("22222222-2222-4222-8222-222222222222", 20);
   const hidden = make("33333333-3333-4333-8333-333333333333", 30, { hidden: true });
@@ -167,19 +168,26 @@ test("il risultato sta sul vassoio, la × lo svuota, Tira è il pulsante princip
   assert.match(tray, /formula\.value = "";\n  renderCounts\(\);/, "every throw starts from empty dice");
 });
 
-test("TD-23: le varianti di colore (rosso metallico, vetro verde, osso) hanno materiale, etichetta e anteprime", async () => {
+test("TD-24: gli otto stili generati hanno materiale, etichetta e anteprime, dopo quelli della Dice; le varianti di TD-23 non ci sono più", async () => {
   const { readFileSync, existsSync } = await import("node:fs");
   const assets = JSON.parse(readFileSync(new URL("../src/diceAssets.json", import.meta.url), "utf8"));
   const tray = readFileSync(new URL("../src/dice-tray.js", import.meta.url), "utf8");
-  for (const [key, label, of] of [["redsteel", "Rosso metallico", "iron"], ["glassgreen", "Vetro verde", "glass"], ["bone", "Osso", "iron"]]) {
+  const labels = { gold: "Oro antico", pearl: "Madreperla", crystal: "Cristallo", phosphor: "Fosforescente", marble: "Marmo", lava: "Lava", dragon: "Pelle di drago", ice: "Ghiaccio" };
+  const dice = ["galaxy", "gemstone", "glass", "iron", "nebula", "sunrise", "sunset", "walnut"];
+  assert.deepEqual([...DICE_STYLE_KEYS], [...dice, ...Object.keys(labels)]);
+  for (const [key, label] of Object.entries(labels)) {
     const style = assets.styles[key];
     assert.equal(style.label, label);
-    assert.equal(style.variantOf, of);
-    assert.ok(DICE_STYLE_KEYS.includes(key));
+    assert.equal(style.generated, true);
+    assert.equal(style.maps.normal, "dice/materials/iron/normal.jpg", "i numeri incisi del Ferro");
     assert.match(tray, new RegExp(`${key}: "${label}"`));
     for (const file of Object.values(style.maps)) assert.ok(existsSync(new URL(`../public/${file}`, import.meta.url)), file);
     for (const die of ["d4", "d6", "d8", "d10", "d12", "d20", "d100"]) assert.ok(existsSync(new URL(`../public/dice/previews/${key}/${die}.png`, import.meta.url)), `${key}/${die}`);
   }
-  // Every style of the list has its material.
-  for (const key of DICE_STYLE_KEYS) assert.ok(assets.styles[key], key);
+  for (const old of ["redsteel", "glassgreen", "bone"]) {
+    assert.equal(assets.styles[old], undefined, old);
+    assert.doesNotMatch(tray, new RegExp(`\\b${old}:`), old);
+  }
+  assert.deepEqual(Object.keys(assets.styles).filter((key) => key !== "tray"), [...dice, ...Object.keys(labels)]);
+  for (const key of dice) assert.ok(existsSync(new URL(`../public/dice/previews/${key}/d20.png`, import.meta.url)), key);
 });

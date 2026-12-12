@@ -1137,59 +1137,167 @@
       "density": 1.5,
       "params": {}
     },
-    "redsteel": {
-      "label": "Rosso metallico",
-      "variantOf": "iron",
-      "material": "standard",
+    "gold": {
+      "label": "Oro antico",
+      "generated": true,
+      "material": "physical",
       "maps": {
-        "albedo": "dice/materials/iron/albedo.jpg",
-        "orm": "dice/materials/iron/orm.jpg",
+        "albedo": "dice/materials/gold/albedo.jpg",
+        "orm": "dice/materials/gold/orm.jpg",
         "normal": "dice/materials/iron/normal.jpg"
       },
       "density": 2,
       "params": {
-        "metalness": 1,
-        "color": "#e0463c"
+        "clearcoat": 0.25,
+        "clearcoatRoughness": 0.2,
+        "envMapIntensity": 1.8,
+        "metalness": 1
       }
     },
-    "glassgreen": {
-      "label": "Vetro verde",
-      "variantOf": "glass",
+    "pearl": {
+      "label": "Madreperla",
+      "generated": true,
       "material": "physical",
       "maps": {
-        "albedo": "dice/materials/glassgreen/albedo.jpg",
-        "mask": "dice/materials/glass/mask.png",
-        "normal": "dice/materials/glass/normal.jpg"
+        "albedo": "dice/materials/pearl/albedo.jpg",
+        "orm": "dice/materials/pearl/orm.jpg",
+        "normal": "dice/materials/iron/normal.jpg",
+        "thickness": "dice/materials/pearl/thickness.jpg"
+      },
+      "density": 1.4,
+      "params": {
+        "iridescence": 1,
+        "iridescenceIOR": 1.8,
+        "iridescenceThicknessRange": [
+          300,
+          900
+        ],
+        "sheen": 0.3,
+        "sheenColor": "#ffd0e4",
+        "sheenRoughness": 0.4,
+        "clearcoat": 1,
+        "clearcoatRoughness": 0.12
+      }
+    },
+    "crystal": {
+      "label": "Cristallo",
+      "generated": true,
+      "material": "physical",
+      "maps": {
+        "albedo": "dice/materials/crystal/albedo.jpg",
+        "orm": "dice/materials/crystal/orm.jpg",
+        "normal": "dice/materials/iron/normal.jpg",
+        "alpha": "dice/materials/crystal/alpha.jpg",
+        "emissive": "dice/materials/crystal/emissive.jpg"
       },
       "density": 1.5,
       "params": {
-        "sheen": 1,
-        "sheenColor": "#7dffa0",
-        "roughness": 0.3,
-        "metalness": 0,
-        "transmission": 1,
-        "thickness": 2,
-        "envMapIntensity": 1,
-        "attenuationColor": "#1fbf4a",
-        "attenuationDistance": 0.08
+        "transparent": true,
+        "roughness": 1,
+        "metalness": 1,
+        "ior": 2.1,
+        "specularIntensity": 1,
+        "iridescence": 0.85,
+        "iridescenceIOR": 1.8,
+        "iridescenceThicknessRange": [
+          250,
+          750
+        ],
+        "clearcoat": 1,
+        "clearcoatRoughness": 0.03,
+        "envMapIntensity": 2.2,
+        "emissive": "#ffffff",
+        "emissiveIntensity": 1.1
       }
     },
-    "bone": {
-      "label": "Osso",
-      "variantOf": "iron",
+    "phosphor": {
+      "label": "Fosforescente",
+      "generated": true,
       "material": "physical",
       "maps": {
-        "albedo": "dice/materials/iron/albedo.jpg",
-        "orm": "dice/materials/iron/orm.jpg",
+        "albedo": "dice/materials/phosphor/albedo.jpg",
+        "orm": "dice/materials/phosphor/orm.jpg",
+        "normal": "dice/materials/iron/normal.jpg",
+        "emissive": "dice/materials/phosphor/emissive.jpg"
+      },
+      "density": 1.2,
+      "params": {
+        "emissive": "#6dff7a",
+        "emissiveIntensity": 1.8
+      }
+    },
+    "marble": {
+      "label": "Marmo",
+      "generated": true,
+      "material": "physical",
+      "maps": {
+        "albedo": "dice/materials/marble/albedo.jpg",
+        "orm": "dice/materials/marble/orm.jpg",
         "normal": "dice/materials/iron/normal.jpg"
       },
-      "density": 1.6,
+      "density": 2,
       "params": {
+        "clearcoat": 0.7,
+        "clearcoatRoughness": 0.15,
+        "metalness": 1
+      }
+    },
+    "lava": {
+      "label": "Lava",
+      "generated": true,
+      "material": "physical",
+      "maps": {
+        "albedo": "dice/materials/lava/albedo.jpg",
+        "orm": "dice/materials/lava/orm.jpg",
+        "normal": "dice/materials/iron/normal.jpg",
+        "emissive": "dice/materials/lava/emissive.jpg"
+      },
+      "density": 1.8,
+      "params": {
+        "emissive": "#ffffff",
+        "emissiveIntensity": 2.4
+      }
+    },
+    "dragon": {
+      "label": "Pelle di drago",
+      "generated": true,
+      "material": "physical",
+      "maps": {
+        "albedo": "dice/materials/dragon/albedo.jpg",
+        "orm": "dice/materials/dragon/orm.jpg",
+        "normal": "dice/materials/iron/normal.jpg",
+        "bump": "dice/materials/dragon/bump.jpg"
+      },
+      "density": 1.5,
+      "params": {
+        "metalness": 1,
+        "bumpScale": 1.6,
+        "sheen": 0.2,
+        "sheenColor": "#7fe0c8",
+        "sheenRoughness": 0.5
+      }
+    },
+    "ice": {
+      "label": "Ghiaccio",
+      "generated": true,
+      "material": "physical",
+      "maps": {
+        "albedo": "dice/materials/ice/albedo.jpg",
+        "orm": "dice/materials/ice/orm.jpg",
+        "normal": "dice/materials/iron/normal.jpg",
+        "alpha": "dice/materials/ice/alpha.jpg"
+      },
+      "density": 1.3,
+      "params": {
+        "transparent": true,
         "metalness": 0,
-        "roughness": 2.2,
-        "color": "#efe4c8",
-        "clearcoat": 0.3,
-        "clearcoatRoughness": 0.6
+        "ior": 1.31,
+        "specularIntensity": 1,
+        "sheen": 0.4,
+        "sheenColor": "#e6f6ff",
+        "clearcoat": 1,
+        "clearcoatRoughness": 0.08,
+        "envMapIntensity": 1.6
       }
     },
     "tray": {

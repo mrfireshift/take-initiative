@@ -76,6 +76,6 @@ test("gli asset elencati esistono e ogni materiale ha le sue mappe", () => {
     ...Object.values(assets.styles).flatMap((style) => Object.values(style.maps)),
   ];
   for (const file of files) assert.ok(existsSync(new URL(`../public/${file}`, import.meta.url)), file);
-  assert.equal(Object.keys(assets.styles).filter((key) => key !== "tray").length, 11, "gli otto della Dice e le tre varianti di TD-23");
+  assert.equal(Object.keys(assets.styles).filter((key) => key !== "tray").length, 16, "gli otto della Dice e gli otto generati di TD-24");
   assert.match(assets.source.license, /GPL-3\.0/);
 });

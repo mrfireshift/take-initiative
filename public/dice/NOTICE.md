@@ -6,6 +6,6 @@ Copyright (C) 2023 Owlbear Rodeo, distribuiti secondo la GNU GPLv3
 (vedi LICENSE nella radice del repository). Importati con
 scripts/import-owlbear-dice-assets.mjs.
 
-Gli stili Rosso metallico, Vetro verde e Osso sono varianti di colore del Ferro e del Vetro: i loro materiali sono in
-src/diceAssets.json ("variantOf"), le loro immagini (materials/glassgreen, previews/redsteel, previews/glassgreen,
-previews/bone) sono ricolorate da quelle della Dice con scripts/recolor-dice-variants.py, e restano sotto la GPLv3.
+Gli stili Oro antico, Madreperla, Cristallo, Fosforescente, Marmo, Lava, Pelle di drago e Ghiaccio sono generati
+("generated" in src/diceAssets.json): i numeri e la loro incisione vengono dallo stile Ferro della Dice, i motivi da
+scripts/make-dice-styles.py, le anteprime da scripts/render-dice-previews.mjs. Restano sotto la GPLv3.

@@ -39,7 +39,7 @@ test("TD-1 su Owlbear: il browser estrae, manda il tiro agli altri e lo lascia n
   const sdk = fakeSdk();
   const service = createDiceService({ sdk });
   const parsed = parsedOf("1d20+2d100+3", "advantage");
-  const record = await service.roll({ parsed, throws: throwsOf(parsed), player, character: "Eroe", style: "walnut" });
+  const record = await service.roll({ parsed, throws: throwsOf(parsed), player, character: "Eroe", style: "marble" });
   assert.equal(record.playerId, "p1");
   assert.equal(record.formula, "2d20kh1+2d100+3");
   assert.equal(record.throws.length, 6);
@@ -87,17 +87,17 @@ test("TD-1 nel VTT: la richiesta strutturata va al server, il record viene dai s
   const service = createDiceService({ sdk, serverDice: () => server });
   const parsed = parsedOf("1d20-1d4+5", "disadvantage");
   const throws = throwsOf(parsed);
-  const record = await service.roll({ parsed, throws, player, character: "Eroe", style: "galaxy" });
+  const record = await service.roll({ parsed, throws, player, character: "Eroe", style: "lava" });
   assert.deepEqual(server.requests[0], {
     groups: [{ sides: 20, count: 2, sign: 1, keep: { mode: "low", count: 1 } }, { sides: 4, count: 1, sign: -1 }],
     modifier: 5,
     visibility: "public",
-    data: { formula: "2d20kl1-1d4+5", throws, style: "galaxy", character: "Eroe", playerName: "Mario" },
+    data: { formula: "2d20kl1-1d4+5", throws, style: "lava", character: "Eroe", playerName: "Mario" },
   });
   assert.equal(record.id, "srv-1");
   assert.equal(record.playerName, "Mario (registro)", "il nome del giocatore è quello del registro della campagna");
   assert.equal(record.character, "Eroe");
-  assert.equal(record.style, "galaxy");
+  assert.equal(record.style, "lava");
   assert.deepEqual(record.throws, throws);
   assert.equal(record.total, 3 - 2 + 5);
   assert.equal(sdk.sent.length, 0, "nel VTT il tiro lo consegna il server");

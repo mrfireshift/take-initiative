@@ -13,8 +13,12 @@ test("il suono dipende dal peso del dado e da cosa colpisce, come nella Dice", (
   assert.equal(dieWeightClass("d20", "iron"), "heavy");
   assert.equal(dieWeightClass("d4", "iron"), "medium");
   assert.equal(dieWeightClass("d20", "glass"), "medium");
-  assert.equal(dieWeightClass("d4", "galaxy"), "light");
-  assert.equal(dieWeightClass("d20", "redsteel"), "heavy", "il rosso metallico è di metallo (TD-23)");
+  // TD-24: the gold and the marble are heavy, as the iron.
+  assert.equal(dieWeightClass("d20", "gold"), "heavy");
+  assert.equal(dieWeightClass("d4", "gold"), "medium");
+  assert.equal(dieWeightClass("d20", "marble"), "heavy");
+  assert.equal(dieWeightClass("d20", "crystal"), "medium");
+  assert.equal(dieWeightClass("d4", "lava"), "light");
   for (const weight of ["light", "medium", "heavy"]) {
     for (const surface of ["dice", "leather", "wood"]) assert.equal(assets.sounds[weight][surface].length, 4, `${weight}/${surface}`);
   }
