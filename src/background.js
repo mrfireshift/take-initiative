@@ -17,6 +17,7 @@ import {
   unmountElevationDecorations,
 } from "./elevationDecorations.js";
 import { mountTokenSenses } from "./tokenSenses.js";
+import { mountZoneEnvironment } from "./zoneEnvironment.js";
 import { mountSpellAuraController } from "./spellAuraController.js";
 import { mountClassFeatureAuraController } from "./classFeatureAuraController.js";
 import { mountCustomAuraController } from "./customAuraController.js";
@@ -408,6 +409,8 @@ OBR.onReady(async () => {
   mountDiceTrayTool();
   // FV-8 of the VTT: the tokens' senses for the dynamic vision, from the GM's window (nothing mounts on Owlbear).
   void mountTokenSenses().catch((error) => console.warn("[token-senses]", error?.message || error));
+  // L10-2 of the VTT: the zones' physical effects drawn by the host, from the GM's window (nothing mounts on Owlbear).
+  void mountZoneEnvironment().catch((error) => console.warn("[zone-environment]", error?.message || error));
   // Silent until the table browser's userscript says hello (public/table-rotation.user.js).
   const tableOrientationBridge = createTableOrientationBridge({ obr: OBR, subscribeItems: subscribeSceneItemChanges });
   tableOrientationBridge.mount();

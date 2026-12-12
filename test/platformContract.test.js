@@ -157,6 +157,29 @@ test("L5-3 of the VTT: the game events go to a host that takes them, and nowhere
   }
 });
 
+test("L10-2 of the VTT: the zones' effects go to a host that keeps them, and nowhere else", async () => {
+  const effects = [{ kind: "darkness", magical: true, level: 2 }];
+  assert.equal(platform.setZoneEffects("zona", effects), false);
+  const previous = globalThis.window;
+  try {
+    const vtt = await import("../src/platform/vtt/index.js?l10-2");
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.41`, sdk: {}, capabilities: {} } };
+    assert.equal(vtt.setZoneEffects("zona", effects), false);
+    const seen = [];
+    const environment = { setEffects: (zone, list) => { seen.push([zone, list]); return zone === "zona"; } };
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.42`, sdk: {}, capabilities: { environmentEffects: true }, environment } };
+    assert.equal(vtt.setZoneEffects("zona", effects), true);
+    assert.equal(vtt.setZoneEffects("altra", effects), false, "the host did not keep them");
+    assert.equal(vtt.setZoneEffects("zona"), true);
+    assert.deepEqual(seen, [["zona", effects], ["altra", effects], ["zona", null]]);
+    globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.42`, sdk: {}, capabilities: { environmentEffects: true }, environment: { setEffects: () => { throw new Error("no"); } } } };
+    assert.equal(vtt.setZoneEffects("zona", effects), false);
+  } finally {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  }
+});
+
 test("FV-8 of the VTT: the senses go to a host that takes them, and nowhere else", async () => {
   const senses = [{ id: "nana", darkvision: 18 }];
   assert.equal(platform.offerSenses("take-initiative", senses), false);

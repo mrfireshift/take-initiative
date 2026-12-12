@@ -364,6 +364,20 @@ export function offerSenses(source, senses) {
   }
 }
 
+// L10-2 of the VTT (contract 1.42): a zone's physical effects ([{ kind: "obscure" | "darkness" | "light" | "silence" |
+// "block" | "terrain", … }]) for the host to keep on the zone's item and draw; null or [] takes them away. true when the
+// host took them (the GM's window, an item of the scene shown); false outside the host or with one older than 1.42.
+export function setZoneEffects(zoneId, effects) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.environment?.setEffects !== "function") return false;
+  const environment = host.environment;
+  try {
+    return environment.setEffects(zoneId, effects ?? null) === true;
+  } catch {
+    return false;
+  }
+}
+
 // SB-4 (contract 1.13): the phases of the middle button on a token of the GM's map ({ id, phase: "press" | "release" |
 // "cancel", box }, box in the units of anchorPosition). false when the host is older: then offerItemInspect.
 export function offerItemPeek(offer) {

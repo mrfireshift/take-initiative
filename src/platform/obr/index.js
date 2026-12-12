@@ -153,6 +153,11 @@ export function offerSenses() {
   return false;
 }
 
+// L10-2 of the VTT: Owlbear draws no zone's effects; the zones stay as they are (D6, EV-D12).
+export function setZoneEffects() {
+  return false;
+}
+
 // L5-3 of the VTT: nobody on Owlbear listens to the fight's events.
 export function reportGameEvent() {
   return false;
