@@ -13,11 +13,21 @@ export const BOARD_SQUARE_UNITS = 0.34;
 export const BOARD_MIN_SPEED = 1.2;
 export const BOARD_MAX_SPEED = 14;
 // TD-14: the dice in the hand hang this high over the map, pulled to the pointer by a spring (its pace in radians a
-// second, and its damping: below 1 they swing a little), each a little apart from the others.
-export const BOARD_HAND_HEIGHT = 0.6;
+// second, and its damping: below 1 they swing a little), each a little apart from the others. TD-21 (after the user's
+// trial): twice as high as at first, and their places this far apart, so that the dice do not jam against one another
+// and keep turning.
+export const BOARD_HAND_HEIGHT = 1.2;
 export const BOARD_HAND_PACE = 16;
 export const BOARD_HAND_DAMPING = 0.55;
-export const BOARD_HAND_SPREAD = 0.11;
+export const BOARD_HAND_GAP = 0.34;
+// TD-21: the map is seen straight from above: a die over it is drawn a little bigger, by this much a unit of height
+// (from BOARD_REST_HEIGHT up), so that the height shows and a die falls visibly.
+export const BOARD_PERSPECTIVE = 0.25;
+export const BOARD_REST_HEIGHT = 0.15;
+// TD-21: the dice let go turn at least this fast (radians a second) and spread out from the hand's middle at this
+// speed (scene units a second): they roll on the map instead of dropping dead.
+export const BOARD_LET_GO_SPIN = [12, 18];
+export const BOARD_LET_GO_SPREAD = [0.5, 1];
 // The longest a throw on the board rolls (the tray's is 5 s).
 export const BOARD_MAX_SECONDS = 9;
 // The gesture's speed is read on its last 100 ms.
@@ -184,14 +194,54 @@ export function boardHandPull(position, velocity, target, gravity = 19.62) {
   };
 }
 
-// TD-14: the places of `count` dice in the hand around its middle: a little ring, one die in the middle.
+// TD-14: the places of `count` dice in the hand around its middle. TD-21: at least BOARD_HAND_GAP apart: up to six on
+// one ring, more with one die in the middle and rings of 6, 12, 18… around it.
 export function boardHandPlaces(count) {
   const total = Math.max(0, Math.min(60, Math.floor(Number(count) || 0)));
   if (total <= 1) return Array.from({ length: total }, () => ({ x: 0, z: 0 }));
-  const ring = BOARD_HAND_SPREAD * Math.max(1, Math.sqrt(total / 3));
-  return Array.from({ length: total }, (_, index) => {
-    const angle = (index / total) * Math.PI * 2;
-    return { x: round(Math.cos(angle) * ring), z: round(Math.sin(angle) * ring) };
+  const onRing = (n, radius, turn = 0) => Array.from({ length: n }, (_, index) => {
+    const angle = turn + (index / n) * Math.PI * 2;
+    return { x: round(Math.cos(angle) * radius), z: round(Math.sin(angle) * radius) };
+  });
+  if (total <= 6) return onRing(total, Math.max(BOARD_HAND_GAP / 2, BOARD_HAND_GAP / (2 * Math.sin(Math.PI / total))));
+  const places = [{ x: 0, z: 0 }];
+  for (let ring = 1; places.length < total; ring += 1) {
+    places.push(...onRing(Math.min(6 * ring, total - places.length), ring * BOARD_HAND_GAP, ring * 0.5));
+  }
+  return places;
+}
+
+// TD-21: the dice as they are let go from the hand ({ position around its middle, velocity, angularVelocity,
+// rotation }, as the hand's physics leaves them), with what a hand opening gives them: each spreads out from the
+// middle (a die alone, any way), and turns at least BOARD_LET_GO_SPIN fast. `nextUnit` draws in [0, 1).
+export function boardLetGo(dice, { nextUnit = Math.random } = {}) {
+  const between = ([min, max]) => min + (max - min) * nextUnit();
+  return (Array.isArray(dice) ? dice : []).map((die) => {
+    const position = { x: 0, y: 0, z: 0, ...die?.position };
+    const velocity = { x: 0, y: 0, z: 0, ...die?.velocity };
+    const spin = { x: 0, y: 0, z: 0, ...die?.angularVelocity };
+    const out = Math.hypot(position.x, position.z);
+    const angle = out > 0.02 ? Math.atan2(position.z, position.x) : nextUnit() * Math.PI * 2;
+    const spread = between(BOARD_LET_GO_SPREAD);
+    const speed = Math.hypot(spin.x, spin.y, spin.z);
+    const least = between(BOARD_LET_GO_SPIN);
+    let turn = spin;
+    if (speed < least) {
+      // Its own spin made faster; a die nearly still turns about any axis.
+      let axis = speed > 1 ? { x: spin.x / speed, y: spin.y / speed, z: spin.z / speed } : null;
+      if (!axis) {
+        const z = nextUnit() * 2 - 1;
+        const around = nextUnit() * Math.PI * 2;
+        const flat = Math.sqrt(1 - z * z);
+        axis = { x: flat * Math.cos(around), y: flat * Math.sin(around), z };
+      }
+      turn = { x: axis.x * least, y: axis.y * least, z: axis.z * least };
+    }
+    return {
+      ...die,
+      velocity: { x: velocity.x + Math.cos(angle) * spread, y: velocity.y, z: velocity.z + Math.sin(angle) * spread },
+      angularVelocity: turn,
+    };
   });
 }
 

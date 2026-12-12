@@ -41,7 +41,7 @@ import assets from "./diceAssets.json";
 import { physicalDiceOf } from "./diceCore.js";
 import { dieCentroid, faceSymmetry, multiplyQuaternions, physicalDieAsset, upFaceValue } from "./diceFaceCore.js";
 import { audibleImpacts, dieWeightClass, impactPan } from "./diceSoundCore.js";
-import { BOARD_FADE_MS, BOARD_HAND_HEIGHT, BOARD_TURN_MS, BOARD_MAX_SECONDS, BOARD_UNIT_SCREEN_PX, boardDiceScale, boardFrustum, boardHandPlaces, boardHandPull, boardUnitPx } from "./diceBoardCore.js";
+import { BOARD_FADE_MS, BOARD_HAND_HEIGHT, BOARD_PERSPECTIVE, BOARD_REST_HEIGHT, BOARD_TURN_MS, BOARD_MAX_SECONDS, BOARD_UNIT_SCREEN_PX, boardDiceScale, boardFrustum, boardHandPlaces, boardHandPull, boardUnitPx } from "./diceBoardCore.js";
 
 export const DICE_STYLES = Object.freeze(Object.entries(assets.styles)
   .filter(([key]) => key !== "tray")
@@ -519,7 +519,13 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
   let timer = 0;
   let disposed = false;
 
-  const render = () => { if (!disposed) renderer.render(scene, camera); };
+  // TD-21: a die over the map a little bigger, as seen from above (BOARD_PERSPECTIVE).
+  function heights() {
+    for (const roll of rolls.values()) {
+      for (const object of roll.objects) object.pivot.scale.setScalar(1 + BOARD_PERSPECTIVE * Math.max(0, object.body.position.y - BOARD_REST_HEIGHT));
+    }
+  }
+  const render = () => { if (!disposed) { heights(); renderer.render(scene, camera); } };
   function setView(next) {
     view = { ...view, ...next };
     unit = boardUnitPx(view.dpi);
@@ -775,6 +781,18 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
     roll.rest = last;
     roll.frames = frames;
     roll.frameIndex = 0;
+    // For the tests: how far each die went on the map and how much it turned (radians), from its throw to rest.
+    roll.motion = dice.map((_, index) => {
+      let distance = 0;
+      let turned = 0;
+      for (let at = 1; at < frames.length; at += 1) {
+        const [a, b] = [frames[at - 1][index], frames[at][index]];
+        distance += Math.hypot(b.position[0] - a.position[0], b.position[2] - a.position[2]);
+        const dot = Math.abs(a.quaternion.x * b.quaternion.x + a.quaternion.y * b.quaternion.y + a.quaternion.z * b.quaternion.z + a.quaternion.w * b.quaternion.w);
+        turned += 2 * Math.acos(Math.min(1, dot));
+      }
+      return { distance: Math.round(distance * 100) / 100, turned: Math.round(turned * 10) / 10, seconds: Math.round((frames.length / 60) * 10) / 10 };
+    });
     // TD-19: the dice at rest that this throw may knock over are moved by it until it is over.
     roll.claims = claims;
     for (const claim of claims) claim.object.pushedBy = roll.id;
@@ -1054,6 +1072,7 @@ export async function createDiceBoard({ canvas, base = import.meta.env?.BASE_URL
       }) : null,
       values: roll.real?.map((die) => die.value) ?? null,
       done: Boolean(roll.done),
+      motion: roll.motion ?? null,
     }));
   }
   // The frames drawn since the last call: how many, the mean and the worst time between two, in ms.

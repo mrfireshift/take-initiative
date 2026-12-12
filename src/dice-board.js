@@ -6,7 +6,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { diceBoard, tableOpen, tableScreen } from "#platform";
 import { diceRollDetail, normalizeDiceRollRecord, parseDiceFormula } from "./diceCore.js";
-import { BOARD_HOLD_MS, BOARD_MIN_SPEED, BOARD_SQUARE_UNITS, BOARD_UNIT_SCREEN_PX, boardBox, boardMayLift, boardVisibilityAgain, boardTableUnitPx, boardPlace, boardThrowParameters, boardThrowsFromHand, boardToMap, mapToBoard, normalizeBoardPlace } from "./diceBoardCore.js";
+import { BOARD_HOLD_MS, BOARD_MIN_SPEED, BOARD_SQUARE_UNITS, BOARD_UNIT_SCREEN_PX, boardBox, boardMayLift, boardVisibilityAgain, boardTableUnitPx, boardPlace, boardLetGo, boardThrowParameters, boardThrowsFromHand, boardToMap, mapToBoard, normalizeBoardPlace } from "./diceBoardCore.js";
 import { physicalDiceOf } from "./diceCore.js";
 import { DICE_BOARD_CHANNEL, assignedCharacterName, diceRollHeading } from "./diceTrayCore.js";
 import { diceService } from "./diceService.js";
@@ -57,7 +57,9 @@ function placeLabels() {
     const half = (label.node.getBoundingClientRect().width || 120) / 2;
     label.node.classList.toggle("below", below);
     label.node.style.left = `${Math.min(window.innerWidth - half - 4, Math.max(half + 4, place.x))}px`;
-    label.node.style.top = `${place.y}px`;
+    // TD-21: never past the top or the bottom of the view either (dice spread from the top to the bottom edge).
+    const y = below ? Math.min(window.innerHeight - height - 10, place.y) : Math.max(height + 10, place.y);
+    label.node.style.top = `${y}px`;
   }
 }
 
@@ -156,7 +158,7 @@ function grabbed(event) {
   const held = scene.release(id, point);
   const parsed = parseDiceFormula(sides.map((count) => `1d${count}`).join("+"));
   if (!held || !parsed.ok) { scene.drop(id); idleCheck(); return; }
-  const throws = boardThrowsFromHand(held.dice);
+  const throws = boardThrowsFromHand(boardLetGo(held.dice));
   const place = boardPlace({ origin: held.origin, dpi: view.dpi, box: boardBox(view, { origin: held.origin }, scene.diceScale()) });
   if (!place) { scene.drop(id); idleCheck(); return; }
   const values = rollAgain(parsed, throws, place, style, visibility);
@@ -241,7 +243,7 @@ function handle(data) {
       if (!point || !data.record || !view) return;
       const held = scene.release(data.id, point);
       const origin = held?.origin ?? point;
-      const throws = held ? boardThrowsFromHand(held.dice) : boardThrowParameters(physicalDiceOf(data.record).length, { x: 0, z: -BOARD_MIN_SPEED });
+      const throws = held ? boardThrowsFromHand(boardLetGo(held.dice)) : boardThrowParameters(physicalDiceOf(data.record).length, { x: 0, z: -BOARD_MIN_SPEED });
       const place = boardPlace({ origin, dpi: view.dpi, box: boardBox(view, { origin }, scene.diceScale()) });
       if (!place) { scene.drop(data.id); send({ type: "released", id: data.id, throws: null, place: null }); return; }
       send({ type: "released", id: data.id, throws, place });

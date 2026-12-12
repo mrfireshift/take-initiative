@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   BOARD_BOX_LIMIT,
+  BOARD_HAND_GAP,
   BOARD_HAND_HEIGHT,
+  BOARD_LET_GO_SPIN,
   BOARD_MAX_SPEED,
   BOARD_UNIT_SCREEN_PX,
   boardDiceScale,
@@ -13,6 +15,7 @@ import {
   boardFrustum,
   boardHandPlaces,
   boardHandPull,
+  boardLetGo,
   boardMayLift,
   boardPlace,
   boardVisibilityAgain,
@@ -154,11 +157,38 @@ test("TD-14: la mano: una molla verso il puntatore che regge i dadi; i dadi atto
   assert.ok(boardHandPull({ x: 0, y: BOARD_HAND_HEIGHT, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 1, y: BOARD_HAND_HEIGHT, z: 0 }).x > 0);
   assert.ok(boardHandPull({ x: 0, y: BOARD_HAND_HEIGHT, z: 0 }, { x: 3, y: 0, z: 0 }, { x: 0, y: BOARD_HAND_HEIGHT, z: 0 }).x < 0);
   assert.deepEqual(boardHandPlaces(1), [{ x: 0, z: 0 }]);
-  const ring = boardHandPlaces(5);
-  assert.equal(ring.length, 5);
-  for (const [index, place] of ring.entries()) {
-    for (const other of ring.slice(index + 1)) assert.ok(Math.hypot(place.x - other.x, place.z - other.z) > 0.1, "non uno sull'altro");
+  // TD-21: never jammed against one another, with few dice or many.
+  for (const count of [2, 3, 5, 6, 7, 12, 20, 60]) {
+    const places = boardHandPlaces(count);
+    assert.equal(places.length, count);
+    for (const [index, place] of places.entries()) {
+      for (const other of places.slice(index + 1)) assert.ok(Math.hypot(place.x - other.x, place.z - other.z) >= BOARD_HAND_GAP - 1e-3, `${count} dadi: non si toccano`);
+    }
   }
+});
+
+test("TD-21: la mano in alto; i dadi lasciati girano e si allargano, e rotolano sulla mappa", () => {
+  assert.ok(BOARD_HAND_HEIGHT >= 1.2, "il doppio di prima");
+  let seed = 0;
+  const nextUnit = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+  const still = boardLetGo([
+    { position: { x: 0.2, y: 1.2, z: 0 }, velocity: { x: 0, y: 0, z: 0 }, angularVelocity: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } },
+    { position: { x: -0.2, y: 1.2, z: 0 }, velocity: { x: 0, y: 0, z: 0 }, angularVelocity: { x: 0.5, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } },
+    { position: { x: 0, y: 1.2, z: 0 }, velocity: { x: 3, y: 0, z: 0 }, angularVelocity: { x: 0, y: 30, z: 0 }, rotation: { x: 0, y: 0, z: 0, w: 1 } },
+  ], { nextUnit });
+  // Each spreads from the middle: the one on the right to the right, the one on the left to the left.
+  assert.ok(still[0].velocity.x > 0.4 && still[1].velocity.x < -0.4);
+  for (const die of still.slice(0, 2)) {
+    const spin = Math.hypot(die.angularVelocity.x, die.angularVelocity.y, die.angularVelocity.z);
+    assert.ok(spin >= BOARD_LET_GO_SPIN[0] - 1e-9 && spin <= BOARD_LET_GO_SPIN[1] + 1e-9, "gira abbastanza");
+  }
+  // A die already turning fast keeps its spin; the gesture's speed is kept.
+  assert.deepEqual(still[2].angularVelocity, { x: 0, y: 30, z: 0 });
+  assert.ok(still[2].velocity.x >= 3 - 1e-9);
+  assert.deepEqual(still[0].rotation, { x: 0, y: 0, z: 0, w: 1 });
+  // In the record as the thrower rolled them (boardThrowsFromHand rounds them).
+  assert.equal(boardThrowsFromHand(still).length, 3);
+  assert.deepEqual(boardLetGo(null), []);
 });
 
 // A fake host board and broadcast for the client.
@@ -253,7 +283,7 @@ test("TD-12/TD-13/TD-15: la barra dei dadi; un dado trascinato è quel dado, o l
   // The board gives back the dice's state for the server.
   assert.match(tray, /boardClient\.post\(\{ type: "release", id: ended\.id, point, record: placeholder, style \}\)/);
   const board = readFileSync(new URL("../src/dice-board.js", import.meta.url), "utf8");
-  assert.match(board, /boardThrowsFromHand\(held\.dice\)/);
+  assert.match(board, /boardThrowsFromHand\(boardLetGo\(held\.dice\)\)/);
   assert.match(board, /send\(\{ type: "released", id: data\.id, throws, place \}\)/);
   const tool = readFileSync(new URL("../src/diceTrayTool.js", import.meta.url), "utf8");
   assert.match(tool, /width: bar \? DICE_BAR_WIDTH : DICE_TRAY_WIDTH/);
