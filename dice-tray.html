@@ -304,6 +304,25 @@
       }
       .toggle:hover { background: var(--obrt-btn-bg-hover, rgba(255, 255, 255, .1)); }
       .toggle[aria-pressed="true"] { border-color: rgba(255, 255, 255, .55); background: rgba(255, 255, 255, .18); color: #fff; }
+      /* TD-5 of the VTT: «A mano», real dice written by hand. */
+      .manual-button { flex: 0 0 auto; min-height: var(--obrt-btn-height-lg, 36px); padding: 0 12px; }
+      #manualList { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
+      .manual-die { display: grid; gap: 2px; color: rgba(255, 255, 255, .62); font-size: var(--obrt-type-caption, 10px); font-weight: var(--obrt-weight-semibold, 600); }
+      .manual-die input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 5px 6px;
+        border: 1px solid rgba(255, 255, 255, .18);
+        border-radius: 8px;
+        background: rgba(0, 0, 0, .3);
+        color: #fff;
+        font: inherit;
+        font-size: var(--obrt-type-body, 12px);
+        font-variant-numeric: tabular-nums;
+      }
+      .manual-die input[aria-invalid="true"] { border-color: #fca5a5; }
+      .manual-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
+      .manual-save { border-color: rgba(255, 255, 255, .4); color: #fff; }
       #roll {
         flex: 1 1 auto;
         min-height: var(--obrt-btn-height-lg, 36px);
@@ -363,6 +382,16 @@
               <h2>Stile dei dadi</h2>
               <div id="styleList" role="radiogroup" aria-label="Stile dei dadi"></div>
             </div>
+            <div id="manualPanel" class="overlay" hidden>
+              <h2>Valori dei dadi</h2>
+              <form id="manualForm" novalidate>
+                <div id="manualList"></div>
+                <div class="manual-actions">
+                  <button id="manualCancel" class="history-button" type="button">Annulla</button>
+                  <button id="manualSave" class="history-button manual-save" type="submit">Registra</button>
+                </div>
+              </form>
+            </div>
             <div id="history" class="overlay" hidden>
               <div class="history-head">
                 <h2 id="historyTitle">Tiri della sessione</h2>
@@ -388,6 +417,7 @@
               <button id="hidden" class="toggle" type="button" aria-pressed="false" hidden title="Il tiro resta solo sul tuo schermo">Nascosto</button>
             </div>
             <div class="row">
+              <button id="manual" class="toggle manual-button" type="button" hidden title="Dadi veri">A mano</button>
               <button id="roll" type="button">Tira</button>
             </div>
           </div>

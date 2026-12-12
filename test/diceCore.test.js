@@ -134,3 +134,19 @@ test("lo storico tiene gli ultimi tiri, dal più recente, senza doppioni", () =>
   history = diceRollHistoryWith(history, { id: "r59", at: 59 });
   assert.equal(history.filter((entry) => entry.id === "r59").length, 1);
 });
+
+test("TD-5 del VTT: i valori dei dadi veri danno il risultato della formula; un record manual resta manual", async () => {
+  const { diceResultFromValues } = await import("../src/diceCore.js");
+  const parsed = parseDiceFormula("4d6kh3+1d100-2");
+  const result = diceResultFromValues(parsed, [[1, 5, 3, 6], [100]]);
+  assert.equal(result.total, 5 + 3 + 6 + 100 - 2);
+  assert.deepEqual(result.groups[0].dice.map((die) => die.kept), [false, true, true, true]);
+  assert.equal(diceResultFromValues(parsed, [[1, 5, 3], [100]]), null);
+  assert.equal(diceResultFromValues(parsed, [[1, 5, 3, 7], [100]]), null);
+  assert.equal(diceResultFromValues(parsed, [[1, 5, 3, 6]]), null);
+  assert.equal(diceResultFromValues({ ok: false }, []), null);
+  const record = createDiceRollRecord({ id: "r1", result, throws: [], manual: true });
+  assert.equal(record.manual, true);
+  assert.equal(normalizeDiceRollRecord(record).manual, true);
+  assert.equal(normalizeDiceRollRecord({ ...record, manual: "sì" }).manual, undefined);
+});

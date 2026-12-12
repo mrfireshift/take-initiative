@@ -66,6 +66,12 @@ export function canRollToTable() {
   return hasCapability("tableDice") && serverDice() !== null;
 }
 
+// TD-5 of the VTT (contract 1.38, capability manualDice): whether the host's server keeps the values of real dice,
+// written by hand in the tray («A mano»).
+export function hostManualDice() {
+  return hasCapability("manualDice") && serverDice() !== null;
+}
+
 // TD-4 of the VTT: the table's measures in the table's window ({ pxPerMm, calibrated }), for the others' rolls shown
 // there big enough to read from the table's edge; null in every other window, outside the host or without tableDice.
 export function tableScreen() {

@@ -286,7 +286,8 @@ export async function createDiceTray({ canvas, base = import.meta.env?.BASE_URL 
   }
 
   // onImpact({ weight, surface, volume, pan }) is called as each audible impact plays (diceSound.js plays it).
-  async function roll(record, { style = DEFAULT_DICE_STYLE, onImpact = null, onPrepare = null, values = null } = {}) {
+  // `still` (TD-5 of the VTT): the dice are laid where they stop, at once, with no throw (real dice written by hand).
+  async function roll(record, { style = DEFAULT_DICE_STYLE, onImpact = null, onPrepare = null, values = null, still = false } = {}) {
     const revision = ++rollRevision;
     cancelAnimationFrame(frameRequest);
     stopPlayback?.();
@@ -333,7 +334,7 @@ export async function createDiceTray({ canvas, base = import.meta.env?.BASE_URL 
       });
       render();
     };
-    if (prefersReducedMotion()) {
+    if (still || prefersReducedMotion()) {
       pose(last);
       return shown;
     }

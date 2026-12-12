@@ -85,10 +85,10 @@ export function diceRollVisibilityLabel(record) {
   return record?.hidden ? "nascosto" : record?.toGm ? "al GM" : record?.toTable ? "al tavolo" : "";
 }
 
-// "Mario · Eroe · al GM" — the author with the tag, in the history and in the others' replay window.
+// "Mario · Eroe · al GM" — the author with the tag, in the history and in the others' replay window; "a mano" for real
+// dice written by hand (TD-5 of the VTT).
 export function diceRollHeading(record) {
-  const label = diceRollVisibilityLabel(record);
-  return label ? `${diceRollAuthor(record)} · ${label}` : diceRollAuthor(record);
+  return [diceRollAuthor(record), diceRollVisibilityLabel(record), record?.manual ? "a mano" : ""].filter(Boolean).join(" · ");
 }
 
 // The others' roll in its small window (diceRollHost.js), bottom left past Owlbear's tool bar.

@@ -48,9 +48,11 @@ OBR.onReady(async () => {
     // A hidden Owlbear tab draws no animation frames: the dice go straight to where they stop.
     const tray = await createDiceTray({ canvas, base: import.meta.env.BASE_URL || "/", reducedMotion: document.hidden ? true : null });
     tray.resize(canvas.clientWidth, canvas.clientHeight);
+    // TD-5 of the VTT: real dice written by hand are laid on their values, with no throw and no sound.
     await tray.roll(record, {
       style: record.style,
-      ...(sound ? { onPrepare: (sounds) => sound.prepare(sounds), onImpact: (impact) => void sound.play(impact) } : {}),
+      still: record.manual === true,
+      ...(sound && record.manual !== true ? { onPrepare: (sounds) => sound.prepare(sounds), onImpact: (impact) => void sound.play(impact) } : {}),
     });
   } catch (error) {
     console.warn("[dice-notice] riproduzione:", error?.message || error);

@@ -60,6 +60,11 @@ const historyToggle = $("historyToggle");
 const score = $("score");
 const clearTray = $("clearTray");
 const soundToggle = $("soundToggle");
+// TD-5 of the VTT (TD-D8 (a)): «A mano», real dice rolled at the table, their values written here.
+const manualButton = $("manual");
+const manualPanel = $("manualPanel");
+const manualList = $("manualList");
+let manualParsed = null;
 
 let tray = null;
 let sound = null;
@@ -139,14 +144,19 @@ registerInPageMenu({
 function showStyleMenu(show) {
   styleMenu.hidden = !show;
   styleButton.setAttribute("aria-expanded", String(show));
-  if (show) showHistory(false);
+  if (show) { showHistory(false); showManual(false); }
 }
 
 function showHistory(show) {
   if (show) void openHistory();
   historyPanel.hidden = !show;
   historyToggle.setAttribute("aria-pressed", String(show));
-  if (show) showStyleMenu(false);
+  if (show) { showStyleMenu(false); showManual(false); }
+}
+
+function showManual(show) {
+  manualPanel.hidden = !show;
+  if (!show) manualParsed = null;
 }
 
 function renderCounts() {
@@ -348,13 +358,101 @@ function visibilityChosen() {
   return isGm ? "hidden" : "gm";
 }
 
-async function roll() {
-  if (rolling || !tray) return;
-  sound?.unlock();
+// The formula as the tray reads it, with Vantaggio or Svantaggio.
+function chosenFormula() {
   const mode = advantage.getAttribute("aria-pressed") === "true"
     ? "advantage"
     : disadvantage.getAttribute("aria-pressed") === "true" ? "disadvantage" : null;
-  const parsed = withAdvantage(parseDiceFormula(formula.value), mode);
+  return withAdvantage(parseDiceFormula(formula.value), mode);
+}
+
+// After a roll the tray starts from empty dice again, as in Owlbear Rodeo Dice; the GM's «Nascosto» stays (a mode).
+function resetFormula() {
+  formula.value = "";
+  renderCounts();
+  for (const toggle of [advantage, disadvantage]) toggle.setAttribute("aria-pressed", "false");
+}
+
+// «A mano»: one field a die of the formula, from 1 to its sides.
+function openManual() {
+  if (rolling || !tray) return;
+  const parsed = chosenFormula();
+  if (!parsed.ok) {
+    setDetail(parsed.error, "error");
+    return;
+  }
+  manualList.replaceChildren(...parsed.groups.flatMap((group, index) => Array.from({ length: group.count }, () => {
+    const label = document.createElement("label");
+    label.className = "manual-die";
+    const name = document.createElement("span");
+    name.textContent = `${group.sign < 0 ? "-" : ""}d${group.sides}`;
+    const input = document.createElement("input");
+    Object.assign(input, { type: "number", min: "1", max: String(group.sides), step: "1", inputMode: "numeric", required: true });
+    input.dataset.group = String(index);
+    input.setAttribute("aria-label", `Valore del d${group.sides}`);
+    label.append(name, input);
+    return label;
+  })));
+  showHistory(false);
+  showStyleMenu(false);
+  manualPanel.hidden = false;
+  manualParsed = parsed;
+  setDetail("");
+  manualList.querySelector("input")?.focus();
+}
+
+// «Registra»: the values go as a roll (the server keeps them in the VTT); the dice are laid on them, with no throw.
+async function registerManual(event) {
+  event.preventDefault();
+  if (rolling || !tray || !manualParsed) return;
+  const parsed = manualParsed;
+  const values = parsed.groups.map(() => []);
+  let wrong = null;
+  for (const input of manualList.querySelectorAll("input")) {
+    const value = Number(input.value);
+    const fits = input.value.trim() !== "" && Number.isInteger(value) && value >= 1 && value <= Number(input.max);
+    input.setAttribute("aria-invalid", String(!fits));
+    if (!fits) wrong ??= input;
+    values[Number(input.dataset.group)]?.push(value);
+  }
+  if (wrong) {
+    wrong.focus();
+    return;
+  }
+  rolling = true;
+  rollButton.disabled = true;
+  manualButton.disabled = true;
+  const style = currentStyle;
+  try {
+    const record = await diceService.roll({
+      parsed,
+      values,
+      throws: diceThrowParameters(physicalDiceOf(diceRollPlaceholder(parsed, [])).length),
+      player,
+      character: await characterName(),
+      style,
+      visibility: visibilityChosen(),
+    });
+    showManual(false);
+    resetFormula();
+    rememberDiceRoll(record);
+    clearTray.hidden = false;
+    setDetail(`A mano: ${formatDiceFormula(parsed)}`);
+    showScore(record);
+    await tray.roll(record, { style, still: true }).catch((error) => console.warn("[dice-tray] dadi a mano:", error?.message || error));
+  } catch (error) {
+    setDetail(`Tiro non riuscito: ${error?.message || error}`, "error");
+  } finally {
+    rolling = false;
+    rollButton.disabled = false;
+    manualButton.disabled = false;
+  }
+}
+
+async function roll() {
+  if (rolling || !tray) return;
+  sound?.unlock();
+  const parsed = chosenFormula();
   if (!parsed.ok) {
     setDetail(parsed.error, "error");
     return;
@@ -375,10 +473,8 @@ async function roll() {
   });
   // Awaited below, through the scene and after it: never an unhandled rejection meanwhile.
   pending.catch(() => {});
-  // Each throw starts from empty dice, as in Owlbear Rodeo Dice; the GM's «Nascosto» stays (a mode, not a die).
-  formula.value = "";
-  renderCounts();
-  for (const toggle of [advantage, disadvantage]) toggle.setAttribute("aria-pressed", "false");
+  resetFormula();
+  showManual(false);
   showScore(null);
   clearTray.hidden = false;
   setDetail(`Tiro: ${formatDiceFormula(parsed)}`);
@@ -419,6 +515,9 @@ hiddenToggle.addEventListener("click", () => {
   hiddenToggle.setAttribute("aria-pressed", String(hiddenToggle.getAttribute("aria-pressed") !== "true"));
 });
 rollButton.addEventListener("click", () => void roll());
+manualButton.addEventListener("click", () => (manualPanel.hidden ? openManual() : showManual(false)));
+$("manualForm").addEventListener("submit", (event) => void registerManual(event));
+$("manualCancel").addEventListener("click", () => showManual(false));
 historyToggle.addEventListener("click", () => showHistory(historyPanel.hidden));
 $("historyMore").addEventListener("click", () => void moreHistory());
 $("historyExport").addEventListener("click", () => void exportEvening());
@@ -436,9 +535,10 @@ const close = () => void OBR.popover.close(POPOVER_ID).catch(() => {});
 $("close").addEventListener("click", close);
 window.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
-  if (!styleMenu.hidden || !historyPanel.hidden) {
+  if (!styleMenu.hidden || !historyPanel.hidden || !manualPanel.hidden) {
     showStyleMenu(false);
     showHistory(false);
+    showManual(false);
   } else if (event.target !== formula) close();
 });
 
@@ -466,6 +566,7 @@ OBR.onReady(async () => {
   hiddenToggle.hidden = !isGm && !diceService.canRollToGm();
   gmCycles = isGm && diceService.canRollToTable();
   if (gmCycles) renderGmVisibility("public");
+  manualButton.hidden = !diceService.canRollManual();
   player = { id: String(OBR.player.id || ""), connectionId: String(connectionId || ""), name: String(name || "") };
   diceService.onRoll((record) => {
     if (!historyPanel.hidden) renderHistory(record);
