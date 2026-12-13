@@ -83,6 +83,23 @@ export function offerUndo() {
   return false;
 }
 
+// UR-11 and UR-12 of the VTT: on Owlbear Take Initiative keeps its own options; there is no host panel.
+export function hasHostOptions() {
+  return false;
+}
+
+export function openHostOptions() {
+  return false;
+}
+
+export function offerHostOptions() {
+  return false;
+}
+
+export function offerHostSettings() {
+  return false;
+}
+
 // UR-2 of the VTT (UR-D8 (a)): the words that name the platform's own things. Owlbear keeps its own names.
 export const words = Object.freeze({
   localScope: "Questo browser",

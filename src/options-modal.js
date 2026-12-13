@@ -22,7 +22,7 @@ import { buildInfoLabel } from "./buildInfo.js";
 import { createReactionPromptOption } from "./reactionPromptOption.js";
 import { normalizeReactionPromptOptions } from "./reactionPromptOptionsCore.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
-import { platformName, words as platformWords } from "#platform";
+import { hasHostOptions, platformName, words as platformWords } from "#platform";
 
 const MODAL_ID = `${ID}/options-modal`;
 // Lot U11 (UX-18): which build the room is running.
@@ -238,6 +238,8 @@ function render() {
   for (const node of document.querySelectorAll("[data-platform-only]")) {
     node.hidden = node.dataset.platformOnly !== platformName || (node.matches("[data-room-section]") && editScope !== "room");
   }
+  // UR-12 of the VTT: the GM's tracker size (beside «Scala») and «Dati» are in the VTT's «Opzioni».
+  if (hasHostOptions()) for (const node of document.querySelectorAll("[data-host-options-elsewhere]")) node.hidden = true;
   for (const node of document.querySelectorAll(".scene-mode, .scene-choice")) node.hidden = editScope !== "scene";
   for (const node of document.querySelectorAll(".room-value")) node.hidden = editScope === "scene";
 

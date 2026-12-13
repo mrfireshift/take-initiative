@@ -154,7 +154,7 @@ import {
 } from "./initiativeSelectionProjectionCore.js";
 // L5-3 of the VTT's docs/PIANO_FASE_5.md: the fight's events to the VTT's host (nothing on Owlbear).
 import { gameEventSummary, gameEventsBetween } from "./gameEventsCore.js";
-import { fitTrackerPage, hasCapability, reportGameEvent, words as platformWords } from "#platform";
+import { fitTrackerPage, hasCapability, openHostOptions, reportGameEvent, words as platformWords } from "#platform";
 import {
   advanceInitiativeState,
   createSerialProcessor,
@@ -2018,10 +2018,22 @@ function makeOptionsBtn() {
   b.appendChild(icon);
   b.addEventListener("click", (event) => {
     event.stopPropagation();
+    // UR-12 of the VTT (UR-D5 (a)): there one «Opzioni», the VTT's, with Take Initiative's among its entries.
+    if (openHostOptions()) return;
     void openOptionsPopup();
   });
   return b;
 }
+// UR-12 of the VTT (UR-D5 (a)): the centre «Dati» from the tracker's "…" menu, in the two versions, through this hidden
+// button.
+const dataCenterMenuButton = document.createElement("button");
+dataCenterMenuButton.type = "button";
+dataCenterMenuButton.dataset.dataCenter = "1";
+dataCenterMenuButton.style.display = "none";
+dataCenterMenuButton.addEventListener("click", () => {
+  void import("./dataCenterPopover.js").then(({ openDataCenter }) => openDataCenter({ section: "fonti" }))
+    .catch((error) => console.warn("[tracker] Dati:", error?.message || error));
+});
 function makeClearInitiativeBtn() {
   const b = document.createElement("button");
   b.type = "button";
@@ -3690,9 +3702,9 @@ cardPeekToggleButton.addEventListener("click", () => {
 const COMPACT_ADMIN_MENU_ID = `${ID}/compact-admin-menu`;
 const COMPACT_ADMIN_MENU_CHANNEL = `${ID}/compact-admin-menu`;
 const COMPACT_ADMIN_MENU_WIDTH = 216;
-// Nine items (lot Q2 of docs/STUDIO_INFO_RAPIDE_PG.md added «Il gruppo», docs/STUDIO_INFO_SULLE_CARD.md «Valori sulle
-// card»): 34px each.
-const COMPACT_ADMIN_MENU_HEIGHT = 324;
+// Ten items (lot Q2 of docs/STUDIO_INFO_RAPIDE_PG.md added «Il gruppo», docs/STUDIO_INFO_SULLE_CARD.md «Valori sulle
+// card», UR-12 of the VTT «Dati»): 34px each.
+const COMPACT_ADMIN_MENU_HEIGHT = 358;
 // The compact panel has no room for the map labels' mode: the "…" menu cycles it through this hidden button, and
 // a notification says the mode just chosen.
 const EFFECTS_DISPLAY_MODE_MENU_LABELS = Object.freeze({
@@ -4276,7 +4288,7 @@ function mountCompactSideControls() {
   roundStatus.remove();
   compactHeaderRow.replaceChildren();
   if (IS_GM) {
-    compactAdminMenu.replaceChildren(roundResetSlot, roundHistorySlot, roundActions, mapLabelsCycleButton, cardPeekToggleButton);
+    compactAdminMenu.replaceChildren(roundResetSlot, roundHistorySlot, roundActions, mapLabelsCycleButton, cardPeekToggleButton, dataCenterMenuButton);
     compactBottomControls.replaceChildren(layoutToggleButton, compactMoreButton);
   } else {
     compactAdminMenu.replaceChildren();

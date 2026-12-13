@@ -14,6 +14,7 @@ const COMPACT_ADMIN_MENU_ACTION_SELECTORS = Object.freeze({
   "add-all": "[data-add-all-initiative='1']",
   "map-labels": "[data-map-labels-cycle='1']",
   options: "[data-options-panel='1']",
+  "data-center": "[data-data-center='1']",
   "clear-initiative": "[data-clear-initiative='1']",
 });
 

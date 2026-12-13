@@ -73,6 +73,7 @@ if (requestId) {
     { action: "card-peek", label: "Valori sulle card", detail: `${cardPeekOn ? "accesi" : "spenti"} · Alt+X`, icon: "card-peek.svg" },
     { action: "map-labels", label: "Etichette mappa", detail: mapLabelsMode, icon: "map-labels.svg" },
     { action: "options", label: "Opzioni", icon: "options.svg" },
+    { action: "data-center", label: "Dati", icon: "data-center.svg" },
     { action: "add-all", label: "Aggiungi attori", icon: "plus.svg" },
     { action: "clear-initiative", label: "Svuota iniziativa", icon: "delete.svg", danger: true },
   ].forEach(addAction);

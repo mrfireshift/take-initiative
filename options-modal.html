@@ -39,7 +39,8 @@
       <div id="options-scroll" class="options-scroll">
         <div id="options-error" class="message error" hidden></div>
 
-        <section class="options-section" aria-labelledby="gm-view-title">
+        <!-- UR-12 of the VTT (UR-D5 (a)): with the VTT's «Opzioni» this section and «Dati» are there (options-modal.js). -->
+        <section class="options-section" aria-labelledby="gm-view-title" data-host-options-elsewhere>
           <div class="section-heading">
             <div><h2 id="gm-view-title">Vista GM</h2></div>
             <span class="scope-badge local">Questo browser</span>
@@ -326,7 +327,7 @@
           </div>
         </section>
 
-        <section class="options-section" aria-labelledby="data-title" data-room-section>
+        <section class="options-section" aria-labelledby="data-title" data-room-section data-host-options-elsewhere>
           <div class="section-heading">
             <div><h2 id="data-title">Dati</h2></div>
           </div>

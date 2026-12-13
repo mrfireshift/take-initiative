@@ -77,6 +77,7 @@ import { mountCombatLogEventSink } from "./combatLog.js";
 import { mountHistoryOwner } from "./historyOwner.js";
 import { undoHistoryThrough } from "./history.js";
 import { mountVttUndoOffer } from "./historyVttUndo.js";
+import { mountHostOptions } from "./hostOptions.js";
 import { mountDerivedItemsSweep } from "./derivedItemsSweep.js";
 import { setDecorationLook } from "./decorationLook.js";
 import { mountVttCopyRule } from "./vttCopyRule.js";
@@ -435,6 +436,11 @@ OBR.onReady(async () => {
     void startRuntimeOptions().then(() => mountPlayerAssignmentMemory()).catch((error) => {
       console.warn("[player-assignment] memoria:", error?.message || error);
     });
+    // UR-12 of the VTT: «Take Initiative», «Dati» and the tracker's size in the VTT's «Opzioni» (nothing on Owlbear).
+    void startRuntimeOptions().then(() => {
+      const unmount = mountHostOptions();
+      window.addEventListener("pagehide", () => unmount(), { once: true });
+    }).catch((error) => console.warn("[host-options]:", error?.message || error));
   }).catch(() => {});
   void mountEffectsMutationCoordinatorService().then(async () => {
     const hpBarsRuntime = mountHPBarsBackgroundRuntime({ service: runtimeOptionsService });

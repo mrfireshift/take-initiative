@@ -10,6 +10,7 @@ export const COMPACT_ADMIN_MENU_ACTIONS = Object.freeze([
   "add-all",
   "map-labels",
   "options",
+  "data-center",
   "clear-initiative",
 ]);
 

@@ -197,6 +197,34 @@ export function offerUndo(offer) {
   }
 }
 
+// UR-11 and UR-12 of the VTT (docs/STUDIO_REVISIONE_UI.md, UR-D5 (a), contracts 1.49 and 1.50): one «Opzioni», the
+// VTT's. hasHostOptions: whether the host has the panel (the tracker's ⚙ opens it, the options there leave Take
+// Initiative's); openHostOptions shows it; offerHostOptions([{ id, label, open }]) puts Take Initiative's entries there,
+// offerHostSettings([{ id, label, value, choices, set }]) its settings of this window. false outside the host or with an
+// older one.
+export function hasHostOptions() {
+  const host = findHost();
+  return !!host && !hostContractError(host) && typeof host.openOptions === "function"
+    && typeof host.offerOptions === "function" && typeof host.offerSettings === "function";
+}
+
+export function openHostOptions() {
+  if (!hasHostOptions()) return false;
+  try { findHost().openOptions(); return true; } catch { return false; }
+}
+
+export function offerHostOptions(entries) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.offerOptions !== "function") return false;
+  try { host.offerOptions(entries ?? null); return true; } catch { return false; }
+}
+
+export function offerHostSettings(settings) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.offerSettings !== "function") return false;
+  try { host.offerSettings(settings ?? null); return true; } catch { return false; }
+}
+
 // UI-6 of the VTT (docs/PIANO_INTERFACCIA.md, UI-D9, contract 1.4): a page dragged by its header moves its window while
 // the pointer moves. canDragWindow: whether the host can; dragWindow(id, { phase, dx, dy }): one step of the gesture
 // ("start", "move", "end", "cancel"; the travel since "start" in CSS pixels). false outside the host or with a host older
