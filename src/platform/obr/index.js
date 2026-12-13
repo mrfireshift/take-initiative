@@ -33,6 +33,11 @@ export function hostClock() {
   return null;
 }
 
+// AN-4 of the VTT: on Owlbear no token reaction and no shake.
+export function hostAnimation() {
+  return null;
+}
+
 // TD-D14 of the VTT: on Owlbear the play mode is the room profile of Take Initiative's options.
 export function campaignMode() {
   return null;

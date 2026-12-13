@@ -64,12 +64,15 @@ export function fireballRadiusFromPreview(preview) {
   return Number.isFinite(radius) && radius > 0 ? radius : null;
 }
 
+const targetIdsOf = (ids) => (Array.isArray(ids) ? [...new Set(ids.map((id) => String(id || "").trim()).filter(Boolean))] : []);
+
 export function buildFireballVisualEvent({
   preview = null,
   casterId = "",
   eventId = "",
   source = null,
   sceneEpoch = null,
+  targetIds = [],
 } = {}) {
   const center = finitePoint(preview?.start);
   const radius = fireballRadiusFromPreview(preview);
@@ -87,6 +90,8 @@ export function buildFireballVisualEvent({
     dpi,
     ...(normalizedCasterId ? { casterId: normalizedCasterId } : {}),
     ...(normalizedSource ? { source: normalizedSource } : {}),
+    // AN-4 of the VTT: the creatures the explosion takes, tinted as it bursts.
+    ...(targetIdsOf(targetIds).length ? { targetIds: targetIdsOf(targetIds) } : {}),
     ...(sceneEpoch != null && Number.isFinite(Number(sceneEpoch)) ? { sceneEpoch: Number(sceneEpoch) } : {}),
   };
 }

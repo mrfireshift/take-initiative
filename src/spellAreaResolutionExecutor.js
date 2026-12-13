@@ -2143,6 +2143,8 @@ async function buildPlan(command, runtime) {
       eventId: spellInstanceId,
       preview: clone(placement.preview),
       sceneEpoch: visualSceneEpoch,
+      // AN-4 of the VTT: the creatures the explosion takes, tinted as it bursts.
+      targetIds: uniqueIds(command?.targeting?.targetIds),
     }
     : null;
   let matchedVisualContext = null;

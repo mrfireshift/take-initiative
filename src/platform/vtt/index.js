@@ -60,6 +60,16 @@ export function hostClock() {
   };
 }
 
+// AN-4 of the VTT (contract 1.48): the reaction of a token hit and the shake ({ hit(tokenId, { color, at }),
+// shake({ strength, at }) }, each true when the window takes it); null outside the host or with a host without it.
+export function hostAnimation() {
+  const host = findHost();
+  const animation = host && !hostContractError(host) ? host.animation : null;
+  if (!animation || typeof animation.hit !== "function" || typeof animation.shake !== "function") return null;
+  const safe = (call) => (...args) => { try { return call(...args) === true; } catch { return false; } };
+  return { hit: safe((tokenId, options) => animation.hit(tokenId, options)), shake: safe((options) => animation.shake(options)) };
+}
+
 // TD-D14 (a) of the VTT (docs/STUDIO_TIRADADI.md, contract 1.37): how the GM plays the campaign in the VTT, "tavolo" or
 // "online", which is Take Initiative's play mode there (its room profile): one switch, the VTT's. null outside the host
 // or with a host of before 1.37: the room profile of Take Initiative's options, as on Owlbear.

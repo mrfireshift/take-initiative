@@ -16,10 +16,11 @@ import {
 } from "./fireballVisualCore.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
 import { selectEmbersAnimationsEnabled } from "./options/optionsSelectors.js";
-import { hostClock } from "#platform";
+import { hostAnimation, hostClock } from "#platform";
 import { layerSchedule, remainingLife, timingMetadata } from "./animationClockCore.js";
 import { animationLightFor } from "./animationLightCore.js";
 import { areaWallBlock } from "./areaWallsCore.js";
+import { hitReactions, shakeReaction } from "./animationReactionCore.js";
 
 const FIREBALL_LOCAL_META = `${ID}/fireballVisual`;
 // AN-1 of the VTT: the host's common clock, or null (Owlbear): then every timing is the client's own, as before.
@@ -419,6 +420,15 @@ async function renderLocalWebmFireball(event, plan, generation = rendererGenerat
           generation,
           explosionAt.playAt,
         );
+        // AN-4: the explosion tints the creatures it takes and shakes the window (nothing on Owlbear).
+        const animation = explosionAt.playAt === null ? null : hostAnimation();
+        if (animation) {
+          for (const hit of hitReactions({ url: plan.explosion.url, casterId: event.casterId, targetIds: event.targetIds, playAt: explosionAt.playAt, area: true })) {
+            animation.hit(hit.tokenId, { color: hit.color, at: hit.at });
+          }
+          const shake = shakeReaction({ spellId: "fireball", playAt: explosionAt.playAt, area: true });
+          if (shake) animation.shake({ strength: shake.strength, at: shake.at });
+        }
       } catch (error) {
         console.warn("[fireball] local WebM explosion:", error?.message || error);
       }
@@ -518,6 +528,7 @@ export async function emitFireballVisual({
   casterId = "",
   eventId = "",
   sceneEpoch = null,
+  targetIds = [],
 } = {}) {
   const originEpoch = Number.isInteger(sceneEpoch) ? sceneEpoch : currentSceneEpoch();
   if (!await animationsEnabled()) {
@@ -539,6 +550,7 @@ export async function emitFireballVisual({
     eventId,
     source,
     sceneEpoch: originEpoch,
+    targetIds,
   });
   if (!event) return { sent: false, reason: "invalid-preview" };
 

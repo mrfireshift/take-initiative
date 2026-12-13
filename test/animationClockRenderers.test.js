@@ -230,7 +230,12 @@ mock.module("@owlbear-rodeo/sdk", {
 // The host's clock: the test moves it.
 let clockOffset = 0;
 const platform = await import("#platform");
-mock.module("#platform", { exports: { ...platform, hostClock: () => () => Date.now() + clockOffset } });
+// AN-4: what the renderers ask of the host's animation.
+const reactions = [];
+mock.module("#platform", { exports: { ...platform, hostClock: () => () => Date.now() + clockOffset, hostAnimation: () => ({
+  hit: (tokenId, options) => { reactions.push(["hit", tokenId, options]); return true; },
+  shake: (options) => { reactions.push(["shake", options]); return true; },
+}) } });
 
 const {
   emitMatchedSpellVisual,
@@ -276,7 +281,8 @@ test("AN-1: Fireball's ray at the cast, its explosion after its delay; a window 
   mountFireballVisualRenderer();
   const preview = { start: { x: 500, y: 500 }, end: { x: 500, y: 500 }, radius: 600, dpi: 150 };
   // The clock jumps ahead before this window draws: as if the event reached it late, near the explosion.
-  const sent = emitFireballVisual({ preview, casterId: "caster-1", eventId: "an1-fireball", sceneEpoch: currentSceneEpoch() });
+  reactions.length = 0;
+  const sent = emitFireballVisual({ preview, casterId: "caster-1", eventId: "an1-fireball", sceneEpoch: currentSceneEpoch(), targetIds: ["goblin-1", "caster-1", "goblin-2"] });
   await sent;
   clockOffset = FIREBALL_EXPLOSION_DELAY_MS - 500;
   await sleep(250);
@@ -289,6 +295,11 @@ test("AN-1: Fireball's ray at the cast, its explosion after its delay; a window 
   // AN-3: the explosion stops at the walls as Fireball does (around corners); the ball in flight is whole.
   const clips = localState.items.map(timingOf).filter(Boolean).map((timing) => timing.clip?.block ?? null).sort();
   assert.deepEqual(clips, ["spread", null].sort());
+  // AN-4: as it bursts, the explosion tints the creatures it takes (not the caster) in orange and shakes the window.
+  const burst = timings[1];
+  assert.deepEqual(reactions.filter(([kind]) => kind === "hit").map(([, id, options]) => [id, options.color, options.at - burst]),
+    [["goblin-1", "#ff8a3d", 120], ["goblin-2", "#ff8a3d", 120]], JSON.stringify(reactions));
+  assert.deepEqual(reactions.filter(([kind]) => kind === "shake").map(([, options]) => [options.strength, options.at - burst]), [[0.8, 120]]);
   await unmountFireballVisualRenderer();
 });
 

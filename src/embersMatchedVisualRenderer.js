@@ -16,10 +16,11 @@ import { activeMatchedVisualLifecycles, rehydrationLayers } from "./embersVisual
 import { SPELL_STATIC_ZONE_META_KEY } from "./spellStaticZoneCore.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
 import { selectEmbersAnimationsEnabled } from "./options/optionsSelectors.js";
-import { hostClock } from "#platform";
+import { hostAnimation, hostClock } from "#platform";
 import { layerSchedule, remainingLife, timingMetadata } from "./animationClockCore.js";
 import { animationLightFor } from "./animationLightCore.js";
 import { animationClipArea } from "./areaWallsCore.js";
+import { hitReactions, shakeReaction } from "./animationReactionCore.js";
 
 const LOCAL_META = "com.thebigpicture.initiative/embersMatchedVisual";
 // AN-1 of the VTT: the host's common clock, or null (Owlbear): then every timing is the client's own, as before.
@@ -361,6 +362,24 @@ async function hasValidSceneAnchors(event, layer = null) {
   return items.length > 0;
 }
 
+// AN-4: the tokens hit and the shake, on the host's clock (nothing on Owlbear); one shake per event.
+const shakenEvents = new Set();
+function reactTo(event, layer, plan, playAt, duration, loop) {
+  const animation = playAt === null ? null : hostAnimation();
+  if (!animation || event.mode === "end") return;
+  const area = animationClipArea(layer, event.spellId) !== null;
+  for (const hit of hitReactions({ layer, url: plan.url, casterId: event.casterId, targetIds: event.targetIds, playAt, duration, loop: !!loop, area })) {
+    animation.hit(hit.tokenId, { color: hit.color, at: hit.at });
+  }
+  const shake = shakeReaction({ spellId: event.spellId, playAt, loop: !!loop, area });
+  const key = String(event.eventId || "");
+  if (shake && key && !shakenEvents.has(key)) {
+    if (shakenEvents.size > 64) shakenEvents.clear();
+    shakenEvents.add(key);
+    animation.shake({ strength: shake.strength, at: shake.at });
+  }
+}
+
 async function renderLayer(event, layer, playAt = null) {
   if (event?.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
   if (!await animationsEnabled()) return false;
@@ -393,6 +412,7 @@ async function renderLayer(event, layer, playAt = null) {
   try {
     if (event?.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
     await OBR.scene.local.addItems([item]);
+    reactTo(event, layer, plan, playAt, rawDuration, isPersistentStart);
     if (event?.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) {
       return false;
     }
