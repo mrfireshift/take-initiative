@@ -19,6 +19,7 @@ import { selectEmbersAnimationsEnabled } from "./options/optionsSelectors.js";
 import { hostClock } from "#platform";
 import { layerSchedule, remainingLife, timingMetadata } from "./animationClockCore.js";
 import { animationLightFor } from "./animationLightCore.js";
+import { areaWallBlock } from "./areaWallsCore.js";
 
 const FIREBALL_LOCAL_META = `${ID}/fireballVisual`;
 // AN-1 of the VTT: the host's common clock, or null (Owlbear): then every timing is the client's own, as before.
@@ -256,7 +257,7 @@ function buildLocalVideoItem(event, spec, layer, playAt = null) {
       // ball in flight does not.
       ...timingMetadata(playAt, false, playAt !== null && layer === "explosion" ? animationLightFor({
         url: spec.url, kind: "circle", position: spec.position, radius: Number(event.radius) || 0, dpi: event.dpi, duration: 2400,
-      }) : null),
+      }) : null, playAt !== null && layer === "explosion" ? { block: areaWallBlock("fireball") } : null),
     })
     .name(FIREBALL_LOCAL_WEBM_NAME)
     .build();

@@ -9,6 +9,17 @@ export const SPREADING_SPELLS = Object.freeze(new Set(["fireball", "delayed-blas
 
 export const areaWallBlock = (spellId) => (SPREADING_SPELLS.has(String(spellId || "").trim()) ? "spread" : "movement");
 
+// AN-3 of the VTT (docs/STUDIO_ANIMAZIONI_INCANTESIMI.md, AN-D5 (a)): the clip of an area stops where the area does. An
+// animation layer that draws an area (a circle on the area or on the caster, a cone or a line from the caster) says
+// how the walls stop it, from the item's own position (its centre, or the cone's apex); an effect on a creature, a
+// ray, a projectile or a spell's own wall says nothing (whole). The host masks the clip with it.
+export function animationClipArea(layer, spellId) {
+  const kind = String(layer?.kind || "");
+  const anchor = String(layer?.anchor || "");
+  const area = (kind === "circle" && (anchor === "area" || anchor === "caster")) || kind === "cone";
+  return area ? { block: areaWallBlock(spellId) } : null;
+}
+
 // ids: the creatures the area takes; candidates: [{ id, bounds }]; kept: the indices of the cells the host kept (null:
 // it does not know, nothing is split). hits(area, bounds) the 2D test.
 export function splitByWalls({ area, ids = [], candidates = [], kept = null, hits }) {

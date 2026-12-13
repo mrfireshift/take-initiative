@@ -286,6 +286,9 @@ test("AN-1: Fireball's ray at the cast, its explosion after its delay; a window 
   // AN-2: the explosion lights the room in orange, the ball in flight does not.
   const lights = localState.items.map(timingOf).filter(Boolean).map((timing) => timing.light?.color ?? null).sort();
   assert.deepEqual(lights, ["#ff8a3d", null].sort(), JSON.stringify(localState.items.map(timingOf)));
+  // AN-3: the explosion stops at the walls as Fireball does (around corners); the ball in flight is whole.
+  const clips = localState.items.map(timingOf).filter(Boolean).map((timing) => timing.clip?.block ?? null).sort();
+  assert.deepEqual(clips, ["spread", null].sort());
   await unmountFireballVisualRenderer();
 });
 

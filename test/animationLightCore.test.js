@@ -48,3 +48,16 @@ test("the light goes on the item with its timing, never without the clock", () =
   assert.deepEqual(timingMetadata(5000, true, light), { [ANIMATION_META_KEY]: { startAt: 5000, loop: true, light } });
   assert.deepEqual(timingMetadata(null, false, light), {});
 });
+
+// AN-3: an area's clip says how the walls stop it; effects on a creature, rays and walls say nothing.
+import { animationClipArea } from "../src/areaWallsCore.js";
+
+test("AN-3: an area's clip is cut like the area, the rest is whole", () => {
+  assert.deepEqual(animationClipArea({ kind: "circle", anchor: "area" }, "fireball"), { block: "spread" });
+  assert.deepEqual(animationClipArea({ kind: "circle", anchor: "caster" }, "thunderwave"), { block: "movement" });
+  assert.deepEqual(animationClipArea({ kind: "cone" }, "cone-of-cold"), { block: "movement" });
+  assert.equal(animationClipArea({ kind: "circle", anchor: "target" }, "cure-wounds"), null);
+  assert.equal(animationClipArea({ kind: "target" }, "fire-bolt"), null);
+  assert.equal(animationClipArea({ kind: "wall" }, "wall-of-fire"), null);
+  assert.deepEqual(timingMetadata(5000, false, null, { block: "movement" }), { [ANIMATION_META_KEY]: { startAt: 5000, clip: { block: "movement" } } });
+});

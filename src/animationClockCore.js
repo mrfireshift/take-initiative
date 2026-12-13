@@ -33,10 +33,10 @@ export function remainingLife({ duration, playAt = null, now = null } = {}) {
   return at + length - clock;
 }
 
-// The item's metadata entry for the host: when it plays, and AN-2 the light it casts (animationLightCore.js); {} without
-// a clock.
-export function timingMetadata(playAt, loop = false, light = null) {
+// The item's metadata entry for the host: when it plays, AN-2 the light it casts (animationLightCore.js), AN-3 how the
+// walls cut it (areaWallsCore.js, animationClipArea); {} without a clock.
+export function timingMetadata(playAt, loop = false, light = null, clip = null) {
   const at = finite(playAt);
   if (at === null) return {};
-  return { [ANIMATION_META_KEY]: { startAt: at, ...(loop ? { loop: true } : {}), ...(light ? { light } : {}) } };
+  return { [ANIMATION_META_KEY]: { startAt: at, ...(loop ? { loop: true } : {}), ...(light ? { light } : {}), ...(clip ? { clip } : {}) } };
 }
