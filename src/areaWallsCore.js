@@ -10,13 +10,14 @@ export const SPREADING_SPELLS = Object.freeze(new Set(["fireball", "delayed-blas
 export const areaWallBlock = (spellId) => (SPREADING_SPELLS.has(String(spellId || "").trim()) ? "spread" : "movement");
 
 // AN-3 of the VTT (docs/STUDIO_ANIMAZIONI_INCANTESIMI.md, AN-D5 (a)): the clip of an area stops where the area does. An
-// animation layer that draws an area (a circle on the area or on the caster, a cone or a line from the caster) says
-// how the walls stop it, from the item's own position (its centre, or the cone's apex); an effect on a creature, a
-// ray, a projectile or a spell's own wall says nothing (whole). The host masks the clip with it.
+// animation layer that draws an area (a circle on the area, a circle on the caster with a radius of its own such as
+// Thunderclap, a cone or a line from the caster) says how the walls stop it, from the item's own position (its centre,
+// or the cone's apex); an effect on a creature (Shield, Misty Step, Sacred Flame), a ray, a projectile or a spell's own
+// wall says nothing (whole). The host masks the clip with it.
 export function animationClipArea(layer, spellId) {
   const kind = String(layer?.kind || "");
   const anchor = String(layer?.anchor || "");
-  const area = (kind === "circle" && (anchor === "area" || anchor === "caster")) || kind === "cone";
+  const area = (kind === "circle" && (anchor === "area" || (anchor === "caster" && Number(layer?.radiusCells) > 0))) || kind === "cone";
   return area ? { block: areaWallBlock(spellId) } : null;
 }
 

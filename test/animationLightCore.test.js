@@ -54,7 +54,9 @@ import { animationClipArea } from "../src/areaWallsCore.js";
 
 test("AN-3: an area's clip is cut like the area, the rest is whole", () => {
   assert.deepEqual(animationClipArea({ kind: "circle", anchor: "area" }, "fireball"), { block: "spread" });
-  assert.deepEqual(animationClipArea({ kind: "circle", anchor: "caster" }, "thunderwave"), { block: "movement" });
+  assert.deepEqual(animationClipArea({ kind: "circle", anchor: "caster", radiusCells: 2 }, "xanathar-rombo-di-tuono"), { block: "movement" });
+  assert.equal(animationClipArea({ kind: "circle", anchor: "caster" }, "sacred-flame"), null);
+  assert.equal(animationClipArea({ kind: "circle", anchor: "caster" }, "shield"), null);
   assert.deepEqual(animationClipArea({ kind: "cone" }, "cone-of-cold"), { block: "movement" });
   assert.equal(animationClipArea({ kind: "circle", anchor: "target" }, "cure-wounds"), null);
   assert.equal(animationClipArea({ kind: "target" }, "fire-bolt"), null);

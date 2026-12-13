@@ -983,6 +983,8 @@ function buildCircleLayer(effectId, effect, anchor, center, radius, delay, visua
       ? { duration: Number(visual.duration) }
       : {}),
     ...(String(targetId || "").trim() ? { targetId: String(targetId).trim() } : {}),
+    // AN-3 of the VTT: a circle on the caster with a radius of its own is an area (Thunderclap), not an effect on them.
+    ...(Number(visual?.radiusCells) > 0 ? { radiusCells: Number(visual.radiusCells) } : {}),
   };
 }
 
