@@ -169,6 +169,24 @@ export function fiveToolsSourceOf(value) {
   return { data, images, version: String(value.version || ""), updatedAt: String(value.updatedAt || "") };
 }
 
+// The VTT's copy of 5eTools keeps, on a server with the scope «libri», only the books already added: a new book is not
+// there yet. Its fallback is the copy's own source on GitHub (the two repositories the GM wrote in Dati → Fonti → «Fonte…»),
+// as raw files: { data: "https://raw.githubusercontent.com/<dati>/<ramo>/data/", images: "…/<immagini>/<ramo>/" }. No
+// address is shipped (decision D1): it comes from the source the GM chose. Null when the source is not two repositories.
+const REPO_PATTERN = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
+const BRANCH_PATTERN = /^[A-Za-z0-9._/-]{1,100}$/;
+
+export function fiveToolsGithubBases(source) {
+  const data = String(source?.data || ""), images = String(source?.images || "");
+  const branch = String(source?.branch || "main");
+  const ok = (repo) => REPO_PATTERN.test(repo) && !repo.split("/").some((part) => part === "." || part === "..");
+  if (!ok(data) || !ok(images) || !BRANCH_PATTERN.test(branch) || branch.split("/").some((part) => part === "." || part === "..")) return null;
+  return {
+    data: `https://raw.githubusercontent.com/${data}/${branch}/data/`,
+    images: `https://raw.githubusercontent.com/${images}/${branch}/`,
+  };
+}
+
 // "Copia del VTT del 11/12/2026", for the options.
 export function fiveToolsSourceLabel(source) {
   const date = new Date(source?.updatedAt || "");

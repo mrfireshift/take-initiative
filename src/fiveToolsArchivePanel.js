@@ -23,15 +23,21 @@ export function createFiveToolsArchivePanel({
   const say = (text, tone = "") => { message = { text, tone }; render(); };
   // ET-3 of the VTT: the base read first (the VTT's copy), then the options' one when that fails. On the laptop the copy
   // keeps only the books already added (ET-D3 (c)): a new book comes from the options' address, and the copy follows.
+  // readFallbackBase gives one address or a list (the options', then the copy's source on GitHub): tried in order after
+  // the base, each only when the one before failed. The last error is the one said.
   async function fromArchive(work) {
     const base = readBase();
-    const fallback = readFallbackBase();
-    try {
-      return await work(base);
-    } catch (error) {
-      if (!fallback || fallback === base) throw error;
-      return work(fallback);
+    const fallbacks = [].concat(readFallbackBase() ?? []).map((value) => String(value || "")).filter((value) => value && value !== base);
+    const bases = [...new Set([base, ...fallbacks])];
+    let failure = null;
+    for (const candidate of bases) {
+      try {
+        return await work(candidate);
+      } catch (error) {
+        failure = error;
+      }
     }
+    throw failure;
   }
 
   function bookRow(entry) {

@@ -92,7 +92,7 @@ import { setTokenPortrait, tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { hasCapability, portraitAddress, sharedPortrait, words as platformWords } from "#platform";
 import { MONSTER_TOKEN_SIZES, monsterTokenSizeText, planMonsterTokenSize } from "./tokenSizeCore.js";
 import { fiveToolsTokenUrl } from "./fiveToolsArchiveCore.js";
-import { fiveToolsBase, loadFiveToolsSource } from "./fiveToolsSource.js";
+import { fiveToolsBase, fiveToolsFallbackBases, loadFiveToolsSource } from "./fiveToolsSource.js";
 import { monsterStatblockTextRecord, monsterStatblockTextRef } from "./monsterStatblockTextCore.js";
 import { createMonsterStatblockTextLoader } from "./monsterStatblockTextLoader.js";
 import { monsterLegendarySummary, planMonsterLegendary, setMonsterLegendary } from "./monsterLegendaryCore.js";
@@ -4018,7 +4018,7 @@ function archivePanel() {
   fiveToolsArchivePanel ||= createFiveToolsArchivePanel({
     container: $("sheetImportArchiveBody"),
     readBase: fiveToolsArchiveBase,
-    readFallbackBase: () => fiveToolsOption("fiveToolsArchive"),
+    readFallbackBase: () => fiveToolsFallbackBases("archive", fiveToolsOption("fiveToolsArchive")),
     allow2024: fiveTools2024,
     onChange: (data) => { fiveToolsArchiveInputs = data; renderFiveToolsPicker(); },
   });
@@ -4246,8 +4246,9 @@ async function readFiveToolsMonster(monster, { retried = false } = {}) {
   renderSheetImportResult(parsed, {
     summary: fiveToolsImportSummary(converted, monster),
     report: converted.report,
-    // ET-3 of the VTT: the copy's portrait, else the options' mirror (a book just added, its images not yet copied).
-    portrait: [...new Set([fiveToolsArchiveBase("fiveToolsImages"), fiveToolsOption("fiveToolsImages")]
+    // ET-3 of the VTT: the copy's portrait, else the options' mirror, else the copy's source on GitHub (a book just added,
+    // its images not yet copied).
+    portrait: [...new Set([fiveToolsArchiveBase("fiveToolsImages"), ...fiveToolsFallbackBases("images", fiveToolsOption("fiveToolsImages"))]
       .map((base) => fiveToolsTokenUrl(base, converted.block.portrait?.fiveTools)).filter(Boolean))],
   });
 }

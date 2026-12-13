@@ -17,9 +17,10 @@ test("the line and the facts of the copy", () => {
   assert.equal(fiveToolsCopyLine(state({ source, copy })), "Copia del 11/12/2026");
   assert.equal(fiveToolsCopyLine(state({ source, copy, error: "GitHub non risponde." })), "Copia del 11/12/2026, ultimo controllo non riuscito");
   assert.equal(fiveToolsCopyLine(state({ source, error: "GitHub non risponde." })), "Copia non riuscita");
-  assert.deepEqual(fiveToolsCopyFacts(state({ source, scope: "books", copy })), ["Fonte: o/src · o/img", "Versione 01b77a4 · 3eebc33", "8446 file, 1335 MB", "Libri: CoS, MM"]);
-  assert.equal(fiveToolsCopyFacts(state({ source, scope: "books", copy: { ...copy, books: [] } }))[3], "Nessun libro aggiunto in Take Initiative");
-  assert.equal(fiveToolsCopyFacts(state({ source, copy })).length, 3);
+  assert.deepEqual(fiveToolsCopyFacts(state({ source, scope: "books", copy })), ["Fonte: o/src · o/img", "Versione 01b77a4 · 3eebc33", "8446 file, 1335 MB", "Solo i libri aggiunti: CoS, MM"]);
+  assert.equal(fiveToolsCopyFacts(state({ source, scope: "books", copy: { ...copy, books: [] } }))[3], "Solo i libri aggiunti, per ora nessuno");
+  // Which books the copy keeps is always said: a home server keeping only the books added shows it at once.
+  assert.equal(fiveToolsCopyFacts(state({ source, copy }))[3], "Tutti i libri");
 });
 
 test("a repository as the GM writes it", () => {
@@ -39,6 +40,7 @@ function fakeCard() {
     "[data-fivetools-copy-line]": element(), "[data-fivetools-copy-facts]": element(), "[data-fivetools-copy-error]": element(),
     "[data-fivetools-copy-form]": element(), "[data-fivetools-copy-actions]": element(),
     '[data-fivetools-copy-input="data"]': element(), '[data-fivetools-copy-input="images"]': element(),
+    '[data-fivetools-copy-input="scope"]': element({ value: "all" }),
   };
   let onClick = null;
   const card = element({
@@ -84,7 +86,7 @@ test("the card: hidden without the copy; the source written; the server's reason
   assert.equal(page.parts["[data-fivetools-copy-error]"].textContent, "Scrivi i due repository come proprietario/nome.");
   page.parts['[data-fivetools-copy-input="images"]'].value = "https://github.com/o/img";
   assert.equal(await panel.save(), true);
-  assert.deepEqual(sources, [{ data: "o/src", images: "o/img", branch: "main" }]);
+  assert.deepEqual(sources, [{ data: "o/src", images: "o/img", branch: "main", scope: "all" }]);
   assert.equal(page.parts["[data-fivetools-copy-line]"].textContent, "Controllo…");
   assert.deepEqual([page.parts["[data-fivetools-copy-form]"].hidden, page.parts["[data-fivetools-copy-actions]"].hidden], [true, false]);
   const update = page.buttons.find((button) => button.dataset.action === "fivetools-copy-update");
@@ -107,6 +109,14 @@ test("the card: hidden without the copy; the source written; the server's reason
   assert.equal(page.parts["[data-fivetools-copy-form]"].hidden, false);
   page.click("cancel");
   assert.equal(page.parts["[data-fivetools-copy-form]"].hidden, true);
+  // «Libri»: the form shows the copy's scope, and the one chosen goes with the source.
+  now = state({ source, scope: "books", copy: { ...copy, books: [] } });
+  await panel.refresh();
+  page.click("edit");
+  assert.equal(page.parts['[data-fivetools-copy-input="scope"]'].value, "books");
+  page.parts['[data-fivetools-copy-input="scope"]'].value = "all";
+  assert.equal(await panel.save(), true);
+  assert.deepEqual(sources.at(-1), { data: "o/src", images: "o/img", branch: "main", scope: "all" });
   panel.dispose();
 });
 
@@ -114,6 +124,7 @@ test("the centre mounts the card where the platform has the copy; the VTT portal
   const page = readFileSync(new URL("../data-center.html", import.meta.url), "utf8");
   assert.match(page, /<article class="option-card compact-card" data-fivetools-copy-card hidden>/);
   for (const action of ["fivetools-copy-edit", "fivetools-copy-update", "fivetools-copy-cancel", "fivetools-copy-save"]) assert.ok(page.includes(`data-action="${action}"`), action);
+  assert.match(page, /<select id="fiveToolsCopyScope" data-fivetools-copy-input="scope">\s*<option value="all">Tutti<\/option>\s*<option value="books">Solo quelli aggiunti<\/option>/);
   const script = readFileSync(new URL("../src/data-center.js", import.meta.url), "utf8");
   assert.match(script, /const copyManager = fiveToolsCopyManager\(\);\n\s+if \(copyManager\) \{/);
   for (const platform of ["obr", "vtt"]) {

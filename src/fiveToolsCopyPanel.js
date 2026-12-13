@@ -31,7 +31,9 @@ export function fiveToolsCopyFacts(state) {
   if (copy) {
     facts.push(`Versione ${copy.dataVersion.slice(0, 7)} · ${copy.imagesVersion.slice(0, 7)}`);
     facts.push(`${copy.files.toLocaleString("it-IT")} file, ${megabytes(copy.bytes)}`);
-    if (state.scope === "books") facts.push(copy.books.length ? `Libri: ${copy.books.join(", ")}` : "Nessun libro aggiunto in Take Initiative");
+    // Which books the copy keeps: all, or only those added in Take Initiative (the copy follows them).
+    if (state.scope === "books") facts.push(copy.books.length ? `Solo i libri aggiunti: ${copy.books.join(", ")}` : "Solo i libri aggiunti, per ora nessuno");
+    else facts.push("Tutti i libri");
   }
   if (state.checkedAt) {
     const at = new Date(state.checkedAt);
@@ -68,6 +70,9 @@ export function mountFiveToolsCopyPanel(root, { manager, timers = globalThis, on
   const actions = $("[data-fivetools-copy-actions]");
   const dataInput = $('[data-fivetools-copy-input="data"]');
   const imagesInput = $('[data-fivetools-copy-input="images"]');
+  // «Tutti i libri» or «Solo quelli aggiunti»: written with the source (fonte.json's «ambito»); a host that does not
+  // know it keeps the server's default.
+  const scopeInput = $('[data-fivetools-copy-input="scope"]');
   let state = null;
   let editing = false;
   let busy = false;
@@ -134,7 +139,8 @@ export function mountFiveToolsCopyPanel(root, { manager, timers = globalThis, on
   async function save() {
     const data = repoOfInput(dataInput?.value), images = repoOfInput(imagesInput?.value);
     if (!data || !images) { message = "Scrivi i due repository come proprietario/nome."; render(); return false; }
-    const done = await work(() => manager.setSource({ data, images, branch: state?.source?.branch || "main" }));
+    const scope = scopeInput ? (scopeInput.value === "books" ? "books" : "all") : null;
+    const done = await work(() => manager.setSource({ data, images, branch: state?.source?.branch || "main", ...(scope ? { scope } : {}) }));
     if (done) { editing = false; render(); }
     return done;
   }
@@ -142,6 +148,7 @@ export function mountFiveToolsCopyPanel(root, { manager, timers = globalThis, on
   function edit() {
     if (dataInput) dataInput.value = state?.source?.data || "";
     if (imagesInput) imagesInput.value = state?.source?.images || "";
+    if (scopeInput) scopeInput.value = state?.scope === "books" ? "books" : "all";
     editing = true;
     message = "";
     render();

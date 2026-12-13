@@ -20,7 +20,7 @@ async function mountBooks() {
   if (booksPanel) return booksPanel.refresh?.();
   const container = root?.querySelector("[data-books]");
   if (!container) return null;
-  const [{ createFiveToolsArchivePanel }, { createLocalOptionsStore }, { fiveToolsBase, loadFiveToolsSource }] = await Promise.all([
+  const [{ createFiveToolsArchivePanel }, { createLocalOptionsStore }, { fiveToolsBase, fiveToolsFallbackBases, loadFiveToolsSource }] = await Promise.all([
     import("./fiveToolsArchivePanel.js"), import("./options/localOptionsStore.js"), import("./fiveToolsSource.js"),
   ]);
   const options = createLocalOptionsStore();
@@ -28,7 +28,7 @@ async function mountBooks() {
   booksPanel = createFiveToolsArchivePanel({
     container,
     readBase: () => fiveToolsBase("archive", option("fiveToolsArchive")),
-    readFallbackBase: () => option("fiveToolsArchive"),
+    readFallbackBase: () => fiveToolsFallbackBases("archive", option("fiveToolsArchive")),
     allow2024: () => option("fiveTools2024") === true,
   });
   await loadFiveToolsSource().catch(() => null);

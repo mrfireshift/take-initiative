@@ -33,7 +33,8 @@ test("il client: indice con i libri, download controllato; errori in italiano", 
   assert.deepEqual([record.code, record.monsters, record.url], ["MM", 1, `${BASE}bestiary/bestiary-mm.json`]);
   await assert.rejects(client.download(BASE, books.find((book) => book.code === "XMM")), /regole 2024, non si scarica/);
   await assert.rejects(client.books(""), /nessun indirizzo dell'archivio/);
-  await assert.rejects(client.download(BASE, { code: "ToA", file: "bestiary-toa.json" }), /l'archivio risponde 404/);
+  // A book the index lists and the folder lacks (a VTT copy with only the books added): said in words, not as a code.
+  await assert.rejects(client.download(BASE, { code: "ToA", file: "bestiary-toa.json" }), /l'archivio non ha ancora questo libro/);
   const offline = createFiveToolsArchiveClient({ fetchImpl: async () => { throw new TypeError("Failed to fetch"); } });
   await assert.rejects(offline.books(BASE), /archivio non raggiungibile/);
   const slow = createFiveToolsArchiveClient({ timeoutMs: 20, fetchImpl: (url, { signal }) => new Promise((_, reject) => signal.addEventListener("abort", () => reject(Object.assign(new Error("x"), { name: "AbortError" })))) });
@@ -129,4 +130,31 @@ test("ET-3 del VTT: un libro che la copia non ha arriva dall'indirizzo delle opz
   await alone.refresh();
   await alone.loadIndex();
   assert.equal(await alone.addBook("MM"), false);
+});
+
+test("la copia senza il libro e le opzioni vuote: il libro arriva dalla fonte della copia su GitHub", async () => {
+  const COPY = "http://127.0.0.1:5173/5etools/k/data/";
+  const log = [];
+  const fetchImpl = async (url) => {
+    log.push(url);
+    if (url === `${COPY}bestiary/index.json`) return { ok: true, status: 200, text: async () => JSON.stringify(files["bestiary/index.json"]) };
+    if (url.startsWith(COPY)) return { ok: false, status: 404, text: async () => "" };
+    return fakeFetch()(url);
+  };
+  const container = new FakeNode(doc, "div");
+  // The options' address empty, then the copy's source: readFallbackBase gives the list fiveToolsFallbackBases gives.
+  const view = createFiveToolsArchivePanel({ container, documentRef: doc, store: createFiveToolsArchiveStore({ indexedDB: createVersionedIndexedDB() }),
+    client: createFiveToolsArchiveClient({ fetchImpl }), readBase: () => COPY, readFallbackBase: () => ["", BASE] });
+  await view.refresh();
+  await view.loadIndex();
+  assert.equal(await view.addBook("MM"), true);
+  assert.deepEqual(log, [`${COPY}bestiary/index.json`, `${COPY}bestiary/bestiary-mm.json`, `${BASE}bestiary/bestiary-mm.json`]);
+  // Every base failing: the last reason, in words.
+  const none = new FakeNode(doc, "div");
+  const failing = createFiveToolsArchivePanel({ container: none, documentRef: doc, store: createFiveToolsArchiveStore({ indexedDB: createVersionedIndexedDB() }),
+    client: createFiveToolsArchiveClient({ fetchImpl }), readBase: () => COPY, readFallbackBase: () => [] });
+  await failing.refresh();
+  await failing.loadIndex();
+  assert.equal(await failing.addBook("MM"), false);
+  assert.match(textOf(none), /Monster Manual \(2014\) \(MM\) non scaricato: l'archivio non ha ancora questo libro\./);
 });

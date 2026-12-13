@@ -142,3 +142,35 @@ test("DG-3: the copy managed from the centre: in the VTT from 1.28 the host's th
     assert.equal(vtt.fiveToolsCopyManager(), null);
   });
 });
+
+test("the fallbacks after the copy: the options', then the copy's source on GitHub (VTT only)", async () => {
+  const { fiveToolsGithubBases } = await import("../src/fiveToolsArchiveCore.js");
+  assert.deepEqual(fiveToolsGithubBases({ data: "5etools-mirror-3/5etools-src", images: "5etools-mirror-3/5etools-img", branch: "main" }), {
+    data: "https://raw.githubusercontent.com/5etools-mirror-3/5etools-src/main/data/",
+    images: "https://raw.githubusercontent.com/5etools-mirror-3/5etools-img/main/",
+  });
+  assert.equal(fiveToolsGithubBases({ data: "o/src", images: "o/img" }).data, "https://raw.githubusercontent.com/o/src/main/data/");
+  for (const bad of [null, {}, { data: "o", images: "o/img" }, { data: "../x", images: "o/img" }, { data: "o/src", images: "o/img", branch: "../x" }]) {
+    assert.equal(fiveToolsGithubBases(bad), null, JSON.stringify(bad));
+  }
+  if (platform.platformName !== "vtt") {
+    // Owlbear: only the options (no address shipped, decision D1).
+    const { fiveToolsFallbackBases, loadFiveToolsSource } = await import(`../src/fiveToolsSource.js?obr=${Date.now()}`);
+    await loadFiveToolsSource();
+    assert.deepEqual(fiveToolsFallbackBases("archive", ""), []);
+    assert.deepEqual(fiveToolsFallbackBases("archive", "https://mirror.example/data/"), ["https://mirror.example/data/"]);
+    return;
+  }
+  const state = { source: { data: "o/src", images: "o/img", branch: "main" }, scope: "books", copy: null, running: false };
+  await withGlobal("window", { __tivttHost: {
+    contractVersion: `${CONTRACT_MAJOR}.28`, sdk: {}, fiveTools: async () => COPY,
+    fiveToolsState: async () => state, fiveToolsUpdate: async () => state, fiveToolsSetSource: async () => state,
+  } }, async () => {
+    const { fiveToolsFallbackBases, loadFiveToolsSource } = await import(`../src/fiveToolsSource.js?vtt-fallback=${Date.now()}`);
+    assert.deepEqual(fiveToolsFallbackBases("archive", ""), [], "before the copy answered");
+    await loadFiveToolsSource();
+    assert.deepEqual(fiveToolsFallbackBases("archive", ""), ["https://raw.githubusercontent.com/o/src/main/data/"]);
+    assert.deepEqual(fiveToolsFallbackBases("archive", "https://mirror.example/data/"), ["https://mirror.example/data/", "https://raw.githubusercontent.com/o/src/main/data/"]);
+    assert.deepEqual(fiveToolsFallbackBases("images", ""), ["https://raw.githubusercontent.com/o/img/main/"]);
+  });
+});

@@ -10,7 +10,7 @@ async function fetchText(url, fetchImpl, timeoutMs) {
   const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
     const response = await fetchImpl(url, { cache: "no-store", ...(controller ? { signal: controller.signal } : {}) });
-    if (!response.ok) throw new Error(`l'archivio risponde ${response.status}`);
+    if (!response.ok) throw Object.assign(new Error(`l'archivio risponde ${response.status}`), { status: response.status });
     return await response.text();
   } catch (error) {
     if (error?.name === "AbortError") throw new Error(`nessuna risposta in ${Math.round(timeoutMs / 1000)} secondi`);
@@ -40,7 +40,11 @@ export function createFiveToolsArchiveClient({ fetchImpl = globalThis.fetch?.bin
       if (book?.disabled) throw new Error(`${book.name}: regole 2024, non si scarica`);
       const url = fiveToolsArchiveBookUrl(base, book?.file);
       if (!url) throw new Error("libro dell'archivio non valido");
-      const text = await fetchText(url, fetchImpl, timeoutMs);
+      let text;
+      try { text = await fetchText(url, fetchImpl, timeoutMs); } catch (error) {
+        // The index lists it, the folder does not have it (a VTT's copy that keeps only the books added).
+        throw error?.status === 404 ? new Error("l'archivio non ha ancora questo libro") : error;
+      }
       let data;
       try { data = JSON.parse(text); } catch { throw new Error(`il file di ${book.code} non è JSON`); }
       return fiveToolsArchiveRecord({ code: book.code, file: book.file, url, text, data });
