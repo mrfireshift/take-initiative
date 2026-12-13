@@ -41,13 +41,14 @@ const sdk = {
 };
 mock.module("@owlbear-rodeo/sdk", { defaultExport: sdk });
 const stub = (path, namedExports) => mock.module(new URL(path, import.meta.url).href, { namedExports });
-const selectors = { selectTrackerOpenSyncEnabled() {}, selectOnlineRoomProfile() {}, selectTrackerPlacementSyncEnabled() {}, selectPlayerTrackerScale() {},
+const selectors = { selectTrackerLayout() {}, selectTrackerOpenSyncEnabled() {}, selectOnlineRoomProfile() {}, selectTrackerPlacementSyncEnabled() {}, selectPlayerTrackerScale() {},
   selectGmTrackerScale() {} };
 stub("../src/options/optionsSelectors.js", selectors);
 stub("../src/options/optionsRuntime.js", {
   startRuntimeOptions: async () => {},
   runtimeOptionsService: {
     get: (selector) => {
+      if (selector === selectors.selectTrackerLayout) return env.local.tracker.layout;
       if (selector === selectors.selectPlayerTrackerScale || selector === selectors.selectGmTrackerScale) return 1;
       if (selector === selectors.selectOnlineRoomProfile) return env.online === true;
       return selector === selectors.selectTrackerOpenSyncEnabled ? env.openSync : env.placementSync;
@@ -96,6 +97,22 @@ test("GM: a room without a view receives the GM's; a click on the handle publish
   env.channels.get(LAYOUT_CHANNEL)({ data: { type: "tracker-position-change", deltaX: 0, deltaY: 0 } });
   await settle();
   assert.equal(env.writes.length, writes, "an unchanged view is not written again");
+});
+
+test("plugin: il GM riapre in estesa una stanza rimasta compatta", async () => {
+  await boot({ role: "GM", room: { [UI_KEY]: { open: true, view: { layout: "compact", side: "right", inset: 0, top: 0 } } } });
+  assert.equal(env.room[UI_KEY].view.layout, "classic");
+  assert.equal(env.room[UI_KEY].open, true);
+});
+
+test("plugin: vista estesa confermata anche con preferenza locale obsoleta", async () => {
+  await boot({ role: "PLAYER", room: { [UI_KEY]: { open: true, view: { layout: "classic", side: "right", inset: 0, top: 0 } } } });
+  env.local.tracker.layout = "compact";
+  await changeRoom({ unrelated: 1 });
+  assert.equal(env.local.tracker.layout, "classic");
+  assert.equal(trackerOpens().length, 2);
+  await changeRoom({ unrelated: 2 });
+  assert.equal(trackerOpens().length, 2);
 });
 
 test("GM: with the option off nothing is published", async () => {

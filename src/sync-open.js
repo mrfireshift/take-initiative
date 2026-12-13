@@ -17,6 +17,7 @@ import {
 } from "./trackerPopover.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
 import {
+  selectTrackerLayout,
   selectGmTrackerScale,
   selectOnlineRoomProfile,
   selectPlayerTrackerScale,
@@ -47,12 +48,11 @@ if (!window.__TBP_SYNC_OPEN_MOUNTED) {
 
     // GM -> players: the GM's tracker view (layout, side, positions) in the shared UI record, merged with the
     // open state. Written only when the GM changes it, and only when it differs from the shared one.
-    const publishTrackerView = async ({ onlyIfMissing = false } = {}) => {
+    const publishTrackerView = async () => {
       if (role !== "GM" || !runtimeOptionsService.get(selectTrackerPlacementSyncEnabled)) return;
       const view = await readSharedTrackerView();
       const metadata = await OBR.room.getMetadata();
       const current = metadata?.[UI_KEY] && typeof metadata[UI_KEY] === "object" ? metadata[UI_KEY] : {};
-      if (onlyIfMissing && current.view) return;
       if (JSON.stringify(current.view) === JSON.stringify(view)) return;
       await writeRoomMetadataKey(OBR.room, METADATA_OWNERSHIP.SHARED_UI, { ...current, view }, { runtime: "sync-open" });
     };
@@ -90,15 +90,15 @@ if (!window.__TBP_SYNC_OPEN_MOUNTED) {
       let layoutChanged = false;
       if (state.view && runtimeOptionsService.get(selectTrackerPlacementSyncEnabled)) {
         const result = await storeSharedTrackerView(state.view);
-        if (result.layoutChanged) {
+        layoutChanged = !!result.layoutChanged || (!!result.layout && runtimeOptionsService.get(selectTrackerLayout) !== result.layout);
+        if (layoutChanged) {
           // The tracker page reads its layout from the local options too.
           await runtimeOptionsService.updateLocal((current) => ({
             ...current,
             tracker: { ...current.tracker, layout: result.layout },
           })).catch((error) => console.warn("[tracker-sync] layout locale non salvato:", error?.message || error));
         }
-        redraw = result.changed;
-        layoutChanged = !!result.layoutChanged;
+        redraw = result.changed || layoutChanged;
       }
       const redrawOptions = layoutChanged ? { refresh: true } : { reposition: true };
       if (runtimeOptionsService.get(selectTrackerOpenSyncEnabled)) {
@@ -149,8 +149,8 @@ if (!window.__TBP_SYNC_OPEN_MOUNTED) {
     }, { emitCurrent: false });
 
     if (role === "GM") {
-      // A room without a shared view yet receives the GM's current one.
-      await publishTrackerView({ onlyIfMissing: true }).catch(() => {});
+      // A previous session may have left another layout in the room.
+      await publishTrackerView().catch(() => {});
       return;
     }
 

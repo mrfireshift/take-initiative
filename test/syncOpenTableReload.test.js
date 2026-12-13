@@ -38,7 +38,7 @@ const sdk = {
 };
 mock.module(`${REPO}node_modules/@owlbear-rodeo/sdk/lib/index.js`, { exports: { default: sdk } });
 const stub = (path, namedExports) => mock.module(`${REPO}${path}`, { exports: namedExports });
-const selectors = { selectTrackerOpenSyncEnabled() {}, selectOnlineRoomProfile() {}, selectTrackerPlacementSyncEnabled() {}, selectPlayerTrackerScale() {}, selectGmTrackerScale() {} };
+const selectors = { selectTrackerLayout() {}, selectTrackerOpenSyncEnabled() {}, selectOnlineRoomProfile() {}, selectTrackerPlacementSyncEnabled() {}, selectPlayerTrackerScale() {}, selectGmTrackerScale() {} };
 stub("src/options/optionsSelectors.js", selectors);
 stub("src/options/optionsRuntime.js", {
   startRuntimeOptions: async () => {},

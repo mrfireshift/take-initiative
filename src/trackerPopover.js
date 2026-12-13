@@ -236,8 +236,11 @@ export async function getTrackerViewScale() {
 
 const TRACKER_OPEN_KEY = `${ID}/tracker-popover-open`;
 
+import { hostWindowOpen } from "./hostWindowOpen.js";
+
 export function isTrackerPopoverOpen() {
-  return localStorage.getItem(TRACKER_OPEN_KEY) === "1";
+  // Two pages can share storage while only one of them has a tracker.
+  return hostWindowOpen(TRACKER_POPOVER_ID) ?? (localStorage.getItem(TRACKER_OPEN_KEY) === "1");
 }
 
 export function markTrackerPopoverClosed() {
