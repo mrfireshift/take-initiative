@@ -130,7 +130,7 @@ import { mountSecondGmWarning } from "./secondGmWarning.js";
 import { mountPlayerAssignmentMemory } from "./playerAssignmentMemory.js";
 import { CARD_PEEK_CHANNEL, CARD_PEEK_TOOL_ID, CARD_PEEK_TOOL_SHORTCUT } from "./cardPeekCore.js";
 import { mountStatblockPopoutRaiser, reopenStatblockPopouts } from "./statblockPopout.js";
-import { cacheAnimations } from "#platform";
+import { cacheAnimations, canOfferUndo, hasCapability } from "#platform";
 import { matchedVisualAssetUrls } from "./embersMatchedVisualCore.js";
 import { fireballAssetUrls } from "./fireballVisualCore.js";
 
@@ -191,6 +191,9 @@ async function mountCardPeekTool() {
   await OBR.tool.create({
     id: CARD_PEEK_TOOL_ID,
     shortcut: CARD_PEEK_TOOL_SHORTCUT,
+    // UR-6 of the VTT: there the button leaves the column and Alt+X stays (holding «Il gruppo» and the compact
+    // tracker's "…" menu remain); Owlbear unchanged.
+    ...(hasCapability("keyOnlyTools") ? { keysOnly: true } : {}),
     icons: [{
       icon: "/card-peek.svg",
       label: "Valori sulle card: CA, CD e TS (Take Initiative)",
@@ -208,6 +211,12 @@ async function mountCardPeekTool() {
 async function mountHistoryUndoTool() {
   const role = await OBR.player.getRole().catch(() => "");
   if (role !== "GM") return false;
+  // UR-6 of the VTT (UR-D3 (a) of its docs/STUDIO_REVISIONE_UI.md): there ↶ and Ctrl+Z undo Take Initiative too, and Alt+Z
+  // is the host's: no tool in the column. On Owlbear it stays.
+  if (canOfferUndo()) {
+    try { await OBR.tool.remove(HISTORY_UNDO_TOOL_ID); } catch {}
+    return false;
+  }
 
   // Rimuove l'eventuale ToolAction della build precedente.
   try {

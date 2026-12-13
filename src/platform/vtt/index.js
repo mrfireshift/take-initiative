@@ -142,6 +142,12 @@ export async function cacheAnimations(urls) {
   }
 }
 
+// UR-6 of the VTT: whether the host takes the offers, without making one (its ↶ and Ctrl+Z undo Take Initiative too).
+export function canOfferUndo() {
+  const host = findHost();
+  return !!host && !hostContractError(host) && typeof host.offerUndo === "function";
+}
+
 // F3-D10 of the VTT (docs/PIANO_FASE_3.md, contract 1.3): Take Initiative's latest action that the host's Ctrl+Z may
 // undo, { at, label, undo }, or null when there is none. The host compares it with its own latest gesture, and Ctrl+Z
 // undoes the more recent of the two. true when the host took it; false outside the host or with a host older than 1.3.

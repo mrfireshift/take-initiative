@@ -72,6 +72,11 @@ export function offerUndo() {
   return false;
 }
 
+// UR-6 of the VTT: Owlbear's undo never reaches Take Initiative: the column keeps «Annulla (Take Initiative)».
+export function canOfferUndo() {
+  return false;
+}
+
 // UI-6 of the VTT: a window dragged live by its page. Owlbear moves a popover only when the plugin opens it again: the
 // pages keep their HTML5 drag, and the popover moves at the end of it.
 export function canDragWindow() {

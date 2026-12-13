@@ -48,6 +48,23 @@ test("the offered entry: the latest that is not a gesture, undone through when i
   assert.equal(vttUndoTarget([entry("a", "effects", 5, { label: "  " })]).label, "Take Initiative");
 });
 
+test("UR-6: canOfferUndo says whether the host takes the offers, without making one", () => {
+  assert.equal(obr.canOfferUndo(), false);
+  assert.equal(vtt.canOfferUndo(), false);
+  const previous = globalThis.window;
+  const offers = [];
+  try {
+    globalThis.window = { __tivttHost: { contractVersion: "1.2", sdk: {} } };
+    assert.equal(vtt.canOfferUndo(), false);
+    globalThis.window = { __tivttHost: { contractVersion: "1.3", sdk: {}, offerUndo: (offer) => offers.push(offer) } };
+    assert.equal(vtt.canOfferUndo(), true);
+    assert.deepEqual(offers, []);
+  } finally {
+    if (previous === undefined) delete globalThis.window;
+    else globalThis.window = previous;
+  }
+});
+
 test("offerUndo: on Owlbear and outside the VTT's host nobody takes it; a host of contract 1.3 does", () => {
   assert.equal(obr.offerUndo({ at: 1, label: "x", undo() {} }), false);
   assert.equal(vtt.offerUndo(null), false);

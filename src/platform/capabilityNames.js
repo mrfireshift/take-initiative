@@ -41,6 +41,8 @@ export const CAPABILITY_NAMES = Object.freeze([
   "spatialQueries",
   // GG-19 of the VTT (contract 1.46): a window may take any size; the page gets it whole (the popover's `fit`).
   "fitWindows",
+  // UR-6 of the VTT (contract 1.47): a tool created with `keysOnly: true` has no button in the column, only its shortcut.
+  "keyOnlyTools",
 ]);
 
 // Every known capability as a boolean: true only when the host says exactly true. Unknown names are ignored, so an
