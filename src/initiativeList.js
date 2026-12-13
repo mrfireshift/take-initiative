@@ -3240,7 +3240,7 @@ trackWrap.appendChild(track);
 // Lot M5 of the animations study: the HP bars slide to their new width (src/hpBarSlide.js; only the drawing).
 installHPBarSlide(track);
 // GG-19 of the VTT: the tracker follows its window's size there (src/platform/vtt/trackerFit.js); nothing on Owlbear.
-fitTrackerPage({ list: trackWrap, round: roundPill });
+fitTrackerPage({ list: trackWrap, track, round: roundPill });
 // Lot U11 (UX-08): the GM's empty tracker says so and offers "Aggiungi attori", the header's "+" (in the compact
 // layout, the "…" menu's). Players see nothing. Beside the track, not in it: the card renders replace the track's nodes.
 const trackerEmptyNotice = document.createElement("div");

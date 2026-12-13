@@ -23,7 +23,7 @@ test("GG-19: the VTT asks for a fitted window only from a host with fitWindows",
     const fitting = await import("../src/platform/vtt/index.js?gg19-fit");
     globalThis.window = { __tivttHost: { contractVersion: `${CONTRACT_MAJOR}.46`, sdk: {}, capabilities: { fitWindows: true } } };
     assert.deepEqual(fitting.windowFit("compact", 156), { fit: { width: 360, height: 156 } });
-    assert.deepEqual(fitting.windowFit("classic", 900), { fit: { width: 300, height: 320 } });
+    assert.deepEqual(fitting.windowFit("classic", 900), { fit: { width: 320, height: 320 } });
   } finally {
     if (previous === undefined) delete globalThis.window;
     else globalThis.window = previous;
@@ -34,7 +34,7 @@ test("GG-19: the smallest window of each view; the compact as tall as it asks, n
   assert.deepEqual(fitMinimum("compact", 234), { width: 360, height: 234 });
   assert.deepEqual(fitMinimum("compact", 40), { width: 360, height: 100 });
   assert.deepEqual(fitMinimum("compact", undefined), { width: 360, height: 156 });
-  assert.deepEqual(fitMinimum("classic"), { width: 300, height: 320 });
+  assert.deepEqual(fitMinimum("classic"), { width: 320, height: 320 });
 });
 
 test("GG-19: the page marks its parts, adds its rules once and the class that turns them on", () => {
@@ -57,4 +57,9 @@ test("GG-19: the page marks its parts, adds its rules once and the class that tu
   // Every rule needs the class: nothing changes where the page does not add it.
   for (const rule of FIT_RULES.split("}").map((part) => part.trim()).filter(Boolean)) assert.match(rule, new RegExp(`^html\\.${FIT_CLASS} `));
   assert.equal(applyTrackerFit(null, {}), false);
+});
+
+test("UR revision of the VTT: the narrow tracker keeps room on both sides of its cards", () => {
+  assert.match(FIT_RULES, /\[data-fit-part="track"\] \{ box-sizing: border-box; padding-left: 30px !important; padding-right: 8px !important; \}/);
+  assert.match(FIT_RULES, /width: 100% !important; margin-left: 0 !important; margin-right: 0 !important;/);
 });
