@@ -18,6 +18,7 @@ import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRun
 import { selectEmbersAnimationsEnabled } from "./options/optionsSelectors.js";
 import { hostClock } from "#platform";
 import { layerSchedule, remainingLife, timingMetadata } from "./animationClockCore.js";
+import { animationLightFor } from "./animationLightCore.js";
 
 const LOCAL_META = "com.thebigpicture.initiative/embersMatchedVisual";
 // AN-1 of the VTT: the host's common clock, or null (Owlbear): then every timing is the client's own, as before.
@@ -246,8 +247,11 @@ function buildLocalVideoItem(event, layer, plan, playAt = null) {
         casterId: String(event.casterId || ""),
         attachmentId: attachedTo,
       },
-      // AN-1: when the clip plays on the host's clock (nothing on Owlbear).
-      ...timingMetadata(playAt, layer.persistent === true && event.mode === "start"),
+      // AN-1: when the clip plays on the host's clock (nothing on Owlbear); AN-2: the light it casts meanwhile.
+      ...timingMetadata(playAt, layer.persistent === true && event.mode === "start", playAt === null ? null : animationLightFor({
+        url: plan.url, kind: layer.kind, position: plan.position, radius: layer.radius, destination: layer.destination,
+        dpi: event.dpi, duration: Array.isArray(plan.duration) ? plan.duration[0] : plan.duration, loop: layer.persistent === true && event.mode === "start",
+      })),
     })
     .name(LOCAL_NAME);
   // Embers applies attachedTo after position/scale/rotation. Keeping that

@@ -18,6 +18,7 @@ import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRun
 import { selectEmbersAnimationsEnabled } from "./options/optionsSelectors.js";
 import { hostClock } from "#platform";
 import { layerSchedule, remainingLife, timingMetadata } from "./animationClockCore.js";
+import { animationLightFor } from "./animationLightCore.js";
 
 const FIREBALL_LOCAL_META = `${ID}/fireballVisual`;
 // AN-1 of the VTT: the host's common clock, or null (Owlbear): then every timing is the client's own, as before.
@@ -251,8 +252,11 @@ function buildLocalVideoItem(event, spec, layer, playAt = null) {
         layer,
         renderer: "jb2a-webm",
       },
-      // AN-1: when the clip plays on the host's clock (nothing on Owlbear).
-      ...timingMetadata(playAt),
+      // AN-1: when the clip plays on the host's clock (nothing on Owlbear); AN-2: the explosion lights the room, the
+      // ball in flight does not.
+      ...timingMetadata(playAt, false, playAt !== null && layer === "explosion" ? animationLightFor({
+        url: spec.url, kind: "circle", position: spec.position, radius: Number(event.radius) || 0, dpi: event.dpi, duration: 2400,
+      }) : null),
     })
     .name(FIREBALL_LOCAL_WEBM_NAME)
     .build();

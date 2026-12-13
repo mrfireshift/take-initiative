@@ -264,6 +264,8 @@ test("AN-1: a matched spell's layers say when they play, on the cast's instant p
   const starts = first.map((timing) => timing.startAt).sort((a, b) => a - b);
   assert.ok(starts[0] >= before && starts[0] <= Date.now(), "the rays play at the cast's instant");
   assert.ok(starts.at(-1) > starts[0] && starts.at(-1) - starts[0] < PREPARE_AHEAD_MS, "the portal, made ahead, plays after its delay");
+  // AN-2: the clips that are a light carry one, of their colour.
+  assert.ok(first.some((timing) => /^#[0-9a-f]{6}$/.test(timing.light?.color ?? "")), JSON.stringify(first));
   await unmountEmbersMatchedVisualRenderer();
 });
 
@@ -281,6 +283,9 @@ test("AN-1: Fireball's ray at the cast, its explosion after its delay; a window 
   const timings = localState.items.map(timingOf).filter(Boolean).map((timing) => timing.startAt).sort((a, b) => a - b);
   assert.equal(timings.length, 2, `ray and explosion made at once: ${JSON.stringify(localState.items.map((it) => it.metadata))}`);
   assert.equal(timings[1] - timings[0], FIREBALL_EXPLOSION_DELAY_MS, "the explosion plays its delay after the ray");
+  // AN-2: the explosion lights the room in orange, the ball in flight does not.
+  const lights = localState.items.map(timingOf).filter(Boolean).map((timing) => timing.light?.color ?? null).sort();
+  assert.deepEqual(lights, ["#ff8a3d", null].sort(), JSON.stringify(localState.items.map(timingOf)));
   await unmountFireballVisualRenderer();
 });
 
