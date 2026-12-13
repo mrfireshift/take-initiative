@@ -127,7 +127,7 @@ input {
 }
 
 .history-tab-btn {
-  min-height: 26px;
+  min-height: var(--obrt-tab-height, 28px);
   padding: 0 9px;
   border: 0;
   border-radius: 6px;

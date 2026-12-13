@@ -2,6 +2,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import { onFloorsChange } from "#platform";
 import {
   DISTANCE_3D_CHANNEL,
+  DISTANCE_3D_POPOVER_ID,
   loadDistanceContext,
   measureItems,
   readElevation,
@@ -96,7 +97,7 @@ function render() {
   if (!originId || !ids.has(originId)) originId = context.items[0]?.id || null;
 
   if (context.items.length < 2) {
-    app.innerHTML = `<header class="distance-header" data-drag-handle draggable="true" title="Trascina per spostare"><strong>Distanza 3D</strong></header>
+    app.innerHTML = `<header class="distance-header" data-drag-handle draggable="true" title="Trascina per spostare"><strong>Distanza 3D</strong><button type="button" class="distance-close" data-action="close" aria-label="Chiudi" title="Chiudi"><span class="ti-icon ti-icon-close" aria-hidden="true"></span></button></header>
       <div class="distance-empty">
         <b title="La quota si imposta dal menu del token.">Seleziona almeno due token</b>
       </div>`;
@@ -108,6 +109,7 @@ function render() {
   const targets = context.items.filter((item) => item.id !== origin.id);
   app.innerHTML = `<header class="distance-header" data-drag-handle draggable="true" title="Trascina per spostare">
       <strong>Distanza 3D</strong>
+      <button type="button" class="distance-close" data-action="close" aria-label="Chiudi" title="Chiudi"><span class="ti-icon ti-icon-close" aria-hidden="true"></span></button>
     </header>
     ${originMarkup(origin)}
     <section class="distance-list">${targets.map((target) => targetMarkup(origin, target)).join("")}</section>`;
@@ -123,6 +125,11 @@ async function refresh() {
   context = next;
   render();
 }
+
+// UR-4 of the VTT: the × of the common head.
+app.addEventListener("click", (event) => {
+  if (event.target.closest?.("[data-action='close']")) void OBR.popover.close(DISTANCE_3D_POPOVER_ID).catch(() => {});
+});
 
 app.addEventListener("change", (event) => {
   const control = event.target;

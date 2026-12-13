@@ -24,20 +24,19 @@ button { color: inherit; }
 }
 
 .clock-header {
-  flex: 0 0 18px;
-  min-height: 18px !important;
-  max-height: 18px;
-  height: 18px !important;
+  /* UR-4 of the VTT (UR-D2 (a)): the common head, its title 16/700, the buttons and the × of 28. */
+  flex: 0 0 auto;
+  min-height: 32px;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0;
+  gap: 6px;
+  padding: 0 0 4px;
   cursor: grab;
   user-select: none;
   touch-action: none;
 }
 .clock-header.is-dragging { cursor: grabbing; }
-.clock-header-spacer { flex: 1; }
+.clock-title { flex: 1; min-width: 0; margin: 0; overflow: hidden; font-size: var(--obrt-title-size, 16px); font-weight: var(--obrt-title-weight, 700); text-overflow: ellipsis; white-space: nowrap; }
 
 .icon-button, .step-button, .primary-button, .quiet-button {
   border: 1px solid var(--obrt-btn-border, rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28));
@@ -49,18 +48,18 @@ button { color: inherit; }
 .icon-button:active, .step-button:active, .quiet-button:active, .primary-button:active { transform: translateY(1px); }
 .icon-button { height: var(--obrt-btn-height, 32px); min-width: var(--obrt-btn-height, 32px); padding: 0 9px; border-radius: var(--obrt-btn-radius, 8px); font-size: var(--obrt-type-secondary); font-weight: 700; }
 .clock-header .icon-button {
-  flex: 0 0 18px;
-  width: 18px !important;
-  min-width: 18px !important;
-  max-width: 18px;
-  height: 18px !important;
-  min-height: 18px !important;
-  max-height: 18px;
-  padding: 0 !important;
-  border-radius: 6px !important;
-  font-size: var(--obrt-type-body) !important;
-  font-weight: 500;
-  line-height: 16px;
+  flex: 0 0 28px;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-color: transparent;
+  background: transparent;
+  border-radius: var(--obrt-close-radius, 8px);
 }
 .primary-button { min-height: var(--obrt-btn-height-lg, 36px); padding: 0 14px; border-color: var(--obrt-btn-primary-border, rgba(255, 255, 255, .20)); background: var(--obrt-btn-primary-bg, rgb(var(--obrt-accent-rgb))); border-radius: var(--obrt-btn-radius, 8px); font-weight: 700; }
 .primary-button:hover { background: var(--obrt-btn-primary-bg-hover, rgb(var(--obrt-accent-strong-rgb))); }

@@ -157,6 +157,8 @@
   --obrt-btn-disabled-opacity: .48;
 
   /* Panels' header, close button and footer: one frame for every modal and popover panel. */
+  /* UR-4 of the VTT (UR-D2 (a)): the pill tabs of every window are 28 high. */
+  --obrt-tab-height: var(--obrt-h-control-sm);
   --obrt-close-size: var(--obrt-h-control-sm);
   --obrt-close-font: 18px;
   --obrt-close-radius: var(--obrt-btn-radius);

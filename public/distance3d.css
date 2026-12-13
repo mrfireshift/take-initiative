@@ -145,3 +145,8 @@ select {
   .distance-breakdown { grid-template-columns: 1fr 1fr; }
   .distance-breakdown span:last-child { grid-column: 1 / -1; }
 }
+/* UR-4 of the VTT: the × of the common head. */
+.distance-header strong { flex: 1; }
+.distance-close { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: var(--obrt-close-size, 28px); height: var(--obrt-close-size, 28px);
+  padding: 0; border: 1px solid transparent; border-radius: var(--obrt-close-radius, 8px); background: transparent; color: inherit; cursor: pointer; }
+.distance-close:hover { background: var(--obrt-close-hover, rgba(255, 255, 255, .08)); }
