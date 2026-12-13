@@ -12,6 +12,7 @@
   import { SPELL_STATIC_ZONE_META_KEY, SPELL_ZONE_HOVER_MAX_SQUARES } from "./spellStaticZoneCore.js";
   import { AOE_AREA_META_KEY } from "./aoeStyle.js";
   import { openTrackedPopover } from "./popoverDragHost.js";
+  import { CTX_LIST_CHANNEL, bossModePlan } from "./ctxListCore.js";
   import {
     enqueueInitiativeStateReducer,
     nextInitiativeStateCommandId,
@@ -45,9 +46,9 @@
   const ICON_MARK   = ASSET("mark.svg");
   const ICON_REMOVE = ASSET("remove.svg");
   const ICON_BOSS = ASSET("boss.svg");
-  const ICON_BOSS_OFF = ASSET("boss-remove.svg");
   const ICON_ELEVATION = ASSET("elevation.svg");
   const ICON_CUSTOM_AURA = ASSET("aoe-circle.svg");
+  const ICON_SHEET = ASSET("character-sheet.svg");
   
   // ===== DEBUG =====
 const DEBUG_CTX = false;
@@ -254,6 +255,73 @@ async function toggleEpicBossOn(ids) {
       it.metadata = { ...(it.metadata || {}), [META_KEY]: me };
     }
   });
+}
+
+// UR-10: «Scheda» on the token: the card's sheet (initiative-card-modal.html), at the right of the map.
+async function openTokenSheet(sourceId) {
+  let viewportWidth = 1200;
+  let viewportHeight = 800;
+  try { viewportWidth = Number(await OBR.viewport.getWidth()) || viewportWidth; } catch {}
+  try { viewportHeight = Number(await OBR.viewport.getHeight()) || viewportHeight; } catch {}
+  const height = Math.min(560, Math.max(360, viewportHeight - 24));
+  try {
+    await openTrackedPopover({
+      id: `${ID}/initiative-card-modal`,
+      url: `/initiative-card-modal.html?source=${encodeURIComponent(sourceId)}`,
+      width: 440,
+      height,
+      anchorReference: "POSITION",
+      anchorPosition: { left: Math.max(12, viewportWidth - 440 - 64), top: Math.max(12, Math.round((viewportHeight - height) / 2)) },
+      anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
+      transformOrigin: { horizontal: "LEFT", vertical: "TOP" },
+      disableClickAway: true,
+      marginThreshold: 12,
+      hidePaper: true,
+    });
+  } catch (error) {
+    console.warn("[token-sheet] popover open error:", error?.message || error);
+  }
+}
+
+// UR-10: «Aure ›» › «Gestisci…»: the editor of one token's auras.
+async function manageCustomAuras(tokenIds) {
+  try {
+    if (tokenIds.length > 1) {
+      await OBR.notification.show("Gestisci aure richiede un solo token. Per più token usa Applica preset…", "INFO").catch(() => {});
+      return;
+    }
+    await OBR.modal.close(CUSTOM_AURA_MODAL_ID).catch(() => {});
+    await OBR.popover.close(CUSTOM_AURA_MODAL_ID).catch(() => {});
+    await openTrackedPopover(await customAuraPopoverOptions(tokenIds));
+  } catch (error) {
+    console.warn("[custom-aura] editor:", error?.message || error);
+  }
+}
+
+// UR-10: «Aure ›» › «Applica preset…», on any number of tokens.
+async function applyCustomAuraPreset(tokenIds) {
+  try {
+    await OBR.modal.close(CUSTOM_AURA_MODAL_ID).catch(() => {});
+    await OBR.popover.close(CUSTOM_AURA_MODAL_ID).catch(() => {});
+    await openTrackedPopover(await customAuraPopoverOptions(tokenIds, { mode: "apply-preset" }));
+  } catch (error) {
+    console.warn("[custom-aura] preset picker:", error?.message || error);
+  }
+}
+
+// UR-10: «Boss ›»: the mode chosen, on the selected tokens. The modes they have go off first (the three exclude each
+// other), then the new one goes on where it is missing.
+async function setBossMode(ids, target) {
+  if ((await OBR.player.getRole().catch(() => "PLAYER")) !== "GM") return;
+  const items = await OBR.scene.items.getItems(ids);
+  const { off, on } = bossModePlan(items.map((item) => ({ id: item.id, meta: item.metadata?.[META_KEY] || {} })), target);
+  if (off.legendary.length) await toggleLegendaryDefault(off.legendary);
+  if (off.paragon.length) await toggleParagonBossOn(off.paragon, false);
+  if (off.epic.length) await toggleEpicBossOn(off.epic);
+  if (!on.length) return;
+  if (target === "legendary") await toggleLegendaryDefault(on);
+  else if (target === "paragon") await toggleParagonBossOn(on, true);
+  else if (target === "epic") await toggleEpicBossOn(on);
 }
 
   /* ============================ REGISTRAZIONE ============================= */
@@ -487,6 +555,54 @@ async function toggleEpicBossOn(ids) {
       });
     }).catch(() => {});
 
+    /* ===================== «Scheda» (CLICK, UR-10 of the VTT: UR-D4 (a)) ===================== */
+    // The creature's sheet from its token, as from its card (initiativeCardSheetAccessCore.js): any for the GM; for a
+    // player a PC or an ally, and in the Online profile their own character only.
+    const createSheetMenu = (ownerId = "") => OBR.contextMenu.create({
+      id: `${ID}/token-sheet`,
+      group: MENU_GROUP,
+      icons: [{
+        icon: ICON_SHEET,
+        label: "Scheda",
+        filter: { roles: ["GM"], every: [isCharacter(), { key: ["metadata", META_KEY, "inInitiative"], value: true }] },
+      }, {
+        icon: ICON_SHEET,
+        label: "Scheda",
+        filter: {
+          roles: ["PLAYER"],
+          every: [
+            ...(ownerId ? [
+              { key: ["metadata", META_KEY, "assignedPlayer", "id"], value: ownerId, coordinator: "||" },
+              { key: "createdUserId", value: ownerId },
+            ] : [
+              { key: ["metadata", META_KEY, "attitude"], value: "pc", coordinator: "||" },
+              { key: ["metadata", META_KEY, "attitude"], value: "ally" },
+            ]),
+            isCharacter(),
+            { key: ["metadata", META_KEY, "inInitiative"], value: true },
+          ],
+        },
+      }],
+      onClick: (ctx) => {
+        const id = String(ctx?.items?.[0]?.id || "");
+        if (id) void openTokenSheet(id);
+        closeContextMenuSoon();
+      },
+    });
+    void createSheetMenu();
+    void startRuntimeOptions().then(async () => {
+      if (await OBR.player.getRole().catch(() => "GM") === "GM") return;
+      const playerId = String(await OBR.player.getId().catch(() => "") || "");
+      if (!playerId) return;
+      let shownOwner = "";
+      runtimeOptionsService.subscribe(selectOnlineRoomProfile, (online) => {
+        const ownerId = online === true ? playerId : "";
+        if (ownerId === shownOwner) return;
+        shownOwner = ownerId;
+        void createSheetMenu(ownerId).catch(() => {});
+      });
+    }).catch(() => {});
+
     // The same entry for a spell's token that is a creature on the map (Mano arcana): it lives on the PROP layer.
     for (const spellId of SPELL_BOARD_TOKEN_ACTOR_SPELL_IDS) {
       OBR.contextMenu.create({
@@ -559,244 +675,34 @@ async function toggleEpicBossOn(ids) {
       },
     });
 
+    /* ============ «Aure ›» and «Boss ›» (EMBED, UR-10 of the VTT: UR-D4 (a)) ============ */
+    // Pages inside the menu (ctx-list.html), as «Fazione ›»: they ask this page with a local message (ctxListCore.js).
     OBR.contextMenu.create({
-      id: `${ID}/custom-aura-manage`,
+      id: `${ID}/custom-aura`,
       group: MENU_GROUP,
-      icons: [{
-        icon: ICON_CUSTOM_AURA,
-        label: "Gestisci aure personalizzate…",
-        filter: {
-          roles: ["GM"],
-          every: [isCharacter()],
-        },
-      }],
-      onClick: async (ctx) => {
-        try {
-          const tokenIds = [...new Set(
-            (Array.isArray(ctx?.items) ? ctx.items : [])
-              .map((item) => String(typeof item === "string" ? item : item?.id || "").trim())
-              .filter(Boolean),
-          )];
-          if (!tokenIds.length) return;
-          if (tokenIds.length > 1) {
-            await OBR.notification.show(
-              "Gestisci aure personalizzate richiede un solo token. Per più token usa Applica preset aura…",
-              "INFO",
-            ).catch(() => {});
-            closeContextMenuSoon();
-            return;
-          }
-          await OBR.modal.close(CUSTOM_AURA_MODAL_ID).catch(() => {});
-          await OBR.popover.close(CUSTOM_AURA_MODAL_ID).catch(() => {});
-          await openTrackedPopover(await customAuraPopoverOptions(tokenIds));
-        } catch (error) {
-          console.warn("[custom-aura] editor:", error?.message || error);
-        }
-      },
+      icons: [{ icon: ICON_CUSTOM_AURA, label: "Aure ›", filter: { roles: ["GM"], every: [isCharacter()] } }],
+      embed: { url: "/ctx-list.html?menu=aura", height: PAD_Y * 2 + ROW_H * 2 },
     });
-
     OBR.contextMenu.create({
-      id: `${ID}/custom-aura-apply-preset`,
+      id: `${ID}/boss-mode`,
       group: MENU_GROUP,
-      icons: [{
-        icon: ICON_CUSTOM_AURA,
-        label: "Applica preset aura…",
-        filter: {
-          roles: ["GM"],
-          every: [isCharacter()],
-        },
-      }],
-      onClick: async (ctx) => {
-        try {
-          const tokenIds = [...new Set(
-            (Array.isArray(ctx?.items) ? ctx.items : [])
-              .map((item) => String(typeof item === "string" ? item : item?.id || "").trim())
-              .filter(Boolean),
-          )];
-          if (!tokenIds.length) return;
-          await OBR.modal.close(CUSTOM_AURA_MODAL_ID).catch(() => {});
-          await OBR.popover.close(CUSTOM_AURA_MODAL_ID).catch(() => {});
-          await openTrackedPopover(await customAuraPopoverOptions(tokenIds, { mode: "apply-preset" }));
-        } catch (error) {
-          console.warn("[custom-aura] preset picker:", error?.message || error);
-        }
-      },
+      icons: [{ icon: ICON_BOSS, label: "Boss ›", filter: { roles: ["GM"], every: [isCharacter(), hasMeta("!="), isNotPC()] } }],
+      embed: { url: "/ctx-list.html?menu=boss", height: EMBED_4ROWS_H },
+    });
+    OBR.broadcast.onMessage(CTX_LIST_CHANNEL, (event) => {
+      const data = event?.data;
+      const ids = [...new Set((Array.isArray(data?.ids) ? data.ids : []).map((id) => String(id || "").trim()).filter(Boolean))];
+      if (!ids.length) return;
+      if (data.menu === "aura" && data.value === "manage") void manageCustomAuras(ids);
+      else if (data.menu === "aura" && data.value === "apply-preset") void applyCustomAuraPreset(ids);
+      else if (data.menu === "boss") void setBossMode(ids, String(data.value || "none")).catch((error) => console.warn("[contextMenu] boss mode:", error));
     });
 
     // Pulisce le registrazioni legacy, ora gestite dal lister.
     void OBR.contextMenu.remove(`${ID}/spells-embed`).catch(() => {});
     void OBR.contextMenu.remove(`${ID}/remove-condition-embed`).catch(() => {});
+    // UR-10: the six boss entries and the two of the auras, now «Boss ›» and «Aure ›».
+    for (const old of ["legendary-enable", "legendary-disable", "paragon-enable", "paragon-disable", "epic-enable", "epic-disable",
+      "custom-aura-manage", "custom-aura-apply-preset"]) void OBR.contextMenu.remove(`${ID}/${old}`).catch(() => {});
 
-  // Abilita Azioni Leggendarie (CLICK)
-  OBR.contextMenu.create({
-    id: `${ID}/legendary-enable`,
-    group: MENU_GROUP,
-
-    icons: [{
-      icon: ICON_BOSS,
-      label: "Abilita Azioni Leggendarie",
-      // Mostra solo su CHARACTER tracciati, senza Paragon, e senza Legendary
-      filter: {
-        roles: ["GM"],
-        every: [
-          isCharacter(),
-          hasMeta("!="),
-          isNotPC(),
-          { key: ["metadata", META_KEY, "paragon"],   operator: "==", value: undefined },
-          { key: ["metadata", META_KEY, "legendary"], operator: "==", value: undefined },
-          { key: ["metadata", META_KEY, "epic"], operator: "==", value: undefined }
-        ],
-      },
-    }],
-    onClick: async (ctx) => {
-      try {
-        const ids = (ctx.items || []).map(i => i.id);
-        if (!ids.length) return;
-        await toggleLegendaryDefault(ids); // attiva (default 3) perché nessun selezionato le ha
-      } catch (err) {
-        console.warn("[contextMenu] legendary-enable:", err);
-      } finally {
-        closeContextMenuSoon();
-      }
-    },
-  });
-
-  /* ===================== “Disabilita Azioni Leggendarie” (CLICK) ===================== */
-  OBR.contextMenu.create({
-    id: `${ID}/legendary-disable`,
-    group: MENU_GROUP,
-    icons: [{
-      icon: ICON_BOSS_OFF,
-      label: "Disabilita Azioni Leggendarie",
-      // Mostra solo su CHARACTER tracciati, senza Paragon, e con Legendary presenti
-      filter: {
-        roles: ["GM"],
-        every: [
-          isCharacter(),
-          hasMeta("!="),
-          { key: ["metadata", META_KEY, "paragon"],   operator: "==", value: undefined },
-          { key: ["metadata", META_KEY, "legendary"], operator: "!=", value: undefined },
-          { key: ["metadata", META_KEY, "epic"], operator: "==", value: undefined }
-        ],
-      },
-    }],
-    onClick: async (ctx) => {
-      try {
-        const ids = (ctx.items || []).map(i => i.id);
-        if (!ids.length) return;
-        await toggleLegendaryDefault(ids); // spegne perché TUTTI le hanno (allHave === true)
-      } catch (err) {
-        console.warn("[contextMenu] legendary-disable:", err);
-      } finally {
-        closeContextMenuSoon();
-      }
-    },
-  });
-
-  /* ===================== “Abilita Boss Paragon” (CLICK) ===================== */
-  OBR.contextMenu.create({
-    id: `${ID}/paragon-enable`,
-    group: MENU_GROUP,
-    icons: [{
-      icon: ICON_BOSS,
-      label: "Abilita Boss Paragon",
-      // Mostra solo su CHARACTER tracciati, senza Legendary e senza Paragon
-      filter: {
-        roles: ["GM"],
-        every: [
-          isCharacter(),
-          hasMeta("!="),
-          isNotPC(),
-          { key: ["metadata", META_KEY, "legendary"], operator: "==", value: undefined },
-          { key: ["metadata", META_KEY, "paragon"],   operator: "==", value: undefined },
-          { key: ["metadata", META_KEY, "epic"], operator: "==", value: undefined }
-        ],
-      },
-    }],
-    onClick: async ({ items }) => {
-      try {
-        await toggleParagonBossOn(items.map(i => i.id), true); // ON esplicito
-      } finally {
-        try { await OBR.player.deselect(); } catch {}
-      }
-    },
-  });
-
-  /* ===================== “Disabilita Boss Paragon” (CLICK) ===================== */
-  OBR.contextMenu.create({
-    id: `${ID}/paragon-disable`,
-    group: MENU_GROUP,
-    icons: [{
-      icon: ICON_BOSS_OFF,
-      label: "Disabilita Boss Paragon",
-      // Mostra solo su CHARACTER tracciati, senza Legendary e con Paragon presente
-      filter: {
-        roles: ["GM"],
-        every: [
-          isCharacter(),
-          hasMeta("!="),
-          { key: ["metadata", META_KEY, "legendary"], operator: "==", value: undefined },
-          { key: ["metadata", META_KEY, "paragon"],   operator: "!=", value: undefined },
-          { key: ["metadata", META_KEY, "epic"], operator: "==", value: undefined }
-        ],
-      },
-    }],
-    onClick: async ({ items }) => {
-      try {
-        await toggleParagonBossOn(items.map(i => i.id), false); // OFF esplicito
-      } finally {
-        try { await OBR.player.deselect(); } catch {}
-      }
-    },
-  });
-  /* ===================== “Abilita Boss Epico” (CLICK) ===================== */
-OBR.contextMenu.create({
-  id: `${ID}/epic-enable`,
-  group: MENU_GROUP,
-  icons: [{
-    icon: ICON_BOSS,
-    label: "Abilita Boss Epico",
-    // Mostra solo su CHARACTER tracciati, senza Legendary, senza Paragon, senza Epic
-    filter: {
-      roles: ["GM"],
-      every: [
-        isCharacter(),
-        hasMeta("!="),
-        isNotPC(),
-        { key: ["metadata", META_KEY, "legendary"], operator: "==", value: undefined },
-        { key: ["metadata", META_KEY, "paragon"],   operator: "==", value: undefined },
-        { key: ["metadata", META_KEY, "epic"],      operator: "==", value: undefined },
-      ],
-    },
-  }],
-  onClick: async ({ items }) => {
-    try { await toggleEpicBossOn(items.map(i => i.id)); } finally {
-      try { await OBR.player.deselect(); } catch {}
-    }
-  },
-});
-
-/* ===================== “Disabilita Boss Epico” (CLICK) ===================== */
-OBR.contextMenu.create({
-  id: `${ID}/epic-disable`,
-  group: MENU_GROUP,
-  icons: [{
-    icon: ICON_BOSS_OFF,
-    label: "Disabilita Boss Epico",
-    // Mostra solo su CHARACTER tracciati, con Epic presente
-    filter: {
-      roles: ["GM"],
-      every: [
-        isCharacter(),
-        hasMeta("!="),
-        { key: ["metadata", META_KEY, "epic"], operator: "!=", value: undefined },
-      ],
-    },
-  }],
-  onClick: async ({ items }) => {
-    try { await toggleEpicBossOn(items.map(i => i.id)); } finally {
-      try { await OBR.player.deselect(); } catch {}
-    }
-  },
-});
 }

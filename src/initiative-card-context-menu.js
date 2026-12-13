@@ -437,7 +437,8 @@ function render(payload) {
       { value: "paragon", label: "Boss Paragon", icon: "boss.svg" },
       { value: "epic", label: "Boss Epico", icon: "boss.svg" },
     ];
-    addSubmenu(root, "Tipo di Boss", "boss.svg", modes.map((item) => ({
+    // UR-10 of the VTT: «Boss», as on the token.
+    addSubmenu(root, "Boss", "boss.svg", modes.map((item) => ({
       label: item.label,
       icon: item.icon,
       action: "boss-mode",

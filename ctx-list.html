@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="stylesheet" href="/ui-typography.css" />
+<style>
+  :root,body{margin:0}
+  :root{ --obrt-text: CanvasText; --obrt-hover: rgba(0,0,0,.06); }
+  html, body { height: 100%; overflow: hidden; background: transparent !important; }
+  /* UR-10 of the VTT: «Boss ›» and «Aure ›», rows as those of ctx-mark.html (the card menu's, MC-D4). */
+  body{ color: var(--obrt-text); font-family: var(--obrt-font-ui, "Helvetica Neue", Helvetica, Arial, sans-serif); font-size:var(--obrt-type-body); font-weight:600; line-height:1; }
+  ul{list-style:none;margin:0;padding:4px}
+  li{ box-sizing:border-box;display:flex;gap:7px;align-items:center;height:31px;padding:0 7px;border-radius:7px;cursor:pointer;color:inherit;user-select:none; }
+  li:hover{ background: var(--obrt-hover); }
+  li[aria-disabled="true"]{ opacity:.5; cursor:default; }
+  li[aria-disabled="true"]:hover{ background:transparent; }
+  .trailing{ margin-left:auto; font-weight:500; opacity:.7; }
+</style>
+  </head>
+  <body>
+    <ul id="rows"></ul>
+    <script type="module" src="/src/ctx-list.js"></script>
+    <script type="module" src="/src/cardPeekShortcut.js"></script>
+  </body>
+</html>

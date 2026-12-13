@@ -20,22 +20,20 @@ const vite = readFileSync(
 );
 
 test("il menu GM apre l'editor autonomo per il token selezionato", () => {
-  assert.match(contextMenu, /custom-aura-manage/);
-  assert.match(contextMenu, /roles: \["GM"\]/);
+  // UR-10 of the VTT: «Aure ›», a page inside the menu (ctx-list.html), asks the menu's page with a local message.
+  assert.match(contextMenu, /label: "Aure ›", filter: \{ roles: \["GM"\], every: \[isCharacter\(\)\] \}/);
+  assert.match(contextMenu, /url: "\/ctx-list\.html\?menu=aura"/);
   assert.match(contextMenu, /query\.append\("tokenId"/);
-  assert.match(contextMenu, /tokenIds/);
   assert.match(contextMenu, /openTrackedPopover/);
   assert.match(contextMenu, /hidePaper: true/);
   assert.doesNotMatch(contextMenu, /OBR\.modal\.open/);
 });
 
 test("la gestione dettagliata è candidabile senza META ma resta single-token", () => {
-  const manageStart = contextMenu.indexOf('id: `${ID}/custom-aura-manage`');
-  const manageEnd = contextMenu.indexOf('id: `${ID}/custom-aura-apply-preset`');
+  const manageStart = contextMenu.indexOf("async function manageCustomAuras(");
+  const manageEnd = contextMenu.indexOf("async function applyCustomAuraPreset(");
   assert.ok(manageStart >= 0 && manageEnd > manageStart);
   const manageBlock = contextMenu.slice(manageStart, manageEnd);
-  assert.match(manageBlock, /every: \[isCharacter\(\)\]/);
-  assert.doesNotMatch(manageBlock, /hasMeta\("!=",?\)/);
   assert.match(manageBlock, /tokenIds\.length > 1/);
   assert.match(manageBlock, /OBR\.notification\.show/);
 });
@@ -73,7 +71,7 @@ test("l'editor espone il contratto canonico e lo scope stabile dai tokenId", () 
 
 test("il menu GM offre l'azione rapida per applicare preset di aura", () => {
 
-  assert.match(contextMenu, /custom-aura-apply-preset/);
+  assert.match(contextMenu, /data\.value === "apply-preset"\) void applyCustomAuraPreset/);
   assert.match(contextMenu, /mode: "apply-preset"/);
 });
 
