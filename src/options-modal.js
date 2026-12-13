@@ -22,7 +22,7 @@ import { buildInfoLabel } from "./buildInfo.js";
 import { createReactionPromptOption } from "./reactionPromptOption.js";
 import { normalizeReactionPromptOptions } from "./reactionPromptOptionsCore.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
-import { platformName } from "#platform";
+import { platformName, words as platformWords } from "#platform";
 
 const MODAL_ID = `${ID}/options-modal`;
 // Lot U11 (UX-18): which build the room is running.
@@ -203,12 +203,29 @@ function renderPreview() {
   }));
 }
 
+// UR-2 of the VTT (UR-D7 (a), UR-D8 (a)): no paragraph on the page. A card's description goes in its title; the badge
+// of what this window keeps on its own says it once, with the platform's word (this browser, this computer).
+export function quietOptionTexts(root = document) {
+  for (const note of root.querySelectorAll(".option-card-heading p, .option-note:not([data-profile-from-host]), .player-assignment-help")) {
+    const holder = note.closest(".option-card, .options-section");
+    const text = note.textContent.trim().replace(/\s+/g, " ");
+    if (holder && text) holder.title = holder.title ? `${holder.title} ${text}` : text;
+    note.remove();
+  }
+  const badges = [...root.querySelectorAll(".scope-badge.local")];
+  badges.forEach((badge, index) => {
+    if (index === 0) badge.textContent = platformWords.localScope;
+    else badge.remove();
+  });
+}
+
 function render() {
   if (!draft || !sceneLifecycle.isReady()) return;
   for (const button of document.querySelectorAll("[data-scope]")) {
     button.setAttribute("aria-pressed", String(button.dataset.scope === editScope));
   }
-  document.getElementById("scope-help").textContent = editScope === "room"
+  // UR-2 of the VTT: what the scope means, in the switch's title.
+  document.querySelector(".scope-switch").title = editScope === "room"
     ? "Valori condivisi per tutte le scene."
     : "Eredita dalla stanza o personalizza questa scena.";
   for (const badge of document.querySelectorAll("[data-current-scope-badge]")) {
@@ -604,6 +621,8 @@ function bindControls() {
 
 buildHpMatrix();
 bindControls();
+
+quietOptionTexts();
 
 OBR.onReady(async () => {
   sceneLifecycle.subscribe((event) => {

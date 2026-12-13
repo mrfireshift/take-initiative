@@ -3,7 +3,7 @@
 // «Apri» open the sheet's editor on a model (DG4-D5 (a), monsterModelEditor.js). It writes on no token: a token keeps
 // its own copy of the card. DG-5c: «Ripara ritratti», in the VTT, keeps the portraits in its Raccolta
 // (monsterModelPortraits.js).
-import { portraitSharing } from "#platform";
+import { portraitSharing, words as platformWords } from "#platform";
 import { monsterPortraitsText, shareMonsterPortraits } from "./monsterModelPortraits.js";
 import { monsterModelFacts, monsterModelInitials, monsterModelSearch } from "./monsterModelCore.js";
 import { createMonsterModelStore, notifyMonsterModelsChanged, onMonsterModelsChanged } from "./monsterModelStore.js";
@@ -57,7 +57,7 @@ export function mountMonsterModelPanel(container, {
     }
     const lines = pcAttackStatblockLines(views.get(model.key));
     if (!lines) {
-      box.append(el("p", "packs-message", "Il testo non è in questo browser: aggiungi il suo libro nei Bestiari."));
+      box.append(el("p", "packs-message", `${platformWords.textMissing}: aggiungi il suo libro nei Bestiari.`));
       return box;
     }
     for (const line of lines) {

@@ -154,7 +154,7 @@ import {
 } from "./initiativeSelectionProjectionCore.js";
 // L5-3 of the VTT's docs/PIANO_FASE_5.md: the fight's events to the VTT's host (nothing on Owlbear).
 import { gameEventSummary, gameEventsBetween } from "./gameEventsCore.js";
-import { fitTrackerPage, hasCapability, reportGameEvent } from "#platform";
+import { fitTrackerPage, hasCapability, reportGameEvent, words as platformWords } from "#platform";
 import {
   advanceInitiativeState,
   createSerialProcessor,
@@ -1707,12 +1707,12 @@ async function __setCardPlayer(entry, playerId, sceneEpoch = currentSceneEpoch()
   if (!result.written || !player) return;
   if (!result.owner) {
     void OBR.notification.show(
-      `${player.name || "Il giocatore"} è assegnato, ma Owlbear non ha cambiato il proprietario del token: usa il menu Owner di Owlbear.`,
+      platformWords.ownerNotChanged(player.name || "Il giocatore"),
       "WARNING",
     ).catch(() => {});
   } else if (!result.ownerOnly || !result.canUpdate) {
     void OBR.notification.show(
-      "Per far muovere a ogni giocatore solo il proprio token, accendi «Update» e «Owner Only» nella sezione Character dei permessi dei giocatori di Owlbear.",
+      platformWords.ownOnlyHint,
       "INFO",
     ).catch(() => {});
   }
@@ -1767,7 +1767,7 @@ function makeRoundResetBtn() {
   const b = document.createElement("button");
   b.type = "button";
   b.dataset.resetRound = "1";
-  b.title = "Resetta il round a 1 (solo GM)";
+  b.title = "Azzera round: torna al round 1";
   setIconContent(b, "reset.svg");
   Object.assign(b.style, {
     width: "24px",
@@ -1815,7 +1815,7 @@ async function __undoRoundReset(previousRound, sceneEpoch) {
   const state = await getSceneState();
   if (!__isCurrentSceneOperation(sceneEpoch, "round-reset-undo")) return;
   if (!roundResetRestorePatch(state, previousRound)) {
-    await OBR.notification.show("Reset round non annullato: il round è già cambiato.", "WARNING").catch(() => {});
+    await OBR.notification.show("Azzera round non annullato: il round è già cambiato.", "WARNING").catch(() => {});
     return;
   }
   const hint = {
@@ -1885,7 +1885,7 @@ function makeAddAllInitiativeBtn() {
   const b = document.createElement("button");
   b.type = "button";
   b.dataset.addAllInitiative = "1";
-  b.title = "Aggiungi tutti i token della scena all'iniziativa (solo GM)";
+  b.title = "Aggiungi tutti i token della scena all'iniziativa";
   setIconContent(b, "plus.svg");
   Object.assign(b.style, {
     width: "24px",
@@ -1989,7 +1989,7 @@ function makeOptionsBtn() {
   const b = document.createElement("button");
   b.type = "button";
   b.dataset.optionsPanel = "1";
-  b.title = "Apri il pannello opzioni (solo GM)";
+  b.title = "Opzioni";
   b.setAttribute("aria-label", b.title);
   Object.assign(b.style, {
     width: "24px",
@@ -2026,7 +2026,7 @@ function makeClearInitiativeBtn() {
   const b = document.createElement("button");
   b.type = "button";
   b.dataset.clearInitiative = "1";
-  b.title = "Rimuovi tutte le card dall'iniziativa (solo GM)";
+  b.title = "Rimuovi tutte le card dall'iniziativa";
   setIconContent(b, "delete.svg");
   Object.assign(b.style, {
     width: "24px",
@@ -2180,7 +2180,7 @@ function makeHistoryBtn() {
   const b = document.createElement("button");
   b.type = "button";
   b.dataset.history = "1";
-  b.title = "Registro combattimento e cronologia (solo GM)";
+  b.title = "Registro";
   Object.assign(b.style, {
     width: "24px",
     height: "24px",
@@ -2221,7 +2221,7 @@ function makeGroupRestBtn() {
   const b = document.createElement("button");
   b.type = "button";
   b.dataset.groupRest = "1";
-  b.title = "Riposo del gruppo: breve o lungo per tutti i PG (solo GM)";
+  b.title = "Riposo del gruppo: breve o lungo per tutti i PG";
   b.setAttribute("aria-label", "Riposo del gruppo");
   // The History button's look, beside it.
   Object.assign(b.style, {
@@ -2283,7 +2283,7 @@ function makePartyGlanceBtn() {
   const b = document.createElement("button");
   b.type = "button";
   b.dataset.partyGlance = "1";
-  b.title = "Il gruppo: CA, percezione passiva, CD e TS dei PG (solo GM)";
+  b.title = "Il gruppo: CA, percezione passiva, CD e TS dei PG";
   b.setAttribute("aria-label", "Il gruppo");
   // The History button's look, beside it.
   Object.assign(b.style, {
@@ -2305,7 +2305,7 @@ function makePartyGlanceBtn() {
   icon.alt = "";
   Object.assign(icon.style, { width: "14px", height: "14px", display: "block", pointerEvents: "none" });
   b.appendChild(icon);
-  b.title = "Il gruppo: CA, percezione passiva, CD e TS dei PG (solo GM). Tieni premuto per vedere CA, CD e TS su tutte le card; Alt+X li accende e li spegne";
+  b.title = "Il gruppo: CA, percezione passiva, CD e TS dei PG. Tieni premuto per vedere CA, CD e TS su tutte le card; Alt+X li accende e li spegne";
   // docs/STUDIO_INFO_SULLE_CARD.md (P1): held past a quarter of a second it shows the cards' band and opens nothing.
   bindCardPeekHold(b, { delayMs: CARD_PEEK_HOLD_MS });
   b.addEventListener("click", (event) => {
@@ -2566,7 +2566,9 @@ Object.assign(zoomChk.style, {
 zoomChk.title = "Centra automaticamente la scena sul token attivo";
 
 const zoomLbl = document.createElement("span");
-zoomLbl.textContent = "Focus token";
+// UR-2 of the VTT: «Centra il token» of the glossary, in the room of «Focus token»; the whole in the title.
+zoomLbl.textContent = "Centra";
+zoomLbl.title = "Centra il token: la scena segue il token attivo";
 Object.assign(zoomLbl.style, {
   minWidth: "0",
   overflow: "hidden",
@@ -2617,7 +2619,7 @@ globalEffectsButton.setAttribute("aria-pressed", "false");
 globalSpellsButton.setAttribute("aria-pressed", "false");
 globalQuickHPButton.setAttribute("aria-pressed", "false");
 optionsPanelButton.setAttribute("aria-pressed", "false");
-const trackedMoveButton = makeGlobalPanelButton("Movimento tracciato", "speed-panel.svg");
+const trackedMoveButton = makeGlobalPanelButton("Movimento", "speed-panel.svg");
 trackedMoveButton.querySelector("[data-toolbar-caption='1']").textContent = "Movimento";
 trackedMoveButton.setAttribute("aria-pressed", "false");
 let trackedMoveActive = false;
@@ -3837,7 +3839,7 @@ function applyEncounterCheckboxPresentation(compact) {
       maxWidth: "100%",
       height: compact ? "28px" : "24px",
       minHeight: compact ? "28px" : "24px",
-      // PU-3 of the VTT: two pixels less at the sides, so «Focus token» at 10px fits the extended layout.
+      // PU-3 of the VTT: two pixels less at the sides, so «Centra» at 10px fits the extended layout.
       padding: compact ? "0 7px" : "0 5px",
       flexDirection: "row",
       justifyContent: compact ? "center" : "flex-start",
@@ -4013,8 +4015,8 @@ function applyAdminMenuPresentation(compact) {
   });
 
   const entries = [
-    [roundResetSlot.querySelector("button"), "Reset round", false],
-    ...(compact ? [[roundHistorySlot.querySelector("[data-history='1']"), "Cronologia", false]] : []),
+    [roundResetSlot.querySelector("button"), "Azzera round", false],
+    ...(compact ? [[roundHistorySlot.querySelector("[data-history='1']"), "Registro", false]] : []),
     [roundActions.querySelector("[data-add-all-initiative='1']"), "Aggiungi attori", false],
     [roundHistorySlot.querySelector("[data-options-panel='1']"), "Opzioni", false],
     [roundHistorySlot.querySelector("[data-group-rest='1']"), "Riposo del gruppo", false],
@@ -7807,7 +7809,7 @@ function bindHPEditorForEntry(
       const formReturn = hpMutations.flatMap((mutation) => mutation?.plan?.reactionRecords || [])
         .find((record) => record?.kind === "transformation");
       if (formReturn) {
-        try { await OBR.notification.show(`${formReturn.text}. Per il danno in eccesso usa la Console effetti manuali.`, "INFO"); }
+        try { await OBR.notification.show(`${formReturn.text}. Per il danno in eccesso usa «Effetti».`, "INFO"); }
         catch (error) { console.warn("[hp] transformation notification:", error); }
       }
     }),

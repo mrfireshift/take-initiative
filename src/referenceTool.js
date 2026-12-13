@@ -42,7 +42,7 @@ export async function reconcileReferenceTool() {
   try { await OBR.tool.remove(REFERENCE_TOOL_ID); } catch {}
   await OBR.tool.create({
     id: REFERENCE_TOOL_ID,
-    icons: [{ icon: "/reference.svg", label: "Enciclopedia DM" }],
+    icons: [{ icon: "/reference.svg", label: "Enciclopedia" }],
     onClick: () => void trackRuntimeOperation(toggleReferencePopover()),
   });
   return true;

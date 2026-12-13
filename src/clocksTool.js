@@ -150,7 +150,7 @@ export async function reconcileClocksTool() {
   await OBR.tool.create({
     id: CLOCKS_TOOL_ID,
     // The GM's tool: the players never see it, at the table or online.
-    icons: [{ icon: "/clock.svg", label: "Clock", filter: { roles: ["GM"] } }],
+    icons: [{ icon: "/clock.svg", label: "Orologi", filter: { roles: ["GM"] } }],
     onClick: () => void trackRuntimeOperation(toggleClocksPopover()),
   });
   return true;

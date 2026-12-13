@@ -102,7 +102,7 @@ test("lotto 6.7: il menu del token ha Condizioni… con le condizioni rapide, se
   // The GM edits HP from the card: no damage entry in the token menu.
   assert.ok(!menuSource.includes("id: `${ID}/damage-heal`"));
   const conditions = menuSource.slice(menuSource.indexOf("id: `${ID}/conditions`"));
-  assert.ok(conditions.includes('label: "Condizioni…", filter: { roles: ["GM"], every: [isCharacter()] }'));
+  assert.ok(conditions.includes('label: "Condizioni ›", filter: { roles: ["GM"], every: [isCharacter()] }'));
   assert.ok(conditions.includes('embed: { url: "/ctx-conditions.html", height: CONDITIONS_EMBED_H },'));
 
   const viteConfig = readFileSync(new URL("../vite.config.js", import.meta.url), "utf8");

@@ -5120,7 +5120,8 @@ async function mountEffectsRecovery() {
       isEnabled: localStoreFlagEnabled,
       onLocalJournalUnavailable: ({ scopeId }) => warnLocalRecovery(
         `unavailable:${scopeId}`,
-        "Journal di recupero di questa scena non disponibile in questo browser: eventuali comandi rimasti a metà non verranno ripresi.",
+        // UR-2 of the VTT (B5): the journal of this scene was written in another browser; what it says, briefly.
+        "I comandi rimasti a metà su un altro browser non si riprendono qui.",
       ),
       onLocalStoreFailed: (error) => warnLocalRecovery(
         "store-failed",

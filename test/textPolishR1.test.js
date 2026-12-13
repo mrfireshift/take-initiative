@@ -76,7 +76,7 @@ test("L18: il Registro accorda i conteggi e parla di voci, registro, archivio e 
   assert.match(modal, /function countText\(count: number, one: string, many: string\) \{\n\s+return `\$\{count\} \$\{count === 1 \? one : many\}`;/);
   assert.match(modal, /countText\(sessionSummary\.turnCount, "turno", "turni"\)/);
   assert.match(modal, /countText\(visibleTurns\.length, "turno", "turni"\)/);
-  assert.match(modal, /"1 operazione precedente non è più annullabile\."/);
+  assert.match(modal, /countText\(undoRows\.nonUndoable\.length, "voce non più annullabile", "voci non più annullabili"\)/);
   const visible = modal.split("\n").filter((line) => !/^\s*\/\//.test(line)).join("\n");
   assert.doesNotMatch(visible, /"[^"\n]*\b(entry|storage|Storage)\b[^"\n]*"|`[^`\n]*\b(entry incomplete|Storage locale|dal log)\b[^`\n]*`/);
   assert.doesNotMatch(visible, /"[^"\n]*\bdal log\b[^"\n]*"/);

@@ -1,5 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
-import { hasCapability, spatial } from "#platform";
+import { hasCapability, spatial, words as platformWords } from "#platform";
 import { ID } from "./constants.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import { createPcAttackRuntime, pcAttackSmiteSlotPlans, pcAttackSpellSlotPlan } from "./pcAttackExecution.js";
@@ -2801,7 +2801,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     popout.addEventListener("click",()=>{void import("./statblockPopout.js").then(module=>module.openStatblockPopout(popoutItemId))
       .catch(error=>setStatus(String(error?.message || error),"error"));});
     statblockBox.replaceChildren(popout,...(!lines
-      ?[node("p","Il testo non è in questo browser: reimporta il mostro (o aggiungi il suo libro all'archivio).","statblock-text-missing")]
+      ?[node("p",`${platformWords.textMissing}: reimporta il mostro (o aggiungi il suo libro all'archivio).`,"statblock-text-missing")]
       :lines.map(line=>{
         if(line.kind==="title") return node("h4",line.text,"statblock-text-title");
         // The six abilities in a table, as in the books (30/11): the names over the score and modifier.

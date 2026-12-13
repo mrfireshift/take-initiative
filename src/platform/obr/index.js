@@ -72,6 +72,14 @@ export function offerUndo() {
   return false;
 }
 
+// UR-2 of the VTT (UR-D8 (a)): the words that name the platform's own things. Owlbear keeps its own names.
+export const words = Object.freeze({
+  localScope: "Questo browser",
+  textMissing: "Il testo non è in questo browser",
+  ownerNotChanged: (name) => `${name} è assegnato, ma Owlbear non ha cambiato il proprietario del token: usa il menu Owner di Owlbear.`,
+  ownOnlyHint: "Per far muovere a ogni giocatore solo il proprio token, accendi «Update» e «Owner Only» nella sezione Character dei permessi dei giocatori di Owlbear.",
+});
+
 // UR-6 of the VTT: Owlbear's undo never reaches Take Initiative: the column keeps «Annulla (Take Initiative)».
 export function canOfferUndo() {
   return false;

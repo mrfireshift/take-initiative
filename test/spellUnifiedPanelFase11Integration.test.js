@@ -34,7 +34,7 @@ test("la Console manuale non monta preset spell o trigger all'apertura e conserv
     read("../quick-hp-modal.html"),
     read("../src/quick-hp-modal.js"),
   ]);
-  assert.match(html, /Console effetti manuali/);
+  assert.match(html, /<title>Effetti<\/title>/);
   assert.doesNotMatch(html, /areaSpellPanel|areaSpellTab|spellSearch|spellSelect/);
   assert.match(source, /async function applyOperation/);
   assert.match(source, /async function undoLastOperation/);

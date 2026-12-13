@@ -7,6 +7,7 @@ import { monsterStatblockTextRef } from "./monsterStatblockTextCore.js";
 import { createMonsterStatblockTextLoader } from "./monsterStatblockTextLoader.js";
 import { transformationFormOf, transformationFormStatblockRef } from "./transformationStatblockCore.js";
 import { pcAttackStatblockLines } from "./pcAttackStatblockCore.js";
+import { words as platformWords } from "#platform";
 import {
   STATBLOCK_POPOUT_HEIGHT,
   STATBLOCK_POPOUT_PILL,
@@ -93,7 +94,7 @@ function renderStatblock(lines) {
   if (signature === statblockSignature) return;
   statblockSignature = signature;
   $("statblock").replaceChildren(...(!lines
-    ? [node("p", "Il testo non è in questo browser: reimporta il mostro (o aggiungi il suo libro all'archivio).", "statblock-text-missing")]
+    ? [node("p", `${platformWords.textMissing}: reimporta il mostro (o aggiungi il suo libro all'archivio).`, "statblock-text-missing")]
     : lines.map((line) => {
       if (line.kind === "title") return node("h4", line.text, "statblock-text-title");
       if (line.kind === "abilities") {

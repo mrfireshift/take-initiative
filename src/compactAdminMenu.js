@@ -66,7 +66,7 @@ function addAction({ action, label, icon, danger = false, detail = "" }) {
 
 if (requestId) {
   [
-    { action: "reset-round", label: "Reset round", icon: "reset.svg" },
+    { action: "reset-round", label: "Azzera round", icon: "reset.svg" },
     { action: "history", label: "Registro", icon: "combat-log.svg" },
     { action: "group-rest", label: "Riposo del gruppo", icon: "group-rest.svg" },
     { action: "party-glance", label: "Il gruppo", icon: "party-glance.svg" },

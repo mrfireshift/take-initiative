@@ -813,13 +813,9 @@ function makeUndoPanel(undoState: any, onDone: (message: string) => Promise<void
         lineHeight: "1.35",
       });
       const summaryText = document.createElement("span");
-      summaryText.textContent = undoRows.undoable.length
-        ? (undoRows.nonUndoable.length === 1
-          ? "1 operazione precedente non è più annullabile."
-          : `${undoRows.nonUndoable.length} operazioni precedenti non sono più annullabili.`)
-        : `Nessuna operazione annullabile · ${undoRows.nonUndoable.length === 1
-          ? "1 operazione precedente non è più compatibile"
-          : `${undoRows.nonUndoable.length} operazioni precedenti non sono più compatibili`} con lo stato attuale.`;
+      // UR-2 of the VTT (UR-D7 (a)): the count alone, the rest in the title.
+      summaryText.textContent = `${undoRows.undoable.length ? "" : "Niente da annullare · "}${countText(undoRows.nonUndoable.length, "voce non più annullabile", "voci non più annullabili")}`;
+      summaryText.title = "Non sono più compatibili con lo stato attuale della scena.";
       const toggleHistory = button(showNonUndoableHistory ? "Nascondi" : "Mostra");
       toggleHistory.classList.add("undo-hidden-history-toggle");
       toggleHistory.title = showNonUndoableHistory
@@ -1178,7 +1174,8 @@ async function render(
   titles.className = "history-header-titles";
   const title = document.createElement("h1");
   title.className = "history-title";
-  title.textContent = session?.name || "Registro combattimento";
+  // UR-2 of the VTT: the tab says «Registro»; the title says the fight, not «Registro» again.
+  title.textContent = session?.name || "Combattimento";
   titles.append(title);
 
   const close = document.createElement("button");

@@ -21,6 +21,7 @@ import {
 } from "./playerAssignmentPanelCore.js";
 import { writePlayerAssignment } from "./playerAssignmentWriter.js";
 import { setIconContent } from "./iconGlyph.js";
+import { words as platformWords } from "#platform";
 
 const MEMORY_KEY = METADATA_OWNERSHIP.PLAYER_ASSIGNMENTS.key;
 const CARD_KEY = `${ID}/initiativeCards`;
@@ -197,7 +198,7 @@ export function mountPlayerAssignmentPanel(container, { obr = OBR, isCurrent = (
       result = await writePlayerAssignment(ids, player, { obr, isCurrent, fallbackOwnerId });
     }
     if (player && result?.written && !result.owner) {
-      notify(`${player.name || "Il giocatore"} è assegnato, ma Owlbear non ha cambiato il proprietario del token: usa il menu Owner di Owlbear.`, "WARNING");
+      notify(platformWords.ownerNotChanged(player.name || "Il giocatore"), "WARNING");
     } else {
       notify(player ? `${row.name}: ${player.name}.` : `${row.name}: nessun giocatore.`, "SUCCESS");
     }

@@ -142,6 +142,15 @@ export async function cacheAnimations(urls) {
   }
 }
 
+// UR-2 of the VTT (UR-D8 (a)): the words that name the platform's own things: the VTT's names, no word of Owlbear; the
+// options kept by this window are of this computer.
+export const words = Object.freeze({
+  localScope: "Questo computer",
+  textMissing: "Il testo non c'è",
+  ownerNotChanged: (name) => `${name} è assegnato, ma il proprietario del token non è cambiato: usa il menu «Giocatore» del token.`,
+  ownOnlyHint: "Per far muovere a ogni giocatore solo il proprio token, scegli «I propri personaggi» in «Muovere», nel pannello «Giocatori».",
+});
+
 // UR-6 of the VTT: whether the host takes the offers, without making one (its ↶ and Ctrl+Z undo Take Initiative too).
 export function canOfferUndo() {
   const host = findHost();

@@ -384,7 +384,7 @@ function render(payload) {
     { value: "pc", label: "Personaggio", color: "#3b82f6" },
     { value: "enemy", label: "Nemico", color: "#ef4444" },
   ];
-  addSubmenu(root, "Cambia fazione", "mark.svg", attitudes.map((item) => ({
+  addSubmenu(root, "Fazione", "mark.svg", attitudes.map((item) => ({
     label: item.label,
     icon: "mark.svg",
     action: "attitude",

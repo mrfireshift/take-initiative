@@ -225,7 +225,7 @@ test("le chip reference conservano role, tastiera e routing enciclopedia", () =>
   assert.equal(condition.attributes.role, "button");
   assert.equal(spell.attributes.role, "group");
   assert.equal(condition.attributes.tabindex, "0");
-  assert.equal(condition.title, "Condizione · Apri nell'Enciclopedia DM");
+  assert.equal(condition.title, "Condizione · Apri nell'Enciclopedia");
   const events = [];
   const event = {
     preventDefault: () => events.push("prevent"),

@@ -156,7 +156,7 @@ test("ogni voce del catalogo Spells ha contratto e routing, senza duplicato visi
 
   const quickMarkup = await readFile(new URL("../quick-hp-modal.html", import.meta.url), "utf8");
   assert.doesNotMatch(quickMarkup, /areaSpellTab|areaSpellPanel|spellSearch|spellSelect/);
-  assert.match(quickMarkup, /Console effetti manuali/);
+  assert.match(quickMarkup, /<title>Effetti<\/title>/);
 });
 
 test("il routing non dipende da layout, label, nome localizzato o provenienza del pannello", async () => {

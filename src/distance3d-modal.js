@@ -98,8 +98,7 @@ function render() {
   if (context.items.length < 2) {
     app.innerHTML = `<header class="distance-header" data-drag-handle draggable="true" title="Trascina per spostare"><strong>Distanza 3D</strong></header>
       <div class="distance-empty">
-        <b>Seleziona almeno due token</b>
-        <span>Imposta la quota dal menu contestuale del token, poi seleziona i token da confrontare.</span>
+        <b title="La quota si imposta dal menu del token.">Seleziona almeno due token</b>
       </div>`;
     requestPopoverResize();
     return;

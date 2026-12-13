@@ -32,11 +32,11 @@ export function privateSpellTexts(packs = []) {
   return texts;
 }
 
-// "Il testo è nel pacchetto privato «Guida Omnicomprensiva di Xanathar»: importalo dall'Enciclopedia DM (Pacchetti)."
+// "Il testo è nel pacchetto privato «Guida Omnicomprensiva di Xanathar»: importalo dall'Enciclopedia (Pacchetti)."
 export function privateTextMissingNote(bookId) {
   const book = PRIVATE_PACK_BOOKS[bookId];
   const name = book ? `«${book.title}»` : "del manuale";
-  return `Il testo è nel pacchetto privato ${name}: importalo dall'Enciclopedia DM (Pacchetti).`;
+  return `Il testo è nel pacchetto privato ${name}: importalo dall'Enciclopedia (Pacchetti).`;
 }
 
 const ID = /^[a-z0-9][a-z0-9-]*$/u;

@@ -331,23 +331,23 @@ async function toggleEpicBossOn(ids) {
       },
     });
 
-    /* ===================== “Condizioni…” (lotto 6.7, GM) ===================== */
+    /* ===================== “Condizioni ›” (lotto 6.7, GM) ===================== */
     // The card menu's quick conditions in a submenu (ctx-conditions.html), the full panel at its end. No "Danno/cura…":
     // the GM edits HP from the card (inline editor), the console stays one click away from the toolbar.
     OBR.contextMenu.create({
       id: `${ID}/conditions`, group: MENU_GROUP,
-      icons: [{ icon: ASSET("conditions-panel.svg"), label: "Condizioni…", filter: { roles: ["GM"], every: [isCharacter()] } }],
+      icons: [{ icon: ASSET("conditions-panel.svg"), label: "Condizioni ›", filter: { roles: ["GM"], every: [isCharacter()] } }],
       embed: { url: "/ctx-conditions.html", height: CONDITIONS_EMBED_H },
     });
 
-    /* ======================= “Segna come…” (EMBED) ======================= */
+    /* ===================== “Fazione ›” (EMBED, UR-2 of the VTT) ===================== */
     OBR.contextMenu.create({
       id: `${ID}/mark-as`,
       group: MENU_GROUP, // <— TOP-LEVEL
       icons: [
         {
           icon: ICON_MARK,
-          label: "Segna come…",
+          label: "Fazione ›",
           filter: {
           roles: ["GM"],
           every: [

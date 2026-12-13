@@ -89,7 +89,7 @@ import { createFiveToolsArchivePanel } from "./fiveToolsArchivePanel.js";
 import { monsterStatblockOf, monsterStatblockSectionsToClear, monsterStatblockTargets, sameMonsterStatblock } from "./monsterStatblockShareCore.js";
 import { setTokenDisplayName, statblockReplacesHitPoints, statblockTokenName } from "./tokenNameCore.js";
 import { setTokenPortrait, tokenPortraitUrl } from "./tokenPortraitCore.js";
-import { hasCapability, portraitAddress, sharedPortrait } from "#platform";
+import { hasCapability, portraitAddress, sharedPortrait, words as platformWords } from "#platform";
 import { MONSTER_TOKEN_SIZES, monsterTokenSizeText, planMonsterTokenSize } from "./tokenSizeCore.js";
 import { fiveToolsTokenUrl } from "./fiveToolsArchiveCore.js";
 import { fiveToolsBase, loadFiveToolsSource } from "./fiveToolsSource.js";
@@ -5112,7 +5112,7 @@ async function renderStatblockText() {
   if (!view) {
     const missing = document.createElement("p");
     missing.className = "statblock-text-missing";
-    missing.textContent = "Il testo non è in questo browser: reimporta il mostro (o aggiungi il suo libro all'archivio).";
+    missing.textContent = `${platformWords.textMissing}: reimporta il mostro (o aggiungi il suo libro all'archivio).`;
     body.replaceChildren(missing);
   } else {
     const nodes = view.header.map((row) => {

@@ -2463,7 +2463,7 @@ OBR.onReady(async () => {
   try { await OBR.contextMenu.remove(QUICK_HP_CONTEXT_ID); } catch {}
   await OBR.tool.create({
     id: TOOL_ID,
-    icons: [{ icon: "/aoe-target.svg", label: "Targeting area", filter: { roles: ["GM"] } }],
+    icons: [{ icon: "/aoe-target.svg", label: "Bersagli ad area", filter: { roles: ["GM"] } }],
     defaultMode: MODE_IDS.circle,
     defaultMetadata: {
       [SPELL_PLACEMENT_META_KEY]: false,

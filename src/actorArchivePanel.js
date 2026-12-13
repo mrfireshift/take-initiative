@@ -384,6 +384,9 @@ export function mountActorArchivePanel(root, {
     const alwaysOn = actorArchiveAlwaysOn();
     enabledInput.checked = actorArchiveEnabled();
     enabledInput.disabled = alwaysOn;
+    // UR-2 of the VTT (B6): an archive always on has no switch to show.
+    const toggle = enabledInput.closest("label");
+    if (toggle) toggle.hidden = alwaysOn;
     if (host.document?.activeElement !== urlInput) urlInput.value = server?.url || urlInput.value || "";
     keyInput.placeholder = server ? "Salvata: lascia vuoto per tenerla" : `Almeno ${ACTOR_ARCHIVE_MIN_KEY_LENGTH} caratteri`;
     say(actorArchiveStatusText({ enabled: enabledInput.checked, server, status: readActorArchiveStatus(), roomId: roomId(), alwaysOn }));

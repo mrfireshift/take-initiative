@@ -230,7 +230,7 @@ export function bindReferenceChips(dock) {
     chip.dataset.cardSelectionIgnore = "1";
     chip.setAttribute("role", hasNestedAction ? "group" : "button");
     chip.setAttribute("tabindex", "0");
-    chip.title = `${chip.title ? `${chip.title} · ` : ""}Apri nell'Enciclopedia DM`;
+    chip.title = `${chip.title ? `${chip.title} · ` : ""}Apri nell'Enciclopedia`;
     const open = (event) => {
       event.preventDefault();
       event.stopPropagation();

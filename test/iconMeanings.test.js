@@ -9,7 +9,7 @@ test("in the card's menu the faction's icon is only the faction's", async () => 
   const menu = await read("src/initiative-card-context-menu.js");
   const uses = [...menu.matchAll(/^.*"mark\.svg".*$/gm)].map((line) => line[0].trim());
   assert.equal(uses.length, 2);
-  assert.ok(uses.every((line) => /Cambia fazione|icon: "mark\.svg",/.test(line)), uses.join("\n"));
+  assert.ok(uses.every((line) => /"Fazione", "mark\.svg"|icon: "mark\.svg",/.test(line)), uses.join("\n"));
   for (const [label, icon] of [
     ["\"Capacità di classe\"", "class-feature.svg"],
     ["\"Ricarica risorse di classe\"", "class-feature-recharge.svg"],
