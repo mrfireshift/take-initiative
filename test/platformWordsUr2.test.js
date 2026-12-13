@@ -33,7 +33,8 @@ test("UR-2: the glossary's names in the tools and the pages", () => {
   assert.match(read("src/contextMenu.js"), /label: "Condizioni ›"/);
   assert.match(read("src/referenceTool.js"), /label: "Enciclopedia" \}/);
   assert.match(read("src/aoeTargetTool.js"), /label: "Bersagli ad area"/);
-  assert.match(read("src/clocksTool.js"), /label: "Orologi"/);
+  // «Clock» is a term of the game: it stays (the user, 13/12).
+  assert.match(read("src/clocksTool.js"), /label: "Clock"/);
   assert.match(read("src/compactAdminMenu.js"), /label: "Azzera round"/);
   assert.match(read("index.html"), /<title>Take Initiative<\/title>/);
   assert.doesNotMatch(read("src/initiativeList.js"), /\(solo GM\)"|"Focus token"|"Movimento tracciato"/);

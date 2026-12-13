@@ -68,7 +68,7 @@ function colorsMarkup(selected, id = "new") {
 function createMarkup() {
   if (!isGM || compact) return "";
   return `<form class="clock-create" data-create-form>
-    <input class="clock-input" name="name" maxlength="60" placeholder="Nome dell'orologio" aria-label="Nome dell'orologio" required />
+    <input class="clock-input" name="name" maxlength="60" placeholder="Nome del clock" aria-label="Nome del clock" required />
     <select class="clock-select" name="segments" aria-label="Segmenti">${CLOCK_SEGMENT_OPTIONS.map((value) => `<option value="${value}"${value === 6 ? " selected" : ""}>${value}</option>`).join("")}</select>
     <button class="primary-button" type="submit">Crea</button>
     <div class="clock-color-row"><span class="field-label">Colore</span>${colorsMarkup(CLOCK_COLOR_OPTIONS[0])}</div>
@@ -200,13 +200,13 @@ function render() {
     const visibleClocks = isGM ? state.clocks : state.clocks.filter((clock) => clock.visible);
     const draft = captureClocksPanelDraft(app);
     app.innerHTML = `<header class="clock-header" data-drag-handle draggable="true" title="Trascina per spostare">
-      <h1 class="clock-title">Orologi</h1>
+      <h1 class="clock-title">Clock</h1>
       <button type="button" class="icon-button" data-action="toggle-compact" aria-label="${compact ? "Espandi" : "Compatta"}" title="${compact ? "Espandi" : "Compatta"}"><span class="ti-icon ti-icon-${compact ? "plus" : "minus"}" aria-hidden="true"></span></button>
       <button type="button" class="icon-button clock-close" data-action="close" aria-label="Chiudi" title="Chiudi"><span class="ti-icon ti-icon-close" aria-hidden="true"></span></button>
     </header>
     ${createMarkup()}
     <section class="clock-list">
-      ${visibleClocks.length ? visibleClocks.map((clock) => cardMarkup(clock, state.clocks.findIndex((entry) => entry.id === clock.id))).join("") : `<div class="clock-empty">${isGM ? "Crea il primo orologio di questa scena." : "Nessun orologio visibile in questa scena."}</div>`}
+      ${visibleClocks.length ? visibleClocks.map((clock) => cardMarkup(clock, state.clocks.findIndex((entry) => entry.id === clock.id))).join("") : `<div class="clock-empty">${isGM ? "Crea il primo clock di questa scena." : "Nessun clock visibile in questa scena."}</div>`}
     </section>`;
     restoreClocksPanelDraft(app, draft);
     void resizePopover();

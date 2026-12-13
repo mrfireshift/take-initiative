@@ -146,7 +146,7 @@ test("il 🎲 nella barra di Owlbear apre il vassoio solo in Online; Clocks è d
   assert.match(tray, /\{ type: "pong", id: event\.data\.id \}/);
   assert.doesNotMatch(tray, /sayOpen/, "the tray no longer reports its state: it answers when asked");
   const clocks = readFileSync(new URL("../src/clocksTool.js", import.meta.url), "utf8");
-  assert.match(clocks, /icons: \[\{ icon: "\/clock\.svg", label: "Orologi", filter: \{ roles: \["GM"\] \} \}\]/);
+  assert.match(clocks, /icons: \[\{ icon: "\/clock\.svg", label: "Clock", filter: \{ roles: \["GM"\] \} \}\]/);
 });
 
 test("il risultato sta sul vassoio, la × lo svuota, Tira è il pulsante principale del plugin", async () => {
