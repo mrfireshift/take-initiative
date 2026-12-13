@@ -27,6 +27,12 @@ export function diceBoard() {
   return null;
 }
 
+// AN-1 of the VTT (docs/STUDIO_ANIMAZIONI_INCANTESIMI.md): Owlbear has no common clock; each client plays the animations
+// from when it draws them, as before.
+export function hostClock() {
+  return null;
+}
+
 // TD-D14 of the VTT: on Owlbear the play mode is the room profile of Take Initiative's options.
 export function campaignMode() {
   return null;

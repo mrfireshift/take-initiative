@@ -16,8 +16,15 @@ import { activeMatchedVisualLifecycles, rehydrationLayers } from "./embersVisual
 import { SPELL_STATIC_ZONE_META_KEY } from "./spellStaticZoneCore.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
 import { selectEmbersAnimationsEnabled } from "./options/optionsSelectors.js";
+import { hostClock } from "#platform";
+import { layerSchedule, remainingLife, timingMetadata } from "./animationClockCore.js";
 
 const LOCAL_META = "com.thebigpicture.initiative/embersMatchedVisual";
+// AN-1 of the VTT: the host's common clock, or null (Owlbear): then every timing is the client's own, as before.
+function clockNow() {
+  const clock = hostClock();
+  return clock ? clock() : null;
+}
 const LOCAL_NAME = "Effetto locale: Embers matched";
 const MAX_RENDERED_EVENTS = 512;
 const OUTRO_CROSSFADE_MS = 180;
@@ -193,7 +200,7 @@ async function refreshAttachedPlan(event, layer, plan) {
     : plan;
 }
 
-function buildLocalVideoItem(event, layer, plan) {
+function buildLocalVideoItem(event, layer, plan, playAt = null) {
   const image = buildImage(
     {
       width: plan.width,
@@ -239,6 +246,8 @@ function buildLocalVideoItem(event, layer, plan) {
         casterId: String(event.casterId || ""),
         attachmentId: attachedTo,
       },
+      // AN-1: when the clip plays on the host's clock (nothing on Owlbear).
+      ...timingMetadata(playAt, layer.persistent === true && event.mode === "start"),
     })
     .name(LOCAL_NAME);
   // Embers applies attachedTo after position/scale/rotation. Keeping that
@@ -347,7 +356,7 @@ async function hasValidSceneAnchors(event, layer = null) {
   return items.length > 0;
 }
 
-async function renderLayer(event, layer) {
+async function renderLayer(event, layer, playAt = null) {
   if (event?.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
   if (!await animationsEnabled()) return false;
   if (event?.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
@@ -372,7 +381,10 @@ async function renderLayer(event, layer) {
   const cleanupDelay = isPersistentStart
     ? null
     : Math.max(250, Number(rawDuration) || 1000);
-  const item = buildLocalVideoItem(event, layer, currentPlan);
+  // AN-1: with the host's clock the item lasts from when it plays; a clip already over (a late window) is not drawn.
+  const life = cleanupDelay === null ? null : remainingLife({ duration: cleanupDelay, playAt, now: clockNow() });
+  if (life !== null && life <= 0) return false;
+  const item = buildLocalVideoItem(event, layer, currentPlan, playAt);
   try {
     if (event?.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
     await OBR.scene.local.addItems([item]);
@@ -408,7 +420,7 @@ async function renderLayer(event, layer) {
       // event-loop jitter cannot expose the first frames of a second playback.
       // Keep an independent expiry map as a recovery path if the first delete
       // attempt fails or its timer is delayed.
-      const effectiveDelay = Math.max(0, cleanupDelay - Math.min(
+      const effectiveDelay = Math.max(0, life - Math.min(
         TRANSIENT_CLEANUP_MARGIN_MS,
         cleanupDelay / 4,
       ));
@@ -477,12 +489,15 @@ async function renderEvent(event) {
     }
   }
   for (const layer of layers) {
+    // AN-1: on the host's clock each layer plays at startAt + its delay in every window, its item made a little ahead;
+    // without it (Owlbear), after its delay from now.
+    const { wait, playAt } = layerSchedule({ startAt: event.startAt, delay: layer.delay, now: clockNow() });
     if (event.mode === "end" || layer.oneShot === true) {
       // One-shot sequences must survive a later lifecycle-end signal. Their
       // item cleanup is owned by the per-layer duration timer below.
-      scheduleIndependent(() => renderLayer(event, layer), layer.delay);
+      scheduleIndependent(() => renderLayer(event, layer, playAt), wait);
     } else {
-      schedule(() => renderLayer(event, layer), layer.delay, lifecycleId);
+      schedule(() => renderLayer(event, layer, playAt), wait, lifecycleId);
     }
   }
   return layers.length > 0 || event.mode === "end";
@@ -797,6 +812,9 @@ async function emitVisual({
     if (!event.layers.length) return { sent: false, reason: "no-one-shot-layers" };
   }
   if (partial) event.partial = true;
+  // AN-1: the instant of the cast on the host's common clock, for every window (none on Owlbear).
+  const castAt = clockNow();
+  if (castAt !== null) event.startAt = castAt;
   try {
     // A hidden caster or target: only the GM sees the animation (lot L16).
     const destination = await broadcastDestinationForTokens([casterId, ...(Array.isArray(targetIds) ? targetIds : [])]);
@@ -1052,6 +1070,9 @@ export async function rehydratePersistentVisuals() {
       if (!event) continue;
       event.layers = rehydrationLayers(event.layers, { hasPreview: !!lifecycle.preview });
       if (!event.layers.length) continue;
+      // AN-1: redrawn loops appear now; their phase is the host's clock.
+      const redrawnAt = clockNow();
+      if (redrawnAt !== null) event.startAt = redrawnAt;
       schedule(() => renderEvent(event), 0, lifecycleId);
       rendered += 1;
     }

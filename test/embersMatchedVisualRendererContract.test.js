@@ -42,8 +42,10 @@ test("VFX-001A: gli end visual e tutti i cleanup one-shot usano timer indipenden
   const renderEvent = functionBlock("renderEvent");
   assert.match(
     renderEvent,
-    /event\.mode === "end"[\s\S]*?scheduleIndependent\(\(\) => renderLayer\(event, layer\), layer\.delay\)/u,
+    /event\.mode === "end"[\s\S]*?scheduleIndependent\(\(\) => renderLayer\(event, layer, playAt\), wait\)/u,
   );
+  // AN-1 of the VTT: the wait is the layer's delay, or on the host's clock its start less the preparation.
+  assert.match(renderEvent, /const \{ wait, playAt \} = layerSchedule\(\{ startAt: event\.startAt, delay: layer\.delay, now: clockNow\(\) \}\)/u);
 
   const renderLayer = source.slice(
     source.indexOf("async function renderLayer("),
@@ -59,7 +61,7 @@ test("VFX-001A: gli start/delayed non terminali restano cancellabili dal lifecyc
   const renderEvent = functionBlock("renderEvent");
   assert.match(
     renderEvent,
-    /schedule\(\(\) => renderLayer\(event, layer\), layer\.delay, lifecycleId\)/u,
+    /schedule\(\(\) => renderLayer\(event, layer, playAt\), wait, lifecycleId\)/u,
   );
   assert.match(source, /clearLifecycleTimers\(lifecycleId\);/u);
 });
@@ -72,7 +74,9 @@ test("VFX-001A.1: i transient vengono eliminati prima del loop boundary e hanno 
     source.indexOf("async function renderLayer("),
     source.indexOf("async function renderEvent("),
   );
-  assert.match(renderLayer, /cleanupDelay - Math\.min\([\s\S]*?TRANSIENT_CLEANUP_MARGIN_MS/u);
+  // AN-1: the item's life (its duration, or on the host's clock from when it plays) less the margin.
+  assert.match(renderLayer, /const life = cleanupDelay === null \? null : remainingLife\(\{ duration: cleanupDelay, playAt, now: clockNow\(\) \}\)/u);
+  assert.match(renderLayer, /life - Math\.min\([\s\S]*?TRANSIENT_CLEANUP_MARGIN_MS/u);
   assert.match(source, /async function sweepExpiredTransientVisuals\(\)[\s\S]*?deleteLocalItem\(itemId\)/u);
   assert.match(source, /startTransientVisualSweeper\(\)/u);
   assert.match(source, /stopTransientVisualSweeper\(\)/u);
@@ -92,7 +96,7 @@ test("VFX-001A.2: i layer one-shot non dipendono dal lifecycle timer", () => {
   const renderEvent = functionBlock("renderEvent");
   assert.match(
     renderEvent,
-    /event\.mode === "end" \|\| layer\.oneShot === true[\s\S]*?scheduleIndependent\(\(\) => renderLayer\(event, layer\), layer\.delay\)/u,
+    /event\.mode === "end" \|\| layer\.oneShot === true[\s\S]*?scheduleIndependent\(\(\) => renderLayer\(event, layer, playAt\), wait\)/u,
   );
 
   const renderLayer = source.slice(

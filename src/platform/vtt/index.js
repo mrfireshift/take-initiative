@@ -44,6 +44,22 @@ export function diceBoard() {
   return board && ["open", "close", "isOpen", "pointOnBoard", "view", "onViewChange"].every((name) => typeof board[name] === "function") ? board : null;
 }
 
+// AN-1 of the VTT (docs/STUDIO_ANIMAZIONI_INCANTESIMI.md, contract 1.48): the server's clock, the same in every window
+// of the campaign (ms, like Date.now()), as a function; null outside the host or with a host of before 1.48. The
+// animations' instants are written on it, so that every window plays a clip from the same frame.
+export function hostClock() {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.clock !== "function") return null;
+  return () => {
+    try {
+      const now = Number(host.clock());
+      return Number.isFinite(now) ? now : Date.now();
+    } catch {
+      return Date.now();
+    }
+  };
+}
+
 // TD-D14 (a) of the VTT (docs/STUDIO_TIRADADI.md, contract 1.37): how the GM plays the campaign in the VTT, "tavolo" or
 // "online", which is Take Initiative's play mode there (its room profile): one switch, the VTT's. null outside the host
 // or with a host of before 1.37: the room profile of Take Initiative's options, as on Owlbear.

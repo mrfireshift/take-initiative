@@ -3,6 +3,9 @@
 // were built for different contracts, and Take Initiative stops with a clear message instead of failing later. Pure.
 export const HOST_GLOBAL = "__tivttHost";
 export const CONTRACT_MAJOR = 1;
+// Since 1.48 (AN-1 of the VTT's docs/STUDIO_ANIMAZIONI_INCANTESIMI.md): on a local video item, when its clip plays on
+// the host's clock, { startAt, loop } (animationClockCore.js writes it). The same as the VTT's @tivtt/contract.
+export const ANIMATION_META_KEY = "take-initiative-vtt/animation";
 
 export function contractMajor(version) {
   const match = /^(\d+)(?:\.\d+)*$/.exec(String(version ?? "").trim());
