@@ -173,6 +173,21 @@ function metadataEdit(edit) {
   });
 }
 
+test("plugin: raffica con svolte, ritorno e diagonale mentre la prima misura è in attesa", async () => {
+  const api = await runtime();
+  await ready();
+  env.distanceGate = deferred();
+  const path = [[0, 0], [1, 0], [2, 0], [2, 1], [1, 1], [1, 0], [0, 1]]
+    .map(([x, y]) => ({ x, y }));
+  const moves = path.slice(1).map((point, index) => move(api, path[index], point));
+  await until(() => env.distanceReads > 0);
+  env.distanceGate.resolve();
+  await Promise.all(moves);
+  assert.equal(env.snapshot.totalMeters, 9);
+  await move(api, path.at(-1), path.at(-2), { undo: true });
+  assert.equal(env.snapshot.totalMeters, 7.5);
+});
+
 test("Primal Blizzard charges inside movement, follows disabling the aura and preserves Undo", async () => {
   const profile = await importBossActionHTML(readFileSync(new URL("fixtures/boss-actions/auril-phase-3.html", import.meta.url), "utf8"));
   const auril = token("auril");
