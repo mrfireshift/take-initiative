@@ -318,9 +318,14 @@ export function planSpellZoneTriggers({
   const currentMark = initiativeTurnMark(initiativeState);
   const evaluatedMark = turnMarkFromKey(previous.evaluatedTurnKey, order);
   const previousMark = previous.turnMark || evaluatedMark;
-  const markOrdinal = initiativeTurnMarkOrdinal(previousMark, order);
-  const evaluatedOrdinal = initiativeTurnMarkOrdinal(evaluatedMark, order);
   const currentOrdinal = initiativeTurnMarkOrdinal(currentMark, order);
+  // A deleted active entry hands its slot to the successor. Falling back to its old
+  // index would count the successor as already reached. Keep a later mark after ◀.
+  const handoff = currentMark && evaluatedMark && previousMark
+    && evaluatedMark.actorId === previousMark.actorId && evaluatedMark.round === previousMark.round
+    && !order.includes(evaluatedMark.actorId) && currentMark.round >= evaluatedMark.round;
+  const markOrdinal = handoff ? currentOrdinal - 1 : initiativeTurnMarkOrdinal(previousMark, order);
+  const evaluatedOrdinal = handoff ? markOrdinal : initiativeTurnMarkOrdinal(evaluatedMark, order);
   const turnChanged = previous.initialized
     && !!previousMark
     && !!currentMark
