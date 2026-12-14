@@ -138,6 +138,15 @@ import { quickActionRechargePool, quickActionRechargeState, quickActionResourceP
 const USES = "quick-action-uses:bite-3";
 const RECHARGE = "quick-action-recharge:fire-breath";
 const limitedBite = sanitizeQuickAction({ ...bite, id: "bite-3", uses: 3 });
+
+test("plugin: il GM registra attacchi del PG anche a zero, senza usi negativi", () => {
+  const sourceItem = dragon([limitedBite], { attitude: "pc", classFeatureState: { resources: { [USES]: { current: 0 } } } });
+  const input = { action: limitedBite, sourceItem, targetItem: orc(), outcome: "miss" };
+  assert.equal(pcAttackPreview(input).ready, true);
+  const result = buildPcAttackMutation({ ...input, attackInstanceId: "oltre", expectedDefenses: {}, turnState: null });
+  assert.equal(result.options.metadataPatches.some(p => p.fields.classFeatureState), false);
+  assert.equal(pcAttackPreview({ ...input, targetItem: null }).ready, false);
+});
 const withResources = (actions, resources) => dragon(actions, { classFeatureState: { resources } });
 
 test("i contatori del mostro: usi al giorno al riposo lungo, ricarica di una carica anche al riposo breve", () => {

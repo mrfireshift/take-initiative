@@ -1159,22 +1159,29 @@ export function pcAttackMonsterResources(action, sourceItem = null) {
   return { uses: quickActionUsesLeft(action, resources), recharge: quickActionRechargeState(action, resources) };
 }
 
+// The GM may register another PC attack at zero. Keep counting uses until zero;
+// spell slots, riders, monster actions and their own resource checks are independent.
+function advisoryAttackUses(sourceItem) {
+  return sourceItem?.metadata?.[META_KEY]?.attitude === "pc";
+}
+
 function monsterUsesBlocker(action, sourceItem) {
+  if (advisoryAttackUses(sourceItem)) return "";
   const { uses } = pcAttackMonsterResources(action, sourceItem);
   return uses && !uses.current ? `${uses.pool.name.replace(/^Usi: /, "")}: nessun uso rimasto (0/${uses.maximum}).` : "";
 }
 
 // Spent with the attack, whatever its outcome: a use a day, and the recharge while it is ready. Used again while spent,
 // the recharge came back at the table (the GM rolled the d6): nothing to spend, the log says so.
-function planMonsterActionSpend({ action, card, state }) {
+function planMonsterActionSpend({ action, card, state, sourceItem }) {
   const uses = quickActionUsesLeft(action, state.resources);
   const recharge = quickActionRechargeState(action, state.resources);
   if (!uses && !recharge) return { state, changed: false, spent: [] };
-  if (uses && !uses.current) throw new Error(`${uses.pool.name.replace(/^Usi: /, "")}: nessun uso rimasto. Riapri l'attacco.`);
+  if (uses && !uses.current && !advisoryAttackUses(sourceItem)) throw new Error(`${uses.pool.name.replace(/^Usi: /, "")}: nessun uso rimasto. Riapri l'attacco.`);
   let next = state;
   const spent = [];
   const spend = (pool) => { next = planClassFeatureResourceAdjustment(next, pool, card.characterBuild, { delta: -1 }, card.abilityModifiers).state; };
-  if (uses) {
+  if (uses?.current) {
     spend(uses.pool);
     spent.push({ poolId: uses.pool.id, name: uses.pool.name, amount: 1, before: uses.current, after: uses.current - 1 });
   }
@@ -1656,7 +1663,7 @@ export function buildPcAttackMutation({
     attackInstanceId, chosenRiders, chosenExtras, secondaryItem, wovenSecondary: !!woven?.secondary, tempHpItems, burstItems,
     modeAmount, factor });
   // A monster's uses a day and recharge, on top of what the activations spent.
-  const monsterSpend = planMonsterActionSpend({ action, card: sourceMeta.initiativeCard || {},
+  const monsterSpend = planMonsterActionSpend({ action, sourceItem, card: sourceMeta.initiativeCard || {},
     state: activationPlan.stateChanged ? activationPlan.state : normalizeClassFeatureState(sourceMeta[CLASS_FEATURE_STATE_FIELD]) });
   const featureStateChanged = activationPlan.stateChanged || monsterSpend.changed;
   const featureState = monsterSpend.changed ? monsterSpend.state : activationPlan.state;
@@ -2607,7 +2614,7 @@ export function buildPcAttackAreaMutation({
       options: { ...structuredClone(immunityOptions), ...(appliedAt ? { appliedAt } : {}) } });
     causality.immunityApplied = { hours: attack.immuneHours, targetIds: immuneNow };
   }
-  const monsterSpend = planMonsterActionSpend({ action, card, state: spend?.state || breathSpend?.state || originalState });
+  const monsterSpend = planMonsterActionSpend({ action, sourceItem, card, state: spend?.state || breathSpend?.state || originalState });
   if (monsterSpend.spent.length && causality.monster) causality.monster.spent = monsterSpend.spent;
   const nextFeatureState = monsterSpend.changed ? monsterSpend.state : spend?.state || breathSpend?.state || null;
   const stateChanged = !!nextFeatureState && JSON.stringify(nextFeatureState) !== JSON.stringify(originalState);
