@@ -730,6 +730,17 @@ export async function sendTo(recipients, channel, data) {
 
 export { mountImageRelink } from "./imageRelink.js";
 
+// Dock requests a distinct command so a plugin predating hidden placement cannot place a visible monster.
+export function monsterPlacementRequest(request) {
+  if (request?.type !== "place" && request?.type !== "placeHidden") return null;
+  const { key, at, type } = request;
+  return {
+    key: typeof key === "string" ? key : "",
+    at: Number.isFinite(at?.x) && Number.isFinite(at?.y) ? { x: at.x, y: at.y } : null,
+    visible: type === "place",
+  };
+}
+
 // DG-5 of the VTT (docs/STUDIO_DATI_DI_GIOCO.md, DG5-D2 (a)): the picture of a token «Posa» makes for a monster without
 // a portrait: the red circle with the initials, as the creatures of the VTT's dock.
 export function monsterTokenImage(name = "") {

@@ -326,6 +326,11 @@ export function recordDatabase() {
   return globalThis.indexedDB;
 }
 
+// Owlbear has no Dock and provide() does not install its monster service.
+export function monsterPlacementRequest() {
+  return null;
+}
+
 // DG-5 of the VTT (docs/STUDIO_DATI_DI_GIOCO.md, DG5-D2 (a)): the picture of a token «Posa» makes for a monster without
 // a portrait. Owlbear does not take a picture written in the page: Take Initiative's own.
 export function monsterTokenImage() {

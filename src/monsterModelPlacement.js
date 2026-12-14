@@ -79,7 +79,7 @@ async function tokenImage(model) {
 }
 
 // `at`: a point of the scene where the Dock's monster was dropped (DG5-D7); without it the middle of the view.
-export async function placeMonsterModel(model, at = null) {
+export async function placeMonsterModel(model, at = null, visible = true) {
   if (!await OBR.scene.isReady().catch(() => false)) return { text: "Apri una scena.", tone: "error" };
   const [width, height, dpi] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight(), OBR.scene.grid.getDpi()]);
   const middle = at ?? await OBR.viewport.inverseTransformPoint({ x: width / 2, y: height / 2 });
@@ -93,11 +93,12 @@ export async function placeMonsterModel(model, at = null) {
     .name(model.name)
     .layer("CHARACTER")
     .position(spot)
+    .visible(visible)
     .metadata({ [META_KEY]: { attitude: "enemy" } })
     .build();
   await OBR.scene.items.addItems([item]);
   const { failed } = await giveModel(model, [{ id: item.id, name: model.name }]);
   return failed.length
     ? { text: `${model.name} posato senza scheda: ${failed.join(", ")}.`, tone: "error" }
-    : { text: `${model.name} posato.`, tone: "ok" };
+    : { text: `${model.name} posato${visible ? "" : " di nascosto"}.`, tone: "ok" };
 }

@@ -70,16 +70,28 @@ test("DG-5b: il servizio «monsters» dà al Dock del VTT chiave, nome, libro e 
   assert.deepEqual(monsterModelServiceAnswer({ text: "Apri una scena.", tone: "error" }), { text: "Apri una scena.", tone: "error" });
 });
 
+test("Dock: posa nascosta sia al centro sia sul punto di rilascio, solo per il comando esplicito", () => {
+  const key = "goblin|mm";
+  const at = { x: 0, y: 120 };
+  for (const [type, visible] of [["place", true], ["placeHidden", false]]) {
+    assert.deepEqual(vttPlatform.monsterPlacementRequest({ type, key }), { key, at: null, visible });
+    assert.deepEqual(vttPlatform.monsterPlacementRequest({ type, key, at }), { key, at, visible });
+  }
+  assert.equal(vttPlatform.monsterPlacementRequest({ type: "other", key }), null);
+  assert.equal(obrPlatform.monsterPlacementRequest({ type: "placeHidden", key }), null);
+});
+
 test("DG-5b: lo sfondo del GM offre «monsters» con list e place; la posa accetta il punto del rilascio (DG5-D7) e non mette in iniziativa (DG5-D8)", () => {
   const service = readFileSync(new URL("../src/monsterModelService.js", import.meta.url), "utf8");
   assert.match(service, /provide\("monsters", answer\)/);
   assert.match(service, /role !== "GM"/);
   assert.match(service, /request\?\.type === "list"/);
-  assert.match(service, /placeMonsterModel\(model, at\)/);
+  assert.match(service, /placeMonsterModel\(model, at, visible\)/);
   const background = readFileSync(new URL("../src/background.js", import.meta.url), "utf8");
   assert.match(background, /mountMonsterModelService\(\)/);
   const placement = readFileSync(new URL("../src/monsterModelPlacement.js", import.meta.url), "utf8");
-  assert.match(placement, /export async function placeMonsterModel\(model, at = null\)/);
+  assert.match(placement, /export async function placeMonsterModel\(model, at = null, visible = true\)/);
+  assert.match(placement, /\.visible\(visible\)[\s\S]*?\.build\(\)[\s\S]*?addItems\(\[item\]\)/);
   assert.match(placement, /const middle = at \?\? await OBR\.viewport\.inverseTransformPoint/);
   assert.doesNotMatch(placement, /inInitiative/);
   assert.equal(obrPlatform.provide("monsters", () => []), false);
