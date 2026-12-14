@@ -649,7 +649,7 @@ class RecordConnection {
       if (!this._schema.stores[name]) throw domError("NotFoundError", `Archivio «${name}» assente.`);
     }
     const tx = new RecordTransaction(this, names, mode, options);
-    this._archive.exclusive(() => tx._run()).catch(report);
+    this._archive.exclusive(() => tx._run(), globalThis.window).catch(report);
     return tx;
   }
 
@@ -754,7 +754,7 @@ export function createRecordDatabase(memory, { placeOf = () => "campaign", prepa
         request.error = null;
         await task();
         try { request.onsuccess?.(makeEvent("success", request)); } catch (thrown) { report(thrown); }
-      });
+      }, globalThis.window);
     })().catch((error) => fail(error instanceof Error ? error : domError("UnknownError", String(error))));
     return request;
   }
