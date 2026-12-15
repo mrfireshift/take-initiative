@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { onTableOpenChange, tableOpen, tableScreen } from "#platform";
 import { ID } from "./constants.js";
 import {
   TRACKER_LAYOUT_CHANNEL,
@@ -45,11 +46,15 @@ if (!window.__TBP_SYNC_OPEN_MOUNTED) {
     markTrackerPopoverClosed();
 
     let role = "";
+    // UR-D13: presence permits the GM to publish. Only the projection can adopt that view online.
+    const placementEnabled = (options) => selectTrackerPlacementSyncEnabled(
+      options, role === "GM" ? tableOpen() === true : tableScreen() !== null,
+    );
 
     // GM -> players: the GM's tracker view (layout, side, positions) in the shared UI record, merged with the
     // open state. Written only when the GM changes it, and only when it differs from the shared one.
     const publishTrackerView = async () => {
-      if (role !== "GM" || !runtimeOptionsService.get(selectTrackerPlacementSyncEnabled)) return;
+      if (role !== "GM" || !runtimeOptionsService.get(placementEnabled)) return;
       const view = await readSharedTrackerView();
       const metadata = await OBR.room.getMetadata();
       const current = metadata?.[UI_KEY] && typeof metadata[UI_KEY] === "object" ? metadata[UI_KEY] : {};
@@ -88,7 +93,7 @@ if (!window.__TBP_SYNC_OPEN_MOUNTED) {
       let redraw = false;
       // A new position, side or scale moves the open tracker in place; a new layout (extended/compact) is a new page.
       let layoutChanged = false;
-      if (state.view && runtimeOptionsService.get(selectTrackerPlacementSyncEnabled)) {
+      if (state.view && runtimeOptionsService.get(placementEnabled)) {
         const result = await storeSharedTrackerView(state.view);
         layoutChanged = !!result.layoutChanged || (!!result.layout && runtimeOptionsService.get(selectTrackerLayout) !== result.layout);
         if (layoutChanged) {
@@ -131,7 +136,7 @@ if (!window.__TBP_SYNC_OPEN_MOUNTED) {
       void OBR.room.getMetadata().then(applyTrackerOpenState).catch(() => {});
     }, { emitCurrent: false });
     // Turning the layout and position sync on: the GM publishes, the players follow.
-    runtimeOptionsService.subscribe(selectTrackerPlacementSyncEnabled, (enabled) => {
+    runtimeOptionsService.subscribe(placementEnabled, (enabled) => {
       if (!enabled) return;
       if (role === "GM") afterLocalChange();
       else void OBR.room.getMetadata().then(applyTrackerOpenState).catch(() => {});
@@ -149,6 +154,11 @@ if (!window.__TBP_SYNC_OPEN_MOUNTED) {
     }, { emitCurrent: false });
 
     if (role === "GM") {
+      // The GM may have moved the tracker while the projection was closed.
+      const stop = onTableOpenChange((open) => {
+        if (open) afterLocalChange();
+      });
+      window.addEventListener?.("pagehide", stop, { once: true });
       // A previous session may have left another layout in the room.
       await publishTrackerView().catch(() => {});
       return;

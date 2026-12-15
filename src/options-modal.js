@@ -22,7 +22,7 @@ import { buildInfoLabel } from "./buildInfo.js";
 import { createReactionPromptOption } from "./reactionPromptOption.js";
 import { normalizeReactionPromptOptions } from "./reactionPromptOptionsCore.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
-import { hasHostOptions, platformName, words as platformWords } from "#platform";
+import { hasHostOptions, onTableOpenChange, platformName, tableOpen, words as platformWords } from "#platform";
 
 const MODAL_ID = `${ID}/options-modal`;
 // Lot U11 (UX-18): which build the room is running.
@@ -273,9 +273,13 @@ function render() {
   // Online profile (lot O5): the tracker's shared place and size are the table screen's; each player chooses theirs.
   const onlineProfile = (profileFromHost ?? draft.room.profile) === "online";
   for (const card of document.querySelectorAll("[data-table-profile-only]")) {
-    card.classList.toggle("is-profile-inactive", onlineProfile);
-    card.title = onlineProfile ? "In modalità Online ogni giocatore sceglie da sé, dal menu ⚙ del suo tracker." : "";
-    for (const control of card.querySelectorAll("input, select")) control.disabled = onlineProfile;
+    const placement = card.querySelector('[data-room="trackerPlacement"]');
+    const mixed = onlineProfile && !!placement && tableOpen() === true;
+    const inactive = onlineProfile && !mixed;
+    if (placement) placement.previousElementSibling.textContent = mixed ? "Sincronizza col tavolo" : "Sincronizza";
+    card.classList.toggle("is-profile-inactive", inactive);
+    card.title = inactive ? "In modalità Online ogni giocatore sceglie da sé, dal menu ⚙ del suo tracker." : "";
+    for (const control of card.querySelectorAll("input, select")) control.disabled = inactive;
   }
   renderPlayerAssignmentCard(onlineProfile);
   for (const control of document.querySelectorAll("[data-scene-mode]")) {
@@ -696,6 +700,7 @@ OBR.onReady(async () => {
       reactionDraft = value;
       render();
     }).catch((error) => console.warn("[options-panel] reaction prompts:", error?.message || error));
+    window.addEventListener("pagehide", onTableOpenChange(render), { once: true });
     // TD-D14 (a): the VTT's campaign mode changed (the draft is the same).
     runtimeOptionsService.subscribe(selectRoomProfileFromHost, () => render(), { emitCurrent: false });
     runtimeOptionsService.subscribe(selectOptionsPanelModel, (model) => {

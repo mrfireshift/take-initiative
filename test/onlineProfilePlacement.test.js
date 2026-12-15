@@ -19,11 +19,20 @@ test("in Online la scala parte dal 100%, quella della stanza resta allo schermo 
   assert.equal(selectPlayerTrackerScale(resolveOptions({ room: { ...room, profile: "online" }, local: { tracker: { playerScale: 0.75 } } })), 0.75);
 });
 
-test("il pannello Opzioni spegne in Online le carte di posizione e dimensione del tavolo", () => {
+test("UR-D13: in Online solo la proiezione può seguire la scelta salvata", () => {
+  for (const trackerPlacement of [true, false]) {
+    const options = resolveOptions({ room: { profile: "online", uiSync: { trackerPlacement } } });
+    assert.equal(selectTrackerPlacementSyncEnabled(options, true), trackerPlacement);
+    assert.equal(selectTrackerPlacementSyncEnabled(options, false), false);
+  }
+});
+
+test("in Online la sola carta di posizione si attiva con la proiezione", () => {
   const html = readFileSync(new URL("../options-modal.html", import.meta.url), "utf8");
   const modal = readFileSync(new URL("../src/options-modal.js", import.meta.url), "utf8");
   assert.equal((html.match(/data-table-profile-only/g) || []).length, 2);
   // TD-D14 of the VTT: there the campaign's mode decides, else the room's profile.
   assert.match(modal, /const onlineProfile = \(profileFromHost \?\? draft\.room\.profile\) === "online";/);
-  assert.match(modal, /for \(const control of card\.querySelectorAll\("input, select"\)\) control\.disabled = onlineProfile;/);
+  assert.match(modal, /control\.disabled = inactive;/);
+  assert.match(modal, /onTableOpenChange\(render\)/);
 });

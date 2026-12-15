@@ -166,10 +166,10 @@ export function selectTrackerOpenSyncEnabled(options) {
   return resolved(options).shared.uiSync.trackerOpen;
 }
 
-export function selectTrackerPlacementSyncEnabled(options) {
+export function selectTrackerPlacementSyncEnabled(options, projection = false) {
   const value = resolved(options);
   // Online profile (lot O5): every player keeps their own tracker view and place; the room switch is the table's.
-  if (value.shared.profile === "online") return false;
+  if (value.shared.profile === "online" && !projection) return false;
   return value.shared.uiSync.trackerPlacement;
 }
 
