@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { canResumeCast, castResumeLabel, reactionTurn } from "./spellReactionResume.js";
 import { askGame } from "./gameQuestion.js";
 import { ID } from "./constants.js";
 import {
@@ -3151,8 +3152,32 @@ export function bootSpellUnifiedPanel(
   let castReactionAttempt = 0;
   let castReactionChecking = false;
   const castReactionKey = () => JSON.stringify([
-    state.session?.casterId || "", state.contract?.spell?.id || "", state.session?.slotLevel ?? null,
+    state.session?.casterId || "", state.contract?.spell?.id || "", state.session?.slotLevel ?? null, state.slotSource,
   ]);
+  function labelCastResume() {
+    if (!castReaction.phase || castReaction.key !== castReactionKey()) return;
+    const button = root.querySelector(".unified-primary-button");
+    const id = button?.dataset?.primaryAction;
+    if (id === "apply" || id === "prepare") button.textContent = castResumeLabel(castReaction.phase, id === "prepare");
+  }
+  async function checkCastPause(reactorId) {
+    if (castReactionChecking || castReaction.settling || !castReaction.phase) return false;
+    const pause = castReaction;
+    castReactionChecking = true;
+    try {
+      const ids = state.session.targetIds;
+      const valid = await canResumeCast(runtimeOverrides.obr || OBR, pause.turn, state.session.casterId, ids, reactorId);
+      if (destroyed || pause !== castReaction || pause.key !== castReactionKey()) return false;
+      if (valid && JSON.stringify(ids) === JSON.stringify(state.session.targetIds)) return true;
+      castReaction = idleCastReaction();
+      castReactionPrompt.update({ event: null });
+      hideReactionWait();
+      patchSession({ feedback: { state: "info", message: "Reazione scaduta. Riprova." } }, { clearFeedback: false });
+      return false;
+    } finally {
+      castReactionChecking = false;
+    }
+  }
   const castSpellLevel = () => {
     const spell = state.contract?.spell || {};
     if (Number(spell.level) === 0) return 0;
@@ -3216,11 +3241,13 @@ export function bootSpellUnifiedPanel(
     if (castReaction.phase !== "waiting" || !requestId || requestId !== castReaction.requestId || castReaction.settling) return;
     const spellName = castSpellName() || "l'incantesimo";
     const reactor = castReaction.reactor || {};
+    if (!await checkCastPause(reactor.id)) return;
     if (outcome === "nemesis-failed" || outcome === "thief-failed" || outcome === "thief-passed") {
       castReaction = { ...castReaction, settling: true };
       const result = outcome === "nemesis-failed" ? await spendFailedCast(reactor)
         : outcome === "thief-failed" ? await stealCastSpell(reactor)
           : await useReactionFeature({ sourceId: reactor.id, featureId: reactor.featureId });
+      if (castReaction.requestId !== requestId) return;
       castReaction = { ...castReaction, settling: false };
       if (!result.ok) {
         patchSession({ feedback: { state: "error", message: result.message } }, { clearFeedback: false });
@@ -3230,7 +3257,7 @@ export function bootSpellUnifiedPanel(
       if (outcome === "nemesis-failed") {
         castReaction = { ...castReaction, phase: "cancelled" };
         patchSession({ feedback: { state: "info",
-          message: `${spellName} fallisce per la ${reactor.label} (${result.message}): il lancio non parte. Premi di nuovo il pulsante solo per lanciarlo comunque.` } },
+          message: `${spellName} fallisce per la ${reactor.label} (${result.message}): il lancio non parte.` } },
         { clearFeedback: false });
         return;
       }
@@ -3241,28 +3268,28 @@ export function bootSpellUnifiedPanel(
         // An area already placed keeps its creatures locked: the GM takes the thief out (Modifica bersagli).
         const stillTargeted = targets().includes(reactor.id);
         patchSession({ feedback: { state: "info", message: stillTargeted
-          ? `${reactor.name} non subisce ${spellName} e lo ruba: toglilo dai bersagli (Modifica bersagli), poi premi di nuovo il pulsante.`
+          ? `${reactor.name} non subisce ${spellName} e lo ruba: toglilo dai bersagli (Modifica bersagli).`
           : targets().length
-            ? `${reactor.name} non subisce ${spellName} e lo ruba: premi di nuovo il pulsante per lanciarlo sugli altri bersagli.`
+            ? `${reactor.name} non subisce ${spellName} e lo ruba.`
             : `${reactor.name} non subisce ${spellName} e lo ruba: non resta nessun bersaglio.` } }, { clearFeedback: false });
         return;
       }
       patchSession({ feedback: { state: "info",
-        message: `${reactor.label}: TS superato, reazione e uso segnati. Premi di nuovo il pulsante per lanciare ${spellName}.` } },
+        message: `${reactor.label}: TS superato, reazione e uso segnati.` } },
       { clearFeedback: false });
       return;
     }
     hideReactionWait();
     if (outcome === "nemesis-passed") {
       castReaction = { ...castReaction, phase: "proceed" };
-      patchSession({ feedback: { state: "info", message: `${reactor.label}: TS superato. Premi di nuovo il pulsante per lanciare ${spellName}.` } },
+      patchSession({ feedback: { state: "info", message: `${reactor.label}: TS superato.` } },
         { clearFeedback: false });
       return;
     }
     if (outcome === "countered") {
       castReaction = { ...castReaction, phase: "cancelled" };
       patchSession({ feedback: { state: "info",
-        message: `${spellName}: annullato dal ${castReaction.label}, il lancio non parte. Premi di nuovo il pulsante solo per lanciarlo comunque.` } },
+        message: `${spellName}: annullato dal ${castReaction.label}, il lancio non parte.` } },
       { clearFeedback: false });
       return;
     }
@@ -3272,8 +3299,8 @@ export function bootSpellUnifiedPanel(
       return;
     }
     patchSession({ feedback: { state: "info", message: outcome === "failed"
-      ? `Il Controincantesimo non ha annullato ${spellName}: premi di nuovo il pulsante per lanciarlo.`
-      : `Controincantesimo chiuso senza lancio: premi di nuovo il pulsante per lanciare ${spellName}.` } }, { clearFeedback: false });
+      ? `Il Controincantesimo non ha annullato ${spellName}.`
+      : `Controincantesimo chiuso senza lancio.` } }, { clearFeedback: false });
   };
   const COUNTERSPELL_WAIT_BUTTONS = [["Annullato: non lanciare", "countered"], ["Prosegui", "proceed-now", "reaction-prompt-use"]];
   const showReactionWait = (message, buttons = COUNTERSPELL_WAIT_BUTTONS) => {
@@ -3295,9 +3322,11 @@ export function bootSpellUnifiedPanel(
     foot.append(...buttons.map(([label, outcome, className]) => button(label, outcome, className)));
     reactionWait.replaceChildren(text, foot);
     reactionWait.hidden = false;
+    labelCastResume();
     placeReactionBoxes();
   };
   const useCastReaction = async (candidate) => {
+    if (!await checkCastPause(candidate?.reactorId)) return;
     if (candidate?.flow === "modifier") return addCastDamageReaction(candidate);
     if (candidate?.flow === "activate-feature") return activateCastReactionFeature(candidate);
     // Lot R4: a monster's reaction (a Parry, a reaction after a hit): its "Reazione usata"; the GM changes the outcome.
@@ -3309,7 +3338,6 @@ export function bootSpellUnifiedPanel(
       return;
     }
     const casterName = state.casters.find((item) => item.id === state.session?.casterId)?.name || "Il lanciatore";
-    const spellName = castSpellName() || "l'incantesimo";
     // Lot F6-4 of docs/STUDIO_TALENTI.md (decision K4): Mage Slayer's strike, in the attack console off turn for the
     // reactor. The map's selection stays as it is (the panel's targets follow it): the GM picks the caster there. The
     // cast waits for the button, which then counts as Ignora.
@@ -3317,7 +3345,7 @@ export function bootSpellUnifiedPanel(
       const { openPcAttackConsoleForActor } = await import("./pcAttackLauncher.js");
       await openPcAttackConsoleForActor(candidate.reactorId);
       patchSession({ feedback: { state: "info", message: `${candidate.reactorName} · ${candidate.label}: nella console attacchi, fuori turno, `
-        + `scegli ${casterName} come bersaglio. Poi premi di nuovo il pulsante per lanciare ${spellName}.` } }, { clearFeedback: false });
+        + `scegli ${casterName} come bersaglio.` } }, { clearFeedback: false });
       return;
     }
     const requestFor = (kind) => `${kind}:${Date.now().toString(36)}:${Math.random().toString(36).slice(2)}`;
@@ -3351,7 +3379,7 @@ export function bootSpellUnifiedPanel(
   };
   let castReactionItems = [];
   const castReactionPrompt = createReactionPrompt(reactionBox, {
-    documentRef, buttonClass: "reaction-prompt-button", ignoreHint: "Premi di nuovo il pulsante per lanciare senza reazione.",
+    documentRef, buttonClass: "reaction-prompt-button", ignoreHint: "",
     onUse: (candidate) => useCastReaction(candidate), onRender: (shown) => { if (shown) placeReactionBoxes(); },
   });
   const unsubscribeCounterspellResult = reactionBox
@@ -3364,7 +3392,7 @@ export function bootSpellUnifiedPanel(
     try {
       if (castDamageReactions.length && castDamageReactionsKey !== castReactionKey()) castDamageReactions = [];
       renderCastDamageReactions();
-      if (!castReaction.key || castReaction.key === castReactionKey()) return;
+      if (!castReaction.key || castReaction.key === castReactionKey()) { labelCastResume(); return; }
       castReaction = idleCastReaction();
       castReactionPrompt.update({ event: null });
       hideReactionWait();
@@ -3558,10 +3586,14 @@ export function bootSpellUnifiedPanel(
     } finally {
       castReactionChecking = false;
     }
+    if (key !== castReactionKey()) {
+      castReactionPrompt.update({ event: null });
+      return true;
+    }
     if (!castReactionPrompt.current().length) return false;
-    castReaction = { ...idleCastReaction(), key, phase: "asked" };
+    castReaction = { ...idleCastReaction(), key, phase: "asked", turn: reactionTurn(castReactionContext.state) };
     patchSession({ feedback: { state: "info",
-      message: "Una creatura può reagire al lancio: premi di nuovo il pulsante per lanciare senza reazione." } }, { clearFeedback: false });
+      message: "Reazione disponibile." } }, { clearFeedback: false });
     return true;
   };
 
@@ -3607,6 +3639,7 @@ export function bootSpellUnifiedPanel(
     const readiedHold = actionId === "prepare" && state.session.castContext?.readied === true;
     const readiedRelease = actionId === "apply" && !!state.session.readiedRelease;
     if ((actionId === "apply" && !readiedRelease) || readiedHold) {
+      if (castReaction.phase && castReaction.key === castReactionKey() && !await checkCastPause()) return;
       const step = castReactionStep();
       if (step === "stop") return;
       if (step === "check") {

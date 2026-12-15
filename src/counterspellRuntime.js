@@ -1,6 +1,7 @@
 // Counterspell's cast from its popup (counterspell.html): the ordinary recorded cast (spellCastRecord.js) with what
 // it spends (the slot or the quick action's use, spellSlotSpendCore.js), the reaction (spellReactionCore.js) and,
 // when the spell is countered, the slot the countered caster loses, in one command and one Undo.
+import { reactionTurn } from "./spellReactionResume.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { getSpellDefinition } from "./spells-srd.js";
@@ -75,7 +76,7 @@ export async function loadCounterspellScene(casterId) {
 
 /**
  * Casts Counterspell. selection: { casterId, quickActionId, slot: one of counterspellSlotOptions, targetId, spell,
- * spellName, spellLevel, checkResult, checkTotal, spendTargetSlot }. confirm(message) is asked when nothing is left
+ * spellName, spellLevel, checkResult, checkTotal, spendTargetSlot }. confirm(question) is asked when nothing is left
  * to spend or the reaction is already used. Returns { status: "cast" | "cancelled" | "invalid", message, context }.
  */
 export async function castCounterspell(selection = {}, { confirm = () => false } = {}) {
@@ -86,6 +87,7 @@ export async function castCounterspell(selection = {}, { confirm = () => false }
     OBR.scene.items.getItems([casterId]).then((items) => items[0] || null),
     targetId ? OBR.scene.items.getItems([targetId]).then((items) => items[0] || null) : Promise.resolve(null),
   ]);
+  if (targetId && !target) return { status: "invalid", message: "Bersaglio non disponibile." };
   if (!caster) return { status: "invalid", message: "Il lanciatore non è più sulla scena." };
   const card = metaOf(caster).initiativeCard || {};
   const slot = selection.slot || { source: "none", level: COUNTERSPELL_BASE_LEVEL };
@@ -125,13 +127,25 @@ export async function castCounterspell(selection = {}, { confirm = () => false }
     ...selection, target, slotLevel, targetSlot: targetOperation ? targetCost.spent : "",
   });
 
-  if (cost.exhausted && !await confirm(`${cost.message}\n\nLanciare comunque Controincantesimo senza spenderlo?`)) {
-    return { status: "cancelled", message: "Lancio annullato: niente da spendere." };
+  const before = (await OBR.scene.getMetadata())?.[STATE_KEY];
+  const turn = reactionTurn(before);
+  const expired = { status: "cancelled", message: "Reazione scaduta." };
+  if (selection.expectedTurn && turn !== selection.expectedTurn) return expired;
+  const declined = async () => reactionTurn((await OBR.scene.getMetadata())?.[STATE_KEY]) === turn
+    ? { status: "cancelled", message: "Lancio annullato." } : expired;
+  const context = { actorId: casterId, targetIds: targetId ? [targetId] : [],
+    subject: ["Controincantesimo", target?.name].filter(Boolean).join(" → ") };
+  if (cost.exhausted && !await confirm({ ...context, title: cost.message,
+    action: /slot/i.test(cost.message) ? "Lancia senza slot" : "Lancia comunque" })) {
+    return declined();
   }
-  const sceneMetadata = await OBR.scene.getMetadata().catch(() => ({}));
-  const reaction = planSpellReactionSpend({ spellId: COUNTERSPELL_SPELL_ID, caster, initiativeState: sceneMetadata?.[STATE_KEY] });
-  if (reaction.alreadyUsed && !await confirm(`${reaction.message}\n\nLanciare comunque Controincantesimo?`)) {
-    return { status: "cancelled", message: "Lancio annullato: reazione già usata." };
+  const reaction = planSpellReactionSpend({ spellId: COUNTERSPELL_SPELL_ID, caster, initiativeState: before });
+  if (reaction.alreadyUsed && !await confirm({ ...context, title: "Reazione già usata", action: "Lancia comunque" })) {
+    return declined();
+  }
+  if (cost.exhausted || reaction.alreadyUsed) {
+    const now = (await OBR.scene.getMetadata())?.[STATE_KEY];
+    if (reactionTurn(now) !== turn) return expired;
   }
   if (!isCurrentSceneEpoch(sceneEpoch)) return { status: "cancelled", message: "Scena cambiata." };
   const sceneContext = await getEffectsMutationSceneContext({});

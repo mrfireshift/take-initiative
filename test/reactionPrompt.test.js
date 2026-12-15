@@ -266,3 +266,23 @@ test("R3c: after a miss, Riposte opens an attack off turn against the attacker; 
   assert.deepEqual(reactionPromptCandidates({ event: hitEvents("ilse"), items: [orc, cleric], state: stormState, distance: () => 6 }, "after"), [],
     "the attacker beyond 1.5 m");
 });
+
+import { canResumeCast, castResumeLabel, reactionTurn } from "../src/spellReactionResume.js";
+
+test("UR-17b: the cast button names the next action and a stale choice cannot resume", async () => {
+  assert.deepEqual(["", "asked", "proceed", "cancelled"].map(phase => castResumeLabel(phase)),
+    ["", "Lancia senza reazione", "Riprendi lancio", "Lancia comunque"]);
+  assert.equal(castResumeLabel("asked", true), "Prepara senza reazione");
+  const state = { round: 1, order: ["a", "b"], current: 0 };
+  const expected = reactionTurn(state);
+  const items = [{ id: "a" }, { id: "b" }];
+  const obr = { scene: { getMetadata: () => ({ "com.thebigpicture.initiative/state": state }),
+    items: { getItems: () => items } }, player: { getRole: () => "GM" } };
+  const resume = () => canResumeCast(obr, expected, "a", ["b"]);
+  assert.equal(await resume(), true);
+  state.order.reverse();
+  assert.equal(await resume(), false);
+  state.order.reverse();
+  items.pop();
+  assert.equal(await resume(), false);
+});

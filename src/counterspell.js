@@ -1,4 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { askGame } from "./gameQuestion.js";
+import { reactionTurn } from "./spellReactionResume.js";
 import { ID } from "./constants.js";
 import { getQuickActionSpellOptions, getSpellDefinition } from "./spells-srd.js";
 import { spellSlotChoices } from "./spellSlotSpendCore.js";
@@ -117,6 +119,7 @@ function render() {
             : `Spende la reazione e lo slot di ${slot?.level}° livello.`;
 }
 
+let expectedTurn = "";
 async function cast() {
   if (busy || done) return;
   busy = true;
@@ -125,7 +128,7 @@ async function cast() {
   try {
     const spell = selectedSpell();
     const result = await castCounterspell({
-      casterId,
+      casterId, expectedTurn,
       quickActionId,
       slot: selectedSlot(),
       targetId: $("target").value,
@@ -135,7 +138,7 @@ async function cast() {
       checkResult,
       checkTotal: $("checkTotal").value,
       spendTargetSlot: !$("targetSlotRow").hidden && $("targetSlot").checked,
-    }, { confirm: async (message) => window.confirm(message) });
+    }, { confirm: question => askGame(OBR, { ...question, current: () => !resultSent && !done }) });
     if (result.status === "cast") {
       done = true;
       sendResult(result.context?.outcome === COUNTERSPELL_OUTCOMES.COUNTERED ? "countered" : "failed");
@@ -180,6 +183,7 @@ $("close").addEventListener("click", () => {
 });
 
 OBR.onReady(async () => {
+  if (requestId) expectedTurn = reactionTurn((await OBR.scene.getMetadata())?.[ID + "/state"]);
   scene = await loadCounterspellScene(casterId);
   if (!scene.caster) {
     setStatus("Il lanciatore non è sulla scena.", "error");

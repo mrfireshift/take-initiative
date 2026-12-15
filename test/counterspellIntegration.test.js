@@ -181,3 +181,20 @@ test("an automatic counter and a missing choice", async () => {
   const missing = await castCounterspell({ casterId: "mira", slot: counterspellSlotOptions(sceneItems[0])[0], spellName: "Palla di fuoco", spellLevel: 3 });
   assert.equal(missing.status, "invalid");
 });
+
+test("UR-17b: a stale counter or a turn change during an already used reaction spends nothing", async () => {
+  const input = { casterId: "mira", slot: counterspellSlotOptions(sceneItems[0])[0], targetId: "sera",
+    spellName: "Palla di fuoco", spellLevel: 3 };
+  assert.equal((await castCounterspell({ ...input, expectedTurn: "expired" })).message, "Reazione scaduta.");
+  meta("mira").conditions = { version: 2, instances: [{ id: "used", condition: "Reazione usata" }] };
+  let question;
+  const result = await castCounterspell(input, { confirm: async value => {
+    question = value;
+    sceneMetadata["com.thebigpicture.initiative/state"].current++;
+    return true;
+  } });
+  assert.equal(question.title, "Reazione già usata");
+  assert.deepEqual(question.targetIds, ["sera"]);
+  assert.equal(result.message, "Reazione scaduta.");
+  assert.equal((await history.getHistoryEntries()).length, 0);
+});
