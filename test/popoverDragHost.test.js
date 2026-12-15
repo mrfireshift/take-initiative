@@ -120,3 +120,16 @@ test("bringing a popover to the front (docs/STUDIO_ORDINE_RIQUADRI.md): closed, 
   assert.equal(await tracker.raiseTrackedPopover("never-opened"), false);
 });
 
+
+test("UR-18: the resolution keeps a gap on either side of the list, even near a viewport edge", async () => {
+  for (const left of [80, 1070, 1590]) {
+    const list = { ...options("choices"), width: 410, anchorPosition: { left, top: 100 } };
+    await tracker.openTrackedPopover(list);
+    await tracker.openTrackedPopover(options("form"), { beside: list.id });
+    const form = opened.at(-1);
+    const visibleLeft = Math.min(left, 1600 - list.width - 8);
+    assert.ok(form.anchorPosition.left >= 8 && form.anchorPosition.left + form.width <= 1592);
+    assert.ok(form.anchorPosition.left + form.width + 10 <= visibleLeft
+      || form.anchorPosition.left >= visibleLeft + list.width + 10);
+  }
+});

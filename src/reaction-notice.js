@@ -39,11 +39,11 @@ async function answer(row, choice, foot) {
     if (!(await sendTo({ gm: true }, REACTION_NOTICE_CHANNEL, reply))) {
       await OBR.broadcast.sendMessage(REACTION_NOTICE_CHANNEL, reply, { destination: "REMOTE" });
     }
-    foot.replaceChildren(element("span", choice === "use" ? "Inviato al GM: conferma lui." : "Il GM lo sa.", "reaction-notice-sent"));
+    foot.replaceChildren(element("span", "Risposta inviata al GM", "reaction-notice-sent"));
   } catch {
     answered = false;
     for (const button of box.querySelectorAll("button")) button.disabled = false;
-    foot.replaceChildren(element("span", "Non inviato: dillo al GM.", "reaction-prompt-hint"));
+    foot.replaceChildren(element("span", "Invio non riuscito. Riprova.", "reaction-prompt-hint"));
     return;
   }
   setTimeout(() => { void OBR.popover.close(REACTION_NOTICE_POPOVER_ID).catch(() => {}); }, 2000);
@@ -53,7 +53,12 @@ function render() {
   if (!box || !notice) return;
   const head = element("div", "", "reaction-prompt-head");
   const tag = element("span", "Reazione", "cost-tag reaction-prompt-tag");
-  head.append(tag, element("span", notice.why, "reaction-prompt-why"));
+  if (notice.rows.length > 1) tag.textContent = `Reazioni · ${notice.rows.length}`;
+  box.toggleAttribute("data-passive", !notice.interactive);
+  const why = element("span", notice.why, "reaction-prompt-why");
+  why.title = notice.why;
+  head.append(tag, why);
+  const group = element("div", "", "reaction-list");
   const foot = element("div", "", "reaction-prompt-foot");
   const rows = notice.rows.map((row) => {
     const line = element("div", "", "reaction-prompt-row");
@@ -69,12 +74,14 @@ function render() {
       const ignore = element("button", "Ignora", "reaction-prompt-button");
       ignore.type = "button";
       ignore.addEventListener("click", () => { void answer(row, "ignore", foot); });
-      line.append(use, ignore);
+      for (const button of [ignore, use]) button.setAttribute("aria-label", `${button.textContent} · ${row.reactorName} · ${row.label}`);
+      line.append(ignore, use);
     }
     return line;
   });
-  foot.append(element("span", notice.interactive ? "Il GM conferma la tua scelta." : "Può reagire: dillo al GM.", "reaction-prompt-hint"));
-  box.replaceChildren(head, ...rows, foot);
+  foot.setAttribute("role", "status");
+  group.append(...rows);
+  box.replaceChildren(head, group, foot);
 }
 
 render();

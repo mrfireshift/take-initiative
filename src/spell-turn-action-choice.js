@@ -132,13 +132,6 @@ function selectedEyebiteTargetId(selection = [], targets = []) {
   return "";
 }
 
-function syncEyebiteTargetFromSelection(selection, targets) {
-  const targetId = selectedEyebiteTargetId(selection, targets);
-  if (!targetId) return;
-  targetSelect.value = targetId;
-  setStatus("");
-  setDirectBusy(false);
-}
 
 function itemHasExcludedEyebiteEffect(item, request) {
   const effectIds = new Set(
@@ -225,259 +218,344 @@ async function eyebiteTargets(request) {
   return filtered.length ? filtered : candidates;
 }
 
-const request = decodeRequest();
-const app = document.getElementById("app");
-const title = document.getElementById("title");
-const subtitle = document.getElementById("subtitle");
-const hint = document.getElementById("hint");
-const actions = document.getElementById("actions");
-const close = document.getElementById("close");
-const targetField = document.getElementById("targetField");
-const targetSelect = document.getElementById("target");
-const status = document.getElementById("status");
-let busy = false;
-let directButtons = [];
-let unsubscribePlayer = null;
-let selectionPollTimer = null;
-let selectionPollBusy = false;
+const listId = params.get("listId") || undefined;
+const root = document.getElementById("app");
+const single = decodeRequest();
+root.dataset.popoverId = listId || popoverId(single?.instanceId);
+initializePopoverDrag(root);
 
-app.dataset.popoverId = popoverId(request?.instanceId);
-initializePopoverDrag(app);
-
-function setStatus(message = "", error = false) {
-  status.textContent = String(message || "");
-  status.hidden = !message;
-  status.dataset.kind = error ? "error" : "";
-}
-
-function setDirectBusy(value) {
-  busy = value === true;
-  targetSelect.disabled = busy;
-  for (const button of directButtons) button.disabled = busy || !targetSelect.value;
-}
-
-async function renderEyebiteDirect() {
-  await sdkReady;
-  const freeTargetSelection = request?.targetSelectionMode === "free";
-  // A single action is the main button, and the hint says what it does; several are the list.
-  const compact = freeTargetSelection || (Array.isArray(request.actions) && request.actions.length === 1);
-  app.dataset.mode = compact ? "compact" : "direct";
-  hint.textContent = request?.choiceHint || "";
-  hint.hidden = !hint.textContent;
-  targetField.hidden = false;
-  const targets = await eyebiteTargets(request);
-  targetSelect.replaceChildren(new Option("Seleziona il bersaglio", ""));
-  for (const item of targets) {
-    targetSelect.appendChild(new Option(String(item?.name || "").trim() || "Token", item.id));
-  }
-  const requestedTargetId = String(request?.selectedTargetId || "").trim();
-  if (requestedTargetId && targets.some((item) => item.id === requestedTargetId)) {
-    targetSelect.value = requestedTargetId;
-  } else if (targets.length === 1) targetSelect.value = targets[0].id;
-
-  for (const payload of Array.isArray(request.actions) ? request.actions : []) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = compact ? "action action--compact" : "action";
-    button.dataset.actionId = String(payload.actionId || "").trim();
-    const strong = document.createElement("strong");
-    strong.textContent = payload.action?.buttonLabel || payload.action?.label || payload.actionId;
-    button.append(strong);
-    if (payload.action?.detail) button.title = String(payload.action.detail);
-    if (!compact) {
-      const detailText = actionCopy(payload);
-      if (detailText) {
-        const detail = document.createElement("span");
-        detail.textContent = detailText;
-        button.append(detail);
+if (!listId) {
+  mountChoice(root, single);
+} else {
+  const template = root.cloneNode(true);
+  root.classList.add("turn-list");
+  root.querySelector("#close").remove();
+  root.querySelector("footer").remove();
+  const panel = root.querySelector(".panel");
+  panel.replaceChildren();
+  const entries = new Map();
+  let sequence = 0;
+  function show(choices) {
+    const ids = new Set(choices.map((choice) => choice.instanceId));
+    for (const [id, entry] of entries) {
+      if (ids.has(id)) continue;
+      entry.destroy();
+      entry.row.remove();
+      entries.delete(id);
+    }
+    const heading = root.querySelector("#title");
+    heading.textContent = choices.length === 1 ? "Azione di turno" : `Azioni di turno · ${choices.length}`;
+    const caster = root.querySelector("#subtitle");
+    caster.textContent = choices[0]?.casterName || "";
+    caster.hidden = !caster.textContent;
+    for (const choice of choices) {
+      if (entries.has(choice.instanceId)) continue;
+      const row = document.createElement("section");
+      row.className = "turn-choice";
+      row.append(...template.cloneNode(true).children);
+      row.querySelector(".header-copy").removeAttribute("data-drag-handle");
+      row.querySelector(".header-copy").removeAttribute("draggable");
+      row.querySelector(".header-copy").removeAttribute("title");
+      row.querySelector(".drag-grip").remove();
+      for (const node of row.querySelectorAll("[id]")) {
+        node.dataset.field = node.id;
+        node.removeAttribute("id");
       }
+      const target = row.querySelector('[data-field="target"]');
+      target.id = "turn-target-" + ++sequence;
+      row.querySelector("label").htmlFor = target.id;
+      row.dataset.order = String(choice.listIndex ?? sequence);
+      const next = Array.from(panel.children).find((child) => Number(child.dataset.order) > Number(row.dataset.order));
+      panel.insertBefore(row, next || null);
+      entries.set(choice.instanceId, { row, destroy: mountChoice(row, choice) });
     }
-    button.addEventListener("click", async () => {
-      const targetId = String(targetSelect.value || "").trim();
-      if (!targetId || busy) return;
-      await sdkReady;
-      setDirectBusy(true);
-      setStatus("Applico l'effetto…");
-      await OBR.broadcast.sendMessage(
-        CHANNEL,
-        {
-          type: "apply-choice-action",
-          instanceId: request.instanceId,
-          actionId: payload.actionId,
-          targetId,
-          turnKey: request.turnKey,
-        },
-        { destination: "LOCAL" },
-      );
+  }
+  void sdkReady.then(() => {
+    OBR.broadcast.onMessage(CHANNEL, ({ data }) => {
+      if (data?.type === "choice-list" && data.listId === listId) show(data.choices);
     });
-    directButtons.push(button);
-    actions.append(button);
-  }
-  targetSelect.addEventListener("change", () => setDirectBusy(false));
-  setDirectBusy(false);
-  if (!targets.length) {
-    setStatus(
-      request?.targetSelectionMode === "free"
-        ? "Nessun bersaglio disponibile."
-        : "Nessun bersaglio valido entro 18 m.",
-      true,
-    );
-  }
-
-  // La selection OBR è un enhancement post-render: non deve mai bloccare la
-  // costruzione del chooser. onChange è affiancato da un polling leggero, lo
-  // stesso pattern già usato dai popup Effects/Quick HP, perché alcuni frame
-  // non ricevono sempre il change event della selection.
-  unsubscribePlayer?.();
-  unsubscribePlayer = OBR.player.onChange((player) => {
-    if (Array.isArray(player?.selection)) {
-      syncEyebiteTargetFromSelection(player.selection, targets);
-    }
+    return OBR.broadcast.sendMessage(CHANNEL, { type: "choice-list-ready", listId }, { destination: "LOCAL" });
   });
-  const refreshSelection = async () => {
-    if (selectionPollBusy) return;
-    selectionPollBusy = true;
-    try {
-      const selection = await OBR.player.getSelection();
-      syncEyebiteTargetFromSelection(selection, targets);
-    } catch {} finally {
-      selectionPollBusy = false;
-    }
-  };
-  if (selectionPollTimer) window.clearInterval(selectionPollTimer);
-  selectionPollTimer = window.setInterval(() => { void refreshSelection(); }, 150);
-  void refreshSelection();
 }
 
-function renderLegacyChoice() {
-  const compact = Array.isArray(request?.actions) && request.actions.length === 1;
-  app.dataset.spell = String(request?.spellId || "").trim();
-  if (compact) app.dataset.mode = "compact";
-  hint.textContent = request?.choiceHint || "";
-  hint.hidden = !hint.textContent;
-  for (const payload of Array.isArray(request?.actions) ? request.actions : []) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.dataset.actionId = String(payload.actionId || "").trim();
-    button.className = compact ? "action action--compact" : "action";
-    const strong = document.createElement("strong");
-    strong.textContent = payload.action?.buttonLabel || payload.action?.label || payload.actionId;
-    button.append(strong);
-    if (payload.action?.detail) button.title = String(payload.action.detail);
-    if (!compact) {
-      const detailText = actionCopy(payload);
-      if (detailText) {
-        const detail = document.createElement("span");
-        detail.textContent = detailText;
-        button.append(detail);
-      }
+function mountChoice(app, request) {
+  const field = (name) => app.querySelector(listId ? `[data-field="${name}"]` : "#" + name);
+  let disposed = false;
+  let unsubscribeMessage = null;
+  function syncEyebiteTargetFromSelection(selection, targets) {
+    const targetId = selectedEyebiteTargetId(selection, targets);
+    if (!targetId || busy || disposed) return;
+    targetSelect.value = targetId;
+    setStatus("");
+    setDirectBusy(false);
+  }
+  const title = field("title");
+  const subtitle = field("subtitle");
+  const hint = field("hint");
+  const actions = field("actions");
+  const close = field("close");
+  const targetField = field("targetField");
+  const targetSelect = field("target");
+  const status = field("status");
+  let busy = false;
+  let directButtons = [];
+  let unsubscribePlayer = null;
+  let selectionPollTimer = null;
+  let selectionPollBusy = false;
+
+  const choiceId = listId ? `${ID}/spell-turn-action-choice/${request.instanceId}` : app.dataset.popoverId;
+
+  function setStatus(message = "", error = false) {
+    status.textContent = String(message || "");
+    status.hidden = !message;
+    status.dataset.kind = error ? "error" : "";
+  }
+
+  function setDirectBusy(value) {
+    busy = value === true;
+    targetSelect.disabled = busy;
+    for (const button of directButtons) button.disabled = busy || !targetSelect.value;
+  }
+
+  async function renderEyebiteDirect() {
+    await sdkReady;
+    const freeTargetSelection = request?.targetSelectionMode === "free";
+    // A single action is the main button, and the hint says what it does; several are the list.
+    const compact = freeTargetSelection || (Array.isArray(request.actions) && request.actions.length === 1);
+    app.dataset.mode = compact ? "compact" : "direct";
+    hint.textContent = request?.choiceHint || "";
+    hint.hidden = !hint.textContent;
+    targetField.hidden = false;
+    const targets = await eyebiteTargets(request);
+    if (disposed) return;
+    targetSelect.replaceChildren(new Option("Seleziona il bersaglio", ""));
+    for (const item of targets) {
+      targetSelect.appendChild(new Option(String(item?.name || "").trim() || "Token", item.id));
     }
-    button.addEventListener("click", async () => {
-      button.disabled = true;
-      await sdkReady;
-      await OBR.broadcast.sendMessage(
-        CHANNEL,
-        {
-          type: "select-action",
-          instanceId: request.instanceId,
-          actionId: payload.actionId,
-          turnKey: request.turnKey,
-        },
-        { destination: "LOCAL" },
+    const requestedTargetId = String(request?.selectedTargetId || "").trim();
+    if (requestedTargetId && targets.some((item) => item.id === requestedTargetId)) {
+      targetSelect.value = requestedTargetId;
+    } else if (targets.length === 1) targetSelect.value = targets[0].id;
+
+    for (const payload of Array.isArray(request.actions) ? request.actions : []) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = compact ? "action action--compact" : "action";
+      button.dataset.actionId = String(payload.actionId || "").trim();
+      const strong = document.createElement("strong");
+      strong.textContent = payload.action?.buttonLabel || payload.action?.label || payload.actionId;
+      button.append(strong);
+      if (payload.action?.detail) button.title = String(payload.action.detail);
+      if (!compact) {
+        const detailText = actionCopy(payload);
+        if (detailText) {
+          const detail = document.createElement("span");
+          detail.textContent = detailText;
+          button.append(detail);
+        }
+      }
+      button.addEventListener("click", async () => {
+        const targetId = String(targetSelect.value || "").trim();
+        if (!targetId || busy) return;
+        await sdkReady;
+        setDirectBusy(true);
+        setStatus("Applico l'effetto…");
+        await OBR.broadcast.sendMessage(
+          CHANNEL,
+          {
+            type: "apply-choice-action",
+            ...(listId ? { listId } : {}),
+            instanceId: request.instanceId,
+            actionId: payload.actionId,
+            targetId,
+            turnKey: request.turnKey,
+          },
+          { destination: "LOCAL" },
+        );
+      });
+      directButtons.push(button);
+      actions.append(button);
+    }
+    targetSelect.addEventListener("change", () => setDirectBusy(false));
+    setDirectBusy(false);
+    if (!targets.length) {
+      setStatus(
+        request?.targetSelectionMode === "free"
+          ? "Nessun bersaglio disponibile."
+          : "Nessun bersaglio valido entro 18 m.",
+        true,
       );
-    });
-    actions.append(button);
-  }
-}
-
-if (!request) {
-  title.textContent = "Azione";
-  hint.textContent = "Contesto non disponibile.";
-  hint.hidden = false;
-  setStatus("Contesto azione non disponibile.", true);
-}
-
-if (request) {
-  title.textContent = request.spellName || request.spellId || "Azione";
-  subtitle.textContent = String(request.casterName || "").trim();
-  subtitle.hidden = !subtitle.textContent;
-  if (request.spellId === "eyebite" || request.targetSelection === true) {
-    void renderEyebiteDirect();
-  } else {
-    renderLegacyChoice();
-  }
-}
-
-void sdkReady.then(() => {
-  OBR.broadcast.onMessage(CHANNEL, (event) => {
-    const data = event?.data || {};
-    if (String(data.instanceId || "") !== String(request?.instanceId || "")) return;
-    if (String(data.turnKey || "") !== String(request?.turnKey || "")) return;
-    if (data.type === "sync-choice-target") {
-      const targetId = String(data.targetId || "").trim();
-      if (targetId && [...targetSelect.options].some((option) => option.value === targetId)) {
-        targetSelect.value = targetId;
-        setStatus("");
-        setDirectBusy(false);
-      }
-      return;
     }
-    if (data.type === "active-action-complete") {
+
+    // La selection OBR è un enhancement post-render: non deve mai bloccare la
+    // costruzione del chooser. onChange è affiancato da un polling leggero, lo
+    // stesso pattern già usato dai popup Effects/Quick HP, perché alcuni frame
+    // non ricevono sempre il change event della selection.
+    unsubscribePlayer?.();
+    unsubscribePlayer = OBR.player.onChange((player) => {
+      if (Array.isArray(player?.selection)) {
+        syncEyebiteTargetFromSelection(player.selection, targets);
+      }
+    });
+    const refreshSelection = async () => {
+      if (selectionPollBusy) return;
+      selectionPollBusy = true;
+      try {
+        const selection = await OBR.player.getSelection();
+        syncEyebiteTargetFromSelection(selection, targets);
+      } catch {} finally {
+        selectionPollBusy = false;
+      }
+    };
+    if (selectionPollTimer) window.clearInterval(selectionPollTimer);
+    selectionPollTimer = window.setInterval(() => { void refreshSelection(); }, 150);
+    void refreshSelection();
+  }
+
+  function renderLegacyChoice() {
+    const compact = Array.isArray(request?.actions) && request.actions.length === 1;
+    app.dataset.spell = String(request?.spellId || "").trim();
+    if (compact) app.dataset.mode = "compact";
+    hint.textContent = request?.choiceHint || "";
+    hint.hidden = !hint.textContent;
+    for (const payload of Array.isArray(request?.actions) ? request.actions : []) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.actionId = String(payload.actionId || "").trim();
+      button.className = compact ? "action action--compact" : "action";
+      const strong = document.createElement("strong");
+      strong.textContent = payload.action?.buttonLabel || payload.action?.label || payload.actionId;
+      button.append(strong);
+      if (payload.action?.detail) button.title = String(payload.action.detail);
+      if (!compact) {
+        const detailText = actionCopy(payload);
+        if (detailText) {
+          const detail = document.createElement("span");
+          detail.textContent = detailText;
+          button.append(detail);
+        }
+      }
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        await sdkReady;
+        await OBR.broadcast.sendMessage(
+          CHANNEL,
+          {
+            type: "select-action",
+            ...(listId ? { listId } : {}),
+            instanceId: request.instanceId,
+            actionId: payload.actionId,
+            turnKey: request.turnKey,
+          },
+          { destination: "LOCAL" },
+        );
+      });
+      actions.append(button);
+    }
+  }
+
+  if (!request) {
+    title.textContent = "Azione";
+    hint.textContent = "Contesto non disponibile.";
+    hint.hidden = false;
+    setStatus("Contesto azione non disponibile.", true);
+  }
+
+  if (request) {
+    title.textContent = request.spellName || request.spellId || "Azione";
+    subtitle.textContent = String(request.casterName || "").trim();
+    subtitle.hidden = !!listId || !subtitle.textContent;
+    if (listId) {
+      close.title = `Chiudi · ${title.textContent}`;
+      close.setAttribute("aria-label", close.title);
+      app.setAttribute("aria-label", title.textContent);
+    }
+    if (request.spellId === "eyebite" || request.targetSelection === true) {
+      void renderEyebiteDirect();
+    } else {
+      renderLegacyChoice();
+    }
+  }
+
+  void sdkReady.then(() => {
+    if (disposed) return;
+    unsubscribeMessage = OBR.broadcast.onMessage(CHANNEL, (event) => {
+      const data = event?.data || {};
+      if (String(data.instanceId || "") !== String(request?.instanceId || "")) return;
+      if (String(data.turnKey || "") !== String(request?.turnKey || "")) return;
+      if (data.type === "sync-choice-target") {
+        const targetId = String(data.targetId || "").trim();
+        if (targetId && [...targetSelect.options].some((option) => option.value === targetId)) {
+          targetSelect.value = targetId;
+          setStatus("");
+          setDirectBusy(false);
+        }
+        return;
+      }
+      if (data.type === "active-action-complete") {
+        const actionId = String(data.actionId || "").trim();
+        for (const button of actions.querySelectorAll("button")) {
+          if (String(button.dataset.actionId || "").trim() === actionId) {
+            button.disabled = false;
+          }
+        }
+        return;
+      }
+      if (data.type !== "choice-action-error") return;
+      setStatus(data.message || "Impossibile applicare l'effetto.", true);
+      setDirectBusy(false);
       const actionId = String(data.actionId || "").trim();
       for (const button of actions.querySelectorAll("button")) {
-        if (String(button.dataset.actionId || "").trim() === actionId) {
+        if (!actionId || String(button.dataset.actionId || "").trim() === actionId) {
           button.disabled = false;
         }
       }
-      return;
-    }
-    if (data.type !== "choice-action-error") return;
-    setStatus(data.message || "Impossibile applicare l'effetto.", true);
-    setDirectBusy(false);
-    const actionId = String(data.actionId || "").trim();
-    for (const button of actions.querySelectorAll("button")) {
-      if (!actionId || String(button.dataset.actionId || "").trim() === actionId) {
-        button.disabled = false;
-      }
-    }
-  });
-});
-
-let dismissing = false;
-function dismissChoice(event) {
-  event?.preventDefault?.();
-  event?.stopPropagation?.();
-  event?.stopImmediatePropagation?.();
-  if (dismissing) return;
-  dismissing = true;
-  close.disabled = true;
-  const id = app.dataset.popoverId || popoverId(request?.instanceId);
-
-  // La chiusura autoritativa avviene nel controller host, che possiede il
-  // runtime del popover. La self-close resta come fallback visivo.
-  void sdkReady.then(async () => {
-    await OBR.broadcast.sendMessage(
-      CHANNEL,
-      {
-        type: "dismiss-choice",
-        popoverId: id,
-        instanceId: request?.instanceId,
-        turnKey: request?.turnKey,
-      },
-      { destination: "LOCAL" },
-    ).catch(() => {});
-    void OBR.popover.close(id).catch((error) => {
-      console.warn("[spell-turn-choice] close:", error?.message || error);
     });
   });
-}
-// pointerdown rende la X indipendente dall'eventuale gesture di drag HTML5;
-// click resta come fallback per tastiera/accessibilità.
-close.addEventListener("pointerdown", dismissChoice, { capture: true });
-close.addEventListener("click", dismissChoice);
 
-window.addEventListener("beforeunload", () => {
-  unsubscribePlayer?.();
-  if (selectionPollTimer) window.clearInterval(selectionPollTimer);
-  selectionPollTimer = null;
-});
+  let dismissing = false;
+  function dismissChoice(event) {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    event?.stopImmediatePropagation?.();
+    if (dismissing) return;
+    dismissing = true;
+    close.disabled = true;
+    const id = choiceId;
+
+    // La chiusura autoritativa avviene nel controller host, che possiede il
+    // runtime del popover. La self-close resta come fallback visivo.
+    void sdkReady.then(async () => {
+      await OBR.broadcast.sendMessage(
+        CHANNEL,
+        {
+          type: "dismiss-choice",
+          ...(listId ? { listId } : {}),
+          popoverId: id,
+          instanceId: request?.instanceId,
+          turnKey: request?.turnKey,
+        },
+        { destination: "LOCAL" },
+      ).catch(() => {});
+      if (listId) return;
+      void OBR.popover.close(id).catch((error) => {
+        console.warn("[spell-turn-choice] close:", error?.message || error);
+      });
+    });
+  }
+  // pointerdown rende la X indipendente dall'eventuale gesture di drag HTML5;
+  // click resta come fallback per tastiera/accessibilità.
+  close.addEventListener("pointerdown", dismissChoice, { capture: true });
+  close.addEventListener("click", dismissChoice);
+
+  function destroy() {
+    disposed = true;
+    unsubscribePlayer?.();
+    unsubscribeMessage?.();
+    if (selectionPollTimer) window.clearInterval(selectionPollTimer);
+    selectionPollTimer = null;
+    window.removeEventListener("beforeunload", destroy);
+  }
+  window.addEventListener("beforeunload", destroy);
+  return destroy;
+}

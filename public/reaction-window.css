@@ -1,0 +1,32 @@
+/* Standalone prompts share the reaction surface and controls with the consoles. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+body { display: flex; flex-direction: column; font: var(--obrt-type-body)/1.3 var(--obrt-font-ui); color: #fff; }
+.reaction-prompt {
+  margin: 0; min-height: 0; max-height: 100%; padding: 0; gap: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; color-scheme: dark;
+}
+.reaction-prompt-head { padding: 8px 12px; align-items: center; flex-wrap: nowrap; border-bottom: 1px solid rgba(255,255,255,.12); }
+.reaction-prompt-why { flex: 1; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.reaction-list { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.reaction-card, .reaction-prompt-row { display: flex; align-items: center; gap: 9px; padding: 8px 12px; }
+.reaction-list > * + * { border-top: 1px solid rgba(255,255,255,.1); }
+.reaction-list > :focus-within { background: rgba(192,132,252,.06); }
+.reaction-card-portrait { position: relative; flex: none; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; background: rgba(192,132,252,.14); }
+.reaction-card-portrait img, .reaction-card-fallback { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: grid; place-items: center; }
+.reaction-card-copy { display: grid; min-width: 0; flex: 1; }
+.reaction-card-title, .reaction-prompt-text { font-size: var(--obrt-type-body); font-weight: 700; }
+.reaction-card-label, .reaction-card-subtitle { font-size: var(--obrt-type-secondary); color: rgb(var(--obrt-neutral-rgb, 203, 213, 225)); }
+.reaction-card-actions { display: flex; align-items: center; gap: 6px; }
+.reaction-prompt button { min-height: 28px; font-weight: 600; }
+.reaction-prompt button:focus-visible { outline: 2px solid #e9d5ff; outline-offset: 1px; }
+.reaction-prompt-foot:not(:empty) { padding: 5px 12px; justify-content: flex-start; font-size: var(--obrt-type-secondary); }
+.reaction-move-status { padding: 9px 12px; margin: 0; font-size: var(--obrt-type-secondary); background: rgb(var(--obrt-raised-rgb,32,36,51)); border-radius: 12px; }
+.reaction-move-status[data-state=error] { color: #fca5a5; }
+.reaction-notice[data-passive] .reaction-prompt-row { padding-block: 6px; }
+.reaction-notice[data-passive] .reaction-prompt-text { font-size: var(--obrt-type-card-title); }
+.reaction-notice[data-passive] .reaction-prompt-body { line-height: 1.2; }
+.reaction-notice[data-passive] .reaction-prompt-body > * { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+@media (max-width: 400px) {
+  .reaction-card-actions { flex-direction: column-reverse; gap: 2px; }
+}

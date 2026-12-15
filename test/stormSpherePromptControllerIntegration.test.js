@@ -33,6 +33,8 @@ let sceneItemsMock = [];
 let openPopoverCalls = [];
 let closePopoverCalls = [];
 let turnNoticeHandler = null;
+let actionHandler = null;
+const sentLists = [];
 
 mock.module("@owlbear-rodeo/sdk", {
   exports: {
@@ -101,12 +103,17 @@ mock.module("@owlbear-rodeo/sdk", {
       },
       broadcast: {
         onMessage: (channel, handler) => {
+          if (channel.includes("spell-turn-prompt-action")) actionHandler = handler;
           if (channel.includes("turn-notice")) {
             turnNoticeHandler = handler;
           }
           return () => {};
         },
-        sendMessage: async () => {},
+        sendMessage: async (_, data, options) => {
+          if (data.type !== "choice-list") return;
+          assert.equal(options.destination, "LOCAL");
+          sentLists.push(data);
+        },
       },
       popover: {
         open: async (options) => {
@@ -115,6 +122,7 @@ mock.module("@owlbear-rodeo/sdk", {
         close: async (id) => {
           closePopoverCalls.push(id);
         },
+        setHeight: async () => {},
         getWidth: async () => 280,
         getHeight: async () => 320,
       },
@@ -457,4 +465,49 @@ test("CONTROLLER INTEGRATION — Aura di Vitalità apre il popup sul cast turn",
   assert.equal(payload.action.membership.ruleId, "phb2014-aura-di-vitalita:cast");
 
   await unmountCallLightningTurnPromptController();
+});
+
+test("UR-18: simultaneous prompts share one list, each dismissal is scoped to its turn and instance", async (t) => {
+  const id = "caster-combined";
+  const aura = createAuraOfVitalityCasterToken(id, "aura", "first");
+  const metal = createHeatMetalCasterToken(id, "metal", "first");
+  const meta = aura.metadata[META_KEY];
+  Object.assign(meta[CONC_META_KEY], metal.metadata[META_KEY][CONC_META_KEY]);
+  sceneItemsMock = [aura, createHeatMetalTargetToken("metal", id, "first")];
+  openPopoverCalls = [];
+  closePopoverCalls = [];
+  sentLists.length = 0;
+  await mountCallLightningTurnPromptController();
+  t.after(unmountCallLightningTurnPromptController);
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 50));
+  const turn = { type: "show-turn-notice", currentId: id, turnKey: "second" };
+  turnNoticeHandler({ data: turn });
+  await tick();
+  assert.equal(openPopoverCalls.length, 1);
+  const listId = openPopoverCalls[0].id;
+  assert.match(openPopoverCalls[0].url, /spell-turn-action-choice\.html\?listId=/);
+  actionHandler({ data: { type: "choice-list-ready", listId } });
+  await tick();
+  const choices = sentLists.at(-1).choices;
+  assert.deepEqual(choices.map((row) => row.instanceId).sort(), ["aura", "metal"]);
+  const dismiss = { type: "dismiss-choice", instanceId: "metal", listId, turnKey: "second" };
+  actionHandler({ data: { ...dismiss, turnKey: "first" } });
+  assert.equal(closePopoverCalls.length, 0);
+  actionHandler({ data: dismiss });
+  await tick();
+  assert.deepEqual(sentLists.at(-1).choices.map((row) => row.instanceId), ["aura"]);
+  turnNoticeHandler({ data: turn });
+  await tick();
+  assert.equal(openPopoverCalls.length, 1);
+  assert.equal(closePopoverCalls.length, 0);
+  actionHandler({ data: { ...dismiss, instanceId: "aura" } });
+  await tick();
+  assert.deepEqual(closePopoverCalls, [listId]);
+  sceneItemsMock = [createAuraOfVitalityCasterToken(id, "aura", "first")];
+  turnNoticeHandler({ data: turn });
+  await tick();
+  assert.equal(openPopoverCalls.length, 1, "a dismissed offer must not return as a standalone action");
+  turnNoticeHandler({ data: { ...turn, currentId: "other", turnKey: "third" } });
+  await tick();
+  assert.deepEqual(closePopoverCalls, [listId]);
 });

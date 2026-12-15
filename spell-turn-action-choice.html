@@ -26,6 +26,26 @@
       .action--compact strong { font:inherit; }
       .field { display:grid; grid-template-columns:var(--form-label) minmax(0,1fr); align-items:center; column-gap:var(--obrt-space-md); }
       .field label { color:var(--muted); font-size:var(--obrt-type-secondary); font-weight:var(--obrt-weight-regular); }
+      .turn-choice { min-width: 0; padding-block: 8px; }
+      .turn-choice + .turn-choice { border-top: 1px solid var(--line); }
+      .turn-choice .header { background: none; border: 0; cursor: default; min-height: 0; padding: 0; }
+      .turn-choice .title { font-size: var(--obrt-type-body); }
+      .turn-choice .header-copy { cursor: default; }
+      .turn-choice .panel { padding: 4px 0 0; overflow: visible; }
+      .turn-choice .view { gap: 6px; }
+      .turn-choice .status-bar:has([hidden]) { display: none; }
+      .turn-choice .hint { font-size: var(--obrt-type-secondary); }
+      .turn-choice[data-mode="compact"] .actions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; padding: 0; background: none; border: 0; }
+      .turn-choice .action--compact { width: 100%; padding: 4px 10px; min-height: 32px; }
+      .turn-choice[data-mode="compact"]:has(.hint[hidden]):has(.field[hidden]) {
+        display: grid; grid-template-columns: minmax(0, 1fr) minmax(90px, 42%) 28px;
+        align-items: center; gap: 6px;
+      }
+      .turn-choice .header:has(+ .panel .action--compact):has(+ .panel .hint[hidden]):has(+ .panel .field[hidden]) { display: contents; }
+      .turn-choice .icon-button { grid-column: 3; grid-row: 1; }
+      .turn-choice .status-bar { grid-column: 1 / -1; }
+      .turn-choice .action strong { white-space: normal; overflow-wrap: anywhere; }
+      .turn-list > .panel { overscroll-behavior: contain; scrollbar-width: thin; padding-block: 3px; }
     </style>
   </head>
   <body>

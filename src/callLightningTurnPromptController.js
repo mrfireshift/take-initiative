@@ -1,5 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { turnChoiceList, choiceListHeight } from "./turnChoiceList.js";
 import { openTrackedPopover } from "./popoverDragHost.js";
 import { currentSceneEpoch } from "./sceneEpoch.js";
 import { readSceneItemsSnapshot, subscribeSceneItemChanges } from "./sceneItemEvents.js";
@@ -107,7 +108,56 @@ function popoverWidth(request) {
   return request?.kind === "choice" ? CHOICE_POPOVER_WIDTH : POPOVER_WIDTH;
 }
 
+// One draggable window for simultaneous offers. Refresh via the local SDK
+// channel after the frame is ready, and on changes. Never send payloads online.
+const LIST_ID = `${ID}/spell-turn-list`;
+const listed = () => [...opened.values()].filter((entry) => entry.listId);
+
+async function refreshList(listId) {
+  const entries = listed().filter((entry) => entry.listId === listId);
+  if (!entries.length) return;
+  const choices = entries.map(({ request }) => ({
+    ...request, selectedTargetId: spellTurnPromptSelectedCandidateId(request, currentSelection),
+  }));
+  const height = choiceListHeight(choices, entries[0].viewportHeight);
+  await OBR.popover.setHeight(listId, height).catch(() => {});
+  if (entries.some((entry) => opened.get(entry.popoverId) !== entry)) return;
+  await OBR.broadcast.sendMessage(SPELL_TURN_PROMPT_ACTION_CHANNEL, {
+    type: "choice-list", listId, choices,
+  }, { destination: "LOCAL" });
+}
+
+async function openList(choices, taskRevision) {
+  const first = listed()[0];
+  const listId = LIST_ID;
+  const viewportHeight = first?.viewportHeight || await OBR.viewport.getHeight().catch(() => 800);
+  if (taskRevision !== revision) return;
+  if (!first) {
+    const anchor = await casterAnchor(choices[0].casterId);
+    if (taskRevision !== revision) return;
+    const height = choiceListHeight(choices, viewportHeight);
+    await openTrackedPopover({
+      id: listId, url: `/spell-turn-action-choice.html?listId=${encodeURIComponent(listId)}`,
+      width: 410, height, anchorReference: "POSITION",
+      anchorPosition: { left: anchor.left, top: Math.max(68, Math.min(anchor.top, viewportHeight - height - 32)) },
+      anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
+      transformOrigin: { horizontal: "LEFT", vertical: "TOP" },
+      disableClickAway: true, marginThreshold: 8, hidePaper: true,
+    }, { beside: [...opened.values()].find((entry) => entry.kind === "action")?.popoverId });
+  }
+  for (const request of choices) {
+    const id = popoverId(request);
+    opened.set(id, { popoverId: id, listId, viewportHeight, instanceId: request.instanceId,
+      casterId: request.casterId, kind: "choice", request });
+  }
+  if (first) await refreshList(listId);
+}
+
 async function closeRuntime(runtime) {
+  if (runtime?.listId) {
+    if (listed().some((entry) => entry.listId === runtime.listId)) return refreshList(runtime.listId);
+    return OBR.popover.close(runtime.listId).catch(() => {});
+  }
   if (!runtime?.popoverId) return;
   await OBR.popover.close(runtime.popoverId).catch(() => {});
   if (runtime?.requestStorageKey) {
@@ -118,7 +168,8 @@ async function closeRuntime(runtime) {
 async function closeAll() {
   const runtimes = [...opened.values()];
   opened.clear();
-  await Promise.all(runtimes.map(closeRuntime));
+  const windows = new Map(runtimes.map((entry) => [entry.listId || entry.popoverId, entry]));
+  await Promise.all([...windows.values()].map(closeRuntime));
 }
 
 async function currentTurnDescriptor() {
@@ -178,6 +229,7 @@ async function promptDistanceMeters(items) {
 
 async function openRequest(request, stackIndex, taskRevision) {
   if (taskRevision !== revision) return;
+  if (request?.grouped) return openList([request], taskRevision);
   const payload = request?.payload || request;
   const activePopover = request?.kind === "choice"
     ? null
@@ -232,7 +284,7 @@ async function openRequest(request, stackIndex, taskRevision) {
     disableClickAway: true,
     marginThreshold: 8,
     hidePaper: true,
-  });
+  }, { beside: listed()[0]?.listId });
   const runtime = {
     popoverId: id,
     instanceId: request?.instanceId || payload?.instanceId,
@@ -277,25 +329,43 @@ async function reconcileTurn(descriptor, taskRevision, forceOpen = false) {
   if (isNewTurn) dismissedChoiceKeys.clear();
   currentActorId = descriptor.actorId;
   currentTurnKey = descriptor.turnKey;
-  const requests = (await requestsForTurn(descriptor)).filter((request) => (
-    request?.kind !== "choice"
-    || !dismissedChoiceKeys.has(dismissedChoiceKey(request.instanceId, descriptor.turnKey))
-  ));
+  const offers = await requestsForTurn(descriptor);
+  // A resolution already being edited keeps its own window and its draft.
   if (taskRevision !== revision) return;
+  const continuing = !isNewTurn && !forceOpen;
+  const held = continuing && [...opened.values()].some((entry) =>
+    entry.listId || entry.choiceRequest?.grouped);
+  const forms = [];
+  const pending = [];
+  for (const offer of offers) {
+    const current = continuing && opened.get(popoverId(offer));
+    if (current?.manual) continue;
+    const instanceId = offer.instanceId || offer.payload?.instanceId;
+    if (dismissedChoiceKeys.has(dismissedChoiceKey(instanceId, descriptor.turnKey))) continue;
+    if (current?.kind === "action" && !current.choiceRequest) forms.push(offer);
+    else pending.push(offer);
+  }
+  const group = held || pending.length > 1 || (forms.length && pending.length);
+  const requests = [...forms, ...(group ? turnChoiceList(pending, descriptor.turnKey) : pending)];
   if (!forceOpen && !isNewTurn) {
     await closeMissing(requests);
-    // Alcune azioni diventano disponibili nello stesso turno del cast (es.
-    // Corona di Stelle, lanciata con azione bonus). Apriamo soltanto i prompt
-    // nuovi senza ricreare quelli già presenti nello stesso turno.
-    for (let index = 0; index < requests.length; index += 1) {
-      if (opened.has(popoverId(requests[index])) || choiceHeldByAction(requests[index])) continue;
-      await openRequest(requests[index], index, taskRevision);
+    // If a second choice arrives mid-turn, fold the first standalone
+    // chooser into the list. Never replace an open resolution form.
+    for (const request of requests) {
+      const current = opened.get(popoverId(request));
+      if (request.grouped && current && !current.listId && !current.manual) {
+        opened.delete(current.popoverId);
+        await closeRuntime(current);
+      }
     }
-    return;
+  } else {
+    await closeAll();
   }
-  await closeAll();
-  for (let index = 0; index < requests.length; index += 1) {
-    await openRequest(requests[index], index, taskRevision);
+  const missing = requests.filter((request) => !opened.has(popoverId(request)) && !choiceHeldByAction(request));
+  const choices = missing.filter((request) => request.grouped);
+  if (choices.length) await openList(choices, taskRevision);
+  for (const request of missing) {
+    if (!request.grouped) await openRequest(request, 0, taskRevision);
   }
 }
 
@@ -333,6 +403,8 @@ async function openBoardTokenActions(zoneItemId) {
     return false;
   }
   for (const [index, request] of requests.entries()) {
+    const existing = opened.get(popoverId(request));
+    if (existing?.listId) continue;
     await openRequest(request, index, revision);
     const runtime = opened.get(popoverId(request));
     if (runtime) runtime.manual = true;
@@ -404,6 +476,10 @@ export async function mountCallLightningTurnPromptController() {
     SPELL_TURN_PROMPT_ACTION_CHANNEL,
     (event) => {
       const data = event?.data || {};
+      if (data.type === "choice-list-ready") {
+        void enqueue(() => refreshList(data.listId)).catch((error) => console.warn("[spell-turn-list]", error));
+        return;
+      }
       // "‹ Azioni" in an action popup opened from a choice: the choice comes back, to pick another action.
       if (data.type === "back-to-choice") {
         void enqueue(async () => {
@@ -435,13 +511,14 @@ export async function mountCallLightningTurnPromptController() {
       // e invalidiamo eventuali reconcile già accodati. Questo evita la
       // sensazione di una X "morta" o una riapertura nello stesso turno.
       if (data.type === "dismiss-choice") {
-        revision += 1;
         const explicitPopoverId = String(data.popoverId || "").trim();
         const runtime = (explicitPopoverId ? opened.get(explicitPopoverId) : null)
           || [...opened.values()].find((entry) => (
             entry?.kind === "choice"
             && String(entry?.instanceId || "").trim() === String(data.instanceId || "").trim()
           ));
+        if (runtime?.listId !== data.listId || (data.turnKey && runtime?.request?.turnKey !== data.turnKey)) return;
+        revision += 1;
         if (runtime) {
           const runtimeTurnKey = String(runtime?.request?.turnKey || currentTurnKey || "").trim();
           dismissedChoiceKeys.add(dismissedChoiceKey(runtime.instanceId, runtimeTurnKey));
@@ -461,7 +538,7 @@ export async function mountCallLightningTurnPromptController() {
           && String(entry?.instanceId || "").trim() === String(data.instanceId || "").trim()
         ));
         const request = runtime?.request;
-        if (!runtime) return;
+        if (!runtime || runtime.listId !== data.listId || (data.turnKey && request?.turnKey !== data.turnKey)) return;
         const runtimeTurnKey = String(request?.turnKey || currentTurnKey || "").trim();
         if (runtimeTurnKey && runtimeTurnKey !== currentTurnKey) return;
 

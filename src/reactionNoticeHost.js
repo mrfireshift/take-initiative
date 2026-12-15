@@ -12,7 +12,7 @@ import {
   reactionNoticeRowsFor,
 } from "./reactionNoticeCore.js";
 
-const NOTICE_WIDTH = 380;
+const NOTICE_WIDTH = 440;
 
 let mounted = false;
 let showingId = "";
@@ -44,7 +44,7 @@ async function showNotice(notice) {
   await OBR.popover.open({
     id: REACTION_NOTICE_POPOVER_ID,
     url: `/reaction-notice.html?notice=${encodeURIComponent(JSON.stringify(payload))}`,
-    width: NOTICE_WIDTH,
+    width: Math.min(NOTICE_WIDTH, (Number(width) || 1200) - 16),
     height: reactionNoticeHeight(rows.length, interactive),
     anchorReference: "POSITION",
     anchorPosition: { left: Math.round((Number(width) || 1200) / 2), top: (Number(height) || 800) - 16 },

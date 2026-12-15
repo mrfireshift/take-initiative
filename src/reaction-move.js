@@ -20,8 +20,7 @@ try { events = JSON.parse(params.get("events") || "[]"); } catch { events = []; 
 const turnKey = String(params.get("turn") || "");
 let closing = false;
 
-// The prompt's rows drawn as the centre-screen reminders (turn-notice.html, .zone-notice): one card per reaction, with
-// the reacting creature's portrait; Usa, "Non chiedere più" and Ignora are the prompt's own buttons, moved.
+// Keep the prompt's buttons and listeners. Ignore belongs to the event, not to the last creature.
 const portraitUrl = (item) => tokenPortraitUrl(item);
 function node(tag, text = "", className = "") {
   const element = document.createElement(tag);
@@ -31,7 +30,11 @@ function node(tag, text = "", className = "") {
 }
 function drawCards(prompt, itemsById) {
   const list = prompt.current();
-  const why = box.querySelector(".reaction-prompt-why")?.textContent || "";
+  const head = box.querySelector(".reaction-prompt-head");
+  const why = head.querySelector(".reaction-prompt-why");
+  why.title = why.textContent;
+  const group = node("div", "", "reaction-list");
+  if (list.length > 1) head.querySelector(".reaction-prompt-tag").textContent = `Reazioni · ${list.length}`;
   const ignore = box.querySelector("[data-reaction-prompt-ignore]");
   const rows = [...box.children].filter((child) => child.classList.contains("reaction-prompt-row"));
   rows.forEach((row, index) => {
@@ -55,8 +58,8 @@ function drawCards(prompt, itemsById) {
     // Only what the GM needs at a glance: who moved, who reacts with what. The purple says "reaction"; an Opportunity
     // Attack's "melee attack, unless it disengaged" stays in the card's tooltip (its rule), unless its line says more
     // (War Caster's spell, lot F6-4 of docs/STUDIO_TALENTI.md).
-    copy.append(node("div", why.replace(/\.\s*$/u, ""), "reaction-card-eyebrow"),
-      node("div", `${candidate.reactorName || ""} · ${candidate.label || ""}`, "reaction-card-title"));
+    copy.append(node("div", candidate.reactorName, "reaction-card-title"),
+      node("div", candidate.label, "reaction-card-label"));
     const effect = row.querySelector(".reaction-prompt-effect")?.textContent || "";
     if (effect && (candidate.reactionId !== "opportunity-attack" || effect !== candidate.short)) {
       copy.append(node("div", effect, "reaction-card-subtitle"));
@@ -64,14 +67,18 @@ function drawCards(prompt, itemsById) {
     const answer = row.querySelector(".reaction-prompt-answer");
     if (answer) copy.append(answer);
     const actions = node("div", "", "reaction-card-actions");
-    for (const button of row.querySelectorAll("button")) actions.append(button);
-    if (ignore && index === rows.length - 1) {
-      ignore.className += " reaction-card-ignore";
-      actions.append(ignore);
+    for (const button of [...row.querySelectorAll("button")].reverse()) {
+      button.setAttribute("aria-label", `${button.textContent} · ${candidate.reactorName} · ${candidate.label}`);
+      actions.append(button);
     }
     card.append(portrait, copy, actions);
-    row.replaceWith(card);
+    group.append(card);
   });
+  if (ignore) {
+    if (list.length > 1) ignore.textContent = "Ignora tutte";
+    head.append(ignore);
+  }
+  box.replaceChildren(head, group);
 }
 
 function close(delay = 0) {
@@ -92,7 +99,7 @@ async function onUse(candidate) {
     if (moverId) await Promise.resolve(OBR.player.select([moverId], true)).catch(() => {});
     const { openPcAttackConsoleForActor } = await import("./pcAttackLauncher.js");
     await openPcAttackConsoleForActor(candidate.reactorId);
-    say(`${candidate.reactorName} · ${candidate.label}: nella console attacchi, fuori turno.`);
+    say(`${candidate.reactorName} · Attacco fuori turno`);
     close(1200);
     return;
   }
@@ -100,7 +107,7 @@ async function onUse(candidate) {
   const result = await useReactionFeature({ sourceId: candidate.reactorId, featureId: candidate.featureId,
     monster: candidate.source === "monster", label: candidate.label });
   if (!result.ok) { say(result.message, "error"); close(4000); return; }
-  say(`${candidate.reactorName} · ${candidate.label}: reazione segnata. ${candidate.rule}`);
+  say(`${candidate.reactorName} · Reazione segnata`);
   close(2500);
 }
 

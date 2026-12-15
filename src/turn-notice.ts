@@ -1433,6 +1433,7 @@ function renderSaveReminderBatch(batch: any) {
       rowTitle.className = "zone-detail-row-title";
       const { name: cleanRowName, index: rowTargetIndex } = formatTargetIdentity(row.title);
       rowTitle.textContent = cleanRowName;
+      rowTitle.title = row.title;
       if (rowTargetIndex) {
         const badge = document.createElement("span");
         badge.className = "zone-target-index";

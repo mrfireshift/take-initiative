@@ -32,7 +32,7 @@ function readOptions() {
 
 // The popover's height for its cards (one per reaction, as the reminders' cards) and the status line.
 export function reactionMovePopoverHeight(rowCount) {
-  return Math.max(1, Math.min(6, Math.floor(Number(rowCount) || 1))) * 58 + 20;
+  return Math.max(1, Math.min(6, Math.floor(Number(rowCount) || 1))) * 58 + 56;
 }
 
 async function settle(itemId) {

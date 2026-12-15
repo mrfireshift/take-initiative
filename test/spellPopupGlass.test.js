@@ -35,8 +35,9 @@ test("no theme on the root: a page whose theme differs from its iframe's gets an
   assert.match(sheet, /#app \{[^}]*color-scheme: dark/, "the controls and the scrollbars stay dark");
 });
 
-test("the plugin's glass tinted violet, and fuchsia for the surge", () => {
-  assert.match(sheet, /--obrt-popover-glass: rgba\(60, 40, 104, \.62\)/);
+test("a raised surface and violet header accent, fuchsia for the surge", () => {
+  assert.match(sheet, /--obrt-popover-glass: rgba\(var\(--obrt-raised-rgb/);
+  assert.match(sheet, /\.header::before\s*\{[^}]*background: var\(--spell-accent\)/);
   assert.match(surge, /--obrt-popover-glass: rgba\(112, 30, 110, \.62\)/);
   for (const [name, source] of [...Object.entries(pages), ["sheet", sheet]]) {
     assert.doesNotMatch(source, /rgba\(76, ?29, ?149/, `${name} keeps the old veil`);

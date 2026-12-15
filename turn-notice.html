@@ -257,29 +257,17 @@
         width: calc(100% - 8px);
         min-height: 56px;
         margin: 4px;
-        padding: 6px 10px 6px 48px;
-        border: 1px solid rgb(var(--obrt-ground-rgb, 8, 11, 16));
-        border-radius: 7px;
-        background:
-          linear-gradient(115deg, var(--accent-deep) 0%, rgba(27, 20, 18, .97) 48%, rgba(var(--obrt-ground-rgb, 10, 11, 14), .98) 100%);
-        box-shadow:
-          0 0 0 1px var(--accent),
-          0 0 14px 3px var(--accent-soft),
-          0 10px 30px rgba(0,0,0,.62),
-          inset 0 0 0 1px rgba(255,255,255,.12),
-          inset 0 -18px 30px rgba(0,0,0,.22);
+        padding: 9px 12px 9px 52px;
+        min-width: 0;
+        border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .3);
+        border-radius: 12px;
+        background: rgb(var(--obrt-raised-rgb, 32, 36, 51));
+        box-shadow: 0 8px 22px rgba(0,0,0,.32);
         transform: none;
         transform-origin: top center;
         transition: opacity var(--obrt-motion-base, 180ms) ease, transform var(--obrt-motion-base, 180ms) ease;
       }
       .zone-notice.is-leaving { opacity: 0; transform: translate(0, 5px); }
-      .zone-notice::before {
-        position: absolute;
-        inset: 4px 6px;
-        border: 1px solid rgba(255,255,255,.10);
-        border-radius: 3px;
-        content: "";
-      }
       .zone-portrait {
         position: absolute;
         top: 9px;
@@ -290,10 +278,7 @@
         border: 2px solid rgb(var(--obrt-ground-rgb, 8, 11, 16));
         border-radius: 50%;
         background: rgba(var(--obrt-ground-rgb, 4, 7, 11), .96);
-        box-shadow:
-          0 0 0 2px var(--accent),
-          0 0 10px 2px var(--accent-soft),
-          inset 0 0 0 1px rgba(255,255,255,.18);
+        box-shadow: 0 0 0 1px var(--accent);
       }
       .zone-portrait img {
         width: 100%;
@@ -322,11 +307,9 @@
         margin-bottom: 2px;
         color: var(--accent);
         font-family: var(--obrt-font-ui, "Helvetica Neue", Helvetica, Arial, sans-serif);
-        font-size: var(--obrt-type-micro, 10px);
-        font-weight: 800;
-        letter-spacing: .6px;
-        line-height: 1.15;
-        text-transform: uppercase;
+        font-size: var(--obrt-type-secondary);
+        font-weight: 700;
+        line-height: 1.3;
       }
       .zone-eyebrow-timing {
         color: rgba(255, 255, 255, .68);
@@ -344,7 +327,7 @@
         align-items: baseline;
         gap: 5px;
         overflow: hidden;
-        font-family: var(--obrt-font-display, Georgia, "Times New Roman", serif);
+        font-family: var(--obrt-font-ui);
         font-size: var(--obrt-type-card-title);
         font-weight: 800;
         line-height: 1.15;
@@ -386,11 +369,23 @@
       .zone-detail {
         position: relative;
         display: grid;
-        gap: 4px;
+        gap: 3px;
         margin-top: 4px;
         z-index: 1;
       }
-      .zone-detail[data-multiple="true"] { gap: 4px; }
+      /* The host caps the entire stack at 428px, including the 136px turn card. */
+      .zone-detail {
+        max-height: 322px;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        pointer-events: auto;
+      }
+      #notice-stack:has(#app:not(:empty)) .zone-detail { max-height: 176px; }
+      .zone-detail-row + .zone-detail-row {
+        border-top: 1px solid rgba(255,255,255,.12);
+        padding-top: 3px;
+      }
       .zone-detail-row {
         display: flex;
         flex-wrap: wrap;
@@ -399,10 +394,11 @@
         min-width: 0;
       }
       .zone-detail strong {
-        flex: 1 1 100%;
+        flex: 1 1 134px;
+        min-width: 0;
         overflow: hidden;
-        font-family: var(--obrt-font-display, Georgia, "Times New Roman", serif);
-        font-size: var(--obrt-type-caption);
+        font-family: var(--obrt-font-ui);
+        font-size: var(--obrt-type-secondary);
         font-weight: 800;
         text-overflow: ellipsis;
         white-space: nowrap;
@@ -454,12 +450,13 @@
         max-width: 440px;
       }
       .zone-resolution {
+        margin-left: auto;
+        max-width: 100%;
         position: relative;
         display: inline-flex;
         flex-wrap: wrap;
         align-items: center;
         gap: 3px;
-        margin: 0;
         pointer-events: auto;
         z-index: 2;
       }
@@ -474,16 +471,16 @@
       }
       .zone-resolution button,
       .zone-resolution input {
-        min-height: 19px;
-        border: 1px solid rgba(255,255,255,.26);
-        border-radius: 4px;
-        background: rgba(var(--obrt-ground-rgb, 4, 8, 13), .82);
-        color: #fff;
-        font: 700 var(--obrt-type-caption)/1 var(--obrt-font-ui);
         pointer-events: auto;
+        min-height: 28px;
+        border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .35);
+        border-radius: 7px;
+        background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .72);
+        color: #fff;
+        font: 600 var(--obrt-type-secondary)/1.2 var(--obrt-font-ui);
       }
       .zone-resolution button {
-        min-height: 24px;
+        min-height: 28px;
         padding: 2px 6px;
         cursor: pointer;
       }

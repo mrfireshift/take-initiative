@@ -102,5 +102,5 @@ export function reactionNoticeRowsFor(notice, selfId = "") {
 // The popover's height for its rows (a header, a row each, the footer).
 export function reactionNoticeHeight(rowCount, interactive = false) {
   const count = Math.max(1, Math.min(MAX_ROWS, Math.floor(Number(rowCount) || 1)));
-  return 46 + count * (interactive ? 46 : 40) + (interactive ? 30 : 8);
+  return 52 + (interactive ? Math.min(count, 5) * 68 + 28 : count * 48);
 }

@@ -53,8 +53,21 @@ function withStoredPosition(options) {
   return stored ? { ...options, anchorPosition: stored } : options;
 }
 
-export async function openTrackedPopover(options) {
+export async function openTrackedPopover(options, { beside } = {}) {
   const next = withStoredPosition({ ...options });
+  const neighbor = beside && trackedPopovers.get(beside);
+  if (neighbor) {
+    // When leaving the choice list open, prefer the free side of the list.
+    const viewport = await OBR.viewport.getWidth().catch(() => 1200);
+    const left = Math.max(8, Math.min(neighbor.anchorPosition.left, viewport - neighbor.width - 8));
+    const right = left + neighbor.width + 10;
+    const before = left - next.width - 10;
+    const after = viewport - next.width - 8;
+    next.anchorPosition = {
+      left: right <= after ? right : before >= 8 ? before : left < viewport / 2 ? after : 8,
+      top: neighbor.anchorPosition.top,
+    };
+  }
   if (isTopLeftPopover(next)) {
     trackedPopovers.set(next.id, next);
     // Only the last iframe that opened a popover moves it: the others forget it (no drag applied twice).
