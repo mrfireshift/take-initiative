@@ -1,3 +1,4 @@
+import { askGame } from "./gameQuestion.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { hasCapability, spatial, words as platformWords } from "#platform";
 import { ID } from "./constants.js";
@@ -291,7 +292,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const rememberEntry=key=>{try{if(key && sourceId)globalThis.localStorage?.setItem(lastEntryKey(sourceId),key);}catch{}};
   const rememberedEntry=()=>{try{return globalThis.localStorage?.getItem(lastEntryKey(sourceId)) || "";}catch{return "";}};
   let restoreLastAsked=!actionId && !requestedSpellId;
-  const confirmSwitch=overrides.confirm || (message=>typeof globalThis.confirm==="function"?globalThis.confirm(message):true);
+  const confirmSwitch=(question, targetIds=[], checkSelection=false)=>{
+    if(overrides.confirm) return overrides.confirm(question);
+    const key=()=>JSON.stringify([sourceId,actionId,launchKey,draft,palmDraft,maneuverDraft,turnActionDraft]);
+    const initial=key();
+    return askGame(api,{actorId:sourceId,targetIds,checkSelection,...question,
+      current:()=>!invalidated && key()===initial});
+  };
   // The GM's tracker, opened for a cast (trackerPopover.js, loaded only then): the players' tracker is left as it is.
   const openTracker=overrides.openTracker || (async()=>{
     const module=await import("./trackerPopover.js");
@@ -1448,7 +1455,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // Another cantrip or spell of the same action changes in place; another action loads it with a fresh draft
   // (the target stays), after a confirmation when this attack already holds decisions.
   // A spell the console does not resolve only shows its card: the attack in progress stays, untouched, behind it.
-  function chooseEntry(entry) {
+  async function chooseEntry(entry) {
     if(!entry || busy || invalidated || !presentation) return;
     if(entry.mode!=="attack"){launchKey=entry.key;render();return;}
     const previousLaunch=launchKey,fromLaunch=!!launchKey;
@@ -1458,7 +1465,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(fromLaunch) render();
       return;
     }
-    if(draft && draftLocked(draft) && !confirmSwitch("Passare a un altro attacco? Le scelte di questo attacco andranno perse.")){launchKey=previousLaunch;render();return;}
+    if(draft && draftLocked(draft) && !await confirmSwitch({title:"Scartare le modifiche?",subject:presentation.action?.label,action:"Scarta",danger:true})){launchKey=previousLaunch;render();return;}
     const previous=actionId;
     actionId=entry.actionId;requestedSpellId=entry.spellId;
     beamTally={spellId:"",count:0};palmDraft={targetId:"",outcome:"",amount:"",id:newAttackId()};
@@ -1685,7 +1692,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(request.noOpportunity) return runTurnActionVia(entry,request.noOpportunity,"executePcNoOpportunity");
     const name=definition?.name || entry.label;
     if(request.fn!=="deactivateClassFeature" && reactionAlreadyUsed(definition)
-      && !confirmSwitch(`${presentation?.item?.name || "Il personaggio"} ha già usato la reazione in questo round.\n\nUsare comunque ${name}?`)) {
+      && !await confirmSwitch({title:"Reazione già usata",subject:name,action:"Usa comunque"},targetIds,form.selectionTargets)) {
       setStatus(`${name}: annullata, reazione già usata.`,"warn");return;
     }
     launchBusy=true;launchSignature="";renderLaunch();
@@ -2339,7 +2346,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const row=readiableSpells().find(spell=>spell.spellId===turnActionDraft.readySpellId);
     if(!row || launchBusy || busy || invalidated || turnActionBlocker(entry)) return;
     const names=concentrationNames();
-    if(names.length && !confirmSwitch(`${actorName()} sta già mantenendo la concentrazione su ${names.join(", ")}.\n\nPreparare ${row.label} la sostituirà. Continuare?`)) {
+    if(names.length && !await confirmSwitch({title:"Sostituire la concentrazione?",subject:names.join(", ")+" → "+row.label,action:"Prepara"})) {
       setStatus(`Preparazione annullata: la concentrazione resta su ${names.join(", ")}.`,"warn");
       return;
     }
@@ -2347,7 +2354,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const meta=presentation?.item?.metadata?.[META_KEY] || {};
     const cost=planSpellCastCost({sourceId,characterBuild:meta.initiativeCard?.characterBuild,abilityModifiers:meta.initiativeCard?.abilityModifiers || null,
       resources:meta.classFeatureState?.resources || {},spellLevel:row.level,slotLevel:slot.slotLevel ?? null,source:slot.pact?"pact":"",phase:"prepare"});
-    if(cost.exhausted && !confirmSwitch(`${cost.message}\n\nPreparare comunque ${row.label} senza scalare lo slot?`)) {
+    if(cost.exhausted && !await confirmSwitch({title:cost.message,subject:row.label,action:"Prepara senza slot"})) {
       setStatus("Preparazione annullata: nessuno slot disponibile.","warn");
       return;
     }
@@ -3536,7 +3543,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(spellSlot?.exhausted) exhausted.push({name:spellAttack.name,plan:spellSlot});
     if(exhausted.length) {
       const message=exhausted.map(entry=>`${entry.name}: ${entry.plan.message}`).join("\n");
-      if(!window.confirm(`${message}\n\nRegistrare comunque l'attacco senza scalare lo slot?`)) {
+      const targets=[request.targetId,request.weaponCantrip?.secondary?.targetId,
+        ...request.activations.flatMap(row=>(row.tempHp || []).map(entry=>entry.targetId))];
+      if(!await confirmSwitch({title:"Slot esauriti",subject:message,action:"Registra senza slot"},targets)
+        || !lifecycle.isCurrent(operation)) {
         setStatus("Attacco non registrato: nessuno slot disponibile.","warn");
         return;
       }
@@ -3639,7 +3649,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const hasEntries=item=>!!item && pcAttackPickerEntries(item.metadata?.[META_KEY]?.initiativeCard || {},
     {grantedActions:spellGrantedActionsForItem(item)}).length>0;
   const leaveDraft=()=>!((draft && draftLocked(draft)) || palmDraft.outcome || maneuverDraft.outcome)
-    || confirmSwitch("Lasciare questo attacco? Le scelte non registrate andranno perse.");
+    || confirmSwitch({title:"Scartare le modifiche?",subject:presentation?.action?.label || "Attacco",action:"Scarta",danger:true});
   // The actor in the turn (presentation.turnState): never the Lair or an Epic Action slot; a Paragon's extra turn is its
   // creature's. Only a creature the console can show.
   function turnActor() {
@@ -3665,7 +3675,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const back=node("button",away.name?`⇄ Torna a ${away.name}`:"⇄ Torna al turno","small");back.type="button";
       back.title=`Fuori turno${away.name?`: è il turno di ${away.name}`:""}`;
       back.disabled=busy || launchBusy;
-      back.addEventListener("click",()=>{if(!busy && !launchBusy && leaveDraft())switchActor(away.id,away.name);});
+      back.addEventListener("click",async()=>{if(!busy && !launchBusy && await leaveDraft())switchActor(away.id,away.name);});
       followBar.dataset.kind="off";
       followBar.classList?.remove?.("ready");
       followBar.replaceChildren(back);
@@ -3676,10 +3686,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(pendingSignature===followSignature) return;
     followSignature=pendingSignature;
     const button=node("button",next?(name?`Passa a ${name}`:"Passa al nuovo turno"):"Chiudi",pendingReady?"apply primary follow-ready":"small");button.type="button";
-    button.addEventListener("click",()=>{
+    button.addEventListener("click",async()=>{
       const target=pendingFollow;
       if(!target || busy || launchBusy) return;
-      if(((draft && draftLocked(draft)) || palmDraft.outcome || maneuverDraft.outcome) && !confirmSwitch("Lasciare questo attacco? Le scelte non registrate andranno perse.")) return;
+      if(!await leaveDraft() || pendingFollow?.sourceId!==target.sourceId) return;
       if(!target.sourceId){closeConsole();return;}
       switchActor(target.sourceId,target.name);
     });
@@ -3703,22 +3713,21 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     useSelectedButton.setAttribute("aria-label",useSelectedButton.title);
     useSelectedButton.disabled=busy || launchBusy;
   }
-  useSelectedButton?.addEventListener("click",()=>{
+  useSelectedButton?.addEventListener("click",async()=>{
     const target=selection.status==="single"?selection.target:null;
-    if(!target || target.id===sourceId || busy || launchBusy || !leaveDraft()) return;
+    if(!target || target.id===sourceId || busy || launchBusy || !await leaveDraft() || target.id!==selection.target?.id) return;
     switchActor(target.id,String(target.name || ""),{offTurn:true});
   });
-  $("pc-attack-close").addEventListener("click",()=>closeConsole());
+  const requestClose=async()=>{
+    if(!busy && !launchBusy && await leaveDraft()) closeConsole();
+  };
+  $("pc-attack-close").addEventListener("click",requestClose);
   documentRef.addEventListener?.("keydown",event=>{
     // Esc closes the console, after asking when an attack holds decisions not registered yet.
     const openMenu=[pickerControl,targetControl,maneuverControl].find(control=>control.isOpen());
     if(event.key==="Escape" && openMenu){openMenu.setOpen(false,{focus:true});return;}
     if(event.key==="Escape" && moreOpen()){setMoreOpen(false,{focus:true});return;}
-    if(event.key==="Escape"){
-      if(busy) return;
-      if(((draft && draftLocked(draft)) || palmDraft.outcome || maneuverDraft.outcome) && !confirmSwitch("Chiudere la console? Le scelte non registrate andranno perse.")) return;
-      closeConsole();return;
-    }
+    if(event.key==="Escape") return requestClose();
     // Enter in a typed field (an amount, a feature's number) registers the attack, or runs the spell or feature, once
     // its summary is ready: the button it would press is enabled. Not in a field with suggestions (Spell Thief).
     const field=event.target;

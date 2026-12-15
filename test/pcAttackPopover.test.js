@@ -792,7 +792,7 @@ test("L11: gli esiti di un attacco ad area trattengono la console come le altre 
   assert.equal(f.sources.includes("imp"), false, "the turn change waits for the GM");
   assert.match(textOf(f.$("pc-attack-follow")), /È il turno di Imp./);
   await f.keydown("Escape");
-  assert.deepEqual(asked, ["Chiudere la console? Le scelte non registrate andranno perse."]);
+  assert.equal(asked[0].action, "Scarta");
   assert.deepEqual(f.closed, [], "declined: the console stays open");
 });
 
@@ -1467,13 +1467,15 @@ test("the keyboard: the focus goes to the damage to type, Enter registers when r
   assert.equal(f.calls.length, 0, "not ready: Enter does nothing");
   second.focus(); second.value = "4"; await second.emit("input");
   await f.keydown("Escape");
-  assert.match(asked.at(-1) || "", /Chiudere la console\? Le scelte non registrate andranno perse\./);
+  assert.equal(asked.at(-1).title, "Scartare le modifiche?");
+  await f.$("pc-attack-close").click();
+  assert.deepEqual(asked[1], asked[0]);
   assert.deepEqual(f.closed, [], "the GM kept the attack");
   await f.keydown("Enter");
   assert.equal(f.calls.length, 1, "ready: Enter registers");
   assert.deepEqual(f.calls[0].componentAmounts, { c1: 9, c2: 4 });
   await f.keydown("Escape");
-  assert.equal(asked.length, 1, "a fresh attack closes without asking");
+  assert.equal(asked.length, 2, "a fresh attack closes without asking");
   assert.equal(f.closed.length, 1);
 });
 
@@ -1853,7 +1855,7 @@ test("a feature used with a reaction: the console warns when it is already used,
   await featureRow(f, /Piegare la Fortuna/).click(); await tick();
   assert.match(textOf(f.$("pc-attack-launch")), /Reazione già usata in questo round\./);
   await f.$("pc-attack-launch-button").click(); await tick();
-  assert.match(asked[0], /Aria ha già usato la reazione in questo round\.[\s\S]*Usare comunque Piegare la Fortuna\?/);
+  assert.deepEqual(asked[0], { title: "Reazione già usata", subject: "Piegare la Fortuna", action: "Usa comunque" });
   assert.deepEqual(calls, [], "declined: nothing spent");
   assert.match(f.$("pc-attack-status").textContent, /annullata, reazione già usata/);
   await f.$("pc-attack-launch-button").click(); await tick();
@@ -2453,7 +2455,7 @@ test("Preparare → Un incantesimo: the book's spells the Ready action holds; Pr
   assert.equal(f.$("pc-attack-ready-slot-row").hidden, false);
   assert.equal(f.$("pc-attack-ready-slot").value, "1", "the first level with a slot left");
   await f.$("pc-attack-launch-button").click(); await tick(); await tick();
-  assert.deepEqual(asked, ["Aria sta già mantenendo la concentrazione su Benedizione.\n\nPreparare Benedizione la sostituirà. Continuare?"]);
+  assert.deepEqual(asked, [{ title: "Sostituire la concentrazione?", subject: "Benedizione → Benedizione", action: "Prepara" }]);
   const request = f.calls.find((entry) => entry.readiedSpell)?.readiedSpell;
   assert.deepEqual([request.sourceId, request.spellId, request.slotLevel, request.pact, request.castWithoutSlot], ["aria", "bless", 1, false, false]);
   assert.equal(f.$("pc-attack-status").textContent, "Incantesimo preparato: Benedizione (1°). Si rilascia con la reazione · speso: slot di 1° livello.");
