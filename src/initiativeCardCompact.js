@@ -560,8 +560,12 @@ export function buildCompactCardShell(
   card.__selectionBaseShadow = card.style.boxShadow;
   // docs/STUDIO_INFO_SULLE_CARD.md: the band of key values, hidden until the GM holds it up (data-peek on the root).
   if (entry?.cardPeek && !entry.__groupCollapsed) {
-    const peekBand = buildCardPeek(entry.cardPeek, { layout: "compact" });
-    if (peekBand) card.appendChild(peekBand);
+    const peekBand = buildCardPeek(entry.cardPeek, { layout: "compact", documentRef });
+    if (peekBand) {
+      // The entire card can scroll away on a narrow strip while its values are still visible.
+      peekBand.dataset.peekName = compactCardDisplayName(entry.name, { bold: true });
+      card.appendChild(peekBand);
+    }
   }
   return card;
 }
@@ -1425,7 +1429,8 @@ export function enableCompactCardRename({
   documentRef = globalThis.document,
 }) {
   const document = compactDocument(documentRef);
-  name.title = "Doppio clic per rinominare il token";
+  // Keep the full name and player assignment when the card shows only the short name.
+  name.title = [name.title, "Doppio clic per rinominare il token"].filter(Boolean).join("\n");
   name.style.cursor = "text";
   enableInlineNameEditor({
     card,

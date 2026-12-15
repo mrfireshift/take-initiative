@@ -49,10 +49,9 @@ const cell = (documentRef, text, style) => {
   return node;
 };
 
-// The hidden band. layout "classic": from `left` (right of the portrait) to the card's right edge, over the HP row: AC
-// and DC in a column, then the six saves as a small table (labels over values). layout "compact": the card's lower part,
-// «CA 16 · CD 15» over the saves in two columns («For +1»).
-export function buildCardPeek(peek, { layout = "classic", left = 0, documentRef = globalThis.document } = {}) {
+// Keep the values outside the card, along the list's scrolling axis. index.html reserves
+// that space only when the GM asks for values, without rebuilding the card or its editor.
+export function buildCardPeek(peek, { layout = "classic", documentRef = globalThis.document } = {}) {
   const lines = cardPeekLines(peek);
   if (!lines || !documentRef) return null;
   const compact = layout === "compact";
@@ -62,11 +61,11 @@ export function buildCardPeek(peek, { layout = "classic", left = 0, documentRef 
   Object.assign(band.style, {
     position: "absolute",
     display: "none",
-    left: compact ? "3px" : `${Math.max(0, Math.round(Number(left) || 0))}px`,
-    right: compact ? "3px" : "6px",
-    bottom: "3px",
+    ...(compact
+      ? { left: "calc(100% + 5px)", top: "0", bottom: "0", width: "var(--peek-width)" }
+      : { left: "4px", right: "4px", top: "calc(100% + 5px)" }),
     zIndex: "20",
-    padding: compact ? "3px 4px" : "2px 8px",
+    padding: compact ? "6px 8px" : "3px 8px",
     borderRadius: compact ? "8px" : "7px",
     border: "1px solid rgba(var(--obrt-accent-pale-rgb), .45)",
     background: "rgba(var(--obrt-ground-rgb, 8, 12, 21), .95)",
@@ -82,7 +81,7 @@ export function buildCardPeek(peek, { layout = "classic", left = 0, documentRef 
   const grid = documentRef.createElement("div");
   if (compact) {
     band.appendChild(cell(documentRef, lines.head, { ...strong, display: "block", fontSize: "var(--obrt-type-secondary, 11px)", textAlign: "center" }));
-    Object.assign(grid.style, { display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", columnGap: "4px", fontSize: "var(--obrt-type-caption, 10px)" });
+    Object.assign(grid.style, { display: "grid", marginTop: "4px", rowGap: "1px", fontSize: "var(--obrt-type-secondary, 11px)" });
     for (const save of lines.saves) {
       const pair = documentRef.createElement("span");
       Object.assign(pair.style, { display: "flex", justifyContent: "space-between", gap: "2px" });
@@ -96,7 +95,7 @@ export function buildCardPeek(peek, { layout = "classic", left = 0, documentRef 
       gridTemplateRows: "auto auto",
       columnGap: "4px",
       alignItems: "baseline",
-      fontSize: "var(--obrt-type-caption, 10px)",
+      fontSize: "var(--obrt-type-secondary, 11px)",
     });
     grid.append(cell(documentRef, lines.armorClass, { ...strong, fontSize: "var(--obrt-type-body, 12px)", paddingRight: "4px" }),
       ...lines.saves.map((save) => cell(documentRef, save.label, { ...muted, textAlign: "center" })),

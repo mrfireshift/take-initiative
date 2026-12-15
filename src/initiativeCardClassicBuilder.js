@@ -30,7 +30,7 @@ import {
 } from "./initiativeCardCompact.js";
 import { quickHPBarSegments } from "./quickHpCore.js";
 import { canOpenInitiativeCardSheet, initiativeCardSheetLabel, initiativeCardSheetTitle, showsReactionIndicator } from "./initiativeCardSheetAccessCore.js";
-import { cardPlayerAssignmentTitle, playerPillColors } from "./playerAssignmentCore.js";
+import { cardPlayerAssignmentTitle, playerPillColors, playerPillName } from "./playerAssignmentCore.js";
 import { fitCardToChipDock } from "./initiativeChipOverflow.js";
 import { buildReactionIndicator } from "./reactionIndicator.js";
 import {
@@ -510,14 +510,16 @@ if (e.assignedPlayer && !e.__groupCollapsed) {
   const colors = playerPillColors(e.assignedPlayer.color);
   const playerPill = document.createElement("span");
   playerPill.dataset.cardPlayer = mine ? "mine" : "assigned";
-  playerPill.textContent = String(e.assignedPlayer.name || "").trim() || "Giocatore";
+  playerPill.textContent = playerPillName(e.assignedPlayer.name);
   playerPill.title = cardPlayerAssignmentTitle(e.assignedPlayer);
+  if (mine && e.assignedPlayer.name) playerPill.title += ` · ${e.assignedPlayer.name}`;
   playerPill.setAttribute("aria-label", playerPill.title);
   Object.assign(playerPill.style, {
     position: "absolute",
-    top: "-6px",
+    top: "-12px",
     left: `${CONTENT_LEFT}px`,
-    maxWidth: "150px",
+    maxWidth: `calc(100% - ${CONTENT_LEFT + BADGE_RIGHT + BADGE_SIZE + 6}px)`,
+    boxSizing: "border-box",
     overflow: "hidden",
     textOverflow: "ellipsis",
     padding: "2px 8px",
@@ -535,7 +537,7 @@ if (e.assignedPlayer && !e.__groupCollapsed) {
     zIndex: "5",
   });
   header.appendChild(playerPill);
-  playerPillOverhang = 6;
+  playerPillOverhang = 12;
 }
 name.appendChild(nameLabel);
 if (e.__groupCollapsed && e.__groupCount > 1) {
@@ -1287,7 +1289,7 @@ if (IS_GM) {
 }
       // docs/STUDIO_INFO_SULLE_CARD.md: the band of key values, hidden until the GM holds it up (data-peek on the root).
       if (IS_GM && e.cardPeek && !e.__groupCollapsed) {
-        const peekBand = buildCardPeek(e.cardPeek, { layout: "classic", left: CONTENT_LEFT - 6 });
+        const peekBand = buildCardPeek(e.cardPeek, { layout: "classic" });
         if (peekBand) card.appendChild(peekBand);
       }
       // The launchers stand on the portrait: in the header, whose height is the portrait's, however the card grows.

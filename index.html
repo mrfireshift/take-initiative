@@ -91,6 +91,45 @@
       [data-peek="true"] [data-card-peek="1"] {
         display: block !important;
       }
+      [data-peek="true"] [data-tracker-card="1"]:has(> [data-card-peek]) {
+        margin-bottom: 42px;
+      }
+      [data-peek="true"] [data-compact-card="1"]:has(> [data-card-peek]) {
+        --peek-width: 100px;
+        margin-bottom: 0;
+        margin-right: calc(var(--peek-width) + 10px);
+      }
+      /* A single compact card or column of values must fit between the navigation controls.
+         Keep the two arrows together only below the VTT's 360px minimum. */
+      @media (max-width: 359px) {
+        [data-compact-navigation]:has(> [data-compact-scroll]:not(:only-child)) {
+          display: grid !important;
+          grid-template-columns: minmax(0, 1fr) 28px;
+          grid-template-rows: repeat(2, minmax(0, 1fr));
+        }
+        [data-compact-scroll] { grid-area: 1 / 1 / -1 / 2; }
+      }
+      @media (max-width: 480px) {
+        [data-card-peek][data-peek-name] {
+          padding-block: 4px !important;
+          line-height: 1.1 !important;
+        }
+        [data-card-peek][data-peek-name]::before {
+          content: attr(data-peek-name);
+          display: block;
+          overflow: hidden;
+          white-space: nowrap;
+          text-overflow: ellipsis;
+          text-align: center;
+          color: rgb(var(--obrt-accent-text-rgb));
+          font-size: var(--obrt-type-tracker-name, 11px);
+          font-weight: 700;
+        }
+        .tbp-scroll[data-compact-scroll] {
+          --tbp-fade-left: 4px !important;
+          --tbp-fade-right: 4px !important;
+        }
+      }
       /* Switched on (Alt+X): «Il gruppo» lit, so the GM sees why the bands stay. */
       [data-peek-toggle="true"] [data-party-glance="1"] {
         background: rgba(var(--obrt-accent-mid-rgb), .92) !important;

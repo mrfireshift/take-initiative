@@ -766,6 +766,7 @@ test("la shell compatta conserva tutti i contratti di riconciliazione", () => {
       name: "Drago",
       initiative: 18,
       isEpic: true,
+      cardPeek: { armorClass: 17, spellSaveDC: 15, saves: [] },
       __groupCollapsed: false,
     },
     {
@@ -803,6 +804,9 @@ test("la shell compatta conserva tutti i contratti di riconciliazione", () => {
   assert.equal(card.__selectionItemIds, selectionItemIds);
   assert.equal(card.attributes.draggable, "false");
   assert.equal(card.attributes["aria-label"], "Drago, iniziativa 18");
+  const values = card.children.find(node => node.dataset.cardPeek);
+  assert.equal(values.dataset.peekName, "Drago");
+  assert.equal(values.children[0].textContent, "CA 17 · CD 15");
   assert.equal(card.style.width, "92px");
   assert.equal(card.style.height, "120px");
   assert.equal(card.style.cursor, "pointer");
@@ -1125,6 +1129,7 @@ test("l'editor nome compatto salva il valore corrente e ripristina la card", asy
   const card = documentRef.createElement("article");
   const name = documentRef.createElement("div");
   name.textContent = "Nome iniziale";
+  name.title = "Nome iniziale · Giocatore: Menerchio Parafrasando";
   card.appendChild(name);
   card.draggable = true;
   let currentName = "Nome iniziale";
@@ -1142,6 +1147,7 @@ test("l'editor nome compatto salva il valore corrente e ripristina la card", asy
     },
     documentRef,
   });
+  assert.equal(name.title, "Nome iniziale · Giocatore: Menerchio Parafrasando\nDoppio clic per rinominare il token");
   currentName = "Nome aggiornato";
 
   const dblclickEvent = createTestEvent();

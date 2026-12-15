@@ -89,6 +89,18 @@ export function playerPillColors(color) {
   return { background: `#${full.toLowerCase()}`, text: luminance > 0.19 ? "#0b1220" : "#fff" };
 }
 
+// The tracker keeps the full name in the tooltip. Prefer the first name and last initial
+// over a cut-off surname, with both ends retained for an exceptionally long handle.
+export function playerPillName(value) {
+  const full = String(value || "").trim().replace(/\s+/gu, " ") || "Giocatore";
+  const parts = full.split(" ");
+  const letters = Array.from(full);
+  if (letters.length <= 18) return full;
+  const first = Array.from(parts[0]);
+  const short = first.length <= 13 ? parts[0] : first.slice(0, 8).join("") + "…" + first.slice(-3).join("");
+  return parts.length === 1 ? short : `${short} ${Array.from(parts.at(-1))[0]}.`;
+}
+
 export function cardPlayerAssignmentTitle(assignment) {
   if (!assignment) return "";
   return assignment.mine ? "Il tuo personaggio" : `Giocatore: ${assignment.name || "assegnato"}`;

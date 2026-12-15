@@ -2339,8 +2339,24 @@ const __cardPeekSources = new Set();
 function setCardPeekSource(source, on) {
   if (on) __cardPeekSources.add(source);
   else __cardPeekSources.delete(source);
-  if (__cardPeekSources.size) container.dataset.peek = "true";
-  else delete container.dataset.peek;
+  const visible = __cardPeekSources.size > 0;
+  if (visible !== (container.dataset.peek === "true")) {
+    // Preserve the first visible card when earlier rows grow. The track opts out of browser
+    // scroll anchoring, and the compact strip scrolls on the other axis.
+    const compact = isCompactTrackerLayout();
+    const axis = compact ? "left" : "top";
+    const start = trackWrap.getBoundingClientRect()[axis];
+    const anchor = [...track.querySelectorAll("[data-tracker-card]")].find(card =>
+      card.getBoundingClientRect()[compact ? "right" : "bottom"] > start);
+    const before = anchor?.getBoundingClientRect()[axis];
+    if (visible) container.dataset.peek = "true";
+    else delete container.dataset.peek;
+    if (anchor) {
+      const shift = anchor.getBoundingClientRect()[axis] - before;
+      trackWrap.scrollBy({ [axis]: shift, behavior: "instant" });
+    }
+    if (compact) updateCompactScrollFade();
+  }
   // The switch (Alt+X, the compact menu's item) stays on: «Il gruppo» shows it in the extended view (index.html).
   if (__cardPeekSources.has("toggle")) container.dataset.peekToggle = "true";
   else delete container.dataset.peekToggle;
@@ -3674,6 +3690,7 @@ effectsDisplayModeNextButton.addEventListener("click", (event) => {
 
 // Inserisci il toggle tra Turno e Lista
 const compactNavigationRow = document.createElement("div");
+compactNavigationRow.dataset.compactNavigation = "1";
 const classicNavigationRow = document.createElement("div");
 const compactRoundControls = document.createElement("div");
 const compactBottomControls = document.createElement("div");
@@ -3922,9 +3939,9 @@ function applyEffectsDisplayModeControlPresentation(compact) {
     maxWidth: "100%",
     height: "24px",
     minHeight: "24px",
-    padding: "0 3px",
+    padding: "0",
     justifyContent: "flex-start",
-    gap: "2px",
+    gap: "0",
     borderRadius: "7px",
     background: "rgba(255,255,255,.045)",
   });
@@ -3934,8 +3951,8 @@ function applyEffectsDisplayModeControlPresentation(compact) {
   for (const button of [effectsDisplayModePreviousButton, effectsDisplayModeNextButton]) {
     Object.assign(button.style, {
       display: "block",
-      flex: "0 0 16px",
-      width: "16px",
+      flex: "0 0 15px",
+      width: "15px",
       height: "20px",
       fontSize: "var(--obrt-fixed-md, 16px)",
       lineHeight: "18px",

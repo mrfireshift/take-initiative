@@ -9,6 +9,7 @@ import {
   playerAssignmentMenuChoices,
   playerAssignmentOfItem,
   playerPillColors,
+  playerPillName,
   pluginMetaWithPlayerAssignment,
 } from "../src/playerAssignmentCore.js";
 import { canOpenInitiativeCardSheet, showsReactionIndicator } from "../src/initiativeCardSheetAccessCore.js";
@@ -136,6 +137,15 @@ test("la card compatta sottolinea il nome in bianco, mai nel colore del giocator
   assert.equal(buildCompactCardName({ name: "Eroe" }, { active: false, documentRef }).style.textDecoration, undefined);
 });
 
+test("la pillola mantiene i nomi brevi e distingue i nomi lunghi senza modificare il titolo", () => {
+  assert.equal(playerPillName("Anna Maria"), "Anna Maria");
+  const name = "Menerchio Parafrasando";
+  assert.equal(playerPillName(name), "Menerchio P.");
+  assert.equal(cardPlayerAssignmentTitle({ name }), "Giocatore: " + name);
+  assert.equal(playerPillName("GiocatoreSenzaSpazi003"), "Giocator…003");
+  assert.equal(playerPillName(" "), "Giocatore");
+});
+
 test("la card estesa e il tracker mostrano il giocatore solo nel profilo Online", () => {
   const tracker = readFileSync(new URL("../src/initiativeList.js", import.meta.url), "utf8");
   const classic = readFileSync(new URL("../src/initiativeCardClassicBuilder.js", import.meta.url), "utf8");
@@ -143,7 +153,7 @@ test("la card estesa e il tracker mostrano il giocatore solo nel profilo Online"
   assert.match(tracker, /\.\.\.\(__onlineRoomProfile\(\) && IS_GM && sourceItem \? \{\s*playerChoices:/);
   assert.match(classic, /if \(e\.assignedPlayer && !e\.__groupCollapsed\) \{/);
   // 31/10: a pill with the player's name over the name, in the player's colour, instead of the initial or «Tu».
-  assert.match(classic, /playerPill\.textContent = String\(e\.assignedPlayer\.name/);
+  assert.match(classic, /playerPill\.textContent = playerPillName\(e\.assignedPlayer\.name/);
   assert.match(classic, /playerPillColors\(e\.assignedPlayer\.color\)/);
   assert.doesNotMatch(classic, /"Tu"/);
   assert.match(tracker, /onlinePlayerView: !IS_GM && __onlineRoomProfile\(\)/);

@@ -167,8 +167,8 @@ export function applyToolbarLayoutPresentation(
     maxWidth: "none",
     height: "auto",
     minHeight: "68px",
-    // PU-3 of the VTT: with the captions at 10px the four tools need about 212px; the view options keep 88px.
-    gridTemplateColumns: "minmax(88px, 1fr) minmax(0, 2.4fr)",
+    // The short Effetti caption leaves room for Incantesimi and Movimento at 320px.
+    gridTemplateColumns: "minmax(80px, 1fr) minmax(0, 2.6fr)",
     gridAutoRows: "auto",
     alignItems: "stretch",
     justifyItems: "stretch",
@@ -178,10 +178,10 @@ export function applyToolbarLayoutPresentation(
     padding: "4px",
     overflow: "hidden",
     boxSizing: "border-box",
-    border: "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .22)",
-    borderRadius: "14px",
-    background: "linear-gradient(180deg, rgba(var(--obrt-surface-rgb, 16, 21, 31), .78), rgba(var(--obrt-ground-rgb, 7, 11, 18), .72))",
-    boxShadow: "inset 0 1px 0 rgba(255,255,255,.05)",
+    border: "none",
+    borderRadius: "12px",
+    background: "transparent",
+    boxShadow: "none",
   } : {
     display: "flex",
     flex: "0 0 116px",
@@ -193,7 +193,6 @@ export function applyToolbarLayoutPresentation(
     alignItems: "stretch",
     justifyContent: "flex-start",
     gap: "5px",
-    // 4px at the sides: the two tool columns get 52px, enough for "Incantesimi" at 10px under its icon.
     padding: "6px 4px",
     overflow: "hidden",
     boxSizing: "border-box",
@@ -233,14 +232,14 @@ export function applyToolbarLayoutPresentation(
     minWidth: "0",
     display: "grid",
     gridTemplateColumns: classic
-      ? "repeat(4, minmax(0, 1fr))"
-      : "repeat(2, minmax(0, 1fr))",
+      ? "minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, .74fr) minmax(0, 1.08fr)"
+      : "minmax(0, .92fr) minmax(0, 1.08fr)",
     alignItems: "center",
     justifyContent: classic ? "center" : "stretch",
     gap: classic ? "2px" : "4px",
-    padding: classic ? "0 0 0 4px" : "5px 0 0",
+    padding: classic ? "0 0 0 2px" : "5px 0 0",
     boxSizing: "border-box",
-    borderLeft: classic ? "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)" : "none",
+    borderLeft: "none",
     borderTop: classic ? "none" : "1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .24)",
   });
   Object.assign(globalPanelsWrap.style, {
