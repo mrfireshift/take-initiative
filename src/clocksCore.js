@@ -54,3 +54,13 @@ export function moveClock(clocks, id, direction) {
   next.splice(to, 0, clock);
   return next;
 }
+
+// Apply only edited fields to the latest state read by the scene write queue.
+export function applyClockEdit(clocks, original, fields, { reset, shift }, now) {
+  const changes = {};
+  for (const key of ["name", "segments", "visible", "color"]) {
+    if (fields[key] !== original[key]) changes[key] = fields[key];
+  }
+  return moveClock(clocks, original.id, shift).map((clock) => clock.id !== original.id ? clock :
+    normalizeClock({ ...clock, ...changes, value: reset ? 0 : clock.value, updatedAt: now }));
+}

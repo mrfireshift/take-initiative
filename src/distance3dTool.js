@@ -37,12 +37,12 @@ function storedPosition(fallback) {
 }
 
 async function popoverOptions(positionOverride = null) {
-  const width = 420;
+  const width = 320;
   let viewportWidth = 1200;
   let viewportHeight = 800;
   try { viewportWidth = Number(await OBR.viewport.getWidth()) || viewportWidth; } catch {}
   try { viewportHeight = Number(await OBR.viewport.getHeight()) || viewportHeight; } catch {}
-  const height = Math.min(260, Math.max(190, viewportHeight - 96));
+  const height = 100;
   const fallback = {
     left: Math.max(12, viewportWidth - width - 78),
     top: Math.max(12, Math.round((viewportHeight - height) / 2)),
@@ -90,7 +90,7 @@ async function resizePopover(requestedHeight) {
   if (!mounted || !popoverOpen) return;
   let viewportHeight = 800;
   try { viewportHeight = Number(await OBR.viewport.getHeight()) || viewportHeight; } catch {}
-  const height = Math.max(170, Math.min(520, viewportHeight - 96, Math.ceil(Number(requestedHeight) || 0)));
+  const height = Math.max(100, Math.min(520, viewportHeight - 96, Math.ceil(Number(requestedHeight) || 0)));
   await OBR.popover.setHeight(DISTANCE_3D_POPOVER_ID, height).catch(() => {});
 }
 

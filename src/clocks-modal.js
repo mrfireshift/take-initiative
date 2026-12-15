@@ -1,3 +1,4 @@
+import { bindLiveWindowDrag, claimLiveWindowDrag } from "./liveWindowDrag.js";
 import OBR from "@owlbear-rodeo/sdk";
 import {
   CLOCKS_POPOVER_CHANNEL,
@@ -9,6 +10,7 @@ import {
 import {
   CLOCK_COLOR_OPTIONS,
   CLOCK_SEGMENT_OPTIONS,
+  applyClockEdit,
   moveClock,
   normalizeClocksState,
 } from "./clocksCore.js";
@@ -20,6 +22,8 @@ const sceneLifecycle = createSceneLifecycleAdapter({ obr: OBR });
 let state = normalizeClocksState(null);
 let isGM = false;
 let compact = localStorage.getItem(COMPACT_KEY) === "1";
+let editor = null;
+let focusForm = false;
 let renderQueued = false;
 
 function escapeHtml(value) {
@@ -41,116 +45,113 @@ function polar(cx, cy, radius, angle) {
 }
 
 function segmentPath(index, total) {
-  const gap = Math.min(3.2, 13 / total);
+  const gap = Math.min(3.2, 30 / total);
   const start = (index * 360 / total) + gap;
   const end = ((index + 1) * 360 / total) - gap;
   const outerStart = polar(40, 40, 35, start);
   const outerEnd = polar(40, 40, 35, end);
-  const innerEnd = polar(40, 40, 18, end);
-  const innerStart = polar(40, 40, 18, start);
-  return `M ${outerStart.x} ${outerStart.y} A 35 35 0 0 1 ${outerEnd.x} ${outerEnd.y} L ${innerEnd.x} ${innerEnd.y} A 18 18 0 0 0 ${innerStart.x} ${innerStart.y} Z`;
+  const innerEnd = polar(40, 40, 28, end);
+  const innerStart = polar(40, 40, 28, start);
+  return `M ${outerStart.x} ${outerStart.y} A 35 35 0 0 1 ${outerEnd.x} ${outerEnd.y} L ${innerEnd.x} ${innerEnd.y} A 28 28 0 0 0 ${innerStart.x} ${innerStart.y} Z`;
 }
 
 function ringMarkup(clock) {
-  const paths = Array.from({ length: clock.segments }, (_, index) => {
-    const active = index < clock.value;
-    return `<path d="${segmentPath(index, clock.segments)}" fill="${active ? clock.color : "rgba(255,255,255,.10)"}" stroke="${active ? clock.color : "rgba(255,255,255,.18)"}" stroke-width="1"/>`;
-  }).join("");
-  return `<div class="clock-ring-wrap"><svg class="clock-ring" viewBox="0 0 80 80" aria-hidden="true">${paths}<circle cx="40" cy="40" r="14" fill="rgba(4,8,16,.82)" stroke="rgba(255,255,255,.12)"/></svg><span class="clock-ring-value">${clock.value}/${clock.segments}</span></div>`;
+  const paths = Array.from({ length: clock.segments }, (_, index) =>
+    `<path d="${segmentPath(index, clock.segments)}" fill="${index < clock.value ? clock.color : "#ffffff26"}"/>`).join("");
+  return `<div class="clock-ring-wrap"><svg viewBox="0 0 80 80" aria-hidden="true">${paths}</svg><span>${clock.value}/${clock.segments}</span></div>`;
 }
 
-function colorsMarkup(selected, id = "new") {
-  return CLOCK_COLOR_OPTIONS.map((color) => (
-    `<button type="button" class="color-choice" style="--choice-color:${color}" data-action="color" data-id="${escapeHtml(id)}" data-color="${color}" aria-pressed="${color === selected}" aria-label="Colore ${color}"></button>`
+const glyphs = {
+  clock: "M12 2v10h10A10 10 0 1 1 12 2ZM16 2.8V8h5.2A10 10 0 0 0 16 2.8Z",
+  compact: "M4 10h16M4 14h16M9 3l3 3 3-3M9 21l3-3 3 3",
+  expand: "M4 10h16M4 14h16M9 6l3-3 3 3M9 18l3 3 3-3",
+  visible: "M2 12Q12 -4 22 12Q12 28 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  hidden: "M3 3l18 18M6 6Q4 7 2 12Q7 21 15 18M10 5Q17 4 22 12L19 16",
+  edit: "M3 21l5-1L21 7l-4-4L4 16ZM14 6l4 4",
+  delete: "M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3M10 10v7m4-7v7",
+  up: "M12 21V3M5 10l7-7 7 7",
+  down: "M12 3v18M5 14l7 7 7-7",
+};
+
+function icon(key) {
+  return glyphs[key]
+    ? `<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="${glyphs[key]}"/></svg>`
+    : `<span class="ti-icon ti-icon-${key}" aria-hidden="true"></span>`;
+}
+
+function action(key, label, content, disabled = false) {
+  return `<button type="button" data-action="${key}" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" ${disabled ? "disabled" : ""}>${content}</button>`;
+}
+
+function colorsMarkup(selected) {
+  const names = ["Rosso", "Arancione", "Verde", "Azzurro", "Viola", "Rosa"];
+  return CLOCK_COLOR_OPTIONS.map((color, i) => (
+    `<button type="button" class="color-choice" style="--choice-color:${color}" data-color="${color}" aria-pressed="${color === selected}" aria-label="${names[i]}"></button>`
   )).join("");
 }
 
 function createMarkup() {
-  if (!isGM || compact) return "";
-  return `<form class="clock-create" data-create-form>
-    <input class="clock-input" name="name" maxlength="60" placeholder="Nome del clock" aria-label="Nome del clock" required />
-    <select class="clock-select" name="segments" aria-label="Segmenti">${CLOCK_SEGMENT_OPTIONS.map((value) => `<option value="${value}"${value === 6 ? " selected" : ""}>${value}</option>`).join("")}</select>
-    <button class="primary-button" type="submit">Crea</button>
-    <div class="clock-color-row"><span class="field-label">Colore</span>${colorsMarkup(CLOCK_COLOR_OPTIONS[0])}</div>
-    <input type="hidden" name="color" value="${CLOCK_COLOR_OPTIONS[0]}" />
-    <label class="clock-visible-new"><input type="checkbox" name="visible" /> Visibile ai giocatori</label>
-  </form>`;
+  return isGM && editor && !editor.original ? settingsMarkup(null, -1) : "";
 }
 
 function settingsMarkup(clock, index) {
-  if (!isGM || compact) return "";
-  return `<details class="clock-settings">
-    <summary>••• Gestisci</summary>
-    <div class="clock-settings-grid">
-      <input class="clock-input" data-field="name" data-id="${escapeHtml(clock.id)}" maxlength="60" value="${escapeHtml(clock.name)}" aria-label="Nome" />
-      <select class="clock-select" data-field="segments" data-id="${escapeHtml(clock.id)}" aria-label="Segmenti">${CLOCK_SEGMENT_OPTIONS.map((value) => `<option value="${value}"${value === clock.segments ? " selected" : ""}>${value}</option>`).join("")}</select>
-      <div class="clock-card-colors">${colorsMarkup(clock.color, clock.id)}</div>
-      <div class="clock-settings-actions">
-        <button type="button" class="quiet-button" data-action="visibility" data-id="${escapeHtml(clock.id)}">${clock.visible ? "Nascondi ai giocatori" : "Mostra ai giocatori"}</button>
-        <button type="button" class="quiet-button" data-action="reset" data-id="${escapeHtml(clock.id)}">Azzera</button>
-        <button type="button" class="quiet-button" data-action="move-up" data-id="${escapeHtml(clock.id)}" ${index === 0 ? "disabled" : ""}>↑</button>
-        <button type="button" class="quiet-button" data-action="move-down" data-id="${escapeHtml(clock.id)}" ${index === state.clocks.length - 1 ? "disabled" : ""}>↓</button>
-        <button type="button" class="quiet-button danger" data-action="delete" data-id="${escapeHtml(clock.id)}">Elimina</button>
-      </div>
+  const source = editor.original;
+  const color = source?.color ?? CLOCK_COLOR_OPTIONS[0];
+  const order = index + editor.shift;
+  const value = editor.reset ? 0 : clock?.value;
+  return `<form class="clock-create" data-create-form data-id="${escapeHtml(clock?.id)}">
+    <strong>${clock ? `${icon("edit")} Modifica clock <small data-progress>${value}/${clock.segments}</small>` : `${icon("plus")} Nuovo clock`}</strong>
+    <div class="fields">
+      <label>Nome<input name="name" maxlength="60" placeholder="Nome del clock" value="${escapeHtml(source?.name)}" required /></label>
+      <label>Segmenti<select name="segments">${CLOCK_SEGMENT_OPTIONS.map((n) => `<option${n === (source?.segments ?? 6) ? " selected" : ""}>${n}</option>`).join("")}</select></label>
     </div>
-  </details>`;
+    <div class="clock-color-row">${colorsMarkup(color)}
+      <input type="hidden" name="color" value="${color}" />
+      <label class="clock-visible-new"><input type="checkbox" name="visible" aria-label="Visibile ai giocatori" ${clock?.visible ? "checked" : ""} />
+        <span>${icon("hidden")} Solo GM</span><span>${icon("visible")} Giocatori</span>
+      </label>
+    </div>
+    ${clock ? `<div class="clock-settings-actions">
+      ${action("move-up", "Sposta su", icon("up"), order <= 0)}
+      ${action("move-down", "Sposta giù", icon("down"), order >= state.clocks.length - 1)}
+      ${action("reset", editor.reset ? "Annulla azzeramento" : "Azzera", editor.reset ? "Ripristina" : "Azzera", !clock.value)}
+      ${action("delete", "Elimina clock", icon("delete"))}
+    </div>` : ""}
+    <div class="actions">${editor.confirm ? `<strong>Eliminare il clock?</strong>${action("back", "Annulla", "Annulla")}${action("confirm", "Elimina", "Elimina")}` :
+      `${action("cancel", "Annulla", "Annulla")}<button class="primary-button" type="submit">${clock ? "Salva" : "Crea"}</button>`}</div>
+  </form>`;
 }
 
 function cardMarkup(clock, index) {
-  const percent = Math.round(clock.value / clock.segments * 100);
-  return `<article class="clock-card${clock.visible ? "" : " is-hidden"}${clock.value === clock.segments ? " is-complete" : ""}" style="--clock-color:${clock.color};--clock-percent:${percent}%" data-clock-id="${escapeHtml(clock.id)}">
+  if (editor?.original?.id === clock.id) return settingsMarkup(clock, index);
+  const title = escapeHtml(clock.name);
+  const tag = isGM && !editor ? "button" : "span";
+  return `<article class="clock-card" data-clock-id="${escapeHtml(clock.id)}" data-visible="${clock.visible}">
     ${ringMarkup(clock)}
-    <div class="clock-main">
-      <div class="clock-summary">
-        <span class="clock-name" title="${escapeHtml(clock.name)}">${escapeHtml(clock.name)}</span>
-        ${!clock.visible && isGM ? '<span class="visibility-pill">Solo GM</span>' : ""}
-        <span class="clock-progress">${percent}%</span>
-      </div>
-      <div class="clock-controls">
-        ${isGM ? `<button type="button" class="step-button" data-action="decrement" data-id="${escapeHtml(clock.id)}" aria-label="Arretra ${escapeHtml(clock.name)}"><span class="ti-icon ti-icon-minus" aria-hidden="true"></span></button>` : ""}
-        <div class="clock-meter" aria-hidden="true"><span></span></div>
-        ${isGM ? `<button type="button" class="step-button increment" data-action="increment" data-id="${escapeHtml(clock.id)}" aria-label="Avanza ${escapeHtml(clock.name)}"><span class="ti-icon ti-icon-plus" aria-hidden="true"></span></button>` : ""}
-      </div>
-    </div>
-    ${settingsMarkup(clock, index)}
+    <${tag} class="clock-main" title="${title}" ${tag === "button" ? 'type="button" data-action="edit"' : ""}>
+      <strong>${title}</strong>${isGM ? `<small>${clock.visible ? "Giocatori" : "Solo GM"}</small>` : ""}
+    </${tag}>
+    ${isGM ? `${action("visibility", `${clock.visible ? "Nascondi" : "Mostra"} ai giocatori · ${clock.name}`, icon(clock.visible ? "visible" : "hidden"))}
+      ${action("decrement", `Arretra ${clock.name}`, icon("minus"), clock.value === 0)}
+      ${action("increment", `Avanza ${clock.name}`, icon("plus"), clock.value === clock.segments)}
+      ${action("edit", `Modifica ${clock.name}`, icon("more"), !!editor)}` : ""}
   </article>`;
 }
 
 async function resizePopover() {
-  let viewportHeight = 800;
-  try { viewportHeight = Number(await OBR.viewport.getHeight()) || viewportHeight; } catch {}
-  const shellStyle = getComputedStyle(app);
-  const header = app.querySelector(".clock-header");
-  const list = app.querySelector(".clock-list");
-  const measuredCompactHeight = Math.ceil(
-    (parseFloat(shellStyle.paddingTop) || 0) +
-    (parseFloat(shellStyle.paddingBottom) || 0) +
-    (parseFloat(shellStyle.borderTopWidth) || 0) +
-    (parseFloat(shellStyle.borderBottomWidth) || 0) +
-    (parseFloat(shellStyle.rowGap) || 0) +
-    (header?.offsetHeight || 0) +
-    (list?.scrollHeight || 0)
-  );
-  const height = compact
-    ? Math.min(Math.max(54, measuredCompactHeight), Math.max(120, viewportHeight - 24))
-    : Math.min(620, Math.max(320, viewportHeight - 96));
+  const height = Math.max(100, app.querySelector(".clock-header").offsetHeight + app.querySelector(".clock-list").scrollHeight + 2);
   await OBR.broadcast.sendMessage(CLOCKS_POPOVER_CHANNEL, {
-    type: "resize",
-    width: compact ? 310 : 390,
-    height,
+    type: "resize", width: 320, height,
   }, { destination: "LOCAL" }).catch(() => {});
 }
 
-// What a render must not take away from the GM (lot L20): the "Gestisci" menus open, the create form being filled in
-// (name, segments, colour, visibility) and the caret in its name.
+// Keep the draft and caret only while editing the same clock.
 function captureClocksPanelDraft(root) {
   const form = root.querySelector?.("[data-create-form]");
   const name = form?.querySelector?.("[name=name]");
   return {
-    openSettingsIds: [...(root.querySelectorAll?.("details.clock-settings[open]") || [])]
-      .map((details) => details.closest?.("[data-clock-id]")?.dataset?.clockId)
-      .filter(Boolean),
     form: form ? {
+      id: form.dataset.id,
       name: name?.value || "",
       segments: form.querySelector?.("[name=segments]")?.value || "",
       color: form.querySelector?.("[name=color]")?.value || "",
@@ -162,14 +163,9 @@ function captureClocksPanelDraft(root) {
 }
 
 function restoreClocksPanelDraft(root, draft) {
-  for (const id of draft?.openSettingsIds || []) {
-    const card = [...(root.querySelectorAll?.("[data-clock-id]") || [])].find((node) => node.dataset?.clockId === id);
-    const details = card?.querySelector?.("details.clock-settings");
-    if (details) details.open = true;
-  }
   const saved = draft?.form;
   const form = root.querySelector?.("[data-create-form]");
-  if (!saved || !form) return;
+  if (!saved || !form || saved.id !== form.dataset.id) return;
   const name = form.querySelector?.("[name=name]");
   if (name) name.value = saved.name;
   const segments = form.querySelector?.("[name=segments]");
@@ -195,20 +191,45 @@ function render() {
   renderQueued = true;
   requestAnimationFrame(() => {
     renderQueued = false;
+    if (!sceneLifecycle.isReady()) return;
     document.body.dataset.compact = String(compact);
-    document.body.dataset.player = String(!isGM);
     const visibleClocks = isGM ? state.clocks : state.clocks.filter((clock) => clock.visible);
+    if (editor?.original && !visibleClocks.some((clock) => clock.id === editor.original.id)) editor = null;
+    const displayed = editor?.original ? moveClock(visibleClocks, editor.original.id, editor.shift) : visibleClocks;
+    const scrollTop = app.querySelector(".clock-list")?.scrollTop ?? 0;
+    const active = document.activeElement;
     const draft = captureClocksPanelDraft(app);
     app.innerHTML = `<header class="clock-header" data-drag-handle draggable="true" title="Trascina per spostare">
-      <h1 class="clock-title">Clock</h1>
-      <button type="button" class="icon-button" data-action="toggle-compact" aria-label="${compact ? "Espandi" : "Compatta"}" title="${compact ? "Espandi" : "Compatta"}"><span class="ti-icon ti-icon-${compact ? "plus" : "minus"}" aria-hidden="true"></span></button>
+      <h1 class="clock-title">${icon("clock")} Clock</h1>
+      ${isGM ? action("create", "Nuovo clock", icon("plus"), !!editor) : ""}
+      ${action("toggle-compact", compact ? "Espandi" : "Compatta", icon(compact ? "expand" : "compact"))}
       <button type="button" class="icon-button clock-close" data-action="close" aria-label="Chiudi" title="Chiudi"><span class="ti-icon ti-icon-close" aria-hidden="true"></span></button>
     </header>
-    ${createMarkup()}
     <section class="clock-list">
-      ${visibleClocks.length ? visibleClocks.map((clock) => cardMarkup(clock, state.clocks.findIndex((entry) => entry.id === clock.id))).join("") : `<div class="clock-empty">${isGM ? "Crea il primo clock di questa scena." : "Nessun clock visibile in questa scena."}</div>`}
+      ${createMarkup()}
+      ${displayed.map((clock) => cardMarkup(clock, state.clocks.indexOf(clock))).join("")}
+      ${!displayed.length && !editor ? `<div class="clock-empty">${isGM ? action("create", "Nuovo clock", "Nuovo clock") : "Nessun clock visibile"}</div>` : ""}
     </section>`;
     restoreClocksPanelDraft(app, draft);
+    app.querySelector(".clock-list").scrollTop = scrollTop;
+    if (focusForm) {
+      app.querySelector("[name=name]")?.focus();
+      focusForm = false;
+    } else if (active?.dataset?.action) {
+      const rowId = active.closest("[data-clock-id]")?.dataset.clockId;
+      const row = rowId ? app.querySelector(`[data-clock-id="${CSS.escape(rowId)}"]`) : app;
+      row?.querySelector(`[data-action="${active.dataset.action}"]`)?.focus({ preventScroll: true });
+    }
+    const form = app.querySelector("form");
+    if (form && editor?.original) {
+      const update = () => {
+        const segments = Number(form.elements.segments.value);
+        const value = state.clocks.find((clock) => clock.id === editor.original.id)?.value ?? 0;
+        form.querySelector("[data-progress]").textContent = `${editor.reset ? 0 : Math.min(value, segments)}/${segments}`;
+      };
+      form.elements.segments.onchange = update;
+      update();
+    }
     void resizePopover();
   });
 }
@@ -232,7 +253,7 @@ async function handleAction(button) {
   if (button.dataset.action === "close") { await OBR.popover.close(CLOCKS_POPOVER_ID).catch(() => {}); return; }
   if (!sceneLifecycle.isReady()) return;
   const action = button.dataset.action;
-  const id = button.dataset.id;
+  const id = button.closest('[data-clock-id]')?.dataset.clockId;
   if (action === "toggle-compact") {
     compact = !compact;
     localStorage.setItem(COMPACT_KEY, compact ? "1" : "0");
@@ -240,99 +261,74 @@ async function handleAction(button) {
     render();
     return;
   }
-  if (action === "color" && id === "new") return;
-  if (!isGM || !id) return;
-  if (action === "increment") await mutateClock(id, (clock) => ({ value: Math.min(clock.segments, clock.value + 1) }));
-  if (action === "decrement") await mutateClock(id, (clock) => ({ value: Math.max(0, clock.value - 1) }));
-  if (action === "reset") await mutateClock(id, () => ({ value: 0 }));
-  if (action === "visibility") await mutateClock(id, (clock) => ({ visible: !clock.visible }));
-  if (action === "color") await mutateClock(id, () => ({ color: button.dataset.color }));
-  if (action === "move-up" || action === "move-down") {
-    const operation = sceneLifecycle.capture({ operationId: `clock-reorder:${id}:${Date.now().toString(36)}` });
-    if (!sceneLifecycle.isCurrent(operation)) return;
-    const next = await updateClocksState(
-      (current) => ({ ...current, clocks: moveClock(current.clocks, id, action === "move-up" ? -1 : 1) }),
-      { isCurrent: () => sceneLifecycle.isCurrent(operation) },
-    );
-    if (!next || !sceneLifecycle.isCurrent(operation)) return;
-    state = next;
+  if (!isGM || editor?.busy) return;
+  if (action === "edit" || action === "create") {
+    if (editor) return;
+    const original = action === "edit" ? state.clocks.find((clock) => clock.id === id) : null;
+    if (original === undefined) return;
+    editor = { original, shift: 0, reset: false, confirm: false };
+    focusForm = true;
     render();
+    return;
   }
-  if (action === "delete") {
-    if (button.dataset.confirm !== "1") {
-      button.dataset.confirm = "1";
-      button.textContent = "Conferma";
-      window.setTimeout(() => {
-        if (button.isConnected) {
-          button.dataset.confirm = "0";
-          button.textContent = "Elimina";
-        }
-      }, 2500);
-      return;
-    }
-    const operation = sceneLifecycle.capture({ operationId: `clock-delete:${id}:${Date.now().toString(36)}` });
-    if (!sceneLifecycle.isCurrent(operation)) return;
-    const next = await updateClocksState(
-      (current) => ({ ...current, clocks: current.clocks.filter((clock) => clock.id !== id) }),
-      { isCurrent: () => sceneLifecycle.isCurrent(operation) },
-    );
+  if (action === "increment") return mutateClock(id, (clock) => ({ value: Math.min(clock.segments, clock.value + 1) }));
+  if (action === "decrement") return mutateClock(id, (clock) => ({ value: Math.max(0, clock.value - 1) }));
+  if (action === "visibility") return mutateClock(id, (clock) => ({ visible: !clock.visible }));
+  if (!editor) return;
+  if (action === "confirm" && editor.confirm) return saveClock(null);
+  if (action === "cancel") editor = null;
+  if (action === "reset") editor.reset = !editor.reset;
+  if (action === "move-up") editor.shift--;
+  if (action === "move-down") editor.shift++;
+  if (action === "delete" || action === "back") editor.confirm = action === "delete";
+  render();
+}
+
+async function saveClock(data) {
+  const draft = editor;
+  if (!draft || draft.busy || !isGM || !sceneLifecycle.isReady()) return;
+  const operation = sceneLifecycle.capture({ operationId: `clock-save:${Date.now().toString(36)}` });
+  const now = Date.now();
+  const fields = data && {
+    name: String(data.get("name") || "Nuovo clock"),
+    segments: Number(data.get("segments")) || 6,
+    color: String(data.get("color") || CLOCK_COLOR_OPTIONS[0]),
+    visible: data.get("visible") === "on",
+  };
+  draft.busy = true;
+  try {
+    const next = await updateClocksState((current) => {
+      if (!draft.original) {
+        const created = { ...fields, id: clockId(), value: 0, createdAt: now, updatedAt: now };
+        return { ...current, clocks: [...current.clocks, created] };
+      }
+      const clocks = draft.confirm
+        ? current.clocks.filter((clock) => clock.id !== draft.original.id)
+        : applyClockEdit(current.clocks, draft.original, fields, draft, now);
+      return { ...current, clocks };
+    }, { isCurrent: () => sceneLifecycle.isCurrent(operation) });
     if (!next || !sceneLifecycle.isCurrent(operation)) return;
+    if (editor === draft) editor = null;
     state = next;
     render();
+  } finally {
+    draft.busy = false;
   }
 }
+
+app.addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!editor?.confirm) void saveClock(new FormData(event.target));
+});
 
 app.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-action]");
   if (button) void handleAction(button);
-});
-
-app.addEventListener("submit", async (event) => {
-  const form = event.target.closest("[data-create-form]");
-  if (!form || !isGM || !sceneLifecycle.isReady()) return;
-  event.preventDefault();
-  const operation = sceneLifecycle.capture({ operationId: `clock-create:${Date.now().toString(36)}` });
-  const data = new FormData(form);
-  const now = Date.now();
-  const newClock = {
-    id: clockId(),
-    name: String(data.get("name") || "Nuovo clock"),
-    segments: Number(data.get("segments")) || 6,
-    value: 0,
-    color: String(data.get("color") || CLOCK_COLOR_OPTIONS[0]),
-    // Hidden from the players unless the GM ticks the box (lot L20): it reached the table screen at once, with its
-    // working name too.
-    visible: data.get("visible") === "on",
-    createdAt: now,
-    updatedAt: now,
-  };
-  const next = await updateClocksState((current) => ({ ...current, clocks: [...current.clocks, newClock] }), {
-    isCurrent: () => sceneLifecycle.isCurrent(operation),
-  });
-  if (!next || !sceneLifecycle.isCurrent(operation)) return;
-  state = next;
-  render();
-});
-
-app.addEventListener("click", (event) => {
   const color = event.target.closest(".clock-create .color-choice");
   if (!color) return;
   const form = color.closest("form");
   form.elements.color.value = color.dataset.color;
   form.querySelectorAll(".color-choice").forEach((choice) => choice.setAttribute("aria-pressed", String(choice === color)));
-});
-
-app.addEventListener("change", async (event) => {
-  const control = event.target.closest("[data-field][data-id]");
-  if (!control || !isGM) return;
-  const id = control.dataset.id;
-  if (control.dataset.field === "name") {
-    await mutateClock(id, () => ({ name: control.value }));
-  }
-  if (control.dataset.field === "segments") {
-    const segments = Number(control.value);
-    await mutateClock(id, (clock) => ({ segments, value: Math.min(segments, clock.value) }));
-  }
 });
 
 let dragState = null;
@@ -345,7 +341,14 @@ function dragDelta(event) {
   };
 }
 
+const liveDrag = bindLiveWindowDrag(app, {
+  id: CLOCKS_POPOVER_ID,
+  handleFor: (target) => target.closest?.("[data-drag-handle]"),
+});
+if (liveDrag) claimLiveWindowDrag();
+
 app.addEventListener("dragstart", (event) => {
+  if (liveDrag) { event.preventDefault(); return; }
   const handle = event.target.closest("[data-drag-handle]");
   if (!handle || event.target.closest("button, input, select, details")) {
     event.preventDefault();
@@ -376,6 +379,7 @@ app.addEventListener("dragend", (event) => {
 OBR.onReady(async () => {
   sceneLifecycle.subscribe((event) => {
     if (event.phase === "unavailable") {
+      editor = null;
       state = normalizeClocksState(null);
       renderQueued = false;
       app.replaceChildren();
@@ -395,6 +399,7 @@ OBR.onReady(async () => {
   }
   isGM = await OBR.player.getRole().then((role) => role === "GM").catch(() => false);
   state = await loadClocksState();
+  if (isGM && !state.clocks.length) editor = { original: null, shift: 0 };
   if (!sceneLifecycle.isReady()) return;
   render();
   await OBR.broadcast.sendMessage(CLOCKS_POPOVER_CHANNEL, { type: "opened" }, { destination: "LOCAL" }).catch(() => {});

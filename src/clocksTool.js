@@ -13,7 +13,7 @@ const CLOCKS_POSITION_KEY = `${ID}/clocks-position`;
 const LEGACY_CLOCKS_DRAG_PREVIEW_ID = `${ID}/clocks-drag-preview`;
 let popoverOpen = false;
 let toggling = false;
-let resizing = false;
+let resizeQueue = Promise.resolve();
 let mounted = false;
 let unsubscribeBroadcast = null;
 const runtimeOperations = new Set();
@@ -49,9 +49,9 @@ async function popoverOptions(positionOverride = null) {
   let viewportHeight = 800;
   try { viewportWidth = Number(await OBR.viewport.getWidth()) || viewportWidth; } catch {}
   try { viewportHeight = Number(await OBR.viewport.getHeight()) || viewportHeight; } catch {}
-  const width = compact ? 310 : 390;
-  const height = Math.min(compact ? 430 : 620, Math.max(260, viewportHeight - 96));
-  const fallback = { left: viewportWidth - width - 78, top: 72 };
+  const width = 320;
+  const height = compact ? 130 : 160;
+  const fallback = { left: viewportWidth - width - 78, top: 60 };
   const requested = positionOverride || storedPosition(fallback);
   const anchorPosition = {
     left: clamp(Math.round(Number(requested.left) || fallback.left), 12, Math.max(12, viewportWidth - width - 12)),
@@ -99,28 +99,16 @@ async function moveClocksPopover(deltaX, deltaY) {
   await OBR.popover.open(nextOptions);
 }
 
-async function resizeClocksPopover(width, height) {
-  if (!mounted || !popoverOpen || resizing) return;
-  resizing = true;
-  try {
-    const options = await popoverOptions();
-    const [currentWidth, currentHeight] = await Promise.all([
-      OBR.popover.getWidth(CLOCKS_POPOVER_ID).catch(() => options.width),
-      OBR.popover.getHeight(CLOCKS_POPOVER_ID).catch(() => options.height),
-    ]);
-    const nextWidth = Math.max(1, Math.round(Number(width) || options.width));
-    const nextHeight = Math.max(1, Math.round(Number(height) || options.height));
-    if (Math.abs(currentWidth - nextWidth) < 1 && Math.abs(currentHeight - nextHeight) < 1) return;
-    if (!mounted) return;
-    await OBR.popover.open({
-      ...options,
-      width: nextWidth,
-      height: nextHeight,
-      hidePaper: true,
-    });
-  } finally {
-    resizing = false;
-  }
+function resizeClocksPopover(width, height) {
+  // Resize the existing frame so the editor, keyboard focus and the saved position survive.
+  resizeQueue = resizeQueue.catch(() => {}).then(async () => {
+    if (!mounted || !popoverOpen) return;
+    const viewport = await OBR.viewport.getHeight().catch(() => 800);
+    const next = Math.max(100, Math.min(Number(height) || 160, viewport - 96));
+    if (await OBR.popover.getHeight(CLOCKS_POPOVER_ID).catch(() => 0) === next) return;
+    if (mounted && popoverOpen) await OBR.popover.setHeight(CLOCKS_POPOVER_ID, next);
+  });
+  return resizeQueue;
 }
 
 async function closeClocksPopover() {
@@ -187,6 +175,5 @@ export async function unmountClocksTool() {
   unsubscribeBroadcast = null;
   mounted = false;
   toggling = false;
-  resizing = false;
   if (runtimeOperations.size) await Promise.allSettled([...runtimeOperations]);
 }

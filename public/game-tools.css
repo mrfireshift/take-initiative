@@ -1,0 +1,56 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+#app {
+  color-scheme: dark;
+  --obrt-popover-glass: rgba(var(--obrt-surface-rgb, 24, 27, 41), .96);
+  --line: rgba(235, 236, 255, .15);
+  --muted: #b4bbd1;
+  --accent: #c6b5ff;
+  --pad: 12px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 13px;
+  border-color: rgba(193, 196, 224, .32);
+  color: #f2f2fc;
+  font: 600 var(--obrt-type-body, 12px)/1.25 var(--obrt-font-ui);
+  font-variant-numeric: tabular-nums;
+}
+button, input, select {
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  border: 0;
+  background: none;
+  border-radius: 7px;
+  padding: 0;
+}
+button, select { cursor: pointer; }
+button, header, header > :first-child { display: flex; align-items: center; }
+button { justify-content: center; }
+button:hover:not(:disabled) { background-color: #ffffff19; }
+button:disabled { opacity: .35; cursor: default; }
+:focus-visible, :is(.clock-visible-new, .origin-select-label):has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+header {
+  flex: none;
+  cursor: grab;
+  user-select: none;
+  padding: 0 7px 0 var(--pad);
+  gap: 3px;
+  height: 40px;
+  border-bottom: 1px solid var(--line);
+  background: #ffffff06;
+}
+header:active { cursor: grabbing; }
+header > :first-child { margin: 0 auto 0 0; gap: 8px; }
+strong { font-size: var(--obrt-type-card-title, 14px); font-weight: 750; }
+header > :first-child { font-size: var(--obrt-type-panel-title, 16px); font-weight: 700; }
+header button { width: 28px; height: 28px; color: var(--muted); }
+.glyph { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linejoin: round; stroke-linecap: round; }
+header > :first-child .glyph { color: var(--accent); }
+#app .ti-icon { width: 14px; height: 14px; }
+small { color: var(--muted); font-size: var(--obrt-type-body, 12px); }
+section { overflow-y: auto; overflow-x: hidden; }
+section > * + * { border-top: 1px solid var(--line); }
+.clock-empty, .distance-empty { display: grid; place-items: center; min-height: 58px; color: var(--muted); }
+@media (max-width: 300px) { #app { --pad: 6px; } }

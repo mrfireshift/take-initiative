@@ -1,3 +1,5 @@
+import { tokenPortraitUrl } from "./tokenPortraitCore.js";
+import { bindLiveWindowDrag, claimLiveWindowDrag } from "./liveWindowDrag.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { onFloorsChange } from "#platform";
 import {
@@ -13,6 +15,8 @@ import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 const app = document.querySelector("#app");
 const sceneLifecycle = createSceneLifecycleAdapter({ obr: OBR });
 let context = { items: [], dpi: 1, multiplier: 1, unit: "", digits: 0 };
+const expanded = new Set();
+let lastMarkup = null;
 let originId = null;
 let renderRevision = 0;
 let resizeFrame = 0;
@@ -48,25 +52,39 @@ function originMarkup(origin) {
   const options = context.items.map((item) => (
     `<option value="${escapeHtml(item.id)}"${item.id === origin.id ? " selected" : ""}>${escapeHtml(itemLabel(item))}</option>`
   )).join("");
-  return `<section class="origin-panel">
-    <label class="origin-select-label"><span>Origine</span><select data-action="origin">${options}</select></label>
-    <div class="origin-elevation">Quota <b>${elevationText(origin)}</b></div>
-  </section>`;
+  const name = escapeHtml(itemLabel(origin));
+  return `<label class="origin-select-label" title="Origine · ${name}"><strong>${name}</strong>
+    <span class="ti-icon ti-icon-chevron-down" aria-hidden="true"></span>
+    <select aria-label="Origine" data-action="origin">${options}</select></label>`;
+}
+
+function portrait(item) {
+  const url = tokenPortraitUrl(item);
+  return `<span class="portrait" aria-hidden="true">${escapeHtml(itemLabel(item).slice(0, 1))}${url ? `<img src="${escapeHtml(url)}" alt="" />` : ""}</span>`;
 }
 
 function targetMarkup(origin, target) {
   const result = measureItems(origin, target, context);
-  const digits = precision();
+  const length = (value) => `${formatDistance(value, precision())}${unitSuffix()}`;
+  const pair = context.items.length === 2;
+  const name = escapeHtml(itemLabel(target));
+  const open = expanded.has(target.id);
   return `<article class="distance-card">
     <div class="distance-card-header">
-      <strong>${escapeHtml(itemLabel(target))}</strong>
-      <span class="distance-result">${formatDistance(result.spatial, digits)}${unitSuffix()}</span>
+      <div class="portraits">${pair ? portrait(origin) : ""}${portrait(target)}</div>
+      <div class="route">
+        <div>${pair ? `${originMarkup(origin)}<span aria-hidden="true">→</span>` : ""}<strong title="${name}">${name}</strong></div>
+        <small>Dislivello ${length(result.vertical)}</small>
+      </div>
+      <button type="button" class="distance-result" data-action="details" data-id="${escapeHtml(target.id)}" aria-expanded="${open}" aria-label="Dettagli ${name} · ${length(result.spatial)}">
+        ${length(result.spatial)}<span class="ti-icon ti-icon-chevron-down" aria-hidden="true"></span>
+      </button>
     </div>
-    <div class="distance-breakdown">
-      <span>Piano <b>${formatDistance(result.squares, 1)} caselle · ${formatDistance(result.horizontal, digits)}${unitSuffix()}</b></span>
-      <span>Dislivello <b>${formatDistance(result.vertical, digits)}${unitSuffix()}</b></span>
-      <span>Quota <b>${elevationText(target)}</b></span>
-    </div>
+    ${open ? `<div class="distance-breakdown">
+      <span>Piano <b>${length(result.horizontal)}</b>${formatDistance(result.squares, 1)} caselle</span>
+      <span>Quota origine <b>${elevationText(origin)}</b></span>
+      <span>Quota arrivo <b>${elevationText(target)}</b></span>
+    </div>` : ""}
   </article>`;
 }
 
@@ -96,23 +114,26 @@ function render() {
   const ids = new Set(context.items.map((item) => item.id));
   if (!originId || !ids.has(originId)) originId = context.items[0]?.id || null;
 
-  if (context.items.length < 2) {
-    app.innerHTML = `<header class="distance-header" data-drag-handle draggable="true" title="Trascina per spostare"><strong>Distanza 3D</strong><button type="button" class="distance-close" data-action="close" aria-label="Chiudi" title="Chiudi"><span class="ti-icon ti-icon-close" aria-hidden="true"></span></button></header>
-      <div class="distance-empty">
-        <b title="La quota si imposta dal menu del token.">Seleziona almeno due token</b>
-      </div>`;
-    requestPopoverResize();
-    return;
-  }
-
-  const origin = context.items.find((item) => item.id === originId) || context.items[0];
-  const targets = context.items.filter((item) => item.id !== origin.id);
-  app.innerHTML = `<header class="distance-header" data-drag-handle draggable="true" title="Trascina per spostare">
-      <strong>Distanza 3D</strong>
+  for (const id of expanded) if (!ids.has(id) || id === originId) expanded.delete(id);
+  const origin = context.items.find((item) => item.id === originId);
+  const targets = context.items.filter((item) => item !== origin);
+  const scrollTop = app.querySelector(".distance-list")?.scrollTop ?? 0;
+  const active = document.activeElement?.dataset;
+  const markup = `<header class="distance-header" data-drag-handle draggable="true" title="Trascina per spostare">
+      <h1 class="distance-title"><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2 20h20ZM12 2v13L2 20m10-5 10 5"/></svg>Distanza 3D</h1>
       <button type="button" class="distance-close" data-action="close" aria-label="Chiudi" title="Chiudi"><span class="ti-icon ti-icon-close" aria-hidden="true"></span></button>
     </header>
-    ${originMarkup(origin)}
-    <section class="distance-list">${targets.map((target) => targetMarkup(origin, target)).join("")}</section>`;
+    <section class="distance-list">
+      ${targets.length > 1 ? `<div class="origin-panel">${portrait(origin)} Origine ${originMarkup(origin)}<span>Quota ${elevationText(origin)}</span></div>` : ""}
+      ${targets.length ? targets.map((target) => targetMarkup(origin, target)).join("") :
+        `<div class="distance-empty" title="La quota si imposta dal menu del token.">Seleziona almeno due token</div>`}
+    </section>`;
+  if (markup === lastMarkup) return;
+  lastMarkup = markup;
+  app.innerHTML = markup;
+  app.querySelector(".distance-list").scrollTop = scrollTop;
+  if (active?.action === "origin") app.querySelector("select")?.focus({ preventScroll: true });
+  if (active?.id) app.querySelector(`[data-id="${CSS.escape(active.id)}"]`)?.focus({ preventScroll: true });
   requestPopoverResize();
 }
 
@@ -128,6 +149,13 @@ async function refresh() {
 
 // UR-4 of the VTT: the × of the common head.
 app.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-action=details]");
+  if (button) {
+    const id = button.dataset.id;
+    if (expanded.has(id)) expanded.delete(id);
+    else expanded.add(id);
+    render();
+  }
   if (event.target.closest?.("[data-action='close']")) void OBR.popover.close(DISTANCE_3D_POPOVER_ID).catch(() => {});
 });
 
@@ -139,7 +167,14 @@ app.addEventListener("change", (event) => {
   }
 });
 
+const liveDrag = bindLiveWindowDrag(app, {
+  id: DISTANCE_3D_POPOVER_ID,
+  handleFor: (target) => target.closest?.("[data-drag-handle]"),
+});
+if (liveDrag) claimLiveWindowDrag();
+
 app.addEventListener("dragstart", (event) => {
+  if (liveDrag) { event.preventDefault(); return; }
   const handle = event.target.closest("[data-drag-handle]");
   if (!handle || event.target.closest("button, input, select, details")) {
     event.preventDefault();
@@ -176,6 +211,8 @@ OBR.onReady(async () => {
   sceneLifecycle.subscribe((event) => {
     if (event.phase === "unavailable") {
       context = { items: [], dpi: 1, multiplier: 1, unit: "", digits: 0 };
+      expanded.clear();
+      originId = lastMarkup = null;
       app.replaceChildren();
       app.textContent = "Scena non disponibile: riapri Distanza 3D.";
     }
