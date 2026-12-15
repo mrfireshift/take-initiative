@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { askGame } from "./gameQuestion.js";
 import { ID } from "./constants.js";
 import {
   buildSpellUnifiedPanelContract,
@@ -488,6 +489,18 @@ export function bootSpellUnifiedPanel(
   // The release of a readied spell (lot T6c, decisions P6, P8): the hold still on its caster, read again now; the
   // reaction spent (the GM confirms when it is used already); the hold ended in the cast's own command, its concentration
   // broken by its instance, so one Undo gives back the hold, its pill and the reaction. null: the release does not go.
+  const askCast = (operation, question) => {
+    const intent = () => JSON.stringify([state.session.casterId, state.contract?.spell?.id,
+      state.session.targetIds, state.session.slotLevel, state.slotSource, state.session.phase,
+      state.session.readiedRelease?.instanceId]);
+    const initial = intent();
+    if (runtimeOverrides.askCast) return runtimeOverrides.askCast(question);
+    return askGame(runtimeOverrides.obr || OBR, {
+      actorId: state.session.casterId, targetIds: state.session.targetIds,
+      subject: castSpellName(), ...question,
+      current: () => !destroyed && sceneLifecycle.isCurrent(operation) && intent() === initial,
+    });
+  };
   const prepareReadiedRelease = async (operation) => {
     const holdId = String(state.session?.readiedRelease?.instanceId || "").trim();
     const spell = getSpellDefinition(state.contract?.spell?.id);
@@ -505,7 +518,9 @@ export function bootSpellUnifiedPanel(
     const sceneMetadata = await Promise.resolve().then(() => OBR.scene.getMetadata()).catch(() => ({}));
     if (!sceneLifecycle.isCurrent(operation)) return null;
     const reaction = planSpellReactionSpend({ spellId: spell?.id, caster, initiativeState: sceneMetadata?.[`${ID}/state`], readiedRelease: true });
-    if (reaction.alreadyUsed && !window.confirm(`${reaction.message}\n\nRilasciare comunque ${spell?.displayName || spell?.name || "l'incantesimo"}?`)) {
+    if (reaction.alreadyUsed && !await askCast(operation, {
+      title: "Reazione già usata", action: "Rilascia comunque",
+    })) {
       patchSession({ feedback: { state: "info", message: "Rilascio annullato: reazione già usata." } }, { clearFeedback: false });
       return null;
     }
@@ -619,7 +634,9 @@ export function bootSpellUnifiedPanel(
         source: state.slotSource,
         phase: state.session.phase,
       });
-    if (cost.exhausted && !window.confirm(`${cost.message}\n\nLanciare comunque senza spenderlo?`)) {
+    if (cost.exhausted && !await askCast(operation, {
+      title: cost.message, action: /slot/i.test(cost.message) ? "Lancia senza slot" : "Lancia comunque",
+    })) {
       patchSession({ feedback: { state: "info", message: "Lancio annullato: niente da spendere." } }, { clearFeedback: false });
       return null;
     }
@@ -629,7 +646,9 @@ export function bootSpellUnifiedPanel(
     if (!sceneLifecycle.isCurrent(operation)) return null;
     const reaction = planSpellReactionSpend({ spellId: spell?.id, caster, initiativeState: sceneMetadata?.[`${ID}/state`],
       readiedRelease: String(route?.origin || "") === "monster-reaction" });
-    if (reaction.alreadyUsed && !window.confirm(`${reaction.message}\n\nLanciare comunque ${spell?.displayName || spell?.name || "l'incantesimo"}?`)) {
+    if (reaction.alreadyUsed && !await askCast(operation, {
+      title: "Reazione già usata", action: "Lancia comunque",
+    })) {
       patchSession({ feedback: { state: "info", message: "Lancio annullato: reazione già usata." } }, { clearFeedback: false });
       return null;
     }
@@ -657,15 +676,10 @@ export function bootSpellUnifiedPanel(
       : kept;
     const names = Array.from(new Set(concentrationSummary(concentrations).map((entry) => entry.name)));
     if (!names.length) return true;
-    const caster = state.casters.find((item) => item.id === state.session.casterId);
-    const spell = state.contract.spell.label || state.contract.spell.id;
-    const message = [
-      `${caster?.name || "Il personaggio"} sta già mantenendo la concentrazione su`,
-      names.join(", "),
-      `Lanciare ${spell} la sostituirà. Continuare?`,
-    ].join("\n\n");
-    const windowRef = runtimeOverrides.windowRef || globalThis.window;
-    if (typeof windowRef?.confirm === "function" && windowRef.confirm(message)) return true;
+    if (await askCast(operation, {
+      title: "Sostituire la concentrazione?", action: "Sostituisci",
+      subject: names.join(", ") + " → " + castSpellName(),
+    })) return true;
     patchSession({
       feedback: { state: "info", message: `Lancio annullato: la concentrazione resta su ${names.join(", ")}.` },
     }, { clearFeedback: false });
@@ -3172,7 +3186,8 @@ export function bootSpellUnifiedPanel(
     const operation = captureSceneOperation("spell-panel-failed-cast");
     const spend = await prepareSpellSlotSpend(operation);
     if (!sceneLifecycle.isCurrent(operation)) return { ok: false, message: "Scena cambiata: riprova." };
-    if (!spend?.extraOperations?.length) return { ok: true, message: "niente da spendere" };
+    if (!spend) return { ok: false, message: "Lancio annullato." };
+    if (!spend.extraOperations?.length) return { ok: true, message: "niente da spendere" };
     const label = `${castSpellName() || "Incantesimo"}: fallisce (${reactor.label})`;
     const result = await runEffectsMutation(spend.extraOperations, {
       kind: "spell-failed", label, targetIds: [state.session?.casterId || ""],

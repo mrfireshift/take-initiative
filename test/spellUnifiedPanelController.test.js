@@ -1488,14 +1488,14 @@ test("un incantesimo a concentrazione chiede conferma se il caster ne mantiene g
   const answers = [false, true];
   const messages = [];
   const windowRef = new FakeWindow();
-  windowRef.confirm = (message) => {
+  const askCast = (message) => {
     messages.push(message);
     return answers.shift();
   };
   const { root, panel } = boot({
     provider,
     broadcast: new FakeBroadcast(),
-    windowRef,
+    windowRef, askCast,
     route: { status: "ready", spellId: "bless", session: { casterId: "caster-a" } },
     lifecycleExecutor: async (request) => {
       requests.push(request);
@@ -1509,8 +1509,8 @@ test("un incantesimo a concentrazione chiede conferma se il caster ne mantiene g
   await requiredNode(root, '[data-primary-action="apply"]').click();
   await settle(10);
   assert.equal(requests.length, 0, "kept the old concentration: nothing cast");
-  assert.match(messages[0], /Caster A sta già mantenendo la concentrazione/u);
-  assert.match(messages[0], /Scudo della fede/u);
+  assert.equal(messages[0].action, "Sostituisci");
+  assert.match(messages[0].subject, /Scudo della fede → Benedizione/u);
   assert.match(panel.state.session.feedback.message, /^Lancio annullato/u);
   await requiredNode(root, '[data-primary-action="apply"]').click();
   await settle(10);
