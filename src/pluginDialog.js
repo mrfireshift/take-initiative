@@ -13,7 +13,7 @@ export function dismissQuestion() {
   pending?.(null);
 }
 
-export function askValue({ title, subject = "", action, danger = false, field = null, returnTo = null }) {
+export function askValue({ title, subject = "", action, danger = false, field = null, alternate = null, notice = false, returnTo = null }) {
   if (pending) return Promise.resolve(null);
   const opener = document.activeElement;
   const dialog = document.createElement("dialog");
@@ -43,13 +43,18 @@ export function askValue({ title, subject = "", action, danger = false, field = 
     input.required = !field.optional;
   }
   const actions = add(dialog, "div");
-  const cancel = add(actions, "button", "Annulla");
+  const cancel = notice ? null : add(actions, "button", "Annulla");
+  const other = alternate && add(actions, "button", alternate);
   const accept = add(actions, "button", action);
-  cancel.type = accept.type = "button";
+  if (cancel) cancel.type = "button";
+  if (other) other.type = "button";
+  accept.type = "button";
   accept.className = danger ? "danger" : "primary";
   const validate = () => {
     accept.disabled = !!input && ((!field.optional && !input.value.trim()) ||
-      !input.validity.valid || (field.integer && !Number.isSafeInteger(Number(input.value))));
+      !input.validity.valid || (field.integer && input.value.trim() && (
+        !/^[0-9]+$/.test(input.value) || !Number.isSafeInteger(Number(input.value)) ||
+        Number(input.value) < field.min || Number(input.value) > field.max)));
   };
   input?.addEventListener("input", validate);
   validate();
@@ -69,7 +74,8 @@ export function askValue({ title, subject = "", action, danger = false, field = 
       validate();
       if (!accept.disabled) finish(input ? input.value.trim() : true);
     };
-    cancel.onclick = () => finish(null);
+    if (cancel) cancel.onclick = () => finish(null);
+    if (other) other.onclick = () => finish(false);
     accept.onclick = submit;
     dialog.oncancel = event => { event.preventDefault(); finish(null); };
     dialog.onclose = () => finish(null);
@@ -91,7 +97,7 @@ export function askValue({ title, subject = "", action, danger = false, field = 
     pending = finish;
     window.addEventListener("pagehide", dismissQuestion);
     dialog.showModal();
-    (input || cancel).focus({ preventScroll: true });
+    (input || cancel || accept).focus({ preventScroll: true });
     input?.select();
   });
 }

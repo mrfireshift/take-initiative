@@ -66,3 +66,49 @@ test("UR-17a: close, page change and scene change all cancel without submitting"
     assert.equal(doc.body.children.length, 0);
   }
 });
+
+test("UR-17b: die limits, misses and dismissal are distinct", async t => {
+  const { doc } = fixture(t);
+  const number = askValue({ title: "Dado", field: { label: "1–6", integer: true, min: 1, max: 6 }, action: "Usa" });
+  const button = doc.body.children[0].children.at(-1).children[1];
+  for (const value of ["", "0", "7", "1.5", "1e0"]) {
+    doc.activeElement.value = value;
+    button.onclick();
+    assert.equal(button.disabled, true);
+  }
+  doc.activeElement.value = "6";
+  button.onclick();
+  assert.equal(await number, "6");
+  const hit = askValue({ title: "Morso", alternate: "Mancato", action: "Colpito" });
+  doc.body.children[0].children.at(-1).children[1].onclick();
+  assert.equal(await hit, false);
+});
+
+import { askGame } from "../src/gameQuestion.js";
+import { ID } from "../src/constants.js";
+
+test("UR-17b: recheck turn, role, selection, resources and actual targets before resuming", async () => {
+  for (const change of ["round", "current", "role", "selection", "resource", "target", "expired", "none"]) {
+    const turn = { round: 1, order: ["virtual", "a"], current: 0 };
+    const meta = { classFeatureState: { resources: { uses: 2 } } };
+    const items = [{ id: "a", name: "Dars", metadata: { [ID + "/meta"]: meta } }, { id: "b" }];
+    let role = "GM", selection = ["b"], expired = false;
+    const obr = {
+      player: { getId: () => "gm", getRole: () => role, getSelection: () => selection },
+      scene: { getMetadata: () => ({ [ID + "/state"]: turn }), items: { getItems: () => items } },
+    };
+    const result = await askGame(obr, { actorId: "a", targetIds: ["b"], checkSelection: true,
+      current: () => !expired, ask: ({ subject }) => {
+        assert.equal(subject, "Dars");
+        if (change === "round") turn.round++;
+        if (change === "current") turn.current++;
+        if (change === "role") role = "PLAYER";
+        if (change === "selection") selection = [];
+        if (change === "resource") meta.classFeatureState.resources.uses--;
+        if (change === "target") items.pop();
+        if (change === "expired") expired = true;
+        return true;
+      } });
+    assert.equal(result, change === "none" ? true : null, change);
+  }
+});

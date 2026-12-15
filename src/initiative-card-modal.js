@@ -1,4 +1,5 @@
-import { askDiscard, dismissQuestion } from "./pluginDialog.js";
+import { askGame, quickQuestions } from "./gameQuestion.js";
+import { askValue, askDiscard, dismissQuestion } from "./pluginDialog.js";
 import { paintIcons, setIconContent, setPicture } from "./iconGlyph.js";
 import OBR from "@owlbear-rodeo/sdk";
 import {
@@ -531,15 +532,28 @@ function classFeatureAutoChoiceSelection(controls) {
 
 // An automatic choice whose temporary hit points take a die rolled at the table (Wild Surge's Shadowy Tendrils on
 // entering Rage, CAP-TEMP): the roll, asked before the activation, by child feature. Cancelling cancels the activation.
-function promptAutoChoiceDieValues(autoChoiceIds = {}) {
+async function askFeature(title, label, targetIds, options = {}) {
+  const result = await askGame(OBR, {
+    actorId: item.id, targetIds, checkSelection: true, title, action: "Continua",
+    field: { label, integer: true, ...options },
+  });
+  if (result === null) throw { cancelled: true };
+  return result;
+}
+
+function askTempHp(title, die, targetIds) {
+  const max = Number(die.split("d").pop());
+  return askFeature(title, `PF temporanei · ${die} (1–${max})`, targetIds, { min: 1, max });
+}
+
+async function promptAutoChoiceDieValues(autoChoiceIds = {}, targetIds) {
   const values = {};
   for (const [childId, choiceId] of Object.entries(autoChoiceIds || {})) {
     const child = CLASS_FEATURE_BY_ID.get(childId);
     const die = classFeatureTemporaryHpDie(child, choiceId);
     if (!die) continue;
     const label = classFeatureChoiceOptions(child).find((option) => option.id === choiceId)?.label || child.name;
-    const raw = window.prompt(`${label}: risultato del ${die} di PF temporanei.`, "");
-    if (raw === null) throw { cancelled: true };
+    const raw = await askTempHp(label, die, targetIds);
     const faces = Number(die.slice(2));
     const roll = Number(String(raw).trim());
     if (!Number.isInteger(roll) || roll < 1 || roll > faces) throw new Error(`${label}: inserisci il ${die} tirato (1–${faces}).`);
@@ -748,11 +762,7 @@ export async function choosePurifyingSpell(targetIds, { promptModal = showPurify
 async function launchSpecialClassFeature(feature, targetIds) {
   const adapter = String(feature?.runtimeSupport?.adapter || "").trim();
   if (adapter === "lay-on-hands") {
-    const rawValue = window.prompt(
-      "Quanti punti della riserva spendere per curare?",
-      "1",
-    );
-    if (rawValue === null) throw { cancelled: true };
+    const rawValue = await askFeature(feature.name, "Punti da spendere", targetIds, { min: 1, value: "1" });
     await applyLayOnHands({
       sourceId: item.id,
       featureId: feature.id,
@@ -772,13 +782,9 @@ async function launchSpecialClassFeature(feature, targetIds) {
 // the HP and spends the use in one command.
 async function launchSpeciesHpTrait(feature, targetIds) {
   const spec = feature.hpTrait;
-  const ask = (message, initial = "") => {
-    const raw = window.prompt(message, initial);
-    if (raw === null) throw { cancelled: true };
-    return raw;
-  };
+  const ask = (label, options) => askFeature(feature.name, label, targetIds, options);
   if (spec.kind === "shift") {
-    const value = spec.bonusDie ? ask(`${feature.name}: risultato del ${spec.bonusDie} di PF temporanei in più.`) : "";
+    const value = spec.bonusDie ? await askTempHp(feature.name, spec.bonusDie, targetIds) : "";
     await activateClassFeature({ sourceId: item.id, featureId: feature.id, value });
     return;
   }
@@ -787,16 +793,18 @@ async function launchSpeciesHpTrait(feature, targetIds) {
   let hit = true;
   let hitDice = "";
   const dice = spec.kind === "heal" ? speciesHealDice(spec, profile) : null;
-  if (dice) value = ask(`${feature.name}: totale di ${dice.label} (${dice.min}–${dice.max}).`);
+  if (dice) value = await ask(`Totale di ${dice.label} (${dice.min}–${dice.max})`, { min: dice.min, max: dice.max });
   // Lot F5-2 of docs/STUDIO_TALENTI.md: Healer's cure, the target's Hit Dice when its sheet has none.
-  if (spec.kind === "heal" && spec.plusTargetHitDice) hitDice = ask(`${feature.name}: Dadi Vita del bersaglio (vuoto se sono sulla sua scheda).`);
+  if (spec.kind === "heal" && spec.plusTargetHitDice) hitDice = await ask("Dadi Vita del bersaglio (facoltativo)", { optional: true });
   if (spec.kind === "temp" && spec.onHit) {
-    hit = !/^n/iu.test(ask(`${feature.name}: il morso ha colpito? (s/n; mancato spende comunque l'uso)`, "s").trim());
+    hit = await askGame(OBR, { actorId: item.id, targetIds, checkSelection: true, title: "Il morso ha colpito?",
+      subject: feature.name, alternate: "Mancato", action: "Colpito" });
+    if (hit === null) throw { cancelled: true };
   }
   if (spec.kind === "reduce") {
-    value = ask(`${feature.name}: totale tirato (${speciesReductionHint(spec, profile)}).`);
+    value = await ask(`Totale tirato (${speciesReductionHint(spec, profile)})`);
     const { lastDamage } = await previewSpeciesHpTrait({ sourceId: item.id, featureId: feature.id });
-    if (!lastDamage) damage = ask(`${feature.name}: danni subiti (non trovati nella cronologia).`);
+    if (!lastDamage) damage = await ask("Danni subiti");
   }
   await applySpeciesHpTrait({ sourceId: item.id, featureId: feature.id, targetIds, value, damage, hit, hitDice });
 }
@@ -879,8 +887,7 @@ async function launchQuickAction(action, choiceId = "", autoChoiceIds = {}, surf
       } else {
         let resourceValues = {};
         if (isTwinnedSpell(feature)) {
-          const rawLevel = window.prompt("Livello dell'incantesimo (0-9):", "0");
-          if (rawLevel === null) throw { cancelled: true };
+          const rawLevel = await askFeature(feature.name, "Livello dell’incantesimo (0–9)", targetIds, { value: "0", max: 9 });
           const cost = classFeatureTwinnedSpellCost(rawLevel);
           if (cost === null) throw new Error("Inserisci un livello di incantesimo tra 0 e 9.");
           resourceValues = { [twinnedSpellPoolId(feature)]: cost };
@@ -889,10 +896,9 @@ async function launchQuickAction(action, choiceId = "", autoChoiceIds = {}, surf
         const dieOption = speciesChoiceDieOption(feature, choiceId);
         let value;
         if (dieOption) {
-          value = window.prompt(`${feature.name}: risultato del ${dieOption.temporaryHp.bonusDie} di PF temporanei.`, "");
-          if (value === null) throw { cancelled: true };
+          value = await askTempHp(feature.name, dieOption.temporaryHp.bonusDie, targetIds);
         }
-        const autoChoiceValues = promptAutoChoiceDieValues(autoChoiceIds);
+        const autoChoiceValues = await promptAutoChoiceDieValues(autoChoiceIds, targetIds);
         await activateClassFeature({
           sourceId: item.id,
           featureId: action.featureId,
@@ -923,8 +929,7 @@ async function launchQuickAction(action, choiceId = "", autoChoiceIds = {}, surf
     const result = await executeDirectQuickAction({
       action,
       sourceItem: item,
-      confirmConcentration: (message) => window.confirm(message),
-      confirmSpellSlot: (message) => window.confirm(message),
+      ...quickQuestions(OBR),
     });
     if (!sceneStillCurrent()) return;
     if (result.mode === "executed") {
@@ -1912,9 +1917,10 @@ function wildMagicOutcomeView(row, { onRestorePoints = null } = {}) {
       link.textContent = `Record Incantesimi: ${spell.displayName || spell.catalogLabel || spell.name}`;
       link.title = `Consultazione di ${spell.id}; il lancio resta manuale`;
       link.dataset.spellId = spell.id;
-      link.addEventListener("click", () => window.alert(
-        `${spell.displayName || spell.name}\n\n${spell.description || "Consultare il record Incantesimi."}`
-      ));
+      link.addEventListener("click", () => void askValue({
+        title: spell.displayName || spell.name, subject: spell.description || "Consulta Incantesimi.",
+        notice: true, action: "Chiudi",
+      }));
       outcome.appendChild(link);
     }
   }
@@ -1988,8 +1994,9 @@ function buildWildMagicViewer({ recoverTides = false } = {}) {
   restoreTides.title = "Recupera Onde di Caos solo dopo conferma";
   restoreTides.hidden = !recoverTides;
   restoreTides.disabled = true;
-  restoreTides.addEventListener("click", () => {
-    if (!window.confirm("Il DM ha confermato che l'Impulso è stato richiesto?")) return;
+  restoreTides.addEventListener("click", async () => {
+    if (!await askGame(OBR, { actorId: item.id, title: "Il GM ha richiesto l’Impulso?",
+      action: "Recupera Onde di Caos" })) return;
     void runClassFeatureMutation(
       () => restoreWildMagicTidesOfChaos(item.id),
       "Onde di Caos recuperate.",
@@ -2008,8 +2015,9 @@ function buildWildMagicViewer({ recoverTides = false } = {}) {
     }
     result.replaceChildren(wildMagicOutcomeView(row, {
       onRestorePoints: row.d100 === "99-00"
-        ? () => {
-          if (!window.confirm("Confermare il recupero di tutti i punti stregoneria?")) return;
+        ? async () => {
+          if (!await askGame(OBR, { actorId: item.id, title: "Recuperare tutti i punti stregoneria?",
+            action: "Recupera" })) return;
           void runClassFeatureMutation(
             () => adjustClassFeatureResource(item.id, SORCERY_POINTS_POOL_ID, { reset: true }),
             "Punti stregoneria ripristinati.",
@@ -3185,7 +3193,7 @@ function renderClassFeatures() {
               const unrolled = classFeatureUnrolledControl([choiceControl, ...autoChoiceControls.values()]);
               if (unrolled) throw new Error(`Indica l'esito tirato (${unrolled.title}).`);
               const autoChoiceIds = classFeatureAutoChoiceSelection(autoChoiceControls);
-              const autoChoiceValues = promptAutoChoiceDieValues(autoChoiceIds);
+              const autoChoiceValues = await promptAutoChoiceDieValues(autoChoiceIds, await classFeatureSelectionTargetIds(feature));
               await activateClassFeature({
                 sourceId: item.id,
                 featureId: feature.id,

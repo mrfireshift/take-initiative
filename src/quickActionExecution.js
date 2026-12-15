@@ -93,6 +93,11 @@ export async function executeDirectQuickAction({
   const spell = decision.kind === "spell"
     ? getSpellDefinition(decision.spellId)
     : null;
+  const context = {
+    actorId: freshSource.id, targetIds: validationTargetIds,
+    checkSelection: normalized?.targetMode === "selection" && !Array.isArray(selectedTargetIds),
+    spell: spell?.displayName || spell?.name || decision.spellId,
+  };
   const concentrationNames = decision.kind === "spell" && decision.replacesConcentration
     ? quickActionConcentrationNames(freshSource)
     : [];
@@ -103,7 +108,7 @@ export async function executeDirectQuickAction({
       `Lanciare ${spell?.displayName || spell?.name || decision.spellId} la sostituirà. Continuare?`,
     ].join("\n\n");
     const confirmed = typeof confirmConcentration === "function"
-      ? await confirmConcentration(message, concentrationNames)
+      ? await confirmConcentration(message, concentrationNames, context)
       : false;
     if (!confirmed) {
       return {
@@ -140,7 +145,7 @@ export async function executeDirectQuickAction({
   if (cost.exhausted) {
     const message = `${cost.message}\n\nLanciare comunque ${spell?.displayName || spell?.name || decision.spellId} senza spenderlo?`;
     const confirmed = typeof confirmSpellSlot === "function"
-      ? await confirmSpellSlot(message)
+      ? await confirmSpellSlot(message, { ...context, reason: cost.message })
       : false;
     if (!confirmed) {
       return { ...decision, mode: "cancelled", reason: "spell-slot-cancelled" };
@@ -157,7 +162,7 @@ export async function executeDirectQuickAction({
   if (reaction.alreadyUsed) {
     const message = `${reaction.message}\n\nLanciare comunque ${spell?.displayName || spell?.name || decision.spellId}?`;
     const confirmed = typeof confirmSpellSlot === "function"
-      ? await confirmSpellSlot(message)
+      ? await confirmSpellSlot(message, { ...context, reaction: true })
       : false;
     if (!confirmed) {
       return { ...decision, mode: "cancelled", reason: "spell-reaction-cancelled" };
