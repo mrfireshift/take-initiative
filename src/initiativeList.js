@@ -236,6 +236,7 @@ import {
   buildSpellUnifiedPanelRouteQuery,
   resolveGlobalSpellSourceEntryCore,
 } from "./spellUnifiedPanelRoutingCore.js";
+import { quickQuestions } from "./gameQuestion.js";
 import { executeDirectQuickAction } from "./quickActionExecution.js";
 import { isCounterspell } from "./counterspellCore.js";
 import { openCounterspellPopover } from "./counterspellLauncher.js";
@@ -9449,8 +9450,7 @@ async function __runTrackerQuickAction(sourceEntry, action, { fromConsole = fals
   const result = await executeDirectQuickAction({
     action,
     sourceItem: { id: sourceId, name: sourceEntry?.name || "" },
-    confirmConcentration: (message) => window.confirm(message),
-    confirmSpellSlot: (message) => window.confirm(message),
+    ...quickQuestions(OBR),
   });
   // A recorded cast changes nothing on the map: the GM reads what it spent here.
   if (result.mode === "executed" && result.recorded) {

@@ -45,13 +45,14 @@ function fixture(options={}){
   };
   // Simulated shared area tool: each request waits until the test resolves it like the map tool would.
   const placements=[],cancelled=[];
-  const controller=bootBossActions(documentRef,{api,store,runtime,sourceId:"auril",schedule:callback=>setTimeout(callback,0),
+  const questions=[];
+  const controller=bootBossActions(documentRef,{api,store,ask:async q=>{questions.push(q);return questions.length%2===0;},runtime,sourceId:"auril",schedule:callback=>setTimeout(callback,0),
     undo:async(entryId)=>{undoCalls.push(entryId);return{ok:true};},
     placeArea:request=>new Promise(resolve=>placements.push({request,resolve})),
     cancelArea:async requestId=>{cancelled.push(requestId);const pending=placements.find(entry=>entry.request.requestId===requestId);pending?.resolve({status:"cancelled"});},
     ...(options.autoOpenOption?{autoOpenOption:options.autoOpenOption}:{})});
   const $=id=>documentRef.getElementById(id);
-  return {documentRef,$,store,controller,calls,spellCalls,registerCalls,undoCalls,heights,availability,api,runtime,items,placements,cancelled,added,
+  return {documentRef,$,store,controller,questions,calls,spellCalls,registerCalls,undoCalls,heights,availability,api,runtime,items,placements,cancelled,added,
     select:async ids=>{selection=ids;for(const listener of listeners.player)listener({selection:ids});await tick();},
     setRound:async value=>{round=value;for(const listener of listeners.meta)listener({[STATE]:{round:value}});await tick();await tick();},
     listenerCount:()=>listeners.player.size+listeners.meta.size+listeners.items.size,
@@ -743,8 +744,7 @@ test("library: a token on a superseded revision is flagged; cleanup is two-step 
   assert.equal(f.$("boss-prune").textContent,"Pulisci superate (1)");
   await f.$("boss-prune").click();await tick();
   assert.equal(f.store.list().length,3,"the first click only asks");
-  assert.equal(f.$("boss-prune").textContent,"Conferma: elimina 1");
-  assert.equal(f.$("boss-prune").disabled,false,"the confirm button is clickable once the first click has finished");
+  assert.equal(f.questions[0].subject,"1 revisione locale");
   await f.$("boss-prune").click();await tick();
   assert.equal(f.store.list().length,2);
   assert.match(f.$("boss-status").textContent,/1 revisioni superate eliminate/);
@@ -753,8 +753,7 @@ test("library: a token on a superseded revision is flagged; cleanup is two-step 
   assert.match(f.$("boss-status").textContent,/in uso da Auril/);
   f.$("boss-profile").value="1";await f.$("boss-delete-revision").click();await tick();
   assert.equal(f.store.list().length,2);
-  assert.match(f.$("boss-cleanup-info").textContent,/Premi di nuovo per confermare/);
-  assert.equal(f.$("boss-delete-revision").disabled,false,"the confirm button is clickable");
+  assert.equal(f.questions[2].action,"Elimina");
   await f.$("boss-delete-revision").click();await tick();
   assert.equal(f.store.list().length,1);
   assert.equal(f.$("boss-profile-warning").hidden,true,"only the bound revision is left");
@@ -776,8 +775,7 @@ test("leftover counters from an earlier combat are flagged in the list; the rese
   assert.equal(inline().textContent,"Azzera risorse");assert.equal(inline().disabled,false);
   await inline().click();await tick();
   assert.equal(resets.length,0,"the first click only asks");
-  assert.equal(inline().textContent,"Conferma azzeramento");assert.equal(inline().disabled,false,"the confirm button is clickable");
-  assert.match(f.$("boss-status").textContent,/Premi di nuovo per confermare/);
+  assert.equal(f.questions[0].action,"Azzera");
   await inline().click();await tick();await tick();
   assert.equal(resets.length,1);
   assert.deepEqual({profileId:resets[0].profileId,sourceId:resets[0].sourceId},{profileId:profileOf(f).profileId,sourceId:"auril"});
@@ -1051,9 +1049,7 @@ test("trait auras: activated with the binding, tagged in the passives, listed an
   assert.match(f.$("boss-aura-info").textContent,/Primal Blizzard \(attiva\), Primal Blizzard · Vento \(disattivata\), Aura Gelida \(attiva\)/);
   await f.$("boss-restore-auras").click();await tick();
   assert.equal(restores.length,0,"the first click only asks");
-  assert.match(f.$("boss-status").textContent,/Premi di nuovo per confermare/);
-  assert.equal(f.$("boss-restore-auras").textContent,"Conferma ripristino");
-  assert.equal(f.$("boss-restore-auras").disabled,false,"enabled again after the asking click");
+  assert.equal(f.questions[0].action,"Ripristina");
   await f.$("boss-restore-auras").click();await tick();await tick();
   assert.equal(restores.length,1);
   assert.equal(restores[0].profileRevision,f.getBound().profileRevision);

@@ -1,4 +1,5 @@
 import { bindLiveWindowDrag, claimLiveWindowDrag } from "./liveWindowDrag.js";
+import { askValue } from "./pluginDialog.js";
 import OBR from "@owlbear-rodeo/sdk";
 import {
   CLOCKS_POPOVER_CHANNEL,
@@ -117,8 +118,7 @@ function settingsMarkup(clock, index) {
       ${action("reset", editor.reset ? "Annulla azzeramento" : "Azzera", editor.reset ? "Ripristina" : "Azzera", !clock.value)}
       ${action("delete", "Elimina clock", icon("delete"))}
     </div>` : ""}
-    <div class="actions">${editor.confirm ? `<strong>Eliminare il clock?</strong>${action("back", "Annulla", "Annulla")}${action("confirm", "Elimina", "Elimina")}` :
-      `${action("cancel", "Annulla", "Annulla")}<button class="primary-button" type="submit">${clock ? "Salva" : "Crea"}</button>`}</div>
+    <div class="actions">${action("cancel", "Annulla", "Annulla")}<button class="primary-button" type="submit">${clock ? "Salva" : "Crea"}</button></div>
   </form>`;
 }
 
@@ -266,7 +266,7 @@ async function handleAction(button) {
     if (editor) return;
     const original = action === "edit" ? state.clocks.find((clock) => clock.id === id) : null;
     if (original === undefined) return;
-    editor = { original, shift: 0, reset: false, confirm: false };
+    editor = { original, shift: 0, reset: false };
     focusForm = true;
     render();
     return;
@@ -275,12 +275,17 @@ async function handleAction(button) {
   if (action === "decrement") return mutateClock(id, (clock) => ({ value: Math.max(0, clock.value - 1) }));
   if (action === "visibility") return mutateClock(id, (clock) => ({ visible: !clock.visible }));
   if (!editor) return;
-  if (action === "confirm" && editor.confirm) return saveClock(null);
+  if (action === "delete" && editor.original) {
+    const draft = editor;
+    const operation = sceneLifecycle.capture({ operationId: "clock-delete" });
+    if (await askValue({ title: "Eliminare il clock?", subject: draft.original.name, action: "Elimina", danger: true })
+      && editor === draft && sceneLifecycle.isCurrent(operation)) await saveClock(null);
+    return;
+  }
   if (action === "cancel") editor = null;
   if (action === "reset") editor.reset = !editor.reset;
   if (action === "move-up") editor.shift--;
   if (action === "move-down") editor.shift++;
-  if (action === "delete" || action === "back") editor.confirm = action === "delete";
   render();
 }
 
@@ -302,7 +307,10 @@ async function saveClock(data) {
         const created = { ...fields, id: clockId(), value: 0, createdAt: now, updatedAt: now };
         return { ...current, clocks: [...current.clocks, created] };
       }
-      const clocks = draft.confirm
+      if (!data && !current.clocks.some(clock => clock.id === draft.original.id && clock.updatedAt === draft.original.updatedAt)) {
+        throw new Error("Clock cambiato. Riapri il clock.");
+      }
+      const clocks = !data
         ? current.clocks.filter((clock) => clock.id !== draft.original.id)
         : applyClockEdit(current.clocks, draft.original, fields, draft, now);
       return { ...current, clocks };
@@ -311,6 +319,8 @@ async function saveClock(data) {
     if (editor === draft) editor = null;
     state = next;
     render();
+  } catch (error) {
+    if (sceneLifecycle.isCurrent(operation)) void OBR.notification.show(error.message || "Salvataggio non riuscito.", "ERROR");
   } finally {
     draft.busy = false;
   }
@@ -318,7 +328,7 @@ async function saveClock(data) {
 
 app.addEventListener("submit", (event) => {
   event.preventDefault();
-  if (!editor?.confirm) void saveClock(new FormData(event.target));
+  void saveClock(new FormData(event.target));
 });
 
 app.addEventListener("click", (event) => {

@@ -1,3 +1,4 @@
+import { askGame } from "./gameQuestion.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import {
@@ -755,27 +756,22 @@ async function render(sourceId: string, preservedTargetIds: string[] | null = nu
     const rows = visibleEffectRows.filter((row) => selectedEffectRows.has(`${row.targetId}\u0000${row.id}`));
     void removeRowsSafely(rows, removeSelectedButton);
   });
-  // Rimuovi Tutto empties every token of the list, not only the targets above: a second click within a few seconds
-  // confirms it, and the label says how many tokens it reaches (lot L19).
-  let removeAllArmedUntil = 0;
-  removeAllButton.addEventListener("click", () => {
-    const rows = visibleEffectRows.filter((row) => !row.managed);
-    const tokenCount = new Set(rows.map((row) => row.targetId)).size;
-    if (Date.now() > removeAllArmedUntil) {
-      removeAllArmedUntil = Date.now() + 4000;
-      removeAllButton.textContent = tokenCount === 1 ? "Conferma: 1 token" : `Conferma: ${tokenCount} token`;
-      removeAllButton.title = "Rimuove gli effetti di tutti i token della lista, non solo dei bersagli selezionati. Clicca di nuovo per confermare.";
-      setTimeout(() => {
-        if (Date.now() < removeAllArmedUntil) return;
-        removeAllButton.textContent = "Rimuovi Tutto";
-        removeAllButton.title = "";
-      }, 4100);
-      return;
-    }
-    removeAllArmedUntil = 0;
-    removeAllButton.textContent = "Rimuovi Tutto";
-    removeAllButton.title = "";
-    void removeRowsSafely(rows, removeAllButton);
+  removeAllButton.addEventListener("click", async () => {
+    const operation = sceneLifecycle.capture({ operationId: sceneOperationId("clear-effects") });
+    const removable = () => visibleEffectRows.filter(row => !row.managed);
+    const rows = removable();
+    if (!rows.length) return;
+    const tokens = [...new Set(rows.map(row => row.targetId))];
+    const keys = (list: typeof rows) => JSON.stringify(list.map(row => [row.targetId, row.id]).sort());
+    const initial = keys(rows);
+    if (!await askGame(OBR, {
+      actorId: tokens[0], targetIds: tokens, showActor: tokens.length === 1,
+      title: "Rimuovere tutti gli effetti?",
+      subject: `${rows.length} ${rows.length === 1 ? "effetto" : "effetti"} · ${tokens.length} token`,
+      action: "Rimuovi", danger: true,
+      current: () => sceneLifecycle.isCurrent(operation) && keys(removable()) === initial,
+    })) return;
+    await removeRowsSafely(rows, removeAllButton);
   });
 
   const syncExpiryControls = () => {

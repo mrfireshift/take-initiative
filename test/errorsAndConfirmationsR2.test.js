@@ -13,11 +13,11 @@ test("L19: il pannello Condizioni dice quando Aggiungi o Rimuovi non riescono e 
   assert.match(panel, /\} catch \(error: any\) \{\n\s+notifyEffectsError\("Rimozione", error\);\n\s+setButtonEnabled\(button, true\);/);
 });
 
-test("L19: Rimuovi Tutto chiede un secondo clic e dice quanti token raggiunge", () => {
+test("UR-17b: Rimuovi Tutto elenca i token e ricontrolla gli effetti senza scadenza", () => {
   const panel = read("../src/effects-modal.ts");
-  assert.match(panel, /if \(Date\.now\(\) > removeAllArmedUntil\) \{\n\s+removeAllArmedUntil = Date\.now\(\) \+ 4000;/);
-  assert.match(panel, /`Conferma: \$\{tokenCount\} token`/);
-  assert.doesNotMatch(panel, /removeAllButton\.addEventListener\("click", \(\) => \{\n\s+void removeRows\(visibleEffectRows\);/);
+  assert.doesNotMatch(panel, /removeAllArmedUntil/);
+  assert.match(panel, /await askGame\(OBR, [\s\S]*tokens\.length\} token[\s\S]*keys\(removable\(\)\) === initial/);
+  assert.match(panel, /await removeRowsSafely\(rows, removeAllButton\)/);
 });
 
 test("L19: menu Condizioni, quota, proposta delle creature e PF condivisi danno un messaggio", () => {

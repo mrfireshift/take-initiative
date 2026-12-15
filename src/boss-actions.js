@@ -1,3 +1,5 @@
+import { askGame } from "./gameQuestion.js";
+import { askValue } from "./pluginDialog.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { describeError } from "./errorText.js";
@@ -236,7 +238,13 @@ export function bootBossActions(documentRef=document, overrides={}) {
     if(applyHost)applyHost.hidden=next!=="resolve";
   }
   // ---- local library: revision labels, stale binding warning, two-step cleanup ----
-  let sceneBindings=[],pendingCleanup=null;
+  let sceneBindings=[];
+  const askBoss=(operation,question)=>{
+    const profile=presentation.profile;
+    return overrides.ask?.(question) ?? askGame(api,{actorId:sourceId,...question,
+      current:()=>lifecycle.isCurrent(operation) && sameRevision(profile,presentation?.profile)});
+  };
+  const askLibrary=overrides.ask || askValue;
   const sameRevision=(a,b)=>!!a && !!b && a.profileId===b.profileId && a.profileRevision===b.profileRevision;
   const usersOf=profile=>sceneBindings.filter(row=>sameRevision(row,profile));
   function renderLibrary(selected=null) {
@@ -275,16 +283,11 @@ export function bootBossActions(documentRef=document, overrides={}) {
   function renderCleanup() {
     const info=$("boss-cleanup-info"),prune=$("boss-prune"),remove=$("boss-delete-revision");
     let stale=[];try{stale=store.supersededRevisions({keep:sceneBindings});}catch{}
-    if(prune){prune.textContent=pendingCleanup?.kind==="prune"?`Conferma: elimina ${pendingCleanup.count}`:`Pulisci superate (${stale.length})`;
-      prune.classList?.toggle?.("is-confirming",pendingCleanup?.kind==="prune");prune.disabled=busy || !stale.length;}
-    if(remove){const confirming=pendingCleanup?.kind==="remove";remove.textContent=confirming?"Conferma eliminazione":"Elimina revisione";
-      remove.classList?.toggle?.("is-confirming",confirming);remove.disabled=busy || !store.list().length;}
-    if(info)info.textContent=pendingCleanup?.message
-      || `Revisioni locali · ${store.list().length}`;
+    if(prune){prune.textContent=`Pulisci superate (${stale.length})`;prune.disabled=busy || !stale.length;}
+    if(remove){remove.textContent="Elimina revisione";remove.disabled=busy || !store.list().length;}
+    if(info)info.textContent=`Revisioni locali · ${store.list().length}`;
   }
-  function resetCleanup() {if(pendingCleanup){pendingCleanup=null;renderCleanup();}}
   // ---- boss resources: every 1/Round and 1/Phase counter and the mark's per-round use, cleared in one undoable command ----
-  let pendingReset=false,pendingAuraRestore=false;
   // Trait auras of the bound profile: on the token, enabled, or missing (removed in the aura editor).
   const auraStateText=aura=>!aura.present?"mancante":aura.enabled?"attiva":"disattivata";
   function renderAuras() {
@@ -293,18 +296,13 @@ export function bootBossActions(documentRef=document, overrides={}) {
     if(info)info.textContent=!presentation?.profile?"Nessun profilo collegato."
       : !auras.length?"Il profilo non definisce aure."
       : `Sul token come aure personalizzate: ${auras.map(aura=>`${aura.name} (${auraStateText(aura)})`).join(", ")}. Si modificano dall’editor delle aure del token.`;
-    if(restore){restore.textContent=pendingAuraRestore?"Conferma ripristino":"Ripristina aure";restore.classList?.toggle?.("is-confirming",pendingAuraRestore);
-      restore.disabled=busy || !presentation?.profile || !auras.length;}
+    if(restore)restore.disabled=busy || !presentation?.profile || !auras.length;
   }
   function requestAuraRestore() {
     return perform(async operation=>{
-      if(!presentation?.profile || !presentation.auras?.length){pendingAuraRestore=false;throw new Error("Il profilo non definisce aure.");}
-      if(!pendingAuraRestore) {
-        pendingAuraRestore=true;
-        setStatus("Riscrivi le aure del profilo sul token? Le modifiche fatte a queste aure nell’editor vanno perse; le altre aure del token restano. Premi di nuovo per confermare.");
-        return;
-      }
-      pendingAuraRestore=false;
+      if(!presentation?.profile || !presentation.auras?.length){throw new Error("Il profilo non definisce aure.");}
+      if(!await askBoss(operation,{title:"Ripristinare le aure del profilo?",
+        subject:presentation.auras.map(aura=>aura.name).join(", "),action:"Ripristina"}))return;
       const result=await runtime.restoreBossAuras({sourceId,profileId:presentation.profile.profileId,profileRevision:presentation.profile.profileRevision,
         bossInstanceId:presentation.bossInstanceId,sceneIdentity:presentation.sceneIdentity});
       if(!lifecycle.isCurrent(operation))return;
@@ -313,7 +311,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
       await refresh(operation);
     });
   }
-  const resetLabel=()=>pendingReset?"Conferma azzeramento":"Azzera risorse";
+  const resetLabel=()=>"Azzera risorse";
   function renderResources() {
     const summary=presentation?.usageSummary;
     const info=$("boss-resource-info");
@@ -322,19 +320,14 @@ export function bootBossActions(documentRef=document, overrides={}) {
       : `Usi registrati: ${summary.rounds.length?`round ${summary.rounds.join(", ")}`:"nessun round"}; ${summary.phaseUses} per fase; ${summary.markUses} marchi usati in questo round.${summary.futureRounds.length?" Alcuni round sono successivi al round attuale.":""}`;
     for(const id of ["boss-reset-resources","boss-reset-resources-inline"]) {
       const control=$(id);if(!control)continue;
-      control.textContent=resetLabel();control.classList?.toggle?.("is-confirming",pendingReset);
+      control.textContent=resetLabel();
       control.disabled=busy || !presentation?.profile || !summary?.total;
     }
   }
   function requestReset() {
     return perform(async operation=>{
-      if(!presentation?.profile || !presentation.usageSummary?.total){pendingReset=false;throw new Error("Nessuna risorsa da azzerare.");}
-      if(!pendingReset) {
-        pendingReset=true;
-        setStatus("Azzeri tutti i contatori 1/Round e 1/Phase e l’uso del marchio di questo token (ad esempio per un nuovo combattimento)? Premi di nuovo per confermare: l’azione è annullabile dalla Cronologia.");
-        return;
-      }
-      pendingReset=false;
+      if(!presentation?.profile || !presentation.usageSummary?.total){throw new Error("Nessuna risorsa da azzerare.");}
+      if(!await askBoss(operation,{title:"Azzerare le risorse?",subject:"Round, fase e marchio",action:"Azzera"}))return;
       const result=await runtime.resetBossActionResources({sourceId,profileId:presentation.profile.profileId,profileRevision:presentation.profile.profileRevision,
         bossInstanceId:presentation.bossInstanceId,sceneIdentity:presentation.sceneIdentity});
       if(!lifecycle.isCurrent(operation))return;
@@ -343,10 +336,10 @@ export function bootBossActions(documentRef=document, overrides={}) {
       await refresh(operation);
     });
   }
-  async function loadSceneBindings(items=null) {
+  async function loadSceneBindings(items=null,strict=false) {
     try {
       if(typeof runtime.listSceneBindings==="function"){sceneBindings=await runtime.listSceneBindings(items);return;}
-    } catch {}
+    } catch { if(strict)throw new Error("Impossibile verificare le revisioni in uso."); }
     sceneBindings=presentation?.binding?[{tokenId:sourceId,name:presentation.item?.name || sourceId,...presentation.binding}]:[];
   }
   function selectionLine() {
@@ -543,7 +536,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
       // Uses after the current round can only come from an earlier combat or a round reset.
       const warning=node("div","","note warning resource-warning");warning.id="boss-resource-warning";
       warning.appendChild(node("span",`Usi registrati nei round ${stale.join(", ")}, oltre il round attuale ${presentation.round}: restano da un combattimento precedente e bloccano le azioni. Se è un nuovo combattimento, azzera le risorse.`));
-      const reset=button(resetLabel(),"small"+(pendingReset?" is-confirming":""));reset.id="boss-reset-resources-inline";reset.disabled=busy;
+      const reset=button(resetLabel(),"small");reset.id="boss-reset-resources-inline";reset.disabled=busy;
       reset.addEventListener("click",()=>{void requestReset();});warning.appendChild(reset);
       abilities.appendChild(warning);
     }
@@ -2391,27 +2384,29 @@ export function bootBossActions(documentRef=document, overrides={}) {
   $("boss-reset-resources")?.addEventListener("click",()=>{void requestReset();});
   $("boss-restore-auras")?.addEventListener("click",()=>{void requestAuraRestore();});
   // Two-step cleanup: the first click shows what would be removed, the second removes it.
-  profileSelect.addEventListener?.("change",resetCleanup);
   $("boss-delete-revision")?.addEventListener("click",()=>perform(async operation=>{
     const profile=selectedProfile();if(!profile)throw new Error("Seleziona una definizione.");
     const users=usersOf(profile);
-    if(users.length){pendingCleanup=null;renderCleanup();throw new Error(`Revisione in uso da ${users.map(row=>row.name).join(", ")}: collega un'altra revisione o scollega prima di eliminarla.`);}
-    if(!sameRevision(pendingCleanup?.profile,profile) || pendingCleanup.kind!=="remove") {
-      pendingCleanup={kind:"remove",profile,message:`Elimini ${profile.name} (${profile.phaseId}) · ${profile.profileRevision.slice(0,8)}? Premi di nuovo per confermare. I token di altre scene collegati a questa revisione dovranno reimportarla.`};
-      renderCleanup();return;
-    }
-    store.remove(profile.profileId,profile.profileRevision);pendingCleanup=null;
+    if(users.length){renderCleanup();throw new Error(`Revisione in uso da ${users.map(row=>row.name).join(", ")}: collega un'altra revisione o scollega prima di eliminarla.`);}
+    if(!await askLibrary({title:"Eliminare la revisione locale?",subject:`${profile.name} · ${profile.phaseId} · ${profile.profileRevision.slice(0,8)}`,
+      action:"Elimina",danger:true}))return;
+    await loadSceneBindings(null,true);
+    if(!lifecycle.isCurrent(operation) || !sameRevision(selectedProfile(),profile))return;
+    if(usersOf(profile).length)throw new Error("Revisione in uso nella scena.");
+    store.remove(profile.profileId,profile.profileRevision);
     if(lifecycle.isCurrent(operation)){renderLibrary(presentation?.profile);setStatus(`Revisione ${profile.profileRevision.slice(0,8)} eliminata dalla libreria.`);}
   }));
   $("boss-prune")?.addEventListener("click",()=>perform(async operation=>{
     await loadSceneBindings();
     const stale=store.supersededRevisions({keep:sceneBindings});
-    if(!stale.length){pendingCleanup=null;renderCleanup();setStatus("Nessuna revisione superata da eliminare.");return;}
-    if(pendingCleanup?.kind!=="prune" || pendingCleanup.count!==stale.length) {
-      pendingCleanup={kind:"prune",count:stale.length,message:`Restano l'ultima revisione di ogni fase e quelle in uso in questa scena; ${stale.length} revisioni superate verranno eliminate. Premi di nuovo per confermare.`};
-      renderCleanup();return;
-    }
-    const removed=store.prune({keep:sceneBindings});pendingCleanup=null;
+    if(!stale.length){renderCleanup();setStatus("Nessuna revisione superata da eliminare.");return;}
+    const keys=list=>JSON.stringify(list.map(row=>[row.profileId,row.profileRevision]).sort());
+    if(!await askLibrary({title:"Eliminare le revisioni superate?",
+      subject:stale.length===1?"1 revisione locale":`${stale.length} revisioni locali`,action:"Elimina",danger:true}))return;
+    await loadSceneBindings(null,true);
+    if(!lifecycle.isCurrent(operation))return;
+    if(keys(stale)!==keys(store.supersededRevisions({keep:sceneBindings})))throw new Error("Revisioni cambiate. Riprova.");
+    const removed=store.prune({keep:sceneBindings});
     if(lifecycle.isCurrent(operation)){renderLibrary(presentation?.profile);setStatus(`Libreria ripulita: ${removed} revisioni superate eliminate.`);}
   }));
   $("boss-export").addEventListener("click",()=>perform(async()=>{

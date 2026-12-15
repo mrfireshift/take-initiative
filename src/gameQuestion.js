@@ -5,7 +5,7 @@ import { askValue } from "./pluginDialog.js";
 // Questions suspend the caller, not the scene. Only read the real participants
 // (never the initiative order, which can include virtual turns).
 export async function askGame(obr, {
-  actorId, targetIds = [], checkSelection = false, current = () => true,
+  actorId, showActor = true, targetIds = [], checkSelection = false, current = () => true,
   ask = askValue, subject = "", ...options
 }) {
   const epoch = currentSceneEpoch();
@@ -30,7 +30,7 @@ export async function askGame(obr, {
   };
   const before = await snapshot().catch(() => null);
   if (before) {
-    const result = await ask({ ...options, subject: [before.name, subject].filter(Boolean).join(" · ") });
+    const result = await ask({ ...options, subject: [showActor && before.name, subject].filter(Boolean).join(" · ") });
     if (result == null) return null;
     const after = await snapshot().catch(() => null);
     if (after?.key === before.key) return result;
