@@ -14,8 +14,25 @@
       .glass-shell { width: 100%; height: 100%; min-height: 0 !important; display: flex; flex-direction: column; overflow: hidden; }
       #data-center-app.panel { flex: 1 1 auto; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr); overflow: hidden; }
       * { scrollbar-width: thin; scrollbar-color: rgba(var(--obrt-neutral-rgb, 148, 163, 184), .55) transparent; }
-      .data-tabs { flex-wrap: wrap; }
-      .data-tabs button { min-width: 0; }
+      .options-toolbar .data-tabs { display: grid; width: 100%; grid-template-columns: repeat(6, auto); gap: 2px; }
+      .data-tabs button { min-width: 0; padding: 0 6px; }
+      .data-tabs button[aria-selected="true"] { background: rgba(var(--obrt-accent-rgb), .35); color: var(--obrt-text); }
+      @media (max-width: 520px) { .options-toolbar .data-tabs { grid-template-columns: repeat(3, 1fr); } }
+      .data-section.options-section { padding: 10px 0; border: 0; }
+      .data-section .option-card { padding: 0; border: 0; border-radius: 0; background: none; }
+      .data-section .option-card:not([hidden]) ~ .option-card { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--obrt-line); }
+      .data-section .option-card-heading h3 { font-size: var(--obrt-type-card-title); }
+      .data-section :is(.pack-info, .five-tools-archive-status, .actor-archive-duplicates) { min-width: 0; overflow-wrap: anywhere; }
+      .data-section :is(.five-tools-archive-row, .data-actions, .monster-model-bar) { flex-wrap: wrap; }
+      .data-section .five-tools-archive-row input { flex-basis: 150px; }
+      .data-section .monster-model-search { flex-basis: 145px; }
+      .data-section :is(.five-tools-archive-status, .pack-info small) { font-size: var(--obrt-type-secondary); line-height: 1.4; }
+      .data-section .option-field:has(> .five-tools-archive-row) > span { font-size: var(--obrt-type-secondary); }
+      .data-section .monster-model-bar [data-monster-model-new] { background: var(--obrt-btn-primary-bg, rgb(var(--obrt-accent-rgb))); color: #fff; }
+      .data-section .monster-model .pack-row { border: 0; border-radius: 0; border-bottom: 1px solid var(--obrt-line); background: transparent; padding: 8px 0; }
+      .data-section .monster-model [data-monster-model-remove] { color: #fecaca; }
+      .data-section .monster-model [aria-expanded="true"] { background: rgba(var(--obrt-accent-rgb), .35); }
+      .data-section button:focus-visible { outline: 2px solid rgb(var(--obrt-accent-light-rgb)); outline-offset: 1px; }
       .data-section[hidden] { display: none; }
       .five-tools-archive-row { display: flex; gap: 6px; }
       .five-tools-archive-row input { flex: 1 1 auto; min-width: 0; min-height: 32px; padding: 6px 8px; border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .28); border-radius: 10px; background: rgb(var(--obrt-surface-rgb, 15, 23, 42)); color: inherit; font-size: var(--obrt-type-body); font-weight: var(--obrt-weight-regular); }
@@ -85,21 +102,18 @@
 
         <div class="options-toolbar">
           <div class="scope-switch data-tabs" role="tablist" aria-label="Sezioni">
-            <button type="button" role="tab" data-section-tab="fonti" aria-pressed="true">Fonti</button>
-            <button type="button" role="tab" data-section-tab="manuali" aria-pressed="false">Manuali</button>
-            <button type="button" role="tab" data-section-tab="bestiari" aria-pressed="false">Bestiari</button>
-            <button type="button" role="tab" data-section-tab="mostri" aria-pressed="false">Mostri</button>
-            <button type="button" role="tab" data-section-tab="personaggi" aria-pressed="false">Personaggi</button>
-            <button type="button" role="tab" data-section-tab="trasferimento" aria-pressed="false">Trasferimento</button>
+            <button type="button" role="tab" id="tab-fonti" data-section-tab="fonti" aria-selected="true">Fonti</button>
+            <button type="button" role="tab" id="tab-manuali" data-section-tab="manuali" aria-selected="false">Manuali</button>
+            <button type="button" role="tab" id="tab-bestiari" data-section-tab="bestiari" aria-selected="false">Bestiari</button>
+            <button type="button" role="tab" id="tab-mostri" data-section-tab="mostri" aria-selected="false">Mostri</button>
+            <button type="button" role="tab" id="tab-personaggi" data-section-tab="personaggi" aria-selected="false">Personaggi</button>
+            <button type="button" role="tab" id="tab-trasferimento" data-section-tab="trasferimento" aria-selected="false">Trasferimento</button>
           </div>
         </div>
 
         <div class="options-scroll">
-          <section class="options-section data-section" data-section="fonti" aria-labelledby="sources-title">
-            <div class="section-heading">
-              <div><h2 id="sources-title">Fonti</h2></div>
-              <span class="scope-badge local" data-platform-only="obr" hidden>Questo browser</span>
-            </div>
+          <section class="options-section data-section" id="panel-fonti" data-section="fonti">
+            <span class="scope-badge local" data-platform-only="obr" hidden>Questo browser</span>
             <article class="option-card compact-card" data-fivetools-copy-card hidden>
               <div class="option-card-heading">
                 <div>
@@ -203,44 +217,32 @@
             </article>
           </section>
 
-          <section class="options-section data-section" data-section="manuali" aria-labelledby="manuals-title" hidden>
-            <div class="section-heading">
-              <div><h2 id="manuals-title">Manuali</h2></div>
-            </div>
+          <section class="options-section data-section" id="panel-manuali" data-section="manuali" hidden>
             <article class="option-card compact-card">
               <div class="option-card-heading">
                 <div>
                   <h3>Pacchetti privati</h3>
-                  <p>I testi dei manuali fuori dall'SRD, generati dai tuoi PDF. Solo per te: non vanno ai giocatori. Si leggono nell'Enciclopedia.</p>
+                  <p>Manuali da PDF · Enciclopedia privata del GM</p>
                 </div>
               </div>
               <div class="data-packs" data-packs></div>
             </article>
           </section>
 
-          <section class="options-section data-section" data-section="bestiari" aria-labelledby="books-title" hidden>
-            <div class="section-heading">
-              <div><h2 id="books-title">Bestiari</h2></div>
-            </div>
+          <section class="options-section data-section" id="panel-bestiari" data-section="bestiari" hidden>
             <article class="option-card compact-card">
               <div class="option-card-heading"><div><h3>Libri di 5eTools</h3></div></div>
               <div class="data-books" data-books></div>
             </article>
           </section>
 
-          <section class="options-section data-section" data-section="mostri" aria-labelledby="monsters-title" hidden>
-            <div class="section-heading">
-              <div><h2 id="monsters-title">Mostri</h2></div>
-            </div>
+          <section class="options-section data-section" id="panel-mostri" data-section="mostri" hidden>
             <article class="option-card compact-card">
               <div class="data-packs" data-monster-models></div>
             </article>
           </section>
 
-          <section class="options-section data-section" data-section="personaggi" aria-labelledby="characters-title" hidden>
-            <div class="section-heading">
-              <div><h2 id="characters-title">Personaggi</h2></div>
-            </div>
+          <section class="options-section data-section" id="panel-personaggi" data-section="personaggi" hidden>
             <article class="option-card compact-card">
               <div class="option-field five-tools-archive">
                 <span>Scena aperta</span>
@@ -257,15 +259,12 @@
             </article>
           </section>
 
-          <section class="options-section data-section" data-section="trasferimento" aria-labelledby="transfer-title" hidden>
-            <div class="section-heading">
-              <div><h2 id="transfer-title">Trasferimento</h2></div>
-            </div>
+          <section class="options-section data-section" id="panel-trasferimento" data-section="trasferimento" hidden>
             <article class="option-card compact-card">
-              <div class="option-card-heading"><div><h3>Dove stanno</h3></div></div>
+              <div class="option-card-heading"><div><h3>Posizione dei dati</h3></div></div>
               <ul class="data-where" data-platform-only="vtt" hidden>
-                <li>Campagna: archivio degli attori, Cronologia, Combat Log.</li>
-                <li>Biblioteca: libri di 5eTools, statblock, manuali.</li>
+                <li><strong>Campagna</strong> · Archivio degli attori, Cronologia e Registro</li>
+                <li><strong>Biblioteca</strong> · Libri di 5eTools, statblock e manuali</li>
               </ul>
               <ul class="data-where" data-platform-only="obr" hidden>
                 <li>Stanza: schede, opzioni condivise.</li>
@@ -298,7 +297,7 @@
               <div class="option-card-heading">
                 <div>
                   <h3>Importa i dati di Take Initiative</h3>
-                  <p>Mostra prima che cosa cambia; voce per voce resta la più recente. Prima di scrivere scarica i dati di adesso.</p>
+                  <p>Anteprima delle modifiche · Prevale la versione più recente.</p>
                 </div>
               </div>
               <ul class="campaign-import-plan" data-campaign-import-plan hidden></ul>

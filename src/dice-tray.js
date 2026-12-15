@@ -349,9 +349,9 @@ function renderSoundToggle(on) {
 // toggle turns through «Pubblico», «Nascosto» and «Al tavolo» (a public roll of the GM does not reach the table);
 // «Al tavolo» only while a table's window is connected (TD-17), when the host says so.
 const GM_VISIBILITIES = Object.freeze([
-  { value: "public", label: "Pubblico", title: "Lo vedono i giocatori, non il tavolo" },
-  { value: "hidden", label: "Nascosto", title: "Il tiro resta solo sul tuo schermo" },
-  { value: "table", label: "Al tavolo", title: "Lo vedono i giocatori e il tavolo" },
+  { value: "public", label: "Pubblico", audience: "per i giocatori", title: "Lo vedono i giocatori, non il tavolo" },
+  { value: "hidden", label: "Nascosto", audience: "solo per te", title: "Il tiro resta solo sul tuo schermo" },
+  { value: "table", label: "Al tavolo", audience: "per tutti", title: "Lo vedono i giocatori e il tavolo" },
 ]);
 let gmCycles = false;
 const gmVisibilities = () => (tableOpen() === false ? GM_VISIBILITIES.filter((item) => item.value !== "table") : GM_VISIBILITIES);
@@ -361,6 +361,9 @@ function renderGmVisibility(value) {
   hiddenToggle.dataset.visibility = entry.value;
   hiddenToggle.textContent = entry.label;
   hiddenToggle.title = entry.title;
+  rollButton.textContent = `Tira\n${entry.audience}`;
+  rollButton.setAttribute("aria-label", `Tira ${entry.audience}`);
+  rollButton.title = entry.title;
   hiddenToggle.setAttribute("aria-pressed", String(entry.value !== "public"));
 }
 
@@ -758,7 +761,12 @@ OBR.onReady(async () => {
   gmCycles = isGm && diceService.canRollToTable();
   if (gmCycles) renderGmVisibility("public");
   // TD-17: the table's window closed meanwhile: «Al tavolo» goes back to «Pubblico».
-  onTableOpenChange((open) => { if (gmCycles && !open && hiddenToggle.dataset.visibility === "table") renderGmVisibility("public"); });
+  onTableOpenChange((open) => {
+    if (gmCycles && !open && hiddenToggle.dataset.visibility === "table") {
+      renderGmVisibility("public");
+      setDetail("Tavolo chiuso. Tiro pubblico.");
+    }
+  });
   player = { id: String(OBR.player.id || ""), connectionId: String(connectionId || ""), name: String(name || "") };
   diceService.onRoll((record) => {
     if (!historyPanel.hidden) renderHistory(record);

@@ -1,4 +1,5 @@
 import { buildIconGlyph, setIconContent } from "./iconGlyph.js";
+import { bindPanelTabs } from "./panelTabs.js";
 import { registerInPageMenu } from "./inPageMenus.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
@@ -1176,6 +1177,7 @@ async function render(
   title.className = "history-title";
   // UR-2 of the VTT: the tab says «Registro»; the title says the fight, not «Registro» again.
   title.textContent = session?.name || "Combattimento";
+  title.title = title.textContent;
   titles.append(title);
 
   const close = document.createElement("button");
@@ -1227,12 +1229,6 @@ async function render(
   tabsBar.appendChild(tabSwitch);
 
   // Secondary Session Toolbar in Log
-  const sessionBar = document.createElement("div");
-  sessionBar.className = "session-bar";
-
-  const sessionBarLeft = document.createElement("div");
-  sessionBarLeft.className = "session-bar-left";
-
   const sessionPicker = document.createElement("select");
   sessionPicker.className = "session-select";
   sessionPicker.title = "Apri o riprendi un registro archiviato";
@@ -1263,7 +1259,9 @@ async function render(
       await scheduleRender(`Apertura fallita: ${error?.message || error}`, { pageRequest: null });
     }
   });
-  sessionBarLeft.appendChild(sessionPicker);
+  sessionPicker.setAttribute("aria-label", "Scegli il combattimento");
+  // The native picker occupies the title itself, leaving the rest of the header draggable.
+  titles.append(sessionPicker);
 
   const sessionBarActions = document.createElement("div");
   sessionBarActions.className = "session-bar-actions";
@@ -1525,7 +1523,7 @@ async function render(
     toolbarMenu("Gestisci registro", "log-more.svg", [clearLog, deleteLog, storageStats, retention]),
     importFile,
   );
-  sessionBar.append(sessionBarLeft, sessionBarActions);
+  tabsBar.appendChild(sessionBarActions);
 
   const clearConfirmation = document.createElement("div");
   clearConfirmation.className = "history-confirmation-banner";
@@ -1680,7 +1678,8 @@ async function render(
   const note = document.createElement("input");
   note.type = "text";
   note.disabled = !combatLogEnabled || !sceneLifecycle.isReady();
-  note.placeholder = "Aggiungi una nota manuale al combattimento…";
+  note.placeholder = "Nota sul combattimento…";
+  note.setAttribute("aria-label", "Nota sul combattimento");
   // The note being typed and its focus outlive the rebuilds an item change triggers.
   note.dataset.combatLogControl = "note";
   note.value = combatLogUiState.noteDraft;
@@ -1708,11 +1707,7 @@ async function render(
   const status = document.createElement("div");
   status.className = "history-status-bar";
   status.setAttribute("aria-live", "polite");
-  status.textContent = combatLogEnabled
-    ? (message || "Il registro non viene modificato dagli annullamenti: viene aggiunta una voce di annullamento.")
-    : (message
-      ? `${message} Registro combattimento disattivato: cronologia e sessioni esistenti restano disponibili.`
-      : "Registro combattimento disattivato: cronologia e sessioni esistenti restano disponibili.");
+  status.textContent = [message, combatLogEnabled ? "" : "Registrazione disattivata."].filter(Boolean).join(" ");
 
   const timeline = document.createElement("section");
   timeline.className = "history-timeline-scroll";
@@ -2006,11 +2001,22 @@ async function render(
     if (!filteredPresentation.events.length) {
       const empty = document.createElement("div");
       empty.textContent = !presentation.sessionSummary.hasSession
-        ? "Nessun registro attivo. Il primo evento registrabile creerà una sessione."
+        ? "Nessun registro attivo."
         : presentation.events.length
           ? "Nessun evento corrisponde ai filtri."
-          : "Il registro è vuoto. Le prossime operazioni verranno registrate qui.";
-      Object.assign(empty.style, { padding: "18px", textAlign: "center", color: "var(--obrt-muted)", overflowWrap: "anywhere" });
+          : "Il registro è vuoto.";
+      empty.className = "history-empty";
+      empty.setAttribute("role", "status");
+      if (presentation.events.length) {
+        const reset = button("Azzera filtri");
+        reset.addEventListener("click", () => {
+          search.value = category.value = participant.value = outcome.value = "";
+          search.focus();
+          rememberCombatLogFocus(search);
+          renderTimeline();
+        });
+        empty.append(reset);
+      }
       timeline.appendChild(empty);
       return;
     }
@@ -2118,43 +2124,18 @@ async function render(
   logPanel.className = "history-tab-panel";
   logPanel.dataset.panel = "log";
   logPanel.hidden = activeTab !== "log";
-  Object.assign(logPanel.style, {
-    display: activeTab === "log" ? "flex" : "none",
-    flexDirection: "column",
-    flex: "1 1 auto",
-    minHeight: "0",
-    overflow: "hidden",
-  });
-
-  logPanel.append(sessionBar, clearConfirmation, deleteConfirmation, filters, projectionRow, selectionBar, timeline, noteForm, status);
-
+  logPanel.append(clearConfirmation, deleteConfirmation, filters, projectionRow, selectionBar, timeline, noteForm, status);
   const undoPanel = makeUndoPanel(undoState, async (undoMessage) => scheduleRender(undoMessage));
-  Object.assign(undoPanel.style, {
-    display: activeTab === "undo" ? "flex" : "none",
-    flexDirection: "column",
-    flex: "1 1 auto",
-    minHeight: "0",
-    overflow: "hidden",
+  tabLogBtn.id = "tab-log";
+  tabUndoBtn.id = "tab-undo";
+  logPanel.id = "panel-log";
+  undoPanel.id = "panel-undo";
+  const selectTab = bindPanelTabs(tabSwitch, [[tabLogBtn, logPanel], [tabUndoBtn, undoPanel]], (index: number) => {
+    activeTab = index === 0 ? "log" : "undo";
+    sessionBarActions.hidden = activeTab !== "log";
+    sessionPicker.hidden = activeTab !== "log" || sessions.length < 2;
   });
-
-  tabLogBtn.addEventListener("click", () => {
-    activeTab = "log";
-    tabLogBtn.setAttribute("aria-selected", "true");
-    tabUndoBtn.setAttribute("aria-selected", "false");
-    logPanel.hidden = false;
-    logPanel.style.display = "flex";
-    undoPanel.hidden = true;
-    undoPanel.style.display = "none";
-  });
-  tabUndoBtn.addEventListener("click", () => {
-    activeTab = "undo";
-    tabLogBtn.setAttribute("aria-selected", "false");
-    tabUndoBtn.setAttribute("aria-selected", "true");
-    logPanel.hidden = true;
-    logPanel.style.display = "none";
-    undoPanel.hidden = false;
-    undoPanel.style.display = "flex";
-  });
+  selectTab(activeTab === "log" ? 0 : 1);
 
   shell.append(header, tabsBar, logPanel, undoPanel);
   app.replaceChildren(shell);

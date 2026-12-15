@@ -1766,7 +1766,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(maneuverDraft.targetId && !targetById(maneuverDraft.targetId)) maneuverDraft.targetId="";
     if(!maneuverDraft.targetId) maneuverDraft.targetId=(draft?.targetId && targetById(draft.targetId)?draft.targetId:"")
       || (selection.status==="single" && targetById(selection.target?.id)?selection.target.id:"");
-    $("pc-attack-title").textContent=actorName();
+    renderActorTitle();
     // On the button when the menu names it; the note below says what kind of attack it is.
     $("pc-attack-subtitle").textContent=pickerNamesRange?"":`${pickerNamesEntry?"":`${entry.label} · `}Attacco speciale in mischia`;
     // Rebuilt only when what it shows changes: a live update never eats a click in flight or closes the open select.
@@ -1906,7 +1906,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(entry?.mode==="turn-action"){renderTurnAction(entry);return;}
     const level=entry?.level;
     const isFeature=entry?.mode==="activate" || entry?.mode==="reference";
-    $("pc-attack-title").textContent=actorName();
+    renderActorTitle();
     // The picker's row names it and its group says what it is; otherwise this line does.
     $("pc-attack-subtitle").textContent=!entry || pickerNamesEntry?"":[plainLabel(entry.label),
       ...(isFeature?[entry.species?"Tratto di specie":"Capacità di classe"]:[level===0?"Trucchetto":`Incantesimo di ${level}° livello`])].filter(Boolean).join(" · ");
@@ -2139,7 +2139,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     } finally {launchBusy=false;launchSignature="";renderLaunch();}
   }
   function renderMonsterTrait(entry) {
-    $("pc-attack-title").textContent=actorName();
+    renderActorTitle();
     const kind={"monster-trait":"Tratto","monster-reaction":"Reazione","monster-legendary":"Azione leggendaria","monster-bonus":"Azione bonus",
       "form-trait":"Tratto della forma","form-action":"Azione della forma","form-reaction":"Reazione della forma","form-statblock":"Forma"}[entry.group] || "";
     $("pc-attack-subtitle").textContent=pickerNamesEntry?"":[plainLabel(entry.label),kind].filter(Boolean).join(" · ");
@@ -2239,7 +2239,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       }
     }
     const target=kind==="help" || kind==="stabilize"?targetById(turnActionDraft.targetId):null;
-    $("pc-attack-title").textContent=actorName();
+    renderActorTitle();
     $("pc-attack-subtitle").textContent=pickerNamesEntry?"":`${plainLabel(entry.label)} · Azione`;
     const request=turnActionRequest(entry);
     const blocker=turnActionBlocker(entry);
@@ -2469,6 +2469,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   // The title is who acts (D3 of the console's audit); what it does is in the picker, its details in the line under it.
   const actorName=()=>presentation?.item?.name || presentation?.item?.id || "Attacco";
+  function renderActorTitle(){
+    const title=$("pc-attack-title");
+    title.textContent=actorName();
+    title.title=title.textContent;
+  }
   const plainLabel=text=>String(text || "").replace(/^[\p{Extended_Pictographic}️‍\s]+/u,"").trim();
   // Beside the actor's name, when it acts on another's turn: its own turn is the normal case, and needs no word.
   const turnBadge=$("pc-attack-turn");
@@ -2497,7 +2502,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   function renderHeader() {
     const action=presentation?.action,attack=resolved();
-    $("pc-attack-title").textContent=actorName();
+    renderActorTitle();
     // The line under the picker: never what it already says, the entry's name, its tab, its level. When it says none of
     // them, the cantrip or spell chosen, not the action that records it; nothing else, the rest is above the damage.
     const named=attack?.cantrip?.name || attack?.spell?.name || "";

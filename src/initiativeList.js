@@ -2416,6 +2416,7 @@ async function openHistoryPopover({ participant = "" } = {}) {
       url: participant ? `/history-modal.html?participant=${encodeURIComponent(participant)}` : "/history-modal.html",
       width: 480,
       height: 640,
+      ...windowFit("history"),
       anchorReference: "POSITION",
       anchorPosition,
       anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },

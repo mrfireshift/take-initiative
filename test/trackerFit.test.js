@@ -25,6 +25,8 @@ test("GG-19: the VTT asks for a fitted window only from a host with fitWindows",
     assert.deepEqual(fitting.windowFit("compact", 156), { fit: { width: 360, height: 156 } });
     assert.deepEqual(fitting.windowFit("classic", 900), { fit: { width: 320, height: 320 } });
     assert.deepEqual(fitting.windowFit("party"), { fit: { width: 572, height: 320 } });
+    assert.deepEqual(fitting.windowFit("data"), { fit: { width: 540, height: 340 } });
+    assert.deepEqual(fitting.windowFit("history"), { fit: { width: 420, height: 440 } });
   } finally {
     if (previous === undefined) delete globalThis.window;
     else globalThis.window = previous;

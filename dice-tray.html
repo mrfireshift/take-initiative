@@ -351,6 +351,8 @@
         cursor: pointer;
         transition: background-color var(--obrt-motion-fast, 120ms) ease;
       }
+      #roll[aria-label] { white-space: pre-line; line-height: 1.15; font-size: var(--obrt-type-secondary); }
+      #roll[aria-label]::first-line { font-size: var(--obrt-type-body); }
       #roll:hover:not(:disabled) { background: var(--obrt-btn-primary-bg-hover, rgb(var(--obrt-accent-strong-rgb))); }
       #roll:disabled { opacity: var(--obrt-btn-disabled-opacity, .48); cursor: default; }
       button:focus-visible, input:focus-visible { outline: 2px solid rgba(var(--obrt-accent-pale-rgb), .9); outline-offset: 1px; }
@@ -412,7 +414,7 @@
           </div>
           <div id="result" aria-live="polite">
             <div id="barScore" hidden><div id="barTotal"></div><div id="barDetail"></div></div>
-            <div id="detail"></div>
+            <div id="detail" role="status"></div>
           </div>
           <div id="controls">
             <div class="field">

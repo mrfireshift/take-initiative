@@ -2,6 +2,7 @@
 // data that come from outside are kept: sources, manuals, bestiaries, characters, transfer. Opened by its tool, by the
 // Options' «Dati» row and by the Enciclopedia's «Manuali», each on its section. The same in the two versions.
 import OBR from "@owlbear-rodeo/sdk";
+import { windowFit } from "#platform";
 import { ID } from "./constants.js";
 import { openTrackedPopover } from "./popoverDragHost.js";
 import { getReferenceAnchor } from "./referencePopover.js";
@@ -21,6 +22,7 @@ export async function openDataCenter({ section = "", anchorPosition = null } = {
     id: DATA_CENTER_ID,
     url: dataCenterUrl(section),
     width: WIDTH,
+    ...windowFit("data"),
     height: Math.max(360, Math.min(760, Math.floor(Number(viewportHeight) - 92))),
     anchorReference: "POSITION",
     anchorPosition: anchorPosition || await getReferenceAnchor(),

@@ -202,6 +202,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
   function renderHeader() {
     const profile=presentation?.profile;
     $("boss-name").textContent=presentation?.item?.name || profile?.name || "Console Boss";
+    $("boss-name").title=$("boss-name").textContent;
     const parts=[];
     if(profile)parts.push(profile.name+" · "+bossPhaseLabel(profile.phaseId));
     if(Number.isSafeInteger(presentation?.round))parts.push("Round "+presentation.round);
@@ -241,6 +242,16 @@ export function bootBossActions(documentRef=document, overrides={}) {
   function renderLibrary(selected=null) {
     clear(profileSelect);
     const profiles=store.list();
+    const boundControls=$("boss-bound-controls"),cleanup=$("boss-library-cleanup");
+    if(boundControls)boundControls.hidden=!presentation?.profile;
+    if(cleanup)cleanup.hidden=!profiles.length;
+    $("boss-bind").hidden=$("boss-export").hidden=!profiles.length;
+    $("boss-unbind").hidden=!presentation?.binding;
+    profileSelect.disabled=!profiles.length;
+    if(!profiles.length){
+      const empty=node("option","Nessun profilo disponibile");
+      empty.value="";empty.disabled=true;empty.selected=true;profileSelect.appendChild(empty);
+    }
     profiles.forEach((profile,index)=>{
       const users=usersOf(profile);
       const flags=[sameRevision(profile,presentation?.binding)?"collegata qui":users.length?`in uso (${users.length})`:"",
@@ -250,6 +261,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
       if(selected?.profileId===profile.profileId && selected.profileRevision===profile.profileRevision) profileSelect.value=String(index);
     });
     const info=$("boss-profile-info");
+    if(info)info.hidden=!profiles.length && !presentation?.binding;
     if(info)info.textContent=presentation?.profile
       ? `Collegato: ${presentation.profile.name} (${presentation.profile.phaseId}, v${presentation.profile.profileVersion} · ${presentation.profile.profileRevision.slice(0,8)}). ${presentation.profile.abilities.length} capacità, ${presentation.profile.diagnostics?.length || 0} con risoluzione manuale.`
       : "Nessun profilo collegato a questo token.";
@@ -268,7 +280,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
     if(remove){const confirming=pendingCleanup?.kind==="remove";remove.textContent=confirming?"Conferma eliminazione":"Elimina revisione";
       remove.classList?.toggle?.("is-confirming",confirming);remove.disabled=busy || !store.list().length;}
     if(info)info.textContent=pendingCleanup?.message
-      || `${store.list().length} revisioni nella libreria di questo browser. Le revisioni in uso dai token di questa scena non vengono mai eliminate.`;
+      || `Revisioni locali · ${store.list().length}`;
   }
   function resetCleanup() {if(pendingCleanup){pendingCleanup=null;renderCleanup();}}
   // ---- boss resources: every 1/Round and 1/Phase counter and the mark's per-round use, cleared in one undoable command ----

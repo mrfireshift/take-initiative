@@ -71,7 +71,15 @@
     .apply.secondary:not(:disabled) { background: var(--obrt-btn-primary-bg); }
     .apply.secondary:hover:not(:disabled) { background: var(--obrt-btn-primary-bg-hover); }
     /* The profile's management. */
-    .manage { display: grid; gap: var(--obrt-space-md); }
+    .manage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .manage-import { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+    .manage-section:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .manage :is(.note, label) { min-width: 0; overflow-wrap: anywhere; }
+    .manage .caption { color: var(--obrt-text); font-size: var(--obrt-type-body); font-weight: var(--obrt-weight-semibold); text-transform: none; letter-spacing: normal; }
+    .manage .small { min-height: var(--obrt-h-control-sm); }
+    .manage .button-row { flex-wrap: wrap; }
+    .manage #boss-import { min-height: var(--obrt-h-control-md); background: var(--obrt-btn-primary-bg, rgb(var(--obrt-accent-rgb))); }
+    .manage #boss-file::file-selector-button { padding: 3px 6px; margin-right: 6px; border: 1px solid var(--line); border-radius: 5px; background: rgba(255,255,255,.08); color: inherit; font: inherit; cursor: pointer; }
     .manage label { display: grid; gap: 3px; }
     .manage select, .manage input[type=file] { width: 100%; min-height: var(--obrt-h-control-md); padding: 4px 7px; border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: var(--surface); }
     .button-row { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -152,21 +160,29 @@
       <section class="view" id="boss-manage-view" aria-label="Gestisci profilo" hidden>
         <div class="resolve-head"><button class="icon-button" id="boss-manage-back" type="button" title="Torna alle azioni" aria-label="Torna alle azioni">&larr;</button><h2 class="title">Gestisci profilo</h2></div>
         <div class="manage" id="boss-library">
-          <label><span class="caption">Importa stat block HTML o profilo JSON</span><input id="boss-file" type="file" accept=".html,.htm,.json,text/html,application/json" /></label>
-          <div class="button-row"><button class="small" id="boss-import" type="button">Importa</button></div>
-          <label><span class="caption">Definizione</span><select id="boss-profile"></select></label>
-          <div class="button-row"><button class="small" id="boss-bind" type="button">Collega al token</button><button class="small" id="boss-unbind" type="button">Scollega</button><button class="small" id="boss-export" type="button">Esporta JSON</button><button class="small" id="boss-refresh" type="button">Aggiorna</button></div>
-          <p class="note" id="boss-profile-info"></p>
-          <p class="note warning" id="boss-profile-warning" hidden></p>
-          <span class="caption">Risorse del boss</span>
-          <p class="note" id="boss-resource-info"></p>
-          <div class="button-row"><button class="small" id="boss-reset-resources" type="button">Azzera risorse</button></div>
-          <span class="caption">Aure del profilo</span>
-          <p class="note" id="boss-aura-info"></p>
-          <div class="button-row"><button class="small" id="boss-restore-auras" type="button">Ripristina aure</button></div>
-          <span class="caption">Pulizia della libreria locale</span>
-          <div class="button-row"><button class="small" id="boss-delete-revision" type="button">Elimina revisione</button><button class="small" id="boss-prune" type="button">Pulisci superate</button></div>
-          <p class="note" id="boss-cleanup-info"></p>
+          <div class="manage-import">
+            <label><span class="caption">Statblock HTML o profilo JSON</span><input id="boss-file" type="file" accept=".html,.htm,.json,text/html,application/json" /></label>
+            <div class="button-row"><button class="small" id="boss-import" type="button">Importa</button></div>
+          </div>
+          <div class="manage-section">
+            <label><span class="caption">Profilo del boss</span><select id="boss-profile"></select></label>
+            <div class="button-row"><button class="small" id="boss-bind" type="button">Collega al token</button><button class="small" id="boss-unbind" type="button">Scollega</button><button class="small" id="boss-export" type="button">Esporta JSON</button><button class="small" id="boss-refresh" type="button">Aggiorna</button></div>
+            <p class="note" id="boss-profile-info"></p>
+            <p class="note warning" id="boss-profile-warning" hidden></p>
+          </div>
+          <div class="manage-section" id="boss-bound-controls" hidden>
+            <span class="caption">Risorse del boss</span>
+            <p class="note" id="boss-resource-info"></p>
+            <div class="button-row"><button class="small" id="boss-reset-resources" type="button">Azzera risorse</button></div>
+            <span class="caption">Aure del profilo</span>
+            <p class="note" id="boss-aura-info"></p>
+            <div class="button-row"><button class="small" id="boss-restore-auras" type="button">Ripristina aure</button></div>
+          </div>
+          <div class="manage-section" id="boss-library-cleanup" hidden>
+            <span class="caption">Revisioni locali</span>
+            <div class="button-row"><button class="small" id="boss-delete-revision" type="button">Elimina revisione</button><button class="small" id="boss-prune" type="button">Pulisci superate</button></div>
+            <p class="note" id="boss-cleanup-info"></p>
+          </div>
         </div>
       </section>
     </main>

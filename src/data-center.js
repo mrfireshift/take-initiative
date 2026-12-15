@@ -3,6 +3,7 @@
 // data), in the sheet (the books of 5eTools) and in the Enciclopedia (the private packs), each in its section; since
 // DG-3 the VTT's copy of 5eTools, which was in the VTT's portal. No datum changes place: the components keep their
 // stores. For the GM.
+import { bindPanelTabs } from "./panelTabs.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { fiveToolsCopyManager, platformName } from "#platform";
 import { DATA_CENTER_SECTIONS, closeDataCenter } from "./dataCenterPopover.js";
@@ -64,8 +65,7 @@ async function mountMonsters() {
 }
 
 function showSection(section) {
-  for (const tab of root.querySelectorAll("[data-section-tab]")) tab.setAttribute("aria-pressed", String(tab.dataset.sectionTab === section));
-  for (const node of root.querySelectorAll("[data-section]")) node.hidden = node.dataset.section !== section;
+  root.querySelector(".options-scroll").scrollTop = 0;
   if (section === "manuali") void mountPacks().catch((error) => console.warn("[data-center] manuali:", error?.message || error));
   if (section === "mostri") void mountMonsters().catch((error) => console.warn("[data-center] mostri:", error?.message || error));
   if (section === "bestiari") void mountBooks().catch((error) => console.warn("[data-center] bestiari:", error?.message || error));
@@ -105,15 +105,17 @@ function mountPanels() {
 
 if (root) {
   root.addEventListener("click", (event) => {
-    const tab = event.target.closest("[data-section-tab]");
-    if (tab) { showSection(tab.dataset.sectionTab); return; }
     if (event.target.closest('[data-action="close"]')) void closeDataCenter();
   });
   OBR.onReady(async () => {
     const role = await OBR.player.getRole().catch(() => "");
     if (role !== "GM") { void closeDataCenter(); return; }
     mountPanels();
-    showSection(dataCenterSectionOf(location.search));
+    const tabs = [...root.querySelectorAll("[data-section-tab]")];
+    const select = bindPanelTabs(root.querySelector(".data-tabs"),
+      tabs.map(tab => [tab, root.querySelector(`[data-section="${tab.dataset.sectionTab}"]`)]),
+      index => showSection(tabs[index].dataset.sectionTab));
+    select(tabs.findIndex(tab => tab.dataset.sectionTab === dataCenterSectionOf(location.search)));
   });
   window.addEventListener("pagehide", () => {
     for (const panel of disposers) panel?.dispose?.();

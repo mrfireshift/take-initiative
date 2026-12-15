@@ -409,7 +409,10 @@ test("TD-17: «Al tavolo» del GM solo con la finestra del tavolo collegata (con
   const { readFileSync } = await import("node:fs");
   const tray = readFileSync(new URL("../src/dice-tray.js", import.meta.url), "utf8");
   assert.match(tray, /tableOpen\(\) === false \? GM_VISIBILITIES\.filter\(\(item\) => item\.value !== "table"\)/);
-  assert.match(tray, /onTableOpenChange\(\(open\) => \{ if \(gmCycles && !open && hiddenToggle\.dataset\.visibility === "table"\) renderGmVisibility\("public"\); \}\);/);
+  assert.match(tray, /onTableOpenChange\(\(open\) => \{\s*if \(gmCycles && !open && hiddenToggle\.dataset\.visibility === "table"\) \{\s*renderGmVisibility\("public"\);\s*setDetail\("Tavolo chiuso\. Tiro pubblico\."\);/);
+  assert.match(tray, /value: "public", label: "Pubblico", audience: "per i giocatori"/);
+  assert.match(tray, /value: "hidden", label: "Nascosto", audience: "solo per te"/);
+  assert.match(tray, /value: "table", label: "Al tavolo", audience: "per tutti"/);
 });
 
 test("TD-20: chi può prendere i dadi dalla mappa, e chi vede il tiro di nuovo", () => {

@@ -68,11 +68,16 @@
 .attack-reaction-note { margin: 0; flex: 1 1 auto; min-width: 0; font-size: var(--obrt-type-secondary); line-height: 1.3; }
 .attack-reaction-amount { flex: 0 0 52px; width: 52px; min-height: 24px; padding: 2px 4px; border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: var(--surface); color: inherit; }
 .attack-reaction .mini-button { flex: 0 0 auto; }
-/* Tabs change page: light and underlined, so that the outcome stays the panel's strongest control. */
-.picker-tabs { display: flex; gap: 14px; overflow: visible; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
-.picker-tabs button { min-height: var(--obrt-hit-min); padding: 0; border: 0; background: none; color: var(--muted); }
-.picker-tabs button:hover { color: #fff; }
-.picker-tabs button[aria-pressed="true"] { color: #fff; background: none; box-shadow: inset 0 -2px 0 rgb(var(--obrt-accent-light-rgb)); }
+/* Match the quiet selection in Options, distinct from the outcomes below. */
+.segmented.picker-tabs[hidden] { display: none; }
+.segmented.picker-tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: rgba(var(--obrt-surface-rgb, 15, 23, 42), .72); }
+.picker-tabs button { flex: 1 0 auto; min-height: var(--obrt-tab-height); padding: 0 5px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font-size: var(--obrt-type-secondary); }
+.picker-tabs button:hover { color: #fff; background: rgba(255,255,255,.06); }
+.picker-tabs button[aria-pressed="true"] { color: #fff; background: rgba(var(--obrt-accent-rgb), .35); }
+.picker-tabs button:focus-visible { outline: 2px solid rgb(var(--obrt-accent-light-rgb)); outline-offset: -2px; }
+body:not([data-minimized="true"]) :is(#pc-attack-title, #boss-name) {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere;
+}
 /* The spells tab: a list by level instead of a select (every spell in view, one click each), in a box of its own: where
    the list ends and the card of what is chosen begins. A short list is as tall as its rows (filterPicker). The rows take
    the list's columns, so that the cost starts at one point on every row and the uses end on the right. */

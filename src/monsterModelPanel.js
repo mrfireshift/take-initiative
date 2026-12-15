@@ -97,11 +97,14 @@ export function mountMonsterModelPanel(container, {
     const edit = el("button", "secondary", "Apri");
     edit.type = "button";
     edit.dataset.monsterModelEdit = model.key;
+    edit.setAttribute("aria-label", `Apri la scheda di ${model.name}`);
+    open.setAttribute("aria-label", `${open.textContent} · ${model.name}`);
     edit.addEventListener("click", () => void Promise.resolve(openEditor(model.ref)).catch((error) => console.warn("[monster-models] scheda:", error?.message || error)));
     const remove = el("button", "secondary", state.armed === model.key ? "Conferma" : "Togli");
     remove.type = "button";
     remove.disabled = state.busy;
     remove.dataset.monsterModelRemove = model.key;
+    remove.setAttribute("aria-label", `${remove.textContent} · ${model.name}`);
     remove.addEventListener("click", () => void removeModel(model));
     head.append(portrait(model), info, edit, open, remove);
     item.append(head);
