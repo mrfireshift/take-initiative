@@ -1,3 +1,5 @@
+import { announceImpacts } from "./consoleImpacts.js";
+import { struckTargets } from "./consoleImpactCore.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { pcAttackBreathAction } from "./pcAttackCore.js";
@@ -124,7 +126,7 @@ const refreshPillLabels = async ids => {const {refreshConditionLabels}=await imp
 // Nothing on a miss or on a save that left the creature as it was (29/11).
 async function emitCantripVisual({spellId,casterId,targetIds,eventId,lifecycleId=eventId,persistent=false,sceneEpoch}) {
   const {emitMatchedSpellVisual}=await import("./embersMatchedVisualRenderer.js");
-  return emitMatchedSpellVisual({spellId,casterId,targetIds,eventId,lifecycleId,persistent,sceneEpoch});
+  return emitMatchedSpellVisual({spellId,casterId,targetIds,impactIds:targetIds,eventId,lifecycleId,persistent,sceneEpoch});
 }
 // Temporary hit points (Inspiring Smite): the HP bar, HP text, hpMemory and labels, like a damage projection but
 // without its concentration warnings and save reminders (nothing was damaged).
@@ -152,7 +154,8 @@ export function createPcAttackRuntime({
   // After the commit, once (never on a retry): the cantrip's animation from the caster to its targets, but never on a
   // miss («Mancato»: nothing reached the target). Never awaited: the animation never delays or fails the command.
   const animateCantrip=({spellId,casterId,targetIds,eventId,lifecycleId=eventId,persistent=false,scope})=>{
-    if(!spellId || !scope.isCurrent()) return;
+    if(!scope.isCurrent()) return;
+    if(!spellId) return announceImpacts(targetIds,scope.epoch);
     void Promise.resolve().then(()=>emitVisual({spellId,casterId,targetIds,eventId,lifecycleId,persistent,sceneEpoch:scope.epoch}))
       .catch(error=>console.warn("[pc-attack] matched visual:",error?.message || error));
   };
@@ -320,6 +323,10 @@ export function createPcAttackRuntime({
       if(result.duplicate!==true && reached) animateCantrip({spellId:plan.causality.cantrip?.spellId || plan.causality.spell?.spellId || woven?.spellId,casterId:scope.item.id,
         targetIds:[targetItem.id,...(woven?.secondaryTargetId?[woven.secondaryTargetId]:[])],eventId:attackInstanceId,
         lifecycleId:withPill?`${attackInstanceId}:spell`:attackInstanceId,persistent:withPill,scope});
+      if(result.duplicate!==true && scope.isCurrent()) {
+        const animated = reached ? [targetItem.id,woven?.secondaryTargetId] : [];
+        announceImpacts(struckTargets(plan.causality.targets).filter(id=>!animated.includes(id)),scope.epoch);
+      }
       const warnings=[];
       // Post-commit projections run once; they never mutate canonical HP.
       const damaged=[...(plan.change?.changed?[{item:targetItem,change:plan.change}]:[]),
@@ -535,6 +542,7 @@ export function createPcAttackRuntime({
       }
       const warnings=[];
       if(result.duplicate!==true && scope.isCurrent()) {
+        announceImpacts(struckTargets(plan.causality.targets),scope.epoch);
         if(plan.change?.changed) {
           try {warnings.push(...(await postDamage({item:targetItem,change:plan.change,result,sceneEpoch:scope.epoch,
             sceneIdentity:scope.scene.sceneIdentity,isCurrent:scope.isCurrent,sourceId:scope.item.id}) || []));}

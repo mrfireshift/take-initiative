@@ -255,6 +255,30 @@ function sleep(ms) {
 }
 const timingOf = (item) => item?.metadata?.[ANIMATION_META_KEY];
 
+test("console: no clip required, one hit per target including the caster, manual HP writes are silent", async () => {
+  resetLocal();
+  await unmountEmbersMatchedVisualRenderer();
+  mountEmbersMatchedVisualRenderer();
+  reactions.length = 0;
+  try {
+    await sdkStub.scene.items.updateItems(["target-1"], ([item]) => { item.metadata.hp = 5; });
+    await sleep(20);
+    assert.deepEqual(reactions, []);
+    const impactIds = ["target-1", "caster-1", "target-1"];
+    await emitMatchedSpellVisual({ spellId: "no-clip", impactIds });
+    await sleep(30);
+    assert.deepEqual(reactions.map(r => r[1]), ["target-1", "caster-1"]);
+    assert.equal(reactions[0][2].at, reactions[1][2].at);
+    reactions.length = 0;
+    await emitMatchedSpellVisual({ spellId: "banishment", casterId: "caster-1", targetIds: ["target-1"],
+      impactIds: ["target-1"], eventId: "unique-hit" });
+    await sleep(130);
+    assert.deepEqual(reactions.map(r => r[1]), ["target-1"]);
+  } finally {
+    await unmountEmbersMatchedVisualRenderer();
+  }
+});
+
 test("AN-1: a matched spell's layers say when they play, on the cast's instant plus their delay", async () => {
   resetLocal();
   clockOffset = 0;

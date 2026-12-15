@@ -10,6 +10,8 @@ let mutationResult;
 let mutationResults = null;
 let mutationGate = null;
 const mutationCalls = [];
+const impacts = [];
+mock.module("../src/consoleImpacts.js", { exports: { announceImpacts: ids => impacts.push(ids) } });
 const warningCalls = [];
 const sceneContextCalls = [];
 const executedCommandIds = new Set();
@@ -180,6 +182,7 @@ function configureRuntime({ activationId = "reminder-concentration-1" } = {}) {
   executedCommandIds.clear();
   historyEntryWrites.clear();
   backgroundExecutionCount = 0;
+  impacts.length = 0;
   hpBarSyncCalls = 0;
   hpTextSyncCalls = 0;
   hpMemorySyncCalls = 0;
@@ -268,6 +271,7 @@ test("propaga l'ID della Effects History entry deferred al warning di concentraz
 
   assert.equal(result.status, "applied");
   assert.equal(result.mutation.historyPending, true);
+  assert.deepEqual(impacts, [["target"]]);
   assert.equal(mutationCalls.length, 1);
   assert.equal(mutationCalls[0].options.deferHistory, true);
   assert.match(

@@ -1,3 +1,4 @@
+import { announceImpacts } from "./consoleImpacts.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import {
@@ -703,6 +704,7 @@ async function executeReminderResolution({
     };
   }
 
+  if (!mutation?.duplicate && plan.damage?.amount > 0) announceImpacts([plan.targetId], sceneEpoch);
   return completeReminderResolution({
     mutation,
     plan,

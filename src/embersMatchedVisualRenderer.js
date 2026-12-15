@@ -20,6 +20,7 @@ import { hostAnimation, hostClock } from "#platform";
 import { layerSchedule, remainingLife, timingMetadata } from "./animationClockCore.js";
 import { animationLightFor } from "./animationLightCore.js";
 import { animationClipArea } from "./areaWallsCore.js";
+import { IMPACT_CHANNEL, announceImpacts, receiveImpacts } from "./consoleImpacts.js";
 import { hitReactions, shakeReaction } from "./animationReactionCore.js";
 
 const LOCAL_META = "com.thebigpicture.initiative/embersMatchedVisual";
@@ -368,7 +369,7 @@ function reactTo(event, layer, plan, playAt, duration, loop) {
   const animation = playAt === null ? null : hostAnimation();
   if (!animation || event.mode === "end") return;
   const area = animationClipArea(layer, event.spellId) !== null;
-  for (const hit of hitReactions({ layer, url: plan.url, casterId: event.casterId, targetIds: event.targetIds, playAt, duration, loop: !!loop, area })) {
+  if (!event.consoleResolved) for (const hit of hitReactions({ layer, url: plan.url, casterId: event.casterId, targetIds: event.targetIds, playAt, duration, loop: !!loop, area })) {
     animation.hit(hit.tokenId, { color: hit.color, at: hit.at });
   }
   const shake = shakeReaction({ spellId: event.spellId, playAt, loop: !!loop, area });
@@ -620,7 +621,21 @@ function createEventId(spellId, eventId) {
   return `embers-${String(spellId || "effect").trim()}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export async function emitMatchedSpellVisual({
+// The console decides who was struck. Use the same clip plans for timing even when a window
+// cannot load the movie. Unmatched spells and layers without a target still give feedback.
+export async function emitMatchedSpellVisual({ impactIds, ...options } = {}) {
+  if (!Array.isArray(impactIds) || !hostAnimation()) return emitSpell(options);
+  const epoch = options.sceneEpoch ?? currentSceneEpoch();
+  const timings = [];
+  try {
+    return await emitSpell({ ...options, timings });
+  } finally {
+    announceImpacts(impactIds, epoch, timings);
+  }
+}
+
+async function emitSpell({
+  timings,
   spellId = "",
   casterId = "",
   targetIds = [],
@@ -643,7 +658,7 @@ export async function emitMatchedSpellVisual({
     return { sent: false, reason: "fireball-owned-by-dedicated-renderer" };
   }
   return emitVisual({
-    spellId: normalizedSpellId,
+    spellId: normalizedSpellId, timings,
     casterId,
     targetIds,
     zoneId,
@@ -791,6 +806,7 @@ async function buildSceneVisualEvent({
 }
 
 async function emitVisual({
+  timings,
   spellId,
   casterId,
   targetIds,
@@ -840,6 +856,16 @@ async function emitVisual({
   // AN-1: the instant of the cast on the host's common clock, for every window (none on Owlbear).
   const castAt = clockNow();
   if (castAt !== null) event.startAt = castAt;
+  if (timings && castAt !== null) {
+    event.consoleResolved = true;
+    for (const layer of event.layers) {
+      const plan = matchedVisualLayerPlan(layer, event.dpi);
+      if (!plan?.url || layer.persistent) continue;
+      const duration = Array.isArray(plan.duration) ? plan.duration[0] : plan.duration;
+      timings.push(...hitReactions({ layer, url: plan.url, targetIds, duration,
+        playAt: castAt + Math.max(0, Number(layer.delay) || 0), area: animationClipArea(layer, spellId) !== null }));
+    }
+  }
   try {
     // A hidden caster or target: only the GM sees the animation (lot L16).
     const destination = await broadcastDestinationForTokens([casterId, ...(Array.isArray(targetIds) ? targetIds : [])]);
@@ -1118,7 +1144,8 @@ export function mountEmbersMatchedVisualRenderer() {
   if (unsubscribe) return true;
   startTransientVisualSweeper();
   setupSceneEpochSubscription();
-  unsubscribe = OBR.broadcast.onMessage(EMBERS_MATCHED_VISUAL_CHANNEL, (event) => {
+  const stopHits = hostAnimation() ? OBR.broadcast.onMessage(IMPACT_CHANNEL, receiveImpacts) : null;
+  const stopClips = OBR.broadcast.onMessage(EMBERS_MATCHED_VISUAL_CHANNEL, (event) => {
     const data = event?.data;
     if (!data) return;
     const localEpoch = currentSceneEpoch();
@@ -1127,6 +1154,7 @@ export function mountEmbersMatchedVisualRenderer() {
     const scheduleEvent = hasOneShotLayers(localEvent) ? scheduleIndependent : schedule;
     scheduleEvent(() => renderEvent(localEvent), 0, localEvent?.lifecycleId);
   });
+  unsubscribe = () => { stopHits?.(); stopClips?.(); };
   // Every client follows the scene itself: on players the shared scene epoch is not driven by the
   // GM-only mutation service, so a scene change would otherwise leave the previous scene's state.
   if (!sceneReadyUnsubscribe && typeof OBR.scene?.onReadyChange === "function") {

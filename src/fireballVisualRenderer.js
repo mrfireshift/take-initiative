@@ -529,6 +529,7 @@ export async function emitFireballVisual({
   eventId = "",
   sceneEpoch = null,
   targetIds = [],
+  onExplosion,
 } = {}) {
   const originEpoch = Number.isInteger(sceneEpoch) ? sceneEpoch : currentSceneEpoch();
   if (!await animationsEnabled()) {
@@ -565,7 +566,13 @@ export async function emitFireballVisual({
     const visualEvent = { ...event, embersExistingItemIds, sceneEpoch: originEpoch };
     // AN-1: the instant of the cast on the host's common clock, for every window (none on Owlbear).
     const castAt = clockNow();
-    if (castAt !== null) visualEvent.startAt = castAt;
+    if (castAt !== null) {
+      visualEvent.startAt = castAt;
+      if (onExplosion) {
+        const plan = fireballVideoPlan(visualEvent);
+        if (plan) onExplosion(plan.explosion.url, castAt + plan.explosionDelay);
+      }
+    }
     // A hidden caster: only the GM sees the ray (lot L16).
     const destination = await broadcastDestinationForTokens(casterId);
     await OBR.broadcast.sendMessage(

@@ -2,6 +2,7 @@
 // damage on the attacker is a command of its own, with its History entry and the usual post-damage projections;
 // Shield is cast as the spellbook casts it (slot and reaction in its command); the other reactions open the spell
 // panel ready for them.
+import { announceImpacts } from "./consoleImpacts.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem, damageTypeLabel, RESISTANCE_VULNERABILITY } from "./damageDefensesCore.js";
@@ -47,6 +48,7 @@ export async function applyRetaliationDamage({ attackerId = "", amount = 0, type
     history: { kind: "spell-retaliation", label: historyLabel, payload: { retaliation: { label, damage, type } } },
   });
   requireAppliedEffectsMutation(result);
+  if (!result.duplicate) announceImpacts([item.id], sceneEpoch);
   await postBossDamage({ item, change, result, sceneEpoch, sceneIdentity: scene?.sceneIdentity, isCurrent: () => isCurrentSceneEpoch(sceneEpoch) });
   return { ok: true, damage, message };
 }

@@ -61,6 +61,8 @@ import {
   ZERO_HP_UNCONSCIOUS_TYPE,
 } from "./hpConditionRulesCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
+import { announceImpacts } from "./consoleImpacts.js";
+import { struckTargets } from "./consoleImpactCore.js";
 import { emitMatchedSpellVisual } from "./embersMatchedVisualRenderer.js";
 import { currentSceneEpoch } from "./sceneEpoch.js";
 import {
@@ -2347,6 +2349,8 @@ export async function executeSpellActiveResolution({
     },
   });
   requireAppliedEffectsMutation(mutation);
+  if (!mutation.duplicate) announceImpacts(struckTargets([...causalTargets,
+    ...attackEntries.map(entry => ({ id: entry.targetId, outcome: entry.attackOutcome }))]), sceneEpoch);
   // A missed attack changes nothing, so the coordinator keeps no History entry and the combat log hears nothing of it:
   // it is recorded in the log alone, as a cast that spends nothing (spellCastRecord.js), like the PC console's misses.
   if (attackSummary && !mutation.historyEntryId && !mutation.historyEntry?.id && mutation.historyPending !== true
@@ -2879,6 +2883,8 @@ export async function executeSpellApplication({
       spellId: spell?.id,
       casterId,
       targetIds: visualTargetIds,
+      impactIds: mutation.duplicate ? [] : [...struckTargets(initialDamageMutation.targets),
+        ...visualTargetIds.filter(id => ["hit", "critical"].includes(intent.attackOutcome) || intent.saveOutcomes?.[id] === "failed")],
       eventId: instanceId,
       lifecycleId: instanceId,
       sceneEpoch: matchedVisualSceneEpoch,

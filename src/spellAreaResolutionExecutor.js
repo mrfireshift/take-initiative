@@ -188,6 +188,9 @@ import { validateBossActionProfile, bossSpellReferenceIds } from "./bossActionPr
 import { createBossActionProfileStore } from "./bossActionProfileStore.js";
 import { syncHPBatchToMemory } from "./hpMemory.js";
 import { syncHPBarNow, syncHPTextBatchNow } from "./hpbar-items.js";
+import { announceImpacts } from "./consoleImpacts.js";
+import { areaImpacts } from "./consoleImpactCore.js";
+import { hitReactions } from "./animationReactionCore.js";
 import { emitFireballVisual } from "./fireballVisualRenderer.js";
 import { emitMatchedSpellVisual } from "./embersMatchedVisualRenderer.js";
 import { isMatchedSpellVisualSpell } from "./embersMatchedVisualCore.js";
@@ -3181,9 +3184,11 @@ export async function executeSpellAreaResolution(
       onPreviewError: (error) => warnings.push(normalizedError(error, "hp-visual-preview")),
     });
   }
+  let explosion, fireball;
   if (plan.fireballVisualContext) {
     visualEvents.push({ type: "fireball", phase: "pre-commit", spellId: plan.spell.id });
-    void runtime.emitFireballVisual(plan.fireballVisualContext).catch((error) => {
+    fireball = runtime.emitFireballVisual({ ...plan.fireballVisualContext, targetIds: [],
+      onExplosion: (url, playAt) => { explosion = { url, playAt }; } }).catch((error) => {
       warnings.push(normalizedError(error, "fireball-visual"));
     });
   }
@@ -3517,11 +3522,16 @@ export async function executeSpellAreaResolution(
     });
   }
 
-  if (plan.matchedVisualContext && !suppressMatchedVisual && !teleportVisualSent) {
+  const impactIds = suppressMatchedVisual || coordinatedMutation?.duplicate ? [] : areaImpacts(plan);
+  if (plan.matchedVisualContext && !suppressMatchedVisual && !teleportVisualSent && !plan.fireballVisualContext) {
     visualEvents.push({ type: "matched-spell", phase: "post-commit", spellId: plan.spell.id });
-    void runtime.emitMatchedSpellVisual(plan.matchedVisualContext).catch((error) => {
+    void runtime.emitMatchedSpellVisual({ ...plan.matchedVisualContext, impactIds }).catch((error) => {
       warnings.push(normalizedError(error, "matched-spell-visual"));
     });
+  } else {
+    // Both the commit and the optional beam plan must be known, in either order. Never block the command.
+    void Promise.resolve(fireball).then(() => announceImpacts(impactIds, runtime.visualSceneEpoch ?? sceneEpoch,
+      explosion ? hitReactions({ ...explosion, targetIds: impactIds, area: true }) : []));
   }
   const hpChanges = hpResultChanges(entries);
   const committedHpUpdates = sharedHpCommittedUpdates(coordinatedMutation, entries);
