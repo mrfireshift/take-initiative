@@ -154,7 +154,7 @@ import {
 } from "./initiativeSelectionProjectionCore.js";
 // L5-3 of the VTT's docs/PIANO_FASE_5.md: the fight's events to the VTT's host (nothing on Owlbear).
 import { gameEventSummary, gameEventsBetween } from "./gameEventsCore.js";
-import { fitTrackerPage, hasCapability, openHostOptions, reportGameEvent, words as platformWords } from "#platform";
+import { fitTrackerPage, hasCapability, hasHostOptions, openHostOptions, reportGameEvent, words as platformWords } from "#platform";
 import {
   advanceInitiativeState,
   createSerialProcessor,
@@ -12620,7 +12620,7 @@ try {
     if (!roundHistorySlot.isConnected) roundPill.appendChild(roundHistorySlot);
     if (!hasBtn) roundResetSlot.appendChild(makeRoundResetBtn());
     if (!hasAddAllBtn) roundActions.appendChild(makeAddAllInitiativeBtn());
-    if (!hasOptionsBtn) roundHistorySlot.appendChild(optionsPanelButton);
+    if (!hasOptionsBtn && !hasHostOptions()) roundHistorySlot.appendChild(optionsPanelButton);
     if (!hasHistoryBtn) roundHistorySlot.appendChild(makeHistoryBtn());
     if (!hasGroupRestBtn) roundHistorySlot.querySelector('[data-history="1"]')?.after(makeGroupRestBtn());
     if (!hasPartyGlanceBtn) roundHistorySlot.querySelector('[data-group-rest="1"]')?.after(makePartyGlanceBtn());

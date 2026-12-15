@@ -40,6 +40,13 @@ test("«Dati» is an action of the tracker's \"…\" menu, after «Opzioni»", (
   assert.match(menu, /\{ action: "data-center", label: "Dati", icon: "data-center\.svg" \}/);
 });
 
+test("the tracker defers its options to a host that already offers them, including in the compact menu", () => {
+  const tracker = readFileSync(new URL("../src/initiativeList.js", import.meta.url), "utf8");
+  const menu = readFileSync(new URL("../src/compactAdminMenu.js", import.meta.url), "utf8");
+  assert.ok(tracker.includes("if (!hasOptionsBtn && !hasHostOptions()) roundHistorySlot.appendChild(optionsPanelButton)"));
+  assert.ok(menu.includes('action !== "options" || !hasHostOptions()'));
+});
+
 test("outside a host there are no host options: Take Initiative keeps its own", () => {
   assert.equal(platform.hasHostOptions(), false);
   assert.equal(platform.openHostOptions(), false);

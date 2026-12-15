@@ -1,3 +1,4 @@
+import { hasHostOptions } from "#platform";
 import { buildIconGlyph } from "./iconGlyph.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
@@ -76,7 +77,7 @@ if (requestId) {
     { action: "data-center", label: "Dati", icon: "data-center.svg" },
     { action: "add-all", label: "Aggiungi attori", icon: "plus.svg" },
     { action: "clear-initiative", label: "Svuota iniziativa", icon: "delete.svg", danger: true },
-  ].forEach(addAction);
+  ].filter(({ action }) => action !== "options" || !hasHostOptions()).forEach(addAction);
 
   shell.tabIndex = -1;
   requestAnimationFrame(() => {
