@@ -30,14 +30,17 @@
       </header>
 
       <div class="options-toolbar">
-        <div class="scope-switch" role="group" aria-label="Scope condiviso da modificare">
+        <div class="scope-switch" role="group" aria-label="Ambito delle impostazioni">
           <button type="button" data-scope="room" aria-pressed="true">Stanza</button>
           <button type="button" data-scope="scene" aria-pressed="false">Questa scena</button>
         </div>
+        <input id="options-search" type="search" aria-label="Cerca nelle opzioni" placeholder="Cerca nelle opzioni" />
+        <select id="options-jump" aria-label="Vai alla sezione"><option value="">Vai alla sezione</option></select>
       </div>
 
       <div id="options-scroll" class="options-scroll">
         <div id="options-error" class="message error" hidden></div>
+        <div id="options-empty" role="status" hidden>Nessuna opzione trovata in questo ambito.</div>
 
         <!-- UR-12 of the VTT (UR-D5 (a)): with the VTT's «Opzioni» this section and «Dati» are there (options-modal.js). -->
         <section class="options-section" aria-labelledby="gm-view-title" data-host-options-elsewhere>

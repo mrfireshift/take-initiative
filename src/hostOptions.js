@@ -3,7 +3,7 @@
 // size among the settings of this window. Nothing on Owlbear (the platform answers false).
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
-import { hasHostOptions, offerHostOptions, offerHostSettings } from "#platform";
+import { hasCapability, hasHostOptions, offerHostOptions, offerHostSettings } from "#platform";
 import { openTrackedPopover } from "./popoverDragHost.js";
 import { getReferenceAnchor } from "./referencePopover.js";
 import { runtimeOptionsService, broadcastRuntimeOptionsInvalidation } from "./options/optionsRuntime.js";
@@ -21,6 +21,7 @@ export async function openOptionsWindow() {
     id: OPTIONS_POPUP_ID,
     url: "/options-modal.html",
     width: OPTIONS_WIDTH,
+    ...(hasCapability("fitWindows") ? { fit: { width: 460, height: 360 } } : {}),
     height: Math.max(360, Math.min(800, Math.floor(Number(viewportHeight) - 92))),
     anchorReference: "POSITION",
     anchorPosition: await getReferenceAnchor(),

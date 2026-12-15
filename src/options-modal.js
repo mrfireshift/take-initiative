@@ -307,6 +307,36 @@ function render() {
   }
   renderReactionOptions();
   renderPreview();
+  filterOptions();
+}
+
+// Scope, profile and platform own [hidden]. A search must never undo their decisions.
+const searchOptions = document.getElementById("options-search");
+const jumpOptions = document.getElementById("options-jump");
+const optionsScroll = document.getElementById("options-scroll");
+const folded = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("it");
+function filterOptions() {
+  const query = folded(searchOptions.value.trim());
+  const matches = element => !query || folded(element.innerText + " " + element.title).includes(query);
+  const choices = [];
+  for (const section of optionsScroll.querySelectorAll(".options-section")) {
+    if (section.hidden) continue;
+    section.classList.remove("search-miss");
+    const heading = section.querySelector("h2");
+    const rows = section.querySelectorAll(":scope > .option-toggle, :scope > .option-field, .option-card");
+    for (const row of rows) row.classList.remove("search-miss");
+    const whole = matches(heading);
+    if (!whole) {
+      const keep = matches(section);
+      if (!keep) { section.classList.add("search-miss"); continue; }
+      const rejected = [...rows].filter(row => !row.closest("[hidden]") && !matches(row));
+      for (const row of rejected) row.classList.add("search-miss");
+    }
+    choices.push(new Option(heading.textContent.trim(), heading.id));
+  }
+  jumpOptions.replaceChildren(new Option("Vai alla sezione", ""), ...choices);
+  jumpOptions.disabled = !choices.length;
+  document.getElementById("options-empty").hidden = choices.length > 0;
 }
 
 // Lot GA4 of docs/STUDIO_GIOCO_ONLINE.md: the «Giocatori» card, in the Online profile and the room scope only. Its
@@ -553,10 +583,17 @@ async function cleanRuntimeData() {
 }
 
 function bindControls() {
+  searchOptions.addEventListener("input", () => { filterOptions(); optionsScroll.scrollTop = 0; });
+  jumpOptions.addEventListener("change", () => {
+    const section = document.getElementById(jumpOptions.value)?.closest(".options-section");
+    if (section) optionsScroll.scrollTop += section.getBoundingClientRect().top - optionsScroll.getBoundingClientRect().top - 8;
+    jumpOptions.value = "";
+  });
   root.addEventListener("click", (event) => {
     const scope = event.target.closest("[data-scope]")?.dataset.scope;
     if (scope === "room" || scope === "scene") {
       editScope = scope;
+      optionsScroll.scrollTop = 0;
       render();
       return;
     }
