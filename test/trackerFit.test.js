@@ -63,3 +63,71 @@ test("UR revision of the VTT: the narrow tracker keeps room on both sides of its
   assert.match(FIT_RULES, /\[data-fit-part="track"\] \{ box-sizing: border-box; padding-left: 30px !important; padding-right: 8px !important; \}/);
   assert.match(FIT_RULES, /width: 100% !important; margin-left: 0 !important; margin-right: 0 !important;/);
 });
+
+test("UR-14: only the projected tracker is passive, even with a table connected to all three windows", async () => {
+  const saved = { window: globalThis.window, document: globalThis.document };
+  try {
+    for (const role of ["gm", "table", "player"]) {
+      const platform = await import("../src/platform/vtt/index.js?ur14-" + role);
+      const classes = new Set();
+      const styles = new Map();
+      globalThis.document = {
+        documentElement: { classList: { add: name => classes.add(name) } },
+        head: { appendChild: node => styles.set(node.id, node.textContent) },
+        getElementById: id => styles.get(id),
+        createElement: () => ({}),
+      };
+      globalThis.window = { __tivttHost: {
+        contractVersion: `${CONTRACT_MAJOR}.51`, sdk: {}, capabilities: { fitWindows: true, tableDice: true },
+        tableOpen: () => true,
+        tableScreen: () => role === "table" ? { pxPerMm: 4, calibrated: false } : null,
+      } };
+      assert.equal(platform.fitTrackerPage({}), true);
+      assert.equal(platform.fitTrackerPage({}), true);
+      assert.equal(classes.has("ti-projection"), role === "table");
+      assert.equal(!!document.documentElement.inert, role === "table");
+      assert.equal(styles.size, 1);
+    }
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
+});
+
+test("UR-14: effect chips keep their label without a shortcut, also on a new card", () => {
+  const previous = globalThis.MutationObserver;
+  const attributes = new Map([["role", "button"], ["tabindex", "0"], ["draggable", "true"]]);
+  const chip = {
+    nodeType: 1, textContent: "Prono", querySelectorAll: () => [],
+    getAttribute: name => attributes.get(name), hasAttribute: name => attributes.has(name),
+    removeAttribute: name => attributes.delete(name),
+  };
+  let update;
+  try {
+    globalThis.MutationObserver = class {
+      constructor(fn) { update = fn; }
+      observe() {}
+    };
+    const doc = {
+      documentElement: { classList: { add() {} } },
+      body: { querySelectorAll: () => [chip] },
+      head: { appendChild() {} },
+      getElementById: () => null,
+      createElement: () => ({}),
+    };
+    applyTrackerFit(doc, {}, true);
+    assert.equal(attributes.size, 0);
+    attributes.set("role", "button");
+    update([{ type: "childList", addedNodes: [chip] }]);
+    assert.equal(attributes.size, 0);
+    attributes.set("draggable", "true");
+    update([{ type: "attributes", target: chip, addedNodes: [] }]);
+    assert.equal(attributes.size, 0);
+    assert.equal(chip.textContent, "Prono");
+  } finally {
+    if (previous === undefined) delete globalThis.MutationObserver;
+    else globalThis.MutationObserver = previous;
+  }
+});

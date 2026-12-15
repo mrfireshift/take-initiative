@@ -356,7 +356,7 @@ export function windowFit(view, height) {
 }
 
 export function fitTrackerPage(parts) {
-  return hasCapability("fitWindows") && applyTrackerFit(globalThis.document, parts);
+  return hasCapability("fitWindows") && applyTrackerFit(globalThis.document, parts, tableScreen() !== null);
 }
 
 // L4-1 of the VTT's docs/PIANO_FASE_5.md (contract 1.27, capability windowManagement): Take Initiative's windows as the

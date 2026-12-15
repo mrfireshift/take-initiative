@@ -19,6 +19,16 @@ html.${FIT_CLASS} [data-compact-scroll="1"] { scrollbar-width: none !important; 
 html.${FIT_CLASS} [data-compact-scroll="1"]::-webkit-scrollbar { display: none; }
 `;
 
+const PROJECTION_RULES = `
+html.${FIT_CLASS}.ti-projection :is(button, input, select, .tbp-compact-resize-handle,
+  [data-card-selection-ignore][data-icon-content="chevron-right.svg"], [data-card-selection-ignore][data-icon-content="chevron-down.svg"]) { display: none !important; }
+html.${FIT_CLASS}.ti-projection [data-tracker-layout="compact"] [data-fit-part="round"] > :has([data-round-number]) {
+  display: flex !important; align-items: center !important; justify-content: center !important;
+}
+html.${FIT_CLASS}.ti-projection [data-tracker-layout="compact"] [data-fit-part="round"] :has(> [data-layout-toggle]) { display: none !important; }
+html.${FIT_CLASS}.ti-projection [data-fit-part="list"] { scrollbar-width: none !important; }
+`;
+
 // The smallest window each view fills without cutting anything (the compact one as tall as it asks).
 export function fitMinimum(view, height) {
   return view === "compact"
@@ -26,8 +36,31 @@ export function fitMinimum(view, height) {
     : { width: 320, height: 320 };
 }
 
+// Effect chips are also shortcuts to the encyclopaedia. Keep the public effect, without the
+// shortcut. New cards are mounted both on a change of turn and when the GM changes layout.
+function passiveCards(root) {
+  const selector = '[role="button"], [draggable="true"], [tabindex]';
+  const strip = (node) => {
+    if (node.getAttribute("role") === "button") node.removeAttribute("role");
+    if (node.getAttribute("draggable") === "true") node.removeAttribute("draggable");
+    if (node.hasAttribute("tabindex")) node.removeAttribute("tabindex");
+  };
+  root.querySelectorAll(selector).forEach(strip);
+  const changes = new MutationObserver(records => {
+    for (const record of records) {
+      if (record.type === "attributes") strip(record.target);
+      for (const node of record.addedNodes) {
+        if (node.nodeType !== 1) continue;
+        strip(node);
+        node.querySelectorAll(selector).forEach(strip);
+      }
+    }
+  });
+  changes.observe(root, { subtree: true, childList: true, attributeFilter: ["role", "tabindex", "draggable"] });
+}
+
 // Marks the parts the rules name and switches them on in this page.
-export function applyTrackerFit(documentRef, parts) {
+export function applyTrackerFit(documentRef, parts, projection = false) {
   if (!documentRef?.documentElement) return false;
   for (const [name, element] of Object.entries(parts ?? {})) {
     if (element?.dataset) element.dataset.fitPart = name;
@@ -35,9 +68,16 @@ export function applyTrackerFit(documentRef, parts) {
   if (!documentRef.getElementById(STYLE_ID)) {
     const style = documentRef.createElement("style");
     style.id = STYLE_ID;
-    style.textContent = FIT_RULES;
+    style.textContent = projection ? FIT_RULES + PROJECTION_RULES : FIT_RULES;
     documentRef.head.appendChild(style);
   }
   documentRef.documentElement.classList.add(FIT_CLASS);
+  // Only this window is a projection. The GM and online players can all see a connected table.
+  // Keep the live cards (including turn, reactions and effects) and cover future renders as well.
+  if (projection && !documentRef.documentElement.inert) {
+    documentRef.documentElement.classList.add("ti-projection");
+    documentRef.documentElement.inert = true;
+    if (documentRef.body) passiveCards(documentRef.body);
+  }
   return true;
 }
