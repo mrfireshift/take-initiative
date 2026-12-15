@@ -177,6 +177,9 @@ $("close").addEventListener("click", () => {
   void OBR.popover.close(POPOVER_ID);
 });
 mountPartyTabs("rest");
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") $("close").click();
+});
 
 OBR.onReady(async () => {
   try {

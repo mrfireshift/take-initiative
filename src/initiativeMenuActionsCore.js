@@ -8,7 +8,6 @@ import { canOpenInitiativeCardSheet, initiativeCardSheetLabel } from "./initiati
 const COMPACT_ADMIN_MENU_ACTION_SELECTORS = Object.freeze({
   "reset-round": "[data-reset-round='1']",
   history: "[data-history='1']",
-  "group-rest": "[data-group-rest='1']",
   "party-glance": "[data-party-glance='1']",
   "card-peek": "[data-card-peek-toggle='1']",
   "add-all": "[data-add-all-initiative='1']",

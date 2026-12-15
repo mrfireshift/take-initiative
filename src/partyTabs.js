@@ -11,14 +11,30 @@ export function partyPopoverId(fallback = `${ID}/group-rest`) {
 }
 
 export function mountPartyTabs(current, { documentRef = document } = {}) {
-  for (const tab of documentRef.querySelectorAll("[data-party-tab]")) {
+  const tabs = [...documentRef.querySelectorAll("[data-party-tab]")];
+  const navigate = (id) => {
+    if (id === current || !PARTY_TAB_PAGES[id]) return;
+    location.replace(`${PARTY_TAB_PAGES[id]}${location.search}#party-tab-${id}`);
+  };
+  for (const [index, tab] of tabs.entries()) {
     const id = tab.dataset.partyTab;
     const selected = id === current;
+    tab.id = `party-tab-${id}`;
+    tab.tabIndex = selected ? 0 : -1;
     tab.setAttribute("role", "tab");
     tab.setAttribute("aria-selected", String(selected));
-    tab.addEventListener("click", () => {
-      if (selected || !PARTY_TAB_PAGES[id]) return;
-      location.replace(`${PARTY_TAB_PAGES[id]}${location.search}`);
+    tab.addEventListener("click", () => navigate(id));
+    tab.addEventListener("keydown", (event) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const next = {
+        ArrowLeft: (index + tabs.length - 1) % tabs.length,
+        ArrowRight: (index + 1) % tabs.length,
+        Home: 0, End: tabs.length - 1,
+      }[event.key];
+      if (!tabs[next]) return;
+      event.preventDefault();
+      navigate(tabs[next].dataset.partyTab);
     });
+    if (selected && location.hash === `#${tab.id}`) tab.focus({ preventScroll: true });
   }
 }

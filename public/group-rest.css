@@ -19,7 +19,7 @@ main { min-height: 0; padding: var(--obrt-space-xl); overflow-y: auto; display: 
 .row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--obrt-space-md); padding: var(--obrt-space-md) var(--obrt-space-lg); border: 1px solid var(--obrt-line); border-radius: var(--obrt-radius-lg); background: var(--obrt-surface-soft); }
 .row.off { opacity: .55; }
 .identity { min-width: 0; display: grid; gap: 2px; }
-.name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: var(--obrt-weight-semibold); }
+.name { min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; font-weight: var(--obrt-weight-semibold); }
 .detail { color: var(--obrt-muted); font-size: var(--obrt-type-secondary); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .detail.done { color: #86efac; }
 /* Lot F5-3 of docs/STUDIO_TALENTI.md: what Durable and the Chef change in a short rest, for the GM writing the HP. */

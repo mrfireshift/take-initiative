@@ -4,7 +4,6 @@ import { isPlayerAssignmentValue } from "./playerAssignmentCore.js";
 export const COMPACT_ADMIN_MENU_ACTIONS = Object.freeze([
   "reset-round",
   "history",
-  "group-rest",
   "party-glance",
   "card-peek",
   "add-all",

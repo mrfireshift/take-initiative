@@ -31,6 +31,8 @@ html.${FIT_CLASS}.ti-projection [data-fit-part="list"] { scrollbar-width: none !
 
 // The smallest window each view fills without cutting anything (the compact one as tall as it asks).
 export function fitMinimum(view, height) {
+  // Both party tabs scroll their own list. Leave space for the names beside the six scores.
+  if (view === "party") return { width: 572, height: 320 };
   return view === "compact"
     ? { width: 360, height: Math.max(100, Math.round(Number(height) || 156)) }
     : { width: 320, height: 320 };

@@ -14,7 +14,7 @@ import { FOLLOWS_CHARACTER_FIELD, actorProfileIdFromItem } from "./actorIdentity
 
 const META_KEY = `${ID}/meta`;
 export const PARTY_GLANCE_POPOVER_ID = `${ID}/party-glance`;
-export const PARTY_GLANCE_WIDTH = 540;
+export const PARTY_GLANCE_WIDTH = 604;
 export const PARTY_GLANCE_SAVES = Object.freeze([
   ["str", "For"], ["dex", "Des"], ["con", "Cos"], ["int", "Int"], ["wis", "Sag"], ["cha", "Car"],
 ]);

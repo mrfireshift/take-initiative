@@ -16,11 +16,11 @@
       <div class="heading"><h1>Il gruppo</h1><div class="subtitle" id="summary">Caricamento…</div></div>
       <button id="close" class="close" type="button" aria-label="Chiudi" title="Chiudi"><span class="ti-icon ti-icon-close" aria-hidden="true"></span></button>
     </header>
-    <nav class="party-tabs" aria-label="Il gruppo">
+    <nav class="party-tabs" role="tablist" aria-label="Il gruppo">
       <button class="party-tab" type="button" data-party-tab="glance">Colpo d'occhio</button>
       <button class="party-tab" type="button" data-party-tab="rest">Riposo</button>
     </nav>
-    <main>
+    <main role="tabpanel" aria-labelledby="party-tab-rest">
       <div class="list-heading"><span class="caption">Personaggi</span><span class="caption">PF recuperati</span></div>
       <div id="members" class="list"></div>
       <label class="option"><input id="exhaustion" type="checkbox" /> <span>Riposo lungo: Indebolimento −1</span></label>

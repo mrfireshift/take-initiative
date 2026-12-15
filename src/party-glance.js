@@ -284,7 +284,7 @@ OBR.onReady(async () => {
       void load().catch(() => {});
     }, { filter: (event) => event.flags.tracker || event.flags.trackerStructure || event.flags.hpBars
       || event.flags.conditions || event.flags.concentration || event.flags.attitude || event.flags.added || event.flags.removed });
-    $("threshold").focus({ preventScroll: true });
+    if (document.activeElement === document.body) $("threshold").focus({ preventScroll: true });
   } catch (error) {
     setStatus(error?.message || "Pannello non disponibile.", "error");
   }

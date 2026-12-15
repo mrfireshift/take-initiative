@@ -154,7 +154,7 @@ import {
 } from "./initiativeSelectionProjectionCore.js";
 // L5-3 of the VTT's docs/PIANO_FASE_5.md: the fight's events to the VTT's host (nothing on Owlbear).
 import { gameEventSummary, gameEventsBetween } from "./gameEventsCore.js";
-import { fitTrackerPage, hasCapability, hasHostOptions, openHostOptions, reportGameEvent, words as platformWords } from "#platform";
+import { fitTrackerPage, hasCapability, hasHostOptions, openHostOptions, reportGameEvent, windowFit, words as platformWords } from "#platform";
 import {
   advanceInitiativeState,
   createSerialProcessor,
@@ -2227,75 +2227,12 @@ function makeHistoryBtn() {
   return b;
 }
 
-// Lot U6' of the system UX audit: "Riposo del gruppo", the party's short and long rest (group-rest.html). A header
-// button beside the History's; in the compact layout the "…" menu's item clicks it ([data-group-rest]).
-function makeGroupRestBtn() {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.dataset.groupRest = "1";
-  b.title = "Riposo del gruppo: breve o lungo per tutti i PG";
-  b.setAttribute("aria-label", "Riposo del gruppo");
-  // The History button's look, beside it.
-  Object.assign(b.style, {
-    width: "24px",
-    height: "24px",
-    display: "inline-flex",
-    alignItems: "center",
-    justifyContent: "center",
-    border: "1px solid rgba(var(--obrt-accent-pale-rgb), .62)",
-    background: "rgba(var(--obrt-accent-deep-rgb), .58)",
-    color: "#fff",
-    borderRadius: "8px",
-    cursor: "pointer",
-    boxShadow: "inset 0 1px 0 rgba(255,255,255,.08)",
-    padding: "0",
-  });
-  const icon = document.createElement("img");
-  paintIcon(icon, "group-rest.svg");
-  icon.alt = "";
-  Object.assign(icon.style, { width: "14px", height: "14px", display: "block", pointerEvents: "none" });
-  b.appendChild(icon);
-  b.addEventListener("click", (event) => {
-    event.stopPropagation();
-    // The «Riposo» tab of «Il gruppo» (29/11, docs/STUDIO_INFO_RAPIDE_PG.md).
-    void openPartyGlancePopover("rest");
-  });
-  return b;
-}
-
-async function openGroupRestPopover() {
-  const popupId = `${ID}/group-rest`;
-  if (!await beginTrackerPopoverToggle(popupId)) return;
-  try {
-    const anchorPosition = await trackerPanelAnchorAfterToggle(popupId);
-    await openTrackedPopover({
-      id: popupId,
-      url: "/group-rest.html",
-      width: 420,
-      height: 520,
-      anchorReference: "POSITION",
-      anchorPosition,
-      anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
-      transformOrigin: { horizontal: "LEFT", vertical: "TOP" },
-      disableClickAway: true,
-      marginThreshold: 12,
-      hidePaper: true,
-    });
-    __openTrackerPopoverId = popupId;
-  } catch (err) {
-    __openTrackerPopoverId = "";
-    console.warn("[group-rest] popover open error:", err?.message || err);
-  }
-}
-
 // «Il gruppo» (docs/STUDIO_INFO_RAPIDE_PG.md, lot Q2): the party's AC, passive scores, DC and saves (party-glance.html),
-// GM only. A header button beside «Riposo del gruppo»'s; in the compact layout the "…" menu's item clicks it
-// ([data-party-glance]).
+// GM only. The compact menu forwards to this same button. Riposo lives in the second tab.
 function makePartyGlanceBtn() {
   const b = document.createElement("button");
   b.type = "button";
   b.dataset.partyGlance = "1";
-  b.title = "Il gruppo: CA, percezione passiva, CD e TS dei PG";
   b.setAttribute("aria-label", "Il gruppo");
   // The History button's look, beside it.
   Object.assign(b.style, {
@@ -2317,7 +2254,7 @@ function makePartyGlanceBtn() {
   icon.alt = "";
   Object.assign(icon.style, { width: "14px", height: "14px", display: "block", pointerEvents: "none" });
   b.appendChild(icon);
-  b.title = "Il gruppo: CA, percezione passiva, CD e TS dei PG. Tieni premuto per vedere CA, CD e TS su tutte le card; Alt+X li accende e li spegne";
+  b.title = "Il gruppo · Colpo d'occhio e Riposo\nValori sulle card · Tieni premuto o Alt+X";
   // docs/STUDIO_INFO_SULLE_CARD.md (P1): held past a quarter of a second it shows the cards' band and opens nothing.
   bindCardPeekHold(b, { delayMs: CARD_PEEK_HOLD_MS });
   b.addEventListener("click", (event) => {
@@ -2326,7 +2263,7 @@ function makePartyGlanceBtn() {
       b.__cardPeekSwallowClick = false;
       return;
     }
-    void openPartyGlancePopover("glance");
+    void openPartyGlancePopover();
   });
   return b;
 }
@@ -2431,18 +2368,9 @@ function __mountCardPeekAltKey() {
   });
 }
 
-// tab: "glance" («Colpo d'occhio») or "rest" («Riposo»), two pages of the same popover (partyTabs.js). Open on the
-// other tab, it moves to the one asked instead of closing.
-let __partyGlanceTab = "";
-async function openPartyGlancePopover(tab = "glance") {
+async function openPartyGlancePopover() {
   const popupId = PARTY_GLANCE_POPOVER_ID;
-  const page = tab === "rest" ? "/group-rest.html" : "/party-glance.html";
-  if (__openTrackerPopoverId === popupId && __partyGlanceTab && __partyGlanceTab !== tab) {
-    await OBR.popover.close(popupId).catch(() => {});
-    setOpenTrackerPopoverId();
-  }
   if (!await beginTrackerPopoverToggle(popupId)) return;
-  __partyGlanceTab = tab;
   try {
     const anchorPosition = await trackerPanelAnchorAfterToggle(popupId);
     // The anchor goes with the URL: the panel opens a character's sheet beside itself.
@@ -2453,9 +2381,10 @@ async function openPartyGlancePopover(tab = "glance") {
     });
     await openTrackedPopover({
       id: popupId,
-      url: `${page}?${query}`,
+      url: `/party-glance.html?${query}`,
       width: PARTY_GLANCE_WIDTH,
-      height: tab === "rest" ? 520 : 320,
+      height: 320,
+      ...windowFit("party"),
       anchorReference: "POSITION",
       anchorPosition,
       anchorOrigin: { horizontal: "LEFT", vertical: "TOP" },
@@ -3719,9 +3648,8 @@ cardPeekToggleButton.addEventListener("click", () => {
 const COMPACT_ADMIN_MENU_ID = `${ID}/compact-admin-menu`;
 const COMPACT_ADMIN_MENU_CHANNEL = `${ID}/compact-admin-menu`;
 const COMPACT_ADMIN_MENU_WIDTH = 216;
-// Ten items (lot Q2 of docs/STUDIO_INFO_RAPIDE_PG.md added «Il gruppo», docs/STUDIO_INFO_SULLE_CARD.md «Valori sulle
-// card», UR-12 of the VTT «Dati»): 34px each.
-const COMPACT_ADMIN_MENU_HEIGHT = 358;
+// Nine rows of 34px plus padding and the two secondary labels. The host can own Opzioni.
+const COMPACT_ADMIN_MENU_HEIGHT = 328 - (hasHostOptions() ? 34 : 0);
 // The compact panel has no room for the map labels' mode: the "…" menu cycles it through this hidden button, and
 // a notification says the mode just chosen.
 const EFFECTS_DISPLAY_MODE_MENU_LABELS = Object.freeze({
@@ -4048,7 +3976,6 @@ function applyAdminMenuPresentation(compact) {
     ...(compact ? [[roundHistorySlot.querySelector("[data-history='1']"), "Registro", false]] : []),
     [roundActions.querySelector("[data-add-all-initiative='1']"), "Aggiungi attori", false],
     [roundHistorySlot.querySelector("[data-options-panel='1']"), "Opzioni", false],
-    [roundHistorySlot.querySelector("[data-group-rest='1']"), "Riposo del gruppo", false],
     [roundHistorySlot.querySelector("[data-party-glance='1']"), "Il gruppo", false],
     [roundPill.querySelector("[data-clear-initiative='1']"), "Svuota iniziativa", true],
   ];
@@ -12629,7 +12556,6 @@ try {
   const hasOptionsBtn = !!roundPill.querySelector('[data-options-panel="1"]');
   const hasClearBtn = !!roundPill.querySelector('[data-clear-initiative="1"]');
   const hasHistoryBtn = !!roundPill.querySelector('[data-history="1"]');
-  const hasGroupRestBtn = !!roundPill.querySelector('[data-group-rest="1"]');
   const hasPartyGlanceBtn = !!roundPill.querySelector('[data-party-glance="1"]');
   if (IS_GM) {
     if (!roundResetSlot.isConnected) roundPill.prepend(roundResetSlot);
@@ -12639,8 +12565,7 @@ try {
     if (!hasAddAllBtn) roundActions.appendChild(makeAddAllInitiativeBtn());
     if (!hasOptionsBtn && !hasHostOptions()) roundHistorySlot.appendChild(optionsPanelButton);
     if (!hasHistoryBtn) roundHistorySlot.appendChild(makeHistoryBtn());
-    if (!hasGroupRestBtn) roundHistorySlot.querySelector('[data-history="1"]')?.after(makeGroupRestBtn());
-    if (!hasPartyGlanceBtn) roundHistorySlot.querySelector('[data-group-rest="1"]')?.after(makePartyGlanceBtn());
+    if (!hasPartyGlanceBtn) roundHistorySlot.querySelector('[data-history="1"]')?.after(makePartyGlanceBtn());
     // "Aggiungi attori" and "Svuota iniziativa" in one group at the header's far end, a divider between them.
     if (!hasClearBtn) roundActions.append(roundDangerDivider, makeClearInitiativeBtn());
   } else {
@@ -12649,7 +12574,6 @@ try {
     if (hasOptionsBtn) roundPill.querySelector('[data-options-panel="1"]').remove();
     if (hasClearBtn) roundPill.querySelector('[data-clear-initiative="1"]').remove();
     if (hasHistoryBtn) roundPill.querySelector('[data-history="1"]').remove();
-    if (hasGroupRestBtn) roundPill.querySelector('[data-group-rest="1"]').remove();
     if (hasPartyGlanceBtn) roundPill.querySelector('[data-party-glance="1"]').remove();
     if (roundResetSlot.isConnected) roundResetSlot.remove();
     if (roundActions.isConnected) roundActions.remove();

@@ -16,7 +16,7 @@
       <div class="heading"><h1>Il gruppo</h1><div class="subtitle" id="summary">Caricamento…</div></div>
       <button id="close" class="close" type="button" aria-label="Chiudi" title="Chiudi"><span class="ti-icon ti-icon-close" aria-hidden="true"></span></button>
     </header>
-    <nav class="party-tabs" aria-label="Il gruppo">
+    <nav class="party-tabs" role="tablist" aria-label="Il gruppo">
       <button class="party-tab" type="button" data-party-tab="glance">Colpo d'occhio</button>
       <button class="party-tab" type="button" data-party-tab="rest">Riposo</button>
     </nav>
@@ -25,7 +25,7 @@
       <input id="threshold" type="text" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="CD" title="Il tiro di Furtività del mostro o la CD della trappola: si accende chi ha la percezione passiva almeno uguale" />
       <span id="noticeSummary" class="notice-summary" role="status" aria-live="polite"></span>
     </div>
-    <main>
+    <main role="tabpanel" aria-labelledby="party-tab-glance">
       <div class="table" role="table" aria-label="Valori chiave dei personaggi">
         <div class="columns" role="row">
           <button id="sortName" class="column-name sort" type="button" role="columnheader" title="Ordina per nome">Nome</button>

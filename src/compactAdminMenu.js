@@ -69,7 +69,6 @@ if (requestId) {
   [
     { action: "reset-round", label: "Azzera round", icon: "reset.svg" },
     { action: "history", label: "Registro", icon: "combat-log.svg" },
-    { action: "group-rest", label: "Riposo del gruppo", icon: "group-rest.svg" },
     { action: "party-glance", label: "Il gruppo", icon: "party-glance.svg" },
     { action: "card-peek", label: "Valori sulle card", detail: `${cardPeekOn ? "accesi" : "spenti"} · Alt+X`, icon: "card-peek.svg" },
     { action: "map-labels", label: "Etichette mappa", detail: mapLabelsMode, icon: "map-labels.svg" },
@@ -93,6 +92,18 @@ if (requestId) {
 
 window.addEventListener("keydown", (event) => {
   if (event.key === "Escape") send("close");
+  if (event.altKey || event.ctrlKey || event.metaKey || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+  const items = [...menu.querySelectorAll('[role="menuitem"]')];
+  if (!items.length) return;
+  event.preventDefault();
+  const current = items.indexOf(document.activeElement);
+  const last = items.length - 1;
+  const index = {
+    Home: 0, End: last,
+    ArrowDown: current === last ? 0 : current + 1,
+    ArrowUp: current <= 0 ? last : current - 1,
+  }[event.key];
+  items[index].focus();
 });
 
 window.addEventListener("blur", () => {
