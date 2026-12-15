@@ -1720,6 +1720,9 @@ export async function previewCombatLogRetention({
 export async function pruneCombatLogRetention(options = {}) {
   const preview = await previewCombatLogRetention(options);
   if (!preview) return null;
+  if (options.expectedCandidates && JSON.stringify(options.expectedCandidates) !== JSON.stringify(preview.candidates)) {
+    throw new Error("I registri sono cambiati. Ripeti l’anteprima.");
+  }
   const deletedIds = [];
   const failed = [];
   for (const candidate of preview.candidates) {

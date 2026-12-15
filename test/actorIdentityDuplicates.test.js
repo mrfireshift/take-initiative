@@ -64,12 +64,12 @@ test("R1: il testo del pannello dice cosa ha ogni identità e quale si propone d
   assert.deepEqual(actorIdentityDuplicateLines([]), ["Nessun personaggio doppio in questa stanza."]);
 });
 
-test("R2: il testo della conferma dice cosa resta, cosa diventa un rimando e che non si annulla", () => {
+test("R2: la domanda identifica la scheda da conservare e i rimandi", () => {
   const groups = actorIdentityDuplicates([
     actor("actor-3450ab44", { cardAt: 2000 }),
     actor("actor-d5334565", { cardAt: 1000, vitals: { hp: 31, hpMax: 36, updatedAt: 1500 }, state: { resources: {} } }),
   ]);
   assert.equal(actorIdentityMergeConfirmText(groups[0], "actor-d5334565"),
-    "Resta …d5334565 (PF 31/36, stato di gioco). …3450ab44 diventa un rimando a lei: chiavi, token della scena e giocatore ricordato passano a …d5334565. Non si annulla: prima esporta un file con «Esporta su file». Premi Conferma per riunire.");
+    "Identità da conservare: …d5334565 (PF 31/36, stato di gioco). Rimando: …3450ab44.");
   assert.equal(actorIdentityMergeConfirmText(groups[0], "actor-unknown"), "");
 });

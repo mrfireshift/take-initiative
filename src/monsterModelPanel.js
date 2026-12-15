@@ -10,8 +10,7 @@ import { createMonsterModelStore, notifyMonsterModelsChanged, onMonsterModelsCha
 import { createMonsterStatblockTextLoader } from "./monsterStatblockTextLoader.js";
 import { pcAttackStatblockLines } from "./pcAttackStatblockCore.js";
 
-// How long «Togli» waits for its confirmation.
-export const MONSTER_MODEL_REMOVE_ARM_MS = 4000;
+import { askValue } from "./pluginDialog.js";
 
 export function mountMonsterModelPanel(container, {
   store = createMonsterModelStore(),
@@ -19,14 +18,14 @@ export function mountMonsterModelPanel(container, {
   documentRef = globalThis.document,
   notifyChanged = notifyMonsterModelsChanged,
   onChanged = onMonsterModelsChanged,
-  timers = globalThis,
+  ask = askValue,
   openEditor = (ref) => import("./monsterModelEditor.js").then(({ openMonsterModelEditor }) => openMonsterModelEditor(ref)),
   portraits = { offered: portraitSharing, share: (target) => shareMonsterPortraits(target) },
 } = {}) {
   if (!container) return { refresh: async () => {}, dispose() {} };
-  const state = { models: [], query: "", open: "", armed: "", busy: false, message: { text: "", tone: "" } };
+  const state = { models: [], query: "", open: "", busy: false, message: { text: "", tone: "" } };
   const views = new Map();
-  let armTimer = null;
+  let disposed = false;
   const el = (tag, className = "", text = "") => {
     const node = documentRef.createElement(tag);
     if (className) node.className = className;
@@ -100,7 +99,7 @@ export function mountMonsterModelPanel(container, {
     edit.setAttribute("aria-label", `Apri la scheda di ${model.name}`);
     open.setAttribute("aria-label", `${open.textContent} · ${model.name}`);
     edit.addEventListener("click", () => void Promise.resolve(openEditor(model.ref)).catch((error) => console.warn("[monster-models] scheda:", error?.message || error)));
-    const remove = el("button", "secondary", state.armed === model.key ? "Conferma" : "Togli");
+    const remove = el("button", "secondary", "Togli");
     remove.type = "button";
     remove.disabled = state.busy;
     remove.dataset.monsterModelRemove = model.key;
@@ -170,24 +169,15 @@ export function mountMonsterModelPanel(container, {
     if (state.open && !views.has(model.key)) await loadView(model);
   }
 
-  function disarm() {
-    if (armTimer) timers.clearTimeout(armTimer);
-    armTimer = null;
-    state.armed = "";
-  }
-
   async function removeModel(model) {
-    if (state.armed !== model.key) {
-      disarm();
-      state.armed = model.key;
-      armTimer = timers.setTimeout(() => { armTimer = null; state.armed = ""; renderList(); }, MONSTER_MODEL_REMOVE_ARM_MS);
-      renderList();
-      return;
-    }
-    disarm();
+    if (state.busy || !await ask({ title: "Togliere il modello?", subject: model.name, action: "Togli", danger: true })) return;
+    if (disposed || state.busy) return;
     state.busy = true;
     renderList();
     try {
+      const current = await store.get(model.ref);
+      if (disposed) return;
+      if (!current || current.key !== model.key || current.updatedAt !== model.updatedAt) throw new Error("Il modello è cambiato. Riprova");
       await store.remove(model.ref);
       state.message = { text: `Tolto: ${model.name}.`, tone: "ok" };
       notifyChanged();
@@ -226,7 +216,7 @@ export function mountMonsterModelPanel(container, {
   return {
     refresh,
     dispose() {
-      disarm();
+      disposed = true;
       unsubscribe();
     },
   };

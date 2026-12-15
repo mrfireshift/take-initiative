@@ -1,3 +1,4 @@
+import { askValue } from "./pluginDialog.js";
 // Lot GA4 of docs/STUDIO_GIOCO_ONLINE.md: the «Giocatori» panel of the Options (GM, Online room profile). Loaded
 // lazily by options-modal.js: the card registry's module is a heavy one. A choice is written at once, not at «Salva»:
 // first the room memory (as the card menu does, so that the GM's background never gives the old player back), then
@@ -26,13 +27,12 @@ import { words as platformWords } from "#platform";
 const MEMORY_KEY = METADATA_OWNERSHIP.PLAYER_ASSIGNMENTS.key;
 const CARD_KEY = `${ID}/initiativeCards`;
 
-export function mountPlayerAssignmentPanel(container, { obr = OBR, isCurrent = () => true, notify = () => {}, summary = null } = {}) {
+export function mountPlayerAssignmentPanel(container, { obr = OBR, isCurrent = () => true, notify = () => {}, summary = null, ask = askValue } = {}) {
   // registry: this browser's copy merged with the Room's, to recognise a scene token with no identity yet; cards: the
   // Room's alone, the rows (P1).
   let registry = {};
   let cards = {};
   let othersOpen = false;
-  let confirming = "";
   let memory = {};
   let players = [];
   let items = [];
@@ -76,12 +76,6 @@ export function mountPlayerAssignmentPanel(container, { obr = OBR, isCurrent = (
       line.className = "player-assignment-row";
       const name = document.createElement("span");
       name.className = "player-assignment-name";
-      if (confirming === row.id) {
-        line.classList?.add("is-confirming");
-        name.textContent = `Togliere «${row.name}» dal registro della stanza?`;
-        line.append(name, button("Togli", "playerAssignmentRemoveConfirm", row.id), button("Annulla", "playerAssignmentRemoveCancel", "1"));
-        return line;
-      }
       name.textContent = row.name;
       name.title = row.name;
       const select = document.createElement("select");
@@ -111,7 +105,7 @@ export function mountPlayerAssignmentPanel(container, { obr = OBR, isCurrent = (
     if (others.length) {
       const group = document.createElement("details");
       group.className = "player-assignment-others";
-      group.open = othersOpen || others.some((row) => row.id === confirming);
+      group.open = othersOpen;
       group.addEventListener("toggle", () => { othersOpen = group.open; });
       const title = document.createElement("summary");
       title.textContent = `Altre schede (${others.length})`;
@@ -213,9 +207,8 @@ export function mountPlayerAssignmentPanel(container, { obr = OBR, isCurrent = (
     const select = event.target.closest?.("[data-player-assignment-row]");
     if (select) void assign(select.dataset.playerAssignmentRow, select.value);
   };
-  // P4: ✕ asks in the row; «Togli» takes the card out of this Room's registry and forgets its player.
+  // P4: ✕ asks first; «Togli» takes the card out of this Room's registry and forgets its player.
   const removeCard = (rowId) => run(async () => {
-    confirming = "";
     const row = model().rows.find((candidate) => candidate.id === rowId);
     if (!row?.inRegistry) return;
     const removed = await forgetInitiativeCardRegistryCharacter({ actorProfileId: row.actorProfileId, name: row.name });
@@ -223,14 +216,25 @@ export function mountPlayerAssignmentPanel(container, { obr = OBR, isCurrent = (
     registryAgain = true;
     if (removed) notify(`«${row.name}» non è più nel registro delle schede di questa stanza.`, "SUCCESS");
   });
-  const onClick = (event) => {
+  const onClick = async (event) => {
     const target = event.target;
-    if (target.closest?.("[data-player-assignment-forget]")) { void forgetOrphans(); return; }
+    if (target.closest?.("[data-player-assignment-forget]")) {
+      const { orphanKeys } = model();
+      if (orphanKeys.length && await ask({ title: "Dimenticare le assegnazioni senza scheda?", action: "Dimentica", danger: true })
+          && !disposed && isCurrent() && JSON.stringify(orphanKeys) === JSON.stringify(model().orphanKeys)) void forgetOrphans();
+      return;
+    }
     const remove = target.closest?.("[data-player-assignment-remove]");
-    if (remove) { confirming = remove.dataset.playerAssignmentRemove; draw(); return; }
-    if (target.closest?.("[data-player-assignment-remove-cancel]")) { confirming = ""; draw(); return; }
-    const confirm = target.closest?.("[data-player-assignment-remove-confirm]");
-    if (confirm) void removeCard(confirm.dataset.playerAssignmentRemoveConfirm);
+    if (!remove || busy) return;
+    const findRow = () => model().rows.find(row => row.id === remove.dataset.playerAssignmentRemove);
+    const row = findRow();
+    if (!row?.inRegistry || !await ask({ title: "Togliere la scheda dal registro?", subject: row.name, action: "Togli", danger: true })) return;
+    if (disposed || !isCurrent()) return;
+    if (JSON.stringify(row) !== JSON.stringify(findRow())) {
+      notify("La scheda è cambiata. Riprova.", "WARNING");
+      return;
+    }
+    void removeCard(row.id);
   };
   const onFocusOut = () => { if (stale) setTimeout(draw, 0); };
   container.addEventListener("change", onChange);

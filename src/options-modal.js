@@ -1,3 +1,4 @@
+import { askDiscard, askValue, dismissQuestion } from "./pluginDialog.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID, RUNTIME_CACHE_CLEANUP_CHANNEL } from "./constants.js";
 import { FACTION_CONFIGURATOR_ID } from "./factionRegistry.js";
@@ -70,6 +71,7 @@ let draftOperation = null;
 // Avvisi di reazione (lot R1): the GM's own options (options-local, "reactions"), saved with Salva like the others.
 const reactionOption = createReactionPromptOption();
 let reactionDraft = normalizeReactionPromptOptions(undefined);
+let reactionBaseline = JSON.stringify(reactionDraft);
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -132,8 +134,8 @@ function activeFamilyValue(family) {
 }
 
 function markDirty() {
-  dirty = true;
-  statusNode.textContent = "Modifiche non salvate.";
+  dirty = JSON.stringify(draft) !== JSON.stringify(draftBaseline) || JSON.stringify(reactionDraft) !== reactionBaseline;
+  statusNode.textContent = dirty ? "Modifiche non salvate." : "";
 }
 
 function buildHpMatrix() {
@@ -401,7 +403,9 @@ function renderReactionOptions() {
   list.replaceChildren(...rows);
 }
 
-function closeModal() {
+async function closeModal() {
+  if (saving || cleaning) return;
+  if (dirty && !await askDiscard("Opzioni")) return;
   void OBR.broadcast.sendMessage(TRACKER_POPOVER_TOGGLE_CHANNEL, {
     type: "closed",
     id: MODAL_ID,
@@ -494,6 +498,7 @@ async function save() {
     }
     if (!sceneLifecycle.isCurrent(operation)) throw new Error("scene-stale-after-options-layout");
     savedLayout = draft.local.layout;
+    reactionBaseline = JSON.stringify(reactionDraft);
     dirty = false;
     statusNode.textContent = "Opzioni salvate.";
     if (!sceneLifecycle.isCurrent(operation)) return;
@@ -535,10 +540,8 @@ async function cleanRuntimeData() {
   if (cleaning) return;
   const operation = sceneLifecycle.capture({ operationId: `options-cleanup:${Date.now().toString(36)}` });
   if (!sceneLifecycle.isCurrent(operation)) return;
-  const confirmed = window.confirm(
-    "Pulire i dati derivati orfani di questa scena? I metadata dei token, PF, condizioni, incantesimi, concentrazione e iniziativa non verranno modificati.",
-  );
-  if (!confirmed) return;
+  const confirmed = await askValue({ title: "Rimuovere zone e pedine orfane?", subject: "Scena corrente", action: "Pulisci", danger: true });
+  if (!confirmed || !sceneLifecycle.isCurrent(operation) || cleaning) return;
   cleaning = true;
   if (cleanupButton) cleanupButton.disabled = true;
   errorNode.hidden = true;
@@ -563,8 +566,8 @@ async function cleanRuntimeData() {
     const boardTokens = plan.staleBoardTokenIds.length;
     const total = plan.deleteIds.length;
     const message = total
-      ? `Pulizia completata: ${total} derivati rimossi (${zones} zone, ${boardTokens} pedine).`
-      : "Pulizia completata: nessun derivato orfano trovato.";
+      ? `Pulizia completata. Zone rimosse: ${zones}. Pedine rimosse: ${boardTokens}.`
+      : "Nessuna zona o pedina da rimuovere.";
     statusNode.textContent = message;
     if (!sceneLifecycle.isCurrent(operation)) return;
     await OBR.notification.show(message, "SUCCESS").catch(() => {});
@@ -587,6 +590,12 @@ async function cleanRuntimeData() {
 }
 
 function bindControls() {
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.repeat) return;
+    if (event.target === searchOptions && searchOptions.value) return;
+    event.preventDefault();
+    void closeModal();
+  });
   searchOptions.addEventListener("input", () => { filterOptions(); optionsScroll.scrollTop = 0; });
   jumpOptions.addEventListener("change", () => {
     const section = document.getElementById(jumpOptions.value)?.closest(".options-section");
@@ -609,7 +618,7 @@ function bindControls() {
       render();
       return;
     }
-    if (action === "close") closeModal();
+    if (action === "close") void closeModal();
     if (action === "open-faction-configurator") void openFactionConfigurator();
     if (action === "cleanup-runtime") void cleanRuntimeData();
     // DG-2 of the VTT (docs/STUDIO_DATI_DI_GIOCO.md): the archive, the library, the addresses of 5eTools and the
@@ -670,6 +679,7 @@ quietOptionTexts();
 OBR.onReady(async () => {
   sceneLifecycle.subscribe((event) => {
     if (event.phase === "unavailable") {
+      dismissQuestion();
       document.querySelectorAll("input, select, textarea, button").forEach((control) => { control.disabled = true; });
       statusNode.textContent = "Scena non disponibile: riapri il pannello Opzioni.";
     } else if (event.phase === "ready" && event.reason !== "scene-bootstrap-ready") {
@@ -698,6 +708,7 @@ OBR.onReady(async () => {
     await reactionOption.subscribe((value) => {
       if (dirty || saving) return;
       reactionDraft = value;
+      reactionBaseline = JSON.stringify(value);
       render();
     }).catch((error) => console.warn("[options-panel] reaction prompts:", error?.message || error));
     window.addEventListener("pagehide", onTableOpenChange(render), { once: true });

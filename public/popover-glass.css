@@ -1,4 +1,5 @@
 @import url("/ui-scrollbars.css");
+@import url("/plugin-dialog.css");
 
 :root {
   --obrt-popover-glass: rgba(var(--obrt-raised-rgb, 42, 47, 64), .62);

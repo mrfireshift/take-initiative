@@ -1,3 +1,4 @@
+import { askDiscard, dismissQuestion } from "./pluginDialog.js";
 import { paintIcons, setIconContent, setPicture } from "./iconGlyph.js";
 import OBR from "@owlbear-rodeo/sdk";
 import {
@@ -209,8 +210,8 @@ const sceneLifecycle = createSceneLifecycleAdapter({ obr: OBR });
 
 // Changes typed in the editor and not saved (lot L19): closing asks first instead of dropping them.
 let editorChanged = false;
-function closeInitiativeCardPopover() {
-  if (editing && editorChanged && !window.confirm("Chiudere la scheda? Le modifiche non salvate andranno perse.")) return;
+async function closeInitiativeCardPopover() {
+  if (editing && editorChanged && !await askDiscard($("title").textContent)) return;
   void OBR.broadcast.sendMessage(TRACKER_POPOVER_TOGGLE_CHANNEL, {
     type: "closed",
     id: MODAL_ID,
@@ -5760,6 +5761,7 @@ OBR.onReady(async () => {
   }
   sceneLifecycle.subscribe((event) => {
     if (event.phase === "unavailable") {
+      dismissQuestion();
       item = null;
       profile = null;
       editing = false;
@@ -5826,7 +5828,8 @@ OBR.onReady(async () => {
 
 $("close").addEventListener("click", closeInitiativeCardPopover);
 $("edit").addEventListener("click", () => setEditing(true));
-$("cancel").addEventListener("click", () => {
+$("cancel").addEventListener("click", async () => {
+  if (editing && editorChanged && !await askDiscard($("title").textContent)) return;
   // A new monster's model left without a save (DG-4b): nothing to show, the window closes.
   if (modelMode && !monsterModel) { editorChanged = false; closeInitiativeCardPopover(); return; }
   setEditing(false);

@@ -1,0 +1,102 @@
+// UR-17a. One question at a time in this plugin window. Keep it outside the
+// panel: e.g. the log rebuilds its entire contents on live scene updates.
+let pending = null;
+let lastField = null;
+function rememberField(event) {
+  const field = event.target;
+  if (field.matches?.("input,textarea,select") && !field.closest("dialog")) lastField = field;
+}
+globalThis.document?.addEventListener?.("input", rememberField, true);
+globalThis.document?.addEventListener?.("change", rememberField, true);
+
+export function dismissQuestion() {
+  pending?.(null);
+}
+
+export function askValue({ title, subject = "", action, danger = false, field = null, returnTo = null }) {
+  if (pending) return Promise.resolve(null);
+  const opener = document.activeElement;
+  const dialog = document.createElement("dialog");
+  dialog.className = "ti-question";
+  dialog.setAttribute("role", field ? "dialog" : "alertdialog");
+  dialog.setAttribute("aria-labelledby", "ti-question-title");
+  const add = (parent, tag, text = "") => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    parent.append(node);
+    return node;
+  };
+  add(dialog, "h2", title).id = "ti-question-title";
+  if (subject) {
+    add(dialog, "p", subject).id = "ti-question-subject";
+    dialog.setAttribute("aria-describedby", "ti-question-subject");
+  }
+  const input = field && add(add(dialog, "label", field.label), "input");
+  if (input) {
+    input.autocomplete = "off";
+    input.value = field.value ?? "";
+    if (field.limit) input.maxLength = field.limit;
+    if (field.integer) {
+      input.inputMode = "numeric";
+      input.pattern = "[0-9]+";
+    }
+    input.required = !field.optional;
+  }
+  const actions = add(dialog, "div");
+  const cancel = add(actions, "button", "Annulla");
+  const accept = add(actions, "button", action);
+  cancel.type = accept.type = "button";
+  accept.className = danger ? "danger" : "primary";
+  const validate = () => {
+    accept.disabled = !!input && ((!field.optional && !input.value.trim()) ||
+      !input.validity.valid || (field.integer && !Number.isSafeInteger(Number(input.value))));
+  };
+  input?.addEventListener("input", validate);
+  validate();
+
+  return new Promise(resolve => {
+    const finish = value => {
+      if (pending !== finish) return;
+      pending = null;
+      window.removeEventListener("pagehide", dismissQuestion);
+      dialog.close();
+      dialog.remove();
+      const target = returnTo?.() ?? opener;
+      if (target?.isConnected) target.focus({ preventScroll: true });
+      resolve(value);
+    };
+    const submit = () => {
+      validate();
+      if (!accept.disabled) finish(input ? input.value.trim() : true);
+    };
+    cancel.onclick = () => finish(null);
+    accept.onclick = submit;
+    dialog.oncancel = event => { event.preventDefault(); finish(null); };
+    dialog.onclose = () => finish(null);
+    dialog.onkeydown = event => {
+      event.stopPropagation();
+      if (event.isComposing) return;
+      if (event.key === "Escape") { event.preventDefault(); finish(null); }
+      if (event.key === "Enter" && (event.target === input || event.repeat)) {
+        event.preventDefault();
+        if (!event.repeat) submit();
+      }
+    };
+    dialog.onclick = event => {
+      if (event.target !== dialog) return;
+      const r = dialog.getBoundingClientRect();
+      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) finish(null);
+    };
+    document.body.append(dialog);
+    pending = finish;
+    window.addEventListener("pagehide", dismissQuestion);
+    dialog.showModal();
+    (input || cancel).focus({ preventScroll: true });
+    input?.select();
+  });
+}
+
+export function askDiscard(subject) {
+  return askValue({ title: "Scartare le modifiche?", subject, action: "Scarta", danger: true,
+    returnTo: () => lastField?.isConnected && !lastField.disabled && lastField.getClientRects().length ? lastField : null });
+}

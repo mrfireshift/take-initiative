@@ -457,24 +457,6 @@ input {
   display: none !important;
 }
 
-.history-confirmation-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  margin: 4px 10px;
-  border: 1px solid rgba(248, 113, 113, .55);
-  border-radius: 7px;
-  background: rgba(127, 29, 29, .38);
-  flex: 0 0 auto;
-}
-
-.history-confirmation-banner strong {
-  font-size: var(--obrt-type-secondary, 11px);
-  font-weight: var(--obrt-weight-semibold, 600);
-}
-
 /* Dropdown menus - always opens inward from right */
 .toolbar-menu-wrap {
   position: relative;

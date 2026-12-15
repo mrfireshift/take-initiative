@@ -94,7 +94,7 @@ export function actorIdentityMergeConfirmText(group, survivorId) {
   const others = group.identities.filter((identity) => identity.id !== survivorId).map((identity) => shortId(identity.id));
   const holds = [survivor.vitals ? `PF ${survivor.vitals.hp}/${survivor.vitals.hpMax}` : "senza PF"];
   if (survivor.hasState) holds.push("stato di gioco");
-  return `Resta ${shortId(survivor.id)} (${holds.join(", ")}). ${others.join(", ")} ${others.length === 1 ? "diventa un rimando" : "diventano rimandi"} a lei: chiavi, token della scena e giocatore ricordato passano a ${shortId(survivor.id)}. Non si annulla: prima esporta un file con «Esporta su file». Premi Conferma per riunire.`;
+  return `Identità da conservare: ${shortId(survivor.id)} (${holds.join(", ")}). ${others.length === 1 ? "Rimando" : "Rimandi"}: ${others.join(", ")}.`;
 }
 
 export function actorIdentityDuplicateLines(groups = []) {

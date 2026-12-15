@@ -195,11 +195,14 @@ test("GA4 nel pannello: la scelta va prima nella memoria, poi al token del track
   panel.dispose();
 });
 
-test("GA4 dopo la prova (P2–P4): riepilogo, PG in cima, altre schede a parte, la × chiede nella riga e toglie dalla stanza", async () => {
+test("GA4 dopo la prova (P2–P4): riepilogo, PG in cima, altre schede a parte, la × apre una domanda e toglie dalla stanza", async () => {
   env = { room: { [MEMORY_KEY]: { [nameKey("Gundren")]: "user-mario" } }, cards: structuredClone(registry), forgotten: [], items: [], log: [] };
   const container = new FakeElement("div");
   const summary = new FakeElement("span");
-  const panel = mountPlayerAssignmentPanel(container, { obr: fakeObr(), summary, notify: () => {} });
+  let question, answer;
+  const panel = mountPlayerAssignmentPanel(container, { obr: fakeObr(), summary, notify: () => {},
+    ask: options => new Promise(resolve => { question = options; answer = resolve; }),
+  });
   await settle();
   const rowNames = () => container.children.filter((node) => node.className === "player-assignment-row")
     .map((node) => node.children[0].textContent);
@@ -217,14 +220,14 @@ test("GA4 dopo la prova (P2–P4): riepilogo, PG in cima, altre schede a parte, 
   const click = (node) => { for (const listener of container.listeners.click) listener({ target: node }); };
   const find = (key, value) => container.all().find((node) => node.dataset[key] === value);
   click(find("playerAssignmentRemove", "name:gundren"));
-  const asking = container.all().find((node) => node.textContent === "Togliere «Gundren» dal registro della stanza?");
-  assert.ok(asking, "the row asks before taking the card out");
-  assert.equal(container.children.find((node) => node.className === "player-assignment-others").open, true);
-  click(find("playerAssignmentRemoveCancel", "1"));
+  assert.equal(question.subject, "Gundren");
+  assert.equal(question.action, "Togli");
+  answer(null);
+  await settle();
   assert.equal(env.forgotten.length, 0, "Annulla takes nothing out");
 
   click(find("playerAssignmentRemove", "name:gundren"));
-  click(find("playerAssignmentRemoveConfirm", "name:gundren"));
+  answer(true);
   await settle();
   assert.deepEqual(env.forgotten, [{ actorProfileId: "", name: "Gundren" }]);
   assert.equal(container.children.find((node) => node.className === "player-assignment-others").children[0].textContent,

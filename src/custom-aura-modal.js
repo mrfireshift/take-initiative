@@ -1,3 +1,4 @@
+import { askDiscard, askValue, dismissQuestion } from "./pluginDialog.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import {
@@ -720,9 +721,7 @@ function blockSecondWorkflow() {
 }
 
 async function closeModal({ discard = false } = {}) {
-  if (!discard && isDraftDirty() && !saving && !window.confirm("La bozza non salvata verrà scartata. Continuare?")) {
-    return;
-  }
+  if (!discard && (saving || (isDraftDirty() && !await askDiscard(auras[editingAuraIndex].name || "Aura")))) return;
   if (presetViewActive && !quickApplyMode) {
     closePresetDialog();
     return;
@@ -748,9 +747,7 @@ function refreshAurasFromPrimaryToken() {
 }
 
 async function cancelDetailEditor() {
-  if (isDraftDirty() && !window.confirm("Le modifiche non salvate verranno scartate. Continuare?")) {
-    return;
-  }
+  if (saving || (isDraftDirty() && !await askDiscard(auras[editingAuraIndex].name || "Aura"))) return;
   if (editingAuraIsNew && Number.isInteger(editingAuraIndex)) {
     auras.splice(editingAuraIndex, 1);
   }
@@ -944,6 +941,7 @@ list.addEventListener("keydown", (event) => {
     return;
   }
   if (event.key === "Escape" && renamingPresetId) {
+    event.stopPropagation();
     renamingPresetId = null;
     renderPresetDialog();
     return;
@@ -953,7 +951,7 @@ list.addEventListener("keydown", (event) => {
     event.target.blur();
   }
 });
-list.addEventListener("click", (event) => {
+list.addEventListener("click", async (event) => {
   const button = event.target.closest("button[data-action]");
   const togglePillEl = button ? null : event.target.closest("[data-toggle-pill]");
   if (togglePillEl) {
@@ -1022,11 +1020,16 @@ list.addEventListener("click", (event) => {
     return;
   }
   if (action === "delete-existing") {
-    if (!window.confirm(`Eliminare l’aura “${auras[index].name}”?`)) return;
+    const aura = auras[index];
+    if (!await askValue({ title: "Eliminare l’aura?", subject: aura.name, action: "Elimina", danger: true })) return;
+    if (auras[index] !== aura || !sceneLifecycle.isReady()) return;
     void persistExistingAuraChange(
       index,
-      () => null,
-      `Aura “${auras[index].name}” eliminata`,
+      current => {
+        if (JSON.stringify(current) !== JSON.stringify(aura)) throw new Error("L’aura è cambiata. Riapri l’editor.");
+        return null;
+      },
+      `Aura “${aura.name}” eliminata`,
     );
     return;
   }
@@ -1093,8 +1096,10 @@ list.addEventListener("click", (event) => {
     return;
   }
   if (action === "save-as-preset") {
-    const name = window.prompt("Nome del nuovo preset:", auras[index].name || "Preset aura");
-    if (!name) return;
+    const aura = auras[index];
+    const name = await askValue({ title: "Nuovo preset", action: "Crea",
+      field: { label: "Nome del preset", value: aura.name || "Preset aura", limit: 100 } });
+    if (!name || auras[index] !== aura || !sceneLifecycle.isReady()) return;
     const preset = createPresetFromAura(auras[index], { name });
     presetStore.savePreset(preset);
     auras[index] = applyPresetToCustomAura(preset, { existingAura: auras[index] });
@@ -1135,7 +1140,7 @@ list.addEventListener("click", (event) => {
   }
 });
 
-document.body.addEventListener("click", (event) => {
+document.body.addEventListener("click", async (event) => {
   const presetBtn = event.target.closest("[data-preset-action]");
   if (!presetBtn) return;
   const action = presetBtn.dataset.presetAction;
@@ -1203,7 +1208,12 @@ document.body.addEventListener("click", (event) => {
     return;
   }
   if (action === "delete") {
-    if (window.confirm(`Eliminare il preset "${preset.name}"?`)) {
+    if (await askValue({ title: "Eliminare il preset?", subject: preset.name, action: "Elimina", danger: true })) {
+      if (!sceneLifecycle.isReady() || JSON.stringify(presetStore.getPreset(preset.id)) !== JSON.stringify(preset)) {
+        renderPresetDialog();
+        setStatus("Il preset è cambiato. Riprova.", { isError: true, timeout: 3000 });
+        return;
+      }
       presetStore.deletePreset(preset.id);
       renderPresetDialog();
       setStatus("Preset eliminato.", { timeout: 2000 });
@@ -1249,7 +1259,7 @@ if (closeBtn) {
 }
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") {
+  if (event.key === "Escape" && !event.repeat && !event.isComposing) {
     if (presetViewActive && !quickApplyMode) {
       closePresetDialog();
     } else if (Number.isInteger(editingAuraIndex)) {
@@ -1269,6 +1279,7 @@ document.addEventListener("keydown", (event) => {
 OBR.onReady(async () => {
   sceneLifecycle.subscribe((event) => {
     if (event.phase === "unavailable") {
+      dismissQuestion();
       tokens = [];
       auras = [];
       editingAuraIndex = null;

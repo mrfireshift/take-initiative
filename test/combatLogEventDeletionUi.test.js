@@ -10,10 +10,10 @@ const source = readFileSync(new URL("../src/history-modal.ts", import.meta.url),
 const rowSource = source.slice(source.indexOf("function bindRowSelection("), source.indexOf("function undoReadinessLabel("));
 const { code } = transformSync(rowSource, { loader: "ts" });
 
-function fixture() {
+function fixture(askValue = async () => null) {
   const document = { activeElement: null, createElement: (tag) => Object.assign(new FakeNode(document, tag), { style: {} }) };
   const makeRow = runInNewContext(`${code}\nmakeEventRow`, {
-    document,
+    document, askValue,
     Event: class { constructor(type) { this.type = type; } },
     queueMicrotask,
     setIconContent,
@@ -30,65 +30,35 @@ function fixture() {
   return { document, makeRow };
 }
 const nodes = (node) => [node, ...node.children.flatMap(nodes)];
-const controls = (row, event) => {
-  const remove = nodes(row).find((node) => node.dataset.combatLogControl === "delete-event");
-  const confirmation = nodes(row).find((node) => node.dataset.combatLogDeleteConfirmation === event.id);
-  return {
-    remove,
-    confirmation,
-    cancel: confirmation.children.find((node) => node.getAttribute("aria-label") === "Annulla"),
-    confirm: confirmation.children.find((node) => node.textContent === "Elimina"),
-  };
-};
+const trash = row => nodes(row).find(node => node.dataset.combatLogControl === "delete-event");
 
 for (const boundary of [false, true]) {
-  test(`event deletion asks an inline confirmation on the same line, supports cancel, and blocks a duplicate submit (boundary=${boundary})`, async () => {
-    const { document, makeRow } = fixture();
+  test(`event deletion uses one modal question even through a panel rebuild (boundary=${boundary})`, async () => {
+    let answer;
+    const asked = [];
+    const { makeRow } = fixture(question => new Promise(resolve => { asked.push(question); answer = resolve; }));
     const event = { id: "chosen-event", title: "Evento", boundary };
     const deleted = [];
-    let finish;
-    const row = makeRow(event, async (chosen) => {
-      deleted.push(chosen.id);
-      await new Promise((resolve) => { finish = resolve; });
-    });
-    const { remove, confirmation, cancel, confirm } = controls(row, event);
-    assert.equal(confirmation.parentNode, remove.parentNode, "the confirmation sits in the title row, next to the trash button");
-    assert.equal(confirmation.style.display, "none");
+    const remove = trash(makeRow(event, async chosen => { deleted.push(chosen.id); }));
     let prevented = false;
-    await remove.emit("click", { preventDefault() { prevented = true; } });
-    assert.equal(prevented, true, "the trash action does not toggle the event accordion");
-    assert.equal(confirmation.style.display, "inline-flex");
-    assert.equal(remove.style.display, "none", "the trash button gives its place to the confirmation");
-    assert.equal(document.activeElement, confirm);
-    assert.deepEqual(deleted, []);
-    await cancel.click();
-    assert.equal(confirmation.style.display, "none");
-    assert.equal(remove.style.display, "");
-    assert.equal(remove.disabled, false);
-    assert.deepEqual(deleted, []);
+    const first = remove.emit("click", { preventDefault() { prevented = true; } });
+    assert.ok(prevented, "the trash action does not toggle the event accordion");
+    assert.equal(asked[0].subject, event.title);
+    assert.equal(asked[0].danger, true);
     await remove.click();
-    const pending = confirm.click();
+    assert.equal(asked.length, 1);
+    answer(null);
+    await first;
+    assert.deepEqual(deleted, []);
+    assert.equal(remove.disabled, false);
+    const second = remove.click();
+    makeRow({ ...event, id: "other" }, async chosen => deleted.push(chosen.id));
+    answer(true);
+    await second;
     assert.deepEqual(deleted, [event.id]);
-    assert.equal(confirm.disabled, true);
-    assert.equal(cancel.disabled, true);
-    finish();
-    await pending;
-    assert.equal(confirm.disabled, false);
+    assert.equal(remove.disabled, false);
   });
 }
-
-test("Escape closes the inline confirmation without deleting", async () => {
-  const { makeRow } = fixture();
-  const event = { id: "kept", title: "Evento" };
-  const deleted = [];
-  const row = makeRow(event, async (chosen) => { deleted.push(chosen.id); });
-  const { remove, confirmation } = controls(row, event);
-  await remove.click();
-  await confirmation.emit("keydown", { key: "Escape" });
-  assert.equal(confirmation.style.display, "none");
-  assert.equal(remove.disabled, false);
-  assert.deepEqual(deleted, []);
-});
 
 test("in selection mode a checkbox replaces the trash button and a row click toggles it", async () => {
   const { makeRow } = fixture();
@@ -104,18 +74,4 @@ test("in selection mode a checkbox replaces the trash button and a row click tog
   assert.equal(checkbox.checked, true);
   assert.deepEqual(toggles, [["picked", true]]);
   assert.equal(row.style.boxShadow.includes("inset"), true, "a selected row is outlined");
-});
-
-test("an open confirmation survives the re-render a scene change triggers, and only for its own event", async () => {
-  const { makeRow } = fixture();
-  const event = { id: "pending", title: "Evento" };
-  const first = makeRow(event, async () => {});
-  await controls(first, event).remove.click();
-  const rerendered = controls(makeRow(event, async () => {}), event);
-  assert.equal(rerendered.confirmation.style.display, "inline-flex");
-  assert.equal(rerendered.remove.style.display, "none");
-  const other = { id: "other", title: "Altro" };
-  assert.equal(controls(makeRow(other, async () => {}), other).confirmation.style.display, "none");
-  await rerendered.cancel.click();
-  assert.equal(controls(makeRow(event, async () => {}), event).confirmation.style.display, "none");
 });

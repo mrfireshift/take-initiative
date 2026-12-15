@@ -218,7 +218,7 @@ const localHistoryStorage = createHistoryStorage({
   currentRoomId,
   onLocalHistoryUnavailable: ({ storeId }) => warnLocalHistory(
     `unavailable:${storeId}`,
-    "Cronologia di questa scena non disponibile in questo browser: riparte vuota. La scena non è stata modificata.",
+    "Cronologia precedente non disponibile.",
   ),
   onLocalStoreFailed: (error) => warnLocalHistory(
     "store-failed",

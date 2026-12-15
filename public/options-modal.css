@@ -146,7 +146,6 @@ input[type="checkbox"]:disabled { opacity: .45; cursor: not-allowed; }
 .player-assignment-row button { flex: 0 0 auto; min-height: 24px; height: 24px; padding: 0 7px; font-size: var(--obrt-type-secondary); }
 .player-assignment-row button[data-player-assignment-remove] { width: 24px; padding: 0; border-color: transparent; background: transparent; color: var(--obrt-muted); }
 .player-assignment-row button[data-player-assignment-remove]:hover { border-color: rgba(248,113,113,.55); color: #fca5a5; }
-.player-assignment-row.is-confirming { border-color: rgba(248,113,113,.55); }
 .player-assignment-others { display: grid; gap: 2px; margin-top: 2px; }
 .player-assignment-others > summary { cursor: pointer; padding: 2px 4px; color: var(--obrt-muted); font-size: var(--obrt-type-secondary); }
 .player-assignment-orphans { color: var(--obrt-muted); font-weight: var(--obrt-weight-regular); }

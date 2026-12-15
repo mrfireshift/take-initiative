@@ -23,14 +23,13 @@ test("L14: il focus si ripristina solo sul controllo che lo aveva, mai sul Cerca
   assert.equal(state.focusControl, "note");
 });
 
-test("L14: la nota in scrittura e le conferme di Svuota ed Elimina registro sopravvivono alla ricostruzione", () => {
+test("L14: la nota sopravvive e le conferme verificano il registro dopo la ricostruzione", () => {
   const note = slice('const noteForm = document.createElement("form");', "const status = document.createElement(\"div\");");
   assert.match(note, /note\.dataset\.combatLogControl = "note";/);
   assert.match(note, /note\.value = combatLogUiState\.noteDraft;/);
   assert.match(note, /combatLogUiState\.noteDraft = note\.value;/);
   assert.match(note, /if \(created\.length\) combatLogUiState\.noteDraft = "";/);
-  for (const [kind, field] of [["Clear", "confirmingClearSessionId"], ["Delete", "confirmingDeleteSessionId"]]) {
-    assert.match(source, new RegExp(`combatLogUiState\\.${field} = open \\? String\\(session\\?\\.id \\|\\| ""\\) : "";`));
-    assert.match(source, new RegExp(`if \\(session\\?\\.id && combatLogUiState\\.${field} === String\\(session\\.id\\) && !\\w+Log\\.disabled\\) show${kind}Confirmation\\(true\\);`));
-  }
+  const change = slice("const changeLog =", "const filters = document.createElement");
+  assert.match(change, /await askValue[\s\S]+!sameSession\(\)[\s\S]+totalCount !== count[\s\S]+await change\(session.id/);
+  assert.doesNotMatch(source, /window\.(confirm|prompt)\(/);
 });

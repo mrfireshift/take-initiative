@@ -1,3 +1,4 @@
+import { askValue, dismissQuestion } from "./pluginDialog.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { factionRegistryCounts } from "./factionRegistryCore.js";
@@ -99,6 +100,7 @@ async function importScene(button: HTMLButtonElement) {
 OBR.onReady(async () => {
   sceneLifecycle.subscribe((event) => {
     if (event.phase === "unavailable") {
+      dismissQuestion();
       document.querySelectorAll<HTMLButtonElement>("button").forEach((button) => { button.disabled = true; });
       return;
     }
@@ -133,8 +135,9 @@ OBR.onReady(async () => {
 
   const clearButton = document.querySelector<HTMLButtonElement>("[data-clear]");
   clearButton?.addEventListener("click", async () => {
-    if (!window.confirm("Azzerare tutte le associazioni automatiche?")) return;
     const operation = sceneLifecycle.capture({ operationId: `faction-clear:${Date.now().toString(36)}` });
+    if (!sceneLifecycle.isCurrent(operation)) return;
+    if (!await askValue({ title: "Azzerare le associazioni automatiche?", subject: "Fazioni", action: "Azzera", danger: true })) return;
     if (!sceneLifecycle.isCurrent(operation)) return;
     setBusy(clearButton, true);
     try {

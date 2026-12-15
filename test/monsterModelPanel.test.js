@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { monsterModelFacts, monsterModelFromCard, monsterModelInitials, monsterModelSearch } from "../src/monsterModelCore.js";
-import { MONSTER_MODEL_REMOVE_ARM_MS, mountMonsterModelPanel } from "../src/monsterModelPanel.js";
+import { mountMonsterModelPanel } from "../src/monsterModelPanel.js";
 
 const model = (ref, extra = {}) => ({ ...monsterModelFromCard({ card: { armorClass: 12, quickActions: [], monster: { source: ref.endsWith("|testo") ? "manual" : "5etools", ref } } }, 1), ...extra });
 
@@ -46,10 +46,12 @@ test("the panel: the stat block opens from the library's text, «Togli» asks on
   const store = { list: async () => models.filter((entry) => !removed.includes(entry.ref)), remove: async (ref) => { removed.push(ref); } };
   const asked = [];
   const statblocks = { view: async (ref, options) => { asked.push([ref, options.fromArchive]); return { header: [{ label: "Armor Class", text: "15" }], sections: [{ title: "Actions", entries: [{ name: "Scimitar", text: "+4 to hit" }] }] }; } };
-  const timers = { setTimeout: () => 1, clearTimeout: () => {} };
+  const prompts = [];
+  const ask = async options => { prompts.push(options); return prompts.length > 1; };
+  store.get = async ref => models.find(entry => entry.ref === ref);
   const said = [];
   let changed = null;
-  const panel = mountMonsterModelPanel(container, { store, statblocks, documentRef, timers, notifyChanged: () => said.push("changed"), onChanged: (listener) => { changed = listener; return () => {}; } });
+  const panel = mountMonsterModelPanel(container, { store, statblocks, documentRef, ask, notifyChanged: () => said.push("changed"), onChanged: (listener) => { changed = listener; return () => {}; } });
   await panel.refresh();
   const find = (key, value) => documentRef.all(container).find((node) => node.dataset?.[key] === value);
   const text = () => documentRef.all(container).map((node) => node.textContent).join("|");
@@ -60,7 +62,9 @@ test("the panel: the stat block opens from the library's text, «Togli» asks on
   assert.deepEqual(asked, [["Goblin|MM", true]]);
   assert.match(text(), /Scimitar\. \|\+4 to hit/);
   find("monsterModelRemove", "orc|mm").listeners.click[0]();
-  assert.equal(find("monsterModelRemove", "orc|mm").textContent, "Conferma");
+  assert.equal(prompts[0].subject, "Orc");
+  assert.equal(prompts[0].action, "Togli");
+  await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(removed, []);
   find("monsterModelRemove", "orc|mm").listeners.click[0]();
   await new Promise((resolve) => setImmediate(resolve));
@@ -76,7 +80,7 @@ test("the panel: the stat block opens from the library's text, «Togli» asks on
   // A stat block open stays open, read again.
   assert.match(text(), /Scimitar/);
   assert.equal(asked.length, 3);
-  assert.ok(MONSTER_MODEL_REMOVE_ARM_MS >= 3000);
+  assert.equal(prompts.length, 2);
 });
 
 test("the centre has «Mostri» between Bestiari and Personaggi; the panel writes on no token", () => {

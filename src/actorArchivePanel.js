@@ -1,3 +1,4 @@
+import { askValue } from "./pluginDialog.js";
 // Archivio degli attori (docs/PIANO_ARCHIVIO_ATTORI.md), lotto A3: the «Archivio degli attori» section of the Options.
 // The switch of this browser (decision E9), the archive server's address and key, «Salva e prova» and the outcome of
 // the last synchronization. Outside the options' draft and their «Salva», as the «Giocatori» panel: it writes at once,
@@ -263,7 +264,8 @@ export function mountActorArchivePanel(root, {
   // Lot R1: the characters with more than one identity, one line per identity; the scene's tokens are counted when the
   // scene is read. Lot R2: a choice of the identity that stays (the proposed one first) and «Riunisci», confirmed.
   const mergeChoice = new Map();
-  let mergeConfirming = "";
+  let mergeConfirming = false;
+  let disposed = false;
   let mergeBusy = false;
   let mergeMessage = null;
   const element = (tag, attributes = {}, text = "") => {
@@ -310,32 +312,18 @@ export function mountActorArchivePanel(root, {
         radio.disabled = !mergeIdentities || mergeBusy;
         radio.addEventListener("change", () => {
           mergeChoice.set(group.name, identity.id);
-          mergeConfirming = "";
           void renderDuplicates();
         });
         label.append(radio, element("span", {}, lines[position + 1].trim()));
         box.append(label);
       });
       if (mergeIdentities) {
-        const confirming = mergeConfirming === group.name;
         const row = element("div", { class: "five-tools-archive-row" });
-        const button = element("button", { class: "secondary", type: "button" }, confirming ? "Conferma" : "Riunisci");
+        const button = element("button", { class: "secondary", type: "button" }, "Riunisci");
         button.disabled = mergeBusy;
         button.addEventListener("click", () => { void onMerge(group, chosen); });
         row.append(button);
-        if (confirming) {
-          const cancel = element("button", { class: "secondary", type: "button" }, "Annulla");
-          cancel.disabled = mergeBusy;
-          cancel.addEventListener("click", () => { mergeConfirming = ""; void renderDuplicates(); });
-          row.append(cancel);
-        }
         box.append(row);
-        if (confirming) {
-          const warning = element("small", { class: "five-tools-archive-status" }, actorIdentityMergeConfirmText(group, chosen));
-          warning.dataset.tone = "error";
-          warning.dataset.state = "error";
-          box.append(warning);
-        }
       }
       children.push(box);
     });
@@ -343,12 +331,27 @@ export function mountActorArchivePanel(root, {
   }
 
   async function onMerge(group, survivorId) {
-    if (mergeBusy || !mergeIdentities) return;
-    if (mergeConfirming !== group.name) {
-      mergeConfirming = group.name;
-      mergeMessage = null;
+    if (disposed || mergeBusy || mergeConfirming || !mergeIdentities) return;
+    const room = roomId();
+    mergeConfirming = true;
+    try {
+      const confirmed = await askValue({ title: `Riunire le identità di ${group.name}?`,
+        subject: actorIdentityMergeConfirmText(group, survivorId), action: "Riunisci", danger: true });
+      if (!confirmed || disposed || !room || room !== roomId()) return;
+      const records = await archiveStore().list(room);
+      const current = actorIdentityDuplicates(records, { items: await getSceneItems() }).find(entry => entry.name === group.name);
+      if (disposed || room !== roomId()) return;
+      if (!actorArchiveEnabled() || JSON.stringify(current) !== JSON.stringify(group)) {
+        mergeMessage = { text: "Le identità sono cambiate. Verifica la scelta.", kind: "error" };
+        await renderDuplicates();
+        return;
+      }
+    } catch {
+      mergeMessage = { text: "Impossibile verificare le identità. Riprova.", kind: "error" };
       await renderDuplicates();
       return;
+    } finally {
+      mergeConfirming = false;
     }
     mergeBusy = true;
     mergeMessage = { text: `Riunisco ${group.name}…`, kind: "" };
@@ -367,7 +370,6 @@ export function mountActorArchivePanel(root, {
       mergeMessage = { text: `Riunione non riuscita: ${error?.message || error}`, kind: "error" };
     } finally {
       mergeBusy = false;
-      mergeConfirming = "";
       mergeChoice.delete(group.name);
       await renderFileLine();
       await renderDuplicates();
@@ -555,6 +557,7 @@ export function mountActorArchivePanel(root, {
     // Lot A6: once the room is known (OBR ready).
     refresh: render,
     dispose() {
+      disposed = true;
       enabledInput.removeEventListener("change", onToggle);
       saveButton.removeEventListener("click", onSave);
       if (fileControls) {

@@ -1,3 +1,4 @@
+import { askValue, dismissQuestion } from "./pluginDialog.js";
 import { buildIconGlyph, setIconContent } from "./iconGlyph.js";
 import { bindPanelTabs } from "./panelTabs.js";
 import { registerInPageMenu } from "./inPageMenus.js";
@@ -127,13 +128,7 @@ const combatLogUiState = {
   // Selection mode: several entries deleted together.
   selecting: false,
   selectedEvents: new Set<string>(),
-  // Open delete confirmations survive the re-renders a scene change triggers.
-  confirmDeleteEventId: "",
-  confirmingSelectionDelete: false,
-  // The registry whose «Svuota» or «Elimina registro» banner is open, and the note being typed: an item change rebuilds
-  // the panel, and they must outlive it.
-  confirmingClearSessionId: "",
-  confirmingDeleteSessionId: "",
+  // Questions live outside the rebuilt log. Keep the note in progress here.
   noteDraft: "",
   timelineScrollTop: 0,
   focusControl: "",
@@ -610,71 +605,27 @@ function makeEventRow(event: any, onDelete: (event: any) => Promise<void>, selec
     top.prepend(checkbox);
   }
 
-  // Delete: the trash button turns into a compact inline confirmation on the same line (Elimina · ✕, Esc cancels).
+  // The dialog lives outside the accordion, including for a boundary row.
   const remove = button("Elimina evento dal registro", "danger", "log-delete.svg", true);
   remove.dataset.combatLogControl = "delete-event";
   remove.title = "Elimina questa voce dal registro";
   remove.disabled = combatLogStorageAction || combatLogPageLoading || !sceneLifecycle.isReady();
   Object.assign(remove.style, { minHeight: "24px", height: "24px", width: "24px", minWidth: "24px", flex: "0 0 auto", borderRadius: "7px" });
-  const confirmation = document.createElement("span");
-  confirmation.dataset.combatLogDeleteConfirmation = String(event?.id || "");
-  confirmation.setAttribute("role", "group");
-  confirmation.setAttribute("aria-label", "Eliminare definitivamente questa voce dal registro?");
-  confirmation.title = "Eliminare definitivamente questa voce dal registro?";
-  Object.assign(confirmation.style, { display: "none", alignItems: "center", gap: "4px", flex: "0 0 auto" });
-  const cancel = button("Annulla", "default", "", true);
-  setIconContent(cancel, "close.svg");
-  cancel.setAttribute("aria-label", "Annulla");
-  cancel.title = "Annulla";
-  const confirm = button("Elimina", "danger");
-  for (const control of [cancel, confirm]) {
-    Object.assign(control.style, { minHeight: "24px", height: "24px", borderRadius: "7px", fontSize: "var(--obrt-type-caption, 10px)" });
-  }
-  Object.assign(cancel.style, { width: "24px", minWidth: "24px", padding: "0" });
-  Object.assign(confirm.style, { padding: "0 8px" });
-  confirmation.append(confirm, cancel);
-  if (!selecting) top.append(remove, confirmation);
-  const closeConfirmation = () => {
-    combatLogUiState.confirmDeleteEventId = "";
-    confirmation.style.display = "none";
-    remove.style.display = "";
-    remove.disabled = false;
-    remove.focus();
-  };
-  const openConfirmation = (focus: boolean) => {
-    combatLogUiState.confirmDeleteEventId = String(event?.id || "");
-    confirmation.style.display = "inline-flex";
-    remove.style.display = "none";
+  if (!selecting) top.append(remove);
+  remove.addEventListener("click", async (click) => {
+    click.preventDefault();
+    click.stopPropagation();
+    if (remove.disabled) return;
     remove.disabled = true;
-    if (focus) confirm.focus();
-  };
-  remove.addEventListener("click", (click) => {
-    click.preventDefault();
-    click.stopPropagation();
-    openConfirmation(true);
-  });
-  if (!selecting && !remove.disabled && event?.id && combatLogUiState.confirmDeleteEventId === String(event.id)) openConfirmation(false);
-  cancel.addEventListener("click", (click) => {
-    click.preventDefault();
-    click.stopPropagation();
-    closeConfirmation();
-  });
-  confirmation.addEventListener("keydown", (key: KeyboardEvent) => {
-    if (key.key !== "Escape") return;
-    key.preventDefault();
-    key.stopPropagation();
-    closeConfirmation();
-  });
-  confirm.addEventListener("click", async (click) => {
-    click.preventDefault();
-    click.stopPropagation();
-    confirm.disabled = true;
-    cancel.disabled = true;
     try {
-      await onDelete(event);
+      if (await askValue({
+        title: "Eliminare la voce?", subject: event.title || event.summary || "Registro",
+        action: "Elimina", danger: true,
+        returnTo: () => document.querySelector(`[data-event-id="${CSS.escape(event.id)}"] [data-combat-log-control="delete-event"]`),
+      })) await onDelete(event);
     } finally {
-      confirm.disabled = false;
-      cancel.disabled = false;
+      remove.disabled = false;
+      if (remove.isConnected && document.activeElement === document.body) remove.focus();
     }
   });
 
@@ -1071,12 +1022,10 @@ function makeUndoPanel(undoState: any, onDone: (message: string) => Promise<void
     });
     resetHistory.addEventListener("click", async () => {
       if (undoInProgress || undoCleanupInProgress || undoResetInProgress || !sceneLifecycle.isReady()) return;
-      const confirmed = window.confirm(
-        "Azzerare tutta la cronologia? Questa operazione non modifica la scena né il registro combattimento e non può essere annullata.",
-      );
-      if (!confirmed) return;
       const operation = sceneLifecycle.capture({ operationId: sceneOperationId("undo-reset") });
-      if (!sceneLifecycle.isCurrent(operation)) return;
+      if (!await askValue({ title: "Azzerare tutta la cronologia?", action: "Azzera", danger: true,
+        subject: countText(entries.length, "voce", "voci") })) return;
+      if (!sceneLifecycle.isCurrent(operation) || undoInProgress || undoCleanupInProgress || undoResetInProgress) return;
       preferredPanel = "undo";
       undoResetInProgress = true;
       refresh();
@@ -1091,7 +1040,7 @@ function makeUndoPanel(undoState: any, onDone: (message: string) => Promise<void
         });
         if (!sceneLifecycle.isCurrent(operation)) return;
         showNonUndoableHistory = false;
-        await onDone("Cronologia azzerata. La scena e il registro combattimento non sono stati modificati.");
+        await onDone("Cronologia azzerata.");
       } catch (error: any) {
         if (!sceneLifecycle.isCurrent(operation)) return;
         await onDone(`Azzeramento della cronologia fallito: ${error?.message || error}`);
@@ -1271,6 +1220,9 @@ async function render(
   const storageStats = button("Statistiche archivio");
   const retention = button("Conservazione…");
   const newSession = button("Nuovo registro", "default", "log-new.svg", true);
+  newSession.dataset.combatLogControl = "new-session";
+  const manageButton = () => document.querySelector('.toolbar-menu-wrap button[title="Gestisci registro"]');
+  const sameSession = () => sceneLifecycle.isCurrent(operation) && combatLogPageState.sessionId === String(session?.id || "");
   const clearLog = button("Svuota eventi", "default", "log-clear.svg");
   const deleteLog = button("Elimina registro", "danger", "log-delete.svg");
   const snapshotJson = button("Snapshot JSON", "default", "log-snapshot.svg");
@@ -1454,15 +1406,12 @@ async function render(
   });
   retention.addEventListener("click", async () => {
     if (combatLogStorageAction || !sceneLifecycle.isReady()) return;
-    const keepValue = window.prompt("Quanti registri locali vuoi conservare? Gli importati e quello attivo sono sempre esclusi.", "10");
-    if (keepValue === null) return;
-    const keepLastN = Math.max(0, Math.floor(Number(keepValue)));
-    if (!Number.isFinite(keepLastN)) {
-      await scheduleRender("Conservazione non applicata: inserisci un numero valido.");
-      return;
-    }
     const retentionOperation = sceneLifecycle.capture({ operationId: sceneOperationId("retention") });
-    if (!sceneLifecycle.isCurrent(retentionOperation)) return;
+    const keepValue = await askValue({ title: "Conservazione registri", action: "Anteprima",
+      field: { label: "Registri da conservare oltre ad attivo e importati", integer: true, value: "10" },
+      returnTo: manageButton });
+    if (keepValue === null || !sceneLifecycle.isCurrent(retentionOperation) || combatLogStorageAction) return;
+    const keepLastN = Number(keepValue);
     combatLogStorageAction = true;
     try {
       const preview = await previewCombatLogRetention({ keepLastN, sceneEpoch: retentionOperation.epoch });
@@ -1471,14 +1420,16 @@ async function render(
         await renderAfterStorageAction("Conservazione: nessun registro idoneo da eliminare.");
         return;
       }
-      const confirmed = window.confirm(
-        `Anteprima conservazione: eliminare ${countText(preview.sessionCount, "registro", "registri")} e ${countText(preview.eventCount, "evento", "eventi")}? Questa azione è definitiva.`,
-      );
+      const confirmed = await askValue({
+        title: `Eliminare ${countText(preview.sessionCount, "registro", "registri")}?`,
+        subject: countText(preview.eventCount, "evento", "eventi"), action: "Elimina", danger: true, returnTo: manageButton,
+      });
+      if (!sceneLifecycle.isCurrent(retentionOperation)) return;
       if (!confirmed) {
-        await renderAfterStorageAction("Conservazione annullata: nessun registro eliminato.");
+        await renderAfterStorageAction("");
         return;
       }
-      const result = await pruneCombatLogRetention({ keepLastN, sceneEpoch: retentionOperation.epoch });
+      const result = await pruneCombatLogRetention({ keepLastN, sceneEpoch: retentionOperation.epoch, expectedCandidates: preview.candidates });
       if (!sceneLifecycle.isCurrent(retentionOperation)) return;
       await renderAfterStorageAction(result?.failed?.length
         ? `Conservazione parziale: eliminati ${result.deletedIds.length}, falliti ${result.failed.length}.`
@@ -1490,18 +1441,20 @@ async function render(
     }
   });
   newSession.addEventListener("click", async () => {
-    if (!sceneLifecycle.isReady()) return;
+    if (!sceneLifecycle.isReady() || combatLogStorageAction) return;
     if (!isCombatLogEventSinkEnabled()) {
       await scheduleRender("Registro combattimento disattivato: nessun nuovo registro creato.");
       return;
     }
-    if (events.length && !window.confirm("Creare un nuovo registro? Quello corrente resterà archiviato nel browser.")) return;
-    // Annulla on the name creates nothing (lot L19): it archived the current registro all the same.
-    const typedName = window.prompt("Nome del nuovo combattimento:", "");
-    if (typedName === null) return;
-    const name = typedName;
     const operation = sceneLifecycle.capture({ operationId: sceneOperationId("new-session") });
+    const name = await askValue({ title: "Nuovo registro", action: "Crea",
+      subject: events.length ? `Registro corrente · ${session?.name || "Combattimento"}` : "",
+      field: { label: "Nome del combattimento (facoltativo)", optional: true },
+      returnTo: () => document.querySelector('[data-combat-log-control="new-session"]') });
+    if (name === null || !isCombatLogEventSinkEnabled() || !sameSession() || combatLogStorageAction) return;
     if (!sceneLifecycle.isCurrent(operation)) return;
+    combatLogStorageAction = true;
+    let message = "Nuovo registro creato.";
     try {
       await startCombatLogSession(name, { sceneEpoch: operation.sceneEpoch ?? operation.epoch });
       if (!sceneLifecycle.isCurrent(operation)) return;
@@ -1511,10 +1464,12 @@ async function render(
         sceneEpoch: operation.sceneEpoch ?? operation.epoch,
       });
       if (!sceneLifecycle.isCurrent(operation)) return;
-      await scheduleRender("Nuovo registro creato.", { pageRequest: null });
     } catch (error: any) {
-      await scheduleRender(`Creazione fallita: ${error?.message || error}`, { pageRequest: null });
+      message = `Creazione fallita: ${error?.message || error}`;
+    } finally {
+      combatLogStorageAction = false;
     }
+    if (sceneLifecycle.isCurrent(operation)) await scheduleRender(message, { pageRequest: null });
   });
   sessionBarActions.append(
     newSession,
@@ -1525,85 +1480,33 @@ async function render(
   );
   tabsBar.appendChild(sessionBarActions);
 
-  const clearConfirmation = document.createElement("div");
-  clearConfirmation.className = "history-confirmation-banner";
-  clearConfirmation.style.display = "none";
-  const clearQuestion = document.createElement("strong");
-  clearQuestion.textContent = "Cancellare definitivamente tutte le voci del registro corrente?";
-  const clearActions = document.createElement("div");
-  Object.assign(clearActions.style, { display: "flex", flex: "0 0 auto", gap: "5px" });
-  const cancelClear = button("Annulla");
-  const confirmClear = button("Cancella definitivamente", "danger");
-  clearActions.append(cancelClear, confirmClear);
-  clearConfirmation.append(clearQuestion, clearActions);
-  const showClearConfirmation = (open: boolean) => {
-    combatLogUiState.confirmingClearSessionId = open ? String(session?.id || "") : "";
-    clearConfirmation.style.display = open ? "flex" : "none";
-    clearLog.disabled = open;
-  };
-  if (session?.id && combatLogUiState.confirmingClearSessionId === String(session.id) && !clearLog.disabled) showClearConfirmation(true);
-  clearLog.addEventListener("click", () => {
-    if (!sceneLifecycle.isReady()) return;
-    showClearConfirmation(true);
-  });
-  cancelClear.addEventListener("click", () => {
-    showClearConfirmation(false);
-  });
-  confirmClear.addEventListener("click", async () => {
-    if (!sceneLifecycle.isReady()) return;
-    const operation = sceneLifecycle.capture({ operationId: sceneOperationId("clear-log") });
-    if (!sceneLifecycle.isCurrent(operation)) return;
-    confirmClear.disabled = true;
-    cancelClear.disabled = true;
-    combatLogUiState.confirmingClearSessionId = "";
-    try {
-      await clearCombatLogSession(session?.id, { sceneEpoch: operation.epoch });
-      if (!sceneLifecycle.isCurrent(operation)) return;
-      await scheduleRender("Registro cancellato. La cronologia non è stata modificata.", { pageRequest: null });
-    } catch (error: any) {
-      await scheduleRender(`Cancellazione fallita: ${error?.message || error}`, { pageRequest: null });
+  const changeLog = async (remove: boolean) => {
+    if (!sameSession() || !session?.id || combatLogStorageAction || combatLogPageLoading) return;
+    const count = combatLogPageState.totalCount;
+    const confirmed = await askValue({
+      title: remove ? "Eliminare il registro?" : "Svuotare il registro?",
+      subject: `${session.name} · ${countText(count, "evento", "eventi")}`,
+      action: remove ? "Elimina" : "Svuota", danger: true, returnTo: manageButton,
+    });
+    if (!confirmed || !sameSession() || combatLogStorageAction || combatLogPageLoading) return;
+    if (combatLogPageState.totalCount !== count) {
+      await scheduleRender("Il registro è cambiato. Riprova.");
+      return;
     }
-  });
-
-  const deleteConfirmation = document.createElement("div");
-  deleteConfirmation.className = "history-confirmation-banner";
-  deleteConfirmation.style.display = "none";
-  const deleteQuestion = document.createElement("strong");
-  deleteQuestion.textContent = "Eliminare definitivamente questo registro dalla lista?";
-  const deleteActions = document.createElement("div");
-  Object.assign(deleteActions.style, { display: "flex", flex: "0 0 auto", gap: "5px" });
-  const cancelDelete = button("Annulla");
-  const confirmDelete = button("Elimina registro", "danger");
-  deleteActions.append(cancelDelete, confirmDelete);
-  deleteConfirmation.append(deleteQuestion, deleteActions);
-  const showDeleteConfirmation = (open: boolean) => {
-    combatLogUiState.confirmingDeleteSessionId = open ? String(session?.id || "") : "";
-    deleteConfirmation.style.display = open ? "flex" : "none";
-    deleteLog.disabled = open;
-  };
-  if (session?.id && combatLogUiState.confirmingDeleteSessionId === String(session.id) && !deleteLog.disabled) showDeleteConfirmation(true);
-  deleteLog.addEventListener("click", () => {
-    if (!sceneLifecycle.isReady()) return;
-    showDeleteConfirmation(true);
-  });
-  cancelDelete.addEventListener("click", () => {
-    showDeleteConfirmation(false);
-  });
-  confirmDelete.addEventListener("click", async () => {
-    if (!sceneLifecycle.isReady()) return;
-    const operation = sceneLifecycle.capture({ operationId: sceneOperationId("delete-log") });
-    if (!sceneLifecycle.isCurrent(operation)) return;
-    confirmDelete.disabled = true;
-    cancelDelete.disabled = true;
-    combatLogUiState.confirmingDeleteSessionId = "";
+    combatLogStorageAction = true;
+    let message = remove ? "Registro eliminato." : "Registro svuotato.";
     try {
-      await deleteCombatLogSession(session?.id, { sceneEpoch: operation.epoch });
-      if (!sceneLifecycle.isCurrent(operation)) return;
-      await scheduleRender("Registro eliminato dalla lista.", { pageRequest: null });
+      const change = remove ? deleteCombatLogSession : clearCombatLogSession;
+      await change(session.id, { sceneEpoch: operation.epoch });
     } catch (error: any) {
-      await scheduleRender(`Eliminazione fallita: ${error?.message || error}`, { pageRequest: null });
+      message = `Operazione fallita: ${error?.message || error}`;
+    } finally {
+      combatLogStorageAction = false;
     }
-  });
+    if (sceneLifecycle.isCurrent(operation)) await scheduleRender(message, { pageRequest: null });
+  };
+  clearLog.addEventListener("click", () => void changeLog(false));
+  deleteLog.addEventListener("click", () => void changeLog(true));
 
   const filters = document.createElement("div");
   filters.className = "history-filters";
@@ -1798,7 +1701,7 @@ async function render(
   projectionRow.className = "history-projection-row";
   projectionRow.append(pageControls, projectionSummary, selectToggle);
 
-  // Selection bar: count, all/none of the visible entries, delete with an inline confirmation.
+  // Selection bar: count, all/none of the visible entries, delete with a single question.
   const selectionBar = document.createElement("div");
   selectionBar.className = "history-selection-bar";
   selectionBar.dataset.combatLogControl = "selection-bar";
@@ -1811,33 +1714,15 @@ async function render(
   selectNone.title = "Deseleziona tutto";
   const deleteSelected = compact(button("Elimina", "danger", "log-delete.svg"));
   deleteSelected.dataset.combatLogControl = "delete-selected";
-  const deleteSelectedConfirm = compact(button("Conferma", "danger"));
-  const deleteSelectedCancel = compact(button("Annulla", "default", "", true));
-  setIconContent(deleteSelectedCancel, "close.svg");
-  deleteSelectedCancel.title = "Annulla";
-  Object.assign(deleteSelectedCancel.style, { width: "24px", minWidth: "24px", padding: "0" });
-  deleteSelectedConfirm.hidden = true;
-  deleteSelectedCancel.hidden = true;
   deleteSelected.style.marginLeft = "auto";
-  selectionBar.append(selectionCount, selectAll, selectNone, deleteSelected, deleteSelectedConfirm, deleteSelectedCancel);
-
-  const setDeleteSelectedConfirming = (confirming: boolean, focus = true) => {
-    combatLogUiState.confirmingSelectionDelete = confirming;
-    deleteSelected.hidden = confirming;
-    deleteSelectedConfirm.hidden = !confirming;
-    deleteSelectedCancel.hidden = !confirming;
-    if (confirming && focus) deleteSelectedConfirm.focus();
-  };
+  selectionBar.append(selectionCount, selectAll, selectNone, deleteSelected);
   const syncSelectionBar = () => {
     const count = combatLogUiState.selectedEvents.size;
     const busy = combatLogStorageAction || combatLogPageLoading || !sceneLifecycle.isReady();
     selectionCount.textContent = count === 1 ? "1 voce selezionata" : `${count} voci selezionate`;
     deleteSelected.disabled = busy || count === 0;
-    deleteSelectedConfirm.disabled = busy || count === 0;
     const label = deleteSelected.querySelector("[data-button-label]");
     if (label) label.textContent = count ? `Elimina ${count}` : "Elimina";
-    deleteSelectedConfirm.textContent = `Elimina ${count} ${count === 1 ? "voce" : "voci"}`;
-    setDeleteSelectedConfirming(combatLogUiState.selecting && count > 0 && combatLogUiState.confirmingSelectionDelete, false);
   };
   const toggleEventSelection = (event: any, selected: boolean) => {
     const id = String(event?.id || "");
@@ -1854,8 +1739,6 @@ async function render(
   selectToggle.addEventListener("click", () => {
     combatLogUiState.selecting = !combatLogUiState.selecting;
     combatLogUiState.selectedEvents.clear();
-    combatLogUiState.confirmingSelectionDelete = false;
-    combatLogUiState.confirmDeleteEventId = "";
     void scheduleRender();
   });
   selectAll.addEventListener("click", () => {
@@ -1868,19 +1751,6 @@ async function render(
     combatLogUiState.selectedEvents.clear();
     rerenderKeepingScroll();
   });
-  deleteSelected.addEventListener("click", () => setDeleteSelectedConfirming(true));
-  deleteSelectedCancel.addEventListener("click", () => {
-    setDeleteSelectedConfirming(false);
-    deleteSelected.focus();
-  });
-  selectionBar.addEventListener("keydown", (key: KeyboardEvent) => {
-    if (key.key !== "Escape" || deleteSelectedConfirm.hidden) return;
-    key.preventDefault();
-    key.stopPropagation();
-    setDeleteSelectedConfirming(false);
-    deleteSelected.focus();
-  });
-
   const timelineMore = button("Mostra altri eventi");
   timelineMore.dataset.combatLogControl = "timeline-more";
   timelineMore.hidden = true;
@@ -1906,7 +1776,7 @@ async function render(
   };
 
   const deleteEvent = async (event: any) => {
-    if (combatLogStorageAction || combatLogPageLoading || !sceneLifecycle.isCurrent(operation)) return;
+    if (combatLogStorageAction || combatLogPageLoading || !sameSession()) return;
     combatLogStorageAction = true;
     syncCombatLogPageControls();
     let resultMessage = "";
@@ -1916,10 +1786,9 @@ async function render(
         ? (await deleteCombatLogEvents(session?.id, sourceIds, { sceneEpoch: operation.epoch })).length > 0
         : await deleteCombatLogEvent(session?.id, event?.id, { sceneEpoch: operation.epoch });
       if (!sceneLifecycle.isCurrent(operation)) return;
-      combatLogUiState.confirmDeleteEventId = "";
       if (deleted) combatLogUiState.expandedEvents.delete(String(event?.id || ""));
       resultMessage = deleted
-        ? "Evento eliminato dal registro. La scena e la cronologia non sono state modificate."
+        ? "Evento eliminato dal registro."
         : "L'evento non è più presente nel registro.";
     } catch (error: any) {
       resultMessage = `Eliminazione evento fallita: ${error?.message || error}`;
@@ -1929,9 +1798,14 @@ async function render(
     }
   };
 
-  deleteSelectedConfirm.addEventListener("click", async () => {
+  deleteSelected.addEventListener("click", async () => {
     const ids = [...combatLogUiState.selectedEvents];
-    if (!ids.length || combatLogStorageAction || combatLogPageLoading || !sceneLifecycle.isCurrent(operation)) return;
+    if (!ids.length || combatLogStorageAction || combatLogPageLoading || !sameSession()) return;
+    const confirmed = await askValue({ title: `Eliminare ${countText(ids.length, "voce", "voci")}?`,
+      subject: session?.name, action: "Elimina", danger: true,
+      returnTo: () => document.querySelector('[data-combat-log-control="delete-selected"]') });
+    if (!confirmed || !sameSession() || combatLogStorageAction || combatLogPageLoading ||
+        ids.length !== combatLogUiState.selectedEvents.size || ids.some(id => !combatLogUiState.selectedEvents.has(id))) return;
     combatLogStorageAction = true;
     syncCombatLogPageControls();
     syncSelectionBar();
@@ -1948,7 +1822,7 @@ async function render(
       }
       if (deletedRows.length) combatLogUiState.selecting = false;
       resultMessage = deletedRows.length
-        ? `${deletedRows.length === 1 ? "1 evento eliminato" : `${deletedRows.length} eventi eliminati`} dal registro. La scena e la cronologia non sono state modificate.`
+        ? `${deletedRows.length === 1 ? "1 evento eliminato" : `${deletedRows.length} eventi eliminati`} dal registro.`
         : "Gli eventi selezionati non sono più presenti nel registro.";
     } catch (error: any) {
       resultMessage = `Eliminazione eventi fallita: ${error?.message || error}`;
@@ -2124,7 +1998,7 @@ async function render(
   logPanel.className = "history-tab-panel";
   logPanel.dataset.panel = "log";
   logPanel.hidden = activeTab !== "log";
-  logPanel.append(clearConfirmation, deleteConfirmation, filters, projectionRow, selectionBar, timeline, noteForm, status);
+  logPanel.append(filters, projectionRow, selectionBar, timeline, noteForm, status);
   const undoPanel = makeUndoPanel(undoState, async (undoMessage) => scheduleRender(undoMessage));
   tabLogBtn.id = "tab-log";
   tabUndoBtn.id = "tab-undo";
@@ -2236,6 +2110,7 @@ async function undoLatestHistoryFromShortcut() {
 }
 
 window.addEventListener("keydown", (event) => {
+  if (document.querySelector("dialog[open]")) return;
   if (!shouldHandleHistoryUndoShortcut({
     key: event.key,
     ctrlKey: event.ctrlKey,
@@ -2256,6 +2131,7 @@ window.addEventListener("keydown", (event) => {
 OBR.onReady(async () => {
   unsubscribeSceneLifecycle = sceneLifecycle.subscribe((event) => {
     if (event.phase === "unavailable") {
+      dismissQuestion();
       combatLogPageOperationToken += 1;
       combatLogPageLoading = false;
       statusMessage = "Scena cambiata: annullamenti e registrazioni sono sospesi finché non viene montata una nuova baseline.";

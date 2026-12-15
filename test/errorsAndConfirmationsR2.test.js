@@ -49,12 +49,12 @@ test("L19: le voci scartate dei pacchetti privati si contano nella sezione Manua
 test("L19: la scheda non si salva con Invio nella ricerca e chiede prima di chiudere con modifiche", () => {
   const card = read("../src/initiative-card-modal.js");
   assert.match(card, /\$\("sheetImportSearch"\)\.addEventListener\("keydown", \(event\) => \{\n\s+if \(event\.key !== "Enter" \|\| event\.isComposing\) return;\n\s+event\.preventDefault\(\);/);
-  assert.match(card, /if \(editing && editorChanged && !window\.confirm\("Chiudere la scheda\? Le modifiche non salvate andranno perse\."\)\) return;/);
+  assert.equal(card.match(/editing && editorChanged && !await askDiscard/g)?.length, 2);
   assert.match(card, /function setEditing\(active\) \{\n\s+editing = !!active;\n\s+editorChanged = false;/);
 });
 
 test("L19: Annulla sul nome del nuovo registro non crea nulla", () => {
-  assert.match(read("../src/history-modal.ts"), /const typedName = window\.prompt\("Nome del nuovo combattimento:", ""\);\n\s+if \(typedName === null\) return;/);
+  assert.match(read("../src/history-modal.ts"), /const name = await askValue\(\{ title: "Nuovo registro"[\s\S]*?if \(name === null.*return;[\s\S]*?await startCombatLogSession\(name/);
 });
 
 test("L19: la console PF raggiunge solo i bersagli selezionati che il filtro mostra", () => {
