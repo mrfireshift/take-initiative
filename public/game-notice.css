@@ -1,0 +1,136 @@
+/* Game notices. The event owns the hue, the surface keeps the same
+   contrast from the portrait to the controls. Loaded after the page layout. */
+body[data-notice="reaction"] { --accent: #c084fc; --accent-deep: #581c87; }
+body[data-notice="spell"] { --accent: #c084fc; --accent-deep: #493076; }
+body[data-notice="surge"] { --accent: #f0abfc; --accent-deep: #861d80; }
+body[data-notice="death"] { --accent: #f87171; --accent-deep: #851e30; }
+body[data-notice] :is(.notice, .warning, .zone-notice, .reaction-move, .reaction-notice, .reaction-move-status, .card, .glass-shell) {
+  --notice-wash: linear-gradient(110deg,
+    color-mix(in srgb, var(--accent-deep) 87%, #10121c) 0%,
+    color-mix(in srgb, var(--accent-deep) 48%, #10121c) 47%,
+    color-mix(in srgb, var(--accent-deep) 24%, #10121c) 100%);
+  --obrt-popover-glass: var(--accent-deep);
+  background: var(--notice-wash);
+  border: 1px solid color-mix(in srgb, var(--accent) 56%, #171a24);
+  border-radius: 12px;
+  box-shadow: inset 0 1px rgba(255,255,255,.07);
+  font-family: var(--obrt-font-ui);
+}
+/* Keep the wash above any optional texture and its veil, including when
+   the host sets background-image independently of the glass colour. */
+body[data-notice] .glass-shell[data-glass-popover="1"] {
+  background-image: var(--notice-wash), var(--obrt-panel-texture, none) !important;
+  background-size: cover, var(--obrt-panel-texture-size, auto) !important;
+  background-repeat: no-repeat, var(--obrt-panel-texture-repeat, repeat) !important;
+}
+body[data-notice] :is(.warning, .notice)::before { content: none; }
+body[data-notice] :is(.portrait, .zone-portrait, .reaction-card-portrait) {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 80%, white);
+  border: 2px solid rgba(8,9,16,.72);
+}
+body[data-notice] :is(.eyebrow, .zone-eyebrow, .reaction-prompt-tag) {
+  font: 700 var(--obrt-type-secondary)/1.2 var(--obrt-font-ui);
+  letter-spacing: .01em;
+  color: color-mix(in srgb, var(--accent) 68%, white);
+  text-transform: none;
+  text-shadow: none;
+}
+body[data-notice] :is(.title, .zone-title, .name, .detail strong, .next strong, .portrait-fallback, .zone-portrait-fallback, .reaction-card-fallback) {
+  font-family: var(--obrt-font-ui);
+  text-shadow: none;
+}
+body[data-notice] :is(.title, .zone-title, .reaction-card-title, .name) {
+  font-weight: 700;
+  letter-spacing: var(--obrt-tracking-tight);
+}
+body[data-notice] :is(.timer, .zone-timer) {
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px;
+}
+body[data-notice] :is(.timer, .zone-timer)::after { box-shadow: none; }
+body[data-notice] :is(.save-badge, .round-badge, .cycle-badge) {
+  background: rgba(0,0,0,.22);
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, transparent);
+  border-radius: 9px;
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+body[data-notice] :is(.save-badge, .round-badge, .cycle-badge) strong {
+  font-family: var(--obrt-font-ui);
+  text-shadow: none;
+}
+body[data-notice] :is(.round-badge, .cycle-badge) {
+  top: 14px; right: 14px; width: 52px; height: 46px; gap: 2px;
+}
+body[data-notice] :is(.round-badge, .cycle-badge) span { font-size: var(--obrt-type-micro); letter-spacing: .03em; }
+body[data-notice] :is(.round-badge, .cycle-badge) strong { font-size: var(--obrt-type-display); margin: 0; }
+
+/* Turn, movement and boss link. The label and value share one axis. */
+body[data-notice="banner"] :is(.notice, .warning) { padding: 14px 78px 12px 86px; }
+body[data-notice="banner"] .portrait { width: 56px; height: 56px; left: 15px; }
+body[data-notice="banner"] .title { margin-top: 3px; font-size: var(--obrt-type-display); line-height: 1.15; }
+body[data-notice="banner"] :is(.detail, .next) {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255,255,255,.16);
+  font-size: var(--obrt-type-body);
+  line-height: 1.35;
+}
+body[data-notice="banner"] :is(.detail strong, .next strong) { font-size: inherit; }
+body[data-notice="banner"] .next span { text-transform: none; letter-spacing: 0; }
+body[data-notice="banner"] .notice.mine .eyebrow { color: #141622; }
+body[data-notice="banner"] .notice.mine .portrait { box-shadow: 0 0 0 2px white; }
+body[data-notice="banner"] .warning:has(.round-badge) { min-height: 108px; }
+body[data-notice="banner"] .warning:has(.cycle-badge) {
+  --accent: #facc15;
+  --accent-deep: #73560a;
+}
+body[data-notice="banner"] .zone-title { font-size: var(--obrt-type-panel-title); }
+body[data-notice="banner"] .zone-detail strong { font-weight: 600; }
+
+/* Prompts with an outcome keep the data and the hit targets on the same row. */
+body[data-notice] :is(.resolution, .zone-resolution, .outcomes) button {
+  border-radius: 7px;
+  font-family: var(--obrt-font-ui);
+  font-weight: 600;
+}
+body[data-notice] button:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+body[data-notice="focus"] .warning-multiple .save-badge { display: none; }
+body[data-notice="focus"] .copy { padding-right: 90px; }
+body[data-notice="focus"] .save-badge { border-radius: 7px; padding: 4px 7px; }
+body[data-notice="focus"] .resolution { margin-left: auto; }
+body[data-notice="focus"] .resolution button { font-size: var(--obrt-type-secondary); }
+body[data-notice="focus"] .warning-multiple .row {
+  background: transparent; padding: 3px 0;
+  border: none; border-top: 1px solid rgba(255,255,255,.14); border-radius: 0;
+}
+body[data-notice="focus"] .warning-single .row { flex-wrap: nowrap; gap: 6px; }
+body[data-notice="focus"] .identity { flex: 1; min-width: 0; }
+body[data-notice="focus"] .spell-name { color: rgba(255,255,255,.78); min-width: 0; text-overflow: ellipsis; }
+body[data-notice="focus"] :is(.resolution, .damage) { flex-shrink: 0; }
+body[data-notice="death"] #card { animation: none; }
+body[data-notice="death"] #card[data-result="stable"] { border-color: var(--life); }
+body[data-notice="death"] #card[data-result="revived"] { border-color: #facc15; }
+body[data-notice="death"] #card[data-result="dead"] { border-color: #000; }
+body[data-notice="death"] .name { font-size: var(--obrt-type-panel-title); }
+body[data-notice="death"] .header { padding-right: 21px; }
+body[data-notice="death"] .header > div:last-child { min-width: 0; }
+body[data-notice="death"] .tally { border-block: 1px solid rgba(255,255,255,.14); padding-block: 8px; }
+body[data-notice="reaction"] .reaction-prompt-why { color: rgba(255,255,255,.84); }
+body[data-notice="reaction"] .reaction-prompt-head { border-color: rgba(255,255,255,.15); }
+body[data-notice="reaction"] .reaction-prompt-mute { color: rgba(255,255,255,.76); }
+body[data-notice="reaction"] :is(.reaction-card-label, .reaction-card-subtitle, .reaction-prompt-effect) { color: rgba(255,255,255,.82); }
+body[data-notice] .glass-shell > .header { border-color: rgba(255,255,255,.16); }
+body[data-notice="surge"] .glass-shell > .header::before {
+  content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px 0 1px;
+  transform: rotate(45deg); background: var(--accent); border-radius: 1px;
+}
+@media (max-width: 400px) {
+  body[data-notice="banner"] :is(.notice, .warning) { padding-left: 64px; padding-right: 66px; }
+  body[data-notice="banner"] .portrait { left: 10px; width: 44px; height: 44px; }
+  body[data-notice="banner"] .title { font-size: var(--obrt-type-panel-title); }
+  body[data-notice] :is(.round-badge, .cycle-badge) { right: 8px; }
+}

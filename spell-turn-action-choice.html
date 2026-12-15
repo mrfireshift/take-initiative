@@ -42,13 +42,15 @@
         align-items: center; gap: 6px;
       }
       .turn-choice .header:has(+ .panel .action--compact):has(+ .panel .hint[hidden]):has(+ .panel .field[hidden]) { display: contents; }
+      .turn-choice[data-mode="compact"]:has(.hint[hidden]):has(.field[hidden]) .panel { padding-top: 0; }
       .turn-choice .icon-button { grid-column: 3; grid-row: 1; }
       .turn-choice .status-bar { grid-column: 1 / -1; }
       .turn-choice .action strong { white-space: normal; overflow-wrap: anywhere; }
       .turn-list > .panel { overscroll-behavior: contain; scrollbar-width: thin; padding-block: 3px; }
     </style>
+    <link rel="stylesheet" href="/game-notice.css" />
   </head>
-  <body>
+  <body data-notice="spell">
     <main id="app" class="glass-shell" data-glass-popover="1">
       <div class="header">
         <div class="header-copy" data-drag-handle draggable="true" title="Trascina per spostare">

@@ -35,8 +35,62 @@ test("no theme on the root: a page whose theme differs from its iframe's gets an
   assert.match(sheet, /#app \{[^}]*color-scheme: dark/, "the controls and the scrollbars stay dark");
 });
 
-test("a raised surface and violet header accent, fuchsia for the surge", () => {
-  assert.match(sheet, /--obrt-popover-glass: rgba\(var\(--obrt-raised-rgb/);
+test("game notices use the same surface with each event's hue", () => {
+  const pages = {
+    "banner": [
+      "speed-warning",
+      "boss-link-notice",
+      "turn-notice"
+    ],
+    "focus": [
+      "concentration-warning"
+    ],
+    "death": [
+      "death-save-notice"
+    ],
+    "surge": [
+      "wild-magic-surge"
+    ],
+    "reaction": [
+      "reaction-move",
+      "reaction-notice"
+    ],
+    "spell": [
+      "spell-active-resolution",
+      "spell-turn-action-choice",
+      "counterspell",
+      "delayed-blast-fireball-resolution"
+    ]
+  };
+  for (const [family, names] of Object.entries(pages)) {
+    for (const name of names) {
+      const html = read("../" + name + ".html");
+      assert.ok(html.includes('href="/game-notice.css"'), name);
+      assert.ok(html.includes('data-notice="' + family + '"'), name);
+    }
+  }
+  const styles = read("../public/game-notice.css");
+  assert.match(styles, /--notice-wash: linear-gradient\([^;]+var\(--accent-deep\)/);
+  assert.match(styles, /background: var\(--notice-wash\)/);
+  assert.match(styles, /--obrt-popover-glass: var\(--accent-deep\)/);
+  assert.match(styles, /background-image: var\(--notice-wash\), var\(--obrt-panel-texture, none\) !important/);
+});
+
+test("standalone prompts retain their identifying backgrounds even when grouped", () => {
+  const reaction = read("../public/game-notice.css");
+  for (const page of ["reaction-move", "reaction-notice"]) {
+    assert.match(read("../" + page + ".html"), /href="\/reaction-window\.css"/);
+  }
+  assert.match(reaction, /data-notice="reaction"\][^}]*--accent-deep: #581c87/);
+  assert.match(reaction, /data-notice="surge"\][^}]*--accent-deep: #861d80/);
+  assert.match(reaction, /data-notice="spell"\][^}]*--accent-deep: #493076/);
+  assert.match(reaction, /data-notice="death"\][^}]*--accent-deep: #851e30/);
+  assert.match(reaction, /\.warning:has\(\.cycle-badge\)[^}]*--accent: #facc15/);
+  assert.match(read("../turn-notice.html"), /\.zone-notice\s*\{[^}]*--accent-deep: rgba\(104, 39, 20,[^}]*background:\s*linear-gradient\(115deg, var\(--accent-deep\)/);
+});
+
+test("violet glass and header accent for spells, fuchsia for the surge", () => {
+  assert.match(sheet, /--obrt-popover-glass: rgba\(60, 40, 104, \.62\)/);
   assert.match(sheet, /\.header::before\s*\{[^}]*background: var\(--spell-accent\)/);
   assert.match(surge, /--obrt-popover-glass: rgba\(112, 30, 110, \.62\)/);
   for (const [name, source] of [...Object.entries(pages), ["sheet", sheet]]) {

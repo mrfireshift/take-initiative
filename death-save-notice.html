@@ -55,8 +55,9 @@
     .card[data-result="revived"] { border-color:rgba(250,204,21,.7); animation:none; }
     .card[data-result="dead"] { border-color:#000; animation:none; filter:saturate(.6); }
   </style>
+  <link rel="stylesheet" href="/game-notice.css" />
 </head>
-<body>
+<body data-notice="death">
   <section class="card" id="card" aria-live="polite">
     <button class="close" id="close" type="button" aria-label="Chiudi" title="Chiudi"><span class="ti-icon ti-icon-close" aria-hidden="true"></span></button>
     <div class="header">

@@ -1,9 +1,9 @@
 /* The spell popups (active resolution, turn choice, delayed fireball, Counterspell). Their language is the consoles':
    this sheet comes after popover-glass.css, console-shell.css and console-panel.css, and holds only what the popups have
-   of their own: the violet header accent, and the controls they build without the consoles' classes. Each page keeps the
+   of their own: the violet glass and header accent, and the controls they build without the consoles' classes. Each page keeps the
    rest in its inline style, which comes after this sheet. */
 :root {
-  --obrt-popover-glass: rgba(var(--obrt-raised-rgb, 32, 36, 51), .98);
+  --obrt-popover-glass: rgba(60, 40, 104, .62);
   --spell-accent: #c084fc;
 }
 #app.glass-shell { border-radius: 12px; }

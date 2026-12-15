@@ -259,9 +259,9 @@
         margin: 4px;
         padding: 9px 12px 9px 52px;
         min-width: 0;
-        border: 1px solid rgba(var(--obrt-neutral-rgb, 148, 163, 184), .3);
+        border: 1px solid var(--accent);
         border-radius: 12px;
-        background: rgb(var(--obrt-raised-rgb, 32, 36, 51));
+        background: linear-gradient(115deg, var(--accent-deep) 0%, rgba(27, 20, 18, .97) 48%, rgba(var(--obrt-ground-rgb, 10, 11, 14), .98) 100%);
         box-shadow: 0 8px 22px rgba(0,0,0,.32);
         transform: none;
         transform-origin: top center;
@@ -589,8 +589,9 @@
         .zone-title { font-size: var(--obrt-type-card-title); }
       }
     </style>
+    <link rel="stylesheet" href="/game-notice.css" />
   </head>
-  <body>
+  <body data-notice="banner">
     <div id="notice-stack">
       <div id="zone-app"></div>
       <div id="app"></div>

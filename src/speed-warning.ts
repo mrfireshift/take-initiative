@@ -88,7 +88,7 @@ function renderWarning(value: any) {
   copy.className = "copy";
   const eyebrow = document.createElement("div");
   eyebrow.className = "eyebrow";
-  eyebrow.textContent = "Movimento";
+  eyebrow.textContent = "Velocità";
   const title = document.createElement("div");
   title.className = "title";
   title.textContent = warning.blocked ? "Movimento impedito" : "Movimento esaurito";
