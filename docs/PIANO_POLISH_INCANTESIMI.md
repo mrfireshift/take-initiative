@@ -441,7 +441,7 @@ Scelte da confermare: togliere «Round successivo» a Tempesta di vendetta, e la
 Deciso dal proprietario il 4/11: **Allarme** resta senza avviso quando una creatura entra. Disegna la zona e dura le sue 8 ore; in combattimento si usa
 poco, e da riaprire c'è poco.
 
-Non controllati: il Manto del Crociato non ha testo, resta pill e concentrazione. I tracciati dei prossimi lotti possono avere lo stesso difetto del
+Il Manto del Crociato, rimasto senza testo in questo lotto, è stato completato il 17/12/2026. I tracciati dei prossimi lotti possono avere lo stesso difetto del
 bersaglio: 76 dei 91 che restano chiedono una creatura, e per alcuni il testo non sembra nominarla (Occhio arcano, Trucco della corda, Destriero
 fantomatico, le evocazioni). Si legge uno per uno, perché per altri la creatura c'è. Forme animali, Metamorfosi, Imprigionare, Messaggio e Caduta
 morbida la chiedono a ragione.

@@ -239,6 +239,7 @@ export const AREA_PLACEMENT_ONLY_SPELL_IDS = Object.freeze([
   "phb2014-nube-di-pugnali",
   "phb2014-aura-di-purezza",
   "phb2014-aura-di-vita",
+  "legacy-crusaders-mantle",
   "phb2014-aura-di-vitalita",
   "phb2014-cerchio-di-potere",
   // Zones of lotto L3 (2014 texts).

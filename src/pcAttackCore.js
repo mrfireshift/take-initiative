@@ -863,6 +863,11 @@ const SPELL_RIDER_TYPES = new Map(DAMAGE_TYPES.map((type) => [type.label, type.i
 function spellRiderPill(rider, { sourceItem, targetItem }) {
   const holder = rider.pill === "target" ? targetItem : sourceItem;
   if (!holder?.id) return null;
+  // The cast lives on the caster. Each member carries only its projected effect, even the caster.
+  // Two overlapping copies of the same aura grant just one bonus.
+  if (rider.auraEffectId) return conditionInstancesOf(holder).find((instance) =>
+    instance?.active !== false && instance?.effectId === rider.auraEffectId && instance.parentEffectId
+    && instance.mechanics?.damageBonus?.dice) || null;
   return linkedSpellPills(holder, rider.spellId).find((instance) => instance?.mechanics?.damageBonus?.dice
     && (rider.pill !== "target" || String(instance.sourceId || "") === sourceItem.id)) || null;
 }

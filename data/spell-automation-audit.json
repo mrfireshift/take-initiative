@@ -2,11 +2,11 @@
   "schemaVersion": 5,
   "ruleset": "D&D 5e 2014",
   "methodology": "Audit incrementale multi-asse: conformità al testo regolamentare, raggiungibilità nella console unificata, livello di automazione attuale vs target e categorizzazione smoke.",
-  "fingerprint": "613fc6e373ef2f10",
+  "fingerprint": "06cc822f655340d2",
   "summary": {
     "catalogTotal": 477,
     "catalog": 477,
-    "textsAvailable": 476,
+    "textsAvailable": 477,
     "excluded": 103,
     "legacyOperationalCount": 374,
     "legacyExcludedCount": 103,
@@ -17,23 +17,23 @@
       "gestione manuale intenzionale": 3
     },
     "currentAutomationLevel": {
-      "FULL": 66,
+      "FULL": 67,
       "MANUAL": 51,
       "PARTIAL": 258,
-      "TRACK_ONLY": 102
+      "TRACK_ONLY": 101
     },
     "coverageStatus": {
       "ACCEPTED": 72,
-      "CLOSED": 15,
-      "GAP": 9,
+      "CLOSED": 16,
+      "GAP": 8,
       "UNREVIEWED": 381
     },
     "targetAutomationLevel": {
-      "FULL": 66,
+      "FULL": 67,
       "MANUAL": 4,
       "PARTIAL": 14,
       "TRACK_ONLY": 3,
-      "UNREVIEWED": 390
+      "UNREVIEWED": 389
     },
     "currentUiExposure": {
       "UNIFIED": 477
@@ -43,24 +43,23 @@
     },
     "trackableOptions": 361,
     "trackable": 361,
-    "withAreaRules": 144,
-    "areaRuleEntries": 162,
-    "openRows": 9,
+    "withAreaRules": 145,
+    "areaRuleEntries": 163,
+    "openRows": 8,
     "confirmed": 7,
-    "highConfidence": 1,
+    "highConfidence": 0,
     "reviewCandidates": 1,
     "curatedP1": 7,
-    "manuallyReviewed": 96,
+    "manuallyReviewed": 97,
     "knownIntegrationGaps": 0,
-    "knownRawGaps": 9,
+    "knownRawGaps": 8,
     "byPriority": {
-      "—": 468,
+      "—": 469,
       "P1": 7,
-      "P2": 1,
       "P3": 1
     },
     "byAssessment": {
-      "coperto": 290,
+      "coperto": 291,
       "escluso: casting time": 70,
       "escluso: decisione curata": 11,
       "escluso: evocazione": 19,
@@ -68,7 +67,6 @@
       "manuale intenzionale": 3,
       "parziale: revisione curata": 7,
       "revisione testuale": 1,
-      "revisione: testo mancante": 1,
       "riferimento/utilità": 19
     },
     "bySaveScope": {
@@ -88,12 +86,11 @@
       "ROUND_STATE_MACHINE": 1,
       "SAVE_WORKFLOW_MISSING": 1,
       "STATUS_MISSING": 2,
-      "TEXT_MISSING": 1,
       "ZONE_TRIGGER_MISSING": 1
     },
     "byIntegrationStatus": {
-      "partial": 9,
-      "reachable": 468
+      "partial": 8,
+      "reachable": 469
     },
     "byIntegrationPriority": {
       "—": 477
@@ -103,9 +100,9 @@
     },
     "smokeCategories": {
       "ACTIVE_ACTION": 61,
-      "AREA_GEOMETRY": 144,
-      "CAST": 290,
-      "CLEANUP": 135,
+      "AREA_GEOMETRY": 145,
+      "CAST": 291,
+      "CLEANUP": 136,
       "CONCENTRATION": 218,
       "PERSISTENCE": 361,
       "TURN_TRIGGER": 111
@@ -30745,93 +30742,102 @@
       "name": "Manto del Crociato",
       "source": "Legacy",
       "level": 3,
-      "castingTime": "",
-      "duration": "Up to 1 minute",
-      "textAvailable": false,
+      "castingTime": "1 azione",
+      "duration": "Concentrazione, fino a 1 minuto",
+      "textAvailable": true,
       "saveScope": "—",
       "inAuditScope": true,
       "exclusionReason": "",
-      "currentAutomationLevel": "TRACK_ONLY",
-      "coverageStatus": "GAP",
-      "targetAutomationLevel": "UNREVIEWED",
+      "currentAutomationLevel": "FULL",
+      "coverageStatus": "CLOSED",
+      "targetAutomationLevel": "FULL",
       "currentUiExposure": "UNIFIED",
       "targetUiExposure": "UNIFIED",
       "smokeCategories": [
+        "AREA_GEOMETRY",
+        "CAST",
+        "CLEANUP",
         "CONCENTRATION",
         "PERSISTENCE"
       ],
       "verificationEvidence": [
         "STRUCTURAL"
       ],
-      "reviewBasis": "screening testuale conservativo",
-      "scope": "utilità/riferimento",
-      "signals": [],
+      "reviewBasis": "curata sul testo RAW",
+      "scope": "combattimento",
+      "signals": [
+        "area"
+      ],
       "coverage": [
-        "tracking"
+        "tracking",
+        "aree:aura",
+        "lifecycle"
       ],
-      "assessment": "revisione: testo mancante",
-      "priority": "P2",
-      "gaps": [
-        {
-          "code": "TEXT_MISSING",
-          "label": "testo regolamentare locale mancante",
-          "evidence": []
-        }
-      ],
+      "assessment": "coperto",
+      "priority": "—",
+      "gaps": [],
       "conditions": {
         "raw": [],
         "implemented": []
       },
       "runtime": {
         "trackable": true,
-        "areaRuleIds": [],
-        "areaKinds": [],
+        "areaRuleIds": [
+          "legacy-crusaders-mantle:cast"
+        ],
+        "areaKinds": [
+          "aura"
+        ],
         "triggerIds": [],
         "saveAutomation": false,
         "batchSaveWorkflowRequired": false,
-        "effectCount": 0,
+        "effectCount": 1,
         "activeActionIds": [],
         "phaseOptions": [],
         "movementMechanics": false,
         "smokeCategories": [
+          "AREA_GEOMETRY",
+          "CAST",
+          "CLEANUP",
           "CONCENTRATION",
           "PERSISTENCE"
         ]
       },
       "integration": {
-        "status": "partial",
+        "status": "reachable",
         "priority": "—",
         "issues": [],
         "catalog": {
           "exposed": true,
           "sources": [
-            "legacy-spells-panel"
+            "legacy-spells-panel",
+            "legacy-area-console"
           ]
         },
         "contract": {
-          "lane": "spell-lifecycle",
-          "targetingMode": "none",
-          "placementPolicy": "unavailable",
+          "lane": "area-transaction",
+          "targetingMode": "geometric",
+          "placementPolicy": "automatic",
           "visibleInputs": [
             "caster",
-            "slot"
+            "slot",
+            "placement",
+            "automation"
           ]
         },
         "cast": {
-          "adapter": "spell-lifecycle",
+          "adapter": "area-transaction",
           "valid": true,
-          "operationTypes": [
-            "concentration:break",
-            "spell:upsert",
-            "concentration:register"
-          ],
-          "mutationMode": "tracking",
+          "operationTypes": [],
+          "mutationMode": "executor-deferred",
           "errors": []
         },
         "persistence": {
           "required": true,
           "declared": true,
-          "ruleIds": []
+          "ruleIds": [
+            "legacy-crusaders-mantle:cast"
+          ]
         },
         "actions": {
           "declaredActionIds": [],
@@ -30842,6 +30848,9 @@
         },
         "smokeRequired": true,
         "smokeCategories": [
+          "AREA_GEOMETRY",
+          "CAST",
+          "CLEANUP",
           "CONCENTRATION",
           "PERSISTENCE"
         ]
@@ -30854,7 +30863,8 @@
         "phase": [],
         "choice": [],
         "spatial": []
-      }
+      },
+      "curatedNote": "Manto del Crociato segue l'incantatore per 10 round in concentrazione. L'aura di 9 m include l'incantatore e le creature non ostili. La console attacchi propone una sola volta per colpo con arma il d4 radioso, raddoppiato sul critico. Il totale si conferma al tavolo."
     },
     {
       "id": "hunters-mark",

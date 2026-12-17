@@ -936,9 +936,9 @@ test("ogni incantesimo posizionabile del popover ha una sagoma di lancio", () =>
   // Plant Growth and Wall of Water (CAP-TERRAIN); 42 and 136 with Far Step's destination (CAP-TELEPORT, lotto T1); 43 and
   // 137 with Arcane Gate's first portal (lotto T4); 44 and 138 with Wall of Stone's panels (CAP-STRUCTURE, lotto S1); 139
   // with Bones of the Earth (lotto S3).
-  assert.equal(AREA_PLACEMENT_ONLY_SPELL_IDS.length, 44);
-  // 138 without the Illusory Dragon (lotto O6).
-  assert.equal(AREA_PLACEABLE_SPELL_IDS.length, 138);
+  // 45 and 139 with Crusader's Mantle after the Illusory Dragon moved out.
+  assert.equal(AREA_PLACEMENT_ONLY_SPELL_IDS.length, 45);
+  assert.equal(AREA_PLACEABLE_SPELL_IDS.length, 139);
   // 17 with the saves with damage of lotto L2; 152 in the popover with the zones of lotto L3; 21 and 156 with
   // Disintegrate, Finger of Death, Power Word Kill and Feeblemind (CAP-HP-BRANCH); 25 and 160 with Heal, Power
   // Word Heal, Lesser Restoration and Dispel Magic (CAP-CLEANSE); 26 and 161 with Magic Missile; 27 and 162 with
@@ -951,7 +951,7 @@ test("ogni incantesimo posizionabile del popover ha una sagoma di lancio", () =>
   // 195 with Far Step (CAP-TELEPORT, lotto T1), 196 with Arcane Gate (lotto T4), 197 with Wall of Stone (CAP-STRUCTURE),
   // 198 with Bones of the Earth (lotto S3), 200 with Life Transference and Mass Heal, 201 with Harm, 202 with Greater
   // Restoration, 203 with Heroes' Feast (CAP-MAXHP).
-  assert.equal(AREA_POPOVER_SPELL_IDS.length, 203);
+  assert.equal(AREA_POPOVER_SPELL_IDS.length, 204); // Crusader's Mantle
   assert.equal(AREA_SAVE_SPELL_IDS.includes("phb2014-fame-di-hadar"), false);
   assert.equal(
     AREA_PLACEMENT_ONLY_SPELL_IDS.includes("phb2014-fame-di-hadar"),

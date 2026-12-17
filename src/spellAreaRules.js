@@ -1,4 +1,5 @@
 import { CATALOG_SPELL_AREA_SPECS } from "./spellAreaCatalog.js";
+import { PHB2014_EFFECTS } from "./phb2014SpellRules.js";
 import { AREA_SAVE_SPELL_ID_SET } from "./areaSaveSpellRules.js";
 import { getSpellBoardTokenPlacementRuleById } from "./spellBoardTokenCore.js";
 import { isTeleportSpell } from "./spellTeleportCore.js";
@@ -797,6 +798,12 @@ const SELF_CAST_AURA_TARGETING_BY_SPELL = Object.freeze({
     filter: "non-hostile",
     includeCaster: true,
   }),
+  "legacy-crusaders-mantle": Object.freeze({
+    ...SELF_CAST_AURA_TARGETING,
+    filter: "non-hostile",
+    relativeToCaster: true,
+    includeCaster: true,
+  }),
   "phb2014-aura-di-vitalita": Object.freeze({
     ...SELF_CAST_AURA_TARGETING,
     includeCaster: true,
@@ -835,6 +842,7 @@ const SELF_CAST_AURA_SPELL_IDS = new Set([
   "pass-without-trace",
   "phb2014-aura-di-purezza",
   "phb2014-aura-di-vita",
+  "legacy-crusaders-mantle",
   "phb2014-aura-di-vitalita",
   "phb2014-cerchio-di-potere",
   // The plants around the caster: no creature to choose.
@@ -2673,6 +2681,7 @@ function catalogAreaRule(spec) {
       ],
       mechanics: { damageDefenses: { resistances: ["poison"] } },
     }],
+    "legacy-crusaders-mantle": PHB2014_EFFECTS["legacy-crusaders-mantle"],
     "phb2014-aura-di-vita": [{
       id: "aura-of-life-zone",
       kind: "buff",

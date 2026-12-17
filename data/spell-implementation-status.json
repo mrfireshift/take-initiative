@@ -2730,11 +2730,11 @@
     "total": 477,
     "statuses": {
       "COMPLETE / LEGACY": 13,
-      "COMPLETE / CURRENT": 303,
+      "COMPLETE / CURRENT": 304,
       "PARTIAL": 13,
       "NO AUTOMATION REQUIRED": 145,
       "MISSING": 1,
-      "REQUIRES RULE VERIFICATION": 2
+      "REQUIRES RULE VERIFICATION": 1
     },
     "implementableBacklog": 14,
     "readiness": {
@@ -41977,14 +41977,18 @@
       "id": "legacy-crusaders-mantle",
       "spell": "Manto del Crociato",
       "level": 3,
-      "status": "REQUIRES RULE VERIFICATION",
+      "status": "COMPLETE / CURRENT",
       "readiness": null,
       "currentImplementationOwner": [
         "src/spells-srd.js",
-        "src/spellApplicationPlanCore.js"
+        "src/phb2014SpellRules.js",
+        "src/spellAreaRules.js",
+        "src/spellAuraController.js",
+        "src/pcAttackRiderCatalog.js",
+        "src/pcAttackCore.js"
       ],
       "mechanicsRequired": [
-        "Testo locale assente; alias legacy non basta a ricostruire le regole."
+        "Manto del Crociato (PHB 2014). Aura mobile di 9 m per l'incantatore e le creature non ostili. La console propone +1d4 radiosi per ogni colpo con arma, +2d4 sul critico. Le aure sovrapposte non sommano il bonus."
       ],
       "existingReusableCapabilities": [
         "C-CATALOG",
@@ -41995,19 +41999,19 @@
         "C-TARGET",
         "C-EFFECTS",
         "C-HISTORY",
-        "C-CONCENTRATION"
+        "C-CONCENTRATION",
+        "C-PLACEMENT",
+        "C-MEMBERSHIP"
       ],
-      "missingCapabilities": [
-        "RULE-TEXT"
-      ],
+      "missingCapabilities": [],
       "legacyBespokePath": null,
       "historyUndoImplications": "Shared Effects/History, instance-scoped cleanup",
       "recoveryImplications": "Use supportsEffectsRecovery envelope; no promise for unsupported side effects",
       "targetingImplications": {
-        "mode": "none",
+        "mode": "self",
         "rule": null,
         "contract": "resolveTargetingCapacity + minimal ignoreTargetLimit; legality/LOS at table",
-        "required": "Testo locale assente; alias legacy non basta a ricostruire le regole."
+        "required": "Aura centrata sull'incantatore. Conta la posizione dell'attaccante."
       },
       "concentration": true,
       "durationLifecycle": {
@@ -42022,7 +42026,24 @@
         "effectSaveReminder": false,
         "required": []
       },
-      "areaAura": [],
+      "areaAura": [
+        {
+          "id": "legacy-crusaders-mantle:cast",
+          "kind": "aura",
+          "geometry": {
+            "shape": "circle",
+            "size": {
+              "value": 9,
+              "unit": "m",
+              "measure": "radius"
+            }
+          },
+          "lifecycle": {
+            "persistence": "spell",
+            "endsWithSpell": true
+          }
+        }
+      ],
       "scaling": {
         "slotContext": true,
         "damage": null,
@@ -42035,14 +42056,14 @@
         "requiredForCompletion": false,
         "contract": "C-VFX / C-VFXEND; cosmetic mapping only, no runtime blocker"
       },
-      "implementationFamily": "RULE-VERIFICATION",
-      "estimatedEffort": "No scheduled implementation",
-      "recommendedBatch": "RULE VERIFICATION",
+      "implementationFamily": "AURA-EFFECT",
+      "estimatedEffort": null,
+      "recommendedBatch": null,
       "ruleEvidence": {
-        "file": null,
+        "file": "testi/phb2014/incantesimi.json",
         "spellId": "legacy-crusaders-mantle",
-        "textAvailable": false,
-        "textHash": null
+        "textAvailable": true,
+        "textHash": "d17e0705b157634d"
       },
       "behavioralEvidence": {
         "familyTests": [
@@ -42061,22 +42082,23 @@
           "test/spellStaticZoneMovementUndoIntegration.test.js",
           "test/reminderResolutionConcentrationLifecycle.test.js"
         ],
-        "literalTestCandidates": [],
+        "literalTestCandidates": [
+          "test/pcAttackSpellRiders.test.js",
+          "test/spellAreaResolutionExecutor.test.js"
+        ],
         "qualification": "Family test demonstrates primitive; literal candidate references are navigation only, not proof. Semantic annotation is manual and scoped to assisted tracker behavior."
       },
       "annotation": {
         "humanMaintained": true,
-        "reason": "Testo locale assente; alias legacy non basta a ricostruire le regole.",
+        "reason": "Manto del Crociato (PHB 2014). Aura mobile di 9 m per l'incantatore e le creature non ostili. La console propone +1d4 radiosi per ogni colpo con arma, +2d4 sul critico. Le aure sovrapposte non sommano il bonus.",
         "scope": "Assisted combat tracker: physical dice, LOS, immunities and narrative decisions at table"
       },
       "observed": {
         "generatedFrom": "getSpellCatalog + getSpellAreaRules + getSpellSaveWorkflowRule + buildSpellAutomationAudit runtime fields",
-        "operationTypes": [
-          "concentration:break",
-          "spell:upsert",
-          "concentration:register"
+        "operationTypes": [],
+        "effects": [
+          "crusaders-mantle-zone"
         ],
-        "effects": [],
         "effectChoices": [],
         "activeActions": [],
         "saveAutomation": null,
@@ -62975,6 +62997,10 @@
     {
       "date": "2026-11-16",
       "note": "Trasformazioni: Trasformazione e Forme Animali completi, con il cambio di forma dalla console (G28); Metamorfosi Pura resta parziale, la forma permanente al tavolo (G30 scartato)."
+    },
+    {
+      "date": "2026-12-17",
+      "note": "Manto del Crociato (PHB 2014). Aura mobile di 9 m per l'incantatore e le creature non ostili. La console propone +1d4 radiosi per ogni colpo con arma, +2d4 sul critico. Le aure sovrapposte non sommano il bonus."
     }
   ]
 }

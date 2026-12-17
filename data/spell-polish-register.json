@@ -6414,20 +6414,20 @@
       "id": "legacy-crusaders-mantle",
       "name": "Manto del Crociato",
       "level": 3,
-      "group": "da-verificare",
+      "group": "automatizzato",
       "reading": {
         "state": "letto",
         "lot": "P3-8",
-        "date": "2026-11-04",
-        "note": "Testo assente: solo la pill e la concentrazione. Resta da verificare."
+        "date": "2026-12-17",
+        "note": "Manto del Crociato (PHB 2014). Aura mobile di 9 m per l'incantatore e le creature non ostili. La console propone +1d4 radiosi per ogni colpo con arma, +2d4 sul critico. Le aure sovrapposte non sommano il bonus."
       },
       "sweep": {
         "runs": 2,
         "findings": []
       },
       "bench": {
-        "date": "2026-11-04",
-        "note": "Pill sul caster, 10 round."
+        "date": "2026-12-17",
+        "note": "VTT in Chrome headless. Lancio dal pannello, incantatore e alleato inclusi, nemico escluso, uscita, rientro e rimozione."
       }
     },
     {

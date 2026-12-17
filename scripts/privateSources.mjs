@@ -31,6 +31,15 @@ export function privateSpellTextsPath(book) {
   return path.join(privateDir(), "testi", book, "incantesimi.json");
 }
 
+// The original PHB draft has the one spell already tracked under a legacy id, outside the 41 extras.
+export function crusadersMantleText() {
+  const file = privateSourcePath("incantesimi", "incantesimi_manualedelgiocatore_pagine_211_289_BOZZA.json");
+  const entry = JSON.parse(fs.readFileSync(file, "utf8")).find((spell) => spell.nome === "Manto del Crociato");
+  if (!entry?.descrizione) throw new Error("Manto del Crociato assente nella bozza del Manuale del Giocatore.");
+  const description = entry.descrizione.trim().replace(/^"e\s+/u, "").replace("niuove", "muove").replace("inffigge", "infligge");
+  return { description, higherLevels: "" };
+}
+
 // { [spellId]: { description, higherLevels } } of a book, or null without the private folder or the file. Read once
 // per process; writePrivateSpellTexts refreshes it.
 const spellTextsByBook = new Map();

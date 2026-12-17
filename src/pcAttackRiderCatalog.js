@@ -118,14 +118,18 @@ export const PC_ATTACK_RIDERS = Object.freeze([
 // attacker (Divine Favor, Elemental Weapon, Spirit Shroud, Absorb Elements). auto: the rules add it to every hit it
 // applies to; "melee" only to melee attacks (Spirit Shroud: a creature within 3 m, which the console does not measure).
 // consumes: the pill goes with the hit (Absorb Elements: the first melee hit), and its spell with it.
-const spellRider = (id, spellId, label, { pill, anyAttack = false, requires = {}, auto = true, consumes = false, warning = "" }) => Object.freeze({
+const spellRider = (id, spellId, label, { pill, auraEffectId, anyAttack = false, requires = {}, auto = true, consumes = false, warning = "" }) => Object.freeze({
   id, spellId, label, pill, type: "spell", limit: null, auto, anyAttack, requires: Object.freeze({ ...requires }),
+  ...(auraEffectId ? { auraEffectId } : {}),
   ...(consumes ? { consumes: true } : {}), ...(warning ? { warning } : {}),
 });
 export const PC_ATTACK_SPELL_RIDERS = Object.freeze([
   spellRider("incantesimo-marchio-del-cacciatore", "hunters-mark", "Marchio del Cacciatore", { pill: "target" }),
   spellRider("incantesimo-sortilegio", "phb2014-sortilegio", "Sortilegio", { pill: "target", anyAttack: true, requires: { attackRoll: true } }),
   spellRider("incantesimo-favore-divino", "divine-favor", "Favore Divino", { pill: "source" }),
+  spellRider("incantesimo-manto-del-crociato", "legacy-crusaders-mantle", "Manto del Crociato", {
+    pill: "source", auraEffectId: "crusaders-mantle-zone", requires: { attackRoll: true },
+  }),
   spellRider("incantesimo-arma-elementale", "phb2014-arma-elementale", "Arma Elementale", { pill: "source" }),
   spellRider("incantesimo-sudario-spirituale", "tasha-sudario-spirituale", "Sudario Spirituale", { pill: "source", anyAttack: true,
     requires: { attackRoll: true }, auto: "melee", warning: "Solo se il bersaglio è entro 3 m." }),

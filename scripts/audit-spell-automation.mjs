@@ -244,6 +244,7 @@ const CURATED_COVERAGE_STATUS = Object.freeze({
   "xanathar-lama-dombra": "CLOSED",
   "flame-blade": "CLOSED",
   "phb2014-aura-di-vita": "CLOSED",
+  "legacy-crusaders-mantle": "CLOSED",
   "phb2014-aura-di-vitalita": "CLOSED",
   "holy-aura": "CLOSED",
   "tasha-sudario-spirituale": "CLOSED",
@@ -274,6 +275,7 @@ const CURATED_AUTOMATION_LEVEL = Object.freeze({
 });
 
 const CURATED_COMPLETE = Object.freeze({
+  "legacy-crusaders-mantle": "Manto del Crociato segue l'incantatore per 10 round in concentrazione. L'aura di 9 m include l'incantatore e le creature non ostili. La console attacchi propone una sola volta per colpo con arma il d4 radioso, raddoppiato sul critico. Il totale si conferma al tavolo.",
   "antilife-shell": "PASS: Guscio Anti-vita è PARTIAL/CLOSED per decisione di prodotto: automatici spell instance persistente sul caster, concentrazione, durata 1 ora, aura mobile di 3 m centrata e seguita dal caster, confine visuale e cleanup condiviso. Manuali accettati: esclusione di costrutti/non morti, attraversamento/crossing, protrusion, validazione reach/proiettili e terminazione quando il caster forza il passaggio; nessuna Condition artificiale, reminder o active action.",
   "delayed-blast-fireball": "PASS: Palla di Fuoco Ritardata è PARTIAL/CLOSED per decisione di prodotto. Il punto entro 45 m crea la perla come istanza persistente in concentrazione fino a 1 minuto; il contesto canonico conserva posizione corrente, slot, CD e accumulo 0..10d6. Ogni fine turno del caster incrementa l'istanza prima della scadenza sullo stesso boundary; terminazione volontaria, fallimento del TS di concentrazione, sostituzione della concentrazione e expiry passano dal terminal-resolution gateway, che sospende il cleanup fino alla detonazione. La detonazione ricalcola al momento il raggio di 6 m e i bersagli correnti, raccoglie un solo totale manuale dei dadi, applica TS Destrezza full/half e fuoco nella normale area transaction con History/Undo e idempotenza per instanceId/requestId. Restano manuali e accettati il contatto automatico, il lancio/collisione della perla e il fuoco sugli oggetti; lo spostamento usa gli strumenti scena esistenti e non una nuova action economy. La copertura della spell è quindi chiusa senza introdurre una nuova automazione per queste interazioni da tavolo.",
   "dominate-beast": "PASS: Dominare Bestie è PARTIAL/CLOSED per decisione di prodotto. Il cast conserva bersaglio, concentrazione, durata/scaling RAW, Affascinato e l'identità esatta della parent spell instance; il TS iniziale resta manuale al tavolo. Quando il bersaglio subisce danno, il runtime emette una sola volta per evento il reminder del nuovo TS Saggezza: successo rimuove il dominio, la child condition e la concentrazione del solo parent target-scoped; fallimento lascia invariato lo stato. Ordini, comportamento del bersaglio, controllo preciso, uso dell'azione del caster e altre conseguenze narrative/tattiche restano manuali. Confine: damage-triggered save reminder only; precise control remains manual.",

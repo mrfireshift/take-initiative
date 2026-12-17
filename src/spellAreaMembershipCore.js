@@ -235,7 +235,10 @@ export function areaMembershipTargetIds({
       const targetGroup = attitudeGroup(item, metaKey);
       if (filter === "hostile" && targetGroup === sourceGroup) return false;
       if (filter === "friendly" && targetGroup !== sourceGroup) return false;
-      if (filter === "non-hostile" && targetGroup === "enemy") return false;
+      if (filter === "non-hostile") {
+        const hostileGroup = targeting.relativeToCaster && sourceGroup === "enemy" ? "friendly" : "enemy";
+        if (targetGroup === hostileGroup) return false;
+      }
       if (filter === "pc" && !isPlayerCharacter(item, metaKey)) return false;
       // The area sliced at the candidate's height first, then padded: a padding is the rule's margin around the area.
       const seen = solid && Number.isFinite(Number(height))

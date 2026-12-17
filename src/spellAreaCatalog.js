@@ -111,6 +111,7 @@ const MOBILE_AURA_SPELL_IDS = new Set([
   "xanathar-investitura-della-fiamma",
   "phb2014-aura-di-purezza",
   "phb2014-aura-di-vita",
+  "legacy-crusaders-mantle",
   "phb2014-aura-di-vitalita",
   "phb2014-cerchio-di-potere",
 ]);

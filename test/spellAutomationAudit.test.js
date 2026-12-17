@@ -18,7 +18,15 @@ test("l'audit copre l'intero catalogo e conserva le evidenze disponibili", () =>
   assert.equal(audit.summary.excluded, 103);
   assert.equal(new Set(audit.rows.map((row) => row.id)).size, 477);
   assert.ok(audit.excluded.every((e) => audit.rows.some((row) => row.id === e.id)));
-  assert.equal(audit.rows.find((row) => row.id === "legacy-crusaders-mantle")?.textAvailable, false);
+});
+
+test("il Manto completa i testi privati e usa la transazione d'area", PRIVATE_TEXTS, () => {
+  const audit = buildSpellAutomationAudit();
+  assert.equal(audit.summary.textsAvailable, 477);
+  const mantle = audit.rows.find((row) => row.id === "legacy-crusaders-mantle");
+  assert.equal(mantle.coverageStatus, "CLOSED");
+  assert.equal(mantle.integration.cast.adapter, "area-transaction");
+  assert.equal(mantle.integration.status, "reachable");
 });
 
 test("ogni row possiede assi validi di automazione, copertura, target ed esposizione", () => {

@@ -48,6 +48,7 @@ export const SPELL_AREA_GEOMETRY_BY_ID = Object.freeze({
   "ice-storm": {"area":{"type":"cylinder","size":20},"range":"300 feet"},
   "incendiary-cloud": {"area":{"type":"sphere","size":20},"range":"150 feet"},
   "insect-plague": {"area":{"type":"sphere","size":20},"range":"300 feet"},
+  "legacy-crusaders-mantle": {"area":{"type":"radius","sizeText":"9 metri","confidence":"candidate"},"range":"Self"},
   "lightning-bolt": {"area":{"type":"line","size":100},"range":"Self"},
   "magic-circle": {"area":{"type":"cylinder","size":10},"range":"10 feet"},
   "mass-cure-wounds": {"area":{"type":"sphere","size":30},"range":"60 feet"},

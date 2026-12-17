@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { writePrivateSpellTexts } from "./privateSources.mjs";
+import { crusadersMantleText, writePrivateSpellTexts } from "./privateSources.mjs";
 
 const OUTPUT_PATH = "src/spells-phb2014-extra.json";
 const SCHEMA_VERSION = 1;
@@ -186,7 +186,9 @@ const payload = {
   spells: spells.map(({ description: _description, higherLevels: _higherLevels, ...spell }) => spell),
 };
 
+const mantle = crusadersMantleText();
 fs.writeFileSync(OUTPUT_PATH, `${JSON.stringify(payload, null, 2)}\n`, "utf8");
 console.log(`Scritti ${spells.length} incantesimi in ${OUTPUT_PATH}`);
 const texts = Object.fromEntries(spells.map((spell) => [spell.id, { description: spell.description, higherLevels: spell.higherLevels || "" }]));
+texts["legacy-crusaders-mantle"] = mantle;
 console.log(`Testi privati scritti in ${writePrivateSpellTexts(SOURCE.id, texts)}`);

@@ -3,6 +3,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildPcAttackMutation, pcAttackRiderOptions } from "../src/pcAttackCore.js";
+import { getMobileAuraRule, mobileAuraMembershipPlan, mobileAuraTargetIds, staleMobileAuraEffectRemovals } from "../src/spellAuraCore.js";
+import { getSpellDefinition, getQuickActionSpellOptions } from "../src/spells-srd.js";
+import { spellbookSpellDetails } from "../src/spellbookCatalog.js";
+import { pcAttackCriticalDice } from "../src/pcAttackRiderCatalog.js";
 
 const META = "com.thebigpicture.initiative/meta";
 const SPELLS = "com.thebigpicture.initiative/spells";
@@ -21,6 +25,60 @@ const goblin = (meta = {}) => creature("goblin", "Goblin", meta);
 const turnState = { round: 1, order: ["lyra", "goblin"], current: 0 };
 const options = (overrides = {}) => pcAttackRiderOptions({ action: sword, sourceItem: attacker(), targetItem: goblin(), turnState, ...overrides });
 const spellOption = (list, id) => list.find((option) => option.id === id);
+
+test("Manto del Crociato: un'unica voce, aura mobile di 9 m, concentrazione e riferimento PHB", () => {
+  const spell = getSpellDefinition("Crusader’s Mantle");
+  assert.equal(spell, getSpellDefinition("Manto del Crociato"));
+  assert.deepEqual([spell.id, spell.level, spell.defaultTurns, spell.concentration], ["legacy-crusaders-mantle", 3, 10, true]);
+  const option = getQuickActionSpellOptions().find((entry) => entry.id === spell.id);
+  assert.ok(option.area && option.automated && !option.recordOnly);
+  const details = spellbookSpellDetails(spell.id);
+  assert.deepEqual([details.castingTime, details.components, details.school], ["1 azione", "V", "Invocazione"]);
+  const rule = getMobileAuraRule(spell.id);
+  assert.deepEqual(rule.geometry.size, { value: 9, unit: "m", measure: "radius" });
+  assert.equal(rule.placement.anchor, "caster");
+  const area = { cells: [{ x: 0, y: 0, width: 300, height: 300 }] };
+  for (const side of ["pc", "enemy"]) {
+    const candidates = [side, "ally", "neutral", "enemy", "neutral"].map((attitude, i) => ({
+      item: creature(String(i), attitude, { attitude }),
+      bounds: { min: { x: 100 * i, y: 0 }, max: { x: 100 * i + 80, y: 80 } },
+    }));
+    candidates[3].bounds = candidates[1].bounds;
+    const ids = mobileAuraTargetIds({ aura: { rule, casterId: "0" }, area, candidates, metaKey: META });
+    assert.deepEqual(ids, side === "pc" ? ["0", "1", "2"] : ["0", "2", "3"]);
+  }
+});
+
+test("Manto: il bonus segue l'attaccante, non si cumula, rispetta le resistenze e termina con l'aura", () => {
+  const spellId = "legacy-crusaders-mantle";
+  const aura = { rule: getMobileAuraRule(spellId), casterId: "paladin", instanceId: "cast", castContext: { slotLevel: 5 } };
+  const [add] = mobileAuraMembershipPlan({ aura, desiredTargetIds: ["lyra"], items: [attacker()], metaKey: META }).operations;
+  const pill = { ...add.options, id: "member", condition: add.conditionName };
+  const sourceItem = attacker({ conditions: [pill, { ...pill, id: "second", parentEffectId: "other" }] });
+  const id = "incantesimo-manto-del-crociato";
+  for (const action of [sword, bow]) {
+    const bonuses = options({ sourceItem, action }).filter((entry) => entry.id === id);
+    assert.equal(bonuses.length, 1);
+    const [bonus] = bonuses;
+    assert.deepEqual([bonus.dice, bonus.types, bonus.auto, bonus.available, bonus.limit], ["1d4", ["radiant"], true, true, null]);
+    assert.equal(pcAttackCriticalDice(bonus.dice), "2d4");
+    const targetItem = goblin({ initiativeCard: { damageDefenses: { resistances: ["radiant"] } } });
+    const hit = buildPcAttackMutation({ action, sourceItem, targetItem, outcome: "hit", componentAmounts: { c1: 8 },
+      riders: [{ id, type: "radiant", amount: 4 }], attackInstanceId: "mantle-hit", turnState });
+    assert.equal(hit.change.afterHP, 20);
+    assert.equal(hit.damageComponents.find((entry) => entry.id === "r:" + id).source.spellId, spellId);
+  }
+  assert.equal(spellOption(options({ sourceItem, action: cantrips, spellId: "fire-bolt" }), id).available, false);
+  const miss = buildPcAttackMutation({ action: sword, sourceItem, targetItem: goblin(), outcome: "miss",
+    attackInstanceId: "mantle-miss", turnState });
+  assert.equal(miss.damageComponents.some((entry) => entry.id === "r:" + id), false);
+  assert.equal(spellOption(options({ sourceItem: attacker({ conditions: [{ ...pill, active: false }] }) }), id), undefined);
+  const member = attacker({ conditions: [pill] });
+  const plan = mobileAuraMembershipPlan({ aura, desiredTargetIds: [], items: [member], metaKey: META });
+  assert.deepEqual(plan.leaving, ["lyra"]);
+  assert.deepEqual(staleMobileAuraEffectRemovals([member], { metaKey: META, auraEffectIds: [pill.effectId] }),
+    [{ itemId: "lyra", instanceId: "member" }]);
+});
 
 test("Hunter's Mark on the target, cast by the attacker: its 1d6 of the weapon's type, ticked by itself", () => {
   const marked = goblin(spellOn("hunters-mark", "lyra", { dice: "1d6", type: "danni", sourceOnly: true }));

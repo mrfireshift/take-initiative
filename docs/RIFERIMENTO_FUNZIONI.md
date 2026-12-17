@@ -115,9 +115,9 @@ Condizioni, Incantesimi e Console HP condividono la stessa logica:
 | **Totale runtime** | **477** |
 
 Il pannello unificato espone tutte le 477 voci: 361 provengono dalle opzioni
-trackable, 41 soltanto dalla console ad area e 75 sono incantesimi di cui il
-plugin registra soltanto il lancio, con il suo slot. Il catalogo comprende inoltre 144 regole di area per 139 incantesimi
-distinti, 81 definizioni con `saveAutomation` e 32 definizioni con azioni
+trackable, 63 soltanto dalla console ad area e 53 sono incantesimi di cui il
+plugin registra soltanto il lancio, con il suo slot. Il catalogo comprende inoltre 163 regole di area per 145 incantesimi
+distinti, 108 definizioni con `saveAutomation` e 52 definizioni con azioni
 attive esposte dal contratto unificato. La presenza di una
 geometria non implica che ogni clausola RAW dell'incantesimo sia già
 automatizzata.

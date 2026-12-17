@@ -369,6 +369,15 @@ export const PHB2014_EXPIRY = Object.freeze({
 });
 
 export const PHB2014_EFFECTS = Object.freeze({
+  // Shared by the panel and the aura. Only membership projects the effect onto creatures.
+  "legacy-crusaders-mantle": Object.freeze([Object.freeze({
+    id: "crusaders-mantle-zone",
+    kind: "buff",
+    label: "+1d4 radiosi con arma",
+    detail: "Manto del Crociato: ogni colpo con arma in mischia o a distanza infligge 1d4 danni radiosi extra.",
+    summaryParts: Object.freeze([Object.freeze({ id: "crusaders-mantle-radiant", label: "+1d4 radiosi con arma" })]),
+    mechanics: Object.freeze({ damageBonus: Object.freeze({ dice: "1d4", type: "danni radiosi" }) }),
+  })]),
   "phb2014-amicizia": Object.freeze([Object.freeze({
     id: "charisma-check-advantage",
     kind: "buff",

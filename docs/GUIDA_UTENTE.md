@@ -950,6 +950,12 @@ da soli; il Sudario Spirituale solo in mischia, perché la console non misura i
 3 m. Il primo colpo in mischia con Assorbire Elementi toglie la sua etichetta e
 chiude l'incantesimo, nello stesso passo annullabile dell'attacco.
 
+Con **Manto del Crociato**, scegli **Applica aura**. L'aura di 9 m segue
+l'incantatore e comprende anche lui. Finché chi attacca è nell'aura e non è
+ostile all'incantatore, la console spunta **1d4 radiosi** per ogni colpo con
+arma in mischia o a distanza (**2d4** sul critico). Il bersaglio può essere
+fuori dall'aura. Due Manti sovrapposti danno un solo bonus.
+
 Nel menu **⋯** dell'intestazione della console, **Apri da sola a ogni turno**
 (solo questo browser) ha due caselle: **Personaggi e alleati** apre la console
 al turno di un personaggio o alleato, **Mostri** a quello di un mostro. Finché

@@ -20,8 +20,8 @@ test("i cataloghi degli incantesimi non SRD non hanno testi", () => {
 
 test("nel catalogo runtime un incantesimo non SRD ha i fatti e il rimando al pacchetto, mai il testo", () => {
   const privateSpells = getSpellCatalog().filter((spell) => spell.italianReference?.privateSource);
-  // 115 of the supplements (Tasha's Mind Whip is served as its legacy entry), 41 of the Manuale, the legacy Mind Whip.
-  assert.equal(privateSpells.length, 157);
+  // 115 supplements, 41 PHB extras and the two legacy entries (Mind Whip and Crusader's Mantle).
+  assert.equal(privateSpells.length, 158);
   for (const spell of privateSpells) {
     assert.equal(spell.italianReference.description, undefined, spell.id);
     assert.equal(spell.italianReference.higherLevels, undefined, spell.id);

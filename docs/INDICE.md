@@ -62,11 +62,11 @@ automatizzata.
 
 | Area | Stato corrente |
 | --- | --- |
-| Incantesimi | 477 definizioni, 358 opzioni trackable, 477 voci nel pannello unificato (84 come registrazione del lancio). |
-| Tracking persistente audit | 355 definizioni; è un sottoinsieme più restrittivo delle 358 opzioni trackable. |
-| Regole di area | 144 regole per 139 incantesimi distinti. |
-| Tiri salvezza spell | 81 definizioni con `saveAutomation` nel catalogo runtime. |
-| Azioni spell successive | 32 definizioni con activeActions nel catalogo runtime. |
+| Incantesimi | 477 definizioni con testo disponibile, 477 voci nel pannello unificato (53 come registrazione del lancio). |
+| Tracking persistente audit | 361 definizioni. |
+| Regole di area | 163 regole per 145 incantesimi distinti. |
+| Tiri salvezza spell | 108 definizioni con `saveAutomation` nel catalogo runtime. |
+| Azioni spell successive | 52 definizioni con activeActions nel catalogo runtime. |
 | Capacità di classe | 860 record runtime, 267 pronti all'attivazione, 593 non automatizzati. |
 | Risorse di classe | 104 pool definiti nel catalogo runtime. |
 

@@ -35,18 +35,16 @@ Il catalogo runtime contiene **477 definizioni**:
 | Integrazioni PHB 2014 | 41 |
 | Alias legacy di compatibilità | 2 |
 
-Di queste, **358 definizioni sono disponibili come opzioni trackable** e il
-pannello unificato espone **393 voci** dopo la deduplicazione tra catalogo
-spell e workflow ad area. Gli istantanei senza stato persistente restano nel
-riferimento o nei workflow ad area, ma non creano necessariamente una spell
-attiva.
+Il pannello unificato espone **477 voci**. Di queste, **361** si possono
+tracciare nel tempo. Il Manto del Crociato conserva il suo ID legacy e
+legge il testo dal pacchetto privato del Manuale del Giocatore 2014.
 
 Il catalogo dichiara inoltre:
 
-- 144 regole geometriche per 139 incantesimi distinti: 52 effetti istantanei,
-  75 zone persistenti, 13 aure mobili e 4 emissioni;
-- 81 definizioni con `saveAutomation` nel catalogo runtime;
-- 32 definizioni con azioni attive esposte dal contratto del pannello unificato.
+- 163 regole geometriche per 145 incantesimi distinti, con 59 effetti istantanei,
+  85 zone persistenti, 14 aure mobili e 5 emissioni
+- 108 definizioni con `saveAutomation` nel catalogo runtime
+- 52 definizioni con azioni attive esposte dal contratto del pannello unificato
 
 Questi numeri descrivono il catalogo tecnico, non il numero di incantesimi
 completamente automatizzati. Alcune geometrie possono essere disegnate senza

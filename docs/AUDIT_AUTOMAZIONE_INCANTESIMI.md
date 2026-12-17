@@ -1,6 +1,8 @@
 <!-- SPELL-COMPOSITION-AUDIT:BEGIN -->
 # Audit indipendente: completamento compositivo del catalogo
 
+> **17/12/2026.** Il Manto del Crociato è completo. Il pacchetto privato PHB porta i testi disponibili a 477 su 477. I conteggi della verifica di settembre sono storici.
+
 > **Aggiornamento del 2026-10-22.** Stato, conteggi e ordine di lavoro sono
 > aggiornati nel [Piano di automazione degli incantesimi](PIANO_AUTOMAZIONE_INCANTESIMI.md):
 > il blocco sugli attacchi della sezione C è risolto, la console attacchi ha
@@ -641,12 +643,12 @@ da questo audit.
 ## Metodo e sintesi del catalogo
 
 - Catalogo totale: **477** definizioni su 477 record.
-- Testi disponibili: **476** / 477.
+- Testi disponibili: **477** / 477.
 - Esposti nella console unificata: **477**; disconnessi: **0**; fragili: **0**.
-- Opzioni trackable del runtime: **361**; definizioni con tracking persistente verificate dall'audit: **361**; definizioni con regole d'area: **144** (162 regole).
+- Opzioni trackable del runtime: **361**; definizioni con tracking persistente verificate dall'audit: **361**; definizioni con regole d'area: **145** (163 regole).
 - Workflow che richiedono smoke test runtime: **423**.
-- Lacune RAW confermate P1: **7**; discrepanze ad alta confidenza P2: **1**.
-- Impronta deterministica: `613fc6e373ef2f10`.
+- Lacune RAW confermate P1: **7**; discrepanze ad alta confidenza P2: **0**.
+- Impronta deterministica: `06cc822f655340d2`.
 
 ## Decisioni di prodotto chiuse
 
@@ -658,10 +660,10 @@ da questo audit.
 
 | Stato | Totale |
 | --- | ---: |
-| FULL | 66 |
+| FULL | 67 |
 | MANUAL | 51 |
 | PARTIAL | 258 |
-| TRACK_ONLY | 102 |
+| TRACK_ONLY | 101 |
 
 ### Stato di copertura (coverageStatus)
 
@@ -670,19 +672,19 @@ da questo audit.
 | Stato | Totale |
 | --- | ---: |
 | ACCEPTED | 72 |
-| CLOSED | 15 |
-| GAP | 9 |
+| CLOSED | 16 |
+| GAP | 8 |
 | UNREVIEWED | 381 |
 
 ### Livello di automazione target (targetAutomationLevel)
 
 | Stato | Totale |
 | --- | ---: |
-| FULL | 66 |
+| FULL | 67 |
 | MANUAL | 4 |
 | PARTIAL | 14 |
 | TRACK_ONLY | 3 |
-| UNREVIEWED | 390 |
+| UNREVIEWED | 389 |
 
 ### Esposizione UI attuale (currentUiExposure)
 
@@ -701,9 +703,9 @@ da questo audit.
 | Stato | Totale |
 | --- | ---: |
 | ACTIVE_ACTION | 61 |
-| AREA_GEOMETRY | 144 |
-| CAST | 290 |
-| CLEANUP | 135 |
+| AREA_GEOMETRY | 145 |
+| CAST | 291 |
+| CLEANUP | 136 |
 | CONCENTRATION | 218 |
 | PERSISTENCE | 361 |
 | TURN_TRIGGER | 111 |
@@ -712,8 +714,8 @@ da questo audit.
 
 | Stato | Totale |
 | --- | ---: |
-| partial | 9 |
-| reachable | 468 |
+| partial | 8 |
+| reachable | 469 |
 
 ### Problemi di integrazione
 
@@ -745,9 +747,7 @@ Questa sezione segnala workflow con gap di integrazione, azioni non raggiungibil
 
 ## P2 — discrepanze ad alta confidenza
 
-| Incantesimo | Fonte | Lacune | Evidenza/valutazione |
-| --- | --- | --- | --- |
-| Manto del Crociato | Legacy | testo regolamentare locale mancante | Segnalazione strutturale senza estratto testuale breve. |
+Nessuna voce.
 
 ## P3 — candidate da revisionare
 
@@ -1014,7 +1014,7 @@ Questa sezione segnala workflow con gap di integrazione, azioni non raggiungibil
 | Mani brucianti | `burning-hands` | SRD 5.1 / 1 | PARTIAL | UNREVIEWED | UNREVIEWED | UNIFIED | reachable | — | — |
 | Mano arcana | `arcane-hand` | SRD 5.1 / 5 | FULL | ACCEPTED | FULL | UNIFIED | reachable | — | — |
 | Mano magica | `mage-hand` | SRD 5.1 / 0 | TRACK_ONLY | UNREVIEWED | UNREVIEWED | UNIFIED | reachable | — | — |
-| Manto del Crociato | `legacy-crusaders-mantle` | Legacy / 3 | TRACK_ONLY | GAP | UNREVIEWED | UNIFIED | partial | P2 | testo regolamentare locale mancante |
+| Manto del Crociato | `legacy-crusaders-mantle` | Legacy / 3 | FULL | CLOSED | FULL | UNIFIED | reachable | — | — |
 | Marchio del cacciatore | `hunters-mark` | SRD 5.1 / 1 | PARTIAL | UNREVIEWED | UNREVIEWED | UNIFIED | reachable | — | — |
 | Messaggio | `message` | SRD 5.1 / 0 | TRACK_ONLY | UNREVIEWED | UNREVIEWED | UNIFIED | reachable | — | — |
 | Metamorfosi | `polymorph` | SRD 5.1 / 4 | PARTIAL | UNREVIEWED | UNREVIEWED | UNIFIED | reachable | — | — |

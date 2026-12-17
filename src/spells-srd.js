@@ -90,7 +90,6 @@ const ITALIAN_ALIASES = Object.freeze({
   "bless": ["Benedizione"],
   "blindness-deafness": ["Cecità/Sordità"],
   "charm-person": ["Charme su Persone"],
-  "crusaders-mantle": ["Manto del Crociato"],
   "dominate-beast": ["Dominare Bestie"],
   "dominate-monster": ["Dominare Mostri"],
   "dominate-person": ["Dominare Persone"],
@@ -692,6 +691,7 @@ const TARGET_MODE_OVERRIDES = Object.freeze({
   "xanathar-lama-dombra": "self",
   "phb2014-aura-di-purezza": "self",
   "phb2014-aura-di-vita": "self",
+  "legacy-crusaders-mantle": "self",
   "phb2014-aura-di-vitalita": "self",
   // CAP-RESOURCE: the berries appear in the caster's hand, the pill counts them.
   "goodberry": "self",
@@ -2426,8 +2426,24 @@ const LEGACY_MANUAL = Object.freeze([
     duration: "Up to 1 minute",
     concentration: true,
     range: "Self",
-    area: null,
+    area: Object.freeze({ type: "radius", sizeText: "9 metri", confidence: "candidate" }),
     source: "legacy",
+    sourceTitle: "Manuale del Giocatore 2014",
+    italianReference: Object.freeze({
+      id: "legacy-crusaders-mantle",
+      name: "Manto del Crociato",
+      level: 3,
+      school: "Invocazione",
+      ritual: false,
+      castingTime: "1 azione",
+      range: "Incantatore (raggio di 9 metri)",
+      components: "V",
+      duration: "Concentrazione, fino a 1 minuto",
+      concentration: true,
+      privateSource: "phb2014",
+      privateTextId: "legacy-crusaders-mantle",
+      sourceTitle: "Manuale del Giocatore 2014",
+    }),
   },
   {
     id: "legacy-tashas-mind-whip",
@@ -2757,6 +2773,7 @@ const RECORD_ONLY_SPELL_IDS = new Set(ALL_SPELLS
 // 5eTools monster names (27/11, the Wizard of Wines and Ezmerelda of Strahd Reloaded): found by them, never shown. The SRD
 // spells are found by their English name already.
 const ENGLISH_LOOKUP_NAMES = Object.freeze({
+  "legacy-crusaders-mantle": ["Crusader's Mantle"],
   "phb2014-frusta-di-spine": ["Thorn Whip"],
   "phb2014-cordone-di-frecce": ["Cordon of Arrows"],
   "xanathar-folata": ["Gust"],
