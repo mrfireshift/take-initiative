@@ -13,6 +13,43 @@ const { initiativeCardRegistryKeys, findInitiativeCardRegistryEntry } = await im
 const { loadInitiativeCard } = await import("../src/initiativeCards.js");
 const { monsterNamesakes } = await import("../src/monsterHitPointsImportCore.js");
 
+test("LA-43: preview is private, reusable and deterministic, saving never replaces a namesake", async () => {
+  const text = `Frost Raider
+Medium humanoid (human), chaotic evil
+Armor Class 14 (hide armor)
+Hit Points 32 (5d8 + 10)
+Speed 30 ft.
+STR DEX CON INT WIS CHA
+16 (+3) 12 (+1) 14 (+2) 9 (-1) 11 (+0) 10 (+0)
+Senses passive Perception 10
+Languages Common
+Challenge 1 (200 XP)
+Actions
+Handaxe. Melee Weapon Attack: +5 to hit, reach 5 ft., one target. Hit: 6 (1d6 + 3) slashing damage.`;
+  const saved = [];
+  const call = request => answer(request, () => saved, null, { save(model, record) {
+    assert.equal(record.key, model.key);
+    saved.push(model);
+    return "saved";
+  } });
+  assert.ok((await call({ type: "parseText", text: "???" })).error);
+  const request = { type: "parseText", text };
+  const { value } = await call(request);
+  assert.ok(value);
+  assert.deepEqual((await call(request)).value, value);
+  assert.equal(value.card.armorClass, 14);
+  assert.ok(value.card.quickActions.some(action => action.label === "Handaxe"));
+  const plan = await call({ type: "prepare", models: [value], tokens: [{ id: "one", index: 0 }] });
+  assert.equal(plan.entries[0].meta.hp, 32);
+  const save = { type: "saveText", text, key: value.key };
+  assert.equal(await call({ ...save, key: "wrong" }), null);
+  assert.equal(saved.length, 0);
+  assert.equal((await call(save)).status, "saved");
+  assert.equal((await call({ ...save, text: text.replace("14 (hide", "18 (hide") })).status, "exists");
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].card.armorClass, 14);
+});
+
 const key = "guard|mm";
 const card = { actorProfileId: "actor_old", armorClass: 16, exhaustion: 3, notes: "GM", quickActions: [],
   monster: { ref: "Guard|MM", source: "5etools", tokenSize: "large", hitPoints: { value: 30 }, legendary: { actions: 3 } } };

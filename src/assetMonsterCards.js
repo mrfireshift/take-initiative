@@ -80,8 +80,41 @@ function prepare({ models, tokens }) {
   return { type: "prepare", entries };
 }
 
-export async function assetMonsterAnswer(request, models, getText) {
+// LA-43. Use the same two readers as the card editor. No actor, token or registry entry.
+async function pasted(text, allow2024) {
+  if (typeof text !== "string" || !text.trim() || text.length > 65536) return null;
+  const { statblockTextImport } = await import("./monsterStatblockTextImportCore.js");
+  const converted = statblockTextImport(text, { allow2024 });
+  if (converted.error) return { type: "parseText", error: converted.error };
+  const { parseCharacterSheetImport } = await import("./characterSheetImportCore.js");
+  const { monsterProfileWithImportChoices } = await import("./monsterProfileCore.js");
+  const parsed = parseCharacterSheetImport(JSON.stringify(converted.block));
+  if (parsed.error || !parsed.monster?.ref) return { type: "parseText", error: parsed.error || "Mostro non riconosciuto." };
+  const s = parsed.sections;
+  const monster = monsterProfileWithImportChoices({ ...parsed.monster, multiattack: s.multiattack }, {
+    hitPoints: parsed.hitPoints ? { value: parsed.hitPoints.average, formula: parsed.hitPoints.formula } : null,
+    tokenSize: parsed.tokenSize, legendary: parsed.legendary,
+  });
+  const card = { ...s.stats, monster, notes: s.notes || "", abilityModifiers: s.abilities, savingThrows: s.saves,
+    damageDefenses: s.defenses, characterBuild: s.classes, enabledClassFeatureIds: [], classFeaturesConfigured: true,
+    spellbook: s.spells, quickActions: [...(s.attacks || []), ...(s.innate || [])].map((action, i) => ({ ...action, id: "import-" + i })) };
+  const record = monsterStatblockTextRecord({ ref: monster.ref, name: parsed.name, fiveTools: converted.monster }, 1);
+  const value = record && snapshot(monsterModelKey(monster.ref), card, record);
+  return value ? { type: "parseText", value, summary: converted.summary, warnings: [...converted.report, ...parsed.unresolved] }
+    : { type: "parseText", error: "Scheda non valida o troppo grande." };
+}
+
+export async function assetMonsterAnswer(request, models, getText, options = {}) {
   try {
+    if (request?.type === "parseText") return await pasted(request.text, options.allow2024);
+    if (request?.type === "saveText") {
+      // Re-read the input. A caller cannot submit an arbitrary model to the GM's library.
+      const { value } = await pasted(request.text, options.allow2024) || {};
+      if (!value || value.key !== request.key) return null;
+      const model = monsterModelFromCard({ card: value.card, origin: "import" });
+      if ((await models()).some(entry => entry.key === value.key)) return { type: "saveText", status: "exists" };
+      return { type: "saveText", status: await options.save(model, value.text) };
+    }
     if (request?.type === "export" && keyOk(request.key)) {
       const model = (await models()).find(entry => entry.key === request.key);
       if (!model) return null;

@@ -6,12 +6,24 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { monsterPlacementRequest, provide } from "#platform";
 import { monsterModelServiceAnswer, monsterModelServiceEntry } from "./monsterModelCore.js";
-import { createMonsterModelStore } from "./monsterModelStore.js";
+import { createMonsterModelStore, notifyMonsterModelsChanged } from "./monsterModelStore.js";
 
 let mounted = false;
 let store = null;
 
 const models = () => (store ??= createMonsterModelStore()).list();
+
+async function savePasted(model, text) {
+  const { createMonsterStatblockTextStore } = await import("./monsterStatblockTextStore.js");
+  const texts = createMonsterStatblockTextStore();
+  // Snapshots have savedAt=1. Never replace another text, but allow retry after a failed model write.
+  const result = await texts.putIfNewer(text);
+  if (!result.persisted) return "failed";
+  if (!result.written && JSON.stringify((await texts.get(model.ref))?.data) !== JSON.stringify(text.data)) return "exists";
+  if (!await store.insert(model)) return "exists";
+  notifyMonsterModelsChanged();
+  return "saved";
+}
 
 async function answer(request) {
   if (request?.type === "list") {
@@ -38,10 +50,15 @@ export async function mountMonsterModelService() {
   provide("monsterCards", async request => {
     if (await OBR.player.getRole().catch(() => "") !== "GM") return null;
     const { assetMonsterAnswer } = await import("./assetMonsterCards.js");
+    let allow2024 = false;
+    if (request?.type === "parseText" || request?.type === "saveText") {
+      const { createLocalOptionsStore } = await import("./options/localOptionsStore.js");
+      allow2024 = createLocalOptionsStore().readPersisted()?.tools?.fiveTools2024 === true;
+    }
     return assetMonsterAnswer(request, models, async ref => {
       const { createMonsterStatblockTextStore } = await import("./monsterStatblockTextStore.js");
       return createMonsterStatblockTextStore().get(ref);
-    });
+    }, { allow2024, save: savePasted });
   });
   mounted = true;
   globalThis.addEventListener?.("pagehide", () => { provide("monsterCards", null); provide("monsters", null); mounted = false; });

@@ -108,6 +108,23 @@ export function createMonsterModelStore({ indexedDB = recordDatabase() } = {}) {
     async list() {
       try { return await list(); } catch { return [...session.values()]; }
     },
+    // LA-43. Check and insert in one transaction, including concurrent imports from another window.
+    async insert(record) {
+      if (!isMonsterModel(record) || session.has(record.key)) return false;
+      const db = await open();
+      const tx = db.transaction([MODELS], "readwrite");
+      const done = transactionDone(tx);
+      const models = tx.objectStore(MODELS);
+      const request = models.get(record.key);
+      let written = false;
+      request.onsuccess = () => {
+        if (request.result) return;
+        models.put(record);
+        written = true;
+      };
+      await done;
+      return written;
+    },
     // Keeps a model: { persisted, reason }.
     async put(record) {
       if (!isMonsterModel(record)) throw new Error("Modello del mostro non valido.");
