@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>L'incantesimo segue</title>
+    <link rel="stylesheet" href="/ui-typography.css" />
+    <link rel="stylesheet" href="/reaction-prompt.css" />
+    <link rel="stylesheet" href="/reaction-window.css" />
+    <link rel="stylesheet" href="/game-notice.css" />
+    <style>
+      .reaction-prompt .reaction-prompt-row { flex-wrap: nowrap; }
+      .reaction-prompt .reaction-prompt-body { flex-basis: auto; }
+      .reaction-prompt-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    </style>
+  </head>
+  <body data-notice="spell">
+    <div id="source-follow" class="reaction-prompt reaction-notice" role="group" aria-label="L'incantesimo segue"></div>
+    <script type="module" src="/src/source-follow.js"></script>
+  <script type="module" src="/src/cardPeekShortcut.js"></script>
+  </body>
+</html>

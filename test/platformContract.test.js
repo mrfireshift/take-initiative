@@ -161,6 +161,7 @@ test("FV-10 of the VTT: spatial asks a host that answers, and is unknown elsewhe
   assert.equal(platform.spatial.lineOfSight("a", "b"), "unknown");
   assert.deepEqual(platform.spatial.cover("a", "b"), { grade: "unknown", method: "dmg" });
   assert.equal(platform.spatial.clipCells({ x: 0, y: 0 }, [], "movement"), null);
+  assert.equal(platform.spatial.zoneHolds("z", []), null);
   const previous = globalThis.window;
   try {
     const vtt = await import("../src/platform/vtt/index.js?fv-10");
@@ -177,6 +178,7 @@ test("FV-10 of the VTT: spatial asks a host that answers, and is unknown elsewhe
     assert.deepEqual(vtt.spatial.canSee("a", "b"), { sees: "unknown", obscured: "unknown", light: "unknown" }, "an answer that fails");
     assert.deepEqual(vtt.spatial.clipCells({ x: 0, y: 0 }, [], "spread"), [1]);
     assert.equal(vtt.spatial.path("a", []), null);
+    assert.equal(vtt.spatial.zoneHolds("z", [{ x: 0, y: 0 }]), null, "a host older than 1.55");
   } finally {
     if (previous === undefined) delete globalThis.window;
     else globalThis.window = previous;

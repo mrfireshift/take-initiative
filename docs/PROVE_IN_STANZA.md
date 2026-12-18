@@ -16,11 +16,11 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 
 | Sezione | Voci |
 | --- | ---: |
-| **A. Incantesimi** | **156** |
+| **A. Incantesimi** | **157** |
 | A1. Il vetro e la lettura | 10 |
 | A2. Le punizioni | 6 |
 | A3. Gli attacchi degli incantesimi | 7 |
-| A4. Aree e zone | 10 |
+| A4. Aree e zone | 11 |
 | A5. La scelta del turno e Controincantesimo | 5 |
 | A6. Il trascinamento | 4 |
 | A7. Impulso di Magia Selvaggia | 6 |
@@ -149,7 +149,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **881** |
+| **Totale** | **882** |
 
 ## A. Incantesimi
 
@@ -232,6 +232,10 @@ Fonte: [PROVA_STANZA_INCANTESIMI.md](PROVA_STANZA_INCANTESIMI.md), sezione 4; le
   - su una creatura resistente al fuoco c'è il chip, e un clic la ignora;
   - con il popup aperto mentre la perla cresce, i dadi accanto a `Fuoco` restano giusti.
 - [ ] Un'area: scegliendo bersaglio, esito e danno il popup non cambia mai altezza, e la riga in fondo dice che cosa manca. *(AUDIT_UX_POPUP_VIOLA.md, V4; la stessa prova per la punizione è in A2)*
+- [ ] **Oscurità su un oggetto:** lanciata Oscurità o Luce diurna col punto d'origine su un token (o accanto), compare `Oscurità segue…` coi nomi vicini:
+  - `Segui` centra la zona su quel token, e spostandolo la zona va con lui;
+  - `Resta ferma`, Esc o 30 secondi la lasciano dov'è;
+  - `Accecato` segue chi entra e chi esce.
 
 ### A5. La scelta del turno e Controincantesimo
 

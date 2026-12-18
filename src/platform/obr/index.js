@@ -231,6 +231,7 @@ export const spatial = Object.freeze({
   canSee: () => UNKNOWN_SEEING,
   clipCells: () => null,
   path: () => null,
+  zoneHolds: () => null,
 });
 
 // L5-3 of the VTT: nobody on Owlbear listens to the fight's events.

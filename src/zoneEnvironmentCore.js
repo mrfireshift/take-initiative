@@ -5,10 +5,13 @@
 // 2014 books, as the spells' catalog.
 // FV-11 of the VTT (contract 1.44): the walls block, with the line of each: a panel of Wall of Stone or Wall of Ice (a
 // panel destroyed is an item gone, and its wall with it), Wall of Force along its line or around its dome.
+// Contract 1.55: the darkness and the clouds that spread (areaWallsCore.js) say from where, in the zone's own space: the
+// host stops them at the walls and the closed doors.
 // Pure: no SDK.
 import { SPELL_STATIC_ZONE_META_KEY } from "./spellStaticZoneCore.js";
 import { AOE_AREA_META_KEY } from "./aoeStyle.js";
 import { snappedAreaLength } from "./aoeGeometryCore.js";
+import { SPREADING_SPELLS } from "./areaWallsCore.js";
 
 const darkness = (level) => Object.freeze({ kind: "darkness", magical: true, level });
 const heavy = Object.freeze({ kind: "obscure", grade: "heavy" });
@@ -82,6 +85,13 @@ function forceWall(item) {
   return line ? [{ ...FORCE_WALL, line }] : [];
 }
 
+// A zone's point of origin in its own space (the same wherever the zone is moved).
+function zoneOrigin(item) {
+  const area = item?.metadata?.[AOE_AREA_META_KEY];
+  const start = finitePoint(area?.start), base = finitePoint(area?.basePosition) || { x: 0, y: 0 };
+  return start && [start.x - base.x, start.y - base.y];
+}
+
 // The effects of a zone's item: a zone's root (the shape of its cells), by its spell; FV-11: a wall's panel; [] for
 // anything else.
 export function zoneEffectsOf(item) {
@@ -96,7 +106,9 @@ export function zoneEffectsOf(item) {
   if (zone.role !== "root") return [];
   if (["darkness","daylight"].includes(spellId) && item.metadata?.["com.thebigpicture.initiative/spellSource"]?.covered) return [];
   if (spellId === "wall-of-force") return forceWall(item);
-  return ZONE_EFFECTS_BY_SPELL[spellId] ?? [];
+  const effects = ZONE_EFFECTS_BY_SPELL[spellId] ?? [];
+  const spread = SPREADING_SPELLS.has(spellId) ? zoneOrigin(item) : null;
+  return spread ? effects.map((effect) => (effect.kind === "darkness" || effect.kind === "obscure" ? { ...effect, spread } : effect)) : effects;
 }
 
 // The zones of a scene that have effects: [{ id, effects }].

@@ -499,6 +499,8 @@ export const spatial = Object.freeze({
   canSee: (observer, target) => askSpatial(UNKNOWN_SEEING, (s) => s.canSee(observer, target)),
   clipCells: (origin, cells, block) => askSpatial(null, (s) => s.clipCells(origin, cells, block)),
   path: (token, waypoints) => askSpatial(null, (s) => s.path(token, waypoints)),
+  // 1.55: which of the points are in a zone that spreads, as the walls cut it; null: no wall cuts it, or unknown.
+  zoneHolds: (zone, points) => askSpatial(null, (s) => s.zoneHolds(zone, points)),
 });
 
 // SB-4 (contract 1.13): the phases of the middle button on a token of the GM's map ({ id, phase: "press" | "release" |

@@ -17,6 +17,19 @@ test("L10-2: a zone's root gets its spell's effects; its geometry, a subzone, a 
     [["a", ["obscure"]], ["b", ["light"]]]);
 });
 
+test("contract 1.55: the darkness and the clouds that spread say from where, in the zone's own space; the others do not", async () => {
+  const { AOE_AREA_META_KEY } = await import("../src/aoeStyle.js");
+  const at = (spellId, position) => {
+    const item = zone("z", spellId);
+    item.position = position;
+    item.metadata[AOE_AREA_META_KEY] = { type: "circle", start: { x: 400, y: 300 }, end: { x: 700, y: 300 }, dpi: 100, basePosition: { x: 100, y: 0 } };
+    return zoneEffectsOf(item);
+  };
+  assert.deepEqual(at("darkness", { x: 100, y: 0 }), [{ kind: "darkness", magical: true, level: 2, spread: [300, 300] }]);
+  assert.deepEqual(at("fog-cloud", { x: 900, y: 50 }), [{ kind: "obscure", grade: "heavy", spread: [300, 300] }]);
+  assert.deepEqual(at("sleet-storm", { x: 0, y: 0 })[0], { kind: "obscure", grade: "heavy" });
+});
+
 test("L10-2: every spell of the table is a zone of the catalog", () => {
   const rules = Array.isArray(SPELL_AREA_RULES) ? SPELL_AREA_RULES : Object.values(SPELL_AREA_RULES);
   const spells = new Set(rules.map((rule) => rule.spellId));

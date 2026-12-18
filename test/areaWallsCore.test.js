@@ -23,3 +23,13 @@ test("FV-10b: every spreading spell is an area of the catalog", async () => {
   const spells = new Set((Array.isArray(SPELL_AREA_RULES) ? SPELL_AREA_RULES : Object.values(SPELL_AREA_RULES)).map((rule) => rule.spellId));
   for (const spellId of SPREADING_SPELLS) assert.ok(spells.has(spellId), spellId);
 });
+
+test("contract 1.55: a zone cut by the walls holds the creatures with the centre of a square in what is left", async () => {
+  const { zoneCandidates } = await import("../src/areaWallsCore.js");
+  const creature = (id, x, y, size = 1) => ({ item: { id }, bounds: { min: { x, y }, max: { x: x + size * 100, y: y + size * 100 } } });
+  // The walls leave x < 300; a creature of two squares across the wall has one column inside.
+  const holds = (points) => points.map(({ x }) => x < 300);
+  const list = [creature("dentro", 200, 0), creature("fuori", 300, 0), creature("a-cavallo", 200, 100, 2), creature("appena", 260, 0)];
+  assert.deepEqual(zoneCandidates(list, 100, holds).map(({ item }) => item.id), ["dentro", "a-cavallo"]);
+  assert.equal(zoneCandidates(list, 100, () => null), list, "no wall: every creature");
+});

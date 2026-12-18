@@ -59,6 +59,7 @@ test("game notices use the same surface with each event's hue", () => {
       "spell-active-resolution",
       "spell-turn-action-choice",
       "counterspell",
+      "source-follow",
       "delayed-blast-fireball-resolution"
     ]
   };

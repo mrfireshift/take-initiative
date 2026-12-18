@@ -44,7 +44,9 @@ import {
 import { areaCentreHeight } from "./areaHeightCore.js";
 import { readAbsoluteElevation } from "./distance3d.js";
 import { floorBaseOf } from "./floorHeightCore.js";
-import { floors, onFloorsChange } from "#platform";
+import { floors, onFloorsChange, spatial } from "#platform";
+import { SPREADING_SPELLS, zoneCandidates } from "./areaWallsCore.js";
+import { ensureZoneEffects } from "./zoneEnvironment.js";
 import {
   SPELL_BOARD_TOKEN_META_KEY,
   spellBoardTokenItems,
@@ -1870,7 +1872,7 @@ async function reconcileStaticSpellZones(
     return;
   }
   const boundsById = boundsResult.boundsById;
-  const candidates = creatures.map((item) => ({
+  const sceneCandidates = creatures.map((item) => ({
     item,
     bounds: boundsById.get(item.id),
     center: boundsCenter(boundsById.get(item.id)),
@@ -1908,6 +1910,12 @@ async function reconcileStaticSpellZones(
     const triggerAreas = translatedZoneTriggerAreas(item);
     const area = triggerAreas.body;
     if (!rule || !area) continue;
+    // Contract 1.55 of the VTT: a darkness or a cloud holds no creature past the walls that stop it.
+    let candidates = sceneCandidates;
+    if (zoneMetadata.role === "root" && SPREADING_SPELLS.has(zoneMetadata.spellId)) {
+      ensureZoneEffects(item);
+      candidates = zoneCandidates(sceneCandidates, item.metadata[AOE_AREA_META_KEY]?.dpi, (points) => spatial.zoneHolds(item.id, points));
+    }
     if (
       zoneMetadata.role === "root"
       && zoneMetadata.spellId === "prismatic-wall"

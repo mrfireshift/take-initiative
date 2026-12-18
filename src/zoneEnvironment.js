@@ -4,7 +4,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { hasCapability, setZoneEffects } from "#platform";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
-import { sceneZoneEffects } from "./zoneEnvironmentCore.js";
+import { sceneZoneEffects, zoneEffectsOf } from "./zoneEnvironmentCore.js";
 
 let mounted = false;
 let timer = 0;
@@ -12,6 +12,14 @@ let revision = 0;
 let unsubscribers = [];
 // What this window gave each zone, so that a change elsewhere on the scene does not give it again.
 const given = new Map();
+
+// The effects of one zone at once, for who asks the host about them (spellStaticZone.js) before the next pass.
+export function ensureZoneEffects(item) {
+  const effects = mounted ? zoneEffectsOf(item) : [];
+  if (!effects.length) return;
+  const id = String(item.id), key = JSON.stringify(effects);
+  if (given.get(id) !== key && setZoneEffects(id, effects)) given.set(id, key);
+}
 
 async function reconcileNow() {
   const own = ++revision;

@@ -68,7 +68,7 @@ test("una scansione bounds incompleta rinvia membership e reminder senza corromp
   assert.match(source, /if \(!boundsResult\.complete\) \{[\s\S]*return;[\s\S]*\}/);
   assert.ok(
     source.indexOf("if (!boundsResult.complete)")
-      < source.indexOf("const candidates = creatures.map"),
+      < source.indexOf("const sceneCandidates = creatures.map"),
   );
 });
 

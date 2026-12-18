@@ -18,6 +18,7 @@ import {
 } from "./elevationDecorations.js";
 import { mountTokenSenses } from "./tokenSenses.js";
 import { mountZoneEnvironment } from "./zoneEnvironment.js";
+import { mountSourceFollow } from "./sourceFollowHost.js";
 import { mountSpellAuraController } from "./spellAuraController.js";
 import { mountClassFeatureAuraController } from "./classFeatureAuraController.js";
 import { mountCustomAuraController } from "./customAuraController.js";
@@ -421,6 +422,8 @@ OBR.onReady(async () => {
   void mountTokenSenses().catch((error) => console.warn("[token-senses]", error?.message || error));
   // L10-2 of the VTT: the zones' physical effects drawn by the host, from the GM's window (nothing mounts on Owlbear).
   void mountZoneEnvironment().catch((error) => console.warn("[zone-environment]", error?.message || error));
+  // Darkness and Daylight cast on an object: the question of whom they follow, on the GM's screen.
+  void mountSourceFollow().catch((error) => console.warn("[source-follow]", error?.message || error));
   // Silent until the table browser's userscript says hello (public/table-rotation.user.js).
   const tableOrientationBridge = createTableOrientationBridge({ obr: OBR, subscribeItems: subscribeSceneItemChanges });
   tableOrientationBridge.mount();

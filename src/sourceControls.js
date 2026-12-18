@@ -2,6 +2,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { SPELL_STATIC_ZONE_META_KEY as zoneKey } from "./spellStaticZoneCore.js";
 import { EMBERS_ZONE_VISUAL_KEY as visualKey, translatedVisualPreview } from "./embersVisualRehydrationCore.js";
+import { attachSource, detachSource, isCarrier } from "./sourceFollowCore.js";
 
 const key = ID + "/spellSource";
 const sourceZone = item => item?.metadata?.[zoneKey];
@@ -72,25 +73,14 @@ export async function appendSourceControls(list, caster, current) {
           const link = action === "bind" && !status.objectId;
           const ids = link ? await OBR.player.getSelection() : [];
           const obj = link && ids.length === 1 && (await OBR.scene.items.getItems(ids))[0];
-          if (link && (!obj?.position || obj.id === root.id || sourceZone(obj) || obj.visible === false ||
-              !["PROP","MOUNT","CHARACTER"].includes(obj.layer))) throw Error("Seleziona un oggetto visibile o il portatore");
+          if (link && !isCarrier(obj, root)) throw Error("Seleziona un oggetto visibile o il portatore");
           if (!current()) return;
           await OBR.scene.items.updateItems([root.id], items => {
             const item = items[0];
             if (sourceZone(item)?.instanceId !== z.instanceId) return;
-            const source = item.metadata[key] || {};
-            if (action === "cover") source.covered = !source.covered;
-            else if (!link) { delete source.objectId; delete item.attachedTo; }
-            else {
-              const visual = item.metadata[visualKey], p = visual?.preview?.start;
-              if (!p) return;
-              item.position = { x: obj.position.x - p.x + (visual.zonePosition?.x || 0),
-                y: obj.position.y - p.y + (visual.zonePosition?.y || 0) };
-              source.objectId = obj.id;
-              item.attachedTo = obj.id;
-              item.disableAttachmentBehavior = ["ROTATION","SCALE"];
-            }
-            item.metadata[key] = source;
+            if (action === "cover") item.metadata[key] = { ...(item.metadata[key] || {}), covered: !item.metadata[key]?.covered };
+            else if (link) attachSource(item, obj);
+            else detachSource(item);
           });
           row.remove();
           if (current()) await appendSourceControls(list, caster, current);

@@ -143,6 +143,7 @@ export default defineConfig(({ mode }) => {
         diceNotice: path.resolve(process.cwd(), "dice-notice.html"),
         diceBoard: path.resolve(process.cwd(), "dice-board.html"),
         reactionNotice: path.resolve(process.cwd(), "reaction-notice.html"),
+        sourceFollow: path.resolve(process.cwd(), "source-follow.html"),
         reactionMove: path.resolve(process.cwd(), "reaction-move.html"),
         compactRoundTab: path.resolve(process.cwd(), "compact-round-tab.html"),
         spellActiveResolution: path.resolve(process.cwd(), "spell-active-resolution.html"),
