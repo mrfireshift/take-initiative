@@ -285,7 +285,7 @@ function isDirectAutomaticAreaCast(contract) {
     && phase.selected === "cast"
     && !phaseValues.some((value) => value !== "cast")
     && variant.required !== true
-    && !(Array.isArray(variant.options) && variant.options.length)
+    && (variant.control === "visual" || !(Array.isArray(variant.options) && variant.options.length))
     && inputs.duration?.required !== true
     && inputs.targets?.required !== true
     && inputs.primaryTarget?.required !== true

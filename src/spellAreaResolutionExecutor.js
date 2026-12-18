@@ -1020,7 +1020,7 @@ function castContextFor({ spell, resolution, command, mobileAura, boardToken, pl
   const monsterActionSaveDC = command?.monsterActionContext?.spellcasting?.saveDC;
   const hasActiveResolution = Array.isArray(spell?.activeActions)
     && spell.activeActions.some((action) => action?.resolutionKind);
-  const spiritShroudContext = mobileAura && spell?.id === "tasha-sudario-spirituale"
+  const spiritAuraContext = mobileAura && ["tasha-sudario-spirituale", "spirit-guardians"].includes(spell?.id)
     ? {
       ...(Number.isFinite(Number(command?.spell?.slotLevel))
         ? { slotLevel: Math.max(0, Math.floor(Number(command.spell.slotLevel))) }
@@ -1111,7 +1111,7 @@ function castContextFor({ spell, resolution, command, mobileAura, boardToken, pl
       : {}),
     ...(hasActiveResolution || hasScaledReminder ? { slotLevel: command.spell.slotLevel } : {}),
     ...(mobileAura ? { mobileAura: true } : {}),
-    ...spiritShroudContext,
+    ...spiritAuraContext,
     ...(boardToken ? { boardToken: true } : {}),
     ...(resolution?.targeting?.slotLevel !== undefined
       ? { slotLevel: resolution.targeting.slotLevel }

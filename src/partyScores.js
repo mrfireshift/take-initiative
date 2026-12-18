@@ -72,9 +72,9 @@ export const partyScores = [
   {"id": "dispel-magic", "name": "Dissolvi Magie", "level": 3, "count": 1, "variant": "C", "party": true, phases: [
     {"id": "ti-dispel-magic-0", "clip": "p-unweave-C", "phase": "impact", "anchor": "t", "side": 952, "dpi": 272, "frames": 47, "accent": 10, "at": 6, "fade": 0, "when": "affected"},
   ] },
-  {"id": "spirit-guardians", "name": "Guardiani Spirituali", "level": 3, "count": 1, "variant": "B", "party": true, "selfOnly": true, "concentration": true, phases: [
-    {"id": "ti-spirit-guardians-0", "clip": "p-procession-dawn-B", "phase": "loop", "anchor": "a3", "side": 1344, "dpi": 168, "frames": 144, "at": 1, "fade": 12, "when": "light"},
-    {"id": "ti-spirit-guardians-1", "clip": "p-procession-dusk-B", "phase": "loop", "anchor": "a3", "side": 1344, "dpi": 168, "frames": 144, "at": 1, "fade": 12, "when": "dark"},
+  {"id": "spirit-guardians", "name": "Guardiani Spirituali", "level": 3, "count": 1, "variant": "C", "party": true, "selfOnly": true, "concentration": true, phases: [
+    {"id": "ti-spirit-guardians-0", "clip": "p-procession-dawn-C", "phase": "loop", "anchor": "a3", "side": 1344, "dpi": 168, "frames": 144, "at": 1, "fade": 12, "when": "light"},
+    {"id": "ti-spirit-guardians-1", "clip": "p-procession-dusk-C", "phase": "loop", "anchor": "a3", "side": 1344, "dpi": 168, "frames": 144, "at": 1, "fade": 12, "when": "dark"},
   ] },
   {"id": "xanathar-nemici-in-abbondanza", "name": "Nemici in Abbondanza", "level": 3, "count": 1, "variant": "A", "party": true, "concentration": true, "private": true, phases: [
     {"id": "ti-xanathar-nemici-in-abbondanza-0", "clip": "p-distrust-A", "phase": "impact", "anchor": "t", "side": 816, "dpi": 272, "frames": 43, "accent": 9, "at": 5, "fade": 0, "when": "failed"},

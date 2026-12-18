@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { statSync } from "node:fs";
+import { buildSpellUnifiedPanelContract, createSpellPanelSession } from "../src/spellUnifiedPanelCore.js";
 import { catalog, preview, rehearsal } from "../src/studioDirection.js";
 import { partyScores } from "../src/partyScores.js";
 import { buildMatchedVisualEvent } from "../src/embersMatchedVisualCore.js";
@@ -10,6 +11,22 @@ function params(id, option = "") {
   const score = catalog.find(s => s.id === id);
   return { id, option, actors, dpi: 100, selected: score.selfOnly ? ["m"] : ["one","two"], slot: score.level };
 }
+test("Spirit Guardians · both ashes follow the caster, with radiant as the default", () => {
+  const spellId = "spirit-guardians";
+  const contract = buildSpellUnifiedPanelContract({ spellId });
+  assert.equal(contract.presentation.placement.policy, "automatic");
+  assert.equal(contract.presentation.variant.required, false);
+  assert.deepEqual(contract.presentation.variant.options.map(o => o.value), ["radiant", "necrotic"]);
+  assert.equal(createSpellPanelSession({ contract, spellId }).variant, "radiant");
+  for (const [placementChoice, affinity] of [["", "dawn"], ["radiant", "dawn"], ["necrotic", "dusk"]]) {
+    const event = buildMatchedVisualEvent({
+      spellId, caster: actors[0], casterId: "m", sceneDpi: 100, placementChoice, targets: [],
+    });
+    assert.deepEqual(event.layers.map(l => l.effect.asset), ["/vfx/p-procession-" + affinity + "-C.webm"]);
+    assert.equal(event.layers[0].persistent, true);
+    assert.deepEqual(event.layers[0].center, actors[0].center);
+  }
+});
 test("Committed phases stay independent of the rehearsal timeline", () => {
   const layers = (spellId, facts, targets = [actors[1]]) => buildMatchedVisualEvent({
     spellId, caster: actors[0], casterId: "m", targets, facts, sceneDpi: 100,

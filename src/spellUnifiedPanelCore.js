@@ -294,6 +294,19 @@ function sameChoiceOptions(left = [], right = []) {
 }
 
 function variantChoicePresentation(spell, choices, variantOptions) {
+  // The aura always follows its caster. Use the existing cast choice for the
+  // visual and its replay, without introducing a placement or a damage roll.
+  if (spell.id === "spirit-guardians" && !variantOptions.length) {
+    return {
+      options: sourcedChoiceOptions([
+        { value: "radiant", label: "Radioso" },
+        { value: "necrotic", label: "Necrotico" },
+      ], "visual"),
+      label: "Aspetto dell’aura",
+      placeholder: "Radioso",
+      control: "visual",
+    };
+  }
   const attackOptions = spellAttackResolutionChoiceOptions(spell);
   const effectChoicesAreAttackOutcomes = choices.effect.length > 0
     && choices.save.length === 0
@@ -1201,7 +1214,7 @@ function inputDescriptor({
     || spellPhaseAttackOutcomeRequired(phasePlan)
     || selectedAction?.capabilities.attack === true
     || !!getSpellAttackResolution(spell);
-  const choiceRequired = choices.length > 0;
+  const choiceRequired = choices.some((choice) => choice.source !== "visual");
   // Magic Missile: each dart's damage is written on its target, never one damage for the cast.
   const damageRequired = hpInputVisible && !healing && text(spell?.id) !== MAGIC_MISSILE_SPELL_ID;
   // A cast's own hit on its primary target (Ice Knife's shard): its damage, asked when the attack hits.

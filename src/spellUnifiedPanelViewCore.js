@@ -1525,7 +1525,9 @@ export function buildUnifiedPanelViewModel({
         label: asText(variant.label) || "Scelta",
         hint: asText(selectedVariantOption?.detail),
         value: asText(session?.variant),
-        options: optionList(variant.options, asText(variant.placeholder) || "Scegli"),
+        options: variant.control === "visual"
+          ? variant.options.map(({ value, label }) => ({ value, label }))
+          : optionList(variant.options, asText(variant.placeholder) || "Scegli"),
       },
       composition: {
         visible: inputs.composition?.visible === true,
