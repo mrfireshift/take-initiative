@@ -39,6 +39,7 @@ export function planHydratedMonsterExtras({ items = [], hydratedIds = [] } = {})
   const legendary = [];
   for (const id of new Set((Array.isArray(hydratedIds) ? hydratedIds : []).map(String))) {
     const item = list.find((candidate) => candidate?.id === id);
+    if (item?.metadata?.[META_KEY]?.assetMonster === true) continue; // Already initialized, including an explicit one-cell size.
     const meta = item?.metadata?.[META_KEY] || {};
     if (!item || String(meta.attitude || "").trim().toLowerCase() === "pc") continue;
     const profile = sanitizeMonsterProfile(meta.initiativeCard?.[MONSTER_PROFILE_FIELD]);

@@ -25,7 +25,10 @@ export function monsterNamesakes(items = [], sourceId = "") {
   const source = items.find((item) => item?.id === sourceId);
   const key = monsterNameKey(source?.name);
   if (!key) return [];
-  return items.filter((item) => item?.id !== sourceId && isBossActionCreature(item) && monsterNameKey(item.name) === key);
+  // Explicit library monsters share only via the model's «Salva per tutti», never by display name.
+  if (source?.metadata?.[META_KEY]?.assetMonster === true) return [];
+  return items.filter((item) => item?.id !== sourceId && item?.metadata?.[META_KEY]?.assetMonster !== true
+    && isBossActionCreature(item) && monsterNameKey(item.name) === key);
 }
 
 /**

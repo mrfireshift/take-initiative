@@ -919,7 +919,10 @@ export async function loadInitiativeCard(item, { hydrate = false, registry, defe
   // La lettura di una quick action spell v1 deve restare read-only: la
   // normalizzazione vive nel profilo restituito e viene persistita solo da
   // saveInitiativeCard dopo un salvataggio esplicito della scheda.
-  if (hydrate && keys.length && !hasLegacyQuickActions
+  // An explicit library instance already has a complete card. Reading it must not
+  // write a registry alias or a second mutation after the VTT's undoable placement.
+  if (hydrate && !(item?.metadata?.[META_KEY]?.assetMonster === true && hasTokenProfile && !roomWins)
+    && keys.length && !hasLegacyQuickActions
     && (hasRoomVersion || hasTokenProfile || legacyExhaustion > 0)) {
     const updatedAt = roomWins
       ? (roomUpdatedAt || Date.now())

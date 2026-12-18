@@ -34,7 +34,16 @@ export async function mountMonsterModelService() {
   const role = await OBR.player.getRole().catch(() => "");
   if (role !== "GM") return false;
   if (!provide("monsters", answer)) return false;
+  // Separate optional service: an old consumer still sees exactly the three Dock commands.
+  provide("monsterCards", async request => {
+    if (await OBR.player.getRole().catch(() => "") !== "GM") return null;
+    const { assetMonsterAnswer } = await import("./assetMonsterCards.js");
+    return assetMonsterAnswer(request, models, async ref => {
+      const { createMonsterStatblockTextStore } = await import("./monsterStatblockTextStore.js");
+      return createMonsterStatblockTextStore().get(ref);
+    });
+  });
   mounted = true;
-  globalThis.addEventListener?.("pagehide", () => { provide("monsters", null); mounted = false; });
+  globalThis.addEventListener?.("pagehide", () => { provide("monsterCards", null); provide("monsters", null); mounted = false; });
   return true;
 }

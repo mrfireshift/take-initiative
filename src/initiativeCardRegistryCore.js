@@ -4,6 +4,7 @@ import { sanitizeQuickActions } from "./quickActionsCore.js";
 import { hasSpellbook } from "./spellbookCore.js";
 import {
   actorProfileIdFromItem,
+  ACTOR_META_KEY,
   actorProfileIdFromRegistryEntry,
   legacyActorIdentityKeys,
 } from "./actorIdentityCore.js";
@@ -48,6 +49,11 @@ function resolvedRoomCardAliasTarget(registry, entry) {
 }
 
 export function initiativeCardRegistryKeys(item) {
+  // LA-38: explicit library monsters never write the aliases of other creatures.
+  if (item?.metadata?.[ACTOR_META_KEY]?.assetMonster === true) {
+    const id = actorProfileIdFromItem(item);
+    return id ? [`monster-instance:${id}`] : [];
+  }
   const imageKey = canonicalImageUrl(item);
   const nameKey = normalizedItemName(item);
   return Array.from(new Set([
@@ -406,7 +412,8 @@ function registryEntryFingerprint(entry) {
  */
 export function resolveInitiativeCardActorMatch(registry, item) {
   const candidates = [];
-  for (const key of legacyActorIdentityKeys(item)) {
+  const keys = item?.metadata?.[ACTOR_META_KEY]?.assetMonster === true ? [] : legacyActorIdentityKeys(item);
+  for (const key of keys) {
     const entry = registry?.[key];
     if (!entry || typeof entry !== "object" || entry.deleted === true) continue;
     candidates.push({ key, entry });
