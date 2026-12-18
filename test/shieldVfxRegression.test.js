@@ -376,7 +376,7 @@ test("Shield of Faith restaura il consumer della stessa primitive matched", asyn
     assert.equal(broadcasts[0].data.spellId, "shield-of-faith");
     assert.deepEqual(
       broadcasts[0].data.layers.map((layer) => layer.effectId),
-      ["shieldFaithIntro", "shieldFaithLoop"],
+      ["shieldFaithLoop"],
     );
     assert.equal(localCalls.addItems.length, 1);
     assert.equal(localItems.size, 1);

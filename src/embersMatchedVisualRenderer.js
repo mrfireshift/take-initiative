@@ -209,7 +209,9 @@ function buildLocalVideoItem(event, layer, plan, playAt = null) {
     {
       width: plan.width,
       height: plan.height,
-      url: plan.url,
+      // Resolve against the extension, also when the map itself lives on Owlbear's origin.
+      url: plan.url.startsWith("/vfx/") && globalThis.location?.origin
+        ? new URL(plan.url, globalThis.location.origin).href : plan.url,
       mime: "video/webm",
     },
     {
@@ -254,7 +256,7 @@ function buildLocalVideoItem(event, layer, plan, playAt = null) {
       ...timingMetadata(playAt, layer.persistent === true && event.mode === "start", playAt === null ? null : animationLightFor({
         url: plan.url, kind: layer.kind, position: plan.position, radius: layer.radius, destination: layer.destination,
         dpi: event.dpi, duration: Array.isArray(plan.duration) ? plan.duration[0] : plan.duration, loop: layer.persistent === true && event.mode === "start",
-      }), playAt === null ? null : animationClipArea(layer, event.spellId)),
+      }), playAt === null ? null : animationClipArea(layer, event.spellId), layer.effect?.fadeInMs),
     })
     .name(LOCAL_NAME);
   // Embers applies attachedTo after position/scale/rotation. Keeping that
@@ -335,13 +337,12 @@ function matchesLifecycleStartItem(
     || String(metadata?.mode || "start") !== "start"
   ) return false;
   if (!partial || !targetFilter.size) return true;
-  return targetFilter.has(String(metadata?.targetId || "").trim())
-    || targetFilter.has(String(metadata?.attachmentId || "").trim())
-    || targetFilter.has(String(metadata?.casterId || "").trim())
-    || (
-      String(metadata?.anchor || "") === "caster"
-      && targetFilter.has(String(casterId || "").trim())
-    );
+  // The caster is the source of every layer. A partial end concerns only the actual anchor.
+  const targetId = String(metadata?.targetId || "").trim();
+  const attachmentId = String(metadata?.attachmentId || "").trim();
+  return targetFilter.has(targetId) || targetFilter.has(attachmentId)
+    || (!targetId && metadata?.anchor === "caster"
+      && targetFilter.has(String(metadata?.casterId || casterId || "").trim()));
 }
 
 async function hasValidSceneAnchors(event, layer = null) {
@@ -381,6 +382,24 @@ function reactTo(event, layer, plan, playAt, duration, loop) {
   }
 }
 
+// Without a host clock only the local overlay changes. Never edit a scene token.
+function fadeLocalField(itemId, duration, epoch) {
+  const start = Date.now();
+  const step = async () => {
+    if (!activeLocalVideoIds.has(itemId) || (epoch != null && !isCurrentSceneEpoch(epoch))) return;
+    const t = Math.min(1, Math.max(0, (Date.now() - start) / duration));
+    try {
+      await OBR.scene.local.updateItems([itemId], items => {
+        for (const item of items) if (item.id === itemId) item.opacity = t * t * (3 - 2 * t);
+      });
+    } catch (error) {
+      console.warn("[embers-matched] local fade:", error?.message || error);
+    }
+    if (t < 1) scheduleIndependent(step, 1000 / 30);
+  };
+  scheduleIndependent(step, 1000 / 30);
+}
+
 async function renderLayer(event, layer, playAt = null) {
   if (event?.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
   if (!await animationsEnabled()) return false;
@@ -410,6 +429,8 @@ async function renderLayer(event, layer, playAt = null) {
   const life = cleanupDelay === null ? null : remainingLife({ duration: cleanupDelay, playAt, now: clockNow() });
   if (life !== null && life <= 0) return false;
   const item = buildLocalVideoItem(event, layer, currentPlan, playAt);
+  const localFade = playAt === null && layer.effect?.fadeInMs > 0 && typeof OBR.scene.local.updateItems === "function";
+  if (localFade) item.opacity = 0;
   try {
     if (event?.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
     await OBR.scene.local.addItems([item]);
@@ -427,6 +448,7 @@ async function renderLayer(event, layer, playAt = null) {
       return false;
     }
     activeLocalVideoIds.add(item.id);
+    if (localFade) fadeLocalField(item.id, layer.effect.fadeInMs, event.sceneEpoch);
     if (event.mode === "start" && lifecycleId && !isOneShot) {
       const entries = activeLifecycleVisuals.get(lifecycleId) || [];
       const attachmentId = layerAttachmentId(event, layer);
@@ -446,7 +468,7 @@ async function renderLayer(event, layer, playAt = null) {
       // event-loop jitter cannot expose the first frames of a second playback.
       // Keep an independent expiry map as a recovery path if the first delete
       // attempt fails or its timer is delayed.
-      const effectiveDelay = Math.max(0, life - Math.min(
+      const effectiveDelay = playAt !== null && layer.effect?.asset ? life : Math.max(0, life - Math.min(
         TRANSIENT_CLEANUP_MARGIN_MS,
         cleanupDelay / 4,
       ));
@@ -484,7 +506,9 @@ async function renderEvent(event) {
         endedLifecycleTargets.delete(lifecycleId);
       }
     }
-    clearLifecycleTimers(lifecycleId);
+    // A partial end may arrive while another beneficiary still awaits its loop.
+    // renderLayer checks ended targets individually before and after addItems.
+    if (!event.partial || !event.targetIds?.length) clearLifecycleTimers(lifecycleId);
     const clear = () => clearLifecycleVisuals(
       lifecycleId,
       event.targetIds,
@@ -755,10 +779,11 @@ async function buildSceneVisualEvent({
   originEpoch,
 }) {
   const normalizedCasterId = String(casterId || "").trim();
-  const normalizedTargetIds = normalizeIdList([
-    ...targetIds,
-    ...(Array.isArray(preview?.targetIds) ? preview.targetIds : []),
-  ]);
+  const selected = normalizeIdList(targetIds);
+  const individual = spellId === "bless" || spellId === "shield-of-faith";
+  const normalizedTargetIds = individual && selected.length
+    ? selected
+    : normalizeIdList([...selected, ...normalizeIdList(preview?.targetIds)]);
   const [gridDpi, gridScaleValue] = await Promise.all([
     preview?.dpi
       ? Promise.resolve(preview.dpi)
@@ -829,7 +854,9 @@ async function emitVisual({
   }
   const resolvedEventId = createEventId(
     spellId,
-    mode === "end" && lifecycleId ? `${eventId || lifecycleId}:end` : eventId,
+    mode === "end" && lifecycleId
+      ? `${eventId || lifecycleId}:end${partial ? ":" + JSON.stringify(normalizeIdList(targetIds).sort()) : ""}`
+      : eventId,
   );
   const resolvedLifecycleId = String(
     lifecycleId || (mode === "start" ? resolvedEventId : ""),

@@ -44,6 +44,15 @@ function circleEffect(basename, dpi, distance, suffix, duration, variants = null
   });
 }
 
+// Party Special masters, 30 fps. The reference token spans 320 px on a larger transparent canvas.
+function partyField(name, side, frames, fadeFrames = 0) {
+  return freeze({
+    type: "CIRCLE", dpi: 320, asset: "/vfx/" + name + "-A.webm",
+    fadeInMs: fadeFrames * 1000 / 30,
+    variants: freeze([freeze({ distance: 320, width: side, height: side, duration: frames * 1000 / 30 })]),
+  });
+}
+
 function coneEffect(basename, dpi, distance, width, height, suffix, duration) {
   return freeze({
     type: "CONE",
@@ -140,20 +149,8 @@ const EFFECTS = freeze({
   bardicInspiration: circleEffect(
     "1st_Level/Bardic_Inspiration/BardicInspiration_01_Regular_GreenOrange", 400, 400, "400x400", 2470,
   ),
-  blessIntro: circleEffect(
-    "1st_Level/Bless/Bless_01_Regular_Yellow_Intro", 200, 400, "400x400", 5000,
-    [
-      { distance: 200, width: 200, height: 200, suffix: "200x200" },
-      { distance: 400, width: 400, height: 400, suffix: "400x400" },
-    ],
-  ),
-  blessLoop: circleEffect(
-    "1st_Level/Bless/Bless_01_Regular_Yellow_Loop", 200, 400, "400x400", 6040,
-    [
-      { distance: 200, width: 200, height: 200, suffix: "200x200" },
-      { distance: 400, width: 400, height: 400, suffix: "400x400" },
-    ],
-  ),
+  blessIntro: partyField("choir", 640, 55),
+  blessLoop: partyField("grace", 640, 54, 16),
   burningHands: coneEffect(
     "1st_Level/Burning_Hands/BurningHands_01_Regular_Orange", 600, 600, 600, 600, "600x600", 5570,
   ),
@@ -215,12 +212,7 @@ const EFFECTS = freeze({
   shieldOutroFade: circleEffect(
     "1st_Level/Shield/Shield_01_Regular_Blue_OutroFade", 200, 400, "400x400", 1500,
   ),
-  shieldFaithIntro: circleEffect(
-    "Generic/Marker/MarkerShieldRampart01_01_Regular_Orange", 100, 400, "400x400", 7500,
-  ),
-  shieldFaithLoop: circleEffect(
-    "Generic/Marker/MarkerShieldRampartLoop01_01_Regular_Orange", 100, 400, "400x400", 4330,
-  ),
+  shieldFaithLoop: partyField("faith", 800, 60, 15),
   sleepSymbol: circleEffect(
     "1st_Level/Sleep/SleepSymbol01_01_Regular_Pink", 100, 400, "400x400", 2540,
   ),
@@ -626,7 +618,8 @@ const VISUALS = freeze({
   "sacred-flame": [circle("sacredFlameSource", "caster"), circle("sacredFlameTarget", "target", { delay: 1500 })],
   bless: [
     circle("blessIntro", "target", { attachedTo: "target" }),
-    circle("blessLoop", "target", persistent({ delay: 4000, attachedTo: "target" })),
+    // Choir accents frame 17. Grace starts at frame 30, under its tail (Party 001).
+    circle("blessLoop", "target", persistent({ delay: 1000, attachedTo: "target" })),
   ],
   "burning-hands": [cone("burningHands", { attachedTo: "caster" })],
   "cure-wounds": [circle("cureWounds", "target")],
@@ -650,8 +643,7 @@ const VISUALS = freeze({
     circle("shieldLoop", "caster", persistent({ delay: 1100, scale: 1.5, attachedTo: "caster" })),
   ],
   "shield-of-faith": [
-    circle("shieldFaithIntro", "target", { attachedTo: "target", duration: 1800 }),
-    circle("shieldFaithLoop", "target", persistent({ delay: 1500, attachedTo: "target" })),
+    circle("shieldFaithLoop", "target", persistent({ targets: "first", attachedTo: "target" })),
   ],
   sleep: [circle("sleepSymbol", "target", persistent({ attachedTo: "target" }))],
   darkness: [circle("darkness", "area", persistent())],
@@ -1153,7 +1145,12 @@ export function buildMatchedVisualEvent({
   const resolvedTargets = normalizedTargets.length
     ? normalizedTargets
     : fallbackIds.map((id) => ({ id, center: null, diameter: dpi }));
-  const targetPoints = resolvedTargets.filter((targetValue) => targetValue.center);
+  // These fields follow the resolved beneficiaries, never a nearby token or a fallback area.
+  const partyFieldCast = normalizedSpellId === "bless" || normalizedSpellId === "shield-of-faith";
+  const fieldIds = fallbackIds.length ? fallbackIds : normalizedTargets.map(t => t.id);
+  const targetPoints = partyFieldCast
+    ? orderedTargetPoints(normalizedTargets, [...new Set(fieldIds)]).filter(t => t.id)
+    : resolvedTargets.filter((targetValue) => targetValue.center);
   const normalizedCasterId = String(casterId || "").trim();
   const normalizedZoneId = String(zoneId || "").trim();
   const casterTarget = normalizedTargets.find((targetValue) => (
@@ -1241,6 +1238,11 @@ export function buildMatchedVisualEvent({
     }
     if (visual.kind === "circle") {
       const anchor = visual.anchor;
+      if (partyFieldCast && !targetPoints.length) {
+        // Quick actions on self can omit the target list. A missing explicit target is never self.
+        if (normalizedSpellId !== "shield-of-faith" || fallbackIds.length || !source || !normalizedCasterId) continue;
+        targetPoints.push({ id: normalizedCasterId, center: source, diameter: sourceDiameter });
+      }
       const anchoredTargets = visual.targets === "first"
         ? orderedTargetPoints(targetPoints, fallbackIds).slice(0, 1)
         : visual.targets === "others"
@@ -1333,6 +1335,7 @@ export function buildMatchedVisualEvent({
 }
 
 export function effectAssetUrl(effect, variant) {
+  if (effect?.asset) return effect.asset;
   if (!effect?.basename || !variant?.suffixes?.length) return "";
   const suffix = variant.suffixes[0];
   return `${EMBERS_ASSET_BASE_URL}/${effect.basename}_${suffix}.webm`;

@@ -428,6 +428,29 @@ test("TEST 5 — persistent visual stale end: end event from old epoch does not 
   await unmountEmbersMatchedVisualRenderer();
 });
 
+for (const [removed, remaining] of [["target-1", "caster-1"], ["caster-1", "target-1"]]) {
+  test(`Bless keeps the intro and loop on ${remaining} when only ${removed} is revoked`, async () => {
+    resetLocal();
+    await unmountEmbersMatchedVisualRenderer();
+    mountEmbersMatchedVisualRenderer();
+    const cast = { spellId: "bless", casterId: "caster-1", lifecycleId: "bless-partial-" + removed };
+    try {
+      await emitMatchedSpellVisual({ ...cast, targetIds: ["caster-1", "target-1"] });
+      await sleep(80);
+      await emitMatchedSpellVisualEnd({ ...cast, targetIds: [removed], partial: true });
+      await sleep(1150);
+      const meta = localState.items.map(item => item.metadata["com.thebigpicture.initiative/embersMatchedVisual"]);
+      assert.deepEqual(meta.map(m => [m.effectId, m.attachmentId]),
+        [["blessIntro", remaining], ["blessLoop", remaining]]);
+      await emitMatchedSpellVisualEnd(cast);
+      await sleep(80);
+      assert.equal(localState.items.length, 0);
+    } finally {
+      await unmountEmbersMatchedVisualRenderer();
+    }
+  });
+}
+
 test("TEST 6 — same-scene normal behavior: transient, persistent, and explicit end work correctly", async () => {
   resetLocal();
   await unmountEmbersMatchedVisualRenderer();
