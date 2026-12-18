@@ -88,6 +88,22 @@ export function spellSlotChoices({ characterBuild = [], resources = {}, spellLev
     }));
 }
 
+// The slot a launch at its own level can be cast with: one choice per level (a Pact Magic slot of a level that has
+// standard ones too is the spell panel's to choose).
+export function spellLaunchSlotChoices(context) {
+  const seen = new Set();
+  return spellSlotChoices(context).filter((choice) => !seen.has(choice.level) && seen.add(choice.level));
+}
+
+// The lowest slot above slotLevel with one left, for a cast whose own slots are over (a Ranger with only 1st-level
+// spells and 2nd-level slots); null when there is none.
+export function nextSpellSlotUp({ characterBuild = [], resources = {}, spellLevel = 0, slotLevel = null } = {}) {
+  const from = Math.max(level(spellLevel) ?? 0, level(slotLevel) ?? 0);
+  return spellLaunchSlotChoices({ characterBuild, resources, spellLevel })
+    .filter((choice) => choice.level > from && choice.current > 0)
+    .sort((left, right) => left.level - right.level)[0] || null;
+}
+
 /**
  * The cost of a cast, for the quick actions and the spell panel: a spell slot (the default, and every spellbook
  * spell), a use of the quick action's own counter (cost "uses": a spell from a feat, a species or an item) or

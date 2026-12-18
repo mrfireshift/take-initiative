@@ -47,7 +47,7 @@ export function quickQuestions(obr) {
     }),
     confirmSpellSlot: (_message, context) => askGame(obr, {
       ...context, title: context.reaction ? "Reazione già usata" : context.reason,
-      subject: context.spell, action: context.reaction ? "Lancia comunque" : context.reason.includes("slot") ? "Lancia senza slot" : "Lancia comunque",
+      subject: context.spell, action: context.reaction ? "Lancia comunque" : context.upcastLevel ? `Usa slot di ${context.upcastLevel}°` : context.reason.includes("slot") ? "Lancia senza slot" : "Lancia comunque",
     }),
   };
 }

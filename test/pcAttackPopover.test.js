@@ -1146,6 +1146,21 @@ test("a spell the console does not resolve shows its card instead of the form; t
   assert.equal(f.$("pc-attack-caster").hidden, true, "the attacks tab shows no slots");
 });
 
+test("Lancia casts a 1st-level spell with the slot the GM chooses, by default the first level with one left", async () => {
+  const ok = launchBroadcast();
+  const f = fixture({ card: clericCard, attacker: clericMeta, broadcast: ok.broadcast }); await f.controller.ready; await tick();
+  await pickerTabs(f)[2].click(); await tick();
+  const select = f.$("pc-attack-launch").querySelector("select");
+  assert.deepEqual([select.getAttribute("aria-label"), select.value], ["Slot del lancio", "1"]);
+  assert.deepEqual(select.children.map((option) => option.textContent), ["1° · 1/4", "2° · 2/2"]);
+  select.value = "2"; await select.emit("change");
+  await f.$("pc-attack-launch-button").click(); await tick(); await tick();
+  assert.equal(ok.sent.find((message) => message.data.type === "launch").data.slotLevel, 2);
+  // A 2nd-level spell has one level of slots to spend: nothing to choose.
+  await f.$("pc-attack-picker-list").querySelectorAll("button")[2].click(); await tick();
+  assert.equal(f.$("pc-attack-launch").querySelector("select"), null);
+});
+
 test("Lancia asks the tracker; its answer, or its silence, is the status", async () => {
   const ok = launchBroadcast();
   const f = fixture({ card: clericCard, attacker: clericMeta, broadcast: ok.broadcast }); await f.controller.ready; await tick();

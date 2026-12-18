@@ -28,7 +28,7 @@ import { monsterStatblockTextRef } from "./monsterStatblockTextCore.js";
 import { createMonsterStatblockTextLoader } from "./monsterStatblockTextLoader.js";
 import { getPcAttackSpell, pcAttackSpellDice } from "./pcAttackSpellCatalog.js";
 import { spellTeleportDestinationPosition } from "./spellTeleportCore.js";
-import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
+import { planSpellCastCost, spellLaunchSlotChoices, spellSlotChoices } from "./spellSlotSpendCore.js";
 import { pcAttackHasPotentCantrip } from "./pcAttackRiderCatalog.js";
 import { getPcAttackCantrip, pcAttackCantripBeams, PC_ATTACK_SAVE_LABELS } from "./pcAttackCantripCatalog.js";
 import { totalCharacterLevel } from "./abilityModifiersCore.js";
@@ -1897,6 +1897,29 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(words.length) head.append(node("span",words.join(" · "),"launch-words"));
     return head;
   };
+  // The slot «Lancia» spends, chosen when the character has slots of more than one level for the spell (a Ranger with only
+  // 1st-level spells casts them with the 2nd-level slots here): the GM's choice, else the first level with a slot left.
+  let launchSlot={key:"",level:null};
+  function launchSlotChoices(entry) {
+    if(entry?.mode!=="launch" || !entry.level || entry.recharge) return [];
+    const meta=presentation?.item?.metadata?.[META_KEY] || {};
+    const choices=spellLaunchSlotChoices({characterBuild:meta.initiativeCard?.characterBuild,resources:meta.classFeatureState?.resources || {},spellLevel:entry.level});
+    return choices.length>1?choices:[];
+  }
+  function launchSlotLevel(entry) {
+    const choices=launchSlotChoices(entry),key=`${sourceId}:${entry?.key || ""}`;
+    const chosen=launchSlot.key===key?choices.find(choice=>choice.level===launchSlot.level):null;
+    return (chosen || choices.find(choice=>choice.current>0) || choices[0])?.level ?? null;
+  }
+  function launchSlotRow(entry) {
+    const row=node("div","","form-row"),select=node("select","","target-select");
+    select.setAttribute("aria-label","Slot del lancio");
+    select.replaceChildren(...launchSlotChoices(entry).map(choice=>{const option=node("option",choice.label);option.value=String(choice.level);return option;}));
+    select.value=String(launchSlotLevel(entry));select.disabled=busy || launchBusy || invalidated;
+    select.addEventListener("change",()=>{launchSlot={key:`${sourceId}:${entry.key}`,level:Number(select.value)};});
+    row.append(node("span","Slot","form-label"),select);
+    return row;
+  }
   function renderLaunch() {
     if(!launchBox) return;
     // The fixed row is shared with the attacks: their defenses do not follow here.
@@ -1973,7 +1996,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // A feature's form follows its state and, for Purifying Touch, the creature selected and its spells.
     const formSignature=isFeature?[feature.form.kind,feature.form.label,(feature.form.fields || []).map(field=>[field.id,field.max,field.options?.length]),
       (feature.form.fields || []).some(field=>field.type==="target-spell")?(()=>{const {item,spells}=purifyTarget();return [item?.id,spells.map(spell=>spell.instanceId || spell.name)];})():null]:null;
-    const signature=JSON.stringify([entry?.key,notes,isFeature?[tags,feature.detailText,!!feature.target]:null,formSignature,body.length,launchBusy,busy,
+    const slotChoices=launchSlotChoices(entry);
+    const signature=JSON.stringify([entry?.key,slotChoices.map(choice=>choice.label),notes,isFeature?[tags,feature.detailText,!!feature.target]:null,formSignature,body.length,launchBusy,busy,
       spellbookSpellReferenceLoaded(),classFeatureDescriptionsLoaded()]);
     // Who the feature reaches follows the map selection in place: the card (and a field being typed in) is not rebuilt.
     const syncTarget=()=>{
@@ -1991,6 +2015,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // The uses left sit in the fixed row when the feature has a button; the reason it is off too.
     if(isFeature && feature.detailText && !canLaunch && !pickerNamesEntry) children.push(node("p",feature.detailText,"launch-details"));
     if(isFeature && feature.form.fields?.length) children.push(...featureFields(entry,feature.form,feature.blocked));
+    if(slotChoices.length) children.push(launchSlotRow(entry));
     const shownNotes=isFeature && canLaunch && feature.blocked?notes.filter(([text])=>text!==feature.blockReason):notes;
     children.push(...shownNotes.map(([text,kind])=>node("p",text,`launch-note${kind?" "+kind:""}`)));
     if(!entry) {
@@ -2437,7 +2462,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       }) || (()=>{});
       wait();
       Promise.resolve().then(()=>api.broadcast.sendMessage(PC_ATTACK_SPELL_LAUNCH_CHANNEL,
-        {type:"launch",requestId,sourceId,actionId:entry.actionId},{destination:"LOCAL"})).catch(()=>finish(null));
+        {type:"launch",requestId,sourceId,actionId:entry.actionId,...(launchSlotLevel(entry)?{slotLevel:launchSlotLevel(entry)}:{})},{destination:"LOCAL"})).catch(()=>finish(null));
     });
   }
   // The tracker hosts the 🪄 routing: no answer, it is closed. Open it and ask again while it loads; a request it never

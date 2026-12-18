@@ -23,7 +23,7 @@ import {
   validateSpellCasterRange,
 } from "./spellUnifiedPanelSceneProvider.js";
 import { getSpellDefinition } from "./spells-srd.js";
-import { planSpellCastCost } from "./spellSlotSpendCore.js";
+import { nextSpellSlotUp, planSpellCastCost } from "./spellSlotSpendCore.js";
 import { planSpellReactionSpend } from "./spellReactionCore.js";
 
 const META_KEY = `${ID}/meta`;
@@ -33,7 +33,8 @@ export async function executeDirectQuickAction({
   sourceItem = null,
   selectedTargetIds = null,
   confirmConcentration = null,
-  // Asked when the caster has spell slots but none left for this cast: true casts without spending one.
+  // Asked when the caster has spell slots but none left for this cast: true casts with the next slot up when the
+  // context names one (upcastLevel), without spending one otherwise.
   confirmSpellSlot = null,
 } = {}) {
   const sceneEpoch = currentSceneEpoch();
@@ -142,6 +143,28 @@ export async function executeDirectQuickAction({
     slotLevel: decision.session?.slotLevel,
     phase: decision.session?.phase,
   });
+  const upcast = cost.exhausted && normalized?.cost !== "uses" ? nextSpellSlotUp({
+    characterBuild: sourceMeta.initiativeCard?.characterBuild,
+    resources: sourceMeta.classFeatureState?.resources,
+    spellLevel: spell?.level,
+    slotLevel: decision.session?.slotLevel,
+  }) : null;
+  if (upcast) {
+    const confirmed = typeof confirmSpellSlot === "function"
+      ? await confirmSpellSlot(`${cost.message}\n\nUsare uno slot di ${upcast.level}° livello?`, {
+        ...context, reason: cost.message, upcastLevel: upcast.level,
+      })
+      : false;
+    if (!confirmed) return { ...decision, mode: "cancelled", reason: "spell-slot-cancelled" };
+    // Planned again at that level: its targets, duration and dice are the higher slot's. The concentration was asked.
+    return executeDirectQuickAction({
+      action: { ...normalized, slotLevel: upcast.level },
+      sourceItem,
+      selectedTargetIds: resolvedSelectedTargetIds,
+      confirmConcentration: async () => true,
+      confirmSpellSlot,
+    });
+  }
   if (cost.exhausted) {
     const message = `${cost.message}\n\nLanciare comunque ${spell?.displayName || spell?.name || decision.spellId} senza spenderlo?`;
     const confirmed = typeof confirmSpellSlot === "function"

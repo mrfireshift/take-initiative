@@ -83,8 +83,8 @@ test("the hold's pill names «Incantesimo preparato», which agrees whatever the
 test("the tracker no longer opens the spell panel for a hold: the console's request goes back to its cast", () => {
   const tracker = source("initiativeList.js");
   assert.equal(tracker.includes("__openTrackerReadiedSpell"), false);
-  assert.ok(tracker.includes("const result = await __runTrackerQuickAction(sourceEntry, action, { fromConsole: true });"));
+  assert.ok(tracker.includes("const result = await __runTrackerQuickAction(sourceEntry, cast, { fromConsole: true });"));
   const console = source("pc-attack.js");
-  assert.ok(console.includes("{type:\"launch\",requestId,sourceId,actionId:entry.actionId},{destination:\"LOCAL\"}"), "no phase sent any more");
+  assert.ok(console.includes("{type:\"launch\",requestId,sourceId,actionId:entry.actionId,...(launchSlotLevel(entry)?{slotLevel:launchSlotLevel(entry)}:{})},{destination:\"LOCAL\"}"), "no phase sent any more");
   assert.ok(console.includes("const result=await runtime.executePcReadiedSpell({sourceId,spellId:row.spellId,slotLevel:slot.slotLevel ?? null,"));
 });

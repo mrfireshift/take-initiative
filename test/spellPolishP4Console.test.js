@@ -121,7 +121,7 @@ test("il listener del tracker chiede il lancio senza riaprire la console", () =>
   const source = readFileSync(new URL("../src/initiativeList.js", import.meta.url), "utf8");
   assert.match(source, /async function __runTrackerQuickAction\(sourceEntry, action, \{ fromConsole = false \} = \{\}\)/u);
   assert.match(source, /const cantripAttack = !fromConsole && isSpellbookQuickAction\(action\)/u);
-  assert.match(source, /await __runTrackerQuickAction\(sourceEntry, action, \{ fromConsole: true \}\)/u);
+  assert.match(source, /await __runTrackerQuickAction\(sourceEntry, cast, \{ fromConsole: true \}\)/u);
 });
 
 test("Lama Roboante nel libro senza azioni: l'attacco con arma da mischia la offre, come dice la console", () => {

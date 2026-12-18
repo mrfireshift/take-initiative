@@ -9810,7 +9810,11 @@ function mountPcAttackSpellLaunchListener() {
         // A monster's innate spell with a recharge is in the console too (its Incantesimi tab): the card's own action.
         .find((entry) => entry.id === String(data.actionId || "") && (isSpellbookQuickAction(entry) || (entry.kind === "spell" && entry.recharge)));
       if (!sourceEntry || !action) return { ok: false, message: "Incantesimo non più nel grimorio." };
-      const result = await __runTrackerQuickAction(sourceEntry, action, { fromConsole: true });
+      // The slot chosen in the console, for a cast that spends one.
+      const slotLevel = Number(data.slotLevel);
+      const cast = (action.cost || "slot") === "slot" && Number.isInteger(slotLevel) && slotLevel >= 1 && slotLevel <= 9
+        ? { ...action, slotLevel } : action;
+      const result = await __runTrackerQuickAction(sourceEntry, cast, { fromConsole: true });
       return { ok: true, mode: result?.mode || "", ...(result?.message ? { message: String(result.message) } : {}) };
     })()
       .catch((error) => ({ ok: false, message: String(error?.message || error) }))

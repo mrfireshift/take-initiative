@@ -70,6 +70,7 @@ mock.module("../src/spellUnifiedAreaAdapter.js", {
 const { executeDirectQuickAction } = await import(
   "../src/quickActionExecution.js?quick-action-initial-save"
 );
+const { spellbookQuickAction } = await import("../src/spellbookCatalog.js");
 
 function resetScene() {
   sceneItems.clear();
@@ -216,6 +217,25 @@ test("with no slot left the GM confirms the cast without a slot, or cancels it",
   assert.equal(confirmed.mode, "executed");
   assert.equal(confirmed.spellCost, "");
   assert.deepEqual(areaCalls[0].runtime.extraOperations, []);
+});
+
+test("a Ranger out of 1st-level slots casts with a 2nd-level one, when the GM says so", async () => {
+  resetScene();
+  withBuild([{ classId: "ranger", level: 5 }], { "spell-slot-1": { current: 0, maximum: 4 } });
+  const asked = [];
+  const launch = (answer) => executeDirectQuickAction({
+    action: spellbookQuickAction("hunters-mark"),
+    sourceItem: sceneItems.get("caster"),
+    selectedTargetIds: ["target-a"],
+    confirmSpellSlot: (message, context) => { asked.push([message, context.upcastLevel]); return answer; },
+  });
+  assert.equal((await launch(false)).mode, "cancelled");
+  assert.match(asked[0][0], /Usare uno slot di 2° livello/u);
+  assert.equal(asked[0][1], 2);
+  const cast = await launch(true);
+  assert.equal(cast.mode, "executed");
+  assert.equal(cast.session.slotLevel, 2);
+  assert.equal(cast.spellCost, "slot di 2° livello");
 });
 
 test("a warlock spends a Pact Magic slot and casts at its level", async () => {

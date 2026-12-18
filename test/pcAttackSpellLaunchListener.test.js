@@ -62,6 +62,18 @@ test("Lancia runs the 🪄 routing for a spell of the book, acknowledged at once
   assert.ok(h.sent.every((message) => message.channel === CHANNEL && message.options?.destination === "LOCAL"));
 });
 
+test("the slot chosen in the console goes with the spell, and only where a slot is spent", async () => {
+  const ritual = { id: "book:detect-magic", label: "Individuazione", kind: "spell", spellId: "detect-magic", cost: "free" };
+  const bless = { id: "book:bless", label: "Benedizione", kind: "spell", spellId: "bless" };
+  const seen = [];
+  const h = harness({ entries: [{ id: "mira", name: "Mira", quickActions: [bless, ritual] }],
+    run: async (_entry, action) => { seen.push(action.slotLevel); return { mode: "executed" }; } });
+  await h.send({ type: "launch", requestId: "s1", sourceId: "mira", actionId: "book:bless", slotLevel: 2 });
+  await h.send({ type: "launch", requestId: "s2", sourceId: "mira", actionId: "book:bless", slotLevel: "x" });
+  await h.send({ type: "launch", requestId: "s3", sourceId: "mira", actionId: "book:detect-magic", slotLevel: 2 });
+  assert.deepEqual(seen.map((level) => level ?? null), [2, null, null]);
+});
+
 test("only the book's spells by actionId: an attack, a ⚡ quick action or an unknown action is refused, never run", async () => {
   const h = harness();
   await h.send({ type: "launch", requestId: "r2", sourceId: "mira", actionId: "mace" });
