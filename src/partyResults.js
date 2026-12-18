@@ -1,8 +1,24 @@
 // Visual facts only, read after the action has been committed. Never infer a cost,
 // hit, failed save or the consumption of Death Ward from damage alone.
+// Instant spells can resolve without a persistent spell entry. A successful
+// save against a control spell must never fall back to the original selection.
+const instantRecipients = new Set([
+  "spare-the-dying", "mass-healing-word", "mass-cure-wounds",
+  "xanathar-trasferimento-di-vita", "harm", "phb2014-sussurri-dissonanti",
+  "xanathar-parola-radiosa", "divine-word", "sunburst", "feeblemind",
+  "xanathar-scossa-sinaptica", "xanathar-urlo-psichico",
+]);
+
+export function areaVisualTargets(spellId, resolved, selected, cleanse) {
+  if (spellId === "dispel-magic") return selected.filter(id => cleanse?.subjectIds?.includes(id));
+  const subjects = resolved.spellTargetIds || [];
+  if (subjects.length || !instantRecipients.has(spellId)) return subjects;
+  return selected.filter(id => !(resolved.immuneIds || []).includes(id));
+}
+
 export function areaVisualFacts(plan) {
   const entries = plan.entries || [];
-  const outcomes = { ...plan.command?.outcomes?.byTarget };
+  const outcomes = { ...plan.command?.outcomes?.byTarget, ...plan.visualOutcomes };
   const healed = [], reduced = [...(plan.reducedIds || [])], affected = new Set(plan.effectSubjectIds || []);
   for (const { item, change, outcome } of entries) {
     if (!item || !change) continue;

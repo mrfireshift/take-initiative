@@ -62,7 +62,9 @@ export async function executeSpellCastRecord({
   const names = new Map((Array.isArray(items) ? items : []).map((item) => [item?.id, String(item?.name || "")]));
   // Counterspell names what it countered (counterspellCore.js): in its label and in the entry's payload.
   const counterspell = castContext?.counterspell && typeof castContext.counterspell === "object" ? castContext.counterspell : null;
-  const label = counterspell ? counterspellLabel(counterspell) : spellCastRecordLabel(spellName);
+  const blocked = spell?.id === "dimension-door" && castContext?.blocked === true;
+  const label = counterspell ? counterspellLabel(counterspell)
+    : spellCastRecordLabel(blocked ? spellName + " · Destinazione occupata" : spellName);
   const extraPayload = counterspell ? { counterspell } : null;
   const causality = buildSpellCastRecordCausality({
     spellId: spell?.id,
@@ -100,10 +102,13 @@ export async function executeSpellCastRecord({
   void emitMatchedSpellVisual({
     spellId: spell?.id,
     casterId: caster,
-    targetIds: targets,
+    targetIds: blocked ? [caster] : targets,
     eventId,
     lifecycleId: eventId,
     sceneEpoch: Number.isInteger(visualSceneEpoch) ? visualSceneEpoch : currentSceneEpoch(),
+    ...(blocked ? { facts: { blocked } } : {}),
+    // The attack console alone confirms individual strikes and the optional teleport.
+    ...(spell?.id === "xanathar-colpo-del-vento-dacciaio" ? { facts: { recordOnly: true } } : {}),
     persistent: false,
   }).catch((error) => {
     console.warn("[spell] matched visual:", error?.message || error);

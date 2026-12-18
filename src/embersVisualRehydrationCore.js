@@ -66,6 +66,8 @@ function lifecycleEntry(map, lifecycleId, values) {
   if (!entry.featureId && values.featureId) entry.featureId = values.featureId;
   if (!entry.casterId && values.casterId) entry.casterId = values.casterId;
   for (const id of values.targetIds || []) if (text(id)) entry.targetIds.add(text(id));
+  if (values.facts) entry.facts = values.facts;
+  if (values.placementChoice) entry.placementChoice = values.placementChoice;
   if (values.zoneId && !entry.zoneId) {
     entry.zoneId = values.zoneId;
     entry.preview = values.preview || null;
@@ -75,6 +77,12 @@ function lifecycleEntry(map, lifecycleId, values) {
 }
 
 // Active spell and class-feature lifecycles with a matched visual, read from the scene items.
+export function activeHarm(item) {
+  const conditions = item?.metadata?.[META_KEY]?.conditions?.instances;
+  return Array.isArray(conditions) && conditions.find(c =>
+    c?.id && c.active !== false && c.effectId === "harm-reduction" && c.spellId === "harm");
+}
+
 export function activeMatchedVisualLifecycles(items = [], {
   isSpellVisual = () => false,
   isFeatureVisual = () => false,
@@ -86,11 +94,22 @@ export function activeMatchedVisualLifecycles(items = [], {
     const itemId = text(item?.id);
     if (!itemId) continue;
     const meta = item.metadata?.[META_KEY] || {};
+    const reduction = activeHarm(item);
+    if (reduction && isSpellVisual("harm")) {
+      lifecycleEntry(map, reduction.id, { spellId: "harm", casterId: reduction.sourceId,
+        targetIds: [itemId], facts: { reduced: [itemId] } });
+    }
     for (const spell of Array.isArray(meta[SPELLS_KEY]) ? meta[SPELLS_KEY] : []) {
       const lifecycleId = text(spell?.instanceId);
       const spellId = text(spell?.spellId);
       if (!lifecycleId || !isSpellVisual(spellId)) continue;
-      lifecycleEntry(map, lifecycleId, { spellId, casterId: text(spell.casterId) || itemId, targetIds: [itemId] });
+      const ctx = spell.castContext;
+      lifecycleEntry(map, lifecycleId, { spellId, casterId: text(spell.casterId) || itemId, targetIds: [itemId],
+        ...(["spirit-guardians","tasha-sudario-spirituale"].includes(spellId) ? { placementChoice: text(ctx?.choice || ctx?.choiceValue) } : {}),
+        ...(spellId === "mislead" && finitePoint(ctx?.doubleOrigin) ? { facts: { doubleOrigin: finitePoint(ctx.doubleOrigin) } } : {}),
+        ...(spellId === "phb2014-colpo-intrappolante" && itemId !== spell.casterId ? { facts: { cue: "restrain" } } : {}),
+        ...(spellId === "harm" ? { facts: { reduced: [itemId] } } : {}),
+      });
     }
     const concentrations = meta[CONC_KEY] && typeof meta[CONC_KEY] === "object" ? Object.values(meta[CONC_KEY]) : [];
     for (const entry of concentrations) {
@@ -134,7 +153,7 @@ export function rehydrationLayers(layers = [], { hasPreview = false } = {}) {
     .filter((layer) => {
       const attachedToToken = layer.attachedTo === "caster" || layer.attachedTo === "target"
         || layer.anchor === "caster" || layer.anchor === "target";
-      return attachedToToken || layer.tether === true || hasPreview;
+      return attachedToToken || layer.tether === true || layer.privateCaster === true || hasPreview;
     })
     .map((layer) => ({ ...layer, delay: 0 }));
 }

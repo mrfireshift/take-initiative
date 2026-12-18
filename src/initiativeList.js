@@ -760,6 +760,17 @@ async function __applyInitiativeTemporalDescriptor(descriptor) {
     };
   const mutation = await runEffectsMutation([operation], options);
   requireAppliedEffectsMutation(mutation);
+  const starts = (descriptor.conditionBoundaries || []).filter(b => b.phase === "start");
+  if (starts.length && !mutation?.duplicate) {
+    void Promise.all([
+      import("./partySecondary.js"), import("./embersMatchedVisualRenderer.js"),
+      OBR.scene.items.getItems([...new Set(starts.map(b => b.actorId))]),
+    ]).then(([{ turnVisuals }, { emitMatchedSpellVisual }, items]) => {
+      if (!isCurrentSceneEpoch(descriptor.sceneEpoch)) return;
+      return Promise.all(turnVisuals(starts, items).map(event =>
+        emitMatchedSpellVisual({ ...event, sceneEpoch: descriptor.sceneEpoch })));
+    }).catch(error => console.warn("[initiative] turn visual", error));
+  }
   if (mutationType === "effects:tick-round" && transitionKey) {
     const accumulated = mutation?.plan?.terminalAccumulationApplied === true
       || mutation?.terminalAccumulationApplied === true;

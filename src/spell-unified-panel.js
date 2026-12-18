@@ -2150,7 +2150,21 @@ export function bootSpellUnifiedPanel(
     state.revision += 1;
     render();
     try {
-      const result = await executeSpellUnifiedArea({
+      // A blocked door is still a cast, including the slot and reaction costs. There is no teleport.
+      const blocked = state.contract?.spell?.id === "dimension-door" && state.session.castContext?.blocked === true;
+      const session = sessionAtSpentSlot(slotSpend);
+      const result = blocked ? await import("./spellCastRecord.js").then(async ({ executeSpellCastRecord }) => {
+        if (!sceneLifecycle.isCurrent(operation)) return null;
+        const changedIds = await executeSpellCastRecord({
+          ...runtime, spell: getSpellDefinition("dimension-door"), casterId: session.casterId,
+          targetIds: [session.casterId, session.passengerId].filter(Boolean),
+          castContext: { slotLevel: session.slotLevel, blocked: true },
+          commandId: operation.operationId, sceneEpoch, isCurrent: () => sceneLifecycle.isCurrent(operation),
+        });
+        return { status: SPELL_UNIFIED_AREA_STATUS.APPLIED, changedIds,
+          historyEntryId: changedIds.historyEntryId, undoAvailable: changedIds.undoAvailable,
+          notes: ["Destinazione occupata. Nessuno spostamento. Il GM applica 4d6 danni da forza per viaggiatore."] };
+      }) : await executeSpellUnifiedArea({
         contract: state.contract,
         session: damageReactions.length
           ? { ...sessionAtSpentSlot(slotSpend), damageReactions: damageReactions.map(castDamageReactionRequest) }
@@ -3886,6 +3900,11 @@ export function bootSpellUnifiedPanel(
       state.concentrationSummary = concentrationSummary(concentrations);
       await enforceCasterRange();
       render();
+    },
+    onBlockedDoor: blocked => {
+      if (state.contract?.spell?.id === "dimension-door" && !state.committing && !commitPreparing) {
+        patchSession({ castContext: { ...state.session.castContext, blocked } });
+      }
     },
     onPassengerChange: async (passengerId) => {
       if (!isTeleportSpell(state.contract?.spell?.id)) return;

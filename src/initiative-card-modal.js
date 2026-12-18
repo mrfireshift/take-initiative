@@ -1,3 +1,4 @@
+import { confirmedVisual, manualVisuals } from "./partySecondary.js";
 import { askGame, quickQuestions } from "./gameQuestion.js";
 import { askValue, askDiscard, dismissQuestion } from "./pluginDialog.js";
 import { paintIcons, setIconContent, setPicture } from "./iconGlyph.js";
@@ -1382,6 +1383,42 @@ async function saveSpellPreparation() {
   }
 }
 
+function appendVisualChoices(list, caster) {
+  for (const choice of manualVisuals(caster)) {
+    const row = document.createElement("div");
+    row.className = "rest-actions";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.spellCue = choice.spellId;
+    button.textContent = choice.label;
+    const hint = document.createElement("small");
+    hint.textContent = choice.name + " · Solo animazione" + (choice.select ? " · Seleziona una creatura" : "");
+    button.addEventListener("click", async () => {
+      const op = sceneLifecycle.capture({ operationId: "spell-cue:" + crypto.randomUUID() });
+      button.disabled = true;
+      try {
+        const ids = choice.select ? await OBR.player.getSelection() : choice.targets;
+        if (ids?.length !== 1) throw Error("Seleziona un solo bersaglio.");
+        const { emitMatchedSpellVisual } = await import("./embersMatchedVisualRenderer.js");
+        const items = await OBR.scene.items.getItems([...new Set([caster.id, ids[0]])]);
+        const event = confirmedVisual(items.find(t => t.id === caster.id), choice.instanceId,
+          items.find(t => t.id === ids[0]), op.operationId);
+        if (!event) throw Error("Verifica l’effetto attivo e il bersaglio.");
+        if (await OBR.player.getRole() !== "GM" || !sceneLifecycle.isCurrent(op)) return;
+        const result = await emitMatchedSpellVisual(event);
+        if (!result?.sent) throw Error("Animazione non disponibile.");
+        hint.textContent = "Solo animazione · " + items.find(t => t.id === ids[0]).name;
+      } catch (error) {
+        hint.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+    row.append(button, hint);
+    list.appendChild(row);
+  }
+}
+
 function renderSpellbook() {
   const spellbook = sanitizeSpellbook(profile?.[SPELLBOOK_FIELD]);
   renderSpellSlots();
@@ -1396,6 +1433,7 @@ function renderSpellbook() {
   renderSpellPreparation(spellbookPreparation(shownProfile));
   const list = $("spellbookList");
   list.replaceChildren();
+  if (isGM && item) appendVisualChoices(list, item);
   const groups = spellbookGroupsForProfile(shownProfile);
   if (!groups.length) {
     const empty = document.createElement("div");
@@ -1458,6 +1496,10 @@ function buildSpellbookEntry(spell) {
     main.type = "button";
     main.title = cantripAttack ? `Attacco con ${spell.label}`
       : spell.ritualOnly ? `Lancia ${spell.label} come rituale: nessuno slot, 10 minuti in più` : `Lancia ${spell.label}`;
+    if (!isGM) {
+      main.disabled = true;
+      main.title = "Il lancio viene registrato dal GM";
+    }
     main.addEventListener("click", () => void launchSpellbookSpell(spell.id, "auto", { cost }));
   } else {
     main.dataset.reference = "1";
@@ -1496,6 +1538,11 @@ function buildSpellbookEntry(spell) {
     setIconContent(panel, "options.svg");
     panel.title = `Apri ${spell.label} nel pannello incantesimi: slot, bersagli e scelte`;
     panel.setAttribute("aria-label", panel.title);
+    if (!isGM) {
+      panel.disabled = true;
+      panel.title = "Solo il GM può registrare un lancio";
+      panel.setAttribute("aria-label", panel.title);
+    }
     panel.addEventListener("click", () => void launchSpellbookSpell(spell.id, "review", { cost }));
     entry.appendChild(panel);
   }
@@ -1576,7 +1623,7 @@ function buildSpellbookDetails(spell, details) {
     block.appendChild(higher);
   }
   // The rituals of Ritual Caster's book (lot F3b-4) are cast as rituals by the row's own button.
-  if (spellbookRitualCastable(profile, spell) && !spell.ritualOnly) {
+  if (isGM && spellbookRitualCastable(profile, spell) && !spell.ritualOnly) {
     const actions = document.createElement("div");
     actions.className = "rest-actions";
     const ritual = document.createElement("button");

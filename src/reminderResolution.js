@@ -1,3 +1,4 @@
+import { reminderVisual } from "./partySecondary.js";
 import { announceImpacts } from "./consoleImpacts.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
@@ -705,6 +706,11 @@ async function executeReminderResolution({
   }
 
   if (!mutation?.duplicate && plan.damage?.amount > 0) announceImpacts([plan.targetId], sceneEpoch);
+  const event = !mutation?.duplicate && reminderVisual(notice, plan, items);
+  if (event && resolutionIsCurrent(sceneEpoch, generation)) {
+    void import("./embersMatchedVisualRenderer.js").then(({ emitMatchedSpellVisual }) =>
+      emitMatchedSpellVisual({ ...event, sceneEpoch })).catch(error => console.warn("[reminder] visual", error));
+  }
   return completeReminderResolution({
     mutation,
     plan,

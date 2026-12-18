@@ -15,7 +15,7 @@ import {
   matchedVisualLayerPlan,
 } from "./embersMatchedVisualCore.js";
 import { CLASS_FEATURE_STATE_FIELD } from "./classFeatureCore.js";
-import { activeMatchedVisualLifecycles, rehydrationLayers } from "./embersVisualRehydrationCore.js";
+import { activeHarm, activeMatchedVisualLifecycles, rehydrationLayers } from "./embersVisualRehydrationCore.js";
 import { SPELL_STATIC_ZONE_META_KEY } from "./spellStaticZoneCore.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
 import { selectEmbersAnimationsEnabled } from "./options/optionsSelectors.js";
@@ -468,6 +468,9 @@ async function renderLayer(event, layer, playAt = null) {
         targetId: String(layer.targetId || "").trim(),
         anchor: String(layer.anchor || "").trim(),
         attachmentId,
+        ...(isPersistentStart && layer.attachedTo === "zone" && directionFor(event.spellId)?.party
+          ? { zoneId: event.zoneId } : {}),
+        ...(isPersistentStart && event.spellId === "harm" ? { reductionId: layer.targetId } : {}),
         sceneEpoch: event.sceneEpoch,
       });
       activeLifecycleVisuals.set(lifecycleId, entries);
@@ -501,7 +504,15 @@ async function renderEvent(event) {
   if (event.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
   if (!markEvent(event.eventId)) return false;
   const lifecycleId = String(event.lifecycleId || "").trim();
-  const layers = await visiblePartyLayers(event, Array.isArray(event.layers) ? event.layers : []);
+  let layers = await visiblePartyLayers(event, Array.isArray(event.layers) ? event.layers : []);
+  if (event.spellId === "xanathar-nemici-in-abbondanza" && layers.some(l => l.localOthers)) {
+    const people = await OBR.scene.items.getItems(t => t.type === "IMAGE" && t.layer === "CHARACTER"
+      && !t.attachedTo && t.visible !== false && !event.targetIds.includes(t.id)).catch(() => []);
+    const others = people.map(t => itemGeometry(t, null, event.dpi)).filter(Boolean);
+    layers = layers.flatMap(l => l.localOthers ? others.map(t => ({
+      ...l, center: t.center, radius: t.diameter / 2, targetId: t.id,
+    })) : [l]);
+  }
   if (event.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
   if (event.mode === "end") {
     const locallyOwned = !!(lifecycleId && (
@@ -896,7 +907,8 @@ async function emitVisual({
     event.layers = event.layers.filter((layer) => layer.persistent !== true);
     if (!event.layers.length) return { sent: false, reason: "no-one-shot-layers" };
   }
-  if (partial) event.partial = true;
+  // A single illusion also owns secondary anchors outside its beneficiary list.
+  if (partial && !["xanathar-nemici-in-abbondanza", "mislead", "warding-bond"].includes(spellId)) event.partial = true;
   // AN-1: the instant of the cast on the host's common clock, for every window (none on Owlbear).
   const castAt = clockNow();
   if (castAt !== null) event.startAt = castAt;
@@ -1018,6 +1030,19 @@ export async function emitMatchedVisualEndsFromMutation(
     const itemId = String(change?.id || "").trim();
     const beforeSpells = listValue(change?.before?.spells);
     const afterSpells = listValue(change?.after?.spells);
+    // The prepared popup may already be gone when its caster pill is replaced.
+    // The applied target pill is the authoritative confirmation of a failed save.
+    for (const spell of afterSpells) {
+      if (mutation.duplicate || spell?.spellId !== "phb2014-colpo-intrappolante"
+        || !spell.instanceId || !spell.casterId || !itemId || itemId === spell.casterId
+        || spell.castContext?.phase !== "resolve"
+        || beforeSpells.some(old => old?.instanceId === spell.instanceId)) continue;
+      void emitMatchedSpellVisual({
+        spellId: spell.spellId, casterId: spell.casterId, targetIds: [itemId],
+        eventId: spell.instanceId + ":restrain", lifecycleId: spell.instanceId,
+        facts: { cue: "restrain" }, sceneEpoch,
+      }).catch(error => console.warn("[spell] snare visual", error));
+    }
     const afterSpellIds = new Set(
       afterSpells.map((spell) => String(spell?.instanceId || "").trim()).filter(Boolean),
     );
@@ -1160,6 +1185,7 @@ export async function rehydratePersistentVisuals() {
         zoneId: lifecycle.zoneId,
         placementChoice: lifecycle.placementChoice,
         preview: lifecycle.preview,
+        facts: lifecycle.facts,
         resolvedEventId: `rehydrate:${lifecycleId}:${sceneEpoch}`,
         resolvedLifecycleId: lifecycleId,
         mode: "start",
@@ -1189,6 +1215,20 @@ export async function rehydratePersistentVisuals() {
   }
 }
 
+// Undo and removal of a zone or a max-HP condition may not carry a spell pill.
+// Only watch anchors that live outside the normal spell/concentration lifecycle.
+function pruneDetachedLayers(items) {
+  if (!Array.isArray(items)) return;
+  for (const entries of activeLifecycleVisuals.values()) {
+    for (const entry of entries) {
+      if ((entry.zoneId && !items.some(t => t.id === entry.zoneId))
+          || (entry.reductionId && !activeHarm(items.find(t => t.id === entry.reductionId)))) {
+        void deleteLocalItem(entry.itemId, entry.sceneEpoch);
+      }
+    }
+  }
+}
+
 export function mountEmbersMatchedVisualRenderer() {
   if (unsubscribe) return true;
   startTransientVisualSweeper();
@@ -1203,7 +1243,8 @@ export function mountEmbersMatchedVisualRenderer() {
     const scheduleEvent = hasOneShotLayers(localEvent) ? scheduleIndependent : schedule;
     scheduleEvent(() => renderEvent(localEvent), 0, localEvent?.lifecycleId);
   });
-  unsubscribe = () => { stopHits?.(); stopClips?.(); };
+  const stopAnchors = OBR.scene.items?.onChange?.(pruneDetachedLayers);
+  unsubscribe = () => { stopHits?.(); stopClips?.(); stopAnchors?.(); };
   // Every client follows the scene itself: on players the shared scene epoch is not driven by the
   // GM-only mutation service, so a scene change would otherwise leave the previous scene's state.
   if (!sceneReadyUnsubscribe && typeof OBR.scene?.onReadyChange === "function") {

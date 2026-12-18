@@ -1583,6 +1583,7 @@ export function buildUnifiedPanelViewModel({
       teleport: teleport?.available === true
         ? {
           available: true,
+          ...(contract?.spell?.id === "dimension-door" ? { blocked: session?.castContext?.blocked === true } : {}),
           passenger: {
             visible: inputs.passenger?.visible === true,
             required: inputs.passenger?.required === true,

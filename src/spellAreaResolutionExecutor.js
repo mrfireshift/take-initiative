@@ -189,7 +189,7 @@ import { createBossActionProfileStore } from "./bossActionProfileStore.js";
 import { syncHPBatchToMemory } from "./hpMemory.js";
 import { syncHPBarNow, syncHPTextBatchNow } from "./hpbar-items.js";
 import { announceImpacts } from "./consoleImpacts.js";
-import { areaVisualFacts, reactionVisuals } from "./partyResults.js";
+import { areaVisualFacts, areaVisualTargets, reactionVisuals } from "./partyResults.js";
 import { directionFor } from "./spellDirection.js";
 import { areaImpacts } from "./consoleImpactCore.js";
 import { hitReactions } from "./animationReactionCore.js";
@@ -2154,6 +2154,10 @@ async function buildPlan(command, runtime) {
     : null;
   let matchedVisualContext = null;
   const chainLightningVisualTargetIds = uniqueIds(command?.targeting?.targetIds);
+  // A cure or instant damage can be committed without leaving a spell pill.
+  // Keep the command's resolved recipients, never the occupants of a template.
+  const directedParty = directionFor(spell.id)?.party;
+  const visualTargets = areaVisualTargets(spell.id, resolved, chainLightningVisualTargetIds, cleanse);
   const matchedVisualPlacementChoice = text(
     command?.spell?.choiceValue || placement?.ruleChoice,
   );
@@ -2185,14 +2189,15 @@ async function buildPlan(command, runtime) {
   } else if (
     !placement?.preview
     && isMatchedSpellVisualSpell(spell.id)
-    && resolved.spellTargetIds.length
+    && visualTargets.length
   ) {
     matchedVisualContext = {
       spellId: spell.id,
       casterId,
-      targetIds: resolved.spellTargetIds,
+      targetIds: visualTargets,
       eventId: spellInstanceId,
       lifecycleId: spellInstanceId,
+      ...(directedParty && matchedVisualPlacementChoice ? { placementChoice: matchedVisualPlacementChoice } : {}),
       sceneEpoch: visualSceneEpoch,
     };
   } else if (placement?.preview && !teleportRule && !boardToken && spell.id !== "call-lightning") {
@@ -2203,7 +2208,7 @@ async function buildPlan(command, runtime) {
     matchedVisualContext = {
       spellId: spell.id,
       casterId,
-      targetIds: resolved.spellTargetIds,
+      targetIds: visualTargets,
       eventId: spellInstanceId,
       lifecycleId: spellInstanceId,
       preview: matchedVisualPreview,
@@ -2755,6 +2760,11 @@ async function buildPlan(command, runtime) {
     staticZoneSceneItemIds,
     fireballVisualContext,
     matchedVisualContext,
+    ...(directedParty ? { visualOutcomes: {
+      ...Object.fromEntries((resolved.failedIds || []).map(id => [id, "failed"])),
+      ...Object.fromEntries((resolved.passedIds || []).map(id => [id, "passed"])),
+      ...Object.fromEntries((resolved.immuneIds || []).map(id => [id, "immune"])),
+    } } : {}),
     ...(spell.id === "harm" ? { reducedIds: hpBranch?.conditionApplications.flatMap(a => a.targetIds) || [] } : {}),
     prismaticSprayPlan: resolution.prismaticSpray || null,
     // CAP-CLEANSE: what the GM still has to do (Dispel Magic's spells above its limit, a construct Heal leaves).

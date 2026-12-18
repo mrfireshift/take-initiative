@@ -472,6 +472,14 @@ export async function executeSpellActiveAction({
       postCommitPending: true,
     });
   }
+  if (actionId === "spirit-shroud-mark-hit" && spell?.id === "tasha-sudario-spirituale"
+      && !mutation.duplicate && group?.casterId && selectedTargetIds.length === 1) {
+    await emitMatchedSpellVisual({
+      spellId: spell.id, casterId: group.casterId, targetIds: selectedTargetIds, persistent: false,
+      eventId: commandId || mutation.commandId, sceneEpoch: currentSceneEpoch(),
+      facts: { cue: /necrot/i.test(group.castContext?.choice || group.choice || "") ? "darkHit" : "hit" },
+    }).catch(error => console.warn("[spell] shroud visual", error));
+  }
   if (actionPlan.zoneRuleChoice) {
     // Il cambio di variante è una scrittura della zona persistente: completa
     // subito la stessa pipeline static-zone, anche quando l'azione arriva dal
@@ -2350,6 +2358,14 @@ export async function executeSpellActiveResolution({
     },
   });
   requireAppliedEffectsMutation(mutation);
+  if (!mutation.duplicate && action?.id === "sunbeam-line" && placement?.end
+      && (typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))) {
+    await emitMatchedSpellVisual({
+      spellId: "sunbeam", casterId: payload.casterId, targetIds: causalTargetIds,
+      preview: placement, persistent: false, eventId: commandId || mutation.commandId,
+      sceneEpoch: currentSceneEpoch(),
+    }).catch(error => console.warn("[spell] sunbeam visual", error));
+  }
   if (!mutation.duplicate) announceImpacts(struckTargets([...causalTargets,
     ...attackEntries.map(entry => ({ id: entry.targetId, outcome: entry.attackOutcome }))]), sceneEpoch);
   // A missed attack changes nothing, so the coordinator keeps no History entry and the combat log hears nothing of it:
@@ -2719,6 +2735,16 @@ export async function executeSpellApplication({
   if (typeof isCurrent === "function" && sceneEpoch != null && !isCurrent(sceneEpoch)) {
     throw new Error("scene-epoch-stale-before-spell-application");
   }
+  if (spell?.id === "mislead") {
+    const [actor] = await OBR.scene.items.getItems([casterId]).catch(() => []);
+    if (typeof isCurrent === "function" && sceneEpoch != null && !isCurrent(sceneEpoch)) {
+      throw new Error("scene-epoch-stale-before-spell-application");
+    }
+    const pos = actor?.position;
+    if (Number.isFinite(pos?.x) && Number.isFinite(pos?.y)) {
+      intent.persistedCastContext = { ...intent.persistedCastContext, doubleOrigin: { x: pos.x, y: pos.y } };
+    }
+  }
   const applicationPlan = buildSpellApplicationPlan({
     intent,
     instanceId,
@@ -2880,7 +2906,7 @@ export async function executeSpellApplication({
   ));
   const ensnaring = spell?.id === "phb2014-colpo-intrappolante";
   const resolvingSnare = ensnaring && applicationPlan.phasePlan?.phase === "resolve";
-  if ((applicationPlan.phasePlan?.phase !== "prepare" || ensnaring) && !boardTokenRule
+  if (!resolvingSnare && (applicationPlan.phasePlan?.phase !== "prepare" || ensnaring) && !boardTokenRule
     && (visualTargetIds.length || !(targetIds || []).length) && intent.attackOutcome !== "miss") {
     void emitMatchedSpellVisual({
       spellId: spell?.id,
@@ -2889,14 +2915,14 @@ export async function executeSpellApplication({
       ...(directionFor(spell?.id)?.party ? {
         facts: {
           outcomes: intent.saveOutcomes || {}, affected: visualTargetIds,
+          ...(spell.id === "mislead" ? { doubleOrigin: intent.persistedCastContext?.doubleOrigin } : {}),
           healed: castHealing.operations.flatMap(op => op.updates.map(u => u.itemId)),
-          ...(resolvingSnare ? { cue: "restrain" } : {}),
         },
-        placementChoice: intent.persistedCastContext?.choiceValue || castContext?.choiceValue || "",
+        placementChoice: intent.persistedCastContext?.choiceValue || intent.persistedCastContext?.choice || castContext?.choiceValue || "",
       } : {}),
       impactIds: mutation.duplicate ? [] : [...struckTargets(initialDamageMutation.targets),
         ...visualTargetIds.filter(id => ["hit", "critical"].includes(intent.attackOutcome) || intent.saveOutcomes?.[id] === "failed")],
-      eventId: resolvingSnare ? instanceId + ":restrain" : instanceId,
+      eventId: instanceId,
       lifecycleId: instanceId,
       sceneEpoch: matchedVisualSceneEpoch,
     }).catch((error) => {

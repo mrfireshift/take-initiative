@@ -40,6 +40,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
     if ((mode === "end") !== (p.phase === "end")) continue;
     const effect = effects[p.id];
     const anchor = p.anchor;
+    if (facts.recordOnly && anchor !== "origin") continue;
     if (facts.returnAt) {
       if (anchor !== "dest" || !valid(facts.returnAt)) continue;
       layers.push({ effectId: p.id, effect, delay: 0, persistent: false, layer: "ATTACHMENT", scale: 1,
@@ -55,6 +56,19 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       layers.push({ ...common, kind: "circle", center: pos, radius,
         anchor: attach === "caster" ? "caster" : attach === "target" ? "target" : "area",
         attachedTo: attach, ...(id ? { targetId: id } : {}), ...extra });
+    }
+    if (anchor === "double" && !facts.double) {
+      // The image stays where the caster vanished. Only a designated double can move it.
+      circle(facts.doubleOrigin || source, diameter / 2, "", casterId, { privateCaster: true });
+      continue;
+    }
+    // Only the authorised viewer knows which other tokens are visible locally.
+    if (anchor === "others" && !facts.others) {
+      const victim = targets[0];
+      if (victim && accepts(p.when, facts, victim.id, choice)) {
+        circle(victim.center, dpi / 2, "target", victim.id, { localOthers: true });
+      }
+      continue;
     }
     if (anchor === "t" || anchor === "double" || anchor === "others") {
       const people = anchor === "others" ? facts.others || [] : anchor === "double" ? (facts.double ? [facts.double] : []) : targets;

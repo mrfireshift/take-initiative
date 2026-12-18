@@ -23,6 +23,7 @@ import { bossFeetPerCell } from "./bossActionsViewCore.js";
 import { getEffectsMutationSceneContext, runEffectsMutation, requireAppliedEffectsMutation } from "./effectsMutations.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import { withBossLinkDefenses } from "./bossLinkResistanceCore.js";
+import { auraVisual } from "./partySecondary.js";
 import { getPcAttackRider } from "./pcAttackRiderCatalog.js";
 import { planSpellSlotSpend, spellSlotSpendOperation } from "./spellSlotSpendCore.js";
 import { CLASS_FEATURE_STATE_FIELD, planClassFeatureResourceAdjustment } from "./classFeatureCore.js";
@@ -321,6 +322,8 @@ export function createPcAttackRuntime({
       const reached=!["miss","immune"].includes(request.outcome)
         && (request.outcome!=="passed" || withPill || plan.change?.changed===true);
       if(result.duplicate!==true && ["hit","critical"].includes(request.outcome)) {
+        const response=auraVisual(scope.item,targetItem,plan.causality.attack,attackInstanceId);
+        if(response) animateCantrip({...response,scope});
         for(const rider of plan.causality.riders || []) {
           const spellId=getPcAttackRider(rider.featureId || rider.id)?.spellId;
           if(!["divine-favor","xanathar-assorbire-elementi","tasha-sudario-spirituale"].includes(spellId)) continue;

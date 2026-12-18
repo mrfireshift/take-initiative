@@ -283,6 +283,17 @@ export function renderTargetMatrix(documentRef, model, callbacks = {}) {
       hint: passenger.hint,
       invalid: model.workflow.validation.firstInvalidField === "passenger",
     }));
+    if (typeof targets.teleport.blocked === "boolean") {
+      const blocked = documentRef.createElement("input");
+      blocked.type = "checkbox";
+      blocked.id = "spell-unified-teleport-blocked";
+      blocked.checked = targets.teleport.blocked;
+      blocked.addEventListener("change", () => callbacks.onBlockedDoor?.(blocked.checked));
+      section.append(createField(documentRef, {
+        id: blocked.id, label: "Destinazione occupata", control: blocked,
+        hint: "Registra il lancio senza spostamenti. Il GM applica 4d6 danni da forza a ogni viaggiatore.",
+      }));
+    }
 
     return section;
   }
