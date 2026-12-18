@@ -21,8 +21,8 @@ const colourOf = (url) => clipLightColour(url) ?? "#ffffff";
 
 // The tokens a layer hits and when: [{ tokenId, color, at }]. area: whether the layer draws an area (animationClipArea).
 export function hitReactions({ layer, url, casterId = "", targetIds = [], playAt, duration, loop = false, area = false }) {
-  // Bless already carries the accent in its artwork. No damage flash on a beneficiary.
-  if (loop || layer?.effectId === "blessIntro" || !Number.isFinite(playAt)) return [];
+  // Support clips carry their own accent. Do not tint a beneficiary as if hit.
+  if (loop || layer?.effect?.feedback === false || layer?.effectId === "blessIntro" || !Number.isFinite(playAt)) return [];
   const caster = id(casterId);
   const color = colourOf(url);
   if (area) {

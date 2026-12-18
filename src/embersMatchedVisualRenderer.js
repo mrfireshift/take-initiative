@@ -1,3 +1,4 @@
+import { directionFor } from "./spellDirection.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
 import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
 import { getCasterCenter } from "./embersBridge.js";
@@ -780,8 +781,8 @@ async function buildSceneVisualEvent({
 }) {
   const normalizedCasterId = String(casterId || "").trim();
   const selected = normalizeIdList(targetIds);
-  const individual = spellId === "bless" || spellId === "shield-of-faith";
-  const normalizedTargetIds = individual && selected.length
+  // A preview can contain bystanders. For directed spells only the resolved list counts.
+  const normalizedTargetIds = directionFor(spellId)
     ? selected
     : normalizeIdList([...selected, ...normalizeIdList(preview?.targetIds)]);
   const [gridDpi, gridScaleValue] = await Promise.all([

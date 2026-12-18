@@ -1,3 +1,4 @@
+import { directed, directionFor, spellDirections } from "./spellDirection.js";
 import { ID } from "./constants.js";
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { getSpellAreaRules } from "./spellAreaRules.js";
@@ -41,15 +42,6 @@ function circleEffect(basename, dpi, distance, suffix, duration, variants = null
           : [variant.suffix],
       duration: variant.duration ?? duration,
     }))),
-  });
-}
-
-// Party Special masters, 30 fps. The reference token spans 320 px on a larger transparent canvas.
-function partyField(name, side, frames, fadeFrames = 0) {
-  return freeze({
-    type: "CIRCLE", dpi: 320, asset: "/vfx/" + name + "-A.webm",
-    fadeInMs: fadeFrames * 1000 / 30,
-    variants: freeze([freeze({ distance: 320, width: side, height: side, duration: frames * 1000 / 30 })]),
   });
 }
 
@@ -149,8 +141,7 @@ const EFFECTS = freeze({
   bardicInspiration: circleEffect(
     "1st_Level/Bardic_Inspiration/BardicInspiration_01_Regular_GreenOrange", 400, 400, "400x400", 2470,
   ),
-  blessIntro: partyField("choir", 640, 55),
-  blessLoop: partyField("grace", 640, 54, 16),
+  ...directed.effects,
   burningHands: coneEffect(
     "1st_Level/Burning_Hands/BurningHands_01_Regular_Orange", 600, 600, 600, 600, "600x600", 5570,
   ),
@@ -212,7 +203,6 @@ const EFFECTS = freeze({
   shieldOutroFade: circleEffect(
     "1st_Level/Shield/Shield_01_Regular_Blue_OutroFade", 200, 400, "400x400", 1500,
   ),
-  shieldFaithLoop: partyField("faith", 800, 60, 15),
   sleepSymbol: circleEffect(
     "1st_Level/Sleep/SleepSymbol01_01_Regular_Pink", 100, 400, "400x400", 2540,
   ),
@@ -463,8 +453,8 @@ const EFFECTS = freeze({
 
 const canonicalSpellIds = [
   "dancing-lights", "eldritch-blast", "fire-bolt", "ray-of-frost", "sacred-flame",
-  "bless", "burning-hands", "cure-wounds", "detect-magic", "entangle", "fog-cloud",
-  "grease", "guiding-bolt", "hunters-mark", "shield", "shield-of-faith", "sleep",
+  "burning-hands", "cure-wounds", "detect-magic", "entangle", "fog-cloud",
+  "grease", "guiding-bolt", "hunters-mark", "shield", "sleep",
   "darkness", "flaming-sphere", "misty-step", "gust-of-wind", "hold-person", "hold-monster", "moonbeam",
   "scorching-ray", "shatter", "silence", "spiritual-weapon", "web", "call-lightning",
   "fireball", "lightning-bolt", "wind-wall", "sleet-storm", "spirit-guardians", "banishment",
@@ -505,6 +495,7 @@ const sourceAwareSpellIds = [
 
 export const EMBERS_MATCHED_SPELL_IDS = freeze([
   ...canonicalSpellIds,
+  ...spellDirections.map(score => score.id),
   ...sourceAwareSpellIds,
   "magic-missile",
 ]);
@@ -616,11 +607,7 @@ const VISUALS = freeze({
   "ray-of-frost": [target("rayOfFrost")],
   // The target's column starts while the caster's flame peaks (its clip builds up for 2.5 s before the strike).
   "sacred-flame": [circle("sacredFlameSource", "caster"), circle("sacredFlameTarget", "target", { delay: 1500 })],
-  bless: [
-    circle("blessIntro", "target", { attachedTo: "target" }),
-    // Choir accents frame 17. Grace starts at frame 30, under its tail (Party 001).
-    circle("blessLoop", "target", persistent({ delay: 1000, attachedTo: "target" })),
-  ],
+  ...directed.starts,
   "burning-hands": [cone("burningHands", { attachedTo: "caster" })],
   "cure-wounds": [circle("cureWounds", "target")],
   "detect-magic": [circle("detectMagic", "area", persistent({ attachedTo: "caster" }))],
@@ -641,9 +628,6 @@ const VISUALS = freeze({
   shield: [
     circle("shieldIntro", "caster", { scale: 1.5, duration: 1200 }),
     circle("shieldLoop", "caster", persistent({ delay: 1100, scale: 1.5, attachedTo: "caster" })),
-  ],
-  "shield-of-faith": [
-    circle("shieldFaithLoop", "target", persistent({ targets: "first", attachedTo: "target" })),
   ],
   sleep: [circle("sleepSymbol", "target", persistent({ attachedTo: "target" }))],
   darkness: [circle("darkness", "area", persistent())],
@@ -796,6 +780,7 @@ const VISUALS = freeze({
 });
 
 const END_VISUALS = freeze({
+  ...directed.ends,
   // Embers sizes the outro from the same 1.5x target size used by intro/loop.
   shield: [circle("shieldOutroFade", "caster", { scale: 1.5 })],
   // Embers does not declare an onDestroy blueprint for Banishment. Reuse the
@@ -1146,12 +1131,13 @@ export function buildMatchedVisualEvent({
     ? normalizedTargets
     : fallbackIds.map((id) => ({ id, center: null, diameter: dpi }));
   // These fields follow the resolved beneficiaries, never a nearby token or a fallback area.
-  const partyFieldCast = normalizedSpellId === "bless" || normalizedSpellId === "shield-of-faith";
-  const fieldIds = fallbackIds.length ? fallbackIds : normalizedTargets.map(t => t.id);
-  const targetPoints = partyFieldCast
-    ? orderedTargetPoints(normalizedTargets, [...new Set(fieldIds)]).filter(t => t.id)
-    : resolvedTargets.filter((targetValue) => targetValue.center);
+  const score = directionFor(normalizedSpellId);
   const normalizedCasterId = String(casterId || "").trim();
+  const fieldIds = fallbackIds.length ? fallbackIds : normalizedTargets.map(t => t.id);
+  const allowed = score && [...new Set(fieldIds)].filter(id => id && !(score.excludeSelf && id === normalizedCasterId));
+  const targetPoints = score
+    ? (allowed.length ? orderedTargetPoints(normalizedTargets, allowed.slice(0, score.perSlot ? undefined : score.count)) : [])
+    : resolvedTargets.filter((targetValue) => targetValue.center);
   const normalizedZoneId = String(zoneId || "").trim();
   const casterTarget = normalizedTargets.find((targetValue) => (
     normalizedCasterId && targetValue.id === normalizedCasterId
@@ -1166,6 +1152,12 @@ export function buildMatchedVisualEvent({
     || casterTarget?.center
     || null;
   const sourceDiameter = positiveNumber(caster?.diameter, dpi);
+  if (score?.selfOnly || (score?.selfDefault && !fieldIds.length)) {
+    targetPoints.length = 0;
+    if (source && normalizedCasterId) {
+      targetPoints.push({ id: normalizedCasterId, center: source, diameter: sourceDiameter });
+    }
+  }
   const fallbackAreaRadius = defaultAuraRadius(normalizedSpellId, dpi, gridScale);
   const firstTarget = fallbackTarget(targetPoints);
   const fallbackTargetId = firstTarget?.id
@@ -1214,6 +1206,7 @@ export function buildMatchedVisualEvent({
       continue;
     }
     if (visual.kind === "target") {
+      if (score && (!source || !targetPoints.length)) continue;
       const pairs = targetPoints.length
         ? targetPoints.map((targetValue) => ({
           source: source || firstTarget?.center,
@@ -1238,11 +1231,7 @@ export function buildMatchedVisualEvent({
     }
     if (visual.kind === "circle") {
       const anchor = visual.anchor;
-      if (partyFieldCast && !targetPoints.length) {
-        // Quick actions on self can omit the target list. A missing explicit target is never self.
-        if (normalizedSpellId !== "shield-of-faith" || fallbackIds.length || !source || !normalizedCasterId) continue;
-        targetPoints.push({ id: normalizedCasterId, center: source, diameter: sourceDiameter });
-      }
+      if (score && anchor === "target" && !targetPoints.length) continue;
       const anchoredTargets = visual.targets === "first"
         ? orderedTargetPoints(targetPoints, fallbackIds).slice(0, 1)
         : visual.targets === "others"
@@ -1328,7 +1317,7 @@ export function buildMatchedVisualEvent({
     ...(normalizedLifecycleId ? { lifecycleId: normalizedLifecycleId } : {}),
     ...(sceneEpoch != null && Number.isFinite(Number(sceneEpoch)) ? { sceneEpoch: Number(sceneEpoch) } : {}),
     mode: mode === "end" ? "end" : "start",
-    targetIds: fallbackIds,
+    targetIds: score && mode !== "end" ? targetPoints.map(t => t.id) : fallbackIds,
     dpi,
     layers,
   };
@@ -1405,7 +1394,7 @@ export function matchedVisualLayerPlan(layer, sceneDpi = 1) {
   const scale = distanceInGridUnits / (variant.distance / effectDpi);
   return {
     ...variant,
-    url: `${EMBERS_ASSET_BASE_URL}/${effect.basename}_${suffix}.webm`,
+    url: effect.asset || `${EMBERS_ASSET_BASE_URL}/${effect.basename}_${suffix}.webm`,
     scale,
     ...(layer?.fitToArea === true
       // Keep the original Embers aspect treatment. The area-aware geometry
