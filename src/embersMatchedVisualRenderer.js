@@ -1,3 +1,5 @@
+import { followBond, visiblePartyLayers } from "./partyView.js";
+import { reactionVisuals } from "./partyResults.js";
 import { directionFor } from "./spellDirection.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
 import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
@@ -38,6 +40,7 @@ const TRANSIENT_SWEEP_INTERVAL_MS = 1000;
 const renderedEvents = new Set();
 const pendingTimers = new Set();
 const activeLocalVideoIds = new Set();
+const bondSubscriptions = new Map();
 const transientVisualExpiries = new Map();
 const pendingLifecycleTimers = new Map();
 const activeLifecycleVisuals = new Map();
@@ -60,6 +63,8 @@ function resetRendererStateForSceneUnload() {
   pendingLifecycleTimers.clear();
   activeLifecycleVisuals.clear();
   transientVisualExpiries.clear();
+  for (const stop of bondSubscriptions.values()) stop?.();
+  bondSubscriptions.clear();
   activeLocalVideoIds.clear();
   startedLifecycles.clear();
   endedLifecycles.clear();
@@ -269,6 +274,8 @@ function buildLocalVideoItem(event, layer, plan, playAt = null) {
 async function deleteLocalItem(itemId, sceneEpoch = null) {
   const normalized = String(itemId || "").trim();
   if (!normalized) return true;
+  bondSubscriptions.get(normalized)?.();
+  bondSubscriptions.delete(normalized);
   const transientRecord = transientVisualExpiries.get(normalized);
   const targetEpoch = sceneEpoch ?? (
     typeof transientRecord === "object" ? transientRecord?.sceneEpoch : null
@@ -449,6 +456,9 @@ async function renderLayer(event, layer, playAt = null) {
       return false;
     }
     activeLocalVideoIds.add(item.id);
+    if (layer.tether && isPersistentStart) {
+      bondSubscriptions.set(item.id, followBond(event, layer, item.id, plan, readGeometry, () => activeLocalVideoIds.has(item.id)));
+    }
     if (localFade) fadeLocalField(item.id, layer.effect.fadeInMs, event.sceneEpoch);
     if (event.mode === "start" && lifecycleId && !isOneShot) {
       const entries = activeLifecycleVisuals.get(lifecycleId) || [];
@@ -491,7 +501,8 @@ async function renderEvent(event) {
   if (event.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
   if (!markEvent(event.eventId)) return false;
   const lifecycleId = String(event.lifecycleId || "").trim();
-  const layers = Array.isArray(event.layers) ? event.layers : [];
+  const layers = await visiblePartyLayers(event, Array.isArray(event.layers) ? event.layers : []);
+  if (event.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
   if (event.mode === "end") {
     const locallyOwned = !!(lifecycleId && (
       activeLifecycleVisuals.has(lifecycleId) || startedLifecycles.has(lifecycleId)
@@ -660,6 +671,7 @@ export async function emitMatchedSpellVisual({ impactIds, ...options } = {}) {
 }
 
 async function emitSpell({
+  facts,
   timings,
   spellId = "",
   casterId = "",
@@ -683,7 +695,7 @@ async function emitSpell({
     return { sent: false, reason: "fireball-owned-by-dedicated-renderer" };
   }
   return emitVisual({
-    spellId: normalizedSpellId, timings,
+    spellId: normalizedSpellId, timings, facts,
     casterId,
     targetIds,
     zoneId,
@@ -776,6 +788,7 @@ async function buildSceneVisualEvent({
   preview,
   resolvedEventId,
   resolvedLifecycleId,
+  facts,
   mode = "start",
   originEpoch,
 }) {
@@ -815,6 +828,7 @@ async function buildSceneVisualEvent({
   const event = buildMatchedVisualEvent({
     spellId,
     eventId: resolvedEventId,
+    facts,
     casterId: normalizedCasterId,
     targetIds: normalizedTargetIds,
     zoneId,
@@ -832,6 +846,7 @@ async function buildSceneVisualEvent({
 }
 
 async function emitVisual({
+  facts,
   timings,
   spellId,
   casterId,
@@ -863,6 +878,7 @@ async function emitVisual({
     lifecycleId || (mode === "start" ? resolvedEventId : ""),
   ).trim();
   const built = await buildSceneVisualEvent({
+    facts,
     spellId,
     casterId,
     targetIds,
@@ -991,6 +1007,11 @@ export async function emitMatchedVisualEndsFromMutation(
     : Array.isArray(mutation?.plan?.changes)
       ? mutation.plan.changes
       : [];
+  if (!mutation.duplicate) {
+    for (const reaction of reactionVisuals(mutation?.plan?.reactionRecords)) {
+      void emitMatchedSpellVisual({ ...reaction, sceneEpoch }).catch(() => {});
+    }
+  }
   if (!changes.length) return { sent: 0 };
   const ends = new Map();
   for (const change of changes) {

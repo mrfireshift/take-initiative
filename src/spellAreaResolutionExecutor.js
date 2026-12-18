@@ -189,6 +189,8 @@ import { createBossActionProfileStore } from "./bossActionProfileStore.js";
 import { syncHPBatchToMemory } from "./hpMemory.js";
 import { syncHPBarNow, syncHPTextBatchNow } from "./hpbar-items.js";
 import { announceImpacts } from "./consoleImpacts.js";
+import { areaVisualFacts, reactionVisuals } from "./partyResults.js";
+import { directionFor } from "./spellDirection.js";
 import { areaImpacts } from "./consoleImpactCore.js";
 import { hitReactions } from "./animationReactionCore.js";
 import { emitFireballVisual } from "./fireballVisualRenderer.js";
@@ -2753,6 +2755,7 @@ async function buildPlan(command, runtime) {
     staticZoneSceneItemIds,
     fireballVisualContext,
     matchedVisualContext,
+    ...(spell.id === "harm" ? { reducedIds: hpBranch?.conditionApplications.flatMap(a => a.targetIds) || [] } : {}),
     prismaticSprayPlan: resolution.prismaticSpray || null,
     // CAP-CLEANSE: what the GM still has to do (Dispel Magic's spells above its limit, a construct Heal leaves).
     zoneResourceSideEffects: zoneResource?.sideEffects || [],
@@ -3522,10 +3525,19 @@ export async function executeSpellAreaResolution(
     });
   }
 
+  if (!suppressMatchedVisual && !coordinatedMutation?.duplicate) {
+    for (const reaction of reactionVisuals(plan.reactionRecords)) {
+      void runtime.emitMatchedSpellVisual({ ...reaction, sceneEpoch: runtime.visualSceneEpoch ?? sceneEpoch }).catch(() => {});
+    }
+  }
   const impactIds = suppressMatchedVisual || coordinatedMutation?.duplicate ? [] : areaImpacts(plan);
   if (plan.matchedVisualContext && !suppressMatchedVisual && !teleportVisualSent && !plan.fireballVisualContext) {
     visualEvents.push({ type: "matched-spell", phase: "post-commit", spellId: plan.spell.id });
-    void runtime.emitMatchedSpellVisual({ ...plan.matchedVisualContext, impactIds }).catch((error) => {
+    const directed = directionFor(plan.spell.id)?.party;
+    const context = directed ? {
+      ...plan.matchedVisualContext, facts: areaVisualFacts(plan),
+    } : plan.matchedVisualContext;
+    void runtime.emitMatchedSpellVisual({ ...context, impactIds }).catch((error) => {
       warnings.push(normalizedError(error, "matched-spell-visual"));
     });
   } else {

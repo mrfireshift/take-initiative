@@ -8,13 +8,13 @@ import { cacheAnimations } from "../src/platform/obr/index.js";
 
 test("every clip of the matched visuals once, on JB2A's free library, each variant and suffix", () => {
   const urls = matchedVisualAssetUrls();
-  assert.ok(urls.length >= 180, `${urls.length} clip`);
+  assert.ok(urls.length >= 175, `${urls.length} clip`);
   assert.equal(new Set(urls).size, urls.length);
   for (const url of urls) {
     assert.ok(url.startsWith(`${EMBERS_ASSET_BASE_URL}/`), url);
     assert.match(url, /^https:\/\/[^ ]+_[^/ ]+\.webm$/);
   }
-  assert.ok(urls.includes(`${EMBERS_ASSET_BASE_URL}/Cantrip/Sacred_Flame/SacredFlameSource_01_Regular_Yellow_400x400.webm`));
+  assert.ok(!urls.some(url => url.includes("/Sacred_Flame/")));
 });
 
 test("Fireball's clips: the explosion and the five beams", () => {

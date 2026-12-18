@@ -26,9 +26,9 @@ const sampleGeometry = {
 };
 
 test("il mapping copre le 54 spell riconciliate dall'audit, l'alias Blocca mostri e i 18 trucchetti della console", () => {
-  // 74 before the five new party spells (INT-02).
-  assert.equal(EMBERS_MATCHED_SPELL_IDS.length, 79);
-  assert.equal(new Set(EMBERS_MATCHED_SPELL_IDS).size, 79);
+  // INT-03 adds 38 IDs and replaces 9 previous directions.
+  assert.equal(EMBERS_MATCHED_SPELL_IDS.length, 117);
+  assert.equal(new Set(EMBERS_MATCHED_SPELL_IDS).size, 117);
   for (const spellId of EMBERS_MATCHED_SPELL_IDS) {
     assert.ok(getMatchedSpellVisualDefinition(spellId), spellId);
   }
@@ -73,6 +73,7 @@ test("tutte le entry non-Fireball producono almeno un layer WebM con geometria v
       eventId: `${spellId}-event`,
       casterId: "caster-1",
       ...sampleGeometry,
+      ...(spellId === "death-ward" ? { facts: { cue: "consumed" } } : {}),
     });
     assert.ok(event, spellId);
     assert.equal(event.type, "embers-matched");
@@ -361,13 +362,13 @@ test("Blocca persone segue il token e chiude il lifecycle senza outro Embers ded
   assert.equal(intro.layer, "ATTACHMENT");
   assert.equal(intro.targetId, "target-1");
   assert.equal(intro.persistent, false);
-  assert.equal(matchedVisualLayerPlan(intro, start.dpi).duration, 5000);
-  assert.match(matchedVisualLayerPlan(intro, start.dpi).url, /MarkerSimpleComplete001_001_Blue_600x600\.webm$/);
+  assert.equal(matchedVisualLayerPlan(intro, start.dpi).duration, 32 * 1000 / 30);
+  assert.match(matchedVisualLayerPlan(intro, start.dpi).url, /p-clamp-A\.webm$/);
   assert.equal(loop.attachedTo, "target");
   assert.equal(loop.targetId, "target-1");
   assert.equal(loop.persistent, true);
   assert.equal(loop.layer, "ATTACHMENT");
-  assert.match(matchedVisualLayerPlan(loop, start.dpi).url, /MarkerChainSpectralStandard01_02_Regular_Blue_Loop_400x400\.webm$/);
+  assert.match(matchedVisualLayerPlan(loop, start.dpi).url, /p-lock-A\.webm$/);
 
   const definition = getMatchedSpellVisualDefinition("hold-person");
   assert.deepEqual(definition.endVisuals, []);
@@ -414,20 +415,20 @@ test("Blocca mostri riusa in modo identico il visual lifecycle di Blocca persone
     [
       {
         effectId: "holdPersonIntro",
-        delay: 0,
+        delay: 2 * 1000 / 30,
         persistent: false,
         attachedTo: "target",
         layer: "ATTACHMENT",
-        scale: 2,
+        scale: 1,
         targetId: "target-1",
       },
       {
         effectId: "holdPersonLoop",
-        delay: 350,
+        delay: 600,
         persistent: true,
         attachedTo: "target",
         layer: "ATTACHMENT",
-        scale: 1.5,
+        scale: 1,
         targetId: "target-1",
       },
     ],
@@ -446,7 +447,7 @@ test("Guardiani Spirituali usa il raggio dell'aura anche senza preview", () => {
   });
   assert.equal(event.layers.length, 1);
   assert.equal(event.layers[0].radius, 300);
-  assert.equal(matchedVisualLayerPlan(event.layers[0], event.dpi).scale, 2);
+  assert.equal(matchedVisualLayerPlan(event.layers[0], event.dpi).scale, 1);
 });
 
 test("Ragnatela usa il lato della preview quadrata, non la diagonale", () => {
@@ -731,7 +732,7 @@ test("il lifecycle end di Scudo mantiene l'outro del catalogo", () => {
   assert.equal(outroPlan.scale, loopPlan.scale);
 });
 
-test("Esilio mantiene il portale in loop e riproduce il rientro alla fine", () => {
+test("Esilio apre il portale una volta e inverte la sequenza al rientro", () => {
   const start = buildMatchedVisualEvent({
     spellId: "banishment",
     eventId: "banishment-start",
@@ -742,14 +743,13 @@ test("Esilio mantiene il portale in loop e riproduce il rientro alla fine", () =
     targetIds: ["target-1"],
     sceneDpi: 100,
   });
-  const ray = start.layers.find((layer) => layer.effectId === "rangedSpell");
-  const loop = start.layers.find((layer) => layer.effectId === "portal");
-  assert.equal(ray.delay, 0);
-  assert.equal(loop.delay, 600);
-  assert.equal(loop.persistent, true);
-  assert.equal(loop.attachedTo, "target");
-  assert.equal(loop.targetId, "target-1");
-  assert.equal(loop.layer, "ATTACHMENT");
+  assert.equal(start.layers.length, 1);
+  const [gate] = start.layers;
+  assert.equal(gate.delay, 2 * 1000 / 30);
+  assert.equal(gate.persistent, false);
+  assert.equal(gate.effect.asset, "/vfx/p-gate-A.webm");
+  assert.equal(gate.attachedTo, "target");
+  assert.equal(gate.targetId, "target-1");
 
   const end = buildMatchedVisualEvent({
     spellId: "banishment",
@@ -762,9 +762,9 @@ test("Esilio mantiene il portale in loop e riproduce il rientro alla fine", () =
     sceneDpi: 100,
   });
   assert.equal(end.layers.length, 1);
-  assert.equal(end.layers[0].effectId, "portal");
+  assert.equal(end.layers[0].effect.asset, "/vfx/out-gate-A.webm");
   assert.equal(end.layers[0].persistent, false);
-  assert.equal(end.layers[0].duration, 3000);
+  assert.equal(matchedVisualLayerPlan(end.layers[0], 100).duration, 47 * 1000 / 30);
   assert.equal(end.layers[0].targetId, "target-1");
   assert.equal(end.layers[0].layer, "ATTACHMENT");
 });
@@ -787,7 +787,7 @@ test("Scudo della Fede rimuove il loop senza inventare un outro", () => {
   assert.deepEqual(event.layers, []);
 });
 
-test("Ispirazione Bardica è registrata come capacità, non come spell", () => {
+test("Ispirazione Bardica Ã¨ registrata come capacitÃ , non come spell", () => {
   assert.deepEqual(EMBERS_MATCHED_CLASS_FEATURE_IDS, ["bardo-ispirazione-bardica"]);
   assert.equal(isMatchedClassFeatureVisual("bardo-ispirazione-bardica"), true);
   assert.equal(EMBERS_MATCHED_VISUAL_CHANNEL, "com.thebigpicture.initiative/embers-matched-visual");
@@ -826,7 +826,7 @@ const cantripGeometry = {
 const cantripEvent = (spellId, targetIds = ["target-1"]) => buildMatchedVisualEvent({ spellId, eventId: `${spellId}-cast`,
   lifecycleId: `${spellId}-cast:spell`, ...cantripGeometry, targets: cantripGeometry.targets.filter((entry) => targetIds.includes(entry.id)), targetIds });
 
-test("i trucchetti della console usano solo clip della libreria JB2A gratuita, con la variante giusta per la distanza", () => {
+test("i trucchetti della console usano il catalogo locale o JB2A con la variante per la distanza", () => {
   const urls = (spellId, targetIds) => cantripEvent(spellId, targetIds).layers.map((layer) => matchedVisualLayerPlan(layer, 150).url.split("/").pop());
   assert.deepEqual(urls("chill-touch"), ["RangedProjectile04_01_Regular_Green_15ft_1000x400.webm", "NecromancyRuneLoop_01_Regular_Green_400x400.webm"]);
   assert.deepEqual(urls("produce-flame"), ["RangedProjectile01_01_Dark_Orange_15ft_1000x400.webm", "ImpactFire01_01_Regular_Orange_600x600.webm"]);
@@ -837,7 +837,8 @@ test("i trucchetti della console usano solo clip della libreria JB2A gratuita, c
   assert.deepEqual(urls("poison-spray"), ["BreathWeapon_Poison01_Regular_Green_30ft_Cone_Burst_600x600.webm"]);
   for (const spellId of ["shocking-grasp", "phb2014-frusta-di-spine", "vicious-mockery", "xanathar-infestazione", "xanathar-morsa-del-gelo",
     "tasha-scheggia-della-mente", "tasha-lama-roboante", "xanathar-parola-radiosa", "xanathar-rombo-di-tuono", "tasha-turbine-di-spade"]) {
-    assert.ok(cantripEvent(spellId).layers.every((layer) => matchedVisualLayerPlan(layer, 150)?.url.startsWith("https://jb2a-free.")), spellId);
+    const prefix = spellId === "xanathar-parola-radiosa" ? "/vfx/p-" : "https://jb2a-free.";
+    assert.ok(cantripEvent(spellId).layers.every((layer) => matchedVisualLayerPlan(layer, 150)?.url.startsWith(prefix)), spellId);
   }
 });
 
@@ -875,10 +876,10 @@ test("le emanazioni di 1,5 m coprono il quadrato dell'incantatore e gli otto int
     assert.equal(caster.radius, 225, `${spellId}: 3 cells across`);
   }
   assert.deepEqual(cantripEvent("xanathar-parola-radiosa", ["target-1", "target-2"]).layers.filter((layer) => layer.anchor === "target")
-    .map((layer) => [layer.targetId, layer.delay]), [["target-1", 1500], ["target-2", 1500]], "the radiance on every creature chosen");
+    .map((layer) => [layer.targetId, layer.delay]), [["target-1", 7 * 1000 / 30], ["target-2", 7 * 1000 / 30]], "the radiance on every creature chosen");
 });
 
-test("un clip non quadrato si centra sulla sua arte: il graffio di Ferocia Primordiale a metà degli 800 px", () => {
+test("un clip non quadrato si centra sulla sua arte: il graffio di Ferocia Primordiale a metÃ  degli 800 px", () => {
   const [claw] = cantripEvent("xanathar-ferocia-primordiale").layers;
   const plan = matchedVisualLayerPlan(claw, 150);
   assert.deepEqual([plan.width, plan.height, plan.offset], [800, 600, { x: 400 / 600, y: 0.5 }]);

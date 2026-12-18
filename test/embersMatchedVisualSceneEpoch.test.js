@@ -242,16 +242,16 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-test("TEST 1 — delayed matched layer: aborts cleanly when scene switches before timer fires", async () => {
+test("TEST 1 â€” delayed matched layer: aborts cleanly when scene switches before timer fires", async () => {
   resetLocal();
   await unmountEmbersMatchedVisualRenderer();
   mountEmbersMatchedVisualRenderer();
 
   const startEpoch = currentSceneEpoch();
 
-  // Banishment has 2 layers: rays (delay 0) and portal (delay ~600ms)
+  // Aid has 2 layers: opening and loop at frame 20
   await emitMatchedSpellVisual({
-    spellId: "banishment",
+    spellId: "aid",
     casterId: "caster-1",
     targetIds: ["target-1"],
     sceneEpoch: startEpoch,
@@ -259,9 +259,9 @@ test("TEST 1 — delayed matched layer: aborts cleanly when scene switches befor
 
   // Let initial 0ms timer fire and add layer 1
   await sleep(50);
-  assert.equal(localCalls.addItems.length, 1, "Rays layer added on Scene A");
+  assert.equal(localCalls.addItems.length, 1, "Opening layer added on Scene A");
 
-  // Scene switch before delayed layer (+600ms)
+  // Scene switch before delayed layer (+667ms)
   invalidateSceneEpoch("scene-change-to-B");
   markSceneEpochReady("scene-B-ready");
   assert.notEqual(currentSceneEpoch(), startEpoch);
@@ -270,11 +270,11 @@ test("TEST 1 — delayed matched layer: aborts cleanly when scene switches befor
   await sleep(700);
 
   // Assert no delayed layer was added on Scene B
-  assert.equal(localCalls.addItems.length, 1, "Delayed portal layer must NOT be added to Scene B");
+  assert.equal(localCalls.addItems.length, 1, "Delayed loop layer must NOT be added to Scene B");
   await unmountEmbersMatchedVisualRenderer();
 });
 
-test("TEST 2 — scene switch during addItems: post-await check prevents further lifecycle work on Scene B", async () => {
+test("TEST 2 â€” scene switch during addItems: post-await check prevents further lifecycle work on Scene B", async () => {
   resetLocal();
   await unmountEmbersMatchedVisualRenderer();
   mountEmbersMatchedVisualRenderer();
@@ -317,7 +317,7 @@ test("TEST 2 — scene switch during addItems: post-await check prevents further
   await unmountEmbersMatchedVisualRenderer();
 });
 
-test("TEST 3 — transient cleanup after scene switch: deleteItems is NOT called against Scene B", async () => {
+test("TEST 3 â€” transient cleanup after scene switch: deleteItems is NOT called against Scene B", async () => {
   resetLocal();
   await unmountEmbersMatchedVisualRenderer();
   mountEmbersMatchedVisualRenderer();
@@ -347,7 +347,7 @@ test("TEST 3 — transient cleanup after scene switch: deleteItems is NOT called
   await unmountEmbersMatchedVisualRenderer();
 });
 
-test("TEST 4 — recovery sweeper stale transient: discards old scene records without writing to Scene B", async () => {
+test("TEST 4 â€” recovery sweeper stale transient: discards old scene records without writing to Scene B", async () => {
   resetLocal();
   await unmountEmbersMatchedVisualRenderer();
   mountEmbersMatchedVisualRenderer();
@@ -385,7 +385,7 @@ test("TEST 4 — recovery sweeper stale transient: discards old scene records wi
   await unmountEmbersMatchedVisualRenderer();
 });
 
-test("TEST 5 — persistent visual stale end: end event from old epoch does not delete or create in Scene B", async () => {
+test("TEST 5 â€” persistent visual stale end: end event from old epoch does not delete or create in Scene B", async () => {
   resetLocal();
   await unmountEmbersMatchedVisualRenderer();
   mountEmbersMatchedVisualRenderer();
@@ -451,7 +451,7 @@ for (const [removed, remaining] of [["target-1", "caster-1"], ["caster-1", "targ
   });
 }
 
-test("TEST 6 — same-scene normal behavior: transient, persistent, and explicit end work correctly", async () => {
+test("TEST 6 â€” same-scene normal behavior: transient, persistent, and explicit end work correctly", async () => {
   resetLocal();
   await unmountEmbersMatchedVisualRenderer();
   mountEmbersMatchedVisualRenderer();
@@ -506,7 +506,7 @@ test("TEST 6 — same-scene normal behavior: transient, persistent, and explicit
   await unmountEmbersMatchedVisualRenderer();
 });
 
-test("TEST 9 — True Effects Late Capture Regression: origin epoch captured at mutation entry is preserved after async delay", async () => {
+test("TEST 9 â€” True Effects Late Capture Regression: origin epoch captured at mutation entry is preserved after async delay", async () => {
   await mountEffectsMutationCoordinatorService();
   const epochA = currentSceneEpoch();
 
@@ -570,7 +570,7 @@ test("TEST 9 — True Effects Late Capture Regression: origin epoch captured at 
   unmountEffectsMutationCoordinatorService();
 });
 
-test("TEST 9B — emitMatchedVisualEndsFromMutation preserves captured origin epoch", async () => {
+test("TEST 9B â€” emitMatchedVisualEndsFromMutation preserves captured origin epoch", async () => {
   const epochA = currentSceneEpoch();
 
   let broadcastEventData = null;
@@ -613,7 +613,7 @@ test("TEST 9B — emitMatchedVisualEndsFromMutation preserves captured origin ep
   unsubscribe();
 });
 
-test("TEST 11 — Cross-Realm numeric epoch mismatch: visual renders when emitter epoch differs from receiver epoch", async () => {
+test("TEST 11 â€” Cross-Realm numeric epoch mismatch: visual renders when emitter epoch differs from receiver epoch", async () => {
   resetLocal();
   await unmountEmbersMatchedVisualRenderer();
   mountEmbersMatchedVisualRenderer();
@@ -647,7 +647,7 @@ test("TEST 11 — Cross-Realm numeric epoch mismatch: visual renders when emitte
   await unmountEmbersMatchedVisualRenderer();
 });
 
-test("TEST 12 — Cross-Realm late delivery: old Scene A event arriving in Scene B is aborted due to absent anchors", async () => {
+test("TEST 12 â€” Cross-Realm late delivery: old Scene A event arriving in Scene B is aborted due to absent anchors", async () => {
   resetLocal();
   await unmountEmbersMatchedVisualRenderer();
   mountEmbersMatchedVisualRenderer();
@@ -677,7 +677,7 @@ test("TEST 12 — Cross-Realm late delivery: old Scene A event arriving in Scene
   await unmountEmbersMatchedVisualRenderer();
 });
 
-test("TEST 13 — Scene Unload Bookkeeping Reset: phase unload resets internal state without cross-scene deleteItems", async () => {
+test("TEST 13 â€” Scene Unload Bookkeeping Reset: phase unload resets internal state without cross-scene deleteItems", async () => {
   resetLocal();
   await unmountEmbersMatchedVisualRenderer();
   mountEmbersMatchedVisualRenderer();
@@ -711,7 +711,7 @@ test("TEST 13 — Scene Unload Bookkeeping Reset: phase unload resets internal s
   await unmountEmbersMatchedVisualRenderer();
 });
 
-test("TEST 16 — Stale Broadcast END event arriving in Scene B: aborted when anchors absent and not locally owned", async () => {
+test("TEST 16 â€” Stale Broadcast END event arriving in Scene B: aborted when anchors absent and not locally owned", async () => {
   resetLocal();
   await unmountEmbersMatchedVisualRenderer();
   mountEmbersMatchedVisualRenderer();
@@ -746,7 +746,7 @@ test("TEST 16 — Stale Broadcast END event arriving in Scene B: aborted when an
   await unmountEmbersMatchedVisualRenderer();
 });
 
-test("TEST 17 — Same-scene END when token was removed: locally owned lifecycle is safely cleared", async () => {
+test("TEST 17 â€” Same-scene END when token was removed: locally owned lifecycle is safely cleared", async () => {
   resetLocal();
   await unmountEmbersMatchedVisualRenderer();
   mountEmbersMatchedVisualRenderer();
@@ -790,7 +790,7 @@ test("TEST 17 — Same-scene END when token was removed: locally owned lifecycle
   await unmountEmbersMatchedVisualRenderer();
 });
 
-test("TEST 18 — Embers Normal Unmount Fallback Cleanup: tracked ID is deleted even if local.getItems fails", async () => {
+test("TEST 18 â€” Embers Normal Unmount Fallback Cleanup: tracked ID is deleted even if local.getItems fails", async () => {
   resetLocal();
   await unmountEmbersMatchedVisualRenderer();
   mountEmbersMatchedVisualRenderer();

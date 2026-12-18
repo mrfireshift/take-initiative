@@ -83,7 +83,7 @@ export function planWardingBondDamage({ writes = [], itemsById = new Map(), hpBy
       sources: [...(previous?.sources || []), target.id],
     });
     notes.push(`Vincolo di interdizione: ${caster.name || "il caster"} subisce ${damage} danni con ${target.name || "il protetto"}.`);
-    records.push({ id: casterId, kind: "warding-bond",
+    records.push({ id: casterId, protectedId: target.id, kind: "warding-bond",
       text: `Vincolo di interdizione: ${damage} danni con ${target.name || "il protetto"}` });
     if (hpBefore > 0 && hp <= 0) {
       removals.push({ itemId: target.id, instanceId: String(bond.id) });

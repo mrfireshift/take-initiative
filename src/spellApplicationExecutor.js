@@ -63,6 +63,7 @@ import {
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { announceImpacts } from "./consoleImpacts.js";
 import { struckTargets } from "./consoleImpactCore.js";
+import { directionFor } from "./spellDirection.js";
 import { emitMatchedSpellVisual } from "./embersMatchedVisualRenderer.js";
 import { currentSceneEpoch } from "./sceneEpoch.js";
 import {
@@ -2877,15 +2878,25 @@ export async function executeSpellApplication({
   const visualTargetIds = intent.attackOutcome === "miss" ? [] : (targetIds || []).filter((targetId) => (
     intent.saveOutcomes?.[targetId] !== "passed" || changedTargetIds.has(targetId)
   ));
-  if (applicationPlan.phasePlan?.phase !== "prepare" && !boardTokenRule
+  const ensnaring = spell?.id === "phb2014-colpo-intrappolante";
+  const resolvingSnare = ensnaring && applicationPlan.phasePlan?.phase === "resolve";
+  if ((applicationPlan.phasePlan?.phase !== "prepare" || ensnaring) && !boardTokenRule
     && (visualTargetIds.length || !(targetIds || []).length) && intent.attackOutcome !== "miss") {
     void emitMatchedSpellVisual({
       spellId: spell?.id,
       casterId,
       targetIds: visualTargetIds,
+      ...(directionFor(spell?.id)?.party ? {
+        facts: {
+          outcomes: intent.saveOutcomes || {}, affected: visualTargetIds,
+          healed: castHealing.operations.flatMap(op => op.updates.map(u => u.itemId)),
+          ...(resolvingSnare ? { cue: "restrain" } : {}),
+        },
+        placementChoice: intent.persistedCastContext?.choiceValue || castContext?.choiceValue || "",
+      } : {}),
       impactIds: mutation.duplicate ? [] : [...struckTargets(initialDamageMutation.targets),
         ...visualTargetIds.filter(id => ["hit", "critical"].includes(intent.attackOutcome) || intent.saveOutcomes?.[id] === "failed")],
-      eventId: instanceId,
+      eventId: resolvingSnare ? instanceId + ":restrain" : instanceId,
       lifecycleId: instanceId,
       sceneEpoch: matchedVisualSceneEpoch,
     }).catch((error) => {

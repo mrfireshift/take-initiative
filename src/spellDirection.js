@@ -1,6 +1,8 @@
+import { partyScores } from "./partyScores.js";
 // Frame zero is the cast (T), not the start of the reference movie. The game supplies
 // the resolved beneficiaries and the lifetime. Slot limits below are for previews only.
 const scores = [
+  ...partyScores,
   {
     id: "bless", name: "Benedizione", level: 1, count: 3, perSlot: 1, concentration: true,
     phases: [
@@ -24,7 +26,7 @@ const scores = [
     phases: [{ id: "wardLoop", clip: "ward-A", phase: "loop", side: 800, frames: 72, at: 3, fade: 12 }],
   },
   {
-    id: "see-invisibility", name: "Vedere Invisibilità", level: 2, count: 1, selfOnly: true,
+    id: "see-invisibility", name: "Vedere InvisibilitÃ ", level: 2, count: 1, selfOnly: true,
     phases: [
       { id: "irisCast", clip: "iris-C", phase: "cast", side: 960, frames: 56, accent: 21 },
       { id: "sightLoop", clip: "sight-C", phase: "loop", side: 640, frames: 48, at: 36, fade: 17 },
@@ -56,26 +58,28 @@ export function compileDirections(entries) {
     ends[id] = [];
     for (const p of phases) {
       const { phase, at = 0, frames, side, dpi = 320, fps = 30, fade = 0 } = p;
-      const travel = phase === "travel";
+      const travel = phase === "travel" || p.anchor === "link";
       if (!["cast", "travel", "impact", "loop", "end"].includes(phase) ||
-        !p.id || Object.hasOwn(effects, p.id) || !/^[a-z0-9-]+-[A-Z]$/.test(p.clip) ||
+        !p.id || (Object.hasOwn(effects, p.id) && !(id === "hold-monster" && effects[p.id].asset === "/vfx/" + p.clip + ".webm")) || !/^[a-z0-9-]+-[A-Z]$/.test(p.clip) ||
         ![at, frames, side, dpi, fps, fade].every(Number.isInteger) ||
         Math.min(frames, side, dpi, fps) <= 0 || at < 0 || fade < 0 || fade > frames ||
         (p.accent != null && (!Number.isInteger(p.accent) || p.accent < 0 || p.accent >= frames)) ||
         (travel && !(p.distance > 0 && p.width > 0))) throw Error("Invalid phase " + id + "/" + p.id);
       const ms = frame => frame * 1000 / fps;
+      const cells = /^[az]\d/.test(p.anchor) ? Number(p.anchor.slice(1)) * 2 + (p.anchor === "a1" ? 1 : 0) : 1;
       effects[p.id] = Object.freeze({
         type: travel ? "TARGET" : "CIRCLE", dpi, asset: "/vfx/" + p.clip + ".webm",
         phase, fadeInMs: ms(fade), feedback: p.feedback === true,
         ...(p.accent != null ? { accentMs: ms(p.accent) } : {}),
         variants: Object.freeze([Object.freeze({
-          distance: travel ? p.distance : dpi, width: travel ? p.width : side, height: side, duration: ms(frames),
+          distance: travel ? p.distance : dpi * cells, width: travel ? p.width : side, height: side, duration: ms(frames),
         })]),
       });
-      const anchor = p.caster ? "caster" : "target";
+      const anchor = p.caster || p.anchor === "c" || p.anchor?.startsWith("a") ? "caster"
+        : p.anchor && !["t", "others", "double"].includes(p.anchor) ? "area" : "target";
       (phase === "end" ? ends : starts)[id].push(Object.freeze({
         effectId: p.id, kind: travel ? "target" : "circle", anchor, scale: 1,
-        attachedTo: travel ? "" : anchor, delay: ms(at), persistent: phase === "loop",
+        attachedTo: travel || anchor === "area" ? "" : anchor, delay: ms(at), persistent: phase === "loop",
       }));
     }
     Object.freeze(starts[id]);

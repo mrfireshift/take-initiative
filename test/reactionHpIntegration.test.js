@@ -343,7 +343,7 @@ test("the History keeps why the HP differ: Warding Bond on the caster, Death War
   await resetScene([token(CASTER, 30, 30), token("hero", 40, 40, bond("hero"))]);
   await damage("hero", 7);
   assert.deepEqual((await history.getHistoryEntries()).at(-1).payload?.reactions,
-    [{ id: CASTER, kind: "warding-bond", text: "Vincolo di interdizione: 7 danni con hero" }]);
+    [{ id: CASTER, protectedId: "hero", kind: "warding-bond", text: "Vincolo di interdizione: 7 danni con hero" }]);
   await resetScene([token("hero", 10, 40, { attitude: "pc", ...ward("hero") })]);
   await damage("hero", 25);
   assert.deepEqual((await history.getHistoryEntries()).at(-1).payload?.reactions,

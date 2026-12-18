@@ -21,7 +21,7 @@ test("U3b: il piano del Vincolo e dell'Interdizione restituisce una ragione brev
   const hero = { id: "kios", name: "Kios", metadata: { [META_KEY]: { hp: 20, hpMax: 40, conditions: { instances: [
     { id: "bond", sourceId: "omar", mechanics: { wardingBond: true } }] } } } };
   const bond = planWardingBondDamage({ writes: [{ itemId: "kios", damage: 7 }], itemsById: new Map([["omar", caster], ["kios", hero]]) });
-  assert.deepEqual(bond.records, [{ id: "omar", kind: "warding-bond", text: "Vincolo di interdizione: 7 danni con Kios" }]);
+  assert.deepEqual(bond.records, [{ id: "omar", protectedId: "kios", kind: "warding-bond", text: "Vincolo di interdizione: 7 danni con Kios" }]);
   const warded = { id: "kios", name: "Kios", metadata: { [META_KEY]: { hp: 5, hpMax: 40, conditions: { instances: [
     { id: "ward", mechanics: { deathWard: true } }] } } } };
   assert.deepEqual(planDeathWard({ item: warded, hpAfter: -3, damage: 8 }).record,

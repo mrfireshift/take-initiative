@@ -1,3 +1,4 @@
+import { partyLayers } from "./partyLayers.js";
 import { directed, directionFor, spellDirections } from "./spellDirection.js";
 import { ID } from "./constants.js";
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
@@ -126,12 +127,6 @@ const EFFECTS = freeze({
   rayOfFrost: targetEffect(
     "Cantrip/Ray_Of_Frost/RayOfFrost_01_Regular_Blue", 200, [2530, 2530, 2530, 2530, 2600],
   ),
-  sacredFlameSource: circleEffect(
-    "Cantrip/Sacred_Flame/SacredFlameSource_01_Regular_Yellow", 400, 400, "400x400", 4500,
-  ),
-  sacredFlameTarget: circleEffect(
-    "Cantrip/Sacred_Flame/SacredFlameTarget_01_Regular_Yellow", 400, 400, "400x400", 5430,
-  ),
   tollTheDead: circleEffect(
     "Cantrip/Toll_The_Dead/TollTheDead_01_Regular_Green", 400, 400, "400x400", 3530,
   ),
@@ -203,9 +198,6 @@ const EFFECTS = freeze({
   shieldOutroFade: circleEffect(
     "1st_Level/Shield/Shield_01_Regular_Blue_OutroFade", 200, 400, "400x400", 1500,
   ),
-  sleepSymbol: circleEffect(
-    "1st_Level/Sleep/SleepSymbol01_01_Regular_Pink", 100, 400, "400x400", 2540,
-  ),
   cloudOfDaggers: circleEffect(
     "2nd_Level/Cloud_Of_Daggers/CloudOfDaggers_01_Light_Blue", 100, 400, "400x400", 5000,
   ),
@@ -226,12 +218,6 @@ const EFFECTS = freeze({
   ),
   gustOfWind: coneEffect(
     "2nd_Level/Gust_Of_Wind/GustOfWind_01_White", 200, 1200, 1200, 200, "1200x200", 4030,
-  ),
-  holdPersonIntro: circleEffect(
-    "Generic/Marker/Simple/MarkerSimpleComplete001_001_Blue", 200, 600, "600x600", 5000,
-  ),
-  holdPersonLoop: circleEffect(
-    "Generic/Marker/MarkerChainSpectralStandard01_02_Regular_Blue_Loop", 100, 400, "400x400", 8330,
   ),
   moonbeamIntro: circleEffect(
     "2nd_Level/Moonbeam/MoonbeamIntro_01_Regular_Blue", 100, 400, "400x400", 4210,
@@ -272,14 +258,8 @@ const EFFECTS = freeze({
   sleetStorm: circleEffect(
     "3rd_Level/Sleet_Storm/SleetStorm_01_Blue", 200, 800, "800x800", 6250,
   ),
-  spiritGuardians: circleEffect(
-    "3rd_Level/Spirit_Guardians/SpiritGuardians_01_Light_BlueYellow", 200, 600, "600x600", 6250,
-  ),
   rangedSpell: targetEffect(
     "Generic/RangedSpell/02/RangedInstant02_01_Regular_Yellow", 200, [1500, 1733, 1833, 1833, 1933],
-  ),
-  portal: circleEffect(
-    "Generic/Portals/Portal_Bright_Yellow_H", 100, 400, "400x400", 8042,
   ),
   blackTentacles: circleEffect(
     "4th_Level/Black_Tentacles/BlackTentacles_01_Dark_Purple", 200, 600, "600x600", 5000,
@@ -433,12 +413,6 @@ const EFFECTS = freeze({
   outPulseLoop: circleEffect(
     "Generic/Template/Circle/OutPulse/OutPulse_02_Regular_BlueWhite_Loop", 100, 600, "600x600", 2367,
   ),
-  divineSmiteCaster: circleEffect(
-    "2nd_Level/Divine_Smite/DivineSmite_01_Regular_BlueYellow_Caster", 100, 400, "400x400", 3033,
-  ),
-  divineSmiteTarget: circleEffect(
-    "2nd_Level/Divine_Smite/DivineSmite_01_Regular_BlueYellow_Target", 100, 400, "400x400", 2333,
-  ),
   thunderwaveCenter: circleEffect(
     "1st_Level/Thunderwave/Thunderwave_01_Bright_Blue_Center", 100, 600, "600x600", 1033,
   ),
@@ -494,9 +468,9 @@ const sourceAwareSpellIds = [
 ];
 
 export const EMBERS_MATCHED_SPELL_IDS = freeze([
-  ...canonicalSpellIds,
+  ...canonicalSpellIds.filter(id => !directionFor(id)),
   ...spellDirections.map(score => score.id),
-  ...sourceAwareSpellIds,
+  ...sourceAwareSpellIds.filter(id => !directionFor(id)),
   "magic-missile",
 ]);
 export const EMBERS_MATCHED_CLASS_FEATURE_IDS = freeze([
@@ -590,23 +564,12 @@ const WALL_OF_FIRE_VISUALS = freeze({
   ]),
 });
 
-const HOLD_CONTROL_VISUALS = freeze([
-  circle("holdPersonIntro", "target", { scale: 2, attachedTo: "target", layer: "ATTACHMENT" }),
-  circle("holdPersonLoop", "target", persistent({
-    delay: 350,
-    scale: 1.5,
-    attachedTo: "target",
-    layer: "ATTACHMENT",
-  })),
-]);
 
 const VISUALS = freeze({
   "dancing-lights": [circle("dancingLights", "target", persistent({ attachedTo: "target" }))],
   "eldritch-blast": [target("eldritchBlast")],
   "fire-bolt": [target("fireBolt")],
   "ray-of-frost": [target("rayOfFrost")],
-  // The target's column starts while the caster's flame peaks (its clip builds up for 2.5 s before the strike).
-  "sacred-flame": [circle("sacredFlameSource", "caster"), circle("sacredFlameTarget", "target", { delay: 1500 })],
   ...directed.starts,
   "burning-hands": [cone("burningHands", { attachedTo: "caster" })],
   "cure-wounds": [circle("cureWounds", "target")],
@@ -629,7 +592,6 @@ const VISUALS = freeze({
     circle("shieldIntro", "caster", { scale: 1.5, duration: 1200 }),
     circle("shieldLoop", "caster", persistent({ delay: 1100, scale: 1.5, attachedTo: "caster" })),
   ],
-  sleep: [circle("sleepSymbol", "target", persistent({ attachedTo: "target" }))],
   darkness: [circle("darkness", "area", persistent())],
   "flaming-sphere": [circle("flamingSphere", "area", persistent({ attachedTo: "zone" }))],
   "misty-step": [
@@ -645,15 +607,12 @@ const VISUALS = freeze({
     attachedTo: "caster",
     layer: "ATTACHMENT",
   }))],
-  "hold-person": HOLD_CONTROL_VISUALS,
-  "hold-monster": HOLD_CONTROL_VISUALS,
   moonbeam: [circle("moonbeamIntro"), circle("moonbeamRegular", "area", persistent({
     delay: 2000,
     attachedTo: "zone",
   }))],
   "scorching-ray": [target("scorchingRay")],
   shatter: [circle("shatter")],
-  silence: [circle("silence", "area", persistent())],
   "spiritual-weapon": [circle("spiritualWeapon", "area", persistent())],
   web: [circle("web", "area", persistent({ layer: "DRAWING" }))],
   "call-lightning": [circle("callLightning", "area", persistent())],
@@ -661,24 +620,7 @@ const VISUALS = freeze({
   "lightning-bolt": [cone("lightningBolt", { attachedTo: "caster" })],
   "wind-wall": [wall("windWall", persistent())],
   "sleet-storm": [circle("sleetStorm", "area", persistent({ layer: "DRAWING" }))],
-  "spirit-guardians": [circle("spiritGuardians", "area", persistent({ attachedTo: "caster" }))],
-  banishment: [
-    target("rangedSpell"),
-    // Embers uses 200 ms here. With OBR local WebM startup that reads as
-    // simultaneous with the ranged ray, so keep the same sequence but give
-    // the ray a perceptible lead before the portal develops.
-    circle("portal", "target", persistent({
-      delay: 600,
-      scale: 2.5,
-      attachedTo: "target",
-      layer: "ATTACHMENT",
-    })),
-  ],
   "black-tentacles": [circle("blackTentacles", "area", persistent())],
-  "dimension-door": [
-    circle("portal", "caster", { scale: 2.5, duration: 3000 }),
-    circle("portal", "target", { delay: 200, scale: 2.5, duration: 3000 }),
-  ],
   // The selected placement choice decides which Embers blueprint is used.
   // Keep the line as the legacy/default definition for callers without a
   // choice; buildMatchedVisualEvent selects the ring branch explicitly.
@@ -766,10 +708,6 @@ const VISUALS = freeze({
     circle("impactFire", "target", { targets: "others", delay: 1400, scale: 2 }),
   ],
   // Emanations of 1.5 m around the caster: the clip covers the caster's square and the eight around it.
-  "xanathar-parola-radiosa": [
-    circle("divineSmiteCaster", "caster", { radiusCells: 2 }),
-    circle("divineSmiteTarget", "target", { delay: 1500, scale: 1.7 }),
-  ],
   "xanathar-rombo-di-tuono": [circle("thunderwaveCenter", "caster", { radiusCells: 2 })],
   "tasha-turbine-di-spade": [circle("swordBurst", "caster", { radiusCells: 2 })],
   "xanathar-creare-falo": [circle("bonfire", "area", persistent({ scale: 2, attachedTo: "zone" }))],
@@ -783,9 +721,6 @@ const END_VISUALS = freeze({
   ...directed.ends,
   // Embers sizes the outro from the same 1.5x target size used by intro/loop.
   shield: [circle("shieldOutroFade", "caster", { scale: 1.5 })],
-  // Embers does not declare an onDestroy blueprint for Banishment. Reuse the
-  // portal clip as a one-shot return visual when the concentration ends.
-  banishment: [circle("portal", "target", { scale: 2.5, duration: 3000, layer: "ATTACHMENT" })],
   // Shield of Faith has no onDestroy blueprint in Embers: its attached loop
   // is removed when the lifecycle ends.
 });
@@ -1111,6 +1046,7 @@ export function buildMatchedVisualEvent({
   mode = "start",
   lifecycleId = "",
   sceneEpoch = null,
+  facts = {},
 } = {}) {
   const normalizedSpellId = String(spellId || "").trim();
   const normalizedPlacementChoice = String(placementChoice || "").trim();
@@ -1136,7 +1072,7 @@ export function buildMatchedVisualEvent({
   const fieldIds = fallbackIds.length ? fallbackIds : normalizedTargets.map(t => t.id);
   const allowed = score && [...new Set(fieldIds)].filter(id => id && !(score.excludeSelf && id === normalizedCasterId));
   const targetPoints = score
-    ? (allowed.length ? orderedTargetPoints(normalizedTargets, allowed.slice(0, score.perSlot ? undefined : score.count)) : [])
+    ? (allowed.length ? orderedTargetPoints(normalizedTargets, allowed.slice(0, score.perSlot || score.areaTargets ? undefined : score.count)) : [])
     : resolvedTargets.filter((targetValue) => targetValue.center);
   const normalizedZoneId = String(zoneId || "").trim();
   const casterTarget = normalizedTargets.find((targetValue) => (
@@ -1152,7 +1088,7 @@ export function buildMatchedVisualEvent({
     || casterTarget?.center
     || null;
   const sourceDiameter = positiveNumber(caster?.diameter, dpi);
-  if (score?.selfOnly || (score?.selfDefault && !fieldIds.length)) {
+  if ((score?.selfOnly && !facts.cue) || (score?.selfDefault && !fieldIds.length)) {
     targetPoints.length = 0;
     if (source && normalizedCasterId) {
       targetPoints.push({ id: normalizedCasterId, center: source, diameter: sourceDiameter });
@@ -1169,7 +1105,15 @@ export function buildMatchedVisualEvent({
     ? (definition.endVisuals || [])
     : definition.visuals;
 
-  for (const visual of visualList) {
+  if (score?.party) {
+    layers.push(...partyLayers({
+      score, effects: EFFECTS, mode, source, diameter: sourceDiameter, casterId: normalizedCasterId,
+      targets: targetPoints, dpi, gridScale, preview: previewData,
+      placement: previewData ? areaCenter(previewData, targetPoints, source) : null,
+      choice: normalizedPlacementChoice, facts, zoneId: normalizedZoneId,
+    }));
+  }
+  for (const visual of score?.party ? [] : visualList) {
     const effect = EFFECTS[visual.effectId];
     if (!effect) continue;
     if (visual.kind === "chain") {
@@ -1364,7 +1308,7 @@ export function matchedVisualLayerPlan(layer, sceneDpi = 1) {
       url: effectAssetUrl(effect, variant),
       scale: desiredDiameter / (variant.distance / effectDpi),
       position: layer.center,
-      rotation: 0,
+      rotation: layer.rotation || 0,
       // The renderer measures the offset in clip heights. A clip may draw its art off the canvas centre (anchorX and
       // anchorY, in clip pixels: the Primal Savagery claw sits at the middle of its 800 px width).
       offset: {
@@ -1402,9 +1346,10 @@ export function matchedVisualLayerPlan(layer, sceneDpi = 1) {
       // visually thinner than the source WebM.
       ? { scaleX: scale, scaleY: scale }
       : {}),
+    ...(effect.asset ? { scaleX: scale, scaleY: layer.scaleY || 1 } : {}),
     position: source,
     rotation: Math.atan2(destination.y - source.y, destination.x - source.x) * (180 / Math.PI),
-    offset: effect.type === "TARGET" ? { x: 0.5, y: 0.5 } : { x: 0, y: 0.5 },
+    offset: effect.asset ? { x: (variant.width - variant.distance) / (2 * variant.height), y: .5 } : effect.type === "TARGET" ? { x: 0.5, y: 0.5 } : { x: 0, y: 0.5 },
     duration: layer.duration ?? variant.duration,
   };
 }

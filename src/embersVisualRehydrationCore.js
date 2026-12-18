@@ -134,7 +134,7 @@ export function rehydrationLayers(layers = [], { hasPreview = false } = {}) {
     .filter((layer) => {
       const attachedToToken = layer.attachedTo === "caster" || layer.attachedTo === "target"
         || layer.anchor === "caster" || layer.anchor === "target";
-      return attachedToToken || hasPreview;
+      return attachedToToken || layer.tether === true || hasPreview;
     })
     .map((layer) => ({ ...layer, delay: 0 }));
 }

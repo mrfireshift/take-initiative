@@ -279,22 +279,26 @@ test("console: no clip required, one hit per target including the caster, manual
   }
 });
 
-test("AN-1: a matched spell's layers say when they play, on the cast's instant plus their delay", async () => {
+test("AN-1: a matched spell's layers say when they play, on the cast's instant plus their delay", async (t) => {
+  t.after(() => unmountEmbersMatchedVisualRenderer());
   resetLocal();
   clockOffset = 0;
   await unmountEmbersMatchedVisualRenderer();
   mountEmbersMatchedVisualRenderer();
   const before = Date.now();
-  // Banishment: rays at once, the portal after its delay; the portal's item is made ahead of it.
-  await emitMatchedSpellVisual({ spellId: "banishment", casterId: "caster-1", targetIds: ["target-1"], sceneEpoch: currentSceneEpoch() });
+  // Hold Person starts on frame 2, the loop on frame 18.
+  await emitMatchedSpellVisual({ spellId: "hold-person", casterId: "caster-1", targetIds: ["target-1"], sceneEpoch: currentSceneEpoch() });
   await sleep(150);
   const first = localState.items.map(timingOf).filter(Boolean);
   assert.ok(first.length >= 2, `items with a timing at once: ${JSON.stringify(localState.items.map((it) => it.metadata))}`);
   const starts = first.map((timing) => timing.startAt).sort((a, b) => a - b);
-  assert.ok(starts[0] >= before && starts[0] <= Date.now(), "the rays play at the cast's instant");
-  assert.ok(starts.at(-1) > starts[0] && starts.at(-1) - starts[0] < PREPARE_AHEAD_MS, "the portal, made ahead, plays after its delay");
+  assert.ok(starts[0] >= before && starts[0] <= Date.now(), "the clamp opens after two frames");
+  assert.ok(starts.at(-1) > starts[0] && starts.at(-1) - starts[0] < PREPARE_AHEAD_MS, "the lock is made ahead");
   // AN-2: the clips that are a light carry one, of their colour.
-  assert.ok(first.some((timing) => /^#[0-9a-f]{6}$/.test(timing.light?.color ?? "")), JSON.stringify(first));
+  assert.ok(Math.abs(starts[1] - starts[0] - 16000 / 30) < 1);
+  await emitMatchedSpellVisual({ spellId: "cure-wounds", casterId: "caster-1", targetIds: ["target-1"], sceneEpoch: currentSceneEpoch() });
+  await sleep(100);
+  assert.ok(localState.items.map(timingOf).filter(Boolean).some((timing) => /^#[0-9a-f]{6}$/.test(timing.light?.color ?? "")), JSON.stringify(first));
   await unmountEmbersMatchedVisualRenderer();
 });
 

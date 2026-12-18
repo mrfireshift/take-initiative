@@ -1,12 +1,35 @@
-// Development entry. The preview has no SDK, scene access, or turn state.
+// Development entry. Only synthetic outcomes here. Replay through the same
+// event builder used by the game and expose every independent cue to the Studio.
 import { buildMatchedVisualEvent, matchedVisualLayerPlan } from "./embersMatchedVisualCore.js";
 import { spellDirections, directionFor } from "./spellDirection.js";
+import { secondaryCues } from "./partyLayers.js";
 
+const label = {
+  hit: "Colpo riuscito", darkHit: "Colpo necrotico", damage: "Danno condiviso", consumed: "Protezione consumata",
+  restrain: "Trattenuto", turn: "Turno successivo", release: "Liberazione", saved: "TS riuscito",
+  dark: "Necrotico", blocked: "Arrivo impedito", box: "Forma solida", end: "Ritorno",
+  missed: "Attacchi mancati", noHeal: "Nessun PF recuperato",
+};
+function options(s) {
+  const has = flag => s.phases.some(p => p.when === flag);
+  const variants = [...new Set(s.phases.map(p => p.when).filter(x => secondaryCues.has(x)))];
+  if (has("failed") || has("reduced")) variants.push("saved");
+  if (has("healed")) variants.push("noHeal");
+  if (has("struck")) variants.push("missed");
+  if (has("dark")) variants.push("dark");
+  if (has("blocked")) variants.push("blocked");
+  if (has("box")) variants.push("box");
+  if (s.phases.some(p => p.phase === "end")) variants.push("end");
+  const base = has("consumed") ? [] : [{ value: "", label: has("failed") || has("reduced") ? "TS fallito" : has("healed") ? "PF recuperati" : "Lancio" }];
+  return [...base, ...variants.map(value => ({ value, label: label[value] }))];
+}
 export const catalog = spellDirections.map(s => ({
   id: s.id, name: s.name, level: s.level, concentration: !!s.concentration,
-  variant: s.phases[0].clip.split("-").pop(),
-  selfOnly: !!s.selfOnly, excludeSelf: !!s.excludeSelf,
-  persistent: s.phases.some(p => p.phase === "loop"),
+  variant: s.variant || s.phases[0].clip.split("-").pop(),
+  aim: s.pointOnly || s.phases.some(p => ["beam", "double"].includes(p.anchor)),
+  selfOnly: !!s.selfOnly || !!s.pointOnly, excludeSelf: !!s.excludeSelf,
+  persistent: s.phases.some(p => p.phase === "loop"), options: options(s),
+  audience: s.private ? "Vista del bersaglio" : s.gmOnly ? "Vista GM" : "",
 }));
 
 export function limit(id, slot) {
@@ -16,22 +39,44 @@ export function limit(id, slot) {
   return score.count + (level - score.level) * (score.perSlot || 0);
 }
 
-export function preview({ id, slot, actors, selected, dpi, mode = "start" }) {
-  if (!actors.length || !directionFor(id)) return [];
-  const event = buildMatchedVisualEvent({
-    spellId: id, sceneDpi: dpi, casterId: actors[0].id, caster: actors[0],
-    targetIds: [...new Set(selected)].slice(0, limit(id, slot)),
-    targets: actors.filter(a => selected.includes(a.id)), mode, lifecycleId: "studio",
+export function rehearsal({ id, slot, actors, selected, dpi, mode = "start", option = "" }) {
+  const score = directionFor(id);
+  if (!actors.length || !score) return null;
+  const [caster, first] = actors;
+  const extra = secondaryCues.has(option);
+  const targetIds = extra && score.selfOnly && first ? [first.id] : [...new Set(selected)].slice(0, limit(id, slot));
+  const targets = actors.filter(a => targetIds.includes(a.id));
+  const origin = caster.center;
+  const aim = (score.selfOnly || score.pointOnly ? first : targets[0])?.center || origin;
+  const start = score.phases.some(p => ["beam","cone"].includes(p.anchor)) ? origin : aim;
+  const outcomes = Object.fromEntries(targetIds.map(t => [t, option === "saved" ? "passed" :
+    option === "missed" ? "miss" : score.phases.some(p => p.when === "struck") ? "hit" : "failed"]));
+  const facts = {
+    cue: extra ? option : "", healed: option === "noHeal" ? [] : targetIds,
+    affected: option === "saved" ? [] : targetIds, reduced: option === "saved" ? [] : targetIds,
+    outcomes, blocked: option === "blocked",
+    others: actors.filter(a => !targetIds.includes(a.id)).slice(0,3), double: first,
+  };
+  return buildMatchedVisualEvent({
+    spellId: id, sceneDpi: dpi, casterId: caster.id, caster, targetIds, targets, facts,
+    placementChoice: option, mode: option === "end" ? "end" : mode,
+    preview: { start, origin, end: aim, dpi, type: "circle",
+      ...(id === "dimension-door" ? { destination: aim } : {}) },
+    lifecycleId: "studio",
   });
-  return (event?.layers || []).map(layer => {
+}
+export function preview(input) {
+  const { dpi } = input;
+  return (rehearsal(input)?.layers || []).map(layer => {
     const plan = matchedVisualLayerPlan(layer, dpi);
-    const scale = plan.scale * dpi / layer.effect.dpi;
+    const sx = (plan.scaleX ?? plan.scale) * dpi / layer.effect.dpi;
+    const sy = (plan.scaleY ?? plan.scale) * dpi / layer.effect.dpi;
     return {
-      id: layer.effectId, target: layer.targetId || actors[0].id, phase: layer.effect.phase,
+      id: layer.effectId, target: layer.targetId || input.actors[0].id, phase: layer.effect.phase,
       url: plan.url, start: layer.delay, duration: plan.duration, loop: layer.persistent,
       fade: layer.effect.fadeInMs, accent: layer.effect.accentMs ?? null,
-      x: plan.position.x, y: plan.position.y, width: plan.width * scale, height: plan.height * scale,
-      offsetX: plan.offset.x * plan.height * scale, offsetY: plan.offset.y * plan.height * scale,
+      x: plan.position.x, y: plan.position.y, width: plan.width * sx, height: plan.height * sy,
+      offsetX: plan.offset.x * plan.height * sx, offsetY: plan.offset.y * plan.height * sy,
       rotation: plan.rotation,
     };
   });

@@ -124,9 +124,9 @@ const refreshPillLabels = async ids => {const {refreshConditionLabels}=await imp
 // cantrip without one is ignored by the renderer. Its loop (persistent) lasts with the cantrip's pill: lifecycleId is
 // the spell instance on the target; without a pill (a passed save with half damage) only the one-shot layers are sent.
 // Nothing on a miss or on a save that left the creature as it was (29/11).
-async function emitCantripVisual({spellId,casterId,targetIds,eventId,lifecycleId=eventId,persistent=false,sceneEpoch}) {
+async function emitCantripVisual({facts,spellId,casterId,targetIds,eventId,lifecycleId=eventId,persistent=false,sceneEpoch}) {
   const {emitMatchedSpellVisual}=await import("./embersMatchedVisualRenderer.js");
-  return emitMatchedSpellVisual({spellId,casterId,targetIds,impactIds:targetIds,eventId,lifecycleId,persistent,sceneEpoch});
+  return emitMatchedSpellVisual({facts,spellId,casterId,targetIds,impactIds:facts?.cue || (facts?.strike && !["hit","critical"].includes(facts.outcomes[targetIds[0]])) ? [] : targetIds,eventId,lifecycleId,persistent,sceneEpoch});
 }
 // Temporary hit points (Inspiring Smite): the HP bar, HP text, hpMemory and labels, like a damage projection but
 // without its concentration warnings and save reminders (nothing was damaged).
@@ -153,10 +153,10 @@ export function createPcAttackRuntime({
   const busy=new Set();
   // After the commit, once (never on a retry): the cantrip's animation from the caster to its targets, but never on a
   // miss («Mancato»: nothing reached the target). Never awaited: the animation never delays or fails the command.
-  const animateCantrip=({spellId,casterId,targetIds,eventId,lifecycleId=eventId,persistent=false,scope})=>{
+  const animateCantrip=({facts,spellId,casterId,targetIds,eventId,lifecycleId=eventId,persistent=false,scope})=>{
     if(!scope.isCurrent()) return;
     if(!spellId) return announceImpacts(targetIds,scope.epoch);
-    void Promise.resolve().then(()=>emitVisual({spellId,casterId,targetIds,eventId,lifecycleId,persistent,sceneEpoch:scope.epoch}))
+    void Promise.resolve().then(()=>emitVisual({...(facts ? {facts} : {}),spellId,casterId,targetIds,eventId,lifecycleId,persistent,sceneEpoch:scope.epoch}))
       .catch(error=>console.warn("[pc-attack] matched visual:",error?.message || error));
   };
   // Retain the prepared command for lost-ACK retries; History remains in the coordinator.
@@ -320,7 +320,19 @@ export function createPcAttackRuntime({
       // save-or-suck: no pill, no damage) or an immune one; a passed save with half damage still shows.
       const reached=!["miss","immune"].includes(request.outcome)
         && (request.outcome!=="passed" || withPill || plan.change?.changed===true);
-      if(result.duplicate!==true && reached) animateCantrip({spellId:plan.causality.cantrip?.spellId || plan.causality.spell?.spellId || woven?.spellId,casterId:scope.item.id,
+      if(result.duplicate!==true && ["hit","critical"].includes(request.outcome)) {
+        for(const rider of plan.causality.riders || []) {
+          const spellId=getPcAttackRider(rider.featureId || rider.id)?.spellId;
+          if(!["divine-favor","xanathar-assorbire-elementi","tasha-sudario-spirituale"].includes(spellId)) continue;
+          animateCantrip({spellId,casterId:scope.item.id,targetIds:[targetItem.id],eventId:attackInstanceId+":"+spellId,
+            facts:{cue: /necrot/i.test(rider.damageType || "") && spellId==="tasha-sudario-spirituale" ? "darkHit" : "hit"},scope});
+        }
+      }
+      // The console resolves each strike independently. The final teleport is a separate commit.
+      const steel=plan.causality.spell?.spellId==="xanathar-colpo-del-vento-dacciaio";
+      if(result.duplicate!==true && (reached || steel)) animateCantrip({
+        ...(steel ? {facts:{strike:true,first:plan.causality.spell.firstOfCast,outcomes:{[targetItem.id]:request.outcome}}} : {}),
+        spellId:plan.causality.cantrip?.spellId || plan.causality.spell?.spellId || woven?.spellId,casterId:scope.item.id,
         targetIds:[targetItem.id,...(woven?.secondaryTargetId?[woven.secondaryTargetId]:[])],eventId:attackInstanceId,
         lifecycleId:withPill?`${attackInstanceId}:spell`:attackInstanceId,persistent:withPill,scope});
       if(result.duplicate!==true && scope.isCurrent()) {
@@ -412,6 +424,10 @@ export function createPcAttackRuntime({
         sceneIdentity:sceneIdentity || scope.scene.sceneIdentity,sceneEpoch:scope.epoch,
       });
       requireApplied(result);
+      if(!result.duplicate && plan.spell.spellId==="xanathar-colpo-del-vento-dacciaio"){
+        animateCantrip({spellId:plan.spell.spellId,casterId:scope.item.id,targetIds:[],eventId:commandId,
+          facts:{returnAt:plan.position},scope});
+      }
       return {...result,teleport:{position:plan.position,nextToTarget},historyEntryId:result.historyEntry?.id || null,
         undoAvailable:!result.historyPending && !result.historySkipped && !!result.historyEntry?.id};
     } finally {busy.delete(sourceId);}
