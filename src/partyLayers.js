@@ -1,6 +1,7 @@
 // Placement for the approved party catalog. The caller supplies committed outcomes,
 // not a simulation of saves, damage or spell duration. Coordinates are scene pixels.
-export const secondaryCues = new Set(["hit", "darkHit", "turn", "damage", "restrain", "release", "consumed"]);
+import { encounterLayers } from "./encounterLayers.js";
+export const secondaryCues = new Set(["pulse", "miss", "move", "flare", "roll", "avert", "clean", "deaf", "stifle", "thorn", "truce", "dispel", "fire", "shock", "ice", "acid", "peal", "stored", "hit", "darkHit", "turn", "damage", "restrain", "release", "consumed"]);
 const polar = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 const point = (p, angle, length) => ({ x: p.x + length * Math.cos(angle), y: p.y + length * Math.sin(angle) });
 const valid = p => Number.isFinite(p?.x) && Number.isFinite(p?.y);
@@ -29,6 +30,7 @@ function accepts(when, facts, id, choice) {
 
 export function partyLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale,
   preview, placement, choice, facts, zoneId }) {
+  if (score.encounter) return encounterLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale, placement, choice, facts, zoneId });
   const scale = Number(gridScale?.multiplier);
   const cell = scale > 0 ? dpi * (/^m/i.test(gridScale.unit) ? 1.5 : 5) / scale : dpi;
   const center = placement || targets[0]?.center;

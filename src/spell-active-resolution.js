@@ -1998,6 +1998,16 @@ async function renderPrepared() {
     $("apply").disabled = true;
     return;
   }
+  if (group.spellId === "branding-smite" && !$("weaponRange")) {
+    const label = document.createElement("label");
+    label.className = "form-row";
+    label.textContent = "Attacco con arma";
+    const range = document.createElement("select");
+    range.id = "weaponRange";
+    range.append(new Option("A distanza", "ranged"), new Option("In mischia", "melee"));
+    label.append(range);
+    $("attackOutcomes").before(label);
+  }
   if (preparedAction(group)?.type === "manual") {
     selectedAttackTarget = "";
     $("attackTarget").replaceChildren();
@@ -3084,6 +3094,7 @@ async function applyPreparedResolution() {
         });
         return executeSpellApplication({
           ...request,
+          ...(group.spellId === "branding-smite" ? { castContext: { ...request.castContext, attackRange: $("weaponRange")?.value } } : {}),
           casterName: group.casterName,
           sceneEpoch: operation.epoch,
           sceneIdentity: ownerSceneContext?.sceneIdentity || null,

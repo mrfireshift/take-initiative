@@ -5849,7 +5849,7 @@ export async function runEffectsMutation(operations = [], options = {}) {
   });
   const compatible = compatibilityPlan(result);
   void emitMatchedVisualEndsFromMutation(compatible, {
-    sceneEpoch,
+    sceneEpoch, history: serializableOptions.history?.payload,
   }).catch((error) => {
     console.warn("[effects] matched visual end:", error?.message || error);
   });

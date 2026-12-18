@@ -472,6 +472,13 @@ export async function executeSpellActiveAction({
       postCommitPending: true,
     });
   }
+  if (actionId === "hunters-mark-move" && spell?.id === "hunters-mark" && !mutation.duplicate
+      && group?.casterId && group.instanceId && selectedTargetIds.length === 1) {
+    // The existing bonus action is the table's confirmation of a later turn and 0 HP.
+    await emitMatchedSpellVisual({ spellId: spell.id, casterId: group.casterId, targetIds: selectedTargetIds,
+      eventId: commandId || mutation.commandId, lifecycleId: group.instanceId, sceneEpoch: currentSceneEpoch(),
+    }).catch(error => console.warn("[spell] transfer visual", error));
+  }
   if (actionId === "spirit-shroud-mark-hit" && spell?.id === "tasha-sudario-spirituale"
       && !mutation.duplicate && group?.casterId && selectedTargetIds.length === 1) {
     await emitMatchedSpellVisual({
@@ -2358,6 +2365,17 @@ export async function executeSpellActiveResolution({
     },
   });
   requireAppliedEffectsMutation(mutation);
+  if (!mutation.duplicate && action?.id === "spiritual-weapon-attack" && payload.zoneItemId
+      && (typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))) {
+    const target = attackEntries[0]?.targetId || ids[0];
+    const outcome = attackEntries[0]?.attackOutcome || attackOutcome;
+    if (target && ["hit","critical","miss"].includes(outcome)) {
+      await emitMatchedSpellVisual({ spellId: payload.spellId, casterId: payload.casterId, zoneId: payload.zoneItemId,
+        targetIds: [target], eventId: commandId || mutation.commandId, persistent: false,
+        facts: { cue: outcome === "miss" ? "miss" : "hit" }, sceneEpoch: currentSceneEpoch(),
+      }).catch(error => console.warn("[spell] weapon visual", error));
+    }
+  }
   if (!mutation.duplicate && action?.id === "sunbeam-line" && placement?.end
       && (typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))) {
     await emitMatchedSpellVisual({
@@ -2841,6 +2859,10 @@ export async function executeSpellApplication({
       kind: "spell",
       label: applicationPlan.historyLabel,
       payload: {
+        ...(applicationPlan.phasePlan?.phase === "resolve" && spell.id === "branding-smite"
+          ? { weaponRange: castContext?.attackRange === "melee" ? "melee" : "ranged" } : {}),
+        ...(applicationPlan.phasePlan?.phase === "resolve" && spell.id === "phb2014-punizione-collerica"
+          ? { fearSave: intent.saveOutcomes?.[targetIds[0]] || saveOutcome } : {}),
         causality: withSpellCastCost(buildSpellCausality({
           eventType: applicationPlan.phasePlan?.phase === "prepare"
             ? "prepare"
@@ -2906,8 +2928,10 @@ export async function executeSpellApplication({
   ));
   const ensnaring = spell?.id === "phb2014-colpo-intrappolante";
   const resolvingSnare = ensnaring && applicationPlan.phasePlan?.phase === "resolve";
-  if (!resolvingSnare && (applicationPlan.phasePlan?.phase !== "prepare" || ensnaring) && !boardTokenRule
-    && (visualTargetIds.length || !(targetIds || []).length) && intent.attackOutcome !== "miss") {
+  const smite = ["smite","wrath","thunder","brand"].includes(directionFor(spell?.id)?.encounter);
+  const strike = smite && applicationPlan.phasePlan?.phase === "resolve";
+  if (!strike && !mutation.duplicate && !resolvingSnare && (applicationPlan.phasePlan?.phase !== "prepare" || ensnaring || smite) && !boardTokenRule
+    && (visualTargetIds.length || !(targetIds || []).length || smite) && intent.attackOutcome !== "miss") {
     void emitMatchedSpellVisual({
       spellId: spell?.id,
       casterId,
@@ -2915,6 +2939,9 @@ export async function executeSpellApplication({
       ...(directionFor(spell?.id)?.party ? {
         facts: {
           outcomes: intent.saveOutcomes || {}, affected: visualTargetIds,
+          ...(spell.id === "protection-from-poison" ? {
+            cleansed: castCleanseOperations.flatMap(op => (op.removals || []).map(r => r.itemId)),
+          } : {}),
           ...(spell.id === "mislead" ? { doubleOrigin: intent.persistedCastContext?.doubleOrigin } : {}),
           healed: castHealing.operations.flatMap(op => op.updates.map(u => u.itemId)),
         },

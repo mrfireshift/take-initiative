@@ -7,6 +7,11 @@ import { directionFor } from "./spellDirection.js";
 // and the assigned viewer see subjective cues. Other clients still process cleanup.
 export async function visiblePartyLayers(event, layers) {
   const score = directionFor(event.spellId);
+  if (score?.encounter && event.mode !== "end" && await OBR.player.getRole().catch(() => "") !== "GM") {
+    const ids = [...new Set([event.casterId, ...(event.targetIds || []), ...(score.encounter === "spirit" ? [event.zoneId] : [])].filter(Boolean))];
+    const visible = await OBR.scene.items.getItems(ids).catch(() => []);
+    if (ids.some(id => !visible.some(t => t.id === id && t.visible !== false))) return [];
+  }
   if (!score?.gmOnly && !score?.private && !layers.some(l => l.privateCaster)) return layers;
   const role = await OBR.player.getRole().catch(() => "");
   if (role === "GM") return layers;

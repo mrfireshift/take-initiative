@@ -21,6 +21,9 @@ async function reconcileNow() {
     const present = new Set(items.map((item) => String(item?.id || "")));
     for (const id of [...given.keys()]) if (!present.has(id)) given.delete(id);
     const zones = new Map(sceneZoneEffects(items).map((zone) => [zone.id, zone.effects]));
+    for (const id of given.keys()) {
+      if (!zones.has(id) && setZoneEffects(id, null)) given.delete(id);
+    }
     for (const [id, effects] of zones) {
       const key = JSON.stringify(effects);
       if (given.get(id) === key) continue;

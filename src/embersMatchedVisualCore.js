@@ -180,12 +180,6 @@ const EFFECTS = freeze({
       ],
     }],
   ),
-  huntersMarkPulse: circleEffect(
-    "1st_Level/Hunters_Mark/HuntersMark_01_Regular_Green_Pulse", 200, 200, "200x200", 5000,
-  ),
-  huntersMarkLoop: circleEffect(
-    "1st_Level/Hunters_Mark/HuntersMark_01_Regular_Green_Loop", 200, 200, "200x200", 5000,
-  ),
   magicMissile: targetEffect(
     "1st_Level/Magic_Missile/MagicMissile_01_Regular_Purple", 200, [1700, 1870, 1870, 2030, 2200], MAGIC_MISSILE_VARIANTS,
   ),
@@ -200,9 +194,6 @@ const EFFECTS = freeze({
   ),
   cloudOfDaggers: circleEffect(
     "2nd_Level/Cloud_Of_Daggers/CloudOfDaggers_01_Light_Blue", 100, 400, "400x400", 5000,
-  ),
-  darkness: circleEffect(
-    "2nd_Level/Darkness/Opacities/Darkness_01_Black_75OPA", 200, 600, "600x600", 5000,
   ),
   cloudkill: circleEffect(
     "2nd_Level/Darkness/Opacities/Darkness_01_Green_75OPA", 200, 600, "600x600", 5000,
@@ -219,12 +210,6 @@ const EFFECTS = freeze({
   gustOfWind: coneEffect(
     "2nd_Level/Gust_Of_Wind/GustOfWind_01_White", 200, 1200, 1200, 200, "1200x200", 4030,
   ),
-  moonbeamIntro: circleEffect(
-    "2nd_Level/Moonbeam/MoonbeamIntro_01_Regular_Blue", 100, 400, "400x400", 4210,
-  ),
-  moonbeamRegular: circleEffect(
-    "2nd_Level/Moonbeam/Moonbeam_01_Regular_Blue", 100, 400, "400x400", 5040,
-  ),
   scorchingRay: targetEffect(
     "2nd_Level/Scorching_Ray/ScorchingRay_01_Regular_Orange", 200, [1800, 1800, 1800, 2030, 2030],
   ),
@@ -233,9 +218,6 @@ const EFFECTS = freeze({
   ),
   silence: circleEffect(
     "Generic/Energy/Soundwave01_01_Regular_Blue", 200, 600, "600x600", 2580,
-  ),
-  spiritualWeapon: circleEffect(
-    "2nd_Level/Spiritual_Weapon/SpiritualWeapon_Glaive01_02_Spectral_Green", 100, 400, "400x400", 5040,
   ),
   web: circleEffect(
     "2nd_Level/Web/Opacities/Web_01_White_01_75OPA", 100, 400, "400x400", 5040,
@@ -584,15 +566,10 @@ const VISUALS = freeze({
     target("guidingBolt"),
     circle("glintMany", "target", persistent({ delay: 3900, attachedTo: "target" })),
   ],
-  "hunters-mark": [
-    circle("huntersMarkPulse", "target"),
-    circle("huntersMarkLoop", "target", persistent({ delay: 2500, scale: 0.5, attachedTo: "target" })),
-  ],
   shield: [
     circle("shieldIntro", "caster", { scale: 1.5, duration: 1200 }),
     circle("shieldLoop", "caster", persistent({ delay: 1100, scale: 1.5, attachedTo: "caster" })),
   ],
-  darkness: [circle("darkness", "area", persistent())],
   "flaming-sphere": [circle("flamingSphere", "area", persistent({ attachedTo: "zone" }))],
   "misty-step": [
     circle("mistyStepOut", "caster", { oneShot: true }),
@@ -607,13 +584,8 @@ const VISUALS = freeze({
     attachedTo: "caster",
     layer: "ATTACHMENT",
   }))],
-  moonbeam: [circle("moonbeamIntro"), circle("moonbeamRegular", "area", persistent({
-    delay: 2000,
-    attachedTo: "zone",
-  }))],
   "scorching-ray": [target("scorchingRay")],
   shatter: [circle("shatter")],
-  "spiritual-weapon": [circle("spiritualWeapon", "area", persistent())],
   web: [circle("web", "area", persistent({ layer: "DRAWING" }))],
   "call-lightning": [circle("callLightning", "area", persistent())],
   fireball: [],

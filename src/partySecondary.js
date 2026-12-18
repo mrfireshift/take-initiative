@@ -1,6 +1,19 @@
 import { ID } from "./constants.js";
 
 const metadata = item => item?.metadata?.[ID + "/meta"] || {};
+// Area resolutions can keep the choice only on the linked condition, not on the spell.
+export function visualChoice(item, spell) {
+  const ctx = spell?.castContext;
+  const choice = ctx?.choice || ctx?.choiceValue;
+  if (choice || !spell?.instanceId || !["bestow-curse", "calm-emotions", "blindness-deafness"].includes(spell.spellId)) return choice || "";
+  const conditions = metadata(item).conditions?.instances;
+  if (!Array.isArray(conditions)) return "";
+  const state = conditions.find(c => c.active !== false && c.parentEffectId === spell.instanceId && c.spellId === spell.spellId);
+  if (state?.effectId === "curse-wasted-action") return "wasted-action";
+  if (state?.effectId === "curse-extra-necrotic-damage") return "extra-necrotic-damage";
+  if (state?.effectId === "calm-emotions-indifference") return "indifference";
+  return state?.condition === "Assordato" ? "assordato" : "";
+}
 function active(item, spellId) {
   const effects = metadata(item)[ID + "/spells"];
   return Array.isArray(effects) && effects.find(s => s?.spellId === spellId && s.instanceId && s.casterId);
@@ -11,6 +24,22 @@ function cue(effect, targetId, when, key) {
     spellId: effect.spellId, casterId: effect.casterId, targetIds: [targetId],
     eventId: [effect.instanceId, when, key].join(":"), facts: { cue: when }, persistent: false,
   };
+}
+
+// The resolving popover can disappear as soon as the caster loses the preparation.
+// Only its coordinator has both the confirmed hit and the persistent victim state.
+export function committedStrike(history, changes = []) {
+  const c = history?.causality;
+  const spellId = c?.cause?.spellId;
+  if (c?.phase !== "resolve" || !["phb2014-punizione-incandescente","phb2014-punizione-collerica",
+    "phb2014-punizione-tonante","branding-smite"].includes(spellId) || !["hit","critical"].includes(c.action?.attackOutcome)) return;
+  const casterId = c.actor?.id, lifecycleId = c.cause.instanceId;
+  const id = c.targets?.find(t => t.id && t.id !== casterId)?.id;
+  if (!casterId || !id || !lifecycleId) return;
+  const active = changes.some(ch => ch.id === id && ch.after?.spells?.some?.(s => s.instanceId === lifecycleId && s.spellId === spellId));
+  return { spellId, casterId, targetIds: [id], eventId: lifecycleId + ":strike", lifecycleId, persistent: active,
+    facts: { cue: "hit", range: spellId === "branding-smite" ? history.weaponRange || "ranged" : "melee",
+      outcomes: { [id]: history.fearSave }, fear: active && history.fearSave === "failed" } };
 }
 
 // Read the state after the tick. A prepared strike is not a restrained creature.
@@ -33,6 +62,21 @@ export function reminderVisual(notice, plan, items) {
   const linked = notice?.resolution?.effect;
   const spellId = notice?.spellId || activation?.spellId || linked?.spellId;
   if (!plan?.activationId || !plan.targetId) return;
+  if (spellId === "moonbeam" && activation?.instanceId && activation.casterId
+    && ["moonbeam-save-on-entry","moonbeam-save-on-turn-start"].includes(activation.triggerId)
+    && ["failed","passed"].includes(plan.outcome)) return cue({ ...activation, spellId }, plan.targetId, "pulse", plan.activationId);
+  if (["bestow-curse","phb2014-punizione-incandescente"].includes(spellId)
+    && notice.timing === "turn-start" && plan.outcome === "failed") {
+    const current = active(items.find(t => t.id === plan.targetId), spellId);
+    if (!current || (linked?.parentEffectId && current.instanceId !== linked.parentEffectId)) return;
+    if (spellId === "bestow-curse") {
+      const mode = visualChoice(items.find(t => t.id === plan.targetId), current);
+      if (mode === "wasted-action") return { ...cue(current, plan.targetId, "stifle", plan.activationId), placementChoice: mode };
+    } else if (current.castContext?.phase !== "prepare" && plan.targetId !== current.casterId) {
+      return cue(current, plan.targetId, "flare", plan.activationId);
+    }
+    return;
+  }
   const maintained = spellId === "phb2014-corona-di-follia" && notice?.timing === "turn-start"
     && notice.resolution?.mode === "choice" && plan.outcome === "passed";
   if (!maintained && !(spellId === "phantasmal-killer" && plan.outcome === "failed")
@@ -60,7 +104,13 @@ const choices = new Map([
   ["holy-aura", ["Contraccolpo sul nemico", "hit", true]],
 ]);
 export function manualVisuals(caster) {
+  return [...attachedChoices(caster), ...concentrationChoices(caster)];
+}
+function concentrationChoices(caster) {
   return Object.values(metadata(caster)[ID + "/concentration"] || {}).flatMap(effect => {
+    if (effect?.spellId === "faerie-fire" && effect.instanceId) {
+      return [{ ...effect, casterId: caster.id, label: "Delinea oggetto interessato", when: "outline", select: true }];
+    }
     const choice = choices.get(effect?.spellId);
     if (!choice || !effect.instanceId || !effect.targets?.length) return [];
     const [label, when, select = false] = choice;
@@ -68,9 +118,49 @@ export function manualVisuals(caster) {
   });
 }
 
-export function confirmedVisual(caster, instanceId, target, key) {
-  const choice = manualVisuals(caster).find(s => s.instanceId === instanceId);
+// Visual attestations for outcomes the game leaves to the GM. Re-read the active
+// spell on the protected/affected subject when the button is pressed.
+function attachedChoices(subject) {
+  const meta = metadata(subject);
+  const attached = meta[ID + "/spells"];
+  if (!Array.isArray(attached)) return [];
+  return attached.flatMap(effect => {
+    if (!effect?.instanceId || !effect.casterId) return [];
+    const spell = effect.spellId, mode = visualChoice(subject, effect);
+    const action = (when, label, select = false) => ({ ...effect, when, label, select,
+      attached: subject.id, targets: [subject.id], placementChoice: mode });
+    if (spell === "bane") return [action("roll", "Tiro con penalità di Anatema")];
+    if (spell === "sanctuary") return [action("avert", "TS fallito · attacco deviato", true)];
+    if (spell === "bestow-curse" && mode === "extra-necrotic-damage") return [action("thorn", "Danno necrotico del lanciatore")];
+    if (spell === "magic-weapon") return [action("hit", "Colpo in mischia con l’arma incantata", true)];
+    if (spell === "xanathar-colpo-dello-zefiro" && meta.conditions?.instances?.some(c =>
+      c.effectId === "zephyr-strike-speed" && c.active !== false)) return [
+      action("hit", "Zefiro · colpo in mischia", true), action("miss", "Zefiro · mancato in mischia", true)];
+    return [];
+  });
+}
+
+export function confirmedVisual(caster, instanceId, target, key, when = "") {
+  const choice = manualVisuals(caster).find(s => s.instanceId === instanceId && (!when || when === s.when));
+  if (choice?.spellId === "faerie-fire" && target?.id && target.type === "IMAGE" && target.layer === "PROP" && target.visible !== false) {
+    return { spellId: choice.spellId, casterId: caster.id, targetIds: [target.id],
+      eventId: [instanceId,"outline",target.id].join(":"), lifecycleId: instanceId };
+  }
   if (!choice || !target?.id || target.type !== "IMAGE" || target.layer !== "CHARACTER") return;
   if (!choice.select && active(target, choice.spellId)?.instanceId !== instanceId) return;
+  if (choice.attached) {
+    if (choice.select && target.id === caster.id) return;
+    const event = cue(choice, choice.when === "avert" ? caster.id : target.id, choice.when, key);
+    event.placementChoice = choice.placementChoice;
+    if (choice.when === "avert") {
+      event.casterId = target.id;
+      if (target.position && caster.position) event.facts.rotation = Math.atan2(target.position.y - caster.position.y,
+        target.position.x - caster.position.x) * 180 / Math.PI;
+    } else if (choice.select) {
+      event.casterId = caster.id;
+      event.facts.range = "melee";
+    }
+    return event;
+  }
   return cue(choice, target.id, choice.when, key);
 }

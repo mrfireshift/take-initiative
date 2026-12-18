@@ -1,4 +1,5 @@
 import { partyScores } from "./partyScores.js";
+import { encounterScores } from "./encounterScores.js";
 // Frame zero is the cast (T), not the start of the reference movie. The game supplies
 // the resolved beneficiaries and the lifetime. Slot limits below are for previews only.
 const scores = [
@@ -40,6 +41,7 @@ const scores = [
     id: "tasha-fortezza-della-mente", name: "Fortezza della Mente", level: 3, count: 1, perSlot: 1, concentration: true,
     phases: [{ id: "fortressLoop", clip: "synapse-A", phase: "loop", side: 760, dpi: 304, frames: 96, at: 1, fade: 13 }],
   },
+  ...encounterScores,
 ];
 
 export const spellDirections = Object.freeze(scores.map(score => Object.freeze({
@@ -72,7 +74,8 @@ export function compileDirections(entries) {
         phase, fadeInMs: ms(fade), feedback: p.feedback === true,
         ...(p.accent != null ? { accentMs: ms(p.accent) } : {}),
         variants: Object.freeze([Object.freeze({
-          distance: travel ? p.distance : dpi * cells, width: travel ? p.width : side, height: side, duration: ms(frames),
+          distance: travel ? p.distance : dpi * cells, width: p.width || side, height: side, duration: ms(p.stop || frames),
+          ...(p.anchorX ? { anchorX: p.anchorX } : {}),
         })]),
       });
       const anchor = p.caster || p.anchor === "c" || p.anchor?.startsWith("a") ? "caster"

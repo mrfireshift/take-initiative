@@ -1,3 +1,4 @@
+import { appendSourceControls } from "./sourceControls.js";
 import { confirmedVisual, manualVisuals } from "./partySecondary.js";
 import { askGame, quickQuestions } from "./gameQuestion.js";
 import { askValue, askDiscard, dismissQuestion } from "./pluginDialog.js";
@@ -1383,7 +1384,11 @@ async function saveSpellPreparation() {
   }
 }
 
+let visualRevision = 0;
 function appendVisualChoices(list, caster) {
+  const version = ++visualRevision;
+  void appendSourceControls(list, caster, () => isGM && item?.id === caster.id && version === visualRevision)
+    .catch(error => console.warn("[spell] source", error));
   for (const choice of manualVisuals(caster)) {
     const row = document.createElement("div");
     row.className = "rest-actions";
@@ -1392,7 +1397,7 @@ function appendVisualChoices(list, caster) {
     button.dataset.spellCue = choice.spellId;
     button.textContent = choice.label;
     const hint = document.createElement("small");
-    hint.textContent = choice.name + " · Solo animazione" + (choice.select ? " · Seleziona una creatura" : "");
+    hint.textContent = choice.name + " · Solo animazione" + (choice.when === "outline" ? " · Seleziona un oggetto tondo del cubo" : choice.select ? " · Seleziona una creatura" : "");
     button.addEventListener("click", async () => {
       const op = sceneLifecycle.capture({ operationId: "spell-cue:" + crypto.randomUUID() });
       button.disabled = true;
@@ -1402,7 +1407,7 @@ function appendVisualChoices(list, caster) {
         const { emitMatchedSpellVisual } = await import("./embersMatchedVisualRenderer.js");
         const items = await OBR.scene.items.getItems([...new Set([caster.id, ids[0]])]);
         const event = confirmedVisual(items.find(t => t.id === caster.id), choice.instanceId,
-          items.find(t => t.id === ids[0]), op.operationId);
+          items.find(t => t.id === ids[0]), op.operationId, choice.when);
         if (!event) throw Error("Verifica l’effetto attivo e il bersaglio.");
         if (await OBR.player.getRole() !== "GM" || !sceneLifecycle.isCurrent(op)) return;
         const result = await emitMatchedSpellVisual(event);

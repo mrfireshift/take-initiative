@@ -5,6 +5,10 @@ import { spellDirections, directionFor } from "./spellDirection.js";
 import { secondaryCues } from "./partyLayers.js";
 
 const label = {
+  pulse: "Ingresso o inizio turno", miss: "Mancato", move: "Movimento", flare: "TS fallito a inizio turno",
+  roll: "Attacco o TS", avert: "Deviazione", clean: "Veleno rimosso", deaf: "Sordità",
+  stifle: "Azione persa", thorn: "Danno necrotico", truce: "Indifferenza", dispel: "Dissoluzione",
+  fire: "Fuoco", shock: "Fulmine", ice: "Freddo", acid: "Acido", peal: "Tuono", stored: "Magia custodita",
   hit: "Colpo riuscito", darkHit: "Colpo necrotico", damage: "Danno condiviso", consumed: "Protezione consumata",
   restrain: "Trattenuto", turn: "Turno successivo", release: "Liberazione", saved: "TS riuscito",
   dark: "Necrotico", blocked: "Arrivo impedito", box: "Forma solida", end: "Ritorno",
@@ -20,7 +24,7 @@ function options(s) {
   if (has("blocked")) variants.push("blocked");
   if (has("box")) variants.push("box");
   if (s.phases.some(p => p.phase === "end")) variants.push("end");
-  const base = has("consumed") ? [] : [{ value: "", label: has("failed") || has("reduced") ? "TS fallito" : has("healed") ? "PF recuperati" : "Lancio" }];
+  const base = has("consumed") || ["glyph","zephyr"].includes(s.encounter) ? [] : [{ value: "", label: has("failed") || has("reduced") ? "TS fallito" : has("healed") ? "PF recuperati" : "Lancio" }];
   return [...base, ...variants.map(value => ({ value, label: label[value] }))];
 }
 export const catalog = spellDirections.map(s => ({
@@ -52,6 +56,8 @@ export function rehearsal({ id, slot, actors, selected, dpi, mode = "start", opt
   const outcomes = Object.fromEntries(targetIds.map(t => [t, option === "saved" ? "passed" :
     option === "missed" ? "miss" : score.phases.some(p => p.when === "struck") ? "hit" : "failed"]));
   const facts = {
+    ...(score.encounter ? { hit: true, weaponHit: true, revived: targetIds, cleansed: score.encounter === "lesser" ? targetIds : [],
+      range: "melee", root: origin, fear: true, choices: Object.fromEntries(targetIds.map(id => [id, option === "stifle" ? "action" : "damage"])) } : {}),
     cue: extra ? option : "", healed: option === "noHeal" ? [] : targetIds,
     affected: option === "saved" ? [] : targetIds, reduced: option === "saved" ? [] : targetIds,
     outcomes, blocked: option === "blocked",

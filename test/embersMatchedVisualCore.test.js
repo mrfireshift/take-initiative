@@ -25,10 +25,10 @@ const sampleGeometry = {
   sceneDpi: 150,
 };
 
-test("il mapping copre le 54 spell riconciliate dall'audit, l'alias Blocca mostri e i 18 trucchetti della console", () => {
-  // INT-03 adds 38 IDs and replaces 9 previous directions.
-  assert.equal(EMBERS_MATCHED_SPELL_IDS.length, 117);
-  assert.equal(new Set(EMBERS_MATCHED_SPELL_IDS).size, 117);
+test("il mapping delle regie e dei trucchetti rimane univoco", () => {
+  // 26 directions, of which 4 replace an older mapping.
+  assert.equal(EMBERS_MATCHED_SPELL_IDS.length, 139);
+  assert.equal(new Set(EMBERS_MATCHED_SPELL_IDS).size, 139);
   for (const spellId of EMBERS_MATCHED_SPELL_IDS) {
     assert.ok(getMatchedSpellVisualDefinition(spellId), spellId);
   }
@@ -73,7 +73,11 @@ test("tutte le entry non-Fireball producono almeno un layer WebM con geometria v
       eventId: `${spellId}-event`,
       casterId: "caster-1",
       ...sampleGeometry,
-      ...(spellId === "death-ward" ? { facts: { cue: "consumed" } } : {}),
+      facts: {
+        "death-ward": { cue: "consumed" }, "glyph-of-warding": { cue: "fire" },
+        "inflict-wounds": { outcomes: { "target-1": "hit" } }, "revivify": { revived: ["target-1"] },
+        "lesser-restoration": { cleansed: ["target-1"] }, "xanathar-colpo-dello-zefiro": { cue: "move" },
+      }[spellId],
     });
     assert.ok(event, spellId);
     assert.equal(event.type, "embers-matched");
@@ -263,7 +267,7 @@ test("i cast self e target costruiscono il lifecycle persistente", () => {
     targetIds: ["target-1"],
     sceneDpi: 150,
   });
-  const loop = target.layers.find((layer) => layer.effectId === "huntersMarkLoop");
+  const loop = target.layers.find((layer) => layer.effectId === "v-mark-sign-R");
   assert.equal(loop.persistent, true);
   assert.equal(loop.targetId, "target-1");
 });
@@ -532,7 +536,7 @@ test("Bagliore Lunare aggancia il loop al root della zona mobile", () => {
     sceneDpi: 100,
   });
 
-  const loop = event.layers.find((layer) => layer.effectId === "moonbeamRegular");
+  const loop = event.layers.find((layer) => layer.effectId === "v-moonbeam-luna-R");
   assert.ok(loop);
   assert.equal(loop.persistent, true);
   assert.equal(loop.attachedTo, "zone");

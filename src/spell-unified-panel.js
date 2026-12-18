@@ -1,5 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { canResumeCast, castResumeLabel, reactionTurn } from "./spellReactionResume.js";
+import { glyphControls } from "./glyphVisual.js";
 import { askGame } from "./gameQuestion.js";
 import { ID } from "./constants.js";
 import {
@@ -726,6 +727,7 @@ export function bootSpellUnifiedPanel(
     ? { ...session, damageReactions: castDamageReactions.map(castDamageReactionRequest) }
     : session);
 
+  let glyphMode = "";
   const render = () => {
     if (destroyed) return null;
     const assumedSaveOutcome = state.contract?.spell?.id === state.assumedSaveSpellId ? state.assumedSaveOutcome : "";
@@ -751,6 +753,25 @@ export function bootSpellUnifiedPanel(
     decorateSpellSlotControls(model);
     state.model = model;
     renderSpellUnifiedPanel(documentRef, root, model, callbacks);
+    if (state.contract?.spell?.id !== "glyph-of-warding") glyphMode = "";
+    else glyphControls(documentRef, root, glyphMode, value => { glyphMode = value; render(); }, async () => {
+      const op = captureSceneOperation("glyph-release");
+      const ids = await OBR.player.getSelection();
+      if (ids.length !== 1) throw Error("Seleziona un intruso sulla mappa");
+      const [intruder] = await OBR.scene.items.getItems(ids);
+      if (!intruder?.position || intruder.layer !== "CHARACTER") throw Error("Seleziona una creatura");
+      const { emitMatchedSpellVisual } = await import("./embersMatchedVisualRenderer.js");
+      if (await OBR.player.getRole() !== "GM" || !sceneLifecycle.isCurrent(op)) return;
+      const start = intruder.position;
+      await emitMatchedSpellVisual({ spellId: "glyph-of-warding", casterId: state.session.casterId, targetIds: ids,
+        preview: state.session.placement?.preview || { start, end: start, type: "circle" },
+        eventId: op.operationId, facts: { cue: "stored" }, persistent: false, sceneEpoch: currentSceneEpoch() });
+      glyphMode = "";
+      state.catalogState = { ...state.catalogState, expanded: true, query: "", activeIndex: -1 };
+      state.focusCatalog = true;
+      state.glyphIntruder = intruder.id;
+      render();
+    });
     syncCastReaction();
     if (state.focusCatalog) {
       const input = root.querySelector("[role=combobox]");
@@ -1524,6 +1545,7 @@ export function bootSpellUnifiedPanel(
     return {
       ...providerRuntime,
       ...areaOverrides,
+      ...(state.contract?.spell?.id === "glyph-of-warding" ? { glyphMode } : {}),
       visualSceneEpoch: currentSceneEpoch(),
       ...(operation ? {
         sceneEpoch: operation.epoch,
@@ -3824,6 +3846,8 @@ export function bootSpellUnifiedPanel(
         }, { clearFeedback: false });
         return;
       }
+      const intruder = state.glyphIntruder;
+      state.glyphIntruder = "";
       state.contract = nextContract;
       state.session = changeSpellPanelSpell(state.session, nextContract, {
         validCasterIds: validCasterIds(),
@@ -3843,6 +3867,10 @@ export function bootSpellUnifiedPanel(
       ++targetingSelectionSequence;
       provider.clearTargetingReference?.();
       await clearSelection();
+      if (intruder && sceneLifecycle.isCurrent(operation)) {
+        await OBR.player.select([intruder], true);
+        state.session = updateSpellPanelSession(state.session, { targetIds: [intruder] });
+      }
       updateEligibility();
       render();
     },

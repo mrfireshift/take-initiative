@@ -2,6 +2,7 @@
 // vanish when the room closes or the scene changes; the spells stay active in the token metadata.
 // Pure planning: which active lifecycles have a loop, and with which anchors and area geometry.
 import { ID } from "./constants.js";
+import { visualChoice } from "./partySecondary.js";
 import { CLASS_FEATURE_STATE_FIELD, classFeatureRemainingRounds } from "./classFeatureCore.js";
 
 const META_KEY = `${ID}/meta`;
@@ -94,6 +95,12 @@ export function activeMatchedVisualLifecycles(items = [], {
     const itemId = text(item?.id);
     if (!itemId) continue;
     const meta = item.metadata?.[META_KEY] || {};
+    const piece = item.metadata?.[ID + "/spellBoardToken"];
+    if (piece?.spellId === "spiritual-weapon" && piece.instanceId && isSpellVisual(piece.spellId) && finitePoint(item.position)) {
+      const start = finitePoint(item.position);
+      lifecycleEntry(map, piece.instanceId, { spellId: piece.spellId, casterId: piece.casterId, zoneId: itemId,
+        preview: { start, end: start, type: "circle" } });
+    }
     const reduction = activeHarm(item);
     if (reduction && isSpellVisual("harm")) {
       lifecycleEntry(map, reduction.id, { spellId: "harm", casterId: reduction.sourceId,
@@ -105,7 +112,9 @@ export function activeMatchedVisualLifecycles(items = [], {
       if (!lifecycleId || !isSpellVisual(spellId)) continue;
       const ctx = spell.castContext;
       lifecycleEntry(map, lifecycleId, { spellId, casterId: text(spell.casterId) || itemId, targetIds: [itemId],
-        ...(["spirit-guardians","tasha-sudario-spirituale"].includes(spellId) ? { placementChoice: text(ctx?.choice || ctx?.choiceValue) } : {}),
+        ...(["spirit-guardians","tasha-sudario-spirituale","blindness-deafness","bestow-curse","calm-emotions"].includes(spellId) ? { placementChoice: text(visualChoice(item, spell)) } : {}),
+        ...(["branding-smite","phb2014-punizione-collerica","phb2014-punizione-incandescente"].includes(spellId)
+          && itemId !== spell.casterId && ctx?.phase !== "prepare" ? { facts: { cue: "hit", fear: true } } : {}),
         ...(spellId === "mislead" && finitePoint(ctx?.doubleOrigin) ? { facts: { doubleOrigin: finitePoint(ctx.doubleOrigin) } } : {}),
         ...(spellId === "phb2014-colpo-intrappolante" && itemId !== spell.casterId ? { facts: { cue: "restrain" } } : {}),
         ...(spellId === "harm" ? { facts: { reduced: [itemId] } } : {}),
@@ -129,6 +138,7 @@ export function activeMatchedVisualLifecycles(items = [], {
     }
     const zone = zoneMetaKey ? item.metadata?.[zoneMetaKey] : null;
     if (zone && text(zone.role || "root") === "root" && text(zone.instanceId) && isSpellVisual(text(zone.spellId))) {
+      if (item.metadata?.[ID + "/spellSource"]?.covered) continue;
       const visual = item.metadata?.[EMBERS_ZONE_VISUAL_KEY];
       const stored = visual?.preview || null;
       const origin = finitePoint(visual?.zonePosition) || { x: 0, y: 0 };

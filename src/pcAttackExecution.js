@@ -326,6 +326,11 @@ export function createPcAttackRuntime({
         if(response) animateCantrip({...response,scope});
         for(const rider of plan.causality.riders || []) {
           const spellId=getPcAttackRider(rider.featureId || rider.id)?.spellId;
+          if(spellId==="hunters-mark") {
+            animateCantrip({spellId,casterId:scope.item.id,targetIds:[targetItem.id],eventId:attackInstanceId+":"+spellId,
+              facts:{cue:"hit",weaponHit:true},scope});
+            continue;
+          }
           if(!["divine-favor","xanathar-assorbire-elementi","tasha-sudario-spirituale"].includes(spellId)) continue;
           animateCantrip({spellId,casterId:scope.item.id,targetIds:[targetItem.id],eventId:attackInstanceId+":"+spellId,
             facts:{cue: /necrot/i.test(rider.damageType || "") && spellId==="tasha-sudario-spirituale" ? "darkHit" : "hit"},scope});
@@ -335,6 +340,7 @@ export function createPcAttackRuntime({
       const steel=plan.causality.spell?.spellId==="xanathar-colpo-del-vento-dacciaio";
       if(result.duplicate!==true && (reached || steel)) animateCantrip({
         ...(steel ? {facts:{strike:true,first:plan.causality.spell.firstOfCast,outcomes:{[targetItem.id]:request.outcome}}} : {}),
+        ...(plan.causality.spell?.spellId==="inflict-wounds" ? {facts:{outcomes:{[targetItem.id]:request.outcome}}} : {}),
         spellId:plan.causality.cantrip?.spellId || plan.causality.spell?.spellId || woven?.spellId,casterId:scope.item.id,
         targetIds:[targetItem.id,...(woven?.secondaryTargetId?[woven.secondaryTargetId]:[])],eventId:attackInstanceId,
         lifecycleId:withPill?`${attackInstanceId}:spell`:attackInstanceId,persistent:withPill,scope});

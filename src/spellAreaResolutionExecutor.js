@@ -2157,7 +2157,9 @@ async function buildPlan(command, runtime) {
   // A cure or instant damage can be committed without leaving a spell pill.
   // Keep the command's resolved recipients, never the occupants of a template.
   const directedParty = directionFor(spell.id)?.party;
-  const visualTargets = areaVisualTargets(spell.id, resolved, chainLightningVisualTargetIds, cleanse);
+  const visualTargets = spell.id === "revivify" ? (stabilize?.heals || []).map(h => h.item.id)
+    : spell.id === "lesser-restoration" ? chainLightningVisualTargetIds.filter(id => cleanse?.subjectIds.includes(id))
+    : areaVisualTargets(spell.id, resolved, chainLightningVisualTargetIds, cleanse);
   const matchedVisualPlacementChoice = text(
     command?.spell?.choiceValue || placement?.ruleChoice,
   );
@@ -2219,6 +2221,22 @@ async function buildPlan(command, runtime) {
     };
   }
 
+  if (spell.id === "moonbeam" && trigger) {
+    // Movement of the source never constitutes a creature entering the cylinder.
+    const valid = /^moonbeam-save-on-(entry|turn-start)$/.test(rawTrigger?.triggerId || rawTrigger?.activation?.triggerId || trigger.triggerId || "");
+    matchedVisualContext = valid ? { spellId: spell.id, casterId, targetIds: chainLightningVisualTargetIds,
+      eventId: trigger.activationId || command.commandId, facts: { cue: "pulse" }, persistent: false, sceneEpoch: visualSceneEpoch } : null;
+  }
+  if (spell.id === "glyph-of-warding") {
+    const mode = runtime.glyphMode;
+    const intruder = liveItems.find(t => t.id === chainLightningVisualTargetIds[0]);
+    const start = intruder?.position;
+    const preview = placement?.preview || (start && { start, end: start, type: "circle" });
+    matchedVisualContext = preview && ["fire","shock","ice","acid","peal"].includes(mode) ? {
+      spellId: spell.id, casterId, targetIds: chainLightningVisualTargetIds, preview,
+      persistent: false, facts: { cue: mode }, sceneEpoch: visualSceneEpoch, eventId: command.commandId || spellInstanceId,
+    } : null;
+  }
   let cloudPlacement = null;
   let cloudRule = null;
   if (cloudPending) {
@@ -2381,6 +2399,11 @@ async function buildPlan(command, runtime) {
   }
   const boardTokenEntityIds = batchPlacements.map(() => createSpellBoardTokenId());
   const boardTokenEntityId = boardTokenEntityIds[0] || "";
+  if (spell.id === "spiritual-weapon" && boardTokenEntityId && batchPlacements[0]?.position) {
+    const start = batchPlacements[0].position;
+    matchedVisualContext = { spellId: spell.id, casterId, zoneId: boardTokenEntityId, targetIds: [],
+      preview: { start, end: start, type: "circle" }, eventId: spellInstanceId, lifecycleId: spellInstanceId, sceneEpoch: visualSceneEpoch };
+  }
   const spellBoardTokenSideEffects = [
     ...teleportSideEffects,
     ...(breaksExistingConcentration ? [{
@@ -2760,7 +2783,9 @@ async function buildPlan(command, runtime) {
     staticZoneSceneItemIds,
     fireballVisualContext,
     matchedVisualContext,
-    ...(directedParty ? { visualOutcomes: {
+    ...(directedParty ? { visualConfirmed: {
+      cleansed: cleanse?.subjectIds || [], revived: stabilize?.heals.map(h => h.item.id) || [],
+    }, visualOutcomes: {
       ...Object.fromEntries((resolved.failedIds || []).map(id => [id, "failed"])),
       ...Object.fromEntries((resolved.passedIds || []).map(id => [id, "passed"])),
       ...Object.fromEntries((resolved.immuneIds || []).map(id => [id, "immune"])),
@@ -3541,11 +3566,11 @@ export async function executeSpellAreaResolution(
     }
   }
   const impactIds = suppressMatchedVisual || coordinatedMutation?.duplicate ? [] : areaImpacts(plan);
-  if (plan.matchedVisualContext && !suppressMatchedVisual && !teleportVisualSent && !plan.fireballVisualContext) {
+  if (plan.matchedVisualContext && !suppressMatchedVisual && !coordinatedMutation?.duplicate && !teleportVisualSent && !plan.fireballVisualContext) {
     visualEvents.push({ type: "matched-spell", phase: "post-commit", spellId: plan.spell.id });
     const directed = directionFor(plan.spell.id)?.party;
     const context = directed ? {
-      ...plan.matchedVisualContext, facts: areaVisualFacts(plan),
+      ...plan.matchedVisualContext, facts: { ...areaVisualFacts(plan), ...plan.visualConfirmed, ...plan.matchedVisualContext.facts },
     } : plan.matchedVisualContext;
     void runtime.emitMatchedSpellVisual({ ...context, impactIds }).catch((error) => {
       warnings.push(normalizedError(error, "matched-spell-visual"));

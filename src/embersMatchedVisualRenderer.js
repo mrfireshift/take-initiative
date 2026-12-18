@@ -1,4 +1,5 @@
 import { followBond, visiblePartyLayers } from "./partyView.js";
+import { committedStrike } from "./partySecondary.js";
 import { reactionVisuals } from "./partyResults.js";
 import { directionFor } from "./spellDirection.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
@@ -231,7 +232,7 @@ function buildLocalVideoItem(event, layer, plan, playAt = null) {
   const attachedTo = layerAttachmentId(event, layer);
   const builder = image
     .scale({
-      x: Number.isFinite(Number(plan.scaleX)) ? Number(plan.scaleX) : plan.scale,
+      x: (layer.mirror ? -1 : 1) * (Number.isFinite(Number(plan.scaleX)) ? Number(plan.scaleX) : plan.scale),
       y: Number.isFinite(Number(plan.scaleY)) ? Number(plan.scaleY) : plan.scale,
     })
     .position(plan.position)
@@ -262,11 +263,17 @@ function buildLocalVideoItem(event, layer, plan, playAt = null) {
       ...timingMetadata(playAt, layer.persistent === true && event.mode === "start", playAt === null ? null : animationLightFor({
         url: plan.url, kind: layer.kind, position: plan.position, radius: layer.radius, destination: layer.destination,
         dpi: event.dpi, duration: Array.isArray(plan.duration) ? plan.duration[0] : plan.duration, loop: layer.persistent === true && event.mode === "start",
-      }), playAt === null ? null : animationClipArea(layer, event.spellId), layer.effect?.fadeInMs),
+      }), playAt === null ? null : animationClipArea(layer, event.spellId), layer.effect?.fadeInMs, {
+        ...(layer.pose ? { pose: layer.pose } : {}),
+        ...(layer.offsetMs ? { offsetMs: layer.offsetMs } : {}),
+        ...(layer.duration ? { stopMs: layer.duration } : {}),
+        ...(layer.fadeOutMs ? { fadeOutMs: layer.fadeOutMs } : {}),
+      }),
     })
     .name(LOCAL_NAME);
   // Embers applies attachedTo after position/scale/rotation. Keeping that
   // order lets OBR register the final pose and then bind it to the target.
+  if (layer.opacity != null) builder.opacity(layer.opacity);
   if (attachedTo) builder.attachedTo(attachedTo);
   return builder.build();
 }
@@ -391,14 +398,14 @@ function reactTo(event, layer, plan, playAt, duration, loop) {
 }
 
 // Without a host clock only the local overlay changes. Never edit a scene token.
-function fadeLocalField(itemId, duration, epoch) {
+function fadeLocalField(itemId, duration, epoch, out = false) {
   const start = Date.now();
   const step = async () => {
     if (!activeLocalVideoIds.has(itemId) || (epoch != null && !isCurrentSceneEpoch(epoch))) return;
     const t = Math.min(1, Math.max(0, (Date.now() - start) / duration));
     try {
       await OBR.scene.local.updateItems([itemId], items => {
-        for (const item of items) if (item.id === itemId) item.opacity = t * t * (3 - 2 * t);
+        for (const item of items) if (item.id === itemId) item.opacity = out ? 1 - t * t * (3 - 2 * t) : t * t * (3 - 2 * t);
       });
     } catch (error) {
       console.warn("[embers-matched] local fade:", error?.message || error);
@@ -465,6 +472,7 @@ async function renderLayer(event, layer, playAt = null) {
       const attachmentId = layerAttachmentId(event, layer);
       entries.push({
         itemId: item.id,
+        fadeOutMs: isPersistentStart ? layer.fadeOutMs : 0,
         targetId: String(layer.targetId || "").trim(),
         anchor: String(layer.anchor || "").trim(),
         attachmentId,
@@ -505,6 +513,8 @@ async function renderEvent(event) {
   if (!markEvent(event.eventId)) return false;
   const lifecycleId = String(event.lifecycleId || "").trim();
   let layers = await visiblePartyLayers(event, Array.isArray(event.layers) ? event.layers : []);
+  // A host without local image substitution retains its single native weapon.
+  if (!hostAnimation()) layers = layers.filter(l => l.pose !== "replace");
   if (event.spellId === "xanathar-nemici-in-abbondanza" && layers.some(l => l.localOthers)) {
     const people = await OBR.scene.items.getItems(t => t.type === "IMAGE" && t.layer === "CHARACTER"
       && !t.attachedTo && t.visible !== false && !event.targetIds.includes(t.id)).catch(() => []);
@@ -630,7 +640,13 @@ async function clearLifecycleVisuals(
   }
   const uniqueRemoveIds = [...new Set(remove)];
   if (uniqueRemoveIds.length) {
-    await Promise.all(uniqueRemoveIds.map((itemId) => deleteLocalItem(itemId, sceneEpoch)));
+    await Promise.all(uniqueRemoveIds.map(async itemId => {
+      const fade = entries.find(entry => entry.itemId === itemId)?.fadeOutMs;
+      if (fade && activeLocalVideoIds.has(itemId)) {
+        fadeLocalField(itemId, fade, sceneEpoch, true);
+        scheduleIndependent(() => deleteLocalItem(itemId, sceneEpoch), fade);
+      } else await deleteLocalItem(itemId, sceneEpoch);
+    }));
   }
 }
 
@@ -824,9 +840,14 @@ async function buildSceneVisualEvent({
     unit: String(parsedGridScale.unit || "m"),
   };
   const geometry = await readGeometry(
-    normalizeIdList([normalizedCasterId, ...normalizedTargetIds]),
+    normalizeIdList([normalizedCasterId, ...normalizedTargetIds, ...(spellId === "spiritual-weapon" ? [zoneId] : [])]),
     sceneDpi,
   );
+  if (spellId === "spiritual-weapon" && zoneId) {
+    const root = geometry.find(g => g.id === zoneId)?.center;
+    if (root) facts = { ...facts, root };
+    else if (facts?.cue) return { event: null, reason: "missing-root" };
+  }
   const casterGeometry = geometry.find((entry) => entry.id === normalizedCasterId) || null;
   const caster = casterGeometry || (
     normalizedCasterId ? await getCasterCenter(normalizedCasterId) : null
@@ -908,7 +929,7 @@ async function emitVisual({
     if (!event.layers.length) return { sent: false, reason: "no-one-shot-layers" };
   }
   // A single illusion also owns secondary anchors outside its beneficiary list.
-  if (partial && !["xanathar-nemici-in-abbondanza", "mislead", "warding-bond"].includes(spellId)) event.partial = true;
+  if (partial && !["phb2014-duello-obbligato", "xanathar-nemici-in-abbondanza", "mislead", "warding-bond"].includes(spellId)) event.partial = true;
   // AN-1: the instant of the cast on the host's common clock, for every window (none on Owlbear).
   const castAt = clockNow();
   if (castAt !== null) event.startAt = castAt;
@@ -924,6 +945,7 @@ async function emitVisual({
   }
   try {
     // A hidden caster or target: only the GM sees the animation (lot L16).
+    if (spellId === "spiritual-weapon" && zoneId) targetIds = [...(targetIds || []), zoneId];
     const destination = await broadcastDestinationForTokens([casterId, ...(Array.isArray(targetIds) ? targetIds : [])]);
     await OBR.broadcast.sendMessage(
       EMBERS_MATCHED_VISUAL_CHANNEL,
@@ -1011,7 +1033,7 @@ function removedTargetIds(beforeTargets, afterTargets) {
 
 export async function emitMatchedVisualEndsFromMutation(
   mutation,
-  { sceneEpoch = null } = {},
+  { sceneEpoch = null, history = null } = {},
 ) {
   if (String(mutation?.status || "") !== "applied") return { sent: 0 };
   const changes = Array.isArray(mutation?.changes)
@@ -1020,6 +1042,8 @@ export async function emitMatchedVisualEndsFromMutation(
       ? mutation.plan.changes
       : [];
   if (!mutation.duplicate) {
+    const strike = committedStrike(history, changes);
+    if (strike) void emitMatchedSpellVisual({ ...strike, sceneEpoch }).catch(error => console.warn("[spell] smite", error));
     for (const reaction of reactionVisuals(mutation?.plan?.reactionRecords)) {
       void emitMatchedSpellVisual({ ...reaction, sceneEpoch }).catch(() => {});
     }
@@ -1221,12 +1245,47 @@ function pruneDetachedLayers(items) {
   if (!Array.isArray(items)) return;
   for (const entries of activeLifecycleVisuals.values()) {
     for (const entry of entries) {
-      if ((entry.zoneId && !items.some(t => t.id === entry.zoneId))
+      if ((entry.zoneId && !items.some(t => t.id === entry.zoneId && !t.metadata?.["com.thebigpicture.initiative/spellSource"]?.covered))
           || (entry.reductionId && !activeHarm(items.find(t => t.id === entry.reductionId)))) {
         void deleteLocalItem(entry.itemId, entry.sceneEpoch);
       }
     }
   }
+}
+
+// Observe committed map positions on each client. No movement, attacks or visibility
+// information are written back to the scene. The trail is silent on a fresh snapshot.
+function movementObserver() {
+  let previous = new Map(), covered = new Set(), epoch;
+  return items => {
+    const current = currentSceneEpoch();
+    const next = new Map(), blocked = new Set();
+    for (const token of items || []) {
+      if (token.metadata?.["com.thebigpicture.initiative/spellSource"]?.covered) blocked.add(token.id);
+      if (!token.position || token.visible === false || token.layer !== "CHARACTER") continue;
+      const spells = token.metadata?.["com.thebigpicture.initiative/meta"]?.["com.thebigpicture.initiative/spells"];
+      const spell = Array.isArray(spells) && spells.find(s => s.spellId === "xanathar-colpo-dello-zefiro" && s.casterId === token.id);
+      if (!spell?.instanceId) continue;
+      const old = epoch === current && previous.get(spell.instanceId);
+      const now = Date.now();
+      const last = old?.last || 0;
+      const pos = { ...token.position, last };
+      next.set(spell.instanceId, pos);
+      if (!old || last + 1150 > now || Math.hypot(pos.x - old.x, pos.y - old.y) < 1) continue;
+      pos.last = now;
+      const rotation = Math.atan2(pos.y - old.y, pos.x - old.x) * 180 / Math.PI;
+      void buildSceneVisualEvent({ spellId: spell.spellId, casterId: token.id, targetIds: [],
+        resolvedEventId: spell.instanceId + ":move:" + now, resolvedLifecycleId: spell.instanceId,
+        facts: { cue: "move", rotation }, originEpoch: current,
+      }).then(({ event }) => {
+        if (event && isCurrentSceneEpoch(current)) return renderEvent({ ...event, startAt: clockNow() });
+      }).catch(error => console.warn("[spell] trail", error));
+    }
+    if (epoch === current && [...covered].some(id => !blocked.has(id))) scheduleRehydration(110);
+    previous = next;
+    covered = blocked;
+    epoch = current;
+  };
 }
 
 export function mountEmbersMatchedVisualRenderer() {
@@ -1243,7 +1302,8 @@ export function mountEmbersMatchedVisualRenderer() {
     const scheduleEvent = hasOneShotLayers(localEvent) ? scheduleIndependent : schedule;
     scheduleEvent(() => renderEvent(localEvent), 0, localEvent?.lifecycleId);
   });
-  const stopAnchors = OBR.scene.items?.onChange?.(pruneDetachedLayers);
+  const track = movementObserver();
+  const stopAnchors = OBR.scene.items?.onChange?.(items => { pruneDetachedLayers(items); track(items); });
   unsubscribe = () => { stopHits?.(); stopClips?.(); stopAnchors?.(); };
   // Every client follows the scene itself: on players the shared scene epoch is not driven by the
   // GM-only mutation service, so a scene change would otherwise leave the previous scene's state.

@@ -8,7 +8,8 @@ import { cacheAnimations } from "../src/platform/obr/index.js";
 
 test("every clip of the matched visuals once, on JB2A's free library, each variant and suffix", () => {
   const urls = matchedVisualAssetUrls();
-  assert.ok(urls.length >= 175, `${urls.length} clip`);
+  // Six former JB2A modules are now local transparent clips.
+  assert.ok(urls.length >= 169, `${urls.length} clip`);
   assert.equal(new Set(urls).size, urls.length);
   for (const url of urls) {
     assert.ok(url.startsWith(`${EMBERS_ASSET_BASE_URL}/`), url);

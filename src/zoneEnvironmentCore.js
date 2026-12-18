@@ -94,6 +94,7 @@ export function zoneEffectsOf(item) {
     return line ? [{ ...wall, line }] : [];
   }
   if (zone.role !== "root") return [];
+  if (["darkness","daylight"].includes(spellId) && item.metadata?.["com.thebigpicture.initiative/spellSource"]?.covered) return [];
   if (spellId === "wall-of-force") return forceWall(item);
   return ZONE_EFFECTS_BY_SPELL[spellId] ?? [];
 }
