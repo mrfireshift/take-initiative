@@ -1,6 +1,7 @@
 import { createFiveToolsArchiveStore } from "./fiveToolsArchiveStore.js";
 import { fiveToolsCollection, fiveToolsMonsterToStatblock } from "./fiveToolsMonsterCore.js";
-import { monsterStatblockTextRecord, monsterStatblockTextView } from "./monsterStatblockTextCore.js";
+import { monsterStatblockTextKey, monsterStatblockTextRecord, monsterStatblockTextView } from "./monsterStatblockTextCore.js";
+import { placedMonsterText } from "#platform";
 import { createMonsterStatblockTextStore } from "./monsterStatblockTextStore.js";
 import { notifyContentLibraryDirty } from "./contentLibraryCore.js";
 
@@ -10,7 +11,8 @@ import { notifyContentLibraryDirty } from "./contentLibraryCore.js";
 // Read once per reference and revision (the card's monster profile): the console reloads on every change of the tokens,
 // and none of those reads the browser's memory again. The import keeps the record before it writes the card, so the
 // card's new revision finds it, in this page and in a console open in another popover.
-export function createMonsterStatblockTextLoader({ store = createMonsterStatblockTextStore(), archive = () => createFiveToolsArchiveStore() } = {}) {
+export function createMonsterStatblockTextLoader({ store = createMonsterStatblockTextStore(), archive = () => createFiveToolsArchiveStore(),
+  placed = placedMonsterText } = {}) {
   const views = new Map();
   const archiveViews = new Map();
   const cacheKey = (ref, revision) => `${String(ref).toLowerCase()}::${revision}`;
@@ -32,7 +34,18 @@ export function createMonsterStatblockTextLoader({ store = createMonsterStatbloc
     return fromBooks;
   }
   return {
-    view(ref, { fromArchive = false, revision = "" } = {}) {
+    async view(ref, { fromArchive = false, revision = "", itemId = "" } = {}) {
+      // Private versions have precedence even if another monster with this ref is already cached.
+      // Never publish them to the shared text store. Form and bestiary reads have no itemId.
+      if (itemId) {
+        const wanted = monsterStatblockTextKey(ref);
+        const copy = placed(itemId, wanted);
+        if (copy && copy.record?.key === wanted && monsterStatblockTextKey(copy.record.ref) === wanted) {
+          const pinned = "asset/" + copy.revision;
+          if (!views.has(pinned)) views.set(pinned, monsterStatblockTextView(copy.record));
+          return views.get(pinned);
+        }
+      }
       const key = cacheKey(ref, revision);
       if (!views.has(key)) {
         const pending = read(ref, fromArchive).catch(() => null);

@@ -3311,7 +3311,7 @@ function renderMonsterTraits(hasResources) {
   for (const id of ["classBuildSummary", "classFeatureActiveTitle", "classFeatureActive", "classFeatureListTitle", "classFeatureList"]) $(id).hidden = !!ref;
   for (const id of ["classFeatureResourcesTitle", "classFeatureResources"]) $(id).hidden = !!ref && !hasResources;
   if (!ref) return;
-  void statblockTextLoader().view(ref, { fromArchive: profile?.[MONSTER_PROFILE_FIELD]?.source === "5etools",
+  void statblockTextLoader().view(ref, { itemId: item?.metadata?.[META_KEY]?.assetMonster ? item.id : "", fromArchive: profile?.[MONSTER_PROFILE_FIELD]?.source === "5etools",
     revision: JSON.stringify(profile?.[MONSTER_PROFILE_FIELD] || null) }).then((view) => {
     if (box.dataset.ref !== ref) return;
     const entries = pcAttackMonsterTraitEntries(view);
@@ -5167,7 +5167,7 @@ async function renderStatblockText() {
     return;
   }
   // The one kept at its import, else the monster in the archive's books kept in this browser (lotto 4b).
-  const view = await statblockTextLoader().view(ref, { fromArchive: profile?.[MONSTER_PROFILE_FIELD]?.source === "5etools",
+  const view = await statblockTextLoader().view(ref, { itemId: item?.metadata?.[META_KEY]?.assetMonster ? item.id : "", fromArchive: profile?.[MONSTER_PROFILE_FIELD]?.source === "5etools",
     revision: JSON.stringify(profile?.[MONSTER_PROFILE_FIELD] || null) });
   if (block.dataset.ref !== ref) return;
   const body = $("statblockText");

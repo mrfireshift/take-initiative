@@ -275,7 +275,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(!ref) return Object.assign(shapeEntries,{view:shape?shapeView:null});
     statblockText ||= createMonsterStatblockTextLoader();
     // Read again only when the card's monster changes (a new import): the reloads on every token change cost nothing.
-    const view=await statblockText.view(ref,{fromArchive:card[MONSTER_PROFILE_FIELD]?.source==="5etools",
+    const view=await statblockText.view(ref,{itemId:item?.metadata?.[META_KEY]?.assetMonster?item.id:"",fromArchive:card[MONSTER_PROFILE_FIELD]?.source==="5etools",
       revision:JSON.stringify(card[MONSTER_PROFILE_FIELD] || null)}).catch(()=>null);
     return Object.assign([...shapeEntries,...pcAttackMonsterTraitEntries(view)],{view:shape?shapeView:view});
   }

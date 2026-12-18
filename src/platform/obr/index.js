@@ -33,6 +33,11 @@ export function hostClock() {
   return null;
 }
 
+// LA-D45: Owlbear has no private VTT asset catalog.
+export function placedMonsterText() {
+  return null;
+}
+
 // AN-4 of the VTT: on Owlbear no token reaction and no shake.
 export function hostAnimation() {
   return null;

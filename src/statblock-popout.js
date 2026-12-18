@@ -85,7 +85,7 @@ async function statblockView(item) {
   if (shapeRef) return loader.view(shapeRef, { fromArchive: true, revision: shapeRef }).catch(() => null);
   const ref = monsterStatblockTextRef({ isGM: true, attitude: meta.attitude, card });
   if (!ref) return null;
-  return loader.view(ref, { fromArchive: card[MONSTER_PROFILE_FIELD]?.source === "5etools",
+  return loader.view(ref, { itemId: meta.assetMonster ? item.id : "", fromArchive: card[MONSTER_PROFILE_FIELD]?.source === "5etools",
     revision: JSON.stringify(card[MONSTER_PROFILE_FIELD] || null) }).catch(() => null);
 }
 

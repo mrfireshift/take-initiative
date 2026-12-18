@@ -80,7 +80,7 @@ export async function loadMonsterReactions(obr = OBR, { npcs = null } = {}) {
     const card = meta.initiativeCard || {};
     const ref = monsterStatblockTextRef({ isGM: true, attitude: meta.attitude, card });
     if (!ref) return;
-    const view = await monsterStatblockLoader.view(ref, { fromArchive: card[MONSTER_PROFILE_FIELD]?.source === "5etools",
+    const view = await monsterStatblockLoader.view(ref, { itemId: meta.assetMonster ? item.id : "", fromArchive: card[MONSTER_PROFILE_FIELD]?.source === "5etools",
       revision: JSON.stringify(card[MONSTER_PROFILE_FIELD] || null) }).catch(() => null);
     const reactions = monsterReactionsFromView(view);
     if (reactions.length) result[item.id] = reactions;

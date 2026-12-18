@@ -11,6 +11,13 @@ import { RECORDS_MOVED_NOTICE, moveBrowserRecords, recordDatabasePlace } from ".
 
 export const platformName = "vtt";
 
+// LA-D45, host 1.54. An older host has only the ordinary text store and the books.
+export function placedMonsterText(id, key) {
+  const host = findHost();
+  if (!host || hostContractError(host) || typeof host.monsterText !== "function") return null;
+  return host.monsterText(id, key);
+}
+
 let cached = null;
 
 export function capabilities() {
