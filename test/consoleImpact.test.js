@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { struckTargets, areaImpacts, impactBatch } from "../src/consoleImpactCore.js";
+import { struckTargets, areaImpacts, featureImpactTimings, impactBatch } from "../src/consoleImpactCore.js";
 
 test("confirmed hits, including zero HP loss, secondary, burst and a save for half", () => {
   assert.deepEqual(struckTargets([{id:"a", outcome:"hit", appliedHpDelta:0}, {id:"b", outcome:"critical"},
@@ -23,4 +23,11 @@ test("every token once, earliest contact, default without a clip, no extra targe
   assert.equal(result.length, 50);
   assert.deepEqual(result[0], { tokenId:"0", at:1300, color:"#ffeecc" });
   assert.equal(result[49].at, 1090);
+});
+
+test("a blow of a class feature colours its target as it lands, the others as their clips start", () => {
+  const phases = [{ accent: 9 }];
+  assert.deepEqual(featureImpactTimings(["a"], 1000, { strike: "target", phases }), [{ tokenId: "a", at: 1300 }]);
+  assert.deepEqual(featureImpactTimings(["a", "b"], 1000, { phases }), [{ tokenId: "a", at: 1000 }, { tokenId: "b", at: 1000 }]);
+  assert.deepEqual(featureImpactTimings(["a"], undefined, { strike: "target", phases }), [], "no clips: at once");
 });

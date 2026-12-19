@@ -16,6 +16,14 @@ const UNBREAKABLE = `${COLLEGE}dell-incanto-maesta-inviolabile`;
 const ANIMATING = `${COLLEGE}della-creazione-creazione-animata`;
 const BLADE = `${COLLEGE}delle-spade-virtuosismo-della-lama`;
 const DEFENSIVE = `${BLADE}-virtuosismo-difensivo`;
+const SLASHING = `${BLADE}-virtuosismo-tagliente`;
+const MOBILE = `${BLADE}-virtuosismo-mobile`;
+const MANTLE = `${COLLEGE}dell-incanto-manto-di-ispirazione`;
+const PSYCHIC = `${COLLEGE}dei-sussurri-lame-psichiche`;
+const DREAD = `${COLLEGE}dei-sussurri-parole-di-terrore`;
+const SECRETS = `${COLLEGE}dei-sussurri-conoscenze-dell-ombra`;
+const CUTTING = `${COLLEGE}della-sapienza-parole-taglienti`;
+const CREATING = `${COLLEGE}della-creazione-compimento-della-creazione`;
 const POOL = "bardo-ispirazione-bardica-usi";
 const CHANNEL = `${ID}/embers-matched-visual`;
 const clone = (value) => (value === undefined ? undefined : structuredClone(value));
@@ -34,11 +42,13 @@ const bard = (id, x, subclassId, enabledClassFeatureIds) => token(id, x, {
     quickActions: [{ id: "sword", label: "Stocco", kind: "attack", range: "melee", components: [{ type: "piercing", formula: "1d8+3" }] }] },
   classFeatureState: { version: 1, resources: { [POOL]: { current: 3, maximum: 3, unlimited: false } }, instances: [] },
 });
-const scene = { metadata: { [`${ID}/state`]: { order: ["voice", "charm", "maker", "blade", "ogre", "chair"], current: 3, round: 1 } }, items: [
+const scene = { metadata: { [`${ID}/state`]: { order: ["voice", "charm", "maker", "blade", "whisper", "sage", "ogre", "chair"], current: 3, round: 1 } }, items: [
   bard("voice", 0, `${COLLEGE}dell-eloquenza`, [CONTAGIOUS, UNSETTLING]),
-  bard("charm", 150, `${COLLEGE}dell-incanto`, [ENTHRALLING, MAJESTY, UNBREAKABLE]),
-  bard("maker", 300, `${COLLEGE}della-creazione`, [ANIMATING]),
-  bard("blade", 450, `${COLLEGE}delle-spade`, [BLADE, DEFENSIVE]),
+  bard("charm", 150, `${COLLEGE}dell-incanto`, [ENTHRALLING, MAJESTY, UNBREAKABLE, MANTLE]),
+  bard("maker", 300, `${COLLEGE}della-creazione`, [ANIMATING, CREATING]),
+  bard("blade", 450, `${COLLEGE}delle-spade`, [BLADE, DEFENSIVE, SLASHING, MOBILE]),
+  bard("whisper", 900, `${COLLEGE}dei-sussurri`, [PSYCHIC, DREAD, SECRETS]),
+  bard("sage", 1050, `${COLLEGE}della-sapienza`, [CUTTING]),
   token("ogre", 600), token("chair", 750), token("far", 6000),
 ] };
 let selection = [];
@@ -110,6 +120,10 @@ const until = async (ready, label = "") => { for (let i = 0; i < 400 && !ready()
 const meta = (id) => scene.items.find((item) => item.id === id).metadata[META_KEY];
 const instances = (id) => meta(id).classFeatureState.instances;
 const self = [at("bard", 75)];
+// The scene's items are frozen once written: a thawed copy takes their place.
+const edit = (id, change) => { scene.items = scene.items.map((item) => { if (item.id !== id) return item;
+  const copy = structuredClone(item); change(copy.metadata[META_KEY]); return copy; }); };
+const rested = (id) => edit(id, (value) => { value.classFeatureState.resources = {}; value.conditions = { version: 2, instances: [] }; delete value.pcAttackState; });
 
 test("each college feature on the approved timing, on the right creature", () => {
   assert.deepEqual(plan(build(CONTAGIOUS)), [["f-voice-B", "caster", 0, false], ["f-gift-B", "target", 12, false], ["f-die-B", "target", 62, true]]);
@@ -204,4 +218,137 @@ test("Virtuosismo Difensivo from the console closes the guard on the Bard, not o
   await strike("hit", { componentAmounts: { c1: 5 }, activations: [{ id: DEFENSIVE, amount: 4, type: "piercing" }] });
   await until(() => events.length === 1, "guard");
   assert.deepEqual([events[0].casterId, events[0].targetIds, clips(events[0])], ["blade", ["blade"], ["f-guard-B"]]);
+});
+
+test("the other college features on the approved timing, towards the right creature", () => {
+  assert.deepEqual(plan(build(SLASHING)), [["f-slash-B", "target", 0, false]]);
+  assert.deepEqual(plan(build(MOBILE)), [["f-thrust-B", "target", 0, false]]);
+  assert.deepEqual(plan(build(PSYCHIC)), [["f-psyblade-B", "target", 0, false]]);
+  assert.deepEqual(plan(build(CUTTING)), [["f-voice-B", "caster", 0, false], ["f-cutting-B", "target", 12, false]]);
+  assert.deepEqual(plan(build(MANTLE, [at("a", 300), at("b", 450)])), [["f-mantle-B", "caster", 0, false], ["f-bestow-B", "target", 14, false], ["f-bestow-B", "target", 14, false]]);
+  assert.deepEqual(plan(build(DREAD)), [["f-dread-B", "target", 0, false], ["f-dreaded-B", "target", 42, true]]);
+  assert.deepEqual(plan(build(SECRETS)), [["f-secret-B", "target", 0, false], ["f-secrets-B", "target", 36, true]]);
+  assert.deepEqual(plan(build(CREATING)), [["f-voice-B", "caster", 0, false], ["f-create-B", "target", 12, false]]);
+  assert.deepEqual(plan(build(CREATING, [])), [["f-voice-B", "caster", 0, false]], "no object on the map: the voice alone");
+  // The blades and the blows leave the Bard: to the left they are mirrored.
+  for (const feature of [SLASHING, MOBILE, PSYCHIC]) {
+    const right = build(feature).layers[0], left = build(feature, [at("ogre", -525)]).layers[0];
+    assert.notDeepEqual([right.rotation, right.mirror, right.flip, right.scaleX, right.scaleY], [left.rotation, left.mirror, left.flip, left.scaleX, left.scaleY], feature);
+  }
+});
+
+test("Parole di Terrore and Conoscenze dell'Ombra: the GM and the Bard's player alone, at once and after a reload", async () => {
+  const { visiblePartyLayers } = await import("../src/partyView.js");
+  const { default: OBR } = await import("@owlbear-rodeo/sdk");
+  const before = [OBR.player.getRole, OBR.player.getId];
+  edit("whisper", (value) => { value.assignedPlayer = { id: "lina", name: "Lina" }; });
+  edit("ogre", (value) => { value.assignedPlayer = { id: "marco", name: "Marco" }; });
+  const seenBy = async (role, id, layers, feature) => {
+    OBR.player.getRole = async () => role;
+    OBR.player.getId = async () => id;
+    return (await visiblePartyLayers({ spellId: feature, mode: "start", casterId: "whisper", targetIds: ["ogre"] }, layers)).length;
+  };
+  try {
+    for (const feature of [DREAD, SECRETS]) {
+      const { layers } = buildMatchedVisualEvent({ spellId: feature, casterId: "whisper", caster: at("whisper", 975), targets: [at("ogre", 675)],
+        targetIds: ["ogre"], eventId: "p", lifecycleId: "p", sceneDpi: 150, mode: "start" });
+      const loops = rehydrationLayers(layers);
+      assert.equal(loops.length, 1);
+      for (const shown of [layers, loops]) {
+        assert.equal(await seenBy("GM", "gm", shown, feature), shown.length);
+        assert.equal(await seenBy("PLAYER", "lina", shown, feature), shown.length, "the Bard's player");
+        assert.equal(await seenBy("PLAYER", "marco", shown, feature), 0, "the victim's player");
+        assert.equal(await seenBy("PLAYER", "table", shown, feature), 0, "the table's screen");
+      }
+    }
+  } finally {
+    [OBR.player.getRole, OBR.player.getId] = before;
+    for (const id of ["whisper", "ogre"]) edit(id, (value) => { delete value.assignedPlayer; });
+  }
+});
+
+test("from the card: the two secrets hold and end; the creation lands on the object selected within 3 m, if any", async () => {
+  for (const [featureId, loop] of [[DREAD, "f-dreaded-B"], [SECRETS, "f-secrets-B"]]) {
+    events.length = 0;
+    await activateClassFeature({ sourceId: "whisper", featureId, targetIds: [featureId === DREAD ? "ogre" : "chair"] });
+    await until(() => events.length === 1, featureId);
+    assert.equal(clips(events[0]).at(-1), loop);
+    const { instanceId } = instances("whisper").find((entry) => entry.featureId === featureId);
+    await deactivateClassFeature("whisper", instanceId);
+    await until(() => events.length === 2, featureId);
+    assert.deepEqual([events[1].mode, events[1].lifecycleId], ["end", instanceId]);
+  }
+  const pool = `${CREATING}-usi`;
+  for (const [picked, targets, shown] of [[["maker", "blade"], ["blade"], ["f-voice-B", "f-create-B"]], [["maker"], [], ["f-voice-B"]], [["far"], [], ["f-voice-B"]]]) {
+    events.length = 0;
+    selection = picked;
+    await activateClassFeature({ sourceId: "maker", featureId: CREATING });
+    await until(() => events.length === 1, picked.join());
+    assert.deepEqual([events[0].targetIds, clips(events[0])], [targets, shown], picked.join());
+    assert.equal(meta("maker").classFeatureState.resources[pool].current, 0, "the use is spent either way");
+    rested("maker");
+  }
+});
+
+test("Cutting Words: on the creature that rolled, once a Bard, from the damage's own command or spent by hand", async () => {
+  const { cuttingWordsVisuals } = await import("../src/partyResults.js");
+  const record = { id: "voice", reactionId: "cutting-words", reactorId: "sage" };
+  assert.deepEqual(cuttingWordsVisuals([record, { ...record, id: "charm" }, { id: "voice", reactionId: "parry", reactorId: "blade" }], "ogre", "cmd"),
+    [{ featureId: CUTTING, casterId: "sage", targetIds: ["ogre"], eventId: "cmd:cutting-words:sage" }]);
+  assert.deepEqual([cuttingWordsVisuals(undefined, "ogre", "cmd"), cuttingWordsVisuals([record], "", "cmd")], [[], []]);
+  // An attack from the console, its damage cut by the Bard.
+  events.length = 0;
+  const attacks = createPcAttackRuntime({ postDamage: async () => [], refreshLabels: async () => {} });
+  const { sceneIdentity } = await attacks.getPcAttackPresentation("blade", "sword");
+  await attacks.executePcAttack({ sourceId: "blade", actionId: "sword", targetId: "voice", sceneIdentity, outcome: "hit", expectedDefenses: {},
+    componentAmounts: { c1: 9 }, activations: [],
+    damageReactions: [{ reactionId: "cutting-words", reactorId: "sage", reactorName: "Saggia", featureId: CUTTING, targetId: "voice", amount: 5 }] });
+  await until(() => events.length === 1, "cut");
+  assert.deepEqual([events[0].casterId, events[0].targetIds, clips(events[0])], ["sage", ["blade"], ["f-voice-B", "f-cutting-B"]]);
+  assert.equal(meta("voice").hp, 36);
+  // By hand, for an attack roll: the one other creature selected; none or several, no clip.
+  const { adjustClassFeatureResource } = await import("../src/classFeatureRuntime.js");
+  for (const [picked, count] of [[["sage", "ogre"], 1], [[], 0], [["ogre", "chair"], 0]]) {
+    events.length = 0;
+    selection = picked;
+    rested("sage");
+    await adjustClassFeatureResource("sage", POOL, { delta: -1 }, { featureId: CUTTING });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.equal(events.length, count, picked.join());
+    if (count) assert.deepEqual([events[0].targetIds, clips(events[0])], [["ogre"], ["f-voice-B", "f-cutting-B"]]);
+  }
+});
+
+test("from the console: the psychic blade and the push on the target, the second arc on the second creature, the mantle on who moves", async () => {
+  const impacts = [];
+  const attacks = createPcAttackRuntime({ postDamage: async () => [], refreshLabels: async () => {},
+    emitFeature: async (event) => { impacts.push(event); } });
+  const used = async (sourceId, activation, more = {}) => {
+    impacts.length = 0;
+    rested(sourceId);
+    const { sceneIdentity } = await attacks.getPcAttackPresentation(sourceId, "sword");
+    await attacks.executePcAttack({ sourceId, actionId: "sword", targetId: "ogre", sceneIdentity, outcome: "hit", expectedDefenses: {},
+      componentAmounts: { c1: 1 }, activations: [activation], ...more });
+    await until(() => impacts.length === 1, activation.id);
+    return [impacts[0].featureId, impacts[0].casterId, impacts[0].targetIds, impacts[0].impactIds];
+  };
+  assert.deepEqual(await used("whisper", { id: PSYCHIC, amount: 3, type: "psychic" }), [PSYCHIC, "whisper", ["ogre"], ["ogre"]]);
+  assert.deepEqual(await used("blade", { id: MOBILE, amount: 3, type: "piercing" }), [MOBILE, "blade", ["ogre"], ["ogre"]]);
+  assert.deepEqual(await used("blade", { id: SLASHING, amount: 3, type: "piercing", secondaryTargetId: "chair" }, { expectedSecondaryDefenses: {} }),
+    [SLASHING, "blade", ["chair"], ["chair"]]);
+  impacts.length = 0;
+  scene.metadata = { ...scene.metadata, [`${ID}/state`]: { ...scene.metadata[`${ID}/state`], current: 1 } };
+  rested("charm");
+  const { sceneIdentity } = await attacks.getPcAttackPresentation("charm", "sword");
+  await attacks.executePcNoOpportunity({ sourceId: "charm", via: MANTLE, targetIds: ["voice", "blade"], sceneIdentity });
+  await until(() => impacts.length === 1, "mantle");
+  assert.deepEqual([impacts[0].featureId, impacts[0].casterId, impacts[0].targetIds], [MANTLE, "charm", ["voice", "blade"]]);
+});
+
+test("the sheet and the console say when the clips need a token selected", async () => {
+  const { pcAttackFeatureForm } = await import("../src/pcAttackFeatureFormCore.js");
+  const { CLASS_FEATURE_BY_ID } = await import("../src/classFeatureCatalog.js");
+  assert.match(pcAttackFeatureForm(CLASS_FEATURE_BY_ID.get(CUTTING)).note, /scala solo la risorsa\. .*seleziona sulla mappa la creatura bersaglio/);
+  assert.match(pcAttackFeatureForm(CLASS_FEATURE_BY_ID.get(CREATING)).note, /pedina dell'oggetto creato, entro 3 m/);
+  assert.equal(pcAttackFeatureForm(CLASS_FEATURE_BY_ID.get(MAJESTY)).note, undefined);
 });

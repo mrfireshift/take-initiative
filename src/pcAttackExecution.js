@@ -359,17 +359,23 @@ export function createPcAttackRuntime({
           }).catch(error => console.warn("[spell] held flame", error));
         }
       }
-      const shownFeatures=result.duplicate===true?[]:(plan.causality.activations || [])
-        .filter(activation=>activation.effect?.applied && featureScores.some(score=>score.id===activation.featureId));
+      // Each activation's clips on the creature they reach: the attacker (a guard), the die's second creature or the target.
+      const shownFeatures=result.duplicate===true?[]:(plan.causality.activations || []).flatMap(({featureId,effect,secondary})=>{
+        const score=featureScores.find(entry=>entry.id===featureId);
+        if(!score || !(effect?.applied || score.strike)) return [];
+        const onId=effect?.self?scope.item.id:score.strike==="secondary"?secondary?.targetId:targetItem.id;
+        return onId?[{featureId,onId,self:effect?.self===true}]:[];
+      });
+      const timedByFeature=shownFeatures.filter(({self})=>!self).map(({onId})=>onId);
       const spellShown=plan.causality.cantrip?.spellId || plan.causality.spell?.spellId || woven?.spellId;
-      for(const {featureId,effect} of scope.isCurrent()?shownFeatures:[]) {
-        void Promise.resolve().then(()=>emitFeature({featureId,casterId:scope.item.id,targetIds:[effect.self?scope.item.id:targetItem.id],
+      for(const {featureId,onId,self} of scope.isCurrent()?shownFeatures:[]) {
+        void Promise.resolve().then(()=>emitFeature({featureId,casterId:scope.item.id,targetIds:[onId],
           eventId:`${attackInstanceId}:${featureId}`,lifecycleId:`${attackInstanceId}:${featureId}`,sceneEpoch:scope.epoch,
-          ...(spellShown||effect.self?{}:{impactIds:[targetItem.id]})}))
+          ...((spellShown && onId===targetItem.id)||self?{}:{impactIds:[onId]})}))
           .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
       }
       if(result.duplicate!==true && (reached || steel || mockery || (attempt && request.outcome==="miss"))) animateCantrip({
-        timedIds:shownFeatures.some(({effect})=>!effect.self)?[targetItem.id]:[],
+        timedIds:timedByFeature,
         ...(attempt ? {facts:{outcomes:{[targetItem.id]:request.outcome}}} : {}),
         ...(mockery ? {facts:mockeryFacts(targetItem, request.outcome)} : {}),
         ...(steel ? {facts:{strike:true,first:plan.causality.spell.firstOfCast,outcomes:{[targetItem.id]:request.outcome}}} : {}),
@@ -378,7 +384,7 @@ export function createPcAttackRuntime({
         targetIds:[targetItem.id,...(woven?.secondaryTargetId?[woven.secondaryTargetId]:[])],eventId:attackInstanceId,
         lifecycleId:withPill?`${attackInstanceId}:spell`:attackInstanceId,persistent:withPill,scope});
       if(result.duplicate!==true && scope.isCurrent()) {
-        const animated = reached ? [targetItem.id,woven?.secondaryTargetId] : [];
+        const animated = reached ? [targetItem.id,woven?.secondaryTargetId,...timedByFeature] : [];
         announceImpacts(struckTargets(plan.causality.targets).filter(id=>!animated.includes(id)),scope.epoch);
       }
       const warnings=[];
@@ -621,7 +627,8 @@ export function createPcAttackRuntime({
   }
   // Grapple and Shove (pcAttackManeuverCore.js), and the end of a grapple: actions of their own, the same command path.
   // The plan is built from the creatures read now; the draft keeps it for a retry after a lost acknowledgement.
-  async function runManeuver(request,decision,build) {
+  // shown: the clips of a feature with its own, once, after the commit.
+  async function runManeuver(request,decision,build,shown=null) {
     const {sourceId}=request;
     if(busy.has(sourceId)) throw new Error("Registrazione già in corso.");
     busy.add(sourceId);
@@ -647,6 +654,7 @@ export function createPcAttackRuntime({
           error.message="Lo stato è cambiato prima del commit (creature o condizioni). Riapri l'azione e verifica.";
         throw error;
       }
+      if(shown && result.duplicate!==true && scope.isCurrent()) shown(scope,attackInstanceId);
       const warnings=[];
       // The pills changed without damage: the map labels of the creatures concerned.
       if(result.duplicate!==true && scope.isCurrent() && plan.labelTargetIds?.length) {
@@ -698,6 +706,11 @@ export function createPcAttackRuntime({
         const targetItems=targetIds.length?await api.scene.items.getItems(targetIds):[];
         if(targetItems.length!==targetIds.length) throw new Error("Una creatura scelta non è più presente nella scena.");
         return buildPcNoOpportunityMutation({featureId:request.via || "",sourceItem:scope.item,turnState:scope.turnState,targetItems,attackInstanceId});
+      },(scope,attackInstanceId)=>{
+        if(!featureScores.some(score=>score.id===request.via)) return;
+        void Promise.resolve().then(()=>emitFeature({featureId:request.via,casterId:sourceId,targetIds,
+          eventId:`${attackInstanceId}:${request.via}`,lifecycleId:`${attackInstanceId}:${request.via}`,sceneEpoch:scope.epoch}))
+          .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
       });
   }
   // Preparare → Un incantesimo (after lot T6e of docs/STUDIO_AZIONI_DI_TURNO.md): the hold in one command, read on the live

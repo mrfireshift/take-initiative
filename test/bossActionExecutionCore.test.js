@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { cuttingWordsVisuals } from "../src/partyResults.js";
 import { buildBossActionMutation, bossInstanceForItem, isBossActionCreature } from "../src/bossActionExecutionCore.js";
 import { scaledQuickHPAmount } from "../src/quickHpCore.js";
 
@@ -91,4 +92,14 @@ test("duplicate token preserves definition but gets independent boss instance; r
   assert.equal(bossInstanceForItem({...item,name:"Renamed"},profile),"instance-a");
   assert.notEqual(bossInstanceForItem({...item,id:"duplicate"},profile),"instance-a");
   assert.equal(isBossActionCreature({...target(),attachedTo:"auril-token"}),false);
+});
+
+// The clips of Cutting Words land on the monster that rolled: its History must name it.
+test("Cutting Words against a monster's attack: the History names the monster that rolled, for the clips", () => {
+  const words = { reactionId: "cutting-words", reactorId: "bard", reactorName: "Piumazzo", featureId: "bardo-collegio-della-sapienza-parole-taglienti",
+    targetId: target().id, amount: 4 };
+  const { payload } = plan({ damageReactions: [words] }).options.history;
+  const roller = payload.causality.actor;
+  assert.deepEqual(cuttingWordsVisuals(payload.damageReactions, roller?.tokenId || roller?.id, "action-one").map((event) => [event.casterId, event.targetIds]),
+    [["bard", [source().id]]]);
 });

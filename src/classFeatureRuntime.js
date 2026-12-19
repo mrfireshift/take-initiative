@@ -53,6 +53,7 @@ import {
 } from "./classFeatureCatalog.js";
 import { isMatchedClassFeatureVisual } from "./embersMatchedVisualCore.js";
 import { emitMatchedClassFeatureVisual } from "./embersMatchedVisualRenderer.js";
+import { directionFor } from "./spellDirection.js";
 import { spellSlotPoolId, spellSlotStatus } from "./spellSlotCore.js";
 import { quickActionResourcePools } from "./quickActionsCore.js";
 import {
@@ -376,6 +377,21 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
     if (outOfRange) throw classFeatureError("target-out-of-range");
   }
   return valid;
+}
+
+// A feature used on the character whose clips go on a token: the one selected within reach, or none.
+async function optionalVisualTargetIds(sourceId, feature, rangeMeters) {
+  return resolveTargetIds(sourceId, { ...feature, targetMode: "selection",
+    targeting: { mode: "single-target", rangeMeters, maxTargets: 1, excludeSource: true } }).catch(() => []);
+}
+
+// A die spent by hand (Cutting Words on an attack roll): the clips on the one other creature selected, if any.
+async function emitSpentFeatureVisual(sourceId, featureId, eventId) {
+  const selected = (await OBR.player.getSelection().catch(() => []) || []).filter((id) => id && id !== sourceId);
+  if (selected.length !== 1) return;
+  const [item] = await OBR.scene.items.getItems(selected).catch(() => []);
+  if (item?.layer !== "CHARACTER" || item.attachedTo) return;
+  await emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds: selected, eventId, lifecycleId: eventId });
 }
 
 async function loadEnabledClassFeatureSource(sourceId, feature) {
@@ -1914,10 +1930,11 @@ export async function activateClassFeature({
   );
   requireAppliedEffectsMutation(classFeatureMutation);
   if (isMatchedClassFeatureVisual(feature.id)) {
+    const optionalMeters = directionFor(feature.id)?.optionalTargetMeters;
     void emitMatchedClassFeatureVisual({
       featureId: feature.id,
       casterId: sourceItem.id,
-      targetIds: resolvedTargetIds,
+      targetIds: optionalMeters ? await optionalVisualTargetIds(sourceItem.id, feature, optionalMeters) : resolvedTargetIds,
       eventId: activation.instance?.instanceId || instanceId,
       lifecycleId: activation.instance?.instanceId || instanceId,
       sceneEpoch: originEpoch,
@@ -2273,6 +2290,11 @@ export async function adjustClassFeatureResource(
     deferRecoveryHistory: true,
   });
   const result = requireClassFeatureStateMutation(mutation, operationId);
+  if (Number(adjustment?.delta) < 0 && directionFor(featureId)?.bySpend) {
+    void emitSpentFeatureVisual(sourceId, featureId, operationId).catch((error) => {
+      console.warn("[class-feature] spent visual:", error?.message || error);
+    });
+  }
   return reaction.applies ? { ...result, ...reactionResult(reaction) } : result;
 }
 

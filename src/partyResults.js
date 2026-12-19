@@ -34,6 +34,16 @@ export function areaVisualFacts(plan) {
   return { outcomes, healed, reduced, affected: [...affected], ...(Object.keys(darts).length ? { darts } : {}) };
 }
 
+// Cutting Words, spent within the command of the damage it lowers: once for each Bard, on the creature that rolled.
+// The other damage reactions have no clips yet.
+export function cuttingWordsVisuals(records, rollerId, commandId) {
+  const bards = new Set((Array.isArray(records) ? records : [])
+    .filter((record) => record?.reactionId === "cutting-words" && record.reactorId).map((record) => String(record.reactorId)));
+  if (!rollerId || !commandId) return [];
+  return [...bards].map((casterId) => ({ featureId: "bardo-collegio-della-sapienza-parole-taglienti", casterId,
+    targetIds: [String(rollerId)], eventId: `${commandId}:cutting-words:${casterId}` }));
+}
+
 export function reactionVisuals(records = []) {
   const events = [];
   for (const record of records || []) {

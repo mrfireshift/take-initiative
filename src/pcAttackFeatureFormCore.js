@@ -17,6 +17,7 @@ import {
   classFeatureTwinnedSpellCost,
   resolveClassFeatureResourceDie,
 } from "./classFeatureCore.js";
+import { featureVisualHint } from "./featureScores.js";
 import { getSpellDefinition } from "./spells-srd.js";
 import { isReactionClassFeature } from "./reactionTrackerCore.js";
 import { transformationTemplateOf } from "./transformationFormsCore.js";
@@ -72,7 +73,7 @@ function spendForm(feature, state) {
   return {
     kind: "spend", label: variable ? "Spendi" : `Spendi ${amount}`, call: "spend", poolId: cost.poolId, amount, variable, remaining, poolName: name,
     fields: variable ? [{ id: "amount", type: "number", label: `${name} da spendere`, min: 1, ...(remaining !== null ? { max: remaining } : {}), value: "1" }] : [],
-    note: "Effetto da risolvere al tavolo: la console scala solo la risorsa.",
+    note: ["Effetto da risolvere al tavolo: la console scala solo la risorsa.", featureVisualHint(feature.id)].filter(Boolean).join(" "),
     disabledReason: remaining !== null && remaining < amount ? `Non basta: ${name} ${remaining}.` : "",
   };
 }
@@ -340,6 +341,7 @@ export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], 
     label: aura ? "Attiva" : feature.trackingMode === "instant" ? "Usa" : "Attiva",
     call: "activateClassFeature", fields, selectionTargets,
     ...(aura ? { auraMeters: targeting.rangeMeters ?? null } : {}),
+    ...(featureVisualHint(feature.id) ? { note: featureVisualHint(feature.id) } : {}),
     disabledReason: missing ? `Richiede prima ${CLASS_FEATURE_BY_ID.get(missing)?.name || "la capacità collegata"}.` : "",
   };
 }

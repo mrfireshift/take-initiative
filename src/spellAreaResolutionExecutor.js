@@ -189,12 +189,12 @@ import { createBossActionProfileStore } from "./bossActionProfileStore.js";
 import { syncHPBatchToMemory } from "./hpMemory.js";
 import { syncHPBarNow, syncHPTextBatchNow } from "./hpbar-items.js";
 import { announceImpacts } from "./consoleImpacts.js";
-import { areaVisualFacts, areaVisualTargets, reactionVisuals } from "./partyResults.js";
+import { areaVisualFacts, areaVisualTargets, cuttingWordsVisuals, reactionVisuals } from "./partyResults.js";
 import { directionFor } from "./spellDirection.js";
 import { areaImpacts } from "./consoleImpactCore.js";
 import { hitReactions } from "./animationReactionCore.js";
 import { emitFireballVisual } from "./fireballVisualRenderer.js";
-import { emitMatchedSpellVisual } from "./embersMatchedVisualRenderer.js";
+import { emitMatchedClassFeatureVisual, emitMatchedSpellVisual } from "./embersMatchedVisualRenderer.js";
 import { isMatchedSpellVisualSpell } from "./embersMatchedVisualCore.js";
 import { PRISMATIC_SPRAY_SPELL_ID } from "./prismaticSprayRules.js";
 import {
@@ -1244,6 +1244,7 @@ function defaultRuntime(overrides = {}) {
     syncHPBatchToMemory,
     emitFireballVisual,
     emitMatchedSpellVisual,
+    emitMatchedClassFeatureVisual,
     getZeroHPConditionHistoryIds,
     onConcentrationWarnings: defaultConcentrationWarnings,
     onEffectSaveWarnings: async () => {},
@@ -3573,6 +3574,9 @@ export async function executeSpellAreaResolution(
   if (!suppressMatchedVisual && !coordinatedMutation?.duplicate) {
     for (const reaction of reactionVisuals(plan.reactionRecords)) {
       void runtime.emitMatchedSpellVisual({ ...reaction, sceneEpoch: runtime.visualSceneEpoch ?? sceneEpoch }).catch(() => {});
+    }
+    for (const cut of cuttingWordsVisuals(plan.reactionRecords, plan.caster?.id, plan.spellInstanceId || command.commandId)) {
+      void runtime.emitMatchedClassFeatureVisual?.({ ...cut, sceneEpoch: runtime.visualSceneEpoch ?? sceneEpoch }).catch(() => {});
     }
   }
   const impactIds = suppressMatchedVisual || coordinatedMutation?.duplicate ? [] : areaImpacts(plan);

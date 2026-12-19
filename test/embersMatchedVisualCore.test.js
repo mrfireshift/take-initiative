@@ -787,7 +787,11 @@ test("Ispirazione Bardica Ã¨ registrata come capacitÃ , non come spell", () 
     "bardo-collegio-dell-eloquenza-ispirazione-contagiosa", "bardo-collegio-dell-eloquenza-parole-inquietanti",
     "bardo-collegio-dell-incanto-esibizione-estasiante", "bardo-collegio-dell-incanto-manto-di-maesta",
     "bardo-collegio-dell-incanto-maesta-inviolabile", "bardo-collegio-della-creazione-creazione-animata",
-    "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-difensivo"]);
+    "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-difensivo",
+    "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-tagliente", "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-mobile",
+    "bardo-collegio-dei-sussurri-lame-psichiche", "bardo-collegio-della-sapienza-parole-taglienti",
+    "bardo-collegio-dell-incanto-manto-di-ispirazione", "bardo-collegio-dei-sussurri-parole-di-terrore",
+    "bardo-collegio-dei-sussurri-conoscenze-dell-ombra", "bardo-collegio-della-creazione-compimento-della-creazione"]);
   assert.equal(isMatchedClassFeatureVisual("bardo-ispirazione-bardica"), true);
   assert.equal(EMBERS_MATCHED_VISUAL_CHANNEL, "com.thebigpicture.initiative/embers-matched-visual");
 });

@@ -252,7 +252,7 @@ function placementFor(contract, spellId, targetIds) {
     preview: { type: "circle", start: { x: 0, y: 0 }, end: { x: 150, y: 0 }, gridOrigin: { x: 0, y: 0 }, dpi: 150, targetIds, targetLocked: true } };
 }
 
-async function cast(spellId, slotLevel, outcomes, { amount, damageReactions = [], status = "applied" } = {}) {
+async function cast(spellId, slotLevel, outcomes, { amount, damageReactions = [], status = "applied", emitMatchedClassFeatureVisual = async () => {} } = {}) {
   const contract = buildSpellUnifiedPanelContract({ spellId, phase: "cast", castContext: { slotLevel } });
   const targetIds = Object.keys(outcomes);
   const placement = placementFor(contract, spellId, targetIds);
@@ -281,6 +281,7 @@ async function cast(spellId, slotLevel, outcomes, { amount, damageReactions = []
     isCurrent: () => true,
     syncHPVisuals: async () => {},
     emitFireballVisual: async () => {},
+    emitMatchedClassFeatureVisual,
     withItemMetaHistory: history.withItemMetaHistory,
     extraOperations,
   });
@@ -352,7 +353,10 @@ test("Cutting Words on a two-creature cast: the roll reduced for both, before th
     token("bard", 30, 30, { attitude: "pc", initiativeCard: bard })]);
   const words = { reactionId: "cutting-words", reactorId: "bard", reactorName: "Piumazzo", featureId: "bardo-collegio-della-sapienza-parole-taglienti",
     targetId: "vex", amount: 4 };
-  await cast("fireball", 3, { vex: "failed", mira: "passed" }, { amount: 20, damageReactions: [words] });
+  const cuts = [];
+  await cast("fireball", 3, { vex: "failed", mira: "passed" }, { amount: 20, damageReactions: [words],
+    emitMatchedClassFeatureVisual: async (event) => { cuts.push([event.featureId, event.casterId, event.targetIds]); } });
+  assert.deepEqual(cuts, [[words.featureId, "bard", [CASTER]]], "its clips once, on the creature that rolled");
   assert.equal(meta("vex").hp, 30 - 16, "20 − 4");
   assert.equal(meta("mira").hp, 30 - 8, "(20 − 4) / 2");
   assert.deepEqual(pills("bard"), ["Reazione usata"]);

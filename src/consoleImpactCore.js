@@ -31,3 +31,10 @@ export function impactBatch(ids, timings, now) {
     return { tokenId, color: timed?.color || "#ffae70", at: Math.max(now + 90, timed?.at ?? 0) };
   });
 }
+
+// A feature's clips: the creatures struck take their colour as the clips start; a blade or a blow (strike), as it lands.
+export function featureImpactTimings(ids, startAt, score) {
+  if (!Number.isFinite(startAt)) return [];
+  const at = startAt + (score?.strike ? score.phases[0].accent * 1000 / 30 : 0);
+  return ids.map((tokenId) => ({ tokenId, at }));
+}

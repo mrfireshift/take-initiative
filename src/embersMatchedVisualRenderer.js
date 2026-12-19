@@ -1,6 +1,6 @@
 import { followBond, visiblePartyLayers } from "./partyView.js";
 import { committedStrike } from "./partySecondary.js";
-import { reactionVisuals } from "./partyResults.js";
+import { cuttingWordsVisuals, reactionVisuals } from "./partyResults.js";
 import { directionFor } from "./spellDirection.js";
 import { flightPose, flightPath } from "./flight.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
@@ -26,6 +26,7 @@ import { layerSchedule, remainingLife, timingMetadata } from "./animationClockCo
 import { animationLightFor } from "./animationLightCore.js";
 import { animationClipArea } from "./areaWallsCore.js";
 import { IMPACT_CHANNEL, announceImpacts, receiveImpacts } from "./consoleImpacts.js";
+import { featureImpactTimings } from "./consoleImpactCore.js";
 import { hitReactions, shakeReaction } from "./animationReactionCore.js";
 
 const LOCAL_META = "com.thebigpicture.initiative/embersMatchedVisual";
@@ -833,9 +834,8 @@ export async function emitMatchedClassFeatureVisual({
     });
     return sent;
   } finally {
-    // The creatures the console struck take their colour as the clips start, or at once without them.
-    if (Array.isArray(impactIds)) announceImpacts(impactIds, epoch,
-      Number.isFinite(sent?.startAt) ? impactIds.map((tokenId) => ({ tokenId, at: sent.startAt })) : []);
+    // The creatures the console struck take their colour with the clips, or at once without them.
+    if (Array.isArray(impactIds)) announceImpacts(impactIds, epoch, featureImpactTimings(impactIds, sent?.startAt, directionFor(normalizedFeatureId)));
   }
 }
 
@@ -1115,6 +1115,11 @@ export async function emitMatchedVisualEndsFromMutation(
     if (strike) void emitMatchedSpellVisual({ ...strike, sceneEpoch }).catch(error => console.warn("[spell] smite", error));
     for (const reaction of reactionVisuals(mutation?.plan?.reactionRecords)) {
       void emitMatchedSpellVisual({ ...reaction, sceneEpoch }).catch(() => {});
+    }
+    // The attack and the monster consoles write it in their History; an area spell emits its own (spellAreaResolutionExecutor.js).
+    const roller = history?.causality?.actor;
+    for (const cut of cuttingWordsVisuals(history?.damageReactions, roller?.tokenId || roller?.id, mutation.commandId)) {
+      void emitMatchedClassFeatureVisual({ ...cut, sceneEpoch }).catch(() => {});
     }
   }
   if (!changes.length) return { sent: 0 };

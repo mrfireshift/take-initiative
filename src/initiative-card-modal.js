@@ -179,6 +179,7 @@ import {
   spendBardicInspirationDie,
   KEPT_DIE_SPENT_LABELS,
 } from "./classFeatureRuntime.js";
+import { featureVisualHint } from "./featureScores.js";
 import { speciesHealDice, speciesHpTraitAmount, speciesHpTraitAmountLabel, speciesReductionHint } from "./speciesHpTraitCore.js";
 import { speciesSpellCast, speciesSpellActionId, speciesSpellOpenRequest, speciesTraitSave } from "./speciesInnateSpellCore.js";
 import { perfBootPage } from "./perfProbe.js";
@@ -2523,13 +2524,21 @@ function buildResourceOnlyControls(feature) {
   // Lot F5-1 of docs/STUDIO_TALENTI.md: a card that gives temporary hit points (Inspiring Leader's speech, the Chef's
   // treat) says so; the command reads the creatures selected on the map.
   const temporaryHp = !!feature?.effectPlan?.temporaryHp;
-  return classFeatureButton(
+  const button = classFeatureButton(
     temporaryHp ? "Usa" : "Conferma consumo",
     temporaryHp ? "Dà i PF temporanei alle creature selezionate (nessuna: il personaggio) e spende l'uso, se ne ha uno"
       : "Consuma soltanto la risorsa; non crea etichette o effetti automatici",
     () => activateClassFeature({ sourceId: item.id, featureId: feature.id }),
     temporaryHp ? `${feature.name}: PF temporanei dati.` : `${feature.name} confermata.`,
   );
+  const hint = featureVisualHint(feature?.id);
+  if (!hint) return button;
+  const controls = document.createElement("div");
+  controls.className = "class-feature-special-controls";
+  const note = document.createElement("small");
+  note.textContent = hint;
+  controls.append(note, button);
+  return controls;
 }
 
 function buildUnsettlingWordsControls(feature) {
