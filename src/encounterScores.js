@@ -9,7 +9,8 @@ export const encounterScores = [
     {id: "v-inflict-rend-R", clip: "v-inflict-rend-R", phase: "impact", anchor: "t", side: 320, dpi: 160, frames: 48, accent: 27},
   ] },
   {id: "faerie-fire", name: "Luminescenza", level: 1, variant: "C", party: true, encounter: "faerie", count: 64, areaTargets: true, concentration: true, phases: [
-    {id: "v-faerie-outline-C", clip: "v-faerie-outline-C", phase: "loop", anchor: "t", side: 320, dpi: 160, frames: 60, fade: 10, fadeOut: 14},
+    {id: "v-faerie-volume-C", clip: "v-faerie-volume-C", phase: "cast", anchor: "z2", side: 600, dpi: 130, frames: 46, accent: 19},
+    {id: "v-faerie-outline-C", at: 9, clip: "v-faerie-outline-C", phase: "loop", anchor: "t", side: 320, dpi: 160, frames: 60, fade: 10, fadeOut: 14},
   ] },
   {id: "moonbeam", name: "Bagliore lunare", level: 2, variant: "R", party: true, encounter: "moonbeam", count: 1, pointOnly: true, concentration: true, phases: [
     {id: "v-moonbeam-luna-R", clip: "v-moonbeam-luna-R", phase: "loop", anchor: "z1", side: 544, dpi: 136, frames: 90, fade: 12},

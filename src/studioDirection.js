@@ -73,6 +73,7 @@ export function rehearsal({ id, slot, actors, selected, dpi, mode = "start", opt
     spellId: id, sceneDpi: dpi, casterId: caster.id, caster, targetIds, targets, facts,
     placementChoice: option, mode: option === "end" ? "end" : mode,
     preview: { start, origin, end: aim, dpi, type: "circle",
+      ...(id === "fog-cloud" ? { radius: 4 * dpi * Math.max(1, slot || 1) } : {}),
       ...(id === "dimension-door" ? { destination: aim } : {}) },
     lifecycleId: "studio",
   });

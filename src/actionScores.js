@@ -35,4 +35,13 @@ export const actionScores = [
     phase("snare-R", "cast", "t", 400, 160, 28, { at: 9, accent: 11, when: "failed" }),
     phase("thorn-R", "loop", "t", 400, 160, 72, { at: 37, when: "failed", fadeOut: 13 }),
   ], { areaTargets: true, count: 16, concentration: true }),
+  score("fog-cloud", "Nube di nebbia", 1, "R", [
+    // Keep the opaque zone below the vapor. The host still masks sight and manual fog.
+    phase("bank-R", "loop", "z4", 560, 58, 192, { fps: 60, layer: "NOTE", fade: 36, fadeOut: 15 }),
+  ], { pointOnly: true, concentration: true }),
+  score("grease", "Unto", 1, "A", [
+    phase("spill-A", "cast", "z1", 512, 200, 22, { layer: "MAP" }),
+    phase("oil-A", "loop", "z1", 512, 200, 96, { layer: "MAP", at: 22, fadeOut: 12 }),
+    phase("slip-A", "impact", "t", 320, 160, 22, { at: 10, when: "slip" }),
+  ], { areaTargets: true, count: 4 }),
 ];

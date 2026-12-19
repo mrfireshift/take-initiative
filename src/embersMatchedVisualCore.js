@@ -137,12 +137,6 @@ const EFFECTS = freeze({
   burningHands: coneEffect(
     "1st_Level/Burning_Hands/BurningHands_01_Regular_Orange", 600, 600, 600, 600, "600x600", 5570,
   ),
-  fogCloud: circleEffect(
-    "1st_Level/Fog_Cloud/Opacities/FogCloud_01_White_75OPA", 200, 800, "800x800", 5040,
-  ),
-  grease: circleEffect(
-    "1st_Level/Grease/Grease_Dark_Brown", 200, 600, "600x600", 10030,
-  ),
   guidingBolt: targetEffect(
     "1st_Level/Guiding_Bolt/GuidingBolt_01_Regular_BlueYellow", 200,
     [5670, 5730, 5900, 6030, 6230],
@@ -503,8 +497,6 @@ const VISUALS = freeze({
   "ray-of-frost": [target("rayOfFrost")],
   ...directed.starts,
   "burning-hands": [cone("burningHands", { attachedTo: "caster" })],
-  "fog-cloud": [circle("fogCloud", "area", persistent())],
-  grease: [circle("grease", "area", persistent())],
   "guiding-bolt": [
     target("guidingBolt"),
     circle("glintMany", "target", persistent({ delay: 3900, attachedTo: "target" })),

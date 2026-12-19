@@ -24,6 +24,7 @@ function accepts(when, facts, id, choice) {
     case "reduced": return facts.reduced?.includes(id) === true;
     case "affected": return facts.affected ? facts.affected.includes(id) : !["immune", "passed", "miss"].includes(result);
     case "struck": return ["hit", "critical"].includes(result);
+    case "slip": return result === "failed";
     case "failed": return result ? result === "failed" : !facts.affected || facts.affected.includes(id);
     default: return true;
   }
@@ -100,7 +101,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       const radius = cells * cell + (cells === 1 ? diameter / 2 : 0);
       circle(source, radius, "caster", "", { radiusCells: cells * 2 });
     } else if (/^z\d/.test(anchor)) {
-      if (score.id === "entangle" && !placement) continue;
+      if (["entangle", "grease", "fog-cloud"].includes(score.id) && !valid(placement)) continue;
       const cells = Number(anchor.slice(1));
       const square = ["square", "rectangle"].includes(preview?.type) && preview?.start;
       const half = square && preview.end ? Math.max(Math.abs(preview.end.x - preview.start.x), Math.abs(preview.end.y - preview.start.y)) / 2 : preview?.radius;

@@ -9,7 +9,7 @@ import { cacheAnimations } from "../src/platform/obr/index.js";
 test("every clip of the matched visuals once, on JB2A's free library, each variant and suffix", () => {
   const urls = matchedVisualAssetUrls();
   // Local utility and action clips replace the older remote variants.
-  assert.equal(urls.length, 117);
+  assert.equal(urls.length, 115);
   assert.ok(!urls.some(url => url.includes("/Detect_Magic/")));
   assert.equal(new Set(urls).size, urls.length);
   for (const url of urls) {

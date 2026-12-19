@@ -2159,7 +2159,8 @@ async function buildPlan(command, runtime) {
   const directedParty = directionFor(spell.id)?.party;
   const visualTargets = spell.id === "revivify" ? (stabilize?.heals || []).map(h => h.item.id)
     : spell.id === "lesser-restoration" ? chainLightningVisualTargetIds.filter(id => cleanse?.subjectIds.includes(id))
-    : spell.id === "shatter" ? [] // Only the chosen point is public, never the occupants.
+    : spell.id === "grease" ? resolved.failedIds || []
+    : spell.id === "fog-cloud" || spell.id === "shatter" ? [] // Only the chosen point is public, never the occupants.
     : areaVisualTargets(spell.id, resolved, chainLightningVisualTargetIds, cleanse);
   const matchedVisualPlacementChoice = text(
     command?.spell?.choiceValue || placement?.ruleChoice,
@@ -2222,6 +2223,14 @@ async function buildPlan(command, runtime) {
     };
   }
 
+  if (spell.id === "grease" && trigger) {
+    // A repeat save never creates or restarts the terrain.
+    const key = rawTrigger?.triggerId || rawTrigger?.activation?.triggerId || trigger.triggerId;
+    matchedVisualContext = ["grease-save-on-entry", "grease-save-on-turn-end"].includes(key) && visualTargets.length
+      ? { spellId: spell.id, casterId, targetIds: visualTargets, eventId: trigger.activationId || command.commandId,
+        persistent: false, sceneEpoch: visualSceneEpoch }
+      : null;
+  }
   if (spell.id === "moonbeam" && trigger) {
     // Movement of the source never constitutes a creature entering the cylinder.
     const valid = /^moonbeam-save-on-(entry|turn-start)$/.test(rawTrigger?.triggerId || rawTrigger?.activation?.triggerId || trigger.triggerId || "");
