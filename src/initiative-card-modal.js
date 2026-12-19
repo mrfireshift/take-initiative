@@ -1,3 +1,4 @@
+import { appendUtilityControls } from "./utilityControls.js";
 import { appendSourceControls } from "./sourceControls.js";
 import { confirmedVisual, manualVisuals } from "./partySecondary.js";
 import { askGame, quickQuestions } from "./gameQuestion.js";
@@ -1387,6 +1388,7 @@ async function saveSpellPreparation() {
 let visualRevision = 0;
 function appendVisualChoices(list, caster) {
   const version = ++visualRevision;
+  appendUtilityControls(list, caster, () => isGM && item?.id === caster.id && version === visualRevision);
   void appendSourceControls(list, caster, () => isGM && item?.id === caster.id && version === visualRevision)
     .catch(error => console.warn("[spell] source", error));
   for (const choice of manualVisuals(caster)) {

@@ -1,10 +1,13 @@
 // Development entry. Only synthetic outcomes here. Replay through the same
 // event builder used by the game and expose every independent cue to the Studio.
 import { buildMatchedVisualEvent, matchedVisualLayerPlan } from "./embersMatchedVisualCore.js";
+import { flightPath } from "./flight.js";
 import { spellDirections, directionFor } from "./spellDirection.js";
 import { secondaryCues } from "./partyLayers.js";
 
 const label = {
+  parry: "Parata confermata",
+  kindle: "Oggetto illuminato", eat: "Bacca consumata", spend: "D4 speso", reveal: "Aura confermata",
   pulse: "Ingresso o inizio turno", miss: "Mancato", move: "Movimento", flare: "TS fallito a inizio turno",
   roll: "Attacco o TS", avert: "Deviazione", clean: "Veleno rimosso", deaf: "Sordità",
   stifle: "Azione persa", thorn: "Danno necrotico", truce: "Indifferenza", dispel: "Dissoluzione",
@@ -12,19 +15,20 @@ const label = {
   hit: "Colpo riuscito", darkHit: "Colpo necrotico", damage: "Danno condiviso", consumed: "Protezione consumata",
   restrain: "Trattenuto", turn: "Turno successivo", release: "Liberazione", saved: "TS riuscito",
   dark: "Necrotico", blocked: "Arrivo impedito", box: "Forma solida", end: "Ritorno",
-  missed: "Attacchi mancati", noHeal: "Nessun PF recuperato",
+  hold: "Fiamma nella mano", missed: "Attacchi mancati", noHeal: "Nessun PF recuperato",
 };
 function options(s) {
   const has = flag => s.phases.some(p => p.when === flag);
   const variants = [...new Set(s.phases.map(p => p.when).filter(x => secondaryCues.has(x)))];
   if (has("failed") || has("reduced")) variants.push("saved");
   if (has("healed")) variants.push("noHeal");
+  if (s.id === "produce-flame") variants.push("hold");
   if (has("struck")) variants.push("missed");
   if (has("dark")) variants.push("dark");
   if (has("blocked")) variants.push("blocked");
   if (has("box")) variants.push("box");
   if (s.phases.some(p => p.phase === "end")) variants.push("end");
-  const base = has("consumed") || ["glyph","zephyr"].includes(s.encounter) ? [] : [{ value: "", label: has("failed") || has("reduced") ? "TS fallito" : has("healed") ? "PF recuperati" : "Lancio" }];
+  const base = has("consumed") || s.id === "light" || ["glyph","zephyr"].includes(s.encounter) ? [] : [{ value: "", label: has("failed") || has("reduced") ? "TS fallito" : has("healed") ? "PF recuperati" : "Lancio" }];
   return [...base, ...variants.map(value => ({ value, label: label[value] }))];
 }
 export const catalog = spellDirections.map(s => ({
@@ -33,7 +37,7 @@ export const catalog = spellDirections.map(s => ({
   aim: s.pointOnly || s.phases.some(p => ["beam", "double"].includes(p.anchor)),
   selfOnly: !!s.selfOnly || !!s.pointOnly, excludeSelf: !!s.excludeSelf,
   persistent: s.phases.some(p => p.phase === "loop"), options: options(s),
-  audience: s.private ? "Vista del bersaglio" : s.gmOnly ? "Vista GM" : "",
+  audience: s.casterOnly ? "Vista del lanciatore" : s.private ? "Vista del bersaglio" : s.gmOnly ? "Vista GM" : "",
 }));
 
 export function limit(id, slot) {
@@ -56,11 +60,13 @@ export function rehearsal({ id, slot, actors, selected, dpi, mode = "start", opt
   const outcomes = Object.fromEntries(targetIds.map(t => [t, option === "saved" ? "passed" :
     option === "missed" ? "miss" : score.phases.some(p => p.when === "struck") ? "hit" : "failed"]));
   const facts = {
+    ...(id === "magic-missile" ? { darts: Object.fromEntries(targetIds.map((id, i) =>
+      [id, { count: 1 + (i ? 0 : limit("magic-missile", slot) - targetIds.length) }])) } : {}),
     ...(score.encounter ? { hit: true, weaponHit: true, revived: targetIds, cleansed: score.encounter === "lesser" ? targetIds : [],
       range: "melee", root: origin, fear: true, choices: Object.fromEntries(targetIds.map(id => [id, option === "stifle" ? "action" : "damage"])) } : {}),
     cue: extra ? option : "", healed: option === "noHeal" ? [] : targetIds,
     affected: option === "saved" ? [] : targetIds, reduced: option === "saved" ? [] : targetIds,
-    outcomes, blocked: option === "blocked",
+    outcomes: option === "hold" ? {} : outcomes, blocked: option === "blocked",
     others: actors.filter(a => !targetIds.includes(a.id)).slice(0,3), double: first,
   };
   return buildMatchedVisualEvent({
@@ -81,7 +87,8 @@ export function preview(input) {
       id: layer.effectId, target: layer.targetId || input.actors[0].id, phase: layer.effect.phase,
       url: plan.url, start: layer.delay, duration: plan.duration, loop: layer.persistent,
       fade: layer.effect.fadeInMs, accent: layer.effect.accentMs ?? null,
-      x: plan.position.x, y: plan.position.y, width: plan.width * sx, height: plan.height * sy,
+      ...(layer.flight ? { ...flightPath(layer.flight), fadeOut: layer.fadeOutMs } : {}),
+      x: plan.position.x + (layer.shift?.x || 0), y: plan.position.y + (layer.shift?.y || 0), width: plan.width * sx, height: plan.height * sy,
       offsetX: plan.offset.x * plan.height * sx, offsetY: plan.offset.y * plan.height * sy,
       rotation: plan.rotation,
     };

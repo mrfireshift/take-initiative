@@ -21,7 +21,7 @@ test("the colour comes from the clip's name; darkness, fog, webs and blades cast
 
 test("every clip of the matched visuals: a light of a known colour, or none on purpose", () => {
   const lit = matchedVisualAssetUrls().filter((url) => clipLightColour(url));
-  assert.ok(lit.length > 100, `${lit.length} clips cast a light`);
+  assert.equal(lit.length, 89); // Remote clips after moving the projectile family into the local catalog.
   for (const url of lit) assert.match(clipLightColour(url), /^#[0-9a-f]{6}$/);
 });
 

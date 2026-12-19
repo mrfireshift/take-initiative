@@ -128,7 +128,7 @@ const refreshPillLabels = async ids => {const {refreshConditionLabels}=await imp
 // Nothing on a miss or on a save that left the creature as it was (29/11).
 async function emitCantripVisual({facts,spellId,casterId,targetIds,eventId,lifecycleId=eventId,persistent=false,sceneEpoch}) {
   const {emitMatchedSpellVisual}=await import("./embersMatchedVisualRenderer.js");
-  return emitMatchedSpellVisual({facts,spellId,casterId,targetIds,impactIds:(spellId==="vicious-mockery" && facts?.outcomes?.[targetIds[0]]!=="failed") || facts?.cue || (facts?.strike && !["hit","critical"].includes(facts.outcomes[targetIds[0]])) ? [] : targetIds,eventId,lifecycleId,persistent,sceneEpoch});
+  return emitMatchedSpellVisual({facts,spellId,casterId,targetIds,impactIds:facts?.outcomes?.[targetIds[0]]==="miss" || (spellId==="vicious-mockery" && facts?.outcomes?.[targetIds[0]]!=="failed") || facts?.cue || (facts?.strike && !["hit","critical"].includes(facts.outcomes[targetIds[0]])) ? [] : targetIds,eventId,lifecycleId,persistent,sceneEpoch});
 }
 // Temporary hit points (Inspiring Smite): the HP bar, HP text, hpMemory and labels, like a damage projection but
 // without its concentration warnings and save reminders (nothing was damaged).
@@ -340,7 +340,21 @@ export function createPcAttackRuntime({
       // The console resolves each strike independently. The final teleport is a separate commit.
       const steel=plan.causality.spell?.spellId==="xanathar-colpo-del-vento-dacciaio";
       const mockery=plan.causality.cantrip?.spellId==="vicious-mockery";
-      if(result.duplicate!==true && (reached || steel || mockery)) animateCantrip({
+      const attempt=["fire-bolt","shocking-grasp","produce-flame"].includes(plan.causality.cantrip?.spellId);
+      if (result.duplicate !== true && plan.causality.cantrip?.spellId === "produce-flame"
+          && (reached || request.outcome === "miss") && scope.isCurrent()) {
+        const held = scope.item.metadata?.[ID + "/meta"]?.[ID + "/spells"]?.find(s =>
+          s.spellId === "produce-flame" && s.casterId === scope.item.id);
+        if (held?.instanceId) {
+          // A throw consumes the hand visual only. Leave spell tracking to the GM.
+          void api.scene.items.updateItems([scope.item.id], rows => {
+            if (rows[0]?.metadata?.[ID + "/meta"]?.[ID + "/spells"]?.some(s => s.instanceId === held.instanceId))
+              rows[0].metadata[ID + "/flameThrown"] = held.instanceId;
+          }).catch(error => console.warn("[spell] held flame", error));
+        }
+      }
+      if(result.duplicate!==true && (reached || steel || mockery || (attempt && request.outcome==="miss"))) animateCantrip({
+        ...(attempt ? {facts:{outcomes:{[targetItem.id]:request.outcome}}} : {}),
         ...(mockery ? {facts:mockeryFacts(targetItem, request.outcome)} : {}),
         ...(steel ? {facts:{strike:true,first:plan.causality.spell.firstOfCast,outcomes:{[targetItem.id]:request.outcome}}} : {}),
         ...(plan.causality.spell?.spellId==="inflict-wounds" ? {facts:{outcomes:{[targetItem.id]:request.outcome}}} : {}),

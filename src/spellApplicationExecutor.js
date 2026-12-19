@@ -2376,6 +2376,15 @@ export async function executeSpellActiveResolution({
       }).catch(error => console.warn("[spell] weapon visual", error));
     }
   }
+  if (!mutation.duplicate && action?.id === "goodberry-eat" && payload.spellId === "goodberry"
+      && ids.length === 1 && resolutionHealingByTarget.has(ids[0])
+      && (typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))) {
+    await emitMatchedSpellVisual({
+      spellId: payload.spellId, casterId: payload.casterId, targetIds: ids,
+      eventId: commandId || mutation.commandId, persistent: false,
+      facts: { cue: "eat" }, sceneEpoch: currentSceneEpoch(),
+    }).catch(error => console.warn("[spell] berry visual", error));
+  }
   if (!mutation.duplicate && action?.id === "sunbeam-line" && placement?.end
       && (typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))) {
     await emitMatchedSpellVisual({

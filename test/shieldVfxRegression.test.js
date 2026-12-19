@@ -217,20 +217,11 @@ function createMutationGate() {
 test("Shield usa la definizione matched corrente e il lifecycle cosmetico previsto", () => {
   const definition = getMatchedSpellVisualDefinition("shield");
   assert.equal(definition.spellId, "shield");
-  assert.deepEqual(definition.visuals.map((visual) => visual.effectId), [
-    "shieldIntro",
-    "shieldLoop",
-  ]);
-  assert.equal(definition.visuals[0].kind, "circle");
-  assert.equal(definition.visuals[0].anchor, "caster");
-  assert.equal(definition.visuals[0].persistent, false);
-  assert.equal(definition.visuals[0].oneShot, false);
-  assert.equal(definition.visuals[1].persistent, true);
-  assert.equal(definition.visuals[1].attachedTo, "caster");
-  assert.equal(definition.visuals[1].delay, 1100);
-  assert.deepEqual(definition.endVisuals.map((visual) => visual.effectId), [
-    "shieldOutroFade",
-  ]);
+  assert.deepEqual(definition.visuals.map(v => v.effectId), ["u-guard-A", "u-parry-A"]);
+  assert.equal(definition.visuals[0].persistent, true);
+  assert.equal(definition.visuals[0].attachedTo, "caster");
+  assert.equal(definition.visuals[1].persistent, false);
+  assert.deepEqual(definition.endVisuals, []);
 
   const event = buildMatchedVisualEvent({
     spellId: "shield",
@@ -241,14 +232,11 @@ test("Shield usa la definizione matched corrente e il lifecycle cosmetico previs
     sceneDpi: 150,
     sceneEpoch: 0,
   });
-  assert.equal(event.layers.length, 2);
-  const introPlan = matchedVisualLayerPlan(event.layers[0], event.dpi);
-  assert.match(
-    introPlan.url,
-    /1st_Level\/Shield\/Shield_01_Regular_Blue_Intro_400x400\.webm$/u,
-  );
-  assert.equal(introPlan.duration, 1200);
-  assert.equal(event.layers[1].attachedTo, "caster");
+  assert.equal(event.layers.length, 1);
+  const guard = matchedVisualLayerPlan(event.layers[0], event.dpi);
+  assert.equal(guard.url, "/vfx/u-guard-A.webm");
+  assert.equal(guard.duration, 2400);
+  assert.equal(event.layers[0].attachedTo, "caster");
 });
 
 test("repro: Quick Action Shield percorre mutation, matched event e renderer", async () => {
@@ -275,7 +263,7 @@ test("repro: Quick Action Shield percorre mutation, matched event e renderer", a
     assert.equal(broadcasts[0].data.spellId, "shield");
     assert.equal(broadcasts[0].data.type, "embers-matched");
     assert.equal(broadcasts[0].data.mode, "start");
-    assert.equal(broadcasts[0].data.layers[0].effectId, "shieldIntro");
+    assert.equal(broadcasts[0].data.layers[0].effectId, "u-guard-A");
     assert.equal(localCalls.addItems.length, 1);
     assert.equal(localCalls.addItems[0].length, 1);
   } finally {
@@ -385,7 +373,7 @@ test("Shield of Faith restaura il consumer della stessa primitive matched", asyn
   }
 });
 
-test("Shield segue il terminal end e pulisce intro, loop persistente e outro", async () => {
+test("Shield chiude il guscio senza creare un secondo filmato", async () => {
   reset();
   renderer.mountEmbersMatchedVisualRenderer();
   try {
@@ -401,18 +389,10 @@ test("Shield segue il terminal end e pulisce intro, loop persistente e outro", a
       sourceItem: sceneItem("caster"),
     });
     assert.equal(result.mode, "executed");
-    await waitFor(() => localItems.size === 1, 500, "Shield intro creation");
+    await waitFor(() => localItems.size === 1, 500, "Shield guard creation");
     assert.equal(
       [...localItems.values()][0].metadata?.["com.thebigpicture.initiative/embersMatchedVisual"]?.effectId,
-      "shieldIntro",
-    );
-
-    await waitFor(
-      () => [...localItems.values()].some((item) => (
-        item.metadata?.["com.thebigpicture.initiative/embersMatchedVisual"]?.effectId === "shieldLoop"
-      )),
-      1600,
-      "Shield persistent loop creation",
+      "u-guard-A",
     );
     const lifecycleId = broadcasts[0].data.lifecycleId;
     const endResult = await renderer.emitMatchedSpellVisualEnd({
@@ -425,19 +405,14 @@ test("Shield segue il terminal end e pulisce intro, loop persistente e outro", a
     assert.equal(endResult.sent, true);
     await waitFor(
       () => ![...localItems.values()].some((item) => (
-        item.metadata?.["com.thebigpicture.initiative/embersMatchedVisual"]?.effectId === "shieldLoop"
+        item.metadata?.["com.thebigpicture.initiative/embersMatchedVisual"]?.effectId === "u-guard-A"
       )),
       500,
       "Shield loop terminal cleanup",
     );
-    assert.ok(
-      [...localItems.values()].some((item) => (
-        item.metadata?.["com.thebigpicture.initiative/embersMatchedVisual"]?.effectId === "shieldOutroFade"
-      )),
-      "Shield outro must be created at terminal end",
-    );
-    await waitFor(() => localItems.size === 0, 1800, "Shield outro cleanup");
-    assert.ok(localCalls.deleteItems.length >= 2);
+    assert.equal(localItems.size, 0);
+    assert.equal(localCalls.addItems.length, 1);
+    assert.ok(localCalls.deleteItems.length >= 1);
   } finally {
     await renderer.unmountEmbersMatchedVisualRenderer();
   }

@@ -2,6 +2,7 @@ import { followBond, visiblePartyLayers } from "./partyView.js";
 import { committedStrike } from "./partySecondary.js";
 import { reactionVisuals } from "./partyResults.js";
 import { directionFor } from "./spellDirection.js";
+import { flightPose, flightPath } from "./flight.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
 import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
 import { getCasterCenter } from "./embersBridge.js";
@@ -235,8 +236,8 @@ function buildLocalVideoItem(event, layer, plan, playAt = null) {
       x: (layer.mirror ? -1 : 1) * (Number.isFinite(Number(plan.scaleX)) ? Number(plan.scaleX) : plan.scale),
       y: Number.isFinite(Number(plan.scaleY)) ? Number(plan.scaleY) : plan.scale,
     })
-    .position(plan.position)
-    .rotation(plan.rotation || 0)
+    .position(layer.shift ? { x: plan.position.x + layer.shift.x, y: plan.position.y + layer.shift.y } : plan.position)
+    .rotation(layer.flight && playAt !== null ? 0 : plan.rotation || 0)
     .disableHit(true)
     // Embers leaves duration:-1 attached loops unlocked. This is important
     // for OBR to keep the local item following its moving attachment.
@@ -264,6 +265,7 @@ function buildLocalVideoItem(event, layer, plan, playAt = null) {
         url: plan.url, kind: layer.kind, position: plan.position, radius: layer.radius, destination: layer.destination,
         dpi: event.dpi, duration: Array.isArray(plan.duration) ? plan.duration[0] : plan.duration, loop: layer.persistent === true && event.mode === "start",
       }), playAt === null ? null : animationClipArea(layer, event.spellId), layer.effect?.fadeInMs, {
+        ...(layer.flight ? flightPath(layer.flight, plan.scale) : {}),
         ...(layer.pose ? { pose: layer.pose } : {}),
         ...(layer.offsetMs ? { offsetMs: layer.offsetMs } : {}),
         ...(layer.duration ? { stopMs: layer.duration } : {}),
@@ -463,6 +465,22 @@ async function renderLayer(event, layer, playAt = null) {
       return false;
     }
     activeLocalVideoIds.add(item.id);
+    // Owlbear has no host clock. Only move its local overlay.
+    if (layer.flight && playAt === null) {
+      const start = performance.now();
+      const advance = async () => {
+        if (!activeLocalVideoIds.has(item.id) || !isCurrentSceneEpoch(event.sceneEpoch)) return;
+        const age = performance.now() - start;
+        const { x, y, rotation } = flightPose(layer.flight, age);
+        try {
+          await OBR.scene.local.updateItems([item.id], items => {
+            if (items[0]) { items[0].position = { x, y }; items[0].rotation = rotation; }
+          });
+        } catch { return; }
+        if (age < layer.flight.ms) requestAnimationFrame(advance);
+      };
+      requestAnimationFrame(advance);
+    }
     if (layer.tether && isPersistentStart) {
       bondSubscriptions.set(item.id, followBond(event, layer, item.id, plan, readGeometry, () => activeLocalVideoIds.has(item.id)));
     }
@@ -478,6 +496,8 @@ async function renderLayer(event, layer, playAt = null) {
         attachmentId,
         ...(isPersistentStart && layer.attachedTo === "zone" && directionFor(event.spellId)?.party
           ? { zoneId: event.zoneId } : {}),
+        ...(isPersistentStart && event.spellId === "produce-flame" ? { hand: event.casterId, held: lifecycleId } : {}),
+        ...(isPersistentStart && event.spellId === "light" ? { lightOwner: event.casterId, lightInstance: lifecycleId } : {}),
         ...(isPersistentStart && event.spellId === "harm" ? { reductionId: layer.targetId } : {}),
         sceneEpoch: event.sceneEpoch,
       });
@@ -929,9 +949,13 @@ async function emitVisual({
     if (!event.layers.length) return { sent: false, reason: "no-one-shot-layers" };
   }
   // A single illusion also owns secondary anchors outside its beneficiary list.
-  if (partial && !["phb2014-duello-obbligato", "xanathar-nemici-in-abbondanza", "mislead", "warding-bond"].includes(spellId)) event.partial = true;
+  if (partial && !["light", "detect-magic", "phb2014-duello-obbligato", "xanathar-nemici-in-abbondanza", "mislead", "warding-bond"].includes(spellId)) event.partial = true;
   // AN-1: the instant of the cast on the host's common clock, for every window (none on Owlbear).
-  const castAt = clockNow();
+  // Give both decoders time to open short clips before the first moving frame.
+  // Keep the relative markers, the speed of the throw and the impact clock intact.
+  const now = clockNow();
+  const prepare = event.layers.some(l => l.flight || l.effectId === "u-reach-A" || l.effectId === "u-dart-A") ? 350 : 0;
+  const castAt = now === null ? null : now + prepare;
   if (castAt !== null) event.startAt = castAt;
   if (timings && castAt !== null) {
     event.consoleResolved = true;
@@ -1245,6 +1269,16 @@ function pruneDetachedLayers(items) {
   if (!Array.isArray(items)) return;
   for (const entries of activeLifecycleVisuals.values()) {
     for (const entry of entries) {
+      if (entry.hand && items.find(t => t.id === entry.hand)?.metadata?.["com.thebigpicture.initiative/flameThrown"] === entry.held)
+        void deleteLocalItem(entry.itemId, entry.sceneEpoch);
+      if (entry.lightOwner) {
+        const source = items.find(t => t.id === entry.lightOwner)?.metadata?.["com.thebigpicture.initiative/lightVisual"];
+        const active = items.find(t => t.id === entry.lightOwner)?.metadata?.["com.thebigpicture.initiative/meta"]?.["com.thebigpicture.initiative/spells"];
+        if (!active?.some(s => s.instanceId === entry.lightInstance) || source?.instanceId !== entry.lightInstance || source.covered || source.targetId !== entry.targetId
+            || !items.some(t => t.id === entry.targetId && t.visible !== false)) {
+          void deleteLocalItem(entry.itemId, entry.sceneEpoch);
+        }
+      }
       if ((entry.zoneId && !items.some(t => t.id === entry.zoneId && !t.metadata?.["com.thebigpicture.initiative/spellSource"]?.covered))
           || (entry.reductionId && !activeHarm(items.find(t => t.id === entry.reductionId)))) {
         void deleteLocalItem(entry.itemId, entry.sceneEpoch);

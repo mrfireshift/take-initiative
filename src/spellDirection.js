@@ -1,3 +1,5 @@
+import { actionScores } from "./actionScores.js";
+import { utilityScores } from "./utilityScores.js";
 import { partyScores } from "./partyScores.js";
 import { encounterScores } from "./encounterScores.js";
 // Frame zero is the cast (T), not the start of the reference movie. The game supplies
@@ -61,6 +63,8 @@ const scores = [
     { id: "b-fault-R", clip: "b-fault-R", phase: "impact", anchor: "z2", side: 864, dpi: 144, frames: 54, accent: 18, layer: "DRAWING" },
     { id: "b-pulse-R", clip: "b-pulse-R", phase: "impact", anchor: "z2", side: 864, dpi: 144, frames: 34, accent: 5, layer: "DRAWING" },
   ] },
+  ...utilityScores,
+  ...actionScores,
 ];
 
 export const spellDirections = Object.freeze(scores.map(score => Object.freeze({

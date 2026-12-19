@@ -1,7 +1,8 @@
 // Placement for the approved party catalog. The caller supplies committed outcomes,
 // not a simulation of saves, damage or spell duration. Coordinates are scene pixels.
+import { projectileLayers, missileLayers } from "./flight.js";
 import { encounterLayers } from "./encounterLayers.js";
-export const secondaryCues = new Set(["pulse", "miss", "move", "flare", "roll", "avert", "clean", "deaf", "stifle", "thorn", "truce", "dispel", "fire", "shock", "ice", "acid", "peal", "stored", "hit", "darkHit", "turn", "damage", "restrain", "release", "consumed"]);
+export const secondaryCues = new Set(["parry", "kindle", "eat", "spend", "reveal", "pulse", "miss", "move", "flare", "roll", "avert", "clean", "deaf", "stifle", "thorn", "truce", "dispel", "fire", "shock", "ice", "acid", "peal", "stored", "hit", "darkHit", "turn", "damage", "restrain", "release", "consumed"]);
 const polar = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 const point = (p, angle, length) => ({ x: p.x + length * Math.cos(angle), y: p.y + length * Math.sin(angle) });
 const valid = p => Number.isFinite(p?.x) && Number.isFinite(p?.y);
@@ -34,6 +35,10 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
   if (score.id === "shatter" && !valid(placement)) return [];
   const scale = Number(gridScale?.multiplier);
   const cell = scale > 0 ? dpi * (/^m/i.test(gridScale.unit) ? 1.5 : 5) / scale : dpi;
+  if (mode === "start" && ["fire-bolt", "produce-flame"].includes(score.id))
+    return projectileLayers({ score, effects, source, targets, cell, diameter, facts });
+  if (mode === "start" && score.id === "magic-missile")
+    return missileLayers({ score, effects, source, targets, cell, dpi, facts });
   const center = placement || targets[0]?.center;
   const origin = preview?.origin || source;
   const aim = preview?.destination || preview?.end || center;
@@ -53,7 +58,9 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
     if (facts.strike && (anchor === "dest" || (anchor === "origin" && !facts.first))) continue;
     const persistent = p.phase === "loop";
     const delay = Math.max(0, (p.at || 0) - (facts.strike && !facts.first ? 21 : 0)) * 1000 / 30;
-    const common = { effectId: p.id, effect, delay, persistent, layer: p.layer || "ATTACHMENT", scale: 1 };
+    const common = { effectId: p.id, effect, delay, persistent, layer: p.layer || "ATTACHMENT", scale: 1,
+      ...(p.fadeOut ? { fadeOutMs: p.fadeOut * 1000 / 30 } : {}),
+      ...(score.casterOnly ? { privateCaster: true } : {}) };
     function circle(pos, radius, attach = "", id = "", extra = {}) {
       if (!valid(pos) || !(radius > 0)) return;
       layers.push({ ...common, kind: "circle", center: pos, radius,
@@ -87,12 +94,13 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
     }
     if (!accepts(p.when, facts, "", choice)) continue;
     if (anchor === "c") {
-      circle(source, diameter / 2, "caster");
+      circle(source, diameter / 2, "caster", "", p.when === "parry" ? { rotation: direction * 180 / Math.PI } : {});
     } else if (/^a\d/.test(anchor)) {
       const cells = Number(anchor.slice(1));
       const radius = cells * cell + (cells === 1 ? diameter / 2 : 0);
       circle(source, radius, "caster", "", { radiusCells: cells * 2 });
     } else if (/^z\d/.test(anchor)) {
+      if (score.id === "entangle" && !placement) continue;
       const cells = Number(anchor.slice(1));
       const square = ["square", "rectangle"].includes(preview?.type) && preview?.start;
       const half = square && preview.end ? Math.max(Math.abs(preview.end.x - preview.start.x), Math.abs(preview.end.y - preview.start.y)) / 2 : preview?.radius;

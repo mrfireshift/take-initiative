@@ -111,6 +111,8 @@ export function activeMatchedVisualLifecycles(items = [], {
       const spellId = text(spell?.spellId);
       if (!lifecycleId || !isSpellVisual(spellId)) continue;
       const ctx = spell.castContext;
+      if (spellId === "entangle" && ctx?.staticZoneOwner) continue;
+      if (spellId === "produce-flame" && item.metadata[ID + "/flameThrown"] === lifecycleId) continue;
       lifecycleEntry(map, lifecycleId, { spellId, casterId: text(spell.casterId) || itemId, targetIds: [itemId],
         ...(["spirit-guardians","tasha-sudario-spirituale","blindness-deafness","bestow-curse","calm-emotions"].includes(spellId) ? { placementChoice: text(visualChoice(item, spell)) } : {}),
         ...(["branding-smite","phb2014-punizione-collerica","phb2014-punizione-incandescente"].includes(spellId)
@@ -152,7 +154,17 @@ export function activeMatchedVisualLifecycles(items = [], {
       });
     }
   }
-  return [...map.values()].map((entry) => ({ ...entry, targetIds: [...entry.targetIds] }));
+  return [...map.values()].flatMap(entry => {
+    if (entry.spellId === "guidance" && items.some(t =>
+      entry.targetIds.has(t.id) && t.metadata?.[ID + "/guidanceSpent"] === entry.lifecycleId)) return [];
+    if (entry.spellId === "light") {
+      const source = items.find(t => t.id === entry.casterId)?.metadata?.[ID + "/lightVisual"];
+      if (!source?.targetId || source.instanceId !== entry.lifecycleId || source.covered
+          || !items.some(t => t.id === source.targetId && t.visible !== false)) return [];
+      return [{ ...entry, targetIds: [source.targetId], facts: { cue: "kindle" } }];
+    }
+    return [{ ...entry, targetIds: [...entry.targetIds] }];
+  });
 }
 
 // Only the loops come back: no intro, no one-shot, no delay. A layer drawn at the placed area

@@ -26,9 +26,9 @@ const sampleGeometry = {
 };
 
 test("il mapping delle regie e dei trucchetti rimane univoco", () => {
-  // Four more directed spells, three replacing older mappings.
-  assert.equal(EMBERS_MATCHED_SPELL_IDS.length, 140);
-  assert.equal(new Set(EMBERS_MATCHED_SPELL_IDS).size, 140);
+  // Six more directed spells, replacing Detect Magic.
+  assert.equal(EMBERS_MATCHED_SPELL_IDS.length, 145);
+  assert.equal(new Set(EMBERS_MATCHED_SPELL_IDS).size, 145);
   for (const spellId of EMBERS_MATCHED_SPELL_IDS) {
     assert.ok(getMatchedSpellVisualDefinition(spellId), spellId);
   }
@@ -74,6 +74,8 @@ test("tutte le entry non-Fireball producono almeno un layer WebM con geometria v
       casterId: "caster-1",
       ...sampleGeometry,
       facts: {
+        "magic-missile": { darts: { "target-1": { count: 3 } } },
+        light: { cue: "kindle" },
         "cure-wounds": { healed: ["target-1"] },
         "death-ward": { cue: "consumed" }, "glyph-of-warding": { cue: "fire" },
         "inflict-wounds": { outcomes: { "target-1": "hit" } }, "revivify": { revived: ["target-1"] },
@@ -252,11 +254,11 @@ test("i cast self e target costruiscono il lifecycle persistente", () => {
     sceneDpi: 100,
   });
   assert.equal(self.mode, "start");
-  assert.equal(self.layers[0].effectId, "shieldIntro");
-  assert.equal(self.layers[1].effectId, "shieldLoop");
-  assert.equal(self.layers[1].persistent, true);
-  assert.deepEqual(self.layers[1].center, { x: 100, y: 100 });
-  assert.equal(self.layers[1].anchor, "caster");
+  assert.equal(self.layers.length, 1);
+  assert.equal(self.layers[0].effectId, "u-guard-A");
+  assert.equal(self.layers[0].persistent, true);
+  assert.deepEqual(self.layers[0].center, { x: 100, y: 100 });
+  assert.equal(self.layers[0].anchor, "caster");
 
   const target = buildMatchedVisualEvent({
     spellId: "hunters-mark",
@@ -690,9 +692,8 @@ test("il piano visuale conserva attachment e duration override del blueprint Emb
     caster: { x: 100, y: 100, diameter: 200 },
     sceneDpi: 100,
   });
-  assert.equal(shield.layers[0].duration, 1200);
-  assert.equal(shield.layers[1].attachedTo, "caster");
-  assert.equal(matchedVisualLayerPlan(shield.layers[0], shield.dpi).duration, 1200);
+  assert.equal(shield.layers[0].attachedTo, "caster");
+  assert.equal(matchedVisualLayerPlan(shield.layers[0], shield.dpi).duration, 2400);
 
   const entangle = buildMatchedVisualEvent({
     spellId: "entangle",
@@ -708,10 +709,11 @@ test("il piano visuale conserva attachment e duration override del blueprint Emb
     },
     sceneDpi: 150,
   });
-  assert.equal(entangle.layers[0].duration, 7000);
+  assert.equal(matchedVisualLayerPlan(entangle.layers[0], entangle.dpi).duration, 1400);
+  assert.equal(entangle.layers[1].delay, 1400);
 });
 
-test("il lifecycle end di Scudo mantiene l'outro del catalogo", () => {
+test("Scudo chiude il guscio senza un secondo filmato", () => {
   const event = buildMatchedVisualEvent({
     spellId: "shield",
     eventId: "shield-end",
@@ -722,19 +724,7 @@ test("il lifecycle end di Scudo mantiene l'outro del catalogo", () => {
     sceneDpi: 100,
   });
   assert.equal(event.mode, "end");
-  assert.equal(event.layers.length, 1);
-  assert.equal(event.layers[0].effectId, "shieldOutroFade");
-  const loopPlan = matchedVisualLayerPlan(buildMatchedVisualEvent({
-    spellId: "shield",
-    eventId: "shield-loop-geometry",
-    lifecycleId: "shield-loop-instance",
-    casterId: "caster-1",
-    caster: { x: 100, y: 100, diameter: 200 },
-    sceneDpi: 100,
-  }).layers[1], event.dpi);
-  const outroPlan = matchedVisualLayerPlan(event.layers[0], event.dpi);
-  assert.equal(outroPlan.duration, 1500);
-  assert.equal(outroPlan.scale, loopPlan.scale);
+  assert.equal(event.layers.length, 0);
 });
 
 test("Esilio apre il portale una volta e inverte la sequenza al rientro", () => {
@@ -834,7 +824,7 @@ const cantripEvent = (spellId, targetIds = ["target-1"]) => buildMatchedVisualEv
 test("i trucchetti della console usano il catalogo locale o JB2A con la variante per la distanza", () => {
   const urls = (spellId, targetIds) => cantripEvent(spellId, targetIds).layers.map((layer) => matchedVisualLayerPlan(layer, 150).url.split("/").pop());
   assert.deepEqual(urls("chill-touch"), ["RangedProjectile04_01_Regular_Green_15ft_1000x400.webm", "NecromancyRuneLoop_01_Regular_Green_400x400.webm"]);
-  assert.deepEqual(urls("produce-flame"), ["RangedProjectile01_01_Dark_Orange_15ft_1000x400.webm", "ImpactFire01_01_Regular_Orange_600x600.webm"]);
+  assert.deepEqual(urls("produce-flame"), ["u-palm-C.webm"]);
   assert.deepEqual(urls("tasha-lenza-elettrizzante"), ["WitchBolt_01_Regular_Blue_15ft_1000x400.webm"]);
   assert.deepEqual(urls("acid-splash", ["target-1", "target-2"]), ["RangedInstant04_01_Regular_Green_15ft_1000x400.webm",
     "RangedInstant04_01_Regular_Green_30ft_1600x400.webm"], "one per creature");
@@ -842,7 +832,7 @@ test("i trucchetti della console usano il catalogo locale o JB2A con la variante
   assert.deepEqual(urls("poison-spray"), ["BreathWeapon_Poison01_Regular_Green_30ft_Cone_Burst_600x600.webm"]);
   for (const spellId of ["shocking-grasp", "phb2014-frusta-di-spine", "vicious-mockery", "xanathar-infestazione", "xanathar-morsa-del-gelo",
     "tasha-scheggia-della-mente", "tasha-lama-roboante", "xanathar-parola-radiosa", "xanathar-rombo-di-tuono", "tasha-turbine-di-spade"]) {
-    const prefix = spellId === "vicious-mockery" ? "/vfx/b-" : spellId === "xanathar-parola-radiosa" ? "/vfx/p-" : "https://jb2a-free.";
+    const prefix = spellId === "shocking-grasp" ? "/vfx/u-" : spellId === "vicious-mockery" ? "/vfx/b-" : spellId === "xanathar-parola-radiosa" ? "/vfx/p-" : "https://jb2a-free.";
     assert.ok(cantripEvent(spellId).layers.every((layer) => matchedVisualLayerPlan(layer, 150)?.url.startsWith(prefix)), spellId);
   }
 });
@@ -850,12 +840,13 @@ test("i trucchetti della console usano il catalogo locale o JB2A con la variante
 test("i loop dei trucchetti con pill restano attaccati al bersaglio; gli altri sono one-shot", () => {
   const loops = (spellId) => cantripEvent(spellId).layers.filter((layer) => layer.persistent).map((layer) => [layer.effectId, layer.attachedTo]);
   assert.deepEqual(loops("chill-touch"), [["necromancyRuneLoop", "target"]]);
-  assert.deepEqual(loops("shocking-grasp"), [["staticElectricityLoop", "target"]]);
+  assert.deepEqual(loops("shocking-grasp"), []);
   assert.deepEqual(loops("vicious-mockery"), []);
   assert.deepEqual(loops("xanathar-morsa-del-gelo"), [["snowflakeLoop", "target"]]);
   assert.deepEqual(loops("tasha-scheggia-della-mente"), [["enchantmentRuneLoop", "target"]]);
   assert.deepEqual(loops("tasha-lama-roboante"), [["outPulseLoop", "target"]]);
-  for (const spellId of ["produce-flame", "phb2014-frusta-di-spine", "xanathar-ferocia-primordiale", "poison-spray", "acid-splash",
+  assert.deepEqual(loops("produce-flame"), [["u-palm-C", "caster"]]);
+  for (const spellId of ["phb2014-frusta-di-spine", "xanathar-ferocia-primordiale", "poison-spray", "acid-splash",
     "xanathar-infestazione", "tasha-lenza-elettrizzante", "xanathar-parola-radiosa", "xanathar-rombo-di-tuono", "tasha-turbine-di-spade"]) {
     assert.deepEqual(loops(spellId), [], spellId);
   }

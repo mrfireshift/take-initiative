@@ -121,9 +121,6 @@ const EFFECTS = freeze({
   eldritchBlast: targetEffect(
     "Cantrip/Eldritch_Blast/EldritchBlast_01_Regular_Purple", 200, 4370,
   ),
-  fireBolt: targetEffect(
-    "Cantrip/Fire_Bolt/FireBolt_01_Regular_Orange", 200, [1530, 1530, 1530, 1700, 1800],
-  ),
   rayOfFrost: targetEffect(
     "Cantrip/Ray_Of_Frost/RayOfFrost_01_Regular_Blue", 200, [2530, 2530, 2530, 2530, 2600],
   ),
@@ -139,15 +136,6 @@ const EFFECTS = freeze({
   ...directed.effects,
   burningHands: coneEffect(
     "1st_Level/Burning_Hands/BurningHands_01_Regular_Orange", 600, 600, 600, 600, "600x600", 5570,
-  ),
-  detectMagic: circleEffect(
-    "1st_Level/Detect_Magic/DetectMagicCircle_01_Regular_Blue", 200, 1200, "1200x1200", 4003,
-  ),
-  entangleIntro: circleEffect(
-    "1st_Level/Entangle/Opacities/Entangle02_02_Regular_Green_75OPA", 100, 500, "500x500", 8330,
-  ),
-  entangleLoop: circleEffect(
-    "1st_Level/Entangle/Opacities/EntangleLoop02_02_Regular_Green_75OPA", 100, 500, "500x500", 4170,
   ),
   fogCloud: circleEffect(
     "1st_Level/Fog_Cloud/Opacities/FogCloud_01_White_75OPA", 200, 800, "800x800", 5040,
@@ -172,18 +160,6 @@ const EFFECTS = freeze({
         "04_Regular_Yellow_200x200",
       ],
     }],
-  ),
-  magicMissile: targetEffect(
-    "1st_Level/Magic_Missile/MagicMissile_01_Regular_Purple", 200, [1700, 1870, 1870, 2030, 2200], MAGIC_MISSILE_VARIANTS,
-  ),
-  shieldIntro: circleEffect(
-    "1st_Level/Shield/Shield_01_Regular_Blue_Intro", 200, 400, "400x400", 1530,
-  ),
-  shieldLoop: circleEffect(
-    "1st_Level/Shield/Shield_01_Regular_Blue_Loop", 200, 400, "400x400", 4030,
-  ),
-  shieldOutroFade: circleEffect(
-    "1st_Level/Shield/Shield_01_Regular_Blue_OutroFade", 200, 400, "400x400", 1500,
   ),
   cloudOfDaggers: circleEffect(
     "2nd_Level/Cloud_Of_Daggers/CloudOfDaggers_01_Light_Blue", 100, 400, "400x400", 5000,
@@ -336,15 +312,6 @@ const EFFECTS = freeze({
   necromancyRuneLoop: circleEffect(
     "Generic/Magic_Signs/Runes/NecromancyRuneLoop_01_Regular_Green", 100, 400, "400x400", 5042,
   ),
-  lightningBall: circleEffect(
-    "Generic/Lightning/LightningBall_01_Regular_Blue", 100, 400, "400x400", 2033,
-  ),
-  staticElectricityLoop: circleEffect(
-    "Generic/Lightning/StaticElectricity_02_Regular_Blue", 100, 400, "400x400", 3367,
-  ),
-  orangeProjectile: targetEffect(
-    "Generic/RangedSpell/01/RangedProjectile01_01_Dark_Orange", 200, [1533, 1833, 2533, 2533], LONG_TARGET_VARIANTS,
-  ),
   impactFire: circleEffect(
     "Generic/Impact/ImpactFire01_01_Regular_Orange", 100, 600, "600x600", 2267,
   ),
@@ -437,7 +404,6 @@ export const EMBERS_MATCHED_SPELL_IDS = freeze([
   ...canonicalSpellIds.filter(id => !directionFor(id)),
   ...spellDirections.map(score => score.id),
   ...sourceAwareSpellIds.filter(id => !directionFor(id)),
-  "magic-missile",
 ]);
 export const EMBERS_MATCHED_CLASS_FEATURE_IDS = freeze([
   "bardo-ispirazione-bardica",
@@ -534,24 +500,14 @@ const WALL_OF_FIRE_VISUALS = freeze({
 const VISUALS = freeze({
   "dancing-lights": [circle("dancingLights", "target", persistent({ attachedTo: "target" }))],
   "eldritch-blast": [target("eldritchBlast")],
-  "fire-bolt": [target("fireBolt")],
   "ray-of-frost": [target("rayOfFrost")],
   ...directed.starts,
   "burning-hands": [cone("burningHands", { attachedTo: "caster" })],
-  "detect-magic": [circle("detectMagic", "area", persistent({ attachedTo: "caster" }))],
-  entangle: [
-    circle("entangleIntro", "area", { duration: 7000 }),
-    circle("entangleLoop", "area", persistent({ delay: 6000 })),
-  ],
   "fog-cloud": [circle("fogCloud", "area", persistent())],
   grease: [circle("grease", "area", persistent())],
   "guiding-bolt": [
     target("guidingBolt"),
     circle("glintMany", "target", persistent({ delay: 3900, attachedTo: "target" })),
-  ],
-  shield: [
-    circle("shieldIntro", "caster", { scale: 1.5, duration: 1200 }),
-    circle("shieldLoop", "caster", persistent({ delay: 1100, scale: 1.5, attachedTo: "caster" })),
   ],
   "flaming-sphere": [circle("flamingSphere", "area", persistent({ attachedTo: "zone" }))],
   "misty-step": [
@@ -620,7 +576,6 @@ const VISUALS = freeze({
     attachedTo: "zone",
     layer: "DRAWING",
   }))],
-  "magic-missile": [target("magicMissile")],
   // Attack console cantrips. A loop (persistent, attached to the target) lasts as long as the cantrip's pill: its
   // lifecycle is the spell instance on the target, so it ends and rehydrates with it. A miss leaves no pill and
   // sends no loop.
@@ -628,11 +583,6 @@ const VISUALS = freeze({
     target("greenProjectile"),
     circle("necromancyRuneLoop", "target", persistent({ delay: 900, scale: 1.8, attachedTo: "target" })),
   ],
-  "shocking-grasp": [
-    circle("lightningBall", "target", { scale: 1.6 }),
-    circle("staticElectricityLoop", "target", persistent({ delay: 1600, scale: 1.5, attachedTo: "target" })),
-  ],
-  "produce-flame": [target("orangeProjectile"), circle("impactFire", "target", { delay: 600, scale: 2 })],
   "phb2014-frusta-di-spine": [circle("thornRing", "target", { scale: 1.5 })],
   "xanathar-ferocia-primordiale": [circle("creatureClaw", "target", { scale: 2.4 })],
   "poison-spray": [cone("poisonSpray", { attachedTo: "caster" })],
@@ -670,7 +620,6 @@ const VISUALS = freeze({
 const END_VISUALS = freeze({
   ...directed.ends,
   // Embers sizes the outro from the same 1.5x target size used by intro/loop.
-  shield: [circle("shieldOutroFade", "caster", { scale: 1.5 })],
   // Shield of Faith has no onDestroy blueprint in Embers: its attached loop
   // is removed when the lifecycle ends.
 });
