@@ -2774,9 +2774,10 @@
         "primary": "azione"
       },
       "targeting": {
-        "mode": "self",
+        "mode": "single-target",
+        "rangeMeters": 9,
         "maxTargets": 1,
-        "excludeSource": false
+        "excludeSource": true
       },
       "duration": {
         "rounds": 600,

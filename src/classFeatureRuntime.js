@@ -2047,12 +2047,19 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
   };
 }
 
-// The GM confirms that the inspired creature used the die: the same end as "Termina", plus its own clip.
+// The dice a creature keeps until the GM confirms their use: the inspiration, the one passed on, the one to subtract.
+export const KEPT_DIE_SPENT_LABELS = Object.freeze({
+  [BARDIC_INSPIRATION_FEATURE_ID]: "Dado speso",
+  "bardo-collegio-dell-eloquenza-ispirazione-contagiosa": "Dado speso",
+  "bardo-collegio-dell-eloquenza-parole-inquietanti": "Dado sottratto",
+});
+
+// The GM confirms that the creature used the die: the same end as "Termina", plus its own clip.
 // No roll, no result and no refund; a die kept after a failure (Ispirazione Infallibile) is simply not confirmed.
 export async function spendBardicInspirationDie(sourceId, instanceId) {
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
   const active = getClassFeatureState(sourceItem).instances.find((entry) => entry.instanceId === instanceId);
-  if (active?.featureId !== BARDIC_INSPIRATION_FEATURE_ID) throw new Error("Questa Ispirazione è già terminata.");
+  if (!KEPT_DIE_SPENT_LABELS[active?.featureId]) throw new Error("Questa capacità è già terminata.");
   const sceneEpoch = currentSceneEpoch();
   const removal = await deactivateClassFeature(sourceId, instanceId);
   const eventId = `${instanceId}:spent`;

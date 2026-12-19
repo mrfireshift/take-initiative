@@ -991,7 +991,7 @@ async function emitVisual({
   // Give both decoders time to open short clips before the first moving frame.
   // Keep the relative markers, the speed of the throw and the impact clock intact.
   const now = clockNow();
-  const prepare = event.layers.some(l => l.flight || l.effectId === "u-reach-A" || l.effectId === "u-dart-A" || l.effectId === "f-voice-B" || l.effectId === "f-fist-B") ? 350 : 0;
+  const prepare = event.layers.some(l => l.flight || l.effectId === "u-reach-A" || l.effectId === "u-dart-A" || (mode === "start" && !facts?.cue && l.effectId.startsWith("f-") && !l.delay && !l.persistent)) ? 350 : 0;
   const castAt = now === null ? null : now + prepare;
   if (castAt !== null) event.startAt = castAt;
   if (timings && castAt !== null) {

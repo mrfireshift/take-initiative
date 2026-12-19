@@ -10319,12 +10319,12 @@
       "trackedResourcePoolIds": [
         "bardo-collegio-della-creazione-creazione-animata-usi"
       ],
-      "targetMode": "self",
+      "targetMode": "selection",
       "targeting": {
-        "mode": "self",
-        "rangeMeters": null,
+        "mode": "single-target",
+        "rangeMeters": 9,
         "maxTargets": 1,
-        "excludeSource": false
+        "excludeSource": true
       },
       "theme": {
         "emoji": "🪄",

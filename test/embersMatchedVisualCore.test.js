@@ -783,7 +783,11 @@ test("Scudo della Fede rimuove il loop senza inventare un outro", () => {
 });
 
 test("Ispirazione Bardica Ã¨ registrata come capacitÃ , non come spell", () => {
-  assert.deepEqual(EMBERS_MATCHED_CLASS_FEATURE_IDS, ["bardo-ispirazione-bardica", "monaco-colpo-stordente"]);
+  assert.deepEqual(EMBERS_MATCHED_CLASS_FEATURE_IDS, ["bardo-ispirazione-bardica", "monaco-colpo-stordente",
+    "bardo-collegio-dell-eloquenza-ispirazione-contagiosa", "bardo-collegio-dell-eloquenza-parole-inquietanti",
+    "bardo-collegio-dell-incanto-esibizione-estasiante", "bardo-collegio-dell-incanto-manto-di-maesta",
+    "bardo-collegio-dell-incanto-maesta-inviolabile", "bardo-collegio-della-creazione-creazione-animata",
+    "bardo-collegio-delle-spade-virtuosismo-della-lama-virtuosismo-difensivo"]);
   assert.equal(isMatchedClassFeatureVisual("bardo-ispirazione-bardica"), true);
   assert.equal(EMBERS_MATCHED_VISUAL_CHANNEL, "com.thebigpicture.initiative/embers-matched-visual");
 });

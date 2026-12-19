@@ -362,14 +362,14 @@ export function createPcAttackRuntime({
       const shownFeatures=result.duplicate===true?[]:(plan.causality.activations || [])
         .filter(activation=>activation.effect?.applied && featureScores.some(score=>score.id===activation.featureId));
       const spellShown=plan.causality.cantrip?.spellId || plan.causality.spell?.spellId || woven?.spellId;
-      for(const {featureId} of scope.isCurrent()?shownFeatures:[]) {
-        void Promise.resolve().then(()=>emitFeature({featureId,casterId:scope.item.id,targetIds:[targetItem.id],
+      for(const {featureId,effect} of scope.isCurrent()?shownFeatures:[]) {
+        void Promise.resolve().then(()=>emitFeature({featureId,casterId:scope.item.id,targetIds:[effect.self?scope.item.id:targetItem.id],
           eventId:`${attackInstanceId}:${featureId}`,lifecycleId:`${attackInstanceId}:${featureId}`,sceneEpoch:scope.epoch,
-          ...(spellShown?{}:{impactIds:[targetItem.id]})}))
+          ...(spellShown||effect.self?{}:{impactIds:[targetItem.id]})}))
           .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
       }
       if(result.duplicate!==true && (reached || steel || mockery || (attempt && request.outcome==="miss"))) animateCantrip({
-        timedIds:shownFeatures.length?[targetItem.id]:[],
+        timedIds:shownFeatures.some(({effect})=>!effect.self)?[targetItem.id]:[],
         ...(attempt ? {facts:{outcomes:{[targetItem.id]:request.outcome}}} : {}),
         ...(mockery ? {facts:mockeryFacts(targetItem, request.outcome)} : {}),
         ...(steel ? {facts:{strike:true,first:plan.causality.spell.firstOfCast,outcomes:{[targetItem.id]:request.outcome}}} : {}),
