@@ -51,6 +51,7 @@ import {
   getFeatFeatures,
   getClassFeatureResourcePool,
 } from "./classFeatureCatalog.js";
+import { isMatchedClassFeatureVisual } from "./embersMatchedVisualCore.js";
 import { emitMatchedClassFeatureVisual } from "./embersMatchedVisualRenderer.js";
 import { spellSlotPoolId, spellSlotStatus } from "./spellSlotCore.js";
 import { quickActionResourcePools } from "./quickActionsCore.js";
@@ -1912,7 +1913,7 @@ export async function activateClassFeature({
     },
   );
   requireAppliedEffectsMutation(classFeatureMutation);
-  if (adapter === "bardic-inspiration") {
+  if (isMatchedClassFeatureVisual(feature.id)) {
     void emitMatchedClassFeatureVisual({
       featureId: feature.id,
       casterId: sourceItem.id,

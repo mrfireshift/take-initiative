@@ -245,7 +245,7 @@ function buildLocalVideoItem(event, layer, plan, playAt = null) {
     .layer(layer.layer || "ATTACHMENT")
     .disableAutoZIndex(true)
     .visible(true)
-    .zIndex(900000 + (event.mode === "end" ? 1 : 0))
+    .zIndex(900000 + (event.mode === "end" ? 1 : 0) + (layer.z || 0))
     .metadata({
       [LOCAL_META]: {
         version: 1,
@@ -574,7 +574,9 @@ async function renderEvent(event) {
       // the crossfade window. Terminal cleanup is deliberately NOT registered
       // in the lifecycle timer bucket: a later end event for the same lifecycle
       // must not cancel this already-playing outro.
-      scheduleIndependent(clear, OUTRO_CROSSFADE_MS);
+      // On the host's clock a single loop fades under its end clip from the first frame: held longer, the two add up.
+      if (directionFor(event.spellId)?.single && clockNow() !== null) scheduleIndependent(clear);
+      else scheduleIndependent(clear, OUTRO_CROSSFADE_MS);
     } else {
       // Match Embers semantics: persistent visuals without an explicit
       // onDestroy/end visual simply disappear when their lifecycle ends.
@@ -591,6 +593,16 @@ async function renderEvent(event) {
       startedLifecycles.add(lifecycleId);
     }
   }
+  if (directionFor(event.spellId)?.single) {
+    // Another use may still hold the creature: its loop gives way to the new strike, and comes back if that one ends first.
+    if (event.mode === "end") scheduleRehydration(OUTRO_CROSSFADE_MS);
+    else if (layers.some((layer) => !layer.persistent)) {
+      const strike = layers.find((layer) => layer.effect?.accentMs && layer.delay > 0);
+      const now = clockNow();
+      const lead = now !== null && event.startAt ? Math.max(0, event.startAt - now) : 0;
+      scheduleIndependent(() => yieldSingleLoops(event), lead + (strike?.delay || 0));
+    }
+  }
   for (const layer of layers) {
     // AN-1: on the host's clock each layer plays at startAt + its delay in every window, its item made a little ahead;
     // without it (Owlbear), after its delay from now.
@@ -604,6 +616,15 @@ async function renderEvent(event) {
     }
   }
   return layers.length > 0 || event.mode === "end";
+}
+
+async function yieldSingleLoops(event) {
+  const targets = new Set(normalizeIdList(event.targetIds));
+  const others = new Set((await OBR.scene.local.getItems((item) => {
+    const data = item?.metadata?.[LOCAL_META];
+    return data?.spellId === event.spellId && data.mode === "start" && data.lifecycleId !== event.lifecycleId && targets.has(data.targetId);
+  }).catch(() => [])).map((item) => item.metadata[LOCAL_META].lifecycleId));
+  for (const lifecycleId of others) await clearLifecycleVisuals(lifecycleId, [...targets], true, "", event.sceneEpoch);
 }
 
 async function clearLifecycleVisuals(
@@ -789,23 +810,33 @@ export async function emitMatchedClassFeatureVisual({
   sceneEpoch = null,
   facts,
   persistent = true,
+  impactIds,
 } = {}) {
   const normalizedFeatureId = String(featureId || "").trim();
   if (!isMatchedClassFeatureVisual(normalizedFeatureId)) {
     return { sent: false, reason: "not-matched" };
   }
-  return emitVisual({
-    spellId: normalizedFeatureId,
-    casterId,
-    targetIds,
-    eventId,
-    lifecycleId,
-    mode,
-    partial,
-    sceneEpoch,
-    facts,
-    persistent,
-  });
+  const epoch = sceneEpoch ?? currentSceneEpoch();
+  let sent = null;
+  try {
+    sent = await emitVisual({
+      spellId: normalizedFeatureId,
+      casterId,
+      targetIds,
+      eventId,
+      lifecycleId,
+      mode,
+      partial,
+      sceneEpoch,
+      facts,
+      persistent,
+    });
+    return sent;
+  } finally {
+    // The creatures the console struck take their colour as the clips start, or at once without them.
+    if (Array.isArray(impactIds)) announceImpacts(impactIds, epoch,
+      Number.isFinite(sent?.startAt) ? impactIds.map((tokenId) => ({ tokenId, at: sent.startAt })) : []);
+  }
 }
 
 export async function emitMatchedClassFeatureVisualEnd({
@@ -816,6 +847,7 @@ export async function emitMatchedClassFeatureVisualEnd({
   lifecycleId = "",
   partial = false,
   sceneEpoch = null,
+  facts,
 } = {}) {
   return emitMatchedClassFeatureVisual({
     featureId,
@@ -826,6 +858,7 @@ export async function emitMatchedClassFeatureVisualEnd({
     mode: "end",
     partial,
     sceneEpoch,
+    facts,
   });
 }
 
@@ -958,7 +991,7 @@ async function emitVisual({
   // Give both decoders time to open short clips before the first moving frame.
   // Keep the relative markers, the speed of the throw and the impact clock intact.
   const now = clockNow();
-  const prepare = event.layers.some(l => l.flight || l.effectId === "u-reach-A" || l.effectId === "u-dart-A" || l.effectId === "f-voice-B") ? 350 : 0;
+  const prepare = event.layers.some(l => l.flight || l.effectId === "u-reach-A" || l.effectId === "u-dart-A" || l.effectId === "f-voice-B" || l.effectId === "f-fist-B") ? 350 : 0;
   const castAt = now === null ? null : now + prepare;
   if (castAt !== null) event.startAt = castAt;
   if (timings && castAt !== null) {
@@ -986,7 +1019,7 @@ async function emitVisual({
       const scheduleEvent = hasOneShotLayers(event) ? scheduleIndependent : schedule;
       scheduleEvent(() => renderEvent(event), 0, event.lifecycleId);
     }
-    return { sent: true, eventId: event.eventId, sceneEpoch: originEpoch };
+    return { sent: true, eventId: event.eventId, sceneEpoch: originEpoch, ...(castAt !== null ? { startAt: castAt } : {}) };
   } catch (error) {
     const scheduleEvent = hasOneShotLayers(event) ? scheduleIndependent : schedule;
     scheduleEvent(() => renderEvent(event), 0, event.lifecycleId);
@@ -1057,6 +1090,14 @@ function addLifecycleEnd(map, {
 function removedTargetIds(beforeTargets, afterTargets) {
   const after = new Set(normalizeIdList(afterTargets));
   return normalizeIdList(beforeTargets).filter((id) => !after.has(id));
+}
+
+// A single loop (Stunning Strike) ends with its own clip only when no other use still holds the creature.
+async function heldByAnother({ featureId, lifecycleId, targetIds }) {
+  if (!directionFor(featureId)?.single) return false;
+  const items = await OBR.scene.items.getItems().catch(() => []);
+  return activeMatchedVisualLifecycles(items, { isFeatureVisual: (id) => id === featureId })
+    .some((other) => other.lifecycleId !== lifecycleId && other.targetIds.some((id) => targetIds.has(id)));
 }
 
 export async function emitMatchedVisualEndsFromMutation(
@@ -1169,7 +1210,7 @@ export async function emitMatchedVisualEndsFromMutation(
   }
 
   const commandId = String(mutation?.commandId || "mutation").trim() || "mutation";
-  const results = await Promise.all([...ends.values()].map((entry) => {
+  const results = await Promise.all([...ends.values()].map(async (entry) => {
     const eventId = `${commandId}:visual-end:${entry.lifecycleId}`;
     const args = {
       casterId: entry.casterId,
@@ -1180,7 +1221,8 @@ export async function emitMatchedVisualEndsFromMutation(
       sceneEpoch,
     };
     return entry.featureId
-      ? emitMatchedClassFeatureVisualEnd({ featureId: entry.featureId, ...args })
+      ? emitMatchedClassFeatureVisualEnd({ featureId: entry.featureId, ...args,
+        ...(await heldByAnother(entry) ? { facts: { cue: "held" } } : {}) })
       : emitMatchedSpellVisualEnd({ spellId: entry.spellId, ...args });
   }));
   return { sent: results.filter((result) => result?.sent).length };
@@ -1223,6 +1265,9 @@ export async function rehydratePersistentVisuals() {
       currentRound: sceneMetadata?.[SCENE_STATE_KEY]?.round ?? null,
       zoneMetaKey: SPELL_STATIC_ZONE_META_KEY,
     });
+    const singleKey = (id, targetId) => directionFor(id)?.single ? `${id}:${targetId}` : "";
+    const shownSingles = new Set(localItems.map((item) => item.metadata[LOCAL_META])
+      .filter((data) => data.mode !== "end").map((data) => singleKey(data.spellId, data.targetId)).filter(Boolean));
     let rendered = 0;
     for (const lifecycle of lifecycles) {
       const { lifecycleId } = lifecycle;
@@ -1230,6 +1275,8 @@ export async function rehydratePersistentVisuals() {
       if (shownLifecycles.has(lifecycleId) || pendingLifecycleTimers.has(lifecycleId)
         || endedLifecycles.has(lifecycleId)) continue;
       if (lifecycle.spellId === "fireball") continue;
+      const single = singleKey(lifecycle.featureId, lifecycle.targetIds[0]);
+      if (single && shownSingles.has(single)) continue;
       const built = await buildSceneVisualEvent({
         spellId: lifecycle.featureId || lifecycle.spellId,
         casterId: lifecycle.casterId,
@@ -1238,7 +1285,8 @@ export async function rehydratePersistentVisuals() {
         placementChoice: lifecycle.placementChoice,
         preview: lifecycle.preview,
         facts: lifecycle.facts,
-        resolvedEventId: `rehydrate:${lifecycleId}:${sceneEpoch}`,
+        // A single loop may yield and come back more than once.
+        resolvedEventId: `rehydrate:${lifecycleId}:${sceneEpoch}${single ? `:${Date.now()}` : ""}`,
         resolvedLifecycleId: lifecycleId,
         mode: "start",
         originEpoch: sceneEpoch,
@@ -1252,6 +1300,7 @@ export async function rehydratePersistentVisuals() {
       const redrawnAt = clockNow();
       if (redrawnAt !== null) event.startAt = redrawnAt;
       schedule(() => renderEvent(event), 0, lifecycleId);
+      if (single) shownSingles.add(single);
       rendered += 1;
     }
     return { rendered };

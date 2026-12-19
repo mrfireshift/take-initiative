@@ -5,6 +5,11 @@ import { encounterLayers } from "./encounterLayers.js";
 export const secondaryCues = new Set(["parry", "kindle", "eat", "spend", "reveal", "pulse", "miss", "move", "flare", "roll", "avert", "clean", "deaf", "stifle", "thorn", "truce", "dispel", "fire", "shock", "ice", "acid", "peal", "stored", "hit", "darkHit", "turn", "damage", "restrain", "release", "consumed"]);
 const polar = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 const point = (p, angle, length) => ({ x: p.x + length * Math.cos(angle), y: p.y + length * Math.sin(angle) });
+// A strike drawn from the left: turned towards the target, mirrored when it goes left so it is never upside down.
+const strikePose = (a, b) => {
+  const facing = b.x < a.x ? -1 : 1;
+  return { mirror: facing < 0, rotation: Math.atan2(facing * (b.y - a.y), facing * (b.x - a.x)) * 180 / Math.PI };
+};
 const valid = p => Number.isFinite(p?.x) && Number.isFinite(p?.y);
 
 function accepts(when, facts, id, choice) {
@@ -61,6 +66,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
     const delay = Math.max(0, (p.at || 0) - (facts.strike && !facts.first ? 21 : 0)) * 1000 / 30;
     const common = { effectId: p.id, effect, delay, persistent, layer: p.layer || "ATTACHMENT", scale: 1,
       ...(p.fadeOut ? { fadeOutMs: p.fadeOut * 1000 / 30 } : {}),
+      ...(p.z ? { z: p.z } : {}),
       ...(score.casterOnly ? { privateCaster: true } : {}) };
     function circle(pos, radius, attach = "", id = "", extra = {}) {
       if (!valid(pos) || !(radius > 0)) return;
@@ -89,6 +95,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
         circle(token.center, (token.diameter || dpi) / 2, "target", token.id, {
           delay: delay + index * (p.stagger || 0) * 1000 / 30,
           ...(anchor === "double" ? { privateCaster: true } : {}),
+          ...(p.aim && valid(source) && valid(token.center) ? strikePose(source, token.center) : {}),
         });
       });
       continue;

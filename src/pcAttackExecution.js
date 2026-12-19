@@ -3,6 +3,7 @@ import { struckTargets } from "./consoleImpactCore.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { mockeryFacts } from "./mockeryFacts.js";
+import { featureScores } from "./featureScores.js";
 import { pcAttackBreathAction } from "./pcAttackCore.js";
 import { PC_ATTACK_BREATH_PREFIX } from "./pcAttackBreathId.js";
 import { getInitiativeCard, saveInitiativeCard } from "./initiativeCards.js";
@@ -130,6 +131,11 @@ async function emitCantripVisual({facts,spellId,casterId,targetIds,eventId,lifec
   const {emitMatchedSpellVisual}=await import("./embersMatchedVisualRenderer.js");
   return emitMatchedSpellVisual({facts,spellId,casterId,targetIds,impactIds:facts?.outcomes?.[targetIds[0]]==="miss" || (spellId==="vicious-mockery" && facts?.outcomes?.[targetIds[0]]!=="failed") || facts?.cue || (facts?.strike && !["hit","critical"].includes(facts.outcomes[targetIds[0]])) ? [] : targetIds,eventId,lifecycleId,persistent,sceneEpoch});
 }
+// The clips of an activation with its own (Stunning Strike after a failed save); the loop lasts with its active instance.
+async function emitActivationVisual(event) {
+  const {emitMatchedClassFeatureVisual}=await import("./embersMatchedVisualRenderer.js");
+  return emitMatchedClassFeatureVisual(event);
+}
 // Temporary hit points (Inspiring Smite): the HP bar, HP text, hpMemory and labels, like a damage projection but
 // without its concentration warnings and save reminders (nothing was damaged).
 async function projectTempHp({rows,sceneEpoch,isCurrent}) {
@@ -150,14 +156,14 @@ export function createPcAttackRuntime({
   api=OBR,getCard=getInitiativeCard,saveCard=saveInitiativeCard,
   getSceneContext=getEffectsMutationSceneContext,runMutation=runEffectsMutation,
   requireApplied=requireAppliedEffectsMutation,postDamage=postBossDamage,refreshLabels=refreshPillLabels,postTempHp=projectTempHp,
-  getEpoch=currentSceneEpoch,isCurrentEpoch=isCurrentSceneEpoch,emitVisual=emitCantripVisual,
+  getEpoch=currentSceneEpoch,isCurrentEpoch=isCurrentSceneEpoch,emitVisual=emitCantripVisual,emitFeature=emitActivationVisual,
 }={}) {
   const busy=new Set();
   // After the commit, once (never on a retry): the cantrip's animation from the caster to its targets, but never on a
   // miss («Mancato»: nothing reached the target). Never awaited: the animation never delays or fails the command.
-  const animateCantrip=({facts,spellId,casterId,targetIds,eventId,lifecycleId=eventId,persistent=false,scope})=>{
+  const animateCantrip=({facts,spellId,casterId,targetIds,eventId,lifecycleId=eventId,persistent=false,scope,timedIds=[]})=>{
     if(!scope.isCurrent()) return;
-    if(!spellId) return announceImpacts(targetIds,scope.epoch);
+    if(!spellId) return announceImpacts(targetIds.filter(id=>!timedIds.includes(id)),scope.epoch);
     void Promise.resolve().then(()=>emitVisual({...(facts ? {facts} : {}),spellId,casterId,targetIds,eventId,lifecycleId,persistent,sceneEpoch:scope.epoch}))
       .catch(error=>console.warn("[pc-attack] matched visual:",error?.message || error));
   };
@@ -353,12 +359,22 @@ export function createPcAttackRuntime({
           }).catch(error => console.warn("[spell] held flame", error));
         }
       }
+      const shownFeatures=result.duplicate===true?[]:(plan.causality.activations || [])
+        .filter(activation=>activation.effect?.applied && featureScores.some(score=>score.id===activation.featureId));
+      const spellShown=plan.causality.cantrip?.spellId || plan.causality.spell?.spellId || woven?.spellId;
+      for(const {featureId} of scope.isCurrent()?shownFeatures:[]) {
+        void Promise.resolve().then(()=>emitFeature({featureId,casterId:scope.item.id,targetIds:[targetItem.id],
+          eventId:`${attackInstanceId}:${featureId}`,lifecycleId:`${attackInstanceId}:${featureId}`,sceneEpoch:scope.epoch,
+          ...(spellShown?{}:{impactIds:[targetItem.id]})}))
+          .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
+      }
       if(result.duplicate!==true && (reached || steel || mockery || (attempt && request.outcome==="miss"))) animateCantrip({
+        timedIds:shownFeatures.length?[targetItem.id]:[],
         ...(attempt ? {facts:{outcomes:{[targetItem.id]:request.outcome}}} : {}),
         ...(mockery ? {facts:mockeryFacts(targetItem, request.outcome)} : {}),
         ...(steel ? {facts:{strike:true,first:plan.causality.spell.firstOfCast,outcomes:{[targetItem.id]:request.outcome}}} : {}),
         ...(plan.causality.spell?.spellId==="inflict-wounds" ? {facts:{outcomes:{[targetItem.id]:request.outcome}}} : {}),
-        spellId:plan.causality.cantrip?.spellId || plan.causality.spell?.spellId || woven?.spellId,casterId:scope.item.id,
+        spellId:spellShown,casterId:scope.item.id,
         targetIds:[targetItem.id,...(woven?.secondaryTargetId?[woven.secondaryTargetId]:[])],eventId:attackInstanceId,
         lifecycleId:withPill?`${attackInstanceId}:spell`:attackInstanceId,persistent:withPill,scope});
       if(result.duplicate!==true && scope.isCurrent()) {
