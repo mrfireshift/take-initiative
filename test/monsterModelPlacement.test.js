@@ -92,6 +92,7 @@ test("DG-5b: lo sfondo del GM offre «monsters» con list e place; la posa accet
   const placement = readFileSync(new URL("../src/monsterModelPlacement.js", import.meta.url), "utf8");
   assert.match(placement, /export async function placeMonsterModel\(model, at = null, visible = true\)/);
   assert.match(placement, /\.visible\(visible\)[\s\S]*?\.build\(\)[\s\S]*?addItems\(\[item\]\)/);
+  assert.match(placement, /\.name\(model\.name\)[\s\S]*?\.plainText\(model\.name\)[\s\S]*?\.build\(\)/, "the token shows its name on the map");
   assert.match(placement, /const middle = at \?\? await OBR\.viewport\.inverseTransformPoint/);
   assert.doesNotMatch(placement, /inInitiative/);
   assert.equal(obrPlatform.provide("monsters", () => []), false);

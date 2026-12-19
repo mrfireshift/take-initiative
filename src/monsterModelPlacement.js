@@ -91,6 +91,8 @@ export async function placeMonsterModel(model, at = null, visible = true) {
   const item = buildImage({ url: image.url, width: image.width, height: image.height, mime: image.mime },
     { dpi: side, offset: { x: image.width / 2, y: image.height / 2 } })
     .name(model.name)
+    // The name the map shows is the label's text, not the item's name.
+    .plainText(model.name)
     .layer("CHARACTER")
     .position(spot)
     .visible(visible)

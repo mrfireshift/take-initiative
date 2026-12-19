@@ -69,7 +69,8 @@ export const Command = Object.freeze({ MOVE: 0, LINE: 1, QUAD: 2, CONIC: 3, CUBI
 // The item builders the plugin uses, with the layout and the defaults of Owlbear's builders: style setters in `style`;
 // for texts and labels the text's own (font, colours, padding) in `text.style`, and a label's own (background, corners,
 // pointer, view limits) in `style`, as the plugin later changes them (item.style.backgroundColor); text setters in
-// `text`, everything else on the item. The host completes the item when it is added.
+// `text`, everything else on the item. An image gets its `text` (the name the map shows under a token) with the first
+// text setter. The host completes the item when it is added.
 const STYLE_SETTERS = new Set(["fillColor", "fillOpacity", "strokeColor", "strokeOpacity", "strokeWidth", "strokeDash",
   "fontFamily", "fontSize", "fontWeight", "textAlign", "textAlignVertical", "lineHeight", "padding",
   "backgroundColor", "backgroundOpacity", "cornerRadius", "pointerDirection", "pointerWidth", "pointerHeight",
@@ -100,7 +101,10 @@ const builder = (type) => (image, grid) => {
   };
   const api = new Proxy({}, {
     get: (_target, key) => (key === "build" ? () => item : (value) => {
-      if (textual && TEXT_SETTERS[key]) item.text[TEXT_SETTERS[key]] = value;
+      if ((textual || type === "IMAGE") && TEXT_SETTERS[key]) {
+        item.text ??= { type: "PLAIN", plainText: "", style: {}, width: "AUTO", height: "AUTO" };
+        item.text[TEXT_SETTERS[key]] = value;
+      }
       else if (textual && (key === "width" || key === "height")) item.text[key] = value;
       else if (textual && TEXT_STYLE_SETTERS.has(key)) item.text.style[key] = value;
       else if (STYLE_SETTERS.has(key) && type !== "IMAGE" && type !== "TEXT") item.style[key] = value;

@@ -43,3 +43,11 @@ test("shapes keep their style in style; images take no style setters", () => {
   assert.equal(image.type, "IMAGE");
   assert.equal(image.layer, "PROP");
 });
+
+test("the name given to an image is its label's text, where the map and Owlbear read it", () => {
+  const content = { url: "a.png", width: 1, height: 1, mime: "image/png" }, grid = { dpi: 1, offset: { x: 0, y: 0 } };
+  const image = buildImage(content, grid).name("Goblin").plainText("Goblin").build();
+  assert.deepEqual(image.text, { type: "PLAIN", plainText: "Goblin", style: {}, width: "AUTO", height: "AUTO" });
+  assert.equal("plainText" in image, false);
+  assert.equal("text" in buildImage(content, grid).name("Goblin").build(), false);
+});
