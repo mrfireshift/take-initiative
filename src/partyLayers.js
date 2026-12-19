@@ -2,7 +2,7 @@
 // not a simulation of saves, damage or spell duration. Coordinates are scene pixels.
 import { projectileLayers, missileLayers } from "./flight.js";
 import { encounterLayers } from "./encounterLayers.js";
-export const secondaryCues = new Set(["parry", "kindle", "eat", "spend", "reveal", "pulse", "miss", "move", "flare", "roll", "avert", "clean", "deaf", "stifle", "thorn", "truce", "dispel", "fire", "shock", "ice", "acid", "peal", "stored", "hit", "darkHit", "turn", "damage", "restrain", "release", "consumed"]);
+export const secondaryCues = new Set(["parry", "kindle", "eat", "spend", "reveal", "pulse", "miss", "move", "flare", "roll", "avert", "clean", "deaf", "stifle", "thorn", "truce", "dispel", "fire", "shock", "ice", "acid", "peal", "stored", "hit", "darkHit", "turn", "damage", "restrain", "release", "consumed", "gift"]);
 const polar = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 const point = (p, angle, length) => ({ x: p.x + length * Math.cos(angle), y: p.y + length * Math.sin(angle) });
 // A strike drawn from the left: turned towards the target, mirrored when it goes left so it is never upside down.
@@ -11,6 +11,13 @@ const strikePose = (a, b) => {
   return { mirror: facing < 0, rotation: Math.atan2(facing * (b.y - a.y), facing * (b.x - a.x)) * 180 / Math.PI };
 };
 const valid = p => Number.isFinite(p?.x) && Number.isFinite(p?.y);
+// Frames before what leaves the caster gets there: a steady pace for each square, or the front's own table, interpolated.
+function arrival(p, cells) {
+  if (p.perCell) return Math.round(p.perCell * cells);
+  if (!p.front) return 0;
+  const i = Math.min(cells, p.front.length - 1), from = Math.floor(i);
+  return Math.round(p.front[from] + (i - from) * ((p.front[from + 1] ?? p.front[from]) - p.front[from]));
+}
 
 function accepts(when, facts, id, choice) {
   if (when === "restrain" && ["passed", "immune"].includes(facts.outcomes?.[id])) return false;
@@ -50,10 +57,15 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
   const aim = preview?.destination || preview?.end || center;
   const direction = aim && origin ? polar(origin, aim) : 0;
   const layers = [];
+  const cellsTo = pos => valid(source) && valid(pos) ? Math.hypot(pos.x - source.x, pos.y - source.y) / cell : 0;
+  // The magical darkness a light tears: the clip starts 2 frames before the front meets its edge. The front's table gives
+  // the frame a creature's own clip starts, 12 before the light is there.
+  const tornAt = (p, zone) => arrival(p, Math.max(0, cellsTo(zone) - zone.radius / cell)) + 12 - 2;
   for (const p of score.phases) {
     if ((mode === "end") !== (p.phase === "end")) continue;
     const effect = effects[p.id];
     const anchor = p.anchor;
+    if (p.element && p.element !== (facts.element || score.element)) continue;
     if (facts.recordOnly && anchor !== "origin") continue;
     if (facts.returnAt) {
       if (anchor !== "dest" || !valid(facts.returnAt)) continue;
@@ -63,7 +75,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
     }
     if (facts.strike && (anchor === "dest" || (anchor === "origin" && !facts.first))) continue;
     const persistent = p.phase === "loop";
-    const delay = Math.max(0, (p.at || 0) - (facts.strike && !facts.first ? 21 : 0)) * 1000 / 30;
+    const delay = Math.max(0, (p.at || 0) + (facts.wait || 0) - (facts.strike && !facts.first ? 21 : 0)) * 1000 / 30;
     const common = { effectId: p.id, effect, delay, persistent, layer: p.layer || "ATTACHMENT", scale: 1,
       ...(p.fadeOut ? { fadeOutMs: p.fadeOut * 1000 / 30 } : {}),
       ...(p.z ? { z: p.z } : {}),
@@ -92,17 +104,35 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       people.forEach((token, index) => {
         if (!token.id || !accepts(p.when, facts, anchor === "others" ? targets[0]?.id : token.id, choice)) return;
         if (score.id === "vicious-mockery" && facts.outcomes?.[token.id] !== "failed") return;
+        if (p.fallen !== undefined && p.fallen !== (token.id === facts.fallen)) return;
+        // Whoever is in the dark is struck once the light has uncovered it, never before.
+        const dark = p.front && facts.darkness?.find(zone => valid(token.center) && Math.hypot(token.center.x - zone.x, token.center.y - zone.y) < zone.radius);
+        const reached = dark ? tornAt(p, dark) + 12 : arrival(p, cellsTo(token.center));
+        const [from, to] = p.fallen ? [token.center, targets.find(other => other.id !== token.id)?.center] : [source, token.center];
         circle(token.center, (token.diameter || dpi) / 2, "target", token.id, {
-          delay: delay + index * (p.stagger || 0) * 1000 / 30,
+          delay: delay + (index * (p.stagger || 0) + reached) * 1000 / 30,
           ...(anchor === "double" ? { privateCaster: true } : {}),
-          ...(p.aim && valid(source) && valid(token.center) ? strikePose(source, token.center) : {}),
+          ...(p.aim && valid(from) && valid(to) ? strikePose(from, to) : {}),
         });
       });
       continue;
     }
     if (!accepts(p.when, facts, "", choice)) continue;
-    if (anchor === "c") {
-      circle(source, diameter / 2, "caster", "", p.when === "parry" ? { rotation: direction * 180 / Math.PI } : {});
+    if (anchor === "dark") {
+      for (const zone of facts.darkness || []) circle({ x: zone.x, y: zone.y }, cell / 2, "", "",
+        { delay: delay + tornAt(p, zone) * 1000 / 30, ...(valid(source) ? strikePose(source, zone) : {}) });
+    } else if (anchor === "beside") {
+      // The square next to the creature, on the side the caster comes from.
+      const ward = targets[0];
+      if (!valid(source) || !valid(ward?.center)) continue;
+      const side = Math.round(polar(ward.center, source) / (Math.PI / 4)) * Math.PI / 4, gap = ((ward.diameter || dpi) + diameter) / 2;
+      circle({ x: ward.center.x + Math.round(Math.cos(side)) * gap, y: ward.center.y + Math.round(Math.sin(side)) * gap },
+        diameter / 2, "", "", strikePose(source, ward.center));
+    } else if (anchor === "c") {
+      // aim: the clip answers a creature, and turns to it. place: it stays where the caster was.
+      if (p.aim && !valid(targets[0]?.center)) continue;
+      circle(source, diameter / 2, p.place ? "" : "caster", "", p.when === "parry" ? { rotation: direction * 180 / Math.PI }
+        : p.aim && valid(source) ? strikePose(source, targets[0].center) : {});
     } else if (/^a\d/.test(anchor)) {
       const cells = Number(anchor.slice(1));
       const radius = cells * cell + (cells === 1 ? diameter / 2 : 0);

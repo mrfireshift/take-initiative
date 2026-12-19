@@ -1,17 +1,11 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { SPELL_STATIC_ZONE_META_KEY as zoneKey } from "./spellStaticZoneCore.js";
-import { EMBERS_ZONE_VISUAL_KEY as visualKey, translatedVisualPreview } from "./embersVisualRehydrationCore.js";
+import { currentZonePreview as currentPreview } from "./darknessReachCore.js";
 import { attachSource, detachSource, isCarrier } from "./sourceFollowCore.js";
 
 const key = ID + "/spellSource";
 const sourceZone = item => item?.metadata?.[zoneKey];
-function currentPreview(item) {
-  const visual = item.metadata?.[visualKey], origin = visual?.zonePosition || { x: 0, y: 0 };
-  return translatedVisualPreview(visual?.preview, {
-    x: (item.position?.x ?? origin.x) - origin.x, y: (item.position?.y ?? origin.y) - origin.y,
-  });
-}
 
 // Confirm a dispel on the darkness card before ending it with the normal command.
 // The cue is visual only. It cannot remove a region or spend a second slot.

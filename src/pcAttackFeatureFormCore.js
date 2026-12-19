@@ -17,7 +17,8 @@ import {
   classFeatureTwinnedSpellCost,
   resolveClassFeatureResourceDie,
 } from "./classFeatureCore.js";
-import { featureVisualHint } from "./featureScores.js";
+import { featureVisualElements, featureVisualHint, isManualFeatureVisual } from "./featureScores.js";
+import { damageTypeLabel } from "./damageDefensesCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
 import { isReactionClassFeature } from "./reactionTrackerCore.js";
 import { transformationTemplateOf } from "./transformationFormsCore.js";
@@ -30,7 +31,8 @@ import { PC_HELP_MODES, PC_HELP_MODE_LABELS, pcTurnActionLabel } from "./pcAttac
 // kind: "activate" (Attiva / Usa), "toggle" (an aura: Attiva / Disattiva), "end" (active: Termina), "spend" (a cost the
 // console does not automate: Spendi, the effect resolved at the table), "sheet" (its own controls live only in the
 // sheet: Apri nella scheda), "reaction" (used with a reaction and nothing to spend: Usa reazione marks only the
-// reaction), "reference" (to read), "manual" (not automated yet, nothing to spend).
+// reaction), "visual" (nothing to run or spend, only its clips: Mostra animazione), "reference" (to read), "manual" (not
+// automated yet, nothing to spend).
 // Field types: "select", "number", "checkbox", "spell-text" (a catalog spell), "target-spell" (the target's active
 // spell), "transformation-form" (the form of Wild Shape: the card's quick forms or «Altra forma…», with its kind);
 // showWhen: { field, value } shows a field only for that value of another one.
@@ -85,10 +87,13 @@ export function pcAttackFeatureReactable(feature) {
 }
 
 // reaction: { inCombat, used } of the actor (the console reads them from the turn and the actor's conditions).
-function reactionForm(reaction = {}) {
+// The damage type only where the clips tell it apart (Wrath of the Storm).
+function reactionForm(feature, reaction = {}) {
+  const elements = featureVisualElements(feature.id);
   return {
-    kind: "reaction", label: "Usa reazione", call: "reaction", fields: [],
-    note: "Effetto da risolvere al tavolo: la console segna solo la reazione.",
+    kind: "reaction", label: "Usa reazione", call: "reaction",
+    fields: elements.length ? [{ id: "element", type: "select", label: "Danno", options: elements.map((value) => ({ value, label: damageTypeLabel(value) })) }] : [],
+    note: ["Effetto da risolvere al tavolo: la console segna solo la reazione.", featureVisualHint(feature.id)].filter(Boolean).join(" "),
     disabledReason: reaction.inCombat !== true ? "Fuori dal combattimento: nessuna reazione da segnare."
       : reaction.used === true ? "Reazione già usata in questo round." : "",
   };
@@ -118,7 +123,7 @@ function noOpportunityForm(feature, spec, state) {
     kind: "no-opportunity", label: "Usa", call: "no-opportunity", fields: [], selectionTargets: spec.subject === "selection",
     includeSource: spec.subject === "selection", ownTurn: !!spec.ownTurn, reaction: !!spec.reaction,
     note: [`${who} senza provocare attacchi di opportunità fino alla fine del turno${pool && !pool.unlimited ? ` (${pool.name} −${amount})` : ""}${
-      spec.reaction ? ", con la reazione" : ""}.`, spec.note].join(" "),
+      spec.reaction ? ", con la reazione" : ""}.`, spec.note, featureVisualHint(feature.id)].filter(Boolean).join(" "),
     disabledReason: spent ? `Nessun uso rimasto (${pool.name}).` : "",
   };
 }
@@ -203,7 +208,12 @@ export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], 
   }
   const runtime = classFeatureRuntimeSupport(feature);
   if (pcAttackFeatureSpendable(feature)) return spendForm(feature, state);
-  if (pcAttackFeatureReactable(feature)) return reactionForm(reaction);
+  if (pcAttackFeatureReactable(feature)) return reactionForm(feature, reaction);
+  // Clips of a feature nothing in the game starts: shown by hand, after the table has settled it.
+  if (isManualFeatureVisual(feature.id)) {
+    return { kind: "visual", label: "Mostra animazione", call: "visual", fields: [],
+      note: ["Solo animazione: non cambia nulla.", featureVisualHint(feature.id)].filter(Boolean).join(" ") };
+  }
   if (classFeatureIsReferenceOnly(feature)) return { kind: "reference", fields: [], label: "" };
   if (!runtime.ready) return { kind: "manual", fields: [], label: "", note: "Non automatizzata: risolvila al tavolo." };
   const adapter = adapterOf(feature);
@@ -370,7 +380,11 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
     return { noOpportunity: { via: feature.id, targetIds: form.selectionTargets ? ids : [] } };
   }
   if (form.call === "reaction") {
-    return { fn: "useClassFeatureReaction", params: { sourceId, featureId: feature.id }, done: `Reazione segnata: ${feature.name}.` };
+    return { fn: "useClassFeatureReaction", params: { sourceId, featureId: feature.id, ...(values.element ? { element: values.element } : {}) },
+      done: `Reazione segnata: ${feature.name}.` };
+  }
+  if (form.call === "visual") {
+    return { fn: "showClassFeatureVisual", params: { sourceId, featureId: feature.id }, done: `Animazione mostrata: ${feature.name}.` };
   }
   if (form.call === "spend") {
     const amount = form.variable ? Number(values.amount) : form.amount;

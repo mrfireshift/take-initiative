@@ -176,10 +176,11 @@ import {
   restoreWildMagicTidesOfChaos,
   resetClassFeatureResources,
   shortRestClassFeatureResources,
+  showClassFeatureVisual,
   spendBardicInspirationDie,
   KEPT_DIE_SPENT_LABELS,
 } from "./classFeatureRuntime.js";
-import { featureVisualHint } from "./featureScores.js";
+import { featureVisualHint, isManualFeatureVisual } from "./featureScores.js";
 import { speciesHealDice, speciesHpTraitAmount, speciesHpTraitAmountLabel, speciesReductionHint } from "./speciesHpTraitCore.js";
 import { speciesSpellCast, speciesSpellActionId, speciesSpellOpenRequest, speciesTraitSave } from "./speciesInnateSpellCore.js";
 import { perfBootPage } from "./perfProbe.js";
@@ -2541,6 +2542,21 @@ function buildResourceOnlyControls(feature) {
   return controls;
 }
 
+// The clips of a feature nothing in the game starts. They change nothing on the sheet or in the scene.
+function buildManualVisualControls(feature) {
+  const controls = document.createElement("div");
+  controls.className = "class-feature-special-controls";
+  const hint = featureVisualHint(feature.id);
+  if (hint) {
+    const note = document.createElement("small");
+    note.textContent = hint;
+    controls.append(note);
+  }
+  controls.append(classFeatureButton("Mostra animazione", "Solo animazione: non cambia nulla",
+    () => showClassFeatureVisual({ sourceId: item.id, featureId: feature.id }), `${feature.name}: animazione mostrata.`));
+  return controls;
+}
+
 function buildUnsettlingWordsControls(feature) {
   const controls = document.createElement("div");
   controls.className = "class-feature-special-controls";
@@ -3215,6 +3231,13 @@ function renderClassFeatures() {
             label.appendChild(speciesDieInput);
             appendFeatureControl(label);
           }
+          // Clips on tokens the rules do not ask for (the copies of the Cleric).
+          const visualHint = featureVisualHint(feature.id);
+          if (visualHint && runtimeSupport.ready) {
+            const note = document.createElement("small");
+            note.textContent = visualHint;
+            appendFeatureControl(note);
+          }
           // A species trait with a save (Daunting Roar, Taunt): its DC, and whom to select before Attiva.
           const speciesSave = speciesTraitSave(feature, profile);
           if (speciesSave) {
@@ -3290,6 +3313,7 @@ function renderClassFeatures() {
           appendFeatureControl(activate);
           }
         }
+        if (isGM && isManualFeatureVisual(feature.id)) appendFeatureControl(buildManualVisualControls(feature));
         // A species' natural weapon, passive or not: added to the attacks from here.
         if (isGM && feature.naturalWeapon) appendFeatureControl(buildNaturalWeaponControl(feature));
         card.appendChild(head);

@@ -62,7 +62,7 @@ import { isEpicActionId, isLairId, splitParagonId } from "./initiativeSelectionP
 import { requestSpellAreaPlacement, cancelSpellAreaPlacementRequest, createSpellAreaPlacementRequestId } from "./spellAreaPlacementClient.js";
 import { MIRROR_IMAGE_DESTROY_ACTION_ID, mirrorImageNotice, mirrorImageShortNotice, mirrorImageState } from "./mirrorImageCore.js";
 import { renderAttackReactions } from "./attackReactionsView.js";
-import { REACTION_PROMPT_CONSOLE_HINT, createReactionPrompt, reactionPromptEffectText } from "./reactionPromptView.js";
+import { REACTION_PROMPT_CONSOLE_HINT, createReactionPrompt, reactionPromptEffectText, reactionVisualTargetIds } from "./reactionPromptView.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
 import { isDamageRollReaction } from "./damageReactionCore.js";
 import { loadMonsterReactions, loadReactionSceneGrid } from "./reactionSceneContext.js";
@@ -2723,7 +2723,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     try {
       const {useReactionFeature}=await import("./reactionFeatureRuntime.js");
       const result=await useReactionFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
-        monster:candidate.source==="monster",label:candidate.label});
+        monster:candidate.source==="monster",label:candidate.label,visualTargetIds:reactionVisualTargetIds(candidate)});
       if(!result.ok){setStatus(result.message,"error");return;}
       const downgrade=reactionTriggerEntry(candidate.reactionId)?.effect?.kind==="downgrade-critical" && draft?.outcome==="critical";
       if(downgrade){draft.outcome="hit";renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();}

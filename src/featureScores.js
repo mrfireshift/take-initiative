@@ -9,8 +9,24 @@ const held = (clip, anchor, at, fadeOut = 9) =>
 // The Bard's voice opens other features too: the same clip, with an id of its own in each score.
 const voice = (use) => ({ id: `f-voice-B-${use}`, clip: "f-voice-B", phase: "cast", anchor: "c", side: 480, dpi: 160, frames: 36, accent: 8 });
 
+// The Cleric's light leaves the Cleric and reaches each creature in its own time: perCell, frames for each square between the two.
+const holy = { level: 2, count: 16, areaTargets: true, excludeSelf: true, variant: "A", party: true, visibleOnly: true };
+const answer = (clip, frames, accent, at, perCell, more = {}) => gesture(clip, "t", frames, accent, at, { ...(perCell ? { perCell } : {}), ...more });
+const answered = (clip, at, perCell = 0, fadeOut = 9) => ({ ...held(clip, "t", at, fadeOut), ...(perCell ? { perCell } : {}) });
+const channel = (domain, use = "") => gesture(`f-channel-${domain}-A`, "c", 48, 19, 0, use ? { id: `f-channel-${domain}-A-${use}` } : {});
+const mend = (use, anchor, at = 0, more = {}) => gesture("f-mend-A", anchor, 50, 16, at, { id: `f-mend-A-${use}`, ...more });
+// Nine metres around the Cleric, 13.5 squares of clip.
+const around = (clip, side, frames, more) => ({ id: clip, clip, anchor: "a6", side, dpi: side / 13.5, frames, ...more });
+const DAWN_FRONT = [3, 6, 9, 12, 15, 19, 26];
+const HEALED = "Per l'animazione, seleziona chi recupera punti ferita";
+
 // hint: what the sheet and the console say when the clips need a token selected on the map.
 export const featureVisualHint = (featureId) => featureScores.find((score) => score.id === featureId)?.hint || "";
+// The damage types a feature's clips tell apart, for the one the GM chooses in the console.
+export const featureVisualElements = (featureId) => [...new Set((featureScores.find((score) => score.id === featureId)?.phases || [])
+  .map((phase) => phase.element).filter(Boolean))];
+// manual: nothing in the game starts it, so the sheet and the console offer «Mostra animazione».
+export const isManualFeatureVisual = (featureId) => featureScores.some((score) => score.id === featureId && score.manual);
 
 export const featureScores = [
   { id: "bardo-ispirazione-bardica", name: "Ispirazione Bardica", level: 1, count: 1, variant: "B", party: true, visibleOnly: true, excludeSelf: true, phases: [
@@ -97,5 +113,171 @@ export const featureScores = [
     hint: "Per l'animazione, seleziona la pedina dell'oggetto creato, entro 3 m dal Bardo.", phases: [
     voice("creating"),
     gesture("f-create-B", "t", 64, 36, 12),
+  ] },
+
+  // The Cleric, base class. Only the undead that failed the save are selected; with none, the sign alone.
+  { ...holy, id: "chierico-incanalare-divinita-scacciare-non-morti", name: "Scacciare Non Morti", phases: [
+    gesture("f-rebuke-A", "c", 50, 20),
+    answer("f-repel-A", 38, 13, 7, 3, { aim: true, z: 1 }),
+    answer("f-turn-A", 44, 13, 7, 3),
+    answered("f-turned-A", 37, 3),
+  ] },
+  { ...holy, id: "chierico-distruggere-non-morti", name: "Distruggere Non Morti", level: 5, manual: true, needsTarget: true, optionalTargetMeters: 9,
+    hint: "Seleziona i non morti distrutti, entro 9 m.", phases: [
+    gesture("f-rebuke-A", "c", 50, 20, 0, { id: "f-rebuke-A-destroy" }),
+    answer("f-repel-A", 38, 13, 7, 3, { id: "f-repel-A-destroy", aim: true, z: 1 }),
+    answer("f-destroyed-A", 60, 21, 7, 3),
+  ] },
+  // Shown only when the request is granted.
+  { ...holy, id: "chierico-intervento-divino", name: "Intervento Divino", level: 10, manual: true, phases: [
+    gesture("f-miracle-A", "c", 90, 26, 0, { side: 960 }),
+  ] },
+
+  // Divine Strike: one gesture, the colour of the Domain's damage. The console plays it on a hit, with the die.
+  { ...holy, id: "chierico-dominio-del-crepuscolo-colpo-divino", name: "Colpo Divino", level: 8, strike: "target", phases: [
+    gesture("f-smite-radiant-A", "t", 36, 10, 0, { id: "f-smite-radiant-A-twilight" }),
+  ] },
+  { ...holy, id: "chierico-dominio-della-vita-colpo-divino", name: "Colpo Divino", level: 8, strike: "target", phases: [
+    gesture("f-smite-radiant-A", "t", 36, 10, 0, { id: "f-smite-radiant-A-life" }),
+  ] },
+  { ...holy, id: "chierico-dominio-della-forgia-colpo-divino", name: "Colpo Divino", level: 8, strike: "target", phases: [
+    gesture("f-smite-fire-A", "t", 36, 10, 0, { id: "f-smite-fire-A-forge" }),
+  ] },
+  { ...holy, id: "chierico-dominio-della-guerra-colpo-divino", name: "Colpo Divino", level: 8, strike: "target", phases: [
+    gesture("f-smite-weapon-A", "t", 36, 10, 0, { id: "f-smite-weapon-A-war" }),
+  ] },
+  { ...holy, id: "chierico-dominio-dell-inganno-colpo-divino", name: "Colpo Divino", level: 8, strike: "target", phases: [
+    gesture("f-smite-poison-A", "t", 36, 10, 0, { id: "f-smite-poison-A-trickery" }),
+  ] },
+  { ...holy, id: "chierico-dominio-dell-ordine-colpo-divino", name: "Colpo Divino", level: 8, strike: "target", phases: [
+    gesture("f-smite-psychic-A", "t", 36, 10, 0, { id: "f-smite-psychic-A-order" }),
+  ] },
+  { ...holy, id: "chierico-dominio-della-tempesta-colpo-divino", name: "Colpo Divino", level: 8, strike: "target", phases: [
+    gesture("f-smite-thunder-A", "t", 36, 10, 0, { id: "f-smite-thunder-A-tempest" }),
+  ] },
+  // Chosen at each hit: element keeps the phase of the damage dealt, or the score's own.
+  { ...holy, id: "chierico-dominio-della-natura-colpo-divino", name: "Colpo Divino", level: 8, strike: "target", element: "fire", phases: [
+    gesture("f-smite-fire-A", "t", 36, 10, 0, { id: "f-smite-fire-A-nature", element: "fire" }),
+    gesture("f-smite-cold-A", "t", 36, 10, 0, { id: "f-smite-cold-A-nature", element: "cold" }),
+    gesture("f-smite-lightning-A", "t", 36, 10, 0, { id: "f-smite-lightning-A-nature", element: "lightning" }),
+  ] },
+
+  // Twilight Domain. The loop follows the Cleric; the gift goes to the one creature that takes the benefit.
+  ...[["santuario-del-crepuscolo", "Santuario del Crepuscolo", ""], ["santuario-homebrew", "Santuario del Crepuscolo (homebrew)", "-home"]].map(([id, name, use]) => (
+    { ...holy, id: `chierico-dominio-del-crepuscolo-incanalare-divinita-${id}`, name, excludeSelf: false, phases: [
+      around("f-dusk-A", 1296, 72, { id: `f-dusk-A${use}`, phase: "impact", accent: 19 }),
+      around("f-twilight-A", 1080, 120, { id: `f-twilight-A${use}`, phase: "loop", at: 60, fade: 10, fadeOut: 14 }),
+      gesture("f-solace-A", "t", 50, 20, 0, { id: `f-solace-A${use}`, when: "gift" }),
+    ] })),
+
+  // Trickery Domain. The same clips on the Cleric and on every copy: nothing tells them apart. Only the copies vanish.
+  { ...holy, id: "chierico-dominio-dell-inganno-incanalare-divinita-invocare-duplicato", name: "Invocare Duplicato", count: 4, areaTargets: false,
+    optionalTargetMeters: 9, copies: true, hint: "Per l'animazione, seleziona le pedine delle copie, entro 9 m.", phases: [
+    gesture("f-double-A", "c", 48, 18),
+    gesture("f-double-A", "t", 48, 18, 0, { id: "f-double-A-copy" }),
+    held("f-doubled-A", "c", 32),
+    { ...held("f-doubled-A", "t", 32), id: "f-doubled-A-copy" },
+    gesture("f-undouble-A", "t", 32, 7, 0, { phase: "end" }),
+  ] },
+  // No loop while invisible: it would show where the Cleric is.
+  { ...holy, id: "chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre", name: "Manto di Ombre", level: 6, excludeSelf: false, phases: [
+    gesture("f-shroud-A", "c", 46, 26),
+    gesture("f-unshroud-A", "c", 34, 7, 0, { phase: "end" }),
+  ] },
+
+  // Order Domain. The wrath comes with Divine Strike: it waits for the blow. Its loop leaves at once, under the strike.
+  { ...holy, id: "chierico-dominio-dell-ordine-incanalare-divinita-pretesa-dell-ordine", name: "Pretesa dell'Ordine", phases: [
+    channel("order"),
+    answer("f-command-A", 50, 22, 5, 3),
+    answered("f-commanded-A", 41, 3),
+  ] },
+  { ...holy, id: "chierico-dominio-dell-ordine-ira-dell-ordine", name: "Ira dell'Ordine", level: 17, count: 1, areaTargets: false, phases: [
+    answer("f-wrath-A", 48, 15, 14),
+    answered("f-wrathful-A", 46, 0, 4),
+    answer("f-wrath-strike-A", 38, 9, 0, 0, { when: "spend" }),
+  ] },
+
+  // Light Domain. The front slows down towards the edge: front, the frame at which a creature's clip starts, 12 before the
+  // light gets there, for each square from 0 to 6.
+  { ...holy, id: "chierico-dominio-della-luce-incanalare-divinita-fulgore-dell-alba", name: "Fulgore dell'Alba", optionalTargetMeters: 9, dispelsDarkness: true,
+    hint: "Per l'animazione, seleziona le creature danneggiate, entro 9 m.", phases: [
+    around("f-dawn-A", 1296, 62, { phase: "impact", accent: 18 }),
+    answer("f-sunstruck-A", 42, 12, 0, 0, { aim: true, front: DAWN_FRONT }),
+    gesture("f-undark-A", "dark", 48, 14, 0, { side: 960, dpi: 120, aim: true, front: DAWN_FRONT }),
+  ] },
+  // Between the Cleric and the attacker, turned to it.
+  { ...holy, id: "chierico-dominio-della-luce-lampo-di-interdizione", name: "Lampo di Interdizione", level: 1, count: 1, areaTargets: false, byReaction: true,
+    optionalTargetMeters: 9, hint: "Per l'animazione, seleziona chi attacca.", phases: [
+    gesture("f-ward-A", "c", 36, 8, 0, { aim: true }),
+  ] },
+  { ...holy, id: "chierico-dominio-della-luce-corona-di-luce", name: "Corona di Luce", level: 17, excludeSelf: false, phases: [
+    gesture("f-corona-A", "c", 60, 20, 0, { side: 800 }),
+    { ...held("f-corona-held-A", "c", 42), side: 640 },
+  ] },
+
+  // Nature Domain.
+  { ...holy, id: "chierico-dominio-della-natura-incanalare-divinita-charme-su-animali-e-vegetali", name: "Charme su Animali e Vegetali", phases: [
+    channel("nature"),
+    answer("f-charm-A", 50, 22, 5, 3),
+    answered("f-charmed-A", 41, 3),
+  ] },
+  { ...holy, id: "chierico-dominio-della-natura-mitigare-elementi", name: "Mitigare Elementi", level: 6, count: 1, areaTargets: false, excludeSelf: false, byReaction: true,
+    optionalTargetMeters: 9, hint: "Per l'animazione, seleziona chi è protetto.", phases: [
+    answer("f-dampen-A", 46, 16, 0),
+  ] },
+
+  // Peace Domain.
+  { ...holy, id: "chierico-dominio-della-pace-legame-incoraggiante", name: "Legame Incoraggiante", level: 1, excludeSelf: false, phases: [
+    answer("f-bond-A", 50, 21, 0),
+    answered("f-bonded-A", 34),
+  ] },
+  { ...holy, id: "chierico-dominio-della-pace-incanalare-divinita-balsamo-della-pace", name: "Balsamo della Pace", optionalTargetMeters: Infinity,
+    hint: `${HEALED}.`, phases: [
+    channel("peace"),
+    mend("balm", "t", 11, { perCell: 3 }),
+  ] },
+  // The protector leaves its square and arrives beside the creature, on its own side. The token is the GM's to move.
+  { ...holy, id: "chierico-dominio-della-pace-legame-protettivo", name: "Legame Protettivo", level: 6, count: 1, areaTargets: false, byReaction: true,
+    optionalTargetMeters: 9, hint: "Per l'animazione, seleziona la creatura protetta.", phases: [
+    gesture("f-step-A", "c", 34, 9, 0, { aim: true, place: true }),
+    gesture("f-shield-A", "beside", 48, 10, 13, { aim: true }),
+  ] },
+
+  // Tempest Domain.
+  { ...holy, id: "chierico-dominio-della-tempesta-collera-della-tempesta", name: "Collera della Tempesta", level: 1, count: 1, areaTargets: false, byReaction: true,
+    element: "lightning", optionalTargetMeters: Infinity, hint: "Per l'animazione, seleziona chi ha colpito il Chierico.", phases: [
+    answer("f-storm-lightning-A", 36, 8, 0, 0, { aim: true, element: "lightning" }),
+    answer("f-storm-thunder-A", 36, 8, 0, 0, { aim: true, element: "thunder" }),
+  ] },
+  { ...holy, id: "chierico-dominio-della-tempesta-colpo-del-tuono-e-del-fulmine", name: "Colpo del Tuono e del Fulmine", level: 6, count: 1, areaTargets: false, strike: "target", phases: [
+    answer("f-storm-push-A", 34, 8, 0, 0, { aim: true }),
+  ] },
+
+  // Grave Domain.
+  { ...holy, id: "chierico-dominio-della-tomba-incanalare-divinita-verso-la-tomba", name: "Verso la Tomba", count: 1, areaTargets: false, phases: [
+    channel("grave"),
+    answer("f-doom-A", 48, 15, 18),
+    answered("f-doomed-A", 50, 0, 4),
+    answer("f-doom-strike-A", 38, 9, 0, 0, { when: "spend" }),
+  ] },
+  { ...holy, id: "chierico-dominio-della-tomba-sentinella-alla-porta-della-morte", name: "Sentinella alla Porta della Morte", level: 6, count: 1, areaTargets: false,
+    excludeSelf: false, byReaction: true, optionalTargetMeters: 9, hint: "Per l'animazione, seleziona chi ha subito il critico.", phases: [
+    answer("f-sentinel-A", 48, 15, 0),
+  ] },
+  // From the creature that died (fallen) to the one that recovers.
+  { ...holy, id: "chierico-dominio-della-tomba-custode-delle-anime", name: "Custode delle Anime", level: 17, count: 2, areaTargets: false, excludeSelf: false,
+    manual: true, needsTarget: true, soul: true, optionalTargetMeters: 18, hint: "Seleziona la creatura morta e chi recupera punti ferita (nessuno: il Chierico).", phases: [
+    answer("f-soul-A", 56, 22, 0, 0, { aim: true, fallen: true }),
+    mend("soul", "t", 36, { fallen: false }),
+  ] },
+
+  // Life Domain. Blessed Healer answers a healing spell, which has its own clips on the ally.
+  { ...holy, id: "chierico-dominio-della-vita-incanalare-divinita-preservare-vita", name: "Preservare Vita", excludeSelf: false, bySpend: true, signAlone: true,
+    optionalTargetMeters: 9, hint: `${HEALED}, entro 9 m.`, phases: [
+    channel("life"),
+    mend("life", "t", 11, { perCell: 3 }),
+  ] },
+  { ...holy, id: "chierico-dominio-della-vita-guaritore-benedetto", name: "Guaritore Benedetto", level: 6, manual: true, phases: [
+    mend("blessed", "c"),
   ] },
 ];

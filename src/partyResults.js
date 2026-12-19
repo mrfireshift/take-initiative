@@ -35,7 +35,6 @@ export function areaVisualFacts(plan) {
 }
 
 // Cutting Words, spent within the command of the damage it lowers: once for each Bard, on the creature that rolled.
-// The other damage reactions have no clips yet.
 export function cuttingWordsVisuals(records, rollerId, commandId) {
   const bards = new Set((Array.isArray(records) ? records : [])
     .filter((record) => record?.reactionId === "cutting-words" && record.reactorId).map((record) => String(record.reactorId)));
@@ -43,6 +42,16 @@ export function cuttingWordsVisuals(records, rollerId, commandId) {
   return [...bards].map((casterId) => ({ featureId: "bardo-collegio-della-sapienza-parole-taglienti", casterId,
     targetIds: [String(rollerId)], eventId: `${commandId}:cutting-words:${casterId}` }));
 }
+
+// Dampen Elements, in the same command: on the creature its Cleric protected.
+function dampenVisuals(records, commandId) {
+  return (Array.isArray(records) ? records : []).filter((record) => record?.reactionId === "dampen-elements" && record.reactorId && record.id && commandId)
+    .map((record) => ({ featureId: "chierico-dominio-della-natura-mitigare-elementi", casterId: String(record.reactorId),
+      targetIds: [String(record.id)], eventId: `${commandId}:dampen-elements:${record.reactorId}:${record.id}` }));
+}
+
+export const damageReactionVisuals = (records, rollerId, commandId) =>
+  [...cuttingWordsVisuals(records, rollerId, commandId), ...dampenVisuals(records, commandId)];
 
 export function reactionVisuals(records = []) {
   const events = [];

@@ -1,4 +1,4 @@
-import { reminderVisual } from "./partySecondary.js";
+import { reminderVisual, sanctuaryVisual } from "./partySecondary.js";
 import { announceImpacts } from "./consoleImpacts.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
@@ -710,6 +710,11 @@ async function executeReminderResolution({
   if (event && resolutionIsCurrent(sceneEpoch, generation)) {
     void import("./embersMatchedVisualRenderer.js").then(({ emitMatchedSpellVisual }) =>
       emitMatchedSpellVisual({ ...event, sceneEpoch })).catch(error => console.warn("[reminder] visual", error));
+  }
+  const gift = !mutation?.duplicate && sanctuaryVisual(notice, plan);
+  if (gift && resolutionIsCurrent(sceneEpoch, generation)) {
+    void import("./embersMatchedVisualRenderer.js").then(({ emitMatchedClassFeatureVisual }) =>
+      emitMatchedClassFeatureVisual({ ...gift, sceneEpoch })).catch(error => console.warn("[reminder] visual", error));
   }
   return completeReminderResolution({
     mutation,

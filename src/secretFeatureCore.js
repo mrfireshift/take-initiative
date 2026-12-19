@@ -6,8 +6,10 @@ const SECRET_FEATURES = new Set([
   "bardo-collegio-dei-sussurri-conoscenze-dell-ombra",
 ]);
 
+export const isSecretFeature = (featureId) => SECRET_FEATURES.has(String(featureId || ""));
+
 export function publicConditionInstance(instance) {
-  if (!SECRET_FEATURES.has(String(instance?.effectId || ""))) return instance;
+  if (!isSecretFeature(instance?.effectId)) return instance;
   const { displayLabel, sourceName, effectDetail, ...shown } = instance;
   return shown;
 }

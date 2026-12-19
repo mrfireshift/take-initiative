@@ -3,6 +3,7 @@
 // Pure planning: which active lifecycles have a loop, and with which anchors and area geometry.
 import { ID } from "./constants.js";
 import { visualChoice } from "./partySecondary.js";
+import { isSecretFeature } from "./secretFeatureCore.js";
 import { CLASS_FEATURE_STATE_FIELD, classFeatureRemainingRounds } from "./classFeatureCore.js";
 
 const META_KEY = `${ID}/meta`;
@@ -11,6 +12,11 @@ const CONC_KEY = `${ID}/concentration`;
 // Stored on the spell zone root at cast: the placement the loop was drawn from. A key of its own,
 // so the zone code never rewrites or strips it.
 export const EMBERS_ZONE_VISUAL_KEY = `${ID}/embersZoneVisual`;
+// On a token that stands for a copy of another creature (the Cleric's duplicates): { instanceId, sourceId } of the feature
+// that made it. It means nothing once that instance has ended.
+export const FEATURE_COPY_META_KEY = `${ID}/featureCopy`;
+export const featureCopyIds = (items, instanceId) => (Array.isArray(items) ? items : [])
+  .filter((item) => item?.id && instanceId && item.metadata?.[FEATURE_COPY_META_KEY]?.instanceId === instanceId).map((item) => item.id);
 
 const text = (value) => String(value || "").trim();
 const finitePoint = (value) => (
@@ -136,7 +142,7 @@ export function activeMatchedVisualLifecycles(items = [], {
       if (!lifecycleId || !isFeatureVisual(featureId)) continue;
       const remaining = currentRound == null ? null : classFeatureRemainingRounds(instance, currentRound);
       if (remaining !== null && remaining <= 0) continue;
-      lifecycleEntry(map, lifecycleId, { featureId, casterId: itemId, targetIds: instance.targetIds || [itemId] });
+      lifecycleEntry(map, lifecycleId, { featureId, casterId: itemId, targetIds: [...(instance.targetIds || [itemId]), ...featureCopyIds(items, lifecycleId)] });
     }
     const zone = zoneMetaKey ? item.metadata?.[zoneMetaKey] : null;
     if (zone && text(zone.role || "root") === "root" && text(zone.instanceId) && isSpellVisual(text(zone.spellId))) {
@@ -152,6 +158,19 @@ export function activeMatchedVisualLifecycles(items = [], {
         preview: stored ? translatedVisualPreview(stored, { x: current.x - origin.x, y: current.y - origin.y }) : null,
         placementChoice: text(visual?.placementChoice || zone.ruleChoice),
       });
+    }
+  }
+  // In the VTT a player does not receive the feature state of somebody else's character: there the loop is found from the
+  // condition on its targets. Never a secret feature's: its clips are not theirs to see.
+  const tokens = new Map((Array.isArray(items) ? items : []).map((item) => [text(item?.id), item]));
+  for (const [itemId, item] of tokens) {
+    const conditions = item?.metadata?.[META_KEY]?.conditions?.instances;
+    for (const condition of Array.isArray(conditions) ? conditions : []) {
+      const lifecycleId = text(condition?.parentEffectId), featureId = text(condition?.effectId), casterId = text(condition?.sourceId);
+      if (condition?.type !== "class-feature" || condition.active === false || !lifecycleId || !isFeatureVisual(featureId) || isSecretFeature(featureId)) continue;
+      const caster = tokens.get(casterId);
+      if (!caster || caster.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD]) continue;
+      lifecycleEntry(map, lifecycleId, { featureId, casterId, targetIds: [itemId, ...featureCopyIds(items, lifecycleId)] });
     }
   }
   return [...map.values()].flatMap(entry => {

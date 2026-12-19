@@ -48,6 +48,10 @@ const cardOf = (items, id) => {
   const meta = (Array.isArray(items) ? items : []).find((entry) => entry?.id === id)?.metadata?.[META_KEY];
   return transformedCardView(meta?.initiativeCard || {}, activeTransformation(meta));
 };
+// The creature a reaction's clips answer: the attacker it strikes back at, or the one it protects.
+export const reactionVisualTargetIds = (candidate) => (candidate?.targetIds?.length ? [...candidate.targetIds]
+  : [candidate?.protectedId || candidate?.reactorId].filter(Boolean));
+
 export function reactionPromptEffectText(candidate, items = []) {
   const short = String(candidate?.short || "");
   // Absorb Elements: the type of this damage («fuoco», the spell's own choice id, is also its Italian label).

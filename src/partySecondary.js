@@ -87,6 +87,19 @@ export function reminderVisual(notice, plan, items) {
   return cue(effect, plan.targetId, "turn", plan.activationId);
 }
 
+// Twilight Sanctuary: a creature took its temporary hit points, or dropped the condition. Ignored, or with nothing gained,
+// it shows nothing. A feature's event, not a spell's: the aura carries its feature as spellId.
+export function sanctuaryVisual(notice, plan) {
+  const activation = notice?.resolution?.activation;
+  const featureId = String(notice?.spellId || activation?.spellId || "");
+  const casterId = String(activation?.casterId || plan?.sourceId || "");
+  if (!featureId.startsWith("chierico-dominio-del-crepuscolo-incanalare-divinita-santuario-") || !casterId || !plan?.activationId || !plan.targetId) return;
+  const gained = plan.outcome === "apply" && (!plan.hpChange || plan.hpChange.afterTempHp > plan.hpChange.beforeTempHp);
+  if (!gained && !plan.removedCondition) return;
+  const eventId = `${plan.activationId}:gift`;
+  return { featureId, casterId, targetIds: [plan.targetId], eventId, lifecycleId: eventId, facts: { cue: "gift" }, persistent: false };
+}
+
 export function auraVisual(source, target, attack, attackId) {
   if (!source?.id || !attackId || attack?.range !== "melee" || !["hit","critical"].includes(attack.outcome)) return;
   const aura = active(target, "holy-aura");

@@ -1,6 +1,6 @@
 import { followBond, visiblePartyLayers } from "./partyView.js";
 import { committedStrike } from "./partySecondary.js";
-import { cuttingWordsVisuals, reactionVisuals } from "./partyResults.js";
+import { damageReactionVisuals, reactionVisuals } from "./partyResults.js";
 import { directionFor } from "./spellDirection.js";
 import { flightPose, flightPath } from "./flight.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
@@ -17,7 +17,7 @@ import {
   matchedVisualLayerPlan,
 } from "./embersMatchedVisualCore.js";
 import { CLASS_FEATURE_STATE_FIELD } from "./classFeatureCore.js";
-import { activeHarm, activeMatchedVisualLifecycles, rehydrationLayers } from "./embersVisualRehydrationCore.js";
+import { activeHarm, activeMatchedVisualLifecycles, featureCopyIds, rehydrationLayers } from "./embersVisualRehydrationCore.js";
 import { SPELL_STATIC_ZONE_META_KEY } from "./spellStaticZoneCore.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
 import { selectEmbersAnimationsEnabled } from "./options/optionsSelectors.js";
@@ -1118,7 +1118,7 @@ export async function emitMatchedVisualEndsFromMutation(
     }
     // The attack and the monster consoles write it in their History; an area spell emits its own (spellAreaResolutionExecutor.js).
     const roller = history?.causality?.actor;
-    for (const cut of cuttingWordsVisuals(history?.damageReactions, roller?.tokenId || roller?.id, mutation.commandId)) {
+    for (const cut of damageReactionVisuals(history?.damageReactions, roller?.tokenId || roller?.id, mutation.commandId)) {
       void emitMatchedClassFeatureVisual({ ...cut, sceneEpoch }).catch(() => {});
     }
   }
@@ -1217,9 +1217,12 @@ export async function emitMatchedVisualEndsFromMutation(
   const commandId = String(mutation?.commandId || "mutation").trim() || "mutation";
   const results = await Promise.all([...ends.values()].map(async (entry) => {
     const eventId = `${commandId}:visual-end:${entry.lifecycleId}`;
+    // The Cleric's copies end with the feature that made them.
+    const copies = entry.featureId && !entry.partial && directionFor(entry.featureId)?.copies
+      ? featureCopyIds(await OBR.scene.items.getItems().catch(() => []), entry.lifecycleId) : [];
     const args = {
       casterId: entry.casterId,
-      targetIds: [...entry.targetIds],
+      targetIds: [...entry.targetIds, ...copies],
       eventId,
       lifecycleId: entry.lifecycleId,
       partial: entry.partial,

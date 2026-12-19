@@ -53,7 +53,9 @@ import {
 } from "./classFeatureCatalog.js";
 import { isMatchedClassFeatureVisual } from "./embersMatchedVisualCore.js";
 import { emitMatchedClassFeatureVisual } from "./embersMatchedVisualRenderer.js";
+import { FEATURE_COPY_META_KEY } from "./embersVisualRehydrationCore.js";
 import { directionFor } from "./spellDirection.js";
+import { visibleDarkness } from "./darknessReachCore.js";
 import { spellSlotPoolId, spellSlotStatus } from "./spellSlotCore.js";
 import { quickActionResourcePools } from "./quickActionsCore.js";
 import {
@@ -379,19 +381,69 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
   return valid;
 }
 
-// A feature used on the character whose clips go on a token: the one selected within reach, or none.
-async function optionalVisualTargetIds(sourceId, feature, rangeMeters) {
-  return resolveTargetIds(sourceId, { ...feature, targetMode: "selection",
-    targeting: { mode: "single-target", rangeMeters, maxTargets: 1, excludeSource: true } }).catch(() => []);
+// A feature whose clips go on tokens the rules do not ask for: those selected on the map, within the score's reach. More
+// than the score allows are none: the GM selected them for something else. Never a target of the game.
+export async function visualSelectionIds(sourceId, featureId) {
+  const { count = 1, areaTargets, excludeSelf, optionalTargetMeters } = directionFor(featureId) || {};
+  const selected = await OBR.player.getSelection().catch(() => []);
+  const ids = (Array.isArray(selected) ? selected : []).filter((id) => id && !(excludeSelf && id === sourceId));
+  const items = ids.length ? await OBR.scene.items.getItems(ids).catch(() => []) : [];
+  const valid = items.filter((entry) => entry?.layer === "CHARACTER" && !entry.attachedTo).map((entry) => entry.id);
+  if (!valid.length || (!areaTargets && valid.length > count)) return [];
+  return Number.isFinite(optionalTargetMeters) ? idsWithinMetersOf(sourceId, valid, optionalTargetMeters) : valid;
 }
 
-// A die spent by hand (Cutting Words on an attack roll): the clips on the one other creature selected, if any.
+// What an activation shows: its targets, or the tokens selected for the clips. The copies of the Cleric are marked with the
+// instance they belong to, so that they are found again after a reload and when it ends; the light's event names the magical
+// darkness it reaches.
+async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId, sceneEpoch }) {
+  const score = directionFor(featureId);
+  const shown = score.optionalTargetMeters ? await visualSelectionIds(sourceId, featureId) : targetIds;
+  if (!isCurrentSceneEpoch(sceneEpoch)) return;
+  if (score.copies && shown.length) {
+    await OBR.scene.items.updateItems(shown, (drafts) => {
+      for (const draft of drafts) draft.metadata[FEATURE_COPY_META_KEY] = { instanceId, sourceId };
+    });
+  }
+  const darkness = score.dispelsDarkness ? await darknessInReach(sourceId, score.optionalTargetMeters) : [];
+  await emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds: shown, eventId: instanceId, lifecycleId: instanceId, sceneEpoch,
+    ...(darkness.length ? { facts: { darkness } } : {}) });
+}
+
+// The visible, uncovered areas of the Darkness spell that a light of so many metres touches, in scene pixels.
+async function darknessInReach(sourceId, meters) {
+  const [items, dpi, scale, bounds] = await Promise.all([OBR.scene.items.getItems(), OBR.scene.grid.getDpi().catch(() => 150),
+    OBR.scene.grid.getScale().catch(() => null), OBR.scene.items.getItemBounds([sourceId]).catch(() => null)]);
+  return visibleDarkness(items, bounds?.center, { dpi, scale: scale?.parsed, meters });
+}
+
+// A use spent by hand: the clips on the creatures selected, if any (Cutting Words on an attack roll); signAlone: the sign on
+// the character plays without them too (Preserve Life).
 async function emitSpentFeatureVisual(sourceId, featureId, eventId) {
-  const selected = (await OBR.player.getSelection().catch(() => []) || []).filter((id) => id && id !== sourceId);
-  if (selected.length !== 1) return;
-  const [item] = await OBR.scene.items.getItems(selected).catch(() => []);
-  if (item?.layer !== "CHARACTER" || item.attachedTo) return;
-  await emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds: selected, eventId, lifecycleId: eventId });
+  const targetIds = await visualSelectionIds(sourceId, featureId);
+  if (!targetIds.length && !directionFor(featureId).signAlone) return;
+  await emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds, eventId, lifecycleId: eventId });
+}
+
+// «Mostra animazione»: the clips of a feature nothing in the game starts. It writes nothing: no resource, state or History.
+export async function showClassFeatureVisual({ sourceId, featureId } = {}) {
+  const score = directionFor(featureId);
+  if (!score?.manual) throw new Error("Questa capacità non ha un'animazione da mostrare.");
+  const sceneEpoch = currentSceneEpoch();
+  let targetIds = score.needsTarget ? await visualSelectionIds(sourceId, featureId) : [];
+  if (score.needsTarget && !targetIds.length) throw new Error(score.hint);
+  let facts;
+  if (score.soul) {
+    // The one at 0 hit points has died; alone, it is the one selected and the Cleric recovers.
+    const items = await OBR.scene.items.getItems(targetIds);
+    const down = items.filter((entry) => entry.id !== sourceId && Number(entry.metadata?.[META_KEY]?.hp) <= 0);
+    if (down.length !== 1) throw new Error(`${score.hint} La creatura morta è a 0 PF.`);
+    const healed = targetIds.find((id) => id !== down[0].id) || sourceId;
+    targetIds = [down[0].id, healed];
+    facts = { fallen: down[0].id };
+  }
+  const eventId = classFeatureStateOperationId("visual");
+  return emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds, eventId, lifecycleId: eventId, sceneEpoch, ...(facts ? { facts } : {}) });
 }
 
 async function loadEnabledClassFeatureSource(sourceId, feature) {
@@ -1930,13 +1982,11 @@ export async function activateClassFeature({
   );
   requireAppliedEffectsMutation(classFeatureMutation);
   if (isMatchedClassFeatureVisual(feature.id)) {
-    const optionalMeters = directionFor(feature.id)?.optionalTargetMeters;
-    void emitMatchedClassFeatureVisual({
+    void emitActivationVisual({
       featureId: feature.id,
-      casterId: sourceItem.id,
-      targetIds: optionalMeters ? await optionalVisualTargetIds(sourceItem.id, feature, optionalMeters) : resolvedTargetIds,
-      eventId: activation.instance?.instanceId || instanceId,
-      lifecycleId: activation.instance?.instanceId || instanceId,
+      sourceId: sourceItem.id,
+      targetIds: resolvedTargetIds,
+      instanceId: activation.instance?.instanceId || instanceId,
       sceneEpoch: originEpoch,
     }).catch((error) => {
       console.warn("[class-feature] matched visual:", error?.message || error);
@@ -2065,10 +2115,13 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
 }
 
 // The dice a creature keeps until the GM confirms their use: the inspiration, the one passed on, the one to subtract.
+// The Cleric's two sentences wait for the next blow in the same way.
 export const KEPT_DIE_SPENT_LABELS = Object.freeze({
   [BARDIC_INSPIRATION_FEATURE_ID]: "Dado speso",
   "bardo-collegio-dell-eloquenza-ispirazione-contagiosa": "Dado speso",
   "bardo-collegio-dell-eloquenza-parole-inquietanti": "Dado sottratto",
+  "chierico-dominio-della-tomba-incanalare-divinita-verso-la-tomba": "Colpo subito",
+  "chierico-dominio-dell-ordine-ira-dell-ordine": "Colpo subito",
 });
 
 // The GM confirms that the creature used the die: the same end as "Termina", plus its own clip.
@@ -2233,7 +2286,9 @@ export async function reconcileClassFeatureActivationsAfterConditionRemoval(
 
 // The attack console's "Usa reazione": a feature used with a reaction and nothing to spend (Uncanny Dodge, Deflect
 // Missiles) marks only "Reazione usata", undoable; in combat only, and never twice.
-export async function useClassFeatureReaction({ sourceId, featureId } = {}) {
+// visualTargetIds: the creature its clips answer, from the reaction prompt; without them, the one selected on the map.
+// element: the damage type chosen, for the clips that tell them apart.
+export async function useClassFeatureReaction({ sourceId, featureId, visualTargetIds = null, element = "" } = {}) {
   const feature = getClassFeatureDefinition(featureId);
   if (!isReactionClassFeature(feature)) throw new Error("Questa capacità non usa la reazione.");
   // Not automated by definition: only enabled for the character (loadEnabledClassFeatureSource refuses the rest).
@@ -2251,6 +2306,14 @@ export async function useClassFeatureReaction({ sourceId, featureId } = {}) {
     targetIds: [sourceItem.id],
   });
   requireAppliedEffectsMutation(mutation);
+  if (directionFor(feature.id)?.byReaction) {
+    const targetIds = visualTargetIds?.length ? visualTargetIds : await visualSelectionIds(sourceItem.id, feature.id);
+    const eventId = classFeatureStateOperationId("reaction");
+    if (targetIds.length) void emitMatchedClassFeatureVisual({ featureId: feature.id, casterId: sourceItem.id, targetIds, eventId, lifecycleId: eventId,
+      ...(element ? { facts: { element } } : {}) }).catch((error) => {
+      console.warn("[class-feature] reaction visual:", error?.message || error);
+    });
+  }
   await refreshConditionLabels([sourceItem.id]);
   return { feature, ...reactionResult(reaction) };
 }

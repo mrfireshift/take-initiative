@@ -360,18 +360,25 @@ export function createPcAttackRuntime({
         }
       }
       // Each activation's clips on the creature they reach: the attacker (a guard), the die's second creature or the target.
-      const shownFeatures=result.duplicate===true?[]:(plan.causality.activations || []).flatMap(({featureId,effect,secondary})=>{
+      // A rider with clips (Divine Strike) lands with the blow; its damage type is the one dealt.
+      const struckBy=["hit","critical"].includes(request.outcome)?(plan.causality.riders || []).flatMap(({featureId,type})=>
+        featureScores.some(entry=>entry.id===featureId && entry.strike)?[{featureId,onId:targetItem.id,self:false,element:type}]:[]):[];
+      const shownFeatures=result.duplicate===true?[]:[...struckBy,...(plan.causality.activations || []).flatMap(({featureId,effect,secondary})=>{
         const score=featureScores.find(entry=>entry.id===featureId);
         if(!score || !(effect?.applied || score.strike)) return [];
         const onId=effect?.self?scope.item.id:score.strike==="secondary"?secondary?.targetId:targetItem.id;
-        return onId?[{featureId,onId,self:effect?.self===true}]:[];
-      });
+        // A second blow on the creature waits for the first.
+        return onId?[{featureId,onId,self:effect?.self===true,...(score.strike && struckBy.some(row=>row.onId===onId)?{wait:16}:{})}]:[];
+      })];
       const timedByFeature=shownFeatures.filter(({self})=>!self).map(({onId})=>onId);
       const spellShown=plan.causality.cantrip?.spellId || plan.causality.spell?.spellId || woven?.spellId;
-      for(const {featureId,onId,self} of scope.isCurrent()?shownFeatures:[]) {
+      for(const {featureId,onId,self,element,wait} of scope.isCurrent()?shownFeatures:[]) {
+        // One flash for the creature: the first blow's.
+        const flashed=struckBy.some(row=>row.onId===onId && row.featureId!==featureId);
         void Promise.resolve().then(()=>emitFeature({featureId,casterId:scope.item.id,targetIds:[onId],
           eventId:`${attackInstanceId}:${featureId}`,lifecycleId:`${attackInstanceId}:${featureId}`,sceneEpoch:scope.epoch,
-          ...((spellShown && onId===targetItem.id)||self?{}:{impactIds:[onId]})}))
+          ...(element||wait?{facts:{...(element?{element}:{}),...(wait?{wait}:{})}}:{}),
+          ...((spellShown && onId===targetItem.id)||self||flashed?{}:{impactIds:[onId]})}))
           .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
       }
       if(result.duplicate!==true && (reached || steel || mockery || (attempt && request.outcome==="miss"))) animateCantrip({
@@ -707,8 +714,11 @@ export function createPcAttackRuntime({
         if(targetItems.length!==targetIds.length) throw new Error("Una creatura scelta non è più presente nella scena.");
         return buildPcNoOpportunityMutation({featureId:request.via || "",sourceItem:scope.item,turnState:scope.turnState,targetItems,attackInstanceId});
       },(scope,attackInstanceId)=>{
-        if(!featureScores.some(score=>score.id===request.via)) return;
-        void Promise.resolve().then(()=>emitFeature({featureId:request.via,casterId:sourceId,targetIds,
+        const score=featureScores.find(entry=>entry.id===request.via);
+        if(!score) return;
+        // Balm of Peace moves the Cleric alone: its clips go to whoever is selected.
+        void Promise.resolve().then(async()=>emitFeature({featureId:request.via,casterId:sourceId,
+          targetIds:score.optionalTargetMeters?await (await import("./classFeatureRuntime.js")).visualSelectionIds(sourceId,request.via):targetIds,
           eventId:`${attackInstanceId}:${request.via}`,lifecycleId:`${attackInstanceId}:${request.via}`,sceneEpoch:scope.epoch}))
           .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
       });

@@ -189,7 +189,7 @@ import { createBossActionProfileStore } from "./bossActionProfileStore.js";
 import { syncHPBatchToMemory } from "./hpMemory.js";
 import { syncHPBarNow, syncHPTextBatchNow } from "./hpbar-items.js";
 import { announceImpacts } from "./consoleImpacts.js";
-import { areaVisualFacts, areaVisualTargets, cuttingWordsVisuals, reactionVisuals } from "./partyResults.js";
+import { areaVisualFacts, areaVisualTargets, damageReactionVisuals, reactionVisuals } from "./partyResults.js";
 import { directionFor } from "./spellDirection.js";
 import { areaImpacts } from "./consoleImpactCore.js";
 import { hitReactions } from "./animationReactionCore.js";
@@ -3575,7 +3575,7 @@ export async function executeSpellAreaResolution(
     for (const reaction of reactionVisuals(plan.reactionRecords)) {
       void runtime.emitMatchedSpellVisual({ ...reaction, sceneEpoch: runtime.visualSceneEpoch ?? sceneEpoch }).catch(() => {});
     }
-    for (const cut of cuttingWordsVisuals(plan.reactionRecords, plan.caster?.id, plan.spellInstanceId || command.commandId)) {
+    for (const cut of damageReactionVisuals(plan.reactionRecords, plan.caster?.id, plan.spellInstanceId || command.commandId)) {
       void runtime.emitMatchedClassFeatureVisual?.({ ...cut, sceneEpoch: runtime.visualSceneEpoch ?? sceneEpoch }).catch(() => {});
     }
   }

@@ -35,7 +35,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | A16. Stabilizzare e riportare in vita (CAP-STABILIZE) | 4 |
 | A17. Tre incantesimi singoli e il terreno (CAP-DURATION, CAP-MODE, CAP-REPEAT-HEAL, CAP-TERRAIN) | 7 |
 | A18. PF massimi (CAP-MAXHP) | 12 |
-| **B. Console attacchi, mostri e capacità** | **381** |
+| **B. Console attacchi, mostri e capacità** | **390** |
 | B1. Pannello attacchi, lotti 1–5 | 27 |
 | B2. Pannello attacchi dopo la prova dell'utente | 15 |
 | B3. Console Boss (lotto 7) | 9 |
@@ -106,6 +106,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B77. Scheda «Statblock» nella console attacchi | 3 |
 | B78. «Stabilizzare» e TS contro la morte dei PNG ricorrenti | 4 |
 | B79. Marchio del cacciatore senza bersaglio e CD nella console | 3 |
+| B80. Animazioni del Chierico | 9 |
 | **C. Tracker e UX** | **79** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
@@ -149,7 +150,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **882** |
+| **Totale** | **891** |
 
 ## A. Incantesimi
 
@@ -1386,6 +1387,20 @@ Fonte: segnalazione del 04/12, test in `test/pcAttackSpellCheck.test.js`. Le voc
 - [ ] **Il ⚡ sul lanciatore:** un PG lancia Marchio del cacciatore su un goblin. Nella vista estesa la pill di concentrazione del PG ha il ⚡ come quella del goblin; cancella il goblin dalla mappa: dal ⚡ del PG si apre «Sposta il marchio», che lo sposta sulla creatura selezionata. Lo stesso con Sortilegio.
 - [ ] **Il popup viola nel turno:** nel turno del PG (in un turno dopo il lancio), porta il goblin marchiato a 0 PF o cancellalo: il popup viola «Marchio del cacciatore» compare subito, senza aspettare il turno dopo; se il goblin torna sopra 0 PF il popup si chiude. Togliere il PG dall'iniziativa passa il turno: il popup torna al suo turno successivo.
 - [ ] **CD nella console:** nella scheda Incantesimi della console attacchi di un PG e di un mostro, la riga fissa di un incantesimo con TS dice «TS Destrezza CD 12» (la CD della scheda o dello statblock); un incantesimo d'attacco dice «Attacco +N»; Benedizione non dice nulla in più.
+
+### B80. Animazioni del Chierico
+
+Fonte: INT-14, test in `test/clericVisual.test.js`. Le voci sono nuove. Provate solo in una stanza sintetica: qui contano la fluidità sul computer vero e la lettura dal tavolo. Da provare su Owlbear e sul VTT.
+
+- [ ] **Scacciare Non Morti:** con tre non morti a distanze diverse, «Marca fallimenti» fa partire il segno sul Chierico e poi una risposta per ciascuno, prima i vicini. Il segno dura finché dura la capacità; «Nessun bersaglio da marcare» mostra solo il segno sul Chierico.
+- [ ] **Santuario del Crepuscolo:** l'area si apre sopra il cerchio viola, le pedine restano leggibili anche su una mappa chiara e il bordo segue il Chierico. A fine turno «Applica PF temporanei» accende solo chi li riceve; «Ignora» non mostra nulla.
+- [ ] **Fulgore dell'Alba:** con Oscurità entro 9 m, il buio si apre quando la luce lo tocca. L'incantesimo resta finché il GM non lo termina dal suo pannello.
+- [ ] **Colpo Divino:** nella console, spuntato tra gli extra al colpo, scende sul bersaglio nella tinta del danno. Con Colpo del Tuono e del Fulmine la spinta arriva dopo.
+- [ ] **Verso la Tomba e Ira dell'Ordine:** il segno resta sul bersaglio; «Colpo subito» lo chiude con l'impatto, la ✕ lo fa solo sfumare.
+- [ ] **Invocare Duplicato:** con le pedine delle copie selezionate entro 9 m, le copie e il Chierico hanno lo stesso effetto; alla fine svaniscono solo le copie.
+- [ ] **Reazioni:** Lampo di Interdizione, Collera della Tempesta, Mitigare Elementi, Legame Protettivo e Sentinella partono dall'avviso di reazione sulla creatura giusta. Dalla console serve una pedina selezionata.
+- [ ] **«Mostra animazione»:** per Distruggere Non Morti, Intervento Divino, Custode delle Anime e Guaritore Benedetto il pulsante c'è solo per il GM e non cambia PF, usi o condizioni.
+- [ ] **Rientro:** con il Santuario o Scacciare attivi, un altro giocatore ricarica la pagina nel VTT: l'effetto torna anche a lui.
 
 ## C. Tracker e UX
 

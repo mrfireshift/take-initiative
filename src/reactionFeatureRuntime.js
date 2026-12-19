@@ -3,6 +3,7 @@
 // - useReactionFeature (R2b, R3a): a feature with a resource spends one use of it with the reaction, in one command
 //   (adjustClassFeatureResource, as the card's spend); a feature without one marks only "Reazione usata"
 //   (useClassFeatureReaction, as the attack console's "Usa reazione"). The effect stays at the table.
+//   visualTargetIds: the creature the reaction answers, for its clips alone.
 // - planReactionFeatureSpend (R3b, decision E3): the same reaction and resource as operations for the attack's own
 //   command, read again at the commit, so that one Undo gives back the damage, the reaction and the resource.
 import { classFeatureResourceStatus, getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -15,7 +16,7 @@ import { ID } from "./constants.js";
 const META_KEY = `${ID}/meta`;
 const text = (value) => String(value ?? "").trim();
 
-export async function useReactionFeature({ sourceId = "", featureId = "", runtime = null, monster = false, label = "" } = {}) {
+export async function useReactionFeature({ sourceId = "", featureId = "", runtime = null, monster = false, label = "", visualTargetIds = null } = {}) {
   // Lot R4: a monster's reaction from its stat block: only its "Reazione usata".
   if (monster) return useMonsterReaction({ sourceId, label });
   const feature = getClassFeatureDefinition(text(featureId));
@@ -27,7 +28,7 @@ export async function useReactionFeature({ sourceId = "", featureId = "", runtim
       const amount = cost.variable === true ? 1 : Math.max(1, Math.floor(Number(cost.amount) || 1));
       await api.adjustClassFeatureResource(text(sourceId), text(cost.poolId), { delta: -amount }, { featureId: feature.id });
     } else {
-      await api.useClassFeatureReaction({ sourceId: text(sourceId), featureId: feature.id });
+      await api.useClassFeatureReaction({ sourceId: text(sourceId), featureId: feature.id, ...(visualTargetIds?.length ? { visualTargetIds } : {}) });
     }
   } catch (error) {
     return { ok: false, message: String(error?.message || error || "Reazione non registrata.") };

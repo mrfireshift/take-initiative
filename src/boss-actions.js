@@ -31,7 +31,7 @@ import "./popoverDrag.js";
 import { BOSS_ACTIONS_CONSOLE_CHANNEL } from "./bossActionsLauncher.js";
 import { MIRROR_IMAGE_DESTROY_ACTION_ID, mirrorImageNotice, mirrorImageShortNotice, mirrorImageState } from "./mirrorImageCore.js";
 import { renderAttackReactions } from "./attackReactionsView.js";
-import { createReactionPrompt, reactionPromptEffectText } from "./reactionPromptView.js";
+import { createReactionPrompt, reactionPromptEffectText, reactionVisualTargetIds } from "./reactionPromptView.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
 import { damageReactionAppliesTo, isDamageRollReaction } from "./damageReactionCore.js";
 import { loadMonsterReactions, loadReactionSceneGrid } from "./reactionSceneContext.js";
@@ -974,7 +974,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
     try {
       const {useReactionFeature}=await import("./reactionFeatureRuntime.js");
       const result=await useReactionFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
-        monster:candidate.source==="monster",label:candidate.label});
+        monster:candidate.source==="monster",label:candidate.label,visualTargetIds:reactionVisualTargetIds(candidate)});
       if(!result.ok){setStatus(result.message,"error");return;}
       const downgrade=reactionTriggerEntry(candidate.reactionId)?.effect?.kind==="downgrade-critical" && outcomeChoice()==="critical";
       if(downgrade && draft){draft.critical=false;lockDraft();persistDraft();}
