@@ -19,7 +19,7 @@ import {
   mergeInitiativeCardFields,
   saveInitiativeCard,
 } from "./initiativeCards.js";
-import { MONSTER_MODEL_EDITOR_ID, MONSTER_MODEL_NEW, monsterModelAfterSave, monsterModelSaveChoice, monsterModelTokenTargets } from "./monsterModelCore.js";
+import { MONSTER_MODEL_EDITOR_ID, MONSTER_MODEL_NEW, monsterModelAfterSave, monsterModelSaveChoice, monsterModelTokenHasCard, monsterModelTokenTargets } from "./monsterModelCore.js";
 import {
   APPLICABLE_CONDITION_LIST,
   formatConditionName,
@@ -4150,13 +4150,24 @@ async function shareMonsterStatblock(source, card, { isCurrent = () => true, sce
   if (!targets.length) return "";
   const statblock = monsterStatblockOf(card);
   const failed = [];
+  const filled = [];
   for (const target of targets) {
     if (!isCurrent()) break;
     try {
       // A partial update: the namesake keeps its own exhaustion base (its contributions are not taken off it).
       await saveInitiativeCard(target.id, target.name, statblock, { isCurrent, sceneIdentity, preserveExhaustion: true });
+      if (!monsterModelTokenHasCard(target)) filled.push(target.id);
     } catch (error) {
       failed.push(`${target.name || target.id} (${error?.message || error})`);
+    }
+  }
+  // A token that had no card gets the monster's hit points, size and Legendary too, as one entering the initiative.
+  if (filled.length && isCurrent()) {
+    try {
+      const { applyHydratedMonsterExtras } = await import("./monsterHydrationExtras.js");
+      await applyHydratedMonsterExtras({ hydratedIds: filled, isCurrent });
+    } catch (error) {
+      console.warn("[initiative-card] namesakes' extras:", error?.message || error);
     }
   }
   const copied = targets.length - failed.length;

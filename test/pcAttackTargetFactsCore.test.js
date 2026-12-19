@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { pcAttackTargetFacts, targetArmorClassEffects } from "../src/pcAttackTargetFactsCore.js";
-import { pcAttackRollBonus, pcAttackSaveDC } from "../src/pcAttackCore.js";
+import { pcAttackRollBonus, pcAttackSaveDC, pcAttackWeaponBonusTags } from "../src/pcAttackCore.js";
 
 const META_KEY = "com.thebigpicture.initiative/meta";
 const token = (meta, name = "Goblin") => ({ id: "t", name, metadata: { [META_KEY]: meta } });
@@ -77,6 +77,28 @@ test("Console: il bonus al tiro che la console conosce", () => {
   assert.equal(pcAttackRollBonus({ spell: { spellId: "magic-missile", delivery: "auto" } }, { spellAttackBonus: 7 }), null);
   assert.equal(pcAttackSaveDC({ saveDC: 13, save: "con" }), 13);
   assert.equal(pcAttackSaveDC({ cantrip: { spellId: "sacred-flame", save: "dex" } }, { spellSaveDC: 15 }), 15);
+});
+
+// 19/12, Lost Mine of Phandelver: the characters' weapons have no «Bonus al tiro»; the console showed the AC only.
+test("Console: il bonus di un'arma senza «Bonus al tiro», dal danno e dalla scheda", () => {
+  const weapon = (formula, range = "melee", type = "piercing") => ({ range, components: [{ id: "c1", type, formula }] });
+  const hero = (level, str, dex, extra = {}) => ({ characterBuild: [{ classId: "guerriero", level }], abilityModifiers: { str, dex }, ...extra });
+  const nala = hero(2, -1, 3);
+  assert.equal(pcAttackRollBonus(weapon("1d8+3", "ranged"), nala), 5, "arco lungo: Destrezza");
+  assert.equal(pcAttackRollBonus(weapon("1d8+3"), nala), 5, "stocco: arma accurata, Destrezza");
+  assert.equal(pcAttackRollBonus(weapon("1d6-1", "melee", "bludgeoning"), hero(2, -1, 2)), 1, "bastone: Forza −1");
+  assert.equal(pcAttackRollBonus(weapon("1d8 + 4", "melee", "slashing"), hero(5, 4, 1)), 7, "la competenza del livello 5");
+  assert.equal(pcAttackRollBonus(weapon("1d8+3", "ranged"), { ...nala, enabledClassFeatureIds: ["guerriero-stile-di-combattimento-tiro"] }), 7, "stile Tiro");
+  // What the sheet cannot tell stays unknown.
+  assert.equal(pcAttackRollBonus(weapon("1d8+4"), nala), null, "arma magica");
+  assert.equal(pcAttackRollBonus(weapon("1d10", "ranged", "fire"), nala), null, "un trucchetto scritto come attacco");
+  assert.equal(pcAttackRollBonus(weapon("1d8+3"), { abilityModifiers: { str: 3 } }), null, "senza livello");
+  assert.equal(pcAttackRollBonus(weapon("1d6+3"), { ...nala, monster: { source: "manual" } }), null, "un mostro ha solo il bonus stampato");
+  assert.equal(pcAttackRollBonus({ ...weapon("1d8+3"), attackBonus: 9 }, nala), 9, "il bonus scritto vince");
+  assert.deepEqual(pcAttackWeaponBonusTags(weapon("1d8+3"), nala), ["+5 al tiro"]);
+  assert.deepEqual(pcAttackWeaponBonusTags({ ...weapon("1d8+3"), attackBonus: 9 }, nala), [], "già mostrato con i dati dell'attacco");
+  const facts = pcAttackTargetFacts({ targetItem: token({ initiativeCard: { armorClass: 15 } }), rollsToHit: true, attackBonus: pcAttackRollBonus(weapon("1d8+3"), nala) });
+  assert.equal(facts.need, "Serve 10 o più per colpire");
 });
 
 test("Console: Pelle coriacea alza la CA al minimo, Armatura magica resta nominata ma non contata", async () => {

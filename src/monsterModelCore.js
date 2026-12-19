@@ -154,14 +154,26 @@ export function monsterModelAfterSave({ previous = null, card = null, portrait =
 }
 
 // DG-4c, DG4-D1 (a): «Salva per tutti» gives the stat block to the scene's other tokens of the same monster (the same
-// reference), never a character's; tokens of other scenes keep their copy (DG4-D2).
+// reference), never a character's; tokens of other scenes keep their copy (DG4-D2). 19/12: to its namesakes without a
+// card too, «(2) Goblin» as «Goblin»: they are the same monster not filled in yet. One with another monster's card keeps it.
 export function monsterModelTokenTargets(items = [], sourceId = "", card = null) {
   const key = monsterModelKey(card?.monster?.ref);
   if (!key || !isMonsterProfileCard(card)) return [];
   const meta = `${ID}/meta`;
-  return (Array.isArray(items) ? items : []).filter((item) => item?.id && item.id !== sourceId
+  const list = Array.isArray(items) ? items : [];
+  const source = list.find((item) => item?.id === sourceId);
+  // An explicit library monster never shares by its name (LA-38).
+  const name = source && source.metadata?.[meta]?.assetMonster !== true ? normalizedItemName(source) : "";
+  const unfilledNamesake = (item) => !!name && !monsterModelTokenHasCard(item) && item.layer === "CHARACTER" && !item.attachedTo
+    && item.metadata?.[meta]?.assetMonster !== true && normalizedItemName(item) === name;
+  return list.filter((item) => item?.id && item.id !== sourceId
     && String(item.metadata?.[meta]?.attitude || "").trim().toLowerCase() !== "pc"
-    && monsterModelKey(item.metadata?.[meta]?.initiativeCard?.monster?.ref) === key);
+    && (monsterModelKey(item.metadata?.[meta]?.initiativeCard?.monster?.ref) === key || unfilledNamesake(item)));
+}
+
+export function monsterModelTokenHasCard(item) {
+  const card = item?.metadata?.[`${ID}/meta`]?.initiativeCard;
+  return !!card && typeof card === "object";
 }
 
 // Whether the editor's card makes «Solo questo token / Salva per tutti»: a monster's card with a reference.

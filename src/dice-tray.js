@@ -397,6 +397,7 @@ const boardClient = hostBoard ? createDiceBoardClient({
   obr: OBR,
   board: hostBoard,
   onBroken: () => void enterTray(),
+  onReady: () => backToBar(),
   onAgain: (id) => { scoreFor = id; showScore(null); },
   onRested: (id, record) => {
     if (scoreFor !== id) return;
@@ -570,8 +571,20 @@ function enterBar() {
   $("clearBoard").hidden = false;
   $("sidebar").insertBefore($("result"), $("sidebarTools"));
   $("sidebar").insertBefore($("controls"), $("result"));
-  $("loading").hidden = true;
+  const loading = $("loading");
+  if (loading) loading.hidden = true;
   void fitBar();
+}
+
+// 19/12: the board was only slow to load and the tray took its place meanwhile: now it answers, the dice go back on the
+// map. Not under a roll in the tray: after it.
+let barWaits = false;
+function backToBar() {
+  if (layout !== "tray" || !trayLoading || !onBoard()) return;
+  barWaits = rolling;
+  if (rolling) return;
+  enterBar();
+  void OBR.popover.setWidth(POPOVER_ID, DICE_BAR_WIDTH).catch(() => {});
 }
 
 // The window's height to the bar's, never past the view.
@@ -614,7 +627,8 @@ async function enterTray() {
     const viewHeight = await OBR.viewport.getHeight().catch(() => 800);
     void OBR.popover.setHeight(POPOVER_ID, diceTrayHeight(viewHeight)).catch(() => {});
   }
-  trayLoading = loadTray();
+  // The 3D box loads once: it stays for a second time.
+  trayLoading ??= loadTray();
   return trayLoading;
 }
 
@@ -670,6 +684,7 @@ async function roll() {
   } finally {
     rolling = false;
     rollButton.disabled = false;
+    if (barWaits) backToBar();
   }
 }
 

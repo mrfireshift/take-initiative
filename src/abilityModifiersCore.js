@@ -91,3 +91,25 @@ export function weaponAttackBonusSuggestion(profile, range = "melee") {
   if (proficiency === null || modifier === null) return null;
   return { bonus: modifier + proficiency, ability, modifier, proficiency };
 }
+
+// The bonus to hit of a character's weapon whose «Bonus al tiro» is empty, for the attack console (19/12): the damage
+// says the ability. A weapon of 1d8+3 in the hand of who has Dexterity +3 is thrust with Dexterity, a finesse one too.
+// Strength first in melee, Dexterity first at range; plus the proficiency, and +2 at range with the Archery style chosen
+// on the sheet. null when the damage matches neither (a magic weapon, Dueling, a cantrip written as an attack): no guess.
+const WEAPON_DAMAGE_TYPES = new Set(["bludgeoning", "piercing", "slashing"]);
+const ARCHERY_STYLE = /-stile-di-combattimento-tiro$/u;
+export function weaponAttackBonusFromDamage(profile, attack) {
+  const component = Array.isArray(attack?.components) ? attack.components[0] : null;
+  if (!WEAPON_DAMAGE_TYPES.has(component?.type)) return null;
+  const damage = /^\s*\d*d\d+\s*(?:([+\u2212-])\s*(\d+))?\s*$/iu.exec(String(component.formula || ""));
+  if (!damage) return null;
+  const flat = damage[2] ? Number(damage[2]) * (damage[1] === "+" ? 1 : -1) : 0;
+  const proficiency = proficiencyBonusForLevel(totalCharacterLevel(profile?.characterBuild));
+  if (proficiency === null) return null;
+  const ranged = attack.range === "ranged";
+  const ability = (ranged ? ["dex", "str"] : ["str", "dex"])
+    .find((key) => abilityModifier(profile?.[ABILITY_MODIFIERS_FIELD], key) === flat);
+  if (!ability) return null;
+  const features = Array.isArray(profile?.enabledClassFeatureIds) ? profile.enabledClassFeatureIds : [];
+  return flat + proficiency + (ranged && features.some((id) => ARCHERY_STYLE.test(String(id))) ? 2 : 0);
+}

@@ -277,6 +277,18 @@ export function boardThrowParameters(count, velocity, { nextUint32 } = {}) {
   });
 }
 
+// A roll of another screen as this one shows it (19/12): where it was thrown when that point is in this view, else (the
+// map framed elsewhere, or a roll without a place) thrown here from the bottom of the view, as «Tira» does: the dice
+// roll on every map, never in the small tray's window. The values are the record's: only the way they roll changes.
+// `count` is the physical dice of the roll, `unitScreenPx` the dice's size on this screen.
+export function boardReplayHere(record, view, count, unitScreenPx = BOARD_UNIT_SCREEN_PX) {
+  if (!record || !view || !(view.width > 0) || !(view.height > 0)) return null;
+  if (record.board && boardSeesPoint(view, record.board, 24)) return record;
+  const throwing = boardThrowFromTray(view, unitScreenPx);
+  const board = boardPlace({ origin: throwing.origin, dpi: view.dpi, box: boardBox(view, throwing, boardDiceScale(view, unitScreenPx)) });
+  return board ? { ...record, board, throws: boardThrowParameters(count, throwing.velocity) } : null;
+}
+
 // Where a roll was thrown, as it travels in the roll's data and in its record: the map point (scene pixels), the
 // scene's squares and the box. null when anything is out of shape.
 export function boardPlace({ origin, dpi, box }) {

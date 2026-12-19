@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { monsterModelSaveChoice, monsterModelTokenTargets } from "../src/monsterModelCore.js";
+import { monsterModelSaveChoice, monsterModelTokenHasCard, monsterModelTokenTargets } from "../src/monsterModelCore.js";
 
 const META = "com.thebigpicture.initiative/meta";
 const card = (ref) => ({ armorClass: 15, quickActions: [], monster: { source: "5etools", ref } });
@@ -12,12 +12,26 @@ const token = (id, name, ref, attitude = "enemy") => ({ id, name, metadata: { [M
 
 test("«Salva per tutti» reaches the scene's tokens of the same monster, by reference, never a character or itself", () => {
   const items = [token("a", "Goblin", "Goblin|MM"), token("b", "Goblin capo", "goblin|mm"), token("c", "Goblin", "Goblin Boss|MM"),
-    token("d", "Goblin", null), token("e", "Goblin", "Goblin|MM", "pc")];
+    token("e", "Goblin", "Goblin|MM", "pc")];
   assert.deepEqual(monsterModelTokenTargets(items, "a", card("Goblin|MM")).map((item) => item.id), ["b"]);
   assert.deepEqual(monsterModelTokenTargets(items, "a", { armorClass: 12 }), []);
   assert.equal(monsterModelSaveChoice({ source: "5etools", ref: "Goblin|MM" }), true);
   assert.equal(monsterModelSaveChoice({ source: "manual" }), false);
   assert.equal(monsterModelSaveChoice(undefined), false);
+});
+
+// 19/12, Lost Mine of Phandelver: six «(n) Goblin» without a card, the stat block saved on one reached none of the others.
+test("«Salva per tutti» fills the namesakes without a card, whatever the number before their name", () => {
+  const onMap = (id, name, ref, extra = {}) => ({ ...token(id, name, ref, extra.attitude), layer: "CHARACTER", ...extra });
+  const items = [onMap("a", "(1) Goblin", "Goblin|MM"), onMap("b", "(2) Goblin", null), onMap("c", "Goblin", null), onMap("d", "(12) goblin", null),
+    onMap("other", "(3) Goblin", "Goblin Boss|MM"), onMap("wolf", "(1) Wolf", null), onMap("pc", "(4) Goblin", null, { attitude: "pc" }),
+    onMap("prop", "(5) Goblin", null, { layer: "PROP" }), onMap("attached", "(6) Goblin", null, { attachedTo: "a" })];
+  assert.deepEqual(monsterModelTokenTargets(items, "a", card("Goblin|MM")).map((item) => item.id), ["b", "c", "d"]);
+  // An explicit library monster never shares by its name.
+  items[0].metadata[META].assetMonster = true;
+  assert.deepEqual(monsterModelTokenTargets(items, "a", card("Goblin|MM")), []);
+  assert.equal(monsterModelTokenHasCard(items[1]), false);
+  assert.equal(monsterModelTokenHasCard(items[0]), true);
 });
 
 const source = readFileSync(new URL("../src/initiative-card-modal.js", import.meta.url), "utf8");
@@ -37,6 +51,8 @@ test("«tutti» writes the model, then the tokens of the same monster; «solo» 
   assert.match(save, /const shareStatus = saveChoice === "only" \? "" : await shareMonsterStatblock\(item, profile, \{[\s\S]*?\.\.\.\(saveChoice === "all" \? \{ targetsOf: monsterModelTokenTargets \} : \{\}\) \}\);/);
   const share = source.slice(source.indexOf("async function shareMonsterStatblock("), source.indexOf("function setSheetImportStatus("));
   assert.match(share, /targetsOf = monsterStatblockTargets/);
+  // A token that had no card gets its hit points and size too.
+  assert.match(share, /applyHydratedMonsterExtras\(\{ hydratedIds: filled, isCurrent \}\)/);
   // The model's write never touches the scene.
   const write = source.slice(source.indexOf("async function writeMonsterModelFromToken("), source.indexOf("function syncSaveChoice()"));
   assert.doesNotMatch(write, /OBR\.scene|saveInitiativeCard\(|updateItems/);

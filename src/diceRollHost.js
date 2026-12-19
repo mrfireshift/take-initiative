@@ -6,11 +6,11 @@
 // sent, and a screen does not replay its own rolls (the tray already showed them).
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
-import { normalizeDiceRollRecord } from "./diceCore.js";
+import { normalizeDiceRollRecord, physicalDiceOf } from "./diceCore.js";
 import { diceService } from "./diceService.js";
 import { diceBoard, tableScreen } from "#platform";
 import { createDiceBoardClient } from "./diceBoardClient.js";
-import { boardSeesPoint } from "./diceBoardCore.js";
+import { boardReplayHere, boardTableUnitPx } from "./diceBoardCore.js";
 import {
   DICE_BAR_LEFT,
   DICE_BAR_WIDTH,
@@ -75,16 +75,21 @@ async function showNext() {
 }
 
 // TD-10 of the VTT: a roll thrown on the map rolls on this window's board at the same place, when the place is in its
-// view; else the notice as before (TD-D16 (a): no choice of «Vassoio» any more). TD-11: the table's window too (it gets
+// view; else on the board all the same, from the bottom of this view (19/12, boardReplayHere: before, the notice's
+// small tray). TD-11: the table's window too (it gets
 // the public rolls only): its map is at the miniatures' scale, so the dice have their real size, and it turns with
 // the table. A board that cannot show it gives the notice.
 let boardClient = null;
-function boardFor(record) {
-  if (!record.board) return null;
+function replayOnBoard(record) {
   const board = diceBoard();
-  if (!board || !boardSeesPoint(board.view(), record.board, 24)) return null;
+  if (!board) return false;
+  const table = tableScreen();
+  const shown = boardReplayHere(record, board.view(), physicalDiceOf(record).length, table ? boardTableUnitPx(table.pxPerMm) : undefined);
+  if (!shown) return false;
   boardClient ??= createDiceBoardClient({ obr: OBR, board });
-  return boardClient.usable() ? boardClient : null;
+  if (!boardClient.usable()) return false;
+  boardClient.post({ type: "replay", id: record.id, record: shown }, { lost: () => showNotice(record) });
+  return true;
 }
 
 function showNotice(record) {
@@ -97,12 +102,7 @@ function receiveRoll(raw) {
   if (!record || record.hidden) return;
   rememberDiceRoll(record);
   if (ownConnectionId && record.connectionId === ownConnectionId) return;
-  const board = boardFor(record);
-  if (board) {
-    board.post({ type: "replay", id: record.id, record }, { lost: () => showNotice(record) });
-    return;
-  }
-  showNotice(record);
+  if (!replayOnBoard(record)) showNotice(record);
 }
 
 // A screen that opens late: the latest roll of everyone in the room, its own included, in the history only.

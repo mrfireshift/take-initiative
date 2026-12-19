@@ -40,7 +40,7 @@ import {
 import { areaHitsBounds, buildFootprintEmanationArea, gridFootprintCells } from "./aoeGeometryCore.js";
 import { PC_ATTACK_CANTRIPS, PC_ATTACK_SAVE_LABELS, getPcAttackCantrip, pcAttackCantripDice, pcAttackWeaponCantripDice } from "./pcAttackCantripCatalog.js";
 import { PC_ATTACK_SPELLS, getPcAttackSpell, pcAttackSpellCount, pcAttackSpellDice } from "./pcAttackSpellCatalog.js";
-import { abilityModifier, abilitySaveDC, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
+import { abilityModifier, abilitySaveDC, proficiencyBonusForLevel, totalCharacterLevel, weaponAttackBonusFromDamage } from "./abilityModifiersCore.js";
 import { featFeaturesForProfile, featSpellcastingAbility } from "./featCatalog.js";
 import { speciesNaturalWeaponActionId } from "./speciesNaturalWeaponCore.js";
 import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
@@ -702,9 +702,24 @@ export function pcAttackRollBonus(attack, card = {}) {
   // An attack roll can miss: an automatic hit (Magic Missile) rolls nothing.
   if (!attack || !pcAttackOutcomesFor(attack).includes("miss")) return null;
   if (Number.isInteger(attack.attackBonus)) return attack.attackBonus;
-  if (!attack.cantrip && !attack.spell) return null;
+  if (!attack.cantrip && !attack.spell) return pcAttackWeaponBonus(attack, card);
   const bonus = pcAttackFeatSpellAttackBonus(attack, card) ?? card?.spellAttackBonus;
   return Number.isInteger(bonus) ? bonus : null;
+}
+
+// A character's weapon without its «Bonus al tiro»: from the sheet's modifiers, the level and the weapon's damage
+// (weaponAttackBonusFromDamage). A monster's attack has only the bonus its stat block prints.
+function pcAttackWeaponBonus(attack, card) {
+  if (attack.source || attack.mode || card?.monster) return null;
+  return weaponAttackBonusFromDamage(card, attack);
+}
+
+// «+5 al tiro» of a weapon whose bonus the console computed; [] when the bonus is written (pcAttackMonsterTags shows
+// it) or cannot be known.
+export function pcAttackWeaponBonusTags(attack, card = {}) {
+  if (!attack || Number.isInteger(attack.attackBonus) || attack.cantrip || attack.spell) return [];
+  const bonus = pcAttackRollBonus(attack, card);
+  return bonus === null ? [] : [`${bonus >= 0 ? "+" : "−"}${Math.abs(bonus)} al tiro`];
 }
 
 // Spell Sniper (lot F3b-3 of docs/STUDIO_TALENTI.md, decision S8): a spell that needs an attack roll has its range doubled

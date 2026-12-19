@@ -18,6 +18,7 @@ import {
   boardLetGo,
   boardMayLift,
   boardPlace,
+  boardReplayHere,
   boardVisibilityAgain,
   boardSeesPoint,
   boardThrowFromGesture,
@@ -227,6 +228,45 @@ test("TD-11: il client apre il tabellone, tiene i messaggi finché è pronto, po
   assert.equal(world.board.opened, 2);
   world.answer({ type: "ready" });
   assert.equal(await again, true);
+  client.stop();
+});
+
+test("19/12: il tiro di un altro fuori dalla propria vista rotola sulla mappa, non nel vassoio", () => {
+  const box = { cx: 0, cz: 0, halfX: 2, halfZ: 2 };
+  const record = { id: "a", total: 12, throws: [{ position: { x: 0, y: 0, z: 0 } }], board: boardPlace({ origin: { x: 600, y: 400 }, dpi: 150, box }) };
+  assert.equal(boardReplayHere(record, view, 1), record, "in vista: nello stesso punto, lo stesso lancio");
+  const away = { ...record, board: boardPlace({ origin: { x: 90000, y: 400 }, dpi: 150, box }) };
+  for (const other of [away, { ...record, board: undefined }]) {
+    const here = boardReplayHere(other, view, 2);
+    assert.equal(boardSeesPoint(view, here.board, 24), true);
+    assert.equal(here.total, 12, "il risultato è quello del tiro");
+    assert.equal(here.throws.length, 2);
+    assert.ok(normalizeBoardPlace(here.board));
+  }
+  assert.equal(boardReplayHere(away, null, 1), null);
+  assert.equal(boardReplayHere(away, { ...view, width: 0 }, 1), null);
+});
+
+test("19/12: un tabellone lento a caricarsi si usa appena risponde; uno che non sa disegnare mai", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval", "Date"] });
+  const { createDiceBoardClient } = await import("../src/diceBoardClient.js");
+  const world = fakeBoardWorld();
+  const calls = [];
+  const client = createDiceBoardClient({ obr: world.obr, board: world.board, onBroken: () => calls.push("broken"), onReady: () => calls.push("ready") });
+  client.post({ type: "replay", id: "a" }, { lost: () => calls.push("lost a") });
+  for (let k = 0; k < 64; k += 1) t.mock.timers.tick(250);
+  assert.deepEqual(calls, ["lost a", "broken"]);
+  assert.equal(client.usable(), false);
+  client.post({ type: "replay", id: "b" }, { lost: () => calls.push("lost b") });
+  assert.equal(calls.at(-1), "lost b");
+  world.answer({ type: "ready" });
+  assert.equal(calls.at(-1), "ready");
+  assert.equal(client.usable(), true);
+  client.post({ type: "replay", id: "c" });
+  assert.equal(world.sent.at(-1).id, "c");
+  world.answer({ type: "broken" });
+  world.answer({ type: "ready" });
+  assert.equal(client.usable(), false);
   client.stop();
 });
 
