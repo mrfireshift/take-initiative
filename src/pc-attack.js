@@ -62,6 +62,7 @@ import { isEpicActionId, isLairId, splitParagonId } from "./initiativeSelectionP
 import { requestSpellAreaPlacement, cancelSpellAreaPlacementRequest, createSpellAreaPlacementRequestId } from "./spellAreaPlacementClient.js";
 import { MIRROR_IMAGE_DESTROY_ACTION_ID, mirrorImageNotice, mirrorImageShortNotice, mirrorImageState } from "./mirrorImageCore.js";
 import { renderAttackReactions } from "./attackReactionsView.js";
+import { reactionMissVisual, showMissVisual } from "./reactionMissVisual.js";
 import { REACTION_PROMPT_CONSOLE_HINT, createReactionPrompt, reactionPromptEffectText, reactionVisualTargetIds } from "./reactionPromptView.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
 import { isDamageRollReaction } from "./damageReactionCore.js";
@@ -2725,6 +2726,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const result=await useReactionFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
         monster:candidate.source==="monster",label:candidate.label,visualTargetIds:reactionVisualTargetIds(candidate)});
       if(!result.ok){setStatus(result.message,"error");return;}
+      if(draft) draft.missVisual=reactionMissVisual(candidate) || draft.missVisual;
       const downgrade=reactionTriggerEntry(candidate.reactionId)?.effect?.kind==="downgrade-critical" && draft?.outcome==="critical";
       if(downgrade){draft.outcome="hit";renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();}
       // After the damage or the miss (lot R3c): the rule, its dice and save are rolled at the table.
@@ -3578,8 +3580,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       }
       request.castWithoutSlot=true;
     }
+    const missVisual=draft.missVisual;
     const result=await runtime.executePcAttack(request);
     if(!lifecycle.isCurrent(operation)) return;
+    if(result.duplicate!==true) showMissVisual(missVisual,{outcome:request.outcome,targetId:request.targetId,attackerId:sourceId,eventId:request.attackInstanceId});
     showUndo(result);
     if(result.reaction?.spent) reactionSpentBy=sourceId;
     setStatus([resultSummary(result),...(result.spell?[spellResultSummary(result.spell)]:[]),

@@ -55,6 +55,7 @@ import { isMatchedClassFeatureVisual } from "./embersMatchedVisualCore.js";
 import { emitMatchedClassFeatureVisual } from "./embersMatchedVisualRenderer.js";
 import { FEATURE_COPY_META_KEY } from "./embersVisualRehydrationCore.js";
 import { directionFor } from "./spellDirection.js";
+import { isSilentFeatureChoice } from "./featureScores.js";
 import { visibleDarkness } from "./darknessReachCore.js";
 import { spellSlotPoolId, spellSlotStatus } from "./spellSlotCore.js";
 import { quickActionResourcePools } from "./quickActionsCore.js";
@@ -410,6 +411,14 @@ async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId
     ...(darkness.length ? { facts: { darkness } } : {}) });
 }
 
+// Lay on Hands and Cleansing Touch resolve on their own path: their clips once the outcome is written.
+function showResolvedFeature(featureId, sourceId, targetIds, instanceId, sceneEpoch) {
+  if (!isMatchedClassFeatureVisual(featureId)) return;
+  void emitActivationVisual({ featureId, sourceId, targetIds, instanceId, sceneEpoch }).catch((error) => {
+    console.warn("[class-feature] matched visual:", error?.message || error);
+  });
+}
+
 // The visible, uncovered areas of the Darkness spell that a light of so many metres touches, in scene pixels.
 async function darknessInReach(sourceId, meters) {
   const [items, dpi, scale, bounds] = await Promise.all([OBR.scene.items.getItems(), OBR.scene.grid.getDpi().catch(() => 150),
@@ -418,9 +427,10 @@ async function darknessInReach(sourceId, meters) {
 }
 
 // A use spent by hand: the clips on the creatures selected, if any (Cutting Words on an attack roll); signAlone: the sign on
-// the character plays without them too (Preserve Life).
-async function emitSpentFeatureVisual(sourceId, featureId, eventId) {
-  const targetIds = await visualSelectionIds(sourceId, featureId);
+// the character plays without them too (Preserve Life). visualTargetIds: the creature a reaction prompt answers, instead of
+// the selection.
+async function emitSpentFeatureVisual(sourceId, featureId, eventId, visualTargetIds) {
+  const targetIds = visualTargetIds?.length ? visualTargetIds : await visualSelectionIds(sourceId, featureId);
   if (!targetIds.length && !directionFor(featureId).signAlone) return;
   await emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds, eventId, lifecycleId: eventId });
 }
@@ -499,6 +509,7 @@ async function applyLayOnHandsResolved({
     || feature.resourceCosts?.[0];
   if (!cost?.poolId) throw classFeatureError("resource-pool-missing");
 
+  const sceneEpoch = currentSceneEpoch();
   const turnState = await currentTurnState();
   const instanceId = createInstanceId();
   const itemIds = Array.from(new Set([sourceItem.id, targetId]));
@@ -573,6 +584,8 @@ async function applyLayOnHandsResolved({
     targetIds: itemIds,
   });
   const activation = requireClassFeatureStateMutation(mutation, operationId);
+  // Nothing healed, nothing shown.
+  if (normalizedMode === "disease-poison" || hpChange?.changed) showResolvedFeature(feature.id, sourceItem.id, resolvedTargetIds, instanceId, sceneEpoch);
   await refreshConditionLabels(itemIds);
   return {
     feature,
@@ -955,6 +968,7 @@ export async function purifyClassFeatureSpell({
   const requestedInstanceId = String(spellInstanceId || "").trim();
   const requestedName = String(spellName || "").trim().toLocaleLowerCase();
 
+  const sceneEpoch = currentSceneEpoch();
   const turnState = await currentTurnState();
   const instanceId = createInstanceId();
   const activationInput = {
@@ -1007,6 +1021,7 @@ export async function purifyClassFeatureSpell({
   ) || null;
   const finalInstanceId = String(spell?.instanceId || requestedInstanceId).trim();
   const changedIds = Array.from(new Set(mutation.changedIds));
+  showResolvedFeature(feature.id, sourceItem.id, resolvedTargetIds, instanceId, sceneEpoch);
   await refreshConditionLabels(changedIds);
   return {
     feature,
@@ -1981,7 +1996,7 @@ export async function activateClassFeature({
     },
   );
   requireAppliedEffectsMutation(classFeatureMutation);
-  if (isMatchedClassFeatureVisual(feature.id)) {
+  if (isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
     void emitActivationVisual({
       featureId: feature.id,
       sourceId: sourceItem.id,
@@ -2324,7 +2339,7 @@ export async function adjustClassFeatureResource(
   sourceId,
   poolId,
   adjustment = {},
-  { featureId = "" } = {},
+  { featureId = "", visualTargetIds = null } = {},
 ) {
   const pool = getClassFeatureResourcePool(poolId);
   if (!pool) throw classFeatureError("resource-pool-missing", poolId);
@@ -2354,7 +2369,7 @@ export async function adjustClassFeatureResource(
   });
   const result = requireClassFeatureStateMutation(mutation, operationId);
   if (Number(adjustment?.delta) < 0 && directionFor(featureId)?.bySpend) {
-    void emitSpentFeatureVisual(sourceId, featureId, operationId).catch((error) => {
+    void emitSpentFeatureVisual(sourceId, featureId, operationId, visualTargetIds).catch((error) => {
       console.warn("[class-feature] spent visual:", error?.message || error);
     });
   }

@@ -26,7 +26,8 @@ export async function useReactionFeature({ sourceId = "", featureId = "", runtim
   try {
     if (cost) {
       const amount = cost.variable === true ? 1 : Math.max(1, Math.floor(Number(cost.amount) || 1));
-      await api.adjustClassFeatureResource(text(sourceId), text(cost.poolId), { delta: -amount }, { featureId: feature.id });
+      await api.adjustClassFeatureResource(text(sourceId), text(cost.poolId), { delta: -amount },
+        { featureId: feature.id, ...(visualTargetIds?.length ? { visualTargetIds } : {}) });
     } else {
       await api.useClassFeatureReaction({ sourceId: text(sourceId), featureId: feature.id, ...(visualTargetIds?.length ? { visualTargetIds } : {}) });
     }

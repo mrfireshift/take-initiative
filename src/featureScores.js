@@ -28,6 +28,10 @@ export const featureVisualElements = (featureId) => [...new Set((featureScores.f
 // manual: nothing in the game starts it, so the sheet and the console offer «Mostra animazione».
 export const isManualFeatureVisual = (featureId) => featureScores.some((score) => score.id === featureId && score.manual);
 
+// silentChoices: the outcomes chosen with the feature that show nothing (a passed save).
+export const isSilentFeatureChoice = (featureId, choiceId) => !!choiceId
+  && featureScores.some((score) => score.id === featureId && score.silentChoices?.includes(choiceId));
+
 export const featureScores = [
   { id: "bardo-ispirazione-bardica", name: "Ispirazione Bardica", level: 1, count: 1, variant: "B", party: true, visibleOnly: true, excludeSelf: true, phases: [
     { id: "f-voice-B", clip: "f-voice-B", phase: "cast", anchor: "c", side: 480, dpi: 160, frames: 36, accent: 8 },
@@ -279,5 +283,125 @@ export const featureScores = [
   ] },
   { ...holy, id: "chierico-dominio-della-vita-guaritore-benedetto", name: "Guaritore Benedetto", level: 6, manual: true, phases: [
     mend("blessed", "c"),
+  ] },
+
+  // The Paladin, base class. The light falls under the blade and grows with the slot spent: slots, the levels of each size.
+  // lone: the only sacred blow shown on a hit.
+  { ...holy, id: "paladino-punizione-divina", name: "Punizione Divina", count: 1, areaTargets: false, strike: "target", lone: true, phases: [
+    answer("f-divine-blade-A", 34, 13, 0, 0, { aim: true, z: 1 }),
+    answer("f-divine-low-A", 48, 6, 7, 0, { slots: [1, 1] }),
+    answer("f-divine-mid-A", 48, 6, 7, 0, { side: 640, slots: [2, 3] }),
+    answer("f-divine-high-A", 48, 6, 7, 0, { side: 800, slots: [4, 9] }),
+  ] },
+  { ...holy, id: "paladino-imposizione-delle-mani", name: "Imposizione delle Mani", level: 1, count: 1, areaTargets: false, excludeSelf: false, phases: [
+    answer("f-lay-A", 50, 16, 0),
+  ] },
+  { ...holy, id: "paladino-tocco-purificatore", name: "Tocco Purificatore", level: 14, count: 1, areaTargets: false, excludeSelf: false, phases: [
+    answer("f-purify-A", 46, 14, 0),
+  ] },
+
+  // Three Oaths turn creatures with the same clips. Only those that failed the save are selected.
+  ...[["degli-antichi-incanalare-divinita-scacciare-gli-infedeli", "Scacciare gli Infedeli", "faithless"],
+    ["delle-sentinelle-incanalare-divinita-abiurare-creature-extraplanari", "Abiurare Creature Extraplanari", "extraplanar"],
+    ["di-devozione-incanalare-divinita-scacciare-i-sacrileghi", "Scacciare i Sacrileghi", "unholy"]].map(([id, name, use]) => (
+    { ...holy, id: `paladino-giuramento-${id}`, name, level: 3, phases: [
+      gesture("f-abjure-A", "c", 50, 20, 0, { id: `f-abjure-A-${use}` }),
+      answer("f-abjure-front-A", 38, 13, 7, 3, { id: `f-abjure-front-A-${use}`, aim: true, z: 1 }),
+      answer("f-banish-A", 44, 13, 7, 3, { id: `f-banish-A-${use}` }),
+      { ...answered("f-banished-A", 37, 3), id: `f-banished-A-${use}` },
+    ] })),
+
+  // Oath of the Ancients.
+  { ...holy, id: "paladino-giuramento-degli-antichi-incanalare-divinita-collera-della-natura", name: "Collera della Natura", level: 3, count: 1, areaTargets: false, phases: [
+    answer("f-vines-A", 48, 15, 0),
+    answered("f-vined-A", 32),
+  ] },
+  { ...holy, id: "paladino-giuramento-degli-antichi-sentinella-imperitura", name: "Sentinella Imperitura", level: 15, phases: [
+    gesture("f-undying-A", "c", 48, 15),
+  ] },
+  { ...holy, id: "paladino-giuramento-degli-antichi-campione-degli-antichi", name: "Campione degli Antichi", level: 20, excludeSelf: false, phases: [
+    gesture("f-antlers-A", "c", 58, 21),
+    { ...held("f-antlered-A", "c", 42), side: 480 },
+  ] },
+
+  // Oath of the Watchers.
+  { ...holy, id: "paladino-giuramento-delle-sentinelle-incanalare-divinita-volonta-della-sentinella", name: "Volontà della Sentinella", level: 3, excludeSelf: false, phases: [
+    answer("f-watch-A", 48, 15, 0, 3),
+    answered("f-watched-A", 32, 3),
+  ] },
+  { ...holy, id: "paladino-giuramento-delle-sentinelle-baluardo-dei-mortali", name: "Baluardo dei Mortali", level: 20, excludeSelf: false, phases: [
+    gesture("f-bulwark-A", "c", 56, 18),
+    held("f-bulwark-held-A", "c", 40),
+  ] },
+
+  // Oath of Conquest.
+  { ...holy, id: "paladino-giuramento-di-conquista-incanalare-divinita-presenza-conquistatrice", name: "Presenza Conquistatrice", level: 3, phases: [
+    gesture("f-gauntlet-A", "c", 54, 18, 0, { side: 640 }),
+    answer("f-cow-A", 48, 14, 10, 3, { side: 640 }),
+    answered("f-cowed-A", 40, 3),
+  ] },
+  { ...holy, id: "paladino-giuramento-di-conquista-intimorire-sprezzante", name: "Intimorire Sprezzante", level: 15, count: 1, areaTargets: false,
+    manual: true, needsTarget: true, optionalTargetMeters: Infinity, hint: "Seleziona chi ha colpito il Paladino.", phases: [
+    answer("f-scorn-psychic-A", 50, 12, 0),
+  ] },
+  { ...holy, id: "paladino-giuramento-di-conquista-conquistatore-invincibile", name: "Conquistatore Invincibile", level: 20, excludeSelf: false, phases: [
+    gesture("f-conqueror-A", "c", 56, 18),
+    held("f-conqueror-held-A", "c", 40),
+  ] },
+
+  // Oath of Devotion.
+  { ...holy, id: "paladino-giuramento-di-devozione-incanalare-divinita-arma-consacrata", name: "Arma Consacrata", level: 3, excludeSelf: false, phases: [
+    gesture("f-hallow-A", "c", 48, 18),
+    held("f-hallowed-A", "c", 34),
+  ] },
+  // The strike comes with the reminder, as an enemy starts its turn in the light.
+  { ...holy, id: "paladino-giuramento-di-devozione-nube-sacra", name: "Nube Sacra", level: 20, excludeSelf: false, phases: [
+    around("f-nimbus-A", 1296, 62, { phase: "impact", accent: 18 }),
+    answer("f-nimbus-strike-A", 42, 12, 0, 0, { aim: true, when: "turn" }),
+  ] },
+
+  // Oath of Glory. The vigour goes to whoever takes the temporary hit points, afterBlow: frames after the smite.
+  { ...holy, id: "paladino-giuramento-di-gloria-incanalare-divinita-punizione-ispiratrice", name: "Punizione Ispiratrice", level: 3, excludeSelf: false,
+    afterBlow: 36, optionalTargetMeters: 9, hint: "Per l'animazione, seleziona chi riceve i punti ferita temporanei, entro 9 m.", phases: [
+    answer("f-heartened-A", 48, 20, 0, 3),
+  ] },
+  // onMiss: shown when the attack is registered as missed (reactionMissVisual.js). fallen: on the creature defended, turned
+  // to the attacker.
+  { ...holy, id: "paladino-giuramento-di-gloria-difesa-gloriosa", name: "Difesa Gloriosa", level: 15, count: 2, areaTargets: false, excludeSelf: false, onMiss: true,
+    hint: "Lo scudo compare con l'avviso di reazione, se l'attacco manca.", phases: [
+    answer("f-glory-A", 36, 8, 0, 0, { aim: true, fallen: true }),
+  ] },
+  { ...holy, id: "paladino-giuramento-di-gloria-leggenda-vivente", name: "Leggenda Vivente", level: 20, excludeSelf: false, phases: [
+    gesture("f-legend-A", "c", 56, 18),
+    held("f-legend-held-A", "c", 40),
+  ] },
+
+  // Oath of Redemption. The wound leaves the ally and reaches the Paladin: home, turned to the Paladin.
+  { ...holy, id: "paladino-giuramento-di-redenzione-incanalare-divinita-intimorire-i-violenti", name: "Intimorire i Violenti", level: 3, count: 1, areaTargets: false,
+    bySpend: true, optionalTargetMeters: 9, hint: "Per l'animazione, seleziona chi ha inflitto il danno.", phases: [
+    answer("f-scorn-radiant-A", 50, 12, 0),
+  ] },
+  { ...holy, id: "paladino-giuramento-di-redenzione-aura-del-guardiano", name: "Aura del Guardiano", level: 7, count: 1, areaTargets: false, byReaction: true,
+    optionalTargetMeters: 9, hint: "Per l'animazione, seleziona l'alleato protetto.", phases: [
+    answer("f-wound-leaves-A", 34, 7, 0, 0, { aim: "home" }),
+    gesture("f-wound-taken-A", "c", 46, 10, 9, { aim: "home" }),
+  ] },
+  { ...holy, id: "paladino-giuramento-di-redenzione-spirito-protettivo", name: "Spirito Protettivo", level: 15, manual: true, phases: [
+    gesture("f-lay-A", "c", 50, 16, 0, { id: "f-lay-A-spirit" }),
+  ] },
+
+  // Oath of Vengeance. Whoever passes the save against Abjure Enemy is only slowed, and its pill says so.
+  { ...holy, id: "paladino-giuramento-di-vendetta-incanalare-divinita-abiurare-nemico", name: "Abiurare Nemico", level: 3, count: 1, areaTargets: false,
+    silentChoices: ["succeeded"], phases: [
+    answer("f-chains-A", 48, 15, 0),
+    answered("f-chained-A", 32),
+  ] },
+  { ...holy, id: "paladino-giuramento-di-vendetta-incanalare-divinita-giuramento-di-inimicizia", name: "Giuramento di Inimicizia", level: 3, count: 1, areaTargets: false, phases: [
+    answer("f-enmity-A", 46, 14, 0),
+    answered("f-enmity-held-A", 30),
+  ] },
+  { ...holy, id: "paladino-giuramento-di-vendetta-angelo-vendicatore", name: "Angelo Vendicatore", level: 20, excludeSelf: false, phases: [
+    gesture("f-wings-A", "c", 58, 20),
+    { ...held("f-winged-A", "c", 44), side: 480 },
   ] },
 ];

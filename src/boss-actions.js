@@ -32,6 +32,7 @@ import { BOSS_ACTIONS_CONSOLE_CHANNEL } from "./bossActionsLauncher.js";
 import { MIRROR_IMAGE_DESTROY_ACTION_ID, mirrorImageNotice, mirrorImageShortNotice, mirrorImageState } from "./mirrorImageCore.js";
 import { renderAttackReactions } from "./attackReactionsView.js";
 import { createReactionPrompt, reactionPromptEffectText, reactionVisualTargetIds } from "./reactionPromptView.js";
+import { reactionMissVisual, showMissVisual } from "./reactionMissVisual.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
 import { damageReactionAppliesTo, isDamageRollReaction } from "./damageReactionCore.js";
 import { loadMonsterReactions, loadReactionSceneGrid } from "./reactionSceneContext.js";
@@ -976,6 +977,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
       const result=await useReactionFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
         monster:candidate.source==="monster",label:candidate.label,visualTargetIds:reactionVisualTargetIds(candidate)});
       if(!result.ok){setStatus(result.message,"error");return;}
+      if(draft) draft.missVisual=reactionMissVisual(candidate) || draft.missVisual;
       const downgrade=reactionTriggerEntry(candidate.reactionId)?.effect?.kind==="downgrade-critical" && outcomeChoice()==="critical";
       if(downgrade && draft){draft.critical=false;lockDraft();persistDraft();}
       targets=bossActionTargets(await api.scene.items.getItems(),sourceId);
@@ -2207,6 +2209,8 @@ export function bootBossActions(documentRef=document, overrides={}) {
         expectedDefenses:frozen.defenses,expectedMarkedIds:frozen.marked?[frozen.targetId]:[],
         ...(evasionAppliesTo(active.action.execution)?{expectedEvasion:frozen.evasion}:{}),...active.binding});
       if(!lifecycle.isCurrent(operation))return;
+      if(result.duplicate!==true)showMissVisual(active.missVisual,{outcome:frozen.outcome,targetId:frozen.targetId,attackerId:sourceId,
+        eventId:active.binding.actionInstanceId});
       const summary=bossActionResultSummary(result);
       setStatus(`${active.action.name}: ${summary || "applicata"}.${result.undoAvailable?"":result.historyPending?" Cronologia in attesa di conferma: non ripetere l’azione.":" Verifica la Cronologia per annullare."}${result.manualText?"\nManuale: "+result.manualText:""}${result.warnings?.length?"\n"+result.warnings.join("\n"):""}`,"ok");
       showUndo(result);

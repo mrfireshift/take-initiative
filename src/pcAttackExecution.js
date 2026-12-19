@@ -328,11 +328,14 @@ export function createPcAttackRuntime({
       // save-or-suck: no pill, no damage) or an immune one; a passed save with half damage still shows.
       const reached=!["miss","immune"].includes(request.outcome)
         && (request.outcome!=="passed" || withPill || plan.change?.changed===true);
+      const loneBlow=(plan.causality.riders || []).find(({featureId})=>featureScores.some(entry=>entry.id===featureId && entry.lone))?.featureId;
       if(result.duplicate!==true && ["hit","critical"].includes(request.outcome)) {
         const response=auraVisual(scope.item,targetItem,plan.causality.attack,attackInstanceId);
         if(response) animateCantrip({...response,scope});
         for(const rider of plan.causality.riders || []) {
           const spellId=getPcAttackRider(rider.featureId || rider.id)?.spellId;
+          // One sacred blow on a hit: Divine Smite's.
+          if(spellId==="divine-favor" && loneBlow) continue;
           if(spellId==="hunters-mark") {
             animateCantrip({spellId,casterId:scope.item.id,targetIds:[targetItem.id],eventId:attackInstanceId+":"+spellId,
               facts:{cue:"hit",weaponHit:true},scope});
@@ -361,8 +364,9 @@ export function createPcAttackRuntime({
       }
       // Each activation's clips on the creature they reach: the attacker (a guard), the die's second creature or the target.
       // A rider with clips (Divine Strike) lands with the blow; its damage type is the one dealt.
-      const struckBy=["hit","critical"].includes(request.outcome)?(plan.causality.riders || []).flatMap(({featureId,type})=>
-        featureScores.some(entry=>entry.id===featureId && entry.strike)?[{featureId,onId:targetItem.id,self:false,element:type}]:[]):[];
+      const struckBy=["hit","critical"].includes(request.outcome)?(plan.causality.riders || []).flatMap(({featureId,type,slotLevel})=>
+        featureScores.some(entry=>entry.id===featureId && entry.strike) && (!loneBlow || featureId===loneBlow)
+          ?[{featureId,onId:targetItem.id,self:false,element:type,...(slotLevel?{slotLevel}:{})}]:[]):[];
       const shownFeatures=result.duplicate===true?[]:[...struckBy,...(plan.causality.activations || []).flatMap(({featureId,effect,secondary})=>{
         const score=featureScores.find(entry=>entry.id===featureId);
         if(!score || !(effect?.applied || score.strike)) return [];
@@ -372,13 +376,22 @@ export function createPcAttackRuntime({
       })];
       const timedByFeature=shownFeatures.filter(({self})=>!self).map(({onId})=>onId);
       const spellShown=plan.causality.cantrip?.spellId || plan.causality.spell?.spellId || woven?.spellId;
-      for(const {featureId,onId,self,element,wait} of scope.isCurrent()?shownFeatures:[]) {
+      for(const {featureId,onId,self,element,slotLevel,wait} of scope.isCurrent()?shownFeatures:[]) {
         // One flash for the creature: the first blow's.
         const flashed=struckBy.some(row=>row.onId===onId && row.featureId!==featureId);
         void Promise.resolve().then(()=>emitFeature({featureId,casterId:scope.item.id,targetIds:[onId],
           eventId:`${attackInstanceId}:${featureId}`,lifecycleId:`${attackInstanceId}:${featureId}`,sceneEpoch:scope.epoch,
-          ...(element||wait?{facts:{...(element?{element}:{}),...(wait?{wait}:{})}}:{}),
+          ...(element||wait?{facts:{...(element?{element}:{}),...(slotLevel?{slotLevel}:{}),...(wait?{wait}:{})}}:{}),
           ...((spellShown && onId===targetItem.id)||self||flashed?{}:{impactIds:[onId]})}))
+          .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
+      }
+      // Inspiring Smite: on whoever took its temporary hit points, as the smite's light goes out.
+      for(const {featureId,tempHp} of result.duplicate!==true && scope.isCurrent()?plan.causality.activations || []:[]) {
+        const wait=featureScores.find(entry=>entry.id===featureId)?.afterBlow;
+        const targetIds=(tempHp || []).filter(row=>row.after>row.before).map(row=>row.targetId);
+        if(!wait || !targetIds.length) continue;
+        void Promise.resolve().then(()=>emitFeature({featureId,casterId:scope.item.id,targetIds,eventId:`${attackInstanceId}:${featureId}`,
+          lifecycleId:`${attackInstanceId}:${featureId}`,sceneEpoch:scope.epoch,facts:{wait}}))
           .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
       }
       if(result.duplicate!==true && (reached || steel || mockery || (attempt && request.outcome==="miss"))) animateCantrip({

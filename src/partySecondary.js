@@ -100,6 +100,16 @@ export function sanctuaryVisual(notice, plan) {
   return { featureId, casterId, targetIds: [plan.targetId], eventId, lifecycleId: eventId, facts: { cue: "gift" }, persistent: false };
 }
 
+// Holy Nimbus: the reminder of its damage, as an enemy starts its turn in the light.
+export function nimbusVisuals(notices) {
+  return (Array.isArray(notices) ? notices : []).flatMap((notice) => {
+    if (notice?.spellId !== "paladino-giuramento-di-devozione-nube-sacra" || notice.timing !== "turn-start" || !notice.casterId || !notice.activationId) return [];
+    const eventId = `${notice.activationId}:turn`;
+    return [{ featureId: notice.spellId, casterId: notice.casterId, targetIds: notice.targets.map((target) => target.id), eventId, lifecycleId: eventId,
+      facts: { cue: "turn" }, persistent: false }];
+  });
+}
+
 export function auraVisual(source, target, attack, attackId) {
   if (!source?.id || !attackId || attack?.range !== "melee" || !["hit","critical"].includes(attack.outcome)) return;
   const aura = active(target, "holy-aura");

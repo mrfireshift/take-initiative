@@ -66,6 +66,8 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
     const effect = effects[p.id];
     const anchor = p.anchor;
     if (p.element && p.element !== (facts.element || score.element)) continue;
+    const slot = Number(facts.slotLevel) || 1;
+    if (p.slots && (slot < p.slots[0] || slot > p.slots[1])) continue;
     if (facts.recordOnly && anchor !== "origin") continue;
     if (facts.returnAt) {
       if (anchor !== "dest" || !valid(facts.returnAt)) continue;
@@ -108,7 +110,8 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
         // Whoever is in the dark is struck once the light has uncovered it, never before.
         const dark = p.front && facts.darkness?.find(zone => valid(token.center) && Math.hypot(token.center.x - zone.x, token.center.y - zone.y) < zone.radius);
         const reached = dark ? tornAt(p, dark) + 12 : arrival(p, cellsTo(token.center));
-        const [from, to] = p.fallen ? [token.center, targets.find(other => other.id !== token.id)?.center] : [source, token.center];
+        const [from, to] = p.fallen ? [token.center, targets.find(other => other.id !== token.id)?.center]
+          : p.aim === "home" ? [token.center, source] : [source, token.center];
         circle(token.center, (token.diameter || dpi) / 2, "target", token.id, {
           delay: delay + (index * (p.stagger || 0) + reached) * 1000 / 30,
           ...(anchor === "double" ? { privateCaster: true } : {}),
@@ -129,10 +132,10 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       circle({ x: ward.center.x + Math.round(Math.cos(side)) * gap, y: ward.center.y + Math.round(Math.sin(side)) * gap },
         diameter / 2, "", "", strikePose(source, ward.center));
     } else if (anchor === "c") {
-      // aim: the clip answers a creature, and turns to it. place: it stays where the caster was.
+      // aim: the clip answers a creature, and turns to it; home: it comes from that creature. place: it stays where the caster was.
       if (p.aim && !valid(targets[0]?.center)) continue;
       circle(source, diameter / 2, p.place ? "" : "caster", "", p.when === "parry" ? { rotation: direction * 180 / Math.PI }
-        : p.aim && valid(source) ? strikePose(source, targets[0].center) : {});
+        : p.aim && valid(source) ? (p.aim === "home" ? strikePose(targets[0].center, source) : strikePose(source, targets[0].center)) : {});
     } else if (/^a\d/.test(anchor)) {
       const cells = Number(anchor.slice(1));
       const radius = cells * cell + (cells === 1 ? diameter / 2 : 0);

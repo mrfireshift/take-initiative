@@ -4,6 +4,7 @@
 import { ID } from "./constants.js";
 import { visualChoice } from "./partySecondary.js";
 import { isSecretFeature } from "./secretFeatureCore.js";
+import { isSilentFeatureChoice } from "./featureScores.js";
 import { CLASS_FEATURE_STATE_FIELD, classFeatureRemainingRounds } from "./classFeatureCore.js";
 
 const META_KEY = `${ID}/meta`;
@@ -139,7 +140,7 @@ export function activeMatchedVisualLifecycles(items = [], {
     for (const instance of features) {
       const lifecycleId = text(instance?.instanceId);
       const featureId = text(instance?.featureId);
-      if (!lifecycleId || !isFeatureVisual(featureId)) continue;
+      if (!lifecycleId || !isFeatureVisual(featureId) || isSilentFeatureChoice(featureId, instance.choiceId)) continue;
       const remaining = currentRound == null ? null : classFeatureRemainingRounds(instance, currentRound);
       if (remaining !== null && remaining <= 0) continue;
       lifecycleEntry(map, lifecycleId, { featureId, casterId: itemId, targetIds: [...(instance.targetIds || [itemId]), ...featureCopyIds(items, lifecycleId)] });
@@ -167,7 +168,8 @@ export function activeMatchedVisualLifecycles(items = [], {
     const conditions = item?.metadata?.[META_KEY]?.conditions?.instances;
     for (const condition of Array.isArray(conditions) ? conditions : []) {
       const lifecycleId = text(condition?.parentEffectId), featureId = text(condition?.effectId), casterId = text(condition?.sourceId);
-      if (condition?.type !== "class-feature" || condition.active === false || !lifecycleId || !isFeatureVisual(featureId) || isSecretFeature(featureId)) continue;
+      if (condition?.type !== "class-feature" || condition.active === false || !lifecycleId || !isFeatureVisual(featureId) || isSecretFeature(featureId)
+        || isSilentFeatureChoice(featureId, condition.choiceId)) continue;
       const caster = tokens.get(casterId);
       if (!caster || caster.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD]) continue;
       lifecycleEntry(map, lifecycleId, { featureId, casterId, targetIds: [itemId, ...featureCopyIds(items, lifecycleId)] });

@@ -35,7 +35,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | A16. Stabilizzare e riportare in vita (CAP-STABILIZE) | 4 |
 | A17. Tre incantesimi singoli e il terreno (CAP-DURATION, CAP-MODE, CAP-REPEAT-HEAL, CAP-TERRAIN) | 7 |
 | A18. PF massimi (CAP-MAXHP) | 12 |
-| **B. Console attacchi, mostri e capacità** | **390** |
+| **B. Console attacchi, mostri e capacità** | **403** |
 | B1. Pannello attacchi, lotti 1–5 | 27 |
 | B2. Pannello attacchi dopo la prova dell'utente | 15 |
 | B3. Console Boss (lotto 7) | 9 |
@@ -107,6 +107,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B78. «Stabilizzare» e TS contro la morte dei PNG ricorrenti | 4 |
 | B79. Marchio del cacciatore senza bersaglio e CD nella console | 3 |
 | B80. Animazioni del Chierico | 9 |
+| B81. Animazioni del Paladino | 13 |
 | **C. Tracker e UX** | **79** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
@@ -150,7 +151,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **891** |
+| **Totale** | **904** |
 
 ## A. Incantesimi
 
@@ -1401,6 +1402,24 @@ Fonte: INT-14, test in `test/clericVisual.test.js`. Le voci sono nuove. Provate 
 - [ ] **Reazioni:** Lampo di Interdizione, Collera della Tempesta, Mitigare Elementi, Legame Protettivo e Sentinella partono dall'avviso di reazione sulla creatura giusta. Dalla console serve una pedina selezionata.
 - [ ] **«Mostra animazione»:** per Distruggere Non Morti, Intervento Divino, Custode delle Anime e Guaritore Benedetto il pulsante c'è solo per il GM e non cambia PF, usi o condizioni.
 - [ ] **Rientro:** con il Santuario o Scacciare attivi, un altro giocatore ricarica la pagina nel VTT: l'effetto torna anche a lui.
+
+### B81. Animazioni del Paladino
+
+Fonte: INT-15, test in `test/paladinVisual.test.js`. Le voci sono nuove. Provate solo in una stanza sintetica: qui contano la fluidità sul computer vero e la lettura dal tavolo. Da provare su Owlbear e sul VTT.
+
+- [ ] **Punizione Divina:** spuntata tra gli extra al colpo, la lama di luce scende sul bersaglio dal lato del Paladino. Con slot di 1°, 2°–3° e 4° o più la luce cresce.
+- [ ] **Un solo colpo sacro:** con Punizione Divina e un Colpo Divino nello stesso attacco si vede solo la Punizione.
+- [ ] **Punizione Ispiratrice:** registrata con la Punizione, il vigore arriva dopo la luce e solo su chi guadagna PF temporanei.
+- [ ] **Imposizione delle Mani:** le due mani si posano su chi viene curato, anche sul Paladino stesso. Con i PF già pieni non si vede nulla.
+- [ ] **Scacciare i Sacrileghi, gli Infedeli, Abiurare Creature Extraplanari:** il segno sul Paladino, poi la risposta di ogni creatura, prima le vicine. Il segno resta finché dura la capacità.
+- [ ] **Presenza Conquistatrice e Volontà della Sentinella:** il pugno alzato e lo scudo si leggono dal tavolo; i segni sulle creature non coprono i ritratti.
+- [ ] **Abiurare Nemico:** con il tiro salvezza fallito le catene, con quello riuscito nessuna animazione.
+- [ ] **Nube Sacra:** la luce copre 9 m e le pedine restano leggibili. Quando un nemico dentro la luce inizia il turno, il colpo arriva con il promemoria dei 10 danni; i danni si segnano a mano.
+- [ ] **Forme e ali:** Campione degli Antichi, Angelo Vendicatore, Baluardo, Conquistatore, Leggenda Vivente e Arma Consacrata restano sul Paladino, lo seguono e finiscono con la ✕.
+- [ ] **Difesa Gloriosa:** «Usa» nell'avviso non mostra nulla. Lo scudo appare sulla creatura difesa quando l'attacco si registra come mancato; se colpisce lo stesso, nessuna animazione. Da provare anche nella console dei mostri.
+- [ ] **Intimorire i Violenti e Aura del Guardiano:** la prima, dall'avviso, colpisce chi ha fatto il danno. La seconda, da «Usa reazione» con l'alleato selezionato, porta la ferita dall'alleato al Paladino.
+- [ ] **«Mostra animazione»:** per Intimorire Sprezzante e Spirito Protettivo il pulsante c'è solo per il GM e non cambia PF, usi o condizioni.
+- [ ] **Rientro:** con una capacità attiva, un altro giocatore ricarica la pagina nel VTT: l'effetto torna anche a lui.
 
 ## C. Tracker e UX
 
