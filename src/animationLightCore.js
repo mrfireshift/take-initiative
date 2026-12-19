@@ -21,6 +21,8 @@ const clipName = (url) => String(url || "").split("/").pop().replace(/\.webm$/i,
 export function clipLightColour(url) {
   const name = clipName(url);
   if (!name || DARK.test(name)) return null;
+  // One cosmetic glow per confirmed heal, shared by both single-target spells.
+  if (name === "b-recover-R") return "#9ceaca";
   for (const [word, colour] of COLOURS) if (name.includes(word)) return colour;
   return null;
 }

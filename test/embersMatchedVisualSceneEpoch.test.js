@@ -461,6 +461,7 @@ test("TEST 6 â€” same-scene normal behavior: transient, persistent, and exp
   // 1. Transient: added then cleaned up
   await emitMatchedSpellVisual({
     spellId: "cure-wounds",
+    facts: { healed: ["caster-1"] },
     casterId: "caster-1",
     targetIds: ["caster-1"],
     sceneEpoch: epoch,
@@ -470,7 +471,8 @@ test("TEST 6 â€” same-scene normal behavior: transient, persistent, and exp
   assert.equal(localCalls.addItems.length, 1, "Cure wounds added");
 
   await sleep(3200);
-  assert.equal(localCalls.deleteItems.length, 1, "Cure wounds cleaned up");
+  assert.equal(localCalls.addItems.length, 2, "Delayed recovery added");
+  assert.equal(localCalls.deleteItems.length, 2, "Cure wounds cleaned up");
 
   // 2. Persistent: added and stays
   localCalls.addItems = [];

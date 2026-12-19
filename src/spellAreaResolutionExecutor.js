@@ -2159,6 +2159,7 @@ async function buildPlan(command, runtime) {
   const directedParty = directionFor(spell.id)?.party;
   const visualTargets = spell.id === "revivify" ? (stabilize?.heals || []).map(h => h.item.id)
     : spell.id === "lesser-restoration" ? chainLightningVisualTargetIds.filter(id => cleanse?.subjectIds.includes(id))
+    : spell.id === "shatter" ? [] // Only the chosen point is public, never the occupants.
     : areaVisualTargets(spell.id, resolved, chainLightningVisualTargetIds, cleanse);
   const matchedVisualPlacementChoice = text(
     command?.spell?.choiceValue || placement?.ruleChoice,

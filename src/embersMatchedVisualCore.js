@@ -140,13 +140,6 @@ const EFFECTS = freeze({
   burningHands: coneEffect(
     "1st_Level/Burning_Hands/BurningHands_01_Regular_Orange", 600, 600, 600, 600, "600x600", 5570,
   ),
-  cureWounds: circleEffect(
-    "1st_Level/Cure_Wounds/CureWounds_01_Blue", 200, 400, "400x400", 3067,
-    [
-      { distance: 200, width: 200, height: 200, suffix: "200x200" },
-      { distance: 400, width: 400, height: 400, suffix: "400x400" },
-    ],
-  ),
   detectMagic: circleEffect(
     "1st_Level/Detect_Magic/DetectMagicCircle_01_Regular_Blue", 200, 1200, "1200x1200", 4003,
   ),
@@ -212,9 +205,6 @@ const EFFECTS = freeze({
   ),
   scorchingRay: targetEffect(
     "2nd_Level/Scorching_Ray/ScorchingRay_01_Regular_Orange", 200, [1800, 1800, 1800, 2030, 2030],
-  ),
-  shatter: circleEffect(
-    "2nd_Level/Shatter/Shatter_01_Blue", 100, 400, "400x400", 3030,
   ),
   silence: circleEffect(
     "Generic/Energy/Soundwave01_01_Regular_Blue", 200, 600, "600x600", 2580,
@@ -364,12 +354,6 @@ const EFFECTS = freeze({
   creatureClaw: circleEffect(
     "Generic/Creature/Claw/CreatureAttackClaw_001_001_Red", 100, 600, "800x600", 1167,
     [{ distance: 600, width: 800, height: 600, suffix: "800x600", anchorX: 400 }],
-  ),
-  castSound: circleEffect(
-    "Generic/Cast/CastSound01_01_Regular_PinkTeal", 100, 600, "600x600", 2000,
-  ),
-  dizzyStars: circleEffect(
-    "Generic/Conditions/Dizzy_Stars/DizzyStars_01_BlueOrange", 100, 400, "400x400", 2000,
   ),
   poisonSpray: coneEffect(
     "Generic/Template/Cone/Breath_Weapon/BreathWeapon_Poison01_Regular_Green_30ft_Cone_Burst", 600, 600, 600, 600, "600x600", 9266,
@@ -554,7 +538,6 @@ const VISUALS = freeze({
   "ray-of-frost": [target("rayOfFrost")],
   ...directed.starts,
   "burning-hands": [cone("burningHands", { attachedTo: "caster" })],
-  "cure-wounds": [circle("cureWounds", "target")],
   "detect-magic": [circle("detectMagic", "area", persistent({ attachedTo: "caster" }))],
   entangle: [
     circle("entangleIntro", "area", { duration: 7000 }),
@@ -585,7 +568,6 @@ const VISUALS = freeze({
     layer: "ATTACHMENT",
   }))],
   "scorching-ray": [target("scorchingRay")],
-  shatter: [circle("shatter")],
   web: [circle("web", "area", persistent({ layer: "DRAWING" }))],
   "call-lightning": [circle("callLightning", "area", persistent())],
   fireball: [],
@@ -653,10 +635,6 @@ const VISUALS = freeze({
   "produce-flame": [target("orangeProjectile"), circle("impactFire", "target", { delay: 600, scale: 2 })],
   "phb2014-frusta-di-spine": [circle("thornRing", "target", { scale: 1.5 })],
   "xanathar-ferocia-primordiale": [circle("creatureClaw", "target", { scale: 2.4 })],
-  "vicious-mockery": [
-    circle("castSound", "caster", { scale: 2 }),
-    circle("dizzyStars", "target", persistent({ delay: 1200, scale: 1.35, attachedTo: "target" })),
-  ],
   "poison-spray": [cone("poisonSpray", { attachedTo: "caster" })],
   "acid-splash": [target("greenInstant")],
   "xanathar-infestazione": [circle("bats", "target", { scale: 1.7 })],

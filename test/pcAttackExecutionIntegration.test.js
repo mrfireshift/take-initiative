@@ -373,7 +373,7 @@ test("a missed cantrip attack plays no Embers animation", async () => {
 });
 
 // Found at the table (29/11): a save-or-suck cantrip played its animation on a creature that saved.
-test("a passed save that leaves the creature as it was plays no Embers animation; a failed one does", async () => {
+test("Beffa crudele keeps the mouth on a save and reserves discord for a failed save", async () => {
   Object.assign(meta("aria").initiativeCard, { characterBuild: [{ classId: "bardo", level: 5 }], spellSaveDC: 13,
     quickActions: [sword, { id: "cantrip", label: "Trucchetto", kind: "attack", source: { kind: "cantrip" } }] });
   const presentation = await runtime.getPcAttackPresentation("aria", "cantrip");
@@ -382,12 +382,15 @@ test("a passed save that leaves the creature as it was plays no Embers animation
     attackInstanceId: "mockery-saved" });
   await tick();
   assert.equal(meta("ghoul").hp, 30);
-  assert.deepEqual(visuals, [], "saved: nothing reached it");
+  assert.equal(visuals.length, 1);
+  assert.equal(visuals[0].facts.outcomes.ghoul, "passed");
   await runtime.executePcAttack({ sourceId: "aria", actionId: "cantrip", spellId: "vicious-mockery", targetId: "ghoul",
     sceneIdentity: presentation.sceneIdentity, expectedAction: presentation.action, expectedDefenses: {}, outcome: "failed", componentAmounts: { c1: 5 },
     attackInstanceId: "mockery-failed" });
   await tick();
-  assert.deepEqual(visuals.map(({ spellId, targetIds }) => [spellId, targetIds]), [["vicious-mockery", ["ghoul"]]]);
+  assert.deepEqual(visuals.map(({ spellId, targetIds, facts }) => [spellId, targetIds, facts.outcomes.ghoul]),
+    [["vicious-mockery", ["ghoul"], "passed"], ["vicious-mockery", ["ghoul"], "failed"]]);
+  assert.equal(meta("ghoul").hp, 25);
 });
 
 test("a failed save against Frostbite: damage, spell instance and pill in one command; one Undo removes them all", async () => {

@@ -296,7 +296,7 @@ test("AN-1: a matched spell's layers say when they play, on the cast's instant p
   assert.ok(starts.at(-1) > starts[0] && starts.at(-1) - starts[0] < PREPARE_AHEAD_MS, "the lock is made ahead");
   // AN-2: the clips that are a light carry one, of their colour.
   assert.ok(Math.abs(starts[1] - starts[0] - 16000 / 30) < 1);
-  await emitMatchedSpellVisual({ spellId: "cure-wounds", casterId: "caster-1", targetIds: ["target-1"], sceneEpoch: currentSceneEpoch() });
+  await emitMatchedSpellVisual({ spellId: "cure-wounds", casterId: "caster-1", targetIds: ["target-1"], facts: { healed: ["target-1"] }, sceneEpoch: currentSceneEpoch() });
   await sleep(100);
   assert.ok(localState.items.map(timingOf).filter(Boolean).some((timing) => /^#[0-9a-f]{6}$/.test(timing.light?.color ?? "")), JSON.stringify(first));
   await unmountEmbersMatchedVisualRenderer();

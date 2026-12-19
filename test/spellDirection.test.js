@@ -22,7 +22,7 @@ test("A cast cannot redirect a missing target to the caster, a bystander or a se
   assert.equal(cast("protection-from-evil-and-good", ["m", "a"]).layers.length, 1);
 });
 test("Preview and live event share the exact WebM, scale, timing, attachment and restoration", () => {
-  assert.equal(catalog.length, 80);
+  assert.equal(catalog.length, 84);
   for (const score of catalog.slice(47,54)) {
     const event = cast(score.id, ["a"]);
     const clips = preview({ id: score.id, actors, selected: ["a"], dpi: 150, slot: score.level });

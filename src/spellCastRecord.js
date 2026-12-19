@@ -17,6 +17,7 @@ import {
   buildSpellCastRecordLogEntry,
   spellCastRecordLabel,
 } from "./spellCastRecordCore.js";
+import { mockeryFacts } from "./mockeryFacts.js";
 import { counterspellLabel } from "./counterspellCore.js";
 
 const uniqueIds = (values = []) => Array.from(new Set(
@@ -107,6 +108,8 @@ export async function executeSpellCastRecord({
     lifecycleId: eventId,
     sceneEpoch: Number.isInteger(visualSceneEpoch) ? visualSceneEpoch : currentSceneEpoch(),
     ...(blocked ? { facts: { blocked } } : {}),
+    ...(spell?.id === "vicious-mockery" && targets.length === 1 && targets[0] === castContext?.mockeryTarget
+      ? { facts: mockeryFacts(items.find(t => t.id === targets[0]), "failed") } : {}),
     // The attack console alone confirms individual strikes and the optional teleport.
     ...(spell?.id === "xanathar-colpo-del-vento-dacciaio" ? { facts: { recordOnly: true } } : {}),
     persistent: false,

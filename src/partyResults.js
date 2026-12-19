@@ -3,7 +3,7 @@
 // Instant spells can resolve without a persistent spell entry. A successful
 // save against a control spell must never fall back to the original selection.
 const instantRecipients = new Set([
-  "hellish-rebuke",
+  "hellish-rebuke", "cure-wounds", "healing-word",
   "spare-the-dying", "mass-healing-word", "mass-cure-wounds",
   "xanathar-trasferimento-di-vita", "harm", "phb2014-sussurri-dissonanti",
   "xanathar-parola-radiosa", "divine-word", "sunburst", "feeblemind",

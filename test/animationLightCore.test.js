@@ -14,6 +14,8 @@ test("the colour comes from the clip's name; darkness, fog, webs and blades cast
   assert.equal(clipLightColour(`${base}Darkness_01_Green_75OPA_600x600.webm`), null);
   assert.equal(clipLightColour(`${base}Web_01_White_01_75OPA_400x400.webm`), null);
   assert.equal(clipLightColour(`${base}Dagger01_01_Regular_White_30ft_1600x400.webm`), null);
+  assert.equal(clipLightColour("/vfx/b-recover-R.webm"), "#9ceaca");
+  assert.equal(clipLightColour("/vfx/b-cadence-R.webm"), null);
   assert.equal(clipLightColour(""), null);
 });
 

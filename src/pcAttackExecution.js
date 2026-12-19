@@ -2,6 +2,7 @@ import { announceImpacts } from "./consoleImpacts.js";
 import { struckTargets } from "./consoleImpactCore.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { mockeryFacts } from "./mockeryFacts.js";
 import { pcAttackBreathAction } from "./pcAttackCore.js";
 import { PC_ATTACK_BREATH_PREFIX } from "./pcAttackBreathId.js";
 import { getInitiativeCard, saveInitiativeCard } from "./initiativeCards.js";
@@ -127,7 +128,7 @@ const refreshPillLabels = async ids => {const {refreshConditionLabels}=await imp
 // Nothing on a miss or on a save that left the creature as it was (29/11).
 async function emitCantripVisual({facts,spellId,casterId,targetIds,eventId,lifecycleId=eventId,persistent=false,sceneEpoch}) {
   const {emitMatchedSpellVisual}=await import("./embersMatchedVisualRenderer.js");
-  return emitMatchedSpellVisual({facts,spellId,casterId,targetIds,impactIds:facts?.cue || (facts?.strike && !["hit","critical"].includes(facts.outcomes[targetIds[0]])) ? [] : targetIds,eventId,lifecycleId,persistent,sceneEpoch});
+  return emitMatchedSpellVisual({facts,spellId,casterId,targetIds,impactIds:(spellId==="vicious-mockery" && facts?.outcomes?.[targetIds[0]]!=="failed") || facts?.cue || (facts?.strike && !["hit","critical"].includes(facts.outcomes[targetIds[0]])) ? [] : targetIds,eventId,lifecycleId,persistent,sceneEpoch});
 }
 // Temporary hit points (Inspiring Smite): the HP bar, HP text, hpMemory and labels, like a damage projection but
 // without its concentration warnings and save reminders (nothing was damaged).
@@ -338,7 +339,9 @@ export function createPcAttackRuntime({
       }
       // The console resolves each strike independently. The final teleport is a separate commit.
       const steel=plan.causality.spell?.spellId==="xanathar-colpo-del-vento-dacciaio";
-      if(result.duplicate!==true && (reached || steel)) animateCantrip({
+      const mockery=plan.causality.cantrip?.spellId==="vicious-mockery";
+      if(result.duplicate!==true && (reached || steel || mockery)) animateCantrip({
+        ...(mockery ? {facts:mockeryFacts(targetItem, request.outcome)} : {}),
         ...(steel ? {facts:{strike:true,first:plan.causality.spell.firstOfCast,outcomes:{[targetItem.id]:request.outcome}}} : {}),
         ...(plan.causality.spell?.spellId==="inflict-wounds" ? {facts:{outcomes:{[targetItem.id]:request.outcome}}} : {}),
         spellId:plan.causality.cantrip?.spellId || plan.causality.spell?.spellId || woven?.spellId,casterId:scope.item.id,

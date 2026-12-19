@@ -31,6 +31,7 @@ function accepts(when, facts, id, choice) {
 export function partyLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale,
   preview, placement, choice, facts, zoneId }) {
   if (score.encounter) return encounterLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale, placement, choice, facts, zoneId });
+  if (score.id === "shatter" && !valid(placement)) return [];
   const scale = Number(gridScale?.multiplier);
   const cell = scale > 0 ? dpi * (/^m/i.test(gridScale.unit) ? 1.5 : 5) / scale : dpi;
   const center = placement || targets[0]?.center;
@@ -52,7 +53,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
     if (facts.strike && (anchor === "dest" || (anchor === "origin" && !facts.first))) continue;
     const persistent = p.phase === "loop";
     const delay = Math.max(0, (p.at || 0) - (facts.strike && !facts.first ? 21 : 0)) * 1000 / 30;
-    const common = { effectId: p.id, effect, delay, persistent, layer: "ATTACHMENT", scale: 1 };
+    const common = { effectId: p.id, effect, delay, persistent, layer: p.layer || "ATTACHMENT", scale: 1 };
     function circle(pos, radius, attach = "", id = "", extra = {}) {
       if (!valid(pos) || !(radius > 0)) return;
       layers.push({ ...common, kind: "circle", center: pos, radius,
@@ -76,6 +77,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       const people = anchor === "others" ? facts.others || [] : anchor === "double" ? (facts.double ? [facts.double] : []) : targets;
       people.forEach((token, index) => {
         if (!token.id || !accepts(p.when, facts, anchor === "others" ? targets[0]?.id : token.id, choice)) return;
+        if (score.id === "vicious-mockery" && facts.outcomes?.[token.id] !== "failed") return;
         circle(token.center, (token.diameter || dpi) / 2, "target", token.id, {
           delay: delay + index * (p.stagger || 0) * 1000 / 30,
           ...(anchor === "double" ? { privateCaster: true } : {}),

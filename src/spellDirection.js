@@ -42,6 +42,25 @@ const scores = [
     phases: [{ id: "fortressLoop", clip: "synapse-A", phase: "loop", side: 760, dpi: 304, frames: 96, at: 1, fade: 13 }],
   },
   ...encounterScores,
+  // ART-03 · One-shot modules. Offsets measured from the first visible phase at 30 fps.
+  { id: "vicious-mockery", name: "Beffa crudele", level: 0, count: 1, variant: "R", party: true, visibleOnly: true, phases: [
+    // Leave room for the active turn label above the caster.
+    { id: "b-mouth-R", anchorY: 418, clip: "b-mouth-R", phase: "cast", anchor: "c", side: 672, dpi: 192, frames: 60, accent: 15 },
+    { id: "b-discord-R", clip: "b-discord-R", phase: "impact", anchor: "t", side: 384, dpi: 192, frames: 44, at: 12, accent: 12, when: "failed" },
+  ] },
+  { id: "cure-wounds", name: "Cura ferite", level: 1, count: 1, variant: "R", party: true, visibleOnly: true, phases: [
+    { id: "b-stitch-R", clip: "b-stitch-R", phase: "impact", anchor: "t", side: 384, dpi: 192, frames: 48, accent: 20, when: "healed" },
+    { id: "b-cure-recover-R", clip: "b-recover-R", phase: "impact", anchor: "t", side: 576, dpi: 192, frames: 51, at: 7, accent: 13, when: "healed" },
+  ] },
+  { id: "healing-word", name: "Parola guaritrice", level: 1, count: 1, variant: "R", party: true, visibleOnly: true, phases: [
+    { id: "b-cadence-R", clip: "b-cadence-R", phase: "cast", anchor: "c", side: 480, dpi: 192, frames: 35, accent: 11 },
+    { id: "b-reply-R", clip: "b-reply-R", phase: "impact", anchor: "t", side: 480, dpi: 192, frames: 39, at: 10, accent: 12, when: "healed" },
+    { id: "b-word-recover-R", clip: "b-recover-R", phase: "impact", anchor: "t", side: 576, dpi: 192, frames: 51, at: 9, accent: 13, when: "healed" },
+  ] },
+  { id: "shatter", name: "Frantumare", level: 2, count: 1, variant: "R", party: true, visibleOnly: true, pointOnly: true, phases: [
+    { id: "b-fault-R", clip: "b-fault-R", phase: "impact", anchor: "z2", side: 864, dpi: 144, frames: 54, accent: 18, layer: "DRAWING" },
+    { id: "b-pulse-R", clip: "b-pulse-R", phase: "impact", anchor: "z2", side: 864, dpi: 144, frames: 34, accent: 5, layer: "DRAWING" },
+  ] },
 ];
 
 export const spellDirections = Object.freeze(scores.map(score => Object.freeze({
@@ -76,6 +95,7 @@ export function compileDirections(entries) {
         variants: Object.freeze([Object.freeze({
           distance: travel ? p.distance : dpi * cells, width: p.width || side, height: side, duration: ms(p.stop || frames),
           ...(p.anchorX ? { anchorX: p.anchorX } : {}),
+          ...(p.anchorY ? { anchorY: p.anchorY } : {}),
         })]),
       });
       const anchor = p.caster || p.anchor === "c" || p.anchor?.startsWith("a") ? "caster"

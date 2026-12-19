@@ -26,9 +26,9 @@ const sampleGeometry = {
 };
 
 test("il mapping delle regie e dei trucchetti rimane univoco", () => {
-  // 26 directions, of which 4 replace an older mapping.
-  assert.equal(EMBERS_MATCHED_SPELL_IDS.length, 139);
-  assert.equal(new Set(EMBERS_MATCHED_SPELL_IDS).size, 139);
+  // Four more directed spells, three replacing older mappings.
+  assert.equal(EMBERS_MATCHED_SPELL_IDS.length, 140);
+  assert.equal(new Set(EMBERS_MATCHED_SPELL_IDS).size, 140);
   for (const spellId of EMBERS_MATCHED_SPELL_IDS) {
     assert.ok(getMatchedSpellVisualDefinition(spellId), spellId);
   }
@@ -74,6 +74,7 @@ test("tutte le entry non-Fireball producono almeno un layer WebM con geometria v
       casterId: "caster-1",
       ...sampleGeometry,
       facts: {
+        "cure-wounds": { healed: ["target-1"] },
         "death-ward": { cue: "consumed" }, "glyph-of-warding": { cue: "fire" },
         "inflict-wounds": { outcomes: { "target-1": "hit" } }, "revivify": { revived: ["target-1"] },
         "lesser-restoration": { cleansed: ["target-1"] }, "xanathar-colpo-dello-zefiro": { cue: "move" },
@@ -841,7 +842,7 @@ test("i trucchetti della console usano il catalogo locale o JB2A con la variante
   assert.deepEqual(urls("poison-spray"), ["BreathWeapon_Poison01_Regular_Green_30ft_Cone_Burst_600x600.webm"]);
   for (const spellId of ["shocking-grasp", "phb2014-frusta-di-spine", "vicious-mockery", "xanathar-infestazione", "xanathar-morsa-del-gelo",
     "tasha-scheggia-della-mente", "tasha-lama-roboante", "xanathar-parola-radiosa", "xanathar-rombo-di-tuono", "tasha-turbine-di-spade"]) {
-    const prefix = spellId === "xanathar-parola-radiosa" ? "/vfx/p-" : "https://jb2a-free.";
+    const prefix = spellId === "vicious-mockery" ? "/vfx/b-" : spellId === "xanathar-parola-radiosa" ? "/vfx/p-" : "https://jb2a-free.";
     assert.ok(cantripEvent(spellId).layers.every((layer) => matchedVisualLayerPlan(layer, 150)?.url.startsWith(prefix)), spellId);
   }
 });
@@ -850,7 +851,7 @@ test("i loop dei trucchetti con pill restano attaccati al bersaglio; gli altri s
   const loops = (spellId) => cantripEvent(spellId).layers.filter((layer) => layer.persistent).map((layer) => [layer.effectId, layer.attachedTo]);
   assert.deepEqual(loops("chill-touch"), [["necromancyRuneLoop", "target"]]);
   assert.deepEqual(loops("shocking-grasp"), [["staticElectricityLoop", "target"]]);
-  assert.deepEqual(loops("vicious-mockery"), [["dizzyStars", "target"]]);
+  assert.deepEqual(loops("vicious-mockery"), []);
   assert.deepEqual(loops("xanathar-morsa-del-gelo"), [["snowflakeLoop", "target"]]);
   assert.deepEqual(loops("tasha-scheggia-della-mente"), [["enchantmentRuneLoop", "target"]]);
   assert.deepEqual(loops("tasha-lama-roboante"), [["outPulseLoop", "target"]]);

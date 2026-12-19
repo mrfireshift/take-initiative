@@ -728,6 +728,11 @@ export function bootSpellUnifiedPanel(
     : session);
 
   let glyphMode = "";
+  // This checkbox only supplies the visual outcome of a table-resolved cast.
+  let mockeryConfirmed = "";
+  const mockeryKey = () => state.contract?.spell?.id === "vicious-mockery"
+    && state.contract.execution?.recordOnly && state.session.targetIds?.length === 1
+    ? JSON.stringify([state.session.casterId, state.session.targetIds[0]]) : "";
   const render = () => {
     if (destroyed) return null;
     const assumedSaveOutcome = state.contract?.spell?.id === state.assumedSaveSpellId ? state.assumedSaveOutcome : "";
@@ -753,6 +758,19 @@ export function bootSpellUnifiedPanel(
     decorateSpellSlotControls(model);
     state.model = model;
     renderSpellUnifiedPanel(documentRef, root, model, callbacks);
+    const key = mockeryKey();
+    if (key !== mockeryConfirmed) mockeryConfirmed = "";
+    if (key) {
+      const field = documentRef.createElement("label");
+      const check = documentRef.createElement("input");
+      check.type = "checkbox";
+      check.id = "mockery-visual-failed";
+      check.checked = key === mockeryConfirmed;
+      check.disabled = state.committing;
+      check.onchange = () => { mockeryConfirmed = check.checked ? key : ""; };
+      field.append(check, " Ha sentito e fallito il TS · solo effetto visivo");
+      root.querySelector(".unified-target-filters")?.after(field);
+    }
     if (state.contract?.spell?.id !== "glyph-of-warding") glyphMode = "";
     else glyphControls(documentRef, root, glyphMode, value => { glyphMode = value; render(); }, async () => {
       const op = captureSceneOperation("glyph-release");
@@ -3715,6 +3733,8 @@ export function bootSpellUnifiedPanel(
     state.committing = true;
     // A spell the plugin does not automate: the cast is recorded with what it spends (spellCastRecord.js).
     const recordOnly = state.contract?.execution?.recordOnly === true;
+    const mockeryTarget = mockeryConfirmed && mockeryConfirmed === mockeryKey() ? state.session.targetIds[0] : "";
+    mockeryConfirmed = "";
     state.session = updateSpellPanelSession(state.session, {
       commitState: { state: "committing" },
       feedback: { state: "loading", message: recordOnly ? "Registrazione in corso…" : "Applicazione in corso…" },
@@ -3738,7 +3758,8 @@ export function bootSpellUnifiedPanel(
           isCurrent: () => sceneLifecycle.isCurrent(operation),
           spell: getSpellDefinition(state.contract?.spell?.id),
           casterName: caster?.name || "",
-          ...(spellSaveDC === null && !readiedGmOnly ? {} : { castContext: {
+          ...(spellSaveDC === null && !readiedGmOnly && !mockeryTarget ? {} : { castContext: {
+            ...(mockeryTarget ? { mockeryTarget } : {}),
             ...(spellSaveDC === null ? {} : { spellSaveDC }), ...(readiedGmOnly ? { readiedGmOnly: true } : {}) } }),
           getAppliedAt: () => provider.getAppliedAt?.(),
           resolveActiveConcentration: ({ casterId, spell }) =>
