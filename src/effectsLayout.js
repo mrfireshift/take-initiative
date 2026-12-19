@@ -1,6 +1,7 @@
 import OBR, { buildLabel } from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { getConditionWidgetLayoutParts } from "./conditions.js";
+import { publicConditions } from "./secretFeatureCore.js";
 import { effectsDiagnostics } from "./effectsDiagnostics.js";
 import {
   EFFECTS_LAYOUT_CONFIG,
@@ -165,7 +166,8 @@ function normalizeToken(item) {
     image: item.image,
     grid: item.grid,
     scale: item.scale,
-    conditionParts: getConditionWidgetLayoutParts(pluginMeta.conditions || {}),
+    conditionParts: getConditionWidgetLayoutParts(
+      (effectsProjection.role === "GM" ? pluginMeta.conditions : publicConditions(pluginMeta.conditions)) || {}),
     concentrationKey: spells.concentrationKey,
     spellEntries: spells.spellEntries,
     assignments: spells.assignments,

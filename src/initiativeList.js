@@ -26,6 +26,7 @@ import {
 import { applyHPMemoryToSceneForMissingHP, saveHPToMemoryByItemId, scheduleHPMemoryAutofill, syncHPBatchToMemory } from "./hpMemory.js";
 import { isSharedHpInitiativeExcluded, sharedHpScopeIds, planSharedHpMutation } from "./sharedHpCore.js";
 import { sharedHpTrackerChildren, refreshSharedHpTrackerChildren } from "./sharedHpTrackerCore.js";
+import { publicConditions } from "./secretFeatureCore.js";
 import { refreshConditionLabels, adjustConditionDurationsForItems, CONDITION_LIST as EFFECT_CONDITIONS, CONDITION_EMOJI, conditionAccentColor, conditionIconEmoji, formatConditionName, formatConditionInstance, getConditionInstances, getEffectiveConditionInstances } from "./conditions";
 import { isQuickCondition, quickConditionMenuEntries, quickConditionToggleTargets } from "./quickConditionsCore.js";
 import { buildSpellChips, getVisibleSpellsFromItem, adjustSpellsForItems } from "./spells.js";
@@ -11308,7 +11309,7 @@ function renderCompactTrack(
     } = deriveCompactCardPresentation(entry, activeId, { isGM: IS_GM, virtual });
     const faction = factionColors(attitude);
     const conditionInstances = effectMembers.flatMap((member) =>
-      getEffectiveConditionInstances(member.conditions || {})
+      getEffectiveConditionInstances((IS_GM ? member.conditions : publicConditions(member.conditions)) || {})
     );
     const spells = effectMembers.flatMap((member) =>
       Array.isArray(member.spells) ? member.spells : []

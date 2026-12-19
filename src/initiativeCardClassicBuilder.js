@@ -1,3 +1,4 @@
+import { publicConditions } from "./secretFeatureCore.js";
 import { setIconContent, setPicture } from "./iconGlyph.js";
 import { buildSpellChips } from "./spells.js";
 import { spellPillHasActions } from "./spellPillActionsCore.js";
@@ -115,7 +116,7 @@ export function buildClassicTrackerCard(e, context) {
   } = context;
 
     const c = factionColors(e.attitude);
-    const cardEffectData = __safeConditions(e.__groupCollapsed ? null : e.conditions);
+    const cardEffectData = __safeConditions(e.__groupCollapsed ? null : IS_GM ? e.conditions : publicConditions(e.conditions));
     const {
       hasLegendary: HAS_LEG,
       hasParagon: HAS_PAR,
