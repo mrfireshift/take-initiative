@@ -176,6 +176,7 @@ import {
   restoreWildMagicTidesOfChaos,
   resetClassFeatureResources,
   shortRestClassFeatureResources,
+  spendBardicInspirationDie,
 } from "./classFeatureRuntime.js";
 import { speciesHealDice, speciesHpTraitAmount, speciesHpTraitAmountLabel, speciesReductionHint } from "./speciesHpTraitCore.js";
 import { speciesSpellCast, speciesSpellActionId, speciesSpellOpenRequest, speciesTraitSave } from "./speciesInnateSpellCore.js";
@@ -3053,6 +3054,18 @@ function renderClassFeatures() {
           copy.appendChild(manual);
         }
         row.appendChild(copy);
+        if (isGM && feature?.id === BARDIC_INSPIRATION_FEATURE_ID) {
+          const spent = document.createElement("button");
+          spent.type = "button";
+          spent.className = "class-feature-spent";
+          spent.textContent = "Dado speso";
+          spent.disabled = classFeatureMutating;
+          spent.addEventListener("click", () => void runClassFeatureMutation(
+            () => spendBardicInspirationDie(item.id, instance.instanceId),
+            "Dado speso.",
+          ));
+          row.appendChild(spent);
+        }
         if (isGM) {
           const end = document.createElement("button");
           end.type = "button";

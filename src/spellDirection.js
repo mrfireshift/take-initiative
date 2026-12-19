@@ -2,6 +2,7 @@ import { actionScores } from "./actionScores.js";
 import { utilityScores } from "./utilityScores.js";
 import { partyScores } from "./partyScores.js";
 import { encounterScores } from "./encounterScores.js";
+import { featureScores } from "./featureScores.js";
 // Frame zero is the cast (T), not the start of the reference movie. The game supplies
 // the resolved beneficiaries and the lifetime. Slot limits below are for previews only.
 const scores = [
@@ -67,10 +68,12 @@ const scores = [
   ...actionScores,
 ];
 
-export const spellDirections = Object.freeze(scores.map(score => Object.freeze({
+const frozen = entries => Object.freeze(entries.map(score => Object.freeze({
   ...score, phases: Object.freeze(score.phases.map(Object.freeze)),
 })));
-const byId = new Map(spellDirections.map(score => [score.id, score]));
+export const spellDirections = frozen(scores);
+export const featureDirections = frozen(featureScores);
+const byId = new Map([...spellDirections, ...featureDirections].map(score => [score.id, score]));
 export const directionFor = id => byId.get(id);
 
 // The same data feeds the SDK event, lifecycle restoration and the development studio.
@@ -115,4 +118,4 @@ export function compileDirections(entries) {
   return { effects, starts, ends };
 }
 
-export const directed = compileDirections(spellDirections);
+export const directed = compileDirections([...spellDirections, ...featureDirections]);

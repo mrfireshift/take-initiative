@@ -1,5 +1,5 @@
 import { partyLayers } from "./partyLayers.js";
-import { directed, directionFor, spellDirections } from "./spellDirection.js";
+import { directed, directionFor, featureDirections, spellDirections } from "./spellDirection.js";
 import { ID } from "./constants.js";
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { getSpellAreaRules } from "./spellAreaRules.js";
@@ -129,9 +129,6 @@ const EFFECTS = freeze({
   ),
   armsOfHadar: circleEffect(
     "1st_Level/Arms_Of_Hadar/ArmsOfHadar_01_Dark_Purple_75OPA", 500, 500, "500x500", 5000,
-  ),
-  bardicInspiration: circleEffect(
-    "1st_Level/Bardic_Inspiration/BardicInspiration_01_Regular_GreenOrange", 400, 400, "400x400", 2470,
   ),
   ...directed.effects,
   burningHands: coneEffect(
@@ -296,9 +293,6 @@ const EFFECTS = freeze({
   whirlwind: circleEffect(
     "7th_Level/Whirlwind/Whirlwind_01_BlueGrey_01", 100, 400, "400x400", 8040,
   ),
-  musicNote: circleEffect(
-    "Generic/Marker/MarkerMusicNote_03_Regular_Blue", 100, 400, "400x400", 6040,
-  ),
   // Attack console cantrips (JB2A free library; durations measured on the clips).
   greenProjectile: targetEffect(
     "Generic/RangedSpell/04/RangedProjectile04_01_Regular_Green", 200, [1433, 1567, 1867, 2167], LONG_TARGET_VARIANTS,
@@ -399,9 +393,7 @@ export const EMBERS_MATCHED_SPELL_IDS = freeze([
   ...spellDirections.map(score => score.id),
   ...sourceAwareSpellIds.filter(id => !directionFor(id)),
 ]);
-export const EMBERS_MATCHED_CLASS_FEATURE_IDS = freeze([
-  "bardo-ispirazione-bardica",
-]);
+export const EMBERS_MATCHED_CLASS_FEATURE_IDS = freeze(featureDirections.map(score => score.id));
 
 function visualDuration(options = {}) {
   const duration = Number(options.duration);
@@ -603,10 +595,6 @@ const VISUALS = freeze({
   "xanathar-rombo-di-tuono": [circle("thunderwaveCenter", "caster", { radiusCells: 2 })],
   "tasha-turbine-di-spade": [circle("swordBurst", "caster", { radiusCells: 2 })],
   "xanathar-creare-falo": [circle("bonfire", "area", persistent({ scale: 2, attachedTo: "zone" }))],
-  "bardo-ispirazione-bardica": [
-    circle("bardicInspiration", "target"),
-    circle("musicNote", "target", persistent({ delay: 1000, attachedTo: "target" })),
-  ],
 });
 
 const END_VISUALS = freeze({

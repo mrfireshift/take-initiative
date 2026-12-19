@@ -787,6 +787,8 @@ export async function emitMatchedClassFeatureVisual({
   mode = "start",
   partial = false,
   sceneEpoch = null,
+  facts,
+  persistent = true,
 } = {}) {
   const normalizedFeatureId = String(featureId || "").trim();
   if (!isMatchedClassFeatureVisual(normalizedFeatureId)) {
@@ -801,6 +803,8 @@ export async function emitMatchedClassFeatureVisual({
     mode,
     partial,
     sceneEpoch,
+    facts,
+    persistent,
   });
 }
 
@@ -954,7 +958,7 @@ async function emitVisual({
   // Give both decoders time to open short clips before the first moving frame.
   // Keep the relative markers, the speed of the throw and the impact clock intact.
   const now = clockNow();
-  const prepare = event.layers.some(l => l.flight || l.effectId === "u-reach-A" || l.effectId === "u-dart-A") ? 350 : 0;
+  const prepare = event.layers.some(l => l.flight || l.effectId === "u-reach-A" || l.effectId === "u-dart-A" || l.effectId === "f-voice-B") ? 350 : 0;
   const castAt = now === null ? null : now + prepare;
   if (castAt !== null) event.startAt = castAt;
   if (timings && castAt !== null) {

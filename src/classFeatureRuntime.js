@@ -2046,6 +2046,30 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
   };
 }
 
+// The GM confirms that the inspired creature used the die: the same end as "Termina", plus its own clip.
+// No roll, no result and no refund; a die kept after a failure (Ispirazione Infallibile) is simply not confirmed.
+export async function spendBardicInspirationDie(sourceId, instanceId) {
+  const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
+  const active = getClassFeatureState(sourceItem).instances.find((entry) => entry.instanceId === instanceId);
+  if (active?.featureId !== BARDIC_INSPIRATION_FEATURE_ID) throw new Error("Questa Ispirazione è già terminata.");
+  const sceneEpoch = currentSceneEpoch();
+  const removal = await deactivateClassFeature(sourceId, instanceId);
+  const eventId = `${instanceId}:spent`;
+  void emitMatchedClassFeatureVisual({
+    featureId: active.featureId,
+    casterId: sourceId,
+    targetIds: active.targetIds,
+    eventId,
+    lifecycleId: eventId,
+    facts: { cue: "spend" },
+    persistent: false,
+    sceneEpoch,
+  }).catch((error) => {
+    console.warn("[class-feature] spent die visual:", error?.message || error);
+  });
+  return removal;
+}
+
 export async function reconcileClassFeatureActivationsAfterConditionRemoval(
   removedConditions = [],
   {
