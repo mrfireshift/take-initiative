@@ -1,7 +1,10 @@
 // A feature whose victim must not learn who used it: the players see the condition alone, without the feature's name,
 // its source and its text, on the map and in the tracker (each client draws its own); the GM keeps them. Read from the
 // effect's id: the effects already on the tokens are covered too.
-const SECRET_FEATURES = new Set(["bardo-collegio-dei-sussurri-parole-di-terrore"]);
+const SECRET_FEATURES = new Set([
+  "bardo-collegio-dei-sussurri-parole-di-terrore",
+  "bardo-collegio-dei-sussurri-conoscenze-dell-ombra",
+]);
 
 export function publicConditionInstance(instance) {
   if (!SECRET_FEATURES.has(String(instance?.effectId || ""))) return instance;
