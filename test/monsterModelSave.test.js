@@ -34,6 +34,13 @@ test("«Salva per tutti» fills the namesakes without a card, whatever the numbe
   assert.equal(monsterModelTokenHasCard(items[0]), true);
 });
 
+// 19/12: «Modifica» pressed while the card was still loading opened an empty editor, whose save emptied the card.
+test("«Modifica» waits for the card", () => {
+  const page = readFileSync(new URL("../initiative-card-modal.html", import.meta.url), "utf8");
+  assert.match(page, /<button id="edit"[^>]*style="display:none"/);
+  assert.match(source, /\$\("edit"\)\.addEventListener\("click", \(\) => \{ if \(profile\) setEditing\(true\); \}\)/);
+});
+
 const source = readFileSync(new URL("../src/initiative-card-modal.js", import.meta.url), "utf8");
 const page = readFileSync(new URL("../initiative-card-modal.html", import.meta.url), "utf8");
 

@@ -5924,7 +5924,9 @@ OBR.onReady(async () => {
 });
 
 $("close").addEventListener("click", closeInitiativeCardPopover);
-$("edit").addEventListener("click", () => setEditing(true));
+// 19/12: only once the card is loaded (syncCardTabs shows the button): the editor opened before it was empty, and its save
+// wrote the empty fields over the card.
+$("edit").addEventListener("click", () => { if (profile) setEditing(true); });
 $("cancel").addEventListener("click", async () => {
   if (editing && editorChanged && !await askDiscard($("title").textContent)) return;
   // A new monster's model left without a save (DG-4b): nothing to show, the window closes.
