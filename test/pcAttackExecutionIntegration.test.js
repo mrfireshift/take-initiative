@@ -361,13 +361,19 @@ test("a cantrip attack: one History entry, an Attack event in the Combat Log nam
 });
 
 // Found at the table: a missed cantrip still played its Embers animation on the target.
-test("a missed cantrip attack plays no Embers animation", async () => {
+test("a missed cantrip attack plays no animation, but the ray of frost, which goes wide", async () => {
   Object.assign(meta("aria").initiativeCard, { characterBuild: [{ classId: "mago", level: 11 }],
     quickActions: [sword, { id: "cantrip", label: "Trucchetto", kind: "attack", source: { kind: "cantrip" } }] });
   const presentation = await runtime.getPcAttackPresentation("aria", "cantrip");
   await runtime.executePcAttack({ sourceId: "aria", actionId: "cantrip", spellId: "ray-of-frost", targetId: "ghoul",
     sceneIdentity: presentation.sceneIdentity, expectedAction: presentation.action, expectedDefenses: {}, outcome: "miss", componentAmounts: {},
     attackInstanceId: "frost-miss" });
+  await tick();
+  assert.deepEqual(visuals.map(({ spellId, persistent, facts }) => [spellId, persistent, facts.outcomes]), [["ray-of-frost", false, { ghoul: "miss" }]]);
+  visuals.length = 0;
+  await runtime.executePcAttack({ sourceId: "aria", actionId: "cantrip", spellId: "chill-touch", targetId: "ghoul",
+    sceneIdentity: presentation.sceneIdentity, expectedAction: presentation.action, expectedDefenses: {}, outcome: "miss", componentAmounts: {},
+    attackInstanceId: "touch-miss" });
   await tick();
   assert.deepEqual(visuals, []);
 });

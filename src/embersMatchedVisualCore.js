@@ -121,9 +121,6 @@ const EFFECTS = freeze({
   eldritchBlast: targetEffect(
     "Cantrip/Eldritch_Blast/EldritchBlast_01_Regular_Purple", 200, 4370,
   ),
-  rayOfFrost: targetEffect(
-    "Cantrip/Ray_Of_Frost/RayOfFrost_01_Regular_Blue", 200, [2530, 2530, 2530, 2530, 2600],
-  ),
   tollTheDead: circleEffect(
     "Cantrip/Toll_The_Dead/TollTheDead_01_Regular_Green", 400, 400, "400x400", 3530,
   ),
@@ -173,17 +170,8 @@ const EFFECTS = freeze({
   scorchingRay: targetEffect(
     "2nd_Level/Scorching_Ray/ScorchingRay_01_Regular_Orange", 200, [1800, 1800, 1800, 2030, 2030],
   ),
-  silence: circleEffect(
-    "Generic/Energy/Soundwave01_01_Regular_Blue", 200, 600, "600x600", 2580,
-  ),
   web: circleEffect(
     "2nd_Level/Web/Opacities/Web_01_White_01_75OPA", 100, 400, "400x400", 5040,
-  ),
-  callLightning: circleEffect(
-    "3rd_Level/Call_Lightning/CallLightning_01_Blue", 200, 1000, "1000x1000", 4000,
-  ),
-  lightningBolt: coneEffect(
-    "3rd_Level/Lightning_Bolt/LightningBolt_01_Regular_Blue", 200, 4000, 4000, 200, "4000x200", 4000,
   ),
   windWall: wallEffect(
     "3rd_Level/Wind_Wall/WindWall_01_75OPA", 100,
@@ -193,9 +181,6 @@ const EFFECTS = freeze({
       { distance: 300, width: 300, height: 100, suffix: "300x100" },
       { distance: 500, width: 500, height: 100, suffix: "500x100" },
     ], 4000,
-  ),
-  sleetStorm: circleEffect(
-    "3rd_Level/Sleet_Storm/SleetStorm_01_Blue", 200, 800, "800x800", 6250,
   ),
   rangedSpell: targetEffect(
     "Generic/RangedSpell/02/RangedInstant02_01_Regular_Yellow", 200, [1500, 1733, 1833, 1833, 1933],
@@ -221,32 +206,9 @@ const EFFECTS = freeze({
   arcaneHand: circleEffect(
     "5th_Level/Arcane_Hand/ArcaneHand_Human_01_Idle_Blue", 100, 400, "400x400", 4096,
   ),
-  coneOfCold: coneEffect(
-    "5th_Level/Cone_Of_Cold/ConeOfCold_01_Regular_Blue", 200, 600, 600, 600, "600x600", 4400,
-  ),
   wallOfForce: wallEffect(
     "5th_Level/Wall_Of_Force/WallOfForce_01_Grey_V", 100,
     [{ distance: 200, width: 200, height: 25, suffix: "200x25" }], 4040,
-  ),
-  chainLightningPrimary: targetEffect(
-    "6th_Level/Chain_Lightning/ChainLightning_01_Regular_Blue", 200,
-    [1630, 1670, 1700, 1730, 1770],
-    STANDARD_TARGET_VARIANTS.map((variant) => ({
-      ...variant,
-      suffix: variant.suffix.replace("_", "_Primary_").replace("05ft_Primary_", "05ft_Primary_"),
-    })),
-  ),
-  chainLightningSecondary: targetEffect(
-    "6th_Level/Chain_Lightning/ChainLightning_01_Regular_Blue", 200,
-    [1200, 1270, 1300, 1330, 1330],
-    STANDARD_TARGET_VARIANTS.map((variant) => ({
-      ...variant,
-      suffix: variant.suffix.replace("05ft_", "05ft_Secondary_")
-        .replace("15ft_", "15ft_Secondary_")
-        .replace("30ft_", "30ft_Secondary_")
-        .replace("60ft_", "60ft_Secondary_")
-        .replace("90ft_", "90ft_Secondary_"),
-    })),
   ),
   disintegrate: targetEffect(
     "6th_Level/Disintegrate/Disintegrate_01_Regular_Green01", 200,
@@ -273,23 +235,6 @@ const EFFECTS = freeze({
   markerHorror: circleEffect(
     "Generic/Marker/MarkerHorror_02_Regular_Purple", 100, 400, "400x400", 6040,
   ),
-  daggerThrow: targetEffect(
-    "Generic/Weapon_Attacks/Ranged/Dagger01_01_Regular_White", 200,
-    [1500, 1600, 1630, 1770, 1930],
-    [
-      { distance: 600, width: 1000, height: 400, suffix: "15ft_1000x400" },
-      { distance: 1200, width: 1600, height: 400, suffix: "30ft_1600x400" },
-      { distance: 1800, width: 2200, height: 400, suffix: "45ft_2200x400" },
-      { distance: 2400, width: 2800, height: 400, suffix: "60ft_2800x400" },
-      { distance: 3600, width: 4000, height: 400, suffix: "90ft_4000x400" },
-    ],
-  ),
-  iceBurst: circleEffect(
-    "Generic/Ice/IceSpikesRadialBurst_01_Regular_White", 100, 1000, "1000x1000", 4033,
-  ),
-  thunderExplosion: circleEffect(
-    "Generic/Explosion/Explosion_02_Blue", 100, 400, "400x400", 1370,
-  ),
   whirlwind: circleEffect(
     "7th_Level/Whirlwind/Whirlwind_01_BlueGrey_01", 100, 400, "400x400", 8040,
   ),
@@ -306,36 +251,14 @@ const EFFECTS = freeze({
   thornRing: circleEffect(
     "Generic/Nature/PlantGrowthRingPulse02_01_Regular_GreenRed", 100, 500, "500x500", 2958,
   ),
-  creatureClaw: circleEffect(
-    "Generic/Creature/Claw/CreatureAttackClaw_001_001_Red", 100, 600, "800x600", 1167,
-    [{ distance: 600, width: 800, height: 600, suffix: "800x600", anchorX: 400 }],
-  ),
   poisonSpray: coneEffect(
     "Generic/Template/Cone/Breath_Weapon/BreathWeapon_Poison01_Regular_Green_30ft_Cone_Burst", 600, 600, 600, 600, "600x600", 9266,
-  ),
-  greenInstant: targetEffect(
-    "Generic/RangedSpell/04/RangedInstant04_01_Regular_Green", 200, 1300,
   ),
   bats: circleEffect(
     "Generic/Creature/BatsComplete01_01_Regular_Red", 100, 600, "600x600", 8833,
   ),
-  snowflakeBurst: circleEffect(
-    "Generic/Ice/SnowflakeBurst_01_Regular_BlueWhite_Burst", 100, 600, "600x600", 2367,
-  ),
-  snowflakeLoop: circleEffect(
-    "Generic/Ice/SnowflakeBurst_01_Regular_BlueWhite_Loop", 100, 600, "600x600", 2367,
-  ),
   enchantmentRuneLoop: circleEffect(
     "Generic/Magic_Signs/Runes/EnchantmentRuneLoop_01_Regular_Pink", 100, 400, "400x400", 5042,
-  ),
-  witchBolt: targetEffect(
-    "1st_Level/Witch_Bolt/WitchBolt_01_Regular_Blue", 200, 4000,
-  ),
-  outPulseLoop: circleEffect(
-    "Generic/Template/Circle/OutPulse/OutPulse_02_Regular_BlueWhite_Loop", 100, 600, "600x600", 2367,
-  ),
-  thunderwaveCenter: circleEffect(
-    "1st_Level/Thunderwave/Thunderwave_01_Bright_Blue_Center", 100, 600, "600x600", 1033,
   ),
   swordBurst: circleEffect(
     "Generic/Weapon_Attacks/Melee/GenericWhirlwind01_01_Regular_Orange", 100, 600, "800x600", 2800,
@@ -486,7 +409,6 @@ const WALL_OF_FIRE_VISUALS = freeze({
 const VISUALS = freeze({
   "dancing-lights": [circle("dancingLights", "target", persistent({ attachedTo: "target" }))],
   "eldritch-blast": [target("eldritchBlast")],
-  "ray-of-frost": [target("rayOfFrost")],
   ...directed.starts,
   "burning-hands": [cone("burningHands", { attachedTo: "caster" })],
   "guiding-bolt": [
@@ -509,11 +431,8 @@ const VISUALS = freeze({
   }))],
   "scorching-ray": [target("scorchingRay")],
   web: [circle("web", "area", persistent({ layer: "DRAWING" }))],
-  "call-lightning": [circle("callLightning", "area", persistent())],
   fireball: [],
-  "lightning-bolt": [cone("lightningBolt", { attachedTo: "caster" })],
   "wind-wall": [wall("windWall", persistent())],
-  "sleet-storm": [circle("sleetStorm", "area", persistent({ layer: "DRAWING" }))],
   "black-tentacles": [circle("blackTentacles", "area", persistent())],
   // The selected placement choice decides which Embers blueprint is used.
   // Keep the line as the legacy/default definition for callers without a
@@ -525,9 +444,7 @@ const VISUALS = freeze({
   // the spell lifecycle ends and markEvent prevents duplicate starts.
   "antilife-shell": [circle("antilifeShell", "area", persistent({ attachedTo: "caster" }))],
   "arcane-hand": [circle("arcaneHand", "area", persistent())],
-  "cone-of-cold": [cone("coneOfCold", { attachedTo: "caster" })],
   "wall-of-force": [wall("wallOfForce", persistent())],
-  "chain-lightning": [chain("chainLightningPrimary", "chainLightningSecondary", { delay: 1000 })],
   disintegrate: [target("disintegrate")],
   cloudkill: [circle("cloudkill", "area", persistent())],
   "xanathar-aculeo-mentale": [circle("genericHealingPurple", "target")],
@@ -547,15 +464,7 @@ const VISUALS = freeze({
     circle("genericMarkerPurple", "target", { scale: 2, layer: "PROP" }),
     circle("markerHorror", "target", persistent({ delay: 2000, attachedTo: "target" })),
   ],
-  "xanathar-coltello-di-ghiaccio": [target("daggerThrow"), circle("iceBurst", "target", { delay: 1000 })],
   "phb2014-nube-di-pugnali": [circle("cloudOfDaggers", "area", persistent())],
-  // Like Misty Step on the token's clock (hidden at 1 s, shown at 3 s): the thunder bursts on the origin as the caster
-  // vanishes, the arrival mist peaks as it shows up.
-  "xanathar-passo-del-tuono": [
-    circle("mistyStepOut", "caster"),
-    circle("thunderExplosion", "caster", { delay: 900, radiusCells: 4 }),
-    circle("mistyStepIn", "area", { delay: 1500 }),
-  ],
   "xanathar-turbine": [circle("whirlwind", "area", persistent({
     attachedTo: "zone",
     layer: "DRAWING",
@@ -568,22 +477,11 @@ const VISUALS = freeze({
     circle("necromancyRuneLoop", "target", persistent({ delay: 900, scale: 1.8, attachedTo: "target" })),
   ],
   "phb2014-frusta-di-spine": [circle("thornRing", "target", { scale: 1.5 })],
-  "xanathar-ferocia-primordiale": [circle("creatureClaw", "target", { scale: 2.4 })],
   "poison-spray": [cone("poisonSpray", { attachedTo: "caster" })],
-  "acid-splash": [target("greenInstant")],
   "xanathar-infestazione": [circle("bats", "target", { scale: 1.7 })],
-  "xanathar-morsa-del-gelo": [
-    circle("snowflakeBurst", "target", { scale: 1.5 }),
-    circle("snowflakeLoop", "target", persistent({ delay: 1200, scale: 1.3, attachedTo: "target" })),
-  ],
   "tasha-scheggia-della-mente": [
     circle("genericHealingPurple", "target", { scale: 1.4 }),
     circle("enchantmentRuneLoop", "target", persistent({ delay: 1100, scale: 1.6, attachedTo: "target" })),
-  ],
-  "tasha-lenza-elettrizzante": [target("witchBolt")],
-  "tasha-lama-roboante": [
-    circle("silence", "target", { scale: 1.5 }),
-    circle("outPulseLoop", "target", persistent({ delay: 2200, scale: 1.25, attachedTo: "target" })),
   ],
   // The flame on the target, then the leap to the second creature and its flame.
   "tasha-lama-verdefiamma": [
@@ -591,8 +489,7 @@ const VISUALS = freeze({
     chain("greenProjectile", "greenProjectile", { delay: 700, skipPrimary: true }),
     circle("impactFire", "target", { targets: "others", delay: 1400, scale: 2 }),
   ],
-  // Emanations of 1.5 m around the caster: the clip covers the caster's square and the eight around it.
-  "xanathar-rombo-di-tuono": [circle("thunderwaveCenter", "caster", { radiusCells: 2 })],
+  // An emanation of 1.5 m around the caster: the clip covers the caster's square and the eight around it.
   "tasha-turbine-di-spade": [circle("swordBurst", "caster", { radiusCells: 2 })],
   "xanathar-creare-falo": [circle("bonfire", "area", persistent({ scale: 2, attachedTo: "zone" }))],
 });

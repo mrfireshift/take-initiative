@@ -18,7 +18,7 @@ import {
   matchedVisualLayerPlan,
 } from "./embersMatchedVisualCore.js";
 import { CLASS_FEATURE_STATE_FIELD } from "./classFeatureCore.js";
-import { activeHarm, activeMatchedVisualLifecycles, featureCopyIds, rehydrationLayers } from "./embersVisualRehydrationCore.js";
+import { activeHarm, activeHeld, activeMatchedVisualLifecycles, featureCopyIds, rehydrationLayers, zoneRootVisual } from "./embersVisualRehydrationCore.js";
 import { SPELL_STATIC_ZONE_META_KEY } from "./spellStaticZoneCore.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
 import { selectEmbersAnimationsEnabled } from "./options/optionsSelectors.js";
@@ -263,10 +263,11 @@ function buildLocalVideoItem(event, layer, plan, playAt = null) {
         anchor: String(layer.anchor || ""),
         casterId: String(event.casterId || ""),
         attachmentId: attachedTo,
+        ...(layer.opacity != null ? { opacity: layer.opacity } : {}),
       },
       // AN-1: when the clip plays on the host's clock (nothing on Owlbear); AN-2: the light it casts meanwhile.
       ...timingMetadata(playAt, layer.persistent === true && event.mode === "start", playAt === null ? null : animationLightFor({
-        url: plan.url, kind: layer.kind, position: plan.position, radius: layer.radius, destination: layer.destination,
+        url: plan.url, kind: layer.lightTo ? "line" : layer.kind, position: plan.position, radius: layer.radius, destination: layer.lightTo || layer.destination,
         dpi: event.dpi, duration: Array.isArray(plan.duration) ? plan.duration[0] : plan.duration, loop: layer.persistent === true && event.mode === "start",
       }), playAt === null ? null : animationClipArea(layer, event.spellId), layer.effect?.fadeInMs, {
         ...(layer.flight ? flightPath(layer.flight, plan.scale) : {}),
@@ -411,7 +412,7 @@ function fadeLocalField(itemId, duration, epoch, out = false) {
     const t = Math.min(1, Math.max(0, (Date.now() - start) / duration));
     try {
       await OBR.scene.local.updateItems([itemId], items => {
-        for (const item of items) if (item.id === itemId) item.opacity = out ? 1 - t * t * (3 - 2 * t) : t * t * (3 - 2 * t);
+        for (const item of items) if (item.id === itemId) item.opacity = (item.metadata?.[LOCAL_META]?.opacity ?? 1) * (out ? 1 - t * t * (3 - 2 * t) : t * t * (3 - 2 * t));
       });
     } catch (error) {
       console.warn("[embers-matched] local fade:", error?.message || error);
@@ -506,6 +507,8 @@ async function renderLayer(event, layer, playAt = null) {
         ...(isPersistentStart && event.spellId === "produce-flame" ? { hand: event.casterId, held: lifecycleId } : {}),
         ...(isPersistentStart && event.spellId === "light" ? { lightOwner: event.casterId, lightInstance: lifecycleId } : {}),
         ...(isPersistentStart && event.spellId === "harm" ? { reductionId: layer.targetId } : {}),
+        ...(directionFor(event.spellId)?.elemental ? { elemental: true } : {}),
+        ...(isPersistentStart && layer.held ? { heldId: layer.targetId, held: layer.held } : {}),
         sceneEpoch: event.sceneEpoch,
       });
       activeLifecycleVisuals.set(lifecycleId, entries);
@@ -1014,6 +1017,17 @@ async function buildSceneVisualEvent({
     if (root) facts = { ...facts, root };
     else if (facts?.cue) return { event: null, reason: "missing-root" };
   }
+  if (facts?.zoneOf && !preview) {
+    // A moment of a spell whose zone is on the map (a storm's next bolt, its wind): drawn from where the zone is now.
+    const zone = zoneRootVisual(await OBR.scene.items.getItems().catch(() => []), facts.zoneOf, SPELL_STATIC_ZONE_META_KEY);
+    if (!zone) return { event: null, reason: "missing-zone" };
+    preview = zone.preview;
+    zoneId = zone.id;
+  }
+  if (facts?.cloudOf) {
+    const cloud = zoneRootVisual(await OBR.scene.items.getItems().catch(() => []), facts.cloudOf, SPELL_STATIC_ZONE_META_KEY);
+    if (cloud) facts = { ...facts, cloud: cloud.preview.start };
+  }
   const casterGeometry = geometry.find((entry) => entry.id === normalizedCasterId) || null;
   const caster = casterGeometry || (
     normalizedCasterId ? await getCasterCenter(normalizedCasterId) : null
@@ -1100,7 +1114,7 @@ async function emitVisual({
   // Give both decoders time to open short clips before the first moving frame.
   // Keep the relative markers, the speed of the throw and the impact clock intact.
   const now = clockNow();
-  const prepare = event.layers.some(l => l.flight || l.effectId === "u-reach-A" || l.effectId === "u-dart-A" || l.over || l.asLoop || (mode === "start" && !facts?.cue && l.effectId.startsWith("f-") && !l.delay && !l.persistent)) ? 350 : 0;
+  const prepare = event.layers.some(l => l.flight || l.effectId === "u-reach-A" || l.effectId === "u-dart-A" || l.over || l.asLoop || (mode === "start" && l.effectId.startsWith("e-") && !l.persistent) || (mode === "start" && !facts?.cue && l.effectId.startsWith("f-") && !l.delay && !l.persistent)) ? 350 : 0;
   const castAt = now === null ? null : now + prepare;
   if (castAt !== null) event.startAt = castAt;
   else if (event.layers.some((layer) => layer.slide)) event.carrier = await OBR.player.getId().catch(() => "");
@@ -1391,6 +1405,9 @@ export async function rehydratePersistentVisuals() {
     for (const lifecycle of lifecycles) {
       const { lifecycleId } = lifecycle;
       // What is on screen decides: the bookkeeping of a scene left behind may still list the loop.
+      // The film of acid: the cast's own, if this window drew it.
+      if (lifecycle.film && localItems.some((item) => item.metadata[LOCAL_META].spellId === lifecycle.spellId
+        && lifecycle.targetIds.includes(item.metadata[LOCAL_META].targetId))) continue;
       if (shownLifecycles.has(lifecycleId) || pendingLifecycleTimers.has(lifecycleId)
         || endedLifecycles.has(lifecycleId)) continue;
       if (lifecycle.spellId === "fireball") continue;
@@ -1450,6 +1467,19 @@ function pruneDetachedLayers(items) {
             || !items.some(t => t.id === entry.targetId && t.visible !== false)) {
           void deleteLocalItem(entry.itemId, entry.sceneEpoch);
         }
+      }
+      if (entry.heldId && !entry.leaving && !activeHeld(items.find(t => t.id === entry.heldId), entry.held)) {
+        // The acid has burned, or was washed off: its film goes out.
+        entry.leaving = true;
+        fadeLocalField(entry.itemId, entry.fadeOutMs || 200, entry.sceneEpoch, true);
+        scheduleIndependent(() => deleteLocalItem(entry.itemId, entry.sceneEpoch), entry.fadeOutMs || 200);
+      }
+      if (entry.leaving) continue;
+      if (entry.zoneId && entry.fadeOutMs && entry.elemental && !items.some((t) => t.id === entry.zoneId)) {
+        entry.leaving = true;
+        fadeLocalField(entry.itemId, entry.fadeOutMs, entry.sceneEpoch, true);
+        scheduleIndependent(() => deleteLocalItem(entry.itemId, entry.sceneEpoch), entry.fadeOutMs);
+        continue;
       }
       if ((entry.zoneId && !items.some(t => t.id === entry.zoneId && !t.metadata?.["com.thebigpicture.initiative/spellSource"]?.covered))
           || (entry.reductionId && !activeHarm(items.find(t => t.id === entry.reductionId)))) {

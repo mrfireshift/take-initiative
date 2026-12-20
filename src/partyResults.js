@@ -1,3 +1,5 @@
+import { directionFor } from "./spellDirection.js";
+
 // Visual facts only, read after the action has been committed. Never infer a cost,
 // hit, failed save or the consumption of Death Ward from damage alone.
 // Instant spells can resolve without a persistent spell entry. A successful
@@ -12,6 +14,12 @@ const instantRecipients = new Set([
 
 export function areaVisualTargets(spellId, resolved, selected, cleanse) {
   if (spellId === "dispel-magic") return selected.filter(id => cleanse?.subjectIds?.includes(id));
+  const score = directionFor(spellId);
+  if (score?.elemental) {
+    // Every creature the spell was resolved on; a cantrip the save avoided shows nothing on it.
+    const out = new Set([...(resolved.immuneIds || []), ...(score.level === 0 && !score.attempt ? resolved.passedIds || [] : [])]);
+    return selected.filter(id => !out.has(id));
+  }
   const subjects = resolved.spellTargetIds || [];
   if (subjects.length || !instantRecipients.has(spellId)) return subjects;
   return selected.filter(id => !(resolved.immuneIds || []).includes(id));
@@ -20,6 +28,11 @@ export function areaVisualTargets(spellId, resolved, selected, cleanse) {
 export function areaVisualFacts(plan) {
   const entries = plan.entries || [];
   const outcomes = { ...plan.command?.outcomes?.byTarget, ...plan.visualOutcomes };
+  // An attack resolved on one creature: its outcome, or the choice that stands for it.
+  const attack = String(plan.command?.outcomes?.attack || "");
+  const only = plan.command?.targeting?.targetIds;
+  if (attack && only?.length === 1 && directionFor(plan.spell?.id)?.attempt) outcomes[only[0]] ||= attack;
+  const damaged = entries.filter(({ change }) => change?.mode === "damage" && change.requested > 0).map(({ item }) => item.id);
   const healed = [], reduced = [...(plan.reducedIds || [])], affected = new Set(plan.effectSubjectIds || []);
   for (const { item, change, outcome } of entries) {
     if (!item || !change) continue;
@@ -31,7 +44,7 @@ export function areaVisualFacts(plan) {
   const darts = Object.fromEntries(entries.filter(e => e.change?.magicMissile).map(({ item, change }) => [
     item.id, { count: change.magicMissile.darts, shielded: change.magicMissile.shielded === true },
   ]));
-  return { outcomes, healed, reduced, affected: [...affected], ...(Object.keys(darts).length ? { darts } : {}) };
+  return { outcomes, healed, reduced, damaged, affected: [...affected], ...(Object.keys(darts).length ? { darts } : {}) };
 }
 
 // Cutting Words, spent within the command of the damage it lowers: once for each Bard, on the creature that rolled.

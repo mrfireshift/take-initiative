@@ -64,7 +64,8 @@ import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { announceImpacts } from "./consoleImpacts.js";
 import { struckTargets } from "./consoleImpactCore.js";
 import { directionFor } from "./spellDirection.js";
-import { emitMatchedSpellVisual } from "./embersMatchedVisualRenderer.js";
+import { emitMatchedSpellVisual, emitMatchedSpellVisualEnd } from "./embersMatchedVisualRenderer.js";
+import { elementAction } from "./partySecondary.js";
 import { currentSceneEpoch } from "./sceneEpoch.js";
 import {
   requestSpellAreaPlacement,
@@ -1186,6 +1187,20 @@ async function executeStructureSegmentResolution({
   });
   requireAppliedEffectsMutation(structureMutation);
   const changedIds = structureMutation.changedIds || [];
+  if (rule.spellId === "wall-of-ice" && plan.destroyed && segmentItem && !structureMutation.duplicate
+    && (typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))) {
+    // The panel breaks, and its sheet of frigid air stays as long as the wall.
+    const { start, end } = segmentItem.metadata[SPELL_STATIC_ZONE_META_KEY].geometry || {};
+    const panel = { id: segmentItem.id, index: plan.segment.index, start, end };
+    const veil = sideEffects.flatMap((effect) => effect.items || []).find((item) => item.id);
+    const shared = { spellId: rule.spellId, casterId: payload.casterId, targetIds: [], lifecycleId: payload.instanceId, sceneEpoch: currentSceneEpoch() };
+    // Awaited: the action's own window closes as soon as this returns.
+    await Promise.all([emitMatchedSpellVisual({ ...shared, zoneId: segmentItem.metadata[SPELL_STATIC_ZONE_META_KEY].parentZoneId,
+      eventId: `${payload.instanceId}:breach:${plan.segment.index}`,
+      facts: { cue: "breach", panels: [panel], veils: veil ? [{ ...panel, id: veil.id }] : [] },
+    }), emitMatchedSpellVisualEnd({ ...shared, targetIds: [segmentItem.id], partial: true, eventId: `${payload.instanceId}:panel:${plan.segment.index}` })])
+      .catch((error) => console.warn("[spell] ice panel", error));
+  }
   if (typeof isCurrent === "function" && sceneEpoch != null && !isCurrent(sceneEpoch)) {
     return attachSpellExecutionHistory(changedIds, { ...structureMutation, stale: true, postCommitPending: true });
   }
@@ -2376,6 +2391,18 @@ export async function executeSpellActiveResolution({
       }).catch(error => console.warn("[spell] weapon visual", error));
     }
   }
+  // What an ice, lightning, acid or thunder spell does again after its cast; its targets take their colour with the clip.
+  const again = mutation.duplicate || (typeof isCurrent === "function" && sceneEpoch != null && !isCurrent(sceneEpoch)) ? null
+    : elementAction({ actionId: action?.id, instanceId: payload.instanceId, placement, targetIds: ids, attacks: attackEntries,
+      attackOutcome, directHit: directHitEntry, outcomes: normalizedPayload.outcomes?.byTarget || normalizedPayload.outcomes });
+  const struckIds = struckTargets([...causalTargets, ...attackEntries.map(entry => ({ id: entry.targetId, outcome: entry.attackOutcome }))]);
+  // Awaited: the action's own window closes as soon as this returns.
+  // Lightning Arrow ends here, and may take the window away sooner: the coordinator shows it (committedStrike).
+  if (again && action.id !== "lightning-arrow-area") {
+    await emitMatchedSpellVisual({ ...again, spellId: payload.spellId, casterId: payload.casterId, persistent: false, impactIds: struckIds,
+      eventId: `${commandId || mutation.commandId}:${action.id}`, sceneEpoch: currentSceneEpoch() })
+      .catch(error => console.warn("[spell] action visual", error));
+  }
   if (!mutation.duplicate && action?.id === "goodberry-eat" && payload.spellId === "goodberry"
       && ids.length === 1 && resolutionHealingByTarget.has(ids[0])
       && (typeof isCurrent !== "function" || sceneEpoch == null || isCurrent(sceneEpoch))) {
@@ -2393,8 +2420,7 @@ export async function executeSpellActiveResolution({
       sceneEpoch: currentSceneEpoch(),
     }).catch(error => console.warn("[spell] sunbeam visual", error));
   }
-  if (!mutation.duplicate) announceImpacts(struckTargets([...causalTargets,
-    ...attackEntries.map(entry => ({ id: entry.targetId, outcome: entry.attackOutcome }))]), sceneEpoch);
+  if (!mutation.duplicate && !again) announceImpacts(struckIds, sceneEpoch);
   // A missed attack changes nothing, so the coordinator keeps no History entry and the combat log hears nothing of it:
   // it is recorded in the log alone, as a cast that spends nothing (spellCastRecord.js), like the PC console's misses.
   if (attackSummary && !mutation.historyEntryId && !mutation.historyEntry?.id && mutation.historyPending !== true
@@ -2937,17 +2963,21 @@ export async function executeSpellApplication({
   ));
   const ensnaring = spell?.id === "phb2014-colpo-intrappolante";
   const resolvingSnare = ensnaring && applicationPlan.phasePlan?.phase === "resolve";
+  const element = directionFor(spell?.id)?.elemental === true;
+  // A ray, an arrow or a lash shows where it goes, also when it misses or the save holds.
+  const attempt = element && directionFor(spell.id).attempt === true;
   const smite = ["smite","wrath","thunder","brand"].includes(directionFor(spell?.id)?.encounter);
   const strike = smite && applicationPlan.phasePlan?.phase === "resolve";
-  if (!strike && !mutation.duplicate && !resolvingSnare && (applicationPlan.phasePlan?.phase !== "prepare" || ensnaring || smite) && !boardTokenRule
-    && (visualTargetIds.length || !(targetIds || []).length || smite) && intent.attackOutcome !== "miss") {
+  if (!strike && !mutation.duplicate && !resolvingSnare && (applicationPlan.phasePlan?.phase !== "prepare" || ensnaring || smite || element) && !boardTokenRule
+    && (attempt || ((visualTargetIds.length || !(targetIds || []).length || smite) && intent.attackOutcome !== "miss"))) {
     void emitMatchedSpellVisual({
       spellId: spell?.id,
       casterId,
-      targetIds: visualTargetIds,
+      targetIds: attempt ? targetIds || [] : visualTargetIds,
       ...(directionFor(spell?.id)?.party ? {
         facts: {
-          outcomes: intent.saveOutcomes || {}, affected: visualTargetIds,
+          outcomes: { ...(attempt && intent.attackOutcome ? Object.fromEntries((targetIds || []).map(id => [id, intent.attackOutcome])) : {}), ...intent.saveOutcomes },
+          affected: visualTargetIds, ...(attempt ? { damaged: struckTargets(initialDamageMutation.targets) } : {}),
           ...(spell.id === "protection-from-poison" ? {
             cleansed: castCleanseOperations.flatMap(op => (op.removals || []).map(r => r.itemId)),
           } : {}),

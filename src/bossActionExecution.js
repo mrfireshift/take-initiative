@@ -1,6 +1,6 @@
 import { announceImpacts } from "./consoleImpacts.js";
 import { struckTargets } from "./consoleImpactCore.js";
-import { retributionVisual } from "./partySecondary.js";
+import { agathysVisual, retributionVisual } from "./partySecondary.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
 import { committedHpFor, sharedHpCommittedUpdates } from "./sharedHpViewCore.js";
 import { ID, EFFECT_SAVE_REMINDER_NOTICE_CHANNEL } from "./constants.js";
@@ -104,13 +104,14 @@ export function quietReads(reads) {
 }
 
 const showFeature = async (event) => (await import("./embersMatchedVisualRenderer.js")).emitMatchedClassFeatureVisual(event);
+const showSpell = async (event) => (await import("./embersMatchedVisualRenderer.js")).emitMatchedSpellVisual(event);
 
 // Runtime reads definitions and canonical token state only. It never parses ability prose.
 export function createBossActionRuntime({
   api=OBR,store=null,getCard=getInitiativeCard,saveCard=saveInitiativeCard,
   getSceneContext=getEffectsMutationSceneContext,runMutation=runEffectsMutation,
   requireApplied=requireAppliedEffectsMutation,postDamage=postBossDamage,postEdgeSave=postBossEdgeSave,removeSeamDrawings=removeBossSeamDrawings,
-  placeCollapseMarker=placeBossCollapseMarker,emitFeature=showFeature,
+  placeCollapseMarker=placeBossCollapseMarker,emitFeature=showFeature,emitSpell=showSpell,
   getEpoch=currentSceneEpoch,isCurrentEpoch=isCurrentSceneEpoch,
 }={}) {
   const definitions=()=>store || createBossActionProfileStore();
@@ -442,6 +443,9 @@ export function createBossActionRuntime({
           const retribution=retributionVisual(scope.item.id,struck,row.outcome,actionInstanceId);
           if(retribution) void Promise.resolve().then(()=>emitFeature({...retribution,sceneEpoch:scope.epoch}))
             .catch(error=>console.warn("[boss] feature visual:",error?.message || error));
+          const recoil=agathysVisual(scope.item.id,struck,plan.causality.attack.mode,row.outcome,actionInstanceId);
+          if(recoil) void Promise.resolve().then(()=>emitSpell({...recoil,sceneEpoch:scope.epoch}))
+            .catch(error=>console.warn("[boss] spell visual:",error?.message || error));
         }
         for(const row of damaged) {
           try {warnings.push(...(await postDamage({item:row.item,change:row.change,result,sceneEpoch:scope.epoch,

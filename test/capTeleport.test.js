@@ -60,6 +60,7 @@ mock.module("../src/effectsMutations.js", {
 mock.module("../src/embersMatchedVisualRenderer.js", {
   exports: {
     emitMatchedSpellVisual: async (context) => { visualCalls.push(context); },
+    emitMatchedSpellVisualEnd: async () => {},
     emitMatchedClassFeatureVisual: async () => {},
     emitMatchedVisualEndsFromMutation: async () => {},
     mountEmbersMatchedVisualRenderer: () => {},

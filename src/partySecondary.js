@@ -1,4 +1,5 @@
 import { ID } from "./constants.js";
+import { struckTargets } from "./consoleImpactCore.js";
 
 const metadata = item => item?.metadata?.[ID + "/meta"] || {};
 // Area resolutions can keep the choice only on the linked condition, not on the spell.
@@ -26,9 +27,19 @@ function cue(effect, targetId, when, key) {
   };
 }
 
+// Lightning Arrow ends with its burst, and its window with it: the coordinator shows it, on the arrow's own target.
+const ARROW = "lightning-arrow-area";
+function committedArrow({ casterId, spellId, instanceId, targetIds, outcomes, directHit, causality }) {
+  const shown = elementAction({ actionId: ARROW, instanceId, targetIds, outcomes: outcomes?.byTarget || outcomes, directHit });
+  return shown && casterId && instanceId
+    ? { ...shown, spellId, casterId, persistent: false, eventId: `${instanceId}:arrow`, impactIds: struckTargets(causality?.targets) }
+    : undefined;
+}
+
 // The resolving popover can disappear as soon as the caster loses the preparation.
 // Only its coordinator has both the confirmed hit and the persistent victim state.
 export function committedStrike(history, changes = []) {
+  if (history?.actionId === ARROW) return committedArrow(history);
   const c = history?.causality;
   const spellId = c?.cause?.spellId;
   if (c?.phase !== "resolve" || !["phb2014-punizione-incandescente","phb2014-punizione-collerica",
@@ -53,6 +64,15 @@ export function turnVisuals(boundaries, items) {
       const event = cue(snare, actorId, "turn", turnKey);
       events.set(event.eventId, event);
     }
+    // Storm of Vengeance, on its caster's turns: the hail of its fourth round, the wind and snow from the fifth.
+    const storm = Object.values(metadata(target)[ID + "/concentration"] || {}).find(entry => entry?.spellId === "storm-of-vengeance" && entry.instanceId);
+    const cast = Number(storm?.appliedAt?.round) || parseInt(storm?.appliedAt?.turnKey, 10);
+    const when = { 3: "hail", 4: "gale" }[parseInt(turnKey, 10) - cast];
+    if (when) {
+      const eventId = `${storm.instanceId}:${when}`;
+      events.set(eventId, { spellId: storm.spellId, casterId: actorId, targetIds: [], eventId, lifecycleId: storm.instanceId,
+        facts: { cue: when, zoneOf: storm.instanceId } });
+    }
   }
   return [...events.values()];
 }
@@ -65,6 +85,13 @@ export function reminderVisual(notice, plan, items) {
   if (spellId === "moonbeam" && activation?.instanceId && activation.casterId
     && ["moonbeam-save-on-entry","moonbeam-save-on-turn-start"].includes(activation.triggerId)
     && ["failed","passed"].includes(plan.outcome)) return cue({ ...activation, spellId }, plan.targetId, "pulse", plan.activationId);
+  // The acid burns again, or the thunder bursts as the creature moves.
+  // The reminder of a pill names the pill alone: its spell is on the creature.
+  const pills = metadata(items.find(t => t.id === plan.targetId)).conditions;
+  const burning = spellId || (Array.isArray(pills?.instances) ? pills.instances : []).find(c => c.id && c.id === linked?.instanceId)?.spellId;
+  const again = burning === "tasha-lama-roboante" ? "boom" : "etch";
+  if (plan.damage?.amount > 0 && ["acid-arrow","xanathar-sfera-al-vetriolo","tasha-miscela-caustica-di-tasha","tasha-lama-roboante"].includes(burning))
+    return cue({ spellId: burning, casterId: String(plan.sourceId || activation?.casterId || "") || plan.targetId, instanceId: plan.activationId }, plan.targetId, again, plan.targetId);
   if (["bestow-curse","phb2014-punizione-incandescente"].includes(spellId)
     && notice.timing === "turn-start" && plan.outcome === "failed") {
     const current = active(items.find(t => t.id === plan.targetId), spellId);
@@ -116,6 +143,29 @@ export function auraVisual(source, target, attack, attackId) {
   const m = metadata(source);
   const type = String(m.creatureType || m.creatureTypeName || m.creatureTypeLabel || "");
   if (aura && /^(?:undead|fiend|non[ -]?morto|immondo)\b/i.test(type.trim())) return cue(aura, source.id, "hit", attackId);
+}
+
+// What an active action of an ice, lightning or acid spell shows: the event's own part, or null.
+export function elementAction({ actionId, instanceId, placement, targetIds = [], attacks = [], attackOutcome = "", directHit = null, outcomes = {} }) {
+  const facts = (cue, more = {}) => ({ facts: { cue, outcomes: outcomes || {}, ...more } });
+  if (actionId === "call-lightning-strike" && placement?.start) return { targetIds, ...facts("strike", { strike: placement.start, cloudOf: instanceId }) };
+  if (actionId === "ice-investiture-cone" && placement?.end) return { targetIds, preview: placement, ...facts("cone") };
+  if (actionId === "witch-bolt-repeat") return { targetIds: targetIds.slice(0, 1), ...facts("pulse", { outcomes: {} }) };
+  if (actionId === "storm-sphere-lightning") {
+    const id = attacks[0]?.targetId || targetIds[0], outcome = attacks[0]?.attackOutcome || attackOutcome;
+    return id ? { targetIds: [id], ...facts("squall", { outcomes: { [id]: outcome }, zoneOf: instanceId }) } : null;
+  }
+  // The arrow's own target first: the burst opens on it, hit or missed.
+  if (actionId === ARROW && directHit?.targetId) return { targetIds: [directHit.targetId, ...targetIds.filter((id) => id !== directHit.targetId)],
+    ...(placement ? { preview: placement } : {}), ...facts("arrow") };
+  return null;
+}
+
+// Armor of Agathys: whoever strikes its wearer in melee takes the cold, while the spell lasts.
+export function agathysVisual(attackerId, target, range, outcome, attackId) {
+  if (!attackerId || !target?.id || target.id === attackerId || !attackId || range !== "melee" || !["hit","critical"].includes(outcome)) return null;
+  const armour = active(target, "phb2014-armatura-di-agathys");
+  return armour ? { ...cue(armour, attackerId, "recoil", attackId), casterId: target.id } : null;
 }
 
 // Wild Surge's Retribution: whoever hits the Barbarian with an attack roll takes its force, while the result lasts. The

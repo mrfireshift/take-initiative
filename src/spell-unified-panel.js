@@ -1071,7 +1071,11 @@ export function bootSpellUnifiedPanel(
     await applyCasterRangeValidation(uniqueIds(state.session.targetIds || []), validation, { writeMapSelection: false });
   };
 
-  const applyPrimarySecondarySelection = async (ids) => {
+  // `fromMap`: these ids are the map's own selection. Writing the same ones back would return here as a new change,
+  // without end, and keep the window busy while the animation of the cast goes by (Chain Lightning).
+  const applyPrimarySecondarySelection = async (ids, { fromMap = false } = {}) => {
+    const onMap = new Set(fromMap ? uniqueIds(ids || []) : []);
+    const alreadyOnMap = (wanted) => fromMap && wanted.length === onMap.size && wanted.every((id) => onMap.has(id));
     if (!sceneAvailable()
       || !usesPrimarySecondarySelection()
       || state.session.placement?.targetLocked === true) return;
@@ -1129,7 +1133,8 @@ export function bootSpellUnifiedPanel(
         radiusMeters: spatial.secondaryRangeMeters,
         label: "Raggio bersagli secondari",
       });
-      if (requestSequence === targetingSelectionSequence && sceneLifecycle.isCurrent(operation)) {
+      if (requestSequence === targetingSelectionSequence && sceneLifecycle.isCurrent(operation)
+        && !alreadyOnMap([primaryTargetId])) {
         await writeSelection([primaryTargetId]);
       }
       return;
@@ -1160,7 +1165,7 @@ export function bootSpellUnifiedPanel(
         ? { feedback: { state: "error", message: targetingSelectionFeedback(validation.errors) } }
         : {}),
     }, { clearFeedback: !(validation?.errors?.length && invalidIds.size) });
-    if (requestSequence === targetingSelectionSequence && sceneLifecycle.isCurrent(operation)) {
+    if (requestSequence === targetingSelectionSequence && sceneLifecycle.isCurrent(operation) && !alreadyOnMap(nextIds)) {
       await writeSelection(nextIds);
     }
   };
@@ -4556,7 +4561,7 @@ export function bootSpellUnifiedPanel(
 
   unsubscribeSelection = provider.onSelectionChange?.((ids) => {
     if (selectionWriteDepth > 0) return;
-    if (usesPrimarySecondarySelection()) void applyPrimarySecondarySelection(ids);
+    if (usesPrimarySecondarySelection()) void applyPrimarySecondarySelection(ids, { fromMap: true });
     else applySelection(ids);
   });
   unsubscribeInitiativeState = provider.onInitiativeStateChange?.((initiativeState) => {

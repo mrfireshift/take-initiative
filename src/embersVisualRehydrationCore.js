@@ -5,6 +5,7 @@ import { ID } from "./constants.js";
 import { visualChoice } from "./partySecondary.js";
 import { isSecretFeature } from "./secretFeatureCore.js";
 import { featureLoopFacts, isSilentFeatureChoice } from "./featureScores.js";
+import { heldSpells } from "./elementScores.js";
 import { CLASS_FEATURE_STATE_FIELD, classFeatureRemainingRounds } from "./classFeatureCore.js";
 
 const META_KEY = `${ID}/meta`;
@@ -88,6 +89,35 @@ function lifecycleEntry(map, lifecycleId, values) {
   map.set(lifecycleId, entry);
 }
 
+// The root of a spell's zone, with the placement its visual was drawn from as it stands now: { id, preview }, or null.
+export function zoneRootVisual(items, instanceId, zoneMetaKey) {
+  const root = (Array.isArray(items) ? items : []).find((item) => {
+    const zone = item?.metadata?.[zoneMetaKey];
+    return zone && text(zone.role || "root") === "root" && text(zone.instanceId) === text(instanceId);
+  });
+  const visual = root?.metadata?.[EMBERS_ZONE_VISUAL_KEY];
+  const origin = finitePoint(visual?.zonePosition) || { x: 0, y: 0 }, current = finitePoint(root?.position) || origin;
+  return visual?.preview ? { id: root.id, preview: translatedVisualPreview(visual.preview, { x: current.x - origin.x, y: current.y - origin.y }) } : null;
+}
+
+// The panels of a wall of ice still standing, and the sheets of frigid air where one fell.
+export function icePanels(items, instanceId, zoneMetaKey) {
+  const panels = [], veils = [];
+  for (const item of Array.isArray(items) ? items : []) {
+    const zone = item?.metadata?.[zoneMetaKey];
+    if (!zone || text(zone.parentInstanceId || zone.instanceId) !== text(instanceId) || !["panel", "frigid-air"].includes(zone.childKind)) continue;
+    const start = finitePoint(zone.geometry?.start), end = finitePoint(zone.geometry?.end);
+    if (start && end) (zone.childKind === "panel" ? panels : veils).push({ id: item.id, index: Number(zone.childIndex) || 1, start, end });
+  }
+  return { panels, veils };
+}
+
+// The condition whose acid still has to burn on a creature.
+export function activeHeld(item, effectId) {
+  const conditions = item?.metadata?.[META_KEY]?.conditions?.instances;
+  return Array.isArray(conditions) && conditions.find((c) => c?.id && c.active !== false && c.effectId === effectId);
+}
+
 // Active spell and class-feature lifecycles with a matched visual, read from the scene items.
 export function activeHarm(item) {
   const conditions = item?.metadata?.[META_KEY]?.conditions?.instances;
@@ -117,6 +147,12 @@ export function activeMatchedVisualLifecycles(items = [], {
       lifecycleEntry(map, reduction.id, { spellId: "harm", casterId: reduction.sourceId,
         targetIds: [itemId], facts: { reduced: [itemId] } });
     }
+    for (const [effectId, spellId] of heldSpells) {
+      const acid = activeHeld(item, effectId);
+      if (!acid || !isSpellVisual(spellId)) continue;
+      lifecycleEntry(map, `${acid.id}:film`, { spellId, casterId: text(acid.sourceId) || itemId, targetIds: [itemId] });
+      map.get(`${acid.id}:film`).film = true;
+    }
     for (const spell of Array.isArray(meta[SPELLS_KEY]) ? meta[SPELLS_KEY] : []) {
       const lifecycleId = text(spell?.instanceId);
       const spellId = text(spell?.spellId);
@@ -138,7 +174,10 @@ export function activeMatchedVisualLifecycles(items = [], {
       const lifecycleId = text(entry?.instanceId);
       const spellId = text(entry?.spellId);
       if (!lifecycleId || !isSpellVisual(spellId)) continue;
-      lifecycleEntry(map, lifecycleId, { spellId, casterId: itemId, targetIds: Array.isArray(entry.targets) ? entry.targets : [] });
+      // Storm of Vengeance: its wind and snow, from the fifth round of the spell to the tenth.
+      const storm = spellId === "storm-of-vengeance" ? Number(currentRound) - Number(entry.appliedAt?.round) : 0;
+      lifecycleEntry(map, lifecycleId, { spellId, casterId: itemId, targetIds: Array.isArray(entry.targets) ? entry.targets : [],
+        ...(storm >= 4 && storm < 10 ? { facts: { cue: "gale" } } : {}) });
     }
     const features = Array.isArray(meta[CLASS_FEATURE_STATE_FIELD]?.instances) ? meta[CLASS_FEATURE_STATE_FIELD].instances : [];
     for (const instance of features) {
@@ -169,6 +208,7 @@ export function activeMatchedVisualLifecycles(items = [], {
         zoneId: itemId,
         preview: stored ? translatedVisualPreview(stored, { x: current.x - origin.x, y: current.y - origin.y }) : null,
         placementChoice: text(visual?.placementChoice || zone.ruleChoice),
+        ...(text(zone.spellId) === "wall-of-ice" ? { facts: icePanels(items, zone.instanceId, zoneMetaKey) } : {}),
       });
     }
   }

@@ -4,6 +4,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { mockeryFacts } from "./mockeryFacts.js";
 import { featureScores, strikesOnCue } from "./featureScores.js";
+import { directionFor } from "./spellDirection.js";
 import { pcAttackBreathAction } from "./pcAttackCore.js";
 import { PC_ATTACK_BREATH_PREFIX } from "./pcAttackBreathId.js";
 import { getInitiativeCard, saveInitiativeCard } from "./initiativeCards.js";
@@ -25,7 +26,7 @@ import { bossFeetPerCell } from "./bossActionsViewCore.js";
 import { getEffectsMutationSceneContext, runEffectsMutation, requireAppliedEffectsMutation } from "./effectsMutations.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import { withBossLinkDefenses } from "./bossLinkResistanceCore.js";
-import { auraVisual, planarVisual, retributionVisual } from "./partySecondary.js";
+import { agathysVisual, auraVisual, planarVisual, retributionVisual } from "./partySecondary.js";
 import { FEATURE_SPENT_META_KEY } from "./embersVisualRehydrationCore.js";
 import { getPcAttackRider } from "./pcAttackRiderCatalog.js";
 import { planSpellSlotSpend, spellSlotSpendOperation } from "./spellSlotSpendCore.js";
@@ -333,6 +334,8 @@ export function createPcAttackRuntime({
       if(result.duplicate!==true && ["hit","critical"].includes(request.outcome)) {
         const response=auraVisual(scope.item,targetItem,plan.causality.attack,attackInstanceId);
         if(response) animateCantrip({...response,scope});
+        const recoil=agathysVisual(scope.item.id,targetItem,plan.causality.attack?.range,request.outcome,attackInstanceId);
+        if(recoil) animateCantrip({...recoil,scope});
         const retribution=scope.isCurrent()?retributionVisual(scope.item.id,targetItem,request.outcome,attackInstanceId):null;
         if(retribution) void Promise.resolve().then(()=>emitFeature({...retribution,sceneEpoch:scope.epoch}))
           .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
@@ -353,7 +356,8 @@ export function createPcAttackRuntime({
       // The console resolves each strike independently. The final teleport is a separate commit.
       const steel=plan.causality.spell?.spellId==="xanathar-colpo-del-vento-dacciaio";
       const mockery=plan.causality.cantrip?.spellId==="vicious-mockery";
-      const attempt=["fire-bolt","shocking-grasp","produce-flame"].includes(plan.causality.cantrip?.spellId);
+      const elemental=directionFor(plan.causality.cantrip?.spellId || plan.causality.spell?.spellId)?.attempt===true;
+      const attempt=elemental || ["fire-bolt","shocking-grasp","produce-flame"].includes(plan.causality.cantrip?.spellId);
       if (result.duplicate !== true && plan.causality.cantrip?.spellId === "produce-flame"
           && (reached || request.outcome === "miss") && scope.isCurrent()) {
         const held = scope.item.metadata?.[ID + "/meta"]?.[ID + "/spells"]?.find(s =>
@@ -406,9 +410,9 @@ export function createPcAttackRuntime({
           lifecycleId:`${attackInstanceId}:${featureId}`,sceneEpoch:scope.epoch,facts:{wait}}))
           .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
       }
-      if(result.duplicate!==true && (reached || steel || mockery || (attempt && request.outcome==="miss"))) animateCantrip({
+      if(result.duplicate!==true && (reached || steel || mockery || (attempt && request.outcome==="miss") || (elemental && request.outcome==="passed"))) animateCantrip({
         timedIds:timedByFeature,
-        ...(attempt ? {facts:{outcomes:{[targetItem.id]:request.outcome}}} : {}),
+        ...(attempt ? {facts:{outcomes:{[targetItem.id]:request.outcome},...(elemental ? {damaged:plan.change?.changed ? [targetItem.id] : []} : {})}} : {}),
         ...(mockery ? {facts:mockeryFacts(targetItem, request.outcome)} : {}),
         ...(steel ? {facts:{strike:true,first:plan.causality.spell.firstOfCast,outcomes:{[targetItem.id]:request.outcome}}} : {}),
         ...(plan.causality.spell?.spellId==="inflict-wounds" ? {facts:{outcomes:{[targetItem.id]:request.outcome}}} : {}),
@@ -582,7 +586,8 @@ export function createPcAttackRuntime({
       const reachedIds=plan.rows.filter(row=>row.outcome!=="immune" && !(row.outcome==="passed" && row.factor==="zero"))
         .map(row=>row.item.id);
       if(result.duplicate!==true && reachedIds.length) animateCantrip({spellId:plan.causality.cantrip?.spellId,casterId:scope.item.id,
-        targetIds:reachedIds,eventId:attackInstanceId,scope});
+        targetIds:reachedIds,eventId:attackInstanceId,scope,
+        ...(directionFor(plan.causality.cantrip?.spellId)?.elemental ? {facts:{outcomes:Object.fromEntries(plan.rows.map(row=>[row.item.id,row.outcome]))}} : {})});
       const warnings=[];
       if(result.duplicate!==true && scope.isCurrent()) for(const row of plan.changes) {
         try {warnings.push(...(await postDamage({item:row.item,change:row.change,result,sceneEpoch:scope.epoch,

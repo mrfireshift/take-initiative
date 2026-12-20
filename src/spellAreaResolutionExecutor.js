@@ -158,7 +158,7 @@ import {
 } from "./spellTeleportCore.js";
 import { getSpellStructureRule, spellStructureInitialState, spellStructureSegments } from "./spellStructureCore.js";
 import { expandAnimatedObjectComposition } from "./animatedObjectsCore.js";
-import { EMBERS_ZONE_VISUAL_KEY, zoneVisualMetadata } from "./embersVisualRehydrationCore.js";
+import { EMBERS_ZONE_VISUAL_KEY, icePanels, zoneVisualMetadata } from "./embersVisualRehydrationCore.js";
 import { SPELL_AURA_META_KEY } from "./spellAuraCore.js";
 import {
   getZeroHPConditionHistoryIds,
@@ -192,6 +192,8 @@ import { announceImpacts } from "./consoleImpacts.js";
 import { areaVisualFacts, areaVisualTargets, reactionVisuals } from "./partyResults.js";
 import { showDamageReactions } from "./damageReactionVisuals.js";
 import { directionFor } from "./spellDirection.js";
+import { elementTint } from "./elementScores.js";
+import { hostClock } from "#platform";
 import { areaImpacts } from "./consoleImpactCore.js";
 import { hitReactions } from "./animationReactionCore.js";
 import { emitFireballVisual } from "./fireballVisualRenderer.js";
@@ -361,6 +363,12 @@ function appliedAtForState(state, actorId = null) {
     // disponibili dal turno successivo non si aprono nel turno del cast.
     turnKey: currentInitiativeTurnKey(state),
   };
+}
+
+// Thunder Step's clips: the caster is gone under the mist at their 15th frame, and there at once where it arrives.
+function thunderStepPace() {
+  const lead = hostClock() ? 350 : 0;
+  return { hide: lead + 467, move: lead + 500, show: lead + 534 };
 }
 
 function normalizeFactor(value) {
@@ -2134,6 +2142,7 @@ async function buildPlan(command, runtime) {
       spellId: spell.id,
       targetId,
       position: targetId === casterId ? teleportDestination : passengerDestination,
+      ...(spell.id === "xanathar-passo-del-tuono" ? { pace: thunderStepPace() } : {}),
       // Animated like Embers (hidden at 1 s, moved at 1.5 s, shown at 3 s): the matched visual sent before the
       // commit runs on that clock. An instant move put the token on the destination before the mist.
       ...(teleportOperationId ? { operationId: teleportOperationId } : {}),
@@ -2181,6 +2190,8 @@ async function buildPlan(command, runtime) {
         end: teleportDestination,
         type: "circle",
       },
+      ...(spell.id === "xanathar-passo-del-tuono" && passengerDestination && passenger?.position
+        ? { facts: { passenger: { id: passengerId, origin: clone(passenger.position), destination: clone(passengerDestination) } } } : {}),
       sceneEpoch: visualSceneEpoch,
     };
   } else if (spell.id === "chain-lightning" && chainLightningVisualTargetIds.length) {
@@ -2206,7 +2217,7 @@ async function buildPlan(command, runtime) {
       ...(directedParty && matchedVisualPlacementChoice ? { placementChoice: matchedVisualPlacementChoice } : {}),
       sceneEpoch: visualSceneEpoch,
     };
-  } else if (placement?.preview && !teleportRule && !boardToken && spell.id !== "call-lightning") {
+  } else if (placement?.preview && !teleportRule && !boardToken) {
     const matchedVisualPreview = clone(placement.preview);
     if (spell.id === "wall-of-fire" && placementRule?.geometry?.widthAnchor) {
       matchedVisualPreview.widthAnchor = placementRule.geometry.widthAnchor;
@@ -2221,10 +2232,14 @@ async function buildPlan(command, runtime) {
       ...(matchedVisualPlacementChoice
         ? { placementChoice: matchedVisualPlacementChoice }
         : {}),
+      // The cloud is placed below; the first bolt falls here.
+      ...(spell.id === "call-lightning" ? { facts: { strike: clone(placement.preview.start) } } : {}),
       sceneEpoch: visualSceneEpoch,
     };
   }
 
+  // A zone's later saves are no new cast of it.
+  if (directionFor(spell.id)?.elemental && (trigger || terminalResolutionRequest)) matchedVisualContext = null;
   if (spell.id === "grease" && trigger) {
     // A repeat save never creates or restarts the terrain.
     const key = rawTrigger?.triggerId || rawTrigger?.activation?.triggerId || trigger.triggerId;
@@ -2480,6 +2495,7 @@ async function buildPlan(command, runtime) {
       item?.metadata?.[SPELL_STATIC_ZONE_META_KEY]?.role === "root"
     ));
     if (zoneRoot?.id) matchedVisualContext.zoneId = zoneRoot.id;
+    if (spell.id === "wall-of-ice") matchedVisualContext.facts = icePanels(nextStaticZoneItems, spellInstanceId, SPELL_STATIC_ZONE_META_KEY);
     // The placement the loop is drawn from, so a reopened room can draw it again (embersVisualRehydrationCore).
     const zoneVisual = zoneRoot?.id ? zoneVisualMetadata({
       preview: matchedVisualContext.preview,
@@ -3222,6 +3238,7 @@ export async function executeSpellAreaResolution(
   let canonicalCommitted = false;
   let suppressMatchedVisual = false;
   let teleportVisualSent = false;
+  let thunderStep = null;
   let teleportHistoryPending = false;
   const sceneEpoch = plan.operationSceneEpoch;
   const optimisticUpdates = plan.sharedHpPreview.groups.length ? plan.sharedHpPreview.updates : quickHPVisualUpdates(entries);
@@ -3334,7 +3351,7 @@ export async function executeSpellAreaResolution(
       if (plan.teleportStepRule && plan.matchedVisualContext) {
         teleportVisualSent = true;
         visualEvents.push({ type: "matched-spell", phase: "pre-commit", spellId: plan.spell.id });
-        void runtime.emitMatchedSpellVisual(plan.matchedVisualContext).catch((error) => {
+        thunderStep = runtime.emitMatchedSpellVisual(plan.matchedVisualContext).catch((error) => {
           warnings.push(normalizedError(error, "matched-spell-visual"));
         });
       }
@@ -3589,6 +3606,11 @@ export async function executeSpellAreaResolution(
     void runtime.emitMatchedSpellVisual({ ...context, impactIds }).catch((error) => {
       warnings.push(normalizedError(error, "matched-spell-visual"));
     });
+  } else if (thunderStep) {
+    // The thunder strikes with its boom, where the caster was: not at the commit, which comes earlier.
+    const { at, accent } = directionFor(plan.spell.id)?.phases?.find((phase) => phase.how === "left") || {};
+    void thunderStep.then((sent) => announceImpacts(impactIds, runtime.visualSceneEpoch ?? sceneEpoch, Number.isFinite(sent?.startAt) && Number.isFinite(at + accent)
+      ? impactIds.map((tokenId) => ({ tokenId, color: elementTint(plan.spell.id), at: sent.startAt + (at + accent) * 1000 / 30 })) : []));
   } else {
     // Both the commit and the optional beam plan must be known, in either order. Never block the command.
     void Promise.resolve(fireball).then(() => announceImpacts(impactIds, runtime.visualSceneEpoch ?? sceneEpoch,

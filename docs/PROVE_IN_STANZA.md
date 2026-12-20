@@ -35,7 +35,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | A16. Stabilizzare e riportare in vita (CAP-STABILIZE) | 4 |
 | A17. Tre incantesimi singoli e il terreno (CAP-DURATION, CAP-MODE, CAP-REPEAT-HEAL, CAP-TERRAIN) | 7 |
 | A18. PF massimi (CAP-MAXHP) | 12 |
-| **B. Console attacchi, mostri e capacità** | **430** |
+| **B. Console attacchi, mostri e capacità** | **442** |
 | B1. Pannello attacchi, lotti 1–5 | 27 |
 | B2. Pannello attacchi dopo la prova dell'utente | 15 |
 | B3. Console Boss (lotto 7) | 9 |
@@ -110,6 +110,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B81. Animazioni del Paladino | 13 |
 | B82. Animazioni del Barbaro | 17 |
 | B83. Animazioni del Ranger | 10 |
+| B84. Animazioni di ghiaccio, fulmine, acido e tuono | 12 |
 | **C. Tracker e UX** | **79** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
@@ -153,7 +154,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **931** |
+| **Totale** | **943** |
 
 ## A. Incantesimi
 
@@ -1459,6 +1460,23 @@ Fonte: INT-17, test in `test/rangerVisual.test.js`. Le voci sono nuove. Provate 
 - [ ] **Sciame Riunito, muovere il Ranger; Marea Avvolgente; Dispersione Brulicante:** il Ranger scivola con il suo sciame; la marea lo solleva e resta finché la capacità è attiva; la dispersione lo fa sparire e ricomparire.
 - [ ] **Attacco Turbinante e Tempesta di Artigli:** «Mostra animazione» con le creature selezionate. I tagli arrivano quando passa la lama. Per la Tempesta, la bestia va selezionata insieme ai bersagli entro 3 m.
 - [ ] **Rientro:** con la Preda, il Passo Etereo o la Marea attivi, un altro giocatore ricarica la pagina nel VTT: l'effetto torna anche a lui.
+
+### B84. Animazioni di ghiaccio, fulmine, acido e tuono
+
+Fonte: INT-18, test in `test/elementVisuals.test.js`. Le voci sono nuove. Provate solo in una stanza sintetica: qui contano la fluidità sul computer vero e la lettura dal tavolo. Da provare su Owlbear e sul VTT.
+
+- [ ] **Gelo, colpi e aree:** Raggio di gelo, Coltello di ghiaccio, Cono di freddo, Sfera congelante, Tempesta di ghiaccio e Palle di neve di Snilloc partono dall'incantatore o dall'area e il danno arriva al contatto. Le aree grandi coprono le pedine per meno di un secondo.
+- [ ] **Gelo che resta:** Morsa del gelo sul bersaglio, Armatura di Agathys e Investitura del Ghiaccio sull'incantatore. Seguono la pedina e finiscono con la ✕.
+- [ ] **Tempesta di nevischio:** ghiaccio e bufera stanno sotto le pedine; nomi, cifre e griglia restano leggibili.
+- [ ] **Muro di ghiaccio:** i dieci pannelli crescono uno dopo l'altro. Un pannello distrutto si rompe e lascia il velo gelido; gli altri restano.
+- [ ] **Invocare il fulmine:** nuvole sotto le pedine e pioggia sopra, con lo stesso centro. A ogni fulmine il colpo cade sul punto scelto. Guardare la fluidità con tutto acceso, anche sul computer del tavolo, e con il meteo della mappa attivo.
+- [ ] **Dardo stregato e Freccia folgorante:** l'arco resta teso fra incantatore e bersaglio e pulsa a ogni turno. La freccia resta pronta sull'incantatore, poi scoppia sul bersaglio.
+- [ ] **Fulmine, Catena di fulmini, Lenza elettrizzante, Sfera della Tempesta:** la catena salta dal primo bersaglio agli altri; la lenza tira; la sfera resta, e il suo fulmine parte dal centro.
+- [ ] **Acidi:** Freccia acida, Sfera al vetriolo e Miscela caustica lasciano la pellicola sulla pedina. A fine turno del bersaglio, quando si applica il danno, la pellicola corrode e sparisce.
+- [ ] **Tuoni:** Onda tonante, Rombo di tuono e Passo del Tuono. Nell'ultimo il boato colpisce chi resta alla partenza e la pedina riappare all'arrivo.
+- [ ] **Trucchetti dalla console attacchi:** Lama roboante, Ferocia Primordiale, Fiotto acido, Morsa del gelo, Lenza e Raggio di gelo. La lama resta sul bersaglio e scoppia se si muove.
+- [ ] **Tempesta di vendetta:** la grandine cade al quarto round e la bufera resta dal quinto, fino alla fine. Gli altri round non hanno animazione.
+- [ ] **Rientro:** con un effetto che resta acceso, un altro giocatore ricarica la pagina nel VTT: l'effetto torna anche a lui.
 
 ## C. Tracker e UX
 

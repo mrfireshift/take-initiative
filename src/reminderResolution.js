@@ -705,11 +705,14 @@ async function executeReminderResolution({
     };
   }
 
-  if (!mutation?.duplicate && plan.damage?.amount > 0) announceImpacts([plan.targetId], sceneEpoch);
   const event = !mutation?.duplicate && reminderVisual(notice, plan, items);
+  // An acid or thunder clip colours its creature at its own contact; every other damage does now.
+  const contact = event && ["etch", "boom"].includes(event.facts?.cue);
+  if (!mutation?.duplicate && plan.damage?.amount > 0 && !contact) announceImpacts([plan.targetId], sceneEpoch);
   if (event && resolutionIsCurrent(sceneEpoch, generation)) {
-    void import("./embersMatchedVisualRenderer.js").then(({ emitMatchedSpellVisual }) =>
-      emitMatchedSpellVisual({ ...event, sceneEpoch })).catch(error => console.warn("[reminder] visual", error));
+    // Awaited: the window of the last reminder closes as soon as this returns.
+    await import("./embersMatchedVisualRenderer.js").then(({ emitMatchedSpellVisual }) =>
+      emitMatchedSpellVisual({ ...event, ...(contact ? { impactIds: [plan.targetId] } : {}), sceneEpoch })).catch(error => console.warn("[reminder] visual", error));
   }
   const gift = !mutation?.duplicate && sanctuaryVisual(notice, plan);
   if (gift && resolutionIsCurrent(sceneEpoch, generation)) {

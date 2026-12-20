@@ -26,9 +26,9 @@ const sampleGeometry = {
 };
 
 test("il mapping delle regie e dei trucchetti rimane univoco", () => {
-  // Six more directed spells, replacing Detect Magic.
-  assert.equal(EMBERS_MATCHED_SPELL_IDS.length, 145);
-  assert.equal(new Set(EMBERS_MATCHED_SPELL_IDS).size, 145);
+  // The ice, lightning, acid and thunder spells add fourteen that had no animation.
+  assert.equal(EMBERS_MATCHED_SPELL_IDS.length, 159);
+  assert.equal(new Set(EMBERS_MATCHED_SPELL_IDS).size, 159);
   for (const spellId of EMBERS_MATCHED_SPELL_IDS) {
     assert.ok(getMatchedSpellVisualDefinition(spellId), spellId);
   }
@@ -73,6 +73,7 @@ test("tutte le entry non-Fireball producono almeno un layer WebM con geometria v
       eventId: `${spellId}-event`,
       casterId: "caster-1",
       ...sampleGeometry,
+      ...(spellId === "xanathar-passo-del-tuono" ? { preview: { ...sampleGeometry.preview, origin: { x: 100, y: 100 }, destination: { x: 700, y: 100 } } } : {}),
       facts: {
         "magic-missile": { darts: { "target-1": { count: 3 } } },
         light: { cue: "kindle" },
@@ -80,6 +81,7 @@ test("tutte le entry non-Fireball producono almeno un layer WebM con geometria v
         "death-ward": { cue: "consumed" }, "glyph-of-warding": { cue: "fire" },
         "inflict-wounds": { outcomes: { "target-1": "hit" } }, "revivify": { revived: ["target-1"] },
         "lesser-restoration": { cleansed: ["target-1"] }, "xanathar-colpo-dello-zefiro": { cue: "move" },
+        "wall-of-ice": { panels: [{ id: "panel-1", index: 1, start: { x: 0, y: 0 }, end: { x: 300, y: 0 } }] }, "storm-of-vengeance": { cue: "hail" },
       }[spellId],
     });
     assert.ok(event, spellId);
@@ -164,83 +166,6 @@ test("Braccia di Hadar replica il blueprint Embers su caster e bersagli", () => 
   const plan = matchedVisualLayerPlan(casterLayer, event.dpi);
   assert.match(plan.url, /ArmsOfHadar_01_Dark_Purple_75OPA_500x500\.webm$/);
   assert.equal(plan.duration, 5000);
-});
-
-test("Catena di fulmini costruisce un primario e rimbalzi dal primario", () => {
-  const event = buildMatchedVisualEvent({
-    spellId: "chain-lightning",
-    eventId: "chain-lightning-event",
-    casterId: "caster-1",
-    caster: { id: "caster-1", center: { x: 100, y: 100 }, diameter: 150 },
-    targetIds: ["primary", "secondary-1", "secondary-2"],
-    // L'ordine geometrico non deve sovrascrivere la sequenza esplicita dei
-    // bersagli prodotta dal targeting locale.
-    targets: [
-      { id: "secondary-2", center: { x: 100, y: 700 }, diameter: 150 },
-      { id: "secondary-1", center: { x: 700, y: 700 }, diameter: 150 },
-      { id: "primary", center: { x: 700, y: 100 }, diameter: 150 },
-    ],
-    sceneDpi: 150,
-  });
-
-  assert.deepEqual(matchedVisualEffectIds("chain-lightning"), [
-    "chainLightningPrimary",
-    "chainLightningSecondary",
-  ]);
-  assert.equal(event.layers.length, 3);
-  assert.deepEqual(event.layers.map((layer) => layer.effectId), [
-    "chainLightningPrimary",
-    "chainLightningSecondary",
-    "chainLightningSecondary",
-  ]);
-  assert.deepEqual(event.layers.map((layer) => layer.delay), [0, 1000, 1000]);
-  assert.deepEqual(event.layers.map((layer) => layer.targetId), [
-    "primary",
-    "secondary-1",
-    "secondary-2",
-  ]);
-  assert.deepEqual(event.layers.map((layer) => ({
-    source: layer.source,
-    destination: layer.destination,
-  })), [
-    {
-      source: { x: 100, y: 100 },
-      destination: { x: 700, y: 100 },
-    },
-    {
-      source: { x: 700, y: 100 },
-      destination: { x: 700, y: 700 },
-    },
-    {
-      source: { x: 700, y: 100 },
-      destination: { x: 100, y: 700 },
-    },
-  ]);
-  assert.ok(event.layers.every((layer) => layer.layer === "ATTACHMENT"));
-  assert.ok(event.layers.every((layer) => layer.persistent === false));
-
-  const primaryPlan = matchedVisualLayerPlan(event.layers[0], event.dpi);
-  const secondaryPlan = matchedVisualLayerPlan(event.layers[1], event.dpi);
-  assert.match(primaryPlan.url, /ChainLightning_01_Regular_Blue_15ft_Primary_1000x400\.webm$/);
-  assert.match(secondaryPlan.url, /ChainLightning_01_Regular_Blue_15ft_Secondary_1000x400\.webm$/);
-  assert.equal(primaryPlan.rotation, 0);
-  assert.equal(secondaryPlan.rotation, 90);
-});
-
-test("Catena di fulmini senza secondari produce solo il segmento primario", () => {
-  const event = buildMatchedVisualEvent({
-    spellId: "chain-lightning",
-    eventId: "chain-lightning-primary-only",
-    casterId: "caster-1",
-    caster: { id: "caster-1", center: { x: 100, y: 100 }, diameter: 150 },
-    targetIds: ["primary"],
-    targets: [{ id: "primary", center: { x: 700, y: 100 }, diameter: 150 }],
-    sceneDpi: 150,
-  });
-
-  assert.equal(event.layers.length, 1);
-  assert.equal(event.layers[0].effectId, "chainLightningPrimary");
-  assert.equal(event.layers[0].delay, 0);
 });
 
 test("i cast self e target costruiscono il lifecycle persistente", () => {
@@ -477,26 +402,6 @@ test("Ragnatela usa il lato della preview quadrata, non la diagonale", () => {
   assert.equal(matchedVisualLayerPlan(event.layers[0], event.dpi).scale, 1);
 });
 
-test("Tempesta di Nevischio renderizza il VFX sotto i token", () => {
-  const event = buildMatchedVisualEvent({
-    spellId: "sleet-storm",
-    eventId: "sleet-storm-area",
-    lifecycleId: "sleet-storm-instance",
-    casterId: "caster-1",
-    caster: { x: 100, y: 100, diameter: 100 },
-    preview: {
-      type: "circle",
-      start: { x: 500, y: 500 },
-      end: { x: 800, y: 500 },
-      dpi: 100,
-    },
-    sceneDpi: 100,
-  });
-
-  assert.equal(event.layers.length, 1);
-  assert.equal(event.layers[0].layer, "DRAWING");
-});
-
 test("Sfera Infuocata aggancia il WebM al root della zona mobile", () => {
   const event = buildMatchedVisualEvent({
     spellId: "flaming-sphere",
@@ -570,34 +475,6 @@ test("Turbine mette l'Embers sotto i token e lo aggancia al root della zona", ()
   assert.equal(whirlwind.attachedTo, "zone");
   assert.equal(whirlwind.layer, "DRAWING");
   assert.equal(whirlwind.anchor, "area");
-});
-
-test("Invocare il fulmine usa il WebM opaco e il raggio della nube persistente", () => {
-  const event = buildMatchedVisualEvent({
-    spellId: "call-lightning",
-    eventId: "call-lightning-cloud",
-    lifecycleId: "call-lightning-instance",
-    casterId: "caster-1",
-    caster: { x: 100, y: 100, diameter: 100 },
-    preview: {
-      type: "circle",
-      start: { x: 700, y: 100 },
-      end: { x: 2500, y: 100 },
-      radius: 1800,
-      dpi: 100,
-    },
-    sceneDpi: 100,
-  });
-
-  const layer = event.layers.find((entry) => entry.effectId === "callLightning");
-  assert.ok(layer);
-  assert.equal(layer.persistent, true);
-  assert.equal(layer.anchor, "area");
-  assert.equal(layer.radius, 1800);
-
-  const plan = matchedVisualLayerPlan(layer, event.dpi);
-  assert.match(plan.url, /CallLightning_01_Blue_1000x1000\.webm$/);
-  assert.equal(plan.duration, 4000);
 });
 
 test("Muro di Fuoco seleziona una sola geometria e usa la variante giallo-fuoco", () => {
@@ -835,13 +712,9 @@ test("i trucchetti della console usano il catalogo locale o JB2A con la variante
   const urls = (spellId, targetIds) => cantripEvent(spellId, targetIds).layers.map((layer) => matchedVisualLayerPlan(layer, 150).url.split("/").pop());
   assert.deepEqual(urls("chill-touch"), ["RangedProjectile04_01_Regular_Green_15ft_1000x400.webm", "NecromancyRuneLoop_01_Regular_Green_400x400.webm"]);
   assert.deepEqual(urls("produce-flame"), ["u-palm-C.webm"]);
-  assert.deepEqual(urls("tasha-lenza-elettrizzante"), ["WitchBolt_01_Regular_Blue_15ft_1000x400.webm"]);
-  assert.deepEqual(urls("acid-splash", ["target-1", "target-2"]), ["RangedInstant04_01_Regular_Green_15ft_1000x400.webm",
-    "RangedInstant04_01_Regular_Green_30ft_1600x400.webm"], "one per creature");
-  assert.deepEqual(urls("xanathar-ferocia-primordiale"), ["CreatureAttackClaw_001_001_Red_800x600.webm"]);
   assert.deepEqual(urls("poison-spray"), ["BreathWeapon_Poison01_Regular_Green_30ft_Cone_Burst_600x600.webm"]);
-  for (const spellId of ["shocking-grasp", "phb2014-frusta-di-spine", "vicious-mockery", "xanathar-infestazione", "xanathar-morsa-del-gelo",
-    "tasha-scheggia-della-mente", "tasha-lama-roboante", "xanathar-parola-radiosa", "xanathar-rombo-di-tuono", "tasha-turbine-di-spade"]) {
+  for (const spellId of ["shocking-grasp", "phb2014-frusta-di-spine", "vicious-mockery", "xanathar-infestazione",
+    "tasha-scheggia-della-mente", "xanathar-parola-radiosa", "tasha-turbine-di-spade"]) {
     const prefix = spellId === "shocking-grasp" ? "/vfx/u-" : spellId === "vicious-mockery" ? "/vfx/b-" : spellId === "xanathar-parola-radiosa" ? "/vfx/p-" : "https://jb2a-free.";
     assert.ok(cantripEvent(spellId).layers.every((layer) => matchedVisualLayerPlan(layer, 150)?.url.startsWith(prefix)), spellId);
   }
@@ -852,12 +725,10 @@ test("i loop dei trucchetti con pill restano attaccati al bersaglio; gli altri s
   assert.deepEqual(loops("chill-touch"), [["necromancyRuneLoop", "target"]]);
   assert.deepEqual(loops("shocking-grasp"), []);
   assert.deepEqual(loops("vicious-mockery"), []);
-  assert.deepEqual(loops("xanathar-morsa-del-gelo"), [["snowflakeLoop", "target"]]);
   assert.deepEqual(loops("tasha-scheggia-della-mente"), [["enchantmentRuneLoop", "target"]]);
-  assert.deepEqual(loops("tasha-lama-roboante"), [["outPulseLoop", "target"]]);
   assert.deepEqual(loops("produce-flame"), [["u-palm-C", "caster"]]);
-  for (const spellId of ["phb2014-frusta-di-spine", "xanathar-ferocia-primordiale", "poison-spray", "acid-splash",
-    "xanathar-infestazione", "tasha-lenza-elettrizzante", "xanathar-parola-radiosa", "xanathar-rombo-di-tuono", "tasha-turbine-di-spade"]) {
+  for (const spellId of ["phb2014-frusta-di-spine", "poison-spray",
+    "xanathar-infestazione", "xanathar-parola-radiosa", "tasha-turbine-di-spade"]) {
     assert.deepEqual(loops(spellId), [], spellId);
   }
   assert.equal(getMatchedSpellVisualDefinition("xanathar-creare-falo").visuals[0].attachedTo, "zone", "Create Bonfire loops on its zone");
@@ -876,7 +747,7 @@ test("Lama Verdefiamma: fiamma sul bersaglio, salto dal bersaglio alla seconda c
 });
 
 test("le emanazioni di 1,5 m coprono il quadrato dell'incantatore e gli otto intorno", () => {
-  for (const spellId of ["xanathar-rombo-di-tuono", "tasha-turbine-di-spade", "xanathar-parola-radiosa"]) {
+  for (const spellId of ["tasha-turbine-di-spade", "xanathar-parola-radiosa"]) {
     const caster = cantripEvent(spellId).layers.find((layer) => layer.anchor === "caster");
     assert.deepEqual(caster.center, { x: 150, y: 150 }, spellId);
     assert.equal(caster.radius, 225, `${spellId}: 3 cells across`);
@@ -885,22 +756,3 @@ test("le emanazioni di 1,5 m coprono il quadrato dell'incantatore e gli otto int
     .map((layer) => [layer.targetId, layer.delay]), [["target-1", 7 * 1000 / 30], ["target-2", 7 * 1000 / 30]], "the radiance on every creature chosen");
 });
 
-test("un clip non quadrato si centra sulla sua arte: il graffio di Ferocia Primordiale a metÃ  degli 800 px", () => {
-  const [claw] = cantripEvent("xanathar-ferocia-primordiale").layers;
-  const plan = matchedVisualLayerPlan(claw, 150);
-  assert.deepEqual([plan.width, plan.height, plan.offset], [800, 600, { x: 400 / 600, y: 0.5 }]);
-  const [whirl] = cantripEvent("tasha-turbine-di-spade").layers;
-  assert.deepEqual(matchedVisualLayerPlan(whirl, 150).offset, { x: 0.5, y: 0.5 }, "the whirlwind is drawn around 300 px across");
-});
-
-test("Passo del Tuono: il tuono esplode sull'origine (3 m di raggio) mentre l'incantatore sparisce, la nebbia d'arrivo sulla destinazione", () => {
-  const event = buildMatchedVisualEvent({
-    spellId: "xanathar-passo-del-tuono", eventId: "thunder-step", lifecycleId: "thunder-step", casterId: "caster-1",
-    caster: { x: 600, y: 600, diameter: 150 }, targetIds: ["caster-1"], sceneDpi: 150,
-    preview: { type: "circle", origin: { x: 150, y: 150 }, destination: { x: 600, y: 600 }, start: { x: 600, y: 600 }, end: { x: 600, y: 600 } },
-  });
-  const layer = (id) => event.layers.find((entry) => entry.effectId === id);
-  assert.deepEqual(layer("mistyStepOut").center, { x: 150, y: 150 }, "the mist where the caster was");
-  assert.deepEqual([layer("thunderExplosion").center, layer("thunderExplosion").radius, layer("thunderExplosion").delay], [{ x: 150, y: 150 }, 375, 900]);
-  assert.deepEqual([layer("mistyStepIn").center, layer("mistyStepIn").delay], [{ x: 600, y: 600 }, 1500]);
-});

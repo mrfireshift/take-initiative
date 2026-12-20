@@ -3,6 +3,7 @@
 import { projectileLayers, missileLayers } from "./flight.js";
 import { encounterLayers } from "./encounterLayers.js";
 import { whirlDelay } from "./featureScores.js";
+import { elementLayers } from "./elementLayers.js";
 export const secondaryCues = new Set(["parry", "kindle", "eat", "spend", "reveal", "pulse", "miss", "move", "flare", "roll", "avert", "clean", "deaf", "stifle", "thorn", "truce", "dispel", "fire", "shock", "ice", "acid", "peal", "stored", "hit", "darkHit", "turn", "damage", "restrain", "release", "consumed", "gift"]);
 const polar = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 const point = (p, angle, length) => ({ x: p.x + length * Math.cos(angle), y: p.y + length * Math.sin(angle) });
@@ -48,6 +49,7 @@ function accepts(when, facts, id, choice) {
 export function partyLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale,
   preview, placement, choice, facts, zoneId }) {
   if (score.encounter) return encounterLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale, placement, choice, facts, zoneId });
+  if (score.elemental) return elementLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale, preview, placement, facts, zoneId });
   if ((score.id === "shatter" || score.place) && !valid(placement)) return [];
   const scale = Number(gridScale?.multiplier);
   const cell = scale > 0 ? dpi * (/^m/i.test(gridScale.unit) ? 1.5 : 5) / scale : dpi;

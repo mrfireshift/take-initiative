@@ -569,6 +569,46 @@ test("Catena di fulmini seleziona il primario al primo clic e conserva il primar
   assert.deepEqual(panel.state.session.targetIds, ["target-b"]);
 });
 
+test("Catena di fulmini non riscrive la selezione che è già sulla mappa", async () => {
+  const provider = createProvider();
+  const writes = [];
+  let listener = () => {};
+  provider.onSelectionChange = (callback) => {
+    listener = callback;
+    return () => {};
+  };
+  // The map answers after the write has ended, as it does in the room.
+  provider.setSelection = async (ids) => {
+    writes.push([...ids]);
+    setTimeout(() => listener([...ids]), 0);
+  };
+  provider.validateTargetSelection = async () => ({ valid: true, errors: [], invalidDistanceTargetIds: [] });
+  provider.showTargetingReference = async () => {};
+  provider.clearTargetingReference = () => {};
+  const { root, panel } = boot({
+    provider,
+    broadcast: new FakeBroadcast(),
+    route: { status: "ready", spellId: "chain-lightning", session: { casterId: "caster-a", slotLevel: 6 } },
+  });
+  await settle();
+  const pause = () => new Promise((resolve) => setTimeout(resolve, 60));
+
+  listener(["target-a"]);
+  await pause();
+  assert.deepEqual(writes, [], "the primary target is already selected on the map");
+  listener(["target-b"]);
+  await pause();
+  assert.deepEqual(writes, [["target-a", "target-b"]], "the primary target comes back once, and its echo ends there");
+  assert.deepEqual(panel.state.session.targetIds, ["target-a", "target-b"]);
+
+  const second = targetInput(root, "target-b");
+  second.checked = false;
+  await second.emit("change");
+  await pause();
+  assert.deepEqual(writes.slice(1), [["target-a"]], "a click in the panel still moves the selection of the map");
+  await panel.destroy();
+});
+
 test("una quick action area avvia il broadcast di placement all'apertura del controller", async () => {
   const provider = createProvider();
   const broadcast = new FakeBroadcast();

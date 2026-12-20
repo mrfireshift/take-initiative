@@ -33,7 +33,8 @@ export function followBond(event, layer, id, plan, read, live) {
     const current = ++sequence;
     const records = await read([layer.targetId, event.casterId], event.dpi);
     if (!live() || sequence !== current) return;
-    const [a, b] = [layer.targetId, event.casterId].map(key => records.find(r => r.id === key)?.center);
+    // forward: drawn from the caster (Witch Bolt); otherwise from the creature bound.
+    const [a, b] = (layer.forward ? [event.casterId, layer.targetId] : [layer.targetId, event.casterId]).map(key => records.find(r => r.id === key)?.center);
     const length = a && b ? Math.hypot(b.x - a.x, b.y - a.y) : 0;
     const key = JSON.stringify([a,b]);
     if (key === previous) return;

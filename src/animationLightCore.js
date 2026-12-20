@@ -13,7 +13,7 @@ const COLOURS = [
 // Clips that are no light: darkness, smoke and fog, webs and vines, wind, blades, sounds, marks and symbols.
 const DARK = /Darkness|Grease|FogCloud|Web_|WindWall|GustOfWind|Dagger|WallOfForce|Entangle|BlackTentacles|SleetStorm|CloudOfDaggers|SleepSymbol|Marker|HuntersMark|Glint|Soundwave|Shatter|ArmsOfHadar/;
 // The bright ones: fire, lightning, radiance, rays that burn.
-const BRIGHT = /Fire|Lightning|Burning|Scorching|GuidingBolt|SacredFlame|Moonbeam|Disintegrate|FlamingSphere|RangedInstant|Portal/;
+const BRIGHT = /Fire|Lightning|Burning|Scorching|GuidingBolt|SacredFlame|Moonbeam|Disintegrate|FlamingSphere|RangedInstant|Portal|^e-/;
 
 const clipName = (url) => String(url || "").split("/").pop().replace(/\.webm$/i, "");
 
@@ -23,6 +23,7 @@ export function clipLightColour(url) {
   if (!name || DARK.test(name)) return null;
   // One cosmetic glow per confirmed heal, shared by both single-target spells.
   if (name === "b-recover-R") return "#9ceaca";
+  if (/^e-(?:bolt|chain-|witch-(?:ignition|pulse)|lure-(?:lash|snap)|arrow-(?:comet|burst)|storm-(?:squall|strike))/.test(name)) return "#9fc4ff";
   for (const [word, colour] of COLOURS) if (name.includes(word)) return colour;
   return null;
 }

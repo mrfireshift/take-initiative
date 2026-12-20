@@ -21,6 +21,10 @@ const colourOf = (url) => clipLightColour(url) ?? "#ffffff";
 
 // The tokens a layer hits and when: [{ tokenId, color, at }]. area: whether the layer draws an area (animationClipArea).
 export function hitReactions({ layer, url, casterId = "", targetIds = [], playAt, duration, loop = false, area = false }) {
+  // The ice, lightning, acid and thunder clips say whom they strike, and their contact frame when (elementLayers.js).
+  if (!loop && Array.isArray(layer?.struck)) {
+    return !Number.isFinite(playAt) ? [] : layer.struck.map((tokenId) => ({ tokenId, color: layer.tint || "#ffffff", at: playAt + (layer.effect?.accentMs || 0) }));
+  }
   // Support clips carry their own accent. Do not tint a beneficiary as if hit.
   if (loop || layer?.effect?.feedback === false || layer?.effectId === "blessIntro" || !Number.isFinite(playAt)) return [];
   const caster = id(casterId);
