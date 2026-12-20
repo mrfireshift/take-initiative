@@ -35,7 +35,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | A16. Stabilizzare e riportare in vita (CAP-STABILIZE) | 4 |
 | A17. Tre incantesimi singoli e il terreno (CAP-DURATION, CAP-MODE, CAP-REPEAT-HEAL, CAP-TERRAIN) | 7 |
 | A18. PF massimi (CAP-MAXHP) | 12 |
-| **B. Console attacchi, mostri e capacità** | **442** |
+| **B. Console attacchi, mostri e capacità** | **446** |
 | B1. Pannello attacchi, lotti 1–5 | 27 |
 | B2. Pannello attacchi dopo la prova dell'utente | 15 |
 | B3. Console Boss (lotto 7) | 9 |
@@ -111,6 +111,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B82. Animazioni del Barbaro | 17 |
 | B83. Animazioni del Ranger | 10 |
 | B84. Animazioni di ghiaccio, fulmine, acido e tuono | 12 |
+| B85. Catene di Blocca persone, Blocca mostri e Abiurare Nemico | 4 |
 | **C. Tracker e UX** | **79** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
@@ -154,7 +155,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **943** |
+| **Totale** | **947** |
 
 ## A. Incantesimi
 
@@ -1477,6 +1478,15 @@ Fonte: INT-18, test in `test/elementVisuals.test.js`. Le voci sono nuove. Provat
 - [ ] **Trucchetti dalla console attacchi:** Lama roboante, Ferocia Primordiale, Fiotto acido, Morsa del gelo, Lenza e Raggio di gelo. La lama resta sul bersaglio e scoppia se si muove.
 - [ ] **Tempesta di vendetta:** la grandine cade al quarto round e la bufera resta dal quinto, fino alla fine. Gli altri round non hanno animazione.
 - [ ] **Rientro:** con un effetto che resta acceso, un altro giocatore ricarica la pagina nel VTT: l'effetto torna anche a lui.
+
+### B85. Catene di Blocca persone, Blocca mostri e Abiurare Nemico
+
+Fonte: INT-20, test in `test/embersMatchedVisualCore.test.js` e `test/paladinVisual.test.js`. Le voci sono nuove. Provate solo in una stanza sintetica: qui contano la fluidità sul computer vero e la lettura dal tavolo. Da provare su Owlbear e sul VTT.
+
+- [ ] **Blocca persone:** le catene azzurre si chiudono su chi fallisce e restano attorno al bordo; nome, cifre e segnalini restano leggibili. Chi supera il tiro non ha catene. Ogni quattro secondi la presa stringe, senza scatti.
+- [ ] **Blocca mostri su una creatura Grande o più grande:** la catena segue la misura della pedina. Spostando la pedina la segue; finito l'incantesimo sparisce.
+- [ ] **Abiurare Nemico:** la catena viola si chiude col lucchetto sul bersaglio che fallisce e resta fino alla fine. Si distingue a colpo d'occhio da Blocca persone, anche su una mappa chiara.
+- [ ] **Rientro:** con una catena attiva, un altro giocatore ricarica la pagina nel VTT: la catena torna anche a lui, senza ripetere la chiusura.
 
 ## C. Tracker e UX
 

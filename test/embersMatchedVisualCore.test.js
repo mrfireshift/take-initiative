@@ -301,6 +301,7 @@ test("Blocca persone segue il token e chiude il lifecycle senza outro Embers ded
   assert.equal(loop.persistent, true);
   assert.equal(loop.layer, "ATTACHMENT");
   assert.match(matchedVisualLayerPlan(loop, start.dpi).url, /p-lock-A\.webm$/);
+  assert.equal(matchedVisualLayerPlan(loop, start.dpi).duration, 120 * 1000 / 30, "the hold tightens once every four seconds");
 
   const definition = getMatchedSpellVisualDefinition("hold-person");
   assert.deepEqual(definition.endVisuals, []);

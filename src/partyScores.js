@@ -45,7 +45,7 @@ export const partyScores = [
   ] },
   {"id": "hold-person", "name": "Blocca persone", "level": 2, "count": 1, "variant": "A", "party": true, "perSlot": 1, "concentration": true, phases: [
     {"id": "holdPersonIntro", "clip": "p-clamp-A", "phase": "impact", "anchor": "t", "side": 960, "dpi": 320, "frames": 32, "accent": 12, "at": 2, "fade": 0, "when": "failed"},
-    {"id": "holdPersonLoop", "clip": "p-lock-A", "phase": "loop", "anchor": "t", "side": 800, "dpi": 320, "frames": 54, "at": 18, "fade": 7, "when": "failed"},
+    {"id": "holdPersonLoop", "clip": "p-lock-A", "phase": "loop", "anchor": "t", "side": 800, "dpi": 320, "frames": 120, "at": 18, "fade": 7, "when": "failed"},
   ] },
   {"id": "phb2014-corona-di-follia", "name": "Corona di Follia", "level": 2, "count": 1, "variant": "A", "party": true, "concentration": true, phases: [
     {"id": "ti-phb2014-corona-di-follia-0", "clip": "p-iron-A", "phase": "loop", "anchor": "t", "side": 880, "dpi": 704, "frames": 114, "at": 2, "fade": 12, "when": "failed"},
@@ -133,7 +133,7 @@ export const partyScores = [
   ] },
   {"id": "hold-monster", "name": "Blocca mostri", "level": 5, "count": 1, "variant": "A", "party": true, "perSlot": 1, "concentration": true, phases: [
     {"id": "holdPersonIntro", "clip": "p-clamp-A", "phase": "impact", "anchor": "t", "side": 960, "dpi": 320, "frames": 32, "accent": 12, "at": 2, "fade": 0, "when": "failed"},
-    {"id": "holdPersonLoop", "clip": "p-lock-A", "phase": "loop", "anchor": "t", "side": 800, "dpi": 320, "frames": 54, "at": 18, "fade": 7, "when": "failed"},
+    {"id": "holdPersonLoop", "clip": "p-lock-A", "phase": "loop", "anchor": "t", "side": 800, "dpi": 320, "frames": 120, "at": 18, "fade": 7, "when": "failed"},
   ] },
   {"id": "xanathar-colpo-del-vento-dacciaio", "name": "Colpo del Vento d’Acciaio", "level": 5, "count": 5, "variant": "A", "party": true, "excludeSelf": true, phases: [
     {"id": "ti-xanathar-colpo-del-vento-dacciaio-0", "clip": "p-flourish-A", "phase": "impact", "anchor": "origin", "side": 960, "dpi": 320, "frames": 33, "accent": 16, "at": 1},
