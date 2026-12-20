@@ -39,7 +39,7 @@ header [data-action=create] { color: var(--accent); background: #b397ff1c; }
   background: #10121e;
   color: white;
   border: 1px solid #44475c;
-  font-size: var(--obrt-type-card-title, 14px);
+  font-size: var(--obrt-type-body, 12px);
 }
 .clock-color-row { flex-wrap: wrap; }
 .color-choice { background: var(--choice-color); width: 22px; height: 22px; border-radius: 50%; }

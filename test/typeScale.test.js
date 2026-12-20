@@ -70,6 +70,15 @@ test("the code writes only the scale's sizes into its pages", async () => {
   assert.deepEqual(off, []);
 });
 
+test("UR-21: picker values follow the field, and quick conditions match the token menu", async () => {
+  assert.match(await read("public/ui-typography.css"), /select option \{ font: inherit; \}/);
+  assert.match(await read("public/clocks.css"), /\.fields :is\(select,input\) \{[^}]*font-size: var\(--obrt-type-body,/);
+  assert.match(await read("public/distance3d.css"), /\.origin-select-label strong \{[^}]*font-size: var\(--obrt-type-body,/);
+  for (const page of ["initiative-card-context-menu.html", "ctx-conditions.html"]) {
+    assert.match(await read(page), /\.name \{[^}]*font-size: var\(--obrt-type-secondary\)/, page);
+  }
+});
+
 test("the fixed sizes are steps of the scale", async () => {
   const typography = await read("public/ui-typography.css");
   assert.deepEqual(["sm", "md"].map((name) => Number(typography.match(new RegExp(`--obrt-fixed-${name}:\\s*([0-9.]+)px`))?.[1])), [14, 16]);

@@ -399,6 +399,8 @@ select {
   color-scheme: dark;
 }
 
+/* Match the closed field also inside the native list. Keep the optgroup heading distinct. */
+select option { font: inherit; }
 select option,
 select optgroup {
   background-color: var(--obrt-select-bg);
