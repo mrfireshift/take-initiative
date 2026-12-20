@@ -1,6 +1,6 @@
 import { announceImpacts } from "./consoleImpacts.js";
 import { struckTargets } from "./consoleImpactCore.js";
-import { agathysVisual, retributionVisual } from "./partySecondary.js";
+import { agathysVisual, fireShieldVisual, retributionVisual } from "./partySecondary.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
 import { committedHpFor, sharedHpCommittedUpdates } from "./sharedHpViewCore.js";
 import { ID, EFFECT_SAVE_REMINDER_NOTICE_CHANNEL } from "./constants.js";
@@ -444,7 +444,8 @@ export function createBossActionRuntime({
           if(retribution) void Promise.resolve().then(()=>emitFeature({...retribution,sceneEpoch:scope.epoch}))
             .catch(error=>console.warn("[boss] feature visual:",error?.message || error));
           const recoil=agathysVisual(scope.item.id,struck,plan.causality.attack.mode,row.outcome,actionInstanceId);
-          if(recoil) void Promise.resolve().then(()=>emitSpell({...recoil,sceneEpoch:scope.epoch}))
+          const lash=fireShieldVisual(scope.item.id,struck,plan.causality.attack.mode,row.outcome,actionInstanceId);
+          for(const answer of [recoil,lash].filter(Boolean)) void Promise.resolve().then(()=>emitSpell({...answer,sceneEpoch:scope.epoch}))
             .catch(error=>console.warn("[boss] spell visual:",error?.message || error));
         }
         for(const row of damaged) {

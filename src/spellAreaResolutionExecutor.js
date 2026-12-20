@@ -2238,8 +2238,16 @@ async function buildPlan(command, runtime) {
     };
   }
 
-  // A zone's later saves are no new cast of it.
-  if (directionFor(spell.id)?.elemental && (trigger || terminalResolutionRequest)) matchedVisualContext = null;
+  // A zone's later saves are no new cast of it: the pearl that bursts and the fire that burns have a moment of their own.
+  if (directionFor(spell.id)?.elemental && (trigger || terminalResolutionRequest)) {
+    const cue = terminalResolutionRequest ? "blast" : "burn";
+    const eventId = terminalResolutionRequest ? `${spellInstanceId}:blast` : trigger?.activationId || command.commandId;
+    const preview = terminalResolutionRequest ? placement?.preview : null;
+    matchedVisualContext = directionFor(spell.id).phases.some((phase) => phase.cue === cue) && (preview || (trigger && visualTargets.length))
+      ? { spellId: spell.id, casterId, targetIds: visualTargets, eventId, lifecycleId: eventId, facts: { cue }, persistent: false,
+        ...(preview ? { preview: clone(preview) } : {}), sceneEpoch: visualSceneEpoch }
+      : null;
+  }
   if (spell.id === "grease" && trigger) {
     // A repeat save never creates or restarts the terrain.
     const key = rawTrigger?.triggerId || rawTrigger?.activation?.triggerId || trigger.triggerId;
@@ -3255,7 +3263,7 @@ export async function executeSpellAreaResolution(
   if (plan.fireballVisualContext) {
     visualEvents.push({ type: "fireball", phase: "pre-commit", spellId: plan.spell.id });
     fireball = runtime.emitFireballVisual({ ...plan.fireballVisualContext, targetIds: [],
-      onExplosion: (url, playAt) => { explosion = { url, playAt }; } }).catch((error) => {
+      onExplosion: (url, playAt, accentMs) => { explosion = { url, playAt, accentMs }; } }).catch((error) => {
       warnings.push(normalizedError(error, "fireball-visual"));
     });
   }

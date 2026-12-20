@@ -7,15 +7,6 @@ function score(id, name, level, variant, phases, extra = {}) {
   return { id, name, level, variant, count: 1, party: true, visibleOnly: true, phases, ...extra };
 }
 export const actionScores = [
-  score("fire-bolt", "Dardo di fuoco", 0, "A", [
-    phase("cinder-A", "cast", "flight", 288, 144, 30, { width: 576, anchorX: 288, fade: 2 }),
-    phase("touch-A", "impact", "t", 432, 144, 31, { accent: 5, when: "struck" }),
-  ]),
-  score("produce-flame", "Produrre fiamma", 0, "C", [
-    phase("palm-C", "loop", "c", 432, 144, 60, { fade: 9, fadeOut: 5 }),
-    phase("cinder-C", "cast", "flight", 288, 144, 30, { width: 576, anchorX: 288, fade: 2 }),
-    phase("touch-C", "impact", "t", 432, 144, 31, { accent: 5, when: "struck" }),
-  ], { selfDefault: true }),
   score("shocking-grasp", "Stretta folgorante", 0, "Unica", [
     phase("reach-A", "travel", "ray", 432, 216, 29, { width: 648, distance: 216, fps: 60, accent: 14 }),
     phase("clutch-A", "impact", "t", 528, 264, 44, { fps: 60, at: 7, accent: 4, when: "struck" }),

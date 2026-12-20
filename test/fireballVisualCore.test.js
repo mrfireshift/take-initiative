@@ -51,22 +51,16 @@ test("scarta un evento visuale senza centro o raggio", () => {
   }), null);
 });
 
-test("replica il piano video WebM di Embers con beam, ritardo e dimensioni coerenti", () => {
-  const plan = fireballVideoPlan({
-    center: { x: 1000, y: 500 },
-    source: { x: 400, y: 500 },
-    radius: 600,
-    dpi: 150,
-  });
-
-  assert.equal(plan.explosionDelay, 2200, "the explosion starts as the ball lands, 2.2 s into the beam clip");
-  assert.equal(plan.duration, 4040);
-  assert.equal(plan.explosion.width, 800);
-  assert.equal(plan.explosion.height, 800);
-  assert.equal(plan.explosion.scale, 2);
-  assert.equal(plan.beam.width, 1000);
-  assert.equal(plan.beam.height, 400);
-  assert.equal(plan.beam.rotation, 0);
-  assert.match(plan.explosion.url, /jb2a-free\.s3\.eu-west-3\.amazonaws\.com/);
-  assert.match(plan.beam.url, /FireballBeam_01_Orange_15ft_1000x400\.webm$/);
+test("il raggio parte da chi lancia, si allunga solo sul suo verso, e lo scoppio nasce dove finisce", () => {
+  const plan = fireballVideoPlan({ center: { x: 1000, y: 500 }, source: { x: 400, y: 500 }, radius: 600, dpi: 150 });
+  assert.equal(Math.round(plan.explosionDelay * 30 / 1000), 17, "the explosion starts on the ray's seventeenth frame");
+  assert.deepEqual([plan.beam.url, plan.beam.position, plan.beam.rotation], ["/vfx/fire-palla-raggio-A.webm", { x: 400, y: 500 }, 0]);
+  // Four squares of the ray's twelve; its width stays its own.
+  assert.ok(Math.abs(plan.beam.scale.x - 4 / 12) < 1e-9);
+  assert.equal(plan.beam.scale.y, 1);
+  assert.deepEqual([plan.explosion.url, plan.explosion.position, plan.explosion.scale], ["/vfx/fire-palla-scoppio-A.webm", { x: 1000, y: 500 }, { x: 1, y: 1 }]);
+  assert.deepEqual([plan.beam, plan.explosion].map(({ duration }) => Math.round(duration)), [1000, 1533]);
+  for (const { url, offset, height, dpi } of [plan.beam]) assert.equal(offset.x * height, dpi, `${url}: one square before its start`);
+  const here = fireballVideoPlan({ center: { x: 400, y: 500 }, radius: 600, dpi: 150 });
+  assert.deepEqual([here.beam, here.explosionDelay], [null, 0]);
 });

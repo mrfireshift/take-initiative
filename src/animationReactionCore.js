@@ -20,8 +20,8 @@ const id = (value) => String(value || "").trim();
 const colourOf = (url) => clipLightColour(url) ?? "#ffffff";
 
 // The tokens a layer hits and when: [{ tokenId, color, at }]. area: whether the layer draws an area (animationClipArea).
-export function hitReactions({ layer, url, casterId = "", targetIds = [], playAt, duration, loop = false, area = false }) {
-  // The ice, lightning, acid and thunder clips say whom they strike, and their contact frame when (elementLayers.js).
+export function hitReactions({ layer, url, casterId = "", targetIds = [], playAt, duration, loop = false, area = false, accentMs = HIT_AFTER_MS }) {
+  // The ice, lightning, acid, thunder and fire clips say whom they strike, and their contact frame when (elementLayers.js).
   if (!loop && Array.isArray(layer?.struck)) {
     return !Number.isFinite(playAt) ? [] : layer.struck.map((tokenId) => ({ tokenId, color: layer.tint || "#ffffff", at: playAt + (layer.effect?.accentMs || 0) }));
   }
@@ -30,7 +30,7 @@ export function hitReactions({ layer, url, casterId = "", targetIds = [], playAt
   const caster = id(casterId);
   const color = colourOf(url);
   if (area) {
-    const at = playAt + HIT_AFTER_MS;
+    const at = playAt + accentMs;
     return [...new Set((Array.isArray(targetIds) ? targetIds : []).map(id))].filter((tokenId) => tokenId && tokenId !== caster).map((tokenId) => ({ tokenId, color, at }));
   }
   const tokenId = id(layer?.targetId);
@@ -43,8 +43,8 @@ export function hitReactions({ layer, url, casterId = "", targetIds = [], playAt
 }
 
 // The shake of an area of a big spell as it bursts, or null.
-export function shakeReaction({ spellId, playAt, loop = false, area = false }) {
+export function shakeReaction({ spellId, playAt, loop = false, area = false, accentMs = HIT_AFTER_MS }) {
   const strength = SHAKING_SPELLS.get(id(spellId));
   if (!strength || !area || loop || !Number.isFinite(playAt)) return null;
-  return { strength, at: playAt + HIT_AFTER_MS };
+  return { strength, at: playAt + accentMs };
 }

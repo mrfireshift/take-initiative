@@ -134,7 +134,6 @@ import { CARD_PEEK_CHANNEL, CARD_PEEK_TOOL_ID, CARD_PEEK_TOOL_SHORTCUT } from ".
 import { mountStatblockPopoutRaiser, reopenStatblockPopouts } from "./statblockPopout.js";
 import { cacheAnimations, canOfferUndo, hasCapability } from "#platform";
 import { matchedVisualAssetUrls } from "./embersMatchedVisualCore.js";
-import { fireballAssetUrls } from "./fireballVisualCore.js";
 
 perfBootPage(OBR, { observeTraffic: true, observeSdk: true });
 
@@ -257,7 +256,7 @@ function mountEmbersVisualRenderers() {
   mountEmbersMatchedVisualRenderer();
   if (!animationsHanded) {
     animationsHanded = true;
-    cacheAnimations([...matchedVisualAssetUrls(), ...fireballAssetUrls()])
+    cacheAnimations(matchedVisualAssetUrls())
       .then((report) => { if (report?.failed) console.warn("[embers] animazioni non tenute dal VTT:", report.failed); })
       .catch(() => {});
   }

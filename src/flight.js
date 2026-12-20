@@ -20,48 +20,6 @@ export function flightPath(flight, scale = 1) {
   }) };
 }
 
-export function projectileLayers({ score, effects, source, targets, cell, diameter, facts }) {
-  if (!source) return [];
-  const flame = score.id === "produce-flame";
-  const first = targets[0];
-  const result = facts.outcomes?.[first?.id];
-  const palm = { x: .44 * diameter, y: -.27 * diameter };
-  const make = (i, center, radius, attrs) => {
-    const p = score.phases[i];
-    return { kind: "circle", layer: "ATTACHMENT", effectId: p.id, effect: effects[p.id], center,
-      radius, scale: 1, attachedTo: "", anchor: "area", delay: 0, persistent: false, ...attrs };
-  };
-  if (flame && !result) {
-    return [make(0, source, diameter / 2, { attachedTo: "caster", anchor: "caster", persistent: true,
-      shift: palm, fadeOutMs: 500 / 3 })];
-  }
-  if (!first?.center) return [];
-  const from = flame ? { x: source.x + palm.x, y: source.y + palm.y } : source;
-  const to = { ...first.center };
-  const hit = result === "hit" || result === "critical";
-  if (result === "miss") {
-    const angle = Math.atan2(to.y - from.y, to.x - from.x);
-    to.x -= .86 * cell * Math.sin(angle);
-    to.y += .86 * cell * Math.cos(angle);
-  }
-  const metres = Math.hypot(to.x - from.x, to.y - from.y) / cell * 1.5;
-  // A hand throw starts at 16 m/s. Integrate linear drag and project the
-  // vertical component of the ballistic arc onto the top-down camera.
-  const drag = .36;
-  const seconds = flame ? -Math.log1p(-drag * Math.min(metres, 10.5) / 16) / drag : .3;
-  const ms = seconds * 1000;
-  const flight = { from, to, ms, drag: flame ? drag * seconds : 0,
-    lift: flame ? .5 * 9.81 * seconds ** 2 * cell / 1.5 * .64 : 0 };
-  const layers = [make(flame ? 1 : 0, from, cell * (flame ? .82 : 1) / 2, {
-    // A moving core must not inherit a static area mask at the launch point.
-    anchor: "projectile", rotation: flightPose(flight, 0).rotation, flight, duration: ms + 400 / 3, fadeOutMs: 400 / 3,
-    targetId: first.id,
-  })];
-  if (hit) layers.push(make(flame ? 2 : 1, to, cell * (flame ? .75 : 1) / 2,
-    { targetId: first.id, delay: ms, anchor: "target", attachedTo: "target", rotation: flightPose(flight, ms).rotation }));
-  return layers;
-}
-
 export function missileLayers({ score, effects, source, targets, cell, dpi, facts }) {
   const layers = [];
   if (!source) return layers;

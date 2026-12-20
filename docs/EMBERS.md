@@ -93,8 +93,11 @@ deve impedire la mutation canonica; il risultato è quindi best-effort.
 ### Fireball
 
 Fireball ha un renderer dedicato (`src/fireballVisualRenderer.js`), che parte
-prima del commit e disegna in locale il raggio e poi l'esplosione. L'esplosione
-parte a 2,2 s, quando la palla arriva nel clip del raggio.
+prima del commit e disegna in locale il raggio e poi l'esplosione. Le due clip
+sono del plugin: `/vfx/fire-palla-raggio-A.webm`, allungata solo in lunghezza, e
+`/vfx/fire-palla-scoppio-A.webm`, che parte al diciassettesimo fotogramma del
+raggio (567 ms). Con l'orologio del VTT il lancio aspetta 600 ms: registrare i
+danni ferma per un attimo la finestra del GM, e il raggio si perdeva.
 
 Il renderer non invia più nulla all'estensione Embers esterna: se Embers
 rispondeva dopo la sonda di 120 ms, i due renderer disegnavano due raggi

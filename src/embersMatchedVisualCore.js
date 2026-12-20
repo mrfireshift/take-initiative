@@ -128,9 +128,6 @@ const EFFECTS = freeze({
     "1st_Level/Arms_Of_Hadar/ArmsOfHadar_01_Dark_Purple_75OPA", 500, 500, "500x500", 5000,
   ),
   ...directed.effects,
-  burningHands: coneEffect(
-    "1st_Level/Burning_Hands/BurningHands_01_Regular_Orange", 600, 600, 600, 600, "600x600", 5570,
-  ),
   guidingBolt: targetEffect(
     "1st_Level/Guiding_Bolt/GuidingBolt_01_Regular_BlueYellow", 200,
     [5670, 5730, 5900, 6030, 6230],
@@ -155,9 +152,6 @@ const EFFECTS = freeze({
   cloudkill: circleEffect(
     "2nd_Level/Darkness/Opacities/Darkness_01_Green_75OPA", 200, 600, "600x600", 5000,
   ),
-  flamingSphere: circleEffect(
-    "2nd_Level/Flaming_Sphere/Opacities/FlamingSphere_01_Orange_75OPA", 100, 200, "200x200", 5040,
-  ),
   mistyStepOut: circleEffect(
     "2nd_Level/Misty_Step/MistyStep_01_Regular_Blue", 100, 400, "400x400", 3000,
   ),
@@ -166,9 +160,6 @@ const EFFECTS = freeze({
   ),
   gustOfWind: coneEffect(
     "2nd_Level/Gust_Of_Wind/GustOfWind_01_White", 200, 1200, 1200, 200, "1200x200", 4030,
-  ),
-  scorchingRay: targetEffect(
-    "2nd_Level/Scorching_Ray/ScorchingRay_01_Regular_Orange", 200, [1800, 1800, 1800, 2030, 2030],
   ),
   web: circleEffect(
     "2nd_Level/Web/Opacities/Web_01_White_01_75OPA", 100, 400, "400x400", 5040,
@@ -187,18 +178,6 @@ const EFFECTS = freeze({
   ),
   blackTentacles: circleEffect(
     "4th_Level/Black_Tentacles/BlackTentacles_01_Dark_Purple", 200, 600, "600x600", 5000,
-  ),
-  wallOfFireLine: wallEffect(
-    "4th_Level/Wall_Of_Fire/Opacities/WallOfFire_01_Yellow_75OPA", 100,
-    [
-      { distance: 100, width: 100, height: 100, suffix: "100x100" },
-      { distance: 200, width: 200, height: 100, suffix: "200x100" },
-      { distance: 300, width: 300, height: 100, suffix: "300x100" },
-      { distance: 500, width: 500, height: 100, suffix: "500x100" },
-    ], 4000,
-  ),
-  wallOfFireRing: circleEffect(
-    "4th_Level/Wall_Of_Fire/Opacities/WallOfFire_01_Yellow_Ring_75OPA", 100, 400, "400x400", 4000,
   ),
   antilifeShell: circleEffect(
     "5th_Level/Antilife_Shell/AntilifeShell_01_Blue_Circle", 100, 400, "400x400", 4000,
@@ -245,9 +224,6 @@ const EFFECTS = freeze({
   necromancyRuneLoop: circleEffect(
     "Generic/Magic_Signs/Runes/NecromancyRuneLoop_01_Regular_Green", 100, 400, "400x400", 5042,
   ),
-  impactFire: circleEffect(
-    "Generic/Impact/ImpactFire01_01_Regular_Orange", 100, 600, "600x600", 2267,
-  ),
   thornRing: circleEffect(
     "Generic/Nature/PlantGrowthRingPulse02_01_Regular_GreenRed", 100, 500, "500x500", 2958,
   ),
@@ -263,9 +239,6 @@ const EFFECTS = freeze({
   swordBurst: circleEffect(
     "Generic/Weapon_Attacks/Melee/GenericWhirlwind01_01_Regular_Orange", 100, 600, "800x600", 2800,
     [{ distance: 600, width: 800, height: 600, suffix: "800x600" }],
-  ),
-  bonfire: circleEffect(
-    "Generic/Fire/Campfire/Bonfire_01_Regular_Orange", 100, 400, "400x400", 4967,
   ),
 });
 
@@ -391,31 +364,14 @@ const wall = (effectId, options = {}) => ({
 
 const persistent = (options = {}) => ({ ...options, persistent: true });
 
-const WALL_OF_FIRE_VISUALS = freeze({
-  line: freeze([
-    wall("wallOfFireLine", persistent({
-      layer: "ATTACHMENT",
-      fitToArea: true,
-      widthCells: 1,
-      widthAnchor: "edge",
-    })),
-  ]),
-  ring: freeze([
-    circle("wallOfFireRing", "area", persistent({ layer: "ATTACHMENT" })),
-  ]),
-});
-
-
 const VISUALS = freeze({
   "dancing-lights": [circle("dancingLights", "target", persistent({ attachedTo: "target" }))],
   "eldritch-blast": [target("eldritchBlast")],
   ...directed.starts,
-  "burning-hands": [cone("burningHands", { attachedTo: "caster" })],
   "guiding-bolt": [
     target("guidingBolt"),
     circle("glintMany", "target", persistent({ delay: 3900, attachedTo: "target" })),
   ],
-  "flaming-sphere": [circle("flamingSphere", "area", persistent({ attachedTo: "zone" }))],
   "misty-step": [
     circle("mistyStepOut", "caster", { oneShot: true }),
     circle("mistyStepIn", "area", { delay: 1500, oneShot: true }),
@@ -429,15 +385,10 @@ const VISUALS = freeze({
     attachedTo: "caster",
     layer: "ATTACHMENT",
   }))],
-  "scorching-ray": [target("scorchingRay")],
   web: [circle("web", "area", persistent({ layer: "DRAWING" }))],
   fireball: [],
   "wind-wall": [wall("windWall", persistent())],
   "black-tentacles": [circle("blackTentacles", "area", persistent())],
-  // The selected placement choice decides which Embers blueprint is used.
-  // Keep the line as the legacy/default definition for callers without a
-  // choice; buildMatchedVisualEvent selects the ring branch explicitly.
-  "wall-of-fire": WALL_OF_FIRE_VISUALS.line,
   // The shared mobile aura owns the mechanical boundary. Keep one Embers
   // VideoItem attached to the caster so the VFX remains visible after its
   // startup frames; the renderer removes this intentional playback loop when
@@ -483,15 +434,8 @@ const VISUALS = freeze({
     circle("genericHealingPurple", "target", { scale: 1.4 }),
     circle("enchantmentRuneLoop", "target", persistent({ delay: 1100, scale: 1.6, attachedTo: "target" })),
   ],
-  // The flame on the target, then the leap to the second creature and its flame.
-  "tasha-lama-verdefiamma": [
-    circle("impactFire", "target", { targets: "first", scale: 2 }),
-    chain("greenProjectile", "greenProjectile", { delay: 700, skipPrimary: true }),
-    circle("impactFire", "target", { targets: "others", delay: 1400, scale: 2 }),
-  ],
   // An emanation of 1.5 m around the caster: the clip covers the caster's square and the eight around it.
   "tasha-turbine-di-spade": [circle("swordBurst", "caster", { radiusCells: 2 })],
-  "xanathar-creare-falo": [circle("bonfire", "area", persistent({ scale: 2, attachedTo: "zone" }))],
 });
 
 const END_VISUALS = freeze({
@@ -540,6 +484,10 @@ function normalizedPreview(preview, sceneDpi) {
   const widthAnchor = String(preview?.widthAnchor || "").trim();
   const origin = finitePoint(preview?.origin);
   const destination = finitePoint(preview?.destination);
+  // Several shapes confirmed together (Meteor Swarm, Fire Storm): the centre of each.
+  const areas = (Array.isArray(preview?.areas) ? preview.areas : [])
+    .map((area) => [finitePoint(area?.start), Number(area?.radius) > 0 ? null : finitePoint(area?.end)])
+    .filter(([from]) => from).map(([from, to]) => (to ? { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 } : from));
   return {
     type,
     start,
@@ -548,6 +496,7 @@ function normalizedPreview(preview, sceneDpi) {
     radius,
     ...(origin ? { origin } : {}),
     ...(destination ? { destination } : {}),
+    ...(areas.length ? { areas } : {}),
     ...(gridOrigin ? { gridOrigin } : {}),
     ...(widthSquares > 0 ? { widthSquares } : {}),
     ...(widthAnchor ? { widthAnchor } : {}),
@@ -780,16 +729,9 @@ function orderedTargetPoints(targetPoints, targetIds) {
     .filter(Boolean);
 }
 
-function visualsForSpell(normalizedSpellId, placementChoice = "") {
-  if (normalizedSpellId !== "wall-of-fire") return VISUALS[normalizedSpellId];
-  return String(placementChoice || "").trim().startsWith("ring-")
-    ? WALL_OF_FIRE_VISUALS.ring
-    : WALL_OF_FIRE_VISUALS.line;
-}
-
-export function getMatchedSpellVisualDefinition(spellId, placementChoice = "") {
+export function getMatchedSpellVisualDefinition(spellId) {
   const normalized = String(spellId || "").trim();
-  const visuals = visualsForSpell(normalized, placementChoice);
+  const visuals = VISUALS[normalized];
   if (!visuals) return null;
   return {
     spellId: normalized,
@@ -826,10 +768,7 @@ export function buildMatchedVisualEvent({
 } = {}) {
   const normalizedSpellId = String(spellId || "").trim();
   const normalizedPlacementChoice = String(placementChoice || "").trim();
-  const definition = getMatchedSpellVisualDefinition(
-    normalizedSpellId,
-    normalizedPlacementChoice,
-  );
+  const definition = getMatchedSpellVisualDefinition(normalizedSpellId);
   if (!definition || definition.usesExistingFireballRenderer) return null;
   const dpi = positiveNumber(preview?.dpi, positiveNumber(sceneDpi, 1));
   const normalizedTargets = (Array.isArray(targets) ? targets : [])
@@ -846,9 +785,11 @@ export function buildMatchedVisualEvent({
   const score = directionFor(normalizedSpellId);
   const normalizedCasterId = String(casterId || "").trim();
   const fieldIds = fallbackIds.length ? fallbackIds : normalizedTargets.map(t => t.id);
+  // Searing Smite ends on the creature that burns, not on the one whose weapon was ready.
+  const burned = mode === "end" && score?.encounter === "smite";
   const allowed = score && [...new Set(fieldIds)].filter(id => id && !(score.excludeSelf && id === normalizedCasterId));
   const targetPoints = score
-    ? (allowed.length ? orderedTargetPoints(normalizedTargets, allowed.slice(0, score.perSlot || score.areaTargets ? undefined : score.count)) : [])
+    ? (allowed.length ? orderedTargetPoints(normalizedTargets, allowed.slice(0, score.perSlot || score.areaTargets || burned ? undefined : score.count)) : [])
     : resolvedTargets.filter((targetValue) => targetValue.center);
   const normalizedZoneId = String(zoneId || "").trim();
   const casterTarget = normalizedTargets.find((targetValue) => (
@@ -864,7 +805,7 @@ export function buildMatchedVisualEvent({
     || casterTarget?.center
     || null;
   const sourceDiameter = positiveNumber(caster?.diameter, dpi);
-  if ((score?.selfOnly && !facts.cue) || (score?.selfDefault && !fieldIds.length)) {
+  if ((score?.selfOnly && !facts.cue && !burned) || (score?.selfDefault && !fieldIds.length)) {
     targetPoints.length = 0;
     if (source && normalizedCasterId) {
       targetPoints.push({ id: normalizedCasterId, center: source, diameter: sourceDiameter });

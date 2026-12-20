@@ -161,12 +161,14 @@ export function activeMatchedVisualLifecycles(items = [], {
       if (spellId === "entangle" && ctx?.staticZoneOwner) continue;
       if (spellId === "produce-flame" && item.metadata[ID + "/flameThrown"] === lifecycleId) continue;
       lifecycleEntry(map, lifecycleId, { spellId, casterId: text(spell.casterId) || itemId, targetIds: [itemId],
-        ...(["spirit-guardians","tasha-sudario-spirituale","blindness-deafness","bestow-curse","calm-emotions"].includes(spellId) ? { placementChoice: text(visualChoice(item, spell)) } : {}),
+        ...(["spirit-guardians","tasha-sudario-spirituale","blindness-deafness","bestow-curse","calm-emotions","fire-shield"].includes(spellId) ? { placementChoice: text(visualChoice(item, spell)) } : {}),
         ...(["branding-smite","phb2014-punizione-collerica","phb2014-punizione-incandescente"].includes(spellId)
           && itemId !== spell.casterId && ctx?.phase !== "prepare" ? { facts: { cue: "hit", fear: true } } : {}),
         ...(spellId === "mislead" && finitePoint(ctx?.doubleOrigin) ? { facts: { doubleOrigin: finitePoint(ctx.doubleOrigin) } } : {}),
         ...(spellId === "phb2014-colpo-intrappolante" && itemId !== spell.casterId ? { facts: { cue: "restrain" } } : {}),
         ...(spellId === "harm" ? { facts: { reduced: [itemId] } } : {}),
+        // Melf's meteors still to be thrown.
+        ...(Number.isInteger(ctx?.uses?.remaining) && spellId === "xanathar-minuscole-meteore-di-melf" ? { facts: { embers: ctx.uses.remaining } } : {}),
       });
     }
     const concentrations = meta[CONC_KEY] && typeof meta[CONC_KEY] === "object" ? Object.values(meta[CONC_KEY]) : [];

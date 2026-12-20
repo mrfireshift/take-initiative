@@ -249,6 +249,8 @@ const {
   mountFireballVisualRenderer,
   unmountFireballVisualRenderer,
 } = await import("../src/fireballVisualRenderer.js");
+const { EMBERS_ZONE_VISUAL_KEY } = await import("../src/embersVisualRehydrationCore.js");
+const { SPELL_STATIC_ZONE_META_KEY } = await import("../src/spellStaticZoneCore.js");
 const { ANIMATION_META_KEY, PREPARE_AHEAD_MS } = await import("../src/animationClockCore.js");
 const { FIREBALL_EXPLOSION_DELAY_MS } = await import("../src/fireballVisualCore.js");
 
@@ -314,22 +316,21 @@ test("AN-1: Fireball's ray at the cast, its explosion after its delay; a window 
   reactions.length = 0;
   const sent = emitFireballVisual({ preview, casterId: "caster-1", eventId: "an1-fireball", sceneEpoch: currentSceneEpoch(), targetIds: ["goblin-1", "caster-1", "goblin-2"] });
   await sent;
-  clockOffset = FIREBALL_EXPLOSION_DELAY_MS - 500;
   await sleep(250);
   const timings = localState.items.map(timingOf).filter(Boolean).map((timing) => timing.startAt).sort((a, b) => a - b);
   assert.equal(timings.length, 2, `ray and explosion made at once: ${JSON.stringify(localState.items.map((it) => it.metadata))}`);
-  assert.equal(timings[1] - timings[0], FIREBALL_EXPLOSION_DELAY_MS, "the explosion plays its delay after the ray");
+  assert.ok(Math.abs(timings[1] - timings[0] - FIREBALL_EXPLOSION_DELAY_MS) < 1, "the explosion plays its delay after the ray");
   // AN-2: the explosion lights the room in orange, the ball in flight does not.
   const lights = localState.items.map(timingOf).filter(Boolean).map((timing) => timing.light?.color ?? null).sort();
-  assert.deepEqual(lights, ["#ff8a3d", null].sort(), JSON.stringify(localState.items.map(timingOf)));
+  assert.deepEqual(lights, ["#ff9a4a", null].sort(), JSON.stringify(localState.items.map(timingOf)));
   // AN-3: the explosion stops at the walls as Fireball does (around corners); the ball in flight is whole.
   const clips = localState.items.map(timingOf).filter(Boolean).map((timing) => timing.clip?.block ?? null).sort();
   assert.deepEqual(clips, ["spread", null].sort());
-  // AN-4: as it bursts, the explosion tints the creatures it takes (not the caster) in orange and shakes the window.
+  // AN-4: as its fire reaches the edge, the explosion tints the creatures it takes (not the caster) in orange and shakes the window.
   const burst = timings[1];
-  assert.deepEqual(reactions.filter(([kind]) => kind === "hit").map(([, id, options]) => [id, options.color, options.at - burst]),
-    [["goblin-1", "#ff8a3d", 120], ["goblin-2", "#ff8a3d", 120]], JSON.stringify(reactions));
-  assert.deepEqual(reactions.filter(([kind]) => kind === "shake").map(([, options]) => [options.strength, options.at - burst]), [[0.8, 120]]);
+  assert.deepEqual(reactions.filter(([kind]) => kind === "hit").map(([, id, options]) => [id, options.color, Math.round(options.at - burst)]),
+    [["goblin-1", "#ff9a4a", 333], ["goblin-2", "#ff9a4a", 333]], JSON.stringify(reactions));
+  assert.deepEqual(reactions.filter(([kind]) => kind === "shake").map(([, options]) => [options.strength, Math.round(options.at - burst)]), [[0.8, 333]]);
   await unmountFireballVisualRenderer();
 });
 
@@ -404,3 +405,69 @@ test("Gathered Swarm: a window that comes late, with the token there already, do
   assert.ok(localState.items.length, "its clips play");
   assert.equal(open, 0, "the token stays where the scene has it");
 });
+
+// ---- The fire that lasts (fireScores.js): how it goes out, in this window.
+const clipOf = (item) => item.image?.url?.split("/").pop() || item.url?.split("/").pop() || "";
+const shown = () => localState.items.map(clipOf).sort();
+const zoneRoot = (instanceId, spellId, position = { x: 0, y: 0 }) => ({ id: instanceId + "-root", position, metadata: {
+  [SPELL_STATIC_ZONE_META_KEY]: { role: "root", instanceId, spellId, casterId: "caster-1" },
+  [EMBERS_ZONE_VISUAL_KEY]: { preview: { type: "square", start: { x: 300, y: 300 }, end: { x: 450, y: 450 }, dpi: 150 }, zonePosition: { x: 0, y: 0 } } } });
+async function withRenderer(t, run) {
+  resetLocal();
+  clockOffset = 0;
+  await unmountEmbersMatchedVisualRenderer();
+  mountEmbersMatchedVisualRenderer();
+  t.after(() => unmountEmbersMatchedVisualRenderer());
+  return run();
+}
+
+test("a zone's fire goes out where it burned, under its last clip; nothing is left after it", (t) => withRenderer(t, async () => {
+  const root = zoneRoot("fire-zone", "xanathar-creare-falo");
+  sceneItemsState.push(root);
+  await emitMatchedSpellVisual({ spellId: "xanathar-creare-falo", casterId: "caster-1", eventId: "falo", lifecycleId: "fire-zone", zoneId: root.id,
+    preview: root.metadata[EMBERS_ZONE_VISUAL_KEY].preview, sceneEpoch: currentSceneEpoch() });
+  clockOffset = 3000;
+  await sleep(300);
+  assert.ok(shown().includes("fire-falo-ciclo-A.webm"), JSON.stringify(shown()));
+  const loop = localState.items.find((item) => clipOf(item) === "fire-falo-ciclo-A.webm");
+  sceneItemsState.splice(sceneItemsState.findIndex(({ id }) => id === root.id), 1);
+  await emitMatchedSpellVisual({ spellId: "xanathar-creare-falo", casterId: "caster-1", targetIds: [], eventId: "falo:end", lifecycleId: "fire-zone", mode: "end", sceneEpoch: currentSceneEpoch() });
+  await sleep(120);
+  const last = localState.items.find((item) => clipOf(item) === "fire-falo-fine-A.webm");
+  assert.ok(last, JSON.stringify(shown()));
+  assert.deepEqual(last.position, loop.position);
+  assert.equal(last.layer, "DRAWING");
+  assert.ok(shown().includes("fire-falo-ciclo-A.webm"), "the loop stays until its last clip plays");
+  await sleep(700);
+  assert.ok(!shown().includes("fire-falo-ciclo-A.webm"), JSON.stringify(shown()));
+  assert.equal(localState.items.filter((item) => clipOf(item) === "fire-falo-fine-A.webm").length, 1, "once");
+}));
+
+test("a creature's fire goes out only where this window shows it", (t) => withRenderer(t, async () => {
+  const end = (lifecycleId) => emitMatchedSpellVisual({ spellId: "heat-metal", casterId: "caster-1", targetIds: ["target-1"], eventId: lifecycleId + ":end", lifecycleId, mode: "end", sceneEpoch: currentSceneEpoch() });
+  await end("cold");
+  await sleep(60);
+  assert.deepEqual(shown(), [], "it never burned here");
+  await emitMatchedSpellVisual({ spellId: "heat-metal", casterId: "caster-1", targetIds: ["target-1"], eventId: "hot", lifecycleId: "hot", sceneEpoch: currentSceneEpoch() });
+  clockOffset = 3000;
+  await sleep(300);
+  assert.ok(shown().includes("fire-metallo-ciclo-A.webm"), JSON.stringify(shown()));
+  await end("hot");
+  await sleep(120);
+  assert.deepEqual(["fire-metallo-ciclo-A.webm", "fire-metallo-fine-A.webm"].map((clip) => shown().includes(clip)), [true, true], "both, while the last clip is made ready");
+  await sleep(900);
+  assert.ok(!shown().includes("fire-metallo-ciclo-A.webm"), JSON.stringify(shown()));
+}));
+
+test("Melf's embers: the one that faces the point leaves, the others stay", (t) => withRenderer(t, async () => {
+  const spellId = "xanathar-minuscole-meteore-di-melf";
+  await emitMatchedSpellVisual({ spellId, casterId: "caster-1", targetIds: [], eventId: "melf", lifecycleId: "melf", facts: { embers: 3 }, sceneEpoch: currentSceneEpoch() });
+  clockOffset = 3000;
+  await sleep(300);
+  const loops = () => localState.items.filter((item) => clipOf(item) === "fire-melf-brace-ciclo-A.webm");
+  assert.equal(loops().length, 3, JSON.stringify(shown()));
+  await emitMatchedSpellVisual({ spellId, casterId: "caster-1", targetIds: [], eventId: "melf:1", lifecycleId: "melf:1", persistent: false,
+    preview: { type: "circle", start: { x: 700, y: 100 }, end: { x: 850, y: 100 }, radius: 150, dpi: 150 }, facts: { cue: "meteor", of: "melf" }, sceneEpoch: currentSceneEpoch() });
+  await sleep(700);
+  assert.equal(loops().length, 2, JSON.stringify(shown()));
+}));

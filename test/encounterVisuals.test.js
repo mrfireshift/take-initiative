@@ -19,8 +19,8 @@ const run = (k,facts = {},placementChoice = "",args = {}) => buildMatchedVisualE
 })?.layers || [];
 const names = layers => layers.map(l => l.effectId.split("-").slice(2,-1).join("-"));
 test("all approved clips are reachable, unique and local, previous scores keep their order", () => {
-  assert.equal(encounterScores.length,26);
-  assert.equal(new Set(spellDirections.map(s=>s.id)).size,126);
+  assert.equal(encounterScores.length,24);
+  assert.equal(new Set(spellDirections.map(s=>s.id)).size,148);
   assert.equal(spellDirections[53].id,"tasha-fortezza-della-mente");
   assert.ok(!matchedVisualAssetUrls().some(s => /HuntersMark|Moonbeam|SpiritualWeapon|Darkness_01_Black/.test(s)));
   for (const s of encounterScores) {
@@ -30,7 +30,7 @@ test("all approved clips are reachable, unique and local, previous scores keep t
       const event = rehearsal({id:s.id,actors,selected:["t"],dpi:150,option});
       for (const layer of event?.layers || []) {
         const plan = matchedVisualLayerPlan(layer,150);
-        assert.ok(plan.url.startsWith("/vfx/v-") && plan.scale > 0 && plan.duration > 0);
+        assert.ok(/^\/vfx\/(v|fire)-/.test(plan.url) && plan.scale > 0 && plan.duration > 0);
         seen.add(layer.effectId);
       }
     }
@@ -57,12 +57,11 @@ test("mark, hit, healing and sensory gates are authoritative", () => {
   assert.deepEqual(names(run("blind",{outcomes:{u:"passed"}},"assordato")),["still","deafened"]);
   assert.equal(limit(id("blind"),4),3);
   assert.equal(limit(id("bane"),4),6);
-  assert.deepEqual(names(run("rebuke",{outcomes:{t:"passed"}})),["retort"]);
   assert.deepEqual(names(run("hope")),["kindle","kindle","vigil","vigil"]);
 });
 test("selection, independent saves and movement never synthesize extra attacks", () => {
   const split = { outcomes:{t:"passed",u:"failed"} };
-  for (const k of ["faerie","bane","pattern","calm"]) {
+  for (const k of ["bane","pattern","calm"]) {
     assert.ok(run(k,split).every(l=>!l.targetId || l.targetId==="u"));
   }
   assert.deepEqual(names(run("pattern",{outcomes:{t:"passed",u:"immune"}})),["pattern"]);
@@ -84,9 +83,8 @@ test("rigid strikes preserve one contact and a separate conditional residue", ()
   const ranged = { ...melee,range:"ranged" };
   assert.deepEqual(names(run("smite")),["ready"]);
   const hit = run("smite",melee);
-  assert.deepEqual(names(hit),["swing","ignite","ember","burn"]);
-  for (const layer of hit.slice(0,3)) assert.equal(Math.round(layer.delay+layer.effect.accentMs),400);
-  assert.deepEqual(hit.slice(1,3).map(l=>Math.round(l.offsetMs*30/1000)),[5,4]);
+  assert.deepEqual(names(hit),["swing","blow","catch","burning"]);
+  for (const layer of hit.slice(0,2)) assert.equal(Math.round(layer.delay+layer.effect.accentMs),400);
   assert.deepEqual(names(run("wrath",{...melee,outcomes:{t:"passed"}})),["wrath-cut","wrath-hit"]);
   assert.deepEqual(names(run("thunder",{cue:"miss"})),["evade"]);
   assert.deepEqual(names(run("brand",ranged)),["brand-hit","beacon"]);
@@ -96,7 +94,7 @@ test("rigid strikes preserve one contact and a separate conditional residue", ()
   assert.deepEqual(run("zephyr",ranged),[]);
   assert.deepEqual(names(run("spirit",{cue:"miss"})),["spirit-miss"]);
   assert.deepEqual(names(run("spirit",melee)),["spirit-cut","spirit-hit"]);
-  assert.deepEqual(names(rehydrationLayers(hit)),["burn"]);
+  assert.deepEqual(names(rehydrationLayers(hit)),["burning"]);
   const c={phase:"resolve",cause:{spellId:id("smite"),instanceId:"L"},actor:{id:"c"},action:{attackOutcome:"miss"},targets:[{id:"t"}]};
   assert.equal(committedStrike({causality:c}),undefined);
   c.action.attackOutcome="hit";

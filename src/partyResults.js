@@ -25,6 +25,8 @@ export function areaVisualTargets(spellId, resolved, selected, cleanse) {
   return selected.filter(id => !(resolved.immuneIds || []).includes(id));
 }
 
+// The fires whose slot says how many clips: Melf's embers, Scorching Ray's rays.
+const slotCounts = (spellId) => ["xanathar-minuscole-meteore-di-melf", "scorching-ray"].includes(spellId);
 export function areaVisualFacts(plan) {
   const entries = plan.entries || [];
   const outcomes = { ...plan.command?.outcomes?.byTarget, ...plan.visualOutcomes };
@@ -44,7 +46,8 @@ export function areaVisualFacts(plan) {
   const darts = Object.fromEntries(entries.filter(e => e.change?.magicMissile).map(({ item, change }) => [
     item.id, { count: change.magicMissile.darts, shielded: change.magicMissile.shielded === true },
   ]));
-  return { outcomes, healed, reduced, damaged, affected: [...affected], ...(Object.keys(darts).length ? { darts } : {}) };
+  const slotLevel = plan.command?.spell?.slotLevel;
+  return { outcomes, healed, reduced, damaged, affected: [...affected], ...(slotLevel && slotCounts(plan.spell?.id) ? { slotLevel } : {}), ...(Object.keys(darts).length ? { darts } : {}) };
 }
 
 // Cutting Words, spent within the command of the damage it lowers: once for each Bard, on the creature that rolled.

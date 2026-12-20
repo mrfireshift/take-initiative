@@ -8,16 +8,9 @@ export const encounterScores = [
   {id: "inflict-wounds", name: "Infliggi ferite", level: 1, variant: "R", party: true, encounter: "inflict", count: 1, phases: [
     {id: "v-inflict-rend-R", clip: "v-inflict-rend-R", phase: "impact", anchor: "t", side: 320, dpi: 160, frames: 48, accent: 27},
   ] },
-  {id: "faerie-fire", name: "Luminescenza", level: 1, variant: "C", party: true, encounter: "faerie", count: 64, areaTargets: true, concentration: true, phases: [
-    {id: "v-faerie-volume-C", clip: "v-faerie-volume-C", phase: "cast", anchor: "z2", side: 600, dpi: 130, frames: 46, accent: 19},
-    {id: "v-faerie-outline-C", at: 9, clip: "v-faerie-outline-C", phase: "loop", anchor: "t", side: 320, dpi: 160, frames: 60, fade: 10, fadeOut: 14},
-  ] },
   {id: "moonbeam", name: "Bagliore lunare", level: 2, variant: "R", party: true, encounter: "moonbeam", count: 1, pointOnly: true, concentration: true, phases: [
     {id: "v-moonbeam-luna-R", clip: "v-moonbeam-luna-R", phase: "loop", anchor: "z1", side: 544, dpi: 136, frames: 90, fade: 12},
     {id: "v-moonbeam-ghost-R", clip: "v-moonbeam-ghost-R", phase: "impact", anchor: "t", side: 320, dpi: 160, frames: 35, when: "pulse", accent: 11},
-  ] },
-  {id: "hellish-rebuke", name: "Intimorire infernale", level: 1, variant: "A", party: true, encounter: "rebuke", count: 1, phases: [
-    {id: "v-rebuke-retort-A", clip: "v-rebuke-retort-A", phase: "impact", anchor: "t", side: 432, dpi: 144, frames: 39, accent: 11},
   ] },
   {id: "darkness", name: "Oscurità", level: 2, variant: "C", party: true, encounter: "dark", count: 1, pointOnly: true, concentration: true, phases: [
     {id: "v-dark-umbra-C", clip: "v-dark-umbra-C", phase: "loop", anchor: "z3", side: 600, dpi: 75, frames: 105, fade: 17, fadeOut: 14},
@@ -37,13 +30,15 @@ export const encounterScores = [
     {id: "v-spirit-spirit-hit-A", clip: "v-spirit-spirit-hit-A", phase: "impact", anchor: "t", side: 320, dpi: 128, frames: 26, at: 7, when: "hit", accent: 5},
     {id: "v-spirit-spirit-miss-A", clip: "v-spirit-spirit-miss-A", phase: "impact", anchor: "root", side: 432, dpi: 144, frames: 33, when: "miss", accent: 12},
   ] },
-  {id: "phb2014-punizione-incandescente", name: "Punizione Incandescente", level: 1, variant: "R", party: true, encounter: "smite", count: 1, selfOnly: true, concentration: true, phases: [
+  {id: "phb2014-punizione-incandescente", name: "Punizione Incandescente", level: 1, variant: "R", party: true, encounter: "smite", endsUnder: true, count: 1, selfOnly: true, concentration: true, phases: [
     {id: "v-smite-ready-R", clip: "v-smite-ready-R", phase: "loop", anchor: "c", side: 408, dpi: 136, frames: 48, offset: 22, fade: 6},
     {id: "v-smite-swing-R", clip: "v-smite-swing-R", phase: "impact", anchor: "c", side: 432, dpi: 144, frames: 33, when: "hit", fadeOut: 6, stop: 23, accent: 12},
-    {id: "v-smite-ignite-R", clip: "v-smite-ignite-R", phase: "impact", anchor: "t", side: 432, dpi: 144, frames: 30, at: 11, when: "hit", offset: 5, fade: 1, stop: 25, accent: 1},
-    {id: "v-smite-ember-R", clip: "v-smite-ember-R", phase: "impact", anchor: "t", side: 440, dpi: 176, frames: 25, at: 11, when: "hit", offset: 4, fade: 1, stop: 21, accent: 1},
-    {id: "v-smite-burn-R", clip: "v-smite-burn-R", phase: "loop", anchor: "t", side: 432, dpi: 144, frames: 60, at: 12, when: "hit", fade: 9, fadeOut: 12},
-    {id: "v-smite-flare-R", clip: "v-smite-flare-R", phase: "impact", anchor: "t", side: 440, dpi: 176, frames: 23, when: "flare", accent: 5},
+    // The blow lands with the swing, and the creature keeps burning (fire-family 010).
+    {id: "v-smite-blow-A", clip: "fire-dardo-colpo-A", phase: "impact", anchor: "t", side: 480, dpi: 160, frames: 30, at: 9, size: .85, when: "hit", accent: 3, turn: true, z: 1},
+    {id: "v-smite-catch-A", clip: "fire-punizione-accensione-A", phase: "impact", anchor: "t", side: 416, dpi: 160, frames: 42, at: 10, when: "hit", accent: 10, z: 2},
+    {id: "v-smite-burning-A", clip: "fire-punizione-ciclo-A", phase: "loop", anchor: "t", side: 416, dpi: 160, frames: 120, at: 40, when: "hit", offset: 120, fade: 10, fadeOut: 6},
+    {id: "v-smite-flare-A", clip: "fire-punizione-vampata-A", phase: "impact", anchor: "t", side: 480, dpi: 160, frames: 30, when: "flare", accent: 6, z: 2},
+    {id: "v-smite-out-A", clip: "fire-punizione-fine-A", phase: "end", anchor: "t", side: 416, dpi: 160, frames: 34, when: "end", accent: 2},
   ] },
   {id: "lesser-restoration", name: "Ristorare inferiore", level: 2, variant: "R", party: true, encounter: "lesser", count: 1, phases: [
     {id: "v-lesser-absolve-R", clip: "v-lesser-absolve-R", phase: "impact", anchor: "t", side: 520, dpi: 208, frames: 46, accent: 15},
@@ -96,7 +91,7 @@ export const encounterScores = [
   ] },
   {id: "glyph-of-warding", name: "Glifo di interdizione", level: 3, variant: "A", party: true, encounter: "glyph", count: 1, pointOnly: true, phases: [
     {id: "v-glyph-seal-A", clip: "v-glyph-seal-A", phase: "impact", anchor: "site", side: 640, dpi: 256, frames: 37, when: "trigger", accent: 16},
-    {id: "v-glyph-fire-A", clip: "v-glyph-fire-A", phase: "impact", anchor: "z4", side: 720, dpi: 72, frames: 47, at: 16, when: "fire", accent: 7},
+    {id: "v-glyph-fire-A", clip: "fire-palla-scoppio-A", phase: "impact", anchor: "z4", side: 1008, dpi: 96, frames: 46, at: 13, when: "fire", accent: 10, z: 1},
     {id: "v-glyph-shock-A", clip: "v-glyph-shock-A", phase: "impact", anchor: "z4", side: 720, dpi: 72, frames: 31, at: 16, when: "shock", accent: 7},
     {id: "v-glyph-ice-A", clip: "v-glyph-ice-A", phase: "impact", anchor: "z4", side: 720, dpi: 72, frames: 42, at: 16, when: "ice", accent: 7},
     {id: "v-glyph-acid-A", clip: "v-glyph-acid-A", phase: "impact", anchor: "z4", side: 720, dpi: 72, frames: 45, at: 16, when: "acid", accent: 7},

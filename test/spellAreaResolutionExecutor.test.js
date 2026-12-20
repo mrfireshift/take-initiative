@@ -145,7 +145,7 @@ test("i visual area usano l'epoch del renderer e non quello privato del workflow
   );
   assert.equal(
     [...executorSource.matchAll(/sceneEpoch: visualSceneEpoch/gu)].length,
-    9, // Includes the separate save on entering grease or ending a turn there.
+    10, // Includes the separate save on entering grease or ending a turn there, and the later moments of a fire zone.
     "fireball, teletrasporto e tutti i rami matched devono condividere l'epoch visuale",
   );
 });

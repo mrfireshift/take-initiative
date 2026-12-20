@@ -164,6 +164,11 @@ const TINTS = [
     "xanathar-investitura-del-ghiaccio", "xanathar-sciame-di-palle-di-neve-di-snilloc", "phb2014-armatura-di-agathys"]],
   ["#b9d4ff", ["lightning-bolt", "chain-lightning", "tasha-lenza-elettrizzante", "phb2014-dardo-stregato", "phb2014-freccia-folgorante",
     "xanathar-sfera-della-tempesta", "call-lightning"]],
+  ["#ffb27a", ["fire-bolt", "produce-flame", "scorching-ray", "xanathar-frecce-infuocate", "burning-hands", "xanathar-vampa-di-aganazzar",
+    "xanathar-immolazione", "hellish-rebuke", "xanathar-investitura-della-fiamma", "flame-blade", "heat-metal", "wall-of-fire", "flaming-sphere",
+    "xanathar-creare-falo", "xanathar-controllare-fiamme", "incendiary-cloud", "xanathar-pirotecnica", "delayed-blast-fireball", "flame-strike", "fire-storm", "meteor-swarm",
+    "xanathar-minuscole-meteore-di-melf", "fire-shield"]],
+  ["#b9f08a", ["tasha-lama-verdefiamma"]],
   ["#b5dc5a", ["acid-arrow", "xanathar-sfera-al-vetriolo", "tasha-miscela-caustica-di-tasha", "acid-splash", "xanathar-ferocia-primordiale"]],
 ];
 export const elementTint = (spellId) => TINTS.find(([, ids]) => ids.includes(spellId))?.[0] || "#ffffff";

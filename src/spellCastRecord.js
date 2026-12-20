@@ -110,6 +110,8 @@ export async function executeSpellCastRecord({
     ...(blocked ? { facts: { blocked } } : {}),
     ...(spell?.id === "vicious-mockery" && targets.length === 1 && targets[0] === castContext?.mockeryTarget
       ? { facts: mockeryFacts(items.find(t => t.id === targets[0]), "failed") } : {}),
+    // One ray for each target, and one more for each slot above the second.
+    ...(spell?.id === "scorching-ray" ? { facts: { slotLevel: castContext?.slotLevel } } : {}),
     // The attack console alone confirms individual strikes and the optional teleport.
     ...(spell?.id === "xanathar-colpo-del-vento-dacciaio" ? { facts: { recordOnly: true } } : {}),
     persistent: false,

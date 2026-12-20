@@ -47,12 +47,10 @@ test("grease spreads once, reloads the pool and only splashes on a failed save",
 });
 test("faerie fire illuminates its cube once, with a separate delayed outline for an affected subject", () => {
   const layers = cast("faerie-fire", square, { one: "passed", two: "failed" });
-  assert.deepEqual(names(layers), ["v-faerie-volume-C", "v-faerie-outline-C"]);
-  assert.equal(layers[0].radius, 300);
+  assert.deepEqual(layers.map((l) => l.effect.asset.slice(5, -5)), ["fire-luminescenza-pulviscolo-A", "fire-luminescenza-bordo-A", "v-faerie-outline-C"]);
   assert.equal(layers[0].targetId, undefined);
-  assert.equal(layers[1].targetId, "two");
-  assert.equal(layers[1].delay, 300);
-  assert.deepEqual(names(reload(layers)), ["v-faerie-outline-C"]);
-  assert.deepEqual(names(cast("faerie-fire", square, { one: "immune", two: "passed" })), ["v-faerie-volume-C"]);
+  assert.deepEqual(layers.slice(1).map((l) => [l.targetId, Math.round(l.delay * 30 / 1000)]), [["two", 9], ["two", 45]]);
+  assert.deepEqual(names(reload(layers)), ["e-faerie-fire-2"]);
+  assert.deepEqual(names(cast("faerie-fire", square, { one: "immune", two: "passed" })), ["e-faerie-fire-0"]);
   assert.deepEqual(names(cast("faerie-fire", null, { one: "immune", two: "passed" })), []);
 });

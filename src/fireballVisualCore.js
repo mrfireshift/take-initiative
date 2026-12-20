@@ -3,25 +3,16 @@ import { ID } from "./constants.js";
 export const FIREBALL_VISUAL_CHANNEL = `${ID}/fireball-visual`;
 export const FIREBALL_VISUAL_EVENT_TYPE = "fireball";
 export const FIREBALL_LOCAL_ANIMATION_MS = 1200;
-export const FIREBALL_WEBM_ANIMATION_MS = 4040;
-export const FIREBALL_EXPLOSION_DELAY_MS = 2200;
-export const FIREBALL_WEBM_EFFECT_DPI = 200;
-export const FIREBALL_ASSET_BASE_URL = "https://jb2a-free.s3.eu-west-3.amazonaws.com";
-
-const FIREBALL_BEAM_VARIANTS = Object.freeze([
-  { distance: 200, width: 600, height: 400, suffix: "05ft_600x400" },
-  { distance: 600, width: 1000, height: 400, suffix: "15ft_1000x400" },
-  { distance: 1200, width: 1600, height: 400, suffix: "30ft_1600x400" },
-  { distance: 2400, width: 2800, height: 400, suffix: "60ft_2800x400" },
-  { distance: 3600, width: 4000, height: 400, suffix: "90ft_4000x400" },
-]);
-
-const FIREBALL_EXPLOSION_VARIANT = Object.freeze({
-  distance: 800,
-  width: 800,
-  height: 800,
-  suffix: "800x800",
-});
+// The studio's clips (fire-family 003 and 008), 30 fps: the ray thins out where it lands, and the explosion swells from there.
+const FRAME_MS = 1000 / 30;
+const FIREBALL_BEAM = Object.freeze({ url: "/vfx/fire-palla-raggio-A.webm", width: 2240, height: 320, dpi: 160, squares: 12, duration: 30 * FRAME_MS });
+const FIREBALL_EXPLOSION = Object.freeze({ url: "/vfx/fire-palla-scoppio-A.webm", width: 1008, height: 1008, dpi: 96, squares: 8, duration: 46 * FRAME_MS });
+// The frame on which its fire has reached its edge.
+export const FIREBALL_EXPLOSION_ACCENT_MS = 10 * FRAME_MS;
+// The explosion starts on the ray's seventeenth frame.
+export const FIREBALL_EXPLOSION_DELAY_MS = 17 * FRAME_MS;
+// With the host's clock the cast waits this long, so every window has the clips open.
+export const FIREBALL_PREPARE_MS = 600;
 
 function finitePoint(value) {
   const x = Number(value?.x);
@@ -31,27 +22,6 @@ function finitePoint(value) {
 
 function distanceBetween(left, right) {
   return Math.hypot(left.x - right.x, left.y - right.y);
-}
-
-function fireballAssetUrl(basename, suffix) {
-  return `${FIREBALL_ASSET_BASE_URL}/3rd_Level/Fireball/${basename}_${suffix}.webm`;
-}
-
-// Every clip address of Fireball's visual (F3-D9 of take-initiative-vtt: the VTT's host keeps them ahead of play).
-export function fireballAssetUrls() {
-  return [
-    fireballAssetUrl("FireballExplosion_01_Orange", FIREBALL_EXPLOSION_VARIANT.suffix),
-    ...FIREBALL_BEAM_VARIANTS.map((variant) => fireballAssetUrl("FireballBeam_01_Orange", variant.suffix)),
-  ];
-}
-
-function nearestBeamVariant(distanceInGridUnits) {
-  const targetDistance = Math.max(0, Number(distanceInGridUnits) || 0) * FIREBALL_WEBM_EFFECT_DPI;
-  return FIREBALL_BEAM_VARIANTS.reduce((closest, variant) => {
-    const currentDistance = Math.abs(targetDistance - variant.distance);
-    const closestDistance = Math.abs(targetDistance - closest.distance);
-    return currentDistance < closestDistance ? variant : closest;
-  });
 }
 
 export function fireballRadiusFromPreview(preview) {
@@ -104,43 +74,18 @@ export function fireballVideoPlan(event) {
     return null;
   }
 
-  const diameterInGridUnits = (radius * 2) / sceneDpi;
   const source = finitePoint(event?.source);
-  const beamDistanceInGridUnits = source
-    ? distanceBetween(source, center) / sceneDpi
-    : 0;
-  const beamVariant = beamDistanceInGridUnits > 0
-    ? nearestBeamVariant(beamDistanceInGridUnits)
-    : null;
-
+  const distance = source ? distanceBetween(source, center) / sceneDpi : 0;
+  // Both keep one square around what they draw: the ray is stretched along its way only.
+  const placed = ({ url, width, height, dpi, duration }, rest) => ({ url, width, height, dpi, duration, offset: { x: 0.5, y: 0.5 }, ...rest });
+  const size = (radius * 2) / sceneDpi / FIREBALL_EXPLOSION.squares;
   return {
-    explosion: {
-      url: fireballAssetUrl("FireballExplosion_01_Orange", FIREBALL_EXPLOSION_VARIANT.suffix),
-      width: FIREBALL_EXPLOSION_VARIANT.width,
-      height: FIREBALL_EXPLOSION_VARIANT.height,
-      variantDistance: FIREBALL_EXPLOSION_VARIANT.distance,
-      sizeInGridUnits: diameterInGridUnits,
-      scale: diameterInGridUnits / (FIREBALL_EXPLOSION_VARIANT.distance / FIREBALL_WEBM_EFFECT_DPI),
-      position: center,
-      rotation: 0,
-      offset: { x: 0.5, y: 0.5 },
-    },
-    beam: beamVariant
-      ? {
-        url: fireballAssetUrl("FireballBeam_01_Orange", beamVariant.suffix),
-        width: beamVariant.width,
-        height: beamVariant.height,
-        variantDistance: beamVariant.distance,
-        sizeInGridUnits: beamDistanceInGridUnits,
-        scale: beamDistanceInGridUnits / (beamVariant.distance / FIREBALL_WEBM_EFFECT_DPI),
-        position: source,
-        rotation: Math.atan2(center.y - source.y, center.x - source.x) * (180 / Math.PI),
-        offset: { x: 0.5, y: 0.5 },
-      }
+    explosion: placed(FIREBALL_EXPLOSION, { scale: { x: size, y: size }, position: center, rotation: 0 }),
+    beam: distance > 0
+      ? placed(FIREBALL_BEAM, { scale: { x: distance / FIREBALL_BEAM.squares, y: 1 }, position: source,
+        rotation: Math.atan2(center.y - source.y, center.x - source.x) * (180 / Math.PI) })
       : null,
-    // The ball lands 2.2 s into the beam clip: the explosion starts then, not 0.8 s later.
-    explosionDelay: beamVariant ? FIREBALL_EXPLOSION_DELAY_MS : 0,
-    duration: FIREBALL_WEBM_ANIMATION_MS,
+    explosionDelay: distance > 0 ? FIREBALL_EXPLOSION_DELAY_MS : 0,
   };
 }
 

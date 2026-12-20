@@ -35,7 +35,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | A16. Stabilizzare e riportare in vita (CAP-STABILIZE) | 4 |
 | A17. Tre incantesimi singoli e il terreno (CAP-DURATION, CAP-MODE, CAP-REPEAT-HEAL, CAP-TERRAIN) | 7 |
 | A18. PF massimi (CAP-MAXHP) | 12 |
-| **B. Console attacchi, mostri e capacità** | **446** |
+| **B. Console attacchi, mostri e capacità** | **463** |
 | B1. Pannello attacchi, lotti 1–5 | 27 |
 | B2. Pannello attacchi dopo la prova dell'utente | 15 |
 | B3. Console Boss (lotto 7) | 9 |
@@ -112,6 +112,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B83. Animazioni del Ranger | 10 |
 | B84. Animazioni di ghiaccio, fulmine, acido e tuono | 12 |
 | B85. Catene di Blocca persone, Blocca mostri e Abiurare Nemico | 4 |
+| B86. Animazioni del fuoco | 17 |
 | **C. Tracker e UX** | **79** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
@@ -155,7 +156,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **947** |
+| **Totale** | **964** |
 
 ## A. Incantesimi
 
@@ -1487,6 +1488,28 @@ Fonte: INT-20, test in `test/embersMatchedVisualCore.test.js` e `test/paladinVis
 - [ ] **Blocca mostri su una creatura Grande o più grande:** la catena segue la misura della pedina. Spostando la pedina la segue; finito l'incantesimo sparisce.
 - [ ] **Abiurare Nemico:** la catena viola si chiude col lucchetto sul bersaglio che fallisce e resta fino alla fine. Si distingue a colpo d'occhio da Blocca persone, anche su una mappa chiara.
 - [ ] **Rientro:** con una catena attiva, un altro giocatore ricarica la pagina nel VTT: la catena torna anche a lui, senza ripetere la chiusura.
+
+### B86. Animazioni del fuoco
+
+Fonte: INT-19, test in `test/fireVisuals.test.js`. Le voci sono nuove. Provate solo in una stanza sintetica: qui contano la fluidità sul computer vero e la lettura dal tavolo. Da provare su Owlbear e sul VTT.
+
+- [ ] **Dardi e raggi:** Dardo di fuoco, Raggio rovente su tre bersagli e Produrre fiamma lanciata dalla console attacchi. Se manca, il dardo passa oltre. Intimorire infernale scoppia sull'aggressore.
+- [ ] **Palla di fuoco:** il raggio parte dall'incantatore, si assottiglia e sparisce, poi l'esplosione riempie i 6 m. Le cifre tornano leggibili in meno di due secondi.
+- [ ] **Palla di fuoco ritardata:** la perla resta nel punto scelto. Con **Detona** si stringe per due secondi, poi scoppia.
+- [ ] **Soffi e linee:** Mani brucianti, Vampa di Aganazzar e la linea dell'Investitura della Fiamma riempiono la loro area, dal lato giusto.
+- [ ] **Grandi aree:** Colpo infuocato, Tempesta di fuoco con più cubi e Sciame di meteore con quattro esplosioni. I cubi e le meteore cadono uno dopo l'altro.
+- [ ] **Fuoco addosso:** Immolazione, Riscaldare il metallo e il suo impulso di **Ripeti calore**, Investitura della Fiamma, Scudo di fuoco caldo e gelido. Seguono la pedina, lasciano leggere la cifra e si spengono con la loro clip.
+- [ ] **Scudo di fuoco colpito:** chi colpisce l'incantatore in mischia riceve la frustata del colore giusto, calda o gelida.
+- [ ] **Fiamme in mano:** Lama infuocata, Produrre fiamma e Fiamma perenne insieme sulla stessa pedina. Il colpo della Lama e quello delle Frecce infuocate partono dai pulsanti «Solo animazione» della scheda, con il bersaglio selezionato.
+- [ ] **Muro di fuoco:** in linea con il lato caldo a sinistra e a destra, e ad anello. Le fiamme si allungano dal lato che scotta.
+- [ ] **Sfera infuocata:** trascinata, rotola e lascia una scia. Chi finisce il turno accanto, con il TS fallito, prende una vampata.
+- [ ] **Creare falò e Nube incendiaria:** il falò sta nella sua casella, sotto le pedine. La nube si allarga, resta e si dirada alla fine.
+- [ ] **Minuscole meteore di Melf:** sei braci girano attorno all'incantatore. A ogni meteora una brace parte e ne resta una in meno.
+- [ ] **Punizione Incandescente:** lama pronta, colpo, poi il bersaglio continua a bruciare. A inizio turno, con il TS fallito, la fiamma divampa; con il TS superato si spegne.
+- [ ] **Luminescenza:** il pulviscolo riempie il cubo, il bordo si accende attorno a chi fallisce e si spegne alla fine.
+- [ ] **Controllare fiamme:** sulla scheda di chi conosce il trucchetto, quattro pulsanti «solo VFX». Con un oggetto in fiamme selezionato: Estendi, Divampa, Spegni, Dai forma. La fiamma resta qualche secondo, poi si spegne.
+- [ ] **Pirotecnica, Glifo di interdizione con Fuoco, Lama verdefiamma:** scintille o fumo secondo la scelta; l'esplosione del glifo copre i 6 m; la fiamma verde salta sulla seconda creatura.
+- [ ] **Rientro:** con un effetto che resta acceso, un altro giocatore ricarica la pagina nel VTT: l'effetto torna anche a lui.
 
 ## C. Tracker e UX
 

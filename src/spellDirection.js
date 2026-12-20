@@ -4,6 +4,7 @@ import { partyScores } from "./partyScores.js";
 import { encounterScores } from "./encounterScores.js";
 import { featureScores } from "./featureScores.js";
 import { elementScores } from "./elementScores.js";
+import { fireScores } from "./fireScores.js";
 // Frame zero is the cast (T), not the start of the reference movie. The game supplies
 // the resolved beneficiaries and the lifetime. Slot limits below are for previews only.
 const scores = [
@@ -68,6 +69,7 @@ const scores = [
   ...utilityScores,
   ...actionScores,
   ...elementScores,
+  ...fireScores,
 ];
 
 const frozen = entries => Object.freeze(entries.map(score => Object.freeze({

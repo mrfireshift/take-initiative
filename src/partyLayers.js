@@ -1,6 +1,6 @@
 // Placement for the approved party catalog. The caller supplies committed outcomes,
 // not a simulation of saves, damage or spell duration. Coordinates are scene pixels.
-import { projectileLayers, missileLayers } from "./flight.js";
+import { missileLayers } from "./flight.js";
 import { encounterLayers } from "./encounterLayers.js";
 import { whirlDelay } from "./featureScores.js";
 import { elementLayers } from "./elementLayers.js";
@@ -49,12 +49,10 @@ function accepts(when, facts, id, choice) {
 export function partyLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale,
   preview, placement, choice, facts, zoneId }) {
   if (score.encounter) return encounterLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale, placement, choice, facts, zoneId });
-  if (score.elemental) return elementLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale, preview, placement, facts, zoneId });
+  if (score.elemental) return elementLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale, preview, placement, choice, facts, zoneId });
   if ((score.id === "shatter" || score.place) && !valid(placement)) return [];
   const scale = Number(gridScale?.multiplier);
   const cell = scale > 0 ? dpi * (/^m/i.test(gridScale.unit) ? 1.5 : 5) / scale : dpi;
-  if (mode === "start" && ["fire-bolt", "produce-flame"].includes(score.id))
-    return projectileLayers({ score, effects, source, targets, cell, diameter, facts });
   if (mode === "start" && score.id === "magic-missile")
     return missileLayers({ score, effects, source, targets, cell, dpi, facts });
   const center = placement || targets[0]?.center;

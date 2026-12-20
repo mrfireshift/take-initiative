@@ -26,9 +26,9 @@ const sampleGeometry = {
 };
 
 test("il mapping delle regie e dei trucchetti rimane univoco", () => {
-  // The ice, lightning, acid and thunder spells add fourteen that had no animation.
-  assert.equal(EMBERS_MATCHED_SPELL_IDS.length, 159);
-  assert.equal(new Set(EMBERS_MATCHED_SPELL_IDS).size, 159);
+  // The ice, lightning, acid and thunder spells add fourteen that had no animation, the fire spells sixteen.
+  assert.equal(EMBERS_MATCHED_SPELL_IDS.length, 175);
+  assert.equal(new Set(EMBERS_MATCHED_SPELL_IDS).size, 175);
   for (const spellId of EMBERS_MATCHED_SPELL_IDS) {
     assert.ok(getMatchedSpellVisualDefinition(spellId), spellId);
   }
@@ -82,6 +82,7 @@ test("tutte le entry non-Fireball producono almeno un layer WebM con geometria v
         "inflict-wounds": { outcomes: { "target-1": "hit" } }, "revivify": { revived: ["target-1"] },
         "lesser-restoration": { cleansed: ["target-1"] }, "xanathar-colpo-dello-zefiro": { cue: "move" },
         "wall-of-ice": { panels: [{ id: "panel-1", index: 1, start: { x: 0, y: 0 }, end: { x: 300, y: 0 } }] }, "storm-of-vengeance": { cue: "hail" },
+        "xanathar-controllare-fiamme": { cue: "swell" },
       }[spellId],
     });
     assert.ok(event, spellId);
@@ -107,7 +108,7 @@ test("l'area usa il raggio scena e il target mantiene la rotazione", () => {
   assert.match(plan.url, /CloudOfDaggers_01_Light_Blue_400x400\.webm$/);
 
   const projectile = buildMatchedVisualEvent({
-    spellId: "fire-bolt",
+    spellId: "chill-touch",
     eventId: "bolt-event",
     ...sampleGeometry,
   });
@@ -421,10 +422,7 @@ test("Sfera Infuocata aggancia il WebM al root della zona mobile", () => {
     sceneDpi: 100,
   });
   assert.equal(event.zoneId, "zone-root-1");
-  assert.equal(event.layers.length, 1);
-  assert.equal(event.layers[0].persistent, true);
-  assert.equal(event.layers[0].attachedTo, "zone");
-  assert.equal(event.layers[0].anchor, "area");
+  assert.deepEqual(event.layers.map((layer) => [layer.persistent, layer.attachedTo, layer.anchor]), [[false, "", "area"], [true, "zone", "area"]]);
 });
 
 test("Bagliore Lunare aggancia il loop al root della zona mobile", () => {
@@ -478,7 +476,7 @@ test("Turbine mette l'Embers sotto i token e lo aggancia al root della zona", ()
   assert.equal(whirlwind.anchor, "area");
 });
 
-test("Muro di Fuoco seleziona una sola geometria e usa la variante giallo-fuoco", () => {
+test("Muro di Fuoco seleziona una sola geometria e brucia dal lato scelto", () => {
   const line = buildMatchedVisualEvent({
     spellId: "wall-of-fire",
     placementChoice: "line-hot-right",
@@ -497,20 +495,12 @@ test("Muro di Fuoco seleziona una sola geometria e usa la variante giallo-fuoco"
     },
     sceneDpi: 100,
   });
-  assert.equal(line.layers.length, 1);
-  assert.equal(line.layers[0].effectId, "wallOfFireLine");
-  assert.equal(line.layers[0].kind, "wall");
-  assert.equal(line.layers[0].persistent, true);
-  assert.equal(line.layers[0].layer, "ATTACHMENT");
+  // It catches, then burns: twelve squares long, its base along the middle of its squares, turned to the side that burns.
+  assert.deepEqual(line.layers.map((layer) => [layer.effect.asset, layer.persistent, layer.layer, layer.rotation, layer.mirror]), [
+    ["/vfx/fire-muro-accensione-A.webm", false, "DRAWING", 180, true], ["/vfx/fire-muro-ciclo-A.webm", true, "DRAWING", 180, true]]);
   assert.equal(line.placementChoice, "line-hot-right");
-  assert.deepEqual(line.layers[0].source, { x: 100, y: 150 });
-  assert.deepEqual(line.layers[0].destination, { x: 1300, y: 150 });
-  assert.match(
-    matchedVisualLayerPlan(line.layers[0], line.dpi).url,
-    /WallOfFire_01_Yellow_75OPA_500x100\.webm$/,
-  );
-  const linePlan = matchedVisualLayerPlan(line.layers[0], line.dpi);
-  assert.equal(linePlan.scaleY, linePlan.scale);
+  assert.deepEqual(line.layers[0].center, { x: 700, y: 150 });
+  assert.equal(matchedVisualLayerPlan(line.layers[0], line.dpi).scale, 1);
 
   const ring = buildMatchedVisualEvent({
     spellId: "wall-of-fire",
@@ -528,16 +518,9 @@ test("Muro di Fuoco seleziona una sola geometria e usa la variante giallo-fuoco"
     },
     sceneDpi: 100,
   });
-  assert.equal(ring.layers.length, 1);
-  assert.equal(ring.layers[0].effectId, "wallOfFireRing");
-  assert.equal(ring.layers[0].kind, "circle");
-  assert.equal(ring.layers[0].persistent, true);
-  assert.equal(ring.layers[0].layer, "ATTACHMENT");
+  assert.deepEqual(ring.layers.map((layer) => [layer.effect.asset, layer.kind, layer.persistent, layer.layer]), [
+    ["/vfx/fire-anello-dentro-accensione-A.webm", "circle", false, "DRAWING"], ["/vfx/fire-anello-dentro-ciclo-A.webm", "circle", true, "DRAWING"]]);
   assert.equal(ring.placementChoice, "ring-hot-inside");
-  assert.match(
-    matchedVisualLayerPlan(ring.layers[0], ring.dpi).url,
-    /WallOfFire_01_Yellow_Ring_75OPA_400x400\.webm$/,
-  );
 });
 
 test("Sortilegio separa intro one-shot PROP e loop agganciato al bersaglio", () => {
@@ -712,7 +695,7 @@ const cantripEvent = (spellId, targetIds = ["target-1"]) => buildMatchedVisualEv
 test("i trucchetti della console usano il catalogo locale o JB2A con la variante per la distanza", () => {
   const urls = (spellId, targetIds) => cantripEvent(spellId, targetIds).layers.map((layer) => matchedVisualLayerPlan(layer, 150).url.split("/").pop());
   assert.deepEqual(urls("chill-touch"), ["RangedProjectile04_01_Regular_Green_15ft_1000x400.webm", "NecromancyRuneLoop_01_Regular_Green_400x400.webm"]);
-  assert.deepEqual(urls("produce-flame"), ["u-palm-C.webm"]);
+  assert.deepEqual(urls("produce-flame"), ["fire-mano-accensione-A.webm", "fire-mano-ciclo-A.webm"]);
   assert.deepEqual(urls("poison-spray"), ["BreathWeapon_Poison01_Regular_Green_30ft_Cone_Burst_600x600.webm"]);
   for (const spellId of ["shocking-grasp", "phb2014-frusta-di-spine", "vicious-mockery", "xanathar-infestazione",
     "tasha-scheggia-della-mente", "xanathar-parola-radiosa", "tasha-turbine-di-spade"]) {
@@ -727,20 +710,19 @@ test("i loop dei trucchetti con pill restano attaccati al bersaglio; gli altri s
   assert.deepEqual(loops("shocking-grasp"), []);
   assert.deepEqual(loops("vicious-mockery"), []);
   assert.deepEqual(loops("tasha-scheggia-della-mente"), [["enchantmentRuneLoop", "target"]]);
-  assert.deepEqual(loops("produce-flame"), [["u-palm-C", "caster"]]);
+  assert.deepEqual(loops("produce-flame"), [["e-produce-flame-1", "caster"]]);
   for (const spellId of ["phb2014-frusta-di-spine", "poison-spray",
     "xanathar-infestazione", "xanathar-parola-radiosa", "tasha-turbine-di-spade"]) {
     assert.deepEqual(loops(spellId), [], spellId);
   }
-  assert.equal(getMatchedSpellVisualDefinition("xanathar-creare-falo").visuals[0].attachedTo, "zone", "Create Bonfire loops on its zone");
 });
 
 test("Lama Verdefiamma: fiamma sul bersaglio, salto dal bersaglio alla seconda creatura, fiamma sulla seconda", () => {
   const event = cantripEvent("tasha-lama-verdefiamma", ["target-1", "target-2"]);
   assert.deepEqual(event.layers.map((layer) => [layer.kind, layer.effectId, layer.targetId, layer.delay]), [
-    ["circle", "impactFire", "target-1", 0],
-    ["target", "greenProjectile", "target-2", 700],
-    ["circle", "impactFire", "target-2", 1400],
+    ["circle", "e-tasha-lama-verdefiamma-0", "target-1", 0],
+    ["target", "e-tasha-lama-verdefiamma-1", "target-2", 300],
+    ["circle", "e-tasha-lama-verdefiamma-2", "target-2", 600],
   ]);
   assert.deepEqual(event.layers[1].source, { x: 750, y: 150 }, "the leap starts at the target, never at the caster");
   assert.deepEqual(cantripEvent("tasha-lama-verdefiamma").layers.map((layer) => layer.targetId), ["target-1"],

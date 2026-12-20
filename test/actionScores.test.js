@@ -15,23 +15,24 @@ const cast = (spellId, facts = {}, targets = actors.slice(1)) => buildMatchedVis
 const names = layers => layers.map(l => l.effectId);
 
 test("only committed hits touch the target and a held flame remains distinct", () => {
-  for (const id of ["shocking-grasp","produce-flame","fire-bolt"]) {
+  for (const [id, cast1, thrown] of [["shocking-grasp",2,1],["produce-flame",3,2],["fire-bolt",2,1]]) {
     const hit = cast(id, { outcomes: { one: "hit" } });
     const miss = cast(id, { outcomes: { one: "miss" } });
-    assert.equal(hit.length, 2);
-    assert.equal(miss.length, 1);
-    assert.equal(hit[1].targetId, "one");
-    if (miss[0].flight) {
-      assert.notDeepEqual(miss[0].flight.to, actors[1].center);
+    assert.equal(hit.length, cast1, id);
+    assert.equal(miss.length, thrown, id);
+    assert.equal(hit.at(-1).targetId, "one");
+    const flying = miss.find(l => l.flight);
+    if (flying) {
+      assert.notDeepEqual(flying.flight.to, actors[1].center);
       assert.equal(animationClipArea(hit[0], id), null);
     }
   }
-  assert.deepEqual(names(cast("produce-flame")), ["u-palm-C"]);
+  assert.deepEqual(cast("produce-flame").map(l => l.effect.asset), ["/vfx/fire-mano-accensione-A.webm","/vfx/fire-mano-ciclo-A.webm"]);
   assert.equal(cast("shocking-grasp", { outcomes: { one: "critical" } })[1].delay, 14000/60);
 });
 
 test("hand throw decelerates, falls, and meets the target on both clocks", () => {
-  const [projectile, impact] = cast("produce-flame", { outcomes: { one: "critical" } });
+  const [, projectile, impact] = cast("produce-flame", { outcomes: { one: "critical" } });
   const f = projectile.flight;
   assert.equal(f.ms, impact.delay);
   const mid = flightPose(f, f.ms/2), end = flightPose(f, f.ms);
@@ -40,10 +41,10 @@ test("hand throw decelerates, falls, and meets the target on both clocks", () =>
   assert.equal(end.y, f.to.y);
   assert.ok(end.rotation > mid.rotation);
   const near = cast("produce-flame", { outcomes: { one: "hit" } }, [{ ...actors[1], center: { x: 150, y: 120 } }]);
-  assert.ok(near[0].flight.ms < f.ms);
+  assert.ok(near[1].flight.ms < f.ms);
   const studio = preview({ id: "produce-flame", actors, selected: ["one"], dpi: 150 });
-  assert.deepEqual(studio[0].path, flightPath(f).path);
-  assert.equal(studio[1].start, f.ms);
+  assert.deepEqual(studio[1].path, flightPath(f).path);
+  assert.equal(studio[2].start, f.ms);
 });
 test("missiles respect per-target assignment, synchronized impact and Shield", () => {
   const facts = areaVisualFacts({ entries: actors.slice(1).map((item,i) => ({

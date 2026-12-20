@@ -16,12 +16,16 @@ test("the colour comes from the clip's name; darkness, fog, webs and blades cast
   assert.equal(clipLightColour(`${base}Dagger01_01_Regular_White_30ft_1600x400.webm`), null);
   assert.equal(clipLightColour("/vfx/b-recover-R.webm"), "#9ceaca");
   assert.equal(clipLightColour("/vfx/b-cadence-R.webm"), null);
+  assert.equal(clipLightColour("/vfx/fire-palla-scoppio-A.webm"), "#ff9a4a");
+  assert.equal(clipLightColour("/vfx/fire-verde-colpo-A.webm"), "#8fe86a");
+  assert.equal(clipLightColour("/vfx/fire-scudo-freddo-ciclo-A.webm"), "#8fd0ff");
+  for (const name of ["fumo-ciclo", "nube-veli", "luminescenza-bordo", "melf-brace-ciclo"]) assert.equal(clipLightColour(`/vfx/fire-${name}-A.webm`), null, name);
   assert.equal(clipLightColour(""), null);
 });
 
 test("every clip of the matched visuals: a light of a known colour, or none on purpose", () => {
   const lit = matchedVisualAssetUrls().filter((url) => clipLightColour(url));
-  assert.equal(lit.length, 54); // Remote clips left after the local families, ice, lightning, acid and thunder among them.
+  assert.equal(lit.length, 40); // Remote clips left after the local families, the elements and fire among them.
   for (const url of lit) assert.match(clipLightColour(url), /^#[0-9a-f]{6}$/);
 });
 

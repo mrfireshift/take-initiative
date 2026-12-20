@@ -92,11 +92,18 @@ export function reminderVisual(notice, plan, items) {
   const again = burning === "tasha-lama-roboante" ? "boom" : "etch";
   if (plan.damage?.amount > 0 && ["acid-arrow","xanathar-sfera-al-vetriolo","tasha-miscela-caustica-di-tasha","tasha-lama-roboante"].includes(burning))
     return cue({ spellId: burning, casterId: String(plan.sourceId || activation?.casterId || "") || plan.targetId, instanceId: plan.activationId }, plan.targetId, again, plan.targetId);
-  if (["bestow-curse","phb2014-punizione-incandescente"].includes(spellId)
-    && notice.timing === "turn-start" && plan.outcome === "failed") {
-    const current = active(items.find(t => t.id === plan.targetId), spellId);
+  // The fire of a zone, on whoever it burns at the edge of a turn.
+  if (["flaming-sphere","wall-of-fire"].includes(spellId) && activation?.instanceId && activation.casterId && plan.damage?.amount > 0)
+    return cue({ ...activation, spellId }, plan.targetId, "burn", plan.activationId);
+  // Searing Smite's pill names no spell either, and asks only as a turn starts: its spell is on the creature that burns.
+  const ablaze = !spellId && (Array.isArray(pills?.instances) ? pills.instances : [])
+    .some(c => c.id && c.id === linked?.instanceId && c.effectId === "searing-smite-burning");
+  const held = ablaze ? "phb2014-punizione-incandescente" : spellId;
+  if (["bestow-curse","phb2014-punizione-incandescente"].includes(held)
+    && (ablaze || notice.timing === "turn-start") && plan.outcome === "failed") {
+    const current = active(items.find(t => t.id === plan.targetId), held);
     if (!current || (linked?.parentEffectId && current.instanceId !== linked.parentEffectId)) return;
-    if (spellId === "bestow-curse") {
+    if (held === "bestow-curse") {
       const mode = visualChoice(items.find(t => t.id === plan.targetId), current);
       if (mode === "wasted-action") return { ...cue(current, plan.targetId, "stifle", plan.activationId), placementChoice: mode };
     } else if (current.castContext?.phase !== "prepare" && plan.targetId !== current.casterId) {
@@ -145,11 +152,15 @@ export function auraVisual(source, target, attack, attackId) {
   if (aura && /^(?:undead|fiend|non[ -]?morto|immondo)\b/i.test(type.trim())) return cue(aura, source.id, "hit", attackId);
 }
 
-// What an active action of an ice, lightning or acid spell shows: the event's own part, or null.
+// What an active action of an ice, lightning, acid or fire spell shows: the event's own part, or null.
 export function elementAction({ actionId, instanceId, placement, targetIds = [], attacks = [], attackOutcome = "", directHit = null, outcomes = {} }) {
   const facts = (cue, more = {}) => ({ facts: { cue, outcomes: outcomes || {}, ...more } });
   if (actionId === "call-lightning-strike" && placement?.start) return { targetIds, ...facts("strike", { strike: placement.start, cloudOf: instanceId }) };
   if (actionId === "ice-investiture-cone" && placement?.end) return { targetIds, preview: placement, ...facts("cone") };
+  if (actionId === "flame-investiture-line" && placement?.end) return { targetIds, preview: placement, ...facts("line") };
+  // One of Melf's meteors leaves its place around the caster: the instance says which are still there.
+  if (actionId === "melf-meteor" && placement?.start) return { targetIds, preview: placement, ...facts("meteor", { of: instanceId }) };
+  if (actionId === "heat-metal-repeat") return targetIds.length ? { targetIds: targetIds.slice(0, 1), ...facts("pulse", { outcomes: {} }) } : null;
   if (actionId === "witch-bolt-repeat") return { targetIds: targetIds.slice(0, 1), ...facts("pulse", { outcomes: {} }) };
   if (actionId === "storm-sphere-lightning") {
     const id = attacks[0]?.targetId || targetIds[0], outcome = attacks[0]?.attackOutcome || attackOutcome;
@@ -166,6 +177,13 @@ export function agathysVisual(attackerId, target, range, outcome, attackId) {
   if (!attackerId || !target?.id || target.id === attackerId || !attackId || range !== "melee" || !["hit","critical"].includes(outcome)) return null;
   const armour = active(target, "phb2014-armatura-di-agathys");
   return armour ? { ...cue(armour, attackerId, "recoil", attackId), casterId: target.id } : null;
+}
+
+// Fire Shield: it strikes back at whoever hits its bearer in melee, with the fire or the cold chosen at the cast.
+export function fireShieldVisual(attackerId, target, range, outcome, attackId) {
+  if (!attackerId || !target?.id || target.id === attackerId || !attackId || range !== "melee" || !["hit","critical"].includes(outcome)) return null;
+  const shield = active(target, "fire-shield");
+  return shield ? { ...cue(shield, attackerId, "lash", attackId), casterId: target.id, placementChoice: visualChoice(target, shield) } : null;
 }
 
 // Wild Surge's Retribution: whoever hits the Barbarian with an attack roll takes its force, while the result lasts. The
@@ -226,6 +244,9 @@ function attachedChoices(subject) {
     if (spell === "bane") return [action("roll", "Tiro con penalità di Anatema")];
     if (spell === "sanctuary") return [action("avert", "TS fallito · attacco deviato", true)];
     if (spell === "bestow-curse" && mode === "extra-necrotic-damage") return [action("thorn", "Danno necrotico del lanciatore")];
+    // Both attacks are rolled at the table.
+    if (spell === "flame-blade") return [action("hit", "Colpo con la lama infuocata", true)];
+    if (spell === "xanathar-frecce-infuocate") return [action("hit", "Colpo con una freccia infuocata", true)];
     if (spell === "magic-weapon") return [action("hit", "Colpo in mischia con l’arma incantata", true)];
     if (spell === "xanathar-colpo-dello-zefiro" && meta.conditions?.instances?.some(c =>
       c.effectId === "zephyr-strike-speed" && c.active !== false)) return [

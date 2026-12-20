@@ -3,14 +3,17 @@ const ms = f => f * 1000 / 30;
 const weapons = new Set(["brand", "wrath", "thunder", "smite"]);
 const phases = { faerie: 17, pattern: 21, hope: 41, bane: 17, calm: 21, blind: 28 };
 const elements = ["fire", "shock", "ice", "acid", "peal", "stored"];
-export function encounterLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale,
+export function encounterLayers({ score, effects, mode, source, diameter, casterId, targets: people, dpi, gridScale,
   placement, choice, facts, zoneId }) {
-  if (mode === "end") return [];
+  // Only a creature that burned has a last clip: the weapon made ready on the caster has none.
+  const ending = mode === "end";
+  if (ending && !score.phases.some((p) => p.phase === "end")) return [];
+  const targets = ending ? people.filter(({ id }) => id !== casterId) : people;
   const k = score.encounter;
   const scale = Number(gridScale?.multiplier);
   const cell = scale > 0 ? dpi * (/^m/i.test(gridScale.unit) ? 1.5 : 5) / scale : dpi;
   const smite = weapons.has(k);
-  const cue = facts.cue || "";
+  const cue = ending ? "end" : facts.cue || "";
   const first = targets[0];
   const root = facts.root || placement;
   const start = k === "spirit" ? root : source;
@@ -60,7 +63,7 @@ export function encounterLayers({ score, effects, mode, source, diameter, caster
     const angle = Math.atan2(dy, dx) * 180 / Math.PI;
     const pose = weapon && !loop ? { mirror: facing < 0, rotation: Math.atan2(facing * dy, facing * dx) * 180 / Math.PI }
       : k === "duel" && !onCaster ? { mirror: true }
-      : k === "inflict" || (k === "curse" && module === "brand") ? { rotation: angle }
+      : k === "inflict" || p.turn || (k === "curse" && module === "brand") ? { rotation: angle }
       : { rotation: facts.rotation || 0 };
     const delay = k === "ward" && module === "aegis" && facts.cleansed?.includes(id) ? 12
       : k === "brand" && ranged && action ? Math.max(0, p.at - 7) : p.at || 0;
@@ -74,6 +77,7 @@ export function encounterLayers({ score, effects, mode, source, diameter, caster
       ...(p.fadeOut ? { fadeOutMs: ms(p.fadeOut) } : {}),
       ...(weapon ? { pose: board ? "replace" : "overlay" } : {}),
       ...(module === "pattern" ? { opacity: .78 } : {}),
+      ...(p.z ? { z: p.z } : {}),
     });
   }
   for (const p of score.phases) {

@@ -5,9 +5,9 @@ import { broadcastDestinationForTokens } from "./hiddenTokenBroadcast.js";
 import { isEmbersFireballItem } from "./embersFireballCore.js";
 import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
 import {
+  FIREBALL_EXPLOSION_ACCENT_MS,
   FIREBALL_LOCAL_ANIMATION_MS,
-  FIREBALL_WEBM_ANIMATION_MS,
-  FIREBALL_WEBM_EFFECT_DPI,
+  FIREBALL_PREPARE_MS,
   FIREBALL_VISUAL_CHANNEL,
   FIREBALL_VISUAL_EVENT_TYPE,
   buildFireballVisualEvent,
@@ -29,7 +29,7 @@ function clockNow() {
   return clock ? clock() : null;
 }
 const FIREBALL_LOCAL_NAME = "Effetto locale: Palla di Fuoco";
-const FIREBALL_LOCAL_WEBM_NAME = "Effetto locale: Palla di Fuoco (JB2A)";
+const FIREBALL_LOCAL_WEBM_NAME = "Effetto locale: Palla di Fuoco (video)";
 const FIREBALL_EMBERS_PROBE_DELAY_MS = 120;
 const MAX_RENDERED_EVENTS = 256;
 const TRANSIENT_CLEANUP_MARGIN_MS = 120;
@@ -174,7 +174,7 @@ function clearTrackedVideo(itemId) {
 }
 
 function trackTransientVideo(item, duration, sceneEpoch = null, playAt = null) {
-  const cleanupDelay = Math.max(250, Number(duration) || FIREBALL_WEBM_ANIMATION_MS);
+  const cleanupDelay = Math.max(250, Number(duration) || 0);
   // AN-1: with the host's clock the item lasts from when it plays.
   const life = remainingLife({ duration: cleanupDelay, playAt, now: clockNow() });
   const effectiveDelay = Math.max(
@@ -227,18 +227,19 @@ function buildLocalVideoItem(event, spec, layer, playAt = null) {
     {
       width: spec.width,
       height: spec.height,
-      url: spec.url,
+      // Resolve against the extension, also when the map itself lives on Owlbear's origin.
+      url: globalThis.location?.origin ? new URL(spec.url, globalThis.location.origin).href : spec.url,
       mime: "video/webm",
     },
     {
-      dpi: FIREBALL_WEBM_EFFECT_DPI,
+      dpi: spec.dpi,
       offset: {
         x: spec.height * spec.offset.x,
         y: spec.height * spec.offset.y,
       },
     },
   )
-    .scale({ x: spec.scale, y: spec.scale })
+    .scale(spec.scale)
     .position(spec.position)
     .rotation(spec.rotation)
     .disableHit(true)
@@ -257,7 +258,7 @@ function buildLocalVideoItem(event, spec, layer, playAt = null) {
       // AN-1: when the clip plays on the host's clock (nothing on Owlbear); AN-2: the explosion lights the room, the
       // ball in flight does not.
       ...timingMetadata(playAt, false, playAt !== null && layer === "explosion" ? animationLightFor({
-        url: spec.url, kind: "circle", position: spec.position, radius: Number(event.radius) || 0, dpi: event.dpi, duration: 2400,
+        url: spec.url, kind: "circle", position: spec.position, radius: Number(event.radius) || 0, dpi: event.dpi, duration: spec.duration,
       }) : null, playAt !== null && layer === "explosion" ? { block: areaWallBlock("fireball") } : null),
     })
     .name(FIREBALL_LOCAL_WEBM_NAME)
@@ -383,18 +384,17 @@ async function renderLocalWebmFireball(event, plan, generation = rendererGenerat
   if (event?.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
   if (generation !== rendererGeneration) return false;
   const insertedItems = [];
-  const duration = plan.duration || FIREBALL_WEBM_ANIMATION_MS;
   // AN-1: on the host's clock the ray plays at the cast's instant and the explosion after its delay, in every window
   // (its item made a little ahead); without it (Owlbear), from now and after the delay.
   const beamAt = layerSchedule({ startAt: event.startAt, delay: 0, now: clockNow() }).playAt;
   const explosionAt = layerSchedule({ startAt: event.startAt, delay: plan.explosionDelay, now: clockNow() });
   try {
-    if (plan.beam && remainingLife({ duration, playAt: beamAt, now: clockNow() }) > 0) {
+    if (plan.beam && remainingLife({ duration: plan.beam.duration, playAt: beamAt, now: clockNow() }) > 0) {
       const beam = buildLocalVideoItem(event, plan.beam, "beam", beamAt);
       if (event?.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return false;
       const added = await addLocalVideoItem(
         beam,
-        duration,
+        plan.beam.duration,
         event.sceneEpoch,
         generation,
         beamAt,
@@ -410,12 +410,12 @@ async function renderLocalWebmFireball(event, plan, generation = rendererGenerat
       if (!await animationsEnabled()) return;
       if (event?.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return;
       if (generation !== rendererGeneration) return;
-      if (remainingLife({ duration, playAt: explosionAt.playAt, now: clockNow() }) <= 0) return;
+      if (remainingLife({ duration: plan.explosion.duration, playAt: explosionAt.playAt, now: clockNow() }) <= 0) return;
       const explosion = buildLocalVideoItem(event, plan.explosion, "explosion", explosionAt.playAt);
       try {
         await addLocalVideoItem(
           explosion,
-          duration,
+          plan.explosion.duration,
           event.sceneEpoch,
           generation,
           explosionAt.playAt,
@@ -423,10 +423,10 @@ async function renderLocalWebmFireball(event, plan, generation = rendererGenerat
         // AN-4: the explosion tints the creatures it takes and shakes the window (nothing on Owlbear).
         const animation = explosionAt.playAt === null ? null : hostAnimation();
         if (animation) {
-          for (const hit of hitReactions({ url: plan.explosion.url, casterId: event.casterId, targetIds: event.targetIds, playAt: explosionAt.playAt, area: true })) {
+          for (const hit of hitReactions({ url: plan.explosion.url, casterId: event.casterId, targetIds: event.targetIds, playAt: explosionAt.playAt, area: true, accentMs: FIREBALL_EXPLOSION_ACCENT_MS })) {
             animation.hit(hit.tokenId, { color: hit.color, at: hit.at });
           }
-          const shake = shakeReaction({ spellId: "fireball", playAt: explosionAt.playAt, area: true });
+          const shake = shakeReaction({ spellId: "fireball", playAt: explosionAt.playAt, area: true, accentMs: FIREBALL_EXPLOSION_ACCENT_MS });
           if (shake) animation.shake({ strength: shake.strength, at: shake.at });
         }
       } catch (error) {
@@ -567,10 +567,10 @@ export async function emitFireballVisual({
     // AN-1: the instant of the cast on the host's common clock, for every window (none on Owlbear).
     const castAt = clockNow();
     if (castAt !== null) {
-      visualEvent.startAt = castAt;
+      visualEvent.startAt = castAt + FIREBALL_PREPARE_MS;
       if (onExplosion) {
         const plan = fireballVideoPlan(visualEvent);
-        if (plan) onExplosion(plan.explosion.url, castAt + plan.explosionDelay);
+        if (plan) onExplosion(plan.explosion.url, visualEvent.startAt + plan.explosionDelay, FIREBALL_EXPLOSION_ACCENT_MS);
       }
     }
     // A hidden caster: only the GM sees the ray (lot L16).

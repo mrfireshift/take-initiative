@@ -1,5 +1,5 @@
 import { followBond, visiblePartyLayers } from "./partyView.js";
-import { committedStrike } from "./partySecondary.js";
+import { committedStrike, visualChoice } from "./partySecondary.js";
 import { reactionVisuals } from "./partyResults.js";
 import { showDamageReactions } from "./damageReactionVisuals.js";
 import { directionFor } from "./spellDirection.js";
@@ -36,9 +36,16 @@ function clockNow() {
   const clock = hostClock();
   return clock ? clock() : null;
 }
+// A fire on a creature, with a last clip of its own (fireScores.js, and Searing Smite).
+const burnsOut = (id) => {
+  const score = directionFor(id);
+  return !!score?.endsUnder && !!(score.elemental || score.encounter);
+};
 const LOCAL_NAME = "Effetto locale: Embers matched";
 const MAX_RENDERED_EVENTS = 512;
 const OUTRO_CROSSFADE_MS = 180;
+// The head start a clip has to open before its first frame shows: at the cast, and before a fire goes out.
+const PREPARE_MS = 350;
 // Three frames: a hushed loop is gone before the clip that takes its place has grown.
 const HUSH_FADE_MS = 100;
 const TRANSIENT_CLEANUP_MARGIN_MS = 120;
@@ -264,6 +271,7 @@ function buildLocalVideoItem(event, layer, plan, playAt = null) {
         casterId: String(event.casterId || ""),
         attachmentId: attachedTo,
         ...(layer.opacity != null ? { opacity: layer.opacity } : {}),
+        ...(layer.ember != null ? { ember: layer.ember } : {}),
       },
       // AN-1: when the clip plays on the host's clock (nothing on Owlbear); AN-2: the light it casts meanwhile.
       ...timingMetadata(playAt, layer.persistent === true && event.mode === "start", playAt === null ? null : animationLightFor({
@@ -395,7 +403,8 @@ function reactTo(event, layer, plan, playAt, duration, loop) {
   if (!event.consoleResolved) for (const hit of hitReactions({ layer, url: plan.url, casterId: event.casterId, targetIds: event.targetIds, playAt, duration, loop: !!loop, area })) {
     animation.hit(hit.tokenId, { color: hit.color, at: hit.at });
   }
-  const shake = shakeReaction({ spellId: event.spellId, playAt, loop: !!loop, area });
+  const shake = layer.quiet ? null : shakeReaction({ spellId: event.spellId, playAt, loop: !!loop, area,
+    ...(burnsOut(event.spellId) && layer.effect?.accentMs ? { accentMs: layer.effect.accentMs } : {}) });
   const key = String(event.eventId || "");
   if (shake && key && !shakenEvents.has(key)) {
     if (shakenEvents.size > 64) shakenEvents.clear();
@@ -508,6 +517,9 @@ async function renderLayer(event, layer, playAt = null) {
         ...(isPersistentStart && event.spellId === "light" ? { lightOwner: event.casterId, lightInstance: lifecycleId } : {}),
         ...(isPersistentStart && event.spellId === "harm" ? { reductionId: layer.targetId } : {}),
         ...(directionFor(event.spellId)?.elemental ? { elemental: true } : {}),
+        ...(isPersistentStart ? { loop: true, playAt } : {}),
+        ...(layer.ember != null ? { ember: layer.ember, turn: layer.rotation || 0 } : {}),
+        ...(isPersistentStart && layer.outro ? { outro: { event, layer } } : {}),
         ...(isPersistentStart && layer.held ? { heldId: layer.targetId, held: layer.held } : {}),
         sceneEpoch: event.sceneEpoch,
       });
@@ -572,6 +584,13 @@ async function renderEvent(event) {
     // A partial end may arrive while another beneficiary still awaits its loop.
     // renderLayer checks ended targets individually before and after addItems.
     if (!event.partial || !event.targetIds?.length) clearLifecycleTimers(lifecycleId);
+    // A fire goes out where this window shows it burning, and nowhere else: not for a save that was passed, nor for a flame
+    // already thrown.
+    if (burnsOut(event.spellId)) {
+      const burning = (activeLifecycleVisuals.get(lifecycleId) || []).filter((entry) => entry.loop && !entry.leaving);
+      layers = layers.filter((layer) => burning.some((entry) => (layer.ember == null || entry.ember === layer.ember)
+        && (layer.targetId ? entry.targetId === layer.targetId : entry.anchor === layer.anchor)));
+    }
     const clear = () => clearLifecycleVisuals(
       lifecycleId,
       event.targetIds,
@@ -586,7 +605,8 @@ async function renderEvent(event) {
       // must not cancel this already-playing outro.
       // On the host's clock a single loop fades under its end clip from the first frame: held longer, the two add up.
       const score = directionFor(event.spellId);
-      if ((score?.single || score?.endsUnder) && clockNow() !== null) scheduleIndependent(clear);
+      const now = clockNow();
+      if ((score?.single || score?.endsUnder) && now !== null) scheduleIndependent(clear, event.startAt ? Math.max(0, event.startAt - now) : 0);
       else scheduleIndependent(clear, OUTRO_CROSSFADE_MS);
     } else {
       // Match Embers semantics: persistent visuals without an explicit
@@ -615,7 +635,7 @@ async function renderEvent(event) {
     }
   }
   // hushes: the loop of another feature of the same character leaves under this clip, and starts again at a frame of it.
-  const hushes = event.mode === "start" && layers.length ? directionFor(event.spellId)?.hushes : null;
+  const hushes = event.mode === "start" && layers.length ? directionFor(event.spellId)?.hushes || layers.find((layer) => layer.hush)?.hush : null;
   if (hushes) {
     const now = clockNow();
     const lead = now !== null && event.startAt ? Math.max(0, event.startAt - now) : 0;
@@ -627,6 +647,7 @@ async function renderEvent(event) {
   for (const layer of layers) {
     if (event.mode === "start" && layer.over?.lifecycleId) replaceLoop(event, layer);
     if (event.mode === "start" && layer.slide) void slideToken(event, layer);
+    if (event.mode === "start" && layer.release != null) releaseEmber(event, layer);
     // AN-1: on the host's clock each layer plays at startAt + its delay in every window, its item made a little ahead;
     // without it (Owlbear), after its delay from now.
     const { wait, playAt } = layerSchedule({ startAt: event.startAt, delay: layer.delay, now: clockNow() });
@@ -707,6 +728,47 @@ async function slideToken(event, layer) {
   }, begin);
 }
 
+// Melf's embers: the one that faces the point chosen is the one thrown; its loop leaves as the throw starts. The clip
+// carries it round the token once in its duration.
+const EMBER_TURN_MS = 4000;
+function releaseEmber(event, layer) {
+  const now = clockNow();
+  const lead = now !== null && event.startAt ? Math.max(0, event.startAt - now) : 0;
+  scheduleIndependent(() => {
+    const entries = activeLifecycleVisuals.get(layer.of) || [];
+    const at = clockNow() ?? Date.now();
+    const away = (entry) => {
+      const turned = (entry.turn || 0) + 360 * (((at - (entry.playAt ?? at)) % EMBER_TURN_MS) / EMBER_TURN_MS) - layer.release;
+      return Math.abs(((turned % 360) + 540) % 360 - 180);
+    };
+    const [nearest] = entries.filter((entry) => entry.loop && entry.ember != null && !entry.leaving).sort((a, b) => away(a) - away(b));
+    if (nearest) leave(nearest, 100);
+  }, lead);
+}
+
+// A loop that goes by itself: it fades, then its item is removed. A zone's fire has a last clip of its own, which starts
+// where the loop stands now and under which it fades.
+function leave(entry, fadeMs = entry.fadeOutMs || 200) {
+  if (entry.leaving) return;
+  entry.leaving = true;
+  const go = () => {
+    fadeLocalField(entry.itemId, fadeMs, entry.sceneEpoch, true);
+    scheduleIndependent(() => deleteLocalItem(entry.itemId, entry.sceneEpoch), fadeMs);
+  };
+  if (!entry.outro) return go();
+  const now = clockNow(), lead = now === null ? 0 : PREPARE_MS;
+  void playOutro(entry, now === null ? null : now + lead);
+  scheduleIndependent(go, lead);
+}
+
+async function playOutro({ itemId, outro: { event, layer }, sceneEpoch }, playAt) {
+  const [loop] = await OBR.scene.local.getItems([itemId]).catch(() => []);
+  if (sceneEpoch != null && !isCurrentSceneEpoch(sceneEpoch)) return;
+  const { outro, offsetMs, fadeOutMs, struck, ...pose } = layer;
+  await renderLayer({ ...event, mode: "end" }, { ...pose, ...outro, persistent: false, attachedTo: "", delay: 0,
+    center: loop?.position || layer.center, rotation: Number(loop?.rotation ?? layer.rotation) || 0 }, playAt);
+}
+
 // over: the clip takes the place of its creature's loop in another lifecycle, which fades under its first frames for good.
 function replaceLoop(event, layer) {
   const { lifecycleId, fadeMs } = layer.over;
@@ -758,6 +820,7 @@ async function clearLifecycleVisuals(
   const entries = activeLifecycleVisuals.get(normalizedLifecycleId) || [];
   const keep = [];
   const remove = [];
+  const gone = new Set();
   for (const entry of entries) {
     const targetId = String(entry?.targetId || "").trim();
     const attachmentId = String(entry?.attachmentId || "").trim();
@@ -768,8 +831,12 @@ async function clearLifecycleVisuals(
       || (!targetId
         && String(entry?.anchor || "") === "caster"
         && targetFilter.has(String(casterId || "").trim()));
-    if (targetedRemoval) remove.push(entry.itemId);
-    else keep.push(entry);
+    if (!targetedRemoval) keep.push(entry);
+    else if (entry.leaving || entry.outro) {
+      // Already on its way out, or with a last clip to play first.
+      gone.add(entry.itemId);
+      leave(entry);
+    } else remove.push(entry.itemId);
   }
   if (keep.length) activeLifecycleVisuals.set(normalizedLifecycleId, keep);
   else activeLifecycleVisuals.delete(normalizedLifecycleId);
@@ -786,7 +853,7 @@ async function clearLifecycleVisuals(
   if (sceneEpoch != null && !isCurrentSceneEpoch(sceneEpoch)) return;
   for (const item of localItems) {
     const itemId = String(item?.id || "").trim();
-    if (itemId) remove.push(itemId);
+    if (itemId && !gone.has(itemId)) remove.push(itemId);
   }
   const uniqueRemoveIds = [...new Set(remove)];
   if (uniqueRemoveIds.length) {
@@ -891,6 +958,7 @@ export async function emitMatchedSpellVisualEnd({
   spellId = "",
   casterId = "",
   targetIds = [],
+  placementChoice = "",
   eventId = "",
   lifecycleId = "",
   partial = false,
@@ -900,6 +968,7 @@ export async function emitMatchedSpellVisualEnd({
     spellId,
     casterId,
     targetIds,
+    ...(placementChoice ? { placementChoice } : {}),
     eventId,
     lifecycleId,
     mode: "end",
@@ -1114,7 +1183,7 @@ async function emitVisual({
   // Give both decoders time to open short clips before the first moving frame.
   // Keep the relative markers, the speed of the throw and the impact clock intact.
   const now = clockNow();
-  const prepare = event.layers.some(l => l.flight || l.effectId === "u-reach-A" || l.effectId === "u-dart-A" || l.over || l.asLoop || (mode === "start" && l.effectId.startsWith("e-") && !l.persistent) || (mode === "start" && !facts?.cue && l.effectId.startsWith("f-") && !l.delay && !l.persistent)) ? 350 : 0;
+  const prepare = event.layers.some(l => l.flight || l.effectId === "u-reach-A" || l.effectId === "u-dart-A" || l.effectId === "v-glyph-seal-A" || l.over || l.asLoop || (mode === "start" && l.effectId.startsWith("e-") && !l.persistent) || (mode === "end" && burnsOut(spellId)) || (mode === "start" && !facts?.cue && l.effectId.startsWith("f-") && !l.delay && !l.persistent)) ? PREPARE_MS : 0;
   const castAt = now === null ? null : now + prepare;
   if (castAt !== null) event.startAt = castAt;
   else if (event.layers.some((layer) => layer.slide)) event.carrier = await OBR.player.getId().catch(() => "");
@@ -1186,6 +1255,7 @@ function addLifecycleEnd(map, {
   featureId = "",
   casterId = "",
   targetIds = [],
+  placementChoice = "",
   partial = true,
 } = {}) {
   const normalizedLifecycleId = String(lifecycleId || "").trim();
@@ -1207,6 +1277,7 @@ function addLifecycleEnd(map, {
   if (!existing.casterId && casterId) existing.casterId = String(casterId).trim();
   if (!existing.spellId && normalizedSpellId) existing.spellId = normalizedSpellId;
   if (!existing.featureId && normalizedFeatureId) existing.featureId = normalizedFeatureId;
+  if (placementChoice) existing.placementChoice = placementChoice;
   for (const targetId of normalizeIdList(targetIds)) existing.targetIds.add(targetId);
   // A full lifecycle end always wins over a target-scoped end accumulated
   // from another changed item in the same mutation.
@@ -1277,6 +1348,8 @@ export async function emitMatchedVisualEndsFromMutation(
         spellId: spell?.spellId,
         casterId: spell?.casterId || itemId,
         targetIds: [itemId],
+        // Fire Shield goes out in the colour it burned in.
+        ...(spell?.spellId === "fire-shield" ? { placementChoice: visualChoice(null, spell) } : {}),
         partial: true,
       });
     }
@@ -1356,7 +1429,7 @@ export async function emitMatchedVisualEndsFromMutation(
     return entry.featureId
       ? emitMatchedClassFeatureVisualEnd({ featureId: entry.featureId, ...args,
         ...(await heldByAnother(entry) ? { facts: { cue: "held" } } : {}) })
-      : emitMatchedSpellVisualEnd({ spellId: entry.spellId, ...args });
+      : emitMatchedSpellVisualEnd({ spellId: entry.spellId, placementChoice: entry.placementChoice, ...args });
   }));
   return { sent: results.filter((result) => result?.sent).length };
 }
@@ -1422,7 +1495,7 @@ export async function rehydratePersistentVisuals() {
         preview: lifecycle.preview,
         facts: lifecycle.facts,
         // A single loop, or one that gives way to another clip (yields), may come back more than once.
-        resolvedEventId: `rehydrate:${lifecycleId}:${sceneEpoch}${single || directionFor(lifecycle.featureId)?.yields ? `:${Date.now()}` : ""}`,
+        resolvedEventId: `rehydrate:${lifecycleId}:${sceneEpoch}${single || directionFor(lifecycle.featureId || lifecycle.spellId)?.yields ? `:${Date.now()}` : ""}`,
         resolvedLifecycleId: lifecycleId,
         mode: "start",
         originEpoch: sceneEpoch,
@@ -1458,8 +1531,11 @@ function pruneDetachedLayers(items) {
   if (!Array.isArray(items)) return;
   for (const entries of activeLifecycleVisuals.values()) {
     for (const entry of entries) {
-      if (entry.hand && items.find(t => t.id === entry.hand)?.metadata?.["com.thebigpicture.initiative/flameThrown"] === entry.held)
-        void deleteLocalItem(entry.itemId, entry.sceneEpoch);
+      if (entry.hand && !entry.leaving && items.find(t => t.id === entry.hand)?.metadata?.["com.thebigpicture.initiative/flameThrown"] === entry.held) {
+        // The throw's own clip takes the flame from the hand: the loop waits for it.
+        if (clockNow() === null) leave(entry);
+        else if (!entry.thrown) { entry.thrown = true; scheduleIndependent(() => leave(entry), PREPARE_MS); }
+      }
       if (entry.lightOwner) {
         const source = items.find(t => t.id === entry.lightOwner)?.metadata?.["com.thebigpicture.initiative/lightVisual"];
         const active = items.find(t => t.id === entry.lightOwner)?.metadata?.["com.thebigpicture.initiative/meta"]?.["com.thebigpicture.initiative/spells"];
@@ -1470,15 +1546,11 @@ function pruneDetachedLayers(items) {
       }
       if (entry.heldId && !entry.leaving && !activeHeld(items.find(t => t.id === entry.heldId), entry.held)) {
         // The acid has burned, or was washed off: its film goes out.
-        entry.leaving = true;
-        fadeLocalField(entry.itemId, entry.fadeOutMs || 200, entry.sceneEpoch, true);
-        scheduleIndependent(() => deleteLocalItem(entry.itemId, entry.sceneEpoch), entry.fadeOutMs || 200);
+        leave(entry);
       }
       if (entry.leaving) continue;
       if (entry.zoneId && entry.fadeOutMs && entry.elemental && !items.some((t) => t.id === entry.zoneId)) {
-        entry.leaving = true;
-        fadeLocalField(entry.itemId, entry.fadeOutMs, entry.sceneEpoch, true);
-        scheduleIndependent(() => deleteLocalItem(entry.itemId, entry.sceneEpoch), entry.fadeOutMs);
+        leave(entry);
         continue;
       }
       if ((entry.zoneId && !items.some(t => t.id === entry.zoneId && !t.metadata?.["com.thebigpicture.initiative/spellSource"]?.covered))
@@ -1493,6 +1565,30 @@ function pruneDetachedLayers(items) {
 // information are written back to the scene. The trail is silent on a fresh snapshot.
 function movementObserver() {
   let previous = new Map(), covered = new Set(), epoch;
+  // Flaming Sphere: its zone moves at once; the ground between the two places keeps burning a moment, and the sphere
+  // faces the way it went.
+  const rolled = (items, next, current) => {
+    for (const root of items || []) {
+      const zone = root.metadata?.[SPELL_STATIC_ZONE_META_KEY];
+      if (zone?.spellId !== "flaming-sphere" || String(zone.role || "root") !== "root" || !zone.instanceId) continue;
+      const place = zoneRootVisual(items, zone.instanceId, SPELL_STATIC_ZONE_META_KEY)?.preview;
+      if (!place?.start) continue;
+      const to = place.end && ["square", "rectangle"].includes(place.type)
+        ? { x: (place.start.x + place.end.x) / 2, y: (place.start.y + place.end.y) / 2 } : { ...place.start };
+      const from = epoch === current && previous.get(zone.instanceId);
+      next.set(zone.instanceId, to);
+      if (!from || Math.hypot(to.x - from.x, to.y - from.y) < 1) continue;
+      const now = Date.now(), rotation = Math.atan2(to.y - from.y, to.x - from.x) * 180 / Math.PI;
+      const loops = (activeLifecycleVisuals.get(zone.instanceId) || []).filter((entry) => entry.loop && !entry.leaving).map((entry) => entry.itemId);
+      if (loops.length) void OBR.scene.local.updateItems(loops, (drafts) => { for (const draft of drafts) draft.rotation = rotation; }).catch(() => {});
+      void buildSceneVisualEvent({ spellId: zone.spellId, casterId: zone.casterId, targetIds: [],
+        resolvedEventId: zone.instanceId + ":trail:" + now, resolvedLifecycleId: zone.instanceId + ":trail:" + now,
+        facts: { cue: "trail", from: { x: from.x, y: from.y }, to }, originEpoch: current,
+      }).then(({ event }) => {
+        if (event && isCurrentSceneEpoch(current)) return renderEvent({ ...event, startAt: clockNow() });
+      }).catch((error) => console.warn("[spell] trail", error));
+    }
+  };
   return items => {
     const current = currentSceneEpoch();
     const next = new Map(), blocked = new Set();
@@ -1517,6 +1613,7 @@ function movementObserver() {
         if (event && isCurrentSceneEpoch(current)) return renderEvent({ ...event, startAt: clockNow() });
       }).catch(error => console.warn("[spell] trail", error));
     }
+    rolled(items, next, current);
     if (epoch === current && [...covered].some(id => !blocked.has(id))) scheduleRehydration(110);
     previous = next;
     covered = blocked;

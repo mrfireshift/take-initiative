@@ -1,12 +1,55 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { emitMatchedSpellVisual, emitMatchedSpellVisualEnd } from "./embersMatchedVisualRenderer.js";
+import { getInitiativeCard } from "./initiativeCards.js";
+import { spellbookGroupsForProfile } from "./spellbookCatalog.js";
 
 const field = ID + "/lightVisual";
 const effects = token => token?.metadata?.[ID + "/meta"]?.[ID + "/spells"] || [];
 
+const CONTROL_FLAMES = "xanathar-controllare-fiamme";
+const FLAME_ACTIONS = [["extend", "Estendi"], ["swell", "Divampa"], ["douse", "Spegni"], ["shape", "Dai forma"]];
+
+// Control Flames leaves nothing on the map: whoever knows it shows on the flame selected what the caster did to it.
+function appendFlameControls(list, token, current) {
+  if (!spellbookGroupsForProfile(getInitiativeCard(token)).some(({ spells }) => spells.some(({ id }) => id === CONTROL_FLAMES))) return;
+  const row = document.createElement("div");
+  row.className = "rest-actions";
+  const hint = document.createElement("small");
+  hint.textContent = "Controllare fiamme · solo VFX · seleziona l’oggetto o la pedina in fiamme.";
+  for (const [cue, label] of FLAME_ACTIONS) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.spellCue = `${CONTROL_FLAMES}:${cue}`;
+    button.textContent = label;
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        const ids = await OBR.player.getSelection();
+        const [target] = ids?.length === 1 ? await OBR.scene.items.getItems(ids) : [];
+        if (!target || target.id === token.id || target.type !== "IMAGE" || !["PROP","CHARACTER"].includes(target.layer)
+          || target.visible === false) throw Error("Seleziona un oggetto o una pedina visibile.");
+        if (await OBR.player.getRole() !== "GM" || !current()) return;
+        const eventId = crypto.randomUUID();
+        const result = await emitMatchedSpellVisual({ spellId: CONTROL_FLAMES, casterId: token.id, targetIds: [target.id],
+          eventId, lifecycleId: eventId, facts: { cue }, persistent: false });
+        if (!result?.sent) throw Error("Animazione non disponibile.");
+        hint.textContent = `Controllare fiamme · ${label} · ${target.name}`;
+      } catch (error) {
+        hint.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    };
+    row.append(button);
+  }
+  row.append(hint);
+  list.appendChild(row);
+}
+
 // These controls confirm at-table facts only. Never change a spell, HP, light radius or vision.
 export function appendUtilityControls(list, token, current) {
+  appendFlameControls(list, token, current);
   for (const effect of effects(token)) {
     const { spellId, instanceId, casterId } = effect;
     if (!instanceId || !casterId || !["light","guidance","detect-magic","shield"].includes(spellId)) continue;

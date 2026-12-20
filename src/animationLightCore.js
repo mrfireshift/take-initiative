@@ -13,7 +13,11 @@ const COLOURS = [
 // Clips that are no light: darkness, smoke and fog, webs and vines, wind, blades, sounds, marks and symbols.
 const DARK = /Darkness|Grease|FogCloud|Web_|WindWall|GustOfWind|Dagger|WallOfForce|Entangle|BlackTentacles|SleetStorm|CloudOfDaggers|SleepSymbol|Marker|HuntersMark|Glint|Soundwave|Shatter|ArmsOfHadar/;
 // The bright ones: fire, lightning, radiance, rays that burn.
-const BRIGHT = /Fire|Lightning|Burning|Scorching|GuidingBolt|SacredFlame|Moonbeam|Disintegrate|FlamingSphere|RangedInstant|Portal|^e-/;
+const BRIGHT = /Fire|Lightning|Burning|Scorching|GuidingBolt|SacredFlame|Moonbeam|Disintegrate|FlamingSphere|RangedInstant|Portal|^e-|^fire-/;
+// The fire of fireScores.js: every flame lights, save for smoke, what goes out, the tops of a cloud already lit below, and
+// the embers that only circle their token.
+const FIRE_DARK = /^fire-(?:fumo-|luminescenza-|pirotecnica-spegnimento|nube-veli|frecce-faretra|melf-brace-)/;
+const FIRE_TINTS = [[/^fire-verde-/, "#8fe86a"], [/^fire-scudo-freddo-/, "#8fd0ff"], [/^fire-/, "#ff9a4a"]];
 
 const clipName = (url) => String(url || "").split("/").pop().replace(/\.webm$/i, "");
 
@@ -23,6 +27,9 @@ export function clipLightColour(url) {
   if (!name || DARK.test(name)) return null;
   // One cosmetic glow per confirmed heal, shared by both single-target spells.
   if (name === "b-recover-R") return "#9ceaca";
+  if (FIRE_DARK.test(name)) return null;
+  const flame = FIRE_TINTS.find(([pattern]) => pattern.test(name));
+  if (flame) return flame[1];
   if (/^e-(?:bolt|chain-|witch-(?:ignition|pulse)|lure-(?:lash|snap)|arrow-(?:comet|burst)|storm-(?:squall|strike))/.test(name)) return "#9fc4ff";
   for (const [word, colour] of COLOURS) if (name.includes(word)) return colour;
   return null;

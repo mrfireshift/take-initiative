@@ -706,8 +706,8 @@ async function executeReminderResolution({
   }
 
   const event = !mutation?.duplicate && reminderVisual(notice, plan, items);
-  // An acid or thunder clip colours its creature at its own contact; every other damage does now.
-  const contact = event && ["etch", "boom"].includes(event.facts?.cue);
+  // An acid, thunder or fire clip colours its creature at its own contact; every other damage does now.
+  const contact = event && ["etch", "boom", "burn", "flare"].includes(event.facts?.cue);
   if (!mutation?.duplicate && plan.damage?.amount > 0 && !contact) announceImpacts([plan.targetId], sceneEpoch);
   if (event && resolutionIsCurrent(sceneEpoch, generation)) {
     // Awaited: the window of the last reminder closes as soon as this returns.

@@ -1,6 +1,7 @@
-// Where the ice, lightning, acid and thunder clips go (elementScores.js). Committed facts only: no damage, movement or
+// Where the ice, lightning, acid, thunder and fire clips go (elementScores.js, fireScores.js). Committed facts only: no damage, movement or
 // effect is decided here. Areas keep their true scale in squares; what sits on a creature follows its token.
 import { elementTint } from "./elementScores.js";
+import { fireHow } from "./fireLayers.js";
 
 const finite = (p) => Number.isFinite(p?.x) && Number.isFinite(p?.y);
 const degrees = (a, b) => Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
@@ -18,7 +19,7 @@ const FIRST_BOLT_MS = 1083;
 const PANELS = [[0, 0, true], [1, 180, false], [2, 0, false], [0, 180, true], [1, 0, false]];
 
 export function elementLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale,
-  preview, placement, facts: committed, zoneId }) {
+  preview, placement, choice: placed = "", facts: committed, zoneId }) {
   // Witch Bolt's attack is recorded as a save (areaSaveSpellRules.js, «Colpito» and «Mancato»).
   const facts = score.id === "phb2014-dardo-stregato" && committed.outcomes ? { ...committed, outcomes: Object.fromEntries(
     Object.entries(committed.outcomes).map(([id, outcome]) => [id, { failed: "hit", passed: "miss" }[outcome] || outcome])) } : committed;
@@ -31,6 +32,8 @@ export function elementLayers({ score, effects, mode, source, diameter, casterId
   // An area is drawn only where it was placed; what is thrown at a creature may have no template of its own.
   const spot = placement || (score.near ? first?.center : null);
   const tint = elementTint(score.id);
+  // The shape or the kind chosen at the cast, for a spell that has more than one.
+  const choice = placed || score.fallbackChoice || "";
   const layers = [];
 
   const accepts = (when, id) => {
@@ -45,17 +48,21 @@ export function elementLayers({ score, effects, mode, source, diameter, casterId
   };
 
   for (const p of score.phases) {
-    if ((mode === "end") !== (p.phase === "end")) continue;
+    // after: the last clip of a zone, which plays as its loop goes (renderer), not at the end of the spell.
+    if ((mode === "end") !== (p.phase === "end") || p.after || (p.choice && !choice.startsWith(p.choice))) continue;
     if (mode !== "end" && !["veil", "bolt"].includes(p.how) && (p.cue || "") !== cue) continue;
     const ms = (frames) => frames * 1000 / (p.fps || 30);
     const persistent = p.phase === "loop";
+    const last = persistent && score.phases.find((entry) => entry.after === p.clip);
     const common = {
       effectId: p.id, effect: effects[p.id], delay: ms(p.at || 0), persistent, layer: p.layer || "ATTACHMENT", scale: 1,
       ...(p.fadeOut ? { fadeOutMs: ms(p.fadeOut), ...(persistent ? {} : { duration: ms(p.frames) }) } : {}),
       // From its own first frame, where the clip that grew it stops. A loop without an offset follows the host's clock.
       ...(p.follows ? { offsetMs: ms(p.frames) } : {}),
       ...(p.opacity ? { opacity: p.opacity } : {}), ...(p.z ? { z: p.z } : {}), ...(p.held ? { held: p.held } : {}),
-      ...(p.hit && struckIds.length ? { struck: struckIds, tint } : {}),
+      ...(last ? { outro: { effectId: last.id, effect: effects[last.id], layer: last.layer || "ATTACHMENT" } } : {}),
+      ...(p.hush ? { hush: { id: score.id, until: p.hush } } : {}),
+      ...(p.hit && struckIds.length ? { struck: struckIds, tint } : p.hit === false ? { struck: [], quiet: true } : {}),
     };
     // One square of the clip on one of the map; size enlarges it.
     const place = (center, extra = {}) => {
@@ -70,12 +77,14 @@ export function elementLayers({ score, effects, mode, source, diameter, casterId
       layers.push({ ...common, kind: "target", source: from, destination: to, attachedTo: "", scaleY: cell / dpi, ...extra });
     };
 
-    if (p.how === "ray") {
+    if (fireHow[p.how]) {
+      fireHow[p.how]({ p, score, source, diameter, targets, first, facts, choice, preview, spot, zoneId, cell, ms, place, onToken, onCaster, ray, struck: common.struck || [] });
+    } else if (p.how === "ray") {
       // Storm Sphere's bolt leaves the sphere.
       const from = cue === "squall" ? placement : source;
       const centre = p.aim === "spot" && targets.length > 1 && !placement ? middle(targets[0].center, targets[1].center) : p.aim === "spot" ? spot : first?.center;
       if (!finite(from) || !finite(centre) || (first && p.aim !== "spot" && !accepts(p.when, first.id))) continue;
-      ray(from, missed ? aside(from, centre, .465 * cell) : centre, { targetId: first?.id || "", ...(common.struck ? { struck: struckIds.filter((id) => id === first?.id) } : {}) });
+      ray(from, missed ? aside(from, centre, .465 * cell) : centre, { targetId: first?.id || "", ...(p.hit && common.struck ? { struck: struckIds.filter((id) => id === first?.id) } : {}) });
     } else if (p.how === "tether") {
       // followBond carries its ends along: from the creature held to the caster.
       if (first && finite(source) && accepts(p.when, first.id)) ray(source, first.center, { targetId: first.id, tether: true, forward: true });
@@ -93,8 +102,9 @@ export function elementLayers({ score, effects, mode, source, diameter, casterId
         const distance = p.reach && finite(source) ? Math.hypot(token.center.x - source.x, token.center.y - source.y) / cell : 0;
         const turned = p.turn === "each" ? 59 * index : p.turn && finite(source) ? degrees(source, token.center) : p.pair && index % 2 ? 186 : 0;
         const wide = missed && p.clip === "e-acid-splinter-A" && finite(source);
-        const extra = { ...(turned ? { rotation: turned } : {}), ...(common.struck ? { struck: [token.id] } : {}),
-          ...(distance ? { delay: ms(p.at + Math.round(Math.max(0, Math.min(6, (distance - 1.5) * 1.5)))) } : {}) };
+        const extra = { ...(turned ? { rotation: turned } : {}), ...(p.hit && common.struck ? { struck: [token.id] } : {}),
+          ...(distance ? { delay: ms(p.at + Math.round(Math.max(0, Math.min(6, (distance - 1.5) * 1.5)))) } : {}),
+          ...(p.stagger ? { delay: ms((p.at || 0) + p.stagger[index % p.stagger.length]) } : {}) };
         if (wide) place(aside(source, token.center, .376 * cell), { size: .816, opacity: .81, rotation: 71, anchor: "projectile", struck: [] });
         else onToken(token, extra);
       });
@@ -110,7 +120,9 @@ export function elementLayers({ score, effects, mode, source, diameter, casterId
       const squares = p.side / p.dpi;
       onCaster({ unit: cell, size: (squares + Math.max(0, diameter / cell - 1)) / squares, radiusCells: squares });
     } else if (p.how === "spot") {
-      place(spot, persistent && zoneId ? { attachedTo: "zone" } : {});
+      // turn: what rolls faces the way it went, or the way it was sent.
+      const turn = p.turn && (facts.rotation ?? (finite(source) && finite(spot) ? degrees(source, spot) : 0));
+      place(spot, { ...(persistent && zoneId ? { attachedTo: "zone" } : {}), ...(turn ? { rotation: turn } : {}) });
     } else if (p.how === "apex") {
       const start = preview?.start, end = preview?.end;
       if (!finite(start) || !finite(end) || Math.hypot(end.x - start.x, end.y - start.y) < 1) continue;
