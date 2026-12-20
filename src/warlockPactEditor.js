@@ -4,7 +4,7 @@ import { warlockPact } from "./warlockPact.js";
 import { spellbookSearchOptions, spellbookSpell } from "./spellbookCatalog.js";
 
 // The selectors only write to the draft. Removing a boon hides its fields without destroying them.
-export function renderPactEditor(box, profile, update) {
+export function renderPactEditor(box, profile, update, selectedCreature) {
   const pact = warlockPact(profile);
   const { data, limit, maxLevel } = pact;
   box.replaceChildren();
@@ -49,6 +49,35 @@ export function renderPactEditor(box, profile, update) {
     });
     line(title + (count > 1 ? " · fino a " + count + " nomi" : ""));
     box.append(input, note);
+    if (!selectedCreature) return;
+    const button = (label, action) => {
+      const control = document.createElement("button");
+      control.type = "button";
+      control.textContent = label;
+      control.addEventListener("click", action);
+      box.append(control);
+    };
+    const links = data.links || [];
+    for (const link of links.filter(l => l.field === key)) {
+      button("Scollega " + link.name, () => update("links", links.filter(l => l !== link), true));
+    }
+    button("Collega selezione · " + title, async () => {
+      const token = await selectedCreature().catch(() => null);
+      if (!box.contains(input)) return;
+      const name = token?.name?.trim().slice(0,60);
+      if (!name || name.includes(",")) {
+        note.textContent = "Seleziona una creatura con un nome senza virgole.";
+        return;
+      }
+      const names = count === 1 ? [name] : [...new Set([...input.value.split(",").map(s => s.trim()).filter(Boolean), name])];
+      if (names.length > count) {
+        note.textContent = "Pagina piena. Cancella prima un nome.";
+        return;
+      }
+      const rest = links.filter(l => l.field !== key || (l.name !== name && l.id !== token.id));
+      update(key, count === 1 ? name : names, false);
+      update("links", [...rest,{field:key,name,id:token.id}], true);
+    });
   };
   if (pact.talisman) names("wearer", "Portatore del talismano");
   if (pact.chain) names("familiar", "Famiglio del patto");

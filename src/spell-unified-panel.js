@@ -52,6 +52,8 @@ import {
 } from "./spells-srd.js";
 import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
 import { getSpeciesSpellFeature, planSpeciesSpellCost, speciesSpellCast, speciesSpellFeatureId } from "./speciesInnateSpellCore.js";
+import { WRITING, signed } from "./warlockLinks.js";
+import { warlockPact } from "./warlockPact.js";
 import { CHAINS, chainsTarget } from "./warlockTargets.js";
 import { spellRangeForCaster } from "./warlockChecks.js";
 import { featSpellcastingAbility } from "./featCatalog.js";
@@ -640,6 +642,18 @@ export function bootSpellUnifiedPanel(
       return null;
     }
     let targetOperation = null;
+    if (speciesCast?.feature.id === WRITING) {
+      const { data, limit } = warlockPact(meta.initiativeCard);
+      const names = data.writing?.slice(0, limit) || [];
+      const ids = state.session.targetIds || [];
+      if (!names.length || ids.length > 1 || (ids.length && !signed(data,"writing",ids[0],limit))) {
+        patchSession({ feedback:{ state:"error", message:"Seleziona un firmatario collegato a Scrittura Lontana o deseleziona per scrivere fuori scena." } }, { clearFeedback:false });
+        return null;
+      }
+      if (!ids.length && !await askCast(operation, { title:"Scrittura Lontana", action:"Conferma",
+        subject:"Hai scritto il messaggio per uno dei firmatari (" + names.join(", ") + ")?" })) return null;
+      if (!sceneLifecycle.isCurrent(operation) || (state.session.targetIds || []).join() !== ids.join()) return null;
+    }
     if (speciesCast?.feature.id === CHAINS) {
       const ids = state.session.targetIds || [];
       const [target] = ids.length === 1 ? await OBR.scene.items.getItems(ids).catch(() => []) : [];

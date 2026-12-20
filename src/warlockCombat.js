@@ -8,6 +8,10 @@ export const GAZE = "warlock-suppliche-occulte-sguardo-delle-due-menti";
 // Use the original ray's target. The GM chooses a clear path, including any shorter distance.
 export function repellingMove({ source, target, meters, dpi, scale, activations }) {
   if (!meters || !activations?.some(a => a.featureId === REPELLING && a.effect?.applied)) return null;
+  return pushAway({ source, target, meters, dpi, scale });
+}
+
+export function pushAway({ source, target, meters, dpi, scale }) {
   if (!Number.isFinite(meters) || meters < 0 || meters > 3) throw new Error("Spinta massima di 3 m.");
   const x = target.position?.x, y = target.position?.y;
   const dx = x - source.position?.x, dy = y - source.position?.y;

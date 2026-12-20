@@ -1749,7 +1749,65 @@ export function prepareSpellThiefFeatureActivation({
   };
 }
 
-import { renewalState } from "./warlockCombat.js";
+import { renewalState, pushAway } from "./warlockCombat.js";
+import { warlockPact } from "./warlockPact.js";
+import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
+import { reactionDistanceFunction } from "./reactionSceneContext.js";
+
+export async function resolvePactIntervention({ sourceId, featureId, damage, meters }) {
+  const sceneEpoch = currentSceneEpoch();
+  const ids = await OBR.player.getSelection();
+  if (ids?.length !== 1) throw new Error("Seleziona solo la creatura interessata.");
+  const targetId = ids[0];
+  const itemIds = [...new Set([sourceId,targetId])];
+  const items = await OBR.scene.items.getItems(itemIds);
+  const target = items.find(t => t.id === targetId);
+  const source = items.find(t => t.id === sourceId);
+  if (!source || target?.layer !== "CHARACTER") throw classFeatureError("target-required");
+  const profile = getInitiativeCard(source);
+  const feature = getEnabledClassFeatures(profile).find(f => f.id === featureId);
+  if (!feature) throw classFeatureError("feature-not-enabled");
+  const pact = warlockPact(profile);
+  const meta = target.metadata?.[META_KEY] || {};
+  let distance, move;
+  if (featureId === REBUKE) {
+    const wearerId = pact.data.links?.find(l => l.field === "wearer")?.id;
+    const [wearer] = wearerId ? await OBR.scene.items.getItems([wearerId]) : [];
+    if (!wearer || wearerId === targetId || sourceId === targetId) throw new Error("Verifica portatore e attaccante nella scena.");
+    const [dpi,scale] = await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+    if (dpi > 0 && scale?.parsed?.multiplier > 0) distance = reactionDistanceFunction({ dpi,scale })(source,target);
+    if (meters) move = pushAway({ source:wearer,target,meters,dpi,scale });
+  }
+  const { mode,amount } = pactIntervention({ featureId,pact,targetId,hp:meta.hp,damage,distance,
+    defenses:featureId === REBUKE ? damageDefensesForItem(target,META_KEY) : undefined });
+  const eventId = classFeatureStateOperationId("pact");
+  const operations = [];
+  if (featureId === PROTECT) {
+    operations.push({ type:"class-feature:adjust-resource", sourceId, operationId:eventId,
+      pool:CLASS_FEATURE_RESOURCE_POOL_BY_ID.get(feature.resourceCosts[0].poolId), characterBuild:profile.characterBuild,
+      adjustment:{delta:-1}, requireAvailable:true });
+  } else {
+    const reaction = planReactionSpend({ casterId:sourceId, casterName:source.name,
+      conditions:source.metadata?.[META_KEY]?.conditions, initiativeState:(await currentTurnState()).state });
+    if (reaction.alreadyUsed) throw new Error(reaction.message);
+    operations.push(...reaction.operations);
+  }
+  if (amount) {
+    if (!Number.isFinite(meta.hp) || !(meta.hpMax > 0)) throw classFeatureError("hp-invalid");
+    const change = calculateQuickHPChange({ mode,value:amount,hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp });
+    operations.push({ type:"hp:set", updates:[{ itemId:targetId,hp:change.afterHP,hpMax:change.hpMax,
+      tempHp:change.afterTempHp, hpIntent:{mode,amount,eventId}, expectedHP:metadataFieldExpectation(meta,"hp"),
+      expectedHPMax:metadataFieldExpectation(meta,"hpMax") }] });
+  }
+  if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata. Riapri la scheda.");
+  if (!operations.length && !move) return;
+  const mutation = await runEffectsMutation(operations, {
+    kind:"class-feature", label:feature.name, targetIds:itemIds, sceneEpoch,
+    ...(move ? { sideEffects:[{...move,operationId:eventId}] } : {}),
+  });
+  requireAppliedEffectsMutation(mutation);
+  await refreshConditionLabels(itemIds);
+}
 
 export async function activateClassFeature({
   renewInstanceId = "",

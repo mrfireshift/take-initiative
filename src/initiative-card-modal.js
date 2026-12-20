@@ -78,6 +78,7 @@ import {
 } from "./spellbookCatalog.js";
 import { subclassGrantedSpells, subclassSuggestedSpells } from "./subclassSpellsCatalog.js";
 import { warlockPact } from "./warlockPact.js";
+import { PROTECT, INVEST, REBUKE } from "./warlockLinks.js";
 import { renderPactEditor } from "./warlockPactEditor.js";
 import { invocationChecks, witchSightResult, awakenedMindResult, increasePlan } from "./warlockChecks.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
@@ -169,6 +170,7 @@ import {
 } from "./classFeatureCore.js";
 import {
   activateClassFeature,
+  resolvePactIntervention,
   applySorcerousRestoration,
   applyEldritchMaster,
   adjustClassFeatureResource,
@@ -3306,6 +3308,32 @@ function renderClassFeatures() {
           }
           featureControls.appendChild(control);
         };
+        if (isGM && [PROTECT, INVEST, REBUKE].includes(feature.id)) {
+          const damage = document.createElement("input");
+          const meters = document.createElement("select");
+          if (feature.id === INVEST) {
+            damage.type = "number";
+            damage.min = "1";
+            damage.placeholder = "Danno prima della resistenza";
+            damage.setAttribute("aria-label", damage.placeholder);
+            appendFeatureControl(damage);
+          }
+          if (feature.id === REBUKE) {
+            meters.setAttribute("aria-label", "Spinta dal portatore");
+            for (const [label,m] of [["Spinta manuale o nessuna",0],["Spingi di 1,5 m",1.5],["Spingi di 3 m",3]]) {
+              meters.add(new Option(label,String(m)));
+            }
+            appendFeatureControl(meters);
+          }
+          const [label,hint] = feature.id === PROTECT
+            ? ["Firmatario vivo a 0 PF · Porta a 1 PF","Conferma l’innesco selezionando solo il firmatario collegato."]
+            : feature.id === INVEST
+              ? ["Reazione · Applica metà danno al famiglio","Seleziona il famiglio prima di registrare il danno. Non cumulare resistenze."]
+              : ["Reazione · Punisci chi ha colpito il portatore","Seleziona l’attaccante. Conferma visibilità e percorso libero per la spinta."];
+          appendFeatureControl(classFeatureButton(label,hint,
+            () => resolvePactIntervention({sourceId:item.id,featureId:feature.id,damage:Number(damage.value),meters:Number(meters.value)}),
+            feature.name + " · risolto."));
+        }
         if (isGM && !referenceOnly) {
           const adapter = String(feature.runtimeSupport?.adapter || "").trim();
           if (adapter === "lay-on-hands") {
@@ -3669,7 +3697,12 @@ function renderSpellbookSubclassHelp(draft) {
       previewClassSpells();
       syncClassChoiceWarnings();
     }
-  });
+  }, isGM ? async () => {
+    const ids = await OBR.player.getSelection();
+    if (ids?.length !== 1) return null;
+    const [token] = await OBR.scene.items.getItems(ids);
+    return token?.layer === "CHARACTER" ? token : null;
+  } : null);
   const granted = subclassGrantedSpells(draft);
   const note = $("spellbookGrantedNote");
   note.hidden = !granted.length;

@@ -34,3 +34,11 @@ Statistiche mostra le soglie raggiunte. In Modifica → Statistiche si può calc
 La console propone per ogni colpo di Deflagrazione Respingente lo spostamento manuale oppure la spinta di 1,5 o 3 m in linea retta sul piano della mappa. Il GM decide la distanza e controlla spazio, ostacoli e dislivelli prima di registrare. La spinta automatica è nello stesso comando dei danni. Per Lama Assetata registra separatamente i due attacchi, senza cumulo con Attacco Extra. Per il Tomo e la Catena il possesso del libro, la comunicazione e il piano restano al tavolo.
 
 Rinnova sostituisce lo stato di Sguardo delle Due Menti e la sua scadenza con una sola operazione annullabile. Per Tutt’Uno con le Ombre le azioni di turno registrate, oltre agli attacchi, rimuovono l’invisibilità. Il movimento genera un avviso al GM. Verifica spostamenti forzati, azioni fuori console e reazioni e termina lo stato quando richiesto.
+
+### W9 · Interazioni di Tasha
+
+In Modifica → Incantesimi il GM collega il token selezionato al nome del famiglio, al portatore o a una pagina. I legami usano l’identità del token. Per due omonimi usa nomi distinti. Dopo una copia o un cambio scena ricollega il nuovo token. Scrittura Lontana verifica la pagina del destinatario selezionato oppure chiede conferma per un invio senza token. Testo e risposta restano privati al tavolo.
+
+In Capacità seleziona un solo bersaglio. Dono del Protettore porta il firmatario da 0 a 1 PF e consuma l’uso comune. Il GM conferma la sopravvivenza e interviene subito, prima di altre conseguenze dello zero. Per Investitura inserisci un singolo danno prima della resistenza, senza averlo già registrato. Non sommare più resistenze. Il comando d’attacco, le velocità, la CD e gli attacchi magici sono indicazioni per il tavolo.
+
+Castigo verifica la distanza dal warlock, applica le difese psichiche e permette una spinta dal portatore. Il GM verifica il colpo, la visibilità e lo spazio libero. Per entrambe le reazioni il comando include la spesa in combattimento. Per Legame verifica piano e spazio libero prima di spostare il token a mano. Il d4 dopo una prova o un TS fallito resta su richiesta, con riserve separate.

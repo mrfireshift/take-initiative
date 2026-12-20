@@ -44,6 +44,15 @@ function sanitizePact(value) {
     const names = Array.isArray(value?.[field]) ? [...new Set(value[field].map(name).filter(Boolean))].slice(0, 6) : [];
     if (names.length) data[field] = names;
   }
+  for (const link of Array.isArray(value?.links) ? value.links : []) {
+    const field = link?.field;
+    if (!["familiar", "wearer", "writing", "protected"].includes(field)) continue;
+    const label = name(link.name);
+    const id = typeof link.id === "string" ? link.id.trim() : "";
+    if (!id || id.length > 128 || !label || ![data[field]].flat().includes(label)) continue;
+    if (data.links?.some(l => l.field === field && (l.id === id || l.name === label))) continue;
+    (data.links ??= []).push({ field, name:label, id });
+  }
   return Object.keys(data).length ? data : null;
 }
 

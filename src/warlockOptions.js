@@ -68,7 +68,7 @@ const OPTIONS = [
   [INVOCATIONS + "-castigo-del-talismano", "Castigo del Talismano", 2, "reazione",
     "Se vedi entro 9 m chi ha colpito il portatore, puoi infliggergli danni psichici pari alla tua competenza e spingerlo fino a 3 m lontano dal portatore."],
   [INVOCATIONS + "-dono-del-protettore", "Dono del Protettore", 9, "innesco",
-    "Nel Tomo registra fino al tuo bonus di competenza in nomi. Un’azione per scrivere o cancellare. Se uno dei firmatari scende a 0 PF senza morire, portalo a 1 PF. L’uso è comune alla pagina. Correggi i PF a mano.", "singolo"],
+    "Nel Tomo registra fino al tuo bonus di competenza in nomi. Un’azione per scrivere o cancellare. Se uno dei firmatari scende a 0 PF senza morire, portalo a 1 PF. L’uso è comune alla pagina. Seleziona il firmatario collegato oppure correggi i PF a mano.", "singolo"],
   [INVOCATIONS + "-investitura-del-signore-delle-catene", "Investitura del Signore delle Catene", 2, "passiva",
     "Il famiglio vola o nuota a 12 m, usa attacchi magici e la tua CD. Con un’azione bonus puoi ordinargli di attaccare. Con la reazione puoi dargli resistenza al danno che subisce."],
   [INVOCATIONS + "-legame-del-talismano", "Legame del Talismano", 12, "azione",
