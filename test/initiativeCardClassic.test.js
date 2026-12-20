@@ -18,7 +18,7 @@ test("concentration without a visible owner spell keeps a named reference pill, 
   const result = classicCardSpells({ id: "lavera", spells: [{ name: "Benedizione" }], isConcentrating: true,
     concSpellKey: "blocca persone", concSpellName: "Blocca persone" });
   assert.equal(result.length, 2);
-  assert.deepEqual(result[1], { name: "Blocca persone", trackerConcentration: true, trackerConcentrationOnly: true });
+  assert.deepEqual(result[1], { name: "Blocca persone", trackerConcentration: true, trackerConcentrationOnly: true, conc: true, casterId: "lavera" });
   assert.deepEqual(classicCardSpells({ spells: result, __groupCollapsed: true }), []);
   // An older entry without the name falls back to the key.
   const legacy = classicCardSpells({ id: "lavera", spells: [], isConcentrating: true, concSpellKey: "turbine" });
@@ -29,6 +29,11 @@ test("another caster's copy of the same spell does not get the local concentrati
   const result = classicCardSpells({ id: "lavera", spells: [{ name: "Volare", casterId: "omar" }], isConcentrating: true, concSpellKey: "volare" });
   assert.equal(result[0].trackerConcentration, false);
   assert.equal(result[1].trackerConcentration, true);
+});
+
+test("a paragon's extra turns are cards of the same caster", () => {
+  const result = classicCardSpells({ id: "drago::2", __paragonBaseId: "drago", spells: [{ name: "Volare", casterId: "drago" }], isConcentrating: true, concSpellKey: "volare" });
+  assert.deepEqual(result.map((spell) => spell.trackerConcentration), [true]);
 });
 
 function createTestDocument() {

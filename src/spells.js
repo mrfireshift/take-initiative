@@ -342,8 +342,9 @@ export function buildSpellChips(spells, options = {}) {
       terminate.type = "button";
       setIconContent(terminate, "close.svg");
       terminate.dataset.cardSelectionIgnore = "1";
-      // The pill of a zone or of an aura stands for the whole spell, not for one target.
-      terminate.title = spell?.castContext?.staticZoneOwner === true || spell?.castContext?.mobileAura === true
+      // The pill of a zone or of an aura stands for the whole spell, not for one target; so does the concentration's, on
+      // who holds it.
+      terminate.title = options.concentrating || spell?.castContext?.staticZoneOwner === true || spell?.castContext?.mobileAura === true
         ? `Termina ${displayName}`
         : `Termina ${displayName} su questo bersaglio`;
       terminate.setAttribute("aria-label", terminate.title);

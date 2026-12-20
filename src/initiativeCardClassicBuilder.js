@@ -835,7 +835,8 @@ if (trackerSpells.length) {
     const boardToken = typeof __findSpellBoardToken === "function"
       ? __findSpellBoardToken(boardTokenItems, e.id, spell)
       : null;
-    const spellChipOptions = canTerminate && !spell.trackerConcentrationOnly
+    // 19/12: also on the caster's pill of a spell that is only on others (Faerie Fire), where it ends the spell.
+    const spellChipOptions = canTerminate
       ? { onTerminate: (entry) => __terminateSpellOnTrackerCard(cardTokenId, entry) }
       : {};
     // The ⚡ of a spell with active actions: they run from the pill, without the spell panel. Also on the caster's

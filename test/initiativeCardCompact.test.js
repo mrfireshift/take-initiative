@@ -475,6 +475,13 @@ test("la concentrazione senza spell tracciata resta un effetto autonomo", () => 
   }]);
 });
 
+test("la concentrazione propria resta visibile sotto l'incantesimo a concentrazione di un altro", () => {
+  const kinds = (concentrationSpellKey) => __compactEffectItems([], [{ name: "Blocca persone", conc: true }], true, { concentrationSpellKey })
+    .map((effect) => effect.kind);
+  assert.deepEqual(kinds("luminescenza"), ["spell", "concentration"]);
+  assert.deepEqual(kinds("blocca persone"), ["spell"]);
+});
+
 test("i badge compatti conservano palette e attributi per ogni tono", () => {
   const documentRef = createTestDocument();
   const cases = [
@@ -1348,7 +1355,10 @@ test("U11: nel cassetto la × toglie condizioni e incantesimi, non sulla pill de
   assert.equal(terminate.title, "Termina Benedizione");
   await terminate.dispatch("click", createTestEvent());
   assert.deepEqual(removed, ["Prono", "Benedizione"]);
-  assert.equal(conc.children.length, 0, "a bare concentration has nothing to end from here");
+  // 19/12: the concentration on a spell that is only on others ends from here too.
+  assert.equal(conc.children[0].title, "Termina Concentrazione");
+  await conc.children[0].dispatch("click", createTestEvent());
+  assert.deepEqual(removed, ["Prono", "Benedizione", "Concentrazione"]);
   // The card's own pill gets no ×: turned down on 23/10 as too easy to hit.
   assert.equal(__buildCompactEffectPill(condition, false, { documentRef }).children.length, 0);
 });

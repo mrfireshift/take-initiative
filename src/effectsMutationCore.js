@@ -845,6 +845,14 @@ function breakConcentration(states, casterId, reference = null, context = {}, op
       if (instanceId) removeSpellByInstance(target, instanceId);
       else removeSpellByNameAndSource(target, spellName, caster.id);
     }
+    // 19/12: whoever holds this cast, listed or not: a copy of an affected token carries the spell, not the place in the
+    // caster's list, and kept it for good.
+    if (instanceId) {
+      for (const state of states.values()) {
+        removeSpells(state, (spell) => spell?.conc === true && String(spell?.instanceId || "") === instanceId
+          && String(spell?.casterId || "") === caster.id);
+      }
+    }
     if (instanceId) removeSpellByInstance(caster, instanceId);
     else removeSpellByNameAndSource(caster, spellName, caster.id);
     if (instanceId) removeLinkedConditionsFromAllStates(states, instanceId);

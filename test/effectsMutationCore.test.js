@@ -1476,3 +1476,23 @@ test("L5: Afferrato con fonte la creatura stessa resta quando questa va a 0 PF",
   assert.ok(state(plan, "goblin").conditions.some((entry) => entry.id === "self-grapple"), "the goblin is still grappled");
   assert.deepEqual(state(plan, "pc").conditions, [], "the goblin's own grapple ends");
 });
+
+// 19/12: a copy of an affected token carries the spell but is not in the caster's list of targets.
+test("la fine della concentrazione libera anche le copie dei bersagli, non gli altri lanci", () => {
+  const held = (instanceId, casterId = "mago", conc = true) => ({ id: `${instanceId}-${casterId}`, name: "Luminescenza", turns: 10, conc, casterId, instanceId });
+  const outlined = (instanceId) => ({ id: `c-${instanceId}`, condition: "Attacchi contro: vant.", active: true, type: "spell", parentEffectId: instanceId });
+  const items = [
+    token("mago", { spells: [held("ff")], concentrations: { luminescenza: { name: "Luminescenza", instanceId: "ff", targets: ["mago", "g1"] } } }),
+    token("g1", { spells: [held("ff")], conditions: [outlined("ff")] }),
+    token("copia", { spells: [held("ff")], conditions: [outlined("ff")] }),
+    token("altro", { spells: [held("ff2", "bardo")], conditions: [outlined("ff2")] }),
+  ];
+  const plan = buildEffectsMutationPlan(items, [{ type: "concentration:break", casterIds: ["mago"], reference: "ff" }]);
+  for (const id of ["mago", "g1", "copia"]) {
+    assert.deepEqual(state(plan, id).spells, [], id);
+    assert.deepEqual(state(plan, id).conditions, [], id);
+  }
+  assert.deepEqual(state(plan, "mago").concentrations, {});
+  assert.equal(state(plan, "altro").spells.length, 1);
+  assert.equal(state(plan, "altro").conditions.length, 1);
+});

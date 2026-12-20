@@ -219,7 +219,9 @@ export function __compactEffectItems(
       ...(summaryParts.length ? { summaryParts } : {}),
     });
   }
-  if (concentrating && !spells.some((spell) => spell?.conc)) {
+  // Another caster's concentration spell on this creature does not stand for its own.
+  if (concentrating && !spells.some((spell) => spell?.conc && (!formatting.concentrationSpellKey
+    || spellKey(spell.name) === spellKey(formatting.concentrationSpellKey)))) {
     effects.push({
       kind: "concentration",
       label: "Concentrazione",
@@ -337,7 +339,7 @@ function compactEffectRemovable(effect) {
   if (effect?.fixed === true) return false;
   return (effect?.kind === "condition" || effect?.kind === "buff" || effect?.kind === "debuff")
     ? !!effect.instanceId
-    : effect?.kind === "spell" && !!(effect.spellInstanceId || effect.key);
+    : effect?.kind === "concentration" || (effect?.kind === "spell" && !!(effect.spellInstanceId || effect.key));
 }
 
 export function __buildCompactEffectPill(
@@ -461,7 +463,7 @@ export function __buildCompactEffectPill(
     appendCompactEffectRemoveButton(pill, `Termina ${effect.label}`,
       () => onTerminateClassFeature(effect.classFeatureInstance), documentRef);
   } else if (typeof onRemoveEffect === "function" && compactEffectRemovable(effect)) {
-    appendCompactEffectRemoveButton(pill, `${effect.kind === "spell" ? "Termina" : "Rimuovi"} ${effect.label}`,
+    appendCompactEffectRemoveButton(pill, `${effect.kind === "spell" || effect.kind === "concentration" ? "Termina" : "Rimuovi"} ${effect.label}`,
       () => onRemoveEffect(effect), documentRef);
     // The spell's ⚡ moves left of the ×.
     const actions = Array.from(pill.children || []).find((child) => child.dataset?.spellPillActions === "1");

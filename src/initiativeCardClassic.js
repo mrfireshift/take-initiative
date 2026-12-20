@@ -13,15 +13,17 @@ function classicDocument(documentRef) {
 export function classicCardSpells(entry) {
   if (entry?.__groupCollapsed) return [];
   const key = String(entry?.concSpellKey || "").trim().toLocaleLowerCase();
+  // A paragon's extra turns are cards of the same token.
+  const casterId = entry?.__paragonBaseId || entry?.id;
   const spells = (Array.isArray(entry?.spells) ? entry.spells : []).map(spell => ({ ...spell,
     trackerConcentration: !!entry.isConcentrating && !!key
       && String(spell?.name || "").trim().toLocaleLowerCase() === key
-      && (!spell?.casterId || spell.casterId === entry.id),
+      && (!spell?.casterId || spell.casterId === casterId),
   }));
   if (entry?.isConcentrating && !spells.some(spell => spell.trackerConcentration)) {
     // The name as cast (concSpellName), not the lowercase key the concentration is stored under.
     spells.push({ name: entry.concSpellName || entry.concSpellKey || "Concentrazione", trackerConcentration: true,
-      trackerConcentrationOnly: true,
+      trackerConcentrationOnly: true, conc: true, casterId,
       // The concentration's instance and spell, for the ⚡ of a spell with actions (05/12).
       ...(entry.concInstanceId ? { instanceId: entry.concInstanceId } : {}),
       ...(entry.concSpellId ? { spellId: entry.concSpellId } : {}) });

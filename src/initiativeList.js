@@ -211,6 +211,7 @@ import { writePlayerAssignment } from "./playerAssignmentWriter.js";
 import { rememberPlayerAssignment } from "./playerAssignmentMemory.js";
 import { buildLegendaryResourcePips } from "./initiativeCardBossClassic.js";
 import { buildClassicTrackerCard } from "./initiativeCardClassicBuilder.js";
+import { classicCardSpells } from "./initiativeCardClassic.js";
 import { PARTY_GLANCE_POPOVER_ID, PARTY_GLANCE_WIDTH } from "./partyGlanceCore.js";
 import { transformationArmorClassView } from "./transformationFormsCore.js";
 import { CARD_PEEK_CHANNEL, cardPeekValues } from "./cardPeekCore.js";
@@ -9276,8 +9277,13 @@ async function __terminateSpellOnTrackerCard(
   const casterId = String(spell?.casterId || "").trim();
   if (!instanceId && !spellName) return;
 
+  // 19/12: the × on the pill with the C, on who concentrates, ends the spell on every target; on another creature's
+  // pill it frees that creature only.
+  const endsConcentration = spell?.trackerConcentration === true;
   const operations = [];
-  if (spell?.conc && casterId) {
+  if (endsConcentration) {
+    operations.push({ type: "concentration:break", casterIds: [itemId], reference: instanceId || spellName });
+  } else if (spell?.conc && casterId) {
     // A zone's concentration has no targets of its own (they come and go with the zone): the x on its owner's pill ends
     // the spell, as the panel's Termina does.
     operations.push(spell?.castContext?.staticZoneOwner === true
@@ -9328,7 +9334,8 @@ async function __terminateSpellOnTrackerCard(
       casterId: casterId || itemId,
     });
   }
-  await refreshConditionLabels([itemId]);
+  if (endsConcentration) await refreshConditionLabels(Array.from(new Set([itemId, ...(mutation.changedIds || [])])));
+  else await refreshConditionLabels([itemId]);
 }
 
 async function __terminateClassFeatureOnTrackerCard(itemId, instance) {
@@ -11546,12 +11553,16 @@ function renderCompactTrack(
               if (instance) {
                 return __removeConditionOnTrackerCard(memberId, { name: instance.condition, instances: [instance] });
               }
-              // A spell without an instance (older records) by its name, as the extended card ends it.
-              const spell = effect.kind === "spell"
-                ? (Array.isArray(member.spells) ? member.spells : []).find((candidate) => effect.spellInstanceId
-                  ? String(candidate?.instanceId || "") === effect.spellInstanceId
-                  : __spellKey(candidate?.name) === effect.key)
-                : null;
+              // A spell without an instance (older records) by its name, as the extended card ends it; the concentration on
+              // a spell that is only on others by its own pill.
+              const memberSpells = classicCardSpells({ ...member, __groupCollapsed: false });
+              const spell = effect.kind === "concentration"
+                ? memberSpells.find((candidate) => candidate.trackerConcentration)
+                : effect.kind === "spell"
+                  ? memberSpells.find((candidate) => effect.spellInstanceId
+                    ? String(candidate?.instanceId || "") === effect.spellInstanceId
+                    : __spellKey(candidate?.name) === effect.key)
+                  : null;
               if (spell) return __terminateSpellOnTrackerCard(memberId, spell);
             }
           }
