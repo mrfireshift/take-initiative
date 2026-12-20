@@ -143,8 +143,9 @@ const sdkStub = {
         localState.items = localState.items.filter((it) => !toDelete.has(it.id));
       },
       updateItems: async (items, updater) => {
-        localCalls.updateItems.push(items.map((it) => it?.id));
-        await updater(items);
+        localCalls.updateItems.push(items.map((it) => it?.id ?? it));
+        // Ids or items, as the SDK.
+        await updater(items.map((it) => (typeof it === "string" ? localState.items.find((item) => item.id === it) : it)).filter(Boolean));
       },
     },
   },
@@ -238,6 +239,7 @@ mock.module("#platform", { exports: { ...platform, hostClock: () => () => Date.n
 }) } });
 
 const {
+  emitMatchedClassFeatureVisual,
   emitMatchedSpellVisual,
   mountEmbersMatchedVisualRenderer,
   unmountEmbersMatchedVisualRenderer,
@@ -342,4 +344,40 @@ test("AN-1: Fireball over already in a late window: nothing drawn", async () => 
   await sleep(250);
   assert.equal(localState.items.length, 0, JSON.stringify(localState.items.map((it) => it.metadata)));
   await unmountFireballVisualRenderer();
+});
+
+test("Gathered Swarm: the window draws the token on its way until the scene's own has landed", async (t) => {
+  t.after(async () => { delete sdkStub.interaction; await unmountEmbersMatchedVisualRenderer(); });
+  resetLocal();
+  clockOffset = 0;
+  await unmountEmbersMatchedVisualRenderer();
+  mountEmbersMatchedVisualRenderer();
+  const drawn = [], foreign = [];
+  let open = 0, landed = null;
+  // The VTT's host: the drafts are its own objects, and the map leaves at 0,0 an item whose position another window made.
+  sdkStub.interaction = { startItemInteraction: async (base) => {
+    let current = clone(base);
+    open++;
+    return [(updater) => {
+      const draft = clone(current), positions = draft.map((item) => item.position);
+      current = updater(draft) ?? draft;
+      foreign.push(...current.filter((item, index) => item.position !== positions[index]).map((item) => item.id));
+      drawn.push([current.length, current[0].id, Math.round(current[0].position.x), Math.round(current[0].position.y)]);
+    }, () => { open--; landed = sceneItemsState.find((item) => item.id === "target-1").position.x; }];
+  } };
+  const start = { x: 250, y: 250 }, goal = { x: 700, y: 250 };
+  await emitMatchedClassFeatureVisual({
+    featureId: "ranger-custode-degli-sciami-sciame-riunito-spostare-il-bersaglio", casterId: "caster-1", targetIds: ["target-1"],
+    preview: { start: goal, origin: start, destination: goal, type: "circle" }, sceneEpoch: currentSceneEpoch(),
+  });
+  for (let wait = 0; wait < 200 && drawn.at(-1)?.[2] !== goal.x; wait++) await sleep(20);
+  assert.deepEqual(drawn.at(-1), [1, "target-1", 700, 250], "there");
+  assert.ok(drawn.some(([, , x]) => x > 300 && x < 650), "by degrees");
+  assert.deepEqual(foreign, [], "moved in the host's own objects");
+  assert.equal(open, 1, "held until the scene's token is there");
+  await sdkStub.scene.items.updateItems(["target-1"], ([item]) => { item.position = goal; });
+  for (let wait = 0; wait < 50 && open; wait++) await sleep(20);
+  assert.deepEqual([open, landed], [0, 700]);
+  assert.ok(localState.items.length && localState.items.every((item) => !item.disableAttachmentBehavior?.length), "its clips follow it by themselves again");
+  await sdkStub.scene.items.updateItems(["target-1"], ([item]) => { item.position = start; });
 });

@@ -29,6 +29,27 @@ const TEMPESTS = { deserto: "f-tempest-desert-A", mare: "f-tempest-sea-A", tundr
 const tempest = (land, use = "") => ({ id: `${TEMPESTS[land]}${use ? `-${use}` : ""}`, clip: TEMPESTS[land], phase: "impact", anchor: "a2", side: 800, dpi: 160,
   frames: 48, accent: 16, ...(use ? {} : { element: land }) });
 const HEALED = "Per l'animazione, seleziona chi recupera punti ferita";
+// The Ranger. What flies between two creatures: a strip five squares long, stretched to the distance.
+const flying = (clip, far, more = {}) => ({ id: clip, clip, phase: "travel", anchor: "ray", side: 320, width: 1120, distance: 800, dpi: 160, frames: 20, accent: 8, far, ...more });
+const leaving = (clip, frames, accent) => ({ ...gesture(clip, "c", frames, accent), phase: "end" });
+// The swarm goes out and comes back. Beside the target it crosses at once; farther it flies, and the gestures around the
+// flight are cut short. done: what it does there, at 8 or at 15.
+const swarm = (use, done) => [
+  gesture("f-swarm-leaves-A", "c", 36, 10, 0, { id: `f-swarm-leaves-A-${use}`, near: 0, aim: true }),
+  gesture("f-swarm-leaves-A", "c", 36, 10, 0, { id: `f-swarm-leaves-A-${use}-far`, far: 0, stop: 18, fadeOut: 5, aim: true }),
+  flying("f-swarm-flies-A", 8, { id: `f-swarm-flies-A-${use}` }),
+  ...done,
+  flying("f-swarm-flies-A", 34, { id: `f-swarm-flies-A-${use}-back`, anchor: "back" }),
+  gesture("f-swarm-returns-A", "c", 38, 13, 0, { id: `f-swarm-returns-A-${use}`, near: 25, aim: true }),
+  gesture("f-swarm-returns-A", "c", 38, 13, 0, { id: `f-swarm-returns-A-${use}-far`, far: 40, fade: 6, aim: true }),
+];
+// The whirl's two blades, opposite each other: the angle of the first at each frame, clockwise from the east.
+const blade = (frame) => { const t = Math.max(0, Math.min(1, (frame - 1) / 23)); return -2.35 + 3 * Math.PI * t * t * (3 - 2 * t); };
+const passes = (frame, angle) => [0, Math.PI].some((side) => Math.floor((blade(frame) + side - angle) / (2 * Math.PI)) !== Math.floor((blade(frame - 1) + side - angle) / (2 * Math.PI)));
+// Frames before a creature at this angle is cut: its clip starts four before the blade passes over it.
+export const whirlDelay = (angle) => { for (let frame = 5; frame < 40; frame++) if (passes(frame, angle)) return frame - 4; return 8; };
+// Where the swarm's gust or a leap may go: metres of the rule, as the feet the map's tool measures.
+export const placeRangeFeet = (score) => Math.round((score?.placeMeters || 9) / 0.3);
 
 // hint: what the sheet and the console say when the clips need a token selected on the map.
 export const featureVisualHint = (featureId) => featureScores.find((score) => score.id === featureId)?.hint || "";
@@ -57,6 +78,15 @@ export const joinWait = (score, elapsed, activeIds = []) => {
   const behind = Math.max(0, ...Object.entries(score.joins.after || {}).filter(([id]) => activeIds.includes(id)).map(([, frames]) => frames));
   return Math.max(0, Math.round(score.joins.at + behind - elapsed));
 };
+
+// passedBy: the label of the creature the effect leaves for its target, chosen on the card for the clips (Beguiling Twist).
+export const featurePassedByLabel = (featureId) => featureScores.find((score) => score.id === featureId)?.passedBy || "";
+// The variant chosen, for the loops that tell them apart.
+export const featureLoopFacts = (featureId, choiceId) => (choiceId && featureScores.some((score) => score.id === featureId && score.byChoice)
+  ? { facts: { element: choiceId } } : {});
+
+// A blow whose clips have a cue of their own, beside those of the activation (Slayer's Prey).
+export const strikesOnCue = (featureId) => featureScores.some((score) => score.id === featureId && score.strike && score.phases.some((phase) => phase.when === "hit"));
 
 // silentChoices: the outcomes chosen with the feature that show nothing (a passed save).
 export const isSilentFeatureChoice = (featureId, choiceId) => !!choiceId
@@ -557,7 +587,7 @@ export const featureScores = [
   // The results that can be used again on the later turns, from the card of the Surge while it lasts. place: at a point chosen on the map,
   // and nothing without it.
   // The Barbarian vanishes at the 10th frame and is back at the 23rd (leapPace in classFeatureRuntime.js).
-  { ...holy, id: `${SURGE}-risultato-2`, name: "Teletrasporto", level: 3, excludeSelf: false, place: "leap", phases: [
+  { ...holy, id: `${SURGE}-risultato-2`, name: "Teletrasporto", level: 3, excludeSelf: false, place: "leap", pace: { hide: 10, move: 15, show: 23 }, phases: [
     gesture("f-leap-leaves-A", "origin", 34, 8, 0, { aim: true }),
     gesture("f-leap-lands-A", "dest", 46, 10, 14, { aim: true }),
   ] },
@@ -580,5 +610,106 @@ export const featureScores = [
   ] },
   { ...holy, id: "barbaro-cammino-della-magia-selvaggia-magia-corroborante", name: "Magia Corroborante", level: 6, count: 1, areaTargets: false, excludeSelf: false, phases: [
     answer("f-bolstered-A", 48, 17, 0, 0, { side: 560, aim: true }),
+  ] },
+
+  // INT-17 · The approved Ranger. near and far: the frame a phase starts at within reach squares of the target, and beyond;
+  // with one of the two alone, the phase is for that distance only. when "hit": the blow, from the attack console.
+  // over: the frames in which the loop it takes the place of fades. asLoop: the pose of the loop on the creature.
+  // Slayer's Prey: the silver darts circle the prey, one sinks in with the first blow of the turn. Another prey within the
+  // session (follows): they leave the one before (from) and fly to it.
+  { ...holy, id: "ranger-uccisore-di-mostri-preda-dell-uccisore", name: "Preda dell'Uccisore", level: 3, count: 2, areaTargets: false, strike: "target", reach: 3, follows: true, phases: [
+    answer("f-silver-darts-A", 48, 21, 0, 0, { aim: true, passing: false }),
+    { ...answered("f-silver-darts-held-A", 36), aim: true, passing: false },
+    answer("f-silver-leaves-A", 44, 12, 0, 0, { who: "from", aim: true, fade: 8 }),
+    flying("f-silver-flies-A", 20, { anchor: "pass" }),
+    answer("f-silver-darts-A", 48, 21, 0, 0, { id: "f-silver-darts-A-next", who: "to", aim: true, passing: true, near: 22, far: 28 }),
+    { ...answered("f-silver-darts-held-A", 0), id: "f-silver-darts-held-A-next", who: "to", aim: true, passing: true, near: 58, far: 64 },
+    answer("f-silver-strike-A", 32, 7, 0, 0, { when: "hit", aim: true, asLoop: "f-silver-darts-held-A" }),
+  ] },
+  // Planar Warrior: the Ranger draws on the planes and marks the creature; the next blow takes both loops away (spends).
+  { ...holy, id: "ranger-viandante-dell-orizzonte-combattente-planare", name: "Combattente Planare", level: 3, count: 1, areaTargets: false, phases: [
+    gesture("f-planar-A", "c", 48, 22),
+    answer("f-planar-mark-A", 48, 18, 20, 0, { aim: true }),
+    held("f-planar-held-A", "c", 36),
+    { ...answered("f-planar-marked-A", 56), aim: true },
+    gesture("f-planar-cast-A", "c", 26, 6, 0, { when: "hit", aim: true, fade: 3, over: 3 }),
+    flying("f-planar-flies-A", 7, { when: "hit" }),
+    answer("f-planar-strike-A", 40, 8, 0, 0, { when: "hit", near: 4, far: 13, aim: true, fade: 3, over: 3 }),
+  ] },
+  { ...holy, id: "ranger-viandante-dell-orizzonte-passo-etereo", name: "Passo Etereo", level: 7, excludeSelf: false, endsUnder: true, phases: [
+    gesture("f-ethereal-A", "c", 48, 16),
+    held("f-ethereal-held-A", "c", 36, 5),
+    leaving("f-ethereal-ends-A", 38, 10),
+  ] },
+  // place "leap": the token vanishes at hide, moves and is back at show, in frames.
+  { ...holy, id: "ranger-viandante-dell-orizzonte-colpo-distante", name: "Colpo Distante", level: 11, excludeSelf: false, place: "leap", placeMeters: 3, pace: { hide: 6, move: 7, show: 10 },
+    placeHint: "Prima di un attacco, fino a 3 m: scegli la casella e la pedina ricompare lì.", phases: [
+    gesture("f-distant-leaves-A", "origin", 20, 5, 0, { aim: true }),
+    gesture("f-distant-lands-A", "dest", 24, 6, 5, { aim: true }),
+  ] },
+  { ...holy, id: "ranger-viandante-dell-orizzonte-difesa-spettrale", name: "Difesa Spettrale", level: 15, count: 1, areaTargets: false, phases: [
+    gesture("f-spectral-guard-A", "c", 36, 8, 0, { aim: "home" }),
+  ] },
+  // Gathered Swarm: one of three, after a blow. slide: the frames of the clip in which the token it carries goes to the cell
+  // chosen, on every screen; the scene has it there from move, under the slide.
+  { ...holy, id: "ranger-custode-degli-sciami-sciame-riunito-danni-aggiuntivi", name: "Danni aggiuntivi", level: 3, count: 1, areaTargets: false, manual: true, needsTarget: true,
+    hint: "Seleziona sulla mappa la creatura colpita.", phases: swarm("bites", [
+      answer("f-swarm-bites-A", 46, 12, 0, 0, { near: 8, aim: true }),
+      answer("f-swarm-bites-A", 46, 12, 0, 0, { id: "f-swarm-bites-A-far", far: 15, fade: 6, stop: 28, fadeOut: 6, aim: true }),
+    ]) },
+  { ...holy, id: "ranger-custode-degli-sciami-sciame-riunito-spostare-il-bersaglio", name: "Spostare il bersaglio", level: 3, count: 1, areaTargets: false, place: "push", placeMeters: 4.5,
+    pace: { move: 35 }, placeHint: "Seleziona la creatura che ha fallito il TS, poi scegli la casella: fino a 4,5 m, e la pedina si sposta lì.", phases: swarm("pushes", [
+      answer("f-swarm-pushes-A", 44, 15, 0, 0, { near: 8, far: 15, fade: 6, aim: "dest", slide: [15, 33] }),
+    ]) },
+  { ...holy, id: "ranger-custode-degli-sciami-sciame-riunito-muovere-il-ranger", name: "Muovere il ranger", level: 3, excludeSelf: false, place: "step", placeMeters: 1.5, pace: { move: 20 },
+    placeHint: "Scegli la casella, fino a 1,5 m: la pedina del ranger si sposta lì.", phases: [
+    gesture("f-swarm-pushes-A", "c", 44, 15, 0, { id: "f-swarm-pushes-A-step", aim: "dest", slide: [15, 26] }),
+    gesture("f-swarm-returns-A", "c", 38, 13, 31, { id: "f-swarm-returns-A-step", fade: 8 }),
+  ] },
+  { ...holy, id: "ranger-custode-degli-sciami-marea-avvolgente", name: "Marea Avvolgente", level: 7, excludeSelf: false, endsUnder: true, phases: [
+    gesture("f-tide-A", "c", 48, 19),
+    held("f-tide-held-A", "c", 36, 6),
+    leaving("f-tide-ends-A", 36, 9),
+  ] },
+  { ...holy, id: "ranger-custode-degli-sciami-dispersione-brulicante", name: "Dispersione Brulicante", level: 15, excludeSelf: false, place: "leap", placeMeters: 9, pace: { hide: 9, move: 20, show: 40 },
+    placeHint: "Dopo il danno dimezzato, fino a 9 m: scegli la casella e la pedina ricompare lì.", phases: [
+    gesture("f-disperse-leaves-A", "origin", 36, 8),
+    gesture("f-disperse-lands-A", "dest", 44, 16, 24),
+  ] },
+  { ...holy, id: "ranger-viandante-fatato-colpi-terribili", name: "Colpi Terribili", level: 3, count: 1, areaTargets: false, strike: "target", phases: [
+    answer("f-dreadful-A", 36, 8),
+  ] },
+  // Beguiling Twist: what was resisted leaves who made the save (from: the Ranger, or the one chosen on the sheet).
+  { ...holy, id: "ranger-viandante-fatato-scambio-seducente", name: "Scambio Seducente", level: 7, count: 2, areaTargets: false, byChoice: true, reach: 3,
+    passedBy: "TS superato da", phases: [
+    answer("f-beguile-leaves-A", 38, 8, 0, 0, { who: "from", aim: true }),
+    flying("f-beguile-flies-A", 16, { anchor: "pass" }),
+    ...[["affascinato", "f-fey-charm-A", "f-fey-charmed-A"], ["spaventato", "f-fey-fear-A", "f-fey-feared-A"]].flatMap(([element, opens, holds]) => [
+      answer(opens, 48, 20, 24, 0, { who: "to", aim: true, element }),
+      { ...answered(holds, 60), who: "to", aim: true, element },
+    ]),
+  ] },
+  // Misty Wanderer: with an ally beside the Ranger (from) the veil ties the two first, and the ally goes three frames later.
+  { ...holy, id: "ranger-viandante-fatato-viandante-velato", name: "Viandante Velato", level: 15, count: 1, areaTargets: false, place: "leap", placeMeters: 9, optionalTargetMeters: 1.5,
+    pace: { hide: 9, move: 16, show: 22, paired: 16, pairedGap: 3 }, placeHint: "Passo Velato, fino a 9 m. Per portare un alleato, selezionalo entro 1,5 m; poi scegli la casella.", phases: [
+    gesture("f-misty-leaves-A", "origin", 34, 8, 0, { passing: false, aim: true }),
+    gesture("f-misty-lands-A", "dest", 42, 10, 14, { passing: false, aim: true }),
+    gesture("f-misty-wraps-A", "mid", 34, 13, 0, { aim: true }),
+    gesture("f-misty-leaves-A", "origin", 34, 8, 16, { id: "f-misty-leaves-A-paired", passing: true, aim: true }),
+    gesture("f-misty-lands-A", "dest", 42, 10, 30, { id: "f-misty-lands-A-paired", passing: true, aim: true }),
+    gesture("f-misty-leaves-A", "origin", 34, 8, 19, { id: "f-misty-leaves-A-ally", who: "from", aim: true }),
+    gesture("f-misty-lands-A", "dest", 42, 10, 33, { id: "f-misty-lands-A-ally", who: "from", aim: true }),
+  ] },
+  // Whirlwind Attack and the beast's Storm: shown by hand on the creatures hit. sweep: each as a blade passes. beast: the one
+  // selected that is not an enemy acts, on those within so many metres of it.
+  ...["ranger-cacciatore-multiattacco-attacco-turbinante", "ranger-revised-conclave-del-cacciatore-multiattacco-attacco-turbinante"].map((id, index) => (
+    { ...holy, id, name: "Attacco Turbinante", level: 11, manual: true, needsTarget: true, optionalTargetMeters: 3, hint: "Seleziona le creature colpite.", phases: [
+      gesture("f-whirl-A", "c", 40, 12, 0, { id: `f-whirl-A-${index}`, side: 640 }),
+      answer("f-whirl-cut-A", 26, 5, 0, 0, { id: `f-whirl-cut-A-${index}`, aim: true, sweep: true }),
+    ] })),
+  { ...holy, id: "ranger-revised-conclave-della-bestia-tempesta-di-artigli-e-zanne", name: "Tempesta di Artigli e Zanne", level: 11, manual: true, needsTarget: true, beast: 3,
+    hint: "Seleziona la bestia e le creature colpite.", phases: [
+    gesture("f-claw-storm-A", "c", 46, 13, 0, { side: 640 }),
+    answer("f-claw-bite-A", 34, 5, 7, 0, { aim: true, stagger: 5 }),
   ] },
 ];

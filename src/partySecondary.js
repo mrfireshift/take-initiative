@@ -129,6 +129,16 @@ export function retributionVisual(attackerId, target, outcome, attackId) {
   return { featureId: `${SURGE}-risultato-5`, casterId: target.id, targetIds: [attackerId], eventId, lifecycleId: eventId, facts: { cue: "hit" }, persistent: false };
 }
 
+// Planar Warrior: the Ranger's next weapon hit on the creature marked is the one that goes through the planes. spends: the
+// use whose loops the blow takes away; already spent (the mark on the character), nothing more until the next one.
+const PLANAR = "ranger-viandante-dell-orizzonte-combattente-planare";
+export function planarVisual(attacker, target, attack, outcome, spent = "") {
+  if (!attacker?.id || !target?.id || attack?.source !== "weapon" || !["hit", "critical"].includes(outcome)) return null;
+  const instances = metadata(attacker).classFeatureState?.instances;
+  const use = (Array.isArray(instances) ? instances : []).find((entry) => entry?.featureId === PLANAR && entry.instanceId && entry.instanceId !== spent && entry.targetIds?.includes(target.id));
+  return use ? { featureId: PLANAR, onId: target.id, self: false, cue: "hit", spends: use.instanceId } : null;
+}
+
 // The table decides these outcomes. A manual cue never spends resources or changes an effect.
 const choices = new Map([
   ["phb2014-allucinazione-di-forza", ["Danno dell’illusione", "turn"]],

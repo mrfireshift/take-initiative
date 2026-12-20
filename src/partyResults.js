@@ -64,8 +64,17 @@ function spiritShieldVisuals(records, attackerId, commandId) {
     });
 }
 
+// Spectral Defense, in the same command: on the Ranger, against whoever struck.
+function spectralDefenseVisuals(records, attackerId, commandId) {
+  return (Array.isArray(records) ? records : [])
+    .filter((record) => record?.reactionId === "spectral-defense" && record.reactorId && commandId && attackerId && attackerId !== record.reactorId)
+    .map((record) => ({ featureId: "ranger-viandante-dell-orizzonte-difesa-spettrale", casterId: String(record.reactorId),
+      targetIds: [String(attackerId)], eventId: `${commandId}:spectral-defense:${record.reactorId}` }));
+}
+
 export const damageReactionVisuals = (records, rollerId, commandId) =>
-  [...cuttingWordsVisuals(records, rollerId, commandId), ...dampenVisuals(records, commandId), ...spiritShieldVisuals(records, rollerId, commandId)];
+  [...cuttingWordsVisuals(records, rollerId, commandId), ...dampenVisuals(records, commandId), ...spiritShieldVisuals(records, rollerId, commandId),
+    ...spectralDefenseVisuals(records, rollerId, commandId)];
 
 export function reactionVisuals(records = []) {
   const events = [];

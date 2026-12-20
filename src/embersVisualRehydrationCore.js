@@ -4,7 +4,7 @@
 import { ID } from "./constants.js";
 import { visualChoice } from "./partySecondary.js";
 import { isSecretFeature } from "./secretFeatureCore.js";
-import { isSilentFeatureChoice } from "./featureScores.js";
+import { featureLoopFacts, isSilentFeatureChoice } from "./featureScores.js";
 import { CLASS_FEATURE_STATE_FIELD, classFeatureRemainingRounds } from "./classFeatureCore.js";
 
 const META_KEY = `${ID}/meta`;
@@ -18,6 +18,8 @@ export const EMBERS_ZONE_VISUAL_KEY = `${ID}/embersZoneVisual`;
 export const FEATURE_COPY_META_KEY = `${ID}/featureCopy`;
 // On the character whose feature waits at a point of the map (the Wild Surge's spirit): { instanceId, featureId, point, turnKey }.
 export const FEATURE_PLACE_META_KEY = `${ID}/featurePlace`;
+// On the character: the use whose blow has landed (Planar Warrior). Its loops are gone; the game ends it with the turn.
+export const FEATURE_SPENT_META_KEY = `${ID}/featureSpent`;
 export const featureCopyIds = (items, instanceId) => (Array.isArray(items) ? items : [])
   .filter((item) => item?.id && instanceId && item.metadata?.[FEATURE_COPY_META_KEY]?.instanceId === instanceId).map((item) => item.id);
 
@@ -143,9 +145,10 @@ export function activeMatchedVisualLifecycles(items = [], {
       const lifecycleId = text(instance?.instanceId);
       const featureId = text(instance?.featureId);
       if (!lifecycleId || !isFeatureVisual(featureId) || isSilentFeatureChoice(featureId, instance.choiceId)) continue;
+      if (item.metadata?.[FEATURE_SPENT_META_KEY] === lifecycleId) continue;
       const remaining = currentRound == null ? null : classFeatureRemainingRounds(instance, currentRound);
       if (remaining !== null && remaining <= 0) continue;
-      lifecycleEntry(map, lifecycleId, { featureId, casterId: itemId, targetIds: [...(instance.targetIds || [itemId]), ...featureCopyIds(items, lifecycleId)] });
+      lifecycleEntry(map, lifecycleId, { featureId, casterId: itemId, targetIds: [...(instance.targetIds || [itemId]), ...featureCopyIds(items, lifecycleId)], ...featureLoopFacts(featureId, instance.choiceId) });
     }
     const placed = item.metadata?.[FEATURE_PLACE_META_KEY];
     if (text(placed?.instanceId) && isFeatureVisual(text(placed.featureId)) && finitePoint(placed.point)) {
@@ -179,8 +182,8 @@ export function activeMatchedVisualLifecycles(items = [], {
       if (condition?.type !== "class-feature" || condition.active === false || !lifecycleId || !isFeatureVisual(featureId) || isSecretFeature(featureId)
         || isSilentFeatureChoice(featureId, condition.choiceId)) continue;
       const caster = tokens.get(casterId);
-      if (!caster || caster.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD]) continue;
-      lifecycleEntry(map, lifecycleId, { featureId, casterId, targetIds: [itemId, ...featureCopyIds(items, lifecycleId)] });
+      if (!caster || caster.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD] || caster.metadata?.[FEATURE_SPENT_META_KEY] === lifecycleId) continue;
+      lifecycleEntry(map, lifecycleId, { featureId, casterId, targetIds: [itemId, ...featureCopyIds(items, lifecycleId)], ...featureLoopFacts(featureId, condition.choiceId) });
     }
   }
   return [...map.values()].flatMap(entry => {

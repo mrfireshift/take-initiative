@@ -139,8 +139,23 @@ const HISTORY_UNDO_SUPPRESSION_ACK_MS = 1500;
 const HISTORY_UNDO_SUPPRESSION_MS = 5000;
 const activeTeleportAnimations = new Map();
 const TELEPORT_PACE = Object.freeze({ hide: 1000, move: 1500, show: 3000 });
-const teleportPace = (pace) => ([pace?.hide, pace?.move, pace?.show].every((ms, index, all) => Number.isFinite(ms) && ms > (all[index - 1] ?? 0))
-  ? { hide: pace.hide, move: pace.move, show: pace.show } : null);
+// since: when the clips set out (this browser's clock), so that the time the command took does not push the token behind them.
+const teleportPace = (pace) => {
+  const since = Number.isFinite(pace?.since) ? { since: pace.since } : {};
+  if ([pace?.hide, pace?.move, pace?.show].every((ms, index, all) => Number.isFinite(ms) && ms > (all[index - 1] ?? 0)))
+    return { hide: pace.hide, move: pace.move, show: pace.show, ...since };
+  // move alone: a token carried there (the Gathered Swarm's), never out of sight.
+  return Number.isFinite(pace?.move) && pace.move > 0 && pace.hide === undefined && pace.show === undefined ? { move: pace.move, ...since } : null;
+};
+// What is left of it now: each moment still after the one before. Past a second it is not the command that took long but
+// another computer's clock: the pace as it was.
+const PACE_LATE_MS = 1000;
+const remainingPace = ({ hide, move, show, since }) => {
+  const passed = since === undefined ? 0 : Date.now() - since;
+  const late = passed > 0 && passed <= PACE_LATE_MS ? passed : 0;
+  const left = { move: Math.max(hide === undefined ? 0 : 40, move - late) };
+  return hide === undefined ? left : { hide: Math.min(Math.max(0, hide - late), left.move - 40), move: left.move, show: Math.max(left.move + 40, show - late) };
+};
 
 function activeTeleportAnimation(targetId) {
   return activeTeleportAnimations.get(String(targetId || "").trim()) || null;
@@ -151,13 +166,14 @@ function teleportAnimationIsActive(targetId, operationId) {
   return !!active && active.operationId === operationId;
 }
 
+// Whether it may have left the token out of sight.
 function cancelActiveTeleportAnimation(targetId) {
   const normalizedTargetId = String(targetId || "").trim();
   const active = activeTeleportAnimations.get(normalizedTargetId);
   if (!active) return false;
   for (const timer of active.timers || []) clearTimeout(timer);
   activeTeleportAnimations.delete(normalizedTargetId);
-  return true;
+  return active.carried !== true;
 }
 
 function clearActiveTeleportAnimations() {
@@ -4382,10 +4398,11 @@ async function applyPreparedSideEffect(sideEffect, isCurrent) {
     const operationId = String(sideEffect.operationId || "").trim();
     cancelActiveTeleportAnimation(targetId);
     if (!skipAnimation) {
-      const animation = { operationId, timers: [] };
-      const pace = teleportPace(sideEffect.pace) || TELEPORT_PACE;
+      const pace = remainingPace(teleportPace(sideEffect.pace) || TELEPORT_PACE);
+      const carried = pace.hide === undefined;
+      const animation = { operationId, timers: [], ...(carried ? { carried } : {}) };
       activeTeleportAnimations.set(targetId, animation);
-      animation.timers.push(setTimeout(async () => {
+      if (!carried) animation.timers.push(setTimeout(async () => {
         try {
           if (!isCurrent() || !teleportAnimationIsActive(targetId, operationId)) return;
           await OBR.scene.items.updateItems([targetId], (drafts) => {
@@ -4406,9 +4423,10 @@ async function applyPreparedSideEffect(sideEffect, isCurrent) {
               if (draft.id === targetId) draft.position = clone(afterPosition);
             }
           });
+          if (carried && teleportAnimationIsActive(targetId, operationId)) activeTeleportAnimations.delete(targetId);
         } catch {}
       }, pace.move));
-      animation.timers.push(setTimeout(async () => {
+      if (!carried) animation.timers.push(setTimeout(async () => {
         try {
           if (!isCurrent() || !teleportAnimationIsActive(targetId, operationId)) return;
           await OBR.scene.items.updateItems([targetId], (drafts) => {

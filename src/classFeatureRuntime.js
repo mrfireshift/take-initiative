@@ -399,12 +399,16 @@ export async function visualSelectionIds(sourceId, featureId) {
 // instance they belong to, so that they are found again after a reload and when it ends; the light's event names the magical
 // darkness it reaches.
 // choiceId: the variant chosen, for the clips that tell them apart; gainedIds: who took temporary hit points with it.
-async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId, sceneEpoch, choiceId = "", gainedIds = [], enabledIds = [], turn = null }) {
+async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId, sceneEpoch, choiceId = "", gainedIds = [], enabledIds = [], turn = null, passedById = "" }) {
   const score = directionFor(featureId);
   if (score.muted && enabledIds.includes(score.muted)) return;
   const selected = score.optionalTargetMeters ? await visualSelectionIds(sourceId, featureId) : targetIds;
   const gained = score.phases.some((phase) => phase.who === "gained") ? gainedIds : [];
-  const shown = [...new Set([...selected, ...gained])];
+  // from: the creature the effect leaves for its target. Whoever made the save (the character itself, unless named), or the
+  // one marked before (follows).
+  const from = score.passedBy ? (passedById && !selected.includes(passedById) ? passedById : sourceId)
+    : score.follows && selected.length === 1 ? await followedFrom(score, sourceId, selected[0]) : "";
+  const shown = [...new Set([...(from && from !== sourceId ? [from] : []), ...selected, ...gained])];
   if (!isCurrentSceneEpoch(sceneEpoch)) return;
   if (score.copies && shown.length) {
     await OBR.scene.items.updateItems(shown, (drafts) => {
@@ -415,7 +419,7 @@ async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId
   const opened = score.joins ? await openings.get(`${score.joins.id}:${sourceId}`) : null;
   const wait = opened ? joinWait(score, (visualNow() - opened) * 30 / 1000, enabledIds) : 0;
   const facts = { ...(darkness.length ? { darkness } : {}), ...(score.byChoice && choiceId ? { element: choiceId } : {}),
-    ...(gained.length ? { gained } : {}), ...(wait ? { wait } : {}), ...(renewedVisual(score, sourceId, shown, turn) ? { renewed: true } : {}) };
+    ...(gained.length ? { gained } : {}), ...(from ? { from } : {}), ...(wait ? { wait } : {}), ...(renewedVisual(score, sourceId, shown, turn) ? { renewed: true } : {}) };
   const sending = emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds: shown, eventId: instanceId, lifecycleId: instanceId, sceneEpoch,
     ...(Object.keys(facts).length ? { facts } : {}) });
   openings.set(`${featureId}:${sourceId}`, Promise.resolve(sending).then((sent) => (sent?.sent ? sent.startAt ?? visualNow() : null), () => null));
@@ -445,6 +449,21 @@ function renewedVisual(score, sourceId, targetIds, turn) {
     ...Object.fromEntries(keys.map((key) => [key, [turn.round, now]])) };
   try { globalThis.sessionStorage.setItem(SHOWN_KEY, JSON.stringify(lastShown)); } catch {}
   return renewed;
+}
+
+// Slayer's Prey: the darts of the prey before, within the session, leave it for the new one. Nothing from a token gone or
+// hidden, nor from the same creature. Kept as the renewals are.
+const FOLLOWED_KEY = `${ID}/feature-followed`;
+let lastFollowed = {};
+async function followedFrom(score, sourceId, targetId) {
+  try { lastFollowed = JSON.parse(globalThis.sessionStorage.getItem(FOLLOWED_KEY)) || lastFollowed; } catch {}
+  const key = `${score.id}:${sourceId}`, now = Date.now();
+  const [before, at] = lastFollowed[key] || [];
+  lastFollowed = { ...Object.fromEntries(Object.entries(lastFollowed).filter(([, [, then]]) => now - then < SHOWN_MS)), [key]: [targetId, now] };
+  try { globalThis.sessionStorage.setItem(FOLLOWED_KEY, JSON.stringify(lastFollowed)); } catch {}
+  if (!before || before === targetId || !(now - at < SHOWN_MS)) return "";
+  const [item] = await OBR.scene.items.getItems([before]).catch(() => []);
+  return item && item.visible !== false ? before : "";
 }
 
 // Lay on Hands and Cleansing Touch resolve on their own path: their clips once the outcome is written.
@@ -488,19 +507,36 @@ export async function showClassFeatureVisual({ sourceId, featureId } = {}) {
     targetIds = [down[0].id, healed];
     facts = { fallen: down[0].id };
   }
+  let casterId = sourceId;
+  if (score.beast) {
+    // Whoever is not an enemy is the beast; the creatures are measured from it, not from the Ranger.
+    const picked = await OBR.scene.items.getItems(targetIds);
+    casterId = picked.find((entry) => String(entry.metadata?.[META_KEY]?.attitude || "").toLowerCase() !== "enemy")?.id;
+    targetIds = casterId ? await idsWithinMetersOf(casterId, targetIds.filter((id) => id !== casterId), score.beast) : [];
+    if (!targetIds.length) throw new Error(`${score.hint} Entro ${score.beast} m dalla bestia.`);
+  }
   const eventId = classFeatureStateOperationId("visual");
-  return emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds, eventId, lifecycleId: eventId, sceneEpoch, ...(facts ? { facts } : {}) });
+  return emitMatchedClassFeatureVisual({ featureId, casterId, targetIds, eventId, lifecycleId: eventId, sceneEpoch, ...(facts ? { facts } : {}) });
 }
 
-// Wild Magic's leap: the token vanishes at the 10th frame of the first clip and is back at the 23rd, as the second one opens.
-// With a host clock the clips wait 350 ms for every window (embersMatchedVisualRenderer.js, prepare).
-const leapPace = () => {
+// The frames of the clips at which a token vanishes, moves and is back (a leap), or moves alone (push, step), in ms. With a
+// host clock the clips wait 350 ms for every window (embersMatchedVisualRenderer.js, prepare).
+const placePace = ({ hide, move, show }, since, later = 0) => {
   const lead = hostClock() ? 350 : 0;
-  return { hide: lead + 333, move: lead + 500, show: lead + 766 };
+  const ms = (frame) => lead + Math.floor((frame + later) * 1000 / 30);
+  return { ...(hide === undefined ? {} : { hide: ms(hide) }), move: ms(move), ...(show === undefined ? {} : { show: ms(show) }), since };
 };
-// A result of the Wild Surge used again at a point chosen on the map (place). The leap moves the token there, in one command
-// that Undo puts back; the spirit waits there until it bursts (burstPlacedFeature).
-export async function placeClassFeatureVisual({ sourceId, featureId, position } = {}) {
+const PLACED = new Set(["leap", "push", "step"]);
+// The creatures selected that a placed feature needs before its point is chosen: the one pushed, or the ally who goes along.
+export const placeTargetIds = async (sourceId, featureId) => {
+  const score = directionFor(featureId);
+  const targetIds = score?.place === "push" || score?.optionalTargetMeters ? await visualSelectionIds(sourceId, featureId) : [];
+  if (score?.place === "push" && targetIds.length !== 1) throw new Error(score.placeHint);
+  return targetIds;
+};
+// A feature used at a point chosen on the map (place). The leap moves the token there, the swarm carries a creature (push) or
+// the Ranger (step), in one command that Undo puts back; the spirit waits there until it bursts (burstPlacedFeature).
+export async function placeClassFeatureVisual({ sourceId, featureId, position, targetIds = [] } = {}) {
   const score = directionFor(featureId);
   if (!score?.place) throw new Error("Questa capacità non ha un punto da scegliere.");
   const point = { x: Number(position?.x), y: Number(position?.y) };
@@ -510,19 +546,31 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position } 
   if (!sourceItem) throw classFeatureError("source-not-found");
   const name = score.name;
   const eventId = classFeatureStateOperationId(score.place);
-  const bounds = await OBR.scene.items.getItemBounds([sourceId]).catch(() => null);
-  const origin = bounds?.center || sourceItem.position;
+  // Who goes to the point: the creature pushed, or the character; with an ally (paired), both.
+  const [otherItem] = targetIds.length ? await OBR.scene.items.getItems([targetIds[0]]) : [];
+  const carried = score.place === "push" ? otherItem : sourceItem;
+  if (!carried) throw new Error(score.placeHint);
+  const ally = score.place === "leap" ? otherItem : null;
+  const bounds = await OBR.scene.items.getItemBounds([carried.id]).catch(() => null);
+  const origin = bounds?.center || carried.position;
   // The token's own position may not be its centre.
-  const offset = score.place === "leap" ? { x: origin.x - sourceItem.position.x, y: origin.y - sourceItem.position.y } : { x: 0, y: 0 };
+  const offset = PLACED.has(score.place) ? { x: origin.x - carried.position.x, y: origin.y - carried.position.y } : { x: 0, y: 0 };
   const destination = { x: point.x + offset.x, y: point.y + offset.y };
   const preview = { start: destination, origin: { x: origin.x, y: origin.y }, destination, type: "circle" };
-  const show = () => emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds: [], eventId, lifecycleId: eventId, sceneEpoch, preview });
-  if (score.place === "leap") {
+  const show = () => emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds: otherItem ? [otherItem.id] : [], eventId, lifecycleId: eventId, sceneEpoch, preview,
+    ...(ally ? { facts: { from: ally.id } } : {}) });
+  if (PLACED.has(score.place)) {
     // Before the command, as the spells' teleports do: the token is still there, and visible to everyone.
+    const since = Date.now();
     const shown = show().catch((error) => { console.warn("[class-feature] leap visual:", error?.message || error); return { sent: false }; });
     const label = `${sourceItem.name || "Personaggio"}: ${name}`;
-    const mutation = await runEffectsMutation([], { kind: "class-feature", label, targetIds: [sourceId], sceneEpoch,
-      sideEffects: [{ type: "token:teleport", targetId: sourceId, position: point, operationId: eventId, pace: leapPace() }],
+    const later = ally ? score.pace.paired : 0;
+    const moves = [{ type: "token:teleport", targetId: carried.id, position: point, operationId: eventId, pace: placePace(score.pace, since, later) },
+      // Whoever goes along keeps its place beside the character.
+      ...(ally ? [{ type: "token:teleport", targetId: ally.id, operationId: `${eventId}:ally`, pace: placePace(score.pace, since, later + score.pace.pairedGap),
+        position: { x: ally.position.x + point.x - carried.position.x, y: ally.position.y + point.y - carried.position.y } }] : [])];
+    const mutation = await runEffectsMutation([], { kind: "class-feature", label, targetIds: moves.map((move) => move.targetId), sceneEpoch,
+      sideEffects: moves,
       history: { kind: "class-feature", label, payload: {} } });
     requireAppliedEffectsMutation(mutation);
     return shown;
@@ -1715,6 +1763,8 @@ export async function activateClassFeature({
   hit = true,
   spendReaction = true,
   position = null,
+  // Beguiling Twist: the creature that made the save, for its clips only.
+  passedById = "",
   // Trasformazioni, lotto W2a: the form chosen in the attack console (prepareTransformationFeatureActivation).
   transformationForm = null,
   // 16/11/2026: its portrait on the token ({ url, width, height }), when chosen in the console.
@@ -2101,6 +2151,7 @@ export async function activateClassFeature({
       gainedIds,
       enabledIds: getEnabledClassFeatures(profile).map((entry) => entry.id),
       turn: turnState,
+      passedById,
     }).catch((error) => {
       console.warn("[class-feature] matched visual:", error?.message || error);
     });

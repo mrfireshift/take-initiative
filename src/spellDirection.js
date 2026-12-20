@@ -92,6 +92,7 @@ export function compileDirections(entries) {
         ![at, frames, side, dpi, fps, fade].every(Number.isInteger) ||
         Math.min(frames, side, dpi, fps) <= 0 || at < 0 || fade < 0 || fade > frames ||
         (p.accent != null && (!Number.isInteger(p.accent) || p.accent < 0 || p.accent >= frames)) ||
+        [p.near, p.far].some(frame => frame !== undefined && !(Number.isInteger(frame) && frame >= 0)) ||
         (travel && !(p.distance > 0 && p.width > 0))) throw Error("Invalid phase " + id + "/" + p.id);
       const ms = frame => frame * 1000 / fps;
       const cells = /^[az]\d/.test(p.anchor) ? Number(p.anchor.slice(1)) * 2 + (p.anchor === "a1" ? 1 : 0) : 1;

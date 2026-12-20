@@ -3,7 +3,7 @@ import { struckTargets } from "./consoleImpactCore.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { mockeryFacts } from "./mockeryFacts.js";
-import { featureScores } from "./featureScores.js";
+import { featureScores, strikesOnCue } from "./featureScores.js";
 import { pcAttackBreathAction } from "./pcAttackCore.js";
 import { PC_ATTACK_BREATH_PREFIX } from "./pcAttackBreathId.js";
 import { getInitiativeCard, saveInitiativeCard } from "./initiativeCards.js";
@@ -25,7 +25,8 @@ import { bossFeetPerCell } from "./bossActionsViewCore.js";
 import { getEffectsMutationSceneContext, runEffectsMutation, requireAppliedEffectsMutation } from "./effectsMutations.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import { withBossLinkDefenses } from "./bossLinkResistanceCore.js";
-import { auraVisual, retributionVisual } from "./partySecondary.js";
+import { auraVisual, planarVisual, retributionVisual } from "./partySecondary.js";
+import { FEATURE_SPENT_META_KEY } from "./embersVisualRehydrationCore.js";
 import { getPcAttackRider } from "./pcAttackRiderCatalog.js";
 import { planSpellSlotSpend, spellSlotSpendOperation } from "./spellSlotSpendCore.js";
 import { CLASS_FEATURE_STATE_FIELD, planClassFeatureResourceAdjustment } from "./classFeatureCore.js";
@@ -369,7 +370,15 @@ export function createPcAttackRuntime({
       // A rider with clips (Divine Strike) lands with the blow; its damage type is the one dealt.
       const struckBy=["hit","critical"].includes(request.outcome)?(plan.causality.riders || []).flatMap(({featureId,type,slotLevel})=>
         featureScores.some(entry=>entry.id===featureId && entry.strike) && (!loneBlow || featureId===loneBlow)
-          ?[{featureId,onId:targetItem.id,self:false,element:type,...(slotLevel?{slotLevel}:{})}]:[]):[];
+          ?[{featureId,onId:targetItem.id,self:false,element:type,...(slotLevel?{slotLevel}:{}),...(strikesOnCue(featureId)?{cue:"hit"}:{})}]:[]):[];
+      // Planar Warrior: the blow takes its loops away at once; the use itself ends with the turn, as before.
+      const planar=result.duplicate!==true && scope.isCurrent()
+        ?planarVisual(scope.item,targetItem,plan.causality.attack,request.outcome,scope.item.metadata?.[FEATURE_SPENT_META_KEY]):null;
+      if(planar) {
+        struckBy.push(planar);
+        void api.scene.items.updateItems([scope.item.id],rows=>{ if(rows[0]) rows[0].metadata[FEATURE_SPENT_META_KEY]=planar.spends; })
+          .catch(error=>console.warn("[pc-attack] planar mark:",error?.message || error));
+      }
       const shownFeatures=result.duplicate===true?[]:[...struckBy,...(plan.causality.activations || []).flatMap(({featureId,effect,secondary})=>{
         const score=featureScores.find(entry=>entry.id===featureId);
         if(!score || !(effect?.applied || score.strike)) return [];
@@ -379,12 +388,12 @@ export function createPcAttackRuntime({
       })];
       const timedByFeature=shownFeatures.filter(({self})=>!self).map(({onId})=>onId);
       const spellShown=plan.causality.cantrip?.spellId || plan.causality.spell?.spellId || woven?.spellId;
-      for(const {featureId,onId,self,element,slotLevel,wait} of scope.isCurrent()?shownFeatures:[]) {
+      for(const {featureId,onId,self,element,slotLevel,wait,cue,spends} of scope.isCurrent()?shownFeatures:[]) {
         // One flash for the creature: the first blow's.
         const flashed=struckBy.some(row=>row.onId===onId && row.featureId!==featureId);
         void Promise.resolve().then(()=>emitFeature({featureId,casterId:scope.item.id,targetIds:[onId],
           eventId:`${attackInstanceId}:${featureId}`,lifecycleId:`${attackInstanceId}:${featureId}`,sceneEpoch:scope.epoch,
-          ...(element||wait?{facts:{...(element?{element}:{}),...(slotLevel?{slotLevel}:{}),...(wait?{wait}:{})}}:{}),
+          ...(element||wait||cue?{facts:{...(element?{element}:{}),...(slotLevel?{slotLevel}:{}),...(wait?{wait}:{}),...(cue?{cue}:{}),...(spends?{spends}:{})}}:{}),
           ...((spellShown && onId===targetItem.id)||self||flashed?{}:{impactIds:[onId]})}))
           .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
       }

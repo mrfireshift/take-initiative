@@ -2,6 +2,7 @@
 // not a simulation of saves, damage or spell duration. Coordinates are scene pixels.
 import { projectileLayers, missileLayers } from "./flight.js";
 import { encounterLayers } from "./encounterLayers.js";
+import { whirlDelay } from "./featureScores.js";
 export const secondaryCues = new Set(["parry", "kindle", "eat", "spend", "reveal", "pulse", "miss", "move", "flare", "roll", "avert", "clean", "deaf", "stifle", "thorn", "truce", "dispel", "fire", "shock", "ice", "acid", "peal", "stored", "hit", "darkHit", "turn", "damage", "restrain", "release", "consumed", "gift"]);
 const polar = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 const point = (p, angle, length) => ({ x: p.x + length * Math.cos(angle), y: p.y + length * Math.sin(angle) });
@@ -63,11 +64,20 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
   // The magical darkness a light tears: the clip starts 2 frames before the front meets its edge. The front's table gives
   // the frame a creature's own clip starts, 12 before the light is there.
   const tornAt = (p, zone) => arrival(p, Math.max(0, cellsTo(zone) - zone.radius / cell)) + 12 - 2;
+  // from: the creature a feature leaves for another one (to): one of the event's, or the caster.
+  const from = !facts.from ? null : facts.from === casterId ? (valid(source) ? { id: casterId, center: source, diameter } : null)
+    : targets.find(t => t.id === facts.from && valid(t.center)) || null;
+  const onward = targets.filter(t => t.id !== from?.id);
   // who: the creatures a phase concerns, among those of the event. max: with more than this, none of them.
   const chosen = p => {
-    const people = p.who === "others" ? targets.filter(t => t.id !== casterId) : p.who === "gained" ? targets.filter(t => facts.gained?.includes(t.id)) : targets;
+    const people = p.who === "others" ? targets.filter(t => t.id !== casterId) : p.who === "gained" ? targets.filter(t => facts.gained?.includes(t.id))
+      : p.who === "from" ? (from ? [from] : []) : p.who === "to" ? onward : targets;
     return p.max && people.length > p.max ? [] : people;
   };
+  // Whether the clips have a way to go: more than reach squares between the two ends. Between the caster and the target,
+  // or between the creature left and the next one.
+  const ends = [from?.center || source, onward[0]?.center];
+  const far = ends.every(valid) && Math.hypot(ends[1].x - ends[0].x, ends[1].y - ends[0].y) / cell > (score.reach || 2.2);
   for (const p of score.phases) {
     if ((mode === "end") !== (p.phase === "end")) continue;
     const effect = effects[p.id];
@@ -75,6 +85,10 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
     if (p.element && p.element !== (facts.element || score.element)) continue;
     const slot = Number(facts.slotLevel) || 1;
     if (p.slots && (slot < p.slots[0] || slot > p.slots[1])) continue;
+    if (p.passing !== undefined && p.passing !== !!from) continue;
+    const byReach = p.near !== undefined || p.far !== undefined;
+    if (byReach && p[far ? "far" : "near"] === undefined) continue;
+    const opens = byReach ? p[far ? "far" : "near"] : p.at || 0;
     if (facts.recordOnly && anchor !== "origin") continue;
     if (facts.returnAt) {
       if (anchor !== "dest" || !valid(facts.returnAt)) continue;
@@ -86,11 +100,17 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
     const persistent = p.phase === "loop";
     // Used again on the same creature: the loop alone.
     if (facts.renewed && !persistent) continue;
-    const delay = facts.renewed ? 0 : Math.max(0, (p.at || 0) + (facts.wait || 0) - (facts.strike && !facts.first ? 21 : 0)) * 1000 / 30;
+    const delay = facts.renewed ? 0 : Math.max(0, opens + (facts.wait || 0) - (facts.strike && !facts.first ? 21 : 0)) * 1000 / 30;
     const common = { effectId: p.id, effect, delay, persistent, layer: p.layer || "ATTACHMENT", scale: 1,
       ...(p.fadeOut ? { fadeOutMs: p.fadeOut * 1000 / 30 } : {}),
       ...(p.z ? { z: p.z } : {}),
+      ...(p.stop ? { duration: p.stop * 1000 / 30, cut: true } : {}),
+      ...(p.over && facts.spends ? { over: { lifecycleId: facts.spends, fadeMs: p.over * 1000 / 30 } } : {}),
+      ...(p.asLoop ? { asLoop: p.asLoop } : {}),
       ...(score.casterOnly ? { privateCaster: true } : {}) };
+    // slide: the token carried to the place chosen, within these frames of the clip.
+    const carried = (id, at) => p.slide && valid(at) && valid(aim)
+      ? { slide: { id, by: { x: aim.x - at.x, y: aim.y - at.y }, from: p.slide[0] * 1000 / 30, to: p.slide[1] * 1000 / 30 } } : {};
     function circle(pos, radius, attach = "", id = "", extra = {}) {
       if (!valid(pos) || !(radius > 0)) return;
       layers.push({ ...common, kind: "circle", center: pos, radius,
@@ -120,13 +140,15 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
         const dark = p.front && facts.darkness?.find(zone => valid(token.center) && Math.hypot(token.center.x - zone.x, token.center.y - zone.y) < zone.radius);
         const reached = dark ? tornAt(p, dark) + 12 : arrival(p, cellsTo(token.center));
         const other = p.fallen === undefined ? null : targets.find(entry => entry.id !== token.id)?.center;
-        const [from, to] = p.fallen ? [token.center, other] : p.fallen === false ? [other, token.center]
-          : p.aim === "home" ? [token.center, source] : [source, token.center];
+        const [start, end] = p.fallen ? [token.center, other] : p.fallen === false ? [other, token.center]
+          : p.aim === "home" ? [token.center, source] : p.aim === "dest" ? [token.center, aim]
+          : p.who === "from" ? [token.center, onward[0]?.center] : [p.who === "to" && from ? from.center : source, token.center];
         circle(token.center, (token.diameter || dpi) / 2, "target", token.id, {
-          delay: delay + (index * (p.stagger || 0) + reached) * 1000 / 30,
+          delay: delay + (index * (p.stagger || 0) + reached + (p.sweep && valid(source) && valid(token.center) ? whirlDelay(polar(source, token.center)) : 0)) * 1000 / 30,
           ...(anchor === "double" ? { privateCaster: true } : {}),
-          ...(p.aim && valid(from) && valid(to) ? posed(p.aim, from, to) : {}),
+          ...(p.aim && valid(start) && valid(end) ? posed(p.aim, start, end) : {}),
           ...(p.mirror === "alternate" && index % 2 ? { mirror: true } : {}),
+          ...carried(token.id, token.center),
         });
       });
       continue;
@@ -144,10 +166,13 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
         diameter / 2, "", "", strikePose(source, ward.center));
     } else if (anchor === "c") {
       // aim: the clip answers a creature, and turns to it; home: it comes from that creature. place: it stays where the caster was.
-      const facing = chosen(p)[0]?.center;
+      const facing = p.aim === "dest" ? aim : chosen(p)[0]?.center;
       if ((p.aim && !valid(facing)) || (p.who === "gained" && !facts.gained?.includes(casterId))) continue;
       circle(source, diameter / 2, p.place ? "" : "caster", "", p.when === "parry" ? { rotation: direction * 180 / Math.PI }
-        : p.aim && valid(source) ? (p.aim === "home" ? strikePose(facing, source) : strikePose(source, facing)) : {});
+        : p.aim && valid(source) ? { ...(p.aim === "home" ? strikePose(facing, source) : strikePose(source, facing)), ...carried(casterId, source) } : {});
+    } else if (anchor === "mid") {
+      // Halfway between the caster and the creature that goes along.
+      if (valid(source) && from) circle({ x: (source.x + from.center.x) / 2, y: (source.y + from.center.y) / 2 }, diameter / 2, "", "", p.aim ? strikePose(source, from.center) : {});
     } else if (/^a\d/.test(anchor)) {
       const cells = Number(anchor.slice(1));
       const radius = cells * cell + (cells === 1 ? diameter / 2 : 0);
@@ -161,11 +186,23 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       circle(center, radius, persistent && zoneId ? "zone" : "");
     } else if (anchor === "origin" || anchor === "dest") {
       const arrival = score.id === "xanathar-colpo-del-vento-dacciaio" ? preview?.destination || source : aim;
+      if (p.who === "from") {
+        // Whoever goes along keeps its place beside the caster.
+        if (!from || !valid(origin) || !valid(aim)) continue;
+        const { center } = from;
+        circle(anchor === "origin" ? center : { x: center.x + aim.x - origin.x, y: center.y + aim.y - origin.y }, (from.diameter || dpi) / 2, "", "", p.aim ? strikePose(origin, aim) : {});
+        continue;
+      }
       circle(anchor === "origin" ? origin : arrival, (diameter / 2) * (score.id === "dimension-door" && targets.length > 1 ? 1.34 : 1), "", "",
         { delay: p.clip === "p-return-A" ? Math.max(32, 26 + targets.length * 11) * 1000 / 30 : delay,
           ...(p.aim && valid(origin) && valid(aim) ? strikePose(origin, aim) : {}) });
     } else if (anchor === "cone") {
       if (origin && aim) circle(point(origin, direction, 3 * cell), cell / 2, "", "", { rotation: direction * 180 / Math.PI });
+    } else if (anchor === "pass") {
+      // From the creature left to the next one.
+      const next = onward[0];
+      if (!from || !valid(next?.center)) continue;
+      layers.push({ ...common, kind: "target", source: from.center, destination: next.center, targetId: next.id, attachedTo: "", scaleY: cell / dpi });
     } else if (["beam", "link", "back", "ray"].includes(anchor)) {
       const target = targets[0];
       if (!source || (anchor === "beam" ? !aim : !target)) continue;

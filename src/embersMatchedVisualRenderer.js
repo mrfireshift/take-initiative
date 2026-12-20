@@ -489,6 +489,9 @@ async function renderLayer(event, layer, playAt = null) {
       bondSubscriptions.set(item.id, followBond(event, layer, item.id, plan, readGeometry, () => activeLocalVideoIds.has(item.id)));
     }
     if (localFade) fadeLocalField(item.id, layer.effect.fadeInMs, event.sceneEpoch);
+    // A clip cut short fades at its cut on the host's clock; without one, here.
+    if (layer.cut && playAt === null && layer.fadeOutMs && typeof OBR.scene.local.updateItems === "function")
+      scheduleIndependent(() => fadeLocalField(item.id, layer.fadeOutMs, event.sceneEpoch, true), Math.max(0, layer.duration - layer.fadeOutMs));
     if (event.mode === "start" && lifecycleId && !isOneShot) {
       const entries = activeLifecycleVisuals.get(lifecycleId) || [];
       const attachmentId = layerAttachmentId(event, layer);
@@ -579,7 +582,8 @@ async function renderEvent(event) {
       // in the lifecycle timer bucket: a later end event for the same lifecycle
       // must not cancel this already-playing outro.
       // On the host's clock a single loop fades under its end clip from the first frame: held longer, the two add up.
-      if (directionFor(event.spellId)?.single && clockNow() !== null) scheduleIndependent(clear);
+      const score = directionFor(event.spellId);
+      if ((score?.single || score?.endsUnder) && clockNow() !== null) scheduleIndependent(clear);
       else scheduleIndependent(clear, OUTRO_CROSSFADE_MS);
     } else {
       // Match Embers semantics: persistent visuals without an explicit
@@ -615,7 +619,11 @@ async function renderEvent(event) {
     scheduleIndependent(() => hushLoops(hushes.id, event), lead);
     scheduleIndependent(() => scheduleRehydration(0), lead + hushes.until * 1000 / 30);
   }
+  const posed = layers.filter((layer) => layer.asLoop);
+  if (posed.length) await poseAsLoops(event, posed);
   for (const layer of layers) {
+    if (event.mode === "start" && layer.over?.lifecycleId) replaceLoop(event, layer);
+    if (event.mode === "start" && layer.slide) void slideToken(event, layer);
     // AN-1: on the host's clock each layer plays at startAt + its delay in every window, its item made a little ahead;
     // without it (Owlbear), after its delay from now.
     const { wait, playAt } = layerSchedule({ startAt: event.startAt, delay: layer.delay, now: clockNow() });
@@ -628,6 +636,79 @@ async function renderEvent(event) {
     }
   }
   return layers.length > 0 || event.mode === "end";
+}
+
+// asLoop: the blow falls on the loop this window shows on the creature, with its pose, wherever the attacker stands by now.
+async function poseAsLoops(event, layers) {
+  const loops = await OBR.scene.local.getItems((item) => {
+    const data = item?.metadata?.[LOCAL_META];
+    return data?.spellId === event.spellId && data.casterId === event.casterId && data.mode === "start";
+  }).catch(() => []);
+  for (const layer of layers) {
+    const loop = loops.find((item) => item.metadata[LOCAL_META].targetId === layer.targetId && item.metadata[LOCAL_META].effectId.startsWith(layer.asLoop));
+    if (loop) Object.assign(layer, { rotation: Number(loop.rotation) || 0, mirror: Number(loop.scale?.x) < 0 });
+  }
+}
+
+// slide: the token goes with the clip, drawn by this window; the command that moves it in the scene lands meanwhile, under
+// it. Owlbear shows an interaction to the whole room, so there only the window of whoever asked draws it (carrier).
+const SLIDE_HOLD_MS = 1500;
+const FOLLOWS = "POSITION";
+const carriedWith = (items, id) => items.filter((item) => item.attachedTo === id && !item.disableAttachmentBehavior?.includes(FOLLOWS));
+async function slideToken(event, layer) {
+  const { id, by, from, to } = layer.slide;
+  if (typeof OBR.interaction?.startItemInteraction !== "function") return;
+  if (clockNow() === null && (!event.carrier || event.carrier !== await OBR.player.getId().catch(() => ""))) return;
+  const { wait } = layerSchedule({ startAt: event.startAt, delay: layer.delay, now: clockNow() });
+  const begin = wait + from;
+  scheduleIndependent(async () => {
+    const begun = Date.now();
+    let stop = () => {}, starts = new Map(), clips = [];
+    // In the draft's own position: the map leaves at 0,0 an item whose position is an object made by another window (this one).
+    const at = (drafts, t) => { for (const draft of drafts) { const start = starts.get(draft.id); if (start) Object.assign(draft.position, { x: start.x + by.x * t, y: start.y + by.y * t }); } };
+    const finish = async () => {
+      stop();
+      // The clips follow their token by themselves again, from where it is.
+      if (clips.length) await OBR.scene.local.updateItems(clips, (drafts) => { for (const draft of drafts) draft.disableAttachmentBehavior = draft.disableAttachmentBehavior?.filter((behavior) => behavior !== FOLLOWS); }).catch(() => {});
+    };
+    try {
+      const all = await OBR.scene.items.getItems();
+      const token = all.find((item) => item.id === id);
+      if (!token) return;
+      const items = [token, ...carriedWith(all, id)];
+      const local = carriedWith(await OBR.scene.local.getItems(), id);
+      starts = new Map([...items, ...local].map((item) => [item.id, { ...item.position }]));
+      clips = local.map((item) => item.id);
+      // Moved here one by one, not again when the scene's token moves.
+      if (clips.length) await OBR.scene.local.updateItems(clips, (drafts) => { for (const draft of drafts) draft.disableAttachmentBehavior = [...(draft.disableAttachmentBehavior || []), FOLLOWS]; });
+      const [update, end] = await OBR.interaction.startItemInteraction(items);
+      stop = end;
+      const step = async () => {
+        if (event.sceneEpoch != null && !isCurrentSceneEpoch(event.sceneEpoch)) return finish();
+        const elapsed = Date.now() - begun, t = Math.min(1, elapsed / (to - from)), eased = t * t * (3 - 2 * t);
+        update((drafts) => at(drafts, eased));
+        if (clips.length) await OBR.scene.local.updateItems(clips, (drafts) => at(drafts, eased));
+        if (t < 1) return void scheduleIndependent(step, 1000 / 30);
+        const [now] = await OBR.scene.items.getItems([id]).catch(() => []);
+        if (!now || now.position.x !== token.position.x || now.position.y !== token.position.y || elapsed > to - from + SLIDE_HOLD_MS) return finish();
+        scheduleIndependent(step, 50);
+      };
+      await step();
+    } catch (error) {
+      console.warn("[embers-matched] slide:", error?.message || error);
+      void finish();
+    }
+  }, begin);
+}
+
+// over: the clip takes the place of its creature's loop in another lifecycle, which fades under its first frames for good.
+function replaceLoop(event, layer) {
+  const { lifecycleId, fadeMs } = layer.over;
+  const on = layer.targetId || event.casterId;
+  markEndedLifecycleTargets(lifecycleId, [on]);
+  const now = clockNow();
+  const lead = now !== null && event.startAt ? Math.max(0, event.startAt - now) : 0;
+  scheduleIndependent(() => clearLifecycleVisuals(lifecycleId, [on], true, event.casterId, event.sceneEpoch, fadeMs), lead + (layer.delay || 0));
 }
 
 async function yieldSingleLoops(event) {
@@ -858,7 +939,7 @@ export async function emitMatchedClassFeatureVisual({
     return sent;
   } finally {
     // The creatures the console struck take their colour with the clips, or at once without them.
-    if (Array.isArray(impactIds)) announceImpacts(impactIds, epoch, featureImpactTimings(impactIds, sent?.startAt, directionFor(normalizedFeatureId)));
+    if (Array.isArray(impactIds)) announceImpacts(impactIds, epoch, featureImpactTimings(impactIds, sent?.startAt, directionFor(normalizedFeatureId), sent?.contactMs));
   }
 }
 
@@ -1016,9 +1097,10 @@ async function emitVisual({
   // Give both decoders time to open short clips before the first moving frame.
   // Keep the relative markers, the speed of the throw and the impact clock intact.
   const now = clockNow();
-  const prepare = event.layers.some(l => l.flight || l.effectId === "u-reach-A" || l.effectId === "u-dart-A" || (mode === "start" && !facts?.cue && l.effectId.startsWith("f-") && !l.delay && !l.persistent)) ? 350 : 0;
+  const prepare = event.layers.some(l => l.flight || l.effectId === "u-reach-A" || l.effectId === "u-dart-A" || l.over || l.asLoop || (mode === "start" && !facts?.cue && l.effectId.startsWith("f-") && !l.delay && !l.persistent)) ? 350 : 0;
   const castAt = now === null ? null : now + prepare;
   if (castAt !== null) event.startAt = castAt;
+  else if (event.layers.some((layer) => layer.slide)) event.carrier = await OBR.player.getId().catch(() => "");
   if (timings && castAt !== null) {
     event.consoleResolved = true;
     for (const layer of event.layers) {
@@ -1044,7 +1126,10 @@ async function emitVisual({
       const scheduleEvent = hasOneShotLayers(event) ? scheduleIndependent : schedule;
       scheduleEvent(() => renderEvent(event), 0, event.lifecycleId);
     }
-    return { sent: true, eventId: event.eventId, sceneEpoch: originEpoch, ...(castAt !== null ? { startAt: castAt } : {}) };
+    // contactMs: when the blow of a clip on a creature lands, for the features whose blow is not their first clip.
+    const contacts = facts?.cue === "hit" ? event.layers.filter((l) => l.targetId && !l.persistent && l.effect?.accentMs).map((l) => l.delay + l.effect.accentMs) : [];
+    return { sent: true, eventId: event.eventId, sceneEpoch: originEpoch, ...(castAt !== null ? { startAt: castAt } : {}),
+      ...(contacts.length ? { contactMs: Math.max(...contacts) } : {}) };
   } catch (error) {
     const scheduleEvent = hasOneShotLayers(event) ? scheduleIndependent : schedule;
     scheduleEvent(() => renderEvent(event), 0, event.lifecycleId);

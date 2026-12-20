@@ -178,11 +178,12 @@ import {
   shortRestClassFeatureResources,
   showClassFeatureVisual,
   placeClassFeatureVisual,
+  placeTargetIds,
   burstPlacedFeature,
   spendBardicInspirationDie,
   KEPT_DIE_SPENT_LABELS,
 } from "./classFeatureRuntime.js";
-import { activationVisualHint, featureVisualHint, isManualFeatureVisual, repeatedFeatureVisual } from "./featureScores.js";
+import { activationVisualHint, featurePassedByLabel, featureVisualHint, isManualFeatureVisual, placeRangeFeet, repeatedFeatureVisual } from "./featureScores.js";
 import { FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
 import { speciesHealDice, speciesHpTraitAmount, speciesHpTraitAmountLabel, speciesReductionHint } from "./speciesHpTraitCore.js";
 import { speciesSpellCast, speciesSpellActionId, speciesSpellOpenRequest, speciesTraitSave } from "./speciesInnateSpellCore.js";
@@ -2295,32 +2296,64 @@ async function pickFeatureCell(sourceId, ruleId, { cancelled = "Teletrasporto an
   return position;
 }
 
-// A result of the Wild Surge used again on a later turn: the leap moves the token to the cell chosen, the spirit waits on it
-// until the turn ends, or until it is made to burst here.
-const REPEATED_PLACE_RULE = speciesTeleportRuleId({ speciesTeleport: { rangeFeet: 30 } });
+// A feature used at a cell chosen on the map: the leap moves the token there, the swarm carries a creature or the Ranger; the
+// Wild Surge's spirit waits on it until the turn ends, or until it is made to burst here.
 function buildRepeatedVisualControls(score, { over = false } = {}) {
   if (!score.place) return buildManualVisualControls(score);
   const controls = document.createElement("div");
   controls.className = "class-feature-special-controls";
   const note = document.createElement("small");
   const leap = score.place === "leap";
-  const waiting = !leap && Boolean(item?.metadata?.[FEATURE_PLACE_META_KEY]);
-  note.textContent = leap ? "Fino a 9 m: scegli la casella sulla mappa e la pedina si sposta lì."
+  const waiting = score.place === "wisp" && Boolean(item?.metadata?.[FEATURE_PLACE_META_KEY]);
+  note.textContent = score.placeHint ? score.placeHint : leap ? "Fino a 9 m: scegli la casella sulla mappa e la pedina si sposta lì."
     : waiting ? "Lo spirito aspetta sulla mappa e scoppia a fine turno." : "Fino a 9 m: scegli la casella dello spirito. Solo animazione: danni al tavolo.";
   const place = document.createElement("button");
   place.type = "button";
-  place.textContent = leap ? "Teletrasporta" : "Evoca lo spirito";
+  place.textContent = leap ? "Teletrasporta" : score.place === "wisp" ? "Evoca lo spirito" : "Sposta";
   place.disabled = classFeatureMutating;
   place.addEventListener("click", async () => {
     if (!item || classFeatureMutating) return;
     const sourceId = item.id;
-    const position = await pickFeatureCell(sourceId, REPEATED_PLACE_RULE, { cancelled: `${score.name}: annullato.` });
-    if (position) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, position }), `${score.name}: fatto.`);
+    // Read before the point is chosen: a click on the map may change the selection.
+    let targetIds;
+    try { targetIds = await placeTargetIds(sourceId, score.id); } catch (error) {
+      $("classFeatureRunStatus").textContent = error.message;
+      $("classFeatureRunStatus").dataset.tone = "error";
+      return;
+    }
+    const position = await pickFeatureCell(score.place === "push" ? targetIds[0] : sourceId, speciesTeleportRuleId({ speciesTeleport: { rangeFeet: placeRangeFeet(score) } }), { cancelled: `${score.name}: annullato.` });
+    if (position) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, position, targetIds }), `${score.name}: fatto.`);
   });
   controls.append(note);
   if (!over) controls.append(place);
   if (waiting) controls.append(classFeatureButton("Fai scoppiare", "Lo spirito scoppia adesso", () => burstPlacedFeature(item.id), `${score.name}: scoppiato.`));
   return controls;
+}
+
+// Who made the save: a creature on the map. Kept while the card is redrawn, until the feature is used.
+let passedByChoice = { sourceId: "", id: "", name: "" };
+function buildPassedByControl(label) {
+  const select = document.createElement("select");
+  select.className = "class-feature-choice";
+  select.title = label;
+  select.setAttribute("aria-label", label);
+  const option = (value, text) => Object.assign(document.createElement("option"), { value, textContent: text });
+  const own = () => option("", `${label}: ${item?.name || "il personaggio"}`);
+  const kept = passedByChoice.sourceId === item?.id && passedByChoice.id ? passedByChoice : null;
+  select.append(own(), ...(kept ? [option(kept.id, `${label}: ${kept.name}`)] : []));
+  select.value = kept?.id || "";
+  const fill = async () => {
+    const tokens = await OBR.scene.items.getItems((entry) => entry.layer === "CHARACTER" && !entry.attachedTo && entry.id !== item?.id).catch(() => []);
+    const chosen = select.value;
+    const named = tokens.map((entry) => [entry.id, entry.name || "Creatura"]).sort(([, a], [, b]) => a.localeCompare(b, "it"));
+    select.replaceChildren(own(), ...named.map(([id, name]) => option(id, `${label}: ${name}`)));
+    select.value = named.some(([id]) => id === chosen) ? chosen : "";
+  };
+  void fill();
+  select.addEventListener("change", () => {
+    passedByChoice = { sourceId: item?.id || "", id: select.value, name: select.selectedOptions[0]?.textContent.slice(label.length + 2) || "" };
+  });
+  return select;
 }
 
 function buildSpeciesTeleportControls(feature, state) {
@@ -3275,6 +3308,10 @@ function renderClassFeatures() {
             note.textContent = visualHint;
             appendFeatureControl(note);
           }
+          // The creature the effect leaves for its target (Beguiling Twist): for the clips, the character unless chosen.
+          const passedBy = runtimeSupport.ready ? featurePassedByLabel(feature.id) : "";
+          const passedControl = passedBy ? buildPassedByControl(passedBy) : null;
+          if (passedControl) appendFeatureControl(passedControl);
           // A species trait with a save (Daunting Roar, Taunt): its DC, and whom to select before Attiva.
           const speciesSave = speciesTraitSave(feature, profile);
           if (speciesSave) {
@@ -3338,8 +3375,10 @@ function renderClassFeatures() {
                 choiceId: classFeatureChoiceSelection(choiceControl),
                 autoChoiceIds,
                 autoChoiceValues,
+                ...(passedControl?.value ? { passedById: passedControl.value } : {}),
                 ...(speciesDieInput ? { value: speciesDieInput.value } : {}),
               });
+              if (passedControl) passedByChoice = { sourceId: "", id: "", name: "" };
             },
             isAuraToggle && alreadyActive
               ? `${feature.name} disattivata.`

@@ -35,7 +35,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | A16. Stabilizzare e riportare in vita (CAP-STABILIZE) | 4 |
 | A17. Tre incantesimi singoli e il terreno (CAP-DURATION, CAP-MODE, CAP-REPEAT-HEAL, CAP-TERRAIN) | 7 |
 | A18. PF massimi (CAP-MAXHP) | 12 |
-| **B. Console attacchi, mostri e capacità** | **420** |
+| **B. Console attacchi, mostri e capacità** | **430** |
 | B1. Pannello attacchi, lotti 1–5 | 27 |
 | B2. Pannello attacchi dopo la prova dell'utente | 15 |
 | B3. Console Boss (lotto 7) | 9 |
@@ -109,6 +109,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B80. Animazioni del Chierico | 9 |
 | B81. Animazioni del Paladino | 13 |
 | B82. Animazioni del Barbaro | 17 |
+| B83. Animazioni del Ranger | 10 |
 | **C. Tracker e UX** | **79** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
@@ -152,7 +153,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **921** |
+| **Totale** | **931** |
 
 ## A. Incantesimi
 
@@ -1443,6 +1444,21 @@ Fonte: INT-16, test in `test/barbarianVisual.test.js`. Le voci sono nuove. Prova
 - [ ] **Ritorsione della Forza (risultato 5):** chi colpisce il Barbaro viene respinto, dalla console attacchi e da quella dei mostri; con un mancato non si vede nulla.
 - [ ] **Ira Implacabile:** «Mostra animazione» quando il tiro salvezza riesce: il ciclo dell'Ira si spegne sotto la clip e poi riprende.
 - [ ] **Rientro:** con l'Ira attiva o lo spirito sulla mappa, un altro giocatore ricarica la pagina nel VTT: l'effetto torna anche a lui.
+
+### B83. Animazioni del Ranger
+
+Fonte: INT-17, test in `test/rangerVisual.test.js`. Le voci sono nuove. Provate solo in una stanza sintetica: qui contano la fluidità sul computer vero e la lettura dal tavolo. Da provare su Owlbear e sul VTT.
+
+- [ ] **Preda dell'Uccisore:** i dardi d'argento restano attorno alla creatura scelta e la seguono. Il primo colpo del turno con il danno in più ne accende uno. Terminata e riattivata su un'altra creatura, i dardi volano dalla vecchia alla nuova.
+- [ ] **Combattente Planare:** il segno resta sul bersaglio. Al primo colpo d'arma su quella creatura l'energia esplode e il segno si consuma; un colpo su un'altra creatura non lo consuma.
+- [ ] **Passo Etereo, Difesa Spettrale e Colpo Distante:** il primo resta sul Ranger e finisce con la ✕. La seconda appare quando si applica la riduzione, dal lato di chi ha colpito. Nel terzo la pedina sparisce e riappare sotto le clip.
+- [ ] **Colpi Terribili e Scambio Seducente:** i rovi crescono attorno alla creatura. Per lo Scambio, dopo il tiro salvezza, si sceglie «TS superato da» sulla scheda: il fascino parte da lì e va al nuovo bersaglio, con l'effetto di Affascinato o Spaventato.
+- [ ] **Viandante Velato:** «Teletrasporta» sulla scheda, con o senza un alleato selezionato. Le due pedine spariscono e riappaiono vicine, sotto la nebbia. Annulla le riporta indietro.
+- [ ] **Sciame Riunito, danni:** «Mostra animazione» con la creatura selezionata. Vicino, lo sciame morde e torna; lontano, attraversa la mappa e torna indietro.
+- [ ] **Sciame Riunito, spostare:** «Sposta» sulla scheda, poi la casella. La pedina scivola con lo sciame, con la sua barra dei PF, e non sparisce mai. Una creatura nascosta resta nascosta e lo sciame lo vede solo il GM. Su Owlbear, controllare che la pedina scivoli una volta sola in tutte le finestre.
+- [ ] **Sciame Riunito, muovere il Ranger; Marea Avvolgente; Dispersione Brulicante:** il Ranger scivola con il suo sciame; la marea lo solleva e resta finché la capacità è attiva; la dispersione lo fa sparire e ricomparire.
+- [ ] **Attacco Turbinante e Tempesta di Artigli:** «Mostra animazione» con le creature selezionate. I tagli arrivano quando passa la lama. Per la Tempesta, la bestia va selezionata insieme ai bersagli entro 3 m.
+- [ ] **Rientro:** con la Preda, il Passo Etereo o la Marea attivi, un altro giocatore ricarica la pagina nel VTT: l'effetto torna anche a lui.
 
 ## C. Tracker e UX
 
