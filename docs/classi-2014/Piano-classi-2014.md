@@ -62,7 +62,9 @@ Le regole generali sono state riscontrate sulle [Basic Rules 2014](https://www.d
 
 Dopo C0–C2 e W1–W5 sono stati completati i [lotti Warlock W6–W11](Completamento-Warlock.md). Il [registro di avanzamento](README.md) riporta i conteggi attuali e l’[audit delle espansioni](Audit-Warlock-espansioni.md) indica per ogni opzione ciò che rimane al tavolo. Le tabelle iniziali conservano la situazione del commit di partenza.
 
-Il lavoro appartiene al nucleo condiviso di Take Initiative in `obr-initiative`. I lotti sono proposte, senza modifiche applicate al plugin. Ogni riga è un obiettivo verificabile. Dove ci sono più famiglie, rilasciare e provare una famiglia per commit.
+Il percorso successivo è il [piano del Monaco M0–M10](Completamento-Monaco.md). L’[audit M0](Audit-Monaco-2014.md) è completato. M1–M10 sono da realizzare. La prima priorità è condividere progressione del ki, CD e dado di Arti Marziali.
+
+Il lavoro appartiene al nucleo condiviso di Take Initiative in `obr-initiative`. Ogni riga è un obiettivo verificabile. Dove ci sono più famiglie, rilasciare e provare una famiglia per commit.
 
 ### Prima fase · Schede affidabili
 
@@ -152,7 +154,7 @@ Recupero Arcano e Portento contano gli usi. Mancano la selezione degli slot, i r
 
 Ki, Colpo Stordente, Passo del Vento, Elusione e difese passive hanno supporto. Anima Adamantina estende le competenze dei tiri salvezza.
 
-Fra le 17 discipline, 15 risultano principalmente costi di ki. Mancano la selezione guidata, la progressione del dado di Arti Marziali e il bonus di movimento dedicato.
+Aggiornamento [M0](Audit-Monaco-2014.md) · C1 segnala le quantità e la Sintonia iniziale. Fra le 17 discipline, 15 hanno un comando di sola spesa e 12 corrispondono a magie già presenti. Manca il collegamento al lancio. Il dado di Arti Marziali è disponibile per alcuni colpi speciali. Restano da estenderlo agli attacchi base e da gestire il movimento senza armatura.
 
 **Prova proposta** — Al 3° verificare Sintonia Elementale e una disciplina scelta. Al 6° consentire la sostituzione. Una disciplina annullata deve restituire il ki senza consumare slot.
 

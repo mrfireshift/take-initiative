@@ -20,6 +20,12 @@ Il [piano W6–W11](Completamento-Warlock.md) descrive i comandi e i controlli m
 
 Il Warlock non ha più voci PHB limitate alla scheda. Restano al tavolo le decisioni narrative, gli inneschi non osservabili, la verifica delle deroghe, la geometria degli spostamenti e parte della gestione del famiglio. Occorre ancora confrontare i testi integrali delle espansioni non disponibili e fare la prova in stanza prima di pubblicare su Owlbear.
 
+### Monaco · M0 completato
+
+L’[audit del Monaco](Audit-Monaco-2014.md) confronta 49 voci PHB, 17 di Xanathar e 13 di Tasha su otto tradizioni. Nel PHB si contano 13 meccaniche, 21 ausili, 4 scelte e 11 voci di sola scheda. Mancano inoltre i quattro privilegi opzionali di classe di Tasha. M0 documenta lo stato e non cambia i totali PHB.
+
+Il [piano M0–M10](Completamento-Monaco.md) parte da ki, CD e dado di Arti Marziali in M1. Per ripetere i controlli eseguire `node scripts/audit-monk2014.mjs` e `node --test test/monkAudit.test.js`.
+
 ## Avanzamento storico
 
 - **C0.** La scheda indica dove si applicano gli effetti. Il registro e la scheda usano le stesse regole di classificazione in `src/phbCoverage.js`. Per i testi assenti resta il rimando al pacchetto privato. Verifiche in `test/phbCoverage.test.js`.

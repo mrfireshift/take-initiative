@@ -1,0 +1,118 @@
+# Piano di completamento del Monaco 2014 · M0–M10
+
+[Audit M0](Audit-Monaco-2014.md) · [Avanzamento delle dodici classi](README.md) · [Lotti comuni](Piano-classi-2014.md)
+
+**Stato** · M0 completato sulla base `04e0cb65`. M1–M10 da realizzare. La prima modifica raccomandata è M1. Il dado delle Arti Marziali esiste già nel calcolo di due opzioni al colpo. Riutilizzarlo evita valori discordanti fra scheda, attacchi, cure e capacità delle tradizioni.
+
+| Lotto | Stato | Risultato atteso | Dipendenze | Piano comune |
+|---|---|---|---|---|
+| M0 | Completato | Inventario delle tre fonti, lacune e verifiche ripetibili | C0–C1 | C0, C11 |
+| M1 | Da fare | Ki, CD e dado di Arti Marziali coerenti | M0 | C5, C7 |
+| M2 | Da fare | Difesa, movimento senza armatura e aumenti | M1 | C6, C9 |
+| M3 | Da fare | Attacco, colpi senz’armi e azioni bonus | M1–M2 | C6 |
+| M4 | Da fare | Reazioni, TS, difese e Colpo Stordente | M1, M3 | C6, C8, C9 |
+| M5 | Da fare | Via della Mano Aperta | M3–M4 | C8, C11 |
+| M6 | Da fare | Via dell’Ombra e lancio con ki | M1, M3, C4 | C3, C5, C11 |
+| M7 | Da fare | Via dei Quattro Elementi e 17 discipline | M1, M3, M6 | C1, C5, C11 |
+| M8 | Da fare | Privilegi superiori, recuperi e competenze | M1, M4, M6 | C7–C9 |
+| M9 | Da fare | Cinque tradizioni delle espansioni e quattro opzioni di Tasha | M1–M8 | C5–C9, C11 |
+| M10 | Da fare | Collaudo dei profili e aggiornamento dell’audit | M1–M9 | C0, C11 |
+
+## Come chiudere un lotto
+
+Per ogni capacità con effetto sui dati, provare un caso valido, un caso non idoneo e il passaggio di livello. Quando applicabili, controllare spesa, durata, riposo, riapertura, annullamento e ripetizione del comando. Un uso confermato deve scalare una sola volta. Interrompere la preparazione prima della conferma deve lasciare intatte le risorse. Annulla deve ripristinare insieme gli effetti registrati e il costo.
+
+Mantenere le scelte manuali e le deroghe del GM. Segnalare le incompatibilità con un motivo, evitando cancellazioni al cambio di livello o tradizione. Una capacità narrativa può essere conclusa con un’indicazione utile al tavolo. Una sola animazione o la presenza del contatore non dimostra l’applicazione dell’effetto.
+
+Per ogni lotto o sottolotto eseguire le prove mirate, `npm test`, `npm run test:vtt`, `npm run build` e `npm run build:vtt`. Verificare i percorsi modificati nel VTT di prova con personaggi sintetici. Registrare esiti e limiti in questo repository, aggiornare la copertura e fare un commit locale separato. Le prove in stanza Owlbear precedono la pubblicazione su Owlbear. Nessuna modifica dell’host è necessaria per M0.
+
+## Lotti e prove di accettazione
+
+### M0 · Inventario e verifica iniziale
+
+- [Registro di dettaglio](Audit-Monaco-2014.md) delle 79 voci incluse e delle 4 opzioni assenti. Il conteggio delle righe di catalogo resta distinto da quello delle regole del manuale.
+- [Audit eseguibile](../../scripts/audit-monk2014.mjs) e [prove di regressione](../../test/monkAudit.test.js) per fonti, tradizioni, progressione, scelte e destinazioni delle magie. In partenza si contano 160 profili per le soglie, 17 discipline e 12 magie già presenti.
+- Conservare la fotografia M0 quando si aggiorna il registro dopo un lotto. Le lacune osservate sono obiettivi da chiudere. Quando cambia il comportamento, aggiornare i [casi VTT](Audit-Monaco-2014.md#due-casi-riprodotti-nel-vtt) e verificare il miglioramento.
+
+**Esito M0** · 65 prove mirate superate. Suite completa Owlbear con 7.538 prove superate e 35 saltate, VTT con 7.546 superate e 27 saltate. Nessun errore. Entrambe le build riuscite. Due casi riprodotti in Chrome headless nel VTT di prova. Il controllo generale PHB ha concluso 4.277 confronti senza discrepanze. Nessuna modifica alle regole di gioco o a `ti.lock`.
+
+### M1 · Ki e dado di Arti Marziali
+
+Partire da [classFeatureCore](../../src/classFeatureCore.js), [pcAttackActivationCatalog](../../src/pcAttackActivationCatalog.js) e dalla progressione PHB. Riutilizzare la riserva `monaco-punti-ki` e la tabella del dado. Rendere visibili nella scheda livello da monaco, dado, ki corrente e massimo, CD del ki e motivo di un eventuale valore mancante.
+
+- Provare il 1° senza ki e il 2° con 2 punti. Verificare tutti i passaggi 4→5, 10→11 e 16→17 per d4, d6, d8 e d10. Verificare la parità con Mano del Dolore e Colpo Abile.
+- Monaco 5/Mago 4 con Sag +3 deve avere 5 ki, d6 e CD 15. Il bonus di competenza segue il livello totale. Se manca Saggezza, non ricavare una CD da un valore inventato.
+- Partire con un punto, spenderlo e rifiutare la seconda spesa. Annullare la prima, riaprire la scheda e verificare lo stesso saldo. Gestire la conferma della meditazione nei riposi brevi e lunghi, individuali e di gruppo, senza bloccare il recupero degli altri privilegi.
+
+### M2 · Difesa, movimento e aumenti
+
+Usare le [statistiche derivate](../../src/characterDerivedStatsCore.js) e il [profilo di movimento](../../src/movementProfileCore.js). Conservare valori manuali e distinguere il totale inserito dal bonus da calcolare.
+
+- Con Des +3 e Sag +2 proporre CA 15 senza scudo né armatura. Provare armatura, scudo, statistiche mancanti e combinazione con Barbaro. Nessuna somma fra formule alternative di CA.
+- Controllare i bonus di +3/4,5/6/7,5/9 m ai livelli 2/6/10/14/18. Provare anche un rallentamento e un bonus temporaneo. Dal 9° distinguere il movimento durante il turno dalla facoltà di fermarsi su una parete o sull’acqua.
+- Indicare le soglie 4/8/12/16/19. Per gli aumenti riutilizzare i controlli introdotti con W7, richiedere il punteggio se si conosce solo il modificatore e tenere conto dell’alternativa del talento.
+
+### M3 · Attacchi e azioni bonus
+
+Collegare la [console attacchi](../../src/pcAttackCore.js) alle [azioni di turno](../../src/pcAttackTurnActionViaCore.js). Consentire di riconoscere arma da monaco e colpo senz’armi senza dipendere esclusivamente dal nome dell’attacco.
+
+- Verificare Forza o Destrezza, dado alternativo e condizioni di equipaggiamento. Conservare il danno originale quando è preferibile. Dal 5° provare due attacchi nell’azione Attacco, senza sommare due privilegi Attacco Extra.
+- Al 5° distinguere due attacchi ordinari, un eventuale colpo bonus gratuito oppure due colpi della Raffica per 1 ki complessivo. Una reazione o un attacco isolato non devono aprire una seconda azione Attacco.
+- Verificare Difesa Paziente, Passo del Vento e Raffica come alternative per la stessa azione bonus. Riutilizzare Scatto e Disimpegno esistenti. Verificare la durata della Schivata e ricordare il salto.
+
+### M4 · Reazioni e difese
+
+- **Deviare Proiettili.** Provare un’arma a distanza e un attacco magico a distanza che non sia un attacco con arma. Ridurre il danno prima dei PF. A danno residuo zero e con mano libera, offrire il rilancio a 1 ki nella stessa reazione. Non addebitare ki per la sola riduzione.
+- **Caduta Lenta.** A livello 4, con 23 danni da caduta, il massimo di 20 ne lascia 3. Verificare danno minore del massimo, reazione già spesa e annullamento.
+- **Colpo Stordente.** Provare colpo mancato e colpo in mischia valido, TS Cos riuscito e fallito. Al successo del TS il ki è speso ma il bersaglio non è stordito. Al fallimento verificare la scadenza alla fine del prossimo turno del monaco.
+- **Colpi Ki Potenziati ed Elusione.** Provare attacchi prima e dopo il 6° contro difese non magiche. Dal 7° verificare TS Des idoneo, danno dimezzato su fallimento, zero su successo e un TS non idoneo.
+
+### M5 · Via della Mano Aperta
+
+- Integrare le tre scelte della Tecnica già presenti nella console. Esercitare ogni colpo della Raffica, con TS Des per Prono, TS For per la spinta fino a 4,5 m e blocco delle reazioni senza TS. Provare ostacoli e movimento manuale.
+- Integrità del Corpo al 6° recupera fino a 18 PF entro il massimo, una volta per riposo lungo. Verificare PF temporanei e annullamento. Per Tranquillità verificare inizio e fine protezione, TS e interruzioni.
+- Per Palmo Tremante separare la spesa iniziale di 3 ki dalla successiva azione di risoluzione. Verificare un solo bersaglio, sostituzione, limite in giorni, piano di esistenza, TS ed esiti a 0 PF o 10d10 necrotici. L’annullamento della risoluzione conserva la spesa iniziale.
+
+### M6 · Via dell’Ombra
+
+Riutilizzare il percorso del [pannello incantesimi](../../src/spell-unified-panel.js) collaudato con il Warlock. Identificare la capacità d’origine, il costo in ki e la caratteristica del monaco, mantenendo separato il lancio ordinario della stessa magia.
+
+- Provare tutte le quattro magie a 2 ki e Illusione Minore gratuita. Per Monaco/Mago con Oscurità anche nel libro, scegliere una fonte per volta, verificare concentrazione, nessun addebito doppio e conservazione della magia manuale.
+- Passo dell’Ombra richiede controllo di luce, spazio e distanza di 18 m. Il GM decide la visibilità. Verificare il vantaggio al primo attacco valido prima della fine del turno.
+- Per Manto di Ombre distinguere attacco, incantesimo, luce intensa ed effetti d’invisibilità di altra origine. Per Opportunista verificare attaccante diverso dal monaco, bersaglio entro 1,5 m e disponibilità della reazione.
+
+### M7 · Via dei Quattro Elementi
+
+Dividere il lavoro in passi verificabili usando [l’elenco delle 17 discipline](Audit-Monaco-2014.md#via-dei-quattro-elementi).
+
+1. **Scelte.** Verificare 2/3/4/5 discipline ai livelli 3/6/11/17, Sintonia all’ingresso, sostituzione ai passaggi ammessi, opzioni fuori soglia e avvisi sulle importazioni.
+2. **Dodici lanci.** Collegare ogni identificativo della tabella al percorso M6. Provare costi base da 2 a 6 ki, restrizioni personali, aree, TS, concentrazione e indisponibilità senza risorse. Verificare anche la magia conosciuta tramite un’altra classe.
+3. **Potenziamento.** Per le magie idonee dal 5°, controllare il tetto di spesa complessiva di 3/4/5/6 ki ai livelli 5/9/13/17. Provare Mani Brucianti al 4° e al 5°. Tenere distinti i costi extra dei poteri che non lanciano magie. Riferimento secondario alla [tabella dei limiti](https://dnd5e.wikidot.com/monk:four-elements).
+4. **Cinque poteri senza lancio.** Gestire separatamente Frusta d’Acqua e Pugno dell’Aria Inviolabile con TS, dadi extra e spostamento. Zanne del Serpente di Fuoco distingue attivazione e spesa per colpo. Per Forma del Fiume Fluente e Sintonia Elementale rendere visibili condizioni, costo e limiti lasciando al GM le modifiche ambientali.
+
+### M8 · Privilegi superiori e competenze
+
+- Mente Lucida rimuove l’effetto prescelto senza eliminare effetti indipendenti. Purezza del Corpo conserva immunità al veleno e tratta separatamente le malattie. Lingua del Sole e della Luna e Corpo Senza Tempo richiedono indicazioni al tavolo.
+- Per Anima Adamantina provare i sei TS al 13° e al 14°, il nuovo tiro dopo fallimento e la spesa di 1 ki una volta. Segnalare gli effetti di competenze già possedute.
+- Per Corpo Vuoto distinguere 4 ki per invisibilità e resistenze da 8 ki per Proiezione Astrale personale. Provare scadenza, danno da forza e una seconda fonte di invisibilità.
+- Per Perfezione Interiore al 20° verificare un solo recupero di 4 ki quando si tira iniziativa a zero. Provare 1 ki residuo, cambio turno, nuovo round, riapertura del tracker e annullamento. Nessuno di questi eventi deve simulare un nuovo tiro.
+
+### M9 · Xanathar e Tasha
+
+Suddividere in sei sottolotti, ciascuno con prove e commit. Confrontare con il testo italiano i nomi mancanti e le regole segnalate come controverse nell’audit.
+
+| Passo | Perimetro | Prova decisiva |
+|---|---|---|
+| M9a | Quattro opzioni di classe di Tasha | Tutte disattivate in origine. Abilitarne una alla volta ai livelli 2/3/4/5. Provare designazione dell’arma, attacco bonus dopo spesa nell’azione, cura a 2 ki e correzione di un mancato con 1–3 ki. |
+| M9b | Maestro Ubriaco | Raffica con bonus di 3 m per il turno, deviazione su bersaglio valido con 1 ki, rimozione dello svantaggio con 2 ki e Raffica superiore con bersagli distinti. |
+| M9c | Kensei | Verificare scelte di armi, Parata Agile, d4 a distanza, Colpo Abile per turno, bonus di 1–3 ki su arma idonea e ritiro di Precisione Infallibile. |
+| M9d | Anima Solare | Distinguere dardo gratuito e due dardi bonus, lancio potenziabile dopo Attacco, esplosione gratuita o potenziata e reazione dello Scudo. |
+| M9e | Misericordia | Provare cura e danno sia isolati sia nella Raffica prima e dopo l’11°. Verificare condizioni e, al 17°, una sola spesa congiunta di 5 ki e uso giornaliero. |
+| M9f | Sé Astrale | Provare Braccia sole, Volto solo, entrambi, Corpo e forma risvegliata. Verificare prerequisiti e formula di Deviare Energia, danno aggiuntivo, CA, portata, tre attacchi, incapacità e scadenza. |
+
+### M10 · Collaudo e chiusura
+
+- Ripetere l’audit sui 160 profili e confrontare con M0 usando lo stesso criterio. Elencare le nuove voci introdotte fuori dai JSON e separare le modifiche di classificazione da quelle di comportamento.
+- Provare Monaco/Barbaro per CA, Monaco/Guerriero per attacchi e Monaco/Mago per fonti di lancio. Verificare livelli appena sotto e sopra ogni soglia, profilo importato, cambio di tradizione e ripristino delle scelte.
+- Ripetere nel VTT i casi con due token, riapertura, riposo breve e lungo, cambio scena, turno, reazione e Annulla. Controllare che la spesa di un personaggio non modifichi quella di un altro e che le azioni annullate non lascino stati attivi.
+- Aggiornare [indice](README.md), registro del Monaco e stato dei lotti comuni. Per ogni residuo indicare una prova superata, una decisione manuale motivata oppure un difetto aperto con riferimento al lotto. Chiudere con le due suite, le due build e l’esito delle verifiche per piattaforma.
