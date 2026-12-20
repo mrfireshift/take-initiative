@@ -131,6 +131,7 @@ import {
   featBorrowedCandidates,
   featBorrowedWarnings,
 } from "./classFeatureCatalog.js";
+import { phbCoverage } from "./phbCoverage.js";
 import {
   MAX_CHARACTER_CLASSES,
   activeClassFeatureInstances,
@@ -3216,12 +3217,13 @@ function renderClassFeatures() {
         meta.className = "class-feature-meta";
         meta.textContent = classFeatureMetaText(feature);
         copy.append(name, meta);
-        if (referenceOnly || !runtimeSupport.ready) {
+        const coverage = phbCoverage(feature);
+        if (coverage?.notes || referenceOnly || !runtimeSupport.ready) {
           const status = document.createElement("small");
           status.className = "class-feature-runtime-status";
-          status.textContent = referenceOnly
+          status.textContent = coverage?.notes || (referenceOnly
             ? "Promemoria Descrittivo"
-            : "Non ancora automatizzata: gestione manuale al tavolo";
+            : "Non ancora automatizzata: gestione manuale al tavolo");
           copy.appendChild(status);
         }
         head.appendChild(copy);

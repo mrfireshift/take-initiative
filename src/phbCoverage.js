@@ -1,0 +1,74 @@
+import { CLASS_FEATURES, classFeatureRuntimeSupport } from "./classFeatureCatalog.js";
+import { pcAttackFeatureSpendable, pcAttackFeatureReactable } from "./pcAttackFeatureFormCore.js";
+import { getPcAttackActivation } from "./pcAttackActivationCatalog.js";
+import { getPcAttackRider } from "./pcAttackRiderCatalog.js";
+import { REACTION_TRIGGER_CATALOG } from "./reactionTriggerCatalog.js";
+import { PC_TURN_ACTION_VIAS, PC_NO_OPPORTUNITY_FEATURES } from "./pcAttackTurnActionViaCore.js";
+
+
+// Integrazioni specifiche che non passano dal pulsante di attivazione del privilegio.
+// Riesaminare questa mappa quando il plugin cambia.
+const specific={
+  "barbaro-cammino-primordiale": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
+  "bardo-collegio-bardico": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
+  "chierico-dominio-divino": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
+  "druido-circolo-druidico": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
+  "guerriero-archetipo-marziale": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
+  "ladro-archetipo-ladresco": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
+  "mago-tradizione-arcana": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
+  "monaco-tradizione-monastica": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
+  "paladino-giuramento-sacro": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
+  "ranger-archetipo-ranger": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
+  "stregone-origine-stregonesca": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
+  "warlock-patrono-ultraterreno": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
+  "bardo-fonte-di-ispirazione": ["Meccanica", "Dal 5° livello il dado si recupera anche con un riposo breve.", "classFeatureCore"],
+  "druido-circolo-della-luna-forme-del-circolo": ["Meccanica", "Limite di GS del Circolo della Luna nel selettore di forme.", "transformationFormsCore"],
+  "druido-arcidruido": ["Meccanica", "Forme illimitate al 20°. Verificare a parte le componenti degli incantesimi.", "classFeatureCore"],
+  "guerriero-stile-di-combattimento-tiro": ["Meccanica", "Tiro conferisce +2 al bonus a distanza dedotto dal danno, con campo del bonus vuoto.", "abilityModifiersCore"],
+  "ranger-stile-di-combattimento-tiro": ["Meccanica", "Tiro conferisce +2 al bonus a distanza dedotto dal danno, con campo del bonus vuoto.", "abilityModifiersCore"],
+  "guerriero-maestro-di-battaglia-superiorita-in-combattimento": ["Meccanica", "Riserva e progressione del dado di superiorità tramite le manovre selezionate.", "classFeatureCore"],
+  "guerriero-maestro-di-battaglia-superiorita-in-combattimento-migliorata": ["Meccanica", "Riserva e progressione del dado di superiorità tramite le manovre selezionate.", "classFeatureCore"],
+  "ladro-mente-sfuggente": ["Meccanica", "Competenze aggiuntive nei tiri salvezza ricavate dal livello di classe.", "characterDerivedStatsCore"],
+  "monaco-anima-adamantina": ["Meccanica", "Competenze aggiuntive nei tiri salvezza ricavate dal livello di classe.", "characterDerivedStatsCore"],
+  "ladro-percezione-cieca": ["Meccanica", "Senso comunicato alla visione dinamica del VTT.", "tokenSensesCore"],
+  "warlock-suppliche-occulte-vista-del-diavolo": ["Meccanica", "Senso comunicato alla visione dinamica del VTT.", "tokenSensesCore"],
+  "mago-scuola-di-invocazione-trucchetto-potente": ["Meccanica", "Trucchetto Potente riconosciuto dalla console per i tiri salvezza.", "pcAttackRiderCatalog"],
+  "mago-scuola-di-divinazione-portento-superiore": ["Meccanica", "Il massimo della riserva passa da due a tre dadi. Valori da gestire a parte.", "classFeatureCore"],
+  "stregone-magia-selvaggia-caos-controllato": ["Meccanica", "Scelta fra risultati dell’impulso di magia selvaggia.", "initiative-card-modal"],
+  "barbaro-ira-implacabile": ["Ausilio", "Promemoria di Ira Implacabile.", "classFeatureReminderCore"],
+  "druido-circolo-della-luna-colpo-primordiale": ["Ausilio", "Suggerimento sull’arma o sull’attacco magico.", "pcAttackCore"],
+  "monaco-colpi-ki-potenziati": ["Ausilio", "Suggerimento sull’arma o sull’attacco magico.", "pcAttackCore"],
+  "warlock-dono-del-patto-patto-della-lama": ["Ausilio", "Suggerimento sull’arma o sull’attacco magico.", "pcAttackCore"],
+  "monaco-via-dei-quattro-elementi-discepolo-degli-elementi": ["Scelta", "La scelta si trova nelle Discipline Elementali.", "classFeatureCatalog"]
+}
+const labels = {condition:'Stato sul token',aura:'Aura', 'bardic-inspiration':'Ispirazione con dado', 'turn-undead':'Scacciare non morti', 'turn-creatures':'Scacciare creature', 'wild-shape-slot-heal':'Cura in forma selvatica', 'spell-thief':'Furto di incantesimo', 'lay-on-hands':'Riserva di cura', 'purifying-touch':'Rimozione incantesimo', 'wild-magic-surge':'Tabella della magia selvaggia', 'wild-magic-tides':'Onde di Caos', 'sorcery-source':'Conversione punti e slot', 'sorcerous-restoration':'Recupero punti stregoneria'}
+const passive = {movement:'Movimento',nonmagicalDamageDefenses:'Difese non magiche',activationOverrides:'Cambio di attivazione',damageDefenses:'Difesa dai danni',conditionImmunities:'Immunità a condizioni',evasion:'Elusione',spellDamageResistance:'Resistenza a danni da incantesimi'}
+
+const parents = new Set(CLASS_FEATURES.filter(f => f.source === "phb2014").map(f => f.parentFeatureId));
+
+// Share the same rules with the audit. A descriptive card can still act elsewhere.
+export function phbCoverage(f) {
+  if (f?.source !== "phb2014" || !f.classId) return null;
+  const { id } = f;
+  const notes=[],files=new Set(),cat=[]
+  const add=(k,n,file)=>{cat.push(k);notes.push(n);files.add(file+'.js')}
+  const adapter=classFeatureRuntimeSupport(f).adapter
+  if(adapter==='resource-only'||pcAttackFeatureSpendable(f))add('Ausilio','Spesa risorse · effetto da verificare al tavolo','pcAttackFeatureFormCore')
+  else if(adapter)add('Meccanica',labels[adapter]??adapter,'classFeatureRuntime')
+  if(pcAttackFeatureReactable(f))add('Ausilio','Registrazione della reazione','pcAttackFeatureFormCore')
+  for(const key of Object.keys(f.passiveMechanics||{}))add('Meccanica',passive[key]??key,'classFeatureCore')
+  if(f.name==='Incantesimi'||id==='warlock-magia-del-patto')add('Meccanica','Slot e livello di lancio in base alla classe e alla sottoclasse','spellSlotCore')
+  if(specific[id])add(...specific[id])
+  if(getPcAttackRider(id))add('Meccanica','Modificatore o danno nella console attacchi','pcAttackRiderCatalog')
+  const a=getPcAttackActivation(id)
+  if(a){
+    const onlyNote=a.effect?.note&&!a.dice&&!a.rollBonus&&!a.effect?.condition&&!a.effect?.pill
+    add(onlyNote?'Ausilio':'Meccanica',onlyNote?'Nota al colpo':a.group==='manovra'?'Manovra nella console attacchi':'Opzione di attacco o al colpo','pcAttackActivationCatalog')
+  }
+  for(const t of REACTION_TRIGGER_CATALOG.filter(r=>r.featureIds?.includes(id)))add('Ausilio','Proposta di reazione · '+(t.short||t.label),'reactionTriggerCatalog')
+  if(PC_TURN_ACTION_VIAS[id] || PC_NO_OPPORTUNITY_FEATURES[id])add('Meccanica','Azione di turno o movimento protetto','pcAttackTurnActionViaCore')
+  if(parents.has(id))add('Scelta','Raggruppa le opzioni o gli usi del privilegio','classFeatureCatalog')
+  const kind=['Meccanica','Ausilio','Scelta'].find(x=>cat.includes(x))||'Scheda'
+
+  return { kind, notes: notes.join(" · "), files: [...files] };
+}
