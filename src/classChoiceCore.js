@@ -1,7 +1,7 @@
 // PHB 2014, C1. Count the choices on the sheet, including supplements. Warnings never
 // rewrite a saved build or prevent the GM from making an exception.
 import { getAvailableClassFeatures } from "./classFeatureCatalog.js";
-import { featGrantedSpells } from "./featCatalog.js";
+import { featChosenOptionIds, featGrantedSpells, ADEPT_ABILITIES } from "./featCatalog.js";
 import { sanitizeCharacterBuild } from "./classFeatureCore.js";
 
 import { INVOCATIONS, PACT } from "./warlockOptions.js";
@@ -43,6 +43,33 @@ export function invocationRequirement(id, enabled, spells) {
   return "";
 }
 
+function invocationSpells(profile, enabled) {
+  const spells = new Set([...(profile.spellbook?.spellIds || []), ...featGrantedSpells(profile).map(x => x.spellId)]);
+  if (enabled.has(PACT + "-patto-del-tomo") && profile.spellbook?.pact?.cantrips?.includes("eldritch-blast")) {
+    spells.add("eldritch-blast");
+  }
+  return spells;
+}
+
+export function adeptWarnings(entry, profile) {
+  if (entry?.id !== "adepto-occulto") return [];
+  const [slug] = featChosenOptionIds(entry);
+  if (!slug) return [];
+  const warnings = [];
+  if (!ADEPT_ABILITIES.includes(entry.ability)) warnings.push("Scegli la caratteristica della supplica.");
+  const build = sanitizeCharacterBuild(profile.characterBuild);
+  const selected = new Set(profile.enabledClassFeatureIds || []);
+  const enabled = new Set(getAvailableClassFeatures(build).filter(f => selected.has(f.id)).map(f => f.id));
+  const id = INVOCATIONS + "-" + slug;
+  if (enabled.has(id)) warnings.push("Supplica già scelta come warlock.");
+  const needed = invocationRequirement(id, enabled, invocationSpells(profile, enabled));
+  if (needed) warnings.push("La supplica richiede " + needed + ".");
+  if (!build.some(row => row.classId === "warlock") && invocationRequirement(id, new Set(), new Set())) {
+    warnings.push("Una supplica con prerequisiti richiede un livello da warlock.");
+  }
+  return warnings;
+}
+
 export function classChoiceStatus(profile) {
   const build = sanitizeCharacterBuild(profile?.characterBuild);
   const available = getAvailableClassFeatures(build);
@@ -64,10 +91,7 @@ export function classChoiceStatus(profile) {
       warnings.push("Fino al 5° livello includi Sintonia Elementale.");
     }
     if (parent === INVOCATIONS) {
-      const spells = new Set([...(profile.spellbook?.spellIds || []), ...featGrantedSpells(profile).map(x => x.spellId)]);
-      if (enabled.has(PACT + "-patto-del-tomo") && entry.level >= 3 && profile.spellbook?.pact?.cantrips?.includes("eldritch-blast")) {
-        spells.add("eldritch-blast");
-      }
+      const spells = invocationSpells(profile, enabled);
       for (const f of chosen) {
         const needed = invocationRequirement(f.id, enabled, spells);
         if (needed) warnings.push(f.name + " richiede " + needed + ".");

@@ -535,7 +535,7 @@ const DEFINITIONS = [
   // Lot F9-1: the invocation chosen, a card of the feat with its text (classFeatureCatalog.js, featOptionFeatures); one
   // beyond the character's warlock level is warned about (decision D8).
   feat("tce", 79, "Adepto Occulto", "Eldritch Adept", { prerequisite: "Lanciare Incantesimi o Magia del Patto",
-    plugin: "La supplica scelta nei Talenti della scheda è una card di questo talento, con il suo testo. I prerequisiti li controlla il GM: la scheda avvisa per il livello da warlock.",
+    plugin: "La supplica scelta nei Talenti della scheda è una card di questo talento, con il suo testo. Scegli la caratteristica di lancio nei Talenti e verifica i prerequisiti con il GM. Per le magie usa Lancia.",
     borrowed: { key: "supplica", label: "Supplica occulta", count: 1, parentFeatureId: "warlock-suppliche-occulte" } }),
   feat("tce", 79, "Bisturi da Battaglia", "Slasher", { abilities: ["str", "dex"],
     plugin: "Nella console attacchi, una volta per turno su un colpo tagliente: −3 m di velocità al bersaglio fino all'inizio del tuo prossimo turno; al critico, svantaggio ai suoi tiri per colpire.",
@@ -963,7 +963,13 @@ export function featChoiceSlots(featId) {
 
 // The casting ability of a granted spell whose feat says "feat" (Fey Touched, Telepathic): the ability the sheet chose for
 // the half feat, else the highest of those it offers (the first on a tie).
+export const ADEPT_ABILITIES = Object.freeze(["int", "wis", "cha"]);
+
 export function featSpellAbility(feature, card = {}) {
+  if (feature?.featId === "adepto-occulto") {
+    const ability = sanitizeFeats(card?.[FEATS_FIELD]).find(f => f.id === feature.featId)?.ability;
+    return ADEPT_ABILITIES.includes(ability) ? ability : "";
+  }
   const definition = getFeat(feature?.featId);
   if (!definition) return "";
   return featEntryAbility(definition, sanitizeFeats(card?.[FEATS_FIELD]).find((entry) => entry.id === definition.id), card);

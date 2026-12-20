@@ -1,3 +1,7 @@
+import { renewalState, pushAway } from "./warlockCombat.js";
+import { warlockPact } from "./warlockPact.js";
+import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
+import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import {
@@ -60,7 +64,7 @@ import { giantRoom } from "./transformationTokenSizeCore.js";
 import { hostClock } from "#platform";
 import { visibleDarkness } from "./darknessReachCore.js";
 import { spellSlotPoolId, spellSlotStatus } from "./spellSlotCore.js";
-import { MASTER, eldritchMasterOperations } from "./warlockOptions.js";
+import { MASTER, eldritchMasterOperations, invocationRuleId } from "./warlockOptions.js";
 import { quickActionResourcePools } from "./quickActionsCore.js";
 import {
   groupRestBenefits,
@@ -1806,11 +1810,6 @@ export function prepareSpellThiefFeatureActivation({
   };
 }
 
-import { renewalState, pushAway } from "./warlockCombat.js";
-import { warlockPact } from "./warlockPact.js";
-import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
-import { reactionDistanceFunction } from "./reactionSceneContext.js";
-
 export async function resolvePactIntervention({ sourceId, featureId, damage, meters }) {
   const sceneEpoch = currentSceneEpoch();
   const ids = await OBR.player.getSelection();
@@ -1822,10 +1821,21 @@ export async function resolvePactIntervention({ sourceId, featureId, damage, met
   const source = items.find(t => t.id === sourceId);
   if (!source || target?.layer !== "CHARACTER") throw classFeatureError("target-required");
   const profile = getInitiativeCard(source);
-  const feature = getEnabledClassFeatures(profile).find(f => f.id === featureId);
-  if (!feature) throw classFeatureError("feature-not-enabled");
+  const feature = getClassFeatureDefinition(featureId);
+  if (!feature || !getEnabledClassFeatures(profile).some(f => invocationRuleId(f) === featureId)) {
+    throw classFeatureError("feature-not-enabled");
+  }
   const pact = warlockPact(profile);
   const meta = target.metadata?.[META_KEY] || {};
+  const sourceMeta = source.metadata?.[META_KEY] || {};
+  // Two mirrors would sync different parts of the same profile back over one another.
+  const actor = sourceMeta.actorProfileId || profile.actorProfileId;
+  if (sourceId !== targetId && actor && actor === (meta.actorProfileId || meta.initiativeCard?.actorProfileId)) {
+    throw new Error("Due token dello stesso personaggio. Per proteggere te stesso collega e seleziona il token della scheda.");
+  }
+  if (featureId === PROTECT && sourceMeta[CLASS_FEATURE_STATE_FIELD]?.resources?.[feature.resourceCosts[0].poolId]?.current === 0) {
+    throw new Error("Dono del Protettore già usato. Occorre un riposo lungo.");
+  }
   let distance, move;
   if (featureId === REBUKE) {
     const wearerId = pact.data.links?.find(l => l.field === "wearer")?.id;

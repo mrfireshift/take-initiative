@@ -4,6 +4,14 @@ import { spellSlotStatus } from "./spellSlotCore.js";
 // No private book text in the distributed catalog.
 export const INVOCATIONS = "warlock-suppliche-occulte";
 export const PACT = "warlock-dono-del-patto";
+
+export function invocationRuleId(feature) {
+  return feature?.featId === "adepto-occulto" ? feature.sourceFeatureId : feature?.id;
+}
+
+export function isWarlockSpell(feature) {
+  return feature?.classId === "warlock" || (feature?.featId === "adepto-occulto" && !!feature.innateSpell);
+}
 export const ADDITIONAL = "warlock-incantesimi-aggiuntivi";
 export const ARCANUM = "warlock-arcanum-mistico";
 export const MASTER = "warlock-maestro-dell-occulto";

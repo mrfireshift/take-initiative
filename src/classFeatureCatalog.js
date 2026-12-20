@@ -56,6 +56,14 @@ const SELF_TARGETING = Object.freeze({ mode: "self", rangeMeters: null, maxTarge
 // Lot F9-2: a feat with a pool of its own for the options (Metamagic Adept's points, decision D14) keeps the class's use
 // of the option (its adapter and costs), the costs spending the feat's pool instead of the class's.
 function featOptionUse(feat, source) {
+  // Eldritch Adept borrows the invocation's use, never a second pool of its own.
+  if (feat.id === "adepto-occulto" && source.innateSpell) {
+    return {
+      innateSpell: source.innateSpell, runtimeSupport: source.runtimeSupport,
+      automationLevel: source.automationLevel, completenessStatus: source.completenessStatus,
+      trackedResourcePoolIds: source.trackedResourcePoolIds, resourceCosts: source.resourceCosts,
+    };
+  }
   const poolId = featBorrowedPoolId(feat.id);
   if (!poolId) return {};
   const costs = (Array.isArray(source.resourceCosts) ? source.resourceCosts : []).map((cost) => Object.freeze({ ...cost, poolId }));

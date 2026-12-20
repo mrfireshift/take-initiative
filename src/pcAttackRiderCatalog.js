@@ -2,6 +2,7 @@
 // structures the dice of Sneak Attack only; every other value here is read from the printed text (PHB 2014,
 // Xanathar, Tasha) and checked by test/pcAttackRiderCatalog.test.js against the catalog ids.
 // Pure: no SDK, DOM or runtime state.
+import { invocationRuleId } from "./warlockOptions.js";
 import { getClassFeatureDefinition, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { activeClassFeatureInstances, characterClassLevel, resolveClassFeatureDice } from "./classFeatureCore.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
@@ -212,7 +213,7 @@ export function pcAttackCriticalDice(value) {
 
 // The riders of this actor: the curated ones whose class feature is enabled in the Actor Profile.
 export function pcAttackRidersForCard(card = {}) {
-  const enabled = new Set(getEnabledClassFeatures(card || {}).map((feature) => feature.id));
+  const enabled = new Set(getEnabledClassFeatures(card || {}).map(invocationRuleId));
   return PC_ATTACK_RIDERS.filter((rider) => enabled.has(rider.id));
 }
 

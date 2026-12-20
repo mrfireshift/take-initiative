@@ -4,24 +4,23 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2 e W1–W5
+## Risultato dopo C0–C2 e W1–W11
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
-| Tutte le classi | 440 | 171 | 77 | 31 | 161 |
-| Warlock e tre patroni | 54 | 41 | 7 | 3 | 3 |
-| Di cui suppliche | 32 | 27 | 5 | 0 | 0 |
+| Tutte le classi | 440 | 174 | 77 | 31 | 158 |
+| Warlock e tre patroni | 54 | 44 | 7 | 3 | 0 |
+| Di cui suppliche | 32 | 28 | 4 | 0 | 0 |
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Cosa resta da fare
+### Warlock · stato corrente
 
-1. **Bersagli e scelte.** Per Catene di Carceri verificare il tipo di creatura e ricordare ogni bersaglio fino al riposo lungo. Per gli Arcani conservare la scelta esplicita di un solo incantesimo per livello anche nelle schede multiclasse. Verificare che un cambio con Versatilità Occulta non restituisca l’uso.
-2. **Patti e suppliche PHB.** Verificare il movimento di ogni bersaglio di Deflagrazione Respingente, le interruzioni fuori console di Tutt’Uno con le Ombre e il rinnovo di Sguardo delle Due Menti. I cinque ausili richiedono ancora l’intervento del tavolo.
-3. **Altre tre voci PHB descrittive.** Aumento dei Punteggi di Caratteristica, Benedizione dell’Oscuro e Mente Risvegliata. Per i privilegi narrativi indicare cosa risolve il tavolo.
-4. **Tasha.** Collegare i nomi annotati ai token, verificare i bersagli di Inviare, gestire le reazioni e gli effetti sul famiglio. Oggi Dono del Protettore ha una riserva condivisa e il GM corregge i PF. Le opzioni sono indipendenti e il consenso del DM resta al tavolo.
+Il [piano W6–W11](Completamento-Warlock.md) descrive i comandi e i controlli manuali per Arcani, benefici di classe, patti, suppliche e Adepto Occulto. Il [registro di Xanathar e Tasha](Audit-Warlock-espansioni.md) copre i quattro patroni, le suppliche e le opzioni aggiuntive.
 
-## Avanzamento
+Il Warlock non ha più voci PHB limitate alla scheda. Restano al tavolo le decisioni narrative, gli inneschi non osservabili, la verifica delle deroghe, la geometria degli spostamenti e parte della gestione del famiglio. Occorre ancora confrontare i testi integrali delle espansioni non disponibili e fare la prova in stanza prima di pubblicare su Owlbear.
+
+## Avanzamento storico
 
 - **C0.** La scheda indica dove si applicano gli effetti. Il registro e la scheda usano le stesse regole di classificazione in `src/phbCoverage.js`. Per i testi assenti resta il rimando al pacchetto privato. Verifiche in `test/phbCoverage.test.js`.
 - **C1.** In Modifica → Capacità, ogni gruppo interessato mostra selezioni, limite e prerequisiti mancanti. Il numero dipende dal livello di classe. I controlli lasciano salvare deroghe del GM. Le suppliche contano anche Xanathar. Prove in `test/classChoiceCore.test.js`.
@@ -31,4 +30,4 @@ Una meccanica può coprire solo parte della regola. Per esempio il pannello può
 - **W2.** Gli Arcani di 6°, 7°, 8° e 9° hanno un uso separato ciascuno e conservano anche il totale delle vecchie schede. Il GM sceglie dal libro solo la magia appresa per quel livello. In una scheda con usi già spesi il vecchio totale non permette di ricostruire quali fossero. Si possono allineare i contatori a mano oppure attendere il prossimo riposo lungo. Maestro dell’Occulto recupera solo gli slot del Patto su conferma del minuto trascorso. Fortuna dell’Oscuro ha un uso per riposo breve o lungo, il d10 resta al tavolo. Prove in `test/warlockArcana.test.js`.
 - **W3.** In Modifica → Attacchi indica l’unica arma del [Patto della Lama](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Warlock). La console supera le difese non magiche e propone Succhiavita solo su quell’arma finché il patto è attivo. Lama Assetata ricorda i due attacchi, da registrare singolarmente. La console calcola la gittata di Lancia Occulta anche con Cecchino Magico. Il GM controlla la distanza, il legame e la scomparsa dell’arma. Prove in `test/pcAttackMagicWeapon.test.js`.
 - **W4.** In Modifica → Incantesimi il Tomo conserva tre trucchetti (Carisma in console), due rituali iniziali con Libro degli Antichi Segreti e le trascrizioni consentite dal livello. Tempi e costi sono indicati, il GM li registra. I rituali trascritti non consumano slot. Nelle schede multiclasse indica quali rituali conosci come warlock. La Catena concede Trova famiglio anche come rituale. I nomi del famiglio, del portatore e delle due pagine separate di Tasha appaiono in Capacità. Voce del Signore delle Catene segue il famiglio indicato. Il tavolo verifica possesso, distanze e piano. Le scelte inattive rimangono salvate. Prove in `test/warlockPact.test.js` e `test/pcAttackMagicWeapon.test.js`.
-- **W5.** Il pannello verifica i 90 m di Lancia Occulta (180 m con Cecchino Magico) in selezione e al lancio, come controllato in `test/spellCasterRange.test.js`. In Statistiche, Influenza Seducente calcola Inganno e Persuasione con una sola competenza. Occhi del Custode delle Rune indica la capacità di leggere tutte le scritture, senza tradurre il contenuto. Vista Stregata misura i 9 m per il GM su una creatura selezionata. Il GM controlla la linea di vista e la vera forma. Sguardo delle Due Menti applica al warlock uno stato fino a fine turno successivo. Scegli al tavolo l’umanoide consenziente, poi termina e riattiva lo stato per rinnovarlo con un’azione. Tutt’Uno con le Ombre applica Invisibile e termina con un attacco registrato, anche mancato. Il tavolo verifica luce, movimento, azioni e reazioni fuori console. Nessuna modifica alla visione della mappa. Prove in `test/warlockInvocations.test.js` e `test/classInvisibilityEndsOnAttack.test.js`.
+- **W5.** Il pannello verifica i 90 m di Lancia Occulta (180 m con Cecchino Magico) in selezione e al lancio, come controllato in `test/spellCasterRange.test.js`. In Statistiche, Influenza Seducente calcola Inganno e Persuasione con una sola competenza. Occhi del Custode delle Rune indica la capacità di leggere tutte le scritture, senza tradurre il contenuto. Vista Stregata misura i 9 m per il GM su una creatura selezionata. Il GM controlla la linea di vista e la vera forma. Sguardo delle Due Menti applica al warlock uno stato fino a fine turno successivo. Scegli al tavolo l’umanoide consenziente, poi usa Rinnova con un’azione da W8. Tutt’Uno con le Ombre applica Invisibile e termina con un attacco registrato, anche mancato. Il tavolo verifica luce, movimento, azioni e reazioni fuori console. Nessuna modifica alla visione della mappa. Prove in `test/warlockInvocations.test.js` e `test/classInvisibilityEndsOnAttack.test.js`.

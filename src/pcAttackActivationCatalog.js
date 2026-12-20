@@ -4,6 +4,7 @@
 // and the limits not structured there are read from the printed text (PHB 2014, Xanathar, Tasha) and checked by
 // test/pcAttackActivationCatalog.test.js against the catalog ids.
 // Pure: no SDK, DOM or runtime state.
+import { invocationRuleId } from "./warlockOptions.js";
 import { getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { characterClassLevel, resolveClassFeatureResourceDie } from "./classFeatureCore.js";
 import { abilityModifier, abilitySaveDC, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
@@ -241,7 +242,7 @@ export function getPcAttackActivation(id) {
 // The activations of this actor: the curated ones whose class feature is enabled in the Actor Profile. The modes
 // (an arrow that replaces the attack roll) are picked apart, before the outcome: see pcAttackModesForCard.
 export function pcAttackActivationsForCard(card = {}) {
-  const enabled = new Set(getEnabledClassFeatures(card || {}).map((feature) => feature.id));
+  const enabled = new Set(getEnabledClassFeatures(card || {}).map(invocationRuleId));
   return PC_ATTACK_ACTIVATIONS.filter((activation) => enabled.has(activation.id) && !activation.mode);
 }
 

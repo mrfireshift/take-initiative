@@ -37,7 +37,7 @@ Rinnova sostituisce lo stato di Sguardo delle Due Menti e la sua scadenza con un
 
 ### W9 · Interazioni di Tasha
 
-In Modifica → Incantesimi il GM collega il token selezionato al nome del famiglio, al portatore o a una pagina. I legami usano l’identità del token. Per due omonimi usa nomi distinti. Dopo una copia o un cambio scena ricollega il nuovo token. Scrittura Lontana verifica la pagina del destinatario selezionato oppure chiede conferma per un invio senza token. Testo e risposta restano privati al tavolo.
+In Modifica → Incantesimi il GM collega il token selezionato al nome del famiglio, al portatore o a una pagina. I legami usano l’identità del token. Per due omonimi usa nomi distinti. Dopo una copia o un cambio scena ricollega il nuovo token. Due copie sincronizzate dello stesso personaggio non possono fungere da sorgente e bersaglio distinti. Per proteggere il warlock usa il token della sua stessa scheda. Scrittura Lontana verifica la pagina del destinatario selezionato oppure chiede conferma per un invio senza token. Testo e risposta restano privati al tavolo.
 
 In Capacità seleziona un solo bersaglio. Dono del Protettore porta il firmatario da 0 a 1 PF e consuma l’uso comune. Il GM conferma la sopravvivenza e interviene subito, prima di altre conseguenze dello zero. Per Investitura inserisci un singolo danno prima della resistenza, senza averlo già registrato. Non sommare più resistenze. Il comando d’attacco, le velocità, la CD e gli attacchi magici sono indicazioni per il tavolo.
 
@@ -46,3 +46,15 @@ Castigo verifica la distanza dal warlock, applica le difese psichiche e permette
 ### W10 · Audit delle espansioni
 
 Il [registro delle espansioni](Audit-Warlock-espansioni.md) confronta 51 voci, incluse tutte le 14 suppliche censite per Xanathar e le 8 di Tasha. Per Celestiale, Lama del Sortilegio, Insondabile e le quattro varianti del Genio il controllo attraversa le liste ai livelli 1–20. Corretto il suggerimento acquatico dell’Insondabile. Le magie già registrate nei libri esistenti non vengono sostituite. Restano da confrontare i testi integrali dei patroni e delle suppliche di Xanathar.
+
+### W11 · Collaudo complessivo
+
+La prova `test/warlockRegression.test.js` attraversa i livelli da 1 a 20 e i corrispondenti profili multiclasse fino al 20° totale. Controlla livelli e quantità di slot del Patto, soglie di patti, suppliche e Arcani. Le 54 opzioni di Adepto Occulto restano distinte dal conteggio delle suppliche di classe. I prerequisiti mancanti e le scelte duplicate generano avvisi. Le deroghe del GM restano possibili.
+
+In Modifica → Talenti scegli la caratteristica della supplica secondo le [errata di Tasha](https://media.wizards.com/2021/dnd/downloads/TCE-Errata.pdf). Nelle vecchie schede senza scelta la CD non viene dedotta. Le suppliche di lancio del talento mantengono riserva e costo originali. Se manca uno slot adeguato del Patto, uno slot ordinario non lo sostituisce. Le opzioni di attacco sono riconosciute una sola volta. Il collaudo delle 54 scelte riguarda la disponibilità in scheda, senza garanzia che ogni pulsante speciale di classe sia replicato per il talento.
+
+La prova `test/warlockIntervention.test.js` verifica il comando effettivo e Annulla per Dono del Protettore, Investitura, Castigo e Deflagrazione Respingente. Comprende PF temporanei, blocco di una seconda reazione e ripristino delle posizioni. Le prove nel VTT usano scene sintetiche. Resta distinto il collaudo in stanza Owlbear prima della pubblicazione.
+
+## Stato dei lotti
+
+W6–W11 completati nel perimetro descritto. L’audit PHB rileva 44 meccaniche, 7 ausili e 3 scelte sulle 54 voci del Warlock. Le 32 suppliche PHB comprendono 28 meccaniche e 4 ausili. Le verifiche manuali dei singoli effetti sono elencate sopra e nel registro delle espansioni.

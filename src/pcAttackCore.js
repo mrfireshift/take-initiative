@@ -5,6 +5,7 @@
 // initiative turn, and components the GM adds on the fly (Booming Blade, Hunter's Mark, a magic weapon).
 // Phase 3A adds the activations on a hit (pcAttackActivationCatalog.js): the class feature's resource, its die,
 // its save and its pill, committed with the attack.
+import { invocationRuleId } from "./warlockOptions.js";
 import { ID } from "./constants.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
 import { adjustForDamageReactions, damageReactionAppliesTo } from "./damageReactionCore.js";
@@ -776,7 +777,7 @@ function validAmount(value) {
 }
 
 function getEnabledClassFeatureIds(card) {
-  return new Set(getEnabledClassFeatures(card || {}).map((feature) => feature.id));
+  return new Set(getEnabledClassFeatures(card || {}).map(invocationRuleId));
 }
 
 function conditionInstancesOf(item) {

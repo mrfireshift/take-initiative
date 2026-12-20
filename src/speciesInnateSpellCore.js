@@ -9,7 +9,7 @@ import { CLASS_FEATURE_BY_ID, CLASS_FEATURE_RESOURCE_POOL_BY_ID, getEnabledClass
 import { spellSlotMaximums } from "./spellSlotCore.js";
 import { planSpellCastCost } from "./spellSlotSpendCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
-import { ARCANUM, arcanumSpellFeature } from "./warlockOptions.js";
+import { ARCANUM, arcanumSpellFeature, isWarlockSpell } from "./warlockOptions.js";
 import {
   SPECIES_SPELL_ABILITY_FIELD,
   sanitizeSpeciesSpellAbility,
@@ -97,7 +97,7 @@ export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spe
   if (!feature) return null;
   if (spellId && feature.innateSpell.spellId !== spellId) return null;
   const level = totalCharacterLevel(card?.characterBuild);
-  const invocation = feature.classId === "warlock";
+  const invocation = isWarlockSpell(feature);
   const available = invocation ? getEnabledClassFeatures(card)
     : feature.featId ? featFeaturesForProfile(card) : speciesFeaturesForProfile(card, level);
   if (!available.some((entry) => entry.id === feature.id)) return null;
@@ -130,7 +130,7 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
   const castPhase = String(phase || "cast").trim().toLowerCase();
   if (!cast || (castPhase !== "cast" && castPhase !== "prepare")) return nothing;
   const spell = cast.feature.innateSpell;
-  if (cast.feature.classId === "warlock") nothing.slotLevel = cast.slotLevel;
+  if (isWarlockSpell(cast.feature)) nothing.slotLevel = cast.slotLevel;
   if (!cast.uses) return nothing;
   const { pool, current, maximum, unlimited } = cast.uses;
   if (spell.arcanum && (!cast.total || cast.total.current < 1)) {

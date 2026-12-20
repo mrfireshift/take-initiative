@@ -52,6 +52,7 @@ import {
 } from "./spells-srd.js";
 import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
 import { getSpeciesSpellFeature, planSpeciesSpellCost, speciesSpellCast, speciesSpellFeatureId } from "./speciesInnateSpellCore.js";
+import { isWarlockSpell } from "./warlockOptions.js";
 import { WRITING, signed } from "./warlockLinks.js";
 import { warlockPact } from "./warlockPact.js";
 import { CHAINS, chainsTarget } from "./warlockTargets.js";
@@ -575,7 +576,7 @@ export function bootSpellUnifiedPanel(
       const uses = speciesCast.uses && !speciesCast.uses.unlimited && speciesCast.uses.current !== null
         ? ` · usi ${speciesCast.uses.current}/${speciesCast.uses.maximum}` : "";
       const dc = speciesCast.dc !== null ? ` · CD ${speciesCast.dc} (${speciesCast.abilityLabel})` : "";
-      const invocation = speciesCast.feature.classId === "warlock";
+      const invocation = isWarlockSpell(speciesCast.feature);
       const cost = speciesCast.total ? `Arcano ${speciesCast.slotLevel}° · totali ${speciesCast.total.current}/${speciesCast.total.maximum}`
         : speciesCast.feature.innateSpell.pact ? "Patto + uso" : uses ? "Uso" : "Senza slot";
       if (invocation) {
@@ -637,12 +638,13 @@ export function bootSpellUnifiedPanel(
       : null;
     const speciesCast = speciesCastFor(caster, spell?.id);
     const origin = getSpeciesSpellFeature(speciesSpellFeatureId(quickActionId));
-    if (origin?.classId === "warlock" && (origin.innateSpell?.spellId === spell?.id || !origin.innateSpell) && !speciesCast) {
+    if (isWarlockSpell(origin) && (origin.innateSpell?.spellId === spell?.id || !origin.innateSpell) && !speciesCast) {
       patchSession({ feedback: { state: "error", message: "Privilegio non più disponibile. Riapri il lancio dalla scheda." } }, { clearFeedback: false });
       return null;
     }
     let targetOperation = null;
-    if (speciesCast?.feature.id === WRITING) {
+    const invocationId = speciesCast?.feature.sourceFeatureId || speciesCast?.feature.id;
+    if (invocationId === WRITING) {
       const { data, limit } = warlockPact(meta.initiativeCard);
       const names = data.writing?.slice(0, limit) || [];
       const ids = state.session.targetIds || [];
@@ -654,7 +656,7 @@ export function bootSpellUnifiedPanel(
         subject:"Hai scritto il messaggio per uno dei firmatari (" + names.join(", ") + ")?" })) return null;
       if (!sceneLifecycle.isCurrent(operation) || (state.session.targetIds || []).join() !== ids.join()) return null;
     }
-    if (speciesCast?.feature.id === CHAINS) {
+    if (invocationId === CHAINS) {
       const ids = state.session.targetIds || [];
       const [target] = ids.length === 1 ? await OBR.scene.items.getItems(ids).catch(() => []) : [];
       if (!sceneLifecycle.isCurrent(operation)) return null;
@@ -682,7 +684,7 @@ export function bootSpellUnifiedPanel(
         source: state.slotSource,
         phase: state.session.phase,
       });
-    if (speciesCast?.feature.classId === "warlock" && (cost.exhausted ||
+    if (isWarlockSpell(speciesCast?.feature) && (cost.exhausted ||
       (speciesCast.self && state.session.targetIds.some(id => id !== caster.id)))) {
       patchSession({ feedback: { state: "error", message: cost.message || "Questa supplica ha effetto solo su chi la lancia." } }, { clearFeedback: false });
       return null;

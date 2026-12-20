@@ -137,7 +137,7 @@ import {
   featBorrowedWarnings,
 } from "./classFeatureCatalog.js";
 import { phbCoverage } from "./phbCoverage.js";
-import { classChoiceStatus } from "./classChoiceCore.js";
+import { classChoiceStatus, adeptWarnings } from "./classChoiceCore.js";
 import {
   MAX_CHARACTER_CLASSES,
   activeClassFeatureInstances,
@@ -197,7 +197,8 @@ import { activationVisualHint, featurePassedByLabel, featureVisualHint, isManual
 import { FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
 import { speciesHealDice, speciesHpTraitAmount, speciesHpTraitAmountLabel, speciesReductionHint } from "./speciesHpTraitCore.js";
 import { speciesSpellCast, speciesSpellActionId, speciesSpellOpenRequest, speciesTraitSave } from "./speciesInnateSpellCore.js";
-import { ARCANUM, MASTER, arcanumLevels, chosenArcanum } from "./warlockOptions.js";
+import { ADEPT_ABILITIES } from "./featCatalog.js";
+import { ARCANUM, MASTER, arcanumLevels, chosenArcanum, isWarlockSpell, invocationRuleId } from "./warlockOptions.js";
 import { perfBootPage } from "./perfProbe.js";
 import { rulesTextBlock } from "./rulesTextView.js";
 import { privateTextMissingNote } from "./privatePackCore.js";
@@ -2500,7 +2501,7 @@ function buildSpeciesSpellControls(feature, state) {
   note.textContent = cast?.dc !== null && cast?.dc !== undefined
     ? `${slot} · CD ${cast.dc} (${cast.abilityLabel}) · ${spending}`
     : `${slot} · ${spending}`;
-  if (feature.classId === "warlock") {
+  if (isWarlockSpell(feature)) {
     const spell = spellbookSpell(feature.innateSpell.spellId);
     note.textContent = [spell.label, feature.innateSpell.self && "su di sé", note.textContent, feature.innateSpell.note]
       .filter(Boolean).join(" · ");
@@ -3291,10 +3292,11 @@ function renderClassFeatures() {
         meta.textContent = classFeatureMetaText(feature);
         copy.append(name, meta);
         const coverage = phbCoverage(feature);
-        if (coverage?.notes || referenceOnly || !runtimeSupport.ready) {
+        const intervention = [PROTECT, INVEST, REBUKE].includes(invocationRuleId(feature));
+        if (intervention || coverage?.notes || referenceOnly || !runtimeSupport.ready) {
           const status = document.createElement("small");
           status.className = "class-feature-runtime-status";
-          status.textContent = coverage?.notes || (referenceOnly
+          status.textContent = intervention ? "Intervento del GM sulla creatura selezionata" : coverage?.notes || (referenceOnly
             ? "Promemoria Descrittivo"
             : "Non ancora automatizzata: gestione manuale al tavolo");
           copy.appendChild(status);
@@ -3309,30 +3311,31 @@ function renderClassFeatures() {
           }
           featureControls.appendChild(control);
         };
-        if (isGM && [PROTECT, INVEST, REBUKE].includes(feature.id)) {
+        const pactId = invocationRuleId(feature);
+        if (isGM && intervention) {
           const damage = document.createElement("input");
           const meters = document.createElement("select");
-          if (feature.id === INVEST) {
+          if (pactId === INVEST) {
             damage.type = "number";
             damage.min = "1";
             damage.placeholder = "Danno prima della resistenza";
             damage.setAttribute("aria-label", damage.placeholder);
             appendFeatureControl(damage);
           }
-          if (feature.id === REBUKE) {
+          if (pactId === REBUKE) {
             meters.setAttribute("aria-label", "Spinta dal portatore");
             for (const [label,m] of [["Spinta manuale o nessuna",0],["Spingi di 1,5 m",1.5],["Spingi di 3 m",3]]) {
               meters.add(new Option(label,String(m)));
             }
             appendFeatureControl(meters);
           }
-          const [label,hint] = feature.id === PROTECT
+          const [label,hint] = pactId === PROTECT
             ? ["Firmatario vivo a 0 PF · Porta a 1 PF","Conferma l’innesco selezionando solo il firmatario collegato."]
-            : feature.id === INVEST
+            : pactId === INVEST
               ? ["Reazione · Applica metà danno al famiglio","Seleziona il famiglio prima di registrare il danno. Non cumulare resistenze."]
               : ["Reazione · Punisci chi ha colpito il portatore","Seleziona l’attaccante. Conferma visibilità e percorso libero per la spinta."];
           appendFeatureControl(classFeatureButton(label,hint,
-            () => resolvePactIntervention({sourceId:item.id,featureId:feature.id,damage:Number(damage.value),meters:Number(meters.value)}),
+            () => resolvePactIntervention({sourceId:item.id,featureId:pactId,damage:Number(damage.value),meters:Number(meters.value)}),
             feature.name + " · risolto."));
         }
         if (isGM && !referenceOnly) {
@@ -5830,7 +5833,9 @@ function buildFeatEditorRow(entry = {}) {
   const syncChoices = ({ ability: chosenAbility = "", damageType = "", spellIds = [], classId = "", cantripIds = [], ritualIds = [],
     reachMeters = null, optionIds = [] } = {}) => {
     const feat = getFeat(select.value);
-    const abilities = feat?.abilityChoices.length > 1 ? feat.abilityChoices : [];
+    const adept = feat?.id === "adepto-occulto";
+    abilityLabel.firstChild.textContent = adept ? "Caratteristica della supplica" : "Caratteristica del +1";
+    const abilities = adept ? ADEPT_ABILITIES : feat?.abilityChoices.length > 1 ? feat.abilityChoices : [];
     ability.replaceChildren(new Option("Da scegliere", ""), ...abilities.map((key) => new Option(FEAT_ABILITY_LABELS[key], key)));
     ability.value = abilities.includes(chosenAbility) ? chosenAbility : "";
     abilityLabel.hidden = !abilities.length;
@@ -5958,6 +5963,8 @@ function syncFeatWarnings() {
     const unknown = id && !getFeat(id) ? ["Questa versione del plugin non conosce il talento: resta com'è."] : [];
     // Lot F9: an invocation above the character's warlock level (decision D8).
     const borrowed = featBorrowedWarnings(entries[index], characterBuild);
+    borrowed.push(...adeptWarnings(entries[index], {characterBuild, feats:entries,
+      enabledClassFeatureIds:draftEnabledFeatureIds, spellbook:draftSpellbook}));
     const line = row.querySelector("[data-feat-warning='1']");
     line.textContent = [...unknown, ...(warnings[index] || []), ...borrowed].join(" ");
     line.hidden = !line.textContent;
@@ -5985,7 +5992,7 @@ function collectFeats() {
     if (!id) return null;
     if (!feat) return id === original.id ? original : null;
     const { damageType: _previousType, reachMeters: _previousReach, ...kept } = id === original.id && original.choice ? original.choice : {};
-    const ability = feat.abilityChoices.length > 1 ? row.querySelector("[data-feat-field='ability']").value : "";
+    const ability = feat.id === "adepto-occulto" || feat.abilityChoices.length > 1 ? row.querySelector("[data-feat-field='ability']").value : "";
     const damageType = feat.choices.includes("damageType") ? row.querySelector("[data-feat-field='damageType']").value : "";
     // Polearm Master's reach (lot F6-3): saved only when longer than the default 1.5 m.
     const reachMeters = feat.choices.includes("reachMeters")

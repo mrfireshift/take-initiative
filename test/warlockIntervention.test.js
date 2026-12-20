@@ -1,0 +1,92 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { reset, cleanup, token, items, meta, sdk, history } from "../test-support/sharedHpHarness.js";
+const { resolvePactIntervention } = await import("../src/classFeatureRuntime.js");
+import { currentSceneEpoch } from "../src/sceneEpoch.js";
+import { INVEST, PROTECT, REBUKE } from "../src/warlockLinks.js";
+import { INVOCATIONS, PACT } from "../src/warlockOptions.js";
+
+test.after(cleanup);
+const trigger = (featureId, extra={}) => resolvePactIntervention({sourceId:"w",featureId,...extra});
+const undo = async () => history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+
+async function scene(feature, boon, field, target, hp=10) {
+  const links = [{field,id:"a",name:"Ada"}];
+  const initiativeCard = { characterBuild:[{classId:"warlock",level:12}], classFeaturesConfigured:true,
+    enabledClassFeatureIds:[INVOCATIONS,feature,PACT,PACT+"-patto-"+boon],
+    spellbook:{pact:{[field]:field==="protected"?["Ada"]:"Ada",links}} };
+  await reset([token("w",{initiativeCard}),token("a",{hp,hpMax:20,attitude:"pc"}),token("b",{hp:9,hpMax:10})]);
+  items[1].position.x = 100;
+  items[2].position.x = 300;
+  sdk.player.getSelection = async () => [target];
+  sdk.scene.grid = {getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
+  await sdk.scene.setMetadata({"com.thebigpicture.initiative/state":{order:["b","w","a"],current:0,round:2}});
+}
+
+test("W11 · Dono del Protettore spende un solo uso, Annulla ripristina PF e pagina",async()=>{
+  await scene(PROTECT,"del-tomo","protected","a",0);
+  const uses = () => meta("w").classFeatureState?.resources?.[PROTECT+"-usi"]?.current ?? 1;
+  await trigger(PROTECT);
+  assert.deepEqual([meta("a").hp,uses()],[1,0]);
+  await undo();
+  assert.deepEqual([meta("a").hp,uses()],[0,1]);
+});
+
+test("W11 · niente doppia scrittura su due token sincronizzati dello stesso personaggio",async()=>{
+  await scene(PROTECT,"del-tomo","protected","a",0);
+  meta("w").actorProfileId = meta("a").actorProfileId = "actor_same";
+  await assert.rejects(trigger(PROTECT),/stesso personaggio/);
+  assert.equal(meta("a").hp,0);
+  assert.equal(meta("w").classFeatureState,undefined);
+});
+
+test("W11 · Dono esaurito e nessun recupero rilanciandolo da Adepto",async()=>{
+  await scene(PROTECT,"del-tomo","protected","a",0);
+  const card = meta("w").initiativeCard;
+  card.enabledClassFeatureIds = card.enabledClassFeatureIds.filter(id=>id!==PROTECT);
+  card.feats = [{id:"adepto-occulto",choice:{optionIds:["dono-del-protettore"]}}];
+  await trigger(PROTECT);
+  assert.equal(meta("a").hp,1);
+  meta("a").hp = 0;
+  await assert.rejects(trigger(PROTECT),/riposo lungo/);
+  assert.equal(meta("a").hp,0);
+});
+
+test("W11 · Investitura assorbe prima i PF temporanei e non concede due reazioni",async()=>{
+  await scene(INVEST,"della-catena","familiar","a");
+  meta("a").tempHp = 2;
+  await trigger(INVEST,{damage:9});
+  assert.deepEqual([meta("a").hp,meta("a").tempHp || 0],[8,0]);
+  await assert.rejects(trigger(INVEST,{damage:9}),/reazione/);
+  await undo();
+  assert.deepEqual([meta("a").hp,meta("a").tempHp],[10,2]);
+  await trigger(INVEST,{damage:1});
+  assert.equal(meta("a").hp,10);
+});
+
+test("W11 · Castigo applica danno e spinta con la reazione e un solo Annulla",async()=>{
+  await scene(REBUKE,"del-talismano","wearer","b");
+  await history.mountMovementHistoryWatcher();
+  await trigger(REBUKE,{meters:3});
+  assert.deepEqual([meta("b").hp,items[2].position.x],[5,500]);
+  await assert.rejects(trigger(REBUKE),/reazione/);
+  await undo();
+  assert.deepEqual([meta("b").hp,items[2].position.x],[9,300]);
+});
+
+test("W11 · un raggio di Deflagrazione Respingente, movimento e danno annullabili insieme",async()=>{
+  const {createPcAttackRuntime} = await import("../src/pcAttackExecution.js");
+  const feature = INVOCATIONS+"-deflagrazione-respingente";
+  await scene(feature,"del-tomo","protected","b");
+  await history.mountMovementHistoryWatcher();
+  const blast = { id:"ray",label:"Trucchetto",kind:"attack",source:{kind:"cantrip",spellIds:["eldritch-blast"]} };
+  meta("w").initiativeCard.quickActions = [blast];
+  meta("w").initiativeCard.spellbook.spellIds = ["eldritch-blast"];
+  const runtime = createPcAttackRuntime({api:sdk,postDamage:async()=>[],refreshLabels:async()=>{},
+    emitVisual:async()=>({sent:false}),emitFeature:async()=>({sent:false})});
+  await runtime.executePcAttack({sourceId:"w",targetId:"b",actionId:blast.id,attackInstanceId:"ray-1",
+    spellId:"eldritch-blast",outcome:"hit",componentAmounts:{c1:5},activations:[{id:feature,pushMeters:1.5}]});
+  assert.deepEqual([meta("b").hp,items[2].position.x],[4,400]);
+  await undo();
+  assert.deepEqual([meta("b").hp,items[2].position.x],[9,300]);
+});
