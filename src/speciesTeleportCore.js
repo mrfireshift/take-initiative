@@ -59,6 +59,7 @@ export function speciesTeleportInfo(feature, card = {}) {
   const save = spec && (spec.condition) ? speciesTraitSave(feature, card) : null;
   const summer = spec?.damage ? speciesTeleportSummerDamage(feature, card) : null;
   const parts = [`Fino a ${Math.round((feature.speciesTeleport.rangeFeet / 5) * 1.5 * 10) / 10} m: scegli la casella sulla mappa.`];
+  if (feature.speciesTeleport.shadow) parts.push("Conferma penombra o oscurità in entrambi i punti, spazio libero e visibile. Vantaggio al primo attacco in mischia entro fine turno.");
   if (spec) parts.push(`${spec.label}: ${spec.help}${save ? ` ${save.label}.` : ""}${spec.damage ? ` ${summer ?? "?"} danni da fuoco.` : ""}`);
   if (speciesTeleportResistsAll(feature, card)) parts.push("Poi resistenza a tutti i danni fino all'inizio del tuo prossimo turno.");
   return { season, spec, save, summer, text: parts.join(" ") };
@@ -112,6 +113,11 @@ export function planSpeciesTeleport({ feature, card = {}, sourceItem, targets = 
       damage.push({ item, amount: value, defense, change: calculateQuickHPChange({ value, hp: meta.hp, hpMax: meta.hpMax, tempHp: meta.tempHp }) });
     }
     details.push(`${spec.label}: ${amount ?? 0} danni da fuoco${others.length ? ` a ${others.map((item) => item.name || item.id).join(", ")}` : ", nessuna creatura"}`);
+  }
+  if (feature.speciesTeleport.shadow) {
+    conditions.push({targetId:sourceItem.id,condition:name,label:name,
+      detail:"Vantaggio al primo tiro per colpire in mischia prima della fine del turno.",
+      expiry:{mode:"turn-end",actor:"source",remaining:1}});
   }
   if (speciesTeleportResistsAll(feature, card)) {
     conditions.push({ targetId: sourceItem.id, condition: "Resistenza ai danni", label: `Resistenza ai danni · ${name}`,

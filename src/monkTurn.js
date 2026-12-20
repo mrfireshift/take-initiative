@@ -4,11 +4,12 @@ import { characterClassLevel } from "./classFeatureCore.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
+import { SHADOW_STEP } from "./monkOptions.js";
 import { monkSummary } from "./monkCore.js";
 
 const META = ID + "/meta";
 const FLURRY = "monaco-ki-raffica-di-colpi";
-const BONUS = new Map([[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
+const BONUS = new Map([[SHADOW_STEP,"shadow"],[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
 const has = (card,id) => getEnabledClassFeatures(card).some(f => f.id === id);
 const martial = card => card.monkEquipment === "martial" && has(card,"monaco-arti-marziali");
 

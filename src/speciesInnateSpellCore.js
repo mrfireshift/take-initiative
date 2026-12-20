@@ -9,6 +9,7 @@ import { CLASS_FEATURE_BY_ID, CLASS_FEATURE_RESOURCE_POOL_BY_ID, getEnabledClass
 import { spellSlotMaximums } from "./spellSlotCore.js";
 import { planSpellCastCost } from "./spellSlotSpendCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
+import { SHADOW_ARTS, monkSpellFeature } from "./monkOptions.js";
 import { ARCANUM, arcanumSpellFeature, isWarlockSpell } from "./warlockOptions.js";
 import {
   SPECIES_SPELL_ABILITY_FIELD,
@@ -35,7 +36,7 @@ export function speciesSpellFeatureId(actionId) {
 
 export function getSpeciesSpellFeature(featureId) {
   const feature = CLASS_FEATURE_BY_ID.get(String(featureId || ""));
-  return feature?.innateSpell || feature?.id === ARCANUM ? feature : null;
+  return feature?.innateSpell || feature?.id === ARCANUM || feature?.id === SHADOW_ARTS ? feature : null;
 }
 
 // The casting ability: the trait's, or for "a scelta" the one stored on the card, else the highest of Intelligence,
@@ -93,19 +94,20 @@ export function speciesSpellUses(feature, card = {}, resources = {}) {
 export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spellId = "" } = {}) {
   const origin = getSpeciesSpellFeature(speciesSpellFeatureId(actionId));
   const arcanum = origin?.id === ARCANUM;
-  const feature = arcanum ? arcanumSpellFeature(origin, spellId, getSpellDefinition(spellId)?.level, card, id => getSpellDefinition(id)?.level) : origin;
+  const monk = origin?.id === SHADOW_ARTS;
+  const feature = monk ? monkSpellFeature(origin, spellId) : arcanum ? arcanumSpellFeature(origin, spellId, getSpellDefinition(spellId)?.level, card, id => getSpellDefinition(id)?.level) : origin;
   if (!feature) return null;
   if (spellId && feature.innateSpell.spellId !== spellId) return null;
   const level = totalCharacterLevel(card?.characterBuild);
   const invocation = isWarlockSpell(feature);
-  const available = invocation ? getEnabledClassFeatures(card)
+  const available = invocation || monk ? getEnabledClassFeatures(card)
     : feature.featId ? featFeaturesForProfile(card) : speciesFeaturesForProfile(card, level);
   if (!available.some((entry) => entry.id === feature.id)) return null;
   const ability = speciesSpellAbility(feature, card);
   const dc = speciesSpellSaveDC(feature, card);
   const uses = speciesSpellUses(feature, card, resources);
   const total = arcanum ? speciesSpellUses(origin, card, resources) : null;
-  const kind = arcanum ? "Arcano" : invocation ? "Supplica" : feature.featId ? "Incantesimo di talento" : "Incantesimo di specie";
+  const kind = monk ? "Monaco" : arcanum ? "Arcano" : invocation ? "Supplica" : feature.featId ? "Incantesimo di talento" : "Incantesimo di specie";
   const usesText = uses && !uses.unlimited && uses.current !== null && uses.maximum !== null ? ` · usi ${uses.current}/${uses.maximum}` : "";
   return {
     feature,
@@ -130,6 +132,16 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
   const castPhase = String(phase || "cast").trim().toLowerCase();
   if (!cast || (castPhase !== "cast" && castPhase !== "prepare")) return nothing;
   const spell = cast.feature.innateSpell;
+  if (Number.isInteger(spell.ki)) {
+    const current = Math.min(cast.uses?.current ?? 0, speciesSpellUses(cast.feature, card, resources)?.current ?? 0);
+    const ki = spell.ki;
+    const result = {...nothing, slotLevel:cast.slotLevel};
+    if (!ki) return result;
+    if (ki > current) return {...result, exhausted:true, message:"Ki insufficiente per " + cast.feature.name + "."};
+    return {...result, operation:{type:"class-feature:adjust-resource",operationId:"monk-spell:" + Date.now().toString(36),
+      sourceId, pool:cast.uses.pool,characterBuild:card.characterBuild,adjustment:{delta:-ki}},
+      spent:cast.feature.name + " · " + ki + " ki"};
+  }
   if (isWarlockSpell(cast.feature)) nothing.slotLevel = cast.slotLevel;
   if (!cast.uses) return nothing;
   const { pool, current, maximum, unlimited } = cast.uses;

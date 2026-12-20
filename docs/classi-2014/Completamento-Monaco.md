@@ -2,7 +2,7 @@
 
 [Audit M0](Audit-Monaco-2014.md) · [Avanzamento delle dodici classi](README.md) · [Lotti comuni](Piano-classi-2014.md)
 
-**Stato** · M0–M5 completati. Prossimo lotto M6.
+**Stato** · M0–M6 completati. Prossimo lotto M7.
 
 Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Monk) e del [multiclasse](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/customization-options#ClassFeatures). Per Difesa Senza Armatura si considera l’ordine delle classi nella scheda.
 
@@ -14,7 +14,7 @@ Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond
 | M3 | Completato | Attacco, colpi senz’armi e azioni bonus | M1–M2 | C6 |
 | M4 | Completato | Reazioni, TS, difese e Colpo Stordente | M1, M3 | C6, C8, C9 |
 | M5 | Completato | Via della Mano Aperta | M3–M4 | C8, C11 |
-| M6 | Da fare | Via dell’Ombra e lancio con ki | M1, M3, C4 | C3, C5, C11 |
+| M6 | Completato | Via dell’Ombra e lancio con ki | M1, M3, C4 | C3, C5, C11 |
 | M7 | Da fare | Via dei Quattro Elementi e 17 discipline | M1, M3, M6 | C1, C5, C11 |
 | M8 | Da fare | Privilegi superiori, recuperi e competenze | M1, M4, M6 | C7–C9 |
 | M9 | Da fare | Cinque tradizioni delle espansioni e quattro opzioni di Tasha | M1–M8 | C5–C9, C11 |
@@ -111,6 +111,12 @@ Riutilizzare il percorso del [pannello incantesimi](../../src/spell-unified-pane
 - Provare tutte le quattro magie a 2 ki e Illusione Minore gratuita. Per Monaco/Mago con Oscurità anche nel libro, scegliere una fonte per volta, verificare concentrazione, nessun addebito doppio e conservazione della magia manuale.
 - Passo dell’Ombra richiede controllo di luce, spazio e distanza di 18 m. Il GM decide la visibilità. Verificare il vantaggio al primo attacco valido prima della fine del turno.
 - Per Manto di Ombre distinguere attacco, incantesimo, luce intensa ed effetti d’invisibilità di altra origine. Per Opportunista verificare attaccante diverso dal monaco, bersaglio entro 1,5 m e disponibilità della reazione.
+
+**Esito M6** · Build Owlbear e VTT riuscite. Su 7.604 prove, Owlbear ne supera 7.595 e ne salta 9, VTT ne supera 7.603 e ne salta una. [Prove della Via dell’Ombra](../../test/monkShadow.test.js) e [riferimento di controllo](https://dnd5e.wikidot.com/monk:shadow). In Chrome headless Scurovisione porta il Monaco da 6 a 4 ki senza toccare slot e libro. Annulla ripristina il saldo. Illusione Minore mostra il costo gratuito.
+
+- In Capacità, aprire uno dei cinque lanci di Arti dell’Ombra. Il [pannello](../../src/spell-unified-panel.js) indica la fonte e la CD con Saggezza. Ricontrolla disponibilità e ki alla conferma. Usare il libro per il lancio ordinario. La gestione di concentrazione, aree e bersagli resta quella della singola magia.
+- Passo dell’Ombra usa il selettore di casella. Il GM controlla luce, visibilità e spazio libero. Si verificano distanza e azione bonus del Monaco. Il primo attacco in mischia consuma il vantaggio anche se manca. Manto di Ombre termina con attacco o lancio registrato. Rimuoverlo al tavolo se la luce diventa intensa. Il pannello termina anche Tranquillità quando un bersaglio è di parte avversa. Il GM valuta fazioni ambigue ed effetti indiretti.
+- Opportunista propone una reazione in mischia contro la creatura colpita da un altro attaccante entro 1,5 m dal Monaco. Il GM sceglie l’attacco nella console. Il consumo della reazione avviene registrando il tiro fuori turno.
 
 ### M7 · Via dei Quattro Elementi
 

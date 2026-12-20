@@ -199,6 +199,7 @@ import { FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
 import { speciesHealDice, speciesHpTraitAmount, speciesHpTraitAmountLabel, speciesReductionHint } from "./speciesHpTraitCore.js";
 import { speciesSpellCast, speciesSpellActionId, speciesSpellOpenRequest, speciesTraitSave } from "./speciesInnateSpellCore.js";
 import { ADEPT_ABILITIES } from "./featCatalog.js";
+import { SHADOW_ARTS, shadowSpells, monkSpellFeature } from "./monkOptions.js";
 import { ARCANUM, MASTER, arcanumLevels, chosenArcanum, isWarlockSpell, invocationRuleId } from "./warlockOptions.js";
 import { perfBootPage } from "./perfProbe.js";
 import { rulesTextBlock } from "./rulesTextView.js";
@@ -2502,7 +2503,8 @@ async function openSpeciesSpell(feature) {
 function buildSpeciesSpellControls(feature, state) {
   const controls = document.createElement("div");
   controls.className = "class-feature-special-controls";
-  const cast = speciesSpellCast({ actionId: speciesSpellActionId(feature.id), card: profile, resources: state?.resources });
+  const cast = speciesSpellCast({ actionId: speciesSpellActionId(feature.id), card: profile, resources: state?.resources,
+    spellId:feature.innateSpell.spellId });
   const note = document.createElement("small");
   // A feat's spell may be at will (Drow High Magic's Detect Magic): no use to spend.
   const spending = cast?.uses ? "l'uso si spende al lancio." : "a volontà.";
@@ -2510,7 +2512,11 @@ function buildSpeciesSpellControls(feature, state) {
   note.textContent = cast?.dc !== null && cast?.dc !== undefined
     ? `${slot} · CD ${cast.dc} (${cast.abilityLabel}) · ${spending}`
     : `${slot} · ${spending}`;
-  if (isWarlockSpell(feature)) {
+  const ki = feature.innateSpell.ki;
+  if (Number.isInteger(ki)) {
+    const dc = cast?.dc ? " · CD " + cast.dc + " (Sag)" : "";
+    note.textContent = spellbookSpell(feature.innateSpell.spellId).label + " · " + (ki ? ki + " ki" : "gratis") + dc;
+  } else if (isWarlockSpell(feature)) {
     const spell = spellbookSpell(feature.innateSpell.spellId);
     note.textContent = [spell.label, feature.innateSpell.self && "su di sé", note.textContent, feature.innateSpell.note]
       .filter(Boolean).join(" · ");
@@ -2519,7 +2525,7 @@ function buildSpeciesSpellControls(feature, state) {
   button.type = "button";
   button.textContent = "Lancia";
   button.title = `Apri il pannello incantesimi · ${slot}`;
-  button.disabled = classFeatureMutating;
+  button.disabled = classFeatureMutating || (ki > 0 && !(cast?.uses?.current >= ki));
   button.addEventListener("click", async () => {
     if (!item) return;
     await openSpeciesSpell(feature);
@@ -3399,6 +3405,8 @@ function renderClassFeatures() {
             appendFeatureControl(buildWildMagicTidesControls());
           } else if (adapter === "spell-thief") {
             appendFeatureControl(buildSpellThiefControls(feature));
+          } else if (feature.id === SHADOW_ARTS) {
+            for (const id of shadowSpells) appendFeatureControl(buildSpeciesSpellControls(monkSpellFeature(feature,id), state));
           } else if (feature.speciesTeleport) {
             appendFeatureControl(buildSpeciesTeleportControls(feature, state));
           } else if (feature.innateSpell) {

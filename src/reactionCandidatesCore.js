@@ -196,6 +196,8 @@ function hasEnabledFeature(item, featureIds) {
 
 // The creatures of an attack the reactor protects with this entry (one candidate each).
 function protectedTargets(entry, reactor, attacker, targets, distance) {
+  if (entry.targetsHitCreature) return !attacker || reactor.id === attacker.id ? [] : targets.filter(target =>
+    target.id !== reactor.id && within(distance, reactor, target, entry.rangeMeters) === true);
   if (entry.attackerRangeMeters !== null && entry.protects !== "other") {
     if (within(distance, reactor, attacker, entry.attackerRangeMeters) === false) return [];
   }
@@ -350,7 +352,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
           ...(monsterReaction?.kind === "form-when-targeted" ? { formName: monsterReaction.formName, minutes: monsterReaction.minutes } : {}),
           featureId,
           variant: absorbed ? ABSORB_ELEMENTS_CHOICES[absorbed] : "",
-          targetIds,
+          targetIds: entry.targetsHitCreature ? [target.id] : targetIds,
           short: monsterReaction?.kind === "ac-bonus" ? `+${monsterReaction.amount} CA`
             : monsterCast ? `Lancia ${monsterCast.spellName}${monsterCast.slotLevel ? ` (slot di ${monsterCast.slotLevel}°)` : " (senza slot)"}`
               : monsterReaction?.kind === "form-when-targeted" ? `Forma: ${monsterReaction.formName}` : entry.short,

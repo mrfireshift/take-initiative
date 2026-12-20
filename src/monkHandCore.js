@@ -1,5 +1,14 @@
 import { characterClassLevel, normalizeClassFeatureState, planClassFeatureDeactivation } from "./classFeatureCore.js";
-import { TRANQUILITY, PALM } from "./monkOptions.js";
+import { ID } from "./constants.js";
+import { TRANQUILITY, PALM, CLOAK } from "./monkOptions.js";
+
+export function monkCastEnds(item, hostile) {
+  const conditions = item?.metadata?.[ID + "/meta"]?.conditions;
+  const pills = Array.isArray(conditions) ? conditions : conditions?.instances || [];
+  const removals = pills.filter(c=>c.active!==false && (c.effectId===CLOAK || (hostile && c.effectId===TRANQUILITY)))
+    .map(c=>({itemId:item.id,instanceId:c.id}));
+  return removals.length ? [{type:"condition:remove-instances",removals}] : [];
+}
 
 export function tranquilityRest(sourceId, conditions, enabled) {
   const pills = Array.isArray(conditions) ? conditions : conditions?.instances || [];

@@ -4,12 +4,12 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11 e M0–M5
+## Risultato dopo C0–C2, W1–W11 e M0–M6
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
-| Tutte le classi | 440 | 184 | 73 | 31 | 152 |
-| Monaco e tre tradizioni | 49 | 23 | 17 | 4 | 5 |
+| Tutte le classi | 440 | 186 | 71 | 31 | 152 |
+| Monaco e tre tradizioni | 49 | 25 | 15 | 4 | 5 |
 | Warlock e tre patroni | 54 | 44 | 7 | 3 | 0 |
 | Di cui suppliche | 32 | 28 | 4 | 0 | 0 |
 
@@ -21,11 +21,11 @@ Il [piano W6–W11](Completamento-Warlock.md) descrive i comandi e i controlli m
 
 Il Warlock non ha più voci PHB limitate alla scheda. Restano al tavolo le decisioni narrative, gli inneschi non osservabili, la verifica delle deroghe, la geometria degli spostamenti e parte della gestione del famiglio. Occorre ancora confrontare i testi integrali delle espansioni non disponibili e fare la prova in stanza prima di pubblicare su Owlbear.
 
-### Monaco · M0–M5 completati
+### Monaco · M0–M6 completati
 
-L’[audit del Monaco](Audit-Monaco-2014.md) confronta 49 voci PHB, 17 di Xanathar e 13 di Tasha su otto tradizioni. Dopo M5 le meccaniche del PHB passano da 13 a 23. Restano 17 ausili, 4 scelte e 5 voci di sola scheda. Mancano ancora i quattro privilegi opzionali di Tasha, previsti in M9.
+L’[audit del Monaco](Audit-Monaco-2014.md) confronta 49 voci PHB, 17 di Xanathar e 13 di Tasha su otto tradizioni. Dopo M6 le meccaniche del PHB passano da 13 a 25. Restano 15 ausili, 4 scelte e 5 voci di sola scheda. Mancano ancora i quattro privilegi opzionali di Tasha, previsti in M9.
 
-Il [piano M0–M10](Completamento-Monaco.md) descrive come configurare equipaggiamento e attacchi, usare il ki e registrare le alternative dell’azione bonus. M4 copre le difese, la presa e il rilancio dei proiettili. M5 integra la Via della Mano Aperta. Segue M6, Via dell’Ombra. Per ripetere i controlli eseguire `node scripts/audit-monk2014.mjs` e `node --test test/monkAudit.test.js`.
+Il [piano M0–M10](Completamento-Monaco.md) descrive come configurare equipaggiamento e attacchi, usare il ki e registrare le alternative dell’azione bonus. M4 copre le difese, la presa e il rilancio dei proiettili. M5 integra la Via della Mano Aperta. M6 collega la Via dell’Ombra al pannello incantesimi e alla mappa. Segue M7, Via dei Quattro Elementi. Per ripetere i controlli eseguire `node scripts/audit-monk2014.mjs` e `node --test test/monkAudit.test.js`.
 
 ## Avanzamento storico
 

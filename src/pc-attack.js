@@ -136,7 +136,7 @@ export function chosenRiders(draft) {
 }
 // Activations (maneuvers, Arcane Shot, Stunning Strike…): only with an attack roll. On a miss the console keeps only
 // those used on the roll itself (Precision Attack, Guided Strike): the others are unticked as unavailable.
-import { OPEN_HAND } from "./monkOptions.js";
+import { OPEN_HAND, SHADOW_STEP } from "./monkOptions.js";
 import { monkSummary } from "./monkCore.js";
 import { REPELLING } from "./warlockCombat.js";
 export function chosenActivations(draft) {
@@ -2623,6 +2623,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     $("pc-attack-subtitle").textContent=pickerNamesEntry?"":line([named || action?.label,...(attack?.cantrip?["Trucchetto"]:[]),...(attack?.spell?[`Incantesimo di ${attack.spell.level}° livello`]:[])]);
     // What the roll needs, right above the damage it leads to.
     if(attackFacts) attackFacts.textContent=line([...(area.length?area:[saveLabel || (attack?.spell?.delivery==="auto"?"Senza tiro per colpire":pickerNamesRange?"":RANGE_LABELS[attack?.range]) || ""]),
+      ...(attack?.range==="melee" && !saveLabel && !attack?.area &&
+        presentation?.item?.metadata?.[META_KEY]?.conditions?.instances?.some(c=>c.active!==false && c.effectId===SHADOW_STEP)
+          ? ["Vantaggio · Passo dell’Ombra"] : []),
       ...pcAttackSpellBonusTags(attack,presentation?.item?.metadata?.[META_KEY]?.initiativeCard),
       ...pcAttackWeaponBonusTags(attack,presentation?.item?.metadata?.[META_KEY]?.initiativeCard),
       // A monster's attack: its bonus, reach or range, recharge and uses, as its stat block prints them; the uses left and a

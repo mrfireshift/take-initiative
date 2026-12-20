@@ -49,7 +49,7 @@ import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { monkAttackPlan, monkStrike } from "./monkTurn.js";
-import { OPEN_HAND, PALM } from "./monkOptions.js";
+import { OPEN_HAND, PALM, SHADOW_STEP } from "./monkOptions.js";
 import { replacePalm } from "./monkHandCore.js";
 import { isMissileReturn, missileReturn } from "./monkDefenseCore.js";
 import { KI_POOL, monkSummary } from "./monkCore.js";
@@ -2036,7 +2036,7 @@ export function buildPcAttackMutation({
   const skulkerMiss = outcome === "miss" && attack.range === "ranged" && !attack.cantrip && !attack.spell
     && getEnabledClassFeatureIds(sourceMeta.initiativeCard).has("talento-appostato");
   const linkEnds = pcAttackLinkEnds({ sourceItem, targetItem, linkItems, keepHidden: skulkerMiss, damaged: !!change?.changed && change.requested > 0,
-    attackRoll: !pcAttackSave(attack) && !attack.mode && attack.spell?.delivery !== "auto", saveForced: !!pcAttackSave(attack) });
+    melee: attack.range === "melee", attackRoll: !pcAttackSave(attack) && !attack.mode && attack.spell?.delivery !== "auto", saveForced: !!pcAttackSave(attack) });
   // A spell's pill spent by the hit (Absorb Elements' first melee hit) goes with it, its spell too, in the same command.
   for (const rider of chosenRiders) {
     const consumed = rider.option.consumes;
@@ -2160,7 +2160,7 @@ function attitudeSide(item) {
 // saveForced (lot T4c): the attack asks a saving throw (Psychic Veil ends on damage or on a save forced, not on a miss).
 // keepHidden (Skulker, lot F8-1 of docs/STUDIO_TALENTI.md, decision P5): a ranged weapon's miss leaves Nascosto.
 export function pcAttackLinkEnds({ sourceItem, targetItem, linkItems = [], damaged = false, attackRoll = false, saveForced = false,
-  keepHidden = false } = {}) {
+  keepHidden = false, melee = false } = {}) {
   const ends = linkedSpellPills(sourceItem, "invisibility").map((instance) => ({ itemId: sourceItem.id, instanceId: instance.id,
     spellId: "invisibility", reason: "Ha attaccato o lanciato un incantesimo." }));
   // Sanctuary (CAP-REACTION) ends when the warded creature attacks or casts a spell on an enemy.
@@ -2169,6 +2169,8 @@ export function pcAttackLinkEnds({ sourceItem, targetItem, linkItems = [], damag
   // A species trait's pill that ends when its bearer attacks (Hidden Step, speciesTraitCore.js); a class's «Invisibile»
   // (lot T4c, classFeatureCatalog.js), Psychic Veil's only when the attack deals damage or forces a save.
   for (const instance of conditionInstancesOf(sourceItem)) {
+    if (attackRoll && melee && instance?.active !== false && instance?.effectId === SHADOW_STEP && instance.id)
+      ends.push({itemId:sourceItem.id,instanceId:instance.id,featureId:SHADOW_STEP,reason:"Primo attacco in mischia con vantaggio."});
     const endsOnAttack = instance?.active !== false && instance?.id ? getClassFeatureDefinition(instance.effectId)?.endsOnAttack : null;
     if (!endsOnAttack || (endsOnAttack === "damage-or-save" && !damaged && !saveForced)) continue;
     ends.push({ itemId: sourceItem.id, instanceId: instance.id, featureId: instance.effectId,

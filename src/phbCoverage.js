@@ -38,6 +38,8 @@ const specific={
   "monaco-movimento-senza-armatura": ["Meccanica","Velocità da base esplicita, superfici dal 9° nel turno.","characterDerivedStatsCore"],
   "monaco-aumento-dei-punteggi-di-caratteristica": ["Meccanica","Soglie di classe e modificatori verificati in Statistiche.","warlockChecks"],
   "monaco-via-della-mano-aperta-integrita-del-corpo": ["Meccanica","Cura personale e uso per riposo lungo nello stesso comando.","classFeatureRuntime"],
+  "monaco-via-dell-ombra-arti-dell-ombra": ["Meccanica","Scelta di cinque magie nel pannello, CD Saggezza e costo in ki della fonte.","speciesInnateSpellCore"],
+  "monaco-via-dell-ombra-opportunista": ["Meccanica","Propone la reazione contro il bersaglio vicino colpito da un’altra creatura.","reactionCandidatesCore"],
   "monaco-anima-adamantina": ["Meccanica", "Competenze aggiuntive nei tiri salvezza ricavate dal livello di classe.", "characterDerivedStatsCore"],
   "ladro-percezione-cieca": ["Meccanica", "Senso comunicato alla visione dinamica del VTT.", "tokenSensesCore"],
   "warlock-suppliche-occulte-vista-del-diavolo": ["Meccanica", "Senso comunicato alla visione dinamica del VTT.", "tokenSensesCore"],

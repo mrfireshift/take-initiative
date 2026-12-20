@@ -52,6 +52,8 @@ import {
 } from "./spells-srd.js";
 import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
 import { getSpeciesSpellFeature, planSpeciesSpellCost, speciesSpellCast, speciesSpellFeatureId } from "./speciesInnateSpellCore.js";
+import { SHADOW_ARTS } from "./monkOptions.js";
+import { monkCastEnds } from "./monkHandCore.js";
 import { isWarlockSpell } from "./warlockOptions.js";
 import { WRITING, signed } from "./warlockLinks.js";
 import { warlockPact } from "./warlockPact.js";
@@ -576,10 +578,11 @@ export function bootSpellUnifiedPanel(
       const uses = speciesCast.uses && !speciesCast.uses.unlimited && speciesCast.uses.current !== null
         ? ` · usi ${speciesCast.uses.current}/${speciesCast.uses.maximum}` : "";
       const dc = speciesCast.dc !== null ? ` · CD ${speciesCast.dc} (${speciesCast.abilityLabel})` : "";
+      const ki = speciesCast.feature.innateSpell.ki;
       const invocation = isWarlockSpell(speciesCast.feature);
       const cost = speciesCast.total ? `Arcano ${speciesCast.slotLevel}° · totali ${speciesCast.total.current}/${speciesCast.total.maximum}`
         : speciesCast.feature.innateSpell.pact ? "Patto + uso" : uses ? "Uso" : "Senza slot";
-      if (invocation) {
+      if (invocation || Number.isInteger(ki)) {
         slot.options = [{ value: String(speciesCast.slotLevel), label: `${speciesCast.slotLevel}°` }];
         slot.value = String(speciesCast.slotLevel);
       }
@@ -587,7 +590,9 @@ export function bootSpellUnifiedPanel(
         visible: true,
         label: "Spendi",
         value: "species",
-        options: [{ value: "species", label: invocation
+        options: [{ value: "species", label: Number.isInteger(ki)
+          ? speciesCast.feature.name + " · " + (ki ? ki + " ki" : "gratis") + dc
+          : invocation
           ? [cost + dc + uses, speciesCast.feature.innateSpell.note].filter(Boolean).join(" · ")
           : `Uso di specie${dc}${uses}` }],
       };
@@ -638,7 +643,7 @@ export function bootSpellUnifiedPanel(
       : null;
     const speciesCast = speciesCastFor(caster, spell?.id);
     const origin = getSpeciesSpellFeature(speciesSpellFeatureId(quickActionId));
-    if (isWarlockSpell(origin) && (origin.innateSpell?.spellId === spell?.id || !origin.innateSpell) && !speciesCast) {
+    if ((origin?.id === SHADOW_ARTS || (isWarlockSpell(origin) && (origin.innateSpell?.spellId === spell?.id || !origin.innateSpell))) && !speciesCast) {
       patchSession({ feedback: { state: "error", message: "Privilegio non più disponibile. Riapri il lancio dalla scheda." } }, { clearFeedback: false });
       return null;
     }
@@ -684,7 +689,7 @@ export function bootSpellUnifiedPanel(
         source: state.slotSource,
         phase: state.session.phase,
       });
-    if (isWarlockSpell(speciesCast?.feature) && (cost.exhausted ||
+    if ((isWarlockSpell(speciesCast?.feature) || Number.isInteger(speciesCast?.feature.innateSpell.ki)) && (cost.exhausted ||
       (speciesCast.self && state.session.targetIds.some(id => id !== caster.id)))) {
       patchSession({ feedback: { state: "error", message: cost.message || "Questa supplica ha effetto solo su chi la lancia." } }, { clearFeedback: false });
       return null;
@@ -707,9 +712,13 @@ export function bootSpellUnifiedPanel(
       patchSession({ feedback: { state: "info", message: "Lancio annullato: reazione già usata." } }, { clearFeedback: false });
       return null;
     }
+    const side = sideOfFaction(meta.attitude);
+    const hostile = side !== "neutral" && state.targetCandidates?.some(target =>
+      state.session.targetIds?.includes(target.key) && sideOfFaction(target.faction) === (side === "party" ? "enemy" : "party"));
+    const ends = monkCastEnds(caster, hostile);
     const featDC = speciesCast ? null : featCastDC(caster, spell?.id);
     return {
-      extraOperations: [cost.operation, cost.slotOperation, cost.counterOperation, targetOperation, ...reaction.operations].filter(Boolean),
+      extraOperations: [cost.operation, cost.slotOperation, cost.counterOperation, targetOperation, ...ends, ...reaction.operations].filter(Boolean),
       spellCost: cost.spent,
       slotLevel: cost.slotLevel,
       ...(Number.isInteger(speciesCast?.dc) ? { spellSaveDC: speciesCast.dc } : featDC !== null ? { spellSaveDC: featDC } : {}),

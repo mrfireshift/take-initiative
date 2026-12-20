@@ -1,3 +1,17 @@
+const SHADOW = "monaco-via-dell-ombra-";
+export const SHADOW_ARTS = SHADOW + "arti-dell-ombra";
+export const SHADOW_STEP = SHADOW + "passo-dell-ombra";
+export const CLOAK = SHADOW + "manto-di-ombre";
+export const OPPORTUNIST = SHADOW + "opportunista";
+export const shadowSpells = ["darkness","darkvision","pass-without-trace","silence","minor-illusion"];
+
+export function monkSpellFeature(feature, spellId) {
+  if (feature?.id !== SHADOW_ARTS || !shadowSpells.includes(spellId)) return null;
+  const ki = spellId === "minor-illusion" ? 0 : 2;
+  return {...feature, innateSpell:{spellId,slotLevel:ki,ability:"wis",ki,self:false},
+    resourceCosts:ki ? [{poolId:"monaco-punti-ki",amount:ki}] : []};
+}
+
 const HAND = "monaco-via-della-mano-aperta-";
 export const OPEN_HAND = HAND + "tecnica-della-mano-aperta";
 export const WHOLENESS = HAND + "integrita-del-corpo";
@@ -9,6 +23,7 @@ export const monkPools = [{
 }];
 
 export function withMonkRules(feature) {
+  if (feature.id === SHADOW_STEP) return {...feature, speciesTeleport:{rangeFeet:60,shadow:true}};
   if (feature.id === TRANQUILITY) return {...feature, endsOnAttack:true};
   if (feature.id !== WHOLENESS) return feature;
   return {...feature, automationLevel:"assistita",completenessStatus:"implemented",missingForExecution:[],

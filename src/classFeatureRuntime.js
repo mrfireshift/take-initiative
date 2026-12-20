@@ -1041,6 +1041,14 @@ async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targ
   const instanceId = createInstanceId();
   const sourceMeta = currentSource.metadata?.[META_KEY] || {};
   const beforeState = sourceMeta[CLASS_FEATURE_STATE_FIELD];
+  const monk = monkBonusPlan(currentSource, turnState.state, feature.id);
+  if (monk?.reason) throw new Error(monk.reason);
+  if (feature.speciesTeleport.shadow) {
+    const [dpi,scale] = await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+    const cells = spellAreaGridCells({value:18,unit:"m"},scale.parsed);
+    if (!currentSource.position || !classFeatureTargetWithinRange(currentSource,{position},cells,dpi))
+      throw new Error("Scegli uno spazio libero e visibile entro 18 m.");
+  }
   const activation = planClassFeatureActivation({
     state: beforeState,
     feature,
@@ -1109,6 +1117,8 @@ async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targ
           value: activation.state,
           expected: metadataFieldExpectation(sourceMeta, CLASS_FEATURE_STATE_FIELD),
         },
+        ...(monk ? {pcAttackState:{mode:"set",expected:metadataFieldExpectation(sourceMeta,"pcAttackState"),
+          value:{...sourceMeta.pcAttackState,version:1,monkTurn:monk.next}}} : {}),
       },
     }],
     sideEffects: [{ type: "token:teleport", targetId: plan.subjectId, position: { x: Number(position.x), y: Number(position.y) }, operationId: instanceId }],
