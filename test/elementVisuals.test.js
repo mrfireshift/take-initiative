@@ -25,9 +25,10 @@ const circle = (x, y, radius) => ({ type: "circle", start: { x, y }, end: { x: x
 const drawn = (layer) => { const plan = matchedVisualLayerPlan(layer, 150); return [plan.width, plan.height].map((px) => Math.round(px * plan.scale / layer.effect.dpi * 100) / 100); };
 
 test("the 28 approved spells, every clip on disk, none of the old ones left", () => {
-  assert.equal(elementScores.length, 28);
+  // With Eldritch Blast, the Warlock's Fenditura (INT-23), drawn the same way.
+  assert.equal(elementScores.length, 29);
   for (const score of elementScores) for (const p of score.phases) assert.ok(existsSync(new URL(`../public/vfx/${p.clip}.webm`, import.meta.url)), p.clip);
-  assert.ok(!matchedVisualAssetUrls().some((url) => /CallLightning|LightningBolt|ChainLightning|SleetStorm|ConeOfCold|RayOfFrost|CreatureAttackClaw/.test(url)));
+  assert.ok(!matchedVisualAssetUrls().some((url) => /CallLightning|LightningBolt|ChainLightning|SleetStorm|ConeOfCold|RayOfFrost|CreatureAttackClaw|EldritchBlast/.test(url)));
   assert.deepEqual([...heldSpells], [["acid-arrow-delayed-acid", "acid-arrow"], ["vitriolic-sphere-delayed-acid", "xanathar-sfera-al-vetriolo"]]);
 });
 

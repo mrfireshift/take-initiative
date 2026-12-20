@@ -153,12 +153,18 @@ export const elementScores = [
     phase("target", "boom-shell", 2.5, 2.5, 160, 54, { ...LOOP, at: 12, fade: 5, fadeOut: 5 }),
     phase("target", "boom-move", 2.5, 2.5, 160, 26, { cue: "boom", accent: 5, hit: true }),
   ]),
+  // ---- Force, 30 fps. INT-23: Eldritch Blast is «Fenditura», variant A of force-family/004. Each beam is an attack of
+  // its own: the fracture peaks a frame after contact; on a miss it goes out beside the creature, with no contact.
+  spell("eldritch-blast", "Deflagrazione occulta", 0, [
+    phase("ray", "eldritch-blast", 8, 2, 120, 21, { to: 6, accent: 8, hit: true }),
+    phase("target", "eldritch-strike", 2.15, 2.15, 186, 27, { at: 5, accent: 4, when: "struck" }),
+  ], { attempt: true }),
 ];
 
 // The acid that still has to burn is a condition on the creature: these two spells leave no pill their film can last with.
 export const heldSpells = new Map(elementScores.flatMap((score) => score.concentration ? [] : score.phases.filter((p) => p.held).map((p) => [p.held, score.id])));
 
-// What colours a creature as it is struck (animationReactionCore.js): cold, lightning, acid; thunder stays white.
+// What colours a creature as it is struck (animationReactionCore.js): cold, lightning, acid, force; thunder stays white.
 const TINTS = [
   ["#a8dcff", ["ray-of-frost", "cone-of-cold", "xanathar-coltello-di-ghiaccio", "xanathar-morsa-del-gelo", "freezing-sphere", "ice-storm",
     "xanathar-investitura-del-ghiaccio", "xanathar-sciame-di-palle-di-neve-di-snilloc", "phb2014-armatura-di-agathys"]],
@@ -169,6 +175,7 @@ const TINTS = [
     "xanathar-creare-falo", "xanathar-controllare-fiamme", "incendiary-cloud", "xanathar-pirotecnica", "delayed-blast-fireball", "flame-strike", "fire-storm", "meteor-swarm",
     "xanathar-minuscole-meteore-di-melf", "fire-shield"]],
   ["#b9f08a", ["tasha-lama-verdefiamma"]],
+  ["#c8a6ff", ["eldritch-blast"]],
   ["#b5dc5a", ["acid-arrow", "xanathar-sfera-al-vetriolo", "tasha-miscela-caustica-di-tasha", "acid-splash", "xanathar-ferocia-primordiale"]],
 ];
 export const elementTint = (spellId) => TINTS.find(([, ids]) => ids.includes(spellId))?.[0] || "#ffffff";

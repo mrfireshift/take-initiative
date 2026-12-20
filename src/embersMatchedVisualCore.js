@@ -118,9 +118,6 @@ const EFFECTS = freeze({
   dancingLights: circleEffect(
     "Cantrip/Dancing_Lights/DancingLights_01_BlueTeal", 200, 200, "200x200", 4000,
   ),
-  eldritchBlast: targetEffect(
-    "Cantrip/Eldritch_Blast/EldritchBlast_01_Regular_Purple", 200, 4370,
-  ),
   tollTheDead: circleEffect(
     "Cantrip/Toll_The_Dead/TollTheDead_01_Regular_Green", 400, 400, "400x400", 3530,
   ),
@@ -366,7 +363,6 @@ const persistent = (options = {}) => ({ ...options, persistent: true });
 
 const VISUALS = freeze({
   "dancing-lights": [circle("dancingLights", "target", persistent({ attachedTo: "target" }))],
-  "eldritch-blast": [target("eldritchBlast")],
   ...directed.starts,
   "guiding-bolt": [
     target("guidingBolt"),

@@ -2358,10 +2358,10 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   const leap = score.place === "leap";
   const waiting = score.place === "wisp" && Boolean(item?.metadata?.[FEATURE_PLACE_META_KEY]);
   note.textContent = score.placeHint ? score.placeHint : leap ? "Fino a 9 m: scegli la casella sulla mappa e la pedina si sposta lì."
-    : waiting ? "Lo spirito aspetta sulla mappa e scoppia a fine turno." : "Fino a 9 m: scegli la casella dello spirito. Solo animazione: danni al tavolo.";
+    : waiting ? score.waitingNote || "Lo spirito aspetta sulla mappa e scoppia a fine turno." : "Fino a 9 m: scegli la casella dello spirito. Solo animazione: danni al tavolo.";
   const place = document.createElement("button");
   place.type = "button";
-  place.textContent = leap ? "Teletrasporta" : score.place === "wisp" ? "Evoca lo spirito" : "Sposta";
+  place.textContent = leap ? "Teletrasporta" : score.placeLabel || (score.place === "wisp" ? "Evoca lo spirito" : "Sposta");
   place.disabled = classFeatureMutating;
   place.addEventListener("click", async () => {
     if (!item || classFeatureMutating) return;
@@ -2378,7 +2378,8 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   });
   controls.append(note);
   if (!over) controls.append(place);
-  if (waiting) controls.append(classFeatureButton("Fai scoppiare", "Lo spirito scoppia adesso", () => burstPlacedFeature(item.id), `${score.name}: scoppiato.`));
+  if (waiting) controls.append(score.burstLabel ? classFeatureButton(score.burstLabel, score.burstLabel, () => burstPlacedFeature(item.id), `${score.name}: fatto.`)
+    : classFeatureButton("Fai scoppiare", "Lo spirito scoppia adesso", () => burstPlacedFeature(item.id), `${score.name}: scoppiato.`));
   return controls;
 }
 

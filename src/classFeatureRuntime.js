@@ -427,6 +427,9 @@ async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId
   await sending;
 }
 
+// The manual clips shown once and not yet undone (toggles), by feature.
+const FEATURE_TOGGLE_META_KEY = `${ID}/featureToggle`;
+
 // When the clips of a character's feature set out, on the host's clock or on this client's: what starts with Rage joins its
 // opening at a frame of it (joins), however long its own command took.
 const openings = new Map();
@@ -508,6 +511,34 @@ export async function showClassFeatureVisual({ sourceId, featureId } = {}) {
     targetIds = [down[0].id, healed];
     facts = { fallen: down[0].id };
   }
+  if (score.cursed) {
+    // The cursed creature: the target of the warlock's curse, or the one its Hex holds; alone, the one selected. The others
+    // count within 1.5 m of it.
+    const [warlock] = await OBR.scene.items.getItems([sourceId]);
+    const marked = new Set(getClassFeatureState(warlock).instances.flatMap((entry) => (score.cursed.includes(entry.featureId) ? entry.targetIds || [] : [])));
+    const picked = await OBR.scene.items.getItems(targetIds);
+    const hexed = (entry) => (entry.metadata?.[META_KEY]?.[SPELLS_META_KEY] || []).some((spell) => spell?.spellId === "phb2014-sortilegio" && spell.casterId === sourceId);
+    const cursedId = targetIds.find((id) => marked.has(id)) || picked.find(hexed)?.id || (targetIds.length === 1 ? targetIds[0] : "");
+    if (!cursedId) throw new Error(`${score.hint} Il maledetto non è fra le creature selezionate.`);
+    targetIds = [cursedId, ...await idsWithinMetersOf(cursedId, targetIds.filter((id) => id !== cursedId), 1.5)];
+    facts = { from: cursedId };
+  }
+  // manualCue: the button shows what follows the use (the vessel opens). toggles: pressed once it shows the use, again what
+  // undoes it (the shadow opens), remembered on the token.
+  let cue = score.manualCue || "";
+  if (score.toggles) {
+    const [own] = await OBR.scene.items.getItems([sourceId]);
+    const shown = own?.metadata?.[FEATURE_TOGGLE_META_KEY] || {};
+    cue = shown[featureId] ? "reveal" : "";
+    await OBR.scene.items.updateItems([sourceId], (drafts) => {
+      for (const draft of drafts) {
+        const next = { ...(draft.metadata[FEATURE_TOGGLE_META_KEY] || {}) };
+        if (cue) delete next[featureId]; else next[featureId] = true;
+        if (Object.keys(next).length) draft.metadata[FEATURE_TOGGLE_META_KEY] = next; else delete draft.metadata[FEATURE_TOGGLE_META_KEY];
+      }
+    });
+  }
+  if (cue) facts = { ...facts, cue };
   let casterId = sourceId;
   if (score.beast) {
     // Whoever is not an enemy is the beast; the creatures are measured from it, not from the Ranger.
@@ -590,6 +621,8 @@ export async function burstPlacedFeature(sourceId, { turnKey = null } = {}) {
   const [item] = await OBR.scene.items.getItems([sourceId]);
   const placed = item?.metadata?.[FEATURE_PLACE_META_KEY];
   if (!placed?.instanceId || (turnKey !== null && (!placed.turnKey || placed.turnKey === turnKey))) return false;
+  // What lasts (the Fathomless tentacle) is drawn back from the sheet, never as the turn passes.
+  if (turnKey !== null && directionFor(placed.featureId)?.lasts) return false;
   const sceneEpoch = currentSceneEpoch();
   await OBR.scene.items.updateItems([sourceId], (drafts) => { for (const draft of drafts) delete draft.metadata[FEATURE_PLACE_META_KEY]; });
   await emitMatchedClassFeatureVisualEnd({ featureId: placed.featureId, casterId: sourceId, targetIds: [], eventId: `${placed.instanceId}:burst`,

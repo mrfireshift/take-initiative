@@ -10,7 +10,10 @@ export const reactionMissVisual = (candidate) => (featureScores.some((score) => 
 export function missVisualEvent(kept, { outcome = "", targetId = "", attackerId = "", eventId = "" } = {}) {
   if (!kept || outcome !== "miss" || !attackerId || !eventId || kept.targetId !== targetId) return null;
   const id = `${eventId}:${kept.featureId}`;
-  return { featureId: kept.featureId, casterId: kept.reactorId, targetIds: [targetId, attackerId], eventId: id, lifecycleId: id, facts: { fallen: targetId } };
+  // A reaction whose own clips came at «Usa» shows here only those that answer the miss (Entropic Ward's luck).
+  const answers = featureScores.some((score) => score.id === kept.featureId && score.phases.some((phase) => phase.when === "miss"));
+  return { featureId: kept.featureId, casterId: kept.reactorId, targetIds: [targetId, attackerId], eventId: id, lifecycleId: id,
+    facts: { fallen: targetId, ...(answers ? { cue: "miss" } : {}) } };
 }
 
 export function showMissVisual(kept, attack) {

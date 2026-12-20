@@ -30,6 +30,8 @@ export function clipLightColour(url) {
   if (FIRE_DARK.test(name)) return null;
   const flame = FIRE_TINTS.find(([pattern]) => pattern.test(name));
   if (flame) return flame[1];
+  // Eldritch Blast's Fenditura (INT-23): the violet the remote clip cast.
+  if (/^e-eldritch-/.test(name)) return "#b07cff";
   if (/^e-(?:bolt|chain-|witch-(?:ignition|pulse)|lure-(?:lash|snap)|arrow-(?:comet|burst)|storm-(?:squall|strike))/.test(name)) return "#9fc4ff";
   for (const [word, colour] of COLOURS) if (name.includes(word)) return colour;
   return null;

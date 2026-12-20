@@ -20,12 +20,13 @@ test("the colour comes from the clip's name; darkness, fog, webs and blades cast
   assert.equal(clipLightColour("/vfx/fire-verde-colpo-A.webm"), "#8fe86a");
   assert.equal(clipLightColour("/vfx/fire-scudo-freddo-ciclo-A.webm"), "#8fd0ff");
   for (const name of ["fumo-ciclo", "nube-veli", "luminescenza-bordo", "melf-brace-ciclo"]) assert.equal(clipLightColour(`/vfx/fire-${name}-A.webm`), null, name);
+  assert.equal(clipLightColour("/vfx/e-eldritch-blast-A.webm"), "#b07cff");
   assert.equal(clipLightColour(""), null);
 });
 
 test("every clip of the matched visuals: a light of a known colour, or none on purpose", () => {
   const lit = matchedVisualAssetUrls().filter((url) => clipLightColour(url));
-  assert.equal(lit.length, 40); // Remote clips left after the local families, the elements and fire among them.
+  assert.equal(lit.length, 35); // Remote clips left after the local families, the elements, fire and Eldritch Blast among them.
   for (const url of lit) assert.match(clipLightColour(url), /^#[0-9a-f]{6}$/);
 });
 

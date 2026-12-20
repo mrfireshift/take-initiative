@@ -29,6 +29,7 @@ const TEMPESTS = { deserto: "f-tempest-desert-A", mare: "f-tempest-sea-A", tundr
 const tempest = (land, use = "") => ({ id: `${TEMPESTS[land]}${use ? `-${use}` : ""}`, clip: TEMPESTS[land], phase: "impact", anchor: "a2", side: 800, dpi: 160,
   frames: 48, accent: 16, ...(use ? {} : { element: land }) });
 const HEALED = "Per l'animazione, seleziona chi recupera punti ferita";
+const WARLOCK = "warlock-";
 // The Ranger. What flies between two creatures: a strip five squares long, stretched to the distance.
 const flying = (clip, far, more = {}) => ({ id: clip, clip, phase: "travel", anchor: "ray", side: 320, width: 1120, distance: 800, dpi: 160, frames: 20, accent: 8, far, ...more });
 const leaving = (clip, frames, accent) => ({ ...gesture(clip, "c", frames, accent), phase: "end" });
@@ -711,5 +712,142 @@ export const featureScores = [
     hint: "Seleziona la bestia e le creature colpite.", phases: [
     gesture("f-claw-storm-A", "c", 46, 13, 0, { side: 640 }),
     answer("f-claw-bite-A", 34, 5, 7, 0, { aim: true, stagger: 5 }),
+  ] },
+
+  // INT-23 · The approved Warlock (vfx/class-features/arte/warlock 001, 002, 003). Clip sides in pixels at 160 a square.
+  // Hexblade's Curse: the formula is written around the target and stays; each blow of the warlock lights it (cue "hit",
+  // from the rider); it burns out when the curse ends.
+  { ...holy, id: `${WARLOCK}la-lama-del-sortilegio-maledizione-della-lama-del-sortilegio`, name: "Maledizione della Lama del Sortilegio", level: 1, count: 1,
+    areaTargets: false, strike: "target", phases: [
+    gesture("f-curse-leaves-A", "c", 28, 12, 0, { side: 640, aim: true }),
+    answer("f-curse-A", 52, 18, 16, 0, { side: 720 }),
+    { ...answered("f-curse-held-A", 56, 0, 6), side: 720 },
+    answer("f-curse-strike-A", 28, 4, 0, 0, { side: 720, when: "hit" }),
+    answer("f-curse-ends-A", 34, 18, 0, 0, { side: 720, phase: "end" }),
+  ] },
+  // Hurl Through Hell: the ground opens under the creature, the scar waits under the tokens until it is spat back out.
+  { ...holy, id: `${WARLOCK}l-immondo-scagliare-all-inferno`, name: "Scagliare all'Inferno", level: 14, count: 1, areaTargets: false, phases: [
+    answer("f-hurl-A", 80, 13, 0, 0, { side: 720 }),
+    { ...answered("f-hurl-scar-A", 68, 0, 6), side: 720, layer: "DRAWING" },
+    answer("f-hurl-back-A", 52, 14, 0, 0, { side: 720, phase: "end" }),
+  ] },
+  // Eldritch Smite, the counterpart of Divine Smite: the pact blade falls, the ground gives way as wide as the slot.
+  { ...holy, id: `${WARLOCK}suppliche-occulte-punizione-occulta`, name: "Punizione Occulta", level: 5, count: 1, areaTargets: false, strike: "target", lone: true, phases: [
+    answer("f-eldritch-smite-A", 34, 13, 0, 0, { side: 560, aim: true }),
+    answer("f-eldritch-ground-1-A", 48, 6, 7, 0, { side: 480, slots: [1, 1] }),
+    answer("f-eldritch-ground-2-A", 48, 6, 7, 0, { side: 640, slots: [2, 3] }),
+    answer("f-eldritch-ground-3-A", 48, 6, 7, 0, { side: 800, slots: [4, 5] }),
+  ] },
+  // Repelling Blast: the beam's fractures gather on the creature's flank and push, two frames after the beam leaves, so that
+  // the push peaks with its contact. The token stays where it is: the push is the GM's, as before.
+  { ...holy, id: `${WARLOCK}suppliche-occulte-deflagrazione-respingente`, name: "Deflagrazione Respingente", level: 2, count: 1, areaTargets: false, strike: "target", phases: [
+    answer("f-repelling-A", 40, 6, 2, 0, { side: 480, width: 960, aim: true }),
+  ] },
+  { ...holy, id: `${WARLOCK}suppliche-occulte-tomba-di-levistus`, name: "Tomba di Levistus", level: 5, excludeSelf: false, phases: [
+    gesture("f-levistus-A", "c", 52, 14, 0, { side: 640 }),
+    { ...held("f-levistus-held-A", "c", 44, 6), side: 640, fade: 8 },
+    gesture("f-levistus-ends-A", "c", 50, 6, 0, { side: 640, phase: "end" }),
+  ] },
+  // One with Shadows has no state of its own: «Mostra animazione» closes the shadow, pressed again it opens it (toggles).
+  { ...holy, id: `${WARLOCK}suppliche-occulte-tutt-uno-con-le-ombre`, name: "Tutt'Uno con le Ombre", level: 5, excludeSelf: false, manual: true, toggles: true, phases: [
+    gesture("f-shadows-close-A", "c", 46, 26, 0, { side: 480 }),
+    gesture("f-shadows-open-A", "c", 34, 7, 0, { side: 480, when: "reveal" }),
+  ] },
+  { ...holy, id: `${WARLOCK}suppliche-occulte-sortilegio-implacabile`, name: "Sortilegio Implacabile", level: 7, excludeSelf: false, place: "leap", placeMeters: 9,
+    pace: { hide: 12, move: 16, show: 30 }, placeHint: "Azione bonus, fino a 9 m: scegli una casella entro 1,5 m dal maledetto e la pedina ricompare lì.", phases: [
+    gesture("f-relentless-leaves-A", "origin", 36, 18, 0, { side: 560 }),
+    gesture("f-relentless-lands-A", "dest", 42, 5, 20, { side: 560 }),
+  ] },
+  // Maddening Hex: on the cursed creature (cursed: what marks it), then on whoever is beside it, from it.
+  { ...holy, id: `${WARLOCK}suppliche-occulte-sortilegio-della-pazzia`, name: "Sortilegio della Pazzia", level: 5, count: 7, manual: true, needsTarget: true,
+    cursed: [`${WARLOCK}la-lama-del-sortilegio-maledizione-della-lama-del-sortilegio`], hint: "Seleziona il maledetto e le creature entro 1,5 m da lui.", phases: [
+    answer("f-madness-A", 38, 9, 0, 0, { side: 720, who: "from" }),
+    answer("f-madness-near-A", 34, 9, 9, 0, { side: 560, who: "to", aim: true }),
+  ] },
+
+  // The Celestial. Healing Light: five lights leave the warlock and settle on whoever is healed, then the crosses. Neither
+  // Celestial feature is automated yet: the GM shows them from the button, on the creatures selected.
+  { ...holy, id: `${WARLOCK}il-celestiale-luce-guaritrice`, name: "Luce Guaritrice", level: 1, count: 1, areaTargets: false, excludeSelf: false,
+    manual: true, needsTarget: true, optionalTargetMeters: 18, hint: `${HEALED}, entro 18 m.`, phases: [
+    gesture("f-healing-light-leaves-A", "c", 40, 14, 0, { side: 640, aim: true }),
+    answer("f-healing-light-A", 66, 26, 26, 0, { side: 720, aim: true }),
+    answer("p-recover-H", 51, 13, 49, 0, { id: "p-recover-H-healing-light", side: 960, dpi: 320 }),
+  ] },
+  { ...holy, id: `${WARLOCK}il-celestiale-resilienza-celestiale`, name: "Resilienza Celestiale", level: 10, count: 5, areaTargets: false,
+    manual: true, optionalTargetMeters: Infinity, hint: "Per l'animazione, seleziona fino a cinque creature che ricevono i punti ferita temporanei.", phases: [
+    gesture("f-celestial-gift-A", "c", 48, 20, 0, { side: 480 }),
+    answer("f-celestial-gift-A", 48, 20, 11, 0, { id: "f-celestial-gift-A-ally", side: 480, stagger: 3 }),
+  ] },
+  // Searing Vengeance: the wave leaves the warlock, the light strikes each creature blinded as it reaches it.
+  { ...holy, id: `${WARLOCK}il-celestiale-vendetta-incandescente`, name: "Vendetta Incandescente", level: 14, optionalTargetMeters: 9,
+    hint: "Per l'animazione, seleziona le creature accecate, entro 9 m.", phases: [
+    gesture("f-searing-A", "c", 66, 22, 0, { side: 2160 }),
+    answer("f-sunstruck-A", 42, 12, 15, 2, { id: "f-sunstruck-A-searing", aim: true }),
+  ] },
+
+  // The Genie. Bottled Respite: the warlock pours into the vessel; «Mostra animazione» opens it again (manualCue).
+  { ...holy, id: `${WARLOCK}il-genio-recipiente-del-genio`, name: "Recipiente del Genio", level: 1, excludeSelf: false, manual: true, manualCue: "reveal", phases: [
+    gesture("f-vessel-A", "c", 56, 14, 0, { side: 560, place: true }),
+    gesture("f-vessel-ends-A", "c", 48, 6, 0, { side: 640, when: "reveal" }),
+  ] },
+
+  // The Great Old One. Entropic Ward: the line of the blow bends around the warlock; if it misses, the luck comes back.
+  { ...holy, id: `${WARLOCK}il-grande-antico-interdizione-entropica`, name: "Interdizione Entropica", level: 6, count: 1, areaTargets: false, byReaction: true,
+    onMiss: true, optionalTargetMeters: Infinity, hint: "Per l'animazione, seleziona chi attacca il warlock.", phases: [
+    gesture("f-entropic-A", "c", 38, 10, 0, { side: 720, aim: true }),
+    gesture("f-fortune-A", "c", 44, 15, 0, { side: 720, when: "miss" }),
+  ] },
+
+  // The Archfey. Fey Presence and Beguiling Defenses: the charm of the app's fey clips, on those who failed the save.
+  { ...holy, id: `${WARLOCK}il-signore-fatato-presenza-fatata`, name: "Presenza Fatata", level: 1, phases: [
+    gesture("f-fey-presence-A", "c", 48, 15, 0, { aim: true }),
+    answer("f-fey-charm-A", 48, 20, 12, 0, { id: "f-fey-charm-A-presence", aim: true, stagger: 4 }),
+    { ...answered("f-fey-charmed-A", 52), id: "f-fey-charmed-A-presence", aim: true, stagger: 4 },
+  ] },
+  // Misty Escape: a puff where the warlock was; the shadow opens on it when the invisibility ends. No loop while invisible.
+  { ...holy, id: `${WARLOCK}il-signore-fatato-fuga-velata`, name: "Fuga Velata", level: 6, excludeSelf: false, phases: [
+    gesture("f-misty-puff-A", "c", 46, 8, 0, { side: 640, place: true }),
+    gesture("f-shadows-open-A", "c", 34, 7, 0, { id: "f-shadows-open-A-misty", phase: "end" }),
+  ] },
+  { ...holy, id: `${WARLOCK}il-signore-fatato-difese-seducenti`, name: "Difese Seducenti", level: 10, count: 1, areaTargets: false, phases: [
+    gesture("f-beguiling-A", "c", 40, 13, 0, { side: 640, aim: true }),
+    answer("f-fey-charm-A", 48, 20, 26, 0, { id: "f-fey-charm-A-beguiling", aim: true }),
+    { ...answered("f-fey-charmed-A", 66), id: "f-fey-charmed-A-beguiling", aim: true },
+  ] },
+  // Dark Delirium: the GM and the warlock's player alone.
+  { ...holy, id: `${WARLOCK}il-signore-fatato-delirio-oscuro`, name: "Delirio Oscuro", level: 14, count: 1, areaTargets: false, casterOnly: true, phases: [
+    answer("f-delirium-A", 56, 20, 0, 0, { side: 640 }),
+    { ...answered("f-delirium-held-A", 48, 0, 4), side: 640, fade: 8 },
+    answer("f-delirium-ends-A", 34, 6, 0, 0, { side: 640, phase: "end" }),
+  ] },
+
+  // The Fiend. Dark One's Blessing plays when its button gives the temporary hit points (W7).
+  { ...holy, id: `${WARLOCK}l-immondo-benedizione-dell-oscuro`, name: "Benedizione dell'Oscuro", level: 1, excludeSelf: false, phases: [
+    gesture("f-dark-gift-A", "c", 48, 20),
+  ] },
+
+  // The Fathomless. The tentacle rises at a point and stays there (lasts) until it is drawn back from the sheet.
+  { ...holy, id: `${WARLOCK}l-insondabile-tentacoli-delle-profondita`, name: "Tentacoli delle Profondità", level: 1, excludeSelf: false, place: "wisp", placeMeters: 18,
+    lasts: true, placeLabel: "Fai sorgere il tentacolo", burstLabel: "Ritira il tentacolo", waitingNote: "Il tentacolo resta sulla mappa finché non lo ritiri.",
+    placeHint: "Fino a 18 m: scegli la casella del tentacolo. Solo animazione: i colpi si tirano al tavolo.", phases: [
+    gesture("f-tentacle-rises-A", "dest", 50, 13, 0, { side: 720 }),
+    { ...held("f-tentacle-held-A", "dest", 34, 2), side: 640 },
+    gesture("f-tentacle-sinks-A", "dest", 31, 12, 0, { side: 640, phase: "end" }),
+  ] },
+  // Fathomless Plunge: the sea opens under the warlock and under each creature that goes along, four frames apart.
+  { ...holy, id: `${WARLOCK}l-insondabile-immersione-insondabile`, name: "Immersione Insondabile", level: 14, count: 5, areaTargets: false,
+    optionalTargetMeters: 9, hint: "Per l'animazione, seleziona fino a cinque creature consenzienti entro 9 m.", phases: [
+    gesture("f-plunge-leaves-A", "c", 48, 17, 0, { side: 640, place: true }),
+    answer("f-plunge-leaves-A", 48, 17, 4, 0, { id: "f-plunge-leaves-A-ally", side: 640, stagger: 4 }),
+  ] },
+
+  // The Hexblade.
+  { ...holy, id: `${WARLOCK}la-lama-del-sortilegio-spettro-maledetto`, name: "Spettro Maledetto", level: 6, count: 1, areaTargets: false,
+    optionalTargetMeters: Infinity, hint: "Per l'animazione, seleziona l'umanoide ucciso.", phases: [
+    answer("f-specter-A", 66, 38, 0, 0, { side: 720 }),
+  ] },
+  { ...holy, id: `${WARLOCK}la-lama-del-sortilegio-armatura-dei-sortilegi`, name: "Armatura dei Sortilegi", level: 10, count: 1, areaTargets: false, manual: true,
+    needsTarget: true, optionalTargetMeters: Infinity, hint: "Seleziona sulla mappa chi attacca il warlock.", phases: [
+    gesture("f-hex-armor-A", "c", 36, 10, 0, { side: 800, aim: true }),
   ] },
 ];

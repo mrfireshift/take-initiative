@@ -7,8 +7,8 @@ import { cacheAnimations } from "../src/platform/obr/index.js";
 
 test("every clip of the matched visuals once, on JB2A's free library, each variant and suffix", () => {
   const urls = matchedVisualAssetUrls();
-  // Local utility and action clips replace the older remote variants.
-  assert.equal(urls.length, 57);
+  // Local utility and action clips replace the older remote variants; Eldritch Blast is local since INT-23.
+  assert.equal(urls.length, 52);
   assert.ok(!urls.some(url => url.includes("/Detect_Magic/")));
   assert.equal(new Set(urls).size, urls.length);
   for (const url of urls) {

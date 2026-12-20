@@ -35,7 +35,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | A16. Stabilizzare e riportare in vita (CAP-STABILIZE) | 4 |
 | A17. Tre incantesimi singoli e il terreno (CAP-DURATION, CAP-MODE, CAP-REPEAT-HEAL, CAP-TERRAIN) | 7 |
 | A18. PF massimi (CAP-MAXHP) | 12 |
-| **B. Console attacchi, mostri e capacità** | **463** |
+| **B. Console attacchi, mostri e capacità** | **475** |
 | B1. Pannello attacchi, lotti 1–5 | 27 |
 | B2. Pannello attacchi dopo la prova dell'utente | 15 |
 | B3. Console Boss (lotto 7) | 9 |
@@ -113,6 +113,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B84. Animazioni di ghiaccio, fulmine, acido e tuono | 12 |
 | B85. Catene di Blocca persone, Blocca mostri e Abiurare Nemico | 4 |
 | B86. Animazioni del fuoco | 17 |
+| B89. Animazioni del Warlock | 12 |
 | **C. Tracker e UX** | **79** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
@@ -156,7 +157,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **964** |
+| **Totale** | **976** |
 
 ## A. Incantesimi
 
@@ -1521,6 +1522,23 @@ Fonte: INT-21, test in `test/drawOrder.test.js`. Provato solo in una stanza sint
 - [ ] **Sciame Riunito** su una creatura lontana: lo sciame che torna passa sotto i morsi.
 - [ ] **Glifo di interdizione** con ogni elemento: lo scoppio copre il sigillo.
 - [ ] **Vincolo di Interdizione e Muro di ghiaccio:** il filo passa sotto le due corone; il pannello che si rompe sta sopra il suo velo d'aria gelida.
+
+### B89. Animazioni del Warlock
+
+Fonte: INT-23, test in `test/warlockVisual.test.js`. Provato solo in una stanza sintetica. Serve un warlock di 20° con un patto e le suppliche, un nemico a 4 caselle e un alleato. Ogni voce su mappa scura e chiara.
+
+- [ ] **Deflagrazione Occulta:** il raggio violetto va dal warlock al nemico a qualunque distanza; a segno c'è il contatto, mancato si spegne accanto. Non c'è più la clip viola esterna.
+- [ ] **Deflagrazione Respingente:** con la supplica scelta nella console, a segno le fratture si ammassano sul fianco con l'arrivo del raggio. La pedina non si sposta: la spinta resta al GM.
+- [ ] **Punizione Occulta:** dalla console, con slot di 1°, 3° e 5° livello: la lama del patto cala e il suolo cede, sempre più largo.
+- [ ] **Maledizione della Lama del Sortilegio:** la formula si scrive e resta; ogni colpo a segno sul maledetto la accende; togliendo la pill si consuma.
+- [ ] **Sortilegio della Pazzia:** «Mostra animazione» con il maledetto e due creature accanto selezionate: i segni partono dal maledetto verso le altre.
+- [ ] **Scagliare all'Inferno:** il suolo si apre, la cicatrice resta sotto le pedine fino alla fine del turno dopo, poi la creatura viene risputata. La pedina resta visibile.
+- [ ] **Tomba di Levistus e Delirio Oscuro:** il blocco di ghiaccio resta fino alla fine e si scioglie. Il Delirio lo vedono solo il GM e il giocatore del warlock.
+- [ ] **Luce Guaritrice:** con l'alleato selezionato, i lumi partono dal warlock, si posano e poi arrivano le croci.
+- [ ] **Presenza Fatata, Difese Seducenti, Fuga Velata:** il fascino arriva su chi ha fallito il TS; la Fuga lascia lo sbuffo dove era il warlock e l'ombra si apre quando finisce.
+- [ ] **Interdizione Entropica:** con «Usa reazione» la linea del colpo si piega; se l'attacco è registrato come mancato torna la fortuna.
+- [ ] **Tentacoli delle Profondità:** «Fai sorgere il tentacolo» e la casella: il tentacolo resta anche dopo il turno; «Ritira il tentacolo» lo fa rientrare.
+- [ ] **A mano:** Tutt'Uno con le Ombre si chiude e, premuto di nuovo, si apre; il Recipiente del Genio si apre; Sortilegio Implacabile sparisce e ricompare nella casella scelta.
 
 ## C. Tracker e UX
 
