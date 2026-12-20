@@ -9,6 +9,8 @@ import { PC_TURN_ACTION_VIAS, PC_NO_OPPORTUNITY_FEATURES } from "./pcAttackTurnA
 // Integrazioni specifiche che non passano dal pulsante di attivazione del privilegio.
 // Riesaminare questa mappa quando il plugin cambia.
 const specific={
+  "warlock-il-grande-antico-mente-risvegliata": ["Ausilio","In Statistiche misura i 9 m. Verifica visibilità e linguaggio al tavolo.","warlockChecks"],
+  "warlock-aumento-dei-punteggi-di-caratteristica": ["Meccanica","Soglie e calcolo dei modificatori in Modifica → Statistiche.","warlockChecks"],
   "barbaro-cammino-primordiale": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "bardo-collegio-bardico": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "chierico-dominio-divino": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
@@ -58,6 +60,10 @@ const parents = new Set(CLASS_FEATURES.filter(f => f.source === "phb2014").map(f
 export function phbCoverage(f) {
   if (f?.source !== "phb2014" || !f.classId) return null;
   const { id } = f;
+  if (id === "warlock-l-immondo-benedizione-dell-oscuro") {
+    return { kind:"Meccanica", notes:"Conferma se hai ridotto a 0 PF una creatura ostile. Conservi il valore di PF temporanei più alto.",
+      files:["classFeatureCore.js","classFeatureRuntime.js"] };
+  }
   if (id === "warlock-arcanum-mistico") {
     return { kind: "Meccanica", notes: "Un uso per livello e riposo lungo, senza slot. Dal libro scegli solo l’Arcano appreso a quel livello.",
       files: ["warlockOptions.js", "speciesInnateSpellCore.js", "spell-unified-panel.js"] };

@@ -122,6 +122,15 @@ const spells = new Map([
 ]));
 
 export function withWarlockRules(feature) {
+  if (feature.id === "warlock-l-immondo-benedizione-dell-oscuro") {
+    return {
+      ...feature, trackingMode: "instant", activation: { primary: "innesco" },
+      runtimeSupport: { status:"implemented", adapter:"resource-only" },
+      automationLevel:"assistita", completenessStatus:"partial", missingForExecution:[],
+      targetMode:"self", targeting:{mode:"self",maxTargets:1,excludeSource:false},
+      effectPlan:{kind:"none",temporaryHp:{applyTo:"source",amount:{plusClassLevel:true,plusAbility:"cha",minimum:1}}},
+    };
+  }
   const shadows = feature.id === INVOCATIONS + "-tutt-uno-con-le-ombre";
   if (shadows || feature.id === INVOCATIONS + "-sguardo-delle-due-menti") {
     return {

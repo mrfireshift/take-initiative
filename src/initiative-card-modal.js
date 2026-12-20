@@ -79,7 +79,7 @@ import {
 import { subclassGrantedSpells, subclassSuggestedSpells } from "./subclassSpellsCatalog.js";
 import { warlockPact } from "./warlockPact.js";
 import { renderPactEditor } from "./warlockPactEditor.js";
-import { invocationChecks, witchSightResult } from "./warlockChecks.js";
+import { invocationChecks, witchSightResult, awakenedMindResult, increasePlan } from "./warlockChecks.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import { classFeatureDescription, classFeatureMissingText, classFeatureTableText, loadClassFeatureDescriptions } from "./classFeatureDescriptions.js";
 import { spellSlotStatus } from "./spellSlotCore.js";
@@ -157,6 +157,7 @@ import {
   classFeatureRequiresActivationChoice,
   classFeatureSpecialRefresh,
   classFeatureSpellSlotCreationCost,
+  classFeatureTemporaryHpAmount,
   classFeatureTemporaryHpDie,
   classFeatureTwinnedSpellCost,
   purifyingSpellSelectionOptions,
@@ -3321,6 +3322,14 @@ function renderClassFeatures() {
             appendFeatureControl(buildContagiousInspirationControls(feature));
           } else if (adapter === "sorcery-source") {
             appendFeatureControl(buildSorcerySourceControls(feature, state));
+          } else if (feature.id === "warlock-l-immondo-benedizione-dell-oscuro") {
+            const amount = classFeatureTemporaryHpAmount(feature, feature.effectPlan.temporaryHp.amount, profile);
+            const current = item.metadata?.[META_KEY] || {};
+            const blocked = !Number.isFinite(current.hp) || !(current.hpMax > 0) || amount === null;
+            const label = blocked ? "Completa PF, livello e Carisma" : current.tempHp >= amount
+              ? "Conservi " + current.tempHp + " PF temporanei" : "Ostile a 0 PF · Ottieni " + amount + " PF temporanei";
+            appendFeatureControl(classFeatureButton(label, "Conferma di aver ridotto una creatura ostile a 0 PF.",
+              () => activateClassFeature({ sourceId:item.id, featureId:feature.id }), "Benedizione applicata.", blocked || current.tempHp >= amount));
           } else if (feature.id === ARCANUM) {
             appendFeatureControl(buildArcanumControls(state));
           } else if (feature.id === MASTER) {
@@ -5120,7 +5129,46 @@ function syncClassChoiceWarnings() {
   }
 }
 
+function renderWarlockIncreases(build) {
+  const box = $("warlockIncreases");
+  const levels = invocationChecks(getEnabledClassFeatures(build),build).increases;
+  box.hidden = !levels.length;
+  if (!levels.length) return;
+  const title = document.createElement("span");
+  title.textContent = "Warlock · " + levels.join(", ") + "° · indica il punteggio attuale. Applica un +2 oppure due +1, massimo 20. Se scegli un talento usa Talenti.";
+  const fields = [0,1].map(i => {
+    const key = document.createElement("select"), value = document.createElement("input");
+    key.add(new Option(i ? "Solo +2" : "Caratteristica",""));
+    for (const k of ABILITY_KEYS) key.add(new Option(labels[k],k));
+    key.setAttribute("aria-label","Caratteristica " + (i+1));
+    value.type = "number";
+    value.min = "1";
+    value.max = "20";
+    value.placeholder = "Attuale";
+    value.style.width = "82px";
+    value.setAttribute("aria-label","Punteggio " + (i+1));
+    return {key,value};
+  });
+  const button = document.createElement("button"), note = document.createElement("span");
+  button.type = "button";
+  button.textContent = "Calcola e applica alla bozza";
+  button.addEventListener("click", () => {
+    const rows = fields.filter((f,i) => !i || f.key.value).map(f => ({key:f.key.value,score:Number(f.value.value)}));
+    const modifiers = Object.fromEntries(ABILITY_KEYS.map(k => [k,$("ability-"+k).value]));
+    const plan = increasePlan(rows,modifiers);
+    if (!plan) {
+      note.textContent = "Controlla i modificatori iniziali, le caratteristiche distinte e il massimo di 20.";
+      return;
+    }
+    for (const [k,v] of Object.entries(plan)) $("ability-"+k).value = String(v);
+    note.textContent = rows.map(r => labels[r.key]+" "+(r.score+(rows.length===1 ? 2 : 1))+" ("+signedText(plan[r.key])+")").join(" · ") +
+      ". Salva per confermare. Annota i punteggi e controlla i valori derivati.";
+  });
+  box.replaceChildren(title,...fields.flatMap(f => [f.key,f.value]),button,note);
+}
+
 function previewClassSpells() {
+  renderWarlockIncreases({characterBuild:collectCharacterBuildEditor(),classFeaturesConfigured:true,enabledClassFeatureIds:[...draftEnabledFeatureIds]});
   renderSpellbookSubclassHelp({
     ...profile,
     characterBuild: collectCharacterBuildEditor(),
@@ -5520,7 +5568,7 @@ function renderAbilityModifiers() {
   renderInvocationChecks();
 }
 
-async function measureWitchSight(sourceId) {
+async function measureWitchSight(sourceId, describe) {
   const ids = (await OBR.player.getSelection() || []).filter(id => id !== sourceId);
   if (ids.length !== 1) return "Seleziona una sola altra creatura sulla mappa.";
   const [items, dpi, scale] = await Promise.all([
@@ -5529,19 +5577,19 @@ async function measureWitchSight(sourceId) {
   const source = items.find(t => t.id === sourceId);
   const target = items.find(t => t.id === ids[0]);
   if (!source || target?.layer !== "CHARACTER" || target.visible === false || !(dpi > 0) || !(scale?.parsed?.multiplier > 0)) {
-    return witchSightResult(null);
+    return describe(null);
   }
-  return witchSightResult(reactionDistanceFunction({ dpi, scale })(source, target));
+  return describe(reactionDistanceFunction({ dpi, scale })(source, target));
 }
 
 function renderInvocationChecks() {
   const box = $("invocationChecks");
   const checks = invocationChecks(getEnabledClassFeatures(profile), profile || {});
-  box.hidden = !checks.social && !checks.readWriting && !checks.witchSight;
+  box.hidden = !checks.social && !checks.readWriting && !checks.witchSight && !checks.awakenedMind && !checks.increases.length;
   box.replaceChildren();
   if (box.hidden) return;
   const heading = document.createElement("span");
-  heading.textContent = "Suppliche occulte";
+  heading.textContent = checks.increases.length || checks.awakenedMind ? "Warlock" : "Suppliche occulte";
   box.append(heading);
   const add = text => {
     const row = document.createElement("p");
@@ -5554,8 +5602,9 @@ function renderInvocationChecks() {
     add("Inganno e Persuasione · " + bonus + " (Carisma, competenza inclusa una volta).");
   }
   if (checks.readWriting) add("Lettura · tutte le scritture. Le lingue parlate restano quelle conosciute.");
-  if (checks.witchSight) {
-    add("Vista Stregata · vera forma di mutaforma o creature celate da illusione o trasmutazione entro 9 m in linea di vista.");
+  if (checks.increases.length) add("Aumenti disponibili ai livelli da warlock " + checks.increases.join(", ") + ". Calcolo in Modifica → Statistiche.");
+  const measure = (label, describe) => {
+    add(label);
     if (!isGM || !item) return;
     const sourceId = item.id;
     const button = document.createElement("button");
@@ -5566,10 +5615,12 @@ function renderInvocationChecks() {
     result.setAttribute("role", "status");
     button.addEventListener("click", async () => {
       button.disabled = true;
-      result.textContent = await measureWitchSight(sourceId).catch(() => witchSightResult(null));
+      result.textContent = await measureWitchSight(sourceId, describe).catch(() => describe(null));
       button.disabled = false;
     });
-  }
+  };
+  if (checks.awakenedMind) measure("Mente Risvegliata · messaggio mentale entro 9 m a una creatura visibile.", awakenedMindResult);
+  if (checks.witchSight) measure("Vista Stregata · vera forma di mutaforma o creature celate da illusione o trasmutazione entro 9 m in linea di vista.", witchSightResult);
 }
 
 function buildAbilityModifierInputs() {

@@ -22,3 +22,9 @@ Le [regole del Warlock 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2
 In Modifica → Incantesimi scegli una magia del libro per ciascun Arcano sbloccato. Per le vecchie schede monoclasse una sola candidata identifica l’Arcano. Se la scelta è ambigua o la scheda è multiclasse occorre indicarla. La sostituzione usa sempre il contatore di quel livello. Il GM verifica la lista, l’aumento di caratteristica e l’accordo su Versatilità Occulta. Gli avvisi mostrano i prerequisiti mancanti dopo il cambio.
 
 Catene di Carceri controlla una creatura alla volta e chiede conferma per un tipo ignoto. L’identità è quella del token. Il limite viene registrato con il lancio e cancellato al riposo lungo individuale o di gruppo. Una copia della creatura con un nuovo identificativo va verificata al tavolo.
+
+### W7 · Privilegi di classe e patroni
+
+Benedizione dell’Oscuro usa il pulsante di conferma dell’abbattimento in Capacità. Contano il livello da warlock e Carisma, minimo 1. Il percorso dei PF temporanei conserva il valore maggiore. Mente Risvegliata verifica i 9 m sulla selezione del GM. Visibilità, lingua e comunicazione restano al tavolo.
+
+Statistiche mostra le soglie raggiunte. In Modifica → Statistiche si può calcolare un +2 o due +1, con tetto 20. Inserisci il punteggio corrente perché il profilo salva il modificatore e non la parità. Dopo il calcolo verifica i valori derivati e annota i punteggi. L’avanzamento e l’eventuale scelta di un talento restano del giocatore.

@@ -1465,6 +1465,10 @@ export function classFeatureTemporaryHpAmount(feature, spec, { characterBuild = 
   }
   if (!level) return null;
   if (Number(spec.perClassLevel) > 0) return Math.floor(Number(spec.perClassLevel) * level);
+  if (spec.plusClassLevel === true && spec.plusAbility) {
+    const modifier = abilityModifier(abilityModifiers, spec.plusAbility);
+    return modifier === null ? null : Math.max(spec.minimum || 0, level + modifier);
+  }
   if (spec.plusClassLevel === true) return Math.max(0, Math.floor(Number(spec.base) || 0)) + level;
   if (spec.byClassLevel && typeof spec.byClassLevel === "object") {
     const reached = Object.entries(spec.byClassLevel)
@@ -1479,7 +1483,7 @@ export function classFeatureTemporaryHpAmount(feature, spec, { characterBuild = 
 // missing. The runtime stops the command with it, before anything is written.
 export function classFeatureTemporaryHpSheetBlocker(feature, choiceId = "", { characterBuild = [], abilityModifiers = null } = {}) {
   const spec = classFeatureEffectPlan(feature, choiceId)?.temporaryHp?.amount;
-  if (!spec || typeof spec !== "object" || (spec.characterLevel !== true && spec.proficiency !== true)) return "";
+  if (!spec || typeof spec !== "object" || (spec.characterLevel !== true && spec.proficiency !== true && !spec.plusAbility)) return "";
   if (classFeatureTemporaryHpAmount(feature, spec, { characterBuild, abilityModifiers }) !== null) return "";
   return `${feature?.name || "Capacità"}: ${spec.proficiency === true ? "manca il livello" : "mancano il livello o il modificatore"} sulla scheda.`;
 }
