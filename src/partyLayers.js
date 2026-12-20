@@ -110,7 +110,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       ...(score.casterOnly ? { privateCaster: true } : {}) };
     // slide: the token carried to the place chosen, within these frames of the clip.
     const carried = (id, at) => p.slide && valid(at) && valid(aim)
-      ? { slide: { id, by: { x: aim.x - at.x, y: aim.y - at.y }, from: p.slide[0] * 1000 / 30, to: p.slide[1] * 1000 / 30 } } : {};
+      ? { slide: { id, at: { x: at.x, y: at.y }, by: { x: aim.x - at.x, y: aim.y - at.y }, from: p.slide[0] * 1000 / 30, to: p.slide[1] * 1000 / 30 } } : {};
     function circle(pos, radius, attach = "", id = "", extra = {}) {
       if (!valid(pos) || !(radius > 0)) return;
       layers.push({ ...common, kind: "circle", center: pos, radius,

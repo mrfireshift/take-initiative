@@ -381,3 +381,26 @@ test("Gathered Swarm: the window draws the token on its way until the scene's ow
   assert.ok(localState.items.length && localState.items.every((item) => !item.disableAttachmentBehavior?.length), "its clips follow it by themselves again");
   await sdkStub.scene.items.updateItems(["target-1"], ([item]) => { item.position = start; });
 });
+
+test("Gathered Swarm: a window that comes late, with the token there already, does not carry it again", async (t) => {
+  const start = { x: 250, y: 250 }, goal = { x: 700, y: 250 };
+  t.after(async () => {
+    delete sdkStub.interaction;
+    await sdkStub.scene.items.updateItems(["target-1"], ([item]) => { item.position = start; });
+    await unmountEmbersMatchedVisualRenderer();
+  });
+  resetLocal();
+  clockOffset = 0;
+  await unmountEmbersMatchedVisualRenderer();
+  mountEmbersMatchedVisualRenderer();
+  let open = 0;
+  sdkStub.interaction = { startItemInteraction: async () => { open++; return [() => {}, () => {}]; } };
+  await emitMatchedClassFeatureVisual({
+    featureId: "ranger-custode-degli-sciami-sciame-riunito-spostare-il-bersaglio", casterId: "caster-1", targetIds: ["target-1"],
+    preview: { start: goal, origin: start, destination: goal, type: "circle" }, sceneEpoch: currentSceneEpoch(),
+  });
+  await sdkStub.scene.items.updateItems(["target-1"], ([item]) => { item.position = goal; });
+  await sleep(1500);
+  assert.ok(localState.items.length, "its clips play");
+  assert.equal(open, 0, "the token stays where the scene has it");
+});

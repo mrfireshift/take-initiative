@@ -656,7 +656,7 @@ const SLIDE_HOLD_MS = 1500;
 const FOLLOWS = "POSITION";
 const carriedWith = (items, id) => items.filter((item) => item.attachedTo === id && !item.disableAttachmentBehavior?.includes(FOLLOWS));
 async function slideToken(event, layer) {
-  const { id, by, from, to } = layer.slide;
+  const { id, at: origin, by, from, to } = layer.slide;
   if (typeof OBR.interaction?.startItemInteraction !== "function") return;
   if (clockNow() === null && (!event.carrier || event.carrier !== await OBR.player.getId().catch(() => ""))) return;
   const { wait } = layerSchedule({ startAt: event.startAt, delay: layer.delay, now: clockNow() });
@@ -672,11 +672,14 @@ async function slideToken(event, layer) {
       if (clips.length) await OBR.scene.local.updateItems(clips, (drafts) => { for (const draft of drafts) draft.disableAttachmentBehavior = draft.disableAttachmentBehavior?.filter((behavior) => behavior !== FOLLOWS); }).catch(() => {});
     };
     try {
+      const local = carriedWith(await OBR.scene.local.getItems(), id);
       const all = await OBR.scene.items.getItems();
       const token = all.find((item) => item.id === id);
       if (!token) return;
+      // A window that comes late finds the scene's token there already: carried from there, it would go the way twice.
+      const far = (x, y) => Math.hypot(token.position.x - x, token.position.y - y);
+      if (far(origin.x + by.x, origin.y + by.y) < far(origin.x, origin.y)) return;
       const items = [token, ...carriedWith(all, id)];
-      const local = carriedWith(await OBR.scene.local.getItems(), id);
       starts = new Map([...items, ...local].map((item) => [item.id, { ...item.position }]));
       clips = local.map((item) => item.id);
       // Moved here one by one, not again when the scene's token moves.

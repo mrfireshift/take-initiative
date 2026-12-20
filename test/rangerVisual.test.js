@@ -205,10 +205,10 @@ test("Gathered Swarm: it carries a creature, or the Ranger, to the cell chosen",
   const pushed = build(PUSH, [ogre], {}, "start", preview(ogre.center, goal));
   assert.deepEqual(cast(pushed).map(([clip, , at]) => [clip, at]), [["f-swarm-leaves-A", 0], ["f-swarm-flies-A", 8], ["f-swarm-pushes-A", 15], ["f-swarm-flies-A", 34], ["f-swarm-returns-A", 40]]);
   const push = pushed.layers[2];
-  assert.deepEqual([angle(push), push.slide], [[90, false], { id: "s4", by: { x: 0, y: 450 }, from: 500, to: 1100 }], "turned to where it goes, not to the Ranger's side");
+  assert.deepEqual([angle(push), push.slide], [[90, false], { id: "s4", at: ogre.center, by: { x: 0, y: 450 }, from: 500, to: 1100 }], "turned to where it goes, not to the Ranger's side");
   const stepped = build(STEP, [], {}, "start", preview(self[0].center, { x: 75, y: -75 }));
   assert.deepEqual(cast(stepped), [["f-swarm-pushes-A", "caster", 0, false], ["f-swarm-returns-A", "caster", 31, false]]);
-  assert.deepEqual([angle(stepped.layers[0]), stepped.layers[0].slide], [[-90, false], { id: "ranger", by: { x: 0, y: -150 }, from: 500, to: 26 * 1000 / 30 }]);
+  assert.deepEqual([angle(stepped.layers[0]), stepped.layers[0].slide], [[-90, false], { id: "ranger", at: self[0].center, by: { x: 0, y: -150 }, from: 500, to: 26 * 1000 / 30 }]);
   assert.deepEqual(clips(build(PUSH, [ogre])), [], "without a cell, nothing");
 });
 
