@@ -318,6 +318,8 @@ export function sanitizeQuickAction(value) {
       range: attackRangeSet.has(value.range) ? value.range : "melee",
       components,
       ...monsterAttackFieldsOf(value, save),
+      ...(!save && (value.monkWeapon === "weapon" || (value.monkWeapon === "unarmed" && value.range !== "ranged"))
+        ? { monkWeapon:value.monkWeapon } : {}),
       ...(!save && value.pactWeapon === true ? { pactWeapon: true } : {}),
     };
   }

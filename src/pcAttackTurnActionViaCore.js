@@ -1,9 +1,10 @@
 // The features that grant an action of the attack console's Azioni tab as a bonus action (lot T4a of
 // docs/STUDIO_AZIONI_DI_TURNO.md, decision A1). Each does the same action through the same command
 // (buildPcTurnActionMutation), with its own cost in it (Step of the Wind's ki, a species trait's use) and its name in the
-// log; Adrenaline Rush adds its temporary hit points as its own trait gives them (speciesHpTraitCore.js). The plugin counts
-// no action of the turn: a feature here only says where the action comes from and what it spends. Pure.
+// log; Adrenaline Rush adds its temporary hit points as its own trait gives them (speciesHpTraitCore.js).
+// Only the monk's guided options share a bonus action with the attacks (monkTurn.js).
 import { classFeatureResourceStatus, getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { monkBonusPlan } from "./monkTurn.js";
 import { activeClassFeatureInstances } from "./classFeatureCore.js";
 import { ID } from "./constants.js";
 import { bossConditionAppliedAt, bossGroupConditionInstanceId, bossMetadataSnapshot } from "./bossActionExecutionCore.js";
@@ -18,6 +19,7 @@ const freezeVia = (kinds, extra = {}) => Object.freeze({ kinds: Object.freeze(ki
 // the feature is active (the Eagle totem spirit comes and goes with Rage).
 export const PC_TURN_ACTION_VIAS = Object.freeze({
   "ladro-azione-scaltra": freezeVia(["dash", "disengage", "hide"]),
+  "monaco-ki-difesa-paziente": freezeVia(["dodge"], { note:"Schivata fino all’inizio del prossimo turno. Termina anche se incapacitato o a velocità zero." }),
   "monaco-ki-passo-del-vento": freezeVia(["dash", "disengage"], { note: "Per il turno raddoppia anche la distanza dei salti." }),
   "ranger-revised-passo-veloce": freezeVia(["dash"]),
   "ranger-svanire": freezeVia(["hide"]),
@@ -76,6 +78,8 @@ export function pcTurnActionViaBlocker({ featureId = "", kind = "", sourceItem =
   const feature = getClassFeatureDefinition(featureId);
   if (!spec || !feature) return "Capacità non valida per questa azione.";
   if (!spec.kinds.includes(kind)) return `${feature.name} non dà questa azione.`;
+  const monk = monkBonusPlan(sourceItem, turnState, featureId);
+  if (monk?.reason) return monk.reason;
   const meta = metaOf(sourceItem);
   const card = meta.initiativeCard || {};
   if (!getEnabledClassFeatures(card).some((entry) => entry.id === feature.id)) return `${feature.name} non è nella scheda.`;
@@ -110,7 +114,9 @@ export function planPcTurnActionVia({ featureId = "", kind = "", sourceItem = nu
       tempHp = { amount: plan.amount, after: plan.change.afterTempHp };
     }
   }
-  return { featureId: feature.id, name: feature.name, spent, operations, tempHp, warning };
+  const monk = monkBonusPlan(sourceItem, turnState, featureId);
+  return { featureId: feature.id, name: feature.name, spent, operations, tempHp, warning,
+    ...(monk ? { monkTurn:monk.next } : {}) };
 }
 
 // Lot T4b (decision A2): the features that let a creature move without provoking opportunity attacks. Their card puts

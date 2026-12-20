@@ -48,6 +48,8 @@ import { speciesNaturalWeaponActionId } from "./speciesNaturalWeaponCore.js";
 import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
+import { monkAttackPlan, monkStrike } from "./monkTurn.js";
+import { KI_POOL, monkSummary } from "./monkCore.js";
 import { consoleDashCount } from "./pcAttackTurnDashCore.js";
 import { resolveSpeedCheckTurn } from "./speedCheckCore.js";
 import { NO_OPPORTUNITY_FROM_PREFIX, noOpportunityFromIds } from "./opportunityAttackCore.js";
@@ -1386,7 +1388,7 @@ const PC_ATTACK_UNARMED = /senz['’ ]?armi|senza armi|pugn|calci|arti marziali|
 const PC_ATTACK_IMPROVISED = /improvvisat|improvised/iu;
 const PC_ATTACK_NATURAL = /morso|artigl|coda|zanne|corna|bite|claw|tail/iu;
 const PC_ATTACK_MAGIC_FEATURES = Object.freeze([
-  Object.freeze({ id: "monaco-colpi-ki-potenziati", hint: "Colpi Ki Potenziati: i colpi senz'armi sono magici", applies: (attack) => PC_ATTACK_UNARMED.test(attack.label) }),
+  Object.freeze({ id: "monaco-colpi-ki-potenziati", hint: "Colpi Ki Potenziati: i colpi senz'armi sono magici", applies: (attack) => attack.monkWeapon ? attack.monkWeapon === "unarmed" : PC_ATTACK_UNARMED.test(attack.label) }),
   Object.freeze({ id: "guerriero-arciere-arcano-freccia-magica", hint: "Freccia Magica: le frecce scoccate con un arco possono esserlo", applies: (attack) => attack.range === "ranged" }),
   Object.freeze({ id: "barbaro-cammino-della-bestia-anima-bestiale", hint: "Anima Bestiale: le armi naturali sono magiche", applies: (attack) => PC_ATTACK_NATURAL.test(attack.label) }),
   Object.freeze({ id: "druido-circolo-della-luna-colpo-primordiale", hint: "Colpo Primordiale: in forma bestiale gli attacchi sono magici", applies: () => true }),
@@ -1453,6 +1455,7 @@ function pcAttackBypassRows(defenses, raw, bypass, kept, types) {
 // What the GM sees before committing: the defenses that apply, the damage after them and the HP it leaves.
 // The commit recomputes everything from live state; this is a read model only.
 export function pcAttackPreview({
+  monkMode = "", monkAbility = "",
   action, spellId = "", sourceItem = null, targetItem = null, outcome = "", amounts = {}, ignoredDefenses = [],
   riders = [], extras = [], turnState = null, weaponCantrip = null, secondaryItem = null, activations = [], tempHpItems = [],
   attackMode = "", modeAmount = "", burstItems = [], spellCast = null, hitEffect = null, reappliedDefenses = [],
@@ -1464,7 +1467,11 @@ export function pcAttackPreview({
     ? (attackMode ? "Freccia non disponibile per questo attacco." : pcAttackAction(action).source?.kind === "spell" ? "Scegli l'incantesimo." : "Scegli il trucchetto.")
     : "Azione di attacco non valida.", defenses: [], profileDefenses: {}, total: 0, hp: null };
   // A leveled spell (lotto L4): the type picked, and the cast this registration opens or continues.
-  const attack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem);
+  const baseAttack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem);
+  const attack = monkStrike(baseAttack,sourceItem?.metadata?.[META_KEY]?.initiativeCard || {},monkAbility);
+  const reason = monkMode && monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode).reason;
+  if (reason || (monkAbility && attack === baseAttack)) return {ready:false, blocker:reason || "Controlla le Arti Marziali.",
+    defenses:[],profileDefenses:{},total:0,hp:null};
   const spellPlan = attack.spell && sourceItem ? pcAttackSpellCastPlan({ attack, sourceItem, targetItem, spellCast, turnState, outcome }) : null;
   if (attack.area) return { ready: false, blocker: "Attacco ad area: scegli le creature dell'area.", defenses: [], profileDefenses: {}, total: 0, hp: null };
   const card = sourceItem?.metadata?.[META_KEY]?.initiativeCard || {};
@@ -1646,7 +1653,18 @@ export function pcAttackPreview({
       ...(casterHeal ? { casterHeal: { amount: casterHeal.requested, before: casterHeal.hp, after: casterHeal.afterHP, hpMax: casterHeal.hpMax } } : {}) } } : {}) };
 }
 
+// A weapon or area attack must not erase a Dash or reopen the bonus action in this turn.
+function carryTurn(meta, turn, next = null) {
+  const prior = meta.pcAttackState;
+  const monkTurn = next || prior?.monkTurn;
+  return {
+    ...(turn && monkTurn?.turnKey === turn.turnKey ? {monkTurn} : {}),
+    ...(turn && prior?.turnActions?.turnKey === turn.turnKey ? {turnActions:prior.turnActions} : {}),
+  };
+}
+
 export function buildPcAttackMutation({
+  monkMode = "", monkAbility = "", useReaction = false,
   action, sourceItem, targetItem, outcome = "", componentAmounts = {}, attackInstanceId,
   ignoredDefenses = [], expectedDefenses, turnState = null, riders = [], extras = [], spellId = "",
   weaponCantrip = null, secondaryItem = null, expectedSecondaryDefenses, activations = [], tempHpItems = [],
@@ -1664,7 +1682,11 @@ export function buildPcAttackMutation({
   const resolved = pcAttackResolvedAction(action, spellId, attackMode);
   if (!resolved) throw new Error(attackMode ? "Freccia non disponibile per questo attacco."
     : pcAttackAction(action).source?.kind === "spell" ? "Incantesimo non disponibile per questa azione." : "Trucchetto non disponibile per questa azione.");
-  const attack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem);
+  const baseAttack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem);
+  const attack = monkStrike(baseAttack, sourceItem.metadata?.[META_KEY]?.initiativeCard || {}, monkAbility);
+  if (monkAbility && attack === baseAttack) throw new Error("Arti Marziali non disponibili. Verifica equipaggiamento e modificatori.");
+  const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, useReaction || weaponCantrip || attackMode);
+  if (monk.reason) throw new Error(monk.reason);
   if (attack.area) throw new Error("Attacco ad area: registralo con le creature dell'area.");
   if (!pcAttackOutcomesFor(attack).includes(outcome))
     throw new Error(pcAttackSave(attack) ? "Scegli l'esito del tiro salvezza." : "Scegli l'esito dell'attacco.");
@@ -1727,8 +1749,15 @@ export function buildPcAttackMutation({
   // A monster's uses a day and recharge, on top of what the activations spent.
   const monsterSpend = planMonsterActionSpend({ action, sourceItem, card: sourceMeta.initiativeCard || {},
     state: activationPlan.stateChanged ? activationPlan.state : normalizeClassFeatureState(sourceMeta[CLASS_FEATURE_STATE_FIELD]) });
-  const featureStateChanged = activationPlan.stateChanged || monsterSpend.changed;
-  const featureState = monsterSpend.changed ? monsterSpend.state : activationPlan.state;
+  const featureStateChanged = activationPlan.stateChanged || monsterSpend.changed || monk.spend;
+  let featureState = monsterSpend.changed ? monsterSpend.state : activationPlan.state;
+  if (monk.spend) {
+    const card = sourceMeta.initiativeCard;
+    const before = activationPlan.stateChanged || monsterSpend.changed ? featureState : sourceMeta[CLASS_FEATURE_STATE_FIELD];
+    if (!monkSummary(card,before)?.current) throw new Error("Ki insufficiente per la Raffica e le altre capacità.");
+    featureState = planClassFeatureResourceAdjustment(before, getClassFeatureResourcePool(KI_POOL),
+      card.characterBuild, {delta:-1}, card.abilityModifiers).state;
+  }
   const amounts = componentAmounts && typeof componentAmounts === "object" ? componentAmounts : {};
   if (!miss && Object.keys(amounts).some((id) => !attack.components.some((component) => component.id === id)))
     throw new Error("Componente di danno sconosciuta.");
@@ -1827,6 +1856,7 @@ export function buildPcAttackMutation({
       attackInstanceId, quickActionId: attack.id, targetId: targetItem.id, outcome, ...(attack.cantrip ? { spellId: attack.cantrip.spellId } : {}),
       ...(attack.spell ? { spellId: attack.spell.spellId } : {}), ...(turn ? { round: turn.round, turnKey: turn.turnKey } : {}),
     },
+    ...carryTurn(sourceMeta,turn,monk.next),
     ...(riderUses.length ? { riderUses } : {}),
     // The cast still open: rays or darts left, or a pending leap. Any other attack closes it.
     ...(spellPlan?.next ? { spellCast: spellPlan.next } : {}),
@@ -1842,6 +1872,7 @@ export function buildPcAttackMutation({
       ...(attack.cantrip ? { spellId: attack.cantrip.spellId, spellName: attack.cantrip.name } : {}),
       ...(attack.spell ? { spellId: attack.spell.spellId, spellName: attack.spell.name, slotLevel: spellPlan.slotLevel } : {}) },
     action: { id: attack.id, label: actionName, ...(pcAttackSave(attack) ? {} : { attackOutcome: outcome }) },
+    ...(monk.label ? { monk:{mode:monkMode,label:monk.label,ki:monk.spend ? 1 : 0} } : {}),
     attack: { range: attack.range, outcome, source: attack.cantrip ? "cantrip" : attack.spell ? "spell" : "weapon" },
     // A monster's attack with uses a day or a recharge: what it spent.
     ...(monsterSpend.spent.length ? { monster: { name: attack.label, spent: monsterSpend.spent } } : {}),
@@ -1910,7 +1941,7 @@ export function buildPcAttackMutation({
       appliedHpDelta: row.change.delta, damageComponents: structuredClone(row.components),
     }))],
   };
-  const label = `${sourceName}: ${actionName} → ${targetName}`;
+  const label = `${sourceName}: ${actionName} → ${targetName}` + (monk.label ? " · " + monk.label : "");
   // On-hit conditions (Eldritch Smite: Prono): standard pills, removed by hand, undone with the attack.
   const appliedAt = bossConditionAppliedAt(turnState);
   const conditions = chosenRiders.filter((rider) => rider.onHit).map((rider) => ({
@@ -2588,6 +2619,7 @@ export function buildPcAttackAreaMutation({
     version: PC_ATTACK_STATE_VERSION,
     lastAttack: { attackInstanceId, quickActionId: attack.id, targetIds: rows.map((row) => row.item.id), outcome: "area",
       ...(attack.cantrip ? { spellId: attack.cantrip.spellId } : {}), ...(turn ? { round: turn.round, turnKey: turn.turnKey } : {}) },
+    ...carryTurn(sourceMeta,turn,sourceMeta.pcAttackState?.monkTurn && {...sourceMeta.pcAttackState.monkTurn, immediate:false}),
     ...([...currentRiderUses(sourceMeta, turn?.turnKey), ...newUses].length ? { riderUses: [...currentRiderUses(sourceMeta, turn?.turnKey), ...newUses] } : {}),
   };
   const sourceName = sourceItem.name || sourceItem.id;

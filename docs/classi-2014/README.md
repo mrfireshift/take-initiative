@@ -4,11 +4,12 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2 e W1–W11
+## Risultato dopo C0–C2, W1–W11 e M0–M3
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
-| Tutte le classi | 440 | 174 | 77 | 31 | 158 |
+| Tutte le classi | 440 | 180 | 76 | 31 | 153 |
+| Monaco e tre tradizioni | 49 | 19 | 20 | 4 | 6 |
 | Warlock e tre patroni | 54 | 44 | 7 | 3 | 0 |
 | Di cui suppliche | 32 | 28 | 4 | 0 | 0 |
 
@@ -20,11 +21,11 @@ Il [piano W6–W11](Completamento-Warlock.md) descrive i comandi e i controlli m
 
 Il Warlock non ha più voci PHB limitate alla scheda. Restano al tavolo le decisioni narrative, gli inneschi non osservabili, la verifica delle deroghe, la geometria degli spostamenti e parte della gestione del famiglio. Occorre ancora confrontare i testi integrali delle espansioni non disponibili e fare la prova in stanza prima di pubblicare su Owlbear.
 
-### Monaco · M0 completato
+### Monaco · M0–M3 completati
 
-L’[audit del Monaco](Audit-Monaco-2014.md) confronta 49 voci PHB, 17 di Xanathar e 13 di Tasha su otto tradizioni. Nel PHB si contano 13 meccaniche, 21 ausili, 4 scelte e 11 voci di sola scheda. Mancano inoltre i quattro privilegi opzionali di classe di Tasha. M0 documenta lo stato e non cambia i totali PHB.
+L’[audit del Monaco](Audit-Monaco-2014.md) confronta 49 voci PHB, 17 di Xanathar e 13 di Tasha su otto tradizioni. Dopo M3 le meccaniche del PHB passano da 13 a 19. Restano 20 ausili, 4 scelte e 6 voci di sola scheda. Mancano ancora i quattro privilegi opzionali di Tasha, previsti in M9.
 
-Il [piano M0–M10](Completamento-Monaco.md) parte da ki, CD e dado di Arti Marziali in M1. Per ripetere i controlli eseguire `node scripts/audit-monk2014.mjs` e `node --test test/monkAudit.test.js`.
+Il [piano M0–M10](Completamento-Monaco.md) descrive come configurare equipaggiamento e attacchi, usare il ki e registrare le alternative dell’azione bonus. Il prossimo lotto è M4. Per ripetere i controlli eseguire `node scripts/audit-monk2014.mjs` e `node --test test/monkAudit.test.js`.
 
 ## Avanzamento storico
 

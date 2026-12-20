@@ -184,11 +184,12 @@ export function pcTurnActionBlocker({ kind = "", sourceItem = null, turnState = 
 }
 
 // The dash count of this turn in the actor's console state; the other fields (last attack, uses, open cast) stay.
-function dashStatePatch(sourceItem, turnKey, dashes) {
+function dashStatePatch(sourceItem, turnKey, dashes, monkTurn) {
   const sourceMeta = sourceItem.metadata?.[META_KEY] || {};
   const current = sourceMeta[PC_ATTACK_STATE_FIELD];
   const state = { ...(current && typeof current === "object" ? structuredClone(current) : {}), version: PC_ATTACK_STATE_VERSION,
-    [TURN_ACTIONS_STATE_KEY]: { turnKey, dashes } };
+    ...(dashes ? { [TURN_ACTIONS_STATE_KEY]: { turnKey, dashes } } : {}),
+    ...(monkTurn ? { monkTurn } : {}) };
   return { id: sourceItem.id, fields: { [PC_ATTACK_STATE_FIELD]: { value: state, expected: bossMetadataSnapshot(sourceMeta, PC_ATTACK_STATE_FIELD) } } };
 }
 
@@ -285,7 +286,8 @@ export function buildPcTurnActionMutation({ kind = "", sourceItem, attackInstanc
     options: {
       commandId: attackInstanceId, correlationId: attackInstanceId, sourceId: sourceItem.id, targetIds: [holder.id],
       kind: PC_ATTACK_HISTORY_KIND, label,
-      ...(kind === "dash" ? { metadataPatches: [dashStatePatch(sourceItem, speedTurnKey, dashes)] } : {}),
+      ...(kind === "dash" || viaPlan?.monkTurn
+        ? { metadataPatches: [dashStatePatch(sourceItem, speedTurnKey, dashes, viaPlan?.monkTurn)] } : {}),
       ...(tallyPatch ? { metadataPatches: [tallyPatch] } : {}),
       history: { kind: PC_ATTACK_HISTORY_KIND, label, payload: { causality, damageComponents: [] } },
     },

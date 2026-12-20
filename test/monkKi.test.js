@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { reset, cleanup, token, meta, history } from "../test-support/sharedHpHarness.js";
+import { reset, cleanup, token, meta, history, sdk } from "../test-support/sharedHpHarness.js";
 import { currentSceneEpoch } from "../src/sceneEpoch.js";
 import { monkSummary } from "../src/monkCore.js";
 const { activateClassFeature, resetClassFeatureResources, shortRestClassFeatureResources, takeGroupRest } =
@@ -31,6 +31,8 @@ test("M1 · livello di classe, competenza totale e Saggezza assente",()=>{
 
 test("M1 · ultimo ki, seconda spesa respinta, annullamento e rilettura",async()=>{
   await reset([monk("m")]);
+  // The manual recharge/spend path outside initiative. In combat see monkTurn.test.js.
+  await sdk.scene.setMetadata({"com.thebigpicture.initiative/state":{order:[]}});
   const spend = () => activateClassFeature({sourceId:"m",featureId});
   await spend();
   assert.equal(balance("m"),0);

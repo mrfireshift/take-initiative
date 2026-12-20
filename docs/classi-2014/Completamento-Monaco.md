@@ -2,14 +2,16 @@
 
 [Audit M0](Audit-Monaco-2014.md) · [Avanzamento delle dodici classi](README.md) · [Lotti comuni](Piano-classi-2014.md)
 
-**Stato** · M0–M2 completati. Prossimo lotto M3.
+**Stato** · M0–M3 completati. Prossimo lotto M4.
+
+Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Monk) e del [multiclasse](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/customization-options#ClassFeatures). Per Difesa Senza Armatura si considera l’ordine delle classi nella scheda.
 
 | Lotto | Stato | Risultato atteso | Dipendenze | Piano comune |
 |---|---|---|---|---|
 | M0 | Completato | Inventario delle tre fonti, lacune e verifiche ripetibili | C0–C1 | C0, C11 |
 | M1 | Completato | Ki, CD e dado di Arti Marziali coerenti | M0 | C5, C7 |
 | M2 | Completato | Difesa, movimento senza armatura e aumenti | M1 | C6, C9 |
-| M3 | Da fare | Attacco, colpi senz’armi e azioni bonus | M1–M2 | C6 |
+| M3 | Completato | Attacco, colpi senz’armi e azioni bonus | M1–M2 | C6 |
 | M4 | Da fare | Reazioni, TS, difese e Colpo Stordente | M1, M3 | C6, C8, C9 |
 | M5 | Da fare | Via della Mano Aperta | M3–M4 | C8, C11 |
 | M6 | Da fare | Via dell’Ombra e lancio con ki | M1, M3, C4 | C3, C5, C11 |
@@ -63,6 +65,19 @@ Collegare la [console attacchi](../../src/pcAttackCore.js) alle [azioni di turno
 - Verificare Forza o Destrezza, dado alternativo e condizioni di equipaggiamento. Conservare il danno originale quando è preferibile. Dal 5° provare due attacchi nell’azione Attacco, senza sommare due privilegi Attacco Extra.
 - Al 5° distinguere due attacchi ordinari, un eventuale colpo bonus gratuito oppure due colpi della Raffica per 1 ki complessivo. Una reazione o un attacco isolato non devono aprire una seconda azione Attacco.
 - Verificare Difesa Paziente, Passo del Vento e Raffica come alternative per la stessa azione bonus. Riutilizzare Scatto e Disimpegno esistenti. Verificare la durata della Schivata e ricordare il salto.
+
+**Esito M3** · Entrambe le build e le suite superate. Owlbear 7.552 superate e 35 saltate, VTT 7.560 e 27. I 160 profili del Monaco e i 4.277 confronti generali non mostrano discrepanze strutturali. [Sequenza del turno](../../src/monkTurn.js) e [prove di integrazione](../../test/monkTurn.test.js). Il conteggio è guidato e facoltativo. Il GM può sempre registrare un attacco isolato. Fuori combattimento la scheda conserva la gestione manuale.
+
+1. In **Modifica → Statistiche** confermare l’equipaggiamento. In **Attacchi** classificare il colpo senz’armi e le armi da monaco. Il GM verifica proprietà e competenze. Le formule speciali restano manuali.
+2. Nella console scegliere **Attacco** per ciascun colpo dell’azione, anche se manca. Per For o Des la console propone attacco e danno base, con il dado più alto fra quello semplice dell’arma e quello marziale. I valori originali rimangono disponibili. Ai fini della sequenza conta il turno corrente del personaggio.
+3. Per il colpo gratuito scegliere un attacco classificato senz’armi dopo un attacco idoneo. In alternativa **Raffica** chiude l’azione Attacco. Il ki si spende alla prima registrazione o all’attivazione dalla scheda. Anche se il primo colpo manca, il secondo è già pagato. Un attacco isolato interposto impedisce di iniziare la Raffica.
+4. **Difesa Paziente** usa Schivata e **Passo del Vento** offre Scatto o Disimpegno nella console. Il GM verifica vista, incapacità, velocità zero, salti e azioni non registrate. Il conteggio copre le alternative del Monaco, senza imporre un limite generale alle altre classi. Le tecniche della Mano Aperta sulla Raffica sono in M5.
+
+La copertura PHB passa da 13 a 19 meccaniche rispetto a M0. Arti Marziali e Attacco Extra passano da scheda a meccanica, Raffica da ausilio a meccanica. Il contenitore Ki resta classificato come scelta. L’[audit M0](Audit-Monaco-2014.md) conserva i risultati iniziali.
+
+**Collaudo VTT** · In Chrome con un Monaco 5/Mago 4 e un bersaglio indipendente, due attacchi ordinari seguiti da due della Raffica lasciano 4/5 ki anche con quattro esiti Mancato. Il percorso alternativo con il colpo gratuito lascia il ki intatto. Annulla restituisce il bonus. Dopo Difesa Paziente, Passo del Vento viene rifiutato senza altri addebiti. Nel riposo di gruppo con due Monaci a 1/5 soltanto chi medita torna a 5/5. Un controllo separato sul Monaco/Warlock conferma che gli slot del Patto tornano anche senza meditazione, in tutti e quattro i tipi di riposo.
+
+**Limite osservato per M10** · Quando due token appena creati ricevono lo stesso `actorProfileId`, un riallineamento dell’archivio può riportare sul Monaco il saldo precedente alla spesa. Riprovare il caso delle copie sincronizzate separatamente da quello di due personaggi distinti. M3 non modifica l’archivio degli attori.
 
 ### M4 · Reazioni e difese
 

@@ -1,0 +1,105 @@
+import { ID } from "./constants.js";
+import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
+import { characterClassLevel } from "./classFeatureCore.js";
+import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
+import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
+import { monkSummary } from "./monkCore.js";
+
+const META = ID + "/meta";
+const FLURRY = "monaco-ki-raffica-di-colpi";
+const BONUS = new Map([[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
+const has = (card,id) => getEnabledClassFeatures(card).some(f => f.id === id);
+const martial = card => card.monkEquipment === "martial" && has(card,"monaco-arti-marziali");
+
+export function monkAttackLimit(card) {
+  const level = id => characterClassLevel(card.characterBuild,id);
+  const fighter = level("guerriero");
+  if (fighter >= 11) return fighter >= 20 ? 4 : 3;
+  return ["monaco","guerriero","barbaro","paladino","ranger","ranger-revised"].some(id => level(id) >= 5)
+    || getEnabledClassFeatures(card).some(f => f.id.endsWith("-attacco-extra")) ? 2 : 1;
+}
+
+// A per-roll alternative, never a rewrite of the action. Keep the larger weapon die, and
+// leave special formulas and magic bonuses to the original/manual choice.
+export function monkStrike(attack, card, ability) {
+  if (!attack?.monkWeapon || !["str","dex"].includes(ability) || !martial(card)) return attack;
+  const mod = abilityModifier(card.abilityModifiers,ability);
+  const info = monkSummary(card);
+  if (mod === null || !info) return attack;
+  const [base,...other] = attack.components || [];
+  if (!base) return attack;
+  const original = /^1d(4|6|8|10|12)(?:\s*[+-]\s*\d+)?$/i.exec(base.formula || "");
+  if (attack.monkWeapon === "weapon" && !original) return attack;
+  const sides = Math.max(Number(info.die.slice(2)),Number(original?.[1] || 0));
+  const formula = "1d" + sides + (mod ? (mod > 0 ? "+" : "") + mod : "");
+  return {...attack, attackBonus:proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild)) + mod,
+    components:[{...base,formula},...other]};
+}
+
+function turnInfo(item, turnState) {
+  const meta = item?.metadata?.[META] || {};
+  const card = meta.initiativeCard || {};
+  const turnKey = currentInitiativeTurnKey(turnState);
+  const own = !!turnKey && initiativeTurnCreatureId(turnState) === item?.id;
+  const stored = meta.pcAttackState?.monkTurn;
+  const state = stored?.turnKey === turnKey ? stored : {turnKey,attacks:0};
+  return {meta,card,own,state};
+}
+
+function bonusBlocker(state, bonus) {
+  if (state.bonus) return "Azione bonus del Monaco già usata.";
+  if (bonus === "flurry") {
+    if (!state.attacks) return "Usa prima l’azione Attacco.";
+    if (!state.immediate) return "Raffica solo subito dopo l’azione Attacco.";
+  }
+  return "";
+}
+
+// The sheet and the action console reserve the same bonus action. A Flurry paid
+// here leaves two unarmed strikes available. Outside combat the GM keeps manual control.
+export function monkBonusPlan(item, turnState, featureId) {
+  const bonus = BONUS.get(featureId);
+  if (!bonus || !turnState?.order?.length) return null;
+  const {state,own} = turnInfo(item,turnState);
+  const reason = own ? bonusBlocker(state,bonus) : "Solo nel turno del Monaco.";
+  return {reason,next:{...state,bonus,immediate:false,flurryHits:0}};
+}
+
+export function monkAttackPlan(item, turnState, attack, mode, outside = false) {
+  const {meta,card,own,state} = turnInfo(item,turnState);
+  if (!mode) return state.attacks || state.bonus ? {next:{...state,immediate:false}} : {};
+  if (!own) return {reason:"Solo nel turno del Monaco."};
+  if (outside || attack?.source || attack?.save || attack?.spell || attack?.cantrip || attack?.mode)
+    return {reason:"Un incantesimo, una reazione o un attacco isolato non sono l’azione Attacco."};
+  const monk = monkSummary(card,meta.classFeatureState);
+  if (!monk) return {reason:"Manca il livello da Monaco."};
+  if (mode === "attack") {
+    const limit = monkAttackLimit(card);
+    if (state.attacks >= limit || state.bonus === "flurry") return {reason:"Azione Attacco conclusa."};
+    return {label:"Attacco " + (state.attacks+1) + "/" + limit,
+      next:{...state,attacks:state.attacks+1,immediate:true,qualifies:!!state.qualifies || !!attack.monkWeapon}};
+  }
+  if (attack.monkWeapon !== "unarmed") return {reason:"Serve un colpo senz’armi."};
+  if (mode === "bonus") {
+    if (state.bonus) return {reason:bonusBlocker(state,mode)};
+    if (!state.qualifies || !martial(card)) return {reason:"Serve Attacco con arma da monaco o senz’armi ed equipaggiamento idoneo."};
+    return {label:"Arti Marziali · bonus gratuito",next:{...state,bonus:mode,immediate:false}};
+  }
+  if (mode !== "flurry" || !has(card,FLURRY)) return {reason:"Raffica non disponibile."};
+  const paid = state.bonus === "flurry";
+  const reason = paid ? "" : bonusBlocker(state,mode);
+  if (reason) return {reason};
+  if (paid && state.flurryHits >= 2) return {reason:"Raffica conclusa."};
+  if (!paid && !monk.current) return {reason:"Ki esaurito."};
+  const hits = (state.flurryHits || 0)+1;
+  return {label:"Raffica " + hits + "/2" + (paid ? "" : " · 1 ki, termina Attacco"), spend:!paid,
+    next:{...state,bonus:mode,immediate:false,flurryHits:hits}};
+}
+
+export function monkAttackChoices(item, turnState, attack) {
+  return ["attack","bonus","flurry"].flatMap(id => {
+    const plan = monkAttackPlan(item,turnState,attack,id);
+    return plan.reason ? [] : [{id,label:plan.label}];
+  });
+}

@@ -2,6 +2,8 @@ import { askGame } from "./gameQuestion.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { hasCapability, spatial, words as platformWords } from "#platform";
 import { ID } from "./constants.js";
+import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
+import { monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import { createPcAttackRuntime, pcAttackSmiteSlotPlans, pcAttackSpellSlotPlan } from "./pcAttackExecution.js";
 import { spellSlotStatus } from "./spellSlotCore.js";
@@ -535,7 +537,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   const typedAttack=()=>pcAttackWithSpellType(resolved(),draft?.spell?.damageType);
   function preview() {
-    return pcAttackPreview({action:presentation?.action,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
+    return pcAttackPreview({action:presentation?.action,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
       amounts:draft?.amounts,ignoredDefenses:draft?.ignored,riders:chosenRiders(draft),extras:chosenExtras(draft),turnState:presentation?.turnState,
       weaponCantrip:chosenWeaponCantrip(draft),secondaryItem:targetById(secondaryTargetId()),activations:chosenActivations(draft),
       tempHpItems:presentation?[presentation.item,...presentation.targets]:[],attackMode:draft?.attackMode || "",modeAmount:draft?.modeAmount ?? "",
@@ -588,7 +590,53 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     return pcAttackRiderOptions({action:presentation?.action,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
       targetItem:isArea()?null:targetById(draft?.targetId),turnState:presentation?.turnState});
   }
-  const resolved=()=>pcAttackResolvedAction(presentation?.action,draft?.spellId,draft?.attackMode || "");
+  const rawAttack=()=>pcAttackResolvedAction(presentation?.action,draft?.spellId,draft?.attackMode || "");
+  const resolved=()=>monkStrike(rawAttack(),attackerCard(),draft?.monkAbility);
+  const monkMode=$("monk-mode"),monkAbility=$("monk-ability");
+  monkMode?.addEventListener("change",()=>{draft.monkMode=monkMode.value;renderState();});
+  monkAbility?.addEventListener("change",()=>{
+    draft.monkAbility=monkAbility.value;
+    renderHeader();updateDamageMeta();renderState();
+  });
+  function renderMonk() {
+    const box=$("monk-options");
+    if(!box)return;
+    const card=attackerCard(), action=rawAttack(), item=presentation?.item, turn=presentation?.turnState;
+    box.hidden=!draft || !action || !!(action.source || action.save || action.mode || action.spell || action.cantrip)
+      || !card.characterBuild?.some(c=>c.classId==="monaco");
+    if(box.hidden)return;
+    const choices=chosenWeaponCantrip(draft)?[]:monkAttackChoices(item,turn,action);
+    const abilities=["str","dex"].flatMap(id=>{
+      const strike=monkStrike(action,card,id);
+      return strike===action?[]:[{id,label:(id==="str"?"For":"Des")+" · tiro "+(strike.attackBonus>=0?"+":"")
+        +strike.attackBonus+" · danno "+strike.components[0].formula}];
+    });
+    function list(select, options, original, value) {
+      const signature=JSON.stringify(options);
+      if(select.dataset.options!==signature) {
+        select.dataset.options=signature;
+        select.replaceChildren(...[{id:"",label:original},...options].map(({id,label})=>{
+          const option=node("option",label);option.value=id;return option;
+        }));
+      }
+      select.value=value || "";
+      select.disabled=busy || invalidated;
+      select.hidden=!options.length && !value;
+    }
+    list(monkMode,choices,"Attacco isolato · fuori dal conteggio",draft.monkMode);
+    list(monkAbility,abilities,"Usa i valori della scheda",draft.monkAbility);
+    const record=item?.metadata?.[META_KEY]?.pcAttackState?.monkTurn;
+    const progress=record?.turnKey===currentInitiativeTurnKey(turn) ? record : null;
+    $("monk-note").textContent=[
+      progress && "Attacco "+progress.attacks+"/"+monkAttackLimit(card)+(progress.bonus?" · bonus usato":""),
+      progress?.bonus==="flurry" && "Raffica "+progress.flurryHits+"/2",
+      !progress && choices.length>0 && "Seleziona Attacco per iniziare il conteggio.",
+      progress?.attacks>0 && !progress.bonus && !progress.qualifies && "Il colpo bonus gratuito richiede un’arma da monaco o un colpo senz’armi.",
+      !action.monkWeapon && "Indica arma da monaco o colpo senz’armi in scheda.",
+      card.monkEquipment!=="martial" && "Verifica l’equipaggiamento in Statistiche per le Arti Marziali.",
+      abilities.length && "For e Des usano i valori base, senza bonus magici.",
+    ].filter(Boolean).join(" ");
+  }
   const characterLevel=()=>totalCharacterLevel(presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild);
   // Booming Blade and Green-Flame Blade are cast with a melee weapon attack: the cantrip console points there (or
   // says that this actor has no melee weapon attack to cast them with).
@@ -2546,6 +2594,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     return [area.manual?"Linea di 9 m":`Entro 1,5 m da ${presentation.item?.name || "l'attaccante"}${area.chosen?", solo quelle che scegli":", alleati compresi"}`,save];
   }
   function renderHeader() {
+    renderMonk();
     const action=presentation?.action,attack=resolved();
     renderActorTitle();
     // The line under the picker: never what it already says, the entry's name, its tab, its level. When it says none of
@@ -3557,7 +3606,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // Freeze every decision before the commit: later selection changes cannot alter this request.
     const hitEffect=resolved()?.onHit && ["hit","critical"].includes(draft.outcome) && draft.hitEffect
       ?{saveOutcome:draft.hitEffect.saveOutcome,amounts:Object.fromEntries(Object.entries(draft.hitEffect.amounts).filter(([,value])=>value!=="").map(([id,value])=>[id,Number(value)]))}:null;
-    const request={sourceId,actionId,targetId:draft.targetId,outcome:draft.outcome,...(hitEffect?{hitEffect}:{}),
+    const request={sourceId,actionId,targetId:draft.targetId,outcome:draft.outcome,
+      ...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
       componentAmounts:draft.outcome==="miss"?{}:Object.fromEntries(Object.entries(draft.amounts).map(([id,value])=>[id,Number(value)])),
       ignoredDefenses:[...draft.ignored],reappliedDefenses:[...(draft.reapplied || [])],expectedDefenses:view.profileDefenses,expectedAction:presentation.action,
       riders:chosenRiders(draft).map(rider=>({...rider,amount:Number(rider.amount)})),

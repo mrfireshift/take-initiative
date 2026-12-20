@@ -3,6 +3,7 @@ import { warlockPact } from "./warlockPact.js";
 import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import OBR from "@owlbear-rodeo/sdk";
+import { monkBonusPlan } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
 import { ID } from "./constants.js";
 import {
@@ -2222,6 +2223,15 @@ export async function activateClassFeature({
       },
     },
   }];
+  const monk = monkBonusPlan(sourceItem, turnState.state, feature.id);
+  if (monk?.reason) throw new Error(monk.reason);
+  if (monk) {
+    const meta = sourceItem.metadata?.[META_KEY] || {};
+    metadataPatches[0].fields.pcAttackState = {
+      mode:"set", expected:metadataFieldExpectation(meta, "pcAttackState"),
+      value:{...meta.pcAttackState, version:1, monkTurn:monk.next},
+    };
+  }
   const gainedIds = [];
   for (const application of temporaryHpApplications) {
     const item = currentById.get(application.targetId);

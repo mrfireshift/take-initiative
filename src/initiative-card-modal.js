@@ -4135,6 +4135,14 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
   const durationLabel = makeLabel("Occorrenze", durationInput);
   const sourceLabel = makeLabel("Fonte", sourceSelect);
   const attackBonusLabel = makeLabel("Bonus al tiro", attackBonusInput);
+  const monkWeapon = document.createElement("select");
+  monkWeapon.dataset.quickActionField = "monkWeapon";
+  monkWeapon.add(new Option("Altro", ""));
+  monkWeapon.add(new Option("Colpo senz’armi", "unarmed"));
+  monkWeapon.add(new Option("Arma da monaco", "weapon"));
+  monkWeapon.value = current.monkWeapon || "";
+  const monkLabel = makeLabel("Arti Marziali", monkWeapon);
+  monkLabel.title = "Spada corta o arma semplice da mischia senza le proprietà pesante e a due mani.";
   const pactWeapon = document.createElement("input");
   pactWeapon.type = "checkbox";
   pactWeapon.dataset.quickActionField = "pactWeapon";
@@ -4155,6 +4163,7 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
   attackBonusSuggestion.hidden = true;
   attackBonusSuggestion.title = "Dalla scheda. Armi accurate o magiche e stili di combattimento restano da controllare.";
   const syncAttackBonusSuggestion = () => {
+    monkLabel.hidden = attackBonusLabel.hidden || !collectCharacterBuildEditor().some(c => c.classId === "monaco");
     pactLabel.hidden = attackBonusLabel.hidden || !draftEnabledFeatureIds.has("warlock-dono-del-patto-patto-della-lama");
     const suggestion = attackBonusInput.value.trim() || monsterFields.save
       ? null : formWeaponAttackBonusSuggestion(sourceSelect.value === "ranged" ? "ranged" : "melee");
@@ -4178,6 +4187,7 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
     sourceLabel,
     attackBonusLabel,
     pactLabel,
+    monkLabel,
     targetLabel,
     referenceLabel,
     featureLabel,
@@ -5092,6 +5102,7 @@ function collectQuickActions() {
         range: field("attackSource").value,
         components,
         ...kept,
+        ...(field("monkWeapon")?.value ? { monkWeapon: field("monkWeapon").value } : {}),
         ...(field("pactWeapon")?.checked ? { pactWeapon: true } : {}),
       };
     }
