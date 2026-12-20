@@ -51,8 +51,8 @@ export const elementScores = [
   ], { areaTargets: true }),
   spell("wall-of-ice", "Muro di ghiaccio", 6, [
     ...grown("panel", "ice-panel", 3, 1.5, 160, 15, 45, 3, 6, { fade: 3 }),
-    phase("breach", "ice-fracture", 4, 3, 160, 37, { cue: "breach", accent: 8 }),
     phase("veil", "ice-veil", 3, 2, 160, 60, { ...LOOP, at: 2, fade: 11, fadeOut: 12 }),
+    phase("breach", "ice-fracture", 4, 3, 160, 37, { cue: "breach", accent: 8 }),
   ], { areaTargets: true }),
   spell("xanathar-investitura-del-ghiaccio", "Investitura del Ghiaccio", 6, [
     ...grown("around", "ice-aura", 6, 6, 100, 21, 60, 1, 11, { fade: 6, layer: "DRAWING" }),

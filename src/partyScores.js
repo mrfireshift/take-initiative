@@ -64,9 +64,9 @@ export const partyScores = [
     {"id": "ti-xanathar-vento-di-interdizione-0", "clip": "p-ward-A", "phase": "loop", "anchor": "a2", "side": 1104, "dpi": 184, "frames": 84, "at": 1, "fade": 9},
   ] },
   {"id": "warding-bond", "name": "Vincolo di Interdizione", "level": 2, "count": 1, "variant": "B", "party": true, "excludeSelf": true, phases: [
+    {"id": "ti-warding-bond-2", "clip": "p-thread-B", "phase": "loop", "anchor": "link", "side": 352, "dpi": 176, "frames": 108, "width": 1408, "distance": 1056},
     {"id": "ti-warding-bond-0", "clip": "p-circlet-B", "phase": "loop", "anchor": "c", "side": 672, "dpi": 336, "frames": 81, "at": 2, "fade": 12},
     {"id": "ti-warding-bond-1", "clip": "p-circlet-B", "phase": "loop", "anchor": "t", "side": 672, "dpi": 336, "frames": 81, "at": 2, "fade": 12},
-    {"id": "ti-warding-bond-2", "clip": "p-thread-B", "phase": "loop", "anchor": "link", "side": 352, "dpi": 176, "frames": 108, "width": 1408, "distance": 1056},
     {"id": "ti-warding-bond-3", "clip": "p-transfer-B", "phase": "travel", "anchor": "back", "side": 352, "dpi": 176, "frames": 34, "width": 1408, "distance": 1056, "accent": 11, "at": 0, "fade": 0, "when": "damage"},
   ] },
   {"id": "dispel-magic", "name": "Dissolvi Magie", "level": 3, "count": 1, "variant": "C", "party": true, phases: [

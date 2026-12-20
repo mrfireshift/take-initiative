@@ -15,6 +15,7 @@ import {
   buildMatchedVisualEvent,
   isMatchedClassFeatureVisual,
   isMatchedSpellVisualSpell,
+  layerHeight,
   matchedVisualLayerPlan,
 } from "./embersMatchedVisualCore.js";
 import { CLASS_FEATURE_STATE_FIELD } from "./classFeatureCore.js";
@@ -256,7 +257,7 @@ function buildLocalVideoItem(event, layer, plan, playAt = null) {
     .layer(layer.layer || "ATTACHMENT")
     .disableAutoZIndex(true)
     .visible(true)
-    .zIndex(900000 + (event.mode === "end" ? 1 : 0) + (layer.z || 0))
+    .zIndex(layerHeight(layer, event.mode, event.layers.indexOf(layer)))
     .metadata({
       [LOCAL_META]: {
         version: 1,

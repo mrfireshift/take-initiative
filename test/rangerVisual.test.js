@@ -170,7 +170,7 @@ test("Slayer's Prey: the darts circle the prey, one strikes with the pose of the
 });
 
 test("Planar Warrior: both are marked, and the blow takes the two loops away", () => {
-  assert.deepEqual(cast(build(PLANAR)), [["f-planar-A", "caster", 0, false], ["f-planar-mark-A", "s2", 20, false], ["f-planar-held-A", "caster", 36, true], ["f-planar-marked-A", "s2", 56, true]]);
+  assert.deepEqual(cast(build(PLANAR)), [["f-planar-A", "caster", 0, false], ["f-planar-held-A", "caster", 36, true], ["f-planar-mark-A", "s2", 20, false], ["f-planar-marked-A", "s2", 56, true]]);
   const blow = (cells) => build(PLANAR, [squares(cells)], { cue: "hit", spends: "i-planar" });
   assert.deepEqual(cast(blow(4)), [["f-planar-cast-A", "caster", 0, false], ["f-planar-flies-A", "s4", 7, false], ["f-planar-strike-A", "s4", 13, false]]);
   assert.deepEqual(cast(blow(1)), [["f-planar-cast-A", "caster", 0, false], ["f-planar-strike-A", "s1", 4, false]]);
@@ -192,10 +192,10 @@ test("Gathered Swarm: it crosses at once beside the Ranger, farther it flies the
   assert.deepEqual(cast(near), [["f-swarm-leaves-A", "caster", 0, false], ["f-swarm-bites-A", "s2", 8, false], ["f-swarm-returns-A", "caster", 25, false]]);
   assert.ok(near.layers.every((layer) => !layer.cut));
   const far = build(BITES, [squares(5)]);
-  assert.deepEqual(cast(far), [["f-swarm-leaves-A", "caster", 0, false], ["f-swarm-flies-A", "s5", 8, false], ["f-swarm-bites-A", "s5", 15, false],
-    ["f-swarm-flies-A", "s5", 34, false], ["f-swarm-returns-A", "caster", 40, false]]);
-  assert.deepEqual(far.layers.map((layer) => (layer.cut ? [Math.round(layer.duration * 30 / 1000), Math.round(layer.fadeOutMs * 30 / 1000)] : null)), [[18, 5], null, [28, 6], null, null]);
-  const [, out, , home] = far.layers;
+  assert.deepEqual(cast(far), [["f-swarm-leaves-A", "caster", 0, false], ["f-swarm-flies-A", "s5", 8, false], ["f-swarm-flies-A", "s5", 34, false],
+    ["f-swarm-bites-A", "s5", 15, false], ["f-swarm-returns-A", "caster", 40, false]]);
+  assert.deepEqual(far.layers.map((layer) => (layer.cut ? [Math.round(layer.duration * 30 / 1000), Math.round(layer.fadeOutMs * 30 / 1000)] : null)), [[18, 5], null, null, [28, 6], null]);
+  const [, out, home] = far.layers;
   assert.deepEqual([out.source.x, out.destination.x, home.source.x, home.destination.x], [75, 825, 825, 75], "the same clip, the other way");
 });
 
@@ -203,8 +203,8 @@ test("Gathered Swarm: it carries a creature, or the Ranger, to the cell chosen",
   const preview = (from, to) => ({ start: to, origin: from, destination: to, type: "circle" });
   const ogre = squares(4), goal = { x: ogre.center.x, y: ogre.center.y + 450 };
   const pushed = build(PUSH, [ogre], {}, "start", preview(ogre.center, goal));
-  assert.deepEqual(cast(pushed).map(([clip, , at]) => [clip, at]), [["f-swarm-leaves-A", 0], ["f-swarm-flies-A", 8], ["f-swarm-pushes-A", 15], ["f-swarm-flies-A", 34], ["f-swarm-returns-A", 40]]);
-  const push = pushed.layers[2];
+  assert.deepEqual(cast(pushed).map(([clip, , at]) => [clip, at]), [["f-swarm-leaves-A", 0], ["f-swarm-flies-A", 8], ["f-swarm-flies-A", 34], ["f-swarm-pushes-A", 15], ["f-swarm-returns-A", 40]]);
+  const push = pushed.layers[3];
   assert.deepEqual([angle(push), push.slide], [[90, false], { id: "s4", at: ogre.center, by: { x: 0, y: 450 }, from: 500, to: 1100 }], "turned to where it goes, not to the Ranger's side");
   const stepped = build(STEP, [], {}, "start", preview(self[0].center, { x: 75, y: -75 }));
   assert.deepEqual(cast(stepped), [["f-swarm-pushes-A", "caster", 0, false], ["f-swarm-returns-A", "caster", 31, false]]);

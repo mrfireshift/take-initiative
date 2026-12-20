@@ -82,13 +82,18 @@ export const directionFor = id => byId.get(id);
 
 // The same data feeds the SDK event, lifecycle restoration and the development studio.
 // Each clip has a single reference unit (token diameter, or travel distance for a ray).
+// order: what overlaps is drawn in the order of these tables, the later phase above, whatever the cast. What comes after the
+// last loop of its score is a blow (BLOWS), above every loop.
+export const BLOWS = 2000;
 export function compileDirections(entries) {
   const effects = {}, starts = {}, ends = {};
+  let order = 0;
   for (const { id, phases } of entries) {
     if (!id || Object.hasOwn(starts, id) || !phases.length) throw Error("Invalid score " + id);
     starts[id] = [];
     ends[id] = [];
-    for (const p of phases) {
+    const lastLoop = phases.map(p => p.phase).lastIndexOf("loop");
+    for (const [index, p] of phases.entries()) {
       const { phase, at = 0, frames, side, dpi = 320, fps = 30, fade = 0 } = p;
       const travel = phase === "travel" || p.anchor === "link";
       if (!["cast", "travel", "impact", "loop", "end"].includes(phase) ||
@@ -102,7 +107,7 @@ export function compileDirections(entries) {
       const cells = /^[az]\d/.test(p.anchor) ? Number(p.anchor.slice(1)) * 2 + (p.anchor === "a1" ? 1 : 0) : 1;
       effects[p.id] = Object.freeze({
         type: travel ? "TARGET" : "CIRCLE", dpi, asset: "/vfx/" + p.clip + ".webm",
-        phase, fadeInMs: ms(fade), feedback: p.feedback === true,
+        phase, fadeInMs: ms(fade), feedback: p.feedback === true, order: order++ + (index > lastLoop ? BLOWS : 0),
         ...(p.accent != null ? { accentMs: ms(p.accent) } : {}),
         variants: Object.freeze([Object.freeze({
           distance: travel ? p.distance : dpi * cells, width: p.width || side, height: side, duration: ms(p.stop || frames),

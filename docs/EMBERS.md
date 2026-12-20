@@ -86,6 +86,15 @@ rimosso quando termina il lifecycle, senza creare loop o eventi JS duplicati.
    capacità rimosse. ID evento e lifecycle impediscono duplicazioni e render
    tardivi nella scena sbagliata.
 
+**Ordine di disegno.** Due clip alla stessa altezza finirebbero ordinate per id
+dell'item, che è casuale: a ogni lancio e in ogni finestra. `layerHeight()` dà
+a ogni clip un'altezza fissa, presa dal posto della sua fase nelle tabelle
+`*Scores.js`: le fasi successive sopra, e ciò che viene dopo l'ultimo ciclo
+della regia (un colpo) sopra tutti i cicli, anche di un altro incantesimo. Le
+fasi vanno quindi scritte nell'ordine in cui lo studio approvato le sovrappone;
+`z` porta una fase sopra, o sotto, tutte le altre. Copie della stessa clip nello
+stesso evento seguono il loro ordine. Prova: `test/drawOrder.test.js`.
+
 Gli asset matched sono richiesti dalla base JB2A gratuita dichiarata in
 `EMBERS_ASSET_BASE_URL`. Un errore di broadcast o di caricamento visuale non
 deve impedire la mutation canonica; il risultato è quindi best-effort.

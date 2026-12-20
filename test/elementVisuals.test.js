@@ -96,7 +96,7 @@ test("a wall of ice stands on its panels; one that breaks leaves its frigid air"
   assert.deepEqual(clips(wall), ["e-ice-panel-grows", "e-ice-panel-grows", "e-ice-panel", "e-ice-panel", "e-ice-veil"].sort((a, b) => clips(wall).indexOf(a) - clips(wall).indexOf(b)));
   assert.deepEqual(drawn(wall.layers[0]), [3, 1.5]);
   const breach = build("wall-of-ice", { targets: [], facts: { cue: "breach", panels: [facts.panels[0]], veils: [facts.veils[0]] }, zoneId: "zone" });
-  assert.deepEqual(clips(breach), ["e-ice-fracture", "e-ice-veil"]);
+  assert.deepEqual(clips(breach), ["e-ice-veil", "e-ice-fracture"]);
 });
 
 test("Thunder Step leaves from where the caster was, arrives where it goes, its passenger too", () => {

@@ -33,13 +33,13 @@ const HEALED = "Per l'animazione, seleziona chi recupera punti ferita";
 const flying = (clip, far, more = {}) => ({ id: clip, clip, phase: "travel", anchor: "ray", side: 320, width: 1120, distance: 800, dpi: 160, frames: 20, accent: 8, far, ...more });
 const leaving = (clip, frames, accent) => ({ ...gesture(clip, "c", frames, accent), phase: "end" });
 // The swarm goes out and comes back. Beside the target it crosses at once; farther it flies, and the gestures around the
-// flight are cut short. done: what it does there, at 8 or at 15.
+// flight are cut short. done: what it does there, at 8 or at 15, over both flights.
 const swarm = (use, done) => [
   gesture("f-swarm-leaves-A", "c", 36, 10, 0, { id: `f-swarm-leaves-A-${use}`, near: 0, aim: true }),
   gesture("f-swarm-leaves-A", "c", 36, 10, 0, { id: `f-swarm-leaves-A-${use}-far`, far: 0, stop: 18, fadeOut: 5, aim: true }),
   flying("f-swarm-flies-A", 8, { id: `f-swarm-flies-A-${use}` }),
-  ...done,
   flying("f-swarm-flies-A", 34, { id: `f-swarm-flies-A-${use}-back`, anchor: "back" }),
+  ...done,
   gesture("f-swarm-returns-A", "c", 38, 13, 0, { id: `f-swarm-returns-A-${use}`, near: 25, aim: true }),
   gesture("f-swarm-returns-A", "c", 38, 13, 0, { id: `f-swarm-returns-A-${use}-far`, far: 40, fade: 6, aim: true }),
 ];
@@ -100,10 +100,10 @@ export const featureScores = [
     { id: "f-spent-B", clip: "f-spent-B", phase: "impact", anchor: "t", side: 480, dpi: 160, frames: 42, accent: 11, when: "spend" },
   ] },
   // The save is already failed when it starts (the console or the card). The fist leaves the Monk: aim turns it towards the
-  // target, z keeps it over the wave. single: one held wave per creature, even when two Monks stun it.
+  // target, z keeps it over the wave, and the wave over what is held. single: one held wave per creature, even when two Monks stun it.
   { id: "monaco-colpo-stordente", name: "Colpo Stordente", level: 5, count: 1, variant: "B", party: true, visibleOnly: true, excludeSelf: true, single: true, phases: [
-    { id: "f-fist-B", clip: "f-fist-B", phase: "impact", anchor: "t", side: 480, dpi: 160, frames: 32, accent: 13, aim: true, z: 1 },
-    { id: "f-wave-B", clip: "f-wave-B", phase: "impact", anchor: "t", side: 480, dpi: 160, frames: 38, at: 7, accent: 6 },
+    { id: "f-fist-B", clip: "f-fist-B", phase: "impact", anchor: "t", side: 480, dpi: 160, frames: 32, accent: 13, aim: true, z: 2 },
+    { id: "f-wave-B", clip: "f-wave-B", phase: "impact", anchor: "t", side: 480, dpi: 160, frames: 38, at: 7, accent: 6, z: 1 },
     { id: "f-held-B", clip: "f-held-B", phase: "loop", anchor: "t", side: 400, dpi: 160, frames: 120, at: 29, fade: 10, fadeOut: 5 },
     { id: "f-freed-B", clip: "f-freed-B", phase: "end", anchor: "t", side: 480, dpi: 160, frames: 26, accent: 9 },
   ] },
@@ -266,7 +266,7 @@ export const featureScores = [
   { ...holy, id: "chierico-dominio-della-luce-incanalare-divinita-fulgore-dell-alba", name: "Fulgore dell'Alba", optionalTargetMeters: 9, dispelsDarkness: true,
     hint: "Per l'animazione, seleziona le creature danneggiate, entro 9 m.", phases: [
     around("f-dawn-A", 1296, 62, { phase: "impact", accent: 18 }),
-    answer("f-sunstruck-A", 42, 12, 0, 0, { aim: true, front: DAWN_FRONT }),
+    answer("f-sunstruck-A", 42, 12, 0, 0, { aim: true, front: DAWN_FRONT, z: 1 }),
     gesture("f-undark-A", "dark", 48, 14, 0, { side: 960, dpi: 120, aim: true, front: DAWN_FRONT }),
   ] },
   // Between the Cleric and the attacker, turned to it.
@@ -629,8 +629,8 @@ export const featureScores = [
   // Planar Warrior: the Ranger draws on the planes and marks the creature; the next blow takes both loops away (spends).
   { ...holy, id: "ranger-viandante-dell-orizzonte-combattente-planare", name: "Combattente Planare", level: 3, count: 1, areaTargets: false, phases: [
     gesture("f-planar-A", "c", 48, 22),
-    answer("f-planar-mark-A", 48, 18, 20, 0, { aim: true }),
     held("f-planar-held-A", "c", 36),
+    answer("f-planar-mark-A", 48, 18, 20, 0, { aim: true }),
     { ...answered("f-planar-marked-A", 56), aim: true },
     gesture("f-planar-cast-A", "c", 26, 6, 0, { when: "hit", aim: true, fade: 3, over: 3 }),
     flying("f-planar-flies-A", 7, { when: "hit" }),

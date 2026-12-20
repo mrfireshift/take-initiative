@@ -1,5 +1,5 @@
 import { partyLayers } from "./partyLayers.js";
-import { directed, directionFor, featureDirections, spellDirections } from "./spellDirection.js";
+import { BLOWS, directed, directionFor, featureDirections, spellDirections } from "./spellDirection.js";
 import { ID } from "./constants.js";
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { getSpellAreaRules } from "./spellAreaRules.js";
@@ -1003,6 +1003,14 @@ export function matchedVisualAssetUrls() {
     }
   }
   return [...urls];
+}
+
+// Where a clip lies among the others. Equal heights would fall to the random id of the items, at each cast and in each window:
+// the score decides (order), then the place among the layers of the event. z puts a phase over, or under, all the others.
+// The loops lie under 900000, where Fireball's own renderer draws, and the blows over it.
+export function layerHeight(layer, mode = "start", place = 0) {
+  const order = layer.effect?.order ?? (layer.persistent ? 0 : BLOWS);
+  return 800000 + ((mode === "end" ? 1 : 0) + (layer.z || 0)) * 200000 + order * 50 + Math.max(0, Math.min(49, place));
 }
 
 export function matchedVisualLayerPlan(layer, sceneDpi = 1) {

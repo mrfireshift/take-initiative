@@ -20,9 +20,9 @@ export const encounterScores = [
     {id: "v-pattern-trance-B", clip: "v-pattern-trance-B", phase: "loop", anchor: "t", side: 384, dpi: 192, frames: 84, at: 32, fade: 26, fadeOut: 6},
   ] },
   {id: "xanathar-colpo-dello-zefiro", name: "Colpo dello Zefiro", level: 1, variant: "A", party: true, encounter: "zephyr", count: 1, selfOnly: true, concentration: true, phases: [
+    {id: "v-zephyr-run-A", clip: "v-zephyr-run-A", phase: "impact", anchor: "c", side: 280, dpi: 112, frames: 54, width: 672, anchorX: 530.88, when: "move", fade: 6, fadeOut: 12, stop: 46},
     {id: "v-zephyr-cut-A", clip: "v-zephyr-cut-A", phase: "impact", anchor: "c", side: 432, dpi: 144, frames: 33, when: "hit", accent: 12},
     {id: "v-zephyr-miss-A", clip: "v-zephyr-miss-A", phase: "impact", anchor: "c", side: 432, dpi: 144, frames: 33, when: "miss", accent: 12},
-    {id: "v-zephyr-run-A", clip: "v-zephyr-run-A", phase: "impact", anchor: "c", side: 280, dpi: 112, frames: 54, width: 672, anchorX: 530.88, when: "move", fade: 6, fadeOut: 12, stop: 46},
   ] },
   {id: "spiritual-weapon", name: "Arma spirituale", level: 2, variant: "A", party: true, encounter: "spirit", count: 1, pointOnly: true, phases: [
     {id: "v-spirit-spirit-A", clip: "v-spirit-spirit-A", phase: "loop", anchor: "root", side: 408, dpi: 136, frames: 48, offset: 37, fade: 8},

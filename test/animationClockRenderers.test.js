@@ -421,6 +421,19 @@ async function withRenderer(t, run) {
   return run();
 }
 
+test("what overlaps is drawn at the same heights at every cast, the later phase above", (t) => withRenderer(t, async () => {
+  const drawn = async (eventId) => {
+    resetLocal();
+    await emitMatchedClassFeatureVisual({ featureId: "monaco-colpo-stordente", casterId: "caster-1", targetIds: ["target-1"], eventId, sceneEpoch: currentSceneEpoch() });
+    await sleep(1400);
+    return localState.items.map((item) => [clipOf(item), item.zIndex]).sort(([, a], [, b]) => a - b);
+  };
+  const first = await drawn("stun-1"), second = await drawn("stun-2");
+  assert.deepEqual(first.map(([clip]) => clip), ["f-held-B.webm", "f-wave-B.webm", "f-fist-B.webm"]);
+  assert.equal(new Set(first.map(([, z]) => z)).size, 3);
+  assert.deepEqual(first, second);
+}));
+
 test("a zone's fire goes out where it burned, under its last clip; nothing is left after it", (t) => withRenderer(t, async () => {
   const root = zoneRoot("fire-zone", "xanathar-creare-falo");
   sceneItemsState.push(root);

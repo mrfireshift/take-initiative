@@ -1511,6 +1511,17 @@ Fonte: INT-19, test in `test/fireVisuals.test.js`. Le voci sono nuove. Provate s
 - [ ] **Pirotecnica, Glifo di interdizione con Fuoco, Lama verdefiamma:** scintille o fumo secondo la scelta; l'esplosione del glifo copre i 6 m; la fiamma verde salta sulla seconda creatura.
 - [ ] **Rientro:** con un effetto che resta acceso, un altro giocatore ricarica la pagina nel VTT: l'effetto torna anche a lui.
 
+### B87. Ordine delle clip sovrapposte
+
+Fonte: INT-21, test in `test/drawOrder.test.js`. Provato solo in una stanza sintetica. Da provare su Owlbear e sul VTT: ogni voce va lanciata tre volte, e le tre devono essere uguali.
+
+- [ ] **Colpo Stordente:** il pugno sta sopra l'onda, e l'onda sopra la presa che resta.
+- [ ] **Fulgore dell'Alba** con un'oscurità magica: lo squarcio sta sopra la luce, e chi è colpito sopra lo squarcio.
+- [ ] **Ira con la Forma della Bestia o l'Aura Tempestosa:** la forma e la tempesta stanno sopra l'Ira.
+- [ ] **Sciame Riunito** su una creatura lontana: lo sciame che torna passa sotto i morsi.
+- [ ] **Glifo di interdizione** con ogni elemento: lo scoppio copre il sigillo.
+- [ ] **Vincolo di Interdizione e Muro di ghiaccio:** il filo passa sotto le due corone; il pannello che si rompe sta sopra il suo velo d'aria gelida.
+
 ## C. Tracker e UX
 
 Fonte: [PROVA_STANZA_AUDIT_UX.md](PROVA_STANZA_AUDIT_UX.md), i controlli dei lotti dell'[audit UX di sistema](AUDIT_UX_SISTEMA.md).
