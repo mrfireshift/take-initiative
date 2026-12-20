@@ -27,6 +27,7 @@ import { hostAnimation, hostClock } from "#platform";
 import { layerSchedule, remainingLife, timingMetadata } from "./animationClockCore.js";
 import { animationLightFor } from "./animationLightCore.js";
 import { animationClipArea } from "./areaWallsCore.js";
+import { shownByAnimation } from "./zoneEnvironmentCore.js";
 import { IMPACT_CHANNEL, announceImpacts, receiveImpacts } from "./consoleImpacts.js";
 import { featureImpactTimings } from "./consoleImpactCore.js";
 import { hitReactions, shakeReaction } from "./animationReactionCore.js";
@@ -651,7 +652,10 @@ async function renderEvent(event) {
     if (event.mode === "start" && layer.release != null) releaseEmber(event, layer);
     // AN-1: on the host's clock each layer plays at startAt + its delay in every window, its item made a little ahead;
     // without it (Owlbear), after its delay from now.
-    const { wait, playAt } = layerSchedule({ startAt: event.startAt, delay: layer.delay, now: clockNow() });
+    const { wait: due, playAt } = layerSchedule({ startAt: event.startAt, delay: layer.delay, now: clockNow() });
+    // Contract 1.56 of the VTT: a zone seen by its animation is black there until its loop is drawn, so the loop's item is
+    // made at the cast (the host draws it when it plays) and the clips before it are not covered.
+    const wait = playAt !== null && event.mode === "start" && layer.persistent && layer.attachedTo === "zone" && shownByAnimation(event.spellId) ? 0 : due;
     if (event.mode === "end" || layer.oneShot === true) {
       // One-shot sequences must survive a later lifecycle-end signal. Their
       // item cleanup is owned by the per-layer duration timer below.

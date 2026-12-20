@@ -7,7 +7,7 @@
 import { gridFootprintCells } from "./aoeGeometryCore.js";
 
 // The spells whose effect spreads around corners (the 2014 books).
-export const SPREADING_SPELLS = Object.freeze(new Set(["fireball", "delayed-blast-fireball", "fog-cloud", "stinking-cloud", "cloudkill", "darkness", "xanathar-oscurita-della-follia"]));
+export const SPREADING_SPELLS = Object.freeze(new Set(["fireball", "delayed-blast-fireball", "fog-cloud", "stinking-cloud", "cloudkill", "incendiary-cloud", "darkness", "xanathar-oscurita-della-follia"]));
 
 export const areaWallBlock = (spellId) => (SPREADING_SPELLS.has(String(spellId || "").trim()) ? "spread" : "movement");
 

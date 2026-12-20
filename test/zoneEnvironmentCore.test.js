@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { SPELL_AREA_RULES } from "../src/spellAreaRules.js";
 import { SPELL_STATIC_ZONE_META_KEY } from "../src/spellStaticZoneCore.js";
-import { ZONE_EFFECTS_BY_SPELL, sceneZoneEffects, zoneEffectsOf } from "../src/zoneEnvironmentCore.js";
+import { ZONE_EFFECTS_BY_SPELL, sceneZoneEffects, shownByAnimation, zoneEffectsOf } from "../src/zoneEnvironmentCore.js";
 
 const zone = (id, spellId, role = "root") => ({ id, type: "PATH", metadata: { [SPELL_STATIC_ZONE_META_KEY]: { version: 1, instanceId: `i-${id}`, spellId, role } } });
 
@@ -28,6 +28,13 @@ test("contract 1.55: the darkness and the clouds that spread say from where, in 
   assert.deepEqual(at("darkness", { x: 100, y: 0 }), [{ kind: "darkness", magical: true, level: 2, spread: [300, 300] }]);
   assert.deepEqual(at("fog-cloud", { x: 900, y: 50 }), [{ kind: "obscure", grade: "heavy", spread: [300, 300] }]);
   assert.deepEqual(at("sleet-storm", { x: 0, y: 0 })[0], { kind: "obscure", grade: "heavy" });
+  // Contract 1.56: Incendiary Cloud does as Darkness: its walls, and its animation in place of the black.
+  assert.deepEqual(at("incendiary-cloud", { x: 100, y: 0 }), [{ kind: "obscure", grade: "heavy", animated: true, spread: [300, 300] }]);
+});
+
+test("contract 1.56: only Incendiary Cloud, of the clouds, is shown by its animation", () => {
+  assert.deepEqual(Object.keys(ZONE_EFFECTS_BY_SPELL).filter((spellId) => ZONE_EFFECTS_BY_SPELL[spellId].some((effect) => effect.animated)), ["incendiary-cloud"]);
+  assert.deepEqual(["incendiary-cloud", "fog-cloud", "darkness", "nope"].map(shownByAnimation), [true, false, false, false]);
 });
 
 test("L10-2: every spell of the table is a zone of the catalog", () => {

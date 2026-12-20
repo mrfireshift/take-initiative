@@ -7,6 +7,7 @@
 // panel destroyed is an item gone, and its wall with it), Wall of Force along its line or around its dome.
 // Contract 1.55: the darkness and the clouds that spread (areaWallsCore.js) say from where, in the zone's own space: the
 // host stops them at the walls and the closed doors.
+// Contract 1.56: Incendiary Cloud is seen by its animation, as Darkness is, not by black squares (`animated`).
 // Pure: no SDK.
 import { SPELL_STATIC_ZONE_META_KEY } from "./spellStaticZoneCore.js";
 import { AOE_AREA_META_KEY } from "./aoeStyle.js";
@@ -28,7 +29,7 @@ export const ZONE_EFFECTS_BY_SPELL = Object.freeze({
   "fog-cloud": Object.freeze([heavy]),
   "stinking-cloud": Object.freeze([heavy]),
   cloudkill: Object.freeze([heavy]),
-  "incendiary-cloud": Object.freeze([heavy]),
+  "incendiary-cloud": Object.freeze([Object.freeze({ ...heavy, animated: true })]),
   "sleet-storm": Object.freeze([heavy, difficult]),
   "xanathar-muro-di-sabbia": Object.freeze([heavy]),
   // Lightly obscured.
@@ -56,6 +57,9 @@ export const ZONE_EFFECTS_BY_SPELL = Object.freeze({
   "xanathar-trasmutare-roccia": Object.freeze([difficult]),
   "xanathar-maelstrom": Object.freeze([difficult]),
 });
+
+// Contract 1.56: whether a spell's zone is seen by its animation (`animated`), black until it is drawn.
+export const shownByAnimation = (spellId) => (ZONE_EFFECTS_BY_SPELL[spellId] ?? []).some((effect) => effect.animated === true);
 
 // FV-11: what the walls stop. Stone and ice: who passes, sight and the spells' effects; force, invisible: who passes and
 // the effects.
