@@ -80,6 +80,7 @@ import { subclassGrantedSpells, subclassSuggestedSpells } from "./subclassSpells
 import { warlockPact } from "./warlockPact.js";
 import { PROTECT, INVEST, REBUKE } from "./warlockLinks.js";
 import { renderPactEditor } from "./warlockPactEditor.js";
+import { monkSummary } from "./monkCore.js";
 import { invocationChecks, witchSightResult, awakenedMindResult, increasePlan } from "./warlockChecks.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import { classFeatureDescription, classFeatureMissingText, classFeatureTableText, loadClassFeatureDescriptions } from "./classFeatureDescriptions.js";
@@ -1193,6 +1194,13 @@ function renderSpellSlots() {
 function buildRestActions(statusId) {
   const box = document.createElement("div");
   box.className = "rest-actions";
+  const meditation = document.createElement("input");
+  meditation.type = "checkbox";
+  if (monkSummary(profile)?.maximum) {
+    const label = document.createElement("label");
+    label.append(meditation, " Meditazione di almeno 30 minuti per il ki");
+    box.append(label);
+  }
   for (const [shortRest, label, title] of [
     [true, "Riposo breve", "Ripristina le risorse che tornano con un riposo breve (slot del Patto, ki, Incanalare Divinità…)"],
     [false, "Riposo lungo", "Ripristina tutte le risorse, gli slot e gli usi delle azioni rapide"],
@@ -1202,13 +1210,13 @@ function buildRestActions(statusId) {
     button.textContent = label;
     button.title = title;
     button.disabled = classFeatureMutating;
-    button.addEventListener("click", () => void takeRest(shortRest, statusId));
+    button.addEventListener("click", () => void takeRest(shortRest, statusId, meditation.checked));
     box.appendChild(button);
   }
   return box;
 }
 
-async function takeRest(shortRest, statusId) {
+async function takeRest(shortRest, statusId, meditated) {
   const sceneOperation = sceneLifecycle.capture({ operationId: `initiative-rest:${Date.now().toString(36)}` });
   if (!sceneLifecycle.isCurrent(sceneOperation) || !isGM || !item || classFeatureMutating) return;
   classFeatureMutating = true;
@@ -1216,7 +1224,7 @@ async function takeRest(shortRest, statusId) {
   status.textContent = "Aggiornamento…";
   status.dataset.tone = "";
   try {
-    await (shortRest ? shortRestClassFeatureResources : resetClassFeatureResources)(item.id);
+    await (shortRest ? shortRestClassFeatureResources : resetClassFeatureResources)(item.id, { meditated });
     if (!sceneLifecycle.isCurrent(sceneOperation)) throw new Error("Scena cambiata: riapri la scheda.");
     await refreshClassFeatureItem();
     if (!sceneLifecycle.isCurrent(sceneOperation)) throw new Error("Scena cambiata: riapri la scheda.");
@@ -1231,6 +1239,7 @@ async function takeRest(shortRest, statusId) {
     status.textContent = shortRest
       ? "Riposo breve: risorse ripristinate."
       : `Riposo lungo: risorse ripristinate.${reviewPreparation ? " Rivedi gli incantesimi preparati." : ""}`;
+    if (!meditated && monkSummary(profile)?.maximum) status.textContent += " Ki invariato.";
     status.dataset.tone = "success";
   } catch (error) {
     console.warn("[initiative-card] rest:", error?.message || error);
@@ -3095,6 +3104,15 @@ function renderClassFeatures() {
   const state = getClassFeatureState(item);
   const active = activeClassFeatureInstances(state, currentRoundValue);
 
+  const monk = monkSummary(profile, state);
+  for (const id of ["monkStats", "monkResources"]) {
+    $(id).hidden = !monk;
+    $(id).textContent = monk ? [
+      "Monaco " + monk.level, "Arti Marziali " + monk.die,
+      ...(monk.maximum ? ["Ki " + monk.current + "/" + monk.maximum,
+        "CD del ki " + (monk.dc ?? "— manca il modificatore di Saggezza")] : ["Ki e CD dal 2° livello"]),
+    ].join(" · ") : "";
+  }
   const buildSummary = $("classBuildSummary");
   const speciesLabel = speciesDisplayName(profile?.[SPECIES_FIELD]);
   const giftLabel = supernaturalGiftDisplayName(profile?.[SUPERNATURAL_GIFT_FIELD]);

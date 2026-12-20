@@ -3,6 +3,7 @@ import { warlockPact } from "./warlockPact.js";
 import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import OBR from "@owlbear-rodeo/sdk";
+import { KI_POOL } from "./monkCore.js";
 import { ID } from "./constants.js";
 import {
   gridFootprintSize,
@@ -2707,23 +2708,29 @@ function characterResourcePools(sourceItem, profile) {
   ];
 }
 
-export async function resetClassFeatureResources(sourceId) {
-  return resetCharacterResources(sourceId);
+// The GM's direct recharge in the context menu is a manual override, independent of rest.
+export async function resetClassFeatureResources(sourceId, { meditated = true } = {}) {
+  return resetCharacterResources(sourceId, { meditated });
 }
 
-export async function shortRestClassFeatureResources(sourceId) {
-  return resetCharacterResources(sourceId, { shortRest: true });
+export async function shortRestClassFeatureResources(sourceId, { meditated = false } = {}) {
+  return resetCharacterResources(sourceId, { shortRest: true, meditated });
 }
 
-async function resetCharacterResources(sourceId, { shortRest = false } = {}) {
+function restPools(item, profile, shortRest, meditated) {
+  return characterResourcePools(item, profile).filter(pool =>
+    (pool.id !== KI_POOL || meditated === true) &&
+    (!shortRest || classFeatureResourceRefreshEvents(pool, profile.characterBuild).includes("riposo_breve")));
+}
+
+async function resetCharacterResources(sourceId, { shortRest = false, meditated } = {}) {
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
   if (!sourceItem) throw classFeatureError("source-not-found");
   const profile = getInitiativeCard(sourceItem);
   // A short rest restores the pools that come back with it at the character's level (Pact Magic, ki, Channel
   // Divinity...); the long rest, every pool.
-  const pools = characterResourcePools(sourceItem, profile).filter((pool) => (
-    !shortRest || classFeatureResourceRefreshEvents(pool, profile.characterBuild).includes("riposo_breve")
-  ));
+  const pools = restPools(sourceItem, profile, shortRest, meditated);
+  if (!pools.length) return null;
   const operationId = classFeatureStateOperationId(shortRest ? "short-rest" : "reset-resources");
   const mutation = await runEffectsMutation([{
     type: "class-feature:reset-resources",
@@ -2745,7 +2752,8 @@ async function resetCharacterResources(sourceId, { shortRest = false } = {}) {
 // member's resources as its sheet's rest restores them, and its HP (groupRestCore.js). sourceIds: the members chosen;
 // recovered: { [id]: HP } of a short rest. Returns the History entry, the HP writes (for the HP memory and the map
 // bars) and the members who prepare their spells (a long rest asks to review them, as the sheet does).
-export async function takeGroupRest({ sourceIds = [], longRest = false, recovered = {} } = {}) {
+export async function takeGroupRest({ sourceIds = [], longRest = false, recovered = {}, meditatedIds = [] } = {}) {
+  const meditated = new Set(Array.isArray(meditatedIds) ? meditatedIds : []);
   const wanted = new Set((Array.isArray(sourceIds) ? sourceIds : []).map(String));
   const sceneItems = await OBR.scene.items.getItems();
   const members = groupRestMembers(sceneItems).filter((member) => wanted.has(member.id));
@@ -2757,9 +2765,7 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     if (!groupRestBenefits(member, longRest)) continue;
     const item = itemsById.get(member.id);
     const profile = getInitiativeCard(item);
-    const pools = characterResourcePools(item, profile).filter((pool) => (
-      longRest || classFeatureResourceRefreshEvents(pool, profile.characterBuild).includes("riposo_breve")
-    ));
+    const pools = restPools(item, profile, !longRest, meditated.has(member.id));
     if (longRest && spellbookPreparation(profile).preparing) preparingIds.push(member.id);
     if (!pools.length) continue;
     resourceOperations.push({

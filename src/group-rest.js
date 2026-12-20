@@ -3,6 +3,7 @@ import { ID } from "./constants.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { groupRestBenefits, groupRestFeatNotes, groupRestMemberSummary, groupRestMembers } from "./groupRestCore.js";
+import { monkSummary } from "./monkCore.js";
 import { takeGroupRest } from "./classFeatureRuntime.js";
 import { getEffectsMutationSceneContext } from "./effectsMutations.js";
 import { getInitiativeCard, initiativeCardBaseExhaustion, saveInitiativeCard } from "./initiativeCards.js";
@@ -23,6 +24,8 @@ let members = [];
 let featNotes = { byId: {}, party: [] };
 const chosen = new Set();
 const recovered = new Map();
+const meditated = new Set();
+let monks = new Set();
 let results = new Map();
 let busy = false;
 let isGM = false;
@@ -65,6 +68,18 @@ function render() {
     const result = results.get(member.id);
     identity.append(node("span", `detail${result ? " done" : ""}`, result || hpText(member)));
     if (featNotes.byId[member.id]) identity.append(node("span", "feat-note", featNotes.byId[member.id]));
+    if (monks.has(member.id)) {
+      const label = node("label", "detail");
+      const meditation = node("input");
+      meditation.type = "checkbox";
+      meditation.checked = meditated.has(member.id);
+      meditation.disabled = busy || !chosen.has(member.id);
+      meditation.addEventListener("change", () => {
+        if (meditation.checked) meditated.add(member.id); else meditated.delete(member.id);
+      });
+      label.append(meditation, " Meditazione di almeno 30 minuti per il ki");
+      identity.append(label);
+    }
     const amount = node("input", "recovered");
     amount.type = "number";
     amount.min = "0";
@@ -93,6 +108,10 @@ async function load() {
   const items = await OBR.scene.items.getItems();
   const previous = new Set(members.map((member) => member.id));
   members = groupRestMembers(items);
+  const byId = new Map(items.map(item => [item.id, item]));
+  monks = new Set(members.filter(member => monkSummary(getInitiativeCard(byId.get(member.id)))?.maximum)
+    .map(member => member.id));
+  for (const id of meditated) if (!monks.has(id)) meditated.delete(id);
   featNotes = groupRestFeatNotes(items);
   // A character that comes into the scene is chosen too; one the GM left out stays out.
   for (const member of members) if (!previous.has(member.id)) chosen.add(member.id);
@@ -135,6 +154,7 @@ async function rest(longRest) {
   try {
     const outcome = await takeGroupRest({
       sourceIds: [...chosen],
+      meditatedIds: [...meditated],
       longRest,
       recovered: longRest ? {} : Object.fromEntries(recovered),
     });
@@ -152,11 +172,13 @@ async function rest(longRest) {
     const restored = new Set(outcome.restoredIds);
     for (const member of outcome.members) {
       const parts = [groupRestMemberSummary(member, updatesById.get(member.id), { resourcesRestored: restored.has(member.id), longRest })];
+      if (monks.has(member.id) && !meditated.has(member.id)) parts.push("ki invariato");
       if (lowered.includes(member.id)) parts.push("Indebolimento −1");
       if (outcome.preparingIds.includes(member.id)) parts.push("rivedi gli incantesimi preparati");
       results.set(member.id, parts.join(" · "));
     }
     recovered.clear();
+    meditated.clear();
     setStatus(`${outcome.label}: fatto.${outcome.historyPending ? " Cronologia in recupero; non ripetere il riposo." : " Si annulla dalla Cronologia."}`, "success");
   } catch (error) {
     console.warn("[group-rest]", error?.message || error);

@@ -261,6 +261,10 @@ export function pcAttackActivationCosts(activation) {
   return (Array.isArray(costs) ? costs : []).filter((cost) => cost?.poolId && Number(cost.amount) > 0);
 }
 
+export function martialArtsDie(build) {
+  return tableValue(MARTIAL_ARTS_DIE, characterClassLevel(build, "monaco"));
+}
+
 function tableValue(table, level) {
   let value = null;
   for (const [minimum, entry] of Object.entries(table || {})) if (level >= Number(minimum)) value = entry;
@@ -296,7 +300,7 @@ export function pcAttackActivationDice(activation, card = {}, spec = activation?
     const die = resolveClassFeatureResourceDie(getClassFeatureResourcePool(dice.pool), build);
     return die ? `1${die}` : null;
   }
-  if (dice.martialArts) return withModifier(tableValue(MARTIAL_ARTS_DIE, characterClassLevel(build, "monaco")), dice.plus);
+  if (dice.martialArts) return withModifier(martialArtsDie(build), dice.plus);
   if (dice.psionic) return withModifier(tableValue(PSIONIC_DIE, characterClassLevel(build, "guerriero")), dice.plus);
   if (dice.table) return tableValue(dice.table, characterClassLevel(build, dice.classId));
   // Species traits: the total character level, or the proficiency bonus, as a flat bonus. weaponDie: from the attack

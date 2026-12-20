@@ -2,12 +2,12 @@
 
 [Audit M0](Audit-Monaco-2014.md) · [Avanzamento delle dodici classi](README.md) · [Lotti comuni](Piano-classi-2014.md)
 
-**Stato** · M0 completato sulla base `04e0cb65`. M1–M10 da realizzare. La prima modifica raccomandata è M1. Il dado delle Arti Marziali esiste già nel calcolo di due opzioni al colpo. Riutilizzarlo evita valori discordanti fra scheda, attacchi, cure e capacità delle tradizioni.
+**Stato** · M0–M1 completati. Prossimo lotto M2.
 
 | Lotto | Stato | Risultato atteso | Dipendenze | Piano comune |
 |---|---|---|---|---|
 | M0 | Completato | Inventario delle tre fonti, lacune e verifiche ripetibili | C0–C1 | C0, C11 |
-| M1 | Da fare | Ki, CD e dado di Arti Marziali coerenti | M0 | C5, C7 |
+| M1 | Completato | Ki, CD e dado di Arti Marziali coerenti | M0 | C5, C7 |
 | M2 | Da fare | Difesa, movimento senza armatura e aumenti | M1 | C6, C9 |
 | M3 | Da fare | Attacco, colpi senz’armi e azioni bonus | M1–M2 | C6 |
 | M4 | Da fare | Reazioni, TS, difese e Colpo Stordente | M1, M3 | C6, C8, C9 |
@@ -43,6 +43,8 @@ Partire da [classFeatureCore](../../src/classFeatureCore.js), [pcAttackActivatio
 - Provare il 1° senza ki e il 2° con 2 punti. Verificare tutti i passaggi 4→5, 10→11 e 16→17 per d4, d6, d8 e d10. Verificare la parità con Mano del Dolore e Colpo Abile.
 - Monaco 5/Mago 4 con Sag +3 deve avere 5 ki, d6 e CD 15. Il bonus di competenza segue il livello totale. Se manca Saggezza, non ricavare una CD da un valore inventato.
 - Partire con un punto, spenderlo e rifiutare la seconda spesa. Annullare la prima, riaprire la scheda e verificare lo stesso saldo. Gestire la conferma della meditazione nei riposi brevi e lunghi, individuali e di gruppo, senza bloccare il recupero degli altri privilegi.
+
+**Esito M1** · Build e suite superate su entrambi i target. Owlbear 7.542 superate e 35 saltate, VTT 7.550 e 27. In Chrome nel VTT il Monaco 5/Mago 4 ha CD 15 e d6. Da 1/5 il riposo lungo senza conferma lascia 1/5, il breve con conferma riporta a 5/5. [Riepilogo](../../src/monkCore.js) in Statistiche e Capacità dalla stessa riserva e dallo stesso dado dei colpi. Per ciascun Monaco il GM conferma almeno 30 minuti di meditazione. Senza conferma il ki rimane invariato anche al riposo lungo. Resta disponibile la ricarica manuale del menu. [Prove](../../test/monkKi.test.js) di progressione, multiclasse, saldo, riposi e Annulla. Nessuna nuova risorsa o modifica alla gestione dei PF.
 
 ### M2 · Difesa, movimento e aumenti
 
