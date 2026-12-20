@@ -11,8 +11,8 @@ export function repellingMove({ source, target, meters, dpi, scale, activations 
   return pushAway({ source, target, meters, dpi, scale });
 }
 
-export function pushAway({ source, target, meters, dpi, scale }) {
-  if (!Number.isFinite(meters) || meters < 0 || meters > 3) throw new Error("Spinta massima di 3 m.");
+export function pushAway({ source, target, meters, dpi, scale }, maximum = 3) {
+  if (!Number.isFinite(meters) || meters < 0 || meters > maximum) throw new Error("Spinta massima di " + maximum + " m.");
   const x = target.position?.x, y = target.position?.y;
   const dx = x - source.position?.x, dy = y - source.position?.y;
   const length = Math.hypot(dx, dy);

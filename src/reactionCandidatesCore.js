@@ -14,7 +14,7 @@
 //   on somebody else), the pill a reaction asks (Rage, Bladesong).
 // The options then drop the triggers and the creatures switched off and the reactions muted ("Non chiedere più").
 import { ID } from "./constants.js";
-import { hasReactionUsed } from "./reactionTrackerCore.js";
+import { hasReactionUsed, reactionBlocked } from "./reactionTrackerCore.js";
 import { conditionKey, hasEffectiveCondition } from "./conditionRulesCore.js";
 import { ABSORB_ELEMENTS_CHOICES, creatureCastableSpellIds } from "./attackReactionsCore.js";
 import { classFeatureResourceStatus, getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -120,7 +120,7 @@ const hostile = (a, b) => new Set([attitudeGroup(a), attitudeGroup(b)]).size ===
 export function creatureCanReact(item) {
   const meta = metaOf(item);
   if (!item?.id || !Object.keys(meta).length) return false;
-  if (hasReactionUsed(meta.conditions)) return false;
+  if (hasReactionUsed(meta.conditions) || reactionBlocked(meta.conditions)) return false;
   if (hasEffectiveCondition(conditionInstances(item), "Incapacitato")) return false;
   if (Object.hasOwn(meta, "hp") && Number.isFinite(Number(meta.hp)) && Number(meta.hp) <= 0) return false;
   return true;

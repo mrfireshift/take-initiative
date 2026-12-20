@@ -5,7 +5,7 @@ import { ZONE_FALL_EFFECT_ID } from "./zoneLandingCore.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { monkSummary } from "./monkCore.js";
-import { reactionConditionOptions, initiativeTurnCreatureId, hasReactionUsed } from "./reactionTrackerCore.js";
+import { reactionConditionOptions, initiativeTurnCreatureId, hasReactionUsed, reactionBlocked } from "./reactionTrackerCore.js";
 
 const meta = item => item?.metadata?.[ID + "/meta"] || {};
 function active(item) {
@@ -19,7 +19,7 @@ function levelFor(item, featureId) {
 
 export function slowFallReduction(item, instanceId) {
   if (!instanceId || !active(item).some(c => c.id === instanceId && c.effectId === ZONE_FALL_EFFECT_ID)
-    || hasReactionUsed(meta(item).conditions)) return 0;
+    || hasReactionUsed(meta(item).conditions) || reactionBlocked(meta(item).conditions)) return 0;
   return 5 * levelFor(item,"monaco-caduta-lenta");
 }
 

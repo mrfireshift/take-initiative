@@ -2,7 +2,7 @@
 
 [Audit M0](Audit-Monaco-2014.md) · [Avanzamento delle dodici classi](README.md) · [Lotti comuni](Piano-classi-2014.md)
 
-**Stato** · M0–M4 completati. Prossimo lotto M5.
+**Stato** · M0–M5 completati. Prossimo lotto M6.
 
 Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Monk) e del [multiclasse](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/customization-options#ClassFeatures). Per Difesa Senza Armatura si considera l’ordine delle classi nella scheda.
 
@@ -13,7 +13,7 @@ Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond
 | M2 | Completato | Difesa, movimento senza armatura e aumenti | M1 | C6, C9 |
 | M3 | Completato | Attacco, colpi senz’armi e azioni bonus | M1–M2 | C6 |
 | M4 | Completato | Reazioni, TS, difese e Colpo Stordente | M1, M3 | C6, C8, C9 |
-| M5 | Da fare | Via della Mano Aperta | M3–M4 | C8, C11 |
+| M5 | Completato | Via della Mano Aperta | M3–M4 | C8, C11 |
 | M6 | Da fare | Via dell’Ombra e lancio con ki | M1, M3, C4 | C3, C5, C11 |
 | M7 | Da fare | Via dei Quattro Elementi e 17 discipline | M1, M3, M6 | C1, C5, C11 |
 | M8 | Da fare | Privilegi superiori, recuperi e competenze | M1, M4, M6 | C7–C9 |
@@ -97,6 +97,12 @@ La copertura PHB passa da 13 a 19 meccaniche rispetto a M0. Arti Marziali e Atta
 - Integrare le tre scelte della Tecnica già presenti nella console. Esercitare ogni colpo della Raffica, con TS Des per Prono, TS For per la spinta fino a 4,5 m e blocco delle reazioni senza TS. Provare ostacoli e movimento manuale.
 - Integrità del Corpo al 6° recupera fino a 18 PF entro il massimo, una volta per riposo lungo. Verificare PF temporanei e annullamento. Per Tranquillità verificare inizio e fine protezione, TS e interruzioni.
 - Per Palmo Tremante separare la spesa iniziale di 3 ki dalla successiva azione di risoluzione. Verificare un solo bersaglio, sostituzione, limite in giorni, piano di esistenza, TS ed esiti a 0 PF o 10d10 necrotici. L’annullamento della risoluzione conserva la spesa iniziale.
+
+**Esito M5** · Entrambe le build e le suite superate. Su 7.599 prove, Owlbear ne supera 7.590 e ne salta 9, VTT ne supera 7.598 e ne salta una. In Chrome headless la Raffica ha speso 1 ki, inflitto 6 danni e spostato il bersaglio di tre quadretti dopo il TS fallito. [Regole della Mano Aperta](../../src/monkHandCore.js) e [prove di integrazione](../../test/monkHand.test.js). Riferimenti per [la tradizione](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#WayofTheOpenHand) e [Santuario](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/spells#Sanctuary).
+
+- Con un attacco contrassegnato in scheda, la Tecnica si abilita sui due colpi della Raffica. Le vecchie azioni senza classificazione lasciano la conferma al GM. Alla spinta dopo TS fallito si può scegliere il movimento manuale o spostare il token in linea retta di 1,5, 3 o 4,5 m. Controllare prima ostacoli e casella. Niente reazioni impedisce la spesa e gli avvisi fino alla scadenza.
+- Usare Integrità del Corpo in Capacità. Cura 3 PF per livello da Monaco, entro il massimo, con un uso per riposo lungo. Il riposo lungo di gruppo ripristina Tranquillità. La console propone il TS Saggezza con CD del Monaco e il GM decide se cambiare bersaglio. Un attacco del Monaco interrompe la protezione anche quando manca. Rimuoverla per danni o magie ostili risolti fuori console. Riprendere gli inneschi del pannello incantesimi con M6.
+- Palmo Tremante richiede un colpo senz’armi. La nuova applicazione sostituisce le precedenti vibrazioni del Monaco. Il tavolo verifica piano e giorni trascorsi prima di risolvere, oppure termina senza effetto. La console mostra la durata in giorni e la CD. Annullare la risoluzione ripristina la condizione e conserva i 3 ki spesi.
 
 ### M6 · Via dell’Ombra
 

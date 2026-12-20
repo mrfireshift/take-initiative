@@ -57,6 +57,10 @@ export function readiedSpellHold(conditions, spells = []) {
   };
 }
 
+export function reactionBlocked(conditions) {
+  return conditionInstancesNamed(conditions, "Niente reazioni").length > 0;
+}
+
 export function hasReactionUsed(conditions) {
   return conditionInstancesNamed(conditions, REACTION_USED_CONDITION).length > 0;
 }
@@ -120,6 +124,7 @@ export function planReactionSpend({ applies = true, casterId = "", casterName = 
     return { applies: false, alreadyUsed: false, operations: [], message: "" };
   }
   const name = String(casterName || "").trim() || "Il caster";
+  if (reactionBlocked(conditions)) return { applies:true, alreadyUsed:true, operations:[], message:name + " non può usare reazioni." };
   if (hasReactionUsed(conditions)) {
     return { applies: true, alreadyUsed: true, operations: [], message: `${name} ha già usato la reazione in questo round.` };
   }

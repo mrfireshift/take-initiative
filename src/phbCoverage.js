@@ -37,6 +37,7 @@ const specific={
   "monaco-difesa-senza-armatura": ["Meccanica","Proposta di CA condizionata da equipaggiamento e ordine delle classi.","characterDerivedStatsCore"],
   "monaco-movimento-senza-armatura": ["Meccanica","Velocità da base esplicita, superfici dal 9° nel turno.","characterDerivedStatsCore"],
   "monaco-aumento-dei-punteggi-di-caratteristica": ["Meccanica","Soglie di classe e modificatori verificati in Statistiche.","warlockChecks"],
+  "monaco-via-della-mano-aperta-integrita-del-corpo": ["Meccanica","Cura personale e uso per riposo lungo nello stesso comando.","classFeatureRuntime"],
   "monaco-anima-adamantina": ["Meccanica", "Competenze aggiuntive nei tiri salvezza ricavate dal livello di classe.", "characterDerivedStatsCore"],
   "ladro-percezione-cieca": ["Meccanica", "Senso comunicato alla visione dinamica del VTT.", "tokenSensesCore"],
   "warlock-suppliche-occulte-vista-del-diavolo": ["Meccanica", "Senso comunicato alla visione dinamica del VTT.", "tokenSensesCore"],

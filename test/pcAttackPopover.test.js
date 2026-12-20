@@ -610,7 +610,7 @@ test("Quivering Palm in the console: a target with the monk's vibrations shows �
   assert.equal(f.$("pc-attack-palm").hidden, true, "no target yet");
   await f.select(["ghoul"]);
   assert.equal(f.$("pc-attack-palm").hidden, false);
-  assert.equal(f.$("pc-attack-palm-note").textContent, "vibrazioni attive · TS Costituzione CD 17");
+  assert.equal(f.$("pc-attack-palm-note").textContent, "vibrazioni attive · TS Costituzione CD 17 · conferma lo stesso piano e il limite di 17 giorni.");
   assert.equal(f.$("pc-attack-palm-apply").disabled, true);
   const button = (outcome) => f.$("pc-attack-palm-outcomes").querySelector(`[data-outcome="${outcome}"]`);
   await button("passed").click();

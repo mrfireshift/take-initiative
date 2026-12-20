@@ -136,6 +136,8 @@ export function chosenRiders(draft) {
 }
 // Activations (maneuvers, Arcane Shot, Stunning Strike…): only with an attack roll. On a miss the console keeps only
 // those used on the roll itself (Precision Attack, Guided Strike): the others are unticked as unavailable.
+import { OPEN_HAND } from "./monkOptions.js";
+import { monkSummary } from "./monkCore.js";
 import { REPELLING } from "./warlockCombat.js";
 export function chosenActivations(draft) {
   if(!["hit","critical","miss"].includes(draft?.outcome)) return [];
@@ -143,7 +145,7 @@ export function chosenActivations(draft) {
     ...(activation.type?{type:activation.type,amount:activation.amount}:{}),...(activation.saveOutcome?{saveOutcome:activation.saveOutcome}:{}),
     ...(activation.secondaryTargetId?{secondaryTargetId:activation.secondaryTargetId}:{}),...(activation.choice?{choice:activation.choice}:{}),
     ...(activation.allyId?{allyId:activation.allyId}:{}),
-    ...(id===REPELLING && activation.pushMeters ? {pushMeters:activation.pushMeters} : {}),
+    ...((id===REPELLING || (id===OPEN_HAND && activation.choice==="push" && activation.saveOutcome==="failed")) && activation.pushMeters ? {pushMeters:activation.pushMeters} : {}),
     ...(Array.isArray(activation.tempHp)?{amount:activation.amount,tempHp:activation.tempHp.map(entry=>({targetId:entry.targetId,amount:entry.amount}))}:{}),
     ...(activation.burst?{burstTargetIds:[...activation.burst.ids]}:{})}));
 }
@@ -585,7 +587,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     || chosenActivations(draft).find(activation=>activation.secondaryTargetId)?.secondaryTargetId || "";
   function activationOptions() {
     if(isArea()) return [];
-    return pcAttackActivationOptions({action:presentation?.action,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
+    return pcAttackActivationOptions({action:presentation?.action,monkMode:draft?.monkMode,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
       targetItem:targetById(draft?.targetId),turnState:presentation?.turnState,riders:chosenRiders(draft),extras:chosenExtras(draft),outcome:draft?.outcome || ""});
   }
   const wovenOptions=()=>pcAttackWeaponCantripOptions(presentation?.action,attackerCard());
@@ -876,15 +878,21 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         type.setAttribute("aria-label",`Tipo di danno di ${option.label}`);type.addEventListener("change",()=>{state.type=type.value;renderState();});
         extra.append(type);
       }
-      if(option.id===REPELLING) {
+      if(option.id===REPELLING || option.id===OPEN_HAND) {
+        const hand=option.id===OPEN_HAND;
         const push=node("select","","inline-select");
-        push.setAttribute("aria-label","Spinta lontano dal warlock");
-        for(const meters of [0,1.5,3]){
-          push.add(new Option(meters?"Sposta di "+meters.toLocaleString("it-IT")+" m":"Sposta a mano",String(meters)));
+        push.setAttribute("aria-label",hand?"Spinta lontano dal monaco":"Spinta lontano dal warlock");
+        for(const meters of (hand?[0,1.5,3,4.5]:[0,1.5,3])){
+          const entry=node("option",meters?"Sposta di "+meters.toLocaleString("it-IT")+" m":"Sposta a mano");
+          entry.value=String(meters);
+          push.append(entry);
         }
         push.value=String(state.pushMeters || 0);
         push.addEventListener("change",()=>{state.pushMeters=Number(push.value);renderState();});
-        extra.append(push,node("span","Verifica il percorso libero sulla mappa.","effect-hint"));
+        const container=node("span");
+        container.dataset.activationField="push";
+        container.append(push,node("span","Verifica il percorso libero sulla mappa.","effect-hint"));
+        extra.append(container);
       }
       // Open Hand Technique: the effect, each with its own save.
       if(option.choices) {
@@ -990,6 +998,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         || (option.damageOnFailedSave && state.saveOutcome==="passed");field("amount").disabled=busy;
       field("amount").placeholder=option.tempHp?"":amountHint(critical(option.dice)?.split(" · critico ").at(-1));
       if(field("choice")){field("choice").value=state.choice;field("choice").disabled=busy;}
+      if(field("push")) field("push").hidden=option.id===OPEN_HAND && (state.choice!=="push" || state.saveOutcome!=="failed");
       if(field("save")) field("save").hidden=!save;
       if(field("temp-hp")){field("temp-hp").hidden=!state.on;updateTempHp(field("temp-hp"),option,state);}
       if(field("burst")) updateBurst(field("burst"),option,state);
@@ -1188,7 +1197,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     palmBox.hidden=!palm;
     if(!palm) return;
     if(palmDraft.targetId!==target.id) palmDraft={targetId:target.id,outcome:"",amount:"",id:newAttackId()};
-    palmNote.textContent=`vibrazioni attive · TS Costituzione${palm.dc?` CD ${palm.dc}`:""}`;
+    const days=monkSummary(attackerCard())?.level;
+    palmNote.textContent=`vibrazioni attive · TS Costituzione${palm.dc?` CD ${palm.dc}`:""} · conferma lo stesso piano e il limite di ${days || "?"} giorni.`;
+    palmApply.textContent=palmDraft.outcome && palmDraft.outcome!=="none"?"Conferma i requisiti e risolvi":"Termina le vibrazioni";
     palmOutcomes.replaceChildren(...[["failed",`${outcomeButtonLabel("failed")} · 0 PF`],["passed",`${outcomeButtonLabel("passed")} · ${palm.dice}`],["none","Senza effetto"]].map(([value,label])=>{
       const button=node("button",label);button.type="button";button.dataset.outcome=value;
       button.setAttribute("aria-pressed",String(palmDraft.outcome===value));button.disabled=busy;

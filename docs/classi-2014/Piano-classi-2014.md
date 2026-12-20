@@ -62,7 +62,7 @@ Le regole generali sono state riscontrate sulle [Basic Rules 2014](https://www.d
 
 Dopo C0–C2 e W1–W5 sono stati completati i [lotti Warlock W6–W11](Completamento-Warlock.md). Il [registro di avanzamento](README.md) riporta i conteggi attuali e l’[audit delle espansioni](Audit-Warlock-espansioni.md) indica per ogni opzione ciò che rimane al tavolo. Le tabelle iniziali conservano la situazione del commit di partenza.
 
-Il [piano del Monaco M0–M10](Completamento-Monaco.md) è arrivato a M4. Dopo l’[audit M0](Audit-Monaco-2014.md) sono stati completati ki e meditazione, CA e movimento, aumenti e azioni del Monaco, reazioni e difese. Questi interventi contribuiscono a C5–C9 per questa classe. I lotti comuni restano aperti. Si prosegue con M5, Via della Mano Aperta. Il [registro della revisione](Registro-revisione.md) indica il percorso per tutte le classi e conserva i dubbi fino alla verifica finale.
+Il [piano del Monaco M0–M10](Completamento-Monaco.md) è arrivato a M5. Dopo l’[audit M0](Audit-Monaco-2014.md) sono stati completati ki e meditazione, CA e movimento, aumenti e azioni del Monaco, reazioni, difese e Via della Mano Aperta. Questi interventi contribuiscono a C5–C9 per questa classe. I lotti comuni restano aperti. Si prosegue con M6, Via dell’Ombra. Il [registro della revisione](Registro-revisione.md) indica il percorso per tutte le classi e conserva i dubbi fino alla verifica finale.
 
 Il lavoro appartiene al nucleo condiviso di Take Initiative in `obr-initiative`. Ogni riga è un obiettivo verificabile. Dove ci sono più famiglie, rilasciare e provare una famiglia per commit.
 

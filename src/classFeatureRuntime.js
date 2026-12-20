@@ -3,6 +3,8 @@ import { warlockPact } from "./warlockPact.js";
 import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import OBR from "@owlbear-rodeo/sdk";
+import { WHOLENESS, TRANQUILITY } from "./monkOptions.js";
+import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js";
 import { monkBonusPlan } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
 import { ID } from "./constants.js";
@@ -2150,8 +2152,10 @@ export async function activateClassFeature({
   const instanceId = createInstanceId();
   let activation = null;
   const itemIds = Array.from(new Set([sourceItem.id, ...resolvedTargetIds]));
+  const palm = replacePalm(renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD], feature.id, renewInstanceId),
+    feature.id, resolvedTargetIds[0]);
   activation = planClassFeatureActivation({
-    state: renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD], feature.id, renewInstanceId),
+    state: palm.state,
     feature,
     poolsById: CLASS_FEATURE_RESOURCE_POOL_BY_ID,
     characterBuild: profile.characterBuild,
@@ -2269,6 +2273,18 @@ export async function activateClassFeature({
   const activationOperations = Object.keys(instancesByTarget).length
     ? [{ type: "condition:add-instances", instancesByTarget }]
     : [];
+  activationOperations.unshift(...palm.operations);
+  if (feature.id === WHOLENESS) {
+    const meta = currentById.get(sourceItem.id)?.metadata?.[META_KEY] || {};
+    const amount = wholenessAmount(profile);
+    const change = calculateQuickHPChange({mode:QUICK_HP_MODES.HEAL,value:amount,hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp});
+    if (!change.changed) throw new Error("Nessun PF da recuperare.");
+    activationOperations.push({type:"hp:set",updates:[{
+      itemId:sourceItem.id,hp:change.afterHP,hpMax:change.hpMax,tempHp:change.afterTempHp,
+      hpIntent:{mode:QUICK_HP_MODES.HEAL,amount,eventId:instanceId},
+      expectedHP:metadataFieldExpectation(meta,"hp"),expectedHPMax:metadataFieldExpectation(meta,"hpMax"),
+    }]});
+  }
   if (renewInstanceId) activationOperations.unshift({
     type:"condition:remove-parent-effects", parentEffectIds:[renewInstanceId], conditionTypes:["class-feature"],
   });
@@ -2771,11 +2787,14 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
   const itemsById = new Map(sceneItems.map((item) => [item.id, item]));
   const resourceOperations = [];
   const preparingIds = [];
+  const wards = [];
   for (const member of members) {
     if (!groupRestBenefits(member, longRest)) continue;
     const item = itemsById.get(member.id);
     const profile = getInitiativeCard(item);
     const pools = restPools(item, profile, !longRest, meditated.has(member.id));
+    if (longRest) wards.push(...tranquilityRest(member.id, item.metadata?.[META_KEY]?.conditions,
+      getEnabledClassFeatures(profile).some(f=>f.id===TRANQUILITY)));
     if (longRest && spellbookPreparation(profile).preparing) preparingIds.push(member.id);
     if (!pools.length) continue;
     resourceOperations.push({
@@ -2798,6 +2817,7 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     ...planGroupRestReturnFromDeath({ members, longRest }),
     // CAP-MAXHP, decision M11: the pills of the maximum the rest outlasts (Aid, Harm), in the same command.
     ...planGroupRestPillEndings({ members, longRest }),
+    ...wards,
   ];
   const label = `${longRest ? "Riposo lungo" : "Riposo breve"} del gruppo · ${members.length} PG`;
   if (!operations.length) return { historyEntryId: "", members, hpUpdates, restoredIds: [], preparingIds, label };

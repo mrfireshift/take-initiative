@@ -49,6 +49,8 @@ import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { monkAttackPlan, monkStrike } from "./monkTurn.js";
+import { OPEN_HAND, PALM } from "./monkOptions.js";
+import { replacePalm } from "./monkHandCore.js";
 import { isMissileReturn, missileReturn } from "./monkDefenseCore.js";
 import { KI_POOL, monkSummary } from "./monkCore.js";
 import { consoleDashCount } from "./pcAttackTurnDashCore.js";
@@ -1017,10 +1019,10 @@ function activationBlocker(activation, { attack, sourceItem, targetItem, turn, u
 
 // The activations of this attacker for this attack: availability, dice, save and effect. riders and extras are the
 // ones chosen in the console (Wrath of the Order follows Divine Strike; Thunderbolt Strike needs lightning damage).
-export function pcAttackActivationOptions({ action, spellId = "", attackMode = "", sourceItem, targetItem = null, turnState = null, riders = [], extras = [], outcome = "" } = {}) {
+export function pcAttackActivationOptions({ action, monkMode = "", spellId = "", attackMode = "", sourceItem, targetItem = null, turnState = null, riders = [], extras = [], outcome = "" } = {}) {
   const attack = pcAttackResolvedAction(action, spellId, attackMode);
   if (!attack || !sourceItem) return [];
-  return activationOptionsFor(attack, { sourceItem, targetItem, turnState, outcome,
+  return activationOptionsFor(attack, { sourceItem, targetItem, turnState, outcome, monkMode,
     riderIds: riders.map((rider) => rider?.id).filter(Boolean),
     damageTypes: [...riders, ...extras].map((entry) => entry?.type).filter(Boolean) });
 }
@@ -1031,7 +1033,7 @@ function weaponDieOf(attack) {
   return match ? `1d${match[1]}` : null;
 }
 
-function activationOptionsFor(attack, { sourceItem, targetItem = null, turnState = null, riderIds = [], damageTypes = [], outcome = "" }) {
+function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = null, turnState = null, riderIds = [], damageTypes = [], outcome = "" }) {
   const sourceMeta = sourceItem.metadata?.[META_KEY] || {};
   const card = sourceMeta.initiativeCard || {};
   const turn = attackTurn(turnState);
@@ -1041,7 +1043,10 @@ function activationOptionsFor(attack, { sourceItem, targetItem = null, turnState
   return pcAttackActivationsForCard(card).map((activation) => {
     const effect = pcAttackActivationEffect(activation);
     const resources = activationResources(activation, card, state);
-    const reason = activationBlocker(activation, { attack, sourceItem, targetItem, turn, uses, turnState, riderIds,
+    const reason = activation.id === OPEN_HAND && (monkMode || attack.monkWeapon) && monkMode !== "flurry"
+      ? "Solo sui colpi della Raffica."
+      : activation.id === PALM && attack.monkWeapon === "weapon" ? "Serve un colpo senz’armi."
+      : activationBlocker(activation, { attack, sourceItem, targetItem, turn, uses, turnState, riderIds,
       damageTypes: [...weaponTypes, ...damageTypes], resources, card, state, effect, outcome });
     // The die is rolled once: it damages the target (damage) and/or a second creature (secondary). Inspiring Smite's dice
     // are a total of temporary hit points, never damage. An activation chosen before the roll deals its damage only if the
@@ -1492,7 +1497,7 @@ export function pcAttackPreview({
   const woven = wovenOption?.dice?.hit ? wovenOption : null;
   // Activations: only with an attack roll (on a miss only those used on the roll), checked like the riders.
   const activationOptions = ATTACK_ROLL_OUTCOMES.has(outcome) && activations.length && sourceItem
-    ? activationOptionsFor(attack, { sourceItem, targetItem, turnState, outcome, riderIds: chosenRiders.map((rider) => rider.id),
+    ? activationOptionsFor(attack, { monkMode, sourceItem, targetItem, turnState, outcome, riderIds: chosenRiders.map((rider) => rider.id),
       damageTypes: [...chosenRiders, ...chosenExtras].map((entry) => entry.type).filter(Boolean) }) : [];
   const chosenActivations = ATTACK_ROLL_OUTCOMES.has(outcome)
     ? activations.map((request) => passedSaveNoDamage({ ...request, option: activationOptions.find((entry) => entry.id === request.id) || null }))
@@ -1757,7 +1762,7 @@ export function buildPcAttackMutation({
     }
     woven = { ...option, amount: option.dice.hit ? damageAmount(weaponCantrip.amount) : null, secondary };
   }
-  const activationPlan = planPcAttackActivations({ requests: activations, attack, outcome, sourceItem, targetItem, turnState, turn,
+  const activationPlan = planPcAttackActivations({ requests: activations, monkMode, attack, outcome, sourceItem, targetItem, turnState, turn,
     attackInstanceId, chosenRiders, chosenExtras, secondaryItem, wovenSecondary: !!woven?.secondary, tempHpItems, burstItems,
     modeAmount, factor });
   // A monster's uses a day and recharge, on top of what the activations spent.
@@ -2093,7 +2098,7 @@ export function buildPcAttackMutation({
       }] : []),
     ] }] : []), ...conditionOperations, ...hitPlan.operations,
     ...(conditionOperations.length || hitPlan.operations.length ? [{ type: "condition:automate", subjectIds: [targetItem.id] }] : []), ...cantripOperations,
-    ...activationPillOperations, ...biteBonusOperations, ...(noOpportunity ? [noOpportunity.operation] : []),
+    ...(activationPlan.removals || []), ...activationPillOperations, ...biteBonusOperations, ...(noOpportunity ? [noOpportunity.operation] : []),
     ...(allyPlan ? [allyPlan.pill.operation, ...allyPlan.reaction.operations] : []),
     ...(missile ? [{ type:"condition:remove-instances", removals:[{itemId:sourceItem.id,instanceId:missile.instanceId}] }] : []),
     ...(linkEnds.length ? [{ type: "condition:remove-instances", removals: linkEnds.map(({ itemId, instanceId }) => ({ itemId, instanceId })) }] : []),
@@ -2204,7 +2209,7 @@ function passedSaveNoDamage(request, strip = false) {
   return zero ? { ...rest, amount: 0 } : rest;
 }
 
-function planPcAttackActivations({ requests = [], attack, outcome, sourceItem, targetItem, turnState, turn, attackInstanceId, chosenRiders, chosenExtras,
+function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome, sourceItem, targetItem, turnState, turn, attackInstanceId, chosenRiders, chosenExtras,
   secondaryItem = null, wovenSecondary = false, tempHpItems = [], burstItems = [], modeAmount = null, factor = "full" }) {
   const list = Array.isArray(requests) ? requests : [];
   const empty = { chosen: [], state: null, stateChanged: false, instancesByTarget: {}, pillFeatureIds: {}, conditions: [], notes: [], uses: [],
@@ -2215,7 +2220,7 @@ function planPcAttackActivations({ requests = [], attack, outcome, sourceItem, t
   const sourceMeta = sourceItem.metadata?.[META_KEY] || {};
   const card = sourceMeta.initiativeCard || {};
   const sourceName = sourceItem.name || sourceItem.id;
-  const options = activationOptionsFor(attack, { sourceItem, targetItem, turnState, outcome, riderIds: chosenRiders.map((rider) => rider.id),
+  const options = activationOptionsFor(attack, { monkMode, sourceItem, targetItem, turnState, outcome, riderIds: chosenRiders.map((rider) => rider.id),
     damageTypes: [...chosenRiders, ...chosenExtras].map((entry) => entry.type).filter(Boolean) });
   const groups = new Set();
   const originalState = normalizeClassFeatureState(sourceMeta[CLASS_FEATURE_STATE_FIELD]);
@@ -2286,7 +2291,9 @@ function planPcAttackActivations({ requests = [], attack, outcome, sourceItem, t
     const before = state;
     if (applies && effect?.kind === "pill") {
       const targetId = effect.self ? sourceItem.id : targetItem.id;
-      const plan = planActivationPill({ feature, card, state, sourceItem, targetId, turn, turnState, instanceId: `${attackInstanceId}:${activation.id}` });
+      const replaced = replacePalm(state, activation.id, targetId);
+      result.removals = [...(result.removals || []), ...replaced.operations];
+      const plan = planActivationPill({ feature, card, state:replaced.state, sourceItem, targetId, turn, turnState, instanceId: `${attackInstanceId}:${activation.id}` });
       if (!plan.ok) throw new Error(`${option.label}: ${activationPlanReason(plan)} Riapri l'attacco.`);
       state = plan.state;
       for (const instance of classFeatureConditionInstancesForActivation(feature, plan.instance, sourceName, card.characterBuild)) {
@@ -2305,8 +2312,13 @@ function planPcAttackActivations({ requests = [], attack, outcome, sourceItem, t
     if (applies && effect?.kind === "condition") result.conditions.push({ condition: effect.label, featureId: activation.id,
       ...(effect.expiry ? { expiry: { ...effect.expiry } } : {}) });
     if (applies && effect?.kind === "note") {
-      const push = option.id === "warlock-suppliche-occulte-deflagrazione-respingente" && request.pushMeters;
-      result.notes.push(`${option.label}: ${push ? "Spinto di " + push + " m lontano dal warlock." : effect.label}`);
+      if (option.id === OPEN_HAND && request.pushMeters) {
+        if (![1.5,3,4.5].includes(request.pushMeters)) throw new Error("Spinta della Mano Aperta fino a 4,5 m.");
+        result.notes.push(option.label + ": spinta di " + request.pushMeters + " m lontano dal monaco.");
+      } else {
+        const push = option.id === "warlock-suppliche-occulte-deflagrazione-respingente" && request.pushMeters;
+        result.notes.push(`${option.label}: ${push ? "Spinto di " + push + " m lontano dal warlock." : effect.label}`);
+      }
     }
     if (option.note) result.notes.push(`${option.label}: ${option.note}`);
     // What this activation spent, for the Combat Log (the resource as it was before and after).

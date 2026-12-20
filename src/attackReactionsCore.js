@@ -1,10 +1,11 @@
 import { ID } from "./constants.js";
 import { DAMAGE_TYPES, damageTypeLabel } from "./damageDefensesCore.js";
-import { hasReactionUsed } from "./reactionTrackerCore.js";
+import { hasReactionUsed, reactionBlocked } from "./reactionTrackerCore.js";
 import { spellbookGroupsForProfile } from "./spellbookCatalog.js";
 import { speciesFeaturesForProfile } from "./speciesTraitCore.js";
 import { featFeaturesForProfile } from "./featCatalog.js";
-import { totalCharacterLevel } from "./abilityModifiersCore.js";
+import { TRANQUILITY } from "./monkOptions.js";
+import { abilitySaveDC, totalCharacterLevel } from "./abilityModifiersCore.js";
 
 // CAP-REACTION, lotto 1 (PHB and Xanathar 2014): what an attack recorded in the PC attack console or the Boss console
 // meets on its target, shown under the target (the same place as Mirror Image):
@@ -72,9 +73,10 @@ export function attackTargetReactions({ target = null, attacker = null, attack =
   const attackerName = text(attacker?.name) || "L'attaccante";
   const pills = activePills(target);
 
-  const sanctuaryPill = pills.find((pill) => pill.mechanics?.sanctuary === true);
+  const sanctuaryPill = pills.find((pill) => pill.mechanics?.sanctuary === true || pill.effectId === TRANQUILITY);
   const casterCard = sanctuaryPill ? metaOf(byId.get(text(sanctuaryPill.sourceId))).initiativeCard || {} : {};
-  const dc = Number.isFinite(Number(casterCard.spellSaveDC)) && Number(casterCard.spellSaveDC) > 0
+  const dc = sanctuaryPill?.effectId === TRANQUILITY ? abilitySaveDC(metaOf(target).initiativeCard || {}, "wis")
+    : Number.isFinite(Number(casterCard.spellSaveDC)) && Number(casterCard.spellSaveDC) > 0
     ? Math.floor(Number(casterCard.spellSaveDC)) : null;
   // short: the datum that counts, on one line beside the button; text: the whole rule, in its tooltip.
   const sanctuary = sanctuaryPill ? {
@@ -121,7 +123,7 @@ export function attackTargetReactions({ target = null, attacker = null, attack =
   }
 
   const offers = [];
-  if (!hasReactionUsed(metaOf(target).conditions)) {
+  if (!hasReactionUsed(metaOf(target).conditions) && !reactionBlocked(metaOf(target).conditions)) {
     const castable = creatureCastableSpellIds(target);
     if (hit && attack.roll === true && castable.has("shield") && !hasActiveSpell(target, "shield")) {
       offers.push({ spellId: "shield", label: "Lancia Scudo", direct: true, short: "Reazione · +5 CA",
