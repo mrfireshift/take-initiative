@@ -1824,6 +1824,26 @@ export function prepareSpellThiefFeatureActivation({
   };
 }
 
+export async function applyMonkDiscipline({sourceId,featureId,ki,roll,outcome,prone,meters}={}) {
+  const sceneEpoch = currentSceneEpoch();
+  const {planMonkDiscipline} = await import("./monkElementCore.js");
+  const ids = await OBR.player.getSelection();
+  if (ids?.length !== 1 || ids[0] === sourceId) throw new Error("Seleziona solo la creatura bersaglio.");
+  const feature = getClassFeatureDefinition(featureId);
+  const {sourceItem:source, profile} = await loadEnabledClassFeatureSource(sourceId,feature);
+  const [[target],dpi,scale,turn] = await Promise.all([OBR.scene.items.getItems(ids),OBR.scene.grid.getDpi(),
+    OBR.scene.grid.getScale(),currentTurnState()]);
+  if (!target || !isCurrentSceneEpoch(sceneEpoch)) throw new Error("Verifica scena e bersaglio.");
+  const eventId = classFeatureStateOperationId("discipline");
+  const plan = planMonkDiscipline({feature,source,target,profile,dpi,scale,turnState:turn.state,eventId,ki,roll,outcome,prone,meters});
+  plan.operations.unshift({type:"class-feature:adjust-resource",sourceId,operationId:eventId,
+    pool:CLASS_FEATURE_RESOURCE_POOL_BY_ID.get(KI_POOL),characterBuild:profile.characterBuild,
+    adjustment:{delta:-ki},requireAvailable:true});
+  const mutation = await runEffectsMutation(plan.operations,{...plan.options,sceneEpoch});
+  requireAppliedEffectsMutation(mutation);
+  await refreshConditionLabels([sourceId,target.id]);
+}
+
 export async function resolvePactIntervention({ sourceId, featureId, damage, meters }) {
   const sceneEpoch = currentSceneEpoch();
   const ids = await OBR.player.getSelection();

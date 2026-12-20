@@ -172,6 +172,7 @@ import {
 import {
   activateClassFeature,
   resolvePactIntervention,
+  applyMonkDiscipline,
   applySorcerousRestoration,
   applyEldritchMaster,
   adjustClassFeatureResource,
@@ -199,7 +200,7 @@ import { FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
 import { speciesHealDice, speciesHpTraitAmount, speciesHpTraitAmountLabel, speciesReductionHint } from "./speciesHpTraitCore.js";
 import { speciesSpellCast, speciesSpellActionId, speciesSpellOpenRequest, speciesTraitSave } from "./speciesInnateSpellCore.js";
 import { ADEPT_ABILITIES } from "./featCatalog.js";
-import { SHADOW_ARTS, shadowSpells, monkSpellFeature } from "./monkOptions.js";
+import { SHADOW_ARTS, shadowSpells, monkSpellFeature, WHIP, AIR_FIST } from "./monkOptions.js";
 import { ARCANUM, MASTER, arcanumLevels, chosenArcanum, isWarlockSpell, invocationRuleId } from "./warlockOptions.js";
 import { perfBootPage } from "./perfProbe.js";
 import { rulesTextBlock } from "./rulesTextView.js";
@@ -2500,6 +2501,55 @@ async function openSpeciesSpell(feature) {
   await OBR.broadcast.sendMessage(TRACKER_PANEL_REQUEST_CHANNEL, { type: "open", ...request }, { destination: "LOCAL" });
 }
 
+function buildDisciplineControls(feature, state) {
+  const box = document.createElement("div");
+  box.className = "class-feature-special-controls";
+  const water = feature.id === WHIP;
+  const monk = monkSummary(profile,state);
+  const note = document.createElement("small");
+  const field = (tag, name) => {
+    const label = document.createElement("label");
+    label.textContent = name + " ";
+    const control = document.createElement(tag);
+    control.setAttribute("aria-label",name);
+    label.append(control);
+    box.append(label);
+    return control;
+  };
+  box.append(note);
+  const cost = field("select","Ki");
+  for (let k=2; k<=monk.current; k++) cost.add(new Option(k+" · "+(k+1)+"d10",String(k)));
+  const roll = field("input","Danni");
+  roll.type = "number";
+  roll.placeholder = "Totale";
+  roll.style.width = "76px";
+  const save = field("select",water?"TS Des":"TS For");
+  save.add(new Option("Esito",""));
+  save.add(new Option("Fallito","failed"));
+  save.add(new Option("Superato","passed"));
+  const move = field("select",water?"Tira":"Spingi");
+  move.add(new Option("Nessuno o a mano","0"));
+  for (let n=1; n<=(water?5:4); n++) move.add(new Option((n*1.5).toLocaleString("it-IT")+" m",String(n*1.5)));
+  const prone = field("input","Prono");
+  prone.type = "checkbox";
+  const update = () => {
+    const failed = save.value==="failed";
+    move.disabled = !failed;
+    prone.disabled = !failed || (water && Number(move.value)>0);
+    if (prone.disabled) prone.checked = false;
+    note.textContent = "Seleziona un bersaglio " + (water?"visibile ":"") + "entro 9 m. CD " + (monk.dc ?? "?")
+      + " · successo dimezza. Verifica prima il percorso libero.";
+  };
+  save.addEventListener("change",update);
+  move.addEventListener("change",update);
+  update();
+  box.append(classFeatureButton("Risolvi",feature.name,()=>applyMonkDiscipline({
+    sourceId:item.id,featureId:feature.id,ki:Number(cost.value),roll:Number(roll.value),outcome:save.value,
+    prone:prone.checked,meters:move.disabled?0:Number(move.value),
+  }),feature.name + " · risolta.",monk.current<2 || !monk.dc));
+  return box;
+}
+
 function buildSpeciesSpellControls(feature, state) {
   const controls = document.createElement("div");
   controls.className = "class-feature-special-controls";
@@ -3405,6 +3455,8 @@ function renderClassFeatures() {
             appendFeatureControl(buildWildMagicTidesControls());
           } else if (adapter === "spell-thief") {
             appendFeatureControl(buildSpellThiefControls(feature));
+          } else if (feature.id === WHIP || feature.id === AIR_FIST) {
+            appendFeatureControl(buildDisciplineControls(feature,state));
           } else if (feature.id === SHADOW_ARTS) {
             for (const id of shadowSpells) appendFeatureControl(buildSpeciesSpellControls(monkSpellFeature(feature,id), state));
           } else if (feature.speciesTeleport) {

@@ -6,6 +6,11 @@ export const OPPORTUNIST = SHADOW + "opportunista";
 export const shadowSpells = ["darkness","darkvision","pass-without-trace","silence","minor-illusion"];
 
 const ELEMENTS = "monaco-via-dei-quattro-elementi-discipline-elementali-";
+export const WHIP = ELEMENTS + "frusta-d-acqua";
+export const AIR_FIST = ELEMENTS + "pugno-dell-aria-inviolabile";
+export const FANGS = ELEMENTS + "zanne-del-serpente-di-fuoco";
+export const ATTUNEMENT = ELEMENTS + "sintonia-elementale";
+export const RIVER = ELEMENTS + "forma-del-fiume-fluente";
 // Spell level and ki cost are independent. Fly granted here can only affect the monk.
 const elementalSpells = new Map([
   ["colpo-della-cenere-turbinante", ["burning-hands",1,true]],

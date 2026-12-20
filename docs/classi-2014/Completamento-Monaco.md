@@ -2,7 +2,7 @@
 
 [Audit M0](Audit-Monaco-2014.md) · [Avanzamento delle dodici classi](README.md) · [Lotti comuni](Piano-classi-2014.md)
 
-**Stato** · M0–M7a completati. Prossimo lotto M7b.
+**Stato** · M0–M7b completati. Prossimo lotto M8.
 
 Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Monk) e del [multiclasse](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/customization-options#ClassFeatures). Per Difesa Senza Armatura si considera l’ordine delle classi nella scheda.
 
@@ -16,7 +16,7 @@ Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond
 | M5 | Completato | Via della Mano Aperta | M3–M4 | C8, C11 |
 | M6 | Completato | Via dell’Ombra e lancio con ki | M1, M3, C4 | C3, C5, C11 |
 | M7a | Completato | Via dei Quattro Elementi, scelte e dodici lanci | M1, M3, M6 | C1, C5, C11 |
-| M7b | Da fare | Cinque discipline senza lancio | M3, M7a | C5, C6, C9 |
+| M7b | Completato | Cinque discipline senza lancio | M3, M7a | C5, C6, C9 |
 | M8 | Da fare | Privilegi superiori, recuperi e competenze | M1, M4, M6 | C7–C9 |
 | M9 | Da fare | Cinque tradizioni delle espansioni e quattro opzioni di Tasha | M1–M8 | C5–C9, C11 |
 | M10 | Da fare | Collaudo dei profili e aggiornamento dell’audit | M1–M9 | C0, C11 |
@@ -131,6 +131,11 @@ Dividere il lavoro in passi verificabili usando [l’elenco delle 17 discipline]
 **Esito M7a** · Entrambe le build riuscite. Su 7.607 prove, Owlbear ne supera 7.598 e ne salta 9, VTT ne supera 7.606 e ne salta una. [Prove sui dodici lanci](../../test/monkElementSpells.test.js). In Chrome nel VTT Morsa del Vento del Nord passa da 3 a 4 ki e da uno a due bersagli. Con Monaco 9/Mago 4 e Saggezza +3 la CD è 16. Confermare su un bersaglio lascia 5 ki su 9. Annulla restituisce la spesa e conserva la magia del Mago nel libro.
 
 In Modifica, controllare le scelte segnalate anche sulle importazioni. Dal 6° il GM verifica lo scambio al passaggio di livello, perché la scheda conserva le scelte attuali. In Capacità il pannello propone i soli livelli ammessi. Per Volare, Forma Gassosa e Pelle di Pietra il lancio della disciplina è personale.
+
+**Esito M7b** · Entrambe le build riuscite. Su 7.612 prove, Owlbear ne supera 7.603 e ne salta 9, VTT ne supera 7.611 e ne salta una. La prima esecuzione Owlbear ha fallito A6 bis dell’archivio. Ripetuta l’intera suite a concorrenza 3 senza modifiche, con esito positivo. [Prove](../../test/monkElements.test.js) e [riferimento delle discipline](https://dnd5e.wikidot.com/monk:four-elements:disciplines).
+
+- Per Frusta o Pugno selezionare un bersaglio entro 9 m, spesa, danni totali e TS. Su fallimento indicare Prono e/o movimento consentito, dopo verifica del percorso. In Chrome nel VTT il Pugno con 3 ki, 17 danni e TS fallito ha portato il Monaco da 9 a 6 ki e il bersaglio da 30 a 13 PF, Prono e spostato di 3 m.
+- Attivare Zanne durante Attacco. La console applica fuoco e portata ai colpi senz’armi identificati. Il ki per il danno aggiuntivo è facoltativo per ciascun colpo a segno. Per Sintonia e Forma del Fiume, la scheda indica i limiti e l’eventuale spesa. Al tavolo si descrive o si disegna la modifica ambientale.
 
 ### M8 · Privilegi superiori e competenze
 

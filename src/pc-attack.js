@@ -15,7 +15,7 @@ import { PC_ATTACK_OUTCOME_LABELS, MAX_PC_ATTACK_EXTRAS, pcAttackPreview, pcAtta
   pcAttackCantripDiceFor, pcAttackCantripIds, pcAttackResolvedAction, pcAttackOutcomesFor, pcAttackSaveLabel, pcAttackDamageFactor,
   pcAttackCantripPillLabels, pcAttackWeaponCantripOptions, pcAttackActionWeaponCantripIds, pcAttackQuiveringPalm,
   pcAttackModeOptions, pcAttackAreaPreview, pcAttackAreaRowDamage, pcAttackActionPanelCantripIds, pcAttackSpellIds, pcAttackWithSpellType, pcAttackOpenSpellCast, pcAttackReadiedRelease,
-  pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackWeaponBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackPactHint, pcAttackPactWeapon, pcAttackKiWeapon, pcAttackDefenseText,
+  pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackWeaponBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackPactHint, pcAttackPactWeapon, pcAttackKiWeapon, fireSnakeStrike, pcAttackDefenseText,
   pcAttackRollBonus, pcAttackSaveDC } from "./pcAttackCore.js";
 import { pcAttackTargetFacts } from "./pcAttackTargetFactsCore.js";
 import { pcAttackHasStatblock, pcAttackStatblockLines } from "./pcAttackStatblockCore.js";
@@ -595,7 +595,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     return pcAttackRiderOptions({action:presentation?.action,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
       targetItem:isArea()?null:targetById(draft?.targetId),turnState:presentation?.turnState});
   }
-  const rawAttack=()=>pcAttackResolvedAction(presentation?.action,draft?.spellId,draft?.attackMode || "");
+  const rawAttack=()=>fireSnakeStrike(pcAttackResolvedAction(presentation?.action,draft?.spellId,draft?.attackMode || ""),
+    presentation?.item,presentation?.turnState?.round);
   const resolved=()=>monkStrike(rawAttack(),attackerCard(),draft?.monkAbility);
   const monkMode=$("monk-mode"),monkAbility=$("monk-ability");
   monkMode?.addEventListener("change",()=>{draft.monkMode=monkMode.value;renderState();});

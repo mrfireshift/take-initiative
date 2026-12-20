@@ -49,7 +49,7 @@ import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { monkAttackPlan, monkStrike } from "./monkTurn.js";
-import { OPEN_HAND, PALM, SHADOW_STEP } from "./monkOptions.js";
+import { OPEN_HAND, PALM, SHADOW_STEP, FANGS } from "./monkOptions.js";
 import { replacePalm } from "./monkHandCore.js";
 import { isMissileReturn, missileReturn } from "./monkDefenseCore.js";
 import { KI_POOL, monkSummary } from "./monkCore.js";
@@ -1043,7 +1043,9 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
   return pcAttackActivationsForCard(card).map((activation) => {
     const effect = pcAttackActivationEffect(activation);
     const resources = activationResources(activation, card, state);
-    const reason = activation.id === OPEN_HAND && (monkMode || attack.monkWeapon) && monkMode !== "flurry"
+    const reason = activation.id === FANGS && (attack.monkWeapon === "weapon" || attack.range !== "melee")
+      ? "Serve un colpo senz’armi."
+      : activation.id === OPEN_HAND && (monkMode || attack.monkWeapon) && monkMode !== "flurry"
       ? "Solo sui colpi della Raffica."
       : activation.id === PALM && attack.monkWeapon === "weapon" ? "Serve un colpo senz’armi."
       : activationBlocker(activation, { attack, sourceItem, targetItem, turn, uses, turnState, riderIds,
@@ -1417,7 +1419,14 @@ export function pcAttackPactHint(action, card, outsideAttackAction = false) {
     : "Arma del patto · competente e magica contro le difese non magiche.";
 }
 
-function withPactMagic(action, sourceItem) {
+export function fireSnakeStrike(action, sourceItem, round) {
+  if (action?.monkWeapon !== "unarmed" || action.range !== "melee" || !featureActive(sourceItem, FANGS, round)) return action;
+  const [base,...other] = action.components;
+  return {...action,reachFeet:(action.reachFeet || 5)+10,components:[{...base,type:"fire"},...other]};
+}
+
+function withPactMagic(action, sourceItem, round) {
+  action = fireSnakeStrike(action, sourceItem, round);
   const card = sourceItem?.metadata?.[META_KEY]?.initiativeCard;
   return pcAttackPactWeapon(action, card) || pcAttackKiWeapon(action, card) ? { ...action, magical: true } : action;
 }
@@ -1477,7 +1486,7 @@ export function pcAttackPreview({
     ? (attackMode ? "Freccia non disponibile per questo attacco." : pcAttackAction(action).source?.kind === "spell" ? "Scegli l'incantesimo." : "Scegli il trucchetto.")
     : "Azione di attacco non valida.", defenses: [], profileDefenses: {}, total: 0, hp: null };
   // A leveled spell (lotto L4): the type picked, and the cast this registration opens or continues.
-  const baseAttack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem);
+  const baseAttack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round);
   const attack = monkStrike(baseAttack,sourceItem?.metadata?.[META_KEY]?.initiativeCard || {},monkAbility);
   const reason = monkMode && monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode).reason;
   if (reason || (monkAbility && attack === baseAttack)) return {ready:false, blocker:reason || "Controlla le Arti Marziali.",
@@ -1693,7 +1702,7 @@ export function buildPcAttackMutation({
   const resolved = pcAttackResolvedAction(action, spellId, attackMode);
   if (!resolved) throw new Error(attackMode ? "Freccia non disponibile per questo attacco."
     : pcAttackAction(action).source?.kind === "spell" ? "Incantesimo non disponibile per questa azione." : "Trucchetto non disponibile per questa azione.");
-  const baseAttack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem);
+  const baseAttack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round);
   const attack = monkStrike(baseAttack, sourceItem.metadata?.[META_KEY]?.initiativeCard || {}, monkAbility);
   if (monkAbility && attack === baseAttack) throw new Error("Arti Marziali non disponibili. Verifica equipaggiamento e modificatori.");
   const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, useReaction || weaponCantrip || attackMode);

@@ -110,7 +110,7 @@ function planOperation(state, operation) {
   }
   if (operation.type === "class-feature:adjust-resource") {
     if (!operation.pool?.id) return { ok: false, reason: "resource-pool-missing" };
-    if (operation.requireAvailable && state.resources[operation.pool.id]?.current === 0) {
+    if (operation.requireAvailable && state.resources[operation.pool.id]?.current < Math.max(1, -Number(operation.adjustment?.delta || 0))) {
       return { ok:false, reason:"resource-exhausted" };
     }
     const result = planClassFeatureResourceAdjustment(
