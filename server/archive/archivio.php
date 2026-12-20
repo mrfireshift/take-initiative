@@ -10,7 +10,7 @@
 declare(strict_types=1);
 
 // The only line to change in the installed copy: where the configuration file is (see config.esempio.php).
-const TI_CONFIG_PATH = '/percorso/fuori/dal/sito/ti-archivio/config.php';
+const TI_CONFIG_PATH = '/volume1/ti-archivio/config.php';
 
 const TI_PROTOCOL = 2;
 const TI_SERVICE = 'take-initiative-archivio';
