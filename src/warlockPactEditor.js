@@ -1,3 +1,5 @@
+import { arcanumLevels, ARCANUM, chosenArcanum } from "./warlockOptions.js";
+import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { warlockPact } from "./warlockPact.js";
 import { spellbookSearchOptions, spellbookSpell } from "./spellbookCatalog.js";
 
@@ -6,13 +8,32 @@ export function renderPactEditor(box, profile, update) {
   const pact = warlockPact(profile);
   const { data, limit, maxLevel } = pact;
   box.replaceChildren();
-  box.hidden = !pact.tome && !pact.chain && !pact.talisman;
+  const enabled = getEnabledClassFeatures(profile);
+  const levels = enabled.some(f => f.id === ARCANUM) ? arcanumLevels(profile.characterBuild) : [];
+  box.hidden = !levels.length && !pact.tome && !pact.chain && !pact.talisman;
   if (box.hidden) return;
   const line = text => {
     const span = document.createElement("span");
     span.textContent = text;
     box.append(span);
   };
+  for (const level of levels) {
+    const title = "Arcano di " + level + "°";
+    const choices = profile.spellbook.spellIds.map(spellbookSpell).filter(s => s.level === level);
+    line(title + (choices.length ? " · scegli una magia da warlock" : " · aggiungi la magia al libro"));
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", title);
+    select.dataset.arcanum = String(level);
+    select.add(new Option("Scegli…", ""));
+    for (const spell of choices) select.add(new Option(spell.label, spell.id));
+    select.value = chosenArcanum(profile, level, id => spellbookSpell(id).level);
+    select.disabled = !choices.length;
+    select.addEventListener("change", () => update("arcana", { ...data.arcana, [level]:select.value }, true));
+    box.append(select);
+  }
+  if (levels.length && enabled.some(f => f.id === "warlock-versatilita-occulta")) {
+    line("Versatilità Occulta · al 12°, 16° e 19° puoi sostituire un Arcano dello stesso livello in alternativa al patto o a un trucchetto. Gli usi spesi restano tali.");
+  }
   const names = (key, title, count = 1) => {
     const input = document.createElement("input");
     input.dataset.pact = key;

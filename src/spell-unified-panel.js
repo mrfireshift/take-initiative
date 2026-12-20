@@ -52,6 +52,7 @@ import {
 } from "./spells-srd.js";
 import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
 import { getSpeciesSpellFeature, planSpeciesSpellCost, speciesSpellCast, speciesSpellFeatureId } from "./speciesInnateSpellCore.js";
+import { CHAINS, chainsTarget } from "./warlockTargets.js";
 import { spellRangeForCaster } from "./warlockChecks.js";
 import { featSpellcastingAbility } from "./featCatalog.js";
 import { abilitySaveDC } from "./abilityModifiersCore.js";
@@ -638,6 +639,21 @@ export function bootSpellUnifiedPanel(
       patchSession({ feedback: { state: "error", message: "Privilegio non più disponibile. Riapri il lancio dalla scheda." } }, { clearFeedback: false });
       return null;
     }
+    let targetOperation = null;
+    if (speciesCast?.feature.id === CHAINS) {
+      const ids = state.session.targetIds || [];
+      const [target] = ids.length === 1 ? await OBR.scene.items.getItems(ids).catch(() => []) : [];
+      if (!sceneLifecycle.isCurrent(operation)) return null;
+      const check = chainsTarget(caster.id, target?.id, target?.metadata?.[`${ID}/meta`], meta.classFeatureState?.resources);
+      if (check.error) {
+        patchSession({ feedback:{ state:"error", message:check.error } }, { clearFeedback:false });
+        return null;
+      }
+      if (check.confirm && !await askCast(operation, { title:"Tipo non disponibile", action:"Conferma",
+        subject:(target.name || "Il bersaglio") + " è un celestiale, un immondo o un elementale?" })) return null;
+      if (!sceneLifecycle.isCurrent(operation) || state.session.targetIds.length !== 1 || state.session.targetIds[0] !== target.id) return null;
+      targetOperation = check.operation;
+    }
     const cost = speciesCast
       ? planSpeciesSpellCost({ cast: speciesCast, sourceId: caster?.id, card: meta.initiativeCard,
         resources: meta.classFeatureState?.resources, phase: state.session.phase })
@@ -677,7 +693,7 @@ export function bootSpellUnifiedPanel(
     }
     const featDC = speciesCast ? null : featCastDC(caster, spell?.id);
     return {
-      extraOperations: [cost.operation, cost.slotOperation, cost.counterOperation, ...reaction.operations].filter(Boolean),
+      extraOperations: [cost.operation, cost.slotOperation, cost.counterOperation, targetOperation, ...reaction.operations].filter(Boolean),
       spellCost: cost.spent,
       slotLevel: cost.slotLevel,
       ...(Number.isInteger(speciesCast?.dc) ? { spellSaveDC: speciesCast.dc } : featDC !== null ? { spellSaveDC: featDC } : {}),

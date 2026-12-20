@@ -194,7 +194,7 @@ import { activationVisualHint, featurePassedByLabel, featureVisualHint, isManual
 import { FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
 import { speciesHealDice, speciesHpTraitAmount, speciesHpTraitAmountLabel, speciesReductionHint } from "./speciesHpTraitCore.js";
 import { speciesSpellCast, speciesSpellActionId, speciesSpellOpenRequest, speciesTraitSave } from "./speciesInnateSpellCore.js";
-import { ARCANUM, MASTER, arcanumLevels } from "./warlockOptions.js";
+import { ARCANUM, MASTER, arcanumLevels, chosenArcanum } from "./warlockOptions.js";
 import { perfBootPage } from "./perfProbe.js";
 import { rulesTextBlock } from "./rulesTextView.js";
 import { privateTextMissingNote } from "./privatePackCore.js";
@@ -2161,10 +2161,11 @@ function buildArcanumControls(state) {
   controls.className = "class-feature-special-controls";
   const known = (profile?.spellbook?.spellIds || []).map(spellbookSpell);
   for (const level of arcanumLevels(profile.characterBuild)) {
-    const spells = known.filter(spell => spell.level === level);
+    const chosen = chosenArcanum(profile, level, id => spellbookSpell(id).level);
+    const spells = known.filter(spell => spell.id === chosen);
     if (!spells.length) {
       const note = document.createElement("small");
-      note.textContent = `Aggiungi al libro l’Arcano di ${level}°.`;
+      note.textContent = `Scegli in Modifica → Incantesimi l’Arcano di ${level}°.`;
       controls.append(note);
       continue;
     }

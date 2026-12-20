@@ -1,0 +1,24 @@
+# Completamento del Warlock 2014
+
+Il [piano delle dodici classi](Piano-classi-2014.md) resta il riferimento per i lotti comuni. W1–W5 hanno introdotto lanci, risorse, patti e supporto alle 32 suppliche PHB. La [tabella corrente](README.md) distingue calcoli e gestione assistita. Non misura la fedeltà di ogni effetto.
+
+## Piano e criteri di verifica
+
+| Lotto | Obiettivo | Prova di accettazione |
+|---|---|---|
+| W6 | Catene di Carceri, Arcani e Versatilità Occulta | Un uso per bersaglio fino al riposo lungo. Un Arcano per livello, sostituzione senza recupero. Avvisi per le scelte incompatibili. |
+| W7 | Benedizione dell’Oscuro, Mente Risvegliata e aumenti | PF temporanei con conferma del GM e gestione del valore precedente. Distanza senza rivelare token. Scadenze per livello di classe. |
+| W8 | Automazioni parziali PHB | Spinta per colpo, rinnovo dei sensi, interruzione dell’invisibilità e distinzione tra attacco e azione. |
+| W9 | Interazioni di Tasha | Identità dei partecipanti, pagine distinte, portatore, reazioni e famiglio. Verifiche sulle risorse e sui bersagli. |
+| W10 | Audit delle espansioni | Inventario puntuale per fonte di suppliche e patroni, controlli per livello, costo e limiti. |
+| W11 | Collaudo complessivo | Profili dal 1° al 20°, multiclasse, Adepto Occulto, regressioni dei lotti, due build e prova nel VTT. |
+
+Le [regole del Warlock 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Warlock) e i dati disponibili nel progetto sono il riferimento. Per le opzioni di Tasha si usa anche l’estratto fornito dall’autore. Le deroghe restano visibili al GM.
+
+## Esiti e limiti
+
+### W6 · Scelte e limiti
+
+In Modifica → Incantesimi scegli una magia del libro per ciascun Arcano sbloccato. Per le vecchie schede monoclasse una sola candidata identifica l’Arcano. Se la scelta è ambigua o la scheda è multiclasse occorre indicarla. La sostituzione usa sempre il contatore di quel livello. Il GM verifica la lista, l’aumento di caratteristica e l’accordo su Versatilità Occulta. Gli avvisi mostrano i prerequisiti mancanti dopo il cambio.
+
+Catene di Carceri controlla una creatura alla volta e chiede conferma per un tipo ignoto. L’identità è quella del token. Il limite viene registrato con il lancio e cancellato al riposo lungo individuale o di gruppo. Una copia della creatura con un nuovo identificativo va verificata al tavolo.

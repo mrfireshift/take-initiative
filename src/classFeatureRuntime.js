@@ -2550,6 +2550,8 @@ export async function adjustClassFeatureResource(
 
 // Every resource pool of the character: those already in its state, those of its class, species and feat features
 // (spell slots included, resolved by id), and the uses of its spell quick actions with a counter of their own.
+import { chainsPool } from "./warlockTargets.js";
+
 function characterResourcePools(sourceItem, profile) {
   const currentState = getClassFeatureState(sourceItem);
   const poolIds = new Set(Object.keys(currentState.resources));
@@ -2567,7 +2569,7 @@ function characterResourcePools(sourceItem, profile) {
   const quickActionPools = (Array.isArray(profile.quickActions) ? profile.quickActions : [])
     .flatMap(quickActionResourcePools);
   return [
-    ...[...poolIds].map((poolId) => getClassFeatureResourcePool(poolId)).filter(Boolean),
+    ...[...poolIds].map((poolId) => getClassFeatureResourcePool(poolId) || chainsPool(poolId)).filter(Boolean),
     ...quickActionPools,
   ];
 }

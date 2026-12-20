@@ -60,6 +60,8 @@ Le regole generali sono state riscontrate sulle [Basic Rules 2014](https://www.d
 
 ## Piano di completamento
 
+Dopo C0–C2, il percorso specifico di classe prosegue nel [piano Warlock W6–W11](Completamento-Warlock.md). I risultati correnti sono nel [registro di avanzamento](README.md).
+
 Il lavoro appartiene al nucleo condiviso di Take Initiative in `obr-initiative`. I lotti sono proposte, senza modifiche applicate al plugin. Ogni riga è un obiettivo verificabile. Dove ci sono più famiglie, rilasciare e provare una famiglia per commit.
 
 ### Prima fase · Schede affidabili

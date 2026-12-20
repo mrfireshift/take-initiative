@@ -28,6 +28,10 @@ function uniqueSpellIds(values, limit) {
 // Keep dormant choices when a boon is changed. Only the active pact grants spells.
 function sanitizePact(value) {
   const data = {};
+  for (const level of [6, 7, 8, 9]) {
+    const id = spellIdValue(value?.arcana?.[level]);
+    if (id) (data.arcana ??= {})[level] = id;
+  }
   for (const [field, max] of [["cantrips", 3], ["rituals", 2], ["copies", 64], ["knownRituals", 64]]) {
     const ids = uniqueSpellIds(value?.[field], max);
     if (ids.length) data[field] = ids;

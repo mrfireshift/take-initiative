@@ -93,7 +93,7 @@ export function speciesSpellUses(feature, card = {}, resources = {}) {
 export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spellId = "" } = {}) {
   const origin = getSpeciesSpellFeature(speciesSpellFeatureId(actionId));
   const arcanum = origin?.id === ARCANUM;
-  const feature = arcanum ? arcanumSpellFeature(origin, spellId, getSpellDefinition(spellId)?.level, card) : origin;
+  const feature = arcanum ? arcanumSpellFeature(origin, spellId, getSpellDefinition(spellId)?.level, card, id => getSpellDefinition(id)?.level) : origin;
   if (!feature) return null;
   if (spellId && feature.innateSpell.spellId !== spellId) return null;
   const level = totalCharacterLevel(card?.characterBuild);

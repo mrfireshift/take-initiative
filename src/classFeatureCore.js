@@ -1418,6 +1418,10 @@ export function planClassFeatureResourceReset(
     );
     if (result.changed) changed = true;
     state = result.state;
+    if (pool.forgetOnReset === true) {
+      delete state.resources[poolId];
+      changed = true;
+    }
     resetPoolIds.push(poolId);
   }
   return { changed, state, poolIds: resetPoolIds };

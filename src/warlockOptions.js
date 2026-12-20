@@ -37,7 +37,16 @@ export function withArcanumLevels(feature, build) {
   return { ...feature, trackedResourcePoolIds: arcanumLevels(build).map(arcanumPoolId) };
 }
 
-export function arcanumSpellFeature(feature, spellId, level, card) {
+export function chosenArcanum(card, level, levelOf) {
+  const ids = card?.spellbook?.spellIds || [];
+  const explicit = card?.spellbook?.pact?.arcana?.[level];
+  if (explicit) return ids.includes(explicit) && levelOf(explicit) === level ? explicit : "";
+  const matches = ids.filter(id => levelOf(id) === level);
+  return card?.characterBuild?.length === 1 && matches.length === 1 ? matches[0] : "";
+}
+
+export function arcanumSpellFeature(feature, spellId, level, card, levelOf) {
+  if (!spellId || chosenArcanum(card, level, levelOf) !== spellId) return null;
   if (feature?.id !== ARCANUM || !card?.spellbook?.spellIds?.includes(spellId) ||
       !arcanumLevels(card.characterBuild).includes(level)) return null;
   return {
