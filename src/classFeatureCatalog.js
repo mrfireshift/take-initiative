@@ -17,6 +17,7 @@ import { SPECIES_FEATURES, SPECIES_RESOURCE_POOLS, speciesFeaturesForProfile } f
 import { FEATS, FEATS_FIELD, FEAT_FEATURES, FEAT_RESOURCE_POOLS, FEAT_THEME, featBorrowedPoolId, featChosenOptionIds,
   featFeaturesForProfile, sanitizeFeats } from "./featCatalog.js";
 import { SPELL_SLOT_RESOURCE_POOLS } from "./spellSlotCore.js";
+import { LAND_CHOICE, LAND_CIRCLE, landSpellsByLevel } from "./landCircleSpells.js";
 
 export { classFeatureIsReferenceOnly, classFeatureRuntimeSupport };
 
@@ -186,12 +187,15 @@ export function getAdditionalSubclassSpellEntries(profile, classId) {
   const subclass = CLASS_FEATURE_SUBCLASSES.find((entry) =>
     entry.id === classEntry.subclassId && entry.classId === wantedClassId
   ) || null;
-  const byLevel = subclass?.additionalSpellsByLevel;
+  const land = subclass?.id === LAND_CIRCLE
+    ? getEnabledClassFeatures(profile).find(feature => feature.parentFeatureId === LAND_CHOICE)
+    : null;
+  const byLevel = land ? landSpellsByLevel(land.id) : subclass?.additionalSpellsByLevel;
   if (!byLevel || typeof byLevel !== "object") {
     return { subclass, entries: [] };
   }
   return {
-    subclass,
+    subclass: land ? { ...subclass, name: subclass.name + " · " + land.name } : subclass,
     entries: Object.entries(byLevel)
       .filter(([level]) => Number(level) <= classEntry.level)
       .sort(([left], [right]) => Number(left) - Number(right))

@@ -3576,19 +3576,19 @@ function renderSpellbookEditor() {
     row.append(level, name, pin, manual, remove);
     return row;
   }));
-  renderSpellbookSubclassHelp();
+  previewClassSpells();
 }
 
 // Below the book: the spells the subclass gives (always there, not edited here) and, for a warlock, the spells
 // its patron adds to the list it chooses from, one click to put one in the book.
-function renderSpellbookSubclassHelp() {
-  const granted = subclassGrantedSpells(profile);
+function renderSpellbookSubclassHelp(draft) {
+  const granted = subclassGrantedSpells(draft);
   const note = $("spellbookGrantedNote");
   note.hidden = !granted.length;
   note.textContent = granted.length
     ? `🔒 Sempre preparati da ${granted[0].source || "sottoclasse"} (si aggiornano con il livello, non si modificano qui): ${granted.map((entry) => spellbookSpell(entry.spellId).label).join(", ")}.`
     : "";
-  const suggestions = subclassSuggestedSpells(profile)
+  const suggestions = subclassSuggestedSpells(draft)
     .filter((entry) => !draftSpellbook.spellIds.includes(entry.spellId));
   const box = $("spellbookSuggestions");
   box.hidden = !suggestions.length;
@@ -5030,6 +5030,15 @@ function syncClassChoiceWarnings() {
   }
 }
 
+function previewClassSpells() {
+  renderSpellbookSubclassHelp({
+    ...profile,
+    characterBuild: collectCharacterBuildEditor(),
+    classFeaturesConfigured: true,
+    enabledClassFeatureIds: [...draftEnabledFeatureIds],
+  });
+}
+
 function buildClassFeatureEditor() {
   const build = collectCharacterBuildEditor();
   const available = getAvailableClassFeatures(build);
@@ -5041,6 +5050,7 @@ function buildClassFeatureEditor() {
   }
 
   const list = $("classFeatureEditorList");
+  previewClassSpells();
   if (!available.length) {
     list.replaceChildren(classFeatureEmpty(
       build.length
@@ -5085,6 +5095,7 @@ function buildClassFeatureEditor() {
         draftEnabledFeatureIds.delete(feature.id);
       }
       syncClassChoiceWarnings();
+      previewClassSpells();
     });
     const copy = document.createElement("span");
     copy.className = "class-feature-editor-option-copy";

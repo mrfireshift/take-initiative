@@ -50,6 +50,9 @@ const parents = new Set(CLASS_FEATURES.filter(f => f.source === "phb2014").map(f
 export function phbCoverage(f) {
   if (f?.source !== "phb2014" || !f.classId) return null;
   const { id } = f;
+  if (f.parentFeatureId === "druido-circolo-della-terra-incantesimi-del-circolo") {
+    return { kind: "Meccanica", notes: "Incantesimi del terreno sempre preparati nel libro.", files: ["landCircleSpells.js"] };
+  }
   const notes=[],files=new Set(),cat=[]
   const add=(k,n,file)=>{cat.push(k);notes.push(n);files.add(file+'.js')}
   const adapter=classFeatureRuntimeSupport(f).adapter

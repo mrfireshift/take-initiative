@@ -77,7 +77,9 @@ for(const parent of new Set(ph.filter(f=>f.collection==='opzioni').map(f=>f.pare
 }
 const land=ph.filter(f=>f.parentFeatureId==='druido-circolo-della-terra-incantesimi-del-circolo').map(f=>{
  const p=profile('druido',20,f.subclassId,[f.parentFeatureId,f.id])
- return [f.name,...[3,5,7,9,20].map(l=>subclassGrantedSpells({...p,characterBuild:[{...p.characterBuild[0],level:l}]}).length)]
+ const counts = [3,5,7,9,20].map(l=>subclassGrantedSpells({...p,characterBuild:[{...p.characterBuild[0],level:l}]}).length)
+ check("terreno", f.id, counts, [2,4,6,8,8])
+ return [f.name,...counts]
 })
 const rows=ph.map(f=>{
   const id=f.id, s=src.find(x=>x.id===id), sub=db.sottoclassi.find(x=>x.id===f.subclassId)
