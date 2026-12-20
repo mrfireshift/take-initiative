@@ -11,6 +11,7 @@ import {
 } from "./exhaustionCore.js";
 import { normalizeSaveSpellAutomation } from "./saveSpellCore.js";
 import { carriageExitOf, spellCarriageExit } from "./zoneCarriageCore.js";
+import { slowFallReduction } from "./monkDefenseCore.js";
 import { ZONE_FALL_EFFECT_ID } from "./zoneLandingCore.js";
 import {
   DEATH_SAVE_DEAD_CONDITION,
@@ -1743,6 +1744,7 @@ export function buildReminderResolutionPlan({
   items = [],
   outcome = "",
   damageRoll = 0,
+  slowFall = false,
   // REMINDER_REMOVE_CONDITION_OUTCOME: the condition the creature drops (one of resolutionData.removableConditions).
   removeCondition = "",
   turbineSize = "",
@@ -1931,10 +1933,13 @@ export function buildReminderResolutionPlan({
   const damageDefenses = resolution.damage
     ? reminderDamageDefenseRows({ resolution, target, ignoredTypes: ignoredDefenses, source: itemsById.get(sourceId) || null })
     : [];
+  const reduction = slowFall && manualDamage && activationKind === "deferred-effect" && normalizedOutcome === "confirmed"
+    ? slowFallReduction(target, effectInstanceId) : 0;
+  if (slowFall && !reduction) return { status: "unsupported", message: "Caduta Lenta o reazione non disponibile." };
   const damage = reminderResolutionDamage(
     resolution,
     normalizedOutcome,
-    normalizedDamageRoll,
+    reduction ? Math.max(0, normalizedDamageRoll - reduction) : normalizedDamageRoll,
     spellDamageDefenseApplied(damageDefenses),
     evasion,
   );
@@ -2054,6 +2059,13 @@ export function buildReminderResolutionPlan({
   // The homebrew's cost: the source's reaction, in the same command, so one Undo gives both back. Nothing when its own
   // turn has begun since the turn that ended (the creature just before it, answered on its turn): it is back by then.
   let reaction = null;
+  if (reduction) {
+    const spend = planReactionSpend({ casterId: targetId, casterName: target.name,
+      conditions: { instances: conditionInstances(target) }, initiativeState: sceneMetadata?.[`${ID}/state`] });
+    if (spend.alreadyUsed) return { status: "unsupported", message: spend.message };
+    operations.push(...spend.operations);
+    if (spend.applies) reaction = { sourceId: targetId, sourceName: text(target.name, "", 100) };
+  }
   if (resolutionData.spendsSourceReaction === true && (normalizedOutcome === "apply" || removalName)) {
     const source = itemsById.get(sourceId);
     const state = sceneMetadata?.[`${ID}/state`] || null;

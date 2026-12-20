@@ -15,7 +15,7 @@ import { PC_ATTACK_OUTCOME_LABELS, MAX_PC_ATTACK_EXTRAS, pcAttackPreview, pcAtta
   pcAttackCantripDiceFor, pcAttackCantripIds, pcAttackResolvedAction, pcAttackOutcomesFor, pcAttackSaveLabel, pcAttackDamageFactor,
   pcAttackCantripPillLabels, pcAttackWeaponCantripOptions, pcAttackActionWeaponCantripIds, pcAttackQuiveringPalm,
   pcAttackModeOptions, pcAttackAreaPreview, pcAttackAreaRowDamage, pcAttackActionPanelCantripIds, pcAttackSpellIds, pcAttackWithSpellType, pcAttackOpenSpellCast, pcAttackReadiedRelease,
-  pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackWeaponBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackPactHint, pcAttackPactWeapon, pcAttackDefenseText,
+  pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackWeaponBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackPactHint, pcAttackPactWeapon, pcAttackKiWeapon, pcAttackDefenseText,
   pcAttackRollBonus, pcAttackSaveDC } from "./pcAttackCore.js";
 import { pcAttackTargetFacts } from "./pcAttackTargetFactsCore.js";
 import { pcAttackHasStatblock, pcAttackStatblockLines } from "./pcAttackStatblockCore.js";
@@ -67,6 +67,8 @@ import { renderAttackReactions } from "./attackReactionsView.js";
 import { reactionMissVisual, showMissVisual } from "./reactionMissVisual.js";
 import { REACTION_PROMPT_CONSOLE_HINT, createReactionPrompt, reactionPromptEffectText, reactionVisualTargetIds } from "./reactionPromptView.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
+import { deflectInputs } from "./monkDefenseInputs.js";
+import { isMissileReturn, rangedWeapon } from "./monkDefenseCore.js";
 import { isDamageRollReaction } from "./damageReactionCore.js";
 import { loadMonsterReactions, loadReactionSceneGrid } from "./reactionSceneContext.js";
 import { pcBreathAreaRuleId, pcMonsterAreaRuleId } from "./pcAttackBreathId.js";
@@ -559,6 +561,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     return rows.filter(row=>row.targetId===draft.targetId);
   }
   const damageReactionRequest=row=>({reactionId:row.reactionId,reactorId:row.reactorId,reactorName:row.reactorName,featureId:row.featureId,targetId:row.targetId,
+    ...(row.die?{die:row.die}:{}),...(row.catchMissile?{catchMissile:true}:{}),
     ...(row.amount!==""?{amount:Number(row.amount)}:{}),...(row.slotLevel!==""?{slotLevel:Number(row.slotLevel)}:{})});
   // A reduction asks the amount rolled at the table; Canzone di Difesa the slot's level.
   const damageReactionMissing=row=>{
@@ -605,7 +608,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     box.hidden=!draft || !action || !!(action.source || action.save || action.mode || action.spell || action.cantrip)
       || !card.characterBuild?.some(c=>c.classId==="monaco");
     if(box.hidden)return;
-    const choices=chosenWeaponCantrip(draft)?[]:monkAttackChoices(item,turn,action);
+    const choices=isMissileReturn(action.id) || chosenWeaponCantrip(draft)?[]:monkAttackChoices(item,turn,action);
     const abilities=["str","dex"].flatMap(id=>{
       const strike=monkStrike(action,card,id);
       return strike===action?[]:[{id,label:(id==="str"?"For":"Des")+" · tiro "+(strike.attackBonus>=0?"+":"")
@@ -2696,7 +2699,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const outcome=draft.outcome,hit=outcome==="hit" || outcome==="critical";
     if(!hit && outcome!=="failed" && outcome!=="passed" && outcome!=="miss") return null;
     const attack=resolved(),range=attack?.range==="melee"?"melee":attack?.range==="ranged"?"ranged":"";
-    const base={attackerId:presentation.item?.id || sourceId,targetIds:[draft.targetId],range,attackRoll:pcAttackOutcomesFor(attack).includes("hit"),
+    const base={attackerId:presentation.item?.id || sourceId,targetIds:[draft.targetId],range,weaponAttack:rangedWeapon(attack),attackRoll:pcAttackOutcomesFor(attack).includes("hit"),
       critical:outcome==="critical",damageTypes:(typedAttack()?.components || []).map(component=>component.type)};
     // Lot R3c: a miss allows the reactions after it (Riposte), shown once Registra is applied.
     if(outcome==="miss") return [{...base,trigger:"miss"}];
@@ -3001,12 +3004,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const button=damage?.querySelector?.('[data-magic-toggle="1"]'),hint=damage?.querySelector?.('[data-magic-hint="1"]');
     if(!button) return;
     const pact=pcAttackPactWeapon(presentation?.action,attackerCard());
-    const on=pact || presentation?.action?.magical===true;
+    const ki=pcAttackKiWeapon(presentation?.action,attackerCard());
+    const on=pact || ki || presentation?.action?.magical===true;
     button.setAttribute("aria-pressed",String(on));
-    button.disabled=busy || invalidated || pact;
-    button.title=pact?"Arma del patto · modifica il legame nella scheda.":on?"Arma magica: supera le difese ai danni non magici. La scheda lo ricorda; clic per toglierlo."
+    button.disabled=busy || invalidated || pact || ki || isMissileReturn(presentation?.action?.id);
+    button.title=ki?"Colpi Ki Potenziati · colpo senz’armi magico.":pact?"Arma del patto · modifica il legame nella scheda.":on?"Arma magica: supera le difese ai danni non magici. La scheda lo ricorda; clic per toglierlo."
       :"Arma magica? Clic per segnarla: la scheda lo ricorda per i prossimi attacchi.";
-    const text=pact?pcAttackPactHint(presentation.action,attackerCard(),!!(draft && chosenWeaponCantrip(draft))
+    const text=ki?button.title:pact?pcAttackPactHint(presentation.action,attackerCard(),!!(draft && chosenWeaponCantrip(draft))
       || !!(presentation.turnState?.order?.length && isOffTurn(presentation.turnState,sourceId))):on?"":pcAttackMagicHint(presentation?.action,attackerCard());
     if(hint){hint.textContent=text;hint.hidden=!text;}
   }
@@ -3014,7 +3018,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // defense the weapon now gets through starts struck through.
   async function toggleMagical() {
     const action=presentation?.action;
-    if(!action || pcAttackPactWeapon(action,attackerCard()) || !pcAttackMagicToggleable(action)) return;
+    if(!action || pcAttackKiWeapon(action,attackerCard()) || pcAttackPactWeapon(action,attackerCard()) || !pcAttackMagicToggleable(action)) return;
     const magical=action.magical!==true;
     await perform(async operation=>{
       await runtime.setPcAttackActionMagical({sourceId,actionId:action.id,magical});
@@ -3054,6 +3058,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // Off turn (another creature's turn, the Lair's, an Epic Action's) an attack is taken with the reaction: a checkbox
   // above Registra, on by default; with the reaction already used, a warning instead (the attack marks nothing).
   function attackReaction() {
+    if(isMissileReturn(presentation?.action?.id)) return null;
     if(!presentation || !draft || launching() || isArea() || !isOffTurn(presentation.turnState,sourceId)) return null;
     const conditions=presentation.item?.metadata?.[META_KEY]?.conditions;
     const instances={instances:Array.isArray(conditions)?conditions:conditions?.instances || []};
@@ -3105,6 +3110,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         select.value=row.slotLevel;
         select.addEventListener("change",()=>{row.slotLevel=select.value;renderState();});
         line.append(select);
+      } else if(row.reactionId==="deflect-missiles") {
+        deflectInputs(node,line,row,targetById(row.reactorId),busy,renderState);
       } else {
         const input=node("input");input.type="number";input.min="0";input.inputMode="numeric";input.value=row.amount;input.disabled=busy;
         input.placeholder=String(entry?.short || "").replace(/^−\s*/u,"");input.setAttribute("aria-label",`Riduzione di ${row.label}`);

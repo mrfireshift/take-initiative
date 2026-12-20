@@ -134,6 +134,8 @@ export function adjustForDamageReactions({ components = [], inputs = {}, factor 
       taken += take;
     }
     records.push({ reactionId: reaction.reactionId, reactorId: reaction.reactorId, amount: taken,
+      ...(reaction.reactionId === "deflect-missiles" && taken > 0 && rows.every(c => !Number(adjusted[c.id]))
+        ? { caughtType: rows[0].type } : {}),
       text: `${reaction.label} di ${reaction.reactorName}: −${taken}` });
   }
   const resistanceTypes = new Set();

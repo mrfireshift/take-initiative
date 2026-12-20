@@ -13,6 +13,7 @@ import { BOSS_ACTION_STATE_FIELD, bossInstanceForItem, isBossActionCreature, bui
   sanitizeBossAreaPlacement } from "./bossActionExecutionCore.js";
 import { bossCollapseMarkerSpec } from "./bossCollapseCore.js";
 import { createMonsterActionContext } from "./monsterActionContextCore.js";
+import { deflectOperations } from "./monkDefenseCore.js";
 import { planReactionFeatureSpend } from "./reactionFeatureRuntime.js";
 import { getEffectsMutationSceneContext, runEffectsMutation, requireAppliedEffectsMutation } from "./effectsMutations.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
@@ -302,7 +303,7 @@ export function createBossActionRuntime({
   }
   // Avvisi di reazione, lots R3b and R3b-4: the operations of the creatures that react to the damage
   // (reactionFeatureRuntime.js), added to the plan; plan.reactorIds, for their labels after the commit.
-  async function spendBossDamageReactions(plan,reactions,scope,actionInstanceId) {
+  async function spendBossDamageReactions(plan,reactions,scope,actionInstanceId,missileTarget="") {
     const ids=[...new Set(reactions.map(reaction=>String(reaction?.reactorId || "")).filter(Boolean))];
     const reactors=await api.scene.items.getItems(ids);
     if(!scope.isCurrent()) throw new Error("Scena cambiata: riapri la console Boss.");
@@ -312,7 +313,7 @@ export function createBossActionRuntime({
       const spend=planReactionFeatureSpend({reactorItem,reaction,initiativeState:scope.turnState,
         operationId:`${actionInstanceId}:${reaction?.reactorId}:${reaction?.reactionId}`});
       if(!spend.ok) throw new Error(spend.message);
-      plan.operations.push(...spend.operations);
+      plan.operations.push(...spend.operations, ...deflectOperations(plan,reactions,reactorItem,reaction,scope.turnState,missileTarget));
       if(spend.operations.length) plan.reactorIds.push(reactorItem.id);
     }
   }
@@ -413,7 +414,8 @@ export function createBossActionRuntime({
           // Avvisi di reazione, lot R3b (decision E3): the reactors' reaction and resource in the action's own command, read
           // again now; a reaction used meanwhile stops the commit with its reason, nothing written.
           if(!["miss"].includes(request.outcome) && Array.isArray(request.damageReactions) && request.damageReactions.length)
-            await spendBossDamageReactions(plan,request.damageReactions,scope,actionInstanceId);
+            await spendBossDamageReactions(plan,request.damageReactions,scope,actionInstanceId,
+              request.mode==="ranged" && action.execution?.attack?.type==="weapon" ? targetId : "");
         }
         // Strappare la Cucitura: the drawings of the seam it tears go once the tear is committed.
         if(group && action.execution.target.area?.shape==="seam")

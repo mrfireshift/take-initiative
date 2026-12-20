@@ -1,0 +1,33 @@
+# Revisione delle dodici classi 2014
+
+[Piano comune](Piano-classi-2014.md) · [Conteggi correnti](README.md)
+
+## Criterio di chiusura
+
+Per ogni voce separare quello che la scheda conserva, quello che il plugin può osservare durante il gioco e quello che il tavolo decide. Con una scelta del giocatore o una conferma del GM si possono comunque calcolare costo, CD, distanza, modificatori e durata, registrare gli effetti e annullarli insieme. Usare le funzioni esistenti in entrambe le versioni. Per un innesco esterno bastano un comando esplicito e lo stato necessario a proseguire. Per un privilegio puramente narrativo basta renderlo consultabile quando serve.
+
+Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, versioni e testi da verificare. Controllare anche le voci già classificate come meccaniche. Provare almeno soglie, multiclasse, scelta esclusiva, risorse, riposi e annullamento dove pertinenti. Conservare il quadro iniziale del piano comune e aggiornare i risultati correnti nell’indice. Chiudere con una verifica trasversale e una sola lista dei dubbi residui.
+
+## Avanzamento
+
+| Classe | Punto di ripresa |
+|---|---|
+| Warlock | [W1–W11](Completamento-Warlock.md) conclusi. Ricontrollo finale dei casi lasciati al GM. |
+| Monaco | [M0–M4](Completamento-Monaco.md) conclusi. Proseguire con le tre tradizioni PHB, i livelli superiori e le espansioni. |
+| Guerriero | C1 come base per le manovre. Verificare prima Attacco Extra, stili e critici condivisi. |
+| Barbaro | Verificare Ira, totem, difese e Critico Brutale. |
+| Ladro | Verificare Attacco Furtivo, reazioni e condizioni di Assassinio. |
+| Ranger | Distinguere le versioni, le scelte del Cacciatore e il compagno. |
+| Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
+| Bardo | Verificare Ispirazione, Segreti Magici e fonti degli incantesimi. |
+| Chierico | Verificare domini, Incanalare Divinità, distruzione dei non morti e riposi. |
+| Druido | Verificare Forma Selvatica, circoli e recuperi. |
+| Stregone | Verificare conversioni di slot e varianti di Metamagia al lancio. |
+| Mago | Verificare libro, scuole, Portento e Recupero Arcano. |
+
+Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
+
+## Dubbi da risolvere insieme a fine revisione
+
+- **Fonti** · Distinguere le regole controllate dai testi integrali delle espansioni ancora da confrontare. Riunire qui solo le differenze che cambiano una decisione al tavolo.
+- **Monaco, M4** · Gli attacchi a distanza importati in precedenza possono conservare solo il segno di magia, comune a incantesimi e armi magiche. Per i casi ambigui il GM può ignorare l’avviso. Una nuova importazione con codice di attacco esplicito distingue le due origini. Verificare a fine revisione se serve anche un selettore manuale per i vecchi profili.

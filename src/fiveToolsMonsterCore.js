@@ -125,6 +125,7 @@ function attackAction(name, text, extra, { magicWeapons = false } = {}) {
   const magical = kinds.some((code) => code.endsWith("s")) || (magicWeapons && kinds.some((code) => code.endsWith("w")));
   const base = { name, attack: { bonus: Number(bonus), type: ranged || !codes.includes("m") ? "ranged" : "melee",
     ...(reach ? { reach: Number(reach) } : {}), ...(normal ? { range: { normal, ...(longRange ? { long: longRange } : {}) } } : {}) },
+    ...(kinds.includes("rs") ? { spellAttack: true } : {}),
     ...(magical ? { magical: true } : {}), ...extra };
   // "9 (2d6 + 2) piercing damage in melee or 5 (1d6 + 2) piercing damage at range": two actions.
   const split = hit.match(new RegExp(`^(?:${DAMAGE}) in melee or (?:${DAMAGE}) at range\\.?(.*)$`));

@@ -2,7 +2,7 @@
 
 [Audit M0](Audit-Monaco-2014.md) · [Avanzamento delle dodici classi](README.md) · [Lotti comuni](Piano-classi-2014.md)
 
-**Stato** · M0–M3 completati. Prossimo lotto M4.
+**Stato** · M0–M4 completati. Prossimo lotto M5.
 
 Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Monk) e del [multiclasse](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/customization-options#ClassFeatures). Per Difesa Senza Armatura si considera l’ordine delle classi nella scheda.
 
@@ -12,7 +12,7 @@ Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond
 | M1 | Completato | Ki, CD e dado di Arti Marziali coerenti | M0 | C5, C7 |
 | M2 | Completato | Difesa, movimento senza armatura e aumenti | M1 | C6, C9 |
 | M3 | Completato | Attacco, colpi senz’armi e azioni bonus | M1–M2 | C6 |
-| M4 | Da fare | Reazioni, TS, difese e Colpo Stordente | M1, M3 | C6, C8, C9 |
+| M4 | Completato | Reazioni, TS, difese e Colpo Stordente | M1, M3 | C6, C8, C9 |
 | M5 | Da fare | Via della Mano Aperta | M3–M4 | C8, C11 |
 | M6 | Da fare | Via dell’Ombra e lancio con ki | M1, M3, C4 | C3, C5, C11 |
 | M7 | Da fare | Via dei Quattro Elementi e 17 discipline | M1, M3, M6 | C1, C5, C11 |
@@ -85,6 +85,12 @@ La copertura PHB passa da 13 a 19 meccaniche rispetto a M0. Arti Marziali e Atta
 - **Caduta Lenta.** A livello 4, con 23 danni da caduta, il massimo di 20 ne lascia 3. Verificare danno minore del massimo, reazione già spesa e annullamento.
 - **Colpo Stordente.** Provare colpo mancato e colpo in mischia valido, TS Cos riuscito e fallito. Al successo del TS il ki è speso ma il bersaglio non è stordito. Al fallimento verificare la scadenza alla fine del prossimo turno del monaco.
 - **Colpi Ki Potenziati ed Elusione.** Provare attacchi prima e dopo il 6° contro difese non magiche. Dal 7° verificare TS Des idoneo, danno dimezzato su fallimento, zero su successo e un TS non idoneo.
+
+**Esito M4** · Build Owlbear e VTT riuscite. Su 7.594 prove per piattaforma, Owlbear ne supera 7.585 e ne salta 9, VTT ne supera 7.593 e ne salta una. In Chrome headless su stanza VTT sintetica, 12 danni da arco ridotti a zero, presa e rilancio mancato lasciano 20 PF, 6 ki su 7 e una sola reazione spesa. Audit senza discrepanze su 160 profili e 4.277 confronti generali. [Difese del Monaco](../../src/monkDefenseCore.js) e [prove di integrazione](../../test/monkDefenses.test.js). Per i requisiti si applica il [Monaco 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Monk).
+
+- In combattimento, su un colpo con arma a distanza, scegliere Deviare Proiettili prima di registrare. Inserire il d10 fisico, oppure il totale se manca Des. Confermare la presa solo se una mano è libera e il proiettile è abbastanza piccolo. La riduzione completa apre **Rilancio** negli Attacchi del Monaco con ki disponibile. Risolverlo subito nella stessa reazione, entro il turno corrente. La console propone competenza, gittata 6/18 m e, con equipaggiamento idoneo, danno da Arti Marziali. Il GM controlla il proiettile effettivo e la gittata. Il ki si spende anche su un tiro mancato. Annullando il rilancio si recuperano il ki e la presa.
+- Per la caduta registrare il danno lordo nel promemoria e spuntare Caduta Lenta. Il calcolo precede le resistenze. A zero danni il personaggio resta in piedi. Fuori iniziativa manca un turno per ripristinare la reazione.
+- Contrassegnare il colpo senz’armi in scheda. Dal 6° supera le difese contro attacchi non magici e il GM può riapplicarle. Elusione tiene conto del tipo di TS e della regola del dimezzamento anche per azioni speciali. Colpo Stordente usa il percorso di spesa e TS della console.
 
 ### M5 · Via della Mano Aperta
 

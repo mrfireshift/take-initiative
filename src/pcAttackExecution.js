@@ -35,6 +35,7 @@ import { CLASS_FEATURE_STATE_FIELD, planClassFeatureResourceAdjustment } from ".
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { pcAttackFeatureState } from "./pcAttackFeatureFormCore.js";
 import { READIED_ACTION_CONDITION, conditionInstancesNamed, isOffTurn, planReactionSpend } from "./reactionTrackerCore.js";
+import { deflectOperations, isMissileReturn, missileReturn, rangedWeapon } from "./monkDefenseCore.js";
 import { planReactionFeatureSpend } from "./reactionFeatureRuntime.js";
 import { committedHpFor } from "./sharedHpViewCore.js";
 
@@ -186,7 +187,12 @@ export function createPcAttackRuntime({
     if(!isCurrentEpoch(epoch)) throw new Error("Scena cambiata: riapri l'attacco.");
     return {item,epoch,scene,turnState:metadata?.[ID+"/state"] || null,isCurrent:()=>isCurrentEpoch(epoch)};
   }
-  function attackOf(item,actionId) {
+  function attackOf(item,actionId,turnState) {
+    if(isMissileReturn(actionId)) {
+      const current=missileReturn(item,turnState);
+      if(!current || current.action.id!==actionId) throw new Error("Rilancio non disponibile.");
+      return pcAttackAction(current.action);
+    }
     // A dragonborn's breath weapon: built from the species trait, not stored among the quick actions.
     // A book's attack spells without an action on the sheet: built from the book, the same way.
     // An action a spell gives this creature (CAP-ORIGIN, Dragon's Breath): built from the pill on its token.
@@ -214,13 +220,16 @@ export function createPcAttackRuntime({
     // The console's picker (pcAttackPickerCore.js). Without an action: the last attack, else the first weapon; an actor
     // with spells and no attack opens with no action (the console shows its spells).
     const card=getCard(scope.item);
+    const grantedActions=spellGrantedActionsForItem(scope.item);
+    const missile=missileReturn(scope.item,scope.turnState);
+    if(missile) grantedActions.push(missile.action);
     const picker=pcAttackPickerEntries(card,{activeSpellIds:spellbookActiveSpellIds(scope.item?.metadata?.[`${ID}/meta`]),
-      grantedActions:spellGrantedActionsForItem(scope.item)});
+      grantedActions});
     // Trasformazioni (docs/PIANO_TRASFORMAZIONI.md): an action a pill gave that is gone (a form ended with Termina or at 0
     // HP, a spell's concentration over) opens the console on the default one, not on an error.
-    const asked=actionId && isSpellGrantActionId(actionId) && !spellGrantedActionForItem(scope.item,actionId)?"":actionId;
+    const asked=isMissileReturn(actionId) && missile?.action.id!==actionId?"":actionId && isSpellGrantActionId(actionId) && !spellGrantedActionForItem(scope.item,actionId)?"":actionId;
     const chosen=asked?null:pcAttackPickerDefault(picker,{lastAttack:scope.item?.metadata?.[`${ID}/meta`]?.pcAttackState?.lastAttack,attackOnly:true});
-    const action=asked || chosen?attackOf(scope.item,asked || chosen.actionId):null;
+    const action=asked || chosen?attackOf(scope.item,asked || chosen.actionId,scope.turnState):null;
     const items=await itemsRead;
     if(!scope.isCurrent()) throw new Error("Scena cambiata: riapri l'attacco.");
     const round=Number(scope.turnState?.round);
@@ -233,7 +242,7 @@ export function createPcAttackRuntime({
       targets,turnState:scope.turnState,sceneIdentity:scope.scene.sceneIdentity};
   }
   // Lot R3b: the operations of the creatures that react to the damage (reactionFeatureRuntime.js).
-  async function spendDamageReactions(reactions,plan,scope) {
+  async function spendDamageReactions(reactions,plan,scope,missileTarget="") {
     const ids=[...new Set(reactions.map(reaction=>String(reaction?.reactorId || "")).filter(Boolean))];
     const reactors=ids.length?await api.scene.items.getItems(ids):[];
     for(const reaction of reactions) {
@@ -241,7 +250,7 @@ export function createPcAttackRuntime({
       const spend=planReactionFeatureSpend({reactorItem,reaction,initiativeState:scope.turnState,
         operationId:`${plan.options?.commandId || "attack"}:${reaction?.reactorId}:${reaction?.reactionId}`});
       if(!spend.ok) throw new Error(spend.message);
-      plan.operations.push(...spend.operations);
+      plan.operations.push(...spend.operations, ...deflectOperations(plan,reactions,reactorItem,reaction,scope.turnState,missileTarget));
       if(spend.operations.length) plan.labelTargetIds=[...new Set([...(plan.labelTargetIds || []),reactorItem.id])];
     }
   }
@@ -251,7 +260,7 @@ export function createPcAttackRuntime({
     busy.add(sourceId);
     try {
       const scope=await session(sourceId);
-      const action=attackOf(scope.item,actionId);
+      const action=attackOf(scope.item,actionId,scope.turnState);
       // The definition the GM saw must be the one committed (the card assert guards the rest).
       if(request.expectedAction!==undefined && JSON.stringify(request.expectedAction)!==JSON.stringify(action))
         throw new Error("L'azione è cambiata nel profilo: riapri l'attacco.");
@@ -309,7 +318,8 @@ export function createPcAttackRuntime({
         // Avvisi di reazione, lot R3b (decision E3): the reactors' reaction and resource in the attack's own command, read
         // again now; a reaction used meanwhile stops the commit with its reason, nothing written.
         if(request.outcome!=="miss" && Array.isArray(request.damageReactions) && request.damageReactions.length)
-          await spendDamageReactions(request.damageReactions,plan,scope);
+          await spendDamageReactions(request.damageReactions,plan,scope,
+            rangedWeapon(action) && !request.attackMode && !request.weaponCantrip ? targetId : "");
         const meters=request.activations?.find(entry=>entry.id===REPELLING)?.pushMeters;
         if(meters) {
           const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);

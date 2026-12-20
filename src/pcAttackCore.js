@@ -49,6 +49,7 @@ import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { monkAttackPlan, monkStrike } from "./monkTurn.js";
+import { isMissileReturn, missileReturn } from "./monkDefenseCore.js";
 import { KI_POOL, monkSummary } from "./monkCore.js";
 import { consoleDashCount } from "./pcAttackTurnDashCore.js";
 import { resolveSpeedCheckTurn } from "./speedCheckCore.js";
@@ -109,10 +110,9 @@ export function pcAttackTargetConditionImmune(item, condition) {
     .some((name) => String(name || "").trim().toLocaleLowerCase("it") === wanted);
 }
 
-// Evasion on a monster's Dexterity save that halves (fase 5, lotto 2): a rogue of 7th level, or a monster with the
-// trait. Nothing on a success, half on a failure.
+// Evasion on Dexterity saves for half damage, including single shots and areas.
 export function pcAttackTargetEvasion(attack, item) {
-  if (!attack?.monster || pcAttackSave(attack) !== "dex" || !attack.saveHalf) return false;
+  if (!attack || pcAttackSave(attack) !== "dex" || !attack.saveHalf) return false;
   const card = item?.metadata?.[META_KEY]?.initiativeCard || {};
   return actorHasEvasion(card) || card[MONSTER_PROFILE_FIELD]?.evasion === true;
 }
@@ -1413,7 +1413,12 @@ export function pcAttackPactHint(action, card, outsideAttackAction = false) {
 }
 
 function withPactMagic(action, sourceItem) {
-  return pcAttackPactWeapon(action, sourceItem?.metadata?.[META_KEY]?.initiativeCard) ? { ...action, magical: true } : action;
+  const card = sourceItem?.metadata?.[META_KEY]?.initiativeCard;
+  return pcAttackPactWeapon(action, card) || pcAttackKiWeapon(action, card) ? { ...action, magical: true } : action;
+}
+
+export function pcAttackKiWeapon(action, card) {
+  return action?.monkWeapon === "unarmed" && getEnabledClassFeatureIds(card).has("monaco-colpi-ki-potenziati");
 }
 
 export function pcAttackMagicHint(action, card = {}) {
@@ -1476,7 +1481,8 @@ export function pcAttackPreview({
   if (attack.area) return { ready: false, blocker: "Attacco ad area: scegli le creature dell'area.", defenses: [], profileDefenses: {}, total: 0, hp: null };
   const card = sourceItem?.metadata?.[META_KEY]?.initiativeCard || {};
   // A miss or a passed save deals no damage (half with Potent Cantrip); extras only with a hit or a failed save.
-  const factor = pcAttackDamageFactor(attack, outcome, sourceItem?.metadata?.[META_KEY]?.initiativeCard);
+  const rawFactor = pcAttackDamageFactor(attack, outcome, sourceItem?.metadata?.[META_KEY]?.initiativeCard);
+  const factor = pcAttackTargetEvasion(attack, targetItem) ? evasionFactor(rawFactor) : rawFactor;
   const miss = factor === "zero";
   const extrasAllowed = extrasAllowedFor(attack, outcome);
   const chosenRiders = extrasAllowed ? riders : [];
@@ -1687,6 +1693,13 @@ export function buildPcAttackMutation({
   if (monkAbility && attack === baseAttack) throw new Error("Arti Marziali non disponibili. Verifica equipaggiamento e modificatori.");
   const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, useReaction || weaponCantrip || attackMode);
   if (monk.reason) throw new Error(monk.reason);
+  const missile = isMissileReturn(action.id) ? missileReturn(sourceItem, turnState) : null;
+  if (isMissileReturn(action.id)) {
+    if (missile?.action.id !== action.id || useReaction || monkMode || weaponCantrip || attackMode)
+      throw new Error("Rilancio non disponibile come azione o nuova reazione.");
+    monk.spend = true;
+    monk.label = "Rilancio";
+  }
   if (attack.area) throw new Error("Attacco ad area: registralo con le creature dell'area.");
   if (!pcAttackOutcomesFor(attack).includes(outcome))
     throw new Error(pcAttackSave(attack) ? "Scegli l'esito del tiro salvezza." : "Scegli l'esito dell'attacco.");
@@ -1697,7 +1710,8 @@ export function buildPcAttackMutation({
   const readiedHold = spellPlan?.readiedRelease
     ? pcAttackReadiedRelease({ sourceItem, spellId: attack.spell.spellId, turnState })
     : attack.cantrip ? pcAttackReadiedRelease({ sourceItem, spellId: attack.cantrip.spellId, turnState }) : null;
-  const factor = pcAttackDamageFactor(attack, outcome, sourceItem.metadata?.[META_KEY]?.initiativeCard);
+  const rawFactor = pcAttackDamageFactor(attack, outcome, sourceItem.metadata?.[META_KEY]?.initiativeCard);
+  const factor = pcAttackTargetEvasion(attack, targetItem) ? evasionFactor(rawFactor) : rawFactor;
   const miss = factor === "zero";
   const riderRequests = Array.isArray(riders) ? riders : [];
   const extraRequests = Array.isArray(extras) ? extras : [];
@@ -1754,7 +1768,7 @@ export function buildPcAttackMutation({
   if (monk.spend) {
     const card = sourceMeta.initiativeCard;
     const before = activationPlan.stateChanged || monsterSpend.changed ? featureState : sourceMeta[CLASS_FEATURE_STATE_FIELD];
-    if (!monkSummary(card,before)?.current) throw new Error("Ki insufficiente per la Raffica e le altre capacità.");
+    if (!monkSummary(card,before)?.current) throw new Error("Ki insufficiente per le capacità scelte.");
     featureState = planClassFeatureResourceAdjustment(before, getClassFeatureResourcePool(KI_POOL),
       card.characterBuild, {delta:-1}, card.abilityModifiers).state;
   }
@@ -2081,6 +2095,7 @@ export function buildPcAttackMutation({
     ...(conditionOperations.length || hitPlan.operations.length ? [{ type: "condition:automate", subjectIds: [targetItem.id] }] : []), ...cantripOperations,
     ...activationPillOperations, ...biteBonusOperations, ...(noOpportunity ? [noOpportunity.operation] : []),
     ...(allyPlan ? [allyPlan.pill.operation, ...allyPlan.reaction.operations] : []),
+    ...(missile ? [{ type:"condition:remove-instances", removals:[{itemId:sourceItem.id,instanceId:missile.instanceId}] }] : []),
     ...(linkEnds.length ? [{ type: "condition:remove-instances", removals: linkEnds.map(({ itemId, instanceId }) => ({ itemId, instanceId })) }] : []),
     // The release ends the hold (lot T6d): its concentration broken by its instance takes its record and its pill, hit
     // or miss, as the spell panel's release does; one Undo brings the hold back.

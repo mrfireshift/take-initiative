@@ -1,3 +1,4 @@
+import { slowFallReduction } from "./monkDefenseCore.js";
 import { setPicture } from "./iconGlyph.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID, REMINDER_HISTORY_REARM_CHANNEL, RUNTIME_CACHE_CLEANUP_CHANNEL } from "./constants.js";
@@ -185,6 +186,7 @@ let noticeLayoutRevision = 0;
 const resolutionDrafts = new Map<string, {
   outcome: string;
   damageRoll: string;
+  slowFall: boolean;
   turbineSize: string;
   turbineStrengthOutcome: string;
   ignoredDefenses: string[];
@@ -430,6 +432,7 @@ function resolutionDraftFor(activationId: string) {
   const draft = {
     outcome: "",
     damageRoll: "",
+    slowFall: false,
     // Twilight Sanctuary: the condition the creature drops (outcome REMINDER_REMOVE_CONDITION_OUTCOME).
     removeCondition: "",
     turbineSize: "",
@@ -843,11 +846,12 @@ function buildResolutionControls(line: HTMLElement, row: any) {
     defenseBox.hidden = true;
     controls.appendChild(defenseBox);
     let defenseTarget: any = null;
+    let reduction = 0;
     const renderDefenseChips = () => {
       const rows = defenseTarget
         ? reminderDamageDefenseRows({ resolution: row.resolution, target: defenseTarget, ignoredTypes: draft.ignoredDefenses })
         : [];
-      const roll = Math.max(0, Math.floor(Number(damageInput?.value) || 0));
+      const roll = Math.max(0, Math.floor(Number(damageInput?.value) || 0) - (draft.slowFall ? reduction : 0));
       const halves = !manualDamage && row.resolution?.damage?.onPassed === "half";
       defenseBox.replaceChildren(...rows.map((defenseRow: any) => {
         const numbers = { before: roll, after: defenseRow.ignored ? roll : spellDamageAfterDefense(roll, "full", defenseRow.defense) };
@@ -877,6 +881,16 @@ function buildResolutionControls(line: HTMLElement, row: any) {
     damageInput.addEventListener("input", renderDefenseChips);
     void OBR.scene.items.getItems([defenseTargetId]).then((items) => {
       defenseTarget = items?.[0] || null;
+      reduction = manualDamage ? slowFallReduction(defenseTarget, row.resolution?.effect?.instanceId) : 0;
+      if (reduction) {
+        const label = document.createElement("label");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = draft.slowFall;
+        box.addEventListener("change", () => { draft.slowFall = box.checked; renderDefenseChips(); });
+        label.append(box, " Caduta Lenta · −" + reduction + " · reazione");
+        controls.insertBefore(label, defenseBox);
+      } else draft.slowFall = false;
       renderDefenseChips();
     }).catch(() => {});
   }
@@ -1004,6 +1018,7 @@ function buildResolutionControls(line: HTMLElement, row: any) {
         },
         outcome: draft.outcome,
         damageRoll: draft.damageRoll,
+        ...(draft.slowFall ? { slowFall: true } : {}),
         ...(draft.removeCondition ? { removeCondition: draft.removeCondition } : {}),
         ...(draft.ignoredDefenses.length ? { ignoredDefenses: draft.ignoredDefenses } : {}),
         ...(turbine ? {

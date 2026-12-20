@@ -179,6 +179,7 @@ function monsterAttackDraft(entry, label, note, { resolveDamageType, resolveAbil
       ...(reach !== null ? { reachFeet: reach } : {}),
       ...(normal !== null ? { rangeFeet: { normal, ...(long !== null ? { long } : {}) } } : {}),
       // A magic weapon or a spell attack (lotto M5): ✦ Magica in the console.
+      ...(entry.spellAttack === true ? { spellAttack: true } : {}),
       ...(entry.magical === true || entry.magica === true ? { magical: true } : {}),
     });
     const onHit = monsterHitEffects(entry.onHit, where, unresolved, { resolveDamageType, resolveAbility });
