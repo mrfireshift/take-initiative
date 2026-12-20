@@ -4,11 +4,38 @@
 // image) come back, never the position: the creature may have moved in its form.
 // 16/11/2026: the form's portrait too, when chosen (mechanics.transformation.portrait): the token wears it, keeping its
 // footprint (setTokenPortrait), and gets its own image back at the end; the field keeps the image and its grid.
+// 20/12/2026 (INT-22): the Rune Knight's Giant's Might too: Large while it lasts, where there is room for it, then its own
+// size and place back. Whoever lacks the room keeps its size (giantRoom), and does not grow later on.
 // Pure: transformationTokenSize.js writes.
 import { MONSTER_TOKEN_SIZES, tokenCells } from "./tokenSizeCore.js";
 import { activeTransformation, sanitizeTransformationPortrait } from "./transformationFormsCore.js";
 
 export const TRANSFORMATION_TOKEN_BEFORE_FIELD = "transformationTokenBefore";
+
+export const GIANT_FEATURE_ID = "guerriero-cavaliere-runico-potenza-del-gigante";
+const GIANT_CELLS = MONSTER_TOKEN_SIZES.large.cells;
+// The frames of its clips (30 a second) at which the token changes size (featureScores.js).
+export const GIANT_FRAMES = Object.freeze({ grows: 18, ends: 11 });
+// The clips are sent once the command is done, after the pill: the size waits for their event, which gives the instant they
+// start on the host's clock (a cue: the moment, grows or ends, of the token). Without a host clock, or until the event comes,
+// the frames count from the pill, with a host clock 350 ms more for the opening clips (PREPARE_MS) and LATE ms for the event.
+export const GIANT_LATE_MS = 1500;
+const GIANT_CUE_MS = 5000;
+
+export function giantCue(event) {
+  if (event?.spellId !== GIANT_FEATURE_ID || !Number.isFinite(event.startAt) || !event.casterId) return null;
+  const moment = event.mode === "start" ? "grows" : event.mode === "end" ? "ends" : "";
+  return moment ? { tokenId: event.casterId, moment, at: event.startAt } : null;
+}
+
+// In ms from now (on the host's clock, if any), when the change of size is due; cued: counted from the clips' own instant.
+export function giantWait(moment, { now = null, cue = null } = {}) {
+  const frames = Math.round(GIANT_FRAMES[moment] * 1000 / 30);
+  if (Number.isFinite(now) && Number.isFinite(cue) && now - cue < GIANT_CUE_MS) return { ms: Math.max(0, cue + frames - now), cued: true };
+  return { ms: (Number.isFinite(now) ? (moment === "grows" ? 350 : 0) + GIANT_LATE_MS : 0) + frames, cued: false };
+}
+const activeGiant = (meta) => (Array.isArray(meta.classFeatureState?.instances) ? meta.classFeatureState.instances : [])
+  .find((entry) => entry?.featureId === GIANT_FEATURE_ID && entry.instanceId) || null;
 
 const isCreatureToken = (item) => item?.type === "IMAGE" && item.layer === "CHARACTER" && !item.attachedTo;
 
@@ -43,11 +70,31 @@ function tokenSnapshot(item) {
 }
 
 /**
+ * Where the centre of a token of one square goes when it takes four: the first corner of its square whose four are free of
+ * the other creatures in sight. null without room, or for a token that is that large already. Walls stay the GM's to judge.
+ */
+export function giantRoom(item, items = [], dpi = 150) {
+  const cells = isCreatureToken(item) ? tokenCells(item) : 0;
+  if (!cells || cells >= GIANT_CELLS || !(dpi > 0)) return null;
+  const others = (Array.isArray(items) ? items : []).filter((entry) => isCreatureToken(entry) && entry.id !== item.id && entry.visible !== false);
+  for (const [x, y] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+    const at = { x: item.position.x + x * dpi / 2, y: item.position.y + y * dpi / 2 };
+    const taken = (other) => {
+      const apart = (GIANT_CELLS + (tokenCells(other) || 1)) / 2 * dpi - dpi * 0.1;
+      return Math.abs(other.position.x - at.x) < apart && Math.abs(other.position.y - at.y) < apart;
+    };
+    if (!others.some(taken)) return at;
+  }
+  return null;
+}
+
+/**
  * What the tokens need now:
  * - resize ([{ id, cells, before }]): the form's size;
  * - portrait ([{ id, portrait, before }]): the form's portrait on the token, or ([{ id, image, grid }]) its own image back
  *   while it stays in a form that has none (a new form);
- * - restore ([{ id, scale, image, grid }]): the form is gone, the token as it was.
+ * - restore ([{ id, scale, image, grid }]): the form is gone, the token as it was; after Giant's Might also { giant, position },
+ *   back to the square it grew from, wherever it has gone meanwhile.
  * before is what the field keeps, given with the first change of a token (null when the field has it already, or when
  * another entry of the same token gives it). A token whose geometry is unknown, a boss's (its own images), a token
  * already as the form wants it: nothing. A second pass after the writes finds nothing to do.
@@ -74,7 +121,35 @@ export function planTransformationTokenSizes(items = [], metaKey = "") {
       else if (!wanted && keptImage && item.image?.url !== keptImage.image.url) portrait.push({ id: item.id, ...keptImage });
       continue;
     }
-    if (kept !== undefined) restore.push({ id: item.id, scale: savedScale(kept), ...(savedImage(kept) || {}) });
+    if (kept?.giant && activeGiant(meta)) {
+      // Large again after a form taken meanwhile.
+      const now = tokenCells(item);
+      if (now && now !== GIANT_CELLS) resize.push({ id: item.id, cells: GIANT_CELLS, before: null });
+      continue;
+    }
+    if (kept !== undefined) {
+      const { x, y } = kept?.giant || {};
+      restore.push({ id: item.id, scale: savedScale(kept), ...(savedImage(kept) || {}),
+        ...(Number.isFinite(x) && Number.isFinite(y) ? { giant: true, position: { x: item.position.x - x, y: item.position.y - y } } : {}) });
+    }
   }
   return { resize, restore, portrait };
+}
+
+// The tokens of one square whose Giant's Might has just begun ([{ id, instanceId }]). One found already under way when the
+// scene opens kept its size for want of room, or by the GM's hand: not again.
+const GIANT_FRESH_MS = 10000;
+export function startingGiants(items = [], metaKey = "", now = Date.now()) {
+  return (Array.isArray(items) ? items : []).flatMap((item) => {
+    const meta = item?.metadata?.[metaKey] || {};
+    const giant = isCreatureToken(item) && !activeTransformation(meta) && !Object.hasOwn(meta, TRANSFORMATION_TOKEN_BEFORE_FIELD) ? activeGiant(meta) : null;
+    const cells = giant ? tokenCells(item) : 0;
+    return cells && cells < GIANT_CELLS && Math.abs(now - Number(giant.createdAt)) < GIANT_FRESH_MS ? [{ id: item.id, instanceId: giant.instanceId }] : [];
+  });
+}
+
+// The size Giant's Might gives, with what the token had: its scale, and how far its centre goes (giant).
+export function giantResize(item, position) {
+  return { id: item.id, cells: GIANT_CELLS, position, before: { scale: { x: Number(item.scale?.x) || 1, y: Number(item.scale?.y) || 1 },
+    giant: { x: position.x - item.position.x, y: position.y - item.position.y } } };
 }

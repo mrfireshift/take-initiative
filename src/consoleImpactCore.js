@@ -33,9 +33,9 @@ export function impactBatch(ids, timings, now) {
 }
 
 // A feature's clips: the creatures struck take their colour as the clips start; a blade or a blow (strike), as it lands.
-// contactMs: when it lands, if the clips say it themselves.
-export function featureImpactTimings(ids, startAt, score, contactMs = null) {
+// contactMs: when it lands, if the clips say it themselves; contacts: the same for each creature, where they differ.
+export function featureImpactTimings(ids, startAt, score, contactMs = null, contacts = null) {
   if (!Number.isFinite(startAt)) return [];
   const at = startAt + (Number.isFinite(contactMs) ? contactMs : score?.strike ? score.phases[0].accent * 1000 / 30 : 0);
-  return ids.map((tokenId) => ({ tokenId, at }));
+  return ids.map((tokenId) => ({ tokenId, at: Number.isFinite(contacts?.[tokenId]) ? startAt + contacts[tokenId] : at }));
 }

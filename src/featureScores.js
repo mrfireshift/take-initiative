@@ -52,6 +52,35 @@ export const whirlDelay = (angle) => { for (let frame = 5; frame < 40; frame++) 
 // Where the swarm's gust or a leap may go: metres of the rule, as the feet the map's tool measures.
 export const placeRangeFeet = (score) => Math.round((score?.placeMeters || 9) / 0.3);
 
+// The Fighter. What its clips say by the order of the creatures: selected on the map, or named by the attack console.
+const ANYWHERE = Infinity;
+const fighter = { ...holy, count: 1, areaTargets: false };
+const ADEPT = "talento-adepto-marziale-";
+const MANEUVERS = "guerriero-maestro-di-battaglia-manovre-";
+const ARROWS = "guerriero-arciere-arcano-tiro-arcano-freccia-";
+const RUNES = "guerriero-cavaliere-runico-intagliatore-di-rune-runa-";
+const PSIONIC = "guerriero-guerriero-psionico-";
+// The same maneuver from the Battle Master and from the feat: each phase with an id of its own.
+const maneuvers = (slug, score) => [MANEUVERS, ADEPT].map((prefix, index) => ({ ...fighter, id: `${prefix}${slug}`, ...score(index ? `${slug}-adept` : slug) }));
+const onSelf = (id, name, level, clip, side, frames, accent, more = {}) => ({ ...fighter, id, name, level, excludeSelf: false, ...more,
+  phases: [gesture(clip, "c", frames, accent, 0, { side })] });
+const blow = (use, done) => [gesture("f-maneuver-A", "c", 22, 6, 0, { id: `f-maneuver-A-${use}`, side: 640, aim: true }), ...done];
+const stays = (clip, side, at, more = {}) => ({ ...answered(clip, at), side, ...more });
+// shot: the arrow's flight. The clip starts so that its frame lands falls as the tip reaches the creature: at, when the flight
+// starts; frames, how long the tip travels (partyLayers.js).
+const STRAIGHT = { at: 7, frames: 13, lands: 7 };
+const CURVED = { at: 6, frames: 18, lands: 14 };
+const flight = (use, more = {}) => ({ id: `f-arrow-flies-A-${use}`, clip: "f-arrow-flies-A", phase: "travel", anchor: "ray", side: 320, width: 1120, distance: 800, dpi: 160,
+  frames: 16, accent: 8, at: 7, ...more });
+const curve = (use, more = {}) => flight(use, { id: `f-arrow-curves-A-${use}`, clip: "f-arrow-curves-A", side: 560, frames: 22, accent: 11, at: 6, ...more });
+const arrow = (use, done, flies = flight(use)) => [gesture("f-arrow-leaves-A", "c", 22, 8, 0, { id: `f-arrow-leaves-A-${use}`, side: 640, aim: true }), flies, ...done];
+const pierced = (clip, side, frames, accent, more = {}) => answer(clip, frames, accent, 0, 0, { side, aim: true, shot: STRAIGHT, ...more });
+// A save passed: the arrow lands all the same, without its magic.
+const landed = (use, more = {}) => pierced("f-arrow-lands-A", 720, 28, 7, { id: `f-arrow-lands-A-${use}`, when: "passed", ...more });
+const bound = (opens, holds, when) => [pierced(opens, 720, 48, 7, when), { ...stays(holds, 720, 36), aim: true, shot: STRAIGHT, ...when }];
+const rune = (clip) => gesture(clip, "c", 50, 15, 0, { side: 720 });
+const guard = (use) => [answer("f-parry-A", 36, 7, 0, 0, { id: `f-parry-A-${use}`, side: 640, fallen: true, aim: true })];
+
 // hint: what the sheet and the console say when the clips need a token selected on the map.
 export const featureVisualHint = (featureId) => featureScores.find((score) => score.id === featureId)?.hint || "";
 // The damage types a feature's clips tell apart, for the one the GM chooses in the console.
@@ -85,6 +114,15 @@ export const featurePassedByLabel = (featureId) => featureScores.find((score) =>
 // The variant chosen, for the loops that tell them apart.
 export const featureLoopFacts = (featureId, choiceId) => (choiceId && featureScores.some((score) => score.id === featureId && score.byChoice)
   ? { facts: { element: choiceId } } : {});
+
+// on: clips with a point to choose, offered on the card of another feature that has more than one (Telekinetic Adept).
+export const placedFeatureVisuals = (featureId) => featureScores.filter((score) => score.on === featureId);
+// guards: the clips stand between whoever is protected (the character itself, or the one chosen) and whoever struck.
+export const guardsFeature = (featureId) => featureScores.some((score) => score.id === featureId && score.guards);
+// ordered: the creatures are selected as the blow goes. from: the one it leaves for the last; before: the one it came from.
+// Of three, with two alone, the one struck in between is the character.
+export const orderedFacts = (score, sourceId, ids) => (!score?.ordered || ids.length < 2 ? {} : ids.length > 2 ? { before: ids[0], from: ids[1] }
+  : score.ordered > 2 ? { before: ids[0], from: sourceId } : { from: ids[0] });
 
 // A blow whose clips have a cue of their own, beside those of the activation (Slayer's Prey).
 export const strikesOnCue = (featureId) => featureScores.some((score) => score.id === featureId && score.strike && score.phases.some((phase) => phase.when === "hit"));
@@ -849,5 +887,146 @@ export const featureScores = [
   { ...holy, id: `${WARLOCK}la-lama-del-sortilegio-armatura-dei-sortilegi`, name: "Armatura dei Sortilegi", level: 10, count: 1, areaTargets: false, manual: true,
     needsTarget: true, optionalTargetMeters: Infinity, hint: "Seleziona sulla mappa chi attacca il warlock.", phases: [
     gesture("f-hex-armor-A", "c", 36, 10, 0, { side: 800, aim: true }),
+  ] },
+
+  // INT-22 · The approved Fighter. Its clips follow the blow: a maneuver is one gesture for all of them, then what becomes of
+  // the creature; an arrow is seen to its mark, however far. outcomes: a save passed shows the blow without its effect.
+  onSelf("guerriero-recuperare-energie", "Recuperare Energie", 1, "f-second-wind-A", 560, 50, 16, { bySpend: true, signAlone: true, manual: true }),
+  onSelf("guerriero-azione-impetuosa", "Azione Impetuosa", 2, "f-action-surge-A", 480, 14, 5),
+  onSelf("guerriero-campione-sopravvissuto", "Sopravvissuto", 18, "f-survivor-A", 480, 34, 9, { manual: true }),
+  onSelf("guerriero-samurai-spirito-combattivo", "Spirito Combattivo", 3, "f-fighting-spirit-A", 560, 48, 17, { bySpend: true, signAlone: true, manual: true }),
+  onSelf("guerriero-samurai-forza-di-fronte-alla-morte", "Forza di Fronte alla Morte", 18, "f-indomitable-A", 720, 58, 21),
+  onSelf("guerriero-cavaliere-mistico-arma-vincolata", "Arma Vincolata", 3, "f-bonded-weapon-A", 560, 44, 15, { manual: true }),
+
+  // Battle Master, and the feat's two maneuvers. The gesture lands at 6, and so does what it does.
+  ...maneuvers("attacco-minaccioso", (use) => ({ name: "Attacco Minaccioso", level: 3, strike: "target", phases: blow(use, [
+    answer("f-blade-menace-A", 48, 13, 1, 0, { id: `f-blade-menace-A-${use}`, side: 720, when: "failed" }),
+    stays("f-blade-menace-held-A", 560, 35, { id: `f-blade-menace-held-A-${use}`, when: "failed" }),
+  ]) })),
+  ...maneuvers("attacco-con-spinta", (use) => ({ name: "Attacco con Spinta", level: 3, strike: "target", optionalTargetMeters: ANYWHERE, hint: SPENT_ON, phases: blow(use, [
+    answer("f-pushing-A", 34, 4, 2, 0, { id: `f-pushing-A-${use}`, side: 640, aim: true, when: "failed" }),
+  ]) })),
+  ...maneuvers("attacco-disarmante", (use) => ({ name: "Attacco Disarmante", level: 3, strike: "target", optionalTargetMeters: ANYWHERE, hint: SPENT_ON, phases: blow(use, [
+    answer("f-disarming-A", 48, 5, 1, 0, { id: `f-disarming-A-${use}`, side: 720, when: "failed" }),
+  ]) })),
+  // Sweeping Attack: from the first creature (from) to the second. eachLands: each takes its colour as its own clip lands.
+  ...maneuvers("attacco-con-spazzata", (use) => ({ name: "Attacco con Spazzata", level: 3, count: 2, strike: "target", onward: true, eachLands: true, ordered: 2,
+    optionalTargetMeters: ANYWHERE, hint: "Per l'animazione, seleziona in quest'ordine il bersaglio e la seconda creatura.", phases: blow(use, [
+    answer("f-sweeping-A", 28, 5, 6, 0, { id: `f-sweeping-A-${use}`, side: 560, who: "to", passing: true, aim: true }),
+  ]) })),
+  ...maneuvers("incoraggiamento", (use) => ({ name: "Incoraggiamento", level: 3, optionalTargetMeters: ANYWHERE, hint: "Per l'animazione, seleziona sulla mappa l'alleato.", phases: [
+    answer("f-rallying-A", 48, 20, 0, 0, { id: `f-rallying-A-${use}`, side: 560 }),
+  ] })),
+  // guards: the blade stands between the one protected (fallen) and the attacker; with no attacker on the map, to the right.
+  ...maneuvers("parata", (use) => ({ name: "Parata", level: 3, count: 2, excludeSelf: false, guards: "self", optionalTargetMeters: ANYWHERE,
+    hint: "Per l'animazione, seleziona chi ha colpito.", phases: guard(use) })),
+  { ...fighter, id: "guerriero-cavaliere-errante-manovra-protettrice", name: "Manovra Protettrice", level: 7, count: 2, excludeSelf: false, guards: "chosen", onMiss: true,
+    byReaction: true, signAlone: true, hint: "Per l'animazione, seleziona chi è protetto e chi attacca.", phases: guard("warding") },
+  { ...fighter, id: "guerriero-cavaliere-errante-marchio-incrollabile", name: "Marchio Incrollabile", level: 3, phases: [
+    answer("f-brand-A", 48, 12, 0, 0, { side: 560 }),
+    stays("f-brand-held-A", 560, 34),
+  ] },
+  { ...fighter, id: "guerriero-cavaliere-mistico-carica-arcana", name: "Carica Arcana", level: 15, excludeSelf: false, place: "leap", placeMeters: 9, pace: { hide: 6, move: 9, show: 17 },
+    placeHint: "Con Azione Impetuosa, fino a 9 m: scegli la casella e la pedina ricompare lì.", phases: [
+    gesture("f-charge-leaves-A", "origin", 24, 6, 0, { side: 640, aim: true }),
+    gesture("f-charge-lands-A", "dest", 30, 6, 11, { side: 640, aim: true }),
+  ] },
+
+  // Arcane Archer. The arrow leaves, flies and lands at any distance; what it carries is there as the tip arrives.
+  ...[["afferrante", "Freccia Afferrante", "f-brambles-A", "f-brambles-held-A", {}], ["ammaliante", "Freccia Ammaliante", "f-arrow-charm-A", "f-arrow-charm-held-A", { when: "failed" }],
+    ["d-ombra", "Freccia d'Ombra", "f-shadow-arrow-A", "f-shadow-arrow-held-A", { when: "failed" }], ["indebolente", "Freccia Indebolente", "f-enfeeble-A", "f-enfeeble-held-A", { when: "failed" }],
+  ].map(([slug, name, opens, holds, when]) => ({ ...fighter, id: `${ARROWS}${slug}`, name, level: 3, strike: "target", eachLands: true,
+    phases: arrow(slug, [...bound(opens, holds, when), ...(when.when ? [landed(slug)] : [])]) })),
+  { ...fighter, id: `${ARROWS}esiliante`, name: "Freccia Esiliante", level: 3, strike: "target", eachLands: true, phases: arrow("esiliante", [
+    pierced("f-arrow-banish-A", 720, 50, 7, { when: "failed" }),
+    landed("esiliante"),
+    { ...answer("f-arrow-banish-back-A", 42, 12, 0, 0, { side: 720 }), phase: "end" },
+  ]) },
+  // Bursting Arrow sticks in at 6 and bursts at 13: the creatures around take their colour then.
+  { ...fighter, id: `${ARROWS}esplosiva`, name: "Freccia Esplosiva", level: 3, strike: "target", eachLands: true, optionalTargetMeters: ANYWHERE, hint: SPENT_ON, phases: arrow("esplosiva", [
+    pierced("f-arrow-bursts-A", 1040, 48, 13, { shot: { ...STRAIGHT, lands: 6 } }),
+  ]) },
+  // No attack roll: Seeking Arrow turns to its creature; Piercing Arrow goes through every one on a line of nine metres (line,
+  // in squares), each struck as the tip passes.
+  { ...fighter, id: `${ARROWS}cercatrice`, name: "Freccia Cercatrice", level: 3, eachLands: true, optionalTargetMeters: ANYWHERE, hint: SPENT_ON, phases: arrow("cercatrice", [
+    pierced("f-arrow-seeks-A", 800, 46, 14, { shot: CURVED }),
+  ], curve("cercatrice")) },
+  { ...fighter, id: `${ARROWS}perforante`, name: "Freccia Perforante", level: 3, count: 16, areaTargets: true, eachLands: true, optionalTargetMeters: ANYWHERE,
+    hint: "Per l'animazione, seleziona le creature colpite.", phases: arrow("perforante", [
+    pierced("f-arrow-pierces-A", 720, 28, 6, { aim: "line", shot: { ...STRAIGHT, lands: 6, line: 6 } }),
+  ], flight("perforante", { anchor: "line", line: 6 })) },
+  { ...fighter, id: "guerriero-arciere-arcano-tiro-curvo", name: "Tiro Curvo", level: 7, count: 2, manual: true, needsTarget: true, ordered: 2, optionalTargetMeters: ANYWHERE,
+    hint: "Seleziona in quest'ordine il bersaglio mancato e il nuovo bersaglio.", phases: [
+    curve("curving", { anchor: "pass", at: 0 }),
+    pierced("f-arrow-lands-A", 720, 28, 7, { id: "f-arrow-lands-A-curving", who: "to", passing: true, shot: { ...CURVED, at: 0, lands: 7 } }),
+  ] },
+
+  // Rune Knight. Each rune lights on the knight, at 15; then what it does to somebody else.
+  // The fire strikes as the shackles close (eachLands); a save passed, as the rune lights.
+  { ...fighter, id: `${RUNES}del-fuoco`, name: "Runa del Fuoco", level: 3, strike: "target", eachLands: true, phases: [
+    rune("f-rune-fire-A"),
+    answer("f-shackles-A", 48, 13, 14, 0, { side: 720, when: "failed" }),
+    stays("f-shackles-held-A", 720, 48, { when: "failed" }),
+  ] },
+  { ...fighter, id: `${RUNES}del-gelo`, name: "Runa del Gelo", level: 3, excludeSelf: false, phases: [rune("f-rune-frost-A")] },
+  { ...fighter, id: `${RUNES}delle-colline`, name: "Runa delle Colline", level: 7, excludeSelf: false, phases: [rune("f-rune-hill-A")] },
+  { ...fighter, id: `${RUNES}della-pietra`, name: "Runa della Pietra", level: 3, phases: [
+    rune("f-rune-stone-A"),
+    answer("f-stone-dream-A", 48, 14, 16, 0, { side: 720 }),
+    stays("f-stone-dream-held-A", 640, 50),
+  ] },
+  // Cloud Rune: the blow enters a cloud on the one it was meant for, and comes out of another on somebody else.
+  { ...fighter, id: `${RUNES}delle-nuvole`, name: "Runa delle Nuvole", level: 3, count: 3, excludeSelf: false, manual: true, byReaction: true, signAlone: true, ordered: 3, optionalTargetMeters: ANYWHERE,
+    hint: "Seleziona in quest'ordine chi attacca, chi era colpito e il nuovo bersaglio. Se era colpito il cavaliere, bastano gli altri due.", phases: [
+    rune("f-rune-cloud-A"),
+    answer("f-cloud-opens-A", 42, 10, 18, 0, { side: 800, who: "from", aim: "before" }),
+    answer("f-cloud-closes-A", 42, 11, 18, 0, { side: 960, who: "to", passing: true, aim: true }),
+  ] },
+  // Storm Rune: the knight's own secret until the omen weighs on a roll (manualCue), in everyone's sight.
+  { ...fighter, id: `${RUNES}delle-tempeste`, name: "Runa delle Tempeste", level: 7, excludeSelf: false, manual: true, needsTarget: true, manualCue: "roll", optionalTargetMeters: 18,
+    hint: "Quando il presagio pesa su un tiro, seleziona chi tira, entro 18 m, e mostra l'animazione.", phases: [
+    { ...rune("f-rune-storm-A"), casterOnly: true },
+    answer("f-omen-A", 34, 11, 0, 0, { side: 800, when: "roll" }),
+  ] },
+  { ...fighter, id: "guerriero-cavaliere-runico-scudo-runico", name: "Scudo Runico", level: 7, count: 2, excludeSelf: false, guards: "chosen", bySpend: true, optionalTargetMeters: ANYWHERE,
+    hint: "Per l'animazione, seleziona chi è protetto e chi ha colpito.", phases: [
+    answer("f-runic-shield-A", 50, 13, 0, 0, { side: 880, fallen: true, aim: true }),
+  ] },
+  // Giant's Might. grows: the token takes four squares at 18, where there is room (transformationTokenSize.js), and its own back
+  // at 11 of the end. grown: the clips of one that grew, or not; the loop and the end are drawn for a Large token.
+  { ...fighter, id: "guerriero-cavaliere-runico-potenza-del-gigante", name: "Potenza del Gigante", level: 3, excludeSelf: false, endsUnder: true, grows: true, phases: [
+    gesture("f-giant-rises-A", "c", 64, 18, 0, { side: 800, grown: true }),
+    gesture("f-giant-stays-A", "c", 64, 18, 0, { grown: false }),
+    { ...held("f-giant-held-A", "c", 42, 8), side: 640, dpi: 320 },
+    { ...leaving("f-giant-ends-A", 44, 10), side: 800, dpi: 320, grown: true },
+  ] },
+
+  // Psi Warrior. ward: the field leaves the fighter for an ally ten frames before it opens there, and opens at once on the fighter.
+  { ...fighter, id: `${PSIONIC}potere-psionico-campo-protettivo`, name: "Campo Protettivo", level: 3, count: 2, excludeSelf: false, guards: "chosen", optionalTargetMeters: ANYWHERE,
+    hint: "Per l'animazione, seleziona chi è protetto, se non è il guerriero, e chi ha colpito.", phases: [
+    gesture("f-psi-field-leaves-A", "c", 24, 7, 0, { aim: true, ward: "ally" }),
+    answer("f-psi-field-A", 42, 11, 10, 0, { fallen: true, aim: true, ward: "ally" }),
+    answer("f-psi-field-A", 42, 11, 0, 0, { id: "f-psi-field-A-self", fallen: true, aim: true, ward: "self" }),
+  ] },
+  { ...fighter, id: `${PSIONIC}potere-psionico-colpo-psionico`, name: "Colpo Psionico", level: 3, strike: "target", optionalTargetMeters: ANYWHERE, hint: SPENT_ON, phases: [
+    answer("f-psi-strike-A", 34, 7, 0, 0, { side: 800, aim: true }),
+  ] },
+  { ...fighter, id: `${PSIONIC}potere-psionico-movimento-telecinetico`, name: "Movimento Telecinetico", level: 3, place: "push", placeMeters: 9, pace: { move: 20 },
+    placeHint: "Seleziona chi viene mosso, poi scegli la casella: fino a 9 m, e la pedina si sposta lì.", phases: [
+    answer("f-psi-lifts-A", 44, 15, 0, 0, { side: 720, aim: "dest", slide: [15, 29] }),
+    gesture("f-psi-lands-A", "dest", 34, 7, 25, { side: 640 }),
+  ] },
+  { ...fighter, id: `${PSIONIC}adepto-telecinetico-balzo`, on: `${PSIONIC}adepto-telecinetico`, name: "Balzo psionico", level: 7, excludeSelf: false, place: "step", placeMeters: 18, pace: { move: 20 },
+    placeHint: "Balzo: scegli la casella, fino al doppio della velocità, e la pedina del guerriero si sposta lì.", phases: [
+    gesture("f-psi-lifts-A", "c", 44, 15, 0, { id: "f-psi-lifts-A-leap", side: 720, aim: "dest", slide: [15, 29] }),
+    gesture("f-psi-lands-A", "dest", 34, 7, 25, { id: "f-psi-lands-A-leap", side: 640 }),
+  ] },
+  { ...fighter, id: `${PSIONIC}adepto-telecinetico-spinta`, on: `${PSIONIC}adepto-telecinetico`, name: "Spinta telecinetica", level: 7, place: "push", placeMeters: 3, pace: { move: 12 },
+    placeHint: "Spinta dopo il Colpo Psionico: seleziona chi ha fallito il TS, poi scegli la casella, fino a 3 m.", phases: [
+    answer("f-psi-thrust-A", 36, 6, 0, 0, { side: 720, aim: true, slide: [6, 24] }),
+  ] },
+  { ...fighter, id: `${PSIONIC}baluardo-della-forza`, name: "Baluardo della Forza", level: 15, count: 16, areaTargets: true, excludeSelf: false, phases: [
+    answer("f-psi-bulwark-A", 48, 15, 0, 0, { side: 720 }),
+    stays("f-psi-bulwark-held-A", 640, 34),
   ] },
 ];

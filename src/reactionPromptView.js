@@ -13,6 +13,7 @@ import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "
 import { featFeaturesForProfile } from "./featCatalog.js";
 import { reactionNoticeId } from "./reactionNoticeCore.js";
 import { activeTransformation, transformedCardView } from "./transformationFormsCore.js";
+import { guardsFeature } from "./featureScores.js";
 
 const META_KEY = `${ID}/meta`;
 // The catalog's lots this build wires (reactionTriggerCatalog.js): the others stay in the catalog, unprompted.
@@ -48,9 +49,11 @@ const cardOf = (items, id) => {
   const meta = (Array.isArray(items) ? items : []).find((entry) => entry?.id === id)?.metadata?.[META_KEY];
   return transformedCardView(meta?.initiativeCard || {}, activeTransformation(meta));
 };
-// The creature a reaction's clips answer: the attacker it strikes back at, or the one it protects.
-export const reactionVisualTargetIds = (candidate) => (candidate?.targetIds?.length ? [...candidate.targetIds]
-  : [candidate?.protectedId || candidate?.reactorId].filter(Boolean));
+// The creature a reaction's clips answer: the attacker it strikes back at, or the one it protects; both, the one protected
+// first, for the clips that stand between the two (Runic Shield).
+export const reactionVisualTargetIds = (candidate, attackerId = "") => (guardsFeature(candidate?.featureId)
+  ? [candidate.protectedId || candidate.reactorId, attackerId].filter(Boolean)
+  : candidate?.targetIds?.length ? [...candidate.targetIds] : [candidate?.protectedId || candidate?.reactorId].filter(Boolean));
 
 export function reactionPromptEffectText(candidate, items = []) {
   const short = String(candidate?.short || "");

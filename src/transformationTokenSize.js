@@ -11,13 +11,47 @@ import { isCurrentSceneEpoch, currentSceneEpoch } from "./sceneEpoch.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { setTokenCells, tokenCells, tokenCentreSnap } from "./tokenSizeCore.js";
 import { setTokenPortrait } from "./tokenPortraitCore.js";
-import { TRANSFORMATION_TOKEN_BEFORE_FIELD, planTransformationTokenSizes } from "./transformationTokenSizeCore.js";
+import { TRANSFORMATION_TOKEN_BEFORE_FIELD, giantCue, giantResize, giantRoom, giantWait, planTransformationTokenSizes, startingGiants } from "./transformationTokenSizeCore.js";
+import { EMBERS_MATCHED_VISUAL_CHANNEL, onOwnMatchedVisual } from "./embersMatchedVisualCore.js";
+import { hostClock } from "#platform";
 
 const META_KEY = `${ID}/meta`;
 let mounted = false;
 let unsubscribe = null;
 let running = null;
 let again = false;
+// Giant's Might (INT-22): for each use, whether the token had room to grow as it started, as its clips show; and the changes of
+// size whose moment in the clips has come (due), or is on its way (timers, each { timer, cued }).
+const giants = new Map();
+const due = new Set();
+const timers = new Map();
+// On the host's clock, the instant the giant's clips start, by token and moment, as their event says (giantWait).
+const cues = new Map();
+let stopCues = null;
+
+function cue(event) {
+  const heard = giantCue(event);
+  if (!heard) return;
+  cues.set(`${heard.tokenId}:${heard.moment}`, heard.at);
+  void reconcile();
+}
+
+function wake(key, ms, cued) {
+  clearTimeout(timers.get(key)?.timer);
+  timers.set(key, { cued, timer: setTimeout(() => { timers.delete(key); due.add(key); void reconcile(); }, Math.max(0, ms)) });
+}
+
+function whenDue(key, moment, tokenId) {
+  if (due.has(key)) return true;
+  const wait = giantWait(moment, { now: hostClock()?.(), cue: cues.get(`${tokenId}:${moment}`) });
+  if (wait.cued ? !timers.get(key)?.cued : !timers.has(key)) wake(key, wait.ms, wait.cued);
+  return false;
+}
+
+function done(key, tokenId, moment) {
+  due.delete(key);
+  cues.delete(`${tokenId}:${moment}`);
+}
 
 function samePoint(left, right) {
   return Number(left?.x) === Number(right?.x) && Number(left?.y) === Number(right?.y);
@@ -33,9 +67,23 @@ function restoreTokenImage(draft, saved) {
 async function reconcileOnce(sceneEpoch) {
   const items = await OBR.scene.items.getItems();
   if (!isCurrentSceneEpoch(sceneEpoch)) return;
-  const { resize, restore, portrait } = planTransformationTokenSizes(items, META_KEY);
-  if (!resize.length && !restore.length && !portrait.length) return;
+  const { resize, restore: returning, portrait } = planTransformationTokenSizes(items, META_KEY);
   const byId = new Map(items.map((item) => [item.id, item]));
+  const starting = startingGiants(items, META_KEY);
+  if (starting.length) {
+    const dpi = await OBR.scene.grid.getDpi().catch(() => 150);
+    for (const { id, instanceId } of starting) {
+      const room = giantRoom(byId.get(id), items, dpi);
+      if (!giants.has(instanceId)) giants.set(instanceId, !!room);
+      if (!giants.get(instanceId) || !whenDue(`${instanceId}:grows`, "grows", id)) continue;
+      giants.set(instanceId, false);
+      done(`${instanceId}:grows`, id, "grows");
+      if (room) resize.push(giantResize(byId.get(id), room));
+    }
+  }
+  const restore = returning.filter((entry) => !entry.giant || whenDue(`${entry.id}:ends`, "ends", entry.id));
+  for (const entry of restore) done(`${entry.id}:ends`, entry.id, "ends");
+  if (!resize.length && !restore.length && !portrait.length) return;
   const resizes = new Map(resize.map((entry) => [entry.id, entry]));
   const restores = new Map(restore.map((entry) => [entry.id, entry]));
   const portraits = new Map(portrait.map((entry) => [entry.id, entry]));
@@ -47,7 +95,8 @@ async function reconcileOnce(sceneEpoch) {
     const cells = resizes.get(id)?.cells || (scale ? tokenCells({ ...item, scale }) : 0);
     if (!cells) continue;
     const { useCorners, useCenter } = tokenCentreSnap(cells);
-    const snapped = await OBR.scene.grid.snapPosition(item.position, 1, useCorners, useCenter).catch(() => null);
+    const wanted = resizes.get(id)?.position || restores.get(id)?.position || item.position;
+    const snapped = await OBR.scene.grid.snapPosition(wanted, 1, useCorners, useCenter).catch(() => null);
     if (Number.isFinite(snapped?.x) && Number.isFinite(snapped?.y) && !samePoint(snapped, item.position)) positions.set(id, snapped);
   }
   if (!isCurrentSceneEpoch(sceneEpoch)) return;
@@ -101,6 +150,9 @@ export async function mountTransformationTokenSizeController() {
   if (role !== "GM") return false;
   mounted = true;
   unsubscribe = subscribeSceneItemChanges(() => { void reconcile(); }, { domains: ["effects"] });
+  const heard = OBR.broadcast?.onMessage?.(EMBERS_MATCHED_VISUAL_CHANNEL, ({ data } = {}) => cue(data));
+  const own = onOwnMatchedVisual(cue);
+  stopCues = () => { heard?.(); own(); };
   void reconcile();
   return true;
 }
@@ -108,5 +160,9 @@ export async function mountTransformationTokenSizeController() {
 export function unmountTransformationTokenSizeController() {
   unsubscribe?.();
   unsubscribe = null;
+  stopCues?.();
+  stopCues = null;
+  for (const { timer } of timers.values()) clearTimeout(timer);
+  for (const kept of [giants, due, timers, cues]) kept.clear();
   mounted = false;
 }

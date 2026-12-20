@@ -2736,7 +2736,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     try {
       const {useReactionFeature}=await import("./reactionFeatureRuntime.js");
       const result=await useReactionFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
-        monster:candidate.source==="monster",label:candidate.label,visualTargetIds:reactionVisualTargetIds(candidate)});
+        monster:candidate.source==="monster",label:candidate.label,visualTargetIds:reactionVisualTargetIds(candidate,sourceId)});
       if(!result.ok){setStatus(result.message,"error");return;}
       if(draft) draft.missVisual=reactionMissVisual(candidate) || draft.missVisual;
       const downgrade=reactionTriggerEntry(candidate.reactionId)?.effect?.kind==="downgrade-critical" && draft?.outcome==="critical";

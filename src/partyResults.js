@@ -88,9 +88,19 @@ function spectralDefenseVisuals(records, attackerId, commandId) {
       targetIds: [String(attackerId)], eventId: `${commandId}:spectral-defense:${record.reactorId}` }));
 }
 
+// The Fighter's, in the same command: on the creature protected, towards whoever struck (to the right, without one on the map).
+const GUARDS = { "parry-maneuver": "guerriero-maestro-di-battaglia-manovre-parata", "warding-maneuver": "guerriero-cavaliere-errante-manovra-protettrice",
+  "protective-field": "guerriero-guerriero-psionico-potere-psionico-campo-protettivo" };
+function guardVisuals(records, attackerId, commandId) {
+  return (Array.isArray(records) ? records : []).filter((record) => GUARDS[record?.reactionId] && record.reactorId && record.id && commandId)
+    .map((record) => ({ featureId: GUARDS[record.reactionId], casterId: String(record.reactorId),
+      targetIds: [String(record.id), ...(attackerId && attackerId !== record.id ? [String(attackerId)] : [])],
+      eventId: `${commandId}:${record.reactionId}:${record.reactorId}:${record.id}`, facts: { fallen: String(record.id) } }));
+}
+
 export const damageReactionVisuals = (records, rollerId, commandId) =>
   [...cuttingWordsVisuals(records, rollerId, commandId), ...dampenVisuals(records, commandId), ...spiritShieldVisuals(records, rollerId, commandId),
-    ...spectralDefenseVisuals(records, rollerId, commandId)];
+    ...spectralDefenseVisuals(records, rollerId, commandId), ...guardVisuals(records, rollerId, commandId)];
 
 export function reactionVisuals(records = []) {
   const events = [];

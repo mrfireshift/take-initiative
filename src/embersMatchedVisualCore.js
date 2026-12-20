@@ -8,6 +8,18 @@ export const EMBERS_ASSET_BASE_URL = "https://jb2a-free.s3.eu-west-3.amazonaws.c
 export const EMBERS_MATCHED_VISUAL_CHANNEL = `${ID}/embers-matched-visual`;
 export const EMBERS_MATCHED_VISUAL_EVENT_TYPE = "embers-matched";
 export const EMBERS_MATCHED_VISUAL_VERSION = 1;
+// The events a window sends, for whoever in that same window wants them (a broadcast does not come back to its sender):
+// Giant's Might sizes the token on its clips' frame (transformationTokenSize.js, INT-22).
+const ownListeners = new Set();
+export function onOwnMatchedVisual(listener) {
+  ownListeners.add(listener);
+  return () => ownListeners.delete(listener);
+}
+export function ownMatchedVisual(event) {
+  for (const listener of ownListeners) {
+    try { listener(event); } catch { /* a listener's fault stays its own */ }
+  }
+}
 
 const STANDARD_TARGET_VARIANTS = Object.freeze([
   { distance: 200, width: 600, height: 400, suffix: "05ft_600x400" },

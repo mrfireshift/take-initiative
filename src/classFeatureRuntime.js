@@ -55,7 +55,8 @@ import { isMatchedClassFeatureVisual } from "./embersMatchedVisualCore.js";
 import { emitMatchedClassFeatureVisual, emitMatchedClassFeatureVisualEnd } from "./embersMatchedVisualRenderer.js";
 import { FEATURE_COPY_META_KEY, FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
 import { directionFor } from "./spellDirection.js";
-import { isSilentFeatureChoice, joinWait } from "./featureScores.js";
+import { isSilentFeatureChoice, joinWait, orderedFacts } from "./featureScores.js";
+import { giantRoom } from "./transformationTokenSizeCore.js";
 import { hostClock } from "#platform";
 import { visibleDarkness } from "./darknessReachCore.js";
 import { spellSlotPoolId, spellSlotStatus } from "./spellSlotCore.js";
@@ -387,13 +388,27 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
 // A feature whose clips go on tokens the rules do not ask for: those selected on the map, within the score's reach. More
 // than the score allows are none: the GM selected them for something else. Never a target of the game.
 export async function visualSelectionIds(sourceId, featureId) {
-  const { count = 1, areaTargets, excludeSelf, optionalTargetMeters } = directionFor(featureId) || {};
+  const { count = 1, areaTargets, excludeSelf, optionalTargetMeters, ordered } = directionFor(featureId) || {};
   const selected = await OBR.player.getSelection().catch(() => []);
   const ids = (Array.isArray(selected) ? selected : []).filter((id) => id && !(excludeSelf && id === sourceId));
   const items = ids.length ? await OBR.scene.items.getItems(ids).catch(() => []) : [];
   const valid = items.filter((entry) => entry?.layer === "CHARACTER" && !entry.attachedTo).map((entry) => entry.id);
+  // ordered: as they were selected, not as the scene lists them.
+  if (ordered) valid.sort((left, right) => ids.indexOf(left) - ids.indexOf(right));
   if (!valid.length || (!areaTargets && valid.length > count)) return [];
   return Number.isFinite(optionalTargetMeters) ? idsWithinMetersOf(sourceId, valid, optionalTargetMeters) : valid;
+}
+
+// Whoever is protected and whoever struck (guards), for the clips between the two: named by a reaction prompt, in this order,
+// or read from the tokens selected. The enemy among them struck; the other is protected, or the character itself.
+async function guardedVisual(score, sourceId, picked, named = false) {
+  if (!score?.guards) return { targetIds: picked, facts: {} };
+  const items = named ? [] : await OBR.scene.items.getItems(picked).catch(() => []);
+  const enemy = items.find((entry) => String(entry.metadata?.[META_KEY]?.attitude || "").toLowerCase() === "enemy")?.id;
+  const others = score.guards === "self" ? [] : picked.filter((id) => id !== enemy);
+  const ward = (named ? picked[0] : others[0]) || sourceId;
+  const foe = named ? picked[1] : enemy || (score.guards === "self" ? picked : others).find((id) => id !== ward);
+  return { targetIds: [ward, ...(foe && foe !== ward ? [foe] : [])], facts: { fallen: ward } };
 }
 
 // What an activation shows: its targets, or the tokens selected for the clips. The copies of the Cleric are marked with the
@@ -403,7 +418,9 @@ export async function visualSelectionIds(sourceId, featureId) {
 async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId, sceneEpoch, choiceId = "", gainedIds = [], enabledIds = [], turn = null, passedById = "" }) {
   const score = directionFor(featureId);
   if (score.muted && enabledIds.includes(score.muted)) return;
-  const selected = score.optionalTargetMeters ? await visualSelectionIds(sourceId, featureId) : targetIds;
+  const { targetIds: selected, facts: guarded } = await guardedVisual(score, sourceId, score.optionalTargetMeters ? await visualSelectionIds(sourceId, featureId) : targetIds);
+  // grows: whether the token has room to (Giant's Might); the GM's background then does it (transformationTokenSize.js).
+  const grown = score.grows ? await tokenHasRoom(sourceId) : null;
   const gained = score.phases.some((phase) => phase.who === "gained") ? gainedIds : [];
   // from: the creature the effect leaves for its target. Whoever made the save (the character itself, unless named), or the
   // one marked before (follows).
@@ -420,11 +437,16 @@ async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId
   const opened = score.joins ? await openings.get(`${score.joins.id}:${sourceId}`) : null;
   const wait = opened ? joinWait(score, (visualNow() - opened) * 30 / 1000, enabledIds) : 0;
   const facts = { ...(darkness.length ? { darkness } : {}), ...(score.byChoice && choiceId ? { element: choiceId } : {}),
-    ...(gained.length ? { gained } : {}), ...(from ? { from } : {}), ...(wait ? { wait } : {}), ...(renewedVisual(score, sourceId, shown, turn) ? { renewed: true } : {}) };
+    ...(gained.length ? { gained } : {}), ...(from ? { from } : {}), ...(wait ? { wait } : {}), ...guarded, ...orderedFacts(score, sourceId, shown), ...(grown === null ? {} : { grown }), ...(renewedVisual(score, sourceId, shown, turn) ? { renewed: true } : {}) };
   const sending = emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds: shown, eventId: instanceId, lifecycleId: instanceId, sceneEpoch,
     ...(Object.keys(facts).length ? { facts } : {}) });
   openings.set(`${featureId}:${sourceId}`, Promise.resolve(sending).then((sent) => (sent?.sent ? sent.startAt ?? visualNow() : null), () => null));
   await sending;
+}
+
+async function tokenHasRoom(sourceId) {
+  const [items, dpi] = await Promise.all([OBR.scene.items.getItems(), OBR.scene.grid.getDpi().catch(() => 150)]);
+  return !!giantRoom(items.find((entry) => entry.id === sourceId), items, dpi);
 }
 
 // The manual clips shown once and not yet undone (toggles), by feature.
@@ -489,9 +511,10 @@ async function darknessInReach(sourceId, meters) {
 // the character plays without them too (Preserve Life). visualTargetIds: the creature a reaction prompt answers, instead of
 // the selection.
 async function emitSpentFeatureVisual(sourceId, featureId, eventId, visualTargetIds) {
-  const targetIds = visualTargetIds?.length ? visualTargetIds : await visualSelectionIds(sourceId, featureId);
-  if (!targetIds.length && !directionFor(featureId).signAlone) return;
-  await emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds, eventId, lifecycleId: eventId });
+  const named = !!visualTargetIds?.length, score = directionFor(featureId);
+  const { targetIds, facts } = await guardedVisual(score, sourceId, named ? visualTargetIds : await visualSelectionIds(sourceId, featureId), named);
+  if (!targetIds.length && !score.signAlone) return;
+  await emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds, eventId, lifecycleId: eventId, ...(Object.keys(facts).length ? { facts } : {}) });
 }
 
 // «Mostra animazione»: the clips of a feature nothing in the game starts. It writes nothing: no resource, state or History.
@@ -500,8 +523,9 @@ export async function showClassFeatureVisual({ sourceId, featureId } = {}) {
   if (!score?.manual) throw new Error("Questa capacità non ha un'animazione da mostrare.");
   const sceneEpoch = currentSceneEpoch();
   let targetIds = score.needsTarget || score.optionalTargetMeters ? await visualSelectionIds(sourceId, featureId) : [];
-  if (score.needsTarget && !targetIds.length) throw new Error(score.hint);
-  let facts;
+  if (score.needsTarget && targetIds.length < (score.ordered || 1)) throw new Error(score.hint);
+  // manualCue: by hand only the clips of that moment (Storm Rune's omen); the others have their own.
+  let facts = score.manualCue ? { cue: score.manualCue } : score.ordered ? orderedFacts(score, sourceId, targetIds) : undefined;
   if (score.soul) {
     // The one at 0 hit points has died; alone, it is the one selected and the Cleric recovers.
     const items = await OBR.scene.items.getItems(targetIds);
@@ -2591,10 +2615,12 @@ export async function useClassFeatureReaction({ sourceId, featureId, visualTarge
   const score = directionFor(feature.id);
   if (score?.byReaction) {
     const variant = score.variantOf ? activeFeatureVariant(sourceItem, score.variantOf) : "";
-    const targetIds = visualTargetIds?.length ? visualTargetIds : await visualSelectionIds(sourceItem.id, feature.id);
+    const named = !!visualTargetIds?.length;
+    const { targetIds, facts: guarded } = await guardedVisual(score, sourceItem.id, named ? visualTargetIds : await visualSelectionIds(sourceItem.id, feature.id), named);
+    const facts = { ...(element || variant ? { element: element || variant } : {}), ...guarded, ...orderedFacts(score, sourceItem.id, targetIds) };
     const eventId = classFeatureStateOperationId("reaction");
     if (targetIds.length || score.signAlone) void emitMatchedClassFeatureVisual({ featureId: feature.id, casterId: sourceItem.id, targetIds, eventId, lifecycleId: eventId,
-      ...(element || variant ? { facts: { element: element || variant } } : {}) }).catch((error) => {
+      ...(Object.keys(facts).length ? { facts } : {}) }).catch((error) => {
       console.warn("[class-feature] reaction visual:", error?.message || error);
     });
   }

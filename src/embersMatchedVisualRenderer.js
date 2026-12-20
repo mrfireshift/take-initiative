@@ -17,6 +17,7 @@ import {
   isMatchedSpellVisualSpell,
   layerHeight,
   matchedVisualLayerPlan,
+  ownMatchedVisual,
 } from "./embersMatchedVisualCore.js";
 import { CLASS_FEATURE_STATE_FIELD } from "./classFeatureCore.js";
 import { activeHarm, activeHeld, activeMatchedVisualLifecycles, featureCopyIds, rehydrationLayers, zoneRootVisual } from "./embersVisualRehydrationCore.js";
@@ -292,6 +293,7 @@ function buildLocalVideoItem(event, layer, plan, playAt = null) {
   // order lets OBR register the final pose and then bind it to the target.
   if (layer.opacity != null) builder.opacity(layer.opacity);
   if (attachedTo) builder.attachedTo(attachedTo);
+  if (layer.ownScale) builder.disableAttachmentBehavior(["SCALE"]);
   return builder.build();
 }
 
@@ -1020,7 +1022,7 @@ export async function emitMatchedClassFeatureVisual({
     return sent;
   } finally {
     // The creatures the console struck take their colour with the clips, or at once without them.
-    if (Array.isArray(impactIds)) announceImpacts(impactIds, epoch, featureImpactTimings(impactIds, sent?.startAt, directionFor(normalizedFeatureId), sent?.contactMs));
+    if (Array.isArray(impactIds)) announceImpacts(impactIds, epoch, featureImpactTimings(impactIds, sent?.startAt, directionFor(normalizedFeatureId), sent?.contactMs, sent?.contacts));
   }
 }
 
@@ -1212,6 +1214,7 @@ async function emitVisual({
       event,
       { destination },
     );
+    ownMatchedVisual(event);
     // ALL reaches this client's background renderer. A popover (spell panel, attack console) drawing its own copy
     // put two clips on the GM's screen, offset by the broadcast, and left that copy's cleanup to the popover's timers.
     if (unsubscribe) {
@@ -1219,9 +1222,14 @@ async function emitVisual({
       scheduleEvent(() => renderEvent(event), 0, event.lifecycleId);
     }
     // contactMs: when the blow of a clip on a creature lands, for the features whose blow is not their first clip.
-    const contacts = facts?.cue === "hit" ? event.layers.filter((l) => l.targetId && !l.persistent && l.effect?.accentMs).map((l) => l.delay + l.effect.accentMs) : [];
+    // eachLands: each creature's own, by the clip on it; an arrow's burst (shot) reaches those around with the one it hit.
+    const score = directionFor(spellId);
+    const blows = facts?.cue === "hit" || (score?.eachLands && mode === "start")
+      ? event.layers.filter((l) => l.targetId && !l.persistent && l.effect?.accentMs && (!score?.eachLands || l.kind === "circle"))
+        .map((l) => [l.targetId, l.delay + l.effect.accentMs]) : [];
+    const last = blows.length && (!score?.eachLands || score.phases.some((phase) => phase.shot)) ? Math.max(...blows.map(([, ms]) => ms)) : null;
     return { sent: true, eventId: event.eventId, sceneEpoch: originEpoch, ...(castAt !== null ? { startAt: castAt } : {}),
-      ...(contacts.length ? { contactMs: Math.max(...contacts) } : {}) };
+      ...(last !== null ? { contactMs: last } : {}), ...(score?.eachLands && blows.length ? { contacts: Object.fromEntries(blows) } : {}) };
   } catch (error) {
     const scheduleEvent = hasOneShotLayers(event) ? scheduleIndependent : schedule;
     scheduleEvent(() => renderEvent(event), 0, event.lifecycleId);

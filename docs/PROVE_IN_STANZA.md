@@ -35,7 +35,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | A16. Stabilizzare e riportare in vita (CAP-STABILIZE) | 4 |
 | A17. Tre incantesimi singoli e il terreno (CAP-DURATION, CAP-MODE, CAP-REPEAT-HEAL, CAP-TERRAIN) | 7 |
 | A18. PF massimi (CAP-MAXHP) | 12 |
-| **B. Console attacchi, mostri e capacità** | **475** |
+| **B. Console attacchi, mostri e capacità** | **492** |
 | B1. Pannello attacchi, lotti 1–5 | 27 |
 | B2. Pannello attacchi dopo la prova dell'utente | 15 |
 | B3. Console Boss (lotto 7) | 9 |
@@ -113,6 +113,8 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B84. Animazioni di ghiaccio, fulmine, acido e tuono | 12 |
 | B85. Catene di Blocca persone, Blocca mostri e Abiurare Nemico | 4 |
 | B86. Animazioni del fuoco | 17 |
+| B87. Ordine delle clip sovrapposte | 6 |
+| B88. Animazioni del Guerriero | 11 |
 | B89. Animazioni del Warlock | 12 |
 | **C. Tracker e UX** | **79** |
 | C1. Testata, maniglia e compilazione | 5 |
@@ -157,7 +159,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **976** |
+| **Totale** | **993** |
 
 ## A. Incantesimi
 
@@ -1522,6 +1524,22 @@ Fonte: INT-21, test in `test/drawOrder.test.js`. Provato solo in una stanza sint
 - [ ] **Sciame Riunito** su una creatura lontana: lo sciame che torna passa sotto i morsi.
 - [ ] **Glifo di interdizione** con ogni elemento: lo scoppio copre il sigillo.
 - [ ] **Vincolo di Interdizione e Muro di ghiaccio:** il filo passa sotto le due corone; il pannello che si rompe sta sopra il suo velo d'aria gelida.
+
+### B88. Animazioni del Guerriero
+
+Fonte: INT-22, test in `test/fighterVisual.test.js`. Le voci sono nuove. Provate solo in una stanza sintetica: qui contano la fluidità sul computer vero e la lettura dal tavolo. Da provare su Owlbear e sul VTT.
+
+- [ ] **Su di sé:** Recuperare Energie, Spirito Combattivo, Sopravvissuto e Arma Vincolata da «Mostra animazione»; Azione Impetuosa e Forza di fronte alla morte all'uso. Una clip sola sulla pedina, qualunque cosa sia selezionata.
+- [ ] **Manovre dalla console attacchi, anche con il talento Adepto Marziale:** Minaccioso, Spinta e Disarmante con il TS fallito: il colpo, poi la manovra; con il TS superato solo il colpo. La lama del Minaccioso resta finché dura. Spazzata con la seconda creatura: la lama passa sul bersaglio e arriva sulla seconda, che prende il colore quando la lama la raggiunge.
+- [ ] **Le guardie:** Parata dall'avviso di reazione, con il dado scritto, e dalla scheda con chi ha colpito selezionato; Manovra Protettrice dall'avviso (la sua scheda è un promemoria); Scudo Runico e Campo Protettivo dall'avviso e dalla scheda. La guardia sta su chi è protetto, girata verso chi ha colpito.
+- [ ] **Frecce Arcane:** a qualunque distanza la freccia parte dal Guerriero e il colore arriva quando la punta tocca. Afferrante sempre, Ammaliante, d'Ombra e Indebolente con il TS fallito restano sulla creatura; con il TS superato solo la freccia. Esplosiva: chi è attorno prende il colore con il bersaglio. Esiliante: alla ✕ il bersaglio torna con la sua clip.
+- [ ] **Cercatrice e Perforante, dal modo della console:** la Cercatrice curva fino alla creatura. La Perforante attraversa la linea di 9 m, o fino all'ultima creatura, e ognuna prende il colore quando passa la punta.
+- [ ] **Tiro Curvo:** «Mostra animazione» con selezionati, in quest'ordine, il bersaglio mancato e il nuovo. La freccia curva dal primo al secondo.
+- [ ] **Rune:** Fuoco dalla console: i ceppi si chiudono e il colore arriva con loro; con il TS fallito restano. Pietra dalla scheda: il sogno resta finché dura. Nuvole: «Mostra animazione» con selezionati chi attacca, chi era colpito e il nuovo bersaglio. Tempeste: l'accensione la vedono solo il GM e il giocatore del Guerriero, il presagio da «Mostra animazione» tutti. Gelo e Colline si accendono sul Guerriero.
+- [ ] **Potenza del Gigante:** con spazio attorno, la pedina diventa Grande quando la clip cresce e torna alla sua misura, nella casella da cui era cresciuta, quando la clip si chiude. Spostata mentre è grande, torna dove è arrivata. Senza spazio la pedina resta com'è e la clip non cresce.
+- [ ] **Guerriero Psionico:** Colpo Psionico dalla console. Movimento Telecinetico e Adepto Telecinetico, balzo e spinta: «Sposta» sulla scheda, poi la casella; la pedina scivola con la clip. Baluardo della Forza resta su ogni creatura scelta.
+- [ ] **Cavalieri:** il Marchio Incrollabile resta sulla creatura marchiata. Carica Arcana: «Teletrasporta» sulla scheda, poi la casella; la pedina sparisce e riappare sotto le clip.
+- [ ] **Rientro:** con la lama del Minaccioso, i ceppi, il Marchio o il Gigante attivi, un altro giocatore ricarica la pagina nel VTT: l'effetto torna anche a lui.
 
 ### B89. Animazioni del Warlock
 

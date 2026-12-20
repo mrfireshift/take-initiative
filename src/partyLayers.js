@@ -23,6 +23,11 @@ function arrival(p, cells) {
   return Math.round(p.front[from] + (i - from) * ((p.front[from + 1] ?? p.front[from]) - p.front[from]));
 }
 
+// An arrow's tip, at each frame of its flight: it covers the strip, five squares drawn and as many as needed stretched, in
+// frames, after a short run on the bow. Frames before a clip starts, so that its frame lands falls as the tip is there.
+const tipFrame = (shot, reached, length) => (length > .5 ? ((reached / .45) / (length / 5) - .4) / 13.7 * shot.frames : 0);
+const shotDelay = (shot, reached, length) => Math.max(0, Math.round(shot.at + tipFrame(shot, reached, length) - shot.lands));
+
 function accepts(when, facts, id, choice) {
   if (when === "restrain" && ["passed", "immune"].includes(facts.outcomes?.[id])) return false;
   if (secondaryCues.has(when) || facts.cue) return when === facts.cue;
@@ -41,6 +46,7 @@ function accepts(when, facts, id, choice) {
     case "affected": return facts.affected ? facts.affected.includes(id) : !["immune", "passed", "miss"].includes(result);
     case "struck": return ["hit", "critical"].includes(result);
     case "slip": return result === "failed";
+    case "passed": return result === "passed";
     case "failed": return result ? result === "failed" : !facts.affected || facts.affected.includes(id);
     default: return true;
   }
@@ -67,7 +73,9 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
   // from: the creature a feature leaves for another one (to): one of the event's, or the caster.
   const from = !facts.from ? null : facts.from === casterId ? (valid(source) ? { id: casterId, center: source, diameter } : null)
     : targets.find(t => t.id === facts.from && valid(t.center)) || null;
-  const onward = targets.filter(t => t.id !== from?.id);
+  // before: whoever the blow came from, before that one (a chain of three).
+  const before = facts.before ? targets.find(t => t.id === facts.before && valid(t.center)) || null : null;
+  const onward = targets.filter(t => t.id !== from?.id && t.id !== before?.id);
   // who: the creatures a phase concerns, among those of the event. max: with more than this, none of them.
   const chosen = p => {
     const people = p.who === "others" ? targets.filter(t => t.id !== casterId) : p.who === "gained" ? targets.filter(t => facts.gained?.includes(t.id))
@@ -78,8 +86,32 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
   // or between the creature left and the next one.
   const ends = [from?.center || source, onward[0]?.center];
   const far = ends.every(valid) && Math.hypot(ends[1].x - ends[0].x, ends[1].y - ends[0].y) / cell > (score.reach || 2.2);
+  // line: as far as an arrow that stops at nobody goes, so many squares or up to the farthest creature struck.
+  const lineOf = squares => {
+    if (!valid(source)) return null;
+    const last = targets.filter(t => valid(t.center)).sort((a, b) => cellsTo(b.center) - cellsTo(a.center))[0];
+    if (!last || cellsTo(last.center) < .01) return null;
+    const angle = polar(source, last.center), length = Math.max(squares, cellsTo(last.center));
+    return { angle, length, end: point(source, angle, length * cell) };
+  };
+  // The frames an arrow takes to this creature: to its edge, or, on a line, as it passes beside its centre.
+  const shotTo = (p, token) => {
+    const start = p.who === "to" && from ? from.center : source;
+    if (!p.shot || !valid(start) || !valid(token.center)) return 0;
+    if (p.shot.line) {
+      const line = lineOf(p.shot.line);
+      const along = line ? Math.cos(polar(source, token.center) - line.angle) * cellsTo(token.center) : 0;
+      return line ? shotDelay(p.shot, along, line.length) : 0;
+    }
+    const squares = Math.hypot(token.center.x - start.x, token.center.y - start.y) / cell;
+    return shotDelay(p.shot, squares - .6 * (token.diameter || dpi) / cell, squares);
+  };
+  // Giant's Might: a token that grew, or at the end one that stands on more than a square.
+  const grown = mode === "end" ? diameter / dpi >= 1.5 : facts.grown === true;
   for (const p of score.phases) {
     if ((mode === "end") !== (p.phase === "end")) continue;
+    if (p.grown !== undefined && p.grown !== grown) continue;
+    if (p.ward && (p.ward === "self") !== (facts.fallen === casterId)) continue;
     const effect = effects[p.id];
     const anchor = p.anchor;
     if (p.element && p.element !== (facts.element || score.element)) continue;
@@ -107,7 +139,9 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       ...(p.stop ? { duration: p.stop * 1000 / 30, cut: true } : {}),
       ...(p.over && facts.spends ? { over: { lifecycleId: facts.spends, fadeMs: p.over * 1000 / 30 } } : {}),
       ...(p.asLoop ? { asLoop: p.asLoop } : {}),
-      ...(score.casterOnly ? { privateCaster: true } : {}) };
+      // Drawn for the size the token is about to take: it does not grow with it.
+      ...(score.grows && grown ? { ownScale: true } : {}),
+      ...(score.casterOnly || p.casterOnly ? { privateCaster: true } : {}) };
     // slide: the token carried to the place chosen, within these frames of the clip.
     const carried = (id, at) => p.slide && valid(at) && valid(aim)
       ? { slide: { id, at: { x: at.x, y: at.y }, by: { x: aim.x - at.x, y: aim.y - at.y }, from: p.slide[0] * 1000 / 30, to: p.slide[1] * 1000 / 30 } } : {};
@@ -142,9 +176,10 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
         const other = p.fallen === undefined ? null : targets.find(entry => entry.id !== token.id)?.center;
         const [start, end] = p.fallen ? [token.center, other] : p.fallen === false ? [other, token.center]
           : p.aim === "home" ? [token.center, source] : p.aim === "dest" ? [token.center, aim]
+          : p.aim === "before" ? [before?.center || source, token.center] : p.aim === "line" ? [source, lineOf(p.shot.line)?.end]
           : p.who === "from" ? [token.center, onward[0]?.center] : [p.who === "to" && from ? from.center : source, token.center];
         circle(token.center, (token.diameter || dpi) / 2, "target", token.id, {
-          delay: delay + (index * (p.stagger || 0) + reached + (p.sweep && valid(source) && valid(token.center) ? whirlDelay(polar(source, token.center)) : 0)) * 1000 / 30,
+          delay: delay + (index * (p.stagger || 0) + reached + shotTo(p, token) + (p.sweep && valid(source) && valid(token.center) ? whirlDelay(polar(source, token.center)) : 0)) * 1000 / 30,
           ...(anchor === "double" ? { privateCaster: true } : {}),
           ...(p.aim && valid(start) && valid(end) ? posed(p.aim, start, end) : {}),
           ...(p.mirror === "alternate" && index % 2 ? { mirror: true } : {}),
@@ -168,7 +203,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       // aim: the clip answers a creature, and turns to it; home: it comes from that creature. place: it stays where the caster was.
       const facing = p.aim === "dest" ? aim : chosen(p)[0]?.center;
       if ((p.aim && !valid(facing)) || (p.who === "gained" && !facts.gained?.includes(casterId))) continue;
-      circle(source, diameter / 2, p.place ? "" : "caster", "", p.when === "parry" ? { rotation: direction * 180 / Math.PI }
+      circle(source, score.grows && persistent && facts.grown ? diameter : diameter / 2, p.place ? "" : "caster", "", p.when === "parry" ? { rotation: direction * 180 / Math.PI }
         : p.aim && valid(source) ? { ...(p.aim === "home" ? strikePose(facing, source) : strikePose(source, facing)), ...carried(casterId, source) } : {});
     } else if (anchor === "mid") {
       // Halfway between the caster and the creature that goes along.
@@ -203,6 +238,9 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       const next = onward[0];
       if (!from || !valid(next?.center)) continue;
       layers.push({ ...common, kind: "target", source: from.center, destination: next.center, targetId: next.id, attachedTo: "", scaleY: cell / dpi });
+    } else if (anchor === "line") {
+      const line = lineOf(p.line);
+      if (line) layers.push({ ...common, kind: "target", source, destination: line.end, targetId: "", attachedTo: "", scaleY: cell / dpi });
     } else if (["beam", "link", "back", "ray"].includes(anchor)) {
       const target = targets[0];
       if (!source || (anchor === "beam" ? !aim : !target)) continue;

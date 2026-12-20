@@ -193,7 +193,7 @@ import {
   spendBardicInspirationDie,
   KEPT_DIE_SPENT_LABELS,
 } from "./classFeatureRuntime.js";
-import { activationVisualHint, featurePassedByLabel, featureVisualHint, isManualFeatureVisual, placeRangeFeet, repeatedFeatureVisual } from "./featureScores.js";
+import { activationVisualHint, featurePassedByLabel, featureVisualHint, isManualFeatureVisual, placeRangeFeet, placedFeatureVisuals, repeatedFeatureVisual } from "./featureScores.js";
 import { FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
 import { speciesHealDice, speciesHpTraitAmount, speciesHpTraitAmountLabel, speciesReductionHint } from "./speciesHpTraitCore.js";
 import { speciesSpellCast, speciesSpellActionId, speciesSpellOpenRequest, speciesTraitSave } from "./speciesInnateSpellCore.js";
@@ -3509,6 +3509,8 @@ function renderClassFeatures() {
         const repeated = isGM ? repeatedFeatureVisual(feature.id, result || waiting,
           (Array.isArray(enabled) ? enabled : []).map((entry) => entry.id)) : null;
         if (repeated) appendFeatureControl(buildRepeatedVisualControls(repeated, { over: !result && Boolean(waiting) }));
+        // Telekinetic Adept: a leap and a push, each with its own point to choose.
+        if (isGM) for (const score of placedFeatureVisuals(feature.id)) appendFeatureControl(buildRepeatedVisualControls(score));
         // A species' natural weapon, passive or not: added to the attacks from here.
         if (isGM && feature.naturalWeapon) appendFeatureControl(buildNaturalWeaponControl(feature));
         card.appendChild(head);

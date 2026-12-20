@@ -395,22 +395,33 @@ export function createPcAttackRuntime({
         void api.scene.items.updateItems([scope.item.id],rows=>{ if(rows[0]) rows[0].metadata[FEATURE_SPENT_META_KEY]=planar.spends; })
           .catch(error=>console.warn("[pc-attack] planar mark:",error?.message || error));
       }
-      const shownFeatures=result.duplicate===true?[]:[...struckBy,...(plan.causality.activations || []).flatMap(({featureId,effect,secondary})=>{
+      // Seeking Arrow has no attack roll: it reaches its creature whatever the save says, as long as it does something.
+      const seeking=featureScores.find(entry=>entry.id===plan.causality.mode?.id)?.id;
+      if(seeking && reached && ["failed","passed"].includes(request.outcome)) struckBy.push({featureId:seeking,onId:targetItem.id,self:false});
+      const shownFeatures=result.duplicate===true?[]:[...struckBy,...(plan.causality.activations || []).flatMap(({featureId,effect,secondary,save,burst})=>{
         const score=featureScores.find(entry=>entry.id===featureId);
-        if(!score || !(effect?.applied || score.strike)) return [];
+        if(!score || featureId===seeking || !(effect?.applied || score.strike)) return [];
         const onId=effect?.self?scope.item.id:score.strike==="secondary"?secondary?.targetId:targetItem.id;
         // A second blow on the creature waits for the first.
-        return onId?[{featureId,onId,self:effect?.self===true,...(score.strike && struckBy.some(row=>row.onId===onId)?{wait:16}:{})}]:[];
+        // onward: the blow goes on to a second creature (Sweeping Attack); burst: it reaches those around (Bursting Arrow). The
+        // save's outcome only for the clips that tell it apart.
+        const nextId=score.onward && secondary?.targetId!==onId?secondary?.targetId:"";
+        const alsoIds=[nextId,...(burst || []).map(row=>row.targetId)].filter(id=>id && id!==onId);
+        return onId?[{featureId,onId,self:effect?.self===true,...(score.strike && struckBy.some(row=>row.onId===onId)?{wait:16}:{}),
+          ...(nextId?{nextId}:{}),...(alsoIds.length?{alsoIds}:{}),
+          ...(save?.outcome && score.phases.some(phase=>phase.when==="failed")?{saved:save.outcome}:{})}]:[];
       })];
-      const timedByFeature=shownFeatures.filter(({self})=>!self).map(({onId})=>onId);
+      const timedByFeature=shownFeatures.filter(({self})=>!self).flatMap(({onId,alsoIds=[]})=>[onId,...alsoIds]);
       const spellShown=plan.causality.cantrip?.spellId || plan.causality.spell?.spellId || woven?.spellId;
-      for(const {featureId,onId,self,element,slotLevel,wait,cue,spends} of scope.isCurrent()?shownFeatures:[]) {
+      for(const {featureId,onId,self,element,slotLevel,wait,cue,spends,nextId,alsoIds=[],saved} of scope.isCurrent()?shownFeatures:[]) {
         // One flash for the creature: the first blow's.
         const flashed=struckBy.some(row=>row.onId===onId && row.featureId!==featureId);
-        void Promise.resolve().then(()=>emitFeature({featureId,casterId:scope.item.id,targetIds:[onId],
+        const impactIds=[...((spellShown && onId===targetItem.id)||self||flashed?[]:[onId]),...alsoIds];
+        void Promise.resolve().then(()=>emitFeature({featureId,casterId:scope.item.id,targetIds:[onId,...(nextId?[nextId]:[])],
           eventId:`${attackInstanceId}:${featureId}`,lifecycleId:`${attackInstanceId}:${featureId}`,sceneEpoch:scope.epoch,
-          ...(element||wait||cue?{facts:{...(element?{element}:{}),...(slotLevel?{slotLevel}:{}),...(wait?{wait}:{}),...(cue?{cue}:{}),...(spends?{spends}:{})}}:{}),
-          ...((spellShown && onId===targetItem.id)||self||flashed?{}:{impactIds:[onId]})}))
+          ...(element||wait||cue||nextId||saved?{facts:{...(element?{element}:{}),...(slotLevel?{slotLevel}:{}),...(wait?{wait}:{}),...(cue?{cue}:{}),...(spends?{spends}:{}),
+            ...(nextId?{from:onId}:{}),...(saved?{outcomes:{[onId]:saved}}:{})}}:{}),
+          ...(impactIds.length?{impactIds}:{})}))
           .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
       }
       // Inspiring Smite: on whoever took its temporary hit points, as the smite's light goes out.
@@ -597,7 +608,12 @@ export function createPcAttackRuntime({
       // The creatures the area reached (29/11): not the immune ones, nor a passed save that took nothing; none, no animation.
       const reachedIds=plan.rows.filter(row=>row.outcome!=="immune" && !(row.outcome==="passed" && row.factor==="zero"))
         .map(row=>row.item.id);
-      if(result.duplicate!==true && reachedIds.length) animateCantrip({spellId:plan.causality.cantrip?.spellId,casterId:scope.item.id,
+      // Piercing Arrow: one arrow through all of them, each taking its colour as it passes.
+      const lane=featureScores.find(entry=>entry.id===plan.causality.mode?.id)?.id;
+      if(result.duplicate!==true && reachedIds.length && lane) {
+        if(scope.isCurrent()) void Promise.resolve().then(()=>emitFeature({featureId:lane,casterId:scope.item.id,targetIds:reachedIds,eventId:`${attackInstanceId}:${lane}`,
+          lifecycleId:`${attackInstanceId}:${lane}`,sceneEpoch:scope.epoch,impactIds:reachedIds})).catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
+      } else if(result.duplicate!==true && reachedIds.length) animateCantrip({spellId:plan.causality.cantrip?.spellId,casterId:scope.item.id,
         targetIds:reachedIds,eventId:attackInstanceId,scope,
         ...(directionFor(plan.causality.cantrip?.spellId)?.elemental ? {facts:{outcomes:Object.fromEntries(plan.rows.map(row=>[row.item.id,row.outcome]))}} : {})});
       const warnings=[];

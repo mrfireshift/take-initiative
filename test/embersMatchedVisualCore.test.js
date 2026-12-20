@@ -645,8 +645,8 @@ test("Scudo della Fede rimuove il loop senza inventare un outro", () => {
 
 test("Ispirazione Bardica Ã¨ registrata come capacitÃ , non come spell", () => {
   // The Cleric's are in clericVisual.test.js, the Paladin's in paladinVisual.test.js, the Barbarian's in barbarianVisual.test.js,
-  // the Ranger's in rangerVisual.test.js, the Warlock's in warlockVisual.test.js.
-  assert.deepEqual(EMBERS_MATCHED_CLASS_FEATURE_IDS.filter((id) => !/^(?:chierico|paladino|barbaro|ranger|warlock)-/.test(id)), ["bardo-ispirazione-bardica", "monaco-colpo-stordente",
+  // the Ranger's in rangerVisual.test.js, the Warlock's in warlockVisual.test.js, the Fighter's in fighterVisual.test.js.
+  assert.deepEqual(EMBERS_MATCHED_CLASS_FEATURE_IDS.filter((id) => !/^(?:chierico|paladino|barbaro|ranger|warlock|guerriero|talento-adepto-marziale)-/.test(id)), ["bardo-ispirazione-bardica", "monaco-colpo-stordente",
     "bardo-collegio-dell-eloquenza-ispirazione-contagiosa", "bardo-collegio-dell-eloquenza-parole-inquietanti",
     "bardo-collegio-dell-incanto-esibizione-estasiante", "bardo-collegio-dell-incanto-manto-di-maesta",
     "bardo-collegio-dell-incanto-maesta-inviolabile", "bardo-collegio-della-creazione-creazione-animata",
