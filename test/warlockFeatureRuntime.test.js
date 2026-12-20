@@ -158,10 +158,12 @@ test("Mantello di Mosche è un'aura di 1,5 m con promemoria a inizio turno", () 
   assert.equal(projection.triggerPolicy.triggers[0].event, "turn-start");
 });
 
-test("le Suppliche che lanciano incantesimi restano carte descrittive", () => {
+test("il pannello di lancio è disponibile per le suppliche che concedono incantesimi", () => {
+  for (const id of ["warlock-suppliche-occulte-presagio-di-sventura", "warlock-suppliche-occulte-armatura-delle-ombre"]) {
+    assert.ok(feature(id).innateSpell);
+    assert.equal(classFeatureIsReferenceOnly(feature(id)), false, id);
+  }
   for (const id of [
-    "warlock-suppliche-occulte-presagio-di-sventura",
-    "warlock-suppliche-occulte-armatura-delle-ombre",
     "warlock-suppliche-occulte-sortilegio-della-pazzia",
     "warlock-la-lama-del-sortilegio-armatura-dei-sortilegi",
   ]) {

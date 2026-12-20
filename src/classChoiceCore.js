@@ -4,8 +4,7 @@ import { getAvailableClassFeatures } from "./classFeatureCatalog.js";
 import { featGrantedSpells } from "./featCatalog.js";
 import { sanitizeCharacterBuild } from "./classFeatureCore.js";
 
-const INVOCATIONS = "warlock-suppliche-occulte";
-const PACT = "warlock-dono-del-patto";
+import { INVOCATIONS, PACT } from "./warlockOptions.js";
 const DISCIPLINES = "monaco-via-dei-quattro-elementi-discipline-elementali";
 const TOTEM = "barbaro-cammino-del-combattente-totemico";
 const limits = new Map([
@@ -22,8 +21,9 @@ const limits = new Map([
 
 const pactRequirements = {
   "della-lama": ["lama-assetata", "succhiavita", "arma-del-patto-migliorata", "punizione-occulta"],
-  "del-tomo": ["libro-degli-antichi-segreti", "aspetto-della-luna"],
-  "della-catena": ["voce-del-signore-delle-catene", "catene-di-carceri", "dono-degli-imperituri"],
+  "del-tomo": ["libro-degli-antichi-segreti", "aspetto-della-luna", "dono-del-protettore", "scrittura-lontana"],
+  "della-catena": ["voce-del-signore-delle-catene", "catene-di-carceri", "dono-degli-imperituri", "investitura-del-signore-delle-catene"],
+  "del-talismano": ["castigo-del-talismano", "protezione-del-talismano", "legame-del-talismano"],
 };
 const blast = ["deflagrazione-agonizzante", "deflagrazione-respingente", "lancia-occulta", "lancia-della-letargia", "stretta-di-hadar"];
 

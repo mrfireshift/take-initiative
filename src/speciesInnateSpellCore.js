@@ -5,21 +5,20 @@
 // Pure: no SDK, DOM or runtime state.
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { classFeatureResourceEntries } from "./classFeatureCore.js";
+import { CLASS_FEATURE_BY_ID, CLASS_FEATURE_RESOURCE_POOL_BY_ID, getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { spellSlotMaximums } from "./spellSlotCore.js";
+import { planSpellCastCost } from "./spellSlotSpendCore.js";
 import {
-  SPECIES_FEATURES,
-  SPECIES_RESOURCE_POOLS,
   SPECIES_SPELL_ABILITY_FIELD,
   sanitizeSpeciesSpellAbility,
   speciesFeaturesForProfile,
 } from "./speciesTraitCore.js";
 // Lot F3a of docs/STUDIO_TALENTI.md: a feat's own spells (Fey Touched's Misty Step, Drow High Magic's) are cast the same
 // way, with the feat's use and its ability.
-import { FEAT_FEATURES, FEAT_RESOURCE_POOLS, featFeaturesForProfile, featSpellAbility } from "./featCatalog.js";
+import { featFeaturesForProfile, featSpellAbility } from "./featCatalog.js";
 
 export const SPECIES_SPELL_ACTION_PREFIX = "species-spell:";
 
-const FEATURE_BY_ID = new Map([...SPECIES_FEATURES, ...FEAT_FEATURES].filter((feature) => feature.innateSpell).map((feature) => [feature.id, feature]));
-const POOL_BY_ID = new Map([...SPECIES_RESOURCE_POOLS, ...FEAT_RESOURCE_POOLS].map((pool) => [pool.id, pool]));
 const ABILITY_LABELS = Object.freeze({ str: "Forza", dex: "Destrezza", con: "Costituzione", int: "Intelligenza", wis: "Saggezza", cha: "Carisma" });
 const CHOICE_ABILITIES = Object.freeze(["int", "wis", "cha"]);
 
@@ -33,7 +32,8 @@ export function speciesSpellFeatureId(actionId) {
 }
 
 export function getSpeciesSpellFeature(featureId) {
-  return FEATURE_BY_ID.get(String(featureId || "")) || null;
+  const feature = CLASS_FEATURE_BY_ID.get(String(featureId || ""));
+  return feature?.innateSpell ? feature : null;
 }
 
 // The casting ability: the trait's, or for "a scelta" the one stored on the card, else the highest of Intelligence,
@@ -78,7 +78,7 @@ export function speciesTraitSave(feature, card = {}) {
 
 // The trait's use: { pool, current, maximum, unlimited }, or null.
 export function speciesSpellUses(feature, card = {}, resources = {}) {
-  const [entry] = classFeatureResourceEntries({ version: 1, resources: resources || {}, instances: [] }, [feature], POOL_BY_ID,
+  const [entry] = classFeatureResourceEntries({ version: 1, resources: resources || {}, instances: [] }, [feature], CLASS_FEATURE_RESOURCE_POOL_BY_ID,
     card?.characterBuild, card?.abilityModifiers);
   return entry ? { pool: entry.pool, current: entry.current, maximum: entry.maximum, unlimited: entry.unlimited === true } : null;
 }
@@ -93,7 +93,9 @@ export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spe
   if (!feature) return null;
   if (spellId && feature.innateSpell.spellId !== spellId) return null;
   const level = totalCharacterLevel(card?.characterBuild);
-  const available = feature.featId ? featFeaturesForProfile(card) : speciesFeaturesForProfile(card, level);
+  const invocation = feature.classId === "warlock";
+  const available = invocation ? getEnabledClassFeatures(card)
+    : feature.featId ? featFeaturesForProfile(card) : speciesFeaturesForProfile(card, level);
   if (!available.some((entry) => entry.id === feature.id)) return null;
   const ability = speciesSpellAbility(feature, card);
   const dc = speciesSpellSaveDC(feature, card);
@@ -102,13 +104,13 @@ export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spe
   return {
     feature,
     spellId: feature.innateSpell.spellId,
-    slotLevel: feature.innateSpell.slotLevel,
+    slotLevel: castingLevel(feature.innateSpell, card),
     self: feature.innateSpell.self,
     ability,
     abilityLabel: ABILITY_LABELS[ability] || "",
     dc,
     uses,
-    label: `${feature.featId ? "Incantesimo di talento" : "Incantesimo di specie"}: ${feature.name}${dc !== null ? ` · CD ${dc} (${ABILITY_LABELS[ability]})` : ""}${usesText}`,
+    label: `${invocation ? "Supplica" : feature.featId ? "Incantesimo di talento" : "Incantesimo di specie"}: ${feature.name}${dc !== null ? ` · CD ${dc} (${ABILITY_LABELS[ability]})` : ""}${usesText}`,
   };
 }
 
@@ -116,16 +118,26 @@ export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spe
  * The cost of the cast: one use of the trait, spent in the spell's command as the quick actions' own uses are
  * (spellSlotSpendCore.js). Returns { operation, spent, exhausted, message, slotLevel } like planSpellCastCost.
  */
-export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, phase = "cast" } = {}) {
+export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources = {}, phase = "cast" } = {}) {
   const nothing = { operation: null, spent: "", exhausted: false, message: "", slotLevel: null };
   const castPhase = String(phase || "cast").trim().toLowerCase();
-  if (!cast?.uses || (castPhase !== "cast" && castPhase !== "prepare")) return nothing;
+  if (!cast || (castPhase !== "cast" && castPhase !== "prepare")) return nothing;
+  const spell = cast.feature.innateSpell;
+  if (cast.feature.classId === "warlock") nothing.slotLevel = cast.slotLevel;
+  if (!cast.uses) return nothing;
   const { pool, current, maximum, unlimited } = cast.uses;
   if (!unlimited && current !== null && current < 1) {
     return { ...nothing, exhausted: true, message: `Nessun uso rimasto per ${cast.feature.name} (0/${maximum}).` };
   }
+  // Both debits travel in the same cast command. Do not spend one without the other.
+  const pact = spell.pact ? planSpellCastCost({ sourceId, source: "pact", characterBuild: card.characterBuild,
+    resources, spellLevel: spell.slotLevel, phase }) : null;
+  if (pact && !pact.operation) {
+    return { ...nothing, exhausted: true, message: pact.message || "Nessuno slot del Patto disponibile." };
+  }
   return {
     ...nothing,
+    ...(pact ? { slotOperation: pact.operation, slotLevel: pact.slotLevel } : {}),
     operation: {
       type: "class-feature:adjust-resource",
       operationId: `species-spell-use:${cast.feature.id}:${Date.now().toString(36)}`,
@@ -135,13 +147,17 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, phase = "
       abilityModifiers: card?.abilityModifiers || null,
       adjustment: { delta: -1 },
     },
-    spent: `uso di ${cast.feature.name}${!unlimited && current !== null ? ` (${current - 1}/${maximum})` : ""}`,
+    spent: `uso di ${cast.feature.name}${!unlimited && current !== null ? ` (${current - 1}/${maximum})` : ""}${pact ? " + " + pact.spent : ""}`,
   };
 }
 
 // The request that opens the spell panel on the trait's spell (the tracker's panel channel, or openCardSpellsPopup):
 // no slot, the level it is cast at, the character as target of a spell cast on itself.
-export function speciesSpellOpenRequest(feature, sourceId = "") {
+function castingLevel(spell, card) {
+  return spell.pact ? spellSlotMaximums(card?.characterBuild).pact?.level || spell.slotLevel : spell.slotLevel;
+}
+
+export function speciesSpellOpenRequest(feature, sourceId = "", card = {}) {
   const id = String(sourceId || "").trim();
   const spell = feature?.innateSpell;
   if (!spell || !id) return null;
@@ -150,8 +166,8 @@ export function speciesSpellOpenRequest(feature, sourceId = "") {
     sourceId: id,
     casterId: id,
     spellId: spell.spellId,
-    slotSource: "none",
-    ...(spell.slotLevel ? { slotLevel: spell.slotLevel } : {}),
+    slotSource: spell.pact ? "pact" : "none",
+    ...(spell.slotLevel ? { slotLevel: castingLevel(spell, card) } : {}),
     ...(spell.self ? { targetIds: [id] } : {}),
     quickActionId: speciesSpellActionId(feature.id),
     origin: "quick-action",

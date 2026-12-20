@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   CLASS_FEATURE_BY_ID,
   CLASS_FEATURE_CATALOG,
+  CLASS_FEATURES,
   CLASS_FEATURE_RESOURCE_POOL_BY_ID,
   buildClassFeatureContextEntries,
   buildClassFeatureQuickActions,
@@ -503,9 +504,9 @@ test("Fase 1: i pool delle capacità manuali sono tracciati di default", () => {
 });
 
 test("Fase 1: scelte singole esclusive, scelte multiple libere", () => {
-  const pactBoons = CLASS_FEATURE_CATALOG.features
+  const pactBoons = CLASS_FEATURES
     .filter((entry) => entry.id.startsWith("warlock-dono-del-patto-"));
-  assert.equal(pactBoons.length, 3);
+  assert.equal(pactBoons.length, 4);
   assert.ok(pactBoons.every((entry) =>
     entry.optionGroup === "warlock-dono-del-patto" && entry.defaultEnabled === false
   ));
@@ -514,9 +515,9 @@ test("Fase 1: scelte singole esclusive, scelte multiple libere", () => {
     .filter((entry) => entry.id.startsWith("guerriero-stile-di-combattimento-"));
   assert.equal(fighterStyles.length, 6);
   assert.ok(fighterStyles.every((entry) => !entry.optionGroup && entry.defaultEnabled === false));
-  const invocations = CLASS_FEATURE_CATALOG.features
+  const invocations = CLASS_FEATURES
     .filter((entry) => entry.id.startsWith("warlock-suppliche-occulte-"));
-  assert.equal(invocations.length, 46);
+  assert.equal(invocations.length, 54);
   assert.ok(invocations.every((entry) => !entry.optionGroup && entry.defaultEnabled === false));
 });
 

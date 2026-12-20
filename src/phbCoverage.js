@@ -50,6 +50,11 @@ const parents = new Set(CLASS_FEATURES.filter(f => f.source === "phb2014").map(f
 export function phbCoverage(f) {
   if (f?.source !== "phb2014" || !f.classId) return null;
   const { id } = f;
+  if (f.innateSpell && f.classId === "warlock") {
+    const cost = f.innateSpell.pact ? "slot del Patto e un uso per riposo lungo" : "senza slot";
+    return { kind: "Meccanica", notes: [`Pannello di lancio · ${cost}`, f.innateSpell.note].filter(Boolean).join(" · "),
+      files: ["warlockOptions.js", "speciesInnateSpellCore.js", "spell-unified-panel.js"] };
+  }
   if (f.parentFeatureId === "druido-circolo-della-terra-incantesimi-del-circolo") {
     return { kind: "Meccanica", notes: "Incantesimi del terreno sempre preparati nel libro.", files: ["landCircleSpells.js"] };
   }

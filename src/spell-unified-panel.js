@@ -51,7 +51,7 @@ import {
   getSpellDefinition,
 } from "./spells-srd.js";
 import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
-import { planSpeciesSpellCost, speciesSpellCast } from "./speciesInnateSpellCore.js";
+import { getSpeciesSpellFeature, planSpeciesSpellCost, speciesSpellCast, speciesSpellFeatureId } from "./speciesInnateSpellCore.js";
 import { featSpellcastingAbility } from "./featCatalog.js";
 import { abilitySaveDC } from "./abilityModifiersCore.js";
 import { fitPopoverToContent } from "./popoverFit.js";
@@ -565,17 +565,25 @@ export function bootSpellUnifiedPanel(
     if (!slot) return;
     const caster = state.casters.find((item) => item.id === state.session?.casterId);
     const meta = caster?.metadata?.[`${ID}/meta`] || {};
-    // An innate spell spends the species trait's use, never a slot: "Spendi" says so, with the trait's DC.
+    // The feature fixes both the source and, for invocations, the casting level.
     const speciesCast = slotSpendApplies() ? speciesCastFor(caster, state.contract?.spell?.id) : null;
     if (speciesCast) {
       const uses = speciesCast.uses && !speciesCast.uses.unlimited && speciesCast.uses.current !== null
         ? ` · usi ${speciesCast.uses.current}/${speciesCast.uses.maximum}` : "";
       const dc = speciesCast.dc !== null ? ` · CD ${speciesCast.dc} (${speciesCast.abilityLabel})` : "";
+      const invocation = speciesCast.feature.classId === "warlock";
+      const cost = speciesCast.feature.innateSpell.pact ? "Patto + uso" : uses ? "Uso" : "Senza slot";
+      if (invocation) {
+        slot.options = [{ value: String(speciesCast.slotLevel), label: `${speciesCast.slotLevel}°` }];
+        slot.value = String(speciesCast.slotLevel);
+      }
       model.context.slotSpend = {
         visible: true,
         label: "Spendi",
         value: "species",
-        options: [{ value: "species", label: `Uso di specie${dc}${uses}` }],
+        options: [{ value: "species", label: invocation
+          ? [cost + dc + uses, speciesCast.feature.innateSpell.note].filter(Boolean).join(" · ")
+          : `Uso di specie${dc}${uses}` }],
       };
       return;
     }
@@ -623,8 +631,14 @@ export function bootSpellUnifiedPanel(
         .find((action) => action.id === quickActionId && action.spellId === spell?.id) || null
       : null;
     const speciesCast = speciesCastFor(caster, spell?.id);
+    const origin = getSpeciesSpellFeature(speciesSpellFeatureId(quickActionId));
+    if (origin?.classId === "warlock" && origin.innateSpell.spellId === spell?.id && !speciesCast) {
+      patchSession({ feedback: { state: "error", message: "Supplica non più disponibile. Riapri il lancio dalla scheda." } }, { clearFeedback: false });
+      return null;
+    }
     const cost = speciesCast
-      ? planSpeciesSpellCost({ cast: speciesCast, sourceId: caster?.id, card: meta.initiativeCard, phase: state.session.phase })
+      ? planSpeciesSpellCost({ cast: speciesCast, sourceId: caster?.id, card: meta.initiativeCard,
+        resources: meta.classFeatureState?.resources, phase: state.session.phase })
       : planSpellCastCost({
         action: quickAction,
         sourceId: caster?.id,
@@ -636,6 +650,11 @@ export function bootSpellUnifiedPanel(
         source: state.slotSource,
         phase: state.session.phase,
       });
+    if (speciesCast?.feature.classId === "warlock" && (cost.exhausted ||
+      (speciesCast.self && state.session.targetIds.some(id => id !== caster.id)))) {
+      patchSession({ feedback: { state: "error", message: cost.message || "Questa supplica ha effetto solo su chi la lancia." } }, { clearFeedback: false });
+      return null;
+    }
     if (cost.exhausted && !await askCast(operation, {
       title: cost.message, action: /slot/i.test(cost.message) ? "Lancia senza slot" : "Lancia comunque",
     })) {
@@ -656,7 +675,7 @@ export function bootSpellUnifiedPanel(
     }
     const featDC = speciesCast ? null : featCastDC(caster, spell?.id);
     return {
-      extraOperations: [...(cost.operation ? [cost.operation] : []), ...reaction.operations],
+      extraOperations: [cost.operation, cost.slotOperation, ...reaction.operations].filter(Boolean),
       spellCost: cost.spent,
       slotLevel: cost.slotLevel,
       ...(Number.isInteger(speciesCast?.dc) ? { spellSaveDC: speciesCast.dc } : featDC !== null ? { spellSaveDC: featDC } : {}),

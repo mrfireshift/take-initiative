@@ -108,7 +108,7 @@ export function characterSenses(card) {
   if (darkvision) senses.darkvision = darkvision;
   let features = [];
   try { features = getEnabledClassFeatures(card); } catch { features = []; }
-  for (const feature of features) join(senses, FEATURE_SENSES[feature?.id]);
+  for (const feature of features) join(senses, FEATURE_SENSES[feature?.sourceFeatureId || feature?.id]);
   return senses;
 }
 

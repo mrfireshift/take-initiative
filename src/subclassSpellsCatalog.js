@@ -3,7 +3,8 @@
 // number of spells the character prepares or knows. A warlock's patron only widens the list the warlock chooses
 // from: its spells are suggestions, never added by themselves. Derived from the class build on every read: the
 // spellbook never stores them.
-import { getAdditionalSubclassSpellEntries } from "./classFeatureCatalog.js";
+import { getAdditionalSubclassSpellEntries, getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { warlockSpellOptions } from "./warlockOptions.js";
 import { getSpellDefinition } from "./spells-srd.js";
 import { spellSlotMaximums } from "./spellSlotCore.js";
 
@@ -54,6 +55,15 @@ export function subclassGrantedSpells(profile) {
 // by class level: only those the warlock can cast with its Pact Magic slots.
 export function subclassSuggestedSpells(profile) {
   const pactLevel = spellSlotMaximums(profile?.characterBuild).pact?.level || 0;
-  return subclassSpells(profile, SUGGESTING_CLASSES)
+  const spells = subclassSpells(profile, SUGGESTING_CLASSES)
     .filter((spell) => (getSpellDefinition(spell.spellId)?.level ?? 99) <= pactLevel);
+  const warlock = profile?.characterBuild?.find?.(entry => entry.classId === "warlock");
+  if (!warlock || !pactLevel) return spells;
+  for (const { spellId, source } of warlockSpellOptions(getEnabledClassFeatures(profile), warlock.subclassId)) {
+    const level = getSpellDefinition(spellId)?.level;
+    if (!Number.isInteger(level) || spells.some(s => s.spellId === spellId)) continue;
+    const minimum = Math.max(1, 2 * level - 1);
+    if (warlock.level >= minimum) spells.push({ spellId, source, classId: "warlock", classLevel: minimum });
+  }
+  return spells;
 }

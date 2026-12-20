@@ -18,6 +18,7 @@ import { FEATS, FEATS_FIELD, FEAT_FEATURES, FEAT_RESOURCE_POOLS, FEAT_THEME, fea
   featFeaturesForProfile, sanitizeFeats } from "./featCatalog.js";
 import { SPELL_SLOT_RESOURCE_POOLS } from "./spellSlotCore.js";
 import { LAND_CHOICE, LAND_CIRCLE, landSpellsByLevel } from "./landCircleSpells.js";
+import { OPTIONAL_WARLOCK_FEATURES, warlockPools, withInvocationSpell } from "./warlockOptions.js";
 
 export { classFeatureIsReferenceOnly, classFeatureRuntimeSupport };
 
@@ -32,7 +33,7 @@ const CLASS_FEATURE_ENDS_ON_ATTACK = Object.freeze({
   "ladro-lama-spirituale-velo-psichico": "damage-or-save",
 });
 export const CLASS_FEATURES = Object.freeze(
-  (Array.isArray(catalog.features) ? catalog.features : []).map((feature) => Object.freeze(
+  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES].map(withInvocationSpell).map((feature) => Object.freeze(
     Object.hasOwn(CLASS_FEATURE_ENDS_ON_ATTACK, feature?.id) ? { ...feature, endsOnAttack: CLASS_FEATURE_ENDS_ON_ATTACK[feature.id] } : feature))
 );
 export const CLASS_FEATURE_CLASSES = Object.freeze(
@@ -42,7 +43,7 @@ export const CLASS_FEATURE_SUBCLASSES = Object.freeze(
   (Array.isArray(catalog.subclasses) ? catalog.subclasses : []).map(Object.freeze)
 );
 export const CLASS_FEATURE_RESOURCE_POOLS = Object.freeze(
-  (Array.isArray(catalog.resourcePools) ? catalog.resourcePools : []).map(Object.freeze)
+  [...catalog.resourcePools, ...warlockPools(CLASS_FEATURES)].map(Object.freeze)
 );
 
 // Lot F9 of docs/STUDIO_TALENTI.md: the options a feat borrows from a class (a fighting style, an invocation), each a
@@ -76,7 +77,7 @@ function featOptionRecord(feat, slot, source) {
   return Object.freeze({
     id: `talento-${feat.id}-${slug}`,
     name: `${feat.name}: ${source.name}`,
-    description: "",
+    description: source.description || "",
     classId: "",
     subclassId: "",
     featId: feat.id,

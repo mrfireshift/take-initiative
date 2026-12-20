@@ -2433,7 +2433,7 @@ function speciesChoiceDieOption(feature, choiceId) {
 // An innate spell of the species (speciesInnateSpellCore.js): the spell panel opens on the spell, without a slot, at
 // the trait's level; the cast spends the trait's use and takes its DC.
 async function openSpeciesSpell(feature) {
-  const request = speciesSpellOpenRequest(feature, item?.id);
+  const request = speciesSpellOpenRequest(feature, item?.id, profile);
   if (!request) return;
   await OBR.broadcast.sendMessage(TRACKER_PANEL_REQUEST_CHANNEL, { type: "open", ...request }, { destination: "LOCAL" });
 }
@@ -2445,13 +2445,19 @@ function buildSpeciesSpellControls(feature, state) {
   const note = document.createElement("small");
   // A feat's spell may be at will (Drow High Magic's Detect Magic): no use to spend.
   const spending = cast?.uses ? "l'uso si spende al lancio." : "a volontà.";
+  const slot = feature.innateSpell.pact ? `Slot del Patto di ${cast?.slotLevel}°` : "Senza slot";
   note.textContent = cast?.dc !== null && cast?.dc !== undefined
-    ? `Senza slot · CD ${cast.dc} (${cast.abilityLabel}); ${spending}`
-    : `Senza slot; ${spending}`;
+    ? `${slot} · CD ${cast.dc} (${cast.abilityLabel}) · ${spending}`
+    : `${slot} · ${spending}`;
+  if (feature.classId === "warlock") {
+    const spell = spellbookSpell(feature.innateSpell.spellId);
+    note.textContent = [spell.label, feature.innateSpell.self && "su di sé", note.textContent, feature.innateSpell.note]
+      .filter(Boolean).join(" · ");
+  }
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = "Lancia";
-  button.title = "Apre il pannello incantesimi su questo incantesimo, senza slot";
+  button.title = `Apri il pannello incantesimi · ${slot}`;
   button.disabled = classFeatureMutating;
   button.addEventListener("click", async () => {
     if (!item) return;
@@ -3597,13 +3603,14 @@ function renderSpellbookSubclassHelp(draft) {
     return;
   }
   const title = document.createElement("span");
-  title.textContent = `Suggeriti dal patrono (${suggestions[0].source}): la lista ampliata tra cui scegliere.`;
+  title.textContent = "Altri incantesimi tra cui scegliere. Aggiungi solo quelli appresi.";
   box.replaceChildren(title, ...suggestions.map((entry) => {
     const label = spellbookSpell(entry.spellId).label;
+    const level = getSpellDefinition(entry.spellId)?.level;
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = `+ ${label}`;
-    button.title = `Aggiungi ${label} al libro`;
+    button.textContent = `+ ${label} · ${level ? level + "°" : "trucchetto"} · ${entry.source}`;
+    button.title = `Aggiungi ${label} al libro (${entry.source})`;
     button.disabled = draftSpellbook.spellIds.length >= MAX_SPELLBOOK_SPELLS;
     button.addEventListener("click", () => {
       draftSpellbook = sanitizeSpellbook({ ...draftSpellbook, spellIds: [...draftSpellbook.spellIds, entry.spellId] });

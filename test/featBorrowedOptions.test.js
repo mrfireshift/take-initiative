@@ -11,6 +11,7 @@ import { classFeatureDescription, loadClassFeatureDescriptions } from "../src/cl
 import { isReactionClassFeature } from "../src/reactionTrackerCore.js";
 import { FEATS, featBorrowedSlot, featChosenOptionIds, featPluginLine } from "../src/featCatalog.js";
 import { parseCharacterSheetImport } from "../src/characterSheetImportCore.js";
+import { characterSenses } from "../src/tokenSensesCore.js";
 
 const sheet = (feats, characterBuild = [{ classId: "guerriero", level: 3 }]) => ({ characterBuild, classFeaturesConfigured: true,
   enabledClassFeatureIds: [], feats });
@@ -20,13 +21,13 @@ test("the two feats borrow from the fighter's styles and the warlock's invocatio
     parentFeatureId: "guerriero-stile-di-combattimento" });
   assert.deepEqual(featBorrowedSlot("adepto-occulto").count, 1);
   assert.equal(featBorrowedSlot("robusto"), null);
-  // The six styles of the Player's Handbook, the 46 invocations of the Handbook and Xanathar in the catalog.
+  // The six styles of the Handbook, and the invocations of the Handbook, Xanathar and Tasha.
   assert.deepEqual(featBorrowedCandidates("rudimenti-da-guerriero").map((option) => option.name),
     ["Combattere con Armi Possenti", "Combattere con Due Armi", "Difesa", "Duellare", "Protezione", "Tiro"]);
-  assert.equal(featBorrowedCandidates("adepto-occulto").length, 46);
+  assert.equal(featBorrowedCandidates("adepto-occulto").length, 54);
   // And the eight metamagic options of Metamagic Adept (lot F9-2, test/featMetamagicAdept.test.js), the sixteen
   // maneuvers of Martial Adept (lot F9-3, test/featMartialAdept.test.js).
-  assert.equal(FEAT_OPTION_FEATURES.length, 6 + 46 + 8 + 16);
+  assert.equal(FEAT_OPTION_FEATURES.length, 6 + 54 + 8 + 16);
   assert.deepEqual(featBorrowedCandidates("adepto-occulto").find((option) => option.slug === "fardello-mentale"),
     { slug: "fardello-mentale", name: "Fardello Mentale", featureId: "talento-adepto-occulto-fardello-mentale", minimumLevel: 5 });
 });
@@ -35,6 +36,7 @@ test("only the options chosen are cards of the sheet, copied from the class's re
   const card = sheet([{ id: "rudimenti-da-guerriero", choice: { optionIds: ["protezione"] } },
     { id: "adepto-occulto", choice: { optionIds: ["vista-del-diavolo", "fardello-mentale"] } }]);
   const enabled = getEnabledClassFeatures(card).filter((feature) => feature.featOption).map((feature) => feature.id);
+  assert.equal(characterSenses(card).devilsSight, 36);
   assert.deepEqual(enabled, ["talento-rudimenti-da-guerriero-protezione", "talento-adepto-occulto-vista-del-diavolo"], "one each");
   const protection = getClassFeatureDefinition("talento-rudimenti-da-guerriero-protezione");
   assert.deepEqual([protection.name, protection.featId, protection.sourceFeatureId, protection.source, protection.page, protection.collection],

@@ -9359,7 +9359,7 @@ async function __activateClassFeatureFromContext(entry, featureId, scopeIds = []
     return { mode: "review", route: "pc-attack" };
   }
   if (feature.innateSpell) {
-    const request = speciesSpellOpenRequest(feature, sourceId);
+    const request = speciesSpellOpenRequest(feature, sourceId, entry);
     await openCardSpellsPopup(entry, { quickActionId: request.quickActionId, routeRequest: request });
     return { mode: "review", route: "spell-unified-panel" };
   }
@@ -9424,7 +9424,7 @@ async function __runTrackerQuickAction(sourceEntry, action, { fromConsole = fals
     }
     // An innate spell of the species opens the spell panel on it, without a slot (speciesInnateSpellCore.js).
     if (feature?.innateSpell) {
-      const request = speciesSpellOpenRequest(feature, sourceId);
+      const request = speciesSpellOpenRequest(feature, sourceId, sourceEntry);
       await openCardSpellsPopup(sourceEntry, { quickActionId: request.quickActionId, routeRequest: request });
       return { mode: "review", route: "spell-unified-panel" };
     }
