@@ -65,6 +65,9 @@ export function classChoiceStatus(profile) {
     }
     if (parent === INVOCATIONS) {
       const spells = new Set([...(profile.spellbook?.spellIds || []), ...featGrantedSpells(profile).map(x => x.spellId)]);
+      if (enabled.has(PACT + "-patto-del-tomo") && entry.level >= 3 && profile.spellbook?.pact?.cantrips?.includes("eldritch-blast")) {
+        spells.add("eldritch-blast");
+      }
       for (const f of chosen) {
         const needed = invocationRequirement(f.id, enabled, spells);
         if (needed) warnings.push(f.name + " richiede " + needed + ".");

@@ -10,6 +10,7 @@ import { sanitizeSpellbook, spellbookAttackActionId, spellbookQuickActionId } fr
 import { preparesSpells, spellPreparationClasses, spellPreparationLimit } from "./spellPreparationCore.js";
 import { subclassGrantedSpells } from "./subclassSpellsCatalog.js";
 import { featGrantedSpells } from "./featCatalog.js";
+import { pactSpells, warlockPact } from "./warlockPact.js";
 import spellReferenceRuntime from "./spell-reference-it-runtime.json" with { type: "json" };
 
 let launchOptionsById = null;
@@ -130,6 +131,11 @@ export function spellbookSpellDetails(spellId) {
 export function spellbookRitualCastable(profile, spell) {
   if (!spell?.ritual || !spell.launchable || !spell.level) return false;
   if (spell.ritualOnly) return true;
+  const pact = warlockPact(profile);
+  if (pact.chain && spell.id === "find-familiar") return true;
+  if (pact.book && (pactSpells(profile, spellbookSpell).some(g => g.spellId === spell.id)
+    || (sanitizeSpellbook(profile.spellbook).spellIds.includes(spell.id)
+      && (!pact.multiclass || pact.data.knownRituals?.includes(spell.id))))) return true;
   const classes = new Set((Array.isArray(profile?.characterBuild) ? profile.characterBuild : [])
     .filter((entry) => Number(entry?.level) > 0)
     .map((entry) => String(entry?.classId || "").trim()));
@@ -227,7 +233,7 @@ export function spellbookGroupsForProfile(profile) {
   return spellbookGroups(profile?.spellbook, {
     preparing: preparesSpells(profile?.characterBuild),
     // The subclass's spells, and those a feat lets cast with the slots too (Fey Touched's Misty Step: lot F3a).
-    granted: [...subclassGrantedSpells(profile), ...featGrantedSpells(profile)],
+    granted: [...subclassGrantedSpells(profile), ...featGrantedSpells(profile), ...pactSpells(profile, spellbookSpell)],
   });
 }
 

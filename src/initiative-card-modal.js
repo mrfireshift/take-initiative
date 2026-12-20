@@ -77,6 +77,8 @@ import {
   loadSpellbookSpellReference,
 } from "./spellbookCatalog.js";
 import { subclassGrantedSpells, subclassSuggestedSpells } from "./subclassSpellsCatalog.js";
+import { warlockPact } from "./warlockPact.js";
+import { renderPactEditor } from "./warlockPactEditor.js";
 import { classFeatureDescription, classFeatureMissingText, classFeatureTableText, loadClassFeatureDescriptions } from "./classFeatureDescriptions.js";
 import { spellSlotStatus } from "./spellSlotCore.js";
 import {
@@ -3101,6 +3103,12 @@ function renderClassFeatures() {
       })
       : [classFeatureEmpty("Nessuna classe configurata.")]
   ));
+  for (const text of warlockPact(profile).notes) {
+    const note = document.createElement("span");
+    note.className = "class-build-badge";
+    note.textContent = text;
+    buildSummary.append(note);
+  }
 
   const resources = classFeatureResourceEntries(
     state,
@@ -3634,6 +3642,13 @@ function renderSpellbookEditor() {
 // Below the book: the spells the subclass gives (always there, not edited here) and, for a warlock, the spells
 // its patron adds to the list it chooses from, one click to put one in the book.
 function renderSpellbookSubclassHelp(draft) {
+  renderPactEditor($("pactEditor"), { ...draft, spellbook: draftSpellbook }, (key, value, refresh) => {
+    draftSpellbook = sanitizeSpellbook({ ...draftSpellbook, pact: { ...draftSpellbook.pact, [key]: value } });
+    if (refresh) {
+      previewClassSpells();
+      syncClassChoiceWarnings();
+    }
+  });
   const granted = subclassGrantedSpells(draft);
   const note = $("spellbookGrantedNote");
   note.hidden = !granted.length;

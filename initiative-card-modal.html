@@ -218,6 +218,7 @@
     .spellbook-pin:disabled { opacity:.32; cursor:default; }
     .spellbook-suggestions { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-top:9px; }
     .spellbook-suggestions[hidden] { display:none; }
+    #pactEditor input, #pactEditor select { width:100%; min-width:0; }
     .spellbook-suggestions > span { flex-basis:100%; color:rgba(255,255,255,.62); font-size:var(--obrt-type-caption); }
     .spellbook-suggestions button { min-height:24px; padding:2px 8px; border-radius:8px; font-size:var(--obrt-type-caption); border-color:rgba(var(--faction-rgb),.38); background:rgba(var(--faction-rgb),.10); }
     .spellbook-pin:disabled:hover { border-color:rgba(255,255,255,.18); background:rgba(255,255,255,.08); }
@@ -617,6 +618,7 @@
         <datalist id="spellbookSpellOptions"></datalist>
         <div id="spellbookEditStatus" class="quick-action-run-status" role="status" aria-live="polite"></div>
         <div id="spellbookEditorList" class="spellbook-editor-list"></div>
+        <div id="pactEditor" class="spellbook-suggestions" hidden></div>
         <div id="spellbookSuggestions" class="spellbook-suggestions" hidden></div>
         <p id="spellbookGrantedNote" class="class-feature-help" hidden></p>
         <p class="class-feature-help">★ mette l'incantesimo tra i preferiti, in cima agli incantesimi della console attacchi (🗡️ sulla card). Gli incantesimi propri dei talenti arrivano con il talento, tra le capacità; quelli a scelta dei talenti, di specie od oggetti restano nelle Azioni rapide.</p>

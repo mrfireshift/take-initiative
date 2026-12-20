@@ -173,3 +173,15 @@ test("W3: Eldritch Spear affects only Eldritch Blast, before Spell Sniper", asyn
   assert.match(pcAttackSpellRangeNote(cantrip("eldritch-blast"), card, true), /180 m/);
   assert.equal(pcAttackSpellRangeNote(cantrip("fire-bolt"), card, false), "");
 });
+
+test("W4: Tome cantrips use Charisma even on a multiclass sheet", async () => {
+  const { pcAttackSaveDC, pcAttackRollBonus } = await import("../src/pcAttackCore.js");
+  const card = { characterBuild: [{ classId: "warlock", level: 3 }, { classId: "mago", level: 2 }],
+    classFeaturesConfigured: true, spellbook: { pact: { cantrips: ["eldritch-blast","sacred-flame"] } },
+    enabledClassFeatureIds: ["warlock-dono-del-patto", "warlock-dono-del-patto-patto-del-tomo"],
+    abilityModifiers: { cha: 4 }, spellAttackBonus: 5, spellSaveDC: 13 };
+  assert.equal(pcAttackRollBonus({ cantrip: { spellId: "eldritch-blast" } }, card), 7);
+  assert.equal(pcAttackSaveDC({ cantrip: { spellId: "sacred-flame" } }, card), 15);
+  card.enabledClassFeatureIds.pop();
+  assert.equal(pcAttackSaveDC({ cantrip: { spellId: "sacred-flame" } }, card), 13);
+});

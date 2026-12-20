@@ -430,7 +430,11 @@ export function pcAttackActionWeaponCantripIds(action, card = null) {
 export function pcAttackWeaponCantripIds(action, card = {}) {
   const attack = pcAttackAction(action);
   if (!attack || ["cantrip", "spell"].includes(attack.source?.kind) || attack.range !== "melee") return [];
-  const known = new Set(sanitizeSpellbook(card?.spellbook).spellIds);
+  const book = sanitizeSpellbook(card?.spellbook);
+  const known = new Set(book.spellIds);
+  if (book.pact?.cantrips && getEnabledClassFeatureIds(card).has("warlock-dono-del-patto-patto-del-tomo")) {
+    for (const id of book.pact.cantrips) known.add(id);
+  }
   for (const quick of sanitizeQuickActions(card?.quickActions, { limit: 64 })) {
     if (quick.kind !== "attack" || quick.source?.kind !== "cantrip") continue;
     for (const spellId of quick.source.spellIds?.length ? quick.source.spellIds : PC_ATTACK_CANTRIPS.map((cantrip) => cantrip.spellId)) known.add(spellId);
@@ -671,6 +675,13 @@ export function pcAttackSaveLabel(attack, card = {}) {
   return `TS ${ability}${dc ? ` (CD ${dc})` : ""}`;
 }
 
+function attackSpellAbility(attack, card) {
+  const id = attack?.cantrip?.spellId;
+  if (id && sanitizeSpellbook(card?.spellbook).pact?.cantrips?.includes(id)
+    && getEnabledClassFeatureIds(card).has("warlock-dono-del-patto-patto-del-tomo")) return "cha";
+  return featSpellcastingAbility(card, id || attack?.spell?.spellId);
+}
+
 export function pcAttackSaveDC(attack, card = {}) {
   // A monster's action prints its own DC: never the card's spell save DC.
   if (Number.isInteger(attack?.saveDC)) return attack.saveDC;
@@ -678,7 +689,7 @@ export function pcAttackSaveDC(attack, card = {}) {
   // Dragon Fear's roar (lot F9-4): 8 + proficiency + Charisma.
   if (attack?.breath) return abilitySaveDC(card, attack.breath.dragonFear ? "cha" : "con");
   // Decision S3 of docs/STUDIO_TALENTI.md: a spell the character knows only from a feat takes the feat's ability.
-  const featAbility = featSpellcastingAbility(card, attack?.cantrip?.spellId || attack?.spell?.spellId);
+  const featAbility = attackSpellAbility(attack, card);
   const featDC = featAbility ? abilitySaveDC(card, featAbility) : null;
   if (Number.isFinite(featDC)) return featDC;
   const dc = Number(card?.spellSaveDC);
@@ -688,7 +699,7 @@ export function pcAttackSaveDC(attack, card = {}) {
 // The bonus to a spell attack roll of a spell the character knows only from a feat (decision S3): proficiency plus the
 // feat's ability, or null (another spell, or the level or the modifier missing from the card).
 function pcAttackFeatSpellAttackBonus(attack, card = {}) {
-  const ability = featSpellcastingAbility(card, attack?.cantrip?.spellId || attack?.spell?.spellId);
+  const ability = attackSpellAbility(attack, card);
   if (!ability) return null;
   const proficiency = proficiencyBonusForLevel(totalCharacterLevel(card?.characterBuild));
   const modifier = abilityModifier(card?.abilityModifiers, ability);

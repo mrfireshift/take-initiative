@@ -41,6 +41,9 @@ const specific={
   "warlock-dono-del-patto-patto-della-lama": ["Meccanica", "Arma designata, difese non magiche e vincolo di Succhiavita.", "pcAttackCore"],
   "warlock-suppliche-occulte-lama-assetata": ["Ausilio", "Due attacchi con l’arma designata nel proprio turno.", "pcAttackCore"],
   "warlock-suppliche-occulte-lancia-occulta": ["Ausilio", "Gittata di Deflagrazione occulta con o senza Cecchino Magico.", "pcAttackCore"],
+  "warlock-dono-del-patto-patto-del-tomo": ["Meccanica", "Tre trucchetti aggiuntivi nel libro e nella console.", "warlockPact"],
+  "warlock-suppliche-occulte-libro-degli-antichi-segreti": ["Meccanica", "Rituali iniziali, copie per livello e lancio rituale senza slot.", "warlockPact"],
+  "warlock-suppliche-occulte-voce-del-signore-delle-catene": ["Ausilio", "Promemoria sul famiglio designato e sui limiti della comunicazione.", "warlockPact"],
   "monaco-via-dei-quattro-elementi-discepolo-degli-elementi": ["Scelta", "La scelta si trova nelle Discipline Elementali.", "classFeatureCatalog"]
 }
 const labels = {condition:'Stato sul token',aura:'Aura', 'bardic-inspiration':'Ispirazione con dado', 'turn-undead':'Scacciare non morti', 'turn-creatures':'Scacciare creature', 'wild-shape-slot-heal':'Cura in forma selvatica', 'spell-thief':'Furto di incantesimo', 'lay-on-hands':'Riserva di cura', 'purifying-touch':'Rimozione incantesimo', 'wild-magic-surge':'Tabella della magia selvaggia', 'wild-magic-tides':'Onde di Caos', 'sorcery-source':'Conversione punti e slot', 'sorcerous-restoration':'Recupero punti stregoneria'}

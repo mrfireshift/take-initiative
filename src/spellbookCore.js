@@ -25,6 +25,24 @@ function uniqueSpellIds(values, limit) {
   return ids;
 }
 
+// Keep dormant choices when a boon is changed. Only the active pact grants spells.
+function sanitizePact(value) {
+  const data = {};
+  for (const [field, max] of [["cantrips", 3], ["rituals", 2], ["copies", 64], ["knownRituals", 64]]) {
+    const ids = uniqueSpellIds(value?.[field], max);
+    if (ids.length) data[field] = ids;
+  }
+  const name = s => typeof s === "string" ? s.trim().slice(0, 60) : "";
+  for (const field of ["familiar", "wearer"]) {
+    if (name(value?.[field])) data[field] = name(value[field]);
+  }
+  for (const field of ["writing", "protected"]) {
+    const names = Array.isArray(value?.[field]) ? [...new Set(value[field].map(name).filter(Boolean))].slice(0, 6) : [];
+    if (names.length) data[field] = names;
+  }
+  return Object.keys(data).length ? data : null;
+}
+
 // unpreparedIds, a subset of spellIds, lists the spells a preparing caster (spellPreparationCore.js) has in the
 // book but not prepared today: the default is prepared, so the field is stored only when it lists something and
 // the books of the other casters keep their shape and their bytes in the Room registry.
@@ -42,16 +60,19 @@ export function sanitizeSpellbook(value) {
   // lists something, as unpreparedIds.
   const manualIds = uniqueSpellIds(source.manualIds, MAX_SPELLBOOK_SPELLS)
     .filter((id) => known.has(id));
+  const pact = sanitizePact(source.pact);
   return {
     spellIds,
     pinnedIds,
+    ...(pact ? { pact } : {}),
     ...(unpreparedIds.length ? { unpreparedIds } : {}),
     ...(manualIds.length ? { manualIds } : {}),
   };
 }
 
 export function hasSpellbook(value) {
-  return sanitizeSpellbook(value).spellIds.length > 0;
+  const book = sanitizeSpellbook(value);
+  return !!book.pact || book.spellIds.length > 0;
 }
 
 export function spellbookQuickActionId(spellId) {
