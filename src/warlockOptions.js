@@ -1,8 +1,52 @@
+import { spellSlotStatus } from "./spellSlotCore.js";
+
 // Optional warlock features transcribed as rules data, not enabled by adding a class.
 // No private book text in the distributed catalog.
 export const INVOCATIONS = "warlock-suppliche-occulte";
 export const PACT = "warlock-dono-del-patto";
 export const ADDITIONAL = "warlock-incantesimi-aggiuntivi";
+export const ARCANUM = "warlock-arcanum-mistico";
+export const MASTER = "warlock-maestro-dell-occulto";
+const LUCK = "warlock-l-immondo-fortuna-dell-oscuro";
+
+export function eldritchMasterOperations(feature, profile, resources, pools, sourceId, operationId) {
+  const { characterBuild, abilityModifiers } = profile;
+  const pact = spellSlotStatus(characterBuild, resources).find(row => row.pact);
+  if (feature.id !== MASTER || !pact || pact.current >= pact.maximum) return [];
+  const common = { sourceId, characterBuild, abilityModifiers };
+  return [
+    { ...common, type: "class-feature:activate-state", operationId, feature,
+      pools: [pools.get(feature.resourceCosts[0].poolId)], targetIds: [sourceId], instanceId: operationId },
+    { ...common, type: "class-feature:adjust-resource", operationId: operationId + "-pact",
+      pool: pools.get(pact.poolId), adjustment: { reset: true } },
+  ];
+}
+
+const arcana = [6, 7, 8, 9];
+export const arcanumPoolId = level => ARCANUM + "-livello-" + level;
+
+export function arcanumLevels(build = []) {
+  const warlock = build.find(row => row?.classId === "warlock");
+  return arcana.filter(level => warlock?.level >= 2 * level - 1);
+}
+
+// Keep the total on older cards. A saved total may already be partly spent and
+// the old card cannot tell us which of the four levels were used.
+export function withArcanumLevels(feature, build) {
+  if (feature.id !== ARCANUM) return feature;
+  return { ...feature, trackedResourcePoolIds: arcanumLevels(build).map(arcanumPoolId) };
+}
+
+export function arcanumSpellFeature(feature, spellId, level, card) {
+  if (feature?.id !== ARCANUM || !card?.spellbook?.spellIds?.includes(spellId) ||
+      !arcanumLevels(card.characterBuild).includes(level)) return null;
+  return {
+    ...feature,
+    resourceCosts: [{ poolId: arcanumPoolId(level), amount: 1 }],
+    trackedResourcePoolIds: [],
+    innateSpell: { spellId, slotLevel: level, self: false, ability: "cha", arcanum: true },
+  };
+}
 const TALISMAN = PACT + "-patto-del-talismano";
 const GENIE_TABLE = "warlock-il-genio-lista-degli-incantesimi-espansa";
 const OPTIONS = [
@@ -68,7 +112,17 @@ const spells = new Map([
   Object.freeze({ spellId, slotLevel, self, note, ability: "cha", pact: cost === "pact", daily: cost !== "free" }),
 ]));
 
-export function withInvocationSpell(feature) {
+export function withWarlockRules(feature) {
+  if (feature.id === ARCANUM || feature.id === MASTER || feature.id === LUCK) {
+    const poolId = feature.id + "-usi";
+    return {
+      ...feature, trackingMode: "instant", automationLevel: "manuale", completenessStatus: "partial",
+      runtimeSupport: { status: "implemented", adapter: "resource-only" },
+      activation: { primary: feature.id === LUCK ? "innesco" : "azione" },
+      resourceCosts: [{ poolId, amount: 1 }], trackedResourcePoolIds: [poolId],
+      quickActionEligible: feature.id === LUCK,
+    };
+  }
   const innateSpell = spells.get(feature.id);
   if (!innateSpell) return feature;
   const poolId = feature.id + "-usi";
@@ -82,7 +136,11 @@ export function withInvocationSpell(feature) {
 }
 
 export function warlockPools(features) {
+  const luck = usePool(LUCK, "Fortuna dell'Oscuro", "singolo");
+  luck.refresh.unshift({ event: "riposo_breve", amount: "massimo" });
   return [
+    luck, usePool(MASTER, "Maestro dell'Occulto", "singolo"),
+    ...arcana.map(level => ({ ...usePool(ARCANUM, "Arcano di " + level + "°", "singolo"), id: arcanumPoolId(level) })),
     ...OPTIONS.filter(row => row[5]).map(row => usePool(row[0], row[1], row[5])),
     ...features.filter(f => spells.get(f.id)?.daily).map(f => usePool(f.id, f.name, "singolo")),
   ];

@@ -59,6 +59,7 @@ import { isSilentFeatureChoice, joinWait } from "./featureScores.js";
 import { hostClock } from "#platform";
 import { visibleDarkness } from "./darknessReachCore.js";
 import { spellSlotPoolId, spellSlotStatus } from "./spellSlotCore.js";
+import { MASTER, eldritchMasterOperations } from "./warlockOptions.js";
 import { quickActionResourcePools } from "./quickActionsCore.js";
 import {
   groupRestBenefits,
@@ -1661,6 +1662,19 @@ async function healWildShapeWithSlot({ feature, sourceItem, profile, slotLevel, 
   });
   const result = requireClassFeatureStateMutation(mutation, operationId);
   return { feature, ...result, slotLevel: slot.level, healed };
+}
+
+export async function applyEldritchMaster(sourceId) {
+  const feature = getClassFeatureDefinition(MASTER);
+  const { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
+  const operationId = classFeatureStateOperationId("eldritch-master");
+  const operations = eldritchMasterOperations(feature, profile, getClassFeatureState(sourceItem).resources,
+    CLASS_FEATURE_RESOURCE_POOL_BY_ID, sourceItem.id, operationId);
+  if (!operations.length) throw new Error("Nessuno slot del Patto da recuperare.");
+  const mutation = await runEffectsMutation(operations, {
+    kind: "class-feature", label: "Maestro dell'Occulto · Recupero degli slot del Patto", targetIds: [sourceItem.id],
+  });
+  return { feature, ...requireClassFeatureStateMutation(mutation, operationId) };
 }
 
 export async function applySorcerousRestoration({

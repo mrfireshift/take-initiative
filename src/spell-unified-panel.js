@@ -572,7 +572,8 @@ export function bootSpellUnifiedPanel(
         ? ` · usi ${speciesCast.uses.current}/${speciesCast.uses.maximum}` : "";
       const dc = speciesCast.dc !== null ? ` · CD ${speciesCast.dc} (${speciesCast.abilityLabel})` : "";
       const invocation = speciesCast.feature.classId === "warlock";
-      const cost = speciesCast.feature.innateSpell.pact ? "Patto + uso" : uses ? "Uso" : "Senza slot";
+      const cost = speciesCast.total ? `Arcano ${speciesCast.slotLevel}° · totali ${speciesCast.total.current}/${speciesCast.total.maximum}`
+        : speciesCast.feature.innateSpell.pact ? "Patto + uso" : uses ? "Uso" : "Senza slot";
       if (invocation) {
         slot.options = [{ value: String(speciesCast.slotLevel), label: `${speciesCast.slotLevel}°` }];
         slot.value = String(speciesCast.slotLevel);
@@ -632,8 +633,8 @@ export function bootSpellUnifiedPanel(
       : null;
     const speciesCast = speciesCastFor(caster, spell?.id);
     const origin = getSpeciesSpellFeature(speciesSpellFeatureId(quickActionId));
-    if (origin?.classId === "warlock" && origin.innateSpell.spellId === spell?.id && !speciesCast) {
-      patchSession({ feedback: { state: "error", message: "Supplica non più disponibile. Riapri il lancio dalla scheda." } }, { clearFeedback: false });
+    if (origin?.classId === "warlock" && (origin.innateSpell?.spellId === spell?.id || !origin.innateSpell) && !speciesCast) {
+      patchSession({ feedback: { state: "error", message: "Privilegio non più disponibile. Riapri il lancio dalla scheda." } }, { clearFeedback: false });
       return null;
     }
     const cost = speciesCast
@@ -675,7 +676,7 @@ export function bootSpellUnifiedPanel(
     }
     const featDC = speciesCast ? null : featCastDC(caster, spell?.id);
     return {
-      extraOperations: [cost.operation, cost.slotOperation, ...reaction.operations].filter(Boolean),
+      extraOperations: [cost.operation, cost.slotOperation, cost.counterOperation, ...reaction.operations].filter(Boolean),
       spellCost: cost.spent,
       slotLevel: cost.slotLevel,
       ...(Number.isInteger(speciesCast?.dc) ? { spellSaveDC: speciesCast.dc } : featDC !== null ? { spellSaveDC: featDC } : {}),

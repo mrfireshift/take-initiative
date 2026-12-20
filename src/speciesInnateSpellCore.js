@@ -8,6 +8,8 @@ import { classFeatureResourceEntries } from "./classFeatureCore.js";
 import { CLASS_FEATURE_BY_ID, CLASS_FEATURE_RESOURCE_POOL_BY_ID, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { spellSlotMaximums } from "./spellSlotCore.js";
 import { planSpellCastCost } from "./spellSlotSpendCore.js";
+import { getSpellDefinition } from "./spells-srd.js";
+import { ARCANUM, arcanumSpellFeature } from "./warlockOptions.js";
 import {
   SPECIES_SPELL_ABILITY_FIELD,
   sanitizeSpeciesSpellAbility,
@@ -33,7 +35,7 @@ export function speciesSpellFeatureId(actionId) {
 
 export function getSpeciesSpellFeature(featureId) {
   const feature = CLASS_FEATURE_BY_ID.get(String(featureId || ""));
-  return feature?.innateSpell ? feature : null;
+  return feature?.innateSpell || feature?.id === ARCANUM ? feature : null;
 }
 
 // The casting ability: the trait's, or for "a scelta" the one stored on the card, else the highest of Intelligence,
@@ -89,7 +91,9 @@ export function speciesSpellUses(feature, card = {}, resources = {}) {
  * the trait is not the character's, or the spell is another.
  */
 export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spellId = "" } = {}) {
-  const feature = getSpeciesSpellFeature(speciesSpellFeatureId(actionId));
+  const origin = getSpeciesSpellFeature(speciesSpellFeatureId(actionId));
+  const arcanum = origin?.id === ARCANUM;
+  const feature = arcanum ? arcanumSpellFeature(origin, spellId, getSpellDefinition(spellId)?.level, card) : origin;
   if (!feature) return null;
   if (spellId && feature.innateSpell.spellId !== spellId) return null;
   const level = totalCharacterLevel(card?.characterBuild);
@@ -100,6 +104,8 @@ export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spe
   const ability = speciesSpellAbility(feature, card);
   const dc = speciesSpellSaveDC(feature, card);
   const uses = speciesSpellUses(feature, card, resources);
+  const total = arcanum ? speciesSpellUses(origin, card, resources) : null;
+  const kind = arcanum ? "Arcano" : invocation ? "Supplica" : feature.featId ? "Incantesimo di talento" : "Incantesimo di specie";
   const usesText = uses && !uses.unlimited && uses.current !== null && uses.maximum !== null ? ` · usi ${uses.current}/${uses.maximum}` : "";
   return {
     feature,
@@ -110,7 +116,8 @@ export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spe
     abilityLabel: ABILITY_LABELS[ability] || "",
     dc,
     uses,
-    label: `${invocation ? "Supplica" : feature.featId ? "Incantesimo di talento" : "Incantesimo di specie"}: ${feature.name}${dc !== null ? ` · CD ${dc} (${ABILITY_LABELS[ability]})` : ""}${usesText}`,
+    ...(total ? { total } : {}),
+    label: `${kind}: ${feature.name}${dc !== null ? ` · CD ${dc} (${ABILITY_LABELS[ability]})` : ""}${usesText}`,
   };
 }
 
@@ -126,6 +133,9 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
   if (cast.feature.classId === "warlock") nothing.slotLevel = cast.slotLevel;
   if (!cast.uses) return nothing;
   const { pool, current, maximum, unlimited } = cast.uses;
+  if (spell.arcanum && (!cast.total || cast.total.current < 1)) {
+    return { ...nothing, exhausted: true, message: "Nessun Arcano rimasto prima del riposo lungo." };
+  }
   if (!unlimited && current !== null && current < 1) {
     return { ...nothing, exhausted: true, message: `Nessun uso rimasto per ${cast.feature.name} (0/${maximum}).` };
   }
@@ -135,18 +145,20 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
   if (pact && !pact.operation) {
     return { ...nothing, exhausted: true, message: pact.message || "Nessuno slot del Patto disponibile." };
   }
+  const spend = resource => ({
+    type: "class-feature:adjust-resource",
+    operationId: `species-spell-use:${resource.id}:${Date.now().toString(36)}`,
+    sourceId: String(sourceId || "").trim(),
+    pool: resource,
+    characterBuild: card?.characterBuild,
+    abilityModifiers: card?.abilityModifiers || null,
+    adjustment: { delta: -1 },
+  });
   return {
     ...nothing,
     ...(pact ? { slotOperation: pact.operation, slotLevel: pact.slotLevel } : {}),
-    operation: {
-      type: "class-feature:adjust-resource",
-      operationId: `species-spell-use:${cast.feature.id}:${Date.now().toString(36)}`,
-      sourceId: String(sourceId || "").trim(),
-      pool,
-      characterBuild: card?.characterBuild,
-      abilityModifiers: card?.abilityModifiers || null,
-      adjustment: { delta: -1 },
-    },
+    ...(spell.arcanum ? { counterOperation: spend(cast.total.pool) } : {}),
+    operation: spend(pool),
     spent: `uso di ${cast.feature.name}${!unlimited && current !== null ? ` (${current - 1}/${maximum})` : ""}${pact ? " + " + pact.spent : ""}`,
   };
 }

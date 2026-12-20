@@ -50,6 +50,18 @@ const parents = new Set(CLASS_FEATURES.filter(f => f.source === "phb2014").map(f
 export function phbCoverage(f) {
   if (f?.source !== "phb2014" || !f.classId) return null;
   const { id } = f;
+  if (id === "warlock-arcanum-mistico") {
+    return { kind: "Meccanica", notes: "Un uso per livello e riposo lungo, senza slot. Dal libro scegli solo l’Arcano appreso a quel livello.",
+      files: ["warlockOptions.js", "speciesInnateSpellCore.js", "spell-unified-panel.js"] };
+  }
+  if (id === "warlock-maestro-dell-occulto") {
+    return { kind: "Meccanica", notes: "Conferma il minuto di invocazione per recuperare gli slot del Patto una volta per riposo lungo.",
+      files: ["classFeatureRuntime.js"] };
+  }
+  if (id === "warlock-l-immondo-fortuna-dell-oscuro") {
+    return { kind: "Ausilio", notes: "Aggiungi 1d10 a una prova o a un tiro salvezza prima dell’esito. Registra l’uso per riposo breve o lungo.",
+      files: ["warlockOptions.js"] };
+  }
   if (f.innateSpell && f.classId === "warlock") {
     const cost = f.innateSpell.pact ? "slot del Patto e un uso per riposo lungo" : "senza slot";
     return { kind: "Meccanica", notes: [`Pannello di lancio · ${cost}`, f.innateSpell.note].filter(Boolean).join(" · "),

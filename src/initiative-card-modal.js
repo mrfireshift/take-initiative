@@ -165,6 +165,7 @@ import {
 import {
   activateClassFeature,
   applySorcerousRestoration,
+  applyEldritchMaster,
   adjustClassFeatureResource,
   convertClassFeatureSpellSlot,
   createClassFeatureSpellSlot,
@@ -189,6 +190,7 @@ import { activationVisualHint, featurePassedByLabel, featureVisualHint, isManual
 import { FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
 import { speciesHealDice, speciesHpTraitAmount, speciesHpTraitAmountLabel, speciesReductionHint } from "./speciesHpTraitCore.js";
 import { speciesSpellCast, speciesSpellActionId, speciesSpellOpenRequest, speciesTraitSave } from "./speciesInnateSpellCore.js";
+import { ARCANUM, MASTER, arcanumLevels } from "./warlockOptions.js";
 import { perfBootPage } from "./perfProbe.js";
 import { rulesTextBlock } from "./rulesTextView.js";
 import { privateTextMissingNote } from "./privatePackCore.js";
@@ -2150,6 +2152,46 @@ function buildWildMagicTidesControls() {
   return button;
 }
 
+function buildArcanumControls(state) {
+  const controls = document.createElement("div");
+  controls.className = "class-feature-special-controls";
+  const known = (profile?.spellbook?.spellIds || []).map(spellbookSpell);
+  for (const level of arcanumLevels(profile.characterBuild)) {
+    const spells = known.filter(spell => spell.level === level);
+    if (!spells.length) {
+      const note = document.createElement("small");
+      note.textContent = `Aggiungi al libro l’Arcano di ${level}°.`;
+      controls.append(note);
+      continue;
+    }
+    for (const spell of spells) {
+      const cast = speciesSpellCast({ actionId: speciesSpellActionId(ARCANUM), card: profile,
+        spellId: spell.id, resources: state?.resources });
+      if (!cast) continue;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.disabled = classFeatureMutating || !cast.uses?.current || !cast.total?.current;
+      button.textContent = `${level}° · ${spell.label}`;
+      button.title = "Lancia come Arcano senza slot. Scegli solo l’incantesimo appreso per questo livello.";
+      button.addEventListener("click", async () => {
+        await openSpeciesSpell(cast.feature);
+        closeInitiativeCardPopover();
+      });
+      controls.append(button);
+    }
+  }
+  return controls;
+}
+
+function buildEldritchMasterControls(feature, state) {
+  const slot = spellSlotStatus(profile.characterBuild, state?.resources).find(row => row.pact);
+  const [uses] = classFeatureResourceEntries(state, [feature], CLASS_FEATURE_RESOURCE_POOL_BY_ID, profile.characterBuild);
+  return classFeatureButton("Dopo 1 minuto · Recupera slot del Patto",
+    "Conferma di aver trascorso un minuto a invocare il patrono. Consuma l’uso e ripristina gli slot del Patto.",
+    () => applyEldritchMaster(item.id), "Slot del Patto recuperati.",
+    !slot || slot.current >= slot.maximum || !uses?.current);
+}
+
 function buildSorcerousRestorationControls(feature, state) {
   const controls = document.createElement("div");
   controls.className = "class-feature-special-controls";
@@ -3264,6 +3306,10 @@ function renderClassFeatures() {
             appendFeatureControl(buildContagiousInspirationControls(feature));
           } else if (adapter === "sorcery-source") {
             appendFeatureControl(buildSorcerySourceControls(feature, state));
+          } else if (feature.id === ARCANUM) {
+            appendFeatureControl(buildArcanumControls(state));
+          } else if (feature.id === MASTER) {
+            appendFeatureControl(buildEldritchMasterControls(feature, state));
           } else if (adapter === "sorcerous-restoration") {
             appendFeatureControl(buildSorcerousRestorationControls(feature, state));
           } else if (adapter === "wild-magic-surge") {

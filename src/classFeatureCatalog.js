@@ -18,7 +18,7 @@ import { FEATS, FEATS_FIELD, FEAT_FEATURES, FEAT_RESOURCE_POOLS, FEAT_THEME, fea
   featFeaturesForProfile, sanitizeFeats } from "./featCatalog.js";
 import { SPELL_SLOT_RESOURCE_POOLS } from "./spellSlotCore.js";
 import { LAND_CHOICE, LAND_CIRCLE, landSpellsByLevel } from "./landCircleSpells.js";
-import { OPTIONAL_WARLOCK_FEATURES, warlockPools, withInvocationSpell } from "./warlockOptions.js";
+import { OPTIONAL_WARLOCK_FEATURES, warlockPools, withWarlockRules, withArcanumLevels } from "./warlockOptions.js";
 
 export { classFeatureIsReferenceOnly, classFeatureRuntimeSupport };
 
@@ -33,7 +33,7 @@ const CLASS_FEATURE_ENDS_ON_ATTACK = Object.freeze({
   "ladro-lama-spirituale-velo-psichico": "damage-or-save",
 });
 export const CLASS_FEATURES = Object.freeze(
-  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES].map(withInvocationSpell).map((feature) => Object.freeze(
+  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES].map(withWarlockRules).map((feature) => Object.freeze(
     Object.hasOwn(CLASS_FEATURE_ENDS_ON_ATTACK, feature?.id) ? { ...feature, endsOnAttack: CLASS_FEATURE_ENDS_ON_ATTACK[feature.id] } : feature))
 );
 export const CLASS_FEATURE_CLASSES = Object.freeze(
@@ -249,7 +249,7 @@ export function classFeatureAvailableForBuild(feature, characterBuild) {
 export function getAvailableClassFeatures(characterBuild) {
   return CLASS_FEATURES.filter((feature) =>
     classFeatureAvailableForBuild(feature, characterBuild)
-  );
+  ).map(feature => withArcanumLevels(feature, characterBuild));
 }
 
 export function getEnabledClassFeatures(profile) {
