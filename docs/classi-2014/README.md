@@ -7,3 +7,4 @@ I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il 
 ## Avanzamento
 
 - **C0.** La scheda indica dove si applicano gli effetti. Il registro e la scheda usano le stesse regole di classificazione in `src/phbCoverage.js`. Per i testi assenti resta il rimando al pacchetto privato. Verifiche in `test/phbCoverage.test.js`.
+- **C1.** In Modifica → Capacità, ogni gruppo interessato mostra selezioni, limite e prerequisiti mancanti. Il numero dipende dal livello di classe. I controlli lasciano salvare deroghe del GM. Le suppliche contano anche Xanathar. Prove in `test/classChoiceCore.test.js`.

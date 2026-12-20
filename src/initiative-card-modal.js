@@ -132,6 +132,7 @@ import {
   featBorrowedWarnings,
 } from "./classFeatureCatalog.js";
 import { phbCoverage } from "./phbCoverage.js";
+import { classChoiceStatus } from "./classChoiceCore.js";
 import {
   MAX_CHARACTER_CLASSES,
   activeClassFeatureInstances,
@@ -3505,6 +3506,7 @@ function buildSpellbookEditor() {
 
 // The draft as rows, by level and then name; ★ and ✕ change the draft, Salva stores it.
 function renderSpellbookEditor() {
+  syncClassChoiceWarnings();
   const pinned = new Set(draftSpellbook.pinnedIds);
   const rows = spellbookGroups(draftSpellbook).flatMap((group) => group.spells);
   $("spellbookAdd").disabled = rows.length >= MAX_SPELLBOOK_SPELLS;
@@ -5008,6 +5010,26 @@ function syncClassBuildAddState() {
     : "Aggiungi una classe";
 }
 
+function syncClassChoiceWarnings() {
+  const groups = $("classFeatureEditorList").querySelectorAll("[data-choice-summary]");
+  if (!groups.length) return;
+  const byGroup = classChoiceStatus({
+    characterBuild: collectCharacterBuildEditor(),
+    enabledClassFeatureIds: draftEnabledFeatureIds,
+    spellbook: draftSpellbook,
+    feats: collectFeats(),
+  });
+  for (const summary of groups) {
+    const status = byGroup.get(summary.dataset.choiceSummary);
+    summary.hidden = !status;
+    if (!status) continue;
+    const { count, limit, warnings } = status;
+    summary.textContent = [`Selezionate ${count}/${limit}.`, ...warnings,
+      ...(warnings.length ? ["Il GM può salvare in deroga."] : [])].join(" ");
+    summary.classList.toggle("feat-editor-warning", !!warnings.length);
+  }
+}
+
 function buildClassFeatureEditor() {
   const build = collectCharacterBuildEditor();
   const available = getAvailableClassFeatures(build);
@@ -5062,6 +5084,7 @@ function buildClassFeatureEditor() {
       } else {
         draftEnabledFeatureIds.delete(feature.id);
       }
+      syncClassChoiceWarnings();
     });
     const copy = document.createElement("span");
     copy.className = "class-feature-editor-option-copy";
@@ -5100,10 +5123,14 @@ function buildClassFeatureEditor() {
     subgroup.dataset.parentFeatureId = feature.id;
     const label = document.createElement("small");
     label.textContent = `Scelte di ${feature.name}`;
-    subgroup.append(label, ...children.map(buildFeatureOption));
+    const summary = document.createElement("div");
+    summary.dataset.choiceSummary = feature.id;
+    summary.setAttribute("aria-live", "polite");
+    subgroup.append(label, summary, ...children.map(buildFeatureOption));
     nodes.push(subgroup);
   }
   list.replaceChildren(...nodes);
+  syncClassChoiceWarnings();
 }
 
 function buildClassBuildEditorRow(entry = {}) {
@@ -5658,6 +5685,7 @@ function syncFeatAddState() {
 
 // A racial feat on another species, a feat taken twice (featWarnings), an unknown id: under its row.
 function syncFeatWarnings() {
+  syncClassChoiceWarnings();
   const rows = featEditorRows();
   const entries = rows.map((row) => ({
     id: row.querySelector("[data-feat-field='id']").value,

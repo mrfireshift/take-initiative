@@ -1,0 +1,76 @@
+// PHB 2014, C1. Count the choices on the sheet, including supplements. Warnings never
+// rewrite a saved build or prevent the GM from making an exception.
+import { getAvailableClassFeatures } from "./classFeatureCatalog.js";
+import { featGrantedSpells } from "./featCatalog.js";
+import { sanitizeCharacterBuild } from "./classFeatureCore.js";
+
+const INVOCATIONS = "warlock-suppliche-occulte";
+const PACT = "warlock-dono-del-patto";
+const DISCIPLINES = "monaco-via-dei-quattro-elementi-discipline-elementali";
+const TOTEM = "barbaro-cammino-del-combattente-totemico";
+const limits = new Map([
+  [INVOCATIONS, [2, 2, 5, 7, 9, 12, 15, 18]],
+  [PACT, [3]],
+  ["stregone-metamagia", [3, 3, 10, 17]],
+  ["guerriero-stile-di-combattimento", [1]],
+  ["guerriero-maestro-di-battaglia-manovre", [3, 3, 3, 7, 7, 10, 10, 15, 15]],
+  [DISCIPLINES, [3, 3, 6, 11, 17]],
+  [TOTEM + "-spirito-totemico", [3]],
+  [TOTEM + "-aspetto-della-bestia", [6]],
+  [TOTEM + "-sintonia-totemica", [14]],
+]);
+
+const pactRequirements = {
+  "della-lama": ["lama-assetata", "succhiavita", "arma-del-patto-migliorata", "punizione-occulta"],
+  "del-tomo": ["libro-degli-antichi-segreti", "aspetto-della-luna"],
+  "della-catena": ["voce-del-signore-delle-catene", "catene-di-carceri", "dono-degli-imperituri"],
+};
+const blast = ["deflagrazione-agonizzante", "deflagrazione-respingente", "lancia-occulta", "lancia-della-letargia", "stretta-di-hadar"];
+
+export function invocationRequirement(id, enabled, spells) {
+  const name = id.slice(INVOCATIONS.length + 1);
+  if (blast.includes(name) && !spells.has("eldritch-blast")) return "Deflagrazione occulta";
+  for (const [pact, options] of Object.entries(pactRequirements)) {
+    if (options.includes(name) && !enabled.has(PACT + "-patto-" + pact)) {
+      const [article, noun] = pact.split("-");
+      return "Patto " + article + " " + noun[0].toUpperCase() + noun.slice(1);
+    }
+  }
+  if (["sortilegio-implacabile", "sortilegio-della-pazzia"].includes(name) &&
+      !spells.has("phb2014-sortilegio") && !enabled.has("warlock-la-lama-del-sortilegio-maledizione-della-lama-del-sortilegio")) {
+    return "Sortilegio o un privilegio che maledica";
+  }
+  return "";
+}
+
+export function classChoiceStatus(profile) {
+  const build = sanitizeCharacterBuild(profile?.characterBuild);
+  const available = getAvailableClassFeatures(build);
+  const ids = new Set(profile?.enabledClassFeatureIds || []);
+  const enabled = new Set(available.filter(f => ids.has(f.id)).map(f => f.id));
+  const result = new Map();
+  for (const [parent, levels] of limits) {
+    const group = available.find(f => f.id === parent);
+    if (!group) continue;
+    const entry = build.find(row => row.classId === group.classId);
+    let limit = levels.filter(level => level <= entry.level).length;
+    if (parent === "guerriero-stile-di-combattimento" && entry.subclassId === "guerriero-campione" && entry.level >= 10) limit++;
+    const chosen = available.filter(f => f.parentFeatureId === parent && enabled.has(f.id));
+    const count = chosen.length;
+    const warnings = [];
+    if (count < limit) warnings.push(limit - count === 1 ? "Manca 1 scelta." : "Mancano " + (limit - count) + " scelte.");
+    if (count > limit) warnings.push("Scelte in eccesso: " + (count - limit) + ".");
+    if (parent === DISCIPLINES && entry.level < 6 && !enabled.has(DISCIPLINES + "-sintonia-elementale")) {
+      warnings.push("Fino al 5° livello includi Sintonia Elementale.");
+    }
+    if (parent === INVOCATIONS) {
+      const spells = new Set([...(profile.spellbook?.spellIds || []), ...featGrantedSpells(profile).map(x => x.spellId)]);
+      for (const f of chosen) {
+        const needed = invocationRequirement(f.id, enabled, spells);
+        if (needed) warnings.push(f.name + " richiede " + needed + ".");
+      }
+    }
+    result.set(parent, { count, limit, warnings });
+  }
+  return result;
+}
