@@ -4,11 +4,12 @@
 // The trait reaches the panel as the quick action "species-spell:<trait id>", like the breath ("breath:<trait id>").
 // Pure: no SDK, DOM or runtime state.
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
-import { classFeatureResourceEntries } from "./classFeatureCore.js";
+import { characterClassLevel, classFeatureResourceEntries } from "./classFeatureCore.js";
 import { CLASS_FEATURE_BY_ID, CLASS_FEATURE_RESOURCE_POOL_BY_ID, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { spellSlotMaximums } from "./spellSlotCore.js";
 import { planSpellCastCost } from "./spellSlotSpendCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
+// Class sources share the grant route with innate spells.
 import { SHADOW_ARTS, monkSpellFeature } from "./monkOptions.js";
 import { ARCANUM, arcanumSpellFeature, isWarlockSpell } from "./warlockOptions.js";
 import {
@@ -91,11 +92,11 @@ export function speciesSpellUses(feature, card = {}, resources = {}) {
  * species, option and level), its ability, DC and uses, and the panel's line. null when the id is not a species spell,
  * the trait is not the character's, or the spell is another.
  */
-export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spellId = "" } = {}) {
+export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spellId = "", slotLevel } = {}) {
   const origin = getSpeciesSpellFeature(speciesSpellFeatureId(actionId));
   const arcanum = origin?.id === ARCANUM;
-  const monk = origin?.id === SHADOW_ARTS;
-  const feature = monk ? monkSpellFeature(origin, spellId) : arcanum ? arcanumSpellFeature(origin, spellId, getSpellDefinition(spellId)?.level, card, id => getSpellDefinition(id)?.level) : origin;
+  const monk = origin?.id === SHADOW_ARTS || origin?.innateSpell?.elemental;
+  const feature = monk ? monkSpellFeature(origin, spellId, characterClassLevel(card.characterBuild,"monaco"), slotLevel) : arcanum ? arcanumSpellFeature(origin, spellId, getSpellDefinition(spellId)?.level, card, id => getSpellDefinition(id)?.level) : origin;
   if (!feature) return null;
   if (spellId && feature.innateSpell.spellId !== spellId) return null;
   const level = totalCharacterLevel(card?.characterBuild);

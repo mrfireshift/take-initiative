@@ -2,7 +2,7 @@
 
 [Audit M0](Audit-Monaco-2014.md) · [Avanzamento delle dodici classi](README.md) · [Lotti comuni](Piano-classi-2014.md)
 
-**Stato** · M0–M6 completati. Prossimo lotto M7.
+**Stato** · M0–M7a completati. Prossimo lotto M7b.
 
 Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Monk) e del [multiclasse](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/customization-options#ClassFeatures). Per Difesa Senza Armatura si considera l’ordine delle classi nella scheda.
 
@@ -15,7 +15,8 @@ Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond
 | M4 | Completato | Reazioni, TS, difese e Colpo Stordente | M1, M3 | C6, C8, C9 |
 | M5 | Completato | Via della Mano Aperta | M3–M4 | C8, C11 |
 | M6 | Completato | Via dell’Ombra e lancio con ki | M1, M3, C4 | C3, C5, C11 |
-| M7 | Da fare | Via dei Quattro Elementi e 17 discipline | M1, M3, M6 | C1, C5, C11 |
+| M7a | Completato | Via dei Quattro Elementi, scelte e dodici lanci | M1, M3, M6 | C1, C5, C11 |
+| M7b | Da fare | Cinque discipline senza lancio | M3, M7a | C5, C6, C9 |
 | M8 | Da fare | Privilegi superiori, recuperi e competenze | M1, M4, M6 | C7–C9 |
 | M9 | Da fare | Cinque tradizioni delle espansioni e quattro opzioni di Tasha | M1–M8 | C5–C9, C11 |
 | M10 | Da fare | Collaudo dei profili e aggiornamento dell’audit | M1–M9 | C0, C11 |
@@ -126,6 +127,10 @@ Dividere il lavoro in passi verificabili usando [l’elenco delle 17 discipline]
 2. **Dodici lanci.** Collegare ogni identificativo della tabella al percorso M6. Provare costi base da 2 a 6 ki, restrizioni personali, aree, TS, concentrazione e indisponibilità senza risorse. Verificare anche la magia conosciuta tramite un’altra classe.
 3. **Potenziamento.** Per le magie idonee dal 5°, controllare il tetto di spesa complessiva di 3/4/5/6 ki ai livelli 5/9/13/17. Provare Mani Brucianti al 4° e al 5°. Tenere distinti i costi extra dei poteri che non lanciano magie. Riferimento secondario alla [tabella dei limiti](https://dnd5e.wikidot.com/monk:four-elements).
 4. **Cinque poteri senza lancio.** Gestire separatamente Frusta d’Acqua e Pugno dell’Aria Inviolabile con TS, dadi extra e spostamento. Zanne del Serpente di Fuoco distingue attivazione e spesa per colpo. Per Forma del Fiume Fluente e Sintonia Elementale rendere visibili condizioni, costo e limiti lasciando al GM le modifiche ambientali.
+
+**Esito M7a** · Entrambe le build riuscite. Su 7.607 prove, Owlbear ne supera 7.598 e ne salta 9, VTT ne supera 7.606 e ne salta una. [Prove sui dodici lanci](../../test/monkElementSpells.test.js). In Chrome nel VTT Morsa del Vento del Nord passa da 3 a 4 ki e da uno a due bersagli. Con Monaco 9/Mago 4 e Saggezza +3 la CD è 16. Confermare su un bersaglio lascia 5 ki su 9. Annulla restituisce la spesa e conserva la magia del Mago nel libro.
+
+In Modifica, controllare le scelte segnalate anche sulle importazioni. Dal 6° il GM verifica lo scambio al passaggio di livello, perché la scheda conserva le scelte attuali. In Capacità il pannello propone i soli livelli ammessi. Per Volare, Forma Gassosa e Pelle di Pietra il lancio della disciplina è personale.
 
 ### M8 · Privilegi superiori e competenze
 

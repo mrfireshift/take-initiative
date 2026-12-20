@@ -1,6 +1,6 @@
 // PHB 2014, C1. Count the choices on the sheet, including supplements. Warnings never
 // rewrite a saved build or prevent the GM from making an exception.
-import { getAvailableClassFeatures } from "./classFeatureCatalog.js";
+import { getAvailableClassFeatures, getClassFeatureDefinition } from "./classFeatureCatalog.js";
 import { featChosenOptionIds, featGrantedSpells, ADEPT_ABILITIES } from "./featCatalog.js";
 import { sanitizeCharacterBuild } from "./classFeatureCore.js";
 
@@ -87,6 +87,13 @@ export function classChoiceStatus(profile) {
     const warnings = [];
     if (count < limit) warnings.push(limit - count === 1 ? "Manca 1 scelta." : "Mancano " + (limit - count) + " scelte.");
     if (count > limit) warnings.push("Scelte in eccesso: " + (count - limit) + ".");
+    if (parent === DISCIPLINES) {
+      for (const id of ids) {
+        if (!id.startsWith(DISCIPLINES + "-") || enabled.has(id)) continue;
+        const option = getClassFeatureDefinition(id);
+        if (option?.minimumLevel > entry.level) warnings.push(option.name + " richiede il livello " + option.minimumLevel + " da Monaco.");
+      }
+    }
     if (parent === DISCIPLINES && entry.level < 6 && !enabled.has(DISCIPLINES + "-sintonia-elementale")) {
       warnings.push("Fino al 5° livello includi Sintonia Elementale.");
     }

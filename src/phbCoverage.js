@@ -91,6 +91,9 @@ export function phbCoverage(f) {
     return { kind: "Ausilio", notes: "Aggiungi 1d10 a una prova o a un tiro salvezza prima dell’esito. Registra l’uso per riposo breve o lungo.",
       files: ["warlockOptions.js"] };
   }
+  if (f.innateSpell?.elemental) {
+    return { kind:"Meccanica",notes:"Lancio con ki e CD Saggezza dal pannello incantesimi.",files:["monkOptions.js","speciesInnateSpellCore.js"] };
+  }
   if (f.innateSpell && f.classId === "warlock") {
     const cost = f.innateSpell.pact ? "slot del Patto e un uso per riposo lungo" : "senza slot";
     return { kind: "Meccanica", notes: [`Pannello di lancio · ${cost}`, f.innateSpell.note].filter(Boolean).join(" · "),

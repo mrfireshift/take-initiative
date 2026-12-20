@@ -552,7 +552,7 @@ export function bootSpellUnifiedPanel(
       actionId: route?.quickActionId,
       card: meta.initiativeCard,
       resources: meta.classFeatureState?.resources,
-      spellId,
+      spellId, slotLevel:state.session.slotLevel,
     });
   };
 
@@ -582,7 +582,11 @@ export function bootSpellUnifiedPanel(
       const invocation = isWarlockSpell(speciesCast.feature);
       const cost = speciesCast.total ? `Arcano ${speciesCast.slotLevel}° · totali ${speciesCast.total.current}/${speciesCast.total.maximum}`
         : speciesCast.feature.innateSpell.pact ? "Patto + uso" : uses ? "Uso" : "Senza slot";
-      if (invocation || Number.isInteger(ki)) {
+      const levels = speciesCast.feature.innateSpell.levels;
+      if (levels) {
+        slot.options = levels.map(entry=>({value:String(entry.slotLevel),label:entry.slotLevel+"° · "+entry.ki+" ki"}));
+        slot.value = String(speciesCast.slotLevel);
+      } else if (invocation || Number.isInteger(ki)) {
         slot.options = [{ value: String(speciesCast.slotLevel), label: `${speciesCast.slotLevel}°` }];
         slot.value = String(speciesCast.slotLevel);
       }
@@ -643,7 +647,7 @@ export function bootSpellUnifiedPanel(
       : null;
     const speciesCast = speciesCastFor(caster, spell?.id);
     const origin = getSpeciesSpellFeature(speciesSpellFeatureId(quickActionId));
-    if ((origin?.id === SHADOW_ARTS || (isWarlockSpell(origin) && (origin.innateSpell?.spellId === spell?.id || !origin.innateSpell))) && !speciesCast) {
+    if ((origin?.innateSpell?.elemental || origin?.id === SHADOW_ARTS || (isWarlockSpell(origin) && (origin.innateSpell?.spellId === spell?.id || !origin.innateSpell))) && !speciesCast) {
       patchSession({ feedback: { state: "error", message: "Privilegio non più disponibile. Riapri il lancio dalla scheda." } }, { clearFeedback: false });
       return null;
     }
@@ -691,7 +695,7 @@ export function bootSpellUnifiedPanel(
       });
     if ((isWarlockSpell(speciesCast?.feature) || Number.isInteger(speciesCast?.feature.innateSpell.ki)) && (cost.exhausted ||
       (speciesCast.self && state.session.targetIds.some(id => id !== caster.id)))) {
-      patchSession({ feedback: { state: "error", message: cost.message || "Questa supplica ha effetto solo su chi la lancia." } }, { clearFeedback: false });
+      patchSession({ feedback: { state: "error", message: cost.message || (speciesCast.feature.innateSpell.elemental ? "Questa disciplina ha effetto solo sul Monaco." : "Questa supplica ha effetto solo su chi la lancia.") } }, { clearFeedback: false });
       return null;
     }
     if (cost.exhausted && !await askCast(operation, {

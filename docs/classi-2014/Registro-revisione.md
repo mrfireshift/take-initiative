@@ -13,7 +13,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Classe | Punto di ripresa |
 |---|---|
 | Warlock | [W1–W11](Completamento-Warlock.md) conclusi. Ricontrollo finale dei casi lasciati al GM. |
-| Monaco | [M0–M6](Completamento-Monaco.md) conclusi. Proseguire con i Quattro Elementi, i livelli superiori e le espansioni. |
+| Monaco | [M0–M7a](Completamento-Monaco.md) conclusi. Proseguire con le cinque discipline senza lancio, i livelli superiori e le espansioni. |
 | Guerriero | C1 come base per le manovre. Verificare prima Attacco Extra, stili e critici condivisi. |
 | Barbaro | Verificare Ira, totem, difese e Critico Brutale. |
 | Ladro | Verificare Attacco Furtivo, reazioni e condizioni di Assassinio. |
