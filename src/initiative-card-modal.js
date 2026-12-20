@@ -3721,7 +3721,7 @@ function renderSpellbookSubclassHelp(draft) {
   const title = document.createElement("span");
   title.textContent = "Altri incantesimi tra cui scegliere. Aggiungi solo quelli appresi.";
   box.replaceChildren(title, ...suggestions.map((entry) => {
-    const label = spellbookSpell(entry.spellId).label;
+    const label = spellbookSpell(entry.spellId).label + (entry.restriction ? " (" + entry.restriction + ")" : "");
     const level = getSpellDefinition(entry.spellId)?.level;
     const button = document.createElement("button");
     button.type = "button";

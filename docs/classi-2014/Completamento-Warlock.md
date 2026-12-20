@@ -42,3 +42,7 @@ In Modifica → Incantesimi il GM collega il token selezionato al nome del famig
 In Capacità seleziona un solo bersaglio. Dono del Protettore porta il firmatario da 0 a 1 PF e consuma l’uso comune. Il GM conferma la sopravvivenza e interviene subito, prima di altre conseguenze dello zero. Per Investitura inserisci un singolo danno prima della resistenza, senza averlo già registrato. Non sommare più resistenze. Il comando d’attacco, le velocità, la CD e gli attacchi magici sono indicazioni per il tavolo.
 
 Castigo verifica la distanza dal warlock, applica le difese psichiche e permette una spinta dal portatore. Il GM verifica il colpo, la visibilità e lo spazio libero. Per entrambe le reazioni il comando include la spesa in combattimento. Per Legame verifica piano e spazio libero prima di spostare il token a mano. Il d4 dopo una prova o un TS fallito resta su richiesta, con riserve separate.
+
+### W10 · Audit delle espansioni
+
+Il [registro delle espansioni](Audit-Warlock-espansioni.md) confronta 51 voci, incluse tutte le 14 suppliche censite per Xanathar e le 8 di Tasha. Per Celestiale, Lama del Sortilegio, Insondabile e le quattro varianti del Genio il controllo attraversa le liste ai livelli 1–20. Corretto il suggerimento acquatico dell’Insondabile. Le magie già registrate nei libri esistenti non vengono sostituite. Restano da confrontare i testi integrali dei patroni e delle suppliche di Xanathar.

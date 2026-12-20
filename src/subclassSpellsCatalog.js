@@ -18,7 +18,7 @@ const SUBCLASS_SPELL_ALIASES = Object.freeze({
   "Potenziare Caratteristica": "enhance-ability",
   "Tentacoli Neri di Evard": "black-tentacles",
   "Risata Incontenibile di Tasha": "hideous-laughter",
-  "Evoca Elementale (solo acqua)": "conjure-elemental",
+  "Evoca Elementale (solo acqua)": "tasha-evoca-elementale",
   "Mano di Bigby (come tentacolo)": "arcane-hand",
 });
 
@@ -39,7 +39,9 @@ function subclassSpells(profile, classes) {
     for (const spell of entries) {
       const spellId = subclassSpellId(spell.name);
       if (!spellId || spells.some((known) => known.spellId === spellId)) continue;
-      spells.push({ spellId, classId, source: subclass?.name || "", classLevel: spell.level });
+      const restriction = spell.name === "Evoca Elementale (solo acqua)" ? "solo acqua" : "";
+      spells.push({ spellId, classId, source: subclass?.name || "", classLevel: spell.level,
+        ...(restriction ? { restriction } : {}) });
     }
   }
   return spells;
