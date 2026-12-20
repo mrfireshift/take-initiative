@@ -136,3 +136,40 @@ test("from 5eTools: a monster whose weapon attacks are magical, and any spell at
   assert.deepEqual(plain.block.actions.map((action) => [action.name, action.magical === true]), [["Claw", false], ["Ray", true]]);
   assert.equal(parseCharacterSheetImport(JSON.stringify(plain.block)).sections.attacks[0].magical, undefined);
 });
+
+test("W3: one bound weapon, live pact required for magic, Thirsting Blade and Lifedrinker", async () => {
+  const { sanitizeQuickActions } = await import("../src/quickActionsCore.js");
+  const { pcAttackRiderOptions, pcAttackPactHint } = await import("../src/pcAttackCore.js");
+  const quickActions = sanitizeQuickActions([sword({ pactWeapon: true }), sword({ id: "other", pactWeapon: true })]);
+  assert.deepEqual(quickActions.map(a => a.pactWeapon), [true, undefined]);
+  const card = { quickActions, characterBuild: [{ classId: "warlock", level: 12 }], classFeaturesConfigured: true,
+    enabledClassFeatureIds: ["warlock-dono-del-patto", "warlock-suppliche-occulte", "warlock-suppliche-occulte-succhiavita",
+      "warlock-suppliche-occulte-lama-assetata", "warlock-dono-del-patto-patto-della-lama"] };
+  const sourceItem = creature("w", card, "pc");
+  const args = action => ({ action, sourceItem, targetItem: devil, outcome: "hit", amounts: { c1: 9 } });
+  const rider = action => pcAttackRiderOptions(args(action)).find(r => r.label === "Succhiavita");
+  assert.equal(rider(sword()).available, true);
+  assert.equal(rider(quickActions[1]).available, false);
+  assert.equal(pcAttackMagicHint(quickActions[1], card), "");
+  assert.match(pcAttackPactHint(sword(), card), /Lama Assetata/);
+  assert.doesNotMatch(pcAttackPactHint(sword(), card, true), /Lama Assetata/);
+  assert.equal(pcAttackPreview(args(sword())).total, 9);
+  assert.equal(pcAttackPickerEntries(card).find(a => a.actionId === "sword").magical, true);
+  const plan = buildPcAttackMutation({ ...args(sword()), componentAmounts: { c1: 9 }, attackInstanceId: "w3",
+    expectedDefenses: damageDefensesForItem(devil, META) });
+  assert.equal(plan.damageComponents[0].amount, 9);
+  card.enabledClassFeatureIds.pop();
+  assert.equal(pcAttackPreview(args(quickActions[0])).total, 4);
+  assert.equal(rider(sword()).available, false);
+  assert.equal(quickActions[0].magical, undefined);
+});
+
+test("W3: Eldritch Spear affects only Eldritch Blast, before Spell Sniper", async () => {
+  const { pcAttackSpellRangeNote } = await import("../src/pcAttackCore.js");
+  const card = { characterBuild: [{ classId: "warlock", level: 2 }], classFeaturesConfigured: true,
+    enabledClassFeatureIds: ["warlock-suppliche-occulte", "warlock-suppliche-occulte-lancia-occulta"] };
+  const cantrip = spellId => ({ range: "ranged", cantrip: { spellId } });
+  assert.match(pcAttackSpellRangeNote(cantrip("eldritch-blast"), card, false), /90 m/);
+  assert.match(pcAttackSpellRangeNote(cantrip("eldritch-blast"), card, true), /180 m/);
+  assert.equal(pcAttackSpellRangeNote(cantrip("fire-bolt"), card, false), "");
+});

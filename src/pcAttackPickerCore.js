@@ -1,5 +1,5 @@
 import { sanitizeQuickActions } from "./quickActionsCore.js";
-import { pcAttackAction, pcAttackBreathActionsForCard, pcAttackCantripIds, pcAttackSpellIds } from "./pcAttackCore.js";
+import { pcAttackAction, pcAttackPactWeapon, pcAttackBreathActionsForCard, pcAttackCantripIds, pcAttackSpellIds } from "./pcAttackCore.js";
 import { getPcAttackCantrip } from "./pcAttackCantripCatalog.js";
 import { getPcAttackSpell } from "./pcAttackSpellCatalog.js";
 import { spellbookAttackAction, spellbookAttackWaitsForCast, spellbookCantripAttackAction, spellbookGroupsForProfile, spellbookSpellAttackAction } from "./spellbookCatalog.js";
@@ -73,7 +73,7 @@ export function pcAttackPickerEntries(card, { activeSpellIds = [], grantedAction
   for (const action of transformation ? [] : attackActions) {
     if (["cantrip", "spell"].includes(action.source?.kind)) continue;
     const activation = pcAttackActionActivation(action.label);
-    add("attacks", action.id, "", action.label || action.id, { ...(action.magical === true ? { magical: true } : {}), ...(activation ? { activation } : {}) });
+    add("attacks", action.id, "", action.label || action.id, { ...(action.magical === true || pcAttackPactWeapon(action, profile) ? { magical: true } : {}), ...(activation ? { activation } : {}) });
   }
   for (const action of transformation ? [] : pcAttackBreathActionsForCard(profile)) add("attacks", action.id, "", action.label || action.id);
   for (const action of (Array.isArray(grantedActions) ? grantedActions : []).map(pcAttackAction).filter(Boolean)) {

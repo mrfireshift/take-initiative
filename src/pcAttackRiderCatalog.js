@@ -55,7 +55,7 @@ export const PC_ATTACK_RIDERS = Object.freeze([
     dice: Object.freeze({ proficiency: true }), type: "weapon", limit: null, anyAttack: true, auto: true,
     requires: Object.freeze({ targetCondition: "Maledizione della Lama del Sortilegio" }) }),
   Object.freeze({ id: "warlock-suppliche-occulte-succhiavita", label: "Succhiavita", dice: Object.freeze({ ability: "cha", minimum: 1 }),
-    type: "necrotic", limit: null }),
+    type: "necrotic", limit: null, auto: true }),
   // Phase 3A: Giant's Might (Rune Knight) while active, once per turn: 1d6, 1d8 from 10th, 1d10 from 18th level.
   Object.freeze({ id: "guerriero-cavaliere-runico-potenza-del-gigante", label: "Potenza del Gigante",
     dice: Object.freeze({ table: Object.freeze({ 3: "1d6", 10: "1d8", 18: "1d10" }) }), type: "weapon", limit: ONCE_PER_TURN,

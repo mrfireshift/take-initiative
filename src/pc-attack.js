@@ -13,7 +13,7 @@ import { PC_ATTACK_OUTCOME_LABELS, MAX_PC_ATTACK_EXTRAS, pcAttackPreview, pcAtta
   pcAttackCantripDiceFor, pcAttackCantripIds, pcAttackResolvedAction, pcAttackOutcomesFor, pcAttackSaveLabel, pcAttackDamageFactor,
   pcAttackCantripPillLabels, pcAttackWeaponCantripOptions, pcAttackActionWeaponCantripIds, pcAttackQuiveringPalm,
   pcAttackModeOptions, pcAttackAreaPreview, pcAttackAreaRowDamage, pcAttackActionPanelCantripIds, pcAttackSpellIds, pcAttackWithSpellType, pcAttackOpenSpellCast, pcAttackReadiedRelease,
-  pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackWeaponBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackDefenseText,
+  pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackWeaponBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackPactHint, pcAttackPactWeapon, pcAttackDefenseText,
   pcAttackRollBonus, pcAttackSaveDC } from "./pcAttackCore.js";
 import { pcAttackTargetFacts } from "./pcAttackTargetFactsCore.js";
 import { pcAttackHasStatblock, pcAttackStatblockLines } from "./pcAttackStatblockCore.js";
@@ -2939,19 +2939,21 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function updateMagicToggle() {
     const button=damage?.querySelector?.('[data-magic-toggle="1"]'),hint=damage?.querySelector?.('[data-magic-hint="1"]');
     if(!button) return;
-    const on=presentation?.action?.magical===true;
+    const pact=pcAttackPactWeapon(presentation?.action,attackerCard());
+    const on=pact || presentation?.action?.magical===true;
     button.setAttribute("aria-pressed",String(on));
-    button.disabled=busy || invalidated;
-    button.title=on?"Arma magica: supera le difese ai danni non magici. La scheda lo ricorda; clic per toglierlo."
+    button.disabled=busy || invalidated || pact;
+    button.title=pact?"Arma del patto · modifica il legame nella scheda.":on?"Arma magica: supera le difese ai danni non magici. La scheda lo ricorda; clic per toglierlo."
       :"Arma magica? Clic per segnarla: la scheda lo ricorda per i prossimi attacchi.";
-    const text=on?"":pcAttackMagicHint(presentation?.action,attackerCard());
+    const text=pact?pcAttackPactHint(presentation.action,attackerCard(),!!(draft && chosenWeaponCantrip(draft))
+      || !!(presentation.turnState?.order?.length && isOffTurn(presentation.turnState,sourceId))):on?"":pcAttackMagicHint(presentation?.action,attackerCard());
     if(hint){hint.textContent=text;hint.hidden=!text;}
   }
   // The card is written at once (a partial save, as the sheet's): the attack in progress keeps its decisions, and every
   // defense the weapon now gets through starts struck through.
   async function toggleMagical() {
     const action=presentation?.action;
-    if(!action || !pcAttackMagicToggleable(action)) return;
+    if(!action || pcAttackPactWeapon(action,attackerCard()) || !pcAttackMagicToggleable(action)) return;
     const magical=action.magical!==true;
     await perform(async operation=>{
       await runtime.setPcAttackActionMagical({sourceId,actionId:action.id,magical});

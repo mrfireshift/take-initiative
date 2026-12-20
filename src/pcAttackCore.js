@@ -725,12 +725,18 @@ export function pcAttackWeaponBonusTags(attack, card = {}) {
 // Spell Sniper (lot F3b-3 of docs/STUDIO_TALENTI.md, decision S8): a spell that needs an attack roll has its range doubled
 // (not a touch's, nor the caster's own), a ranged spell attack ignores half and three-quarters cover. A reminder for the
 // table, whose feat the caller checks: the console measures no spell's range. "" for a save, an automatic hit, a weapon.
-export function pcAttackSpellSniperNote(attack) {
+export function pcAttackSpellRangeNote(attack, card, sniper) {
+  const spear = attack?.cantrip?.spellId === "eldritch-blast" && getEnabledClassFeatures(card || {})
+    .some(f => (f.sourceFeatureId || f.id) === "warlock-suppliche-occulte-lancia-occulta");
+  return [spear ? "Lancia Occulta: gittata 90 m." : "", sniper ? pcAttackSpellSniperNote(attack, spear) : ""].filter(Boolean).join(" ");
+}
+
+export function pcAttackSpellSniperNote(attack, spear = false) {
   const spellId = attack?.cantrip?.spellId || attack?.spell?.spellId;
   if (!spellId || pcAttackSave(attack) || attack.mode || attack.spell?.delivery === "auto") return "";
   const spell = getSpellDefinition(spellId);
   const touch = /^(?:touch|contatto)\b/iu.test(String(spell?.range || "").trim());
-  const meters = touch ? null : spellTargetRangeMeters(spell);
+  const meters = spear ? 90 : touch ? null : spellTargetRangeMeters(spell);
   const label = (value) => `${String(Math.round(value * 10) / 10).replace(".", ",")} m`;
   const parts = [
     meters ? `gittata ${label(meters * 2)} invece di ${label(meters)}` : "",
@@ -797,6 +803,8 @@ function targetNotActedYet(turnState, targetId) {
 }
 
 function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round, turnState = null }) {
+  if (rider.id === "warlock-suppliche-occulte-succhiavita" && !pcAttackPactWeapon(attack, sourceItem?.metadata?.[META_KEY]?.initiativeCard))
+    return "Scegli l’arma del Patto della Lama nella scheda.";
   const requires = rider.requires || {};
   // An arrow without attack roll (Seeking, Piercing) never "hits": no damage rider applies.
   if (attack.mode) return "Solo con un tiro per colpire.";
@@ -1360,7 +1368,7 @@ export function pcAttackDefenseText(row) {
 }
 
 // The features that make an actor's attacks magical: while ✦ Magica is off, the console reminds the one that may concern
-// this attack. Never switched by itself: which weapon is the pact's, a kensei's or an arrow made magical, the table knows.
+// The pact weapon is explicitly designated. Its intrinsic magical flag stays independent.
 const PC_ATTACK_UNARMED = /senz['’ ]?armi|senza armi|pugn|calci|arti marziali|unarmed/iu;
 // An improvised weapon, by its label (Tavern Brawler, lot F8-1).
 const PC_ATTACK_IMPROVISED = /improvvisat|improvised/iu;
@@ -1373,10 +1381,32 @@ const PC_ATTACK_MAGIC_FEATURES = Object.freeze([
   Object.freeze({ id: "warlock-dono-del-patto-patto-della-lama", hint: "Patto della Lama: l'arma del patto è magica", applies: () => true }),
   Object.freeze({ id: "monaco-via-del-kensei-tutt-uno-con-la-lama", hint: "Tutt'Uno con la Lama: le armi kensei sono magiche", applies: () => true }),
 ]);
+const BLADE = "warlock-dono-del-patto-patto-della-lama";
+function boundWeapon(card) {
+  return sanitizeQuickActions(card?.quickActions, { limit: 64, attackLimit: 64 }).find(a => a.pactWeapon);
+}
+
+export function pcAttackPactWeapon(action, card) {
+  return !!action?.id && !action.cantrip && !action.spell && !action.breath && !action.source && !action.save
+    && boundWeapon(card)?.id === action.id && getEnabledClassFeatureIds(card).has(BLADE);
+}
+
+export function pcAttackPactHint(action, card, outsideAttackAction = false) {
+  if (!pcAttackPactWeapon(action, card)) return "";
+  const thirsty = !outsideAttackAction && getEnabledClassFeatureIds(card).has("warlock-suppliche-occulte-lama-assetata");
+  return thirsty ? "Lama Assetata · con l’azione Attacco nel tuo turno puoi attaccare due volte con l’arma del patto."
+    : "Arma del patto · competente e magica contro le difese non magiche.";
+}
+
+function withPactMagic(action, sourceItem) {
+  return pcAttackPactWeapon(action, sourceItem?.metadata?.[META_KEY]?.initiativeCard) ? { ...action, magical: true } : action;
+}
+
 export function pcAttackMagicHint(action, card = {}) {
   const attack = pcAttackMagicToggleable(action) ? pcAttackAction(action) : null;
   if (!attack || attack.magical === true) return "";
   const enabled = new Set(getEnabledClassFeatures(card || {}).map((feature) => feature.id));
+  if (enabled.has(BLADE) && boundWeapon(card)) enabled.delete(BLADE);
   return PC_ATTACK_MAGIC_FEATURES.find((entry) => enabled.has(entry.id) && entry.applies(attack))?.hint || "";
 }
 
@@ -1422,7 +1452,7 @@ export function pcAttackPreview({
     ? (attackMode ? "Freccia non disponibile per questo attacco." : pcAttackAction(action).source?.kind === "spell" ? "Scegli l'incantesimo." : "Scegli il trucchetto.")
     : "Azione di attacco non valida.", defenses: [], profileDefenses: {}, total: 0, hp: null };
   // A leveled spell (lotto L4): the type picked, and the cast this registration opens or continues.
-  const attack = pcAttackWithSpellType(resolved, spellCast?.damageType);
+  const attack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem);
   const spellPlan = attack.spell && sourceItem ? pcAttackSpellCastPlan({ attack, sourceItem, targetItem, spellCast, turnState, outcome }) : null;
   if (attack.area) return { ready: false, blocker: "Attacco ad area: scegli le creature dell'area.", defenses: [], profileDefenses: {}, total: 0, hp: null };
   const card = sourceItem?.metadata?.[META_KEY]?.initiativeCard || {};
@@ -1622,7 +1652,7 @@ export function buildPcAttackMutation({
   const resolved = pcAttackResolvedAction(action, spellId, attackMode);
   if (!resolved) throw new Error(attackMode ? "Freccia non disponibile per questo attacco."
     : pcAttackAction(action).source?.kind === "spell" ? "Incantesimo non disponibile per questa azione." : "Trucchetto non disponibile per questa azione.");
-  const attack = pcAttackWithSpellType(resolved, spellCast?.damageType);
+  const attack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem);
   if (attack.area) throw new Error("Attacco ad area: registralo con le creature dell'area.");
   if (!pcAttackOutcomesFor(attack).includes(outcome))
     throw new Error(pcAttackSave(attack) ? "Scegli l'esito del tiro salvezza." : "Scegli l'esito dell'attacco.");

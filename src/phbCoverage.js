@@ -38,7 +38,9 @@ const specific={
   "barbaro-ira-implacabile": ["Ausilio", "Promemoria di Ira Implacabile.", "classFeatureReminderCore"],
   "druido-circolo-della-luna-colpo-primordiale": ["Ausilio", "Suggerimento sull’arma o sull’attacco magico.", "pcAttackCore"],
   "monaco-colpi-ki-potenziati": ["Ausilio", "Suggerimento sull’arma o sull’attacco magico.", "pcAttackCore"],
-  "warlock-dono-del-patto-patto-della-lama": ["Ausilio", "Suggerimento sull’arma o sull’attacco magico.", "pcAttackCore"],
+  "warlock-dono-del-patto-patto-della-lama": ["Meccanica", "Arma designata, difese non magiche e vincolo di Succhiavita.", "pcAttackCore"],
+  "warlock-suppliche-occulte-lama-assetata": ["Ausilio", "Due attacchi con l’arma designata nel proprio turno.", "pcAttackCore"],
+  "warlock-suppliche-occulte-lancia-occulta": ["Ausilio", "Gittata di Deflagrazione occulta con o senza Cecchino Magico.", "pcAttackCore"],
   "monaco-via-dei-quattro-elementi-discepolo-degli-elementi": ["Scelta", "La scelta si trova nelle Discipline Elementali.", "classFeatureCatalog"]
 }
 const labels = {condition:'Stato sul token',aura:'Aura', 'bardic-inspiration':'Ispirazione con dado', 'turn-undead':'Scacciare non morti', 'turn-creatures':'Scacciare creature', 'wild-shape-slot-heal':'Cura in forma selvatica', 'spell-thief':'Furto di incantesimo', 'lay-on-hands':'Riserva di cura', 'purifying-touch':'Rimozione incantesimo', 'wild-magic-surge':'Tabella della magia selvaggia', 'wild-magic-tides':'Onde di Caos', 'sorcery-source':'Conversione punti e slot', 'sorcerous-restoration':'Recupero punti stregoneria'}

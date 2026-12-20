@@ -4040,6 +4040,18 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
   const durationLabel = makeLabel("Occorrenze", durationInput);
   const sourceLabel = makeLabel("Fonte", sourceSelect);
   const attackBonusLabel = makeLabel("Bonus al tiro", attackBonusInput);
+  const pactWeapon = document.createElement("input");
+  pactWeapon.type = "checkbox";
+  pactWeapon.dataset.quickActionField = "pactWeapon";
+  pactWeapon.checked = current.pactWeapon === true;
+  const pactLabel = makeLabel("Arma del patto", pactWeapon);
+  pactLabel.title = "Una sola arma alla volta. Il patto la rende magica contro le difese non magiche.";
+  pactWeapon.addEventListener("change", () => {
+    if (!pactWeapon.checked) return;
+    for (const other of $("attackEditorList").querySelectorAll("[data-quick-action-field='pactWeapon']")) {
+      if (other !== pactWeapon) other.checked = false;
+    }
+  });
   // Lotto BA3: under an empty box, the bonus the sheet suggests. Only a click writes it: a finesse or magic weapon, or a
   // fighting style, the sheet cannot know.
   const attackBonusSuggestion = document.createElement("button");
@@ -4048,6 +4060,7 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
   attackBonusSuggestion.hidden = true;
   attackBonusSuggestion.title = "Dalla scheda. Armi accurate o magiche e stili di combattimento restano da controllare.";
   const syncAttackBonusSuggestion = () => {
+    pactLabel.hidden = attackBonusLabel.hidden || !draftEnabledFeatureIds.has("warlock-dono-del-patto-patto-della-lama");
     const suggestion = attackBonusInput.value.trim() || monsterFields.save
       ? null : formWeaponAttackBonusSuggestion(sourceSelect.value === "ranged" ? "ranged" : "melee");
     attackBonusSuggestion.hidden = !suggestion;
@@ -4069,6 +4082,7 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
     kindLabel,
     sourceLabel,
     attackBonusLabel,
+    pactLabel,
     targetLabel,
     referenceLabel,
     featureLabel,
@@ -4983,6 +4997,7 @@ function collectQuickActions() {
         range: field("attackSource").value,
         components,
         ...kept,
+        ...(field("pactWeapon")?.checked ? { pactWeapon: true } : {}),
       };
     }
     const reference = field("reference").value.trim();
