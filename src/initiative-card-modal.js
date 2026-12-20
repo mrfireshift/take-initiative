@@ -37,7 +37,7 @@ import {
   speciesDisplayName, speciesOptionMissing, supernaturalGiftDisplayName,
 } from "./speciesTraitCore.js";
 import { ABILITY_KEYS, ABILITY_MODIFIERS_FIELD, sanitizeAbilityModifiers, hasAbilityModifiers, weaponAttackBonusSuggestion } from "./abilityModifiersCore.js";
-import { OTHER_BONUSES_FIELD, derivedCharacterStats, sanitizeOtherBonuses } from "./characterDerivedStatsCore.js";
+import { OTHER_BONUSES_FIELD, derivedCharacterStats, monkStats, sanitizeOtherBonuses } from "./characterDerivedStatsCore.js";
 import { SENSE_RANGES, SENSES_CARD_FIELD, sanitizeSensesCorrection } from "./tokenSensesCorrectionCore.js";
 import {
   MAX_QUICK_ACTIONS,
@@ -3105,10 +3105,12 @@ function renderClassFeatures() {
   const active = activeClassFeatureInstances(state, currentRoundValue);
 
   const monk = monkSummary(profile, state);
+  const training = monkStats(profile);
   for (const id of ["monkStats", "monkResources"]) {
     $(id).hidden = !monk;
     $(id).textContent = monk ? [
       "Monaco " + monk.level, "Arti Marziali " + monk.die,
+      ...(training?.surfaces ? ["Pareti e liquidi solo in movimento durante il tuo turno"] : []),
       ...(monk.maximum ? ["Ki " + monk.current + "/" + monk.maximum,
         "CD del ki " + (monk.dc ?? "— manca il modificatore di Saggezza")] : ["Ki e CD dal 2° livello"]),
     ].join(" · ") : "";
@@ -5193,11 +5195,15 @@ function syncClassChoiceWarnings() {
 
 function renderWarlockIncreases(build) {
   const box = $("warlockIncreases");
-  const levels = invocationChecks(getEnabledClassFeatures(build),build).increases;
-  box.hidden = !levels.length;
-  if (!levels.length) return;
+  const features = getEnabledClassFeatures(build);
+  const levels = invocationChecks(features,build).increases;
+  const monkLevels = features.some(f => f.id === "monaco-aumento-dei-punteggi-di-caratteristica")
+    ? monkStats(build)?.increases ?? [] : [];
+  box.hidden = !levels.length && !monkLevels.length;
+  if (box.hidden) return;
   const title = document.createElement("span");
-  title.textContent = "Warlock · " + levels.join(", ") + "° · indica il punteggio attuale. Applica un +2 oppure due +1, massimo 20. Se scegli un talento usa Talenti.";
+  const milestones = [levels.length && "Warlock · " + levels.join(", "), monkLevels.length && "Monaco · " + monkLevels.join(", ")].filter(Boolean);
+  title.textContent = milestones.join("° · ") + "° · indica il punteggio attuale. Applica un +2 oppure due +1, massimo 20. Se scegli un talento usa Talenti.";
   const fields = [0,1].map(i => {
     const key = document.createElement("select"), value = document.createElement("input");
     key.add(new Option(i ? "Solo +2" : "Caratteristica",""));
@@ -6079,6 +6085,8 @@ function setEditing(active) {
   $("passivePerceptionInput").value = profile.passivePerception ?? "";
   for (const field of PASSIVE_SKILL_FIELDS) $(`${field}Input`).value = profile[field] ?? "";
   $("speedInput").value = profile.speed ?? "";
+  $("monkEquipment").value = profile.monkEquipment || "";
+  $("monkBase").value = "";
   $("exhaustionInput").value = profile.exhaustion ?? 0;
   $("spellSaveDCInput").value = profile.spellSaveDC ?? "";
   $("spellAttackBonusInput").value = profile.spellAttackBonus ?? "";
@@ -6171,7 +6179,34 @@ function collectOtherBonuses() {
 // 28/11: the DC, the spell attack and the saves the class tables give (characterDerivedStatsCore.js), from the form as it
 // is now (classes, modifiers, feats, «Altri bonus» not saved yet count). A computed box is read only, with how it is
 // made in its tooltip; one the tables cannot give (no modifier, no spellcasting class, a monster's sheet) stays typed.
+function syncMonkTraining() {
+  const panel = $("monkTraining");
+  const stats = draftMonsterProfile ? null : monkStats({
+    characterBuild:collectCharacterBuildEditor(), monkEquipment:$("monkEquipment").value,
+    abilityModifiers:Object.fromEntries(ABILITY_KEYS.map(key => [key, $("ability-"+key)?.value ?? ""])),
+  }, $("monkBase").value);
+  panel.hidden = !stats;
+  if (!stats) return;
+  const {ac, speed, bonus, unarmored, barbarianFirst, surfaces} = stats;
+  $("monkAC").disabled = ac === null;
+  $("monkAC").textContent = ac === null ? "Applica CA" : "Applica CA " + ac;
+  $("monkBase").disabled = !bonus;
+  $("monkSpeed").disabled = speed === null;
+  $("monkSpeed").textContent = speed === null ? "Applica velocità" : "Applica " + speed.toLocaleString("it") + " m";
+  $("monkTrainingNote").textContent = [
+    "CA e velocità in scheda sono totali. Controllali se cambi equipaggiamento.",
+    !unarmored && "Per le proposte conferma l’assenza di armatura e scudo.",
+    barbarianFirst && "Difesa Senza Armatura già acquisita da Barbaro.",
+    unarmored && !barbarianFirst && ac === null && "Servono Des e Sag.",
+    bonus > 0 && "Movimento +" + bonus.toLocaleString("it") + " m.",
+    surfaces && "Nel tuo turno puoi attraversare pareti e liquidi senza cadere finché ti muovi.",
+  ].filter(Boolean).join(" ");
+  $("monkAC").onclick = () => { if (ac !== null) $("armorClassInput").value = ac; };
+  $("monkSpeed").onclick = () => { if (speed !== null) $("speedInput").value = speed; };
+}
+
 function syncDerivedStats() {
+  syncMonkTraining();
   const signed = (value) => `${value >= 0 ? "+" : ""}${value}`;
   let derived = null;
   try {
@@ -6704,6 +6739,8 @@ function collectCardFields() {
     armorClass: $("armorClassInput").value,
     passivePerception: $("passivePerceptionInput").value,
     speed: $("speedInput").value,
+    ...($("monkEquipment").value || Object.hasOwn(profile, "monkEquipment")
+      ? {monkEquipment:$("monkEquipment").value} : {}),
     exhaustion: $("exhaustionInput").value,
     spellSaveDC: $("spellSaveDCInput").value,
     spellAttackBonus: $("spellAttackBonusInput").value,

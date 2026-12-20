@@ -2,13 +2,13 @@
 
 [Audit M0](Audit-Monaco-2014.md) · [Avanzamento delle dodici classi](README.md) · [Lotti comuni](Piano-classi-2014.md)
 
-**Stato** · M0–M1 completati. Prossimo lotto M2.
+**Stato** · M0–M2 completati. Prossimo lotto M3.
 
 | Lotto | Stato | Risultato atteso | Dipendenze | Piano comune |
 |---|---|---|---|---|
 | M0 | Completato | Inventario delle tre fonti, lacune e verifiche ripetibili | C0–C1 | C0, C11 |
 | M1 | Completato | Ki, CD e dado di Arti Marziali coerenti | M0 | C5, C7 |
-| M2 | Da fare | Difesa, movimento senza armatura e aumenti | M1 | C6, C9 |
+| M2 | Completato | Difesa, movimento senza armatura e aumenti | M1 | C6, C9 |
 | M3 | Da fare | Attacco, colpi senz’armi e azioni bonus | M1–M2 | C6 |
 | M4 | Da fare | Reazioni, TS, difese e Colpo Stordente | M1, M3 | C6, C8, C9 |
 | M5 | Da fare | Via della Mano Aperta | M3–M4 | C8, C11 |
@@ -53,6 +53,8 @@ Usare le [statistiche derivate](../../src/characterDerivedStatsCore.js) e il [pr
 - Con Des +3 e Sag +2 proporre CA 15 senza scudo né armatura. Provare armatura, scudo, statistiche mancanti e combinazione con Barbaro. Nessuna somma fra formule alternative di CA.
 - Controllare i bonus di +3/4,5/6/7,5/9 m ai livelli 2/6/10/14/18. Provare anche un rallentamento e un bonus temporaneo. Dal 9° distinguere il movimento durante il turno dalla facoltà di fermarsi su una parete o sull’acqua.
 - Indicare le soglie 4/8/12/16/19. Per gli aumenti riutilizzare i controlli introdotti con W7, richiedere il punteggio se si conosce solo il modificatore e tenere conto dell’alternativa del talento.
+
+**Esito M2** · Entrambe le build e le suite superate. Owlbear 7.545 superate e 35 saltate, VTT 7.553 e 27. In Chrome nel VTT verificati lo scudo, CA 15, velocità 12 m anche con doppio clic e riapertura della scheda. Al 10° la bozza richiede il punteggio per l’aumento e mostra il promemoria sulle superfici. [Prove](../../test/monkStats.test.js) di equipaggiamento, ordine delle classi, soglie e movimento. Modifica → Statistiche conserva i totali manuali. L’opzione di equipaggiamento rimane nella scheda, la base in metri serve soltanto a calcolare una proposta. Dopo un cambio di equipaggiamento o livello ricontrollare i totali. Le variazioni temporanee restano al profilo di movimento, incluso l’arrotondamento per caselle di Lentezza. Gli aumenti condividono il calcolatore del Warlock. La copertura PHB del Monaco sale a 16 meccaniche, 21 ausili, 4 scelte e 8 voci di sola scheda.
 
 ### M3 · Attacchi e azioni bonus
 

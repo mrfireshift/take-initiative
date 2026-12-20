@@ -14,6 +14,31 @@ import { ABILITY_MODIFIERS_FIELD, abilityModifier, proficiencyBonusForLevel, tot
 import { FEATS_FIELD, sanitizeFeats } from "./featCatalog.js";
 import { MONSTER_PROFILE_FIELD } from "./monsterProfileCore.js";
 
+export function sanitizeMonkEquipment(value) {
+  return ["martial","other","armor","shield"].includes(value) ? value : "";
+}
+
+// Suggestions only. The stored speed is always the total before spells and temporary effects.
+export function monkStats(profile, baseMeters) {
+  const classes = profile?.characterBuild ?? [];
+  const monk = classes.findIndex(c => c.classId === "monaco");
+  if (monk < 0 || profile[MONSTER_PROFILE_FIELD]) return null;
+  const level = classes[monk].level;
+  const equipment = sanitizeMonkEquipment(profile.monkEquipment);
+  const unarmored = equipment === "martial" || equipment === "other";
+  const barbarianFirst = classes.slice(0, monk).some(c => c.classId === "barbaro");
+  const dex = abilityModifier(profile.abilityModifiers, "dex");
+  const wis = abilityModifier(profile.abilityModifiers, "wis");
+  const bonus = !unarmored || level < 2 ? 0 : 3 + 1.5 * Math.floor((level - 2) / 4);
+  const base = String(baseMeters ?? "").trim() ? Number(baseMeters) : NaN;
+  return {
+    ac: unarmored && !barbarianFirst && dex !== null && wis !== null ? 10 + dex + wis : null,
+    bonus, speed: bonus && base >= 0 && base + bonus <= 999 ? Math.round((base + bonus) * 10) / 10 : null,
+    unarmored, barbarianFirst, surfaces: unarmored && level >= 9,
+    increases: [4,8,12,16,19].filter(n => n <= level),
+  };
+}
+
 export const OTHER_BONUSES_FIELD = "otherBonuses";
 const SAVE_KEYS = ["str", "dex", "con", "int", "wis", "cha"];
 const OTHER_BONUS_KEYS = ["spellSaveDC", "spellAttackBonus", "savingThrows"];

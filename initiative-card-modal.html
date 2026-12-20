@@ -217,6 +217,7 @@
     .spellbook-manual[aria-pressed="true"] { border-color:#7dd3fc; background:rgba(56,189,248,.18); color:#7dd3fc; }
     .spellbook-pin:disabled { opacity:.32; cursor:default; }
     .spellbook-suggestions { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-top:9px; }
+    #monkTraining label, #monkEquipment { max-width:100%; min-width:0; }
     .spellbook-suggestions[hidden] { display:none; }
     #pactEditor input, #pactEditor select { width:100%; min-width:0; }
     .spellbook-suggestions > span { flex-basis:100%; color:rgba(255,255,255,.62); font-size:var(--obrt-type-caption); }
@@ -606,6 +607,21 @@
         </div>
         <span class="section-title">Modificatori di caratteristica</span>
         <div id="abilityModifierInputs" class="save-inputs"></div>
+        <div id="monkTraining" class="spellbook-suggestions" hidden>
+          <label>Monaco · equipaggiamento
+            <select id="monkEquipment">
+              <option value="">Da verificare</option>
+              <option value="martial">Senza armatura né scudo, disarmato o solo armi da monaco</option>
+              <option value="other">Senza armatura né scudo, altre armi</option>
+              <option value="armor">Con armatura</option>
+              <option value="shield">Con scudo</option>
+            </select>
+          </label>
+          <span id="monkTrainingNote"></span>
+          <button type="button" id="monkAC">Applica CA</button>
+          <label>Base senza bonus (m)<input id="monkBase" type="number" min="0" max="999" step="0.1"></label>
+          <button type="button" id="monkSpeed">Applica velocità</button>
+        </div>
         <div id="warlockIncreases" class="spellbook-suggestions" hidden></div>
         <span class="section-title">Modificatori tiri salvezza</span>
         <div id="saveInputs" class="save-inputs"></div>
