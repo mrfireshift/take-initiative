@@ -2257,7 +2257,10 @@ function planPcAttackActivations({ requests = [], attack, outcome, sourceItem, t
     }
     if (applies && effect?.kind === "condition") result.conditions.push({ condition: effect.label, featureId: activation.id,
       ...(effect.expiry ? { expiry: { ...effect.expiry } } : {}) });
-    if (applies && effect?.kind === "note") result.notes.push(`${option.label}: ${effect.label}`);
+    if (applies && effect?.kind === "note") {
+      const push = option.id === "warlock-suppliche-occulte-deflagrazione-respingente" && request.pushMeters;
+      result.notes.push(`${option.label}: ${push ? "Spinto di " + push + " m lontano dal warlock." : effect.label}`);
+    }
     if (option.note) result.notes.push(`${option.label}: ${option.note}`);
     // What this activation spent, for the Combat Log (the resource as it was before and after).
     const spent = activationResources(activation, card, before).map((entry) => {

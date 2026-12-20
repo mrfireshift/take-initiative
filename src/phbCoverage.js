@@ -64,6 +64,10 @@ export function phbCoverage(f) {
     return { kind:"Meccanica", notes:"Conferma se hai ridotto a 0 PF una creatura ostile. Conservi il valore di PF temporanei più alto.",
       files:["classFeatureCore.js","classFeatureRuntime.js"] };
   }
+  if (id === "warlock-suppliche-occulte-deflagrazione-respingente") {
+    return { kind:"Meccanica", notes:"Spinta facoltativa per colpo. Il GM verifica percorso e ostacoli.",
+      files:["pcAttackExecution.js","warlockCombat.js"] };
+  }
   if (id === "warlock-arcanum-mistico") {
     return { kind: "Meccanica", notes: "Un uso per livello e riposo lungo, senza slot. Dal libro scegli solo l’Arcano appreso a quel livello.",
       files: ["warlockOptions.js", "speciesInnateSpellCore.js", "spell-unified-panel.js"] };

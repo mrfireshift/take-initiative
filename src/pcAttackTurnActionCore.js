@@ -23,6 +23,7 @@ import { PC_ATTACK_HISTORY_KIND, PC_ATTACK_STATE_FIELD, PC_ATTACK_STATE_VERSION,
 import { NEXT_OWN_TURN_START_EXPIRY, READIED_ACTION_CONDITION, conditionInstancesNamed, initiativeTurnCreatureId } from "./reactionTrackerCore.js";
 import { resolveSpeedCheckTurn } from "./speedCheckCore.js";
 import { MAX_TURN_DASHES, TURN_ACTIONS_STATE_KEY, consoleDashCount } from "./pcAttackTurnDashCore.js";
+import { shadowEnds } from "./warlockCombat.js";
 import { DODGE_CONDITION, HELPED_CONDITION, HELP_TARGET_CONDITION, HIDDEN_CONDITION, consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { CRUSHER_CRITICAL_CONDITION, FEATS_FIELD, SLASHER_CRITICAL_CONDITION, sanitizeFeats } from "./featCatalog.js";
 import { getSpellDefinition } from "./spells-srd.js";
@@ -260,7 +261,7 @@ export function buildPcTurnActionMutation({ kind = "", sourceItem, attackInstanc
     targets: [{ id: holder.id, name: holderName, ...(pill ? { conditions: [{ condition: pill.condition, instanceId }] } : {}),
       ...(stabilized ? { conditions: [{ condition: DEATH_SAVE_STABLE_CONDITION }] } : {}) }],
   };
-  const operations = [...(pill ? [{
+  const operations = [...shadowEnds(sourceItem), ...(pill ? [{
     type: "condition:add", targetIds: [holder.id], conditionName: pill.condition, instanceIds: { [holder.id]: instanceId },
     options: { sourceId: sourceItem.id, sourceName, parentEffectId: "", type: "automatic", manualRemoval: true, ...pill.options,
       ...(appliedAt ? { appliedAt } : {}) },

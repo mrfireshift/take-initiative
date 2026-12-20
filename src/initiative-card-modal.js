@@ -3205,9 +3205,9 @@ function renderClassFeatures() {
         const manualDetail = unsettlingValue
           ? `Il bersaglio sottrae ${unsettlingValue} al prossimo tiro salvezza; tiro e risultato restano manuali.`
           : feature?.id === "warlock-suppliche-occulte-sguardo-delle-due-menti"
-            ? "Per mantenere il contatto sullo stesso piano usa un’azione nel tuo turno. Termina lo stato e riattivalo prima della scadenza."
+            ? "Per mantenere il contatto sullo stesso piano usa un’azione nel tuo turno. Usa Rinnova prima della scadenza."
           : feature?.id === "warlock-suppliche-occulte-tutt-uno-con-le-ombre"
-            ? "Termina lo stato se ti muovi o usi un’azione o reazione. Un attacco in console lo termina automaticamente."
+            ? "Termina lo stato se ti muovi o usi un’azione o reazione. Le azioni di turno e gli attacchi in console lo terminano automaticamente."
           : projection.targetEffect?.detail || "";
         if (manualDetail) {
           const manual = document.createElement("small");
@@ -3216,6 +3216,11 @@ function renderClassFeatures() {
           copy.appendChild(manual);
         }
         row.appendChild(copy);
+        if (isGM && feature?.id === "warlock-suppliche-occulte-sguardo-delle-due-menti") {
+          row.append(classFeatureButton("Rinnova", "Conferma l’azione e la permanenza sullo stesso piano.",
+            () => activateClassFeature({sourceId:item.id,featureId:feature.id,renewInstanceId:instance.instanceId}),
+            "Sguardo rinnovato fino alla fine del prossimo turno."));
+        }
         const spentLabel = KEPT_DIE_SPENT_LABELS[feature?.id];
         if (isGM && spentLabel) {
           const spent = document.createElement("button");

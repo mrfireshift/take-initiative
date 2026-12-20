@@ -1749,7 +1749,10 @@ export function prepareSpellThiefFeatureActivation({
   };
 }
 
+import { renewalState } from "./warlockCombat.js";
+
 export async function activateClassFeature({
+  renewInstanceId = "",
   sourceId,
   featureId,
   targetIds,
@@ -2021,7 +2024,7 @@ export async function activateClassFeature({
   let activation = null;
   const itemIds = Array.from(new Set([sourceItem.id, ...resolvedTargetIds]));
   activation = planClassFeatureActivation({
-    state: sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD],
+    state: renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD], feature.id, renewInstanceId),
     feature,
     poolsById: CLASS_FEATURE_RESOURCE_POOL_BY_ID,
     characterBuild: profile.characterBuild,
@@ -2130,6 +2133,9 @@ export async function activateClassFeature({
   const activationOperations = Object.keys(instancesByTarget).length
     ? [{ type: "condition:add-instances", instancesByTarget }]
     : [];
+  if (renewInstanceId) activationOperations.unshift({
+    type:"condition:remove-parent-effects", parentEffectIds:[renewInstanceId], conditionTypes:["class-feature"],
+  });
   if (classFeatureBreaksConcentration(feature)) {
     activationOperations.push({
       type: "concentration:break",

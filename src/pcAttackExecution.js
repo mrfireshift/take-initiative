@@ -1,3 +1,4 @@
+import { REPELLING, repellingMove } from "./warlockCombat.js";
 import { announceImpacts } from "./consoleImpacts.js";
 import { struckTargets } from "./consoleImpactCore.js";
 import OBR from "@owlbear-rodeo/sdk";
@@ -307,6 +308,13 @@ export function createPcAttackRuntime({
         // again now; a reaction used meanwhile stops the commit with its reason, nothing written.
         if(request.outcome!=="miss" && Array.isArray(request.damageReactions) && request.damageReactions.length)
           await spendDamageReactions(request.damageReactions,plan,scope);
+        const meters=request.activations?.find(entry=>entry.id===REPELLING)?.pushMeters;
+        if(meters) {
+          const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
+          if(!scope.isCurrent()) throw new Error("Scena cambiata. Riapri l’attacco.");
+          const move=repellingMove({source:scope.item,target:targetItem,meters,dpi,scale,activations:plan.causality.activations});
+          if(move) plan.options.sideEffects=[...(plan.options.sideEffects || []),{...move,operationId:attackInstanceId}];
+        }
         spendSmiteSlots(scope.item,plan,request.castWithoutSlot===true);
         spendSpellCastSlot(scope.item,plan,request.castWithoutSlot===true);
         const reaction=spendAttackReaction(scope.item,plan,scope.turnState,request.useReaction===true);

@@ -1,3 +1,4 @@
+import { SHADOWS } from "./warlockCombat.js";
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { ID } from "./constants.js";
 import { buildDeferredEffectResolution, buildEffectSaveReminderResolution } from "./reminderResolutionCore.js";
@@ -124,6 +125,25 @@ export function planCompulsionMovementReminderNotices({
     });
   }
 
+  return notices;
+}
+
+// A drag may be forced or a GM correction. Do not remove invisibility without the table's decision.
+export function planShadowMovementNotices({items = [], changedRecords = [], initiativeState = null} = {}) {
+  const moved = new Set(movedTargetIds(changedRecords));
+  if (!moved.size) return [];
+  const turnKey = currentInitiativeTurnKey(initiativeState) || "outside";
+  const notices = [];
+  for (const target of items || []) {
+    if (!moved.has(target.id)) continue;
+    for (const pill of conditionInstances(target)) {
+      if (!pill?.id || pill.active === false || pill.effectId !== SHADOWS || pill.sourceId !== target.id) continue;
+      notices.push({activationId:pill.id+":shadows:"+turnKey, turnKey, kind:"effect-reminder", timing:"movement-end",
+        effectName:"Tutt’Uno con le Ombre", spellName:"Tutt’Uno con le Ombre", saveLabel:"Movimento",
+        instruction:"Se si è mosso, termina Invisibile dalla scheda. Ignora uno spostamento imposto o una correzione.",
+        target:{id:target.id,name:target.name || "Warlock",portrait:itemPortrait(target)}});
+    }
+  }
   return notices;
 }
 

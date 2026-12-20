@@ -132,12 +132,14 @@ export function chosenRiders(draft) {
 }
 // Activations (maneuvers, Arcane Shot, Stunning Strike…): only with an attack roll. On a miss the console keeps only
 // those used on the roll itself (Precision Attack, Guided Strike): the others are unticked as unavailable.
+import { REPELLING } from "./warlockCombat.js";
 export function chosenActivations(draft) {
   if(!["hit","critical","miss"].includes(draft?.outcome)) return [];
   return Object.entries(draft.activations || {}).filter(([,activation])=>activation.on).map(([id,activation])=>({id,
     ...(activation.type?{type:activation.type,amount:activation.amount}:{}),...(activation.saveOutcome?{saveOutcome:activation.saveOutcome}:{}),
     ...(activation.secondaryTargetId?{secondaryTargetId:activation.secondaryTargetId}:{}),...(activation.choice?{choice:activation.choice}:{}),
     ...(activation.allyId?{allyId:activation.allyId}:{}),
+    ...(id===REPELLING && activation.pushMeters ? {pushMeters:activation.pushMeters} : {}),
     ...(Array.isArray(activation.tempHp)?{amount:activation.amount,tempHp:activation.tempHp.map(entry=>({targetId:entry.targetId,amount:entry.amount}))}:{}),
     ...(activation.burst?{burstTargetIds:[...activation.burst.ids]}:{})}));
 }
@@ -822,6 +824,16 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         const type=typeSelect(option.types,state.type,{format:damageTypeLabel,className:"inline-select"});type.dataset.activationField="type";
         type.setAttribute("aria-label",`Tipo di danno di ${option.label}`);type.addEventListener("change",()=>{state.type=type.value;renderState();});
         extra.append(type);
+      }
+      if(option.id===REPELLING) {
+        const push=node("select","","inline-select");
+        push.setAttribute("aria-label","Spinta lontano dal warlock");
+        for(const meters of [0,1.5,3]){
+          push.add(new Option(meters?"Sposta di "+meters.toLocaleString("it-IT")+" m":"Sposta a mano",String(meters)));
+        }
+        push.value=String(state.pushMeters || 0);
+        push.addEventListener("change",()=>{state.pushMeters=Number(push.value);renderState();});
+        extra.append(push,node("span","Verifica il percorso libero sulla mappa.","effect-hint"));
       }
       // Open Hand Technique: the effect, each with its own save.
       if(option.choices) {

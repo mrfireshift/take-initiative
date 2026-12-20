@@ -28,3 +28,9 @@ Catene di Carceri controlla una creatura alla volta e chiede conferma per un tip
 Benedizione dell’Oscuro usa il pulsante di conferma dell’abbattimento in Capacità. Contano il livello da warlock e Carisma, minimo 1. Il percorso dei PF temporanei conserva il valore maggiore. Mente Risvegliata verifica i 9 m sulla selezione del GM. Visibilità, lingua e comunicazione restano al tavolo.
 
 Statistiche mostra le soglie raggiunte. In Modifica → Statistiche si può calcolare un +2 o due +1, con tetto 20. Inserisci il punteggio corrente perché il profilo salva il modificatore e non la parità. Dopo il calcolo verifica i valori derivati e annota i punteggi. L’avanzamento e l’eventuale scelta di un talento restano del giocatore.
+
+### W8 · Risoluzione al tavolo
+
+La console propone per ogni colpo di Deflagrazione Respingente lo spostamento manuale oppure la spinta di 1,5 o 3 m in linea retta sul piano della mappa. Il GM decide la distanza e controlla spazio, ostacoli e dislivelli prima di registrare. La spinta automatica è nello stesso comando dei danni. Per Lama Assetata registra separatamente i due attacchi, senza cumulo con Attacco Extra. Per il Tomo e la Catena il possesso del libro, la comunicazione e il piano restano al tavolo.
+
+Rinnova sostituisce lo stato di Sguardo delle Due Menti e la sua scadenza con una sola operazione annullabile. Per Tutt’Uno con le Ombre le azioni di turno registrate, oltre agli attacchi, rimuovono l’invisibilità. Il movimento genera un avviso al GM. Verifica spostamenti forzati, azioni fuori console e reazioni e termina lo stato quando richiesto.
