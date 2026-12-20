@@ -17,7 +17,7 @@ import {
   classFeatureTwinnedSpellCost,
   resolveClassFeatureResourceDie,
 } from "./classFeatureCore.js";
-import { featureVisualElements, featureVisualHint, isManualFeatureVisual } from "./featureScores.js";
+import { activationVisualHint, featureVisualElements, featureVisualHint, isManualFeatureVisual } from "./featureScores.js";
 import { damageTypeLabel } from "./damageDefensesCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
 import { isReactionClassFeature } from "./reactionTrackerCore.js";
@@ -351,7 +351,7 @@ export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], 
     label: aura ? "Attiva" : feature.trackingMode === "instant" ? "Usa" : "Attiva",
     call: "activateClassFeature", fields, selectionTargets,
     ...(aura ? { auraMeters: targeting.rangeMeters ?? null } : {}),
-    ...(featureVisualHint(feature.id) ? { note: featureVisualHint(feature.id) } : {}),
+    ...(activationVisualHint(feature, enabledIds) ? { note: activationVisualHint(feature, enabledIds) } : {}),
     disabledReason: missing ? `Richiede prima ${CLASS_FEATURE_BY_ID.get(missing)?.name || "la capacità collegata"}.` : "",
   };
 }

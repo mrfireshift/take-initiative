@@ -177,10 +177,13 @@ import {
   resetClassFeatureResources,
   shortRestClassFeatureResources,
   showClassFeatureVisual,
+  placeClassFeatureVisual,
+  burstPlacedFeature,
   spendBardicInspirationDie,
   KEPT_DIE_SPENT_LABELS,
 } from "./classFeatureRuntime.js";
-import { featureVisualHint, isManualFeatureVisual } from "./featureScores.js";
+import { activationVisualHint, featureVisualHint, isManualFeatureVisual, repeatedFeatureVisual } from "./featureScores.js";
+import { FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
 import { speciesHealDice, speciesHpTraitAmount, speciesHpTraitAmountLabel, speciesReductionHint } from "./speciesHpTraitCore.js";
 import { speciesSpellCast, speciesSpellActionId, speciesSpellOpenRequest, speciesTraitSave } from "./speciesInnateSpellCore.js";
 import { perfBootPage } from "./perfProbe.js";
@@ -2255,6 +2258,16 @@ async function teleportWithSpeciesTrait(feature) {
   if (!item || classFeatureMutating) return;
   const sourceId = item.id;
   const targetIds = (await OBR.player.getSelection().catch(() => []) || []).filter((id) => id !== sourceId);
+  const position = await pickFeatureCell(sourceId, speciesTeleportRuleId(feature));
+  if (!position) return;
+  await runClassFeatureMutation(
+    () => applySpeciesTeleport({ sourceId, featureId: feature.id, targetIds, position }),
+    `${feature.name}: teletrasporto eseguito.`,
+  );
+}
+
+// The card folds to its header while the GM picks a cell on the map; null, with the reason on the card, when none is picked.
+async function pickFeatureCell(sourceId, ruleId, { cancelled = "Teletrasporto annullato." } = {}) {
   const status = $("classFeatureRunStatus");
   status.textContent = "Scegli sulla mappa la casella di arrivo; Esc annulla.";
   status.dataset.tone = "";
@@ -2266,7 +2279,7 @@ async function teleportWithSpeciesTrait(feature) {
   } catch {}
   let result;
   try {
-    result = await requestSpellAreaPlacement({ ruleId: speciesTeleportRuleId(feature), casterId: sourceId,
+    result = await requestSpellAreaPlacement({ ruleId, casterId: sourceId,
       context: { phase: "species-trait", pointSelection: true, directPointSelection: true, autoConfirmPoint: true } },
     { broadcast: OBR.broadcast, windowRef: window });
   } catch (error) {
@@ -2277,13 +2290,37 @@ async function teleportWithSpeciesTrait(feature) {
   } catch {}
   const position = result?.status === "confirmed" ? spellTeleportDestinationPosition(result.preview) : null;
   if (!position) {
-    status.textContent = result?.status === "cancelled" ? "Teletrasporto annullato." : `Destinazione non scelta${result?.error ? `: ${result.error}` : ""}.`;
-    return;
+    status.textContent = result?.status === "cancelled" ? cancelled : `Destinazione non scelta${result?.error ? `: ${result.error}` : ""}.`;
   }
-  await runClassFeatureMutation(
-    () => applySpeciesTeleport({ sourceId, featureId: feature.id, targetIds, position }),
-    `${feature.name}: teletrasporto eseguito.`,
-  );
+  return position;
+}
+
+// A result of the Wild Surge used again on a later turn: the leap moves the token to the cell chosen, the spirit waits on it
+// until the turn ends, or until it is made to burst here.
+const REPEATED_PLACE_RULE = speciesTeleportRuleId({ speciesTeleport: { rangeFeet: 30 } });
+function buildRepeatedVisualControls(score, { over = false } = {}) {
+  if (!score.place) return buildManualVisualControls(score);
+  const controls = document.createElement("div");
+  controls.className = "class-feature-special-controls";
+  const note = document.createElement("small");
+  const leap = score.place === "leap";
+  const waiting = !leap && Boolean(item?.metadata?.[FEATURE_PLACE_META_KEY]);
+  note.textContent = leap ? "Fino a 9 m: scegli la casella sulla mappa e la pedina si sposta lì."
+    : waiting ? "Lo spirito aspetta sulla mappa e scoppia a fine turno." : "Fino a 9 m: scegli la casella dello spirito. Solo animazione: danni al tavolo.";
+  const place = document.createElement("button");
+  place.type = "button";
+  place.textContent = leap ? "Teletrasporta" : "Evoca lo spirito";
+  place.disabled = classFeatureMutating;
+  place.addEventListener("click", async () => {
+    if (!item || classFeatureMutating) return;
+    const sourceId = item.id;
+    const position = await pickFeatureCell(sourceId, REPEATED_PLACE_RULE, { cancelled: `${score.name}: annullato.` });
+    if (position) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, position }), `${score.name}: fatto.`);
+  });
+  controls.append(note);
+  if (!over) controls.append(place);
+  if (waiting) controls.append(classFeatureButton("Fai scoppiare", "Lo spirito scoppia adesso", () => burstPlacedFeature(item.id), `${score.name}: scoppiato.`));
+  return controls;
 }
 
 function buildSpeciesTeleportControls(feature, state) {
@@ -3232,7 +3269,7 @@ function renderClassFeatures() {
             appendFeatureControl(label);
           }
           // Clips on tokens the rules do not ask for (the copies of the Cleric).
-          const visualHint = featureVisualHint(feature.id);
+          const visualHint = activationVisualHint(feature, enabledList);
           if (visualHint && runtimeSupport.ready) {
             const note = document.createElement("small");
             note.textContent = visualHint;
@@ -3314,6 +3351,12 @@ function renderClassFeatures() {
           }
         }
         if (isGM && isManualFeatureVisual(feature.id)) appendFeatureControl(buildManualVisualControls(feature));
+        const result = active.find((entry) => entry.featureId === feature.id)?.choiceId;
+        // A spirit still on the map can be made to burst even when Rage has ended.
+        const waiting = String(item?.metadata?.[FEATURE_PLACE_META_KEY]?.featureId || "").split(`${feature.id}-risultato-`)[1];
+        const repeated = isGM ? repeatedFeatureVisual(feature.id, result || waiting,
+          (Array.isArray(enabled) ? enabled : []).map((entry) => entry.id)) : null;
+        if (repeated) appendFeatureControl(buildRepeatedVisualControls(repeated, { over: !result && Boolean(waiting) }));
         // A species' natural weapon, passive or not: added to the attacks from here.
         if (isGM && feature.naturalWeapon) appendFeatureControl(buildNaturalWeaponControl(feature));
         card.appendChild(head);

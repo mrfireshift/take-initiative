@@ -1,6 +1,7 @@
 import { followBond, visiblePartyLayers } from "./partyView.js";
 import { committedStrike } from "./partySecondary.js";
-import { damageReactionVisuals, reactionVisuals } from "./partyResults.js";
+import { reactionVisuals } from "./partyResults.js";
+import { showDamageReactions } from "./damageReactionVisuals.js";
 import { directionFor } from "./spellDirection.js";
 import { flightPose, flightPath } from "./flight.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
@@ -38,6 +39,8 @@ function clockNow() {
 const LOCAL_NAME = "Effetto locale: Embers matched";
 const MAX_RENDERED_EVENTS = 512;
 const OUTRO_CROSSFADE_MS = 180;
+// Three frames: a hushed loop is gone before the clip that takes its place has grown.
+const HUSH_FADE_MS = 100;
 const TRANSIENT_CLEANUP_MARGIN_MS = 120;
 const TRANSIENT_SWEEP_INTERVAL_MS = 1000;
 const renderedEvents = new Set();
@@ -604,6 +607,14 @@ async function renderEvent(event) {
       scheduleIndependent(() => yieldSingleLoops(event), lead + (strike?.delay || 0));
     }
   }
+  // hushes: the loop of another feature of the same character leaves under this clip, and starts again at a frame of it.
+  const hushes = event.mode === "start" && layers.length ? directionFor(event.spellId)?.hushes : null;
+  if (hushes) {
+    const now = clockNow();
+    const lead = now !== null && event.startAt ? Math.max(0, event.startAt - now) : 0;
+    scheduleIndependent(() => hushLoops(hushes.id, event), lead);
+    scheduleIndependent(() => scheduleRehydration(0), lead + hushes.until * 1000 / 30);
+  }
   for (const layer of layers) {
     // AN-1: on the host's clock each layer plays at startAt + its delay in every window, its item made a little ahead;
     // without it (Owlbear), after its delay from now.
@@ -628,12 +639,22 @@ async function yieldSingleLoops(event) {
   for (const lifecycleId of others) await clearLifecycleVisuals(lifecycleId, [...targets], true, "", event.sceneEpoch);
 }
 
+async function hushLoops(featureId, event) {
+  const loops = await OBR.scene.local.getItems((item) => {
+    const data = item?.metadata?.[LOCAL_META];
+    return data?.spellId === featureId && data.mode === "start" && data.casterId === event.casterId;
+  }).catch(() => []);
+  for (const lifecycleId of new Set(loops.map((item) => item.metadata[LOCAL_META].lifecycleId)))
+    await clearLifecycleVisuals(lifecycleId, [event.casterId], true, event.casterId, event.sceneEpoch, HUSH_FADE_MS);
+}
+
 async function clearLifecycleVisuals(
   lifecycleId,
   targetIds = [],
   partial = false,
   casterId = "",
   sceneEpoch = null,
+  fadeMs = null,
 ) {
   const normalizedLifecycleId = String(lifecycleId || "").trim();
   if (!normalizedLifecycleId) return;
@@ -683,7 +704,7 @@ async function clearLifecycleVisuals(
   const uniqueRemoveIds = [...new Set(remove)];
   if (uniqueRemoveIds.length) {
     await Promise.all(uniqueRemoveIds.map(async itemId => {
-      const fade = entries.find(entry => entry.itemId === itemId)?.fadeOutMs;
+      const fade = fadeMs ?? entries.find(entry => entry.itemId === itemId)?.fadeOutMs;
       if (fade && activeLocalVideoIds.has(itemId)) {
         fadeLocalField(itemId, fade, sceneEpoch, true);
         scheduleIndependent(() => deleteLocalItem(itemId, sceneEpoch), fade);
@@ -810,6 +831,7 @@ export async function emitMatchedClassFeatureVisual({
   partial = false,
   sceneEpoch = null,
   facts,
+  preview = null,
   persistent = true,
   impactIds,
 } = {}) {
@@ -830,6 +852,7 @@ export async function emitMatchedClassFeatureVisual({
       partial,
       sceneEpoch,
       facts,
+      preview,
       persistent,
     });
     return sent;
@@ -848,6 +871,7 @@ export async function emitMatchedClassFeatureVisualEnd({
   partial = false,
   sceneEpoch = null,
   facts,
+  preview = null,
 } = {}) {
   return emitMatchedClassFeatureVisual({
     featureId,
@@ -859,6 +883,7 @@ export async function emitMatchedClassFeatureVisualEnd({
     partial,
     sceneEpoch,
     facts,
+    preview,
   });
 }
 
@@ -1118,9 +1143,7 @@ export async function emitMatchedVisualEndsFromMutation(
     }
     // The attack and the monster consoles write it in their History; an area spell emits its own (spellAreaResolutionExecutor.js).
     const roller = history?.causality?.actor;
-    for (const cut of damageReactionVisuals(history?.damageReactions, roller?.tokenId || roller?.id, mutation.commandId)) {
-      void emitMatchedClassFeatureVisual({ ...cut, sceneEpoch }).catch(() => {});
-    }
+    showDamageReactions(emitMatchedClassFeatureVisual, history?.damageReactions, roller?.tokenId || roller?.id, mutation.commandId, sceneEpoch);
   }
   if (!changes.length) return { sent: 0 };
   const ends = new Map();
@@ -1293,8 +1316,8 @@ export async function rehydratePersistentVisuals() {
         placementChoice: lifecycle.placementChoice,
         preview: lifecycle.preview,
         facts: lifecycle.facts,
-        // A single loop may yield and come back more than once.
-        resolvedEventId: `rehydrate:${lifecycleId}:${sceneEpoch}${single ? `:${Date.now()}` : ""}`,
+        // A single loop, or one that gives way to another clip (yields), may come back more than once.
+        resolvedEventId: `rehydrate:${lifecycleId}:${sceneEpoch}${single || directionFor(lifecycle.featureId)?.yields ? `:${Date.now()}` : ""}`,
         resolvedLifecycleId: lifecycleId,
         mode: "start",
         originEpoch: sceneEpoch,

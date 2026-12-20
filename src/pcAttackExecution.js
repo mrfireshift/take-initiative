@@ -25,7 +25,7 @@ import { bossFeetPerCell } from "./bossActionsViewCore.js";
 import { getEffectsMutationSceneContext, runEffectsMutation, requireAppliedEffectsMutation } from "./effectsMutations.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import { withBossLinkDefenses } from "./bossLinkResistanceCore.js";
-import { auraVisual } from "./partySecondary.js";
+import { auraVisual, retributionVisual } from "./partySecondary.js";
 import { getPcAttackRider } from "./pcAttackRiderCatalog.js";
 import { planSpellSlotSpend, spellSlotSpendOperation } from "./spellSlotSpendCore.js";
 import { CLASS_FEATURE_STATE_FIELD, planClassFeatureResourceAdjustment } from "./classFeatureCore.js";
@@ -332,6 +332,9 @@ export function createPcAttackRuntime({
       if(result.duplicate!==true && ["hit","critical"].includes(request.outcome)) {
         const response=auraVisual(scope.item,targetItem,plan.causality.attack,attackInstanceId);
         if(response) animateCantrip({...response,scope});
+        const retribution=scope.isCurrent()?retributionVisual(scope.item.id,targetItem,request.outcome,attackInstanceId):null;
+        if(retribution) void Promise.resolve().then(()=>emitFeature({...retribution,sceneEpoch:scope.epoch}))
+          .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
         for(const rider of plan.causality.riders || []) {
           const spellId=getPcAttackRider(rider.featureId || rider.id)?.spellId;
           // One sacred blow on a hit: Divine Smite's.

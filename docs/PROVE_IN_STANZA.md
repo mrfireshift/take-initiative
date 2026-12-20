@@ -35,7 +35,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | A16. Stabilizzare e riportare in vita (CAP-STABILIZE) | 4 |
 | A17. Tre incantesimi singoli e il terreno (CAP-DURATION, CAP-MODE, CAP-REPEAT-HEAL, CAP-TERRAIN) | 7 |
 | A18. PF massimi (CAP-MAXHP) | 12 |
-| **B. Console attacchi, mostri e capacità** | **403** |
+| **B. Console attacchi, mostri e capacità** | **420** |
 | B1. Pannello attacchi, lotti 1–5 | 27 |
 | B2. Pannello attacchi dopo la prova dell'utente | 15 |
 | B3. Console Boss (lotto 7) | 9 |
@@ -108,6 +108,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B79. Marchio del cacciatore senza bersaglio e CD nella console | 3 |
 | B80. Animazioni del Chierico | 9 |
 | B81. Animazioni del Paladino | 13 |
+| B82. Animazioni del Barbaro | 17 |
 | **C. Tracker e UX** | **79** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
@@ -151,7 +152,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **904** |
+| **Totale** | **921** |
 
 ## A. Incantesimi
 
@@ -1420,6 +1421,28 @@ Fonte: INT-15, test in `test/paladinVisual.test.js`. Le voci sono nuove. Provate
 - [ ] **Intimorire i Violenti e Aura del Guardiano:** la prima, dall'avviso, colpisce chi ha fatto il danno. La seconda, da «Usa reazione» con l'alleato selezionato, porta la ferita dall'alleato al Paladino.
 - [ ] **«Mostra animazione»:** per Intimorire Sprezzante e Spirito Protettivo il pulsante c'è solo per il GM e non cambia PF, usi o condizioni.
 - [ ] **Rientro:** con una capacità attiva, un altro giocatore ricarica la pagina nel VTT: l'effetto torna anche a lui.
+
+### B82. Animazioni del Barbaro
+
+Fonte: INT-16, test in `test/barbarianVisual.test.js`. Le voci sono nuove. Provate solo in una stanza sintetica: qui contano la fluidità sul computer vero e la lettura dal tavolo. Da provare su Owlbear e sul VTT.
+
+- [ ] **Ira:** l'apertura si legge dal tavolo e il ciclo resta sul Barbaro, lo segue e finisce con la ✕. Il ritratto resta leggibile.
+- [ ] **Ira con ciò che parte insieme:** Aura Tempestosa, totem e Impeto Selvaggio escono dall'apertura dell'Ira senza coprirla. Con Orso e Sintonia Aquila insieme, l'aquila aspetta l'orso.
+- [ ] **Aura Tempestosa:** la tempesta è quella dell'ambiente scelto nella scheda. Con le creature selezionate prima di attivare l'Ira arrivano anche le risposte; con Mare una sola creatura. Nei turni dopo, «Mostra animazione».
+- [ ] **Tempesta Furibonda:** «Usa reazione» con la creatura selezionata mostra l'effetto dell'ambiente dell'Aura.
+- [ ] **Protettori Ancestrali:** registrati con il colpo, gli spiriti stanno attorno al bersaglio, non al Barbaro.
+- [ ] **Spiriti Protettori e Antenati Vendicativi:** applicata la riduzione, lo spirito si mette davanti a chi è difeso; l'antenato risponde sull'attaccante solo se il Barbaro ha Antenati Vendicativi.
+- [ ] **Presenza Intimidatoria:** al primo uso si vede l'ingresso intero; rinnovata nel round dopo sulla stessa creatura, solo il ciclo.
+- [ ] **Furia Divina e Presenza Zelante:** il marchio è radioso o necrotico secondo il tipo scelto; la litania parte dal Barbaro e raggiunge gli alleati, prima i vicini.
+- [ ] **Totem e lupo che atterra:** i tre animali si riconoscono dal tavolo. Sintonia Lupo, spuntata sul colpo, atterra il bersaglio.
+- [ ] **Forma della Bestia:** morso, artigli e coda secondo la scelta. La coda che para compare quando l'attacco si registra come mancato. «Morso: Mostra animazione» ha le croci della cura.
+- [ ] **Chiamata alla Caccia e Furia Contagiosa:** la luna sul Barbaro, poi gli occhi sugli alleati; la seconda va sulla creatura selezionata quando si spende l'uso.
+- [ ] **Impeto Selvaggio:** l'eruzione, poi l'effetto del risultato tirato. Provare almeno 1, 4, 6 e 8.
+- [ ] **Teletrasporto (risultato 2):** «Teletrasporta» sulla scheda, scelta la casella, la pedina sparisce e riappare sotto le clip. Annulla la riporta indietro.
+- [ ] **Spirito Esplosivo (risultato 3):** «Evoca lo spirito», scelta la casella, lo spirito resta lì e scoppia quando passa il turno; fuori dal combattimento, con «Fai scoppiare».
+- [ ] **Ritorsione della Forza (risultato 5):** chi colpisce il Barbaro viene respinto, dalla console attacchi e da quella dei mostri; con un mancato non si vede nulla.
+- [ ] **Ira Implacabile:** «Mostra animazione» quando il tiro salvezza riesce: il ciclo dell'Ira si spegne sotto la clip e poi riprende.
+- [ ] **Rientro:** con l'Ira attiva o lo spirito sulla mappa, un altro giocatore ricarica la pagina nel VTT: l'effetto torna anche a lui.
 
 ## C. Tracker e UX
 

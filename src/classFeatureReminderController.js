@@ -8,6 +8,7 @@ import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import { createSceneMetadataKeyWatcher } from "./sceneMetadataDigest.js";
+import { FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
 import {
   relentlessEnduranceNotice,
   relentlessRageNotice,
@@ -31,6 +32,18 @@ function sceneTurnSnapshot() {
     round: Math.max(1, Math.floor(Number(state.round) || 1)),
     turnKey: currentInitiativeTurnKey(state),
   };
+}
+
+// What a feature left at a point of the map until the end of the turn (the Wild Surge's spirit) bursts as the turn passes.
+let placedTurnKey = null;
+async function burstPlacedFeatures() {
+  const turnKey = currentInitiativeTurnKey(initiativeStateSnapshot || {});
+  if (turnKey === placedTurnKey) return;
+  placedTurnKey = turnKey;
+  const items = await OBR.scene.items.getItems((item) => !!item?.metadata?.[FEATURE_PLACE_META_KEY]);
+  if (!items.length) return;
+  const { burstPlacedFeature } = await import("./classFeatureRuntime.js");
+  for (const item of items) await burstPlacedFeature(item.id, { turnKey });
 }
 
 async function reconcileRelentlessRageReminders(event) {
@@ -92,6 +105,7 @@ export async function mountClassFeatureReminderController() {
     initiativeStateSnapshot = observed.value && typeof observed.value === "object"
       ? observed.value
       : {};
+    void burstPlacedFeatures().catch((error) => console.warn("[class-feature-reminder] placed feature:", error?.message || error));
   };
   unsubscribeMetadata = OBR.scene.onMetadataChange((metadata) => {
     updateInitiativeState(metadata);
@@ -100,6 +114,7 @@ export async function mountClassFeatureReminderController() {
     if (!ready) {
       zeroHPItems.clear();
       initiativeStateSnapshot = {};
+      placedTurnKey = null;
       stateMetadataWatcher.reset();
       return;
     }
@@ -129,6 +144,7 @@ export function unmountClassFeatureReminderController() {
   zeroHPItems.clear();
   noticeSequence = 0;
   initiativeStateSnapshot = {};
+  placedTurnKey = null;
   stateMetadataWatcher.reset();
   mounted = false;
 }

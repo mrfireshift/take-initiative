@@ -50,8 +50,22 @@ function dampenVisuals(records, commandId) {
       targetIds: [String(record.id)], eventId: `${commandId}:dampen-elements:${record.reactorId}:${record.id}` }));
 }
 
+// Spirit Shield, in the same command: the ancestor stands by the creature protected, towards the attacker (fallen: the one
+// protected); with Vengeful Ancestors (onlyWith) it then strikes back. Nothing when no damage was taken away.
+function spiritShieldVisuals(records, attackerId, commandId) {
+  const guardian = "barbaro-cammino-del-guardiano-ancestrale";
+  return (Array.isArray(records) ? records : [])
+    .filter((record) => record?.reactionId === "spirit-shield" && record.reactorId && record.id && commandId && Number(record.amount) > 0)
+    .flatMap((record) => {
+      const event = (name) => ({ featureId: `${guardian}-${name}`, casterId: String(record.reactorId),
+        targetIds: [String(record.id), ...(attackerId && attackerId !== record.id ? [String(attackerId)] : [])],
+        eventId: `${commandId}:${name}:${record.reactorId}:${record.id}`, facts: { fallen: String(record.id) } });
+      return [event("spiriti-protettori"), { ...event("antenati-vendicativi"), onlyWith: `${guardian}-antenati-vendicativi` }];
+    });
+}
+
 export const damageReactionVisuals = (records, rollerId, commandId) =>
-  [...cuttingWordsVisuals(records, rollerId, commandId), ...dampenVisuals(records, commandId)];
+  [...cuttingWordsVisuals(records, rollerId, commandId), ...dampenVisuals(records, commandId), ...spiritShieldVisuals(records, rollerId, commandId)];
 
 export function reactionVisuals(records = []) {
   const events = [];

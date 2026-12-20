@@ -138,6 +138,9 @@ const HISTORY_CONTROL_ACK_CHANNEL = `${ID}/history-control-ack`;
 const HISTORY_UNDO_SUPPRESSION_ACK_MS = 1500;
 const HISTORY_UNDO_SUPPRESSION_MS = 5000;
 const activeTeleportAnimations = new Map();
+const TELEPORT_PACE = Object.freeze({ hide: 1000, move: 1500, show: 3000 });
+const teleportPace = (pace) => ([pace?.hide, pace?.move, pace?.show].every((ms, index, all) => Number.isFinite(ms) && ms > (all[index - 1] ?? 0))
+  ? { hide: pace.hide, move: pace.move, show: pace.show } : null);
 
 function activeTeleportAnimation(targetId) {
   return activeTeleportAnimations.get(String(targetId || "").trim()) || null;
@@ -4130,6 +4133,8 @@ async function prepareEffectsSideEffects(plan, command) {
         after: { id: targetId, name: targetItem.name, position: afterPosition },
         restoreVisible: targetItem.visible !== false,
         skipAnimation: descriptor.skipAnimation === true,
+        // When the token vanishes, moves and is back, for the clips with a pace of their own (the Wild Surge's leap).
+        ...(teleportPace(descriptor.pace) ? { pace: teleportPace(descriptor.pace) } : {}),
       });
     } else if (descriptor?.type === "elevation:adjust") {
       const targetId = String(descriptor.targetId || "").trim();
@@ -4378,6 +4383,7 @@ async function applyPreparedSideEffect(sideEffect, isCurrent) {
     cancelActiveTeleportAnimation(targetId);
     if (!skipAnimation) {
       const animation = { operationId, timers: [] };
+      const pace = teleportPace(sideEffect.pace) || TELEPORT_PACE;
       activeTeleportAnimations.set(targetId, animation);
       animation.timers.push(setTimeout(async () => {
         try {
@@ -4389,7 +4395,7 @@ async function applyPreparedSideEffect(sideEffect, isCurrent) {
             }
           });
         } catch {}
-      }, 1000));
+      }, pace.hide));
       animation.timers.push(setTimeout(async () => {
         try {
           if (!isCurrent() || !teleportAnimationIsActive(targetId, operationId)) return;
@@ -4401,7 +4407,7 @@ async function applyPreparedSideEffect(sideEffect, isCurrent) {
             }
           });
         } catch {}
-      }, 1500));
+      }, pace.move));
       animation.timers.push(setTimeout(async () => {
         try {
           if (!isCurrent() || !teleportAnimationIsActive(targetId, operationId)) return;
@@ -4415,7 +4421,7 @@ async function applyPreparedSideEffect(sideEffect, isCurrent) {
             activeTeleportAnimations.delete(targetId);
           }
         } catch {}
-      }, 3000));
+      }, pace.show));
     } else {
       await OBR.scene.items.updateItems([targetId], (drafts) => {
         for (const draft of drafts) {

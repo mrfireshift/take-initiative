@@ -1,5 +1,6 @@
 import { announceImpacts } from "./consoleImpacts.js";
 import { struckTargets } from "./consoleImpactCore.js";
+import { retributionVisual } from "./partySecondary.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
 import { committedHpFor, sharedHpCommittedUpdates } from "./sharedHpViewCore.js";
 import { ID, EFFECT_SAVE_REMINDER_NOTICE_CHANNEL } from "./constants.js";
@@ -102,12 +103,14 @@ export function quietReads(reads) {
   });
 }
 
+const showFeature = async (event) => (await import("./embersMatchedVisualRenderer.js")).emitMatchedClassFeatureVisual(event);
+
 // Runtime reads definitions and canonical token state only. It never parses ability prose.
 export function createBossActionRuntime({
   api=OBR,store=null,getCard=getInitiativeCard,saveCard=saveInitiativeCard,
   getSceneContext=getEffectsMutationSceneContext,runMutation=runEffectsMutation,
   requireApplied=requireAppliedEffectsMutation,postDamage=postBossDamage,postEdgeSave=postBossEdgeSave,removeSeamDrawings=removeBossSeamDrawings,
-  placeCollapseMarker=placeBossCollapseMarker,
+  placeCollapseMarker=placeBossCollapseMarker,emitFeature=showFeature,
   getEpoch=currentSceneEpoch,isCurrentEpoch=isCurrentSceneEpoch,
 }={}) {
   const definitions=()=>store || createBossActionProfileStore();
@@ -433,6 +436,13 @@ export function createBossActionRuntime({
         : [...(plan.change?.changed ? [{item:targetItem,change:plan.change}] : []),...(plan.extraChanges || [])];
       if(result.duplicate!==true && scope.isCurrent()) {
         announceImpacts([...struckTargets(plan.causality?.targets),...damaged.map(row=>row.item?.id)],scope.epoch);
+        // An attack roll that hit (one creature, or each of a group's): the Barbarian's Retribution answers.
+        if(plan.causality?.attack) for(const row of plan.causality.targets || []) {
+          const struck=group?targetItems.find(item=>item.id===row.id):targetItem;
+          const retribution=retributionVisual(scope.item.id,struck,row.outcome,actionInstanceId);
+          if(retribution) void Promise.resolve().then(()=>emitFeature({...retribution,sceneEpoch:scope.epoch}))
+            .catch(error=>console.warn("[boss] feature visual:",error?.message || error));
+        }
         for(const row of damaged) {
           try {warnings.push(...(await postDamage({item:row.item,change:row.change,result,sceneEpoch:scope.epoch,
             sceneIdentity:scope.scene.sceneIdentity,isCurrent:scope.isCurrent,sourceId:scope.item.id}) || []));}

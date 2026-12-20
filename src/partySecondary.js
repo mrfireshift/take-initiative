@@ -118,6 +118,17 @@ export function auraVisual(source, target, attack, attackId) {
   if (aura && /^(?:undead|fiend|non[ -]?morto|immondo)\b/i.test(type.trim())) return cue(aura, source.id, "hit", attackId);
 }
 
+// Wild Surge's Retribution: whoever hits the Barbarian with an attack roll takes its force, while the result lasts. The
+// result is the Surge's active choice, or the feature activated on its own.
+const SURGE = "barbaro-cammino-della-magia-selvaggia-impeto-selvaggio";
+export function retributionVisual(attackerId, target, outcome, attackId) {
+  if (!attackerId || !target?.id || target.id === attackerId || !attackId || !["hit", "critical"].includes(outcome)) return null;
+  const instances = metadata(target).classFeatureState?.instances;
+  if (!Array.isArray(instances) || !instances.some((entry) => (entry?.featureId === SURGE && entry.choiceId === "5") || entry?.featureId === `${SURGE}-risultato-5`)) return null;
+  const eventId = `${attackId}:retribution:${target.id}`;
+  return { featureId: `${SURGE}-risultato-5`, casterId: target.id, targetIds: [attackerId], eventId, lifecycleId: eventId, facts: { cue: "hit" }, persistent: false };
+}
+
 // The table decides these outcomes. A manual cue never spends resources or changes an effect.
 const choices = new Map([
   ["phb2014-allucinazione-di-forza", ["Danno dell’illusione", "turn"]],

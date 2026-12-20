@@ -18,15 +18,45 @@ const mend = (use, anchor, at = 0, more = {}) => gesture("f-mend-A", anchor, 50,
 // Nine metres around the Cleric, 13.5 squares of clip.
 const around = (clip, side, frames, more) => ({ id: clip, clip, anchor: "a6", side, dpi: side / 13.5, frames, ...more });
 const DAWN_FRONT = [3, 6, 9, 12, 15, 19, 26];
+// The Barbarian's Rage, and the paths whose features start with it.
+const RAGE = "barbaro-ira";
+const STORM = "barbaro-cammino-dell-araldo-della-tempesta-aura-tempestosa";
+const TOTEM = "barbaro-cammino-del-combattente-totemico";
+const BEAST = "barbaro-cammino-della-bestia-forma-della-bestia";
+const SURGE = "barbaro-cammino-della-magia-selvaggia-impeto-selvaggio";
+// The storm of each environment, three metres around the Barbarian: five squares of clip.
+const TEMPESTS = { deserto: "f-tempest-desert-A", mare: "f-tempest-sea-A", tundra: "f-tempest-tundra-A" };
+const tempest = (land, use = "") => ({ id: `${TEMPESTS[land]}${use ? `-${use}` : ""}`, clip: TEMPESTS[land], phase: "impact", anchor: "a2", side: 800, dpi: 160,
+  frames: 48, accent: 16, ...(use ? {} : { element: land }) });
 const HEALED = "Per l'animazione, seleziona chi recupera punti ferita";
 
 // hint: what the sheet and the console say when the clips need a token selected on the map.
 export const featureVisualHint = (featureId) => featureScores.find((score) => score.id === featureId)?.hint || "";
 // The damage types a feature's clips tell apart, for the one the GM chooses in the console.
-export const featureVisualElements = (featureId) => [...new Set((featureScores.find((score) => score.id === featureId)?.phases || [])
-  .map((phase) => phase.element).filter(Boolean))];
+// None when the feature's own variant tells (variantOf).
+export const featureVisualElements = (featureId) => { const score = featureScores.find((entry) => entry.id === featureId);
+  return score?.variantOf ? [] : [...new Set((score?.phases || []).map((phase) => phase.element).filter(Boolean))]; };
+// The hint of a feature, with those of the ones it starts by itself: they are activated together, with one selection.
+export const activationVisualHint = (feature, enabledIds = []) => [featureVisualHint(feature?.id),
+  ...(feature?.autoActivateFeatureIds || []).filter((id) => enabledIds.includes(id) && featureVisualHint(id))
+    .map((id) => `${featureScores.find((score) => score.id === id).name}: ${featureVisualHint(id)}`)].filter(Boolean).join(" ");
 // manual: nothing in the game starts it, so the sheet and the console offer «Mostra animazione».
 export const isManualFeatureVisual = (featureId) => featureScores.some((score) => score.id === featureId && score.manual);
+
+// What a feature's card offers besides its own controls: a point to choose on the map (place), for the feature itself or for
+// the variant active; or the clips of that variant, shown by hand. From the variant's own card when the sheet has it.
+export const repeatedFeatureVisual = (featureId, choiceId = "", enabledIds = []) => {
+  const variants = choiceId ? [`${featureId}-risultato-${choiceId}`, `${featureId}-${choiceId}`] : [];
+  return featureScores.find((score) => (score.id === featureId && score.place)
+    || (variants.includes(score.id) && !enabledIds.includes(score.id) && (score.place || score.manual))) || null;
+};
+// Frames before a feature's clips start, when they join the opening of another (joins): elapsed, the frames already gone by
+// since then. Later than that they start at once.
+export const joinWait = (score, elapsed, activeIds = []) => {
+  if (!score?.joins || !Number.isFinite(elapsed)) return 0;
+  const behind = Math.max(0, ...Object.entries(score.joins.after || {}).filter(([id]) => activeIds.includes(id)).map(([, frames]) => frames));
+  return Math.max(0, Math.round(score.joins.at + behind - elapsed));
+};
 
 // silentChoices: the outcomes chosen with the feature that show nothing (a passed save).
 export const isSilentFeatureChoice = (featureId, choiceId) => !!choiceId
@@ -403,5 +433,152 @@ export const featureScores = [
   { ...holy, id: "paladino-giuramento-di-vendetta-angelo-vendicatore", name: "Angelo Vendicatore", level: 20, excludeSelf: false, phases: [
     gesture("f-wings-A", "c", 58, 20),
     { ...held("f-winged-A", "c", 44), side: 480 },
+  ] },
+
+  // The Barbarian, base class. Rage opens everything: what starts with it joins its opening (joins), never covers it.
+  // yields: its loop can give way to another clip on the same character, and come back.
+  { ...holy, id: "barbaro-ira", name: "Ira", level: 1, excludeSelf: false, yields: true, phases: [
+    gesture("f-rage-A", "c", 58, 22),
+    held("f-raging-A", "c", 40),
+  ] },
+  // Shown when the saving throw at 0 hit points succeeds. hushes: Rage's loop leaves under it and starts again at that frame.
+  { ...holy, id: "barbaro-ira-implacabile", name: "Ira Implacabile", level: 11, manual: true, hushes: { id: RAGE, until: 40 },
+    hint: "Quando il tiro salvezza a 0 PF riesce.", phases: [
+    gesture("f-relentless-A", "c", 58, 22),
+  ] },
+
+  // Path of the Berserker. renews: used again on the same creature within so many rounds, only the loop: the roar is one.
+  { ...holy, id: "barbaro-cammino-del-berserker-presenza-intimidatoria", name: "Presenza Intimidatoria", level: 10, count: 1, areaTargets: false, renews: 2, phases: [
+    answer("f-menace-A", 60, 18, 0),
+    answered("f-menaced-A", 42),
+  ] },
+
+  // Path of the Ancestral Guardian. The spirits stand around the creature hit, never around the Barbarian.
+  { ...holy, id: "barbaro-cammino-del-guardiano-ancestrale-protettori-ancestrali", name: "Protettori Ancestrali", level: 3, count: 1, areaTargets: false, phases: [
+    answer("f-ancestors-A", 50, 18, 0),
+    answered("f-ancestors-held-A", 34),
+  ] },
+  // Two creatures: the one defended (fallen) and the attacker. aim "flip": mirrored towards the other, never turned.
+  { ...holy, id: "barbaro-cammino-del-guardiano-ancestrale-spiriti-protettori", name: "Spiriti Protettori", level: 6, count: 2, areaTargets: false, excludeSelf: false, phases: [
+    answer("f-spirit-shield-A", 44, 12, 0, 0, { aim: "flip", fallen: true }),
+  ] },
+  { ...holy, id: "barbaro-cammino-del-guardiano-ancestrale-antenati-vendicativi", name: "Antenati Vendicativi", level: 14, count: 2, areaTargets: false, excludeSelf: false, phases: [
+    answer("f-spirit-avenge-A", 44, 14, 18, 0, { aim: "flip", fallen: false }),
+  ] },
+
+  // Path of the Storm Herald. byChoice: the environment chosen tells the phases apart. who: "others", never the Barbarian;
+  // "gained", only who took the temporary hit points. max: with more creatures than this, none.
+  { ...holy, id: STORM, name: "Aura Tempestosa", level: 3, excludeSelf: false, byChoice: true, joins: { id: RAGE, at: 20 }, optionalTargetMeters: 3,
+    hint: "Per l'animazione, seleziona chi la tempesta raggiunge, entro 3 m (Mare: una sola creatura).", phases: [
+    ...Object.keys(TEMPESTS).map((land) => tempest(land)),
+    answer("f-scorched-A", 42, 12, 4, 0, { element: "deserto", who: "others", aim: true }),
+    answer("f-sea-bolt-A", 42, 12, 4, 0, { element: "mare", who: "others", max: 1, aim: true }),
+    answer("f-rimed-A", 48, 12, 4, 0, { element: "tundra", who: "gained" }),
+  ] },
+  // The storm again, as a bonus action on the later turns: shown by hand, from the card of its environment.
+  { ...holy, id: `${STORM}-deserto`, name: "Deserto", level: 3, manual: true, optionalTargetMeters: 3, hint: "Seleziona chi subisce il danno, entro 3 m.", phases: [
+    tempest("deserto", "again"),
+    answer("f-scorched-A", 42, 12, 4, 0, { id: "f-scorched-A-again", aim: true }),
+  ] },
+  { ...holy, id: `${STORM}-mare`, name: "Mare", level: 3, count: 1, areaTargets: false, manual: true, optionalTargetMeters: 3, hint: "Seleziona la creatura colpita dal fulmine, entro 3 m.", phases: [
+    tempest("mare", "again"),
+    answer("f-sea-bolt-A", 42, 12, 4, 0, { id: "f-sea-bolt-A-again", aim: true }),
+  ] },
+  { ...holy, id: `${STORM}-tundra`, name: "Tundra", level: 3, excludeSelf: false, manual: true, optionalTargetMeters: 3, hint: "Seleziona chi riceve i punti ferita temporanei, entro 3 m.", phases: [
+    tempest("tundra", "again"),
+    answer("f-rimed-A", 48, 12, 4, 0, { id: "f-rimed-A-again" }),
+  ] },
+  // variantOf: the environment is the Aura's, active or set on the sheet.
+  { ...holy, id: "barbaro-cammino-dell-araldo-della-tempesta-tempesta-furibonda", name: "Tempesta Furibonda", level: 14, count: 1, areaTargets: false, byReaction: true,
+    variantOf: STORM, element: "deserto", optionalTargetMeters: 3, hint: "Per l'animazione, seleziona la creatura che subisce l'effetto, entro 3 m.", phases: [
+    answer("f-scorched-A", 42, 12, 0, 0, { id: "f-scorched-A-raging", element: "deserto", aim: true }),
+    answer("f-sea-fells-A", 46, 14, 0, 0, { element: "mare", aim: true }),
+    answer("f-ice-grip-A", 48, 13, 0, 0, { element: "tundra" }),
+  ] },
+
+  // Path of the Totem Warrior. One animal at a time: another totem that starts with the same Rage waits for the first (after).
+  ...[["orso", "Orso", "bear"], ["aquila", "Aquila", "eagle"], ["lupo", "Lupo", "wolf"]].map(([animal, label, clip]) => (
+    { ...holy, id: `${TOTEM}-spirito-totemico-${animal}`, name: `Spirito Totemico: ${label}`, level: 3, excludeSelf: false, joins: { id: RAGE, at: 20 }, phases: [
+      gesture(`f-totem-${clip}-A`, "c", 64, 22, 0, { side: 640 }),
+    ] })),
+  // muted: with the Eagle already among the spirits, it is the same one.
+  { ...holy, id: `${TOTEM}-sintonia-totemica-aquila`, name: "Sintonia Totemica: Aquila", level: 14, excludeSelf: false, muted: `${TOTEM}-spirito-totemico-aquila`,
+    joins: { id: RAGE, at: 20, after: { [`${TOTEM}-spirito-totemico-orso`]: 50, [`${TOTEM}-spirito-totemico-lupo`]: 50 } }, phases: [
+    gesture("f-totem-eagle-A", "c", 64, 22, 0, { id: "f-totem-eagle-A-attuned", side: 640 }),
+  ] },
+  // The wolf comes from the side opposite the Barbarian. On a hit, from the console, or from the sheet.
+  { ...holy, id: `${TOTEM}-sintonia-totemica-lupo`, name: "Sintonia Totemica: Lupo", level: 14, count: 1, areaTargets: false, strike: "target", phases: [
+    answer("f-wolf-fells-A", 48, 13, 0, 0, { side: 640, aim: "flip" }),
+  ] },
+
+  // Path of the Zealot. mirror "alternate": every other creature, so a row of allies is not one image repeated.
+  { ...holy, id: "barbaro-cammino-dello-zelota-presenza-zelante", name: "Presenza Zelante", level: 10, count: 10, phases: [
+    gesture("f-litany-A", "c", 66, 22, 0, { side: 640 }),
+    answer("f-litany-heard-A", 56, 20, 26, 3, { side: 560, mirror: "alternate" }),
+  ] },
+  { ...holy, id: "barbaro-cammino-dello-zelota-furia-divina", name: "Furia Divina", level: 3, count: 1, areaTargets: false, strike: "target", element: "radiant", phases: [
+    answer("f-brand-radiant-A", 48, 6, 0, 0, { side: 640, element: "radiant" }),
+    answer("f-brand-necrotic-A", 48, 6, 0, 0, { side: 640, element: "necrotic" }),
+  ] },
+
+  // Path of the Beast.
+  { ...holy, id: BEAST, name: "Forma della Bestia", level: 3, excludeSelf: false, byChoice: true, joins: { id: RAGE, at: 20 }, phases: [
+    gesture("f-beast-bite-A", "c", 46, 14, 0, { element: "morso" }),
+    gesture("f-beast-claws-A", "c", 46, 14, 0, { element: "artigli" }),
+    gesture("f-beast-tail-A", "c", 46, 14, 0, { element: "coda" }),
+  ] },
+  { ...holy, id: `${BEAST}-coda`, name: "Coda", level: 3, count: 2, areaTargets: false, excludeSelf: false, onMiss: true,
+    hint: "La coda compare con l'avviso di reazione, se l'attacco manca.", phases: [
+    answer("f-tail-parry-A", 36, 9, 0, 0, { aim: true, fallen: true }),
+  ] },
+  { ...holy, id: `${BEAST}-morso`, name: "Morso", level: 3, manual: true, hint: "Quando il morso fa recuperare punti ferita al Barbaro.", phases: [
+    gesture("f-bite-heals-A", "c", 50, 16),
+  ] },
+  { ...holy, id: "barbaro-cammino-della-bestia-furia-contagiosa", name: "Furia Contagiosa", level: 10, count: 1, areaTargets: false, bySpend: true, hint: SPENT_ON, phases: [
+    answer("f-infected-A", 48, 15, 0, 0, { aim: true }),
+  ] },
+  // The moon waits for Rage to be whole; the eyes light up one ally after the other.
+  { ...holy, id: "barbaro-cammino-della-bestia-chiamata-alla-caccia", name: "Chiamata alla Caccia", level: 14, joins: { id: RAGE, at: 62 }, phases: [
+    gesture("f-blood-moon-A", "c", 70, 24, 0, { side: 640 }),
+    answer("f-pack-eyes-A", 52, 12, 54, 0, { stagger: 5 }),
+  ] },
+
+  // Path of Wild Magic. The eruption opens every result; what the roll gives comes out of it.
+  { ...holy, id: SURGE, name: "Impeto Selvaggio", level: 3, excludeSelf: false, byChoice: true, joins: { id: RAGE, at: 20 }, optionalTargetMeters: 9,
+    hint: "Per l'animazione, seleziona chi subisce l'effetto, entro 9 m (Viti Oscure: anche più creature; Dardo di Luce: una sola).", phases: [
+    gesture("f-wild-surge-A", "c", 56, 14, 0, { side: 640 }),
+    answer("f-tendrils-A", 48, 14, 30, 0, { element: "1", who: "others" }),
+    gesture("f-tendrils-gift-A", "c", 48, 13, 46, { element: "1", who: "gained" }),
+    gesture("f-infused-axe-A", "c", 60, 40, 30, { element: "4", side: 560 }),
+    gesture("f-guard-lights-A", "c", 68, 24, 30, { element: "6" }),
+    gesture("f-chest-light-A", "c", 32, 8, 30, { element: "8", who: "others", max: 1, aim: true }),
+    answer("f-chest-bolt-A", 46, 10, 36, 0, { element: "8", who: "others", max: 1, aim: true }),
+  ] },
+  // The results that can be used again on the later turns, from the card of the Surge while it lasts. place: at a point chosen on the map,
+  // and nothing without it.
+  // The Barbarian vanishes at the 10th frame and is back at the 23rd (leapPace in classFeatureRuntime.js).
+  { ...holy, id: `${SURGE}-risultato-2`, name: "Teletrasporto", level: 3, excludeSelf: false, place: "leap", phases: [
+    gesture("f-leap-leaves-A", "origin", 34, 8, 0, { aim: true }),
+    gesture("f-leap-lands-A", "dest", 46, 10, 14, { aim: true }),
+  ] },
+  { ...holy, id: `${SURGE}-risultato-3`, name: "Spirito Esplosivo", level: 3, excludeSelf: false, place: "wisp", phases: [
+    gesture("f-wisp-A", "dest", 46, 12, 0, { side: 400 }),
+    held("f-wisp-held-A", "dest", 28, 2),
+    gesture("f-wisp-burst-A", "dest", 48, 13, 0, { side: 640, phase: "end" }),
+  ] },
+  // Whoever hits the Barbarian takes its force: never shown by the activation itself.
+  { ...holy, id: `${SURGE}-risultato-5`, name: "Ritorsione della Forza", level: 3, count: 1, areaTargets: false, phases: [
+    answer("f-force-back-A", 34, 8, 0, 0, { aim: true, when: "hit" }),
+  ] },
+  { ...holy, id: `${SURGE}-risultato-8`, name: "Dardo di Luce", level: 3, count: 1, areaTargets: false, manual: true, needsTarget: true, optionalTargetMeters: 9,
+    hint: "Seleziona la creatura colpita, entro 9 m.", phases: [
+    gesture("f-chest-light-A", "c", 32, 8, 0, { id: "f-chest-light-A-again", aim: true }),
+    answer("f-chest-bolt-A", 46, 10, 6, 0, { id: "f-chest-bolt-A-again", aim: true }),
+  ] },
+  { ...holy, id: "barbaro-cammino-della-magia-selvaggia-reazione-instabile", name: "Reazione Instabile", level: 10, excludeSelf: false, byReaction: true, signAlone: true, phases: [
+    gesture("f-wild-surge-A", "c", 56, 14, 0, { id: "f-wild-surge-A-reaction", side: 640 }),
+  ] },
+  { ...holy, id: "barbaro-cammino-della-magia-selvaggia-magia-corroborante", name: "Magia Corroborante", level: 6, count: 1, areaTargets: false, excludeSelf: false, phases: [
+    answer("f-bolstered-A", 48, 17, 0, 0, { side: 560, aim: true }),
   ] },
 ];

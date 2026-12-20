@@ -52,10 +52,11 @@ import {
   getClassFeatureResourcePool,
 } from "./classFeatureCatalog.js";
 import { isMatchedClassFeatureVisual } from "./embersMatchedVisualCore.js";
-import { emitMatchedClassFeatureVisual } from "./embersMatchedVisualRenderer.js";
-import { FEATURE_COPY_META_KEY } from "./embersVisualRehydrationCore.js";
+import { emitMatchedClassFeatureVisual, emitMatchedClassFeatureVisualEnd } from "./embersMatchedVisualRenderer.js";
+import { FEATURE_COPY_META_KEY, FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
 import { directionFor } from "./spellDirection.js";
-import { isSilentFeatureChoice } from "./featureScores.js";
+import { isSilentFeatureChoice, joinWait } from "./featureScores.js";
+import { hostClock } from "#platform";
 import { visibleDarkness } from "./darknessReachCore.js";
 import { spellSlotPoolId, spellSlotStatus } from "./spellSlotCore.js";
 import { quickActionResourcePools } from "./quickActionsCore.js";
@@ -397,9 +398,13 @@ export async function visualSelectionIds(sourceId, featureId) {
 // What an activation shows: its targets, or the tokens selected for the clips. The copies of the Cleric are marked with the
 // instance they belong to, so that they are found again after a reload and when it ends; the light's event names the magical
 // darkness it reaches.
-async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId, sceneEpoch }) {
+// choiceId: the variant chosen, for the clips that tell them apart; gainedIds: who took temporary hit points with it.
+async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId, sceneEpoch, choiceId = "", gainedIds = [], enabledIds = [], turn = null }) {
   const score = directionFor(featureId);
-  const shown = score.optionalTargetMeters ? await visualSelectionIds(sourceId, featureId) : targetIds;
+  if (score.muted && enabledIds.includes(score.muted)) return;
+  const selected = score.optionalTargetMeters ? await visualSelectionIds(sourceId, featureId) : targetIds;
+  const gained = score.phases.some((phase) => phase.who === "gained") ? gainedIds : [];
+  const shown = [...new Set([...selected, ...gained])];
   if (!isCurrentSceneEpoch(sceneEpoch)) return;
   if (score.copies && shown.length) {
     await OBR.scene.items.updateItems(shown, (drafts) => {
@@ -407,8 +412,39 @@ async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId
     });
   }
   const darkness = score.dispelsDarkness ? await darknessInReach(sourceId, score.optionalTargetMeters) : [];
-  await emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds: shown, eventId: instanceId, lifecycleId: instanceId, sceneEpoch,
-    ...(darkness.length ? { facts: { darkness } } : {}) });
+  const opened = score.joins ? await openings.get(`${score.joins.id}:${sourceId}`) : null;
+  const wait = opened ? joinWait(score, (visualNow() - opened) * 30 / 1000, enabledIds) : 0;
+  const facts = { ...(darkness.length ? { darkness } : {}), ...(score.byChoice && choiceId ? { element: choiceId } : {}),
+    ...(gained.length ? { gained } : {}), ...(wait ? { wait } : {}), ...(renewedVisual(score, sourceId, shown, turn) ? { renewed: true } : {}) };
+  const sending = emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds: shown, eventId: instanceId, lifecycleId: instanceId, sceneEpoch,
+    ...(Object.keys(facts).length ? { facts } : {}) });
+  openings.set(`${featureId}:${sourceId}`, Promise.resolve(sending).then((sent) => (sent?.sent ? sent.startAt ?? visualNow() : null), () => null));
+  await sending;
+}
+
+// When the clips of a character's feature set out, on the host's clock or on this client's: what starts with Rage joins its
+// opening at a frame of it (joins), however long its own command took.
+const openings = new Map();
+const visualNow = () => hostClock()?.() ?? Date.now();
+
+// Intimidating Presence, kept up turn after turn: a new use on the same creature, within the rounds of renews, keeps the loop
+// and does not roar again. In combat only. Kept for the browser's session: each card and console is a page of its own.
+const SHOWN_KEY = `${ID}/feature-renewals`;
+const SHOWN_MS = 20 * 60 * 1000;
+let lastShown = {};
+function renewedVisual(score, sourceId, targetIds, turn) {
+  if (!score.renews || !turn?.turnKey) return false;
+  try { lastShown = JSON.parse(globalThis.sessionStorage.getItem(SHOWN_KEY)) || lastShown; } catch {}
+  const now = Date.now();
+  const keys = targetIds.map((targetId) => `${score.id}:${sourceId}:${targetId}`);
+  const renewed = keys.length > 0 && keys.every((key) => {
+    const [round, at] = lastShown[key] || [];
+    return now - at < SHOWN_MS && turn.round >= round && turn.round - round <= score.renews;
+  });
+  lastShown = { ...Object.fromEntries(Object.entries(lastShown).filter(([, [, at]]) => now - at < SHOWN_MS)),
+    ...Object.fromEntries(keys.map((key) => [key, [turn.round, now]])) };
+  try { globalThis.sessionStorage.setItem(SHOWN_KEY, JSON.stringify(lastShown)); } catch {}
+  return renewed;
 }
 
 // Lay on Hands and Cleansing Touch resolve on their own path: their clips once the outcome is written.
@@ -440,7 +476,7 @@ export async function showClassFeatureVisual({ sourceId, featureId } = {}) {
   const score = directionFor(featureId);
   if (!score?.manual) throw new Error("Questa capacità non ha un'animazione da mostrare.");
   const sceneEpoch = currentSceneEpoch();
-  let targetIds = score.needsTarget ? await visualSelectionIds(sourceId, featureId) : [];
+  let targetIds = score.needsTarget || score.optionalTargetMeters ? await visualSelectionIds(sourceId, featureId) : [];
   if (score.needsTarget && !targetIds.length) throw new Error(score.hint);
   let facts;
   if (score.soul) {
@@ -454,6 +490,62 @@ export async function showClassFeatureVisual({ sourceId, featureId } = {}) {
   }
   const eventId = classFeatureStateOperationId("visual");
   return emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds, eventId, lifecycleId: eventId, sceneEpoch, ...(facts ? { facts } : {}) });
+}
+
+// Wild Magic's leap: the token vanishes at the 10th frame of the first clip and is back at the 23rd, as the second one opens.
+// With a host clock the clips wait 350 ms for every window (embersMatchedVisualRenderer.js, prepare).
+const leapPace = () => {
+  const lead = hostClock() ? 350 : 0;
+  return { hide: lead + 333, move: lead + 500, show: lead + 766 };
+};
+// A result of the Wild Surge used again at a point chosen on the map (place). The leap moves the token there, in one command
+// that Undo puts back; the spirit waits there until it bursts (burstPlacedFeature).
+export async function placeClassFeatureVisual({ sourceId, featureId, position } = {}) {
+  const score = directionFor(featureId);
+  if (!score?.place) throw new Error("Questa capacità non ha un punto da scegliere.");
+  const point = { x: Number(position?.x), y: Number(position?.y) };
+  if (![point.x, point.y].every(Number.isFinite)) throw new Error("Scegli il punto sulla mappa.");
+  const sceneEpoch = currentSceneEpoch();
+  const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
+  if (!sourceItem) throw classFeatureError("source-not-found");
+  const name = score.name;
+  const eventId = classFeatureStateOperationId(score.place);
+  const bounds = await OBR.scene.items.getItemBounds([sourceId]).catch(() => null);
+  const origin = bounds?.center || sourceItem.position;
+  // The token's own position may not be its centre.
+  const offset = score.place === "leap" ? { x: origin.x - sourceItem.position.x, y: origin.y - sourceItem.position.y } : { x: 0, y: 0 };
+  const destination = { x: point.x + offset.x, y: point.y + offset.y };
+  const preview = { start: destination, origin: { x: origin.x, y: origin.y }, destination, type: "circle" };
+  const show = () => emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds: [], eventId, lifecycleId: eventId, sceneEpoch, preview });
+  if (score.place === "leap") {
+    // Before the command, as the spells' teleports do: the token is still there, and visible to everyone.
+    const shown = show().catch((error) => { console.warn("[class-feature] leap visual:", error?.message || error); return { sent: false }; });
+    const label = `${sourceItem.name || "Personaggio"}: ${name}`;
+    const mutation = await runEffectsMutation([], { kind: "class-feature", label, targetIds: [sourceId], sceneEpoch,
+      sideEffects: [{ type: "token:teleport", targetId: sourceId, position: point, operationId: eventId, pace: leapPace() }],
+      history: { kind: "class-feature", label, payload: {} } });
+    requireAppliedEffectsMutation(mutation);
+    return shown;
+  }
+  await burstPlacedFeature(sourceId);
+  const { turnKey } = await currentTurnState();
+  await OBR.scene.items.updateItems([sourceId], (drafts) => {
+    for (const draft of drafts) draft.metadata[FEATURE_PLACE_META_KEY] = { instanceId: eventId, featureId, point: destination, turnKey };
+  });
+  return show();
+}
+
+// The spirit bursts: at the end of the turn it was sent (turnKey: the turn now current; nothing while it is still the same),
+// or from the sheet.
+export async function burstPlacedFeature(sourceId, { turnKey = null } = {}) {
+  const [item] = await OBR.scene.items.getItems([sourceId]);
+  const placed = item?.metadata?.[FEATURE_PLACE_META_KEY];
+  if (!placed?.instanceId || (turnKey !== null && (!placed.turnKey || placed.turnKey === turnKey))) return false;
+  const sceneEpoch = currentSceneEpoch();
+  await OBR.scene.items.updateItems([sourceId], (drafts) => { for (const draft of drafts) delete draft.metadata[FEATURE_PLACE_META_KEY]; });
+  await emitMatchedClassFeatureVisualEnd({ featureId: placed.featureId, casterId: sourceId, targetIds: [], eventId: `${placed.instanceId}:burst`,
+    lifecycleId: placed.instanceId, sceneEpoch, preview: { start: placed.point, destination: placed.point, type: "circle" } });
+  return true;
 }
 
 async function loadEnabledClassFeatureSource(sourceId, feature) {
@@ -1937,6 +2029,7 @@ export async function activateClassFeature({
       },
     },
   }];
+  const gainedIds = [];
   for (const application of temporaryHpApplications) {
     const item = currentById.get(application.targetId);
     const meta = item?.metadata?.[META_KEY] || {};
@@ -1951,6 +2044,7 @@ export async function activateClassFeature({
       tempHp: meta.tempHp,
     });
     if (!change.changed) continue;
+    gainedIds.push(application.targetId);
     // CAP-TEMP: the temporary hit points in their own field (quickHpCore.js).
     const tempHpField = quickHPTempHpPatchField(meta, change.afterTempHp, metadataFieldExpectation(meta, "tempHp"));
     metadataPatches.push({
@@ -2003,6 +2097,10 @@ export async function activateClassFeature({
       targetIds: resolvedTargetIds,
       instanceId: activation.instance?.instanceId || instanceId,
       sceneEpoch: originEpoch,
+      choiceId: plannedChoiceId,
+      gainedIds,
+      enabledIds: getEnabledClassFeatures(profile).map((entry) => entry.id),
+      turn: turnState,
     }).catch((error) => {
       console.warn("[class-feature] matched visual:", error?.message || error);
     });
@@ -2299,6 +2397,13 @@ export async function reconcileClassFeatureActivationsAfterConditionRemoval(
   return returnDetails ? { changed: ids, details } : ids;
 }
 
+// The variant of a feature in force: the active one's, or the one set on the sheet (Storm Aura's environment).
+function activeFeatureVariant(sourceItem, featureId) {
+  const active = getClassFeatureState(sourceItem).instances.find((entry) => entry.featureId === featureId)?.choiceId;
+  return String(active || classFeatureEnabledVariantChoiceId(getClassFeatureDefinition(featureId),
+    getEnabledClassFeatures(getInitiativeCard(sourceItem)).map((entry) => entry.id)) || "");
+}
+
 // The attack console's "Usa reazione": a feature used with a reaction and nothing to spend (Uncanny Dodge, Deflect
 // Missiles) marks only "Reazione usata", undoable; in combat only, and never twice.
 // visualTargetIds: the creature its clips answer, from the reaction prompt; without them, the one selected on the map.
@@ -2321,11 +2426,13 @@ export async function useClassFeatureReaction({ sourceId, featureId, visualTarge
     targetIds: [sourceItem.id],
   });
   requireAppliedEffectsMutation(mutation);
-  if (directionFor(feature.id)?.byReaction) {
+  const score = directionFor(feature.id);
+  if (score?.byReaction) {
+    const variant = score.variantOf ? activeFeatureVariant(sourceItem, score.variantOf) : "";
     const targetIds = visualTargetIds?.length ? visualTargetIds : await visualSelectionIds(sourceItem.id, feature.id);
     const eventId = classFeatureStateOperationId("reaction");
-    if (targetIds.length) void emitMatchedClassFeatureVisual({ featureId: feature.id, casterId: sourceItem.id, targetIds, eventId, lifecycleId: eventId,
-      ...(element ? { facts: { element } } : {}) }).catch((error) => {
+    if (targetIds.length || score.signAlone) void emitMatchedClassFeatureVisual({ featureId: feature.id, casterId: sourceItem.id, targetIds, eventId, lifecycleId: eventId,
+      ...(element || variant ? { facts: { element: element || variant } } : {}) }).catch((error) => {
       console.warn("[class-feature] reaction visual:", error?.message || error);
     });
   }

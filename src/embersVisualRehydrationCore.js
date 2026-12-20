@@ -16,6 +16,8 @@ export const EMBERS_ZONE_VISUAL_KEY = `${ID}/embersZoneVisual`;
 // On a token that stands for a copy of another creature (the Cleric's duplicates): { instanceId, sourceId } of the feature
 // that made it. It means nothing once that instance has ended.
 export const FEATURE_COPY_META_KEY = `${ID}/featureCopy`;
+// On the character whose feature waits at a point of the map (the Wild Surge's spirit): { instanceId, featureId, point, turnKey }.
+export const FEATURE_PLACE_META_KEY = `${ID}/featurePlace`;
 export const featureCopyIds = (items, instanceId) => (Array.isArray(items) ? items : [])
   .filter((item) => item?.id && instanceId && item.metadata?.[FEATURE_COPY_META_KEY]?.instanceId === instanceId).map((item) => item.id);
 
@@ -144,6 +146,12 @@ export function activeMatchedVisualLifecycles(items = [], {
       const remaining = currentRound == null ? null : classFeatureRemainingRounds(instance, currentRound);
       if (remaining !== null && remaining <= 0) continue;
       lifecycleEntry(map, lifecycleId, { featureId, casterId: itemId, targetIds: [...(instance.targetIds || [itemId]), ...featureCopyIds(items, lifecycleId)] });
+    }
+    const placed = item.metadata?.[FEATURE_PLACE_META_KEY];
+    if (text(placed?.instanceId) && isFeatureVisual(text(placed.featureId)) && finitePoint(placed.point)) {
+      const start = finitePoint(placed.point);
+      lifecycleEntry(map, text(placed.instanceId), { featureId: text(placed.featureId), casterId: itemId, targetIds: [] });
+      map.get(text(placed.instanceId)).preview = { start, destination: start, type: "circle" };
     }
     const zone = zoneMetaKey ? item.metadata?.[zoneMetaKey] : null;
     if (zone && text(zone.role || "root") === "root" && text(zone.instanceId) && isSpellVisual(text(zone.spellId))) {
