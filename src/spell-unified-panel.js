@@ -52,6 +52,7 @@ import {
 } from "./spells-srd.js";
 import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
 import { getSpeciesSpellFeature, planSpeciesSpellCost, speciesSpellCast, speciesSpellFeatureId } from "./speciesInnateSpellCore.js";
+import { spellRangeForCaster } from "./warlockChecks.js";
 import { featSpellcastingAbility } from "./featCatalog.js";
 import { abilitySaveDC } from "./abilityModifiersCore.js";
 import { fitPopoverToContent } from "./popoverFit.js";
@@ -753,12 +754,23 @@ export function bootSpellUnifiedPanel(
   const mockeryKey = () => state.contract?.spell?.id === "vicious-mockery"
     && state.contract.execution?.recordOnly && state.session.targetIds?.length === 1
     ? JSON.stringify([state.session.casterId, state.session.targetIds[0]]) : "";
+  const contractWithCasterRange = () => {
+    const { contract } = state;
+    const targeting = contract?.presentation?.targeting;
+    if (contract?.spell?.id !== "eldritch-blast" || !targeting?.casterRange) return contract;
+    const caster = state.casters.find(item => item.id === state.session?.casterId);
+    const card = caster?.metadata?.[`${ID}/meta`]?.initiativeCard;
+    const maxMeters = spellRangeForCaster(contract.spell.id, targeting.casterRange.maxMeters, card);
+    return { ...contract, presentation: { ...contract.presentation, targeting: {
+      ...targeting, casterRange: { ...targeting.casterRange, maxMeters },
+    } } };
+  };
   const render = () => {
     if (destroyed) return null;
     const assumedSaveOutcome = state.contract?.spell?.id === state.assumedSaveSpellId ? state.assumedSaveOutcome : "";
     state.session = withAssumedSaveOutcomes(state.session, state.contract, assumedSaveOutcome);
     const model = buildUnifiedPanelViewModel({
-      contract: state.contract,
+      contract: contractWithCasterRange(),
       session: sessionWithDamageReactions(state.session),
       assumedSaveOutcome,
       catalogEntries: state.catalogEntries,
@@ -1021,7 +1033,7 @@ export function bootSpellUnifiedPanel(
   ));
 
   const casterRangeFeedback = (invalidIds) => {
-    const targeting = state.contract?.presentation?.targeting;
+    const targeting = contractWithCasterRange()?.presentation?.targeting;
     const meters = targeting?.casterRange?.maxMeters ?? targeting?.spatialRules?.maxMeters;
     const names = targetLabels(invalidIds);
     return `Oltre la gittata${meters ? ` di ${String(meters).replace(".", ",")} m` : ""}: ${names.join(", ")}. ${names.length > 1 ? "Spuntali" : "Spuntalo"} di nuovo per ignorarla.`;

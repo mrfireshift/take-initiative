@@ -46,6 +46,34 @@ function scene(positions, { unit = "m", multiplier = 1.5 } = {}) {
   };
 }
 
+test("W5: Lancia Occulta vale nella selezione e al lancio, con la scheda corrente", async () => {
+  const spellId = "eldritch-blast";
+  const contract = contractOf(spellId);
+  const card = { characterBuild: [{ classId: "warlock", level: 2 }], classFeaturesConfigured: true,
+    enabledClassFeatureIds: ["warlock-suppliche-occulte", "warlock-suppliche-occulte-lancia-occulta"] };
+  const obr = scene({ caster: [0,0], edge: [60,0], far: [61,0], double: [120,0], beyond: [121,0] });
+  const items = await obr.scene.items.getItems();
+  const caster = items[0];
+  caster.metadata["com.thebigpicture.initiative/meta"] = { initiativeCard: card };
+  const check = async (id, valid) => {
+    const targetIds = [id];
+    const session = { casterId:"caster", targetIds };
+    assert.equal((await validateSpellUnifiedTargetSelection(obr, { contract, session, targetIds })).valid, valid, "selection " + id);
+    assert.equal((await validateSpellCasterRange(obr, { contract, session, items })).valid, valid, "cast " + id);
+    const command = { source:{ kind:"cast" }, spell:{ spellId, casterId:"caster", slotLevel:0 }, targeting:{ mode:"discrete", targetIds } };
+    const result = await validateSpellAreaSceneSpatial(obr, { command, spell:getSpellDefinition(spellId), items, targetIds, caster });
+    assert.equal(result.valid, valid, "scene " + id);
+  };
+  await check("edge", true);
+  await check("far", false);
+  card.feats = [{id:"cecchino-magico"}];
+  await check("double", true);
+  await check("beyond", false);
+  card.enabledClassFeatureIds.pop();
+  await check("edge", false);
+  assert.equal(contract.presentation.targeting.casterRange.maxMeters,36);
+});
+
 test("la gittata dei bersagli viene dal testo dell'incantesimo", () => {
   const meters = (range) => spellTargetRangeMeters({ range });
   assert.equal(meters("60 feet"), 18);

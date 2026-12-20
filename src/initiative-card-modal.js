@@ -79,6 +79,8 @@ import {
 import { subclassGrantedSpells, subclassSuggestedSpells } from "./subclassSpellsCatalog.js";
 import { warlockPact } from "./warlockPact.js";
 import { renderPactEditor } from "./warlockPactEditor.js";
+import { invocationChecks, witchSightResult } from "./warlockChecks.js";
+import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import { classFeatureDescription, classFeatureMissingText, classFeatureTableText, loadClassFeatureDescriptions } from "./classFeatureDescriptions.js";
 import { spellSlotStatus } from "./spellSlotCore.js";
 import {
@@ -3200,6 +3202,10 @@ function renderClassFeatures() {
           : "";
         const manualDetail = unsettlingValue
           ? `Il bersaglio sottrae ${unsettlingValue} al prossimo tiro salvezza; tiro e risultato restano manuali.`
+          : feature?.id === "warlock-suppliche-occulte-sguardo-delle-due-menti"
+            ? "Per mantenere il contatto sullo stesso piano usa un’azione nel tuo turno. Termina lo stato e riattivalo prima della scadenza."
+          : feature?.id === "warlock-suppliche-occulte-tutt-uno-con-le-ombre"
+            ? "Termina lo stato se ti muovi o usi un’azione o reazione. Un attacco in console lo termina automaticamente."
           : projection.targetEffect?.detail || "";
         if (manualDetail) {
           const manual = document.createElement("small");
@@ -5510,6 +5516,59 @@ function renderAbilityModifiers() {
     return row;
   }));
   $("abilityModifiersBlock").hidden = !hasAbilityModifiers(modifiers);
+  renderInvocationChecks();
+}
+
+async function measureWitchSight(sourceId) {
+  const ids = (await OBR.player.getSelection() || []).filter(id => id !== sourceId);
+  if (ids.length !== 1) return "Seleziona una sola altra creatura sulla mappa.";
+  const [items, dpi, scale] = await Promise.all([
+    OBR.scene.items.getItems([sourceId, ids[0]]), OBR.scene.grid.getDpi(), OBR.scene.grid.getScale(),
+  ]);
+  const source = items.find(t => t.id === sourceId);
+  const target = items.find(t => t.id === ids[0]);
+  if (!source || target?.layer !== "CHARACTER" || target.visible === false || !(dpi > 0) || !(scale?.parsed?.multiplier > 0)) {
+    return witchSightResult(null);
+  }
+  return witchSightResult(reactionDistanceFunction({ dpi, scale })(source, target));
+}
+
+function renderInvocationChecks() {
+  const box = $("invocationChecks");
+  const checks = invocationChecks(getEnabledClassFeatures(profile), profile || {});
+  box.hidden = !checks.social && !checks.readWriting && !checks.witchSight;
+  box.replaceChildren();
+  if (box.hidden) return;
+  const heading = document.createElement("span");
+  heading.textContent = "Suppliche occulte";
+  box.append(heading);
+  const add = text => {
+    const row = document.createElement("p");
+    row.textContent = text;
+    box.append(row);
+    return row;
+  };
+  if (checks.social) {
+    const bonus = checks.socialBonus === null ? "competente, completa Carisma e livello" : signedText(checks.socialBonus);
+    add("Inganno e Persuasione · " + bonus + " (Carisma, competenza inclusa una volta).");
+  }
+  if (checks.readWriting) add("Lettura · tutte le scritture. Le lingue parlate restano quelle conosciute.");
+  if (checks.witchSight) {
+    add("Vista Stregata · vera forma di mutaforma o creature celate da illusione o trasmutazione entro 9 m in linea di vista.");
+    if (!isGM || !item) return;
+    const sourceId = item.id;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Misura sulla selezione";
+    box.append(button);
+    const result = add("");
+    result.setAttribute("role", "status");
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      result.textContent = await measureWitchSight(sourceId).catch(() => witchSightResult(null));
+      button.disabled = false;
+    });
+  }
 }
 
 function buildAbilityModifierInputs() {

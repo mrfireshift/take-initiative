@@ -30,6 +30,7 @@ const CLASS_FEATURE_ENDS_ON_ATTACK = Object.freeze({
   "chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre": true,
   "monaco-via-dell-ombra-manto-di-ombre": true,
   "warlock-il-signore-fatato-fuga-velata": true,
+  "warlock-suppliche-occulte-tutt-uno-con-le-ombre": true,
   "ladro-lama-spirituale-velo-psichico": "damage-or-save",
 });
 export const CLASS_FEATURES = Object.freeze(

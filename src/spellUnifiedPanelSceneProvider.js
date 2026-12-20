@@ -55,6 +55,8 @@ import {
   spellTeleportRelativeOffset,
 } from "./spellTeleportCore.js";
 
+import { spellRangeForCaster } from "./warlockChecks.js";
+
 const META_KEY = `${ID}/meta`;
 const STATE_KEY = `${ID}/state`;
 const CONC_META_KEY = `${ID}/concentration`;
@@ -418,6 +420,7 @@ async function sceneGeometry(obr, ids = [], items = null) {
     dpi,
     metersPerCell: gridMetersPerCell(scale),
     byId,
+    items: liveItems,
   };
 }
 
@@ -437,12 +440,16 @@ function distanceBetween(first, second, geometry) {
 
 // The targets a cast cannot reach from its caster. No caster, a token the scene cannot measure or the GM's exception
 // (rangeOverrideIds: the target chosen again after the refusal) stay with the GM.
-async function targetsBeyondCasterRange(obr, { maxMeters, casterId, targetIds, items = null, rangeOverrideIds = [] }) {
+async function targetsBeyondCasterRange(obr, { maxMeters, spellId, casterId, targetIds, items = null, rangeOverrideIds = [] }) {
   const overridden = new Set(uniqueSceneIds(rangeOverrideIds));
   const ids = uniqueSceneIds(targetIds).filter((id) => !overridden.has(id));
-  const maximum = Number(maxMeters);
+  let maximum = Number(maxMeters);
   if (!(maximum > 0) || !text(casterId) || !ids.length) return [];
   const geometry = await sceneGeometry(obr, [casterId, ...ids], items);
+  if (spellId === "eldritch-blast") {
+    const card = geometry.items?.find(item => item.id === casterId)?.metadata?.[META_KEY]?.initiativeCard;
+    maximum = spellRangeForCaster(spellId, maximum, card);
+  }
   return ids.filter((id) => {
     const distance = distanceBetween(casterId, id, geometry);
     return Number.isFinite(distance) && distance > maximum + 1e-6;
@@ -453,6 +460,7 @@ async function targetsBeyondCasterRange(obr, { maxMeters, casterId, targetIds, i
 export async function validateSpellCasterRange(obr, { contract = null, session = {}, items = null } = {}) {
   const targeting = contract?.presentation?.targeting;
   const invalidTargetIds = await targetsBeyondCasterRange(obr, {
+    spellId: contract?.spell?.id,
     maxMeters: targeting?.casterRange?.maxMeters
       ?? (targeting?.spatialRules?.mode === "caster-range" ? targeting.spatialRules.maxMeters : null),
     casterId: session?.casterId,
@@ -1038,6 +1046,7 @@ export async function validateSpellAreaSceneSpatial(
   if (command?.source?.kind === "cast" && targetingRule?.targeting?.spatial?.mode !== "caster-range") {
     const beyond = await targetsBeyondCasterRange(obr, {
       maxMeters: spellTargetRangeMeters(spell),
+      spellId: spell?.id,
       casterId: command?.spell?.casterId || caster?.id,
       targetIds,
       items,

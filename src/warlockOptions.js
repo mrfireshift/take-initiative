@@ -113,6 +113,24 @@ const spells = new Map([
 ]));
 
 export function withWarlockRules(feature) {
+  const shadows = feature.id === INVOCATIONS + "-tutt-uno-con-le-ombre";
+  if (shadows || feature.id === INVOCATIONS + "-sguardo-delle-due-menti") {
+    return {
+      ...feature, trackingMode: "active", quickActionEligible: true,
+      activation: { primary: "azione" }, targetMode: "self",
+      targeting: { mode: "self", rangeMeters: null, maxTargets: 1, excludeSource: false },
+      automationLevel: "assistita", completenessStatus: "partial", missingForExecution: [],
+      runtimeSupport: { status: "implemented", adapter: "condition" },
+      duration: shadows ? { rounds: null } : { rounds: null, timing: "next-turn-end" },
+      effectPlan: shadows ? {
+        kind: "condition", conditionName: "Invisibile", displayLabel: "Invisibile · Tutt’Uno con le Ombre",
+        detail: "Attiva in luce fioca o al buio. Termina se ti muovi o usi un’azione o reazione. La console termina l’effetto sugli attacchi, negli altri casi rimuovilo tu.",
+      } : {
+        kind: "condition", conditionName: "Sguardo delle Due Menti",
+        detail: "Tocca un umanoide consenziente. Usi i suoi sensi, inclusi quelli speciali, e sei cieco e sordo rispetto a ciò che ti circonda. Per proseguire sullo stesso piano rinnova con un’azione prima della scadenza.",
+      },
+    };
+  }
   if (feature.id === ARCANUM || feature.id === MASTER || feature.id === LUCK) {
     const poolId = feature.id + "-usi";
     return {

@@ -27,6 +27,7 @@ import { DAMAGE_TYPES, actorHasEvasion, creatureConditionImmunities, damageDefen
   featResistanceBypassForItem, withResistanceBypass, HEAVY_ARMOR_DEFENSE, HEAVY_ARMOR_MASTER_NAME, heavyArmorInputs,
   heavyArmorMasterForItem } from "./damageDefensesCore.js";
 import { MONSTER_PROFILE_FIELD } from "./monsterProfileCore.js";
+import { hasEldritchSpear } from "./warlockChecks.js";
 import { CLASS_FEATURE_RESOURCE_POOL_BY_ID, getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import {
   CLASS_FEATURE_STATE_FIELD, classFeatureConditionInstancesForActivation, classFeatureResourceEntries, normalizeClassFeatureState,
@@ -737,8 +738,7 @@ export function pcAttackWeaponBonusTags(attack, card = {}) {
 // (not a touch's, nor the caster's own), a ranged spell attack ignores half and three-quarters cover. A reminder for the
 // table, whose feat the caller checks: the console measures no spell's range. "" for a save, an automatic hit, a weapon.
 export function pcAttackSpellRangeNote(attack, card, sniper) {
-  const spear = attack?.cantrip?.spellId === "eldritch-blast" && getEnabledClassFeatures(card || {})
-    .some(f => (f.sourceFeatureId || f.id) === "warlock-suppliche-occulte-lancia-occulta");
+  const spear = attack?.cantrip?.spellId === "eldritch-blast" && hasEldritchSpear(card);
   return [spear ? "Lancia Occulta: gittata 90 m." : "", sniper ? pcAttackSpellSniperNote(attack, spear) : ""].filter(Boolean).join(" ");
 }
 

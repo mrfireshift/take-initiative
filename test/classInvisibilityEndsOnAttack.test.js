@@ -46,6 +46,11 @@ test("Psychic Veil ends only on damage dealt or a save forced; a miss keeps it",
   assert.deepEqual(ended(PSYCHIC_VEIL, { saveForced: true }), [[PSYCHIC_VEIL, "Ha imposto un tiro salvezza."]]);
 });
 
+test("W5: anche un attacco mancato termina Tutt’Uno con le Ombre", () => {
+  const id = "warlock-suppliche-occulte-tutt-uno-con-le-ombre";
+  assert.deepEqual(ended(id, { attackRoll: true }), [[id, "Ha attaccato."]]);
+});
+
 test("Empty Body lasts its minute: an attack does not end it", () => {
   assert.deepEqual(ended(EMPTY_BODY, { damaged: true, attackRoll: true }), []);
 });
