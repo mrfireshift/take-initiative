@@ -6,6 +6,7 @@ import { markDisadvantage, vigilantAvailable } from "./cavalier.js";
 import { BEGUILE } from "./classProgression.js";
 import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
 import { ID } from "./constants.js";
+import { classSaveNote } from "./barbarianCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { fightingStyleDamage, greatWeaponDice, rollGreatWeapon } from "./fightingStyle.js";
 import { accuracyAvailable, kenseiBonus, kenseiShot, parryWeapons } from "./monkKensei.js";
@@ -3457,7 +3458,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const damage=pcAttackAreaRowDamage(view.rows.find(entry=>entry.id===item.id));
       row.querySelector('[data-area-field="amount"]').textContent=damage?.amount || "";
       // Shield Master (lot F8-1): on a Dexterity save of a damage, no damage with its reaction if it succeeds.
-      const notes=[...(dodgeSaveAdvantage(item,pcAttackSave(attack))?[DODGE_SAVE_NOTE]:[]),
+      const hint=classSaveNote(item,pcAttackSave(attack));
+      const notes=[...(hint?[hint]:[]),...(dodgeSaveAdvantage(item,pcAttackSave(attack))?[DODGE_SAVE_NOTE]:[]),
         ...(attack.cantrip && eldritchMarks(item).some(i=>i.sourceId===presentation.item.id)?[STRIKE_NOTE]:[]),
         ...(attack.components.length && shieldMasterDexSave(item,pcAttackSave(attack))?[SHIELD_MASTER_SAVE_NOTE]:[]),...(pcAttackTargetEvasion(attack,item)?["Elusione"]:[]),
         ...(condition && pcAttackTargetConditionImmune(item,condition)?[`immune a ${condition.toLowerCase()}`]:[]),
@@ -3532,6 +3534,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const save=onHit.save;
       if(save) {
         const bonus=pcAttackTargetSaveBonus(target,save.ability);
+        const hint=classSaveNote(target,save.ability);
+        if(hint) children.push(node("p",hint,"launch-details"));
         children.push(node("p",`${hitSaveLabel({save:save.ability,saveDC:save.dc})}${bonus!==null?` · ${target?.name || "bersaglio"} TS ${bonus>=0?"+":""}${bonus}`:""}`,"launch-details"));
         const outcomes=node("div","","segmented mini");outcomes.setAttribute("role","group");outcomes.setAttribute("aria-label","Tiro salvezza al colpo");
         for(const outcome of ["failed","passed"]) {

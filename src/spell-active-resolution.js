@@ -48,6 +48,7 @@ import {
 import { getEffectsMutationSceneContext } from "./effectsMutations.js";
 import { spellExecutionHistoryDetails } from "./spellExecutionHistoryCore.js";
 import { ID } from "./constants.js";
+import { classSaveNote } from "./barbarianCore.js";
 import { buildSharedHpPreview } from "./sharedHpViewCore.js";
 import { calculateQuickHPChange } from "./quickHpCore.js";
 import { renderSharedHpControls } from "./sharedHpControls.js";
@@ -1446,6 +1447,11 @@ function renderSave() {
       shield ? ` · ${SHIELD_MASTER_SAVE_NOTE}` : ""}`;
     name.title = `${advantage ? `${displayName(item)}: vantaggio al TS, ha scoperto l'illusione`
       : dodging ? `${displayName(item)}: vantaggio al TS su Destrezza, è in Schivata` : displayName(item)}${shield ? `. ${SHIELD_MASTER_SAVE_TITLE}` : ""}`;
+    const hint=classSaveNote(item,saveAbility || child?.save?.ability || payload?.action?.save?.ability);
+    if(hint) {
+      name.textContent += " · " + hint;
+      name.title += " · " + hint;
+    }
     const outcomeLabels = { passed: "Superato", failed: "Fallito", immune: "Immune" };
     row.appendChild(name);
     const hp = document.createElement("span");

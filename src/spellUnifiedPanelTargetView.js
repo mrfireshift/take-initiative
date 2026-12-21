@@ -1,3 +1,4 @@
+import { DODGE_SAVE_NOTE } from "./attackAdvantagePillsCore.js";
 import {
   createButton,
   createField,
@@ -448,7 +449,7 @@ export function renderTargetMatrix(documentRef, model, callbacks = {}) {
         ...(target.saveNote && targets.outcomes.visible ? [createNode(documentRef, "small", {
           className: "unified-target-row__note",
           text: target.saveNote,
-          attributes: { title: "Schivata: vantaggio al TS su Destrezza." },
+          attributes: { title: target.saveNote === DODGE_SAVE_NOTE ? "Schivata: vantaggio al TS su Destrezza." : target.saveNote },
         })] : []),
       ],
     }));

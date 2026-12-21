@@ -18,6 +18,7 @@
 //   console off turn, and the attack registered with the reaction removes it (pcAttackExecution.js).
 // Pure: no SDK, DOM or runtime state.
 import { ID } from "./constants.js";
+import { classSaveNote } from "./barbarianCore.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import { bossConditionAppliedAt, bossGroupConditionInstanceId, bossMetadataSnapshot } from "./bossActionExecutionCore.js";
 import { PC_ATTACK_HISTORY_KIND, PC_ATTACK_STATE_FIELD, PC_ATTACK_STATE_VERSION, pcAttackSave, pcAttackSpellRangeNote } from "./pcAttackCore.js";
@@ -358,6 +359,8 @@ export function pcAttackTargetNotes({ attack = null, targetItem = null, sourceIt
   const save = pcAttackSave(attack);
   if (save) {
     const notes = save === "dex" && hasActiveCondition(targetItem, DODGE_CONDITION) ? ["Schivata: vantaggio al TS su Destrezza."] : [];
+    const hint = classSaveNote(targetItem,save);
+    if (hint) notes.push(hint);
     if (save === "dex" && COVER_SAVE_NOTES[map?.cover]) notes.push(COVER_SAVE_NOTES[map.cover]+stronger);
     return notes;
   }

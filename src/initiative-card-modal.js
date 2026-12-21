@@ -144,6 +144,8 @@ import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
 import { colossusReach } from "./transformationTokenSizeCore.js";
 import { coverSave, BULWARK, POWER, MIND, LEAP, MOVING, leapRange } from "./psiWarrior.js";
+import { initiativeCheck } from "./classInitiative.js";
+import { classSaveHints } from "./barbarianCore.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
 import { LAST_STAND, TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
@@ -3326,6 +3328,16 @@ function renderClassFeatures() {
   const checks=physicalChecks(profile,enabled);
   const checkNotes=[];
   const currentMeta=item?.metadata?.[META_KEY];
+  const initiative = initiativeCheck(profile,enabled);
+  if (initiative) {
+    const {modifier,advantage,included,alert}=initiative;
+    checkNotes.push(["Iniziativa",modifier===null ? "verifica i modificatori" : signedText(modifier),
+      included.length && modifier!==null && "inclusi "+included.join(", "),
+      advantage && "vantaggio (Istinto Ferino)",alert && "niente sorpresa se cosciente"].filter(Boolean).join(" · "));
+    if (advantage && !alert) checkNotes.push("Se sei sorpreso ma non incapacitato puoi agire nel primo turno entrando in Ira prima di fare altro.");
+  }
+  const danger=classSaveHints(currentMeta).dex;
+  if (danger) checkNotes.push("TS Des · "+danger);
   if (runeActive(currentMeta,"barbaro-ira") && profile.barbarianEquipment!=="heavy")
     checkNotes.push("Ira · vantaggio alle prove e ai TS di Forza. In Attacchi il bonus ai danni vale solo in mischia con Forza.");
   if (runeActive(currentMeta,GIANT)) checkNotes.push("Potenza del Gigante · vantaggio a prove e TS su Forza."
@@ -3337,7 +3349,7 @@ function renderClassFeatures() {
   }
   if (checks) {
     const signed=n=>n===null?"—":n>=0?"+"+n:String(n);
-    const values=["For "+signed(frostBonus(currentMeta,"str",checks.str)),"Des e iniziativa "+signed(checks.dex),
+    const values=["For "+signed(frostBonus(currentMeta,"str",checks.str)),(initiative?"Des ":"Des e iniziativa ")+signed(checks.dex),
       "Cos "+signed(frostBonus(currentMeta,"con",checks.con))];
     if (checks.jack) values.push("Int "+signed(checks.int),"Sag "+signed(checks.wis),"Car "+signed(checks.cha));
     checkNotes.push("Prove senza competenza · "+values.join(", "));

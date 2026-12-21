@@ -20,7 +20,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 |---|---|---|
 | BA1 | Completato | CA con o senza scudo, ordine delle classi e velocità in mappa. |
 | BA2 | Completato (BA2a–BA2d) | Ira, azione bonus, durata, concentrazione, attacchi, danni subiti e uscita anticipata. |
-| BA3 | Aperto | Attacco Irruento, Percezione del Pericolo, Istinto Ferino e dadi di Critico Brutale. |
+| BA3 | BA3a completato | Attacco Irruento, Percezione del Pericolo, Istinto Ferino e dadi di Critico Brutale. |
 | BA4 | Aperto | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
 | BA5 | Aperto | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
 | BA6 | Aperto | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
@@ -57,3 +57,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 
 - Il pannello incantesimi, le azioni rapide, gli attacchi, la preparazione e le reazioni controllano l’Ira anche alla conferma. Entrare in Ira interrompe la concentrazione. Restano risolvibili gli effetti di incantesimi già lanciati che non la richiedono.
 - [Prove](../../test/barbarianRage.test.js) di attacco e di [lancio rapido](../../test/quickActionExecution.test.js). In Chrome sul VTT un Barbaro 15 / Mago 5 in Ira ha scelto bersaglio, colpo e danni per Dardo di Fuoco. Il comando è rimasto disabilitato con la motivazione visibile. Entrambe le build riuscite. Su 7756 test, Owlbear ne supera 7747 e ne salta 9, VTT ne supera 7755 e ne salta uno.
+
+## BA3a · Percezione del Pericolo e Istinto Ferino
+
+- La scheda e le console segnalano il vantaggio al TS Des se il Barbaro vede il pericolo. Accecamento, assordamento e incapacità lo escludono. Per il TS For si controllano Ira, equipaggiamento e Potenza del Gigante.
+- In Capacità compaiono iniziativa, vantaggio e indicazione sulla sorpresa. Il tracker riceve il totale del tavolo. [Calcolo](../../src/classInitiative.js) con Allerta, competenza intera o dimezzata e modificatori delle sottoclassi. Riscontri per [Harengon](https://dnd5e.wikidot.com/harengon), [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler), [Cacciatore delle Tenebre](https://dnd5e.wikidot.com/ranger:gloom-stalker) e [Magia della Guerra](https://dnd5e.wikidot.com/wizard:war-magic).
+- [Prove](../../test/dodgeSaveAdvantage.test.js) di condizioni, soglie, opzioni e multiclasse. In Chrome sul VTT un Barbaro di 7° con Des +2 e Allerta vede +7, vantaggio e avvertenza sulla sorpresa. Entrambe le build riuscite. Su 7758 test, Owlbear ne supera 7749 e ne salta 9, VTT ne supera 7757 e ne salta uno.

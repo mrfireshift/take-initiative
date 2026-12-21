@@ -331,6 +331,7 @@ function normalizeTargetCandidates(
       ...(candidate?.damageDefenses ? { damageDefenses: clone(candidate.damageDefenses) } : {}),
       ...(candidate?.evasion === true ? { evasion: true } : {}),
       ...(candidate?.eldritchSources?.length ? { eldritchSources:candidate.eldritchSources } : {}),
+      ...(candidate?.classSaveHints ? { classSaveHints:candidate.classSaveHints } : {}),
       ...(candidate?.dodging === true ? { dodging: true } : {}),
       ...(candidate?.shieldMaster === true ? { shieldMaster: true } : {}),
       ...(candidate?.transformationStash ? { transformationStash: clone(candidate.transformationStash) } : {}),
@@ -1354,7 +1355,9 @@ export function buildUnifiedPanelViewModel({
   const dexSave = outcomeMode === "save" && asText(saveDescriptor?.ability).toLowerCase() === "dex";
   const candidates = filteredCandidates.map((candidate) => {
     const preview = hpPreviewByKey.get(candidate.key) || null;
+    const hint = ["save","attack-and-save"].includes(outcomeMode) && candidate.classSaveHints?.[saveDescriptor?.ability];
     const saveNotes = [
+      ...(hint ? [hint] : []),
       ...(dexSave && candidate.dodging ? [DODGE_SAVE_NOTE] : []),
       ...(dexSave && candidate.shieldMaster ? [SHIELD_MASTER_SAVE_NOTE] : []),
       ...(strikeSave && candidate.eldritchSources?.includes(session?.casterId) ? [STRIKE_NOTE] : []),

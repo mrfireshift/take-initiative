@@ -1,6 +1,7 @@
 import { rageEndCheck } from "./barbarianRage.js";
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { ID } from "./constants.js";
+import { classSaveNote } from "./barbarianCore.js";
 import { initiativeTurnKeyAtOrdinal, initiativeTurnMarkOrdinal } from "./turnBoundaryCore.js";
 import { fleshToStoneReminderForInstance } from "./fleshToStoneRules.js";
 import { contagionReminderForInstance } from "./contagionRules.js";
@@ -492,7 +493,7 @@ function reminderNotice({
     ...(spellName ? { spellName } : {}),
     ...(spellId ? { spellId } : {}),
     saveLabel,
-    instruction,
+    instruction: [instruction,ability && classSaveNote(item,ability.key)].filter(Boolean).join(" · "),
     timing: reminder.timing,
     ...(ability ? { ability: ability.short } : {}),
     ...(dc !== null ? { dc } : {}),

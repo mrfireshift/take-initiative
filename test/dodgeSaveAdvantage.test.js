@@ -72,3 +72,60 @@ test("the reminders of active spells: «· vantaggio (Schivata)» beside the nam
   assert.ok(rows.includes("`${displayName(item)} · vantaggio (Schivata)`"));
   assert.ok(rows.includes("vantaggio al TS su Destrezza, è in Schivata"));
 });
+
+test("BA3a · Percezione del Pericolo, Ira e Gigante nei tiri su Destrezza e Forza",async()=>{
+  const {classSaveHints}=await import("../src/barbarianCore.js");
+  const b=creature("barbaro",[{id:"rage",effectId:"barbaro-ira",condition:"Ira",type:"class-feature"}]);
+  const m=b.metadata[META],pills=m.conditions.instances;
+  m.initiativeCard={characterBuild:[{classId:"barbaro",level:2}]};
+  const notes=ability=>turnActions.pcAttackTargetNotes({attack:{save:ability},targetItem:b});
+  assert.match(classSaveHints(m).dex,/se vedi/);
+  assert.match(classSaveHints(m).str,/Ira/);
+  assert.match(notes("str").join(" "),/Ira/);
+  assert.match(notes("dex").join(" "),/Percezione/);
+  assert.deepEqual(notes("con"),[]);
+  for (const condition of ["Accecato","Assordato","Stordito","Incapacitato","Paralizzato","Privo di sensi"]) {
+    pills.push({id:"limit",condition});
+    assert.equal(classSaveHints(m).dex,undefined);
+    pills.pop();
+  }
+  m.initiativeCard.barbarianEquipment="heavy";
+  assert.equal(classSaveHints(m).str,undefined);
+  pills.push({id:"giant",effectId:"guerriero-cavaliere-runico-potenza-del-gigante",condition:"Potenza del Gigante"});
+  assert.match(classSaveHints(m).str,/Gigante/);
+  const items=[b];
+  const obr={scene:{getMetadata:async()=>({[STATE]:{order:["barbaro"],current:0,round:1}}),
+    items:{getItems:async query=>typeof query==="function"?items.filter(query):items,onChange:()=>()=>{}},grid:{getDpi:async()=>150}}};
+  const candidates=await createSpellUnifiedPanelSceneProvider(obr).getTargetCandidates("fireball");
+  const contract=buildSpellUnifiedPanelContract({spellId:"fireball"});
+  const model=buildUnifiedPanelViewModel({contract,session:createSpellPanelSession({contract,casterId:"caster",targetIds:["barbaro"]}),
+    selectedCatalogKey:"fireball",casterOptions:[{value:"caster",label:"Caster"}],targetCandidates:candidates});
+  assert.match(model.targets.candidates[0].saveNote,/Percezione/);
+  m.initiativeCard.characterBuild=[{classId:"barbaro",level:1},{classId:"monaco",level:3}];
+  assert.equal(classSaveHints(m).dex,undefined);
+  m.initiativeCard.characterBuild[0].level=2;
+  m.initiativeCard.classFeaturesConfigured=true;
+  assert.equal(classSaveHints(m).dex,undefined);
+});
+
+test("BA3a · Istinto Ferino, Des, Allerta e contributi multiclasse senza doppia competenza",async()=>{
+  const {initiativeCheck}=await import("../src/classInitiative.js");
+  const {getEnabledClassFeatures}=await import("../src/classFeatureCatalog.js");
+  const barb=level=>({classId:"barbaro",level});
+  const check=(characterBuild,other={})=>{
+    const card={characterBuild,abilityModifiers:{dex:2,cha:3,wis:1,int:2},...other};
+    return initiativeCheck(card,getEnabledClassFeatures(card));
+  };
+  assert.equal(check([barb(6)]),null);
+  assert.equal(check([barb(7)]).advantage,true);
+  assert.equal(check([barb(7)],{classFeaturesConfigured:true,enabledClassFeatureIds:[]}),null);
+  const classes=[barb(7),{classId:"bardo",level:2}];
+  assert.equal(check(classes).modifier,4);
+  assert.equal(check(classes,{species:{id:"harengon"},feats:[{id:"allerta"}]}).modifier,11);
+  const both=[barb(7),{classId:"mago",subclassId:"mago-magia-della-guerra",level:2},
+    {classId:"ladro",subclassId:"ladro-spadaccino",level:3},
+    {classId:"ranger",subclassId:"ranger-cacciatore-delle-tenebre",level:3}];
+  assert.equal(check(both).modifier,8);
+  assert.equal(check(both,{abilityModifiers:{dex:1,wis:-1,int:0,cha:0}}).modifier,1);
+  assert.equal(check(both,{abilityModifiers:{}}).modifier,null);
+});

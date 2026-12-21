@@ -2,6 +2,7 @@ import { askGame } from "./gameQuestion.js";
 import { askValue } from "./pluginDialog.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { classSaveNote } from "./barbarianCore.js";
 import { describeError } from "./errorText.js";
 import { buildSharedHpPreview } from "./sharedHpViewCore.js";
 import { calculateQuickHPChange } from "./quickHpCore.js";
@@ -1773,6 +1774,11 @@ export function bootBossActions(documentRef=document, overrides={}) {
         chips.appendChild(badge);
       }
       // In Dodge, a Dexterity save has advantage (lot T5 of docs/STUDIO_AZIONI_DI_TURNO.md): a reminder, the dice stay the table's.
+      const hint=classSaveNote(item,draft.action.execution.save?.ability);
+      if(hint) {
+        if(!chips){chips=node("span","","defense-chips");chips.dataset.defensesFor=id;}
+        chips.appendChild(node("small",hint,"save-advantage-badge"));
+      }
       if(item && dodgeSaveAdvantage(item,draft.action.execution.save?.ability)) {
         if(!chips){chips=node("span","","defense-chips");chips.dataset.defensesFor=id;}
         const badge=node("small",DODGE_SAVE_NOTE,"save-advantage-badge");badge.title="Schivata: vantaggio al TS su Destrezza.";
