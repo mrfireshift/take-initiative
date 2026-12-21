@@ -147,6 +147,7 @@ import { KNOW, RELENTLESS, comparisons, mentalComparisons, compareEnemy, maneuve
 import { thiefJump } from "./rogueThief.js";
 import { STROKE, strokeAvailable } from "./rogueLuck.js";
 import { FERAL, invisibleLocations } from "./rangerSenses.js";
+import { layOnHandsChoices } from "./paladinCleanse.js";
 import { DIVINE_SENSE } from "./paladinSense.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
 import { rangerTrainingView, terrains } from "./rangerTraining.js";
@@ -3543,7 +3544,7 @@ function buildLayOnHandsControls(feature, state) {
   valueLabel.appendChild(valueInput);
 
   const conditionLabel = document.createElement("label");
-  conditionLabel.textContent = "Malattie/veleni";
+  conditionLabel.textContent = "Solo al tavolo";
   const conditionInput = document.createElement("input");
   conditionInput.type = "number";
   conditionInput.min = "1";
@@ -3577,8 +3578,8 @@ function buildLayOnHandsControls(feature, state) {
     `${feature.name} usata per curare.`,
   );
   const disease = makeButton(
-    "Rimuovi",
-    "Spendi 5 punti per ogni malattia o veleno",
+    "Spendi",
+    "Spendi 5 punti per ogni malattia o veleno esterno al tracker",
     async () => {
       const targetIds = await classFeatureSelectionTargetIds(feature);
       await applyLayOnHands({
@@ -3587,11 +3588,59 @@ function buildLayOnHandsControls(feature, state) {
         targetIds,
         mode: "disease-poison",
         conditionCount: conditionInput.value,
+        cleanseIds: [],
       });
     },
     `${feature.name} usata per malattie/veleni.`,
   );
-  controls.append(valueLabel, heal, conditionLabel, disease);
+  const effects=document.createElement("div");
+  effects.style.gridColumn="1 / -1";
+  const scan=document.createElement("button");
+  scan.type="button";
+  scan.textContent="Cerca malattie e veleni";
+  scan.title="Controlla la creatura selezionata o il Paladino se non c’è una selezione.";
+  scan.style.gridColumn="1 / -1";
+  scan.disabled=classFeatureMutating || (remaining!==null && remaining<5);
+  disease.disabled=scan.disabled;
+  scan.onclick=async()=>{
+    scan.disabled=true;
+    effects.replaceChildren();
+    try {
+      const ids=await classFeatureSelectionTargetIds(feature);
+      if (ids?.length>1) throw new Error("Seleziona una sola creatura.");
+      const targetId=ids?.[0] || item.id;
+      const [target]=await OBR.scene.items.getItems([targetId]);
+      if (!target || target.layer!=="CHARACTER" || target.attachedTo) throw new Error("Seleziona una creatura.");
+      const choices=layOnHandsChoices(target);
+      effects.append((target.name || "Bersaglio")+" · "+(choices.length?"5 punti per effetto":"nessun effetto registrato"));
+      if (!choices.length) return;
+      const selected=new Set();
+      const remove=makeButton("Rimuovi selezionati","Rimuovi gli effetti e spendi i punti",async()=>{
+        const current=await classFeatureSelectionTargetIds(feature);
+        if (current?.length>1 || (current?.[0] || item.id)!==targetId) throw new Error("Selezione cambiata. Ripeti la ricerca.");
+        await applyLayOnHands({sourceId:item.id,featureId:feature.id,targetIds:[targetId],mode:"disease-poison",
+          conditionCount:selected.size,cleanseIds:[...selected]});
+      },"Effetti rimossi.");
+      remove.disabled=true;
+      for (const c of choices) {
+        const label=document.createElement("label"),check=document.createElement("input");
+        label.style.display="flex";
+        check.type="checkbox";
+        check.style.width="auto";
+        check.onchange=()=>{
+          if (check.checked) selected.add(c.id); else selected.delete(c.id);
+          const cost=selected.size*5;
+          remove.disabled=!cost || (remaining!==null && cost>remaining);
+          remove.textContent="Rimuovi selezionati · "+cost+" punti";
+        };
+        label.append(check,[c.condition || "Malattia",c.sourceName,c.effectDetail].filter(Boolean).join(" · "));
+        effects.append(label);
+      }
+      effects.append(remove);
+    } catch (error) {effects.textContent=error.message;}
+    finally {scan.disabled=false;}
+  };
+  controls.append(valueLabel, heal, conditionLabel, disease, scan, effects);
   return controls;
 }
 

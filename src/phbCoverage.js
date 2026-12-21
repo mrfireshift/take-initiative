@@ -141,6 +141,15 @@ export function phbCoverage(f) {
   if (id.endsWith("-aumento-dei-punteggi-di-caratteristica")) {
     return {kind:"Meccanica",notes:"Soglie della classe e calcolo dei modificatori in Modifica → Statistiche.",files:["classProgression.js","warlockChecks.js"]};
   }
+  if (id==="paladino-imposizione-delle-mani") return {kind:"Meccanica",
+    notes:"Seleziona una creatura a contatto oppure cura te stesso. Cerca malattie e veleni sul bersaglio. Solo al tavolo scala 5 punti per effetto senza cambiare le condizioni.",
+    files:["paladinCleanse.js","classFeatureRuntime.js"]};
+  if (id==="paladino-tocco-purificatore") return {kind:"Meccanica",
+    notes:"Con un’azione termina un incantesimo su di te o su una creatura consenziente a contatto. Verifica il consenso al tavolo.",
+    files:["classFeatureRuntime.js","effectsMutations.js"]};
+  if (id==="paladino-salute-divina") return {kind:"Meccanica",
+    notes:"Immunità alle malattie. Il tracker blocca le nuove condizioni contrassegnate come malattie. Verifica gli effetti non classificati.",
+    files:["paladinSense.js","damageDefensesCore.js","effectsMutationCore.js"]};
   if (id==="paladino-percezione-del-divino") return {kind:"Meccanica",
     notes:"Dopo l’attivazione il GM può aggiornare Cerca presenze tra le capacità attive senza spendere altri usi.",
     files:["paladinSense.js","classFeatureRuntime.js"]};

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { reset,cleanup,token,items,meta,history,sdk,setRole } from "../test-support/sharedHpHarness.js";
+import { reset,cleanup,token,items,meta,history,sdk,setRole,apply } from "../test-support/sharedHpHarness.js";
 import { currentSceneEpoch } from "../src/sceneEpoch.js";
 import { ID } from "../src/constants.js";
 import { AOE_AREA_META_KEY } from "../src/aoeStyle.js";
@@ -54,4 +54,16 @@ test("P1a · un’area di Santificare può intersecare il raggio anche con origi
   assert.match((await scan()).join(" "),/Santificare/);
   zone.position.x=900;
   assert.doesNotMatch((await scan()).join(" "),/Santificare/);
+});
+
+test("P1b · Salute Divina dal 3° livello di Paladino blocca le malattie, non i veleni",async()=>{
+  for (const [level,disabled,immune] of [[2,false,false],[3,false,true],[3,true,false]]) {
+    const initiativeCard={characterBuild:[{classId:"paladino",level},{classId:"ladro",level:5}],
+      ...(disabled?{classFeaturesConfigured:true,enabledClassFeatureIds:[featureId]}:{})};
+    await reset([token("p",{attitude:"pc",initiativeCard})]);
+    await apply([{mechanics:{disease:true}},{effectId:"contagion-test"},{}].map((options,i)=>({
+      type:"condition:add",targetIds:["p"],conditionName:i===2?"Avvelenato":"Malattia",instanceIds:{p:"i"+i},options
+    })));
+    assert.deepEqual(meta("p").conditions.instances.map(i=>i.id),immune?["i2"]:["i0","i1","i2"]);
+  }
 });

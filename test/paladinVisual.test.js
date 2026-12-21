@@ -262,6 +262,8 @@ test("a player who reloads finds the loops of somebody else's Paladin", async ()
 test("Lay on Hands: on whoever is healed or cured, and nothing when nothing changes", async () => {
   const lay = async (targetId, values) => {
     events.length = 0; rested("ancients");
+    const state=scene.metadata[`${ID}/state`];
+    scene.metadata[`${ID}/state`]={order:["ancients","ogre"],current:0,round:state.round+1};
     await applyLayOnHands({ sourceId: "ancients", targetIds: [targetId], ...values });
     await settle();
     return events.map((event) => [event.casterId, event.targetIds, clips(event)]);
@@ -279,6 +281,7 @@ test("Lay on Hands: on whoever is healed or cured, and nothing when nothing chan
 test("Cleansing Touch: on the creature the spell leaves", async () => {
   events.length = 0; rested("ancients");
   edit("ally", (value) => { value[`${ID}/spells`] = [{ instanceId: "s1", spellId: "bane", name: "Anatema", casterId: "ogre" }]; });
+  scene.metadata[`${ID}/state`]={order:["ancients","ogre"],current:0,round:scene.metadata[`${ID}/state`].round+1};
   await purifyClassFeatureSpell({ sourceId: "ancients", targetIds: ["ally"], spellInstanceId: "s1" });
   await until(() => events.some((event) => event.mode === "start"));
   const event = events.find((entry) => entry.mode === "start");

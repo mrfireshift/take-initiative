@@ -116,6 +116,7 @@ test("Lay on Hands on a PC at 0 HP: it wakes up (Privo di sensi ends), Prono sta
   await downAtZero();
   assert.deepEqual(pills("aria"), ["Privo di sensi", "Prono"]);
   await applyLayOnHands({ sourceId: "pal", targetIds: ["aria"], value: 5 });
+  assert.equal(meta("pal").pcAttackState?.monkTurn?.actionFeature,"paladino-imposizione-delle-mani");
   assert.equal(meta("aria").hp, 5);
   assert.deepEqual(pills("aria"), ["Prono"], "awake, still on the ground");
   assert.equal(meta("pal").classFeatureState.resources[POOL].current, 20, "5 of its 25 points");
@@ -123,6 +124,7 @@ test("Lay on Hands on a PC at 0 HP: it wakes up (Privo di sensi ends), Prono sta
   await history.undoHistoryThrough(entry.id, { sceneEpoch: currentSceneEpoch() });
   assert.deepEqual([meta("aria").hp, pills("aria")], [0, ["Privo di sensi", "Prono"]]);
   assert.equal(meta("pal").classFeatureState?.resources?.[POOL]?.current ?? 25, 25, "the points back");
+  assert.ok(!meta("pal").pcAttackState?.monkTurn?.actionFeature);
 });
 
 test("Lay on Hands on a stable PC: Privo di sensi, Stabile and the death saves all go", async () => {
@@ -138,4 +140,75 @@ test("Lay on Hands on a creature above 0 HP heals as before, its temporary hit p
   meta("aria").conditions = { version: 2, instances: [] };
   await applyLayOnHands({ sourceId: "pal", targetIds: ["aria"], value: 20 });
   assert.deepEqual([meta("aria").hp, meta("aria").tempHp], [30, 4], "up to the maximum");
+});
+
+test("P1b · fuori turno, tipo escluso o distanza eccessiva non spendono punti né azione",async()=>{
+  await downAtZero();
+  const heal=()=>applyLayOnHands({sourceId:"pal",targetIds:["aria"],value:5});
+  const turn=sceneMetadata["com.thebigpicture.initiative/state"];
+  turn.current=1;
+  await assert.rejects(heal(),/turno/);
+  turn.current=0;
+  meta("aria").creatureType="non morto";
+  await assert.rejects(heal(),/non morti/);
+  delete meta("aria").creatureType;
+  meta("aria").initiativeCard={monster:{type:"construct"}};
+  await assert.rejects(heal(),/costrutti/);
+  delete meta("aria").initiativeCard;
+  sceneItems.find(i=>i.id==="aria").position.x=500;
+  await assert.rejects(heal());
+  assert.equal(meta("aria").hp,0);
+  assert.ok(!meta("pal").classFeatureState?.resources?.[POOL]);
+  assert.ok(!meta("pal").pcAttackState?.monkTurn?.actionFeature);
+});
+
+test("P1b · una sola azione anche per più veleni al tavolo, nessun secondo uso nello stesso turno",async()=>{
+  await downAtZero();
+  const cleanse=()=>applyLayOnHands({sourceId:"pal",targetIds:["aria"],mode:"disease-poison",conditionCount:2});
+  await cleanse();
+  assert.equal(meta("pal").classFeatureState.resources[POOL].current,15);
+  await assert.rejects(cleanse(),/Azione/);
+  assert.equal(meta("pal").classFeatureState.resources[POOL].current,15);
+  assert.equal(meta("aria").hp,0);
+});
+
+test("P1c · malattie e veleni scelti singolarmente, spesa e annullamento senza toccare altri effetti",async()=>{
+  await downAtZero();
+  const add=async(id,conditionName,options={})=>effects.requireAppliedEffectsMutation(await effects.runEffectsMutation([
+    {type:"condition:add",targetIds:["aria"],conditionName,instanceIds:{aria:id},options}
+  ],{kind:"test",label:"effetti",targetIds:["aria"]}));
+  await add("ven","Avvelenato");
+  await add("feb","Febbre",{mechanics:{disease:true}});
+  await add("cec","Accecato");
+  const use=(conditionCount,cleanseIds)=>applyLayOnHands({sourceId:"pal",targetIds:["aria"],mode:"disease-poison",conditionCount,cleanseIds});
+  const before=pills("aria");
+  await assert.rejects(use(1),/Scegli/);
+  await assert.rejects(use(1,["cec"]),/effetti/i);
+  await assert.rejects(use(1,["sparito"]),/effetti/i);
+  await assert.rejects(use(2,["feb","feb"]),/effetti/i);
+  await assert.rejects(use(1,["feb","ven"]),/effetti/i);
+  assert.ok(!meta("pal").pcAttackState);
+  await use(1,["feb"]);
+  assert.deepEqual(pills("aria"),before.filter(c=>c!=="Febbre"));
+  assert.equal(meta("pal").classFeatureState.resources[POOL].current,20);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.deepEqual(pills("aria"),before);
+  await use(2);
+  assert.deepEqual(pills("aria"),before.filter(c=>!["Avvelenato","Febbre"].includes(c)));
+  assert.equal(meta("pal").classFeatureState.resources[POOL].current,15);
+  assert.equal(meta("aria").hp,0);
+});
+
+test("P1c · la spesa al tavolo preserva gli effetti registrati e si può curare se stessi",async()=>{
+  await downAtZero();
+  effects.requireAppliedEffectsMutation(await effects.runEffectsMutation([
+    {type:"condition:add",targetIds:["pal"],conditionName:"Avvelenato",instanceIds:{pal:"ven"}}
+  ],{kind:"test",label:"effetti",targetIds:["pal"]}));
+  const use=cleanseIds=>applyLayOnHands({sourceId:"pal",targetIds:["pal"],mode:"disease-poison",conditionCount:1,cleanseIds});
+  await use([]);
+  assert.deepEqual(pills("pal"),["Avvelenato"]);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  await use(["ven"]);
+  assert.deepEqual(pills("pal"),[]);
+  assert.equal(meta("pal").classFeatureState.resources[POOL].current,20);
 });

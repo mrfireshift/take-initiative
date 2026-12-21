@@ -4,6 +4,11 @@ import { SPELL_STATIC_ZONE_META_KEY, translatedZoneArea } from "./spellStaticZon
 
 export const DIVINE_SENSE="paladino-percezione-del-divino";
 
+export function withPaladinHealth(feature) {
+  if (feature.id!=="paladino-salute-divina") return feature;
+  return {...feature,passiveMechanics:{...feature.passiveMechanics,diseaseImmunity:true}};
+}
+
 export function withDivineSense(feature) {
   if (feature.id!==DIVINE_SENSE) return feature;
   const detail="Fino alla fine del tuo prossimo turno percepisci celestiali, immondi e non morti entro 18 m senza copertura totale, oltre a luoghi e oggetti consacrati o profanati.";
@@ -11,6 +16,11 @@ export function withDivineSense(feature) {
     duration:{timing:"next-turn-end",rounds:null},
     effectPlan:{kind:"condition",conditionName:feature.name,detail},
     runtimeSupport:{status:"implemented",adapter:"condition",reason:null}};
+}
+
+export function paladinTargetType(item) {
+  const meta=item?.metadata?.[ID+"/meta"];
+  return creatureTypeOf(meta?.creatureType || meta?.creatureTypeName || meta?.creatureTypeLabel || meta?.initiativeCard?.monster?.type).type;
 }
 
 // Only the GM sees candidates. Never expose token names, IDs or stat blocks.
@@ -30,8 +40,7 @@ export function divinePresence(items,source,distance,dpi,elevation) {
       }));
     }
     if (item.layer!=="CHARACTER" || item.attachedTo || !item.position) continue;
-    const meta=item.metadata?.[ID+"/meta"];
-    const {type}=creatureTypeOf(meta?.creatureType || meta?.creatureTypeName || meta?.creatureTypeLabel || meta?.initiativeCard?.monster?.type);
+    const type=paladinTargetType(item);
     if (!["celestial","fiend","undead"].includes(type) || !within(item)) continue;
     const dx=item.position.x-source.position.x,dy=item.position.y-source.position.y,dz=elevation(item)-elevation(source);
     const xy=[dx && cells(dx)+(dx>0?" a destra":" a sinistra"),dy && cells(dy)+(dy>0?" in basso":" in alto")].filter(Boolean);

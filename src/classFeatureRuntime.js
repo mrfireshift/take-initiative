@@ -2,7 +2,8 @@ import { renewalState, pushAway } from "./warlockCombat.js";
 import { warlockPact } from "./warlockPact.js";
 import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
-import { DIVINE_SENSE, divinePresence } from "./paladinSense.js";
+import { layOnHandsRemovals } from "./paladinCleanse.js";
+import { DIVINE_SENSE, divinePresence, paladinTargetType } from "./paladinSense.js";
 import { PRIMEVAL, primevalUse, sensedCreatures } from "./rangerAwareness.js";
 import { rangerTrainingView } from "./rangerTraining.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
@@ -1122,6 +1123,7 @@ async function applyLayOnHandsResolved({
   value,
   mode = "heal",
   conditionCount = 0,
+  cleanseIds,
 } = {}) {
   const normalizedMode = ["disease", "poison", "disease-poison"].includes(
     String(mode || "").trim().toLowerCase()
@@ -1175,6 +1177,11 @@ async function applyLayOnHandsResolved({
   const currentSourceItem = currentById.get(sourceItem.id);
   const targetItem = currentById.get(targetId);
   if (!currentSourceItem || !targetItem) throw classFeatureError("target-required");
+  if (["undead","construct"].includes(paladinTargetType(targetItem)))
+    throw new Error("Imposizione delle Mani non ha effetto su non morti e costrutti.");
+  if (astralState(currentSourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
+  const action=classActionTurn(currentSourceItem,turnState.state,feature.id);
+  const sourceMeta=currentSourceItem.metadata[META_KEY];
   const preflightActivation = planClassFeatureActivation({
     ...activationInput,
     poolsById: CLASS_FEATURE_RESOURCE_POOL_BY_ID,
@@ -1216,6 +1223,13 @@ async function applyLayOnHandsResolved({
       });
     }
   }
+  const removals=normalizedMode==="disease-poison"?layOnHandsRemovals(targetItem,requestedConditions,cleanseIds):[];
+  if (removals.length) hpOperations.push({type:"condition:remove-instances",targetIds:[targetId],removals});
+  const metadataPatches=[];
+  if (action) metadataPatches.push({id:sourceItem.id,fields:{pcAttackState:{mode:"set",
+    expected:metadataFieldExpectation(sourceMeta,"pcAttackState"),value:{...sourceMeta.pcAttackState,version:1,monkTurn:action}}}});
+  if (removals.length) metadataPatches.push({id:targetId,fields:{conditions:{mode:"assert",
+    expected:metadataFieldExpectation(targetItem.metadata[META_KEY],"conditions")}}});
   const operationId = classFeatureStateOperationId("lay-on-hands");
   const mutation = await runEffectsMutation([{
     type: "class-feature:activate-state",
@@ -1223,6 +1237,9 @@ async function applyLayOnHandsResolved({
     ...activationInput,
     pools: classFeatureMutationPools(feature),
   }, ...hpOperations], {
+    sceneEpoch,
+    metadataPatches,
+    ...(action ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))} : {}),
     kind: "class-feature",
     label: `Capacità: ${feature.name}`,
     targetIds: itemIds,
@@ -1250,6 +1267,7 @@ export async function applyLayOnHands({
   value,
   mode = "heal",
   conditionCount = 0,
+  cleanseIds,
 } = {}) {
   const feature = getClassFeatureDefinition(featureId);
   const { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
@@ -1261,6 +1279,7 @@ export async function applyLayOnHands({
     value,
     mode,
     conditionCount,
+    cleanseIds,
   });
 }
 
@@ -1672,6 +1691,9 @@ export async function purifyClassFeatureSpell({
     );
   }
 
+  if (astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
+  const action=classActionTurn(sourceItem,turnState.state,feature.id);
+  const sourceMeta=sourceItem.metadata[META_KEY];
   const operationId = classFeatureStateOperationId("purify-spell");
   const mutation = await runEffectsMutation([{
     type: "class-feature:activate-state",
@@ -1682,8 +1704,14 @@ export async function purifyClassFeatureSpell({
     type: "spell:remove-requested",
     targetIds: [targetId],
     instanceId: requestedInstanceId,
-    name: requestedName,
+    name: requestedInstanceId ? "" : requestedName,
   }], {
+    sceneEpoch,
+    ...(action ? {
+      sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]})),
+      metadataPatches:[{id:sourceId,fields:{pcAttackState:{mode:"set",expected:metadataFieldExpectation(sourceMeta,"pcAttackState"),
+        value:{...sourceMeta.pcAttackState,version:1,monkTurn:action}}}}]
+    } : {}),
     kind: "spell",
     label: "Tocco Purificatore",
     targetIds: [targetId],
@@ -3049,6 +3077,7 @@ export async function activateClassFeature({
   mode = "heal",
   slotConfirmed = false,
   conditionCount = 0,
+  cleanseIds,
   spellInstanceId = "",
   spellName = "",
   spellId = "",
@@ -3201,6 +3230,7 @@ export async function activateClassFeature({
       value,
       mode,
       conditionCount,
+      cleanseIds,
     });
   }
   if (adapter === "purifying-touch") {

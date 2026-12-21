@@ -4,25 +4,25 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10, BA1–BA10, L0–L10, R0–R12 e P0–P1a
+## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10, BA1–BA10, L0–L10, R0–R12 e P0–P1
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
-| Tutte le classi | 440 | 291 | 52 | 33 | 64 |
+| Tutte le classi | 440 | 292 | 52 | 33 | 63 |
 | Barbaro e due cammini | 32 | 26 | 2 | 4 | 0 |
 | Guerriero e tre archetipi | 46 | 41 | 1 | 4 | 0 |
 | Ladro e tre archetipi | 28 | 22 | 5 | 1 | 0 |
 | Monaco e tre tradizioni | 49 | 41 | 4 | 4 | 0 |
-| Paladino e tre giuramenti | 32 | 26 | 2 | 2 | 2 |
+| Paladino e tre giuramenti | 32 | 27 | 2 | 2 | 1 |
 | Ranger e due archetipi | 36 | 27 | 2 | 7 | 0 |
 | Warlock e tre patroni | 54 | 44 | 7 | 3 | 0 |
 | Di cui suppliche | 32 | 28 | 4 | 0 | 0 |
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Paladino · P0–P1a completati
+### Paladino · P0–P1 completati
 
-Il [piano del Paladino](Completamento-Paladino.md) comprende sette giuramenti e 70 concessioni di incantesimi. P1a collega Percezione del Divino a un rapporto riservato al GM. Seguono Imposizione delle Mani, Salute Divina e Tocco Purificatore.
+Il [piano del Paladino](Completamento-Paladino.md) comprende sette giuramenti e 70 concessioni di incantesimi. P1a collega Percezione del Divino a un rapporto riservato al GM. P1b–P1d gestiscono le cure, l’immunità alle malattie e la rimozione selettiva degli effetti. Segue il controllo del combattimento e delle punizioni.
 
 ### Ranger · R0–R12 completati
 

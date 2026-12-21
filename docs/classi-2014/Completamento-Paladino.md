@@ -22,7 +22,7 @@ La [prova dei giuramenti](../../test/paladinProgression.test.js) verifica 70 con
 | Lotto | Stato | Criteri di verifica |
 | --- | --- | --- |
 | P0 | Completato | Fonti, accesso, incantesimi e soglie dei sette giuramenti. |
-| P1 | P1a completato | Percezione del Divino, Imposizione delle Mani, Salute Divina e Tocco Purificatore. Verificare azioni, condizioni, riserva, cura e annullamento. |
+| P1 | Completato | Percezione del Divino, Imposizione delle Mani, Salute Divina e Tocco Purificatore. Verificare azioni, condizioni, riserva, cura e annullamento. |
 | P2 | Aperto | Stili PHB, Attacco Extra, Punizione Divina e migliorata. Controllare colpo, critico, bersaglio, slot del Patto, limiti e danni. |
 | P3 | Aperto | Incantesimi, preparazione, progressione, multiclasse, Incanalare Divinità condiviso e recupero. |
 | P4 | Aperto | Aure di Protezione e Coraggio. Verificare sovrapposizioni, coscienza della fonte, alleati, distanze e ampliamento al 18°. |
@@ -40,3 +40,12 @@ L’azione consuma un uso e resta attiva fino alla fine del turno successivo. Il
 [Prove di accesso, distanza, riservatezza e annullamento](../../test/paladinSense.test.js) e [durata](../../test/paladinDevotionFeatureRuntime.test.js). In Chrome sul VTT un Paladino di 1° con Carisma +2 passa da tre usi a due. Il rapporto mostra un non morto tre caselle a destra senza il suo nome.
 
 Entrambe le build riuscite. Su 8168 test, Owlbear ne supera 8159 e ne salta 9, VTT ne supera 8167 e ne salta uno.
+
+## P1b–P1d · Imposizione delle Mani, Salute Divina e Tocco Purificatore
+
+- Imposizione delle Mani usa il percorso comune di cura e controlla azione, contatto, riserva e tipo registrato. Non ha effetto su costrutti e non morti. Il GM può scegliere più condizioni attive fra malattie e veleni, al costo di 5 punti ciascuna. La console richiede la scelta in scheda se il numero è ambiguo. Solo al tavolo registra la spesa per effetti esterni. Un singolo annullamento ripristina azione, punti e conseguenze.
+- Dal 3° livello di Paladino Salute Divina impedisce le nuove malattie classificate, senza bloccare veleni o cancellare condizioni pregresse.
+- Dal 14° Tocco Purificatore usa un’azione e una carica per terminare un incantesimo su una creatura consenziente a contatto o su se stessi. La selezione scaduta non viene sostituita da un effetto omonimo. Gli altri bersagli conservano l’incantesimo.
+- [Cura e condizioni](../../test/layOnHandsZeroHp.test.js), [immunità](../../test/paladinSense.test.js), [purificazione](../../test/paladinPurify.test.js) e [effetti visivi](../../test/paladinVisual.test.js). In Chrome sul VTT il Paladino passa da 25 punti a 20 per rimuovere Avvelenato e conserva la febbre.
+
+Entrambe le build riuscite. Su 8175 test, Owlbear ne supera 8166 e ne salta 9, VTT ne supera 8174 e ne salta uno.
