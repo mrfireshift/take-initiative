@@ -4,7 +4,7 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11, M0–M10 e G1–G9h
+## Risultato dopo C0–C2, W1–W11, M0–M10 e G1–G9i
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
@@ -16,9 +16,9 @@ I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il 
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Guerriero · G1–G9h completati
+### Guerriero · G1–G9i completati
 
-Il [piano del Guerriero](Completamento-Guerriero.md) copre gli otto archetipi. G1–G5 completano la classe base, gli stili, il Campione, il Maestro di Battaglia e il Cavaliere Mistico. Le regole condivise comprendono gli attacchi extra, gli aumenti di caratteristica, le prove senza competenza, le manovre e le scelte di magia del Mistificatore Arcano. G6a collega conoscenze, Tiro Curvo e recuperi dell’Arciere Arcano. G6b completa le otto frecce. G7a collega Carica Feroce e Manovra Protettrice del Cavaliere Errante. G7b collega le reazioni speciali. G7c collega Marchio Incrollabile agli attacchi e ai danni. G8a copre il Samurai fino al 15° livello. G8b completa il turno extra del Samurai. G9a collega le sei rune alle riserve e ai riposi. G9b collega la deviazione di Nuvole e Scudo Runico. G9c collega Pietra e Tempeste. G9d completa il Cavaliere Runico. G9e collega i dadi psionici alle reazioni e al recupero. G9f collega Colpo Psionico alla Spinta. G9g collega i movimenti psionici alla mappa e al volo. G9h applica la mezza copertura del Baluardo. Segue Maestro della Telecinesi.
+Il [piano del Guerriero](Completamento-Guerriero.md) copre gli otto archetipi. G1–G5 completano la classe base, gli stili, il Campione, il Maestro di Battaglia e il Cavaliere Mistico. Le regole condivise comprendono gli attacchi extra, gli aumenti di caratteristica, le prove senza competenza, le manovre e le scelte di magia del Mistificatore Arcano. G6a collega conoscenze, Tiro Curvo e recuperi dell’Arciere Arcano. G6b completa le otto frecce. G7a collega Carica Feroce e Manovra Protettrice del Cavaliere Errante. G7b collega le reazioni speciali. G7c collega Marchio Incrollabile agli attacchi e ai danni. G8a copre il Samurai fino al 15° livello. G8b completa il turno extra del Samurai. G9a collega le sei rune alle riserve e ai riposi. G9b collega la deviazione di Nuvole e Scudo Runico. G9c collega Pietra e Tempeste. G9d completa il Cavaliere Runico. G9e collega i dadi psionici alle reazioni e al recupero. G9f collega Colpo Psionico alla Spinta. G9g collega i movimenti psionici alla mappa e al volo. G9h applica la mezza copertura del Baluardo. G9i collega Maestro della Telecinesi a concentrazione e attacchi. Segue il controllo finale G10.
 
 ### Warlock · stato corrente
 

@@ -10,6 +10,7 @@ import { spellSlotMaximums } from "./spellSlotCore.js";
 import { planSpellCastCost } from "./spellSlotSpendCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
 // Class sources share the grant route with innate spells.
+import { TELEKINETIC_MASTER, DICE } from "./psiWarrior.js";
 import { ARC, EMPTY_BODY, SHADOW_ARTS, monkSpellFeature } from "./monkOptions.js";
 import { ARCANUM, arcanumSpellFeature, isWarlockSpell } from "./warlockOptions.js";
 import {
@@ -101,14 +102,16 @@ export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spe
   if (spellId && feature.innateSpell.spellId !== spellId) return null;
   const level = totalCharacterLevel(card?.characterBuild);
   const invocation = isWarlockSpell(feature);
-  const available = invocation || monk ? getEnabledClassFeatures(card)
+  const psi=feature.id===TELEKINETIC_MASTER;
+  const available = invocation || monk || psi ? getEnabledClassFeatures(card)
     : feature.featId ? featFeaturesForProfile(card) : speciesFeaturesForProfile(card, level);
   if (!available.some((entry) => entry.id === feature.id)) return null;
   const ability = speciesSpellAbility(feature, card);
   const dc = speciesSpellSaveDC(feature, card);
-  const uses = speciesSpellUses(feature, card, resources);
+  let uses = speciesSpellUses(feature, card, resources);
+  if (psi && !uses?.current) uses=speciesSpellUses({resourceCosts:[{poolId:DICE,amount:1}]},card,resources);
   const total = arcanum ? speciesSpellUses(origin, card, resources) : null;
-  const kind = monk ? "Monaco" : arcanum ? "Arcano" : invocation ? "Supplica" : feature.featId ? "Incantesimo di talento" : "Incantesimo di specie";
+  const kind = psi ? "Guerriero" : monk ? "Monaco" : arcanum ? "Arcano" : invocation ? "Supplica" : feature.featId ? "Incantesimo di talento" : "Incantesimo di specie";
   const usesText = uses && !uses.unlimited && uses.current !== null && uses.maximum !== null ? ` · usi ${uses.current}/${uses.maximum}` : "";
   return {
     feature,
@@ -117,6 +120,8 @@ export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spe
     self: feature.innateSpell.self,
     ability,
     abilityLabel: ABILITY_LABELS[ability] || "",
+    ...(psi?{psiCost:uses?.pool?.id===DICE?"1 dado psionico":"Uso gratuito",
+      modifier:abilityModifier(card.abilityModifiers,"int")} : {}),
     dc,
     uses,
     ...(total ? { total } : {}),
@@ -133,6 +138,14 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
   const castPhase = String(phase || "cast").trim().toLowerCase();
   if (!cast || (castPhase !== "cast" && castPhase !== "prepare")) return nothing;
   const spell = cast.feature.innateSpell;
+  if (cast.feature.id===TELEKINETIC_MASTER) {
+    const live=speciesSpellCast({actionId:speciesSpellActionId(TELEKINETIC_MASTER),card,resources,spellId:cast.spellId});
+    if (!live || !live.uses?.current || live.uses.pool.id!==cast.uses?.pool?.id)
+      return {...nothing,exhausted:true,message:"Verifica gli usi e i dadi psionici per Telecinesi."};
+    return {...nothing,slotLevel:5,spent:live.psiCost,castContext:{sourceFeatureId:TELEKINETIC_MASTER,spellcastingAbility:"int"},
+      operation:{type:"class-feature:adjust-resource",sourceId,operationId:"psi-spell:"+Date.now().toString(36),
+        pool:live.uses.pool,characterBuild:card.characterBuild,adjustment:{delta:-1},requireAvailable:true}};
+  }
   if (Number.isInteger(spell.ki)) {
     const current = Math.min(cast.uses?.current ?? 0, speciesSpellUses(cast.feature, card, resources)?.current ?? 0);
     const ki = spell.ki;

@@ -1,4 +1,4 @@
-import { POWER, ADEPT, BULWARK } from "./psiWarrior.js";
+import { POWER, ADEPT, BULWARK, TELEKINETIC_MASTER } from "./psiWarrior.js";
 import { GIANT, FROST, HILL, STORM } from "./runeKnight.js";
 import { samuraiExtraTurn } from "./samuraiTurn.js";
 import { markChoice } from "./cavalier.js";
@@ -208,6 +208,14 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     if (last.targetId===targetId) return {reason:"Scegli un bersaglio diverso entro 18 m dal primo."};
     return {label:"Tiro Curvo · bonus entro 18 m dal primo bersaglio",next:{...state,bonus:"curve",immediate:false}};
   }
+  if (mode==="telekinesis") {
+    const concentration=Object.values(meta[ID+"/concentration"]||{}).some(c=>c?.spellId==="telekinesis"
+      && c.castContext?.sourceFeatureId===TELEKINETIC_MASTER && c.castContext?.phase!=="prepare");
+    if (!concentration || !has(card,TELEKINETIC_MASTER)) return {reason:"Serve la concentrazione su Telecinesi del Guerriero."};
+    if (attack?.monkWeapon==="unarmed" || attack?.spellAttack || [ARMS,BOLT].includes(attack?.id)) return {reason:"Serve un’arma."};
+    if (state.bonus) return {reason:"Azione bonus già usata."};
+    return {label:"Telecinesi · attacco bonus",next:{...state,bonus:"telekinesis",immediate:false}};
+  }
   if (mode==="war" || mode==="war-table") {
     const improved=has(card,IMPROVED_MAGIC);
     if ((!improved && !has(card,WAR_MAGIC)) || attack?.monkWeapon==="unarmed" || [ARMS,BOLT].includes(attack?.id))
@@ -283,7 +291,7 @@ export function spiritAdvantage(item,attack,mode) {
 }
 
 export function monkAttackChoices(item, turnState, attack, targetItem = null) {
-  return ["attack","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","curve","mark","mark-table"].flatMap(id => {
+  return ["attack","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table"].flatMap(id => {
     const plan = monkAttackPlan(item,turnState,attack,id,false,targetItem?.id,targetItem);
     return plan.reason ? [] : [{id,label:plan.label}];
   });

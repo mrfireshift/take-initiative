@@ -2606,7 +2606,10 @@ function buildSpeciesSpellControls(feature, state) {
     ? `${slot} · CD ${cast.dc} (${cast.abilityLabel}) · ${spending}`
     : `${slot} · ${spending}`;
   const ki = feature.innateSpell.ki;
-  if (Number.isInteger(ki)) {
+  if (cast?.psiCost) {
+    const mod=cast.modifier===null?"":" "+(cast.modifier>=0?"+":"")+cast.modifier;
+    note.textContent="Telecinesi · prova di Intelligenza"+mod+" · "+cast.psiCost+" ("+cast.uses.current+"/"+cast.uses.maximum+")";
+  } else if (Number.isInteger(ki)) {
     const dc = cast?.dc ? " · CD " + cast.dc + " (Sag)" : "";
     note.textContent = spellbookSpell(feature.innateSpell.spellId).label + " · " + (ki ? ki + " ki" : "gratis")
       + (feature.innateSpell.self ? " · solo su di sé" : dc);
@@ -2619,7 +2622,7 @@ function buildSpeciesSpellControls(feature, state) {
   button.type = "button";
   button.textContent = "Lancia";
   button.title = `Apri il pannello incantesimi · ${slot}`;
-  button.disabled = classFeatureMutating || (ki > 0 && !(cast?.uses?.current >= ki));
+  button.disabled = classFeatureMutating || ((cast?.psiCost || ki > 0) && !(cast?.uses?.current >= (ki || 1)));
   button.addEventListener("click", async () => {
     if (!item) return;
     await openSpeciesSpell(feature);

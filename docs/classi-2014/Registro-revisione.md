@@ -14,7 +14,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 |---|---|
 | Warlock | [W1–W11](Completamento-Warlock.md) conclusi. Ricontrollo finale dei casi lasciati al GM. |
 | Monaco | [M0–M10](Completamento-Monaco.md) conclusi. Otto tradizioni, 83 voci e 160 profili verificati. |
-| Guerriero | [G0–G9h](Completamento-Guerriero.md) conclusi. Segue Maestro della Telecinesi. |
+| Guerriero | [G0–G9i](Completamento-Guerriero.md) conclusi. Segue il controllo finale G10. |
 | Barbaro | Verificare Ira, totem, difese e Critico Brutale. |
 | Ladro | Verificare Attacco Furtivo, reazioni e condizioni di Assassinio. |
 | Ranger | Distinguere le versioni, le scelte del Cacciatore e il compagno. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Incantatori, G9i** · Il pannello di Telecinesi richiede una creatura per la contesa. Per i soli oggetti si gioca al tavolo. Valutare un’opzione comune per il lancio su oggetti senza una creatura fittizia, distinguendo oggetti liberi e portati.
 
 - **Guerriero, G8b** · Il turno extra del Samurai ha un contatore locale. La coda e gli eventi generali di inizio e fine turno restano quelli originali. Se si decide dopo aver registrato il danno da un’altra console, concentrazione e prese possono essere già terminate e il personaggio già prono. Valutare se offrire l’interruzione prima di confermare il danno in tutte le console. Per il danno al tavolo è già disponibile il comando unico.
 

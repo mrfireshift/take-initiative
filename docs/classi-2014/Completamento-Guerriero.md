@@ -22,7 +22,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G6 | Completato (G6a–G6b) | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Completato (G7a–G7c) | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
 | G8 | Completato (G8a–G8b) | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
-| G9 | G9a–G9h completati | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
+| G9 | Completato (G9a–G9i) | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
 | G10 | Aperto | Ricontrollo delle tre fonti, multiclasse, importazione, riposi, Annulla e dubbi da discutere a fine revisione. |
 
 ## G1 · Classe e progressioni comuni
@@ -198,3 +198,9 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - La CA effettiva nella console e i TS Destrezza contano il +2 una volta sola. Le armi a distanza con Tiratore Scelto e gli attacchi magici a distanza con Cecchino Magico ignorano la copertura parziale. Se la mappa propone tre quarti di copertura, il GM valuta se sostituire il +2 con +5.
 - [Prove](../../test/psiWarrior.test.js) di selezione, reimpiego, effetti sovrapposti, incapacità, riposo e Annulla. In Chrome su host VTT di prova un unico uso ha protetto insieme il Guerriero e un secondo bersaglio, riservando l'azione bonus.
 - Entrambe le build riuscite. Su 7738 test, Owlbear ne supera 7729 e ne salta 9, VTT ne supera 7737 e ne salta uno.
+
+## G9i · Maestro della Telecinesi
+
+- Dal 18° livello il Guerriero Psionico può lanciare Telecinesi con Intelligenza dal pannello incantesimi. Il primo lancio è gratuito dopo il riposo lungo. I successivi spendono un dado psionico, senza consumare slot.
+- La concentrazione registra l’origine del lancio. Solo quella del privilegio abilita un attacco con arma come azione bonus, dal turno del lancio e nei successivi. Non consuma gli attacchi ordinari.
+- [Prove](../../test/psiWarrior.test.js) su soglia di livello, risorse esaurite, origine, turno e Annulla. In Chrome sul VTT un Guerriero di 18° ha vinto la contesa, consumato l’uso gratuito ed effettuato un attacco bonus con la lancia. Entrambe le build riuscite. Su 7739 test, Owlbear ne supera 7730 e ne salta 9, VTT ne supera 7738 e ne salta uno.

@@ -1,6 +1,7 @@
 export const PSI="guerriero-guerriero-psionico";
 export const POWER=PSI+"-potere-psionico", DICE=POWER+"-usi", RECOVER=POWER+"-recupero",
   FIELD=POWER+"-campo-protettivo", STRIKE=POWER+"-colpo-psionico", MIND=PSI+"-scudo-mentale";
+export const TELEKINETIC_MASTER=PSI+"-maestro-della-telecinesi";
 export const BULWARK=PSI+"-baluardo-della-forza";
 export function hasBulwark(meta) {
   const pills=meta?.conditions?.instances??meta?.conditions;
@@ -28,6 +29,10 @@ export const psiPools=[[BULWARK+"-usi","Baluardo della Forza"],[RECOVER,"Recuper
 
 export function withPsiRules(feature) {
   switch (feature.id) {
+    case TELEKINETIC_MASTER: return {...feature,activation:{primary:"azione"},quickActionEligible:true,
+      innateSpell:{spellId:"telekinesis",slotLevel:5,self:false,ability:"int"},
+      runtimeSupport:{status:"implemented",adapter:"resource-only"},
+      description:"Telecinesi senza componenti, usando Intelligenza. Un lancio per riposo lungo, poi un dado psionico per lancio. Mentre mantieni la concentrazione puoi effettuare un attacco con arma come azione bonus in ciascun tuo turno."};
     case BULWARK: return {...feature,trackedResourcePoolIds:[BULWARK+"-usi"],targetRemovalMode:"single",
       description:"Seleziona creature visibili entro 9 m, fino al modificatore di Intelligenza (minimo una). Puoi includere te stesso. Azione bonus una volta per riposo lungo, poi un dado psionico per uso.",
       effectPlan:{...feature.effectPlan,detail:"Mezza copertura per un minuto o fino all’incapacità del Guerriero. +2 a CA e TS Destrezza. Vale solo la copertura migliore.",
