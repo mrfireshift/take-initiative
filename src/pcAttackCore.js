@@ -49,7 +49,8 @@ import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkStrike } from "./monkTurn.js";
-import { OPEN_HAND, PALM, SHADOW_STEP, FANGS } from "./monkOptions.js";
+import { kenseiAttack, kenseiWeapon, parryInstance } from "./monkKensei.js";
+import { BLADE_STRIKE, OPEN_HAND, PALM, SHADOW_STEP, FANGS } from "./monkOptions.js";
 import { replacePalm } from "./monkHandCore.js";
 import { isMissileReturn, missileReturn } from "./monkDefenseCore.js";
 import { KI_POOL, monkSummary } from "./monkCore.js";
@@ -1043,11 +1044,13 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
   return pcAttackActivationsForCard(card).map((activation) => {
     const effect = pcAttackActivationEffect(activation);
     const resources = activationResources(activation, card, state);
-    const reason = activation.id === FANGS && (["weapon","dedicated"].includes(attack.monkWeapon) || attack.range !== "melee")
+    const reason = activation.id === BLADE_STRIKE && (!kenseiWeapon(attack,card) || !turn || turn.actorId!==sourceItem.id)
+      ? "Colpo Abile richiede un’arma da kensei nel tuo turno."
+      : activation.id === FANGS && (["weapon","dedicated"].includes(attack.monkWeapon) || attack.kenseiWeapon || attack.range !== "melee")
       ? "Serve un colpo senz’armi."
       : activation.id === OPEN_HAND && (monkMode || attack.monkWeapon) && monkMode !== "flurry"
       ? "Solo sui colpi della Raffica."
-      : activation.id === PALM && ["weapon","dedicated"].includes(attack.monkWeapon) ? "Serve un colpo senz’armi."
+      : activation.id === PALM && (attack.kenseiWeapon || ["weapon","dedicated"].includes(attack.monkWeapon)) ? "Serve un colpo senz’armi."
       : activationBlocker(activation, { attack, sourceItem, targetItem, turn, uses, turnState, riderIds,
       damageTypes: [...weaponTypes, ...damageTypes], resources, card, state, effect, outcome });
     // The die is rolled once: it damages the target (damage) and/or a second creature (secondary). Inspiring Smite's dice
@@ -1400,7 +1403,7 @@ const PC_ATTACK_MAGIC_FEATURES = Object.freeze([
   Object.freeze({ id: "barbaro-cammino-della-bestia-anima-bestiale", hint: "Anima Bestiale: le armi naturali sono magiche", applies: (attack) => PC_ATTACK_NATURAL.test(attack.label) }),
   Object.freeze({ id: "druido-circolo-della-luna-colpo-primordiale", hint: "Colpo Primordiale: in forma bestiale gli attacchi sono magici", applies: () => true }),
   Object.freeze({ id: "warlock-dono-del-patto-patto-della-lama", hint: "Patto della Lama: l'arma del patto è magica", applies: () => true }),
-  Object.freeze({ id: "monaco-via-del-kensei-tutt-uno-con-la-lama", hint: "Tutt'Uno con la Lama: le armi kensei sono magiche", applies: () => true }),
+  Object.freeze({ id: "monaco-via-del-kensei-tutt-uno-con-la-lama", hint: "Tutt'Uno con la Lama: le armi kensei sono magiche", applies: attack => !!attack?.kenseiWeapon }),
 ]);
 const BLADE = "warlock-dono-del-patto-patto-della-lama";
 function boundWeapon(card) {
@@ -1432,7 +1435,8 @@ function withPactMagic(action, sourceItem, round) {
 }
 
 export function pcAttackKiWeapon(action, card) {
-  return action?.monkWeapon === "unarmed" && getEnabledClassFeatureIds(card).has("monaco-colpi-ki-potenziati");
+  return action?.monkWeapon === "unarmed" && getEnabledClassFeatureIds(card).has("monaco-colpi-ki-potenziati")
+    || kenseiWeapon(action,card) && getEnabledClassFeatureIds(card).has(BLADE_STRIKE);
 }
 
 export function pcAttackMagicHint(action, card = {}) {
@@ -1474,7 +1478,7 @@ function pcAttackBypassRows(defenses, raw, bypass, kept, types) {
 // What the GM sees before committing: the defenses that apply, the damage after them and the HP it leaves.
 // The commit recomputes everything from live state; this is a read model only.
 export function pcAttackPreview({
-  monkMode = "", monkAbility = "", focus = null, drunkLuck = false,
+  monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null,
   action, spellId = "", sourceItem = null, targetItem = null, outcome = "", amounts = {}, ignoredDefenses = [],
   riders = [], extras = [], turnState = null, weaponCantrip = null, secondaryItem = null, activations = [], tempHpItems = [],
   attackMode = "", modeAmount = "", burstItems = [], spellCast = null, hitEffect = null, reappliedDefenses = [],
@@ -1489,7 +1493,8 @@ export function pcAttackPreview({
   const baseAttack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round);
   const attack = monkStrike(baseAttack,sourceItem?.metadata?.[META_KEY]?.initiativeCard || {},monkAbility);
   const aim = attackFocus(sourceItem,targetItem,focus,outcome,pcAttackOutcomesFor(attack).includes("miss"));
-  const reason = aim.reason || (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss"))
+  const kensei = kenseiAttack(sourceItem,attack,turnState,monkMode,outcome,{shotRoll,parryId,accuracy});
+  const reason = kensei.reason || aim.reason || (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss"))
     ? "Fortuna dell’Ubriacone non disponibile." : "")
     || (monkMode && monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode,targetItem?.id).reason);
   if (reason || (monkAbility && attack === baseAttack)) return {ready:false, blocker:reason || "Controlla le Arti Marziali.",
@@ -1525,6 +1530,10 @@ export function pcAttackPreview({
     ...Object.fromEntries(chosenRiders.map((rider) => [`r:${rider.id}`, rider.amount])),
     ...Object.fromEntries(chosenExtras.map((extra, index) => [`x${index + 1}`, extra.amount])),
   };
+  const weaponId = attack.components[0]?.id;
+  if (!miss && (kensei.added || kensei.bonus) && validAmount(allAmounts[weaponId])) {
+    allAmounts[weaponId] = Number(allAmounts[weaponId]) + kensei.added + kensei.bonus;
+  }
   const profileDefenses = targetItem ? damageDefensesForItem(targetItem, META_KEY) : {};
   // Lot F7-2: the resistances the attacker's feats ignore, unless the GM applied them again (reappliedDefenses).
   const attackBypass = pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack));
@@ -1687,7 +1696,7 @@ function carryTurn(meta, turn, next = null) {
 }
 
 export function buildPcAttackMutation({
-  monkMode = "", monkAbility = "", focus = null, drunkLuck = false, useReaction = false,
+  monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, useReaction = false,
   action, sourceItem, targetItem, outcome = "", componentAmounts = {}, attackInstanceId,
   ignoredDefenses = [], expectedDefenses, turnState = null, riders = [], extras = [], spellId = "",
   weaponCantrip = null, secondaryItem = null, expectedSecondaryDefenses, activations = [], tempHpItems = [],
@@ -1710,6 +1719,9 @@ export function buildPcAttackMutation({
   if (monkAbility && attack === baseAttack) throw new Error("Arti Marziali non disponibili. Verifica equipaggiamento e modificatori.");
   const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, useReaction || weaponCantrip || attackMode,targetItem.id);
   if (monk.reason) throw new Error(monk.reason);
+  const kensei = kenseiAttack(sourceItem,attack,turnState,monkMode,outcome,{shotRoll,parryId,accuracy});
+  if (kensei.reason) throw new Error(kensei.reason);
+  if (accuracy) monk.next = {...(monk.next || {turnKey:attackTurn(turnState)?.turnKey,attacks:0}),accuracy:true};
   const aim = attackFocus(sourceItem,targetItem,focus,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   if (aim.reason) throw new Error(aim.reason);
   const missile = isMissileReturn(action.id) ? missileReturn(sourceItem, turnState) : null;
@@ -1810,6 +1822,7 @@ export function buildPcAttackMutation({
     ...chosenExtras.map((extra, index) => [`x${index + 1}`, extra.amount]),
   ]);
   // A monster's hit effect (fase 5, lotto 4): its save's damage joins the attack's, its conditions the attack's command.
+  if (!miss && (kensei.added || kensei.bonus)) inputs[attack.components[0].id] += kensei.added + kensei.bonus;
   const hitPlan = pcAttackHitEffectPlan({ attack, outcome, hitEffect, targetItem, sourceItem, attackInstanceId, turnState });
   if (hitPlan.blocker) throw new Error(hitPlan.blocker);
   // A critical hit keeps the full factor: the totals the GM enters already include the doubled dice.
@@ -1912,6 +1925,7 @@ export function buildPcAttackMutation({
       ...(attack.cantrip ? { spellId: attack.cantrip.spellId, spellName: attack.cantrip.name } : {}),
       ...(attack.spell ? { spellId: attack.spell.spellId, spellName: attack.spell.name, slotLevel: spellPlan.slotLevel } : {}) },
     action: { id: attack.id, label: actionName, ...(pcAttackSave(attack) ? {} : { attackOutcome: outcome }) },
+    ...(kensei.added || kensei.bonus || parryId || accuracy ? {kensei:{shotRoll,bonus:kensei.bonus,parryId,accuracy}} : {}),
     ...(drunkLuck ? {drunkLuck:{ki:2}} : {}),
     ...(aim.ki ? {focus:aim} : {}),
     ...(monk.label ? { monk:{mode:monkMode,label:monk.label,ki:monk.spend ? 1 : 0} } : {}),
@@ -2053,6 +2067,9 @@ export function buildPcAttackMutation({
     reaction: allyPlan.reaction.operations.length > 0 };
   if (bite && biteDamage > 0) causality.vampiricBite = { mode: bite.effect.kind === "caster-heal" ? "heal" : "bonus", amount: biteDamage,
     ...(biteHeal > 0 && casterHealChange ? { before: casterHealChange.hp, after: casterHealChange.afterHP } : {}) };
+  if (kensei.parry) {
+    (activationPlan.instancesByTarget[sourceItem.id] ??= []).push(parryInstance(sourceItem,kensei.parry,attackInstanceId,turn));
+  }
   if (monkMode === "flurry" && monk.spend) {
     const technique = flurryTechnique(sourceItem,attackInstanceId);
     if (technique) (activationPlan.instancesByTarget[sourceItem.id] ??= []).push(technique);

@@ -146,6 +146,11 @@ export function sanitizeInitiativeCard(value) {
     normalized[TRANSFORMATION_FORMS_FIELD] = sanitizeTransformationForms(source[TRANSFORMATION_FORMS_FIELD]);
   }
   // «Altri bonus» of the DC, the spell attack and the saves (characterDerivedStatsCore.js), only when given or present.
+  if (Object.hasOwn(source,"monkKensei")) {
+    const {weapons,brush} = source.monkKensei || {};
+    normalized.monkKensei = {weapons:Array.isArray(weapons) ? weapons.slice(0,5).map(w=>shortText(w,60)) : [],
+      brush:["painter","calligrapher"].includes(brush) ? brush : ""};
+  }
   if (Object.hasOwn(source, "monkEquipment")) normalized.monkEquipment = sanitizeMonkEquipment(source.monkEquipment);
   if (Object.hasOwn(source, OTHER_BONUSES_FIELD)) normalized[OTHER_BONUSES_FIELD] = sanitizeOtherBonuses(source[OTHER_BONUSES_FIELD]);
   // FV-8 of the VTT: the GM's correction of the senses, only when given or already there; null takes it away.
@@ -239,6 +244,9 @@ function mergeProfile(base, value) {
   }
   if (Object.hasOwn(value, SENSES_CARD_FIELD) || Object.hasOwn(base || {}, SENSES_CARD_FIELD)) {
     merged[SENSES_CARD_FIELD] = value[SENSES_CARD_FIELD] !== undefined ? cleanValue[SENSES_CARD_FIELD] : cleanBase[SENSES_CARD_FIELD];
+  }
+  if (Object.hasOwn(value,"monkKensei") || Object.hasOwn(base || {},"monkKensei")) {
+    merged.monkKensei = value.monkKensei !== undefined ? cleanValue.monkKensei : cleanBase.monkKensei;
   }
   if (Object.hasOwn(value, "monkEquipment") || Object.hasOwn(base || {}, "monkEquipment")) {
     merged.monkEquipment = value.monkEquipment !== undefined ? cleanValue.monkEquipment : cleanBase.monkEquipment;
@@ -339,6 +347,7 @@ const INITIATIVE_CARD_KNOWN_FIELDS = new Set([
   TRANSFORMATION_FORMS_FIELD,
   OTHER_BONUSES_FIELD,
   "monkEquipment",
+  "monkKensei",
   SENSES_CARD_FIELD,
   ...PASSIVE_SKILL_FIELDS,
   "characterBuild",

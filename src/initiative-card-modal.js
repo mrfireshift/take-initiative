@@ -202,7 +202,8 @@ import { speciesHealDice, speciesHpTraitAmount, speciesHpTraitAmountLabel, speci
 import { speciesSpellCast, speciesSpellActionId, speciesSpellOpenRequest, speciesTraitSave } from "./speciesInnateSpellCore.js";
 import { ADEPT_ABILITIES } from "./featCatalog.js";
 import { stillnessChoices, monkHighLevelOperation } from "./monkDefenseCore.js";
-import { DRUNKEN_TRAINING, SWAY, LUCK, FRENZY, QUICK_HEAL, DEDICATED, STILLNESS, DIAMOND, PERFECT, EMPTY_BODY, SHADOW_ARTS, shadowSpells, monkSpellFeature, WHIP, AIR_FIST } from "./monkOptions.js";
+import { kenseiTraining, kenseiWeapon } from "./monkKensei.js";
+import { PARRY, SHARPEN, WEAPONS, DRUNKEN_TRAINING, SWAY, LUCK, FRENZY, QUICK_HEAL, DEDICATED, STILLNESS, DIAMOND, PERFECT, EMPTY_BODY, SHADOW_ARTS, shadowSpells, monkSpellFeature, WHIP, AIR_FIST } from "./monkOptions.js";
 import { ARCANUM, MASTER, arcanumLevels, chosenArcanum, isWarlockSpell, invocationRuleId } from "./warlockOptions.js";
 import { perfBootPage } from "./perfProbe.js";
 import { rulesTextBlock } from "./rulesTextView.js";
@@ -3165,10 +3166,13 @@ function renderClassFeatures() {
 
   const monk = monkSummary(profile, state);
   const training = monkStats(profile);
+  const kensei = kenseiTraining(profile);
   for (const id of ["monkStats", "monkResources"]) {
     $(id).hidden = !monk;
     $(id).textContent = monk ? [
       "Monaco " + monk.level, "Arti Marziali " + monk.die,
+      ...(kensei.limit ? ["Armi da kensei "+kensei.weapons.length+"/"+kensei.limit+" · "+(kensei.weapons.join(", ") || "scegli in Statistiche")] : []),
+      ...(kensei.brush ? [kensei.brush==="painter" ? "Strumenti da pittore" : "Strumenti da calligrafo"] : []),
       ...(enabled.some(f=>f.id===DRUNKEN_TRAINING) ? ["Competenza in Intrattenere e strumenti da mescitore, senza cumulo"] : []),
       ...(enabled.some(f=>f.id===SWAY) ? ["Alzarsi da Prono costa 1,5 m"] : []),
       ...(enabled.some(f=>f.id===FRENZY) ? ["Fino a cinque colpi di Raffica su bersagli diversi"] : []),
@@ -3479,6 +3483,24 @@ function renderClassFeatures() {
             appendFeatureControl(buildWildMagicTidesControls());
           } else if (adapter === "spell-thief") {
             appendFeatureControl(buildSpellThiefControls(feature));
+          } else if (feature.id === SHARPEN) {
+            const weapon = document.createElement("select"),cost = document.createElement("select");
+            weapon.setAttribute("aria-label","Arma da affilare");
+            cost.setAttribute("aria-label","Ki per affilare");
+            for (const action of profile.quickActions || []) {
+              if (kenseiWeapon(action,profile) && !action.kenseiFixed) weapon.add(new Option(action.label,action.id));
+            }
+            if (!weapon.length) weapon.add(new Option("Associa un’arma senza bonus magico",""));
+            for (let n=1;n<=Math.min(monk.current,3);n++) cost.add(new Option(n+" ki · +"+n,String(n)));
+            appendFeatureControl(weapon);
+            appendFeatureControl(cost);
+            appendFeatureControl(classFeatureButton("Affila","Tocca l’arma. Il bonus dura un minuto e sostituisce il precedente.",
+              ()=>activateClassFeature({sourceId:item.id,featureId:feature.id,weaponId:weapon.value,value:Number(cost.value)}),
+              "Lama affilata.",!weapon.value || !cost.value));
+          } else if (feature.id === PARRY) {
+            const note=document.createElement("small");
+            note.textContent="Scegli l’arma impugnata nella console durante il colpo senz’armi. Se la lasci, termina la Parata.";
+            appendFeatureControl(note);
           } else if (feature.id === LUCK) {
             appendFeatureControl(classFeatureButton("Annulla svantaggio · 2 ki","Per una sola prova, un attacco o un TS. Non spendere di nuovo nella console.",
               () => activateClassFeature({sourceId:item.id,featureId:feature.id}),"Tira senza svantaggio per questa volta.",monk.current<2));
@@ -4246,6 +4268,17 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
       if (other !== monkWeapon && other.value === "dedicated") other.value = "";
     }
   });
+  const typeKensei = document.createElement("input");
+  typeKensei.setAttribute("list","kensei-types");
+  typeKensei.maxLength=60;
+  typeKensei.dataset.quickActionField="kenseiWeapon";
+  typeKensei.value=current.kenseiWeapon || "";
+  const typeKenseiLabel=makeLabel("Tipo da kensei",typeKensei);
+  const fixedKensei=document.createElement("input");
+  fixedKensei.type="checkbox";
+  fixedKensei.dataset.quickActionField="kenseiFixed";
+  fixedKensei.checked=!!current.kenseiFixed;
+  const fixedKenseiLabel=makeLabel("Bonus magico a tiro e danni già presente",fixedKensei);
   const monkLabel = makeLabel("Arti Marziali", monkWeapon);
   monkLabel.title = "Spada corta o arma semplice da mischia senza le proprietà pesante e a due mani.";
   const pactWeapon = document.createElement("input");
@@ -4268,6 +4301,7 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
   attackBonusSuggestion.hidden = true;
   attackBonusSuggestion.title = "Dalla scheda. Armi accurate o magiche e stili di combattimento restano da controllare.";
   const syncAttackBonusSuggestion = () => {
+    typeKenseiLabel.hidden=fixedKenseiLabel.hidden=attackBonusLabel.hidden || !draftEnabledFeatureIds.has(WEAPONS);
     dedicated.disabled = !draftEnabledFeatureIds.has(DEDICATED);
     dedicated.hidden = dedicated.disabled && !dedicated.selected;
     monkLabel.hidden = attackBonusLabel.hidden || !collectCharacterBuildEditor().some(c => c.classId === "monaco");
@@ -4295,6 +4329,7 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
     attackBonusLabel,
     pactLabel,
     monkLabel,
+    typeKenseiLabel, fixedKenseiLabel,
     targetLabel,
     referenceLabel,
     featureLabel,
@@ -5209,6 +5244,7 @@ function collectQuickActions() {
         range: field("attackSource").value,
         components,
         ...kept,
+        ...(field("kenseiWeapon")?.value ? {kenseiWeapon:field("kenseiWeapon").value,kenseiFixed:field("kenseiFixed")?.checked} : {}),
         ...(field("monkWeapon")?.value ? { monkWeapon: field("monkWeapon").value } : {}),
         ...(field("pactWeapon")?.checked ? { pactWeapon: true } : {}),
       };
@@ -6204,6 +6240,8 @@ function setEditing(active) {
   for (const field of PASSIVE_SKILL_FIELDS) $(`${field}Input`).value = profile[field] ?? "";
   $("speedInput").value = profile.speed ?? "";
   $("monkEquipment").value = profile.monkEquipment || "";
+  for(let n=0;n<5;n++) $("kensei-type-"+n).value=profile.monkKensei?.weapons?.[n] || "";
+  $("kensei-brush").value=profile.monkKensei?.brush || "";
   $("monkBase").value = "";
   $("exhaustionInput").value = profile.exhaustion ?? 0;
   $("spellSaveDCInput").value = profile.spellSaveDC ?? "";
@@ -6297,6 +6335,11 @@ function collectOtherBonuses() {
 // 28/11: the DC, the spell attack and the saves the class tables give (characterDerivedStatsCore.js), from the form as it
 // is now (classes, modifiers, feats, «Altri bonus» not saved yet count). A computed box is read only, with how it is
 // made in its tooltip; one the tables cannot give (no modifier, no spellcasting class, a monster's sheet) stays typed.
+function collectKensei() {
+  return {weapons:Array.from({length:5},(_,i)=>$("kensei-type-"+i).value.trim()),brush:$("kensei-brush").value};
+}
+
+$("kensei-training").addEventListener("input",syncMonkTraining);
 function syncMonkTraining() {
   const panel = $("monkTraining");
   const stats = draftMonsterProfile ? null : monkStats({
@@ -6306,6 +6349,11 @@ function syncMonkTraining() {
   panel.hidden = !stats;
   if (!stats) return;
   const {ac, speed, bonus, unarmored, barbarianFirst, surfaces} = stats;
+  const training = kenseiTraining({characterBuild:collectCharacterBuildEditor(),monkKensei:collectKensei(),
+    classFeaturesConfigured:true, enabledClassFeatureIds:[...draftEnabledFeatureIds]});
+  $("kensei-training").hidden=!training.limit;
+  for(let i=0;i<5;i++) $("kensei-type-"+i).parentElement.hidden=i>=training.limit;
+  $("kensei-types").replaceChildren(...training.weapons.map(name=>new Option(name,name)));
   $("monkAC").disabled = ac === null;
   $("monkAC").textContent = ac === null ? "Applica CA" : "Applica CA " + ac;
   $("monkBase").disabled = !bonus;
@@ -6857,6 +6905,7 @@ function collectCardFields() {
     armorClass: $("armorClassInput").value,
     passivePerception: $("passivePerceptionInput").value,
     speed: $("speedInput").value,
+    ...(!$("kensei-training").hidden || profile.monkKensei ? {monkKensei:collectKensei()} : {}),
     ...($("monkEquipment").value || Object.hasOwn(profile, "monkEquipment")
       ? {monkEquipment:$("monkEquipment").value} : {}),
     exhaustion: $("exhaustionInput").value,

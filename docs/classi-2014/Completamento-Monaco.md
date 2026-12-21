@@ -2,7 +2,7 @@
 
 [Audit M0](Audit-Monaco-2014.md) · [Avanzamento delle dodici classi](README.md) · [Lotti comuni](Piano-classi-2014.md)
 
-**Stato** · M0–M9b completati. Prossimo lotto M9c.
+**Stato** · M0–M9c completati. Prossimo lotto M9d.
 
 Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Monk) e del [multiclasse](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/customization-options#ClassFeatures). Per Difesa Senza Armatura si considera l’ordine delle classi nella scheda.
 
@@ -159,7 +159,7 @@ Suddividere in sei sottolotti, ciascuno con prove e commit. Confrontare con il t
 |---|---|---|
 | M9a ✓ | Quattro opzioni di classe di Tasha | Tutte disattivate in origine. Abilitarne una alla volta ai livelli 2/3/4/5. Provare designazione dell’arma, attacco bonus dopo spesa nell’azione, cura a 2 ki e correzione di un mancato con 1–3 ki. |
 | M9b ✓ | Maestro Ubriaco | Raffica con bonus di 3 m per il turno, deviazione su bersaglio valido con 1 ki, rimozione dello svantaggio con 2 ki e Raffica superiore con bersagli distinti. |
-| M9c | Kensei | Verificare scelte di armi, Parata Agile, d4 a distanza, Colpo Abile per turno, bonus di 1–3 ki su arma idonea e ritiro di Precisione Infallibile. |
+| M9c ✓ | Kensei | Verificare scelte di armi, Parata Agile, d4 a distanza, Colpo Abile per turno, bonus di 1–3 ki su arma idonea e ritiro di Precisione Infallibile. |
 | M9d | Anima Solare | Distinguere dardo gratuito e due dardi bonus, lancio potenziabile dopo Attacco, esplosione gratuita o potenziata e reazione dello Scudo. |
 | M9e | Misericordia | Provare cura e danno sia isolati sia nella Raffica prima e dopo l’11°. Verificare condizioni e, al 17°, una sola spesa congiunta di 5 ki e uso giornaliero. |
 | M9f | Sé Astrale | Provare Braccia sole, Volto solo, entrambi, Corpo e forma risvegliata. Verificare prerequisiti e formula di Deviare Energia, danno aggiuntivo, CA, portata, tre attacchi, incapacità e scadenza. |
@@ -175,6 +175,11 @@ Suddividere in sei sottolotti, ciascuno con prove e commit. Confrontare con il t
 
 - Chrome nel VTT, Monaco 17. Fortuna e Raffica portano da 17 a 14 ki. Due colpi sullo stesso avversario chiudono la Raffica. Con cinque bersagli diversi le prove automatiche verificano cinque colpi e una sola Tecnica, con Disimpegno e +3 m fino alla fine del turno.
 - Dopo un mancato in mischia, prima di registrarlo, scegliere nella reazione un altro bersaglio visibile entro 1,5 m dal Monaco. Il comando Usa spende il ki e la reazione. Il colpo deviato si registra nella console con i danni effettivi. Per annullare entrambi i passaggi tornare fino alla reazione. Provato in Chrome su tre pedine, con il Monaco rimasto a 30 PF e 5 ki su 6 e la terza pedina passata da 30 a 24 PF.
+
+**Esito M9c** · Entrambe le build riuscite. Su 7634 prove, Owlbear ne supera 7625 e ne salta 9, VTT ne supera 7633 e ne salta una. [Prove del Kensei](../../test/monkKensei.test.js) e [riferimento](https://dnd5e.wikidot.com/monk:kensei). In Modifica → Statistiche scegliere gli strumenti e i tipi di arma, prima mischia e poi distanza. I posti disponibili sono 2, 3, 4 e 5 ai livelli 3, 6, 11 e 17. In Attacchi associare il tipo alle singole armi e segnalare eventuali bonus magici già presenti a tiro e danni.
+
+- Parata Agile usa l’arma da mischia impugnata indicata durante il colpo senz’armi. Il +2 alla CA scade al turno successivo. Se si lascia l’arma, rimuoverlo prima. Tiro del Kensei offre il d4 a ogni colpo a distanza valido, due dadi sul critico. Colpo Abile costa 1 ki nel proprio turno. Precisione Infallibile registra il ritiro sul mancato una volta per turno.
+- Affilare la Lama dura dieci round e si sposta su una sola arma alla volta. In Chrome nel VTT il bonus +3 ha portato il ki da 17 a 14 e il tiro da +7 a +10. Con Destrezza e Arti Marziali il tiro è salito a +12. Su 6 danni inseriti la console ne ha applicati 9, da 30 a 21 PF.
 
 ### M10 · Collaudo e chiusura
 

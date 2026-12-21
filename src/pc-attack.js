@@ -3,6 +3,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import { hasCapability, spatial, words as platformWords } from "#platform";
 import { ID } from "./constants.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
+import { accuracyAvailable, kenseiBonus, kenseiShot, parryWeapons } from "./monkKensei.js";
 import { luckAvailable, focusResult, monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import { createPcAttackRuntime, pcAttackSmiteSlotPlans, pcAttackSpellSlotPlan } from "./pcAttackExecution.js";
@@ -541,7 +542,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   const typedAttack=()=>pcAttackWithSpellType(resolved(),draft?.spell?.damageType);
   function preview() {
-    return pcAttackPreview({action:presentation?.action,focus:draft?.focus,drunkLuck:draft?.drunkLuck,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
+    return pcAttackPreview({action:presentation?.action,...kenseiRequest(),focus:draft?.focus,drunkLuck:draft?.drunkLuck,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
       amounts:draft?.amounts,ignoredDefenses:draft?.ignored,riders:chosenRiders(draft),extras:chosenExtras(draft),turnState:presentation?.turnState,
       weaponCantrip:chosenWeaponCantrip(draft),secondaryItem:targetById(secondaryTargetId()),activations:chosenActivations(draft),
       tempHpItems:presentation?[presentation.item,...presentation.targets]:[],attackMode:draft?.attackMode || "",modeAmount:draft?.modeAmount ?? "",
@@ -597,7 +598,51 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   const rawAttack=()=>fireSnakeStrike(pcAttackResolvedAction(presentation?.action,draft?.spellId,draft?.attackMode || ""),
     presentation?.item,presentation?.turnState?.round);
-  const resolved=()=>monkStrike(rawAttack(),attackerCard(),draft?.monkAbility);
+  const resolved=()=>{
+    const attack=monkStrike(rawAttack(),attackerCard(),draft?.monkAbility);
+    const bonus=kenseiBonus(presentation?.item,attack);
+    if(!bonus)return attack;
+    const base=pcAttackRollBonus(attack,attackerCard());
+    return Number.isInteger(base)?{...attack,attackBonus:base+bonus}:attack;
+  };
+  const parry=$("kensei-parry"),accuracy=$("kensei-accuracy"),shot=$("kensei-shot");
+  parry?.addEventListener("change",()=>{draft.parryId=parry.value;renderState();});
+  accuracy?.addEventListener("change",()=>{draft.accuracy=accuracy.checked;renderState();});
+  shot?.addEventListener("input",()=>{draft.shotRoll=shot.value;renderState();});
+  function kenseiRequest() {
+    if(!draft)return {};
+    return {...(draft.parryId && draft.monkMode==="attack"?{parryId:draft.parryId}:{}),
+      ...(draft.accuracy?{accuracy:true}:{}),
+      ...(["hit","critical"].includes(draft.outcome) && draft.shotRoll?{shotRoll:Number(draft.shotRoll)}:{})};
+  }
+  function renderKensei() {
+    const box=$("kensei-options");
+    if(!box)return;
+    const item=presentation?.item, attack=rawAttack();
+    box.hidden=!draft || !attack || !item || !attackerCard().characterBuild?.some(c=>c.subclassId==="monaco-via-del-kensei");
+    if(box.hidden)return;
+    const weapons=draft.monkMode==="attack" && attack.monkWeapon==="unarmed"?parryWeapons(item):[];
+    const options=JSON.stringify(weapons.map(w=>[w.id,w.label]));
+    if(parry.dataset.options!==options) {
+      parry.dataset.options=options;
+      parry.replaceChildren(...[{id:"",label:"Senza Parata Agile"},...weapons].map(w=>{
+        const option=node("option",w.id?"Parata · "+w.label+" impugnata":w.label);option.value=w.id;return option;
+      }));
+    }
+    parry.hidden=!weapons.length;
+    parry.value=draft.parryId || "";
+    accuracy.parentElement.hidden=!draft.accuracy && (draft.outcome!=="miss" || !accuracyAvailable(item,attack,presentation.turnState));
+    accuracy.checked=!!draft.accuracy;
+    shot.parentElement.hidden=!(["hit","critical"].includes(draft.outcome) && kenseiShot(item,attack));
+    if(documentRef.activeElement!==shot)shot.value=draft.shotRoll || "";
+    const crit=draft.outcome==="critical";
+    shot.min=crit?"2":"1";shot.max=crit?"8":"4";
+    $("kensei-shot-note").textContent="Tiro del Kensei · "+(crit?"2d4":"1d4")+" separato dai danni";
+    parry.disabled=accuracy.disabled=shot.disabled=busy || invalidated;
+    const bonus=kenseiBonus(item,attack);
+    $("kensei-bonus").textContent=bonus?"Lama affilata · +"+bonus+" al tiro e ai danni. Inserisci il danno senza questo bonus.":"";
+    box.hidden=parry.hidden && accuracy.parentElement.hidden && shot.parentElement.hidden && !bonus;
+  }
   const monkMode=$("monk-mode"),monkAbility=$("monk-ability");
   monkMode?.addEventListener("change",()=>{draft.monkMode=monkMode.value;renderState();});
   monkAbility?.addEventListener("change",()=>{
@@ -675,7 +720,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       progress?.bonus==="flurry" && "Raffica "+progress.flurryHits+(progress.flurryTargets?"/5 · bersagli diversi":"/2"),
       !progress && choices.length>0 && "Seleziona Attacco per iniziare il conteggio.",
       progress?.attacks>0 && !progress.bonus && !progress.qualifies && "Il colpo bonus gratuito richiede un’arma da monaco o un colpo senz’armi.",
-      !action.monkWeapon && "Indica arma da monaco o colpo senz’armi in scheda.",
+      !action.monkWeapon && !action.kenseiWeapon && "Indica arma da monaco o colpo senz’armi in scheda.",
       card.monkEquipment!=="martial" && "Verifica l’equipaggiamento in Statistiche per le Arti Marziali.",
       abilities.length && "For e Des usano i valori base, senza bonus magici.",
     ].filter(Boolean).join(" ");
@@ -3073,7 +3118,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const on=pact || ki || presentation?.action?.magical===true;
     button.setAttribute("aria-pressed",String(on));
     button.disabled=busy || invalidated || pact || ki || isMissileReturn(presentation?.action?.id);
-    button.title=ki?"Colpi Ki Potenziati · colpo senz’armi magico.":pact?"Arma del patto · modifica il legame nella scheda.":on?"Arma magica: supera le difese ai danni non magici. La scheda lo ricorda; clic per toglierlo."
+    button.title=ki?(presentation?.action?.kenseiWeapon?"Tutt’Uno con la Lama · arma da kensei magica.":"Colpi Ki Potenziati · colpo senz’armi magico."):pact?"Arma del patto · modifica il legame nella scheda.":on?"Arma magica: supera le difese ai danni non magici. La scheda lo ricorda; clic per toglierlo."
       :"Arma magica? Clic per segnarla: la scheda lo ricorda per i prossimi attacchi.";
     const text=ki?button.title:pact?pcAttackPactHint(presentation.action,attackerCard(),!!(draft && chosenWeaponCantrip(draft))
       || !!(presentation.turnState?.order?.length && isOffTurn(presentation.turnState,sourceId))):on?"":pcAttackMagicHint(presentation?.action,attackerCard());
@@ -3193,6 +3238,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   function renderState() {
     renderAim();
+    renderKensei();
     // As after a click on the outcome, once the fields can take it; only inside a panel already in use: opening on its own,
     // the console must not take the keyboard away from the map.
     if(focusOnlyOutcome && !busy){focusOnlyOutcome=false;if(documentRef.hasFocus?.())focusDamage();}
@@ -3680,7 +3726,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const hitEffect=resolved()?.onHit && ["hit","critical"].includes(draft.outcome) && draft.hitEffect
       ?{saveOutcome:draft.hitEffect.saveOutcome,amounts:Object.fromEntries(Object.entries(draft.hitEffect.amounts).filter(([,value])=>value!=="").map(([id,value])=>[id,Number(value)]))}:null;
     const request={sourceId,actionId,targetId:draft.targetId,outcome:draft.outcome,
-      ...(draft.drunkLuck?{drunkLuck:true}:{}),...(draft.focus?{focus:draft.focus}:{}),...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
+      ...kenseiRequest(),...(draft.drunkLuck?{drunkLuck:true}:{}),...(draft.focus?{focus:draft.focus}:{}),...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
       componentAmounts:draft.outcome==="miss"?{}:Object.fromEntries(Object.entries(draft.amounts).map(([id,value])=>[id,Number(value)])),
       ignoredDefenses:[...draft.ignored],reappliedDefenses:[...(draft.reapplied || [])],expectedDefenses:view.profileDefenses,expectedAction:presentation.action,
       riders:chosenRiders(draft).map(rider=>({...rider,amount:Number(rider.amount)})),

@@ -175,9 +175,8 @@ test("Palmo Tremante e Tranquillità restano finché il GM non le termina", () =
   assert.equal(calm.conditions[0].displayLabel, "Santuario · Tranquillità");
 });
 
-test("costi variabili e capacità gratuite non diventano azioni", () => {
-  // Affilare la Lama spende 1-3 Ki a scelta: serve la primitiva value-input.
-  assert.equal(classFeatureRuntimeSupport(feature("monaco-via-del-kensei-affilare-la-lama")).ready, false);
+test("Affilare la Lama usa un costo scelto, le altre voci restano riferimenti", () => {
+  assert.equal(classFeatureRuntimeSupport(feature("monaco-via-del-kensei-affilare-la-lama")).ready, true);
   for (const id of [
     "monaco-via-del-kensei-cammino-del-kensei",
     "monaco-via-dell-anima-solare-esplosione-solare-incandescente",

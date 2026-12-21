@@ -1,3 +1,13 @@
+const KENSEI_PATH = "monaco-via-del-kensei-";
+export const KENSEI = KENSEI_PATH+"cammino-del-kensei";
+export const WEAPONS = KENSEI+"-armi-da-kensei";
+export const PARRY = KENSEI+"-parata-agile";
+export const SHOT = KENSEI+"-tiro-del-kensei";
+export const BRUSH = KENSEI+"-via-del-pennello";
+export const BLADE_STRIKE = KENSEI_PATH+"tutt-uno-con-la-lama";
+export const SHARPEN = KENSEI_PATH+"affilare-la-lama";
+export const ACCURACY = KENSEI_PATH+"precisione-infallibile";
+
 const MASTER = "monaco-via-del-maestro-ubriaco-";
 export const DRUNKEN = MASTER+"tecnica-dell-ubriaco";
 export const DRUNKEN_TRAINING = MASTER+"competenze-bonus";
@@ -91,6 +101,11 @@ export const monkPools = [{
 }];
 
 export function withMonkRules(feature) {
+  if (feature.id === PARRY) return {...feature,effectPlan:{...feature.effectPlan,
+    mechanics:{...feature.effectPlan.mechanics,armorClass:{bonus:2}}}};
+  if (feature.id === SHARPEN) return {...feature,automationLevel:"assistita",trackingMode:"duration",
+    duration:{rounds:10},targetMode:"self",activation:{primary:"azione_bonus"},
+    completenessStatus:"implemented",missingForExecution:[],runtimeSupport:{status:"implemented",adapter:"condition"}};
   if (feature.id === "monaco-purezza-del-corpo") {
     return {...feature,passiveMechanics:{...feature.passiveMechanics,diseaseImmunity:true}};
   }

@@ -321,6 +321,8 @@ export function sanitizeQuickAction(value) {
       ...monsterAttackFieldsOf(value, save),
       ...(!save && (["weapon","dedicated"].includes(value.monkWeapon) || (value.monkWeapon === "unarmed" && value.range !== "ranged"))
         ? { monkWeapon:value.monkWeapon } : {}),
+      ...(!save && value.monkWeapon!=="unarmed" && shortText(value.kenseiWeapon,60)
+        ? {kenseiWeapon:shortText(value.kenseiWeapon,60),...(value.kenseiFixed===true ? {kenseiFixed:true} : {})} : {}),
       ...(!save && value.pactWeapon === true ? { pactWeapon: true } : {}),
     };
   }

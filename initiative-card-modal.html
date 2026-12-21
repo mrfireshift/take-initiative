@@ -618,6 +618,19 @@
             </select>
           </label>
           <span id="monkTrainingNote"></span>
+          <div id="kensei-training" hidden>
+            <strong>Tipi di arma da kensei</strong>
+            <p>Armi semplici o da guerra senza proprietà pesante o speciale. È ammesso anche l’arco lungo. Associa ogni tipo agli attacchi in scheda.</p>
+            <label>Mischia<input id="kensei-type-0" maxlength="60"></label>
+            <label>Distanza<input id="kensei-type-1" maxlength="60"></label>
+            <label>Dal 6°<input id="kensei-type-2" maxlength="60"></label>
+            <label>Dall’11°<input id="kensei-type-3" maxlength="60"></label>
+            <label>Dal 17°<input id="kensei-type-4" maxlength="60"></label>
+            <datalist id="kensei-types"></datalist>
+            <label>Via del Pennello<select id="kensei-brush"><option value="">Da scegliere</option>
+              <option value="calligrapher">Strumenti da calligrafo</option><option value="painter">Strumenti da pittore</option>
+            </select></label>
+          </div>
           <button type="button" id="monkAC">Applica CA</button>
           <label>Base senza bonus (m)<input id="monkBase" type="number" min="0" max="999" step="0.1"></label>
           <button type="button" id="monkSpeed">Applica velocità</button>

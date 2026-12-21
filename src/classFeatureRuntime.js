@@ -3,7 +3,8 @@ import { warlockPact } from "./warlockPact.js";
 import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import OBR from "@owlbear-rodeo/sdk";
-import { SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
+import { sharpenFeature, replaceSharpen } from "./monkKensei.js";
+import { SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
 import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js";
 import { flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
@@ -1925,6 +1926,7 @@ export async function resolvePactIntervention({ sourceId, featureId, damage, met
 
 export async function activateClassFeature({
   renewInstanceId = "",
+  weaponId = "",
   sourceId,
   featureId,
   targetIds,
@@ -1960,7 +1962,7 @@ export async function activateClassFeature({
   transformationPortrait = null,
 } = {}) {
   const originEpoch = Number.isInteger(sceneEpoch) ? sceneEpoch : currentSceneEpoch();
-  const feature = featureOverride || getClassFeatureDefinition(featureId);
+  let feature = featureOverride || getClassFeatureDefinition(featureId);
   if (!featureOverride && feature?.runtimeSupport?.adapter === "spell-thief") {
     const prepared = prepareSpellThiefFeatureActivation({
       feature,
@@ -1988,6 +1990,7 @@ export async function activateClassFeature({
     };
   }
   const { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
+  if (feature.id === SHARPEN) feature = sharpenFeature(feature,profile,weaponId,value);
   const adapter = String(feature?.runtimeSupport?.adapter || "").trim();
   // Trasformazioni, lotto W2a: the form chosen in the console, on the pill, then the activation as usual. From the
   // character sheet (no form) the pill stays a label, with the same duration (lotto W6).
@@ -2195,8 +2198,8 @@ export async function activateClassFeature({
   const instanceId = createInstanceId();
   let activation = null;
   const itemIds = Array.from(new Set([sourceItem.id, ...resolvedTargetIds]));
-  const palm = replacePalm(renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD], feature.id, renewInstanceId),
-    feature.id, resolvedTargetIds[0]);
+  const before = renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD],feature.id,renewInstanceId);
+  const palm = feature.id === SHARPEN ? replaceSharpen(before) : replacePalm(before,feature.id,resolvedTargetIds[0]);
   activation = planClassFeatureActivation({
     state: palm.state,
     feature,
