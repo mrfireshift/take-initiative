@@ -62,6 +62,7 @@ const specific={
   "monaco-anima-adamantina": ["Meccanica","Competenza in tutti i TS, una volta sola. Dopo un fallimento ripeti per 1 ki e usa il nuovo esito. Se lo registri nel promemoria, non spendere anche qui.","monkDefenseCore"],
   "monaco-perfezione-interiore": ["Meccanica","Quando tiri iniziativa a zero ki, recuperi 4 ki.","monkDefenseCore"],
   "ladro-percezione-cieca": ["Meccanica", "Se puoi sentire, localizzi creature nascoste o invisibili entro 3 m. Assordato sospende il senso comunicato alla mappa.", "tokenSensesCore"],
+  "ladro-furfante-riflessi-da-furfante": ["Meccanica","Nel primo round il tracker aggiunge un secondo turno a iniziativa −10. Se sei sorpreso, disattiva il privilegio per il primo round. Prevale un eventuale ordine Paragon personalizzato.","initiativeOrderCore"],
   "ladro-furfante-mani-veloci": ["Meccanica","Nella console usa l’azione bonus per Rapidità di Mano, arnesi da scasso o un oggetto. Con il kit puoi stabilizzare la creatura selezionata.","pcAttackTurnActionViaCore"],
   "ladro-furfante-lavoro-al-secondo-piano": ["Meccanica","Scalare non richiede movimento extra. Nei salti con rincorsa aggiungi il modificatore di Destrezza in piedi, convertito in metri in Capacità.","rogueThief"],
   "ladro-furfante-furtivita-suprema": ["Meccanica","Nascondersi confronta lo spostamento registrato con metà della velocità. Mantieni il limite per tutto il turno per avere vantaggio su Des (Furtività).","rogueThief"],

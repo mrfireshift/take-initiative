@@ -19,6 +19,10 @@ export function expandParagonEntries(entries, state) {
     const count = Math.max(0, Math.floor(Number(entry.paragonActions) || 0));
     if (count <= 1) {
       out.push(entry);
+      if (entry.thiefReflexes && !entry.isEpic && !entry.reflexTurn && (state?.round || 1)===1) {
+        out.push({...entry,id:entry.id+"::p1",initiative:(Number(entry.initiative)||0)-10,
+          __paragonIndex:1,__paragonBaseId:entry.id,reflexTurn:true,initTouched:true});
+      }
       continue;
     }
 
@@ -209,6 +213,25 @@ export function epicActionAnchorId(id) {
   if (!value.startsWith(EPIC_ACTION_PREFIX)) return "";
   const at = value.indexOf(EPIC_ACTION_ANCHOR, EPIC_ACTION_PREFIX.length);
   return at >= 0 ? value.slice(at + EPIC_ACTION_ANCHOR.length) : "";
+}
+
+// Stepping back across the first round: reinsert the previous turns before computing the last index.
+// Keep existing ties and Epic Actions together. An extra turn does not edit the actor's permanent initiative.
+export function restoreReflexOrder(state,byId) {
+  if (state?.round!==2 || state.current!==0 || !state.order?.length) return state;
+  const order=[...state.order],values=new Map();
+  for (const id of state.order) {
+    const entry=byId.get(id);
+    if (!entry?.thiefReflexes || entry.reflexTurn || entry.isEpic || entry.paragonActions>1) continue;
+    const extra=id+"::p1";
+    if (order.includes(extra)) continue;
+    const score=(Number(entry.initiative)||0)-10;
+    const index=order.findIndex(other=>!isEpicActionTurn(other) && (values.get(other) ?? byId.get(other)?.initiative)<score);
+    const epic=state.order.filter(turn=>epicActionAnchorId(turn)===id).map(turn=>turn+"::p1");
+    order.splice(index<0?order.length:index,0,extra,...epic);
+    values.set(extra,score);
+  }
+  return order.length===state.order.length ? state : {...state,order};
 }
 
 function isEpicActionTurn(id) {

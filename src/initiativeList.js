@@ -108,6 +108,7 @@ import {
 import {
   getZeroHPConditionHistoryIds,
 } from "./hpConditionAutomation.js";
+import { hasReflexes } from "./rogueThief.js";
 import { compactMenuPlacement, contextMenuHorizontalOrigin, sidePanelWidth } from "./trackerPlacementCore.js";
 import {
   TRACKER_LAYOUT_CHANNEL,
@@ -140,6 +141,7 @@ import {
   compactEntriesForRender,
   currentAfterOrderChange,
   expandParagonEntries,
+  restoreReflexOrder,
   reorderBlockWithinSameInitiativeState,
   reorderWithinSameInitiativeState,
   sanitizeState,
@@ -5684,6 +5686,7 @@ function entryFromSceneItem(it, characterBuildBySourceId = null) {
     position: it.position ? { x: it.position.x, y: it.position.y } : null,
     initiative: (meta.epic ? LAIR_INITIATIVE : (Number(meta.initiative) || 0)),
     initTouched: meta.initTouched === true,
+    ...(hasReflexes(initiativeCard,conditions.instances) ? {thiefReflexes:true} : {}),
     portrait: getTokenImageUrl(it),
     // Lot L16 (D10): one fallback for what is shown, "neutral" as on the map and in the players' projection. The
     // group key keeps the old "ally" one (groupAttitude): the groups already seeded in the scene state use it.
@@ -7438,6 +7441,12 @@ function syncTrackerHPNow(itemId, hp, hpMax, tempHp = null) {
 }
 
 function bindInitiativeEditorForEntry(badge, entry) {
+  if (entry.reflexTurn) {
+    badge.title="Riflessi da Furfante · iniziativa −10 nel primo round";
+    badge.style.cursor="default";
+    delete badge.dataset.badge;
+    return;
+  }
   let editorSessionEpoch = null;
   bindClassicInitiativeEditor({
     badge,
@@ -12917,6 +12926,14 @@ async function __processInitiativeMetadata(
 
   await renderCapability("metadata"); // ridisegna UI
   if (!__isCurrentSceneOperation(sceneEpoch, "metadata-render", { metadataRevision })) return;
+  // First emit both boundaries on the same order. Only then drop the first-round cards (or restore on round reset).
+  if (IS_GM && previousTurnState && nextTurnState && previousTurnState.round!==nextTurnState.round
+      && (previousTurnState.round===1 || nextTurnState.round===1)
+      && metadataRevision===__initiativeMetadataRevision && !__navigationDesiredState
+      && Array.from(__activeLabelEntriesById.values()).some(entry=>entry.thiefReflexes)) {
+    await reconcileStateWithItems(sceneEpoch);
+    if (!__isCurrentSceneOperation(sceneEpoch,"reflex-order",{metadataRevision})) return;
+  }
   if (!st || !Array.isArray(st.order) || st.order.length === 0) {
     // A new combat's first turn is a turn change even for the creature that was in turn when the order was emptied.
     __lastActiveId = null;
@@ -13196,7 +13213,7 @@ try {
 
     btnPrev.addEventListener("click", async () => {
     const sceneEpoch = currentSceneEpoch();
-    const st = __latestInitiativeState || await getSceneState();
+    const st = restoreReflexOrder(__latestInitiativeState || await getSceneState(),__activeLabelEntriesById);
     if (!__isCurrentSceneOperation(sceneEpoch, "navigation-click")) return;
     if (!st || !st.order || st.order.length === 0) return;
     const nextBase = advanceInitiativeState(st, -1);

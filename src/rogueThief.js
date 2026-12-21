@@ -29,3 +29,9 @@ export function sneakNote(item,turnKey) {
   return "Furtività Suprema · "+half.toLocaleString("it")+" m. "+(total>half
     ? "Limite superato nel turno." : "Hai vantaggio su Des (Furtività) se resti entro questo limite per tutto il turno.");
 }
+
+export function hasReflexes(card,conditions=[]) {
+  if (!card?.characterBuild?.some(c=>c?.subclassId==="ladro-furfante" && c.level>=17)) return false;
+  if (conditions.some(c=>c?.active!==false && /^(sorpreso|surprised)$/i.test(c?.condition))) return false;
+  return getEnabledClassFeatures(card).some(f=>f.id==="ladro-furfante-riflessi-da-furfante");
+}
