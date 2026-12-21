@@ -3,6 +3,7 @@
 // { resources, tempHp, deathSaves, updatedAt }
 // - resources: classFeatureState.resources of the token (spell slots, Pact slots, class and feat resources);
 // - tempHp: the temporary hit points (meta.tempHp);
+// - phantomTrinkets: individual soul trinkets, including those left behind. An empty list means all are gone.
 // - rageSaveDC: the DC reached after using Relentless Rage, until the next rest;
 // - deathSaves: the death save tally (meta.deathSaves);
 // - attitude: the character's faction, only PG («pc») or ally (lot S1 of docs/STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md).
@@ -24,7 +25,7 @@ export const ACTOR_STATE_ARCHIVE_SECTION = "state";
 // The active spells a token holds, inside its plugin metadata (spells.js).
 const SPELLS_FIELD = `${ID}/spells`;
 // The fields of the token's plugin metadata whose change may change the state.
-export const ACTOR_STATE_META_FIELDS = Object.freeze([CLASS_FEATURE_STATE_FIELD, "rageSaveDC", "tempHp", DEATH_SAVES_FIELD, "attitude", "conditions",
+export const ACTOR_STATE_META_FIELDS = Object.freeze([CLASS_FEATURE_STATE_FIELD, "phantomTrinkets", "rageSaveDC", "tempHp", DEATH_SAVES_FIELD, "attitude", "conditions",
   SPELLS_FIELD]);
 // Lot S1: the factions the archive remembers for a character.
 const REMEMBERED_ATTITUDES = new Set(["pc", "ally"]);
@@ -131,6 +132,18 @@ function carriedEffectOnToken(entry, tokenId) {
   return { pill, spell };
 }
 
+function archivedTrinkets(entries) {
+  const ids=new Set();
+  const tokens=[];
+  for (const token of entries) {
+    if (typeof token?.id!=="string" || !token.id || ids.has(token.id)
+      || typeof token.spirit!=="string" || !token.spirit.trim()) continue;
+    ids.add(token.id);
+    tokens.push({id:token.id,spirit:token.spirit.trim().slice(0,80),carried:token.carried===true});
+  }
+  return tokens;
+}
+
 function sortedResources(resources) {
   return Object.fromEntries(Object.keys(resources).sort().map((poolId) => [poolId, resources[poolId]]));
 }
@@ -150,6 +163,7 @@ export function actorStateFromMeta(meta = {}) {
   const attitude = rememberedActorAttitude(source.attitude);
   return {
     resources: sortedResources(normalizeClassFeatureState(source[CLASS_FEATURE_STATE_FIELD]).resources),
+    ...(Array.isArray(source.phantomTrinkets)?{phantomTrinkets:archivedTrinkets(source.phantomTrinkets)}:{}),
     ...(Number.isSafeInteger(source.rageSaveDC) && source.rageSaveDC>10 && source.rageSaveDC%5===0 ? {rageSaveDC:source.rageSaveDC} : {}),
     tempHp: nonNegativeInteger(source.tempHp),
     deathSaves: tally(source[DEATH_SAVES_FIELD]),
@@ -163,6 +177,7 @@ export function normalizeActorStateValue(value) {
   if (!plainObject(value)) return null;
   const state = actorStateFromMeta({
     [CLASS_FEATURE_STATE_FIELD]: { resources: plainObject(value.resources) ? value.resources : {} },
+    phantomTrinkets: value.phantomTrinkets,
     rageSaveDC: value.rageSaveDC,
     tempHp: value.tempHp,
     [DEATH_SAVES_FIELD]: value.deathSaves,
@@ -179,8 +194,8 @@ export function sameActorState(left, right) {
   const a = normalizeActorStateValue(left);
   const b = normalizeActorStateValue(right);
   if (!a || !b) return a === b;
-  return JSON.stringify([a.resources, a.rageSaveDC, a.tempHp, a.deathSaves, a.attitude || "", a.carriedEffects ?? null])
-    === JSON.stringify([b.resources, b.rageSaveDC, b.tempHp, b.deathSaves, b.attitude || "", b.carriedEffects ?? null]);
+  return JSON.stringify([a.resources, a.phantomTrinkets, a.rageSaveDC, a.tempHp, a.deathSaves, a.attitude || "", a.carriedEffects ?? null])
+    === JSON.stringify([b.resources, b.phantomTrinkets, b.rageSaveDC, b.tempHp, b.deathSaves, b.attitude || "", b.carriedEffects ?? null]);
 }
 
 /**
@@ -216,6 +231,10 @@ export function actorStateRestoreMeta(meta = {}, value = null, { appeared = fals
     }
   }
 
+  if (target.phantomTrinkets && JSON.stringify(current.phantomTrinkets)!==JSON.stringify(target.phantomTrinkets)) {
+    next.phantomTrinkets=target.phantomTrinkets;
+    changed=true;
+  }
   if (current.rageSaveDC !== target.rageSaveDC) {
     if (target.rageSaveDC) next.rageSaveDC = target.rageSaveDC;
     else delete next.rageSaveDC;

@@ -123,6 +123,8 @@ export function createActorStateArchive({
     await archive.store.update(archive.roomId, ACTOR_ARCHIVE_KIND_ACTOR, actorProfileId, (record) => {
       const stored = normalizeActorStateValue(record.sections[ACTOR_STATE_ARCHIVE_SECTION]?.value);
       const next = !state.attitude && stored?.attitude ? { ...state, attitude: stored.attitude } : { ...state };
+      // Undoing the very first capture removes the field from the token.
+      if (stored?.phantomTrinkets && !next.phantomTrinkets) next.phantomTrinkets=[];
       if (sameActorState(stored, next)) return record;
       const updatedAt = seed ? 1 : keepDate && stored?.updatedAt ? stored.updatedAt : now();
       const written = withLocalActorArchiveSection(record, ACTOR_STATE_ARCHIVE_SECTION, { ...next, updatedAt });
@@ -180,6 +182,7 @@ export function createActorStateArchive({
         const fromToken = actorStateFromMeta(metaOf(primaryByActor.get(actorProfileId)));
         const backfill = {
           ...(!state.attitude && fromToken.attitude ? { attitude: fromToken.attitude } : {}),
+          ...(!state.phantomTrinkets && fromToken.phantomTrinkets ? {phantomTrinkets:fromToken.phantomTrinkets} : {}),
           ...(!Array.isArray(state.carriedEffects) ? { carriedEffects: fromToken.carriedEffects } : {}),
         };
         if (!Object.keys(backfill).length) continue;

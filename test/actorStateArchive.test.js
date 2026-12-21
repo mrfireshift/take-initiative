@@ -600,3 +600,43 @@ test("Verifica: Aiuto cancellato da un'altra scrittura subito dopo il ripristino
   assert.deepEqual([items[0].metadata[META].hp, items[0].metadata[META].hpMax], [30, 35]);
   assert.equal(live.timers.length, 0, "the second restore is not checked again");
 });
+
+test("L9l · i pegni del Fantasma seguono il personaggio tra scene, anche dopo aver speso l’ultimo",async()=>{
+  const owned=[{id:"soul-1",spirit:"Eco",carried:true},{id:"soul-2",spirit:"Neve",carried:false}];
+  const first=scene([token("a",{})]);
+  const one=service(first);
+  await one.archive.restore(["a"],{sceneEpoch:1});
+  assert.equal((await one.stored()).value.phantomTrinkets,undefined);
+  await one.change(items=>{items[0].metadata[META].phantomTrinkets=owned;});
+  assert.deepEqual((await one.stored()).value.phantomTrinkets,owned);
+  const local={hp:7,conditions:{instances:[{id:"local"}]}};
+  const second=scene([token("b",local)]);
+  const two=service(second,{archiveStore:one.store});
+  assert.deepEqual(await two.archive.restore(["b"],{sceneEpoch:1}),["b"]);
+  assert.deepEqual(second.get()[0],token("b",{...local,phantomTrinkets:owned}));
+  await two.change(items=>{items[0].metadata[META].phantomTrinkets[0].carried=false;});
+  assert.equal((await two.stored()).value.phantomTrinkets[0].carried,false);
+  await two.change(items=>{items[0].metadata[META].phantomTrinkets=[];});
+  assert.deepEqual(await one.archive.restore(["a"],{sceneEpoch:one.nextScene()}),["a"]);
+  assert.deepEqual(first.get()[0].metadata[META].phantomTrinkets,[]);
+  assert.deepEqual(await one.archive.restore(["a"],{sceneEpoch:2}),[]);
+  await one.change(items=>{items[0].metadata[META].phantomTrinkets=owned;});
+  await one.change(items=>{delete items[0].metadata[META].phantomTrinkets;});
+  assert.deepEqual((await one.stored()).value.phantomTrinkets,[]);
+});
+
+test("L9l · un archivio precedente recupera i pegni del token senza copiare riferimenti alla scena",async()=>{
+  const old=service(scene([token("a",{tempHp:3})]));
+  await old.archive.restore(["a"],{sceneEpoch:1});
+  const trinket={id:"soul",spirit:"Eco",carried:true};
+  const local=scene([token("b",{phantomTrinkets:[{...trinket,scene:"old"}]})]);
+  const live=service(local,{archiveStore:old.store});
+  await live.archive.restore(["b"],{sceneEpoch:1});
+  const saved=(await live.stored()).value;
+  assert.equal(saved.updatedAt,1);
+  assert.deepEqual(saved.phantomTrinkets,[trinket]);
+  assert.equal(local.get()[0].metadata[META].tempHp,3);
+  assert.equal(actorStateRestoreMeta({phantomTrinkets:[trinket]},{}),null);
+  assert.equal(sameActorState(saved,{...saved,phantomTrinkets:[]}),false);
+  assert.equal(sameActorState(saved,{...saved,phantomTrinkets:[{...trinket}]}),true);
+});

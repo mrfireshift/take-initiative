@@ -27,7 +27,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 | L6 | Completato | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
 | L7 | Completato | [Indagatore](https://dnd5e.wikidot.com/rogue:inquisitive) e [Pianificatore](https://dnd5e.wikidot.com/rogue:mastermind). Prove, avversario studiato, Aiuto e deviazione. |
 | L8 | Completato | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
-| L9 | L9a–L9k completati | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
+| L9 | Completato | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
 | L10 | Aperto | Ripetere confronto su 180 profili, importazione, multiclasse, comandi annullabili e indicazioni in scheda. Riunire le decisioni residue nel registro comune. |
 
 ## L1 · Prove e Maestria
@@ -193,3 +193,8 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 - Colpi Guidati corregge il tiro e conserva il dado se manca. Squarciare la Mente richiede i danni del Furtivo, propone il TS Saggezza con CD basata su Destrezza e, se necessario, i TS successivi contro Stordito. Dopo il primo uso prima del riposo lungo costa tre dadi.
 - [Prove sui poteri](../../test/rogueSoulknife.test.js) e [sulla console](../../test/pcAttackExecutionIntegration.test.js). Teletrasporto Psichico verifica un massimo di 3 m per punto del dado e la disponibilità della destinazione. Annullare ripristina posizione, dado e bonus.
 - Entrambe le build riuscite. Su 7951 test, Owlbear ne supera 7942 e ne salta 9, VTT ne supera 7950 e ne salta uno.
+
+## L9l · Pegni del Fantasma tra scene
+
+- L’archivio conserva per ogni pegno l’identificativo, lo spirito e se il Ladro lo porta con sé. Un elenco vuoto cancella i pegni precedenti. Se il campo manca in un vecchio archivio, il primo passaggio conserva quelli del token senza alterare la data della scheda.
+- Le [prove](../../test/actorStateArchive.test.js) includono la lettura delle vecchie schede e l’annullamento dopo la prima acquisizione. Entrambe le build riuscite. Su 7953 test, Owlbear ne supera 7944 e ne salta 9, VTT ne supera 7952 e ne salta uno.
