@@ -1,4 +1,5 @@
 import { ID } from "./constants.js";
+import { warriorOfGods } from "./zealot.js";
 import { classSaveHints } from "./barbarianCore.js";
 import { gridGeometryFromBounds, gridRangeDistance } from "./distance3dCore.js";
 import { areaHitsBounds, buildArea, buildCircleArea } from "./aoeGeometryCore.js";
@@ -281,6 +282,7 @@ function targetCandidate(item, dpi = 150) {
     // In Dodge: advantage on a Dexterity save, said on its row (lot T5 of docs/STUDIO_AZIONI_DI_TURNO.md).
     eldritchSources: eldritchMarks(item).map(i=>i.sourceId),
     dodging: isDodging(item),
+    ...(warriorOfGods(meta.initiativeCard)?{warriorOfGods:true}:{}),
     classSaveHints: classSaveHints(meta),
     // Shield Master (lot F8-1 of docs/STUDIO_TALENTI.md): its reminder on a Dexterity save.
     shieldMaster: shieldMasterDexSave(item, "dex"),

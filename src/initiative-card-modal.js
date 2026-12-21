@@ -148,6 +148,7 @@ import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { CONSULT, consultation, spiritSpells } from "./ancestralGuardian.js";
+import { DIVINE_FURY, WARRIOR_GODS } from "./zealot.js";
 import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, stormSoulNotes, stormFuryRule } from "./stormHerald.js";
 import { stormPulseControl } from "./stormHeraldControls.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
@@ -3748,7 +3749,12 @@ function renderClassFeatures() {
           });
           appendFeatureControl(button);
         }
-        if (feature.id===STORM_FURY) {
+        if (feature.id===DIVINE_FURY || feature.id===WARRIOR_GODS) {
+          const note=document.createElement("small");
+          note.textContent=feature.id===DIVINE_FURY ? "In Ira, primo colpo con arma nel tuo turno. Scegli il tipo in Statistiche."
+            : "Chi ti riporta in vita senza altri effetti non spende componenti materiali. Esclusa la non morte.";
+          appendFeatureControl(note);
+        } else if (feature.id===STORM_FURY) {
           const choice=stormEnvironment(enabled);
           const note=document.createElement("small");
           note.textContent="Configura l’ambiente dell’Aura Tempestosa.";
@@ -6800,6 +6806,7 @@ function setEditing(active) {
   $("passivePerceptionInput").value = profile.passivePerception ?? "";
   for (const field of PASSIVE_SKILL_FIELDS) $(`${field}Input`).value = profile[field] ?? "";
   $("speedInput").value = profile.speed ?? "";
+  $("zealotDamage").value = profile.zealotDamage || "";
   $("barbarianEquipment").value = profile.barbarianEquipment || "";
   for (const key of ["str","con"]) $("score-"+key).value=profile.barbarianScores?.[key] ?? "";
   $("primalChampion").checked=profile.barbarianScores?.champion===true;
@@ -6964,6 +6971,7 @@ function syncBarbarianTraining(profile) {
   panel.hidden = !!draftMonsterProfile || !profile.characterBuild.some(c => c.classId === "barbaro");
   if (panel.hidden) return;
   syncBarbarianScores(profile);
+  $("zealotTraining").hidden=!getEnabledClassFeatures(profile).some(f=>f.id===DIVINE_FURY);
   const equipment = $("barbarianEquipment").value;
   const ac = barbarianAC({...profile, barbarianEquipment:equipment,
     abilityModifiers:Object.fromEntries(ABILITY_KEYS.map(key => [key, $("ability-"+key)?.value ?? ""]))});
@@ -7531,6 +7539,7 @@ function collectCardFields() {
     ...(!$("kensei-training").hidden || profile.monkKensei ? {monkKensei:collectKensei()} : {}),
     ...((!$("barbarianTraining").hidden && !$("barbarianScores").hidden && ($("score-str").value || $("score-con").value)) ||
         Object.hasOwn(profile,"barbarianScores") ? {barbarianScores:draftBarbarianScores()} : {}),
+    ...($("zealotDamage").value || Object.hasOwn(profile,"zealotDamage") ? {zealotDamage:$("zealotDamage").value} : {}),
     ...($("barbarianEquipment").value || Object.hasOwn(profile, "barbarianEquipment")
       ? {barbarianEquipment:$("barbarianEquipment").value} : {}),
     ...($("monkEquipment").value || Object.hasOwn(profile, "monkEquipment")

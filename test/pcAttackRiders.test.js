@@ -159,3 +159,26 @@ test("3B-1 riders: Dread Ambusher while its pill is on the ranger; Call the Hunt
   const huntOption = option(riderOptions({ action: rapier, sourceItem: hunter, targetItem: ghoul(), turnState: ownTurn }), hunt);
   assert.deepEqual([huntOption.available, huntOption.dice], [true, "1d6"]);
 });
+
+test("BA7c1 · Furia Divina sul primo colpo con arma del turno, tipo stabile, critico e tiro controllato",()=>{
+  const path="barbaro-cammino-dello-zelota",id=path+"-furia-divina";
+  const zealot=actor([{classId:"barbaro",level:9,subclassId:path},{classId:"guerriero",level:2}],
+    {conditions:[{condition:"Ira",active:true}]});
+  zealot.metadata[META].initiativeCard.zealotDamage="radiant";
+  const choices=(sourceItem,turnState=ownTurn)=>option(pcAttackRiderOptions({action:bow,sourceItem,targetItem:ghoul(),turnState}),id);
+  const first=choices(zealot);
+  assert.deepEqual(first.types,["radiant"]);
+  assert.deepEqual([first.mandatory,first.rollBonus],[true,4]);
+  const shoot=(sourceItem,extra={})=>plan({action:bow,sourceItem,...extra});
+  const missed=after(shoot(zealot,{outcome:"miss",componentAmounts:{}}),zealot);
+  assert.ok(choices(missed).available);
+  assert.throws(()=>shoot(missed),/Furia Divina/);
+  const damage={id,type:"radiant",amount:10};
+  assert.throws(()=>shoot(missed,{riders:[{...damage,type:"necrotic"}]}),/tipo di danno/);
+  assert.throws(()=>shoot(missed,{riders:[{...damage,amount:11}]}),/1d6/);
+  const critical=shoot(missed,{outcome:"critical",riders:[{...damage,amount:16}]});
+  assert.equal(critical.change.afterHP,7);
+  assert.equal(choices(after(critical,missed)).available,false);
+  assert.equal(choices(missed,ghoulTurn).available,false);
+  assert.equal(choices(missed,null).mandatory,false);
+});

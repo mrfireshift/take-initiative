@@ -129,3 +129,20 @@ test("BA3a · Istinto Ferino, Des, Allerta e contributi multiclasse senza doppia
   assert.equal(check(both,{abilityModifiers:{dex:1,wis:-1,int:0,cha:0}}).modifier,1);
   assert.equal(check(both,{abilityModifiers:{}}).modifier,null);
 });
+
+test("BA7c1 · Guerriero degli Dei segnala l’esenzione solo per il ritorno alla vita dello Zelota",async()=>{
+  const items=[creature("hero"),creature("orc")];
+  items[0].metadata[META].initiativeCard={characterBuild:[{classId:"barbaro",level:3,subclassId:"barbaro-cammino-dello-zelota"}]};
+  const obr={scene:{getMetadata:async()=>({[STATE]:{order:["hero","orc"],current:0,round:1}}),
+    items:{getItems:async query=>typeof query==="function"?items.filter(query):items,onChange:()=>()=>{}},
+    grid:{getDpi:async()=>150}}};
+  const provider=createSpellUnifiedPanelSceneProvider(obr);
+  for (const spellId of ["revivify","raise-dead","resurrection","true-resurrection","reincarnate","spare-the-dying","fireball"]) {
+    const contract=buildSpellUnifiedPanelContract({spellId});
+    const view=buildUnifiedPanelViewModel({contract,session:createSpellPanelSession({contract,casterId:"caster",targetIds:["hero"]}),
+      selectedCatalogKey:spellId,casterOptions:[{value:"caster",label:"Caster"}],targetCandidates:await provider.getTargetCandidates(spellId)});
+    const doc={createElement:tag=>new FakeNode(doc,tag),createTextNode:()=>new FakeNode(doc,"#text")};
+    const notes=renderTargetMatrix(doc,view,{}).querySelectorAll(".unified-target-row__note");
+    assert.equal(notes.filter(n=>/Guerriero degli Dei/.test(n.textContent)).length,["fireball","spare-the-dying"].includes(spellId)?0:1,spellId);
+  }
+});

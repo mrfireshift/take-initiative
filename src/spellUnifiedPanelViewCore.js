@@ -1,3 +1,4 @@
+import { warriorSpellIds } from "./zealot.js";
 import {
   buildSpellPanelViewModel,
   spellPanelValidationMessage,
@@ -331,6 +332,7 @@ function normalizeTargetCandidates(
       ...(candidate?.damageDefenses ? { damageDefenses: clone(candidate.damageDefenses) } : {}),
       ...(candidate?.evasion === true ? { evasion: true } : {}),
       ...(candidate?.eldritchSources?.length ? { eldritchSources:candidate.eldritchSources } : {}),
+      ...(candidate?.warriorOfGods ? { warriorOfGods:true } : {}),
       ...(candidate?.classSaveHints ? { classSaveHints:candidate.classSaveHints } : {}),
       ...(candidate?.dodging === true ? { dodging: true } : {}),
       ...(candidate?.shieldMaster === true ? { shieldMaster: true } : {}),
@@ -1365,6 +1367,7 @@ export function buildUnifiedPanelViewModel({
     return {
       ...candidate,
       hpPreview: preview,
+      ...(candidate.warriorOfGods && warriorSpellIds.has(contract?.spell?.id) ? { materialNote:"Guerriero degli Dei · senza componenti materiali" } : {}),
       defenseChips: candidateDefenseChips({ candidate, presentation, session, spellId: contract?.spell?.id, damageInputVisible,
         count: preview?.defenseCount }),
       // Shield Master (lot F8-1 of docs/STUDIO_TALENTI.md) beside Dodge.

@@ -144,7 +144,8 @@ const draftLocked=draft=>(!!draft.outcome && !draft.onlyOutcome) || Object.value
 const hits=outcome=>outcome==="hit" || outcome==="critical" || outcome==="failed";
 // Riders and extra components only exist on a hit; a miss sends neither.
 export function chosenRiders(draft) {
-  return hits(draft?.outcome) ? Object.entries(draft.riders || {}).filter(([,rider])=>rider.on).map(([id,rider])=>({id,type:rider.type,amount:rider.amount,
+  return hits(draft?.outcome) ? Object.entries(draft.riders || {}).filter(([,rider])=>rider.on).map(([id,rider])=>({id,type:rider.type,
+    amount:rider.rollBonus!=null && String(rider.amount || "").trim() ? Number(rider.amount)+rider.rollBonus : rider.amount,
     ...(rider.slotLevel?{slotLevel:rider.slotLevel}:{}),...(rider.bonus?{bonus:true}:{}),...(rider.onHit?{onHit:true}:{})})) : [];
 }
 // Activations (maneuvers, Arcane Shot, Stunning Strike…): only with an attack roll. On a miss the console keeps only
@@ -940,18 +941,22 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(!option.available || (state.auto && !option.auto)) state.on=false;
       // One that applies to every hit (Improved Divine Smite) ticks itself, until the GM unticks it for this attack.
       else if(option.auto && !state.touched && !state.on){state.on=true;state.auto=true;}
+      if(option.mandatory) state.on=true;
+      state.rollBonus=option.rollBonus;
+      if(option.types.length===1) state.type=option.types[0];
       const field=name=>row.querySelector(`[data-rider-field="${name}"]`);
       if(option.fixedAmount!=null) {
         state.amount=String(option.fixedAmount);
         field("amount").value=state.amount;
         field("amount").readOnly=true;
       }
-      field("on").checked=state.on;field("on").disabled=busy || !option.available;
+      field("on").checked=state.on;field("on").disabled=busy || !!option.mandatory || !option.available;
       field("amount").hidden=!state.on;field("amount").disabled=busy;
       if(field("type")) field("type").disabled=busy;
       const dice=option.slotLevels?(state.bonus?option.bonus.diceBySlot:option.diceBySlot)[state.slotLevel]:option.dice;
       field("dice").textContent=dice?(draft.outcome==="critical"?`${dice} · critico ${pcAttackCriticalDice(dice)}`:dice):"—";
-      field("amount").placeholder=amountHint(dice && (draft.outcome==="critical"?pcAttackCriticalDice(dice):dice));
+      field("amount").placeholder=option.rollBonus!=null?(draft.outcome==="critical"?"2d6":"1d6")
+        :amountHint(dice && (draft.outcome==="critical"?pcAttackCriticalDice(dice):dice));
       if(field("options")) field("options").hidden=!state.on;
       for(const name of ["slot","bonus","onHit"]) if(field(name)) field(name).disabled=busy || (name==="slot" && option.slotLevels.length===1);
       field("reason").textContent=option.available?option.warning || "":option.reason;

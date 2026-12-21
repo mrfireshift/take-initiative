@@ -115,3 +115,12 @@ test("BA7b2 · Anima Tempestosa del Mare concede nuoto anche senza Ira solo dal 
   assert.equal(swim(6,"tundra").activeMode,"walk");
   assert.equal(swim(6,"mare",false).activeMode,"walk");
 });
+
+test("BA7c1 · Furia Divina conserva il tipo sulla scheda e ammette la vecchia scheda senza scelta",()=>{
+  const card=sanitizeInitiativeCard({...base,zealotDamage:"necrotic"});
+  assert.equal(card.zealotDamage,"necrotic");
+  assert.equal(mergeInitiativeCardFields(card,{armorClass:22}).zealotDamage,"necrotic");
+  assert.equal(mergeInitiativeCardFields(card,{zealotDamage:"radiant"}).zealotDamage,"radiant");
+  assert.equal(mergeInitiativeCardFields(card,{zealotDamage:"acid"}).zealotDamage,"");
+  assert.equal(Object.hasOwn(sanitizeInitiativeCard(base),"zealotDamage"),false);
+});

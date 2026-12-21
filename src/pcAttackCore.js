@@ -5,6 +5,7 @@
 // initiative turn, and components the GM adds on the fly (Booming Blade, Hunter's Mark, a magic weapon).
 // Phase 3A adds the activations on a hit (pcAttackActivationCatalog.js): the class feature's resource, its die,
 // its save and its pill, committed with the attack.
+import { DIVINE_FURY, ZEALOT, divineRider, divineRollBlocker } from "./zealot.js";
 import { PROTECTORS } from "./ancestralGuardian.js";
 import { WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
 import { invocationRuleId } from "./warlockOptions.js";
@@ -862,6 +863,7 @@ function targetNotActedYet(turnState, targetId) {
 }
 
 function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round, turnState = null }) {
+  if (rider.id===DIVINE_FURY && pcAttackSave(attack)) return "Solo con un tiro per colpire.";
   if (rider.id === "barbaro-ira") {
     if (sourceItem?.metadata?.[META_KEY]?.initiativeCard?.barbarianEquipment==="heavy") return "Nessun bonus in armatura pesante.";
     if (attack.weaponAbility && attack.weaponAbility!=="str") return "Solo con Forza.";
@@ -937,6 +939,7 @@ function riderOptionsFor(attack, { sourceItem, targetItem = null, turnState = nu
       ...(slotLevels.length ? { slotLevels, diceBySlot: diceBySlot(false) } : {}),
       ...(rider.bonus && slotLevels.length ? { bonus: { label: rider.bonus.label, diceBySlot: diceBySlot(true) } } : {}),
       ...(rider.onHit ? { onHit: { ...rider.onHit } } : {}),
+      ...(rider.id===DIVINE_FURY ? divineRider(card,!!turn && !reason) : {}),
       ...(rider.id==="barbaro-ira" ? {fixedAmount:Number(pcAttackRiderDice(rider,card)),
         ...(attack.weaponAbility==="str" ? {auto:true} : {warning:"Spunta solo se attacchi con Forza."})} : {}),
       ...(rider.auto ? { auto: true } : {}),
@@ -1660,11 +1663,15 @@ export function pcAttackPreview({
   const hp = targetItem && Number.isFinite(meta.hp) && Number.isFinite(meta.hpMax)
     ? { before: meta.hp, after: miss ? meta.hp : hpChange.afterHP, hpMax: meta.hpMax, ...(formReturn ? { formReturn } : {}) }
     : null;
-  const options = chosenRiders.length && sourceItem ? riderOptionsFor(attack, { sourceItem, targetItem, turnState }) : [];
-  const riderBlock = chosenRiders.map((rider) => {
+  const furyHit=ATTACK_HITS.has(outcome) && card?.characterBuild?.some(c=>c.subclassId===ZEALOT);
+  const options = (chosenRiders.length || furyHit) && sourceItem ? riderOptionsFor(attack, { sourceItem, targetItem, turnState }) : [];
+  const riderBlock = furyHit && options.some(o=>o.mandatory) && !chosenRiders.some(r=>r.id===DIVINE_FURY)
+    ? "Applica Furia Divina al primo colpo con arma." : chosenRiders.map((rider) => {
     const option = options.find((entry) => entry.id === rider.id);
     if (!option) return "Extra non disponibile per questo attaccante.";
     if (!option.available) return `${option.label}: ${option.reason}`;
+    if (option.rollBonus!=null && validAmount(rider.amount)) return option.types.includes(rider.type)
+      ? divineRollBlocker(option,rider.amount,outcome==="critical") : "Verifica il tipo di Furia Divina.";
     if (option.fixedAmount!=null && Number(rider.amount)!==option.fixedAmount) return "Verifica il bonus dell’Ira.";
     if (option.slotLevels && !option.slotLevels.includes(rider.slotLevel)) return `${option.label}: scegli il livello dello slot.`;
     return option.types.includes(rider.type) ? "" : `${option.label}: scegli il tipo di danno.`;
@@ -1845,13 +1852,18 @@ export function buildPcAttackMutation({
   const turn = attackTurn(turnState);
   const sourceMeta = sourceItem.metadata?.[META_KEY] || {};
   // Riders are checked against the live attacker, target and turn: the console may be stale.
-  const options = riderRequests.length ? riderOptionsFor(attack, { sourceItem, targetItem, turnState }) : [];
+  const furyHit=ATTACK_HITS.has(outcome) && sourceMeta.initiativeCard?.characterBuild?.some(c=>c.subclassId===ZEALOT);
+  const options = riderRequests.length || furyHit ? riderOptionsFor(attack, { sourceItem, targetItem, turnState }) : [];
+  if (furyHit && options.some(o=>o.mandatory) && !riderRequests.some(r=>r?.id===DIVINE_FURY))
+    throw new Error("Applica Furia Divina al primo colpo con arma.");
   const chosenRiders = riderRequests.map((request) => {
     const option = options.find((entry) => entry.id === request?.id);
     if (!option) throw new Error("Extra non disponibile per questo attaccante: riapri l'attacco.");
     if (!option.available) throw new Error(`${option.label}: ${option.reason} Riapri l'attacco.`);
     if (option.fixedAmount!=null && Number(request.amount)!==option.fixedAmount) throw new Error("Verifica il bonus dell’Ira.");
     if (!option.types.includes(request.type)) throw new Error(`${option.label}: tipo di danno non valido.`);
+    const rollError=divineRollBlocker(option,request.amount,outcome==="critical");
+    if (rollError) throw new Error(rollError);
     // A smite needs one of its slot levels; the bonus and the on-hit effect exist only where the rider has them.
     const slotLevel = option.slotLevels ? request.slotLevel : null;
     if (option.slotLevels && !option.slotLevels.includes(slotLevel)) throw new Error(`${option.label}: scegli il livello dello slot.`);
