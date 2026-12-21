@@ -147,7 +147,7 @@ export function defaultCantripId(action,sourceItem,pickerEntries=[]) {
 }
 // The map selection drives the target until the GM has decided something for this attack. An outcome the console pressed
 // itself, because it is the only one, is no decision.
-const draftLocked=draft=>(!!draft.outcome && !draft.onlyOutcome) || Object.values(draft.amounts).some(value=>value!=="")
+const draftLocked=draft=>!!draft.redirected || (!!draft.outcome && !draft.onlyOutcome) || Object.values(draft.amounts).some(value=>value!=="")
   || Object.values(draft.riders).some(rider=>rider.on && !rider.auto) || Object.values(draft.activations || {}).some(activation=>activation.on) || draft.extras.length>0
   // An area attack's saves (Immune is the console's own, not the GM's).
   || Object.values(draft.area?.members || {}).some(member=>member.on && member.outcome && member.outcome!=="immune");
@@ -2940,8 +2940,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       return [{trigger:"damage",attackerId:presentation.item?.id || sourceId,targetIds,range:attack?.range==="melee"?"melee":attack?.range==="ranged"?"ranged":"",
         attackRoll:false,critical:false,damageTypes:(attack?.components || []).map(component=>component.type)}];
     }
-    if(!presentation || !draft || launching() || isArea() || !draft.targetId || !draft.outcome) return null;
+    if(!presentation || !draft || launching() || isArea() || !draft.targetId) return null;
     const outcome=draft.outcome,hit=outcome==="hit" || outcome==="critical";
+    if(!outcome) {
+      if (!resolved() || !pcAttackOutcomesFor(resolved()).includes("miss")) return null;
+      return [{trigger:"targeted",attackerId:presentation?.item?.id || sourceId,targetIds:[draft.targetId],attackRoll:true}];
+    }
     if(!hit && outcome!=="failed" && outcome!=="passed" && outcome!=="miss") return null;
     const attack=resolved(),range=attack?.range==="melee"?"melee":attack?.range==="ranged"?"ranged":"";
     const base={attackerId:presentation.item?.id || sourceId,targetIds:[draft.targetId],range,weaponAttack:rangedWeapon(attack),attackRoll:pcAttackOutcomesFor(attack).includes("miss"),
@@ -3033,21 +3037,27 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     try {
       const {useReactionFeature,useRedirect}=await import("./reactionFeatureRuntime.js");
       const cloud=candidate.reactionId==="cloud-rune";
-      if(cloud || candidate.reactionId==="redirect-attack") {
+      const misdirect=candidate.reactionId==="misdirection";
+      if(cloud || misdirect || candidate.reactionId==="redirect-attack") {
         const from=cloud?candidate.protectedId:candidate.reactorId, outcome=draft?.outcome;
-        if(!draft || (cloud?!["hit","critical"].includes(outcome):outcome!=="miss") || draft.targetId!==from || !targetById(candidate.redirectId))return;
+        if(!draft || (misdirect?!!outcome:cloud?!["hit","critical"].includes(outcome):outcome!=="miss") || draft.targetId!==from || !targetById(candidate.redirectId))return;
         const current=draft;
         const result=await useRedirect(candidate,api);
         if(!result.ok){setStatus(result.message,"error");return;}
         if(current!==draft || draft.targetId!==from || draft.outcome!==outcome){
           setStatus("Reazione spesa, attacco cambiato. Controlla la cronologia.","warn");return;
         }
+        // Keep the choice while the reaction write refreshes the map's still-selected original target.
         draft.targetId=candidate.redirectId;
-        draft.outcome=cloud?(outcome==="critical"?"critical":""):"hit";
+        draft.redirected=true;
+        draft.outcome=misdirect?"":cloud?(outcome==="critical"?"critical":""):"hit";
         draft.ignored=[];draft.reapplied=[];
         draft.damageReactions=[];
         if(draft.focus)draft.focus.target=draft.targetId;
         renderOutcomes();renderDamage();renderLive();renderMirrorImage();
+        if (misdirect) {
+          setStatus("Fuorviare · reazione spesa. Risolvi il tiro contro la creatura che dava copertura.","ok");return;
+        }
         if (cloud) {
           setStatus("Runa delle Nuvole · usa lo stesso tiro contro la CA del nuovo bersaglio.","ok");return;
         }
@@ -3769,7 +3779,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     requestedSpellId="";
     // Another action (the picker) starts without the previous one's arrow.
     if(fresh) draft=emptyDraft(loaded.action,draft?.targetId || null,requested || defaultCantripId(loaded.action,loaded.item,loaded.picker),switched?"":draft?.attackMode || "");
-    if(draft.targetId && !targetById(draft.targetId)) draft.targetId=null;
+    if(draft.targetId && !targetById(draft.targetId)) {draft.targetId=null;delete draft.redirected;}
     // Vampiric Touch, just cast: its row turns from Lancia into an attack, and the console goes on with it, unless the attack
     // behind holds decisions. An entry gone for any other reason falls back in render().
     const launchGone=!!launchKey && !loaded.picker.some(entry=>entry.key===launchKey);
@@ -3848,7 +3858,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     lifecycle.dispose();
   }
 
-  function chooseTarget() {delete draft.missedTotal;draft.targetId=targetSelect.value || null;draft.ignored=[];draft.reapplied=[];renderLive();renderMirrorImage();}
+  function chooseTarget() {delete draft.redirected;delete draft.missedTotal;draft.targetId=targetSelect.value || null;draft.ignored=[];draft.reapplied=[];renderLive();renderMirrorImage();}
   targetSelect.addEventListener("change",chooseTarget);
   // Another cantrip: other damage (fresh amount), range and notes; the target, outcome and extras stay.
   function selectSpell(spellId) {

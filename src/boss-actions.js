@@ -917,6 +917,10 @@ export function bootBossActions(documentRef=document, overrides={}) {
     }
     if(!draft || view!=="resolve" || !["attack-damage","save-damage"].includes(draft.kind) || !draft.targetId) return null;
     const outcome=outcomeChoice(),hit=outcome==="hit" || outcome==="critical";
+    if(!outcome) {
+      if (draft.kind!=="attack-damage") return null;
+      return [{trigger:"targeted",attackerId:presentation?.item?.id || sourceId,targetIds:[draft.targetId],attackRoll:true}];
+    }
     if(!hit && outcome!=="failed" && outcome!=="passed" && outcome!=="miss") return null;
     const mode=draft.mode || draft.action.execution?.attack?.modes?.[0] || "";
     const base={attackerId:presentation?.item?.id || sourceId,targetIds:[draft.targetId],range:mode==="melee"?"melee":mode==="ranged"?"ranged":"",
@@ -989,9 +993,10 @@ export function bootBossActions(documentRef=document, overrides={}) {
     try {
       const {useReactionFeature,useRedirect}=await import("./reactionFeatureRuntime.js");
       const cloud=candidate.reactionId==="cloud-rune";
-      if(cloud || candidate.reactionId==="redirect-attack") {
+      const misdirect=candidate.reactionId==="misdirection";
+      if(cloud || misdirect || candidate.reactionId==="redirect-attack") {
         const from=cloud?candidate.protectedId:candidate.reactorId, outcome=outcomeChoice();
-        if(!draft || (cloud?!["hit","critical"].includes(outcome):outcome!=="miss") || draft.targetId!==from || busy)return;
+        if(!draft || (misdirect?!!outcome:cloud?!["hit","critical"].includes(outcome):outcome!=="miss") || draft.targetId!==from || busy)return;
         const current=draft;
         const result=await useRedirect(candidate,api);
         if(!result.ok){setStatus(result.message,"error");return;}
@@ -999,8 +1004,12 @@ export function bootBossActions(documentRef=document, overrides={}) {
           setStatus("Reazione spesa, attacco cambiato. Controlla la cronologia.");return;
         }
         chooseTarget(candidate.redirectId);
-        draft.outcome=cloud && outcome!=="critical"?"":"hit";
+        draft.outcome=misdirect || (cloud && outcome!=="critical")?"":"hit";
         draft.critical=outcome==="critical";draft.ignoredDefenses={};draft.damageReactions=[];persistDraft();
+        if(misdirect) {
+          renderDecisions();
+          setStatus("Fuorviare · reazione spesa. Risolvi il tiro contro la creatura che dava copertura.","ok");return;
+        }
         if(cloud) {
           renderDecisions();
           setStatus("Runa delle Nuvole · usa lo stesso tiro contro la CA del nuovo bersaglio.","ok");return;

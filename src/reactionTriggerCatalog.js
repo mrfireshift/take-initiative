@@ -3,6 +3,7 @@
 // it against an event; the prompt (lot R1 on) shows the candidates and its Usa opens the flow named by `flow`.
 //
 // trigger, the moment the plugin sees:
+// - "targeted": an attack roll has a target but no outcome yet (Misdirection).
 // - "hit": the GM picks Hit or Critical in the attack console or the Boss console;
 // - "damage": an outcome with damage (a hit, a failed or a passed save), before Registra;
 // - "miss": the GM picks Miss;
@@ -33,7 +34,7 @@
 // §7.15), records of featCatalog.js with the ids "talento-…"; an "ac-bonus" with proficiency adds the reactor's
 // proficiency bonus (Defensive Duelist).
 
-export const REACTION_TRIGGERS = Object.freeze(["hit", "damage", "miss", "spell-cast", "move-leave", "move-enter", "move-enter-reach", "move-within", "move-brace",
+export const REACTION_TRIGGERS = Object.freeze(["targeted", "hit", "damage", "miss", "spell-cast", "move-leave", "move-enter", "move-enter-reach", "move-within", "move-brace",
   "turn-end-near"]);
 export const REACTION_TIMINGS = Object.freeze(["before", "after"]);
 // "monster-cast" (27/11, Gift of the Gulthias): the monster casts the spell its reaction names on itself, its slot and
@@ -45,7 +46,7 @@ export const REACTION_FLOWS = Object.freeze(["cast-spell", "spell-panel", "use-f
 
 // The option switch of each trigger (reactionPromptOptions in reactionCandidatesCore.js).
 export const REACTION_TRIGGER_OPTION = Object.freeze({
-  hit: "hit", damage: "damage", miss: "miss", "spell-cast": "spellCast",
+  targeted: "hit", hit: "hit", damage: "damage", miss: "miss", "spell-cast": "spellCast",
   "move-leave": "move", "move-enter": "move", "move-enter-reach": "move", "move-within":"move", "move-brace":"move", "turn-end-near": "move",
 });
 
@@ -252,6 +253,10 @@ export const REACTION_TRIGGER_CATALOG = Object.freeze([
     triggers:["hit"], timing:"after", filters:{range:"melee",attackRoll:true}, targetsAttacker:true, lot:"R3c",
     effect:{kind:"retaliation",type:"radiant"}, short:"5 + Sag · radiosi",
     rule:"Quando sei colpito in mischia con la luce accesa puoi infliggere danni radiosi all’attaccante." }),
+  feature({id:"misdirection",label:"Fuorviare",featureIds:["ladro-pianificatore-fuorviare"],
+    triggers:["targeted"],timing:"before",filters:{attackRoll:true},lot:"R3a",
+    effect:{kind:"other"},short:"Devia sulla creatura che offre copertura entro 1,5 m",
+    rule:"Prima del tiro, scegli la creatura che ti offre copertura contro questo attacco."}),
   feature({ id: "redirect-attack", label: "Andatura Ondeggiante", featureIds: ["monaco-via-del-maestro-ubriaco-andatura-ondeggiante"],
     triggers: ["miss"], timing: "before", filters: { range: "melee" }, lot: "R3c",
     effect: { kind: "other" }, short: "1 ki · devia su una creatura visibile entro 1,5 m",

@@ -243,6 +243,7 @@ function why(event, { attacker, caster, mover, target }) {
   switch (event.trigger) {
     case "hit": return `${event.critical ? "Critico" : "Colpo"} di ${attackerName} su ${targetName}${event.range === "melee" ? ", in mischia" : event.range === "ranged" ? ", a distanza" : ""}.`;
     case "damage": return `Danno di ${attackerName} a ${targetName}${types}.`;
+    case "targeted": return `${attackerName} prende di mira ${targetName}.`;
     case "miss": return `${attackerName} manca ${targetName}.`;
     case "spell-cast": {
       const spell = event.spellName || "un incantesimo";
@@ -304,7 +305,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
 
   for (const entry of reactionTriggerEntriesFor(value.trigger)) {
     if (entry.id === "counterspell" && value.spellLevel === 0 && !opts.counterspellCantrips) continue;
-    if (["hit", "damage", "miss"].includes(value.trigger) && !filtersMatch(entry, value)) continue;
+    if (["targeted", "hit", "damage", "miss"].includes(value.trigger) && !filtersMatch(entry, value)) continue;
     for (const reactor of reactors) {
       const isFury=entry.id==="raging-storm";
       if (baseId(reactor.id)===origin && !isFury) continue;
@@ -333,7 +334,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
         if (!protectedList.length || !enabled.some(f=>entry.featureIds.includes(f.id))) continue;
         const {check,trigger,effect}=stormFuryRule(meta.initiativeCard,choice);
         storm={stormChoice:choice,short:check+" · "+effect,rule:trigger+". Conferma distanza e assenza di copertura totale."};
-      } else if (["hit", "damage", "miss"].includes(value.trigger)) {
+      } else if (["targeted", "hit", "damage", "miss"].includes(value.trigger)) {
         protectedList = protectedTargets(entry, reactor, attacker, targets, distance);
       } else if (value.trigger === "spell-cast") {
         if (!caster || !hostile(reactor, caster)) continue;

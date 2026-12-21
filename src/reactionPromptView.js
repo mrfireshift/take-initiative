@@ -36,7 +36,7 @@ export function reactionPromptCandidates({ event = null, items = [], state = nul
     for (const candidate of reactionCandidates(entry, { items, state, options, distance, monsterReactions }).candidates) {
       if (candidate.timing !== phase || !REACTION_PROMPT_LOTS.includes(candidate.lot) || seen.has(candidate.key) || skipped.has(candidate.key)) continue;
       const cloud=candidate.reactionId==="cloud-rune";
-      if (candidate.reactionId === "redirect-attack" || cloud) {
+      if (candidate.reactionId === "redirect-attack" || candidate.reactionId==="misdirection" || cloud) {
         candidate.redirectTargets = redirectChoices(items,candidate.reactorId,entry.attackerId,distance,cloud?candidate.protectedId:"")
           .map(target=>({id:target.id,name:target.name || target.id}));
         if (!candidate.redirectTargets.length) continue;
@@ -262,8 +262,9 @@ export function createReactionPrompt(box, {
       let redirect = null;
       if (candidate.redirectTargets) {
         redirect = element("select");
-        redirect.setAttribute?.("aria-label","Bersaglio visibile della deviazione");
-        for (const target of [{id:"",name:"Bersaglio visibile…"},...candidate.redirectTargets]) {
+        const cover=candidate.reactionId==="misdirection";
+        redirect.setAttribute?.("aria-label",cover?"Creatura che offre copertura":"Bersaglio visibile della deviazione");
+        for (const target of [{id:"",name:cover?"Conferma chi offre copertura…":"Bersaglio visibile…"},...candidate.redirectTargets]) {
           const option = element("option",target.name);
           option.value = target.id;
           redirect.append(option);
