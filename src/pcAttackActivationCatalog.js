@@ -4,6 +4,7 @@
 // and the limits not structured there are read from the printed text (PHB 2014, Xanathar, Tasha) and checked by
 // test/pcAttackActivationCatalog.test.js against the catalog ids.
 // Pure: no SDK, DOM or runtime state.
+import { psiDie } from "./psiWarrior.js";
 import { invocationRuleId } from "./warlockOptions.js";
 import { getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { characterClassLevel, resolveClassFeatureResourceDie } from "./classFeatureCore.js";
@@ -29,9 +30,8 @@ const ONCE_PER_OWN_TURN = Object.freeze({ per: "own-turn" });
 const SUPERIORITY = Object.freeze({ pool: "guerriero-dadi-superiorita" });
 const BARDIC_DIE = Object.freeze({ pool: "bardo-ispirazione-bardica-usi" });
 const ARCANE_SHOT_DICE = Object.freeze({ classId: "guerriero", table: Object.freeze({ 3: "2d6", 18: "4d6" }) });
-// The die of Martial Arts and of Psionic Energy: not structured in the catalog (PHB 2014 monk table, Tasha).
+// The die of Martial Arts: not structured in the catalog (PHB 2014 monk table).
 const MARTIAL_ARTS_DIE = Object.freeze({ 1: "1d4", 5: "1d6", 11: "1d8", 17: "1d10" });
-const PSIONIC_DIE = Object.freeze({ 3: "1d6", 5: "1d8", 11: "1d10", 17: "1d12" });
 const SIZE_NOTE = "Grande o inferiore";
 // Until the end of the attacker's next turn (the boss engine's expiry: actorId is the attacker's id at commit).
 const NEXT_ACTOR_TURN_END = Object.freeze({ mode: "turn-end", actor: "source", remaining: 1, anchor: "next-turn" });
@@ -312,7 +312,7 @@ export function pcAttackActivationDice(activation, card = {}, spec = activation?
     return die ? `1${die}` : null;
   }
   if (dice.martialArts) return withModifier(martialArtsDie(build), dice.plus);
-  if (dice.psionic) return withModifier(tableValue(PSIONIC_DIE, characterClassLevel(build, "guerriero")), dice.plus);
+  if (dice.psionic) return withModifier("1d"+psiDie(characterClassLevel(build, "guerriero")), dice.plus);
   if (dice.table) return tableValue(dice.table, characterClassLevel(build, dice.classId));
   // Species traits: the total character level, or the proficiency bonus, as a flat bonus. weaponDie: from the attack
   // (pcAttackCore.js reads the weapon's formula).

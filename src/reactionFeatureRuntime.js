@@ -7,7 +7,9 @@
 // - planReactionFeatureSpend (R3b, decision E3): the same reaction and resource as operations for the attack's own
 //   command, read again at the commit, so that one Undo gives back the damage, the reaction and the resource.
 import { classFeatureResourceStatus, getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
-import { proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
+import { psiDie } from "./psiWarrior.js";
+import { characterClassLevel } from "./classFeatureCore.js";
+import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { planReactionSpend } from "./reactionTrackerCore.js";
 import { spellSlotPoolId, spellSlotStatus } from "./spellSlotCore.js";
 import { spellSlotSpendOperation } from "./spellSlotSpendCore.js";
@@ -107,6 +109,14 @@ export function planReactionFeatureSpend({ reactorItem = null, reaction = {}, in
   }
   const meta = reactorItem.metadata?.[META_KEY] || {};
   const card = meta.initiativeCard || {};
+  if (entry.id==="protective-field") {
+    const bonus=abilityModifier(card.abilityModifiers,"int");
+    const sides=psiDie(characterClassLevel(card.characterBuild,"guerriero"));
+    const amount=Number(reaction.amount);
+    if (!Number.isInteger(amount) || amount<1 || (bonus!==null && (!Number.isInteger(reaction.die)
+      || reaction.die<1 || reaction.die>sides || amount!==Math.max(1,reaction.die+bonus))))
+      return {ok:false,operations:[],message:"Verifica d"+sides+" e Intelligenza di Campo Protettivo."};
+  }
   if (entry.id==="interception") {
     const bonus=proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild));
     if (!bonus || !Number.isInteger(reaction.die) || reaction.die<1 || reaction.die>10 || Number(reaction.amount)!==reaction.die+bonus)
@@ -138,7 +148,8 @@ export function planReactionFeatureSpend({ reactorItem = null, reaction = {}, in
     if (!pool) return { ok: false, operations: [], message: `${name}: risorsa di ${feature.name} non trovata.` };
     const amount = cost.variable === true ? 1 : Math.max(1, Math.floor(Number(cost.amount) || 1));
     operations.push({ type: "class-feature:adjust-resource", operationId: `${opId}:resource`, sourceId: reactorItem.id, pool,
-      characterBuild: card.characterBuild, abilityModifiers: card.abilityModifiers || null, adjustment: { delta: -amount } });
+      characterBuild: card.characterBuild, abilityModifiers: card.abilityModifiers || null, adjustment: { delta: -amount },
+      ...(entry.id==="protective-field"?{requireAvailable:true}:{}) });
   }
   return { ok: true, operations, message: "" };
 }

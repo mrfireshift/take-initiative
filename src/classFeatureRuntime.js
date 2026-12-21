@@ -9,6 +9,7 @@ import { renewMark } from "./cavalier.js";
 import { MARK, WARD, BRAMBLES } from "./classProgression.js";
 import { replaceBrambles } from "./arcaneArrow.js";
 import { maneuverTargeting, maneuverPlan, relentlessOperation } from "./battleMaster.js";
+import { POWER, MIND, DICE, RECOVER } from "./psiWarrior.js";
 import { COLOSSUS, GIANT, STONE, STORM, runeActive, CLOUD, RUNIC_SHIELD } from "./runeKnight.js";
 import { startSamuraiTurn, closeSamuraiTurn } from "./samuraiTurn.js";
 import { LAST_STAND, SPIRIT, CHARGE, BOND, bondedWeapons, SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
@@ -62,6 +63,7 @@ import {
 } from "./classFeatureCore.js";
 import {
   CLASS_FEATURE_BY_ID,
+  classFeatureResourceStatus,
   CLASS_FEATURE_RESOURCE_POOL_BY_ID,
   getClassFeatureDefinition,
   getAvailableClassFeatures,
@@ -1893,6 +1895,38 @@ export async function finishSamuraiTurn(sourceId) {
   const {operations,metadataPatches}=closeSamuraiTurn(actor);
   requireAppliedEffectsMutation(await runEffectsMutation(operations,{
     kind:"class-feature",label:"Concluso turno extra del Samurai",targetIds:[sourceId],metadataPatches,sceneEpoch}));
+}
+
+export async function usePsiPower(sourceId,id) {
+  const sceneEpoch=currentSceneEpoch();
+  const {stillnessChoices}=await import("./monkDefenseCore.js");
+  const [actor]=await OBR.scene.items.getItems([sourceId]);
+  const turn=(await currentTurnState()).state;
+  const meta=actor?.metadata?.[META_KEY]||{}, card=meta.initiativeCard;
+  if (!isCurrentSceneEpoch(sceneEpoch) || ![POWER,MIND].includes(id)
+    || !getEnabledClassFeatures(card).some(f=>f.id===id)) throw new Error("Privilegio non disponibile.");
+  const operations=[];
+  const adjust=(poolId,delta)=>operations.push({type:"class-feature:adjust-resource",sourceId,
+    operationId:poolId+"-"+Date.now(),pool:CLASS_FEATURE_RESOURCE_POOL_BY_ID.get(poolId),
+    characterBuild:card.characterBuild,adjustment:{delta},requireAvailable:delta<0});
+  const options={kind:"class-feature",label:getClassFeatureDefinition(id).name,targetIds:[sourceId],sceneEpoch};
+  if (id===POWER) {
+    const bonus=monkBonusPlan(actor,turn,id);
+    if (bonus?.reason) throw new Error(bonus.reason);
+    const [pool]=classFeatureResourceStatus({resourceCosts:[{poolId:DICE,amount:1}]},card,meta.classFeatureState).entries;
+    if (pool.current>=pool.maximum) throw new Error("Hai già tutti i dadi psionici.");
+    adjust(RECOVER,-1);
+    adjust(DICE,1);
+    if (bonus) options.metadataPatches=[{id:sourceId,fields:{pcAttackState:{mode:"set",
+      expected:metadataFieldExpectation(meta,"pcAttackState"),value:{...meta.pcAttackState,version:1,monkTurn:bonus.next}}}}];
+  } else {
+    const removals=stillnessChoices(actor).map(c=>({itemId:sourceId,instanceId:c.id}));
+    if (!removals.length || initiativeTurnCreatureId(turn)!==sourceId) throw new Error("Serve un effetto valido a inizio turno.");
+    adjust(DICE,-1);
+    operations.push({type:"condition:remove-instances",targetIds:[sourceId],removals});
+  }
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,options));
+  if (id===MIND) await refreshConditionLabels([sourceId]);
 }
 
 export async function regainSuperiority(sourceId,featureId) {

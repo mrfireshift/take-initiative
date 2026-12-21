@@ -335,11 +335,11 @@ test("an area: Protective Field on one creature of the area, the other as before
   const lyra = { characterBuild: [{ classId: "mago", level: 5, subclassId: "mago-scuola-di-invocazione" }], classFeaturesConfigured: true,
     enabledClassFeatureIds: [], spellSaveDC: 14, quickActions: [cantrips] };
   const psion = { characterBuild: [{ classId: "guerriero", level: 3, subclassId: "guerriero-guerriero-psionico" }], classFeaturesConfigured: true,
-    enabledClassFeatureIds: ["guerriero-guerriero-psionico-potere-psionico-campo-protettivo"] };
+    abilityModifiers:{int:2}, enabledClassFeatureIds: ["guerriero-guerriero-psionico-potere-psionico-campo-protettivo"] };
   await resetScene([token("lyra", 20, 20, { attitude: "enemy", initiativeCard: lyra }),
     token("vex", 30, 30, { attitude: "pc", initiativeCard: rogueCard }), token("dars", 40, 40, { attitude: "pc", initiativeCard: psion })]);
   const field = { reactionId: "protective-field", reactorId: "dars", reactorName: "Dars",
-    featureId: "guerriero-guerriero-psionico-potere-psionico-campo-protettivo", targetId: "vex", amount: 4 };
+    featureId: "guerriero-guerriero-psionico-potere-psionico-campo-protettivo", targetId: "vex", die:2, amount: 4 };
   await runtime.executePcAttackArea({ sourceId: "lyra", actionId: "cantrip", spellId: "tasha-turbine-di-spade",
     members: [{ targetId: "vex", outcome: "failed" }, { targetId: "dars", outcome: "failed" }], componentAmounts: { c1: 10 },
     attackInstanceId: "whirl-r3b4", damageReactions: [field] });

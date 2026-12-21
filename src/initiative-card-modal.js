@@ -143,6 +143,7 @@ import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
 import { colossusReach } from "./transformationTokenSizeCore.js";
+import { POWER, MIND } from "./psiWarrior.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
 import { LAST_STAND, TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
@@ -184,6 +185,7 @@ import {
   resolvePactIntervention,
   useMercy,
   toggleSunShield,
+  usePsiPower,
   regainSuperiority,
   resolveMonkPrivilege,
   applyMonkDiscipline,
@@ -3586,6 +3588,14 @@ function renderClassFeatures() {
           };
           appendFeatureControl(button);
           appendFeatureControl(result);
+        }
+        if (isGM && feature.id===POWER) {
+          appendFeatureControl(classFeatureButton("Recupera un dado · bonus","Una volta per riposo breve o lungo",
+            ()=>usePsiPower(item.id,POWER),"Recuperato un dado psionico."));
+        }
+        if (isGM && feature.id===MIND && stillnessChoices(item).length) {
+          appendFeatureControl(classFeatureButton("Inizio turno · spendi un dado","Termina tutti gli effetti di fascino e paura",
+            ()=>usePsiPower(item.id,MIND),"Terminati fascino e paura."));
         }
         if (isGM && feature.id===TIRELESS) {
           appendFeatureControl(classFeatureButton("Ho tirato iniziativa · +1 Spirito Combattivo","Solo a riserva vuota",

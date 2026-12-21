@@ -22,7 +22,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G6 | Completato (G6a–G6b) | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Completato (G7a–G7c) | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
 | G8 | Completato (G8a–G8b) | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
-| G9 | G9a–G9d completati | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
+| G9 | G9a–G9e completati | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
 | G10 | Aperto | Ricontrollo delle tre fonti, multiclasse, importazione, riposi, Annulla e dubbi da discutere a fine revisione. |
 
 ## G1 · Classe e progressioni comuni
@@ -170,3 +170,10 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - Dal 18° livello si può scegliere di crescere fino a Grande o Enorme. La mappa cerca spazio libero fra le pedine, ripiega su Grande se necessario e conserva la taglia se non c'è spazio. Il tavolo verifica pareti e soffitti. La portata degli attacchi di opportunità aumenta di 1,5 m solo con la taglia Enorme effettiva.
 - [Prove](../../test/runeKnight.test.js) di livello, occupazione, portata e ripristino. In Chrome su host VTT di prova il Guerriero è cresciuto a 3×3 con 5/6 usi, è stato spostato e ha ripreso le dimensioni originali nella nuova posizione con i suoi 20 PF.
 - Entrambe le build riuscite. Su 7728 test, Owlbear ne supera 7719 e ne salta 9, VTT ne supera 7727 e ne salta uno.
+
+## G9e · Dadi psionici, Campo Protettivo e Scudo Mentale
+
+- Il [Guerriero Psionico](https://dnd5e.wikidot.com/fighter:psi-warrior) usa il doppio della competenza per la riserva e il livello da Guerriero per il dado. Il riposo lungo ripristina la riserva. Un'azione bonus consente di recuperare un dado una volta per riposo breve o lungo.
+- Campo Protettivo funziona su di sé e su altre creature visibili entro 9 m. In Attacchi, Boss e Incantesimi il GM inserisce il dado, il plugin applica Intelligenza e il minimo di 1. Con Intelligenza assente si inserisce il totale. La spesa e la riduzione fanno parte del comando del danno.
+- Alla resistenza psichica di Scudo Mentale si aggiunge il comando di inizio turno per terminare insieme fascino e paura al costo di un dado. Il giocatore conferma il momento. In Chrome su host VTT di prova sono sparite entrambe le condizioni, con 11/12 dadi e poi 12/12 dopo il recupero, azione bonus occupata.
+- [Prove](../../test/psiWarrior.test.js) di progressione, limiti, distanze, riposi e Annulla, inclusa la [riduzione nel danno ad area](../../test/damageReactionIntegration.test.js). Entrambe le build riuscite. Su 7731 test, Owlbear ne supera 7722 e ne salta 9, VTT ne supera 7730 e ne salta uno.

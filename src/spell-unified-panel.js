@@ -3668,7 +3668,7 @@ export function bootSpellUnifiedPanel(
         select.value = row.slotLevel;
         select.addEventListener("change", () => { row.slotLevel = select.value; update(); });
         line.append(select);
-      } else if (row.reactionId==="deflect-energy" || row.reactionId==="interception") {
+      } else if (row.reactionId==="deflect-energy" || row.reactionId==="interception" || row.reactionId==="protective-field") {
         deflectInputs(node,line,row,castReactionContext?.items?.find(i=>i.id===row.reactorId),busy,update);
       } else {
         const input = node("input");

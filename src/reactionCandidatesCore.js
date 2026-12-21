@@ -203,8 +203,8 @@ function protectedTargets(entry, reactor, attacker, targets, distance) {
   if (entry.attackerRangeMeters !== null && entry.protects !== "other") {
     if (within(distance, reactor, attacker, entry.attackerRangeMeters) === false) return [];
   }
-  if (entry.id==="cloud-rune" || entry.id==="runic-shield")
-    return targets.filter(target=>target.id===reactor.id ? entry.id==="cloud-rune"
+  if (["cloud-rune","runic-shield","protective-field"].includes(entry.id))
+    return targets.filter(target=>target.id===reactor.id ? entry.id!=="runic-shield"
       : within(distance,reactor,target,entry.rangeMeters)===true);
   switch (entry.protects) {
     case "self":
