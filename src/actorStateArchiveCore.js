@@ -163,7 +163,9 @@ function archivedCompanion(value) {
   if (!plainObject(value) || typeof value.key!=="string" || !value.key.trim() || value.key.length>160) return {};
   const name=typeof value.name==="string" ? value.name.slice(0,120) : "";
   const actorProfileId=typeof value.actorProfileId==="string" && value.actorProfileId.length<=160 ? value.actorProfileId : "";
-  return {rangerCompanion:{key:value.key,name,actorProfileId}};
+  const form=["sky","land","sea"].includes(value.form)?value.form:"";
+  return {rangerCompanion:{key:value.key,name,actorProfileId,...(form?{form}:{}),
+    ...(form && value.replacementReady===true?{replacementReady:true}:{})}};
 }
 
 // The state of a token, from its plugin metadata (without updatedAt).

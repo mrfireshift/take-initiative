@@ -29,7 +29,7 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 | R7 | Completato | [Cacciatore delle Tenebre](https://dnd5e.wikidot.com/ranger:gloom-stalker). Primo turno, iniziativa, movimento, attacco in più, oscurità, TS, recupero di un mancato e reazione. |
 | R8 | Completato | [Viandante dell’Orizzonte](https://dnd5e.wikidot.com/ranger:horizon-walker) e [Uccisore di Mostri](https://dnd5e.wikidot.com/ranger:monster-slayer). Marchi, danni, conversione di tipo, teletrasporti, informazioni, difese e interruzioni. |
 | R9 | Completato | Opzioni di Tasha disattivate in partenza. Sostituzioni di Nemico Prescelto, Esploratore Nato, Consapevolezza Primordiale e Nascondersi in Piena Vista. Ampliamento della lista anticipato in R2b, focus, nuovi stili e versatilità. |
-| R10 | R10a–R10d completati | [Compagno Primordiale](https://dnd5e.wikidot.com/ranger:beast-master) di Tasha. Tre forme, statistiche derivate, comandi alternativi, sostituzione del compagno PHB, ripristino e morte. |
+| R10 | Completato | [Compagno Primordiale](https://dnd5e.wikidot.com/ranger:beast-master) di Tasha. Tre forme, statistiche derivate, comandi alternativi, sostituzione del compagno PHB, ripristino e morte. |
 | R11 | Aperto | [Viandante Fatato](https://dnd5e.wikidot.com/ranger:fey-wanderer) e [Custode degli Sciami](https://dnd5e.wikidot.com/ranger:swarmkeeper). Prove sociali, danni, evocazione, TS, condizioni, movimento, copertura e reazioni. |
 | R12 | Aperto | Verifica del catalogo esteso, tutti i livelli e le scelte, multiclasse, importazione, riposi e annullamento. Trasferire le questioni residue al registro comune. |
 
@@ -205,3 +205,11 @@ Dalla scheda del Ranger il GM conferma la morte entro un’ora e il contatto. Il
 Il riposo non rianima una bestia morta. Per chi usa i tiri salvezza contro morte, zero PF da soli non bastano a far cessare il legame. Alla morte del Ranger la bestia scompare.
 
 [Prove di morte, ripristino e annullamento](../../test/rangerPrimalBeast.test.js). In Chrome fuori iniziativa Luna è tornata da 0 a 60 PF e gli slot disponibili sono passati da quattro a tre. Entrambe le build riuscite. Su 8135 test, Owlbear ne supera 8126 e ne salta 9, VTT ne supera 8134 e ne salta uno.
+
+## R10e · Cambio di mappa e sostituzione al riposo lungo
+
+Il legame archiviato conserva la forma e la disponibilità della sostituzione. All’ingresso nella nuova scena il Ranger si ricollega alla bestia identificata in modo univoco. Mantiene i PF correnti del token. Se ci sono più corrispondenze il GM risolve l’ambiguità.
+
+Alla fine del riposo lungo individuale o di gruppo si può tenere la bestia o evocare una nuova forma in uno spazio libero accanto al Ranger. Il primo ordine chiude la scelta. La ricarica manuale delle risorse non apre una sostituzione. Il cambio di forma libera le prese ed è annullabile con il ripristino del compagno precedente.
+
+[Prove di archivio, riposo e annullamento](../../test/rangerPrimalBeast.test.js). In Chrome sul VTT il riposo lungo dalla scheda ha permesso di sostituire Luna con Nube, Bestia del Cielo da 48 PF. È rimasto un solo token. Entrambe le build riuscite. Su 8138 test, Owlbear ne supera 8129 e ne salta 9, VTT ne supera 8137 e ne salta uno.

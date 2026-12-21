@@ -1,6 +1,6 @@
 import { ID } from "./constants.js";
 import { COMPANION, companionOf, companionDodge, TRAINING, FURY } from "./rangerCompanion.js";
-import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
+import { PRIMAL_BEAST,keepPrimalField } from "./rangerCompanionLink.js";
 import { classActionTurn, monkAttackLimit } from "./monkTurn.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
@@ -75,6 +75,7 @@ export function companionCommandPlan({ranger,beast,target,turn,bond,enabled,requ
   const patch=(item,m,monkTurn,base)=>({id:item.id,fields:{
     hp:assertField(m,"hp"),initiativeCard:assertField(m,"initiativeCard"),conditions:assertField(m,"conditions"),
     ...(item===ranger?{classFeatureState:assertField(m,"classFeatureState")}:{}),
+    ...(item===ranger && primal && m.rangerCompanion?.replacementReady?{rangerCompanion:keepPrimalField(m)}:{}),
     pcAttackState:{mode:"set",expected:bossMetadataSnapshot(m,"pcAttackState"),
       value:{...(base || m.pcAttackState),version:1,monkTurn}}
   }});

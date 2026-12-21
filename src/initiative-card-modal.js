@@ -1319,7 +1319,7 @@ async function takeRest(shortRest, statusId, meditated) {
   status.textContent = "Aggiornamento…";
   status.dataset.tone = "";
   try {
-    await (shortRest ? shortRestClassFeatureResources : resetClassFeatureResources)(item.id, { meditated });
+    await (shortRest ? shortRestClassFeatureResources : resetClassFeatureResources)(item.id, { meditated, longRest:!shortRest });
     if (!sceneLifecycle.isCurrent(sceneOperation)) throw new Error("Scena cambiata: riapri la scheda.");
     await refreshClassFeatureItem();
     if (!sceneLifecycle.isCurrent(sceneOperation)) throw new Error("Scena cambiata: riapri la scheda.");
@@ -4622,7 +4622,18 @@ function renderClassFeatures() {
           } else if (adapter === "resource-only" && isTwinnedSpell(feature)) {
             appendFeatureControl(buildTwinnedSpellControls(feature));
           } else if (feature.id===PRIMAL_BEAST) {
-            if (!active.some(i=>i.featureId===PRIMAL_BEAST)) {
+            const existing=active.find(i=>i.featureId===PRIMAL_BEAST);
+            const saved=item.metadata?.[META_KEY]?.rangerCompanion;
+            const replaceId=existing && saved?.replacementReady && saved.key===existing.instanceId?existing.instanceId:"";
+            if (!existing || replaceId) {
+              if (replaceId) {
+                const prompt=document.createElement("small");
+                prompt.textContent="Fine del riposo lungo · scegli se tenere "+saved.name+" oppure evocare una nuova bestia.";
+                appendFeatureControl(prompt);
+                appendFeatureControl(classFeatureButton("Mantieni "+saved.name,"Concludi la scelta del riposo lungo.",
+                  async()=>{const {keepPrimal}=await import("./rangerPrimalSummon.js");
+                    await keepPrimal(item.id,replaceId);},"Compagno mantenuto."));
+              }
               const form=document.createElement("select"),name=document.createElement("input");
               form.setAttribute("aria-label","Forma del compagno");
               for (const [id,shape] of Object.entries(primalForms)) form.add(new Option(shape.name,id));
@@ -4640,10 +4651,10 @@ function renderClassFeatures() {
               name.addEventListener("input",remember);
               appendFeatureControl(form);
               appendFeatureControl(name);
-              appendFeatureControl(classFeatureButton("Evoca accanto al Ranger","Usa uno spazio libero entro 1,5 m.",
+              appendFeatureControl(classFeatureButton(replaceId?"Sostituisci "+saved.name:"Evoca accanto al Ranger","Usa uno spazio libero entro 1,5 m.",
                 async()=>{const {summonPrimal}=await import("./rangerPrimalSummon.js");
                   if (sourceId!==item?.id) throw new Error("Ranger cambiato.");
-                  await summonPrimal({sourceId,form:form.value,name:name.value});
+                  await summonPrimal({sourceId,form:form.value,name:name.value,replaceId});
                   summonDraft=null;},"Compagno evocato."));
             }
           } else if (adapter === "resource-only") {

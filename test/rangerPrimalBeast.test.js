@@ -505,3 +505,77 @@ test("R10d · una bestia morta non si cura con il riposo breve, una ricorrente a
   meta(id).initiativeCard[FOLLOWS_CHARACTER_FIELD]=true;
   await assert.rejects(back(),/non è morta/);
 });
+
+test("R10e · archivio e trasferimento ritrovano la forma e il token giusto, senza evocare né curare",async()=>{
+  const {actorStateFromMeta,actorStateRestoreMeta}=await import("../src/actorStateArchiveCore.js");
+  await scene();
+  await summon("sea");
+  const {instanceId:key,targetIds:[id]}=bond();
+  meta(id).hp=4;
+  const saved=actorStateFromMeta(meta("r"));
+  assert.deepEqual(saved.rangerCompanion,{key,name:"Luna",form:"sea",actorProfileId:""});
+  const pet=structuredClone(meta(id)),owner=structuredClone(meta("r"));
+  const archived=actorStateRestoreMeta({attitude:"pc",hp:10,hpMax:10,initiativeCard:card()},saved,{appeared:true});
+  for(const ranger of [archived,owner]) {
+    await reset([token("r2",structuredClone(ranger))]);
+    assert.equal(await runtime.syncRangerCompanion("r2"),false);
+    assert.equal(items.length,1);
+    await reset([token("r2",structuredClone(ranger)),token("b2",structuredClone(pet)),token("other",structuredClone(pet))]);
+    assert.equal(await runtime.syncRangerCompanion("r2"),false);
+    await reset([token("r2",structuredClone(ranger)),token("b2",structuredClone(pet))]);
+    assert.equal(await runtime.syncRangerCompanion("r2"),true);
+    assert.deepEqual(meta("r2").classFeatureState.instances.find(i=>i.featureId===primal).targetIds,["b2"]);
+    assert.equal(meta("b2").hp,4);
+    assert.equal(meta("b2").rangerSummon.sourceId,"r2");
+    assert.ok(meta("b2").conditions.instances.every(c=>c.sourceId==="r2" && c.targetId==="b2"));
+    assert.equal(meta("b2").conditions.instances.find(c=>c.activation).activation.actorId,"r2");
+    assert.equal(await runtime.syncRangerCompanion("r2"),false);
+    await runtime.deactivateClassFeature("r2",key);
+    assert.ok(!items.some(i=>i.id==="b2"));
+  }
+});
+
+test("R10e · cambio dopo riposo lungo, annullamento con vecchi PF e blocco del doppio uso",async()=>{
+  for (const group of [false,true]) {
+    await scene();
+    await summon("land");
+    const {instanceId:replaceId,targetIds:[id]}=bond();
+    const swap=()=>summonPrimal({sourceId:"r",form:"sky",name:"Nube",makeImage,replaceId});
+    meta(id).hp=3;
+    await runtime.resetClassFeatureResources("r");
+    await assert.rejects(swap());
+    await runtime.shortRestClassFeatureResources("r");
+    await assert.rejects(swap());
+    if (group) await runtime.takeGroupRest({sourceIds:["r"],longRest:true});
+    else await runtime.resetClassFeatureResources("r",{longRest:true});
+    assert.ok(meta("r").rangerCompanion.replacementReady);
+    await swap();
+    const next=bond().targetIds[0];
+    assert.notEqual(next,id);
+    assert.ok(!items.some(i=>i.id===id));
+    assert.equal(meta(next).hp,32);
+    assert.equal(meta(next).rangerSummon.form,"sky");
+    await assert.rejects(swap());
+    await assert.rejects(summonPrimal({sourceId:"r",form:"land",makeImage,replaceId:bond().instanceId}));
+    await undo();
+    assert.equal(bond().targetIds[0],id);
+    assert.equal(meta(id).hp,3);
+    assert.ok(!items.some(i=>i.id===next));
+    assert.ok(meta("r").rangerCompanion.replacementReady);
+    await undo();
+    assert.ok(!meta("r").rangerCompanion.replacementReady);
+  }
+});
+test("R10e · mantenere il compagno o impartire un ordine chiude la scelta di fine riposo",async()=>{
+  const {keepPrimal}=await import("../src/rangerPrimalSummon.js");
+  await scene();
+  await summon("land");
+  const {instanceId}=bond();
+  await runtime.resetClassFeatureResources("r",{longRest:true});
+  await keepPrimal("r",instanceId);
+  assert.ok(!meta("r").rangerCompanion.replacementReady);
+  await undo();
+  assert.ok(meta("r").rangerCompanion.replacementReady);
+  await order();
+  assert.ok(!meta("r").rangerCompanion.replacementReady);
+});

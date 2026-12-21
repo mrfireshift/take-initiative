@@ -2267,15 +2267,27 @@ export async function syncRangerCompanion(sourceId,sceneEpoch=currentSceneEpoch(
   const primal=instances.find(i=>i.featureId===PRIMAL_BEAST);
   const profile=getInitiativeCard(ranger);
   const enabled=new Set(getEnabledClassFeatures(profile).map(f=>f.id));
-  if (primal) {
-    const {syncPrimal,dismissPrimal}=await import("./rangerPrimalSummon.js");
+  if (primal || saved?.form && !active && enabled.has(PRIMAL_BEAST)) {
+    const {syncPrimal,dismissPrimal,restorePrimal}=await import("./rangerPrimalSummon.js");
     const {primalDead}=await import("./rangerPrimalDeath.js");
     if (!enabled.has(PRIMAL_BEAST) || saved===null || primalDead(sourceMeta)) {
+      if (!primal || primal.sourceId!==sourceId) return false;
       await dismissPrimal(ranger,primal,sceneEpoch,true);
       return true;
     }
-    const beast=items.find(i=>i.id===primal.targetIds[0]);
-    return syncPrimal(ranger,beast,primal,profile,enabled,sceneEpoch);
+    let beast=items.find(i=>i.id===primal?.targetIds?.[0]);
+    if (primal && beast && primal.sourceId===sourceId) {
+      if (saved?.key && primal.instanceId!==saved.key) {
+        await dismissPrimal(ranger,primal,sceneEpoch,true,saved);
+        if (isCurrentSceneEpoch(sceneEpoch)) await syncRangerCompanion(sourceId,sceneEpoch);
+        return true;
+      }
+      return syncPrimal(ranger,beast,primal,profile,enabled,sceneEpoch);
+    }
+    beast=rememberedBeast(items,ranger);
+    if (!beast || !saved?.form || !await restorePrimal(ranger,beast,primal,profile,sceneEpoch)) return false;
+    if (isCurrentSceneEpoch(sceneEpoch)) await syncRangerCompanion(sourceId,sceneEpoch);
+    return true;
   }
   if (!enabled.has(RANGER_COMPANION) || saved===null) {
     if (!active) return false;
@@ -4228,8 +4240,8 @@ function characterResourcePools(sourceItem, profile) {
 }
 
 // The GM's direct recharge in the context menu is a manual override, independent of rest.
-export async function resetClassFeatureResources(sourceId, { meditated = true } = {}) {
-  return resetCharacterResources(sourceId, { meditated });
+export async function resetClassFeatureResources(sourceId, { meditated = true, longRest = false } = {}) {
+  return resetCharacterResources(sourceId, { meditated, longRest });
 }
 
 export async function shortRestClassFeatureResources(sourceId, { meditated = false } = {}) {
@@ -4321,14 +4333,22 @@ function tirelessRest(item,profile,metadataPatches) {
   return [{type:"condition:reconcile-exhaustion",targetIds:[item.id],level:level-1}];
 }
 
-async function resetCharacterResources(sourceId, { shortRest = false, meditated } = {}) {
+function primalRest(item,longRest) {
+  const meta=item?.metadata?.[META_KEY],saved=meta?.rangerCompanion;
+  if (!longRest || !saved?.form || saved.replacementReady || meta.hp===0 ||
+    !meta.classFeatureState?.instances?.some(i=>i.featureId===PRIMAL_BEAST && i.instanceId===saved.key)) return [];
+  return [{id:item.id,fields:{rangerCompanion:{mode:"set",expected:metadataFieldExpectation(meta,"rangerCompanion"),
+    value:{...saved,replacementReady:true}}}}];
+}
+
+async function resetCharacterResources(sourceId, { shortRest = false, meditated, longRest = false } = {}) {
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
   if (!sourceItem) throw classFeatureError("source-not-found");
   const profile = getInitiativeCard(sourceItem);
   // A short rest restores the pools that come back with it at the character's level (Pact Magic, ki, Channel
   // Divinity...); the long rest, every pool.
   const pools = restPools(sourceItem, profile, shortRest, meditated);
-  const metadataPatches=[...resetRageSave(sourceItem),...companionRest(sourceItem,profile,!shortRest)];
+  const metadataPatches=[...resetRageSave(sourceItem),...companionRest(sourceItem,profile,!shortRest),...primalRest(sourceItem,longRest)];
   const prey=endPrey(getClassFeatureState(sourceItem));
   const reset=pools.length || prey.endPreyIds.length;
   const endSoul=[...soulRest(sourceItem),...prey.operations,...(shortRest?tirelessRest(sourceItem,profile,metadataPatches):[])];
@@ -4371,7 +4391,7 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     if (!groupRestBenefits(member, longRest)) continue;
     const item = itemsById.get(member.id);
     const profile = getInitiativeCard(item);
-    metadataPatches.push(...resetRageSave(item),...companionRest(item,profile,longRest));
+    metadataPatches.push(...resetRageSave(item),...companionRest(item,profile,longRest),...primalRest(item,longRest));
     const prey=endPrey(getClassFeatureState(item));
     wards.push(...soulRest(item),...prey.operations);
     if (!longRest) wards.push(...tirelessRest(item,profile,metadataPatches));

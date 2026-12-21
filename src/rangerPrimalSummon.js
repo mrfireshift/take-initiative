@@ -15,7 +15,7 @@ import { endsInside } from "./ghostTerrain.js";
 import { primalDead } from "./rangerPrimalDeath.js";
 import { grappleReleaseRemovals } from "./conditionAutomationCore.js";
 import { companionDodge } from "./rangerCompanion.js";
-import { PRIMAL_BEAST,companionFeature,companionOf } from "./rangerCompanionLink.js";
+import { PRIMAL_BEAST,companionFeature,companionOf,keepPrimalField } from "./rangerCompanionLink.js";
 import { primalBeast,primalLink,primalForms } from "./rangerPrimalBeast.js";
 import { runEffectsMutation,requireAppliedEffectsMutation } from "./effectsMutations.js";
 
@@ -31,7 +31,7 @@ function nearby(ranger,pet,items,dpi,scale) {
   return Number.isFinite(meters) && meters<=1.5 && !endsInside(items,pet,dpi,readAbsoluteElevation);
 }
 
-export async function summonPrimal({sourceId,form,name,makeImage=buildImage,sceneEpoch=currentSceneEpoch()}) {
+export async function summonPrimal({sourceId,form,name,replaceId="",makeImage=buildImage,sceneEpoch=currentSceneEpoch()}) {
   if (await OBR.player.getRole()!=="GM") throw new Error("Evocazione riservata al GM.");
   const [items,dpi,scale,scene]=await Promise.all([OBR.scene.items.getItems(),OBR.scene.grid.getDpi(),
     OBR.scene.grid.getScale(),OBR.scene.getMetadata()]);
@@ -40,13 +40,19 @@ export async function summonPrimal({sourceId,form,name,makeImage=buildImage,scen
   if (!ranger?.position || ranger.layer!=="CHARACTER" || !meta(ranger) || !(dpi>0 && scale?.parsed?.multiplier>0))
     throw new Error("Verifica il Ranger e la scala della mappa.");
   if (primalDead(meta(ranger))) throw new Error("Il Ranger è morto.");
-  if (state?.instances?.some(i=>companionFeature(i.featureId)) || items.some(i=>companionOf(meta(i))?.sourceId===sourceId))
+  const saved=meta(ranger).rangerCompanion;
+  const previous=replaceId && bondOf(ranger,replaceId);
+  if (replaceId && (!previous || saved?.key!==replaceId || !saved.replacementReady))
+    throw new Error("Cambio disponibile al termine di un riposo lungo.");
+  if (state?.instances?.some(i=>companionFeature(i.featureId) && i!==previous) ||
+      items.some(i=>companionOf(meta(i))?.sourceId===sourceId && i.id!==previous?.targetIds?.[0]))
     throw new Error("Termina il legame precedente prima di evocare la bestia.");
   const profile=getInitiativeCard(ranger),features=getEnabledClassFeatures(profile),ids=features.map(f=>f.id);
   const stats=primalBeast(profile,form,new Set(ids));
   const feature=features.find(f=>f.id===PRIMAL_BEAST);
   const instanceId=crypto.randomUUID(),petId=crypto.randomUUID(),turn=scene[ID+"/state"];
-  const plan=planClassFeatureActivation({state,feature,poolsById:CLASS_FEATURE_RESOURCE_POOL_BY_ID,
+  const plan=planClassFeatureActivation({state:previous?planClassFeatureDeactivation(state,replaceId).state:state,
+    feature,poolsById:CLASS_FEATURE_RESOURCE_POOL_BY_ID,
     characterBuild:profile.characterBuild,sourceId,targetIds:[petId],currentRound:turn?.round,
     currentTurnKey:currentInitiativeTurnKey(turn),instanceId,enabledFeatureIds:ids});
   if (!plan.ok) throw new Error("Verifica il legame con la bestia.");
@@ -65,17 +71,21 @@ export async function summonPrimal({sourceId,form,name,makeImage=buildImage,scen
     .map(([dx,dy])=>({x:ranger.position.x+dx*(size.width+dpi)/2,y:ranger.position.y+dy*(size.height+dpi)/2}))
     .find(position=>nearby(ranger,{...pet,position},items,dpi,scale));
   if (!spot) throw new Error("Nessuno spazio libero entro 1,5 m.");
-  const result=await runEffectsMutation([],{sceneEpoch,kind:"class-feature",sourceId,targetIds:[sourceId],
-    label:"Evoca "+label,metadataPatches:[{id:sourceId,fields:{
+  const removals=previous?grappleReleaseRemovals(items,previous.targetIds,item=>meta(item)?.conditions?.instances ?? meta(item)?.conditions):[];
+  const targetIds=[...new Set([sourceId,...removals.map(r=>r.itemId)])];
+  const operations=removals.length?[{type:"condition:remove-instances",removals}]:[];
+  const result=await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",sourceId,targetIds,
+    label:previous?"Sostituisci "+saved.name+" con "+label:"Evoca "+label,metadataPatches:[{id:sourceId,fields:{
       initiativeCard:assertField(ranger,"initiativeCard"),conditions:assertField(ranger,"conditions"),hp:assertField(ranger,"hp"),
       classFeatureState:field(ranger,"classFeatureState",plan.state),
       rangerCompanion:field(ranger,"rangerCompanion",{key:instanceId,name:label,form,actorProfileId:""}),
-    }}],sideEffects:[{type:"ranger-beast:create",sourceId,instanceId,item:{...pet,position:spot}}]});
+    }}],sideEffects:[{type:"ranger-beast:create",sourceId,instanceId,item:{...pet,position:spot}},
+      ...(previous?[{type:"ranger-beast:remove",sourceId,instanceId:replaceId}]:[])]});
   requireAppliedEffectsMutation(result);
   return plan;
 }
 
-export async function dismissPrimal(ranger,bond,sceneEpoch,automatic=false) {
+export async function dismissPrimal(ranger,bond,sceneEpoch,automatic=false,remember=null) {
   checkScene(sceneEpoch);
   if (await OBR.player.getRole()!=="GM") throw new Error("Operazione riservata al GM.");
   checkScene(sceneEpoch);
@@ -91,7 +101,7 @@ export async function dismissPrimal(ranger,bond,sceneEpoch,automatic=false) {
     ...(automatic?{history:{kind:"class-feature",label:"Fine del legame primordiale",payload:{automaticConsequence:true}}}:{}),
     metadataPatches:[{id:sourceId,fields:{conditions:assertField(ranger,"conditions"),hp:assertField(ranger,"hp"),
       classFeatureState:field(ranger,"classFeatureState",plan.state),
-      rangerCompanion:field(ranger,"rangerCompanion",null)}}],
+      rangerCompanion:field(ranger,"rangerCompanion",remember)}}],
     sideEffects:[{type:"ranger-beast:remove",sourceId,instanceId}]}));
   return plan;
 }
@@ -171,4 +181,52 @@ export async function setPrimalMovement(sourceId,instanceId,mode) {
       {id:pet.id,fields:{rangerSummon:assertField(pet,"rangerSummon"),conditions:assertField(pet,"conditions"),
         speedCheckMovement:field(pet,"speedCheckMovement",next)}},
     ]}));
+}
+
+// Reconnect a copied token, never regenerate the creature from the archive.
+// Its HP and other conditions stay on the token, including a pending revival.
+export async function restorePrimal(ranger,beast,previous,profile,sceneEpoch) {
+  checkScene(sceneEpoch);
+  const owner=meta(ranger),pet=meta(beast),saved=owner.rangerCompanion;
+  const summon=pet.rangerSummon,old=companionOf(pet);
+  if (!summon || summon.instanceId!==saved.key || summon.form!==saved.form ||
+      old?.effectId!==PRIMAL_BEAST || old.sourceId!==summon.sourceId || old.parentEffectId!==saved.key ||
+      old.mechanics?.companion?.key!==saved.key || old.mechanics.companion.form!==saved.form) return false;
+  const features=getEnabledClassFeatures(profile),feature=features.find(f=>f.id===PRIMAL_BEAST);
+  const state=previous?planClassFeatureDeactivation(owner.classFeatureState,previous.instanceId).state:owner.classFeatureState;
+  const plan=planClassFeatureActivation({state,feature,poolsById:CLASS_FEATURE_RESOURCE_POOL_BY_ID,
+    characterBuild:profile.characterBuild,sourceId:ranger.id,targetIds:[beast.id],instanceId:saved.key,
+    enabledFeatureIds:features.map(f=>f.id)});
+  if (!plan.ok) return false;
+  const instances=(pet.conditions.instances ?? pet.conditions).map(c=>{
+    if (c.sourceId!==summon.sourceId || (c.parentEffectId!==saved.key && c.mechanics?.primalBond!==saved.key)) return c;
+    const updated={...c,sourceId:ranger.id,sourceName:ranger.name,targetId:beast.id};
+    for (const timing of ["activation","expiry"]) if (c[timing]?.actorId===summon.sourceId)
+      updated[timing]={...c[timing],actorId:ranger.id};
+    return updated;
+  });
+  requireAppliedEffectsMutation(await runEffectsMutation([
+    {type:"condition:set-instances",instancesByTarget:{[beast.id]:instances}},
+  ],{sceneEpoch,kind:"class-feature",sourceId:ranger.id,targetIds:[ranger.id,beast.id],
+    label:"Ricollega il Compagno Primordiale",metadataPatches:[
+      {id:ranger.id,fields:{initiativeCard:assertField(ranger,"initiativeCard"),rangerCompanion:assertField(ranger,"rangerCompanion"),
+        classFeatureState:field(ranger,"classFeatureState",plan.state)}},
+      {id:beast.id,fields:{conditions:assertField(beast,"conditions"),
+        rangerSummon:field(beast,"rangerSummon",{...summon,sourceId:ranger.id})}},
+    ]}));
+  return true;
+}
+
+export async function keepPrimal(sourceId,instanceId) {
+  const sceneEpoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Operazione riservata al GM.");
+  const [ranger]=await OBR.scene.items.getItems([sourceId]);
+  checkScene(sceneEpoch);
+  const owner=meta(ranger);
+  if (!bondOf(ranger,instanceId) || !owner.rangerCompanion?.replacementReady || owner.rangerCompanion.key!==instanceId)
+    throw new Error("Legame primordiale cambiato.");
+  requireAppliedEffectsMutation(await runEffectsMutation([],{sceneEpoch,kind:"class-feature",sourceId,targetIds:[sourceId],
+    label:"Mantieni "+owner.rangerCompanion.name,metadataPatches:[{id:sourceId,fields:{
+      classFeatureState:assertField(ranger,"classFeatureState"),rangerCompanion:keepPrimalField(owner),
+    }}]}));
 }
