@@ -168,6 +168,8 @@ async function projectTempHp({rows,sceneEpoch,isCurrent}) {
   if(isCurrent()) await refreshConditionLabels(updates.map(update=>update.tokenId));
 }
 
+import { infusedWeapon } from "./wildWeapon.js";
+
 // Same command path as a boss attack: the coordinator commits canonical HP and History, then the
 // existing projections (map HP bar, HP text, hpMemory, concentration and save reminders) run once.
 export function createPcAttackRuntime({
@@ -202,6 +204,9 @@ export function createPcAttackRuntime({
     return {item,epoch,scene,turnState:metadata?.[ID+"/state"] || null,isCurrent:()=>isCurrentEpoch(epoch)};
   }
   function attackOf(item,actionId,turnState) {
+    const infusion=infusedWeapon(item,getCard(item),turnState?.round);
+    if (infusion && [infusion.base.id,infusion.thrown.id].includes(actionId))
+      return {...pcAttackAction(actionId===infusion.base.id ? infusion.base : infusion.thrown),wildInfusion:true};
     if(/^unarmed-style-[68]$/.test(actionId)) {
       const current=unarmedStyleAttacks(getCard(item)).find(a=>a.id===actionId);
       if(!current) throw new Error("Verifica Forza e Combattere Senz’Armi in scheda.");
@@ -262,6 +267,8 @@ export function createPcAttackRuntime({
     if(bolt) grantedActions.push(bolt);
     const natural=beastAttack(scope.item,scope.turnState?.round);
     if(natural) grantedActions.push(natural);
+    const infusion=infusedWeapon(scope.item,card,scope.turnState?.round);
+    if (infusion) grantedActions.push(infusion.thrown);
     grantedActions.push(...unarmedStyleAttacks(card));
     if(missile) grantedActions.push(missile.action);
     const picker=pcAttackPickerEntries(card,{activeSpellIds:spellbookActiveSpellIds(scope.item?.metadata?.[`${ID}/meta`]),

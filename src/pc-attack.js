@@ -3285,6 +3285,15 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const arrow=pcAttackMagicArrow(presentation?.action,attackerCard());
     const on=pact || ki || arrow || presentation?.action?.magical===true;
     button.setAttribute("aria-pressed",String(on));
+    if (presentation?.action?.wildInfusion) {
+      button.disabled=true;
+      button.title="Arma Infusa · forza fino al termine dell’Ira.";
+      if (hint) {
+        hint.textContent="Arma Infusa · leggera, lancio 6/18 m. Torna in mano a fine turno.";
+        hint.hidden=false;
+      }
+      return;
+    }
     button.disabled=busy || invalidated || pact || ki || arrow || isMissileReturn(presentation?.action?.id);
     button.title=arrow?"Freccia Magica · modifica l’arco nella scheda.":ki?(presentation?.action?.kenseiWeapon?"Tutt’Uno con la Lama · arma da kensei magica.":"Colpi Ki Potenziati · colpo senz’armi magico."):pact?"Arma del patto · modifica il legame nella scheda.":on?"Arma magica: supera le difese ai danni non magici. La scheda lo ricorda; clic per toglierlo."
       :"Arma magica? Clic per segnarla: la scheda lo ricorda per i prossimi attacchi.";

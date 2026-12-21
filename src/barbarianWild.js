@@ -5,6 +5,7 @@ const wildDetails={
   "1":"Scegli le creature visibili entro 9 m. Su TS Costituzione fallito subiscono 1d12 necrotici. Il d12 dei tuoi PF temporanei è separato.",
   "2":"Teletrasportati in uno spazio libero visibile entro 9 m. Durante l’Ira puoi ripetere con azione bonus.",
   "3":"Evoca lo spirito entro 1,5 m da una creatura visibile entro 9 m. A fine turno esplode. Ogni creatura entro 1,5 m effettua un TS Destrezza o subisce 1d6 da forza. Puoi ripetere con azione bonus.",
+  "4":"Scegli un’arma impugnata. Fino alla fine dell’Ira infligge danni da forza, è leggera e da lancio (6/18 m). Se lascia la mano vi torna alla fine del turno.",
   "8":"Un’altra creatura visibile entro 9 m. Su TS Costituzione fallito subisce 1d6 radianti ed è Accecata fino all’inizio del tuo prossimo turno. Puoi ripetere con azione bonus durante l’Ira.",
 };
 export const AWARENESS=wild+"-consapevolezza-magica";

@@ -381,6 +381,7 @@ export function normalizeClassFeatureState(value) {
       startedRound,
       startedTurnKey: shortText(entry.startedTurnKey, 220),
       ...(entry.wildResolved===true ? {wildResolved:true} : {}),
+      ...(shortText(entry.wildWeaponId,96) ? {wildWeaponId:shortText(entry.wildWeaponId,96)} : {}),
       expiresRound,
       createdAt: Math.max(0, Number(entry.createdAt) || 0),
       ...(shortText(entry.choiceId, 120)

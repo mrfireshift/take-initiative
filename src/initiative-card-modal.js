@@ -149,6 +149,7 @@ import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { CONSULT, consultation, spiritSpells } from "./ancestralGuardian.js";
+import { wildWeapons } from "./wildWeapon.js";
 import { wildSaveControl, wildSpiritControl } from "./barbarianWildControls.js";
 import { WILD_SURGE, AWARENESS, BOLSTER, bolsterChoice, bolsterOptions, bolstered, bolsteredTotal } from "./barbarianWild.js";
 import { SOUL, ADAPTATIONS, soulName } from "./beastForm.js";
@@ -198,6 +199,7 @@ import {
 import {
   activateClassFeature,
   magicSchoolsNearby,
+  infuseWildWeapon,
   resolvePactIntervention,
   useMercy,
   toggleSunShield,
@@ -3539,6 +3541,17 @@ function renderClassFeatures() {
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Ira terminata."));
         }
         if (isGM && feature?.id===STORM_AURA) copy.append(stormPulseControl(item.id,instance,classFeatureButton));
+        if (feature?.id===WILD_SURGE && instance.choiceId==="4") {
+          const weapons=wildWeapons(profile);
+          const weapon=weapons.find(a=>a.id===instance.wildWeaponId);
+          const detail=document.createElement("small");
+          detail.textContent=weapon ? weapon.label+" · forza, leggera, lancio 6/18 m. Torna in mano a fine turno."
+            : instance.wildWeaponId ? "Arma non più in scheda." : "Scegli l’arma impugnata tra gli attacchi in scheda.";
+          copy.append(detail);
+          if (isGM && !instance.wildWeaponId) for (const w of weapons)
+            copy.append(classFeatureButton("Infondi · "+w.label,"Conferma di impugnare quest’arma",
+              ()=>infuseWildWeapon({sourceId:item.id,instanceId:instance.instanceId,weaponId:w.id}),"Arma infusa."));
+        }
         if (isGM && feature?.id===WILD_SURGE && ["1","8"].includes(instance.choiceId)
           && !(instance.choiceId==="1" && instance.wildResolved))
           copy.append(wildSaveControl(item.id,instance,classFeatureButton));

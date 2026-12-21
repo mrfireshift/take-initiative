@@ -233,3 +233,37 @@ test("BA9b5 · spirito entro 1,5 m da una creatura, scoppio al cambio turno, TS 
   await resolve([{id:"t",save:"passed"}]);
   assert.equal(meta("t").hp,300);
 });
+
+test("BA9b6 · Arma Infusa dura fino alla fine dell’Ira e offre il lancio solo per l’arma scelta",async()=>{
+  const {createPcAttackRuntime}=await import("../src/pcAttackExecution.js");
+  const attacks=createPcAttackRuntime({postDamage:async()=>[],refreshLabels:async()=>{},emitFeature:async()=>{}});
+  const request=await raging("4");
+  const sword={kind:"attack",targetMode:"selection",label:"Spada",range:"melee",id:"sword",attackBonus:6,
+    components:[{type:"slashing",formula:"1d8+3"}]};
+  meta("b").initiativeCard.quickActions=[sword,{...sword,id:"axe",label:"Ascia"},{...sword,id:"fist",monkWeapon:"unarmed"}];
+  const infuse=weaponId=>runtime.infuseWildWeapon({...request,weaponId});
+  await assert.rejects(infuse("fist"),/arma/i);
+  await infuse("sword");
+  await assert.rejects(infuse("axe"),/scelta/);
+  const load=id=>attacks.getPcAttackPresentation("b",id);
+  const {action,picker}=await load("sword");
+  assert.equal(action.components[0].type,"force");
+  assert.equal(action.magical,true);
+  assert.equal((await load("axe")).action.components[0].type,"slashing");
+  assert.equal(meta("b").initiativeCard.quickActions[0].components[0].type,"slashing");
+  const thrown=picker.find(a=>a.label.includes("Spada") && /lancio/i.test(a.label)).actionId;
+  assert.deepEqual((await load(thrown)).action.rangeFeet,{normal:20,long:60});
+  await undo();
+  assert.equal((await load("sword")).action.components[0].type,"slashing");
+  await infuse("sword");
+  await setTurn({...turn,round:5});
+  const {sceneIdentity,action:expectedAction}=await load(thrown);
+  assert.equal(expectedAction.range,"ranged");
+  assert.equal(expectedAction.components[0].type,"force");
+  await attacks.executePcAttack({sourceId:"b",targetId:"t",actionId:thrown,sceneIdentity,expectedAction,
+    outcome:"hit",expectedDefenses:{},componentAmounts:{c1:8}});
+  assert.equal(meta("t").hp,292);
+  await runtime.deactivateClassFeature("b",meta("b").classFeatureState.instances.find(i=>i.featureId==="barbaro-ira").instanceId);
+  await assert.rejects(load(thrown),/arma|azione/i);
+  assert.equal((await load("sword")).action.components[0].type,"slashing");
+});

@@ -38,6 +38,7 @@ import {
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { PRESENCE, IMMUNE, checkPresenceTarget, presenceCheck } from "./berserker.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
+import { wildWeapons } from "./wildWeapon.js";
 import { AWARENESS, BOLSTER, bolsterRecipientPool, magicSchool, WILD_SURGE, WILD_REPEAT } from "./barbarianWild.js";
 import { FORM, HUNT, TAIL, SOUL, ADAPTATIONS, beastChoice, jumpId, soulName, soulRest } from "./beastForm.js";
 import { POUNCE } from "./barbarianOptions.js";
@@ -2162,6 +2163,21 @@ export async function useStormSoul(sourceId,choice) {
   if (frost && isCurrentSceneEpoch(sceneEpoch)) await refreshConditionLabels([sourceId]);
 }
 
+export async function infuseWildWeapon({sourceId,instanceId,weaponId}) {
+  const sceneEpoch=currentSceneEpoch();
+  const [source]=await OBR.scene.items.getItems([sourceId]);
+  const turn=await currentTurnState();
+  const {fields}=wildUse(source,turn,instanceId,["4"]);
+  const weapon=wildWeapons(getInitiativeCard(source)).find(a=>a.id===weaponId);
+  if (!weapon) throw new Error("Indica un’arma impugnata in Attacchi.");
+  fields.classFeatureState.value.instances.find(i=>i.instanceId===instanceId).wildWeaponId=weaponId;
+  fields.initiativeCard={mode:"assert",expected:metadataFieldExpectation(source.metadata[META_KEY],"initiativeCard")};
+  const label="Arma Infusa · "+weapon.label;
+  requireAppliedEffectsMutation(await runEffectsMutation([],{sceneEpoch,kind:"class-feature",label,sourceId,targetIds:[sourceId],
+    sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turn.state[field]})),
+    metadataPatches:[{id:sourceId,fields}],history:{kind:"class-feature",label,payload:{featureId:WILD_SURGE,weaponId}}}));
+}
+
 function wildUse(source,{round,turnKey,state},instanceId,choices) {
   const meta=source?.metadata?.[META_KEY],card=meta?.initiativeCard;
   const active=source && activeClassFeatureInstances(getClassFeatureState(source),round);
@@ -2170,6 +2186,7 @@ function wildUse(source,{round,turnKey,state},instanceId,choices) {
     || !active.some(i=>i.featureId==="barbaro-ira" && i.instanceId===surge.parentInstanceId))
     throw new Error("Verifica Impeto Selvaggio e l’Ira attiva.");
   const initial=!surge.wildResolved && surge.startedTurnKey===turnKey;
+  if (!initial && surge.choiceId==="4") throw new Error("Arma già scelta o turno terminato.");
   if (!initial && surge.choiceId==="1") throw new Error("Viti Oscure già risolte o turno terminato.");
   const bonus=initial?null:monkBonusPlan(source,state,WILD_REPEAT);
   if (bonus?.reason) throw new Error(bonus.reason);
