@@ -158,6 +158,7 @@ import { rangerSpellStatus } from "./rangerSpells.js";
 import { ADDITIONAL as RANGER_ADDITIONAL } from "./rangerSpellOptions.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
 import { colossusReach } from "./transformationTokenSizeCore.js";
+import { TWIST, rangerSpellDC } from "./rangerHunterDefense.js";
 import { coverSave, BULWARK, POWER, MIND, LEAP, MOVING, leapRange } from "./psiWarrior.js";
 import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
@@ -4698,10 +4699,20 @@ function renderClassFeatures() {
             note.textContent = visualHint;
             appendFeatureControl(note);
           }
-          // The creature the effect leaves for its target (Beguiling Twist): for the clips, the character unless chosen.
+          // Beguiling Twist starts on the creature that passed the first save.
           const passedBy = runtimeSupport.ready ? featurePassedByLabel(feature.id) : "";
           const passedControl = passedBy ? buildPassedByControl(passedBy) : null;
           if (passedControl) appendFeatureControl(passedControl);
+          if (runtimeSupport.ready && feature.id===TWIST) {
+            const note=document.createElement("small");
+            note.textContent="Dopo un TS riuscito contro fascino o paura, seleziona sulla mappa una creatura diversa. Entrambe devono essere visibili ed entro 36 m. Reazione · TS Saggezza CD "+(rangerSpellDC(profile) ?? "da verificare")+".";
+            appendFeatureControl(note);
+            appendFeatureControl(classFeatureButton("TS superato","Spendi la reazione senza applicare condizioni.",async()=>{
+              await activateClassFeature({sourceId:item.id,featureId:feature.id,choiceId:classFeatureChoiceSelection(choiceControl),
+                twistSave:"passed",passedById:passedControl?.value || ""});
+              passedByChoice={sourceId:"",id:"",name:""};
+            },"Scambio Seducente · reazione usata."));
+          }
           // A species trait with a save (Daunting Roar, Taunt): its DC, and whom to select before Attiva.
           const speciesSave = speciesTraitSave(feature, profile);
           if (speciesSave) {
@@ -4712,7 +4723,7 @@ function renderClassFeatures() {
           const activate = document.createElement("button");
           activate.type = "button";
           const activeInstance = active.find((entry) => entry.featureId === feature.id) || null;
-          const alreadyActive = Boolean(activeInstance) && feature.id!==BULWARK;
+          const alreadyActive = Boolean(activeInstance) && feature.id!==BULWARK && feature.id!==TWIST;
           const canGrantInspiration = adapter === "bardic-inspiration";
           activate.textContent = !runtimeSupport.ready
             ? "Non disponibile"
@@ -4721,6 +4732,7 @@ function renderClassFeatures() {
               : isAuraToggle && alreadyActive
                 ? "Disattiva"
                 : "Attiva";
+          if (runtimeSupport.ready && feature.id===TWIST) activate.textContent="TS fallito";
           const requiredFeatureIds = Array.from(new Set([
             ...(classFeatureAutoActivateParentFeatureId(feature)
               ? []

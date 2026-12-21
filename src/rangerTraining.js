@@ -1,6 +1,10 @@
 import { DEFT, DRUIDIC_WARRIOR, druidicChoices } from "./rangerOptions.js";
 import { CREATURE_TYPES, creatureTypeOf } from "./transformationFormsCore.js";
 
+import { abilityModifier } from "./abilityModifiersCore.js";
+
+export const GLAMOUR="ranger-viandante-fatato-fascino-ultraterreno";
+export const feySkills={inganno:"Inganno",intrattenere:"Intrattenere",persuasione:"Persuasione"};
 export const FAVORED="ranger-nemico-prescelto";
 export const NATURAL="ranger-esploratore-nato";
 export const terrains={arctic:"Artico",coast:"Costa",desert:"Deserto",forest:"Foresta",
@@ -21,7 +25,8 @@ export function sanitizeRangerTraining(value) {
   });
   const languages=three(value?.languages).slice(0,2).map(clean);
   const cantrips=druidicChoices(value);
-  return {...(cantrips.length?{cantrips}:{}),...(languages.some(Boolean)?{languages}:{}),...(regions.some(Boolean)?{terrains:regions}:{}),...(enemies.some(Boolean)?{enemies}:{})};
+  const feySkill=typeof value?.feySkill==="string" && Object.hasOwn(feySkills,value.feySkill)?value.feySkill:"";
+  return {...(feySkill?{feySkill}:{}),...(cantrips.length?{cantrips}:{}),...(languages.some(Boolean)?{languages}:{}),...(regions.some(Boolean)?{terrains:regions}:{}),...(enemies.some(Boolean)?{enemies}:{})};
 }
 
 export function rangerTrainingView(card,features) {
@@ -45,7 +50,12 @@ export function rangerTrainingView(card,features) {
   if (explorer && new Set(languages.map(normalize)).size<2) warnings.push("Esploratore Esperto · scegli due lingue diverse.");
   const druidic=features.some(f=>f.id===DRUIDIC_WARRIOR);
   if (druidic && saved.cantrips?.length!==2) warnings.push("Guerriero Druidico · scegli due trucchetti diversi.");
-  return {enemyCount,terrainCount,enemies,terrains:regions,warnings,...(druidic?{cantrips:saved.cantrips || []}:{}),...(explorer?{languages}:{})};
+  const glamour=features.some(f=>f.id===GLAMOUR);
+  const wis=abilityModifier(card?.abilityModifiers,"wis");
+  if (glamour && !saved.feySkill) warnings.push("Fascino Ultraterreno · scegli una competenza.");
+  if (glamour && wis===null) warnings.push("Fascino Ultraterreno · indica la Saggezza.");
+  return {enemyCount,terrainCount,enemies,terrains:regions,warnings,
+    ...(glamour?{glamour:{skill:saved.feySkill,bonus:wis===null?null:Math.max(1,wis)}}:{}),...(druidic?{cantrips:saved.cantrips || []}:{}),...(explorer?{languages}:{})};
 }
 
 export function enemyLabel(e) {

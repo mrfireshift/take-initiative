@@ -1,6 +1,6 @@
 import { ID } from "./constants.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
-
+import { abilitySaveDC } from "./abilityModifiersCore.js";
 
 const key=ID+"/meta";
 const HUNTER="ranger-cacciatore";
@@ -11,13 +11,32 @@ const hasTactic=(card,id)=>!!card?.characterBuild?.some?.(c=>c.subclassId===HUNT
 export const escapeHorde=item=>hasTactic(item?.metadata?.[key]?.initiativeCard,ESCAPE);
 export const steelWill=meta=>hasTactic(meta?.initiativeCard,STEEL);
 export const steelNote="Volontà di Acciaio · vantaggio al TS contro Spaventato.";
+
+export function rangerSpellDC(profile) {
+  if (profile?.characterBuild?.length===1 && Number.isInteger(profile.spellSaveDC)) return profile.spellSaveDC;
+  const dc=abilitySaveDC(profile,"wis");
+  return dc===null ? null : dc+(profile.otherBonuses?.spellSaveDC || 0);
+}
+export const TWIST="ranger-viandante-fatato-scambio-seducente";
+export function beguiling(meta) {
+  const card=meta?.initiativeCard;
+  return !!card?.characterBuild?.some?.(c=>c.subclassId==="ranger-viandante-fatato" && c.level>=7) &&
+    getEnabledClassFeatures(card).some(f=>f.id===TWIST);
+}
+const twistNote="Scambio Seducente · vantaggio al TS contro Affascinato o Spaventato.";
 export function fearHint(item,effect) {
   const conditions=Array.isArray(effect)?effect.map(e=>e.condition):[effect?.condition,...(effect?.also || [])];
+  if (conditions.some(c=>c==="Affascinato" || c==="Spaventato") && beguiling(item?.metadata?.[key])) return twistNote;
   return conditions.includes("Spaventato") && steelWill(item?.metadata?.[key]) ? steelNote : "";
 }
 export function fearSpellHint(id) {
   if (["fear","weird","xanathar-incuti-paura","xanathar-drago-illusorio","phantasmal-killer","phb2014-punizione-collerica"].includes(id)) return steelNote;
   return ["antipathy-sympathy","eyebite","symbol"].includes(id) ? "Solo se l’effetto spaventa. "+steelNote : "";
+}
+export function beguilingSpellHint(id) {
+  if (["charm-person","xanathar-charme-sui-mostri","hypnotic-pattern","dominate-person","dominate-beast",
+    "dominate-monster","animal-friendship","modify-memory","geas","phb2014-corona-di-follia"].includes(id)) return twistNote;
+  return fearSpellHint(id).replace(steelNote,twistNote);
 }
 const defense=HUNTER+"-tattiche-difensive-difesa-dal-multiattacco";
 

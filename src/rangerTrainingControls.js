@@ -1,6 +1,6 @@
 import { druidCantrips } from "./rangerOptions.js";
 import { CREATURE_TYPES } from "./transformationFormsCore.js";
-import { rangerTrainingView, sanitizeRangerTraining, enemyLevels, terrainLevels, terrains, enemyLabel } from "./rangerTraining.js";
+import { feySkills, rangerTrainingView, sanitizeRangerTraining, enemyLevels, terrainLevels, terrains, enemyLabel } from "./rangerTraining.js";
 
 function element(tag,text="") {
   const node=document.createElement(tag);
@@ -37,17 +37,19 @@ export function rangerEditor(box,card,change,spellLabel=id=>id) {
       second:field("Seconda stirpe"+suffix,data?.second),
     };
   });
+  const feySkill=field("Fascino Ultraterreno · competenza",saved.feySkill,feySkills);
   const regions=terrainLevels.map((level,i)=>field("Terreno prescelto · livello "+level,saved.terrains?.[i],terrains));
   const languages=[0,1].map(i=>field("Esploratore Esperto · lingua "+(i+1),saved.languages?.[i]));
   const options=Object.fromEntries(druidCantrips.map(id=>[id,spellLabel(id)]).sort((a,b)=>a[1].localeCompare(b[1],"it")));
   const cantrips=[0,1].map(i=>field("Guerriero Druidico · trucchetto "+(i+1),saved.cantrips?.[i],options));
   function collect() {
-    return sanitizeRangerTraining({cantrips:cantrips.map(s=>s.value),languages:languages.map(s=>s.value),terrains:regions.map(s=>s.value),
+    return sanitizeRangerTraining({feySkill:feySkill.value,cantrips:cantrips.map(s=>s.value),languages:languages.map(s=>s.value),terrains:regions.map(s=>s.value),
       enemies:enemies.map(row=>Object.fromEntries(Object.entries(row).map(([k,input])=>[k,input.value])))});
   }
   function sync(profile,features) {
     const data=rangerTrainingView({...profile,rangerTraining:collect()},features);
-    box.hidden=!data.enemyCount && !data.terrainCount && !data.languages && !data.cantrips;
+    feySkill.parentElement.hidden=!data.glamour;
+    box.hidden=!data.glamour && !data.enemyCount && !data.terrainCount && !data.languages && !data.cantrips;
     cantrips.forEach((s,i)=>{
       s.parentElement.hidden=!data.cantrips;
       for (const option of s.options) option.disabled=!!option.value && option.value===cantrips[1-i].value;
@@ -65,7 +67,9 @@ export function rangerEditor(box,card,change,spellLabel=id=>id) {
 }
 
 export function rangerSummary(box,training) {
-  if (!training.terrainCount && !training.enemyCount && !training.languages && !training.cantrips) return;
+  if (!training.terrainCount && !training.enemyCount && !training.languages && !training.cantrips && !training.glamour) return;
+  if (training.glamour?.bonus) box.append(element("small","Fascino Ultraterreno · +"+training.glamour.bonus+
+    " alle prove di Carisma, già incluso nei totali."));
   if (training.languages?.length) box.append(element("small","Esploratore Esperto · "+training.languages.join(", ")));
   for (const note of training.warnings) box.append(element("small",note));
   if (training.enemies.length) {

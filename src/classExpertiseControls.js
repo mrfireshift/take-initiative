@@ -141,15 +141,15 @@ export function expertiseSummary(box,card,features,labels,luckButton=null,knackB
     box.append(badge);
   }
   rangerSummary(box,info.training);
-  if (!info.training.terrains.length && !info.ear && !info.choices.length && !info.reliable && !luckButton && !knackButton && !features.some(f=>f.id==="ladro-assassino-competenze-bonus")) return;
+  if (!info.training.glamour && !info.training.terrains.length && !info.ear && !info.choices.length && !info.reliable && !luckButton && !knackButton && !features.some(f=>f.id==="ladro-assassino-competenze-bonus")) return;
   const panel=el("details"),fields=el("div"),ability=el("select"),skill=el("select"),die=el("input"),result=el("output");
   panel.className="expertise-check";
   panel.append(el("summary","Prova con competenza"+(info.reliable?" · Dote Affidabile":"")));
   fields.className="expertise-grid";
   skill.setAttribute("aria-label","Competenza della prova");
   skill.add(new Option("Competenza semplice",""));
-  if (luckButton || info.ear) skill.add(new Option("Senza competenza","none"));
-  for (const s of info.choices) skill.add(new Option(s.name+(s.simple?" · Sussurri":" ×2"),s.id));
+  if (luckButton || info.ear || info.training.glamour) skill.add(new Option("Senza competenza","none"));
+  for (const s of info.choices) skill.add(new Option(s.name+(s.simple?" · "+(s.source==="Fascino Ultraterreno"?s.source:"Sussurri"):" ×2"),s.id));
   ability.setAttribute("aria-label","Caratteristica della prova");
   for (const [key,label] of Object.entries(labels)) ability.add(new Option(label,key));
   die.type="number";

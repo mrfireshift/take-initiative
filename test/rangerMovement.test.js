@@ -77,3 +77,17 @@ test("R8i · il TS della magia offre Contrattacco solo al Ranger designato e sol
   assert.deepEqual(view("hold-person").filter(c=>c.counterSave).map(c=>c.key),["r"]);
   assert.ok(!view("cure-wounds").some(c=>c.counterSave));
 });
+
+test("R11b · Scambio Seducente evidenzia paura e fascino nel pannello incantesimi",()=>{
+  function view(spellId,beguiling) {
+    const contract=buildSpellUnifiedPanelContract({spellId});
+    const session=createSpellPanelSession({contract,casterId:"m"});
+    return JSON.stringify(buildUnifiedPanelViewModel({contract,session,casterOptions:[{value:"m",label:"Mago"}],
+      targetCandidates:[{key:"r",label:"Ranger",beguiling}]}).targets);
+  }
+  for(const spell of ["charm-person","fear","dominate-person","hypnotic-pattern"]) {
+    assert.match(view(spell,true),/Scambio Seducente/);
+    assert.doesNotMatch(view(spell,false),/Scambio Seducente/);
+  }
+  assert.doesNotMatch(view("hold-person",true),/Scambio Seducente/);
+});

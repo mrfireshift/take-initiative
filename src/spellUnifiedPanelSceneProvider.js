@@ -1,7 +1,7 @@
 import { ID } from "./constants.js";
 import { counterTarget } from "./rangerCounter.js";
 import { defendedPrey } from "./rangerSlayerDefense.js";
-import { steelWill } from "./rangerHunterDefense.js";
+import { steelWill, beguiling } from "./rangerHunterDefense.js";
 import { warriorOfGods } from "./zealot.js";
 import { classSaveHints } from "./barbarianCore.js";
 import { gridGeometryFromBounds, gridRangeDistance } from "./distance3dCore.js";
@@ -295,6 +295,7 @@ function targetCandidate(item, dpi = 150) {
     ...(meta.initiativeCard?.characterBuild?.some(c=>c.subclassId==="ladro-pianificatore")
       && getEnabledClassFeatures(meta.initiativeCard).some(f=>f.id===DECEIT)?{soulOfDeceit:true}:{}),
     ...(steelWill(meta)?{steelWill:true}:{}),
+    ...(beguiling(meta)?{beguiling:true}:{}),
     eldritchSources: eldritchMarks(item).map(i=>i.sourceId),
     dodging: isDodging(item),
     ...(warriorOfGods(meta.initiativeCard)?{warriorOfGods:true}:{}),

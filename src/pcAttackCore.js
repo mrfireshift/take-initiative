@@ -923,6 +923,8 @@ function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round
   if (rider.spellIds && !rider.spellIds.includes(attack.cantrip?.spellId)) return rider.spellReason || "Non per questo trucchetto.";
   if ((attack.id === BOLT || attack.cantrip || attack.spell) && !rider.anyAttack && !rider.spellOnly) return "Solo per gli attacchi con arma.";
   if (requires.range && attack.range !== requires.range) return "Solo per gli attacchi in mischia.";
+  if (rider.id==="ranger-viandante-fatato-colpi-terribili" && (attack.spellAttack || attack.source || pcAttackSave(attack)))
+    return "Colpi Terribili richiede un colpo con arma.";
   if (rider.id===PLANAR || rider.id===PREY) {
     if (attack.spellAttack || attack.breath || attack.source || pcAttackSave(attack)) return "Serve un attacco con arma.";
     if (rider.id===PLANAR && (!planarBond(sourceItem.metadata?.[META_KEY],targetItem?.id,turn) ||

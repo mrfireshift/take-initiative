@@ -39,6 +39,7 @@ import {
 import { calculateQuickHPChange, QUICK_HP_MODES, quickHPTempHpPatchField } from "./quickHpCore.js";
 import { getInitiativeCard, initiativeCardBaseExhaustion } from "./initiativeCards.js";
 import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
+import { TWIST, rangerSpellDC } from "./rangerHunterDefense.js";
 import { TIRELESS } from "./rangerOptions.js";
 import { getConditionInstances, refreshConditionLabels } from "./conditions.js";
 import { EXHAUSTION_CONDITION } from "./exhaustionCore.js";
@@ -2999,8 +3000,9 @@ export async function activateClassFeature({
   position = null,
   trinketId = "",
   psiCheck = null,
-  // Beguiling Twist: the creature that made the save, for its clips only.
+  // The Ranger made the triggering save unless the GM chose a different creature.
   passedById = "",
+  twistSave = "failed",
   // Trasformazioni, lotto W2a: the form chosen in the attack console (prepareTransformationFeatureActivation).
   transformationForm = null,
   // 16/11/2026: its portrait on the token ({ url, width, height }), when chosen in the console.
@@ -3393,6 +3395,22 @@ export async function activateClassFeature({
       throw new Error("Protettori già attivi.");
   }
   // The card confirms a success at the table. The console can also compare the actual totals.
+  let resistedTwist=false;
+  if (feature.id===TWIST) {
+    if (!["failed","passed"].includes(twistSave) || !["affascinato","spaventato"].includes(choiceId))
+      throw new Error("Indica la condizione e l’esito del TS Saggezza.");
+    if (passedById && passedById!==sourceId) {
+      if (resolvedTargetIds.includes(passedById)) throw new Error("Scegli una creatura diversa da quella che ha superato il primo TS.");
+      await resolveTargetIds(sourceId,feature,[passedById],profile.characterBuild);
+    }
+    const [target]=await OBR.scene.items.getItems(resolvedTargetIds);
+    const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
+    resistedTwist=twistSave==="passed" || pcAttackTargetConditionImmune(target,choiceId==="spaventato"?"Spaventato":"Affascinato");
+    if (resistedTwist) {
+      feature={...feature,choiceOptions:[],effectPlan:null,trackingMode:"instant",duration:{rounds:null}};
+      choiceId="";
+    }
+  }
   let panacheFailed=false;
   if (feature.id===PANACHE) {
     const [target]=await OBR.scene.items.getItems(resolvedTargetIds);
@@ -3487,6 +3505,12 @@ export async function activateClassFeature({
     sourceItem.name,
     profile.characterBuild,
   ));
+  if (feature.id===TWIST) for (const pill of additions) {
+    if (!pill.saveReminder) continue;
+    const {dcSource,...reminder}=pill.saveReminder;
+    const dc=rangerSpellDC(profile);
+    pill.saveReminder=dc===null ? reminder : {...reminder,dc};
+  }
   if (presence) for (const pill of additions) {
     pill.condition="Spaventato";
     pill.displayLabel="Presenza Intimidatoria";
@@ -3525,6 +3549,11 @@ export async function activateClassFeature({
   }
   const reaction = classFeatureReactionSpend(backlash ? getClassFeatureDefinition(UNSTABLE) : feature,
     currentById.get(sourceItem.id) || sourceItem, turnState.state, spendReaction);
+  if (feature.id===TWIST) {
+    const {creatureCanReact}=await import("./reactionCandidatesCore.js");
+    if (!spendReaction || reaction.alreadyUsed || !creatureCanReact(currentById.get(sourceId)))
+      throw new Error("Scambio Seducente richiede una reazione disponibile.");
+  }
   if (feature.id===SPELL_THIEF) {
     const {creatureCanReact}=await import("./reactionCandidatesCore.js");
     if (reaction.alreadyUsed || !creatureCanReact(currentById.get(sourceId)))
@@ -3732,10 +3761,10 @@ export async function activateClassFeature({
     activationOperations,
     {
       kind: "class-feature",
-      label: panacheFailed ? "Spavalderia · nessun effetto" : studyFailed ? "Combattimento Intuitivo · prova fallita" : backlash ? "Reazione Instabile · "+(backlash.trigger==="damage"?"danno subito":"TS fallito") : `Capacità: ${feature.name}`,
+      label: resistedTwist ? "Scambio Seducente · TS superato o immunità" : panacheFailed ? "Spavalderia · nessun effetto" : studyFailed ? "Combattimento Intuitivo · prova fallita" : backlash ? "Reazione Instabile · "+(backlash.trigger==="damage"?"danno subito":"TS fallito") : `Capacità: ${feature.name}`,
       ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(backlash || stone || reckless || presence || actionPatch || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(backlash || stone || reckless || presence || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,
@@ -3754,7 +3783,7 @@ export async function activateClassFeature({
       [{itemId:sourceId,damage:Number(damage)}],{sceneEpoch:originEpoch,eventId:instanceId}
     ).catch(error=>console.warn("[samurai] concentrazione",error));
   }
-  if (isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
+  if (!resistedTwist && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
     void emitActivationVisual({
       featureId: feature.id,
       sourceId: sourceItem.id,

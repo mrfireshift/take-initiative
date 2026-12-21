@@ -44,6 +44,7 @@ export function expertiseView(card,features) {
   const proficiency=proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild));
   if (ids.has(DEFT)) limits.ranger=1;
   const saved=sanitizeExpertise(card.classExpertise);
+  const training=rangerTrainingView(card,features);
   const choices=[],warnings=[];
   const add=(id,source,simple=false)=>{
     const skill=id==="tool"?{id,name:saved.whisper.tool}:byId.get(id);
@@ -53,7 +54,8 @@ export function expertiseView(card,features) {
       return;
     }
     const mod=skill.ability?abilityModifier(card.abilityModifiers,skill.ability):null;
-    const bonus=mod===null || !proficiency ? null : mod+(simple?1:2)*proficiency;
+    const extra=skill.ability==="cha" && training.glamour?training.glamour.bonus:0;
+    const bonus=mod===null || !proficiency || extra===null ? null : mod+(simple?1:2)*proficiency+extra;
     choices.push({...skill,source,bonus,...(simple?{simple:true}:{}),passive:bonus!==null && skill.field?10+bonus:null});
   };
   if (ids.has(scoutTraining)) for (const id of ["natura","sopravvivenza"]) add(id,"Survivalista");
@@ -63,11 +65,13 @@ export function expertiseView(card,features) {
     if (active.length<limits[key]) warnings.push(label+" · Maestria "+active.length+"/"+limits[key]);
     for (const id of active) add(id,label);
   }
+  const fey=training.glamour?.skill;
+  if (fey && !choices.some(c=>c.id===fey)) add(fey,"Fascino Ultraterreno",true);
   if (ids.has(WHISPERS)) {
     if (saved.whisper) add(saved.whisper.skill,"Sussurri dei Morti",true);
     else warnings.push("Sussurri dei Morti · scegli una competenza dopo il riposo breve o lungo.");
   }
-  return {limits,choices,warnings,proficiency,training:rangerTrainingView(card,features),ear:ids.has(EAR),reliable:ids.has("ladro-dote-affidabile")};
+  return {limits,choices,warnings,proficiency,training,ear:ids.has(EAR),reliable:ids.has("ladro-dote-affidabile")};
 }
 
 export function proficientCheck(card,view,{roll,ability,expert,lie=false,terrain=""}) {
@@ -79,6 +83,8 @@ export function proficientCheck(card,view,{roll,ability,expert,lie=false,terrain
   const used=Math.max(die,view.reliable && expert!=="none"?10:minimum);
   const simple=!expert || view.choices.some(c=>c.id===expert && c.simple);
   const native=["wis","int"].includes(ability) && !["arnesi","tool"].includes(expert) && view.training?.terrains.includes(terrain);
-  const bonus=mod+view.proficiency*(expert==="none"?0:simple && !native?1:2);
+  const extra=ability==="cha" && view.training?.glamour?view.training.glamour.bonus:0;
+  if (extra===null) return null;
+  const bonus=mod+view.proficiency*(expert==="none"?0:simple && !native?1:2)+extra;
   return {used,bonus,total:used+bonus};
 }
