@@ -10,7 +10,7 @@ import { RAPID, SPIRIT, CURVE, CHARGE, IMPROVED_MAGIC, WAR_MAGIC, BOND, SECOND_W
 import { HAND, TRICK } from "./arcaneTrickster.js";
 import { SOUL_POWER, SOUL_DICE, PSI_TELEPORT, GUIDED, soulDie, BLADES, bladeId, isBlade, isSecondBlade } from "./soulknife.js";
 import { companionOf } from "./rangerCompanion.js";
-import { PLANAR, ETHEREAL, PREY } from "./rangerHorizon.js";
+import { PLANAR, ETHEREAL, PREY, DISTANT, HORIZON, distantMode, distantProgress, distantAttack } from "./rangerHorizon.js";
 import { DREAD, GLOOM, STALKER, dreadMode, gloomAttack } from "./rangerGloom.js";
 import { hunterAttack, hunterModes } from "./rangerMultiattack.js";
 import { HUNTER, HORDE, hordeAttack, GIANT_KILLER, giantSize } from "./rangerHunter.js";
@@ -169,6 +169,22 @@ export function warMagicTurn(item,turnState,spell) {
   return {...state,warSpell:spell.id,immediate:false};
 }
 
+const canUseDistant=card=>card?.characterBuild?.some(c=>c.subclassId===HORIZON && c.level>=11) && has(card,DISTANT);
+
+export function distantStepTurn(item,turnState) {
+  const {own,card,state}=turnInfo(item,turnState);
+  if (!canUseDistant(card)) throw new Error("Colpo Distante non disponibile.");
+  if (!turnState?.order?.length) return null;
+  if (!own) throw new Error("Serve il turno del Ranger.");
+  if (state.distantPending) throw new Error("Registra prima l’attacco di Colpo Distante.");
+  const limit=monkAttackLimit(card,item);
+  const open=(hits,used,progress)=>!used && ((hits || 0)<limit || (progress?.targets?.length>=2 && !progress.extra));
+  if (!open(state.attacks,state.actionFeature,state.distant) &&
+      !(state.surge && open(state.surgeAttacks,state.surgeFeature,state.distantSurge)))
+    throw new Error("Non rimangono attacchi per Colpo Distante.");
+  return {...state,distantPending:true};
+}
+
 export function arcaneChargeTurn(item,turnState) {
   const {own,card,state}=turnInfo(item,turnState);
   if (!has(card,CHARGE)) throw new Error("Carica Arcana non disponibile.");
@@ -296,6 +312,10 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
   if (!own) return {reason:"Solo nel turno del personaggio."};
   if (outside || attack?.source || attack?.save || attack?.spell || attack?.cantrip || attack?.mode)
     return {reason:"Un incantesimo, una reazione o un attacco isolato non sono l’azione Attacco."};
+  if (distantMode(mode)) {
+    if (!canUseDistant(card)) return {reason:"Colpo Distante non disponibile."};
+    return distantAttack(state,mode,targetId);
+  }
   if (dreadMode(mode) || mode==="stalker") {
     if (!card.characterBuild?.some(c=>c.subclassId===GLOOM) || attack.spellAttack || attack.id===BOLT || attack.breath)
       return {reason:"Serve un attacco con arma del Cacciatore delle Tenebre."};
@@ -377,7 +397,7 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     const limit = monkAttackLimit(card,item,attack,{attacks:state.surgeAttacks,allAstral:state.surgeAstral});
     const hits = state.surgeAttacks+1;
     if (state.surgeFeature || hits>limit) return {reason:"Azione Impetuosa conclusa."};
-    return {label:"Attacco aggiuntivo "+hits+"/"+limit,next:{...state,...(isBlade(attack.id)?{usedBlade:true}:{}),...(attack.id===CLAWS?{usedClaw:true}:{}),surgeAttacks:hits,
+    return {label:"Attacco aggiuntivo "+hits+"/"+limit,next:{...state,...(canUseDistant(card)?distantProgress(state,targetId,true):{}),...(isBlade(attack.id)?{usedBlade:true}:{}),...(attack.id===CLAWS?{usedClaw:true}:{}),surgeAttacks:hits,
       surgeAstral:attack.id===ARMS && (hits===1 || !!state.surgeAstral),immediate:true,
       qualifies:!!state.qualifies || monkWeaponAllowed(attack,card),sunBolt:!!state.sunBolt || attack.id===BOLT}};
   }
@@ -396,7 +416,7 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     const limit = monkAttackLimit(card,item,attack,state);
     if (state.actionFeature || state.attacks >= limit || ["flurry","arc"].includes(state.bonus)) return {reason:"Azione Attacco conclusa."};
     return {label:"Attacco " + (state.attacks+1) + "/" + limit,
-      next:{...state,...(isBlade(attack.id)?{usedBlade:true}:{}),...(attack.id===CLAWS?{usedClaw:true}:{}),...(attack.id===ARMS || state.allAstral ? {allAstral:attack.id===ARMS && (!state.attacks || !!state.allAstral)} : {}),...(bolt?{sunBolt:true}:{}),attacks:state.attacks+1,immediate:true,qualifies:!!state.qualifies || monkWeaponAllowed(attack,card)}};
+      next:{...state,...(canUseDistant(card)?distantProgress(state,targetId):{}),...(isBlade(attack.id)?{usedBlade:true}:{}),...(attack.id===CLAWS?{usedClaw:true}:{}),...(attack.id===ARMS || state.allAstral ? {allAstral:attack.id===ARMS && (!state.attacks || !!state.allAstral)} : {}),...(bolt?{sunBolt:true}:{}),attacks:state.attacks+1,immediate:true,qualifies:!!state.qualifies || monkWeaponAllowed(attack,card)}};
   }
   if (mode === "fueled") {
     if (state.bonus) return {reason:bonusBlocker(state,mode)};
@@ -433,7 +453,7 @@ export function spiritAdvantage(item,attack,mode) {
 }
 
 export function monkAttackChoices(item, turnState, attack, targetItem = null) {
-  return ["companion","with-companion","attack","blade","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table",...hunterModes,"horde","dread","dread-surge","stalker","sudden","frenzy","giant-killer","retaliation"].flatMap(id => {
+  return ["companion","with-companion","attack","blade","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table",...hunterModes,"horde","dread","dread-surge","stalker","distant","distant-surge","sudden","frenzy","giant-killer","retaliation"].flatMap(id => {
     const plan = monkAttackPlan(item,turnState,attack,id,false,targetItem?.id,targetItem);
     return plan.reason ? [] : [{id,label:plan.label}];
   });

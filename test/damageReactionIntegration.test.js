@@ -460,3 +460,17 @@ test("R5f · Schivata Prodigiosa del Cacciatore dimezza i danni e Annulla restit
   assert.equal(meta("r").hp,30);
   assert.deepEqual(pills("r"),[]);
 });
+
+test("R8e · Difesa Spettrale dimezza i danni e Annulla ripristina PF e reazione",async()=>{
+  const featureId="ranger-viandante-dell-orizzonte-difesa-spettrale";
+  const walker={characterBuild:[{classId:"ranger",level:15,subclassId:"ranger-viandante-dell-orizzonte"}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[featureId]};
+  await resetScene([token("goblin",7,7,{attitude:"enemy",initiativeCard:goblinCard}),
+    token("r",30,30,{attitude:"pc",initiativeCard:walker})]);
+  await attack("r",11,[{reactionId:"spectral-defense",reactorId:"r",reactorName:"r",featureId}]);
+  assert.equal(meta("r").hp,25);
+  assert.deepEqual(pills("r"),["Reazione usata"]);
+  await undoLast();
+  assert.equal(meta("r").hp,30);
+  assert.deepEqual(pills("r"),[]);
+});

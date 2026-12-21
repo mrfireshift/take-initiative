@@ -901,6 +901,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(box.hidden)return;
     const monk=card.characterBuild?.some(c=>c.classId==="monaco");
     const choices=isMissileReturn(action.id) || chosenWeaponCantrip(draft)?[]:monkAttackChoices(item,turn,action,targetById(draft.targetId));
+    if (draft.monkMode===undefined && order?.turnKey===currentInitiativeTurnKey(turn) && order?.distantPending) {
+      draft.monkMode=choices.find(c=>["attack","distant","surge","distant-surge"].includes(c.id))?.id;
+    }
     if (draft.monkMode===undefined && beast && choices.some(c=>c.id==="companion")) draft.monkMode="companion";
     if(giantTarget && draft.targetId===giantTarget && choices.some(c=>c.id==="giant-killer")) {
       draft.monkMode="giant-killer";

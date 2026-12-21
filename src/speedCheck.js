@@ -1,6 +1,7 @@
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { secondStory } from "./rogueThief.js";
+import { ETHEREAL } from "./rangerHorizon.js";
 import { ID } from "./constants.js";
 import { getInitiativeCard, loadInitiativeCard } from "./initiativeCards.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -420,7 +421,11 @@ function conditionSpeedForItem(item, baseSpeedMeters, preferredMode = "walk", sp
     ...(statblockSpeeds ? [statblockSpeeds] : []),
     ...ambushMovement(getConditionInstances(conditions),features,item.id,turnKey),
   ];
-  const resolved = {...resolveConditionSpeed(baseSpeedMeters, instances, spells, preferredMode),secondStory:secondStory(features)};
+  const ethereal = instances.some(entry => entry?.effectId === ETHEREAL && entry.active !== false);
+  if (ethereal) instances.push({ id: "ethereal-terrain", effectId: ETHEREAL, active: true,
+    condition: "Passo Etereo", mechanics: { movement: { ignoreDifficultTerrain: true } } });
+  const resolved = { ...resolveConditionSpeed(baseSpeedMeters, instances, spells, preferredMode),
+    secondStory: secondStory(features), ethereal };
   if (!features.some((feature) => feature?.id === MOBILE_FEATURE_ID)) return resolved;
   const dashed = resolveConditionSpeed(baseSpeedMeters, [...instances, MOBILE_DASH_INSTANCE], spells, preferredMode);
   return { ...resolved, mobileDashCostMultiplier: dashed.movementCostMultiplier };
@@ -531,6 +536,7 @@ function movementResolutionSignature(source) {
     activeMode: source?.activeMode,
     climbing: source?.climbing === true,
     secondStory: source?.secondStory === true,
+    ethereal: source?.ethereal === true,
     speedMeters: source?.speedMeters,
     blocked: source?.blocked,
     conditionSummary: source?.conditionSummary ?? source?.summary,
@@ -553,6 +559,7 @@ function applyResolvedMovementState(state, resolved, totalMeters) {
     activeModeLabel: resolved.activeModeLabel,
     movementModes: resolved.movementModes,
     secondStory: resolved.secondStory,
+    ethereal: resolved.ethereal,
     hasMovementModes: resolved.hasMovementModes,
     modeBaseSpeedMeters: resolved.modeBaseSpeedMeters,
     speedMeters: resolved.speedMeters,
@@ -816,7 +823,7 @@ function mountSpeedMetadataListener() {
         continue;
       }
       const climbing = record.after.item?.metadata?.[META_KEY]?.[CLIMBING_META_FIELD] === true;
-      const verticalMode = movementState.activeMode === "fly"
+      const verticalMode = movementState.ethereal || movementState.activeMode === "fly"
         ? "fly"
         : climbing ? "climb" : "";
       if (!verticalMode) continue;
@@ -965,6 +972,7 @@ async function loadMovementState(turn, { itemId: requestedItemId = "", boardToke
     activeModeLabel: resolvedSpeed.activeModeLabel,
     movementModes: resolvedSpeed.movementModes,
     secondStory: resolvedSpeed.secondStory,
+    ethereal: resolvedSpeed.ethereal,
     hasMovementModes: resolvedSpeed.hasMovementModes,
     blocked: resolvedSpeed.blocked,
     blocksSpeedBonuses: resolvedSpeed.blocksSpeedBonuses,
@@ -1301,7 +1309,7 @@ async function processSpeedCheckMovement(movement, turn) {
   const verticalMovement = movement?.kind === "elevation"
     && Number(movement?.verticalCells) > 0
     && (verticalMode === "fly" || verticalMode === "climb");
-  if (verticalMovement && verticalMode === "fly" && state.activeMode !== "fly") return;
+  if (verticalMovement && verticalMode === "fly" && !state.ethereal && state.activeMode !== "fly") return;
   if (verticalMovement && verticalMode === "climb" && state.climbing !== true) return;
   // History may deliver the first segment after the initial item read completed.
   // Only a fresh turn can adopt that segment's origin; restored turns keep theirs.
@@ -1381,9 +1389,9 @@ async function processSpeedCheckMovement(movement, turn) {
     ? []
     : await liveTerrainMovementModifiers(state).catch(() => []);
   if (!isCurrentSpeedOperation(sceneEpoch, generation)) return;
-  const climbingMovement = verticalMovement
+  const climbingMovement = !state.ethereal && (verticalMovement
     ? verticalMode === "climb"
-    : state.climbing === true;
+    : state.climbing === true);
   const movementCost = movementCostForSegment({
     movedCells,
     beforePosition: rawBefore,
@@ -1393,6 +1401,7 @@ async function processSpeedCheckMovement(movement, turn) {
     baseMultiplier: Math.max(1, (Number(mobileDash ? state.mobileDashCostMultiplier : state.movementCostMultiplier) || 1)
       - (state.prone === true ? 1 : 0)),
     extraCost: (state.prone === true ? 1 : 0)
+      + (verticalMovement && state.ethereal ? 1 : 0)
       + (climbingMovement ? climbingMovementCostMultiplier(state.climbing, state.movementModes, state.secondStory) - 1 : 0),
     directionalModifiers,
     terrainModifiers,
@@ -1558,7 +1567,7 @@ function queueSpeedCheckElevationChange(change) {
     const turn = await turnPromise;
     const state = await ensureMovementState(turn);
     if (!state || state.disabled) return;
-    const verticalMode = state.activeMode === "fly"
+    const verticalMode = state.ethereal || state.activeMode === "fly"
       ? "fly"
       : state.climbing === true ? "climb" : "";
     if (!verticalMode) return;

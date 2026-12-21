@@ -1,5 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { companionOf } from "./rangerCompanionLink.js";
+import { etherealReturns } from "./rangerHorizon.js";
 import { camouflageChanges } from "./rangerCamouflage.js";
 import { panacheBreaks, panachePairs } from "./roguePanache.js";
 import { presencePairs } from "./berserker.js";
@@ -2253,6 +2254,12 @@ export async function prepareEffectsMutation(operations = [], {
     .map((landing) => zoneFallConditionOperation({ targetId: landing.id, heightText: landing.heightText, dice: landing.dice }))
     .filter(Boolean)
     .map(prepareOperation);
+  const returns = etherealReturns(plan.changes, sceneItems, OBR);
+  if (returns) {
+    const pending = await returns;
+    if (!canPrepare()) return { status: EFFECTS_MUTATION_STATUS.REJECTED, reason: "stale-after-ethereal-return" };
+    fallOperations.push(...pending.map(prepareOperation));
+  }
   if (fallOperations.length) {
     effectsOperations.push(...fallOperations);
     plan = buildEffectsMutationPlan(sceneItems.map(normalizedSceneItem), effectsOperations, planOptions);

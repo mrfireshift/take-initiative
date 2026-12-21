@@ -21,8 +21,8 @@ import { mercyPlan } from "./monkMercy.js";
 import { astralState } from "./monkAstral.js";
 import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
 import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js";
-import { PLANAR, ETHEREAL, PREY, PORTAL } from "./rangerHorizon.js";
-import { classActionTurn, arcaneChargeTurn, flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
+import { PLANAR, ETHEREAL, PREY, PORTAL, DISTANT, RETURN as ETHEREAL_RETURN } from "./rangerHorizon.js";
+import { classActionTurn, arcaneChargeTurn, distantStepTurn, flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
 import { PANACHE, panacheContest, panacheChoice } from "./roguePanache.js";
 import { SOUL_POWER, SOUL_DICE, SOUL_RECOVER, KNACK, psiBoost, PSYCHIC_WHISPERS, VEIL, soulPowerUse, PSI_TELEPORT, psychicDestination } from "./soulknife.js";
@@ -862,7 +862,24 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
   if (!sourceItem) throw classFeatureError("source-not-found");
   const wild=[wildLeap,wildWisp].includes(featureId) ? await wildPlacement(sourceItem,featureId,point,targetIds) : null;
   if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
-  let charge=null;
+  let charge=null,distantTurn=null;
+  if (featureId===DISTANT) {
+    if (targetIds.length) throw new Error("Colpo Distante sposta solo il Ranger.");
+    const [turn,dpi,scale,items,{measureItems},{hasEffectiveCondition}]=await Promise.all([
+      currentTurnState(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),OBR.scene.items.getItems(),
+      import("./distance3d.js"),import("./conditionRulesCore.js")]);
+    if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+    charge=distantStepTurn(sourceItem,turn.state);
+    if (charge) distantTurn=turn.state;
+    const cells=spellAreaGridCells({value:score.placeMeters,unit:"m"},scale.parsed);
+    if (!sourceItem.position || !classFeatureTargetWithinRange(sourceItem,{position:point},cells,dpi))
+      throw new Error("Colpo Distante arriva fino a 3 m.");
+    if (astralState(sourceItem).blocked || hasEffectiveCondition(conditionInstancesForMeta(sourceItem.metadata[META_KEY]),"Accecato"))
+      throw new Error("Verifica la visibilità dello spazio di arrivo.");
+    const destination={...sourceItem,position:point};
+    if (items.some(i=>i.id!==sourceId && i.position && i.layer==="CHARACTER" && !i.attachedTo &&
+      measureItems(destination,i,{dpi,multiplier:1}).spatial<0.9)) throw new Error("La destinazione è occupata.");
+  }
   if (featureId===CHARGE) {
     if (targetIds.length) throw new Error("Carica Arcana sposta solo il Guerriero.");
     charge=arcaneChargeTurn(sourceItem,(await currentTurnState()).state);
@@ -914,6 +931,7 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
       targetIds: [...new Set([...(operations.length?[sourceId]:[]),...moves.map(move=>move.targetId)])], sceneEpoch,
       sideEffects: trackOnly?[]:moves,
       ...(wild ? {sceneMetadataPreconditions:wild.sceneMetadataPreconditions,metadataPatches:[{id:sourceId,fields:wild.fields}]} : {}),
+      ...(distantTurn ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:distantTurn[field]}))} : {}),
       ...(charge ? {metadataPatches:[{id:sourceId,fields:{pcAttackState:{mode:"set",
         expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"pcAttackState"),
         value:{...sourceItem.metadata[META_KEY].pcAttackState,version:1,monkTurn:charge}}}}]} : {}),
@@ -2508,6 +2526,36 @@ export async function resolveWildSave(request) {
   if (bolt) void emitMatchedClassFeatureVisual({featureId:WILD_SURGE+"-risultato-8",casterId:sourceId,targetIds:ids,eventId,sceneEpoch});
 }
 
+export async function resolveEtherealReturn(sourceId,instanceId) {
+  const sceneEpoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Rientro riservato al GM.");
+  const [items,dpi,scale,{endsInside},{readAbsoluteElevation},{gridPlanarDistance,gridScaleParts,spatialDistance}]=await Promise.all([
+    OBR.scene.items.getItems(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),
+    import("./ghostTerrain.js"),import("./distance3d.js"),import("./distance3dCore.js")]);
+  const actor=items.find(i=>i.id===sourceId);
+  const meta=actor?.metadata?.[META_KEY];
+  const pending=meta && conditionInstancesForMeta(meta).find(p=>p.id===instanceId && p.effectId===ETHEREAL_RETURN && p.active!==false);
+  const origin=pending?.mechanics?.etherealOrigin;
+  if (!origin || !actor.position) throw new Error("Rientro non più in sospeso.");
+  const {multiplier,unitMeters}=gridScaleParts(scale);
+  if (!(dpi>0 && multiplier>0)) throw new Error("Verifica la scala della griglia.");
+  const planar=gridPlanarDistance(origin,actor.position,dpi,multiplier);
+  const distance=spatialDistance(planar.distance,origin.elevation,readAbsoluteElevation(actor)).spatial;
+  if (!distance || endsInside(items,actor,dpi,readAbsoluteElevation))
+    throw new Error("Sposta il Ranger nello spazio libero più vicino.");
+  // Italian grid convention: 1.5 m equals 5 feet. Imperial maps already measure in feet.
+  const metric=[1,0.01,0.001,1000].includes(unitMeters);
+  const feet=Math.round(distance*unitMeters/(metric ? 0.3 : 0.3048));
+  const updates=wildDamage(actor,2*feet,"force",classFeatureStateOperationId("ethereal"));
+  const operations=[{type:"condition:remove-instances",removals:[{itemId:sourceId,instanceId}]}];
+  if (updates.length) operations.push({type:"hp:set",updates});
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,{
+    sceneEpoch,kind:"class-feature",label:"Rientro etereo · "+feet+" piedi",targetIds:[sourceId],
+    metadataPatches:[{id:sourceId,fields:{conditions:{mode:"assert",expected:metadataFieldExpectation(meta,"conditions")}}}],
+  }));
+  await refreshConditionLabels([sourceId]);
+}
+
 function wildDamage(item,roll,type,eventId) {
   const meta=item.metadata?.[META_KEY];
   if (!Number.isFinite(meta?.hp) || !(meta.hpMax>0)) throw new Error("Verifica i PF di "+(item.name || item.id)+".");
@@ -3767,9 +3815,13 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
   let bonus = null, turn;
   if (voluntary) {
     const id=removedEntries.find(i=>i.instanceId===instanceId)?.featureId;
-    if (!["barbaro-ira",GHOST_WALK].includes(id)) throw new Error("Capacità non attiva.");
+    if (!["barbaro-ira",GHOST_WALK,ETHEREAL].includes(id)) throw new Error("Capacità non attiva.");
     turn = (await currentTurnState()).state;
-    bonus = monkBonusPlan(sourceItem,turn,id);
+    if (id===ETHEREAL) {
+      if (astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
+      const next=classActionTurn(sourceItem,turn,id);
+      if (next) bonus={next};
+    } else bonus = monkBonusPlan(sourceItem,turn,id);
     if (bonus?.reason) throw new Error(bonus.reason);
   }
   const frenzyMeta = { conditions: structuredClone(sourceMeta.conditions || {}) };

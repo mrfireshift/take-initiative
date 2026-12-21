@@ -5,6 +5,7 @@ import { ID } from "./constants.js";
 import { GHOST_NOTE, ghostWalking } from "./phantom.js";
 import { PANACHE_NOTE, panacheAgainst } from "./roguePanache.js";
 import { totemAttackNotes } from "./pcAttackCore.js";
+import { etherealNote } from "./rangerHorizon.js";
 import { fearHint, hunterDefenseNote } from "./rangerHunterDefense.js";
 import { classSaveNote, recklessTargetNote } from "./barbarianCore.js";
 import { describeError } from "./errorText.js";
@@ -1126,6 +1127,8 @@ export function bootBossActions(documentRef=document, overrides={}) {
     if (draft.kind==="attack-damage")
       for (const note of totemAttackNotes(presentation?.item,target,draft.mode || draft.action.execution?.attack?.modes?.[0],targets))
         box.appendChild(node("small",note,"save-advantage-badge"));
+    const plane=etherealNote(presentation?.item,target);
+    if (plane) box.appendChild(node("small",plane,"save-advantage-badge"));
     if (draft.kind==="attack-damage" && ghostWalking(target?.metadata?.[META_KEY]))
       box.appendChild(node("small",GHOST_NOTE,"save-advantage-badge"));
     if (draft.kind==="attack-damage" && panacheAgainst(presentation?.item,target))
@@ -1820,8 +1823,9 @@ export function bootBossActions(documentRef=document, overrides={}) {
         chips.appendChild(badge);
       }
       // In Dodge, a Dexterity save has advantage (lot T5 of docs/STUDIO_AZIONI_DI_TURNO.md): a reminder, the dice stay the table's.
-      const hint=attackGroup()?[hunterDefenseNote(presentation?.item,item),recklessTargetNote(item),...totemAttackNotes(presentation?.item,item,
-        draft.mode || draft.action.execution?.attack?.modes?.[0],targets)].filter(Boolean).join(" · "):[classSaveNote(item,draft.action.execution.save?.ability),
+      const plane=etherealNote(presentation?.item,item);
+      const hint=attackGroup()?[plane,hunterDefenseNote(presentation?.item,item),recklessTargetNote(item),...totemAttackNotes(presentation?.item,item,
+        draft.mode || draft.action.execution?.attack?.modes?.[0],targets)].filter(Boolean).join(" · "):[plane,classSaveNote(item,draft.action.execution.save?.ability),
           fearHint(item,draft.action.execution.onFailed?.conditions)].filter(Boolean).join(" · ");
       if(hint) {
         if(!chips){chips=node("span","","defense-chips");chips.dataset.defensesFor=id;}

@@ -154,3 +154,95 @@ test("R8c · un riposo chiude il marchio anche se la preda ha lasciato la scena,
   assert.equal(meta("r").classFeatureState.instances.length,0);
   assert.equal(meta("r").classFeatureState.resources["spell-slot-1"].current,0);
 });
+
+const distant=horizon+"-colpo-distante";
+test("R8d · Colpo Distante tiene separati gli attacchi delle due azioni. Anche due mancati su bersagli diversi consentono il terzo",async()=>{
+  for (const repeated of [false,true]) {
+    await scene();
+    meta("r").initiativeCard.characterBuild.push({classId:"guerriero",level:2});
+    const shoot=(targetItem,monkMode="attack")=>{
+      const result=buildPcAttackMutation(attack(1,{targetItem,monkMode,outcome:"miss",componentAmounts:{}}));
+      meta("r").pcAttackState=result.options.metadataPatches[0].fields.pcAttackState.value;
+      return result;
+    };
+    const third=token("v");
+    shoot(items[1]);
+    shoot(items[repeated?1:2]);
+    assert.throws(()=>shoot(items[1],"distant"),/due bersagli|terzo/);
+    if (!repeated) {
+      shoot(third,"distant");
+      assert.throws(()=>shoot(token("w"),"distant"),/già|terzo/);
+    } else assert.throws(()=>shoot(third,"distant"),/due bersagli/);
+    Object.assign(meta("r").pcAttackState.monkTurn,{surge:true,surgeAttacks:0});
+    shoot(items[1],"surge");
+    assert.throws(()=>shoot(third,"distant-surge"),/due bersagli/);
+    shoot(items[2],"surge");
+    assert.ok(shoot(third,"distant-surge").options.sceneMetadataPreconditions);
+  }
+});
+test("R8d · prima di ogni attacco un solo salto del Viandante, senza passeggeri e solo nel suo turno",async()=>{
+  const {distantStepTurn}=await import("../src/monkTurn.js");
+  await scene();
+  assert.throws(()=>distantStepTurn(items[0],{...turn,current:1}),/turno/);
+  const step=()=>distantStepTurn(items[0],turn);
+  meta("r").pcAttackState={monkTurn:step()};
+  assert.throws(step,/attacco/);
+  const shot=()=>buildPcAttackMutation(attack(1,{monkMode:"attack"})).options.metadataPatches[0].fields.pcAttackState.value;
+  meta("r").pcAttackState=shot();
+  meta("r").pcAttackState.monkTurn=step();
+  meta("r").pcAttackState=shot();
+  assert.throws(step,/attacchi/);
+  await scene(horizon,10);
+  assert.throws(step,/disponibile/);
+});
+
+const shunt = () => meta("r").conditions?.instances?.find(i => i.effectId === ethereal+"-rientro");
+const endTurn = () => effects.advanceTurnBoundaryEffects(turn.order,[{phase:"end",actorId:"r",turnKey:"3:0:r"}]);
+
+test("R8e · rientro nello spazio di una creatura, quota, danni da forza una sola volta e Annulla",async()=>{
+  await scene();
+  await activate(ethereal);
+  await endTurn();
+  const id=shunt()?.id;
+  assert.ok(id);
+  await assert.rejects(runtime.resolveEtherealReturn("r",id),/libero/);
+  items[0].position.x=100;
+  await runtime.resolveEtherealReturn("r",id);
+  assert.equal(meta("r").hp,290);
+  assert.equal(shunt(),undefined);
+  await assert.rejects(runtime.resolveEtherealReturn("r",id),/rientro/i);
+  await undo();
+  assert.ok(shunt());
+  assert.equal(meta("r").hp,300);
+  await scene();
+  items[0].metadata[key].elevation=3;
+  await activate(ethereal);
+  await endTurn();
+  assert.equal(shunt(),undefined);
+});
+
+test("R8e · rientro volontario usa l’azione, distingue gli oggetti e rispetta la resistenza",async()=>{
+  await scene();
+  items[1].layer="PROP";
+  items[2].position.x=300;
+  items[0].metadata[key].initiativeCard.damageDefenses={resistances:["force"]};
+  await activate(ethereal);
+  const instance=meta("r").classFeatureState.instances.find(i=>i.featureId===ethereal);
+  await runtime.deactivateClassFeature("r",instance.instanceId,{voluntary:true});
+  assert.equal(meta("r").pcAttackState.monkTurn.actionFeature,ethereal);
+  assert.ok(shunt());
+  items[0].position.x=100;
+  await runtime.resolveEtherealReturn("r",shunt().id);
+  assert.equal(meta("r").hp,295);
+});
+
+test("R8e · chi attacca o subisce un attacco da un altro piano riceve un avviso",async()=>{
+  const {pcAttackTargetNotes}=await import("../src/pcAttackTurnActionCore.js");
+  await scene();
+  const notes=(source=0,target=1)=>pcAttackTargetNotes({attack:bow,sourceItem:items[source],targetItem:items[target],distance:()=>20}).join(" ");
+  assert.doesNotMatch(notes(),/Etereo/);
+  await activate(ethereal);
+  assert.match(notes(),/Oltre 18/);
+  assert.match(notes(1,0),/attraversare i piani/);
+  assert.doesNotMatch(notes(0,0),/Etereo/);
+});

@@ -333,7 +333,13 @@ test("the tokens go where the clips take them: one command each, and nobody disa
     return [[...hidden].sort(), events.map((event) => event.targetIds)];
   };
   const there = (tokenId, x, y) => () => item(tokenId).position.x === x && item(tokenId).position.y === y;
+  turnOf(["walker","ogre"]);
+  const step=(x,targetIds=[])=>placeClassFeatureVisual({sourceId:"walker",featureId:DISTANT,position:{x,y:0},targetIds});
+  await assert.rejects(step(450),/3 m/);
+  await assert.rejects(step(150),/occupata/);
+  await assert.rejects(step(300,["ally"]),/solo/);
   assert.deepEqual(await seen(DISTANT, { sourceId: "walker", position: { x: 300, y: 0 }, ready: there("walker", 300, 0) }), [["walker"], [[]]]);
+  await assert.rejects(step(450),/attacco/);
   assert.deepEqual(await seen(PUSH, { sourceId: "keeper", picked: ["ogre"], position: { x: 600, y: 450 }, ready: there("ogre", 600, 450) }), [[], [["ogre"]]]);
   assert.deepEqual(await seen(STEP, { sourceId: "keeper", position: { x: 150, y: 0 }, ready: there("keeper", 150, 0) }), [[], [[]]]);
   const both = () => there("wanderer", 900, 300)() && there("ally", 750, 300)();

@@ -172,7 +172,7 @@ import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, stormSoulNotes, s
 import { stormPulseControl } from "./stormHeraldControls.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { classSaveHints, primalMaximum, totemAspectNotes } from "./barbarianCore.js";
-import { PORTAL, detectPortal } from "./rangerHorizon.js";
+import { PORTAL, detectPortal, ETHEREAL, RETURN as ETHEREAL_RETURN } from "./rangerHorizon.js";
 import { IRON_MIND } from "./rangerGloom.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
@@ -237,6 +237,7 @@ import {
   convertClassFeatureSpellSlot,
   createClassFeatureSpellSlot,
   deactivateClassFeature,
+  resolveEtherealReturn,
   finishSamuraiTurn,
   useStormOmen,
   useStormSoul,
@@ -3572,6 +3573,15 @@ function renderClassFeatures() {
       ()=>activateClassFeature({sourceId:item.id,featureId:KNACK,psiCheck}),"Abilità Psicorinforzata · totale "+total+".")
     : null;
   expertiseSummary(buildSummary,profile,enabled,labels,luckButton,knackButton);
+  if (isGM) for (const pill of getConditionInstances(currentMeta?.conditions || {})) {
+    if (pill.effectId!==ETHEREAL_RETURN || pill.active===false) continue;
+    const hint=document.createElement("span");
+    hint.className="class-build-badge";
+    hint.textContent="Rientro etereo · sposta il Ranger nello spazio libero più vicino. ";
+    hint.append(classFeatureButton("Conferma rientro","Applica 2 danni da forza per piede di spostamento",
+      ()=>resolveEtherealReturn(item.id,pill.id),"Rientro etereo risolto."));
+    buildSummary.append(hint);
+  }
   if (bolstered(getConditionInstances(currentMeta?.conditions || {}))) {
     const row=document.createElement("span");
     row.className="class-build-badge";
@@ -3728,6 +3738,9 @@ function renderClassFeatures() {
           });
           copy.append(check,result);
         }
+        if (isGM && feature?.id===ETHEREAL)
+          row.append(classFeatureButton("Rientra · azione","Termina la forma prima della fine del turno",
+            ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Passo Etereo terminato."));
         if (isGM && feature?.id===GHOST_WALK)
           row.append(classFeatureButton("Fine Cammino · bonus","Termina la forma nel tuo turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Cammino Fantasma terminato."));
@@ -3810,7 +3823,7 @@ function renderClassFeatures() {
           end.type = "button";
           end.className = "class-feature-end";
           setIconContent(end, "close.svg");
-          end.title = feature?.id===GHOST_WALK?"Rimuovi come GM senza usare il bonus":`Termina ${feature?.name || "capacità"}`;
+          end.title = feature?.id===ETHEREAL?"Rimuovi come GM senza usare l’azione":feature?.id===GHOST_WALK?"Rimuovi come GM senza usare il bonus":`Termina ${feature?.name || "capacità"}`;
           end.setAttribute("aria-label", end.title);
           end.disabled = classFeatureMutating;
           end.addEventListener("click", () => void runClassFeatureMutation(

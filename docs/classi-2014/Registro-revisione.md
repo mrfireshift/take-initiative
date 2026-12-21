@@ -17,7 +17,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
 | Barbaro | [BA0–BA10](Completamento-Barbaro.md) conclusi. Sette cammini, 76 voci e 140 profili verificati. |
 | Ladro | [L0–L10](Completamento-Ladro.md) conclusi. Nove archetipi e 180 profili verificati. |
-| Ranger | [R0–R8c](Completamento-Ranger.md) conclusi. Seguono Colpo Distante e Passo Etereo. |
+| Ranger | [R0–R8e](Completamento-Ranger.md) conclusi. Seguono le capacità dell’Uccisore di Mostri. |
 | Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
 | Bardo | Maestria condivisa con il Ladro in L1. Verificare Ispirazione, Segreti Magici e fonti degli incantesimi. |
 | Chierico | Verificare domini, Incanalare Divinità, distruzione dei non morti e riposi. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Ranger, R8e** · Al rientro dal Piano Etereo il GM valuta i muri disegnati privi di geometria, il primo spazio libero e le eccezioni ai limiti fra piani. Il controllo automatico usa sagoma e quota degli oggetti e delle creature.
 
 - **Ranger, R8c** · I portali non hanno un’identità uniforme sulle mappe. Il GM definisce l’insieme da confrontare e tiene conto di eventuali portali fuori scena.
 

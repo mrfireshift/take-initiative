@@ -4,7 +4,7 @@ import { ghostWalking } from "./phantom.js";
 
 // The same occupied squares as the ruler. Keep the table in charge of scenery painted on the map.
 function obstacles(items,target,dpi,heightOf) {
-  if (!target?.position || !(dpi>0) || !ghostWalking(target.metadata?.[ID+"/meta"])) return [];
+  if (!target?.position || !(dpi>0)) return [];
   const height=heightOf(target);
   return items.filter(other=>other?.position && other.id!==target.id && !other.attachedTo &&
     ["CHARACTER","PROP"].includes(other.layer) && heightOf(other)===height).map(other=>{
@@ -21,6 +21,7 @@ export function endsInside(items,target,dpi,heightOf) {
 }
 
 export function ghostTerrain(items,target,dpi,heightOf) {
+  if (!ghostWalking(target?.metadata?.[ID+"/meta"])) return [];
   const cells=obstacles(items,target,dpi,heightOf);
   if (!cells.length) return [];
   return [{id:"ghost-walk:"+target.id,sourceId:target.id,costMultiplier:2,

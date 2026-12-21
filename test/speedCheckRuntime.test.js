@@ -54,6 +54,7 @@ const sdk = {
       },
     },
     grid: {
+      getScale: async () => ({ parsed: { multiplier: 1.5 } }),
       getDpi: async () => 1,
       snapPosition: async (position) => clone(position),
       async getDistance(a, b) {
@@ -165,7 +166,7 @@ function move(api, from, to, extra = {}) {
 }
 
 function metadataEdit(edit) {
-  const before = createSceneItemsSnapshot(env.items);
+  const before = createSceneItemsSnapshot(clone(env.items));
   edit(env.items[0].metadata[META_KEY]);
   return env.itemListener({
     ...classifySceneItemSnapshots(before, createSceneItemsSnapshot(env.items)),
@@ -1146,4 +1147,24 @@ test("R7a · Imboscata al primo turno del Ranger, anche in prelettura. Nessun do
   env.turn=next;
   api.syncSpeedCheckTurn(next);
   await until(()=>env.snapshot?.speedMeters===9);
+});
+
+test("R8e · Passo Etereo ignora il terreno, paga due volte la quota e non concede volo permanente", async () => {
+  const hero = mobileHero([]);
+  hero.metadata[META_KEY].conditions.instances.push({
+    active: true, id: "step", effectId: "ranger-viandante-dell-orizzonte-passo-etereo", condition: "Forma Eterea",
+  });
+  const api = await runtime({ items: [hero, token("ally")] });
+  await ready();
+  await move(api, 0, 1);
+  assert.equal(env.snapshot.totalMeters, 1.5);
+  await metadataEdit(meta => { meta.elevation = 1.5; });
+  await api.queueSpeedCheckMovements([]);
+  assert.equal(env.snapshot.totalMeters, 4.5);
+  await metadataEdit(meta => { meta.conditions.instances.pop(); });
+  await move(api, 1, 2);
+  assert.equal(env.snapshot.totalMeters, 7.5);
+  await metadataEdit(meta => { meta.elevation = 0; });
+  await api.queueSpeedCheckMovements([]);
+  assert.equal(env.snapshot.totalMeters, 7.5);
 });

@@ -20,6 +20,7 @@
 import { assassinView } from "./rogueAssassin.js";
 import { companionOf } from "./rangerCompanion.js";
 import { canCamouflage } from "./rangerCamouflage.js";
+import { etherealNote } from "./rangerHorizon.js";
 import { feralSenses, detectsInvisible, umbralNote } from "./rangerSenses.js";
 import { GHOST_NOTE, ghostWalking } from "./phantom.js";
 import { PANACHE_NOTE, panacheAgainst } from "./roguePanache.js";
@@ -384,12 +385,14 @@ export function ignoresAttackCover(attack,sourceItem) {
 }
 export function pcAttackTargetNotes({ distance = null, attack = null, targetItem = null, sourceItem = null, items = [], map = null, turnState = null } = {}) {
   if (!attack || !targetItem) return [];
+  const plane=etherealNote(sourceItem,targetItem,distance);
   const shield=hasBulwark(targetItem.metadata?.[META_KEY]);
   if (shield && map?.cover==="half") map={...map,cover:null};
   const stronger=shield && map?.cover==="three-quarters"?" Sostituisce il +2 del Baluardo.":"";
   const save = pcAttackSave(attack);
   if (save) {
     const notes = save === "dex" && hasActiveCondition(targetItem, DODGE_CONDITION) ? ["Schivata: vantaggio al TS su Destrezza."] : [];
+    if (plane) notes.push(plane);
     if ((attack.cantrip || attack.spell) && ambushSources(targetItem).includes(sourceItem?.id)) notes.push(AMBUSH_NOTE);
     const fear=fearHint(targetItem,attack.monster?.onFail) ||
       (steelWill(targetItem.metadata?.[META_KEY]) && fearSpellHint(attack.spell?.spellId || attack.cantrip?.spellId));
@@ -399,8 +402,9 @@ export function pcAttackTargetNotes({ distance = null, attack = null, targetItem
     if (save === "dex" && COVER_SAVE_NOTES[map?.cover]) notes.push(COVER_SAVE_NOTES[map.cover]+stronger);
     return notes;
   }
-  if (attack.mode || attack.spell?.delivery === "auto") return [];
+  if (attack.mode || attack.spell?.delivery === "auto") return plane?[plane]:[];
   const notes = recklessNotes(sourceItem,targetItem,attack,turnState);
+  if (plane) notes.push(plane);
   const blocked = elusive(targetItem);
   if (blocked) notes.push(ELUSIVE_NOTE);
   if (ghostWalking(targetItem.metadata?.[META_KEY])) notes.push(GHOST_NOTE);

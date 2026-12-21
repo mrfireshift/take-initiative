@@ -1,3 +1,5 @@
+import { ID } from "./constants.js";
+
 export const HORIZON="ranger-viandante-dell-orizzonte";
 export const SLAYER="ranger-uccisore-di-mostri";
 export const PORTAL=HORIZON+"-individuazione-dei-portali";
@@ -56,4 +58,67 @@ export function markedDamage(options,outcome,riders) {
 
 export function planarComponents(components,riders) {
   return riders.some(r=>r?.id===PLANAR)?components.map(c=>({...c,type:"force"})):components;
+}
+
+export const DISTANT=HORIZON+"-colpo-distante";
+export const distantMode=mode=>mode==="distant" || mode==="distant-surge";
+export function distantProgress(state,targetId,surge=false,extra=false) {
+  const key=surge?"distantSurge":"distant";
+  const progress=state[key] || {targets:[]};
+  const targets=targetId?[...new Set([...progress.targets,targetId])]:progress.targets;
+  return {distantPending:false,[key]:{targets,extra:extra || !!progress.extra}};
+}
+export function distantAttack(state,mode,targetId) {
+  const surge=mode==="distant-surge";
+  const progress=surge?state.distantSurge:state.distant;
+  if (!progress || progress.targets.length<2) return {reason:"Colpo Distante richiede due bersagli diversi nella stessa azione."};
+  if (progress.extra || !targetId || progress.targets.includes(targetId))
+    return {reason:"Scegli un terzo bersaglio per Colpo Distante, una volta per azione."};
+  return {label:"Colpo Distante · terzo bersaglio"+(surge?" (Azione Impetuosa)":""),
+    next:{...state,...distantProgress(state,targetId,surge,true),immediate:true}};
+}
+
+export const RETURN = ETHEREAL+"-rientro";
+
+// Only a real removal (manual or at a boundary). A fresh target and the map
+// determine the damage later, after the GM has chosen the nearest free space.
+export function etherealReturns(changes, items, api) {
+  const actors = changes.filter(c => c.fields?.conditions &&
+    c.before?.conditions?.some(p => p.effectId === ETHEREAL && p.active !== false) &&
+    !c.after?.conditions?.some(p => p.effectId === ETHEREAL && p.active !== false));
+  if (!actors.length || !api.scene.grid?.getDpi) return null;
+  return planReturns(actors,items,api);
+}
+
+async function planReturns(actors,items,api) {
+  const [dpi, { endsInside }, { readAbsoluteElevation }] = await Promise.all([
+    api.scene.grid.getDpi().catch(() => 0), import("./ghostTerrain.js"), import("./distance3d.js")]);
+  if (!(dpi > 0)) return [];
+  const operations = [];
+  for (const { id, before } of actors) {
+    const actor = items.find(item => item.id === id);
+    if (!actor?.position || !endsInside(items,actor,dpi,readAbsoluteElevation)) continue;
+    const step = before.conditions.find(p => p.effectId === ETHEREAL && p.active !== false);
+    const origin = { x:actor.position.x, y:actor.position.y, elevation:readAbsoluteElevation(actor) };
+    operations.push({type:"condition:add-instances", instancesByTarget:{[id]:[{
+      id:step.id+"-return", type:"automatic", active:true, effectId:RETURN, sourceId:id, targetId:id,
+      condition:"Rientro etereo", expiry:{mode:"manual"}, manualRemoval:true,
+      effectDetail:"Sposta il Ranger nello spazio libero più vicino. Conferma in Capacità per applicare i danni da forza.",
+      mechanics:{etherealOrigin:origin},
+    }]}});
+  }
+  return operations;
+}
+
+export function etherealNote(source,target,distance) {
+  if (!source || !target) return "";
+  const onPlane = item => {
+    const pills=item.metadata?.[ID+"/meta"]?.conditions;
+    return (Array.isArray(pills)?pills:pills?.instances)?.some(
+      p=>p.effectId===ETHEREAL && p.active!==false) || false;
+  };
+  if (onPlane(source)===onPlane(target)) return "";
+  const far=onPlane(source) && distance && source.position && target.position && distance(source,target)>18;
+  return "Passo Etereo · verifica che l’effetto possa attraversare i piani."+
+    (far?" Oltre 18 m il Ranger non vede il piano di origine.":"");
 }
