@@ -313,6 +313,11 @@
     .feat-editor-spells { grid-column:1 / -1; display:grid; gap:6px; }
     .feat-editor-spells:empty { display:none; }
     .feat-editor-warning { grid-column:1 / -1; color:#fbbf24; font-size:var(--obrt-type-caption); line-height:1.35; }
+    .expertise-check { flex-basis:100%; min-width:0; font-size:var(--obrt-type-secondary); }
+    .expertise-check summary { cursor:pointer; padding:6px 0; }
+    .expertise-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; align-items:center; margin:6px 0; }
+    .expertise-grid :is(label,select,input) { width:100%; min-width:0; }
+    .expertise-grid [hidden],#expertiseEditor[hidden] { display:none; }
     .class-build-badge.feat { border-color:rgba(250,204,21,.38); background:rgba(250,204,21,.10); color:#fde68a; }
     .class-feature-editor-option { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px; align-items:start; padding:9px; border:1px solid rgba(var(--faction-rgb),.20); border-radius:9px; background:rgba(0,0,0,.15); cursor:pointer; }
     .class-feature-editor-subgroup { display:grid; gap:6px; margin-left:14px; padding-left:9px; border-left:2px solid rgba(var(--faction-rgb),.25); }
@@ -747,6 +752,7 @@
         </div>
         <div id="classBuildEditorList" class="class-build-editor-list"></div>
         <p class="class-feature-help">Fino a quattro classi. Il livello è quello della singola classe, non il livello totale del personaggio.</p>
+        <div id="expertiseEditor" hidden></div>
         <span class="section-title">Capacità attive</span>
         <div id="classFeatureEditorList" class="class-feature-editor-list"></div>
       <p class="class-feature-help">Sono elencate le capacità disponibili, incluse quelle descrittive. Le conseguenze complesse (per esempio PF temporanei o rimozione di condizioni) restano manuali al tavolo.</p>

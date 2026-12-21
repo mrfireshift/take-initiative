@@ -1,0 +1,39 @@
+# Ladro 2014 · audit e completamento L0–L10
+
+[Piano delle classi](Piano-classi-2014.md) · [Avanzamento](README.md) · [Dubbi per il controllo finale](Registro-revisione.md)
+
+## L0 · Situazione al commit `dd489908`
+
+Le tre tabelle locali contengono 63 voci e nove archetipi. Nella verifica dei 180 profili, dal 1° al 20° per archetipo, coincidono identificatori, nomi, livelli e legami delle opzioni. Una riga di catalogo può indicare una scelta o un uso. La presenza di un contatore da sola non verifica il funzionamento del privilegio.
+
+| Fonte | Presenza | Cosa funziona già | Cosa verificare o aggiungere |
+|---|---:|---|---|
+| [PHB 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Rogue) | 28 | 13 di classe e cinque per archetipo. 10 meccaniche, 2 ausili, 1 scelta e 15 voci di sola scheda. | Maestria, armi del Furtivo, vantaggio, passivi, attivazioni ed effetti del primo round. |
+| Xanathar | 21 | Combattimento Intuitivo e Spavalderia hanno uno stato. La console propone Aiuto, Schermagliatore e Maestro di Imboscate. Gioco di Gambe protegge dal bersaglio e l’iniziativa considera il Carisma. | Prove, distanze, azione bonus, bersaglio del Furtivo, competenze, velocità, reazioni e scadenze. |
+| Tasha | 14 | Lamenti dalla Tomba dipende dal Furtivo. Esistono alcune riserve psioniche e stati tra cui Velo Psichico. | Manca [Steady Aim](https://dnd5e.wikidot.com/rogue). Controllare i pegni, il recupero dei dadi, gli attacchi, le alternative e il riposo. |
+
+Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni aggiuntivi](../../src/pcAttackRiderCatalog.js), negli [effetti al colpo](../../src/pcAttackActivationCatalog.js), nelle [azioni del turno](../../src/pcAttackTurnActionViaCore.js), nelle [reazioni](../../src/reactionTriggerCatalog.js) e nei [limiti del libro degli incantesimi](../../src/thirdCaster.js). Le fonti esterne servono al confronto delle regole. I testi integrali restano nei pacchetti privati.
+
+## Piano
+
+| Lotto | Stato | Criteri |
+|---|---|---|
+| L0 | Completato | Censimento delle tre fonti e percorso di prova. |
+| L1 | Completato | Maestria, Gergo Ladresco, Dote Affidabile, competenze del Bardo e Survivalista. |
+| L2 | Aperto | Attacco Furtivo, Azione Scaltra e Mira Stabile. Arma, distanza, dadi, turno di reazione e movimento. |
+| L3 | Aperto | Schivata Prodigiosa, Elusione, Percezione Cieca, Mente Sfuggente, Inafferrabile e Colpo di Fortuna. Controllare anche soglie e aumenti. |
+| L4 | Aperto | [Furfante](https://dnd5e.wikidot.com/rogue:thief). Azioni sugli oggetti, scalata, salto, furtività e secondo turno nel primo round. |
+| L5 | Aperto | [Assassino](https://dnd5e.wikidot.com/rogue:assassin). Competenze, identità, ordine di iniziativa, sorpresa confermata, critico e TS per il raddoppio dei danni. |
+| L6 | Aperto | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
+| L7 | Aperto | [Indagatore](https://dnd5e.wikidot.com/rogue:inquisitive) e [Pianificatore](https://dnd5e.wikidot.com/rogue:mastermind). Prove, avversario studiato, Aiuto e deviazione. |
+| L8 | Aperto | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
+| L9 | Aperto | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
+| L10 | Aperto | Ripetere confronto su 180 profili, importazione, multiclasse, comandi annullabili e indicazioni in scheda. Riunire le decisioni residue nel registro comune. |
+
+## L1 · Prove e Maestria
+
+- In **Modifica → Capacità** il Ladro sceglie due competenze al 1° e altre due al 6°, inclusi gli arnesi da scasso. Il Bardo sceglie solo abilità al 3° e al 10°. Il tavolo conferma le competenze di partenza. [Il calcolo](../../src/classExpertise.js) usa il livello totale per la competenza e il livello della singola classe per il numero di scelte. Survivalista include Natura e Sopravvivenza dal 3° da Esploratore. [Lo stesso bonus si moltiplica una sola volta](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/using-ability-scores#ProficiencyBonus).
+- La [scheda](../../src/classExpertiseControls.js) propone le passive senza sovrascrivere valori importati. Il calcolatore accetta il d20 fisico, la caratteristica scelta dal tavolo e competenza semplice o doppia. Dall’11° da Ladro mostra il risultato con Dote Affidabile. Per il Gergo Ladresco basta il promemoria su segni e tempi.
+- [Prove](../../test/rogueSkills.test.js) di soglia, disattivazione, sovrapposizioni e persistenza nel registro della stanza. In Chrome sul VTT un Ladro 11/Bardo 3 ha conservato Percezione 24 e applicato Intuizione 23 su conferma. Con 3 sul d20, Des +4 e arnesi con Maestria il totale proposto è 24.
+
+- Entrambe le build riuscite. Su 7855 test, Owlbear ne supera 7846 e ne salta 9, VTT ne supera 7854 e ne salta uno. Il controllo PHB supera 4.277 confronti.

@@ -1,0 +1,96 @@
+import { expertiseClasses, expertiseSkills, expertiseView, proficientCheck, sanitizeExpertise } from "./classExpertise.js";
+
+const signed=n=>n===null?"—":n>=0?"+"+n:String(n);
+const el=(tag,text="")=>{
+  const node=document.createElement(tag);
+  node.textContent=text;
+  return node;
+};
+
+export function expertiseEditor(box,card,change) {
+  const values=sanitizeExpertise(card.classExpertise);
+  const selects=[];
+  const help=el("p","Maestria · scegli solo competenze che possiedi già. Le passive proposte usano il modificatore e la competenza doppia. Verifica gli altri bonus.");
+  help.className="class-feature-help";
+  const list=el("div"),status=el("div");
+  list.className="expertise-grid";
+  status.setAttribute("aria-live","polite");
+  box.replaceChildren(help,list,status);
+  for (const [key,label] of Object.entries(expertiseClasses)) for (let i=0;i<4;i++) {
+    const row=el("label",label+" · "+(i+1)),menu=el("select");
+    menu.setAttribute("aria-label","Maestria · "+label+" "+(i+1));
+    menu.add(new Option("Scegli…",""));
+    for (const skill of expertiseSkills) if (key==="ladro" || skill.id!=="arnesi") menu.add(new Option(skill.name,skill.id));
+    menu.value=values[key]?.[i] || "";
+    menu.addEventListener("change",change);
+    row.append(menu);
+    list.append(row);
+    selects.push({row,menu,key,i});
+  }
+  function collect() {
+    const picked={ladro:[],bardo:[]};
+    for (const {menu,key} of selects) picked[key].push(menu.value);
+    return sanitizeExpertise(picked);
+  }
+  function sync(profile,features) {
+    const info=expertiseView({...profile,classExpertise:collect()},features);
+    box.hidden=!info.limits.ladro && !info.limits.bardo;
+    if (box.hidden) return;
+    for (const {row,menu,key,i} of selects) {
+      row.hidden=i>=info.limits[key];
+      for (const option of menu.options) option.disabled=!!option.value && selects.some(other=>
+        other.menu!==menu && other.i<info.limits[other.key] && other.menu.value===option.value);
+    }
+    status.replaceChildren(...info.warnings.map(text=>el("p",text)));
+    for (const skill of info.choices.filter(s=>s.passive!==null)) {
+      const button=el("button","Applica "+skill.name+" "+skill.passive);
+      button.type="button";
+      button.className="mini-button";
+      button.onclick=()=>{
+        const field=document.getElementById(skill.field+"Input");
+        field.value=skill.passive;
+        field.dispatchEvent(new Event("input",{bubbles:true}));
+        button.textContent=skill.name+" "+skill.passive+" · da salvare";
+      };
+      status.append(button);
+    }
+  }
+  return {collect,sync};
+}
+
+export function expertiseSummary(box,card,features,labels) {
+  const info=expertiseView(card,features);
+  for (const text of [...info.warnings,...info.choices.map(s=>s.name+" "+signed(s.bonus)+" · "+s.source)]) {
+    const badge=el("span",text);
+    badge.className="class-build-badge";
+    box.append(badge);
+  }
+  if (!info.choices.length && !info.reliable) return;
+  const panel=el("details"),fields=el("div"),ability=el("select"),skill=el("select"),die=el("input"),result=el("output");
+  panel.className="expertise-check";
+  panel.append(el("summary","Prova con competenza"+(info.reliable?" · Dote Affidabile":"")));
+  fields.className="expertise-grid";
+  skill.setAttribute("aria-label","Competenza della prova");
+  skill.add(new Option("Competenza semplice",""));
+  for (const s of info.choices) skill.add(new Option(s.name+" ×2",s.id));
+  ability.setAttribute("aria-label","Caratteristica della prova");
+  for (const [key,label] of Object.entries(labels)) ability.add(new Option(label,key));
+  die.type="number";
+  die.min=1;
+  die.max=20;
+  die.placeholder="d20";
+  die.setAttribute("aria-label","d20 della prova");
+  const calculate=()=>{
+    const check=proficientCheck(card,info,{roll:die.value,ability:ability.value,expert:skill.value});
+    result.textContent=!die.value?"":check?check.used+" "+signed(check.bonus)+" = "+check.total:"Verifica d20 e modificatore.";
+  };
+  skill.onchange=()=>{
+    const choice=info.choices.find(s=>s.id===skill.value);
+    if (choice) ability.value=choice.ability;
+    calculate();
+  };
+  ability.onchange=die.oninput=calculate;
+  fields.append(skill,ability,die,result);
+  panel.append(fields,el("small","Inserisci il dado scelto al tavolo. Aggiungi eventuali altri bonus al totale."));
+  box.append(panel);
+}

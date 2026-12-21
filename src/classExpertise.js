@@ -1,0 +1,63 @@
+import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
+
+export const expertiseSkills=[
+  ["acrobazia","Acrobazia","dex"],["addestrare","Addestrare Animali","wis"],["arcano","Arcano","int"],
+  ["atletica","Atletica","str"],["furtivita","Furtività","dex"],["indagare","Indagare","int","passiveInvestigation"],
+  ["inganno","Inganno","cha"],["intimidire","Intimidire","cha"],["intrattenere","Intrattenere","cha"],
+  ["intuizione","Intuizione","wis","passiveInsight"],["medicina","Medicina","wis"],["natura","Natura","int"],
+  ["percezione","Percezione","wis","passivePerception"],["persuasione","Persuasione","cha"],
+  ["rapidita","Rapidità di Mano","dex"],["religione","Religione","int"],
+  ["sopravvivenza","Sopravvivenza","wis"],["storia","Storia","int"],["arnesi","Arnesi da scasso","dex"],
+].map(([id,name,ability,field])=>({id,name,ability,field}));
+const byId=new Map(expertiseSkills.map(s=>[s.id,s]));
+export const scoutTraining="ladro-esploratore-survivalista";
+export const expertiseClasses={ladro:"Ladro",bardo:"Bardo"};
+
+export function sanitizeExpertise(value) {
+  const clean={};
+  for (const key of Object.keys(expertiseClasses)) {
+    if (!Array.isArray(value?.[key])) continue;
+    const ids=value[key].filter(id=>byId.has(id) && (key==="ladro" || id!=="arnesi"));
+    if (ids.length) clean[key]=[...new Set(ids)].slice(0,4);
+  }
+  return clean;
+}
+
+// The sheet confirms prior proficiency. Choices above a class threshold stay saved but dormant.
+export function expertiseView(card,features) {
+  const ids=new Set(features.map(f=>f.id));
+  const level=key=>ids.has(key+"-maestria") ? card.characterBuild?.find(c=>c.classId===key)?.level || 0 : 0;
+  const limits={ladro:level("ladro")>=6?4:level("ladro")>=1?2:0,bardo:level("bardo")>=10?4:level("bardo")>=3?2:0};
+  const proficiency=proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild));
+  const saved=sanitizeExpertise(card.classExpertise);
+  const choices=[],warnings=[];
+  const add=(id,source)=>{
+    const skill=byId.get(id);
+    const prev=choices.find(r=>r.id===id);
+    if (prev) {
+      warnings.push(skill.name+" già coperta da "+prev.source+". Scegli un’altra competenza.");
+      return;
+    }
+    const mod=abilityModifier(card.abilityModifiers,skill.ability);
+    const bonus=mod===null || !proficiency ? null : mod+2*proficiency;
+    choices.push({...skill,source,bonus,passive:bonus!==null && skill.field?10+bonus:null});
+  };
+  if (ids.has(scoutTraining)) for (const id of ["natura","sopravvivenza"]) add(id,"Survivalista");
+  for (const [key,label] of Object.entries(expertiseClasses)) {
+    if (!limits[key]) continue;
+    const active=(saved[key]||[]).slice(0,limits[key]);
+    if (active.length<limits[key]) warnings.push(label+" · Maestria "+active.length+"/"+limits[key]);
+    for (const id of active) add(id,label);
+  }
+  return {limits,choices,warnings,proficiency,reliable:ids.has("ladro-dote-affidabile")};
+}
+
+export function proficientCheck(card,view,{roll,ability,expert}) {
+  const die=Number(roll);
+  const mod=abilityModifier(card.abilityModifiers,ability);
+  if (!Number.isInteger(die) || die<1 || die>20 || mod===null || !view.proficiency) return null;
+  if (expert && !view.choices.some(r=>r.id===expert)) return null;
+  const used=view.reliable?Math.max(10,die):die;
+  const bonus=mod+view.proficiency*(expert?2:1);
+  return {used,bonus,total:used+bonus};
+}

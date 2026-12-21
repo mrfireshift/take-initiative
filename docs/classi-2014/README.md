@@ -4,18 +4,23 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10 e BA1–BA10
+## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10, BA1–BA10 e L0–L1
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
-| Tutte le classi | 440 | 261 | 51 | 32 | 96 |
+| Tutte le classi | 440 | 264 | 52 | 32 | 92 |
 | Barbaro e due cammini | 32 | 26 | 2 | 4 | 0 |
 | Guerriero e tre archetipi | 46 | 41 | 1 | 4 | 0 |
+| Ladro e tre archetipi | 28 | 12 | 3 | 1 | 12 |
 | Monaco e tre tradizioni | 49 | 41 | 4 | 4 | 0 |
 | Warlock e tre patroni | 54 | 44 | 7 | 3 | 0 |
 | Di cui suppliche | 32 | 28 | 4 | 0 | 0 |
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
+
+### Ladro · L0–L1 completati
+
+Il [piano del Ladro](Completamento-Ladro.md) copre i nove archetipi. L1 integra Maestria anche per il Bardo, Survivalista, Dote Affidabile e Gergo Ladresco. Segue Attacco Furtivo.
 
 ### Barbaro · BA1–BA10 completati
 

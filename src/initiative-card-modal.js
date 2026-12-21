@@ -140,6 +140,7 @@ import {
   featBorrowedWarnings,
 } from "./classFeatureCatalog.js";
 import { KNOW, RELENTLESS, comparisons, compareEnemy, maneuverForm, relentlessOperation } from "./battleMaster.js";
+import { expertiseEditor, expertiseSummary } from "./classExpertiseControls.js";
 import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
@@ -311,6 +312,7 @@ let exhaustionPending = null;
 let quickActionLaunching = false;
 let classFeatureMutating = false;
 let currentRoundValue = 1;
+let expertiseDraft=null;
 let draftEnabledFeatureIds = new Set();
 let draftKnownAvailableFeatureIds = new Set();
 let requestedFeature = initiativeCardSearchParams.get("feature") || "";
@@ -3411,6 +3413,7 @@ function renderClassFeatures() {
     note.textContent = text;
     buildSummary.append(note);
   }
+  expertiseSummary(buildSummary,profile,enabled,labels);
   if (bolstered(getConditionInstances(currentMeta?.conditions || {}))) {
     const row=document.createElement("span");
     row.className="class-build-badge";
@@ -6092,7 +6095,15 @@ function renderWarlockIncreases(build) {
   box.replaceChildren(title,...fields.flatMap(f => [f.key,f.value]),button,note);
 }
 
+function syncExpertise() {
+  if (!expertiseDraft || !editing) return;
+  const draft=draftStyleProfile();
+  draft.abilityModifiers=Object.fromEntries(ABILITY_KEYS.map(key=>[key,$("ability-"+key)?.value ?? ""]));
+  expertiseDraft.sync(draft,draftMonsterProfile ? [] : getEnabledClassFeatures(draft));
+}
+
 function previewClassSpells() {
+  syncExpertise();
   renderWarlockIncreases({characterBuild:collectCharacterBuildEditor(),classFeaturesConfigured:true,enabledClassFeatureIds:[...draftEnabledFeatureIds]});
   renderSpellbookSubclassHelp({
     ...profile,
@@ -6985,6 +6996,7 @@ function setEditing(active) {
   $("passivePerceptionInput").value = profile.passivePerception ?? "";
   for (const field of PASSIVE_SKILL_FIELDS) $(`${field}Input`).value = profile[field] ?? "";
   $("speedInput").value = profile.speed ?? "";
+  expertiseDraft=expertiseEditor($("expertiseEditor"),profile,syncExpertise);
   $("zealotDamage").value = profile.zealotDamage || "";
   $("barbarianEquipment").value = profile.barbarianEquipment || "";
   for (const key of ["str","con"]) $("score-"+key).value=profile.barbarianScores?.[key] ?? "";
@@ -7182,6 +7194,7 @@ function syncDerivedStats() {
   syncMonkTraining();
   const profile=draftStyleProfile();
   syncBarbarianTraining(profile);
+  syncExpertise();
   $("styleDefense").hidden=!!draftMonsterProfile || !fightingStyles(profile).has("difesa");
   const ac=defenseAC(profile,$("styleBaseAC").value);
   $("styleAC").disabled=ac===null;
@@ -7673,6 +7686,7 @@ $("statblockReread")?.addEventListener("click", () => void rereadMonsterOriginal
 // read before anything is written; it throws on a field the GM must fix.
 function collectCardFields() {
   const savingThrows = Object.fromEntries(SAVE_KEYS.map((key) => [key, $(`save-${key}`).value]));
+  const classExpertise=expertiseDraft?.collect() ?? profile?.classExpertise ?? {};
   const characterBuild = collectCharacterBuildEditor({ validate: true });
   const damageDefenses = collectDamageDefenses();
   // Only profiles that use defenses (or already had the field) store it.
@@ -7725,6 +7739,7 @@ function collectCardFields() {
     ...(!$("kensei-training").hidden || profile.monkKensei ? {monkKensei:collectKensei()} : {}),
     ...((!$("barbarianTraining").hidden && !$("barbarianScores").hidden && ($("score-str").value || $("score-con").value)) ||
         Object.hasOwn(profile,"barbarianScores") ? {barbarianScores:draftBarbarianScores()} : {}),
+    ...(Object.keys(classExpertise).length || Object.hasOwn(profile,"classExpertise") ? {classExpertise} : {}),
     ...($("zealotDamage").value || Object.hasOwn(profile,"zealotDamage") ? {zealotDamage:$("zealotDamage").value} : {}),
     ...($("barbarianEquipment").value || Object.hasOwn(profile, "barbarianEquipment")
       ? {barbarianEquipment:$("barbarianEquipment").value} : {}),

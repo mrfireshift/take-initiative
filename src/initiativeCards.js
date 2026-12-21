@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { sanitizeExpertise } from "./classExpertise.js";
 import { zealotDamage } from "./zealot.js";
 import defaults from "./initiative-cards.json" with { type: "json" };
 import { ID } from "./constants.js";
@@ -152,6 +153,7 @@ export function sanitizeInitiativeCard(value) {
     normalized.monkKensei = {weapons:Array.isArray(weapons) ? weapons.slice(0,5).map(w=>shortText(w,60)) : [],
       brush:["painter","calligrapher"].includes(brush) ? brush : ""};
   }
+  if (Object.hasOwn(source,"classExpertise")) normalized.classExpertise=sanitizeExpertise(source.classExpertise);
   if (Object.hasOwn(source,"zealotDamage")) normalized.zealotDamage=zealotDamage(source.zealotDamage);
   if (Object.hasOwn(source,"barbarianScores")) normalized.barbarianScores=sanitizeBarbarianScores(normalized,source.barbarianScores);
   if (Object.hasOwn(source, "barbarianEquipment")) normalized.barbarianEquipment = sanitizeBarbarianEquipment(source.barbarianEquipment);
@@ -252,6 +254,8 @@ function mergeProfile(base, value) {
   if (Object.hasOwn(value,"monkKensei") || Object.hasOwn(base || {},"monkKensei")) {
     merged.monkKensei = value.monkKensei !== undefined ? cleanValue.monkKensei : cleanBase.monkKensei;
   }
+  if (Object.hasOwn(value,"classExpertise") || Object.hasOwn(base || {},"classExpertise"))
+    merged.classExpertise=value.classExpertise!==undefined ? cleanValue.classExpertise : cleanBase.classExpertise;
   if (Object.hasOwn(value,"zealotDamage") || Object.hasOwn(base || {},"zealotDamage"))
     merged.zealotDamage=value.zealotDamage!==undefined ? cleanValue.zealotDamage : cleanBase.zealotDamage;
   if (Object.hasOwn(value,"barbarianScores") || Object.hasOwn(base || {},"barbarianScores")) {
@@ -358,6 +362,7 @@ const INITIATIVE_CARD_KNOWN_FIELDS = new Set([
   FEATS_FIELD,
   TRANSFORMATION_FORMS_FIELD,
   OTHER_BONUSES_FIELD,
+  "classExpertise",
   "zealotDamage",
   "barbarianScores",
   "barbarianEquipment",
