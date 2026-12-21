@@ -6,6 +6,7 @@ import { markDisadvantage, vigilantAvailable } from "./cavalier.js";
 import { BEGUILE } from "./classProgression.js";
 import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
 import { ID } from "./constants.js";
+import { INFECTION } from "./beastOptions.js";
 import { naturalAttack } from "./beastForm.js";
 import { KNOWLEDGE, primalSkills } from "./barbarianOptions.js";
 import { strengthCheckNote } from "./characterDerivedStatsCore.js";
@@ -1132,8 +1133,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       row.hidden=draft.outcome==="miss" && !option.preRoll;
       // Poisoner's potent poison (lot F7-1): no damage to write on a passed save.
       field("amount").hidden=!state.on || !(option.damage || option.secondary || option.tempHp)
+        || (option.id===INFECTION && state.choice!=="psychic")
         || (option.damageOnFailedSave && state.saveOutcome==="passed");field("amount").disabled=busy;
-      field("amount").placeholder=option.tempHp?"":amountHint(critical(option.dice)?.split(" · critico ").at(-1));
+      field("amount").placeholder=option.tempHp?"":amountHint(option.noCriticalDouble?option.dice:critical(option.dice)?.split(" · critico ").at(-1));
       if(field("choice")){field("choice").value=state.choice;field("choice").disabled=busy;}
       if(field("push")) field("push").hidden=pushingAttack(option.id)?state.saveOutcome!=="failed":option.id===OPEN_HAND && (state.choice!=="push" || state.saveOutcome!=="failed");
       if(field("save")) field("save").hidden=!save;
@@ -3974,6 +3976,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       ...(result.reaction?.spent || result.reaction?.readied
       ?[result.reaction.readied?(result.reaction.spent?"Reazione segnata: azione preparata innescata.":"Azione preparata innescata."):"Reazione segnata."]:[]),
       ...(result.followUps || []),...(result.warnings || [])].join("\n"),"ok");
+    if (result.forcedAttack) {
+      const victim=result.forcedAttack;
+      const button=node("button","Attacca con "+(victim.name || "il bersaglio")+" · mischia");
+      button.type="button";
+      button.addEventListener("click",()=>switchActor(victim.id,victim.name,{offTurn:true}));
+      status.append(button);
+    }
     rememberEntry(currentEntry()?.key);
     markPendingReady();
     if(getPcAttackCantrip(draft.spellId)?.scaling==="beams")

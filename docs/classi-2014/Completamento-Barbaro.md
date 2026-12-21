@@ -26,7 +26,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Completato (BA7a1–BA7c3) | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Completato | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
-| BA9 | BA9a1–BA9a3 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
+| BA9 | BA9a1–BA9a4 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
 
 ## BA1 · Difesa Senza Armatura e Movimento Veloce
@@ -206,3 +206,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - All'ingresso in Ira il Barbaro invita altre creature visibili e consenzienti entro 9 m. Il tavolo conferma vista e consenso. Il limite è il modificatore di Costituzione, minimo uno. Ogni partecipante concede 5 PF temporanei al Barbaro. La Chiamata consuma un uso su competenza per riposo lungo.
 - In Attacchi ogni invitato può aggiungere 1d6 ai danni una volta nel proprio turno finché dura l'Ira. Vale anche per un attacco con incantesimo. Restano esclusi gli effetti automatici e i tiri salvezza. Annulla ripristina la disponibilità.
 - [Prove](../../test/barbarianRage.test.js). Entrambe le build riuscite. Su 7827 test, Owlbear ne supera 7818 e ne salta 9, VTT ne supera 7826 e ne salta uno.
+
+## BA9a4 · Furia Contagiosa
+
+- Al colpo di Morso, Coda o Artigli in Ira, Attacchi propone il TS Saggezza con CD su Costituzione. Consuma un uso anche sul successo, con usi pari alla competenza per riposo lungo. Sul fallimento si applicano 2d12 psichici anche sul critico oppure si impegna la reazione disponibile del bersaglio. Annulla comprende danni, uso e reazione.
+- Nel secondo caso la console permette di passare alla vittima. Il Barbaro sceglie un'altra creatura che vede. Il tavolo verifica che sia possibile colpirla in mischia e registra l'attacco separatamente.
+- [Prove](../../test/barbarianRage.test.js). In Chrome sul VTT il Morso porta il Barbaro da 20 a 24 PF e la vittima da 30 a 19. La vittima mostra Reazione usata e si apre come attaccante fuori turno. Entrambe le build riuscite. Su 7828 test, Owlbear ne supera 7819 e ne salta 9, VTT ne supera 7827 e ne salta uno.

@@ -586,6 +586,7 @@ export function createPcAttackRuntime({
         activations:structuredClone(plan.causality.activations || []),
         ...(plan.causality.vampiricBite?{vampiricBite:{...plan.causality.vampiricBite}}:{}),
         tempHp:(plan.tempHpChanges || []).map(row=>({id:row.item.id,name:row.item.name || row.item.id,before:row.change.tempHp,after:row.change.afterTempHp})),
+        ...(plan.forcedAttack && !result.duplicate ? {forcedAttack:plan.forcedAttack}:{}),
         followUps:[...(plan.followUps || [])],cantrip:plan.causality.cantrip ? structuredClone(plan.causality.cantrip) : null,
         spell:plan.causality.spell ? structuredClone(plan.causality.spell) : null,
         manualRemainder:plan.options?.history?.payload?.manualRemainder || "",conditions:(plan.causality.conditionsApplied || []).map(entry=>entry.condition),

@@ -57,6 +57,7 @@ import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { frostBonus } from "./runeKnight.js";
 import { rageImmunities, hasEffectiveCondition } from "./conditionRulesCore.js";
+import { INFECTION, infectionError } from "./beastOptions.js";
 import { HUNT, huntRollError, BITE, naturalAttack, beastAttack, biteHealing } from "./beastForm.js";
 import { rageActivityFields, rageCastingBlock } from "./barbarianRage.js";
 import { warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkBonusPlan, monkStrike } from "./monkTurn.js";
@@ -1103,7 +1104,9 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
       : base.id===HARM ? mercyActivation(base,card,monkMode) : base;
     const effect = pcAttackActivationEffect(activation);
     const resources = activationResources(activation, card, state);
-    const reason = activation.id===STRIKE && (attack.id===ARMS || attack.monkWeapon==="unarmed")
+    const reason = activation.id===INFECTION && (!naturalAttack(attack.id) || beastAttack(sourceItem,turnState?.round)?.id!==attack.id)
+      ? "Serve un colpo con l’arma della Forma della Bestia."
+      : activation.id===STRIKE && (attack.id===ARMS || attack.monkWeapon==="unarmed")
       ? "Il Colpo Psionico richiede un’arma."
       : activation.id===BODY && (attack.id!==ARMS || !turn || !astralState(sourceItem,turnState?.round).body)
       ? "Servono Corpo e Braccia astrali nel tuo turno."
@@ -1721,6 +1724,7 @@ export function pcAttackPreview({
     if (option.group) groups.add(option.group);
     if (option.types.length && !option.types.includes(activation.type)) return `${option.label}: scegli il tipo di danno.`;
     if (option.secondary && !activation.secondaryTargetId) return `${option.label}: scegli la seconda creatura.`;
+    if (infectionError(activation)) return infectionError(activation);
     if ((option.damage || option.secondary) && !validAmount(activation.amount)) return `Inserisci il danno di ${option.label}.`;
     const choice = option.choices ? option.choices.find((entry) => entry.id === (activation.choice || (option.id===STRIKE?"solo":""))) : null;
     if (option.choices && !choice) return `${option.label}: scegli l'effetto.`;
@@ -2022,6 +2026,14 @@ export function buildPcAttackMutation({
     : biteHeal > 0 && Number.isFinite(sourceHpMeta.hp) && Number.isFinite(sourceHpMeta.hpMax)
       ? spellCasterHealingChange({ damageChanges: [{ requested: biteHeal }], ratio: 1, hp: sourceHpMeta.hp, hpMax: sourceHpMeta.hpMax, tempHp: sourceHpMeta.tempHp })
       : null;
+  const forced=activationPlan.chosen.some(a=>a.id===INFECTION && a.applies && a.choice?.id==="strike");
+  const strike=forced ? planReactionSpend({casterId:targetItem.id,casterName:targetItem.name,
+    conditions:targetMeta.conditions,initiativeState:turnState}) : null;
+  const canStrike=forced && !strike.alreadyUsed && !hasEffectiveCondition(conditionInstancesOf(targetItem),"Incapacitato")
+    && !hasEffectiveCondition(conditionInstancesOf(targetItem),"Morto") && change?.afterHP>0;
+  if (forced) activationPlan.notes.push(canStrike
+    ? "Furia Contagiosa · "+(strike.applies?"reazione segnata. ":"")+"Fai attaccare in mischia un’altra creatura visibile a scelta del Barbaro."
+    : "Furia Contagiosa · attacco non disponibile. Verifica eventuali effetti a 0 PF.");
   const secondaryMeta = secondaryItemUsed?.metadata?.[META_KEY] || {};
   let secondaryChange = null;
   if (secondaryItemUsed) {
@@ -2267,11 +2279,12 @@ export function buildPcAttackMutation({
   if (heavyArmorRecord) causality.heavyArmor = heavyArmorRecord;
   return {
     change, damageComponents, causality,
+    ...(canStrike?{forcedAttack:{id:targetItem.id,name:targetItem.name}}:{}),
     followUps: [...pcAttackFollowUps(sourceMeta.initiativeCard, chosenRiders, activationPlan.chosen.map((activation) => activation.id),
       { attack, outcome, targetDown: !!change && targetMeta.hp > 0 && change.afterHP === 0 }), ...activationPlan.notes],
     // Temporary hit points (Inspiring Smite): their own projections after the commit (no concentration warnings).
     tempHpChanges: activationPlan.tempHp.filter((row) => row.change.changed).map((row) => ({ item: row.item, change: row.change })),
-    labelTargetIds: [...new Set([...pillTargetIds,...(markReady.length?[sourceItem.id]:[]),...(monk.spentMark?[targetItem.id]:[]),...opportunity.flatMap(op=>op.targetIds), ...(activationConditions.length || mark || strikeRemoval.length ? [targetItem.id] : []),
+    labelTargetIds: [...new Set([...pillTargetIds,...(canStrike?[targetItem.id]:[]),...(markReady.length?[sourceItem.id]:[]),...(monk.spentMark?[targetItem.id]:[]),...opportunity.flatMap(op=>op.targetIds), ...(activationConditions.length || mark || strikeRemoval.length ? [targetItem.id] : []),
       ...(command.instanceId || biteBonusOperations.length || readiedHold || noOpportunity ? [sourceItem.id] : []), ...(allyPlan ? [ally.item.id] : []),
       ...hitPlan.labelTargetIds])],
     ...(secondaryItemUsed ? { secondaryChange, secondaryItem: secondaryItemUsed } : {}),
@@ -2310,7 +2323,7 @@ export function buildPcAttackMutation({
         hpIntent: { mode: QUICK_HP_MODES.HEAL, amount: casterHealChange.requested, eventId: attackInstanceId },
         expectedHP: bossMetadataSnapshot(sourceHpMeta, "hp"), expectedHPMax: bossMetadataSnapshot(sourceHpMeta, "hpMax"),
       }] : []),
-    ] }] : []), ...opportunity, ...markReady, ...strikeRemoval, ...conditionOperations, ...hitPlan.operations,
+    ] }] : []), ...(canStrike?strike.operations:[]), ...opportunity, ...markReady, ...strikeRemoval, ...conditionOperations, ...hitPlan.operations,
     ...(conditionOperations.length || hitPlan.operations.length ? [{ type: "condition:automate", subjectIds: [targetItem.id] }] : []), ...cantripOperations,
     ...(activationPlan.removals || []), ...activationPillOperations, ...biteBonusOperations, ...(noOpportunity ? [noOpportunity.operation] : []),
     ...(allyPlan ? [allyPlan.pill.operation, ...allyPlan.reaction.operations] : []),
@@ -2426,7 +2439,8 @@ export function pcAttackLinkEnds({ sourceItem, targetItem, linkItems = [], damag
 // Poisoner's potent poison (lot F7-1): no damage when the target passes the save; the amount counts as 0 (no number
 // asked), in the preview and the commit alike. strip: drop the option again (the commit keeps the request's own shape).
 function passedSaveNoDamage(request, strip = false) {
-  const zero = request?.option?.damageOnFailedSave && request.saveOutcome === "passed";
+  const zero = request?.option?.damageOnFailedSave && request.saveOutcome === "passed"
+    || request?.id===INFECTION && request.choice==="strike";
   const { option, ...rest } = request || {};
   const next = zero ? { ...request, amount: 0 } : request;
   if (!strip) return next;
@@ -2466,6 +2480,7 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
   for (const original of firstHit ? [...list,{id:PROTECTORS}] : list) {
     const option = options.find((entry) => entry.id === original?.id);
     const request = passedSaveNoDamage({ ...original, option }, true);
+    if (infectionError(request)) throw new Error(infectionError(request));
     const base = getPcAttackActivation(request?.id);
     const activation = base?.id===HARM ? mercyActivation(base,card,monkMode) : base;
     if (!activation || !option) throw new Error("Attivazione non disponibile per questo attaccante: riapri l'attacco.");

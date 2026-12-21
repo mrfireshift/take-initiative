@@ -15,7 +15,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Warlock | [W1–W11](Completamento-Warlock.md) conclusi. Ricontrollo finale dei casi lasciati al GM. |
 | Monaco | [M0–M10](Completamento-Monaco.md) conclusi. Otto tradizioni, 83 voci e 160 profili verificati. |
 | Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
-| Barbaro | [BA0–BA9a3](Completamento-Barbaro.md) conclusi. Segue Furia Contagiosa. |
+| Barbaro | [BA0–BA9a4](Completamento-Barbaro.md) conclusi. Segue Magia Selvaggia. |
 | Ladro | Verificare Attacco Furtivo, reazioni e condizioni di Assassinio. |
 | Ranger | Distinguere le versioni, le scelte del Cacciatore e il compagno. |
 | Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Barbaro, BA9a4** · Se il colpo abbatte il bersaglio, l’attacco imposto non prenota la reazione. Valutare l’ordine con i privilegi che riportano a 1 PF dopo la registrazione del colpo.
 
 - **Barbaro, BA9a3** · La console tratta il dado di Chiamata alla Caccia come danno aggiuntivo del colpo, quindi 2d6 sul critico. Se manca il modificatore di Costituzione consente un solo invitato. Verificare queste due convenzioni.
 

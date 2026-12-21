@@ -916,3 +916,33 @@ test("BA9a3 · il dado è solo per chi ha accettato, una volta nel proprio turno
   await undo();
   assert.ok(extra(items[1],items[0],off)?.available);
 });
+
+const infection=beast+"-furia-contagiosa";
+const {pcAttackActivationOptions}=await import("../src/pcAttackCore.js");
+test("BA9a4 · Furia Contagiosa, TS Sag, danni psichici separati e reazione del bersaglio",async()=>{
+  await beastScene("artigli",10);
+  meta("b").initiativeCard.enabledClassFeatureIds.push(infection);
+  const action=await naturalWeapon();
+  const options=a=>pcAttackActivationOptions(naturalArgs(a)).find(o=>o.id===infection);
+  assert.ok(!options(sword)?.available);
+  assert.equal(options(action).choices[0].save.dc,15);
+  assert.equal(options(action).choices[0].save.ability,"wis");
+  const args=(choice,saveOutcome,amount)=>({...naturalArgs(action),attackInstanceId:"infect-"+choice+"-"+saveOutcome,activations:[{id:infection,type:"psychic",choice,saveOutcome,amount}]});
+  const spent=()=>meta("b").classFeatureState.resources[infection+"-usi"]?.current;
+  assert.throws(()=>buildPcAttackMutation(args("psychic","failed",25)),/2d12/);
+  assert.equal(pcAttackPreview(args("psychic","failed",1)).ready,false);
+  for (const [choice,save,amount,damage,react] of [["psychic","failed",15,21,false],["psychic","passed",9,6,false],
+      ["strike","passed",0,6,false],["strike","failed",15,6,true]]) {
+    assert.equal(pcAttackPreview(args(choice,save,amount)).total,damage);
+    const plan=buildPcAttackMutation(args(choice,save,amount));
+    await apply(plan.operations,plan.options);
+    assert.equal(meta("t").hp,42-damage);
+    assert.equal(spent(),3);
+    assert.equal(creatureCanReact(items[0]),true);
+    assert.equal(creatureCanReact(items[1]),!react);
+    assert.equal(!!plan.forcedAttack,react);
+    await undo();
+    assert.equal(meta("t").hp,42);
+    assert.ok(creatureCanReact(items[1]));
+  }
+});

@@ -4,6 +4,7 @@
 // and the limits not structured there are read from the printed text (PHB 2014, Xanathar, Tasha) and checked by
 // test/pcAttackActivationCatalog.test.js against the catalog ids.
 // Pure: no SDK, DOM or runtime state.
+import { INFECTION } from "./beastOptions.js";
 import { STRIKE, psiDie } from "./psiWarrior.js";
 import { invocationRuleId } from "./warlockOptions.js";
 import { getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -110,6 +111,9 @@ const BASE_ACTIVATIONS = Object.freeze([
   // Rune Knight: the fire rune's extra 2d6 fire on the hit; the save DC is 8 + proficiency + Constitution.
   Object.freeze({ id: "guerriero-cavaliere-runico-intagliatore-di-rune-runa-del-fuoco", dice: Object.freeze({ fixed: "2d6" }), type: "fire",
     save: "str", dc: "con", effect: Object.freeze({ pill: true }) }),
+  Object.freeze({id:INFECTION,dc:"con",type:"psychic",dice:{fixed:"2d12"},noCriticalDouble:true,damageOnFailedSave:true,
+    choices:[{id:"psychic",label:"Danni psichici",save:"wis"},
+      {id:"strike",label:"Reazione del bersaglio · attacco in mischia",save:"wis"}]}),
   Object.freeze({ id: STRIKE, noCriticalDouble:true, hint:"Dopo i danni di un’arma entro 9 m", dice: Object.freeze({ psionic: true, plus: "int" }),
     type: "force", limit: ONCE_PER_OWN_TURN }),
   Object.freeze({ id:"guerriero-cavaliere-errante-carica-feroce", dc:"str", save:"str", limit:ONCE_PER_OWN_TURN,
