@@ -172,6 +172,7 @@ import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, stormSoulNotes, s
 import { stormPulseControl } from "./stormHeraldControls.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { classSaveHints, primalMaximum, totemAspectNotes } from "./barbarianCore.js";
+import { companionSave } from "./rangerCompanion.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
 import { LAST_STAND, TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
@@ -6701,7 +6702,7 @@ function renderView() {
     const label = document.createElement("span");
     label.textContent = labels[key];
     const value = document.createElement("strong");
-    value.textContent = signedText(coverSave(item?.metadata?.[META_KEY],key,frostBonus(item?.metadata?.[META_KEY],key,profile.savingThrows[key])));
+    value.textContent = signedText(coverSave(item?.metadata?.[META_KEY],key,frostBonus(item?.metadata?.[META_KEY],key,companionSave(item?.metadata?.[META_KEY],key,profile.savingThrows[key]))));
     row.append(label, value);
     return row;
   }));

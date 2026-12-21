@@ -31,6 +31,7 @@ const specific={
   "mago-tradizione-arcana": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "monaco-tradizione-monastica": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "paladino-giuramento-sacro": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
+  "ranger-signore-delle-bestie-compagno-del-ranger": ["Meccanica","Lega una bestia di taglia fino a Media e GS massimo 1/4. La condizione calcola CA, PF massimi, attacchi, danni e competenze. Dopo la morte occorrono 8 ore per legare una nuova bestia non ostile.","rangerCompanion"],
   "ranger-nemico-prescelto": ["Scelta","Scegli un tipo di creatura o due stirpi umanoidi in Modifica → Capacità. Registra una lingua se i nemici ne parlano una. Nuove scelte al 6° e al 14°.","rangerTraining"],
   "ranger-esploratore-nato": ["Meccanica","Scegli un ambiente al 1°, 6° e 10°. Per una prova di abilità legata all’ambiente selezionalo nel calcolatore. Il riepilogo ricorda i benefici di viaggio.","classExpertise"],
   "ranger-consapevolezza-primordiale": ["Meccanica","Spendi uno slot per percepire presenze per un minuto per livello dello slot. In Attive cerca tipi di creature entro 1,5 km o entro 9 km nel terreno prescelto.","rangerAwareness"],

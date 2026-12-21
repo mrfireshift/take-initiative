@@ -25,7 +25,7 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 | R3 | Completato | Andatura sul Territorio, mimetizzazione, Svanire, Sensi Ferini. Verificare terreno, cause di interruzione, azione bonus e distinzione tra invisibile e nascosto. |
 | R4 | Completato | Sterminatore di Nemici. Un impiego nel proprio turno sul bersaglio adatto, per colpire o per i danni. Annullamento e interazione con la sostituzione di Tasha. |
 | R5 | Completato | [Cacciatore](https://dnd5e.wikidot.com/ranger:hunter). Quattro scelte esclusive, attacchi condizionati, difese successive, multiattacco, reazioni ed Elusione. |
-| R6 | Aperto | [Signore delle Bestie](https://dnd5e.wikidot.com/ranger:beast-master) del PHB. Legame, bonus e PF del compagno, comandi, movimento, reazioni, progressione 3/7/11/15, condivisione delle magie, sostituzione, cambio scena e recupero. |
+| R6 | R6a completato | [Signore delle Bestie](https://dnd5e.wikidot.com/ranger:beast-master) del PHB. Legame, bonus e PF del compagno, comandi, movimento, reazioni, progressione 3/7/11/15, condivisione delle magie, sostituzione, cambio scena e recupero. |
 | R7 | Aperto | [Cacciatore delle Tenebre](https://dnd5e.wikidot.com/ranger:gloom-stalker). Primo turno, iniziativa, movimento, attacco in più, oscurità, TS, recupero di un mancato e reazione. |
 | R8 | Aperto | [Viandante dell’Orizzonte](https://dnd5e.wikidot.com/ranger:horizon-walker) e [Uccisore di Mostri](https://dnd5e.wikidot.com/ranger:monster-slayer). Marchi, danni, conversione di tipo, teletrasporti, informazioni, difese e interruzioni. |
 | R9 | Aperto | Opzioni di Tasha disattivate in partenza. Sostituzioni di Nemico Prescelto, Esploratore Nato, Consapevolezza Primordiale e Nascondersi in Piena Vista. Ampliamento della lista anticipato in R2b, focus, nuovi stili e versatilità. |
@@ -76,7 +76,7 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 ## R5c–R5d · Tattiche difensive
 
 - Difesa dal Multiattacco applica +4 alla CA dopo un colpo, anche se non infligge danni. Il bonus vale solo contro lo stesso attaccante fino alla fine del turno. Le prove coprono le console [PG](../../test/pcAttackExecutionIntegration.test.js) e [boss](../../test/bossActionTranche9.test.js).
-- [Fuga dall’Orda](../../test/reactionCandidates.test.js) segnala lo svantaggio sugli attacchi di opportunità. [Volontà di Ferro](../../test/effectSaveReminderCore.test.js) segnala il vantaggio sui tiri salvezza contro la paura.
+- [Fuga dall’Orda](../../test/reactionCandidates.test.js) segnala lo svantaggio sugli attacchi di opportunità. [Volontà di Acciaio](../../test/effectSaveReminderCore.test.js) segnala il vantaggio sui tiri salvezza contro la paura.
 - Entrambe le build riuscite. Su 8019 test, Owlbear ne supera 8010 e ne salta 9, VTT ne supera 8018 e ne salta uno.
 
 ## R5e–R5f · Multiattacco e difese superiori
@@ -84,3 +84,9 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 - [La console](../../test/pcAttackExecutionIntegration.test.js) registra un tiro distinto per bersaglio. Controlla la posizione rispetto al centro dell’area o al Cacciatore, evita bersagli ripetuti e distingue una seconda azione dovuta ad Azione Impetuosa.
 - [Opporsi alla Marea](../../test/rangerSuperior.test.js) consente di spendere la reazione dopo un mancato ostile in mischia. Il nuovo bersaglio deve essere alla portata dell’attaccante, che ripete il tiro. Le prove verificano anche le alternative Elusione e Schivata Prodigiosa e [la riduzione dei danni](../../test/damageReactionIntegration.test.js).
 - Entrambe le build riuscite. Su 8025 test, Owlbear ne supera 8016 e ne salta 9, VTT ne supera 8024 e ne salta uno. L’audit PHB supera 4277 confronti.
+
+## R6a · Compagno del Ranger
+
+- [Il legame](../../test/rangerCompanion.test.js) verifica tipo, sciame, taglia e grado di sfida dove sono disponibili. La scheda distingue il livello da Ranger per il minimo dei PF massimi dal livello totale per la competenza. Conserva gli altri modificatori al massimo e lascia invariati i PF attuali.
+- Il bonus vale per CA, attacchi, danni e prove o TS con competenza. La console somma la competenza una volta anche sul critico. Le informazioni del blocco locale restano al GM. In Chrome sul VTT un lupo con 8 PF legato a un Ranger di 11° è passato da 8/8 a 8/44 con bonus +4.
+- Dopo aver separato la verifica dei requisiti dalle letture del catalogo, entrambe le build sono riuscite. Su 8030 test, Owlbear ne supera 8021 e ne salta 9, VTT ne supera 8029 e ne salta uno.

@@ -66,6 +66,7 @@ import { speciesNaturalWeaponActionId } from "./speciesNaturalWeaponCore.js";
 import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
+import { companionSave, companionStrike } from "./rangerCompanion.js";
 import { frostBonus } from "./runeKnight.js";
 import { rageImmunities, hasEffectiveCondition } from "./conditionRulesCore.js";
 import { INFECTION, infectionError } from "./beastOptions.js";
@@ -125,7 +126,7 @@ export function pcAttackTargetSaveBonus(item, ability) {
   // Trasformazioni, lotto W3b (G26): a creature in a form saves with the form's physical abilities.
   const card = transformedCardView(meta.initiativeCard || {}, activeTransformation(meta));
   const save = Number(card.savingThrows?.[ability]);
-  if (card.savingThrows?.[ability] !== null && card.savingThrows?.[ability] !== undefined && Number.isFinite(save)) return coverSave(meta,ability,frostBonus(meta,ability,Math.trunc(save)));
+  if (card.savingThrows?.[ability] !== null && card.savingThrows?.[ability] !== undefined && Number.isFinite(save)) return coverSave(meta,ability,frostBonus(meta,ability,companionSave(meta,ability,Math.trunc(save))));
   const modifier = Number(card.abilityModifiers?.[ability]);
   const npc = String(meta.attitude || "").trim().toLowerCase() !== "pc" && !!card[MONSTER_PROFILE_FIELD];
   return npc && card.abilityModifiers?.[ability] !== null && card.abilityModifiers?.[ability] !== undefined && Number.isFinite(modifier) ? coverSave(meta,ability,Math.trunc(modifier)) : null;
@@ -1609,7 +1610,7 @@ export function pcAttackPreview({
     ? (attackMode ? "Freccia non disponibile per questo attacco." : pcAttackAction(action).source?.kind === "spell" ? "Scegli l'incantesimo." : "Scegli il trucchetto.")
     : "Azione di attacco non valida.", defenses: [], profileDefenses: {}, total: 0, hp: null };
   // A leveled spell (lotto L4): the type picked, and the cast this registration opens or continues.
-  const baseAttack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round);
+  const baseAttack = companionStrike(withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round),sourceItem);
   const attack = monkStrike(baseAttack,sourceItem?.metadata?.[META_KEY]?.initiativeCard || {},monkAbility);
   const castingBlock = (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem?.metadata?.[META_KEY]);
   if (castingBlock) return {ready:false,blocker:castingBlock,defenses:[],profileDefenses:{},total:0,hp:null};
@@ -1663,8 +1664,8 @@ export function pcAttackPreview({
     ...Object.fromEntries(chosenExtras.map((extra, index) => [`x${index + 1}`, extra.amount])),
   };
   const weaponId = attack.components[0]?.id;
-  if (!miss && (slayer.added || monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus) && validAmount(allAmounts[weaponId])) {
-    allAmounts[weaponId] = Math.max(0,Number(allAmounts[weaponId]) + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus + (slayer.added || 0));
+  if (!miss && (attack.companionBonus || slayer.added || monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus) && validAmount(allAmounts[weaponId])) {
+    allAmounts[weaponId] = Math.max(0,Number(allAmounts[weaponId]) + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus + (slayer.added || 0) + (attack.companionBonus || 0));
   }
   if (ambush.double) doubleHit(allAmounts);
   const profileDefenses = targetItem ? damageDefensesForItem(targetItem, META_KEY) : {};
@@ -1865,7 +1866,7 @@ export function buildPcAttackMutation({
   const resolved = pcAttackResolvedAction(action, spellId, attackMode);
   if (!resolved) throw new Error(attackMode ? "Freccia non disponibile per questo attacco."
     : pcAttackAction(action).source?.kind === "spell" ? "Incantesimo non disponibile per questa azione." : "Trucchetto non disponibile per questa azione.");
-  const baseAttack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round);
+  const baseAttack = companionStrike(withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round),sourceItem);
   const attack = monkStrike(baseAttack, sourceItem.metadata?.[META_KEY]?.initiativeCard || {}, monkAbility);
   const castingBlock = (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem.metadata?.[META_KEY]);
   if (castingBlock) throw new Error(castingBlock);
@@ -2034,9 +2035,9 @@ export function buildPcAttackMutation({
     ...chosenExtras.map((extra, index) => [`x${index + 1}`, extra.amount]),
   ]);
   // A monster's hit effect (fase 5, lotto 4): its save's damage joins the attack's, its conditions the attack's command.
-  if (!miss && (slayer.added || monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus)) {
+  if (!miss && (attack.companionBonus || slayer.added || monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus)) {
     const id=attack.components[0].id;
-    inputs[id]=Math.max(0,Number(inputs[id]) + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus + (slayer.added || 0));
+    inputs[id]=Math.max(0,Number(inputs[id]) + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus + (slayer.added || 0) + (attack.companionBonus || 0));
   }
   if (ambush.double) doubleHit(inputs);
   const hitPlan = pcAttackHitEffectPlan({ attack, outcome, hitEffect, targetItem, sourceItem, attackInstanceId, turnState });

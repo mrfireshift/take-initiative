@@ -17,7 +17,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
 | Barbaro | [BA0–BA10](Completamento-Barbaro.md) conclusi. Sette cammini, 76 voci e 140 profili verificati. |
 | Ladro | [L0–L10](Completamento-Ladro.md) conclusi. Nove archetipi e 180 profili verificati. |
-| Ranger | [R0–R5](Completamento-Ranger.md) conclusi. Segue il Signore delle Bestie del PHB. |
+| Ranger | [R0–R6a](Completamento-Ranger.md) conclusi. Seguono gli ordini e il movimento del compagno. |
 | Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
 | Bardo | Maestria condivisa con il Ladro in L1. Verificare Ispirazione, Segreti Magici e fonti degli incantesimi. |
 | Chierico | Verificare domini, Incanalare Divinità, distruzione dei non morti e riposi. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Ranger, R6a** · Verificare al tavolo i requisiti della bestia quando il blocco manca o riporta solo una descrizione. Il GM conferma la disponibilità della nuova bestia e le ore di legame.
 
 - **Ranger, R5d** · Per i tiri effettuati al tavolo confermare la causa della paura e dichiarare se un attacco è di opportunità quando manca il relativo evento.
 

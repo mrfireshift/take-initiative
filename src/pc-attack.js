@@ -20,6 +20,7 @@ import { strengthCheckNote } from "./characterDerivedStatsCore.js";
 import { classSaveNote, brutalDice } from "./barbarianCore.js";
 import { aimReady } from "./rogueAim.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
+import { companionChecks, companionStrike } from "./rangerCompanion.js";
 import { fightingStyleDamage, greatWeaponDice, rollGreatWeapon } from "./fightingStyle.js";
 import { accuracyAvailable, kenseiBonus, kenseiShot, parryWeapons } from "./monkKensei.js";
 import { spiritAdvantage, canCountAttacks, luckAvailable, focusResult, monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
@@ -639,7 +640,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const rawAttack=()=>fireSnakeStrike(pcAttackResolvedAction(presentation?.action,draft?.spellId,draft?.attackMode || ""),
     presentation?.item,presentation?.turnState?.round);
   const resolved=()=>{
-    const attack=monkStrike(rawAttack(),attackerCard(),draft?.monkAbility);
+    const attack=companionStrike(monkStrike(rawAttack(),attackerCard(),draft?.monkAbility),presentation?.item);
     const bonus=kenseiBonus(presentation?.item,attack);
     if(!bonus)return attack;
     const base=pcAttackRollBonus(attack,attackerCard());
@@ -3337,6 +3338,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     statblockBox.hidden=!shown;
     if(!shown) return;
     const lines=pcAttackStatblockLines(monsterView);
+    const skills=companionChecks(monsterView,presentation?.item?.metadata?.[META_KEY]);
+    if (skills && lines) lines.unshift({kind:"line",label:"Compagno del Ranger · abilità",text:skills});
     const signature=JSON.stringify([presentation?.item?.id || "",lines]);
     if(statblockBox.dataset.signature===signature) return;
     statblockBox.dataset.signature=signature;
@@ -3500,6 +3503,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         roll.addEventListener("input",()=>{draft.commandRoll=roll.value;renderState();});
         body.append(node("span",label,"component-meta"),roll);
       }
+      if (index===0 && attack.companionBonus) {
+        body.append(node("div","Compagno del Ranger · +"+attack.companionBonus+" al tiro e ai danni. Inserisci il danno senza questo bonus.","component-meta"));
+      }
       if (index===0 && attack.fightingStyle) {
         const style=fightingStyleDamage(attackerCard(),attack);
         if (style.note) body.append(node("div",style.note+(style.great?"":" ai danni · inserisci il totale senza questo modificatore."),"component-meta"));
@@ -3541,7 +3547,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const pact=pcAttackPactWeapon(presentation?.action,attackerCard());
     const ki=pcAttackKiWeapon(presentation?.action,attackerCard());
     const arrow=pcAttackMagicArrow(presentation?.action,attackerCard());
-    const on=pact || ki || arrow || presentation?.action?.magical===true;
+    const companion=resolved()?.companionMagic;
+    const on=companion || pact || ki || arrow || presentation?.action?.magical===true;
     button.setAttribute("aria-pressed",String(on));
     if (presentation?.action?.wildInfusion) {
       button.disabled=true;
@@ -3552,10 +3559,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       }
       return;
     }
-    button.disabled=busy || invalidated || pact || ki || arrow || isMissileReturn(presentation?.action?.id);
-    button.title=arrow?"Freccia Magica · modifica l’arco nella scheda.":ki?(presentation?.action?.kenseiWeapon?"Tutt’Uno con la Lama · arma da kensei magica.":"Colpi Ki Potenziati · colpo senz’armi magico."):pact?"Arma del patto · modifica il legame nella scheda.":on?"Arma magica: supera le difese ai danni non magici. La scheda lo ricorda; clic per toglierlo."
+    button.disabled=busy || invalidated || companion || pact || ki || arrow || isMissileReturn(presentation?.action?.id);
+    button.title=companion?"Addestramento Straordinario · attacchi magici.":arrow?"Freccia Magica · modifica l’arco nella scheda.":ki?(presentation?.action?.kenseiWeapon?"Tutt’Uno con la Lama · arma da kensei magica.":"Colpi Ki Potenziati · colpo senz’armi magico."):pact?"Arma del patto · modifica il legame nella scheda.":on?"Arma magica: supera le difese ai danni non magici. La scheda lo ricorda; clic per toglierlo."
       :"Arma magica? Clic per segnarla: la scheda lo ricorda per i prossimi attacchi.";
-    const text=ki || arrow?button.title:pact?pcAttackPactHint(presentation.action,attackerCard(),!!(draft && chosenWeaponCantrip(draft))
+    const text=companion || ki || arrow?button.title:pact?pcAttackPactHint(presentation.action,attackerCard(),!!(draft && chosenWeaponCantrip(draft))
       || !!(presentation.turnState?.order?.length && isOffTurn(presentation.turnState,sourceId))):on?"":pcAttackMagicHint(presentation?.action,attackerCard());
     if(hint){hint.textContent=text;hint.hidden=!text;}
   }

@@ -122,6 +122,8 @@ import { getHistoryEntries } from "./history.js";
 import { planSpeciesHpTrait, SPECIES_HP_TRAIT_KINDS, speciesHpTraitAmount, speciesLastDamageTaken } from "./speciesHpTraitCore.js";
 import { planSpeciesTeleport } from "./speciesTeleportCore.js";
 import { normalizeEffectSaveReminders } from "./effectSaveReminderCore.js";
+import { linkCompanion } from "./rangerCompanionBond.js";
+import { COMPANION as RANGER_COMPANION, companionView } from "./rangerCompanion.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem } from "./damageDefensesCore.js";
 import { initiativeTurnCreatureId, isReactionClassFeature, planReactionSpend } from "./reactionTrackerCore.js";
@@ -3367,6 +3369,16 @@ export async function activateClassFeature({
       },
     },
   }];
+  if (feature.id===RANGER_COMPANION) {
+    if (activeClassFeatureInstances(before,round).some(i=>i.featureId===RANGER_COMPANION))
+      throw new Error("Termina il legame precedente prima di scegliere una nuova bestia.");
+    const id=resolvedTargetIds[0];
+    const meta=currentById.get(id)?.metadata?.[META_KEY];
+    linkCompanion(instancesByTarget[id]?.find(p=>p.effectId===RANGER_COMPANION),profile.characterBuild,meta,
+      await companionView(currentById.get(id),OBR));
+    metadataPatches.push({id,fields:Object.fromEntries(["hpMax","initiativeCard","creatureType","challengeRating"].map(field=>
+      [field,{mode:"assert",expected:metadataFieldExpectation(meta,field)}]))});
+  }
   if (remainingTrinkets) Object.assign(metadataPatches[0].fields,trinketPatch(sourceItem,remainingTrinkets).fields);
   if (actionPatch) metadataPatches[0].fields.pcAttackState=actionPatch;
   if (recoverSlot) {
