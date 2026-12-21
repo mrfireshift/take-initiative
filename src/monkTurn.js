@@ -8,7 +8,7 @@ import { RALLY, COMMAND } from "./battleMaster.js";
 import { spellCastWithOneAction } from "./spellCastPhaseCore.js";
 import { RAPID, SPIRIT, CURVE, CHARGE, IMPROVED_MAGIC, WAR_MAGIC, BOND, SECOND_WIND, SURGE } from "./classProgression.js";
 import { HAND, TRICK } from "./arcaneTrickster.js";
-import { SOUL_POWER } from "./soulknife.js";
+import { SOUL_POWER, SOUL_DICE, PSI_TELEPORT, GUIDED, soulDie, BLADES, bladeId, isBlade, isSecondBlade } from "./soulknife.js";
 import { GHOST_WALK } from "./phantom.js";
 import { ELEGANT, DETAILS } from "./rogueOptions.js";
 import { STUDY } from "./rogueInquisitive.js";
@@ -36,7 +36,7 @@ import { ZEALOUS } from "./zealot.js";
 import { WILD_REPEAT } from "./barbarianWild.js";
 import { PULSE } from "./stormHerald.js";
 const BONUS = new Map([[GHOST_WALK,"ghost"],[ELEGANT,"elegant"],[DETAILS,"details"],[STUDY,"study"],[HAND,"mageHand"],[TRICK,"distract"],["ladro-furfante-mani-veloci","hands"],["ladro-azione-scaltra","cunning"],["ladro-pianificatore-maestro-di-tattiche","tactics"],
-  [AIM,"aim"],[ZEALOUS,"zealous"],[PULSE,"stormAura"],[WILD_REPEAT,"wildSurge"],[WOLF_TRIP,"wolf"],[EAGLE_SPIRIT,"eagle"],["barbaro-ira","rage"],[BULWARK,"bulwark"],[ADEPT,"leap"],[POWER,"recover"],[SOUL_POWER,"recover"],[GIANT,"giant"],[FROST,"frost"],[HILL,"hill"],[STORM,"storm"],[SPIRIT,"spirit"],[BOND,"bond"],[SECOND_WIND,"windHeal"],[ARMS,"astral"],[VISAGE,"astral"],[AWAKENED,"astral"],[ARC,"arc"],[SHIELD,"light"],[SHOT,"shot"],[SHARPEN,"sharpen"],[SHADOW_STEP,"shadow"],[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
+  [AIM,"aim"],[ZEALOUS,"zealous"],[PULSE,"stormAura"],[WILD_REPEAT,"wildSurge"],[WOLF_TRIP,"wolf"],[EAGLE_SPIRIT,"eagle"],["barbaro-ira","rage"],[BULWARK,"bulwark"],[ADEPT,"leap"],[POWER,"recover"],[SOUL_POWER,"recover"],[PSI_TELEPORT,"psiTeleport"],[GIANT,"giant"],[FROST,"frost"],[HILL,"hill"],[STORM,"storm"],[SPIRIT,"spirit"],[BOND,"bond"],[SECOND_WIND,"windHeal"],[ARMS,"astral"],[VISAGE,"astral"],[AWAKENED,"astral"],[ARC,"arc"],[SHIELD,"light"],[SHOT,"shot"],[SHARPEN,"sharpen"],[SHADOW_STEP,"shadow"],[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
 const has = (card,id) => getEnabledClassFeatures(card).some(f => f.id === id);
 const martial = card => card.monkEquipment === "martial" && has(card,"monaco-arti-marziali");
 
@@ -61,8 +61,13 @@ export function quickHealing(profile,roll) {
 
 export function focusResult(item,target,focus) {
   const {initiativeCard:card,classFeatureState} = item?.metadata?.[META] || {};
-  const {ki,total} = focus || {};
-  if (!card || !has(card,FOCUS) || ![1,2,3].includes(ki) || ki > monkSummary(card,classFeatureState).current)
+  const {ki=0,total,bladeRoll=0} = focus || {};
+  if (bladeRoll) {
+    if (!card || !has(card,GUIDED)) return {reason:"Colpi Guidati non disponibile."};
+    if (!Number.isInteger(bladeRoll) || bladeRoll<1 || bladeRoll>soulDie(card) || classFeatureState?.resources?.[SOUL_DICE]?.current===0)
+      return {reason:"Verifica il dado di Energia Psionica del Ladro."};
+  }
+  if ((!bladeRoll || ki) && (!card || !has(card,FOCUS) || ![1,2,3].includes(ki) || ki > monkSummary(card,classFeatureState).current))
     return {reason:"Mira focalizzata richiede da 1 a 3 ki disponibili."};
   if (!target || !Number.isInteger(total) || Math.abs(total)>999) return {reason:"Indica il totale del tiro mancato."};
   const meta = target.metadata?.[META] || {};
@@ -70,21 +75,22 @@ export function focusResult(item,target,focus) {
   const effective = Number.isFinite(armor) ? targetEffectiveArmorClass(armor,targetArmorClassEffects(meta)) : null;
   const ac = effective && !effective.uncounted.length ? effective.armorClass : null;
   if (ac !== null && total >= ac) return {reason:"Il tiro raggiunge già la CA."};
-  const corrected = total + 2*ki;
-  return {ki,total,corrected,ac,outcome:ac === null ? "" : corrected >= ac ? "hit" : "miss"};
+  const corrected = total + 2*ki + bladeRoll;
+  return {ki,total,corrected,ac,...(bladeRoll?{bladeRoll}:{}),outcome:ac === null ? "" : corrected >= ac ? "hit" : "miss"};
 }
 
-export function attackFocus(item,target,focus,outcome,rollsToHit) {
+export function attackFocus(item,target,focus,outcome,rollsToHit,attack=null) {
   if (!focus) return {};
+  if (focus.bladeRoll && !isBlade(attack?.id)) return {reason:"Colpi Guidati richiede una Lama Psichica."};
   if (!rollsToHit || !["hit","miss"].includes(outcome)) return {reason:"Serve un tiro per colpire mancato."};
   const result = focusResult(item,target,focus);
-  if (result.outcome && result.outcome !== outcome) return {reason:"Verifica l’esito dopo Mira focalizzata."};
+  if (result.outcome && result.outcome !== outcome) return {reason:focus.bladeRoll?"Verifica l’esito dopo Colpi Guidati.":"Verifica l’esito dopo Mira focalizzata."};
   return result;
 }
 
 export function canCountAttacks(card) {
   return !!card?.characterBuild?.some(c=>["monaco","guerriero"].includes(c.classId)) || monkAttackLimit(card)>1
-    || suddenStrike(card)
+    || suddenStrike(card) || has(card,BLADES)
     || !!card?.characterBuild?.some(c=>c.subclassId===BEAST && c.level>=3) && has(card,FORM)
     || !!card?.characterBuild?.some(c=>c.subclassId==="barbaro-cammino-del-berserker" && c.level>=3) && (has(card,BERSERKER_FRENZY) || has(card,RETALIATION));
 }
@@ -100,7 +106,30 @@ export function monkAttackLimit(card,item=null,attack=null,state={}) {
 
 // A per-roll alternative, never a rewrite of the action. Keep the larger weapon die, and
 // leave special formulas and magic bonuses to the original/manual choice.
+function bladeAbility(attack,card,ability) {
+  const modifier=abilityModifier(card.abilityModifiers,ability);
+  if (modifier===null) return attack;
+  const die=isSecondBlade(attack.id)?"1d4":"1d6";
+  const formula=die+(modifier?(modifier>0?"+":"")+modifier:"");
+  return {...attack,weaponAbility:ability,attackBonus:modifier+proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild)),
+    components:[{...attack.components[0],formula}]};
+}
+
+export function psychicBlades(item,turnState) {
+  const {card,own,state}=turnInfo(item,turnState);
+  if (!has(card,BLADES)) return [];
+  const ability=(abilityModifier(card.abilityModifiers,"str")??-99)>(abilityModifier(card.abilityModifiers,"dex")??-99)?"str":"dex";
+  const second=own && state.usedBlade && !state.bonus;
+  return (second?[false,true]:[false]).flatMap(bonus=>["melee","ranged"].map(range=>
+    bladeAbility({id:bladeId(range,bonus),kind:"attack",targetMode:"selection",range,magical:true,sneakWeapon:"finesse",
+      label:(bonus?"Seconda Lama":"Lama Psichica")+(range==="melee"?" · mischia":" · lancio"),
+      ...(range==="melee"?{reachFeet:5}:{rangeFeet:{normal:60}}),
+      note:bonus?"Conferma l’altra mano libera.":"Serve una mano libera. La lama svanisce dopo il tiro.",
+      components:[{id:"c1",type:"psychic",formula:bonus?"1d4":"1d6"}]},card,ability)));
+}
+
 export function monkStrike(attack, card, ability) {
+  if (isBlade(attack?.id) && ["str","dex"].includes(ability)) return bladeAbility(attack,card,ability);
   if (!monkWeaponAllowed(attack,card) || !["str","dex"].includes(ability) || !martial(card)) return attack;
   const mod = abilityModifier(card.abilityModifiers,ability);
   const info = monkSummary(card);
@@ -210,6 +239,17 @@ export function luckAvailable(item) {
 
 export function monkAttackPlan(item, turnState, attack, mode, outside = false, targetId = "", targetItem = null) {
   const {meta,card,own,state} = turnInfo(item,turnState);
+  if (isBlade(attack?.id)) {
+    if (!has(card,BLADES) || outside) return {reason:"Serve un attacco con Lama Psichica nel tuo turno."};
+    if (!state.turnKey && !isSecondBlade(attack.id) && (!mode || mode==="attack")) return {label:"Lama Psichica · fuori iniziativa"};
+    if (!own) return {reason:"Solo nel turno del personaggio."};
+    if (isSecondBlade(attack.id)) {
+      if (mode!=="blade" || !state.usedBlade || state.bonus) return {reason:"Servono la prima lama e il bonus disponibile."};
+      return {label:"Seconda Lama · azione bonus",next:{...state,bonus:"blade",immediate:false}};
+    }
+    if (!["attack","surge","rapid","rapid-surge","rapid-extra"].includes(mode))
+      return {reason:"Registra la Lama Psichica come azione Attacco."};
+  } else if (mode==="blade") return {reason:"Serve la seconda Lama Psichica."};
   if (mode==="retaliation") {
     if (!state.turnKey || !has(card,RETALIATION) || !targetId || targetId===item.id)
       return {reason:"Ritorsione richiede in iniziativa la creatura che ti ha inflitto danni."};
@@ -294,7 +334,7 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     const limit = monkAttackLimit(card,item,attack,{attacks:state.surgeAttacks,allAstral:state.surgeAstral});
     const hits = state.surgeAttacks+1;
     if (state.surgeFeature || hits>limit) return {reason:"Azione Impetuosa conclusa."};
-    return {label:"Attacco aggiuntivo "+hits+"/"+limit,next:{...state,...(attack.id===CLAWS?{usedClaw:true}:{}),surgeAttacks:hits,
+    return {label:"Attacco aggiuntivo "+hits+"/"+limit,next:{...state,...(isBlade(attack.id)?{usedBlade:true}:{}),...(attack.id===CLAWS?{usedClaw:true}:{}),surgeAttacks:hits,
       surgeAstral:attack.id===ARMS && (hits===1 || !!state.surgeAstral),immediate:true,
       qualifies:!!state.qualifies || monkWeaponAllowed(attack,card),sunBolt:!!state.sunBolt || attack.id===BOLT}};
   }
@@ -313,7 +353,7 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     const limit = monkAttackLimit(card,item,attack,state);
     if (state.actionFeature || state.attacks >= limit || ["flurry","arc"].includes(state.bonus)) return {reason:"Azione Attacco conclusa."};
     return {label:"Attacco " + (state.attacks+1) + "/" + limit,
-      next:{...state,...(attack.id===CLAWS?{usedClaw:true}:{}),...(attack.id===ARMS || state.allAstral ? {allAstral:attack.id===ARMS && (!state.attacks || !!state.allAstral)} : {}),...(bolt?{sunBolt:true}:{}),attacks:state.attacks+1,immediate:true,qualifies:!!state.qualifies || monkWeaponAllowed(attack,card)}};
+      next:{...state,...(isBlade(attack.id)?{usedBlade:true}:{}),...(attack.id===CLAWS?{usedClaw:true}:{}),...(attack.id===ARMS || state.allAstral ? {allAstral:attack.id===ARMS && (!state.attacks || !!state.allAstral)} : {}),...(bolt?{sunBolt:true}:{}),attacks:state.attacks+1,immediate:true,qualifies:!!state.qualifies || monkWeaponAllowed(attack,card)}};
   }
   if (mode === "fueled") {
     if (state.bonus) return {reason:bonusBlocker(state,mode)};
@@ -350,7 +390,7 @@ export function spiritAdvantage(item,attack,mode) {
 }
 
 export function monkAttackChoices(item, turnState, attack, targetItem = null) {
-  return ["attack","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table","sudden","frenzy","retaliation"].flatMap(id => {
+  return ["attack","blade","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table","sudden","frenzy","retaliation"].flatMap(id => {
     const plan = monkAttackPlan(item,turnState,attack,id,false,targetItem?.id,targetItem);
     return plan.reason ? [] : [{id,label:plan.label}];
   });

@@ -8,6 +8,7 @@
 import { ZEALOUS, DIVINE_FURY, ZEALOT, divineRider, divineRollBlocker } from "./zealot.js";
 import { aimReady } from "./rogueAim.js";
 import { studiedDice } from "./rogueInquisitive.js";
+import { isBlade, SOUL_DICE, REND, rendCost, soulAttackCost } from "./soulknife.js";
 import { WAILS, COMPANION, carryingTrinket, soulTrinkets, wailsError, wailsOption } from "./phantom.js";
 import { SNEAK, sneakRollError, sneakHint } from "./rogueAttack.js";
 import { PROTECTORS } from "./ancestralGuardian.js";
@@ -1051,8 +1052,9 @@ function activationResources(activation, card, state) {
 }
 
 function planActivationPill({ feature, card, state, sourceItem, targetId, turn, turnState, instanceId }) {
+  const alternate=rendCost(feature?.id,state);
   return planClassFeatureActivation({
-    state, feature, poolsById: CLASS_FEATURE_RESOURCE_POOL_BY_ID, characterBuild: card.characterBuild, abilityModifiers: card.abilityModifiers,
+    state, feature:alternate?{...feature,resourceCosts:alternate}:feature, poolsById: CLASS_FEATURE_RESOURCE_POOL_BY_ID, characterBuild: card.characterBuild, abilityModifiers: card.abilityModifiers,
     sourceId: sourceItem.id, targetIds: [targetId], currentRound: turn?.round ?? turnState?.round ?? 1, currentTurnKey: turn?.turnKey || "",
     instanceId, enabledFeatureIds: getEnabledClassFeatures(card).map((entry) => entry.id),
   });
@@ -1071,6 +1073,7 @@ function activationBlocker(activation, { attack, sourceItem, targetItem, turn, u
   if (pcAttackSave(attack) || attack.spell?.delivery === "auto") return "Solo con un tiro per colpire.";
   if (outcome && !activation.preRoll && !ATTACK_HITS.has(outcome)) return "Solo se l'attacco colpisce.";
   // Savage Attacks: only a critical hit.
+  if (activation.id===REND && !isBlade(attack.id)) return "Serve un colpo con Lama Psichica.";
   if (activation.id===PROTECTORS && featureActive(sourceItem,PROTECTORS,turnState?.round ?? null)) return "Protettori già attivi.";
   if (requires.critical && outcome !== "critical") return "Solo con un colpo critico.";
   if (activation.spellIds) {
@@ -1127,7 +1130,8 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
   const state = sourceMeta[CLASS_FEATURE_STATE_FIELD];
   const weaponTypes = [...new Set(attack.components.map((component) => component.type))];
   return pcAttackActivationsForCard(card).map((base) => {
-    const activation = base.id===STRIKE && getEnabledClassFeatureIds(card).has(ADEPT) ? withThrust(base)
+    const cost=rendCost(base.id,state);
+    const activation = cost ? {...base,cost} : base.id===STRIKE && getEnabledClassFeatureIds(card).has(ADEPT) ? withThrust(base)
       : base.id===HARM ? mercyActivation(base,card,monkMode) : base;
     const effect = pcAttackActivationEffect(activation);
     const resources = activationResources(activation, card, state);
@@ -1600,15 +1604,16 @@ export function pcAttackPreview({
   const attack = monkStrike(baseAttack,sourceItem?.metadata?.[META_KEY]?.initiativeCard || {},monkAbility);
   const castingBlock = (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem?.metadata?.[META_KEY]);
   if (castingBlock) return {ready:false,blocker:castingBlock,defenses:[],profileDefenses:{},total:0,hp:null};
-  const aim = attackFocus(sourceItem,targetItem,focus,outcome,pcAttackOutcomesFor(attack).includes("miss"));
+  const aim = attackFocus(sourceItem,targetItem,focus,outcome,pcAttackOutcomesFor(attack).includes("miss"),attack);
   const kensei = kenseiAttack(sourceItem,attack,turnState,monkMode,outcome,{shotRoll,parryId,accuracy});
   const style = fightingStyleDamage(sourceItem?.metadata?.[META_KEY]?.initiativeCard,attack);
   const command=commandDamage(sourceItem,turnState,attack,outcome,commandRoll);
-  const monk=monkMode ? monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode,targetItem?.id,targetItem) : {};
+  const monk=monkMode || isBlade(attack.id) ? monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode,targetItem?.id,targetItem) : {};
   const ambush=assassination(assassin,sourceItem,targetItem,turnState,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   const reason = ambush.reason || strokeError(stroke,sourceItem,targetItem,action,spellId,ambush.record?"hit":outcome,pcAttackOutcomesFor(attack).includes("miss"))
     || duelistError(duelist,sourceItem,targetItem,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"))
-    || command.reason || style.reason || kensei.reason || aim.reason || (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss"))
+    || command.reason || style.reason || kensei.reason || aim.reason
+    || soulAttackCost(sourceItem?.metadata?.[META_KEY]?.classFeatureState,aim,outcome,Array.isArray(activations)?activations:[]) || (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss"))
     ? "Fortuna dell’Ubriacone non disponibile." : "")
     || monk.reason;
   if (reason || (monkAbility && attack === baseAttack)) return {ready:false, blocker:reason || "Controlla le Arti Marziali.",
@@ -1868,7 +1873,7 @@ export function buildPcAttackMutation({
   if (style.reason) throw new Error(style.reason);
   if (kensei.reason) throw new Error(kensei.reason);
   if (accuracy) monk.next = {...(monk.next || {turnKey:attackTurn(turnState)?.turnKey,attacks:0}),accuracy:true};
-  const aim = attackFocus(sourceItem,targetItem,focus,outcome,pcAttackOutcomesFor(attack).includes("miss"));
+  const aim = attackFocus(sourceItem,targetItem,focus,outcome,pcAttackOutcomesFor(attack).includes("miss"),attack);
   if (aim.reason) throw new Error(aim.reason);
   const missile = isMissileReturn(action.id) ? missileReturn(sourceItem, turnState) : null;
   if (isMissileReturn(action.id)) {
@@ -1969,7 +1974,10 @@ export function buildPcAttackMutation({
   if (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss")))
     throw new Error("Fortuna dell’Ubriacone non disponibile.");
   const kiCost = (monk.spend ? 1 : 0) + (aim.ki || 0) + (drunkLuck ? 2 : 0);
-  const featureStateChanged = !!duelist || !!stroke || activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
+  const soulError=soulAttackCost(sourceMeta[CLASS_FEATURE_STATE_FIELD],aim,outcome,activationPlan.chosen);
+  if (soulError) throw new Error(soulError);
+  const guidedHit=!!aim.bladeRoll && outcome==="hit";
+  const featureStateChanged = guidedHit || !!duelist || !!stroke || activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
   let featureState = monsterSpend.changed ? monsterSpend.state : activationPlan.state;
   if (kiCost) {
     const card = sourceMeta.initiativeCard;
@@ -1977,6 +1985,11 @@ export function buildPcAttackMutation({
     if ((monkSummary(card,before)?.current || 0) < kiCost) throw new Error("Ki insufficiente per le capacità scelte.");
     featureState = planClassFeatureResourceAdjustment(before, getClassFeatureResourcePool(KI_POOL),
       card.characterBuild, {delta:-kiCost}, card.abilityModifiers).state;
+  }
+  if (guidedHit) {
+    const card=sourceMeta.initiativeCard;
+    featureState=planClassFeatureResourceAdjustment(featureState,getClassFeatureResourcePool(SOUL_DICE),
+      card.characterBuild,{delta:-1},card.abilityModifiers).state;
   }
   if (duelist) featureState=spendDuelist(sourceItem,featureState);
   if (stroke) featureState=spendStroke(sourceItem,featureState);
@@ -2020,6 +2033,8 @@ export function buildPcAttackMutation({
     ancestral ? ignoredDefenses : [...ignoredDefenses,...bypassedPhysical],
     expectedDefenses, false, { attacker:ancestral?sourceItem:null, bypassedPhysical, spell: pcAttackSpellDamage(attack), reactions: reactionsOnTarget,
       bypass: pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack)), kept: reappliedDefenses }), ...hitPlan.components];
+  if (activationPlan.chosen.some(a=>a.id===REND) && !damageComponents.some(c=>c.id==="r:"+SNEAK && c.amount>0))
+    throw new Error("Squarciare la Mente richiede i danni del Furtivo.");
   if (activationPlan.secondary?.id===WAILS && !damageComponents.some(c=>c.id==="r:"+SNEAK && c.amount>0))
     throw new Error("Lamenti dalla Tomba richiede danni inflitti dal Furtivo.");
   const psiStrike=activationPlan.chosen.find(a=>a.id===STRIKE);
@@ -2145,7 +2160,7 @@ export function buildPcAttackMutation({
     ...(duelist ? {duelist:{from:"miss",to:stroke?"miss":outcome,advantage:true}} : {}),
     ...(stroke ? {stroke:{from:"miss",to:outcome}} : {}),
     ...(drunkLuck ? {drunkLuck:{ki:2}} : {}),
-    ...(aim.ki ? {focus:aim} : {}),
+    ...(aim.ki || aim.bladeRoll ? {focus:aim} : {}),
     ...(monk.label ? { monk:{mode:monkMode,label:monk.label,ki:monk.spend ? 1 : 0} } : {}),
     attack: { range: attack.range, outcome, source: attack.cantrip ? "cantrip" : attack.spell ? "spell" : "weapon" },
     // A monster's attack with uses a day or a recharge: what it spent.
@@ -2217,6 +2232,7 @@ export function buildPcAttackMutation({
     }))],
   };
   const label = `${sourceName}: ${actionName} → ${targetName}` + (monk.label ? " · " + monk.label : "")
+    + (aim.bladeRoll ? " · Colpi Guidati +"+aim.bladeRoll+(guidedHit?" (un dado)":" (dado conservato)") : "")
     + (aim.ki ? " · Mira "+aim.total+" → "+aim.corrected+" ("+aim.ki+" ki)" : "");
   // On-hit conditions (Eldritch Smite: Prono): standard pills, removed by hand, undone with the attack.
   const appliedAt = bossConditionAppliedAt(turnState);
@@ -2416,7 +2432,7 @@ export function buildPcAttackMutation({
         ...burstRows.filter((row) => row.change.changed && row.item.id !== sourceItem.id).map((row) => targetProfileAssert(row.item)),
       ],
       // A use counted per turn belongs to the turn the GM saw: a turn change before the commit refuses it.
-      ...(newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || monk.markBonus || (naturalAttack(attack.id) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" ? { sceneMetadataPreconditions: [
+      ...(newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || monk.markBonus || ((naturalAttack(attack.id) || isBlade(attack.id)) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" ? { sceneMetadataPreconditions: [
         { key: STATE_KEY, field: "round", value: turnState?.round },
         { key: STATE_KEY, field: "current", value: turnState?.current },
       ] } : {}),
@@ -2540,7 +2556,8 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
     if (infectionError(request)) throw new Error(infectionError(request));
     const base = getPcAttackActivation(request?.id);
     const payTrinket=option?.id===WAILS && request.trinketId;
-    const activation = payTrinket ? {...base,cost:[]} : base?.id===HARM ? mercyActivation(base,card,monkMode) : base;
+    const alternate=rendCost(base?.id,state);
+    const activation = alternate ? {...base,cost:alternate} : payTrinket ? {...base,cost:[]} : base?.id===HARM ? mercyActivation(base,card,monkMode) : base;
     if (!activation || !option) throw new Error("Attivazione non disponibile per questo attaccante: riapri l'attacco.");
     if (!option.available) throw new Error(`${option.label}: ${option.reason} Riapri l'attacco.`);
     if (wailsError(option,request)) throw new Error(wailsError(option,request));
@@ -2592,7 +2609,9 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
       if (option.id!==BEGUILE) result.ally = { id: activation.id, option, item: tempHpItems.find((item) => item.id === request.allyId) };
     }
     // The effect applies without a save or with a failed one; a passed save still spends the resource and adds the die.
-    const applies = !save || request.saveOutcome === "failed";
+    const immune=option.id===REND && pcAttackTargetConditionImmune(targetItem,"Stordito");
+    const applies = !immune && (!save || request.saveOutcome === "failed");
+    if (immune) result.notes.push("Squarciare la Mente · immune a Stordito.");
     const feature = getClassFeatureDefinition(activation.id);
     const before = state;
     if (applies && effect?.kind === "pill") {

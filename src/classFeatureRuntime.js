@@ -21,7 +21,7 @@ import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js
 import { classActionTurn, arcaneChargeTurn, flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
 import { PANACHE, panacheContest, panacheChoice } from "./roguePanache.js";
-import { SOUL_POWER, SOUL_DICE, SOUL_RECOVER, KNACK, psiBoost, PSYCHIC_WHISPERS, VEIL, soulPowerUse } from "./soulknife.js";
+import { SOUL_POWER, SOUL_DICE, SOUL_RECOVER, KNACK, psiBoost, PSYCHIC_WHISPERS, VEIL, soulPowerUse, PSI_TELEPORT, psychicDestination } from "./soulknife.js";
 import { GHOST_WALK, ghostPayment, COMPANION, TRINKETS, soulTrinkets, updateTrinkets } from "./phantom.js";
 import { ELEGANT, EYE } from "./rogueOptions.js";
 import { STUDY, studyContest, replaceStudy } from "./rogueInquisitive.js";
@@ -1263,6 +1263,24 @@ async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targ
   const beforeState = sourceMeta[CLASS_FEATURE_STATE_FIELD];
   const monk = monkBonusPlan(currentSource, turnState.state, feature.id);
   if (monk?.reason) throw new Error(monk.reason);
+  if (feature.id===PSI_TELEPORT) {
+    const [{measureItems},{hasEffectiveCondition},dpi,scale,sceneItems]=await Promise.all([
+      import("./distance3d.js"),import("./conditionRulesCore.js"),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),OBR.scene.items.getItems()]);
+    if (!isCurrentSceneEpoch(originEpoch)) throw new Error("Scena cambiata. Riapri la scheda.");
+    const card=getInitiativeCard(currentSource);
+    if (!getEnabledClassFeatures(card).some(f=>f.id===feature.id) || astralState(currentSource).blocked
+      || hasEffectiveCondition(conditionInstancesForMeta(sourceMeta),"Accecato"))
+      throw new Error("Verifica il privilegio e la visibilità dello spazio di arrivo.");
+    const meters=psychicDestination(card,feature.speciesTeleport.rangeFeet/10).rangeFeet*0.3;
+    const cells=spellAreaGridCells({value:meters,unit:"m"},scale.parsed);
+    if (!currentSource.position || !classFeatureTargetWithinRange(currentSource,{position},cells,dpi))
+      throw new Error("Scegli una casella entro "+meters+" m.");
+    const destination={...currentSource,position};
+    if (sceneItems.some(i=>i.id!==sourceItem.id && i.position && i.layer==="CHARACTER" && !i.attachedTo &&
+      measureItems(destination,i,{dpi,multiplier:1}).spatial<0.9))
+      throw new Error("La destinazione è occupata.");
+    profile=card;
+  }
   if (feature.speciesTeleport.shadow) {
     const [dpi,scale] = await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
     const cells = spellAreaGridCells({value:18,unit:"m"},scale.parsed);
@@ -1329,9 +1347,11 @@ async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targ
     label,
     targetIds: itemIds,
     sceneEpoch: originEpoch,
+    ...(monk && feature.id===PSI_TELEPORT ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))} : {}),
     metadataPatches: [{
       id: sourceItem.id,
       fields: {
+        ...(feature.id===PSI_TELEPORT?{initiativeCard:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"initiativeCard")}}:{}),
         [CLASS_FEATURE_STATE_FIELD]: {
           mode: "set",
           value: activation.state,
@@ -2821,6 +2841,7 @@ export async function activateClassFeature({
       spellName,
     });
   }
+  if (feature.id===PSI_TELEPORT) feature={...feature,speciesTeleport:psychicDestination(profile,value)};
   // A species teleport: its destination is picked on the map first (the card), whoever calls.
   if (feature.speciesTeleport) {
     return applySpeciesTeleportResolved({ feature, sourceItem, profile, targetIds, position, sceneEpoch: originEpoch });

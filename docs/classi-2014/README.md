@@ -4,7 +4,7 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10, BA1–BA10 e L0–L9h
+## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10, BA1–BA10 e L0–L9k
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
@@ -18,9 +18,9 @@ I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il 
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Ladro · L0–L9h completati
+### Ladro · L0–L9k completati
 
-Il [piano del Ladro](Completamento-Ladro.md) copre i nove archetipi. L1 integra Maestria anche per il Bardo, Survivalista, Dote Affidabile e Gergo Ladresco. L2a controlla l’arma e i dadi di Attacco Furtivo. L2b integra Mira Stabile, Azione Scaltra e Maestro di Tattiche. L3a collega le difese ai sensi, alle reazioni e alle console. L3b integra Colpo di Fortuna. L4a integra Mani Veloci, salti, scalata e Furtività Suprema. L4b aggiunge il secondo turno del Furfante. L5 integra Assassinare e Colpo Mortale. L6a integra Mano Magica, Ingannatore Versatile e Imboscata Magica. L6b1 collega il furto al libro e alla console. L6b2 completa Ladro di Incantesimi nel pannello di lancio. L7a integra Combattimento Intuitivo e Individuare il Punto Debole. L7b integra le prove e i sensi dell’Indagatore. L7c integra Fuorviare. L7d completa il Pianificatore. L8a collega movimento e iniziativa dell’Esploratore. L8b offre Schermagliatore al GM. L8c applica automaticamente Maestro di Imboscate. L8d aggiunge Colpo Improvviso. L8e e L8f integrano il duello e Manovra Elegante dello Spadaccino. L8g e L8h completano Spavalderia. L9a–L9c integrano competenze, pegni e tiri salvezza del Fantasma. L9d integra i Lamenti dalla Tomba negli attacchi. L9e e L9f integrano Cammino Fantasma e il terreno difficile. L9g e L9h integrano riserva, prove, Sussurri e Velo della Lama Spirituale. Seguono le Lame Psichiche.
+Il [piano del Ladro](Completamento-Ladro.md) copre i nove archetipi. L1 integra Maestria anche per il Bardo, Survivalista, Dote Affidabile e Gergo Ladresco. L2a controlla l’arma e i dadi di Attacco Furtivo. L2b integra Mira Stabile, Azione Scaltra e Maestro di Tattiche. L3a collega le difese ai sensi, alle reazioni e alle console. L3b integra Colpo di Fortuna. L4a integra Mani Veloci, salti, scalata e Furtività Suprema. L4b aggiunge il secondo turno del Furfante. L5 integra Assassinare e Colpo Mortale. L6a integra Mano Magica, Ingannatore Versatile e Imboscata Magica. L6b1 collega il furto al libro e alla console. L6b2 completa Ladro di Incantesimi nel pannello di lancio. L7a integra Combattimento Intuitivo e Individuare il Punto Debole. L7b integra le prove e i sensi dell’Indagatore. L7c integra Fuorviare. L7d completa il Pianificatore. L8a collega movimento e iniziativa dell’Esploratore. L8b offre Schermagliatore al GM. L8c applica automaticamente Maestro di Imboscate. L8d aggiunge Colpo Improvviso. L8e e L8f integrano il duello e Manovra Elegante dello Spadaccino. L8g e L8h completano Spavalderia. L9a–L9c integrano competenze, pegni e tiri salvezza del Fantasma. L9d integra i Lamenti dalla Tomba negli attacchi. L9e e L9f integrano Cammino Fantasma e il terreno difficile. L9g e L9h integrano riserva, prove, Sussurri e Velo della Lama Spirituale. L9i–L9k integrano Lame Psichiche e poteri offensivi e di movimento. Segue il passaggio dei pegni tra scene.
 
 ### Barbaro · BA1–BA10 completati
 

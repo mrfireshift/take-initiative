@@ -52,3 +52,30 @@ export function whisperPartners(instance,items,distance) {
     return (target?.name || "Creatura")+" · "+label;
   });
 }
+
+export const BLADES=subclass+"-lame-psichiche";
+export const bladeId=(range,bonus=false)=>BLADES+(bonus?"-bonus-":"-")+range;
+export function isBlade(id) {
+  return [bladeId("melee"),bladeId("ranged"),bladeId("melee",true),bladeId("ranged",true)].includes(id);
+}
+export const isSecondBlade=id=>isBlade(id) && id.includes("-bonus-");
+
+export const GUIDED=subclass+"-lame-dell-anima-colpi-guidati";
+export const REND=subclass+"-squarciare-la-mente";
+export const rendCost=(id,state)=>id===REND && state?.resources?.[REND+"-usi"]?.current===0
+  ? [{poolId:SOUL_DICE,amount:3}] : null;
+
+export function soulAttackCost(state,aim,outcome,activations) {
+  const guided=aim.bladeRoll && outcome==="hit";
+  const repeat=activations.some(a=>a.id===REND) && rendCost(REND,state);
+  const cost=(guided?1:0)+(repeat?3:0);
+  const remaining=state?.resources?.[SOUL_DICE]?.current;
+  return remaining!=null && cost>remaining?"Dadi psionici insufficienti · servono "+cost+" dadi.":"";
+}
+
+export const PSI_TELEPORT=subclass+"-lame-dell-anima-teletrasporto-psichico";
+export function psychicDestination(card,value) {
+  const die=Number(value);
+  if (!Number.isInteger(die) || die<1 || die>soulDie(card)) throw new Error("Indica il dado di Energia Psionica del Ladro.");
+  return {rangeFeet:10*die};
+}

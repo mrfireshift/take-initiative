@@ -27,7 +27,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 | L6 | Completato | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
 | L7 | Completato | [Indagatore](https://dnd5e.wikidot.com/rogue:inquisitive) e [Pianificatore](https://dnd5e.wikidot.com/rogue:mastermind). Prove, avversario studiato, Aiuto e deviazione. |
 | L8 | Completato | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
-| L9 | L9a–L9h completati | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
+| L9 | L9a–L9k completati | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
 | L10 | Aperto | Ripetere confronto su 180 profili, importazione, multiclasse, comandi annullabili e indicazioni in scheda. Riunire le decisioni residue nel registro comune. |
 
 ## L1 · Prove e Maestria
@@ -186,3 +186,10 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 - In Chrome sul VTT Abilità Psicorinforzata ha conservato il dado con 12 + 3 contro CD 16 e portato la riserva da 12 a 11 con 12 + 4.
 - Sussurri Psichici registra destinatari e durata, consente di interrompere un singolo collegamento e controlla la distanza. Velo Psichico applica Invisibile e termina per danni inflitti o TS imposto. Ciascun potere offre il primo uso gratuito per riposo lungo e poi costa un dado.
 - [Prove](../../test/rogueSoulknife.test.js) di progressione, costi, durata e annullamento. Entrambe le build riuscite. Su 7947 test, Owlbear ne supera 7938 e ne salta 9, VTT ne supera 7946 e ne salta uno.
+
+## L9i–L9k · Lame Psichiche e poteri
+
+- La console genera le lame da mischia e da lancio, con Forza o Destrezza. La seconda richiede l’altra mano libera e il bonus. In Chrome sul VTT un mancato con la prima ha reso disponibile la seconda, che ha portato il bersaglio da 30 a 24 PF e speso il bonus.
+- Colpi Guidati corregge il tiro e conserva il dado se manca. Squarciare la Mente richiede i danni del Furtivo, propone il TS Saggezza con CD basata su Destrezza e, se necessario, i TS successivi contro Stordito. Dopo il primo uso prima del riposo lungo costa tre dadi.
+- [Prove sui poteri](../../test/rogueSoulknife.test.js) e [sulla console](../../test/pcAttackExecutionIntegration.test.js). Teletrasporto Psichico verifica un massimo di 3 m per punto del dado e la disponibilità della destinazione. Annullare ripristina posizione, dado e bonus.
+- Entrambe le build riuscite. Su 7951 test, Owlbear ne supera 7942 e ne salta 9, VTT ne supera 7950 e ne salta uno.

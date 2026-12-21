@@ -4,7 +4,8 @@ import { WAILS, wailsInRange } from "./phantom.js";
 import { STRIKE } from "./psiWarrior.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import { beastAttack, naturalAttack } from "./beastForm.js";
-import { sunBolt } from "./monkTurn.js";
+import { isBlade } from "./soulknife.js";
+import { sunBolt, psychicBlades } from "./monkTurn.js";
 import { astralFist } from "./monkAstral.js";
 import { unarmedStyleAttacks } from "./fightingStyle.js";
 import { ARMS, BOLT, OPEN_HAND } from "./monkOptions.js";
@@ -216,6 +217,11 @@ export function createPcAttackRuntime({
       if(!current) throw new Error("Verifica Forza e Combattere Senz’Armi in scheda.");
       return pcAttackAction(current);
     }
+    if(isBlade(actionId)) {
+      const current=psychicBlades(item,turnState).find(a=>a.id===actionId);
+      if (!current) throw new Error("Lama Psichica non più disponibile. Riapri l’attacco.");
+      return pcAttackAction(current);
+    }
     if(naturalAttack(actionId)) {
       const current=beastAttack(item,turnState?.round);
       if (current?.id!==actionId) throw new Error("Forma della Bestia cambiata o terminata.");
@@ -271,6 +277,7 @@ export function createPcAttackRuntime({
     if(bolt) grantedActions.push(bolt);
     const natural=beastAttack(scope.item,scope.turnState?.round);
     if(natural) grantedActions.push(natural);
+    grantedActions.push(...psychicBlades(scope.item,scope.turnState));
     const infusion=infusedWeapon(scope.item,card,scope.turnState?.round);
     if (infusion) grantedActions.push(infusion.thrown);
     grantedActions.push(...unarmedStyleAttacks(card));
@@ -279,7 +286,7 @@ export function createPcAttackRuntime({
       grantedActions});
     // Trasformazioni (docs/PIANO_TRASFORMAZIONI.md): an action a pill gave that is gone (a form ended with Termina or at 0
     // HP, a spell's concentration over) opens the console on the default one, not on an error.
-    const asked=naturalAttack(actionId) && natural?.id!==actionId?"":actionId===ARMS && !arms?"":isMissileReturn(actionId) && missile?.action.id!==actionId?"":actionId && isSpellGrantActionId(actionId) && !spellGrantedActionForItem(scope.item,actionId)?"":actionId;
+    const asked=isBlade(actionId) && !picker.some(entry=>entry.actionId===actionId)?"":naturalAttack(actionId) && natural?.id!==actionId?"":actionId===ARMS && !arms?"":isMissileReturn(actionId) && missile?.action.id!==actionId?"":actionId && isSpellGrantActionId(actionId) && !spellGrantedActionForItem(scope.item,actionId)?"":actionId;
     const chosen=asked?null:pcAttackPickerDefault(picker,{lastAttack:scope.item?.metadata?.[`${ID}/meta`]?.pcAttackState?.lastAttack,attackOnly:true});
     const action=asked || chosen?attackOf(scope.item,asked || chosen.actionId,scope.turnState):null;
     const items=await itemsRead;
@@ -390,6 +397,14 @@ export function createPcAttackRuntime({
           await spendDamageReactions(request.damageReactions,plan,scope,
             rangedWeapon(action) && !request.attackMode && !request.weaponCantrip ? targetId : "",
             pcAttackOutcomesFor(pcAttackResolvedAction(action,request.spellId,request.attackMode)).includes("miss"));
+        if (isBlade(action.id)) {
+          const melee=action.range==="melee";
+          const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
+          if (!scope.isCurrent()) throw new Error("Scena cambiata. Riapri l’attacco.");
+          const meters=reactionDistanceFunction({dpi,scale,squares:melee})(scope.item,targetItem);
+          if (!Number.isFinite(meters) || meters>(melee?1.5:18))
+            throw new Error("Lama Psichica · serve un bersaglio entro "+(melee?"1,5 m.":"18 m."));
+        }
         if (request.activations?.some(entry=>entry.id===WAILS)) {
           const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
           if (!scope.isCurrent()) throw new Error("Scena cambiata. Riapri l’attacco.");

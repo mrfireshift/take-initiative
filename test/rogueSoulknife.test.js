@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {reset,cleanup,token,meta,history,sdk,apply} from "../test-support/sharedHpHarness.js";
+import {reset,cleanup,token,meta,history,sdk,apply,items} from "../test-support/sharedHpHarness.js";
 import {currentSceneEpoch} from "../src/sceneEpoch.js";
 import {ID} from "../src/constants.js";
 import {classFeatureResourceStatus} from "../src/classFeatureCatalog.js";
@@ -131,4 +131,81 @@ test("L9h · La distanza dei Sussurri sospende la comunicazione senza cancellare
   const result=whisperPartners(instance,items,(_,b)=>b.id==="t"?1500:1501);
   assert.deepEqual(result,["t · in portata","u · oltre 1,5 km","Creatura · distanza da verificare"]);
   assert.equal(instance.targetIds.length,3);
+});
+
+const {psychicBlades}=await import("../src/monkTurn.js");
+const {buildPcAttackMutation,pcAttackActivationOptions,pcAttackPreview}=await import("../src/pcAttackCore.js");
+const rend=sub+"-squarciare-la-mente";
+function strike({level=17,resources={},other={},manual=false}={}) {
+  const initiativeCard={characterBuild:[{classId:"ladro",level,subclassId:sub}],abilityModifiers:{dex:4}};
+  const sourceItem=token("r",{initiativeCard,attitude:"pc",classFeatureState:{resources}});
+  const targetItem=token("t",{...(manual?{}:{initiativeCard:{armorClass:15}}),...other});
+  const action=psychicBlades(sourceItem,turn)[0];
+  return {sourceItem,targetItem,action,monkMode:"attack",outcome:"hit",turnState:turn,componentAmounts:{c1:6},
+    amounts:{c1:6},attackInstanceId:"blade-use",expectedDefenses:{},riders:[{id:"ladro-attacco-furtivo",type:"psychic",amount:16}]};
+}
+const spent=plan=>plan.options.metadataPatches[0].fields.classFeatureState?.value?.resources;
+const guided={total:10,bladeRoll:5};
+
+test("L9j · Colpi Guidati corregge solo le lame e spende solo quando il colpo va a segno",()=>{
+  const base=strike();
+  assert.throws(()=>buildPcAttackMutation({...strike({level:8}),focus:guided}),/Guidati/);
+  assert.throws(()=>buildPcAttackMutation({...base,action:{...base.action,id:"knife"},focus:guided}),/Lama/);
+  assert.throws(()=>buildPcAttackMutation({...base,focus:{...guided,bladeRoll:13}}),/dado/);
+  assert.throws(()=>buildPcAttackMutation({...base,focus:{...guided,total:16}}),/CA/);
+  assert.throws(()=>buildPcAttackMutation({...base,focus:{...guided,bladeRoll:4}}),/esito/);
+  assert.equal(spent(buildPcAttackMutation({...base,focus:guided}))[dice].current,11);
+  const miss={...base,focus:{...guided,bladeRoll:4},outcome:"miss",componentAmounts:{},riders:[]};
+  assert.ok(!spent(buildPcAttackMutation(miss)));
+  assert.equal(spent(buildPcAttackMutation({...strike({manual:true}),focus:guided}))[dice].current,11);
+  assert.throws(()=>buildPcAttackMutation({...strike({resources:{[dice]:{current:0}}}),focus:guided}),/dado/);
+});
+
+test("L9j · Squarciare la Mente richiede i danni del Furtivo, TS Saggezza e riuso a tre dadi",()=>{
+  const base=strike();
+  const option=pcAttackActivationOptions(base).find(o=>o.id===rend);
+  assert.equal(option.save.dc,18);
+  const failed=[{id:rend,saveOutcome:"failed"}],passed=[{id:rend,saveOutcome:"passed"}];
+  assert.throws(()=>buildPcAttackMutation({...base,activations:failed,riders:[]}),/Furtivo/);
+  const plan=buildPcAttackMutation({...base,activations:failed});
+  const pills=plan.operations.find(o=>o.type==="condition:add-instances").instancesByTarget.t;
+  assert.equal(pills[0].condition,"Stordito");
+  assert.equal(pills[0].saveReminder.timing,"turn-end");
+  assert.equal(spent(plan)[rend+"-usi"].current,0);
+  const repeat=strike({resources:spent(plan)});
+  const saved=buildPcAttackMutation({...repeat,activations:passed,focus:guided});
+  assert.equal(spent(saved)[dice].current,8);
+  assert.ok(!saved.operations.some(o=>o.type==="condition:add-instances"));
+  const last=strike({resources:{[rend+"-usi"]:{current:0},[dice]:{current:3}}});
+  assert.equal(spent(buildPcAttackMutation({...last,activations:failed}))[dice].current,0);
+  assert.equal(pcAttackPreview({...last,activations:failed,focus:guided}).ready,false);
+  assert.throws(()=>buildPcAttackMutation({...last,activations:failed,focus:guided}),/dadi/);
+});
+
+const teleport=sub+"-lame-dell-anima-teletrasporto-psichico";
+sdk.broadcast.onMessage(ID+"/history-control",async ({data})=>{
+  if (data.type==="suppress-history-undo" && data.requestId)
+    await sdk.broadcast.sendMessage(ID+"/history-control-ack",{type:"suppress-history-undo-ack",requestId:data.requestId});
+});
+test("L9k · Teletrasporto Psichico entro 3 m per punto, spazio libero, bonus e dado in un comando",async()=>{
+  await scene(9);
+  sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
+  const move=(x,value=4)=>runtime.activateClassFeature({sourceId:"r",featureId:teleport,position:{x,y:0},value});
+  await assert.rejects(move(800,9),/dado/i);
+  await assert.rejects(move(900),/12 m/);
+  items[1].position.x=800;
+  await assert.rejects(move(800),/occupat/);
+  assert.equal(current(),8);
+  assert.ok(!meta("r").pcAttackState);
+  items[1].position.x=900;
+  await move(800);
+  for (let n=0;n<80 && items[0].position.x!==800;n++) await new Promise(resolve=>setTimeout(resolve,50));
+  assert.equal(items[0].position.x,800);
+  assert.equal(current(),7);
+  assert.equal(meta("r").pcAttackState.monkTurn.bonus,"psiTeleport");
+  await assert.rejects(move(700),/bonus/);
+  await undo();
+  assert.equal(current(),8);
+  assert.equal(items[0].position.x,0);
+  assert.ok(!meta("r").pcAttackState);
 });

@@ -1056,3 +1056,40 @@ test("L9d · Distanza tra creature riletta al colpo, Annulla ripristina i due be
   await history.undoHistoryThrough((await attackEntry()).id,{sceneEpoch:currentSceneEpoch()});
   assert.deepEqual(snapshot(),[30,30,1]);
 });
+
+test("L9i · Lame Psichiche in mischia e da lancio, seconda lama anche dopo un mancato",async()=>{
+  const base="ladro-lama-spirituale-lame-psichiche";
+  const card=meta("aria").initiativeCard;
+  card.abilityModifiers={str:1,dex:4};
+  card.characterBuild=[{classId:"ladro",level:9,subclassId:"ladro-lama-spirituale"}];
+  const show=id=>runtime.getPcAttackPresentation("aria",base+"-"+id);
+  const blade=await show("melee");
+  assert.equal(blade.action.attackBonus,8);
+  assert.equal(blade.action.magical,true);
+  assert.equal(blade.action.sneakWeapon,"finesse");
+  assert.deepEqual([blade.action.components[0].formula,blade.action.components[0].type],["1d6+4","psychic"]);
+  const hit=(view,options)=>runtime.executePcAttack({sourceId:"aria",actionId:view.action.id,targetId:"ghoul",
+    sceneIdentity:view.sceneIdentity,expectedAction:view.action,expectedDefenses:{},outcome:"miss",componentAmounts:{},...options});
+  assert.ok(!(await show("bonus-melee")).picker.some(entry=>entry.actionId===base+"-bonus-melee"));
+  await assert.rejects(hit(blade,{monkMode:"attack",useReaction:true}));
+  sceneItems[1].position.x=1600;
+  const thrown=await show("ranged");
+  await assert.rejects(hit(thrown,{monkMode:"attack"}),/18 m/);
+  sceneItems[1].position.x=700;
+  await assert.rejects(hit(blade,{monkMode:"attack"}),/1,5 m/);
+  await hit(thrown,{monkMode:"attack",attackInstanceId:"blade-one"});
+  const bonus=await show("bonus-ranged");
+  assert.equal(bonus.action.components[0].formula,"1d4+4");
+  await hit(bonus,{monkMode:"blade",attackInstanceId:"blade-two",outcome:"hit",componentAmounts:{c1:6},
+    riders:[{id:"ladro-attacco-furtivo",type:"psychic",amount:10}]});
+  assert.equal(meta("ghoul").hp,14);
+  assert.equal(meta("aria").pcAttackState.monkTurn.bonus,"blade");
+  assert.ok(!(await show("bonus-ranged")).picker.some(entry=>entry.actionId===base+"-bonus-ranged"));
+  await assert.rejects(hit(bonus,{monkMode:"blade",attackInstanceId:"stale-blade"}),/Lama Psichica/);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("ghoul").hp,30);
+  assert.ok((await show("bonus-melee")).action);
+  sceneMetadata["com.thebigpicture.initiative/state"].current=1;
+  assert.ok(!(await show("bonus-melee")).picker.some(entry=>entry.actionId===base+"-bonus-melee"));
+  await assert.rejects(hit(thrown,{monkMode:"attack"}),/turno/);
+});

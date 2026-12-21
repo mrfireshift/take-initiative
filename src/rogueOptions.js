@@ -1,4 +1,4 @@
-import { SOUL_POWER, SOUL_DICE, SOUL_RECOVER, KNACK, PSYCHIC_WHISPERS, VEIL } from "./soulknife.js";
+import { SOUL_POWER, SOUL_DICE, SOUL_RECOVER, KNACK, PSYCHIC_WHISPERS, VEIL, GUIDED, REND, PSI_TELEPORT } from "./soulknife.js";
 import { GHOST_WALK, ghostPool } from "./phantom.js";
 const sub="ladro-indagatore-";
 export const DETAILS=sub+"occhio-per-i-dettagli";
@@ -17,7 +17,7 @@ export function withRogueRules(feature) {
     runtimeSupport:{status:"implemented",adapter:"condition",reason:null},missingForExecution:[],
     effectPlan:{kind:"condition",conditionName:feature.name,effectKind:"buff",
       detail:"Telepatia con la Lama Spirituale entro 1,5 km. Rimuovi la condizione per scollegarti."}};
-  if (feature.id===VEIL) return {...feature,quickActionEligible:false};
+  if ([GUIDED,REND,VEIL,PSI_TELEPORT].includes(feature.id)) return {...feature,quickActionEligible:false};
   if (feature.id===SOUL_POWER) return {...feature,trackedResourcePoolIds:[SOUL_DICE,SOUL_RECOVER],
     description:"Dadi pari al doppio della competenza. Li ripristini al riposo lungo e ne recuperi uno con un’azione bonus una volta per riposo."};
   if (feature.id===KNACK) return {...feature,quickActionEligible:false,

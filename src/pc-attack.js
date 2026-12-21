@@ -13,6 +13,7 @@ import { elusive } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
 import { theftProfile } from "./spellTheft.js";
 import { INFECTION } from "./beastOptions.js";
+import { GUIDED, SOUL_DICE, soulDie, isBlade, isSecondBlade } from "./soulknife.js";
 import { naturalAttack } from "./beastForm.js";
 import { KNOWLEDGE, primalSkills } from "./barbarianOptions.js";
 import { strengthCheckNote } from "./characterDerivedStatsCore.js";
@@ -128,7 +129,7 @@ async function defaultPcAttackUndo(entryId,{epoch}) {
 function emptyDraft(action,targetId=null,spellId="",attackMode="") {
   const components=pcAttackResolvedAction(action,spellId,attackMode)?.components || [];
   // reapplied: a magic weapon's struck-through defenses the GM applies again to this hit (lotto M5).
-  return {targetId,spellId,attackMode,modeAmount:"",outcome:"",onlyOutcome:false,amounts:Object.fromEntries(components.map(component=>[component.id,""])),ignored:[],reapplied:[],
+  return {targetId,spellId,attackMode,...(isBlade(action?.id)?{monkMode:isSecondBlade(action.id)?"blade":"attack"}:{}),modeAmount:"",outcome:"",onlyOutcome:false,amounts:Object.fromEntries(components.map(component=>[component.id,""])),ignored:[],reapplied:[],
     riders:{},activations:{},extras:[],woven:{spellId:"",amount:"",secondaryTargetId:"",secondaryAmount:""},
     area:{members:{},proposalKey:""},attackInstanceId:newAttackId(),
     // Avvisi di reazione, lot R3b: the target's reactions to this damage, added by the prompt's Usa.
@@ -684,6 +685,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     draft.monkAbility=monkAbility.value;
     renderHeader();updateDamageMeta();updateRiders();renderState();
   });
+  const guided=$("blade-correction");
   const aimBox=$("monk-focus"),missed=$("monk-missed"),correction=$("monk-correction");
   const surprise=$("rogue-surprise"),deathSave=$("rogue-death-save");
   function assassinForHit() {
@@ -790,26 +792,45 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(draft?.focus && (draft.focus.target!==draft.targetId || draft.focus.action!==actionId)) {
       draft.outcome=""; delete draft.focus; delete draft.missedTotal;
     }
+    const features=draft && target?getEnabledClassFeatures(attackerCard()):[];
+    const canFocus=features.some(f=>f.id===FOCUS);
+    const blade=guided && draft && isBlade(resolved()?.id) && features.some(f=>f.id===GUIDED);
     aimBox.hidden=!draft || !target || (!draft.focus && draft.outcome!=="miss") ||
-      !getEnabledClassFeatures(attackerCard()).some(f=>f.id===FOCUS) || !pcAttackOutcomesFor(resolved()).includes("miss");
+      (!canFocus && !blade) || !pcAttackOutcomesFor(resolved()).includes("miss");
     if(aimBox.hidden)return;
+    const label=$("miss-correction-label");
+    if(label) label.textContent=[canFocus && "Mira focalizzata",blade && "Colpi Guidati"].filter(Boolean).join(" · ");
+    correction.hidden=!canFocus;
+    if(guided) {
+      guided.hidden=!blade;
+      if(blade) {
+        const die=soulDie(attackerCard());
+        const empty=presentation.item?.metadata?.[META_KEY]?.classFeatureState?.resources?.[SOUL_DICE]?.current===0;
+        const choices=[empty?"Dadi psionici esauriti":"Colpi Guidati · 1d"+die,...Array.from({length:die},(_,i)=>"+"+(i+1))];
+        guided.replaceChildren(...choices.map((text,i)=>{const entry=node("option",text);entry.value=String(i);return entry;}));
+        guided.value=String(draft.focus?.bladeRoll || 0);
+        guided.disabled=busy || invalidated || (empty && !draft.focus?.bladeRoll);
+      }
+    }
     correction.disabled=missed.disabled=busy || invalidated;
     correction.value=String(draft.focus?.ki || 0);
     if(missed!==documentRef.activeElement)missed.value=String(draft.missedTotal ?? "");
-    const aim=draft.focus?.ki?focusResult(presentation.item,target,draft.focus):null;
+    const aim=draft.focus?focusResult(presentation.item,target,draft.focus):null;
     $("monk-corrected").textContent=aim?.reason || (aim
       ? "Totale "+aim.corrected+" · "+(aim.outcome ? "CA "+aim.ac+(aim.outcome==="hit"?" · colpito":" · mancato") : "Verifica la CA e indica l’esito.")
-      : "Scegli il costo dopo un tiro mancato.");
+      : blade?"Spendi il dado solo se la lama colpisce.":"Scegli il costo dopo un tiro mancato.");
   }
   function changeAim() {
     if(!draft || busy || invalidated)return;
     draft.missedTotal=missed.value===""?null:Number(missed.value);
-    draft.focus={ki:Number(correction.value),total:draft.missedTotal,target:draft.targetId,action:actionId};
+    const bladeRoll=guided && !guided.hidden ? Number(guided.value) : 0;
+    draft.focus={ki:correction.hidden?0:Number(correction.value),...(bladeRoll?{bladeRoll}:{}),total:draft.missedTotal,target:draft.targetId,action:actionId};
     const aim=focusResult(presentation.item,targetById(draft.targetId),draft.focus);
-    if(!draft.focus.ki) delete draft.focus;
+    if(!draft.focus.ki && !bladeRoll) delete draft.focus;
     draft.outcome=aim.outcome || "miss";
     renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();
   }
+  guided?.addEventListener("change",changeAim);
   correction?.addEventListener("change",changeAim);
   missed?.addEventListener("input",changeAim);
   function renderMonk() {
@@ -842,7 +863,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       select.disabled=busy || invalidated;
       select.hidden=!options.length && !value;
     }
-    list(monkMode,choices,"Attacco isolato · fuori dal conteggio",draft.monkMode);
+    list(monkMode,choices,isBlade(action.id)?"Scegli l’azione":"Attacco isolato · fuori dal conteggio",draft.monkMode);
     list(monkAbility,abilities,action.id===ARMS?"Braccia · Saggezza":"Usa i valori della scheda",draft.monkAbility);
     const record=item?.metadata?.[META_KEY]?.pcAttackState?.monkTurn;
     const progress=record?.turnKey===currentInitiativeTurnKey(turn) ? record : null;
@@ -1836,7 +1857,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       multiattackLine.textContent=multiattack?`Multiattacco: ${multiattack}`:"";
     }
     const note=launching()?"":resolved()?.note || "";
-    if(monsterNote){monsterNote.hidden=!note;monsterNote.textContent=naturalAttack(resolved()?.id)?note:note?`Da risolvere al tavolo: ${note}`:"";}
+    if(monsterNote){monsterNote.hidden=!note;monsterNote.textContent=naturalAttack(resolved()?.id) || isBlade(resolved()?.id)?note:note?`Da risolvere al tavolo: ${note}`:"";}
     // Testo dello statblock: the attack as the monster's stat block writes it (the one kept in this browser, as the
     // Capacità tab reads it). Only its text changes: opened once, it stays open from an attack to the next.
     if(statblockTextBox) {

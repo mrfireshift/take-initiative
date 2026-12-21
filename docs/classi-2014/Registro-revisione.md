@@ -16,7 +16,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Monaco | [M0–M10](Completamento-Monaco.md) conclusi. Otto tradizioni, 83 voci e 160 profili verificati. |
 | Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
 | Barbaro | [BA0–BA10](Completamento-Barbaro.md) conclusi. Sette cammini, 76 voci e 140 profili verificati. |
-| Ladro | [L0–L9h](Completamento-Ladro.md) conclusi. Seguono le Lame Psichiche. |
+| Ladro | [L0–L9k](Completamento-Ladro.md) conclusi. Segue il passaggio dei pegni tra scene. |
 | Ranger | Distinguere le versioni, le scelte del Cacciatore e il compagno. |
 | Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
 | Bardo | Maestria condivisa con il Ladro in L1. Verificare Ispirazione, Segreti Magici e fonti degli incantesimi. |
@@ -29,6 +29,7 @@ Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a 
 
 ## Dubbi da risolvere insieme a fine revisione
 
+- **Ladro, L9k** · Il tavolo verifica le mani libere per le lame e la visibilità dello spazio di arrivo. Senza CA registrata il GM determina se la correzione ha trasformato il mancato in un colpo.
 - **Ladro, L9h** · Per i Sussurri il tavolo conferma la visibilità e che ogni partecipante parli una lingua. Scambiare i messaggi a voce. Anche il primo uso gratuito richiede un dado disponibile per determinare la durata.
 - **Ladro, L9f** · Verificare al tavolo i volumi effettivi e gli ostacoli disegnati sulla mappa. Il GM può indicare zero se l’intersezione visiva non comporta danni.
 - **Ladro, L9b** · Il GM conferma la morte in vista e la mano libera. Per una creatura fuori mappa verifica anche i 9 m. La risposta dello spirito e gli spostamenti fisici dei pegni restano al tavolo.

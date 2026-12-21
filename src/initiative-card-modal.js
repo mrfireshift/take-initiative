@@ -140,7 +140,7 @@ import {
   featBorrowedCandidates,
   featBorrowedWarnings,
 } from "./classFeatureCatalog.js";
-import { SOUL_POWER, SOUL_DICE, KNACK, soulDie, PSYCHIC_WHISPERS, VEIL, whisperPartners } from "./soulknife.js";
+import { SOUL_POWER, SOUL_DICE, KNACK, soulDie, PSYCHIC_WHISPERS, VEIL, whisperPartners, GUIDED, REND, PSI_TELEPORT, psychicDestination } from "./soulknife.js";
 import { GHOST_WALK, ghostPool, TRINKETS, COMPANION, soulTrinkets, trinketLimit } from "./phantom.js";
 import { MANIPULATOR } from "./rogueOptions.js";
 import { KNOW, RELENTLESS, comparisons, mentalComparisons, compareEnemy, maneuverForm, relentlessOperation } from "./battleMaster.js";
@@ -4033,6 +4033,33 @@ function renderClassFeatures() {
           appendFeatureControl(classFeatureButton(unavailable?"Nessun dado disponibile":spent?"Azione · spendi un dado":"Azione · primo uso gratuito",
             feature.name,()=>activateClassFeature({sourceId:item.id,featureId:feature.id,value:die.value}),
             feature.name+" · attivazione registrata.",blocked));
+        } else if (isGM && feature.id===PSI_TELEPORT) {
+          const die=document.createElement("select"),button=document.createElement("button");
+          const empty=state.resources?.[SOUL_DICE]?.current===0;
+          die.setAttribute("aria-label","Dado del Teletrasporto Psichico");
+          die.add(new Option("Tira 1d"+soulDie(profile),""));
+          for (let n=1;n<=soulDie(profile);n++) die.add(new Option(n+" · fino a "+(3*n)+" m",String(n)));
+          die.disabled=classFeatureMutating || empty;
+          button.type="button";
+          button.textContent=empty?"Nessun dado disponibile":"Bonus · Teletrasporto Psichico";
+          button.title="Scegli una casella libera che puoi vedere. Il teletrasporto costa un dado.";
+          button.disabled=true;
+          die.addEventListener("change",()=>{button.disabled=classFeatureMutating || empty || !die.value;});
+          button.addEventListener("click",async()=>{
+            const sourceId=item.id,value=Number(die.value);
+            if (!value || classFeatureMutating || empty) return;
+            const ruleId=speciesTeleportRuleId({speciesTeleport:psychicDestination(profile,value)});
+            const position=await pickFeatureCell(sourceId,ruleId);
+            if (position) await runClassFeatureMutation(()=>activateClassFeature({sourceId,featureId:PSI_TELEPORT,position,value}),
+              "Teletrasporto Psichico eseguito.");
+          });
+          appendFeatureControl(die);
+          appendFeatureControl(button);
+        } else if (isGM && (feature.id===GUIDED || feature.id===REND)) {
+          const note=document.createElement("small");
+          note.textContent=feature.id===GUIDED?"In Attacchi, dopo un mancato con la Lama Psichica, indica il totale e il dado di correzione.":
+            "In Attacchi, con il Furtivo di una Lama Psichica, scegli il TS Saggezza. Dopo il primo uso costa tre dadi.";
+          appendFeatureControl(note);
         } else if (isGM && feature.id===KNACK) {
           const note=document.createElement("small");
           note.textContent=state.resources?.[SOUL_DICE]?.current===0?"Nessun dado disponibile.":"Usa Prova con competenza nel riepilogo della scheda.";

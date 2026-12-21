@@ -147,6 +147,8 @@ const BASE_ACTIVATIONS = Object.freeze([
   Object.freeze({ id: "chierico-dominio-della-tempesta-colpo-del-tuono-e-del-fulmine", anyAttack: true, size: SIZE_NOTE,
     requires: Object.freeze({ damageType: "lightning" }), effect: Object.freeze({ note: "Spinto fino a 3 m lontano dal chierico." }) }),
   // Rogue.
+  Object.freeze({ id:"ladro-lama-spirituale-squarciare-la-mente", save:"wis", dc:"dex",
+    requires:Object.freeze({riderId:"ladro-attacco-furtivo"}),effect:Object.freeze({pill:true}) }),
   Object.freeze({ id: "ladro-esploratore-maestro-di-imboscate", effect: Object.freeze({ pill: true }), anyAttack: true,
     requires: Object.freeze({ firstRound: true }) }),
   // Wails from the Grave: right after Sneak Attack on the rogue's turn, half its dice (rounded up) as necrotic damage to
