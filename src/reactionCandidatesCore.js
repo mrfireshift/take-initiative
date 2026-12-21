@@ -15,6 +15,7 @@
 // The options then drop the triggers and the creatures switched off and the reactions muted ("Non chiedere più").
 import { astralState } from "./monkAstral.js";
 import { ID } from "./constants.js";
+import { vigilantAvailable } from "./cavalier.js";
 import { hasReactionUsed, reactionBlocked } from "./reactionTrackerCore.js";
 import { conditionKey, hasEffectiveCondition } from "./conditionRulesCore.js";
 import { ABSORB_ELEMENTS_CHOICES, creatureCastableSpellIds } from "./attackReactionsCore.js";
@@ -235,6 +236,7 @@ function why(event, { attacker, caster, mover, target }) {
     }
     case "move-leave": return `${nameOf(mover)} esce dalla portata.`;
     case "move-enter": return `${nameOf(mover)} si avvicina.`;
+    case "move-within": return `${nameOf(mover)} si muove entro la portata.`;
     case "move-brace":
     case "move-enter-reach": return `${nameOf(mover)} entra nella portata.`;
     case "turn-end-near": return `${nameOf(mover)} finisce il turno vicino.`;
@@ -282,12 +284,13 @@ export function reactionCandidates(event, { items = [], state = null, options = 
   // character: the other creatures react even with their switch off.
   const movement = value.trigger.startsWith("move") || value.trigger === "turn-end-near";
   const reactors = [...byId.values()].filter((item) => order.has(baseId(item.id)) && baseId(item.id) !== origin
-    && (isPlayerCharacter(item) ? opts.actors.pcs : opts.actors.npcs || movement) && creatureCanReact(item));
+    && (isPlayerCharacter(item) ? opts.actors.pcs : opts.actors.npcs || movement) && (creatureCanReact(item) || movement && vigilantAvailable(item,state)));
 
   for (const entry of reactionTriggerEntriesFor(value.trigger)) {
     if (entry.id === "counterspell" && value.spellLevel === 0 && !opts.counterspellCantrips) continue;
     if (["hit", "damage", "miss"].includes(value.trigger) && !filtersMatch(entry, value)) continue;
     for (const reactor of reactors) {
+      if (!entry.opportunityAttack && !creatureCanReact(reactor)) continue;
       const actorKey = reactionActorKey(reactor);
       if (isReactionPromptMuted(opts, actorKey, entry.id)) continue;
       if (entry.id==="deflect-energy" && !astralState(reactor,state?.round).body) continue;

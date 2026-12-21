@@ -7,6 +7,7 @@
 // its save and its pill, committed with the attack.
 import { invocationRuleId } from "./warlockOptions.js";
 import { beguileEnds, replaceBrambles, weakenedWeapon } from "./arcaneArrow.js";
+import { cavalierOpportunity } from "./cavalier.js";
 import { BEGUILE, BRAMBLES, MAGIC_ARROW } from "./classProgression.js";
 import { ELDRITCH_STRIKE, spendEldritchMark } from "./eldritchStrike.js";
 import { ID } from "./constants.js";
@@ -1724,7 +1725,7 @@ function carryTurn(meta, turn, next = null) {
 }
 
 export function buildPcAttackMutation({
-  monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null, useReaction = false,
+  monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null, useReaction = false, vigilant = false,
   action, sourceItem, targetItem, outcome = "", componentAmounts = {}, attackInstanceId,
   ignoredDefenses = [], expectedDefenses, turnState = null, riders = [], extras = [], spellId = "",
   weaponCantrip = null, secondaryItem = null, expectedSecondaryDefenses, activations = [], tempHpItems = [],
@@ -1745,7 +1746,7 @@ export function buildPcAttackMutation({
   const baseAttack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round);
   const attack = monkStrike(baseAttack, sourceItem.metadata?.[META_KEY]?.initiativeCard || {}, monkAbility);
   if (monkAbility && attack === baseAttack) throw new Error("Arti Marziali non disponibili. Verifica equipaggiamento e modificatori.");
-  const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, useReaction || weaponCantrip || attackMode,targetItem.id);
+  const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, useReaction || vigilant || weaponCantrip || attackMode,targetItem.id);
   if (monk.reason) throw new Error(monk.reason);
   const kensei = kenseiAttack(sourceItem,attack,turnState,monkMode,outcome,{shotRoll,parryId,accuracy});
   const style = fightingStyleDamage(sourceItem.metadata?.[META_KEY]?.initiativeCard,attack);
@@ -2066,6 +2067,9 @@ export function buildPcAttackMutation({
   });
   const spellSave = (attack.cantrip || (attack.spell && !attack.spell.fromActiveSpell)) && pcAttackSave(attack)
     && (outcome==="passed" || outcome==="failed");
+  const opportunity=cavalierOpportunity({sourceItem,targetItem,attack,outcome,turnState,vigilant,useReaction,
+    otherReaction:!!readiedHold || !!weaponCantrip || activationPlan.chosen.some(a=>getPcAttackActivation(a.id)?.requires?.reaction)});
+  if (opportunity.length) causality.cavalier=opportunity.map(op=>op.options.effectId);
   const strikeRemoval = mark || spellSave ? spendEldritchMark(targetItem,sourceItem.id) : [];
   // A cantrip that deals its damage (hit, critical, failed save) also applies its pills; a half on a passed save
   // (Potent Cantrip) has "no other effect".
@@ -2165,7 +2169,7 @@ export function buildPcAttackMutation({
       { attack, outcome, targetDown: !!change && targetMeta.hp > 0 && change.afterHP === 0 }), ...activationPlan.notes],
     // Temporary hit points (Inspiring Smite): their own projections after the commit (no concentration warnings).
     tempHpChanges: activationPlan.tempHp.filter((row) => row.change.changed).map((row) => ({ item: row.item, change: row.change })),
-    labelTargetIds: [...new Set([...pillTargetIds, ...(activationConditions.length || mark || strikeRemoval.length ? [targetItem.id] : []),
+    labelTargetIds: [...new Set([...pillTargetIds,...opportunity.flatMap(op=>op.targetIds), ...(activationConditions.length || mark || strikeRemoval.length ? [targetItem.id] : []),
       ...(command.instanceId || biteBonusOperations.length || readiedHold || noOpportunity ? [sourceItem.id] : []), ...(allyPlan ? [ally.item.id] : []),
       ...hitPlan.labelTargetIds])],
     ...(secondaryItemUsed ? { secondaryChange, secondaryItem: secondaryItemUsed } : {}),
@@ -2204,7 +2208,7 @@ export function buildPcAttackMutation({
         hpIntent: { mode: QUICK_HP_MODES.HEAL, amount: casterHealChange.requested, eventId: attackInstanceId },
         expectedHP: bossMetadataSnapshot(sourceHpMeta, "hp"), expectedHPMax: bossMetadataSnapshot(sourceHpMeta, "hpMax"),
       }] : []),
-    ] }] : []), ...strikeRemoval, ...conditionOperations, ...hitPlan.operations,
+    ] }] : []), ...opportunity, ...strikeRemoval, ...conditionOperations, ...hitPlan.operations,
     ...(conditionOperations.length || hitPlan.operations.length ? [{ type: "condition:automate", subjectIds: [targetItem.id] }] : []), ...cantripOperations,
     ...(activationPlan.removals || []), ...activationPillOperations, ...biteBonusOperations, ...(noOpportunity ? [noOpportunity.operation] : []),
     ...(allyPlan ? [allyPlan.pill.operation, ...allyPlan.reaction.operations] : []),
@@ -2216,7 +2220,7 @@ export function buildPcAttackMutation({
     ...(readiedHold ? [{ type: "concentration:break", casterIds: [sourceItem.id], reference: readiedHold.instanceId, reason: "readied-release" }] : [])],
     options: {
       commandId: attackInstanceId, correlationId: attackInstanceId, sourceId: sourceItem.id,
-      targetIds: [...new Set([targetItem.id, ...(secondaryItemUsed ? [secondaryItemUsed.id] : []), ...pillTargetIds,
+      targetIds: [...new Set([targetItem.id, ...opportunity.flatMap(op=>op.targetIds), ...(secondaryItemUsed ? [secondaryItemUsed.id] : []), ...pillTargetIds,
         ...burstRows.map((row) => row.item.id), ...(command.instanceId || casterHealChange?.changed || biteBonusOperations.length || readiedHold || noOpportunity
           ? [sourceItem.id] : []), ...(allyPlan ? [ally.item.id] : [])])],
       kind: PC_ATTACK_HISTORY_KIND, label,
@@ -2235,7 +2239,7 @@ export function buildPcAttackMutation({
         ...burstRows.filter((row) => row.change.changed && row.item.id !== sourceItem.id).map((row) => targetProfileAssert(row.item)),
       ],
       // A use counted per turn belongs to the turn the GM saw: a turn change before the commit refuses it.
-      ...(newUses.length || activationPlan.uses.length || monkMode==="curve" ? { sceneMetadataPreconditions: [
+      ...(newUses.length || activationPlan.uses.length || opportunity.length || monkMode==="curve" ? { sceneMetadataPreconditions: [
         { key: STATE_KEY, field: "round", value: turnState?.round },
         { key: STATE_KEY, field: "current", value: turnState?.current },
       ] } : {}),

@@ -338,7 +338,7 @@ export function createPcAttackRuntime({
         expectedBurstDefenses:request.expectedBurstDefenses ?? null,castWithoutSlot:request.castWithoutSlot===true,
         monkMode:request.monkMode || "",monkAbility:request.monkAbility || "",focus:request.focus ?? null,drunkLuck:request.drunkLuck===true,
         parryId:request.parryId || "",accuracy:request.accuracy===true,shotRoll:request.shotRoll ?? null,commandRoll:request.commandRoll ?? null,
-        useReaction:request.useReaction===true,damageReactions:request.damageReactions ?? null,
+        vigilant:request.vigilant===true,useReaction:request.useReaction===true,damageReactions:request.damageReactions ?? null,
         spellCast:request.spellCast ?? null,hitEffect:request.hitEffect ?? null,reappliedDefenses:request.reappliedDefenses ?? null});
       let draft=drafts.get(attackInstanceId);
       if(draft && (draft.decisionKey!==decisionKey || draft.options.sceneIdentity!==scope.scene.sceneIdentity))
@@ -347,7 +347,7 @@ export function createPcAttackRuntime({
       if(!draft) {
         const plan=buildPcAttackMutation({action,sourceItem:scope.item,targetItem,outcome:request.outcome,
           monkMode:request.monkMode,monkAbility:request.monkAbility,focus:request.focus,drunkLuck:request.drunkLuck===true,
-          parryId:request.parryId,accuracy:request.accuracy===true,shotRoll:request.shotRoll,commandRoll:request.commandRoll,useReaction:request.useReaction===true,
+          parryId:request.parryId,accuracy:request.accuracy===true,shotRoll:request.shotRoll,commandRoll:request.commandRoll,vigilant:request.vigilant===true,useReaction:request.useReaction===true,
           componentAmounts:request.componentAmounts || {},attackInstanceId,ignoredDefenses:request.ignoredDefenses || [],
           expectedDefenses:request.expectedDefenses,turnState:scope.turnState,riders:request.riders || [],extras:request.extras || [],
           spellId:request.spellId || "",weaponCantrip:request.weaponCantrip || null,secondaryItem:secondaryItem || null,
@@ -376,7 +376,7 @@ export function createPcAttackRuntime({
           return move?.group==="manovra" && move.requires?.reaction;
         });
         const reaction=spendAttackReaction(scope.item,plan,scope.turnState,forcedReaction || request.useReaction===true);
-        if (forcedReaction && reaction?.alreadyUsed) throw new Error("Reazione già usata.");
+        if ((forcedReaction || plan.causality.cavalier) && reaction?.alreadyUsed) throw new Error("Reazione già usata.");
         draft={decisionKey,plan,reaction,options:{...plan.options,...(bossLinkResisted.length?{bossLinkResisted}:{}),
           sharedHp:request.sharedHp || {},sceneIdentity:request.sceneIdentity || scope.scene.sceneIdentity,sceneEpoch:scope.epoch}};
         drafts.set(attackInstanceId,draft);

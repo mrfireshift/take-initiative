@@ -93,6 +93,7 @@ export function movementReactionEvents({ mover = null, path = [], others = [], d
   const leaving = [];
   const enteringReach = [];
   const bracing = [];
+  const within = [];
   const entering = [];
   const noOpportunity = hasNoOpportunityPill(mover);
   const disengaged = hasDisengagePill(mover);
@@ -114,7 +115,20 @@ export function movementReactionEvents({ mover = null, path = [], others = [], d
     // Polearm Master (lot F6-3): entering the reach, every square counting as for leaving it.
     const polearm=!noOpportunity && !disengaged && !spared && hasFeatRecord(reactor, POLEARM_MASTER_FEATURE_ID);
     const card=metaOf(reactor).initiativeCard;
-    const brace=card && getEnabledClassFeatures(card).some(f=>(f.sourceFeatureId || f.id)==="guerriero-maestro-di-battaglia-manovre-brace");
+    const features=card ? getEnabledClassFeatures(card) : [];
+    if (!noOpportunity && !disengaged && !spared && !leaving.includes(reactor.id)
+        && features.some(f=>f.id==="guerriero-cavaliere-errante-mantenere-la-posizione")) {
+      const reach=reactorReachMeters(reactor)+1e-6;
+      let travelled=0, previous=null;
+      for (const step of steps) {
+        const d=measure(reactor,step);
+        if (d===null || d>reach) { previous=null; travelled=0; continue; }
+        if (previous) travelled+=measure(previous,step) || 0;
+        if (travelled>=1.5-1e-6) { within.push(reactor.id); break; }
+        previous=step;
+      }
+    }
+    const brace=features.some(f=>(f.sourceFeatureId || f.id)==="guerriero-maestro-di-battaglia-manovre-brace");
     if (brace || polearm) {
       const reach = reactorReachMeters(reactor) + 1e-6;
       let outside = false;
@@ -135,6 +149,7 @@ export function movementReactionEvents({ mover = null, path = [], others = [], d
   }
   return [
     ...(leaving.length ? [{ trigger: "move-leave", moverId: mover.id, reactorIds: leaving }] : []),
+    ...(within.length ? [{trigger:"move-within",moverId:mover.id,reactorIds:within}] : []),
     ...(bracing.length ? [{trigger:"move-brace",moverId:mover.id,reactorIds:bracing}] : []),
     ...(enteringReach.length ? [{ trigger: "move-enter-reach", moverId: mover.id, reactorIds: enteringReach }] : []),
     ...(entering.length ? [{ trigger: "move-enter", moverId: mover.id, reactorIds: entering }] : []),

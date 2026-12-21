@@ -1,6 +1,7 @@
 import { askGame } from "./gameQuestion.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { hasCapability, spatial, words as platformWords } from "#platform";
+import { vigilantAvailable } from "./cavalier.js";
 import { BEGUILE } from "./classProgression.js";
 import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
 import { ID } from "./constants.js";
@@ -55,7 +56,7 @@ import { transformationFormField } from "./pcAttackTransformationField.js";
 import { getSpellCatalog, getSpellDefinition } from "./spells-srd.js";
 import { spellCanBeReadied } from "./spellCastPhaseCore.js";
 import { pcAttackSpellCheckLabel } from "./pcAttackSpellCheckCore.js";
-import { hasReactionUsed, hasReadiedAction, isOffTurn, isReactionClassFeature, readiedHoldName } from "./reactionTrackerCore.js";
+import { reactionBlocked, hasReactionUsed, hasReadiedAction, isOffTurn, isReactionClassFeature, readiedHoldName } from "./reactionTrackerCore.js";
 import { openTrackedPopover } from "./popoverDragHost.js";
 import { WILD_MAGIC_SURGE_POPOVER_HEIGHT } from "./wildMagicSurgeCore.js";
 import { classFeatureDescription, classFeatureDescriptionsLoaded, classFeatureMissingText, loadClassFeatureDescriptions } from "./classFeatureDescriptions.js";
@@ -3264,7 +3265,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const conditions=presentation.item?.metadata?.[META_KEY]?.conditions;
     const instances={instances:Array.isArray(conditions)?conditions:conditions?.instances || []};
     // A readied action (lot T3): the attack registered with the reaction makes it go off.
-    return {used:hasReactionUsed(instances),readied:hasReadiedAction(instances)};
+    return {used:hasReactionUsed(instances) || reactionBlocked(instances),readied:hasReadiedAction(instances)};
   }
   function renderReaction() {
     if(!reactionRow) return;
@@ -3275,16 +3276,29 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(!reaction?.used) reactionSpentBy="";
     const quiet=!!reaction?.used && reactionSpentBy===sourceId && (!draft?.outcome || !!draft.onlyOutcome);
     reactionRow.hidden=!reaction || quiet;
-    if(!reaction || quiet){reactionSignature="";return;}
-    const signature=JSON.stringify([reaction.used,reaction.readied,useReaction,busy]);
+    if(!reaction || quiet){if(draft) delete draft.vigilant;reactionSignature="";return;}
+    const special=vigilantAvailable(presentation.item,presentation.turnState,resolved());
+    if (!special) delete draft.vigilant;
+    const signature=JSON.stringify([reaction.used,reaction.readied,useReaction,special,!!draft.vigilant,busy]);
     if(signature===reactionSignature) return;
     reactionSignature=signature;
-    if(reaction.used){reactionRow.replaceChildren(node("span","Reazione già usata in questo round: l'attacco non la segna.","reaction-warning"));return;}
+    const extra=[];
+    if(special) {
+      const label=node("label","","reaction-toggle"),box=node("input");
+      box.type="checkbox";box.checked=!!draft.vigilant;box.disabled=busy || invalidated;
+      box.addEventListener("change",()=>{draft.vigilant=box.checked;reactionSignature="";renderReaction();});
+      label.append(box,node("span","Difensore Vigile · opportunità con reazione speciale"));
+      extra.push(label);
+    }
+    if(reaction.used){
+      reactionRow.replaceChildren(node("span",special?"Reazione ordinaria già usata.":"Reazione già usata in questo round: l'attacco non la segna.","reaction-warning"),...extra);
+      return;
+    }
     const label=node("label","","reaction-toggle");
-    const box=node("input");box.type="checkbox";box.checked=useReaction;box.disabled=busy || invalidated;
+    const box=node("input");box.type="checkbox";box.checked=useReaction && !draft.vigilant;box.disabled=busy || invalidated || !!draft.vigilant;
     box.addEventListener("change",()=>{useReaction=box.checked;reactionSignature="";});
     label.append(box,node("span",reaction.readied?"Usa la reazione (azione preparata)":"Usa la reazione (attacco di opportunità)"));
-    reactionRow.replaceChildren(label);
+    reactionRow.replaceChildren(label,...extra);
   }
   const damageReactionsBox=$("pc-attack-damage-reactions");
   let damageReactionsSignature="";
@@ -3839,7 +3853,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       ...(draft.attackMode?{attackMode:draft.attackMode,...(draft.modeAmount!==""?{modeAmount:Number(draft.modeAmount)}:{})}:{}),
       ...(chosenActivations(draft).some(activation=>activation.burstTargetIds?.length)?{expectedBurstDefenses:Object.fromEntries(
         chosenActivations(draft).flatMap(activation=>activation.burstTargetIds || []).map(id=>[id,damageDefensesForItem(creatureById(id),META_KEY)]))}:{}),
-      ...(useReaction && attackReaction()?.used===false?{useReaction:true}:{}),
+      ...(draft.vigilant?{vigilant:true}:useReaction && attackReaction()?.used===false?{useReaction:true}:{}),
       ...(activeDamageReactions().length?{damageReactions:activeDamageReactions().map(damageReactionRequest)}:{}),
       attackInstanceId:draft.attackInstanceId,sceneIdentity:presentation.sceneIdentity};
     // Lot R3b: a reduction without its amount (or Canzone di Difesa without its slot) is not registered.

@@ -117,8 +117,7 @@ const BASE_ACTIVATIONS = Object.freeze([
   Object.freeze({ id: "guerriero-cavaliere-errante-marchio-incrollabile", effect: Object.freeze({ pill: true }),
     requires: Object.freeze({ range: "melee" }) }),
   // Eldritch Strike is automatic on a weapon hit (pcAttackCore).
-  Object.freeze({ id: "guerriero-cavaliere-errante-mantenere-la-posizione", requires: Object.freeze({ range: "melee" }),
-    effect: Object.freeze({ note: "Con un attacco di opportunità: velocità 0 fino alla fine del turno." }) }),
+  // Hold the Line follows the opportunity attack, including Vigilant Defender.
   // Bard: Bardic Inspiration.
   Object.freeze({ id: "bardo-collegio-dei-sussurri-lame-psichiche", dice: Object.freeze({ classId: "bardo",
     table: Object.freeze({ 3: "2d6", 5: "3d6", 10: "5d6", 15: "8d6" }) }), type: "psychic", limit: ONCE_PER_TURN }),

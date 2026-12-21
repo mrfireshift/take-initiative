@@ -1,6 +1,8 @@
 // No catalog imports here. The catalog applies these overrides during initialization.
 export const CAVALIER="guerriero-cavaliere-errante";
 export const CAVALIER_SKILL=CAVALIER+"-competenza-bonus";
+export const HOLD_LINE=CAVALIER+"-mantenere-la-posizione";
+export const VIGILANT=CAVALIER+"-difensore-vigile";
 export const WARD=CAVALIER+"-manovra-protettrice";
 export const FEROCIOUS=CAVALIER+"-carica-feroce";
 export const cavalierPools=[{id:WARD+"-usi",name:"Manovra Protettrice",
@@ -92,6 +94,8 @@ export const optionalFighterFeatures=[
 ];
 
 export function withFighterRules(feature) {
+  if (feature.id===HOLD_LINE) return {...feature,activation:{primary:"reazione"},description:"Un movimento di almeno 1,5 m entro la portata provoca un attacco di opportunità. Quando lo colpisci con un attacco di opportunità la sua velocità diventa 0 fino a fine turno."};
+  if (feature.id===VIGILANT) return {...feature,description:"Una reazione speciale per attacco di opportunità in ogni turno altrui in cui non usi la reazione normale."};
   if (feature.id===WARD) return {...feature,resourceCosts:[{poolId:WARD+"-usi",amount:1}],trackedResourcePoolIds:[WARD+"-usi"],
     description:"Se impugni uno scudo o un’arma da mischia, come reazione aggiungi 1d8 alla CA tua o di una creatura visibile entro 1,5 m. Se il colpo passa comunque, resiste ai danni dell’attacco."};
   if (feature.id===CAVALIER+"-nato-in-sella") return {...feature,

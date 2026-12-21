@@ -20,7 +20,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G4 | Completato (G4a–G4e) | Maestro di Battaglia. Riprovare le 16 manovre PHB, i dadi, le CD e i recuperi. Includere le opzioni di Tasha e le interazioni con i talenti. |
 | G5 | Completato (G5a–G5c) | Cavaliere Mistico. Controllare armi legate, magia, attacchi bonus e spostamento. |
 | G6 | Completato (G6a–G6b) | Arciere Arcano. Verificare scelte, effetti e recuperi. |
-| G7 | G7a completato | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
+| G7 | G7a–G7b completati | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
 | G8 | Aperto | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
 | G9 | Aperto | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
 | G10 | Aperto | Ricontrollo delle tre fonti, multiclasse, importazione, riposi, Annulla e dubbi da discutere a fine revisione. |
@@ -118,3 +118,9 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - In Capacità scegli una delle cinque competenze del [Cavaliere Errante](https://dnd5e.wikidot.com/fighter:cavalier) oppure una lingua. Nato in Sella ricorda i TS, l’atterraggio e il costo di 1,5 m per salire o scendere. Dopo almeno 3 m in linea retta puoi selezionare Carica Feroce sul colpo una volta nel tuo turno. Il TS usa Forza e il fallimento applica Prono.
 - [Manovra Protettrice](../../src/wardingManeuver.js) appare fra le reazioni su sé o un alleato entro 1,5 m. Conferma visuale e arma o scudo. Aggiungi il d8 alla CA. Se evita il colpo spendi solo la reazione e un uso, poi registra il mancato. Altrimenti registra i danni con resistenza. Usi pari al modificatore di Costituzione, minimo uno, recuperati dopo il riposo lungo.
 - [Prove](../../test/cavalier.test.js) di CD, limiti, CA, spesa e Annulla. In Chrome nel VTT di prova Carica Feroce con Forza +4 al 18° mostra CD 18, porta da 30 a 22 PF e applica Prono al TS fallito. Entrambe le build riuscite. Su 7706 test, Owlbear ne supera 7697 e ne salta 9, VTT ne supera 7705 e ne salta uno.
+
+## G7b · Attacchi di opportunità
+
+- Mantenere la Posizione segnala anche il movimento di almeno 1,5 m entro portata quando i suggerimenti di movimento sono attivi. Un attacco di opportunità in mischia a segno azzera la velocità fino a fine turno. Il tavolo conferma l’opportunità, senza includere le azioni preparate.
+- Difensore Vigile distingue la reazione speciale per la sola opportunità nel turno altrui dalla reazione ordinaria. Impedisce di usarle entrambe nello stesso turno. [Prove](../../test/cavalier.test.js) di spesa, scadenza, turni virtuali e annullamento. In Chrome su host VTT di prova il colpo porta il bersaglio da 30 a 22 PF e a velocità zero, lasciando disponibile la reazione ordinaria per i turni successivi.
+- Entrambe le build riuscite. Su 7709 test, Owlbear ne supera 7700 e ne salta 9, VTT ne supera 7708 e ne salta uno.

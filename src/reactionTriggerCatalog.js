@@ -33,7 +33,7 @@
 // §7.15), records of featCatalog.js with the ids "talento-…"; an "ac-bonus" with proficiency adds the reactor's
 // proficiency bonus (Defensive Duelist).
 
-export const REACTION_TRIGGERS = Object.freeze(["hit", "damage", "miss", "spell-cast", "move-leave", "move-enter", "move-enter-reach", "move-brace",
+export const REACTION_TRIGGERS = Object.freeze(["hit", "damage", "miss", "spell-cast", "move-leave", "move-enter", "move-enter-reach", "move-within", "move-brace",
   "turn-end-near"]);
 export const REACTION_TIMINGS = Object.freeze(["before", "after"]);
 // "monster-cast" (27/11, Gift of the Gulthias): the monster casts the spell its reaction names on itself, its slot and
@@ -46,7 +46,7 @@ export const REACTION_FLOWS = Object.freeze(["cast-spell", "spell-panel", "use-f
 // The option switch of each trigger (reactionPromptOptions in reactionCandidatesCore.js).
 export const REACTION_TRIGGER_OPTION = Object.freeze({
   hit: "hit", damage: "damage", miss: "miss", "spell-cast": "spellCast",
-  "move-leave": "move", "move-enter": "move", "move-enter-reach": "move", "move-brace":"move", "turn-end-near": "move",
+  "move-leave": "move", "move-enter": "move", "move-enter-reach": "move", "move-within":"move", "move-brace":"move", "turn-end-near": "move",
 });
 
 export const ELEMENTAL_DAMAGE_TYPES = Object.freeze(["acid", "cold", "fire", "lightning", "thunder"]);
@@ -284,6 +284,9 @@ export const REACTION_TRIGGER_CATALOG = Object.freeze([
   entry({ id: "opportunity-attack", label: "Attacco di opportunità", source: "universal", triggers: ["move-leave"], timing: "after",
     flow: "off-turn-attack", targetsMover: true, lot: "R5", opportunityAttack: true, effect: { kind: "attack" }, short: "Attacco in mischia",
     rule: "Una creatura ostile esce dalla sua portata, se non si è disimpegnata: un attacco in mischia contro di lei." }),
+  feature({id:"hold-the-line",label:"Mantenere la Posizione",featureIds:["guerriero-cavaliere-errante-mantenere-la-posizione"],
+    triggers:["move-within"],timing:"after",flow:"off-turn-attack",targetsMover:true,lot:"R5",opportunityAttack:true,
+    effect:{kind:"attack"},short:"Attacco di opportunità",rule:"Un nemico si muove di almeno 1,5 m entro la portata. Se colpisci, velocità 0."}),
   // Lot F6-3: Polearm Master, a hostile creature enters the reach (3 m when chosen on the sheet); the console off turn.
   feature({ id: "polearm-master-reach", label: "Maestro delle Armi su Asta", featureIds: ["talento-maestro-delle-armi-su-asta"],
     triggers: ["move-enter-reach"], timing: "after", flow: "off-turn-attack", targetsMover: true, lot: "F6", opportunityAttack: true,
