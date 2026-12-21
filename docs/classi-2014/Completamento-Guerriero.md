@@ -23,7 +23,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G7 | Completato (G7a–G7c) | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
 | G8 | Completato (G8a–G8b) | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
 | G9 | Completato (G9a–G9i) | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
-| G10 | Aperto | Ricontrollo delle tre fonti, multiclasse, importazione, riposi, Annulla e dubbi da discutere a fine revisione. |
+| G10 | Completato | Ricontrollo delle tre fonti, multiclasse, importazione, riposi, Annulla e dubbi da discutere a fine revisione. |
 
 ## G1 · Classe e progressioni comuni
 
@@ -204,3 +204,18 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - Dal 18° livello il Guerriero Psionico può lanciare Telecinesi con Intelligenza dal pannello incantesimi. Il primo lancio è gratuito dopo il riposo lungo. I successivi spendono un dado psionico, senza consumare slot.
 - La concentrazione registra l’origine del lancio. Solo quella del privilegio abilita un attacco con arma come azione bonus, dal turno del lancio e nei successivi. Non consuma gli attacchi ordinari.
 - [Prove](../../test/psiWarrior.test.js) su soglia di livello, risorse esaurite, origine, turno e Annulla. In Chrome sul VTT un Guerriero di 18° ha vinto la contesa, consumato l’uso gratuito ed effettuato un attacco bonus con la lancia. Entrambe le build riuscite. Su 7739 test, Owlbear ne supera 7730 e ne salta 9, VTT ne supera 7738 e ne salta uno.
+
+## G10 · Verifica delle tre fonti
+
+Eseguire `node scripts/audit-class2014.mjs guerriero` dalla radice. L’[audit](../../scripts/audit-class2014.mjs) confronta gli otto archetipi dal 1° al 20° e controlla i riferimenti di ogni voce. Con `--json` si leggono anche le note e i file che applicano le regole. Esito su 160 profili, zero problemi rilevati.
+
+| Fonte | Importate | Catalogo | Meccanica | Scelta | Ausilio | Solo scheda |
+|---|---:|---:|---:|---:|---:|---:|
+| PHB 2014 | 46 | 46 | 41 | 4 | 1 | 0 |
+| Xanathar | 26 | 43 | 21 | 21 | 1 | 0 |
+| Tasha | 21 | 34 | 31 | 2 | 1 | 0 |
+| Totale | 93 | 123 | 93 | 27 | 3 | 0 |
+
+Il catalogo conta separatamente le opzioni aggiunte. Per Xanathar sono quattro scelte dell’Arciere Arcano, sei del Cavaliere, cinque del Samurai e due TS alternativi di Cortigiano Elegante. Per Tasha sono sette manovre, cinque stili e Versatilità Marziale. Una voce meccanica può ancora richiedere un tiro o una scelta al tavolo.
+
+Il controllo ha rilevato che la Runa della Pietra indicava la scurovisione sulla scheda ma non tra i sensi del token. Ora la scelta concede 36 m anche a usi esauriti, rispetta le correzioni esplicite e decade con i requisiti. [Prove](../../test/fighterCompletion.test.js) su sensi, armi legate e audit. In Chrome sul VTT controllate anche la scheda della Pietra e la CD. Entrambe le build riuscite. Su 7742 test, Owlbear ne supera 7733 e ne salta 9, VTT ne supera 7741 e ne salta uno.

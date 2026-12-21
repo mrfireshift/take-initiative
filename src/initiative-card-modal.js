@@ -147,6 +147,7 @@ import { coverSave, BULWARK, POWER, MIND, LEAP, MOVING, leapRange } from "./psiW
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
 import { LAST_STAND, TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
+import { fighterExpansionCoverage } from "./fighterCoverage.js";
 import { monkExpansionCoverage } from "./monkCoverage.js";
 import { phbCoverage } from "./phbCoverage.js";
 import { classChoiceStatus, adeptWarnings } from "./classChoiceCore.js";
@@ -3526,7 +3527,7 @@ function renderClassFeatures() {
         meta.textContent = classFeatureMetaText(feature);
         copy.append(name, meta);
         const coverage = phbCoverage(feature) || monkExpansionCoverage(feature)
-          || (feature.classId==="guerriero" && feature.description ? {notes:feature.description} : null);
+          || fighterExpansionCoverage(feature);
         const intervention = [PROTECT, INVEST, REBUKE].includes(invocationRuleId(feature));
         if (intervention || coverage?.notes || referenceOnly || !runtimeSupport.ready) {
           const status = document.createElement("small");

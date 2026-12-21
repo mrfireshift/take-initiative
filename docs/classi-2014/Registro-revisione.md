@@ -14,7 +14,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 |---|---|
 | Warlock | [W1–W11](Completamento-Warlock.md) conclusi. Ricontrollo finale dei casi lasciati al GM. |
 | Monaco | [M0–M10](Completamento-Monaco.md) conclusi. Otto tradizioni, 83 voci e 160 profili verificati. |
-| Guerriero | [G0–G9i](Completamento-Guerriero.md) conclusi. Segue il controllo finale G10. |
+| Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
 | Barbaro | Verificare Ira, totem, difese e Critico Brutale. |
 | Ladro | Verificare Attacco Furtivo, reazioni e condizioni di Assassinio. |
 | Ranger | Distinguere le versioni, le scelte del Cacciatore e il compagno. |

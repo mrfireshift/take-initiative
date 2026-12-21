@@ -10,6 +10,7 @@
 //   takes it away.
 // Pure: no SDK, no DOM, no writes.
 import { ID } from "./constants.js";
+import { STONE } from "./runeKnight.js";
 import { VISAGE, AWAKENED } from "./monkOptions.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -96,6 +97,7 @@ export function speciesDarkvision(species) {
 
 // The features that give a sense, by id.
 const FEATURE_SENSES = Object.freeze({
+  [STONE]: Object.freeze({ darkvision: 36 }),
   "warlock-suppliche-occulte-vista-del-diavolo": Object.freeze({ devilsSight: 36 }),
   // Blindsense: aware of the hidden and invisible within 10 ft, as a short blindsight on the map.
   "ladro-percezione-cieca": Object.freeze({ blindsight: 3 }),
