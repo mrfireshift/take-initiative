@@ -20,7 +20,7 @@ export function expertiseEditor(box,card,change) {
   list.className="expertise-grid";
   status.setAttribute("aria-live","polite");
   box.replaceChildren(help,list,status);
-  for (const [key,label] of Object.entries(expertiseClasses)) for (let i=0;i<4;i++) {
+  for (const [key,label] of Object.entries(expertiseClasses)) for (let i=0;i<(key==="ranger"?1:4);i++) {
     const row=el("label",label+" · "+(i+1)),menu=el("select");
     menu.setAttribute("aria-label","Maestria · "+label+" "+(i+1));
     menu.add(new Option("Scegli…",""));
@@ -60,7 +60,7 @@ export function expertiseEditor(box,card,change) {
   whispers.append(choice,toolLabel);
   box.append(intrigue,whispers);
   function collect() {
-    const picked={ladro:[],bardo:[],intrigue:Object.fromEntries(Object.entries(training).map(([k,f])=>[k,f.value]))};
+    const picked={ladro:[],bardo:[],ranger:[],intrigue:Object.fromEntries(Object.entries(training).map(([k,f])=>[k,f.value]))};
     for (const {menu,key} of selects) picked[key].push(menu.value);
     picked.whisper={skill:whisper.value,tool:tool.value};
     return sanitizeExpertise(picked);
@@ -70,10 +70,10 @@ export function expertiseEditor(box,card,change) {
     intrigue.hidden=!features.some(f=>f.id===INTRIGUE);
     whispers.hidden=!features.some(f=>f.id===WHISPERS);
     toolLabel.hidden=whisper.value!=="tool";
-    box.hidden=!info.limits.ladro && !info.limits.bardo && intrigue.hidden && whispers.hidden;
+    box.hidden=!info.limits.ladro && !info.limits.bardo && !info.limits.ranger && intrigue.hidden && whispers.hidden;
     if (box.hidden) return;
     for (const {row,menu,key,i} of selects) {
-      row.hidden=i>=info.limits[key];
+      row.hidden=i>=(info.limits[key] || 0);
       for (const option of menu.options) option.disabled=!!option.value && selects.some(other=>
         other.menu!==menu && other.i<info.limits[other.key] && other.menu.value===option.value);
     }

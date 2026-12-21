@@ -491,6 +491,12 @@ export function resolveMovementProfile(
       exhaustionLevel,
       prone,
     }));
+  // A speed equal to walking uses the adjusted walk, without adding common modifiers twice.
+  const walk=movementModes.find(entry=>entry.id==="walk");
+  if (walk) for (const mode of movementModes) {
+    if (mode.speedMeters>=walk.speedMeters || !rules.some(rule=>rule.modes?.[mode.id]?.atLeastWalkingSpeed)) continue;
+    mode.speedMeters=walk.speedMeters;
+  }
   const requestedMode = String(preferredMode || "").trim().toLocaleLowerCase("it");
   const active = movementModes.find((entry) => entry.id === requestedMode)
     || movementModes.find((entry) => entry.id === "walk")

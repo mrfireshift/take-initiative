@@ -1,3 +1,4 @@
+import { DEFT } from "./rangerOptions.js";
 import { CREATURE_TYPES, creatureTypeOf } from "./transformationFormsCore.js";
 
 export const FAVORED="ranger-nemico-prescelto";
@@ -18,7 +19,8 @@ export function sanitizeRangerTraining(value) {
     return {type:e.type,...(language?{language}:{}),
       ...(e.type==="humanoid"?{first:clean(e.first),second:clean(e.second)}:{})};
   });
-  return {...(regions.some(Boolean)?{terrains:regions}:{}),...(enemies.some(Boolean)?{enemies}:{})};
+  const languages=three(value?.languages).slice(0,2).map(clean);
+  return {...(languages.some(Boolean)?{languages}:{}),...(regions.some(Boolean)?{terrains:regions}:{}),...(enemies.some(Boolean)?{enemies}:{})};
 }
 
 export function rangerTrainingView(card,features) {
@@ -37,7 +39,10 @@ export function rangerTrainingView(card,features) {
   }
   if (enemyCount>enemies.length) warnings.push("Nemico Prescelto · scegli tipi distinti o due stirpi umanoidi diverse per scelta.");
   if (terrainCount>regions.length) warnings.push("Esploratore Nato · scegli "+terrainCount+" ambienti distinti.");
-  return {enemyCount,terrainCount,enemies,terrains:regions,warnings};
+  const explorer=level>0 && features.some(f=>f.id===DEFT);
+  const languages=explorer?(saved.languages || []).filter(Boolean):[];
+  if (explorer && new Set(languages.map(normalize)).size<2) warnings.push("Esploratore Esperto · scegli due lingue diverse.");
+  return {enemyCount,terrainCount,enemies,terrains:regions,warnings,...(explorer?{languages}:{})};
 }
 
 export function enemyLabel(e) {

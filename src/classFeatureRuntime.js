@@ -37,7 +37,8 @@ import {
   gridGeometryFromBounds,
 } from "./distance3dCore.js";
 import { calculateQuickHPChange, QUICK_HP_MODES, quickHPTempHpPatchField } from "./quickHpCore.js";
-import { getInitiativeCard } from "./initiativeCards.js";
+import { getInitiativeCard, initiativeCardBaseExhaustion } from "./initiativeCards.js";
+import { TIRELESS } from "./rangerOptions.js";
 import { getConditionInstances, refreshConditionLabels } from "./conditions.js";
 import { EXHAUSTION_CONDITION } from "./exhaustionCore.js";
 import { getSpellsFromItem } from "./spells.js";
@@ -3325,7 +3326,12 @@ export async function activateClassFeature({
     if (await OBR.player.getRole()!=="GM") throw new Error("Verifica riservata al GM.");
     if (!visibleTarget) throw new Error("Conferma una creatura visibile.");
   }
-  if (presence || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (feature.id===TIRELESS) {
+    if (!Number.isInteger(value) || value<1 || value>8) throw new Error("Instancabile · inserisci il risultato di 1d8.");
+    const meta=sourceItem.metadata[META_KEY];
+    if (!Number.isFinite(meta.hp) || !(meta.hpMax>0)) throw new Error("Inserisci i PF del Ranger.");
+  }
+  if (presence || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -4279,6 +4285,20 @@ function restPools(item, profile, shortRest, meditated) {
     (!shortRest || classFeatureResourceRefreshEvents(pool, profile.characterBuild).includes("riposo_breve")));
 }
 
+// The base belongs to this token, independent from exhaustion imposed by active effects.
+function tirelessRest(item,profile,metadataPatches) {
+  if (!getEnabledClassFeatures(profile).some(f=>f.id===TIRELESS)) return [];
+  const level=initiativeCardBaseExhaustion(item);
+  if (!level) return [];
+  const meta=item.metadata[META_KEY];
+  metadataPatches.push({id:item.id,fields:{
+    initiativeCard:{mode:"set",expected:metadataFieldExpectation(meta,"initiativeCard"),
+      value:{...meta.initiativeCard,exhaustion:level-1}},
+    conditions:{mode:"assert",expected:metadataFieldExpectation(meta,"conditions")},
+  }});
+  return [{type:"condition:reconcile-exhaustion",targetIds:[item.id],level:level-1}];
+}
+
 async function resetCharacterResources(sourceId, { shortRest = false, meditated } = {}) {
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
   if (!sourceItem) throw classFeatureError("source-not-found");
@@ -4289,7 +4309,7 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated 
   const metadataPatches=[...resetRageSave(sourceItem),...companionRest(sourceItem,profile,!shortRest)];
   const prey=endPrey(getClassFeatureState(sourceItem));
   const reset=pools.length || prey.endPreyIds.length;
-  const endSoul=[...soulRest(sourceItem),...prey.operations];
+  const endSoul=[...soulRest(sourceItem),...prey.operations,...(shortRest?tirelessRest(sourceItem,profile,metadataPatches):[])];
   if (!reset && !metadataPatches.length && !endSoul.length) return null;
   const operationId = classFeatureStateOperationId(shortRest ? "short-rest" : "reset-resources");
   const mutation = await runEffectsMutation([...endSoul,...(reset ? [{
@@ -4332,6 +4352,7 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     metadataPatches.push(...resetRageSave(item),...companionRest(item,profile,longRest));
     const prey=endPrey(getClassFeatureState(item));
     wards.push(...soulRest(item),...prey.operations);
+    if (!longRest) wards.push(...tirelessRest(item,profile,metadataPatches));
     const pools = restPools(item, profile, !longRest, meditated.has(member.id));
     if (longRest) wards.push(...tranquilityRest(member.id, item.metadata?.[META_KEY]?.conditions,
       getEnabledClassFeatures(profile).some(f=>f.id===TRANQUILITY)));

@@ -78,6 +78,7 @@ mock.module("@owlbear-rodeo/sdk", {
 mock.module("../src/initiativeCards.js", {
   exports: {
     getInitiativeCard: (item) => item?.metadata?.[META_KEY]?.initiativeCard || {},
+    initiativeCardBaseExhaustion: (item) => item?.metadata?.[META_KEY]?.initiativeCard?.exhaustion ?? 0,
     getCharacterBuild: (item) => item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild || [],
   },
 });

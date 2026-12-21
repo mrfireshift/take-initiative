@@ -149,6 +149,7 @@ import { STROKE, strokeAvailable } from "./rogueLuck.js";
 import { FERAL, invisibleLocations } from "./rangerSenses.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
 import { rangerTrainingView, terrains } from "./rangerTraining.js";
+import { rangerReplacedIds, TIRELESS as RANGER_TIRELESS } from "./rangerOptions.js";
 import { rangerEditor } from "./rangerTrainingControls.js";
 import { expertiseEditor, expertiseSummary } from "./classExpertiseControls.js";
 import { physicalChecks } from "./fighterCore.js";
@@ -4318,6 +4319,10 @@ function renderClassFeatures() {
             appendFeatureControl(buildContagiousInspirationControls(feature));
           } else if (adapter === "sorcery-source") {
             appendFeatureControl(buildSorcerySourceControls(feature, state));
+          } else if (feature.id===RANGER_TIRELESS) {
+            appendFeatureControl(classFeatureButton("Instancabile · azione","Tira 1d8. Il modificatore di Saggezza è aggiunto automaticamente.",
+              async()=>activateClassFeature({sourceId:item.id,featureId:feature.id,value:Number(await askTempHp(feature.name,"1d8",[]))}),
+              "Instancabile applicato."));
           } else if (feature.id === "warlock-l-immondo-benedizione-dell-oscuro") {
             const amount = classFeatureTemporaryHpAmount(feature, feature.effectPlan.temporaryHp.amount, profile);
             const current = item.metadata?.[META_KEY] || {};
@@ -6518,7 +6523,7 @@ function techniqueMenu(value) {
 
 function buildClassFeatureEditor() {
   const build = collectCharacterBuildEditor();
-  const available = getAvailableClassFeatures(build);
+  const available = getAvailableClassFeatures(build).filter(f=>!f.grantedByFeatureId);
   for (const feature of available) {
     if (!draftKnownAvailableFeatureIds.has(feature.id) && feature.defaultEnabled) {
       draftEnabledFeatureIds.add(feature.id);
@@ -6526,6 +6531,7 @@ function buildClassFeatureEditor() {
     draftKnownAvailableFeatureIds.add(feature.id);
   }
 
+  for (const id of rangerReplacedIds(available,draftEnabledFeatureIds)) draftEnabledFeatureIds.delete(id);
   const list = $("classFeatureEditorList");
   previewClassSpells();
   if (!available.length) {
@@ -6558,6 +6564,13 @@ function buildClassFeatureEditor() {
     checkbox.addEventListener("change", () => {
       if (checkbox.checked) {
         draftEnabledFeatureIds.add(feature.id);
+        for (const peer of available) {
+          if (peer.id!==feature.replacesFeatureId && peer.replacesFeatureId!==feature.id) continue;
+          draftEnabledFeatureIds.delete(peer.id);
+          for (const input of list.querySelectorAll("input[data-class-feature-id]")) {
+            if (input.dataset.classFeatureId===peer.id) input.checked=false;
+          }
+        }
         if (feature.optionGroup) {
           for (const peer of available.filter((entry) =>
             entry.optionGroup === feature.optionGroup && entry.id !== feature.id

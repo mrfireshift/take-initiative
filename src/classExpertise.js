@@ -1,3 +1,4 @@
+import { DEFT } from "./rangerOptions.js";
 import { rangerTrainingView } from "./rangerTraining.js";
 import { EAR } from "./rogueOptions.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
@@ -14,14 +15,14 @@ export const expertiseSkills=[
 const byId=new Map(expertiseSkills.map(s=>[s.id,s]));
 export const WHISPERS="ladro-fantasma-sussurri-dei-morti";
 export const scoutTraining="ladro-esploratore-survivalista";
-export const expertiseClasses={ladro:"Ladro",bardo:"Bardo"};
+export const expertiseClasses={ladro:"Ladro",bardo:"Bardo",ranger:"Ranger"};
 
 export function sanitizeExpertise(value) {
   const clean={};
   for (const key of Object.keys(expertiseClasses)) {
     if (!Array.isArray(value?.[key])) continue;
     const ids=value[key].filter(id=>byId.has(id) && (key==="ladro" || id!=="arnesi"));
-    if (ids.length) clean[key]=[...new Set(ids)].slice(0,4);
+    if (ids.length) clean[key]=[...new Set(ids)].slice(0,key==="ranger"?1:4);
   }
   const skill=value?.whisper?.skill,tool=value?.whisper?.tool;
   if (byId.has(skill)) clean.whisper={skill};
@@ -41,6 +42,7 @@ export function expertiseView(card,features) {
   const level=key=>ids.has(key+"-maestria") ? card.characterBuild?.find(c=>c.classId===key)?.level || 0 : 0;
   const limits={ladro:level("ladro")>=6?4:level("ladro")>=1?2:0,bardo:level("bardo")>=10?4:level("bardo")>=3?2:0};
   const proficiency=proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild));
+  if (ids.has(DEFT)) limits.ranger=1;
   const saved=sanitizeExpertise(card.classExpertise);
   const choices=[],warnings=[];
   const add=(id,source,simple=false)=>{

@@ -113,6 +113,10 @@ export function classFeaturePassiveMovementMechanics(feature, profile = null, en
   if (feature?.id === "barbaro-cammino-dell-araldo-della-tempesta-anima-tempestosa"
     && enabled.some(f=>f.id==="barbaro-cammino-dell-araldo-della-tempesta-aura-tempestosa-mare"))
     return {modes:{swim:{grantMeters:9}},label:"Anima Tempestosa · Mare"};
+  if (feature?.id === "ranger-deft-explorer" && profile?.characterBuild?.some(c=>c.classId==="ranger" && c.level>=6)) {
+    const speed={copyFrom:"walk",atLeastWalkingSpeed:true};
+    return {addMeters:1.5,appliesTo:["walk"],modes:{climb:speed,swim:speed},label:"Esploratore Esperto (+1,5 m)"};
+  }
   if (feature?.id === "ranger-andatura-sul-territorio")
     return {ignoreNaturalDifficultTerrain:true,label:"Andatura sul Territorio"};
   if (feature?.id === "ladro-esploratore-mobilita-superiore")
@@ -1477,7 +1481,8 @@ export function classFeatureTemporaryHpAmount(feature, spec, { characterBuild = 
     const faces = Number(String(spec.die).match(/^1d(\d+)$/u)?.[1]) || 0;
     const roll = Number(value);
     if (!faces || !Number.isInteger(roll) || roll < 1 || roll > faces) return null;
-    return roll + (spec.plusClassLevel === true ? level : 0);
+    const modifier=spec.plusAbility ? abilityModifier(abilityModifiers,spec.plusAbility) : 0;
+    return modifier===null ? null : Math.max(spec.minimum || 0,roll + modifier + (spec.plusClassLevel === true ? level : 0));
   }
   if (!level) return null;
   if (Number(spec.perClassLevel) > 0) return Math.floor(Number(spec.perClassLevel) * level);
@@ -1500,7 +1505,7 @@ export function classFeatureTemporaryHpAmount(feature, spec, { characterBuild = 
 export function classFeatureTemporaryHpSheetBlocker(feature, choiceId = "", { characterBuild = [], abilityModifiers = null } = {}) {
   const spec = classFeatureEffectPlan(feature, choiceId)?.temporaryHp?.amount;
   if (!spec || typeof spec !== "object" || (spec.characterLevel !== true && spec.proficiency !== true && !spec.plusAbility)) return "";
-  if (classFeatureTemporaryHpAmount(feature, spec, { characterBuild, abilityModifiers }) !== null) return "";
+  if (classFeatureTemporaryHpAmount(feature, spec, { characterBuild, abilityModifiers, value:spec.die ? 1 : null }) !== null) return "";
   return `${feature?.name || "Capacità"}: ${spec.proficiency === true ? "manca il livello" : "mancano il livello o il modificatore"} sulla scheda.`;
 }
 

@@ -37,13 +37,15 @@ export function rangerEditor(box,card,change) {
     };
   });
   const regions=terrainLevels.map((level,i)=>field("Terreno prescelto · livello "+level,saved.terrains?.[i],terrains));
+  const languages=[0,1].map(i=>field("Esploratore Esperto · lingua "+(i+1),saved.languages?.[i]));
   function collect() {
-    return sanitizeRangerTraining({terrains:regions.map(s=>s.value),
+    return sanitizeRangerTraining({languages:languages.map(s=>s.value),terrains:regions.map(s=>s.value),
       enemies:enemies.map(row=>Object.fromEntries(Object.entries(row).map(([k,input])=>[k,input.value])))});
   }
   function sync(profile,features) {
     const data=rangerTrainingView({...profile,rangerTraining:collect()},features);
-    box.hidden=!data.enemyCount && !data.terrainCount;
+    box.hidden=!data.enemyCount && !data.terrainCount && !data.languages;
+    for (const s of languages) s.parentElement.hidden=!data.languages;
     if (box.hidden) return;
     enemies.forEach(({type,language,first,second},i)=>{
       type.parentElement.hidden=language.parentElement.hidden=i>=data.enemyCount;
@@ -56,7 +58,8 @@ export function rangerEditor(box,card,change) {
 }
 
 export function rangerSummary(box,training) {
-  if (!training.terrainCount && !training.enemyCount) return;
+  if (!training.terrainCount && !training.enemyCount && !training.languages) return;
+  if (training.languages?.length) box.append(element("small","Esploratore Esperto · "+training.languages.join(", ")));
   for (const note of training.warnings) box.append(element("small",note));
   if (training.enemies.length) {
     const names=training.enemies.map(e=>enemyLabel(e)+(e.language?" · "+e.language:""));
