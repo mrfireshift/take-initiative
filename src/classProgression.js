@@ -1,6 +1,9 @@
 // No catalog imports here. The catalog applies these overrides during initialization.
 export const KNIGHT="guerriero-cavaliere-mistico-";
 export const BOND=KNIGHT+"arma-vincolata";
+export const CHARGE=KNIGHT+"carica-arcana";
+export const WAR_MAGIC=KNIGHT+"magia-da-guerra";
+export const IMPROVED_MAGIC=WAR_MAGIC+"-migliorata";
 export const bondedWeapons=actions=>(actions || []).filter(a=>a.kind==="attack" && a.bondedWeapon===true
   && !a.source && !a.spell && !a.save && a.monkWeapon!=="unarmed").slice(0,2);
 export const SECOND_WIND = "guerriero-recuperare-energie";

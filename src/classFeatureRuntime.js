@@ -6,12 +6,12 @@ import OBR from "@owlbear-rodeo/sdk";
 import { sharpenFeature, replaceSharpen } from "./monkKensei.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
 import { maneuverTargeting, maneuverPlan, relentlessOperation } from "./battleMaster.js";
-import { BOND, bondedWeapons, SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
+import { CHARGE, BOND, bondedWeapons, SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
 import { mercyPlan } from "./monkMercy.js";
 import { astralState } from "./monkAstral.js";
 import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
 import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js";
-import { flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
+import { arcaneChargeTurn, flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
 import { ID } from "./constants.js";
 import {
@@ -629,6 +629,15 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, t
   const sceneEpoch = currentSceneEpoch();
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
   if (!sourceItem) throw classFeatureError("source-not-found");
+  let charge=null;
+  if (featureId===CHARGE) {
+    if (targetIds.length) throw new Error("Carica Arcana sposta solo il Guerriero.");
+    charge=arcaneChargeTurn(sourceItem,(await currentTurnState()).state);
+    const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+    const cells=spellAreaGridCells({value:score.placeMeters,unit:"m"},scale.parsed);
+    if (!classFeatureTargetWithinRange({position:sourceItem.position,size:1},{position:point,size:1},cells,dpi))
+      throw new Error("Carica Arcana arriva fino a 9 m.");
+  }
   const name = score.name;
   const eventId = classFeatureStateOperationId(score.place);
   // Who goes to the point: the creature pushed, or the character; with an ally (paired), both.
@@ -656,6 +665,9 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, t
         position: { x: ally.position.x + point.x - carried.position.x, y: ally.position.y + point.y - carried.position.y } }] : [])];
     const mutation = await runEffectsMutation([], { kind: "class-feature", label, targetIds: moves.map((move) => move.targetId), sceneEpoch,
       sideEffects: moves,
+      ...(charge ? {metadataPatches:[{id:sourceId,fields:{pcAttackState:{mode:"set",
+        expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"pcAttackState"),
+        value:{...sourceItem.metadata[META_KEY].pcAttackState,version:1,monkTurn:charge}}}}]} : {}),
       history: { kind: "class-feature", label, payload: {} } });
     requireAppliedEffectsMutation(mutation);
     return shown;

@@ -48,7 +48,7 @@ import { speciesNaturalWeaponActionId } from "./speciesNaturalWeaponCore.js";
 import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
-import { flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkStrike } from "./monkTurn.js";
+import { warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkStrike } from "./monkTurn.js";
 import { commandDamage, maneuverBlocker, pushingAttack } from "./battleMaster.js";
 import { fightingStyleDamage } from "./fightingStyle.js";
 import { kenseiAttack, kenseiWeapon, parryInstance } from "./monkKensei.js";
@@ -1764,6 +1764,12 @@ export function buildPcAttackMutation({
   const readiedHold = spellPlan?.readiedRelease
     ? pcAttackReadiedRelease({ sourceItem, spellId: attack.spell.spellId, turnState })
     : attack.cantrip ? pcAttackReadiedRelease({ sourceItem, spellId: attack.cantrip.spellId, turnState }) : null;
+  const castId=attack.cantrip?.spellId || weaponCantrip?.spellId ||
+    (spellPlan?.firstOfCast && !spellPlan.fromActiveSpell && attack.spell?.spellId);
+  if (castId && !readiedHold && !useReaction) {
+    const war=warMagicTurn(sourceItem,turnState,getSpellDefinition(castId));
+    if (war) monk.next=war;
+  }
   const rawFactor = pcAttackDamageFactor(attack, outcome, sourceItem.metadata?.[META_KEY]?.initiativeCard);
   const factor = pcAttackTargetEvasion(attack, targetItem) ? evasionFactor(rawFactor) : rawFactor;
   const miss = factor === "zero";

@@ -722,6 +722,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const progress=record?.turnKey===currentInitiativeTurnKey(turn) ? record : null;
     $("monk-note").textContent=[
       progress && "Attacco "+progress.attacks+"/"+monkAttackLimit(card,item,action,progress)+(progress.bonus?" · bonus usato":""),
+      progress?.warSpell && !progress.bonus && "Magia da Guerra disponibile · "+(getSpellDefinition(progress.warSpell)?.displayName || progress.warSpell),
       progress?.surge && "Azione Impetuosa · "+progress.surgeAttacks+" attacchi aggiuntivi",
       progress?.bonus==="flurry" && "Raffica "+progress.flurryHits+(progress.flurryTargets?"/5 · bersagli diversi":"/2"),
       !progress && choices.length>0 && "Seleziona Attacco per iniziare il conteggio.",

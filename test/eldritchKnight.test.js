@@ -22,6 +22,74 @@ async function scene(profile=card(),overrides={}) {
 }
 const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
 
+const war=knight+"-magia-da-guerra";
+const charge=knight+"-carica-arcana";
+const surge="guerriero-azione-impetuosa";
+const veteran=level=>({...card(level),enabledClassFeatureIds:[war,war+"-migliorata",surge,charge,bond]});
+const {buildPcAttackMutation}=await import("../src/pcAttackCore.js");
+const {runEffectsMutation,requireAppliedEffectsMutation}=await import("../src/effectsMutations.js");
+const attack=(extra={})=>buildPcAttackMutation({action:sword("one"),sourceItem:items[0],targetItem:items[1],turnState:turn,
+  outcome:"miss",attackInstanceId:"sword",...extra});
+const apply=async plan=>requireAppliedEffectsMutation(await runEffectsMutation(plan.operations,plan.options));
+test("G5b · un trucchetto mancato dà un solo attacco bonus, non un’azione Attacco",async()=>{
+  await scene(veteran(7));
+  const cantrip={id:"fire",label:"Trucchetto",kind:"attack",source:{kind:"cantrip"}};
+  const bonus=()=>attack({monkMode:"war"});
+  assert.throws(bonus,/lancio/);
+  await apply(attack({attackInstanceId:"cantrip",action:cantrip,spellId:"fire-bolt"}));
+  assert.equal(meta("f").pcAttackState.monkTurn.warSpell,"fire-bolt");
+  assert.throws(()=>attack({monkMode:"war",action:cantrip,spellId:"fire-bolt"}),/incantesimo|arma/);
+  await apply(bonus());
+  assert.equal(meta("f").pcAttackState.monkTurn.bonus,"war");
+  assert.equal(meta("f").pcAttackState.monkTurn.attacks,0);
+  assert.throws(bonus,/bonus/);
+  await undo();
+  assert.ok(bonus());
+  assert.throws(()=>attack({monkMode:"war",turnState:{...turn,round:3}}),/lancio/);
+});
+
+test("G5b · il pannello considera Palla di Fuoco dal 18°, esclude reazioni e azioni bonus",async()=>{
+  const {buildSpellUnifiedPanelContract}=await import("../src/spellUnifiedPanelCore.js");
+  const {buildSpellAreaResolutionCommand}=await import("../src/spellAreaResolutionCommandCore.js");
+  const {buildSpellAreaResolutionExecutionPlan}=await import("../src/spellAreaResolutionExecutor.js");
+  const {warMagicTurn}=await import("../src/monkTurn.js");
+  const contract=buildSpellUnifiedPanelContract({spellId:"fireball",phase:"cast",castContext:{slotLevel:3}});
+  const targetIds=["t"];
+  const command=buildSpellAreaResolutionCommand({contract,spellId:"fireball",phase:"cast",source:{kind:"cast",sceneEpoch:3},casterId:"f",
+    slotLevel:3,targetIds,candidateTargetIds:targetIds,outcomes:{t:"passed"},hp:{mode:"damage",amount:10},
+    placement:{status:"confirmed",spellId:"fireball",ruleId:"fireball:cast",casterId:"f",sceneEpoch:3,
+      preview:{type:"circle",start:{x:0,y:0},end:{x:600,y:0},gridOrigin:{x:0,y:0},dpi:150,targetIds,targetLocked:true}},
+    targetLocked:true,sceneEpoch:3,currentSceneEpoch:3,validateSpatial:false});
+  for (const level of [17,18]) {
+    await scene(veteran(level));
+    const plan=await buildSpellAreaResolutionExecutionPlan(command,{sceneEpoch:3,isCurrent:()=>true,
+      readItems:async ids=>items.filter(i=>ids.includes(i.id)),readAllItems:async()=>items,
+      readSceneMetadata:sdk.scene.getMetadata,getInitiativeActorId:async()=>"f",createSpellInstanceId:async()=>"fireball-1"});
+    assert.equal(plan.valid,true);
+    const patch=plan.coordinatedMetadataPatches.find(p=>p.id==="f");
+    assert.equal(patch?.fields.pcAttackState.value.monkTurn.warSpell,level>=18?"fireball":undefined);
+    if (patch) assert.ok(plan.historyIds.includes("f"));
+    for (const id of ["shield","misty-step"]) assert.equal(warMagicTurn(items[0],turn,getSpellDefinition(id)),null);
+  }
+});
+test("G5b · Carica Arcana richiede l’azione aggiuntiva, una volta, senza passeggero",async()=>{
+  const {arcaneChargeTurn}=await import("../src/monkTurn.js");
+  const {placeClassFeatureVisual}=await import("../src/classFeatureRuntime.js");
+  await scene(veteran(15));
+  const use=(targetIds=[],x=150)=>placeClassFeatureVisual({sourceId:"f",featureId:charge,position:{x,y:0},targetIds});
+  await assert.rejects(use(),/Impetuosa/);
+  await activateClassFeature({sourceId:"f",featureId:surge});
+  await assert.rejects(use(["t"]),/solo/i);
+  sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:1.5,unit:"m"}})};
+  try { await assert.rejects(use([],700),/9 m/); }
+  finally { delete sdk.scene.grid; }
+  const next=arcaneChargeTurn(items[0],turn);
+  assert.equal(next.surge,true);
+  meta("f").pcAttackState.monkTurn=next;
+  assert.throws(()=>arcaneChargeTurn(items[0],turn),/già/);
+  assert.throws(()=>arcaneChargeTurn(items[0],{...turn,round:3}),/Impetuosa/);
+});
+
 test("G5a · progressione del terzo d’incantatore e scelte di scuola libera",()=>{
   assert.equal(new Set(wizardOptions).size,196);
   for(const id of wizardOptions) assert.ok(getSpellDefinition(id)?.level<=4,id);

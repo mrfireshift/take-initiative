@@ -1,5 +1,6 @@
 import { RALLY, COMMAND } from "./battleMaster.js";
-import { BOND, SECOND_WIND, SURGE } from "./classProgression.js";
+import { spellCastWithOneAction } from "./spellCastPhaseCore.js";
+import { CHARGE, IMPROVED_MAGIC, WAR_MAGIC, BOND, SECOND_WIND, SURGE } from "./classProgression.js";
 import { ID } from "./constants.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { classFeatureConditionInstance, characterClassLevel } from "./classFeatureCore.js";
@@ -101,6 +102,23 @@ function turnInfo(item, turnState) {
   return {meta,card,own,state};
 }
 
+export function warMagicTurn(item,turnState,spell) {
+  if (!spell || !spellCastWithOneAction(spell)) return null;
+  const {own,state,card}=turnInfo(item,turnState);
+  if (!own || state.bonus || !card?.characterBuild?.some(c=>c.classId==="guerriero")) return null;
+  if (!has(card,IMPROVED_MAGIC) && !(spell.level===0 && has(card,WAR_MAGIC))) return null;
+  return {...state,warSpell:spell.id,immediate:false};
+}
+
+export function arcaneChargeTurn(item,turnState) {
+  const {own,card,state}=turnInfo(item,turnState);
+  if (!has(card,CHARGE)) throw new Error("Carica Arcana non disponibile.");
+  if (!turnState?.order?.length) return null;
+  if (!own || !state.surge) throw new Error("Usa Azione Impetuosa in questo turno.");
+  if (state.arcaneCharge) throw new Error("Carica Arcana già usata.");
+  return {...state,arcaneCharge:true};
+}
+
 export function kiActionTurn(item,turnState) {
   const {own,state,card} = turnInfo(item,turnState);
   return own && has(card,FUELED) ? {...state,kiAction:true} : null;
@@ -162,6 +180,17 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
   if (!own) return {reason:"Solo nel turno del personaggio."};
   if (outside || attack?.source || attack?.save || attack?.spell || attack?.cantrip || attack?.mode)
     return {reason:"Un incantesimo, una reazione o un attacco isolato non sono l’azione Attacco."};
+  if (mode==="war" || mode==="war-table") {
+    const improved=has(card,IMPROVED_MAGIC);
+    if ((!improved && !has(card,WAR_MAGIC)) || attack?.monkWeapon==="unarmed" || [ARMS,BOLT].includes(attack?.id))
+      return {reason:"Magia da Guerra richiede un attacco con arma."};
+    if (state.bonus) return {reason:"Azione bonus già usata."};
+    if (mode==="war" && !state.warSpell) return {reason:"Manca il lancio in questo turno."};
+    if (mode==="war-table" && state.warSpell) return {reason:"Lancio già registrato."};
+    const label=mode==="war" ? "Magia da Guerra · attacco bonus" :
+      "Magia da Guerra · confermo "+(improved?"incantesimo":"trucchetto")+" con l’azione al tavolo";
+    return {label,next:{...state,bonus:"war",immediate:false}};
+  }
   const monk = monkSummary(card,meta.classFeatureState);
   if (!monk && !["attack","surge"].includes(mode)) return {reason:"Manca il livello da Monaco."};
   if (!monk && !canCountAttacks(card)) return {reason:"Conteggio degli attacchi non disponibile."};
@@ -219,7 +248,7 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
 }
 
 export function monkAttackChoices(item, turnState, attack) {
-  return ["attack","surge","bonus","flurry","fueled","sun"].flatMap(id => {
+  return ["attack","surge","bonus","flurry","fueled","sun","war","war-table"].flatMap(id => {
     const plan = monkAttackPlan(item,turnState,attack,id);
     return plan.reason ? [] : [{id,label:plan.label}];
   });

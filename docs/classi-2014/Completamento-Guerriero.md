@@ -18,7 +18,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G2 | Completato | Sei stili PHB condivisi. Controllare CA, danni, reazioni e bonus già inclusi. |
 | G3 | Completato | Campione. Verificare soglie di critico, prove, secondo stile e recupero dei PF. |
 | G4 | Completato (G4a–G4e) | Maestro di Battaglia. Riprovare le 16 manovre PHB, i dadi, le CD e i recuperi. Includere le opzioni di Tasha e le interazioni con i talenti. |
-| G5 | G5a completato | Cavaliere Mistico. Controllare armi legate, magia, attacchi bonus e spostamento. |
+| G5 | G5a–G5b completati | Cavaliere Mistico. Controllare armi legate, magia, attacchi bonus e spostamento. |
 | G6 | Aperto | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Aperto | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
 | G8 | Aperto | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
@@ -87,3 +87,9 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - Il Guerriero usa Abiurazione e Invocazione, il Ladro Ammaliamento e Illusione con Mano Magica fra i trucchetti. Le scelte di scuola libera si guadagnano al 3°, 8°, 14° e 20°. Se cambi una magia, rispetta la provenienza della scelta. Il libro non conserva il livello di acquisizione.
 - Dopo il rituale di un’ora indica fino a due armi in Modifica → Attacchi. In Capacità scegli quale richiamare sullo stesso piano. Si registra l’azione bonus, anche dalla console. L’arma non diventa magica per effetto del vincolo. Ricorda l’eccezione al disarmo finché il Guerriero può agire.
 - [Prove](../../test/eldritchKnight.test.js) di tutti i livelli da 3 a 20 per entrambe le classi, controlli delle scuole e dei vincoli, conflitti di turno e Annulla. In Chrome nel VTT di prova all’11° il Guerriero richiama la spada e trova Palla di Fuoco segnalata oltre il 2°. Entrambe le build riuscite. Su 7689 test, Owlbear ne supera 7680 e ne salta 9, VTT ne supera 7688 e ne salta uno.
+
+## G5b · Magia da Guerra e Carica Arcana
+
+- In Attacchi scegli l’attacco bonus con arma dopo aver usato l’azione per un trucchetto dal 7° livello o per un incantesimo dal 18°. Conta il lancio anche se manca. La console e il pannello registrano il lancio da un’azione nel turno. Per i lanci risolti al tavolo c’è una conferma esplicita. L’attacco bonus resta fuori dal conteggio dell’azione Attacco.
+- Dal 15° con Azione Impetuosa scegli una posizione visibile e libera entro 9 m prima o dopo l’azione aggiuntiva. Il comando sposta solo il Guerriero e registra l’uso nel turno. Il GM controlla visuale e spazio disponibile.
+- [Prove del turno](../../test/eldritchKnight.test.js) e [dello spostamento](../../test/fighterVisual.test.js). In Chrome nel VTT di prova un Dardo di Fuoco mancato sblocca Magia da Guerra e il colpo bonus lascia a zero il numero di attacchi ordinari. Entrambe le build riuscite. Su 7692 test, Owlbear ne supera 7683 e ne salta 9, VTT ne supera 7691 e ne salta uno.

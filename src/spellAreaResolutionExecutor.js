@@ -156,6 +156,7 @@ import {
   spellTeleportDestinationForSubject,
   validateSpellTeleportPassenger,
 } from "./spellTeleportCore.js";
+import { warMagicTurn } from "./monkTurn.js";
 import { getSpellStructureRule, spellStructureInitialState, spellStructureSegments } from "./spellStructureCore.js";
 import { expandAnimatedObjectComposition } from "./animatedObjectsCore.js";
 import { EMBERS_ZONE_VISUAL_KEY, icePanels, zoneVisualMetadata } from "./embersVisualRehydrationCore.js";
@@ -1796,6 +1797,13 @@ async function buildPlan(command, runtime) {
   }
 
   const stateMetadata = await runtime.readSceneMetadata();
+  const war=caster && command?.source?.kind==="cast" && !command.monsterActionContext && !command.readiedRelease?.instanceId
+    ? warMagicTurn(caster,stateMetadata?.[ID+"/state"],spell) : null;
+  const previous=itemMeta(caster).pcAttackState;
+  const warPatch=war && {id:casterId,fields:{pcAttackState:{
+    expected:previous===undefined?{present:false}:{present:true,value:clone(previous)},
+    value:{...previous,version:1,monkTurn:war},
+  }}};
   let bossActionUse = null;
   if (bossAction) {
     try {
@@ -2757,7 +2765,7 @@ async function buildPlan(command, runtime) {
     ...ids,
     ...sharedHpScopeIds(allItems, ids),
     ...effectSubjectIds,
-    ...(bossActionUse ? [casterId] : []),
+    ...(bossActionUse || warPatch ? [casterId] : []),
     // The spell slot spent with the cast: the caster's entry keeps the History even when the area is empty.
     ...(Array.isArray(runtime.extraOperations) && runtime.extraOperations.length && casterId ? [casterId] : []),
     // Lot R3b-5: the creatures that reacted to the damage (their reaction and resource), for the Undo.
@@ -2808,7 +2816,9 @@ async function buildPlan(command, runtime) {
     zoneEjectionSideEffects,
     // CAP-MAXHP: the cure's own metadata (a sheet's exhaustion), and patches with no field that tell the coordinator this
     // command wrote their maximum itself.
+    ...(warPatch ? {warPatch} : {}),
     coordinatedMetadataPatches: [
+      ...(warPatch ? [warPatch] : []),
       ...(cleanse?.metadataPatches || []),
       ...[...maxHpAwareIds].map((id) => ({ id, maxHpAware: true, fields: {} })),
     ],
@@ -3228,7 +3238,7 @@ export async function executeSpellAreaResolution(
     && !spellBoardTokenSideEffects.length
     && !plan.fireballVisualContext
     && !plan.matchedVisualContext
-    && !plan.bossActionUse?.metadataPatches.length) {
+    && !plan.bossActionUse?.metadataPatches.length && !plan.warPatch) {
     return resultBase(command, RESULT_STATUSES.NOOP, {
       instanceId: plan.spellInstanceId,
       warnings: [],
@@ -3313,6 +3323,7 @@ export async function executeSpellAreaResolution(
         });
       }
       const mutation = await runtime.runEffectsMutation(operations, {
+        ...(plan.warPatch ? {metadataPatches:[plan.warPatch]} : {}),
         sharedHp: command.sharedHp,
         history: {
           kind: "spell",
@@ -3372,6 +3383,7 @@ export async function executeSpellAreaResolution(
       itemIds: plan.historyIds,
       sceneItemIds: plan.staticZoneSceneItemIds,
       fields: ["hp", "hpMax", "tempHp", "tempHpSource", DEATH_SAVES_FIELD, "conditions", SPELLS_KEY, CONCENTRATION_KEY,
+        ...(plan.warPatch ? ["pcAttackState"] : []),
         ...(plan.bossActionUse ? [BOSS_ACTION_STATE_FIELD] : [])],
       onRecorded: (entry) => { recordedEntry = entry; },
       decorateEntry: (entry) => {
@@ -3483,7 +3495,7 @@ export async function executeSpellAreaResolution(
             targetIds: uniqueIds([
               ...plan.ids,
               ...plan.effectSubjectIds,
-              ...(plan.bossActionUse ? [plan.caster.id] : []),
+              ...(plan.bossActionUse || plan.warPatch ? [plan.caster.id] : []),
               ...(isTeleport
                 ? [plan.caster?.id, plan.command?.teleport?.passengerId]
                 : []),

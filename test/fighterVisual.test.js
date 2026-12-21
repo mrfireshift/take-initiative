@@ -441,11 +441,16 @@ test("the tokens go where the clips take them", async () => {
   const home = scene.items;
   const go = async (sourceId, featureId, picked, position, moved) => {
     fresh(sourceId, picked);
+    if (featureId===CHARGE) {
+      turnOf([sourceId,"ogre"]);
+      edit(sourceId,m=>{m.pcAttackState={version:1,monkTurn:{turnKey:"1:0:mystic",surge:true,attacks:0}};});
+    }
     const targetIds = await placeTargetIds(sourceId, featureId);
     await placeClassFeatureVisual({ sourceId, featureId, position, targetIds });
     await until(() => item(moved).position.x === position.x && item(moved).position.y === position.y && item(moved).visible, featureId);
   };
   await go("mystic", CHARGE, [], { x: 300, y: 300 }, "mystic");
+  assert.equal(item("mystic").metadata[META_KEY].pcAttackState.monkTurn.arcaneCharge,true);
   await go("psi", MOVING, ["ogre"], { x: 600, y: 450 }, "ogre");
   await go("psi", leap.id, [], { x: 0, y: 900 }, "psi");
   await go("psi", thrust.id, ["goblin"], { x: 450, y: 0 }, "goblin");
