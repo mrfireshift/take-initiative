@@ -26,8 +26,16 @@ export function bolsterChoice(choice,value) {
 }
 
 export function withWildRules(feature) {
-  if (feature.id===WILD_SURGE) return {...feature,choiceOptions:feature.choiceOptions.map(option=>
-    wildDetails[option.id] ? {...option,effectPlan:{...option.effectPlan,detail:wildDetails[option.id]}} : option)};
+  if (feature.id===WILD_SURGE) return {...feature,choiceOptions:feature.choiceOptions.map(option=>{
+    const lights=option.id==="6";
+    if (!lights && option.id!=="7") return wildDetails[option.id]
+      ? {...option,effectPlan:{...option.effectPlan,detail:wildDetails[option.id]}} : option;
+    const detail=lights ? "+1 CA a te e agli alleati entro 3 m." : "Terreno difficile per i nemici entro 4,5 m.";
+    const mechanics=lights ? {armorClass:{bonus:1}} : {};
+    return {...option,effectPlan:{...option.effectPlan,kind:"aura",detail,mechanics,radiusMeters:lights?3:4.5,
+      targetEffect:{conditionName:option.label,effectKind:lights?"buff":"debuff",detail,mechanics,
+        targeting:{filter:lights?"friendly":"hostile",includeCaster:false}}}};
+  })};
   if (feature.id===BOLSTER) return {...feature,defaultEnabled:true,
     description:"A contatto anche su di te. Aggiungi 1d3 agli attacchi e alle prove per 10 minuti oppure recupera uno slot speso entro il risultato di 1d3, una volta per riposo lungo di chi lo riceve.",
     choiceOptions:feature.choiceOptions.map(option=>option.id==="recupero-slot"

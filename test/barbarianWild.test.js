@@ -291,3 +291,53 @@ test("BA9b7 · il d6 risponde al colpo, mai al mancato, con un solo comando anch
   assert.equal(meta("t").hp,300);
   assert.equal(meta("b").hp,300);
 });
+
+test("BA9b8 · Luci Protettive +1 al Barbaro e agli alleati entro 3 m, fino alla fine dell’Ira",async()=>{
+  const {collectActiveClassFeatureAuras,classFeatureAuraTargetIds}=await import("../src/classFeatureAuraCore.js");
+  const {targetArmorClassEffects}=await import("../src/pcAttackTargetFactsCore.js");
+  const {CLASS_FEATURE_BY_ID}=await import("../src/classFeatureCatalog.js");
+  const {buildCircleArea}=await import("../src/aoeGeometryCore.js");
+  await raging("6");
+  items.push(token("a",{attitude:"enemy"}),token("neutral",{attitude:"neutral"}));
+  const metaKey=ID+"/meta",auras=()=>collectActiveClassFeatureAuras(items,{metaKey,featureById:CLASS_FEATURE_BY_ID});
+  const aura=auras().find(a=>a.featureId===surge);
+  assert.equal(aura.radiusMeters,3);
+  assert.equal(aura.targetEffect.mechanics.armorClass.bonus,1);
+  assert.equal(targetArmorClassEffects(meta("b")).find(e=>e.name.includes("Luci")).bonus,1);
+  const area=buildCircleArea({x:0,y:0},{x:2,y:0},1,{x:0,y:0});
+  const affected=()=>classFeatureAuraTargetIds({aura,area,metaKey,candidates:items.map(item=>({
+    item,bounds:{min:{x:item.position.x,y:0},max:{x:item.position.x+1,y:1}}}))});
+  assert.deepEqual(affected(),["t"]);
+  items[1].position.x=5;
+  assert.deepEqual(affected(),[]);
+  await runtime.deactivateClassFeature("b",meta("b").classFeatureState.instances.find(i=>i.featureId==="barbaro-ira").instanceId);
+  assert.equal(auras().length,0);
+  assert.equal(targetArmorClassEffects(meta("b")).length,0);
+});
+test("BA9b8 · Rampicanti raddoppia il costo solo dentro l’area, per nemici a terra",async()=>{
+  const {wildTerrainAreas}=await import("../src/barbarianWildTerrain.js");
+  const {movementCostForSegment}=await import("../src/speedCheckCore.js");
+  await raging("7");
+  const areas=(extra={})=>wildTerrainAreas({items,target:items[1],dpi:100,scale:{multiplier:1.5,unit:"m"},
+    boundsById:new Map([["b",{min:{x:0,y:0},max:{x:100,y:100}}]]),...extra});
+  assert.equal(areas().length,0);
+  items.push(token("neutral",{attitude:"neutral"}));
+  const {collectActiveClassFeatureAuras,classFeatureAuraTargetIds}=await import("../src/classFeatureAuraCore.js");
+  const {CLASS_FEATURE_BY_ID}=await import("../src/classFeatureCatalog.js");
+  const {buildCircleArea}=await import("../src/aoeGeometryCore.js");
+  const metaKey=ID+"/meta";
+  const [aura]=collectActiveClassFeatureAuras(items,{metaKey,featureById:CLASS_FEATURE_BY_ID});
+  assert.equal(aura.radiusMeters,4.5);
+  meta("t").attitude="enemy";
+  const area=buildCircleArea({x:0,y:0},{x:3,y:0},1,{x:0,y:0});
+  assert.deepEqual(classFeatureAuraTargetIds({aura,area,metaKey,candidates:items.map(item=>({
+    item,bounds:{min:{x:0,y:0},max:{x:1,y:1}}}))}),["t"]);
+  assert.equal(areas().length,1);
+  const cost=movementCostForSegment({terrainModifiers:areas(),beforePosition:{x:50,y:50},afterPosition:{x:550,y:50},movedCells:5});
+  assert.equal(cost.chargedCells,8);
+  assert.equal(areas({movementImmunities:["difficult-terrain"]}).length,0);
+  assert.equal(areas({activeMode:"fly"}).length,0);
+  assert.equal(areas({target:items[0]}).length,0);
+  await runtime.deactivateClassFeature("b",meta("b").classFeatureState.instances.find(i=>i.featureId==="barbaro-ira").instanceId);
+  assert.equal(areas().length,0);
+});

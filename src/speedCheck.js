@@ -36,6 +36,7 @@ import {
 import { normalizeElevation } from "./distance3dCore.js";
 import { floorRebased } from "./floorFlightCore.js";
 import { activeBossSeamTerrainAreas, bossSeamTerrainSourceItems } from "./bossSeamTerrainCore.js";
+import { wildTerrainAreas, wildTerrainSources } from "./barbarianWildTerrain.js";
 import { activePrimalBlizzardTerrainAreas, primalBlizzardTerrainCenter, primalBlizzardTerrainSources } from "./bossAuraTerrainCore.js";
 import { getSpatialSceneSnapshotService } from "./spatialSceneSnapshot.js";
 import {
@@ -477,14 +478,15 @@ let seamTerrainItems = [];
 async function livePrimalBlizzardTerrainModifiers(state) {
   // Use the current full read model: an item event may contain only a changed hero,
   // and no boss event is required before the first movement in a loaded scene.
-  if (!primalBlizzardTerrainSources(readSceneItemsSnapshot(state.sceneEpoch).items).length) return [];
+  const sceneItems=readSceneItemsSnapshot(state.sceneEpoch).items;
+  if (!primalBlizzardTerrainSources(sceneItems).length && !wildTerrainSources(sceneItems).length) return [];
   const spatial = getSpatialSceneSnapshotService();
   // The tracker runs in a different page from the background aura controller.
   // Its own read model must subscribe too, so radius/position edits invalidate the cache.
   spatial.mount();
   const snapshot = await spatial.getSnapshot({ sceneEpoch: state.sceneEpoch });
   if (!snapshot.complete || !spatial.isCurrent(snapshot)) return [];
-  const sources = primalBlizzardTerrainSources(snapshot.items);
+  const sources = [...primalBlizzardTerrainSources(snapshot.items),...wildTerrainSources(snapshot.items)];
   const bounds = await spatial.ensureBounds(snapshot, sources.map(({ source }) => source), { consumer: "boss-aura-terrain" });
   if (!bounds.complete || !spatial.isCurrent(snapshot)) return [];
   const gridOrigins = new Map(await Promise.all(sources.map(async ({ source }) => {
@@ -493,11 +495,12 @@ async function livePrimalBlizzardTerrainModifiers(state) {
     return [source.id, origin];
   })));
   if (!spatial.isCurrent(snapshot)) return [];
-  return activePrimalBlizzardTerrainAreas({
+  const terrainContext={activeMode:state.activeMode,
     items: snapshot.items, target: snapshot.items.find((item) => item.id === state.itemId),
     movementImmunities: state.movementImmunities || [], boundsById: bounds.boundsById,
     dpi: snapshot.dpiValue, scale: snapshot.scale.parsed, gridOrigins,
-  });
+  };
+  return [...activePrimalBlizzardTerrainAreas(terrainContext),...wildTerrainAreas(terrainContext)];
 }
 async function liveTerrainMovementModifiers(state) {
   if ((Array.isArray(state?.movementImmunities) ? state.movementImmunities : []).includes("difficult-terrain")) return [];

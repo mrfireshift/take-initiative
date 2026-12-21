@@ -1,3 +1,4 @@
+import { WILD_SURGE } from "./barbarianWild.js";
 import { ID } from "./constants.js";
 import {
   CLASS_FEATURE_STATE_FIELD,
@@ -168,6 +169,12 @@ export function classFeatureAuraTargetIds({
     centreHeight,
     multiplier,
   });
+  if (aura.featureId===WILD_SURGE) {
+    // Neutral creatures have no declared alliance or hostility.
+    const known=new Set(candidates.filter(({item})=>["pc","ally","enemy"].includes(item?.metadata?.[metaKey]?.attitude))
+      .map(({item})=>item.id));
+    return known.has(aura.sourceId) ? ids.filter(id=>known.has(id)) : [];
+  }
   if (aura.membershipMode !== "selected") return ids;
   const selected = new Set(uniqueIds(aura.activation?.targetIds || []));
   return ids.filter((id) => selected.has(id));
