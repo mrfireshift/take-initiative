@@ -2,6 +2,7 @@ import { renewalState, pushAway } from "./warlockCombat.js";
 import { warlockPact } from "./warlockPact.js";
 import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
+import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
 import { DIVINE_SENSE, divinePresence, paladinTargetType } from "./paladinSense.js";
 import { PRIMEVAL, primevalUse, sensedCreatures } from "./rangerAwareness.js";
@@ -3186,6 +3187,7 @@ export async function activateClassFeature({
     if (!weapon) throw new Error("Scegli un’arma vincolata nella scheda.");
     feature={...feature,name:feature.name+" · "+weapon.label};
   }
+  if (feature.id === SACRED_WEAPON) feature = consecrate(feature,profile,choiceId);
   if (feature.id === SHARPEN) feature = sharpenFeature(feature,profile,weaponId,value);
   const recoverSlot=feature.id===BOLSTER && choiceId==="recupero-slot";
   if (recoverSlot) feature={...feature,trackingMode:"instant"};
@@ -3454,7 +3456,7 @@ export async function activateClassFeature({
     const meta=sourceItem.metadata[META_KEY];
     if (!Number.isFinite(meta.hp) || !(meta.hpMax>0)) throw new Error("Inserisci i PF del Ranger.");
   }
-  if (presence || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -3462,7 +3464,7 @@ export async function activateClassFeature({
       actionPatch={mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
         value:{...meta.pcAttackState,version:1,monkTurn:next}};
     }
-    if (turnState.turnKey && initiativeTurnCreatureId(turnState.state)!==sourceId) throw new Error("Serve il turno del Barbaro.");
+    if (turnState.turnKey && initiativeTurnCreatureId(turnState.state)!==sourceId) throw new Error("Serve il turno del personaggio.");
   }
   if (presence) {
     if (priorPresence && turnState.turnKey && priorPresence.startedTurnKey===turnState.turnKey)

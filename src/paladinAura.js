@@ -1,8 +1,10 @@
 const PROTECTION="paladino-aura-di-protezione";
+const DEVOTION="paladino-giuramento-di-devozione-aura-di-devozione";
 const COURAGE="paladino-aura-di-coraggio";
 
 // Keep the value with its own area instance. A second Paladin can take over when the first leaves.
 export function paladinAuraEffect(featureId,cha) {
+  if (featureId===DEVOTION) return { mechanics:{conditionImmunities:["Affascinato"]} };
   if (featureId===COURAGE) return { mechanics:{conditionImmunities:["Spaventato"]} };
   if (featureId!==PROTECTION) return {};
   if (!Number.isFinite(cha)) return {detail:"Carisma del Paladino assente. Aggiungi al tavolo il modificatore, minimo +1."};
@@ -25,6 +27,6 @@ export function protectedSave(meta,value) {
 
 export function auraImmunities(instances) {
   if (!Array.isArray(instances)) return [];
-  return instances.flatMap(c=>c?.active!==false && c?.effectId===COURAGE+":area" &&
+  return instances.flatMap(c=>c?.active!==false && (c?.effectId===COURAGE+":area" || c?.effectId===DEVOTION+":area") &&
     Array.isArray(c.mechanics?.conditionImmunities)?c.mechanics.conditionImmunities:[]);
 }

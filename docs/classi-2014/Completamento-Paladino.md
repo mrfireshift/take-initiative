@@ -26,7 +26,7 @@ La [prova dei giuramenti](../../test/paladinProgression.test.js) verifica 70 con
 | P2 | Completato | Stili PHB, Attacco Extra, Punizione Divina e migliorata. Controllare colpo, critico, bersaglio, slot del Patto, limiti e danni. |
 | P3 | Completato | Incantesimi, preparazione, progressione, multiclasse, Incanalare Divinità condiviso e recupero. |
 | P4 | Completato | Aure di Protezione e Coraggio. Verificare sovrapposizioni, coscienza della fonte, alleati, distanze e ampliamento al 18°. |
-| P5 | Aperto | Devozione. Verificare Arma Consacrata, scacciare, aura, Purezza di Spirito e Nube Sacra. |
+| P5 | P5a completato | Devozione. Verificare Arma Consacrata, scacciare, aura, Purezza di Spirito e Nube Sacra. |
 | P6 | Aperto | Antichi e Vendetta. Verificare i due usi di ogni giuramento, resistenze, reazioni, sopravvivenza e trasformazioni finali. |
 | P7 | Aperto | Conquista e Redenzione. Collegare attacchi, paura, danni, protezione, guarigione e stati per bersaglio. |
 | P8 | Aperto | Opzioni di Tasha con adesione esplicita. Incantesimi aggiuntivi, stili, recupero slot e versatilità. |
@@ -92,3 +92,11 @@ Coraggio impedisce una nuova condizione Spaventato e sospende quella in corso. I
 [Prove di bonus, variazioni e immunità](../../test/paladinAura.test.js). In Chrome sul VTT due fonti da +2 e +4 assegnano il beneficio più alto. Spostando la seconda fonte rimane il +2.
 
 Entrambe le build riuscite. Su 8199 test, Owlbear ne supera 8190 e ne salta 9, VTT ne supera 8198 e ne salta uno.
+
+## P5a · Arma Consacrata e Aura di Devozione
+
+Il Paladino sceglie l’arma in scheda o registra un’arma usata al tavolo. Per dieci round soltanto l’arma selezionata ottiene il bonus di Carisma al tiro per colpire, minimo +1, e supera le difese contro armi non magiche. L’attivazione consuma l’azione e un uso di Incanalare Divinità. Perdere i sensi termina il beneficio nella stessa operazione, ripristinabile con Annulla.
+
+L’aura impedisce Affascinato e ne sospende gli effetti già presenti finché la creatura è protetta. [Prove dell’arma](../../test/paladinWeapon.test.js) e [dell’aura](../../test/paladinAura.test.js). In Chrome sul VTT il Paladino di 5° sceglie la spada, passa da +6 a +8 al tiro, conserva 1d8+3 danni e vede l’arma magica. La riserva scende a zero e la console segnala l’azione già usata.
+
+Entrambe le build riuscite. Su 8204 test, Owlbear ne supera 8195 e ne salta 9, VTT ne supera 8203 e ne salta uno.

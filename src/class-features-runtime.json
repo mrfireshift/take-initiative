@@ -34643,7 +34643,7 @@
       "effectPlan": {
         "kind": "condition",
         "conditionName": "Arma Consacrata",
-        "detail": "Per 10 round l'arma impugnata o trasportata dal Paladino aggiunge il modificatore di Carisma ai tiri per colpire, con bonus minimo +1, ed è magica se non lo era già. Emette luce intensa entro 6 m e luce fioca per ulteriori 6 m. Termina manualmente, se l'arma non è più impugnata o trasportata, oppure se il Paladino cade privo di sensi; arma, attacchi, Carisma e luce restano gestiti manualmente."
+        "detail": "Per 10 round l’arma scelta è magica e aggiunge il modificatore di Carisma al tiro per colpire, minimo +1. Emette luce intensa per 6 m e fioca per altri 6 m. Termina se perdi i sensi. Se smetti di portarla, termina l’effetto in scheda."
       },
       "breaksConcentration": false,
       "duration": {
@@ -35699,11 +35699,11 @@
           "19": 9,
           "20": 9
         },
-        "detail": "Il Paladino e le creature amiche nell'aura hanno un reminder di immunità ad Affascinato finché il Paladino è cosciente. Il plugin non rimuove una condizione Affascinato già presente; il GM adjudica gli effetti già in corso e termina manualmente l'aura quando il Paladino perde i sensi.",
+        "detail": "Finché il Paladino è cosciente, lui e gli alleati nell’aura sono immuni ad Affascinato. La durata degli effetti sospesi continua a scorrere.",
         "targetEffect": {
           "conditionName": "Immunità ad Affascinato",
           "effectKind": "buff",
-          "detail": "Il bersaglio non può essere Affascinato finché il Paladino è cosciente. Non rimuovere automaticamente condizioni Affascinato esistenti.",
+          "detail": "Impedisce Affascinato e sospende gli effetti già presenti finché il Paladino è cosciente.",
           "targeting": {
             "filter": "friendly",
             "includeCaster": true

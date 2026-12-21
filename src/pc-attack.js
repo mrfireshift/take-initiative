@@ -26,6 +26,7 @@ import { primalChargeView,withPrimalCharge } from "./rangerPrimalCharge.js";
 import { companionOf } from "./rangerCompanionLink.js";
 import { companionChecks, companionStrike } from "./rangerCompanion.js";
 import { fightingStyleDamage, greatWeaponDice, rollGreatWeapon } from "./fightingStyle.js";
+import { sacredWeaponBenefit } from "./sacredWeapon.js";
 import { accuracyAvailable, kenseiBonus, kenseiShot, parryWeapons } from "./monkKensei.js";
 import { PLANAR, planarComponents } from "./rangerHorizon.js";
 import { UMBRAL, gloomFeature } from "./rangerGloom.js";
@@ -659,9 +660,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   const rawAttack=()=>fireSnakeStrike(pcAttackResolvedAction(presentation?.action,draft?.spellId,draft?.attackMode || ""),
     presentation?.item,presentation?.turnState?.round);
+  const consecration=()=>sacredWeaponBenefit(presentation?.item,presentation?.action,presentation?.turnState?.round);
   const resolved=()=>{
     const attack=withPrimalCharge(companionStrike(monkStrike(rawAttack(),attackerCard(),draft?.monkAbility),presentation?.item),draft?.primalCharge);
-    const bonus=kenseiBonus(presentation?.item,attack);
+    const bonus=kenseiBonus(presentation?.item,attack)+(consecration()?.bonus || 0);
     if(!bonus)return attack;
     const base=pcAttackRollBonus(attack,attackerCard());
     return Number.isInteger(base)?{...attack,attackBonus:base+bonus}:attack;
@@ -3690,7 +3692,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const ki=pcAttackKiWeapon(presentation?.action,attackerCard());
     const arrow=pcAttackMagicArrow(presentation?.action,attackerCard());
     const companion=resolved()?.companionMagic;
-    const on=companion || pact || ki || arrow || presentation?.action?.magical===true;
+    const sacred=consecration();
+    const on=!!sacred || companion || pact || ki || arrow || presentation?.action?.magical===true;
     button.setAttribute("aria-pressed",String(on));
     if (presentation?.action?.wildInfusion) {
       button.disabled=true;
@@ -3699,6 +3702,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         hint.textContent="Arma Infusa · leggera, lancio 6/18 m. Torna in mano a fine turno.";
         hint.hidden=false;
       }
+      return;
+    }
+    if (sacred) {
+      button.disabled=true;
+      button.title="Arma Consacrata · magica. "+(sacred.bonus===null
+        ?"Carisma assente. Aggiungi al tavolo il modificatore, minimo +1."
+        :"+"+sacred.bonus+" al tiro per colpire.");
+      if (hint) { hint.textContent=button.title; hint.hidden=false; }
       return;
     }
     button.disabled=busy || invalidated || companion || pact || ki || arrow || isMissileReturn(presentation?.action?.id);
@@ -3712,7 +3723,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // defense the weapon now gets through starts struck through.
   async function toggleMagical() {
     const action=presentation?.action;
-    if(!action || pcAttackKiWeapon(action,attackerCard()) || pcAttackPactWeapon(action,attackerCard()) || !pcAttackMagicToggleable(action)) return;
+    if(!action || consecration() || pcAttackKiWeapon(action,attackerCard()) || pcAttackPactWeapon(action,attackerCard()) || !pcAttackMagicToggleable(action)) return;
     const magical=action.magical!==true;
     await perform(async operation=>{
       await runtime.setPcAttackActionMagical({sourceId,actionId:action.id,magical});

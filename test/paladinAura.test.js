@@ -11,7 +11,7 @@ import {concentrationSaveWarningsForItems} from "../src/concentrationSaveReminde
 const metaKey=ID+"/meta";
 const featureById=new Map(CLASS_FEATURE_CATALOG.features.map(f=>[f.id,f]));
 function membership(cha,kind="protezione",id="pal",conditions=[]) {
-  const instance={featureId:"paladino-aura-di-"+kind,instanceId:id+"-aura",sourceId:id,targetIds:[id],startedRound:1};
+  const instance={featureId:kind==="devozione"?"paladino-giuramento-di-devozione-aura-di-devozione":"paladino-aura-di-"+kind,instanceId:id+"-aura",sourceId:id,targetIds:[id],startedRound:1};
   const source={id,metadata:{[metaKey]:{classFeatureState:{instances:[instance]},initiativeCard:{abilityModifiers:{cha}}}}};
   const [aura]=collectActiveClassFeatureAuras([source],{metaKey,featureById,currentRound:1});
   return classFeatureAuraMembershipPlan({aura,items:[source,ally(conditions)],desiredTargetIds:["ally"],metaKey}).operations;
@@ -54,4 +54,13 @@ test("P4 · Coraggio ferma una nuova paura e sospende quella preesistente senza 
   assert.equal(hasEffectiveCondition(inside.filter(c=>c.id==="fear"),"Spaventato"),true);
   const blocked=effects([...membership(2,"coraggio"),{type:"condition:add",targetIds:["ally"],conditionName:"Spaventato"}]);
   assert.ok(!blocked.some(c=>c.condition==="Spaventato"));
+});
+
+test("P5a · Devozione sospende il fascino e lascia intatte le altre condizioni",()=>{
+  const existing=[{id:"charm",active:true,condition:"Affascinato"},{id:"fear",active:true,condition:"Spaventato"}];
+  const inside=effects(membership(3,"devozione"),existing);
+  assert.ok(pcAttackTargetConditionImmune(ally(inside),"Affascinato"));
+  assert.equal(hasEffectiveCondition(inside,"Affascinato"),false);
+  assert.equal(hasEffectiveCondition(inside,"Spaventato"),true);
+  assert.equal(hasEffectiveCondition(inside.filter(c=>c.id==="charm"),"Affascinato"),true);
 });

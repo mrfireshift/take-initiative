@@ -213,11 +213,14 @@ test("from the sheet: each feature starts and ends with its clips", async () => 
   for (const [sourceId, featureId, targetIds, more, first] of [["ancients", FAITHLESS, ["ogre", "wolf"], {}, "f-abjure-A"], ["watchers", EXTRAPLANAR, ["ogre"], {}, "f-abjure-A"],
     ["devotion", UNHOLY, ["ogre", "wolf"], { mode: "failed-targets" }, "f-abjure-A"], ["ancients", VINES, ["ogre"], {}, "f-vines-A"], ["ancients", ELDER, ["ancients"], {}, "f-antlers-A"],
     ["watchers", WATCH, ["watchers", "ally"], {}, "f-watch-A"], ["watchers", BULWARK, ["watchers"], {}, "f-bulwark-A"], ["conquest", PRESENCE, ["ogre", "wolf"], {}, "f-gauntlet-A"],
-    ["conquest", CONQUEROR, ["conquest"], {}, "f-conqueror-A"], ["devotion", HALLOW, ["devotion"], {}, "f-hallow-A"], ["devotion", NIMBUS, ["devotion"], {}, "f-nimbus-A"],
+    ["conquest", CONQUEROR, ["conquest"], {}, "f-conqueror-A"], ["devotion", HALLOW, ["devotion"], {choiceId:"sword"}, "f-hallow-A"], ["devotion", NIMBUS, ["devotion"], {}, "f-nimbus-A"],
     ["glory", LEGEND, ["glory"], {}, "f-legend-A"], ["vengeance", ABJURE, ["ogre"], { choiceId: "failed" }, "f-chains-A"], ["vengeance", ENMITY, ["ogre"], {}, "f-enmity-A"],
     ["vengeance", WINGS, ["vengeance"], {}, "f-wings-A"]]) {
     events.length = 0; rested(sourceId);
+    const previous=scene.metadata[`${ID}/state`];
+    scene.metadata[`${ID}/state`]={order:[sourceId,"ogre"],current:0,round:previous.round+1};
     await activateClassFeature({ sourceId, featureId, targetIds, ...more });
+    scene.metadata[`${ID}/state`]=previous;
     await until(() => events.length === 1, featureId);
     const instance = instances(sourceId).find((entry) => entry.featureId === featureId);
     assert.deepEqual([events[0].mode, events[0].lifecycleId, events[0].targetIds, clips(events[0])[0]], ["start", instance.instanceId, targetIds, first], featureId);

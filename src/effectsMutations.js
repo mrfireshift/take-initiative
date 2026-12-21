@@ -4,6 +4,8 @@ import { etherealReturns } from "./rangerHorizon.js";
 import { camouflageChanges } from "./rangerCamouflage.js";
 import { panacheBreaks, panachePairs } from "./roguePanache.js";
 import { presencePairs } from "./berserker.js";
+import { SACRED_WEAPON } from "./sacredWeapon.js";
+import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { checkRageActivity, rageActivityFields, rageEnds } from "./barbarianRage.js";
 import { astralForm } from "./monkOptions.js";
 import { current, isDraft } from "immer";
@@ -2370,6 +2372,19 @@ export async function prepareEffectsMutation(operations = [], {
       options:{type:ZERO_HP_UNCONSCIOUS_TYPE,expiry:{mode:"manual"}}}),
       prepareOperation({type:"condition:automate",subjectIds:fallen}));
     if (deaths.length) effectsOperations.push(prepareOperation({type:"condition:automate",subjectIds:deaths}));
+    plan=buildEffectsMutationPlan(sceneItems.map(normalizedSceneItem),effectsOperations,planOptions);
+  }
+  // A Sacred Weapon is lost on unconsciousness, including a fall deferred until another effect ended.
+  const lostWeapons=[];
+  for (const change of plan.changes || []) {
+    if (!change.fields?.conditions) continue;
+    const pills=change.after.conditions;
+    const weapon=pills.find(c=>c.type==="class-feature" && c.effectId===SACRED_WEAPON);
+    if (weapon && (hasEffectiveCondition(pills,"Privo di sensi") || hasEffectiveCondition(pills,"Morto")))
+      lostWeapons.push({itemId:change.id,instanceId:weapon.id});
+  }
+  if (lostWeapons.length) {
+    effectsOperations.push(prepareOperation({type:"condition:remove-instances",removals:lostWeapons}));
     plan=buildEffectsMutationPlan(sceneItems.map(normalizedSceneItem),effectsOperations,planOptions);
   }
   const patchedPlan = applyMetadataPatchesToPlan(

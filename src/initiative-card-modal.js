@@ -186,6 +186,7 @@ import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { primalForms } from "./rangerPrimalBeast.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
+import { TABLE_WEAPON, sacredWeaponOptions } from "./sacredWeapon.js";
 import { protectedSave } from "./paladinAura.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
@@ -580,6 +581,14 @@ function quickActionSummary(action) {
 }
 
 function classFeatureChoiceControl(feature, { compact = false, label = "", defaultValue = "", enabledFeatureIds = [] } = {}) {
+  if (feature?.id==="paladino-giuramento-di-devozione-incanalare-divinita-arma-consacrata") {
+    const weapon=document.createElement("select");
+    weapon.className=compact?"class-feature-choice class-feature-choice-compact":"class-feature-choice";
+    weapon.setAttribute("aria-label","Arma da consacrare");
+    for (const action of sacredWeaponOptions(profile)) weapon.add(new Option(action.label,action.id));
+    weapon.add(new Option("Arma al tavolo",TABLE_WEAPON));
+    return weapon;
+  }
   if (!classFeatureRequiresActivationChoice(feature, enabledFeatureIds, CLASS_FEATURE_BY_ID)) return null;
   const options = classFeatureChoiceOptions(feature);
   if (!options.length) return null;

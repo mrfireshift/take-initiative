@@ -7,6 +7,7 @@ import { PANACHE, panacheContest } from "./roguePanache.js";
 import { STUDY, studyContest } from "./rogueInquisitive.js";
 import { theftNote } from "./spellTheft.js";
 import { SECOND_WIND } from "./classProgression.js";
+import { SACRED_WEAPON } from "./sacredWeapon.js";
 import { QUICK_HEAL, PARRY, SHARPEN } from "./monkOptions.js";
 import { CLASS_FEATURE_BY_ID, CLASS_FEATURE_RESOURCE_POOL_BY_ID } from "./classFeatureCatalog.js";
 import {
@@ -258,6 +259,8 @@ export function pcAttackFeatureForm(feature, state = {}, { canCamouflage=false, 
       fields:[{id:"value",type:"number",label:"Risultato di 1d"+sides,min:1,max:sides,value:""}],
       note:feature.id===SECOND_WIND?"Si aggiunge il livello da Guerriero.":"Si aggiunge il bonus di competenza."};
   }
+  if (feature.id===SACRED_WEAPON && !(state.activeFeatureIds || []).includes(feature.id)) return {kind:"reference",fields:[],label:"",
+    note:"Scegli l’arma da consacrare nella scheda del personaggio, in Capacità."};
   if (feature.id===PARRY || feature.id===SHARPEN) return {kind:"reference",fields:[],label:"",
     note:feature.id===PARRY ? "Scegli l’arma in Attacchi durante il colpo senz’armi."
       : "Scegli l’arma e il bonus nella scheda del personaggio, in Capacità."};

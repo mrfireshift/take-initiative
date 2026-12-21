@@ -74,6 +74,7 @@ import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { chargeBlocker,withPrimalCharge } from "./rangerPrimalCharge.js";
 import { companionSave, companionStrike } from "./rangerCompanion.js";
+import { sacredWeaponBenefit } from "./sacredWeapon.js";
 import { protectedSave, auraImmunities } from "./paladinAura.js";
 import { frostBonus } from "./runeKnight.js";
 import { rageImmunities, hasEffectiveCondition } from "./conditionRulesCore.js";
@@ -1591,7 +1592,7 @@ export function pcAttackMagicArrow(action,card) {
 function withPactMagic(action, sourceItem, round) {
   action = fireSnakeStrike(action, sourceItem, round);
   const card = sourceItem?.metadata?.[META_KEY]?.initiativeCard;
-  return pcAttackPactWeapon(action, card) || pcAttackKiWeapon(action, card) || pcAttackMagicArrow(action,card) ? { ...action, magical: true } : action;
+  return sacredWeaponBenefit(sourceItem,action,round) || pcAttackPactWeapon(action, card) || pcAttackKiWeapon(action, card) || pcAttackMagicArrow(action,card) ? { ...action, magical: true } : action;
 }
 
 export function pcAttackKiWeapon(action, card) {

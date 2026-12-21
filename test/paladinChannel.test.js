@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { reset,cleanup,token,meta,history,META_KEY } from "../test-support/sharedHpHarness.js";
+import { reset,cleanup,token,meta,history,sdk,META_KEY } from "../test-support/sharedHpHarness.js";
 import { currentSceneEpoch } from "../src/sceneEpoch.js";
 import { CLASS_FEATURE_RESOURCE_POOL_BY_ID as pools,getClassFeatureDefinition as feature,classFeatureResourceStatus } from "../src/classFeatureCatalog.js";
 import { classFeatureResourceEntries,planClassFeatureResourceAdjustment as adjust } from "../src/classFeatureCore.js";
@@ -46,6 +46,7 @@ test("P3a · attivazioni di entrambe le classi, rifiuto a zero, riposi e annulla
   const card=profile();
   await reset([token("p",{attitude:"pc",inInitiative:true,initiativeCard:card})]);
   const remaining=()=>rows(meta("p").classFeatureState,card,[strike])[0].current;
+  await sdk.scene.setMetadata({["com.thebigpicture.initiative/state"]:{order:["p"],current:0,round:1}});
   await use(sword);
   assert.equal(remaining(),1);
   await use(strike);
