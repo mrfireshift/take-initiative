@@ -22,7 +22,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G6 | Completato (G6a–G6b) | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Completato (G7a–G7c) | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
 | G8 | Completato (G8a–G8b) | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
-| G9 | G9a completato | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
+| G9 | G9a–G9b completati | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
 | G10 | Aperto | Ricontrollo delle tre fonti, multiclasse, importazione, riposi, Annulla e dubbi da discutere a fine revisione. |
 
 ## G1 · Classe e progressioni comuni
@@ -151,3 +151,9 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - Gelo aggiunge 2 ai TS di Forza e Costituzione mostrati in scheda, gruppo, attacchi e concentrazione, con le prove in Capacità. Condivide l’azione bonus con Colline, Tempeste e Potenza del Gigante. Il danno del Gigante vale una volta nel proprio turno. Fuoco consuma anche su TS superato. Restano i promemoria di danno e TS delle catene, le resistenze di Colline e la crescita se c’è spazio.
 - [Prove](../../test/runeKnight.test.js) di progressione, multiclasse, CD, uso, Annulla e riposi. In Chrome su host VTT di prova un Guerriero di livello 18 usa Gelo e Fuoco. Le due riserve passano ciascuna a 1/2. Fallito il TS Forza CD 17, il bersaglio è Trattenuto e passa da 30 a 16 PF.
 - Entrambe le build riuscite. Su 7724 test, Owlbear ne supera 7715 e ne salta 9, VTT ne supera 7723 e ne salta uno.
+
+## G9b · Runa delle Nuvole e Scudo Runico
+
+- Le console degli attacchi e dei boss offrono Nuvole per un colpo sul Cavaliere o su un’altra creatura entro 9 m. Il GM sceglie un nuovo bersaglio entro 9 m dal Cavaliere, esclusi attaccante e bersaglio originale. Si verificano di nuovo le distanze alla conferma. Si conserva il tiro al tavolo e si confronta con la nuova CA. Il critico resta tale.
+- Scudo Runico si offre per un’altra creatura entro 18 m. Il GM riporta l’esito del nuovo tiro. [Prove](../../test/runeKnight.test.js) di distanze, cambio bersaglio, riserve, reazione e Annulla. In Chrome su host VTT di prova il Cavaliere ha deviato su di sé il colpo, passando a 1/2 usi e Reazione usata.
+- Entrambe le build riuscite. Su 7725 test, Owlbear ne supera 7716 e ne salta 9, VTT ne supera 7724 e ne salta uno.

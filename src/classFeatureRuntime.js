@@ -9,6 +9,7 @@ import { renewMark } from "./cavalier.js";
 import { MARK, WARD, BRAMBLES } from "./classProgression.js";
 import { replaceBrambles } from "./arcaneArrow.js";
 import { maneuverTargeting, maneuverPlan, relentlessOperation } from "./battleMaster.js";
+import { CLOUD, RUNIC_SHIELD } from "./runeKnight.js";
 import { startSamuraiTurn, closeSamuraiTurn } from "./samuraiTurn.js";
 import { LAST_STAND, SPIRIT, CHARGE, BOND, bondedWeapons, SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
 import { mercyPlan } from "./monkMercy.js";
@@ -547,7 +548,8 @@ async function emitSpentFeatureVisual(sourceId, featureId, eventId, visualTarget
   const named = !!visualTargetIds?.length, score = directionFor(featureId);
   const { targetIds, facts } = await guardedVisual(score, sourceId, named ? visualTargetIds : await visualSelectionIds(sourceId, featureId), named);
   if (!targetIds.length && !score.signAlone) return;
-  await emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds, eventId, lifecycleId: eventId, ...(Object.keys(facts).length ? { facts } : {}) });
+  const details=score.ordered ? {...facts,...orderedFacts(score,sourceId,targetIds)} : facts;
+  await emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds, eventId, lifecycleId: eventId, ...(Object.keys(details).length ? { facts:details } : {}) });
 }
 
 // «Mostra animazione»: the clips of a feature nothing in the game starts. It writes nothing: no resource, state or History.
@@ -2930,6 +2932,10 @@ function activeFeatureVariant(sourceItem, featureId) {
 export async function useClassFeatureReaction({ sourceId, featureId, visualTargetIds = null, element = "" } = {}) {
   const feature = getClassFeatureDefinition(featureId);
   if (!isReactionClassFeature(feature)) throw new Error("Questa capacità non usa la reazione.");
+  if (featureId===CLOUD) {
+    const result=await adjustClassFeatureResource(sourceId,featureId+"-usi",{delta:-1},{featureId,visualTargetIds});
+    return {feature,...result};
+  }
   // Not automated by definition: only enabled for the character (loadEnabledClassFeatureSource refuses the rest).
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
   if (!sourceItem) throw classFeatureError("source-not-found");
@@ -2980,6 +2986,9 @@ export async function adjustClassFeatureResource(
     ? classFeatureReactionSpend(spentFor, sourceItem, (await currentTurnState()).state)
     : planReactionSpend({ applies: false });
   const warding=spentFor?.id===WARD && adjustment.delta<0;
+  const runic=[CLOUD,RUNIC_SHIELD].includes(spentFor?.id) && adjustment.delta<0;
+  if (runic && (reaction.alreadyUsed || !getEnabledClassFeatures(profile).some(f=>f.id===featureId)
+    || pool.id!==featureId+"-usi")) throw new Error(reaction.message || "Reazione runica non disponibile.");
   if (warding && reaction.alreadyUsed) throw new Error(reaction.message);
   if (warding && !getEnabledClassFeatures(profile).some(f=>f.id===WARD)) throw new Error("Manovra Protettrice non disponibile.");
   const mutation = await runEffectsMutation([{
@@ -2990,17 +2999,17 @@ export async function adjustClassFeatureResource(
     characterBuild: profile.characterBuild,
     abilityModifiers: profile.abilityModifiers,
     adjustment,
-    ...(warding || spentFor?.id === SWAY && adjustment.delta < 0 ? {requireAvailable:true} : {}),
+    ...(warding || runic || spentFor?.id === SWAY && adjustment.delta < 0 ? {requireAvailable:true} : {}),
   }, ...reaction.operations], {
     kind: "class-feature",
     label: `Risorsa: ${pool.name}`,
     targetIds: [sourceId],
     // A manual edit from the card: the caller gets its answer once the token is written; the History follows
     // on the Effects lane (effectsRecovery.js).
-    deferRecoveryHistory: !warding,
+    deferRecoveryHistory: !warding && !runic,
   });
   const result = requireClassFeatureStateMutation(mutation, operationId);
-  if (Number(adjustment?.delta) < 0 && directionFor(featureId)?.bySpend) {
+  if (Number(adjustment?.delta) < 0 && (directionFor(featureId)?.bySpend || featureId===CLOUD)) {
     void emitSpentFeatureVisual(sourceId, featureId, operationId, visualTargetIds).catch((error) => {
       console.warn("[class-feature] spent visual:", error?.message || error);
     });

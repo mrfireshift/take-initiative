@@ -25,12 +25,15 @@ export async function useRedirect(candidate,api) {
   ]);
   const context = await loadReactionSceneContext(api);
   const {reactorId,attackerId,redirectId,featureId} = candidate;
-  const event = {trigger:"miss",attackerId,targetIds:[reactorId],range:"melee",attackRoll:true};
+  const cloud=candidate.reactionId==="cloud-rune";
+  const from=cloud ? candidate.protectedId : reactorId;
+  if (!from) return {ok:false,message:"Manca il bersaglio originale."};
+  const event = {trigger:cloud?"hit":"miss",attackerId,targetIds:[from],range:"melee",attackRoll:true};
   const available = reactionCandidates(event,{...context,options:{actors:{pcs:true,npcs:true}}}).candidates
-    .some(c=>c.reactionId==="redirect-attack" && c.reactorId===reactorId && c.featureId===featureId);
-  const target = redirectChoices(context.items,reactorId,attackerId,context.distance).find(i=>i.id===redirectId);
-  if (!available || !target) return {ok:false,message:"Controlla distanza, reazione e ki disponibili."};
-  return useReactionFeature({sourceId:reactorId,featureId,visualTargetIds:[redirectId]});
+    .some(c=>c.reactionId===(cloud?"cloud-rune":"redirect-attack") && c.reactorId===reactorId && c.featureId===featureId);
+  const target = redirectChoices(context.items,reactorId,attackerId,context.distance,cloud?from:"").find(i=>i.id===redirectId);
+  if (!available || !target) return {ok:false,message:cloud?"Controlla le due distanze di 9 m, reazione e usi della runa.":"Controlla distanza, reazione e ki disponibili."};
+  return useReactionFeature({sourceId:reactorId,featureId,visualTargetIds:cloud?[attackerId,from,redirectId]:[redirectId]});
 }
 
 export async function useReactionFeature({ sourceId = "", featureId = "", runtime = null, monster = false, label = "", visualTargetIds = null } = {}) {

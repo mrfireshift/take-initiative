@@ -2917,17 +2917,25 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     reactionsBusy=true;renderTargetReactions();
     try {
       const {useReactionFeature,useRedirect}=await import("./reactionFeatureRuntime.js");
-      if(candidate.reactionId==="redirect-attack") {
-        if(!draft || draft.outcome!=="miss" || draft.targetId!==candidate.reactorId || !targetById(candidate.redirectId))return;
+      const cloud=candidate.reactionId==="cloud-rune";
+      if(cloud || candidate.reactionId==="redirect-attack") {
+        const from=cloud?candidate.protectedId:candidate.reactorId, outcome=draft?.outcome;
+        if(!draft || (cloud?!["hit","critical"].includes(outcome):outcome!=="miss") || draft.targetId!==from || !targetById(candidate.redirectId))return;
         const current=draft;
         const result=await useRedirect(candidate,api);
         if(!result.ok){setStatus(result.message,"error");return;}
-        if(current!==draft || draft.targetId!==candidate.reactorId || draft.outcome!=="miss"){
+        if(current!==draft || draft.targetId!==from || draft.outcome!==outcome){
           setStatus("Reazione spesa, attacco cambiato. Controlla la cronologia.","warn");return;
         }
-        draft.targetId=candidate.redirectId; draft.outcome="hit"; draft.ignored=[];draft.reapplied=[];
+        draft.targetId=candidate.redirectId;
+        draft.outcome=cloud?(outcome==="critical"?"critical":""):"hit";
+        draft.ignored=[];draft.reapplied=[];
+        draft.damageReactions=[];
         if(draft.focus)draft.focus.target=draft.targetId;
-        renderOutcomes();renderDamage();renderLive();
+        renderOutcomes();renderDamage();renderLive();renderMirrorImage();
+        if (cloud) {
+          setStatus("Runa delle Nuvole · usa lo stesso tiro contro la CA del nuovo bersaglio.","ok");return;
+        }
         setStatus("Deviazione · spesi 1 ki e reazione. Registra il colpo sul nuovo bersaglio.","ok");return;
       }
       const result=await useReactionFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,

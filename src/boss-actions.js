@@ -984,16 +984,23 @@ export function bootBossActions(documentRef=document, overrides={}) {
     reactionsBusy=true;renderBossTargetReactions();
     try {
       const {useReactionFeature,useRedirect}=await import("./reactionFeatureRuntime.js");
-      if(candidate.reactionId==="redirect-attack") {
-        if(!draft || draft.outcome!=="miss" || draft.targetId!==candidate.reactorId || busy)return;
+      const cloud=candidate.reactionId==="cloud-rune";
+      if(cloud || candidate.reactionId==="redirect-attack") {
+        const from=cloud?candidate.protectedId:candidate.reactorId, outcome=outcomeChoice();
+        if(!draft || (cloud?!["hit","critical"].includes(outcome):outcome!=="miss") || draft.targetId!==from || busy)return;
         const current=draft;
         const result=await useRedirect(candidate,api);
         if(!result.ok){setStatus(result.message,"error");return;}
-        if(busy || current!==draft || draft.targetId!==candidate.reactorId || draft.outcome!=="miss"){
+        if(busy || current!==draft || draft.targetId!==from || outcomeChoice()!==outcome){
           setStatus("Reazione spesa, attacco cambiato. Controlla la cronologia.");return;
         }
         chooseTarget(candidate.redirectId);
-        draft.outcome="hit";draft.critical=false;draft.ignoredDefenses={};persistDraft();
+        draft.outcome=cloud && outcome!=="critical"?"":"hit";
+        draft.critical=outcome==="critical";draft.ignoredDefenses={};draft.damageReactions=[];persistDraft();
+        if(cloud) {
+          renderDecisions();
+          setStatus("Runa delle Nuvole · usa lo stesso tiro contro la CA del nuovo bersaglio.","ok");return;
+        }
         setStatus("Deviazione · spesi 1 ki e reazione. Registra il colpo sul nuovo bersaglio.","ok");return;
       }
       const result=await useReactionFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,

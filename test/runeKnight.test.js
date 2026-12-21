@@ -9,6 +9,37 @@ const {activateClassFeature,shortRestClassFeatureResources,resetClassFeatureReso
 const {buildPcAttackMutation,pcAttackTargetSaveBonus}=await import("../src/pcAttackCore.js");
 const {runEffectsMutation,requireAppliedEffectsMutation}=await import("../src/effectsMutations.js");
 test.after(cleanup);
+
+test("G9b · Nuvole protegge anche il Cavaliere, Scudo Runico solo un’altra creatura",async()=>{
+  await scene(15);
+  await sdk.scene.setMetadata({[stateKey]:off});
+  const {reactionPromptCandidates}=await import("../src/reactionPromptView.js");
+  const {useRedirect}=await import("../src/reactionFeatureRuntime.js");
+  const candidates=(who,d=9)=>reactionPromptCandidates({event:{trigger:"hit",attackerId:"t",targetIds:[who],
+    attackRoll:true,range:"ranged"},items,state:off,distance:()=>d});
+  const find=(who,d)=>candidates(who,d).find(c=>c.featureId===cloud);
+  const shield=(who,d)=>candidates(who,d).find(c=>c.reactionId==="runic-shield");
+  assert.ok(!shield("f"));
+  assert.ok(shield("u",18));
+  assert.ok(!shield("u",18.1));
+  assert.deepEqual(find("f").redirectTargets.map(t=>t.id),["u"]);
+  assert.deepEqual(find("u").redirectTargets.map(t=>t.id),["f"]);
+  assert.ok(!find("u",9.1));
+  const api={...sdk,scene:{...sdk.scene,grid:{getDpi:async()=>150,getScale:async()=>({parsed:{multiplier:1.5,unit:"m"}})}}};
+  const candidate={...find("f"),redirectId:"u"};
+  items[2].position.x=1400;
+  assert.equal((await useRedirect(candidate,api)).ok,false);
+  items[2].position.x=150;
+  assert.equal((await useRedirect({...candidate,redirectId:"t"},api)).ok,false);
+  const result=await useRedirect(candidate,api);
+  assert.ok(result.ok,result.message);
+  assert.equal(status(cloud).current,1);
+  assert.ok(pills("f").some(i=>i.condition==="Reazione usata"));
+  assert.equal((await useRedirect(candidate,api)).ok,false);
+  await undo();
+  assert.equal(status(cloud).current,2);
+  assert.ok(!pills("f").length);
+});
 const knight="guerriero-cavaliere-runico",carver=knight+"-intagliatore-di-rune",giant=knight+"-potenza-del-gigante";
 const all=["del-fuoco","del-gelo","della-pietra","delle-nuvole","delle-colline","delle-tempeste"].map(k=>carver+"-runa-"+k);
 const [fire,frost,stone,cloud,hill,storm]=all;

@@ -203,6 +203,9 @@ function protectedTargets(entry, reactor, attacker, targets, distance) {
   if (entry.attackerRangeMeters !== null && entry.protects !== "other") {
     if (within(distance, reactor, attacker, entry.attackerRangeMeters) === false) return [];
   }
+  if (entry.id==="cloud-rune" || entry.id==="runic-shield")
+    return targets.filter(target=>target.id===reactor.id ? entry.id==="cloud-rune"
+      : within(distance,reactor,target,entry.rangeMeters)===true);
   switch (entry.protects) {
     case "self":
       return targets.filter((target) => target.id === reactor.id);
@@ -254,14 +257,15 @@ const CATALOG_INDEX = new Map(REACTION_TRIGGER_CATALOG.map((entry, index) => [en
  * Returns { trigger, candidates }: each candidate { key, reactionId, label, source, timing, flow, lot, reactorId,
  * reactorName, actorKey, protectedId, protectedName, spellId, featureId, variant, targetIds, short, rule, why }.
  */
-export function redirectChoices(items,monkId,attackerId,distance) {
+export function redirectChoices(items,monkId,attackerId,distance,cloudFrom="") {
   if (typeof distance !== "function") return [];
   const monk = items.find(i=>i.id===monkId);
   if (!monk) return [];
   return items.filter(target=>{
-    if (!target.id || target.id===attackerId || target.id===monkId) return false;
+    if (!target.id || target.id===attackerId || target.id===(cloudFrom || monkId)) return false;
+    if (cloudFrom && target.id===monkId) return true;
     const meters = distance(monk,target);
-    return Number.isFinite(meters) && meters>=0 && meters<=1.5+1e-6;
+    return Number.isFinite(meters) && meters>=0 && meters<=(cloudFrom?9:1.5)+1e-6;
   });
 }
 
