@@ -54,6 +54,7 @@ import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { frostBonus } from "./runeKnight.js";
 import { warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkStrike } from "./monkTurn.js";
+import { STRIKE, ADEPT, withThrust } from "./psiWarrior.js";
 import { commandDamage, maneuverBlocker, pushingAttack } from "./battleMaster.js";
 import { fightingStyleDamage } from "./fightingStyle.js";
 import { kenseiAttack, kenseiWeapon, parryInstance } from "./monkKensei.js";
@@ -1058,10 +1059,13 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
   const state = sourceMeta[CLASS_FEATURE_STATE_FIELD];
   const weaponTypes = [...new Set(attack.components.map((component) => component.type))];
   return pcAttackActivationsForCard(card).map((base) => {
-    const activation = base.id===HARM ? mercyActivation(base,card,monkMode) : base;
+    const activation = base.id===STRIKE && getEnabledClassFeatureIds(card).has(ADEPT) ? withThrust(base)
+      : base.id===HARM ? mercyActivation(base,card,monkMode) : base;
     const effect = pcAttackActivationEffect(activation);
     const resources = activationResources(activation, card, state);
-    const reason = activation.id===BODY && (attack.id!==ARMS || !turn || !astralState(sourceItem,turnState?.round).body)
+    const reason = activation.id===STRIKE && (attack.id===ARMS || attack.monkWeapon==="unarmed")
+      ? "Il Colpo Psionico richiede un’arma."
+      : activation.id===BODY && (attack.id!==ARMS || !turn || !astralState(sourceItem,turnState?.round).body)
       ? "Servono Corpo e Braccia astrali nel tuo turno."
       : activation.id===HARM && attack.monkWeapon!=="unarmed" ? "Serve un colpo senz’armi."
       : activation.id === BLADE_STRIKE && (!kenseiWeapon(attack,card) || !turn || turn.actorId!==sourceItem.id)
@@ -1664,7 +1668,7 @@ export function pcAttackPreview({
     if (option.types.length && !option.types.includes(activation.type)) return `${option.label}: scegli il tipo di danno.`;
     if (option.secondary && !activation.secondaryTargetId) return `${option.label}: scegli la seconda creatura.`;
     if ((option.damage || option.secondary) && !validAmount(activation.amount)) return `Inserisci il danno di ${option.label}.`;
-    const choice = option.choices ? option.choices.find((entry) => entry.id === activation.choice) : null;
+    const choice = option.choices ? option.choices.find((entry) => entry.id === (activation.choice || (option.id===STRIKE?"solo":""))) : null;
     if (option.choices && !choice) return `${option.label}: scegli l'effetto.`;
     if (option.tempHp) {
       const reason = tempHpBlocker(option, activation, { items: tempHpItems, targetItem, secondaryItem });
@@ -1891,6 +1895,13 @@ export function buildPcAttackMutation({
     [...ignoredDefenses, ...pcAttackMagicIgnoredDefenses(attack, targetItem, reappliedDefenses)],
     expectedDefenses, false, { spell: pcAttackSpellDamage(attack), reactions: reactionsOnTarget,
       bypass: pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack)), kept: reappliedDefenses }), ...hitPlan.components];
+  const psiStrike=activationPlan.chosen.find(a=>a.id===STRIKE);
+  if (psiStrike) {
+    if (!damageComponents.some(c=>c.source?.kind==="weapon" && c.amount>0))
+      throw new Error("Colpo Psionico richiede danni inflitti con l’arma.");
+    if (psiStrike.save && !damageComponents.some(c=>c.source?.featureId===STRIKE && c.amount>0))
+      throw new Error("Spinta Telecinetica richiede danni da forza di Colpo Psionico.");
+  }
   // Why the damage is what it is (lot R3b): one line per reaction, for the History and the combat log.
   const damageReactionRecords = reactionsOnTarget.length
     ? adjustForDamageReactions({ components, inputs: defendedInputs, factor, reactions: reactionsOnTarget }).records
@@ -2374,7 +2385,8 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
     if (option.group) groups.add(option.group);
     if (option.types.length && !option.types.includes(request.type)) throw new Error(`${option.label}: tipo di danno non valido.`);
     // A choice (Open Hand Technique) brings its own save and effect.
-    const choice = option.choices ? option.choices.find((entry) => entry.id === request.choice) || null : null;
+    const choice = option.choices ? option.choices.find((entry) => entry.id === (request.choice || (option.id===STRIKE?"solo":""))) || null : null;
+    if (option.id===STRIKE && request.choice && !choice) throw new Error("Spinta Telecinetica richiede Adepto Telecinetico.");
     if (option.choices && !choice) throw new Error(`${option.label}: scegli l'effetto.`);
     const save = choice ? choice.save : option.save;
     const effect = choice ? choice.effect : option.effect;

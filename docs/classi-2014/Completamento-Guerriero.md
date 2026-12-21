@@ -22,7 +22,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G6 | Completato (G6a–G6b) | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Completato (G7a–G7c) | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
 | G8 | Completato (G8a–G8b) | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
-| G9 | G9a–G9e completati | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
+| G9 | G9a–G9f completati | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
 | G10 | Aperto | Ricontrollo delle tre fonti, multiclasse, importazione, riposi, Annulla e dubbi da discutere a fine revisione. |
 
 ## G1 · Classe e progressioni comuni
@@ -177,3 +177,10 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - Campo Protettivo funziona su di sé e su altre creature visibili entro 9 m. In Attacchi, Boss e Incantesimi il GM inserisce il dado, il plugin applica Intelligenza e il minimo di 1. Con Intelligenza assente si inserisce il totale. La spesa e la riduzione fanno parte del comando del danno.
 - Alla resistenza psichica di Scudo Mentale si aggiunge il comando di inizio turno per terminare insieme fascino e paura al costo di un dado. Il giocatore conferma il momento. In Chrome su host VTT di prova sono sparite entrambe le condizioni, con 11/12 dadi e poi 12/12 dopo il recupero, azione bonus occupata.
 - [Prove](../../test/psiWarrior.test.js) di progressione, limiti, distanze, riposi e Annulla, inclusa la [riduzione nel danno ad area](../../test/damageReactionIntegration.test.js). Entrambe le build riuscite. Su 7731 test, Owlbear ne supera 7722 e ne salta 9, VTT ne supera 7730 e ne salta uno.
+
+## G9f · Colpo Psionico e Spinta Telecinetica
+
+- In Attacchi il Colpo richiede danni effettivi dall'arma e distanza entro 9 m. Un uso nel proprio turno, con un solo dado anche su critico. Dal 7° livello il danno da forza permette di chiedere il TS Forza contro la CD su Intelligenza. Il TS riuscito evita solo l'effetto aggiuntivo.
+- Se il TS fallisce si può scegliere Prono o una destinazione sulla mappa entro 3 m in orizzontale. La destinazione, il danno e il costo fanno parte dello stesso comando. La scheda mantiene la Spinta separata per i tiri risolti al tavolo.
+- [Prove](../../test/psiWarrior.test.js) di livello, danno, distanze, direzione e Annulla di posizione, PF e dado. In Chrome su host VTT di prova, con 1d12+2 e CD 16 il bersaglio è passato da 30 a 16 PF ed è caduto prono.
+- Entrambe le build riuscite. Su 7734 test, Owlbear ne supera 7725 e ne salta 9, VTT ne supera 7733 e ne salta uno.

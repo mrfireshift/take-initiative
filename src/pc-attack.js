@@ -23,6 +23,8 @@ import { PC_ATTACK_OUTCOME_LABELS, MAX_PC_ATTACK_EXTRAS, pcAttackPreview, pcAtta
   pcAttackModeOptions, pcAttackAreaPreview, pcAttackAreaRowDamage, pcAttackActionPanelCantripIds, pcAttackSpellIds, pcAttackWithSpellType, pcAttackOpenSpellCast, pcAttackReadiedRelease,
   pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackWeaponBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackPactHint, pcAttackPactWeapon, pcAttackMagicArrow, pcAttackKiWeapon, fireSnakeStrike, pcAttackDefenseText,
   pcAttackRollBonus, pcAttackSaveDC } from "./pcAttackCore.js";
+import { STRIKE } from "./psiWarrior.js";
+import { speciesTeleportRuleId } from "./speciesTeleportCore.js";
 import { commandStrike, pushingAttack, adjustedRoll } from "./battleMaster.js";
 import { weaponCritical } from "./fighterCore.js";
 import { naturalOutcome, pcAttackTargetFacts } from "./pcAttackTargetFactsCore.js";
@@ -3889,6 +3891,25 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         return;
       }
       request.castWithoutSlot=true;
+    }
+    const thrust=request.activations?.find(a=>a.id===STRIKE && a.choice==="push" && a.saveOutcome==="failed");
+    if (thrust) {
+      const requestId=createSpellAreaPlacementRequestId();
+      drawing=requestId;renderMinimized();
+      setStatus("Spinta Telecinetica · scegli la destinazione entro 3 m. Esc annulla l’attacco.");
+      const height=await foldConsole(true);
+      try {
+        const picked=await placeArea({ruleId:speciesTeleportRuleId({speciesTeleport:{rangeFeet:10}}),
+          casterId:request.targetId,requestId,context:{phase:"pc-attack",pointSelection:true,autoConfirmPoint:true,directPointSelection:true}});
+        if (!lifecycle.isCurrent(operation) || drawing!==requestId) return;
+        thrust.position=picked?.status==="confirmed"?spellTeleportDestinationPosition(picked.preview):null;
+        if (!thrust.position) {
+          setStatus(picked?.error || "Spinta annullata. Attacco non registrato.","warn");
+          return;
+        }
+      } finally {
+        if (drawing===requestId) {drawing="";renderMinimized();await foldConsole(false,height);}
+      }
     }
     const missVisual=draft.missVisual;
     const result=await runtime.executePcAttack(request);

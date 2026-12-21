@@ -6,7 +6,14 @@ import { classFeatureResourceStatus } from "../src/classFeatureCatalog.js";
 const runtime=await import("../src/classFeatureRuntime.js");
 const {planReactionFeatureSpend}=await import("../src/reactionFeatureRuntime.js");
 const {runEffectsMutation,requireAppliedEffectsMutation}=await import("../src/effectsMutations.js");
+const {buildPcAttackMutation,pcAttackActivationOptions}=await import("../src/pcAttackCore.js");
 test.after(cleanup);
+// Acknowledge the move as the static-zone controller does when Undo restores a position.
+sdk.broadcast.onMessage("com.thebigpicture.initiative/history-control",async ({data})=>{
+  if (data.type==="suppress-history-undo" && data.requestId)
+    await sdk.broadcast.sendMessage("com.thebigpicture.initiative/history-control-ack",
+      {type:"suppress-history-undo-ack",requestId:data.requestId});
+});
 const psi="guerriero-guerriero-psionico", power=psi+"-potere-psionico", dice=power+"-usi",
   field=power+"-campo-protettivo", mind=psi+"-scudo-mentale";
 const card=(level,int=3)=>({characterBuild:[{classId:"guerriero",subclassId:psi,level}],
@@ -78,4 +85,86 @@ test("G9e · Scudo Mentale termina tutti e soli i due effetti all'inizio del pro
   assert.equal(current(),7);
   await runtime.resetClassFeatureResources("f");
   assert.equal(current(),8);
+});
+
+const sword={id:"sword",kind:"attack",targetMode:"selection",label:"Spada",range:"melee",
+  components:[{id:"c1",type:"slashing",formula:"1d8+4"}]};
+const strike=power+"-colpo-psionico",adept=psi+"-adepto-telecinetico";
+const args=(extra={},other={})=>({action:sword,sourceItem:items[0],targetItem:items[1],turnState:turn,
+  outcome:"critical",componentAmounts:{c1:3},attackInstanceId:"hit",...other,
+  activations:[{id:strike,type:"force",amount:6,...extra}]});
+async function fighter(level){
+  const c=card(level);
+  c.enabledClassFeatureIds.push(strike,adept);
+  c.quickActions=[sword];
+  await scene(level,{initiativeCard:c});
+}
+test("G9f · Colpo Psionico dopo danno di arma, anche su critico, Spinta solo dal 7° e dopo danno da forza",async()=>{
+  await fighter(6);
+  const option=()=>pcAttackActivationOptions(args()).find(a=>a.id===strike);
+  assert.ok(option().noCriticalDouble);
+  assert.ok(!option().choices);
+  const hit=()=>buildPcAttackMutation(args({choice:"prone",saveOutcome:"failed"}));
+  assert.throws(hit);
+  await fighter(7);
+  assert.equal(option().choices.find(c=>c.id==="prone").save.dc,14);
+  assert.throws(()=>buildPcAttackMutation(args({},{componentAmounts:{c1:0}})),/arma/);
+  assert.throws(()=>buildPcAttackMutation(args({choice:"push",amount:0,saveOutcome:"failed"})),/forza/);
+  assert.throws(()=>buildPcAttackMutation(args({choice:"prone",saveOutcome:"failed"},{turnState:off})));
+  const passed=buildPcAttackMutation(args({choice:"push",saveOutcome:"passed"}));
+  assert.equal(passed.causality.activations[0].amount,6);
+  assert.equal(passed.causality.activations[0].effect.applied,false);
+  const p=hit();
+  requireAppliedEffectsMutation(await runEffectsMutation(p.operations,p.options));
+  assert.equal(meta("t").hp,33);
+  assert.ok(meta("t").conditions.instances.some(c=>c.condition==="Prono"));
+  assert.equal(current(),5);
+  assert.throws(hit);
+  await undo();
+  assert.equal(meta("t").hp,42);
+  assert.equal(current(),6);
+});
+test("G9f · la console misura i 9 m prima di spendere il dado",async()=>{
+  await fighter(7);
+  const {createPcAttackRuntime}=await import("../src/pcAttackExecution.js");
+  sdk.scene.grid={getDpi:async()=>150,getScale:async()=>({parsed:{multiplier:1.5,unit:"m"}})};
+  const pc=createPcAttackRuntime({postDamage:async()=>{},emitFeature:async()=>{}});
+  const attack=()=>pc.executePcAttack({sourceId:"f",actionId:sword.id,targetId:"t",outcome:"hit",componentAmounts:{c1:5},
+    attackInstanceId:"hit",activations:[{id:strike,type:"force",amount:6,choice:"solo"}]});
+  items[0].position={x:0,y:0};
+  items[1].position={x:1500,y:0};
+  await assert.rejects(attack(),/9 m/);
+  assert.equal(current(),6);
+  items[1].position.x=900;
+  await attack();
+  assert.equal(current(),5);
+  assert.equal(meta("t").hp,31);
+});
+
+test("G9f · Spinta in una direzione scelta, attacco e spostamento in un comando",async()=>{
+  await fighter(7);
+  const {createPcAttackRuntime}=await import("../src/pcAttackExecution.js");
+  sdk.scene.grid={getDpi:async()=>150,getScale:async()=>({parsed:{multiplier:1.5,unit:"m"}})};
+  let moved;
+  const pc=createPcAttackRuntime({postDamage:async()=>{},emitFeature:async()=>{},runMutation:async (ops,options)=>{
+    moved=options.sideEffects;
+    return runEffectsMutation(ops,options);
+  }});
+  const attack=y=>pc.executePcAttack({sourceId:"f",actionId:sword.id,targetId:"t",outcome:"hit",componentAmounts:{c1:5},
+    attackInstanceId:"thrust",activations:[{id:strike,type:"force",amount:6,choice:"push",position:{x:150,y},saveOutcome:"failed"}]});
+  items[0].position={x:0,y:0};
+  items[1].position={x:150,y:0};
+  await assert.rejects(attack(450),/3 m/);
+  assert.equal(current(),6);
+  await attack(300);
+  assert.equal(moved[0].targetId,"t");
+  assert.deepEqual(moved[0].position,{x:150,y:300});
+  assert.equal(current(),5);
+  assert.equal(meta("t").hp,31);
+  assert.deepEqual(items[1].position,{x:150,y:300});
+  const result=await undo();
+  assert.equal(result.status,"applied",result.result?.commitResult?.reason);
+  assert.equal(current(),6);
+  assert.equal(meta("t").hp,42);
+  assert.deepEqual(items[1].position,{x:150,y:0});
 });

@@ -1,3 +1,7 @@
+import { classFeatureTargetWithinRange } from "./classFeatureCore.js";
+import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
+import { STRIKE } from "./psiWarrior.js";
+import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import { sunBolt } from "./monkTurn.js";
 import { astralFist } from "./monkAstral.js";
 import { unarmedStyleAttacks } from "./fightingStyle.js";
@@ -360,6 +364,24 @@ export function createPcAttackRuntime({
         if(request.outcome!=="miss" && Array.isArray(request.damageReactions) && request.damageReactions.length)
           await spendDamageReactions(request.damageReactions,plan,scope,
             rangedWeapon(action) && !request.attackMode && !request.weaponCantrip ? targetId : "");
+        const strike=request.activations?.find(entry=>entry.id===STRIKE);
+        if (strike) {
+          const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
+          if (!scope.isCurrent()) throw new Error("Scena cambiata. Riapri l’attacco.");
+          const distance=reactionDistanceFunction({dpi,scale})(scope.item,targetItem);
+          if (!Number.isFinite(distance) || distance>9) throw new Error("Colpo Psionico richiede un bersaglio entro 9 m.");
+          if (strike.choice==="push" && strike.saveOutcome==="failed") {
+            const {x,y}=strike.position||{};
+            const cells=spellAreaGridCells({value:3,unit:"m"},scale.parsed);
+            if (![x,y].every(Number.isFinite) || !classFeatureTargetWithinRange(
+              {position:targetItem.position,size:1},{position:{x,y},size:1},cells,dpi))
+              throw new Error("Spinta Telecinetica fino a 3 m.");
+            if (request.activations.some(a=>a.pushMeters))
+              throw new Error("Per due spinte sullo stesso colpo, esegui la seconda dalla scheda.");
+            plan.options.sideEffects=[...(plan.options.sideEffects||[]),{type:"token:teleport",targetId,
+              position:{x,y},skipAnimation:true,operationId:attackInstanceId}];
+          }
+        }
         const hand=request.activations?.find(entry=>(pushingAttack(entry.id) || entry.id===OPEN_HAND && entry.choice==="push") && entry.saveOutcome==="failed");
         const meters=hand?.pushMeters || request.activations?.find(entry=>entry.id===REPELLING)?.pushMeters;
         if(meters) {
