@@ -6,7 +6,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import { sharpenFeature, replaceSharpen } from "./monkKensei.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
 import { maneuverTargeting, maneuverPlan, relentlessOperation } from "./battleMaster.js";
-import { SECOND_WIND, secondWindAmount } from "./classProgression.js";
+import { SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
 import { mercyPlan } from "./monkMercy.js";
 import { astralState } from "./monkAstral.js";
 import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
@@ -90,7 +90,7 @@ import { planSpeciesTeleport } from "./speciesTeleportCore.js";
 import { normalizeEffectSaveReminders } from "./effectSaveReminderCore.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem } from "./damageDefensesCore.js";
-import { isReactionClassFeature, planReactionSpend } from "./reactionTrackerCore.js";
+import { initiativeTurnCreatureId, isReactionClassFeature, planReactionSpend } from "./reactionTrackerCore.js";
 import {
   sanitizeTransformationForm,
   transformationContextForCharacter,
@@ -1957,6 +1957,40 @@ export async function toggleSunShield(sourceId) {
       options:{sourceId,sourceName:source.name,type:"class-feature"}};
   requireAppliedEffectsMutation(await runEffectsMutation([op],options));
   await refreshConditionLabels([sourceId]);
+}
+
+export async function unarmedGrapple({sourceId,targetIds,value}) {
+  const sceneEpoch=currentSceneEpoch();
+  if (!Number.isInteger(value) || value<1 || value>4) throw new Error("Indica il risultato di 1d4.");
+  const selected=(targetIds || await OBR.player.getSelection() || []).filter(id=>id!==sourceId);
+  if (selected.length!==1) throw new Error("Scegli una creatura afferrata.");
+  const ids=[sourceId,...selected];
+  const actors=await OBR.scene.items.getItems(ids);
+  const source=actors.find(i=>i.id===sourceId),target=actors.find(i=>i.id===selected[0]);
+  const {state,turnKey}=await currentTurnState();
+  if (!turnKey || initiativeTurnCreatureId(state)!==sourceId) throw new Error("Solo all’inizio del tuo turno.");
+  if (!source || !getEnabledClassFeatures(getInitiativeCard(source)).some(f=>(f.sourceFeatureId || f.id)===UNARMED_STYLE))
+    throw classFeatureError("feature-not-enabled");
+  const sourceMeta=source.metadata[META_KEY], prior=sourceMeta.pcAttackState;
+  const actions=prior?.turnActions?.turnKey===turnKey ? prior.turnActions : {turnKey};
+  if (actions.grappleDamage) throw new Error("Danno della presa già applicato nel turno.");
+  const meta=target?.metadata?.[META_KEY] || {};
+  if (!target || !conditionInstancesForMeta(meta).some(c=>c.active!==false && c.sourceId===sourceId && (c.condition || c.name)==="Afferrato"))
+    throw new Error("Scegli una creatura afferrata da te.");
+  const amount=componentDamageAfterDefense(value,"full",damageDefenseFor(damageDefensesForItem(target,META_KEY),"bludgeoning"));
+  const operations=[];
+  if (amount) {
+    if (!Number.isFinite(meta.hp) || !(meta.hpMax>0)) throw classFeatureError("hp-invalid");
+    const change=calculateQuickHPChange({mode:"damage",value:amount,hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp});
+    operations.push({type:"hp:set",updates:[{itemId:target.id,hp:change.afterHP,hpMax:change.hpMax,tempHp:change.afterTempHp,
+      hpIntent:{mode:"damage",amount,eventId:classFeatureStateOperationId("grapple")},
+      expectedHP:metadataFieldExpectation(meta,"hp"),expectedHPMax:metadataFieldExpectation(meta,"hpMax")}]});
+  }
+  const metadataPatches=[{id:sourceId,fields:{pcAttackState:{mode:"set",expected:metadataFieldExpectation(sourceMeta,"pcAttackState"),
+    value:{...prior,version:1,turnActions:{...actions,grappleDamage:true}}}}}];
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",label:"Danno della presa",targetIds:ids,metadataPatches}));
+  await refreshConditionLabels(ids);
+  return amount;
 }
 
 export async function sunShieldReaction(sourceId,targetId) {

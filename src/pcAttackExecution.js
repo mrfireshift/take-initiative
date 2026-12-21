@@ -1,5 +1,6 @@
 import { sunBolt } from "./monkTurn.js";
 import { astralFist } from "./monkAstral.js";
+import { unarmedStyleAttacks } from "./fightingStyle.js";
 import { ARMS, BOLT, OPEN_HAND } from "./monkOptions.js";
 import { pushingAttack } from "./battleMaster.js";
 import { getPcAttackActivation } from "./pcAttackActivationCatalog.js";
@@ -193,6 +194,11 @@ export function createPcAttackRuntime({
     return {item,epoch,scene,turnState:metadata?.[ID+"/state"] || null,isCurrent:()=>isCurrentEpoch(epoch)};
   }
   function attackOf(item,actionId,turnState) {
+    if(/^unarmed-style-[68]$/.test(actionId)) {
+      const current=unarmedStyleAttacks(getCard(item)).find(a=>a.id===actionId);
+      if(!current) throw new Error("Verifica Forza e Combattere Senz’Armi in scheda.");
+      return pcAttackAction(current);
+    }
     if(actionId===ARMS) {
       const current=astralFist(item,turnState);
       if(!current) throw new Error("Verifica Saggezza e durata delle Braccia astrali.");
@@ -241,6 +247,7 @@ export function createPcAttackRuntime({
     if(arms) grantedActions.push(arms);
     const bolt=sunBolt(card);
     if(bolt) grantedActions.push(bolt);
+    grantedActions.push(...unarmedStyleAttacks(card));
     if(missile) grantedActions.push(missile.action);
     const picker=pcAttackPickerEntries(card,{activeSpellIds:spellbookActiveSpellIds(scope.item?.metadata?.[`${ID}/meta`]),
       grantedActions});

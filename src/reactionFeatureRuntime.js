@@ -7,6 +7,7 @@
 // - planReactionFeatureSpend (R3b, decision E3): the same reaction and resource as operations for the attack's own
 //   command, read again at the commit, so that one Undo gives back the damage, the reaction and the resource.
 import { classFeatureResourceStatus, getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { planReactionSpend } from "./reactionTrackerCore.js";
 import { spellSlotPoolId, spellSlotStatus } from "./spellSlotCore.js";
 import { spellSlotSpendOperation } from "./spellSlotSpendCore.js";
@@ -103,6 +104,11 @@ export function planReactionFeatureSpend({ reactorItem = null, reaction = {}, in
   }
   const meta = reactorItem.metadata?.[META_KEY] || {};
   const card = meta.initiativeCard || {};
+  if (entry.id==="interception") {
+    const bonus=proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild));
+    if (!bonus || !Number.isInteger(reaction.die) || reaction.die<1 || reaction.die>10 || Number(reaction.amount)!==reaction.die+bonus)
+      return {ok:false,operations:[],message:"Verifica d10 e competenza di Intercettazione."};
+  }
   if (entry.id==="deflect-energy" && !validEnergy(reactorItem,reaction,initiativeState?.round))
     return {ok:false,operations:[],message:"Verifica Corpo astrale e d10 di Deviare Energia."};
   if (!getEnabledClassFeatures(card).some((value) => value.id === feature.id)) {

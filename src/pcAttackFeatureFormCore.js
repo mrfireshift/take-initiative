@@ -1,3 +1,4 @@
+import { UNARMED_STYLE } from "./classProgression.js";
 import { maneuverForm } from "./battleMaster.js";
 import { SECOND_WIND } from "./classProgression.js";
 import { QUICK_HEAL, PARRY, SHARPEN } from "./monkOptions.js";
@@ -203,6 +204,9 @@ const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
 // offered, as before.
 export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], reaction = {}, spellSlots } = {}) {
   if (!feature) return { kind: "reference", fields: [], label: "" };
+  if ((feature.sourceFeatureId || feature.id)===UNARMED_STYLE) return {kind:"activate",label:"Danno della presa",
+    call:"unarmedGrapple",selectionTargets:true,note:"A inizio turno seleziona una creatura che tieni afferrata.",
+    fields:[{id:"value",type:"number",label:"Contundenti · 1d4",min:1,max:4,value:""}]};
   const maneuver=maneuverForm(feature,characterBuild);
   if (maneuver) return {...maneuver,kind:"activate",label:"Usa",call:"activateClassFeature",maneuver:true};
   if (feature.id===SECOND_WIND || feature.id===QUICK_HEAL) {
@@ -375,6 +379,11 @@ export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], 
 // message. targetIds: the map selection (when the feature takes one); spell: the target's spell chosen.
 export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = "", targetIds } = {}) {
   if (!feature || !form) return { error: "Capacità non disponibile." };
+  if (form.call==="unarmedGrapple") {
+    const ids=(targetIds || []).filter(id=>id!==sourceId);
+    if (ids.length!==1) return {error:"Scegli una creatura afferrata."};
+    return {fn:form.call,params:{sourceId,targetIds:ids,value:Number(values.value)},done:"Presa applicata."};
+  }
   if (form.maneuver) {
     const value=Number(values.value);
     const ids=(targetIds || []).filter(id=>id!==sourceId);

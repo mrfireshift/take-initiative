@@ -1,4 +1,4 @@
-import { additionalManeuvers, withFighterRules } from "./classProgression.js";
+import { additionalManeuvers, optionalFighterFeatures, withFighterRules } from "./classProgression.js";
 import { optionalMonkFeatures, monkPools, withMonkRules } from "./monkOptions.js";
 import catalog from "./class-features-runtime.json" with { type: "json" };
 import {
@@ -36,7 +36,7 @@ const CLASS_FEATURE_ENDS_ON_ATTACK = Object.freeze({
   "ladro-lama-spirituale-velo-psichico": "damage-or-save",
 });
 export const CLASS_FEATURES = Object.freeze(
-  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...additionalManeuvers].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map((feature) => Object.freeze(
+  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...additionalManeuvers, ...optionalFighterFeatures].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map((feature) => Object.freeze(
     Object.hasOwn(CLASS_FEATURE_ENDS_ON_ATTACK, feature?.id) ? { ...feature, endsOnAttack: CLASS_FEATURE_ENDS_ON_ATTACK[feature.id] } : feature))
 );
 export const CLASS_FEATURE_CLASSES = Object.freeze(

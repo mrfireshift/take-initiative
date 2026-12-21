@@ -3302,7 +3302,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         select.value=row.slotLevel;
         select.addEventListener("change",()=>{row.slotLevel=select.value;renderState();});
         line.append(select);
-      } else if(row.reactionId==="deflect-missiles" || row.reactionId==="deflect-energy") {
+      } else if(row.reactionId==="deflect-missiles" || row.reactionId==="deflect-energy" || row.reactionId==="interception") {
         deflectInputs(node,line,row,targetById(row.reactorId),busy,renderState);
       } else {
         const input=node("input");input.type="number";input.min="0";input.inputMode="numeric";input.value=row.amount;input.disabled=busy;

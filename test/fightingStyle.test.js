@@ -59,6 +59,76 @@ test("G2 · Tiro in scheda e console anche da talento, Difesa richiede la base",
   assert.equal(defenseAC(card(),"15"),null);
   assert.equal(defenseAC(feat("difesa"),""),null);
 });
+test("G4d · vista cieca, armi da lancio, Versatilità al 4° solo se scelta",async()=>{
+  const {characterSenses}=await import("../src/tokenSensesCore.js");
+  const {getEnabledClassFeatures}=await import("../src/classFeatureCatalog.js");
+  const versatility="guerriero-martial-versatility";
+  assert.equal(characterSenses(feat("blind-fighting")).blindsight,3);
+  assert.equal(characterSenses(card([style("blind-fighting")])).blindsight,3);
+  const ranged=pcAttackAction({...action("thrown"),range:"ranged"});
+  assert.equal(fightingStyleDamage(feat("thrown-weapon-fighting"),ranged).bonus,2);
+  assert.equal(fightingStyleDamage(card([style("thrown-weapon-fighting")]),action("thrown")).bonus,0);
+  assert.equal(fightingStyleDamage(card(),ranged).bonus,0);
+  const got=c=>getEnabledClassFeatures(c).some(f=>f.id===versatility);
+  assert.equal(got(card([versatility])),true);
+  assert.equal(got({...card([versatility]),characterBuild:[{classId:"guerriero",level:3}]}),false);
+  assert.equal(got({...card(),classFeaturesConfigured:false}),false);
+});
+
+test("G4d · Intercettazione richiede un altro bersaglio, applica d10 e competenza, una reazione",async()=>{
+  const {planReactionFeatureSpend}=await import("../src/reactionFeatureRuntime.js");
+  const {adjustForDamageReactions}=await import("../src/damageReactionCore.js");
+  await reset([token("f",{attitude:"pc",initiativeCard:feat("interception")}),token("p",{attitude:"pc"}),token("o",{attitude:"enemy"})]);
+  const state={order:["o","f","p"],current:0,round:2};
+  const reactions=(target,meters)=>reactionCandidates({trigger:"hit",attackerId:"o",targetIds:[target],attackRoll:true,range:"ranged"},
+    {items,state,distance:()=>meters}).candidates.map(c=>c.reactionId);
+  assert.deepEqual(reactions("p",1.5),["interception"]);
+  assert.deepEqual(reactions("f",1.5),[]);
+  assert.deepEqual(reactions("p",3),[]);
+  const row={reactionId:"interception",reactorId:"f",featureId:"talento-rudimenti-da-guerriero-interception",die:4,amount:"7"};
+  const spend=reaction=>planReactionFeatureSpend({reactorItem:items[0],reaction,initiativeState:state});
+  assert.equal(spend({...row,amount:8}).ok,false);
+  assert.equal(spend({...row,die:11,amount:14}).ok,false);
+  const plan=spend(row);
+  assert.equal(plan.ok,true);
+  assert.equal(plan.operations.filter(op=>op.type==="condition:add").length,1);
+  const reduced=adjustForDamageReactions({components:[{id:"c",type:"slashing"}],inputs:{c:5},reactions:[row]});
+  assert.equal(reduced.records[0].amount,5);
+  requireAppliedEffectsMutation(await runEffectsMutation(plan.operations,{kind:"class-feature",targetIds:["f"]}));
+  assert.equal(spend(row).ok,false);
+});
+
+test("G4d · d6 e d8 senz’armi in Attacchi, danno della presa una volta a turno e Annulla",async()=>{
+  const {createPcAttackRuntime}=await import("../src/pcAttackExecution.js");
+  const {unarmedGrapple}=await import("../src/classFeatureRuntime.js");
+  const {sdk}=await import("../test-support/sharedHpHarness.js");
+  await reset([token("f",{initiativeCard:card([style("unarmed-fighting")]),attitude:"pc",inInitiative:true}),
+    token("p",{attitude:"enemy",hp:8,hpMax:10,tempHp:2,inInitiative:true})]);
+  const state={order:["f","p"],current:0,round:1};
+  await sdk.scene.setMetadata({"com.thebigpicture.initiative/state":state});
+  const runtime=createPcAttackRuntime({postDamage:async()=>[],refreshLabels:async()=>{}});
+  for (const n of [6,8]) {
+    const {action,picker}=await runtime.getPcAttackPresentation("f","unarmed-style-"+n);
+    assert.ok(picker.some(entry=>entry.actionId===action.id));
+    assert.equal(action.attackBonus,7);
+    assert.equal(action.components[0].formula,"1d"+n+"+4");
+    assert.equal(action.monkWeapon,"unarmed");
+  }
+  const hit=value=>unarmedGrapple({sourceId:"f",targetIds:["p"],value});
+  await assert.rejects(hit(3),/afferrat/i);
+  requireAppliedEffectsMutation(await runEffectsMutation([{type:"condition:add",targetIds:["p"],conditionName:"Afferrato",
+    options:{sourceId:"f",type:"automatic",effectId:"presa"}}],{kind:"class-feature",targetIds:["f","p"]}));
+  await assert.rejects(hit(5),/d4/);
+  await hit(4);
+  assert.equal(meta("p").hp,6);
+  await assert.rejects(hit(3),/già/);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("p").hp,8);
+  assert.equal(meta("p").tempHp,2);
+  await hit(3);
+  assert.equal(meta("p").hp,7);
+});
+
 test("G2 · Protezione richiede un altro bersaglio vicino e un tiro per colpire",async()=>{
   await reset([token("f",{attitude:"pc",initiativeCard:feat("protezione")}),token("p",{attitude:"pc"}),token("o",{attitude:"enemy"})]);
   const reactions=(target,meters,attackRoll=true)=>reactionCandidates({trigger:"hit",attackerId:"o",targetIds:[target],attackRoll,range:"ranged"},

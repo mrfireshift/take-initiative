@@ -140,7 +140,7 @@ import {
 import { KNOW, RELENTLESS, comparisons, compareEnemy, maneuverForm, relentlessOperation } from "./battleMaster.js";
 import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
-import { SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones } from "./classProgression.js";
+import { SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE } from "./classProgression.js";
 import { monkExpansionCoverage } from "./monkCoverage.js";
 import { phbCoverage } from "./phbCoverage.js";
 import { classChoiceStatus, adeptWarnings } from "./classChoiceCore.js";
@@ -203,6 +203,7 @@ import {
   burstPlacedFeature,
   spendBardicInspirationDie,
   KEPT_DIE_SPENT_LABELS,
+  unarmedGrapple,
 } from "./classFeatureRuntime.js";
 import { activationVisualHint, featurePassedByLabel, featureVisualHint, isManualFeatureVisual, placeRangeFeet, placedFeatureVisuals, repeatedFeatureVisual } from "./featureScores.js";
 import { FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
@@ -3530,6 +3531,15 @@ function renderClassFeatures() {
             () => resolvePactIntervention({sourceId:item.id,featureId:pactId,damage:Number(damage.value),meters:Number(meters.value)}),
             feature.name + " · risolto."));
         }
+        if (isGM && (feature.sourceFeatureId || feature.id)===UNARMED_STYLE) {
+          const die=document.createElement("select");
+          die.setAttribute("aria-label","Dado della presa");
+          die.add(new Option("1d4",""));
+          for(let n=1;n<=4;n++) die.add(new Option(String(n),String(n)));
+          appendFeatureControl(die);
+          appendFeatureControl(classFeatureButton("Danno della presa","Seleziona una creatura afferrata da te a inizio turno.",
+            ()=>unarmedGrapple({sourceId:item.id,value:Number(die.value)}),"Presa applicata."));
+        }
         if (isGM && feature.id===KNOW) {
           const keys=["hp","ac"].map((key,i)=>{
             const select=document.createElement("select");
@@ -4518,7 +4528,7 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
     const styles=fightingStyles(draftStyleProfile());
     for (const [value,key] of styleOptions) {
       const option=Array.from(styleSelect.options).find(entry=>entry.value===value);
-      option.disabled=!styles.has(key) || (value==="great" && sourceSelect.value==="ranged");
+      option.disabled=!styles.has(key) || (value==="great" && sourceSelect.value==="ranged") || (value==="thrown" && sourceSelect.value!=="ranged");
       option.hidden=option.disabled && !option.selected;
     }
     styleLabel.hidden=attackBonusLabel.hidden || !!draftMonsterProfile ||
@@ -5579,6 +5589,7 @@ function renderWarlockIncreases(build) {
   if (box.hidden) return;
   const title = document.createElement("span");
   title.textContent = milestones.join("° · ") + "° · indica il punteggio attuale. Applica un +2 oppure due +1, massimo 20. Se scegli un talento usa Talenti.";
+  if (features.some(f=>f.id===VERSATILITY)) title.textContent+=" Versatilità Marziale · a ogni aumento da Guerriero puoi sostituire uno stile o una manovra.";
   const fields = [0,1].map(i => {
     const key = document.createElement("select"), value = document.createElement("input");
     key.add(new Option(i ? "Solo +2" : "Caratteristica",""));

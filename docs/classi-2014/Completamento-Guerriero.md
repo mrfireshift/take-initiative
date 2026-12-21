@@ -17,7 +17,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G1 | Completato | Risorse, PF, secondo tiro del TS, aumenti e conteggio degli attacchi per azione. |
 | G2 | Completato | Sei stili PHB condivisi. Controllare CA, danni, reazioni e bonus già inclusi. |
 | G3 | Completato | Campione. Verificare soglie di critico, prove, secondo stile e recupero dei PF. |
-| G4 | G4a–G4c completati | Maestro di Battaglia. Riprovare le 16 manovre PHB, i dadi, le CD e i recuperi. Includere le opzioni di Tasha e le interazioni con i talenti. |
+| G4 | G4a–G4d completati | Maestro di Battaglia. Riprovare le 16 manovre PHB, i dadi, le CD e i recuperi. Includere le opzioni di Tasha e le interazioni con i talenti. |
 | G5 | Aperto | Cavaliere Mistico. Controllare armi legate, magia, attacchi bonus e spostamento. |
 | G6 | Aperto | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Aperto | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
@@ -66,3 +66,11 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - Per Imboscata, Presenza Autoritaria e Valutazione Tattica inserisci il totale della prova e il dado di superiorità. Scheda e console mostrano la somma. Per l’iniziativa usa quel totale al momento di ordinare il gruppo. Imboscata richiede di poter agire.
 - Per [Scambio](../../src/battleMaster.js) seleziona la creatura consenziente, conferma lo spazio e scegli chi guadagna CA fino all’inizio del prossimo turno del Guerriero. Verifica al tavolo i 1,5 m disponibili se il controllo del movimento è spento o non risponde. Il tracker addebita il costo solo a chi usa la manovra. I due spostamenti non provocano attacchi di opportunità.
 - [Prove](../../test/battleMaster.test.js) di distanza, incapacità, turno, movimento residuo, CA e Annulla di posizioni, movimento e risorse. In Chrome nel VTT di prova Imboscata mostra 19 da 13 + 6 e Scambio inverte le posizioni, aggiunge 5 alla CA del compagno e consuma 1,5 m. Entrambe le build riuscite. Su 7681 test, Owlbear ne supera 7672 e ne salta 9, VTT ne supera 7680 e ne salta uno.
+
+## G4d · Quattro stili e Versatilità Marziale
+
+- [Opzioni di Tasha](https://dnd5e.wikidot.com/fighter) selezionabili anche tramite Rudimenti da Guerriero per gli stili. Combattere alla Cieca porta la vista cieca ad almeno 3 m nel calcolo dei sensi. Si applicano i limiti dell’host per la visualizzazione. Copertura totale e nascondersi restano al tavolo.
+- Per un’arma da lancio indica lo stile sull’attacco a distanza per applicare +2 ai danni. Per Intercettazione conferma equipaggiamento e visibilità. La reazione entro 1,5 m aggiunge la competenza al d10 e si spende con l’attacco.
+- [Combattere Senz’Armi](../../src/fightingStyle.js) usa Forza. Scegli il d8 solo senza armi né scudo, altrimenti il d6. A inizio turno seleziona chi tieni afferrato e conferma il d4. Il danno della presa controlla la fonte, le difese e il limite di un uso nel turno.
+- Versatilità Marziale ricorda il cambio di uno stile o di una manovra agli aumenti di caratteristica del Guerriero dal 4°. Aggiorna la scelta nella scheda.
+- [Prove](../../test/fightingStyle.test.js) di sensi, bonus, reazione, presa, PF temporanei e Annulla. In Chrome nel VTT di prova con Forza +3 il colpo da 1d8+3 registrato con totale 8 porta il bersaglio da 30 a 22 PF. Entrambe le build riuscite. Su 7684 test, Owlbear ne supera 7675 e ne salta 9, VTT ne supera 7683 e ne salta uno.
