@@ -340,8 +340,9 @@ test("the tokens go where the clips take them: one command each, and nobody disa
   await assert.rejects(step(300,["ally"]),/solo/);
   assert.deepEqual(await seen(DISTANT, { sourceId: "walker", position: { x: 300, y: 0 }, ready: there("walker", 300, 0) }), [["walker"], [[]]]);
   await assert.rejects(step(450),/attacco/);
+  turnOf(["keeper","ogre"]);
   assert.deepEqual(await seen(PUSH, { sourceId: "keeper", picked: ["ogre"], position: { x: 600, y: 450 }, ready: there("ogre", 600, 450) }), [[], [["ogre"]]]);
-  assert.deepEqual(await seen(STEP, { sourceId: "keeper", position: { x: 150, y: 0 }, ready: there("keeper", 150, 0) }), [[], [[]]]);
+  assert.deepEqual(await seen(STEP, { sourceId: "keeper", position: { x: 0, y: 150 }, ready: there("keeper", 0, 150) }), [[], [[]]]);
   const both = () => there("wanderer", 900, 300)() && there("ally", 750, 300)();
   assert.deepEqual(await seen(MISTY, { sourceId: "wanderer", picked: ["ally"], position: { x: 900, y: 300 }, ready: both }), [["ally", "wanderer"], [["ally"]]], "side by side, as they were");
   for (const [tokenId, x] of [["walker", 0], ["ogre", 600], ["keeper", 0], ["wanderer", 0], ["ally", -150]]) put(tokenId, x);
@@ -359,6 +360,7 @@ test("a hidden creature is carried and stays hidden, and Undo puts it back", asy
   });
   const hide = (visible) => { scene.items = scene.items.map((entry) => (entry.id === "goblin" ? { ...entry, position: { x: 150, y: 0 }, visible } : entry)); };
   hide(false);
+  turnOf(["keeper","goblin"]);
   fresh("keeper", ["goblin"]);
   const push = () => placeClassFeatureVisual({ sourceId: "keeper", featureId: PUSH, position: { x: 150, y: 450 }, targetIds: ["goblin"] });
   await push();
@@ -387,4 +389,57 @@ test("shown by hand: the swarm on the creature struck, the storm from the beast"
   await assert.rejects(showClassFeatureVisual({ sourceId: "keeper", featureId: STORM }), /la bestia/);
   selection = [];
   await assert.rejects(showClassFeatureVisual({ sourceId: "keeper", featureId: BITES }), /creatura colpita/);
+});
+
+test("R11f · spinta, TS riuscito e passo condividono l’uso in turno e Annulla lo restituisce",async()=>{
+  const {undoLastHistoryEntry}=await import("../src/history.js");
+  const {pcAttackRiderOptions}=await import("../src/pcAttackCore.js");
+  const {targetArmorClassEffects}=await import("../src/pcAttackTargetFactsCore.js");
+  const {BULWARK,coverSave}=await import("../src/psiWarrior.js");
+  const {default:OBR}=await import("@owlbear-rodeo/sdk");
+  const away=OBR.broadcast.onMessage(ID+"/history-control",({data})=>{
+    if(data?.type==="suppress-history-undo") void OBR.broadcast.sendMessage(ID+"/history-control-ack",
+      {type:"suppress-history-undo-ack",requestId:data.requestId});
+  });
+  const available=()=>pcAttackRiderOptions({sourceItem:item("keeper"),targetItem:item("ogre"),
+    action:meta("keeper").initiativeCard.quickActions[0],turnState:scene.metadata[ID+"/state"]}).find(o=>o.id===BITES)?.available;
+  const push=(more={})=>placeClassFeatureVisual({sourceId:"keeper",featureId:PUSH,targetIds:["ogre"],
+    position:{x:600,y:450},...more});
+  const step=()=>placeClassFeatureVisual({sourceId:"keeper",featureId:STEP,position:{x:0,y:150}});
+  fresh("keeper");
+  turnOf(["ogre","keeper"]);
+  await assert.rejects(step(),/turno/);
+  turnOf(["keeper","ogre"],4);
+  await assert.rejects(push({position:{x:600,y:600}}),/4,5/);
+  await assert.rejects(push({prone:true}),/Possente/);
+  assert.ok(available());
+  await push({trackOnly:true});
+  assert.equal(available(),false);
+  assert.equal(item("ogre").position.y,0);
+  await assert.rejects(step(),/usato/);
+  await undoLastHistoryEntry();
+  assert.ok(available());
+  edit("keeper",m=>m.initiativeCard.enabledClassFeatureIds.push(swarm("sciame-possente")));
+  await push({prone:true});
+  await until(()=>item("ogre").position.y===450,"spinta");
+  assert.ok(meta("ogre").conditions.instances.some(c=>c.condition==="Prono"));
+  assert.equal(available(),false);
+  await undoLastHistoryEntry();
+  await until(()=>item("ogre").position.y===0,"annulla spinta");
+  assert.ok(!meta("ogre").conditions.instances.some(c=>c.condition==="Prono"));
+  await step();
+  await until(()=>item("keeper").position.y===150,"passo");
+  const ranger=meta("keeper");
+  assert.equal(coverSave(ranger,"dex",4),6);
+  assert.equal(coverSave(ranger,"wis",4),4);
+  const shields=ranger.conditions.instances;
+  assert.equal(shields.find(c=>c.effectId===STEP).expiry.mode,"turn-start");
+  const both={conditions:[...shields,{effectId:BULWARK,condition:"Baluardo",mechanics:{armorClass:{bonus:2}}}]};
+  assert.equal(targetArmorClassEffects(both).length,1);
+  assert.deepEqual(targetArmorClassEffects(both,true),[]);
+  assert.equal(available(),false);
+  await undoLastHistoryEntry();
+  await until(()=>item("keeper").position.y===0,"annulla passo");
+  assert.equal(coverSave(meta("keeper"),"dex",4),4);
+  away();
 });

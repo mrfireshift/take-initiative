@@ -10,6 +10,7 @@ import { aimReady } from "./rogueAim.js";
 import { studiedDice } from "./rogueInquisitive.js";
 import { isBlade, SOUL_DICE, REND, rendCost, soulAttackCost } from "./soulknife.js";
 import { WAILS, COMPANION, carryingTrinket, soulTrinkets, wailsError, wailsOption } from "./phantom.js";
+import { BITES, swarmRollError } from "./rangerSwarm.js";
 import { SNEAK, sneakRollError, sneakHint } from "./rogueAttack.js";
 import { PROTECTORS } from "./ancestralGuardian.js";
 import { WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
@@ -898,7 +899,7 @@ function featureActive(sourceItem, featureId, round) {
 
 // Rider requirements are checked again against the live turn at commit.
 function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round, turnState = null, monkMode = "" }) {
-  if (rider.id===HUNT && (attack.spell?.delivery==="auto" || attack.breath)) return "Serve un tiro per colpire.";
+  if ((rider.id===HUNT || rider.id===BITES) && (attack.spell?.delivery==="auto" || attack.breath)) return "Serve un tiro per colpire.";
   if (rider.id===SNEAK && (attack.monkWeapon==="unarmed" || naturalAttack(attack.id) || attack.sneakWeapon==="other" || pcAttackSave(attack)))
     return "Serve un tiro per colpire con arma accurata o a distanza.";
   if (rider.id===DIVINE_FURY && pcAttackSave(attack)) return "Solo con un tiro per colpire.";
@@ -1767,6 +1768,7 @@ export function pcAttackPreview({
       return sneakRollError(option,rider.amount,outcome);
     if (option.rollBonus!=null && validAmount(rider.amount)) return option.types.includes(rider.type)
       ? divineRollBlocker(option,rider.amount,outcome==="critical") : "Verifica il tipo di Furia Divina.";
+    if (rider.id===BITES && validAmount(rider.amount)) return swarmRollError(option,rider.amount,outcome);
     if (rider.id===HUNT && (huntRollError(rider,outcome) || !total)) return huntRollError(rider,outcome) || "Chiamata alla Caccia richiede danni.";
     if (option.fixedAmount!=null && Number(rider.amount)!==option.fixedAmount) return "Verifica il bonus dell’Ira.";
     if (option.slotLevels && !option.slotLevels.includes(rider.slotLevel)) return `${option.label}: scegli il livello dello slot.`;
@@ -1989,7 +1991,7 @@ export function buildPcAttackMutation({
     if (!option.available) throw new Error(`${option.label}: ${option.reason} Riapri l'attacco.`);
     if (option.fixedAmount!=null && Number(request.amount)!==option.fixedAmount) throw new Error("Verifica il bonus dell’Ira.");
     if (!option.types.includes(request.type)) throw new Error(`${option.label}: tipo di danno non valido.`);
-    const rollError=sneakRollError(option,request.amount,outcome) || huntRollError(request,outcome) || divineRollBlocker(option,request.amount,outcome==="critical");
+    const rollError=swarmRollError(option,request.amount,outcome) || sneakRollError(option,request.amount,outcome) || huntRollError(request,outcome) || divineRollBlocker(option,request.amount,outcome==="critical");
     if (rollError) throw new Error(rollError);
     // A smite needs one of its slot levels; the bonus and the on-hit effect exist only where the rider has them.
     const slotLevel = option.slotLevels ? request.slotLevel : null;

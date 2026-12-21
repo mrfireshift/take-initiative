@@ -158,6 +158,7 @@ import { rangerSpellStatus } from "./rangerSpells.js";
 import { ADDITIONAL as RANGER_ADDITIONAL } from "./rangerSpellOptions.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
 import { colossusReach } from "./transformationTokenSizeCore.js";
+import { MIGHTY, PUSH_SWARM, STEP_SWARM } from "./rangerSwarm.js";
 import { MISTY_WANDERER } from "./rangerFeyMagic.js";
 import { TWIST, rangerSpellDC } from "./rangerHunterDefense.js";
 import { coverSave, BULWARK, POWER, MIND, LEAP, MOVING, leapRange } from "./psiWarrior.js";
@@ -2660,6 +2661,23 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   const place = document.createElement("button");
   place.type = "button";
   place.textContent = leap ? "Teletrasporta" : score.placeLabel || (score.place === "wisp" ? "Evoca lo spirito" : "Sposta");
+  let prone;
+  if (score.id===PUSH_SWARM || score.id===STEP_SWARM) {
+    const mighty=getEnabledClassFeatures(profile).some(f=>f.id===MIGHTY);
+    const start="Una volta nel tuo turno dopo un colpo, in alternativa alle altre opzioni dello sciame. ";
+    if (score.id===PUSH_SWARM) {
+      note.textContent=start+"Seleziona il bersaglio. TS Forza CD "+(rangerSpellDC(profile) ?? "da verificare")+". Se fallisce scegli una casella entro 4,5 m in orizzontale.";
+      place.textContent="TS fallito · sposta";
+      if (mighty) {
+        const label=document.createElement("label");
+        prone=document.createElement("input");
+        prone.type="checkbox";
+        label.append(prone," Anche Prono se il TS fallisce");
+        controls.append(label);
+      }
+    } else note.textContent=start+"Spostati in orizzontale fino a 1,5 m."+
+      (mighty?" Mezza copertura fino all’inizio del prossimo turno.":"");
+  }
   if (score.id===MISTY_WANDERER) {
     note.textContent="Solo per un lancio già risolto al tavolo. Sposta le pedine senza spendere usi o slot. Il passeggero selezionato resta sullo stesso lato.";
     place.textContent="Solo spostamento · 9 m";
@@ -2678,6 +2696,7 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
       return;
     }
     const manualSpeed=walk?.value;
+    const knockDown=!!prone?.checked;
     const rangeFeet=score.id===WILD_SURGE+"-risultato-3" ? 35 : flight ? Math.ceil(leapRange(item.metadata[META_KEY].initiativeCard,manualSpeed)/0.3) : placeRangeFeet(score);
     if (flight && !rangeFeet) {
       $("classFeatureRunStatus").textContent="Indica la velocità di camminare.";
@@ -2691,11 +2710,16 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
       return;
     }
     const position = await pickFeatureCell(score.place === "push" ? targetIds[0] : sourceId, speciesTeleportRuleId({ speciesTeleport: { rangeFeet } }), { cancelled: `${score.name}: annullato.` });
-    if (position) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, position, targetIds, manualSpeed }), `${score.name}: fatto.`);
+    if (position) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, position, targetIds, manualSpeed, prone:knockDown }), `${score.name}: fatto.`);
   });
   controls.append(note);
   if (walk) controls.append(walk);
   if (!over) controls.append(place);
+  if (score.id===PUSH_SWARM) controls.append(classFeatureButton("TS superato","Registra l’uso in turno senza spostare il bersaglio.",async()=>{
+    const sourceId=item.id;
+    const targetIds=await placeTargetIds(sourceId,PUSH_SWARM);
+    await placeClassFeatureVisual({sourceId,featureId:PUSH_SWARM,targetIds,trackOnly:true});
+  },"Sciame Riunito · TS superato."));
   if (!over && (flight || score.id===MOVING)) {
     controls.append(classFeatureButton(flight?"Attiva volo · bonus":"Oggetto Minuscolo · mano",
       "Registra l’uso senza spostare una pedina",

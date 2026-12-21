@@ -182,3 +182,31 @@ test("BA7c1 · Furia Divina sul primo colpo con arma del turno, tipo stabile, cr
   assert.equal(choices(missed,ghoulTurn).available,false);
   assert.equal(choices(missed,null).mandatory,false);
 });
+
+test("R11e · Sciame Riunito richiede un colpo nel proprio turno e condivide il limite con il movimento",()=>{
+  const subclassId="ranger-custode-degli-sciami",swarm=subclassId+"-sciame-riunito",id=swarm+"-danni-aggiuntivi";
+  const keeper=level=>actor([{classId:"ranger",level,subclassId}]);
+  const pick=(sourceItem,action=bow,turnState=ownTurn)=>option(pcAttackRiderOptions({sourceItem,action,targetItem:ghoul(),turnState}),id);
+  assert.ok(!pick(keeper(2)));
+  assert.equal(pick(keeper(10)).dice,"1d6");
+  const sourceItem=keeper(11);
+  const option11=pick(sourceItem);
+  assert.equal(option11.dice,"1d8");
+  assert.deepEqual(option11.types,["piercing"]);
+  assert.ok(pick(sourceItem,{...bow,spellAttack:true}).available);
+  assert.ok(!pick(sourceItem,{...bow,save:"str",saveDC:15}).available);
+  assert.ok(!pick(sourceItem,bow,ghoulTurn).available);
+  const roll=(amount,outcome="hit")=>plan({sourceItem,action:bow,outcome,riders:[{id,amount,type:"piercing"}]});
+  assert.throws(()=>roll(9),/Sciame/);
+  assert.throws(()=>roll(17,"critical"),/Sciame/);
+  const result=roll(13,"critical");
+  assert.equal(result.change.afterHP,10);
+  const spent=after(result,sourceItem);
+  assert.equal(pick(spent).available,false);
+  assert.equal(pick(spent,bow,{...ownTurn,round:3}).available,true);
+  const configured=keeper(11);
+  Object.assign(configured.metadata[META].initiativeCard,{classFeaturesConfigured:true,enabledClassFeatureIds:[swarm,id]});
+  assert.equal(pick(configured).dice,"1d6");
+  configured.metadata[META].initiativeCard.enabledClassFeatureIds=[id];
+  assert.ok(!pick(configured)?.available);
+});

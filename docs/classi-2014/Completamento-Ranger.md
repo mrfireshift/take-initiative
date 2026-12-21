@@ -30,7 +30,7 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 | R8 | Completato | [Viandante dell’Orizzonte](https://dnd5e.wikidot.com/ranger:horizon-walker) e [Uccisore di Mostri](https://dnd5e.wikidot.com/ranger:monster-slayer). Marchi, danni, conversione di tipo, teletrasporti, informazioni, difese e interruzioni. |
 | R9 | Completato | Opzioni di Tasha disattivate in partenza. Sostituzioni di Nemico Prescelto, Esploratore Nato, Consapevolezza Primordiale e Nascondersi in Piena Vista. Ampliamento della lista anticipato in R2b, focus, nuovi stili e versatilità. |
 | R10 | Completato | [Compagno Primordiale](https://dnd5e.wikidot.com/ranger:beast-master) di Tasha. Tre forme, statistiche derivate, comandi alternativi, sostituzione del compagno PHB, ripristino e morte. |
-| R11 | R11a–R11d completati | [Viandante Fatato](https://dnd5e.wikidot.com/ranger:fey-wanderer) e [Custode degli Sciami](https://dnd5e.wikidot.com/ranger:swarmkeeper). Prove sociali, danni, evocazione, TS, condizioni, movimento, copertura e reazioni. |
+| R11 | R11a–R11f completati | [Viandante Fatato](https://dnd5e.wikidot.com/ranger:fey-wanderer) e [Custode degli Sciami](https://dnd5e.wikidot.com/ranger:swarmkeeper). Prove sociali, danni, evocazione, TS, condizioni, movimento, copertura e reazioni. |
 | R12 | Aperto | Verifica del catalogo esteso, tutti i livelli e le scelte, multiclasse, importazione, riposi e annullamento. Trasferire le questioni residue al registro comune. |
 
 ## R1 · nemici e ambienti
@@ -227,3 +227,10 @@ Il promemoria del vantaggio contro Affascinato e Spaventato compare anche nei pa
 - Dal livello 11 Evoca Folletto è aggiuntivo, senza componenti materiali, con un lancio gratuito per riposo lungo. Anche spendendo uno slot superiore si può scegliere un minuto senza concentrazione. In questo caso il tracker conserva l’eventuale concentrazione in corso.
 - Dal 15° Passo Velato ha lanci gratuiti pari al modificatore di Saggezza (minimo uno) per riposo lungo. Anche con slot si può portare una creatura consenziente, visibile e adiacente. Il pannello controlla le posizioni alla conferma e permette di annullare insieme spostamenti e spesa. Per un lancio già risolto al tavolo resta il solo spostamento.
 - [Regole](../../test/rangerFey.test.js), [pannello](../../test/spellUnifiedPanelController.test.js) e [annullamento](../../test/teleportUndoIntegration.test.js). In Chrome sul VTT, verificati i 10 round senza concentrazione e il teletrasporto con passeggero, con spesa di un solo uso in entrambi i casi. Entrambe le build riuscite. Su 8151 test, Owlbear ne supera 8142 e ne salta 9, VTT ne supera 8150 e ne salta uno.
+
+## R11e–R11f · Sciame Riunito e Sciame Possente
+
+- Dopo un colpo nel proprio turno, anche con attacco con incantesimo, il Ranger può scegliere in Attacchi 1d6 perforanti, 1d8 dall’11°, con due dadi sul critico. Le alternative in Capacità condividono lo stesso uso.
+- La spinta controlla la destinazione entro 4,5 m in orizzontale. Il GM registra il TS Forza contro la CD del Ranger. Un successo consuma l’uso senza spostare la creatura. Dall’11° su un fallimento si può anche applicare Prono.
+- Lo spostamento del Ranger entro 1,5 m in orizzontale assegna dall’11° mezza copertura fino all’inizio del suo prossimo turno. Il +2 a CA e TS Destrezza non si somma alla stessa copertura già presente.
+- [Attacchi](../../test/pcAttackRiders.test.js) e [mappa](../../test/rangerVisual.test.js). In Chrome sul VTT, verificati CD 16 e uso registrato per un TS superato. Entrambe le build riuscite. Su 8153 test, Owlbear ne supera 8144 e ne salta 9, VTT ne supera 8152 e ne salta uno.

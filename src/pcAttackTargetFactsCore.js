@@ -4,7 +4,7 @@
 // target that change its AC (Shield of Faith, Haste, Mage Armor…) are named beside it, never added: the number stays the
 // sheet's (decision of 29/11).
 import { hunterDefenseAgainst } from "./rangerHunterDefense.js";
-import { BULWARK, hasBulwark } from "./psiWarrior.js";
+import { grantsHalfCover, halfCoverSource } from "./psiWarrior.js";
 import { ID } from "./constants.js";
 import { activeTransformation, transformationArmorClassView } from "./transformationFormsCore.js";
 import { pcAttackTargetSaveBonus } from "./pcAttackCore.js";
@@ -44,7 +44,7 @@ export function targetArmorClassEffects(meta,ignoreCover=false,attackerId="") {
   if (hunterDefenseAgainst(meta,attackerId)) effects.set("Difesa dal Multiattacco",{name:"Difesa dal Multiattacco",label:"CA +4",bonus:4});
   const spells = Array.isArray(meta?.[`${ID}/spells`]) ? meta[`${ID}/spells`] : [];
   for (const instance of activeInstances(meta)) {
-    if (ignoreCover && instance.effectId===BULWARK) continue;
+    if (ignoreCover && grantsHalfCover(instance.effectId)) continue;
     const parts = Array.isArray(instance.summaryParts) ? instance.summaryParts : [];
     const part = parts.find((entry) => /armor-class/.test(text(entry?.id)));
     const mechanicsBonus = finite(instance.mechanics?.armorClass?.bonus);
@@ -56,7 +56,7 @@ export function targetArmorClassEffects(meta,ignoreCover=false,attackerId="") {
       ? spells.find((entry) => text(entry?.instanceId) === text(instance.parentEffectId)) : null;
     const spellId = text(instance.spellId) || text(parent?.spellId);
     const spell = spellId ? getSpellDefinition(spellId) : null;
-    const name = text(spell?.displayName) || text(parent?.name) || text(spell?.name) || text(instance.condition)
+    const name = (grantsHalfCover(instance.effectId) && halfCoverSource(meta)) || text(spell?.displayName) || text(parent?.name) || text(spell?.name) || text(instance.condition)
       || text(instance.displayLabel) || spellId;
     if (name && !effects.has(name)) effects.set(name, { name, label, ...armorClassChange(instance, label) });
   }
@@ -157,6 +157,6 @@ export function pcAttackTargetFacts({ targetItem = null, rollsToHit = false, att
     `${name}: tiro salvezza su ${short} ${bonus === null ? "non scritto nella scheda" : signed(bonus)}${dc === null ? "" : ` contro CD ${dc}`}.`,
     ...(need ? [`${name} ${need.charAt(0).toLowerCase()}${need.slice(1)}.`] : []),
   ].join(" ");
-  const influence=ability==="dex" && hasBulwark(meta) ? "Baluardo della Forza · mezza copertura +2"+(bonus===null?"":" inclusa") : "";
+  const influence=ability==="dex" && halfCoverSource(meta) ? halfCoverSource(meta)+" · mezza copertura +2"+(bonus===null?"":" inclusa") : "";
   return { main, influence, need, effects: [], title };
 }

@@ -39,6 +39,7 @@ import {
 import { calculateQuickHPChange, QUICK_HP_MODES, quickHPTempHpPatchField } from "./quickHpCore.js";
 import { getInitiativeCard, initiativeCardBaseExhaustion } from "./initiativeCards.js";
 import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
+import { PUSH_SWARM, STEP_SWARM } from "./rangerSwarm.js";
 import { TWIST, rangerSpellDC } from "./rangerHunterDefense.js";
 import { TIRELESS } from "./rangerOptions.js";
 import { getConditionInstances, refreshConditionLabels } from "./conditions.js";
@@ -853,13 +854,13 @@ export const placeTargetIds = async (sourceId, featureId) => {
 // A feature used at a point chosen on the map (place). The leap moves the token there, the swarm carries a creature (push) or
 // the Ranger (step), in one command that Undo puts back; the spirit waits there until it bursts (burstPlacedFeature). mark and
 // cube only show their clips: at that point, or across the cube drawn there (area: the area tool's preview).
-export async function placeClassFeatureVisual({ sourceId, featureId, position, area = null, targetIds = [], manualSpeed, trackOnly=false } = {}) {
+export async function placeClassFeatureVisual({ sourceId, featureId, position, area = null, targetIds = [], manualSpeed, trackOnly=false, prone=false } = {}) {
   const score = directionFor(featureId);
   if (!score?.place) throw new Error("Questa capacità non ha un punto da scegliere.");
   const cube = score.place === "cube" ? cubePreview(area || {}) : null;
   if (score.place === "cube" && !cube) throw new Error("Scegli il cubo sulla mappa.");
   const point = cube ? cube.destination : { x: Number(position?.x), y: Number(position?.y) };
-  if (trackOnly && ![LEAP,MOVING].includes(featureId)) throw new Error("Serve una destinazione.");
+  if (trackOnly && ![LEAP,MOVING,PUSH_SWARM].includes(featureId)) throw new Error("Serve una destinazione.");
   if (!trackOnly && ![point.x, point.y].every(Number.isFinite)) throw new Error("Scegli il punto sulla mappa.");
   const sceneEpoch = currentSceneEpoch();
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
@@ -904,7 +905,18 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
   if (!carried) throw new Error(score.placeHint);
   const ally = score.place === "leap" ? otherItem : null;
   const bounds = trackOnly ? null : await OBR.scene.items.getItemBounds([carried.id]).catch(() => null);
-  let operations=[];
+  let operations=[], swarmTurn=null,swarmState=null;
+  if (featureId===PUSH_SWARM || featureId===STEP_SWARM) {
+    if (targetIds.length!==(featureId===PUSH_SWARM?1:0)) throw new Error(score.placeHint);
+    const [turn,dpi,scale,items,{swarmMove}]=await Promise.all([currentTurnState(),OBR.scene.grid.getDpi(),
+      OBR.scene.grid.getScale(),OBR.scene.items.getItems(),import("./rangerSwarmMove.js")]);
+    if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+    const move=swarmMove({source:sourceItem,target:otherItem,featureId,point:trackOnly?null:point,turn,items,dpi,scale,eventId,prone});
+    operations=move.operations;
+    swarmState=move.next;
+    if (swarmState) swarmTurn=turn.state;
+    if (trackOnly && !swarmState) throw new Error("Fuori iniziativa un TS riuscito non richiede registrazione.");
+  }
   if ([LEAP,MOVING,THRUST].includes(featureId)) {
     if (featureId===LEAP && targetIds.length) throw new Error("Il Balzo sposta solo il Guerriero.");
     const [dpi,scale,turn]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),currentTurnState()]);
@@ -930,7 +942,7 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
     const since = Date.now();
     const shown = nemesis?.blocked ? {sent:false,rangerReport:"Nemesi degli Incantatori · teletrasporto fallito."}
       : trackOnly ? {sent:false} : show().catch((error) => { console.warn("[class-feature] leap visual:", error?.message || error); return { sent: false }; });
-    const label = `${sourceItem.name || "Personaggio"}: ${name}`+(nemesis?.blocked?" · teletrasporto fallito":"");
+    const label = `${sourceItem.name || "Personaggio"}: ${name}`+(trackOnly && swarmState?" · TS superato":"")+(nemesis?.blocked?" · teletrasporto fallito":"");
     const later = ally ? score.pace.paired : 0;
     const moves = [{ type: "token:teleport", targetId: carried.id, position: point, operationId: eventId, pace: placePace(score.pace, since, later) },
       // Whoever goes along keeps its place beside the character.
@@ -940,12 +952,16 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
       targetIds: [...new Set([...(operations.length?[sourceId]:[]),...(nemesis?.ids || []),...moves.map(move=>move.targetId)])], sceneEpoch,
       sideEffects: trackOnly || nemesis?.blocked?[]:moves,
       ...(wild ? {sceneMetadataPreconditions:wild.sceneMetadataPreconditions,metadataPatches:[{id:sourceId,fields:wild.fields}]} : {}),
+      ...(swarmState ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:swarmTurn[field]})),
+        metadataPatches:[{id:sourceId,fields:{pcAttackState:{mode:"set",value:swarmState,
+          expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"pcAttackState")}}}]} : {}),
       ...(distantTurn ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:distantTurn[field]}))} : {}),
       ...(charge ? {metadataPatches:[{id:sourceId,fields:{pcAttackState:{mode:"set",
         expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"pcAttackState"),
         value:{...sourceItem.metadata[META_KEY].pcAttackState,version:1,monkTurn:charge}}}}]} : {}),
       history: { kind: "class-feature", label, payload: {} } });
     requireAppliedEffectsMutation(mutation);
+    if (operations.length && [PUSH_SWARM,STEP_SWARM].includes(featureId)) await refreshConditionLabels([sourceId,...targetIds]);
     if (featureId===LEAP || nemesis?.ids.length) await refreshConditionLabels([sourceId,...(nemesis?.ids || [])]);
     return shown;
   }

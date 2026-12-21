@@ -41,7 +41,7 @@ import { resolveSpeedCheckTurn } from "./speedCheckCore.js";
 import { MAX_TURN_DASHES, TURN_ACTIONS_STATE_KEY, consoleDashCount } from "./pcAttackTurnDashCore.js";
 import { shadowEnds } from "./warlockCombat.js";
 import { DODGE_CONDITION, HELPED_CONDITION, HELP_TARGET_CONDITION, HIDDEN_CONDITION, consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
-import { hasBulwark } from "./psiWarrior.js";
+import { halfCoverSource } from "./psiWarrior.js";
 import { CRUSHER_CRITICAL_CONDITION, FEATS_FIELD, SLASHER_CRITICAL_CONDITION, sanitizeFeats } from "./featCatalog.js";
 import { getSpellDefinition } from "./spells-srd.js";
 import { spellCanBeReadied } from "./spellCastPhaseCore.js";
@@ -388,9 +388,9 @@ export function ignoresAttackCover(attack,sourceItem) {
 export function pcAttackTargetNotes({ distance = null, attack = null, targetItem = null, sourceItem = null, items = [], map = null, turnState = null } = {}) {
   if (!attack || !targetItem) return [];
   const plane=etherealNote(sourceItem,targetItem,distance);
-  const shield=hasBulwark(targetItem.metadata?.[META_KEY]);
+  const shield=halfCoverSource(targetItem.metadata?.[META_KEY]);
   if (shield && map?.cover==="half") map={...map,cover:null};
-  const stronger=shield && map?.cover==="three-quarters"?" Sostituisce il +2 del Baluardo.":"";
+  const stronger=shield && map?.cover==="three-quarters"?" Sostituisce il +2 della mezza copertura.":"";
   const save = pcAttackSave(attack);
   if (save) {
     const notes = save === "dex" && hasActiveCondition(targetItem, DODGE_CONDITION) ? ["Schivata: vantaggio al TS su Destrezza."] : [];

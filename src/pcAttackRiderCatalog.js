@@ -2,6 +2,7 @@
 // structures the dice of Sneak Attack only; every other value here is read from the printed text (PHB 2014,
 // Xanathar, Tasha) and checked by test/pcAttackRiderCatalog.test.js against the catalog ids.
 // Pure: no SDK, DOM or runtime state.
+import { SWARM, BITES, MIGHTY } from "./rangerSwarm.js";
 import { invocationRuleId } from "./warlockOptions.js";
 import { getClassFeatureDefinition, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { activeClassFeatureInstances, characterClassLevel, resolveClassFeatureDice } from "./classFeatureCore.js";
@@ -42,6 +43,8 @@ export const PC_ATTACK_RIDERS = Object.freeze([
     type: "radiant", limit: null, auto: true, requires: Object.freeze({ range: "melee" }) }),
   colossusSlayer("ranger-cacciatore-preda-del-cacciatore-sterminatore-di-colossi"),
   colossusSlayer("ranger-revised-conclave-del-cacciatore-preda-del-cacciatore-sterminatore-di-colossi"),
+  Object.freeze({id:BITES,label:"Sciame Riunito",dice:Object.freeze({table:Object.freeze({3:"1d6",11:"1d8"})}),
+    type:"piercing",limit:ONCE_PER_OWN_TURN,anyAttack:true,requires:Object.freeze({attackRoll:true})}),
   Object.freeze({ id: "ranger-viandante-fatato-colpi-terribili", label: "Colpi Terribili", dice: Object.freeze({ table: Object.freeze({ 3: "1d4", 11: "1d6" }) }),
     type: "psychic", limit: ONCE_PER_TURN_PER_TARGET }),
   Object.freeze({ id: "barbaro-cammino-dello-zelota-furia-divina", label: "Furia Divina", dice: Object.freeze({ halfLevel: "1d6" }),
@@ -191,6 +194,7 @@ export function pcAttackRiderDice(rider, card = {}, { slotLevel = null, bonus = 
   }
   if (dice.catalog) return resolveClassFeatureDice(feature, build);
   if (dice.fixed) return dice.fixed;
+  if (rider?.id===BITES && level>=11 && !getEnabledClassFeatures(card).some(f=>f.id===MIGHTY)) return "1d6";
   if (dice.table) return tableValue(dice.table, level);
   if (dice.halfLevel) return level ? `${dice.halfLevel}+${Math.floor(level / 2)}` : null;
   if (dice.proficiency) {
@@ -222,7 +226,7 @@ export function pcAttackCriticalDice(value, extraWeaponDice = 0) {
 // The riders of this actor: the curated ones whose class feature is enabled in the Actor Profile.
 export function pcAttackRidersForCard(card = {}) {
   const enabled = new Set(getEnabledClassFeatures(card || {}).map(invocationRuleId));
-  return PC_ATTACK_RIDERS.filter((rider) => enabled.has(rider.id));
+  return PC_ATTACK_RIDERS.filter((rider) => enabled.has(rider.id) && (rider.id!==BITES || enabled.has(SWARM)));
 }
 
 export function pcAttackRiderFeatureActive(meta = {}, featureId, round = null) {

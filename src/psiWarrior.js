@@ -1,3 +1,4 @@
+import { STEP_SWARM } from "./rangerSwarm.js";
 export const PSI="guerriero-guerriero-psionico";
 export const POWER=PSI+"-potere-psionico", DICE=POWER+"-usi", RECOVER=POWER+"-recupero",
   FIELD=POWER+"-campo-protettivo", STRIKE=POWER+"-colpo-psionico", MIND=PSI+"-scudo-mentale";
@@ -8,7 +9,13 @@ export function hasBulwark(meta) {
   return Array.isArray(pills) && pills.some(c=>c?.active!==false && c?.effectId===BULWARK);
 }
 
-export const coverSave=(meta,ability,value)=>ability==="dex" && Number.isFinite(value) && hasBulwark(meta)?value+2:value;
+export const grantsHalfCover=id=>id===BULWARK || id===STEP_SWARM;
+export function halfCoverSource(meta) {
+  if (hasBulwark(meta)) return "Baluardo della Forza";
+  const pills=meta?.conditions?.instances??meta?.conditions;
+  return Array.isArray(pills) && pills.some(c=>c?.active!==false && c?.effectId===STEP_SWARM)?"Sciame Possente":"";
+}
+export const coverSave=(meta,ability,value)=>ability==="dex" && Number.isFinite(value) && halfCoverSource(meta)?value+2:value;
 export const ADEPT=PSI+"-adepto-telecinetico";
 export const LEAP=ADEPT+"-balzo", THRUST=ADEPT+"-spinta", MOVING=POWER+"-movimento-telecinetico";
 export function leapRange(card,manual) {
