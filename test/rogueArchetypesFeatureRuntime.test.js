@@ -51,6 +51,7 @@ const CONDITIONS = {
   "ladro-lama-spirituale-squarciare-la-mente": "Stordito",
   "ladro-fantasma-cammino-fantasma": "Cammino Fantasma",
   "ladro-spadaccino-spavalderia": "Spavalderia",
+  "ladro-spadaccino-manovra-elegante": "Manovra Elegante",
   "ladro-indagatore-combattimento-intuitivo": "Combattimento Intuitivo",
   "ladro-esploratore-maestro-di-imboscate": "Maestro di Imboscate",
 };
@@ -64,7 +65,7 @@ const RESOURCE_ONLY = [
   "ladro-spadaccino-maestro-duellante",
 ];
 
-test("Ladro: il batch implementa 12 capacità degli archetipi non curati", () => {
+test("Ladro: conserva le 16 voci implementate nel catalogo di partenza e verifica gli adattatori attivi", () => {
   const implemented = CLASS_FEATURE_CATALOG.features.filter((entry) =>
     entry.classId === "ladro" && entry.runtimeSupport.status === "implemented"
   );

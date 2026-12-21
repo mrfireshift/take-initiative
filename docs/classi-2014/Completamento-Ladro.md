@@ -26,7 +26,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 | L5 | Completato | [Assassino](https://dnd5e.wikidot.com/rogue:assassin). Competenze, identità, ordine di iniziativa, sorpresa confermata, critico e TS per il raddoppio dei danni. |
 | L6 | Completato | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
 | L7 | Completato | [Indagatore](https://dnd5e.wikidot.com/rogue:inquisitive) e [Pianificatore](https://dnd5e.wikidot.com/rogue:mastermind). Prove, avversario studiato, Aiuto e deviazione. |
-| L8 | L8a–L8d completati | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
+| L8 | L8a–L8f completati | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
 | L9 | Aperto | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
 | L10 | Aperto | Ripetere confronto su 180 profili, importazione, multiclasse, comandi annullabili e indicazioni in scheda. Riunire le decisioni residue nel registro comune. |
 
@@ -147,3 +147,10 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 - Dal 17° l’Esploratore può effettuare un attacco come azione bonus dopo aver usato l’azione Attacco nel proprio turno, anche se ha mancato. Il primo Furtivo conserva il bersaglio. Un eventuale secondo Furtivo richiede questa azione bonus e una creatura diversa.
 - [Prove](../../test/rogueAttack.test.js) di livello, turno, bersaglio e azione bonus. Nel VTT su Chrome due creature distinte sono passate ciascuna da 30 a 13 PF e il secondo attacco ha impegnato il bonus.
 - Entrambe le build riuscite. Su 7913 test, Owlbear ne supera 7904 e ne salta 9, VTT ne supera 7912 e ne salta uno. Ripetuta la suite VTT dopo il mancato completamento della sincronizzazione entro i 30 ms del test A6 bis.
+
+## L8e e L8f · Spadaccino
+
+- Audacia del Fanfarone verifica la distanza dal Ladro e la vicinanza di altre creature. Dopo un mancato Maestro Duellante permette di registrare il nuovo tiro con vantaggio, anche se manca di nuovo. La risorsa si recupera con un riposo breve o lungo.
+- Manovra Elegante impegna il bonus e dà vantaggio alla prossima prova di Atletica o Acrobazia entro fine turno. Le manovre della console consumano il beneficio anche quando la prova fallisce. Per una prova al tavolo si può rimuovere l’effetto dalla scheda.
+- [Attacchi](../../test/rogueAttack.test.js) e [manovre](../../test/rogueSwashbuckler.test.js) verificati. In Chrome sul VTT un mancato seguito dal secondo tiro ha portato il bersaglio da 30 a 25 PF e consumato Maestro Duellante.
+- Entrambe le build riuscite. Su 7920 test, Owlbear ne supera 7911 e ne salta 9, VTT ne supera 7919 e ne salta uno. Ripetuta la suite VTT dopo il limite di tempo del test A6 bis.

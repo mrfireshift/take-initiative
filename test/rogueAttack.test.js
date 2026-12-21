@@ -88,3 +88,16 @@ test("L8d · secondo Furtivo soltanto sul Colpo Improvviso e su un bersaglio div
   assert.equal(get(weapon,sudden(used,creature("B","enemy"))).available,false);
   assert.equal(get(weapon,{...input,sourceItem:used,monkMode:"",turnState:{...input.turnState,current:1}}).available,true);
 });
+
+test("L8e · Audacia misura dal Ladro, anche per la terza creatura e anche se neutrale",()=>{
+  const actor=creature("L","pc",{initiativeCard:{characterBuild:[{classId:"ladro",level:3,subclassId:"ladro-spadaccino"}]}});
+  const other=creature("N","neutral");
+  const hint=(adjacent,extra=1.5,sourceItem=actor)=>get(weapon,{sourceItem,items:[sourceItem,target,other],
+    distance:(a,b)=>a.id==="L"?b.id==="T"?extra:adjacent:1.5}).warning;
+  assert.match(hint(3),/Audacia del Fanfarone.*svantaggio/);
+  for (const n of [1.5,null]) assert.doesNotMatch(hint(n),/Audacia del Fanfarone/);
+  assert.doesNotMatch(hint(3,3),/Audacia del Fanfarone/);
+  assert.doesNotMatch(hint(3,1.5,rogue),/Audacia del Fanfarone/);
+  const miss=buildPcAttackMutation({...plan(0),sourceItem:actor,outcome:"miss",componentAmounts:{},riders:[]});
+  assert.ok(miss.operations.some(o=>o.options?.mechanics?.noOpportunityFrom?.includes("T")));
+});

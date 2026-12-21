@@ -60,3 +60,46 @@ test("L3b · la prova fallita usa 20 anche senza competenza e condivide la riser
     assert.match(pcAttackPreview(args()).blocker,/Colpo di Fortuna/);
   }
 });
+
+const duelPool="ladro-spadaccino-maestro-duellante-usi";
+const duel=async(level=17)=>{
+  await scene(level);
+  meta("r").initiativeCard.characterBuild[0].subclassId="ladro-spadaccino";
+};
+const retry=(attackInstanceId,outcome)=>executePcAttack({sourceId:"r",actionId:"arma",targetId:"t",outcome,
+  componentAmounts:outcome==="miss"?{}:{c1:7},attackInstanceId,duelist:stroke});
+test("L8e · Maestro Duellante conserva il bersaglio, il tiro può anche mancare e si recupera a entrambi i riposi",async()=>{
+  await duel(16);
+  await assert.rejects(retry("low","miss"),/Maestro Duellante/);
+  await duel();
+  const data={...args(),stroke:null,duelist:stroke};
+  assert.ok(pcAttackPreview(data).ready);
+  for (const extra of [{targetId:"x"},{actionId:"y"},{spellId:"z"}]) {
+    const bad={...data,duelist:{...stroke,...extra}};
+    assert.match(pcAttackPreview(bad).blocker,/Maestro Duellante/);
+    assert.throws(()=>buildPcAttackMutation(bad),/Maestro Duellante/);
+  }
+  await retry("again","miss");
+  assert.equal(meta("t").hp,30);
+  assert.equal(meta("r").classFeatureState.resources[duelPool].current,0);
+  await assert.rejects(retry("again2","hit"),/Maestro Duellante/);
+  for (const rest of [shortRestClassFeatureResources,resetClassFeatureResources]) {
+    await rest("r");
+    assert.equal(meta("r").classFeatureState.resources[duelPool].current,1);
+    await retry("again-"+rest.name,"hit");
+    assert.equal(meta("r").classFeatureState.resources[duelPool].current,0);
+  }
+  assert.equal(meta("t").hp,16);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("t").hp,23);
+  assert.equal(meta("r").classFeatureState.resources[duelPool].current,1);
+});
+test("L8e · il secondo tiro può essere critico e dopo un altro errore si può spendere anche Colpo di Fortuna",async()=>{
+  await duel(20);
+  const result=buildPcAttackMutation({...args(),outcome:"critical",stroke:null,duelist:stroke});
+  assert.equal(result.causality.duelist.to,"critical");
+  const both=buildPcAttackMutation({...args(),duelist:stroke});
+  const pools=both.options.metadataPatches[0].fields.classFeatureState.value.resources;
+  assert.equal(pools[pool].current,0);
+  assert.equal(pools[duelPool].current,0);
+});

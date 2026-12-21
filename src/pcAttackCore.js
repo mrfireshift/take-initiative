@@ -17,7 +17,7 @@ import { markTrigger, renewMark, cavalierOpportunity } from "./cavalier.js";
 import { MARK, BEGUILE, BRAMBLES, MAGIC_ARROW } from "./classProgression.js";
 import { ELDRITCH_STRIKE, spendEldritchMark } from "./eldritchStrike.js";
 import { assassination, doubleHit, targetNotActedYet } from "./rogueAssassin.js";
-import { strokeError, spendStroke } from "./rogueLuck.js";
+import { duelistError, spendDuelist, strokeError, spendStroke } from "./rogueLuck.js";
 import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
@@ -1579,7 +1579,7 @@ function pcAttackBypassRows(defenses, raw, bypass, kept, types) {
 // What the GM sees before committing: the defenses that apply, the damage after them and the HP it leaves.
 // The commit recomputes everything from live state; this is a read model only.
 export function pcAttackPreview({
-  assassin = null, stroke = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null,
+  assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null,
   action, spellId = "", sourceItem = null, targetItem = null, outcome = "", amounts = {}, ignoredDefenses = [],
   riders = [], extras = [], turnState = null, weaponCantrip = null, secondaryItem = null, activations = [], tempHpItems = [],
   attackMode = "", modeAmount = "", burstItems = [], spellCast = null, hitEffect = null, reappliedDefenses = [],
@@ -1602,6 +1602,7 @@ export function pcAttackPreview({
   const monk=monkMode ? monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode,targetItem?.id,targetItem) : {};
   const ambush=assassination(assassin,sourceItem,targetItem,turnState,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   const reason = ambush.reason || strokeError(stroke,sourceItem,targetItem,action,spellId,ambush.record?"hit":outcome,pcAttackOutcomesFor(attack).includes("miss"))
+    || duelistError(duelist,sourceItem,targetItem,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"))
     || command.reason || style.reason || kensei.reason || aim.reason || (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss"))
     ? "Fortuna dell’Ubriacone non disponibile." : "")
     || monk.reason;
@@ -1821,7 +1822,7 @@ function carryTurn(meta, turn, next = null) {
 }
 
 export function buildPcAttackMutation({
-  assassin = null, stroke = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null, useReaction = false, vigilant = false,
+  assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null, useReaction = false, vigilant = false,
   action, sourceItem, targetItem, outcome = "", componentAmounts = {}, attackInstanceId,
   ignoredDefenses = [], expectedDefenses, turnState = null, riders = [], extras = [], spellId = "",
   weaponCantrip = null, secondaryItem = null, expectedSecondaryDefenses, activations = [], tempHpItems = [],
@@ -1855,6 +1856,8 @@ export function buildPcAttackMutation({
   if (ambush.reason) throw new Error(ambush.reason);
   const invalidStroke=strokeError(stroke,sourceItem,targetItem,action,spellId,ambush.record?"hit":outcome,pcAttackOutcomesFor(attack).includes("miss"));
   if (invalidStroke) throw new Error(invalidStroke);
+  const invalidDuel=duelistError(duelist,sourceItem,targetItem,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"));
+  if (invalidDuel) throw new Error(invalidDuel);
   if (command.reason) throw new Error(command.reason);
   if (style.reason) throw new Error(style.reason);
   if (kensei.reason) throw new Error(kensei.reason);
@@ -1960,7 +1963,7 @@ export function buildPcAttackMutation({
   if (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss")))
     throw new Error("Fortuna dell’Ubriacone non disponibile.");
   const kiCost = (monk.spend ? 1 : 0) + (aim.ki || 0) + (drunkLuck ? 2 : 0);
-  const featureStateChanged = !!stroke || activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
+  const featureStateChanged = !!duelist || !!stroke || activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
   let featureState = monsterSpend.changed ? monsterSpend.state : activationPlan.state;
   if (kiCost) {
     const card = sourceMeta.initiativeCard;
@@ -1969,6 +1972,7 @@ export function buildPcAttackMutation({
     featureState = planClassFeatureResourceAdjustment(before, getClassFeatureResourcePool(KI_POOL),
       card.characterBuild, {delta:-kiCost}, card.abilityModifiers).state;
   }
+  if (duelist) featureState=spendDuelist(sourceItem,featureState);
   if (stroke) featureState=spendStroke(sourceItem,featureState);
   if (monk.markBonus) {
     const card=sourceMeta.initiativeCard;
@@ -2130,6 +2134,7 @@ export function buildPcAttackMutation({
     ...(!miss && style.bonus ? {fightingStyle:{id:attack.fightingStyle,bonus:style.bonus}} : {}),
     ...(kensei.added || kensei.bonus || parryId || accuracy ? {kensei:{shotRoll,bonus:kensei.bonus,parryId,accuracy}} : {}),
     ...(ambush.record ? {assassin:ambush.record} : {}),
+    ...(duelist ? {duelist:{from:"miss",to:stroke?"miss":outcome,advantage:true}} : {}),
     ...(stroke ? {stroke:{from:"miss",to:outcome}} : {}),
     ...(drunkLuck ? {drunkLuck:{ki:2}} : {}),
     ...(aim.ki ? {focus:aim} : {}),

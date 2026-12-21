@@ -6,6 +6,8 @@
 // bossActionExecutionCore.js); the grapple ends when the target escapes, the grappler lets go, or the grappler is
 // incapacitated (condition:automate, effectsMutationCore.js). Shove: on a success the target is pushed 5 feet away (moved
 // by hand on the map) or knocked Prono. Every attempt, failed ones included, is one command with its History entry.
+import { ELEGANT } from "./rogueOptions.js";
+import { planClassFeatureDeactivation } from "./classFeatureCore.js";
 import { ID } from "./constants.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { isBossActionCreature, bossMetadataSnapshot, bossConditionAppliedAt, bossGroupConditionInstanceId } from "./bossActionExecutionCore.js";
@@ -104,7 +106,7 @@ export function buildPcGrapplePinMutation({ sourceItem, grappledItem, instanceId
   };
   const lastManeuver = { attackInstanceId, kind: "grapple-pin", outcome: "success", targetId: grappledItem.id,
     ...(turn ? { round: turn.round, turnKey: turn.turnKey } : {}) };
-  return {
+  return consumeElegant({
     causality, labelTargetIds: pins.map(({ item }) => item.id),
     operations: [...pins.map(({ item, instanceId: id }) => ({ type: "condition:add", targetIds: [item.id], conditionName: RESTRAINED,
       instanceIds: { [item.id]: id },
@@ -118,7 +120,7 @@ export function buildPcGrapplePinMutation({ sourceItem, grappledItem, instanceId
       metadataPatches: [maneuverStatePatch(sourceItem, lastManeuver)],
       history: { kind: PC_ATTACK_HISTORY_KIND, label, payload: { causality, damageComponents: [] } },
     },
-  };
+  },[sourceItem,grappledItem],turnState);
 }
 
 // Who holds this creature: [{ grapplerId, name, instanceId, escapeDC? }], one row per active Afferrato on it ("" for one
@@ -149,6 +151,35 @@ export function pcManeuverBlocker({ kind = "", sourceItem = null, targetItem = n
   if (kind === "shove" && !PC_SHOVE_EFFECTS.includes(effect)) return "Scegli se spingerlo via o buttarlo Prono.";
   if (!PC_MANEUVER_OUTCOMES.includes(outcome)) return "Scegli l'esito della prova contrapposta.";
   return "";
+}
+
+export function elegantCheck(item,turnState) {
+  const turn=turnOf(turnState);
+  const meta=item?.metadata?.[META_KEY];
+  if (!turn || turn.actorId!==item?.id || meta?.pcAttackState?.monkTurn?.turnKey!==turn.turnKey) return null;
+  return conditionInstancesOf(item).find(c=>active(c) && c.sourceId===item.id && c.effectId===ELEGANT && c.parentEffectId);
+}
+
+// The same opposed check can be recorded by either participant. Release and saving throws are not checks.
+function consumeElegant(plan,participants,turnState) {
+  const item=participants.find(actor=>elegantCheck(actor,turnState));
+  if (!item) return plan;
+  const pill=elegantCheck(item,turnState);
+  const meta=item.metadata[META_KEY];
+  const next=planClassFeatureDeactivation(meta.classFeatureState,pill.parentEffectId);
+  const patches=plan.options.metadataPatches;
+  let patch=patches.find(p=>p.id===item.id);
+  if (!patch) {
+    patch={id:item.id,fields:{}};
+    patches.push(patch);
+  }
+  patch.fields.classFeatureState={value:next.state,expected:bossMetadataSnapshot(meta,"classFeatureState")};
+  plan.causality.maneuver.elegant=item.id;
+  plan.operations.push({type:"condition:remove-instances",removals:[{itemId:item.id,instanceId:pill.id}]});
+  if (!plan.labelTargetIds.includes(item.id)) plan.labelTargetIds.push(item.id);
+  if (!plan.options.targetIds.includes(item.id)) plan.options.targetIds.push(item.id);
+  plan.options.sceneMetadataPreconditions=["round","current"].map(field=>({key:ID+"/state",field,value:turnState[field]}));
+  return plan;
 }
 
 function turnOf(turnState) {
@@ -206,7 +237,7 @@ export function buildPcManeuverMutation({ kind = "", sourceItem, targetItem, out
   const hidden = hiddenPills(sourceItem);
   if (hidden.length) causality.linkEnds = hidden.map((instance) => ({ itemId: sourceItem.id, condition: instance.condition,
     reason: "Ha attaccato: non è più nascosto." }));
-  return {
+  return consumeElegant({
     condition, causality, manualText: maneuver.manual || "",
     labelTargetIds: [...(condition ? [targetItem.id] : []), ...(hidden.length ? [sourceItem.id] : [])],
     operations: [...(condition ? [conditionAdd({ condition, targetItem, sourceItem, attackInstanceId, appliedAt }),
@@ -220,7 +251,7 @@ export function buildPcManeuverMutation({ kind = "", sourceItem, targetItem, out
       history: { kind: PC_ATTACK_HISTORY_KIND, label, payload: { causality, damageComponents: [],
         ...(maneuver.manual ? { manualRemainder: maneuver.manual } : {}) } },
     },
-  };
+  },[sourceItem,targetItem],turnState);
 }
 
 // The end of a grapple, from the console of either creature. sourceItem: the console's actor (the grappler, or the
@@ -269,7 +300,7 @@ export function buildPcGrappleEndMutation({ sourceItem, grappledItem, instanceId
   };
   const lastManeuver = { attackInstanceId, kind: "grapple-end", outcome, targetId: grappledItem.id, ...(grapplerId ? { grapplerId } : {}),
     ...(turn ? { round: turn.round, turnKey: turn.turnKey } : {}) };
-  return {
+  return consumeElegant({
     causality, released: removals, labelTargetIds: [...(removals.length ? [grappledItem.id] : []), ...(grapplerPins.length ? [grappler.id] : [])],
     operations: removals.length || grapplerPins.length ? [{ type: "condition:remove-instances",
       targetIds: [...(removals.length ? [grappledItem.id] : []), ...(grapplerPins.length ? [grappler.id] : [])],
@@ -281,5 +312,5 @@ export function buildPcGrappleEndMutation({ sourceItem, grappledItem, instanceId
       metadataPatches: [maneuverStatePatch(sourceItem, lastManeuver)],
       history: { kind: PC_ATTACK_HISTORY_KIND, label, payload: { causality, damageComponents: [] } },
     },
-  };
+  },outcome==="release" || instance.escapeDC?[]:[grappledItem,grappler],turnState);
 }

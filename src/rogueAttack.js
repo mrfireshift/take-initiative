@@ -1,3 +1,5 @@
+import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { AUDACITY } from "./rogueOptions.js";
 import { distracted } from "./arcaneTrickster.js";
 import { assassinView } from "./rogueAssassin.js";
 import { elusive } from "./rogueDefenses.js";
@@ -29,6 +31,8 @@ export function sneakHint(attack,source,target,items=[],distance,turnState=null)
   const advantages=consumedAdvantagePills({attackerItem:source,targetItem:target,items}).map(p=>p.name);
   if (hiddenPills(source).length) advantages.push("Nascosto");
   if (distracted(target,source)) advantages.push("Ingannatore Versatile");
+  if (hasEffectiveCondition(meta(target).conditions?.instances ?? meta(target).conditions,"Maestro di Imboscate"))
+    advantages.push("Maestro di Imboscate");
   if (assassinView(source,target,turnState)) advantages.push("Assassinare");
   const blocked=elusive(target);
   if (!blocked && advantages.length) notes.push("Vantaggio da verificare · "+advantages.join(", ")+".");
@@ -41,7 +45,17 @@ export function sneakHint(attack,source,target,items=[],distance,turnState=null)
     return Number.isFinite(meters) && meters>=0 && meters<=1.5;
   });
   if (near) notes.push("Nemico del bersaglio entro 1,5 m · "+(near.name || "presente")+".");
-  if (studied(source,target,turnState?.round)) notes.push("Combattimento Intuitivo · Furtivo anche senza vantaggio se non hai svantaggio.");
+  const card=meta(source).initiativeCard;
+  const duel=target && items.some(item=>item.id===target.id) && typeof distance==="function" && card?.characterBuild?.some(c=>c.subclassId==="ladro-spadaccino")
+    && getEnabledClassFeatures(card).some(f=>f.id===AUDACITY)
+    && items.every(item=>{
+      if (item.id===source.id || item.id===target.id) return true;
+      const meters=distance(source,item);
+      return Number.isFinite(meters) && meters>1.5;
+    }) ? distance(source,target):null;
+  if (Number.isFinite(duel) && duel>=0 && duel<=1.5)
+    notes.push("Audacia del Fanfarone · solo il bersaglio entro 1,5 m da te. Furtivo se non hai svantaggio.");
+  else if (studied(source,target,turnState?.round)) notes.push("Combattimento Intuitivo · Furtivo anche senza vantaggio se non hai svantaggio.");
   else notes.push(near?"Conferma l’assenza di svantaggio.":blocked?"Inafferrabile · serve un altro nemico entro 1,5 m senza svantaggio al tiro.":"Serve vantaggio o un altro nemico non incapacitato entro 1,5 m dal bersaglio senza svantaggio al tiro.");
   return notes.join(" ");
 }

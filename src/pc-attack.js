@@ -8,7 +8,7 @@ import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
 import { HAND, AMBUSH_NOTE, ambushSources } from "./arcaneTrickster.js";
 import { HANDS, sneakNote, steadyEyeNote } from "./rogueThief.js";
 import { assassinView } from "./rogueAssassin.js";
-import { strokeAvailable } from "./rogueLuck.js";
+import { duelistAvailable, strokeAvailable } from "./rogueLuck.js";
 import { elusive } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
 import { theftProfile } from "./spellTheft.js";
@@ -79,7 +79,7 @@ import { classFeatureDescription, classFeatureDescriptionsLoaded, classFeatureMi
 import { pcAttackPickerDefault, pcAttackPickerEntries, pcAttackPickerEntryFor, pcAttackPickerTabs } from "./pcAttackPickerCore.js";
 import { spellGrantedActionsForItem } from "./spellGrantedActionsCore.js";
 import { PC_MANEUVER_CONTEST, PC_MANEUVER_NOTES, PC_MANEUVER_OUTCOMES, PC_MANEUVER_OUTCOME_LABELS, PC_SHOVE_EFFECTS, PC_SHOVE_EFFECT_LABELS,
-  pcAttackManeuverEntries, pcGrappleHolds, pcGrapplePinOffered, PC_GRAPPLE_PIN_NOTE, pcGrapplesOn, pcManeuverBlocker, pcManeuverLabel } from "./pcAttackManeuverCore.js";
+  elegantCheck, pcAttackManeuverEntries, pcGrappleHolds, pcGrapplePinOffered, PC_GRAPPLE_PIN_NOTE, pcGrapplesOn, pcManeuverBlocker, pcManeuverLabel } from "./pcAttackManeuverCore.js";
 import { PC_STABILIZE_OUTCOMES, PC_STABILIZE_OUTCOME_LABELS } from "./pcAttackTurnActionCore.js";
 import { PC_HELP_MODES, PC_HELP_MODE_LABELS, PC_READY_SPELL_NOTE, PC_TURN_ACTION_NOTES, ignoresAttackCover, pcAttackTargetNotes, pcAttackTurnActionEntries,
   pcTurnActionBlocker, pcTurnActionLabel, pcTurnActionTurnBlocker, pcDwarvenFortitudeOffered, pcDwarvenFortitudePlan } from "./pcAttackTurnActionCore.js";
@@ -94,7 +94,7 @@ import { wardingInputs } from "./wardingManeuver.js";
 import { deflectInputs } from "./monkDefenseInputs.js";
 import { isMissileReturn, rangedWeapon } from "./monkDefenseCore.js";
 import { isDamageRollReaction } from "./damageReactionCore.js";
-import { loadMonsterReactions, loadReactionSceneGrid } from "./reactionSceneContext.js";
+import { loadMonsterReactions, readReactionGrid, reactionDistanceFunction } from "./reactionSceneContext.js";
 import { pcBreathAreaRuleId, pcMonsterAreaRuleId } from "./pcAttackBreathId.js";
 import "./popoverDrag.js";
 import { perfBootPage } from "./perfProbe.js";
@@ -147,7 +147,7 @@ export function defaultCantripId(action,sourceItem,pickerEntries=[]) {
 }
 // The map selection drives the target until the GM has decided something for this attack. An outcome the console pressed
 // itself, because it is the only one, is no decision.
-const draftLocked=draft=>!!draft.redirected || (!!draft.outcome && !draft.onlyOutcome) || Object.values(draft.amounts).some(value=>value!=="")
+const draftLocked=draft=>!!draft.duelist || !!draft.redirected || (!!draft.outcome && !draft.onlyOutcome) || Object.values(draft.amounts).some(value=>value!=="")
   || Object.values(draft.riders).some(rider=>rider.on && !rider.auto) || Object.values(draft.activations || {}).some(activation=>activation.on) || draft.extras.length>0
   // An area attack's saves (Immune is the console's own, not the GM's).
   || Object.values(draft.area?.members || {}).some(member=>member.on && member.outcome && member.outcome!=="immune");
@@ -501,8 +501,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const reactionPrompt=createReactionPrompt($("pc-attack-reaction-prompt"),{documentRef,onUse:candidate=>useReactionPrompt(candidate),
     ignoreHint:()=>readyHoldPromptEvent()?"Prepara senza usarla vale come Ignora.":REACTION_PROMPT_CONSOLE_HINT});
   // Lot R3a: the distance between two creatures, read once from the grid, for a reaction on an ally within a few meters.
-  let reactionDistance=null;
-  if($("pc-attack-reaction-prompt")) void loadReactionSceneGrid(api).then(distance=>{reactionDistance=distance;reactionPrompt.update(reactionPromptContext());}).catch(()=>{});
+  let reactionDistance=null, meleeDistance=null;
+  if($("pc-attack-reaction-prompt")) void readReactionGrid(api).then(grid=>{
+    reactionDistance=reactionDistanceFunction(grid);
+    meleeDistance=reactionDistanceFunction({...grid,squares:true});
+    reactionPrompt.update(reactionPromptContext());
+    if(draft && presentation?.action && attackerCard()?.characterBuild?.some(c=>c.classId==="ladro")) updateRiders();
+  }).catch(()=>{});
   // Lot R4: the monsters' reactions from their stat blocks (only with the "Mostri" switch on), read again on refresh.
   let reactionMonsters={},reactionMonstersSignature="";
   function loadReactionMonsters() {
@@ -568,7 +573,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   const typedAttack=()=>pcAttackWithSpellType(resolved(),draft?.spell?.damageType);
   function preview() {
-    return pcAttackPreview({action:presentation?.action,...kenseiRequest(),assassin:draft?.assassin,stroke:draft?.stroke,focus:draft?.focus,drunkLuck:draft?.drunkLuck,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
+    return pcAttackPreview({action:presentation?.action,...kenseiRequest(),assassin:draft?.assassin,stroke:draft?.stroke,duelist:draft?.duelist,focus:draft?.focus,drunkLuck:draft?.drunkLuck,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
       amounts:draft?.amounts,ignoredDefenses:draft?.ignored,riders:chosenRiders(draft),extras:chosenExtras(draft),turnState:presentation?.turnState,
       weaponCantrip:chosenWeaponCantrip(draft),secondaryItem:targetById(secondaryTargetId()),activations:chosenActivations(draft),
       tempHpItems:presentation?[presentation.item,...presentation.targets]:[],attackMode:draft?.attackMode || "",modeAmount:draft?.modeAmount ?? "",
@@ -619,7 +624,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   const wovenOptions=()=>pcAttackWeaponCantripOptions(presentation?.action,attackerCard());
   function riderOptions() {
-    return pcAttackRiderOptions({items:presentation?.targets || [],monkMode:draft?.monkMode,distance:reactionDistance,monkAbility:draft?.monkAbility,action:presentation?.action,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
+    return pcAttackRiderOptions({items:presentation?.targets || [],monkMode:draft?.monkMode,distance:meleeDistance,monkAbility:draft?.monkAbility,action:presentation?.action,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
       targetItem:isArea()?null:targetById(draft?.targetId),turnState:presentation?.turnState});
   }
   const rawAttack=()=>fireSnakeStrike(pcAttackResolvedAction(presentation?.action,draft?.spellId,draft?.attackMode || ""),
@@ -717,6 +722,21 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     deathSave.value=draft?.assassin?.save || "";
     $("rogue-death-dc").textContent="Colpo Mortale · TS Cos "+(view?.dc?"CD "+view.dc:"CD 8 + Des + competenza");
   }
+  const duelist=$("rogue-duelist");
+  duelist?.addEventListener("change",()=>{
+    if (!draft || busy || invalidated) return;
+    if (duelist.checked && draft.outcome==="miss" && duelistAvailable(presentation?.item)) {
+      draft.duelist={targetId:draft.targetId,actionId:presentation.action.id,spellId:draft.spellId || ""};
+      draft.outcome="";
+      delete draft.focus;
+      delete draft.missedTotal;
+    } else if (draft.duelist) {
+      delete draft.duelist;
+      delete draft.stroke;
+      draft.outcome="miss";
+    }
+    renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();
+  });
   const stroke=$("rogue-stroke");
   stroke?.addEventListener("change",()=>{
     if (!draft || busy || invalidated) return;
@@ -732,6 +752,18 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const luck=$("monk-luck");
   luck?.addEventListener("change",()=>{draft.drunkLuck=luck.checked;renderState();});
   function renderAim() {
+    if (duelist) {
+      const used=draft?.duelist;
+      if (used && (draft.targetId!==used.targetId || (draft.spellId || "")!==used.spellId || presentation?.action?.id!==used.actionId)) {
+        delete draft.duelist;
+        delete draft.stroke;
+        draft.outcome="";
+        renderOutcomes();renderDamage();updateRiders();updateActivations();
+      }
+      duelist.checked=!!draft?.duelist;
+      duelist.parentElement.hidden=!duelist.checked && (!draft?.targetId || draft.outcome!=="miss" || !duelistAvailable(presentation?.item));
+      duelist.disabled=busy || invalidated;
+    }
     if (stroke) {
       const used=draft?.stroke;
       if (used && (draft.targetId!==used.targetId || (draft.spellId || "")!==used.spellId
@@ -2071,7 +2103,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     $("pc-attack-subtitle").textContent=pickerNamesRange?"":`${pickerNamesEntry?"":`${entry.label} · `}Attacco speciale in mischia`;
     // Rebuilt only when what it shows changes: a live update never eats a click in flight or closes the open select.
     const strength=[presentation.item,targetById(maneuverDraft.targetId)].map(item=>{
-      const note=athleticsNote(item?.metadata?.[META_KEY]?.initiativeCard);
+      const note=[athleticsNote(item?.metadata?.[META_KEY]?.initiativeCard),elegantCheck(item,presentation.turnState)
+        && "Manovra Elegante · vantaggio alla prossima prova di Atletica o Acrobazia"].filter(Boolean).join(" · ");
       return note && (item.name || item.id)+" · "+note;
     }).filter(Boolean).join(". ");
     const signature=JSON.stringify([kind,strength,presentation.targets.map(item=>[item.id,bossTargetLabel(item)]),maneuverDraft.targetId,maneuverDraft.outcome,
@@ -2141,7 +2174,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // Squat Nimbleness (lot F2-1): the advantage on the actor's own escape, in its row and its tooltip.
     const squat=on.length?pcAttackGrappleEscapeAdvantage(attackerCard()):"";
     const strength=[presentation.item,...holds.map(h=>targetById(h.targetId))].map(item=>{
-      const note=athleticsNote(item?.metadata?.[META_KEY]?.initiativeCard);
+      const note=[athleticsNote(item?.metadata?.[META_KEY]?.initiativeCard),elegantCheck(item,presentation.turnState)
+        && "Manovra Elegante · vantaggio alla prossima prova di Atletica o Acrobazia"].filter(Boolean).join(" · ");
       return note && (item.name || item.id)+" · "+note;
     }).filter(Boolean).join(". ");
     const signature=JSON.stringify([holds,on,busy,invalidated,squat,strength]);
@@ -3054,6 +3088,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         draft.ignored=[];draft.reapplied=[];
         draft.damageReactions=[];
         if(draft.focus)draft.focus.target=draft.targetId;
+        if(draft.duelist)draft.duelist.targetId=draft.targetId;
         renderOutcomes();renderDamage();renderLive();renderMirrorImage();
         if (misdirect) {
           setStatus("Fuorviare · reazione spesa. Risolvi il tiro contro la creatura che dava copertura.","ok");return;
@@ -4032,7 +4067,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const hitEffect=resolved()?.onHit && ["hit","critical"].includes(draft.outcome) && draft.hitEffect
       ?{saveOutcome:draft.hitEffect.saveOutcome,amounts:Object.fromEntries(Object.entries(draft.hitEffect.amounts).filter(([,value])=>value!=="").map(([id,value])=>[id,Number(value)]))}:null;
     const request={sourceId,actionId,targetId:draft.targetId,outcome:draft.outcome,
-      ...kenseiRequest(),...(draft.assassin?{assassin:draft.assassin}:{}),...(draft.stroke?{stroke:draft.stroke}:{}),...(draft.drunkLuck?{drunkLuck:true}:{}),...(draft.focus?{focus:draft.focus}:{}),...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
+      ...kenseiRequest(),...(draft.assassin?{assassin:draft.assassin}:{}),...(draft.stroke?{stroke:draft.stroke}:{}),...(draft.duelist?{duelist:draft.duelist}:{}),...(draft.drunkLuck?{drunkLuck:true}:{}),...(draft.focus?{focus:draft.focus}:{}),...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
       componentAmounts:draft.outcome==="miss"?{}:Object.fromEntries(Object.entries(draft.amounts).map(([id,value])=>[id,Number(value)])),
       ignoredDefenses:[...draft.ignored],reappliedDefenses:[...(draft.reapplied || [])],expectedDefenses:view.profileDefenses,expectedAction:presentation.action,
       riders:chosenRiders(draft).map(rider=>({...rider,amount:Number(rider.amount)})),

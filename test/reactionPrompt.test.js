@@ -310,3 +310,17 @@ test("BA7b3 · l’avviso del Mare raccoglie il TS e inoltra al runtime la creat
   await use.click();
   assert.deepEqual(applied,["hero","orc","mare","failed"]);
 });
+
+test("L8e · stessa griglia per la portata in caselle dello Spadaccino e quella circolare delle reazioni",async()=>{
+  const {readReactionGrid}=await import("../src/reactionSceneContext.js");
+  let reads=0;
+  const grid=await readReactionGrid({scene:{grid:{getDpi:()=>{reads++;return 150;},
+    getScale:()=>{reads++;return {parsed:{multiplier:5,unit:"ft"}};}}}});
+  const a={position:{x:0,y:0}},b={position:{x:150,y:150}};
+  assert.equal(reactionDistanceFunction({...grid,squares:true})(a,b),1.5);
+  assert.equal(reactionDistanceFunction(grid)(a,b),1.5,"prima diagonale adiacente anche per le reazioni");
+  const far={position:{x:300,y:300}};
+  assert.equal(reactionDistanceFunction({...grid,squares:true})(a,far),3);
+  assert.ok(reactionDistanceFunction(grid)(a,far)>3);
+  assert.equal(reads,2);
+});

@@ -29,12 +29,16 @@ export function reactionDistanceFunction({ dpi = 1, scale = null, squares = fals
   };
 }
 
-export async function loadReactionSceneGrid(obr = OBR, { squares = false } = {}) {
+export async function readReactionGrid(obr = OBR) {
   const [dpi, scale] = await Promise.all([
     settled(() => obr.scene.grid.getDpi(), 1),
     settled(() => obr.scene.grid.getScale(), { parsed: { multiplier: 1, unit: "" } }),
   ]);
-  return reactionDistanceFunction({ dpi, scale, squares });
+  return {dpi,scale};
+}
+
+export async function loadReactionSceneGrid(obr = OBR, { squares = false } = {}) {
+  return reactionDistanceFunction({ ...await readReactionGrid(obr), squares });
 }
 
 export async function loadReactionSceneContext(obr = OBR) {

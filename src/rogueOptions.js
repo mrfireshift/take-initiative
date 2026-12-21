@@ -8,7 +8,13 @@ export const eyePool={id:EYE+"-usi",name:"Occhio Infallibile",classId:"ladro",
   capacity:{type:"formula",expression:"max(1, modificatore_saggezza)"},
   refresh:[{event:"riposo_lungo",amount:"massimo"}]};
 
+export const ELEGANT="ladro-spadaccino-manovra-elegante";
 export function withRogueRules(feature) {
+  if (feature.id===ELEGANT) return {...feature,quickActionEligible:true,trackingMode:"active",
+    effectPlan:{kind:"condition",conditionName:feature.name,effectKind:"buff",
+      detail:"Vantaggio alla prossima prova di Acrobazia o Atletica entro fine turno. Dopo una prova al tavolo rimuovi l’effetto."},
+    duration:{rounds:null,timing:"turn-end"},runtimeSupport:{status:"implemented",adapter:"condition",reason:null},
+    automationLevel:"assistita",missingForExecution:[]};
   if (feature.id!==EYE) return feature;
   return {...feature,trackingMode:"instant",effectPlan:{kind:"none"},
     description:"Se non sei accecato o assordato, percepisci gli inganni magici e i mutaforma trasformati entro 9 m. Il GM conferma la presenza senza svelarne la natura.",
@@ -26,4 +32,12 @@ export function deceitNote(id) {
   if (id==="detect-thoughts") return "Anima Ingannevole · serve il consenso del Ladro. Per simulare pensieri opponi Inganno a Intuizione.";
   if (id==="zone-of-truth") return "Anima Ingannevole · nessuna costrizione magica a dire la verità. Verifica al tavolo il divieto di mentire.";
   return "";
+}
+
+export const DUELIST="ladro-spadaccino-maestro-duellante";
+export const AUDACITY="ladro-spadaccino-audacia-del-fanfarone";
+export function rogueRecovery(pool) {
+  return pool.id===DUELIST+"-usi"?{...pool,refresh:[
+    {event:"riposo_breve",amount:"massimo"},{event:"riposo_lungo",amount:"massimo"},
+  ]}:pool;
 }
