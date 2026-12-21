@@ -1,0 +1,58 @@
+import { CREATURE_TYPES, creatureTypeOf } from "./transformationFormsCore.js";
+
+export const FAVORED="ranger-nemico-prescelto";
+export const NATURAL="ranger-esploratore-nato";
+export const terrains={arctic:"Artico",coast:"Costa",desert:"Deserto",forest:"Foresta",
+  grassland:"Prateria",mountain:"Montagna",swamp:"Palude",underdark:"Sottosuolo"};
+export const enemyLevels=[1,6,14],terrainLevels=[1,6,10];
+const clean=s=>typeof s==="string"?s.trim().slice(0,64):"";
+const normalize=s=>clean(s).toLocaleLowerCase("it");
+const three=value=>Array.isArray(value)?value.slice(0,3):[];
+
+// Keep slot positions, including unfinished choices and higher levels temporarily out of reach.
+export function sanitizeRangerTraining(value) {
+  const regions=three(value?.terrains).map(id=>typeof id==="string" && Object.hasOwn(terrains,id)?id:"");
+  const enemies=three(value?.enemies).map(e=>{
+    if (typeof e?.type!=="string" || !Object.hasOwn(CREATURE_TYPES,e.type)) return null;
+    const language=clean(e.language);
+    return {type:e.type,...(language?{language}:{}),
+      ...(e.type==="humanoid"?{first:clean(e.first),second:clean(e.second)}:{})};
+  });
+  return {...(regions.some(Boolean)?{terrains:regions}:{}),...(enemies.some(Boolean)?{enemies}:{})};
+}
+
+export function rangerTrainingView(card,features) {
+  const level=card?.characterBuild?.find?.(c=>c?.classId==="ranger")?.level || 0;
+  const count=(id,levels)=>level && features.some(f=>f.id===id)?levels.filter(n=>level>=n).length:0;
+  const enemyCount=count(FAVORED,enemyLevels),terrainCount=count(NATURAL,terrainLevels);
+  const saved=sanitizeRangerTraining(card?.rangerTraining);
+  const regions=[...new Set((saved.terrains||[]).slice(0,terrainCount).filter(Boolean))];
+  const seen=new Set(),enemies=[],warnings=[];
+  for (const e of (saved.enemies||[]).slice(0,enemyCount)) {
+    if (!e) continue;
+    const ids=e.type==="humanoid"?[e.first,e.second].map(normalize).map(name=>name?"humanoid:"+name:""):[e.type];
+    if (new Set(ids).size<ids.length || ids.some(id=>!id || seen.has(id))) continue;
+    for (const id of ids) seen.add(id);
+    enemies.push(e);
+  }
+  if (enemyCount>enemies.length) warnings.push("Nemico Prescelto · scegli tipi distinti o due stirpi umanoidi diverse per scelta.");
+  if (terrainCount>regions.length) warnings.push("Esploratore Nato · scegli "+terrainCount+" ambienti distinti.");
+  return {enemyCount,terrainCount,enemies,terrains:regions,warnings};
+}
+
+export function enemyLabel(e) {
+  return e.type==="humanoid"?e.first+" e "+e.second:CREATURE_TYPES[e.type];
+}
+
+// null means that the table needs to identify the creature, including untranslated ancestry labels.
+export function enemyMatch(data,meta) {
+  const raw=meta?.creatureType || meta?.creatureTypeName || meta?.creatureTypeLabel || meta?.initiativeCard?.monster?.type;
+  const {type}=creatureTypeOf(raw);
+  if (!type || !Object.hasOwn(CREATURE_TYPES,type)) return null;
+  const same=data.enemies.filter(e=>e.type===type);
+  if (!same.length) return data.enemyCount>data.enemies.length?null:false;
+  if (type!=="humanoid") return true;
+  const tags=typeof raw==="string"?raw.match(/\(([^()]*)\)/u)?.[1]?.split(","):raw?.tags;
+  if (!Array.isArray(tags)) return null;
+  return same.some(e=>[e.first,e.second].some(s=>tags.some(t=>normalize(t)===normalize(s)))) || null;
+}

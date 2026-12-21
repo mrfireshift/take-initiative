@@ -146,6 +146,7 @@ import { MANIPULATOR } from "./rogueOptions.js";
 import { KNOW, RELENTLESS, comparisons, mentalComparisons, compareEnemy, maneuverForm, relentlessOperation } from "./battleMaster.js";
 import { thiefJump } from "./rogueThief.js";
 import { STROKE, strokeAvailable } from "./rogueLuck.js";
+import { rangerEditor } from "./rangerTrainingControls.js";
 import { expertiseEditor, expertiseSummary } from "./classExpertiseControls.js";
 import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
@@ -325,6 +326,7 @@ let quickActionLaunching = false;
 let classFeatureMutating = false;
 let currentRoundValue = 1;
 let expertiseDraft=null;
+let rangerDraft=null;
 let draftEnabledFeatureIds = new Set();
 let draftKnownAvailableFeatureIds = new Set();
 let requestedFeature = initiativeCardSearchParams.get("feature") || "";
@@ -6298,7 +6300,9 @@ function syncExpertise() {
   if (!expertiseDraft || !editing) return;
   const draft=draftStyleProfile();
   draft.abilityModifiers=Object.fromEntries(ABILITY_KEYS.map(key=>[key,$("ability-"+key)?.value ?? ""]));
-  expertiseDraft.sync(draft,draftMonsterProfile ? [] : getEnabledClassFeatures(draft));
+  const features=draftMonsterProfile ? [] : getEnabledClassFeatures(draft);
+  expertiseDraft.sync(draft,features);
+  rangerDraft?.sync(draft,features);
 }
 
 function previewClassSpells() {
@@ -7196,6 +7200,7 @@ function setEditing(active) {
   for (const field of PASSIVE_SKILL_FIELDS) $(`${field}Input`).value = profile[field] ?? "";
   $("speedInput").value = profile.speed ?? "";
   expertiseDraft=expertiseEditor($("expertiseEditor"),profile,syncExpertise);
+  rangerDraft=rangerEditor($("rangerTrainingEditor"),profile,syncExpertise);
   $("zealotDamage").value = profile.zealotDamage || "";
   $("barbarianEquipment").value = profile.barbarianEquipment || "";
   for (const key of ["str","con"]) $("score-"+key).value=profile.barbarianScores?.[key] ?? "";
@@ -7885,6 +7890,7 @@ $("statblockReread")?.addEventListener("click", () => void rereadMonsterOriginal
 // read before anything is written; it throws on a field the GM must fix.
 function collectCardFields() {
   const savingThrows = Object.fromEntries(SAVE_KEYS.map((key) => [key, $(`save-${key}`).value]));
+  const rangerTraining=rangerDraft?.collect() ?? profile?.rangerTraining ?? {};
   const classExpertise=expertiseDraft?.collect() ?? profile?.classExpertise ?? {};
   const characterBuild = collectCharacterBuildEditor({ validate: true });
   const damageDefenses = collectDamageDefenses();
@@ -7938,6 +7944,7 @@ function collectCardFields() {
     ...(!$("kensei-training").hidden || profile.monkKensei ? {monkKensei:collectKensei()} : {}),
     ...((!$("barbarianTraining").hidden && !$("barbarianScores").hidden && ($("score-str").value || $("score-con").value)) ||
         Object.hasOwn(profile,"barbarianScores") ? {barbarianScores:draftBarbarianScores()} : {}),
+    ...(Object.keys(rangerTraining).length || Object.hasOwn(profile,"rangerTraining") ? {rangerTraining} : {}),
     ...(Object.keys(classExpertise).length || Object.hasOwn(profile,"classExpertise") ? {classExpertise} : {}),
     ...($("zealotDamage").value || Object.hasOwn(profile,"zealotDamage") ? {zealotDamage:$("zealotDamage").value} : {}),
     ...($("barbarianEquipment").value || Object.hasOwn(profile, "barbarianEquipment")

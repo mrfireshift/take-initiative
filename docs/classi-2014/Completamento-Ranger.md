@@ -1,0 +1,42 @@
+# Ranger 2014 · audit e piano R0–R12
+
+[Indice](README.md) · [Registro comune](Registro-revisione.md)
+
+## R0 · punto di partenza
+
+Il confronto riguarda la classe del [PHB 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Ranger) e le espansioni di Xanathar e Tasha. Il [riscontro della progressione e delle opzioni](https://dnd5e.wikidot.com/ranger) aiuta a individuare voci assenti dalle tabelle locali. Ranger Revised ha un altro ID e un proprio catalogo. Non deve ottenere opzioni o modificatori del Ranger 2014 per somiglianza del nome.
+
+| Fonte | Voci importate | Archetipi | Esito iniziale |
+| --- | ---: | ---: | --- |
+| PHB | 36 | 2 | 11 meccaniche, 6 scelte, 3 ausili, 16 solo in scheda |
+| Xanathar | 15 | 3 | Verificare anche la magia di archetipo, conservata a parte |
+| Tasha | 14 | 2 | Le due sottoclassi non coprono le opzioni della classe base |
+| Totale | 65 | 7 | 140 profili dal 1° al 20° |
+
+Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quelle accessibili per livello e archetipo. Restano da qualificare le 29 voci delle espansioni nel rapporto automatico. I comandi disponibili vanno verificati in gioco. Per esempio lo stato sul compagno non dimostra l’applicazione delle modifiche a CA, PF, competenze e attacchi. Le magie di archetipo arrivano da [subclassSpellsCatalog](../../src/subclassSpellsCatalog.js). Le [prove sulle tabelle](../../test/rangerTraining.test.js) verificano i 26 incantesimi concessi alle soglie previste, incluso il trucchetto del Custode degli Sciami. Il totale conta separatamente le concessioni dello stesso incantesimo da archetipi diversi.
+
+## Piano
+
+| Lotto | Stato | Criteri di verifica |
+| --- | --- | --- |
+| R0 | Completato | Fonti, catalogo, progressione di classe, sette archetipi, magie aggiuntive, separazione da Revised. |
+| R1 | Completato | Nemico Prescelto ed Esploratore Nato. Salvare nemici, lingue e terreni, distinguere le soglie, usare il bonus nelle prove e mostrare i benefici di viaggio. |
+| R2 | Aperto | Consapevolezza Primordiale. Verificare slot, azione, durata, ambiente e tipi percepiti, con conferma del GM per le presenze fuori mappa. Controllare incantesimi, stili, aumenti e Attacco Extra. |
+| R3 | Aperto | Andatura sul Territorio, mimetizzazione, Svanire, Sensi Ferini. Verificare terreno, cause di interruzione, azione bonus e distinzione tra invisibile e nascosto. |
+| R4 | Aperto | Sterminatore di Nemici. Un impiego nel proprio turno sul bersaglio adatto, per colpire o per i danni. Annullamento e interazione con la sostituzione di Tasha. |
+| R5 | Aperto | [Cacciatore](https://dnd5e.wikidot.com/ranger:hunter). Quattro scelte esclusive, attacchi condizionati, difese successive, multiattacco, reazioni ed Elusione. |
+| R6 | Aperto | [Signore delle Bestie](https://dnd5e.wikidot.com/ranger:beast-master) del PHB. Legame, bonus e PF del compagno, comandi, movimento, reazioni, progressione 3/7/11/15, condivisione delle magie, sostituzione, cambio scena e recupero. |
+| R7 | Aperto | [Cacciatore delle Tenebre](https://dnd5e.wikidot.com/ranger:gloom-stalker). Primo turno, iniziativa, movimento, attacco in più, oscurità, TS, recupero di un mancato e reazione. |
+| R8 | Aperto | [Viandante dell’Orizzonte](https://dnd5e.wikidot.com/ranger:horizon-walker) e [Uccisore di Mostri](https://dnd5e.wikidot.com/ranger:monster-slayer). Marchi, danni, conversione di tipo, teletrasporti, informazioni, difese e interruzioni. |
+| R9 | Aperto | Opzioni di Tasha disattivate in partenza. Sostituzioni di Nemico Prescelto, Esploratore Nato, Consapevolezza Primordiale e Nascondersi in Piena Vista. Ampliamento della lista, focus, nuovi stili e versatilità. |
+| R10 | Aperto | [Compagno Primordiale](https://dnd5e.wikidot.com/ranger:beast-master) di Tasha. Tre forme, statistiche derivate, comandi alternativi, sostituzione del compagno PHB, ripristino e morte. |
+| R11 | Aperto | [Viandante Fatato](https://dnd5e.wikidot.com/ranger:fey-wanderer) e [Custode degli Sciami](https://dnd5e.wikidot.com/ranger:swarmkeeper). Prove sociali, danni, evocazione, TS, condizioni, movimento, copertura e reazioni. |
+| R12 | Aperto | Verifica del catalogo esteso, tutti i livelli e le scelte, multiclasse, importazione, riposi e annullamento. Trasferire le questioni residue al registro comune. |
+
+## R1 · nemici e ambienti
+
+- Il profilo conserva una scelta di nemico e l’eventuale lingua al 1°, 6° e 14° livello. Una coppia di stirpi umanoidi vale una scelta. I duplicati e le coppie incomplete sono segnalati in scheda. I terreni si sbloccano al 1°, 6° e 10°.
+- Il riepilogo ricorda i benefici sociali e di viaggio. Per una prova di abilità pertinente il tavolo indica il terreno. Il calcolatore raddoppia la competenza su Intelligenza o Saggezza senza cumulo con Maestria.
+- Le [prove](../../test/rangerTraining.test.js) coprono anche lettura del registro di stanza, sospensione e ripristino delle scelte, disattivazione, tipi di creatura e multiclasse.
+- Nel VTT in Chrome la scheda ha mantenuto orchi, goblin e foresta. Al livello 11 una prova pertinente di Saggezza con competenza ha dato 21 (10 sul dado, +3 e due volte +4).
+- Entrambe le build riuscite. Su 7989 test, Owlbear ne supera 7980 e ne salta 9, VTT ne supera 7988 e ne salta uno.

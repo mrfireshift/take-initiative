@@ -1,3 +1,4 @@
+import { rangerTrainingView } from "./rangerTraining.js";
 import { EAR } from "./rogueOptions.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 
@@ -64,10 +65,10 @@ export function expertiseView(card,features) {
     if (saved.whisper) add(saved.whisper.skill,"Sussurri dei Morti",true);
     else warnings.push("Sussurri dei Morti · scegli una competenza dopo il riposo breve o lungo.");
   }
-  return {limits,choices,warnings,proficiency,ear:ids.has(EAR),reliable:ids.has("ladro-dote-affidabile")};
+  return {limits,choices,warnings,proficiency,training:rangerTrainingView(card,features),ear:ids.has(EAR),reliable:ids.has("ladro-dote-affidabile")};
 }
 
-export function proficientCheck(card,view,{roll,ability,expert,lie=false}) {
+export function proficientCheck(card,view,{roll,ability,expert,lie=false,terrain=""}) {
   const die=Number(roll);
   const mod=abilityModifier(card.abilityModifiers,ability);
   if (!Number.isInteger(die) || die<1 || die>20 || mod===null || !view.proficiency) return null;
@@ -75,6 +76,7 @@ export function proficientCheck(card,view,{roll,ability,expert,lie=false}) {
   const minimum=lie && view.ear && ability==="wis" && (!expert || ["none","intuizione"].includes(expert)) ? 8 : 1;
   const used=Math.max(die,view.reliable && expert!=="none"?10:minimum);
   const simple=!expert || view.choices.some(c=>c.id===expert && c.simple);
-  const bonus=mod+view.proficiency*(expert==="none"?0:simple?1:2);
+  const native=["wis","int"].includes(ability) && !["arnesi","tool"].includes(expert) && view.training?.terrains.includes(terrain);
+  const bonus=mod+view.proficiency*(expert==="none"?0:simple && !native?1:2);
   return {used,bonus,total:used+bonus};
 }

@@ -1,3 +1,5 @@
+import { rangerSummary } from "./rangerTrainingControls.js";
+import { terrains } from "./rangerTraining.js";
 import { psiBoost, soulDie } from "./soulknife.js";
 import { INTRIGUE, DECEIT } from "./rogueOptions.js";
 import { WHISPERS, expertiseClasses, expertiseSkills, expertiseView, proficientCheck, sanitizeExpertise } from "./classExpertise.js";
@@ -138,7 +140,8 @@ export function expertiseSummary(box,card,features,labels,luckButton=null,knackB
     badge.className="class-build-badge";
     box.append(badge);
   }
-  if (!info.ear && !info.choices.length && !info.reliable && !luckButton && !knackButton && !features.some(f=>f.id==="ladro-assassino-competenze-bonus")) return;
+  rangerSummary(box,info.training);
+  if (!info.training.terrains.length && !info.ear && !info.choices.length && !info.reliable && !luckButton && !knackButton && !features.some(f=>f.id==="ladro-assassino-competenze-bonus")) return;
   const panel=el("details"),fields=el("div"),ability=el("select"),skill=el("select"),die=el("input"),result=el("output");
   panel.className="expertise-check";
   panel.append(el("summary","Prova con competenza"+(info.reliable?" · Dote Affidabile":"")));
@@ -157,14 +160,25 @@ export function expertiseSummary(box,card,features,labels,luckButton=null,knackB
   const lie=el("input"),lieLabel=el("label"," Intuizione per scoprire una menzogna · minimo 8");
   lie.type="checkbox";
   lieLabel.prepend(lie);
+  const region=el("select");
+  if (info.training.terrains.length) {
+    region.setAttribute("aria-label","Terreno della prova di abilità");
+    region.add(new Option("Nessun terreno",""));
+    for (const id of info.training.terrains) region.add(new Option(terrains[id],id));
+    const label=el("label","Prova di abilità legata al terreno · competenza doppia su Int o Sag");
+    label.append(region);
+    panel.append(label);
+  }
   const luck=el("div");
   const knack=knackButton?knackControls(card,knackButton):null;
   const calculate=()=>{
+    region.disabled=!["int","wis"].includes(ability.value) || ["none","tool","arnesi"].includes(skill.value);
+    const terrain=region.disabled?"":region.value;
     if (luckButton) {
-      const updated=proficientCheck(card,info,{roll:20,ability:ability.value,expert:skill.value});
+      const updated=proficientCheck(card,info,{terrain,roll:20,ability:ability.value,expert:skill.value});
       luck.replaceChildren(luckButton(updated?.total));
     }
-    const check=proficientCheck(card,info,{roll:die.value,ability:ability.value,expert:skill.value,lie:lie.checked});
+    const check=proficientCheck(card,info,{terrain,roll:die.value,ability:ability.value,expert:skill.value,lie:lie.checked});
     knack?.update(die.value?check?.total:null,skill.value!=="none");
     result.textContent=!die.value?"":check?check.used+" "+signed(check.bonus)+" = "+check.total:"Verifica d20 e modificatore.";
   };
@@ -175,6 +189,7 @@ export function expertiseSummary(box,card,features,labels,luckButton=null,knackB
     calculate();
   };
   ability.onchange=()=>{if (ability.value!=="wis") lie.checked=false;calculate();};
+  region.onchange=calculate;
   die.oninput=calculate;
   lie.onchange=()=>{
     if (lie.checked) {

@@ -31,6 +31,8 @@ const specific={
   "mago-tradizione-arcana": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "monaco-tradizione-monastica": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "paladino-giuramento-sacro": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
+  "ranger-nemico-prescelto": ["Scelta","Scegli un tipo di creatura o due stirpi umanoidi in Modifica → Capacità. Registra una lingua se i nemici ne parlano una. Nuove scelte al 6° e al 14°.","rangerTraining"],
+  "ranger-esploratore-nato": ["Meccanica","Scegli un ambiente al 1°, 6° e 10°. Per una prova di abilità legata all’ambiente selezionalo nel calcolatore. Il riepilogo ricorda i benefici di viaggio.","classExpertise"],
   "ranger-archetipo-ranger": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "stregone-origine-stregonesca": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "warlock-patrono-ultraterreno": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],

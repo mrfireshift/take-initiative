@@ -4,23 +4,28 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10, BA1–BA10 e L0–L10
+## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10, BA1–BA10, L0–L10 e R0–R1
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
-| Tutte le classi | 440 | 274 | 54 | 32 | 80 |
+| Tutte le classi | 440 | 275 | 54 | 33 | 78 |
 | Barbaro e due cammini | 32 | 26 | 2 | 4 | 0 |
 | Guerriero e tre archetipi | 46 | 41 | 1 | 4 | 0 |
 | Ladro e tre archetipi | 28 | 22 | 5 | 1 | 0 |
 | Monaco e tre tradizioni | 49 | 41 | 4 | 4 | 0 |
+| Ranger e due archetipi | 36 | 12 | 3 | 7 | 14 |
 | Warlock e tre patroni | 54 | 44 | 7 | 3 | 0 |
 | Di cui suppliche | 32 | 28 | 4 | 0 | 0 |
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
+### Ranger · R0–R1 completati
+
+Il [piano del Ranger](Completamento-Ranger.md) copre i sette archetipi del Ranger 2014. R1 registra nemici, lingue e ambienti e applica il raddoppio di competenza nelle prove pertinenti. Segue il controllo di Consapevolezza Primordiale e del libro degli incantesimi.
+
 ### Ladro · L0–L10 completati
 
-Il [piano del Ladro](Completamento-Ladro.md) copre i nove archetipi. L1 integra Maestria anche per il Bardo, Survivalista, Dote Affidabile e Gergo Ladresco. L2a controlla l’arma e i dadi di Attacco Furtivo. L2b integra Mira Stabile, Azione Scaltra e Maestro di Tattiche. L3a collega le difese ai sensi, alle reazioni e alle console. L3b integra Colpo di Fortuna. L4a integra Mani Veloci, salti, scalata e Furtività Suprema. L4b aggiunge il secondo turno del Furfante. L5 integra Assassinare e Colpo Mortale. L6a integra Mano Magica, Ingannatore Versatile e Imboscata Magica. L6b1 collega il furto al libro e alla console. L6b2 completa Ladro di Incantesimi nel pannello di lancio. L7a integra Combattimento Intuitivo e Individuare il Punto Debole. L7b integra le prove e i sensi dell’Indagatore. L7c integra Fuorviare. L7d completa il Pianificatore. L8a collega movimento e iniziativa dell’Esploratore. L8b offre Schermagliatore al GM. L8c applica automaticamente Maestro di Imboscate. L8d aggiunge Colpo Improvviso. L8e e L8f integrano il duello e Manovra Elegante dello Spadaccino. L8g e L8h completano Spavalderia. L9a–L9c integrano competenze, pegni e tiri salvezza del Fantasma. L9d integra i Lamenti dalla Tomba negli attacchi. L9e e L9f integrano Cammino Fantasma e il terreno difficile. L9g e L9h integrano riserva, prove, Sussurri e Velo della Lama Spirituale. L9i–L9k integrano Lame Psichiche e poteri offensivi e di movimento. L9l conserva i pegni nell’archivio del personaggio. L10 completa il controllo di 64 voci senza residui di sola scheda. Nove archetipi e 180 profili verificati. Segue il Ranger.
+Il [piano del Ladro](Completamento-Ladro.md) copre i nove archetipi. L1 integra Maestria anche per il Bardo, Survivalista, Dote Affidabile e Gergo Ladresco. L2a controlla l’arma e i dadi di Attacco Furtivo. L2b integra Mira Stabile, Azione Scaltra e Maestro di Tattiche. L3a collega le difese ai sensi, alle reazioni e alle console. L3b integra Colpo di Fortuna. L4a integra Mani Veloci, salti, scalata e Furtività Suprema. L4b aggiunge il secondo turno del Furfante. L5 integra Assassinare e Colpo Mortale. L6a integra Mano Magica, Ingannatore Versatile e Imboscata Magica. L6b1 collega il furto al libro e alla console. L6b2 completa Ladro di Incantesimi nel pannello di lancio. L7a integra Combattimento Intuitivo e Individuare il Punto Debole. L7b integra le prove e i sensi dell’Indagatore. L7c integra Fuorviare. L7d completa il Pianificatore. L8a collega movimento e iniziativa dell’Esploratore. L8b offre Schermagliatore al GM. L8c applica automaticamente Maestro di Imboscate. L8d aggiunge Colpo Improvviso. L8e e L8f integrano il duello e Manovra Elegante dello Spadaccino. L8g e L8h completano Spavalderia. L9a–L9c integrano competenze, pegni e tiri salvezza del Fantasma. L9d integra i Lamenti dalla Tomba negli attacchi. L9e e L9f integrano Cammino Fantasma e il terreno difficile. L9g e L9h integrano riserva, prove, Sussurri e Velo della Lama Spirituale. L9i–L9k integrano Lame Psichiche e poteri offensivi e di movimento. L9l conserva i pegni nell’archivio del personaggio. L10 completa il controllo di 64 voci senza residui di sola scheda. Nove archetipi e 180 profili verificati.
 
 ### Barbaro · BA1–BA10 completati
 

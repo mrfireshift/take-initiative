@@ -16,8 +16,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Monaco | [M0–M10](Completamento-Monaco.md) conclusi. Otto tradizioni, 83 voci e 160 profili verificati. |
 | Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
 | Barbaro | [BA0–BA10](Completamento-Barbaro.md) conclusi. Sette cammini, 76 voci e 140 profili verificati. |
-| Ladro | [L0–L10](Completamento-Ladro.md) conclusi. Nove archetipi e 180 profili verificati. Segue il Ranger. |
-| Ranger | Distinguere le versioni, le scelte del Cacciatore e il compagno. |
+| Ladro | [L0–L10](Completamento-Ladro.md) conclusi. Nove archetipi e 180 profili verificati. |
+| Ranger | [R0–R1](Completamento-Ranger.md) conclusi. Segue il controllo di Consapevolezza Primordiale e del libro degli incantesimi. |
 | Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
 | Bardo | Maestria condivisa con il Ladro in L1. Verificare Ispirazione, Segreti Magici e fonti degli incantesimi. |
 | Chierico | Verificare domini, Incanalare Divinità, distruzione dei non morti e riposi. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Ranger, R1** · Il GM conferma la pertinenza della prova al terreno e della lingua al nemico. Per le stirpi umanoidi verificare al tavolo i nomi tradotti o diversi dalle etichette della scheda.
 
 - **Ladro, L9k** · Il tavolo verifica le mani libere per le lame e la visibilità dello spazio di arrivo. Senza CA registrata il GM determina se la correzione ha trasformato il mancato in un colpo.
 - **Ladro, L9h** · Per i Sussurri il tavolo conferma la visibilità e che ogni partecipante parli una lingua. Scambiare i messaggi a voce. Anche il primo uso gratuito richiede un dado disponibile per determinare la durata.
