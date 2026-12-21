@@ -148,6 +148,7 @@ import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { CONSULT, consultation, spiritSpells } from "./ancestralGuardian.js";
+import { KNOWLEDGE, POUNCE, primalSkills } from "./barbarianOptions.js";
 import { BEYOND, beyondDeath, DIVINE_FURY, WARRIOR_GODS, FANATIC, ZEALOUS, fanaticAvailable } from "./zealot.js";
 import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, stormSoulNotes, stormFuryRule } from "./stormHerald.js";
 import { stormPulseControl } from "./stormHeraldControls.js";
@@ -3352,6 +3353,8 @@ function renderClassFeatures() {
     if (advantage && !alert) checkNotes.push("Se sei sorpreso ma non incapacitato puoi agire nel primo turno entrando in Ira prima di fare altro.");
   }
   checkNotes.push(...totemAspectNotes(profile,enabled));
+  const primalChecks=primalSkills(profile);
+  if (primalChecks.length) checkNotes.push("Conoscenza Primordiale · "+primalChecks.map(s=>s.label).join(", "));
   const strength=strengthCheckNote(profile);
   if (strength) checkNotes.push(strength);
   const danger=classSaveHints(currentMeta).dex;
@@ -3495,6 +3498,7 @@ function renderClassFeatures() {
               ? "Ira Persistente · l’inattività non la interrompe. Dura al massimo 10 round."
               : "A fine turno verifica attacchi contro nemici o danni subiti dal turno precedente.",
             "Termina se perdi i sensi. Non puoi lanciare incantesimi né concentrarti.",
+            enabled.some(f=>f.id===POUNCE) && "Balzo Istintivo · fino a metà velocità solo entrando in Ira. Il contatore include il movimento.",
             profile.barbarianEquipment === "heavy" && "Armatura pesante · niente benefici base dell’Ira.",
           ].filter(Boolean).join(" ");
           copy.append(note);
@@ -6005,7 +6009,7 @@ function buildClassFeatureEditor() {
         draftEnabledFeatureIds.delete(feature.id);
       }
       syncClassChoiceWarnings();
-      if (feature.id===COURT || feature.parentFeatureId===COURT) syncDerivedStats();
+      if (feature.id===COURT || feature.parentFeatureId===COURT || feature.id===KNOWLEDGE || feature.parentFeatureId===KNOWLEDGE) syncDerivedStats();
       previewClassSpells();
     });
     const copy = document.createElement("span");
@@ -6989,8 +6993,15 @@ function syncBarbarianTraining(profile) {
   syncBarbarianScores(profile);
   $("zealotTraining").hidden=!getEnabledClassFeatures(profile).some(f=>f.id===DIVINE_FURY);
   const equipment = $("barbarianEquipment").value;
-  const ac = barbarianAC({...profile, barbarianEquipment:equipment,
-    abilityModifiers:Object.fromEntries(ABILITY_KEYS.map(key => [key, $("ability-"+key)?.value ?? ""]))});
+  const abilityModifiers=Object.fromEntries(ABILITY_KEYS.map(key => [key, $("ability-"+key)?.value ?? ""]));
+  const passive=primalSkills({...profile,abilityModifiers}).find(s=>s.passive!==null)?.passive;
+  const perception=$("primalPerception");
+  perception.hidden=passive===undefined;
+  if (!perception.hidden) {
+    perception.textContent="Applica Percezione passiva "+passive+" (Sag e competenza)";
+    perception.onclick=()=>{ $("passivePerceptionInput").value=passive; };
+  }
+  const ac = barbarianAC({...profile, barbarianEquipment:equipment,abilityModifiers});
   const button = $("barbarianAC");
   button.disabled = ac === null;
   button.textContent = ac === null ? "Applica CA" : "Applica CA " + ac;

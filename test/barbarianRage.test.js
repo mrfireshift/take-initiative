@@ -692,3 +692,30 @@ test("BA7c3 · più colpi, danno massiccio e morte istantanea",async()=>{
   await fallB(40);
   assert.ok(deadB() && !active());
 });
+
+const {consolePounce}=await import("../src/pcAttackTurnDashCore.js");
+const {buildSpeedCheckSnapshot}=await import("../src/speedCheckCore.js");
+const pounce="barbaro-instinctive-pounce";
+test("BA8 · Balzo Istintivo solo in ingresso, mezza velocità effettiva una volta anche con Scatto",async()=>{
+  for (const [level,enabled] of [[6,true],[7,false],[7,true]]) {
+    await scene(level);
+    if(enabled) meta("b").initiativeCard.enabledClassFeatureIds.push(pounce);
+    await use();
+    const instinctivePounce=consolePounce(items[0],"4:0:b");
+    const has=level>=7 && enabled;
+    assert.equal(instinctivePounce,has);
+    assert.equal(consolePounce(items[0],"5:0:b"),false);
+    const snapshot=extra=>buildSpeedCheckSnapshot({speedMeters:12,instinctivePounce,cycleMeters:3,dashCount:1,...extra});
+    assert.equal(snapshot({}).remainingMeters,has?27:21);
+    assert.equal(snapshot({blocked:true,speedMeters:0}).remainingMeters,0);
+    assert.equal(snapshot({speedMeters:6}).remainingMeters,has?12:9);
+    await undo();
+    assert.equal(consolePounce(items[0],"4:0:b"),false);
+  }
+  await scene(7);
+  meta("b").initiativeCard.enabledClassFeatureIds.push(pounce);
+  await use();
+  await setTurn({...turn,round:5});
+  await runtime.deactivateClassFeature("b",active().instanceId,{voluntary:true});
+  assert.equal(consolePounce(items[0],"5:0:b"),false);
+});

@@ -66,3 +66,28 @@ test("C1: con tutte le manovre selezionate il GM vede l'eccesso e conserva la se
   assert.equal(ids.length,23);
   assert.match(state.warnings.join(),/20/);
 });
+
+test("BA8 · le sei competenze di Tasha sono facoltative e dipendono dai livelli da Barbaro",async()=>{
+  const {getEnabledClassFeatures}=await import("../src/classFeatureCatalog.js");
+  const {primalSkills}=await import("../src/barbarianOptions.js");
+  const parent="barbaro-primal-knowledge",pounce="barbaro-instinctive-pounce";
+  const card={characterBuild:[{classId:"barbaro",level:3},{classId:"mago",level:2}],abilityModifiers:{str:4,wis:2},
+    enabledClassFeatureIds:[parent,pounce,parent+"-atletica",parent+"-percezione"]};
+  const selected=()=>getEnabledClassFeatures(card).filter(f=>f.id.startsWith(parent)||f.id===pounce).map(f=>f.id);
+  assert.deepEqual(selected(),[]);
+  assert.equal(check(parent,3),undefined);
+  assert.equal(check(parent,2,[],"",[],[parent]),undefined);
+  assert.equal(getAvailableClassFeatures(card.characterBuild).filter(f=>f.parentFeatureId===parent).length,6);
+  card.classFeaturesConfigured=true;
+  assert.equal(selected().length,2);
+  assert.match(classChoiceStatus(card).get(parent).warnings.join(),/eccesso/);
+  assert.deepEqual(primalSkills(card).map(s=>s.bonus),[7]);
+  card.characterBuild[0].level=10;
+  assert.equal(selected().length,4);
+  assert.deepEqual(classChoiceStatus(card).get(parent).warnings,[]);
+  assert.deepEqual(primalSkills(card).map(s=>s.bonus),[8,6]);
+  assert.equal(primalSkills(card)[1].passive,16);
+  card.enabledClassFeatureIds.shift();
+  assert.deepEqual(selected(),[pounce]);
+  assert.deepEqual(primalSkills(card),[]);
+});

@@ -15,7 +15,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Warlock | [W1–W11](Completamento-Warlock.md) conclusi. Ricontrollo finale dei casi lasciati al GM. |
 | Monaco | [M0–M10](Completamento-Monaco.md) conclusi. Otto tradizioni, 83 voci e 160 profili verificati. |
 | Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
-| Barbaro | [BA0–BA7c3](Completamento-Barbaro.md) conclusi. Seguono le opzioni di Tasha. |
+| Barbaro | [BA0–BA8](Completamento-Barbaro.md) conclusi. Seguono Bestia e Magia Selvaggia. |
 | Ladro | Verificare Attacco Furtivo, reazioni e condizioni di Assassinio. |
 | Ranger | Distinguere le versioni, le scelte del Cacciatore e il compagno. |
 | Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Barbaro, BA8** · Confrontare i nomi Conoscenza Primordiale e Balzo Istintivo con l’edizione italiana. Il movimento aggiuntivo segue la modalità corrente e resta disponibile nel conteggio del turno. Il tavolo conferma che lo spostamento avvenga all’ingresso in Ira.
 
 - **Barbaro, BA7c3** · Con Ira Imperitura al terzo fallimento si fermano i TS e la sola stabilizzazione non cancella la morte sospesa. Serve almeno 1 PF prima della fine dell’Ira. Confermare la lettura al tavolo.
 

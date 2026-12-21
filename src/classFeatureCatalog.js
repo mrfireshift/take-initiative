@@ -1,6 +1,7 @@
 import { psiPools, withPsiRules } from "./psiWarrior.js";
 import { runePools, STORM, withRuneRules } from "./runeKnight.js";
 import { cavalierPools, TECHNIQUE, TECHNIQUE_PREFIX, techniquePool, techniqueOptions, additionalManeuvers, optionalFighterFeatures, withFighterRules } from "./classProgression.js";
+import { KNOWLEDGE, optionalBarbarianFeatures, primalSkillIds } from "./barbarianOptions.js";
 import { optionalMonkFeatures, monkPools, withMonkRules } from "./monkOptions.js";
 import catalog from "./class-features-runtime.json" with { type: "json" };
 import {
@@ -38,7 +39,7 @@ const CLASS_FEATURE_ENDS_ON_ATTACK = Object.freeze({
   "ladro-lama-spirituale-velo-psichico": "damage-or-save",
 });
 export const CLASS_FEATURES = Object.freeze(
-  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...additionalManeuvers, ...optionalFighterFeatures].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map(withRuneRules).map(withPsiRules).map((feature) => Object.freeze(
+  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...optionalBarbarianFeatures, ...additionalManeuvers, ...optionalFighterFeatures].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map(withRuneRules).map(withPsiRules).map((feature) => Object.freeze(
     Object.hasOwn(CLASS_FEATURE_ENDS_ON_ATTACK, feature?.id) ? { ...feature, endsOnAttack: CLASS_FEATURE_ENDS_ON_ATTACK[feature.id] } : feature))
 );
 export const TECHNIQUES = Object.freeze(techniqueOptions(CLASS_FEATURES).map(Object.freeze));
@@ -282,6 +283,7 @@ export function getEnabledClassFeatures(profile) {
   const seenOptionGroups = new Set();
   const result = [];
   for (const feature of selected) {
+    if (feature.parentFeatureId===KNOWLEDGE && !primalSkillIds(profile).includes(feature.id)) continue;
     if (feature.parentFeatureId===TECHNIQUE && !enabled.has(TECHNIQUE)) continue;
     if (feature.optionGroup) {
       if (seenOptionGroups.has(feature.optionGroup)) continue;

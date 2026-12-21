@@ -38,6 +38,7 @@ import {
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { PRESENCE, IMMUNE, checkPresenceTarget, presenceCheck } from "./berserker.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
+import { POUNCE } from "./barbarianOptions.js";
 import { BEYOND, beyondDeath, FANATIC, ZEALOUS } from "./zealot.js";
 import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, PULSE, stormStats, stormPulseChanges } from "./stormHerald.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
@@ -2875,6 +2876,8 @@ export async function activateClassFeature({
   // Activating the spirit grants Dash. Only the Dash itself costs a bonus action.
   const monk = feature.id===EAGLE_SPIRIT ? null : monkBonusPlan(sourceItem, turnState.state, feature.id);
   if (monk?.reason) throw new Error(monk.reason);
+  if (feature.id==="barbaro-ira" && monk && getEnabledClassFeatures(profile).some(f=>f.id===POUNCE))
+    monk.next.instinctivePounce=true;
   if (feature.id===BOND && monk) monk.next.bondedWeaponId=weaponId;
   if (monk || maneuver.turnActions) {
     const meta = sourceItem.metadata?.[META_KEY] || {};

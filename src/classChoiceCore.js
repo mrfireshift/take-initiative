@@ -4,6 +4,7 @@ import { getAvailableClassFeatures, getClassFeatureDefinition } from "./classFea
 import { featChosenOptionIds, featGrantedSpells, ADEPT_ABILITIES } from "./featCatalog.js";
 import { sanitizeCharacterBuild } from "./classFeatureCore.js";
 
+import { KNOWLEDGE } from "./barbarianOptions.js";
 import { CARVER } from "./runeKnight.js";
 import { needsCourtSave } from "./characterDerivedStatsCore.js";
 import { COURT, SAMURAI_SKILL, CAVALIER_SKILL, LORE, ARCANE_SHOT, STYLE, TECHNIQUE } from "./classProgression.js";
@@ -18,6 +19,7 @@ const limits = new Map([
   [SAMURAI_SKILL,[3]],
   [COURT,[7]],
   [CAVALIER_SKILL,[3]],
+  [KNOWLEDGE,[3,10]],
   [ARCANE_SHOT,[3,3,7,10,15,18]],
   ["stregone-metamagia", [3, 3, 10, 17]],
   ["guerriero-stile-di-combattimento", [1]],
@@ -86,6 +88,7 @@ export function classChoiceStatus(profile) {
   const enabled = new Set(available.filter(f => ids.has(f.id)).map(f => f.id));
   const result = new Map();
   for (const [parent, levels] of limits) {
+    if (parent===KNOWLEDGE && !enabled.has(parent)) continue;
     const group = available.find(f => f.id === parent);
     if (!group) continue;
     const entry = build.find(row => row.classId === group.classId);

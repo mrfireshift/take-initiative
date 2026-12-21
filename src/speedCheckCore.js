@@ -61,7 +61,9 @@ export function buildSpeedCheckSnapshot(state, enabled = true, movementLimited =
     || baseSpeedMeters > 0;
   const available = !!enabled && !source.disabled && hasMovementModes;
   const totalMeters = (completedCycles * speedMeters) + usedMeters;
-  const allowanceMeters = speedMeters * (1 + dashCount) + effectiveBonusMeters;
+  // Movement on entering Rage is separate from speed, so Dash never doubles it.
+  const pounce = source.instinctivePounce && !source.blocked ? speedMeters / 2 : 0;
+  const allowanceMeters = speedMeters * (1 + dashCount) + effectiveBonusMeters + pounce;
 
   return {
     enabled: !!enabled,
@@ -106,7 +108,8 @@ export function buildSpeedCheckSnapshot(state, enabled = true, movementLimited =
     directionalCostModifiers: Array.isArray(source.directionalCostModifiers)
       ? source.directionalCostModifiers.map((modifier) => ({ ...modifier }))
       : [],
-    conditionSummary: String(source.conditionSummary || ""),
+    conditionSummary: pounce ? [source.conditionSummary,"Balzo Istintivo +"+pounce.toLocaleString("it")+" m all’ingresso in Ira"].filter(Boolean).join(" · ")
+      : String(source.conditionSummary || ""),
     conditionReasons: Array.isArray(source.conditionReasons) ? [...source.conditionReasons] : [],
     completedCycles,
     cycle: completedCycles + 1,

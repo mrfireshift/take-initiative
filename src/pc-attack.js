@@ -6,6 +6,7 @@ import { markDisadvantage, vigilantAvailable } from "./cavalier.js";
 import { BEGUILE } from "./classProgression.js";
 import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
 import { ID } from "./constants.js";
+import { KNOWLEDGE, primalSkills } from "./barbarianOptions.js";
 import { strengthCheckNote } from "./characterDerivedStatsCore.js";
 import { classSaveNote, brutalDice } from "./barbarianCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
@@ -1990,7 +1991,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     $("pc-attack-subtitle").textContent=pickerNamesRange?"":`${pickerNamesEntry?"":`${entry.label} · `}Attacco speciale in mischia`;
     // Rebuilt only when what it shows changes: a live update never eats a click in flight or closes the open select.
     const strength=[presentation.item,targetById(maneuverDraft.targetId)].map(item=>{
-      const note=strengthCheckNote(item?.metadata?.[META_KEY]?.initiativeCard);
+      const note=athleticsNote(item?.metadata?.[META_KEY]?.initiativeCard);
       return note && (item.name || item.id)+" · "+note;
     }).filter(Boolean).join(". ");
     const signature=JSON.stringify([kind,strength,presentation.targets.map(item=>[item.id,bossTargetLabel(item)]),maneuverDraft.targetId,maneuverDraft.outcome,
@@ -2060,7 +2061,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // Squat Nimbleness (lot F2-1): the advantage on the actor's own escape, in its row and its tooltip.
     const squat=on.length?pcAttackGrappleEscapeAdvantage(attackerCard()):"";
     const strength=[presentation.item,...holds.map(h=>targetById(h.targetId))].map(item=>{
-      const note=strengthCheckNote(item?.metadata?.[META_KEY]?.initiativeCard);
+      const note=athleticsNote(item?.metadata?.[META_KEY]?.initiativeCard);
       return note && (item.name || item.id)+" · "+note;
     }).filter(Boolean).join(". ");
     const signature=JSON.stringify([holds,on,busy,invalidated,squat,strength]);
@@ -4197,3 +4198,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   return {ready,getPresentation:()=>presentation,getDraft:()=>draft,destroy:()=>{unsubscribe();destroy();}};
 }
 if(typeof document!=="undefined") OBR.onReady(()=>bootPcAttack(document));
+
+function athleticsNote(card) {
+  const skill=primalSkills(card).find(s=>s.id===KNOWLEDGE+"-atletica");
+  return [skill?.label,strengthCheckNote(card)].filter(Boolean).join(" · ");
+}

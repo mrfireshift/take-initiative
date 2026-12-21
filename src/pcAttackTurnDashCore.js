@@ -12,6 +12,11 @@ export const TURN_ACTIONS_STATE_KEY = "turnActions";
 export const MAX_TURN_DASHES = 9;
 
 // The dashes of this movement turn (speedCheckCore.js, resolveSpeedCheckTurn: "round:index:id"); another turn's are none.
+export function consolePounce(item,turnKey) {
+  const turn=item?.metadata?.[META_KEY]?.[PC_ATTACK_STATE_FIELD]?.monkTurn;
+  return !!turnKey && turn?.turnKey===turnKey && turn.instinctivePounce===true;
+}
+
 export function consoleMovementCost(item, turnKey) {
   const record=item?.metadata?.[META_KEY]?.[PC_ATTACK_STATE_FIELD]?.[TURN_ACTIONS_STATE_KEY];
   return turnKey && record?.turnKey===turnKey ? Math.max(0,Number(record.costMeters)||0) : 0;

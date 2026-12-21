@@ -25,7 +25,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA5 | Completato (BA5a–BA5c) | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Completato (BA7a1–BA7c3) | Tre cammini di Xanathar, verificati separatamente. |
-| BA8 | Aperto | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
+| BA8 | Completato | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
 | BA9 | Aperto | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
 
@@ -181,3 +181,10 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - Dal 14° lo Zelota in Ira resta cosciente a 0 PF e conserva le reazioni. Può ancora scegliere Ira Implacabile. In caso di rinuncia o fallimento i TS contro morte proseguono, compresi i fallimenti per danni a 0 PF.
 - Al terzo fallimento il registro e la scheda segnalano la morte sospesa. Se a fine Ira i PF sono ancora zero si applica Morto. Con meno fallimenti si applica la normale perdita di sensi. La cura o il 20 naturale riaprono la scelta per una nuova caduta. Morte istantanea e danno massiccio restano immediati.
 - [Coordinatore e Annulla](../../test/barbarianRage.test.js) e [popup](../../test/deathSavesIntegration.test.js). Nel VTT di sviluppo 20 danni e rinuncia al TS lasciano lo Zelota a 0 PF con entrambe le condizioni, senza perdita di sensi. Entrambe le build riuscite. Su 7817 test, Owlbear ne supera 7808 e ne salta 9, VTT ne supera 7816 e ne salta uno.
+
+## BA8 · Opzioni di Tasha
+
+- [Riscontro delle due opzioni](https://dnd5e.wikidot.com/barbarian). Entrambe sono disattivate in partenza, indipendenti e aggiunte al catalogo giocabile. Le sei abilità sono scelte di Conoscenza Primordiale. Con queste otto voci il totale del Barbaro passa da 68 a 76.
+- Conoscenza Primordiale permette una scelta dal 3° e due dal 10° livello da Barbaro. La scheda conserva le selezioni in eccesso e avvisa. Per i calcoli valgono solo le prime ammesse in ordine di catalogo. Mostra modificatore e competenza insieme, anche in lotta e spinta per Atletica. In Statistiche il giocatore può applicare la Percezione passiva calcolata. Il tavolo verifica le competenze pregresse.
+- Balzo Istintivo dal 7° aggiunge metà della velocità del modo attivo al limite di movimento del turno d'ingresso, una sola volta anche con Scatto. La mappa registra il movimento, al tavolo va effettuato subito. Nessuna seconda azione bonus. Annulla rimuove il beneficio con l'Ira.
+- [Scelte](../../test/classChoiceCore.test.js) e [movimento](../../test/barbarianRage.test.js). Nel VTT di sviluppo un Barbaro di 11° mostra Atletica +8, Percezione +7 e il Balzo nel turno d'ingresso. Entrambe le build riuscite. Su 7819 test, Owlbear ne supera 7810 e ne salta 9, VTT ne supera 7818 e ne salta uno.
