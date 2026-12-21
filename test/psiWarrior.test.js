@@ -168,3 +168,47 @@ test("G9f · Spinta in una direzione scelta, attacco e spostamento in un comando
   assert.equal(meta("t").hp,42);
   assert.deepEqual(items[1].position,{x:150,y:0});
 });
+
+test("G9g · Movimento e Balzo senza pedina, usi separati e Annulla",async()=>{
+  const moving=power+"-movimento-telecinetico",leap=adept+"-balzo";
+  const c=card(7);
+  c.enabledClassFeatureIds.push(adept,moving);
+  await scene(7,{initiativeCard:c});
+  sdk.scene.grid={getDpi:async()=>150,getScale:async()=>({parsed:{multiplier:1.5,unit:"m"}})};
+  const track=(featureId,manualSpeed)=>runtime.placeClassFeatureVisual({sourceId:"f",featureId,manualSpeed,trackOnly:true});
+  await track(moving);
+  assert.equal(current(moving+"-usi"),0);
+  assert.equal(current(leap+"-usi"),1);
+  await track(moving);
+  assert.equal(current(),5);
+  await assert.rejects(track(leap),/velocità/);
+  await track(leap,10.5);
+  assert.equal(current(leap+"-usi"),0);
+  assert.equal(current(),5);
+  assert.equal(meta("f").conditions.instances[0].mechanics.movement.modes.fly.grantMeters,21);
+  assert.deepEqual(items[0].position,{x:0,y:0});
+  await undo();
+  assert.equal(current(leap+"-usi"),1);
+  assert.ok(!meta("f").pcAttackState?.monkTurn?.bonus);
+  await track(leap,10.5);
+  await runtime.shortRestClassFeatureResources("f");
+  assert.equal(current(),5);
+  assert.equal(current(moving+"-usi"),1);
+  assert.equal(current(leap+"-usi"),1);
+});
+
+test("G9g · oggetto libero fino a Grande, mai un elemento bloccato o un allegato",async()=>{
+  const moving=power+"-movimento-telecinetico";
+  const c=card(3);
+  c.enabledClassFeatureIds.push(moving);
+  await scene(3,{initiativeCard:c});
+  const {psiMove}=await import("../src/psiWarriorCore.js");
+  const target={...items[1],layer:"PROP"};
+  const move=(overrides={},width=300)=>psiMove({source:items[0],id:moving,turn,eventId:"move",point:{x:150,y:0},
+    target:{...target,...overrides},dpi:150,scale:{parsed:{multiplier:1.5,unit:"m"}},bounds:{width,height:150}});
+  assert.throws(()=>move({locked:true}));
+  assert.throws(()=>move({attachedTo:"t"}));
+  assert.throws(()=>move({layer:"MAP"}));
+  assert.throws(()=>move({},450));
+  assert.equal(move().operations[0].pool.id,moving+"-usi");
+});

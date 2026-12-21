@@ -444,6 +444,10 @@ test("the tokens go where the clips take them", async () => {
   const home = scene.items;
   const go = async (sourceId, featureId, picked, position, moved) => {
     fresh(sourceId, picked);
+    if (sourceId==="psi") {
+      turnOf([sourceId,"ogre"]);
+      edit(sourceId,m=>{m.initiativeCard.speed=6;});
+    }
     if (featureId===CHARGE) {
       turnOf([sourceId,"ogre"]);
       edit(sourceId,m=>{m.pcAttackState={version:1,monkTurn:{turnKey:"1:0:mystic",surge:true,attacks:0}};});
@@ -455,7 +459,27 @@ test("the tokens go where the clips take them", async () => {
   await go("mystic", CHARGE, [], { x: 300, y: 300 }, "mystic");
   assert.equal(item("mystic").metadata[META_KEY].pcAttackState.monkTurn.arcaneCharge,true);
   await go("psi", MOVING, ["ogre"], { x: 600, y: 450 }, "ogre");
+  const resources=()=>item("psi").metadata[META_KEY].classFeatureState.resources;
+  const move=(id,x,y=450)=>placeClassFeatureVisual({sourceId:"psi",featureId:MOVING,position:{x,y},targetIds:[id]});
+  assert.equal(resources()[MOVING+"-usi"].current,0);
+  await assert.rejects(move("wolf",1350,0),/9 m/);
+  await assert.rejects(move("psi",150,0));
+  await assert.rejects(move("ogre",1650),/9 m/);
+  assert.ok(!resources()[PSIONIC+"-usi"]);
+  await move("ogre",750);
+  await until(()=>item("ogre").position.x===750,"secondo movimento");
+  assert.equal(resources()[PSIONIC+"-usi"].current,11);
+  await assert.rejects(placeClassFeatureVisual({sourceId:"psi",featureId:leap.id,position:{x:0,y:1350}}),/12 m/);
   await go("psi", leap.id, [], { x: 0, y: 900 }, "psi");
+  const user=item("psi").metadata[META_KEY];
+  assert.equal(user.pcAttackState.monkTurn.bonus,"leap");
+  assert.equal(resources()[leap.id+"-usi"].current,0);
+  const grant=user.conditions.instances.find(c=>c.effectId===leap.id);
+  assert.equal(grant.expiry.mode,"turn-end");
+  const {resolveConditionSpeed}=await import("../src/conditionSpeedCore.js");
+  assert.equal(resolveConditionSpeed(6,[grant],[],"fly").speedMeters,12);
+  await assert.rejects(placeClassFeatureVisual({sourceId:"psi",featureId:leap.id,position:{x:0,y:750}}),/bonus/i);
+  await assert.rejects(placeClassFeatureVisual({sourceId:"psi",featureId:thrust.id,targetIds:["goblin"],position:{x:600,y:0}}),/3 m/);
   await go("psi", thrust.id, ["goblin"], { x: 450, y: 0 }, "goblin");
   scene.items = home;
   selection = [];

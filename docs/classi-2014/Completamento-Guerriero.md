@@ -22,7 +22,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G6 | Completato (G6a–G6b) | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Completato (G7a–G7c) | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
 | G8 | Completato (G8a–G8b) | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
-| G9 | G9a–G9f completati | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
+| G9 | G9a–G9g completati | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
 | G10 | Aperto | Ricontrollo delle tre fonti, multiclasse, importazione, riposi, Annulla e dubbi da discutere a fine revisione. |
 
 ## G1 · Classe e progressioni comuni
@@ -184,3 +184,10 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - Se il TS fallisce si può scegliere Prono o una destinazione sulla mappa entro 3 m in orizzontale. La destinazione, il danno e il costo fanno parte dello stesso comando. La scheda mantiene la Spinta separata per i tiri risolti al tavolo.
 - [Prove](../../test/psiWarrior.test.js) di livello, danno, distanze, direzione e Annulla di posizione, PF e dado. In Chrome su host VTT di prova, con 1d12+2 e CD 16 il bersaglio è passato da 30 a 16 PF ed è caduto prono.
 - Entrambe le build riuscite. Su 7734 test, Owlbear ne supera 7725 e ne salta 9, VTT ne supera 7733 e ne salta uno.
+
+## G9g · Movimento Telecinetico e Balzo
+
+- Il Movimento verifica il bersaglio entro 9 m e una destinazione fino a 9 m da esso. Il tavolo verifica consenso, visibilità, oggetto libero e spazio di arrivo. La selezione accetta anche oggetti sulla mappa fino a Grande, sbloccati e senza collegamenti. Per un oggetto Minuscolo da o verso la mano si può registrare il costo senza spostare pedine.
+- Il Balzo usa l'azione bonus e concede volo fino a fine turno, con o senza spostamento immediato. Raddoppia la velocità di camminare della scheda e la chiede se manca. I due privilegi hanno ciascuno un uso per riposo breve o lungo, poi consumano un dado a ogni nuovo uso.
+- [Prove sulla mappa](../../test/fighterVisual.test.js) e [sulle risorse](../../test/psiWarrior.test.js) con distanze, limiti, condizioni, Annulla e riposi. In Chrome su host VTT di prova sono stati consumati i due usi gratuiti e il Balzo ha concesso 21 m di volo con velocità 10,5 m.
+- Entrambe le build riuscite. Su 7736 test, Owlbear ne supera 7727 e ne salta 9, VTT ne supera 7735 e ne salta uno.

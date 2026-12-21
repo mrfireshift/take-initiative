@@ -9,7 +9,8 @@ import { renewMark } from "./cavalier.js";
 import { MARK, WARD, BRAMBLES } from "./classProgression.js";
 import { replaceBrambles } from "./arcaneArrow.js";
 import { maneuverTargeting, maneuverPlan, relentlessOperation } from "./battleMaster.js";
-import { POWER, MIND, DICE, RECOVER } from "./psiWarrior.js";
+import { psiMove } from "./psiWarriorCore.js";
+import { POWER, MIND, DICE, RECOVER, LEAP, THRUST, MOVING } from "./psiWarrior.js";
 import { COLOSSUS, GIANT, STONE, STORM, runeActive, CLOUD, RUNIC_SHIELD } from "./runeKnight.js";
 import { startSamuraiTurn, closeSamuraiTurn } from "./samuraiTurn.js";
 import { LAST_STAND, SPIRIT, CHARGE, BOND, bondedWeapons, SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
@@ -428,7 +429,8 @@ export async function visualSelectionIds(sourceId, featureId) {
   const selected = await OBR.player.getSelection().catch(() => []);
   const ids = (Array.isArray(selected) ? selected : []).filter((id) => id && !(excludeSelf && id === sourceId));
   const items = ids.length ? await OBR.scene.items.getItems(ids).catch(() => []) : [];
-  const valid = items.filter((entry) => entry?.layer === "CHARACTER" && !entry.attachedTo).map((entry) => entry.id);
+  const valid = items.filter(entry=>(entry?.layer==="CHARACTER" || featureId===MOVING && entry?.layer==="PROP" && !entry.locked)
+    && !entry.attachedTo).map(entry=>entry.id);
   // ordered: as they were selected, not as the scene lists them.
   if (ordered) valid.sort((left, right) => ids.indexOf(left) - ids.indexOf(right));
   if (!valid.length || (!areaTargets && valid.length > count)) return [];
@@ -629,11 +631,12 @@ export const placeTargetIds = async (sourceId, featureId) => {
 };
 // A feature used at a point chosen on the map (place). The leap moves the token there, the swarm carries a creature (push) or
 // the Ranger (step), in one command that Undo puts back; the spirit waits there until it bursts (burstPlacedFeature).
-export async function placeClassFeatureVisual({ sourceId, featureId, position, targetIds = [] } = {}) {
+export async function placeClassFeatureVisual({ sourceId, featureId, position, targetIds = [], manualSpeed, trackOnly=false } = {}) {
   const score = directionFor(featureId);
   if (!score?.place) throw new Error("Questa capacità non ha un punto da scegliere.");
   const point = { x: Number(position?.x), y: Number(position?.y) };
-  if (![point.x, point.y].every(Number.isFinite)) throw new Error("Scegli il punto sulla mappa.");
+  if (trackOnly && ![LEAP,MOVING].includes(featureId)) throw new Error("Serve una destinazione.");
+  if (!trackOnly && ![point.x, point.y].every(Number.isFinite)) throw new Error("Scegli il punto sulla mappa.");
   const sceneEpoch = currentSceneEpoch();
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
   if (!sourceItem) throw classFeatureError("source-not-found");
@@ -650,10 +653,20 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, t
   const eventId = classFeatureStateOperationId(score.place);
   // Who goes to the point: the creature pushed, or the character; with an ally (paired), both.
   const [otherItem] = targetIds.length ? await OBR.scene.items.getItems([targetIds[0]]) : [];
-  const carried = score.place === "push" ? otherItem : sourceItem;
+  const carried = !trackOnly && score.place === "push" ? otherItem : sourceItem;
   if (!carried) throw new Error(score.placeHint);
   const ally = score.place === "leap" ? otherItem : null;
-  const bounds = await OBR.scene.items.getItemBounds([carried.id]).catch(() => null);
+  const bounds = trackOnly ? null : await OBR.scene.items.getItemBounds([carried.id]).catch(() => null);
+  let operations=[];
+  if ([LEAP,MOVING,THRUST].includes(featureId)) {
+    if (featureId===LEAP && targetIds.length) throw new Error("Il Balzo sposta solo il Guerriero.");
+    const [dpi,scale,turn]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),currentTurnState()]);
+    if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+    const psi=psiMove({source:sourceItem,id:featureId,eventId,turn:turn.state,target:otherItem,
+      point:trackOnly?null:point,dpi,scale,bounds,manualSpeed});
+    charge=psi.next;
+    operations=psi.operations;
+  }
   const origin = bounds?.center || carried.position;
   // The token's own position may not be its centre.
   const offset = PLACED.has(score.place) ? { x: origin.x - carried.position.x, y: origin.y - carried.position.y } : { x: 0, y: 0 };
@@ -664,20 +677,22 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, t
   if (PLACED.has(score.place)) {
     // Before the command, as the spells' teleports do: the token is still there, and visible to everyone.
     const since = Date.now();
-    const shown = show().catch((error) => { console.warn("[class-feature] leap visual:", error?.message || error); return { sent: false }; });
+    const shown = trackOnly ? {sent:false} : show().catch((error) => { console.warn("[class-feature] leap visual:", error?.message || error); return { sent: false }; });
     const label = `${sourceItem.name || "Personaggio"}: ${name}`;
     const later = ally ? score.pace.paired : 0;
     const moves = [{ type: "token:teleport", targetId: carried.id, position: point, operationId: eventId, pace: placePace(score.pace, since, later) },
       // Whoever goes along keeps its place beside the character.
       ...(ally ? [{ type: "token:teleport", targetId: ally.id, operationId: `${eventId}:ally`, pace: placePace(score.pace, since, later + score.pace.pairedGap),
         position: { x: ally.position.x + point.x - carried.position.x, y: ally.position.y + point.y - carried.position.y } }] : [])];
-    const mutation = await runEffectsMutation([], { kind: "class-feature", label, targetIds: moves.map((move) => move.targetId), sceneEpoch,
-      sideEffects: moves,
+    const mutation = await runEffectsMutation(operations, { kind: "class-feature", label,
+      targetIds: [...new Set([...(operations.length?[sourceId]:[]),...moves.map(move=>move.targetId)])], sceneEpoch,
+      sideEffects: trackOnly?[]:moves,
       ...(charge ? {metadataPatches:[{id:sourceId,fields:{pcAttackState:{mode:"set",
         expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"pcAttackState"),
         value:{...sourceItem.metadata[META_KEY].pcAttackState,version:1,monkTurn:charge}}}}]} : {}),
       history: { kind: "class-feature", label, payload: {} } });
     requireAppliedEffectsMutation(mutation);
+    if (featureId===LEAP) await refreshConditionLabels([sourceId]);
     return shown;
   }
   await burstPlacedFeature(sourceId);

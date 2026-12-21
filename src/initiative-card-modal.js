@@ -143,7 +143,7 @@ import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
 import { colossusReach } from "./transformationTokenSizeCore.js";
-import { POWER, MIND } from "./psiWarrior.js";
+import { POWER, MIND, LEAP, MOVING, leapRange } from "./psiWarrior.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
 import { LAST_STAND, TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
@@ -2391,6 +2391,12 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   controls.className = "class-feature-special-controls";
   const note = document.createElement("small");
   const leap = score.place === "leap";
+  const flight=score.id===LEAP;
+  const walk=flight && item?.metadata?.[META_KEY]?.initiativeCard?.speed==null ? document.createElement("input") : null;
+  if (walk) {
+    walk.type="number";walk.min="0";walk.step="0.5";walk.placeholder="Camminare (m)";
+    walk.setAttribute("aria-label","Velocità di camminare in metri");
+  }
   const waiting = score.place === "wisp" && Boolean(item?.metadata?.[FEATURE_PLACE_META_KEY]);
   note.textContent = score.placeHint ? score.placeHint : leap ? "Fino a 9 m: scegli la casella sulla mappa e la pedina si sposta lì."
     : waiting ? score.waitingNote || "Lo spirito aspetta sulla mappa e scoppia a fine turno." : "Fino a 9 m: scegli la casella dello spirito. Solo animazione: danni al tavolo.";
@@ -2408,11 +2414,25 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
       $("classFeatureRunStatus").dataset.tone = "error";
       return;
     }
-    const position = await pickFeatureCell(score.place === "push" ? targetIds[0] : sourceId, speciesTeleportRuleId({ speciesTeleport: { rangeFeet: placeRangeFeet(score) } }), { cancelled: `${score.name}: annullato.` });
-    if (position) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, position, targetIds }), `${score.name}: fatto.`);
+    const manualSpeed=walk?.value;
+    const rangeFeet=flight ? Math.ceil(leapRange(item.metadata[META_KEY].initiativeCard,manualSpeed)/0.3) : placeRangeFeet(score);
+    if (flight && !rangeFeet) {
+      $("classFeatureRunStatus").textContent="Indica la velocità di camminare.";
+      walk?.focus();
+      return;
+    }
+    const position = await pickFeatureCell(score.place === "push" ? targetIds[0] : sourceId, speciesTeleportRuleId({ speciesTeleport: { rangeFeet } }), { cancelled: `${score.name}: annullato.` });
+    if (position) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, position, targetIds, manualSpeed }), `${score.name}: fatto.`);
   });
   controls.append(note);
+  if (walk) controls.append(walk);
   if (!over) controls.append(place);
+  if (!over && (flight || score.id===MOVING)) {
+    controls.append(classFeatureButton(flight?"Attiva volo · bonus":"Oggetto Minuscolo · mano",
+      "Registra l’uso senza spostare una pedina",
+      ()=>placeClassFeatureVisual({sourceId:item.id,featureId:score.id,trackOnly:true,manualSpeed:walk?.value}),
+      flight?"Volo fino a fine turno.":"Oggetto mosso da o verso la mano."));
+  }
   if (waiting) controls.append(score.burstLabel ? classFeatureButton(score.burstLabel, score.burstLabel, () => burstPlacedFeature(item.id), `${score.name}: fatto.`)
     : classFeatureButton("Fai scoppiare", "Lo spirito scoppia adesso", () => burstPlacedFeature(item.id), `${score.name}: scoppiato.`));
   return controls;
