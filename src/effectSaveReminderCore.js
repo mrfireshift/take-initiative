@@ -758,8 +758,11 @@ function noticesForTiming(
       if (instance?.active === false || !instance?.id) continue;
       const rage = timing==="turn-end" && instance.effectId==="barbaro-ira" &&
         rageEndCheck(item.metadata?.[META_KEY],instance,eventKey);
+      const eagle=timing==="turn-end" && instance.effectId==="barbaro-cammino-del-combattente-totemico-sintonia-totemica-aquila"
+        && Number(item.metadata?.[META_KEY]?.elevation)>0 && {timing,actor:"target",mode:"consume",
+          label:"Sintonia dell’Aquila · se sei ancora in aria senza altro sostegno, cadi. Verifica la quota."};
       for (const normalizedReminder of normalizeEffectSaveReminders(
-        rage || instance.saveReminder,
+        rage || eagle || instance.saveReminder,
       )) {
         const fleshReminder = fleshToStoneReminderForInstance({
           instance,

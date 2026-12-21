@@ -23,7 +23,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA3 | Completato (BA3a–BA3b) | Attacco Irruento, Percezione del Pericolo, Istinto Ferino e dadi di Critico Brutale. |
 | BA4 | Completato (BA4a–BA4b) | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
 | BA5 | Completato (BA5a–BA5c) | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
-| BA6 | BA6a–BA6c completati | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
+| BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Aperto | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Aperto | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
 | BA9 | Aperto | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
@@ -116,3 +116,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - Lo Spirito dell’Aquila si attiva con l’Ira senza spendere un’altra azione bonus. Lo Scatto successivo la consuma. In armatura pesante l’Ira resta disponibile ma non concede né questo Scatto né lo svantaggio agli attacchi di opportunità. La proposta di reazione include lo svantaggio.
 - Sintonia del Lupo consuma la stessa azione bonus quando un attacco con arma in mischia colpisce. La scheda consente di confermare un colpo risolto al tavolo. Su entrambi i percorsi una taglia nota oltre Grande impedisce Prono. Se manca il dato verifica la taglia al tavolo.
 - [Prove](../../test/barbarianRage.test.js) di cambio turno, equipaggiamento, attacco, taglia, reazione e ripristino con Annulla. Entrambe le build riuscite. Su 7784 test, Owlbear ne supera 7775 e ne salta 9, VTT ne supera 7783 e ne salta uno.
+
+## BA6d · Aspetto della Bestia e volo dell’Aquila
+
+- Dal 6° la scheda calcola il carico dell’Orso con la Forza esatta. I valori sono per taglia Piccola o Media senza altri moltiplicatori. La scheda distingue il vantaggio sugli oggetti dalle altre prove di Forza. Per Aquila e Lupo ricorda vista, luce fioca, tracce e passo di viaggio. Il tavolo stabilisce le circostanze.
+- L’avviso compatto di movimento mostra lo svantaggio contro lo Spirito dell’Aquila. La Sintonia dell’Aquila conserva la velocità di volo esistente. A fine turno, se il Barbaro è ancora in quota, il tavolo verifica se ha un altro sostegno prima di risolvere la caduta.
+- [Prove degli aspetti](../../test/barbarianTotem.test.js) e [del promemoria](../../test/barbarianRage.test.js). In Chrome sul VTT un Barbaro di 6° con Forza 17 mostra 255 kg di carico e 510 kg per spinta, traino e sollevamento. Entrambe le build riuscite. Su 7786 test, Owlbear ne supera 7777 e ne salta 9, VTT ne supera 7785 e ne salta uno.

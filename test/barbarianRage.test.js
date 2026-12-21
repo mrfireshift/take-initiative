@@ -598,3 +598,22 @@ test("BA6c · l’Aquila impone svantaggio agli AdO, in armatura pesante l’Ira
   assert.doesNotMatch(prompt().short,/Aquila/);
   await assert.rejects(use(eagleDash),/pesante/);
 });
+
+test("BA6d · l’Aquila in quota avvisa solo alla fine del proprio turno e conserva il volo finché dura l’Ira",async()=>{
+  await scene(14);
+  const card=meta("b").initiativeCard;
+  card.characterBuild[0].subclassId=totemPath;
+  const flight=totemPath+"-sintonia-totemica-aquila";
+  card.enabledClassFeatureIds=[rage,totemPath+"-sintonia-totemica",flight];
+  await use();
+  const notices=(previousInitiativeState=turn,initiativeState=off)=>planEffectSaveReminderNotices({items,previousInitiativeState,initiativeState})
+    .filter(n=>JSON.stringify(n).includes("sostegno"));
+  assert.equal(notices().length,0);
+  meta("b").elevation=3;
+  const rows=notices();
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].resolution.mode,"consume");
+  assert.deepEqual(notices(off,next),[]);
+  assert.equal(meta("b").elevation,3);
+  assert.ok(meta("b").classFeatureState.instances.some(c=>c.featureId===flight));
+});

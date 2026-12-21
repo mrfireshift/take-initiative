@@ -76,3 +76,20 @@ export function brutalDice(card,attack,component) {
   const level=card?.characterBuild?.find(c=>c.classId==="barbaro")?.level;
   return level>=17 ? 3 : level>=13 ? 2 : level>=9 ? 1 : 0;
 }
+
+const ASPECT="barbaro-cammino-del-combattente-totemico-aspetto-della-bestia-";
+export function totemAspectNotes(profile,enabled) {
+  const has=animal=>enabled.some(f=>f.id===ASPECT+animal);
+  const notes=[];
+  if (has("orso")) {
+    const {str}=barbarianScoreView(profile,sanitizeBarbarianScores(profile,profile.barbarianScores));
+    const load=str ? "Trasporto "+(15*str)+" kg, spinta, traino e sollevamento "+(30*str)+" kg"
+      : "Trasporto 15 × For kg, spinta, traino e sollevamento 30 × For kg";
+    notes.push("Orso · "+load+" per taglia Piccola o Media senza altri bonus. Vantaggio alle prove di Forza per spingere, tirare, sollevare o rompere oggetti.");
+  }
+  if (has("aquila"))
+    notes.push("Aquila · distingui i dettagli a 1,5 km come a 30 m. Percezione senza svantaggio per luce fioca.");
+  if (has("lupo"))
+    notes.push("Lupo · segui tracce a passo veloce e viaggi furtivamente a passo normale.");
+  return notes;
+}

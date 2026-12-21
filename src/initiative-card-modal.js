@@ -148,7 +148,7 @@ import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
-import { classSaveHints, primalMaximum } from "./barbarianCore.js";
+import { classSaveHints, primalMaximum, totemAspectNotes } from "./barbarianCore.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
 import { LAST_STAND, TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
@@ -3341,6 +3341,7 @@ function renderClassFeatures() {
       advantage && "vantaggio (Istinto Ferino)",alert && "niente sorpresa se cosciente"].filter(Boolean).join(" · "));
     if (advantage && !alert) checkNotes.push("Se sei sorpreso ma non incapacitato puoi agire nel primo turno entrando in Ira prima di fare altro.");
   }
+  checkNotes.push(...totemAspectNotes(profile,enabled));
   const strength=strengthCheckNote(profile);
   if (strength) checkNotes.push(strength);
   const danger=classSaveHints(currentMeta).dex;
@@ -6901,7 +6902,8 @@ function draftBarbarianScores() {
 
 function syncBarbarianScores(profile) {
   const panel=$("barbarianScores");
-  panel.hidden=!profile.characterBuild.some(c=>c.classId==="barbaro" && c.level>=18);
+  panel.hidden=!profile.characterBuild.some(c=>c.classId==="barbaro" &&
+    (c.level>=18 || c.level>=6 && c.subclassId==="barbaro-cammino-del-combattente-totemico"));
   if (panel.hidden) return;
   const scores=barbarianScoreView(profile,draftBarbarianScores());
   $("championOption").hidden=!scores.available;

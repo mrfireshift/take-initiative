@@ -6,6 +6,7 @@
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
 import { reactionTurnKey } from "./opportunityAttackCore.js";
 import { createReactionPrompt } from "./reactionPromptView.js";
 import { createReactionPromptOption } from "./reactionPromptOption.js";
@@ -61,7 +62,8 @@ function drawCards(prompt, itemsById) {
     copy.append(node("div", candidate.reactorName, "reaction-card-title"),
       node("div", candidate.label, "reaction-card-label"));
     const effect = row.querySelector(".reaction-prompt-effect")?.textContent || "";
-    if (effect && (candidate.reactionId !== "opportunity-attack" || effect !== candidate.short)) {
+    if (effect && (candidate.reactionId !== "opportunity-attack" || effect !== candidate.short ||
+      candidate.short!==reactionTriggerEntry(candidate.reactionId)?.short)) {
       copy.append(node("div", effect, "reaction-card-subtitle"));
     }
     const answer = row.querySelector(".reaction-prompt-answer");

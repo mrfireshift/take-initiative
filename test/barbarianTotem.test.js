@@ -80,3 +80,20 @@ test("BA6b · Orso esclude sé, altri portatori, immuni alla paura e creature ch
   assert.deepEqual(notes(undefined,[{condition:"Accecato"},{condition:"Assordato"}]),[]);
   assert.deepEqual(notes(undefined,[{effectId:"barbaro-ira",mechanics:{conditionImmunities:["Spaventato"]}}]),[]);
 });
+
+import { totemAspectNotes } from "../src/barbarianCore.js";
+import { getEnabledClassFeatures } from "../src/classFeatureCatalog.js";
+const aspect=animal=>path+"-aspetto-della-bestia-"+animal;
+test("BA6d · Aspetto a scelta dal 6°, trasporto dell’Orso con Forza esatta anche dispari",()=>{
+  const notes=(animal,level=6,str=17)=>{
+    const card={...barbarian(level),classFeaturesConfigured:true,enabledClassFeatureIds:[aspect(animal)],
+      barbarianScores:{str},abilityModifiers:{str:3}};
+    return totemAspectNotes(card,getEnabledClassFeatures(card)).join(" ");
+  };
+  assert.equal(notes("orso",5),"");
+  assert.match(notes("orso"),/255 kg.*510 kg/);
+  assert.match(notes("orso",6,16),/240 kg.*480 kg/);
+  assert.doesNotMatch(notes("orso",6,18),/270 kg/);
+  assert.match(notes("aquila"),/Percezione.*luce fioca/);
+  assert.match(notes("lupo"),/tracce.*veloce.*furtiv.*normale/);
+});
