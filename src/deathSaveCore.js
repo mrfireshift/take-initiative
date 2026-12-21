@@ -1,3 +1,4 @@
+import { beyondDeath } from "./zealot.js";
 import { ID } from "./constants.js";
 import { conditionKey } from "./conditionRulesCore.js";
 import { rageSavePending, resolveZeroHPUnconsciousAction, rollsDeathSaves, shouldPCBeUnconsciousAtZeroHP } from "./hpConditionRulesCore.js";
@@ -64,12 +65,16 @@ export function isStableByDeathSaves(instances = []) {
   return deathSaveConditionIds(instances, DEATH_SAVE_STABLE_CONDITION).length > 0;
 }
 
+export function deathDeferred(meta,instances) {
+  return meta?.hp===0 && meta.deathSaves?.failures>=LIMIT && beyondDeath(meta,instances) && !isDeadByDeathSaves(instances);
+}
+
 // The PC who rolls at the start of its turn: at 0 HP, neither stable nor dead.
 export function isDyingPC(meta = {}, instances = []) {
   return shouldPCBeUnconsciousAtZeroHP(meta)
     && !isDeadByDeathSaves(instances)
     && !isStableByDeathSaves(instances)
-    && !rageSavePending(meta,instances);
+    && !rageSavePending(meta,instances) && !deathDeferred(meta,instances);
 }
 
 // A PC at 0 HP not yet dead: damage taken now counts on its death saves, though its HP stay at 0.
@@ -170,7 +175,7 @@ export function planDeathSaveHpChange({
     const laterHits = Math.max(0, Math.floor(Number(hitsAtZero) || 0));
     if (!massive && laterHits > 0) {
       const failures = Math.min(LIMIT, laterHits);
-      const dead = failures >= LIMIT;
+      const dead = failures >= LIMIT && !beyondDeath(meta,instances);
       return {
         deathSaves: { value: { successes: 0, failures } },
         removeInstanceIds: dead
@@ -195,7 +200,7 @@ export function planDeathSaveHpChange({
     // Becoming stable reset the tally: a stable creature starts again from no failures.
     const hits = critical ? 2 : hitsAtZero !== undefined ? Math.max(1, Math.floor(Number(hitsAtZero) || 0)) : 1;
     const failures = Math.min(LIMIT, (stableIds.length ? 0 : tally.failures) + hits);
-    const dead = hit >= max || failures >= LIMIT;
+    const dead = hit >= max || (failures >= LIMIT && !beyondDeath(meta,instances));
     const unconsciousIds = dead
       ? resolveZeroHPUnconsciousAction({ ...meta, hp: 0 }, [...instances, { condition: DEATH_SAVE_DEAD_CONDITION }]).removeInstanceIds
       : [];
@@ -222,7 +227,8 @@ export function deathSaveNotice({ item, eventKey = "", noticeTurnKey = eventKey,
     effectName: "TS contro la morte",
     saveLabel: deathSaveTallyText(tally),
     instruction: `${deathSaveTallyText(tally)}. Tira un d20: con 10 o più è un successo, sotto 10 un fallimento. `
-      + "Un 1 vale due fallimenti, un 20 riporta a 1 PF. Tre successi: stabile; tre fallimenti: morto.",
+      + "Un 1 vale due fallimenti, un 20 riporta a 1 PF. Tre successi rendono stabile. "
+      + (beyondDeath(meta) ? "Ira Imperitura · dopo tre fallimenti muori a fine Ira se sei ancora a 0 PF." : "Tre fallimenti: morto."),
     timing: "turn-start",
     kind: "effect-reminder",
     eyebrow: "TS contro la morte",
@@ -247,18 +253,22 @@ export function planDeathSaveRoll({ meta = {}, instances = [], outcome = "" } = 
   if (isDeadByDeathSaves(instances)) return { status: "stale", message: "La creatura è già morta." };
   if (isStableByDeathSaves(instances)) return { status: "stale", message: "La creatura è già stabile." };
   if (!shouldPCBeUnconsciousAtZeroHP(meta)) return { status: "stale", message: "La creatura non è più a 0 PF." };
+  if (rageSavePending(meta,instances)) return {status:"stale",message:"Prima risolvi Ira Implacabile."};
+  if (deathDeferred(meta,instances)) return {status:"stale",message:"Ira Imperitura · tre fallimenti già registrati."};
   const roll = applyDeathSaveRoll(readDeathSaves(meta), outcome);
+  if (roll.result==="dead" && beyondDeath(meta,instances)) roll.result="deferred";
   const hpMax = Math.max(0, Math.floor(Number(meta.hpMax) || 0));
   const message = {
     dying: `TS contro la morte: ${DEATH_SAVE_OUTCOME_LABELS[outcome]}. ${deathSaveTallyText(roll)}.`,
     stable: "Tre successi: la creatura è stabile.",
+    deferred: "Ira Imperitura · tre fallimenti. Recupera PF prima della fine dell’Ira o morirai.",
     dead: "Tre fallimenti: la creatura è morta.",
     revived: "20 naturale: la creatura torna a 1 PF.",
   }[roll.result];
   return {
     status: "ready",
     result: roll.result,
-    deathSaves: roll.result === "dying" || roll.result === "dead"
+    deathSaves: roll.result === "dying" || roll.result === "dead" || roll.result === "deferred"
       ? { value: { successes: roll.successes, failures: roll.failures } }
       : { mode: "delete" },
     addCondition: roll.result === "stable" ? DEATH_SAVE_STABLE_CONDITION

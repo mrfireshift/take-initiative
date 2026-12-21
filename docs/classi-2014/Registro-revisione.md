@@ -15,7 +15,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Warlock | [W1–W11](Completamento-Warlock.md) conclusi. Ricontrollo finale dei casi lasciati al GM. |
 | Monaco | [M0–M10](Completamento-Monaco.md) conclusi. Otto tradizioni, 83 voci e 160 profili verificati. |
 | Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
-| Barbaro | [BA0–BA7c2](Completamento-Barbaro.md) conclusi. Segue Ira Imperitura. |
+| Barbaro | [BA0–BA7c3](Completamento-Barbaro.md) conclusi. Seguono le opzioni di Tasha. |
 | Ladro | Verificare Attacco Furtivo, reazioni e condizioni di Assassinio. |
 | Ranger | Distinguere le versioni, le scelte del Cacciatore e il compagno. |
 | Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Barbaro, BA7c3** · Con Ira Imperitura al terzo fallimento si fermano i TS e la sola stabilizzazione non cancella la morte sospesa. Serve almeno 1 PF prima della fine dell’Ira. Confermare la lettura al tavolo.
 
 - **Trasversale, BA7b1** · Nel VTT di prova due token sintetici con la stessa immagine hanno mostrato i PF dello stesso profilo e il bersaglio è tornato al valore iniziale dopo il danno. Con immagini distinte il danno persiste. Verificare a fine revisione l’associazione dei profili per copie identiche usate come creature indipendenti.
 

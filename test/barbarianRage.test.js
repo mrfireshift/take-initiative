@@ -617,3 +617,78 @@ test("BA6d · l’Aquila in quota avvisa solo alla fine del proprio turno e cons
   assert.equal(meta("b").elevation,3);
   assert.ok(meta("b").classFeatureState.instances.some(c=>c.featureId===flight));
 });
+
+const {planDeathSaveRoll,planDeathSaveHpChange,deathSaveNotice}=await import("../src/deathSaveCore.js");
+const {creatureCanReact}=await import("../src/reactionCandidatesCore.js");
+const {planStabilizeTarget}=await import("../src/stabilizeSpellRules.js");
+const zealotPath="barbaro-cammino-dello-zelota",immortal=zealotPath+"-ira-imperitura";
+const pillsB=()=>meta("b").conditions?.instances ?? [];
+const dyingB=()=>isDyingPC(meta("b"),pillsB());
+const deadB=()=>pillsB().some(c=>c.condition==="Morto");
+const endB=()=>runtime.deactivateClassFeature("b",active().instanceId);
+const fallB=amount=>apply([{type:"hp:set",updates:[{itemId:"b",hp:0,hpMax:40,hpIntent:{mode:"damage",amount}}]}]);
+async function beyondScene(withSave=true,level=14) {
+  await scene(level);
+  const card=meta("b").initiativeCard;
+  card.characterBuild[0].subclassId=zealotPath;
+  card.enabledClassFeatureIds=[rage,immortal,...(withSave?[rage+"-implacabile"]:[])];
+  await use();
+  await fallB(18);
+}
+test("BA7c3 · lo Zelota a 0 PF resta cosciente anche dopo Ira Implacabile, il recupero riabilita il TS",async()=>{
+  for (const choice of ["failed","decline"]) {
+    await beyondScene();
+    assert.ok(!dyingB());
+    await resolveRage(choice);
+    assert.ok(active() && !zero() && dyingB());
+    assert.ok(creatureCanReact(items[0]));
+    await assert.rejects(resolveRage("passed",choice==="failed"?15:10));
+    assert.match(deathSaveNotice({item:items[0],eventKey:"1:b"}).instruction,/Ira Imperitura/);
+    await endB();
+    assert.ok(zero() && !active() && dyingB() && !creatureCanReact(items[0]));
+    await undo();
+    assert.ok(active() && !zero() && dyingB());
+    await apply([{type:"hp:set",updates:[{itemId:"b",hp:3,hpMax:40,hpIntent:{mode:"heal",amount:3}}]}]);
+    assert.ok(!pillsB().some(c=>c.effectId===immortal));
+    await fallB(3);
+    await resolveRage("passed",choice==="failed"?15:10);
+    assert.equal(meta("b").hp,1);
+  }
+  await beyondScene(false,13);
+  assert.ok(zero() && !active());
+});
+test("BA7c3 · tre fallimenti da danni o da dado differiscono la morte, che una cura evita",async()=>{
+  for(const damage of [false,true]) {
+    await beyondScene(false);
+    assert.ok(dyingB() && active() && !zero());
+    await fallB(1);
+    if (damage) {
+      await fallB(1);
+      await fallB(1);
+    } else {
+      const plan=planDeathSaveRoll({meta:meta("b"),instances:pillsB(),outcome:"death-nat1"});
+      assert.equal(plan.result,"deferred");
+      assert.equal(plan.addCondition,"");
+      await apply([],{metadataPatches:[{id:"b",fields:{deathSaves:plan.deathSaves}}]});
+    }
+    assert.equal(meta("b").deathSaves.failures,3);
+    assert.ok(active() && !dyingB() && !deadB() && !zero());
+    assert.ok(planStabilizeTarget({item:items[0],spellId:"spare-the-dying"}).error);
+    assert.equal(planDeathSaveRoll({meta:meta("b"),instances:pillsB(),outcome:"death-nat20"}).status,"stale");
+    await endB();
+    assert.ok(!active() && deadB() && !zero());
+    await undo();
+    assert.ok(active() && !deadB() && !zero());
+    await apply([{type:"hp:set",updates:[{itemId:"b",hp:2,hpMax:40,hpIntent:{mode:"heal",amount:2}}]}]);
+    await endB();
+    assert.ok(!deadB() && !pillsB().some(c=>c.type==="hp-zero") && !meta("b").deathSaves);
+  }
+});
+test("BA7c3 · più colpi, danno massiccio e morte istantanea",async()=>{
+  await beyondScene(false);
+  const input={meta:{...meta("b"),hp:1},instances:pillsB(),damage:2,hpAfter:0,hitsAtZero:3};
+  assert.equal(planDeathSaveHpChange(input).addCondition,"");
+  assert.equal(planDeathSaveHpChange({...input,instantDeath:true}).addCondition,"Morto");
+  await fallB(40);
+  assert.ok(deadB() && !active());
+});

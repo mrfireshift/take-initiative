@@ -237,3 +237,22 @@ test("the Combat Log names the death saves in plain words, never as a spell", as
   assert.ok(hitRow.details.some((section) => section.label === "TS contro la morte"));
   assert.ok(!rows.some((row) => /death-|Incantesimo/u.test(`${row.title} ${row.summary} ${row.categoryLabel}`)));
 });
+
+test("BA7c3 · lo Zelota tira dal popup, Annulla ripristina i TS e il 20 gli consente una nuova scelta",async()=>{
+  const path="barbaro-cammino-dello-zelota";
+  Object.assign(meta("aria"), { deathSaves:{successes:0,failures:2},
+    initiativeCard:{characterBuild:[{classId:"barbaro",level:14,subclassId:path}]},
+    conditions:{version:2,instances:[
+      {...pill("rage","Ira","class-feature"),effectId:"barbaro-ira"},
+      {...pill("chosen","Ira Imperitura","automatic"),effectId:path+"-ira-imperitura"},
+    ]}});
+  assert.equal((await roll("death-failure")).status,"applied");
+  assert.equal(meta("aria").deathSaves.failures,3);
+  assert.deepEqual(pills("aria"),["Ira","Ira Imperitura"]);
+  await history.undoHistoryThrough((await lastEntry()).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("aria").deathSaves.failures,2);
+  assert.equal((await roll("death-nat20")).status,"applied");
+  assert.equal(meta("aria").hp,1);
+  assert.deepEqual(pills("aria"),["Ira"]);
+  assert.equal(meta("aria").deathSaves,undefined);
+});

@@ -34,3 +34,12 @@ export function fanaticAvailable(meta) {
   const active=meta.classFeatureState?.instances;
   return Array.isArray(active) && active.some(i=>i.featureId==="barbaro-ira") && !active.some(i=>i.featureId===FANATIC);
 }
+
+export const BEYOND=ZEALOT+"-ira-imperitura";
+
+export function beyondDeath(meta,instances=meta?.conditions?.instances ?? meta?.conditions) {
+  const card=meta?.initiativeCard;
+  return !!card?.characterBuild?.some(c=>c.classId==="barbaro" && c.subclassId===ZEALOT && c.level>=14)
+    && (!card.classFeaturesConfigured || card.enabledClassFeatureIds?.includes(BEYOND))
+    && Array.isArray(instances) && instances.some(c=>c?.active!==false && c?.type==="class-feature" && c.effectId==="barbaro-ira");
+}

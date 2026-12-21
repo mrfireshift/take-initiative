@@ -55,7 +55,8 @@ import {
 import { getSpellAreaRuleById } from "./spellAreaRules.js";
 import { STORM } from "./runeKnight.js";
 import { LAST_STAND } from "./classProgression.js";
-import { DEATH_SAVES_FIELD, deathSaveConditionOperation, planDeathSaveHpChange } from "./deathSaveCore.js";
+import { BEYOND, beyondDeath } from "./zealot.js";
+import { DEATH_SAVES_FIELD, deathDeferred, deathSaveConditionOperation, planDeathSaveHpChange } from "./deathSaveCore.js";
 import { planDeathWard, planWardingBondDamage } from "./reactionHpCore.js";
 import {
   quickHPStateOf,
@@ -1892,8 +1893,9 @@ export async function prepareEffectsMutation(operations = [], {
   const rageDamage = new Set();
   const awaitingSave = new Set();
   function deferRageConsequences(id,meta,hp,hpMax) {
-    if (hp!==0 || instantDeathIds.has(id) ||
-        !rageSavePending({...meta,hp,hpMax},getConditionInstances(meta.conditions || {}))) return false;
+    if (hp!==0 || instantDeathIds.has(id)) return false;
+    const pills=getConditionInstances(meta.conditions || {});
+    if (!rageSavePending({...meta,hp,hpMax},pills) && !beyondDeath(meta,pills)) return false;
     awaitingSave.add(id);
     return true;
   }
@@ -2094,6 +2096,15 @@ export async function prepareEffectsMutation(operations = [], {
       hpOperations.push({ type: "condition:reconcile-zero-hp", targetIds: [item.id] });
     }
   }
+  // A new drop gets a new Relentless Rage choice, including after a natural 20.
+  const recovered=new Set();
+  for (const patch of [...hpPatches,...metadataPatches]) {
+    if (!(patch.fields?.hp?.value>0) || recovered.has(patch.id)) continue;
+    recovered.add(patch.id);
+    const pills=getConditionInstances(hpItemsById.get(patch.id)?.metadata?.[META_KEY]?.conditions || {});
+    const removals=pills.filter(c=>c.effectId===BEYOND).map(c=>({itemId:patch.id,instanceId:c.id}));
+    if (removals.length) hpOperations.push({type:"condition:remove-instances",removals});
+  }
   if (rageDamage.size) {
     const turn = (await OBR.scene.getMetadata())?.[`${ID}/state`];
     if (!canPrepare()) return {status:EFFECTS_MUTATION_STATUS.REJECTED,reason:"stale-after-rage-damage"};
@@ -2286,17 +2297,31 @@ export async function prepareEffectsMutation(operations = [], {
     plan = buildEffectsMutationPlan(sceneItems.map(normalizedSceneItem),effectsOperations,planOptions);
   }
   // Also covers manual dismissal or expiry while the table is deciding the save.
-  const fallen=[];
+  const fallen=[],expired=[],deaths=[];
   for (const change of plan.changes || []) {
     if (!change.fields?.conditions) continue;
     const meta=hpItemsById.get(change.id)?.metadata?.[META_KEY];
-    if (meta?.hp!==0 || !rageSavePending(meta,getConditionInstances(meta.conditions || {}))) continue;
+    if (meta?.hp!==0 || recovered.has(change.id)) continue;
+    const before=getConditionInstances(meta.conditions || {});
+    if (beyondDeath(meta,before)) {
+      if (beyondDeath(meta,change.after.conditions)) continue;
+      for (const c of change.after.conditions) {
+        if (c.effectId===BEYOND) expired.push({itemId:change.id,instanceId:c.id});
+      }
+      if (deathDeferred(meta,before) && !change.after.conditions.some(c=>c.condition==="Morto")) {
+        deaths.push(change.id);
+        continue;
+      }
+    } else if (!rageSavePending(meta,before)) continue;
     if (resolveZeroHPUnconsciousAction(meta,change.after.conditions).add) fallen.push(change.id);
   }
-  if (fallen.length) {
-    effectsOperations.push(prepareOperation({type:"condition:add",targetIds:fallen,conditionName:"Privo di sensi",
+  if (expired.length) effectsOperations.push(prepareOperation({type:"condition:remove-instances",removals:expired}));
+  for (const id of deaths) effectsOperations.push(prepareOperation(deathSaveConditionOperation(id,"Morto","Ira Imperitura · fine Ira a 0 PF dopo tre fallimenti")));
+  if (fallen.length || deaths.length || expired.length) {
+    if (fallen.length) effectsOperations.push(prepareOperation({type:"condition:add",targetIds:fallen,conditionName:"Privo di sensi",
       options:{type:ZERO_HP_UNCONSCIOUS_TYPE,expiry:{mode:"manual"}}}),
       prepareOperation({type:"condition:automate",subjectIds:fallen}));
+    if (deaths.length) effectsOperations.push(prepareOperation({type:"condition:automate",subjectIds:deaths}));
     plan=buildEffectsMutationPlan(sceneItems.map(normalizedSceneItem),effectsOperations,planOptions);
   }
   const patchedPlan = applyMetadataPatchesToPlan(

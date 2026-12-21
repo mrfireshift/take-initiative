@@ -584,6 +584,7 @@ function reminderResolutionTitle(event, fallback) {
     const result = {
       stable: "Stabile",
       dead: "Morto",
+      deferred: "Ira Imperitura · morte sospesa fino a fine Ira",
       revived: "Torna a 1 PF",
     }[stringValue(event?.payload?.deathSave?.result)] || "";
     return ["TS contro la morte", outcome, result].filter(Boolean).join(" · ");

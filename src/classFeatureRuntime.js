@@ -38,7 +38,7 @@ import {
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { PRESENCE, IMMUNE, checkPresenceTarget, presenceCheck } from "./berserker.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
-import { FANATIC, ZEALOUS } from "./zealot.js";
+import { BEYOND, beyondDeath, FANATIC, ZEALOUS } from "./zealot.js";
 import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, PULSE, stormStats, stormPulseChanges } from "./stormHerald.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
@@ -2135,6 +2135,8 @@ export async function resolveRelentlessRage(sourceId,choice,dc) {
   const action=passed ? {type:"hp:set",updates:[{itemId:sourceId,hp:1,hpMax:meta.hpMax,tempHp:meta.tempHp,
     hpIntent:{mode:QUICK_HP_MODES.HEAL,amount:1,eventId:classFeatureStateOperationId("rage-save")},
     expectedHP:metadataFieldExpectation(meta,"hp"),expectedHPMax:metadataFieldExpectation(meta,"hpMax")}]}
+    : beyondDeath(meta,pills) ? {type:"condition:add",targetIds:[sourceId],conditionName:"Ira Imperitura",
+      options:{type:"automatic",effectId:BEYOND,expiry:{mode:"manual"},effectDetail:"Cosciente a 0 PF. Continua i TS contro morte."}}
     : {type:"condition:remove-instances",removals:[{itemId:sourceId,instanceId:rage.id}]};
   const label=choice==="decline" ? "rinuncia" : "TS Cos CD "+dc+(passed ? " superato" : " fallito");
   requireAppliedEffectsMutation(await runEffectsMutation([action],{sceneEpoch,kind:"class-feature",label:"Ira Implacabile · "+label,

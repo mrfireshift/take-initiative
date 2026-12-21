@@ -148,7 +148,7 @@ import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { CONSULT, consultation, spiritSpells } from "./ancestralGuardian.js";
-import { DIVINE_FURY, WARRIOR_GODS, FANATIC, ZEALOUS, fanaticAvailable } from "./zealot.js";
+import { BEYOND, beyondDeath, DIVINE_FURY, WARRIOR_GODS, FANATIC, ZEALOUS, fanaticAvailable } from "./zealot.js";
 import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, stormSoulNotes, stormFuryRule } from "./stormHerald.js";
 import { stormPulseControl } from "./stormHeraldControls.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
@@ -3694,7 +3694,8 @@ function renderClassFeatures() {
           for (const [choice,label,message] of [["passed","TS superato · 1 PF","Resta a 1 PF."],
             ["failed","TS fallito","Ira terminata a 0 PF."],["decline","Rinuncia","Ira terminata senza aumentare la CD."]])
             appendFeatureControl(classFeatureButton(label,"Ira Implacabile · TS Cos CD "+dc,
-              ()=>resolveRelentlessRage(item.id,choice,dc),message));
+              ()=>resolveRelentlessRage(item.id,choice,dc),choice!=="passed" && beyondDeath(currentMeta)
+                ? "Ira Imperitura · resti cosciente a 0 PF." : message));
         }
         if (isGM && feature.id===TIRELESS) {
           appendFeatureControl(classFeatureButton("Ho tirato iniziativa · +1 Spirito Combattivo","Solo a riserva vuota",
@@ -3748,6 +3749,13 @@ function renderClassFeatures() {
             closeInitiativeCardPopover();
           });
           appendFeatureControl(button);
+        }
+        if (feature.id===BEYOND) {
+          const note=document.createElement("small");
+          note.textContent=beyondDeath(currentMeta) && currentMeta.hp===0 && currentMeta.deathSaves?.failures>=3
+            ? "Tre fallimenti · recupera PF prima della fine dell’Ira o morirai."
+            : "In Ira resti cosciente a 0 PF. Tira i TS contro morte. Dopo tre fallimenti devi recuperare PF prima della fine dell’Ira.";
+          appendFeatureControl(note);
         }
         if (feature.id===ZEALOUS) {
           const note=document.createElement("small");

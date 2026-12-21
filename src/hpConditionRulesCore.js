@@ -1,3 +1,4 @@
+import { BEYOND, beyondDeath } from "./zealot.js";
 import { LAST_STAND } from "./classProgression.js";
 import { conditionKey } from "./conditionRulesCore.js";
 import { FOLLOWS_CHARACTER_FIELD } from "./actorIdentityCore.js";
@@ -31,7 +32,7 @@ export function rageSavePending(meta,instances) {
   if (!card?.characterBuild?.some(c=>c.classId==="barbaro" && c.level>=11) ||
       (card.classFeaturesConfigured && !card.enabledClassFeatureIds?.includes("barbaro-ira-implacabile"))) return false;
   return instances.some(c=>c?.active!==false && c?.type==="class-feature" && c.effectId==="barbaro-ira")
-    && !instances.some(c=>c?.active!==false && ["morto","stabile"].includes(conditionKey(c)));
+    && !instances.some(c=>c?.active!==false && (c?.effectId===BEYOND || ["morto","stabile"].includes(conditionKey(c))));
 }
 
 export function resolveZeroHPUnconsciousAction(meta = {}, instances = []) {
@@ -45,7 +46,7 @@ export function resolveZeroHPUnconsciousAction(meta = {}, instances = []) {
   const dead = (Array.isArray(instances) ? instances : [])
     .some((instance) => instance?.active !== false && conditionKey(instance) === "morto");
   const delayed = Array.isArray(instances) && instances.some(c=>c?.active!==false && c?.effectId===LAST_STAND);
-  const shouldHave = shouldPCBeUnconsciousAtZeroHP(meta) && !dead && !delayed && !rageSavePending(meta,instances);
+  const shouldHave = shouldPCBeUnconsciousAtZeroHP(meta) && !dead && !delayed && !rageSavePending(meta,instances) && !beyondDeath(meta,instances);
   return {
     shouldHave,
     add: shouldHave && automaticIds.length === 0,

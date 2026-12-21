@@ -4,6 +4,7 @@ import { getConditionInstances } from "./conditions.js";
 import {
   DEATH_SAVE_OUTCOME_LABELS,
   DEATH_SAVE_OUTCOMES,
+  deathDeferred,
   isDeadByDeathSaves,
   isStableByDeathSaves,
   readDeathSaves,
@@ -68,11 +69,12 @@ function renderToken(item) {
   const revived = !dead && Number(meta.hp) > 0;
   renderMarks($("successes"), stable || revived ? 3 : successes, "success", "");
   renderMarks($("failures"), dead ? 3 : failures, "failure", "☠");
-  const result = dead ? "dead" : stable ? "stable" : revived ? "revived" : "";
+  const result = dead ? "dead" : stable ? "stable" : revived ? "revived" : deathDeferred(meta,instances) ? "deferred" : "";
   if (result) $("card").dataset.result = result;
   const resolved = !!meta.reminderResolutions && Object.prototype.hasOwnProperty.call(meta.reminderResolutions, activationId);
   if (resolved || result) {
     $("status").textContent = dead ? "Tre fallimenti: è morto." : stable ? "Tre successi: è stabile."
+      : result==="deferred" ? "Ira Imperitura · recupera PF prima della fine dell’Ira o morirai."
       : revived ? "Di nuovo sopra 0 PF: è cosciente." : `Tirato · Successi ${successes}/3 · Fallimenti ${failures}/3`;
     for (const button of document.querySelectorAll("#outcomes button")) button.disabled = true;
     window.setTimeout(close, RESOLVED_CLOSE_MS);

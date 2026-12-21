@@ -4,6 +4,7 @@ import { conditionKey } from "./conditionRulesCore.js";
 import {
   DEATH_SAVE_DEAD_CONDITION,
   DEATH_SAVES_FIELD,
+  deathDeferred,
   deathSaveConditionIds,
   isDeadByDeathSaves,
   isStableByDeathSaves,
@@ -122,6 +123,7 @@ export function planStabilizeTarget({ spellId = "", item = null } = {}) {
     if (!state) return refused(`${name}: la creatura non ha PF configurati.`);
     if (creatureIsDead(meta)) return refused(`${name}: la creatura è morta, Salvare i morenti non ha effetto.`);
     if (state.hp > 0) return refused(`${name}: la creatura non è a 0 PF.`);
+    if (deathDeferred(meta,instancesOf(meta))) return refused("Ira Imperitura · dopo tre fallimenti occorre recuperare PF.");
     if (isStableByDeathSaves(instancesOf(meta))) return refused(`${name}: la creatura è già stabile.`);
     return { error: "", stabilize: true, clearTally: Object.prototype.hasOwnProperty.call(meta, DEATH_SAVES_FIELD),
       removeInstanceIds: [], healing: 0, note: "" };

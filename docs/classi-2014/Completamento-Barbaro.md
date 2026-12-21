@@ -24,7 +24,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA4 | Completato (BA4a–BA4b) | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
 | BA5 | Completato (BA5a–BA5c) | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
-| BA7 | BA7a1–BA7c2 completati | Tre cammini di Xanathar, verificati separatamente. |
+| BA7 | Completato (BA7a1–BA7c3) | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Aperto | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
 | BA9 | Aperto | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
@@ -175,3 +175,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - Dal 6° livello la scheda segnala il nuovo tiro disponibile sui TS durante l'Ira. Il comando registra l'uso sulla singola Ira, anche se il primo tiro è stato fatto al tavolo. Vale il nuovo risultato.
 - Dal 10° Presenza Zelante spende l'azione bonus e l'uso per riposo lungo. Controlla distanza di 18 m, massimo dieci altre creature e sordità. Il tavolo conferma chi può sentire. Attacchi e TS segnalano il vantaggio fino all'inizio del prossimo turno.
 - [Prove](../../test/speciesHpTraitsIntegration.test.js) di attivazione, limiti e Annulla. Nel VTT di sviluppo il comando di ritira compare in Ira e ne registra l'uso. Entrambe le build riuscite. Su 7813 test, Owlbear ne supera 7804 e ne salta 9, VTT ne supera 7812 e ne salta uno.
+
+## BA7c3 · Ira Imperitura
+
+- Dal 14° lo Zelota in Ira resta cosciente a 0 PF e conserva le reazioni. Può ancora scegliere Ira Implacabile. In caso di rinuncia o fallimento i TS contro morte proseguono, compresi i fallimenti per danni a 0 PF.
+- Al terzo fallimento il registro e la scheda segnalano la morte sospesa. Se a fine Ira i PF sono ancora zero si applica Morto. Con meno fallimenti si applica la normale perdita di sensi. La cura o il 20 naturale riaprono la scelta per una nuova caduta. Morte istantanea e danno massiccio restano immediati.
+- [Coordinatore e Annulla](../../test/barbarianRage.test.js) e [popup](../../test/deathSavesIntegration.test.js). Nel VTT di sviluppo 20 danni e rinuncia al TS lasciano lo Zelota a 0 PF con entrambe le condizioni, senza perdita di sensi. Entrambe le build riuscite. Su 7817 test, Owlbear ne supera 7808 e ne salta 9, VTT ne supera 7816 e ne salta uno.

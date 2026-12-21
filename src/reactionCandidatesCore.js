@@ -13,6 +13,7 @@
 //   to the protected ally or to the caster (an unknown distance keeps a reaction on the reactor itself, and drops one
 //   on somebody else), the pill a reaction asks (Rage, Bladesong).
 // The options then drop the triggers and the creatures switched off and the reactions muted ("Non chiedere più").
+import { beyondDeath } from "./zealot.js";
 import { astralState } from "./monkAstral.js";
 import { ID } from "./constants.js";
 import { rageCastingBlock } from "./barbarianRage.js";
@@ -122,13 +123,14 @@ const friendly = (a, b) => attitudeGroup(a) !== "neutral" && attitudeGroup(a) ==
 const hostile = (a, b) => new Set([attitudeGroup(a), attitudeGroup(b)]).size === 2
   && [attitudeGroup(a), attitudeGroup(b)].every((group) => group !== "neutral");
 
-// Able to react now: the reaction free, not incapacitated, above 0 hit points.
+// Rage Beyond Death allows reactions at zero HP.
 export function creatureCanReact(item) {
   const meta = metaOf(item);
   if (!item?.id || !Object.keys(meta).length) return false;
   if (hasReactionUsed(meta.conditions) || reactionBlocked(meta.conditions)) return false;
   if (hasEffectiveCondition(conditionInstances(item), "Incapacitato")) return false;
-  if (Object.hasOwn(meta, "hp") && Number.isFinite(Number(meta.hp)) && Number(meta.hp) <= 0) return false;
+  if (Object.hasOwn(meta, "hp") && Number.isFinite(Number(meta.hp)) && Number(meta.hp) <= 0
+    && !(beyondDeath(meta) && !hasEffectiveCondition(conditionInstances(item),"Morto"))) return false;
   return true;
 }
 
