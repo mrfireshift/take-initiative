@@ -31,6 +31,7 @@ import { isReactionPromptMuted, normalizeReactionPromptOptions } from "./reactio
 import { getSpellDefinition } from "./spells-srd.js";
 import { activeTransformation } from "./transformationFormsCore.js";
 
+import { EAGLE_SPIRIT } from "./totemWarrior.js";
 const META_KEY = `${ID}/meta`;
 const SPELLS_KEY = `${ID}/spells`;
 const CLASS_FEATURE_STATE_FIELD = "classFeatureState";
@@ -377,7 +378,9 @@ export function reactionCandidates(event, { items = [], state = null, options = 
           featureId,
           variant: absorbed ? ABSORB_ELEMENTS_CHOICES[absorbed] : "",
           targetIds: entry.targetsHitCreature ? [target.id] : targetIds,
-          short: monsterReaction?.kind === "ac-bonus" ? `+${monsterReaction.amount} CA`
+          short: entry.opportunityAttack && metaOf(mover).initiativeCard?.barbarianEquipment!=="heavy" &&
+            conditionInstances(mover).some(c=>c.effectId===EAGLE_SPIRIT) ? entry.short+" · Svantaggio (Aquila)"
+            : monsterReaction?.kind === "ac-bonus" ? `+${monsterReaction.amount} CA`
             : monsterCast ? `Lancia ${monsterCast.spellName}${monsterCast.slotLevel ? ` (slot di ${monsterCast.slotLevel}°)` : " (senza slot)"}`
               : monsterReaction?.kind === "form-when-targeted" ? `Forma: ${monsterReaction.formName}` : entry.short,
           rule: monsterReaction ? `${monsterReaction.name}: ${monsterReaction.text}` : entry.rule,

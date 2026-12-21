@@ -532,3 +532,69 @@ test("BA5b · Presenza usa l’azione, lascia la bonus e rispetta Azione Impetuo
   await menace("failed");
   assert.ok(!monkAttackChoices(items[0],turn,sword,items[1]).some(c=>c.id==="surge"));
 });
+
+const totemPath="barbaro-cammino-del-combattente-totemico";
+const wolfTrip=totemPath+"-sintonia-totemica-lupo", eagleDash=totemPath+"-spirito-totemico-aquila";
+const {pcTurnActionViaBlocker,planPcTurnActionVia}=await import("../src/pcAttackTurnActionViaCore.js");
+const {reactionCandidates}=await import("../src/reactionCandidatesCore.js");
+async function totemScene(equipment="bare"){
+  await scene(14,equipment);
+  const card=meta("b").initiativeCard;
+  card.characterBuild[0].subclassId=totemPath;
+  card.enabledClassFeatureIds=[rage,totemPath+"-spirito-totemico",eagleDash,totemPath+"-sintonia-totemica",wolfTrip];
+  card.quickActions=[sword];
+  await use();
+}
+const next={...turn,round:5};
+const trip=()=>runtime.activateClassFeature({sourceId:"b",featureId:wolfTrip,targetIds:["t"]});
+const dash=()=>({sourceItem:items[0],turnState:next,featureId:eagleDash,kind:"dash"});
+
+test("BA6c · Scatto dell’Aquila e Prono del Lupo impegnano la stessa azione bonus anche dalla scheda",async()=>{
+  await totemScene();
+  assert.match(pcTurnActionViaBlocker({...dash(),turnState:turn}),/bonus/);
+  await assert.rejects(trip(),/bonus/);
+  await setTurn(next);
+  assert.equal(planPcTurnActionVia(dash()).monkTurn.bonus,"eagle");
+  await trip();
+  assert.ok(meta("t").conditions.instances.some(c=>c.condition==="Prono"));
+  assert.match(pcTurnActionViaBlocker(dash()),/bonus/);
+  await undo();
+  assert.equal(pcTurnActionViaBlocker(dash()),"");
+  meta("t").initiativeCard={monster:{tokenSize:"huge"}};
+  await assert.rejects(trip(),/Grande/);
+});
+
+test("BA6c · il Lupo in Attacchi richiede colpo in mischia, taglia idonea e azione bonus disponibile",async()=>{
+  await totemScene();
+  const hit=(turnState=next,changes={})=>buildPcAttackMutation({sourceItem:items[0],targetItem:items[1],turnState,
+    action:sword,outcome:"hit",componentAmounts:{c1:7,c2:2},attackInstanceId:"wolf-hit",activations:[{id:wolfTrip}],...changes});
+  assert.throws(()=>hit(turn),/bonus/);
+  assert.throws(()=>hit(off),/turno/);
+  assert.throws(()=>hit(next,{outcome:"miss"}),/colp/i);
+  await setTurn(next);
+  meta("t").initiativeCard={monster:{tokenSize:"gargantuan"}};
+  assert.throws(()=>hit(),/Grande/);
+  meta("t").initiativeCard.monster.tokenSize="large";
+  const plan=hit(next,{monkMode:"attack"});
+  await apply(plan.operations,plan.options);
+  assert.equal(meta("b").pcAttackState.monkTurn.attacks,1);
+  assert.equal(meta("b").pcAttackState.monkTurn.bonus,"wolf");
+  assert.ok(meta("t").conditions.instances.some(c=>c.condition==="Prono"));
+  await assert.rejects(trip(),/bonus/);
+  await undo();
+  assert.equal(meta("t").hp,42);
+  assert.equal(pcTurnActionViaBlocker(dash()),"");
+});
+
+test("BA6c · l’Aquila impone svantaggio agli AdO, in armatura pesante l’Ira parte senza di lei",async()=>{
+  const prompt=()=>reactionCandidates({trigger:"move-leave",moverId:"b",reactorIds:["t"]},{items,state:turn,options:{triggers:{move:true}}}).candidates[0];
+  await totemScene();
+  assert.match(prompt().short,/Svantaggio.*Aquila/);
+  meta("b").initiativeCard.barbarianEquipment="heavy";
+  assert.match(pcTurnActionViaBlocker(dash()),/pesante/);
+  await totemScene("heavy");
+  assert.ok(active());
+  assert.equal(meta("b").classFeatureState.instances.some(c=>c.featureId===eagleDash),false);
+  assert.doesNotMatch(prompt().short,/Aquila/);
+  await assert.rejects(use(eagleDash),/pesante/);
+});

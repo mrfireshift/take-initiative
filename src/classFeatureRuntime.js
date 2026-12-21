@@ -82,6 +82,7 @@ import { emitMatchedClassFeatureVisual, emitMatchedClassFeatureVisualEnd } from 
 import { FEATURE_COPY_META_KEY, FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
 import { directionFor } from "./spellDirection.js";
 import { isSilentFeatureChoice, joinWait, orderedFacts } from "./featureScores.js";
+import { EAGLE_SPIRIT, WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
 import { giantGrowth } from "./transformationTokenSizeCore.js";
 import { hostClock } from "#platform";
 import { visibleDarkness } from "./darknessReachCore.js";
@@ -2295,6 +2296,7 @@ export async function activateClassFeature({
     };
   }
   let { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
+  if (feature.id===EAGLE_SPIRIT && profile.barbarianEquipment==="heavy") throw new Error("Spirito dell’Aquila non disponibile in armatura pesante.");
   if (feature.id==="barbaro-ira" && astralState(sourceItem).blocked) throw new Error("Non puoi entrare in Ira mentre sei incapacitato.");
   if (feature.id===BULWARK) {
     if (astralState(sourceItem).blocked) throw new Error("Non puoi usare il Baluardo mentre sei incapacitato.");
@@ -2658,6 +2660,10 @@ export async function activateClassFeature({
   const currentItems = await OBR.scene.items.getItems(itemIds);
   const currentById = new Map(currentItems.map((item) => [item.id, item]));
   // Only the feature the GM used: a parent or a child activated along with it spends nothing.
+  if (feature.id===WOLF_TRIP) {
+    const blocker=wolfSizeBlocker(currentById.get(resolvedTargetIds[0]));
+    if (blocker) throw new Error(blocker);
+  }
   const reaction = classFeatureReactionSpend(feature, currentById.get(sourceItem.id) || sourceItem, turnState.state, spendReaction);
   if (stone) {
     const {creatureCanReact}=await import("./reactionCandidatesCore.js");
@@ -2700,7 +2706,8 @@ export async function activateClassFeature({
     const level=profile.characterBuild.find(c=>c.classId==="guerriero").level;
     temporaryHpApplications.push({targetId:sourceItem.id,amount:level>=15 ? 15 : level>=10 ? 10 : 5});
   }
-  const monk = monkBonusPlan(sourceItem, turnState.state, feature.id);
+  // Activating the spirit grants Dash. Only the Dash itself costs a bonus action.
+  const monk = feature.id===EAGLE_SPIRIT ? null : monkBonusPlan(sourceItem, turnState.state, feature.id);
   if (monk?.reason) throw new Error(monk.reason);
   if (feature.id===BOND && monk) monk.next.bondedWeaponId=weaponId;
   if (monk || maneuver.turnActions) {
@@ -2796,7 +2803,7 @@ export async function activateClassFeature({
       kind: "class-feature",
       label: `Capacità: ${feature.name}`,
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(stone || reckless || presence || (autoActivateParentFeatureId && turnState.turnKey) || (feature.id==="barbaro-ira" && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(stone || reckless || presence || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (feature.id==="barbaro-ira" && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,
@@ -2846,6 +2853,7 @@ export async function activateClassFeature({
     for (const childFeatureId of feature.autoActivateFeatureIds) {
       const childId = String(childFeatureId || "").trim();
       if (!childId || !enabledIds.has(childId)) continue;
+      if (childId===EAGLE_SPIRIT && profile.barbarianEquipment==="heavy") continue;
       if (latestState.instances.some((entry) => entry.featureId === childId)) continue;
       const child = getClassFeatureDefinition(childId);
       if (!child) continue;

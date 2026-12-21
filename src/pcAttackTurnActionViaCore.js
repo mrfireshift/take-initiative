@@ -2,8 +2,9 @@
 // docs/STUDIO_AZIONI_DI_TURNO.md, decision A1). Each does the same action through the same command
 // (buildPcTurnActionMutation), with its own cost in it (Step of the Wind's ki, a species trait's use) and its name in the
 // log; Adrenaline Rush adds its temporary hit points as its own trait gives them (speciesHpTraitCore.js).
-// Only the monk's guided options share a bonus action with the attacks (monkTurn.js).
+// Guided bonus actions share the turn counter with attacks (monkTurn.js).
 import { classFeatureResourceStatus, getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { EAGLE_SPIRIT } from "./totemWarrior.js";
 import { monkBonusPlan } from "./monkTurn.js";
 import { activeClassFeatureInstances } from "./classFeatureCore.js";
 import { ID } from "./constants.js";
@@ -77,6 +78,7 @@ export function pcTurnActionViaBlocker({ featureId = "", kind = "", sourceItem =
   const spec = PC_TURN_ACTION_VIAS[text(featureId)];
   const feature = getClassFeatureDefinition(featureId);
   if (!spec || !feature) return "Capacità non valida per questa azione.";
+  if (featureId===EAGLE_SPIRIT && metaOf(sourceItem).initiativeCard?.barbarianEquipment==="heavy") return "Niente Scatto dell’Aquila in armatura pesante.";
   if (!spec.kinds.includes(kind)) return `${feature.name} non dà questa azione.`;
   const monk = monkBonusPlan(sourceItem, turnState, featureId);
   if (monk?.reason) return monk.reason;

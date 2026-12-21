@@ -5,6 +5,7 @@
 // initiative turn, and components the GM adds on the fly (Booming Blade, Hunter's Mark, a magic weapon).
 // Phase 3A adds the activations on a hit (pcAttackActivationCatalog.js): the class feature's resource, its die,
 // its save and its pill, committed with the attack.
+import { WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
 import { invocationRuleId } from "./warlockOptions.js";
 import { beguileEnds, replaceBrambles, weakenedWeapon } from "./arcaneArrow.js";
 import { markTrigger, renewMark, cavalierOpportunity } from "./cavalier.js";
@@ -55,7 +56,7 @@ import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTracke
 import { frostBonus } from "./runeKnight.js";
 import { rageImmunities, hasEffectiveCondition } from "./conditionRulesCore.js";
 import { rageActivityFields, rageCastingBlock } from "./barbarianRage.js";
-import { warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkStrike } from "./monkTurn.js";
+import { warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkBonusPlan, monkStrike } from "./monkTurn.js";
 import { coverSave, STRIKE, ADEPT, withThrust } from "./psiWarrior.js";
 import { commandDamage, maneuverBlocker, pushingAttack } from "./battleMaster.js";
 import { fightingStyleDamage } from "./fightingStyle.js";
@@ -1105,7 +1106,9 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
       : activation.id === OPEN_HAND && (monkMode || attack.monkWeapon) && monkMode !== "flurry"
       ? "Solo sui colpi della Raffica."
       : activation.id === PALM && (attack.kenseiWeapon || ["weapon","dedicated"].includes(attack.monkWeapon)) ? "Serve un colpo senz’armi."
-      : maneuverBlocker(activation,sourceItem,turnState,monkMode) || activationBlocker(activation, { attack, sourceItem, targetItem, turn, uses, turnState, riderIds,
+      : (activation.id===WOLF_TRIP && (wolfSizeBlocker(targetItem) || monkBonusPlan(sourceItem,turnState,WOLF_TRIP)?.reason ||
+        (attack.spellAttack && "Serve un attacco con arma in mischia."))) ||
+        maneuverBlocker(activation,sourceItem,turnState,monkMode) || activationBlocker(activation, { attack, sourceItem, targetItem, turn, uses, turnState, riderIds,
       damageTypes: [...weaponTypes, ...damageTypes], resources, card, state, effect, outcome });
     // The die is rolled once: it damages the target (damage) and/or a second creature (secondary). Inspiring Smite's dice
     // are a total of temporary hit points, never damage. An activation chosen before the roll deals its damage only if the
@@ -1875,6 +1878,13 @@ export function buildPcAttackMutation({
     attackInstanceId, chosenRiders, chosenExtras, secondaryItem, wovenSecondary: !!woven?.secondary, tempHpItems, burstItems,
     modeAmount, factor });
   const bonusManeuver=activationPlan.chosen.map(a=>getPcAttackActivation(a.id)).find(a=>a?.group==="manovra" && a.bonus);
+  const wolfTrip=turn && activationPlan.chosen.some(a=>a.id===WOLF_TRIP);
+  if (wolfTrip) {
+    if (bonusManeuver || monk.next?.bonus) throw new Error("Azione bonus già usata.");
+    const wolf=monkBonusPlan(sourceItem,turnState,WOLF_TRIP);
+    if (wolf?.reason) throw new Error(wolf.reason);
+    if (wolf) monk.next={...(monk.next || wolf.next),bonus:wolf.next.bonus,immediate:false};
+  }
   if (bonusManeuver && turn) {
     const prior=sourceMeta.pcAttackState?.monkTurn;
     const state=monk.next || (prior?.turnKey===turn.turnKey ? prior : {turnKey:turn.turnKey,attacks:0});
@@ -2303,7 +2313,7 @@ export function buildPcAttackMutation({
         ...burstRows.filter((row) => row.change.changed && row.item.id !== sourceItem.id).map((row) => targetProfileAssert(row.item)),
       ],
       // A use counted per turn belongs to the turn the GM saw: a turn change before the commit refuses it.
-      ...(newUses.length || activationPlan.uses.length || opportunity.length || monk.markBonus || monkMode?.startsWith("rapid") || monkMode==="curve" ? { sceneMetadataPreconditions: [
+      ...(newUses.length || activationPlan.uses.length || opportunity.length || wolfTrip || monk.markBonus || monkMode?.startsWith("rapid") || monkMode==="curve" ? { sceneMetadataPreconditions: [
         { key: STATE_KEY, field: "round", value: turnState?.round },
         { key: STATE_KEY, field: "current", value: turnState?.current },
       ] } : {}),
