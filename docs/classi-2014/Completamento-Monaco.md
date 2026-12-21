@@ -2,7 +2,7 @@
 
 [Audit M0](Audit-Monaco-2014.md) · [Avanzamento delle dodici classi](README.md) · [Lotti comuni](Piano-classi-2014.md)
 
-**Stato** · M0–M9f completati. Prossimo lotto M10.
+**Stato** · M0–M10 completati. [Esito comparato](Audit-Monaco-2014.md) e [dubbi residui](Registro-revisione.md).
 
 Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Monk) e del [multiclasse](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/customization-options#ClassFeatures). Per Difesa Senza Armatura si considera l’ordine delle classi nella scheda.
 
@@ -19,7 +19,7 @@ Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond
 | M7b | Completato | Cinque discipline senza lancio | M3, M7a | C5, C6, C9 |
 | M8 | Completato | Privilegi superiori, recuperi e competenze | M1, M4, M6 | C7–C9 |
 | M9 | Completato | Cinque tradizioni delle espansioni e quattro opzioni di Tasha | M1–M8 | C5–C9, C11 |
-| M10 | Da fare | Collaudo dei profili e aggiornamento dell’audit | M1–M9 | C0, C11 |
+| M10 | Completato | Collaudo dei profili e aggiornamento dell’audit | M1–M9 | C0, C11 |
 
 ## Come chiudere un lotto
 
@@ -199,6 +199,15 @@ Suddividere in sei sottolotti, ciascuno con prove e commit. Confrontare con il t
 - In Chrome nel VTT il risveglio ha portato il ki da 17 a 12 e ha permesso tre attacchi astrali. I tre colpi da 6 hanno portato il bersaglio da 30 a 12 PF. Le prove automatiche verificano +2 alla CA e bloccano il terzo attacco se uno dei tre usa un’arma ordinaria.
 
 ### M10 · Collaudo e chiusura
+
+**Esito** · 7652 test per piattaforma. Owlbear ne supera 7643 e ne salta 9, VTT ne supera 7651 e ne salta uno. Entrambe le build riuscite. L’audit trova 160 profili senza discrepanze e le 12 discipline magiche collegate. La suite comune confronta anche 4277 combinazioni PHB. La prova in stanza Owlbear resta prevista prima della pubblicazione.
+
+- [Prove conclusive](../../test/monkCompletion.test.js) per importazione, ritorno alla tradizione, Vista Astrale e comandi del Kensei. In Attacchi, Parata e Affilare rimandano alla scelta dell’arma. Il senso del Volto o del Risveglio copre 36 m anche nel buio magico tramite il servizio dei sensi dove disponibile. Sul tavolo senza visione dinamica il GM usa l’indicazione in scheda.
+- [Statistiche](../../test/monkStats.test.js), [attacchi](../../test/monkTurn.test.js) e [incantesimi](../../test/monkElementSpells.test.js) verificano l’ordine con Barbaro, le soglie del Guerriero senza cumulo e il lancio con Saggezza e ki anche per Monaco/Mago.
+- Chrome nel VTT di prova, con due personaggi distinti. Mano Guaritrice porta il primo da 10 a 16 PF e da 11 a 10 ki. L’altro resta a 15 PF e 11 ki. Una scena nuova non contiene i due token. Il ritorno alla prima conserva i valori. Il riposo breve senza meditazione lascia 10 ki. Con meditazione, sia breve sia lungo ripristinano 11. La scheda riaperta consente un nuovo uso.
+- In una seconda prova Annulla rimuove la reazione e poi ripristina insieme cura e ki. Dopo un nuovo uso la reazione resta spesa durante il turno altrui e torna all’inizio del proprio.
+
+**Criteri di collaudo**
 
 - Ripetere l’audit sui 160 profili e confrontare con M0 usando lo stesso criterio. Elencare le nuove voci introdotte fuori dai JSON e separare le modifiche di classificazione da quelle di comportamento.
 - Provare Monaco/Barbaro per CA, Monaco/Guerriero per attacchi e Monaco/Mago per fonti di lancio. Verificare livelli appena sotto e sopra ogni soglia, profilo importato, cambio di tradizione e ripristino delle scelte.

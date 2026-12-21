@@ -137,6 +137,7 @@ import {
   featBorrowedCandidates,
   featBorrowedWarnings,
 } from "./classFeatureCatalog.js";
+import { monkExpansionCoverage } from "./monkCoverage.js";
 import { phbCoverage } from "./phbCoverage.js";
 import { classChoiceStatus, adeptWarnings } from "./classChoiceCore.js";
 import {
@@ -3463,7 +3464,7 @@ function renderClassFeatures() {
         meta.className = "class-feature-meta";
         meta.textContent = classFeatureMetaText(feature);
         copy.append(name, meta);
-        const coverage = phbCoverage(feature);
+        const coverage = phbCoverage(feature) || monkExpansionCoverage(feature);
         const intervention = [PROTECT, INVEST, REBUKE].includes(invocationRuleId(feature));
         if (intervention || coverage?.notes || referenceOnly || !runtimeSupport.ready) {
           const status = document.createElement("small");

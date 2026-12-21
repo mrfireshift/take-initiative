@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { CLASS_FEATURES, CLASS_FEATURE_SUBCLASSES, classFeatureRuntimeSupport, getAvailableClassFeatures } from "../src/classFeatureCatalog.js";
 import { classFeatureDescription, loadClassFeatureDescriptions } from "../src/classFeatureDescriptions.js";
+import { monkExpansionCoverage } from "../src/monkCoverage.js";
 import { phbCoverage } from "../src/phbCoverage.js";
 import { getPcAttackActivation } from "../src/pcAttackActivationCatalog.js";
 import { REACTION_TRIGGER_CATALOG } from "../src/reactionTriggerCatalog.js";
@@ -40,9 +41,12 @@ export async function auditMonk() {
   const rows = catalog.map(f => {
     const spell = f.id.startsWith(prefix) ? disciplines[f.id.slice(prefix.length)]?.[2] : null;
     const support = classFeatureRuntimeSupport(f);
+    const coverage = phbCoverage(f) || monkExpansionCoverage(f);
+    if (!coverage?.kind || !coverage.notes || !coverage.files?.length) problems.push(f.id+" · copertura non documentata");
     return {
       id:f.id, source:f.source, name:f.name, subclass:f.subclassId, level:f.minimumLevel, page:f.page,
       adapter:support.ready ? support.adapter : null, costs:f.resourceCosts, text:!!classFeatureDescription(f),
+      coverage:coverage?.kind,notes:coverage?.notes,files:coverage?.files,
       phb:phbCoverage(f)?.kind ?? null, attack:!!getPcAttackActivation(f.id),
       reactions:REACTION_TRIGGER_CATALOG.filter(r=>r.featureIds?.includes(f.id)).map(r=>r.id),
       expectedSpell:spell ?? null, inSpellCatalog:spell ? !!getSpellDefinition(spell) : null,
@@ -66,6 +70,7 @@ export async function auditMonk() {
         || (record.parent_id && f.parentFeatureId!==record.parent_id)) problems.push(record.id+" · dati sorgente");
     }
     summaries.push({source, imported:data.length, traditions:traditions.length, catalog:current.length,
+      coverage:counts(current.map(r=>r.coverage || "mancante")),
       adapters:counts(current.map(r=>r.adapter || "nessuno")), texts:current.filter(r=>r.text).length,
       additional:current.filter(r=>!ids.has(r.id)).map(r=>r.id)});
   }
@@ -87,8 +92,9 @@ if (import.meta.main) {
   const report = await auditMonk();
   if (process.argv.includes("--json")) console.log(JSON.stringify(report,null,2));
   else {
-    for (const {source,imported,traditions,catalog,adapters,texts,additional} of report.sources) {
+    for (const {source,imported,traditions,catalog,adapters,texts,additional,coverage} of report.sources) {
       console.log(source,"· dati",imported,"· catalogo",catalog,"· tradizioni",traditions,"· testi",texts,adapters);
+      console.log("Copertura",source,coverage);
       if (additional.length) console.log("Voci esterne ai JSON",additional);
     }
     console.log("Copertura PHB",report.phb);

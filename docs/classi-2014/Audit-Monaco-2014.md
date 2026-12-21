@@ -4,7 +4,24 @@
 
 Riferimento **`04e0cb65`** di Take Initiative. Regole della quinta edizione 2014. Il confronto include classe base, tre tradizioni del Manuale del Giocatore, tre di Xanathar, due di Tasha e le quattro opzioni di classe di Tasha. Esclude la revisione 2024, il materiale di prova, gli altri manuali e i talenti come voci autonome.
 
-## Risultato
+## Esito M10 · verifica dopo gli interventi
+
+Il [piano di completamento](Completamento-Monaco.md) registra prove e scelte di gestione per ogni lotto. Le tabelle successive a questa sezione fotografano **M0**, comprese le lacune di allora.
+
+| Fonte | Voci M10 | Meccanica | Ausilio | Scelta | Solo scheda |
+|---|---:|---:|---:|---:|---:|
+| PHB | 49 | 41 | 4 | 4 | 0 |
+| Xanathar | 17 | 14 | 1 | 2 | 0 |
+| Tasha · tradizioni | 13 | 10 | 3 | 0 | 0 |
+| Totale sul perimetro di M0 | 79 | 65 | 8 | 6 | 0 |
+| Tasha · opzioni aggiunte | 4 | 4 | 0 | 0 | 0 |
+| **Catalogo attuale** | **83** | **69** | **8** | **6** | **0** |
+
+Il passaggio da 22 a 65 meccaniche sullo stesso perimetro comprende le funzionalità documentate in M1–M9. Le quattro nuove voci sono Arma dedicata, Attacco alimentato dal ki, Guarigione rapida e Mira focalizzata. Restano opzionali. L’audit controlla tutti i livelli di ciascuna tradizione e restituisce per ogni riga la categoria, l’indicazione mostrata in scheda e i file pertinenti. I criteri delle espansioni sono in [monkCoverage.js](../../src/monkCoverage.js). Per il dettaglio eseguire `node scripts/audit-monk2014.mjs --json`.
+
+Gli adattatori generici passano da 15 a 16 per gli stati e da 27 a 29 per le risorse. Le altre 38 voci comprendono controlli dedicati, scelte e interventi nelle console. I testi inclusi passano da 6 a 10. Gli ausili PHB riguardano lingua, invecchiamento, Sintonia e Forma del Fiume Fluente. Quelli delle espansioni riguardano strumenti e competenze del Maestro Ubriaco e della Misericordia, voce e prove sociali del Volto. Le due scelte in più sono raggruppamento e strumento del Kensei.
+
+## Risultato iniziale M0
 
 Il plugin presenta **79 voci su 79 dei database locali** e tutte le **8 tradizioni**. Mancano quattro privilegi opzionali di Tasha già a monte del catalogo. Il numero di voci dipende da come il progetto scompone i privilegi. Per esempio il Volto del Sé Astrale e i suoi tre benefici sono quattro righe. Le diverse modalità di Corpo Vuoto condividono una riga.
 

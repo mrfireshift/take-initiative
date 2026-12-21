@@ -1,3 +1,4 @@
+import { PARRY, SHARPEN } from "./monkOptions.js";
 import { CLASS_FEATURE_BY_ID, CLASS_FEATURE_RESOURCE_POOL_BY_ID } from "./classFeatureCatalog.js";
 import {
   activeClassFeatureInstances,
@@ -200,6 +201,9 @@ const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
 // offered, as before.
 export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], reaction = {}, spellSlots } = {}) {
   if (!feature) return { kind: "reference", fields: [], label: "" };
+  if (feature.id===PARRY || feature.id===SHARPEN) return {kind:"reference",fields:[],label:"",
+    note:feature.id===PARRY ? "Scegli l’arma in Attacchi durante il colpo senz’armi."
+      : "Scegli l’arma e il bonus nella scheda del personaggio, in Capacità."};
   const viaKinds = pcTurnActionViaKinds(feature.id);
   if (viaKinds.length) return turnActionViaForm(feature, viaKinds, state);
   const noOpportunity = pcNoOpportunitySpec(feature.id);

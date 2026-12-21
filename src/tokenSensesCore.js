@@ -10,6 +10,7 @@
 //   takes it away.
 // Pure: no SDK, no DOM, no writes.
 import { ID } from "./constants.js";
+import { VISAGE, AWAKENED } from "./monkOptions.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { SENSE_RANGES, SENSES_CARD_FIELD, sanitizeSensesCorrection } from "./tokenSensesCorrectionCore.js";
@@ -141,6 +142,12 @@ export function effectSenses(item) {
     join(senses, SPELL_SENSES[spellOf.get(String(instance.parentEffectId || "")) || ""]);
     join(senses, CONDITION_SENSES[String(instance.condition || "").trim().toLocaleLowerCase("it")]);
     for (const part of Array.isArray(instance.summaryParts) ? instance.summaryParts : []) join(senses, SUMMARY_SENSES[String(part?.id || "")]);
+  }
+  // Astral Sight lasts with the visage. It sees through magical darkness as Devil’s Sight does.
+  if (active.some(c=>c.sourceId===item.id && (c.effectId===VISAGE || c.effectId===AWAKENED))) {
+    const enabled = new Set(getEnabledClassFeatures(meta.initiativeCard || {}).map(f=>f.id));
+    if (enabled.has(VISAGE+"-vista-astrale") && active.some(c=>c.sourceId===item.id
+      && (c.effectId===VISAGE || c.effectId===AWAKENED) && enabled.has(c.effectId))) senses.devilsSight=36;
   }
   if (hasEffectiveCondition(instances, BLINDED_CONDITION)) senses.blind = true;
   return senses;
