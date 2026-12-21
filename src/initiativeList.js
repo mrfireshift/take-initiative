@@ -77,7 +77,7 @@ import {
 } from "./reactionTrackerCore.js";
 import { broadcastConcentrationSaveWarnings } from "./concentrationSaveReminder.js";
 import { withItemMetaHistory, mountMovementHistoryWatcher, subscribeMovementSegments, undoHistoryThrough } from "./history.js";
-import { handleReactionMoveSegments } from "./reactionMoveWatcher.js";
+import { handleReactionMoveSegments, showScoutOption } from "./reactionMoveWatcher.js";
 import { decorateCompositeEffectsHistoryEntry } from "./effectsMutationCompositeHistoryCore.js";
 import { recordCombatTurn } from "./combatLog.js";
 import { shouldHandleHistoryUndoShortcut } from "./historyUndoUiCore.js";
@@ -12432,6 +12432,9 @@ try {
   console.warn("[active-label] upsert error:", err?.message || err);
 }
 
+    if (IS_GM) void showScoutOption(rawItems,stateClean,btnNext,
+      ()=>sceneEpoch===currentSceneEpoch() && __matchesLatestActiveTurn(stateClean))
+      .catch(error=>console.warn("[reaction-move] scout:",error?.message || error));
     const cleanDigest = initiativeStateDigest(stateClean);
     if (reason === "metadata" && cleanDigest === __optimisticNavigationDigest && !__fullRenderDirty) {
       __optimisticNavigationDigest = null;

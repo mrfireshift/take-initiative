@@ -26,7 +26,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 | L5 | Completato | [Assassino](https://dnd5e.wikidot.com/rogue:assassin). Competenze, identità, ordine di iniziativa, sorpresa confermata, critico e TS per il raddoppio dei danni. |
 | L6 | Completato | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
 | L7 | Completato | [Indagatore](https://dnd5e.wikidot.com/rogue:inquisitive) e [Pianificatore](https://dnd5e.wikidot.com/rogue:mastermind). Prove, avversario studiato, Aiuto e deviazione. |
-| L8 | L8a completato | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
+| L8 | L8a e L8b completati | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
 | L9 | Aperto | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
 | L10 | Aperto | Ripetere confronto su 180 profili, importazione, multiclasse, comandi annullabili e indicazioni in scheda. Riunire le decisioni residue nel registro comune. |
 
@@ -129,3 +129,9 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 - Mobilità Superiore aggiunge 3 m alla velocità a piedi e alle velocità di scalata e nuoto già presenti. Un impedimento al movimento resta valido.
 - [Prove](../../test/rogueScout.test.js) di soglia, velocità, multiclasse e disattivazione. Nel VTT su Chrome la scheda mostra il vantaggio all’iniziativa da Maestro di Imboscate senza il suggerimento sull’Ira del Barbaro.
 - Entrambe le build riuscite. Su 7906 test, Owlbear ne supera 7897 e ne salta 9, VTT ne supera 7905 e ne salta uno.
+
+## L8b · Schermagliatore
+
+- Con gli avvisi di movimento attivi, vicino a «Turno successivo» compare un comando per il GM quando un nemico è entro 1,5 m. Vale anche se il nemico è rimasto fermo. Il GM decide quando il nemico ha finito di agire e sposta il Ladro prima di avanzare.
+- [Prove](../../test/rogueSkirmisher.test.js) di distanza, cambi turno, movimento impedito e reazione usata. [Un unico comando annullabile](../../test/pcAttackExecutionIntegration.test.js) registra la reazione e la protezione dagli attacchi di opportunità. Nel VTT su Chrome, 6 m disponibili su 12, entrambe le condizioni registrate e turno invariato fino al comando del GM.
+- Entrambe le build riuscite. Su 7909 test, Owlbear ne supera 7900 e ne salta 9, VTT ne supera 7908 e ne salta uno.

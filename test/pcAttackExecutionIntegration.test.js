@@ -971,7 +971,10 @@ test("Schermagliatore in the ghoul's turn: «Movimento: no AdO» until that turn
   meta("aria").initiativeCard = { characterBuild: [{ classId: "ladro", level: 3, subclassId: "ladro-esploratore" }] };
   sceneMetadata["com.thebigpicture.initiative/state"] = { round: 2, order: ["aria", "ghoul"], current: 1 };
   const presentation = await runtime.getPcAttackPresentation("aria", "");
-  const result = await runtime.executePcNoOpportunity({ sourceId: "aria", via: "ladro-esploratore-schermagliatore", targetIds: [],
+  const expectedScoutTurn={turn:"2:1",moverId:"ghoul",entryId:"ghoul"};
+  await assert.rejects(runtime.executePcNoOpportunity({sourceId:"aria",via:"ladro-esploratore-schermagliatore",
+    expectedScoutTurn:{...expectedScoutTurn,turn:"1:1"}}),/turno è cambiato/);
+  const result = await runtime.executePcNoOpportunity({ sourceId: "aria", via: "ladro-esploratore-schermagliatore", targetIds: [], expectedScoutTurn,
     attackInstanceId: "skirmish-1", sceneIdentity: presentation.sceneIdentity });
   assert.deepEqual([result.turnAction.kind, result.turnAction.movers, result.turnAction.reaction], ["no-opportunity", ["Aria"], true]);
   const pills = (meta("aria").conditions?.instances || []).filter((instance) => instance.active !== false);

@@ -36,6 +36,7 @@ import { isSpellbookAttackActionId } from "./spellbookCore.js";
 import { isSpellGrantActionId, spellGrantedActionForItem, spellGrantedActionsForItem } from "./spellGrantedActionsCore.js";
 import { buildPcGrappleEndMutation, buildPcGrapplePinMutation, buildPcManeuverMutation } from "./pcAttackManeuverCore.js";
 import { buildPcReadiedSpellMutation, buildPcTurnActionMutation } from "./pcAttackTurnActionCore.js";
+import { scoutTurnMatches } from "./rogueScout.js";
 import { buildPcNoOpportunityMutation } from "./pcAttackTurnActionViaCore.js";
 import { bossFeetPerCell } from "./bossActionsViewCore.js";
 import { getEffectsMutationSceneContext, runEffectsMutation, requireAppliedEffectsMutation } from "./effectsMutations.js";
@@ -899,6 +900,8 @@ export function createPcAttackRuntime({
       async(scope,attackInstanceId)=>{
         const targetItems=targetIds.length?await api.scene.items.getItems(targetIds):[];
         if(targetItems.length!==targetIds.length) throw new Error("Una creatura scelta non è più presente nella scena.");
+        if (request.expectedScoutTurn && !scoutTurnMatches(scope.turnState,request.expectedScoutTurn))
+          throw new Error("Il turno è cambiato. Controlla Schermagliatore.");
         return buildPcNoOpportunityMutation({featureId:request.via || "",sourceItem:scope.item,turnState:scope.turnState,targetItems,attackInstanceId});
       },(scope,attackInstanceId)=>{
         const score=featureScores.find(entry=>entry.id===request.via);

@@ -5,6 +5,7 @@
 // "Movimento" switch on (off by default, D3). It writes nothing: it opens the GM's popover (reaction-move.html).
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { isScout, scoutEvent } from "./rogueScout.js";
 import { activeTurnCreatureId, movementReactionEvents, reactionTurnKey } from "./opportunityAttackCore.js";
 import { loadReactionSceneGrid } from "./reactionSceneContext.js";
 import { createReactionPromptOption } from "./reactionPromptOption.js";
@@ -52,11 +53,50 @@ async function settle(itemId) {
   if (!events.length) return;
   const candidates = reactionPromptCandidates({ event: events, items, state, options: opts }, "after");
   if (!candidates.length) return;
+  await openMovementPrompt(events,state,candidates,entry.startedAt);
+}
+
+// L8b. A separate GM control, never a stop in the navigation queue.
+let scoutButton=null;
+let scoutRevision=0;
+export async function showScoutOption(items,state,nextButton,current) {
+  const revision=++scoutRevision;
+  if (!items.some(isScout) || !activeTurnCreatureId(state)) {
+    scoutButton?.remove();
+    return;
+  }
+  const opts=await readOptions();
+  const event=opts?.enabled && opts.triggers?.move
+    ?scoutEvent(items,state,await loadReactionSceneGrid(OBR,{squares:true})):null;
+  if (revision!==scoutRevision || !current()) return;
+  const candidates=reactionPromptCandidates({event,items,state,options:opts},"after");
+  if (!candidates.length) {
+    scoutButton?.remove();
+    return;
+  }
+  if (!scoutButton) {
+    scoutButton=document.createElement("button");
+    scoutButton.type="button";
+    scoutButton.textContent="↝";
+    scoutButton.dataset.scoutReaction="1";
+    Object.assign(scoutButton.style,{flex:"0 0 28px",padding:"0",borderRadius:"8px",cursor:"pointer",
+      background:"#523474",border:"1px solid #bc9de4",color:"white",fontSize:"18px"});
+  }
+  scoutButton.title="A fine turno · Schermagliatore · "+candidates.map(c=>c.reactorName).join(", ");
+  scoutButton.setAttribute("aria-label",scoutButton.title);
+  scoutButton.onclick=()=>{
+    if (current()) void openMovementPrompt([event],state,candidates,Date.now()).catch(console.warn);
+  };
+  if (scoutButton.nextSibling!==nextButton) nextButton.before(scoutButton);
+}
+
+async function openMovementPrompt(events,state,candidates,startedAt) {
   const [width, height] = await Promise.all([
     Promise.resolve(OBR.viewport.getWidth()).catch(() => 1200),
     Promise.resolve(OBR.viewport.getHeight()).catch(() => 800),
   ]);
-  const query = new URLSearchParams({ events: JSON.stringify(events), turn: reactionTurnKey(state), at: String(entry.startedAt) });
+  const query = new URLSearchParams({ events: JSON.stringify(events), turn: reactionTurnKey(state), at: String(startedAt) });
+  if (events[0]?.trigger==="turn-end-near") query.set("entry",state.order[state.current]);
   await OBR.popover.open({
     id: REACTION_MOVE_POPOVER_ID,
     url: `/reaction-move.html?${query}`,

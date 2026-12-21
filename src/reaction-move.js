@@ -8,7 +8,9 @@ import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
 import { reactionTurnKey } from "./opportunityAttackCore.js";
-import { createReactionPrompt } from "./reactionPromptView.js";
+import { createReactionPrompt, reactionPromptCandidates } from "./reactionPromptView.js";
+import { scoutEvent, scoutTurnMatches } from "./rogueScout.js";
+import { loadReactionSceneGrid } from "./reactionSceneContext.js";
 import { createReactionPromptOption } from "./reactionPromptOption.js";
 
 const POPOVER_ID = `${ID}/reaction-move`;
@@ -20,6 +22,8 @@ let events = [];
 try { events = JSON.parse(params.get("events") || "[]"); } catch { events = []; }
 const turnKey = String(params.get("turn") || "");
 let closing = false;
+const option = createReactionPromptOption();
+const expectedScoutTurn={turn:turnKey,entryId:params.get("entry"),moverId:events?.[0]?.moverId};
 
 // Keep the prompt's buttons and listeners. Ignore belongs to the event, not to the last creature.
 const portraitUrl = (item) => tokenPortraitUrl(item);
@@ -96,6 +100,25 @@ function say(message, state = "ok") {
 }
 
 async function onUse(candidate) {
+  if (candidate.reactionId==="skirmisher") {
+    try {
+      const [{executePcNoOpportunity},items,metadata,distance]=await Promise.all([
+        import("./pcAttackExecution.js"),OBR.scene.items.getItems(),OBR.scene.getMetadata(),loadReactionSceneGrid(OBR,{squares:true}),
+      ]);
+      const state=metadata?.[STATE_KEY];
+      const event=scoutEvent(items,state,distance);
+      const live=reactionPromptCandidates({event,items,state,options:option.read()},"after");
+      if (closing || !scoutTurnMatches(state,expectedScoutTurn) || !live.some(c=>c.key===candidate.key))
+        throw new Error("Schermagliatore non è più disponibile.");
+      await executePcNoOpportunity({sourceId:candidate.reactorId,via:candidate.featureId,expectedScoutTurn});
+      say(candidate.reactorName+" · Reazione segnata, muovi prima di cambiare turno.");
+      close(2500);
+    } catch (error) {
+      say(error.message,"error");
+      close(4000);
+    }
+    return;
+  }
   if (candidate.flow === "off-turn-attack") {
     const moverId = (candidate.targetIds || [])[0];
     if (moverId) await Promise.resolve(OBR.player.select([moverId], true)).catch(() => {});
@@ -119,8 +142,13 @@ OBR.onReady(async () => {
   const state = metadata?.[STATE_KEY] || null;
   if (turnKey && reactionTurnKey(state) !== turnKey) { close(); return; }
   // The options read before the prompt: the switches decide what it shows at once (Movimento is off by default).
-  const option = createReactionPromptOption();
   await option.subscribe(() => {});
+  if (events[0]?.trigger==="turn-end-near") {
+    if (!scoutTurnMatches(state,expectedScoutTurn)) { close(); return; }
+    const event=scoutEvent(items,state,await loadReactionSceneGrid(OBR,{squares:true}));
+    if (!event) { close(); return; }
+    events=[event];
+  }
   const itemsById = new Map(items.map((item) => [item.id, item]));
   let prompt = null;
   prompt = createReactionPrompt(box, { documentRef: document, onUse, option, buttonClass: "reaction-prompt-button", ignoreHint: "",
@@ -134,7 +162,10 @@ OBR.onReady(async () => {
   if (!prompt.current().length) { close(); return; }
   // J5: a new turn closes it.
   OBR.scene.onMetadataChange((next) => {
-    if (reactionTurnKey(next?.[STATE_KEY]) !== turnKey) { prompt.destroy(); close(); }
+    if (reactionTurnKey(next?.[STATE_KEY]) !== turnKey ||
+      (events[0]?.trigger==="turn-end-near" && !scoutTurnMatches(next?.[STATE_KEY],expectedScoutTurn))) {
+      prompt.destroy(); close();
+    }
   });
   window.addEventListener("pagehide", () => prompt.destroy(), { once: true });
 });

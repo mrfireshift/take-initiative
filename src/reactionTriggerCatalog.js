@@ -310,7 +310,7 @@ export const REACTION_TRIGGER_CATALOG = Object.freeze([
     effect: { kind: "retaliation", dice: "1d4", type: "necrotic", save: "con" }, short: "1d4 necrotici",
     rule: "Una creatura entra entro 3 m o vi inizia il turno: TS Costituzione o 1d4 necrotici (di più ai livelli alti)." }),
   feature({ id: "skirmisher", label: "Schermagliatore", featureIds: ["ladro-esploratore-schermagliatore"],
-    triggers: ["turn-end-near"], timing: "after", targetsMover: true, flow: "note", lot: "R5",
+    triggers: ["turn-end-near"], timing: "after", targetsMover: true, lot: "R5",
     effect: { kind: "other" }, short: "Metà velocità senza AdO",
     rule: "Un nemico finisce il turno entro 1,5 m: si muove fino a metà velocità senza provocare attacchi di opportunità." }),
 

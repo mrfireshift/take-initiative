@@ -35,6 +35,8 @@ export function reactionPromptCandidates({ event = null, items = [], state = nul
   for (const entry of events) {
     for (const candidate of reactionCandidates(entry, { items, state, options, distance, monsterReactions }).candidates) {
       if (candidate.timing !== phase || !REACTION_PROMPT_LOTS.includes(candidate.lot) || seen.has(candidate.key) || skipped.has(candidate.key)) continue;
+      if (candidate.reactionId==="skirmisher" && entry.movement?.[candidate.reactorId])
+        candidate.short=entry.movement[candidate.reactorId]+" senza AdO";
       const cloud=candidate.reactionId==="cloud-rune";
       if (candidate.reactionId === "redirect-attack" || candidate.reactionId==="misdirection" || cloud) {
         candidate.redirectTargets = redirectChoices(items,candidate.reactorId,entry.attackerId,distance,cloud?candidate.protectedId:"")
