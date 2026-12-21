@@ -186,6 +186,7 @@ import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAININ
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
 import { LAST_STAND, TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
+import { rangerExpansionCoverage } from "./rangerCoverage.js";
 import { rogueExpansionCoverage, rogueContest } from "./rogueCoverage.js";
 import { barbarianExpansionCoverage } from "./barbarianCoverage.js";
 import { fighterExpansionCoverage } from "./fighterCoverage.js";
@@ -4072,7 +4073,7 @@ function renderClassFeatures() {
           }
         }
         const coverage = phbCoverage(feature) || monkExpansionCoverage(feature)
-          || fighterExpansionCoverage(feature) || barbarianExpansionCoverage(feature) || rogueExpansionCoverage(feature);
+          || fighterExpansionCoverage(feature) || barbarianExpansionCoverage(feature) || rogueExpansionCoverage(feature) || rangerExpansionCoverage(feature);
         const intervention = [PROTECT, INVEST, REBUKE].includes(invocationRuleId(feature));
         if (intervention || coverage?.notes || referenceOnly || !runtimeSupport.ready) {
           const status = document.createElement("small");
@@ -4836,7 +4837,7 @@ function renderClassFeatures() {
                 : `${feature.name} attivata.`,
           ));
           // Some reviewed actions are resolved only by another console.
-          if (runtimeSupport.ready || !barbarianExpansionCoverage(feature)) appendFeatureControl(activate);
+          if (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))) appendFeatureControl(activate);
           }
         }
         if (isGM && isManualFeatureVisual(feature.id)) appendFeatureControl(buildManualVisualControls(feature));

@@ -31,7 +31,7 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 | R9 | Completato | Opzioni di Tasha disattivate in partenza. Sostituzioni di Nemico Prescelto, Esploratore Nato, Consapevolezza Primordiale e Nascondersi in Piena Vista. Ampliamento della lista anticipato in R2b, focus, nuovi stili e versatilità. |
 | R10 | Completato | [Compagno Primordiale](https://dnd5e.wikidot.com/ranger:beast-master) di Tasha. Tre forme, statistiche derivate, comandi alternativi, sostituzione del compagno PHB, ripristino e morte. |
 | R11 | Completato | [Viandante Fatato](https://dnd5e.wikidot.com/ranger:fey-wanderer) e [Custode degli Sciami](https://dnd5e.wikidot.com/ranger:swarmkeeper). Prove sociali, danni, evocazione, TS, condizioni, movimento, copertura e reazioni. |
-| R12 | Aperto | Verifica del catalogo esteso, tutti i livelli e le scelte, multiclasse, importazione, riposi e annullamento. Trasferire le questioni residue al registro comune. |
+| R12 | Completato | Verifica del catalogo esteso, tutti i livelli e le scelte, multiclasse, importazione, riposi e annullamento. Trasferire le questioni residue al registro comune. |
 
 ## R1 · nemici e ambienti
 
@@ -240,3 +240,18 @@ Il promemoria del vantaggio contro Affascinato e Spaventato compare anche nei pa
 - Dal 7° livello il volo di 3 m con fluttuazione costa un’azione bonus e un uso. Il tracker lo termina dopo dieci round o in caso di incapacitazione.
 - Dal 15° il pannello dei danni applica la resistenza al solo danno che ha provocato la reazione. Fino a fine turno, Completa teletrasporto in Capacità consente di scegliere uno spazio libero visibile entro 9 m senza una seconda spesa. Per i danni già risolti al tavolo il comando separato registra reazione e uso insieme allo spostamento. Ogni privilegio ha una riserva distinta pari alla competenza, ripristinata al riposo lungo.
 - [Durata](../../test/rangerSwarm.test.js), [reazione e annullamento](../../test/damageReactionIntegration.test.js) e [mappa](../../test/rangerVisual.test.js). In Chrome sul VTT, verificati azione bonus, passaggio da 5 a 4 usi e 10 round. Nei test di integrazione 11 danni diventano 5 e l’annullamento ripristina danno, riserva e reazione. Entrambe le build riuscite. Su 8157 test, Owlbear ne supera 8148 e ne salta 9, VTT ne supera 8156 e ne salta uno.
+
+## R12 · verifica conclusiva
+
+| Fonte | Importate | Aggiunte | Meccaniche | Scelte | Ausili | Solo scheda |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| PHB | 36 | 0 | 27 | 7 | 2 | 0 |
+| Xanathar | 15 | 2 | 14 | 2 | 1 | 0 |
+| Tasha | 14 | 17 | 28 | 1 | 2 | 0 |
+| Totale | 65 | 19 | 69 | 10 | 5 | 0 |
+
+Le 84 voci comprendono alternative e lanci separati dello stesso privilegio. Per esempio le due aggiunte di Xanathar riguardano le competenze alternative nei TS e cinque di Tasha i lanci di Consapevolezza Primeva. Alle 26 concessioni degli archetipi contate in R0 si aggiunge Evoca Folletto dal livello 11 in R11c. Un automatismo può richiedere una scelta o una conferma del tavolo.
+
+Eseguire `node scripts/audit-class2014.mjs ranger`. Il [test di chiusura](../../test/rangerCompletion.test.js) verifica 140 profili, fonti, classificazione, file, importazione multiclasse e cambio di archetipo. Zero problemi nel catalogo esteso e nei 4.277 confronti PHB. Le prove dei singoli lotti coprono spesa, riposi e annullamento. In Chrome sul VTT la scheda separa le istruzioni sui comandi dalle regole. Entrambe le build riuscite. Su 8159 test, Owlbear ne supera 8150 e ne salta 9, VTT ne supera 8158 e ne salta uno.
+
+I casi che richiedono il tavolo sono raccolti nel [registro comune](Registro-revisione.md).
