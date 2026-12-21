@@ -39,7 +39,7 @@ import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { PRESENCE, IMMUNE, checkPresenceTarget, presenceCheck } from "./berserker.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
 import { wildWeapons } from "./wildWeapon.js";
-import { AWARENESS, BOLSTER, bolsterRecipientPool, magicSchool, WILD_SURGE, WILD_REPEAT } from "./barbarianWild.js";
+import { CONTROLLED, controlledError, AWARENESS, BOLSTER, bolsterRecipientPool, magicSchool, WILD_SURGE, WILD_REPEAT } from "./barbarianWild.js";
 import { FORM, HUNT, TAIL, SOUL, ADAPTATIONS, beastChoice, jumpId, soulName, soulRest } from "./beastForm.js";
 import { POUNCE } from "./barbarianOptions.js";
 import { BEYOND, beyondDeath, FANATIC, ZEALOUS } from "./zealot.js";
@@ -2604,6 +2604,7 @@ export async function resolvePactIntervention({ sourceId, featureId, damage, met
 }
 
 export async function activateClassFeature({
+  wildDice,
   runeSave="",
   presenceSave="failed",
   withVisage = false,
@@ -2676,6 +2677,15 @@ export async function activateClassFeature({
     };
   }
   let { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
+  if ((feature.id===WILD_SURGE && choiceId==="1") || (feature.id==="barbaro-ira" && autoChoiceIds?.[WILD_SURGE]==="1")) {
+    const roll=Number(feature.id===WILD_SURGE ? value : autoChoiceValues?.[WILD_SURGE]);
+    if (!Number.isInteger(roll) || roll<1 || roll>12) throw new Error("Viti Oscure · inserisci 1d12 per i PF temporanei.");
+  }
+  if (wildDice && (feature.id===WILD_SURGE || feature.id==="barbaro-ira")) {
+    const error=controlledError(feature.id===WILD_SURGE ? choiceId : autoChoiceIds?.[WILD_SURGE],
+      wildDice,getEnabledClassFeatures(profile).some(f=>f.id===CONTROLLED));
+    if (error) throw new Error(error);
+  }
   if (feature.id===EAGLE_SPIRIT && profile.barbarianEquipment==="heavy") throw new Error("Spirito dell’Aquila non disponibile in armatura pesante.");
   if (feature.id===FANATIC && !getClassFeatureState(sourceItem).instances.some(i=>i.featureId==="barbaro-ira"))
     throw new Error("Concentrazione Fanatica richiede Ira attiva.");

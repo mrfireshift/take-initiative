@@ -150,8 +150,8 @@ import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { CONSULT, consultation, spiritSpells } from "./ancestralGuardian.js";
 import { wildWeapons } from "./wildWeapon.js";
-import { wildSaveControl, wildSpiritControl } from "./barbarianWildControls.js";
-import { WILD_SURGE, AWARENESS, BOLSTER, bolsterChoice, bolsterOptions, bolstered, bolsteredTotal } from "./barbarianWild.js";
+import { wildSaveControl, wildSpiritControl, wildDiceControl } from "./barbarianWildControls.js";
+import { CONTROLLED, WILD_SURGE, AWARENESS, BOLSTER, bolsterChoice, bolsterOptions, bolstered, bolsteredTotal } from "./barbarianWild.js";
 import { SOUL, ADAPTATIONS, soulName } from "./beastForm.js";
 import { KNOWLEDGE, POUNCE, primalSkills } from "./barbarianOptions.js";
 import { BEYOND, beyondDeath, DIVINE_FURY, WARRIOR_GODS, FANATIC, ZEALOUS, fanaticAvailable } from "./zealot.js";
@@ -4124,6 +4124,9 @@ function renderClassFeatures() {
           });
           if (choiceControl) appendFeatureControl(choiceControl);
           for (const control of autoChoiceControls.values()) appendFeatureControl(control);
+          const surgeChoice=feature.id===WILD_SURGE ? choiceControl : autoChoiceControls.get(WILD_SURGE);
+          const dice=surgeChoice && enabledList.includes(CONTROLLED) ? wildDiceControl(surgeChoice) : null;
+          if (dice) appendFeatureControl(dice.root);
           // An option that gives temporary hit points with a die (Fey Gift's Hospitality): the roll, entered here.
           const dieOptions = (Array.isArray(feature.choiceOptions) ? feature.choiceOptions : []).filter((option) => option?.temporaryHp?.bonusDie);
           let speciesDieInput = null;
@@ -4209,6 +4212,9 @@ function renderClassFeatures() {
               await activateClassFeature({
                 sourceId: item.id,
                 featureId: feature.id,
+                ...(dice?{wildDice:dice.values()}:{}),
+                ...(feature.id===WILD_SURGE && choiceControl?.value==="1"
+                  ? {value:(await promptAutoChoiceDieValues({[WILD_SURGE]:"1"},[item.id]))[WILD_SURGE]} : {}),
                 choiceId: classFeatureChoiceSelection(choiceControl),
                 autoChoiceIds,
                 autoChoiceValues,

@@ -26,7 +26,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Completato (BA7a1–BA7c3) | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Completato | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
-| BA9 | BA9a1–BA9b8 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
+| BA9 | BA9a1–BA9b9 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
 
 ## BA1 · Difesa Senza Armatura e Movimento Veloce
@@ -256,3 +256,8 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 
 - L'esito 6 dà +1 CA al Barbaro e agli alleati entro 3 m. L'esito 7 rende difficile il terreno entro 4,5 m per i nemici. Il controllo del movimento addebita il costo extra solo nel tratto interessato e rispetta volo e immunità. Le due aree seguono il Barbaro e terminano con l'Impeto.
 - [Prove](../../test/barbarianWild.test.js) su alleati, neutrali, sovrapposizioni, percorso parzialmente coperto e scadenza. Entrambe le build riuscite. Su 7843 test, Owlbear ne supera 7834 e ne salta 9, VTT ne supera 7842 e ne salta uno.
+
+## BA9b9 · Impeto Controllato
+
+- Dal 14° la scheda tira due d8 su richiesta. Si possono anche inserire i risultati del tavolo, in scheda o in Attacchi. Con due risultati distinti sono ammessi solo quei due esiti. Un doppio libera la scelta. Il tiro singolo resta disponibile. Il controllo si ripete prima della spesa, incluso il d12 dei PF temporanei dell'esito 1.
+- [Prove](../../test/barbarianWild.test.js) di livello, combinazioni e rifiuto prima della spesa. In Chrome sul VTT con 1 e 8 erano disponibili solo Viti e Dardo. Risolti danni e accecamento del Dardo. Entrambe le build riuscite. Su 7845 test, Owlbear ne supera 7836 e ne salta 9, VTT ne supera 7844 e ne salta uno.

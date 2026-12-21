@@ -1,5 +1,15 @@
 const wild="barbaro-cammino-della-magia-selvaggia";
 export const WILD_SURGE=wild+"-impeto-selvaggio";
+export const CONTROLLED=wild+"-impeto-controllato";
+export function controlledError(choice,dice,enabled) {
+  if (!dice || (Array.isArray(dice) && dice.every(d=>!String(d??"").trim()))) return "";
+  if (!enabled) return "Serve Impeto Controllato.";
+  if (!Array.isArray(dice) || dice.length!==2 || dice.some(d=>! /^[1-8]$/.test(String(d))))
+    return "Indica entrambi i d8 da 1 a 8.";
+  if (!/^[1-8]$/.test(String(choice))) return "Seleziona un esito dell’Impeto.";
+  const [a,b]=dice.map(String);
+  return a===b || [a,b].includes(String(choice)) ? "" : "Scegli uno dei due esiti tirati.";
+}
 export const WILD_REPEAT=WILD_SURGE+"-ripeti";
 const wildDetails={
   "1":"Scegli le creature visibili entro 9 m. Su TS Costituzione fallito subiscono 1d12 necrotici. Il d12 dei tuoi PF temporanei è separato.",
@@ -26,6 +36,7 @@ export function bolsterChoice(choice,value) {
 }
 
 export function withWildRules(feature) {
+  if (feature.id===CONTROLLED) return {...feature,description:"Quando determini l’Impeto puoi tirare due d8 e scegliere uno dei due esiti. Con un doppio puoi scegliere qualsiasi risultato."};
   if (feature.id===WILD_SURGE) return {...feature,choiceOptions:feature.choiceOptions.map(option=>{
     const lights=option.id==="6";
     if (!lights && option.id!=="7") return wildDetails[option.id]

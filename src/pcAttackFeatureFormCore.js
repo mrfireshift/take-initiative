@@ -1,4 +1,4 @@
-import { BOLSTER, bolsterChoice, bolsterOptions } from "./barbarianWild.js";
+import { CONTROLLED, controlledError, WILD_SURGE, BOLSTER, bolsterChoice, bolsterOptions } from "./barbarianWild.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { BOND, bondedWeapons, UNARMED_STYLE } from "./classProgression.js";
 import { maneuverForm } from "./battleMaster.js";
@@ -368,6 +368,12 @@ export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], 
   ].filter(Boolean))];
   const missing = required.find((id) => !(state.activeFeatureIds || []).includes(id)) || "";
   const fields = [choiceField(feature, enabledIds)].filter(Boolean);
+  if (feature.id===WILD_SURGE) fields.push({id:"wildTemp",type:"number",label:"1d12 PF temporanei",min:1,max:12,
+    value:"",showWhen:{field:"choice",value:"1"}});
+  if (enabledIds.includes(CONTROLLED) && (feature.id===WILD_SURGE
+    || (feature.id==="barbaro-ira" && enabledIds.includes(WILD_SURGE))))
+    fields.push(...[1,2].map(n=>({id:"wildDie"+n,type:"number",label:"Impeto Controllato · d8 "+n+" (facoltativo)",
+      min:1,max:8,value:""})));
   // Trasformazioni, lotto W2a (docs/PIANO_TRASFORMAZIONI.md): the form to take, for a pill that carries one.
   const transformation = transformationTemplateOf(feature);
   if (transformation) fields.push({ id: "form", type: "transformation-form", label: "Forma", kind: transformation.kind });
@@ -529,6 +535,9 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
   if (unrolled) return { error: `Indica l'esito tirato (${unrolled.label}).` };
   const autoChoiceIds = Object.fromEntries(Object.entries(values)
     .filter(([key, value]) => key.startsWith("auto:") && value).map(([key, value]) => [key.slice(5), value]));
+  const wildDice=values.wildDie1 || values.wildDie2 ? [values.wildDie1,values.wildDie2] : null;
+  const error=controlledError(autoChoiceIds[WILD_SURGE] || values.choice,wildDice,form.fields?.some(f=>f.id==="wildDie1"));
+  if (error) return {error};
   // The die of the automatic choice taken, when it asks one (its field shows only for that choice).
   const autoChoiceValues = {};
   for (const [childId, choiceId] of Object.entries(autoChoiceIds)) {
@@ -548,6 +557,8 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
   }
   return { fn: "activateClassFeature", params: { sourceId, featureId: feature.id, ...targets,
     ...(values.choice ? { choiceId: values.choice } : {}), ...(Object.keys(autoChoiceIds).length ? { autoChoiceIds } : {}),
+    ...(wildDice?{wildDice}:{}),
+    ...(feature.id===WILD_SURGE && values.choice==="1" ? {value:values.wildTemp}:{}),
     ...(Object.keys(autoChoiceValues).length ? { autoChoiceValues } : {}),
     ...(formField ? { transformationForm: values.form } : {}),
     // 16/11/2026: the form's portrait on the token, when its box is ticked (pcAttackTransformationField.js).

@@ -1,3 +1,5 @@
+import { randomDieValue } from "./diceCore.js";
+import { controlledError } from "./barbarianWild.js";
 import { wildSavePreview, resolveWildSave, resolveWildSpirit } from "./classFeatureRuntime.js";
 
 function node(tag,text="") {
@@ -76,4 +78,39 @@ export function wildSpiritControl(sourceId,spirit,button) {
     ()=>resolveWildSpirit({sourceId,instanceId:spirit.instanceId,roll:Number(roll.value),
       saves:entries.map(s=>({id:s.id,save:s.select.value}))}),"Scoppio risolto."));
   return box;
+}
+
+export function wildDiceControl(select) {
+  const root=node("div"),note=node("small");
+  root.className="class-feature-controls";
+  const dice=[1,2].map(n=>{
+    const input=node("input");
+    input.type="number";
+    input.min="1";
+    input.max="8";
+    input.placeholder="d8";
+    input.setAttribute("aria-label","Impeto Controllato · d8 "+n);
+    input.style.width="4em";
+    return input;
+  });
+  const values=()=>dice.map(d=>d.value);
+  const update=()=>{
+    for (const option of select.options)
+      option.disabled=!!option.value && !!controlledError(option.value,values(),true);
+    if (select.selectedOptions[0]?.disabled) select.value="";
+    const [a,b]=values();
+    note.textContent=!a && !b ? "Facoltativo · puoi anche scegliere l’esito tirato al tavolo."
+      : controlledError(a,values(),true) || (a===b ? "Doppio · scegli qualsiasi esito." : "Scegli "+a+" oppure "+b+".");
+  };
+  const button=node("button","Tira 2d8");
+  button.type="button";
+  button.addEventListener("click",()=>{
+    select.value="";
+    for (const die of dice) die.value=String(randomDieValue(8));
+    update();
+  });
+  for (const die of dice) die.addEventListener("input",update);
+  root.append(...dice,button,note);
+  update();
+  return {root,values};
 }

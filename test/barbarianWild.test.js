@@ -341,3 +341,32 @@ test("BA9b8 · Rampicanti raddoppia il costo solo dentro l’area, per nemici a 
   await runtime.deactivateClassFeature("b",meta("b").classFeatureState.instances.find(i=>i.featureId==="barbaro-ira").instanceId);
   assert.equal(areas().length,0);
 });
+
+const control=wild+"-impeto-controllato";
+test("BA9b9 · due d8 solo dal 14°, tra gli esiti tirati o libero sul doppio, prima di spendere Ira",async()=>{
+  const {pcAttackFeatureForm,pcAttackFeatureRequest}=await import("../src/pcAttackFeatureFormCore.js");
+  const {CLASS_FEATURE_BY_ID}=await import("../src/classFeatureCatalog.js");
+  const rage=CLASS_FEATURE_BY_ID.get("barbaro-ira");
+  const form=pcAttackFeatureForm(rage,{enabledIds:[surge,control]});
+  assert.equal(form.fields.filter(f=>f.id.startsWith("wildDie")).length,2);
+  const request=(a,b,id)=>pcAttackFeatureRequest(rage,form,{wildDie1:a,wildDie2:b,["auto:"+surge]:id},{sourceId:"b"});
+  assert.match(request(3,5,"6").error,/due/);
+  assert.match(request(3,9,"3").error,/d8/);
+  const options=request(3,5,"5").params;
+  await scene(13,[surge,control]);
+  await assert.rejects(runtime.activateClassFeature(options),/Impeto Controllato/);
+  await scene(14,[surge,control]);
+  await assert.rejects(runtime.activateClassFeature({...options,wildDice:[3,6]}),/due/);
+  assert.equal(uses("barbaro-ira"),undefined);
+  await runtime.activateClassFeature(request(4,4,"5").params);
+  assert.equal(meta("b").classFeatureState.instances.find(i=>i.featureId===surge).choiceId,"5");
+});
+
+test("BA9b9 · Viti Oscure richiede un d12 valido prima di pagare l’Ira anche con il doppio",async()=>{
+  await scene(14,[control,surge]);
+  const start=value=>use("barbaro-ira",{autoChoiceIds:{[surge]:"1"},autoChoiceValues:{[surge]:value},wildDice:[2,2]});
+  await assert.rejects(start(13),/d12/);
+  assert.equal(uses("barbaro-ira"),undefined);
+  await start(10);
+  assert.equal(meta("b").tempHp,10);
+});
