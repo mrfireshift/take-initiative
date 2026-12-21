@@ -2,6 +2,7 @@ import { renewalState, pushAway } from "./warlockCombat.js";
 import { warlockPact } from "./warlockPact.js";
 import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
+import { DIVINE_SENSE, divinePresence } from "./paladinSense.js";
 import { PRIMEVAL, primevalUse, sensedCreatures } from "./rangerAwareness.js";
 import { rangerTrainingView } from "./rangerTraining.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
@@ -369,6 +370,20 @@ function bolsterSlot(state,build,roll,level,pact) {
 }
 
 // The report is local to the GM. Never attach identities or counts to the shared effect.
+export async function divineSenseReport(sourceId) {
+  const epoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Rapporto riservato al GM.");
+  const [items,turn,dpi,scale,{readAbsoluteElevation}]=await Promise.all([OBR.scene.items.getItems(),currentTurnState(),
+    OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),import("./distance3d.js")]);
+  if (!isCurrentSceneEpoch(epoch)) throw new Error("Scena cambiata.");
+  const source=items.find(i=>i.id===sourceId);
+  if (!source || !activeClassFeatureInstances(getClassFeatureState(source),turn.round).some(i=>i.featureId===DIVINE_SENSE)
+    || !getEnabledClassFeatures(getInitiativeCard(source)).some(f=>f.id===DIVINE_SENSE))
+    throw new Error("Percezione del Divino non attiva.");
+  if (!source.position || !(dpi>0 && scale?.parsed?.multiplier>0)) throw new Error("Verifica posizione e scala.");
+  return divinePresence(items,source,reactionDistanceFunction({dpi,scale}),dpi,readAbsoluteElevation);
+}
+
 export async function primevalReport(sourceId,terrain="") {
   const epoch=currentSceneEpoch();
   if (await OBR.player.getRole()!=="GM") throw new Error("Rapporto riservato al GM.");
@@ -3409,7 +3424,7 @@ export async function activateClassFeature({
     const meta=sourceItem.metadata[META_KEY];
     if (!Number.isFinite(meta.hp) || !(meta.hpMax>0)) throw new Error("Inserisci i PF del Ranger.");
   }
-  if (presence || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {

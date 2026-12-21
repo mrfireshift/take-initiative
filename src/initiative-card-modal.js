@@ -147,6 +147,7 @@ import { KNOW, RELENTLESS, comparisons, mentalComparisons, compareEnemy, maneuve
 import { thiefJump } from "./rogueThief.js";
 import { STROKE, strokeAvailable } from "./rogueLuck.js";
 import { FERAL, invisibleLocations } from "./rangerSenses.js";
+import { DIVINE_SENSE } from "./paladinSense.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
 import { rangerTrainingView, terrains } from "./rangerTraining.js";
 import { rangerReplacedIds, TIRELESS as RANGER_TIRELESS, RANGER_VERSATILITY } from "./rangerOptions.js";
@@ -225,6 +226,7 @@ import {
 } from "./classFeatureCore.js";
 import {
   activateClassFeature,
+  divineSenseReport,
   primevalReport,
   commandCompanion,
   magicSchoolsNearby,
@@ -3938,6 +3940,22 @@ function renderClassFeatures() {
           copy.append(wildSaveControl(item.id,instance,classFeatureButton));
         if (isGM && (feature?.id===RANGER_COMPANION || feature?.id===PRIMAL_BEAST)) copy.append(companionOrders(item,instance,enabled));
         if (isGM && feature?.id===PRIMAL_BEAST) copy.append(primalRevivalControls(item,instance));
+        if (isGM && feature?.id===DIVINE_SENSE) {
+          const scan=document.createElement("button"),report=document.createElement("small");
+          report.setAttribute("role","status");
+          scan.type="button";
+          scan.textContent="Cerca presenze · 18 m";
+          scan.onclick=async()=>{
+            scan.disabled=true;
+            try {
+              const lines=await divineSenseReport(item.id);
+              report.textContent=(lines.length?"Caselle dal Paladino · "+lines.join(" / "):"Nessuna presenza registrata")+
+                ". Escludi le creature dietro copertura totale. Verifica tipi mancanti, oggetti e luoghi al tavolo.";
+            } catch (error) {report.textContent=error.message;}
+            finally {scan.disabled=false;}
+          };
+          copy.append(scan,report);
+        }
         if (isGM && feature?.id===PRIMEVAL) {
           const region=document.createElement("select"),scan=document.createElement("button"),report=document.createElement("small");
           report.setAttribute("role","status");

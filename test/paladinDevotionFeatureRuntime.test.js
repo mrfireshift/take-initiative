@@ -460,12 +460,12 @@ test("Abiurare Nemico espone due esiti (TS fallito e TS superato) con movement e
   assert.deepEqual(resolveDamageEndsConditionRemovals(condsSucc), [condsSucc[0].id]);
 });
 
-test("Percezione del Divino consuma la risorsa senza creare condizioni o pill", () => {
+test("P1a · Percezione del Divino consuma un uso fino alla fine del turno successivo", () => {
   const divineSense = feature("paladino-percezione-del-divino");
-  assert.equal(divineSense.runtimeSupport.adapter, "resource-only");
-  assert.equal(divineSense.automationLevel, "tracciamento");
+  assert.equal(divineSense.runtimeSupport.adapter, "condition");
+  assert.equal(divineSense.automationLevel, "assistita");
   assert.equal(divineSense.resourceCosts[0].poolId, "paladino-percezione-divino-usi");
-  assert.equal(divineSense.effectPlan, null);
+  assert.equal(divineSense.effectPlan.kind, "condition");
 
   const activation = planClassFeatureActivation({
     state: null,
@@ -487,7 +487,8 @@ test("Percezione del Divino consuma la risorsa senza creare condizioni o pill", 
     "Paladin",
     [{ classId: "paladino", level: 3 }],
   );
-  assert.equal(conditions.length, 0);
+  assert.equal(conditions.length, 1);
+  assert.deepEqual(conditions[0].expiry,{mode:"turn-end",actor:"source",actorId:"paladin",remaining:1,anchor:"next-turn"});
 });
 
 test("Tocco Purificatore dichiara adapter purifying-touch e consuma il pool corretto", () => {

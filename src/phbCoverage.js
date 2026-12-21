@@ -141,6 +141,9 @@ export function phbCoverage(f) {
   if (id.endsWith("-aumento-dei-punteggi-di-caratteristica")) {
     return {kind:"Meccanica",notes:"Soglie della classe e calcolo dei modificatori in Modifica → Statistiche.",files:["classProgression.js","warlockChecks.js"]};
   }
+  if (id==="paladino-percezione-del-divino") return {kind:"Meccanica",
+    notes:"Dopo l’attivazione il GM può aggiornare Cerca presenze tra le capacità attive senza spendere altri usi.",
+    files:["paladinSense.js","classFeatureRuntime.js"]};
   if (id.endsWith("-attacco-extra")) {
     return {kind:"Meccanica",notes:"Conteggio in Attacchi nel proprio turno, senza cumulo multiclasse.",files:["monkTurn.js"]};
   }

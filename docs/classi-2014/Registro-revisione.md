@@ -18,7 +18,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Barbaro | [BA0–BA10](Completamento-Barbaro.md) conclusi. Sette cammini, 76 voci e 140 profili verificati. |
 | Ladro | [L0–L10](Completamento-Ladro.md) conclusi. Nove archetipi e 180 profili verificati. |
 | Ranger | [R0–R12](Completamento-Ranger.md) conclusi. Verificati 7 archetipi, 84 voci e 140 profili. |
-| Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
+| Paladino | [P0–P1a](Completamento-Paladino.md) conclusi. Seguono Imposizione delle Mani, Salute Divina e Tocco Purificatore. |
 | Bardo | Maestria condivisa con il Ladro in L1. Verificare Ispirazione, Segreti Magici e fonti degli incantesimi. |
 | Chierico | Verificare domini, Incanalare Divinità, distruzione dei non morti e riposi. |
 | Druido | Verificare Forma Selvatica, circoli e recuperi. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Paladino, P1a** · Il GM filtra le creature dietro copertura totale e integra luoghi e oggetti non codificati. Le aree di Santificare registrate sono incluse nel rapporto.
 
 - **Ranger, R11** · In Dispersione Brulicante il GM verifica visibilità e danni risolti al tavolo. Per i danni del plugin la reazione applica la resistenza e abilita il teletrasporto fino a fine turno.
 

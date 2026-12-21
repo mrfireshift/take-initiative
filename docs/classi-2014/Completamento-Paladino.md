@@ -1,0 +1,42 @@
+# Paladino 2014 · audit e piano P0–P10
+
+[Indice](README.md) · [Registro comune](Registro-revisione.md)
+
+## P0 · punto di partenza
+
+Confronto fra [classe del PHB 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Paladin), [opzioni di classe](https://dnd5e.wikidot.com/paladin), tabelle importate e comportamento del plugin. Il perimetro comprende i giuramenti dei tre manuali. Esclude il Paladino della Guida del Dungeon Master, le opzioni di altri volumi e la revisione 2024.
+
+| Fonte | Importate | Giuramenti | Riscontro iniziale |
+| --- | ---: | --- | --- |
+| PHB | 32 | [Devozione](https://dnd5e.wikidot.com/paladin:devotion), [Antichi](https://dnd5e.wikidot.com/paladin:ancients), [Vendetta](https://dnd5e.wikidot.com/paladin:vengeance) | 25 meccaniche, 3 ausili, 2 scelte e 2 solo in scheda |
+| Xanathar | 12 | [Conquista](https://dnd5e.wikidot.com/paladin:conquest), [Redenzione](https://dnd5e.wikidot.com/paladin:redemption) | 6 voci per giuramento, da qualificare |
+| Tasha | 12 | [Gloria](https://dnd5e.wikidot.com/paladin:glory), [Sentinelle](https://dnd5e.wikidot.com/paladin:watchers) | 6 voci per giuramento. Mancano le opzioni di classe base |
+| Totale | 56 | 7 | 140 profili dal 1° al 20° |
+
+Il confronto iniziale trova tutte le voci importate alle soglie previste. Le 24 voci delle espansioni comprendono quattro raggruppamenti di Incanalare Divinità. Il rapporto iniziale le lascia senza classificazione. Alcune hanno già effetti distribuiti fra scheda, attacchi, aure e reazioni. Per esempio Punizione Ispiratrice ha un costo in scheda e dadi nella console attacchi. Verificare anche la distribuzione dei PF temporanei.
+
+La [prova dei giuramenti](../../test/paladinProgression.test.js) verifica 70 concessioni, due per soglia ai livelli 3, 5, 9, 13 e 17. Controlla gli identificativi in ogni profilo con i livelli rimanenti attribuiti al Guerriero. I duplicati fra giuramenti contano separatamente. La presenza nel libro non dimostra l’automazione di ogni incantesimo.
+
+## Piano
+
+| Lotto | Stato | Criteri di verifica |
+| --- | --- | --- |
+| P0 | Completato | Fonti, accesso, incantesimi e soglie dei sette giuramenti. |
+| P1 | P1a completato | Percezione del Divino, Imposizione delle Mani, Salute Divina e Tocco Purificatore. Verificare azioni, condizioni, riserva, cura e annullamento. |
+| P2 | Aperto | Stili PHB, Attacco Extra, Punizione Divina e migliorata. Controllare colpo, critico, bersaglio, slot del Patto, limiti e danni. |
+| P3 | Aperto | Incantesimi, preparazione, progressione, multiclasse, Incanalare Divinità condiviso e recupero. |
+| P4 | Aperto | Aure di Protezione e Coraggio. Verificare sovrapposizioni, coscienza della fonte, alleati, distanze e ampliamento al 18°. |
+| P5 | Aperto | Devozione. Verificare Arma Consacrata, scacciare, aura, Purezza di Spirito e Nube Sacra. |
+| P6 | Aperto | Antichi e Vendetta. Verificare i due usi di ogni giuramento, resistenze, reazioni, sopravvivenza e trasformazioni finali. |
+| P7 | Aperto | Conquista e Redenzione. Collegare attacchi, paura, danni, protezione, guarigione e stati per bersaglio. |
+| P8 | Aperto | Opzioni di Tasha con adesione esplicita. Incantesimi aggiuntivi, stili, recupero slot e versatilità. |
+| P9 | Aperto | Gloria e Sentinelle. Verificare PF temporanei, prove, velocità, iniziativa, TS, reazioni e forme finali. |
+| P10 | Aperto | Audit esteso, profili, importazione, riposi, annullamento e dubbi residui nel registro comune. |
+
+## P1a · Percezione del Divino
+
+L’azione consuma un uso e resta attiva fino alla fine del turno successivo. Il GM può aggiornare Cerca presenze anche dopo spostamenti, senza altre spese. Vede tipo e posizione relativa dei celestiali, immondi e non morti entro 18 m. Il rapporto include l’intersezione con aree di Santificare. Non memorizza le identità nel tracker. Il tavolo verifica copertura totale, tipi assenti e luoghi o oggetti privi di dati.
+
+[Prove di accesso, distanza, riservatezza e annullamento](../../test/paladinSense.test.js) e [durata](../../test/paladinDevotionFeatureRuntime.test.js). In Chrome sul VTT un Paladino di 1° con Carisma +2 passa da tre usi a due. Il rapporto mostra un non morto tre caselle a destra senza il suo nome.
+
+Entrambe le build riuscite. Su 8168 test, Owlbear ne supera 8159 e ne salta 9, VTT ne supera 8167 e ne salta uno.
