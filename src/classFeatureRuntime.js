@@ -9,7 +9,8 @@ import { renewMark } from "./cavalier.js";
 import { MARK, WARD, BRAMBLES } from "./classProgression.js";
 import { replaceBrambles } from "./arcaneArrow.js";
 import { maneuverTargeting, maneuverPlan, relentlessOperation } from "./battleMaster.js";
-import { SPIRIT, CHARGE, BOND, bondedWeapons, SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
+import { startSamuraiTurn, closeSamuraiTurn } from "./samuraiTurn.js";
+import { LAST_STAND, SPIRIT, CHARGE, BOND, bondedWeapons, SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
 import { mercyPlan } from "./monkMercy.js";
 import { astralState } from "./monkAstral.js";
 import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
@@ -1860,6 +1861,14 @@ export function prepareSpellThiefFeatureActivation({
   };
 }
 
+export async function finishSamuraiTurn(sourceId) {
+  const sceneEpoch=currentSceneEpoch();
+  const [actor]=await OBR.scene.items.getItems([sourceId]);
+  const {operations,metadataPatches}=closeSamuraiTurn(actor);
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,{
+    kind:"class-feature",label:"Concluso turno extra del Samurai",targetIds:[sourceId],metadataPatches,sceneEpoch}));
+}
+
 export async function regainSuperiority(sourceId,featureId) {
   const sceneEpoch=currentSceneEpoch();
   const [actor]=await OBR.scene.items.getItems([sourceId]);
@@ -2567,12 +2576,19 @@ export async function activateClassFeature({
       casterIds: [sourceItem.id],
     });
   }
+  const lastStand=feature.id===LAST_STAND ? startSamuraiTurn(sourceItem,turnState.state,damage) : null;
+  if (lastStand) {
+    if (!reaction.applies || reaction.alreadyUsed) throw new Error(reaction.message || "Serve la reazione del Samurai.");
+    Object.assign(metadataPatches[0].fields,lastStand.fields);
+    activationOperations.push(...lastStand.operations);
+  }
   activationOperations.push(...reaction.operations);
   const classFeatureMutation = await runEffectsMutation(
     activationOperations,
     {
       kind: "class-feature",
       label: `Capacità: ${feature.name}`,
+      ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,
@@ -2585,6 +2601,12 @@ export async function activateClassFeature({
     },
   );
   requireAppliedEffectsMutation(classFeatureMutation);
+  if (lastStand && Number(damage)>0 && isCurrentSceneEpoch(originEpoch)) {
+    const {broadcastConcentrationSaveWarnings}=await import("./concentrationSaveReminder.js");
+    if (isCurrentSceneEpoch(originEpoch)) await broadcastConcentrationSaveWarnings(
+      [{itemId:sourceId,damage:Number(damage)}],{sceneEpoch:originEpoch,eventId:instanceId}
+    ).catch(error=>console.warn("[samurai] concentrazione",error));
+  }
   if (isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
     void emitActivationVisual({
       featureId: feature.id,

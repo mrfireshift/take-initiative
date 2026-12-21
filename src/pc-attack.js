@@ -1,6 +1,7 @@
 import { askGame } from "./gameQuestion.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { hasCapability, spatial, words as platformWords } from "#platform";
+import { samuraiExtraTurn } from "./samuraiTurn.js";
 import { markDisadvantage, vigilantAvailable } from "./cavalier.js";
 import { BEGUILE } from "./classProgression.js";
 import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
@@ -2701,7 +2702,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function renderTurnBadge() {
     if(!turnBadge) return;
     const order=Array.isArray(presentation?.turnState?.order)?presentation.turnState.order.filter(Boolean):[];
-    turnBadge.hidden=!presentation || !order.length || !isOffTurn(presentation.turnState,sourceId);
+    turnBadge.hidden=!presentation || !order.length || samuraiExtraTurn(presentation.item,presentation.turnState) || !isOffTurn(presentation.turnState,sourceId);
     if(!turnBadge.hidden) turnBadge.textContent="Fuori turno";
   }
   // An area in the line under the picker: where its creatures are, its save, what a success and a failure do, once. How to
@@ -3265,7 +3266,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // Off turn (another creature's turn, the Lair's, an Epic Action's) an attack is taken with the reaction: a checkbox
   // above Registra, on by default; with the reaction already used, a warning instead (the attack marks nothing).
   function attackReaction() {
-    if(isMissileReturn(presentation?.action?.id)) return null;
+    if(isMissileReturn(presentation?.action?.id) || samuraiExtraTurn(presentation?.item,presentation?.turnState)) return null;
     if(!presentation || !draft || launching() || isArea() || !isOffTurn(presentation.turnState,sourceId)) return null;
     const conditions=presentation.item?.metadata?.[META_KEY]?.conditions;
     const instances={instances:Array.isArray(conditions)?conditions:conditions?.instances || []};

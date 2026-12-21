@@ -1,4 +1,5 @@
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
+import { samuraiMarker } from "./samuraiTurn.js";
 import { ID } from "./constants.js";
 import { readiedHoldName } from "./reactionTrackerCore.js";
 import { FEATS_FIELD, getFeat, sanitizeFeats } from "./featCatalog.js";
@@ -174,7 +175,7 @@ export function concentrationSaveWarningsForItems({
     if (damage <= 0) continue;
     const meta = item?.metadata?.[META_KEY] || {};
     // At 0 HP there is no save: the concentration ends with the creature's fall (decision D4 of the bugfix pass).
-    if (Number(meta.hpMax) > 0 && Number(meta.hp) <= 0) continue;
+    if (Number(meta.hpMax) > 0 && Number(meta.hp) <= 0 && !samuraiMarker(item)) continue;
     const sourceId = sourceById.get(text(item.id)) || "";
     const source = sourceId && sourceId !== text(item.id) ? list.find((candidate) => text(candidate?.id) === sourceId) : null;
     const saveHint = concentrationSaveHint({ bonus: concentrationSaveBonus(item), advantage: featIdsOf(item).has(WAR_CASTER),

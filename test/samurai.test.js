@@ -96,3 +96,107 @@ test("G8a · Colpo Rapido una volta fra le due azioni, anche dopo mancato, stess
   assert.throws(()=>plan("rapid"));
   assert.ok(plan("rapid-extra"));
 });
+
+const last="guerriero-samurai-forza-di-fronte-alla-morte";
+const start=damage=>activateClassFeature({sourceId:"f",featureId:last,damage});
+const end=async()=> (await import("../src/classFeatureRuntime.js")).finishSamuraiTurn("f");
+const strike=(amount,id="hurt")=>apply(buildPcAttackMutation({action:sword,sourceItem:items[1],targetItem:items[0],
+  turnState:{...turn,current:1},outcome:"hit",componentAmounts:{c1:amount},attackInstanceId:id}));
+const pill=name=>meta("f").conditions?.instances?.some(c=>c.active!==false && c.condition===name) || false;
+const off={...turn,current:1};
+async function samuraiAtRisk(overrides={}) {
+  await scene(18,{initiativeCard:card(18,[last,"guerriero-recuperare-energie"]),...overrides});
+  await sdk.scene.setMetadata({[stateKey]:off});
+}
+test("G8b · danno registrato, reazione, danni a zero, fine turno, Annulla",async()=>{
+  await samuraiAtRisk();
+  const before=structuredClone(items[0]);
+  await strike(19);
+  assert.ok(pill("Privo di sensi"));
+  const {samuraiNotice}=await import("../src/classFeatureReminderCore.js");
+  assert.ok(samuraiNotice(before,items[0],"test","turn"));
+  await start();
+  assert.ok(pill("Forza di Fronte alla Morte"));
+  assert.ok(pill("Reazione usata"));
+  assert.ok(!pill("Privo di sensi"));
+  assert.ok(!samuraiNotice(before,items[0],"test","turn"));
+  assert.equal(meta("f").classFeatureState.resources[last+"-usi"].current,0);
+  assert.equal((await sdk.scene.getMetadata())[stateKey].current,1);
+  await apply(plan("attack",{turnState:off}));
+  assert.equal(meta("f").pcAttackState.monkTurn.attacks,1);
+  await strike(3,"more");
+  assert.equal(meta("f").deathSaves.failures,1);
+  assert.ok(!pill("Privo di sensi"));
+  await end();
+  assert.ok(pill("Privo di sensi"));
+  assert.ok(!pill("Forza di Fronte alla Morte"));
+  assert.throws(()=>plan("attack",{turnState:off}));
+  await undo();
+  assert.ok(!pill("Privo di sensi"));
+  assert.ok(pill("Forza di Fronte alla Morte"));
+});
+test("G8b · danno al tavolo, limiti, PF temporanei, recupero e fine turno da cosciente",async()=>{
+  await samuraiAtRisk({tempHp:3});
+  await assert.rejects(start(20),/0 PF/);
+  await assert.rejects(start(61),/morte/i);
+  await start(21);
+  assert.equal(meta("f").hp,0);
+  await use(spirit);
+  assert.ok(pill("Spirito Combattivo"));
+  await end();
+  assert.ok(!pill("Spirito Combattivo"));
+  assert.ok(!meta("f").classFeatureState.instances.some(c=>c.featureId===spirit));
+  await undo();
+  await undo();
+  assert.ok(!meta("f").tempHp);
+  assert.ok(!pill("Privo di sensi"));
+  await undo();
+  assert.equal(meta("f").hp,18);
+  assert.equal(meta("f").tempHp,3);
+  assert.ok(!pill("Reazione usata"));
+  await start(21);
+  await activateClassFeature({sourceId:"f",featureId:"guerriero-recuperare-energie",value:4});
+  await end();
+  assert.equal(meta("f").hp,22);
+  assert.ok(!pill("Privo di sensi"));
+  assert.ok(!pill("Forza di Fronte alla Morte"));
+});
+test("G8b · concentrazione mantenuta finché cosciente, con CD anche a zero",async()=>{
+  const {concentrationSaveWarningsForItems}=await import("../src/concentrationSaveReminderCore.js");
+  const key="com.thebigpicture.initiative/concentration";
+  await samuraiAtRisk({[key]:{web:{name:"Ragnatela",instanceId:"w",targets:["f"]}}});
+  await start(24);
+  assert.ok(meta("f")[key]?.web);
+  const notices=concentrationSaveWarningsForItems({items,changes:[{itemId:"f",damage:24}],eventId:"hit"});
+  assert.equal(notices[0]?.dc,12);
+  await end();
+  assert.ok(!meta("f")[key]?.web);
+});
+test("G8b · morte istantanea, tre fallimenti e reazione già spesa",async()=>{
+  await samuraiAtRisk();
+  await strike(60);
+  assert.ok(pill("Morto"));
+  await assert.rejects(start());
+  await samuraiAtRisk({conditions:{instances:[{id:"r",condition:"Reazione usata",active:true}]}});
+  await assert.rejects(start(20),/reazione/);
+  assert.equal(meta("f").hp,18);
+  await samuraiAtRisk();
+  await start(20);
+  for (const id of ["one","two","three"]) await strike(2,id);
+  assert.ok(pill("Morto"));
+  assert.ok(!pill("Privo di sensi"));
+  assert.throws(()=>plan("attack",{turnState:off}));
+  await end();
+  assert.ok(!pill("Privo di sensi"));
+});
+test("G8b · conteggi separati se il Samurai interrompe il suo turno",async()=>{
+  await samuraiAtRisk();
+  await sdk.scene.setMetadata({[stateKey]:turn});
+  await apply(plan("attack"));
+  await start(19);
+  assert.equal(meta("f").pcAttackState.monkTurn.attacks,0);
+  await apply(plan("attack",{attackInstanceId:"extra"}));
+  await apply(plan("attack",{attackInstanceId:"extra-2"}));
+  await end();
+  assert.equal(meta("f").pcAttackState.monkTurn.attacks,1);
+});

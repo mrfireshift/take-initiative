@@ -10,6 +10,7 @@ import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import { createSceneMetadataKeyWatcher } from "./sceneMetadataDigest.js";
 import { FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
 import {
+  samuraiNotice,
   relentlessEnduranceNotice,
   relentlessRageNotice,
   shouldAnnounceRelentlessEndurance,
@@ -68,6 +69,12 @@ async function reconcileRelentlessRageReminders(event) {
     });
     // Relentless Endurance (half-orc, orc): the species trait with its use left.
     const endurance = !rage && shouldAnnounceRelentlessEndurance({ beforeItem, afterItem });
+    const samurai=samuraiNotice(beforeItem,afterItem,`samurai:${itemId}:${noticeSequence+1}`,turn.turnKey);
+    if (samurai) {
+      noticeSequence++;
+      notices.push(samurai);
+      zeroHPItems.add(itemId);
+    }
     if (!rage && !endurance) continue;
 
     zeroHPItems.add(itemId);

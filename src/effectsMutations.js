@@ -50,6 +50,7 @@ import {
   validateChildZoneContainment,
 } from "./spellChildZoneCore.js";
 import { getSpellAreaRuleById } from "./spellAreaRules.js";
+import { LAST_STAND } from "./classProgression.js";
 import { DEATH_SAVES_FIELD, deathSaveConditionOperation, planDeathSaveHpChange } from "./deathSaveCore.js";
 import { planDeathWard, planWardingBondDamage } from "./reactionHpCore.js";
 import {
@@ -1962,11 +1963,20 @@ export async function prepareEffectsMutation(operations = [], {
           .map((instanceId) => ({ itemId: item.id, instanceId }));
         if (removals.length) hpOperations.push({ type: "condition:remove-instances", removals });
       }
-      if (!boardToken) planZeroHpConcentrationBreak(item, meta.hp, update.hp, hpOperations);
-      if (!boardToken) planZeroHpGrappleRelease(item, meta.hp, update.hp, hpOperations, sceneItems);
+      // Only a Samurai entering the extra turn with this very damage postpones unconsciousness.
+      const delayed = plannedUpdate.delayUnconscious === LAST_STAND && operations.some(op=>
+        op.type==="condition:add" && op.options?.effectId===LAST_STAND && op.targetIds.includes(item.id));
+      if (delayed && (shaped || boardToken || update.hp!==0 || instantDeathIds.has(item.id)
+        || beforeTempHp!==plannedUpdate.priorTempHp)) {
+        return {status:EFFECTS_MUTATION_STATUS.CONFLICT,reason:"invalid-hp-target",conflicts:[{itemId:item.id}]};
+      }
+      if (!boardToken && !delayed) {
+        planZeroHpConcentrationBreak(item, meta.hp, update.hp, hpOperations);
+        planZeroHpGrappleRelease(item, meta.hp, update.hp, hpOperations, sceneItems);
+      }
       item.metadata[META_KEY] = { ...meta, hp: update.hp, hpMax: update.hpMax, ...(tempHp === null ? {} : { tempHp }),
         ...(tempHpSource === null ? {} : { tempHpSource }) };
-      if (!boardToken) hpOperations.push({ type: "condition:reconcile-zero-hp", targetIds: [item.id] });
+      if (!boardToken && !delayed) hpOperations.push({ type: "condition:reconcile-zero-hp", targetIds: [item.id] });
     }
   }
   // The HP written by a metadata patch (area consoles, reminders), unless the patch already writes the tally.

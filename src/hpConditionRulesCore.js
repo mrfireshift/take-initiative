@@ -1,3 +1,4 @@
+import { LAST_STAND } from "./classProgression.js";
 import { conditionKey } from "./conditionRulesCore.js";
 import { FOLLOWS_CHARACTER_FIELD } from "./actorIdentityCore.js";
 
@@ -33,7 +34,8 @@ export function resolveZeroHPUnconsciousAction(meta = {}, instances = []) {
   // A PC dead by its death saves ("Morto") is no longer unconscious: that pill takes the place of this one.
   const dead = (Array.isArray(instances) ? instances : [])
     .some((instance) => instance?.active !== false && conditionKey(instance) === "morto");
-  const shouldHave = shouldPCBeUnconsciousAtZeroHP(meta) && !dead;
+  const delayed = Array.isArray(instances) && instances.some(c=>c?.active!==false && c?.effectId===LAST_STAND);
+  const shouldHave = shouldPCBeUnconsciousAtZeroHP(meta) && !dead && !delayed;
   return {
     shouldHave,
     add: shouldHave && automaticIds.length === 0,

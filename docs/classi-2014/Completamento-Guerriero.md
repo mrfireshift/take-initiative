@@ -21,7 +21,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G5 | Completato (G5a–G5c) | Cavaliere Mistico. Controllare armi legate, magia, attacchi bonus e spostamento. |
 | G6 | Completato (G6a–G6b) | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Completato (G7a–G7c) | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
-| G8 | G8a completato | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
+| G8 | Completato (G8a–G8b) | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
 | G9 | Aperto | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
 | G10 | Aperto | Ricontrollo delle tre fonti, multiclasse, importazione, riposi, Annulla e dubbi da discutere a fine revisione. |
 
@@ -137,3 +137,10 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - Spirito Combattivo usa l’azione bonus, una delle tre cariche e assegna 5, 10 o 15 PF temporanei senza ridurre quelli superiori. Il vantaggio sugli attacchi con arma dura fino a fine turno. Spirito Instancabile recupera un uso su conferma dell’iniziativa a riserva vuota.
 - Colpo Rapido conta il tiro senza vantaggio e offre l’attacco aggiuntivo contro lo stesso bersaglio, anche dopo un mancato. Una volta fra le due azioni. La dichiarazione manuale del danno per Marchio Incrollabile attende il prossimo turno del Cavaliere.
 - [Prove](../../test/samurai.test.js) di soglie, multiclasse, risorse, turni e Annulla. In Chrome su host VTT di prova Persuasione +10, 15 PF temporanei e attacco aggiuntivo dopo un mancato con il conteggio fermo a 1/3. Entrambe le build riuscite. Su 7716 test, Owlbear ne supera 7707 e ne salta 9, VTT ne supera 7715 e ne salta uno.
+
+## G8b · Forza di Fronte alla Morte
+
+- [Samurai di Xanathar](https://dnd5e.wikidot.com/fighter:samurai) · In Capacità registra direttamente il danno finale che porta a 0 PF e scegli la reazione. Se il danno è già stato registrato altrove, il promemoria segnala la possibilità di reagire. Questo secondo percorso toglie soltanto la perdita di sensi automatica e non ripristina gli effetti già terminati.
+- Un solo comando spende reazione e uso e apre un conteggio separato di attacchi e azione bonus. Al tavolo si interrompe il turno corrente. Il GM conclude il turno extra in Capacità prima di riprendere l’iniziativa. I danni a zero contano per i fallimenti. Con la registrazione diretta resta attivo il TS di concentrazione. Alla chiusura si verifica se il Samurai è stato curato o è morto.
+- [Prove](../../test/samurai.test.js) di PF temporanei, morte istantanea, concentrazione, terzo fallimento, cura, interruzione del proprio turno e Annulla. In Chrome su host VTT di prova il Samurai a 0 PF ha registrato Attacco 1/3 durante il turno avversario. Alla chiusura sono comparsi Privo di sensi e Prono.
+- Entrambe le build riuscite. Su 7721 test, Owlbear ne supera 7712 e ne salta 9, VTT ne supera 7720 e ne salta uno.

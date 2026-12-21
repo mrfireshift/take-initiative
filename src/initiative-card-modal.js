@@ -142,7 +142,8 @@ import { KNOW, RELENTLESS, comparisons, compareEnemy, maneuverForm, relentlessOp
 import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
-import { TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
+import { canDelay, samuraiMarker } from "./samuraiTurn.js";
+import { LAST_STAND, TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
 import { monkExpansionCoverage } from "./monkCoverage.js";
 import { phbCoverage } from "./phbCoverage.js";
 import { classChoiceStatus, adeptWarnings } from "./classChoiceCore.js";
@@ -190,6 +191,7 @@ import {
   convertClassFeatureSpellSlot,
   createClassFeatureSpellSlot,
   deactivateClassFeature,
+  finishSamuraiTurn,
   getClassFeatureState,
   applyLayOnHands,
   applySpeciesHpTrait,
@@ -3697,6 +3699,25 @@ function renderClassFeatures() {
             note.textContent = feature.id===HARM ? "In Attacchi scegli un colpo senz’armi e Mano del Dolore."
               : "Scegli la condizione con Mano Guaritrice oppure Avvelenato con Mano del Dolore.";
             appendFeatureControl(note);
+          } else if (feature.id===LAST_STAND) {
+            if (samuraiMarker(item)) {
+              appendFeatureControl(classFeatureButton("Concludi turno extra","A 0 PF perdi i sensi se sei ancora vivo.",
+                ()=>finishSamuraiTurn(item.id),"Turno extra concluso."));
+            } else {
+              const incoming=item.metadata?.[META_KEY]?.hp>0;
+              const damage=document.createElement("input");
+              if (incoming) {
+                damage.type="number";
+                damage.min="1";
+                damage.placeholder="Danno finale da registrare";
+                damage.setAttribute("aria-label",damage.placeholder);
+                appendFeatureControl(damage);
+              }
+              appendFeatureControl(classFeatureButton(incoming?"Applica danno e inizia turno extra":"Inizia turno extra",
+                incoming?"Danno al tavolo già ridotto. Lo applichi qui una sola volta.":"Conferma di essere appena sceso a 0 PF per danno.",
+                ()=>activateClassFeature({sourceId:item.id,featureId:feature.id,damage:damage.value}),
+                "Turno extra in corso. Concludilo qui prima di avanzare.",!canDelay(item) || classFeatureResourceRemaining(feature)===0));
+            }
           } else if (feature.id===SURGE || feature.id===INDOMITABLE) {
             const surge = feature.id===SURGE;
             appendFeatureControl(classFeatureButton(surge?"Azione aggiuntiva":"Ripeti il TS fallito",
@@ -3895,7 +3916,7 @@ function renderClassFeatures() {
         if (isGM && feature.naturalWeapon) appendFeatureControl(buildNaturalWeaponControl(feature));
         card.appendChild(head);
         const descriptionText = classFeatureDescription(feature);
-        if (descriptionText) {
+        if (descriptionText && descriptionText!==coverage?.notes) {
           const description = rulesTextBlock(descriptionText, { className: "class-feature-description" });
           description.title = descriptionText;
           card.appendChild(description);

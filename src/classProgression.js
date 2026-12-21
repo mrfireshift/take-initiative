@@ -1,5 +1,6 @@
 // No catalog imports here. The catalog applies these overrides during initialization.
 export const SAMURAI="guerriero-samurai";
+export const LAST_STAND=SAMURAI+"-forza-di-fronte-alla-morte";
 export const SPIRIT=SAMURAI+"-spirito-combattivo";
 export const TIRELESS=SAMURAI+"-spirito-instancabile";
 export const COURT=SAMURAI+"-cortigiano-elegante";
@@ -110,6 +111,7 @@ export const optionalFighterFeatures=[
 ];
 
 export function withFighterRules(feature) {
+  if (feature.id===LAST_STAND) return {...feature,description:"Reazione quando un danno ti porta a 0 PF. Gioca subito il turno extra senza avanzare l’iniziativa. A 0 PF i danni causano fallimenti. Chiudi qui il turno per verificare se perdi i sensi."};
   if (feature.id===SPIRIT) return {...feature,trackingMode:"active",duration:{rounds:null,timing:"turn-end"},
     effectPlan:{kind:"condition",conditionName:feature.name,detail:"Vantaggio agli attacchi con arma fino a fine turno."},
     completenessStatus:"implemented",runtimeSupport:{status:"implemented",adapter:"condition"},

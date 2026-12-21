@@ -1,3 +1,4 @@
+import { samuraiExtraTurn } from "./samuraiTurn.js";
 import { markChoice } from "./cavalier.js";
 import { RALLY, COMMAND } from "./battleMaster.js";
 import { spellCastWithOneAction } from "./spellCastPhaseCore.js";
@@ -97,7 +98,7 @@ function turnInfo(item, turnState) {
   const meta = item?.metadata?.[META] || {};
   const card = meta.initiativeCard || {};
   const turnKey = currentInitiativeTurnKey(turnState);
-  const own = !!turnKey && initiativeTurnCreatureId(turnState) === item?.id;
+  const own = !!turnKey && (initiativeTurnCreatureId(turnState) === item?.id || samuraiExtraTurn(item,turnState));
   const stored = meta.pcAttackState?.monkTurn;
   const state = stored?.turnKey === turnKey ? stored : {turnKey,attacks:0};
   return {meta,card,own,state};

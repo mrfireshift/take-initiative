@@ -1,3 +1,5 @@
+import { LAST_STAND } from "./classProgression.js";
+import { canDelay } from "./samuraiTurn.js";
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { ID } from "./constants.js";
 import { CLASS_FEATURE_RESOURCE_POOL_BY_ID, getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -73,6 +75,19 @@ export function shouldAnnounceRelentlessEndurance({ beforeItem, afterItem } = {}
   return isZeroHPTransition(beforeItem, afterItem)
     && !speciesHpTargetDead(itemMeta(afterItem))
     && !!relentlessEnduranceFeature(afterItem);
+}
+
+export function samuraiNotice(before,item,activationId,turnKey) {
+  if (!turnKey || !isZeroHPTransition(before,item) || !canDelay(item)) return null;
+  const profile=initiativeCardProfile(item);
+  const feature=getEnabledClassFeatures(profile).find(f=>f.id===LAST_STAND);
+  if (!feature) return null;
+  const [pool]=classFeatureResourceEntries(itemMeta(item)[CLASS_FEATURE_STATE_FIELD],[feature],
+    CLASS_FEATURE_RESOURCE_POOL_BY_ID,profile.characterBuild,profile.abilityModifiers);
+  if (!(pool?.current>0)) return null;
+  return {activationId,turnKey,timing:"damage",kind:"effect-reminder",effectName:feature.name,eyebrow:feature.name,
+    instruction:"A 0 PF puoi reagire. In Capacità scegli «Inizia turno extra» prima di proseguire.",
+    target:{id:item.id,name:String(item.name || "Samurai").slice(0,100),portrait:portraitUrl(item)}};
 }
 
 export function relentlessEnduranceNotice({
