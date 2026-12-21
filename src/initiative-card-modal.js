@@ -37,7 +37,7 @@ import {
   speciesDisplayName, speciesOptionMissing, supernaturalGiftDisplayName,
 } from "./speciesTraitCore.js";
 import { ABILITY_KEYS, ABILITY_MODIFIERS_FIELD, proficiencyBonusForLevel, totalCharacterLevel, abilityModifier, sanitizeAbilityModifiers, hasAbilityModifiers, weaponAttackBonusSuggestion } from "./abilityModifiersCore.js";
-import { OTHER_BONUSES_FIELD, courtierPersuasion, derivedCharacterStats, barbarianAC, monkStats, sanitizeOtherBonuses } from "./characterDerivedStatsCore.js";
+import { PRIMAL_CHAMPION, barbarianScoreView, strengthCheckNote, OTHER_BONUSES_FIELD, courtierPersuasion, derivedCharacterStats, barbarianAC, monkStats, sanitizeOtherBonuses } from "./characterDerivedStatsCore.js";
 import { SENSE_RANGES, SENSES_CARD_FIELD, sanitizeSensesCorrection } from "./tokenSensesCorrectionCore.js";
 import {
   MAX_QUICK_ACTIONS,
@@ -147,7 +147,7 @@ import { coverSave, BULWARK, POWER, MIND, LEAP, MOVING, leapRange } from "./psiW
 import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
-import { classSaveHints } from "./barbarianCore.js";
+import { classSaveHints, primalMaximum } from "./barbarianCore.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
 import { LAST_STAND, TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
@@ -191,6 +191,7 @@ import {
   useMercy,
   toggleSunShield,
   usePsiPower,
+  applyPrimalMaximum,
   resolveRelentlessRage,
   regainSuperiority,
   resolveMonkPrivilege,
@@ -3339,6 +3340,8 @@ function renderClassFeatures() {
       advantage && "vantaggio (Istinto Ferino)",alert && "niente sorpresa se cosciente"].filter(Boolean).join(" · "));
     if (advantage && !alert) checkNotes.push("Se sei sorpreso ma non incapacitato puoi agire nel primo turno entrando in Ira prima di fare altro.");
   }
+  const strength=strengthCheckNote(profile);
+  if (strength) checkNotes.push(strength);
   const danger=classSaveHints(currentMeta).dex;
   if (danger) checkNotes.push("TS Des · "+danger);
   if (runeActive(currentMeta,"barbaro-ira") && profile.barbarianEquipment!=="heavy")
@@ -3659,6 +3662,12 @@ function renderClassFeatures() {
         if (isGM && feature.id===MIND && stillnessChoices(item).length) {
           appendFeatureControl(classFeatureButton("Inizio turno · spendi un dado","Termina tutti gli effetti di fascino e paura",
             ()=>usePsiPower(item.id,MIND),"Terminati fascino e paura."));
+        }
+        if (isGM && feature.id===PRIMAL_CHAMPION && primalMaximum(currentMeta)) {
+          const maximum=primalMaximum(currentMeta);
+          appendFeatureControl(classFeatureButton("PF massimi "+currentMeta.hpMax+" → "+maximum,
+            "Applica il bonus di Costituzione al massimo. I PF attuali restano invariati.",
+            ()=>applyPrimalMaximum(item.id,maximum),"Massimo aggiornato."));
         }
         if (isGM && feature.id===RELENTLESS_RAGE_FEATURE_ID &&
             rageSavePending(currentMeta,currentMeta?.conditions?.instances ?? currentMeta?.conditions)) {
@@ -5540,8 +5549,18 @@ function applySheetImport() {
         if (section[key] !== undefined) $(inputId).value = section[key];
       }
     } else if (id === "abilities" || id === "saves") {
+      // A partial import must not take the bonus away from a score it did not supply.
+      if (id==="abilities" && $("primalChampion").checked && (section.str!=null || section.con!=null)) {
+        const previous=barbarianScoreView(profile,draftBarbarianScores());
+        for (const key of ["str","con"]) $("score-"+key).value=previous[key] ?? "";
+      }
       for (const key of ABILITY_KEYS) {
         if (section[key] !== null && section[key] !== undefined) {
+          if (id==="abilities" && ["str","con"].includes(key)) {
+            $("score-"+key).value=sheetImportResult.barbarianScores?.[key] ?? "";
+            $("primalChampion").checked=false;
+            $("primalBaseMax").value="";
+          }
           $(`${id === "abilities" ? "ability" : "save"}-${key}`).value = section[key];
         }
       }
@@ -6727,6 +6746,9 @@ function setEditing(active) {
   for (const field of PASSIVE_SKILL_FIELDS) $(`${field}Input`).value = profile[field] ?? "";
   $("speedInput").value = profile.speed ?? "";
   $("barbarianEquipment").value = profile.barbarianEquipment || "";
+  for (const key of ["str","con"]) $("score-"+key).value=profile.barbarianScores?.[key] ?? "";
+  $("primalChampion").checked=profile.barbarianScores?.champion===true;
+  $("primalBaseMax").value=profile.barbarianScores?.baseMax ?? "";
   $("monkEquipment").value = profile.monkEquipment || "";
   for(let n=0;n<5;n++) $("kensei-type-"+n).value=profile.monkKensei?.weapons?.[n] || "";
   $("kensei-brush").value=profile.monkKensei?.brush || "";
@@ -6859,10 +6881,33 @@ function syncMonkTraining() {
   $("monkSpeed").onclick = () => { if (speed !== null) $("speedInput").value = speed; };
 }
 
+function draftBarbarianScores() {
+  return {str:$("score-str").value,con:$("score-con").value,champion:$("primalChampion").checked,baseMax:$("primalBaseMax").value};
+}
+
+function syncBarbarianScores(profile) {
+  const panel=$("barbarianScores");
+  panel.hidden=!profile.characterBuild.some(c=>c.classId==="barbaro" && c.level>=18);
+  if (panel.hidden) return;
+  const scores=barbarianScoreView(profile,draftBarbarianScores());
+  $("championOption").hidden=!scores.available;
+  const results=[];
+  for (const key of ["str","con"]) {
+    if (!scores[key]) continue;
+    $("ability-"+key).value=Math.floor((scores[key]-10)/2);
+    results.push((key==="str"?"For ":"Cos ")+scores[key]);
+  }
+  $("championMax").hidden=!scores.hpBonus;
+  if (scores.champion && (!scores.str || !scores.con)) results.push("Il +4 vale solo per i punteggi inseriti.");
+  if (scores.hpBonus) results.push("PF massimi +"+scores.hpBonus+". Per aggiornarli, indica il massimo precedente e conferma in Capacità dopo il salvataggio.");
+  $("primalResult").textContent=results.join(" · ");
+}
+
 function syncBarbarianTraining(profile) {
   const panel = $("barbarianTraining");
   panel.hidden = !!draftMonsterProfile || !profile.characterBuild.some(c => c.classId === "barbaro");
   if (panel.hidden) return;
+  syncBarbarianScores(profile);
   const equipment = $("barbarianEquipment").value;
   const ac = barbarianAC({...profile, barbarianEquipment:equipment,
     abilityModifiers:Object.fromEntries(ABILITY_KEYS.map(key => [key, $("ability-"+key)?.value ?? ""]))});
@@ -7159,6 +7204,8 @@ $("classBuildAdd").addEventListener("click", () => {
 for (const type of ["input", "change"]) {
   $("form").addEventListener(type, (event) => {
     if (!editing || event.target?.readOnly) return;
+    // Overriding a modifier invalidates the corresponding exact score.
+    for (const key of ["str","con"]) if (event.target.id==="ability-"+key) $("score-"+key).value="";
     syncDerivedStats();
   });
 }
@@ -7426,6 +7473,8 @@ function collectCardFields() {
     passivePerception: $("passivePerceptionInput").value,
     speed: $("speedInput").value,
     ...(!$("kensei-training").hidden || profile.monkKensei ? {monkKensei:collectKensei()} : {}),
+    ...((!$("barbarianTraining").hidden && !$("barbarianScores").hidden && ($("score-str").value || $("score-con").value)) ||
+        Object.hasOwn(profile,"barbarianScores") ? {barbarianScores:draftBarbarianScores()} : {}),
     ...($("barbarianEquipment").value || Object.hasOwn(profile, "barbarianEquipment")
       ? {barbarianEquipment:$("barbarianEquipment").value} : {}),
     ...($("monkEquipment").value || Object.hasOwn(profile, "monkEquipment")

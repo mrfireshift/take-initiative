@@ -60,6 +60,8 @@ const specific={
   "barbaro-critico-brutale": ["Meccanica","Su critico in mischia la formula include 1, 2 o 3 dadi aggiuntivi della prima componente dell’arma.","barbarianCore"],
   "barbaro-istinto-ferino": ["Meccanica","Iniziativa con vantaggio. In Capacità trovi modificatore e regola sulla sorpresa. Inserisci il totale tirato al tavolo.","classInitiative"],
   "barbaro-ira-persistente": ["Meccanica","Nessun controllo di attività a fine turno. Restano il limite di 10 round, la perdita dei sensi e la fine volontaria.","barbarianRage"],
+  "barbaro-potenza-indomabile": ["Meccanica","Nelle prove di Forza puoi sostituire un totale inferiore con il tuo punteggio. Indicalo in Statistiche.","characterDerivedStatsCore"],
+  "barbaro-campione-primordiale": ["Meccanica","In Statistiche puoi applicare +4 a For e Cos fino a 24. Verifica prima se il beneficio è già incluso.","characterDerivedStatsCore"],
   "barbaro-ira-implacabile": ["Meccanica","A 0 PF durante l’Ira scegli l’esito del TS Cos. Ogni tentativo aumenta la CD di 5 fino al prossimo riposo.","classFeatureRuntime"],
   "druido-circolo-della-luna-colpo-primordiale": ["Ausilio", "Suggerimento sull’arma o sull’attacco magico.", "pcAttackCore"],
   "monaco-colpi-ki-potenziati": ["Meccanica", "Supera le difese non magiche con i colpi senz’armi identificati.", "pcAttackCore"],

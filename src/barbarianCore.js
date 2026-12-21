@@ -1,3 +1,6 @@
+import { barbarianScoreView, sanitizeBarbarianScores } from "./characterDerivedStatsCore.js";
+import { maxHpBonusOf } from "./maxHpModifierCore.js";
+import { activeTransformation } from "./transformationFormsCore.js";
 import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
 import { samuraiExtraTurn } from "./samuraiTurn.js";
 import { ID } from "./constants.js";
@@ -22,6 +25,16 @@ export function classSaveHints(meta) {
 
 export function classSaveNote(item,ability) {
   return classSaveHints(item?.metadata?.[ID+"/meta"])[ability] || "";
+}
+
+// The baseline entered on the sheet excludes bonuses from spells. Match it before changing the token.
+export function primalMaximum(meta) {
+  const card=meta?.initiativeCard;
+  if (!card?.barbarianScores?.baseMax || !Number.isInteger(meta.hpMax) || !Number.isInteger(meta.hp) ||
+      meta.hp<0 || meta.hp>meta.hpMax || activeTransformation(meta) || meta.sharedHpSourceId) return null;
+  const scores=sanitizeBarbarianScores(card,card.barbarianScores);
+  const bonus=barbarianScoreView(card,scores).hpBonus;
+  return bonus>0 && scores.baseMax===meta.hpMax-maxHpBonusOf(meta) ? meta.hpMax+bonus : null;
 }
 
 export const RECKLESS="barbaro-attacco-irruento";

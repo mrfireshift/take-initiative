@@ -38,7 +38,7 @@ import {
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
-import { RECKLESS, checkReckless } from "./barbarianCore.js";
+import { RECKLESS, checkReckless, primalMaximum } from "./barbarianCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import {
@@ -1945,6 +1945,20 @@ export async function usePsiPower(sourceId,id) {
   }
   requireAppliedEffectsMutation(await runEffectsMutation(operations,options));
   if (id===MIND) await refreshConditionLabels([sourceId]);
+}
+
+export async function applyPrimalMaximum(sourceId,expectedMax) {
+  const sceneEpoch=currentSceneEpoch();
+  const [item]=await OBR.scene.items.getItems([sourceId]);
+  const meta=item?.metadata?.[META_KEY];
+  const hpMax=primalMaximum(meta);
+  if (!hpMax || hpMax!==expectedMax) throw new Error("Verifica il massimo precedente e i punteggi del Barbaro.");
+  const update={itemId:sourceId,hp:meta.hp,hpMax,expectedHP:metadataFieldExpectation(meta,"hp"),
+    expectedHPMax:metadataFieldExpectation(meta,"hpMax")};
+  requireAppliedEffectsMutation(await runEffectsMutation([{type:"hp:set",updates:[update]}],{
+    sceneEpoch,kind:"class-feature",label:"Campione Primordiale · PF massimi "+meta.hpMax+" → "+hpMax,targetIds:[sourceId],
+    metadataPatches:[{id:sourceId,fields:{initiativeCard:{mode:"assert",expected:metadataFieldExpectation(meta,"initiativeCard")}}}],
+  }));
 }
 
 export async function resolveRelentlessRage(sourceId,choice,dc) {

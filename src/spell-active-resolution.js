@@ -48,6 +48,7 @@ import {
 import { getEffectsMutationSceneContext } from "./effectsMutations.js";
 import { spellExecutionHistoryDetails } from "./spellExecutionHistoryCore.js";
 import { ID } from "./constants.js";
+import { strengthCheckNote } from "./characterDerivedStatsCore.js";
 import { classSaveNote } from "./barbarianCore.js";
 import { buildSharedHpPreview } from "./sharedHpViewCore.js";
 import { calculateQuickHPChange } from "./quickHpCore.js";
@@ -2364,6 +2365,8 @@ function renderTelekinesis() {
     : currentTargetId
       ? "Il nuovo bersaglio deve essere una creatura diversa da quella corrente e restare entro 18 m dal caster."
       : "Scegli una creatura entro 18 m dal caster.";
+  const strength=strengthCheckNote(selectedItem?.metadata?.[META_KEY]?.initiativeCard);
+  if (strength) $("telekinesisHint").textContent+=" "+strength+".";
   for (const button of document.querySelectorAll("[data-telekinesis-outcome]")) {
     markOutcome(button, button.dataset.telekinesisOutcome, button.dataset.telekinesisOutcome === telekinesisOutcome);
     button.disabled = busy || !selectedTelekinesisTarget || !sceneLifecycle.isReady();

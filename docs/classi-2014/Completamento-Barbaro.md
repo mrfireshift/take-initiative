@@ -21,7 +21,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA1 | Completato | CA con o senza scudo, ordine delle classi e velocità in mappa. |
 | BA2 | Completato (BA2a–BA2d) | Ira, azione bonus, durata, concentrazione, attacchi, danni subiti e uscita anticipata. |
 | BA3 | Completato (BA3a–BA3b) | Attacco Irruento, Percezione del Pericolo, Istinto Ferino e dadi di Critico Brutale. |
-| BA4 | BA4a completato | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
+| BA4 | Completato (BA4a–BA4b) | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
 | BA5 | Aperto | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
 | BA6 | Aperto | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Aperto | Tre cammini di Xanathar, verificati separatamente. |
@@ -75,3 +75,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - A 0 PF durante l’Ira, se il personaggio non è morto sul colpo, la scheda propone il TS di Costituzione alla CD corrente. Prima dell’esito attendono la perdita dei sensi, il rilascio delle prese e il primo tiro contro la morte. Risolvere prima di proseguire con altri danni.
 - Con successo resta a 1 PF. Fallimento o rinuncia chiudono l’Ira e applicano le conseguenze a 0 PF. La CD parte da 10, aumenta di 5 per tentativo, segue il personaggio fra le scene e si azzera al riposo breve o lungo anche di gruppo. Il caso speciale dello Zelota è previsto in BA7.
 - [Prove](../../test/barbarianRage.test.js) di entrambi i percorsi dei PF, presa, Annulla, riposi e archivio. In Chrome sul VTT un attacco da 20 danni ha portato il Barbaro da 20 a 0 PF. Con «TS superato» è rimasto a 1 PF, CD 15, poi CD 10 dopo il riposo breve. Entrambe le build riuscite. Su 7765 test, Owlbear ne supera 7756 e ne salta 9, VTT ne supera 7764 e ne salta uno.
+
+## BA4b · Potenza Indomabile e Campione Primordiale
+
+- Dal 18° si possono indicare i punteggi esatti in Statistiche. Le prove di Forza in scheda, le contese in Attacchi e Telecinesi indicano il minimo disponibile. Un modificatore da solo lascia due punteggi possibili. L’importazione conserva i punteggi se coerenti con i modificatori forniti.
+- Al 20° spuntare Campione Primordiale soltanto se i punteggi indicati precedono l’aumento. Il +4 entro 24 aggiorna i modificatori, i TS derivati e la proposta di CA. Per il [massimo dei PF](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/using-ability-scores#Constitution) si moltiplica la variazione del modificatore di Costituzione per 20. Si può indicare il massimo precedente senza bonus temporanei e confermare in Capacità. Il comando controlla quel valore e lascia invariati i PF attuali e temporanei.
+- [Prove](../../test/barbarianTraining.test.js) di importazione, salvataggio, modificatori, livelli, Aiuto e Annulla. In Chrome sul VTT da For 20 e Cos 19 a 24 e 23, CA 20 con scudo e Des +2, TS For +13 e Cos +12, 20/50 PF diventati 20/90 senza un secondo aumento. Entrambe le build riuscite. Su 7769 test, Owlbear ne supera 7760 e ne salta 9, VTT ne supera 7768 e ne salta uno.

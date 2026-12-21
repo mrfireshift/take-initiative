@@ -15,6 +15,45 @@ import { FEATS_FIELD, sanitizeFeats } from "./featCatalog.js";
 import { COURT, SAMURAI, SAMURAI_SKILL } from "./classProgression.js";
 import { MONSTER_PROFILE_FIELD } from "./monsterProfileCore.js";
 
+export const PRIMAL_CHAMPION="barbaro-campione-primordiale";
+function trained(profile,id,level) {
+  return profile?.characterBuild?.some(c=>c.classId==="barbaro" && c.level>=level) &&
+    (!profile.classFeaturesConfigured || profile.enabledClassFeatureIds?.includes(id));
+}
+
+// The two possible scores for a modifier differ by one. Never guess which is on the paper sheet.
+export function barbarianScoreView(profile,scores=profile?.barbarianScores) {
+  const available=!!trained(profile,PRIMAL_CHAMPION,20);
+  const champion=available && scores?.champion===true;
+  const result={available,champion};
+  for (const key of ["str","con"]) {
+    const score=Number(scores?.[key]);
+    if (!Number.isInteger(score) || score<1 || score>30) continue;
+    result[key]=champion && score<24 ? Math.min(24,score+4) : score;
+    if (key==="con") result.hpBonus=20*(Math.floor(result.con/2)-Math.floor(score/2));
+  }
+  return result;
+}
+
+export function sanitizeBarbarianScores(profile,scores) {
+  const view=barbarianScoreView(profile,scores);
+  const clean={};
+  for (const key of ["str","con"]) {
+    if (view[key] && abilityModifier(profile.abilityModifiers,key)===Math.floor((view[key]-10)/2))
+      clean[key]=Number(scores[key]);
+  }
+  if (view.champion && (clean.str || clean.con)) clean.champion=true;
+  const before=Number(scores?.baseMax);
+  if (clean.champion && clean.con && Number.isInteger(before) && before>=1 && before<=9999) clean.baseMax=before;
+  return clean;
+}
+
+export function strengthCheckNote(profile) {
+  if (!trained(profile,"barbaro-potenza-indomabile",18)) return "";
+  const {str}=barbarianScoreView(profile,sanitizeBarbarianScores(profile,profile.barbarianScores));
+  return "Potenza Indomabile · prove di Forza, minimo "+(str || "pari al punteggio di Forza");
+}
+
 export function sanitizeBarbarianEquipment(value) {
   return ["bare","shield","armor","heavy"].includes(value) ? value : "";
 }

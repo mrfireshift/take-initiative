@@ -574,7 +574,15 @@ export function parseCharacterSheetImport(value) {
   };
   const sections = Object.fromEntries(Object.entries(candidates).filter(([, section]) => section !== null));
   const error = Object.keys(sections).length ? "" : "Nel blocco non c'è nessun dato della scheda riconosciuto.";
+  const scores={...abilityValues(data.abilityScores,integer),...abilityValues(data.abilities,value=>
+    integer(value && typeof value==="object" ? value.score ?? value.value : value))};
+  const barbarianScores={};
+  for (const key of ["str","con"]) {
+    const score=scores[key];
+    if (score>=1 && score<=30 && modifierFromScore(score)===sections.abilities?.[key]) barbarianScores[key]=score;
+  }
   return { error, name: text(data.name ?? data.nome).slice(0, 80), sections, unresolved,
+    ...(!monster && Object.keys(barbarianScores).length ? {barbarianScores} : {}),
     ...(monster ? { monster: { source: monsterImportSource(data), ...(monsterImportRef(data) ? { ref: monsterImportRef(data) } : {}),
       ...monsterDefensesOf(data), ...monsterSpeedsOf(data) },
       hitPoints: importedMonsterHitPoints(data), legendary: monsterLegendaryOf(data), tokenSize: monsterTokenSizeOf(data, unresolved) } : {}) };

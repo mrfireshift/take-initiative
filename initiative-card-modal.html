@@ -218,6 +218,11 @@
     .spellbook-pin:disabled { opacity:.32; cursor:default; }
     .spellbook-suggestions { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-top:9px; }
     #barbarianTraining label, #barbarianEquipment, #monkTraining label, #monkEquipment { max-width:100%; min-width:0; }
+    #barbarianScores { flex-basis:100%; min-width:0; font-size:var(--obrt-type-caption); }
+    #barbarianScores .save-inputs { grid-template-columns:repeat(2,minmax(0,1fr)); margin:5px 0; }
+    #barbarianScores [hidden] { display:none; }
+    #championOption { display:block; }
+    #primalChampion { width:auto; vertical-align:middle; }
     .spellbook-suggestions[hidden] { display:none; }
     #pactEditor input, #pactEditor select { width:100%; min-width:0; }
     .spellbook-suggestions > span { flex-basis:100%; color:rgba(255,255,255,.62); font-size:var(--obrt-type-caption); }
@@ -623,6 +628,18 @@
           </label>
           <button type="button" id="barbarianAC">Applica CA</button>
           <span id="barbarianTrainingNote"></span>
+          <div id="barbarianScores" hidden>
+            <span>Punteggi esatti facoltativi · aggiornano i modificatori</span>
+            <div class="save-inputs">
+              <label>Forza<input id="score-str" type="number" min="1" max="30"></label>
+              <label>Costituzione<input id="score-con" type="number" min="1" max="30"></label>
+            </div>
+            <label id="championOption"><input id="primalChampion" type="checkbox"> Applica Campione Primordiale (+4, massimo 24) ai punteggi indicati. Spunta solo se il bonus manca.</label>
+            <label id="championMax" hidden>PF massimi prima del bonus, senza effetti temporanei (facoltativo)
+              <input id="primalBaseMax" type="number" min="1" max="9999">
+            </label>
+            <span id="primalResult"></span>
+          </div>
         </div>
         <div id="monkTraining" class="spellbook-suggestions" hidden>
           <label>Monaco · equipaggiamento

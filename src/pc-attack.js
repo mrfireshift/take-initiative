@@ -6,6 +6,7 @@ import { markDisadvantage, vigilantAvailable } from "./cavalier.js";
 import { BEGUILE } from "./classProgression.js";
 import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
 import { ID } from "./constants.js";
+import { strengthCheckNote } from "./characterDerivedStatsCore.js";
 import { classSaveNote, brutalDice } from "./barbarianCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { fightingStyleDamage, greatWeaponDice, rollGreatWeapon } from "./fightingStyle.js";
@@ -1975,7 +1976,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // On the button when the menu names it; the note below says what kind of attack it is.
     $("pc-attack-subtitle").textContent=pickerNamesRange?"":`${pickerNamesEntry?"":`${entry.label} · `}Attacco speciale in mischia`;
     // Rebuilt only when what it shows changes: a live update never eats a click in flight or closes the open select.
-    const signature=JSON.stringify([kind,presentation.targets.map(item=>[item.id,bossTargetLabel(item)]),maneuverDraft.targetId,maneuverDraft.outcome,
+    const strength=[presentation.item,targetById(maneuverDraft.targetId)].map(item=>{
+      const note=strengthCheckNote(item?.metadata?.[META_KEY]?.initiativeCard);
+      return note && (item.name || item.id)+" · "+note;
+    }).filter(Boolean).join(". ");
+    const signature=JSON.stringify([kind,strength,presentation.targets.map(item=>[item.id,bossTargetLabel(item)]),maneuverDraft.targetId,maneuverDraft.outcome,
       maneuverDraft.effect,selection.status,busy,invalidated]);
     if(signature!==maneuverSignature) {
       maneuverSignature=signature;
@@ -1989,7 +1994,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       maneuverEffects.hidden=kind!=="shove";
       maneuverEffects.replaceChildren(...(kind==="shove"?PC_SHOVE_EFFECTS.map(effect=>choiceButton(PC_SHOVE_EFFECT_LABELS[effect],maneuverDraft.effect===effect,
         ()=>{maneuverDraft.effect=effect;renderManeuver(entry);},{effect})):[]));
-      maneuverContest.textContent=PC_MANEUVER_CONTEST;
+      maneuverContest.textContent=[PC_MANEUVER_CONTEST,strength].filter(Boolean).join(". ");
       maneuverOutcomes.replaceChildren(...PC_MANEUVER_OUTCOMES.map(outcome=>choiceButton(PC_MANEUVER_OUTCOME_LABELS[outcome],maneuverDraft.outcome===outcome,
         ()=>{maneuverDraft.outcome=outcome;renderManeuver(entry);},{outcome})));
       maneuverNote.textContent=PC_MANEUVER_NOTES[kind] || "";
@@ -2041,7 +2046,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(grappleBox.hidden){grappleSignature="";return;}
     // Squat Nimbleness (lot F2-1): the advantage on the actor's own escape, in its row and its tooltip.
     const squat=on.length?pcAttackGrappleEscapeAdvantage(attackerCard()):"";
-    const signature=JSON.stringify([holds,on,busy,invalidated,squat]);
+    const strength=[presentation.item,...holds.map(h=>targetById(h.targetId))].map(item=>{
+      const note=strengthCheckNote(item?.metadata?.[META_KEY]?.initiativeCard);
+      return note && (item.name || item.id)+" · "+note;
+    }).filter(Boolean).join(". ");
+    const signature=JSON.stringify([holds,on,busy,invalidated,squat,strength]);
     if(signature===grappleSignature) return;
     grappleSignature=signature;
     const actor=actorName();
@@ -2054,7 +2063,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const button=(label,title,onClick)=>{const element=node("button",label,"mini-button");element.type="button";element.title=title;
       element.disabled=busy || invalidated;element.addEventListener("click",onClick);return element;};
     const escapeTitle=(who,dc)=>dc?`${who} supera il TS per sfuggire (CD ${dc})`:`${who} vince la prova contrapposta (Atletica o Acrobazia contro Atletica)`;
-    grappleBox.replaceChildren(node("span","Presa","caption"),
+    grappleBox.replaceChildren(node("span","Presa","caption"),...(strength?[node("span",strength,"caption")]:[]),
       // Grappler (lot F8-2): «Immobilizza», the new grapple check's success, until the creature is pinned.
       ...holds.map(hold=>row(`Tiene ${hold.name}`,`${hold.name}: Afferrato da ${actor}`,[
         ...(pcGrapplePinOffered(presentation.item,presentation.targets.find(item=>item.id===hold.targetId),hold.instanceId)
