@@ -18,6 +18,7 @@
 //   console off turn, and the attack registered with the reaction removes it (pcAttackExecution.js).
 // Pure: no SDK, DOM or runtime state.
 import { assassinView } from "./rogueAssassin.js";
+import { HAND, distracted, ambushSources, AMBUSH_NOTE } from "./arcaneTrickster.js";
 import { HANDS } from "./rogueThief.js";
 import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
@@ -48,6 +49,7 @@ const META_KEY = `${ID}/meta`;
 export const PC_TURN_ACTION_KINDS = Object.freeze(["dash", "disengage", "dodge", "help", "hide", "ready", "stabilize"]);
 export const PC_TURN_ACTION_KEY_PREFIX = "turn-action::";
 const LABELS = Object.freeze({ dash: "Scatto", disengage: "Disimpegno", dodge: "Schivata", help: "Aiuto", hide: "Nascondersi",
+  handControl:"Controlla la mano", handObject:"Prendi o riponi un oggetto", handTools:"Usa gli arnesi a distanza",
   sleight:"Rapidità di Mano", tools:"Arnesi da scasso", object:"Usare un oggetto",
   ready: "Preparare", stabilize: "Stabilizzare" });
 // Stabilize a Creature (PHB 2014, p. 197; decisions S1–S3 of docs/STUDIO_STABILIZZARE_E_GRUPPO_DALLE_SCHEDE.md): a dying
@@ -234,6 +236,7 @@ export function buildPcTurnActionMutation({ kind = "", sourceItem, attackInstanc
   if (!attackInstanceId || typeof attackInstanceId !== "string") throw new Error("Identità dell'azione mancante.");
   const blocker = pcTurnActionBlocker({ kind, sourceItem, turnState, targetItem, mode, stealth, fortitude });
   if (blocker) throw new Error(blocker);
+  if (["handControl","handObject","handTools"].includes(kind) && via!==HAND) throw new Error("Richiede Gioco di Prestigio della Mano Magica.");
   if (["sleight","tools","object"].includes(kind) && via!==HANDS) throw new Error("Richiede Mani Veloci.");
   if (kind==="stabilize" && via===HANDS && mode!=="kit") throw new Error("Mani Veloci richiede un kit da guaritore.");
   const viaPlan = via ? planPcTurnActionVia({ featureId: via, kind, sourceItem, turnState, eventId: attackInstanceId }) : null;
@@ -366,6 +369,7 @@ export function pcAttackTargetNotes({ attack = null, targetItem = null, sourceIt
   const save = pcAttackSave(attack);
   if (save) {
     const notes = save === "dex" && hasActiveCondition(targetItem, DODGE_CONDITION) ? ["Schivata: vantaggio al TS su Destrezza."] : [];
+    if ((attack.cantrip || attack.spell) && ambushSources(targetItem).includes(sourceItem?.id)) notes.push(AMBUSH_NOTE);
     const hint = classSaveNote(targetItem,save);
     if (hint) notes.push(hint);
     if (save === "dex" && COVER_SAVE_NOTES[map?.cover]) notes.push(COVER_SAVE_NOTES[map.cover]+stronger);
@@ -375,6 +379,7 @@ export function pcAttackTargetNotes({ attack = null, targetItem = null, sourceIt
   const notes = recklessNotes(sourceItem,targetItem,attack,turnState);
   const blocked = elusive(targetItem);
   if (blocked) notes.push(ELUSIVE_NOTE);
+  if (!blocked && distracted(targetItem,sourceItem)) notes.push("Ingannatore Versatile · vantaggio agli attacchi fino a fine turno.");
   const assassin=assassinView(sourceItem,targetItem,turnState);
   if (assassin && !blocked) notes.push("Assassinare · vantaggio contro chi non ha ancora svolto il proprio turno.");
   if (assassin?.alert) notes.push("Allerta · bersaglio cosciente, niente sorpresa.");

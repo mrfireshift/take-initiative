@@ -45,6 +45,7 @@ import { turbineSizeFromToken } from "./xanatharTurbineCore.js";
 import { magicMissileTargetGuard } from "./magicMissileCore.js";
 import { magicalDamageDefensesForItem } from "./spellDamageDefenseCore.js";
 import { evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
+import { ambushSources } from "./arcaneTrickster.js";
 import { eldritchMarks } from "./eldritchStrike.js";
 import { isDodging, shieldMasterDexSave } from "./attackAdvantagePillsCore.js";
 import { blinkSemanticDetail } from "./blinkRules.js";
@@ -280,6 +281,7 @@ function targetCandidate(item, dpi = 150) {
     // Evasion (the rogue's, the monk's, the hunter's, a monster's): a Dexterity save that halves takes nothing or half.
     evasion: evasionForItem(item, `${ID}/meta`),
     // In Dodge: advantage on a Dexterity save, said on its row (lot T5 of docs/STUDIO_AZIONI_DI_TURNO.md).
+    ambushSources: ambushSources(item),
     eldritchSources: eldritchMarks(item).map(i=>i.sourceId),
     dodging: isDodging(item),
     ...(warriorOfGods(meta.initiativeCard)?{warriorOfGods:true}:{}),

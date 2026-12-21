@@ -1,3 +1,4 @@
+import { distracted } from "./arcaneTrickster.js";
 import { assassinView } from "./rogueAssassin.js";
 import { elusive } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
@@ -26,6 +27,7 @@ export function sneakHint(attack,source,target,items=[],distance,turnState=null)
   if (!attack.sneakWeapon) notes.push("Verifica l’arma accurata o a distanza.");
   const advantages=consumedAdvantagePills({attackerItem:source,targetItem:target,items}).map(p=>p.name);
   if (hiddenPills(source).length) advantages.push("Nascosto");
+  if (distracted(target,source)) advantages.push("Ingannatore Versatile");
   if (assassinView(source,target,turnState)) advantages.push("Assassinare");
   const blocked=elusive(target);
   if (!blocked && advantages.length) notes.push("Vantaggio da verificare · "+advantages.join(", ")+".");

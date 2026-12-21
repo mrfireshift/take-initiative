@@ -155,7 +155,7 @@ function turnActionViaForm(feature, kinds, state) {
       ...(kinds.includes("help") ? [{ id: "mode", type: "select", label: "Aiuta in",
         options: PC_HELP_MODES.map((mode) => ({ value: mode, label: PC_HELP_MODE_LABELS[mode] })) }] : []),
     ],
-    note: [kinds.includes("stabilize") ? "Scegli un’azione bonus." : `${listed} della scheda Azioni, come azione bonus${pool && !pool.unlimited ? ` (${pool.name} −${amount})` : ""}.`,
+    note: [kinds.includes("stabilize") || kinds.includes("handControl") ? "Scegli un’azione bonus." : `${listed} della scheda Azioni, come azione bonus${pool && !pool.unlimited ? ` (${pool.name} −${amount})` : ""}.`,
       kinds.includes("help") ? "Seleziona sulla mappa l'alleato da aiutare o il nemico." : "", pcTurnActionViaNote(feature.id)]
       .filter(Boolean).join(" "),
     disabledReason: inactive ? `Solo in Ira: ${feature.name} arriva con l'Ira.` : spent ? `Nessun uso rimasto (${pool.name}).` : "",

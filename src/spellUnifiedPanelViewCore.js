@@ -22,6 +22,7 @@ import {
   spellPanelDamageTypes,
 } from "./spellDamageDefenseCore.js";
 import { evasionFactor, RESISTANCE_VULNERABILITY, withResistanceBypass } from "./damageDefensesCore.js";
+import { AMBUSH_NOTE } from "./arcaneTrickster.js";
 import { STRIKE_NOTE } from "./eldritchStrike.js";
 import { DODGE_SAVE_NOTE, SHIELD_MASTER_SAVE_NOTE } from "./attackAdvantagePillsCore.js";
 import { spellTargetMatchesFilters } from "./spellsPanelTargetPicker.js";
@@ -331,6 +332,7 @@ function normalizeTargetCandidates(
       ...(candidate?.magicMissileGuard ? { magicMissileGuard: clone(candidate.magicMissileGuard) } : {}),
       ...(candidate?.damageDefenses ? { damageDefenses: clone(candidate.damageDefenses) } : {}),
       ...(candidate?.evasion === true ? { evasion: true } : {}),
+      ...(candidate?.ambushSources?.length ? { ambushSources:candidate.ambushSources } : {}),
       ...(candidate?.eldritchSources?.length ? { eldritchSources:candidate.eldritchSources } : {}),
       ...(candidate?.warriorOfGods ? { warriorOfGods:true } : {}),
       ...(candidate?.classSaveHints ? { classSaveHints:candidate.classSaveHints } : {}),
@@ -1362,6 +1364,7 @@ export function buildUnifiedPanelViewModel({
       ...(hint ? [hint] : []),
       ...(dexSave && candidate.dodging ? [DODGE_SAVE_NOTE] : []),
       ...(dexSave && candidate.shieldMaster ? [SHIELD_MASTER_SAVE_NOTE] : []),
+      ...(strikeSave && candidate.ambushSources?.includes(session?.casterId) ? [AMBUSH_NOTE] : []),
       ...(strikeSave && candidate.eldritchSources?.includes(session?.casterId) ? [STRIKE_NOTE] : []),
     ];
     return {

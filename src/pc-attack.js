@@ -5,6 +5,7 @@ import { samuraiExtraTurn } from "./samuraiTurn.js";
 import { markDisadvantage, vigilantAvailable } from "./cavalier.js";
 import { BEGUILE } from "./classProgression.js";
 import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
+import { HAND, AMBUSH_NOTE, ambushSources } from "./arcaneTrickster.js";
 import { HANDS, sneakNote } from "./rogueThief.js";
 import { assassinView } from "./rogueAssassin.js";
 import { strokeAvailable } from "./rogueLuck.js";
@@ -261,7 +262,7 @@ export function turnActionSummary(result,actor="") {
   const after=[...(action.via?.tempHp?[`${action.via.tempHp.amount} PF temporanei.`]:[]),...(action.via?.warning?[action.via.warning]:[])]
     .map(text=>` ${text}`).join("");
   const self=`${action.kind==="help"?actor || "la creatura":holder}${via}`;
-  if(action.via?.featureId===HANDS) return `Registrata azione bonus di ${actor || holder} · ${name}${via}.`;
+  if([HANDS,HAND].includes(action.via?.featureId)) return `Registrata azione bonus di ${actor || holder} · ${name}${via}.`;
   if(action.kind==="dash") return `Registrato: ${name} di ${self}, uno scatto in più nel riquadro Movimento.${after}`;
   if(action.kind==="disengage") return `Registrato: ${name} di ${self}, niente attacchi di opportunità fino alla fine del turno.${after}`;
   // Dwarven Fortitude (lot F8-3): the cure with the Dodge.
@@ -3611,6 +3612,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       // Shield Master (lot F8-1): on a Dexterity save of a damage, no damage with its reaction if it succeeds.
       const hint=classSaveNote(item,pcAttackSave(attack));
       const notes=[...(hint?[hint]:[]),...(dodgeSaveAdvantage(item,pcAttackSave(attack))?[DODGE_SAVE_NOTE]:[]),
+        ...((attack.cantrip || attack.spell) && ambushSources(item).includes(presentation.item.id)?[AMBUSH_NOTE]:[]),
         ...(attack.cantrip && eldritchMarks(item).some(i=>i.sourceId===presentation.item.id)?[STRIKE_NOTE]:[]),
         ...(attack.components.length && shieldMasterDexSave(item,pcAttackSave(attack))?[SHIELD_MASTER_SAVE_NOTE]:[]),...(pcAttackTargetEvasion(attack,item)?["Elusione"]:[]),
         ...(condition && pcAttackTargetConditionImmune(item,condition)?[`immune a ${condition.toLowerCase()}`]:[]),

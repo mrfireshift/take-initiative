@@ -24,7 +24,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 | L3 | Completato (L3a–L3b) | Schivata Prodigiosa, Elusione, Percezione Cieca, Mente Sfuggente, Inafferrabile e Colpo di Fortuna. Controllare anche soglie e aumenti. |
 | L4 | Completato (L4a–L4b) | [Furfante](https://dnd5e.wikidot.com/rogue:thief). Azioni sugli oggetti, scalata, salto, furtività e secondo turno nel primo round. |
 | L5 | Completato | [Assassino](https://dnd5e.wikidot.com/rogue:assassin). Competenze, identità, ordine di iniziativa, sorpresa confermata, critico e TS per il raddoppio dei danni. |
-| L6 | Aperto | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
+| L6 | L6a completato | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
 | L7 | Aperto | [Indagatore](https://dnd5e.wikidot.com/rogue:inquisitive) e [Pianificatore](https://dnd5e.wikidot.com/rogue:mastermind). Prove, avversario studiato, Aiuto e deviazione. |
 | L8 | Aperto | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
 | L9 | Aperto | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
@@ -79,3 +79,9 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 - [Assassinare](../../src/rogueAssassin.js) conferisce vantaggio prima del primo turno del bersaglio. Quando il GM conferma la sorpresa, il colpo diventa critico. Dal 17° il TS di Costituzione contro 8 + Des + competenza decide se raddoppiare i danni del colpo prima delle difese. La scheda ricorda strumenti, tempi e costi per infiltrazione e imitazione.
 - [Prove](../../test/rogueAssassin.test.js) di iniziativa, sorpresa, difese e danno. Su Chrome nel VTT il critico attende il TS a CD 18. Cambiare bersaglio azzera la conferma. Con TS fallito e 7 danni il bersaglio passa da 30 a 16 PF.
 - Entrambe le build riuscite. Su 7880 test, Owlbear ne supera 7871 e ne salta 9, VTT ne supera 7879 e ne salta uno.
+
+## L6a · Mistificatore Arcano
+
+- [Mano Magica](../../src/arcaneTrickster.js) si controlla come azione bonus. Ingannatore Versatile usa la stessa azione e concede vantaggio contro il bersaglio indicato fino a fine turno, anche per il Furtivo. Imboscata Magica segnala lo svantaggio ai TS contro gli incantesimi del Ladro nel pannello e in console.
+- [Prove](../../test/rogueMageHand.test.js) di progressione del libro, scuole, azione bonus, bersaglio e annullamento. In Chrome nel VTT il comando per controllare la mano registra l’azione bonus del turno.
+- Entrambe le build riuscite. Su 7883 test, Owlbear ne supera 7874 e ne salta 9, VTT ne supera 7882 e ne salta uno.
