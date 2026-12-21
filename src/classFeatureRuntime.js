@@ -1,6 +1,8 @@
 import { renewalState, pushAway } from "./warlockCombat.js";
 import { warlockPact } from "./warlockPact.js";
 import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
+import { PRIMEVAL, primevalUse, sensedCreatures } from "./rangerAwareness.js";
+import { rangerTrainingView } from "./rangerTraining.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { sharpenFeature, replaceSharpen } from "./monkKensei.js";
@@ -355,6 +357,23 @@ function bolsterSlot(state,build,roll,level,pact) {
   if (!slot) throw new Error("Scegli uno slot già speso dal beneficiario.");
   const gained=planClassFeatureResourceAdjustment(state,getClassFeatureResourcePool(slot.poolId),build,{delta:1});
   return planClassFeatureResourceAdjustment(gained.state,bolsterRecipientPool,build,{current:0}).state;
+}
+
+// The report is local to the GM. Never attach identities or counts to the shared effect.
+export async function primevalReport(sourceId,terrain="") {
+  const epoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Rapporto riservato al GM.");
+  const [items,turn,dpi,scale]=await Promise.all([OBR.scene.items.getItems(),currentTurnState(),
+    OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+  if (!isCurrentSceneEpoch(epoch)) throw new Error("Scena cambiata.");
+  const source=items.find(i=>i.id===sourceId);
+  if (!source || !activeClassFeatureInstances(getClassFeatureState(source),turn.round).some(i=>i.featureId===PRIMEVAL))
+    throw new Error("Consapevolezza Primordiale non attiva.");
+  const card=getInitiativeCard(source),features=getEnabledClassFeatures(card);
+  if (!features.some(f=>f.id===PRIMEVAL)) throw new Error("Consapevolezza Primordiale non disponibile.");
+  if (terrain && !rangerTrainingView(card,features).terrains.includes(terrain)) throw new Error("Verifica il terreno prescelto.");
+  if (!source.position || !(dpi>0 && scale?.parsed?.multiplier>0)) throw new Error("Verifica la scala della mappa.");
+  return sensedCreatures(items,source,reactionDistanceFunction({dpi,scale}),terrain?9000:1500);
 }
 
 // The GM checks total cover. Keep the report out of shared token metadata.
@@ -2841,6 +2860,7 @@ export async function activateClassFeature({
     };
   }
   let { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
+  if (feature.id===PRIMEVAL) feature=primevalUse(feature,profile,getClassFeatureState(sourceItem),slotLevel,slotPact);
   if (feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
     if (feature.id===PSYCHIC_WHISPERS && hasEffectiveCondition(conditionInstancesForMeta(sourceItem.metadata?.[META_KEY]),"Accecato"))
@@ -3151,7 +3171,7 @@ export async function activateClassFeature({
     if (["Accecato","Assordato"].some(name=>hasEffectiveCondition(conditions,name)))
       throw new Error("Occhio Infallibile non disponibile se accecato o assordato.");
   }
-  if (presence || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {

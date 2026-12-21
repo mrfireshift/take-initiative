@@ -4,24 +4,24 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10, BA1–BA10, L0–L10 e R0–R1
+## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10, BA1–BA10, L0–L10 e R0–R2b
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
-| Tutte le classi | 440 | 275 | 54 | 33 | 78 |
+| Tutte le classi | 440 | 276 | 54 | 33 | 77 |
 | Barbaro e due cammini | 32 | 26 | 2 | 4 | 0 |
 | Guerriero e tre archetipi | 46 | 41 | 1 | 4 | 0 |
 | Ladro e tre archetipi | 28 | 22 | 5 | 1 | 0 |
 | Monaco e tre tradizioni | 49 | 41 | 4 | 4 | 0 |
-| Ranger e due archetipi | 36 | 12 | 3 | 7 | 14 |
+| Ranger e due archetipi | 36 | 13 | 3 | 7 | 13 |
 | Warlock e tre patroni | 54 | 44 | 7 | 3 | 0 |
 | Di cui suppliche | 32 | 28 | 4 | 0 | 0 |
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Ranger · R0–R1 completati
+### Ranger · R0–R2b completati
 
-Il [piano del Ranger](Completamento-Ranger.md) copre i sette archetipi del Ranger 2014. R1 registra nemici, lingue e ambienti e applica il raddoppio di competenza nelle prove pertinenti. Segue il controllo di Consapevolezza Primordiale e del libro degli incantesimi.
+Il [piano del Ranger](Completamento-Ranger.md) copre i sette archetipi del Ranger 2014. R1 registra nemici, lingue e ambienti e applica il raddoppio di competenza nelle prove pertinenti. R2a–R2b integrano la ricerca delle presenze e la lista degli incantesimi apprendibili. Seguono Andatura sul Territorio, Svanire e Sensi Ferini.
 
 ### Ladro · L0–L10 completati
 

@@ -21,14 +21,14 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 | --- | --- | --- |
 | R0 | Completato | Fonti, catalogo, progressione di classe, sette archetipi, magie aggiuntive, separazione da Revised. |
 | R1 | Completato | Nemico Prescelto ed Esploratore Nato. Salvare nemici, lingue e terreni, distinguere le soglie, usare il bonus nelle prove e mostrare i benefici di viaggio. |
-| R2 | Aperto | Consapevolezza Primordiale. Verificare slot, azione, durata, ambiente e tipi percepiti, con conferma del GM per le presenze fuori mappa. Controllare incantesimi, stili, aumenti e Attacco Extra. |
+| R2 | R2a–R2b completati | Consapevolezza Primordiale. Verificare slot, azione, durata, ambiente e tipi percepiti, con conferma del GM per le presenze fuori mappa. Controllare incantesimi, stili, aumenti e Attacco Extra. |
 | R3 | Aperto | Andatura sul Territorio, mimetizzazione, Svanire, Sensi Ferini. Verificare terreno, cause di interruzione, azione bonus e distinzione tra invisibile e nascosto. |
 | R4 | Aperto | Sterminatore di Nemici. Un impiego nel proprio turno sul bersaglio adatto, per colpire o per i danni. Annullamento e interazione con la sostituzione di Tasha. |
 | R5 | Aperto | [Cacciatore](https://dnd5e.wikidot.com/ranger:hunter). Quattro scelte esclusive, attacchi condizionati, difese successive, multiattacco, reazioni ed Elusione. |
 | R6 | Aperto | [Signore delle Bestie](https://dnd5e.wikidot.com/ranger:beast-master) del PHB. Legame, bonus e PF del compagno, comandi, movimento, reazioni, progressione 3/7/11/15, condivisione delle magie, sostituzione, cambio scena e recupero. |
 | R7 | Aperto | [Cacciatore delle Tenebre](https://dnd5e.wikidot.com/ranger:gloom-stalker). Primo turno, iniziativa, movimento, attacco in più, oscurità, TS, recupero di un mancato e reazione. |
 | R8 | Aperto | [Viandante dell’Orizzonte](https://dnd5e.wikidot.com/ranger:horizon-walker) e [Uccisore di Mostri](https://dnd5e.wikidot.com/ranger:monster-slayer). Marchi, danni, conversione di tipo, teletrasporti, informazioni, difese e interruzioni. |
-| R9 | Aperto | Opzioni di Tasha disattivate in partenza. Sostituzioni di Nemico Prescelto, Esploratore Nato, Consapevolezza Primordiale e Nascondersi in Piena Vista. Ampliamento della lista, focus, nuovi stili e versatilità. |
+| R9 | Aperto | Opzioni di Tasha disattivate in partenza. Sostituzioni di Nemico Prescelto, Esploratore Nato, Consapevolezza Primordiale e Nascondersi in Piena Vista. Ampliamento della lista anticipato in R2b, focus, nuovi stili e versatilità. |
 | R10 | Aperto | [Compagno Primordiale](https://dnd5e.wikidot.com/ranger:beast-master) di Tasha. Tre forme, statistiche derivate, comandi alternativi, sostituzione del compagno PHB, ripristino e morte. |
 | R11 | Aperto | [Viandante Fatato](https://dnd5e.wikidot.com/ranger:fey-wanderer) e [Custode degli Sciami](https://dnd5e.wikidot.com/ranger:swarmkeeper). Prove sociali, danni, evocazione, TS, condizioni, movimento, copertura e reazioni. |
 | R12 | Aperto | Verifica del catalogo esteso, tutti i livelli e le scelte, multiclasse, importazione, riposi e annullamento. Trasferire le questioni residue al registro comune. |
@@ -40,3 +40,10 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 - Le [prove](../../test/rangerTraining.test.js) coprono anche lettura del registro di stanza, sospensione e ripristino delle scelte, disattivazione, tipi di creatura e multiclasse.
 - Nel VTT in Chrome la scheda ha mantenuto orchi, goblin e foresta. Al livello 11 una prova pertinente di Saggezza con competenza ha dato 21 (10 sul dado, +3 e due volte +4).
 - Entrambe le build riuscite. Su 7989 test, Owlbear ne supera 7980 e ne salta 9, VTT ne supera 7988 e ne salta uno.
+
+## R2a–R2b · Consapevolezza Primordiale e incantesimi
+
+- In Capacità il Ranger sceglie uno slot disponibile. Un solo comando registra l’azione, scala lo slot e applica dieci round di durata per livello dello slot. In Attive il GM può cercare presenze entro 1,5 km, o 9 km nel terreno prescelto. Il risultato indica solo i tipi percepiti. Le [prove](../../test/rangerAwareness.test.js) includono disattivazione, annullamento, risorse del Patto e cambio di turno.
+- Il libro propone i 55 incantesimi del [PHB](https://dnd5e.wikidot.com/spells:ranger-core) e di [Xanathar](https://dnd5e.wikidot.com/spells:ranger) entro il livello di magia della classe. L’opzione di Tasha anticipata da R9 aggiunge 14 scelte. Le magie concesse dall’archetipo sono escluse dal conteggio e le scelte salvate restano consultabili. [Prove del libro](../../test/rangerSpells.test.js).
+- In Chrome sul VTT ho salvato Allarme, attivato Consapevolezza con uno slot di 2° e verificato il passaggio da tre slot a due con l’azione registrata.
+- Entrambe le build riuscite. Su 7996 test, Owlbear ne supera 7987 e ne salta 9, VTT ne supera 7995 e ne salta uno.

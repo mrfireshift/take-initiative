@@ -146,10 +146,14 @@ import { MANIPULATOR } from "./rogueOptions.js";
 import { KNOW, RELENTLESS, comparisons, mentalComparisons, compareEnemy, maneuverForm, relentlessOperation } from "./battleMaster.js";
 import { thiefJump } from "./rogueThief.js";
 import { STROKE, strokeAvailable } from "./rogueLuck.js";
+import { PRIMEVAL } from "./rangerAwareness.js";
+import { rangerTrainingView, terrains } from "./rangerTraining.js";
 import { rangerEditor } from "./rangerTrainingControls.js";
 import { expertiseEditor, expertiseSummary } from "./classExpertiseControls.js";
 import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
+import { rangerSpellStatus } from "./rangerSpells.js";
+import { ADDITIONAL as RANGER_ADDITIONAL } from "./rangerSpellOptions.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
 import { colossusReach } from "./transformationTokenSizeCore.js";
 import { coverSave, BULWARK, POWER, MIND, LEAP, MOVING, leapRange } from "./psiWarrior.js";
@@ -208,6 +212,7 @@ import {
 } from "./classFeatureCore.js";
 import {
   activateClassFeature,
+  primevalReport,
   magicSchoolsNearby,
   infuseWildWeapon,
   useClassFeatureReaction,
@@ -3684,6 +3689,25 @@ function renderClassFeatures() {
         if (isGM && feature?.id===WILD_SURGE && ["1","8"].includes(instance.choiceId)
           && !(instance.choiceId==="1" && instance.wildResolved))
           copy.append(wildSaveControl(item.id,instance,classFeatureButton));
+        if (isGM && feature?.id===PRIMEVAL) {
+          const region=document.createElement("select"),scan=document.createElement("button"),report=document.createElement("small");
+          report.setAttribute("role","status");
+          region.setAttribute("aria-label","Terreno della Consapevolezza Primordiale");
+          region.add(new Option("Normale · 1,5 km",""));
+          for (const id of rangerTrainingView(profile,enabled).terrains) region.add(new Option(terrains[id]+" · 9 km",id));
+          scan.type="button";
+          scan.textContent="Cerca presenze";
+          region.onchange=()=>{report.textContent="";};
+          scan.onclick=async()=>{
+            scan.disabled=region.disabled=true;
+            try {
+              const types=await primevalReport(item.id,region.value);
+              report.textContent=(types.join(", ") || "Nessun tipo rilevato")+". Verifica i tipi mancanti e le creature fuori mappa.";
+            } catch (error) {report.textContent=error.message;}
+            finally {scan.disabled=region.disabled=false;}
+          };
+          copy.append(region,scan,report);
+        }
         if (isGM && feature?.id===AWARENESS) {
           const scan=document.createElement("button");
           const report=document.createElement("small");
@@ -3799,6 +3823,7 @@ function renderClassFeatures() {
           status.textContent = intervention ? "Intervento del GM sulla creatura selezionata" : coverage?.notes || (referenceOnly
             ? "Promemoria Descrittivo"
             : "Non ancora automatizzata: gestione manuale al tavolo");
+          if (feature.id===RANGER_ADDITIONAL) status.textContent=feature.description;
           if (feature.id===RELENTLESS_RAGE_FEATURE_ID)
             status.textContent+=" CD attuale "+rageSaveDC(item)+".";
           if (feature.id===COURT) {
@@ -4075,6 +4100,18 @@ function renderClassFeatures() {
           appendFeatureControl(classFeatureButton(unavailable?"Nessun dado disponibile":spent?"Azione · spendi un dado":"Azione · primo uso gratuito",
             feature.name,()=>activateClassFeature({sourceId:item.id,featureId:feature.id,value:die.value}),
             feature.name+" · attivazione registrata.",blocked));
+        } else if (isGM && feature.id===PRIMEVAL) {
+          const slot=document.createElement("select");
+          slot.setAttribute("aria-label","Slot per Consapevolezza Primordiale");
+          for (const row of spellSlotStatus(profile.characterBuild,state.resources)) {
+            if (!row.pact && row.current>0) slot.add(new Option("Slot "+row.level+"° · "+row.level+" min · "+row.current+" disponibili",String(row.level)));
+          }
+          const running=active.some(i=>i.featureId===PRIMEVAL);
+          if (!running && slot.length) appendFeatureControl(slot);
+          appendFeatureControl(classFeatureButton(running?"Già attiva":slot.length?"Azione · spendi lo slot":"Nessuno slot disponibile",
+            "In Attive puoi controllare le presenze sulla mappa.",
+            ()=>activateClassFeature({sourceId:item.id,featureId:PRIMEVAL,slotLevel:Number(slot.value)}),
+            "Consapevolezza Primordiale attiva.",running || !slot.length));
         } else if (isGM && rogueContest(feature.id)) {
           appendFeatureControl(classFeatureButton("Confronta nella console", "Seleziona un bersaglio e inserisci i due totali.",
             ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),feature.name+" · inserisci i totali nella console."));
@@ -4676,7 +4713,10 @@ function renderSpellbookSubclassHelp(draft) {
     return token?.layer === "CHARACTER" ? token : null;
   } : null);
   const third=$("thirdCasterNote");
-  const rows=thirdCasterStatus({...draft,spellbook:draftSpellbook});
+  const bookProfile={...draft,spellbook:draftSpellbook};
+  const rows=thirdCasterStatus(bookProfile);
+  const ranger=rangerSpellStatus(bookProfile);
+  if (ranger) rows.push(ranger);
   third.replaceChildren(...rows.map(row=>{
     const line=document.createElement("p");
     line.textContent=row.summary;
@@ -4684,6 +4724,24 @@ function renderSpellbookSubclassHelp(draft) {
     return line;
   }));
   third.hidden=!rows.length;
+  if (ranger?.choices.length) {
+    const field=document.createElement("div"),select=document.createElement("select"),add=document.createElement("button");
+    field.className="expertise-grid";
+    select.setAttribute("aria-label","Incantesimo da Ranger da apprendere");
+    const spells=ranger.choices.map(spellbookSpell).sort((a,b)=>a.level-b.level || a.label.localeCompare(b.label,"it"));
+    for (const spell of spells) select.add(new Option(spell.level+"° · "+spell.label,spell.id));
+    add.type="button";
+    add.textContent="Apprendi da Ranger";
+    add.disabled=draftSpellbook.spellIds.length>=MAX_SPELLBOOK_SPELLS;
+    add.onclick=()=>{
+      if (!ranger.choices.includes(select.value)) return;
+      draftSpellbook=sanitizeSpellbook({...draftSpellbook,spellIds:[...draftSpellbook.spellIds,select.value]});
+      setSpellbookEditStatus("Aggiunto "+spellbookSpell(select.value).label+". Premi Salva per conservarlo.","success");
+      renderSpellbookEditor();
+    };
+    field.append(select,add);
+    third.append(field);
+  }
   const granted = subclassGrantedSpells(draft);
   const note = $("spellbookGrantedNote");
   note.hidden = !granted.length;
