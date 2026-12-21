@@ -16,6 +16,20 @@ import { ID } from "./constants.js";
 const META_KEY = `${ID}/meta`;
 const text = (value) => String(value ?? "").trim();
 
+export async function useRedirect(candidate,api) {
+  const [{loadReactionSceneContext},{redirectChoices,reactionCandidates}] = await Promise.all([
+    import("./reactionSceneContext.js"),import("./reactionCandidatesCore.js"),
+  ]);
+  const context = await loadReactionSceneContext(api);
+  const {reactorId,attackerId,redirectId,featureId} = candidate;
+  const event = {trigger:"miss",attackerId,targetIds:[reactorId],range:"melee",attackRoll:true};
+  const available = reactionCandidates(event,{...context,options:{actors:{pcs:true,npcs:true}}}).candidates
+    .some(c=>c.reactionId==="redirect-attack" && c.reactorId===reactorId && c.featureId===featureId);
+  const target = redirectChoices(context.items,reactorId,attackerId,context.distance).find(i=>i.id===redirectId);
+  if (!available || !target) return {ok:false,message:"Controlla distanza, reazione e ki disponibili."};
+  return useReactionFeature({sourceId:reactorId,featureId,visualTargetIds:[redirectId]});
+}
+
 export async function useReactionFeature({ sourceId = "", featureId = "", runtime = null, monster = false, label = "", visualTargetIds = null } = {}) {
   // Lot R4: a monster's reaction from its stat block: only its "Reazione usata".
   if (monster) return useMonsterReaction({ sourceId, label });

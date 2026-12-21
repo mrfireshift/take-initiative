@@ -2,7 +2,7 @@
 
 [Audit M0](Audit-Monaco-2014.md) · [Avanzamento delle dodici classi](README.md) · [Lotti comuni](Piano-classi-2014.md)
 
-**Stato** · M0–M9a completati. Prossimo lotto M9b.
+**Stato** · M0–M9b completati. Prossimo lotto M9c.
 
 Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Monk) e del [multiclasse](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/customization-options#ClassFeatures). Per Difesa Senza Armatura si considera l’ordine delle classi nella scheda.
 
@@ -158,7 +158,7 @@ Suddividere in sei sottolotti, ciascuno con prove e commit. Confrontare con il t
 | Passo | Perimetro | Prova decisiva |
 |---|---|---|
 | M9a ✓ | Quattro opzioni di classe di Tasha | Tutte disattivate in origine. Abilitarne una alla volta ai livelli 2/3/4/5. Provare designazione dell’arma, attacco bonus dopo spesa nell’azione, cura a 2 ki e correzione di un mancato con 1–3 ki. |
-| M9b | Maestro Ubriaco | Raffica con bonus di 3 m per il turno, deviazione su bersaglio valido con 1 ki, rimozione dello svantaggio con 2 ki e Raffica superiore con bersagli distinti. |
+| M9b ✓ | Maestro Ubriaco | Raffica con bonus di 3 m per il turno, deviazione su bersaglio valido con 1 ki, rimozione dello svantaggio con 2 ki e Raffica superiore con bersagli distinti. |
 | M9c | Kensei | Verificare scelte di armi, Parata Agile, d4 a distanza, Colpo Abile per turno, bonus di 1–3 ki su arma idonea e ritiro di Precisione Infallibile. |
 | M9d | Anima Solare | Distinguere dardo gratuito e due dardi bonus, lancio potenziabile dopo Attacco, esplosione gratuita o potenziata e reazione dello Scudo. |
 | M9e | Misericordia | Provare cura e danno sia isolati sia nella Raffica prima e dopo l’11°. Verificare condizioni e, al 17°, una sola spesa congiunta di 5 ki e uso giornaliero. |
@@ -170,6 +170,11 @@ Suddividere in sei sottolotti, ciascuno con prove e commit. Confrontare con il t
 - Guarigione rapida aggiunge al dado inserito la competenza del personaggio. Recupero di PF e costo di 2 ki condividono Annulla.
 - In Chrome nel VTT, Mira focalizzata ha portato il totale da 10 a 16 contro CA 15 con 3 ki. Registrati 6 danni e reso disponibile l’attacco bonus. Senza CA certa il GM decide sull’esito corretto. Il costo è dovuto anche se il colpo continua a mancare.
 - Attacco alimentato dal ki richiede un’azione con spesa nel turno corrente. La console riconosce le spese nell’azione Attacco, le discipline, le Arti dell’Ombra a pagamento e la cura. Il bonus si esclude con gli altri del Monaco.
+
+**Esito M9b** · Entrambe le build riuscite. Su 7629 prove, Owlbear ne supera 7620 e ne salta 9, VTT ne supera 7628 e ne salta una. [Prove della tradizione](../../test/monkDrunken.test.js) e [riferimento](https://dnd5e.wikidot.com/monk:drunken-master). La scheda ricorda competenze e costo di rialzarsi. Per Fortuna, scegliere il singolo tiro con svantaggio nella console o nel promemoria. In alternativa usare la scheda per una prova al tavolo.
+
+- Chrome nel VTT, Monaco 17. Fortuna e Raffica portano da 17 a 14 ki. Due colpi sullo stesso avversario chiudono la Raffica. Con cinque bersagli diversi le prove automatiche verificano cinque colpi e una sola Tecnica, con Disimpegno e +3 m fino alla fine del turno.
+- Dopo un mancato in mischia, prima di registrarlo, scegliere nella reazione un altro bersaglio visibile entro 1,5 m dal Monaco. Il comando Usa spende il ki e la reazione. Il colpo deviato si registra nella console con i danni effettivi. Per annullare entrambi i passaggi tornare fino alla reazione. Provato in Chrome su tre pedine, con il Monaco rimasto a 30 PF e 5 ki su 6 e la terza pedina passata da 30 a 24 PF.
 
 ### M10 · Collaudo e chiusura
 

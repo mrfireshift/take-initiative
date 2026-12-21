@@ -3,7 +3,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import { hasCapability, spatial, words as platformWords } from "#platform";
 import { ID } from "./constants.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
-import { focusResult, monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
+import { luckAvailable, focusResult, monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import { createPcAttackRuntime, pcAttackSmiteSlotPlans, pcAttackSpellSlotPlan } from "./pcAttackExecution.js";
 import { spellSlotStatus } from "./spellSlotCore.js";
@@ -541,7 +541,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   const typedAttack=()=>pcAttackWithSpellType(resolved(),draft?.spell?.damageType);
   function preview() {
-    return pcAttackPreview({action:presentation?.action,focus:draft?.focus,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
+    return pcAttackPreview({action:presentation?.action,focus:draft?.focus,drunkLuck:draft?.drunkLuck,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
       amounts:draft?.amounts,ignoredDefenses:draft?.ignored,riders:chosenRiders(draft),extras:chosenExtras(draft),turnState:presentation?.turnState,
       weaponCantrip:chosenWeaponCantrip(draft),secondaryItem:targetById(secondaryTargetId()),activations:chosenActivations(draft),
       tempHpItems:presentation?[presentation.item,...presentation.targets]:[],attackMode:draft?.attackMode || "",modeAmount:draft?.modeAmount ?? "",
@@ -605,7 +605,15 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     renderHeader();updateDamageMeta();renderState();
   });
   const aimBox=$("monk-focus"),missed=$("monk-missed"),correction=$("monk-correction");
+  const luck=$("monk-luck");
+  luck?.addEventListener("change",()=>{draft.drunkLuck=luck.checked;renderState();});
   function renderAim() {
+    if (luck) {
+      luck.parentElement.hidden=!draft || !resolved() || !pcAttackOutcomesFor(resolved()).includes("miss")
+        || (!draft.drunkLuck && !luckAvailable(presentation?.item));
+      luck.disabled=busy || invalidated;
+      luck.checked=!!draft?.drunkLuck;
+    }
     if(!aimBox)return;
     const target=targetById(draft?.targetId);
     if(draft?.focus && (draft.focus.target!==draft.targetId || draft.focus.action!==actionId)) {
@@ -664,7 +672,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const progress=record?.turnKey===currentInitiativeTurnKey(turn) ? record : null;
     $("monk-note").textContent=[
       progress && "Attacco "+progress.attacks+"/"+monkAttackLimit(card)+(progress.bonus?" · bonus usato":""),
-      progress?.bonus==="flurry" && "Raffica "+progress.flurryHits+"/2",
+      progress?.bonus==="flurry" && "Raffica "+progress.flurryHits+(progress.flurryTargets?"/5 · bersagli diversi":"/2"),
       !progress && choices.length>0 && "Seleziona Attacco per iniziare il conteggio.",
       progress?.attacks>0 && !progress.bonus && !progress.qualifies && "Il colpo bonus gratuito richiede un’arma da monaco o un colpo senz’armi.",
       !action.monkWeapon && "Indica arma da monaco o colpo senz’armi in scheda.",
@@ -2830,7 +2838,20 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(reactionsBusy) return;
     reactionsBusy=true;renderTargetReactions();
     try {
-      const {useReactionFeature}=await import("./reactionFeatureRuntime.js");
+      const {useReactionFeature,useRedirect}=await import("./reactionFeatureRuntime.js");
+      if(candidate.reactionId==="redirect-attack") {
+        if(!draft || draft.outcome!=="miss" || draft.targetId!==candidate.reactorId || !targetById(candidate.redirectId))return;
+        const current=draft;
+        const result=await useRedirect(candidate,api);
+        if(!result.ok){setStatus(result.message,"error");return;}
+        if(current!==draft || draft.targetId!==candidate.reactorId || draft.outcome!=="miss"){
+          setStatus("Reazione spesa, attacco cambiato. Controlla la cronologia.","warn");return;
+        }
+        draft.targetId=candidate.redirectId; draft.outcome="hit"; draft.ignored=[];draft.reapplied=[];
+        if(draft.focus)draft.focus.target=draft.targetId;
+        renderOutcomes();renderDamage();renderLive();
+        setStatus("Deviazione · spesi 1 ki e reazione. Registra il colpo sul nuovo bersaglio.","ok");return;
+      }
       const result=await useReactionFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
         monster:candidate.source==="monster",label:candidate.label,visualTargetIds:reactionVisualTargetIds(candidate,sourceId)});
       if(!result.ok){setStatus(result.message,"error");return;}
@@ -3659,7 +3680,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const hitEffect=resolved()?.onHit && ["hit","critical"].includes(draft.outcome) && draft.hitEffect
       ?{saveOutcome:draft.hitEffect.saveOutcome,amounts:Object.fromEntries(Object.entries(draft.hitEffect.amounts).filter(([,value])=>value!=="").map(([id,value])=>[id,Number(value)]))}:null;
     const request={sourceId,actionId,targetId:draft.targetId,outcome:draft.outcome,
-      ...(draft.focus?{focus:draft.focus}:{}),...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
+      ...(draft.drunkLuck?{drunkLuck:true}:{}),...(draft.focus?{focus:draft.focus}:{}),...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
       componentAmounts:draft.outcome==="miss"?{}:Object.fromEntries(Object.entries(draft.amounts).map(([id,value])=>[id,Number(value)])),
       ignoredDefenses:[...draft.ignored],reappliedDefenses:[...(draft.reapplied || [])],expectedDefenses:view.profileDefenses,expectedAction:presentation.action,
       riders:chosenRiders(draft).map(rider=>({...rider,amount:Number(rider.amount)})),

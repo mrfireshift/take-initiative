@@ -202,7 +202,7 @@ import { speciesHealDice, speciesHpTraitAmount, speciesHpTraitAmountLabel, speci
 import { speciesSpellCast, speciesSpellActionId, speciesSpellOpenRequest, speciesTraitSave } from "./speciesInnateSpellCore.js";
 import { ADEPT_ABILITIES } from "./featCatalog.js";
 import { stillnessChoices, monkHighLevelOperation } from "./monkDefenseCore.js";
-import { QUICK_HEAL, DEDICATED, STILLNESS, DIAMOND, PERFECT, EMPTY_BODY, SHADOW_ARTS, shadowSpells, monkSpellFeature, WHIP, AIR_FIST } from "./monkOptions.js";
+import { DRUNKEN_TRAINING, SWAY, LUCK, FRENZY, QUICK_HEAL, DEDICATED, STILLNESS, DIAMOND, PERFECT, EMPTY_BODY, SHADOW_ARTS, shadowSpells, monkSpellFeature, WHIP, AIR_FIST } from "./monkOptions.js";
 import { ARCANUM, MASTER, arcanumLevels, chosenArcanum, isWarlockSpell, invocationRuleId } from "./warlockOptions.js";
 import { perfBootPage } from "./perfProbe.js";
 import { rulesTextBlock } from "./rulesTextView.js";
@@ -3169,6 +3169,9 @@ function renderClassFeatures() {
     $(id).hidden = !monk;
     $(id).textContent = monk ? [
       "Monaco " + monk.level, "Arti Marziali " + monk.die,
+      ...(enabled.some(f=>f.id===DRUNKEN_TRAINING) ? ["Competenza in Intrattenere e strumenti da mescitore, senza cumulo"] : []),
+      ...(enabled.some(f=>f.id===SWAY) ? ["Alzarsi da Prono costa 1,5 m"] : []),
+      ...(enabled.some(f=>f.id===FRENZY) ? ["Fino a cinque colpi di Raffica su bersagli diversi"] : []),
       ...(training?.surfaces ? ["Pareti e liquidi solo in movimento durante il tuo turno"] : []),
       ...(monk.maximum ? ["Ki " + monk.current + "/" + monk.maximum,
         "CD del ki " + (monk.dc ?? "— manca il modificatore di Saggezza")] : ["Ki e CD dal 2° livello"]),
@@ -3476,6 +3479,9 @@ function renderClassFeatures() {
             appendFeatureControl(buildWildMagicTidesControls());
           } else if (adapter === "spell-thief") {
             appendFeatureControl(buildSpellThiefControls(feature));
+          } else if (feature.id === LUCK) {
+            appendFeatureControl(classFeatureButton("Annulla svantaggio · 2 ki","Per una sola prova, un attacco o un TS. Non spendere di nuovo nella console.",
+              () => activateClassFeature({sourceId:item.id,featureId:feature.id}),"Tira senza svantaggio per questa volta.",monk.current<2));
           } else if (feature.id === QUICK_HEAL) {
             const monk = monkSummary(profile,state);
             const roll = document.createElement("select");

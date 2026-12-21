@@ -250,6 +250,17 @@ const CATALOG_INDEX = new Map(REACTION_TRIGGER_CATALOG.map((entry, index) => [en
  * Returns { trigger, candidates }: each candidate { key, reactionId, label, source, timing, flow, lot, reactorId,
  * reactorName, actorKey, protectedId, protectedName, spellId, featureId, variant, targetIds, short, rule, why }.
  */
+export function redirectChoices(items,monkId,attackerId,distance) {
+  if (typeof distance !== "function") return [];
+  const monk = items.find(i=>i.id===monkId);
+  if (!monk) return [];
+  return items.filter(target=>{
+    if (!target.id || target.id===attackerId || target.id===monkId) return false;
+    const meters = distance(monk,target);
+    return Number.isFinite(meters) && meters>=0 && meters<=1.5+1e-6;
+  });
+}
+
 export function reactionCandidates(event, { items = [], state = null, options = undefined, distance = null, monsterReactions = null } = {}) {
   const value = normalizeReactionEvent(event);
   const result = { trigger: value.trigger, candidates: [] };

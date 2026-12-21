@@ -1,12 +1,12 @@
 import { ID } from "./constants.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
-import { characterClassLevel } from "./classFeatureCore.js";
-import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { classFeatureConditionInstance, characterClassLevel } from "./classFeatureCore.js";
+import { getClassFeatureDefinition, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { targetArmorClassEffects, targetEffectiveArmorClass } from "./pcAttackTargetFactsCore.js";
 import { transformationArmorClassView } from "./transformationFormsCore.js";
-import { SHADOW_STEP, DEDICATED, FUELED, QUICK_HEAL, FOCUS } from "./monkOptions.js";
+import { DRUNKEN, FRENZY, LUCK, SHADOW_STEP, DEDICATED, FUELED, QUICK_HEAL, FOCUS } from "./monkOptions.js";
 import { monkSummary } from "./monkCore.js";
 
 const META = ID + "/meta";
@@ -110,7 +110,22 @@ export function monkBonusPlan(item, turnState, featureId) {
   return {reason,next:{...state,bonus,immediate:false,flurryHits:0}};
 }
 
-export function monkAttackPlan(item, turnState, attack, mode, outside = false) {
+export function flurryTechnique(item,instanceId) {
+  const meta = item.metadata?.[META] || {};
+  const card = meta.initiativeCard || {};
+  if (!has(card,DRUNKEN)) return null;
+  const active = Array.isArray(meta.conditions) ? meta.conditions : meta.conditions?.instances || [];
+  if (active.some(c=>c.effectId===DRUNKEN && c.active!==false)) return null;
+  return classFeatureConditionInstance(getClassFeatureDefinition(DRUNKEN),
+    {sourceId:item.id,instanceId:instanceId+"-technique"},item.id,item.name,card.characterBuild);
+}
+
+export function luckAvailable(item) {
+  const {initiativeCard:card,classFeatureState} = item?.metadata?.[META] || {};
+  return !!card && has(card,LUCK) && monkSummary(card,classFeatureState).current>=2;
+}
+
+export function monkAttackPlan(item, turnState, attack, mode, outside = false, targetId = "") {
   const {meta,card,own,state} = turnInfo(item,turnState);
   if (!mode) return state.attacks || state.bonus ? {next:{...state,immediate:false}} : {};
   if (!own) return {reason:"Solo nel turno del Monaco."};
@@ -139,11 +154,16 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false) {
   const paid = state.bonus === "flurry";
   const reason = paid ? "" : bonusBlocker(state,mode);
   if (reason) return {reason};
-  if (paid && state.flurryHits >= 2) return {reason:"Raffica conclusa."};
+  const targets = state.flurryTargets || [];
+  const frenzy = has(card,FRENZY) && targets.length === (state.flurryHits || 0) && targets.length === new Set(targets).size;
+  const limit = frenzy ? 5 : 2;
+  if (paid && state.flurryHits >= limit) return {reason:"Raffica conclusa."};
+  if (state.flurryHits >= 2 && targetId && targets.includes(targetId)) return {reason:"Frenesia richiede bersagli diversi."};
   if (!paid && !monk.current) return {reason:"Ki esaurito."};
   const hits = (state.flurryHits || 0)+1;
-  return {label:"Raffica " + hits + "/2" + (paid ? "" : " · 1 ki, termina Attacco"), spend:!paid,
-    next:{...state,bonus:mode,immediate:false,flurryHits:hits}};
+  return {label:"Raffica " + hits + "/" + limit + (paid ? "" : " · 1 ki, termina Attacco"), spend:!paid,
+    next:{...state,bonus:mode,immediate:false,flurryHits:hits,
+      ...(frenzy && targetId ? {flurryTargets:[...targets,targetId]} : {})}};
 }
 
 export function monkAttackChoices(item, turnState, attack) {

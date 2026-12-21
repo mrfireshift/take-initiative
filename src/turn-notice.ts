@@ -1,4 +1,4 @@
-import { DIAMOND } from "./monkOptions.js";
+import { DIAMOND, LUCK } from "./monkOptions.js";
 import { slowFallReduction, monkHighLevelOperation } from "./monkDefenseCore.js";
 import { setPicture } from "./iconGlyph.js";
 import OBR from "@owlbear-rodeo/sdk";
@@ -189,6 +189,7 @@ const resolutionDrafts = new Map<string, {
   damageRoll: string;
   slowFall: boolean;
   diamondSoul: boolean;
+  drunkLuck: boolean;
   turbineSize: string;
   turbineStrengthOutcome: string;
   ignoredDefenses: string[];
@@ -436,6 +437,7 @@ function resolutionDraftFor(activationId: string) {
     damageRoll: "",
     slowFall: false,
     diamondSoul: false,
+    drunkLuck: false,
     // Twilight Sanctuary: the condition the creature drops (outcome REMINDER_REMOVE_CONDITION_OUTCOME).
     removeCondition: "",
     turbineSize: "",
@@ -901,15 +903,21 @@ function buildResolutionControls(line: HTMLElement, row: any) {
   const outcomes = document.createElement("div");
   if (defenseTargetId && row.resolution?.save?.ability && !row.resolution.mode) {
     void OBR.scene.items.getItems([defenseTargetId]).then(([actor]) => {
-      if (!monkHighLevelOperation(actor,DIAMOND)) { draft.diamondSoul = false; return; }
-      const label = document.createElement("label");
-      const box = document.createElement("input");
-      box.type = "checkbox";
-      box.checked = draft.diamondSoul;
-      box.addEventListener("change", () => { draft.diamondSoul = box.checked; });
-      label.append(box," Anima Adamantina · dopo un fallimento spendi 1 ki e indica il secondo esito");
-      outcomes.before(label);
-    }).catch(() => { draft.diamondSoul = false; });
+      const choices = [
+        ["drunkLuck", LUCK, " Fortuna dell’Ubriacone · 2 ki per annullare lo svantaggio di questo TS"],
+        ["diamondSoul", DIAMOND, " Anima Adamantina · dopo un fallimento spendi 1 ki e indica il secondo esito"],
+      ] as const;
+      for (const [key,featureId,description] of choices) {
+        if (!monkHighLevelOperation(actor,featureId)) { draft[key] = false; continue; }
+        const label = document.createElement("label");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.checked = draft[key];
+        box.addEventListener("change", () => { draft[key] = box.checked; });
+        label.append(box,description);
+        outcomes.before(label);
+      }
+    }).catch(() => { draft.diamondSoul = draft.drunkLuck = false; });
   }
   outcomes.className = "zone-resolution-outcomes";
 
@@ -1035,6 +1043,7 @@ function buildResolutionControls(line: HTMLElement, row: any) {
         damageRoll: draft.damageRoll,
         ...(draft.slowFall ? { slowFall: true } : {}),
         ...(draft.diamondSoul ? { diamondSoul:true } : {}),
+        ...(draft.drunkLuck ? { drunkLuck:true } : {}),
         ...(draft.removeCondition ? { removeCondition: draft.removeCondition } : {}),
         ...(draft.ignoredDefenses.length ? { ignoredDefenses: draft.ignoredDefenses } : {}),
         ...(turbine ? {

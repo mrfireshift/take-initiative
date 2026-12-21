@@ -3,9 +3,9 @@ import { warlockPact } from "./warlockPact.js";
 import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import OBR from "@owlbear-rodeo/sdk";
-import { QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
+import { SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
 import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js";
-import { monkBonusPlan, quickHealing } from "./monkTurn.js";
+import { flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
 import { ID } from "./constants.js";
 import {
@@ -2316,6 +2316,10 @@ export async function activateClassFeature({
   const activationOperations = Object.keys(instancesByTarget).length
     ? [{ type: "condition:add-instances", instancesByTarget }]
     : [];
+  if (monk?.next.bonus === "flurry" && featureId === "monaco-ki-raffica-di-colpi") {
+    const technique = flurryTechnique(sourceItem,instanceId);
+    if (technique) activationOperations.push({type:"condition:add-instances",instancesByTarget:{[sourceItem.id]:[technique]}});
+  }
   activationOperations.unshift(...palm.operations);
   if (feature.id === WHOLENESS || feature.id === QUICK_HEAL) {
     const meta = currentById.get(sourceItem.id)?.metadata?.[META_KEY] || {};
@@ -2734,6 +2738,7 @@ export async function adjustClassFeatureResource(
     characterBuild: profile.characterBuild,
     abilityModifiers: profile.abilityModifiers,
     adjustment,
+    ...(spentFor?.id === SWAY && adjustment.delta < 0 ? {requireAvailable:true} : {}),
   }, ...reaction.operations], {
     kind: "class-feature",
     label: `Risorsa: ${pool.name}`,

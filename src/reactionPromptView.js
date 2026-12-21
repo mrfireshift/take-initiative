@@ -6,7 +6,7 @@
 // - "after": shown once Registra is applied (Hellish Rebuke); it closes when the GM picks the next outcome.
 // The same event on the same draft does not come back once answered (section 5.1, point 7).
 import { ID } from "./constants.js";
-import { reactionCandidates, reactionEventSignature, withReactionPromptMuted } from "./reactionCandidatesCore.js";
+import { redirectChoices, reactionCandidates, reactionEventSignature, withReactionPromptMuted } from "./reactionCandidatesCore.js";
 import { createReactionPromptOption } from "./reactionPromptOption.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
@@ -34,6 +34,12 @@ export function reactionPromptCandidates({ event = null, items = [], state = nul
   for (const entry of events) {
     for (const candidate of reactionCandidates(entry, { items, state, options, distance, monsterReactions }).candidates) {
       if (candidate.timing !== phase || !REACTION_PROMPT_LOTS.includes(candidate.lot) || seen.has(candidate.key) || skipped.has(candidate.key)) continue;
+      if (candidate.reactionId === "redirect-attack") {
+        candidate.redirectTargets = redirectChoices(items,candidate.reactorId,entry.attackerId,distance)
+          .map(target=>({id:target.id,name:target.name || target.id}));
+        if (!candidate.redirectTargets.length) continue;
+        candidate.attackerId = entry.attackerId;
+      }
       seen.add(candidate.key);
       list.push(candidate);
     }
@@ -211,7 +217,7 @@ export function createReactionPrompt(box, {
     if (answersFor !== shown.signature) { answers.clear(); answersFor = shown.signature; }
     // The hint may follow the console's button (Registra, or Prepara for a readied spell): a function is read at each draw.
     const hint = typeof ignoreHint === "function" ? String(ignoreHint() || "") : String(ignoreHint || "");
-    const signature = JSON.stringify([shown.phase, shown.signature, shown.list.map((candidate) => [candidate.key, reactionPromptEffectText(candidate, shown.items)]), busy,
+    const signature = JSON.stringify([shown.phase, shown.signature, shown.list.map((candidate) => [candidate.key, reactionPromptEffectText(candidate, shown.items),candidate.redirectTargets]), busy,
       [...answers.values()].map((answer) => [answer.key, answer.choice]), hint]);
     if (signature === domSignature) return;
     domSignature = signature;
@@ -240,7 +246,19 @@ export function createReactionPrompt(box, {
       useButton.disabled = busy;
       useButton.dataset.reactionPromptUse = candidate.key;
       useButton.title = `${candidate.reactorName}: ${candidate.label}. ${candidate.rule}`;
-      useButton.addEventListener("click", () => { void use(candidate); });
+      let redirect = null;
+      if (candidate.redirectTargets) {
+        redirect = element("select");
+        redirect.setAttribute?.("aria-label","Bersaglio visibile della deviazione");
+        for (const target of [{id:"",name:"Bersaglio visibile…"},...candidate.redirectTargets]) {
+          const option = element("option",target.name);
+          option.value = target.id;
+          redirect.append(option);
+        }
+        useButton.disabled = true;
+        redirect.addEventListener("change",()=>{useButton.disabled=busy || !redirect.value;});
+      }
+      useButton.addEventListener("click", () => { void use(redirect ? {...candidate,redirectId:redirect.value} : candidate); });
       const muteButton = element("button", "Non chiedere più", "reaction-prompt-mute");
       muteButton.type = "button";
       muteButton.disabled = busy;
@@ -249,6 +267,7 @@ export function createReactionPrompt(box, {
       muteButton.addEventListener("click", () => { void mute(candidate); });
       const body = element("div", "", "reaction-prompt-body");
       body.append(text, effect);
+      if (redirect) body.append(redirect);
       // Lot R6: the player's answer from their screen (Online profile).
       const answer = answers.get(candidate.key);
       if (answer) {

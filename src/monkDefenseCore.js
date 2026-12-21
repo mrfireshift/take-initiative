@@ -1,6 +1,6 @@
 import { ID } from "./constants.js";
 import { characterClassLevel } from "./classFeatureCore.js";
-import { STILLNESS, DIAMOND, PERFECT } from "./monkOptions.js";
+import { STILLNESS, DIAMOND, PERFECT, LUCK } from "./monkOptions.js";
 import { conditionKey } from "./conditionRulesCore.js";
 import { CLASS_FEATURE_RESOURCE_POOL_BY_ID, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { ZONE_FALL_EFFECT_ID } from "./zoneLandingCore.js";
@@ -32,10 +32,11 @@ export function monkHighLevelOperation(item, featureId, instanceId) {
   const {initiativeCard:profile,classFeatureState} = meta(item);
   const {current} = monkSummary(profile,classFeatureState);
   const regain = featureId === PERFECT;
-  if (regain ? current !== 0 : featureId !== DIAMOND || current < 1) return null;
+  const cost = featureId === LUCK ? 2 : 1;
+  if (regain ? current !== 0 : ![DIAMOND,LUCK].includes(featureId) || current < cost) return null;
   return {type:"class-feature:adjust-resource",sourceId:item.id,operationId:featureId+"-"+item.id,
     pool:CLASS_FEATURE_RESOURCE_POOL_BY_ID.get(KI_POOL),characterBuild:profile.characterBuild,
-    adjustment:{delta:regain ? 4 : -1},...(regain ? {requireEmpty:true} : {requireAvailable:true})};
+    adjustment:{delta:regain ? 4 : -cost},...(regain ? {requireEmpty:true} : {requireAvailable:true})};
 }
 
 export function slowFallReduction(item, instanceId) {

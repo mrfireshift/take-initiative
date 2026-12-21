@@ -11,7 +11,7 @@ import {
 } from "./exhaustionCore.js";
 import { normalizeSaveSpellAutomation } from "./saveSpellCore.js";
 import { carriageExitOf, spellCarriageExit } from "./zoneCarriageCore.js";
-import { DIAMOND } from "./monkOptions.js";
+import { DIAMOND, LUCK } from "./monkOptions.js";
 import { slowFallReduction, monkHighLevelOperation } from "./monkDefenseCore.js";
 import { ZONE_FALL_EFFECT_ID } from "./zoneLandingCore.js";
 import {
@@ -1747,6 +1747,7 @@ export function buildReminderResolutionPlan({
   damageRoll = 0,
   slowFall = false,
   diamondSoul = false,
+  drunkLuck = false,
   // REMINDER_REMOVE_CONDITION_OUTCOME: the condition the creature drops (one of resolutionData.removableConditions).
   removeCondition = "",
   turbineSize = "",
@@ -2034,6 +2035,12 @@ export function buildReminderResolutionPlan({
     : null;
 
   const operations = [];
+  if (drunkLuck) {
+    const spend = resolution.save?.ability && !resolution.mode && ["passed","failed"].includes(normalizedOutcome)
+      && monkHighLevelOperation(target,LUCK);
+    if (!spend) return {status:"unsupported",message:"Fortuna dell’Ubriacone richiede un TS e 2 ki disponibili."};
+    operations.push(spend);
+  }
   if (diamondSoul) {
     const spend = resolution.save?.ability && !resolution.mode && ["passed","failed"].includes(normalizedOutcome)
       && monkHighLevelOperation(target,DIAMOND);

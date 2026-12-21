@@ -48,7 +48,7 @@ import { speciesNaturalWeaponActionId } from "./speciesNaturalWeaponCore.js";
 import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
-import { attackFocus, kiActionTurn, monkAttackPlan, monkStrike } from "./monkTurn.js";
+import { flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkStrike } from "./monkTurn.js";
 import { OPEN_HAND, PALM, SHADOW_STEP, FANGS } from "./monkOptions.js";
 import { replacePalm } from "./monkHandCore.js";
 import { isMissileReturn, missileReturn } from "./monkDefenseCore.js";
@@ -1474,7 +1474,7 @@ function pcAttackBypassRows(defenses, raw, bypass, kept, types) {
 // What the GM sees before committing: the defenses that apply, the damage after them and the HP it leaves.
 // The commit recomputes everything from live state; this is a read model only.
 export function pcAttackPreview({
-  monkMode = "", monkAbility = "", focus = null,
+  monkMode = "", monkAbility = "", focus = null, drunkLuck = false,
   action, spellId = "", sourceItem = null, targetItem = null, outcome = "", amounts = {}, ignoredDefenses = [],
   riders = [], extras = [], turnState = null, weaponCantrip = null, secondaryItem = null, activations = [], tempHpItems = [],
   attackMode = "", modeAmount = "", burstItems = [], spellCast = null, hitEffect = null, reappliedDefenses = [],
@@ -1489,7 +1489,9 @@ export function pcAttackPreview({
   const baseAttack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round);
   const attack = monkStrike(baseAttack,sourceItem?.metadata?.[META_KEY]?.initiativeCard || {},monkAbility);
   const aim = attackFocus(sourceItem,targetItem,focus,outcome,pcAttackOutcomesFor(attack).includes("miss"));
-  const reason = aim.reason || (monkMode && monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode).reason);
+  const reason = aim.reason || (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss"))
+    ? "Fortuna dell’Ubriacone non disponibile." : "")
+    || (monkMode && monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode,targetItem?.id).reason);
   if (reason || (monkAbility && attack === baseAttack)) return {ready:false, blocker:reason || "Controlla le Arti Marziali.",
     defenses:[],profileDefenses:{},total:0,hp:null};
   const spellPlan = attack.spell && sourceItem ? pcAttackSpellCastPlan({ attack, sourceItem, targetItem, spellCast, turnState, outcome }) : null;
@@ -1685,7 +1687,7 @@ function carryTurn(meta, turn, next = null) {
 }
 
 export function buildPcAttackMutation({
-  monkMode = "", monkAbility = "", focus = null, useReaction = false,
+  monkMode = "", monkAbility = "", focus = null, drunkLuck = false, useReaction = false,
   action, sourceItem, targetItem, outcome = "", componentAmounts = {}, attackInstanceId,
   ignoredDefenses = [], expectedDefenses, turnState = null, riders = [], extras = [], spellId = "",
   weaponCantrip = null, secondaryItem = null, expectedSecondaryDefenses, activations = [], tempHpItems = [],
@@ -1706,7 +1708,7 @@ export function buildPcAttackMutation({
   const baseAttack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round);
   const attack = monkStrike(baseAttack, sourceItem.metadata?.[META_KEY]?.initiativeCard || {}, monkAbility);
   if (monkAbility && attack === baseAttack) throw new Error("Arti Marziali non disponibili. Verifica equipaggiamento e modificatori.");
-  const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, useReaction || weaponCantrip || attackMode);
+  const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, useReaction || weaponCantrip || attackMode,targetItem.id);
   if (monk.reason) throw new Error(monk.reason);
   const aim = attackFocus(sourceItem,targetItem,focus,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   if (aim.reason) throw new Error(aim.reason);
@@ -1780,7 +1782,9 @@ export function buildPcAttackMutation({
   // A monster's uses a day and recharge, on top of what the activations spent.
   const monsterSpend = planMonsterActionSpend({ action, sourceItem, card: sourceMeta.initiativeCard || {},
     state: activationPlan.stateChanged ? activationPlan.state : normalizeClassFeatureState(sourceMeta[CLASS_FEATURE_STATE_FIELD]) });
-  const kiCost = (monk.spend ? 1 : 0) + (aim.ki || 0);
+  if (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss")))
+    throw new Error("Fortuna dell’Ubriacone non disponibile.");
+  const kiCost = (monk.spend ? 1 : 0) + (aim.ki || 0) + (drunkLuck ? 2 : 0);
   const featureStateChanged = activationPlan.stateChanged || monsterSpend.changed || kiCost > 0;
   let featureState = monsterSpend.changed ? monsterSpend.state : activationPlan.state;
   if (kiCost) {
@@ -1908,6 +1912,7 @@ export function buildPcAttackMutation({
       ...(attack.cantrip ? { spellId: attack.cantrip.spellId, spellName: attack.cantrip.name } : {}),
       ...(attack.spell ? { spellId: attack.spell.spellId, spellName: attack.spell.name, slotLevel: spellPlan.slotLevel } : {}) },
     action: { id: attack.id, label: actionName, ...(pcAttackSave(attack) ? {} : { attackOutcome: outcome }) },
+    ...(drunkLuck ? {drunkLuck:{ki:2}} : {}),
     ...(aim.ki ? {focus:aim} : {}),
     ...(monk.label ? { monk:{mode:monkMode,label:monk.label,ki:monk.spend ? 1 : 0} } : {}),
     attack: { range: attack.range, outcome, source: attack.cantrip ? "cantrip" : attack.spell ? "spell" : "weapon" },
@@ -2048,6 +2053,10 @@ export function buildPcAttackMutation({
     reaction: allyPlan.reaction.operations.length > 0 };
   if (bite && biteDamage > 0) causality.vampiricBite = { mode: bite.effect.kind === "caster-heal" ? "heal" : "bonus", amount: biteDamage,
     ...(biteHeal > 0 && casterHealChange ? { before: casterHealChange.hp, after: casterHealChange.afterHP } : {}) };
+  if (monkMode === "flurry" && monk.spend) {
+    const technique = flurryTechnique(sourceItem,attackInstanceId);
+    if (technique) (activationPlan.instancesByTarget[sourceItem.id] ??= []).push(technique);
+  }
   const activationPillOperations = Object.keys(activationPlan.instancesByTarget).length
     ? [{ type: "condition:add-instances", instancesByTarget: activationPlan.instancesByTarget }] : [];
   // CAP-LINK: Invisibility and Compelled Duel ended by this attack, in its own command (one Undo brings them back).

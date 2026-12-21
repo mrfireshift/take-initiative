@@ -1,3 +1,10 @@
+const MASTER = "monaco-via-del-maestro-ubriaco-";
+export const DRUNKEN = MASTER+"tecnica-dell-ubriaco";
+export const DRUNKEN_TRAINING = MASTER+"competenze-bonus";
+export const SWAY = MASTER+"andatura-ondeggiante";
+export const LUCK = MASTER+"fortuna-dell-ubriacone";
+export const FRENZY = MASTER+"frenesia-intossicata";
+
 export const DEDICATED = "monaco-dedicated-weapon";
 export const FUELED = "monaco-ki-fueled-attack";
 export const QUICK_HEAL = "monaco-quickened-healing";

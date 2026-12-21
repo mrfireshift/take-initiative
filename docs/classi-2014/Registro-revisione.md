@@ -13,7 +13,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Classe | Punto di ripresa |
 |---|---|
 | Warlock | [W1–W11](Completamento-Warlock.md) conclusi. Ricontrollo finale dei casi lasciati al GM. |
-| Monaco | [M0–M9a](Completamento-Monaco.md) conclusi. Proseguire con M9b, Maestro Ubriaco. |
+| Monaco | [M0–M9b](Completamento-Monaco.md) conclusi. Proseguire con M9c, Kensei. |
 | Guerriero | C1 come base per le manovre. Verificare prima Attacco Extra, stili e critici condivisi. |
 | Barbaro | Verificare Ira, totem, difese e Critico Brutale. |
 | Ladro | Verificare Attacco Furtivo, reazioni e condizioni di Assassinio. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Monaco, M9b** · Andatura Ondeggiante propone una terza creatura visibile. Il testo consultato esclude esplicitamente l’attaccante. Stabilire se offrire anche il Monaco stesso nel caso in cui desideri farsi colpire e come trattare una deviazione dopo un tentativo fallito di Mira focalizzata.
 
 - **Monaco, M9a** · Verificare in chiusura i nomi italiani provvisori Arma dedicata, Attacco alimentato dal ki, Guarigione rapida e Mira focalizzata. Gli identificativi inglesi restano stabili.
 

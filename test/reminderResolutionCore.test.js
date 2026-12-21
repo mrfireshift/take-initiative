@@ -69,7 +69,7 @@ function zoneResolution(overrides = {}) {
   });
 }
 
-function planForZone({ outcome, diamondSoul = false, damageRoll = 0, targetMeta = {}, resolution = zoneResolution() }) {
+function planForZone({ outcome, drunkLuck = false, diamondSoul = false, damageRoll = 0, targetMeta = {}, resolution = zoneResolution() }) {
   return buildReminderResolutionPlan({
     notice: {
       activationId: "zone-activation",
@@ -77,6 +77,7 @@ function planForZone({ outcome, diamondSoul = false, damageRoll = 0, targetMeta 
       resolution,
     },
     items: sceneItems(targetMeta),
+    drunkLuck,
     diamondSoul,
     outcome,
     damageRoll,
@@ -84,6 +85,16 @@ function planForZone({ outcome, diamondSoul = false, damageRoll = 0, targetMeta 
     now: 100,
   });
 }
+
+test("Fortuna dell’Ubriacone costa 2 ki solo sul TS selezionato",()=>{
+  const path="monaco-via-del-maestro-ubriaco";
+  const targetMeta={hp:12,hpMax:12,initiativeCard:{characterBuild:[{classId:"monaco",subclassId:path,level:11}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:["monaco-ki",path+"-fortuna-dell-ubriacone"]}};
+  const plan=planForZone({outcome:"passed",damageRoll:4,targetMeta,drunkLuck:true});
+  assert.equal(plan.status,"ready");
+  assert.deepEqual(plan.operations.filter(op=>op.type==="class-feature:adjust-resource").map(op=>op.adjustment.delta),[-2]);
+  assert.equal(planForZone({outcome:"immune",targetMeta,drunkLuck:true}).status,"unsupported");
+});
 
 test("Anima Adamantina registra il secondo esito e il costo nello stesso comando", () => {
   const targetMeta = {hp:12,hpMax:12,initiativeCard:{characterBuild:[{classId:"monaco",level:14}],

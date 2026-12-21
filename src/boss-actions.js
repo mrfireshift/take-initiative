@@ -977,7 +977,19 @@ export function bootBossActions(documentRef=document, overrides={}) {
     if(reactionsBusy) return;
     reactionsBusy=true;renderBossTargetReactions();
     try {
-      const {useReactionFeature}=await import("./reactionFeatureRuntime.js");
+      const {useReactionFeature,useRedirect}=await import("./reactionFeatureRuntime.js");
+      if(candidate.reactionId==="redirect-attack") {
+        if(!draft || draft.outcome!=="miss" || draft.targetId!==candidate.reactorId || busy)return;
+        const current=draft;
+        const result=await useRedirect(candidate,api);
+        if(!result.ok){setStatus(result.message,"error");return;}
+        if(busy || current!==draft || draft.targetId!==candidate.reactorId || draft.outcome!=="miss"){
+          setStatus("Reazione spesa, attacco cambiato. Controlla la cronologia.");return;
+        }
+        chooseTarget(candidate.redirectId);
+        draft.outcome="hit";draft.critical=false;draft.ignoredDefenses={};persistDraft();
+        setStatus("Deviazione · spesi 1 ki e reazione. Registra il colpo sul nuovo bersaglio.","ok");return;
+      }
       const result=await useReactionFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
         monster:candidate.source==="monster",label:candidate.label,visualTargetIds:reactionVisualTargetIds(candidate,sourceId)});
       if(!result.ok){setStatus(result.message,"error");return;}
