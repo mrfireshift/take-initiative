@@ -31,6 +31,7 @@ import { isReactionPromptMuted, normalizeReactionPromptOptions } from "./reactio
 import { getSpellDefinition } from "./spells-srd.js";
 import { activeTransformation } from "./transformationFormsCore.js";
 
+import { spiritDice } from "./ancestralGuardian.js";
 import { EAGLE_SPIRIT } from "./totemWarrior.js";
 const META_KEY = `${ID}/meta`;
 const SPELLS_KEY = `${ID}/spells`;
@@ -206,6 +207,7 @@ function protectedTargets(entry, reactor, attacker, targets, distance) {
   if (entry.attackerRangeMeters !== null && entry.protects !== "other") {
     if (within(distance, reactor, attacker, entry.attackerRangeMeters) === false) return [];
   }
+  if (entry.id==="spirit-shield") return targets.filter(target=>target.id!==reactor.id && within(distance,reactor,target,9)===true);
   if (["cloud-rune","runic-shield","protective-field"].includes(entry.id))
     return targets.filter(target=>target.id===reactor.id ? entry.id!=="runic-shield"
       : within(distance,reactor,target,entry.rangeMeters)===true);
@@ -301,6 +303,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
       const actorKey = reactionActorKey(reactor);
       if (isReactionPromptMuted(opts, actorKey, entry.id)) continue;
       if (entry.id==="deflect-energy" && !astralState(reactor,state?.round).body) continue;
+      if (entry.id==="spirit-shield" && hasCondition(reactor,"Accecato")) continue;
       if (entry.id === "sun-shield" && hasCondition(reactor,"Scudo Solare spento")) continue;
       if (entry.requiresReactorCondition && !hasCondition(reactor, entry.requiresReactorCondition)) continue;
       if (entry.requiresAttackerCondition && !(attacker && hasCondition(attacker, entry.requiresAttackerCondition, reactor.id))) continue;
@@ -378,7 +381,8 @@ export function reactionCandidates(event, { items = [], state = null, options = 
           featureId,
           variant: absorbed ? ABSORB_ELEMENTS_CHOICES[absorbed] : "",
           targetIds: entry.targetsHitCreature ? [target.id] : targetIds,
-          short: entry.opportunityAttack && metaOf(mover).initiativeCard?.barbarianEquipment!=="heavy" &&
+          short: entry.id==="spirit-shield" ? "− "+spiritDice(metaOf(reactor).initiativeCard)+"d6"
+            : entry.opportunityAttack && metaOf(mover).initiativeCard?.barbarianEquipment!=="heavy" &&
             conditionInstances(mover).some(c=>c.effectId===EAGLE_SPIRIT) ? entry.short+" · Svantaggio (Aquila)"
             : monsterReaction?.kind === "ac-bonus" ? `+${monsterReaction.amount} CA`
             : monsterCast ? `Lancia ${monsterCast.spellName}${monsterCast.slotLevel ? ` (slot di ${monsterCast.slotLevel}°)` : " (senza slot)"}`

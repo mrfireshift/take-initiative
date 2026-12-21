@@ -369,3 +369,40 @@ test("a monster's halving reaction: the damage halved, its reaction only, no res
   assert.equal(meta("knight").hp, 52);
   assert.deepEqual(pills("knight"), []);
 });
+
+const guardianPath="barbaro-cammino-del-guardiano-ancestrale";
+const spirits=guardianPath+"-spiriti-protettori";
+const shield=(amount,targetId="vex")=>({reactionId:"spirit-shield",featureId:spirits,reactorId:"brok",reactorName:"Brok",targetId,amount});
+const guardian=level=>token("brok",35,35,{attitude:"pc",initiativeCard:{
+  characterBuild:[{classId:"barbaro",level,subclassId:guardianPath}]},
+  conditions:{version:2,instances:[{id:"rage",effectId:"barbaro-ira",condition:"Ira",active:true,sourceId:"brok",targetId:"brok"}]}});
+const spiritScene=(level,attacker={})=>resetScene([token("goblin",30,30,{attitude:"enemy",initiativeCard:{...goblinCard,...attacker}}),
+  token("vex",30,30,{attitude:"pc",initiativeCard:rogueCard}),guardian(level)]);
+
+test("BA7a3 · Spiriti Protettori richiede un’altra creatura entro 9 m, Ira e dadi del livello attuale",async()=>{
+  for (const [level,count] of [[6,2],[9,2],[10,3],[13,3],[14,4]]) {
+    await spiritScene(level);
+    await assert.rejects(attack("vex",24,[shield(count-1)]),new RegExp(count+"d6"));
+    await assert.rejects(attack("vex",24,[shield(count*6+1)]),new RegExp(count+"d6"));
+    assert.deepEqual(pills("brok"),["Ira"]);
+    await attack("vex",24,[shield(count*6)]);
+    assert.equal(meta("vex").hp,6+count*6);
+    assert.ok(pills("brok").includes("Reazione usata"));
+    await undoLast();
+    assert.deepEqual(pills("brok"),["Ira"]);
+    assert.equal(meta("vex").hp,30);
+  }
+  await spiritScene(6);
+  await assert.rejects(attack("brok",12,[shield(6,"brok")]),/altra creatura/);
+  await assert.rejects(attack("vex",12,[shield(6,"goblin")]),/bersaglio/);
+  await assert.rejects(attack("vex",12,[shield(6),shield(6)]),/reazione/);
+  const brok=sceneState.items.find(i=>i.id==="brok");
+  brok.position.x=4000;
+  await assert.rejects(attack("vex",12,[shield(6)]),/9 m/);
+  brok.position.x=0;
+  meta("brok").conditions.instances.push({id:"blind",condition:"Accecato",active:true});
+  await assert.rejects(attack("vex",12,[shield(6)]),/visibile/);
+  meta("brok").conditions.instances=[];
+  await assert.rejects(attack("vex",12,[shield(6)]),/Ira/);
+  assert.equal(meta("vex").hp,30);
+});

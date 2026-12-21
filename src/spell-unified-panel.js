@@ -3631,7 +3631,7 @@ export function bootSpellUnifiedPanel(
     const operations = [], reactorIds = [];
     for (const reaction of reactions.map(castDamageReactionRequest)) {
       const reactorItem = context.items.find((item) => item.id === reaction.reactorId) || null;
-      const spend = planReactionFeatureSpend({ reactorItem, reaction, initiativeState: context.state,
+      const spend = planReactionFeatureSpend({ reactorItem, reaction, initiativeState: context.state, spiritContext:context, reactions,
         operationId: `${operation.operationId}:${reaction.reactorId}:${reaction.reactionId}` });
       if (!spend.ok) return { ok: false, message: spend.message, operations: [], reactorIds: [] };
       operations.push(...spend.operations);
@@ -3678,7 +3678,7 @@ export function bootSpellUnifiedPanel(
         select.value = row.slotLevel;
         select.addEventListener("change", () => { row.slotLevel = select.value; update(); });
         line.append(select);
-      } else if (row.reactionId==="deflect-energy" || row.reactionId==="interception" || row.reactionId==="protective-field") {
+      } else if (row.reactionId==="deflect-energy" || row.reactionId==="interception" || row.reactionId==="protective-field" || row.reactionId==="spirit-shield") {
         deflectInputs(node,line,row,castReactionContext?.items?.find(i=>i.id===row.reactorId),busy,update);
       } else {
         const input = node("input");

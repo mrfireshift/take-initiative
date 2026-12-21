@@ -14,6 +14,7 @@ import { BOSS_ACTION_STATE_FIELD, bossInstanceForItem, isBossActionCreature, bui
 import { bossCollapseMarkerSpec } from "./bossCollapseCore.js";
 import { createMonsterActionContext } from "./monsterActionContextCore.js";
 import { deflectOperations } from "./monkDefenseCore.js";
+import { loadReactionSceneContext } from "./reactionSceneContext.js";
 import { planReactionFeatureSpend } from "./reactionFeatureRuntime.js";
 import { getEffectsMutationSceneContext, runEffectsMutation, requireAppliedEffectsMutation } from "./effectsMutations.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
@@ -308,9 +309,12 @@ export function createBossActionRuntime({
     const reactors=await api.scene.items.getItems(ids);
     if(!scope.isCurrent()) throw new Error("Scena cambiata: riapri la console Boss.");
     plan.reactorIds=[];
+    const spiritContext=reactions.some(r=>r.reactionId==="spirit-shield") ? await loadReactionSceneContext(api) : null;
+    if (spiritContext && !scope.isCurrent()) throw new Error("Scena cambiata. Verifica gli Spiriti Protettori.");
     for(const reaction of reactions) {
       const reactorItem=reactors.find(item=>item.id===reaction?.reactorId) || null;
-      const spend=planReactionFeatureSpend({reactorItem,reaction,initiativeState:scope.turnState,
+      const spend=planReactionFeatureSpend({reactorItem,reaction,initiativeState:scope.turnState,spiritContext,
+        damageRecords:plan.options?.history?.payload?.damageReactions || [], reactions,
         operationId:`${actionInstanceId}:${reaction?.reactorId}:${reaction?.reactionId}`});
       if(!spend.ok) throw new Error(spend.message);
       plan.operations.push(...spend.operations, ...deflectOperations(plan,reactions,reactorItem,reaction,scope.turnState,missileTarget));

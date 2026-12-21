@@ -7,6 +7,7 @@
 // - planReactionFeatureSpend (R3b, decision E3): the same reaction and resource as operations for the attack's own
 //   command, read again at the commit, so that one Undo gives back the damage, the reaction and the resource.
 import { classFeatureResourceStatus, getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { spiritBlocker } from "./ancestralGuardian.js";
 import { psiDie } from "./psiWarrior.js";
 import { characterClassLevel } from "./classFeatureCore.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
@@ -93,7 +94,7 @@ async function useMonsterReaction({ sourceId = "", label = "" } = {}) {
  * (decision E4). reactorItem: the creature read again at the commit; reaction: { reactionId, featureId, slotLevel }.
  * { ok, operations, message }: not ok when the feature left the sheet, the reaction is used or the resource is empty.
  */
-export function planReactionFeatureSpend({ reactorItem = null, reaction = {}, initiativeState = null, operationId = "" } = {}) {
+export function planReactionFeatureSpend({ spiritContext=null, damageRecords=null, reactions=[],  reactorItem = null, reaction = {}, initiativeState = null, operationId = "" } = {}) {
   const name = text(reactorItem?.name) || "La creatura";
   const entry = reactionTriggerEntry(reaction?.reactionId);
   // Lot R4: a monster's reaction (its stat block's Uncanny Dodge): only the reaction, no resource.
@@ -109,6 +110,11 @@ export function planReactionFeatureSpend({ reactorItem = null, reaction = {}, in
   }
   const meta = reactorItem.metadata?.[META_KEY] || {};
   const card = meta.initiativeCard || {};
+  if (entry.id==="spirit-shield") {
+    if (reactions.filter(r=>r.reactorId===reactorItem.id).length>1) return {ok:false,operations:[],message:"Una sola reazione disponibile."};
+    const message=spiritBlocker(meta,reactorItem.id,reaction,spiritContext,damageRecords);
+    if (message) return {ok:false,operations:[],message};
+  }
   if (entry.id==="protective-field") {
     const bonus=abilityModifier(card.abilityModifiers,"int");
     const sides=psiDie(characterClassLevel(card.characterBuild,"guerriero"));

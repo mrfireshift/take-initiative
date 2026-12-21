@@ -172,6 +172,9 @@ test("a pill the reaction asks: Spirit Shield only while raging", () => {
   const near = () => 3;
   assert.deepEqual(ids(run(damageOn("ally"), [orc, barbarian(), ally], { distance: near })), [], "not raging");
   assert.deepEqual(ids(run(damageOn("ally"), [orc, barbarian(pills(pill("Ira"))), ally], { distance: near })), ["barb:spirit-shield"]);
+  const neutral=creature("third",{attitude:"neutral"});
+  const [shieldRow]=run(damageOn("third"),[orc,barbarian(pills(pill("Ira"))),neutral],{distance:near}).candidates;
+  assert.equal(shieldRow?.short,"− 2d6");
   assert.deepEqual(ids(run(damageOn("barb"), [orc, barbarian(pills(pill("Ira")))], { distance: near })), [], "an ally, not itself");
 });
 

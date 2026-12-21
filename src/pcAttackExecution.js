@@ -47,6 +47,7 @@ import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { pcAttackFeatureState } from "./pcAttackFeatureFormCore.js";
 import { READIED_ACTION_CONDITION, conditionInstancesNamed, isOffTurn, planReactionSpend } from "./reactionTrackerCore.js";
 import { deflectOperations, isMissileReturn, missileReturn, rangedWeapon } from "./monkDefenseCore.js";
+import { loadReactionSceneContext } from "./reactionSceneContext.js";
 import { planReactionFeatureSpend } from "./reactionFeatureRuntime.js";
 import { committedHpFor } from "./sharedHpViewCore.js";
 
@@ -276,9 +277,12 @@ export function createPcAttackRuntime({
   async function spendDamageReactions(reactions,plan,scope,missileTarget="") {
     const ids=[...new Set(reactions.map(reaction=>String(reaction?.reactorId || "")).filter(Boolean))];
     const reactors=ids.length?await api.scene.items.getItems(ids):[];
+    const spiritContext=reactions.some(r=>r.reactionId==="spirit-shield") ? await loadReactionSceneContext(api) : null;
+    if (spiritContext && !scope.isCurrent()) throw new Error("Scena cambiata. Verifica gli Spiriti Protettori.");
     for(const reaction of reactions) {
       const reactorItem=reactors.find(item=>item.id===reaction?.reactorId) || null;
-      const spend=planReactionFeatureSpend({reactorItem,reaction,initiativeState:scope.turnState,
+      const spend=planReactionFeatureSpend({reactorItem,reaction,initiativeState:scope.turnState,spiritContext,
+        damageRecords:plan.options?.history?.payload?.damageReactions || [], reactions,
         operationId:`${plan.options?.commandId || "attack"}:${reaction?.reactorId}:${reaction?.reactionId}`});
       if(!spend.ok) throw new Error(spend.message);
       plan.operations.push(...spend.operations, ...deflectOperations(plan,reactions,reactorItem,reaction,scope.turnState,missileTarget));

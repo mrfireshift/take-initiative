@@ -3377,7 +3377,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         select.value=row.slotLevel;
         select.addEventListener("change",()=>{row.slotLevel=select.value;renderState();});
         line.append(select);
-      } else if(row.reactionId==="deflect-missiles" || row.reactionId==="deflect-energy" || row.reactionId==="interception" || row.reactionId==="protective-field") {
+      } else if(row.reactionId==="deflect-missiles" || row.reactionId==="deflect-energy" || row.reactionId==="interception" || row.reactionId==="protective-field" || row.reactionId==="spirit-shield") {
         deflectInputs(node,line,row,targetById(row.reactorId),busy,renderState);
       } else {
         const input=node("input");input.type="number";input.min="0";input.inputMode="numeric";input.value=row.amount;input.disabled=busy;

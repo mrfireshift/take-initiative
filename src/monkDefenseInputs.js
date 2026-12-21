@@ -1,5 +1,6 @@
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { ID } from "./constants.js";
+import { spiritDice } from "./ancestralGuardian.js";
 import { missileBonus } from "./monkDefenseCore.js";
 
 import { characterClassLevel } from "./classFeatureCore.js";
@@ -11,6 +12,15 @@ export function deflectInputs(node, line, row, item, busy, onChange) {
   const interception = row.reactionId==="interception";
   const field=row.reactionId==="protective-field";
   const card=item?.metadata?.[ID+"/meta"]?.initiativeCard;
+  if (row.reactionId==="spirit-shield") {
+    const n=spiritDice(card);
+    const total=node("input");
+    total.type="number";total.min=String(n);total.max=String(6*n);total.disabled=busy;
+    total.value=row.amount || "";total.placeholder=n+"d6";
+    total.setAttribute("aria-label","Spiriti Protettori · totale di "+n+"d6");
+    total.addEventListener("input",()=>{row.amount=total.value.trim();onChange();});
+    return line.append(total," "+n+"d6 · altra creatura visibile entro 9 m.");
+  }
   const sides=field ? psiDie(characterClassLevel(card?.characterBuild,"guerriero")) : 10;
   const bonus = field ? abilityModifier(card?.abilityModifiers,"int") : interception ? proficiencyBonusForLevel(totalCharacterLevel(item?.metadata?.[ID+"/meta"]?.initiativeCard?.characterBuild))
     : energy ? abilityModifier(item?.metadata?.[ID+"/meta"]?.initiativeCard?.abilityModifiers,"wis") : missileBonus(item);

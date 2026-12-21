@@ -162,7 +162,7 @@ export const REACTION_TRIGGER_CATALOG = Object.freeze([
   feature({ id: "spirit-shield", label: "Spiriti Protettori", featureIds: ["barbaro-cammino-del-guardiano-ancestrale-spiriti-protettori"],
     triggers: ["damage"], timing: "before", protects: "ally", rangeMeters: 9, requiresReactorCondition: "Ira", lot: "R3b", flow: "modifier",
     effect: { kind: "reduce", dice: "2d6" }, short: "− 2d6 (3d6, 4d6)",
-    rule: "Un alleato entro 9 m subisce danni, con l'Ira attiva: li riduce di 2d6 (3d6 al 10°, 4d6 al 14°)." }),
+    rule: "Un’altra creatura visibile entro 9 m subisce danni, con l’Ira attiva: li riduce di 2d6 (3d6 al 10°, 4d6 al 14°)." }),
   feature({ id: "guardian-coil", label: "Spirale Guardiana", featureIds: ["warlock-l-insondabile-spirale-guardiana"],
     triggers: ["damage"], timing: "before", lot: "R3b", flow: "modifier",
     effect: { kind: "reduce", dice: "1d8" }, short: "− 1d8 (2d8)",
