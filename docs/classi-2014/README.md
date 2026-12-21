@@ -4,7 +4,7 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10 e BA1–BA9b2
+## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10 e BA1–BA9b3
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
@@ -17,9 +17,9 @@ I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il 
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Barbaro · BA1–BA9b2 completati
+### Barbaro · BA1–BA9b3 completati
 
-Il [piano del Barbaro](Completamento-Barbaro.md) copre i sette cammini. BA1–BA4 coprono la classe base, compresi equipaggiamento, Ira, attacchi, iniziativa, sopravvivenza e progressione. BA5 completa i quattro privilegi del Berserker. BA6 copre rituali, aure, azioni bonus, aspetti e volo del Combattente Totemico. BA7 completa i tre cammini di Xanathar, inclusi la protezione degli antenati, le aure dei tre ambienti e i tiri contro morte dello Zelota. BA8 aggiunge le due opzioni di classe di Tasha. BA9a1 genera Morso, Artigli e Coda secondo la forma attiva. BA9a2 risolve la reazione della Coda e gli adattamenti di Anima Bestiale. BA9a3 controlla i beneficiari e gli usi di Chiamata alla Caccia. BA9a4 completa la Bestia con Furia Contagiosa. BA9b1 aggiunge Consapevolezza Magica. BA9b2 gestisce la scelta tra beneficio a tempo e recupero di uno slot. Segue il d3 nelle prove e negli attacchi.
+Il [piano del Barbaro](Completamento-Barbaro.md) copre i sette cammini. BA1–BA4 coprono la classe base, compresi equipaggiamento, Ira, attacchi, iniziativa, sopravvivenza e progressione. BA5 completa i quattro privilegi del Berserker. BA6 copre rituali, aure, azioni bonus, aspetti e volo del Combattente Totemico. BA7 completa i tre cammini di Xanathar, inclusi la protezione degli antenati, le aure dei tre ambienti e i tiri contro morte dello Zelota. BA8 aggiunge le due opzioni di classe di Tasha. BA9a1 genera Morso, Artigli e Coda secondo la forma attiva. BA9a2 risolve la reazione della Coda e gli adattamenti di Anima Bestiale. BA9a3 controlla i beneficiari e gli usi di Chiamata alla Caccia. BA9a4 completa la Bestia con Furia Contagiosa. BA9b1 aggiunge Consapevolezza Magica. BA9b2 gestisce la scelta tra beneficio a tempo e recupero di uno slot. BA9b3 applica il d3 al totale delle prove e al tiro per colpire. Seguono Viti Oscure e Dardo di Luce.
 
 ### Guerriero · G1–G10 completati
 

@@ -107,3 +107,30 @@ test("BA9b2 · console e scheda distinguono slot, Patto e bonus a durata",async(
   assert.match(JSON.stringify(meta("t").conditions),/bonus-d20/);
   await assert.rejects(restore(),/usata/);
 });
+
+test("BA9b3 · d3 facoltativo una sola volta sul totale, 1 naturale e critico invariati",async()=>{
+  const {bolstered,bolsteredTotal}=await import("../src/barbarianWild.js");
+  const {naturalOutcome}=await import("../src/pcAttackTargetFactsCore.js");
+  await scene(6,[bolster]);
+  await use(bolster,{choiceId:"bonus-d20",targetIds:["t"]});
+  const pills=meta("t").conditions.instances;
+  assert.ok(bolstered([...pills,...pills]));
+  const {getConditionInstances}=await import("../src/conditions.js");
+  assert.ok(bolstered(getConditionInstances(meta("t").conditions)));
+  assert.ok(!bolstered([{effectId:bolster,condition:"Magia Corroborante: Recupero slot"}]));
+  assert.ok(!bolstered(pills.map(c=>({...c,active:false}))));
+  assert.ok(!bolstered(pills.map(c=>({...c,choiceId:"recupero-slot"}))));
+  assert.equal(bolsteredTotal(7,""),7);
+  assert.equal(bolsteredTotal(7,4),null);
+  assert.equal(bolsteredTotal(null,2),null);
+  assert.equal(bolsteredTotal(-1,3),2);
+  meta("b").initiativeCard.armorClass=20;
+  const outcome=(d20,d3)=>naturalOutcome(d20,{targetItem:items[0],critical:19,attackBonus:bolsteredTotal(5,d3)});
+  assert.equal(outcome(13,1),"miss");
+  assert.equal(outcome(13,2),"hit");
+  assert.equal(outcome(18,3),"hit");
+  assert.equal(outcome(19,1),"critical");
+  assert.equal(outcome(1,3),"miss");
+  await undo();
+  assert.ok(!bolstered(meta("t").conditions?.instances));
+});

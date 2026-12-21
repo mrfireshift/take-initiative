@@ -26,7 +26,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Completato (BA7a1–BA7c3) | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Completato | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
-| BA9 | BA9a1–BA9b2 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
+| BA9 | BA9a1–BA9b3 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
 
 ## BA1 · Difesa Senza Armatura e Movimento Veloce
@@ -223,3 +223,8 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - Dal 6° livello, in Capacità e in console, azione a contatto anche su sé stessi. Ogni uso consuma una delle cariche pari alla competenza per riposo lungo. Il bonus alle prove e agli attacchi dura 100 round. L'alternativa ripristina subito uno slot speso, ordinario o del Patto, di livello entro il risultato del d3.
 - Chi riceve lo slot ha una propria risorsa fino al riposo lungo. Il riposo breve o quello di un altro personaggio non la ricaricano. In multiclasse su sé stessi, una sola modifica conserva sia la spesa sia il recupero. Annulla comprende entrambi e l'azione.
 - [Prove](../../test/barbarianWild.test.js). In Chrome sul VTT un bersaglio fuori portata viene escluso. A contatto un 3 ripristina uno slot di 2° e azzera la disponibilità del destinatario. Entrambe le build riuscite. Su 7832 test, Owlbear ne supera 7823 e ne salta 9, VTT ne supera 7831 e ne salta uno.
+
+## BA9b3 · Il d3 del beneficiario
+
+- In Capacità si sommano al risultato della prova o dell'iniziativa i punti del d3. In Attacchi il dado facoltativo modifica la soglia per colpire e il confronto con la CA. Il critico e l'1 naturale dipendono dal d20. Il beneficio non entra nei TS. Il cambio bersaglio e un nuovo attacco azzerano il dado.
+- [Prove](../../test/barbarianWild.test.js), incluse condizioni rilette e recupero slot precedente. Chrome sul VTT conferma la prova 11 + 3 = 14 e il colpo contro CA 18 con 6 naturale, +10 e 2 sul d3. Entrambe le build riuscite. Su 7833 test, Owlbear ne supera 7824 e ne salta 9, VTT ne supera 7832 e ne salta uno.

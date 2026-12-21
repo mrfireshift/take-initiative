@@ -32,6 +32,7 @@ import { STRIKE } from "./psiWarrior.js";
 import { speciesTeleportRuleId } from "./speciesTeleportCore.js";
 import { commandStrike, pushingAttack, adjustedRoll } from "./battleMaster.js";
 import { weaponCritical } from "./fighterCore.js";
+import { bolstered, bolsteredTotal } from "./barbarianWild.js";
 import { naturalOutcome, pcAttackTargetFacts } from "./pcAttackTargetFactsCore.js";
 import { pcAttackHasStatblock, pcAttackStatblockLines } from "./pcAttackStatblockCore.js";
 import { transformationArmorClassView } from "./transformationFormsCore.js";
@@ -3118,11 +3119,20 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       })));
   }
   const natural=$("natural-roll");
+  const extraDie=$("bolster-roll");
+  let dieDraft=null;
+  const hasBolster=()=>bolstered(presentation?.item?.metadata?.[META_KEY]?.conditions?.instances);
+  const optionalDie=()=>hasBolster() ? extraDie?.value : "";
+  extraDie?.addEventListener("input",()=>renderTargetFacts());
   const criticalRange=()=>weaponCritical(presentation?.item,resolved(),targetById(draft?.targetId));
   $("natural-apply")?.addEventListener("click",()=>{
     if (!draft || busy || invalidated || !draft.targetId) return;
+    if (hasBolster() && !extraDie.checkValidity()) {
+      $("natural-note").textContent="Inserisci 1, 2 o 3 oppure lascia vuoto il d3.";
+      return;
+    }
     const outcome=naturalOutcome(Number(natural.value),{targetItem:targetById(draft.targetId),
-      attackBonus:pcAttackRollBonus(resolved(),attackerCard()),critical:criticalRange(),ignoreCover:ignoresAttackCover(resolved(),presentation.item)});
+      attackBonus:bolsteredTotal(pcAttackRollBonus(resolved(),attackerCard()),optionalDie()),critical:criticalRange(),ignoreCover:ignoresAttackCover(resolved(),presentation.item)});
     if (!outcome) {
       $("natural-note").textContent=natural.valueAsNumber>=1 && natural.valueAsNumber<=20
         ? "Verifica CA e bonus e scegli l’esito." : "Indica un d20 da 1 a 20.";
@@ -3130,14 +3140,19 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     }
     outcomes.querySelector('[data-outcome="'+outcome+'"]')?.click();
     natural.value="";
+    if (extraDie) extraDie.value="";
     $("natural-note").textContent="";
+    renderTargetFacts();
   });
   function renderTargetFacts() {
     if(!targetFacts) return;
     if(natural) {
-      const shown=presentation && draft?.targetId && !isArea() && pcAttackOutcomesFor(resolved()).includes("miss") && criticalRange()<20;
+      const shown=presentation && draft?.targetId && !isArea() && pcAttackOutcomesFor(resolved()).includes("miss") && (criticalRange()<20 || hasBolster());
       $("expanded-critical").hidden=!shown;
-      if (shown) $("critical-range").textContent="Critico "+criticalRange()+"–20";
+      $("bolster-roll-label").hidden=!shown || !hasBolster();
+      if (dieDraft!==draft || !shown || !hasBolster() || natural.dataset.target!==draft.targetId) extraDie.value="";
+      dieDraft=draft;
+      if (shown) $("critical-range").textContent=criticalRange()<20 ? "Critico "+criticalRange()+"–20" : "Critico 20";
       if (!shown || natural.dataset.target!==draft.targetId) {
         natural.value="";
         natural.dataset.target=draft?.targetId || "";
@@ -3148,7 +3163,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const attack=resolved(),attackerCard=presentation?.item?.metadata?.[META_KEY]?.initiativeCard || {};
     const ability=pcAttackSave(attack);
     const facts=isArea() || !draft?.targetId?null:pcAttackTargetFacts({targetItem:targetById(draft.targetId),
-      critical:criticalRange(),ignoreCover:ignoresAttackCover(attack,presentation.item),rollsToHit:pcAttackOutcomesFor(attack).includes("miss"),attackBonus:pcAttackRollBonus(attack,attackerCard),
+      critical:criticalRange(),ignoreCover:ignoresAttackCover(attack,presentation.item),rollsToHit:pcAttackOutcomesFor(attack).includes("miss"),attackBonus:bolsteredTotal(pcAttackRollBonus(attack,attackerCard),optionalDie()),
       save:ability?{ability,dc:pcAttackSaveDC(attack,attackerCard)}:null});
     targetFacts.hidden=!facts;
     if(!facts) return;

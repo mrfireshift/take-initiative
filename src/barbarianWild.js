@@ -33,3 +33,15 @@ export function magicSchool(spell) {
   const name=spell?.italianReference?.school || spell?.school;
   return schools[name?.toLowerCase()] || name || "scuola da verificare";
 }
+
+export function bolstered(instances) {
+  // Normalized conditions can lack choiceId. Legacy slot recovery also used a timed pill.
+  return Array.isArray(instances) && instances.some(c=>c?.active!==false && c?.effectId===BOLSTER
+    && (c.choiceId ? c.choiceId==="bonus-d20" : c.condition==="Magia Corroborante: Bonus al d20"));
+}
+
+export function bolsteredTotal(total,roll) {
+  if (total==null || String(total).trim()==="" || !Number.isInteger(Number(total))) return null;
+  if (roll==null || roll==="") return Number(total);
+  return [1,2,3].includes(Number(roll)) ? Number(total)+Number(roll) : null;
+}

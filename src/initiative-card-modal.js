@@ -149,7 +149,7 @@ import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { CONSULT, consultation, spiritSpells } from "./ancestralGuardian.js";
-import { AWARENESS, BOLSTER, bolsterChoice, bolsterOptions } from "./barbarianWild.js";
+import { AWARENESS, BOLSTER, bolsterChoice, bolsterOptions, bolstered, bolsteredTotal } from "./barbarianWild.js";
 import { SOUL, ADAPTATIONS, soulName } from "./beastForm.js";
 import { KNOWLEDGE, POUNCE, primalSkills } from "./barbarianOptions.js";
 import { BEYOND, beyondDeath, DIVINE_FURY, WARRIOR_GODS, FANATIC, ZEALOUS, fanaticAvailable } from "./zealot.js";
@@ -3391,6 +3391,30 @@ function renderClassFeatures() {
     note.className = "class-build-badge";
     note.textContent = text;
     buildSummary.append(note);
+  }
+  if (bolstered(getConditionInstances(currentMeta?.conditions || {}))) {
+    const row=document.createElement("span");
+    row.className="class-build-badge";
+    row.textContent="Magia Corroborante · prova o iniziativa ";
+    const total=document.createElement("input");
+    const roll=document.createElement("input");
+    const output=document.createElement("output");
+    total.type=roll.type="number";
+    total.placeholder="Totale";
+    total.setAttribute("aria-label","Prova prima del d3");
+    roll.placeholder="d3";
+    roll.setAttribute("aria-label","Magia Corroborante · 1d3 alla prova");
+    roll.min="1";
+    roll.max="3";
+    for (const input of [total,roll]) {
+      input.style.width=input===total?"6em":"4em";
+      input.addEventListener("input",()=>{
+        const result=bolsteredTotal(total.value,roll.value);
+        output.textContent=result===null?"":" = "+result;
+      });
+    }
+    row.append(total," + ",roll,output);
+    buildSummary.append(row);
   }
 
   const resources = classFeatureResourceEntries(
