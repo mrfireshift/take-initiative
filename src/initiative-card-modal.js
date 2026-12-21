@@ -140,6 +140,7 @@ import {
   featBorrowedWarnings,
 } from "./classFeatureCatalog.js";
 import { KNOW, RELENTLESS, comparisons, compareEnemy, maneuverForm, relentlessOperation } from "./battleMaster.js";
+import { thiefJump } from "./rogueThief.js";
 import { STROKE, strokeAvailable } from "./rogueLuck.js";
 import { expertiseEditor, expertiseSummary } from "./classExpertiseControls.js";
 import { physicalChecks } from "./fighterCore.js";
@@ -3412,6 +3413,13 @@ function renderClassFeatures() {
     const note = document.createElement("span");
     note.className = "class-build-badge";
     note.textContent = text;
+    buildSummary.append(note);
+  }
+  const jump=thiefJump(profile,enabled);
+  if (jump!==null) {
+    const note=document.createElement("span");
+    note.className="class-build-badge";
+    note.textContent="Lavoro al Secondo Piano · salti con rincorsa "+(jump>=0?"+":"")+jump.toLocaleString("it")+" m";
     buildSummary.append(note);
   }
   const luckButton=isGM && strokeAvailable(item) ? total=>{

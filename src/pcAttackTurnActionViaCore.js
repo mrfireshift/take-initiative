@@ -19,6 +19,8 @@ const freezeVia = (kinds, extra = {}) => Object.freeze({ kinds: Object.freeze(ki
 // kinds: the actions it grants; note: what stays at the table (the plugin measures no distance); whileActive: only while
 // the feature is active (the Eagle totem spirit comes and goes with Rage).
 export const PC_TURN_ACTION_VIAS = Object.freeze({
+  "ladro-furfante-mani-veloci": freezeVia(["sleight","tools","object","stabilize"],
+    {note:"Usa gli arnesi per una serratura o una trappola. Per stabilizzare seleziona la creatura morente e spendi un uso del kit da guaritore. Non attiva oggetti magici."}),
   "ladro-azione-scaltra": freezeVia(["dash", "disengage", "hide"]),
   "monaco-ki-difesa-paziente": freezeVia(["dodge"], { note:"Schivata fino all’inizio del prossimo turno. Termina anche se incapacitato o a velocità zero." }),
   "monaco-ki-passo-del-vento": freezeVia(["dash", "disengage"], { note: "Per il turno raddoppia anche la distanza dei salti." }),

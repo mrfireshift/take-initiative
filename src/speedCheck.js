@@ -1,5 +1,6 @@
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import OBR from "@owlbear-rodeo/sdk";
+import { secondStory } from "./rogueThief.js";
 import { ID } from "./constants.js";
 import { getInitiativeCard, loadInitiativeCard } from "./initiativeCards.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -415,7 +416,7 @@ function conditionSpeedForItem(item, baseSpeedMeters, preferredMode = "walk", sp
     ...(statblockSpeeds ? [statblockSpeeds] : []),
     ...getConditionInstances(conditions),
   ];
-  const resolved = resolveConditionSpeed(baseSpeedMeters, instances, spells, preferredMode);
+  const resolved = {...resolveConditionSpeed(baseSpeedMeters, instances, spells, preferredMode),secondStory:secondStory(features)};
   if (!features.some((feature) => feature?.id === MOBILE_FEATURE_ID)) return resolved;
   const dashed = resolveConditionSpeed(baseSpeedMeters, [...instances, MOBILE_DASH_INSTANCE], spells, preferredMode);
   return { ...resolved, mobileDashCostMultiplier: dashed.movementCostMultiplier };
@@ -518,6 +519,7 @@ function movementResolutionSignature(source) {
     baseSpeedMeters: source?.baseSpeedMeters,
     activeMode: source?.activeMode,
     climbing: source?.climbing === true,
+    secondStory: source?.secondStory === true,
     speedMeters: source?.speedMeters,
     blocked: source?.blocked,
     conditionSummary: source?.conditionSummary ?? source?.summary,
@@ -539,6 +541,7 @@ function applyResolvedMovementState(state, resolved, totalMeters) {
     activeMode: resolved.activeMode,
     activeModeLabel: resolved.activeModeLabel,
     movementModes: resolved.movementModes,
+    secondStory: resolved.secondStory,
     hasMovementModes: resolved.hasMovementModes,
     modeBaseSpeedMeters: resolved.modeBaseSpeedMeters,
     speedMeters: resolved.speedMeters,
@@ -936,6 +939,7 @@ async function loadMovementState(turn, { itemId: requestedItemId = "", boardToke
     activeMode: resolvedSpeed.activeMode,
     activeModeLabel: resolvedSpeed.activeModeLabel,
     movementModes: resolvedSpeed.movementModes,
+    secondStory: resolvedSpeed.secondStory,
     hasMovementModes: resolvedSpeed.hasMovementModes,
     blocked: resolvedSpeed.blocked,
     blocksSpeedBonuses: resolvedSpeed.blocksSpeedBonuses,
@@ -1364,7 +1368,7 @@ async function processSpeedCheckMovement(movement, turn) {
     baseMultiplier: Math.max(1, (Number(mobileDash ? state.mobileDashCostMultiplier : state.movementCostMultiplier) || 1)
       - (state.prone === true ? 1 : 0)),
     extraCost: (state.prone === true ? 1 : 0)
-      + (climbingMovement ? climbingMovementCostMultiplier(state.climbing, state.movementModes) - 1 : 0),
+      + (climbingMovement ? climbingMovementCostMultiplier(state.climbing, state.movementModes, state.secondStory) - 1 : 0),
     directionalModifiers,
     terrainModifiers,
   });

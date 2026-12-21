@@ -5,6 +5,7 @@ import { samuraiExtraTurn } from "./samuraiTurn.js";
 import { markDisadvantage, vigilantAvailable } from "./cavalier.js";
 import { BEGUILE } from "./classProgression.js";
 import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
+import { HANDS, sneakNote } from "./rogueThief.js";
 import { strokeAvailable } from "./rogueLuck.js";
 import { elusive } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
@@ -259,6 +260,7 @@ export function turnActionSummary(result,actor="") {
   const after=[...(action.via?.tempHp?[`${action.via.tempHp.amount} PF temporanei.`]:[]),...(action.via?.warning?[action.via.warning]:[])]
     .map(text=>` ${text}`).join("");
   const self=`${action.kind==="help"?actor || "la creatura":holder}${via}`;
+  if(action.via?.featureId===HANDS) return `Registrata azione bonus di ${actor || holder} · ${name}${via}.`;
   if(action.kind==="dash") return `Registrato: ${name} di ${self}, uno scatto in più nel riquadro Movimento.${after}`;
   if(action.kind==="disengage") return `Registrato: ${name} di ${self}, niente attacchi di opportunità fino alla fine del turno.${after}`;
   // Dwarven Fortitude (lot F8-3): the cure with the Dodge.
@@ -1777,7 +1779,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // runFeature reads it (the selection, the actor left out unless the feature takes it), and the runtime's fallback on
   // the actor when nothing is selected. Purifying Touch names its target in its own field. Only shown, never sent.
   function featureTargetInfo(entry,form,definition) {
-    if(!form.selectionTargets || form.call==="purifyClassFeatureSpell") return null;
+    if(entry.featureId===HANDS || !form.selectionTargets || form.call==="purifyClassFeatureSpell") return null;
     const fresh=item=>item.id===presentation?.item?.id?presentation.item:targetById(item.id) || item;
     const picked=selectedItems.filter(item=>form.includeSource || item.id!==sourceId).map(fresh);
     if(picked.length) return {text:picked.map(item=>item.id===presentation?.item?.id?`${item.name || item.id} (sé)`:bossTargetLabel(item)).join(", "),warning:false};
@@ -1809,7 +1811,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       tags:[...(entry.activation && !pickerNamesEntry?[[capitalized(entry.activation),""]]:[]),...(target?[[target,""]]:[]),
         ...(active.length?[[Number.isFinite(remaining)?`Attiva · ${remaining} r`:"Attiva",""]]:[]),...(entry.species?[["Specie",""]]:[])],
       detailText:resources.join(" · "),
-      notes:[...(form.note?[[form.note,""]]:[]),...(disabledReason?[[disabledReason,"warning"]]:[]),
+      notes:[...(form.note?[[form.note,""]]:[]),
+        ...(form.kinds?.includes("hide")?[sneakNote(presentation?.item,currentInitiativeTurnKey(presentation?.turnState))].filter(Boolean).map(note=>[note,""]):[]),
+        ...(disabledReason?[[disabledReason,"warning"]]:[]),
         ...(spent && !disabledReason?[["Nessun uso rimasto.","warning"]]:[]),
         ...(!["reference","reaction"].includes(form.kind) && reactionAlreadyUsed(definition)?[["Reazione già usata in questo round.","warning"]]:[])],
       blocked:!!disabledReason || spent,
@@ -2609,11 +2613,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(kind==="hide" && hideStealth) hideStealth.disabled=busy || invalidated;
     // A readied spell is released, not triggered: its own note (after lot T6e).
     const readySpellNote=kind==="ready" && turnActionDraft.readyMode==="spell";
-    const signature=JSON.stringify(["turn-action",entry.key,readySpellNote]);
+    const stealthNote=kind==="hide"?sneakNote(presentation?.item,currentInitiativeTurnKey(presentation?.turnState)):"";
+    const signature=JSON.stringify(["turn-action",entry.key,readySpellNote,stealthNote]);
     if(signature===launchSignature) return;
     launchSignature=signature;
     launchBox.replaceChildren(launchHead(entry,pickerNamesEntry?[]:["Azione"]),
-      node("p",readySpellNote?PC_READY_SPELL_NOTE:PC_TURN_ACTION_NOTES[kind] || "","launch-details"));
+      node("p",readySpellNote?PC_READY_SPELL_NOTE:PC_TURN_ACTION_NOTES[kind] || "","launch-details"),
+      ...(stealthNote?[node("p",stealthNote,"launch-details")]:[]));
   }
   // A spell readied from the Azioni tab (lot T6b): the tracker opens the spell panel on its hold, as Lancia opens a cast.
   // A spell readied from the Azioni tab (lot T6b, held here since lot T6e): one command, one Undo, without the spell panel.
@@ -3731,6 +3737,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // HP, defenses and pills (Preda dell'Uccisore, Maledizione) too.
     return JSON.stringify([source.initiativeCard ?? null,source.classFeatureState ?? null,source.conditions ?? null,source.pcAttackState ?? null,
       source.hp ?? null,source[`${ID}/concentration`] ?? null,
+      source.initiativeCard?.characterBuild?.some(c=>c?.subclassId==="ladro-furfante" && c.level>=9)
+        ? [source.speedCheckMovement?.turnKey,source.speedCheckMovement?.totalMeters,source.speedCheckMovement?.activeMode] : null,
       bossActionTargets(items,sourceId).map(item=>[item.id,item.name,item.metadata?.[META_KEY]?.hp,item.metadata?.[META_KEY]?.hpMax,
         // Its temporary hit points and their source (Armor of Agathys' retaliation, CAP-TEMP).
         item.metadata?.[META_KEY]?.tempHp ?? null,item.metadata?.[META_KEY]?.tempHpSource ?? null,

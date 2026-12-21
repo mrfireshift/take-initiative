@@ -16,7 +16,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Monaco | [M0–M10](Completamento-Monaco.md) conclusi. Otto tradizioni, 83 voci e 160 profili verificati. |
 | Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
 | Barbaro | [BA0–BA10](Completamento-Barbaro.md) conclusi. Sette cammini, 76 voci e 140 profili verificati. |
-| Ladro | [L0–L3b](Completamento-Ladro.md) conclusi. Segue il Furfante. |
+| Ladro | [L0–L4a](Completamento-Ladro.md) conclusi. Seguono Riflessi da Furfante e l’Assassino. |
 | Ranger | Distinguere le versioni, le scelte del Cacciatore e il compagno. |
 | Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
 | Bardo | Maestria condivisa con il Ladro in L1. Verificare Ispirazione, Segreti Magici e fonti degli incantesimi. |
@@ -29,6 +29,7 @@ Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a 
 
 ## Dubbi da risolvere insieme a fine revisione
 
+- **Ladro, L4a** · Il movimento persistente misura il costo in metri. In caso di terreno difficile o costi extra il tavolo verifica la distanza reale per Furtività Suprema.
 - **Ladro, L3a** · La visione dinamica rappresenta ancora Percezione Cieca con vista cieca di 3 m. La regola consente solo di localizzare e richiede udito. Valutare un’indicazione della sola posizione. Silenzio e altri ostacoli all’udito non registrati restano al tavolo.
 - **Ladro, L2b** · Verificare il nome italiano di *Steady Aim* (qui Mira Stabile). Con pedine fisiche o senza misurazione attiva, l’uso del comando conferma che il Ladro non si è mosso.
 - **Ladro, L2a** · Le armi pregresse prive di proprietà rimangono utilizzabili con un avviso. Il tavolo verifica se l’arma è accurata o a distanza e risolve vantaggio e svantaggio. Valutare se chiedere sempre la conferma sulle armi senza proprietà.

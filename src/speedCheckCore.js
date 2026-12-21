@@ -22,8 +22,8 @@ export function hasClimbingSpeed(movementModes = []) {
     .some((entry) => entry?.id === "climb" && Number(entry?.speedMeters) > 0);
 }
 
-export function climbingMovementCostMultiplier(climbing, movementModes = []) {
-  return climbing === true && !hasClimbingSpeed(movementModes) ? 2 : 1;
+export function climbingMovementCostMultiplier(climbing, movementModes = [], secondStory = false) {
+  return climbing === true && !secondStory && !hasClimbingSpeed(movementModes) ? 2 : 1;
 }
 
 export function buildSpeedCheckSnapshot(state, enabled = true, movementLimited = false) {
@@ -53,7 +53,7 @@ export function buildSpeedCheckSnapshot(state, enabled = true, movementLimited =
   const activeModeEntry = movementModes.find((entry) => entry.id === activeMode);
   const climbing = source.climbing === true;
   const hasClimbing = hasClimbingSpeed(movementModes);
-  const climbingCostMultiplier = climbingMovementCostMultiplier(climbing, movementModes);
+  const climbingCostMultiplier = climbingMovementCostMultiplier(climbing, movementModes, source.secondStory);
   const modeBaseSpeedMeters = Math.max(
     0,
     Number(source.modeBaseSpeedMeters ?? activeModeEntry?.baseSpeedMeters ?? baseSpeedMeters) || 0
@@ -86,6 +86,7 @@ export function buildSpeedCheckSnapshot(state, enabled = true, movementLimited =
     ),
     climbing,
     hasClimbingSpeed: hasClimbing,
+    ...(source.secondStory ? {secondStory:true} : {}),
     climbingCostMultiplier,
     movementModes,
     hasMovementModes,

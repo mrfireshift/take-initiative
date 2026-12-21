@@ -146,7 +146,7 @@ function turnActionViaForm(feature, kinds, state) {
   const labels = kinds.map((kind) => pcTurnActionLabel(kind));
   const listed = labels.length > 1 ? `${labels.slice(0, -1).join(", ")} o ${labels.at(-1)}` : labels[0];
   return {
-    kind: "turn-action", label: "Usa", call: "turn-action", kinds: [...kinds], selectionTargets: kinds.includes("help"),
+    kind: "turn-action", label: "Usa", call: "turn-action", kinds: [...kinds], selectionTargets: kinds.includes("help") || kinds.includes("stabilize"),
     fields: [
       ...(kinds.length > 1 ? [{ id: "action", type: "select", label: "Azione",
         options: kinds.map((kind) => ({ value: kind, label: pcTurnActionLabel(kind) })) }] : []),
@@ -155,7 +155,7 @@ function turnActionViaForm(feature, kinds, state) {
       ...(kinds.includes("help") ? [{ id: "mode", type: "select", label: "Aiuta in",
         options: PC_HELP_MODES.map((mode) => ({ value: mode, label: PC_HELP_MODE_LABELS[mode] })) }] : []),
     ],
-    note: [`${listed} della scheda Azioni, come azione bonus${pool && !pool.unlimited ? ` (${pool.name} −${amount})` : ""}.`,
+    note: [kinds.includes("stabilize") ? "Scegli un’azione bonus." : `${listed} della scheda Azioni, come azione bonus${pool && !pool.unlimited ? ` (${pool.name} −${amount})` : ""}.`,
       kinds.includes("help") ? "Seleziona sulla mappa l'alleato da aiutare o il nemico." : "", pcTurnActionViaNote(feature.id)]
       .filter(Boolean).join(" "),
     disabledReason: inactive ? `Solo in Ira: ${feature.name} arriva con l'Ira.` : spent ? `Nessun uso rimasto (${pool.name}).` : "",
@@ -471,6 +471,11 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
     const kinds = Array.isArray(form.kinds) ? form.kinds : [];
     const kind = kinds.length > 1 ? String(values.action || kinds[0]) : kinds[0];
     if (!kinds.includes(kind)) return { error: "Scegli l'azione." };
+    if (kind === "stabilize") {
+      const ids=(Array.isArray(targetIds)?targetIds:[]).filter(id=>id && id!==sourceId);
+      if (ids.length!==1) return {error:"Seleziona solo la creatura morente."};
+      return {turnAction:{kind,via:feature.id,targetId:ids[0],mode:"kit"}};
+    }
     if (kind === "help") {
       const ids = (Array.isArray(targetIds) ? targetIds : []).filter((id) => id && id !== sourceId);
       if (ids.length !== 1) return { error: "Seleziona sulla mappa una sola creatura: l'alleato da aiutare, o il nemico." };

@@ -22,7 +22,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 | L1 | Completato | Maestria, Gergo Ladresco, Dote Affidabile, competenze del Bardo e Survivalista. |
 | L2 | Completato (L2a–L2b) | Attacco Furtivo, Azione Scaltra e Mira Stabile. Arma, distanza, dadi, turno di reazione e movimento. |
 | L3 | Completato (L3a–L3b) | Schivata Prodigiosa, Elusione, Percezione Cieca, Mente Sfuggente, Inafferrabile e Colpo di Fortuna. Controllare anche soglie e aumenti. |
-| L4 | Aperto | [Furfante](https://dnd5e.wikidot.com/rogue:thief). Azioni sugli oggetti, scalata, salto, furtività e secondo turno nel primo round. |
+| L4 | L4a completato | [Furfante](https://dnd5e.wikidot.com/rogue:thief). Azioni sugli oggetti, scalata, salto, furtività e secondo turno nel primo round. |
 | L5 | Aperto | [Assassino](https://dnd5e.wikidot.com/rogue:assassin). Competenze, identità, ordine di iniziativa, sorpresa confermata, critico e TS per il raddoppio dei danni. |
 | L6 | Aperto | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
 | L7 | Aperto | [Indagatore](https://dnd5e.wikidot.com/rogue:inquisitive) e [Pianificatore](https://dnd5e.wikidot.com/rogue:mastermind). Prove, avversario studiato, Aiuto e deviazione. |
@@ -61,3 +61,9 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 - Dal 20° dopo **Mancato** il Ladro può convertire l’esito in **Colpito**. Se cambia bersaglio, attacco o incantesimo, la conversione decade. [La risorsa](../../src/rogueLuck.js) è la stessa usata in **Capacità** per trattare come 20 il dado di una prova fallita. Il tavolo conferma il fallimento e gli eventuali bonus aggiuntivi.
 - [Test](../../test/rogueLuck.test.js) di disattivazione sotto soglia, aumenti di caratteristica incluso il 10°, seconda spesa, riposo breve e lungo, annullamento di spesa e danni insieme. In Chrome nel VTT una prova senza competenza con Des +4 propone 24. Cambiando bersaglio il colpo torna da determinare. Confermando sul bersaglio scelto i PF scendono da 30 a 25 e l’uso da 1 a 0.
 - Entrambe le build riuscite. Su 7868 test, Owlbear ne supera 7859 e ne salta 9, VTT ne supera 7867 e ne salta uno.
+
+## L4a · Furfante dal 3° al 13°
+
+- In **Capacità → Mani Veloci** si registrano Rapidità di Mano, arnesi da scasso o uso di un oggetto, con il limite comune all’azione bonus. L’opzione Stabilizzare applica gli effetti del kit da guaritore alla creatura scelta. Il tavolo segna l’uso del kit e verifica i requisiti residui degli oggetti magici.
+- La [scalata](../../src/speedCheckCore.js) e i cambi di piano mantengono gli altri costi, compreso il terreno difficile. La scheda calcola il bonus ai salti con rincorsa. [Furtività Suprema](../../src/rogueThief.js) confronta lo spostamento registrato con metà velocità e ricorda il vincolo fino a fine turno.
+- [Test](../../test/rogueThief.test.js) di livello, movimento e annullamento della stabilizzazione con ripristino di azione bonus e tiri contro la morte. In Chrome nel VTT l’avviso cambia a 6 m con soglia 4,5 m e Mani Veloci registra l’azione bonus. Entrambe le build riuscite. Su 7872 test, Owlbear ne supera 7863 e ne salta 9, VTT ne supera 7871 e ne salta uno.

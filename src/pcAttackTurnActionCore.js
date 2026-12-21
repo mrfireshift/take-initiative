@@ -17,6 +17,7 @@
 //   menu. What and when stay at the table. It goes off with the reaction: the card's «Innesca con un attacco» opens this
 //   console off turn, and the attack registered with the reaction removes it (pcAttackExecution.js).
 // Pure: no SDK, DOM or runtime state.
+import { HANDS } from "./rogueThief.js";
 import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
 import { classSaveNote, recklessNotes } from "./barbarianCore.js";
@@ -46,6 +47,7 @@ const META_KEY = `${ID}/meta`;
 export const PC_TURN_ACTION_KINDS = Object.freeze(["dash", "disengage", "dodge", "help", "hide", "ready", "stabilize"]);
 export const PC_TURN_ACTION_KEY_PREFIX = "turn-action::";
 const LABELS = Object.freeze({ dash: "Scatto", disengage: "Disimpegno", dodge: "Schivata", help: "Aiuto", hide: "Nascondersi",
+  sleight:"Rapidità di Mano", tools:"Arnesi da scasso", object:"Usare un oggetto",
   ready: "Preparare", stabilize: "Stabilizzare" });
 // Stabilize a Creature (PHB 2014, p. 197; decisions S1–S3 of docs/STUDIO_STABILIZZARE_E_GRUPPO_DALLE_SCHEDE.md): a dying
 // creature, a Wisdom (Medicine) check DC 10, or a healer's kit without a check. The kit's uses stay at the table.
@@ -231,6 +233,8 @@ export function buildPcTurnActionMutation({ kind = "", sourceItem, attackInstanc
   if (!attackInstanceId || typeof attackInstanceId !== "string") throw new Error("Identità dell'azione mancante.");
   const blocker = pcTurnActionBlocker({ kind, sourceItem, turnState, targetItem, mode, stealth, fortitude });
   if (blocker) throw new Error(blocker);
+  if (["sleight","tools","object"].includes(kind) && via!==HANDS) throw new Error("Richiede Mani Veloci.");
+  if (kind==="stabilize" && via===HANDS && mode!=="kit") throw new Error("Mani Veloci richiede un kit da guaritore.");
   const viaPlan = via ? planPcTurnActionVia({ featureId: via, kind, sourceItem, turnState, eventId: attackInstanceId }) : null;
   const cure = kind === "dodge" ? pcDwarvenFortitudePlan(sourceItem, fortitude) : null;
   const name = LABELS[kind];
@@ -290,9 +294,10 @@ export function buildPcTurnActionMutation({ kind = "", sourceItem, attackInstanc
     options: {
       commandId: attackInstanceId, correlationId: attackInstanceId, sourceId: sourceItem.id, targetIds: [holder.id],
       kind: PC_ATTACK_HISTORY_KIND, label,
-      ...(kind === "dash" || viaPlan?.monkTurn
-        ? { metadataPatches: [dashStatePatch(sourceItem, speedTurnKey, dashes, viaPlan?.monkTurn)] } : {}),
-      ...(tallyPatch ? { metadataPatches: [tallyPatch] } : {}),
+      ...(kind === "dash" || viaPlan?.monkTurn || tallyPatch ? { metadataPatches: [
+        ...(kind === "dash" || viaPlan?.monkTurn ? [dashStatePatch(sourceItem, speedTurnKey, dashes, viaPlan?.monkTurn)] : []),
+        ...(tallyPatch ? [tallyPatch] : []),
+      ] } : {}),
       history: { kind: PC_ATTACK_HISTORY_KIND, label, payload: { causality, damageComponents: [] } },
     },
   };

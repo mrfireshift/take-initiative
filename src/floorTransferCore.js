@@ -76,7 +76,7 @@ export function linkTraversal(modes, snapshot) {
 export function linkCostMeters(length, mode, snapshot) {
   const cells = Math.max(0, Number(length) || 0) / SPEED_CHECK_METERS_PER_CELL;
   const prone = snapshot?.prone === true ? 1 : 0;
-  const climbingWithoutSpeed = mode === "climb" && snapshot?.hasClimbingSpeed !== true ? 1 : 0;
+  const climbingWithoutSpeed = mode === "climb" && snapshot?.hasClimbingSpeed !== true && !snapshot?.secondStory ? 1 : 0;
   const { chargedCells } = movementCostForSegment({
     movedCells: cells,
     baseMultiplier: Math.max(1, (Number(snapshot?.movementCostMultiplier) || 1) - prone),
