@@ -1,3 +1,4 @@
+import { actorProfileIdFromItem, isActorIdentityCandidate } from "./actorIdentityCore.js";
 import { ID } from "./constants.js";
 
 import { COMPANION, companionOf } from "./rangerCompanionLink.js";
@@ -64,4 +65,24 @@ export function companionChecks(view,meta) {
     const score=Number(match[2].replace("−","-"))+bonus;
     return [match[1]+" "+(score>=0?"+":"")+score];
   }).join(", ");
+}
+
+export function companionIdentity(beast,key) {
+  return {key,name:String(beast.name||"Bestia").slice(0,120),
+    actorProfileId:isActorIdentityCandidate(beast)?actorProfileIdFromItem(beast):""};
+}
+
+// A copied bond or an individual recurring character, never a stat block or a name.
+export function rememberedBeast(items,ranger) {
+  const meta=i=>i.metadata?.[ID+"/meta"];
+  const saved=meta(ranger)?.rangerCompanion;
+  if (!saved?.key || items.some(i=>i.id!==ranger.id && meta(i)?.rangerCompanion?.key===saved.key)) return null;
+  const matches=items.filter(i=>i.id!==ranger.id && meta(i) && !i.attachedTo && i.layer==="CHARACTER" &&
+    (companionOf(meta(i))?.mechanics?.companion?.key===saved.key ||
+      saved.actorProfileId && isActorIdentityCandidate(i) && actorProfileIdFromItem(i)===saved.actorProfileId));
+  if (matches.length!==1) return null;
+  const previous=companionOf(meta(matches[0]));
+  if (previous && (previous.mechanics?.companion?.key!==saved.key ||
+    previous.sourceId!==ranger.id && items.some(i=>i.id===previous.sourceId))) return null;
+  return matches[0];
 }

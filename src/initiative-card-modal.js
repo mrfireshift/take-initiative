@@ -3867,6 +3867,15 @@ function renderClassFeatures() {
         meta.className = "class-feature-meta";
         meta.textContent = classFeatureMetaText(feature);
         copy.append(name, meta);
+        if (isGM && feature.id===RANGER_COMPANION) {
+          const saved=item.metadata?.[META_KEY]?.rangerCompanion;
+          if (saved?.key) {
+            const bond=document.createElement("small");
+            bond.textContent="Compagno · "+saved.name+(active.some(i=>i.featureId===feature.id)
+              ? "" : ". Se non è collegato, seleziona il suo token e attiva il legame.");
+            copy.append(bond);
+          }
+        }
         const coverage = phbCoverage(feature) || monkExpansionCoverage(feature)
           || fighterExpansionCoverage(feature) || barbarianExpansionCoverage(feature) || rogueExpansionCoverage(feature);
         const intervention = [PROTECT, INVEST, REBUKE].includes(invocationRuleId(feature));

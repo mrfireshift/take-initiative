@@ -1,3 +1,4 @@
+import { COMPANION, companionOf } from "./rangerCompanionLink.js";
 import { ID } from "./constants.js";
 import { quickHPStateOf } from "./quickHpCore.js";
 import { isSpellBoardTokenItem } from "./spellBoardTokenTrackerCore.js";
@@ -34,11 +35,28 @@ export function isGroupRestMemberMeta(meta = {}) {
   return attitude === "pc" || (attitude === "ally" && meta?.initiativeCard?.[FOLLOWS_CHARACTER_FIELD] === true);
 }
 
-export function groupRestMembers(items = []) {
+// The rest panel can additionally offer a bonded animal, separately selectable.
+// Do not change membership of the party overview, feats, or ordinary NPCs.
+export function groupRestMembers(items = [], {companions=false}={}) {
   const list = Array.isArray(items) ? items : [];
+  const bonds=new Map();
+  if (companions) {
+    const byId=new Map(list.map(i=>[i?.id,i]));
+    for (const beast of list) {
+      const meta=beast?.metadata?.[META_KEY];
+      if (!meta || isGroupRestMemberMeta(meta)) continue;
+      const pill=companionOf(meta);
+      if (!pill?.sourceId || pill.targetId!==beast.id) continue;
+      const ranger=byId.get(pill.sourceId);
+      const owner=ranger?.metadata?.[META_KEY];
+      if (isGroupRestMemberMeta(owner) && owner.classFeatureState?.instances?.some(i=>
+        i.featureId===COMPANION && i.instanceId===pill.parentEffectId && i.targetIds?.includes(beast.id)))
+        bonds.set(beast.id,ranger.name || "Ranger");
+    }
+  }
   const sources = new Set(list.map((item) => text(item?.metadata?.[META_KEY]?.sharedHpSourceId)).filter(Boolean));
   return list
-    .filter((item) => item?.id && isGroupRestMemberMeta(item.metadata?.[META_KEY]) && !isSpellBoardTokenItem(item)
+    .filter((item) => item?.id && (isGroupRestMemberMeta(item.metadata?.[META_KEY]) || bonds.has(item.id)) && !isSpellBoardTokenItem(item)
       && !text(item.metadata?.[META_KEY]?.sharedHpSourceId))
     .map((item) => {
       const meta = item.metadata?.[META_KEY] || {};
@@ -51,6 +69,7 @@ export function groupRestMembers(items = []) {
       return {
         id: item.id,
         name: text(item.name) || "Personaggio",
+        ...(bonds.has(item.id)?{companionOf:bonds.get(item.id)}:{}),
         tracked,
         hp: state.hp,
         hpMax: state.hpMax,

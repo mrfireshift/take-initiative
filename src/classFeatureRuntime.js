@@ -123,7 +123,7 @@ import { planSpeciesHpTrait, SPECIES_HP_TRAIT_KINDS, speciesHpTraitAmount, speci
 import { planSpeciesTeleport } from "./speciesTeleportCore.js";
 import { normalizeEffectSaveReminders } from "./effectSaveReminderCore.js";
 import { linkCompanion } from "./rangerCompanionBond.js";
-import { COMPANION as RANGER_COMPANION, companionDodge, companionView } from "./rangerCompanion.js";
+import { COMPANION as RANGER_COMPANION, companionDodge, companionView, companionIdentity, companionOf, rememberedBeast } from "./rangerCompanion.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem } from "./damageDefensesCore.js";
 import { initiativeTurnCreatureId, isReactionClassFeature, planReactionSpend } from "./reactionTrackerCore.js";
@@ -2223,6 +2223,54 @@ export async function finishSamuraiTurn(sourceId) {
     kind:"class-feature",label:"Concluso turno extra del Samurai",targetIds:[sourceId],metadataPatches,sceneEpoch}));
 }
 
+export async function syncRangerCompanion(sourceId,sceneEpoch=currentSceneEpoch()) {
+  if (await OBR.player.getRole()!=="GM" || !isCurrentSceneEpoch(sceneEpoch)) return false;
+  const items=await OBR.scene.items.getItems();
+  const ranger=items.find(i=>i.id===sourceId);
+  if (!ranger || !isCurrentSceneEpoch(sceneEpoch)) return false;
+  const sourceMeta=ranger.metadata[META_KEY];
+  if (!sourceMeta?.initiativeCard) return false;
+  const saved=sourceMeta.rangerCompanion;
+  const active=getClassFeatureState(ranger).instances.find(i=>i.featureId===RANGER_COMPANION);
+  const profile=getInitiativeCard(ranger);
+  const enabled=new Set(getEnabledClassFeatures(profile).map(f=>f.id));
+  if (!enabled.has(RANGER_COMPANION) || saved===null) {
+    if (!active) return false;
+    await deactivateClassFeature(sourceId,active.instanceId,{automatic:true,sceneEpoch});
+    return true;
+  }
+  const beast=items.find(i=>i.id===active?.targetIds?.[0]);
+  if (!active || !beast || active.sourceId!==sourceId) {
+    const target=rememberedBeast(items,ranger);
+    if (!target) return false;
+    await activateClassFeature({sourceId,featureId:RANGER_COMPANION,targetIds:[target.id],restoreCompanionKey:saved.key,sceneEpoch});
+    return true;
+  }
+  const meta=beast?.metadata?.[META_KEY];
+  const old=companionOf(meta);
+  if (!old || old.sourceId!==sourceId || old.parentEffectId!==active.instanceId) return false;
+  const key=old.mechanics?.companion?.key;
+  if (saved?.key && key!==saved.key) {
+    // The archive remembers a replacement made on a different map.
+    await deactivateClassFeature(sourceId,active.instanceId,{automatic:true,keepCompanion:saved.key,sceneEpoch});
+    if (isCurrentSceneEpoch(sceneEpoch)) await syncRangerCompanion(sourceId,sceneEpoch);
+    return true;
+  }
+  const updated=structuredClone(old);
+  linkCompanion(updated,profile.characterBuild,meta,await companionView(beast,OBR),enabled,key,old.id);
+  if (JSON.stringify(old.mechanics)===JSON.stringify(updated.mechanics)) return false;
+  const guard=(item,fields)=>({id:item.id,fields:Object.fromEntries(fields.map(field=>
+    [field,{mode:"assert",expected:metadataFieldExpectation(item.metadata[META_KEY],field)}]))});
+  const conditions=(meta.conditions.instances ?? meta.conditions).map(c=>c.id===old.id?updated:c);
+  requireAppliedEffectsMutation(await runEffectsMutation([
+    {type:"condition:set-instances",instancesByTarget:{[beast.id]:conditions}},
+  ],{sceneEpoch,kind:"class-feature",label:"Aggiorna il compagno",targetIds:[sourceId,beast.id],
+    metadataPatches:[guard(ranger,["initiativeCard",CLASS_FEATURE_STATE_FIELD,"rangerCompanion"]),
+      guard(beast,["conditions","hpMax","initiativeCard"])]}));
+  if (isCurrentSceneEpoch(sceneEpoch)) await refreshConditionLabels([beast.id]);
+  return true;
+}
+
 export async function commandCompanion(sourceId,request) {
   const sceneEpoch=currentSceneEpoch();
   if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
@@ -2811,6 +2859,7 @@ export async function resolvePactIntervention({ sourceId, featureId, damage, met
 }
 
 export async function activateClassFeature({
+  restoreCompanionKey = "",
   contest = null,
   wildDice,
   backlash,
@@ -3269,7 +3318,11 @@ export async function activateClassFeature({
       if (studyFailed) feature={...feature,effectPlan:null,trackingMode:"instant",duration:{rounds:null}};
     }
   }
-  const before = priorPresence || backlash ? planClassFeatureDeactivation(getClassFeatureState(sourceItem),renewInstanceId).state
+  if (restoreCompanionKey && feature.id===RANGER_COMPANION) {
+    const previous=getClassFeatureState(sourceItem).instances.find(i=>i.featureId===RANGER_COMPANION);
+    renewInstanceId=previous?.instanceId || "";
+  }
+  const before = priorPresence || backlash || (restoreCompanionKey && feature.id===RANGER_COMPANION && renewInstanceId) ? planClassFeatureDeactivation(getClassFeatureState(sourceItem),renewInstanceId).state
     : renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD],feature.id,renewInstanceId);
   const palm = studying && !studyFailed ? replaceStudy(before)
     : feature.id===MARK ? renewMark(before,(await OBR.scene.items.getItems(resolvedTargetIds))[0])
@@ -3396,16 +3449,31 @@ export async function activateClassFeature({
       },
     },
   }];
+  let oldCompanionPills;
   if (feature.id===RANGER_COMPANION) {
     if (activeClassFeatureInstances(before,round).some(i=>i.featureId===RANGER_COMPANION))
       throw new Error("Termina il legame precedente prima di scegliere una nuova bestia.");
     const id=resolvedTargetIds[0];
     const meta=currentById.get(id)?.metadata?.[META_KEY];
     const bond=instancesByTarget[id]?.find(p=>p.effectId===RANGER_COMPANION);
+    const sourceMeta=sourceItem.metadata[META_KEY];
+    const key=restoreCompanionKey || createInstanceId();
+    const previous=companionOf(meta);
+    if (restoreCompanionKey) {
+      const scene=await OBR.scene.items.getItems();
+      const owner=scene.find(i=>i.id===sourceId);
+      if (sourceMeta.rangerCompanion?.key!==key || owner?.metadata?.[META_KEY]?.rangerCompanion?.key!==key ||
+        rememberedBeast(scene,owner)?.id!==id) throw new Error("Identità del compagno cambiata.");
+      if (previous) oldCompanionPills=conditionInstancesForMeta(meta)
+        .filter(c=>c.parentEffectId===previous.parentEffectId).map(c=>({itemId:id,instanceId:c.id}));
+    }
     linkCompanion(bond,profile.characterBuild,meta,await companionView(currentById.get(id),OBR),
-      new Set(getEnabledClassFeatures(profile).map(f=>f.id)));
+      new Set(getEnabledClassFeatures(profile).map(f=>f.id)),key,restoreCompanionKey?previous?.id:"");
+    metadataPatches[0].fields.rangerCompanion={mode:"set",expected:metadataFieldExpectation(sourceMeta,"rangerCompanion"),
+      value:companionIdentity(currentById.get(id),key)};
+    metadataPatches[0].fields.initiativeCard={mode:"assert",expected:metadataFieldExpectation(sourceMeta,"initiativeCard")};
     instancesByTarget[id].push(companionDodge(bond));
-    metadataPatches.push({id,fields:Object.fromEntries(["hpMax","initiativeCard","creatureType","challengeRating"].map(field=>
+    metadataPatches.push({id,fields:Object.fromEntries(["hpMax","initiativeCard","actorProfileId","conditions","creatureType","challengeRating"].map(field=>
       [field,{mode:"assert",expected:metadataFieldExpectation(meta,field)}]))});
   }
   if (remainingTrinkets) Object.assign(metadataPatches[0].fields,trinketPatch(sourceItem,remainingTrinkets).fields);
@@ -3499,6 +3567,7 @@ export async function activateClassFeature({
   const activationOperations = Object.keys(instancesByTarget).length
     ? [{ type: "condition:add-instances", instancesByTarget }]
     : [];
+  if (oldCompanionPills?.length) activationOperations.unshift({type:"condition:remove-instances",removals:oldCompanionPills});
   // No remaining target. The original cast still spends its slot, in the same Undo as the theft.
   if (feature.id===SPELL_THIEF && deniedCast) {
     if (resolvedTargetIds.length!==1 || resolvedTargetIds[0]!==deniedCast.casterId || deniedCast.casterId===sourceId)
@@ -3658,7 +3727,8 @@ export async function activateClassFeature({
 
 // automatic: ended by the plugin in reaction to another entry (classFeatureAuraController.js), not by the GM. Its History
 // entry is undone with the one before it (history.js).
-export async function deactivateClassFeature(sourceId, instanceId, { automatic = false, voluntary = false } = {}) {
+export async function deactivateClassFeature(sourceId, instanceId, { automatic = false, voluntary = false,
+  keepCompanion="", sceneEpoch=currentSceneEpoch() } = {}) {
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
   if (!sourceItem) throw classFeatureError("source-not-found");
   const currentState = getClassFeatureState(sourceItem);
@@ -3682,6 +3752,7 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
     String(entry?.featureId || "") === BERSERKER_FRENZY_FEATURE_ID
   );
   const sourceMeta = sourceItem.metadata?.[META_KEY] || {};
+  if (keepCompanion && sourceMeta.rangerCompanion?.key!==keepCompanion) throw new Error("Legame cambiato.");
   let bonus = null, turn;
   if (voluntary) {
     const id=removedEntries.find(i=>i.instanceId===instanceId)?.featureId;
@@ -3709,6 +3780,7 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
     });
   }
   const mutation = await runEffectsMutation(operations, {
+    sceneEpoch,
     kind: "class-feature",
     label: "Capacità terminata",
     ...(bonus ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turn[field]}))} : {}),
@@ -3719,6 +3791,8 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
     metadataPatches: [{
       id: sourceId,
       fields: {
+        ...(removedEntries.some(i=>i.featureId===RANGER_COMPANION) ? {rangerCompanion:{
+          mode:keepCompanion?"assert":"set",value:null,expected:metadataFieldExpectation(sourceMeta,"rangerCompanion")}} : {}),
         ...(bonus ? {pcAttackState:{mode:"set",expected:metadataFieldExpectation(sourceMeta,"pcAttackState"),
           value:{...sourceMeta.pcAttackState,version:1,monkTurn:bonus.next}}} : {}),
         [CLASS_FEATURE_STATE_FIELD]: {
@@ -4159,7 +4233,7 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
   const meditated = new Set(Array.isArray(meditatedIds) ? meditatedIds : []);
   const wanted = new Set((Array.isArray(sourceIds) ? sourceIds : []).map(String));
   const sceneItems = await OBR.scene.items.getItems();
-  const members = groupRestMembers(sceneItems).filter((member) => wanted.has(member.id));
+  const members = groupRestMembers(sceneItems,{companions:true}).filter((member) => wanted.has(member.id));
   if (!members.length) throw classFeatureError("source-not-found");
   const itemsById = new Map(sceneItems.map((item) => [item.id, item]));
   const resourceOperations = [];
@@ -4190,6 +4264,14 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
   }
   const hpUpdates = planGroupRestHpWrites({ members, longRest, recovered,
     eventId: classFeatureStateOperationId("group-rest") });
+  for (const member of members) {
+    if (!member.companionOf || !hpUpdates.some(update=>update.itemId===member.id)) continue;
+    const meta=itemsById.get(member.id).metadata[META_KEY];
+    const ranger=itemsById.get(companionOf(meta).sourceId);
+    metadataPatches.push({id:member.id,fields:{conditions:{mode:"assert",expected:metadataFieldExpectation(meta,"conditions")}}},
+      {id:ranger.id,fields:{[CLASS_FEATURE_STATE_FIELD]:{mode:"assert",
+        expected:metadataFieldExpectation(ranger.metadata[META_KEY],CLASS_FEATURE_STATE_FIELD)}}});
+  }
   const operations = [
     ...resourceOperations,
     // damageEnds: false as well: the temporary hit points a long rest takes away end no condition (hpWriteIsRest).
@@ -4199,7 +4281,8 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     ...planGroupRestPillEndings({ members, longRest }),
     ...wards,
   ];
-  const label = `${longRest ? "Riposo lungo" : "Riposo breve"} del gruppo · ${members.length} PG`;
+  const unit=members.some(m=>m.companionOf)?(members.length===1?"partecipante":"partecipanti"):"PG";
+  const label = `${longRest ? "Riposo lungo" : "Riposo breve"} del gruppo · ${members.length} ${unit}`;
   if (!operations.length && !metadataPatches.length) return { historyEntryId: "", members, hpUpdates, restoredIds: [], preparingIds, label };
   const mutation = await runEffectsMutation(operations, {
     history: true,

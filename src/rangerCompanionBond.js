@@ -4,9 +4,9 @@ import { normalizeMonsterSize, MONSTER_TOKEN_SIZES } from "./tokenSizeCore.js";
 import { challengeRatingValue, creatureTypeOf } from "./transformationFormsCore.js";
 import { COMPANION, companionOf, TRAINING } from "./rangerCompanion.js";
 
-export function linkCompanion(pill,build,meta,view,enabled=null) {
+export function linkCompanion(pill,build,meta,view,enabled=null,key="",replaceId="") {
   if (!pill || !meta) throw new Error("Seleziona la bestia compagna.");
-  if (companionOf(meta)) throw new Error("Bestia già legata a un Ranger.");
+  if (companionOf(meta) && companionOf(meta).id!==replaceId) throw new Error("Bestia già legata a un Ranger.");
   const monster=meta.initiativeCard?.monster;
   const line=view?.header?.find(row=>!row.label)?.text || "";
   const sizeWord=line.split(/\s/u)[0];
@@ -23,7 +23,9 @@ export function linkCompanion(pill,build,meta,view,enabled=null) {
   const known=Number.isFinite(base) && base>0;
   const amount=known ? Math.max(0,4*level-base) : 0;
   const magical=level>=7 && (!enabled || enabled.has(TRAINING));
-  pill.mechanics={...pill.mechanics,companion:{level,bonus,magical},armorClass:{bonus},
+  const mechanics={...pill.mechanics};
+  delete mechanics.maxHp;
+  pill.mechanics={...mechanics,companion:{level,bonus,magical,...(key?{key}:{})},armorClass:{bonus},
     ...(amount?{maxHp:{amount,raisesCurrent:false,stack:COMPANION}}:{})};
   pill.effectDetail=[
     "CA, attacchi, danni, TS e abilità con competenza +"+bonus+".",

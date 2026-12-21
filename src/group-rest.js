@@ -65,6 +65,7 @@ function render() {
     });
     const identity = node("div", "identity");
     identity.append(node("span", "name", member.name));
+    if (member.companionOf) identity.append(node("span","detail","Compagno di "+member.companionOf));
     const result = results.get(member.id);
     identity.append(node("span", `detail${result ? " done" : ""}`, result || hpText(member)));
     if (featNotes.byId[member.id]) identity.append(node("span", "feat-note", featNotes.byId[member.id]));
@@ -107,14 +108,14 @@ function render() {
 async function load() {
   const items = await OBR.scene.items.getItems();
   const previous = new Set(members.map((member) => member.id));
-  members = groupRestMembers(items);
+  members = groupRestMembers(items,{companions:true});
   const byId = new Map(items.map(item => [item.id, item]));
   monks = new Set(members.filter(member => monkSummary(getInitiativeCard(byId.get(member.id)))?.maximum)
     .map(member => member.id));
   for (const id of meditated) if (!monks.has(id)) meditated.delete(id);
   featNotes = groupRestFeatNotes(items);
   // A character that comes into the scene is chosen too; one the GM left out stays out.
-  for (const member of members) if (!previous.has(member.id)) chosen.add(member.id);
+  for (const member of members) if (!previous.has(member.id) && !member.companionOf) chosen.add(member.id);
   for (const id of [...chosen]) if (!members.some((member) => member.id === id)) chosen.delete(id);
   render();
 }

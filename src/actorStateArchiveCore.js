@@ -25,7 +25,7 @@ export const ACTOR_STATE_ARCHIVE_SECTION = "state";
 // The active spells a token holds, inside its plugin metadata (spells.js).
 const SPELLS_FIELD = `${ID}/spells`;
 // The fields of the token's plugin metadata whose change may change the state.
-export const ACTOR_STATE_META_FIELDS = Object.freeze([CLASS_FEATURE_STATE_FIELD, "phantomTrinkets", "rageSaveDC", "tempHp", DEATH_SAVES_FIELD, "attitude", "conditions",
+export const ACTOR_STATE_META_FIELDS = Object.freeze([CLASS_FEATURE_STATE_FIELD, "phantomTrinkets", "rangerCompanion", "rageSaveDC", "tempHp", DEATH_SAVES_FIELD, "attitude", "conditions",
   SPELLS_FIELD]);
 // Lot S1: the factions the archive remembers for a character.
 const REMEMBERED_ATTITUDES = new Set(["pc", "ally"]);
@@ -157,12 +157,22 @@ function emptyTally(value) {
   return !value.successes && !value.failures;
 }
 
+// A named bond can follow the Ranger. Never archive token ids, combat effects or monster data.
+function archivedCompanion(value) {
+  if (value===null) return {rangerCompanion:null};
+  if (!plainObject(value) || typeof value.key!=="string" || !value.key.trim() || value.key.length>160) return {};
+  const name=typeof value.name==="string" ? value.name.slice(0,120) : "";
+  const actorProfileId=typeof value.actorProfileId==="string" && value.actorProfileId.length<=160 ? value.actorProfileId : "";
+  return {rangerCompanion:{key:value.key,name,actorProfileId}};
+}
+
 // The state of a token, from its plugin metadata (without updatedAt).
 export function actorStateFromMeta(meta = {}) {
   const source = plainObject(meta) ? meta : {};
   const attitude = rememberedActorAttitude(source.attitude);
   return {
     resources: sortedResources(normalizeClassFeatureState(source[CLASS_FEATURE_STATE_FIELD]).resources),
+    ...archivedCompanion(source.rangerCompanion),
     ...(Array.isArray(source.phantomTrinkets)?{phantomTrinkets:archivedTrinkets(source.phantomTrinkets)}:{}),
     ...(Number.isSafeInteger(source.rageSaveDC) && source.rageSaveDC>10 && source.rageSaveDC%5===0 ? {rageSaveDC:source.rageSaveDC} : {}),
     tempHp: nonNegativeInteger(source.tempHp),
@@ -177,6 +187,7 @@ export function normalizeActorStateValue(value) {
   if (!plainObject(value)) return null;
   const state = actorStateFromMeta({
     [CLASS_FEATURE_STATE_FIELD]: { resources: plainObject(value.resources) ? value.resources : {} },
+    rangerCompanion: value.rangerCompanion,
     phantomTrinkets: value.phantomTrinkets,
     rageSaveDC: value.rageSaveDC,
     tempHp: value.tempHp,
@@ -194,8 +205,8 @@ export function sameActorState(left, right) {
   const a = normalizeActorStateValue(left);
   const b = normalizeActorStateValue(right);
   if (!a || !b) return a === b;
-  return JSON.stringify([a.resources, a.phantomTrinkets, a.rageSaveDC, a.tempHp, a.deathSaves, a.attitude || "", a.carriedEffects ?? null])
-    === JSON.stringify([b.resources, b.phantomTrinkets, b.rageSaveDC, b.tempHp, b.deathSaves, b.attitude || "", b.carriedEffects ?? null]);
+  return JSON.stringify([a.resources, archivedCompanion(a.rangerCompanion), a.phantomTrinkets, a.rageSaveDC, a.tempHp, a.deathSaves, a.attitude || "", a.carriedEffects ?? null])
+    === JSON.stringify([b.resources, archivedCompanion(b.rangerCompanion), b.phantomTrinkets, b.rageSaveDC, b.tempHp, b.deathSaves, b.attitude || "", b.carriedEffects ?? null]);
 }
 
 /**
@@ -231,6 +242,10 @@ export function actorStateRestoreMeta(meta = {}, value = null, { appeared = fals
     }
   }
 
+  if (target.rangerCompanion!==undefined && JSON.stringify(current.rangerCompanion)!==JSON.stringify(target.rangerCompanion)) {
+    next.rangerCompanion=target.rangerCompanion;
+    changed=true;
+  }
   if (target.phantomTrinkets && JSON.stringify(current.phantomTrinkets)!==JSON.stringify(target.phantomTrinkets)) {
     next.phantomTrinkets=target.phantomTrinkets;
     changed=true;

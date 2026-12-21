@@ -124,6 +124,7 @@ export function createActorStateArchive({
       const stored = normalizeActorStateValue(record.sections[ACTOR_STATE_ARCHIVE_SECTION]?.value);
       const next = !state.attitude && stored?.attitude ? { ...state, attitude: stored.attitude } : { ...state };
       // Undoing the very first capture removes the field from the token.
+      if (stored?.rangerCompanion!==undefined && next.rangerCompanion===undefined) next.rangerCompanion=null;
       if (stored?.phantomTrinkets && !next.phantomTrinkets) next.phantomTrinkets=[];
       if (sameActorState(stored, next)) return record;
       const updatedAt = seed ? 1 : keepDate && stored?.updatedAt ? stored.updatedAt : now();
@@ -182,6 +183,7 @@ export function createActorStateArchive({
         const fromToken = actorStateFromMeta(metaOf(primaryByActor.get(actorProfileId)));
         const backfill = {
           ...(!state.attitude && fromToken.attitude ? { attitude: fromToken.attitude } : {}),
+          ...(state.rangerCompanion===undefined && fromToken.rangerCompanion!==undefined ? {rangerCompanion:fromToken.rangerCompanion} : {}),
           ...(!state.phantomTrinkets && fromToken.phantomTrinkets ? {phantomTrinkets:fromToken.phantomTrinkets} : {}),
           ...(!Array.isArray(state.carriedEffects) ? { carriedEffects: fromToken.carriedEffects } : {}),
         };

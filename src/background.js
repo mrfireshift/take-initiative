@@ -104,7 +104,7 @@ import { createSharedHpInitiativeController } from "./sharedHpInitiativeControll
 import { planSharedHpFactions } from "./sharedHpCore.js";
 import { mountHPBarsBackgroundRuntime } from "./hpBarRuntime.js";
 import { enqueueInitiativeStateReducer } from "./initiativeStateGateway.js";
-import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
+import { readSceneItemsSnapshot, subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { buildInfoLabel } from "./buildInfo.js";
 import {
   mountFireballVisualRenderer,
@@ -126,6 +126,7 @@ import { mountContentLibrarySync } from "./contentLibrarySyncRuntime.js";
 import { actorArchiveEnabled, createActorArchiveStore } from "./actorArchiveStore.js";
 import { actorArchiveServerSyncOn, roomCardsBudgetBytes } from "./actorArchiveConfig.js";
 import { actorIdentityMergeMap, actorIdentityMergedTokenMeta } from "./actorIdentityMergeCore.js";
+import { mountCompanionSync } from "./rangerCompanionSync.js";
 import { mountActorStateArchive } from "./actorStateArchive.js";
 import { perfBootPage } from "./perfProbe.js";
 import { mountSecondGmWarning } from "./secondGmWarning.js";
@@ -835,6 +836,15 @@ OBR.onReady(async () => {
       const contentLibrarySync = mountContentLibrarySync({ obr: OBR });
       window.addEventListener("pagehide", () => contentLibrarySync.stop(), { once: true });
       // Lot A5: the play state of the restored tokens goes to the archive while the scene lasts (archive on only).
+      const stopCompanions=mountCompanionSync({
+        subscribeItems:subscribeSceneItemChanges,subscribeEpoch:subscribeSceneEpoch,
+        getItems:epoch=>{
+          const snapshot=readSceneItemsSnapshot(epoch);
+          return snapshot.complete?snapshot.items:OBR.scene.items.getItems();
+        },current:currentSceneEpoch,isCurrent:isCurrentSceneEpoch,
+        sync:async(id,epoch)=>(await import("./classFeatureRuntime.js")).syncRangerCompanion(id,epoch),
+      });
+      window.addEventListener("pagehide",stopCompanions,{once:true});
       const unmountActorState = mountActorStateArchive();
       window.addEventListener("pagehide", () => unmountActorState(), { once: true });
     }
