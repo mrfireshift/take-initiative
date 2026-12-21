@@ -31,6 +31,7 @@ import { isReactionPromptMuted, normalizeReactionPromptOptions } from "./reactio
 import { getSpellDefinition } from "./spells-srd.js";
 import { activeTransformation } from "./transformationFormsCore.js";
 
+import { STORM_AURA, stormEnvironment, stormFuryRule } from "./stormHerald.js";
 import { spiritDice } from "./ancestralGuardian.js";
 import { EAGLE_SPIRIT } from "./totemWarrior.js";
 const META_KEY = `${ID}/meta`;
@@ -292,13 +293,15 @@ export function reactionCandidates(event, { items = [], state = null, options = 
   // Movement (lot R5): its own switch already says so, and the usual case is a monster's Opportunity Attack on a
   // character: the other creatures react even with their switch off.
   const movement = value.trigger.startsWith("move") || value.trigger === "turn-end-near";
-  const reactors = [...byId.values()].filter((item) => order.has(baseId(item.id)) && baseId(item.id) !== origin
+  const reactors = [...byId.values()].filter((item) => order.has(baseId(item.id)) && (baseId(item.id) !== origin || value.trigger==="hit")
     && (isPlayerCharacter(item) ? opts.actors.pcs : opts.actors.npcs || movement) && (creatureCanReact(item) || movement && vigilantAvailable(item,state)));
 
   for (const entry of reactionTriggerEntriesFor(value.trigger)) {
     if (entry.id === "counterspell" && value.spellLevel === 0 && !opts.counterspellCantrips) continue;
     if (["hit", "damage", "miss"].includes(value.trigger) && !filtersMatch(entry, value)) continue;
     for (const reactor of reactors) {
+      const isFury=entry.id==="raging-storm";
+      if (baseId(reactor.id)===origin && !isFury) continue;
       if (!entry.opportunityAttack && !creatureCanReact(reactor)) continue;
       const actorKey = reactionActorKey(reactor);
       if (isReactionPromptMuted(opts, actorKey, entry.id)) continue;
@@ -308,8 +311,21 @@ export function reactionCandidates(event, { items = [], state = null, options = 
       if (entry.requiresReactorCondition && !hasCondition(reactor, entry.requiresReactorCondition)) continue;
       if (entry.requiresAttackerCondition && !(attacker && hasCondition(attacker, entry.requiresAttackerCondition, reactor.id))) continue;
 
-      let protectedList = [null];
-      if (["hit", "damage", "miss"].includes(value.trigger)) {
+      let protectedList = [null],storm=null;
+      if (isFury) {
+        const meta=metaOf(reactor);
+        if (!value.attackRoll || !attacker || !meta.classFeatureState?.instances?.some(i=>i.featureId===STORM_AURA)) continue;
+        const enabled=getEnabledClassFeatures(meta.initiativeCard || {});
+        const choice=stormEnvironment(enabled);
+        if (!meta.classFeatureState.instances.some(i=>i.featureId===STORM_AURA && i.choiceId===choice)) continue;
+        const sea=choice==="mare";
+        if ((!sea && choice!=="deserto") || sea!==(reactor===attacker)) continue;
+        protectedList=targets.filter(t=>sea ? t!==reactor && within(distance,reactor,t,3)===true
+          : t===reactor && within(distance,reactor,attacker,3)===true);
+        if (!protectedList.length || !enabled.some(f=>entry.featureIds.includes(f.id))) continue;
+        const {check,trigger,effect}=stormFuryRule(meta.initiativeCard,choice);
+        storm={stormChoice:choice,short:check+" · "+effect,rule:trigger+". Conferma distanza e assenza di copertura totale."};
+      } else if (["hit", "damage", "miss"].includes(value.trigger)) {
         protectedList = protectedTargets(entry, reactor, attacker, targets, distance);
       } else if (value.trigger === "spell-cast") {
         if (!caster || !hostile(reactor, caster)) continue;
@@ -389,6 +405,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
               : monsterReaction?.kind === "form-when-targeted" ? `Forma: ${monsterReaction.formName}` : entry.short,
           rule: monsterReaction ? `${monsterReaction.name}: ${monsterReaction.text}` : entry.rule,
           ...(monsterReaction?.kind === "ac-bonus" ? { amount: monsterReaction.amount } : {}),
+          ...(storm ? {...storm,targetIds:storm.stormChoice==="mare"?[target.id]:targetIds} : {}),
           why: why(value, { attacker, caster, mover, target }),
         });
       }

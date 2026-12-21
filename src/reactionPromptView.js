@@ -259,7 +259,20 @@ export function createReactionPrompt(box, {
         useButton.disabled = true;
         redirect.addEventListener("change",()=>{useButton.disabled=busy || !redirect.value;});
       }
-      useButton.addEventListener("click", () => { void use(redirect ? {...candidate,redirectId:redirect.value} : candidate); });
+      let stormSave=null;
+      if (candidate.stormChoice) {
+        stormSave=element("select");
+        stormSave.setAttribute?.("aria-label","TS Tempesta Furibonda");
+        for (const [value,name] of [["","TS…"],["failed","Fallito"],["passed","Superato"]]) {
+          const option=element("option",name);
+          option.value=value;
+          stormSave.append(option);
+        }
+        useButton.disabled=true;
+        stormSave.addEventListener("change",()=>{useButton.disabled=busy || !stormSave.value;});
+      }
+      useButton.addEventListener("click", () => { void use(stormSave ? {...candidate,stormSave:stormSave.value}
+        : redirect ? {...candidate,redirectId:redirect.value} : candidate); });
       const muteButton = element("button", "Non chiedere più", "reaction-prompt-mute");
       muteButton.type = "button";
       muteButton.disabled = busy;
@@ -269,6 +282,7 @@ export function createReactionPrompt(box, {
       const body = element("div", "", "reaction-prompt-body");
       body.append(text, effect);
       if (redirect) body.append(redirect);
+      if (stormSave) body.append(stormSave);
       // Lot R6: the player's answer from their screen (Online profile).
       const answer = answers.get(candidate.key);
       if (answer) {

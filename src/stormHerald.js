@@ -51,3 +51,13 @@ export const stormSoulNotes={
   mare:"Resistenza al fulmine, respirazione sott’acqua e velocità di nuotare 9 m.",
   tundra:"Resistenza al freddo e protezione dal freddo estremo. Tocca un cubo d’acqua di 1,5 m senza creature. Il ghiaccio dura 10 round.",
 };
+
+export const STORM_FURY=HERALD+"-tempesta-furibonda";
+
+export function stormFuryRule(card,choice) {
+  const {level,dc}=stormStats(card,choice);
+  const check="TS "+(choice==="deserto"?"Des":"For")+" CD "+(dc??"da verificare");
+  if (choice==="deserto") return {check,trigger:"Quando ti colpiscono",effect:Math.floor(level/2)+" fuoco"};
+  if (choice==="mare") return {check,trigger:"Quando colpisci",effect:"Prono"};
+  return {check,trigger:"Quando attivi l’aura",effect:"Velocità 0 fino al tuo prossimo turno"};
+}

@@ -486,3 +486,53 @@ test("BA7b2 · il Mare non richiede azioni per il nuoto e la respirazione",async
   soulProfile("mare");
   await assert.rejects(()=>classFeatureRuntime.useStormSoul("herald","mare"),/ambiente/);
 });
+
+const furyId=pathOfStorm+"-tempesta-furibonda";
+const furious=async choice=>{
+  const entry=await stormEntry(choice,15);
+  scene.items=clone(scene.items);
+  metaOf("herald").initiativeCard.enabledClassFeatureIds.push(furyId);
+  return entry;
+};
+test("BA7b3 · Deserto spende una reazione, dimezza per resistenza al fuoco e Annulla ripristina i PF",async()=>{
+  await furious("deserto");
+  metaOf("near").initiativeCard.damageDefenses={resistances:["fire"]};
+  scene.metadata[STATE_KEY].current=1;
+  const resolve=(save,target="near")=>classFeatureRuntime.resolveStormFury("herald",target,"deserto",save);
+  await assert.rejects(()=>resolve("failed","grom"),/3 m/);
+  await resolve("failed");
+  assert.equal(metaOf("near").hp,17);
+  assert.ok(conditionNames("herald").includes("Reazione usata"));
+  await assert.rejects(()=>resolve("failed"),/eazione/);
+  await history.undoHistoryThrough((await waitForHistoryCount(3)).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(metaOf("near").hp,20);
+  assert.ok(!conditionNames("herald").includes("Reazione usata"));
+  await resolve("passed");
+  assert.equal(metaOf("near").hp,20);
+  assert.ok(conditionNames("herald").includes("Reazione usata"));
+});
+test("BA7b3 · Mare richiede il TS, distingue l’ambiente e rende prono anche nel proprio turno",async()=>{
+  await furious("mare");
+  await assert.rejects(()=>classFeatureRuntime.resolveStormFury("herald","near","deserto","failed"),/ambiente/);
+  await assert.rejects(()=>classFeatureRuntime.resolveStormFury("herald","near","mare",""),/TS/);
+  await classFeatureRuntime.resolveStormFury("herald","near","mare","failed");
+  assert.ok(conditionNames("near").includes("Prono"));
+  assert.ok(conditionNames("herald").includes("Reazione usata"));
+});
+test("BA7b3 · Tundra una volta per impulso blocca il movimento fino al turno seguente senza reazione",async()=>{
+  const entry=await furious("tundra");
+  const use=()=>classFeatureRuntime.resolveStormFury("herald","near","tundra","failed");
+  await use();
+  const frozen=metaOf("near").conditions.instances.find(c=>c.effectId===furyId);
+  assert.equal(frozen.mechanics.movement.setMeters,0);
+  assert.equal(frozen.expiry.mode,"turn-start");
+  assert.equal(frozen.expiry.actorId,"herald");
+  assert.ok(!conditionNames("herald").includes("Reazione usata"));
+  await assert.rejects(use,/aura/);
+  scene.metadata[STATE_KEY].round++;
+  await assert.rejects(use,/aura/);
+  await classFeatureRuntime.resolveStormPulse({...entry,targetIds:["herald"]});
+  await classFeatureRuntime.resolveStormFury("herald","covered","tundra","passed");
+  assert.deepEqual(conditionNames("covered"),[]);
+  await assert.rejects(use,/aura/);
+});

@@ -286,3 +286,27 @@ test("UR-17b: the cast button names the next action and a stale choice cannot re
   items.pop();
   assert.equal(await resume(), false);
 });
+
+test("BA7b3 · l’avviso del Mare raccoglie il TS e inoltra al runtime la creatura colpita",async()=>{
+  const path="barbaro-cammino-dell-araldo-della-tempesta",aura=path+"-aura-tempestosa";
+  const hero=creature("hero",{initiativeCard:{characterBuild:[{classId:"barbaro",level:14,subclassId:path}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:["barbaro-ira",aura,aura+"-mare",path+"-tempesta-furibonda"],
+    abilityModifiers:{con:4}},conditions:{instances:[{condition:"Ira",active:true}]},
+    classFeatureState:{instances:[{featureId:aura,choiceId:"mare",instanceId:"a"}]}});
+  const box=new FakeNode(createDocument(),"div");
+  let applied;
+  const prompt=createReactionPrompt(box,{documentRef:box.ownerDocument,option:fakeOption(),onUse:async c=>{
+    await useReactionFeature({sourceId:c.reactorId,featureId:c.featureId,stormChoice:c.stormChoice,stormSave:c.stormSave,
+      visualTargetIds:c.targetIds,runtime:{resolveStormFury:async(...args)=>{applied=args;}}});
+  }});
+  prompt.showAfter({event:hitEvents("orc").map(e=>({...e,attackerId:"hero"})),items:[orc,hero],
+    state:{order:["hero","orc"],round:1,current:0},distance:()=>1.5,draftKey:"fury"});
+  const [use]=buttons(box,"reactionPromptUse");
+  assert.ok(use.disabled);
+  const [select]=box.querySelectorAll("SELECT");
+  select.value="failed";
+  await select.emit("change");
+  assert.ok(!use.disabled);
+  await use.click();
+  assert.deepEqual(applied,["hero","orc","mare","failed"]);
+});

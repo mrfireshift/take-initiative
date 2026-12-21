@@ -2854,7 +2854,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const outcome=draft.outcome,hit=outcome==="hit" || outcome==="critical";
     if(!hit && outcome!=="failed" && outcome!=="passed" && outcome!=="miss") return null;
     const attack=resolved(),range=attack?.range==="melee"?"melee":attack?.range==="ranged"?"ranged":"";
-    const base={attackerId:presentation.item?.id || sourceId,targetIds:[draft.targetId],range,weaponAttack:rangedWeapon(attack),attackRoll:pcAttackOutcomesFor(attack).includes("hit"),
+    const base={attackerId:presentation.item?.id || sourceId,targetIds:[draft.targetId],range,weaponAttack:rangedWeapon(attack),attackRoll:pcAttackOutcomesFor(attack).includes("miss"),
       critical:outcome==="critical",damageTypes:(typedAttack()?.components || []).map(component=>component.type)};
     // Lot R3c: a miss allows the reactions after it (Riposte), shown once Registra is applied.
     if(outcome==="miss") return [{...base,trigger:"miss"}];
@@ -2964,13 +2964,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         setStatus("Deviazione · spesi 1 ki e reazione. Registra il colpo sul nuovo bersaglio.","ok");return;
       }
       const result=await useReactionFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
-        monster:candidate.source==="monster",label:candidate.label,visualTargetIds:reactionVisualTargetIds(candidate,sourceId)});
+        monster:candidate.source==="monster",label:candidate.label,visualTargetIds:reactionVisualTargetIds(candidate,sourceId),
+        stormChoice:candidate.stormChoice,stormSave:candidate.stormSave});
       if(!result.ok){setStatus(result.message,"error");return;}
       if(draft) draft.missVisual=reactionMissVisual(candidate) || draft.missVisual;
       const downgrade=reactionTriggerEntry(candidate.reactionId)?.effect?.kind==="downgrade-critical" && draft?.outcome==="critical";
       if(downgrade){draft.outcome="hit";renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();}
       // After the damage or the miss (lot R3c): the rule, its dice and save are rolled at the table.
-      const said=downgrade?"Il critico diventa Colpito.":candidate.timing==="after"?candidate.rule:`${reactionPromptEffectText(candidate,reactionPromptContext().items)}.`;
+      const said=candidate.stormChoice?result.message:downgrade?"Il critico diventa Colpito.":candidate.timing==="after"?candidate.rule:`${reactionPromptEffectText(candidate,reactionPromptContext().items)}.`;
       setStatus(`${candidate.reactorName} · ${candidate.label}: reazione segnata. ${said}`,"ok");
     } catch(error) {setStatus(String(error?.message || error),"error");}
     finally {reactionsBusy=false;renderTargetReactions();scheduleRefresh();}

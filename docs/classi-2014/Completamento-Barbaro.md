@@ -24,7 +24,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA4 | Completato (BA4a–BA4b) | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
 | BA5 | Completato (BA5a–BA5c) | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
-| BA7 | BA7a1–BA7b2 completati | Tre cammini di Xanathar, verificati separatamente. |
+| BA7 | BA7a1–BA7b3 completati | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Aperto | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
 | BA9 | Aperto | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
@@ -157,3 +157,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - Dal 6° anche senza Ira la resistenza dipende dall’ambiente. Il Mare concede nuoto 9 m nel [profilo di movimento](../../src/movementProfileItemCore.js) e nel [controllo sulla mappa](../../src/speedCheck.js). La scheda ricorda respirazione e protezione dal clima. Deserto e Tundra registrano l’azione per il fuoco o il ghiaccio. Il ghiaccio ha un promemoria di 10 round sul Barbaro. La posizione del cubo, il contatto e la natura dell’oggetto spettano al tavolo.
 - Dal 10° la protezione segue [le creature scelte](../../data/class-features/runtime-feature-overrides.json), anche di altre fazioni, senza costo di azione. La resistenza segue ingresso, uscita e fine dell’aura.
 - [Movimento](../../test/barbarianTraining.test.js), [azioni e Annulla](../../test/speciesHpTraitsIntegration.test.js), [aure](../../test/barbarianFeatureRuntime.test.js) e catalogo rigenerato. Entrambe le build riuscite. Su 7803 test, Owlbear ne supera 7794 e ne salta 9, VTT ne supera 7802 e ne salta uno.
+
+## BA7b3 · Tempesta Furibonda
+
+- Dal 14° gli [avvisi](../../src/reactionCandidatesCore.js) distinguono il colpo subito in Deserto (TS Des e danni da fuoco) e quello inflitto in Mare (TS For o Prono). Il GM può risolverli anche dalla scheda per gli attacchi al tavolo. La reazione è spesa anche se il TS riesce.
+- In Tundra, all’ingresso in Ira o dopo l’azione bonus, selezionare una creatura visibile entro 3 m e indicare il TS For dalla scheda. Se fallisce, velocità 0 fino all’inizio del turno seguente dell’Araldo. Una volta per attivazione, senza consumare la reazione. Il GM verifica visibilità e copertura totale.
+- [Avvisi con TS](../../test/reactionPrompt.test.js), [inneschi](../../test/reactionCandidates.test.js), [effetti e Annulla](../../test/speciesHpTraitsIntegration.test.js). In Chrome sul VTT un Araldo di 14° ha colpito, ottenuto l’avviso Mare nel proprio turno e, dopo TS fallito, applicato Prono e speso la reazione. Entrambe le build riuscite. Su 7808 test, Owlbear ne supera 7799 e ne salta 9, VTT ne supera 7807 e ne salta uno.

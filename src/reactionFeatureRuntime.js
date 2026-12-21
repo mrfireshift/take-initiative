@@ -7,6 +7,7 @@
 // - planReactionFeatureSpend (R3b, decision E3): the same reaction and resource as operations for the attack's own
 //   command, read again at the commit, so that one Undo gives back the damage, the reaction and the resource.
 import { classFeatureResourceStatus, getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { STORM_FURY } from "./stormHerald.js";
 import { spiritBlocker } from "./ancestralGuardian.js";
 import { psiDie } from "./psiWarrior.js";
 import { characterClassLevel } from "./classFeatureCore.js";
@@ -39,7 +40,7 @@ export async function useRedirect(candidate,api) {
   return useReactionFeature({sourceId:reactorId,featureId,visualTargetIds:cloud?[attackerId,from,redirectId]:[redirectId]});
 }
 
-export async function useReactionFeature({ sourceId = "", featureId = "", runtime = null, monster = false, label = "", visualTargetIds = null } = {}) {
+export async function useReactionFeature({ sourceId = "", featureId = "", stormChoice = "", stormSave = "", runtime = null, monster = false, label = "", visualTargetIds = null } = {}) {
   // Lot R4: a monster's reaction from its stat block: only its "Reazione usata".
   if (monster) return useMonsterReaction({ sourceId, label });
   const feature = getClassFeatureDefinition(text(featureId));
@@ -47,6 +48,10 @@ export async function useReactionFeature({ sourceId = "", featureId = "", runtim
   const api = runtime || await import("./classFeatureRuntime.js");
   const cost = (Array.isArray(feature.resourceCosts) ? feature.resourceCosts : []).find((entry) => text(entry?.poolId));
   try {
+    if (feature.id === STORM_FURY) {
+      const message=await api.resolveStormFury(sourceId,visualTargetIds?.[0],stormChoice,stormSave);
+      return {ok:true,feature,message};
+    }
     if (feature.id === SHIELD) {
       const amount = await api.sunShieldReaction(sourceId,visualTargetIds?.[0]);
       return {ok:true,feature,message:"Scudo Solare · "+amount+" danni radiosi."};

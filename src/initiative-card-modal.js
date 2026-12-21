@@ -148,7 +148,7 @@ import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { CONSULT, consultation, spiritSpells } from "./ancestralGuardian.js";
-import { STORM_AURA, STORM_SOUL, stormEnvironment, stormSoulNotes } from "./stormHerald.js";
+import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, stormSoulNotes, stormFuryRule } from "./stormHerald.js";
 import { stormPulseControl } from "./stormHeraldControls.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { classSaveHints, primalMaximum, totemAspectNotes } from "./barbarianCore.js";
@@ -209,6 +209,7 @@ import {
   finishSamuraiTurn,
   useStormOmen,
   useStormSoul,
+  resolveStormFury,
   getClassFeatureState,
   applyLayOnHands,
   applySpeciesHpTrait,
@@ -1726,6 +1727,8 @@ async function launchSpellbookSpell(spellId, launchMode, { cost = "slot" } = {})
 }
 
 function classFeatureActivationLabel(feature) {
+  if (feature.id===STORM_FURY && stormEnvironment(getEnabledClassFeatures(profile || {}))==="tundra")
+    return "Attivazione dell’aura";
   const labelsById = {
     azione: "Azione",
     azione_bonus: "Azione bonus",
@@ -3745,7 +3748,24 @@ function renderClassFeatures() {
           });
           appendFeatureControl(button);
         }
-        if (feature.id===STORM_SOUL) {
+        if (feature.id===STORM_FURY) {
+          const choice=stormEnvironment(enabled);
+          const note=document.createElement("small");
+          note.textContent="Configura l’ambiente dell’Aura Tempestosa.";
+          appendFeatureControl(note);
+          if (choice) {
+            const {trigger,check,effect}=stormFuryRule(profile,choice);
+            const frost=choice==="tundra";
+            note.textContent=trigger+" · "+check+" · "+effect+". Seleziona un bersaglio entro 3 m senza copertura totale."
+              +(frost?" Deve essere visibile. Nessuna reazione.":" Usa la reazione solo se non hai già risolto l’avviso.");
+            if (isGM) for (const [save,label] of [["failed","TS fallito"],["passed","TS superato"]])
+              appendFeatureControl(classFeatureButton(label+(frost?"":" · reazione"),note.textContent,async()=>{
+                const targets=await OBR.player.getSelection();
+                if (targets?.length!==1) throw new Error("Seleziona un solo bersaglio nell’aura.");
+                return resolveStormFury(item.id,targets[0],choice,save);
+              },"Tempesta Furibonda · "+label));
+          }
+        } else if (feature.id===STORM_SOUL) {
           const choice=stormEnvironment(enabled);
           const note=document.createElement("small");
           note.textContent=stormSoulNotes[choice] || "Scegli l’ambiente dell’Aura Tempestosa nella scheda.";

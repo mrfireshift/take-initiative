@@ -37,7 +37,8 @@ import {
 } from "./effectsMutations.js";
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { PRESENCE, IMMUNE, checkPresenceTarget, presenceCheck } from "./berserker.js";
-import { STORM_AURA, STORM_SOUL, stormEnvironment, PULSE, stormStats, stormPulseChanges } from "./stormHerald.js";
+import { takesDeathSaveDamage } from "./deathSaveCore.js";
+import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, PULSE, stormStats, stormPulseChanges } from "./stormHerald.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { RECKLESS, checkReckless, primalMaximum } from "./barbarianCore.js";
@@ -1949,6 +1950,69 @@ export async function usePsiPower(sourceId,id) {
   }
   requireAppliedEffectsMutation(await runEffectsMutation(operations,options));
   if (id===MIND) await refreshConditionLabels([sourceId]);
+}
+
+export async function resolveStormFury(sourceId,targetId,choice,save) {
+  const sceneEpoch=currentSceneEpoch();
+  const [{creatureCanReact},items,{round,turnKey,state}]=await Promise.all([
+    import("./reactionCandidatesCore.js"),OBR.scene.items.getItems([...new Set([sourceId,targetId])]),currentTurnState()]);
+  const source=items.find(i=>i.id===sourceId),target=items.find(i=>i.id===targetId);
+  const meta=source?.metadata?.[META_KEY] || {},card=meta.initiativeCard;
+  const enabled=getEnabledClassFeatures(card || {});
+  const active=source && activeClassFeatureInstances(getClassFeatureState(source),round);
+  const aura=active?.find(i=>i.featureId===STORM_AURA && i.choiceId===choice);
+  if (!aura || !active.some(i=>i.featureId==="barbaro-ira" && aura.parentInstanceId===i.instanceId)
+    || stormEnvironment(enabled)!==choice || !enabled.some(f=>f.id===STORM_FURY))
+    throw new Error("Verifica l’ambiente e l’Ira attiva.");
+  const frost=choice==="tundra";
+  if (!target || target.layer!=="CHARACTER" || target.attachedTo || (!frost && sourceId===targetId)
+    || !(await idsWithinMetersOf(sourceId,[targetId],3,true)).length) throw new Error("Scegli una creatura nell’aura entro 3 m.");
+  if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+  if (!["failed","passed"].includes(save)) throw new Error("Indica il risultato del TS.");
+  const operations=[],metadataPatches=[];
+  if (frost) {
+    const turn=meta.pcAttackState?.monkTurn;
+    if (conditionInstancesForMeta(meta).some(c=>c.active!==false && c.condition==="Accecato"))
+      throw new Error("Serve una creatura visibile.");
+    if (!turnKey || turn?.turnKey!==turnKey || turn.stormFreeze ||
+      !(turn.bonus==="stormAura" || turn.bonus==="rage" && aura.startedTurnKey===turnKey))
+      throw new Error("Attiva prima l’aura. Una sola creatura per attivazione.");
+    metadataPatches.push({id:sourceId,fields:{pcAttackState:{mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+      value:{...meta.pcAttackState,monkTurn:{...turn,stormFreeze:true}}}}});
+  } else {
+    const spend=planReactionSpend({casterId:sourceId,casterName:source.name,conditions:meta.conditions,initiativeState:state});
+    if (!creatureCanReact(source) || !spend.applies || spend.alreadyUsed)
+      throw new Error(spend.message || "Serve una reazione disponibile.");
+    operations.push(...spend.operations);
+  }
+  const eventId=classFeatureStateOperationId("fury");
+  let effect="TS superato";
+  if (save==="failed" && choice==="deserto") {
+    const hp=target.metadata?.[META_KEY];
+    if (!Number.isFinite(hp?.hp) || !(hp.hpMax>0)) throw classFeatureError("hp-invalid");
+    const {level}=stormStats(card,choice);
+    const value=componentDamageAfterDefense(Math.floor(level/2),"full",damageDefenseFor(damageDefensesForItem(target,META_KEY),"fire"));
+    const change=calculateQuickHPChange({value,hp:hp.hp,hpMax:hp.hpMax,tempHp:hp.tempHp,deathSaveDamage:takesDeathSaveDamage(hp)});
+    effect=value+" danni da fuoco";
+    if (change.changed) operations.push({type:"hp:set",updates:[{itemId:targetId,hp:change.afterHP,hpMax:change.hpMax,
+      tempHp:change.afterTempHp,hpIntent:{mode:"damage",amount:value,eventId},
+      expectedHP:metadataFieldExpectation(hp,"hp"),expectedHPMax:metadataFieldExpectation(hp,"hpMax")}]});
+  } else if (save==="failed") {
+    effect=frost?"Velocità 0":"Prono";
+    operations.push({type:"condition:add",targetIds:[targetId],conditionName:effect,instanceIds:{[targetId]:eventId},
+      options:{sourceId,sourceName:source.name,type:"automatic",effectId:STORM_FURY,manualRemoval:true,
+        ...(frost?{expiry:{mode:"turn-start",actor:"source",actorId:sourceId,remaining:1,anchor:"next-turn"},
+          mechanics:{movement:{setMeters:0}},effectDetail:"Fino all’inizio del prossimo turno dell’Araldo."}:{})}});
+  }
+  const label="Tempesta Furibonda · "+effect;
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",label,sourceId,
+    targetIds:[...new Set([sourceId,targetId])],metadataPatches,
+    sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:state[field]}))}));
+  if (isCurrentSceneEpoch(sceneEpoch)) {
+    await refreshConditionLabels([sourceId,targetId]);
+    void emitMatchedClassFeatureVisual({featureId:STORM_FURY,casterId:sourceId,targetIds:[targetId],facts:{element:choice},eventId,sceneEpoch});
+  }
+  return label;
 }
 
 export async function useStormSoul(sourceId,choice) {

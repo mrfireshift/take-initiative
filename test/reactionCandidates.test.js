@@ -253,3 +253,25 @@ test("one prompt per event: several reactors, before then after; the same event,
   assert.equal(reactionEventSignature(area), reactionEventSignature({ ...area, targetIds: ["mage", "rogue"] }));
   assert.notEqual(reactionEventSignature(area), reactionEventSignature({ ...area, critical: true }));
 });
+
+test("BA7b3 · Deserto risponde al colpo subito, Mare a quello inflitto. La Tundra non consuma la reazione",()=>{
+  const path="barbaro-cammino-dell-araldo-della-tempesta",aura=path+"-aura-tempestosa",fury=path+"-tempesta-furibonda";
+  const prompts=(env,attacks=false,distance=3,roll=true)=>{
+    const hero=creature("hero",{...sheet([{classId:"barbaro",level:14,subclassId:path}],
+      ["barbaro-ira",aura,aura+"-"+env,fury],{card:{abilityModifiers:{con:4}}}),...pills(pill("Ira")),
+      classFeatureState:{instances:[{featureId:aura,choiceId:env,instanceId:"a"}]}});
+    return run(attacks?hitOn("orc",{attackerId:"hero",attackRoll:roll}):hitOn("hero",{attackRoll:roll}),
+      [hero,orc],{distance:()=>distance}).candidates.filter(c=>c.reactionId==="raging-storm");
+  };
+  for (const [choice,attacks] of [["deserto",false],["mare",true]]) {
+    const [option]=prompts(choice,attacks);
+    assert.deepEqual(option.targetIds,["orc"]);
+    assert.equal(option.stormChoice,choice);
+    assert.match(option.short,/CD 17/);
+    assert.deepEqual(prompts(choice,!attacks),[]);
+    assert.deepEqual(prompts(choice,attacks,3.01),[]);
+    assert.deepEqual(prompts(choice,attacks,3,false),[]);
+  }
+  assert.deepEqual(prompts("tundra"),[]);
+  assert.deepEqual(prompts("tundra",true),[]);
+});
