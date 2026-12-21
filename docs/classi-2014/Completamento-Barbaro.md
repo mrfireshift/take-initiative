@@ -22,7 +22,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA2 | Completato (BA2a–BA2d) | Ira, azione bonus, durata, concentrazione, attacchi, danni subiti e uscita anticipata. |
 | BA3 | Completato (BA3a–BA3b) | Attacco Irruento, Percezione del Pericolo, Istinto Ferino e dadi di Critico Brutale. |
 | BA4 | Completato (BA4a–BA4b) | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
-| BA5 | Aperto | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
+| BA5 | BA5a completato | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
 | BA6 | Aperto | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Aperto | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Aperto | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
@@ -81,3 +81,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - Dal 18° si possono indicare i punteggi esatti in Statistiche. Le prove di Forza in scheda, le contese in Attacchi e Telecinesi indicano il minimo disponibile. Un modificatore da solo lascia due punteggi possibili. L’importazione conserva i punteggi se coerenti con i modificatori forniti.
 - Al 20° spuntare Campione Primordiale soltanto se i punteggi indicati precedono l’aumento. Il +4 entro 24 aggiorna i modificatori, i TS derivati e la proposta di CA. Per il [massimo dei PF](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/using-ability-scores#Constitution) si moltiplica la variazione del modificatore di Costituzione per 20. Si può indicare il massimo precedente senza bonus temporanei e confermare in Capacità. Il comando controlla quel valore e lascia invariati i PF attuali e temporanei.
 - [Prove](../../test/barbarianTraining.test.js) di importazione, salvataggio, modificatori, livelli, Aiuto e Annulla. In Chrome sul VTT da For 20 e Cos 19 a 24 e 23, CA 20 con scudo e Des +2, TS For +13 e Cos +12, 20/50 PF diventati 20/90 senza un secondo aumento. Entrambe le build riuscite. Su 7769 test, Owlbear ne supera 7760 e ne salta 9, VTT ne supera 7768 e ne salta uno.
+
+## BA5a · Frenesia e Ira Incontenibile
+
+- Scegliere Frenesia entrando in Ira. Dal turno successivo la console propone un singolo attacco con arma in mischia come azione bonus. Consuma l’azione anche se manca. La chiusura dell’Ira applica l’Indebolimento.
+- Con Ira Incontenibile abilitata dal livello 6, l’Ira impedisce nuove applicazioni di Affascinato e Spaventato. Gli effetti già presenti restano memorizzati con la loro scadenza, sospesi fino all’uscita dall’Ira.
+- [Prove](../../test/barbarianRage.test.js) di turni, risorse, immunità, esclusioni e Annulla. In Chrome sul VTT un Berserker di 6° ha attivato Frenesia, ricevuto entrambe le immunità e consumato la sola azione bonus con un attacco mancato nel turno seguente. Entrambe le build riuscite. Su 7771 test, Owlbear ne supera 7762 e ne salta 9, VTT ne supera 7770 e ne salta uno.

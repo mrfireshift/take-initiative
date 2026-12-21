@@ -380,3 +380,66 @@ test("BA4a · l’archivio segue la CD fra scene e conserva gli effetti locali",
   assert.equal(next.conditions,undefined);
   assert.equal(actorStateRestoreMeta(next,actorStateFromMeta(local)).rageSaveDC,undefined);
 });
+
+const {pcAttackTargetConditionImmune}=await import("../src/pcAttackCore.js");
+const {monkAttackChoices,canCountAttacks}=await import("../src/monkTurn.js");
+const {hasEffectiveCondition}=await import("../src/conditionRulesCore.js");
+const after={...turn,round:turn.round+1};
+test("BA5a · Frenesia si sceglie entrando in Ira, un attacco bonus dal turno seguente",async()=>{
+  await scene(3);
+  meta("b").initiativeCard.quickActions=[sword];
+  await use();
+  await setTurn(after);
+  await assert.rejects(use(frenzy),/entrando in Ira/);
+  await scene(3);
+  meta("b").initiativeCard.quickActions=[sword];
+  await use(frenzy);
+  assert.equal(canCountAttacks(meta("b").initiativeCard),true);
+  const offered=(turnState,changes={})=>monkAttackChoices(items[0],turnState,{...sword,...changes},items[1]).some(c=>c.id==="frenzy");
+  assert.ok(!offered(turn));
+  await setTurn(after);
+  assert.ok(!offered(off));
+  assert.ok(!offered(after,{range:"ranged"}));
+  assert.ok(offered(after));
+  const args=()=>({action:sword,sourceItem:items[0],targetItem:items[1],turnState:after,
+    monkMode:"frenzy",attackInstanceId:"blade",outcome:"miss"});
+  const plan=buildPcAttackMutation(args());
+  await apply(plan.operations,plan.options);
+  assert.equal(meta("b").pcAttackState.monkTurn.bonus,"frenzy");
+  assert.ok(!offered(after));
+  assert.throws(()=>buildPcAttackMutation(args()),/bonus/);
+  await undo();
+  assert.ok(offered(after));
+  await runtime.deactivateClassFeature("b",active().instanceId);
+  assert.ok(!offered(after));
+  assert.ok(meta("b").conditions.instances.some(c=>c.condition==="Indebolimento"));
+});
+
+test("BA5a · Ira Incontenibile sospende gli effetti già presenti, impedisce i nuovi e rispetta Annulla",async()=>{
+  for(const [level,enabled] of [[5,true],[6,false],[6,true]]) {
+    await scene(level);
+    if(enabled) meta("b").initiativeCard.enabledClassFeatureIds.push("barbaro-cammino-del-berserker-ira-incontenibile");
+    const conditions=()=>meta("b").conditions.instances;
+    const effective=name=>hasEffectiveCondition(conditions(),name);
+    const add=conditionName=>({type:"condition:add",targetIds:["b"],conditionName,options:{sourceId:"t",expiry:{mode:"manual"}}});
+    await apply([add("Affascinato"),add("Spaventato")]);
+    assert.ok(effective("Affascinato"));
+    await use();
+    const immune=level>=6 && enabled;
+    assert.equal(pcAttackTargetConditionImmune(items[0],"Affascinato"),immune);
+    assert.equal(effective("Affascinato"),!immune);
+    assert.equal(effective("Spaventato"),!immune);
+    assert.ok(conditions().some(c=>c.condition==="Affascinato"));
+    if (!immune) continue;
+    const before=conditions().length;
+    const second=add("Spaventato");
+    second.options.sourceId="second";
+    await apply([second,add("Affascinato"),add("Avvelenato")]);
+    assert.equal(conditions().length,before+1);
+    assert.ok(effective("Avvelenato"));
+    await runtime.deactivateClassFeature("b",active().instanceId);
+    assert.ok(effective("Affascinato") && effective("Spaventato"));
+    await undo();
+    assert.ok(!effective("Affascinato") && !effective("Spaventato"));
+  }
+});

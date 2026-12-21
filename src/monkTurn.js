@@ -19,6 +19,7 @@ import { ARMS, VISAGE, AWAKENED, ARC, SHIELD, BOLT, SHOT, SHARPEN, DRUNKEN, FREN
 import { monkSummary } from "./monkCore.js";
 
 const META = ID + "/meta";
+const BERSERKER_FRENZY="barbaro-cammino-del-berserker-frenesia";
 const FLURRY = "monaco-ki-raffica-di-colpi";
 const BONUS = new Map([["barbaro-ira","rage"],[BULWARK,"bulwark"],[ADEPT,"leap"],[POWER,"recover"],[GIANT,"giant"],[FROST,"frost"],[HILL,"hill"],[STORM,"storm"],[SPIRIT,"spirit"],[BOND,"bond"],[SECOND_WIND,"windHeal"],[ARMS,"astral"],[VISAGE,"astral"],[AWAKENED,"astral"],[ARC,"arc"],[SHIELD,"light"],[SHOT,"shot"],[SHARPEN,"sharpen"],[SHADOW_STEP,"shadow"],[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
 const has = (card,id) => getEnabledClassFeatures(card).some(f => f.id === id);
@@ -67,7 +68,8 @@ export function attackFocus(item,target,focus,outcome,rollsToHit) {
 }
 
 export function canCountAttacks(card) {
-  return !!card?.characterBuild?.some(c=>["monaco","guerriero"].includes(c.classId)) || monkAttackLimit(card)>1;
+  return !!card?.characterBuild?.some(c=>["monaco","guerriero"].includes(c.classId)) || monkAttackLimit(card)>1
+    || !!card?.characterBuild?.some(c=>c.subclassId==="barbaro-cammino-del-berserker" && c.level>=3) && has(card,BERSERKER_FRENZY);
 }
 
 export function monkAttackLimit(card,item=null,attack=null,state={}) {
@@ -184,6 +186,16 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
   if (!own) return {reason:"Solo nel turno del personaggio."};
   if (outside || attack?.source || attack?.save || attack?.spell || attack?.cantrip || attack?.mode)
     return {reason:"Un incantesimo, una reazione o un attacco isolato non sono l’azione Attacco."};
+  if (mode==="frenzy") {
+    const pills=meta.conditions?.instances ?? meta.conditions;
+    const frenzy=Array.isArray(pills) && pills.find(c=>c.active!==false && c.effectId===BERSERKER_FRENZY);
+    if (!frenzy || !has(card,BERSERKER_FRENZY) || attack.range!=="melee" || attack.spellAttack ||
+        !pills.some(c=>c.active!==false && c.effectId==="barbaro-ira")) return {reason:"Serve Frenesia e un attacco con arma in mischia."};
+    if (frenzy.appliedAt?.turnKey===state.turnKey || (!frenzy.appliedAt?.turnKey && frenzy.appliedAt?.round===turnState.round))
+      return {reason:"Frenesia dal prossimo turno."};
+    if (state.bonus) return {reason:bonusBlocker(state,mode)};
+    return {label:"Frenesia · azione bonus",next:{...state,bonus:mode,immediate:false}};
+  }
   if (["rapid","rapid-surge","rapid-extra"].includes(mode)) {
     if (!targetId || attack.id===BOLT || attack.spellAttack || !has(card,RAPID))
       return {reason:"Colpo Rapido richiede un attacco con arma nel tuo turno."};
@@ -291,7 +303,7 @@ export function spiritAdvantage(item,attack,mode) {
 }
 
 export function monkAttackChoices(item, turnState, attack, targetItem = null) {
-  return ["attack","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table"].flatMap(id => {
+  return ["attack","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table","frenzy"].flatMap(id => {
     const plan = monkAttackPlan(item,turnState,attack,id,false,targetItem?.id,targetItem);
     return plan.reason ? [] : [{id,label:plan.label}];
   });

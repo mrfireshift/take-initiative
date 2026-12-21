@@ -30,8 +30,16 @@ export function hasEffectiveCondition(instances, conditionName) {
     .some((instance) => conditionKey(instance) === wanted);
 }
 
+// Mindless Rage suspends pre-existing effects. Their original duration keeps running.
+export function rageImmunities(instances) {
+  const rage=Array.isArray(instances) && instances.find(c=>c?.active!==false && c?.effectId==="barbaro-ira");
+  const names=rage?.mechanics?.conditionImmunities;
+  return Array.isArray(names) ? names : [];
+}
+
 export function getEffectiveConditionInstances(instances = []) {
-  const explicit = activeInstances(instances).map((instance) => ({ ...instance }));
+  const suspended=rageImmunities(instances).map(conditionKey);
+  const explicit = activeInstances(instances).filter(c=>!suspended.includes(conditionKey(c))).map((instance) => ({ ...instance }));
   const explicitKeys = new Set(explicit.map(conditionKey));
   const effective = [...explicit];
   const derivedByKey = new Map();

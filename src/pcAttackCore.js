@@ -53,6 +53,7 @@ import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { frostBonus } from "./runeKnight.js";
+import { rageImmunities } from "./conditionRulesCore.js";
 import { rageActivityFields, rageCastingBlock } from "./barbarianRage.js";
 import { warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkStrike } from "./monkTurn.js";
 import { coverSave, STRIKE, ADEPT, withThrust } from "./psiWarrior.js";
@@ -120,7 +121,7 @@ export function pcAttackTargetConditionImmune(item, condition) {
   // Trasformazioni, lotto W3b (G27): a form's immunities join the creature's own.
   const form = activeTransformation(item?.metadata?.[META_KEY])?.form?.conditionImmunities;
   const wanted = String(condition || "").trim().toLocaleLowerCase("it");
-  return !!wanted && [...(Array.isArray(monster) ? monster : []), ...(Array.isArray(form) ? form : []), ...creatureConditionImmunities(card)]
+  return !!wanted && [...(Array.isArray(monster) ? monster : []), ...(Array.isArray(form) ? form : []), ...rageImmunities(conditionInstancesOf(item)), ...creatureConditionImmunities(card)]
     .some((name) => String(name || "").trim().toLocaleLowerCase("it") === wanted);
 }
 

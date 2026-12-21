@@ -2488,6 +2488,9 @@ export async function activateClassFeature({
     const active = activeClassFeatureInstances(currentState, turnState.round);
     const alreadyActive = active.some((entry) => entry.featureId === feature.id);
     const parentActive = active.some((entry) => entry.featureId === autoActivateParentFeatureId);
+    const parent=active.find(entry=>entry.featureId===autoActivateParentFeatureId);
+    if (parent && turnState.turnKey && parent.startedTurnKey!==turnState.turnKey)
+      throw new Error("Scegli Frenesia entrando in Ira.");
     if (!alreadyActive && !parentActive) {
       prerequisiteResults.push(await activateClassFeature({
         sourceId: sourceItem.id,
@@ -2583,6 +2586,12 @@ export async function activateClassFeature({
     sourceItem.name,
     profile.characterBuild,
   ));
+  if (feature.id==="barbaro-ira" && getEnabledClassFeatures(profile).some(f=>f.id==="barbaro-cammino-del-berserker-ira-incontenibile")) {
+    for (const pill of additions) if (pill.effectId===feature.id && pill.targetId===sourceId) {
+      pill.mechanics={...pill.mechanics,conditionImmunities:["Affascinato","Spaventato"]};
+      pill.effectDetail="Ira Incontenibile · immunità a fascino e paura. Effetti già in corso sospesi.";
+    }
+  }
   if (feature.id===ARMS && withVisage) {
     const visage = getEnabledClassFeatures(profile).find(f=>f.id===VISAGE);
     if (!visage) throw new Error("Volto del Sé Astrale non disponibile.");
@@ -2738,7 +2747,7 @@ export async function activateClassFeature({
       kind: "class-feature",
       label: `Capacità: ${feature.name}`,
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(stone || reckless || (feature.id==="barbaro-ira" && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(stone || reckless || (autoActivateParentFeatureId && turnState.turnKey) || (feature.id==="barbaro-ira" && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,
