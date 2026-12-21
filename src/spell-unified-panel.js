@@ -52,7 +52,7 @@ import {
 } from "./spells-srd.js";
 import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
 import { getSpeciesSpellFeature, planSpeciesSpellCost, speciesSpellCast, speciesSpellFeatureId } from "./speciesInnateSpellCore.js";
-import { SHADOW_ARTS } from "./monkOptions.js";
+import { EMPTY_BODY, SHADOW_ARTS } from "./monkOptions.js";
 import { monkCastEnds } from "./monkHandCore.js";
 import { isWarlockSpell } from "./warlockOptions.js";
 import { WRITING, signed } from "./warlockLinks.js";
@@ -579,6 +579,11 @@ export function bootSpellUnifiedPanel(
         ? ` · usi ${speciesCast.uses.current}/${speciesCast.uses.maximum}` : "";
       const dc = speciesCast.dc !== null ? ` · CD ${speciesCast.dc} (${speciesCast.abilityLabel})` : "";
       const ki = speciesCast.feature.innateSpell.ki;
+      if (Number.isInteger(ki) && speciesCast.self && model.targets) {
+        const ids = state.session.targetIds || [];
+        model.targets.countLabel = ids.length === 1 && ids[0] === caster?.id ? "Solo il Monaco" : "Seleziona solo il Monaco";
+        model.targets.limit = {...model.targets.limit,maximum:1,effectiveMaximum:1,bypassable:false};
+      }
       const invocation = isWarlockSpell(speciesCast.feature);
       const cost = speciesCast.total ? `Arcano ${speciesCast.slotLevel}° · totali ${speciesCast.total.current}/${speciesCast.total.maximum}`
         : speciesCast.feature.innateSpell.pact ? "Patto + uso" : uses ? "Uso" : "Senza slot";
@@ -595,7 +600,7 @@ export function bootSpellUnifiedPanel(
         label: "Spendi",
         value: "species",
         options: [{ value: "species", label: Number.isInteger(ki)
-          ? speciesCast.feature.name + " · " + (ki ? ki + " ki" : "gratis") + dc
+          ? speciesCast.feature.name + " · " + (ki ? ki + " ki" : "gratis") + (speciesCast.self ? " · personale" : dc)
           : invocation
           ? [cost + dc + uses, speciesCast.feature.innateSpell.note].filter(Boolean).join(" · ")
           : `Uso di specie${dc}${uses}` }],
@@ -647,7 +652,7 @@ export function bootSpellUnifiedPanel(
       : null;
     const speciesCast = speciesCastFor(caster, spell?.id);
     const origin = getSpeciesSpellFeature(speciesSpellFeatureId(quickActionId));
-    if ((origin?.innateSpell?.elemental || origin?.id === SHADOW_ARTS || (isWarlockSpell(origin) && (origin.innateSpell?.spellId === spell?.id || !origin.innateSpell))) && !speciesCast) {
+    if ((origin?.innateSpell?.elemental || origin?.id === EMPTY_BODY || origin?.id === SHADOW_ARTS || (isWarlockSpell(origin) && (origin.innateSpell?.spellId === spell?.id || !origin.innateSpell))) && !speciesCast) {
       patchSession({ feedback: { state: "error", message: "Privilegio non più disponibile. Riapri il lancio dalla scheda." } }, { clearFeedback: false });
       return null;
     }
@@ -694,8 +699,9 @@ export function bootSpellUnifiedPanel(
         phase: state.session.phase,
       });
     if ((isWarlockSpell(speciesCast?.feature) || Number.isInteger(speciesCast?.feature.innateSpell.ki)) && (cost.exhausted ||
+      (speciesCast.feature.id === EMPTY_BODY && state.session.targetIds.length !== 1) ||
       (speciesCast.self && state.session.targetIds.some(id => id !== caster.id)))) {
-      patchSession({ feedback: { state: "error", message: cost.message || (speciesCast.feature.innateSpell.elemental ? "Questa disciplina ha effetto solo sul Monaco." : "Questa supplica ha effetto solo su chi la lancia.") } }, { clearFeedback: false });
+      patchSession({ feedback: { state: "error", message: cost.message || (Number.isInteger(speciesCast.feature.innateSpell.ki) ? "Questa capacità ha effetto solo sul Monaco." : "Questa supplica ha effetto solo su chi la lancia.") } }, { clearFeedback: false });
       return null;
     }
     if (cost.exhausted && !await askCast(operation, {

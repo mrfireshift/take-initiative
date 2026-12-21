@@ -1824,6 +1824,19 @@ export function prepareSpellThiefFeatureActivation({
   };
 }
 
+export async function resolveMonkPrivilege(sourceId,featureId,instanceId) {
+  const sceneEpoch = currentSceneEpoch();
+  const {monkHighLevelOperation} = await import("./monkDefenseCore.js");
+  const [actor] = await OBR.scene.items.getItems([sourceId]);
+  const operation = monkHighLevelOperation(actor,featureId,instanceId);
+  if (!operation || !isCurrentSceneEpoch(sceneEpoch)) throw new Error("Verifica il privilegio, la condizione e il ki attuale.");
+  const mutation = await runEffectsMutation([operation],{
+    kind:"class-feature",label:getClassFeatureDefinition(featureId).name,targetIds:[sourceId],sceneEpoch,
+  });
+  requireAppliedEffectsMutation(mutation);
+  await refreshConditionLabels([sourceId]);
+}
+
 export async function applyMonkDiscipline({sourceId,featureId,ki,roll,outcome,prone,meters}={}) {
   const sceneEpoch = currentSceneEpoch();
   const {planMonkDiscipline} = await import("./monkElementCore.js");

@@ -172,6 +172,7 @@ import {
 import {
   activateClassFeature,
   resolvePactIntervention,
+  resolveMonkPrivilege,
   applyMonkDiscipline,
   applySorcerousRestoration,
   applyEldritchMaster,
@@ -200,7 +201,8 @@ import { FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
 import { speciesHealDice, speciesHpTraitAmount, speciesHpTraitAmountLabel, speciesReductionHint } from "./speciesHpTraitCore.js";
 import { speciesSpellCast, speciesSpellActionId, speciesSpellOpenRequest, speciesTraitSave } from "./speciesInnateSpellCore.js";
 import { ADEPT_ABILITIES } from "./featCatalog.js";
-import { SHADOW_ARTS, shadowSpells, monkSpellFeature, WHIP, AIR_FIST } from "./monkOptions.js";
+import { stillnessChoices, monkHighLevelOperation } from "./monkDefenseCore.js";
+import { STILLNESS, DIAMOND, PERFECT, EMPTY_BODY, SHADOW_ARTS, shadowSpells, monkSpellFeature, WHIP, AIR_FIST } from "./monkOptions.js";
 import { ARCANUM, MASTER, arcanumLevels, chosenArcanum, isWarlockSpell, invocationRuleId } from "./warlockOptions.js";
 import { perfBootPage } from "./perfProbe.js";
 import { rulesTextBlock } from "./rulesTextView.js";
@@ -2565,7 +2567,8 @@ function buildSpeciesSpellControls(feature, state) {
   const ki = feature.innateSpell.ki;
   if (Number.isInteger(ki)) {
     const dc = cast?.dc ? " · CD " + cast.dc + " (Sag)" : "";
-    note.textContent = spellbookSpell(feature.innateSpell.spellId).label + " · " + (ki ? ki + " ki" : "gratis") + dc;
+    note.textContent = spellbookSpell(feature.innateSpell.spellId).label + " · " + (ki ? ki + " ki" : "gratis")
+      + (feature.innateSpell.self ? " · solo su di sé" : dc);
   } else if (isWarlockSpell(feature)) {
     const spell = spellbookSpell(feature.innateSpell.spellId);
     note.textContent = [spell.label, feature.innateSpell.self && "su di sé", note.textContent, feature.innateSpell.note]
@@ -3414,7 +3417,25 @@ function renderClassFeatures() {
             () => resolvePactIntervention({sourceId:item.id,featureId:pactId,damage:Number(damage.value),meters:Number(meters.value)}),
             feature.name + " · risolto."));
         }
-        if (isGM && !referenceOnly) {
+        if (isGM && feature.id === STILLNESS) {
+          for (const [index,c] of stillnessChoices(item).entries()) {
+            const origin = [c.spellName,c.sourceName].filter(Boolean).join(" · ");
+            appendFeatureControl(classFeatureButton("Termina " + (c.condition || c.name) + " · " + (index+1)
+              + (origin ? " · " + origin : ""), c.effectDetail || "Azione",
+              () => resolveMonkPrivilege(item.id,feature.id,c.id),"Mente Lucida · effetto terminato."));
+          }
+        }
+        if (isGM && (feature.id === PERFECT || feature.id === DIAMOND)) {
+          const regain = feature.id === PERFECT;
+          appendFeatureControl(classFeatureButton(regain ? "Ho tirato iniziativa · +4 ki" : "Ripeti il TS fallito · 1 ki",
+            regain ? "Solo a riserva vuota" : "Usa il secondo risultato",
+            () => resolveMonkPrivilege(item.id,feature.id),regain ? "Recuperati 4 ki." : "Speso 1 ki. Usa il nuovo esito.",
+            !monkHighLevelOperation(item,feature.id)));
+        }
+        if (isGM && feature.id === EMPTY_BODY) {
+          appendFeatureControl(buildSpeciesSpellControls(monkSpellFeature(feature,"astral-projection"),state));
+        }
+        if (isGM && !referenceOnly && feature.id !== DIAMOND) {
           const adapter = String(feature.runtimeSupport?.adapter || "").trim();
           if (adapter === "lay-on-hands") {
             appendFeatureControl(buildLayOnHandsControls(feature, state));

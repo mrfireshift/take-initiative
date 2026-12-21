@@ -69,7 +69,7 @@ function zoneResolution(overrides = {}) {
   });
 }
 
-function planForZone({ outcome, damageRoll = 0, targetMeta = {}, resolution = zoneResolution() }) {
+function planForZone({ outcome, diamondSoul = false, damageRoll = 0, targetMeta = {}, resolution = zoneResolution() }) {
   return buildReminderResolutionPlan({
     notice: {
       activationId: "zone-activation",
@@ -77,12 +77,29 @@ function planForZone({ outcome, damageRoll = 0, targetMeta = {}, resolution = zo
       resolution,
     },
     items: sceneItems(targetMeta),
+    diamondSoul,
     outcome,
     damageRoll,
     sceneMetadata: { [STATE_KEY]: { round: 1, current: 0 } },
     now: 100,
   });
 }
+
+test("Anima Adamantina registra il secondo esito e il costo nello stesso comando", () => {
+  const targetMeta = {hp:12,hpMax:12,initiativeCard:{characterBuild:[{classId:"monaco",level:14}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:["monaco-ki","monaco-anima-adamantina"]}};
+  const spend = op => op.type === "class-feature:adjust-resource";
+  for (const outcome of ["passed","failed"]) {
+    const plan = planForZone({outcome,damageRoll:6,targetMeta,diamondSoul:true});
+    assert.equal(plan.status,"ready");
+    assert.deepEqual(plan.operations.filter(spend).map(op=>op.adjustment.delta),[-1]);
+    assert.equal(plan.operations.some(op=>op.type === "condition:add"),outcome==="failed");
+    assert.ok(!planForZone({outcome,damageRoll:6,targetMeta}).operations.some(spend));
+  }
+  assert.equal(planForZone({outcome:"immune",diamondSoul:true,targetMeta}).status,"unsupported");
+  targetMeta.classFeatureState = {resources:{"monaco-punti-ki":{current:0}}};
+  assert.equal(planForZone({outcome:"passed",damageRoll:6,diamondSoul:true,targetMeta}).status,"unsupported");
+});
 
 test("i controlli di risoluzione sono disponibili solo al GM", () => {
   assert.deepEqual(

@@ -1,3 +1,7 @@
+export const STILLNESS = "monaco-mente-lucida";
+export const DIAMOND = "monaco-anima-adamantina";
+export const PERFECT = "monaco-perfezione-interiore";
+export const EMPTY_BODY = "monaco-corpo-vuoto";
 const SHADOW = "monaco-via-dell-ombra-";
 export const SHADOW_ARTS = SHADOW + "arti-dell-ombra";
 export const SHADOW_STEP = SHADOW + "passo-dell-ombra";
@@ -28,6 +32,11 @@ const elementalSpells = new Map([
 ]);
 
 export function monkSpellFeature(feature, spellId, level, slotLevel) {
+  if (feature?.id === EMPTY_BODY) {
+    if (spellId !== "astral-projection") return null;
+    return {...feature, innateSpell:{spellId,slotLevel:9,ability:"wis",ki:8,self:true},
+      resourceCosts:[{poolId:"monaco-punti-ki",amount:8}]};
+  }
   const spell = feature?.innateSpell;
   if (spell?.elemental) {
     if (spellId && spell.spellId !== spellId) return null;
@@ -55,6 +64,11 @@ export const monkPools = [{
 }];
 
 export function withMonkRules(feature) {
+  if (feature.id === "monaco-purezza-del-corpo") {
+    return {...feature,passiveMechanics:{...feature.passiveMechanics,diseaseImmunity:true}};
+  }
+  if (feature.id === EMPTY_BODY) return {...feature,effectPlan:{...feature.effectPlan,
+    detail:"Per 1 minuto invisibile e resistente a tutti i danni tranne forza. In alternativa, Proiezione Astrale personale per 8 ki."}};
   const element = feature.id.startsWith(ELEMENTS) && elementalSpells.get(feature.id.slice(ELEMENTS.length));
   if (element) {
     const [spellId,slotLevel,upcast=false,self=false] = element;

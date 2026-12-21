@@ -2,7 +2,7 @@
 
 [Audit M0](Audit-Monaco-2014.md) · [Avanzamento delle dodici classi](README.md) · [Lotti comuni](Piano-classi-2014.md)
 
-**Stato** · M0–M7b completati. Prossimo lotto M8.
+**Stato** · M0–M8 completati. Prossimo lotto M9a.
 
 Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Monk) e del [multiclasse](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/customization-options#ClassFeatures). Per Difesa Senza Armatura si considera l’ordine delle classi nella scheda.
 
@@ -17,7 +17,7 @@ Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond
 | M6 | Completato | Via dell’Ombra e lancio con ki | M1, M3, C4 | C3, C5, C11 |
 | M7a | Completato | Via dei Quattro Elementi, scelte e dodici lanci | M1, M3, M6 | C1, C5, C11 |
 | M7b | Completato | Cinque discipline senza lancio | M3, M7a | C5, C6, C9 |
-| M8 | Da fare | Privilegi superiori, recuperi e competenze | M1, M4, M6 | C7–C9 |
+| M8 | Completato | Privilegi superiori, recuperi e competenze | M1, M4, M6 | C7–C9 |
 | M9 | Da fare | Cinque tradizioni delle espansioni e quattro opzioni di Tasha | M1–M8 | C5–C9, C11 |
 | M10 | Da fare | Collaudo dei profili e aggiornamento dell’audit | M1–M9 | C0, C11 |
 
@@ -143,6 +143,13 @@ In Modifica, controllare le scelte segnalate anche sulle importazioni. Dal 6° i
 - Per Anima Adamantina provare i sei TS al 13° e al 14°, il nuovo tiro dopo fallimento e la spesa di 1 ki una volta. Segnalare gli effetti di competenze già possedute.
 - Per Corpo Vuoto distinguere 4 ki per invisibilità e resistenze da 8 ki per Proiezione Astrale personale. Provare scadenza, danno da forza e una seconda fonte di invisibilità.
 - Per Perfezione Interiore al 20° verificare un solo recupero di 4 ki quando si tira iniziativa a zero. Provare 1 ki residuo, cambio turno, nuovo round, riapertura del tracker e annullamento. Nessuno di questi eventi deve simulare un nuovo tiro.
+
+**Esito M8** · Entrambe le build riuscite. Su 7.618 prove, Owlbear ne supera 7.609 e ne salta 9, VTT ne supera 7.617 e ne salta una. [Prove sui privilegi](../../test/monkHighLevels.test.js) e [sui promemoria](../../test/reminderResolutionCore.test.js). Tutte le 49 voci PHB hanno almeno una funzione o una scelta. I quattro ausili sono Sintonia, Forma del Fiume, Lingua e Corpo Senza Tempo.
+
+- In Chrome nel VTT, Mente Lucida rimuove Spaventato e lascia Affascinato. Il GM verifica di poter agire e sceglie la fonte. Purezza del Corpo impedisce le nuove malattie identificate, oltre alle difese contro il veleno. Si conservano i danni indipendenti dalla malattia.
+- Anima Adamantina aggiunge le competenze mancanti senza sommarle due volte. Nei promemoria di TS indicare il secondo risultato e spuntare la spesa. Per i tiri risolti altrove usare la scheda. In Chrome, da 4 a 3 ki.
+- Corpo Vuoto mantiene il comando da 4 ki. Il lancio separato di Proiezione Astrale impone il solo Monaco. Verificato in Chrome da 20 a 12 ki, con ripristino tramite Annulla.
+- Il tiro di iniziativa al tavolo va dichiarato da Capacità. Il pulsante di Perfezione Interiore passa da 0 a 4 ki e si disabilita. Anche il comando controlla il saldo. Riaperture, passaggi di turno e modifiche dell’ordine non sono tiri.
 
 ### M9 · Xanathar e Tasha
 

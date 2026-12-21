@@ -95,7 +95,7 @@ export function componentDamageAfterDefense(inputAmount, outcomeFactor, defense)
 // of Body: Avvelenato), evasion the rogue's, the monk's and the hunter's Evasion. The catalog is read at call time only: the
 // modules import each other.
 const PASSIVE_DEFENSE_FIELDS = Object.freeze(["damageDefenses", "damageDefensesByOption", "nonmagicalDamageDefenses", "spellDamageResistance",
-  "conditionImmunities", "evasion"]);
+  "conditionImmunities", "diseaseImmunity", "evasion"]);
 let passiveDefenseFeatures = null;
 // A feat's passive defenses (Infernal Constitution, lot F7-1 of docs/STUDIO_TALENTI.md) count as a class feature's, the feat
 // on the card being enough.
@@ -118,6 +118,7 @@ function classFeaturePassiveProfile(card) {
     nonmagical: mergeDamageDefenses(...features.map((feature) => feature.passiveMechanics.nonmagicalDamageDefenses)),
     spellResistance: features.some((feature) => feature.passiveMechanics.spellDamageResistance === true),
     conditionImmunities: [...new Set(features.flatMap((feature) => feature.passiveMechanics.conditionImmunities || []))],
+    diseaseImmune: features.some(feature => feature.passiveMechanics.diseaseImmunity === true),
     evasion: features.some((feature) => feature.passiveMechanics.evasion === true),
   };
 }
@@ -126,6 +127,9 @@ export function classFeaturePassiveDamageDefenses(card) {
 }
 export function classFeatureNonmagicalDamageDefenses(card) {
   return classFeaturePassiveProfile(card)?.nonmagical ?? null;
+}
+export function diseaseImmune(card) {
+  return classFeaturePassiveProfile(card)?.diseaseImmune === true;
 }
 export function classFeatureConditionImmunities(card) {
   return classFeaturePassiveProfile(card)?.conditionImmunities ?? [];

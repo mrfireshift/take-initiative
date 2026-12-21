@@ -1,4 +1,5 @@
-import { slowFallReduction } from "./monkDefenseCore.js";
+import { DIAMOND } from "./monkOptions.js";
+import { slowFallReduction, monkHighLevelOperation } from "./monkDefenseCore.js";
 import { setPicture } from "./iconGlyph.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID, REMINDER_HISTORY_REARM_CHANNEL, RUNTIME_CACHE_CLEANUP_CHANNEL } from "./constants.js";
@@ -187,6 +188,7 @@ const resolutionDrafts = new Map<string, {
   outcome: string;
   damageRoll: string;
   slowFall: boolean;
+  diamondSoul: boolean;
   turbineSize: string;
   turbineStrengthOutcome: string;
   ignoredDefenses: string[];
@@ -433,6 +435,7 @@ function resolutionDraftFor(activationId: string) {
     outcome: "",
     damageRoll: "",
     slowFall: false,
+    diamondSoul: false,
     // Twilight Sanctuary: the condition the creature drops (outcome REMINDER_REMOVE_CONDITION_OUTCOME).
     removeCondition: "",
     turbineSize: "",
@@ -896,6 +899,18 @@ function buildResolutionControls(line: HTMLElement, row: any) {
   }
 
   const outcomes = document.createElement("div");
+  if (defenseTargetId && row.resolution?.save?.ability && !row.resolution.mode) {
+    void OBR.scene.items.getItems([defenseTargetId]).then(([actor]) => {
+      if (!monkHighLevelOperation(actor,DIAMOND)) { draft.diamondSoul = false; return; }
+      const label = document.createElement("label");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = draft.diamondSoul;
+      box.addEventListener("change", () => { draft.diamondSoul = box.checked; });
+      label.append(box," Anima Adamantina · dopo un fallimento spendi 1 ki e indica il secondo esito");
+      outcomes.before(label);
+    }).catch(() => { draft.diamondSoul = false; });
+  }
   outcomes.className = "zone-resolution-outcomes";
 
   const refreshSelection = () => {
@@ -1019,6 +1034,7 @@ function buildResolutionControls(line: HTMLElement, row: any) {
         outcome: draft.outcome,
         damageRoll: draft.damageRoll,
         ...(draft.slowFall ? { slowFall: true } : {}),
+        ...(draft.diamondSoul ? { diamondSoul:true } : {}),
         ...(draft.removeCondition ? { removeCondition: draft.removeCondition } : {}),
         ...(draft.ignoredDefenses.length ? { ignoredDefenses: draft.ignoredDefenses } : {}),
         ...(turbine ? {

@@ -1,10 +1,12 @@
 import { ID } from "./constants.js";
 import { characterClassLevel } from "./classFeatureCore.js";
-import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { STILLNESS, DIAMOND, PERFECT } from "./monkOptions.js";
+import { conditionKey } from "./conditionRulesCore.js";
+import { CLASS_FEATURE_RESOURCE_POOL_BY_ID, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { ZONE_FALL_EFFECT_ID } from "./zoneLandingCore.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
-import { monkSummary } from "./monkCore.js";
+import { KI_POOL, monkSummary } from "./monkCore.js";
 import { reactionConditionOptions, initiativeTurnCreatureId, hasReactionUsed, reactionBlocked } from "./reactionTrackerCore.js";
 
 const meta = item => item?.metadata?.[ID + "/meta"] || {};
@@ -15,6 +17,25 @@ function active(item) {
 function levelFor(item, featureId) {
   const card = meta(item).initiativeCard || {};
   return getEnabledClassFeatures(card).some(f => f.id === featureId) ? characterClassLevel(card.characterBuild,"monaco") : 0;
+}
+
+export function stillnessChoices(item) {
+  return active(item).filter(c => c.id && ["affascinato","spaventato"].includes(conditionKey(c)));
+}
+
+export function monkHighLevelOperation(item, featureId, instanceId) {
+  if (!levelFor(item,featureId)) return null;
+  if (featureId === STILLNESS) {
+    if (!stillnessChoices(item).some(c => c.id === instanceId)) return null;
+    return {type:"condition:remove-instances",targetIds:[item.id],removals:[{itemId:item.id,instanceId}]};
+  }
+  const {initiativeCard:profile,classFeatureState} = meta(item);
+  const {current} = monkSummary(profile,classFeatureState);
+  const regain = featureId === PERFECT;
+  if (regain ? current !== 0 : featureId !== DIAMOND || current < 1) return null;
+  return {type:"class-feature:adjust-resource",sourceId:item.id,operationId:featureId+"-"+item.id,
+    pool:CLASS_FEATURE_RESOURCE_POOL_BY_ID.get(KI_POOL),characterBuild:profile.characterBuild,
+    adjustment:{delta:regain ? 4 : -1},...(regain ? {requireEmpty:true} : {requireAvailable:true})};
 }
 
 export function slowFallReduction(item, instanceId) {

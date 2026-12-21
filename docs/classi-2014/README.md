@@ -4,12 +4,12 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11 e M0–M7b
+## Risultato dopo C0–C2, W1–W11 e M0–M8
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
-| Tutte le classi | 440 | 200 | 58 | 31 | 151 |
-| Monaco e tre tradizioni | 49 | 39 | 2 | 4 | 4 |
+| Tutte le classi | 440 | 202 | 60 | 31 | 147 |
+| Monaco e tre tradizioni | 49 | 41 | 4 | 4 | 0 |
 | Warlock e tre patroni | 54 | 44 | 7 | 3 | 0 |
 | Di cui suppliche | 32 | 28 | 4 | 0 | 0 |
 
@@ -21,11 +21,11 @@ Il [piano W6–W11](Completamento-Warlock.md) descrive i comandi e i controlli m
 
 Il Warlock non ha più voci PHB limitate alla scheda. Restano al tavolo le decisioni narrative, gli inneschi non osservabili, la verifica delle deroghe, la geometria degli spostamenti e parte della gestione del famiglio. Occorre ancora confrontare i testi integrali delle espansioni non disponibili e fare la prova in stanza prima di pubblicare su Owlbear.
 
-### Monaco · M0–M7b completati
+### Monaco · M0–M8 completati
 
-L’[audit del Monaco](Audit-Monaco-2014.md) confronta 49 voci PHB, 17 di Xanathar e 13 di Tasha su otto tradizioni. Dopo M7b le meccaniche del PHB passano da 13 a 39. Restano 2 ausili, 4 scelte e 4 voci di sola scheda. Mancano ancora i quattro privilegi opzionali di Tasha, previsti in M9.
+L’[audit del Monaco](Audit-Monaco-2014.md) confronta 49 voci PHB, 17 di Xanathar e 13 di Tasha su otto tradizioni. Dopo M8 le meccaniche del PHB passano da 13 a 41. Restano 4 ausili, 4 scelte e 0 voci di sola scheda. Mancano ancora i quattro privilegi opzionali di Tasha, previsti in M9.
 
-Il [piano M0–M10](Completamento-Monaco.md) descrive come configurare equipaggiamento e attacchi, usare il ki e registrare le alternative dell’azione bonus. M4 copre le difese, la presa e il rilancio dei proiettili. M5 integra la Via della Mano Aperta. M6 collega la Via dell’Ombra al pannello incantesimi e alla mappa. M7a collega le 12 discipline magiche a scelte, ki e lancio. M7b completa le altre cinque discipline. Segue M8, privilegi superiori e competenze. Per ripetere i controlli eseguire `node scripts/audit-monk2014.mjs` e `node --test test/monkAudit.test.js`.
+Il [piano M0–M10](Completamento-Monaco.md) descrive come configurare equipaggiamento e attacchi, usare il ki e registrare le alternative dell’azione bonus. M4 copre le difese, la presa e il rilancio dei proiettili. M5 integra la Via della Mano Aperta. M6 collega la Via dell’Ombra al pannello incantesimi e alla mappa. M7a collega le 12 discipline magiche a scelte, ki e lancio. M7b completa le altre cinque discipline. M8 copre i privilegi superiori. Segue M9a, opzioni di Tasha. Per ripetere i controlli eseguire `node scripts/audit-monk2014.mjs` e `node --test test/monkAudit.test.js`.
 
 ## Avanzamento storico
 

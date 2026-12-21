@@ -10,7 +10,7 @@ import { spellSlotMaximums } from "./spellSlotCore.js";
 import { planSpellCastCost } from "./spellSlotSpendCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
 // Class sources share the grant route with innate spells.
-import { SHADOW_ARTS, monkSpellFeature } from "./monkOptions.js";
+import { EMPTY_BODY, SHADOW_ARTS, monkSpellFeature } from "./monkOptions.js";
 import { ARCANUM, arcanumSpellFeature, isWarlockSpell } from "./warlockOptions.js";
 import {
   SPECIES_SPELL_ABILITY_FIELD,
@@ -37,7 +37,7 @@ export function speciesSpellFeatureId(actionId) {
 
 export function getSpeciesSpellFeature(featureId) {
   const feature = CLASS_FEATURE_BY_ID.get(String(featureId || ""));
-  return feature?.innateSpell || feature?.id === ARCANUM || feature?.id === SHADOW_ARTS ? feature : null;
+  return feature?.innateSpell || feature?.id === ARCANUM || feature?.id === EMPTY_BODY || feature?.id === SHADOW_ARTS ? feature : null;
 }
 
 // The casting ability: the trait's, or for "a scelta" the one stored on the card, else the highest of Intelligence,
@@ -95,7 +95,7 @@ export function speciesSpellUses(feature, card = {}, resources = {}) {
 export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spellId = "", slotLevel } = {}) {
   const origin = getSpeciesSpellFeature(speciesSpellFeatureId(actionId));
   const arcanum = origin?.id === ARCANUM;
-  const monk = origin?.id === SHADOW_ARTS || origin?.innateSpell?.elemental;
+  const monk = origin?.id === EMPTY_BODY || origin?.id === SHADOW_ARTS || origin?.innateSpell?.elemental;
   const feature = monk ? monkSpellFeature(origin, spellId, characterClassLevel(card.characterBuild,"monaco"), slotLevel) : arcanum ? arcanumSpellFeature(origin, spellId, getSpellDefinition(spellId)?.level, card, id => getSpellDefinition(id)?.level) : origin;
   if (!feature) return null;
   if (spellId && feature.innateSpell.spellId !== spellId) return null;

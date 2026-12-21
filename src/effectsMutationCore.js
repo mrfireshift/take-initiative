@@ -3,6 +3,7 @@ import {
   getConditionEntryAdditions,
   hasEffectiveCondition,
 } from "./conditionRulesCore.js";
+import { isDiseaseInstance } from "./cleanseSpellRules.js";
 import { normalizeExhaustionLevel } from "./exhaustionCore.js";
 import { normalizeEffectSaveReminders } from "./effectSaveReminderCore.js";
 import {
@@ -97,6 +98,7 @@ function magicalConditionApplication(options = {}) {
 }
 
 function conditionBlockedByImmunity(state, conditionName, options = {}) {
+  if (state.diseaseImmune && isDiseaseInstance(options)) return true;
   const name = conditionKey(conditionName);
   if (!name) return false;
   const magical = magicalConditionApplication(options);
@@ -131,6 +133,7 @@ function normalizeState(item) {
       ? clone(item.concentrations)
       : {},
     conditions: Array.isArray(item?.conditions) ? clone(item.conditions) : [],
+    ...(item?.diseaseImmune ? { diseaseImmune:true } : {}),
     ...(Array.isArray(item?.conditionImmunities) && item.conditionImmunities.length
       ? { conditionImmunities: clone(item.conditionImmunities) } : {}),
   };

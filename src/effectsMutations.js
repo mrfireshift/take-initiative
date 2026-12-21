@@ -15,7 +15,7 @@ import {
   reconcileExhaustionCondition,
 } from "./conditions.js";
 import { CLASS_FEATURE_STATE_FIELD } from "./classFeatureCore.js";
-import { creatureConditionImmunities } from "./damageDefensesCore.js";
+import { creatureConditionImmunities, diseaseImmune } from "./damageDefensesCore.js";
 import { grappleReleaseRemovals } from "./conditionAutomationCore.js";
 import {
   isClassFeatureStateMutationOperation,
@@ -819,6 +819,7 @@ function normalizedSceneItem(item) {
     conditions,
     // The species' and class features' condition immunities (a yuan-ti, a monk of 10th level: never poisoned): read only, by
     // the immunity check.
+    ...(diseaseImmune(meta.initiativeCard) ? {diseaseImmune:true} : {}),
     ...(creatureConditionImmunities(meta.initiativeCard).length
       ? { conditionImmunities: creatureConditionImmunities(meta.initiativeCard) } : {}),
   };

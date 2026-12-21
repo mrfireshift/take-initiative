@@ -11,7 +11,8 @@ import {
 } from "./exhaustionCore.js";
 import { normalizeSaveSpellAutomation } from "./saveSpellCore.js";
 import { carriageExitOf, spellCarriageExit } from "./zoneCarriageCore.js";
-import { slowFallReduction } from "./monkDefenseCore.js";
+import { DIAMOND } from "./monkOptions.js";
+import { slowFallReduction, monkHighLevelOperation } from "./monkDefenseCore.js";
 import { ZONE_FALL_EFFECT_ID } from "./zoneLandingCore.js";
 import {
   DEATH_SAVE_DEAD_CONDITION,
@@ -1745,6 +1746,7 @@ export function buildReminderResolutionPlan({
   outcome = "",
   damageRoll = 0,
   slowFall = false,
+  diamondSoul = false,
   // REMINDER_REMOVE_CONDITION_OUTCOME: the condition the creature drops (one of resolutionData.removableConditions).
   removeCondition = "",
   turbineSize = "",
@@ -2032,6 +2034,12 @@ export function buildReminderResolutionPlan({
     : null;
 
   const operations = [];
+  if (diamondSoul) {
+    const spend = resolution.save?.ability && !resolution.mode && ["passed","failed"].includes(normalizedOutcome)
+      && monkHighLevelOperation(target,DIAMOND);
+    if (!spend) return {status:"unsupported",message:"Anima Adamantina richiede un TS e 1 ki disponibile."};
+    operations.push(spend);
+  }
   const actionSideEffects = [];
   const actionMetadataPatches = [];
   for (const action of turbine ? [] : outcomeActions(resolution, normalizedOutcome)) {
