@@ -1,4 +1,4 @@
-import { CONTROLLED, controlledError, WILD_SURGE, BOLSTER, bolsterChoice, bolsterOptions } from "./barbarianWild.js";
+import { UNSTABLE, CONTROLLED, controlledError, WILD_SURGE, BOLSTER, bolsterChoice, bolsterOptions } from "./barbarianWild.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { BOND, bondedWeapons, UNARMED_STYLE } from "./classProgression.js";
 import { maneuverForm } from "./battleMaster.js";
@@ -187,6 +187,8 @@ function requiresChoice(feature, enabledIds) {
   return classFeatureRequiresActivationChoice(feature, enabledIds, CLASS_FEATURE_BY_ID);
 }
 
+const wildDieFields=()=>[1,2].map(n=>({id:"wildDie"+n,type:"number",label:"Impeto Controllato · d8 "+n+" (facoltativo)",
+  min:1,max:8,value:""}));
 const choiceField = (feature, enabledIds, { id = "choice", label = "" } = {}) => {
   if (!requiresChoice(feature, enabledIds)) return null;
   const options = classFeatureChoiceOptions(feature);
@@ -206,6 +208,17 @@ const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
 // offered, as before.
 export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], abilityModifiers, quickActions = [], reaction = {}, spellSlots } = {}) {
   if (!feature) return { kind: "reference", fields: [], label: "" };
+  if (feature.id===UNSTABLE) {
+    const current=state.active?.[WILD_SURGE]?.[0];
+    const enabled=state.enabledIds || [];
+    const choices=choiceField(CLASS_FEATURE_BY_ID.get(WILD_SURGE),enabled);
+    return {kind:"activate",label:"Sostituisci · reazione",call:"useClassFeatureReaction",instanceId:current?.instanceId,
+      disabledReason:!current?"Richiede un Impeto in Ira.":reaction.used?"Reazione già usata.":"",
+      fields:[{id:"trigger",type:"select",label:"Innesco",options:[{value:"",label:"Conferma…"},
+        {value:"damage",label:"Danno subito"},{value:"failed",label:"TS fallito"}]},choices,
+        ...(enabled.includes(CONTROLLED)?wildDieFields():[]),
+        {id:"wildTemp",type:"number",label:"1d12 PF temporanei",min:1,max:12,value:"",showWhen:{field:"choice",value:"1"}}]};
+  }
   if (feature.id===BOLSTER) return {kind:"activate",label:"Conferisci",call:"activateClassFeature",
     selectionTargets:true,includeSource:true,note:"Una creatura a contatto. Senza selezione scegli te stesso.",
     fields:[{id:"benefit",type:"select",label:"Beneficio",options:bolsterOptions},
@@ -372,8 +385,7 @@ export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], 
     value:"",showWhen:{field:"choice",value:"1"}});
   if (enabledIds.includes(CONTROLLED) && (feature.id===WILD_SURGE
     || (feature.id==="barbaro-ira" && enabledIds.includes(WILD_SURGE))))
-    fields.push(...[1,2].map(n=>({id:"wildDie"+n,type:"number",label:"Impeto Controllato · d8 "+n+" (facoltativo)",
-      min:1,max:8,value:""})));
+    fields.push(...wildDieFields());
   // Trasformazioni, lotto W2a (docs/PIANO_TRASFORMAZIONI.md): the form to take, for a pill that carries one.
   const transformation = transformationTemplateOf(feature);
   if (transformation) fields.push({ id: "form", type: "transformation-form", label: "Forma", kind: transformation.kind });
@@ -405,6 +417,14 @@ export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], 
 // message. targetIds: the map selection (when the feature takes one); spell: the target's spell chosen.
 export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = "", targetIds } = {}) {
   if (!feature || !form) return { error: "Capacità non disponibile." };
+  if (feature.id===UNSTABLE) {
+    if (!values.trigger || !values.choice) return {error:"Indica l’innesco e il nuovo esito."};
+    const wildDice=values.wildDie1 || values.wildDie2 ? [values.wildDie1,values.wildDie2] : null;
+    const error=controlledError(values.choice,wildDice,form.fields.some(f=>f.id==="wildDie1"));
+    if (error) return {error};
+    return {fn:form.call,params:{sourceId,featureId:UNSTABLE,instanceId:form.instanceId,trigger:values.trigger,
+      choiceId:values.choice,value:values.wildTemp,wildDice},done:"Impeto sostituito."};
+  }
   if (feature.id===BOLSTER) {
     const ids=(targetIds || []).filter(id=>id!==sourceId);
     if (ids.length>1) return {error:"Scegli una sola creatura."};

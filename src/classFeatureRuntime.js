@@ -39,7 +39,7 @@ import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { PRESENCE, IMMUNE, checkPresenceTarget, presenceCheck } from "./berserker.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
 import { wildWeapons } from "./wildWeapon.js";
-import { CONTROLLED, controlledError, AWARENESS, BOLSTER, bolsterRecipientPool, magicSchool, WILD_SURGE, WILD_REPEAT } from "./barbarianWild.js";
+import { UNSTABLE, CONTROLLED, controlledError, AWARENESS, BOLSTER, bolsterRecipientPool, magicSchool, WILD_SURGE, WILD_REPEAT } from "./barbarianWild.js";
 import { FORM, HUNT, TAIL, SOUL, ADAPTATIONS, beastChoice, jumpId, soulName, soulRest } from "./beastForm.js";
 import { POUNCE } from "./barbarianOptions.js";
 import { BEYOND, beyondDeath, FANATIC, ZEALOUS } from "./zealot.js";
@@ -2605,6 +2605,7 @@ export async function resolvePactIntervention({ sourceId, featureId, damage, met
 
 export async function activateClassFeature({
   wildDice,
+  backlash,
   runeSave="",
   presenceSave="failed",
   withVisage = false,
@@ -2944,7 +2945,15 @@ export async function activateClassFeature({
   }
   const turnState = await currentTurnState();
   const round = turnState.round;
-  if (feature.id===FORM || feature.id===HUNT) {
+  if (backlash) {
+    const active=activeClassFeatureInstances(getClassFeatureState(sourceItem),round);
+    const old=active.find(i=>i.featureId===WILD_SURGE && i.instanceId===backlash.instanceId);
+    if (feature.id!==WILD_SURGE || !old || !active.some(p=>p.featureId==="barbaro-ira" && p.instanceId===old.parentInstanceId)
+      || !getEnabledClassFeatures(profile).some(f=>f.id===UNSTABLE)) throw new Error("Verifica Impeto attivo, Ira e Reazione Instabile.");
+    if (!["failed","damage"].includes(backlash.trigger)) throw new Error("Conferma un danno subito o un TS fallito.");
+    renewInstanceId=old.instanceId;
+  }
+  if (feature.id===FORM || feature.id===HUNT || (feature.id===WILD_SURGE && !backlash)) {
     const active=activeClassFeatureInstances(getClassFeatureState(sourceItem),round);
     const parent=active.find(f=>f.featureId==="barbaro-ira");
     if (!parent || (turnState.turnKey && parent.startedTurnKey!==turnState.turnKey))
@@ -2990,7 +2999,7 @@ export async function activateClassFeature({
     if (activeClassFeatureInstances(getClassFeatureState(sourceItem),round).some(i=>i.featureId===PROTECTORS))
       throw new Error("Protettori già attivi.");
   }
-  const before = priorPresence ? planClassFeatureDeactivation(getClassFeatureState(sourceItem),renewInstanceId).state
+  const before = priorPresence || backlash ? planClassFeatureDeactivation(getClassFeatureState(sourceItem),renewInstanceId).state
     : renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD],feature.id,renewInstanceId);
   const palm = feature.id===MARK ? renewMark(before,(await OBR.scene.items.getItems(resolvedTargetIds))[0])
     : feature.id===BRAMBLES ? replaceBrambles(before) : feature.id === SHARPEN ? replaceSharpen(before) : replacePalm(before,feature.id,resolvedTargetIds[0]);
@@ -3080,7 +3089,17 @@ export async function activateClassFeature({
     const blocker=wolfSizeBlocker(currentById.get(resolvedTargetIds[0]));
     if (blocker) throw new Error(blocker);
   }
-  const reaction = classFeatureReactionSpend(feature, currentById.get(sourceItem.id) || sourceItem, turnState.state, spendReaction);
+  const reaction = classFeatureReactionSpend(backlash ? getClassFeatureDefinition(UNSTABLE) : feature,
+    currentById.get(sourceItem.id) || sourceItem, turnState.state, spendReaction);
+  if (backlash) {
+    const {creatureCanReact}=await import("./reactionCandidatesCore.js");
+    if (!reaction.applies || reaction.alreadyUsed || !creatureCanReact(currentById.get(sourceId)))
+      throw new Error("Reazione Instabile non disponibile.");
+    for (const other of await OBR.scene.items.getItems()) {
+      if (!itemIds.includes(other.id) && conditionInstancesForMeta(other.metadata?.[META_KEY])
+        .some(c=>c.parentEffectId===renewInstanceId && isClassFeatureConditionType(c.type))) itemIds.push(other.id);
+    }
+  }
   if (stone) {
     const {creatureCanReact}=await import("./reactionCandidatesCore.js");
     if (initiativeTurnCreatureId(turnState.state)!==stoneTarget) throw new Error("Turno cambiato.");
@@ -3211,7 +3230,7 @@ export async function activateClassFeature({
     }]});
   }
   if (renewInstanceId) activationOperations.unshift({
-    type:"condition:remove-parent-effects", parentEffectIds:[renewInstanceId], conditionTypes:["class-feature"],
+    type:"condition:remove-parent-effects", parentEffectIds:[renewInstanceId], conditionTypes:backlash?["class-feature","class-feature-area"]:["class-feature"],
   });
   if (classFeatureBreaksConcentration(feature)) {
     activationOperations.push({
@@ -3230,9 +3249,9 @@ export async function activateClassFeature({
     activationOperations,
     {
       kind: "class-feature",
-      label: `Capacità: ${feature.name}`,
+      label: backlash ? "Reazione Instabile · "+(backlash.trigger==="damage"?"danno subito":"TS fallito") : `Capacità: ${feature.name}`,
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(stone || reckless || presence || actionPatch || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(backlash || stone || reckless || presence || actionPatch || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,
@@ -3582,7 +3601,10 @@ function activeFeatureVariant(sourceItem, featureId) {
 // Missiles) marks only "Reazione usata", undoable; in combat only, and never twice.
 // visualTargetIds: the creature its clips answer, from the reaction prompt; without them, the one selected on the map.
 // element: the damage type chosen, for the clips that tell them apart.
-export async function useClassFeatureReaction({ sourceId, featureId, visualTargetIds = null, element = "" } = {}) {
+export async function useClassFeatureReaction({ sourceId, featureId, visualTargetIds = null, element = "",
+  instanceId,trigger,choiceId,value,wildDice } = {}) {
+  if (featureId===UNSTABLE) return activateClassFeature({sourceId,featureId:WILD_SURGE,choiceId,value,wildDice,
+    backlash:{instanceId,trigger}});
   const feature = getClassFeatureDefinition(featureId);
   if (!isReactionClassFeature(feature)) throw new Error("Questa capacità non usa la reazione.");
   if (featureId===TAIL) throw new Error("Per la Coda usa l’avviso sul colpo e indica il d8.");

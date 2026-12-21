@@ -370,3 +370,51 @@ test("BA9b9 · Viti Oscure richiede un d12 valido prima di pagare l’Ira anche 
   await start(10);
   assert.equal(meta("b").tempHp,10);
 });
+
+const unstable=wild+"-reazione-instabile";
+test("BA9b10 · sostituisce un solo Impeto, fuori turno, e annulla insieme reazione, PF temporanei e vecchia aura",async()=>{
+  const request=await raging("6");
+  meta("b").initiativeCard.enabledClassFeatureIds.push(unstable);
+  const rage=()=>meta("b").classFeatureState.instances.find(i=>i.featureId==="barbaro-ira");
+  const old=structuredClone(rage());
+  const charges=uses("barbaro-ira");
+  await setTurn({...turn,current:1});
+  const react=(trigger,extra={})=>runtime.useClassFeatureReaction({...request,featureId:unstable,
+    choiceId:"1",value:7,trigger,...extra});
+  await assert.rejects(react("other"),/danno|TS/);
+  await assert.rejects(react("damage",{instanceId:"expired"}),/Impeto/);
+  await assert.rejects(react("failed",{wildDice:[2,2]}),/Impeto Controllato/);
+  await react("failed");
+  assert.equal(uses("barbaro-ira"),charges);
+  assert.equal(rage().instanceId,old.instanceId);
+  assert.equal(rage().expiresRound,old.expiresRound);
+  const active=()=>meta("b").classFeatureState.instances.filter(i=>i.featureId===surge);
+  assert.equal(active().length,1);
+  assert.equal(active()[0].choiceId,"1");
+  assert.equal(active()[0].parentInstanceId,rage().instanceId);
+  assert.equal(meta("b").tempHp,7);
+  assert.doesNotMatch(JSON.stringify(meta("b").conditions),/Luci Protettive/);
+  assert.match(JSON.stringify(meta("b").conditions),/Reazione usata/);
+  await assert.rejects(react("damage",{instanceId:active()[0].instanceId}),/reazione/i);
+  await undo();
+  assert.equal(active()[0].choiceId,"6");
+  assert.equal(meta("b").tempHp??0,0);
+  assert.doesNotMatch(JSON.stringify(meta("b").conditions),/Reazione usata/);
+  assert.match(JSON.stringify(meta("b").conditions),/Luci Protettive/);
+});
+test("BA9b10 · Impeto Controllato anche sulla reazione e nuova risoluzione immediata del Dardo",async()=>{
+  await scene(14,[surge,control,unstable]);
+  await use("barbaro-ira",{autoChoiceIds:{[surge]:"4"}});
+  const active=()=>meta("b").classFeatureState.instances.find(i=>i.featureId===surge);
+  await setTurn({...turn,current:1});
+  const {pcAttackFeatureForm,pcAttackFeatureRequest}=await import("../src/pcAttackFeatureFormCore.js");
+  const {CLASS_FEATURE_BY_ID}=await import("../src/classFeatureCatalog.js");
+  const feature=CLASS_FEATURE_BY_ID.get(unstable);
+  const form=pcAttackFeatureForm(feature,{enabledIds:[surge,unstable,control],active:{[surge]:[active()]}},{reaction:{inCombat:true}});
+  const req=choice=>pcAttackFeatureRequest(feature,form,{choice,wildDie1:6,wildDie2:8,trigger:"damage"},{sourceId:"b"});
+  assert.match(req("4").error,/due/);
+  await runtime.useClassFeatureReaction(req("8").params);
+  assert.equal(active().choiceId,"8");
+  await runtime.resolveWildSave({sourceId:"b",instanceId:active().instanceId,saves:[{id:"t",save:"failed"}],roll:3});
+  assert.equal(meta("t").hp,297);
+});

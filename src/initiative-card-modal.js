@@ -151,7 +151,7 @@ import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCo
 import { CONSULT, consultation, spiritSpells } from "./ancestralGuardian.js";
 import { wildWeapons } from "./wildWeapon.js";
 import { wildSaveControl, wildSpiritControl, wildDiceControl } from "./barbarianWildControls.js";
-import { CONTROLLED, WILD_SURGE, AWARENESS, BOLSTER, bolsterChoice, bolsterOptions, bolstered, bolsteredTotal } from "./barbarianWild.js";
+import { UNSTABLE, CONTROLLED, WILD_SURGE, AWARENESS, BOLSTER, bolsterChoice, bolsterOptions, bolstered, bolsteredTotal } from "./barbarianWild.js";
 import { SOUL, ADAPTATIONS, soulName } from "./beastForm.js";
 import { KNOWLEDGE, POUNCE, primalSkills } from "./barbarianOptions.js";
 import { BEYOND, beyondDeath, DIVINE_FURY, WARRIOR_GODS, FANATIC, ZEALOUS, fanaticAvailable } from "./zealot.js";
@@ -200,6 +200,7 @@ import {
   activateClassFeature,
   magicSchoolsNearby,
   infuseWildWeapon,
+  useClassFeatureReaction,
   resolvePactIntervention,
   useMercy,
   toggleSunShield,
@@ -3686,7 +3687,30 @@ function renderClassFeatures() {
           featureControls.appendChild(control);
         };
         const pactId = invocationRuleId(feature);
-        if (isGM && intervention) {
+        if (isGM && feature.id===UNSTABLE) {
+          const prior=active.find(i=>i.featureId===WILD_SURGE);
+          if (!prior) {
+            const note=document.createElement("small");
+            note.textContent="Richiede un Impeto in Ira.";
+            appendFeatureControl(note);
+          } else {
+            const ids=enabled.map(f=>f.id);
+            const select=classFeatureChoiceControl(CLASS_FEATURE_BY_ID.get(WILD_SURGE),{
+              enabledFeatureIds:ids,label:"Nuovo esito dell’Impeto"});
+            const dice=ids.includes(CONTROLLED) ? wildDiceControl(select) : null;
+            appendFeatureControl(select);
+            if (dice) appendFeatureControl(dice.root);
+            for (const [trigger,label] of [["damage","Dopo un danno"],["failed","Dopo un TS fallito"]]) {
+              appendFeatureControl(classFeatureButton(label,"Usa la reazione e sostituisci l’Impeto attuale",async()=>{
+                const choiceId=select.value;
+                if (!choiceId) throw new Error("Indica il nuovo esito dell’Impeto.");
+                const value=choiceId==="1" ? (await promptAutoChoiceDieValues({[WILD_SURGE]:choiceId},[item.id]))[WILD_SURGE] : null;
+                return useClassFeatureReaction({sourceId:item.id,featureId:UNSTABLE,instanceId:prior.instanceId,
+                  choiceId,trigger,value,wildDice:dice?.values()});
+              },"Reazione usata · Impeto sostituito."));
+            }
+          }
+        } else if (isGM && intervention) {
           const damage = document.createElement("input");
           const meters = document.createElement("select");
           if (pactId === INVEST) {

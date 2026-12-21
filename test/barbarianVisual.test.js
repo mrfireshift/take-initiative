@@ -350,15 +350,20 @@ test("Spirit Shield: the ancestor with the damage taken away, the avenger only f
   assert.deepEqual([await shown([{ ...record, amount: 0 }]), await shown(undefined)], [[], []]);
 });
 
-test("reactions: Raging Storm in the Aura's environment, Unstable Backlash alone, the tail when the attack misses", async () => {
+test("reactions: Raging Storm in the Aura's environment, Unstable Backlash replaces the previous surge, the tail when the attack misses", async () => {
   fresh("herald", ["ogre"]);
   await useClassFeatureReaction({ sourceId: "herald", featureId: FURY });
   await until(() => events.length === 1);
   assert.deepEqual([events[0].targetIds, clips(events[0])], [["ogre"], ["f-ice-grip-A"]]);
   fresh("wild", ["ogre"]);
-  await useClassFeatureReaction({ sourceId: "wild", featureId: UNSTABLE });
-  await until(() => events.length === 1);
-  assert.deepEqual(clips(events[0]), ["f-wild-surge-A"]);
+  turnOf(["wild","ogre"]);
+  await activateClassFeature({sourceId:"wild",featureId:RAGE,autoChoiceIds:{[SURGE]:"6"}});
+  await settle();
+  events.length=0;
+  await useClassFeatureReaction({sourceId:"wild",featureId:UNSTABLE,trigger:"damage",choiceId:"5",
+    instanceId:instances("wild").find(i=>i.featureId===SURGE).instanceId});
+  await until(()=>events.some(e=>e.mode==="start"));
+  assert.deepEqual(events.map(e=>[e.mode,clips(e)]),[["end",[]],["start",["f-wild-surge-A"]]]);
   const { reactionMissVisual, missVisualEvent } = await import("../src/reactionMissVisual.js");
   const kept = reactionMissVisual({ featureId: `${BEAST}-coda`, reactorId: "beast", protectedId: "" });
   assert.deepEqual(missVisualEvent(kept, { outcome: "miss", targetId: "beast", attackerId: "ogre", eventId: "a1" }).targetIds, ["beast", "ogre"]);

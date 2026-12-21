@@ -1,5 +1,6 @@
 const wild="barbaro-cammino-della-magia-selvaggia";
 export const WILD_SURGE=wild+"-impeto-selvaggio";
+export const UNSTABLE=wild+"-reazione-instabile";
 export const CONTROLLED=wild+"-impeto-controllato";
 export function controlledError(choice,dice,enabled) {
   if (!dice || (Array.isArray(dice) && dice.every(d=>!String(d??"").trim()))) return "";
@@ -36,6 +37,7 @@ export function bolsterChoice(choice,value) {
 }
 
 export function withWildRules(feature) {
+  if (feature.id===UNSTABLE) return {...feature,description:"Subito dopo un danno subito o un TS fallito in Ira, puoi usare la reazione per sostituire l’Impeto attuale con un nuovo tiro."};
   if (feature.id===CONTROLLED) return {...feature,description:"Quando determini l’Impeto puoi tirare due d8 e scegliere uno dei due esiti. Con un doppio puoi scegliere qualsiasi risultato."};
   if (feature.id===WILD_SURGE) return {...feature,choiceOptions:feature.choiceOptions.map(option=>{
     const lights=option.id==="6";
