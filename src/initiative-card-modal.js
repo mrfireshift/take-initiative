@@ -592,6 +592,14 @@ function classFeatureChoiceSelection(control) {
   return control ? String(control.value || "").trim() : "";
 }
 
+// Each roll belongs to one dropdown. Ordinary choices and rebuilt cards have no pending dice.
+const diceForChoice = new WeakMap();
+async function directChoiceRoll(feature,choiceId) {
+  if (feature?.choiceMode!=="roll" || !choiceId) return {};
+  const values=await promptAutoChoiceDieValues({[feature.id]:choiceId},[item.id]);
+  return values[feature.id]==null ? {} : {value:values[feature.id]};
+}
+
 // A rolled outcome still empty (Wild Surge's d8): its control, so that the activation waits for the roll.
 function classFeatureUnrolledControl(controls) {
   return [...controls].find((control) => control?.dataset?.rolled === "1" && !classFeatureChoiceSelection(control)) || null;
@@ -974,7 +982,9 @@ async function launchQuickAction(action, choiceId = "", autoChoiceIds = {}, surf
           value = await askTempHp(feature.name, dieOption.temporaryHp.bonusDie, targetIds);
         }
         const autoChoiceValues = await promptAutoChoiceDieValues(autoChoiceIds, targetIds);
+        const directRoll=await directChoiceRoll(feature,choiceId);
         await activateClassFeature({
+          ...directRoll,
           sourceId: item.id,
           featureId: action.featureId,
           targetIds,
@@ -4156,7 +4166,10 @@ function renderClassFeatures() {
           for (const control of autoChoiceControls.values()) appendFeatureControl(control);
           const surgeChoice=feature.id===WILD_SURGE ? choiceControl : autoChoiceControls.get(WILD_SURGE);
           const dice=surgeChoice && enabledList.includes(CONTROLLED) ? wildDiceControl(surgeChoice) : null;
-          if (dice) appendFeatureControl(dice.root);
+          if (dice) {
+            diceForChoice.set(surgeChoice,dice);
+            appendFeatureControl(dice.root);
+          }
           // An option that gives temporary hit points with a die (Fey Gift's Hospitality): the roll, entered here.
           const dieOptions = (Array.isArray(feature.choiceOptions) ? feature.choiceOptions : []).filter((option) => option?.temporaryHp?.bonusDie);
           let speciesDieInput = null;
@@ -4237,14 +4250,14 @@ function renderClassFeatures() {
               }
               const unrolled = classFeatureUnrolledControl([choiceControl, ...autoChoiceControls.values()]);
               if (unrolled) throw new Error(`Indica l'esito tirato (${unrolled.title}).`);
+              const dice=[choiceControl,...autoChoiceControls.values()].map(control=>diceForChoice.get(control)).find(Boolean);
               const autoChoiceIds = classFeatureAutoChoiceSelection(autoChoiceControls);
               const autoChoiceValues = await promptAutoChoiceDieValues(autoChoiceIds, await classFeatureSelectionTargetIds(feature));
               await activateClassFeature({
                 sourceId: item.id,
                 featureId: feature.id,
                 ...(dice?{wildDice:dice.values()}:{}),
-                ...(feature.id===WILD_SURGE && choiceControl?.value==="1"
-                  ? {value:(await promptAutoChoiceDieValues({[WILD_SURGE]:"1"},[item.id]))[WILD_SURGE]} : {}),
+                ...await directChoiceRoll(feature,choiceControl?.value),
                 choiceId: classFeatureChoiceSelection(choiceControl),
                 autoChoiceIds,
                 autoChoiceValues,

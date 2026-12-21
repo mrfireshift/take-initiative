@@ -285,3 +285,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - La [guida in scheda](../../src/barbarianCoverage.js) e il rapporto usano le stesse indicazioni. Nelle schede nuove Forma della Bestia e Chiamata alla Caccia sono disponibili rispettivamente dal 3° e dal 14°. L'uso rimane facoltativo. Le schede configurate conservano la selezione. Per Furia Contagiosa la scheda rimanda ad Attacchi.
 - [Importazione, calo di livello, multiclasse e conteggi](../../test/barbarianCompletion.test.js). Per i riposi e Annulla valgono le prove dei singoli lotti rieseguite nelle due suite. In Chrome sul VTT verificati entrambi i comandi su una scheda nuova e le indicazioni di Furia Contagiosa. Entrambe le build riuscite. Su 7850 test, Owlbear ne supera 7841 e ne salta 9, VTT ne supera 7849 e ne salta uno.
 - Il controllo dei profili verifica la disponibilità. Il tavolo decide intenzioni, consenso, visibilità effettiva, copertura e risultati dei dadi fisici. Le interpretazioni rinviate sono nel [registro comune](Registro-revisione.md).
+
+### BA10b · Prova delle varianti e delle azioni rapide
+
+I d8 di Impeto Controllato appartengono al selettore del singolo tiro. Un'altra capacità o una scheda ridisegnata non li riusa. Anche l'azione rapida per l'Impeto diretto chiede il d12 dei PF temporanei quando dovuto. [Prova di regressione](../../test/barbarianChoiceRoll.test.js) e cambio d'Impeto verificato in Chrome sul VTT. Entrambe le build riuscite. Su 7851 test, Owlbear ne supera 7842 e ne salta 9, VTT ne supera 7850 e ne salta uno.
