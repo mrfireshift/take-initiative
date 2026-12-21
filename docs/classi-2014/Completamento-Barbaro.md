@@ -26,7 +26,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Completato (BA7a1–BA7c3) | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Completato | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
-| BA9 | BA9a1–BA9b10 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
+| BA9 | Completato (BA9a1–BA9b11) | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
 
 ## BA1 · Difesa Senza Armatura e Movimento Veloce
@@ -266,3 +266,8 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 
 - In Capacità e in Attacchi conferma un danno subito o un TS fallito in Ira e scegli il nuovo esito. Dal 14° puoi usare Impeto Controllato. Il comando verifica disponibilità e collegamento all’Ira anche fuori turno. Sostituisce l'effetto con la sua animazione e registra la reazione senza consumare un'altra Ira o prolungarla.
 - [Prove](../../test/barbarianWild.test.js) di attivazione, secondo uso, collegamento scaduto, PF temporanei e Annulla. [Chiusura della vecchia animazione](../../test/barbarianVisual.test.js) prima della nuova. In Chrome sul VTT il passaggio da Dardo a Luci lascia un solo Impeto con la reazione spesa. Entrambe le build riuscite. Su 7847 test, Owlbear ne supera 7838 e ne salta 9, VTT ne supera 7846 e ne salta uno.
+
+## BA9b11 · Avviso di Reazione Instabile
+
+- Dopo il danno le console Attacchi e Boss propongono la reazione se il Barbaro può ancora usarla e l'Impeto è collegato all'Ira. Usa apre la capacità nella scheda del Barbaro. La spesa avviene solo confermando il nuovo esito. Sui TS il promemoria lascia al tavolo l'esito del dado. L'apertura ordinaria della scheda resta su Statistiche.
+- [Avviso, reazione già spesa, Annulla e scadenza](../../test/barbarianWild.test.js) e [apertura della scheda](../../test/initiativeCardTabs.test.js). In Chrome sul VTT un danno registrato ha aperto la proposta, poi la scheda ha sostituito il Dardo con le Luci. Entrambe le build riuscite. Su 7848 test, Owlbear ne supera 7839 e ne salta 9, VTT ne supera 7847 e ne salta uno.

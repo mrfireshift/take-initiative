@@ -312,7 +312,8 @@ let classFeatureMutating = false;
 let currentRoundValue = 1;
 let draftEnabledFeatureIds = new Set();
 let draftKnownAvailableFeatureIds = new Set();
-let activeCardTab = "stats";
+let requestedFeature = initiativeCardSearchParams.get("feature") || "";
+let activeCardTab = requestedFeature ? "class-features" : "stats";
 let editing = false;
 // The spellbook being edited: rebuilt from the profile each time the editor opens, saved with Salva.
 let draftSpellbook = sanitizeSpellbook(null);
@@ -3628,6 +3629,11 @@ function renderClassFeatures() {
       ? orderedEnabled.map((feature) => {
         const card = document.createElement("article");
         card.className = "class-feature-card";
+        if (requestedFeature===feature.id && isGM) requestAnimationFrame(()=>{
+          if (!card.isConnected || requestedFeature!==feature.id) return;
+          requestedFeature="";
+          card.scrollIntoView({block:"start"});
+        });
         const theme = classFeatureTheme(feature);
         const runtimeSupport = classFeatureRuntimeSupport(feature);
         const referenceOnly = classFeatureIsReferenceOnly(feature);

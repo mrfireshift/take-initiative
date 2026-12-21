@@ -5,6 +5,8 @@ import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
 import { samuraiExtraTurn } from "./samuraiTurn.js";
 import { ID } from "./constants.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
+import { hasRagingSurge, UNSTABLE } from "./barbarianWild.js";
+import { hasReactionUsed, reactionBlocked } from "./reactionTrackerCore.js";
 import { ZEALOUS, fanaticAvailable } from "./zealot.js";
 import { GIANT, runeActive } from "./runeKnight.js";
 
@@ -22,8 +24,13 @@ export function classSaveHints(meta) {
       hints.dex = "vant. se vedi l’effetto (Percezione del Pericolo)";
   }
   const zeal=runeActive(meta,ZEALOUS),focus=fanaticAvailable(meta);
-  if (zeal || focus) for (const ability of ["str","dex","con","int","wis","cha"]) {
-    hints[ability]=[hints[ability],zeal && "vant. (Presenza Zelante)",focus && "se fallisci puoi ritirare (Concentrazione Fanatica)"]
+  const surge=level>=10 && card.characterBuild.some(c=>c.subclassId==="barbaro-cammino-della-magia-selvaggia")
+    && (!card.classFeaturesConfigured || card.enabledClassFeatureIds?.includes(UNSTABLE)) && hasRagingSurge(meta)
+    && !hasReactionUsed(meta.conditions) && !reactionBlocked(meta.conditions)
+    && (meta.hp==null || meta.hp>0) && !hasEffectiveCondition(meta.conditions?.instances ?? meta.conditions,"Incapacitato");
+  if (zeal || focus || surge) for (const ability of ["str","dex","con","int","wis","cha"]) {
+    hints[ability]=[hints[ability],zeal && "vant. (Presenza Zelante)",focus && "se fallisci puoi ritirare (Concentrazione Fanatica)",
+      surge && "se fallisci puoi cambiare Impeto (Reazione Instabile)"]
       .filter(Boolean).join(" · ");
   }
   return hints;

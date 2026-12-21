@@ -418,3 +418,27 @@ test("BA9b10 · Impeto Controllato anche sulla reazione e nuova risoluzione imme
   await runtime.resolveWildSave({sourceId:"b",instanceId:active().instanceId,saves:[{id:"t",save:"failed"}],roll:3});
   assert.equal(meta("t").hp,297);
 });
+
+test("BA9b11 · avviso dopo il danno e promemoria ai TS solo con Impeto collegato e reazione libera",async()=>{
+  const {reactionPromptCandidates}=await import("../src/reactionPromptView.js");
+  const {classSaveHints}=await import("../src/barbarianCore.js");
+  const {instanceId}=await raging("6");
+  const prompt=(phase="after",target="b")=>reactionPromptCandidates({items,state:turn,event:{
+    trigger:"damage",attackerId:"t",targetIds:[target],attackRoll:false}},phase).find(c=>c.featureId===unstable);
+  const hint=()=>classSaveHints(meta("b")).wis || "";
+  assert.equal(prompt(),undefined);
+  assert.doesNotMatch(hint(),/Reazione Instabile/);
+  meta("b").initiativeCard.enabledClassFeatureIds.push(unstable);
+  assert.equal(prompt()?.flow,"feature-sheet");
+  assert.match(hint(),/Reazione Instabile/);
+  assert.equal(prompt("before"),undefined);
+  assert.equal(prompt("after","t"),undefined);
+  await runtime.useClassFeatureReaction({sourceId:"b",featureId:unstable,instanceId,trigger:"damage",choiceId:"7"});
+  assert.equal(prompt(),undefined);
+  assert.doesNotMatch(hint(),/Reazione Instabile/);
+  await undo();
+  assert.ok(prompt());
+  meta("b").classFeatureState.instances.find(i=>i.featureId===surge).parentInstanceId="scaduta";
+  assert.equal(prompt(),undefined);
+  assert.doesNotMatch(hint(),/Reazione Instabile/);
+});

@@ -1,6 +1,11 @@
 const wild="barbaro-cammino-della-magia-selvaggia";
 export const WILD_SURGE=wild+"-impeto-selvaggio";
 export const UNSTABLE=wild+"-reazione-instabile";
+export function hasRagingSurge(meta) {
+  const active=meta.classFeatureState?.instances;
+  return Array.isArray(active) && active.some(i=>i.featureId===WILD_SURGE && i.parentInstanceId
+    && active.some(p=>p.featureId==="barbaro-ira" && p.instanceId===i.parentInstanceId));
+}
 export const CONTROLLED=wild+"-impeto-controllato";
 export function controlledError(choice,dice,enabled) {
   if (!dice || (Array.isArray(dice) && dice.every(d=>!String(d??"").trim()))) return "";

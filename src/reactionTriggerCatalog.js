@@ -41,7 +41,7 @@ export const REACTION_TIMINGS = Object.freeze(["before", "after"]);
 // Guardian of the Gulthias): the monster takes the form its reaction names, one of its card's quick forms, keeping its
 // own hit points.
 export const REACTION_FLOWS = Object.freeze(["cast-spell", "spell-panel", "use-feature", "off-turn-attack", "counterspell", "note",
-  "modifier", "activate-feature", "monster-cast", "monster-form"]);
+  "modifier", "activate-feature", "feature-sheet", "monster-cast", "monster-form"]);
 
 // The option switch of each trigger (reactionPromptOptions in reactionCandidatesCore.js).
 export const REACTION_TRIGGER_OPTION = Object.freeze({
@@ -194,6 +194,10 @@ export const REACTION_TRIGGER_CATALOG = Object.freeze([
     rule: "Una creatura entro 18 m tira i danni: il dado di Ispirazione Bardica si sottrae dal tiro, quindi da tutte le creature che il tiro colpisce, prima del TS (anche un tiro per colpire o una prova: lì resta a mano)." }),
 
   // C. After the damage: notices.
+  feature({ id: "unstable-backlash", label: "Reazione Instabile", featureIds: ["barbaro-cammino-della-magia-selvaggia-reazione-instabile"],
+    triggers: ["damage"], timing: "after", flow: "feature-sheet", lot: "R3c",
+    effect: { kind: "other" }, short: "Nuovo Impeto in Capacità",
+    rule: "Se hai subito danni in Ira puoi cambiare Impeto. Conferma il nuovo esito nella scheda per spendere la reazione." }),
   spell({ id: "hellish-rebuke", label: "Intimorire infernale", spellId: "hellish-rebuke", slotLevel: 1, triggers: ["damage"],
     timing: "after", attackerRangeMeters: 18, flow: "spell-panel", targetsAttacker: true, lot: "R1",
     effect: { kind: "retaliation", dice: "2d10", type: "fire" }, short: "2d10 fuoco",

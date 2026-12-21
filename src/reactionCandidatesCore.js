@@ -17,6 +17,7 @@ import { beastChoice, TAIL } from "./beastForm.js";
 import { beyondDeath } from "./zealot.js";
 import { astralState } from "./monkAstral.js";
 import { ID } from "./constants.js";
+import { hasRagingSurge } from "./barbarianWild.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import { vigilantAvailable } from "./cavalier.js";
 import { hasReactionUsed, reactionBlocked } from "./reactionTrackerCore.js";
@@ -308,6 +309,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
       if (!entry.opportunityAttack && !creatureCanReact(reactor)) continue;
       const actorKey = reactionActorKey(reactor);
       if (isReactionPromptMuted(opts, actorKey, entry.id)) continue;
+      if (entry.id==="unstable-backlash" && !hasRagingSurge(metaOf(reactor))) continue;
       if (entry.id==="deflect-energy" && !astralState(reactor,state?.round).body) continue;
       if (entry.id==="spirit-shield" && hasCondition(reactor,"Accecato")) continue;
       if (entry.id === "sun-shield" && hasCondition(reactor,"Scudo Solare spento")) continue;

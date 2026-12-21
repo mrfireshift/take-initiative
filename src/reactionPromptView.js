@@ -201,7 +201,17 @@ export function createReactionPrompt(box, {
     const answered = shown.signature;
     busy = true;
     render();
-    try { await onUse(candidate, shown.phase); remember(answered); }
+    try {
+      if (candidate.flow==="feature-sheet") {
+        const {openTrackedPopover}=await import("./popoverDragHost.js");
+        const query=new URLSearchParams({source:candidate.reactorId,feature:candidate.featureId});
+        await openTrackedPopover({id:ID+"/initiative-card-modal",url:"/initiative-card-modal.html?"+query,
+          width:440,height:560,anchorReference:"POSITION",anchorPosition:{left:560,top:60},
+          anchorOrigin:{horizontal:"LEFT",vertical:"TOP"},transformOrigin:{horizontal:"LEFT",vertical:"TOP"},
+          disableClickAway:true,marginThreshold:12,hidePaper:true});
+      } else await onUse(candidate, shown.phase);
+      remember(answered);
+    }
     catch (error) { console.warn("[reaction-prompt] use:", error?.message || error); }
     finally { busy = false; render(); }
   }
