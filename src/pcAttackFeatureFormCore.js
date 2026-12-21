@@ -2,6 +2,7 @@ import { UNSTABLE, CONTROLLED, controlledError, WILD_SURGE, BOLSTER, bolsterChoi
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { BOND, bondedWeapons, UNARMED_STYLE } from "./classProgression.js";
 import { maneuverForm } from "./battleMaster.js";
+import { STUDY, studyContest } from "./rogueInquisitive.js";
 import { theftNote } from "./spellTheft.js";
 import { SECOND_WIND } from "./classProgression.js";
 import { QUICK_HEAL, PARRY, SHARPEN } from "./monkOptions.js";
@@ -352,6 +353,10 @@ export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], 
         { id: "slotConfirmed", type: "checkbox", label: "Confermo che lo slot è già stato speso", showWhen: { field: "mode", value: "slot" } },
       ] };
   }
+  if (feature.id===STUDY) return {kind:"activate",label:"Confronta",call:"activateClassFeature",selectionTargets:true,
+    fields:[{id:"insight",type:"number",label:"Intuizione · totale",min:-99,max:999,value:""},
+      {id:"deception",type:"number",label:"Inganno avversario · totale",min:-99,max:999,value:""}],
+    note:"Scegli una creatura visibile. Solo un successo sostituisce il bersaglio studiato."};
   // Spell Thief: the spell, denied or stolen, on the caster selected; trigger, DC and save confirmed at the table.
   if (adapter === "spell-thief") {
     return { kind: "activate", label: "Usa", call: "activateClassFeature", selectionTargets: true,
@@ -548,6 +553,13 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
   if (adapter === "universal-speech") {
     const mode = values.mode === "slot" ? "slot" : "daily";
     return { fn: "activateClassFeature", params: { sourceId, featureId: feature.id, ...targets, mode, slotConfirmed: mode === "slot" && values.slotConfirmed === true } };
+  }
+  if (feature.id===STUDY) {
+    try {
+      const contest=studyContest(values);
+      return {fn:form.call,params:{sourceId,featureId:STUDY,...targets,contest},
+        done:contest.insight>contest.deception?"Bersaglio studiato · 1 minuto.":"Prova fallita. Resta il bersaglio precedente, se presente."};
+    } catch (error) {return {error:error.message};}
   }
   if (adapter === "spell-thief") {
     const spell = getSpellDefinition(String(values.spell || "").trim());

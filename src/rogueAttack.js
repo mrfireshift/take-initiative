@@ -1,6 +1,7 @@
 import { distracted } from "./arcaneTrickster.js";
 import { assassinView } from "./rogueAssassin.js";
 import { elusive } from "./rogueDefenses.js";
+import { studied } from "./rogueInquisitive.js";
 import { ID } from "./constants.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
@@ -40,6 +41,7 @@ export function sneakHint(attack,source,target,items=[],distance,turnState=null)
     return Number.isFinite(meters) && meters>=0 && meters<=1.5;
   });
   if (near) notes.push("Nemico del bersaglio entro 1,5 m · "+(near.name || "presente")+".");
-  notes.push(near?"Conferma l’assenza di svantaggio.":blocked?"Inafferrabile · serve un altro nemico entro 1,5 m senza svantaggio al tiro.":"Serve vantaggio o un altro nemico non incapacitato entro 1,5 m dal bersaglio senza svantaggio al tiro.");
+  if (studied(source,target,turnState?.round)) notes.push("Combattimento Intuitivo · Furtivo anche senza vantaggio se non hai svantaggio.");
+  else notes.push(near?"Conferma l’assenza di svantaggio.":blocked?"Inafferrabile · serve un altro nemico entro 1,5 m senza svantaggio al tiro.":"Serve vantaggio o un altro nemico non incapacitato entro 1,5 m dal bersaglio senza svantaggio al tiro.");
   return notes.join(" ");
 }

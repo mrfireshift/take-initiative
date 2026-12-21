@@ -7,6 +7,7 @@
 // its save and its pill, committed with the attack.
 import { ZEALOUS, DIVINE_FURY, ZEALOT, divineRider, divineRollBlocker } from "./zealot.js";
 import { aimReady } from "./rogueAim.js";
+import { studiedDice } from "./rogueInquisitive.js";
 import { SNEAK, sneakRollError, sneakHint } from "./rogueAttack.js";
 import { PROTECTORS } from "./ancestralGuardian.js";
 import { WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
@@ -949,7 +950,8 @@ function riderOptionsFor(attack, { sourceItem, targetItem = null, turnState = nu
     // A smite's dice follow the slot level (and the undead/fiend bonus): one entry per level the GM may pick.
     const diceBySlot = (bonus) => Object.fromEntries(slotLevels.map((slotLevel) => [slotLevel, pcAttackRiderDice(rider, card, { slotLevel, bonus })]));
     return {
-      id: rider.id, label: rider.label, dice: slotLevels.length ? pcAttackRiderDice(rider, card, { slotLevel: slotLevels[0] }) : pcAttackRiderDice(rider, card),
+      id: rider.id, label: rider.label, dice: slotLevels.length ? pcAttackRiderDice(rider, card, { slotLevel: slotLevels[0] })
+        : rider.id===SNEAK ? studiedDice(pcAttackRiderDice(rider,card),sourceItem,targetItem,turnState?.round) : pcAttackRiderDice(rider, card),
       types: rider.type === "weapon" ? weaponTypes : rider.type?.choice ? [...rider.type.choice] : [rider.type],
       limit: rider.limit ? { ...rider.limit } : null, available: !reason, reason,
       ...(slotLevels.length ? { slotLevels, diceBySlot: diceBySlot(false) } : {}),

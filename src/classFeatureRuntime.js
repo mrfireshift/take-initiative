@@ -20,6 +20,7 @@ import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPE
 import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js";
 import { classActionTurn, arcaneChargeTurn, flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
+import { STUDY, studyContest, replaceStudy } from "./rogueInquisitive.js";
 import { ID } from "./constants.js";
 import { SPELL_THIEF, theftLimit } from "./spellTheft.js";
 import {
@@ -2612,6 +2613,7 @@ export async function resolvePactIntervention({ sourceId, featureId, damage, met
 }
 
 export async function activateClassFeature({
+  contest = null,
   wildDice,
   backlash,
   runeSave="",
@@ -3011,9 +3013,23 @@ export async function activateClassFeature({
     if (activeClassFeatureInstances(getClassFeatureState(sourceItem),round).some(i=>i.featureId===PROTECTORS))
       throw new Error("Protettori già attivi.");
   }
+  // The card confirms a success at the table. The console can also compare the actual totals.
+  const studying=feature.id===STUDY;
+  let studyFailed=false;
+  if (studying) {
+    const [target]=await OBR.scene.items.getItems(resolvedTargetIds);
+    if (!target || astralState(target).blocked || astralState(sourceItem).blocked)
+      throw new Error("Combattimento Intuitivo richiede due creature non incapacitate.");
+    if (contest) {
+      const {insight,deception}=studyContest(contest);
+      studyFailed=insight<=deception;
+      if (studyFailed) feature={...feature,effectPlan:null,trackingMode:"instant",duration:{rounds:null}};
+    }
+  }
   const before = priorPresence || backlash ? planClassFeatureDeactivation(getClassFeatureState(sourceItem),renewInstanceId).state
     : renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD],feature.id,renewInstanceId);
-  const palm = feature.id===MARK ? renewMark(before,(await OBR.scene.items.getItems(resolvedTargetIds))[0])
+  const palm = studying && !studyFailed ? replaceStudy(before)
+    : feature.id===MARK ? renewMark(before,(await OBR.scene.items.getItems(resolvedTargetIds))[0])
     : feature.id===BRAMBLES ? replaceBrambles(before) : feature.id === SHARPEN ? replaceSharpen(before) : replacePalm(before,feature.id,resolvedTargetIds[0]);
   activation = planClassFeatureActivation({
     state: palm.state,
@@ -3278,9 +3294,9 @@ export async function activateClassFeature({
     activationOperations,
     {
       kind: "class-feature",
-      label: backlash ? "Reazione Instabile · "+(backlash.trigger==="damage"?"danno subito":"TS fallito") : `Capacità: ${feature.name}`,
+      label: studyFailed ? "Combattimento Intuitivo · prova fallita" : backlash ? "Reazione Instabile · "+(backlash.trigger==="damage"?"danno subito":"TS fallito") : `Capacità: ${feature.name}`,
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(backlash || stone || reckless || presence || actionPatch || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS,AIM].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(backlash || stone || reckless || presence || actionPatch || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS,AIM,STUDY].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,
