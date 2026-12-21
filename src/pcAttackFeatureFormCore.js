@@ -1,3 +1,4 @@
+import { PRESENCE, presenceNote } from "./berserker.js";
 import { BOND, bondedWeapons, UNARMED_STYLE } from "./classProgression.js";
 import { maneuverForm } from "./battleMaster.js";
 import { SECOND_WIND } from "./classProgression.js";
@@ -202,8 +203,16 @@ const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
 
 // spellSlots: the actor's slots (spellSlotStatus's rows), for Font of Magic's conversions; without them every level is
 // offered, as before.
-export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], quickActions = [], reaction = {}, spellSlots } = {}) {
+export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], abilityModifiers, quickActions = [], reaction = {}, spellSlots } = {}) {
   if (!feature) return { kind: "reference", fields: [], label: "" };
+  if (feature.id===PRESENCE) {
+    const active=state.active?.[PRESENCE]?.[0];
+    if (active) return {kind:"activate",label:"Rinnova",call:"activateClassFeature",instanceId:active.instanceId,
+      note:"Azione sullo stesso bersaglio, senza un nuovo tiro. Per terminarla usa la scheda.",fields:[]};
+    return {kind:"activate",label:"Usa",call:"activateClassFeature",selectionTargets:true,
+      note:presenceNote({characterBuild,abilityModifiers}),fields:[{id:"presenceSave",type:"select",label:"TS Saggezza",
+        options:[{value:"",label:"Esito…"},{value:"failed",label:"Fallito"},{value:"passed",label:"Superato"}]}]};
+  }
   if (feature.id===BOND) {
     const options=bondedWeapons(quickActions).map(a=>({value:a.id,label:a.label}));
     if (!options.length) return {kind:"reference",fields:[],label:"",note:"Segna fino a due armi vincolate in Modifica → Attacchi."};
@@ -385,6 +394,15 @@ export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], 
 // message. targetIds: the map selection (when the feature takes one); spell: the target's spell chosen.
 export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = "", targetIds } = {}) {
   if (!feature || !form) return { error: "Capacità non disponibile." };
+  if (feature.id===PRESENCE) {
+    const params={sourceId,featureId:PRESENCE};
+    if (form.instanceId) return {fn:form.call,params:{...params,renewInstanceId:form.instanceId,presenceSave:"renew"}};
+    const ids=(targetIds || []).filter(id=>id!==sourceId);
+    if (ids.length!==1) return {error:"Scegli una creatura."};
+    if (!["failed","passed"].includes(values.presenceSave)) return {error:"Indica l’esito del TS Saggezza."};
+    return {fn:form.call,params:{...params,targetIds:ids,presenceSave:values.presenceSave},
+      done:values.presenceSave==="failed" ? "Bersaglio spaventato." : "Bersaglio immune per 24 ore."};
+  }
   if (feature.id===BOND) {
     const weaponId=values.weaponId || form.fields[0]?.options[0]?.value;
     if (!weaponId) return {error:"Scegli un’arma vincolata."};

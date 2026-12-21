@@ -125,6 +125,17 @@ export function arcaneChargeTurn(item,turnState) {
   return {...state,arcaneCharge:true};
 }
 
+// A class action shares the two opportunities to use the Attack action. It grants no attacks itself.
+export function classActionTurn(item,turnState,featureId) {
+  if (!turnState?.order?.length) return null;
+  const {own,state}=turnInfo(item,turnState);
+  if (!own) throw new Error("Serve il turno del personaggio.");
+  const slot=!state.attacks && !state.actionFeature ? "actionFeature"
+    : state.surge && !state.surgeAttacks && !state.surgeFeature ? "surgeFeature" : "";
+  if (!slot) throw new Error("Azione già usata.");
+  return {...state,[slot]:featureId,immediate:false};
+}
+
 export function kiActionTurn(item,turnState) {
   const {own,state,card} = turnInfo(item,turnState);
   return own && has(card,FUELED) ? {...state,kiAction:true} : null;
@@ -158,7 +169,7 @@ export function monkBonusPlan(item, turnState, featureId) {
   const reason = own ? bonusBlocker(state,bonus) : "Solo nel turno del personaggio.";
   if (bonus==="command" && !reason) {
     const limit=monkAttackLimit(card,item);
-    const counter=state.attacks<limit ? "attacks" : state.surge && state.surgeAttacks<limit ? "surgeAttacks" : "";
+    const counter=!state.actionFeature && state.attacks<limit ? "attacks" : state.surge && !state.surgeFeature && state.surgeAttacks<limit ? "surgeAttacks" : "";
     if (!counter) return {reason:"Serve ancora un attacco da cedere."};
     return {next:{...state,[counter]:state[counter]+1,bonus,immediate:false}};
   }
@@ -246,7 +257,7 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     if (!state.surge || !has(card,SURGE)) return {reason:"Usa prima Azione Impetuosa."};
     const limit = monkAttackLimit(card,item,attack,{attacks:state.surgeAttacks,allAstral:state.surgeAstral});
     const hits = state.surgeAttacks+1;
-    if (hits>limit) return {reason:"Azione Impetuosa conclusa."};
+    if (state.surgeFeature || hits>limit) return {reason:"Azione Impetuosa conclusa."};
     return {label:"Attacco aggiuntivo "+hits+"/"+limit,next:{...state,surgeAttacks:hits,
       surgeAstral:attack.id===ARMS && (hits===1 || !!state.surgeAstral),immediate:true,
       qualifies:!!state.qualifies || monkWeaponAllowed(attack,card),sunBolt:!!state.sunBolt || attack.id===BOLT}};
@@ -264,7 +275,7 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
   }
   if (mode === "attack") {
     const limit = monkAttackLimit(card,item,attack,state);
-    if (state.attacks >= limit || ["flurry","arc"].includes(state.bonus)) return {reason:"Azione Attacco conclusa."};
+    if (state.actionFeature || state.attacks >= limit || ["flurry","arc"].includes(state.bonus)) return {reason:"Azione Attacco conclusa."};
     return {label:"Attacco " + (state.attacks+1) + "/" + limit,
       next:{...state,...(attack.id===ARMS || state.allAstral ? {allAstral:attack.id===ARMS && (!state.attacks || !!state.allAstral)} : {}),...(bolt?{sunBolt:true}:{}),attacks:state.attacks+1,immediate:true,qualifies:!!state.qualifies || monkWeaponAllowed(attack,card)}};
   }

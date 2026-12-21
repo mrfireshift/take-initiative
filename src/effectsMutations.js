@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { presencePairs } from "./berserker.js";
 import { checkRageActivity, rageActivityFields, rageEnds } from "./barbarianRage.js";
 import { astralForm } from "./monkOptions.js";
 import { current, isDraft } from "immer";
@@ -1835,6 +1836,20 @@ export async function prepareEffectsMutation(operations = [], {
     if (!canPrepare()) return {status:EFFECTS_MUTATION_STATUS.REJECTED,reason:"stale-after-read"};
     const updates=survivorUpdates(sceneItems,tick.boundaries,tick.targetIds);
     if (updates.length) operations=[tick,{type:"hp:set",updates}];
+  }
+  if (Array.isArray(tick?.boundaries) && Array.isArray(tick.targetIds)) {
+    const pairs=presencePairs(sceneItems,tick);
+    if (pairs.length && OBR.scene.grid?.getDpi && OBR.scene.grid?.getScale) {
+      const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]).catch(()=>[]);
+      if (dpi>0 && scale?.parsed?.multiplier>0) {
+        const {reactionDistanceFunction}=await import("./reactionSceneContext.js");
+        const distance=reactionDistanceFunction({dpi,scale});
+        const removals=pairs.filter(p=>distance(p.source,p.target)>18)
+          .map(p=>({itemId:p.target.id,instanceId:p.instanceId}));
+        if (removals.length) operations=[...operations,{type:"condition:remove-instances",removals}];
+      }
+      if (!canPrepare()) return {status:EFFECTS_MUTATION_STATUS.REJECTED,reason:"stale-after-read"};
+    }
   }
   const linkOperations = operations.filter(operation => ["shared-hp:link", "shared-hp:unlink", "shared-hp:visibility"].includes(operation?.type));
   if (linkOperations.length) {

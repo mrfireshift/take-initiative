@@ -147,6 +147,7 @@ import { coverSave, BULWARK, POWER, MIND, LEAP, MOVING, leapRange } from "./psiW
 import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
+import { PRESENCE, presenceNote } from "./berserker.js";
 import { classSaveHints, primalMaximum } from "./barbarianCore.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
@@ -3489,6 +3490,11 @@ function renderClassFeatures() {
           if (isGM) row.append(classFeatureButton("Fine Ira · bonus","Termina volontariamente nel tuo turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Ira terminata."));
         }
+        if (isGM && feature?.id===PRESENCE) {
+          row.append(classFeatureButton("Rinnova","Usa l’azione per prolungare la paura senza un nuovo tiro.",
+            ()=>activateClassFeature({sourceId:item.id,featureId:PRESENCE,renewInstanceId:instance.instanceId,presenceSave:"renew"}),
+            "Paura rinnovata."));
+        }
         if (isGM && feature?.id === "warlock-suppliche-occulte-sguardo-delle-due-menti") {
           row.append(classFeatureButton("Rinnova", "Conferma l’azione e la permanenza sullo stesso piano.",
             () => activateClassFeature({sourceId:item.id,featureId:feature.id,renewInstanceId:instance.instanceId}),
@@ -3808,6 +3814,14 @@ function renderClassFeatures() {
                 ()=>activateClassFeature({sourceId:item.id,featureId:GIANT,choiceId}),
                 "Potenza del Gigante attiva.",blocked));
             }
+          } else if (feature.id===PRESENCE) {
+            const note=document.createElement("small");
+            note.textContent=presenceNote(profile);
+            appendFeatureControl(note);
+            for (const [label,presenceSave] of [["TS fallito","failed"],["TS superato","passed"]])
+              appendFeatureControl(classFeatureButton(label,"Conferma visibilità e selezione sulla mappa.",
+                ()=>activateClassFeature({sourceId:item.id,featureId:PRESENCE,presenceSave}),
+                presenceSave==="failed" ? "Bersaglio spaventato." : "Bersaglio immune per 24 ore.",active.some(i=>i.featureId===PRESENCE)));
           } else if (feature.id===STONE) {
             const note=document.createElement("small");
             const con=abilityModifier(profile.abilityModifiers,"con");

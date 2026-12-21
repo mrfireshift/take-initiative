@@ -730,9 +730,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const record=item?.metadata?.[META_KEY]?.pcAttackState?.monkTurn;
     const progress=record?.turnKey===currentInitiativeTurnKey(turn) ? record : null;
     $("monk-note").textContent=[
-      progress && "Attacco "+progress.attacks+"/"+monkAttackLimit(card,item,action,progress)+(progress.bonus?" · bonus usato":""),
+      progress?.actionFeature ? "Azione già usata"+(progress.bonus?" · bonus usato":"") : progress && "Attacco "+progress.attacks+"/"+monkAttackLimit(card,item,action,progress)+(progress.bonus?" · bonus usato":""),
       progress?.warSpell && !progress.bonus && "Magia da Guerra disponibile · "+(getSpellDefinition(progress.warSpell)?.displayName || progress.warSpell),
-      progress?.surge && "Azione Impetuosa · "+progress.surgeAttacks+" attacchi aggiuntivi",
+      progress?.surgeFeature ? "Azione Impetuosa già usata" : progress?.surge && "Azione Impetuosa · "+progress.surgeAttacks+" attacchi aggiuntivi",
       progress?.bonus==="flurry" && "Raffica "+progress.flurryHits+(progress.flurryTargets?"/5 · bersagli diversi":"/2"),
       !progress && choices.length>0 && "Seleziona Attacco per iniziare il conteggio.",
       monk && progress?.attacks>0 && !progress.bonus && !progress.qualifies && "Il colpo bonus gratuito richiede un’arma da monaco o un colpo senz’armi.",
@@ -1712,6 +1712,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const featureValues=new Map();
   const featureForm=entry=>pcAttackFeatureForm(getClassFeatureDefinition(entry.featureId),presentation?.featureState || {},
     {characterBuild:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild || [],
+      abilityModifiers:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.abilityModifiers,
       quickActions:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.quickActions || [],
       spellSlots:spellSlotStatus(presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild,presentation?.item?.metadata?.[META_KEY]?.classFeatureState?.resources),
       reaction:{inCombat:Array.isArray(presentation?.turnState?.order) && presentation.turnState.order.some(Boolean),

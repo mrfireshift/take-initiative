@@ -18,7 +18,7 @@ import { mercyPlan } from "./monkMercy.js";
 import { astralState } from "./monkAstral.js";
 import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
 import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js";
-import { arcaneChargeTurn, flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
+import { classActionTurn, arcaneChargeTurn, flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
 import { ID } from "./constants.js";
 import {
@@ -36,6 +36,7 @@ import {
   runEffectsMutation,
 } from "./effectsMutations.js";
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
+import { PRESENCE, IMMUNE, checkPresenceTarget, presenceCheck } from "./berserker.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { RECKLESS, checkReckless, primalMaximum } from "./barbarianCore.js";
@@ -2224,6 +2225,7 @@ export async function resolvePactIntervention({ sourceId, featureId, damage, met
 
 export async function activateClassFeature({
   runeSave="",
+  presenceSave="failed",
   withVisage = false,
   burst = null,
   renewInstanceId = "",
@@ -2504,6 +2506,17 @@ export async function activateClassFeature({
     }
   }
 
+  const presence=feature.id===PRESENCE;
+  const priorPresence=presence && getClassFeatureState(sourceItem).instances.find(i=>i.featureId===PRESENCE);
+  if (presence) {
+    if (presenceSave==="renew") {
+      if (!renewInstanceId || priorPresence?.instanceId!==renewInstanceId) throw new Error("Presenza Intimidatoria già terminata.");
+      targetIds=priorPresence.targetIds;
+      feature={...feature,targeting:{...feature.targeting,rangeMeters:null}};
+    } else if (renewInstanceId || priorPresence || !["passed","failed"].includes(presenceSave)) {
+      throw new Error("Indica il TS o rinnova la paura in corso.");
+    }
+  }
   const stone=feature.id===STONE;
   const stoneTarget=stone ? initiativeTurnCreatureId((await currentTurnState()).state) : "";
   if (stone) {
@@ -2531,7 +2544,36 @@ export async function activateClassFeature({
   const instanceId = createInstanceId();
   let activation = null;
   const itemIds = Array.from(new Set([sourceItem.id, ...resolvedTargetIds]));
-  const before = renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD],feature.id,renewInstanceId);
+  let presencePatch=null;
+  if (presence) {
+    const next=classActionTurn(sourceItem,turnState.state,PRESENCE);
+    if (next) {
+      const meta=sourceItem.metadata[META_KEY];
+      presencePatch={mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+        value:{...meta.pcAttackState,version:1,monkTurn:next}};
+    }
+    if (turnState.turnKey && initiativeTurnCreatureId(turnState.state)!==sourceId) throw new Error("Serve il turno del Barbaro.");
+    if (priorPresence && turnState.turnKey && priorPresence.startedTurnKey===turnState.turnKey)
+      throw new Error("Rinnova dal prossimo turno.");
+    const [target]=await OBR.scene.items.getItems(resolvedTargetIds);
+    checkPresenceTarget(target,sourceId,renewInstanceId);
+    if (presenceSave==="passed") {
+      const mutation=await runEffectsMutation([{type:"condition:add",targetIds:resolvedTargetIds,
+        conditionName:"Immunità a Presenza Intimidatoria",options:{type:"automatic",effectId:IMMUNE,
+          sourceId,sourceName:sourceItem.name,expiry:{mode:"manual"},manualRemoval:true,
+          effectDetail:"TS superato. Immunità contro "+(sourceItem.name || "il Barbaro")+" per 24 ore di gioco."}}],
+        {kind:"class-feature",label:feature.name+" · TS superato",sceneEpoch:originEpoch,targetIds:itemIds,
+          metadataPatches:presencePatch ? [{id:sourceId,fields:{pcAttackState:presencePatch}}] : [],
+          sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))});
+      requireAppliedEffectsMutation(mutation);
+      await refreshConditionLabels(resolvedTargetIds);
+      return {mutation};
+    }
+    const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
+    if (pcAttackTargetConditionImmune(target,"Spaventato")) throw new Error("Bersaglio immune alla paura.");
+  }
+  const before = priorPresence ? planClassFeatureDeactivation(getClassFeatureState(sourceItem),renewInstanceId).state
+    : renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD],feature.id,renewInstanceId);
   const palm = feature.id===MARK ? renewMark(before,(await OBR.scene.items.getItems(resolvedTargetIds))[0])
     : feature.id===BRAMBLES ? replaceBrambles(before) : feature.id === SHARPEN ? replaceSharpen(before) : replacePalm(before,feature.id,resolvedTargetIds[0]);
   activation = planClassFeatureActivation({
@@ -2586,6 +2628,12 @@ export async function activateClassFeature({
     sourceItem.name,
     profile.characterBuild,
   ));
+  if (presence) for (const pill of additions) {
+    pill.condition="Spaventato";
+    pill.displayLabel="Presenza Intimidatoria";
+    pill.effectDetail="Paura del Barbaro fino alla fine del suo prossimo turno. Può prolungarla con un’azione.";
+    pill.saveReminder=presenceCheck;
+  }
   if (feature.id==="barbaro-ira" && getEnabledClassFeatures(profile).some(f=>f.id==="barbaro-cammino-del-berserker-ira-incontenibile")) {
     for (const pill of additions) if (pill.effectId===feature.id && pill.targetId===sourceId) {
       pill.mechanics={...pill.mechanics,conditionImmunities:["Affascinato","Spaventato"]};
@@ -2630,6 +2678,7 @@ export async function activateClassFeature({
       },
     },
   }];
+  if (presencePatch) metadataPatches[0].fields.pcAttackState=presencePatch;
   const reckless=feature.id===RECKLESS;
   if (reckless) {
     const current=currentById.get(sourceItem.id);
@@ -2747,7 +2796,7 @@ export async function activateClassFeature({
       kind: "class-feature",
       label: `Capacità: ${feature.name}`,
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(stone || reckless || (autoActivateParentFeatureId && turnState.turnKey) || (feature.id==="barbaro-ira" && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(stone || reckless || presence || (autoActivateParentFeatureId && turnState.turnKey) || (feature.id==="barbaro-ira" && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,

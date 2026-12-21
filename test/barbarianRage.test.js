@@ -443,3 +443,92 @@ test("BA5a · Ira Incontenibile sospende gli effetti già presenti, impedisce i 
     assert.ok(!effective("Affascinato") && !effective("Spaventato"));
   }
 });
+
+const presence="barbaro-cammino-del-berserker-presenza-intimidatoria";
+async function menaceScene(){
+  await scene(10);
+  meta("b").initiativeCard.enabledClassFeatureIds.push(presence);
+  meta("b").initiativeCard.abilityModifiers={cha:2};
+  sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
+  sdk.scene.items.getItemBounds=async()=>null;
+  items[1].position.x=400;
+}
+const menace=(presenceSave,renewInstanceId)=>runtime.activateClassFeature({sourceId:"b",featureId:presence,
+  ...(renewInstanceId?{renewInstanceId}:{targetIds:["t"]}),presenceSave});
+const fear=()=>meta("t").conditions?.instances?.find(i=>i.effectId===presence);
+
+test("BA5b · Presenza, CD, distanza iniziale, TS riuscito e immunità verso la fonte",async()=>{
+  await menaceScene();
+  const {getClassFeatureDefinition}=await import("../src/classFeatureCatalog.js");
+  const {pcAttackFeatureForm,pcAttackFeatureRequest}=await import("../src/pcAttackFeatureFormCore.js");
+  const feature=getClassFeatureDefinition(presence);
+  const form=pcAttackFeatureForm(feature,{},{...meta("b").initiativeCard});
+  assert.match(form.note,/CD 14/);
+  const req=pcAttackFeatureRequest(feature,form,{presenceSave:"passed"},{sourceId:"b",targetIds:["t"]});
+  assert.equal(req.params.presenceSave,"passed");
+  items[1].position.x=1600;
+  await assert.rejects(menace("passed"));
+  items[1].position.x=300;
+  await runtime.activateClassFeature(req.params);
+  assert.ok(!fear());
+  assert.ok(meta("t").conditions.instances.some(i=>i.sourceId==="b" && i.effectDetail?.includes("24 ore")));
+  await setTurn(after);
+  await assert.rejects(menace("failed"),/immune/);
+  await undo();
+  await menace("failed");
+  assert.equal(fear().condition,"Spaventato");
+});
+
+test("BA5b · estensione senza secondo TS, controllo a fine turno, oltre 18 m e Annulla",async()=>{
+  await menaceScene();
+  await menace("failed");
+  const first=fear().parentEffectId;
+  assert.equal(fear().condition,"Spaventato");
+  await assert.rejects(menace("renew",first));
+  await setTurn(after);
+  items[1].position.x=950;
+  await menace("renew",first);
+  assert.notEqual(fear().parentEffectId,first);
+  assert.equal(fear().appliedAt.round,5);
+  assert.equal(meta("t").conditions.instances.filter(i=>i.condition==="Spaventato").length,1);
+  const notice=planEffectSaveReminderNotices({items,previousInitiativeState:{...after,current:1},
+    initiativeState:{...turn,round:6}}).find(n=>n.resolution?.choiceLabels?.failed==="Termina paura");
+  assert.ok(notice);
+  const boundary={type:"effects:tick-boundaries",targetIds:["b","t"],boundaries:[{actorId:"t",phase:"end",round:5}]};
+  await apply([boundary]);
+  assert.ok(fear());
+  items[1].position.x=1800;
+  await apply([boundary]);
+  assert.ok(!fear());
+  await undo();
+  assert.ok(fear());
+  await setTurn({...turn,round:6});
+  await resolveReminder({notice,outcome:"failed"});
+  assert.ok(!fear());
+});
+
+test("BA5b · Presenza usa l’azione, lascia la bonus e rispetta Azione Impetuosa",async()=>{
+  for (const outcome of ["passed","failed"]) {
+    await menaceScene();
+    await menace(outcome);
+    const choices=()=>monkAttackChoices(items[0],turn,sword,items[1]).map(c=>c.id);
+    assert.ok(!choices().includes("attack"));
+    await use();
+    assert.equal(meta("b").pcAttackState.monkTurn.bonus,"rage");
+    await undo();
+    await undo();
+    assert.ok(choices().includes("attack"));
+  }
+  await menaceScene();
+  const pc=meta("b").initiativeCard;
+  pc.characterBuild.push({classId:"guerriero",level:2});
+  pc.enabledClassFeatureIds.push("guerriero-azione-impetuosa");
+  pc.quickActions=[sword];
+  const plan=buildPcAttackMutation({action:sword,sourceItem:items[0],targetItem:items[1],turnState:turn,
+    attackInstanceId:"blade",outcome:"miss",monkMode:"attack"});
+  await apply(plan.operations,plan.options);
+  await assert.rejects(menace("failed"),/azione/i);
+  await use("guerriero-azione-impetuosa");
+  await menace("failed");
+  assert.ok(!monkAttackChoices(items[0],turn,sword,items[1]).some(c=>c.id==="surge"));
+});

@@ -22,7 +22,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA2 | Completato (BA2a–BA2d) | Ira, azione bonus, durata, concentrazione, attacchi, danni subiti e uscita anticipata. |
 | BA3 | Completato (BA3a–BA3b) | Attacco Irruento, Percezione del Pericolo, Istinto Ferino e dadi di Critico Brutale. |
 | BA4 | Completato (BA4a–BA4b) | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
-| BA5 | BA5a completato | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
+| BA5 | BA5a–BA5b completati | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
 | BA6 | Aperto | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Aperto | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Aperto | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
@@ -87,3 +87,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - Scegliere Frenesia entrando in Ira. Dal turno successivo la console propone un singolo attacco con arma in mischia come azione bonus. Consuma l’azione anche se manca. La chiusura dell’Ira applica l’Indebolimento.
 - Con Ira Incontenibile abilitata dal livello 6, l’Ira impedisce nuove applicazioni di Affascinato e Spaventato. Gli effetti già presenti restano memorizzati con la loro scadenza, sospesi fino all’uscita dall’Ira.
 - [Prove](../../test/barbarianRage.test.js) di turni, risorse, immunità, esclusioni e Annulla. In Chrome sul VTT un Berserker di 6° ha attivato Frenesia, ricevuto entrambe le immunità e consumato la sola azione bonus con un attacco mancato nel turno seguente. Entrambe le build riuscite. Su 7771 test, Owlbear ne supera 7762 e ne salta 9, VTT ne supera 7770 e ne salta uno.
+
+## BA5b · Presenza Intimidatoria
+
+- L’azione verifica la distanza di 9 m e propone la CD del TS Saggezza con competenza e Carisma. Un fallimento applica Spaventato fino alla fine del prossimo turno del Barbaro. Rinnova usa un’altra azione sullo stesso bersaglio senza nuovo TS. Un successo registra l’immunità verso quel Barbaro, da rimuovere dopo 24 ore di gioco.
+- A fine turno del bersaglio la distanza misurabile oltre 18 m interrompe l’effetto. Il tavolo verifica linea di vista, udito e altri impedimenti sensoriali.
+- [Prove](../../test/barbarianRage.test.js) di attivazione, rinnovo, distanza, immunità e azioni. In Chrome sul VTT un Berserker di 10° con Carisma +1 ha applicato Spaventato con CD 13 e rinnovato al turno seguente. Entrambe le build riuscite. Su 7774 test, Owlbear ne supera 7765 e ne salta 9, VTT ne supera 7773 e ne salta uno.
