@@ -402,22 +402,30 @@ test("Rage's card says whom to select for what starts with it", async () => {
 });
 
 test("the leap moves the token under its clips, in one command; the spirit waits on the map and bursts as the turn passes", async () => {
-  fresh("wild");
+  async function enterWildRage(choice,round) {
+    fresh("wild");
+    turnOf(["wild","ogre"],round);
+    await activateClassFeature({sourceId:"wild",featureId:RAGE,autoChoiceIds:{[SURGE]:choice}});
+    await settle();
+    events.length=0;
+  }
+  await enterWildRage("2",3);
   await placeClassFeatureVisual({ sourceId: "wild", featureId: `${SURGE}-risultato-2`, position: { x: 600, y: 150 } });
   await until(() => item("wild").position.x === 600 && item("wild").visible, "the token is there, and visible");
   assert.deepEqual([item("wild").position, events.map(clips)], [{ x: 600, y: 150 }, [["f-leap-leaves-A", "f-leap-lands-A"]]]);
   assert.deepEqual(events[0].layers.map((layer) => [layer.center.x, layer.center.y]), [[75, 75], [675, 225]], "centres, not corners");
-  fresh("wild");
-  turnOf(["wild", "ogre"], 4);
-  await placeClassFeatureVisual({ sourceId: "wild", featureId: `${SURGE}-risultato-3`, position: { x: 300, y: 300 } });
-  const placed = item("wild").metadata[FEATURE_PLACE_META_KEY];
-  assert.deepEqual([events.map(clips), placed.point], [[["f-wisp-A", "f-wisp-held-A"]], { x: 300, y: 300 }]);
+  await assert.rejects(placeClassFeatureVisual({sourceId:"wild",featureId:`${SURGE}-risultato-2`,position:{x:0,y:0}}),/bonus/);
+  await enterWildRage("3",4);
+  await placeClassFeatureVisual({ sourceId: "wild", featureId: `${SURGE}-risultato-3`, position: { x: 300, y: 150 } });
+  const placed = meta("wild").wildSpirit;
+  assert.deepEqual([events.map(clips), placed.point], [[["f-wisp-A", "f-wisp-held-A"]], { x: 300, y: 150 }]);
   const [loop] = activeMatchedVisualLifecycles(scene.items, { isFeatureVisual: (id) => id === `${SURGE}-risultato-3` });
-  assert.deepEqual([loop.lifecycleId, loop.casterId, loop.preview.start], [placed.instanceId, "wild", { x: 300, y: 300 }], "whoever reloads finds it there");
+  assert.deepEqual([loop.lifecycleId, loop.casterId, loop.preview.start], [placed.instanceId, "wild", { x: 300, y: 150 }], "whoever reloads finds it there");
   assert.equal(await burstPlacedFeature("wild", { turnKey: placed.turnKey }), false, "the same turn: it waits");
   assert.equal(await burstPlacedFeature("wild", { turnKey: "another" }), true);
   assert.deepEqual([events[1].mode, events[1].lifecycleId, clips(events[1]), item("wild").metadata[FEATURE_PLACE_META_KEY]], ["end", placed.instanceId, ["f-wisp-burst-A"], undefined]);
   assert.equal(await burstPlacedFeature("wild"), false);
+  assert.ok(meta("wild").wildSpirit.targets.some(t=>t.id==="ogre"));
   await assert.rejects(placeClassFeatureVisual({ sourceId: "wild", featureId: SURGE, position: { x: 0, y: 0 } }));
   await assert.rejects(placeClassFeatureVisual({ sourceId: "wild", featureId: `${SURGE}-risultato-2` }));
 });

@@ -191,7 +191,7 @@ export function activeMatchedVisualLifecycles(items = [], {
       if (remaining !== null && remaining <= 0) continue;
       lifecycleEntry(map, lifecycleId, { featureId, casterId: itemId, targetIds: [...(instance.targetIds || [itemId]), ...featureCopyIds(items, lifecycleId)], ...featureLoopFacts(featureId, instance.choiceId) });
     }
-    const placed = item.metadata?.[FEATURE_PLACE_META_KEY];
+    const placed = meta.wildSpirit && !meta.wildSpirit.targets ? meta.wildSpirit : item.metadata?.[FEATURE_PLACE_META_KEY];
     if (text(placed?.instanceId) && isFeatureVisual(text(placed.featureId)) && finitePoint(placed.point)) {
       const start = finitePoint(placed.point);
       lifecycleEntry(map, text(placed.instanceId), { featureId: text(placed.featureId), casterId: itemId, targetIds: [] });

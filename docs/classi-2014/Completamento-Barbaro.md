@@ -26,7 +26,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Completato (BA7a1–BA7c3) | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Completato | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
-| BA9 | BA9a1–BA9b4 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
+| BA9 | BA9a1–BA9b5 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
 
 ## BA1 · Difesa Senza Armatura e Movimento Veloce
@@ -234,3 +234,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - In Capacità aprire l'Impeto attivo. La scheda legge la mappa, calcola la CD di Costituzione e propone le creature entro 9 m. Il tavolo verifica la vista e registra i TS. Viti Oscure applica un tiro comune di 1d12 necrotici ai fallimenti. I PF temporanei del Barbaro sono già registrati all'attivazione, con un tiro distinto.
 - Dardo di Luce applica 1d6 radianti a una sola altra creatura se fallisce e, salvo immunità, Accecato fino all'inizio del prossimo turno del Barbaro. La prima risoluzione è inclusa nell'Impeto. Le successive usano l'azione bonus. Annulla comprende danni, condizione e disponibilità.
 - [Prove](../../test/barbarianWild.test.js), incluse resistenze, PF temporanei e turno cambiato. Nel VTT di sviluppo il Dardo porta il bersaglio da 30 a 25 PF e lo acceca. Entrambe le build riuscite. Su 7836 test, Owlbear ne supera 7827 e ne salta 9, VTT ne supera 7835 e ne salta uno.
+
+## BA9b5 · Teletrasporto e Spirito Esplosivo
+
+- Teletrasporto muove solo il Barbaro entro 9 m. Il giocatore conferma che la casella sia libera e visibile. Il primo spostamento o la prima evocazione appartiene all'Impeto. Per le ripetizioni serve l'azione bonus mentre dura l'Ira.
+- Per lo spirito il punto deve trovarsi entro 1,5 m da una creatura entro 9 m dal Barbaro. Il tavolo verifica la vista. Allo scoppio a fine turno, o su conferma in scheda, il plugin conserva le creature entro 1,5 m anche se si muovono successivamente. Il GM può escludere chi è in copertura totale e registrare i TS su Destrezza anche a Ira terminata. Un solo 1d6 da forza si applica ai fallimenti. Annulla ripristina i PF e la richiesta.
+- [Prove delle regole](../../test/barbarianWild.test.js) e [delle animazioni](../../test/barbarianVisual.test.js), inclusi ricaricamento e cambio turno. Entrambe le build riuscite. Su 7838 test, Owlbear ne supera 7829 e ne salta 9, VTT ne supera 7837 e ne salta uno.

@@ -41,7 +41,8 @@ async function burstPlacedFeatures() {
   const turnKey = currentInitiativeTurnKey(initiativeStateSnapshot || {});
   if (turnKey === placedTurnKey) return;
   placedTurnKey = turnKey;
-  const items = await OBR.scene.items.getItems((item) => !!item?.metadata?.[FEATURE_PLACE_META_KEY]);
+  const items = await OBR.scene.items.getItems((item) => !!item?.metadata?.[FEATURE_PLACE_META_KEY]
+    || !!item?.metadata?.[ID+"/meta"]?.wildSpirit?.instanceId && !item.metadata[ID+"/meta"].wildSpirit.targets);
   if (!items.length) return;
   const { burstPlacedFeature } = await import("./classFeatureRuntime.js");
   for (const item of items) await burstPlacedFeature(item.id, { turnKey });

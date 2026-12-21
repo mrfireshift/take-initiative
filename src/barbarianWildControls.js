@@ -1,4 +1,4 @@
-import { wildSavePreview, resolveWildSave } from "./classFeatureRuntime.js";
+import { wildSavePreview, resolveWildSave, resolveWildSpirit } from "./classFeatureRuntime.js";
 
 function node(tag,text="") {
   const element=document.createElement(tag);
@@ -46,4 +46,34 @@ export function wildSaveControl(sourceId,instance,button) {
     } catch (error) { box.replaceChildren(node("small",error.message)); }
   });
   return root;
+}
+
+export function wildSpiritControl(sourceId,spirit,button) {
+  const box=node("div");
+  box.className="class-feature-active-copy";
+  box.append(node("strong","Spirito Esplosivo · TS Destrezza CD "+(spirit.dc??"da verificare")),
+    node("small","Entro 1,5 m allo scoppio, inclusi gli alleati. Escludi chi era in copertura totale o non è più in scena."));
+  const entries=spirit.targets.map(({id,name})=>{
+    const label=node("label",name+" ");
+    const select=node("select");
+    select.setAttribute("aria-label","TS di "+name);
+    select.add(new Option("TS Destrezza…",""));
+    select.add(new Option("Fallito","failed"));
+    select.add(new Option("Superato","passed"));
+    select.add(new Option("Escludi","excluded"));
+    label.append(select);
+    box.append(label);
+    return {id,select};
+  });
+  const roll=node("input");
+  roll.type="number";
+  roll.min="1";
+  roll.max="6";
+  roll.placeholder="1d6 da forza";
+  roll.setAttribute("aria-label",roll.placeholder);
+  if (entries.length) box.append(roll);
+  box.append(button(entries.length?"Applica scoppio":"Chiudi · nessuna creatura","Applica a chi fallisce il TS",
+    ()=>resolveWildSpirit({sourceId,instanceId:spirit.instanceId,roll:Number(roll.value),
+      saves:entries.map(s=>({id:s.id,save:s.select.value}))}),"Scoppio risolto."));
+  return box;
 }

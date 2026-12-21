@@ -149,7 +149,7 @@ import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { CONSULT, consultation, spiritSpells } from "./ancestralGuardian.js";
-import { wildSaveControl } from "./barbarianWildControls.js";
+import { wildSaveControl, wildSpiritControl } from "./barbarianWildControls.js";
 import { WILD_SURGE, AWARENESS, BOLSTER, bolsterChoice, bolsterOptions, bolstered, bolsteredTotal } from "./barbarianWild.js";
 import { SOUL, ADAPTATIONS, soulName } from "./beastForm.js";
 import { KNOWLEDGE, POUNCE, primalSkills } from "./barbarianOptions.js";
@@ -2420,13 +2420,16 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
     walk.type="number";walk.min="0";walk.step="0.5";walk.placeholder="Camminare (m)";
     walk.setAttribute("aria-label","Velocità di camminare in metri");
   }
+  const spirit=item?.metadata?.[META_KEY]?.wildSpirit;
   const waiting = score.place === "wisp" && Boolean(item?.metadata?.[FEATURE_PLACE_META_KEY]);
   note.textContent = score.placeHint ? score.placeHint : leap ? "Fino a 9 m: scegli la casella sulla mappa e la pedina si sposta lì."
     : waiting ? score.waitingNote || "Lo spirito aspetta sulla mappa e scoppia a fine turno." : "Fino a 9 m: scegli la casella dello spirito. Solo animazione: danni al tavolo.";
   const place = document.createElement("button");
   place.type = "button";
   place.textContent = leap ? "Teletrasporta" : score.placeLabel || (score.place === "wisp" ? "Evoca lo spirito" : "Sposta");
-  place.disabled = classFeatureMutating;
+  if (score.id===WILD_SURGE+"-risultato-3") note.textContent="Scegli un punto entro 1,5 m da una creatura visibile entro 9 m. Dopo il primo uso serve un’azione bonus.";
+  if (score.id===WILD_SURGE+"-risultato-2") note.textContent="Spazio libero visibile entro 9 m. Dopo il primo uso serve un’azione bonus.";
+  place.disabled = classFeatureMutating || (score.id===WILD_SURGE+"-risultato-3" && !!spirit);
   place.addEventListener("click", async () => {
     if (!item || classFeatureMutating) return;
     const sourceId = item.id;
@@ -2438,7 +2441,7 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
       return;
     }
     const manualSpeed=walk?.value;
-    const rangeFeet=flight ? Math.ceil(leapRange(item.metadata[META_KEY].initiativeCard,manualSpeed)/0.3) : placeRangeFeet(score);
+    const rangeFeet=score.id===WILD_SURGE+"-risultato-3" ? 35 : flight ? Math.ceil(leapRange(item.metadata[META_KEY].initiativeCard,manualSpeed)/0.3) : placeRangeFeet(score);
     if (flight && !rangeFeet) {
       $("classFeatureRunStatus").textContent="Indica la velocità di camminare.";
       walk?.focus();
@@ -3596,6 +3599,15 @@ function renderClassFeatures() {
       })
       : [classFeatureEmpty("Nessuna capacità attiva.")]
   ));
+
+  if (isGM && currentMeta?.wildSpirit) {
+    const panel=$("classFeatureActive");
+    if (!active.length) panel.replaceChildren();
+    const spirit=currentMeta.wildSpirit;
+    panel.append(spirit.targets ? wildSpiritControl(item.id,spirit,classFeatureButton) :
+      classFeatureButton("Spirito · scoppio a fine turno","Conferma la fine del turno se giochi fuori iniziativa",
+        ()=>burstPlacedFeature(item.id),"Verifica i TS su Destrezza."));
+  }
 
   $("classFeatureList").replaceChildren(...(
     orderedEnabled.length

@@ -199,3 +199,37 @@ test("BA9b4 · applica resistenza, PF temporanei e immunità ad Accecato senza r
   await assert.rejects(apply(),/cambiato/);
   assert.equal(meta("t").hp,299);
 });
+
+const place=(result,x)=>runtime.placeClassFeatureVisual({sourceId:"b",featureId:surge+"-risultato-"+result,position:{x,y:0}});
+test("BA9b5 · il teletrasporto richiede il risultato, niente passeggeri e massimo 9 m",async()=>{
+  await raging("2");
+  await assert.rejects(place(2,700),/9 m/);
+  await assert.rejects(place(3,100),/Impeto/);
+  await assert.rejects(runtime.placeClassFeatureVisual({sourceId:"b",featureId:surge+"-risultato-2",
+    position:{x:200,y:0},targetIds:["t"]}),/solo/);
+  assert.equal(items[0].position.x,0);
+});
+test("BA9b5 · spirito entro 1,5 m da una creatura, scoppio al cambio turno, TS e Annulla",async()=>{
+  await raging("3");
+  items[1].position.x=500;
+  await assert.rejects(place(3,300),/1,5/);
+  await place(3,600);
+  const {instanceId,turnKey}=meta("b").wildSpirit;
+  assert.equal(await runtime.burstPlacedFeature("b",{turnKey}),false);
+  await setTurn({...turn,current:1});
+  assert.equal(await runtime.burstPlacedFeature("b",{turnKey:"other"}),true);
+  assert.equal(await runtime.burstPlacedFeature("b",{turnKey:"other"}),false);
+  assert.deepEqual(meta("b").wildSpirit.targets.map(t=>t.id),["t"]);
+  items[1].position.x=1800;
+  const resolve=saves=>runtime.resolveWildSpirit({sourceId:"b",instanceId,saves,roll:6});
+  await assert.rejects(resolve([]),/TS/);
+  await resolve([{id:"t",save:"failed"}]);
+  assert.equal(meta("t").hp,294);
+  assert.ok(!meta("b").wildSpirit);
+  await assert.rejects(resolve([{id:"t",save:"failed"}]),/spirito/i);
+  await undo();
+  assert.equal(meta("t").hp,300);
+  assert.equal(meta("b").wildSpirit.instanceId,instanceId);
+  await resolve([{id:"t",save:"passed"}]);
+  assert.equal(meta("t").hp,300);
+});

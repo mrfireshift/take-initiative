@@ -664,6 +664,81 @@ const placePace = ({ hide, move, show }, since, later = 0) => {
   return { ...(hide === undefined ? {} : { hide: ms(hide) }), move: ms(move), ...(show === undefined ? {} : { show: ms(show) }), since };
 };
 const PLACED = new Set(["leap", "push", "step"]);
+const wildLeap=WILD_SURGE+"-risultato-2", wildWisp=WILD_SURGE+"-risultato-3";
+async function nearSpirit(point) {
+  const [dpi,scale,items]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),
+    OBR.scene.items.getItems(i=>i.layer==="CHARACTER" && !i.attachedTo)]);
+  const cells=spellAreaGridCells({value:1.5,unit:"m"},scale.parsed);
+  const rows=await Promise.all(items.map(async item=>{
+    const bounds=await OBR.scene.items.getItemBounds([item.id]).catch(()=>null);
+    const geometry=bounds ? gridGeometryFromBounds(bounds,dpi) : {position:item.position,size:gridFootprintSize(item,dpi)};
+    return classFeatureTargetWithinRange({position:point,size:1},geometry,cells,dpi) ? item : null;
+  }));
+  return rows.filter(Boolean);
+}
+
+async function wildPlacement(source,featureId,point,targetIds) {
+  const leap=featureId===wildLeap;
+  const meta=source.metadata[META_KEY];
+  const surge=getClassFeatureState(source).instances.find(i=>i.featureId===WILD_SURGE);
+  const [turn,dpi,scale]=await Promise.all([currentTurnState(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+  const use=wildUse(source,turn,surge?.instanceId,[leap?"2":"3"]);
+  if (targetIds.length) throw new Error("L’Impeto sposta solo il Barbaro o evoca uno spirito.");
+  if (conditionInstancesForMeta(meta).some(c=>c.active!==false && c.condition==="Accecato"))
+    throw new Error("Devi poter vedere la destinazione o la creatura.");
+  if (leap) {
+    const cells=spellAreaGridCells({value:9,unit:"m"},scale.parsed);
+    if (!classFeatureTargetWithinRange({position:source.position,size:1},{position:point,size:1},cells,dpi))
+      throw new Error("Teletrasporto fino a 9 m.");
+  } else {
+    if (meta.wildSpirit) throw new Error("Prima risolvi lo spirito già evocato.");
+    const candidates=await nearSpirit(point);
+    const ids=await idsWithinMetersOf(source.id,candidates.map(t=>t.id),9,true);
+    if (!ids.length) throw new Error("Scegli un punto entro 1,5 m da una creatura visibile entro 9 m.");
+  }
+  return {fields:use.fields,dc:use.dc,turnKey:turn.turnKey,
+    sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turn.state[field]}))};
+}
+
+// Capture positions at the end of the turn, not when the GM later confirms the saves.
+async function burstWildSpirit(item,placed,sceneEpoch) {
+  const targets=(await nearSpirit(placed.point)).map(t=>({id:t.id,name:t.name || "Pedina"}));
+  if (!isCurrentSceneEpoch(sceneEpoch)) return false;
+  let changed=false;
+  await OBR.scene.items.updateItems([item.id],drafts=>{
+    for (const draft of drafts) {
+      const current=draft.metadata?.[META_KEY]?.wildSpirit;
+      if (current?.instanceId!==placed.instanceId || current.targets) continue;
+      current.targets=targets;
+      changed=true;
+    }
+  });
+  return changed;
+}
+
+export async function resolveWildSpirit({sourceId,instanceId,saves,roll}) {
+  const sceneEpoch=currentSceneEpoch();
+  const items=await OBR.scene.items.getItems();
+  const meta=items.find(i=>i.id===sourceId)?.metadata?.[META_KEY];
+  const spirit=meta?.wildSpirit;
+  if (!spirit?.targets || spirit.instanceId!==instanceId) throw new Error("Verifica lo spirito e lo scoppio.");
+  const targets=spirit.targets;
+  if (!Array.isArray(saves) || saves.length!==targets.length
+    || !targets.every(t=>saves.some(s=>s.id===t.id && ["failed","passed","excluded"].includes(s.save))))
+    throw new Error("Verifica i TS su Destrezza per ogni creatura presente allo scoppio.");
+  const failed=saves.filter(s=>s.save==="failed");
+  if (failed.length && (!Number.isInteger(roll) || roll<1 || roll>6)) throw new Error("Inserisci 1d6 da forza.");
+  if (failed.some(s=>!items.some(i=>i.id===s.id))) throw new Error("Escludi le creature non più in scena.");
+  const updates=failed.flatMap(s=>wildDamage(items.find(i=>i.id===s.id),roll,"force",instanceId));
+  const label="Spirito Esplosivo";
+  const targetIds=[...new Set([sourceId,...targets.filter(t=>items.some(i=>i.id===t.id)).map(t=>t.id)])];
+  requireAppliedEffectsMutation(await runEffectsMutation(updates.length?[{type:"hp:set",updates}]:[],{
+    sceneEpoch,kind:"class-feature",label,sourceId,targetIds,
+    metadataPatches:[{id:sourceId,fields:{wildSpirit:{mode:"delete",expected:metadataFieldExpectation(meta,"wildSpirit")}}}],
+    history:{kind:"class-feature",label,payload:{featureId:wildWisp,dc:spirit.dc,saves,roll}}}));
+  if (isCurrentSceneEpoch(sceneEpoch)) await refreshConditionLabels(targetIds);
+}
+
 // The creatures selected that a placed feature needs before its point is chosen: the one pushed, or the ally who goes along.
 export const placeTargetIds = async (sourceId, featureId) => {
   const score = directionFor(featureId);
@@ -682,6 +757,8 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, t
   const sceneEpoch = currentSceneEpoch();
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
   if (!sourceItem) throw classFeatureError("source-not-found");
+  const wild=[wildLeap,wildWisp].includes(featureId) ? await wildPlacement(sourceItem,featureId,point,targetIds) : null;
+  if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
   let charge=null;
   if (featureId===CHARGE) {
     if (targetIds.length) throw new Error("Carica Arcana sposta solo il Guerriero.");
@@ -729,6 +806,7 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, t
     const mutation = await runEffectsMutation(operations, { kind: "class-feature", label,
       targetIds: [...new Set([...(operations.length?[sourceId]:[]),...moves.map(move=>move.targetId)])], sceneEpoch,
       sideEffects: trackOnly?[]:moves,
+      ...(wild ? {sceneMetadataPreconditions:wild.sceneMetadataPreconditions,metadataPatches:[{id:sourceId,fields:wild.fields}]} : {}),
       ...(charge ? {metadataPatches:[{id:sourceId,fields:{pcAttackState:{mode:"set",
         expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"pcAttackState"),
         value:{...sourceItem.metadata[META_KEY].pcAttackState,version:1,monkTurn:charge}}}}]} : {}),
@@ -736,6 +814,15 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, t
     requireAppliedEffectsMutation(mutation);
     if (featureId===LEAP) await refreshConditionLabels([sourceId]);
     return shown;
+  }
+  if (wild) {
+    const placed={instanceId:eventId,featureId,point:destination,turnKey:wild.turnKey,dc:wild.dc};
+    const label="Evoca Spirito Esplosivo";
+    requireAppliedEffectsMutation(await runEffectsMutation([],{kind:"class-feature",label,sceneEpoch,targetIds:[sourceId],
+      sceneMetadataPreconditions:wild.sceneMetadataPreconditions,metadataPatches:[{id:sourceId,fields:{...wild.fields,
+        wildSpirit:{mode:"set",value:placed,expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"wildSpirit")}}}],
+      history:{kind:"class-feature",label,payload:{featureId}}}));
+    return show();
   }
   await burstPlacedFeature(sourceId);
   const { turnKey } = await currentTurnState();
@@ -749,12 +836,15 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, t
 // or from the sheet.
 export async function burstPlacedFeature(sourceId, { turnKey = null } = {}) {
   const [item] = await OBR.scene.items.getItems([sourceId]);
-  const placed = item?.metadata?.[FEATURE_PLACE_META_KEY];
+  const spirit=item?.metadata?.[META_KEY]?.wildSpirit;
+  const placed = spirit && !spirit.targets ? spirit : item?.metadata?.[FEATURE_PLACE_META_KEY];
   if (!placed?.instanceId || (turnKey !== null && (!placed.turnKey || placed.turnKey === turnKey))) return false;
   // What lasts (the Fathomless tentacle) is drawn back from the sheet, never as the turn passes.
   if (turnKey !== null && directionFor(placed.featureId)?.lasts) return false;
   const sceneEpoch = currentSceneEpoch();
-  await OBR.scene.items.updateItems([sourceId], (drafts) => { for (const draft of drafts) delete draft.metadata[FEATURE_PLACE_META_KEY]; });
+  if (placed===spirit) {
+    if (!await burstWildSpirit(item,placed,sceneEpoch)) return false;
+  } else await OBR.scene.items.updateItems([sourceId], (drafts) => { for (const draft of drafts) delete draft.metadata[FEATURE_PLACE_META_KEY]; });
   await emitMatchedClassFeatureVisualEnd({ featureId: placed.featureId, casterId: sourceId, targetIds: [], eventId: `${placed.instanceId}:burst`,
     lifecycleId: placed.instanceId, sceneEpoch, preview: { start: placed.point, destination: placed.point, type: "circle" } });
   return true;
