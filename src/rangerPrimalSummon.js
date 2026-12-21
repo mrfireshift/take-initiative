@@ -145,3 +145,27 @@ export async function syncPrimal(ranger,beast,bond,profile,enabled,sceneEpoch) {
     ]}));
   return true;
 }
+
+export async function setPrimalMovement(sourceId,instanceId,mode) {
+  const sceneEpoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Movimento riservato al GM.");
+  const items=await OBR.scene.items.getItems();
+  checkScene(sceneEpoch);
+  const ranger=items.find(i=>i.id===sourceId),bond=bondOf(ranger,instanceId);
+  const pet=items.find(i=>i.id===bond?.targetIds?.[0]),link=companionOf(meta(pet));
+  const form=link?.mechanics?.companion?.form;
+  if (!bond || !form || link.sourceId!==sourceId || link.parentEffectId!==instanceId ||
+    meta(pet)?.rangerSummon?.instanceId!==instanceId || !Object.hasOwn(primalForms,form))
+    throw new Error("Verifica il legame con la bestia.");
+  if (mode!=="walk" && !Object.hasOwn(primalForms[form].speeds,mode)) throw new Error("Movimento non disponibile.");
+  const previous=meta(pet).speedCheckMovement;
+  if ((previous?.activeMode || "walk")===mode) return;
+  const label={walk:"Passo",swim:"Nuoto",fly:"Volo",climb:"Scalata"}[mode];
+  const next={version:2,...previous,activeMode:mode};
+  requireAppliedEffectsMutation(await runEffectsMutation([],{sceneEpoch,kind:"class-feature",sourceId,targetIds:[sourceId,pet.id],
+    label:pet.name+" · "+label,metadataPatches:[
+      {id:sourceId,fields:{classFeatureState:assertField(ranger,"classFeatureState")}},
+      {id:pet.id,fields:{rangerSummon:assertField(pet,"rangerSummon"),conditions:assertField(pet,"conditions"),
+        speedCheckMovement:field(pet,"speedCheckMovement",next)}},
+    ]}));
+}

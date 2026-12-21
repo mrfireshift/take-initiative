@@ -764,7 +764,14 @@ function mountSpeedMetadataListener() {
     const pet=boardTokenMovementState;
     if (pet?.companion) {
       const current=event.items.find(entry=>entry.id===pet.itemId);
-      if (current && companionOf(current.metadata?.[META_KEY])?.sourceId===currentTurn?.actorId) syncConsoleDashes(pet,current);
+      if (current && companionOf(current.metadata?.[META_KEY])?.sourceId===currentTurn?.actorId) {
+        syncConsoleDashes(pet,current);
+        const mode=current.metadata[META_KEY][SPEED_CHECK_META_FIELD]?.activeMode || "walk";
+        if (mode!==pet.activeMode || event.flags.conditions) {
+          const resolved=conditionSpeedForItem(current,pet.baseSpeedMeters,mode,pet.speedProfile,pet.turnKey);
+          applyResolvedMovementState(pet,resolved,movementTotalMeters(pet));
+        }
+      }
       else if (current) boardTokenMovementState=null;
     }
     if (event.flags.conditions && currentTurn) {

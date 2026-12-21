@@ -367,3 +367,41 @@ test("R10c · Carica dopo Dilaniare, il TS evita solo Prono e il critico raddopp
     await undo();
   }
 });
+
+test("R10c · Sorvolo esclude l’uscita in volo, non il passo, l’ingresso o il turno sbagliato",async()=>{
+  const {movementReactionEvents,movementOnTurn}=await import("../src/opportunityAttackCore.js");
+  const {setPrimalMovement}=await import("../src/rangerPrimalSummon.js");
+  await scene();
+  await summon("sky");
+  const {instanceId,targetIds:[id]}=bond();
+  const pet=()=>items.find(i=>i.id===id);
+  const reaction=(x,y)=>movementReactionEvents({mover:pet(),others:[token("nemico")],
+    path:[pt(x),pt(y)],distance:(_,m)=>m.position.x}).map(e=>e.trigger);
+  assert.ok(movementOnTurn(pet(),turn));
+  assert.ok(!movementOnTurn(pet(),{...turn,current:1}));
+  assert.ok(!movementOnTurn(token("altro"),turn));
+  assert.deepEqual(reaction(1.5,4.5),["move-leave"]);
+  const change=mode=>setPrimalMovement("r",instanceId,mode);
+  await assert.rejects(change("swim"));
+  meta(id).speedCheckMovement={turnKey:"2:0:r",version:2,totalMeters:1.5,activeMode:"walk"};
+  await change("fly");
+  assert.equal(meta(id).speedCheckMovement.totalMeters,1.5);
+  assert.deepEqual(reaction(1.5,4.5),[]);
+  assert.deepEqual(reaction(4.5,1.5),["move-enter"]);
+  await undo();
+  assert.deepEqual(reaction(1.5,4.5),["move-leave"]);
+  await assert.rejects(setPrimalMovement("r","vecchio","fly"));
+});
+test("R10c · nuoto e scalata sono indipendenti dal movimento del Ranger",async()=>{
+  const {setPrimalMovement}=await import("../src/rangerPrimalSummon.js");
+  for(const [form,mode] of [["land","climb"],["sea","swim"]]) {
+    await scene();
+    await summon(form);
+    const {instanceId,targetIds:[id]}=bond();
+    await setPrimalMovement("r",instanceId,mode);
+    assert.equal(meta(id).speedCheckMovement.activeMode,mode);
+    assert.ok(!meta("r").speedCheckMovement);
+    await setPrimalMovement("r",instanceId,"walk");
+    assert.equal(meta(id).speedCheckMovement.activeMode,"walk");
+  }
+});

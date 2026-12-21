@@ -1,12 +1,12 @@
 // Avvisi di reazione, lot R5 (docs/STUDIO_AVVISI_REAZIONE.md §6.16, decisions J1-J5): the GM's client watches the
 // movement segments history.js already makes (teleports, Undo and the plugin's own moves are left out there), gathers
 // those of one movement and, once the token stops, asks the reaction engine who can react: Opportunity Attack when it
-// leaves a reach, Halo of Spores when it comes within 3 m. Only the creature whose turn it is (J1), only with the
+// leaves a reach, Halo of Spores when it comes within 3 m. Only the creature whose turn it is or its companion (J1), only with the
 // "Movimento" switch on (off by default, D3). It writes nothing: it opens the GM's popover (reaction-move.html).
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { isScout, scoutEvent } from "./rogueScout.js";
-import { activeTurnCreatureId, movementReactionEvents, reactionTurnKey } from "./opportunityAttackCore.js";
+import { activeTurnCreatureId, movementOnTurn, movementReactionEvents, reactionTurnKey } from "./opportunityAttackCore.js";
 import { loadReactionSceneGrid } from "./reactionSceneContext.js";
 import { createReactionPromptOption } from "./reactionPromptOption.js";
 import { reactionPromptCandidates } from "./reactionPromptView.js";
@@ -44,8 +44,8 @@ async function settle(itemId) {
   if (!opts?.enabled || !opts?.triggers?.move) return;
   const [items, metadata] = await Promise.all([OBR.scene.items.getItems(), OBR.scene.getMetadata()]);
   const state = metadata?.[STATE_KEY] || null;
-  if (activeTurnCreatureId(state) !== itemId) return;
   const mover = items.find((item) => item.id === itemId);
+  if (!movementOnTurn(mover,state)) return;
   const order = new Set((Array.isArray(state?.order) ? state.order : []).map((id) => String(id || "").replace(/::p\d+$/u, "")));
   const others = items.filter((item) => item.id !== itemId && order.has(item.id));
   const distance = await loadReactionSceneGrid(OBR, { squares: true });

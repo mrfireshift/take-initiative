@@ -2139,7 +2139,21 @@ function companionOrders(ranger,instance,enabled) {
       if (!entry) throw new Error("Aggiungi un attacco alla scheda del compagno.");
       await openPcAttackConsoleOnEntry(beast.id,entry.id);
     },"Console del compagno aperta.");
-  box.append(title,note,list,count,stealth,cost,order,open);
+  box.append(title,note);
+  const form=meta.rangerCompanion?.form;
+  if (primal && Object.hasOwn(primalForms,form)) {
+    const shape=primalForms[form];
+    const label={walk:"Passo",swim:"Nuoto",fly:"Volo",climb:"Scalata"};
+    for (const [mode,speed] of Object.entries({walk:shape.speed,...shape.speeds})) {
+      const text=label[mode]+" · "+speed.toLocaleString("it")+" m";
+      box.append(classFeatureButton(text,"Cambia movimento della bestia. I metri già percorsi restano conteggiati.",
+        async()=>{
+          const {setPrimalMovement}=await import("./rangerPrimalSummon.js");
+          await setPrimalMovement(ranger.id,instance.instanceId,mode);
+        },"Movimento della bestia · "+text+(mode==="fly"?" · Sorvolo attivo.":".")));
+    }
+  }
+  box.append(list,count,stealth,cost,order,open);
   return box;
 }
 

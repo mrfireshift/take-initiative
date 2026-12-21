@@ -4107,6 +4107,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // HP, defenses and pills (Preda dell'Uccisore, Maledizione) too.
     return JSON.stringify([source.initiativeCard ?? null,source.classFeatureState ?? null,source.conditions ?? null,source.pcAttackState ?? null,
       source.hp ?? null,source[`${ID}/concentration`] ?? null,
+      companionOf(source)?.mechanics?.companion?.form==="land"?
+        [source.speedCheckMovement?.landRun,items.find(i=>i.id===sourceId)?.position,items.find(i=>i.id===draft?.targetId)?.position]:null,
       source.initiativeCard?.characterBuild?.some(c=>c?.subclassId==="ladro-furfante" && c.level>=9)
         ? [source.speedCheckMovement?.turnKey,source.speedCheckMovement?.totalMeters,source.speedCheckMovement?.activeMode] : null,
       bossActionTargets(items,sourceId).map(item=>[item.id,item.name,item.metadata?.[META_KEY]?.hp,item.metadata?.[META_KEY]?.hpMax,

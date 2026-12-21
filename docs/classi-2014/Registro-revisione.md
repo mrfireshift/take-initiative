@@ -17,7 +17,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
 | Barbaro | [BA0–BA10](Completamento-Barbaro.md) conclusi. Sette cammini, 76 voci e 140 profili verificati. |
 | Ladro | [L0–L10](Completamento-Ladro.md) conclusi. Nove archetipi e 180 profili verificati. |
-| Ranger | [R0–R10c2](Completamento-Ranger.md) conclusi. Seguono Sorvolo e le modalità di movimento. |
+| Ranger | [R0–R10c3](Completamento-Ranger.md) conclusi. Segue il ritorno in vita della bestia. |
 | Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
 | Bardo | Maestria condivisa con il Ladro in L1. Verificare Ispirazione, Segreti Magici e fonti degli incantesimi. |
 | Chierico | Verificare domini, Incanalare Divinità, distruzione dei non morti e riposi. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Ranger, R10c3** · La modalità di movimento si sceglie sulla scheda della bestia tramite il Ranger. Il GM conferma quando la Bestia del Cielo vola. Per rilevare le opportunità servono le reazioni attive.
 
 - **Ranger, R10c2** · Confermare al tavolo i percorsi non misurabili, i dislivelli e i bersagli grandi per cui la traiettoria raggiunge il bordo anziché il centro.
 

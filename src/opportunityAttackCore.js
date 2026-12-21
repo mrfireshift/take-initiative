@@ -10,6 +10,7 @@
 // - Entering a reach (Polearm Master, lot F6-3): the mover is outside the reach of a reactor with the feat at a point of
 //   the movement and inside at a later one; an opportunity attack too, so the Disengage and Zephyr Strike keep it out
 //   (Sentinel's exception speaks of leaving the reach).
+import { companionOf } from "./rangerCompanionLink.js";
 import { panacheAgainst } from "./roguePanache.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { ID } from "./constants.js";
@@ -99,13 +100,15 @@ export function movementReactionEvents({ mover = null, path = [], others = [], d
   const within = [];
   const entering = [];
   const noOpportunity = hasNoOpportunityPill(mover);
+  const flyby=companionOf(metaOf(mover))?.mechanics?.companion?.form==="sky" &&
+    metaOf(mover).speedCheckMovement?.activeMode==="fly";
   const disengaged = hasDisengagePill(mover);
   const sparedIds = noOpportunityFromIds(mover);
   for (const reactor of Array.isArray(others) ? others : []) {
     if (!reactor?.id || reactor.id === mover.id) continue;
     // Mobile, Fancy Footwork (lot F2-2): the creature it attacked in melee this turn.
     const spared = sparedIds.has(reactor.id) || panacheAgainst(reactor,mover);
-    if (!noOpportunity && !spared && (!disengaged || ignoresDisengage(reactor))) {
+    if (!flyby && !noOpportunity && !spared && (!disengaged || ignoresDisengage(reactor))) {
       const reach = reactorReachMeters(reactor) + 1e-6;
       let inside = false;
       for (const step of steps) {
@@ -165,6 +168,11 @@ export function activeTurnCreatureId(state) {
   const index = Math.floor(Number(state?.current));
   if (!order.length || !Number.isInteger(index) || index < 0 || index >= order.length) return "";
   return text(order[index]).replace(/::p\d+$/u, "");
+}
+
+export function movementOnTurn(mover,state) {
+  const active=activeTurnCreatureId(state);
+  return !!active && !!mover && (active===mover.id || active===companionOf(metaOf(mover))?.sourceId);
 }
 
 // The turn's key: a new round or a new creature closes the movement prompt (J5).
