@@ -23,7 +23,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 | L2 | Completato (L2a–L2b) | Attacco Furtivo, Azione Scaltra e Mira Stabile. Arma, distanza, dadi, turno di reazione e movimento. |
 | L3 | Completato (L3a–L3b) | Schivata Prodigiosa, Elusione, Percezione Cieca, Mente Sfuggente, Inafferrabile e Colpo di Fortuna. Controllare anche soglie e aumenti. |
 | L4 | Completato (L4a–L4b) | [Furfante](https://dnd5e.wikidot.com/rogue:thief). Azioni sugli oggetti, scalata, salto, furtività e secondo turno nel primo round. |
-| L5 | Aperto | [Assassino](https://dnd5e.wikidot.com/rogue:assassin). Competenze, identità, ordine di iniziativa, sorpresa confermata, critico e TS per il raddoppio dei danni. |
+| L5 | Completato | [Assassino](https://dnd5e.wikidot.com/rogue:assassin). Competenze, identità, ordine di iniziativa, sorpresa confermata, critico e TS per il raddoppio dei danni. |
 | L6 | Aperto | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
 | L7 | Aperto | [Indagatore](https://dnd5e.wikidot.com/rogue:inquisitive) e [Pianificatore](https://dnd5e.wikidot.com/rogue:mastermind). Prove, avversario studiato, Aiuto e deviazione. |
 | L8 | Aperto | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
@@ -73,3 +73,9 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 - Il [tracker](../../src/initiativeList.js) usa una seconda carta a iniziativa −10 nel primo round dal 17°. Il token è lo stesso e la chiave di turno è distinta per movimento e azioni. La seconda iniziativa segue la prima, anche sotto zero. In presenza di turni Paragon personalizzati prevale la configurazione del GM.
 - [Prove](../../test/rogueReflexes.test.js) di livello, sorpresa, disattivazione, cambio di round e rientro con azioni epiche. Nel VTT su Chrome, ordine 9, 2, −1 nel primo round e 9, 2 nel secondo. Tornando indietro si riprende a −1. Avanzando di nuovo il turno scompare.
 - Entrambe le build riuscite. Su 7875 test, Owlbear ne supera 7866 e ne salta 9, VTT ne supera 7874 e ne salta uno.
+
+## L5 · Assassino
+
+- [Assassinare](../../src/rogueAssassin.js) conferisce vantaggio prima del primo turno del bersaglio. Quando il GM conferma la sorpresa, il colpo diventa critico. Dal 17° il TS di Costituzione contro 8 + Des + competenza decide se raddoppiare i danni del colpo prima delle difese. La scheda ricorda strumenti, tempi e costi per infiltrazione e imitazione.
+- [Prove](../../test/rogueAssassin.test.js) di iniziativa, sorpresa, difese e danno. Su Chrome nel VTT il critico attende il TS a CD 18. Cambiare bersaglio azzera la conferma. Con TS fallito e 7 danni il bersaglio passa da 30 a 16 PF.
+- Entrambe le build riuscite. Su 7880 test, Owlbear ne supera 7871 e ne salta 9, VTT ne supera 7879 e ne salta uno.

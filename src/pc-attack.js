@@ -6,6 +6,7 @@ import { markDisadvantage, vigilantAvailable } from "./cavalier.js";
 import { BEGUILE } from "./classProgression.js";
 import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
 import { HANDS, sneakNote } from "./rogueThief.js";
+import { assassinView } from "./rogueAssassin.js";
 import { strokeAvailable } from "./rogueLuck.js";
 import { elusive } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
@@ -565,7 +566,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   const typedAttack=()=>pcAttackWithSpellType(resolved(),draft?.spell?.damageType);
   function preview() {
-    return pcAttackPreview({action:presentation?.action,...kenseiRequest(),stroke:draft?.stroke,focus:draft?.focus,drunkLuck:draft?.drunkLuck,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
+    return pcAttackPreview({action:presentation?.action,...kenseiRequest(),assassin:draft?.assassin,stroke:draft?.stroke,focus:draft?.focus,drunkLuck:draft?.drunkLuck,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
       amounts:draft?.amounts,ignoredDefenses:draft?.ignored,riders:chosenRiders(draft),extras:chosenExtras(draft),turnState:presentation?.turnState,
       weaponCantrip:chosenWeaponCantrip(draft),secondaryItem:targetById(secondaryTargetId()),activations:chosenActivations(draft),
       tempHpItems:presentation?[presentation.item,...presentation.targets]:[],attackMode:draft?.attackMode || "",modeAmount:draft?.modeAmount ?? "",
@@ -674,6 +675,46 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     renderHeader();updateDamageMeta();updateRiders();renderState();
   });
   const aimBox=$("monk-focus"),missed=$("monk-missed"),correction=$("monk-correction");
+  const surprise=$("rogue-surprise"),deathSave=$("rogue-death-save");
+  function assassinForHit() {
+    if (!draft || !["hit","critical"].includes(draft.outcome) || !pcAttackOutcomesFor(resolved()).includes("miss")) return null;
+    return assassinView(presentation.item,targetById(draft.targetId),presentation.turnState);
+  }
+  surprise?.addEventListener("change",()=>{
+    if (!draft || busy || invalidated) return;
+    const view=assassinForHit();
+    if (surprise.checked && view && !view.alert) {
+      draft.assassin={actionId:presentation.action.id,targetId:draft.targetId,turnKey:view.turnKey,
+        spellId:draft.spellId || "",original:draft.outcome,save:""};
+      draft.outcome="critical";
+    } else if (draft.assassin) {
+      draft.outcome=draft.assassin.negated?"hit":draft.assassin.original;
+      delete draft.assassin;
+    }
+    renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();
+  });
+  deathSave?.addEventListener("change",()=>{
+    if (!draft?.assassin || busy || invalidated) return;
+    draft.assassin.save=deathSave.value;
+    renderState();
+  });
+  function renderAssassin() {
+    if (!surprise) return;
+    const view=assassinForHit();
+    const used=draft?.assassin;
+    if (used && (!view || view.alert || used.targetId!==draft.targetId || used.turnKey!==view.turnKey
+      || used.actionId!==presentation.action.id || used.spellId!==(draft.spellId || ""))) {
+      delete draft.assassin;
+      if (["hit","critical"].includes(draft.outcome)) draft.outcome="";
+      renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();
+    }
+    $("rogue-assassin").hidden=!view || view.alert || !draft?.outcome;
+    surprise.checked=!!draft?.assassin;
+    surprise.disabled=deathSave.disabled=busy || invalidated;
+    deathSave.parentElement.hidden=!surprise.checked || !view?.death;
+    deathSave.value=draft?.assassin?.save || "";
+    $("rogue-death-dc").textContent="Colpo Mortale · TS Cos "+(view?.dc?"CD "+view.dc:"CD 8 + Des + competenza");
+  }
   const stroke=$("rogue-stroke");
   stroke?.addEventListener("change",()=>{
     if (!draft || busy || invalidated) return;
@@ -692,7 +733,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if (stroke) {
       const used=draft?.stroke;
       if (used && (draft.targetId!==used.targetId || (draft.spellId || "")!==used.spellId
-          || presentation?.action?.id!==used.actionId || draft.outcome!=="hit")) {
+          || presentation?.action?.id!==used.actionId || (draft.outcome!=="hit" && !draft.assassin))) {
         delete draft.stroke;
         if (draft.outcome==="hit") draft.outcome="";
         renderOutcomes();renderDamage();updateRiders();updateActivations();
@@ -3023,7 +3064,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();
       }
       const downgrade=reactionTriggerEntry(candidate.reactionId)?.effect?.kind==="downgrade-critical" && draft?.outcome==="critical";
-      if(downgrade){draft.outcome="hit";renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();}
+      if(downgrade){if(draft.assassin)draft.assassin.negated=true;draft.outcome="hit";renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();}
       // After the damage or the miss (lot R3c): the rule, its dice and save are rolled at the table.
       const said=candidate.tailRoll || candidate.stormChoice?result.message:downgrade?"Il critico diventa Colpito.":candidate.timing==="after"?candidate.rule:`${reactionPromptEffectText(candidate,reactionPromptContext().items)}.`;
       setStatus(`${candidate.reactorName} · ${candidate.label}: reazione segnata. ${said}`,"ok");
@@ -3248,7 +3289,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     outcomes.replaceChildren(...pcAttackOutcomesFor(resolved()).map(outcome=>{
       const button=node("button",outcomeButtonLabel(outcome));button.type="button";button.dataset.outcome=outcome;
       button.setAttribute("aria-pressed",String(draft.outcome===outcome));button.disabled=busy;
-      button.addEventListener("click",()=>{if(outcome==="critical")delete draft.focus;if(outcome!=="hit")delete draft.stroke;draft.outcome=outcome;renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();focusDamage();});
+      button.addEventListener("click",()=>{
+        if(outcome!==draft.outcome) delete draft.assassin;
+        if(outcome==="critical") delete draft.focus;
+        if(outcome!=="hit" && !draft.assassin) delete draft.stroke;
+        draft.outcome=outcome;
+        renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();focusDamage();
+      });
       return button;
     }));
   }
@@ -3472,6 +3519,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     damageReactionsBox.replaceChildren(...(lines.length?[node("span","Reazioni al danno","damage-reactions-caption")]:[]),...lines);
   }
   function renderState() {
+    renderAssassin();
     renderAim();
     renderKensei();
     // As after a click on the outcome, once the fields can take it; only inside a panel already in use: opening on its own,
@@ -3969,7 +4017,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const hitEffect=resolved()?.onHit && ["hit","critical"].includes(draft.outcome) && draft.hitEffect
       ?{saveOutcome:draft.hitEffect.saveOutcome,amounts:Object.fromEntries(Object.entries(draft.hitEffect.amounts).filter(([,value])=>value!=="").map(([id,value])=>[id,Number(value)]))}:null;
     const request={sourceId,actionId,targetId:draft.targetId,outcome:draft.outcome,
-      ...kenseiRequest(),...(draft.stroke?{stroke:draft.stroke}:{}),...(draft.drunkLuck?{drunkLuck:true}:{}),...(draft.focus?{focus:draft.focus}:{}),...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
+      ...kenseiRequest(),...(draft.assassin?{assassin:draft.assassin}:{}),...(draft.stroke?{stroke:draft.stroke}:{}),...(draft.drunkLuck?{drunkLuck:true}:{}),...(draft.focus?{focus:draft.focus}:{}),...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
       componentAmounts:draft.outcome==="miss"?{}:Object.fromEntries(Object.entries(draft.amounts).map(([id,value])=>[id,Number(value)])),
       ignoredDefenses:[...draft.ignored],reappliedDefenses:[...(draft.reapplied || [])],expectedDefenses:view.profileDefenses,expectedAction:presentation.action,
       riders:chosenRiders(draft).map(rider=>({...rider,amount:Number(rider.amount)})),

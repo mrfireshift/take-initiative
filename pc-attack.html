@@ -396,6 +396,16 @@
             <p class="cantrip-note" id="pc-attack-cantrip-note" hidden></p>
             <details class="spell-details" id="pc-attack-spell-details" hidden><summary>Dettagli</summary><div class="spell-details-body" id="pc-attack-spell-details-body"></div></details>
           </div>
+          <div id="rogue-assassin" hidden>
+            <label><input type="checkbox" id="rogue-surprise"> Assassinare · bersaglio sorpreso, il colpo è critico</label>
+            <label hidden><span id="rogue-death-dc"></span>
+              <select id="rogue-death-save" class="target-select" aria-label="Colpo Mortale">
+                <option value="">Esito del TS…</option>
+                <option value="passed">Riuscito</option>
+                <option value="failed">Fallito · danni ×2</option>
+              </select>
+            </label>
+          </div>
           <label hidden><input type="checkbox" id="rogue-stroke"> Colpo di Fortuna · trasforma Mancato in Colpito e consuma un uso</label>
           <label hidden><input type="checkbox" id="monk-luck"> Fortuna dell’Ubriacone · annulla lo svantaggio di questo tiro per 2 ki</label>
           <div class="cantrip-row" id="monk-focus" hidden>

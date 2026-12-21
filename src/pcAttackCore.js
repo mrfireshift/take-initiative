@@ -15,6 +15,7 @@ import { beguileEnds, replaceBrambles, weakenedWeapon } from "./arcaneArrow.js";
 import { markTrigger, renewMark, cavalierOpportunity } from "./cavalier.js";
 import { MARK, BEGUILE, BRAMBLES, MAGIC_ARROW } from "./classProgression.js";
 import { ELDRITCH_STRIKE, spendEldritchMark } from "./eldritchStrike.js";
+import { assassination, doubleHit, targetNotActedYet } from "./rogueAssassin.js";
 import { strokeError, spendStroke } from "./rogueLuck.js";
 import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
@@ -863,14 +864,7 @@ function featureActive(sourceItem, featureId, round) {
   return !!conditionName && conditionInstancesOf(sourceItem).some((instance) => instance?.active !== false && instance?.condition === conditionName);
 }
 
-// Whether a creature has not taken its turn yet in this combat: first round, after the current turn in the order.
-function targetNotActedYet(turnState, targetId) {
-  const order = (Array.isArray(turnState?.order) ? turnState.order : []).map((id) => String(id || "").replace(/::p\d+$/u, ""));
-  const index = order.indexOf(String(targetId || ""));
-  const current = Math.max(0, Math.floor(Number(turnState?.current) || 0));
-  return Math.max(1, Math.floor(Number(turnState?.round) || 1)) === 1 && index > current;
-}
-
+// Rider requirements are checked again against the live turn at commit.
 function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round, turnState = null }) {
   if (rider.id===HUNT && (attack.spell?.delivery==="auto" || attack.breath)) return "Serve un tiro per colpire.";
   if (rider.id===SNEAK && (attack.monkWeapon==="unarmed" || naturalAttack(attack.id) || attack.sneakWeapon==="other" || pcAttackSave(attack)))
@@ -926,7 +920,7 @@ export function pcAttackRiderOptions({ action, items = [], distance = null, spel
   const sneak=options.find(o=>o.id===SNEAK && o.available);
   if (sneak) {
     const creatures=Array.isArray(items)?items.filter(isBossActionCreature):[];
-    sneak.warning=[sneak.warning,sneakHint(attack,sourceItem,targetItem,creatures,distance)].filter(Boolean).join(" ");
+    sneak.warning=[sneak.warning,sneakHint(attack,sourceItem,targetItem,creatures,distance,turnState)].filter(Boolean).join(" ");
   }
   return options;
 }
@@ -1569,7 +1563,7 @@ function pcAttackBypassRows(defenses, raw, bypass, kept, types) {
 // What the GM sees before committing: the defenses that apply, the damage after them and the HP it leaves.
 // The commit recomputes everything from live state; this is a read model only.
 export function pcAttackPreview({
-  stroke = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null,
+  assassin = null, stroke = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null,
   action, spellId = "", sourceItem = null, targetItem = null, outcome = "", amounts = {}, ignoredDefenses = [],
   riders = [], extras = [], turnState = null, weaponCantrip = null, secondaryItem = null, activations = [], tempHpItems = [],
   attackMode = "", modeAmount = "", burstItems = [], spellCast = null, hitEffect = null, reappliedDefenses = [],
@@ -1590,7 +1584,8 @@ export function pcAttackPreview({
   const style = fightingStyleDamage(sourceItem?.metadata?.[META_KEY]?.initiativeCard,attack);
   const command=commandDamage(sourceItem,turnState,attack,outcome,commandRoll);
   const monk=monkMode ? monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode,targetItem?.id,targetItem) : {};
-  const reason = strokeError(stroke,sourceItem,targetItem,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"))
+  const ambush=assassination(assassin,sourceItem,targetItem,turnState,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"));
+  const reason = ambush.reason || strokeError(stroke,sourceItem,targetItem,action,spellId,ambush.record?"hit":outcome,pcAttackOutcomesFor(attack).includes("miss"))
     || command.reason || style.reason || kensei.reason || aim.reason || (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss"))
     ? "Fortuna dell’Ubriacone non disponibile." : "")
     || monk.reason;
@@ -1632,6 +1627,7 @@ export function pcAttackPreview({
   if (!miss && (monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus) && validAmount(allAmounts[weaponId])) {
     allAmounts[weaponId] = Math.max(0,Number(allAmounts[weaponId]) + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus);
   }
+  if (ambush.double) doubleHit(allAmounts);
   const profileDefenses = targetItem ? damageDefensesForItem(targetItem, META_KEY) : {};
   // Lot F7-2: the resistances the attacker's feats ignore, unless the GM applied them again (reappliedDefenses).
   const attackBypass = pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack));
@@ -1808,7 +1804,7 @@ function carryTurn(meta, turn, next = null) {
 }
 
 export function buildPcAttackMutation({
-  stroke = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null, useReaction = false, vigilant = false,
+  assassin = null, stroke = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null, useReaction = false, vigilant = false,
   action, sourceItem, targetItem, outcome = "", componentAmounts = {}, attackInstanceId,
   ignoredDefenses = [], expectedDefenses, turnState = null, riders = [], extras = [], spellId = "",
   weaponCantrip = null, secondaryItem = null, expectedSecondaryDefenses, activations = [], tempHpItems = [],
@@ -1838,7 +1834,9 @@ export function buildPcAttackMutation({
   const kensei = kenseiAttack(sourceItem,attack,turnState,monkMode,outcome,{shotRoll,parryId,accuracy});
   const style = fightingStyleDamage(sourceItem.metadata?.[META_KEY]?.initiativeCard,attack);
   const command=commandDamage(sourceItem,turnState,attack,outcome,commandRoll);
-  const invalidStroke=strokeError(stroke,sourceItem,targetItem,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"));
+  const ambush=assassination(assassin,sourceItem,targetItem,turnState,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"));
+  if (ambush.reason) throw new Error(ambush.reason);
+  const invalidStroke=strokeError(stroke,sourceItem,targetItem,action,spellId,ambush.record?"hit":outcome,pcAttackOutcomesFor(attack).includes("miss"));
   if (invalidStroke) throw new Error(invalidStroke);
   if (command.reason) throw new Error(command.reason);
   if (style.reason) throw new Error(style.reason);
@@ -1980,6 +1978,7 @@ export function buildPcAttackMutation({
     const id=attack.components[0].id;
     inputs[id]=Math.max(0,Number(inputs[id]) + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus);
   }
+  if (ambush.double) doubleHit(inputs);
   const hitPlan = pcAttackHitEffectPlan({ attack, outcome, hitEffect, targetItem, sourceItem, attackInstanceId, turnState });
   if (hitPlan.blocker) throw new Error(hitPlan.blocker);
   // A critical hit keeps the full factor: the totals the GM enters already include the doubled dice.
@@ -2112,7 +2111,8 @@ export function buildPcAttackMutation({
     ...(command.instanceId?{commandRoll:command.added}:{}),
     ...(!miss && style.bonus ? {fightingStyle:{id:attack.fightingStyle,bonus:style.bonus}} : {}),
     ...(kensei.added || kensei.bonus || parryId || accuracy ? {kensei:{shotRoll,bonus:kensei.bonus,parryId,accuracy}} : {}),
-    ...(stroke ? {stroke:{from:"miss",to:"hit"}} : {}),
+    ...(ambush.record ? {assassin:ambush.record} : {}),
+    ...(stroke ? {stroke:{from:"miss",to:outcome}} : {}),
     ...(drunkLuck ? {drunkLuck:{ki:2}} : {}),
     ...(aim.ki ? {focus:aim} : {}),
     ...(monk.label ? { monk:{mode:monkMode,label:monk.label,ki:monk.spend ? 1 : 0} } : {}),

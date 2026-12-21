@@ -65,7 +65,7 @@ export function expertiseSummary(box,card,features,labels,luckButton=null) {
     badge.className="class-build-badge";
     box.append(badge);
   }
-  if (!info.choices.length && !info.reliable && !luckButton) return;
+  if (!info.choices.length && !info.reliable && !luckButton && !features.some(f=>f.id==="ladro-assassino-competenze-bonus")) return;
   const panel=el("details"),fields=el("div"),ability=el("select"),skill=el("select"),die=el("input"),result=el("output");
   panel.className="expertise-check";
   panel.append(el("summary","Prova con competenza"+(info.reliable?" · Dote Affidabile":"")));

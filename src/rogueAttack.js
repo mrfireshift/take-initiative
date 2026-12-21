@@ -1,3 +1,4 @@
+import { assassinView } from "./rogueAssassin.js";
 import { elusive } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
@@ -20,11 +21,12 @@ export function sneakRollError(option,amount,outcome) {
 }
 
 // The table decides advantage after all sources cancel. Another enemy of the target need not be the rogue's ally.
-export function sneakHint(attack,source,target,items=[],distance) {
+export function sneakHint(attack,source,target,items=[],distance,turnState=null) {
   const notes=[];
   if (!attack.sneakWeapon) notes.push("Verifica l’arma accurata o a distanza.");
   const advantages=consumedAdvantagePills({attackerItem:source,targetItem:target,items}).map(p=>p.name);
   if (hiddenPills(source).length) advantages.push("Nascosto");
+  if (assassinView(source,target,turnState)) advantages.push("Assassinare");
   const blocked=elusive(target);
   if (!blocked && advantages.length) notes.push("Vantaggio da verificare · "+advantages.join(", ")+".");
   const near=side(target) && typeof distance==="function" && items.find(item=>{

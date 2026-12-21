@@ -17,6 +17,7 @@
 //   menu. What and when stay at the table. It goes off with the reaction: the card's «Innesca con un attacco» opens this
 //   console off turn, and the attack registered with the reaction removes it (pcAttackExecution.js).
 // Pure: no SDK, DOM or runtime state.
+import { assassinView } from "./rogueAssassin.js";
 import { HANDS } from "./rogueThief.js";
 import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
@@ -374,6 +375,9 @@ export function pcAttackTargetNotes({ attack = null, targetItem = null, sourceIt
   const notes = recklessNotes(sourceItem,targetItem,attack,turnState);
   const blocked = elusive(targetItem);
   if (blocked) notes.push(ELUSIVE_NOTE);
+  const assassin=assassinView(sourceItem,targetItem,turnState);
+  if (assassin && !blocked) notes.push("Assassinare · vantaggio contro chi non ha ancora svolto il proprio turno.");
+  if (assassin?.alert) notes.push("Allerta · bersaglio cosciente, niente sorpresa.");
   // Spell Sniper and Sharpshooter bypass partial cover for the corresponding ranged attack.
   const sniper = ignoresAttackCover(attack,sourceItem);
   if (COVER_ATTACK_NOTES[map?.cover] && !(sniper && map.cover !== "total")) notes.push(COVER_ATTACK_NOTES[map.cover]+stronger);
