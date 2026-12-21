@@ -4,13 +4,23 @@ import {existsSync,readFileSync} from "node:fs";
 import {CLASS_FEATURES,CLASS_FEATURE_SUBCLASSES,classFeatureRuntimeSupport,getAvailableClassFeatures,
   getClassFeatureResourcePool} from "../src/classFeatureCatalog.js";
 import {phbCoverage} from "../src/phbCoverage.js";
+import {barbarianExpansionCoverage} from "../src/barbarianCoverage.js";
 import {fighterExpansionCoverage} from "../src/fighterCoverage.js";
 import {monkExpansionCoverage} from "../src/monkCoverage.js";
 import {getSpellDefinition} from "../src/spells-srd.js";
 
 const sources=["phb2014","xanathar","tasha"];
 const counts=values=>Object.fromEntries([...new Set(values)].map(v=>[v,values.filter(x=>x===v).length]));
-const expansion={guerriero:fighterExpansionCoverage,monaco:monkExpansionCoverage};
+const expansion={barbaro:barbarianExpansionCoverage,guerriero:fighterExpansionCoverage,monaco:monkExpansionCoverage};
+
+// The imported labels are ambiguous without their parent. Check both versions by ID.
+const labels=new Map();
+for (const [slug,title] of [["spirito-totemico","Spirito Totemico"],["sintonia-totemica","Sintonia Totemica"]])
+  for (const animal of ["Aquila","Lupo","Orso"])
+    labels.set("barbaro-cammino-del-combattente-totemico-"+slug+"-"+animal.toLowerCase(),[animal,title+": "+animal]);
+for (const [n,name] of ["Viti Oscure","Teletrasporto","Spirito Esplosivo","Arma Infusa",
+  "Ritorsione della Forza","Luci Protettive","Rampicanti","Dardo di Luce"].entries())
+  labels.set("barbaro-cammino-della-magia-selvaggia-impeto-selvaggio-risultato-"+(n+1),["Risultato "+(n+1),"Magia Selvaggia: "+name]);
 
 export async function auditClass(classId) {
   const problems=[];
@@ -44,7 +54,8 @@ export async function auditClass(classId) {
     if (actualSubs.length!==expectedSubs.length || expectedSubs.some(s=>!actualSubs.some(t=>t.id===s.id))) problems.push(source+" · sottoclassi");
     for (const record of data) {
       const row=actual.find(r=>r.id===record.id);
-      if (!row || row.name!==record.nome || row.level!==(record.livelli?.[0]??record.livello_minimo)
+      const [sourceName,catalogName]=labels.get(record.id) || [record.nome,record.nome];
+      if (!row || sourceName!==record.nome || row.name!==catalogName || row.level!==(record.livelli?.[0]??record.livello_minimo)
         || (record.parent_id && record.parent_id!==row.parent)) problems.push(record.id+" · dati sorgente");
     }
     return {source,imported:data.length,catalog:actual.length,subclasses:actualSubs.length,

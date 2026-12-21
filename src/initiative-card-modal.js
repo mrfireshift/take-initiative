@@ -162,6 +162,7 @@ import { classSaveHints, primalMaximum, totemAspectNotes } from "./barbarianCore
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
 import { LAST_STAND, TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
+import { barbarianExpansionCoverage } from "./barbarianCoverage.js";
 import { fighterExpansionCoverage } from "./fighterCoverage.js";
 import { monkExpansionCoverage } from "./monkCoverage.js";
 import { phbCoverage } from "./phbCoverage.js";
@@ -3664,7 +3665,7 @@ function renderClassFeatures() {
         meta.textContent = classFeatureMetaText(feature);
         copy.append(name, meta);
         const coverage = phbCoverage(feature) || monkExpansionCoverage(feature)
-          || fighterExpansionCoverage(feature);
+          || fighterExpansionCoverage(feature) || barbarianExpansionCoverage(feature);
         const intervention = [PROTECT, INVEST, REBUKE].includes(invocationRuleId(feature));
         if (intervention || coverage?.notes || referenceOnly || !runtimeSupport.ready) {
           const status = document.createElement("small");
@@ -3672,9 +3673,8 @@ function renderClassFeatures() {
           status.textContent = intervention ? "Intervento del GM sulla creatura selezionata" : coverage?.notes || (referenceOnly
             ? "Promemoria Descrittivo"
             : "Non ancora automatizzata: gestione manuale al tavolo");
-          if (feature.id===SOUL) status.textContent="Le armi della forma superano le difese non magiche. Scegli un adattamento dopo ogni riposo breve o lungo.";
-          if (feature.id===CONSULT) status.textContent="Presagio o Chiaroveggenza · un uso condiviso per riposo breve o lungo.";
-          if (feature.id===RELENTLESS_RAGE_FEATURE_ID) status.textContent+=" CD attuale "+rageSaveDC(item)+".";
+          if (feature.id===RELENTLESS_RAGE_FEATURE_ID)
+            status.textContent+=" CD attuale "+rageSaveDC(item)+".";
           if (feature.id===COURT) {
             const social=courtierPersuasion(profile);
             if (social?.bonus!=null) status.textContent+=" Persuasione "+signedText(social.bonus)
@@ -4259,7 +4259,8 @@ function renderClassFeatures() {
                 ? `${feature.name} usata.`
                 : `${feature.name} attivata.`,
           ));
-          appendFeatureControl(activate);
+          // Some reviewed actions are resolved only by another console.
+          if (runtimeSupport.ready || !barbarianExpansionCoverage(feature)) appendFeatureControl(activate);
           }
         }
         if (isGM && isManualFeatureVisual(feature.id)) appendFeatureControl(buildManualVisualControls(feature));

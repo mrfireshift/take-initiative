@@ -27,7 +27,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA7 | Completato (BA7a1–BA7c3) | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Completato | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
 | BA9 | Completato (BA9a1–BA9b11) | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
-| BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
+| BA10 | Completato | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
 
 ## BA1 · Difesa Senza Armatura e Movimento Veloce
 
@@ -271,3 +271,17 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 
 - Dopo il danno le console Attacchi e Boss propongono la reazione se il Barbaro può ancora usarla e l'Impeto è collegato all'Ira. Usa apre la capacità nella scheda del Barbaro. La spesa avviene solo confermando il nuovo esito. Sui TS il promemoria lascia al tavolo l'esito del dado. L'apertura ordinaria della scheda resta su Statistiche.
 - [Avviso, reazione già spesa, Annulla e scadenza](../../test/barbarianWild.test.js) e [apertura della scheda](../../test/initiativeCardTabs.test.js). In Chrome sul VTT un danno registrato ha aperto la proposta, poi la scheda ha sostituito il Dardo con le Luci. Entrambe le build riuscite. Su 7848 test, Owlbear ne supera 7839 e ne salta 9, VTT ne supera 7847 e ne salta uno.
+
+## BA10 · Riscontro dei sette cammini
+
+| Fonte | Importate | In gioco | Meccaniche | Ausili | Scelte |
+|---|---:|---:|---:|---:|---:|
+| PHB 2014 | 32 | 32 | 26 | 2 | 4 |
+| Xanathar | 16 | 16 | 15 | 1 | 0 |
+| Tasha | 20 | 28 | 21 | 0 | 7 |
+| Totale | 68 | 76 | 62 | 3 | 11 |
+
+- `node scripts/audit-class2014.mjs barbaro --json` confronta le tre tabelle con il catalogo, i livelli 1–20 di ogni cammino, le risorse e i riferimenti al codice. Nessun problema sui 140 profili. Per i sei totem e gli otto risultati dell'Impeto si verificano entrambe le etichette oltre all'ID, al livello e al collegamento. Le otto aggiunte sono documentate in BA8. Il [riscontro del PHB](../../scripts/audit-phb2014.mjs) supera 4.277 confronti sulle dodici classi.
+- La [guida in scheda](../../src/barbarianCoverage.js) e il rapporto usano le stesse indicazioni. Nelle schede nuove Forma della Bestia e Chiamata alla Caccia sono disponibili rispettivamente dal 3° e dal 14°. L'uso rimane facoltativo. Le schede configurate conservano la selezione. Per Furia Contagiosa la scheda rimanda ad Attacchi.
+- [Importazione, calo di livello, multiclasse e conteggi](../../test/barbarianCompletion.test.js). Per i riposi e Annulla valgono le prove dei singoli lotti rieseguite nelle due suite. In Chrome sul VTT verificati entrambi i comandi su una scheda nuova e le indicazioni di Furia Contagiosa. Entrambe le build riuscite. Su 7850 test, Owlbear ne supera 7841 e ne salta 9, VTT ne supera 7849 e ne salta uno.
+- Il controllo dei profili verifica la disponibilità. Il tavolo decide intenzioni, consenso, visibilità effettiva, copertura e risultati dei dadi fisici. Le interpretazioni rinviate sono nel [registro comune](Registro-revisione.md).

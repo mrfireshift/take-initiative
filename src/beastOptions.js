@@ -10,11 +10,12 @@ export const huntPool={id:HUNT+"-usi",name:"Chiamata alla Caccia",
   capacity:{type:"formula",expression:"bonus_competenza",class_id:"barbaro"},
   refresh:[{event:"riposo_lungo",amount:"massimo"}]};
 export function withBeastRules(feature) {
+  if (feature.id===path+"-forma-della-bestia") return {...feature,defaultEnabled:true};
   if (feature.id===INFECTION) return {...feature,activation:{primary:"innesco"},
     description:"Al colpo di Morso, Coda o Artigli attiva Furia Contagiosa in Attacchi. Su TS Sag fallito scegli 2d12 psichici o un attacco in mischia con la reazione del bersaglio."};
   if (feature.id!==HUNT) return feature;
   const detail="Entrando in Ira scegli altre creature consenzienti e visibili entro 9 m, fino al modificatore di Costituzione (minimo una). Ottieni 5 PF temporanei per creatura. Ognuna può aggiungere 1d6 ai danni di un colpo una volta nel proprio turno.";
-  return {...feature,description:detail,effectPlan:{...feature.effectPlan,detail},
+  return {...feature,defaultEnabled:true,description:detail,effectPlan:{...feature.effectPlan,detail},
     resourceCosts:[{poolId:huntPool.id,amount:1}],trackedResourcePoolIds:[huntPool.id]};
 }
 
