@@ -38,7 +38,7 @@ import {
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { PRESENCE, IMMUNE, checkPresenceTarget, presenceCheck } from "./berserker.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
-import { AWARENESS, magicSchool } from "./barbarianWild.js";
+import { AWARENESS, BOLSTER, bolsterRecipientPool, magicSchool } from "./barbarianWild.js";
 import { FORM, HUNT, TAIL, SOUL, ADAPTATIONS, beastChoice, jumpId, soulName, soulRest } from "./beastForm.js";
 import { POUNCE } from "./barbarianOptions.js";
 import { BEYOND, beyondDeath, FANATIC, ZEALOUS } from "./zealot.js";
@@ -70,6 +70,7 @@ import {
   classFeatureResourceEntries,
   normalizeClassFeatureState,
   planClassFeatureActivation,
+  planClassFeatureResourceAdjustment,
   planClassFeatureDeactivation,
 } from "./classFeatureCore.js";
 import {
@@ -334,6 +335,16 @@ async function idsWithinMetersOf(sourceId, ids, meters, strict = false) {
     .filter(([, bounds]) => !bounds ? !strict
       : classFeatureTargetWithinRange(source, gridGeometryFromBounds(bounds, dpi), rangeCells, dpi))
     .map(([id]) => id);
+}
+
+function bolsterSlot(state,build,roll,level,pact) {
+  if (![1,2,3].includes(roll) || level>roll) throw new Error("Indica il d3 e uno slot di livello non superiore al risultato.");
+  if (state.resources[bolsterRecipientPool.id]?.current===0)
+    throw new Error("Per ricevere un altro slot serve un riposo lungo del beneficiario.");
+  const slot=spellSlotStatus(build,state.resources).find(s=>s.pact===pact && s.level===level && s.current<s.maximum);
+  if (!slot) throw new Error("Scegli uno slot già speso dal beneficiario.");
+  const gained=planClassFeatureResourceAdjustment(state,getClassFeatureResourcePool(slot.poolId),build,{delta:1});
+  return planClassFeatureResourceAdjustment(gained.state,bolsterRecipientPool,build,{current:0}).state;
 }
 
 // The GM checks total cover. Keep the report out of shared token metadata.
@@ -2422,6 +2433,7 @@ export async function activateClassFeature({
   value,
   // Lotto W6: the spell slot a feature spends (Combat Wild Shape's healing).
   slotLevel = null,
+  slotPact = false,
   mode = "heal",
   slotConfirmed = false,
   conditionCount = 0,
@@ -2500,6 +2512,8 @@ export async function activateClassFeature({
     feature={...feature,name:feature.name+" · "+weapon.label};
   }
   if (feature.id === SHARPEN) feature = sharpenFeature(feature,profile,weaponId,value);
+  const recoverSlot=feature.id===BOLSTER && choiceId==="recupero-slot";
+  if (recoverSlot) feature={...feature,trackingMode:"instant"};
   const adapter = String(feature?.runtimeSupport?.adapter || "").trim();
   // Trasformazioni, lotto W2a: the form chosen in the console, on the pill, then the activation as usual. From the
   // character sheet (no form) the pill stays a label, with the same duration (lotto W6).
@@ -2740,7 +2754,7 @@ export async function activateClassFeature({
   let activation = null;
   const itemIds = Array.from(new Set([sourceItem.id, ...resolvedTargetIds]));
   let actionPatch=null;
-  if (presence || feature.id===AWARENESS) {
+  if (presence || feature.id===AWARENESS || feature.id===BOLSTER) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -2825,7 +2839,7 @@ export async function activateClassFeature({
   const conditionFeature = adapter === "bardic-inspiration"
     ? featureWithEloquenceInfallibleReminder(feature, profile)
     : feature;
-  const additions = speciesTurnEndReminders(feature, profile, sourceItem.id, classFeatureConditionInstancesForActivation(
+  const additions = recoverSlot ? [] : speciesTurnEndReminders(feature, profile, sourceItem.id, classFeatureConditionInstancesForActivation(
     conditionFeature,
     activation.instance,
     sourceItem.name,
@@ -2886,6 +2900,17 @@ export async function activateClassFeature({
     },
   }];
   if (actionPatch) metadataPatches[0].fields.pcAttackState=actionPatch;
+  if (recoverSlot) {
+    const target=currentById.get(resolvedTargetIds[0]);
+    if (!target || resolvedTargetIds.length!==1) throw new Error("Scegli un solo beneficiario.");
+    const build=getInitiativeCard(target).characterBuild;
+    const self=target.id===sourceId;
+    const state=self ? activation.state : getClassFeatureState(target);
+    const restored=bolsterSlot(state,build,Number(value),Number(slotLevel),slotPact);
+    if (self) metadataPatches[0].fields[CLASS_FEATURE_STATE_FIELD].value=restored;
+    else metadataPatches.push({id:target.id,fields:{[CLASS_FEATURE_STATE_FIELD]:{mode:"set",value:restored,
+      expected:metadataFieldExpectation(target.metadata[META_KEY],CLASS_FEATURE_STATE_FIELD)}}});
+  }
   const reckless=feature.id===RECKLESS;
   if (reckless) {
     const current=currentById.get(sourceItem.id);

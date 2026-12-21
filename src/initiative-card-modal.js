@@ -149,7 +149,7 @@ import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { CONSULT, consultation, spiritSpells } from "./ancestralGuardian.js";
-import { AWARENESS } from "./barbarianWild.js";
+import { AWARENESS, BOLSTER, bolsterChoice, bolsterOptions } from "./barbarianWild.js";
 import { SOUL, ADAPTATIONS, soulName } from "./beastForm.js";
 import { KNOWLEDGE, POUNCE, primalSkills } from "./barbarianOptions.js";
 import { BEYOND, beyondDeath, DIVINE_FURY, WARRIOR_GODS, FANATIC, ZEALOUS, fanaticAvailable } from "./zealot.js";
@@ -3920,6 +3920,23 @@ function renderClassFeatures() {
                 ()=>activateClassFeature({sourceId:item.id,featureId:GIANT,choiceId}),
                 "Potenza del Gigante attiva.",blocked));
             }
+          } else if (feature.id===BOLSTER) {
+            const select=document.createElement("select");
+            select.setAttribute("aria-label","Beneficio di Magia Corroborante");
+            for (const {value,label} of bolsterOptions) select.add(new Option(label,value));
+            const die=document.createElement("input");
+            die.type="number";
+            die.min="1";
+            die.max="3";
+            die.placeholder="d3";
+            die.setAttribute("aria-label","Dado di recupero · 1d3");
+            die.hidden=true;
+            select.addEventListener("change",()=>{die.hidden=select.value==="bonus-d20";});
+            appendFeatureControl(select);
+            appendFeatureControl(die);
+            appendFeatureControl(classFeatureButton("Conferisci","Seleziona un beneficiario a contatto oppure lascia vuoto per te.",
+              ()=>activateClassFeature({sourceId:item.id,featureId:BOLSTER,...bolsterChoice(select.value,die.value)}),
+              "Magia Corroborante applicata.",classFeatureResourceRemaining(feature)===0));
           } else if (feature.id===PRESENCE) {
             const note=document.createElement("small");
             note.textContent=presenceNote(profile);

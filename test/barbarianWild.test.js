@@ -14,7 +14,7 @@ async function scene(level=3,features=[awareness]) {
   const initiativeCard={characterBuild:[{classId:"barbaro",level,subclassId:wild}],
     classFeaturesConfigured:true,enabledClassFeatureIds:["barbaro-ira",...features]};
   await reset([token("b",{initiativeCard,inInitiative:true,attitude:"pc"}),
-    token("t",{[ID+"/spells"]:[{spellId:"bless"}],inInitiative:true})]);
+    token("t",{attitude:"pc",[ID+"/spells"]:[{spellId:"bless"}],inInitiative:true})]);
   sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
   sdk.scene.items.getItemBounds=async([id])=>{
     const x=items.find(i=>i.id===id).position.x;
@@ -42,4 +42,68 @@ test("BA9b1 · rileva solo le scuole entro 18 m, consuma azione e uso, scade al 
   assert.equal(uses(awareness),undefined);
   assert.equal(meta("b").pcAttackState?.monkTurn,undefined);
   await assert.rejects(runtime.magicSchoolsNearby("b"),/attiva/);
+});
+
+const bolster=wild+"-magia-corroborante", lock=bolster+"-ricezione";
+const caster={classId:"mago",level:3};
+const restore=(slotLevel=2,value=2,target="t",slotPact=false)=>use(bolster,{
+  choiceId:"recupero-slot",targetIds:[target],value,slotLevel,slotPact});
+function depleted(id,pool="spell-slot-2") {
+  meta(id).classFeatureState={resources:{[pool]:{current:0,maximum:2}}};
+}
+test("BA9b2 · recupero sul destinatario, limite del d3, annullamento e riposo del destinatario",async()=>{
+  await scene(6,[bolster]);
+  meta("t").initiativeCard={characterBuild:[caster]};
+  depleted("t");
+  await assert.rejects(restore(2,1),/d3/);
+  await assert.rejects(restore(1,2),/slot/);
+  assert.equal(uses(bolster),undefined);
+  await restore();
+  const slots=()=>meta("t").classFeatureState.resources;
+  assert.equal(slots()["spell-slot-2"].current,1);
+  assert.equal(slots()[lock].current,0);
+  assert.equal(uses(bolster),2);
+  assert.equal(meta("b").pcAttackState.monkTurn.actionFeature,bolster);
+  assert.ok(!meta("b").classFeatureState.instances?.length);
+  assert.doesNotMatch(JSON.stringify(meta("t").conditions),/Corroborante/);
+  await undo();
+  assert.equal(slots()["spell-slot-2"].current,0);
+  assert.equal(slots()[lock],undefined);
+  assert.equal(uses(bolster),undefined);
+  await restore();
+  await setTurn({...turn,round:5});
+  await runtime.resetClassFeatureResources("b");
+  await runtime.shortRestClassFeatureResources("t");
+  await assert.rejects(restore(),/lungo/);
+  await runtime.takeGroupRest({sourceIds:["t"],longRest:true});
+  assert.equal(slots()[lock].current,1);
+});
+test("BA9b2 · sul Barbaro multiclasse ripristina lo slot del Patto senza sovrascrivere la spesa",async()=>{
+  await scene(6,[bolster]);
+  meta("b").initiativeCard.characterBuild.push({classId:"warlock",level:3});
+  depleted("b","spell-slot-pact");
+  await restore(2,3,"b",true);
+  assert.equal(uses(bolster),3);
+  assert.equal(meta("b").classFeatureState.resources["spell-slot-pact"].current,1);
+  assert.equal(meta("b").classFeatureState.resources[lock].current,0);
+  await runtime.shortRestClassFeatureResources("b");
+  assert.equal(meta("b").classFeatureState.resources[lock].current,0);
+  await runtime.resetClassFeatureResources("b");
+  assert.equal(meta("b").classFeatureState.resources[lock].current,1);
+});
+
+test("BA9b2 · console e scheda distinguono slot, Patto e bonus a durata",async()=>{
+  const {pcAttackFeatureForm,pcAttackFeatureRequest}=await import("../src/pcAttackFeatureFormCore.js");
+  const {CLASS_FEATURE_BY_ID}=await import("../src/classFeatureCatalog.js");
+  const feature=CLASS_FEATURE_BY_ID.get(bolster),form=pcAttackFeatureForm(feature);
+  const request=benefit=>pcAttackFeatureRequest(feature,form,{benefit,value:3},{sourceId:"b",targetIds:["t"]});
+  assert.equal(request("patto-2").params.slotPact,true);
+  assert.equal(request("slot-3").params.slotLevel,3);
+  assert.ok(request("patto-4").error);
+  await scene(6,[bolster]);
+  await runtime.activateClassFeature(request("bonus-d20").params);
+  assert.equal(meta("b").classFeatureState.instances[0].expiresRound,103);
+  assert.equal(meta("b").pcAttackState.monkTurn.actionFeature,bolster);
+  assert.match(JSON.stringify(meta("t").conditions),/bonus-d20/);
+  await assert.rejects(restore(),/usata/);
 });

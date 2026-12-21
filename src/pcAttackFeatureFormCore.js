@@ -1,3 +1,4 @@
+import { BOLSTER, bolsterChoice, bolsterOptions } from "./barbarianWild.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { BOND, bondedWeapons, UNARMED_STYLE } from "./classProgression.js";
 import { maneuverForm } from "./battleMaster.js";
@@ -205,6 +206,10 @@ const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
 // offered, as before.
 export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], abilityModifiers, quickActions = [], reaction = {}, spellSlots } = {}) {
   if (!feature) return { kind: "reference", fields: [], label: "" };
+  if (feature.id===BOLSTER) return {kind:"activate",label:"Conferisci",call:"activateClassFeature",
+    selectionTargets:true,includeSource:true,note:"Una creatura a contatto. Senza selezione scegli te stesso.",
+    fields:[{id:"benefit",type:"select",label:"Beneficio",options:bolsterOptions},
+      {id:"value",type:"number",min:1,max:3,label:"1d3 · solo recupero slot",value:""}]};
   if (feature.id===PRESENCE) {
     const active=state.active?.[PRESENCE]?.[0];
     if (active) return {kind:"activate",label:"Rinnova",call:"activateClassFeature",instanceId:active.instanceId,
@@ -394,6 +399,14 @@ export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], 
 // message. targetIds: the map selection (when the feature takes one); spell: the target's spell chosen.
 export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = "", targetIds } = {}) {
   if (!feature || !form) return { error: "Capacità non disponibile." };
+  if (feature.id===BOLSTER) {
+    const ids=(targetIds || []).filter(id=>id!==sourceId);
+    if (ids.length>1) return {error:"Scegli una sola creatura."};
+    try {
+      return {fn:form.call,params:{sourceId,featureId:BOLSTER,targetIds:ids.length?ids:[sourceId],
+        ...bolsterChoice(values.benefit || "bonus-d20",values.value)}};
+    } catch (error) { return {error:error.message}; }
+  }
   if (feature.id===PRESENCE) {
     const params={sourceId,featureId:PRESENCE};
     if (form.instanceId) return {fn:form.call,params:{...params,renewInstanceId:form.instanceId,presenceSave:"renew"}};

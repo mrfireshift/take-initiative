@@ -1,4 +1,4 @@
-import { withWildRules } from "./barbarianWild.js";
+import { withWildRules, bolsterRecipientPool } from "./barbarianWild.js";
 import { huntPool, withBeastRules } from "./beastOptions.js";
 import { psiPools, withPsiRules } from "./psiWarrior.js";
 import { runePools, STORM, withRuneRules } from "./runeKnight.js";
@@ -52,7 +52,7 @@ export const CLASS_FEATURE_SUBCLASSES = Object.freeze(
   (Array.isArray(catalog.subclasses) ? catalog.subclasses : []).map(Object.freeze)
 );
 export const CLASS_FEATURE_RESOURCE_POOLS = Object.freeze(
-  [...catalog.resourcePools.filter(pool=>pool.id!==STORM+"-usi"), ...runePools(CLASS_FEATURES), ...psiPools, huntPool, ...cavalierPools, techniquePool, ...monkPools, ...warlockPools(CLASS_FEATURES)].map(Object.freeze)
+  [...catalog.resourcePools.filter(pool=>pool.id!==STORM+"-usi"), ...runePools(CLASS_FEATURES), ...psiPools, huntPool, bolsterRecipientPool, ...cavalierPools, techniquePool, ...monkPools, ...warlockPools(CLASS_FEATURES)].map(Object.freeze)
 );
 
 // Lot F9 of docs/STUDIO_TALENTI.md: the options a feat borrows from a class (a fighting style, an invocation), each a

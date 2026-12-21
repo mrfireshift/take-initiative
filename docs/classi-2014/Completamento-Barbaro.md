@@ -26,7 +26,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Completato (BA7a1–BA7c3) | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Completato | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
-| BA9 | BA9a1–BA9b1 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
+| BA9 | BA9a1–BA9b2 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
 
 ## BA1 · Difesa Senza Armatura e Movimento Veloce
@@ -217,3 +217,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 
 - Consuma l'azione e un uso su competenza per riposo lungo. Scade al termine del prossimo turno. In Capacità il GM può ripetere la ricerca sulle posizioni correnti entro 18 m. Il risultato mostra pedina e scuola degli incantesimi registrati senza pubblicare l'elenco nei dati della scena. Il GM esclude la copertura totale e integra oggetti e magie non registrati.
 - [Prove](../../test/barbarianWild.test.js) con bersaglio sul limite e fuori portata, azione, Annulla e scadenza. Su Chrome nel VTT Armatura Magica produce «Bersaglio · Abiurazione». Entrambe le build riuscite. Su 7829 test, Owlbear ne supera 7820 e ne salta 9, VTT ne supera 7828 e ne salta uno.
+
+## BA9b2 · Magia Corroborante
+
+- Dal 6° livello, in Capacità e in console, azione a contatto anche su sé stessi. Ogni uso consuma una delle cariche pari alla competenza per riposo lungo. Il bonus alle prove e agli attacchi dura 100 round. L'alternativa ripristina subito uno slot speso, ordinario o del Patto, di livello entro il risultato del d3.
+- Chi riceve lo slot ha una propria risorsa fino al riposo lungo. Il riposo breve o quello di un altro personaggio non la ricaricano. In multiclasse su sé stessi, una sola modifica conserva sia la spesa sia il recupero. Annulla comprende entrambi e l'azione.
+- [Prove](../../test/barbarianWild.test.js). In Chrome sul VTT un bersaglio fuori portata viene escluso. A contatto un 3 ripristina uno slot di 2° e azzera la disponibilità del destinatario. Entrambe le build riuscite. Su 7832 test, Owlbear ne supera 7823 e ne salta 9, VTT ne supera 7831 e ne salta uno.

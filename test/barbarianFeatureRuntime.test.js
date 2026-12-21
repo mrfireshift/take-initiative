@@ -53,7 +53,7 @@ const OPTION_GATED_IDS = new Set([
   "barbaro-cammino-del-combattente-totemico-spirito-totemico-orso",
   "barbaro-cammino-della-bestia-forma-della-bestia",
   "barbaro-cammino-della-bestia-chiamata-alla-caccia",
-  "barbaro-cammino-della-magia-selvaggia-magia-corroborante",
+  // Magia Corroborante si sceglie a ogni uso, senza configurazione preventiva.
   "barbaro-cammino-della-magia-selvaggia-impeto-selvaggio-risultato-2",
   "barbaro-cammino-della-magia-selvaggia-impeto-selvaggio-risultato-5",
 ]);

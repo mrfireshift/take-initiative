@@ -1,6 +1,25 @@
 const wild="barbaro-cammino-della-magia-selvaggia";
 export const AWARENESS=wild+"-consapevolezza-magica";
+export const BOLSTER=wild+"-magia-corroborante";
+export const bolsterRecipientPool={id:BOLSTER+"-ricezione",name:"Ricevere uno slot da Magia Corroborante",
+  capacity:{type:"fixed",value:1},refresh:[{event:"riposo_lungo",amount:"massimo"}]};
+export const bolsterOptions=[
+  {value:"bonus-d20",label:"1d3 · attacchi e prove"},
+  ...[1,2,3].flatMap(level=>["slot","patto"].map(kind=>({value:kind+"-"+level,
+    label:"Recupera slot "+(kind==="patto"?"del Patto ":"")+level+"°"}))),
+];
+export function bolsterChoice(choice,value) {
+  if (choice==="bonus-d20") return {choiceId:choice};
+  const match=/^(slot|patto)-([123])$/.exec(choice);
+  if (!match) throw new Error("Scegli il beneficio.");
+  return {choiceId:"recupero-slot",slotPact:match[1]==="patto",slotLevel:Number(match[2]),value};
+}
+
 export function withWildRules(feature) {
+  if (feature.id===BOLSTER) return {...feature,defaultEnabled:true,
+    description:"A contatto anche su di te. Aggiungi 1d3 agli attacchi e alle prove per 10 minuti oppure recupera uno slot speso entro il risultato di 1d3, una volta per riposo lungo di chi lo riceve.",
+    choiceOptions:feature.choiceOptions.map(option=>option.id==="recupero-slot"
+      ? {...option,effectPlan:{...option.effectPlan,detail:"Uno slot speso di livello fino al risultato di 1d3."}} : option)};
   if (feature.id!==AWARENESS) return feature;
   const detail="Fino alla fine del prossimo turno localizzi incantesimi e oggetti magici entro 18 m. Escludi la copertura totale e verifica gli oggetti al tavolo.";
   return {...feature,description:detail,trackingMode:"active",duration:{timing:"next-turn-end",rounds:null},
