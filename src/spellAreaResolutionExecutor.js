@@ -159,6 +159,7 @@ import {
 import { markTrigger } from "./cavalier.js";
 import { beguileEnds } from "./arcaneArrow.js";
 import { spendEldritchMark } from "./eldritchStrike.js";
+import { spellFoe } from "./rangerFoeSpell.js";
 import { warMagicTurn } from "./monkTurn.js";
 import { getSpellStructureRule, spellStructureInitialState, spellStructureSegments } from "./spellStructureCore.js";
 import { expandAnimatedObjectComposition } from "./animatedObjectsCore.js";
@@ -1803,7 +1804,7 @@ async function buildPlan(command, runtime) {
   const war=caster && command?.source?.kind==="cast" && !command.monsterActionContext && !command.readiedRelease?.instanceId
     ? warMagicTurn(caster,stateMetadata?.[ID+"/state"],spell) : null;
   const previous=itemMeta(caster).pcAttackState;
-  const warPatch=war && {id:casterId,fields:{pcAttackState:{
+  let warPatch=war && {id:casterId,fields:{pcAttackState:{
     expected:previous===undefined?{present:false}:{present:true,value:clone(previous)},
     value:{...previous,version:1,monkTurn:war},
   }}};
@@ -2554,6 +2555,19 @@ async function buildPlan(command, runtime) {
         : `${massHealAllocationText(massHealShares)}: al massimo ${massHealShares.total} PF in tutto.`,
     }] };
   }
+  const primary=!!spellCastPrimaryHit(spell.id);
+  const foeTarget=primary ? command.hp?.primaryTargetId || command.targeting?.primaryTargetId
+    : targetIds.length===1 ? targetIds[0] : "";
+  const foe=(attackResolution || primary) && foeTarget && !spell.concentration
+    ? await spellFoe({source:caster,target:liveById.get(foeTarget),state:stateMetadata?.[ID+"/state"],
+      command,primary,instanceId:spellInstanceId || command.commandId || runtime.operationId || crypto.randomUUID(),
+      appliedAt,ask:runtime.askFoe}) : null;
+  if (foe?.error) return {valid:false,errors:[{code:"ranger-foe-cancelled",message:foe.error}]};
+  if (foe) {
+    command=foe.command;
+    effectOperations.push(...foe.operations);
+    effectSubjectIds.push(casterId);
+  }
   const entries = hpEntries({
     command,
     allItems,
@@ -2561,6 +2575,7 @@ async function buildPlan(command, runtime) {
     spell,
     prismaticSprayPlan: resolution.prismaticSpray,
   });
+  if (foe) warPatch=foe.turnPatch(entries,warPatch);
   // CAP-RELATION: Life Transference's two rows in place of a damage on the target: the caster's damage, the whole roll
   // with no defense, then the healing it gives (spellHpRelationCore.js).
   if (spellHpRelationRule(spell.id)) {
@@ -2847,7 +2862,9 @@ async function buildPlan(command, runtime) {
     // CAP-MAXHP: the cure's own metadata (a sheet's exhaustion), and patches with no field that tell the coordinator this
     // command wrote their maximum itself.
     ...(warPatch ? {warPatch} : {}),
+    ...(foe?{favoredFoe:foe.record,foeChecks:foe.turnChecks}:{}),
     coordinatedMetadataPatches: [
+      ...(foe?.guards || []),
       ...(warPatch ? [warPatch] : []),
       ...(cleanse?.metadataPatches || []),
       ...[...maxHpAwareIds].map((id) => ({ id, maxHpAware: true, fields: {} })),
@@ -3035,6 +3052,7 @@ export function spellAreaCausality(plan) {
     targets,
     outcomes: outcomeMap,
     ...(attackOutcome ? { attackOutcome } : {}),
+    ...(plan.favoredFoe?{favoredFoe:plan.favoredFoe}:{}),
     ...(primaryTargetId ? { primaryTargetId } : {}),
     ...(Number.isFinite(primaryAmount) && primaryAmount >= 0
       ? {
@@ -3414,6 +3432,7 @@ export async function executeSpellAreaResolution(
       sceneItemIds: plan.staticZoneSceneItemIds,
       fields: ["hp", "hpMax", "tempHp", "tempHpSource", DEATH_SAVES_FIELD, "conditions", SPELLS_KEY, CONCENTRATION_KEY,
         ...(plan.warPatch ? ["pcAttackState"] : []),
+        ...(plan.favoredFoe?.marking ? ["classFeatureState"] : []),
         ...(plan.bossActionUse ? [BOSS_ACTION_STATE_FIELD] : [])],
       onRecorded: (entry) => { recordedEntry = entry; },
       decorateEntry: (entry) => {
@@ -3518,6 +3537,7 @@ export async function executeSpellAreaResolution(
               metadataPatches: [...plan.bossActionUse.metadataPatches, ...(plan.coordinatedMetadataPatches || [])],
               sceneMetadataPreconditions: plan.bossActionUse.sceneMetadataPreconditions,
             } : plan.coordinatedMetadataPatches?.length ? { metadataPatches: plan.coordinatedMetadataPatches } : {}),
+            ...(plan.foeChecks?.length ? {sceneMetadataPreconditions:plan.foeChecks} : {}),
             kind: isTeleport ? "spell" : "save-resolution",
             label: isTeleport
               ? `Lancio incantesimo · ${plan.spell.displayName || plan.spell.name || "Passo Velato"}`

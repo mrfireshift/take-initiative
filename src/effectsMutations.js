@@ -1180,9 +1180,9 @@ function applyMetadataPatchesToPlan(plan, sceneItems, metadataPatches = []) {
     change.beforeMetadata ||= {};
     change.afterMetadata ||= {};
     for (const [field, descriptor] of Object.entries(patch?.fields || {})) {
-      // A condition operation may rely on the exact list the caller read. Allow
+      // An effect operation may rely on the exact list the caller read. Allow
       // its read guard through to the SDK check, never a direct list write.
-      if ((field==="conditions" && descriptor?.mode!=="assert") || [SPELLS_META_KEY, CONC_META_KEY].includes(field)) {
+      if (["conditions", SPELLS_META_KEY, CONC_META_KEY].includes(field) && descriptor?.mode!=="assert") {
         conflicts.push({ itemId: id, field, reason: "effects-field-requires-operation" });
         continue;
       }

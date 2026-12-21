@@ -20,6 +20,10 @@ export const DEFT="ranger-deft-explorer";
 export const TIRELESS=DEFT+"-instancabile";
 export const tirelessPool={id:TIRELESS+"-usi",classId:"ranger",name:"Instancabile",
   capacity:{type:"formula",expression:"bonus_competenza"},refresh:[{event:"riposo_lungo",amount:"massimo"}]};
+export const NATURES_VEIL="ranger-natures-veil";
+export const veilPool={...tirelessPool,id:NATURES_VEIL+"-usi",name:"Velo della Natura"};
+export const FOE="ranger-favored-foe";
+export const foePool={...tirelessPool,id:FOE+"-usi",name:"Avversario Prescelto"};
 export const PRIMAL="ranger-primal-awareness";
 const primalSpells=[
   [3,"speak-with-animals","Parlare con gli Animali",true],
@@ -45,6 +49,20 @@ export const optionalRangerFeatures=[
     replacesFeatureId:"ranger-consapevolezza-primordiale",
     description:"Sostituisce Consapevolezza Primordiale. Al 3°, 5°, 9°, 13° e 17° aggiungi al libro una magia extra. Ogni magia ha un uso gratuito per riposo lungo."},
   ...primalSpells,
+  {...rangerSpellOption,id:FOE,name:foePool.name,minimumLevel:1,replacesFeatureId:"ranger-nemico-prescelto",
+    description:"Quando colpisci con un tiro per colpire puoi marcare il bersaglio per un minuto con concentrazione. Nel tuo turno il primo colpo che infligge danni aggiunge 1d4, 1d6 dal 6° o 1d8 dal 14°. Scegli il marchio nella console di attacco.",
+    automationLevel:"assistita",runtimeSupport:{status:"implemented",adapter:"attack-rider",reason:null},
+    trackedResourcePoolIds:[foePool.id]},
+  {...rangerSpellOption,id:NATURES_VEIL,name:veilPool.name,minimumLevel:10,
+    replacesFeatureId:"ranger-nascondersi-in-piena-vista",
+    description:"Con un’azione bonus diventi invisibile fino all’inizio del tuo prossimo turno. Attaccare o lanciare una magia non interrompe il velo.",
+    activation:{primary:"azione_bonus"},trackingMode:"active",automationLevel:"assistita",
+    targeting:{mode:"self",rangeMeters:null,maxTargets:1,excludeSource:false},
+    runtimeSupport:{status:"implemented",adapter:"condition",reason:null},
+    trackedResourcePoolIds:[veilPool.id],resourceCosts:[{poolId:veilPool.id,amount:1}],
+    duration:{rounds:null,timing:"next-turn"},
+    effectPlan:{kind:"condition",conditionName:"Invisibile",displayLabel:"Invisibile · Velo della Natura",
+      detail:"Fino all’inizio del prossimo turno del Ranger, anche dopo un attacco."}},
   {...rangerSpellOption,id:RANGER_VERSATILITY,name:"Versatilità Marziale",minimumLevel:4,
     description:"Agli aumenti di caratteristica del Ranger puoi sostituire uno stile con un altro disponibile per la classe."},
   {...rangerSpellOption,id:DRUIDIC_FOCUS,name:"Focus da incantatore",

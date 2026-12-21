@@ -19,6 +19,8 @@ import { markTrigger, renewMark, cavalierOpportunity } from "./cavalier.js";
 import { MARK, BEGUILE, BRAMBLES, MAGIC_ARROW } from "./classProgression.js";
 import { ELDRITCH_STRIKE, spendEldritchMark } from "./eldritchStrike.js";
 import { assassination, doubleHit, targetNotActedYet } from "./rogueAssassin.js";
+import { FOE } from "./rangerOptions.js";
+import { foeView, foeOption, foeChoiceError, foeDamageError, spendFoe, foeOperations, foeGuards } from "./rangerFoe.js";
 import { PLANAR, PREY, HORIZON, SLAYER, distantMode, planarBond, markedDamage, planarComponents } from "./rangerHorizon.js";
 import { DREAD, STALKER, dreadMode, dreadDamage } from "./rangerGloom.js";
 import { hunterModes, multiKey, volleyPoint } from "./rangerMultiattack.js";
@@ -950,10 +952,10 @@ function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round
 
 // The riders of this attacker for this attack: availability, suggested dice and the damage types allowed.
 // Recomputed from live state at commit, so a rider spent or invalidated meanwhile is refused.
-export function pcAttackRiderOptions({ action, items = [], monkMode = "", distance = null, spellId = "", attackMode = "", monkAbility = "", sourceItem, targetItem = null, turnState = null } = {}) {
+export function pcAttackRiderOptions({ favoredFoe = null, action, items = [], monkMode = "", distance = null, spellId = "", attackMode = "", monkAbility = "", sourceItem, targetItem = null, turnState = null } = {}) {
   const attack = pcAttackResolvedAction(action, spellId, attackMode);
   if (!attack || !sourceItem) return [];
-  const options=riderOptionsFor(monkStrike(attack,sourceItem.metadata?.[META_KEY]?.initiativeCard || {},monkAbility), { sourceItem, targetItem, turnState, monkMode });
+  const options=riderOptionsFor(monkStrike(attack,sourceItem.metadata?.[META_KEY]?.initiativeCard || {},monkAbility), { sourceItem, targetItem, turnState, monkMode, favoredFoe });
   const sneak=options.find(o=>o.id===SNEAK && o.available);
   if (sneak) {
     const creatures=Array.isArray(items)?items.filter(isBossActionCreature):[];
@@ -962,7 +964,7 @@ export function pcAttackRiderOptions({ action, items = [], monkMode = "", distan
   return options;
 }
 
-function riderOptionsFor(attack, { sourceItem, targetItem = null, turnState = null, monkMode = "" }) {
+function riderOptionsFor(attack, { favoredFoe = null, sourceItem, targetItem = null, turnState = null, monkMode = "" }) {
   if (attack?.breath) return [];
   const sourceMeta = sourceItem.metadata?.[META_KEY] || {};
   const card = sourceMeta.initiativeCard || {};
@@ -998,7 +1000,8 @@ function riderOptionsFor(attack, { sourceItem, targetItem = null, turnState = nu
       ...(rider.auto ? { auto: true } : {}),
       ...(rider.limit && !turn ? { warning: "Fuori dal combattimento: il limite per turno non viene contato." } : {}),
     };
-  }).concat(spellOptions);
+  }).concat(spellOptions,pcAttackOutcomesFor(attack).includes("miss")
+    ? foeOption(foeView(sourceItem,targetItem,turnState,favoredFoe),weaponTypes) : []);
 }
 
 // A spell's pill that adds damage to the hit (PC_ATTACK_SPELL_RIDERS): offered only while the pill is there, on the
@@ -1614,7 +1617,7 @@ function pcAttackBypassRows(defenses, raw, bypass, kept, types) {
 // What the GM sees before committing: the defenses that apply, the damage after them and the HP it leaves.
 // The commit recomputes everything from live state; this is a read model only.
 export function pcAttackPreview({
-  foeSlayer = null, assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null,
+  favoredFoe = null, foeSlayer = null, assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null,
   action, spellId = "", sourceItem = null, targetItem = null, outcome = "", amounts = {}, ignoredDefenses = [],
   riders = [], extras = [], turnState = null, weaponCantrip = null, secondaryItem = null, activations = [], tempHpItems = [],
   attackMode = "", modeAmount = "", burstItems = [], spellCast = null, hitEffect = null, reappliedDefenses = [],
@@ -1636,12 +1639,14 @@ export function pcAttackPreview({
   const kensei = kenseiAttack(sourceItem,attack,turnState,monkMode,outcome,{shotRoll,parryId,accuracy});
   const style = fightingStyleDamage(sourceItem?.metadata?.[META_KEY]?.initiativeCard,attack);
   const command=commandDamage(sourceItem,turnState,attack,outcome,commandRoll);
-  const slayer=slayerPlan(foeSlayer,sourceItem,targetItem,turnState,outcome,pcAttackOutcomesFor(attack).includes("miss"));
+  const foe=foeView(sourceItem,targetItem,turnState,favoredFoe);
+  const foeRoll=pcAttackOutcomesFor(attack).includes("miss");
+  const slayer=slayerPlan(foeSlayer,sourceItem,targetItem,turnState,outcome,foeRoll,foe.marking);
   const monk=monkMode || isBlade(attack.id) ? monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode,targetItem?.id,targetItem) : {};
   const ambush=assassination(assassin,sourceItem,targetItem,turnState,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   const reason = ambush.reason || strokeError(stroke,sourceItem,targetItem,action,spellId,ambush.record?"hit":outcome,pcAttackOutcomesFor(attack).includes("miss"))
     || duelistError(duelist,sourceItem,targetItem,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"))
-    || slayer.reason || command.reason || style.reason || kensei.reason || aim.reason
+    || foeChoiceError(foe,favoredFoe,outcome,foeRoll) || slayer.reason || command.reason || style.reason || kensei.reason || aim.reason
     || soulAttackCost(sourceItem?.metadata?.[META_KEY]?.classFeatureState,aim,focusOutcome,Array.isArray(activations)?activations:[]) || (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss"))
     ? "Fortuna dell’Ubriacone non disponibile." : "")
     || monk.reason;
@@ -1738,8 +1743,8 @@ export function pcAttackPreview({
     : null;
   const furyHit=ATTACK_HITS.has(outcome) && card?.characterBuild?.some(c=>c.subclassId===ZEALOT);
   const markedHit=ATTACK_HITS.has(outcome) && card.characterBuild?.some(c=>[HORIZON,SLAYER].includes(c.subclassId));
-  const options = (chosenRiders.length || furyHit || markedHit) && sourceItem ? riderOptionsFor(attack, { sourceItem, targetItem, turnState, monkMode }) : [];
-  const riderBlock = markedDamage(options,outcome,chosenRiders) || dreadDamage(monkMode,outcome,chosenRiders) || (furyHit && options.some(o=>o.id===DIVINE_FURY && o.mandatory) && !chosenRiders.some(r=>r.id===DIVINE_FURY)
+  const options = (chosenRiders.length || furyHit || markedHit) && sourceItem ? riderOptionsFor(attack, { sourceItem, targetItem, turnState, monkMode, favoredFoe }) : [];
+  const riderBlock = foeDamageError(foe,outcome,chosenRiders,foeRoll) || markedDamage(options,outcome,chosenRiders) || dreadDamage(monkMode,outcome,chosenRiders) || (furyHit && options.some(o=>o.id===DIVINE_FURY && o.mandatory) && !chosenRiders.some(r=>r.id===DIVINE_FURY)
     ? "Applica Furia Divina al primo colpo con arma." : chosenRiders.map((rider) => {
     const option = options.find((entry) => entry.id === rider.id);
     if (!option) return "Extra non disponibile per questo attaccante.";
@@ -1863,7 +1868,7 @@ function carryTurn(meta, turn, next = null) {
 }
 
 export function buildPcAttackMutation({
-  volleyCenter = null, foeSlayer = null, assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null, useReaction = false, vigilant = false,
+  volleyCenter = null, favoredFoe = null, foeSlayer = null, assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null, useReaction = false, vigilant = false,
   action, sourceItem, targetItem, outcome = "", componentAmounts = {}, attackInstanceId,
   ignoredDefenses = [], expectedDefenses, turnState = null, riders = [], extras = [], spellId = "",
   weaponCantrip = null, secondaryItem = null, expectedSecondaryDefenses, activations = [], tempHpItems = [],
@@ -1897,7 +1902,9 @@ export function buildPcAttackMutation({
   const kensei = kenseiAttack(sourceItem,attack,turnState,monkMode,outcome,{shotRoll,parryId,accuracy});
   const style = fightingStyleDamage(sourceItem.metadata?.[META_KEY]?.initiativeCard,attack);
   const command=commandDamage(sourceItem,turnState,attack,outcome,commandRoll);
-  const slayer=slayerPlan(foeSlayer,sourceItem,targetItem,turnState,outcome,pcAttackOutcomesFor(attack).includes("miss"));
+  const foe=foeView(sourceItem,targetItem,turnState,favoredFoe);
+  const foeRoll=pcAttackOutcomesFor(attack).includes("miss");
+  const slayer=slayerPlan(foeSlayer,sourceItem,targetItem,turnState,outcome,foeRoll,foe.marking);
   const ambush=assassination(assassin,sourceItem,targetItem,turnState,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   if (ambush.reason) throw new Error(ambush.reason);
   const invalidStroke=strokeError(stroke,sourceItem,targetItem,action,spellId,ambush.record?"hit":outcome,pcAttackOutcomesFor(attack).includes("miss"));
@@ -1905,6 +1912,8 @@ export function buildPcAttackMutation({
   const invalidDuel=duelistError(duelist,sourceItem,targetItem,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   if (invalidDuel) throw new Error(invalidDuel);
   if (command.reason) throw new Error(command.reason);
+  const foeError=foeChoiceError(foe,favoredFoe,outcome,foeRoll);
+  if (foeError) throw new Error(foeError);
   if (slayer.reason) throw new Error(slayer.reason);
   if (style.reason) throw new Error(style.reason);
   if (kensei.reason) throw new Error(kensei.reason);
@@ -1951,8 +1960,8 @@ export function buildPcAttackMutation({
   // Riders are checked against the live attacker, target and turn: the console may be stale.
   const furyHit=ATTACK_HITS.has(outcome) && sourceMeta.initiativeCard?.characterBuild?.some(c=>c.subclassId===ZEALOT);
   const markedHit=ATTACK_HITS.has(outcome) && sourceMeta.initiativeCard?.characterBuild?.some(c=>[HORIZON,SLAYER].includes(c.subclassId));
-  const options = riderRequests.length || furyHit || markedHit ? riderOptionsFor(attack, { sourceItem, targetItem, turnState, monkMode }) : [];
-  const dreadError=markedDamage(options,outcome,riderRequests) || dreadDamage(monkMode,outcome,riderRequests);
+  const options = riderRequests.length || furyHit || markedHit ? riderOptionsFor(attack, { sourceItem, targetItem, turnState, monkMode, favoredFoe }) : [];
+  const dreadError=foeDamageError(foe,outcome,riderRequests,foeRoll) || markedDamage(options,outcome,riderRequests) || dreadDamage(monkMode,outcome,riderRequests);
   if (dreadError) throw new Error(dreadError);
   if (furyHit && options.some(o=>o.id===DIVINE_FURY && o.mandatory) && !riderRequests.some(r=>r?.id===DIVINE_FURY))
     throw new Error("Applica Furia Divina al primo colpo con arma.");
@@ -2019,7 +2028,7 @@ export function buildPcAttackMutation({
   if (soulError) throw new Error(soulError);
   const guidedHit=!!aim.bladeRoll && focusOutcome==="hit";
   const planar=chosenRiders.some(r=>r.id===PLANAR) && planarBond(sourceMeta,targetItem.id,turn);
-  const featureStateChanged = !!planar || guidedHit || !!duelist || !!stroke || activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
+  const featureStateChanged = !!foe.marking || !!planar || guidedHit || !!duelist || !!stroke || activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
   let featureState = monsterSpend.changed ? monsterSpend.state : activationPlan.state;
   if (kiCost) {
     const card = sourceMeta.initiativeCard;
@@ -2040,6 +2049,7 @@ export function buildPcAttackMutation({
     featureState=planClassFeatureResourceAdjustment(featureState ?? sourceMeta[CLASS_FEATURE_STATE_FIELD],getClassFeatureResourcePool(MARK+"-usi"),
       card.characterBuild,{delta:-1},card.abilityModifiers).state;
   }
+  if (foe.marking) featureState=spendFoe(featureState ?? sourceMeta[CLASS_FEATURE_STATE_FIELD],sourceMeta.initiativeCard);
   if (planar) featureState=planClassFeatureDeactivation(featureState ?? sourceMeta[CLASS_FEATURE_STATE_FIELD],planar.instanceId).state;
   if (["attack","surge"].includes(monkMode) && featureStateChanged && kiActionTurn(sourceItem,turnState)
     && monkSummary(sourceMeta.initiativeCard,featureState).current < monkSummary(sourceMeta.initiativeCard,sourceMeta[CLASS_FEATURE_STATE_FIELD]).current) {
@@ -2162,7 +2172,7 @@ export function buildPcAttackMutation({
   const sourceName = sourceItem.name || sourceItem.id;
   const targetName = targetItem.name || targetItem.id;
   // Only the uses of the current turn are kept: the field never grows past one turn.
-  const newUses = turn ? chosenRiders.filter((rider) => rider.option.limit).map((rider) => ({
+  const newUses = turn ? chosenRiders.filter((rider) => rider.option.limit && (rider.id!==FOE || requestedDamage>0)).map((rider) => ({
     riderId: rider.id, turnKey: turn.turnKey, ...(rider.id===DREAD && dreadMode(monkMode)?{dreadMode:monkMode}:{}), ...(rider.option.limit.scope === "target" || (rider.id===SNEAK && suddenStrike(sourceMeta.initiativeCard)) ? { targetId: targetItem.id } : {}),
   })) : [];
   if (naturalHeal) newUses.push({riderId:BITE,turnKey:turn.turnKey});
@@ -2202,6 +2212,7 @@ export function buildPcAttackMutation({
       ...(attack.cantrip ? { spellId: attack.cantrip.spellId, spellName: attack.cantrip.name } : {}),
       ...(attack.spell ? { spellId: attack.spell.spellId, spellName: attack.spell.name, slotLevel: spellPlan.slotLevel } : {}) },
     action: { id: attack.id, label: actionName, ...(pcAttackSave(attack) ? {} : { attackOutcome: outcome }) },
+    ...(foe.marking?{favoredFoe:targetItem.id}:{}),
     ...(slayer.record?{foeSlayer:slayer.record}:{}),
     ...(command.instanceId?{commandRoll:command.added}:{}),
     ...(!miss && style.bonus ? {fightingStyle:{id:attack.fightingStyle,bonus:style.bonus}} : {}),
@@ -2448,6 +2459,7 @@ export function buildPcAttackMutation({
     ...(conditionOperations.length || hitPlan.operations.length ? [{ type: "condition:automate", subjectIds: [targetItem.id] }] : []), ...cantripOperations,
     ...(activationPlan.removals || []), ...activationPillOperations, ...biteBonusOperations, ...(noOpportunity ? [noOpportunity.operation] : []),
     ...(allyPlan ? [allyPlan.pill.operation, ...allyPlan.reaction.operations] : []),
+    ...(foe.marking?foeOperations(sourceItem,targetItem,attackInstanceId,appliedAt):[]),
     ...(planar?[{type:"condition:remove-parent-effects",parentEffectIds:[planar.instanceId],conditionTypes:["class-feature"]}]:[]),
     ...(monk.spentMark ? [{type:"condition:remove-instances",removals:[{itemId:targetItem.id,instanceId:monk.spentMark}]}] : []),
     ...(command.instanceId ? [{ type:"condition:remove-instances", removals:[{itemId:sourceItem.id,instanceId:command.instanceId}] }] : []),
@@ -2479,6 +2491,7 @@ export function buildPcAttackMutation({
           ...(featureStateChanged ? { [CLASS_FEATURE_STATE_FIELD]: { value: featureState,
             expected: bossMetadataSnapshot(sourceMeta, CLASS_FEATURE_STATE_FIELD) } } : {}),
         } },
+        ...(foe.marking || foe.active ? foeGuards(sourceItem,targetItem,bossMetadataSnapshot) : []),
         ...(planar || chosenRiders.some(r=>r.id===PREY) ? [{id:targetItem.id,fields:{conditions:{
           mode:"assert",expected:bossMetadataSnapshot(targetItem.metadata[META_KEY],"conditions")}}}] : []),
         ...(change?.changed ? [targetProfileAssert(targetItem)] : []),
@@ -2486,7 +2499,7 @@ export function buildPcAttackMutation({
         ...burstRows.filter((row) => row.change.changed && row.item.id !== sourceItem.id).map((row) => targetProfileAssert(row.item)),
       ],
       // A use counted per turn belongs to the turn the GM saw: a turn change before the commit refuses it.
-      ...(planar && turn || newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || monk.markBonus || ((naturalAttack(attack.id) || isBlade(attack.id)) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" || hunterModes.includes(monkMode) || monkMode==="horde" || monkMode==="giant-killer" || monkMode==="slayer-counter" || monkMode==="companion" || monkMode==="with-companion" || distantMode(monkMode) || monk.next?.distant || monk.next?.distantSurge || dreadMode(monkMode) || monkMode==="stalker" || slayer.record ? { sceneMetadataPreconditions: [
+      ...((planar || foe.marking) && turn || newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || monk.markBonus || ((naturalAttack(attack.id) || isBlade(attack.id)) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" || hunterModes.includes(monkMode) || monkMode==="horde" || monkMode==="giant-killer" || monkMode==="slayer-counter" || monkMode==="companion" || monkMode==="with-companion" || distantMode(monkMode) || monk.next?.distant || monk.next?.distantSurge || dreadMode(monkMode) || monkMode==="stalker" || slayer.record ? { sceneMetadataPreconditions: [
         { key: STATE_KEY, field: "round", value: turnState?.round },
         { key: STATE_KEY, field: "current", value: turnState?.current },
       ] } : {}),

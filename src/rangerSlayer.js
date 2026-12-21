@@ -5,17 +5,19 @@ import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
 import { targetArmorClassEffects, targetEffectiveArmorClass } from "./pcAttackTargetFactsCore.js";
 import { transformationArmorClassView } from "./transformationFormsCore.js";
+import { foeView } from "./rangerFoe.js";
 import { FAVORED, enemyMatch, rangerTrainingView } from "./rangerTraining.js";
 
 const key=ID+"/meta";
 const slayer="ranger-sterminatore-di-nemici";
 
-export function slayerView(source,target,state) {
+export function slayerView(source,target,state,marking=false) {
   const meta=source?.metadata?.[key],card=meta?.initiativeCard;
   if (!card?.characterBuild?.some?.(c=>c.classId==="ranger" && c.level>=20))
     return {reason:"Sterminatore di Nemici richiede il 20° livello da Ranger."};
   const features=getEnabledClassFeatures(card);
-  if (!features.some(f=>f.id===slayer) || !features.some(f=>f.id===FAVORED))
+  const marked=marking || foeView(source,target,state).active;
+  if (!features.some(f=>f.id===slayer) || (!marked && !features.some(f=>f.id===FAVORED)))
     return {reason:"Sterminatore di Nemici non disponibile."};
   const turnKey=currentInitiativeTurnKey(state);
   if (!turnKey || initiativeTurnCreatureId(state)!==source.id) return {reason:"Solo nel proprio turno."};
@@ -23,14 +25,14 @@ export function slayerView(source,target,state) {
   if (prior?.turnKey===turnKey && prior.foeSlayer) return {reason:"Sterminatore di Nemici già usato nel turno."};
   const bonus=abilityModifier(card.abilityModifiers,"wis");
   if (bonus===null) return {reason:"Indica Saggezza in scheda."};
-  const match=enemyMatch(rangerTrainingView(card,features),target?.metadata?.[key]);
+  const match=marked || enemyMatch(rangerTrainingView(card,features),target?.metadata?.[key]);
   if (match===false) return {reason:"Non è un Nemico Prescelto."};
   return {bonus,match,turnKey};
 }
 
-export function slayerPlan(choice,source,target,state,outcome,roll) {
+export function slayerPlan(choice,source,target,state,outcome,roll,marking=false) {
   if (!choice) return {};
-  const view=slayerView(source,target,state);
+  const view=slayerView(source,target,state,marking && choice.mode==="damage");
   if (view.reason) return view;
   if (!roll || !target || choice.targetId!==target.id) return {reason:"Verifica il bersaglio e il tiro per colpire."};
   if (!view.match && choice.confirmed!==true) return {reason:"Conferma il Nemico Prescelto."};

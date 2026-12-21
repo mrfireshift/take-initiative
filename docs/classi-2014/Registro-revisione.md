@@ -17,7 +17,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
 | Barbaro | [BA0–BA10](Completamento-Barbaro.md) conclusi. Sette cammini, 76 voci e 140 profili verificati. |
 | Ladro | [L0–L10](Completamento-Ladro.md) conclusi. Nove archetipi e 180 profili verificati. |
-| Ranger | [R0–R9d](Completamento-Ranger.md) conclusi. Seguono Velo della Natura e Avversario Prescelto. |
+| Ranger | [R0–R9](Completamento-Ranger.md) conclusi. Segue il Compagno Primordiale. |
 | Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
 | Bardo | Maestria condivisa con il Ladro in L1. Verificare Ispirazione, Segreti Magici e fonti degli incantesimi. |
 | Chierico | Verificare domini, Incanalare Divinità, distruzione dei non morti e riposi. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Ranger, R9** · Verificare il nome italiano di Favored Foe. Se il tavolo risolve il tiro per colpire fuori dalla console, manca un esito osservabile. Fuori iniziativa il GM controlla il limite per turno.
 
 - **Ranger, R9d** · Spettano al tavolo l’idoneità del focus, i cambi ai passaggi di livello e le informazioni ottenute da bestie e piante. Verificare il caso di stili uguali scelti tramite più classi.
 

@@ -75,6 +75,8 @@ import { getClassFeatureDefinition, getEnabledClassFeatures } from "./classFeatu
 import { classFeatureTargeting } from "./classFeatureCore.js";
 import { escapeHorde, fearHint } from "./rangerHunterDefense.js";
 import { multiKey } from "./rangerMultiattack.js";
+import { FOE } from "./rangerOptions.js";
+import { foeView } from "./rangerFoe.js";
 import { slayerPlan, slayerView } from "./rangerSlayer.js";
 import { canCamouflage, camouflageLabel } from "./rangerCamouflage.js";
 import { pcAttackFeatureForm, pcAttackFeatureRequest } from "./pcAttackFeatureFormCore.js";
@@ -599,7 +601,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     return {...attack,components:planarComponents(attack.components,[{id:PLANAR}])};
   };
   function preview() {
-    return pcAttackPreview({action:presentation?.action,...kenseiRequest(),foeSlayer:draft?.foeSlayer,assassin:draft?.assassin,stroke:draft?.stroke,duelist:draft?.duelist,focus:draft?.focus,drunkLuck:draft?.drunkLuck,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
+    return pcAttackPreview({action:presentation?.action,...kenseiRequest(),favoredFoe:draft?.favoredFoe,foeSlayer:draft?.foeSlayer,assassin:draft?.assassin,stroke:draft?.stroke,duelist:draft?.duelist,focus:draft?.focus,drunkLuck:draft?.drunkLuck,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
       amounts:draft?.amounts,ignoredDefenses:draft?.ignored,riders:chosenRiders(draft),extras:chosenExtras(draft),turnState:presentation?.turnState,
       weaponCantrip:chosenWeaponCantrip(draft),secondaryItem:targetById(secondaryTargetId()),activations:chosenActivations(draft),
       tempHpItems:presentation?[presentation.item,...presentation.targets]:[],attackMode:draft?.attackMode || "",modeAmount:draft?.modeAmount ?? "",
@@ -650,7 +652,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   const wovenOptions=()=>pcAttackWeaponCantripOptions(presentation?.action,attackerCard());
   function riderOptions() {
-    return pcAttackRiderOptions({items:presentation?.targets || [],monkMode:draft?.monkMode,distance:meleeDistance,monkAbility:draft?.monkAbility,action:presentation?.action,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
+    return pcAttackRiderOptions({favoredFoe:draft?.favoredFoe,items:presentation?.targets || [],monkMode:draft?.monkMode,distance:meleeDistance,monkAbility:draft?.monkAbility,action:presentation?.action,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
       targetItem:isArea()?null:targetById(draft?.targetId),turnState:presentation?.turnState});
   }
   const rawAttack=()=>fireSnakeStrike(pcAttackResolvedAction(presentation?.action,draft?.spellId,draft?.attackMode || ""),
@@ -766,6 +768,37 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   });
   const slayerBox=$("ranger-slayer"),slayerMode=$("ranger-slayer-mode"),slayerRoll=$("ranger-slayer-roll");
   const slayerConfirm=$("ranger-slayer-confirm");
+  const foeBox=node("label","","cantrip-row"),foeCheck=node("input"),foeNote=node("span");
+  foeCheck.type="checkbox";
+  foeCheck.id="ranger-foe";
+  foeBox.hidden=true;
+  foeBox.append(foeCheck,foeNote);
+  slayerBox?.parentNode?.insertBefore?.(foeBox,slayerBox);
+  function currentFoe() {
+    return draft && !isArea() && ["hit","critical"].includes(draft.outcome) && resolved() &&
+      pcAttackOutcomesFor(resolved()).includes("miss")
+      ? foeView(presentation.item,targetById(draft.targetId),presentation.turnState,draft.favoredFoe) : {};
+  }
+  foeCheck.addEventListener("change",()=>{
+    if (!draft || busy || invalidated) return;
+    if (foeCheck.checked) draft.favoredFoe=currentFoe().choice;
+    else delete draft.favoredFoe;
+    updateRiders();renderState();
+    if (draft.riders?.[FOE]?.on) focusAmount(ridersBox,"rider",FOE);
+  });
+  function renderFoe() {
+    const view=currentFoe();
+    if (draft?.favoredFoe && !view.marking) {
+      delete draft.favoredFoe;
+      updateRiders();
+    }
+    foeBox.hidden=!view.choice && !view.reason;
+    if (foeBox.hidden) return;
+    foeCheck.checked=!!view.marking;
+    foeCheck.disabled=busy || invalidated || !view.choice;
+    foeNote.textContent="Avversario Prescelto · "+(view.reason ||
+      "Marca per 1 minuto ("+view.remaining+" usi) · "+(view.previous?"sostituisci la concentrazione su "+view.previous:"concentrazione"));
+  }
   function changeSlayer() {
     if (!draft || busy || invalidated) return;
     if (draft.foeSlayer?.mode==="attack") draft.outcome="";
@@ -789,7 +822,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if (!slayerBox) return;
     const target=draft && targetById(draft.targetId);
     const view=target && resolved() && !isArea() && pcAttackOutcomesFor(resolved()).includes("miss")
-      ? slayerView(presentation.item,target,presentation.turnState) : null;
+      ? slayerView(presentation.item,target,presentation.turnState,!!draft.favoredFoe) : null;
+    const attackChoice=slayerMode?.querySelector?.('option[value="attack"]');
+    if (attackChoice) attackChoice.disabled=!!draft?.favoredFoe;
     slayerBox.hidden=!view || !!view.reason;
     if (draft?.foeSlayer && (slayerBox.hidden || draft.foeSlayer.targetId!==draft.targetId)) {
       if (draft.foeSlayer.mode==="attack") draft.outcome="";
@@ -803,7 +838,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     slayerRoll.parentElement.hidden=choice?.mode!=="attack";
     if (slayerRoll!==documentRef.activeElement) slayerRoll.value=String(choice?.total ?? "");
     slayerMode.disabled=slayerRoll.disabled=slayerConfirm.disabled=busy || invalidated;
-    const plan=slayerPlan(choice,presentation.item,target,presentation.turnState,draft.outcome,true);
+    const plan=slayerPlan(choice,presentation.item,target,presentation.turnState,draft.outcome,true,!!draft.favoredFoe);
     const corrected=plan.record?.corrected;
     $("ranger-slayer-note").textContent="Saggezza "+(view.bonus>=0?"+":"")+view.bonus+" · "+(plan.reason ||
       (corrected!==undefined ? "Totale "+corrected+(plan.expected?" contro CA "+plan.record.ac:" · indica l’esito.")
@@ -1149,6 +1184,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     updateRiders(options);
   }
   function updateRiders(options=riderOptions()) {
+    if (draft.riders?.[FOE] && !options.some(o=>o.id===FOE)) delete draft.riders[FOE];
     // Other riders, or a new draft after a commit: rebuild the rows (fresh fields) instead of patching them.
     if(ridersBox.dataset.riderIds!==options.map(option=>option.id).join("|") || options.some(option=>!draft.riders[option.id])) return renderRiders();
     ridersBox.hidden=!options.length;
@@ -3747,6 +3783,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     damageReactionsBox.replaceChildren(...(lines.length?[node("span","Reazioni al danno","damage-reactions-caption")]:[]),...lines);
   }
   function renderState() {
+    renderFoe();
     renderSlayer();
     renderAssassin();
     renderAim();
@@ -4258,7 +4295,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       ?{saveOutcome:draft.hitEffect.saveOutcome,amounts:Object.fromEntries(Object.entries(draft.hitEffect.amounts).filter(([,value])=>value!=="").map(([id,value])=>[id,Number(value)]))}:null;
     const request={sourceId,actionId,targetId:draft.targetId,outcome:draft.outcome,
       ...(draft.monkMode==="slayer-counter"?{counterTurnKey:counter?.turn || currentInitiativeTurnKey(presentation?.turnState)}:{}),
-      ...kenseiRequest(),...(draft.foeSlayer?{foeSlayer:draft.foeSlayer}:{}),...(draft.assassin?{assassin:draft.assassin}:{}),...(draft.stroke?{stroke:draft.stroke}:{}),...(draft.duelist?{duelist:draft.duelist}:{}),...(draft.drunkLuck?{drunkLuck:true}:{}),...(draft.focus?{focus:draft.focus}:{}),...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
+      ...kenseiRequest(),...(draft.favoredFoe?{favoredFoe:draft.favoredFoe}:{}),...(draft.foeSlayer?{foeSlayer:draft.foeSlayer}:{}),...(draft.assassin?{assassin:draft.assassin}:{}),...(draft.stroke?{stroke:draft.stroke}:{}),...(draft.duelist?{duelist:draft.duelist}:{}),...(draft.drunkLuck?{drunkLuck:true}:{}),...(draft.focus?{focus:draft.focus}:{}),...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
       componentAmounts:draft.outcome==="miss"?{}:Object.fromEntries(Object.entries(draft.amounts).map(([id,value])=>[id,Number(value)])),
       ignoredDefenses:[...draft.ignored],reappliedDefenses:[...(draft.reapplied || [])],expectedDefenses:view.profileDefenses,expectedAction:presentation.action,
       riders:chosenRiders(draft).map(rider=>({...rider,amount:Number(rider.amount)})),

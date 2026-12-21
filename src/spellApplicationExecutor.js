@@ -1417,6 +1417,7 @@ async function executeTelekinesisContestResolution({
 }
 
 export async function executeSpellActiveResolution({
+  askFoe = null,
   payload = null,
   placement = null,
   targetIds = [],
@@ -1583,6 +1584,7 @@ export async function executeSpellActiveResolution({
   const resolutionDamageByTarget = new Map();
   const resolutionHealingByTarget = new Map();
   const action = activeResolutionAction(payload);
+  let foe=null,foeTurnPatch=null;
   let staticZoneShortening = null;
   if (!prismaticWallResolution && action?.shortenStaticZone && payload?.zoneItemId) {
     const [[zoneItem], scale] = await Promise.all([
@@ -2064,6 +2066,30 @@ export async function executeSpellActiveResolution({
           resolutionDamageByTarget.set(targetId, { damage: null, outcome });
           continue;
         }
+        if (attack && !foe && ["hit","critical"].includes(outcome)) {
+          const source=sharedHpSceneItems.find(i=>i.id===payload.casterId);
+          const card=source?.metadata?.[ID+"/meta"]?.initiativeCard;
+          if (card?.classFeaturesConfigured && card.enabledClassFeatureIds?.includes("ranger-favored-foe")) {
+            const [{spellFoeBonus},{askGame},{bossConditionAppliedAt},scene]=await Promise.all([
+              import("./rangerFoeSpell.js"),import("./gameQuestion.js"),import("./bossActionExecutionCore.js"),OBR.scene.getMetadata()]);
+            const state=scene[ID+"/state"];
+            const current=()=>!isCurrent || sceneEpoch==null || isCurrent(sceneEpoch);
+            const firstBlade=action.id==="blade-of-disaster-attacks" && entry===attackEntries[0] && attackEntries.length>1;
+            foe=await spellFoeBonus({source,target:item,state,outcome,base:Number(entry.damageRoll),
+              instanceId:commandId || crypto.randomUUID(),appliedAt:bossConditionAppliedAt(state),
+              warning:firstBlade?" La lama svanirà prima del secondo attacco.":"",
+              ask:askFoe || (question=>askGame(OBR,{actorId:payload.casterId,current,...question}))});
+            if (!current() || foe?.error) throw new Error(foe?.error || "scene-epoch-stale-before-active-resolution");
+            if (foe) {
+              entry.damageRoll=foe.amount;
+              if (!attackEntries.length && !direct) damageRoll=foe.amount;
+              if (firstBlade && foe.record.marking) {
+                attackEntries.length=1;
+                resolutionEntries.length=1;
+              }
+            }
+          }
+        }
         // The creature's defense against this damage, the same as the popup's preview.
         const defenses = spellDamageDefenseRows({
           types: spellActionDamageTypes(damageAction),
@@ -2087,6 +2113,7 @@ export async function executeSpellActiveResolution({
             evasion: evasionForItem(item, `${ID}/meta`),
           });
         if (!damage.valid) throw new Error(direct ? "active-resolution-direct-hit-invalid" : "active-resolution-damage-invalid");
+        if (foe && attack && foe.record.targetId===targetId && !foeTurnPatch) foeTurnPatch=foe.turnPatch(damage.amount);
         resolutionDamageByTarget.set(targetId, { damage, outcome, defenses });
         sharedHpIntents.push({ targetId, mode: "damage", amount: damage.amount,
           eventId: direct ? "active-direct-hit"
@@ -2298,6 +2325,7 @@ export async function executeSpellActiveResolution({
     };
   });
   const causalAction = {
+    ...(foe?{favoredFoe:foe.record}:{}),
     ...(action || {}),
     ...(prismaticWallResolution
       ? {
@@ -2364,8 +2392,14 @@ export async function executeSpellActiveResolution({
         : undefined,
     }),
   };
+  if (foe) {
+    operations.push(...foe.operations);
+    metadataPatches.push(...foe.guards);
+    if (foeTurnPatch) metadataPatches.push(foeTurnPatch);
+  }
   const mutation = await runEffectsMutation(operations, {
     kind: "spell-active-resolution",
+    ...(foe?{sceneMetadataPreconditions:foe.turnChecks}:{}),
     sharedHp,
     label: activationLabel,
     targetIds: [payload.casterId, ...causalTargetIds],

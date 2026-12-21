@@ -2301,6 +2301,7 @@ export function bootSpellUnifiedPanel(
     state.committing = true;
     const runtime = {
       ...areaRuntime(operation, ownerSceneContext),
+      askFoe: question=>askCast(operation,question),
       companionId:slotSpend.companionId,
       extraOperations: [...slotSpend.extraOperations, ...reactionSpend.operations],
       castCost: slotSpend.spellCost,

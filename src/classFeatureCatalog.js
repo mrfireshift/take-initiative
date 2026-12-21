@@ -1,5 +1,5 @@
 import { withHunterSense, hunterPool } from "./rangerHunterSense.js";
-import { optionalRangerFeatures, rangerReplacedIds, tirelessPool, primalPools } from "./rangerOptions.js";
+import { optionalRangerFeatures, rangerReplacedIds, tirelessPool, veilPool, foePool, primalPools } from "./rangerOptions.js";
 import { withGloomRules, ironChoices } from "./rangerGloom.js";
 import { withCompanionRules } from "./rangerCompanion.js";
 import { withPrimevalAwareness } from "./rangerAwareness.js";
@@ -61,7 +61,7 @@ export const CLASS_FEATURE_SUBCLASSES = Object.freeze(
   (Array.isArray(catalog.subclasses) ? catalog.subclasses : []).map(Object.freeze)
 );
 export const CLASS_FEATURE_RESOURCE_POOLS = Object.freeze(
-  [...catalog.resourcePools.filter(pool=>pool.id!==STORM+"-usi").map(rogueRecovery), ...runePools(CLASS_FEATURES), ...psiPools, huntPool, bolsterRecipientPool, eyePool, ghostPool, hunterPool, tirelessPool, ...primalPools, soulRecoveryPool, ...cavalierPools, techniquePool, ...monkPools, ...warlockPools(CLASS_FEATURES)].map(Object.freeze)
+  [...catalog.resourcePools.filter(pool=>pool.id!==STORM+"-usi").map(rogueRecovery), ...runePools(CLASS_FEATURES), ...psiPools, huntPool, bolsterRecipientPool, eyePool, ghostPool, hunterPool, tirelessPool, veilPool, foePool, ...primalPools, soulRecoveryPool, ...cavalierPools, techniquePool, ...monkPools, ...warlockPools(CLASS_FEATURES)].map(Object.freeze)
 );
 
 // Lot F9 of docs/STUDIO_TALENTI.md: the options a feat borrows from a class (a fighting style, an invocation), each a

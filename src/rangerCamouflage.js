@@ -2,6 +2,8 @@ import { ID } from "./constants.js";
 import { hiddenPills } from "./attackAdvantagePillsCore.js";
 import { REACTION_USED_CONDITION } from "./reactionTrackerCore.js";
 
+import { NATURES_VEIL } from "./rangerOptions.js";
+
 const featureId="ranger-nascondersi-in-piena-vista";
 export const camouflageLabel="Nascondersi in Piena Vista · +10. Confermo un minuto di preparazione, materiali naturali e superficie solida almeno della mia taglia.";
 const meta=item=>item?.metadata?.[ID+"/meta"];
@@ -9,7 +11,8 @@ const meta=item=>item?.metadata?.[ID+"/meta"];
 export function canCamouflage(item) {
   const card=meta(item)?.initiativeCard;
   return !!card?.characterBuild?.some?.(c=>c.classId==="ranger" && c.level>=10)
-    && (!card.classFeaturesConfigured || !!card.enabledClassFeatureIds?.includes(featureId));
+    && (!card.classFeaturesConfigured || (!!card.enabledClassFeatureIds?.includes(featureId)
+      && !card.enabledClassFeatureIds.includes(NATURES_VEIL)));
 }
 
 export function camouflagePill(item) {
