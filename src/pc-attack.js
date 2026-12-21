@@ -888,11 +888,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const box=$("monk-options");
     if(!box)return;
     const card=attackerCard(), action=rawAttack(), item=presentation?.item, turn=presentation?.turnState;
+    const order=item?.metadata?.[META_KEY]?.pcAttackState?.monkTurn;
+    const beast=order?.turnKey===currentInitiativeTurnKey(turn) && order?.beastOrder?.kind==="attack";
     box.hidden=!draft || !action || !!(action.source || action.save || action.mode || action.spell || action.cantrip)
-      || !canCountAttacks(card);
+      || !(beast || canCountAttacks(card));
     if(box.hidden)return;
     const monk=card.characterBuild?.some(c=>c.classId==="monaco");
     const choices=isMissileReturn(action.id) || chosenWeaponCantrip(draft)?[]:monkAttackChoices(item,turn,action,targetById(draft.targetId));
+    if (draft.monkMode===undefined && beast && choices.some(c=>c.id==="companion")) draft.monkMode="companion";
     if(giantTarget && draft.targetId===giantTarget && choices.some(c=>c.id==="giant-killer")) {
       draft.monkMode="giant-killer";
       giantTarget="";
@@ -923,6 +926,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const record=item?.metadata?.[META_KEY]?.pcAttackState?.monkTurn;
     const progress=record?.turnKey===currentInitiativeTurnKey(turn) ? record : null;
     $("monk-note").textContent=[
+      beast ? "Ordine del Ranger · attacchi "+progress.attacks+"/"+progress.beastOrder.limit :
       progress?.actionFeature ? "Azione già usata"+(progress.bonus?" · bonus usato":"") : progress && "Attacco "+progress.attacks+"/"+monkAttackLimit(card,item,action,progress)+(progress.bonus?" · bonus usato":""),
       progress?.warSpell && !progress.bonus && "Magia da Guerra disponibile · "+(getSpellDefinition(progress.warSpell)?.displayName || progress.warSpell),
       progress?.surgeFeature ? "Azione Impetuosa già usata" : progress?.surge && "Azione Impetuosa · "+progress.surgeAttacks+" attacchi aggiuntivi",
@@ -3613,7 +3617,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // Off turn (another creature's turn, the Lair's, an Epic Action's) an attack is taken with the reaction: a checkbox
   // above Registra, on by default; with the reaction already used, a warning instead (the attack marks nothing).
   function attackReaction() {
-    if(["retaliation","giant-killer"].includes(draft?.monkMode)) return null;
+    if(["retaliation","giant-killer","companion"].includes(draft?.monkMode)) return null;
     if(isMissileReturn(presentation?.action?.id) || samuraiExtraTurn(presentation?.item,presentation?.turnState)) return null;
     if(!presentation || !draft || launching() || isArea() || !isOffTurn(presentation.turnState,sourceId)) return null;
     const conditions=presentation.item?.metadata?.[META_KEY]?.conditions;

@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { companionOf } from "./rangerCompanionLink.js";
 import { camouflageChanges } from "./rangerCamouflage.js";
 import { panacheBreaks, panachePairs } from "./roguePanache.js";
 import { presencePairs } from "./berserker.js";
@@ -1839,6 +1840,20 @@ export async function prepareEffectsMutation(operations = [], {
     if (!canPrepare()) return {status:EFFECTS_MUTATION_STATUS.REJECTED,reason:"stale-after-read"};
     const updates=survivorUpdates(sceneItems,tick.boundaries,tick.targetIds);
     if (updates.length) operations=[tick,{type:"hp:set",updates}];
+  }
+  // A companion may be outside the tracker. Advance only its conditions,
+  // without inserting a turn or ticking any of the Ranger’s effects twice.
+  if (Array.isArray(tick?.boundaries) && Array.isArray(tick.targetIds)) {
+    const tracked=new Set(tick.targetIds);
+    for (const item of sceneItems) {
+      if (tracked.has(item.id)) continue;
+      const owner=companionOf(item.metadata?.[META_KEY])?.sourceId;
+      if (!owner || !tracked.has(owner)) continue;
+      // Target-anchored effects (including Reazione usata) follow its shared turn.
+      const shared=tick.boundaries.filter(b=>b.actorId===owner).map(b=>({...b,actorId:item.id}));
+      operations=[...operations,{type:"condition:tick-boundaries",targetIds:[item.id],
+        boundaries:[...tick.boundaries,...shared]}];
+    }
   }
   const checkPanache=command.kind==="panache-distance";
   if (checkPanache || (Array.isArray(tick?.boundaries) && Array.isArray(tick.targetIds))) {

@@ -18,6 +18,7 @@
 //   console off turn, and the attack registered with the reaction removes it (pcAttackExecution.js).
 // Pure: no SDK, DOM or runtime state.
 import { assassinView } from "./rogueAssassin.js";
+import { companionOf } from "./rangerCompanion.js";
 import { canCamouflage } from "./rangerCamouflage.js";
 import { feralSenses, detectsInvisible } from "./rangerSenses.js";
 import { GHOST_NOTE, ghostWalking } from "./phantom.js";
@@ -164,11 +165,13 @@ export function pcTurnActionTurnBlocker({ sourceItem = null, turnState = null } 
   return "";
 }
 
-export function pcTurnActionBlocker({ kind = "", sourceItem = null, turnState = null, targetItem = null, mode = "", stealth = null, camouflage = false,
+export function pcTurnActionBlocker({ commanderId = "", kind = "", sourceItem = null, turnState = null, targetItem = null, mode = "", stealth = null, camouflage = false,
   fortitude = null } = {}) {
   if (!LABELS[kind]) return "Azione non valida.";
   const turn = pcTurnActionTurnBlocker({ sourceItem, turnState });
-  if (turn) return turn;
+  if (turn && !(commanderId && ["dash","disengage","help"].includes(kind)
+    && initiativeTurnCreatureId(turnState)===commanderId
+    && companionOf(sourceItem?.metadata?.[META_KEY])?.sourceId===commanderId)) return turn;
   if (kind === "disengage" && hasActiveCondition(sourceItem, DISENGAGE_CONDITION)) return "Ha già il Disimpegno in questo turno.";
   if (kind === "dodge" && hasActiveCondition(sourceItem, DODGE_CONDITION)) return "È già in Schivata.";
   if (kind === "dodge") {
@@ -241,10 +244,10 @@ function actionPill({ kind, sourceItem, targetItem, mode, stealth, sourceName })
 // via (lot T4a): the feature that grants the action as a bonus action (pcAttackTurnActionViaCore.js), its cost and its
 // name in the same command; Adrenaline Rush's temporary hit points too.
 // fortitude (lot F8-3): Dwarven Fortitude's roll with the Dodge.
-export function buildPcTurnActionMutation({ kind = "", sourceItem, attackInstanceId, turnState = null, targetItem = null, mode = "", stealth = null, camouflage = false,
+export function buildPcTurnActionMutation({ commanderId = "", kind = "", sourceItem, attackInstanceId, turnState = null, targetItem = null, mode = "", stealth = null, camouflage = false,
   via = "", fortitude = null } = {}) {
   if (!attackInstanceId || typeof attackInstanceId !== "string") throw new Error("Identità dell'azione mancante.");
-  const blocker = pcTurnActionBlocker({ kind, sourceItem, turnState, targetItem, mode, stealth, camouflage, fortitude });
+  const blocker = pcTurnActionBlocker({ commanderId, kind, sourceItem, turnState, targetItem, mode, stealth, camouflage, fortitude });
   if (blocker) throw new Error(blocker);
   if (["spot","investigate"].includes(kind) && via!==DETAILS) throw new Error("Richiede Occhio per i Dettagli.");
   if (["handControl","handObject","handTools"].includes(kind) && via!==HAND) throw new Error("Richiede Gioco di Prestigio della Mano Magica.");
@@ -260,6 +263,7 @@ export function buildPcTurnActionMutation({ kind = "", sourceItem, attackInstanc
   const base = kind === "hide" ? stealthTotal(stealth) : null;
   const total = base!==null && camouflage ? base+10 : base;
   const pill = actionPill({ kind, sourceItem, targetItem, mode, stealth: total, sourceName });
+  if (commanderId && pill?.options?.expiry) pill.options.expiry.actorId=commanderId;
   if (kind==="hide" && camouflage) {
     pill.options.mechanics={...pill.options.mechanics,camouflage:{base}};
     pill.options.effectDetail+=" Il +10 termina con movimento, azione o reazione.";

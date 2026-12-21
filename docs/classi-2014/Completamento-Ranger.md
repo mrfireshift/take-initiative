@@ -25,7 +25,7 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 | R3 | Completato | Andatura sul Territorio, mimetizzazione, Svanire, Sensi Ferini. Verificare terreno, cause di interruzione, azione bonus e distinzione tra invisibile e nascosto. |
 | R4 | Completato | Sterminatore di Nemici. Un impiego nel proprio turno sul bersaglio adatto, per colpire o per i danni. Annullamento e interazione con la sostituzione di Tasha. |
 | R5 | Completato | [Cacciatore](https://dnd5e.wikidot.com/ranger:hunter). Quattro scelte esclusive, attacchi condizionati, difese successive, multiattacco, reazioni ed Elusione. |
-| R6 | R6a completato | [Signore delle Bestie](https://dnd5e.wikidot.com/ranger:beast-master) del PHB. Legame, bonus e PF del compagno, comandi, movimento, reazioni, progressione 3/7/11/15, condivisione delle magie, sostituzione, cambio scena e recupero. |
+| R6 | R6a–R6b completati | [Signore delle Bestie](https://dnd5e.wikidot.com/ranger:beast-master) del PHB. Legame, bonus e PF del compagno, comandi, movimento, reazioni, progressione 3/7/11/15, condivisione delle magie, sostituzione, cambio scena e recupero. |
 | R7 | Aperto | [Cacciatore delle Tenebre](https://dnd5e.wikidot.com/ranger:gloom-stalker). Primo turno, iniziativa, movimento, attacco in più, oscurità, TS, recupero di un mancato e reazione. |
 | R8 | Aperto | [Viandante dell’Orizzonte](https://dnd5e.wikidot.com/ranger:horizon-walker) e [Uccisore di Mostri](https://dnd5e.wikidot.com/ranger:monster-slayer). Marchi, danni, conversione di tipo, teletrasporti, informazioni, difese e interruzioni. |
 | R9 | Aperto | Opzioni di Tasha disattivate in partenza. Sostituzioni di Nemico Prescelto, Esploratore Nato, Consapevolezza Primordiale e Nascondersi in Piena Vista. Ampliamento della lista anticipato in R2b, focus, nuovi stili e versatilità. |
@@ -90,3 +90,10 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 - [Il legame](../../test/rangerCompanion.test.js) verifica tipo, sciame, taglia e grado di sfida dove sono disponibili. La scheda distingue il livello da Ranger per il minimo dei PF massimi dal livello totale per la competenza. Conserva gli altri modificatori al massimo e lascia invariati i PF attuali.
 - Il bonus vale per CA, attacchi, danni e prove o TS con competenza. La console somma la competenza una volta anche sul critico. Le informazioni del blocco locale restano al GM. In Chrome sul VTT un lupo con 8 PF legato a un Ranger di 11° è passato da 8/8 a 8/44 con bonus +4.
 - Dopo aver separato la verifica dei requisiti dalle letture del catalogo, entrambe le build sono riuscite. Su 8030 test, Owlbear ne supera 8021 e ne salta 9, VTT ne supera 8029 e ne salta uno.
+
+## R6b · Ordini, Addestramento Straordinario e Furia Bestiale
+
+- In Capacità → Attive il GM dà l’ordine e può aprire la console della bestia. [Gli ordini](../../test/rangerCommands.test.js) registrano la spesa del Ranger e l’azione del compagno insieme. Dal 7° Scatto, Disimpegno e Aiutare possono usare l’azione bonus. L’ordine di Attacco conserva un attacco con arma per il Ranger con Attacco Extra.
+- La bestia si muove nel turno del Ranger con un [conteggio separato](../../test/speedCheckRuntime.test.js). In assenza di ordini Schiva. La sua reazione rimane indipendente anche se la bestia non ha un turno nel tracciatore.
+- In Chrome sul VTT ho dato al lupo l’ordine di attaccare. Con Morso registrato in scheda la console ha selezionato il primo di due attacchi, mostrato +8 al tiro, attacco magico e +4 ai danni.
+- Entrambe le build riuscite. Su 8038 test, Owlbear ne supera 8029 e ne salta 9, VTT ne supera 8037 e ne salta uno.

@@ -14,6 +14,7 @@ import {
 import { readSceneItemsSnapshot, subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { suppressMovementHistory } from "./history.js";
 import { aimLimitsMovement } from "./rogueAim.js";
+import { companionOf } from "./rangerCompanionLink.js";
 import { consoleDashCount, consoleMovementCost, consolePounce } from "./pcAttackTurnDashCore.js";
 import { getSpellBoardTokenRule, SPELL_BOARD_TOKEN_META_KEY } from "./spellBoardTokenCore.js";
 import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
@@ -748,6 +749,16 @@ function mountSpeedMetadataListener() {
     if (event.sceneEpoch !== undefined && !isCurrentSceneEpoch(event.sceneEpoch)) return;
     // Only what the seam terrain needs: boss tokens with a seam record and the seam drawings.
     seamTerrainItems = bossSeamTerrainSourceItems(event.items);
+    const pet=boardTokenMovementState;
+    if (pet?.companion) {
+      const current=event.items.find(entry=>entry.id===pet.itemId);
+      if (current && companionOf(current.metadata?.[META_KEY])?.sourceId===currentTurn?.actorId) syncConsoleDashes(pet,current);
+      else if (current) boardTokenMovementState=null;
+    }
+    if (event.flags.conditions && currentTurn) {
+      for (const entry of event.items) if (companionOf(entry.metadata?.[META_KEY])?.sourceId===currentTurn.actorId)
+        boardTokenMoverChecks.delete(currentTurn.turnKey+"|"+entry.id);
+    }
     const state = movementState;
     const itemId = state?.itemId || currentTurn?.actorId;
     if (!itemId) return;
@@ -889,7 +900,8 @@ async function loadMovementState(turn, { itemId: requestedItemId = "", boardToke
   if (!isCurrentSpeedOperation(sceneEpoch, generation)) return null;
   const meta = item?.metadata?.[META_KEY] || {};
   const boardTokenRule = boardToken ? speedCheckedBoardTokenRule(item, actorId) : null;
-  if (boardToken && !boardTokenRule) return null;
+  const companion=boardToken && !boardTokenRule && companionOf(meta)?.sourceId===actorId;
+  if (boardToken && !boardTokenRule && !companion) return null;
   // Any creature with a speed on its card, PC or not (velocità dei mostri, D1); without one, hasMovementModes below.
   if (!item) {
     return { turnKey, itemId, sceneEpoch, generation, disabled: true, path: [] };
@@ -935,7 +947,7 @@ async function loadMovementState(turn, { itemId: requestedItemId = "", boardToke
   return {
     turnKey,
     itemId,
-    ...(boardTokenRule ? { boardToken: true } : {}),
+    ...(boardTokenRule ? { boardToken: true } : companion ? { companion:true } : {}),
     sceneEpoch,
     generation,
     disabled: false,

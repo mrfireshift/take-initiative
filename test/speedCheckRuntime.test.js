@@ -1108,3 +1108,23 @@ test("Mobile: after a Dash the map's difficult terrain (Primal Blizzard) costs n
   await move(api, 5, 8);
   assert.equal(env.snapshot.totalMeters, 4.5, "1 cell inside the blizzard + 2 outside, none at double cost");
 });
+
+test("R6b · il compagno si muove nel turno del Ranger, con Scatto proprio e senza usare metri del Ranger",async()=>{
+  const pet=token("wolf",20);
+  pet.metadata[META_KEY].conditions={instances:[{id:"bond",condition:"Compagno del Ranger",
+    effectId:"ranger-signore-delle-bestie-compagno-del-ranger",sourceId:"hero",active:true}]};
+  const api=await runtime({items:[token(),token("ally"),pet]});
+  await ready();
+  await move(api,20,24,{id:"wolf"});
+  assert.equal(env.items[2].metadata[META_KEY].speedCheckMovement?.totalMeters,6);
+  env.items[2].metadata[META_KEY].pcAttackState={turnActions:{turnKey:"1:0:hero",dashes:1}};
+  await env.itemListener({items:clone(env.items),flags:{tracker:true},changedRecords:[]});
+  api.setSpeedCheckMovementLimit(true);
+  await move(api,24,32,{id:"wolf"});
+  assert.equal(env.items[2].position.x,32);
+  assert.equal(env.items[2].metadata[META_KEY].speedCheckMovement.totalMeters,18);
+  await move(api,32,33,{id:"wolf"});
+  assert.equal(env.items[2].position.x,32);
+  assert.equal(env.snapshot.totalMeters,0);
+  assert.equal(env.snapshot.speedMeters,9);
+});

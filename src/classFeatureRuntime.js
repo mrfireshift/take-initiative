@@ -123,7 +123,7 @@ import { planSpeciesHpTrait, SPECIES_HP_TRAIT_KINDS, speciesHpTraitAmount, speci
 import { planSpeciesTeleport } from "./speciesTeleportCore.js";
 import { normalizeEffectSaveReminders } from "./effectSaveReminderCore.js";
 import { linkCompanion } from "./rangerCompanionBond.js";
-import { COMPANION as RANGER_COMPANION, companionView } from "./rangerCompanion.js";
+import { COMPANION as RANGER_COMPANION, companionDodge, companionView } from "./rangerCompanion.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem } from "./damageDefensesCore.js";
 import { initiativeTurnCreatureId, isReactionClassFeature, planReactionSpend } from "./reactionTrackerCore.js";
@@ -2223,6 +2223,33 @@ export async function finishSamuraiTurn(sourceId) {
     kind:"class-feature",label:"Concluso turno extra del Samurai",targetIds:[sourceId],metadataPatches,sceneEpoch}));
 }
 
+export async function commandCompanion(sourceId,request) {
+  const sceneEpoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
+  const [{companionCommandPlan},items,turn]=await Promise.all([
+    import("./rangerCommands.js"),OBR.scene.items.getItems(),currentTurnState()]);
+  const ranger=items.find(i=>i.id===sourceId);
+  const bond=ranger && activeClassFeatureInstances(getClassFeatureState(ranger),turn.round)
+    .find(instance=>instance.featureId===RANGER_COMPANION);
+  const beast=items.find(i=>i.id===bond?.targetIds?.[0]);
+  if (!beast || !bond || request.instanceId && request.instanceId!==bond.instanceId)
+    throw new Error("Compagno non presente o legame cambiato.");
+  const target=items.find(i=>i.id===request.targetId && i.layer==="CHARACTER");
+  let distance;
+  if (target && request.kind==="help" && request.mode==="attack" && OBR.scene.grid) {
+    const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+    if (dpi>0 && scale?.parsed?.multiplier>0) distance=reactionDistanceFunction({dpi,scale,squares:true})(beast,target);
+  }
+  const enabled=new Set(getEnabledClassFeatures(getInitiativeCard(ranger)).map(f=>f.id));
+  const {operations,options}=companionCommandPlan({ranger,beast,target,turn:turn.state,bond,enabled,
+    request,eventId:classFeatureStateOperationId("companion"),distance});
+  const camouflage=camouflagePill(ranger);
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,{...options,sceneEpoch,
+    ...(camouflage?{camouflageAction:{actor:sourceId,pill:camouflage.id}}:{})}));
+  await refreshConditionLabels(options.targetIds);
+  return beast.id;
+}
+
 export async function usePsiPower(sourceId,id) {
   const sceneEpoch=currentSceneEpoch();
   const {stillnessChoices}=await import("./monkDefenseCore.js");
@@ -3374,8 +3401,10 @@ export async function activateClassFeature({
       throw new Error("Termina il legame precedente prima di scegliere una nuova bestia.");
     const id=resolvedTargetIds[0];
     const meta=currentById.get(id)?.metadata?.[META_KEY];
-    linkCompanion(instancesByTarget[id]?.find(p=>p.effectId===RANGER_COMPANION),profile.characterBuild,meta,
-      await companionView(currentById.get(id),OBR));
+    const bond=instancesByTarget[id]?.find(p=>p.effectId===RANGER_COMPANION);
+    linkCompanion(bond,profile.characterBuild,meta,await companionView(currentById.get(id),OBR),
+      new Set(getEnabledClassFeatures(profile).map(f=>f.id)));
+    instancesByTarget[id].push(companionDodge(bond));
     metadataPatches.push({id,fields:Object.fromEntries(["hpMax","initiativeCard","creatureType","challengeRating"].map(field=>
       [field,{mode:"assert",expected:metadataFieldExpectation(meta,field)}]))});
   }

@@ -2,9 +2,9 @@ import { proficiencyBonusForLevel,totalCharacterLevel } from "./abilityModifiers
 import { maxHpBaseValues } from "./maxHpModifierCore.js";
 import { normalizeMonsterSize, MONSTER_TOKEN_SIZES } from "./tokenSizeCore.js";
 import { challengeRatingValue, creatureTypeOf } from "./transformationFormsCore.js";
-import { COMPANION, companionOf } from "./rangerCompanion.js";
+import { COMPANION, companionOf, TRAINING } from "./rangerCompanion.js";
 
-export function linkCompanion(pill,build,meta,view) {
+export function linkCompanion(pill,build,meta,view,enabled=null) {
   if (!pill || !meta) throw new Error("Seleziona la bestia compagna.");
   if (companionOf(meta)) throw new Error("Bestia già legata a un Ranger.");
   const monster=meta.initiativeCard?.monster;
@@ -22,12 +22,13 @@ export function linkCompanion(pill,build,meta,view) {
   const base=Number(maxHpBaseValues(meta,meta).hpMax);
   const known=Number.isFinite(base) && base>0;
   const amount=known ? Math.max(0,4*level-base) : 0;
-  pill.mechanics={...pill.mechanics,companion:{level,bonus},armorClass:{bonus},
+  const magical=level>=7 && (!enabled || enabled.has(TRAINING));
+  pill.mechanics={...pill.mechanics,companion:{level,bonus,magical},armorClass:{bonus},
     ...(amount?{maxHp:{amount,raisesCurrent:false,stack:COMPANION}}:{})};
   pill.effectDetail=[
     "CA, attacchi, danni, TS e abilità con competenza +"+bonus+".",
     known?"PF massimi di base "+Math.max(base,4*level)+".":"Verifica i PF massimi, almeno "+4*level+".",
-    level>=7?"Attacchi magici.":"",
+    magical?"Attacchi magici.":"",
     "Agisce all’iniziativa del Ranger. Senza ordini usa Schivare.",
     !type || !size || cr===null?"Verifica al tavolo che sia una bestia fino a taglia Media e GS 1/4.":"",
   ].filter(Boolean).join(" ");

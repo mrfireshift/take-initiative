@@ -172,7 +172,7 @@ import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, stormSoulNotes, s
 import { stormPulseControl } from "./stormHeraldControls.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { classSaveHints, primalMaximum, totemAspectNotes } from "./barbarianCore.js";
-import { companionSave } from "./rangerCompanion.js";
+import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
 import { LAST_STAND, TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
@@ -215,6 +215,7 @@ import {
 import {
   activateClassFeature,
   primevalReport,
+  commandCompanion,
   magicSchoolsNearby,
   infuseWildWeapon,
   useClassFeatureReaction,
@@ -2041,6 +2042,55 @@ function classFeatureButton(label, title, operation, message, disabled = false) 
   return button;
 }
 
+function companionOrders(ranger,instance,enabled) {
+  const box=document.createElement("details"),title=document.createElement("summary");
+  title.textContent="Ordini al compagno";
+  const note=document.createElement("small");
+  const extra=enabled.some(f=>f.id.endsWith("-attacco-extra"));
+  const fury=enabled.some(f=>f.id===BEAST_FURY);
+  note.textContent="Muovi la bestia liberamente. Senza ordini Schiva. Reazioni indipendenti. "+
+    (fury?"Due attacchi o Multiattacco. ":"Un attacco. ")+(extra?"Con l’ordine di Attacco puoi attaccare anche tu una volta. ":"")+
+    "Per Aiutare seleziona un alleato per la prova o un nemico entro 1,5 m per l’attacco.";
+  const list=document.createElement("select"),cost=document.createElement("select");
+  list.setAttribute("aria-label","Ordine del Ranger");
+  cost.setAttribute("aria-label","Costo dell’ordine");
+  for (const [kind,label] of [["attack","Attacco"],["dash","Scatto"],["disengage","Disimpegno"],
+    ["help-check","Aiutare · prova"],["help-attack","Aiutare · attacco"]]) list.add(new Option(label,kind));
+  const count=document.createElement("input");
+  count.type="number"; count.min="1"; count.placeholder="Numero di attacchi";
+  count.setAttribute("aria-label","Numero di attacchi del Multiattacco");
+  if (fury) list.add(new Option("Multiattacco · come da scheda","attack-multi"));
+  cost.add(new Option("Azione","action"));
+  const training=enabled.some(f=>f.id===BEAST_TRAINING);
+  if (training) cost.add(new Option("Azione bonus","bonus"));
+  list.onchange=()=>{
+    count.hidden=list.value!=="attack-multi";
+    cost.disabled=!training || list.value.startsWith("attack");
+    if (cost.disabled) cost.value="action";
+  };
+  list.onchange();
+  const order=classFeatureButton("Dai ordine","Registra anche la spesa del Ranger.",async()=>{
+    const [kind,mode]=list.value.split("-");
+    let targetId;
+    if (kind==="help") {
+      const ids=await OBR.player.getSelection();
+      if (ids?.length!==1) throw new Error("Seleziona un solo bersaglio sulla mappa.");
+      targetId=ids[0];
+    }
+    await commandCompanion(ranger.id,{instanceId:instance.instanceId,kind,mode,targetId,
+      ...(mode==="multi"?{multiattack:Number(count.value)}:{}),bonus:cost.value==="bonus"});
+  },"Ordine registrato.");
+  const open=classFeatureButton("Attacchi della bestia","Apri la console del compagno.",
+    async()=>{
+      const [beast]=await OBR.scene.items.getItems(instance.targetIds);
+      const entry=beast?.metadata?.[META_KEY]?.initiativeCard?.quickActions?.find(a=>a.kind==="attack" && !a.save && !a.source);
+      if (!entry) throw new Error("Aggiungi un attacco alla scheda del compagno.");
+      await openPcAttackConsoleOnEntry(beast.id,entry.id);
+    },"Console del compagno aperta.");
+  box.append(title,note,list,count,cost,order,open);
+  return box;
+}
+
 function appendTrinketControls(item,profile,append) {
   const tokens=soulTrinkets(item.metadata?.[META_KEY]),limit=trinketLimit(profile);
   const note=document.createElement("small");
@@ -3691,6 +3741,7 @@ function renderClassFeatures() {
         if (isGM && feature?.id===WILD_SURGE && ["1","8"].includes(instance.choiceId)
           && !(instance.choiceId==="1" && instance.wildResolved))
           copy.append(wildSaveControl(item.id,instance,classFeatureButton));
+        if (isGM && feature?.id===RANGER_COMPANION) copy.append(companionOrders(item,instance,enabled));
         if (isGM && feature?.id===PRIMEVAL) {
           const region=document.createElement("select"),scan=document.createElement("button"),report=document.createElement("small");
           report.setAttribute("role","status");

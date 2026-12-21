@@ -9,6 +9,7 @@ import { spellCastWithOneAction } from "./spellCastPhaseCore.js";
 import { RAPID, SPIRIT, CURVE, CHARGE, IMPROVED_MAGIC, WAR_MAGIC, BOND, SECOND_WIND, SURGE } from "./classProgression.js";
 import { HAND, TRICK } from "./arcaneTrickster.js";
 import { SOUL_POWER, SOUL_DICE, PSI_TELEPORT, GUIDED, soulDie, BLADES, bladeId, isBlade, isSecondBlade } from "./soulknife.js";
+import { companionOf } from "./rangerCompanion.js";
 import { hunterAttack, hunterModes } from "./rangerMultiattack.js";
 import { HUNTER, HORDE, hordeAttack, GIANT_KILLER, giantSize } from "./rangerHunter.js";
 import { GHOST_WALK } from "./phantom.js";
@@ -253,6 +254,23 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     if (!["attack","surge","rapid","rapid-surge","rapid-extra"].includes(mode))
       return {reason:"Registra la Lama Psichica come azione Attacco."};
   } else if (mode==="blade") return {reason:"Serve la seconda Lama Psichica."};
+  if (mode==="companion" || mode==="with-companion") {
+    if (!state.turnKey || outside || attack?.source || attack?.save || attack?.spell || attack?.cantrip || attack?.spellAttack || attack?.mode)
+      return {reason:"Serve un attacco con arma nel turno dell’ordine."};
+    if (mode==="with-companion") {
+      const order=state.rangerOrder;
+      if (!own || !order?.weapon || order.used || !meta.classFeatureState?.instances?.some(i=>i.instanceId===order.instanceId))
+        return {reason:"Non resta un attacco del Ranger insieme al compagno."};
+      return {label:"Attacco insieme al compagno",next:{...state,rangerOrder:{...order,used:true}}};
+    }
+    const order=state.beastOrder;
+    const bond=companionOf(meta);
+    if (!order || order.kind!=="attack" || !bond || bond.parentEffectId!==order.instanceId ||
+      initiativeTurnCreatureId(turnState)!==order.ownerId || order.ownerId!==bond.sourceId || state.attacks>=order.limit)
+      return {reason:"Ordine di Attacco assente o attacchi già eseguiti."};
+    return {label:"Ordine del Ranger · attacco "+(state.attacks+1)+"/"+order.limit,
+      next:{...state,attacks:state.attacks+1}};
+  }
   if (mode==="giant-killer") {
     if (!state.turnKey || !has(card,GIANT_KILLER) || !targetItem || targetId===item.id ||
         outside || attack.spellAttack || attack.source || attack.save || attack.spell || attack.cantrip || attack.mode)
@@ -407,7 +425,7 @@ export function spiritAdvantage(item,attack,mode) {
 }
 
 export function monkAttackChoices(item, turnState, attack, targetItem = null) {
-  return ["attack","blade","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table",...hunterModes,"horde","sudden","frenzy","giant-killer","retaliation"].flatMap(id => {
+  return ["companion","with-companion","attack","blade","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table",...hunterModes,"horde","sudden","frenzy","giant-killer","retaliation"].flatMap(id => {
     const plan = monkAttackPlan(item,turnState,attack,id,false,targetItem?.id,targetItem);
     return plan.reason ? [] : [{id,label:plan.label}];
   });

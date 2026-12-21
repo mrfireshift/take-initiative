@@ -1,16 +1,23 @@
 import { ID } from "./constants.js";
 
-export const COMPANION="ranger-signore-delle-bestie-compagno-del-ranger";
+import { COMPANION, companionOf } from "./rangerCompanionLink.js";
+export { COMPANION, companionOf };
+
+const subclass="ranger-signore-delle-bestie-";
+export const TRAINING=subclass+"addestramento-straordinario";
+export const FURY=subclass+"furia-bestiale";
+
+export function companionDodge(pill,remaining=1) {
+  return {id:pill.id+":dodge",type:"class-feature",condition:"Schivata",
+    targetId:pill.targetId,sourceId:pill.sourceId,sourceName:pill.sourceName,parentEffectId:pill.parentEffectId,
+    active:false,activation:{mode:"turn-end",actor:"source",actorId:pill.sourceId,remaining},
+    effectDetail:"Compagno del Ranger · Schivata in assenza di ordini."};
+}
 
 export function withCompanionRules(feature) {
   if (feature.id!==COMPANION) return feature;
   return {...feature,activation:{primary:"scelta"},effectPlan:{...feature.effectPlan,
     detail:"Scegli una bestia fino a taglia Media e GS 1/4. Se muore, dopo 8 ore di legame con una bestia non ostile puoi sostituirla. Nel terreno prescelto, da solo con la bestia, puoi muoverti furtivamente a passo normale."}};
-}
-
-export function companionOf(meta) {
-  const pills=Array.isArray(meta?.conditions)?meta.conditions:meta?.conditions?.instances;
-  return Array.isArray(pills) ? pills.find(c=>c?.active!==false && c?.effectId===COMPANION) : null;
 }
 
 // Only the saving throws printed in the monster block. Without a monster profile
@@ -30,7 +37,7 @@ export function companionStrike(attack,item) {
   if (!stats?.bonus || !attack.components?.length || attack.companionBonus) return attack;
   return {...attack,companionBonus:stats.bonus,
     ...(Number.isInteger(attack.attackBonus)?{attackBonus:attack.attackBonus+stats.bonus}:{}),
-    ...(stats.level>=7?{magical:true,companionMagic:true}:{})};
+    ...(stats.magical?{magical:true,companionMagic:true}:{})};
 }
 
 // The full stat block remains in the GM’s browser. Only the derived mechanics
