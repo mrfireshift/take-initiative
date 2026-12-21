@@ -363,3 +363,31 @@ test("Quivering Palm: the vibrations on a hit (3 Ki), then ending them apart: 0 
   assert.ok(lines(passed).includes("Palmo Tremante: TS Costituzione CD 17 superato → 10d10 (25 necrotici)"), lines(passed).join("\n"));
   assert.ok(lines(none).includes("Palmo Tremante: vibrazioni terminate senza effetto"));
 });
+
+test("L8c · Maestro di Imboscate automatico al primo colpo, anche fuori turno, una volta in tutto il round",async()=>{
+  const id="ladro-esploratore-maestro-di-imboscate";
+  const scout=actor("ladro",13,[id],{},"ladro-esploratore");
+  const turnState={...ghoulTurn,round:1};
+  assert.equal(option(options(scout,{turnState:null}),id).available,false);
+  const miss=plan(scout,[],{turnState,outcome:"miss",componentAmounts:{}});
+  assert.equal(miss.causality.activations,undefined);
+  const ready=after(miss,scout);
+  assert.equal(option(options(ready,{turnState,action:blast,spellId:"eldritch-blast",outcome:"hit"}),id).automatic,true);
+  const hit=plan(ready,[],{turnState,outcome:"critical",attackInstanceId:"first"});
+  assert.deepEqual(hit.causality.activations.map(x=>x.featureId),[id]);
+  assert.deepEqual(hit.options.sceneMetadataPreconditions.map(c=>c.value),[1,1]);
+  const [pill]=hit.operations.find(op=>op.type==="condition:add-instances").instancesByTarget.ghoul;
+  assert.equal(pill.expiry.mode,"turn-start");
+  assert.equal(pill.sourceId,"dars");
+  const {pcAttackTargetNotes}=await import("../src/pcAttackTurnActionCore.js");
+  const targetItem=creature("ghoul","Ghoul",{conditions:{instances:[pill]}});
+  const notes=pcAttackTargetNotes({attack:sword,targetItem,sourceItem:creature("ally","Alleato")});
+  assert.match(notes.join(" "),/Maestro di Imboscate.*vantaggio/);
+  const later=after(hit,ready);
+  delete later.metadata[META][CLASS_FEATURE_STATE_FIELD];
+  const next={turnState:{...ownTurn,round:1},targetItem:creature("b","Altro")};
+  assert.equal(option(options(later,next),id).available,false);
+  const repeated=plan(later,[],next);
+  assert.equal(repeated.causality.activations,undefined);
+  assert.throws(()=>plan(later,[{id}],next),/primo colpo/);
+});

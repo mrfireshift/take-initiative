@@ -89,6 +89,7 @@ export const PC_ATTACK_HISTORY_KIND = "pc-attack";
 // The attacker's last attack and the riders it used in the current turn. Every attack rewrites it,
 // so a miss is still a command with a History entry (and a Combat Log event).
 export const PC_ATTACK_STATE_FIELD = "pcAttackState";
+const SCOUT_AMBUSH="ladro-esploratore-maestro-di-imboscate";
 export const PC_ATTACK_STATE_VERSION = 1;
 export const PC_ATTACK_OUTCOMES = Object.freeze(["hit", "critical", "miss"]);
 // Saving throw cantrips (C2): the target saves; a failure takes the damage, a success none.
@@ -1071,7 +1072,10 @@ function activationBlocker(activation, { attack, sourceItem, targetItem, turn, u
   if (requires.range && attack.range !== requires.range) return requires.range === "melee" ? "Solo per gli attacchi in mischia." : "Solo per gli attacchi a distanza.";
   if ((requires.ownTurn || limit?.per === "own-turn") && turn && turn.actorId !== sourceItem.id) return "Solo nel proprio turno.";
   if (requires.reaction && turn && turn.actorId === sourceItem.id) return "Solo come reazione, fuori dal proprio turno.";
+  if (requires.firstRound && !turn) return "Solo in combattimento.";
   if (requires.firstRound && turn && turn.round !== 1) return "Solo nel primo round del combattimento.";
+  if (activation.id===SCOUT_AMBUSH && sourceItem.metadata?.[META_KEY]?.pcAttackState?.scoutFirstHit)
+    return "Il primo colpo di questo combattimento è già stato registrato.";
   if (requires.activeFeatureId && !featureActive(sourceItem, requires.activeFeatureId, turnState?.round ?? null))
     return `${getClassFeatureDefinition(requires.activeFeatureId)?.name || "Il privilegio"} non è attiva.`;
   if (requires.riderId && !riderIds.includes(requires.riderId)) return `Solo insieme a ${getPcAttackRider(requires.riderId)?.label || "il suo extra"}.`;
@@ -1146,7 +1150,7 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
     const rollBonus = pcAttackActivationRollBonus(activation, card);
     return {
       id: activation.id, label: pcAttackActivationLabel(activation),
-      ...(activation.id===PROTECTORS && turn && !reason && ATTACK_HITS.has(outcome) ? {automatic:true} : {}),
+      ...([PROTECTORS,SCOUT_AMBUSH].includes(activation.id) && turn && !reason && ATTACK_HITS.has(outcome) ? {automatic:true} : {}),
       ...(activation.group ? { group: activation.group, groupLabel: activation.groupLabel } : {}),
       damage, dice: deals || activation.tempHp ? (activation.dice?.weaponDie ? weaponDieOf(attack) : pcAttackActivationDice(activation, card)) : null,
       ...(activation.noCriticalDouble ? { noCriticalDouble: true } : {}),
@@ -1803,6 +1807,7 @@ function carryTurn(meta, turn, next = null) {
   const prior = meta.pcAttackState;
   const monkTurn = next || prior?.monkTurn;
   return {
+    ...(turn?.round===1 && prior?.scoutFirstHit ? {scoutFirstHit:prior.scoutFirstHit} : {}),
     ...(turn && monkTurn?.turnKey === turn.turnKey ? {monkTurn} : {}),
     ...(turn && prior?.firstAttackTurn===turn.turnKey ? {firstAttackTurn:turn.turnKey} : {}),
     ...(turn && prior?.turnActions?.turnKey === turn.turnKey ? {turnActions:prior.turnActions} : {}),
@@ -2096,6 +2101,7 @@ export function buildPcAttackMutation({
       ...(attack.spell ? { spellId: attack.spell.spellId } : {}), ...(turn ? { round: turn.round, turnKey: turn.turnKey } : {}),
     },
     ...carryTurn(sourceMeta,turn,monk.next),
+    ...(activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH)?{scoutFirstHit:attackInstanceId}:{}),
     ...(turn && !attack.mode && pcAttackOutcomesFor(attack).includes("miss") &&
         sourceMeta.initiativeCard?.characterBuild?.some(c=>c.classId==="barbaro" && c.level>=2)
       ? {firstAttackTurn:turn.turnKey} : {}),
@@ -2389,7 +2395,7 @@ export function buildPcAttackMutation({
         ...burstRows.filter((row) => row.change.changed && row.item.id !== sourceItem.id).map((row) => targetProfileAssert(row.item)),
       ],
       // A use counted per turn belongs to the turn the GM saw: a turn change before the commit refuses it.
-      ...(newUses.length || activationPlan.uses.length || opportunity.length || wolfTrip || monk.markBonus || (naturalAttack(attack.id) && turn) || monkMode?.startsWith("rapid") || monkMode==="curve" ? { sceneMetadataPreconditions: [
+      ...(newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || monk.markBonus || (naturalAttack(attack.id) && turn) || monkMode?.startsWith("rapid") || monkMode==="curve" ? { sceneMetadataPreconditions: [
         { key: STATE_KEY, field: "round", value: turnState?.round },
         { key: STATE_KEY, field: "current", value: turnState?.current },
       ] } : {}),
@@ -2481,7 +2487,8 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
   const list = Array.isArray(requests) ? requests : [];
   const empty = { chosen: [], state: null, stateChanged: false, instancesByTarget: {}, pillFeatureIds: {}, conditions: [], notes: [], uses: [],
     secondary: null, tempHp: [], burst: null, ally: null };
-  const automatic=turn && ATTACK_HITS.has(outcome) && featureActive(sourceItem,"barbaro-ira",turnState?.round);
+  const automatic=turn && ATTACK_HITS.has(outcome) && (featureActive(sourceItem,"barbaro-ira",turnState?.round) ||
+    (turn.round===1 && getEnabledClassFeatureIds(sourceItem.metadata?.[META_KEY]?.initiativeCard || {}).has(SCOUT_AMBUSH)));
   if (!list.length && !attack.mode && !automatic) return empty;
   if (list.length && !ATTACK_ROLL_OUTCOMES.has(outcome)) throw new Error("Le attivazioni richiedono un tiro per colpire.");
   if (new Set(list.map((request) => request?.id)).size !== list.length) throw new Error("La stessa attivazione è indicata due volte.");
@@ -2505,8 +2512,8 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
     result.chosen.push({ id: spend.option.id, option: { ...spend.option, damage: deals }, applies: true, spent: spend.spent, save: null, effect: null,
       choice: null, saveOutcome: null, mode: true, ...(deals ? { type: spend.option.types[0], amount: damageAmount(modeAmount) } : {}) });
   }
-  const firstHit=automatic && options.some(o=>o.id===PROTECTORS && o.automatic) && !list.some(o=>o.id===PROTECTORS);
-  for (const original of firstHit ? [...list,{id:PROTECTORS}] : list) {
+  const firstHits=automatic?options.filter(o=>o.automatic && !list.some(r=>r.id===o.id)).map(o=>({id:o.id})):[];
+  for (const original of [...list,...firstHits]) {
     const option = options.find((entry) => entry.id === original?.id);
     const request = passedSaveNoDamage({ ...original, option }, true);
     if (infectionError(request)) throw new Error(infectionError(request));

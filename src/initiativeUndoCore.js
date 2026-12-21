@@ -4,6 +4,13 @@
 // The fields "Svuota iniziativa" resets (resetTrackerState); the other state fields are left as they are.
 export const CLEARED_INITIATIVE_STATE_FIELDS = Object.freeze(["order", "current", "round", "seededGroups"]);
 
+// L8c. Only the Scout's first hit belongs to this encounter. Keep the rest of the attack state.
+export function setScoutFirstHit(meta,hit) {
+  if (!hit && !meta?.pcAttackState?.scoutFirstHit) return;
+  const {scoutFirstHit,...rest}=meta.pcAttackState || {};
+  meta.pcAttackState=hit?{...rest,scoutFirstHit:hit}:rest;
+}
+
 function clone(value) {
   return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 }
@@ -13,12 +20,13 @@ function roundOf(state) {
 }
 
 // Before "Svuota iniziativa": the tokens it takes out and the turn state it resets. Null when there is nothing to undo.
-export function clearedInitiativeSnapshot(state, itemIds = []) {
+export function clearedInitiativeSnapshot(state, itemIds = [], scoutHits = null) {
   const ids = [...new Set((Array.isArray(itemIds) ? itemIds : []).map((id) => String(id || "").trim()).filter(Boolean))];
   const order = Array.isArray(state?.order) ? state.order.filter(Boolean) : [];
   if (!ids.length && !order.length) return null;
   return Object.freeze({
     itemIds: Object.freeze(ids),
+    ...(scoutHits?.size?{scoutHits:new Map(scoutHits)}:{}),
     state: Object.freeze({
       order: clone(order),
       current: Math.max(0, Math.floor(Number(state?.current) || 0)),

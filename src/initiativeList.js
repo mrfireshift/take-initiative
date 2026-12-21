@@ -358,6 +358,7 @@ import {
   CLEARED_INITIATIVE_STATE_FIELDS,
   clearedInitiativeRestorePatch,
   clearedInitiativeSnapshot,
+  setScoutFirstHit,
   roundResetRestorePatch,
 } from "./initiativeUndoCore.js";
 import { showUndoToast } from "./undoToast.js";
@@ -1890,6 +1891,8 @@ async function __undoClearInitiative(snapshot, sceneEpoch) {
     await OBR.scene.items.updateItems(ids, (drafts) => {
       for (const it of drafts) {
         const me = { ...(it.metadata?.[META_KEY] || {}), inInitiative: true };
+        const firstHit=snapshot.scoutHits?.get(it.id);
+        if (firstHit && !me.pcAttackState?.scoutFirstHit) setScoutFirstHit(me,firstHit);
         it.metadata = { ...(it.metadata || {}), [META_KEY]: me };
       }
     });
@@ -2089,6 +2092,7 @@ function makeClearInitiativeBtn() {
       );
       if (!__isCurrentSceneOperation(sceneEpoch, "clear-initiative")) return;
       const ids = items.filter(it => it.metadata?.[META_KEY]?.inInitiative === true).map(it => it.id);
+      const scoutHits=new Map();
       if (ids.length) {
         await OBR.scene.items.updateItems(ids, (drafts) => {
           for (const it of drafts) {
@@ -2096,6 +2100,10 @@ function makeClearInitiativeBtn() {
             delete me.inInitiative;
             // The mark of an earlier version of the hidden tokens (lot L16), no longer written.
             delete me.revealedInCombat;
+            if (me.pcAttackState?.scoutFirstHit) {
+              scoutHits.set(it.id,me.pcAttackState.scoutFirstHit);
+              setScoutFirstHit(me);
+            }
             it.metadata = { ...(it.metadata || {}), [META_KEY]: me };
           }
         });
@@ -2106,7 +2114,7 @@ function makeClearInitiativeBtn() {
       await clearSpeedCheckCombatMovement(items.map(it => it.id), { sceneEpoch });
       if (!__isCurrentSceneOperation(sceneEpoch, "clear-initiative")) return;
       await renderAll();
-      const snapshot = clearedInitiativeSnapshot(stateBeforeClear, ids);
+      const snapshot = clearedInitiativeSnapshot(stateBeforeClear, ids, scoutHits);
       if (snapshot && __isCurrentSceneOperation(sceneEpoch, "clear-initiative")) {
         showUndoToast({
           message: "Iniziativa svuotata",
@@ -8890,6 +8898,7 @@ async function __removeCardFromInitiative(ids, sceneEpoch = currentSceneEpoch())
     for (const item of items) {
       const meta = { ...(item.metadata?.[META_KEY] || {}) };
       delete meta.inInitiative;
+      setScoutFirstHit(meta);
       item.metadata = { ...(item.metadata || {}), [META_KEY]: meta };
     }
   });

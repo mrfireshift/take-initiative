@@ -36,3 +36,17 @@ test("L8a · vantaggio all’iniziativa da Maestro di Imboscate, distinto dall�
   assert.equal(read({...scout(17),classFeaturesConfigured:true,enabledClassFeatureIds:[]}),null);
   assert.ok(getEnabledClassFeatures(scout(13)).some(f=>f.id===ambush));
 });
+
+test("L8c · uscita e annullamento conservano gli altri dati di attacco",async()=>{
+  const {setScoutFirstHit,clearedInitiativeSnapshot}=await import("../src/initiativeUndoCore.js");
+  const original={lastAttack:{targetId:"Orco"},scoutFirstHit:"a"};
+  const meta={pcAttackState:original};
+  setScoutFirstHit(meta);
+  assert.deepEqual(meta.pcAttackState,{lastAttack:{targetId:"Orco"}});
+  const snapshot=clearedInitiativeSnapshot({order:["Mira"]},["Mira"],new Map([["Mira",original.scoutFirstHit]]));
+  setScoutFirstHit(meta,snapshot.scoutHits.get("Mira"));
+  assert.deepEqual(meta.pcAttackState,original);
+  const empty={};
+  setScoutFirstHit(empty);
+  assert.deepEqual(empty,{});
+});

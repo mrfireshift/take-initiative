@@ -8,6 +8,7 @@
   import OBR from "@owlbear-rodeo/sdk";
   import { openBossActionsPopover } from "./bossActionsLauncher.js";
   import { ID } from "./constants.js";
+  import { setScoutFirstHit } from "./initiativeUndoCore.js";
   import { SPELL_BOARD_TOKEN_ACTOR_SPELL_IDS, SPELL_BOARD_TOKEN_META_KEY } from "./spellBoardTokenCore.js";
   import { SPELL_STATIC_ZONE_META_KEY, SPELL_ZONE_HOVER_MAX_SQUARES } from "./spellStaticZoneCore.js";
   import { AOE_AREA_META_KEY } from "./aoeStyle.js";
@@ -466,7 +467,8 @@ async function setBossMode(ids, target) {
               const m  = it.metadata || {};
               const me = { ...(m[META_KEY] || {}) };
               clog("remove:update", it.name, it.id, "had inInitiative=", !!me.inInitiative);
-              delete me.inInitiative;                 // << togli SOLO il flag
+              delete me.inInitiative;
+              setScoutFirstHit(me);
               m[META_KEY] = me;
               it.metadata = m;
             }
