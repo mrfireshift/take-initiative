@@ -86,6 +86,10 @@ export function phbCoverage(f) {
   if (id.endsWith("-attacco-extra")) {
     return {kind:"Meccanica",notes:"Conteggio in Attacchi nel proprio turno, senza cumulo multiclasse.",files:["monkTurn.js"]};
   }
+  if (id==="guerriero-cavaliere-mistico-arma-vincolata")
+    return {kind:"Meccanica",notes:"Due armi vincolate in Attacchi e un richiamo come azione bonus.",files:["classFeatureRuntime.js","quickActionsCore.js"]};
+  if (id==="guerriero-cavaliere-mistico-incantesimi" || id==="ladro-mistificatore-arcano-incantesimi")
+    return {kind:"Meccanica",notes:"Slot, conteggio delle scelte, scuole e lista del Mago. Verificare le fonti nel libro condiviso.",files:["thirdCaster.js","spellSlotCore.js"]};
   if (id.startsWith("guerriero-maestro-di-battaglia-")) {
     const key=id.slice("guerriero-maestro-di-battaglia-".length);
     if (key==="studioso-di-guerra") return {kind:"Ausilio",notes:"Segna la competenza in uno strumento da artigiano nelle note del personaggio.",files:["initiative-card-modal.js"]};

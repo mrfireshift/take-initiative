@@ -141,7 +141,8 @@ import {
 import { KNOW, RELENTLESS, comparisons, compareEnemy, maneuverForm, relentlessOperation } from "./battleMaster.js";
 import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
-import { SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
+import { thirdCasterStatus } from "./thirdCaster.js";
+import { BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
 import { monkExpansionCoverage } from "./monkCoverage.js";
 import { phbCoverage } from "./phbCoverage.js";
 import { classChoiceStatus, adeptWarnings } from "./classChoiceCore.js";
@@ -3711,6 +3712,14 @@ function renderClassFeatures() {
             appendFeatureControl(classFeatureButton("Usa "+feature.name,form.note,
               ()=>activateClassFeature({sourceId:item.id,featureId:feature.id,value:Number(die.value),
                 ...(form.check?{checkTotal:extra.value}:{}),...(form.swap?{armorRecipient:extra.value}:{})}),feature.name+" · applicato."));
+          } else if (feature.id===BOND) {
+            const weapons=bondedWeapons(profile.quickActions);
+            const note=document.createElement("small");
+            note.textContent=weapons.length?"Azione bonus · stesso piano. Non puoi essere disarmato di quest’arma salvo se incapacitato."
+              :"Segna fino a due armi vincolate in Modifica → Attacchi dopo il rituale di un’ora.";
+            appendFeatureControl(note);
+            for (const weapon of weapons) appendFeatureControl(classFeatureButton("Richiama "+weapon.label,note.textContent,
+              ()=>activateClassFeature({sourceId:item.id,featureId:BOND,weaponId:weapon.id}),weapon.label+" richiamata."));
           } else if (feature.id===SECOND_WIND) {
             const die = document.createElement("select");
             die.setAttribute("aria-label","Dado di Recuperare Energie");
@@ -4063,6 +4072,15 @@ function renderSpellbookSubclassHelp(draft) {
     const [token] = await OBR.scene.items.getItems(ids);
     return token?.layer === "CHARACTER" ? token : null;
   } : null);
+  const third=$("thirdCasterNote");
+  const rows=thirdCasterStatus({...draft,spellbook:draftSpellbook});
+  third.replaceChildren(...rows.map(row=>{
+    const line=document.createElement("p");
+    line.textContent=row.summary;
+    line.classList.toggle("feat-editor-warning",!!row.warnings.length);
+    return line;
+  }));
+  third.hidden=!rows.length;
   const granted = subclassGrantedSpells(draft);
   const note = $("spellbookGrantedNote");
   note.hidden = !granted.length;
@@ -4506,6 +4524,20 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
   const styleLabel=makeLabel("Stile · solo se manca nel totale",styleSelect);
   const monkLabel = makeLabel("Arti Marziali", monkWeapon);
   monkLabel.title = "Spada corta o arma semplice da mischia senza le proprietà pesante e a due mani.";
+  const bonded=document.createElement("input");
+  bonded.type="checkbox";
+  bonded.dataset.quickActionField="bondedWeapon";
+  bonded.checked=current.bondedWeapon===true;
+  const bondLabel=makeLabel("Arma vincolata",bonded);
+  bondLabel.title="Rituale di un’ora. Fino a due armi, una sola per richiamo.";
+  bonded.addEventListener("change",()=>{
+    if (bonded.checked && $("attackEditorList").querySelectorAll("[data-quick-action-field='bondedWeapon']:checked").length>2) {
+      bonded.checked=false;
+      bonded.setCustomValidity("Sciogli prima un altro vincolo.");
+      bonded.reportValidity();
+      bonded.setCustomValidity("");
+    }
+  });
   const pactWeapon = document.createElement("input");
   pactWeapon.type = "checkbox";
   pactWeapon.dataset.quickActionField = "pactWeapon";
@@ -4538,6 +4570,7 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
     dedicated.disabled = !draftEnabledFeatureIds.has(DEDICATED);
     dedicated.hidden = dedicated.disabled && !dedicated.selected;
     monkLabel.hidden = attackBonusLabel.hidden || !collectCharacterBuildEditor().some(c => c.classId === "monaco");
+    bondLabel.hidden=attackBonusLabel.hidden || !draftEnabledFeatureIds.has(BOND);
     pactLabel.hidden = attackBonusLabel.hidden || !draftEnabledFeatureIds.has("warlock-dono-del-patto-patto-della-lama");
     const suggestion = attackBonusInput.value.trim() || monsterFields.save
       ? null : formWeaponAttackBonusSuggestion(sourceSelect.value === "ranged" ? "ranged" : "melee");
@@ -4560,7 +4593,7 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
     kindLabel,
     sourceLabel,
     attackBonusLabel,
-    pactLabel,
+    pactLabel, bondLabel,
     monkLabel, styleLabel,
     typeKenseiLabel, fixedKenseiLabel,
     targetLabel,
@@ -5481,6 +5514,7 @@ function collectQuickActions() {
         ...(field("kenseiWeapon")?.value ? {kenseiWeapon:field("kenseiWeapon").value,kenseiFixed:field("kenseiFixed")?.checked} : {}),
         ...(field("monkWeapon")?.value ? { monkWeapon: field("monkWeapon").value } : {}),
         ...(field("pactWeapon")?.checked ? { pactWeapon: true } : {}),
+        ...(field("bondedWeapon")?.checked ? {bondedWeapon:true} : {}),
       };
     }
     const reference = field("reference").value.trim();

@@ -1,4 +1,8 @@
 // No catalog imports here. The catalog applies these overrides during initialization.
+export const KNIGHT="guerriero-cavaliere-mistico-";
+export const BOND=KNIGHT+"arma-vincolata";
+export const bondedWeapons=actions=>(actions || []).filter(a=>a.kind==="attack" && a.bondedWeapon===true
+  && !a.source && !a.spell && !a.save && a.monkWeapon!=="unarmed").slice(0,2);
 export const SECOND_WIND = "guerriero-recuperare-energie";
 export const SURGE = "guerriero-azione-impetuosa";
 export const INDOMITABLE = "guerriero-indomito";
@@ -57,8 +61,9 @@ export const optionalFighterFeatures=[
 ];
 
 export function withFighterRules(feature) {
-  if (feature.id!==SECOND_WIND) return feature;
-  return {...feature,completenessStatus:"implemented",runtimeSupport:{status:"implemented",adapter:"resource-only"}};
+  if (feature.id!==SECOND_WIND && feature.id!==BOND) return feature;
+  return {...feature,...(feature.id===BOND ? {trackingMode:"instant",duration:{rounds:null},automationLevel:"assistita",missingForExecution:[]} : {}),
+    completenessStatus:"implemented",runtimeSupport:{status:"implemented",adapter:"resource-only"}};
 }
 
 export function secondWindAmount(profile,roll) {

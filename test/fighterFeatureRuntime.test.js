@@ -247,12 +247,13 @@ test("le opzioni di Potere Psionico spendono un dado di Energia Psionica", () =>
 test("le capacità non rappresentabili restano carte descrittive", () => {
   for (const id of [
     "guerriero-cavaliere-errante-mantenere-la-posizione",
-    "guerriero-cavaliere-mistico-arma-vincolata",
+    // G5a · Arma Vincolata ora ha il richiamo.
     "guerriero-cavaliere-runico-colosso-runico",
     "guerriero-guerriero-psionico-adepto-telecinetico",
   ]) {
     assert.equal(classFeatureIsReferenceOnly(feature(id)), true, id);
   }
+  assert.equal(classFeatureRuntimeSupport(feature("guerriero-cavaliere-mistico-arma-vincolata")).ready,true);
   // G1 · il comando usa il d10 e il livello da Guerriero.
   assert.equal(classFeatureRuntimeSupport(feature("guerriero-recuperare-energie")).ready, true);
 });

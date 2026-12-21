@@ -1697,6 +1697,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const featureValues=new Map();
   const featureForm=entry=>pcAttackFeatureForm(getClassFeatureDefinition(entry.featureId),presentation?.featureState || {},
     {characterBuild:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild || [],
+      quickActions:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.quickActions || [],
       spellSlots:spellSlotStatus(presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild,presentation?.item?.metadata?.[META_KEY]?.classFeatureState?.resources),
       reaction:{inCombat:Array.isArray(presentation?.turnState?.order) && presentation.turnState.order.some(Boolean),
         used:hasReactionUsed(presentation?.item?.metadata?.[META_KEY]?.conditions)}});

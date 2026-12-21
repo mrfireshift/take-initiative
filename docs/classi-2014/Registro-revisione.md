@@ -14,7 +14,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 |---|---|
 | Warlock | [W1–W11](Completamento-Warlock.md) conclusi. Ricontrollo finale dei casi lasciati al GM. |
 | Monaco | [M0–M10](Completamento-Monaco.md) conclusi. Otto tradizioni, 83 voci e 160 profili verificati. |
-| Guerriero | [G0–G4e](Completamento-Guerriero.md) conclusi. Segue il Cavaliere Mistico. |
+| Guerriero | [G0–G5a](Completamento-Guerriero.md) conclusi. Seguono Magia da Guerra e Carica Arcana. |
 | Barbaro | Verificare Ira, totem, difese e Critico Brutale. |
 | Ladro | Verificare Attacco Furtivo, reazioni e condizioni di Assassinio. |
 | Ranger | Distinguere le versioni, le scelte del Cacciatore e il compagno. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Incantatori, G5a** · Il libro è condiviso fra classi e non registra il livello di apprendimento. Valutare a fine revisione se convenga registrare queste due informazioni anche sulle vecchie schede per distinguere le sostituzioni di scuola libera.
 
 - **Guerriero, G4e** · Le riserve del Maestro di Battaglia, di Tecnica Superiore e di Adepto Marziale restano distinte come previsto per il talento in [D14](../STUDIO_TALENTI.md). In presenza di più fonti, decidere se offrire la scelta di quale dado spendere per qualunque manovra nota. Verificare anche la nomenclatura italiana dei cinque stili di Tasha.
 

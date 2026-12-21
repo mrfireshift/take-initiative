@@ -18,7 +18,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G2 | Completato | Sei stili PHB condivisi. Controllare CA, danni, reazioni e bonus già inclusi. |
 | G3 | Completato | Campione. Verificare soglie di critico, prove, secondo stile e recupero dei PF. |
 | G4 | Completato (G4a–G4e) | Maestro di Battaglia. Riprovare le 16 manovre PHB, i dadi, le CD e i recuperi. Includere le opzioni di Tasha e le interazioni con i talenti. |
-| G5 | Aperto | Cavaliere Mistico. Controllare armi legate, magia, attacchi bonus e spostamento. |
+| G5 | G5a completato | Cavaliere Mistico. Controllare armi legate, magia, attacchi bonus e spostamento. |
 | G6 | Aperto | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Aperto | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
 | G8 | Aperto | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
@@ -80,3 +80,10 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - Il quinto [stile di Tasha](https://dnd5e.wikidot.com/fighter) completa le 11 opzioni del Guerriero. Scegli una manovra fra le 23 in Modifica → Capacità, accanto allo stile o sotto il talento Rudimenti da Guerriero. I comandi sono gli stessi del Maestro di Battaglia, con un d6 separato recuperato al riposo breve o lungo e CD suggerita usando la migliore fra Forza e Destrezza.
 - Le varianti [in catalogo](../../src/classFeatureCatalog.js) conservano fonte e pagina della manovra originale. I contatori PHB non crescono per le manovre prese in prestito. Le 15 in attacco condividono il limite di una per attacco, indipendentemente da classe, stile o talento.
 - [Prove](../../test/fightingStyle.test.js) di progressione, riposo, CD e fonte. In Chrome nel VTT di prova un Campione salva Scarto Elusivo e consuma il d6. Un Ladro salva Incoraggiamento tramite il talento e vede il dado e il riferimento al Manuale del Giocatore. Entrambe le build riuscite. Su 7686 test, Owlbear ne supera 7677 e ne salta 9, VTT ne supera 7685 e ne salta uno.
+
+## G5a · Libro e armi vincolate
+
+- Il [Cavaliere Mistico](https://dnd5e.wikidot.com/fighter:eldritch-knight) e il [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster) usano la [lista del Mago](https://dnd5e.wikidot.com/spells:wizard). I [196 identificativi locali](../../src/thirdCaster.js) fino al 4° includono le opzioni del Mago di Tasha da approvare col DM. In Modifica → Incantesimi controlla trucchetti, incantesimi, scuole e livello massimo della singola classe. Il controllo esclude le aggiunte marcate manuali. In un libro multiclasse il conteggio è indicativo.
+- Il Guerriero usa Abiurazione e Invocazione, il Ladro Ammaliamento e Illusione con Mano Magica fra i trucchetti. Le scelte di scuola libera si guadagnano al 3°, 8°, 14° e 20°. Se cambi una magia, rispetta la provenienza della scelta. Il libro non conserva il livello di acquisizione.
+- Dopo il rituale di un’ora indica fino a due armi in Modifica → Attacchi. In Capacità scegli quale richiamare sullo stesso piano. Si registra l’azione bonus, anche dalla console. L’arma non diventa magica per effetto del vincolo. Ricorda l’eccezione al disarmo finché il Guerriero può agire.
+- [Prove](../../test/eldritchKnight.test.js) di tutti i livelli da 3 a 20 per entrambe le classi, controlli delle scuole e dei vincoli, conflitti di turno e Annulla. In Chrome nel VTT di prova all’11° il Guerriero richiama la spada e trova Palla di Fuoco segnalata oltre il 2°. Entrambe le build riuscite. Su 7689 test, Owlbear ne supera 7680 e ne salta 9, VTT ne supera 7688 e ne salta uno.

@@ -326,6 +326,7 @@ export function sanitizeQuickAction(value) {
         ? { monkWeapon:value.monkWeapon } : {}),
       ...(!save && value.monkWeapon!=="unarmed" && shortText(value.kenseiWeapon,60)
         ? {kenseiWeapon:shortText(value.kenseiWeapon,60),...(value.kenseiFixed===true ? {kenseiFixed:true} : {})} : {}),
+      ...(!save && value.monkWeapon!=="unarmed" && value.bondedWeapon===true ? {bondedWeapon:true} : {}),
       ...(!save && value.pactWeapon === true ? { pactWeapon: true } : {}),
     };
   }
@@ -452,6 +453,7 @@ export function sanitizeQuickActions(values, { limit = MAX_QUICK_ACTIONS, attack
     seen.add(action.id);
     if (action.monkWeapon === "dedicated" && actions.some(other => other.monkWeapon === "dedicated")) delete action.monkWeapon;
     if (action.pactWeapon && actions.some(other => other.pactWeapon)) delete action.pactWeapon;
+    if (action.bondedWeapon && actions.filter(other=>other.bondedWeapon).length>=2) delete action.bondedWeapon;
     actions.push(action);
     if (attack) attackCount += 1;
     else quickCount += 1;

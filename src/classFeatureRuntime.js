@@ -6,7 +6,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import { sharpenFeature, replaceSharpen } from "./monkKensei.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
 import { maneuverTargeting, maneuverPlan, relentlessOperation } from "./battleMaster.js";
-import { SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
+import { BOND, bondedWeapons, SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
 import { mercyPlan } from "./monkMercy.js";
 import { astralState } from "./monkAstral.js";
 import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
@@ -2155,6 +2155,11 @@ export async function activateClassFeature({
   const { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
   if (astralForm(feature.id) && astralState(sourceItem).blocked) throw new Error("Non puoi evocare il Sé Astrale mentre sei incapacitato.");
   feature=maneuverTargeting(feature);
+  if (feature.id===BOND) {
+    const weapon=bondedWeapons(profile.quickActions).find(a=>a.id===weaponId);
+    if (!weapon) throw new Error("Scegli un’arma vincolata nella scheda.");
+    feature={...feature,name:feature.name+" · "+weapon.label};
+  }
   if (feature.id === SHARPEN) feature = sharpenFeature(feature,profile,weaponId,value);
   const adapter = String(feature?.runtimeSupport?.adapter || "").trim();
   // Trasformazioni, lotto W2a: the form chosen in the console, on the pill, then the activation as usual. From the
@@ -2462,6 +2467,7 @@ export async function activateClassFeature({
   if (maneuver.temp) temporaryHpApplications.push(...maneuver.temp);
   const monk = monkBonusPlan(sourceItem, turnState.state, feature.id);
   if (monk?.reason) throw new Error(monk.reason);
+  if (feature.id===BOND && monk) monk.next.bondedWeaponId=weaponId;
   if (monk || maneuver.turnActions) {
     const meta = sourceItem.metadata?.[META_KEY] || {};
     metadataPatches[0].fields.pcAttackState = {

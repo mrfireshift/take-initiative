@@ -1,4 +1,4 @@
-import { UNARMED_STYLE } from "./classProgression.js";
+import { BOND, bondedWeapons, UNARMED_STYLE } from "./classProgression.js";
 import { maneuverForm } from "./battleMaster.js";
 import { SECOND_WIND } from "./classProgression.js";
 import { QUICK_HEAL, PARRY, SHARPEN } from "./monkOptions.js";
@@ -202,8 +202,14 @@ const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
 
 // spellSlots: the actor's slots (spellSlotStatus's rows), for Font of Magic's conversions; without them every level is
 // offered, as before.
-export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], reaction = {}, spellSlots } = {}) {
+export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], quickActions = [], reaction = {}, spellSlots } = {}) {
   if (!feature) return { kind: "reference", fields: [], label: "" };
+  if (feature.id===BOND) {
+    const options=bondedWeapons(quickActions).map(a=>({value:a.id,label:a.label}));
+    if (!options.length) return {kind:"reference",fields:[],label:"",note:"Segna fino a due armi vincolate in Modifica → Attacchi."};
+    return {kind:"activate",label:"Richiama",call:"activateClassFeature",note:"Azione bonus · arma sullo stesso piano.",
+      fields:[{id:"weaponId",type:"select",label:"Arma vincolata",options}]};
+  }
   if ((feature.sourceFeatureId || feature.id)===UNARMED_STYLE) return {kind:"activate",label:"Danno della presa",
     call:"unarmedGrapple",selectionTargets:true,note:"A inizio turno seleziona una creatura che tieni afferrata.",
     fields:[{id:"value",type:"number",label:"Contundenti · 1d4",min:1,max:4,value:""}]};
@@ -379,6 +385,11 @@ export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], 
 // message. targetIds: the map selection (when the feature takes one); spell: the target's spell chosen.
 export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = "", targetIds } = {}) {
   if (!feature || !form) return { error: "Capacità non disponibile." };
+  if (feature.id===BOND) {
+    const weaponId=values.weaponId || form.fields[0]?.options[0]?.value;
+    if (!weaponId) return {error:"Scegli un’arma vincolata."};
+    return {fn:"activateClassFeature",params:{sourceId,featureId:BOND,weaponId}};
+  }
   if (form.call==="unarmedGrapple") {
     const ids=(targetIds || []).filter(id=>id!==sourceId);
     if (ids.length!==1) return {error:"Scegli una creatura afferrata."};
