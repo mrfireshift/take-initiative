@@ -34,7 +34,7 @@ import { getEffectsMutationSceneContext, runEffectsMutation, requireAppliedEffec
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import { withBossLinkDefenses } from "./bossLinkResistanceCore.js";
 import { agathysVisual, auraVisual, fireShieldVisual, planarVisual, retributionVisual } from "./partySecondary.js";
-import { CURVE } from "./classProgression.js";
+import { BEGUILE, CURVE } from "./classProgression.js";
 import { FEATURE_SPENT_META_KEY } from "./embersVisualRehydrationCore.js";
 import { getPcAttackRider } from "./pcAttackRiderCatalog.js";
 import { planSpellSlotSpend, spellSlotSpendOperation } from "./spellSlotSpendCore.js";
@@ -316,6 +316,11 @@ export function createPcAttackRuntime({
         .filter(([item,raw])=>item && item!==raw).map(([item])=>item.id);
       // CAP-LINK: the creatures whose links this attack may end (a Compelled Duel on another creature).
       const linkItems=(await api.scene.items.getItems()).filter(item=>isBossActionCreature(item));
+      const charm=request.activations?.find(a=>a.id===BEGUILE && a.saveOutcome==="failed");
+      if (charm?.allyId) {
+        const nearby=await getPcAttackNearby({sourceId,centerId:targetId,radiusFeet:30});
+        if (!nearby.includes(charm.allyId)) throw new Error("Scegli un alleato entro 9 m dal bersaglio.");
+      }
       if (request.monkMode==="curve") {
         const first=scope.item.metadata?.[ID+"/meta"]?.pcAttackState?.lastAttack?.targetId;
         if (!first || first===targetId) throw new Error("Scegli un bersaglio diverso dal primo.");

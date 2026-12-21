@@ -1,3 +1,4 @@
+import { BRAMBLES } from "./classProgression.js";
 import { SHADOWS } from "./warlockCombat.js";
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { ID } from "./constants.js";
@@ -142,6 +143,32 @@ export function planShadowMovementNotices({items = [], changedRecords = [], init
         effectName:"Tutt’Uno con le Ombre", spellName:"Tutt’Uno con le Ombre", saveLabel:"Movimento",
         instruction:"Se si è mosso, termina Invisibile dalla scheda. Ignora uno spostamento imposto o una correzione.",
         target:{id:target.id,name:target.name || "Warlock",portrait:itemPortrait(target)}});
+    }
+  }
+  return notices;
+}
+
+// Grasping Arrow can also trigger on forced movement outside the creature's turn.
+// The GM distinguishes a drag of at least one foot from a teleport or a map correction.
+export function planBrambleMovementNotices({items=[],changedRecords=[],initiativeState=null}={}) {
+  const turnKey=currentInitiativeTurnKey(initiativeState);
+  const moved=new Set(movedTargetIds(changedRecords));
+  if (!turnKey || !moved.size) return [];
+  const notices=[];
+  for (const target of items || []) {
+    if (!moved.has(target.id)) continue;
+    for (const instance of conditionInstances(target)) {
+      if (!instance?.id || instance.active===false || instance.effectId!==BRAMBLES) continue;
+      const dice=instance.mechanics?.movementDamage?.dice || "2d6";
+      const activationId=instance.id+":brambles:"+turnKey;
+      const instruction="Primo movimento di almeno 30 cm nel turno, anche forzato. Escludi teletrasporto e correzioni. I rovi restano.";
+      const resolution=buildDeferredEffectResolution({item:target,instance,activationId,turnKey,
+        deferredEffect:{id:"brambles",resolution:{mode:"manual-damage",damage:{dice,type:"taglienti",onSave:"none"}}}});
+      if (!resolution) continue;
+      notices.push({activationId,turnKey,kind:"effect-reminder",timing:"movement-end",
+        effectName:"Rovi Afferranti",spellName:"Freccia Afferrante",sourceName:instance.sourceName,
+        saveLabel:dice+" taglienti",instruction,resolution:{...resolution,effect:{...resolution.effect,removeOnResolve:false}},
+        target:{id:target.id,name:target.name||target.id,portrait:itemPortrait(target)}});
     }
   }
   return notices;

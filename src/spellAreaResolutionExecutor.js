@@ -156,6 +156,7 @@ import {
   spellTeleportDestinationForSubject,
   validateSpellTeleportPassenger,
 } from "./spellTeleportCore.js";
+import { beguileEnds } from "./arcaneArrow.js";
 import { spendEldritchMark } from "./eldritchStrike.js";
 import { warMagicTurn } from "./monkTurn.js";
 import { getSpellStructureRule, spellStructureInitialState, spellStructureSegments } from "./spellStructureCore.js";
@@ -2643,6 +2644,16 @@ async function buildPlan(command, runtime) {
         effectOperations.push(...spent);
         effectSubjectIds.push(id);
       }
+    }
+  }
+  for (const id of targetIds) {
+    const ended=beguileEnds(allById.get(id),casterId);
+    if (!ended.length) continue;
+    const rolled=["passed","failed","hit","miss","critical"].includes(outcomes.get(id))
+      || ["hit","miss","critical"].includes(command.outcomes?.attack);
+    if (rolled || entries.some(row=>row.item.id===id && row.change?.requested>0 && command.hp?.mode==="damage")) {
+      effectOperations.push({type:"condition:remove-instances",removals:ended.map(({itemId,instanceId})=>({itemId,instanceId}))});
+      effectSubjectIds.push(id);
     }
   }
   const areaDeathSaves = !sharedHpPreview.groups.length && !isTeleportSpell(spell.id)

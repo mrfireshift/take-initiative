@@ -93,9 +93,9 @@ const BASE_ACTIVATIONS = Object.freeze([
   Object.freeze({ id: "monaco-via-dei-quattro-elementi-discipline-elementali-zanne-del-serpente-di-fuoco",
     label: "Zanne del Serpente di Fuoco (+1d10)", dice: Object.freeze({ fixed: "1d10" }), type: "fire", spendOnly: true,
     requires: Object.freeze({ activeFeatureId: "monaco-via-dei-quattro-elementi-discipline-elementali-zanne-del-serpente-di-fuoco" }) }),
-  // Arcane Archer: once per turn, with a magic arrow; 2d6 (4d6 from 18th level), Banishing Arrow's damage only from 18th.
+  // Arcane Archer: once per turn, with an arrow from a shortbow or longbow; 2d6 (4d6 from 18th level), Banishing Arrow's damage only from 18th.
   arcaneShot("afferrante", { type: "poison" }),
-  arcaneShot("ammaliante", { type: "psychic", save: "wis" }),
+  arcaneShot("ammaliante", { type: "psychic", save: "wis", ally: true }),
   arcaneShot("d-ombra", { type: "psychic", save: "wis" }),
   arcaneShot("indebolente", { type: "necrotic", save: "con" }),
   arcaneShot("esiliante", { type: "force", save: "cha", dice: Object.freeze({ classId: "guerriero", table: Object.freeze({ 18: "2d6" }) }) }),

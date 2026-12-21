@@ -1,3 +1,4 @@
+import { BRAMBLES } from "./classProgression.js";
 import { gridRangeDistance } from "./distance3dCore.js";
 import { normalizeEffectSaveReminders } from "./effectSaveReminderCore.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
@@ -931,6 +932,7 @@ export function classFeatureConditionInstance(
           mode: "turn-end",
           actor: "target",
           actorId: target,
+          ...(feature.duration?.anchor==="next-turn" ? {anchor:"next-turn"} : {}),
           remaining: 1,
         }
       : remaining === null
@@ -945,6 +947,9 @@ export function classFeatureConditionInstance(
   };
   if (projection.mechanics && Object.keys(projection.mechanics).length) {
     instance.mechanics = { ...projection.mechanics };
+  }
+  if (feature.id===BRAMBLES) {
+    instance.mechanics={...instance.mechanics,movementDamage:{dice:characterClassLevel(characterBuild,"guerriero")>=18?"4d6":"2d6",type:"taglienti"}};
   }
   if (projection.saveReminder) {
     instance.saveReminder = Array.isArray(projection.saveReminder)

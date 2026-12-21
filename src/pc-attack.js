@@ -1,6 +1,7 @@
 import { askGame } from "./gameQuestion.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { hasCapability, spatial, words as platformWords } from "#platform";
+import { BEGUILE } from "./classProgression.js";
 import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
 import { ID } from "./constants.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
@@ -1124,9 +1125,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         const allies=pcAttackAllyCandidates({sourceItem:presentation.item,targetItem:targetById(draft.targetId),
           items:[presentation.item,...presentation.targets]});
         if(state.allyId && !allies.some(item=>item.id===state.allyId)) state.allyId="";
-        ally.replaceChildren(...[["","Alleato: nessuno"],...allies.map(item=>[item.id,bossTargetLabel(item)])].map(([value,label])=>{const entry=node("option",label);entry.value=value;return entry;}));
+        ally.replaceChildren(...[["",option.id===BEGUILE?"Alleato al tavolo · entro 9 m":"Alleato: nessuno"],...allies.map(item=>[item.id,bossTargetLabel(item)])].map(([value,label])=>{const entry=node("option",label);entry.value=value;return entry;}));
         ally.value=state.allyId;ally.disabled=busy;
-        ally.title="L'alleato si muove fino a metà della sua velocità con la reazione: la pill «No AdO» e la reazione spesa arrivano con l'attacco.";
+        ally.title=option.id===BEGUILE?"Scegli un alleato entro 9 m dal bersaglio. Non spende la reazione.":"L'alleato si muove fino a metà della sua velocità con la reazione: la pill «No AdO» e la reazione spesa arrivano con l'attacco.";
       }
       if(field("type")) field("type").disabled=busy;
       for(const outcome of ["failed","passed"]) {
@@ -3384,6 +3385,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(view.ready) {
       const strong=node("strong",String(draft.outcome==="miss"?0:view.total));
       total.append(strong,node("span",draft.outcome==="miss"?" danni":` danni · PF ${view.hp.before} → ${view.hp.after}${view.hp.formReturn?` · ${view.hp.formReturn.text}`:""}`));
+      if(view.weakened) total.append(node("span"," · Freccia Indebolente, danni dimezzati"));
       const secondaryCounts=(view.secondary?.defenseCounts || []).map(row=>damageDefenseCount(row)).join(", ");
       if(view.secondary?.hp) total.append(node("span",` · seconda: ${view.secondary.total}${secondaryCounts?` (${secondaryCounts})`:""}`));
       if(view.spell?.casterHeal) total.append(node("span",` · caster PF ${view.spell.casterHeal.before} → ${view.spell.casterHeal.after}`));

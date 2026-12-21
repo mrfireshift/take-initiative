@@ -2,6 +2,10 @@
 export const ARCHER="guerriero-arciere-arcano";
 export const LORE=ARCHER+"-conoscenze-dell-arciere-arcano";
 export const ARCANE_SHOT=ARCHER+"-tiro-arcano";
+export const BRAMBLES=ARCANE_SHOT+"-freccia-afferrante";
+export const BANISH=ARCANE_SHOT+"-freccia-esiliante";
+export const WEAKEN=ARCANE_SHOT+"-freccia-indebolente";
+export const BEGUILE=ARCANE_SHOT+"-freccia-ammaliante";
 export const EVER_READY=ARCHER+"-tiro-sempre-pronto";
 export const MAGIC_ARROW=ARCHER+"-freccia-magica";
 export const CURVE=ARCHER+"-tiro-curvo";
@@ -76,6 +80,7 @@ export const optionalFighterFeatures=[
 ];
 
 export function withFighterRules(feature) {
+  if (feature.id===BANISH) return {...feature,duration:{rounds:null,timing:"target-turn-end",anchor:"next-turn"}};
   if (feature.id!==SECOND_WIND && feature.id!==BOND) return feature;
   return {...feature,...(feature.id===BOND ? {trackingMode:"instant",duration:{rounds:null},automationLevel:"assistita",missingForExecution:[]} : {}),
     completenessStatus:"implemented",runtimeSupport:{status:"implemented",adapter:"resource-only"}};

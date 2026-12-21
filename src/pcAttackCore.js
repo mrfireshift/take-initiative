@@ -6,7 +6,8 @@
 // Phase 3A adds the activations on a hit (pcAttackActivationCatalog.js): the class feature's resource, its die,
 // its save and its pill, committed with the attack.
 import { invocationRuleId } from "./warlockOptions.js";
-import { MAGIC_ARROW } from "./classProgression.js";
+import { beguileEnds, replaceBrambles, weakenedWeapon } from "./arcaneArrow.js";
+import { BEGUILE, BRAMBLES, MAGIC_ARROW } from "./classProgression.js";
 import { ELDRITCH_STRIKE, spendEldritchMark } from "./eldritchStrike.js";
 import { ID } from "./constants.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
@@ -355,9 +356,10 @@ export function pcAttackAllyCandidates({ sourceItem, targetItem = null, items = 
     && item.id !== targetItem?.id && sideOf(item) === side);
 }
 function allyBlocker(option, request, { sourceItem, targetItem, items, turnState }) {
-  if (!request?.allyId) return "";
+  if (!request?.allyId) return ""; // An ally without a token is resolved at the table.
   const ally = pcAttackAllyCandidates({ sourceItem, targetItem, items }).find((item) => item.id === request.allyId);
   if (!ally) return `${option.label}: scegli come alleato un'altra creatura dalla parte dell'attaccante.`;
+  if (option.id===BEGUILE) return "";
   const reaction = planReactionSpend({ casterId: ally.id, casterName: ally.name || ally.id, conditions: ally.metadata?.[META_KEY]?.conditions,
     initiativeState: turnState });
   return reaction.alreadyUsed ? `${option.label}: ${reaction.message}` : "";
@@ -1022,7 +1024,8 @@ function activationBlocker(activation, { attack, sourceItem, targetItem, turn, u
   if (empty) return `${empty.name}: nessun uso rimasto.`;
   // A pill follows the card's activation rules: its parent feature, no second copy on the same creature.
   if (effect?.kind === "pill" && (effect.self || targetItem)) {
-    const plan = planActivationPill({ feature: getClassFeatureDefinition(activation.id), card, state, sourceItem,
+    const plan = planActivationPill({ feature: getClassFeatureDefinition(activation.id), card,
+      state:activation.id===BRAMBLES ? replaceBrambles(state).state : state, sourceItem,
       targetId: effect.self ? sourceItem.id : targetItem.id, turn, turnState, instanceId: "pc-attack:preview" });
     if (!plan.ok) return activationPlanReason(plan);
   }
@@ -1528,7 +1531,8 @@ export function pcAttackPreview({
   const card = sourceItem?.metadata?.[META_KEY]?.initiativeCard || {};
   // A miss or a passed save deals no damage (half with Potent Cantrip); extras only with a hit or a failed save.
   const rawFactor = pcAttackDamageFactor(attack, outcome, sourceItem?.metadata?.[META_KEY]?.initiativeCard);
-  const factor = pcAttackTargetEvasion(attack, targetItem) ? evasionFactor(rawFactor) : rawFactor;
+  const weakened = rawFactor==="full" && attack.id!==BOLT && weakenedWeapon(sourceItem,attack);
+  const factor = weakened ? "half" : pcAttackTargetEvasion(attack, targetItem) ? evasionFactor(rawFactor) : rawFactor;
   const miss = factor === "zero";
   const extrasAllowed = extrasAllowedFor(attack, outcome);
   const chosenRiders = extrasAllowed ? riders : [];
@@ -1700,7 +1704,7 @@ export function pcAttackPreview({
     : hitPlan?.blocker ? hitPlan.blocker
     : !hp ? "Il bersaglio non ha PF canonici validi."
     : "";
-  return { ready: !blocker, blocker, defenses, defenseCounts, ...(hitEffectCounts.length ? { hitEffectCounts } : {}), profileDefenses, total, hp, ...(secondary ? { secondary } : {}),
+  return { ready: !blocker, blocker, defenses, defenseCounts, ...(weakened ? {weakened:true} : {}), ...(hitEffectCounts.length ? { hitEffectCounts } : {}), profileDefenses, total, hp, ...(secondary ? { secondary } : {}),
     ...(hitPlan?.causality ? { hitEffect: hitPlan.causality } : {}),
     ...(spellPlan?.ok ? { spell: { slotLevel: spellPlan.slotLevel, dice: spellPlan.dice, index: spellPlan.index, total: spellPlan.total,
       firstOfCast: spellPlan.firstOfCast, ...(spellPlan.leap ? { leap: true } : {}), ...(spellPlan.fromActiveSpell ? { fromActiveSpell: true } : {}),
@@ -1776,7 +1780,8 @@ export function buildPcAttackMutation({
     if (war) monk.next=war;
   }
   const rawFactor = pcAttackDamageFactor(attack, outcome, sourceItem.metadata?.[META_KEY]?.initiativeCard);
-  const factor = pcAttackTargetEvasion(attack, targetItem) ? evasionFactor(rawFactor) : rawFactor;
+  const weakened = rawFactor==="full" && attack.id!==BOLT && weakenedWeapon(sourceItem,attack);
+  const factor = weakened ? "half" : pcAttackTargetEvasion(attack, targetItem) ? evasionFactor(rawFactor) : rawFactor;
   const miss = factor === "zero";
   const riderRequests = Array.isArray(riders) ? riders : [];
   const extraRequests = Array.isArray(extras) ? extras : [];
@@ -1993,6 +1998,7 @@ export function buildPcAttackMutation({
     ...(attack.cantrip ? { cantrip: { ...attack.cantrip, ...(cantripDice ? { dice: cantripDice } : {}), ...(saveLabel ? { saveLabel } : {}) } } : {}),
     ...(pcAttackSave(attack) ? { save: { ability: pcAttackSave(attack), outcome, ...(factor === "half" && !attack.saveHalf ? { potentCantrip: true } : {}),
       ...(pcAttackSaveDC(attack, sourceMeta.initiativeCard) ? { dc: pcAttackSaveDC(attack, sourceMeta.initiativeCard) } : {}) } } : {}),
+    ...(weakened ? {weakened:true} : {}),
     // An arrow that replaced the attack roll (Seeking): its name and the halving on a success.
     ...(attack.mode ? { mode: { id: attack.mode.id, label: attack.mode.label, kind: attack.mode.kind } } : {}),
     ...(turn ? { turn } : {}),
@@ -2052,7 +2058,7 @@ export function buildPcAttackMutation({
     instanceId: bossGroupConditionInstanceId(attackInstanceId, rider.option.onHit.condition, targetItem.id),
   }));
   const mark = (outcome==="hit" || outcome==="critical") && !attack.cantrip && !attack.spell && !attack.mode
-    && !attack.breath && !attack.monster && attack.id!==BOLT && getEnabledClassFeatureIds(sourceMeta.initiativeCard || {}).has(ELDRITCH_STRIKE);
+    && !attack.breath && !attack.monster && !attack.spellAttack && attack.id!==BOLT && getEnabledClassFeatureIds(sourceMeta.initiativeCard || {}).has(ELDRITCH_STRIKE);
   if (mark) conditions.push({
     condition:"Colpo Mistico",featureId:ELDRITCH_STRIKE,
     instanceId:bossGroupConditionInstanceId(attackInstanceId,ELDRITCH_STRIKE,targetItem.id),
@@ -2279,6 +2285,7 @@ export function pcAttackLinkEnds({ sourceItem, targetItem, linkItems = [], damag
     ends.push({ itemId: sourceItem.id, instanceId: instance.id, featureId: instance.effectId,
       reason: endsOnAttack === "damage-or-save" ? (damaged ? "Ha inflitto danni." : "Ha imposto un tiro salvezza.") : "Ha attaccato." });
   }
+  if (attackRoll || damaged || saveForced) ends.push(...beguileEnds(targetItem,sourceItem.id));
   const byId = new Map([...(Array.isArray(linkItems) ? linkItems : []), targetItem, sourceItem].filter((item) => item?.id).map((item) => [item.id, item]));
   if (attackRoll) {
     if (!keepHidden) ends.push(...hiddenPills(sourceItem).map((instance) => ({ itemId: sourceItem.id, instanceId: instance.id, condition: instance.condition,
@@ -2389,7 +2396,7 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
     if (option.ally && request.allyId) {
       const reason = allyBlocker(option, request, { sourceItem, targetItem, items: tempHpItems, turnState });
       if (reason) throw new Error(`${reason} Riapri l'attacco.`);
-      result.ally = { id: activation.id, option, item: tempHpItems.find((item) => item.id === request.allyId) };
+      if (option.id!==BEGUILE) result.ally = { id: activation.id, option, item: tempHpItems.find((item) => item.id === request.allyId) };
     }
     // The effect applies without a save or with a failed one; a passed save still spends the resource and adds the die.
     const applies = !save || request.saveOutcome === "failed";
@@ -2397,12 +2404,17 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
     const before = state;
     if (applies && effect?.kind === "pill") {
       const targetId = effect.self ? sourceItem.id : targetItem.id;
-      const replaced = replacePalm(state, activation.id, targetId);
+      const replaced = activation.id===BRAMBLES ? replaceBrambles(state) : replacePalm(state, activation.id, targetId);
       result.removals = [...(result.removals || []), ...replaced.operations];
       const plan = planActivationPill({ feature, card, state:replaced.state, sourceItem, targetId, turn, turnState, instanceId: `${attackInstanceId}:${activation.id}` });
       if (!plan.ok) throw new Error(`${option.label}: ${activationPlanReason(plan)} Riapri l'attacco.`);
       state = plan.state;
       for (const instance of classFeatureConditionInstancesForActivation(feature, plan.instance, sourceName, card.characterBuild)) {
+        if (option.id===BEGUILE && request.allyId) {
+          const ally=tempHpItems.find(i=>i.id===request.allyId);
+          instance.mechanics={...instance.mechanics,charmedBy:ally.id};
+          instance.displayLabel="Affascinato da "+(ally.name||ally.id);
+        }
         (result.instancesByTarget[instance.targetId] ||= []).push(instance);
         result.pillFeatureIds[instance.id] = activation.id;
       }
@@ -2756,8 +2768,11 @@ export function buildPcAttackAreaMutation({
   const sunAction = attack.breath?.featureId === BURST && breathSpend.spent.length && kiActionTurn(sourceItem,turnState);
   const areaWar = attack.cantrip && warMagicTurn(sourceItem,turnState,getSpellDefinition(attack.cantrip.spellId));
   const areaTurn = sunAction || areaWar || sourceMeta.pcAttackState?.monkTurn;
-  const spentMarks = attack.cantrip ? rows.filter(row=>["failed","passed"].includes(row.outcome))
-    .flatMap(row=>spendEldritchMark(row.item,sourceItem.id)) : [];
+  const spentMarks = rows.filter(row=>["failed","passed"].includes(row.outcome)).flatMap(row=>{
+    const ends=beguileEnds(row.item,sourceItem.id);
+    return [...(attack.cantrip ? spendEldritchMark(row.item,sourceItem.id) : []),
+      ...(ends.length?[{type:"condition:remove-instances",removals:ends.map(({itemId,instanceId})=>({itemId,instanceId}))}]:[])];
+  });
   const state = {
     version: PC_ATTACK_STATE_VERSION,
     lastAttack: { attackInstanceId, quickActionId: attack.id, targetIds: rows.map((row) => row.item.id), outcome: "area",

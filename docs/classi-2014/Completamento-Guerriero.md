@@ -19,7 +19,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G3 | Completato | Campione. Verificare soglie di critico, prove, secondo stile e recupero dei PF. |
 | G4 | Completato (G4a–G4e) | Maestro di Battaglia. Riprovare le 16 manovre PHB, i dadi, le CD e i recuperi. Includere le opzioni di Tasha e le interazioni con i talenti. |
 | G5 | Completato (G5a–G5c) | Cavaliere Mistico. Controllare armi legate, magia, attacchi bonus e spostamento. |
-| G6 | G6a completato | Arciere Arcano. Verificare scelte, effetti e recuperi. |
+| G6 | Completato (G6a–G6b) | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Aperto | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
 | G8 | Aperto | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
 | G9 | Aperto | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
@@ -105,3 +105,10 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - In Modifica → Capacità scegli una competenza e un trucchetto delle [Conoscenze dell’Arciere Arcano](https://dnd5e.wikidot.com/fighter:arcane-archer). Il trucchetto entra nel libro. La scheda conta le frecce scelte fra le otto opzioni, da due al 3° a sei al 18°. I due usi di Tiro Arcano tornano al riposo breve o lungo. Dal 15° a riserva vuota conferma il tiro di iniziativa per recuperarne uno.
 - Dal 7° spunta Freccia Magica sull’arco corto o lungo. Le frecce superano le difese non magiche anche in linea. Dopo un tiro mancato con l’arco segnato scegli Tiro Curvo e un bersaglio diverso entro 18 m dal primo. Il secondo tiro usa l’azione bonus e conserva il conteggio degli attacchi. Per una freccia speciale o una risoluzione fuori turno resta disponibile il tiro isolato al tavolo.
 - [Prove delle scelte e del turno](../../test/arcaneArcher.test.js) e [delle resistenze](../../test/pcAttackMagicWeapon.test.js). In Chrome nel VTT di prova, Tiro Curvo dopo un tiro mancato con arco magico porta il secondo bersaglio da 30 a 22 PF e lascia il turno a un attacco su tre con bonus usato. Entrambe le build riuscite. Su 7699 test, Owlbear ne supera 7690 e ne salta 9, VTT ne supera 7698 e ne salta uno.
+
+## G6b · Le otto frecce
+
+- Le [prove delle otto opzioni](../../test/arcaneArcher.test.js) verificano i dadi al 3°, 17° e 18° e le sei CD basate su Intelligenza. Esiliante termina alla fine del prossimo turno del bersaglio. Indebolente dimezza i danni in Attacchi, anche per un critico magico. Restano al GM la visibilità ridotta da Ombra, il percorso e la posizione rivelata da Cercatrice e la scelta delle creature sulla linea di Perforante. Esplosiva propone i vicini entro 3 m.
+- Afferrante riduce la velocità di 3 m e propone i danni da movimento una volta per turno anche per una spinta. Conferma almeno 30 cm, escludi teletrasporti e spostamenti di servizio. Una nuova freccia sostituisce i rovi precedenti dello stesso arciere. Dopo una prova di Atletica riuscita rimuovili.
+- Ammaliante collega l’alleato scelto entro 9 m dal bersaglio senza impegnare la reazione. Un suo attacco anche mancato, i danni o il TS imposto alla vittima interrompono l’effetto nelle risoluzioni della console e del pannello. Se gioca senza token seleziona «Alleato al tavolo» e chiudi l’effetto a mano.
+- In Chrome nel VTT di prova un colpo da 8 più 4 da veleno porta il bersaglio da 30 a 18 PF e applica i rovi con 2d6 al movimento. La [prova delle animazioni](../../test/fighterVisual.test.js) ha individuato il caso dell’alleato senza token, poi riprovato con esito positivo. Entrambe le build riuscite. Su 7704 test, Owlbear ne supera 7695 e ne salta 9, VTT ne supera 7703 e ne salta uno.
