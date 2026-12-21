@@ -140,7 +140,8 @@ import {
   featBorrowedCandidates,
   featBorrowedWarnings,
 } from "./classFeatureCatalog.js";
-import { KNOW, RELENTLESS, comparisons, compareEnemy, maneuverForm, relentlessOperation } from "./battleMaster.js";
+import { MANIPULATOR } from "./rogueOptions.js";
+import { KNOW, RELENTLESS, comparisons, mentalComparisons, compareEnemy, maneuverForm, relentlessOperation } from "./battleMaster.js";
 import { thiefJump } from "./rogueThief.js";
 import { STROKE, strokeAvailable } from "./rogueLuck.js";
 import { expertiseEditor, expertiseSummary } from "./classExpertiseControls.js";
@@ -3780,11 +3781,12 @@ function renderClassFeatures() {
           appendFeatureControl(classFeatureButton("Danno della presa","Seleziona una creatura afferrata da te a inizio turno.",
             ()=>unarmedGrapple({sourceId:item.id,value:Number(die.value)}),"Presa applicata."));
         }
-        if (isGM && feature.id===KNOW) {
-          const keys=["hp","ac"].map((key,i)=>{
+        if (isGM && (feature.id===KNOW || feature.id===MANIPULATOR)) {
+          const choices=feature.id===KNOW?comparisons:mentalComparisons;
+          const keys=Object.keys(choices).slice(0,2).map((key,i)=>{
             const select=document.createElement("select");
             select.setAttribute("aria-label","Aspetto da confrontare "+(i+1));
-            for (const [value,name] of Object.entries(comparisons)) select.add(new Option(name,value));
+            for (const [value,name] of Object.entries(choices)) select.add(new Option(name,value));
             select.value=key;
             appendFeatureControl(select);
             return select;
@@ -3799,7 +3801,7 @@ function renderClassFeatures() {
               if (ids.length!==1) throw new Error("Seleziona un’altra creatura.");
               const [target]=await OBR.scene.items.getItems(ids);
               if (target?.layer!=="CHARACTER" || target.attachedTo) throw new Error("Seleziona una creatura.");
-              result.textContent=compareEnemy(source.metadata[META_KEY],target.metadata?.[META_KEY] || {},keys.map(s=>s.value)).join(" · ");
+              result.textContent=compareEnemy(source.metadata[META_KEY],target.metadata?.[META_KEY] || {},keys.map(s=>s.value),choices).join(" · ");
             } catch (error) {result.textContent=error.message;}
           };
           appendFeatureControl(button);

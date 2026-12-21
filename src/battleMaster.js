@@ -29,6 +29,7 @@ export function relentlessOperation(item,id=RELENTLESS) {
     pool:getClassFeatureResourcePool(poolId),characterBuild:card.characterBuild,adjustment:{delta:1},requireEmpty:true};
 }
 
+export const mentalComparisons={int:"Int",wis:"Sag",cha:"Car",level:"Livelli di classe"};
 export const comparisons={hp:"PF",ac:"CA",str:"For",dex:"Des",con:"Cos",level:"Livelli di classe",fighter:"Livelli da Guerriero"};
 function valueOf(meta,key) {
   const card=meta.initiativeCard || {};
@@ -41,16 +42,16 @@ function valueOf(meta,key) {
   return abilityModifier(card.abilityModifiers,key);
 }
 
-export function compareEnemy(source,target,keys) {
-  if (keys.length!==2 || keys[0]===keys[1] || !keys.every(key=>Object.hasOwn(comparisons,key)))
+export function compareEnemy(source,target,keys,choices=comparisons) {
+  if (keys.length!==2 || keys[0]===keys[1] || !keys.every(key=>Object.hasOwn(choices,key)))
     throw new Error("Scegli due aspetti diversi.");
   return keys.map(key=>{
     const a=valueOf(source,key), b=valueOf(target,key);
     const plural=["level","fighter","hp"].includes(key);
     // Equal modifiers are not proof of equal scores.
-    const result=!Number.isFinite(a) || !Number.isFinite(b) || (a===b && ["str","dex","con"].includes(key))
+    const result=!Number.isFinite(a) || !Number.isFinite(b) || (a===b && ["str","dex","con","int","wis","cha"].includes(key))
       ? "da verificare" : a===b ? "pari" : (b>a?"superior":"inferior")+(plural?"i":"e");
-    return comparisons[key]+" "+result;
+    return choices[key]+" "+result;
   });
 }
 

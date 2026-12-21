@@ -45,6 +45,8 @@ import { turbineSizeFromToken } from "./xanatharTurbineCore.js";
 import { magicMissileTargetGuard } from "./magicMissileCore.js";
 import { magicalDamageDefensesForItem } from "./spellDamageDefenseCore.js";
 import { evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
+import { DECEIT } from "./rogueOptions.js";
+import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { ambushSources } from "./arcaneTrickster.js";
 import { eldritchMarks } from "./eldritchStrike.js";
 import { isDodging, shieldMasterDexSave } from "./attackAdvantagePillsCore.js";
@@ -282,6 +284,8 @@ function targetCandidate(item, dpi = 150) {
     evasion: evasionForItem(item, `${ID}/meta`),
     // In Dodge: advantage on a Dexterity save, said on its row (lot T5 of docs/STUDIO_AZIONI_DI_TURNO.md).
     ambushSources: ambushSources(item),
+    ...(meta.initiativeCard?.characterBuild?.some(c=>c.subclassId==="ladro-pianificatore")
+      && getEnabledClassFeatures(meta.initiativeCard).some(f=>f.id===DECEIT)?{soulOfDeceit:true}:{}),
     eldritchSources: eldritchMarks(item).map(i=>i.sourceId),
     dodging: isDodging(item),
     ...(warriorOfGods(meta.initiativeCard)?{warriorOfGods:true}:{}),

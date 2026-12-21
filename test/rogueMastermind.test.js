@@ -45,3 +45,37 @@ test("L7c · controlla di nuovo al clic, spende solo la reazione del Ladro e per
   await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
   assert.equal(hasReactionUsed(meta("r").conditions),false);
 });
+
+test("L7d · lingue e gioco persistenti, due confronti senza dedurre parità da modificatori uguali",async()=>{
+  const {sanitizeInitiativeCard}=await import("../src/initiativeCards.js");
+  const {compareEnemy,mentalComparisons}=await import("../src/battleMaster.js");
+  const intrigue={language1:"Elfico",language2:"Nanico",game:"Dadi"};
+  const source={initiativeCard:sanitizeInitiativeCard({classExpertise:{intrigue},abilityModifiers:{int:2,wis:2,cha:2},
+    characterBuild:[{classId:"ladro",level:9,subclassId:sub}]})};
+  assert.deepEqual(source.initiativeCard.classExpertise.intrigue,intrigue);
+  const target={initiativeCard:{abilityModifiers:{int:2,wis:1,cha:3},characterBuild:[{classId:"mago",level:9}]}};
+  assert.deepEqual(compareEnemy(source,target,["int","wis"],mentalComparisons),["Int da verificare","Sag inferiore"]);
+  assert.deepEqual(compareEnemy(source,target,["cha","level"],mentalComparisons),["Car superiore","Livelli di classe pari"]);
+  assert.throws(()=>compareEnemy(source,target,["hp","ac"],mentalComparisons));
+  assert.throws(()=>compareEnemy(source,target,["cha","level"]));
+});
+test("L7d · Aiuto in attacco misura 9 m anche come azione normale, senza toccare la prova",async()=>{
+  const {executePcTurnAction}=await import("../src/pcAttackExecution.js");
+  await scene(3);
+  await sdk.scene.setMetadata({[ID+"/state"]:{...state,current:1}});
+  sdk.scene.grid={getDpi:async()=>150,getScale:async()=>({parsed:{multiplier:1.5,unit:"m"}})};
+  const via=sub+"-maestro-di-tattiche";
+  const help=(attackInstanceId,feature)=>executePcTurnAction({sourceId:"r",kind:"help",mode:"attack",targetId:"a",via:feature,attackInstanceId});
+  items[1].position.x=1200;
+  await assert.rejects(help("far",via),/9 m/);
+  await assert.rejects(help("far2",""),/9 m/);
+  items[1].position.x=900;
+  await help("near",via);
+  assert.equal(meta("r").pcAttackState.monkTurn.bonus,"tactics");
+});
+test("L7d · Anima Ingannevole richiede il privilegio e una magia pertinente",async()=>{
+  const {deceitNote}=await import("../src/rogueOptions.js");
+  assert.match(deceitNote("detect-thoughts"),/consenso/);
+  assert.match(deceitNote("zone-of-truth"),/verità/i);
+  assert.equal(deceitNote("hold-person"),"");
+});

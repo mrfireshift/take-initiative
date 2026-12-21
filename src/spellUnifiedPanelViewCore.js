@@ -22,6 +22,7 @@ import {
   spellPanelDamageTypes,
 } from "./spellDamageDefenseCore.js";
 import { evasionFactor, RESISTANCE_VULNERABILITY, withResistanceBypass } from "./damageDefensesCore.js";
+import { deceitNote } from "./rogueOptions.js";
 import { AMBUSH_NOTE } from "./arcaneTrickster.js";
 import { STRIKE_NOTE } from "./eldritchStrike.js";
 import { DODGE_SAVE_NOTE, SHIELD_MASTER_SAVE_NOTE } from "./attackAdvantagePillsCore.js";
@@ -332,6 +333,7 @@ function normalizeTargetCandidates(
       ...(candidate?.magicMissileGuard ? { magicMissileGuard: clone(candidate.magicMissileGuard) } : {}),
       ...(candidate?.damageDefenses ? { damageDefenses: clone(candidate.damageDefenses) } : {}),
       ...(candidate?.evasion === true ? { evasion: true } : {}),
+      ...(candidate?.soulOfDeceit ? {soulOfDeceit:true} : {}),
       ...(candidate?.ambushSources?.length ? { ambushSources:candidate.ambushSources } : {}),
       ...(candidate?.eldritchSources?.length ? { eldritchSources:candidate.eldritchSources } : {}),
       ...(candidate?.warriorOfGods ? { warriorOfGods:true } : {}),
@@ -1360,7 +1362,9 @@ export function buildUnifiedPanelViewModel({
   const candidates = filteredCandidates.map((candidate) => {
     const preview = hpPreviewByKey.get(candidate.key) || null;
     const hint = ["save","attack-and-save"].includes(outcomeMode) && candidate.classSaveHints?.[saveDescriptor?.ability];
+    const deceit=candidate.soulOfDeceit && deceitNote(contract?.spell?.id);
     const saveNotes = [
+      ...(deceit?[deceit]:[]),
       ...(hint ? [hint] : []),
       ...(dexSave && candidate.dodging ? [DODGE_SAVE_NOTE] : []),
       ...(dexSave && candidate.shieldMaster ? [SHIELD_MASTER_SAVE_NOTE] : []),

@@ -15,3 +15,15 @@ export function withRogueRules(feature) {
     trackedResourcePoolIds:[eyePool.id],resourceCosts:[{poolId:eyePool.id,amount:1}],
     runtimeSupport:{status:"implemented",adapter:"resource-only",reason:null},missingForExecution:[]};
 }
+
+const mastermind="ladro-pianificatore-";
+export const TACTICS=mastermind+"maestro-di-tattiche";
+export const INTRIGUE=mastermind+"maestro-di-intrighi";
+export const MANIPULATOR=mastermind+"manipolatore-intuitivo";
+export const DECEIT=mastermind+"anima-ingannevole";
+
+export function deceitNote(id) {
+  if (id==="detect-thoughts") return "Anima Ingannevole · serve il consenso del Ladro. Per simulare pensieri opponi Inganno a Intuizione.";
+  if (id==="zone-of-truth") return "Anima Ingannevole · nessuna costrizione magica a dire la verità. Verifica al tavolo il divieto di mentire.";
+  return "";
+}

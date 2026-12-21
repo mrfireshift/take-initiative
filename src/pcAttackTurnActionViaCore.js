@@ -32,7 +32,7 @@ export const PC_TURN_ACTION_VIAS = Object.freeze({
   "ranger-svanire": freezeVia(["hide"]),
   "ranger-revised-svanire": freezeVia(["hide"]),
   "ladro-pianificatore-maestro-di-tattiche": freezeVia(["help"],
-    { note: "Aiutando in un attacco, il nemico può essere fino a 9 m dal ladro invece che entro 1,5 m." }),
+    { note: "Aiutando in un attacco, conferma che il nemico sia entro 9 m e che oltre 1,5 m possa vedere o sentire il Ladro." }),
   "specie-goblin-fuga-agile": freezeVia(["disengage", "hide"]),
   "specie-goblin-multiverso-fuga-agile": freezeVia(["disengage", "hide"]),
   "specie-orco-aggressivo": freezeVia(["dash"],

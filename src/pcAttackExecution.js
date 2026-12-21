@@ -14,6 +14,7 @@ import { announceImpacts } from "./consoleImpacts.js";
 import { struckTargets } from "./consoleImpactCore.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { TACTICS } from "./rogueOptions.js";
 import { theftProfile } from "./spellTheft.js";
 import { mockeryFacts } from "./mockeryFacts.js";
 import { featureScores, strikesOnCue } from "./featureScores.js";
@@ -877,6 +878,13 @@ export function createPcAttackRuntime({
       async(scope,attackInstanceId)=>{
         const [targetItem]=targetId?await api.scene.items.getItems([targetId]):[];
         if(targetId && !targetItem) throw new Error("La creatura scelta non è più presente nella scena.");
+        if (request.kind==="help" && request.mode==="attack" && targetItem &&
+          getEnabledClassFeatures(getCard(scope.item)).some(f=>f.id===TACTICS)) {
+          const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
+          if (!scope.isCurrent()) throw new Error("Scena cambiata. Riapri la console.");
+          const meters=reactionDistanceFunction({dpi,scale,squares:true})(scope.item,targetItem);
+          if (Number.isFinite(meters) && meters>9) throw new Error("Maestro di Tattiche · scegli un nemico entro 9 m.");
+        }
         return buildPcTurnActionMutation({kind:request.kind,sourceItem:scope.item,attackInstanceId,turnState:scope.turnState,
           targetItem:targetItem || null,mode:request.mode || "",stealth:request.stealth ?? null,via:request.via || "",
           fortitude:request.fortitude ?? null});

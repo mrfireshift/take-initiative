@@ -21,6 +21,12 @@ export function sanitizeExpertise(value) {
     const ids=value[key].filter(id=>byId.has(id) && (key==="ladro" || id!=="arnesi"));
     if (ids.length) clean[key]=[...new Set(ids)].slice(0,4);
   }
+  const intrigue={};
+  for (const key of ["language1","language2","game"]) {
+    const raw=value?.intrigue?.[key];
+    if (typeof raw==="string" && raw.trim()) intrigue[key]=raw.trim().slice(0,64);
+  }
+  if (Object.keys(intrigue).length) clean.intrigue=intrigue;
   return clean;
 }
 

@@ -1,3 +1,4 @@
+import { INTRIGUE, DECEIT } from "./rogueOptions.js";
 import { expertiseClasses, expertiseSkills, expertiseView, proficientCheck, sanitizeExpertise } from "./classExpertise.js";
 
 const signed=n=>n===null?"—":n>=0?"+"+n:String(n);
@@ -27,14 +28,27 @@ export function expertiseEditor(box,card,change) {
     list.append(row);
     selects.push({row,menu,key,i});
   }
+  const intrigue=el("div"),training={};
+  intrigue.className="expertise-grid";
+  for (const [key,label] of Object.entries({language1:"Lingua 1",language2:"Lingua 2",game:"Gioco"})) {
+    const row=el("label","Maestro di Intrighi · "+label),field=el("input");
+    field.maxLength=64;
+    field.value=values.intrigue?.[key] || "";
+    field.addEventListener("change",change);
+    row.append(field);
+    intrigue.append(row);
+    training[key]=field;
+  }
+  box.append(intrigue);
   function collect() {
-    const picked={ladro:[],bardo:[]};
+    const picked={ladro:[],bardo:[],intrigue:Object.fromEntries(Object.entries(training).map(([k,f])=>[k,f.value]))};
     for (const {menu,key} of selects) picked[key].push(menu.value);
     return sanitizeExpertise(picked);
   }
   function sync(profile,features) {
     const info=expertiseView({...profile,classExpertise:collect()},features);
-    box.hidden=!info.limits.ladro && !info.limits.bardo;
+    intrigue.hidden=!features.some(f=>f.id===INTRIGUE);
+    box.hidden=!info.limits.ladro && !info.limits.bardo && intrigue.hidden;
     if (box.hidden) return;
     for (const {row,menu,key,i} of selects) {
       row.hidden=i>=info.limits[key];
@@ -60,6 +74,13 @@ export function expertiseEditor(box,card,change) {
 
 export function expertiseSummary(box,card,features,labels,luckButton=null) {
   const info=expertiseView(card,features);
+  if (features.some(f=>f.id===INTRIGUE)) {
+    const data=sanitizeExpertise(card.classExpertise).intrigue || {};
+    box.append(el("small",["Maestro di Intrighi · trucchi per il camuffamento e arnesi da falsario",
+      data.game || "scegli un gioco",data.language1 || "scegli la prima lingua",data.language2 || "scegli la seconda lingua",
+      "Imita l’accento dopo almeno 1 minuto di ascolto in una lingua nota."].join(" · ")));
+  }
+  if (features.some(f=>f.id===DECEIT)) box.append(el("small","Anima Ingannevole · puoi apparire sincero alla magia e impedire la lettura del pensiero."));
   for (const text of [...info.warnings,...info.choices.map(s=>s.name+" "+signed(s.bonus)+" · "+s.source)]) {
     const badge=el("span",text);
     badge.className="class-build-badge";
