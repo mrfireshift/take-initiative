@@ -407,6 +407,20 @@
               </select>
             </label>
           </div>
+          <div class="cantrip-row" id="ranger-slayer" hidden>
+            <label>Sterminatore di Nemici
+              <select class="target-select" id="ranger-slayer-mode">
+                <option value="">Non usare</option>
+                <option value="attack">Al tiro per colpire</option>
+                <option value="damage">Ai danni</option>
+              </select>
+            </label>
+            <label hidden><input type="checkbox" id="ranger-slayer-confirm"> Confermo il Nemico Prescelto</label>
+            <label hidden>Totale per colpire (esclusi 1 e 20 naturali)
+              <input type="number" id="ranger-slayer-roll" min="-999" max="999">
+            </label>
+            <span id="ranger-slayer-note"></span>
+          </div>
           <label hidden><input type="checkbox" id="rogue-duelist"> Maestro Duellante · ritira con vantaggio e scegli il nuovo esito</label>
           <label hidden><input type="checkbox" id="rogue-stroke"> Colpo di Fortuna · trasforma Mancato in Colpito e consuma un uso</label>
           <label hidden><input type="checkbox" id="monk-luck"> Fortuna dell’Ubriacone · annulla lo svantaggio di questo tiro per 2 ki</label>

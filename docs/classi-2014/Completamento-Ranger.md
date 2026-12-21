@@ -21,9 +21,9 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 | --- | --- | --- |
 | R0 | Completato | Fonti, catalogo, progressione di classe, sette archetipi, magie aggiuntive, separazione da Revised. |
 | R1 | Completato | Nemico Prescelto ed Esploratore Nato. Salvare nemici, lingue e terreni, distinguere le soglie, usare il bonus nelle prove e mostrare i benefici di viaggio. |
-| R2 | R2a–R2b completati | Consapevolezza Primordiale. Verificare slot, azione, durata, ambiente e tipi percepiti, con conferma del GM per le presenze fuori mappa. Controllare incantesimi, stili, aumenti e Attacco Extra. |
+| R2 | Completato | Consapevolezza Primordiale. Verificare slot, azione, durata, ambiente e tipi percepiti, con conferma del GM per le presenze fuori mappa. Controllare incantesimi, stili, aumenti e Attacco Extra. |
 | R3 | Completato | Andatura sul Territorio, mimetizzazione, Svanire, Sensi Ferini. Verificare terreno, cause di interruzione, azione bonus e distinzione tra invisibile e nascosto. |
-| R4 | Aperto | Sterminatore di Nemici. Un impiego nel proprio turno sul bersaglio adatto, per colpire o per i danni. Annullamento e interazione con la sostituzione di Tasha. |
+| R4 | Completato | Sterminatore di Nemici. Un impiego nel proprio turno sul bersaglio adatto, per colpire o per i danni. Annullamento e interazione con la sostituzione di Tasha. |
 | R5 | Aperto | [Cacciatore](https://dnd5e.wikidot.com/ranger:hunter). Quattro scelte esclusive, attacchi condizionati, difese successive, multiattacco, reazioni ed Elusione. |
 | R6 | Aperto | [Signore delle Bestie](https://dnd5e.wikidot.com/ranger:beast-master) del PHB. Legame, bonus e PF del compagno, comandi, movimento, reazioni, progressione 3/7/11/15, condivisione delle magie, sostituzione, cambio scena e recupero. |
 | R7 | Aperto | [Cacciatore delle Tenebre](https://dnd5e.wikidot.com/ranger:gloom-stalker). Primo turno, iniziativa, movimento, attacco in più, oscurità, TS, recupero di un mancato e reazione. |
@@ -59,3 +59,10 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 - Il Ranger dal 10° può confermare preparazione, materiali e riparo quando si nasconde, anche con Svanire. La console applica il +10 una sola volta al totale inserito e lo conserva nella condizione Nascosto.
 - Movimento, azione o reazione rimuovono il bonus senza cancellare le altre condizioni. Le [prove](../../test/rangerCamouflage.test.js) includono la distinzione da Revised, l’annullamento e un evento in ritardo rispetto a una nuova prova.
 - Entrambe le build riuscite. Su 8005 test, Owlbear ne supera 7996 e ne salta 9, VTT ne supera 8004 e ne salta uno.
+
+## R2c e R4 · Stile e Sterminatore di Nemici
+
+- [Tiro](../../test/rangerSpells.test.js) vale soltanto se lo stile è disponibile e selezionato. Ricalcolando il livello o combinando le classi si evita il cumulo. Un bonus al tiro già scritto sulla scheda rimane quello indicato dal GM.
+- [Sterminatore di Nemici](../../test/rangerSlayer.test.js) controlla il livello da Ranger, il turno e il nemico prescelto. In assenza del tipo della creatura chiede conferma. Consente di aggiungere Saggezza al tiro per colpire oppure ai danni, una volta nel proprio turno. Con CA nota verifica anche un tiro corretto che continua a mancare. Il bonus ai danni precede la resistenza e resta singolo sui critici.
+- Le prove includono il cambio di bersaglio, l’annullamento e la disattivazione. R9 verificherà la sostituzione del Nemico Prescelto.
+- Entrambe le build riuscite. Su 8010 test, Owlbear ne supera 8001 e ne salta 9, VTT ne supera 8009 e ne salta uno.

@@ -103,7 +103,7 @@ function hasArchery(profile) {
   return (Array.isArray(profile?.enabledClassFeatureIds) && profile.enabledClassFeatureIds.some(id=>ARCHERY_STYLE.test(String(id))))
     || (Array.isArray(profile?.feats) && profile.feats.some(f=>f?.id==="rudimenti-da-guerriero" && f.choice?.optionIds?.[0]==="tiro"));
 }
-export function weaponAttackBonusFromDamage(profile, attack) {
+export function weaponAttackBonusFromDamage(profile, attack, archery = hasArchery(profile)) {
   const component = Array.isArray(attack?.components) ? attack.components[0] : null;
   if (!WEAPON_DAMAGE_TYPES.has(component?.type)) return null;
   const damage = /^\s*\d*d\d+\s*(?:([+\u2212-])\s*(\d+))?\s*$/iu.exec(String(component.formula || ""));
@@ -115,5 +115,5 @@ export function weaponAttackBonusFromDamage(profile, attack) {
   const ability = (ranged ? ["dex", "str"] : ["str", "dex"])
     .find((key) => abilityModifier(profile?.[ABILITY_MODIFIERS_FIELD], key) === flat);
   if (!ability) return null;
-  return flat + proficiency + (ranged && hasArchery(profile) ? 2 : 0);
+  return flat + proficiency + (ranged && archery ? 2 : 0);
 }

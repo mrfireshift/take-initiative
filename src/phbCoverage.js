@@ -37,6 +37,7 @@ const specific={
   "ranger-andatura-sul-territorio": ["Meccanica","Ignori il costo del terreno difficile non magico e i rallentamenti o danni delle piante comuni. Hai vantaggio ai TS contro piante create o manipolate magicamente per ostacolare il movimento.","movementProfileCore"],
   "ranger-nascondersi-in-piena-vista": ["Meccanica","Dopo la preparazione, registra il totale di Furtività prima del +10. Aggiungi la mimetizzazione in Nascondersi o Svanire. Movimento, azione o reazione interrompono il bonus.","rangerCamouflage"],
   "ranger-sensi-ferini": ["Meccanica","Non vedere il bersaglio non penalizza l’attacco. Entro 9 m localizzi gli invisibili non nascosti se non sei accecato o assordato. La copertura resta valida.","rangerSenses"],
+  "ranger-sterminatore-di-nemici": ["Meccanica","Nel tuo turno contro un Nemico Prescelto puoi applicare Saggezza al tiro per colpire o ai danni di un attacco. La console verifica tipo di creatura e CA quando disponibili.","rangerSlayer"],
   "ranger-svanire": ["Meccanica","Puoi Nasconderti come azione bonus. Puoi farti seguire solo magicamente, a meno che tu scelga di lasciare tracce.","pcAttackTurnActionViaCore"],
   "ranger-archetipo-ranger": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "stregone-origine-stregonesca": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],

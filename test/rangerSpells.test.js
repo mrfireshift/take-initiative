@@ -72,3 +72,21 @@ test("R2b · stile esclusivo, progressione di classe, statistiche e Attacco Extr
     assert.ok(fightingStyles(selected).has(style));
   }
 });
+
+test("R2c · Tiro richiede uno stile effettivo, nessun cumulo e nessuna modifica al bonus scritto",async()=>{
+  const {pcAttackRollBonus}=await import("../src/pcAttackCore.js");
+  const {defenseAC,fightingStyleDamage}=await import("../src/fightingStyle.js");
+  const bow={range:"ranged",components:[{type:"piercing",formula:"1d8+2"}]};
+  const style=(level,...choices)=>({...profile(level),classFeaturesConfigured:true,
+    enabledClassFeatureIds:choices.map(id=>"ranger-stile-di-combattimento-"+id)});
+  const archer=style(2,"tiro");
+  assert.equal(pcAttackRollBonus(bow,archer),6);
+  assert.equal(pcAttackRollBonus({...bow,attackBonus:9},archer),9);
+  assert.equal(pcAttackRollBonus(bow,style(1,"tiro")),4);
+  assert.equal(pcAttackRollBonus(bow,{...archer,classFeaturesConfigured:false}),4);
+  const two=style(2,"tiro","difesa");
+  assert.equal(pcAttackRollBonus(bow,two),fightingStyles(two).has("tiro")?6:4);
+  assert.equal(defenseAC(style(2,"difesa"),14),15);
+  assert.equal(fightingStyleDamage(style(2,"duellare"),{range:"melee",fightingStyle:"duel"}).bonus,2);
+  assert.equal(fightingStyleDamage(style(2,"combattere-con-due-armi"),{range:"melee",fightingStyle:"off-str"}).bonus,1);
+});

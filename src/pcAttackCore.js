@@ -19,6 +19,7 @@ import { markTrigger, renewMark, cavalierOpportunity } from "./cavalier.js";
 import { MARK, BEGUILE, BRAMBLES, MAGIC_ARROW } from "./classProgression.js";
 import { ELDRITCH_STRIKE, spendEldritchMark } from "./eldritchStrike.js";
 import { assassination, doubleHit, targetNotActedYet } from "./rogueAssassin.js";
+import { slayerPlan } from "./rangerSlayer.js";
 import { duelistError, spendDuelist, strokeError, spendStroke } from "./rogueLuck.js";
 import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
@@ -72,7 +73,7 @@ import { theftCastingBlock } from "./spellTheft.js";
 import { suddenStrike, warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkBonusPlan, monkStrike } from "./monkTurn.js";
 import { coverSave, STRIKE, ADEPT, withThrust } from "./psiWarrior.js";
 import { commandDamage, maneuverBlocker, pushingAttack } from "./battleMaster.js";
-import { fightingStyleDamage } from "./fightingStyle.js";
+import { fightingStyleDamage, fightingStyles } from "./fightingStyle.js";
 import { kenseiAttack, kenseiWeapon, parryInstance } from "./monkKensei.js";
 import { mercyActivation } from "./monkMercy.js";
 import { astralState } from "./monkAstral.js";
@@ -789,6 +790,12 @@ function pcAttackWeaponBonus(attack, card) {
     const style=fightingStyleDamage(card,attack);
     const proficiency=proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild));
     if (style.ability && proficiency!==null) return style.bonus + proficiency;
+  }
+  // A saved choice can outlive the required level or lose an exclusive choice.
+  // Older cards have a list but no explicit configuration flag.
+  if (attack.range==="ranged" && card?.enabledClassFeatureIds?.length) {
+    const profile=card.classFeaturesConfigured===undefined?{...card,classFeaturesConfigured:true}:card;
+    return weaponAttackBonusFromDamage(card,attack,fightingStyles(profile).has("tiro"));
   }
   return weaponAttackBonusFromDamage(card, attack);
 }
@@ -1588,7 +1595,7 @@ function pcAttackBypassRows(defenses, raw, bypass, kept, types) {
 // What the GM sees before committing: the defenses that apply, the damage after them and the HP it leaves.
 // The commit recomputes everything from live state; this is a read model only.
 export function pcAttackPreview({
-  assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null,
+  foeSlayer = null, assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null,
   action, spellId = "", sourceItem = null, targetItem = null, outcome = "", amounts = {}, ignoredDefenses = [],
   riders = [], extras = [], turnState = null, weaponCantrip = null, secondaryItem = null, activations = [], tempHpItems = [],
   attackMode = "", modeAmount = "", burstItems = [], spellCast = null, hitEffect = null, reappliedDefenses = [],
@@ -1610,11 +1617,12 @@ export function pcAttackPreview({
   const kensei = kenseiAttack(sourceItem,attack,turnState,monkMode,outcome,{shotRoll,parryId,accuracy});
   const style = fightingStyleDamage(sourceItem?.metadata?.[META_KEY]?.initiativeCard,attack);
   const command=commandDamage(sourceItem,turnState,attack,outcome,commandRoll);
+  const slayer=slayerPlan(foeSlayer,sourceItem,targetItem,turnState,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   const monk=monkMode || isBlade(attack.id) ? monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode,targetItem?.id,targetItem) : {};
   const ambush=assassination(assassin,sourceItem,targetItem,turnState,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   const reason = ambush.reason || strokeError(stroke,sourceItem,targetItem,action,spellId,ambush.record?"hit":outcome,pcAttackOutcomesFor(attack).includes("miss"))
     || duelistError(duelist,sourceItem,targetItem,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"))
-    || command.reason || style.reason || kensei.reason || aim.reason
+    || slayer.reason || command.reason || style.reason || kensei.reason || aim.reason
     || soulAttackCost(sourceItem?.metadata?.[META_KEY]?.classFeatureState,aim,focusOutcome,Array.isArray(activations)?activations:[]) || (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss"))
     ? "Fortuna dell’Ubriacone non disponibile." : "")
     || monk.reason;
@@ -1653,8 +1661,8 @@ export function pcAttackPreview({
     ...Object.fromEntries(chosenExtras.map((extra, index) => [`x${index + 1}`, extra.amount])),
   };
   const weaponId = attack.components[0]?.id;
-  if (!miss && (monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus) && validAmount(allAmounts[weaponId])) {
-    allAmounts[weaponId] = Math.max(0,Number(allAmounts[weaponId]) + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus);
+  if (!miss && (slayer.added || monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus) && validAmount(allAmounts[weaponId])) {
+    allAmounts[weaponId] = Math.max(0,Number(allAmounts[weaponId]) + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus + (slayer.added || 0));
   }
   if (ambush.double) doubleHit(allAmounts);
   const profileDefenses = targetItem ? damageDefensesForItem(targetItem, META_KEY) : {};
@@ -1835,7 +1843,7 @@ function carryTurn(meta, turn, next = null) {
 }
 
 export function buildPcAttackMutation({
-  assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null, useReaction = false, vigilant = false,
+  foeSlayer = null, assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null, useReaction = false, vigilant = false,
   action, sourceItem, targetItem, outcome = "", componentAmounts = {}, attackInstanceId,
   ignoredDefenses = [], expectedDefenses, turnState = null, riders = [], extras = [], spellId = "",
   weaponCantrip = null, secondaryItem = null, expectedSecondaryDefenses, activations = [], tempHpItems = [],
@@ -1865,6 +1873,7 @@ export function buildPcAttackMutation({
   const kensei = kenseiAttack(sourceItem,attack,turnState,monkMode,outcome,{shotRoll,parryId,accuracy});
   const style = fightingStyleDamage(sourceItem.metadata?.[META_KEY]?.initiativeCard,attack);
   const command=commandDamage(sourceItem,turnState,attack,outcome,commandRoll);
+  const slayer=slayerPlan(foeSlayer,sourceItem,targetItem,turnState,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   const ambush=assassination(assassin,sourceItem,targetItem,turnState,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   if (ambush.reason) throw new Error(ambush.reason);
   const invalidStroke=strokeError(stroke,sourceItem,targetItem,action,spellId,ambush.record?"hit":outcome,pcAttackOutcomesFor(attack).includes("miss"));
@@ -1872,6 +1881,7 @@ export function buildPcAttackMutation({
   const invalidDuel=duelistError(duelist,sourceItem,targetItem,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   if (invalidDuel) throw new Error(invalidDuel);
   if (command.reason) throw new Error(command.reason);
+  if (slayer.reason) throw new Error(slayer.reason);
   if (style.reason) throw new Error(style.reason);
   if (kensei.reason) throw new Error(kensei.reason);
   if (accuracy) monk.next = {...(monk.next || {turnKey:attackTurn(turnState)?.turnKey,attacks:0}),accuracy:true};
@@ -2018,9 +2028,9 @@ export function buildPcAttackMutation({
     ...chosenExtras.map((extra, index) => [`x${index + 1}`, extra.amount]),
   ]);
   // A monster's hit effect (fase 5, lotto 4): its save's damage joins the attack's, its conditions the attack's command.
-  if (!miss && (monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus)) {
+  if (!miss && (slayer.added || monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus)) {
     const id=attack.components[0].id;
-    inputs[id]=Math.max(0,Number(inputs[id]) + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus);
+    inputs[id]=Math.max(0,Number(inputs[id]) + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus + (slayer.added || 0));
   }
   if (ambush.double) doubleHit(inputs);
   const hitPlan = pcAttackHitEffectPlan({ attack, outcome, hitEffect, targetItem, sourceItem, attackInstanceId, turnState });
@@ -2138,6 +2148,8 @@ export function buildPcAttackMutation({
       ...(attack.spell ? { spellId: attack.spell.spellId } : {}), ...(turn ? { round: turn.round, turnKey: turn.turnKey } : {}),
     },
     ...carryTurn(sourceMeta,turn,monk.next),
+    ...(slayer.record?{monkTurn:{...(monk.next || (sourceMeta.pcAttackState?.monkTurn?.turnKey===slayer.turnKey
+      ?sourceMeta.pcAttackState.monkTurn:{turnKey:slayer.turnKey,attacks:0})),foeSlayer:true}}:{}),
     ...(activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH)?{scoutFirstHit:attackInstanceId}:{}),
     ...(turn && !attack.mode && pcAttackOutcomesFor(attack).includes("miss") &&
         sourceMeta.initiativeCard?.characterBuild?.some(c=>c.classId==="barbaro" && c.level>=2)
@@ -2157,6 +2169,7 @@ export function buildPcAttackMutation({
       ...(attack.cantrip ? { spellId: attack.cantrip.spellId, spellName: attack.cantrip.name } : {}),
       ...(attack.spell ? { spellId: attack.spell.spellId, spellName: attack.spell.name, slotLevel: spellPlan.slotLevel } : {}) },
     action: { id: attack.id, label: actionName, ...(pcAttackSave(attack) ? {} : { attackOutcome: outcome }) },
+    ...(slayer.record?{foeSlayer:slayer.record}:{}),
     ...(command.instanceId?{commandRoll:command.added}:{}),
     ...(!miss && style.bonus ? {fightingStyle:{id:attack.fightingStyle,bonus:style.bonus}} : {}),
     ...(kensei.added || kensei.bonus || parryId || accuracy ? {kensei:{shotRoll,bonus:kensei.bonus,parryId,accuracy}} : {}),
@@ -2436,7 +2449,7 @@ export function buildPcAttackMutation({
         ...burstRows.filter((row) => row.change.changed && row.item.id !== sourceItem.id).map((row) => targetProfileAssert(row.item)),
       ],
       // A use counted per turn belongs to the turn the GM saw: a turn change before the commit refuses it.
-      ...(newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || monk.markBonus || ((naturalAttack(attack.id) || isBlade(attack.id)) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" ? { sceneMetadataPreconditions: [
+      ...(newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || monk.markBonus || ((naturalAttack(attack.id) || isBlade(attack.id)) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" || slayer.record ? { sceneMetadataPreconditions: [
         { key: STATE_KEY, field: "round", value: turnState?.round },
         { key: STATE_KEY, field: "current", value: turnState?.current },
       ] } : {}),

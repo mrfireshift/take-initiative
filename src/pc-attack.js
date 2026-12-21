@@ -68,6 +68,7 @@ import { rulesTextBlock } from "./rulesTextView.js";
 import { privateTextMissingNote } from "./privatePackCore.js";
 import { getClassFeatureDefinition, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { classFeatureTargeting } from "./classFeatureCore.js";
+import { slayerPlan, slayerView } from "./rangerSlayer.js";
 import { canCamouflage, camouflageLabel } from "./rangerCamouflage.js";
 import { pcAttackFeatureForm, pcAttackFeatureRequest } from "./pcAttackFeatureFormCore.js";
 import { transformationFormField } from "./pcAttackTransformationField.js";
@@ -578,7 +579,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   const typedAttack=()=>pcAttackWithSpellType(resolved(),draft?.spell?.damageType);
   function preview() {
-    return pcAttackPreview({action:presentation?.action,...kenseiRequest(),assassin:draft?.assassin,stroke:draft?.stroke,duelist:draft?.duelist,focus:draft?.focus,drunkLuck:draft?.drunkLuck,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
+    return pcAttackPreview({action:presentation?.action,...kenseiRequest(),foeSlayer:draft?.foeSlayer,assassin:draft?.assassin,stroke:draft?.stroke,duelist:draft?.duelist,focus:draft?.focus,drunkLuck:draft?.drunkLuck,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
       amounts:draft?.amounts,ignoredDefenses:draft?.ignored,riders:chosenRiders(draft),extras:chosenExtras(draft),turnState:presentation?.turnState,
       weaponCantrip:chosenWeaponCantrip(draft),secondaryItem:targetById(secondaryTargetId()),activations:chosenActivations(draft),
       tempHpItems:presentation?[presentation.item,...presentation.targets]:[],attackMode:draft?.attackMode || "",modeAmount:draft?.modeAmount ?? "",
@@ -743,6 +744,51 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     }
     renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();
   });
+  const slayerBox=$("ranger-slayer"),slayerMode=$("ranger-slayer-mode"),slayerRoll=$("ranger-slayer-roll");
+  const slayerConfirm=$("ranger-slayer-confirm");
+  function changeSlayer() {
+    if (!draft || busy || invalidated) return;
+    if (draft.foeSlayer?.mode==="attack") draft.outcome="";
+    delete draft.foeSlayer;
+    if (slayerMode.value) {
+      const mode=slayerMode.value;
+      const choice={mode,targetId:draft.targetId,confirmed:slayerConfirm.checked};
+      if (mode==="attack") {
+        choice.total=slayerRoll.value===""?null:Number(slayerRoll.value);
+        const plan=slayerPlan(choice,presentation.item,targetById(draft.targetId),presentation.turnState,"",true);
+        draft.outcome=plan.expected || "";
+      }
+      draft.foeSlayer=choice;
+    }
+    renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();
+  }
+  slayerMode?.addEventListener("change",changeSlayer);
+  slayerRoll?.addEventListener("input",changeSlayer);
+  slayerConfirm?.addEventListener("change",changeSlayer);
+  function renderSlayer() {
+    if (!slayerBox) return;
+    const target=draft && targetById(draft.targetId);
+    const view=target && resolved() && !isArea() && pcAttackOutcomesFor(resolved()).includes("miss")
+      ? slayerView(presentation.item,target,presentation.turnState) : null;
+    slayerBox.hidden=!view || !!view.reason;
+    if (draft?.foeSlayer && (slayerBox.hidden || draft.foeSlayer.targetId!==draft.targetId)) {
+      if (draft.foeSlayer.mode==="attack") draft.outcome="";
+      delete draft.foeSlayer;
+    }
+    if (slayerBox.hidden) return;
+    const choice=draft.foeSlayer;
+    slayerMode.value=choice?.mode || "";
+    slayerConfirm.parentElement.hidden=view.match===true;
+    slayerConfirm.checked=!!choice?.confirmed;
+    slayerRoll.parentElement.hidden=choice?.mode!=="attack";
+    if (slayerRoll!==documentRef.activeElement) slayerRoll.value=String(choice?.total ?? "");
+    slayerMode.disabled=slayerRoll.disabled=slayerConfirm.disabled=busy || invalidated;
+    const plan=slayerPlan(choice,presentation.item,target,presentation.turnState,draft.outcome,true);
+    const corrected=plan.record?.corrected;
+    $("ranger-slayer-note").textContent="Saggezza "+(view.bonus>=0?"+":"")+view.bonus+" · "+(plan.reason ||
+      (corrected!==undefined ? "Totale "+corrected+(plan.expected?" contro CA "+plan.record.ac:" · indica l’esito.")
+        : "Una volta nel tuo turno. Inserisci i valori senza il bonus."));
+  }
   const stroke=$("rogue-stroke");
   stroke?.addEventListener("change",()=>{
     if (!draft || busy || invalidated) return;
@@ -3627,6 +3673,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     damageReactionsBox.replaceChildren(...(lines.length?[node("span","Reazioni al danno","damage-reactions-caption")]:[]),...lines);
   }
   function renderState() {
+    renderSlayer();
     renderAssassin();
     renderAim();
     renderKensei();
@@ -4126,7 +4173,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const hitEffect=resolved()?.onHit && ["hit","critical"].includes(draft.outcome) && draft.hitEffect
       ?{saveOutcome:draft.hitEffect.saveOutcome,amounts:Object.fromEntries(Object.entries(draft.hitEffect.amounts).filter(([,value])=>value!=="").map(([id,value])=>[id,Number(value)]))}:null;
     const request={sourceId,actionId,targetId:draft.targetId,outcome:draft.outcome,
-      ...kenseiRequest(),...(draft.assassin?{assassin:draft.assassin}:{}),...(draft.stroke?{stroke:draft.stroke}:{}),...(draft.duelist?{duelist:draft.duelist}:{}),...(draft.drunkLuck?{drunkLuck:true}:{}),...(draft.focus?{focus:draft.focus}:{}),...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
+      ...kenseiRequest(),...(draft.foeSlayer?{foeSlayer:draft.foeSlayer}:{}),...(draft.assassin?{assassin:draft.assassin}:{}),...(draft.stroke?{stroke:draft.stroke}:{}),...(draft.duelist?{duelist:draft.duelist}:{}),...(draft.drunkLuck?{drunkLuck:true}:{}),...(draft.focus?{focus:draft.focus}:{}),...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
       componentAmounts:draft.outcome==="miss"?{}:Object.fromEntries(Object.entries(draft.amounts).map(([id,value])=>[id,Number(value)])),
       ignoredDefenses:[...draft.ignored],reappliedDefenses:[...(draft.reapplied || [])],expectedDefenses:view.profileDefenses,expectedAction:presentation.action,
       riders:chosenRiders(draft).map(rider=>({...rider,amount:Number(rider.amount)})),
