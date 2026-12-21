@@ -10,6 +10,8 @@ import { classFeatureResourceStatus, getClassFeatureDefinition, getClassFeatureR
 import { TAIL } from "./beastForm.js";
 import { STORM_FURY } from "./stormHerald.js";
 import { spiritBlocker } from "./ancestralGuardian.js";
+import { canSeeForDodge } from "./tokenSensesCore.js";
+import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { psiDie } from "./psiWarrior.js";
 import { characterClassLevel } from "./classFeatureCore.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
@@ -142,6 +144,13 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
   }
   const spend = planReactionSpend({ casterId: reactorItem.id, casterName: name, conditions: meta.conditions, initiativeState });
   if (spend.alreadyUsed) return { ok: false, operations: [], message: `${name} ha già usato la reazione: togli la riga.` };
+  if (entry.id==="uncanny-dodge") {
+    if (!creatureCanReact(reactorItem) || (reaction.targetId && reaction.targetId!==reactorItem.id)
+      || (reaction.reactorId && reaction.reactorId!==reactorItem.id) || reactions.filter(r=>r.reactorId===reactorItem.id).length>1)
+      return {ok:false,operations:[],message:"Schivata Prodigiosa non disponibile per questo bersaglio."};
+    if (!canSeeForDodge(reactorItem))
+      return {ok:false,operations:[],message:"Per Schivata Prodigiosa devi vedere chi attacca."};
+  }
   const operations = [...spend.operations];
   const opId = text(operationId) || `damage-reaction:${reactorItem.id}:${entry.id}`;
   if (Number.isInteger(entry.effect?.perSlotLevel)) {

@@ -5,6 +5,7 @@ import { samuraiExtraTurn } from "./samuraiTurn.js";
 import { markDisadvantage, vigilantAvailable } from "./cavalier.js";
 import { BEGUILE } from "./classProgression.js";
 import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
+import { elusive } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
 import { INFECTION } from "./beastOptions.js";
 import { naturalAttack } from "./beastForm.js";
@@ -2775,9 +2776,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     $("pc-attack-subtitle").textContent=pickerNamesEntry?"":line([named || action?.label,...(attack?.cantrip?["Trucchetto"]:[]),...(attack?.spell?[`Incantesimo di ${attack.spell.level}° livello`]:[])]);
     // What the roll needs, right above the damage it leads to.
     if(attackFacts) attackFacts.textContent=line([...(area.length?area:[saveLabel || (attack?.spell?.delivery==="auto"?"Senza tiro per colpire":pickerNamesRange?"":RANGE_LABELS[attack?.range]) || ""]),
-      ...(attack && pcAttackOutcomesFor(attack).includes("miss") && aimReady(presentation?.item,currentInitiativeTurnKey(presentation?.turnState))
+      ...(attack && pcAttackOutcomesFor(attack).includes("miss") && !elusive(targetById(draft?.targetId)) && aimReady(presentation?.item,currentInitiativeTurnKey(presentation?.turnState))
         ? ["Vantaggio · Mira Stabile"] : []),
-      ...(attack?.range==="melee" && !saveLabel && !attack?.area &&
+      ...(attack?.range==="melee" && !saveLabel && !attack?.area && !elusive(targetById(draft?.targetId)) &&
         presentation?.item?.metadata?.[META_KEY]?.conditions?.instances?.some(c=>c.active!==false && c.effectId===SHADOW_STEP)
           ? ["Vantaggio · Passo dell’Ombra"] : []),
       ...pcAttackSpellBonusTags(attack,presentation?.item?.metadata?.[META_KEY]?.initiativeCard),
@@ -3177,9 +3178,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const markNote=!ability && pcAttackOutcomesFor(attack).includes("miss")
       && markDisadvantage(presentation.item,targetById(draft.targetId),presentation.targets || [],reactionDistance);
     if(!ability && pcAttackOutcomesFor(attack).includes("miss"))
-      for(const note of totemAttackNotes(presentation.item,targetById(draft.targetId),attack.range,presentation.targets))
+      for(const note of totemAttackNotes(presentation.item,targetById(draft.targetId),attack.range,presentation.targets,{includeElusive:false}))
         targetFacts.append(node("span",note,"target-facts-line target-fact influence"));
-    const spirit=spiritAdvantage(presentation.item,attack,draft.monkMode);
+    const spirit=!elusive(targetById(draft.targetId)) && spiritAdvantage(presentation.item,attack,draft.monkMode);
     if(spirit)targetFacts.append(node("span",spirit,"target-facts-line target-fact influence"));
     if(markNote)targetFacts.append(node("span",markNote,"target-facts-line target-fact influence"));
     if (ability && (attack.cantrip || (attack.spell && !attack.spell.fromActiveSpell))

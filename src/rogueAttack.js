@@ -1,3 +1,4 @@
+import { elusive } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
@@ -24,7 +25,8 @@ export function sneakHint(attack,source,target,items=[],distance) {
   if (!attack.sneakWeapon) notes.push("Verifica l’arma accurata o a distanza.");
   const advantages=consumedAdvantagePills({attackerItem:source,targetItem:target,items}).map(p=>p.name);
   if (hiddenPills(source).length) advantages.push("Nascosto");
-  if (advantages.length) notes.push("Vantaggio da verificare · "+advantages.join(", ")+".");
+  const blocked=elusive(target);
+  if (!blocked && advantages.length) notes.push("Vantaggio da verificare · "+advantages.join(", ")+".");
   const near=side(target) && typeof distance==="function" && items.find(item=>{
     if (!item?.id || item.id===source.id || item.id===target.id || side(item)!==-side(target)) return false;
     const m=meta(item),pills=m.conditions?.instances ?? m.conditions;
@@ -34,6 +36,6 @@ export function sneakHint(attack,source,target,items=[],distance) {
     return Number.isFinite(meters) && meters>=0 && meters<=1.5;
   });
   if (near) notes.push("Nemico del bersaglio entro 1,5 m · "+(near.name || "presente")+".");
-  notes.push(near?"Conferma l’assenza di svantaggio.":"Serve vantaggio o un altro nemico non incapacitato entro 1,5 m dal bersaglio senza svantaggio al tiro.");
+  notes.push(near?"Conferma l’assenza di svantaggio.":blocked?"Inafferrabile · serve un altro nemico entro 1,5 m senza svantaggio al tiro.":"Serve vantaggio o un altro nemico non incapacitato entro 1,5 m dal bersaglio senza svantaggio al tiro.");
   return notes.join(" ");
 }

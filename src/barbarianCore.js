@@ -3,6 +3,7 @@ import { maxHpBonusOf } from "./maxHpModifierCore.js";
 import { activeTransformation } from "./transformationFormsCore.js";
 import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
 import { samuraiExtraTurn } from "./samuraiTurn.js";
+import { elusive } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { hasRagingSurge, UNSTABLE } from "./barbarianWild.js";
@@ -67,7 +68,7 @@ export function checkReckless(item,turn) {
 }
 
 export function recklessTargetNote(item) {
-  return runeActive(metaOf(item),RECKLESS) ? "Attacco Irruento del bersaglio · vantaggio al tiro per colpire." : "";
+  return !elusive(item) && runeActive(metaOf(item),RECKLESS) ? "Attacco Irruento del bersaglio · vantaggio al tiro per colpire." : "";
 }
 
 function meleeWeapon(attack) {
@@ -76,7 +77,7 @@ function meleeWeapon(attack) {
 
 export function recklessNotes(source,target,attack,state) {
   const notes=[recklessTargetNote(target)].filter(Boolean);
-  if (meleeWeapon(attack) && (!attack.weaponAbility || attack.weaponAbility==="str") &&
+  if (!elusive(target) && meleeWeapon(attack) && (!attack.weaponAbility || attack.weaponAbility==="str") &&
       runeActive(metaOf(source),RECKLESS) && ownTurn(source,state))
     notes.push("Attacco Irruento · vantaggio"+(attack.weaponAbility ? "." : " se usi Forza."));
   return notes;

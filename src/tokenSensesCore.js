@@ -105,14 +105,18 @@ const FEATURE_SENSES = Object.freeze({
 });
 
 // A character's senses from its card: species and features.
-export function characterSenses(card) {
+export function characterSenses(card, { deafened = false } = {}) {
   if (!card || typeof card !== "object") return {};
   const senses = {};
   const darkvision = speciesDarkvision(card.species);
   if (darkvision) senses.darkvision = darkvision;
   let features = [];
   try { features = getEnabledClassFeatures(card); } catch { features = []; }
-  for (const feature of features) join(senses, FEATURE_SENSES[feature?.sourceFeatureId || feature?.id]);
+  for (const feature of features) {
+    const id = feature?.sourceFeatureId || feature?.id;
+    if (deafened && id === "ladro-percezione-cieca") continue;
+    join(senses, FEATURE_SENSES[id]);
+  }
   return senses;
 }
 
@@ -164,7 +168,7 @@ function join(into, senses) {
 }
 
 // A token's senses ({ id, …senses }), or null when it has none. statblockOf(ref): the monster's stat block record.
-export function tokenSensesOf(item, statblockOf = () => null) {
+export function tokenSensesOf(item, statblockOf = () => null, { excludeBlindsense = false } = {}) {
   const card = item?.metadata?.[META_KEY]?.initiativeCard;
   if (!card || typeof card !== "object") {
     const effects = effectSenses(item);
@@ -173,7 +177,8 @@ export function tokenSensesOf(item, statblockOf = () => null) {
   const senses = {};
   const ref = String(card.monster?.ref || "").trim();
   if (ref) join(senses, monsterSenses(statblockOf(ref)));
-  join(senses, characterSenses(card));
+  const deafened = excludeBlindsense || hasEffectiveCondition(conditionInstances(item.metadata[META_KEY]), "Assordato");
+  join(senses, characterSenses(card, { deafened }));
   const correction = sanitizeSensesCorrection(card[SENSES_CARD_FIELD]);
   for (const [name, range] of Object.entries(correction ?? {})) {
     if (range > 0) senses[name] = range; else delete senses[name];
@@ -181,6 +186,12 @@ export function tokenSensesOf(item, statblockOf = () => null) {
   join(senses, effectSenses(item));
   if (!item?.id || !Object.keys(senses).length) return null;
   return { id: String(item.id), ...senses };
+}
+
+// Hearing a position is not sight. The table still checks visibility and range for alternate senses.
+export function canSeeForDodge(item) {
+  if (!hasEffectiveCondition(conditionInstances(item?.metadata?.[META_KEY]), BLINDED_CONDITION)) return true;
+  return !!tokenSensesOf(item, undefined, { excludeBlindsense: true })?.blindsight;
 }
 
 // The senses of the tokens of a scene, for offerSenses.

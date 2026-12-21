@@ -15,6 +15,7 @@ import { beguileEnds, replaceBrambles, weakenedWeapon } from "./arcaneArrow.js";
 import { markTrigger, renewMark, cavalierOpportunity } from "./cavalier.js";
 import { MARK, BEGUILE, BRAMBLES, MAGIC_ARROW } from "./classProgression.js";
 import { ELDRITCH_STRIKE, spendEldritchMark } from "./eldritchStrike.js";
+import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
 import { adjustForDamageReactions, damageReactionAppliesTo } from "./damageReactionCore.js";
@@ -363,15 +364,17 @@ const sideOf = (item) => {
   return attitude === "enemy" ? "enemy" : attitude === "pc" || attitude === "ally" ? "friendly" : "neutral";
 };
 // BA6b. Aura membership tracks the hostile creature, including when a friend attacks with reach.
-export function totemAttackNotes(source,target,range,items=[]) {
+export function totemAttackNotes(source,target,range,items=[],{includeElusive=true}={}) {
   if (!source || !target || source.id===target.id) return [];
   const path="barbaro-cammino-del-combattente-totemico";
   const wolf=path+"-spirito-totemico-lupo", bear=path+"-sintonia-totemica-orso";
   const on=(item,id)=>conditionInstancesOf(item).filter(c=>c?.active!==false && c?.effectId===id+":area" && c.sourceId);
   const notes=[];
-  if (conditionInstancesOf(source).some(c=>c.active!==false && c.effectId===ZEALOUS)) notes.push("Vantaggio · Presenza Zelante");
+  const blocked=elusive(target);
+  if (blocked && includeElusive) notes.push(ELUSIVE_NOTE);
+  if (!blocked && conditionInstancesOf(source).some(c=>c.active!==false && c.effectId===ZEALOUS)) notes.push("Vantaggio · Presenza Zelante");
   if (protectedByAncestors(source,target,META_KEY)) notes.push("Protettori Ancestrali · svantaggio al tiro, bersaglio resistente ai danni dell’attacco");
-  if (range==="melee" && on(target,wolf).some(c=>{
+  if (!blocked && range==="melee" && on(target,wolf).some(c=>{
     const ally=items.find(i=>i.id===c.sourceId);
     return ally && ally.id!==source.id && sideOf(ally)!=="neutral" && sideOf(ally)===sideOf(source) && sideOf(target)!==sideOf(ally);
   })) notes.push("Vantaggio · Spirito Totemico del Lupo");

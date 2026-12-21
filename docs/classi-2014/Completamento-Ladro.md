@@ -21,7 +21,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 | L0 | Completato | Censimento delle tre fonti e percorso di prova. |
 | L1 | Completato | Maestria, Gergo Ladresco, Dote Affidabile, competenze del Bardo e Survivalista. |
 | L2 | Completato (L2a–L2b) | Attacco Furtivo, Azione Scaltra e Mira Stabile. Arma, distanza, dadi, turno di reazione e movimento. |
-| L3 | Aperto | Schivata Prodigiosa, Elusione, Percezione Cieca, Mente Sfuggente, Inafferrabile e Colpo di Fortuna. Controllare anche soglie e aumenti. |
+| L3 | L3a completato | Schivata Prodigiosa, Elusione, Percezione Cieca, Mente Sfuggente, Inafferrabile e Colpo di Fortuna. Controllare anche soglie e aumenti. |
 | L4 | Aperto | [Furfante](https://dnd5e.wikidot.com/rogue:thief). Azioni sugli oggetti, scalata, salto, furtività e secondo turno nel primo round. |
 | L5 | Aperto | [Assassino](https://dnd5e.wikidot.com/rogue:assassin). Competenze, identità, ordine di iniziativa, sorpresa confermata, critico e TS per il raddoppio dei danni. |
 | L6 | Aperto | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
@@ -49,3 +49,9 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 - L’opzione di [Tasha](https://dnd5e.wikidot.com/rogue) porta il catalogo del Ladro a 64 voci. Dal 3° livello, [Mira Stabile](../../src/rogueAim.js) controlla turno, azione bonus e movimento registrato. Il comando conferma l’assenza di movimento al tavolo se la misura manca. Azione Scaltra e Maestro di Tattiche condividono la stessa azione bonus.
 - Il primo attacco del turno consuma il beneficio anche quando manca. La velocità rimane zero fino a fine turno, inclusi Scatto e volo. [Prove](../../test/rogueAim.test.js) di movimento, consumo e annullamento. In Chrome nel VTT un Ladro di 5° ha usato il vantaggio e inflitto 15 danni conservando il vincolo al movimento.
 - Entrambe le build riuscite. Su 7861 test, Owlbear ne supera 7852 e ne salta 9, VTT ne supera 7860 e ne salta uno.
+
+## L3a · Difese
+
+- Elusione al 7° e Mente Sfuggente al 15° sono già collegate a danni e TS. [Inafferrabile](../../src/rogueDefenses.js) aggiorna gli avvisi di vantaggio nelle console del personaggio e del boss. Il vantaggio non si applica, ma gli effetti che terminano al primo attacco si consumano comunque. Il tavolo tira il dado fisico.
+- [Percezione Cieca](../../src/tokenSensesCore.js) si sospende con Assordato, senza cancellare correzioni o altri sensi. La sola localizzazione uditiva non basta per [Schivata Prodigiosa](../../src/reactionFeatureRuntime.js). Al momento della spesa si ricontrollano vista, reazione e bersaglio. Il tavolo conferma la visibilità dell’attaccante.
+- [Test mirati](../../test/rogueDefenses.test.js) e [prova di annullamento dei danni](../../test/damageReactionIntegration.test.js). In Chrome nel VTT il suggerimento Inafferrabile è sparito quando il bersaglio è stato stordito. Entrambe le build riuscite. Su 7865 test, Owlbear ne supera 7856 e ne salta 9, VTT ne supera 7864 e ne salta uno.

@@ -17,6 +17,7 @@
 //   menu. What and when stay at the table. It goes off with the reaction: the card's «Innesca con un attacco» opens this
 //   console off turn, and the attack registered with the reaction removes it (pcAttackExecution.js).
 // Pure: no SDK, DOM or runtime state.
+import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
 import { classSaveNote, recklessNotes } from "./barbarianCore.js";
 import { rageCastingBlock } from "./barbarianRage.js";
@@ -366,6 +367,8 @@ export function pcAttackTargetNotes({ attack = null, targetItem = null, sourceIt
   }
   if (attack.mode || attack.spell?.delivery === "auto") return [];
   const notes = recklessNotes(sourceItem,targetItem,attack,turnState);
+  const blocked = elusive(targetItem);
+  if (blocked) notes.push(ELUSIVE_NOTE);
   // Spell Sniper and Sharpshooter bypass partial cover for the corresponding ranged attack.
   const sniper = ignoresAttackCover(attack,sourceItem);
   if (COVER_ATTACK_NOTES[map?.cover] && !(sniper && map.cover !== "total")) notes.push(COVER_ATTACK_NOTES[map.cover]+stronger);
@@ -374,16 +377,16 @@ export function pcAttackTargetNotes({ attack = null, targetItem = null, sourceIt
   if (hiddenPills(targetItem).length) notes.push("Bersaglio nascosto: svantaggio all'attacco, se chi attacca non lo vede.");
   // Skulker (lot F8-1 of docs/STUDIO_TALENTI.md): a ranged weapon's miss does not reveal it.
   // Grappler (lot F8-2 of docs/STUDIO_TALENTI.md): advantage against the creature it holds.
-  if (sourceItem && sanitizeFeats(sourceItem.metadata?.[META_KEY]?.initiativeCard?.[FEATS_FIELD]).some((entry) => entry.id === "lottatore")
+  if (!blocked && sourceItem && sanitizeFeats(sourceItem.metadata?.[META_KEY]?.initiativeCard?.[FEATS_FIELD]).some((entry) => entry.id === "lottatore")
     && (Array.isArray(targetItem.metadata?.[META_KEY]?.conditions?.instances) ? targetItem.metadata[META_KEY].conditions.instances : [])
       .some((entry) => entry?.active !== false && entry.condition === "Afferrato" && String(entry.sourceId || "") === sourceItem.id))
     notes.push("Lottatore: vantaggio all'attacco, lo afferri.");
-  if (sourceItem && hiddenPills(sourceItem).length) notes.push(attack.range === "ranged" && !attack.cantrip && !attack.spell
+  if (sourceItem && hiddenPills(sourceItem).length) notes.push((blocked ? "Nascosto: " : "Nascosto: vantaggio all'attacco; ") + (attack.range === "ranged" && !attack.cantrip && !attack.spell
     && sanitizeFeats(sourceItem.metadata?.[META_KEY]?.initiativeCard?.[FEATS_FIELD]).some((entry) => entry.id === "appostato")
-    ? "Nascosto: vantaggio all'attacco; se manca, resta nascosto (Appostato)." : "Nascosto: vantaggio all'attacco; attaccando si rivela.");
+    ? "se manca, resta nascosto (Appostato)." : "attaccando si rivela."));
   if (sourceItem) {
     for (const pill of consumedAdvantagePills({ attackerItem: sourceItem, targetItem, items })) {
-      notes.push(`${pill.name}: vantaggio all'attacco; registrato, la pill si toglie.`);
+      notes.push(blocked ? `${pill.name} termina con l’attacco.` : `${pill.name}: vantaggio all'attacco; registrato, la pill si toglie.`);
     }
   }
   notes.push(...featAttackNotes({ attack, targetItem, sourceItem }));
@@ -407,7 +410,7 @@ const COVER_SAVE_NOTES = Object.freeze({
 // attacks; Savage Attacker and Piercer reroll dice once per turn, at the table.
 function featAttackNotes({ attack, targetItem, sourceItem }) {
   const notes = [];
-  if (hasActiveCondition(targetItem, CRUSHER_CRITICAL_CONDITION)) notes.push("Martello Vivente: vantaggio all'attacco.");
+  if (!elusive(targetItem) && hasActiveCondition(targetItem, CRUSHER_CRITICAL_CONDITION)) notes.push("Martello Vivente: vantaggio all'attacco.");
   if (sourceItem && hasActiveCondition(sourceItem, SLASHER_CRITICAL_CONDITION)) notes.push("Bisturi da Battaglia: svantaggio all'attacco.");
   const feats = new Set(sanitizeFeats(sourceItem?.metadata?.[META_KEY]?.initiativeCard?.[FEATS_FIELD]).map((entry) => entry.id));
   const weapon = !attack.cantrip && !attack.spell;

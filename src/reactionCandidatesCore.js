@@ -13,6 +13,7 @@
 //   to the protected ally or to the caster (an unknown distance keeps a reaction on the reactor itself, and drops one
 //   on somebody else), the pill a reaction asks (Rage, Bladesong).
 // The options then drop the triggers and the creatures switched off and the reactions muted ("Non chiedere più").
+import { canSeeForDodge } from "./tokenSensesCore.js";
 import { beastChoice, TAIL } from "./beastForm.js";
 import { beyondDeath } from "./zealot.js";
 import { astralState } from "./monkAstral.js";
@@ -311,6 +312,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
       if (isReactionPromptMuted(opts, actorKey, entry.id)) continue;
       if (entry.id==="unstable-backlash" && !hasRagingSurge(metaOf(reactor))) continue;
       if (entry.id==="deflect-energy" && !astralState(reactor,state?.round).body) continue;
+      if (entry.id==="uncanny-dodge" && !canSeeForDodge(reactor)) continue;
       if (entry.id==="spirit-shield" && hasCondition(reactor,"Accecato")) continue;
       if (entry.id === "sun-shield" && hasCondition(reactor,"Scudo Solare spento")) continue;
       if (entry.requiresReactorCondition && !hasCondition(reactor, entry.requiresReactorCondition)) continue;
