@@ -1384,15 +1384,15 @@ test("opened without an entry asked, the console goes back to the entry last use
   }
 });
 
-test("an active feature offers Termina; a passive one is only read", async () => {
+test("an active Rage ends as a bonus action and a passive feature is only read", async () => {
   const runtime = fakeFeatureRuntime();
   const f = fixture({ card: barbarianCard, attacker: { initiativeCard: barbarianCard }, featureState: rageStatus(true), featureRuntime: runtime.runtime });
   await f.controller.ready; await tick();
   await pickerTabs(f)[1].click(); await tick();
   assert.match(textOf(f.$("pc-attack-launch")), /Attiva · 9 r/);
-  assert.equal(f.$("pc-attack-launch-button").textContent, "Termina");
+  assert.equal(f.$("pc-attack-launch-button").textContent, "Fine Ira · bonus");
   await f.$("pc-attack-launch-button").click(); await tick();
-  assert.deepEqual(runtime.calls, [["deactivateClassFeature", "aria", "rage-1"]]);
+  assert.deepEqual(runtime.calls, [["deactivateClassFeature", "aria", "rage-1", {voluntary:true}]]);
   assert.match(f.$("pc-attack-status").textContent, /Capacità terminata: Ira\./);
   await f.$("pc-attack-picker-list").querySelectorAll("button")[2].click(); await tick();
   assert.match(textOf(f.$("pc-attack-picker-list").querySelector('[aria-pressed="true"]')), /Difesa Senza Armatura/);

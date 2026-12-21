@@ -4,12 +4,12 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10 e BA1–BA2a
+## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10 e BA1–BA2b
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
-| Tutte le classi | 440 | 249 | 52 | 32 | 107 |
-| Barbaro e due cammini | 32 | 14 | 3 | 4 | 11 |
+| Tutte le classi | 440 | 250 | 51 | 32 | 107 |
+| Barbaro e due cammini | 32 | 15 | 2 | 4 | 11 |
 | Guerriero e tre archetipi | 46 | 41 | 1 | 4 | 0 |
 | Monaco e tre tradizioni | 49 | 41 | 4 | 4 | 0 |
 | Warlock e tre patroni | 54 | 44 | 7 | 3 | 0 |
@@ -17,9 +17,9 @@ I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il 
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Barbaro · BA1–BA2a completati
+### Barbaro · BA1–BA2b completati
 
-Il [piano del Barbaro](Completamento-Barbaro.md) copre i sette cammini. BA1 propone la CA con l’eventuale scudo e sospende Movimento Veloce in armatura pesante. BA2a corregge la durata dell’Ira e conta l’azione bonus. Segue il controllo di fine turno.
+Il [piano del Barbaro](Completamento-Barbaro.md) copre i sette cammini. BA1 propone la CA con l’eventuale scudo e sospende Movimento Veloce in armatura pesante. BA2a corregge la durata dell’Ira e conta l’azione bonus. BA2b verifica l’attività prima di chiedere conferma. Segue il danno dell’Ira.
 
 ### Guerriero · G1–G10 completati
 

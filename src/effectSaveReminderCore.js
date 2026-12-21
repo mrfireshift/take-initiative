@@ -1,3 +1,4 @@
+import { rageEndCheck } from "./barbarianRage.js";
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { ID } from "./constants.js";
 import { initiativeTurnKeyAtOrdinal, initiativeTurnMarkOrdinal } from "./turnBoundaryCore.js";
@@ -754,8 +755,10 @@ function noticesForTiming(
     }));
     for (const instance of conditionInstances(item)) {
       if (instance?.active === false || !instance?.id) continue;
+      const rage = timing==="turn-end" && instance.effectId==="barbaro-ira" &&
+        rageEndCheck(item.metadata?.[META_KEY],instance,eventKey);
       for (const normalizedReminder of normalizeEffectSaveReminders(
-        instance.saveReminder,
+        rage || instance.saveReminder,
       )) {
         const fleshReminder = fleshToStoneReminderForInstance({
           instance,

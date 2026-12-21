@@ -75,8 +75,8 @@ test("the generic path across classes: a variant to choose, a required feature, 
   const wolf = getEnabledClassFeatures(barbarian).find((entry) => entry.id === "barbaro-cammino-del-combattente-totemico-sintonia-totemica-lupo");
   if (wolf) assert.match(form(wolf.id, barbarian).disabledReason, /Richiede prima Ira/);
   const rage = form("barbaro-ira", barbarian, active("barbaro-ira", "rage-1"));
-  assert.deepEqual([rage.kind, rage.label], ["end", "Termina"]);
-  assert.deepEqual(pcAttackFeatureRequest(feature("barbaro-ira"), rage, {}, { sourceId: "bar" }), { fn: "deactivateClassFeature", args: ["bar", "rage-1"] });
+  assert.deepEqual([rage.kind, rage.label], ["end", "Fine Ira · bonus"]);
+  assert.deepEqual(pcAttackFeatureRequest(feature("barbaro-ira"), rage, {}, { sourceId: "bar" }), { fn: "deactivateClassFeature", args: ["bar", "rage-1", { voluntary: true }] });
 });
 
 test("Bardic Inspiration can be granted again while one is active; Twinned Spell asks the spell's level", () => {

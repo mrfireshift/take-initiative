@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { checkRageActivity, rageActivityFields, rageEnds } from "./barbarianRage.js";
 import { astralForm } from "./monkOptions.js";
 import { current, isDraft } from "immer";
 import { planSharedHpLinks, planSharedHpMutation } from "./sharedHpCore.js";
@@ -1872,6 +1873,7 @@ export async function prepareEffectsMutation(operations = [], {
   } }));
   const hpItemsById = new Map(hpProjectedItems.map((item) => [item.id, item]));
   const instantDeathIds = new Set();
+  const rageDamage = new Set();
   // Trasformazioni, lotto W5b: the creatures whose form a write of this command brought to 0 HP.
   const revertedIds = new Set();
   const zeroHpBoardTokenIds = new Set();
@@ -1899,6 +1901,7 @@ export async function prepareEffectsMutation(operations = [], {
       }
       const formMeta = item.metadata?.[META_KEY] || {};
       const boardToken = spellBoardTokenHpTarget(item);
+      if (checkRageActivity(formMeta.initiativeCard) && hpWriteDamage(update,formMeta)>0) rageDamage.add(item);
       // Trasformazioni, lotto W5b: a form brought to 0 HP ends first; what follows sees the creature with its own HP.
       const shaped = boardToken || hpWriteIsRest(update) ? null : transformationRevertedWrite(item, update, formMeta);
       if (shaped) {
@@ -2005,6 +2008,7 @@ export async function prepareEffectsMutation(operations = [], {
     const patchTempHp = !tempHpField || tempHpField.mode === "assert" ? undefined
       : tempHpField.mode === "delete" ? 0 : Number(tempHpField.value);
     let patchWrite = { hp: Number(hpField.value), tempHp: patchTempHp, hpIntent: patch.hpIntent, hpIntents: patch.hpIntents };
+    if (item && checkRageActivity(meta.initiativeCard) && hpWriteDamage(patchWrite,meta)>0) rageDamage.add(item);
     const patchTempHpRecord = item && patchTempHp !== undefined && Number.isFinite(patchTempHp)
       ? hpWriteTempHpRecord(item.id, meta, patchWrite, patchTempHp) : null;
     if (patchTempHpRecord) tempHpRecords.push(patchTempHpRecord);
@@ -2063,6 +2067,14 @@ export async function prepareEffectsMutation(operations = [], {
     if (shaped) {
       item.metadata[META_KEY] = { ...hpMeta, hp, hpMax };
       hpOperations.push({ type: "condition:reconcile-zero-hp", targetIds: [item.id] });
+    }
+  }
+  if (rageDamage.size) {
+    const turn = (await OBR.scene.getMetadata())?.[`${ID}/state`];
+    if (!canPrepare()) return {status:EFFECTS_MUTATION_STATUS.REJECTED,reason:"stale-after-rage-damage"};
+    for (const item of rageDamage) {
+      const fields = rageActivityFields(item.id,item.metadata[META_KEY],turn);
+      if (fields.rageActivity) hpPatches.push({id:item.id,fields});
     }
   }
   // Trasformazioni, lotto W5b: a writer that saw the form at 0 HP added Privo di sensi; the creature is back with its own
@@ -2234,6 +2246,18 @@ export async function prepareEffectsMutation(operations = [], {
   if (maxHpPlan.riseOperations.length) {
     effectsOperations.push(...maxHpPlan.riseOperations);
     plan = buildEffectsMutationPlan(sceneItems.map(normalizedSceneItem), effectsOperations, planOptions);
+  }
+  // Remove the parent in this command so its children, exhaustion and Undo follow it.
+  const endedRages = [];
+  for (const change of plan.changes || []) {
+    if (!change.fields?.conditions) continue;
+    const rage = change.after.conditions.find(c=>c.type==="class-feature" && c.effectId==="barbaro-ira");
+    if (rage && rageEnds(change.after.conditions,hpItemsById.get(change.id)?.metadata?.[META_KEY]?.initiativeCard))
+      endedRages.push({itemId:change.id,instanceId:rage.id});
+  }
+  if (endedRages.length) {
+    effectsOperations.push(prepareOperation({type:"condition:remove-instances",removals:endedRages}));
+    plan = buildEffectsMutationPlan(sceneItems.map(normalizedSceneItem),effectsOperations,planOptions);
   }
   const patchedPlan = applyMetadataPatchesToPlan(
     plan,

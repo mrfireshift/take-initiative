@@ -346,7 +346,7 @@ export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], 
     return { kind: "toggle", label: "Disattiva", fields: [], instanceId: active[0].instanceId, auraMeters: targeting.rangeMeters ?? null };
   }
   if (active.length && !repeatable) {
-    return { kind: "end", label: "Termina", fields: [], instanceId: active[0].instanceId };
+    return { kind: "end", label: feature.id==="barbaro-ira" ? "Fine Ira · bonus" : "Termina", fields: [], instanceId: active[0].instanceId };
   }
   const required = [...new Set([
     ...(classFeatureAutoActivateParentFeatureId(feature) ? [] : [classFeatureDurationParentFeatureId(feature)]),
@@ -453,7 +453,7 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
     return { fn: "applySorcerousRestoration", params: { sourceId, featureId: feature.id }, done: "Ripristino Stregonesco applicato." };
   }
   if ((form.kind === "toggle" && form.instanceId) || form.kind === "end") {
-    return { fn: "deactivateClassFeature", args: [sourceId, form.instanceId] };
+    return { fn: "deactivateClassFeature", args: [sourceId, form.instanceId, ...(feature.id==="barbaro-ira" ? [{voluntary:true}] : [])] };
   }
   const targets = form.selectionTargets && Array.isArray(targetIds) && targetIds.length ? { targetIds } : {};
   if (form.call === "applyLayOnHands") {

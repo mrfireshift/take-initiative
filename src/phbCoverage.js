@@ -56,7 +56,7 @@ const specific={
   "mago-scuola-di-invocazione-trucchetto-potente": ["Meccanica", "Trucchetto Potente riconosciuto dalla console per i tiri salvezza.", "pcAttackRiderCatalog"],
   "mago-scuola-di-divinazione-portento-superiore": ["Meccanica", "Il massimo della riserva passa da due a tre dadi. Valori da gestire a parte.", "classFeatureCore"],
   "stregone-magia-selvaggia-caos-controllato": ["Meccanica", "Scelta fra risultati dell’impulso di magia selvaggia.", "initiative-card-modal"],
-  "barbaro-ira-persistente": ["Ausilio","L’inattività non interrompe l’Ira. Restano il limite di 10 round, la perdita dei sensi e la fine volontaria.","initiative-card-modal"],
+  "barbaro-ira-persistente": ["Meccanica","Nessun controllo di attività a fine turno. Restano il limite di 10 round, la perdita dei sensi e la fine volontaria.","barbarianRage"],
   "barbaro-ira-implacabile": ["Ausilio", "Promemoria di Ira Implacabile.", "classFeatureReminderCore"],
   "druido-circolo-della-luna-colpo-primordiale": ["Ausilio", "Suggerimento sull’arma o sull’attacco magico.", "pcAttackCore"],
   "monaco-colpi-ki-potenziati": ["Meccanica", "Supera le difese non magiche con i colpi senz’armi identificati.", "pcAttackCore"],

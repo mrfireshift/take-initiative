@@ -53,6 +53,7 @@ import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { frostBonus } from "./runeKnight.js";
+import { rageActivityFields } from "./barbarianRage.js";
 import { warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkStrike } from "./monkTurn.js";
 import { coverSave, STRIKE, ADEPT, withThrust } from "./psiWarrior.js";
 import { commandDamage, maneuverBlocker, pushingAttack } from "./battleMaster.js";
@@ -2251,6 +2252,9 @@ export function buildPcAttackMutation({
         { id: sourceItem.id, fields: {
           initiativeCard: { mode: "assert", expected: bossMetadataSnapshot(sourceMeta, "initiativeCard") },
           [PC_ATTACK_STATE_FIELD]: { value: state, expected: bossMetadataSnapshot(sourceMeta, PC_ATTACK_STATE_FIELD) },
+          ...(pcAttackOutcomesFor(attack).includes("miss") && !attack.mode &&
+              sideOf(sourceItem)!=="neutral" && sideOf(targetItem)!=="neutral" && sideOf(sourceItem)!==sideOf(targetItem)
+            ? rageActivityFields(sourceItem.id,sourceMeta,turnState) : {}),
           // The resources the activations spent and their active instances: the field the card's activation writes.
           ...(featureStateChanged ? { [CLASS_FEATURE_STATE_FIELD]: { value: featureState,
             expected: bossMetadataSnapshot(sourceMeta, CLASS_FEATURE_STATE_FIELD) } } : {}),

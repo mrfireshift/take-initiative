@@ -19,7 +19,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | Lotto | Stato | Criterio di verifica |
 |---|---|---|
 | BA1 | Completato | CA con o senza scudo, ordine delle classi e velocità in mappa. |
-| BA2 | BA2a completato | Ira, azione bonus, durata, concentrazione, attacchi, danni subiti e uscita anticipata. |
+| BA2 | BA2a–BA2b completati | Ira, azione bonus, durata, concentrazione, attacchi, danni subiti e uscita anticipata. |
 | BA3 | Aperto | Attacco Irruento, Percezione del Pericolo, Istinto Ferino e dadi di Critico Brutale. |
 | BA4 | Aperto | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
 | BA5 | Aperto | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
@@ -40,3 +40,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - L’Ira dura al massimo dieci round anche dal 15° livello. Al 20° sono illimitati gli usi. La scheda distingue «Fine Ira · bonus» dalla rimozione amministrativa e controlla il turno prima di spendere. Le resistenze fisiche di base dipendono dall’armatura attuale.
 - Frenesia ora rilegge l’Ira se l’ha avviata direttamente. Prima tentava di collegarsi a uno stato precedente, dopo aver già consumato la risorsa.
 - [Prove](../../test/barbarianRage.test.js) di attivazione, durata, usi, riposi, Frenesia e Annulla. Adeguate al turno del Barbaro le scene delle prove visive e di Tempesta e Magia Selvaggia. In Chrome sul VTT un Barbaro di 15° è passato da 5 a 4 usi e ha terminato l’Ira con l’azione bonus del turno successivo. Entrambe le build riuscite. Su 7747 test, Owlbear ne supera 7738 e ne salta 9, VTT ne supera 7746 e ne salta uno.
+
+## BA2b · Fine turno e perdita dei sensi
+
+- Il comando di attacco registra anche un tiro mancato contro un nemico. I comandi per i PF registrano i danni, compresi quelli assorbiti dai PF temporanei. Gli eventi contano fino alla fine del turno del Barbaro, inclusi quelli avvenuti prima di entrare in Ira.
+- Se mancano riscontri digitali il promemoria permette di confermare l’attività al tavolo oppure chiudere l’Ira con gli effetti collegati. Ira Persistente esclude questa domanda. La perdita dei sensi o la morte chiudono l’Ira. A 0 PF restano da risolvere Ira Implacabile e Ira Imperitura se abilitate. Anche il comando volontario in Attacchi usa l’azione bonus.
+- [Prove](../../test/barbarianRage.test.js) di attacco, PF, condizioni, reazioni fuori turno e Annulla, inclusa la chiusura di Frenesia con indebolimento. In Chrome sul VTT scelta «Fine Ira» dal promemoria e verificata l’uscita. Entrambe le build riuscite. Su 7752 test, Owlbear ne supera 7743 e ne salta 9, VTT ne supera 7751 e ne salta uno.

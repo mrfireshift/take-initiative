@@ -2253,6 +2253,7 @@ export async function activateClassFeature({
     };
   }
   let { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
+  if (feature.id==="barbaro-ira" && astralState(sourceItem).blocked) throw new Error("Non puoi entrare in Ira mentre sei incapacitato.");
   if (feature.id===BULWARK) {
     if (astralState(sourceItem).blocked) throw new Error("Non puoi usare il Baluardo mentre sei incapacitato.");
     const maxTargets=Math.max(1,abilityModifier(profile.abilityModifiers,"int")??1);

@@ -77,3 +77,93 @@ test("BA2a · Frenesia fa partire il genitore e paga una sola Ira",async()=>{
   await runtime.deactivateClassFeature("b",active().instanceId,{automatic:true});
   assert.equal(meta("b").classFeatureState.instances.length,0);
 });
+
+const {planEffectSaveReminderNotices}=await import("../src/effectSaveReminderCore.js");
+const {resolveReminder}=await import("../src/reminderResolution.js");
+const {buildPcAttackMutation}=await import("../src/pcAttackCore.js");
+const {runEffectsMutation,requireAppliedEffectsMutation}=await import("../src/effectsMutations.js");
+const choice=(round=4)=>planEffectSaveReminderNotices({items,previousInitiativeState:{...turn,round},
+  initiativeState:{...off,round}}).find(n=>n.resolution?.choiceLabels?.failed==="Fine Ira");
+const apply=async(ops,options={})=>requireAppliedEffectsMutation(await runEffectsMutation(ops,{kind:"class-feature",targetIds:["b"],...options}));
+test("BA2b · il tavolo conferma l’attività mancante o chiude tutta l’Ira con un solo Annulla",async()=>{
+  await scene(15);
+  await use();
+  assert.equal(choice(),undefined);
+  await scene(14);
+  await use(frenzy);
+  await setTurn(off);
+  const notice=choice();
+  assert.ok(notice);
+  assert.equal(notice.resolution.mode,"choice");
+  await resolveReminder({notice,outcome:"passed"});
+  assert.ok(active());
+  assert.equal(choice(),undefined);
+  await setTurn({...off,round:5});
+  const next=choice(5);
+  assert.ok(next);
+  await resolveReminder({notice:next,outcome:"failed"});
+  assert.equal(active(),undefined);
+  assert.equal(meta("b").classFeatureState.instances.length,0);
+  assert.ok(meta("b").conditions.instances.some(c=>c.condition==="Indebolimento"));
+  await undo();
+  assert.equal(meta("b").classFeatureState.instances.length,2);
+  assert.ok(!meta("b").conditions.instances.some(c=>c.condition==="Indebolimento"));
+});
+test("BA2b · danni dentro e fuori turno, anche assorbiti dai PF temporanei, ripristino con Annulla",async()=>{
+  await scene(6);
+  await use();
+  await apply([{type:"hp:set",updates:[{itemId:"b",hp:16,hpMax:40,hpIntent:{mode:"damage",amount:2}}]}]);
+  assert.equal(choice(),undefined);
+  assert.ok(choice(5));
+  await undo();
+  assert.ok(choice());
+  await setTurn(off);
+  await apply([{type:"hp:set",updates:[{itemId:"b",hp:18,hpMax:40,tempHp:8}]}]);
+  assert.ok(choice(5));
+  await apply([],{metadataPatches:[{id:"b",fields:{hp:{value:18},tempHp:{value:5}},hpIntent:{mode:"damage",amount:3}}]});
+  assert.equal(choice(5),undefined);
+  assert.ok(choice(6));
+  await undo();
+  assert.ok(choice(5));
+});
+test("BA2b · anche un attacco mancato prima dell’Ira conta, solo contro un nemico",async()=>{
+  const action={id:"axe",kind:"attack",targetMode:"selection",label:"Ascia",range:"melee",
+    components:[{id:"c1",type:"slashing",formula:"1d12+4"}]};
+  for(const attitude of ["ally","enemy"]) {
+    await scene(3);
+    meta("b").initiativeCard.quickActions=[action];
+    meta("t").attitude=attitude;
+    const plan=buildPcAttackMutation({action,sourceItem:items[0],targetItem:items[1],turnState:turn,
+      outcome:"miss",attackInstanceId:"axe1"});
+    await apply(plan.operations,plan.options);
+    await use();
+    assert.equal(!!choice(),attitude==="ally");
+    assert.ok(choice(5));
+  }
+});
+
+test("BA2b · perdita dei sensi, anche per effetto senza danni, e morte chiudono l’Ira",async()=>{
+  for (const conditionName of ["Privo di sensi","Morto"]) {
+    await scene(3);
+    await use(frenzy);
+    await apply([{type:"condition:add",targetIds:["b"],conditionName,options:{expiry:{mode:"manual"}}}]);
+    assert.equal(active(),undefined);
+    assert.equal(resistant(),false);
+    assert.ok(meta("b").conditions.instances.some(c=>c.condition==="Indebolimento"));
+    await assert.rejects(use());
+    await undo();
+    assert.ok(active());
+  }
+});
+test("BA2b · a zero PF Ira Implacabile abilitata attende il TS prima della rimozione",async()=>{
+  for(const enabled of [false,true]){
+    await scene(11);
+    if(enabled) meta("b").initiativeCard.enabledClassFeatureIds.push(rage+"-implacabile");
+    await use();
+    await apply([{type:"hp:set",updates:[{itemId:"b",hp:0,hpMax:40,hpIntent:{mode:"damage",amount:18}}]}]);
+    assert.equal(!!active(),enabled);
+    await undo();
+    assert.ok(active());
+    assert.equal(meta("b").hp,18);
+  }
+});
