@@ -1,3 +1,4 @@
+import { druidCantrips } from "./rangerOptions.js";
 import { CREATURE_TYPES } from "./transformationFormsCore.js";
 import { rangerTrainingView, sanitizeRangerTraining, enemyLevels, terrainLevels, terrains, enemyLabel } from "./rangerTraining.js";
 
@@ -7,7 +8,7 @@ function element(tag,text="") {
   return node;
 }
 
-export function rangerEditor(box,card,change) {
+export function rangerEditor(box,card,change,spellLabel=id=>id) {
   const saved=sanitizeRangerTraining(card.rangerTraining);
   const fields=element("div"),warning=element("small");
   fields.className="expertise-grid";
@@ -38,13 +39,19 @@ export function rangerEditor(box,card,change) {
   });
   const regions=terrainLevels.map((level,i)=>field("Terreno prescelto · livello "+level,saved.terrains?.[i],terrains));
   const languages=[0,1].map(i=>field("Esploratore Esperto · lingua "+(i+1),saved.languages?.[i]));
+  const options=Object.fromEntries(druidCantrips.map(id=>[id,spellLabel(id)]).sort((a,b)=>a[1].localeCompare(b[1],"it")));
+  const cantrips=[0,1].map(i=>field("Guerriero Druidico · trucchetto "+(i+1),saved.cantrips?.[i],options));
   function collect() {
-    return sanitizeRangerTraining({languages:languages.map(s=>s.value),terrains:regions.map(s=>s.value),
+    return sanitizeRangerTraining({cantrips:cantrips.map(s=>s.value),languages:languages.map(s=>s.value),terrains:regions.map(s=>s.value),
       enemies:enemies.map(row=>Object.fromEntries(Object.entries(row).map(([k,input])=>[k,input.value])))});
   }
   function sync(profile,features) {
     const data=rangerTrainingView({...profile,rangerTraining:collect()},features);
-    box.hidden=!data.enemyCount && !data.terrainCount && !data.languages;
+    box.hidden=!data.enemyCount && !data.terrainCount && !data.languages && !data.cantrips;
+    cantrips.forEach((s,i)=>{
+      s.parentElement.hidden=!data.cantrips;
+      for (const option of s.options) option.disabled=!!option.value && option.value===cantrips[1-i].value;
+    });
     for (const s of languages) s.parentElement.hidden=!data.languages;
     if (box.hidden) return;
     enemies.forEach(({type,language,first,second},i)=>{
@@ -58,7 +65,7 @@ export function rangerEditor(box,card,change) {
 }
 
 export function rangerSummary(box,training) {
-  if (!training.terrainCount && !training.enemyCount && !training.languages) return;
+  if (!training.terrainCount && !training.enemyCount && !training.languages && !training.cantrips) return;
   if (training.languages?.length) box.append(element("small","Esploratore Esperto · "+training.languages.join(", ")));
   for (const note of training.warnings) box.append(element("small",note));
   if (training.enemies.length) {

@@ -58,3 +58,46 @@ test("R9a · dal 6° la velocità a piedi aumenta di 1,5 m, nuoto e scalata segu
   assert.equal(fast.climb.speedMeters,13.5);
   assert.equal(fast.fly.speedMeters,12);
 });
+
+const style="ranger-stile-di-combattimento",druidic=style+"-druidic-warrior";
+test("R9c · tre stili opzionali dal 2°, scelta unica, vista cieca e danni a distanza",async()=>{
+  const {characterSenses}=await import("../src/tokenSensesCore.js");
+  const {fightingStyleDamage}=await import("../src/fightingStyle.js");
+  const {classChoiceStatus}=await import("../src/classChoiceCore.js");
+  const blind=style+"-blind-fighting",thrown=style+"-thrown-weapon-fighting";
+  for (const id of [blind,thrown,druidic,"ranger-focus-druidico"]) {
+    assert.ok(!ids(profile(1,[id])).includes(id));
+    assert.ok(!ids(profile(2)).includes(id));
+    assert.ok(ids(profile(2,[id])).includes(id));
+  }
+  assert.equal(characterSenses(profile(2,[blind])).blindsight,3);
+  assert.equal(fightingStyleDamage(profile(2,[thrown]),{range:"ranged",fightingStyle:"thrown"}).bonus,2);
+  assert.equal(ids(profile(2,[blind,druidic])).filter(id=>id.startsWith(style+"-")).length,1);
+  assert.equal(classChoiceStatus(profile(2,[])).get(style).limit,1);
+  const also=profile(2,[blind,blind.replace("ranger","guerriero")],{characterBuild:[{classId:"ranger",level:2},{classId:"guerriero",level:1}]});
+  assert.match(classChoiceStatus(also).get(style).warnings.join(" "),/già/);
+  const versatility="ranger-martial-versatility";
+  assert.ok(!ids(profile(3,[versatility])).includes(versatility));
+  assert.ok(ids(profile(4,[versatility])).includes(versatility));
+});
+
+test("R9c · Guerriero Druidico concede due trucchetti da Druido con Saggezza, inattivi al cambio stile",async()=>{
+  const {subclassGrantedSpells}=await import("../src/subclassSpellsCatalog.js");
+  const {pcAttackSaveDC,pcAttackRollBonus}=await import("../src/pcAttackCore.js");
+  const {getSpellDefinition}=await import("../src/spells-srd.js");
+  const {druidCantrips}=await import("../src/rangerOptions.js");
+  assert.equal(new Set(druidCantrips).size,18);
+  for(const id of druidCantrips) assert.equal(getSpellDefinition(id)?.level,0,id);
+  const c=profile(2,[druidic,"ranger-incantesimi"],{
+    characterBuild:[{classId:"ranger",level:2},{classId:"mago",level:5}],
+    rangerTraining:{cantrips:["fire-bolt","produce-flame","produce-flame","poison-spray","guidance"]},
+    spellSaveDC:18,spellAttackBonus:10});
+  const spells=subclassGrantedSpells(c);
+  assert.deepEqual(spells.map(s=>s.spellId),["produce-flame","poison-spray"]);
+  assert.equal(pcAttackSaveDC({cantrip:{spellId:"poison-spray"}},c),14);
+  assert.equal(pcAttackRollBonus({cantrip:{spellId:"produce-flame"}},c),6);
+  assert.equal(pcAttackSaveDC({cantrip:{spellId:"fire-bolt"}},c),18);
+  const prior={...c,enabledClassFeatureIds:[style+"-difesa"]};
+  assert.equal(subclassGrantedSpells(prior).length,0);
+  assert.equal(pcAttackSaveDC({cantrip:{spellId:"poison-spray"}},prior),18);
+});

@@ -2188,6 +2188,9 @@ export async function prepareEffectsMutation(operations = [], {
     ? command.metadataPatches
     : [])
     .filter((patch) => classFeatureStateSourceIds.has(String(patch?.id || "").trim()))
+    // A companion rest checks the bond and restores the Ranger's resources together.
+    // Read guards are checked again at commit and do not write the field.
+    .filter((patch) => patch?.fields?.[CLASS_FEATURE_STATE_FIELD]?.mode !== "assert")
     .filter((patch) => Object.prototype.hasOwnProperty.call(
       patch?.fields || {},
       CLASS_FEATURE_STATE_FIELD,

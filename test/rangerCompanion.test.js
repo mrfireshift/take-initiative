@@ -259,6 +259,7 @@ test("R6e · riposo breve e lungo del compagno scelto, senza includere altri all
   assert.equal(meta("b").hp,11);
   await runtime.takeGroupRest({sourceIds:["r","b"],longRest:true});
   assert.equal(meta("b").hp,28);
+  assert.ok(!Object.keys(meta("r").classFeatureState.resources).some(id=>id.startsWith("ranger-primal-awareness-")));
   assert.equal(meta("b").hpMax,28);
   await undo();
   assert.equal(meta("b").hp,11);
@@ -270,4 +271,39 @@ test("R6e · riposo breve e lungo del compagno scelto, senza includere altri all
   assert.equal(meta("b").hp,0);
   meta("r").classFeatureState.instances=[];
   assert.equal(rests().some(m=>m.id==="b"),false);
+});
+
+test("R9d · riposo simultaneo di bestia e Ranger, usi facoltativi, Annulla e cambio del legame",async()=>{
+  const {sdk}=await import("../test-support/sharedHpHarness.js");
+  await scene();
+  await bond();
+  const primal="ranger-primal-awareness",deft="ranger-deft-explorer";
+  const spell=primal+"-speak-with-animals-usi",tireless=deft+"-instancabile-usi";
+  const card=meta("r").initiativeCard;
+  card.characterBuild[0].level=10;
+  card.classFeaturesConfigured=true;
+  card.enabledClassFeatureIds=[featureId,primal,deft];
+  await runtime.syncRangerCompanion("r");
+  const uses=()=>meta("r").classFeatureState.resources;
+  uses()[spell]={current:0,max:1};
+  uses()[tireless]={current:2,max:4};
+  const rest=()=>runtime.takeGroupRest({sourceIds:["r","b"],longRest:true});
+  await rest();
+  assert.equal(meta("b").hp,40);
+  assert.equal(uses()[spell].current,1);
+  assert.equal(uses()[tireless].current,4);
+  await undo();
+  assert.equal(meta("b").hp,6);
+  assert.equal(uses()[spell].current,0);
+  assert.equal(uses()[tireless].current,2);
+  const original=sdk.scene.items.updateItems;
+  sdk.scene.items.updateItems=async(ids,update)=>{
+    meta("r").classFeatureState.instances=[];
+    return original(ids,update);
+  };
+  try { await assert.rejects(rest()); }
+  finally { sdk.scene.items.updateItems=original; }
+  assert.equal(meta("b").hp,6);
+  assert.equal(uses()[spell].current,0);
+  assert.deepEqual(meta("r").classFeatureState.instances,[]);
 });

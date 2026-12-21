@@ -63,6 +63,7 @@ import { areaHitsBounds, buildFootprintEmanationArea, gridFootprintCells } from 
 import { PC_ATTACK_CANTRIPS, PC_ATTACK_SAVE_LABELS, getPcAttackCantrip, pcAttackCantripDice, pcAttackWeaponCantripDice } from "./pcAttackCantripCatalog.js";
 import { PC_ATTACK_SPELLS, getPcAttackSpell, pcAttackSpellCount, pcAttackSpellDice } from "./pcAttackSpellCatalog.js";
 import { abilityModifier, abilitySaveDC, proficiencyBonusForLevel, totalCharacterLevel, weaponAttackBonusFromDamage } from "./abilityModifiersCore.js";
+import { DRUIDIC_WARRIOR, druidicChoices } from "./rangerOptions.js";
 import { featFeaturesForProfile, featSpellcastingAbility } from "./featCatalog.js";
 import { speciesNaturalWeaponActionId } from "./speciesNaturalWeaponCore.js";
 import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
@@ -748,6 +749,7 @@ function attackSpellAbility(attack, card) {
   const id = attack?.cantrip?.spellId;
   if (id && sanitizeSpellbook(card?.spellbook).pact?.cantrips?.includes(id)
     && getEnabledClassFeatureIds(card).has("warlock-dono-del-patto-patto-del-tomo")) return "cha";
+  if (id && druidicChoices(card?.rangerTraining).includes(id) && getEnabledClassFeatureIds(card).has(DRUIDIC_WARRIOR)) return "wis";
   return featSpellcastingAbility(card, id || attack?.spell?.spellId);
 }
 

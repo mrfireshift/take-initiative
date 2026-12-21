@@ -4186,7 +4186,10 @@ import { chainsPool } from "./warlockTargets.js";
 function characterResourcePools(sourceItem, profile) {
   const currentState = getClassFeatureState(sourceItem);
   const poolIds = new Set(Object.keys(currentState.resources));
+  const enabled = new Set(getEnabledClassFeatures(profile).map(feature => feature.id));
   for (const feature of [...getAvailableClassFeatures(profile.characterBuild), ...getSpeciesFeatures(profile), ...getFeatFeatures(profile)]) {
+    // Preserve previously spent counters, but do not create uses for unchosen Ranger options.
+    if (feature.classId === "ranger" && feature.source === "tasha" && !feature.defaultEnabled && !enabled.has(feature.id)) continue;
     for (const cost of Array.isArray(feature.resourceCosts) ? feature.resourceCosts : []) {
       if (cost?.poolId) poolIds.add(String(cost.poolId));
     }

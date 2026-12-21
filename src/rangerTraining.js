@@ -1,4 +1,4 @@
-import { DEFT } from "./rangerOptions.js";
+import { DEFT, DRUIDIC_WARRIOR, druidicChoices } from "./rangerOptions.js";
 import { CREATURE_TYPES, creatureTypeOf } from "./transformationFormsCore.js";
 
 export const FAVORED="ranger-nemico-prescelto";
@@ -20,7 +20,8 @@ export function sanitizeRangerTraining(value) {
       ...(e.type==="humanoid"?{first:clean(e.first),second:clean(e.second)}:{})};
   });
   const languages=three(value?.languages).slice(0,2).map(clean);
-  return {...(languages.some(Boolean)?{languages}:{}),...(regions.some(Boolean)?{terrains:regions}:{}),...(enemies.some(Boolean)?{enemies}:{})};
+  const cantrips=druidicChoices(value);
+  return {...(cantrips.length?{cantrips}:{}),...(languages.some(Boolean)?{languages}:{}),...(regions.some(Boolean)?{terrains:regions}:{}),...(enemies.some(Boolean)?{enemies}:{})};
 }
 
 export function rangerTrainingView(card,features) {
@@ -42,7 +43,9 @@ export function rangerTrainingView(card,features) {
   const explorer=level>0 && features.some(f=>f.id===DEFT);
   const languages=explorer?(saved.languages || []).filter(Boolean):[];
   if (explorer && new Set(languages.map(normalize)).size<2) warnings.push("Esploratore Esperto · scegli due lingue diverse.");
-  return {enemyCount,terrainCount,enemies,terrains:regions,warnings,...(explorer?{languages}:{})};
+  const druidic=features.some(f=>f.id===DRUIDIC_WARRIOR);
+  if (druidic && saved.cantrips?.length!==2) warnings.push("Guerriero Druidico · scegli due trucchetti diversi.");
+  return {enemyCount,terrainCount,enemies,terrains:regions,warnings,...(druidic?{cantrips:saved.cantrips || []}:{}),...(explorer?{languages}:{})};
 }
 
 export function enemyLabel(e) {

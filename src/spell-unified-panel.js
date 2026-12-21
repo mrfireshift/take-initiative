@@ -64,6 +64,8 @@ import { WRITING, signed } from "./warlockLinks.js";
 import { warlockPact } from "./warlockPact.js";
 import { CHAINS, chainsTarget } from "./warlockTargets.js";
 import { spellRangeForCaster } from "./warlockChecks.js";
+import { DRUIDIC_WARRIOR, druidicChoices } from "./rangerOptions.js";
+import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { featSpellcastingAbility } from "./featCatalog.js";
 import { abilitySaveDC } from "./abilityModifiersCore.js";
 import { fitPopoverToContent } from "./popoverFit.js";
@@ -567,7 +569,8 @@ export function bootSpellUnifiedPanel(
   // too) takes the feat's DC; null for any other spell, which keeps the card's.
   const featCastDC = (caster, spellId) => {
     const card = caster?.metadata?.[`${ID}/meta`]?.initiativeCard || {};
-    const ability = featSpellcastingAbility(card, spellId);
+    const ability = druidicChoices(card.rangerTraining).includes(spellId) && getEnabledClassFeatures(card).some(f=>f.id===DRUIDIC_WARRIOR)
+      ? "wis" : featSpellcastingAbility(card, spellId);
     const dc = ability ? abilitySaveDC(card, ability) : null;
     return Number.isInteger(dc) ? dc : null;
   };
@@ -602,7 +605,7 @@ export function bootSpellUnifiedPanel(
       if (levels) {
         slot.options = levels.map(entry=>({value:String(entry.slotLevel),label:entry.slotLevel+"° · "+entry.ki+" ki"}));
         slot.value = String(speciesCast.slotLevel);
-      } else if (speciesCast.feature.id===CONSULT || speciesCast.psiCost || invocation || Number.isInteger(ki)) {
+      } else if (speciesCast.feature.innateSpell.primalAwareness || speciesCast.feature.id===CONSULT || speciesCast.psiCost || invocation || Number.isInteger(ki)) {
         slot.options = [{ value: String(speciesCast.slotLevel), label: `${speciesCast.slotLevel}°` }];
         slot.value = String(speciesCast.slotLevel);
       }
@@ -612,6 +615,7 @@ export function bootSpellUnifiedPanel(
         value: "species",
         options: [{ value: "species", label: speciesCast.psiCost ? speciesCast.psiCost + uses + " · prova di Intelligenza" : Number.isInteger(ki)
           ? speciesCast.feature.name + " · " + (ki ? ki + " ki" : "gratis") + (speciesCast.self ? " · personale" : dc)
+          : speciesCast.feature.innateSpell.primalAwareness ? "Consapevolezza Primeva · senza slot"+uses
           : speciesCast.feature.id===CONSULT ? "Consultare gli Spiriti · Saggezza · senza slot"+uses
           : invocation
           ? [cost + dc + uses, speciesCast.feature.innateSpell.note].filter(Boolean).join(" · ")
@@ -669,7 +673,7 @@ export function bootSpellUnifiedPanel(
       : null;
     const speciesCast = speciesCastFor(caster, spell?.id);
     const origin = getSpeciesSpellFeature(speciesSpellFeatureId(quickActionId));
-    if ((origin?.id===CONSULT || origin?.id===TELEKINETIC_MASTER || origin?.innateSpell?.elemental || origin?.id === EMPTY_BODY || origin?.id === SHADOW_ARTS || (isWarlockSpell(origin) && (origin.innateSpell?.spellId === spell?.id || !origin.innateSpell))) && !speciesCast) {
+    if ((origin?.innateSpell?.primalAwareness || origin?.id===CONSULT || origin?.id===TELEKINETIC_MASTER || origin?.innateSpell?.elemental || origin?.id === EMPTY_BODY || origin?.id === SHADOW_ARTS || (isWarlockSpell(origin) && (origin.innateSpell?.spellId === spell?.id || !origin.innateSpell))) && !speciesCast) {
       patchSession({ feedback: { state: "error", message: "Privilegio non più disponibile. Riapri il lancio dalla scheda." } }, { clearFeedback: false });
       return null;
     }
@@ -715,10 +719,10 @@ export function bootSpellUnifiedPanel(
         source: state.slotSource,
         phase: state.session.phase,
       });
-    if ((speciesCast?.feature.id===CONSULT || speciesCast?.psiCost || isWarlockSpell(speciesCast?.feature) || Number.isInteger(speciesCast?.feature.innateSpell.ki)) && (cost.exhausted ||
+    if ((speciesCast?.feature.innateSpell.primalAwareness || speciesCast?.feature.id===CONSULT || speciesCast?.psiCost || isWarlockSpell(speciesCast?.feature) || Number.isInteger(speciesCast?.feature.innateSpell.ki)) && (cost.exhausted ||
       (speciesCast.feature.id === EMPTY_BODY && state.session.targetIds.length !== 1) ||
       (speciesCast.self && state.session.targetIds.some(id => id !== caster.id)))) {
-      patchSession({ feedback: { state: "error", message: cost.message || (speciesCast.feature.id===CONSULT ? "Lancia su te stesso." : Number.isInteger(speciesCast.feature.innateSpell.ki) ? "Questa capacità ha effetto solo sul Monaco." : "Questa supplica ha effetto solo su chi la lancia.") } }, { clearFeedback: false });
+      patchSession({ feedback: { state: "error", message: cost.message || (speciesCast.feature.innateSpell.primalAwareness || speciesCast.feature.id===CONSULT ? "Lancia su te stesso." : Number.isInteger(speciesCast.feature.innateSpell.ki) ? "Questa capacità ha effetto solo sul Monaco." : "Questa supplica ha effetto solo su chi la lancia.") } }, { clearFeedback: false });
       return null;
     }
     if (cost.exhausted && !await askCast(operation, {

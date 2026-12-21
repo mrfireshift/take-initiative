@@ -2,6 +2,7 @@ import { getSpellDefinition } from "./spells-srd.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { spellcastingProgression, spellSlotMaximums } from "./spellSlotCore.js";
 import { subclassGrantedSpells } from "./subclassSpellsCatalog.js";
+import { DRUIDIC_FOCUS } from "./rangerOptions.js";
 import { ADDITIONAL, extraRangerSpells, rangerSpells } from "./rangerSpellOptions.js";
 
 export function rangerSpellStatus(profile) {
@@ -30,6 +31,7 @@ export function rangerSpellStatus(profile) {
   if (tooHigh.length) warnings.push("Oltre il livello del Ranger · "+names(tooHigh)+".");
   const count=known.length;
   const summary="Ranger · "+(shared?"limite "+limit:count+"/"+limit)+" incantesimi fino al "+maximum+
-    "°. Esclusi trucchetti, concessioni di archetipo e aggiunte manuali. "+warnings.join(" ");
+    "°. Esclusi trucchetti, concessioni di archetipo e aggiunte manuali. "+
+    (enabled.has(DRUIDIC_FOCUS)?"Puoi usare un focus druidico per le componenti sostituibili. ":"")+warnings.join(" ");
   return {count,limit,maximum,shared,choices,tooHigh,outside,warnings,summary};
 }

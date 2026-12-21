@@ -149,7 +149,7 @@ import { STROKE, strokeAvailable } from "./rogueLuck.js";
 import { FERAL, invisibleLocations } from "./rangerSenses.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
 import { rangerTrainingView, terrains } from "./rangerTraining.js";
-import { rangerReplacedIds, TIRELESS as RANGER_TIRELESS } from "./rangerOptions.js";
+import { rangerReplacedIds, TIRELESS as RANGER_TIRELESS, RANGER_VERSATILITY } from "./rangerOptions.js";
 import { rangerEditor } from "./rangerTrainingControls.js";
 import { expertiseEditor, expertiseSummary } from "./classExpertiseControls.js";
 import { physicalChecks } from "./fighterCore.js";
@@ -2789,7 +2789,7 @@ function buildSpeciesSpellControls(feature, state) {
   button.type = "button";
   button.textContent = "Lancia";
   button.title = `Apri il pannello incantesimi · ${slot}`;
-  button.disabled = classFeatureMutating || ((feature.id===CONSULT || cast?.psiCost || ki > 0) && !(cast?.uses?.current >= (ki || 1)));
+  button.disabled = classFeatureMutating || ((feature.innateSpell.primalAwareness || feature.id===CONSULT || cast?.psiCost || ki > 0) && !(cast?.uses?.current >= (ki || 1)));
   button.addEventListener("click", async () => {
     if (!item) return;
     await openSpeciesSpell(feature);
@@ -4882,9 +4882,9 @@ function renderSpellbookSubclassHelp(draft) {
   const granted = subclassGrantedSpells(draft);
   const note = $("spellbookGrantedNote");
   note.hidden = !granted.length;
-  note.textContent = granted.length
-    ? `🔒 Sempre preparati da ${granted[0].source || "sottoclasse"} (si aggiornano con il livello, non si modificano qui): ${granted.map((entry) => spellbookSpell(entry.spellId).label).join(", ")}.`
-    : "";
+  const sources=[...new Set(granted.map(entry=>entry.source || "sottoclasse"))];
+  note.textContent = sources.map(source=>"🔒 "+source+" · "+granted.filter(entry=>(entry.source || "sottoclasse")===source)
+    .map(entry=>spellbookSpell(entry.spellId).label).join(", ")+".").join(" ");
   const suggestions = subclassSuggestedSpells(draft)
     .filter((entry) => !draftSpellbook.spellIds.includes(entry.spellId));
   const box = $("spellbookSuggestions");
@@ -6459,6 +6459,7 @@ function renderWarlockIncreases(build) {
   if (box.hidden) return;
   const title = document.createElement("span");
   title.textContent = milestones.join("° · ") + "° · indica il punteggio attuale. Applica un +2 oppure due +1, massimo 20. Se scegli un talento usa Talenti.";
+  if (features.some(f=>f.id===RANGER_VERSATILITY)) title.textContent+=" Versatilità Marziale · agli aumenti da Ranger puoi cambiare uno stile nella scheda.";
   if (features.some(f=>f.id===VERSATILITY)) title.textContent+=" Versatilità Marziale · a ogni aumento da Guerriero puoi sostituire uno stile o una manovra.";
   const fields = [0,1].map(i => {
     const key = document.createElement("select"), value = document.createElement("input");
@@ -6505,6 +6506,7 @@ function previewClassSpells() {
   renderWarlockIncreases({characterBuild:collectCharacterBuildEditor(),classFeaturesConfigured:true,enabledClassFeatureIds:[...draftEnabledFeatureIds]});
   renderSpellbookSubclassHelp({
     ...profile,
+    rangerTraining:rangerDraft?.collect() ?? profile?.rangerTraining,
     characterBuild: collectCharacterBuildEditor(),
     classFeaturesConfigured: true,
     enabledClassFeatureIds: [...draftEnabledFeatureIds],
@@ -7403,7 +7405,7 @@ function setEditing(active) {
   for (const field of PASSIVE_SKILL_FIELDS) $(`${field}Input`).value = profile[field] ?? "";
   $("speedInput").value = profile.speed ?? "";
   expertiseDraft=expertiseEditor($("expertiseEditor"),profile,syncExpertise);
-  rangerDraft=rangerEditor($("rangerTrainingEditor"),profile,syncExpertise);
+  rangerDraft=rangerEditor($("rangerTrainingEditor"),profile,previewClassSpells,id=>spellbookSpell(id)?.label || id);
   $("zealotDamage").value = profile.zealotDamage || "";
   $("barbarianEquipment").value = profile.barbarianEquipment || "";
   for (const key of ["str","con"]) $("score-"+key).value=profile.barbarianScores?.[key] ?? "";

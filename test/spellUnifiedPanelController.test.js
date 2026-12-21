@@ -1820,3 +1820,37 @@ test("R6c · il pannello offre la condivisione solo sul Ranger, richiede la scel
   assert.equal(requests.length,1,panel.state.session.feedback.message);
   assert.deepEqual(requests[0].targetIds,[owner.id,pet.id]);
 });
+
+test("R9d · lancio gratuito dal Ranger, annullato se cambiano gli usi o il privilegio",async t=>{
+  const provider=createProvider(),requests=[];
+  const [owner]=await provider.getCasters();
+  const id="ranger-primal-awareness",spellId="speak-with-animals",featureId=id+"-"+spellId;
+  const old=sdkStub.scene.items.getItems;
+  t.after(()=>{sdkStub.scene.items.getItems=old;});
+  const meta=owner.metadata[META_KEY];
+  const card={characterBuild:[{classId:"ranger",level:3}],abilityModifiers:{wis:3},
+    classFeaturesConfigured:true,enabledClassFeatureIds:[id,"ranger-incantesimi"]};
+  Object.assign(meta,{attitude:"pc",initiativeCard:card,classFeatureState:{resources:{}}});
+  sdkStub.scene.items.getItems=async ids=>ids.includes(owner.id)?[owner]:[];
+  const {speciesSpellActionId}=await import("../src/speciesInnateSpellCore.js");
+  const {root,panel}=boot({provider,broadcast:new FakeBroadcast(),route:{status:"ready",spellId,
+    quickActionId:speciesSpellActionId(featureId),session:{casterId:owner.id,slotLevel:1,targetIds:[owner.id]}},
+    lifecycleExecutor:async request=>{requests.push(request);return request.targetIds;}});
+  t.after(()=>panel.destroy());
+  await settle();
+  const cast=async()=>{await requiredNode(root,'[data-primary-action="apply"]').click();await settle(14);};
+  card.enabledClassFeatureIds=["ranger-consapevolezza-primordiale"];
+  await cast();
+  assert.equal(requests.length,0);
+  assert.match(panel.state.session.feedback.message,/non più disponibile/);
+  card.enabledClassFeatureIds=[id,"ranger-incantesimi"];
+  meta.classFeatureState.resources[featureId+"-usi"]={current:0,maximum:1};
+  await cast();
+  assert.equal(requests.length,0);
+  assert.match(panel.state.session.feedback.message,/Uso gratuito/);
+  delete meta.classFeatureState.resources[featureId+"-usi"];
+  await cast();
+  assert.equal(requests.length,1,panel.state.session.feedback.message);
+  assert.deepEqual(requests[0].extraOperations.map(op=>op.pool.id),[featureId+"-usi"]);
+  assert.equal(requests[0].castContext.slotLevel,1);
+});

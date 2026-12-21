@@ -6,6 +6,7 @@ import { sanitizeCharacterBuild } from "./classFeatureCore.js";
 
 import { KNOWLEDGE } from "./barbarianOptions.js";
 import { CARVER } from "./runeKnight.js";
+import { RANGER_STYLE } from "./rangerOptions.js";
 import { IRON_MIND } from "./rangerGloom.js";
 import { needsCourtSave } from "./characterDerivedStatsCore.js";
 import { COURT, SAMURAI_SKILL, CAVALIER_SKILL, LORE, ARCANE_SHOT, STYLE, TECHNIQUE } from "./classProgression.js";
@@ -24,6 +25,7 @@ const limits = new Map([
   [ARCANE_SHOT,[3,3,7,10,15,18]],
   ["stregone-metamagia", [3, 3, 10, 17]],
   ["guerriero-stile-di-combattimento", [1]],
+  [RANGER_STYLE,[2]],
   ["guerriero-maestro-di-battaglia-manovre", [3, 3, 3, 7, 7, 10, 10, 15, 15]],
   [DISCIPLINES, [3, 3, 6, 11, 17]],
   [TOTEM + "-spirito-totemico", [3]],
@@ -107,6 +109,12 @@ export function classChoiceStatus(profile) {
     }
     if (parent===LORE && chosen.filter(f=>f.grantedCantrip).length!==1)
       warnings.push("Scegli una competenza e un trucchetto.");
+    if (parent===RANGER_STYLE) for (const f of chosen) {
+      const slug=f.id.slice(parent.length+1);
+      const duplicate=[...enabled].some(id=>id!==f.id && id.endsWith("-stile-di-combattimento-"+slug))
+        || profile.feats?.some?.(feat=>feat.id==="rudimenti-da-guerriero" && featChosenOptionIds(feat).includes(slug));
+      if (duplicate) warnings.push(f.name+" già scelto. Seleziona un altro stile.");
+    }
     if (parent===STYLE && enabled.has(TECHNIQUE)) {
       const picked=available.filter(f=>f.parentFeatureId===TECHNIQUE && enabled.has(f.id));
       if (picked.length!==1) warnings.push("Scegli una manovra per Tecnica Superiore.");
