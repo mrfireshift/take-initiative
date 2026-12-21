@@ -1,3 +1,4 @@
+import { tidePool, dispersePool, withSwarmRules } from "./rangerSwarm.js";
 import { withFeyMagic } from "./rangerFeyMagic.js";
 import { withHunterSense, hunterPool } from "./rangerHunterSense.js";
 import { optionalRangerFeatures, rangerReplacedIds, tirelessPool, veilPool, foePool, primalPools } from "./rangerOptions.js";
@@ -51,7 +52,7 @@ const CLASS_FEATURE_ENDS_ON_ATTACK = Object.freeze({
   "ladro-lama-spirituale-velo-psichico": "damage-or-save",
 });
 export const CLASS_FEATURES = Object.freeze(
-  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...optionalBarbarianFeatures, optionalAim, ...optionalRangerFeatures, ...ironChoices, ...additionalManeuvers, ...optionalFighterFeatures].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map(withRuneRules).map(withPsiRules).map(withBeastRules).map(withWildRules).map(withRogueRules).map(withPrimevalAwareness).map(withCompanionRules).map(withGloomRules).map(withHunterSense).map(withFeyMagic).map((feature) => Object.freeze(
+  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...optionalBarbarianFeatures, optionalAim, ...optionalRangerFeatures, ...ironChoices, ...additionalManeuvers, ...optionalFighterFeatures].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map(withRuneRules).map(withPsiRules).map(withBeastRules).map(withWildRules).map(withRogueRules).map(withPrimevalAwareness).map(withCompanionRules).map(withGloomRules).map(withHunterSense).map(withFeyMagic).map(withSwarmRules).map((feature) => Object.freeze(
     Object.hasOwn(CLASS_FEATURE_ENDS_ON_ATTACK, feature?.id) ? { ...feature, endsOnAttack: CLASS_FEATURE_ENDS_ON_ATTACK[feature.id] } : feature))
 );
 export const TECHNIQUES = Object.freeze(techniqueOptions(CLASS_FEATURES).map(Object.freeze));
@@ -62,7 +63,7 @@ export const CLASS_FEATURE_SUBCLASSES = Object.freeze(
   (Array.isArray(catalog.subclasses) ? catalog.subclasses : []).map(Object.freeze)
 );
 export const CLASS_FEATURE_RESOURCE_POOLS = Object.freeze(
-  [...catalog.resourcePools.filter(pool=>pool.id!==STORM+"-usi").map(rogueRecovery), ...runePools(CLASS_FEATURES), ...psiPools, huntPool, bolsterRecipientPool, eyePool, ghostPool, hunterPool, tirelessPool, veilPool, foePool, ...primalPools, soulRecoveryPool, ...cavalierPools, techniquePool, ...monkPools, ...warlockPools(CLASS_FEATURES)].map(Object.freeze)
+  [...catalog.resourcePools.filter(pool=>pool.id!==STORM+"-usi").map(rogueRecovery), ...runePools(CLASS_FEATURES), ...psiPools, huntPool, bolsterRecipientPool, eyePool, ghostPool, hunterPool, tidePool, dispersePool, tirelessPool, veilPool, foePool, ...primalPools, soulRecoveryPool, ...cavalierPools, techniquePool, ...monkPools, ...warlockPools(CLASS_FEATURES)].map(Object.freeze)
 );
 
 // Lot F9 of docs/STUDIO_TALENTI.md: the options a feat borrows from a class (a fighting style, an invocation), each a

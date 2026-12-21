@@ -11,6 +11,7 @@ import { HAND, TRICK } from "./arcaneTrickster.js";
 import { SOUL_POWER, SOUL_DICE, PSI_TELEPORT, GUIDED, soulDie, BLADES, bladeId, isBlade, isSecondBlade } from "./soulknife.js";
 import { COUNTER, defendedPrey } from "./rangerSlayerDefense.js";
 import { companionOf, PRIMAL_BEAST } from "./rangerCompanionLink.js";
+import { TIDE } from "./rangerSwarm.js";
 import { NATURES_VEIL } from "./rangerOptions.js";
 import { PLANAR, ETHEREAL, PREY, DISTANT, HORIZON, distantMode, distantProgress, distantAttack } from "./rangerHorizon.js";
 import { DREAD, GLOOM, STALKER, dreadMode, gloomAttack } from "./rangerGloom.js";
@@ -42,7 +43,7 @@ const FLURRY = "monaco-ki-raffica-di-colpi";
 import { ZEALOUS } from "./zealot.js";
 import { WILD_REPEAT } from "./barbarianWild.js";
 import { PULSE } from "./stormHerald.js";
-const BONUS = new Map([[NATURES_VEIL,"veil"],[PLANAR,"planar"],[ETHEREAL,"ethereal"],[PREY,"prey"],[GHOST_WALK,"ghost"],[ELEGANT,"elegant"],[DETAILS,"details"],[STUDY,"study"],[HAND,"mageHand"],[TRICK,"distract"],["ladro-furfante-mani-veloci","hands"],["ladro-azione-scaltra","cunning"],["ranger-svanire","vanish"],["ladro-pianificatore-maestro-di-tattiche","tactics"],
+const BONUS = new Map([[TIDE,"tide"],[NATURES_VEIL,"veil"],[PLANAR,"planar"],[ETHEREAL,"ethereal"],[PREY,"prey"],[GHOST_WALK,"ghost"],[ELEGANT,"elegant"],[DETAILS,"details"],[STUDY,"study"],[HAND,"mageHand"],[TRICK,"distract"],["ladro-furfante-mani-veloci","hands"],["ladro-azione-scaltra","cunning"],["ranger-svanire","vanish"],["ladro-pianificatore-maestro-di-tattiche","tactics"],
   [AIM,"aim"],[ZEALOUS,"zealous"],[PULSE,"stormAura"],[WILD_REPEAT,"wildSurge"],[WOLF_TRIP,"wolf"],[EAGLE_SPIRIT,"eagle"],["barbaro-ira","rage"],[BULWARK,"bulwark"],[ADEPT,"leap"],[POWER,"recover"],[SOUL_POWER,"recover"],[PSI_TELEPORT,"psiTeleport"],[GIANT,"giant"],[FROST,"frost"],[HILL,"hill"],[STORM,"storm"],[SPIRIT,"spirit"],[BOND,"bond"],[SECOND_WIND,"windHeal"],[ARMS,"astral"],[VISAGE,"astral"],[AWAKENED,"astral"],[ARC,"arc"],[SHIELD,"light"],[SHOT,"shot"],[SHARPEN,"sharpen"],[SHADOW_STEP,"shadow"],[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
 const has = (card,id) => getEnabledClassFeatures(card).some(f => f.id === id);
 const martial = card => card.monkEquipment === "martial" && has(card,"monaco-arti-marziali");

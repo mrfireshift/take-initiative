@@ -17,7 +17,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
 | Barbaro | [BA0–BA10](Completamento-Barbaro.md) conclusi. Sette cammini, 76 voci e 140 profili verificati. |
 | Ladro | [L0–L10](Completamento-Ladro.md) conclusi. Nove archetipi e 180 profili verificati. |
-| Ranger | [R0–R11f](Completamento-Ranger.md) conclusi. Seguono Marea Avvolgente e Dispersione Brulicante. |
+| Ranger | [R0–R11](Completamento-Ranger.md) conclusi. Resta la verifica finale del catalogo esteso. |
 | Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
 | Bardo | Maestria condivisa con il Ladro in L1. Verificare Ispirazione, Segreti Magici e fonti degli incantesimi. |
 | Chierico | Verificare domini, Incanalare Divinità, distruzione dei non morti e riposi. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Ranger, R11** · In Dispersione Brulicante il GM verifica visibilità e danni risolti al tavolo. Per i danni del plugin la reazione applica la resistenza e abilita il teletrasporto fino a fine turno.
 
 - **Ranger, R11f** · Per gli spostamenti di Sciame Riunito aperti da Capacità il tavolo conferma il colpo e l’esito del TS. La mappa verifica distanza e spazio disponibile.
 

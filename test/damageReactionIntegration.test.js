@@ -474,3 +474,24 @@ test("R8e · Difesa Spettrale dimezza i danni e Annulla ripristina PF e reazione
   assert.equal(meta("r").hp,30);
   assert.deepEqual(pills("r"),[]);
 });
+
+test("R11h · Dispersione Brulicante dimezza, spende un uso e lascia un solo teletrasporto da scegliere",async()=>{
+  const subclassId="ranger-custode-degli-sciami",featureId=subclassId+"-dispersione-brulicante",pool=featureId+"-usi";
+  const keeper={characterBuild:[{classId:"ranger",level:15,subclassId}]};
+  const hit=()=>attack("r",11,[{reactionId:"swarming-dispersal",reactorId:"r",reactorName:"r",featureId}]);
+  const reset=(current)=>resetScene([token("goblin",7,7,{attitude:"enemy",initiativeCard:goblinCard}),
+    token("r",30,30,{attitude:"pc",initiativeCard:keeper,classFeatureState:{version:1,resources:{[pool]:{current,maximum:5}},instances:[]}})]);
+  await reset(0);
+  await assert.rejects(hit(),/esaurit|disponibile/);
+  assert.equal(meta("r").hp,30);
+  await reset(2);
+  await hit();
+  assert.equal(meta("r").hp,25);
+  assert.equal(meta("r").classFeatureState.resources[pool].current,1);
+  assert.deepEqual(pills("r"),["Dispersione Brulicante","Reazione usata"]);
+  await assert.rejects(hit());
+  await undoLast();
+  assert.equal(meta("r").hp,30);
+  assert.equal(meta("r").classFeatureState.resources[pool].current,2);
+  assert.deepEqual(pills("r"),[]);
+});

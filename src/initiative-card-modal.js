@@ -158,7 +158,7 @@ import { rangerSpellStatus } from "./rangerSpells.js";
 import { ADDITIONAL as RANGER_ADDITIONAL } from "./rangerSpellOptions.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
 import { colossusReach } from "./transformationTokenSizeCore.js";
-import { MIGHTY, PUSH_SWARM, STEP_SWARM } from "./rangerSwarm.js";
+import { MIGHTY, PUSH_SWARM, STEP_SWARM, DISPERSE } from "./rangerSwarm.js";
 import { MISTY_WANDERER } from "./rangerFeyMagic.js";
 import { TWIST, rangerSpellDC } from "./rangerHunterDefense.js";
 import { coverSave, BULWARK, POWER, MIND, LEAP, MOVING, leapRange } from "./psiWarrior.js";
@@ -2678,6 +2678,15 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
     } else note.textContent=start+"Spostati in orizzontale fino a 1,5 m."+
       (mighty?" Mezza copertura fino all’inizio del prossimo turno.":"");
   }
+  let externalDispersal=false;
+  if (score.id===DISPERSE) {
+    const meta=item?.metadata?.[META_KEY];
+    const pending=(meta?.conditions?.instances ?? meta?.conditions ?? []).some(c=>c.effectId===DISPERSE && c.active!==false);
+    externalDispersal=!pending;
+    note.textContent=(pending?"Resistenza già applicata. ":"Per danni risolti al tavolo applica resistenza solo a quei danni. ")+
+      "Scegli uno spazio libero visibile entro 9 m.";
+    place.textContent=pending?"Completa teletrasporto":"Reazione e uso · teletrasporta";
+  }
   if (score.id===MISTY_WANDERER) {
     note.textContent="Solo per un lancio già risolto al tavolo. Sposta le pedine senza spendere usi o slot. Il passeggero selezionato resta sullo stesso lato.";
     place.textContent="Solo spostamento · 9 m";
@@ -2710,7 +2719,7 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
       return;
     }
     const position = await pickFeatureCell(score.place === "push" ? targetIds[0] : sourceId, speciesTeleportRuleId({ speciesTeleport: { rangeFeet } }), { cancelled: `${score.name}: annullato.` });
-    if (position) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, position, targetIds, manualSpeed, prone:knockDown }), `${score.name}: fatto.`);
+    if (position) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, position, targetIds, manualSpeed, prone:knockDown, externalDispersal }), `${score.name}: fatto.`);
   });
   controls.append(note);
   if (walk) controls.append(walk);
@@ -4613,6 +4622,10 @@ function renderClassFeatures() {
             appendFeatureControl(classFeatureButton("Usa "+feature.name,form.note,
               ()=>activateClassFeature({sourceId:item.id,featureId:feature.id,value:Number(die.value),
                 ...(form.check?{checkTotal:extra.value}:{}),...(form.swap?{armorRecipient:extra.value}:{})}),feature.name+" · applicato."));
+          } else if (feature.id===DISPERSE) {
+            const note=document.createElement("small");
+            note.textContent="Per i danni del plugin scegli Dispersione Brulicante tra le reazioni, poi completa il teletrasporto qui.";
+            appendFeatureControl(note);
           } else if (feature.id===BOND) {
             const weapons=bondedWeapons(profile.quickActions);
             const note=document.createElement("small");

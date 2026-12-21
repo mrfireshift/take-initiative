@@ -15,7 +15,8 @@ import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { psiDie } from "./psiWarrior.js";
 import { characterClassLevel } from "./classFeatureCore.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
-import { planReactionSpend } from "./reactionTrackerCore.js";
+import { DISPERSE } from "./rangerSwarm.js";
+import { planReactionSpend, reactionAppliedAt } from "./reactionTrackerCore.js";
 import { spellSlotPoolId, spellSlotStatus } from "./spellSlotCore.js";
 import { spellSlotSpendOperation } from "./spellSlotSpendCore.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
@@ -157,6 +158,17 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
   }
   const operations = [...spend.operations];
   const opId = text(operationId) || `damage-reaction:${reactorItem.id}:${entry.id}`;
+  if (feature.id===DISPERSE) {
+    const id=reactorItem.id;
+    if (!creatureCanReact(reactorItem) || (reaction.targetId && reaction.targetId!==id) ||
+        (reaction.reactorId && reaction.reactorId!==id) || reactions.filter(r=>r.reactorId===id).length>1)
+      return {ok:false,operations:[],message:"Dispersione Brulicante protegge solo il Ranger con una reazione disponibile."};
+    const appliedAt=reactionAppliedAt(initiativeState);
+    operations.push({type:"condition:add",targetIds:[id],conditionName:"Dispersione Brulicante",
+      instanceIds:{[id]:opId+":step"},options:{type:"automatic",effectId:DISPERSE,sourceId:id,sourceName:name,
+        manualRemoval:true,appliedAt,effectDetail:"Scegli subito una casella libera visibile entro 9 m dalla scheda del Ranger.",
+        expiry:appliedAt.actorId?{mode:"turn-end",actorId:appliedAt.actorId,actor:"source",remaining:1}:{mode:"manual"}}});
+  }
   if (Number.isInteger(entry.effect?.perSlotLevel)) {
     const poolId = spellSlotPoolId(reaction?.slotLevel);
     const slot = spellSlotStatus(card.characterBuild, meta.classFeatureState?.resources).find((row) => !row.pact && row.poolId === poolId);
@@ -175,7 +187,7 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
     const amount = cost.variable === true ? 1 : Math.max(1, Math.floor(Number(cost.amount) || 1));
     operations.push({ type: "class-feature:adjust-resource", operationId: `${opId}:resource`, sourceId: reactorItem.id, pool,
       characterBuild: card.characterBuild, abilityModifiers: card.abilityModifiers || null, adjustment: { delta: -amount },
-      ...(["protective-field","magic-users-nemesis"].includes(entry.id)?{requireAvailable:true}:{}) });
+      ...(["protective-field","magic-users-nemesis","swarming-dispersal"].includes(entry.id)?{requireAvailable:true}:{}) });
   }
   return { ok: true, operations, message: "" };
 }

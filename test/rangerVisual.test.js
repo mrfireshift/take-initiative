@@ -109,6 +109,10 @@ const effects = await import("../src/effectsMutations.js");
 const historyOwner = await import("../src/historyOwner.js");
 const { activateClassFeature, deactivateClassFeature, showClassFeatureVisual, placeClassFeatureVisual, placeTargetIds } = await import("../src/classFeatureRuntime.js");
 const { createPcAttackRuntime } = await import("../src/pcAttackExecution.js");
+test.before(async()=>{
+  assert.equal(await historyOwner.mountHistoryOwner(), true);
+  assert.equal(await effects.mountEffectsMutationCoordinatorService(), true);
+});
 test.after(() => { effects.unmountEffectsMutationCoordinatorService(); historyOwner.unmountHistoryOwner(); });
 
 const at = (tokenId, x, y = 75) => ({ id: tokenId, center: { x, y }, diameter: 150 });
@@ -247,8 +251,6 @@ test("the blows: the gaze of the fey, the ghostly guard, the blades that pass ov
 });
 
 test("from the sheet: the prey, the second one within the session, and the loops found again", async () => {
-  assert.equal(await historyOwner.mountHistoryOwner(), true);
-  assert.equal(await effects.mountEffectsMutationCoordinatorService(), true);
   const prey = async (targetId) => {
     fresh("slayer");
     await activateClassFeature({ sourceId: "slayer", featureId: PREY, targetIds: [targetId] });
@@ -426,7 +428,7 @@ test("R11f · spinta, TS riuscito e passo condividono l’uso in turno e Annulla
   assert.equal(available(),false);
   await undoLastHistoryEntry();
   await until(()=>item("ogre").position.y===0,"annulla spinta");
-  assert.ok(!meta("ogre").conditions.instances.some(c=>c.condition==="Prono"));
+  assert.ok(!meta("ogre").conditions?.instances?.some(c=>c.condition==="Prono"));
   await step();
   await until(()=>item("keeper").position.y===150,"passo");
   const ranger=meta("keeper");
@@ -442,4 +444,35 @@ test("R11f · spinta, TS riuscito e passo condividono l’uso in turno e Annulla
   await until(()=>item("keeper").position.y===0,"annulla passo");
   assert.equal(coverSave(meta("keeper"),"dex",4),4);
   away();
+});
+
+test("R11h · il passo dopo la resistenza chiude la scelta senza spendere una seconda reazione",async()=>{
+  fresh("keeper");
+  turnOf(["ogre","keeper"],7);
+  const spend=(await import("../src/reactionFeatureRuntime.js")).planReactionFeatureSpend({
+    reactorItem:item("keeper"),initiativeState:scene.metadata[ID+"/state"],operationId:"swarm-step",
+    reaction:{featureId:DISPERSE,reactionId:"swarming-dispersal",reactorId:"keeper",targetId:"keeper"}});
+  assert.ok(spend.ok,spend.message);
+  await effects.runEffectsMutation(spend.operations,{commandId:"swarm-reaction",kind:"condition",targetIds:["keeper"]});
+  const left=()=>meta("keeper").classFeatureState.resources[DISPERSE+"-usi"]?.current;
+  const waiting=()=>meta("keeper").conditions.instances.some(i=>i.effectId===DISPERSE);
+  assert.equal(left(),5);
+  assert.ok(waiting());
+  const jump=x=>placeClassFeatureVisual({sourceId:"keeper",featureId:DISPERSE,position:{x,y:150}});
+  await assert.rejects(jump(1200),/9 m/);
+  assert.ok(waiting());
+  await jump(450);
+  await until(()=>item("keeper").position.x===450,"dispersione");
+  assert.equal(left(),5);
+  assert.ok(!waiting());
+  await assert.rejects(jump(300),/reazione/);
+  await assert.rejects(placeClassFeatureVisual({sourceId:"keeper",featureId:DISPERSE,
+    position:{x:150,y:150},externalDispersal:true}),/reazione/);
+  fresh("keeper");
+  turnOf(["ogre","keeper"],8);
+  await placeClassFeatureVisual({sourceId:"keeper",featureId:DISPERSE,position:{x:150,y:150},externalDispersal:true});
+  await until(()=>item("keeper").position.x===150,"dispersione esterna");
+  assert.equal(left(),5);
+  assert.ok(!waiting());
+  assert.ok(meta("keeper").conditions.instances.some(i=>i.condition==="Reazione usata"));
 });

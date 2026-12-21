@@ -30,7 +30,7 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 | R8 | Completato | [Viandante dell’Orizzonte](https://dnd5e.wikidot.com/ranger:horizon-walker) e [Uccisore di Mostri](https://dnd5e.wikidot.com/ranger:monster-slayer). Marchi, danni, conversione di tipo, teletrasporti, informazioni, difese e interruzioni. |
 | R9 | Completato | Opzioni di Tasha disattivate in partenza. Sostituzioni di Nemico Prescelto, Esploratore Nato, Consapevolezza Primordiale e Nascondersi in Piena Vista. Ampliamento della lista anticipato in R2b, focus, nuovi stili e versatilità. |
 | R10 | Completato | [Compagno Primordiale](https://dnd5e.wikidot.com/ranger:beast-master) di Tasha. Tre forme, statistiche derivate, comandi alternativi, sostituzione del compagno PHB, ripristino e morte. |
-| R11 | R11a–R11f completati | [Viandante Fatato](https://dnd5e.wikidot.com/ranger:fey-wanderer) e [Custode degli Sciami](https://dnd5e.wikidot.com/ranger:swarmkeeper). Prove sociali, danni, evocazione, TS, condizioni, movimento, copertura e reazioni. |
+| R11 | Completato | [Viandante Fatato](https://dnd5e.wikidot.com/ranger:fey-wanderer) e [Custode degli Sciami](https://dnd5e.wikidot.com/ranger:swarmkeeper). Prove sociali, danni, evocazione, TS, condizioni, movimento, copertura e reazioni. |
 | R12 | Aperto | Verifica del catalogo esteso, tutti i livelli e le scelte, multiclasse, importazione, riposi e annullamento. Trasferire le questioni residue al registro comune. |
 
 ## R1 · nemici e ambienti
@@ -234,3 +234,9 @@ Il promemoria del vantaggio contro Affascinato e Spaventato compare anche nei pa
 - La spinta controlla la destinazione entro 4,5 m in orizzontale. Il GM registra il TS Forza contro la CD del Ranger. Un successo consuma l’uso senza spostare la creatura. Dall’11° su un fallimento si può anche applicare Prono.
 - Lo spostamento del Ranger entro 1,5 m in orizzontale assegna dall’11° mezza copertura fino all’inizio del suo prossimo turno. Il +2 a CA e TS Destrezza non si somma alla stessa copertura già presente.
 - [Attacchi](../../test/pcAttackRiders.test.js) e [mappa](../../test/rangerVisual.test.js). In Chrome sul VTT, verificati CD 16 e uso registrato per un TS superato. Entrambe le build riuscite. Su 8153 test, Owlbear ne supera 8144 e ne salta 9, VTT ne supera 8152 e ne salta uno.
+
+## R11g–R11h · Marea Avvolgente e Dispersione Brulicante
+
+- Dal 7° livello il volo di 3 m con fluttuazione costa un’azione bonus e un uso. Il tracker lo termina dopo dieci round o in caso di incapacitazione.
+- Dal 15° il pannello dei danni applica la resistenza al solo danno che ha provocato la reazione. Fino a fine turno, Completa teletrasporto in Capacità consente di scegliere uno spazio libero visibile entro 9 m senza una seconda spesa. Per i danni già risolti al tavolo il comando separato registra reazione e uso insieme allo spostamento. Ogni privilegio ha una riserva distinta pari alla competenza, ripristinata al riposo lungo.
+- [Durata](../../test/rangerSwarm.test.js), [reazione e annullamento](../../test/damageReactionIntegration.test.js) e [mappa](../../test/rangerVisual.test.js). In Chrome sul VTT, verificati azione bonus, passaggio da 5 a 4 usi e 10 round. Nei test di integrazione 11 danni diventano 5 e l’annullamento ripristina danno, riserva e reazione. Entrambe le build riuscite. Su 8157 test, Owlbear ne supera 8148 e ne salta 9, VTT ne supera 8156 e ne salta uno.

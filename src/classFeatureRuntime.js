@@ -39,7 +39,7 @@ import {
 import { calculateQuickHPChange, QUICK_HP_MODES, quickHPTempHpPatchField } from "./quickHpCore.js";
 import { getInitiativeCard, initiativeCardBaseExhaustion } from "./initiativeCards.js";
 import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
-import { PUSH_SWARM, STEP_SWARM } from "./rangerSwarm.js";
+import { PUSH_SWARM, STEP_SWARM, TIDE, DISPERSE } from "./rangerSwarm.js";
 import { TWIST, rangerSpellDC } from "./rangerHunterDefense.js";
 import { TIRELESS } from "./rangerOptions.js";
 import { getConditionInstances, refreshConditionLabels } from "./conditions.js";
@@ -854,7 +854,7 @@ export const placeTargetIds = async (sourceId, featureId) => {
 // A feature used at a point chosen on the map (place). The leap moves the token there, the swarm carries a creature (push) or
 // the Ranger (step), in one command that Undo puts back; the spirit waits there until it bursts (burstPlacedFeature). mark and
 // cube only show their clips: at that point, or across the cube drawn there (area: the area tool's preview).
-export async function placeClassFeatureVisual({ sourceId, featureId, position, area = null, targetIds = [], manualSpeed, trackOnly=false, prone=false } = {}) {
+export async function placeClassFeatureVisual({ sourceId, featureId, position, area = null, targetIds = [], manualSpeed, trackOnly=false, prone=false, externalDispersal=false } = {}) {
   const score = directionFor(featureId);
   if (!score?.place) throw new Error("Questa capacità non ha un punto da scegliere.");
   const cube = score.place === "cube" ? cubePreview(area || {}) : null;
@@ -906,6 +906,36 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
   const ally = score.place === "leap" ? otherItem : null;
   const bounds = trackOnly ? null : await OBR.scene.items.getItemBounds([carried.id]).catch(() => null);
   let operations=[], swarmTurn=null,swarmState=null;
+  if (featureId===DISPERSE) {
+    if (targetIds.length) throw new Error("Dispersione Brulicante sposta solo il Ranger.");
+    const [turn,dpi,scale,items,{measureItems},{hasEffectiveCondition}]=await Promise.all([
+      currentTurnState(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),OBR.scene.items.getItems(),
+      import("./distance3d.js"),import("./conditionRulesCore.js")]);
+    if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+    const meta=sourceItem.metadata[META_KEY],pills=conditionInstancesForMeta(meta);
+    if (!getEnabledClassFeatures(meta.initiativeCard || {}).some(f=>f.id===featureId))
+      throw new Error("Dispersione Brulicante non disponibile.");
+    const pending=pills.find(c=>c.effectId===featureId && c.active!==false);
+    if (hasEffectiveCondition(pills,"Accecato") || astralState(sourceItem).blocked)
+      throw new Error("Devi poter vedere la destinazione e agire.");
+    const cells=spellAreaGridCells({value:9,unit:"m"},scale.parsed);
+    if (!sourceItem.position || !classFeatureTargetWithinRange({position:sourceItem.position,size:1},{position:point,size:1},cells,dpi))
+      throw new Error("Scegli uno spazio entro 9 m.");
+    if (items.some(i=>i.id!==sourceId && i.position && i.layer==="CHARACTER" && !i.attachedTo &&
+      measureItems({...sourceItem,position:point},i,{dpi,multiplier:1}).spatial<0.9)) throw new Error("La destinazione è occupata.");
+    if (turn.turnKey) distantTurn=turn.state;
+    if (pending) {
+      if ((pending.appliedAt?.turnKey || "")!==turn.turnKey) throw new Error("Il turno della reazione è terminato.");
+      operations.push({type:"condition:remove-instances",removals:[{itemId:sourceId,instanceId:pending.id}]});
+    } else {
+      if (!externalDispersal) throw new Error("Nessuna reazione da completare.");
+      const {planReactionFeatureSpend}=await import("./reactionFeatureRuntime.js");
+      const spend=planReactionFeatureSpend({reactorItem:sourceItem,initiativeState:turn.state,operationId:eventId,
+        reaction:{featureId,reactionId:"swarming-dispersal",reactorId:sourceId,targetId:sourceId}});
+      if (!spend.ok) throw new Error(spend.message);
+      operations.push(...spend.operations.filter(op=>op.options?.effectId!==DISPERSE));
+    }
+  }
   if (featureId===PUSH_SWARM || featureId===STEP_SWARM) {
     if (targetIds.length!==(featureId===PUSH_SWARM?1:0)) throw new Error(score.placeHint);
     const [turn,dpi,scale,items,{swarmMove}]=await Promise.all([currentTurnState(),OBR.scene.grid.getDpi(),
@@ -952,6 +982,9 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
       targetIds: [...new Set([...(operations.length?[sourceId]:[]),...(nemesis?.ids || []),...moves.map(move=>move.targetId)])], sceneEpoch,
       sideEffects: trackOnly || nemesis?.blocked?[]:moves,
       ...(wild ? {sceneMetadataPreconditions:wild.sceneMetadataPreconditions,metadataPatches:[{id:sourceId,fields:wild.fields}]} : {}),
+      ...(featureId===DISPERSE ? {metadataPatches:[{id:sourceId,fields:{
+        conditions:{mode:"assert",expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"conditions")},
+        initiativeCard:{mode:"assert",expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"initiativeCard")}}}]} : {}),
       ...(swarmState ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:swarmTurn[field]})),
         metadataPatches:[{id:sourceId,fields:{pcAttackState:{mode:"set",value:swarmState,
           expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"pcAttackState")}}}]} : {}),
@@ -962,7 +995,7 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
       history: { kind: "class-feature", label, payload: {} } });
     requireAppliedEffectsMutation(mutation);
     if (operations.length && [PUSH_SWARM,STEP_SWARM].includes(featureId)) await refreshConditionLabels([sourceId,...targetIds]);
-    if (featureId===LEAP || nemesis?.ids.length) await refreshConditionLabels([sourceId,...(nemesis?.ids || [])]);
+    if (featureId===LEAP || featureId===DISPERSE || nemesis?.ids.length) await refreshConditionLabels([sourceId,...(nemesis?.ids || [])]);
     return shown;
   }
   if (wild) {
@@ -3085,6 +3118,7 @@ export async function activateClassFeature({
   if (feature.id===EAGLE_SPIRIT && profile.barbarianEquipment==="heavy") throw new Error("Spirito dell’Aquila non disponibile in armatura pesante.");
   if (feature.id===FANATIC && !getClassFeatureState(sourceItem).instances.some(i=>i.featureId==="barbaro-ira"))
     throw new Error("Concentrazione Fanatica richiede Ira attiva.");
+  if (feature.id===TIDE && astralState(sourceItem).blocked) throw new Error("Non puoi volare mentre sei incapacitato.");
   if (feature.id===ZEALOUS && astralState(sourceItem).blocked) throw new Error("Non puoi gridare mentre sei incapacitato.");
   if (feature.id==="barbaro-ira" && astralState(sourceItem).blocked) throw new Error("Non puoi entrare in Ira mentre sei incapacitato.");
   if (feature.id===HUNT) {
@@ -3780,7 +3814,7 @@ export async function activateClassFeature({
       label: resistedTwist ? "Scambio Seducente · TS superato o immunità" : panacheFailed ? "Spavalderia · nessun effetto" : studyFailed ? "Combattimento Intuitivo · prova fallita" : backlash ? "Reazione Instabile · "+(backlash.trigger==="damage"?"danno subito":"TS fallito") : `Capacità: ${feature.name}`,
       ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(backlash || stone || reckless || presence || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(backlash || stone || reckless || presence || actionPatch || (feature.id===TWIST && turnState.turnKey) || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY,TIDE].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,

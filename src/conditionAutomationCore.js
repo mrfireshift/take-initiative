@@ -1,3 +1,4 @@
+import { TIDE } from "./rangerSwarm.js";
 import { BULWARK } from "./psiWarrior.js";
 import { MARK, MARK_ATTACK } from "./classProgression.js";
 import { conditionKey, hasEffectiveCondition } from "./conditionRulesCore.js";
@@ -53,7 +54,7 @@ export function getPotentialConditionAutomationChanges(items = [], itemIds = [],
   };
 }
 
-const endsMark=(c,ids)=>[MARK,MARK_ATTACK,BULWARK].includes(c?.effectId) && ids.has(c.sourceId);
+const endsMark=(c,ids)=>[MARK,MARK_ATTACK,BULWARK,TIDE].includes(c?.effectId) && ids.has(c.sourceId);
 
 export function incapacitationRemovals(items,ids,readConditions) {
   const sources=new Set(ids);
