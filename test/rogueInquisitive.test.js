@@ -81,3 +81,65 @@ test("L7a · conferma dalla scheda, rinnovo e avversario incapacitato",async()=>
   await assert.rejects(study("u",16,1),/incapacitate/);
   assert.match(sneak("t",3).warning,/Combattimento Intuitivo/);
 });
+
+const detail=sub+"-occhio-per-i-dettagli",eye=sub+"-occhio-infallibile";
+test("L7b · dettagli come azione bonus, metà velocità e superamento del limite",async()=>{
+  const {executePcTurnAction}=await import("../src/pcAttackExecution.js");
+  const {steadyEyeNote}=await import("../src/rogueThief.js");
+  await scene(9);
+  const feature=getClassFeatureDefinition(detail);
+  const request=pcAttackFeatureRequest(feature,pcAttackFeatureForm(feature),{action:"investigate"},{sourceId:"r"});
+  assert.deepEqual(request.turnAction,{kind:"investigate",via:detail});
+  await executePcTurnAction({...request.turnAction,sourceId:"r",attackInstanceId:"detail"});
+  await assert.rejects(study("t",20,10),/bonus/i);
+  const note=totalMeters=>steadyEyeNote(token("r",{initiativeCard:{...card(9),speed:9},
+    speedCheckMovement:{turnKey:"now",totalMeters}}),"now");
+  assert.match(note(4.5),/vantaggio/);
+  assert.match(note(5),/superato/);
+});
+test("L7b · Orecchio per l’Inganno non richiede competenza e si combina con Dote Affidabile",async()=>{
+  const {expertiseView,proficientCheck}=await import("../src/classExpertise.js");
+  const {getEnabledClassFeatures}=await import("../src/classFeatureCatalog.js");
+  const used=(level,expert,lie=true)=>proficientCheck(card(level),expertiseView(card(level),getEnabledClassFeatures(card(level))),
+    {roll:4,ability:"wis",expert,lie}).used;
+  assert.equal(used(3,"none"),8);
+  assert.equal(used(3,"",false),4);
+  assert.equal(used(11,""),10);
+  assert.equal(used(11,"none"),8);
+});
+test("L7b · Occhio Infallibile spende l’azione e un uso, con minimo uno e riposo lungo",async()=>{
+  const {CLASS_FEATURE_RESOURCE_POOL_BY_ID:pools}=await import("../src/classFeatureCatalog.js");
+  const {resolveClassFeatureResourceMaximum:capacity,classFeatureResourceRefreshEvents:events}=await import("../src/classFeatureCore.js");
+  const pool=pools.get(eye+"-usi");
+  assert.equal(capacity(pool,card(13).characterBuild,{wis:-1}).maximum,1);
+  assert.deepEqual(events(pool,card(13).characterBuild),["riposo_lungo"]);
+  await scene(13);
+  const use=()=>activateClassFeature({sourceId:"r",featureId:eye});
+  await use();
+  assert.equal(meta("r").pcAttackState.monkTurn.actionFeature,eye);
+  assert.equal(meta("r").classFeatureState.resources[pool.id].current,2);
+  await assert.rejects(use(),/Azione/);
+  await start(2);
+  for (const condition of ["Accecato","Assordato"]) {
+    await sdk.scene.items.updateItems(["r"],([r])=>{r.metadata[ID+"/meta"].conditions={instances:[{id:"x",condition,active:true}]};});
+    await assert.rejects(use(),/accecato|assordato/i);
+  }
+  assert.equal(meta("r").classFeatureState.resources[pool.id].current,2);
+});
+
+test("L7b · il GM riceve solo un indizio di presenza nel raggio, senza nomi né posizioni",async()=>{
+  await scene(13);
+  sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
+  sdk.scene.items.getItemBounds=async([id])=>{
+    const x=id==="t"?600:id==="u"?1000:0;
+    return {center:{x,y:0},min:{x:x-50,y:-50},max:{x:x+50,y:50},width:100,height:100};
+  };
+  meta("t")[ID+"/spells"]=[{spellId:"mirror-image"}];
+  const result=await activateClassFeature({sourceId:"r",featureId:eye});
+  assert.equal(result.eyeReport,"Occhio Infallibile · possibile inganno entro 9 m. Conferma al tavolo.");
+  await start(2);
+  meta("t")[ID+"/spells"]=[{spellId:"bless"}];
+  meta("u")[ID+"/spells"]=[{spellId:"mirror-image"}];
+  const second=await activateClassFeature({sourceId:"r",featureId:eye});
+  assert.match(second.eyeReport,/Nessun indizio/);
+});

@@ -1,3 +1,4 @@
+import { EAR } from "./rogueOptions.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 
 export const expertiseSkills=[
@@ -49,15 +50,16 @@ export function expertiseView(card,features) {
     if (active.length<limits[key]) warnings.push(label+" · Maestria "+active.length+"/"+limits[key]);
     for (const id of active) add(id,label);
   }
-  return {limits,choices,warnings,proficiency,reliable:ids.has("ladro-dote-affidabile")};
+  return {limits,choices,warnings,proficiency,ear:ids.has(EAR),reliable:ids.has("ladro-dote-affidabile")};
 }
 
-export function proficientCheck(card,view,{roll,ability,expert}) {
+export function proficientCheck(card,view,{roll,ability,expert,lie=false}) {
   const die=Number(roll);
   const mod=abilityModifier(card.abilityModifiers,ability);
   if (!Number.isInteger(die) || die<1 || die>20 || mod===null || !view.proficiency) return null;
   if (expert && expert!=="none" && !view.choices.some(r=>r.id===expert)) return null;
-  const used=view.reliable && expert!=="none"?Math.max(10,die):die;
+  const minimum=lie && view.ear && ability==="wis" && (!expert || ["none","intuizione"].includes(expert)) ? 8 : 1;
+  const used=Math.max(die,view.reliable && expert!=="none"?10:minimum);
   const bonus=mod+view.proficiency*(expert==="none"?0:expert?2:1);
   return {used,bonus,total:used+bonus};
 }

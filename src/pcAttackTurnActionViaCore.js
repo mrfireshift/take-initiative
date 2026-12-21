@@ -20,6 +20,8 @@ const freezeVia = (kinds, extra = {}) => Object.freeze({ kinds: Object.freeze(ki
 // kinds: the actions it grants; note: what stays at the table (the plugin measures no distance); whileActive: only while
 // the feature is active (the Eagle totem spirit comes and goes with Rage).
 export const PC_TURN_ACTION_VIAS = Object.freeze({
+  "ladro-indagatore-occhio-per-i-dettagli": freezeVia(["spot","investigate"],
+    {note:"Sag (Percezione) per individuare una creatura o un oggetto nascosto, Int (Indagare) per cercare o interpretare indizi."}),
   [HAND]: freezeVia(["handControl","handObject","handTools"],{note:"Confermi la Mano Magica già evocata, anche invisibile. Puoi prendere o riporre un oggetto o usare gli arnesi a distanza. Per passare inosservato opponi Des (Rapidità di Mano) a Sag (Percezione)."}),
   "ladro-furfante-mani-veloci": freezeVia(["sleight","tools","object","stabilize"],
     {note:"Usa gli arnesi per una serratura o una trappola. Per stabilizzare seleziona la creatura morente e spendi un uso del kit da guaritore. Non attiva oggetti magici."}),

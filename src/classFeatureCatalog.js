@@ -1,3 +1,4 @@
+import { eyePool, withRogueRules } from "./rogueOptions.js";
 import { optionalAim } from "./rogueAim.js";
 import { withWildRules, bolsterRecipientPool } from "./barbarianWild.js";
 import { huntPool, withBeastRules } from "./beastOptions.js";
@@ -42,7 +43,7 @@ const CLASS_FEATURE_ENDS_ON_ATTACK = Object.freeze({
   "ladro-lama-spirituale-velo-psichico": "damage-or-save",
 });
 export const CLASS_FEATURES = Object.freeze(
-  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...optionalBarbarianFeatures, optionalAim, ...additionalManeuvers, ...optionalFighterFeatures].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map(withRuneRules).map(withPsiRules).map(withBeastRules).map(withWildRules).map((feature) => Object.freeze(
+  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...optionalBarbarianFeatures, optionalAim, ...additionalManeuvers, ...optionalFighterFeatures].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map(withRuneRules).map(withPsiRules).map(withBeastRules).map(withWildRules).map(withRogueRules).map((feature) => Object.freeze(
     Object.hasOwn(CLASS_FEATURE_ENDS_ON_ATTACK, feature?.id) ? { ...feature, endsOnAttack: CLASS_FEATURE_ENDS_ON_ATTACK[feature.id] } : feature))
 );
 export const TECHNIQUES = Object.freeze(techniqueOptions(CLASS_FEATURES).map(Object.freeze));
@@ -53,7 +54,7 @@ export const CLASS_FEATURE_SUBCLASSES = Object.freeze(
   (Array.isArray(catalog.subclasses) ? catalog.subclasses : []).map(Object.freeze)
 );
 export const CLASS_FEATURE_RESOURCE_POOLS = Object.freeze(
-  [...catalog.resourcePools.filter(pool=>pool.id!==STORM+"-usi"), ...runePools(CLASS_FEATURES), ...psiPools, huntPool, bolsterRecipientPool, ...cavalierPools, techniquePool, ...monkPools, ...warlockPools(CLASS_FEATURES)].map(Object.freeze)
+  [...catalog.resourcePools.filter(pool=>pool.id!==STORM+"-usi"), ...runePools(CLASS_FEATURES), ...psiPools, huntPool, bolsterRecipientPool, eyePool, ...cavalierPools, techniquePool, ...monkPools, ...warlockPools(CLASS_FEATURES)].map(Object.freeze)
 );
 
 // Lot F9 of docs/STUDIO_TALENTI.md: the options a feat borrows from a class (a fighting style, an invocation), each a

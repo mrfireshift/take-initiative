@@ -127,7 +127,7 @@ test("contenitori, passive e potenziamenti restano carte descrittive", () => {
     "ladro-pianificatore-maestro-di-intrighi",
     "ladro-assassino-assassinare",
     "ladro-lama-spirituale-lame-psichiche",
-    "ladro-indagatore-occhio-infallibile",
+    "ladro-indagatore-occhio-di-lince",
   ]) {
     assert.equal(classFeatureIsReferenceOnly(feature(id)), true, id);
   }

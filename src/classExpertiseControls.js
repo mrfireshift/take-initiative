@@ -65,14 +65,14 @@ export function expertiseSummary(box,card,features,labels,luckButton=null) {
     badge.className="class-build-badge";
     box.append(badge);
   }
-  if (!info.choices.length && !info.reliable && !luckButton && !features.some(f=>f.id==="ladro-assassino-competenze-bonus")) return;
+  if (!info.ear && !info.choices.length && !info.reliable && !luckButton && !features.some(f=>f.id==="ladro-assassino-competenze-bonus")) return;
   const panel=el("details"),fields=el("div"),ability=el("select"),skill=el("select"),die=el("input"),result=el("output");
   panel.className="expertise-check";
   panel.append(el("summary","Prova con competenza"+(info.reliable?" · Dote Affidabile":"")));
   fields.className="expertise-grid";
   skill.setAttribute("aria-label","Competenza della prova");
   skill.add(new Option("Competenza semplice",""));
-  if (luckButton) skill.add(new Option("Senza competenza","none"));
+  if (luckButton || info.ear) skill.add(new Option("Senza competenza","none"));
   for (const s of info.choices) skill.add(new Option(s.name+" ×2",s.id));
   ability.setAttribute("aria-label","Caratteristica della prova");
   for (const [key,label] of Object.entries(labels)) ability.add(new Option(label,key));
@@ -81,23 +81,37 @@ export function expertiseSummary(box,card,features,labels,luckButton=null) {
   die.max=20;
   die.placeholder="d20";
   die.setAttribute("aria-label","d20 della prova");
+  const lie=el("input"),lieLabel=el("label"," Intuizione per scoprire una menzogna · minimo 8");
+  lie.type="checkbox";
+  lieLabel.prepend(lie);
   const luck=el("div");
   const calculate=()=>{
     if (luckButton) {
       const updated=proficientCheck(card,info,{roll:20,ability:ability.value,expert:skill.value});
       luck.replaceChildren(luckButton(updated?.total));
     }
-    const check=proficientCheck(card,info,{roll:die.value,ability:ability.value,expert:skill.value});
+    const check=proficientCheck(card,info,{roll:die.value,ability:ability.value,expert:skill.value,lie:lie.checked});
     result.textContent=!die.value?"":check?check.used+" "+signed(check.bonus)+" = "+check.total:"Verifica d20 e modificatore.";
   };
   skill.onchange=()=>{
     const choice=info.choices.find(s=>s.id===skill.value);
     if (choice) ability.value=choice.ability;
+    if (choice && choice.id!=="intuizione") lie.checked=false;
     calculate();
   };
-  ability.onchange=die.oninput=calculate;
+  ability.onchange=()=>{if (ability.value!=="wis") lie.checked=false;calculate();};
+  die.oninput=calculate;
+  lie.onchange=()=>{
+    if (lie.checked) {
+      ability.value="wis";
+      if (info.choices.some(s=>s.id==="intuizione")) skill.value="intuizione";
+      else if (skill.value!=="none") skill.value="";
+    }
+    calculate();
+  };
   fields.append(skill,ability,die,result);
   panel.append(fields,el("small","Inserisci il dado scelto al tavolo. Aggiungi eventuali altri bonus al totale."));
+  if (info.ear) panel.append(lieLabel);
   if (luckButton) panel.append(luck);
   calculate();
   box.append(panel);

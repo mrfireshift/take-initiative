@@ -19,6 +19,7 @@
 // Pure: no SDK, DOM or runtime state.
 import { assassinView } from "./rogueAssassin.js";
 import { HAND, distracted, ambushSources, AMBUSH_NOTE } from "./arcaneTrickster.js";
+import { DETAILS } from "./rogueOptions.js";
 import { HANDS } from "./rogueThief.js";
 import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
@@ -50,6 +51,7 @@ const META_KEY = `${ID}/meta`;
 export const PC_TURN_ACTION_KINDS = Object.freeze(["dash", "disengage", "dodge", "help", "hide", "ready", "stabilize"]);
 export const PC_TURN_ACTION_KEY_PREFIX = "turn-action::";
 const LABELS = Object.freeze({ dash: "Scatto", disengage: "Disimpegno", dodge: "Schivata", help: "Aiuto", hide: "Nascondersi",
+  spot:"Percezione", investigate:"Indagare",
   handControl:"Controlla la mano", handObject:"Prendi o riponi un oggetto", handTools:"Usa gli arnesi a distanza",
   sleight:"Rapidità di Mano", tools:"Arnesi da scasso", object:"Usare un oggetto",
   ready: "Preparare", stabilize: "Stabilizzare" });
@@ -237,6 +239,7 @@ export function buildPcTurnActionMutation({ kind = "", sourceItem, attackInstanc
   if (!attackInstanceId || typeof attackInstanceId !== "string") throw new Error("Identità dell'azione mancante.");
   const blocker = pcTurnActionBlocker({ kind, sourceItem, turnState, targetItem, mode, stealth, fortitude });
   if (blocker) throw new Error(blocker);
+  if (["spot","investigate"].includes(kind) && via!==DETAILS) throw new Error("Richiede Occhio per i Dettagli.");
   if (["handControl","handObject","handTools"].includes(kind) && via!==HAND) throw new Error("Richiede Gioco di Prestigio della Mano Magica.");
   if (["sleight","tools","object"].includes(kind) && via!==HANDS) throw new Error("Richiede Mani Veloci.");
   if (kind==="stabilize" && via===HANDS && mode!=="kit") throw new Error("Mani Veloci richiede un kit da guaritore.");

@@ -20,6 +20,7 @@ import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPE
 import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js";
 import { classActionTurn, arcaneChargeTurn, flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
+import { EYE } from "./rogueOptions.js";
 import { STUDY, studyContest, replaceStudy } from "./rogueInquisitive.js";
 import { ID } from "./constants.js";
 import { SPELL_THIEF, theftLimit } from "./spellTheft.js";
@@ -365,6 +366,24 @@ export async function magicSchoolsNearby(sourceId) {
     const names=getSpellsFromItem(i).map(s=>magicSchool(getSpellDefinition(s.spellId || s.name) || s));
     return (i.name || "Pedina")+" · "+names.join(", ");
   });
+}
+
+// Private hint only. The table knows which effects actually deceive the senses.
+async function unerringEyeReport(sourceId) {
+  const items=await OBR.scene.items.getItems();
+  const candidates=new Set();
+  for (const actor of items) {
+    for (const spell of getSpellsFromItem(actor)) {
+      if (magicSchool(getSpellDefinition(spell.spellId || spell.name) || spell)!=="Illusione") continue;
+      const targets=Array.isArray(spell.targets) ? spell.targets.filter(id=>typeof id==="string") : [];
+      for (const id of targets.length?targets:[actor.id]) candidates.add(id);
+    }
+    const effects=conditionInstancesForMeta(actor.metadata?.[META_KEY]);
+    if (effects.some(c=>c.active!==false && c.mechanics?.transformation)) candidates.add(actor.id);
+  }
+  if (candidates.size && (await idsWithinMetersOf(sourceId,[...candidates],9,true)).length)
+    return "Occhio Infallibile · possibile inganno entro 9 m. Conferma al tavolo.";
+  return "Occhio Infallibile · Nessun indizio registrato entro 9 m. Verifica gli inganni al tavolo.";
 }
 
 // A notice in Owlbear for what an activation left out (an automatic child it could not start); never in the way.
@@ -2978,7 +2997,13 @@ export async function activateClassFeature({
   let activation = null;
   const itemIds = Array.from(new Set([sourceItem.id, ...resolvedTargetIds]));
   let actionPatch=null;
-  if (presence || feature.id===AWARENESS || feature.id===BOLSTER) {
+  if (feature.id===EYE) {
+    const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
+    const conditions=conditionInstancesForMeta(sourceItem.metadata?.[META_KEY]);
+    if (["Accecato","Assordato"].some(name=>hasEffectiveCondition(conditions,name)))
+      throw new Error("Occhio Infallibile non disponibile se accecato o assordato.");
+  }
+  if (presence || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -3335,6 +3360,14 @@ export async function activateClassFeature({
     ...itemIds,
     ...(classFeatureMutation.changedIds || []),
   ])));
+  let eyeReport="";
+  if (feature.id===EYE && isCurrentSceneEpoch(originEpoch)) {
+    const report=await unerringEyeReport(sourceId).catch(()=>"Occhio Infallibile · verifica al tavolo entro 9 m.");
+    if (isCurrentSceneEpoch(originEpoch)) {
+      eyeReport=report;
+      classFeatureNotice(report);
+    }
+  }
   const autoResults = [...prerequisiteResults];
   if (!suppressAutoActivation && Array.isArray(feature.autoActivateFeatureIds)) {
     const enabledList = getEnabledClassFeatures(profile).map((entry) => entry.id);
@@ -3380,6 +3413,7 @@ export async function activateClassFeature({
     state: activation.state,
     targetIds: resolvedTargetIds,
     autoResults,
+    ...(eyeReport?{eyeReport}:{}),
     ...(maneuver.checkResult!=null?{checkResult:maneuver.checkResult}:{}),
     ...reactionResult(reaction),
   };

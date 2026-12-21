@@ -25,7 +25,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 | L4 | Completato (L4a–L4b) | [Furfante](https://dnd5e.wikidot.com/rogue:thief). Azioni sugli oggetti, scalata, salto, furtività e secondo turno nel primo round. |
 | L5 | Completato | [Assassino](https://dnd5e.wikidot.com/rogue:assassin). Competenze, identità, ordine di iniziativa, sorpresa confermata, critico e TS per il raddoppio dei danni. |
 | L6 | Completato | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
-| L7 | L7a completato | [Indagatore](https://dnd5e.wikidot.com/rogue:inquisitive) e [Pianificatore](https://dnd5e.wikidot.com/rogue:mastermind). Prove, avversario studiato, Aiuto e deviazione. |
+| L7 | L7a e L7b completati | [Indagatore](https://dnd5e.wikidot.com/rogue:inquisitive) e [Pianificatore](https://dnd5e.wikidot.com/rogue:mastermind). Prove, avversario studiato, Aiuto e deviazione. |
 | L8 | Aperto | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
 | L9 | Aperto | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
 | L10 | Aperto | Ripetere confronto su 180 profili, importazione, multiclasse, comandi annullabili e indicazioni in scheda. Riunire le decisioni residue nel registro comune. |
@@ -103,3 +103,10 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 - [La console](../../src/rogueInquisitive.js) confronta Intuizione e Inganno. La prova usa l’azione bonus, anche in caso di parità o fallimento. Solo il successo cambia il bersaglio studiato, per dieci round. Dalla scheda si conferma direttamente un successo risolto al tavolo.
 - [Prove](../../test/rogueInquisitive.test.js) di rinnovo, cambio bersaglio, annullamento, scadenza, incapacità e dadi critici. Nel VTT su Chrome, 18 contro 15 segna l’azione bonus e propone 12d6 per l’Attacco Furtivo di un Indagatore di 17°.
 - Entrambe le build riuscite. Su 7895 test, Owlbear ne supera 7886 e ne salta 9, VTT ne supera 7894 e ne salta uno.
+
+## L7b · Sensi dell’Indagatore
+
+- Orecchio per l’Inganno applica il minimo di 8 al dado per riconoscere una menzogna, anche senza competenza. Dote Affidabile mantiene il suo minimo di 10 quando si applica. Percezione e Indagare possono usare l’azione bonus. L’Indagatore vede la soglia di metà movimento per il vantaggio.
+- Occhio Infallibile spende l’azione e un uso, si ricarica al riposo lungo e richiede vista e udito. Le possibili illusioni e trasformazioni registrate entro 9 m sono segnalate al GM.
+- [Prove](../../test/rogueInquisitive.test.js) di soglia, competenza, azione, usi e sensi. Nel VTT su Chrome, Percezione come azione bonus, metà movimento di 4,5 m su 9 e Occhio Infallibile da 3 a 2 usi.
+- Entrambe le build riuscite. Su 7899 test, Owlbear ne supera 7890 e ne salta 9, VTT ne supera 7898 e ne salta uno.

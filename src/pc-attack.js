@@ -6,7 +6,7 @@ import { markDisadvantage, vigilantAvailable } from "./cavalier.js";
 import { BEGUILE } from "./classProgression.js";
 import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
 import { HAND, AMBUSH_NOTE, ambushSources } from "./arcaneTrickster.js";
-import { HANDS, sneakNote } from "./rogueThief.js";
+import { HANDS, sneakNote, steadyEyeNote } from "./rogueThief.js";
 import { assassinView } from "./rogueAssassin.js";
 import { strokeAvailable } from "./rogueLuck.js";
 import { elusive } from "./rogueDefenses.js";
@@ -1855,6 +1855,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         ...(active.length?[[Number.isFinite(remaining)?`Attiva · ${remaining} r`:"Attiva",""]]:[]),...(entry.species?[["Specie",""]]:[])],
       detailText:resources.join(" · "),
       notes:[...(form.note?[[form.note,""]]:[]),
+        ...(form.kinds?.includes("spot") || entry.featureId==="ladro-indagatore-occhio-di-lince"
+          ? [steadyEyeNote(presentation?.item,currentInitiativeTurnKey(presentation?.turnState))].filter(Boolean).map(note=>[note,""]) : []),
         ...(form.kinds?.includes("hide")?[sneakNote(presentation?.item,currentInitiativeTurnKey(presentation?.turnState))].filter(Boolean).map(note=>[note,""]):[]),
         ...(disabledReason?[[disabledReason,"warning"]]:[]),
         ...(spent && !disabledReason?[["Nessun uso rimasto.","warning"]]:[]),
@@ -1991,8 +1993,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const runtime=overrides.featureRuntime || await import("./classFeatureRuntime.js");
       const result=await (request.args?runtime[request.fn](...request.args):runtime[request.fn](request.params));
       // "Capacità" agrees with every verb, whatever the feature's gender (il Tocco, l'Aura).
-      const done=result?.checkResult!=null?name+" · totale "+result.checkResult:request.done?request.done:request.fn==="deactivateClassFeature"?`Capacità ${form.kind==="toggle"?"disattivata":"terminata"}: ${name}.`
-        :definition?.trackingMode==="instant" || form.label==="Usa"?`Capacità usata: ${name}.`:`Capacità attivata: ${name}.`;
+      const done=result?.eyeReport || (result?.checkResult!=null?name+" · totale "+result.checkResult:request.done?request.done:request.fn==="deactivateClassFeature"?`Capacità ${form.kind==="toggle"?"disattivata":"terminata"}: ${name}.`
+        :definition?.trackingMode==="instant" || form.label==="Usa"?`Capacità usata: ${name}.` :`Capacità attivata: ${name}.`);
       setStatus(result?.reaction?.spent && form.kind!=="reaction"?`${done} Reazione segnata.`:done,"ok");
       rememberEntry(entry.key);
     } catch(error) {
