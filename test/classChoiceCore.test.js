@@ -62,7 +62,7 @@ test("C1: con tutte le manovre selezionate il GM vede l'eccesso e conserva la se
   const parent = "guerriero-maestro-di-battaglia-manovre";
   const ids = getAvailableClassFeatures(characterBuild).filter(x=>x.parentFeatureId===parent).map(x=>x.id);
   const state = classChoiceStatus({characterBuild,enabledClassFeatureIds:ids}).get(parent);
-  assert.equal(state.count,16);
-  assert.equal(ids.length,16);
-  assert.match(state.warnings.join(),/13/);
+  assert.equal(state.count,23);
+  assert.equal(ids.length,23);
+  assert.match(state.warnings.join(),/20/);
 });

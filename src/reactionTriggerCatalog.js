@@ -33,7 +33,7 @@
 // §7.15), records of featCatalog.js with the ids "talento-…"; an "ac-bonus" with proficiency adds the reactor's
 // proficiency bonus (Defensive Duelist).
 
-export const REACTION_TRIGGERS = Object.freeze(["hit", "damage", "miss", "spell-cast", "move-leave", "move-enter", "move-enter-reach",
+export const REACTION_TRIGGERS = Object.freeze(["hit", "damage", "miss", "spell-cast", "move-leave", "move-enter", "move-enter-reach", "move-brace",
   "turn-end-near"]);
 export const REACTION_TIMINGS = Object.freeze(["before", "after"]);
 // "monster-cast" (27/11, Gift of the Gulthias): the monster casts the spell its reaction names on itself, its slot and
@@ -46,7 +46,7 @@ export const REACTION_FLOWS = Object.freeze(["cast-spell", "spell-panel", "use-f
 // The option switch of each trigger (reactionPromptOptions in reactionCandidatesCore.js).
 export const REACTION_TRIGGER_OPTION = Object.freeze({
   hit: "hit", damage: "damage", miss: "miss", "spell-cast": "spellCast",
-  "move-leave": "move", "move-enter": "move", "move-enter-reach": "move", "turn-end-near": "move",
+  "move-leave": "move", "move-enter": "move", "move-enter-reach": "move", "move-brace":"move", "turn-end-near": "move",
 });
 
 export const ELEMENTAL_DAMAGE_TYPES = Object.freeze(["acid", "cold", "fire", "lightning", "thunder"]);
@@ -222,6 +222,10 @@ export const REACTION_TRIGGER_CATALOG = Object.freeze([
     rule: "Una creatura entro 9 m danneggia un altro: TS Saggezza, radiosi pari al danno inflitto, metà se lo supera." }),
 
   // D. Miss: notices.
+  feature({ id:"brace",label:"Prepararsi",featureIds:["guerriero-maestro-di-battaglia-manovre-brace","talento-adepto-marziale-brace"],
+    triggers:["move-brace"],timing:"after",flow:"off-turn-attack",targetsMover:true,lot:"R3c",
+    effect:{kind:"attack"},short:"Attacco con arma in mischia",
+    rule:"Se vedi chi entra in portata, seleziona Prepararsi in Attacchi. Spendi reazione e dado anche se manchi." }),
   feature({ id: "riposte", label: "Replica", featureIds: ["guerriero-maestro-di-battaglia-manovre-replica", "talento-adepto-marziale-replica"],
     triggers: ["miss"], timing: "after", filters: { range: "melee" }, flow: "off-turn-attack", targetsAttacker: true, lot: "R3c",
     effect: { kind: "attack", plusDice: "superiority" }, short: "Attacco + dado di superiorità",

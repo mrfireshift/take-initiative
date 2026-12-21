@@ -1,6 +1,8 @@
 import { sunBolt } from "./monkTurn.js";
 import { astralFist } from "./monkAstral.js";
 import { ARMS, BOLT, OPEN_HAND } from "./monkOptions.js";
+import { pushingAttack } from "./battleMaster.js";
+import { getPcAttackActivation } from "./pcAttackActivationCatalog.js";
 import { REPELLING, repellingMove, pushAway } from "./warlockCombat.js";
 import { announceImpacts } from "./consoleImpacts.js";
 import { struckTargets } from "./consoleImpactCore.js";
@@ -339,7 +341,7 @@ export function createPcAttackRuntime({
         if(request.outcome!=="miss" && Array.isArray(request.damageReactions) && request.damageReactions.length)
           await spendDamageReactions(request.damageReactions,plan,scope,
             rangedWeapon(action) && !request.attackMode && !request.weaponCantrip ? targetId : "");
-        const hand=request.activations?.find(entry=>entry.id===OPEN_HAND && entry.choice==="push" && entry.saveOutcome==="failed");
+        const hand=request.activations?.find(entry=>(pushingAttack(entry.id) || entry.id===OPEN_HAND && entry.choice==="push") && entry.saveOutcome==="failed");
         const meters=hand?.pushMeters || request.activations?.find(entry=>entry.id===REPELLING)?.pushMeters;
         if(meters) {
           const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
@@ -350,7 +352,12 @@ export function createPcAttackRuntime({
         }
         spendSmiteSlots(scope.item,plan,request.castWithoutSlot===true);
         spendSpellCastSlot(scope.item,plan,request.castWithoutSlot===true);
-        const reaction=spendAttackReaction(scope.item,plan,scope.turnState,request.useReaction===true);
+        const forcedReaction=request.activations?.some(entry=>{
+          const move=getPcAttackActivation(entry.id);
+          return move?.group==="manovra" && move.requires?.reaction;
+        });
+        const reaction=spendAttackReaction(scope.item,plan,scope.turnState,forcedReaction || request.useReaction===true);
+        if (forcedReaction && reaction?.alreadyUsed) throw new Error("Reazione già usata.");
         draft={decisionKey,plan,reaction,options:{...plan.options,...(bossLinkResisted.length?{bossLinkResisted}:{}),
           sharedHp:request.sharedHp || {},sceneIdentity:request.sceneIdentity || scope.scene.sceneIdentity,sceneEpoch:scope.epoch}};
         drafts.set(attackInstanceId,draft);

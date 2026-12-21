@@ -17,7 +17,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G1 | Completato | Risorse, PF, secondo tiro del TS, aumenti e conteggio degli attacchi per azione. |
 | G2 | Completato | Sei stili PHB condivisi. Controllare CA, danni, reazioni e bonus già inclusi. |
 | G3 | Completato | Campione. Verificare soglie di critico, prove, secondo stile e recupero dei PF. |
-| G4 | G4a completato | Maestro di Battaglia. Riprovare le 16 manovre PHB, i dadi, le CD e i recuperi. Includere le opzioni di Tasha e le interazioni con i talenti. |
+| G4 | G4a–G4b completati | Maestro di Battaglia. Riprovare le 16 manovre PHB, i dadi, le CD e i recuperi. Includere le opzioni di Tasha e le interazioni con i talenti. |
 | G5 | Aperto | Cavaliere Mistico. Controllare armi legate, magia, attacchi bonus e spostamento. |
 | G6 | Aperto | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Aperto | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
@@ -53,3 +53,10 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - Seleziona un alleato per Incoraggiamento o Colpo del Comandante. Conferma al tavolo che ti veda o ti senta. Il primo usa Carisma e mantiene i PF temporanei migliori. Il secondo cede un attacco, usa l’azione bonus e registra la reazione del compagno. Apri subito l’attacco con arma del compagno e inserisci il dado separato. Il comando si esaurisce anche sul mancato.
 - Scarto Elusivo modifica la CA. Chiudi l’effetto quando ti fermi, al più tardi scade col turno. Per Parata resta il comando di reazione che usa il dado e Destrezza. Adepto Marziale conserva il proprio d6.
 - [Prove](../../test/battleMaster.test.js) di attacco del compagno fino alla conferma, critico, risorse, ripetizione del comando e Annulla. In Chrome nel VTT di prova un 6 con Carisma +2 assegna 8 PF temporanei, registra l’azione bonus e porta i dadi da 5 a 4. La scheda confronta i PF e segnala la CA mancante. Entrambe le build riuscite. Su 7673 test, Owlbear ne supera 7664 e ne salta 9, VTT ne supera 7672 e ne salta uno.
+
+## G4b · Manovre in attacco
+
+- Le 16 opzioni PHB e le 7 di Tasha condividono il limite di 3, 5, 7 e 9 ai livelli 3, 7, 10 e 15. Adepto Marziale ne sceglie due con il proprio dado. Le opzioni aggiuntive restano disattivate finché non vengono scelte.
+- In [Attacchi](../../src/pcAttackActivationCatalog.js) 15 manovre. Finta, Affondo, Replica, Prepararsi e Lancio Rapido impegnano le risorse anche sul mancato. Conferma la proprietà da lancio. Con il controllo del movimento acceso, Prepararsi può scattare all’ingresso in portata anche dopo Disimpegno. Verifica la visibilità al tavolo.
+- Per Attacco Preciso è disponibile il calcolo del tiro corretto. Per Attacco con Spinta si sceglie la distanza. Per Colpo Afferrante risolvi la prova contrapposta con il dado mostrato e conferma l’esito per applicare la presa.
+- [Prove](../../test/maneuverAttacks.test.js) di vincoli, reazione, azione bonus ed esiti. In Chrome nel VTT di prova una finta mancata porta i dadi da 5 a 4 e impegna il bonus. Entrambe le build riuscite. Su 7679 test, Owlbear ne supera 7670 e ne salta 9, VTT ne supera 7678 e ne salta uno.

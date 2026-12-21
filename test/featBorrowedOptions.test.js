@@ -25,9 +25,9 @@ test("the two feats borrow from the fighter's styles and the warlock's invocatio
   assert.deepEqual(featBorrowedCandidates("rudimenti-da-guerriero").map((option) => option.name),
     ["Combattere con Armi Possenti", "Combattere con Due Armi", "Difesa", "Duellare", "Protezione", "Tiro"]);
   assert.equal(featBorrowedCandidates("adepto-occulto").length, 54);
-  // And the eight metamagic options of Metamagic Adept (lot F9-2, test/featMetamagicAdept.test.js), the sixteen
+  // And the eight metamagic options of Metamagic Adept (lot F9-2, test/featMetamagicAdept.test.js), the 23
   // maneuvers of Martial Adept (lot F9-3, test/featMartialAdept.test.js).
-  assert.equal(FEAT_OPTION_FEATURES.length, 6 + 54 + 8 + 16);
+  assert.equal(FEAT_OPTION_FEATURES.length, 6 + 54 + 8 + 23);
   assert.deepEqual(featBorrowedCandidates("adepto-occulto").find((option) => option.slug === "fardello-mentale"),
     { slug: "fardello-mentale", name: "Fardello Mentale", featureId: "talento-adepto-occulto-fardello-mentale", minimumLevel: 5 });
 });

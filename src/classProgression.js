@@ -4,6 +4,23 @@ export const SURGE = "guerriero-azione-impetuosa";
 export const INDOMITABLE = "guerriero-indomito";
 export const ASI_SUFFIX = "-aumento-dei-punteggi-di-caratteristica";
 
+const parent="guerriero-maestro-di-battaglia-manovre";
+export const additionalManeuvers=[
+  ["brace","Prepararsi","reazione","Quando una creatura visibile entra nella portata della tua arma, usa la reazione per attaccarla. Aggiungi il dado solo se colpisci."],
+  ["quick-toss","Lancio Rapido","azione_bonus","Come azione bonus estrai e lancia un’arma con la proprietà da lancio. Se colpisci aggiungi il dado ai danni."],
+  ["grappling-strike","Colpo Afferrante","azione_bonus","Subito dopo un colpo in mischia nel tuo turno, usa l’azione bonus per tentare di afferrare il bersaglio. Aggiungi il dado ad Atletica."],
+  ["ambush","Imboscata","innesco","Se non sei incapacitato puoi aggiungere il dado a una prova di Furtività o al tiro di iniziativa."],
+  ["commanding-presence","Presenza Autoritaria","innesco","Aggiungi il dado a una prova di Intimidire, Intrattenere o Persuasione su Carisma."],
+  ["tactical-assessment","Valutazione Tattica","innesco","Aggiungi il dado a una prova di Indagare o Storia su Intelligenza, oppure di Intuizione su Saggezza."],
+  ["bait-and-switch","Scambio","nessuna_azione","Nel tuo turno scambia posto con una creatura consenziente e capace entro 1,5 m spendendo 1,5 m di movimento senza provocare attacchi di opportunità. Il dado aumenta la CA di uno dei due fino all’inizio del tuo prossimo turno."],
+].map(([slug,name,primary,description])=>({
+  id:parent+"-"+slug,name,description,minimumLevel:3,classId:"guerriero",subclassId:"guerriero-maestro-di-battaglia",
+  parentFeatureId:parent,defaultEnabled:false,collection:"opzioni",source:"tasha",sourceLabel:"Calderone Omnicomprensivo di Tasha",
+  activation:{primary},trackingMode:"instant",targetMode:"self",automationLevel:"assistita",
+  runtimeSupport:{status:"implemented",adapter:"resource-only"},trackedResourcePoolIds:["guerriero-dadi-superiorita"],
+  resourceCosts:[{poolId:"guerriero-dadi-superiorita",amount:1}],
+}));
+
 export function withFighterRules(feature) {
   if (feature.id!==SECOND_WIND) return feature;
   return {...feature,completenessStatus:"implemented",runtimeSupport:{status:"implemented",adapter:"resource-only"}};

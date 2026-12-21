@@ -57,13 +57,17 @@ const BASE_ACTIVATIONS = Object.freeze([
   // Lot F2-3 of docs/STUDIO_TALENTI.md (decision M4): ally, the creature the fighter picks in the console; on a hit the
   // command puts «No AdO: <target>» on it and spends its reaction (pcAttackCore.js).
   maneuver("attacco-con-manovra", { ally: true, effect: Object.freeze({ note: "Un alleato può muoversi di metà velocità con la reazione senza provocare attacchi di opportunità dal bersaglio." }) }),
-  maneuver("attacco-con-affondo", { requires: Object.freeze({ range: "melee", ownTurn: true }) }),
+  maneuver("attacco-con-affondo", { preRoll:true, hint:"Aumenta la portata di 1,5 m per questo attacco.", requires: Object.freeze({ range: "melee", ownTurn: true }) }),
   maneuver("attacco-con-spazzata", { requires: Object.freeze({ range: "melee" }),
     secondary: Object.freeze({ targetDamage: false, note: "entro 1,5 m dal bersaglio, se il tiro per colpire la colpirebbe" }) }),
   maneuver("attacco-preciso", { dice: null, rollBonus: SUPERIORITY, preRoll: true }),
   // Riposte: the attack made with the reaction when a creature misses the fighter in melee.
-  maneuver("replica", { requires: Object.freeze({ range: "melee", reaction: true }) }),
-  maneuver("attacco-con-finta", { requires: Object.freeze({ ownTurn: true }) }),
+  maneuver("replica", { preRoll:true, requires: Object.freeze({ range: "melee", reaction: true }) }),
+  maneuver("attacco-con-finta", { preRoll:true, bonus:"feint", hint:"Azione bonus · vantaggio contro il bersaglio scelto entro 1,5 m.", requires: Object.freeze({ ownTurn: true }) }),
+  maneuver("brace",{preRoll:true,hint:"Reazione quando entra nella portata dell’arma.",requires:{reaction:true,range:"melee"}}),
+  maneuver("quick-toss",{preRoll:true,bonus:"toss",hint:"Azione bonus con un’arma da lancio.",requires:{range:"ranged",ownTurn:true}}),
+  maneuver("grappling-strike",{dice:null,bonus:"grab",requires:{range:"melee",ownTurn:true},
+    choices:[{id:"held",label:"Prova vinta",effect:{condition:"Afferrato"}},{id:"free",label:"Prova persa",effect:{note:"Presa fallita."}}]}),
   // Monk: Ki.
   Object.freeze({ id: "monaco-colpo-stordente", save: "con", dc: "wis", effect: Object.freeze({ pill: true }),
     requires: Object.freeze({ range: "melee" }) }),

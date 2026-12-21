@@ -31,8 +31,8 @@ const ownTurn = { round: 2, order: ["pc", "ogre"], current: 0 };
 const options = (sourceItem, outcome = "hit") => pcAttackActivationOptions({ action: sword, sourceItem, targetItem: ogre, turnState: ownTurn, outcome })
   .filter((option) => option.id.startsWith("talento-adepto-marziale-"));
 
-test("two of the sixteen maneuvers, with one d6 of the feat, back with a short or long rest", () => {
-  assert.equal(featBorrowedCandidates("adepto-marziale").length, 16);
+test("two of the 23 PHB and Tasha maneuvers, with one d6 of the feat, back with a short or long rest", () => {
+  assert.equal(featBorrowedCandidates("adepto-marziale").length, 23);
   const pool = getClassFeatureResourcePool(DIE);
   assert.deepEqual([pool.capacity, pool.refresh.map((entry) => entry.event)], [{ type: "fixed", value: 1 }, ["riposo_breve", "riposo_lungo"]]);
   const menacing = getClassFeatureDefinition("talento-adepto-marziale-attacco-minaccioso");

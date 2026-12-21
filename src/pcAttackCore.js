@@ -49,7 +49,7 @@ import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkStrike } from "./monkTurn.js";
-import { commandDamage } from "./battleMaster.js";
+import { commandDamage, maneuverBlocker, pushingAttack } from "./battleMaster.js";
 import { fightingStyleDamage } from "./fightingStyle.js";
 import { kenseiAttack, kenseiWeapon, parryInstance } from "./monkKensei.js";
 import { mercyActivation } from "./monkMercy.js";
@@ -1064,7 +1064,7 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
       : activation.id === OPEN_HAND && (monkMode || attack.monkWeapon) && monkMode !== "flurry"
       ? "Solo sui colpi della Raffica."
       : activation.id === PALM && (attack.kenseiWeapon || ["weapon","dedicated"].includes(attack.monkWeapon)) ? "Serve un colpo senz’armi."
-      : activationBlocker(activation, { attack, sourceItem, targetItem, turn, uses, turnState, riderIds,
+      : maneuverBlocker(activation,sourceItem,turnState,monkMode) || activationBlocker(activation, { attack, sourceItem, targetItem, turn, uses, turnState, riderIds,
       damageTypes: [...weaponTypes, ...damageTypes], resources, card, state, effect, outcome });
     // The die is rolled once: it damages the target (damage) and/or a second creature (secondary). Inspiring Smite's dice
     // are a total of temporary hit points, never damage. An activation chosen before the roll deals its damage only if the
@@ -1086,6 +1086,8 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
           save: choice.save ? { ability: choice.save, label: PC_ATTACK_SAVE_LABELS[choice.save], ...(choiceDc ? { dc: choiceDc } : {}) } : null };
       }) } : {}),
       ...(activation.hint ? { hint: activation.hint } : {}),
+      ...(activation.bonus==="grab" ? {hint:"Azione bonus · aggiungi "+(activation.id.startsWith("talento-")?"1d6":
+        pcAttackActivationDice(activation,card,{pool:"guerriero-dadi-superiorita"}))+" ad Atletica e indica l’esito."} : {}),
       ...(activation.burst ? { burst: { radiusFeet: activation.burst.radiusFeet } } : {}),
       ...(activation.ally ? { ally: true } : {}),
       ...(activation.damageOnFailedSave ? { damageOnFailedSave: true } : {}),
@@ -1812,6 +1814,12 @@ export function buildPcAttackMutation({
   const activationPlan = planPcAttackActivations({ requests: activations, monkMode, attack, outcome, sourceItem, targetItem, turnState, turn,
     attackInstanceId, chosenRiders, chosenExtras, secondaryItem, wovenSecondary: !!woven?.secondary, tempHpItems, burstItems,
     modeAmount, factor });
+  const bonusManeuver=activationPlan.chosen.map(a=>getPcAttackActivation(a.id)).find(a=>a?.group==="manovra" && a.bonus);
+  if (bonusManeuver && turn) {
+    const prior=sourceMeta.pcAttackState?.monkTurn;
+    const state=monk.next || (prior?.turnKey===turn.turnKey ? prior : {turnKey:turn.turnKey,attacks:0});
+    monk.next={...state,bonus:bonusManeuver.bonus,immediate:false};
+  }
   // A monster's uses a day and recharge, on top of what the activations spent.
   const monsterSpend = planMonsterActionSpend({ action, sourceItem, card: sourceMeta.initiativeCard || {},
     state: activationPlan.stateChanged ? activationPlan.state : normalizeClassFeatureState(sourceMeta[CLASS_FEATURE_STATE_FIELD]) });
@@ -2384,10 +2392,13 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
         state = planClassFeatureResourceAdjustment(state, pool, card.characterBuild, { delta: -entry.amount }, card.abilityModifiers).state;
       }
     }
-    if (applies && effect?.kind === "condition") result.conditions.push({ condition: effect.label, featureId: activation.id,
+    if (applies && effect?.kind === "condition" && !(effect.label===GRAPPLED_CONDITION && pcAttackTargetConditionImmune(targetItem,GRAPPLED_CONDITION))) result.conditions.push({ condition: effect.label, featureId: activation.id,
       ...(effect.expiry ? { expiry: { ...effect.expiry } } : {}) });
     if (applies && effect?.kind === "note") {
-      if (option.id === OPEN_HAND && request.pushMeters) {
+      if (pushingAttack(option.id) && request.pushMeters) {
+        if (![1.5,3,4.5].includes(request.pushMeters)) throw new Error("Spinta fino a 4,5 m.");
+        result.notes.push(option.label+" · spinta di "+request.pushMeters+" m.");
+      } else if (option.id === OPEN_HAND && request.pushMeters) {
         if (![1.5,3,4.5].includes(request.pushMeters)) throw new Error("Spinta della Mano Aperta fino a 4,5 m.");
         result.notes.push(option.label + ": spinta di " + request.pushMeters + " m lontano dal monaco.");
       } else {

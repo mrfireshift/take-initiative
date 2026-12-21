@@ -99,6 +99,32 @@ export function commandStrike(item,turn) {
   return {sides:Number(pill.effectId.slice(commandMark.length)),instanceId:pill.id};
 }
 
+export function adjustedRoll(total,formula,roll) {
+  if (!/^-?\d{1,3}$/.test(String(total))) return null;
+  const die=/^\+1d(6|8|10|12)$/.exec(formula);
+  if (!die && !/^[+-]\d+$/.test(formula)) return null;
+  const bonus=die?Number(roll):Number(formula);
+  if (die && (!Number.isInteger(bonus) || bonus<1 || bonus>Number(die[1]))) return null;
+  return Number(total)+bonus;
+}
+
+export const pushingAttack=id=>id===MANEUVER+"-attacco-con-spinta" || id==="talento-adepto-marziale-attacco-con-spinta";
+
+export function maneuverBlocker(activation,item,turn,mode) {
+  if (activation.group!=="manovra" || !turn) return "";
+  const meta=metaOf(item);
+  if (activation.requires?.reaction) {
+    const plan=planReactionSpend({casterId:item.id,casterName:item.name,conditions:meta.conditions,initiativeState:turn});
+    if (plan.alreadyUsed) return plan.message;
+  }
+  if (!activation.bonus) return "";
+  const state=meta.pcAttackState?.monkTurn;
+  if (state?.turnKey===currentInitiativeTurnKey(turn) && state?.bonus || mode && !["attack","surge"].includes(mode))
+    return "Azione bonus già usata.";
+  if (activation.bonus==="toss" && mode) return "Lancio Rapido richiede un attacco isolato come azione bonus.";
+  return "";
+}
+
 export function commandDamage(item,turn,attack,outcome,roll) {
   const strike=commandStrike(item,turn);
   if (!strike) return roll!=null ? {reason:"Colpo del Comandante non più disponibile."} : {};

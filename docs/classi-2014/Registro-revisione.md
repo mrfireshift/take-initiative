@@ -14,7 +14,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 |---|---|
 | Warlock | [W1–W11](Completamento-Warlock.md) conclusi. Ricontrollo finale dei casi lasciati al GM. |
 | Monaco | [M0–M10](Completamento-Monaco.md) conclusi. Otto tradizioni, 83 voci e 160 profili verificati. |
-| Guerriero | [G0–G4a](Completamento-Guerriero.md) conclusi. Segue G4b sulle manovre in attacco. |
+| Guerriero | [G0–G4b](Completamento-Guerriero.md) conclusi. Seguono le prove e Scambio. |
 | Barbaro | Verificare Ira, totem, difese e Critico Brutale. |
 | Ladro | Verificare Attacco Furtivo, reazioni e condizioni di Assassinio. |
 | Ranger | Distinguere le versioni, le scelte del Cacciatore e il compagno. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Guerriero, G4b** · Confrontare con l’edizione italiana i nomi provvisori Imboscata, Scambio, Colpo Afferrante, Lancio Rapido, Prepararsi, Presenza Autoritaria e Valutazione Tattica. Gli identificativi delle sette [manovre aggiuntive](https://dnd5e.wikidot.com/fighter:battle-master:maneuvers) sono indipendenti dai nomi.
 
 - **Guerriero, G3** · La prima apparizione dell’ordine può essere la riapertura di una scena. Se il Campione agisce per primo, verificare al tavolo il primo recupero di Sopravvissuto. Valutare a fine revisione se serve un comando generale per dichiarare l’inizio dello scontro. In una forma alternativa, verificare al tavolo se la capacità resta disponibile.
 

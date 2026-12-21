@@ -19,7 +19,7 @@ import { PC_ATTACK_OUTCOME_LABELS, MAX_PC_ATTACK_EXTRAS, pcAttackPreview, pcAtta
   pcAttackModeOptions, pcAttackAreaPreview, pcAttackAreaRowDamage, pcAttackActionPanelCantripIds, pcAttackSpellIds, pcAttackWithSpellType, pcAttackOpenSpellCast, pcAttackReadiedRelease,
   pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackWeaponBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackPactHint, pcAttackPactWeapon, pcAttackKiWeapon, fireSnakeStrike, pcAttackDefenseText,
   pcAttackRollBonus, pcAttackSaveDC } from "./pcAttackCore.js";
-import { commandStrike } from "./battleMaster.js";
+import { commandStrike, pushingAttack, adjustedRoll } from "./battleMaster.js";
 import { weaponCritical } from "./fighterCore.js";
 import { naturalOutcome, pcAttackTargetFacts } from "./pcAttackTargetFactsCore.js";
 import { pcAttackHasStatblock, pcAttackStatblockLines } from "./pcAttackStatblockCore.js";
@@ -149,7 +149,7 @@ export function chosenActivations(draft) {
     ...(activation.type?{type:activation.type,amount:activation.amount}:{}),...(activation.saveOutcome?{saveOutcome:activation.saveOutcome}:{}),
     ...(activation.secondaryTargetId?{secondaryTargetId:activation.secondaryTargetId}:{}),...(activation.choice?{choice:activation.choice}:{}),
     ...(activation.allyId?{allyId:activation.allyId}:{}),
-    ...((id===REPELLING || (id===OPEN_HAND && activation.choice==="push" && activation.saveOutcome==="failed")) && activation.pushMeters ? {pushMeters:activation.pushMeters} : {}),
+    ...((id===REPELLING || ((pushingAttack(id) || id===OPEN_HAND && activation.choice==="push") && activation.saveOutcome==="failed")) && activation.pushMeters ? {pushMeters:activation.pushMeters} : {}),
     ...(Array.isArray(activation.tempHp)?{amount:activation.amount,tempHp:activation.tempHp.map(entry=>({targetId:entry.targetId,amount:entry.amount}))}:{}),
     ...(activation.burst?{burstTargetIds:[...activation.burst.ids]}:{})}));
 }
@@ -967,10 +967,28 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         type.setAttribute("aria-label",`Tipo di danno di ${option.label}`);type.addEventListener("change",()=>{state.type=type.value;renderState();});
         extra.append(type);
       }
-      if(option.id===REPELLING || option.id===OPEN_HAND) {
-        const hand=option.id===OPEN_HAND;
+      if (option.rollBonus) {
+        const base=amountInput(state.rollTotal ?? "","Totale del tiro prima di "+option.label);
+        base.min="-999";base.placeholder="Tiro";
+        const die=amountInput(state.rollDie ?? "","Dado di "+option.label);
+        const dice=option.rollBonus.includes("d");
+        die.min="1";die.placeholder="Dado";
+        const helper=node("span","","effect-hint");
+        const recalculate=()=>{
+          state.rollTotal=base.value;
+          state.rollDie=die.value;
+          const result=adjustedRoll(state.rollTotal,option.rollBonus,state.rollDie);
+          helper.textContent=result===null?"Facoltativo · calcola il tiro modificato":"Totale "+result+" · verifica l’esito";
+        };
+        base.addEventListener("input",recalculate);
+        die.addEventListener("input",recalculate);
+        recalculate();
+        extra.append(base,...(dice?[die]:[]),helper);
+      }
+      if(option.id===REPELLING || option.id===OPEN_HAND || pushingAttack(option.id)) {
+        const hand=option.id!==REPELLING;
         const push=node("select","","inline-select");
-        push.setAttribute("aria-label",hand?"Spinta lontano dal monaco":"Spinta lontano dal warlock");
+        push.setAttribute("aria-label",pushingAttack(option.id)?"Spinta lontano dall’attaccante":hand?"Spinta lontano dal monaco":"Spinta lontano dal warlock");
         for(const meters of (hand?[0,1.5,3,4.5]:[0,1.5,3])){
           const entry=node("option",meters?"Sposta di "+meters.toLocaleString("it-IT")+" m":"Sposta a mano");
           entry.value=String(meters);
@@ -1088,7 +1106,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         || (option.damageOnFailedSave && state.saveOutcome==="passed");field("amount").disabled=busy;
       field("amount").placeholder=option.tempHp?"":amountHint(critical(option.dice)?.split(" · critico ").at(-1));
       if(field("choice")){field("choice").value=state.choice;field("choice").disabled=busy;}
-      if(field("push")) field("push").hidden=option.id===OPEN_HAND && (state.choice!=="push" || state.saveOutcome!=="failed");
+      if(field("push")) field("push").hidden=pushingAttack(option.id)?state.saveOutcome!=="failed":option.id===OPEN_HAND && (state.choice!=="push" || state.saveOutcome!=="failed");
       if(field("save")) field("save").hidden=!save;
       if(field("temp-hp")){field("temp-hp").hidden=!state.on;updateTempHp(field("temp-hp"),option,state);}
       if(field("burst")) updateBurst(field("burst"),option,state);

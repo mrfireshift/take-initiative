@@ -10,6 +10,7 @@
 // - Entering a reach (Polearm Master, lot F6-3): the mover is outside the reach of a reactor with the feat at a point of
 //   the movement and inside at a later one; an opportunity attack too, so the Disengage and Zephyr Strike keep it out
 //   (Sentinel's exception speaks of leaving the reach).
+import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { ID } from "./constants.js";
 import { FEAT_LONG_REACH_METERS, featFeaturesForProfile, sanitizeFeats } from "./featCatalog.js";
 
@@ -91,6 +92,7 @@ export function movementReactionEvents({ mover = null, path = [], others = [], d
   };
   const leaving = [];
   const enteringReach = [];
+  const bracing = [];
   const entering = [];
   const noOpportunity = hasNoOpportunityPill(mover);
   const disengaged = hasDisengagePill(mover);
@@ -110,14 +112,21 @@ export function movementReactionEvents({ mover = null, path = [], others = [], d
       }
     }
     // Polearm Master (lot F6-3): entering the reach, every square counting as for leaving it.
-    if (!noOpportunity && !disengaged && !spared && hasFeatRecord(reactor, POLEARM_MASTER_FEATURE_ID)) {
+    const polearm=!noOpportunity && !disengaged && !spared && hasFeatRecord(reactor, POLEARM_MASTER_FEATURE_ID);
+    const card=metaOf(reactor).initiativeCard;
+    const brace=card && getEnabledClassFeatures(card).some(f=>(f.sourceFeatureId || f.id)==="guerriero-maestro-di-battaglia-manovre-brace");
+    if (brace || polearm) {
       const reach = reactorReachMeters(reactor) + 1e-6;
       let outside = false;
       for (const step of steps) {
         const meters = measure(reactor, step);
         if (meters === null) break;
         if (meters > reach) outside = true;
-        else if (outside) { enteringReach.push(reactor.id); break; }
+        else if (outside) {
+          if (polearm) enteringReach.push(reactor.id);
+          if (brace) bracing.push(reactor.id);
+          break;
+        }
       }
     }
     const first = measure(reactor, steps[0]);
@@ -126,6 +135,7 @@ export function movementReactionEvents({ mover = null, path = [], others = [], d
   }
   return [
     ...(leaving.length ? [{ trigger: "move-leave", moverId: mover.id, reactorIds: leaving }] : []),
+    ...(bracing.length ? [{trigger:"move-brace",moverId:mover.id,reactorIds:bracing}] : []),
     ...(enteringReach.length ? [{ trigger: "move-enter-reach", moverId: mover.id, reactorIds: enteringReach }] : []),
     ...(entering.length ? [{ trigger: "move-enter", moverId: mover.id, reactorIds: entering }] : []),
   ];
