@@ -26,7 +26,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Completato (BA7a1–BA7c3) | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Completato | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
-| BA9 | BA9a1–BA9b6 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
+| BA9 | BA9a1–BA9b7 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
 
 ## BA1 · Difesa Senza Armatura e Movimento Veloce
@@ -246,3 +246,8 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - All'esito 4, nella scheda dell'Impeto il GM conferma l'arma impugnata tra gli attacchi configurati. La console converte in forza il danno dell'azione scelta e offre anche il lancio con gittata 6/18 m. Il profilo originale resta invariato. La fine dell'Ira rimuove la variante e invalida l'attacco da lancio aperto.
 - La scheda ricorda la proprietà leggera e il ritorno in mano alla fine del turno. Il tavolo verifica l'effettiva disponibilità in mano, come per le altre armi.
 - [Prove](../../test/barbarianWild.test.js), inclusi Annulla, arma diversa, tiro a distanza e fine Ira. In Chrome sul VTT la Spada mostra forza, gittata e ritorno. Entrambe le build riuscite. Su 7839 test, Owlbear ne supera 7830 e ne salta 9, VTT ne supera 7838 e ne salta uno.
+
+## BA9b7 · Ritorsione della Forza
+
+- Con il risultato 5 le console Attacchi e Boss tirano 1d6 da forza contro chi colpisce il Barbaro con un tiro per colpire, anche a distanza. Non costa la reazione. Il danno considera difese e PF temporanei dell'attaccante ed entra nel comando del colpo, dopo le eventuali cure. Il registro conserva dado e danno. Se i PF non sono disponibili resta il conteggio al tavolo.
+- [Colpo, mancato, reinvio e Annulla](../../test/barbarianWild.test.js) e [risucchio del mostro con resistenza alla forza](../../test/bossActionExecutionCore.test.js). Entrambe le build riuscite. Su 7841 test, Owlbear ne supera 7832 e ne salta 9, VTT ne supera 7840 e ne salta uno.

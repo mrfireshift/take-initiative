@@ -137,3 +137,21 @@ test("BA7a4 · il risucchio del mostro e il contraccolpo sono due intenti ordina
   assert.equal(save.vengeance,undefined);
   assert.equal(damageReactionVisuals(save.options.history.payload.damageReactions,actor.id,"shield").length,1);
 });
+
+test("BA9b7 · dopo il risucchio si applica il d6 di forza con le difese del mostro",async()=>{
+  const {appendWildRetribution}=await import("../src/ancestralVengeance.js");
+  const actor=source();
+  actor.metadata[META].hp=400;
+  actor.metadata[META].initiativeCard={damageDefenses:{resistances:["force"]}};
+  const action={...ice,execution:{...ice.execution,drain:{component:"cold"}}};
+  const p=plan({sourceItem:actor,action});
+  const victim={id:"dars",metadata:{[META]:{classFeatureState:{instances:[
+    {instanceId:"ira",featureId:"barbaro-ira"},{instanceId:"impeto",parentInstanceId:"ira",
+      featureId:"barbaro-cammino-della-magia-selvaggia-impeto-selvaggio",choiceId:"5"}]}}}};
+  appendWildRetribution(p,actor,[{item:victim,outcome:"hit"}],1,()=>5);
+  const own=p.operations.flatMap(op=>op.updates||[]).filter(row=>row.itemId===actor.id);
+  assert.equal(own.length,1);
+  assert.equal(own[0].hp,400+p.drain.healed-2);
+  assert.deepEqual(own[0].hpIntents.map(r=>r.mode),["heal","damage"]);
+  assert.equal(p.options.history.payload.wildRetribution[0].roll,5);
+});

@@ -17,7 +17,7 @@ import { ID } from "./constants.js";
 import { mockeryFacts } from "./mockeryFacts.js";
 import { featureScores, strikesOnCue } from "./featureScores.js";
 import { directionFor } from "./spellDirection.js";
-import { appendVengeance } from "./ancestralVengeance.js";
+import { appendVengeance, appendWildRetribution } from "./ancestralVengeance.js";
 import { pcAttackBreathAction, pcAttackResolvedAction, pcAttackOutcomesFor } from "./pcAttackCore.js";
 import { PC_ATTACK_BREATH_PREFIX } from "./pcAttackBreathId.js";
 import { getInitiativeCard, saveInitiativeCard } from "./initiativeCards.js";
@@ -429,6 +429,8 @@ export function createPcAttackRuntime({
         const reaction=spendAttackReaction(scope.item,plan,scope.turnState,forcedReaction || request.useReaction===true,retaliation);
         if (retaliation && !reaction?.spent) throw new Error("Reazione non disponibile.");
         if ((forcedReaction || plan.causality.cavalier) && reaction?.alreadyUsed) throw new Error("Reazione già usata.");
+        if (pcAttackOutcomesFor(pcAttackResolvedAction(action,request.spellId,request.attackMode)).includes("miss"))
+          appendWildRetribution(plan,scope.item,[{item:targetItem,outcome:request.outcome}],scope.turnState?.round);
         draft={decisionKey,plan,reaction,options:{...plan.options,...(bossLinkResisted.length?{bossLinkResisted}:{}),
           sharedHp:request.sharedHp || {},sceneIdentity:request.sceneIdentity || scope.scene.sceneIdentity,sceneEpoch:scope.epoch}};
         drafts.set(attackInstanceId,draft);
@@ -594,7 +596,7 @@ export function createPcAttackRuntime({
         ...(plan.causality.vampiricBite?{vampiricBite:{...plan.causality.vampiricBite}}:{}),
         tempHp:(plan.tempHpChanges || []).map(row=>({id:row.item.id,name:row.item.name || row.item.id,before:row.change.tempHp,after:row.change.afterTempHp})),
         ...(plan.forcedAttack && !result.duplicate ? {forcedAttack:plan.forcedAttack}:{}),
-        followUps:[...(plan.followUps || [])],cantrip:plan.causality.cantrip ? structuredClone(plan.causality.cantrip) : null,
+        followUps:[...(plan.followUps || []),...(plan.options.history?.payload?.wildRetribution || []).map(row=>row.text)],cantrip:plan.causality.cantrip ? structuredClone(plan.causality.cantrip) : null,
         spell:plan.causality.spell ? structuredClone(plan.causality.spell) : null,
         manualRemainder:plan.options?.history?.payload?.manualRemainder || "",conditions:(plan.causality.conditionsApplied || []).map(entry=>entry.condition),
         ...(draft.reaction?{reaction:{...draft.reaction}}:{}),

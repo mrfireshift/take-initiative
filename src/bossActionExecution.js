@@ -3,7 +3,7 @@ import { struckTargets } from "./consoleImpactCore.js";
 import { agathysVisual, fireShieldVisual, retributionVisual } from "./partySecondary.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
 import { committedHpFor, sharedHpCommittedUpdates } from "./sharedHpViewCore.js";
-import { appendVengeance } from "./ancestralVengeance.js";
+import { appendVengeance, appendWildRetribution } from "./ancestralVengeance.js";
 import { ID, EFFECT_SAVE_REMINDER_NOTICE_CHANNEL } from "./constants.js";
 import { getInitiativeCard, saveInitiativeCard } from "./initiativeCards.js";
 import { sanitizeBossActionBinding, bossSpellReferenceIds } from "./bossActionProfileCore.js";
@@ -423,6 +423,9 @@ export function createBossActionRuntime({
             await spendBossDamageReactions(plan,request.damageReactions,scope,actionInstanceId,
               request.mode==="ranged" && action.execution?.attack?.type==="weapon" ? targetId : "");
         }
+        if (plan.causality?.attack) appendWildRetribution(plan,scope.item,(plan.causality.targets || []).map(row=>({
+          item:group ? targetItems.find(item=>item.id===row.id) : targetItem,outcome:row.outcome,
+        })),scope.round);
         // Strappare la Cucitura: the drawings of the seam it tears go once the tear is committed.
         if(group && action.execution.target.area?.shape==="seam")
           plan.seamDrawingIds=[...(bossActiveSeam(bossRuntimeStateForItem(scope.item,profile),scope.round)?.itemIds || [])];
@@ -438,10 +441,10 @@ export function createBossActionRuntime({
           error.message="Lo stato è cambiato prima del commit. Riapri l’azione e verifica bersaglio, esito e risorse.";
         throw error;
       }
-      let warnings=[];
+      let warnings=(plan.options.history?.payload?.wildRetribution || []).map(row=>row.text);
       // Post-commit projections run once per damaged creature; they never mutate canonical HP.
       const damaged=group
-        ? plan.changes.filter(row=>row.change?.changed).map(row=>({item:targetItems.find(item=>item.id===row.targetId),change:row.change}))
+        ? [...(plan.vengeance?[plan.vengeance]:[]),...plan.changes.filter(row=>row.change?.changed).map(row=>({item:targetItems.find(item=>item.id===row.targetId),change:row.change}))]
         : [...(plan.vengeance?[plan.vengeance]:[]),...(plan.change?.changed ? [{item:targetItem,change:plan.change}] : []),...(plan.extraChanges || [])];
       if(result.duplicate!==true && scope.isCurrent()) {
         announceImpacts([...struckTargets(plan.causality?.targets),...damaged.map(row=>row.item?.id)],scope.epoch);

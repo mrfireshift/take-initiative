@@ -15,7 +15,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Warlock | [W1–W11](Completamento-Warlock.md) conclusi. Ricontrollo finale dei casi lasciati al GM. |
 | Monaco | [M0–M10](Completamento-Monaco.md) conclusi. Otto tradizioni, 83 voci e 160 profili verificati. |
 | Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
-| Barbaro | [BA0–BA9b6](Completamento-Barbaro.md) conclusi. Segue Ritorsione della Forza. |
+| Barbaro | [BA0–BA9b7](Completamento-Barbaro.md) conclusi. Seguono Luci Protettive e Rampicanti. |
 | Ladro | Verificare Attacco Furtivo, reazioni e condizioni di Assassinio. |
 | Ranger | Distinguere le versioni, le scelte del Cacciatore e il compagno. |
 | Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Barbaro, BA9b7** · La Ritorsione tira automaticamente il d6 nelle due console per evitare di interrompere ogni attacco. Per i colpi gestiti integralmente fuori console il danno si registra dai PF. Valutare un’opzione per il dado fisico.
 
 - **Barbaro, BA9b6** · La conversione in forza riguarda tutti i componenti dell’attacco configurato. I danni aggiunti separatamente in console mantengono il proprio tipo. Verificare le armi importate con componenti misti.
 

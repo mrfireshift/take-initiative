@@ -1,3 +1,6 @@
+import { randomDieValue } from "./diceCore.js";
+import { activeClassFeatureInstances } from "./classFeatureCore.js";
+import { WILD_SURGE } from "./barbarianWild.js";
 import { ID } from "./constants.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { calculateQuickHPChange } from "./quickHpCore.js";
@@ -30,13 +33,41 @@ export function appendVengeance(plan,attacker,reactors,attack) {
   if (payload.causality?.damageReactions) payload.causality.damageReactions=structuredClone(payload.damageReactions);
   if (!amount || !known) return;
 
+  appendForceDamage(plan,attacker,amount,sourceId,"vengeance");
+}
+
+export function appendWildRetribution(plan,attacker,hits,round,rollDie=randomDieValue) {
+  const meta=attacker.metadata?.[key];
+  const known=Number.isFinite(meta?.hp) && meta.hpMax>0;
+  const rows=[];
+  for (const {item,outcome} of hits) {
+    if (!item || item.id===attacker.id || !["hit","critical"].includes(outcome)) continue;
+    const state=item.metadata?.[key]?.classFeatureState;
+    if (!state?.instances?.length) continue;
+    const active=activeClassFeatureInstances(state,round);
+    if (!active.some(i=>i.featureId===WILD_SURGE && i.choiceId==="5"
+      && active.some(p=>p.featureId==="barbaro-ira" && p.instanceId===i.parentInstanceId))) continue;
+    const roll=rollDie(6);
+    const damage=componentDamageAfterDefense(roll,"full",damageDefenseFor(damageDefensesForItem(attacker,key),"force"));
+    rows.push({id:attacker.id,sourceId:item.id,roll,damage,manual:!known,
+      text:"Ritorsione della Forza · "+(item.name || item.id)+" · 1d6 ("+roll+") · "+damage+" danni da forza a "+
+        (attacker.name || attacker.id)+(known?"":" (PF al tavolo)")});
+  }
+  if (!rows.length) return;
+  plan.options.history.payload.wildRetribution=rows;
+  const amount=rows.reduce((n,r)=>n+r.damage,0);
+  if (known && amount) appendForceDamage(plan,attacker,amount,rows[0].sourceId,"wild-retribution");
+}
+
+function appendForceDamage(plan,attacker,amount,sourceId,suffix) {
+  const meta=attacker.metadata[key];
   // A draining attack may already have a healing intent. Keep both in order on one HP write.
   const op=plan.operations.find(x=>x.type==="hp:set");
   const prior=op?.updates.find(x=>x.itemId===attacker.id);
   const change=calculateQuickHPChange({value:amount,hp:prior?.hp??meta.hp,hpMax:prior?.hpMax??meta.hpMax,
     tempHp:prior?.tempHp??meta.tempHp,deathSaveDamage:takesDeathSaveDamage(meta)});
   if (!change.changed) return;
-  const damageIntent={mode:"damage",amount,eventId:plan.options.commandId+":vengeance"};
+  const damageIntent={mode:"damage",amount,eventId:plan.options.commandId+":"+suffix};
   if (prior) {
     prior.hpIntents=[...(prior.hpIntents || [prior.hpIntent]),damageIntent];
     delete prior.hpIntent;

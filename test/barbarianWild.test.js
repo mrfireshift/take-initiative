@@ -267,3 +267,27 @@ test("BA9b6 · Arma Infusa dura fino alla fine dell’Ira e offre il lancio solo
   await assert.rejects(load(thrown),/arma|azione/i);
   assert.equal((await load("sword")).action.components[0].type,"slashing");
 });
+
+test("BA9b7 · il d6 risponde al colpo, mai al mancato, con un solo comando anche al reinvio",async()=>{
+  await raging("5");
+  meta("t").initiativeCard={quickActions:[{id:"axe",kind:"attack",targetMode:"selection",label:"Ascia",range:"ranged",
+    attackBonus:7,components:[{type:"force",formula:"1d8+4"}]}]};
+  await setTurn({...turn,current:1});
+  const {createPcAttackRuntime}=await import("../src/pcAttackExecution.js");
+  const attacks=createPcAttackRuntime({postDamage:async()=>[],refreshLabels:async()=>{},emitFeature:async()=>{}});
+  const {sceneIdentity}=await attacks.getPcAttackPresentation("t","axe");
+  const strike=outcome=>attacks.executePcAttack({sourceId:"t",targetId:"b",actionId:"axe",sceneIdentity,
+    attackInstanceId:"wild-"+outcome,outcome,componentAmounts:outcome==="miss"?{}:{c1:8}});
+  await strike("miss");
+  assert.equal(meta("t").hp,300);
+  const result=await strike("critical");
+  const damage=300-meta("t").hp;
+  assert.ok(damage>=1 && damage<=6);
+  assert.ok(result.followUps.some(t=>t.includes("Ritorsione della Forza")));
+  assert.equal(meta("b").hp,292);
+  assert.equal((await strike("critical")).duplicate,true);
+  assert.equal(meta("t").hp,300-damage);
+  await undo();
+  assert.equal(meta("t").hp,300);
+  assert.equal(meta("b").hp,300);
+});
