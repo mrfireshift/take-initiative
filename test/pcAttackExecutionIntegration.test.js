@@ -1003,3 +1003,30 @@ test("Cloak of Shadows ends with the attack, hit or miss, in its command; Psychi
   await attack({ attackInstanceId: "veil-hit" });
   assert.deepEqual(pillsOf(), [], "damage dealt: the veil ends");
 });
+
+test("BA5c · Ritorsione entro 1,5 m anche nel proprio turno, una sola reazione e Annulla",async()=>{
+  const card=meta("aria").initiativeCard;
+  card.characterBuild=[{classId:"barbaro",level:14,subclassId:"barbaro-cammino-del-berserker"}];
+  const counter=(attackInstanceId,params={})=>attack({attackInstanceId,monkMode:"retaliation",...params});
+  sceneItems[1].position.x=500;
+  await assert.rejects(counter("far"),/1,5 m/);
+  assert.equal(meta("ghoul").hp,30);
+  assert.equal(reactionsOf("aria").length,0);
+  sceneItems[1].position.x=40;
+  const first=await counter("own");
+  assert.ok(first.reaction?.spent);
+  assert.equal(meta("ghoul").hp,13);
+  assert.equal(reactionsOf("aria").length,1);
+  await assert.rejects(counter("second"),/reazione/i);
+  await history.undoHistoryThrough((await attackEntry()).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(reactionsOf("aria").length,0);
+  assert.equal(meta("ghoul").hp,30);
+  sceneMetadata["com.thebigpicture.initiative/state"].current=1;
+  meta("aria").initiativeCard.quickActions=[{...sword,range:"ranged"}];
+  await assert.rejects(counter("bow"),/mischia/);
+  meta("aria").initiativeCard.quickActions=[sword];
+  const missed=await counter("enemy",{outcome:"miss",componentAmounts:{},useReaction:true});
+  assert.ok(missed.reaction?.spent);
+  assert.equal(reactionsOf("aria").length,1);
+  assert.equal(meta("ghoul").hp,30);
+});

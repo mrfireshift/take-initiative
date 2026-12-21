@@ -101,8 +101,8 @@ export function pcAttackSpellSlotPlan(item,spell) {
 // command, so its Undo gives it back. Read again at the commit: in combat, still off turn, the reaction still free.
 // The creature's readied action goes with it (lot T3 of docs/STUDIO_AZIONI_DI_TURNO.md): the reaction was the one it
 // waited for, and without the reaction it could not go off any more. Its pill leaves in the same command.
-function spendAttackReaction(item,plan,turnState,useReaction=false) {
-  if(!useReaction || !isOffTurn(turnState,item?.id)) return null;
+function spendAttackReaction(item,plan,turnState,useReaction=false,retaliation=false) {
+  if(!retaliation && (!useReaction || !isOffTurn(turnState,item?.id))) return null;
   const conditions=item.metadata?.[`${ID}/meta`]?.conditions;
   const reaction=planReactionSpend({casterId:item.id,casterName:item.name,conditions,initiativeState:turnState});
   if(!reaction.applies) return null;
@@ -397,7 +397,15 @@ export function createPcAttackRuntime({
           const move=getPcAttackActivation(entry.id);
           return move?.group==="manovra" && move.requires?.reaction;
         });
-        const reaction=spendAttackReaction(scope.item,plan,scope.turnState,forcedReaction || request.useReaction===true);
+        const retaliation=request.monkMode==="retaliation";
+        if (retaliation) {
+          const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
+          if (!scope.isCurrent()) throw new Error("Scena cambiata. Riapri l’attacco.");
+          const distance=reactionDistanceFunction({dpi,scale,squares:true})(scope.item,targetItem);
+          if (!Number.isFinite(distance) || distance>1.5) throw new Error("Ritorsione richiede un bersaglio entro 1,5 m.");
+        }
+        const reaction=spendAttackReaction(scope.item,plan,scope.turnState,forcedReaction || request.useReaction===true,retaliation);
+        if (retaliation && !reaction?.spent) throw new Error("Reazione non disponibile.");
         if ((forcedReaction || plan.causality.cavalier) && reaction?.alreadyUsed) throw new Error("Reazione già usata.");
         draft={decisionKey,plan,reaction,options:{...plan.options,...(bossLinkResisted.length?{bossLinkResisted}:{}),
           sharedHp:request.sharedHp || {},sceneIdentity:request.sceneIdentity || scope.scene.sceneIdentity,sceneEpoch:scope.epoch}};

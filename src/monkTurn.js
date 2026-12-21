@@ -9,7 +9,7 @@ import { ID } from "./constants.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { classFeatureConditionInstance, characterClassLevel } from "./classFeatureCore.js";
 import { getClassFeatureDefinition, getEnabledClassFeatures } from "./classFeatureCatalog.js";
-import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
+import { initiativeTurnCreatureId, reactionBlocked, hasReactionUsed } from "./reactionTrackerCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { targetArmorClassEffects, targetEffectiveArmorClass } from "./pcAttackTargetFactsCore.js";
 import { transformationArmorClassView } from "./transformationFormsCore.js";
@@ -19,6 +19,7 @@ import { ARMS, VISAGE, AWAKENED, ARC, SHIELD, BOLT, SHOT, SHARPEN, DRUNKEN, FREN
 import { monkSummary } from "./monkCore.js";
 
 const META = ID + "/meta";
+const RETALIATION="barbaro-cammino-del-berserker-ritorsione";
 const BERSERKER_FRENZY="barbaro-cammino-del-berserker-frenesia";
 const FLURRY = "monaco-ki-raffica-di-colpi";
 const BONUS = new Map([["barbaro-ira","rage"],[BULWARK,"bulwark"],[ADEPT,"leap"],[POWER,"recover"],[GIANT,"giant"],[FROST,"frost"],[HILL,"hill"],[STORM,"storm"],[SPIRIT,"spirit"],[BOND,"bond"],[SECOND_WIND,"windHeal"],[ARMS,"astral"],[VISAGE,"astral"],[AWAKENED,"astral"],[ARC,"arc"],[SHIELD,"light"],[SHOT,"shot"],[SHARPEN,"sharpen"],[SHADOW_STEP,"shadow"],[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
@@ -69,7 +70,7 @@ export function attackFocus(item,target,focus,outcome,rollsToHit) {
 
 export function canCountAttacks(card) {
   return !!card?.characterBuild?.some(c=>["monaco","guerriero"].includes(c.classId)) || monkAttackLimit(card)>1
-    || !!card?.characterBuild?.some(c=>c.subclassId==="barbaro-cammino-del-berserker" && c.level>=3) && has(card,BERSERKER_FRENZY);
+    || !!card?.characterBuild?.some(c=>c.subclassId==="barbaro-cammino-del-berserker" && c.level>=3) && (has(card,BERSERKER_FRENZY) || has(card,RETALIATION));
 }
 
 export function monkAttackLimit(card,item=null,attack=null,state={}) {
@@ -193,6 +194,15 @@ export function luckAvailable(item) {
 
 export function monkAttackPlan(item, turnState, attack, mode, outside = false, targetId = "", targetItem = null) {
   const {meta,card,own,state} = turnInfo(item,turnState);
+  if (mode==="retaliation") {
+    if (!state.turnKey || !has(card,RETALIATION) || !targetId || targetId===item.id)
+      return {reason:"Ritorsione richiede in iniziativa la creatura che ti ha inflitto danni."};
+    if (outside || attack?.range!=="melee" || attack.spellAttack || attack.source || attack.save || attack.spell || attack.cantrip || attack.mode)
+      return {reason:"Ritorsione richiede un attacco con arma in mischia."};
+    const conditions=Array.isArray(meta.conditions)?{instances:meta.conditions}:meta.conditions;
+    if (reactionBlocked(conditions) || hasReactionUsed(conditions)) return {reason:"Reazione non disponibile."};
+    return {label:"Ritorsione · reazione",...(own && state.immediate?{next:{...state,immediate:false}}:{})};
+  }
   if (!mode) return state.attacks || state.bonus ? {next:{...state,immediate:false}} : {};
   if (!own) return {reason:"Solo nel turno del personaggio."};
   if (outside || attack?.source || attack?.save || attack?.spell || attack?.cantrip || attack?.mode)
@@ -314,7 +324,7 @@ export function spiritAdvantage(item,attack,mode) {
 }
 
 export function monkAttackChoices(item, turnState, attack, targetItem = null) {
-  return ["attack","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table","frenzy"].flatMap(id => {
+  return ["attack","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table","frenzy","retaliation"].flatMap(id => {
     const plan = monkAttackPlan(item,turnState,attack,id,false,targetItem?.id,targetItem);
     return plan.reason ? [] : [{id,label:plan.label}];
   });

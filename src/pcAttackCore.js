@@ -1768,7 +1768,7 @@ export function buildPcAttackMutation({
   const castingBlock = (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem.metadata?.[META_KEY]);
   if (castingBlock) throw new Error(castingBlock);
   if (monkAbility && attack === baseAttack) throw new Error("Arti Marziali non disponibili. Verifica equipaggiamento e modificatori.");
-  const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, useReaction || vigilant || weaponCantrip || attackMode,targetItem.id,targetItem);
+  const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, (useReaction && monkMode!=="retaliation") || vigilant || weaponCantrip || attackMode,targetItem.id,targetItem);
   if (monk.reason) throw new Error(monk.reason);
   const kensei = kenseiAttack(sourceItem,attack,turnState,monkMode,outcome,{shotRoll,parryId,accuracy});
   const style = fightingStyleDamage(sourceItem.metadata?.[META_KEY]?.initiativeCard,attack);

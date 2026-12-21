@@ -302,6 +302,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     return Object.assign([...shapeEntries,...pcAttackMonsterTraitEntries(view)],{view:shape?shapeView:view});
   }
   const params=new URLSearchParams(globalThis.location?.search || "");
+  let retaliationTarget=params.get("retaliation") || "";
   // The open console follows the turn (pcAttackTurnController.js): the actor changes in place.
   let sourceId=overrides.sourceId ?? params.get("source");
   // The picker switches the action (and the spell) in place: both change with it.
@@ -708,6 +709,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(box.hidden)return;
     const monk=card.characterBuild?.some(c=>c.classId==="monaco");
     const choices=isMissileReturn(action.id) || chosenWeaponCantrip(draft)?[]:monkAttackChoices(item,turn,action,targetById(draft.targetId));
+    if(retaliationTarget && draft.targetId===retaliationTarget && choices.some(c=>c.id==="retaliation")) {
+      draft.monkMode="retaliation";
+      retaliationTarget="";
+    }
     const abilities=["str","dex"].flatMap(id=>{
       const strike=monkStrike(action,card,id);
       return strike===action?[]:[{id,label:(id==="str"?"For":"Des")+" · tiro "+(strike.attackBonus>=0?"+":"")
@@ -734,7 +739,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       progress?.warSpell && !progress.bonus && "Magia da Guerra disponibile · "+(getSpellDefinition(progress.warSpell)?.displayName || progress.warSpell),
       progress?.surgeFeature ? "Azione Impetuosa già usata" : progress?.surge && "Azione Impetuosa · "+progress.surgeAttacks+" attacchi aggiuntivi",
       progress?.bonus==="flurry" && "Raffica "+progress.flurryHits+(progress.flurryTargets?"/5 · bersagli diversi":"/2"),
-      !progress && choices.length>0 && "Seleziona Attacco per iniziare il conteggio.",
+      draft.monkMode==="retaliation" ? "Confermi di aver appena subito danni dal bersaglio entro 1,5 m." :
+        !progress && choices.some(c=>c.id==="attack") && "Seleziona Attacco per iniziare il conteggio.",
       monk && progress?.attacks>0 && !progress.bonus && !progress.qualifies && "Il colpo bonus gratuito richiede un’arma da monaco o un colpo senz’armi.",
       monk && !action.monkWeapon && !action.kenseiWeapon && "Indica arma da monaco o colpo senz’armi in scheda.",
       monk && card.monkEquipment!=="martial" && "Verifica l’equipaggiamento in Statistiche per le Arti Marziali.",
@@ -2909,7 +2915,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(busy || launchBusy) return;
     const attackerId=(candidate.targetIds || [])[0];
     if(attackerId) await Promise.resolve(api.player?.select?.([attackerId],true)).catch(()=>{});
-    switchActor(candidate.reactorId,candidate.reactorName,{offTurn:true});
+    switchActor(candidate.reactorId,candidate.reactorName,{offTurn:true,retaliation:candidate.reactionId==="berserker-retaliation"?attackerId:""});
   }
   // Lot R3a: a class feature that changes the outcome (a bonus to the AC, a critical made a hit, the attacker's reroll):
   // its use and the reaction through the existing flows (reactionFeatureRuntime.js); the GM changes the outcome, except
@@ -3295,6 +3301,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // Off turn (another creature's turn, the Lair's, an Epic Action's) an attack is taken with the reaction: a checkbox
   // above Registra, on by default; with the reaction already used, a warning instead (the attack marks nothing).
   function attackReaction() {
+    if(draft?.monkMode==="retaliation") return null;
     if(isMissileReturn(presentation?.action?.id) || samuraiExtraTurn(presentation?.item,presentation?.turnState)) return null;
     if(!presentation || !draft || launching() || isArea() || !isOffTurn(presentation.turnState,sourceId)) return null;
     const conditions=presentation.item?.metadata?.[META_KEY]?.conditions;
@@ -4002,7 +4009,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     pendingReady=true;renderFollow();
   }
   // A new actor in place: a fresh attack (no target, no undo of the previous actor's entry: History keeps it).
-  function switchActor(next,name="",{offTurn=false}={}) {
+  function switchActor(next,name="",{offTurn=false,retaliation=""}={}) {
+    retaliationTarget=retaliation;
     void setMinimized(false);
     pendingFollow=null;pendingReady=false;renderFollow();
     sourceId=next;actionId="";requestedSpellId="";launchKey="";launchSignature="";

@@ -22,7 +22,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA2 | Completato (BA2a–BA2d) | Ira, azione bonus, durata, concentrazione, attacchi, danni subiti e uscita anticipata. |
 | BA3 | Completato (BA3a–BA3b) | Attacco Irruento, Percezione del Pericolo, Istinto Ferino e dadi di Critico Brutale. |
 | BA4 | Completato (BA4a–BA4b) | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
-| BA5 | BA5a–BA5b completati | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
+| BA5 | Completato (BA5a–BA5c) | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
 | BA6 | Aperto | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Aperto | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Aperto | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
@@ -93,3 +93,8 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - L’azione verifica la distanza di 9 m e propone la CD del TS Saggezza con competenza e Carisma. Un fallimento applica Spaventato fino alla fine del prossimo turno del Barbaro. Rinnova usa un’altra azione sullo stesso bersaglio senza nuovo TS. Un successo registra l’immunità verso quel Barbaro, da rimuovere dopo 24 ore di gioco.
 - A fine turno del bersaglio la distanza misurabile oltre 18 m interrompe l’effetto. Il tavolo verifica linea di vista, udito e altri impedimenti sensoriali.
 - [Prove](../../test/barbarianRage.test.js) di attivazione, rinnovo, distanza, immunità e azioni. In Chrome sul VTT un Berserker di 10° con Carisma +1 ha applicato Spaventato con CD 13 e rinnovato al turno seguente. Entrambe le build riuscite. Su 7774 test, Owlbear ne supera 7765 e ne salta 9, VTT ne supera 7773 e ne salta uno.
+
+## BA5c · Ritorsione
+
+- Dal 14° l’avviso di reazione apre Attacchi contro l’aggressore. Anche per i danni dichiarati al tavolo si può scegliere Ritorsione. Il giocatore conferma l’innesco. Il comando verifica attacco con arma in mischia, distanza entro 1,5 m e reazione disponibile. La spende anche su un mancato e durante il turno del Barbaro, senza usare l’azione Attacco.
+- [Regole del Berserker](https://dnd5e.wikidot.com/barbarian:berserker) e [prova integrata](../../test/pcAttackExecutionIntegration.test.js) di conferma, esclusioni e Annulla. In Chrome sul VTT la console ha preselezionato Ritorsione contro il bersaglio indicato e registrato la reazione su un mancato nel turno del Barbaro. Entrambe le build riuscite. Su 7775 test, Owlbear ne supera 7766 e ne salta 9, VTT ne supera 7774 e ne salta uno.

@@ -60,6 +60,7 @@ const specific={
   "barbaro-critico-brutale": ["Meccanica","Su critico in mischia la formula include 1, 2 o 3 dadi aggiuntivi della prima componente dell’arma.","barbarianCore"],
   "barbaro-istinto-ferino": ["Meccanica","Iniziativa con vantaggio. In Capacità trovi modificatore e regola sulla sorpresa. Inserisci il totale tirato al tavolo.","classInitiative"],
   "barbaro-ira-persistente": ["Meccanica","Nessun controllo di attività a fine turno. Restano il limite di 10 round, la perdita dei sensi e la fine volontaria.","barbarianRage"],
+  "barbaro-cammino-del-berserker-ritorsione": ["Meccanica","Quando subisci danni scegli Ritorsione in Attacchi contro la creatura entro 1,5 m. Usa la reazione anche nel tuo turno.","monkTurn"],
   "barbaro-cammino-del-berserker-presenza-intimidatoria": ["Meccanica","TS Saggezza. Rinnova con un’azione. A fine turno del bersaglio verifica linea di vista ed entro 18 m. Se supera il TS, rimuovi l’immunità dopo 24 ore di gioco.","berserker"],
   "barbaro-cammino-del-berserker-frenesia": ["Meccanica","Sceglila entrando in Ira. Dal prossimo turno in Attacchi scegli Frenesia per un attacco bonus in mischia. Alla fine guadagni un livello di Indebolimento.","monkTurn"],
   "barbaro-cammino-del-berserker-ira-incontenibile": ["Meccanica","Durante l’Ira non puoi essere affascinato o spaventato. Gli effetti già presenti sono sospesi e mantengono la loro scadenza.","conditionRulesCore"],
