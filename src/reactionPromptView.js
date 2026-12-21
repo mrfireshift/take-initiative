@@ -259,7 +259,7 @@ export function createReactionPrompt(box, {
       const text = element("span", "", "reaction-prompt-text");
       text.append(element("strong", candidate.reactorName), ` · ${candidate.label}`);
       const effect = element("span", reactionPromptEffectText(candidate, shown.items), "reaction-prompt-effect");
-      const useButton = element("button", "Usa", `${buttonClass} reaction-prompt-use`);
+      const useButton = element("button", candidate.reactionId==="shadowy-dodge" ? "Confermo senza vantaggio" : "Usa", `${buttonClass} reaction-prompt-use`);
       useButton.type = "button";
       useButton.disabled = busy;
       useButton.dataset.reactionPromptUse = candidate.key;

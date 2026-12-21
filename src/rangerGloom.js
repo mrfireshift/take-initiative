@@ -50,3 +50,18 @@ export function dreadDamage(mode,outcome,riders) {
   const total=Number(extra.amount);
   return Number.isInteger(total) && total>=n && total<=n*8 ? "" : "Imboscata Terrificante · verifica "+n+"d8.";
 }
+
+export const IRON_MIND=GLOOM+"-mente-di-ferro";
+export const UMBRAL=GLOOM+"-vista-dell-ombra";
+export const ironChoices=[["int","Intelligenza"],["cha","Carisma"]].map(([key,name])=>({
+  id:IRON_MIND+"-"+key,name:"TS "+name+" se già competente in Saggezza",minimumLevel:7,
+  subclassId:GLOOM,classId:"ranger",source:"xanathar",sourceLabel:"Guida Omnicomprensiva di Xanathar",
+  collection:"opzioni",defaultEnabled:false,parentFeatureId:IRON_MIND,optionGroup:IRON_MIND,
+  trackingMode:"instant",targetMode:"self",activation:{primary:"passiva"},automationLevel:"assistita",
+  runtimeSupport:{status:"not-automated",adapter:null,reason:"adapter-not-implemented"},
+}));
+
+export function gloomFeature(card,id,level=3) {
+  return !!card?.characterBuild?.some(c=>c.classId==="ranger" && c.subclassId===GLOOM && c.level>=level)
+    && (!card.classFeaturesConfigured || !!card.enabledClassFeatureIds?.includes(id));
+}

@@ -6,6 +6,7 @@ import { sanitizeCharacterBuild } from "./classFeatureCore.js";
 
 import { KNOWLEDGE } from "./barbarianOptions.js";
 import { CARVER } from "./runeKnight.js";
+import { IRON_MIND } from "./rangerGloom.js";
 import { needsCourtSave } from "./characterDerivedStatsCore.js";
 import { COURT, SAMURAI_SKILL, CAVALIER_SKILL, LORE, ARCANE_SHOT, STYLE, TECHNIQUE } from "./classProgression.js";
 import { INVOCATIONS, PACT } from "./warlockOptions.js";
@@ -17,7 +18,7 @@ const limits = new Map([
   [LORE,[3,3]],
   [CARVER,[3,3,7,10,15]],
   [SAMURAI_SKILL,[3]],
-  [COURT,[7]],
+  [COURT,[7]],[IRON_MIND,[7]],
   [CAVALIER_SKILL,[3]],
   [KNOWLEDGE,[3,10]],
   [ARCANE_SHOT,[3,3,7,10,15,18]],
@@ -99,7 +100,7 @@ export function classChoiceStatus(profile) {
     const warnings = [];
     if (count < limit) warnings.push(limit - count === 1 ? "Manca 1 scelta." : "Mancano " + (limit - count) + " scelte.");
     if (count > limit) warnings.push("Scelte in eccesso: " + (count - limit) + ".");
-    if (parent===COURT && !needsCourtSave({...profile,classFeaturesConfigured:true})) {
+    if ([COURT,IRON_MIND].includes(parent) && !needsCourtSave({...profile,classFeaturesConfigured:true},parent)) {
       if (!count) continue;
       limit=0;
       warnings.splice(0,warnings.length,"Scegli un TS alternativo solo se sei già competente in Saggezza.");

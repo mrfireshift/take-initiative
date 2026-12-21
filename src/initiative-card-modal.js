@@ -172,6 +172,7 @@ import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, stormSoulNotes, s
 import { stormPulseControl } from "./stormHeraldControls.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { classSaveHints, primalMaximum, totemAspectNotes } from "./barbarianCore.js";
+import { IRON_MIND } from "./rangerGloom.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
@@ -6523,7 +6524,7 @@ function buildClassFeatureEditor() {
         draftEnabledFeatureIds.delete(feature.id);
       }
       syncClassChoiceWarnings();
-      if (feature.id===COURT || feature.parentFeatureId===COURT || feature.id===KNOWLEDGE || feature.parentFeatureId===KNOWLEDGE) syncDerivedStats();
+      if ([COURT,KNOWLEDGE,IRON_MIND].some(id=>feature.id===id || feature.parentFeatureId===id)) syncDerivedStats();
       previewClassSpells();
     });
     const copy = document.createElement("span");

@@ -23,6 +23,7 @@ import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { companionChecks, companionStrike } from "./rangerCompanion.js";
 import { fightingStyleDamage, greatWeaponDice, rollGreatWeapon } from "./fightingStyle.js";
 import { accuracyAvailable, kenseiBonus, kenseiShot, parryWeapons } from "./monkKensei.js";
+import { UMBRAL, gloomFeature } from "./rangerGloom.js";
 import { spiritAdvantage, canCountAttacks, luckAvailable, focusResult, monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import { createPcAttackRuntime, pcAttackSmiteSlotPlans, pcAttackSpellSlotPlan } from "./pcAttackExecution.js";
@@ -3230,6 +3231,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         }
         setStatus("Deviazione · spesi 1 ki e reazione. Registra il colpo sul nuovo bersaglio.","ok");return;
       }
+      if (candidate.reactionId==="shadowy-dodge" && (!draft || draft.targetId!==candidate.reactorId || draft.outcome))
+        throw new Error("Bersaglio cambiato o esito già noto.");
       const pendingAttack=draft;
       const result=await useReactionFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
         monster:candidate.source==="monster",label:candidate.label,visualTargetIds:reactionVisualTargetIds(candidate,sourceId),
@@ -3326,7 +3329,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(targetNote) {
       // FV-10b of the VTT: the cover and the sight the map proposes (nothing on Owlbear).
       const map=draft.targetId && presentation.item?.id && hasCapability("spatialQueries")
-        ?{cover:spatial.cover(presentation.item.id,draft.targetId).grade,sees:spatial.canSee(presentation.item.id,draft.targetId).sees}:null;
+        ?{cover:spatial.cover(presentation.item.id,draft.targetId).grade,...spatial.canSee(presentation.item.id,draft.targetId),
+          ...(gloomFeature(attackerCard(),UMBRAL)?{reverse:spatial.canSee(draft.targetId,presentation.item.id)}:{})}:null;
       const notes=pcAttackTargetNotes({distance:reactionDistance,attack:resolved(),targetItem:targetById(draft.targetId),sourceItem:presentation.item,
         items:[presentation.item,...presentation.targets],map,turnState:presentation.turnState});
       targetNote.textContent=notes.join(" ");targetNote.hidden=!notes.length;

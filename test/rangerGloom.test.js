@@ -112,3 +112,97 @@ test("R7b · il colpo a segno con Imboscata non consuma il d8 della seconda azio
   assert.equal(shoot(s,{monkMode:"dread-surge",riders:[extra]}).change.afterHP,37);
   assert.throws(()=>shoot(s,{monkMode:"dread-surge",riders:[extra]}),/Imboscata/);
 });
+
+const iron=GLOOM+"-mente-di-ferro",umbral=GLOOM+"-vista-dell-ombra";
+test("R7c · Mente di Ferro, TS Saggezza o un TS alternativo effettivo se già competente",async()=>{
+  const {derivedCharacterStats}=await import("../src/characterDerivedStatsCore.js");
+  const {classChoiceStatus}=await import("../src/classChoiceCore.js");
+  const c=card(scene(7));
+  Object.assign(c.abilityModifiers,{int:1,cha:3});
+  const saves=()=>derivedCharacterStats(c).savingThrows;
+  assert.equal(saves().wis,5);
+  Object.assign(c,{classFeaturesConfigured:true,enabledClassFeatureIds:[iron,iron+"-int"]});
+  assert.equal(saves().int,1);
+  assert.equal(classChoiceStatus(c).get(iron).limit,0);
+  c.characterBuild.unshift({classId:"chierico",level:1});
+  assert.equal(saves().int,4);
+  assert.equal(saves().wis,5);
+  assert.equal(classChoiceStatus(c).get(iron).warnings.length,0);
+  c.enabledClassFeatureIds=[iron];
+  assert.ok(classChoiceStatus(c).get(iron).warnings.length);
+  c.enabledClassFeatureIds=[iron+"-int"];
+  assert.equal(saves().int,1);
+  c.characterBuild.shift();
+  assert.equal(saves().wis,2);
+  assert.equal(derivedCharacterStats(card(scene(6))).savingThrows.wis,2);
+});
+test("R7c · Samurai con Mente di Ferro, prima fonte di Saggezza e una sola alternativa",async()=>{
+  const {derivedCharacterStats}=await import("../src/characterDerivedStatsCore.js");
+  const {COURT,SAMURAI}=await import("../src/classProgression.js");
+  const {classChoiceStatus}=await import("../src/classChoiceCore.js");
+  const profile=card(scene(7));
+  profile.characterBuild.push({classId:"guerriero",level:7,subclassId:SAMURAI});
+  Object.assign(profile,{classFeaturesConfigured:true,enabledClassFeatureIds:[iron,COURT,COURT+"-cha"]});
+  assert.equal(classChoiceStatus(profile).get(COURT).limit,1);
+  assert.ok(!classChoiceStatus(profile).has(iron));
+  assert.deepEqual(derivedCharacterStats(profile).proficientSaves,["str","dex","wis","cha"]);
+});
+test("R7d · Vista dell’Ombra dà 18 m o prolunga quella della specie di 9 m, correzione manuale prioritaria",async()=>{
+  const {tokenSensesOf}=await import("../src/tokenSensesCore.js");
+  const s=scene();
+  const sight=()=>tokenSensesOf(s.sourceItem)?.darkvision;
+  assert.equal(sight(),18);
+  card(s).species={id:"elfo"};
+  assert.equal(sight(),27);
+  card(s).species.ancestryId="drow";
+  assert.equal(sight(),45);
+  Object.assign(card(s),{classFeaturesConfigured:true,enabledClassFeatureIds:[]});
+  assert.equal(sight(),36);
+  card(s).enabledClassFeatureIds=[umbral];
+  card(s).senses={darkvision:6};
+  assert.equal(sight(),6);
+});
+test("R7d · l’invisibilità dipende dall’osservatore, dalla luce e dagli altri sensi",async()=>{
+  const {pcAttackTargetNotes}=await import("../src/pcAttackTurnActionCore.js");
+  const s=scene(),observer=s.targetItem;
+  const senses=observer.metadata[key].initiativeCard={senses:{darkvision:18}};
+  const notes=(light,reverse=false)=>pcAttackTargetNotes({attack:bow,distance:()=>6,
+    sourceItem:reverse?s.sourceItem:observer,targetItem:reverse?observer:s.sourceItem,
+    map:{light,sees:"yes",reverse:{light,sees:"yes"}}}).join(" ");
+  assert.match(notes("dark"),/Vista dell’Ombra.*svantaggio/);
+  assert.match(notes("dark",true),/Vista dell’Ombra.*vantaggio/);
+  assert.doesNotMatch(notes("bright"),/Vista dell’Ombra/);
+  senses.senses.blindsight=9;
+  assert.doesNotMatch(notes("dark"),/Vista dell’Ombra/);
+});
+
+test("R7e · Schivata dell’Ombra solo prima del tiro e senza vantaggio, con reazione e annullamento",async()=>{
+  const {reactionCandidates}=await import("../src/reactionCandidatesCore.js");
+  const {useReactionFeature}=await import("../src/reactionFeatureRuntime.js");
+  const harness=await import("../test-support/sharedHpHarness.js");
+  const {reset,sdk,history}=harness;
+  const {currentSceneEpoch}=await import("../src/sceneEpoch.js");
+  const s=scene(15),state={order:["t","r"],round:2,current:0};
+  const find=(override={})=>reactionCandidates({trigger:"targeted",attackerId:"t",targetIds:["r"],attackRoll:true,...override},
+    {items:harness.items,state}).candidates.find(c=>c.reactionId==="shadowy-dodge");
+  const sceneItems=[s.targetItem,s.sourceItem];
+  await reset(sceneItems);
+  await sdk.scene.setMetadata({[ID+"/state"]:state});
+  const choice=find();
+  assert.ok(choice);
+  assert.ok(!find({trigger:"hit"}));
+  assert.ok(!find({trigger:"miss"}));
+  assert.ok(!find({advantage:true}));
+  assert.ok(!find({attackRoll:false}));
+  const request={sourceId:"r",featureId:choice.featureId};
+  const result=await useReactionFeature(request);
+  assert.ok(result.ok,result.message);
+  assert.ok(!find());
+  assert.equal((await useReactionFeature(request)).ok,false);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.ok(find());
+  card(s).characterBuild[0].level=14;
+  await reset(sceneItems);
+  await sdk.scene.setMetadata({[ID+"/state"]:state});
+  assert.ok(!find());
+});

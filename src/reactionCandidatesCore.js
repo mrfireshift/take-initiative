@@ -83,6 +83,7 @@ export function normalizeReactionEvent(event = {}) {
     targetIds: ids(event?.targetIds),
     range: range === "melee" || range === "ranged" ? range : "",
     attackRoll: event?.attackRoll === true,
+    ...(event?.advantage===true ? {advantage:true} : {}),
     ...(event?.weaponAttack === false || event?.spellId ? { weaponAttack: false } : {}),
     critical: event?.critical === true,
     damageTypes: Array.from(new Set((Array.isArray(event?.damageTypes) ? event.damageTypes : []).map((type) => text(type, 40)).filter(Boolean))),
@@ -100,7 +101,7 @@ export function normalizeReactionEvent(event = {}) {
 // back (section 5.1, point 7). The caller adds its own draft key.
 export function reactionEventSignature(event) {
   const value = normalizeReactionEvent(event);
-  return JSON.stringify([value.trigger, value.attackerId, [...value.targetIds].sort(), value.range, value.attackRoll, value.weaponAttack, value.critical,
+  return JSON.stringify([value.trigger, value.attackerId, [...value.targetIds].sort(), value.range, value.attackRoll, value.weaponAttack, value.critical, ...(value.advantage?[true]:[]),
     [...value.damageTypes].sort(), value.casterId, value.spellId, value.spellLevel, [...value.spellTargetIds].sort(), value.moverId,
     [...value.reactorIds].sort()]);
 }
@@ -194,6 +195,7 @@ function within(distance, a, b, meters) {
 
 function filtersMatch(entry, event) {
   const filters = entry.filters || {};
+  if (entry.id==="shadowy-dodge" && event.advantage) return false;
   if (entry.id === "deflect-missiles" && event.weaponAttack === false) return false;
   if (filters.range && event.range !== filters.range) return false;
   if (filters.attackRoll && !event.attackRoll) return false;

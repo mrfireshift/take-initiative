@@ -12,6 +12,7 @@
 // A monster's sheet keeps its stat block's values.
 import { ABILITY_MODIFIERS_FIELD, abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { FEATS_FIELD, sanitizeFeats } from "./featCatalog.js";
+import { IRON_MIND, gloomFeature } from "./rangerGloom.js";
 import { COURT, SAMURAI, SAMURAI_SKILL } from "./classProgression.js";
 import { MONSTER_PROFILE_FIELD } from "./monsterProfileCore.js";
 
@@ -159,8 +160,20 @@ function hasCourt(profile) {
     && (!profile.classFeaturesConfigured || new Set(profile.enabledClassFeatureIds).has(COURT));
 }
 
-export function needsCourtSave(profile) {
-  return hasCourt(profile) && proficientSaves(profile.characterBuild,profile[FEATS_FIELD]).has("wis");
+// The build stores class order, not the dates each level was taken.
+// Use that order when both seventh-level features grant the same proficiency.
+function wisdomTraining(profile) {
+  const sources=[];
+  for (const row of profile.characterBuild || []) {
+    if (row.classId==="guerriero" && hasCourt(profile)) sources.push(COURT);
+    if (row.classId==="ranger" && gloomFeature(profile,IRON_MIND,7)) sources.push(IRON_MIND);
+  }
+  return sources;
+}
+
+export function needsCourtSave(profile,source=COURT) {
+  const index=wisdomTraining(profile).indexOf(source);
+  return index>0 || index===0 && proficientSaves(profile.characterBuild,profile[FEATS_FIELD]).has("wis");
 }
 
 export function courtierPersuasion(profile) {
@@ -181,9 +194,9 @@ export function derivedCharacterStats(profile) {
   const modifiers = profile[ABILITY_MODIFIERS_FIELD];
   const other = sanitizeOtherBonuses(profile[OTHER_BONUSES_FIELD]);
   const saves = proficientSaves(profile.characterBuild, profile[FEATS_FIELD]);
-  if (hasCourt(profile)) {
+  for (const source of wisdomTraining(profile)) {
     const ids=new Set(profile.enabledClassFeatureIds);
-    const key=saves.has("wis") ? ["int","cha"].find(k=>ids.has(COURT+"-"+k)) : "wis";
+    const key=saves.has("wis") ? ["int","cha"].find(k=>ids.has(source+"-"+k)) : "wis";
     if (key) saves.add(key);
   }
   const savingThrows = Object.fromEntries(SAVE_KEYS.map((key) => {

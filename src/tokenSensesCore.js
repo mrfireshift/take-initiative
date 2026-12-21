@@ -10,6 +10,7 @@
 //   takes it away.
 // Pure: no SDK, no DOM, no writes.
 import { ID } from "./constants.js";
+import { UMBRAL } from "./rangerGloom.js";
 import { STONE } from "./runeKnight.js";
 import { VISAGE, AWAKENED } from "./monkOptions.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
@@ -115,6 +116,7 @@ export function characterSenses(card, { deafened = false } = {}) {
   for (const feature of features) {
     const id = feature?.sourceFeatureId || feature?.id;
     if (deafened && id === "ladro-percezione-cieca") continue;
+    if (id===UMBRAL) join(senses,{darkvision:darkvision?darkvision+9:18});
     join(senses, FEATURE_SENSES[id]);
   }
   return senses;

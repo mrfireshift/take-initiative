@@ -20,7 +20,7 @@
 import { assassinView } from "./rogueAssassin.js";
 import { companionOf } from "./rangerCompanion.js";
 import { canCamouflage } from "./rangerCamouflage.js";
-import { feralSenses, detectsInvisible } from "./rangerSenses.js";
+import { feralSenses, detectsInvisible, umbralNote } from "./rangerSenses.js";
 import { GHOST_NOTE, ghostWalking } from "./phantom.js";
 import { PANACHE_NOTE, panacheAgainst } from "./roguePanache.js";
 import { HAND, distracted, ambushSources, AMBUSH_NOTE } from "./arcaneTrickster.js";
@@ -415,6 +415,10 @@ export function pcAttackTargetNotes({ distance = null, attack = null, targetItem
   const sniper = ignoresAttackCover(attack,sourceItem);
   if (COVER_ATTACK_NOTES[map?.cover] && !(sniper && map.cover !== "total")) notes.push(COVER_ATTACK_NOTES[map.cover]+stronger);
   const feral=feralSenses(sourceItem);
+  const unseen=!feral && umbralNote(targetItem,sourceItem,map,distance,false);
+  const ambusher=!blocked && map?.sees!=="no" && umbralNote(sourceItem,targetItem,map?.reverse,distance,true);
+  if (unseen) notes.push(unseen);
+  if (ambusher) notes.push(ambusher);
   if (feral && (map?.sees==="no" || hiddenPills(targetItem).length || hasActiveCondition(targetItem,"Invisibile"))) {
     notes.push("Sensi Ferini · non vedere il bersaglio non penalizza il tiro per colpire.");
     if (detectsInvisible(sourceItem,targetItem,distance)) notes.push("Invisibile entro 9 m · posizione nota.");
