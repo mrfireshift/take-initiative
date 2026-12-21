@@ -123,6 +123,7 @@ import { getEffectsMutationSceneContext } from "./effectsMutations.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import {
   CLASS_FEATURE_BY_ID,
+  TECHNIQUES,
   CLASS_FEATURE_CLASSES,
   CLASS_FEATURE_RESOURCE_POOL_BY_ID,
   classFeatureBuildLabel,
@@ -140,7 +141,7 @@ import {
 import { KNOW, RELENTLESS, comparisons, compareEnemy, maneuverForm, relentlessOperation } from "./battleMaster.js";
 import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
-import { SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE } from "./classProgression.js";
+import { SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
 import { monkExpansionCoverage } from "./monkCoverage.js";
 import { phbCoverage } from "./phbCoverage.js";
 import { classChoiceStatus, adeptWarnings } from "./classChoiceCore.js";
@@ -5631,6 +5632,16 @@ function previewClassSpells() {
   });
 }
 
+function techniqueMenu(value) {
+  const menu=document.createElement("select");
+  menu.setAttribute("aria-label","Manovra di Tecnica Superiore");
+  menu.style.maxWidth="100%";
+  menu.add(new Option("Scegli una manovra",""));
+  for (const f of TECHNIQUES) menu.add(new Option(f.name,f.id.slice(TECHNIQUE_PREFIX.length)));
+  menu.value=value || "";
+  return menu;
+}
+
 function buildClassFeatureEditor() {
   const build = collectCharacterBuildEditor();
   const available = getAvailableClassFeatures(build);
@@ -5700,6 +5711,20 @@ function buildClassFeatureEditor() {
         ? classFeatureMetaText(feature)
         : `${classFeatureMetaText(feature)} · solo riferimento`;
     copy.append(name, meta);
+    if (feature.id===TECHNIQUE) {
+      const current=TECHNIQUES.find(f=>draftEnabledFeatureIds.has(f.id));
+      const menu=techniqueMenu(current?.id.slice(TECHNIQUE_PREFIX.length));
+      const sync=()=>{
+        menu.hidden=!checkbox.checked;
+        for (const f of TECHNIQUES) draftEnabledFeatureIds.delete(f.id);
+        if (checkbox.checked && menu.value) draftEnabledFeatureIds.add(TECHNIQUE_PREFIX+menu.value);
+        syncClassChoiceWarnings();
+      };
+      menu.hidden=!checkbox.checked;
+      checkbox.addEventListener("change",sync);
+      menu.addEventListener("change",sync);
+      copy.append(menu);
+    }
     option.append(checkbox, copy);
     return option;
   };
@@ -6241,7 +6266,7 @@ function buildFeatEditorRow(entry = {}) {
     return makeLabel(`Rituale ${index + 1}`, select);
   };
   const syncChoices = ({ ability: chosenAbility = "", damageType = "", spellIds = [], classId = "", cantripIds = [], ritualIds = [],
-    reachMeters = null, optionIds = [] } = {}) => {
+    reachMeters = null, optionIds = [], technique = "" } = {}) => {
     const feat = getFeat(select.value);
     const adept = feat?.id === "adepto-occulto";
     abilityLabel.firstChild.textContent = adept ? "Caratteristica della supplica" : "Caratteristica del +1";
@@ -6289,6 +6314,17 @@ function buildFeatEditorRow(entry = {}) {
       option.addEventListener("change", syncFeatWarnings);
       return makeLabel(borrowed.count > 1 ? `${borrowed.label} ${index + 1}` : borrowed.label, option);
     });
+    if (feat?.id==="rudimenti-da-guerriero") {
+      const menu=techniqueMenu(technique);
+      menu.dataset.featField="technique";
+      const field=makeLabel("Tecnica Superiore",menu);
+      const style=optionMenus[0].querySelector("select");
+      const sync=()=>{ field.hidden=style.value!=="superior-technique"; };
+      style.addEventListener("change",sync);
+      menu.addEventListener("change",syncFeatWarnings);
+      sync();
+      optionMenus.push(field);
+    }
     spellLabels.replaceChildren(...optionMenus, ...cantripMenus, ...featChoiceSlots(feat?.id).map((slot, index) => {
       const spell = document.createElement("select");
       spell.dataset.featField = "spell";
@@ -6323,7 +6359,7 @@ function buildFeatEditorRow(entry = {}) {
   };
   syncChoices({ ability: entry?.ability, damageType: entry?.choice?.damageType, spellIds: entry?.choice?.spellIds,
     classId: entry?.choice?.classId, cantripIds: entry?.choice?.cantripIds, ritualIds: entry?.choice?.ritualIds,
-    reachMeters: entry?.choice?.reachMeters, optionIds: entry?.choice?.optionIds });
+    reachMeters: entry?.choice?.reachMeters, optionIds: entry?.choice?.optionIds, technique:entry?.choice?.technique });
   select.addEventListener("change", () => {
     syncChoices();
     syncFeatWarnings();
@@ -6351,7 +6387,8 @@ function syncFeatWarnings() {
   const entries = rows.map((row) => ({
     id: row.querySelector("[data-feat-field='id']").value,
     choice: { damageType: row.querySelector("[data-feat-field='damageType']").value, spellIds: featRowSpellIds(row),
-      cantripIds: featRowCantripIds(row), ritualIds: featRowRitualIds(row), optionIds: featRowOptionIds(row) },
+      cantripIds: featRowCantripIds(row), ritualIds: featRowRitualIds(row), optionIds: featRowOptionIds(row),
+      technique:row.querySelector("[data-feat-field='technique']")?.value },
   }));
   // A granted spell also among the quick actions (decision D7): the editor's rows, or the saved ones while a row is incomplete.
   let quickActions = [];
@@ -6421,6 +6458,11 @@ function collectFeats() {
     // The options it borrows from a class (lot F9): the chosen ones, each once.
     const optionIds = feat.borrowed ? [...new Set(featRowOptionIds(row).filter(Boolean))] : null;
     if (optionIds) delete kept.optionIds;
+    if (id==="rudimenti-da-guerriero") {
+      delete kept.technique;
+      const maneuver=row.querySelector("[data-feat-field='technique']")?.value;
+      if (maneuver && optionIds.includes("superior-technique")) kept.technique=maneuver;
+    }
     const choice = { ...kept, ...(damageType ? { damageType } : {}), ...(reachMeters ? { reachMeters } : {}), ...(classId ? { classId } : {}),
       ...(cantripIds?.some(Boolean) ? { cantripIds } : {}), ...(spellIds?.some(Boolean) ? { spellIds } : {}),
       ...(ritualIds?.length ? { ritualIds } : {}), ...(optionIds?.length ? { optionIds } : {}) };

@@ -135,7 +135,7 @@ export const REACTION_TRIGGER_CATALOG = Object.freeze([
   effect: { kind: "halve" }, short: "Danno dimezzato",
   rule: "Colpito da un attaccante che vede: dimezza il danno di questo attacco." }),
   // Lot F9-3: Martial Adept's maneuver too (featCatalog.js), with the feat's die.
-  feature({ id: "parry-maneuver", label: "Parata", featureIds: ["guerriero-maestro-di-battaglia-manovre-parata", "talento-adepto-marziale-parata"],
+  feature({ id: "parry-maneuver", label: "Parata", featureIds: ["guerriero-maestro-di-battaglia-manovre-parata", "talento-adepto-marziale-parata","tecnica-superiore-parata"],
     triggers: ["damage"], timing: "before", filters: { range: "melee", attackRoll: true }, lot: "R3b", flow: "modifier",
     effect: { kind: "reduce", dice: "superiority", ability: "dex" }, short: "− dado di superiorità + Des",
     rule: "Danneggiato da un attacco in mischia: riduce il danno di un dado di superiorità + modificatore di Destrezza." }),
@@ -226,11 +226,11 @@ export const REACTION_TRIGGER_CATALOG = Object.freeze([
     rule: "Una creatura entro 9 m danneggia un altro: TS Saggezza, radiosi pari al danno inflitto, metà se lo supera." }),
 
   // D. Miss: notices.
-  feature({ id:"brace",label:"Prepararsi",featureIds:["guerriero-maestro-di-battaglia-manovre-brace","talento-adepto-marziale-brace"],
+  feature({ id:"brace",label:"Prepararsi",featureIds:["guerriero-maestro-di-battaglia-manovre-brace","talento-adepto-marziale-brace","tecnica-superiore-brace"],
     triggers:["move-brace"],timing:"after",flow:"off-turn-attack",targetsMover:true,lot:"R3c",
     effect:{kind:"attack"},short:"Attacco con arma in mischia",
     rule:"Se vedi chi entra in portata, seleziona Prepararsi in Attacchi. Spendi reazione e dado anche se manchi." }),
-  feature({ id: "riposte", label: "Replica", featureIds: ["guerriero-maestro-di-battaglia-manovre-replica", "talento-adepto-marziale-replica"],
+  feature({ id: "riposte", label: "Replica", featureIds: ["guerriero-maestro-di-battaglia-manovre-replica", "talento-adepto-marziale-replica","tecnica-superiore-replica"],
     triggers: ["miss"], timing: "after", filters: { range: "melee" }, flow: "off-turn-attack", targetsAttacker: true, lot: "R3c",
     effect: { kind: "attack", plusDice: "superiority" }, short: "Attacco + dado di superiorità",
     rule: "Mancato in mischia: un attacco in mischia contro l'attaccante, con il dado di superiorità ai danni." }),

@@ -1,4 +1,4 @@
-import { additionalManeuvers, optionalFighterFeatures, withFighterRules } from "./classProgression.js";
+import { TECHNIQUE, TECHNIQUE_PREFIX, techniquePool, techniqueOptions, additionalManeuvers, optionalFighterFeatures, withFighterRules } from "./classProgression.js";
 import { optionalMonkFeatures, monkPools, withMonkRules } from "./monkOptions.js";
 import catalog from "./class-features-runtime.json" with { type: "json" };
 import {
@@ -39,6 +39,7 @@ export const CLASS_FEATURES = Object.freeze(
   [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...additionalManeuvers, ...optionalFighterFeatures].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map((feature) => Object.freeze(
     Object.hasOwn(CLASS_FEATURE_ENDS_ON_ATTACK, feature?.id) ? { ...feature, endsOnAttack: CLASS_FEATURE_ENDS_ON_ATTACK[feature.id] } : feature))
 );
+export const TECHNIQUES = Object.freeze(techniqueOptions(CLASS_FEATURES).map(Object.freeze));
 export const CLASS_FEATURE_CLASSES = Object.freeze(
   (Array.isArray(catalog.classes) ? catalog.classes : []).map(Object.freeze)
 );
@@ -46,7 +47,7 @@ export const CLASS_FEATURE_SUBCLASSES = Object.freeze(
   (Array.isArray(catalog.subclasses) ? catalog.subclasses : []).map(Object.freeze)
 );
 export const CLASS_FEATURE_RESOURCE_POOLS = Object.freeze(
-  [...catalog.resourcePools, ...monkPools, ...warlockPools(CLASS_FEATURES)].map(Object.freeze)
+  [...catalog.resourcePools, techniquePool, ...monkPools, ...warlockPools(CLASS_FEATURES)].map(Object.freeze)
 );
 
 // Lot F9 of docs/STUDIO_TALENTI.md: the options a feat borrows from a class (a fighting style, an invocation), each a
@@ -127,7 +128,7 @@ export const FEAT_OPTION_FEATURES = Object.freeze([...FEAT_OPTIONS_BY_FEAT.value
 // but stay out of CLASS_FEATURES so the class editor and the catalog audits never list them. The feats
 // (featCatalog.js, docs/STUDIO_TALENTI.md) do the same, and so do the options they borrow (lot F9).
 export const CLASS_FEATURE_BY_ID = new Map(
-  [...CLASS_FEATURES, ...SPECIES_FEATURES, ...FEAT_FEATURES, ...FEAT_OPTION_FEATURES].map((feature) => [feature.id, feature])
+  [...CLASS_FEATURES, ...TECHNIQUES, ...SPECIES_FEATURES, ...FEAT_FEATURES, ...FEAT_OPTION_FEATURES].map((feature) => [feature.id, feature])
 );
 
 // The options a feat lets choose (lot F9), for the sheet's menus and the import: { slug, name, minimumLevel, featureId },
@@ -149,6 +150,8 @@ export function featBorrowedWarnings(entry, characterBuild = []) {
     .filter((candidate) => candidate.minimumLevel > 2 && entry.id === "adepto-occulto" && level < candidate.minimumLevel)
     .map((candidate) => `${candidate.name} chiede un warlock di ${candidate.minimumLevel}° livello: i prerequisiti li controlla il GM.`);
   // Lot F9-2: an option that costs more than the feat's points (Heightened Spell, 3 of 2) cannot be used with them.
+  if (chosen.some(c=>c.featureId==="talento-rudimenti-da-guerriero-superior-technique") &&
+      !TECHNIQUES.some(f=>f.id===TECHNIQUE_PREFIX+entry.choice?.technique)) warnings.push("Scegli una manovra per Tecnica Superiore.");
   const pool = getClassFeatureResourcePool(featBorrowedPoolId(entry?.id));
   const capacity = pool?.capacity?.type === "fixed" ? pool.capacity.value : null;
   for (const candidate of chosen) {
@@ -167,6 +170,10 @@ function featOptionFeaturesForProfile(profile) {
     for (const slug of featChosenOptionIds(entry)) {
       const record = CLASS_FEATURE_BY_ID.get(`talento-${entry.id}-${slug}`);
       if (record?.featOption && !result.includes(record)) result.push(record);
+      if (record?.sourceFeatureId===TECHNIQUE) {
+        const maneuver=CLASS_FEATURE_BY_ID.get(TECHNIQUE_PREFIX+entry.choice?.technique);
+        if (maneuver?.parentFeatureId===TECHNIQUE) result.push(maneuver);
+      }
     }
   }
   return result;
@@ -258,7 +265,7 @@ export function classFeatureAvailableForBuild(feature, characterBuild) {
 }
 
 export function getAvailableClassFeatures(characterBuild) {
-  return CLASS_FEATURES.filter((feature) =>
+  return [...CLASS_FEATURES,...TECHNIQUES].filter((feature) =>
     classFeatureAvailableForBuild(feature, characterBuild)
   ).map(feature => withArcanumLevels(feature, characterBuild));
 }
@@ -273,13 +280,15 @@ export function getEnabledClassFeatures(profile) {
   const seenOptionGroups = new Set();
   const result = [];
   for (const feature of selected) {
+    if (feature.parentFeatureId===TECHNIQUE && !enabled.has(TECHNIQUE)) continue;
     if (feature.optionGroup) {
       if (seenOptionGroups.has(feature.optionGroup)) continue;
       seenOptionGroups.add(feature.optionGroup);
     }
     result.push(feature);
   }
-  return withActivationOverrides([...result, ...getSpeciesFeatures(profile), ...getFeatFeatures(profile)]);
+  const feats=getFeatFeatures(profile).filter(f=>f.parentFeatureId!==TECHNIQUE || !selected.some(s=>s.id===TECHNIQUE));
+  return withActivationOverrides([...result, ...getSpeciesFeatures(profile), ...feats]);
 }
 
 // Trasformazioni, lotto W6 (docs/PIANO_TRASFORMAZIONI.md): an enabled feature that changes how another is used (Combat

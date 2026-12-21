@@ -145,7 +145,7 @@ export function adjustedRoll(total,formula,roll) {
   return Number(total)+bonus;
 }
 
-export const pushingAttack=id=>id===MANEUVER+"-attacco-con-spinta" || id==="talento-adepto-marziale-attacco-con-spinta";
+export const pushingAttack=id=>id===MANEUVER+"-attacco-con-spinta" || id==="talento-adepto-marziale-attacco-con-spinta" || id==="tecnica-superiore-attacco-con-spinta";
 
 export function maneuverBlocker(activation,item,turn,mode) {
   if (activation.group!=="manovra" || !turn) return "";

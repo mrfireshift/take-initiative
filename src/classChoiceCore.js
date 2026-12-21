@@ -4,6 +4,7 @@ import { getAvailableClassFeatures, getClassFeatureDefinition } from "./classFea
 import { featChosenOptionIds, featGrantedSpells, ADEPT_ABILITIES } from "./featCatalog.js";
 import { sanitizeCharacterBuild } from "./classFeatureCore.js";
 
+import { STYLE, TECHNIQUE } from "./classProgression.js";
 import { INVOCATIONS, PACT } from "./warlockOptions.js";
 const DISCIPLINES = "monaco-via-dei-quattro-elementi-discipline-elementali";
 const TOTEM = "barbaro-cammino-del-combattente-totemico";
@@ -87,6 +88,10 @@ export function classChoiceStatus(profile) {
     const warnings = [];
     if (count < limit) warnings.push(limit - count === 1 ? "Manca 1 scelta." : "Mancano " + (limit - count) + " scelte.");
     if (count > limit) warnings.push("Scelte in eccesso: " + (count - limit) + ".");
+    if (parent===STYLE && enabled.has(TECHNIQUE)) {
+      const picked=available.filter(f=>f.parentFeatureId===TECHNIQUE && enabled.has(f.id));
+      if (picked.length!==1) warnings.push("Scegli una manovra per Tecnica Superiore.");
+    }
     if (parent === DISCIPLINES) {
       for (const id of ids) {
         if (!id.startsWith(DISCIPLINES + "-") || enabled.has(id)) continue;

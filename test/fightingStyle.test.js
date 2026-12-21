@@ -59,6 +59,51 @@ test("G2 · Tiro in scheda e console anche da talento, Difesa richiede la base",
   assert.equal(defenseAC(card(),"15"),null);
   assert.equal(defenseAC(feat("difesa"),""),null);
 });
+const superior=style("superior-technique");
+const technique="tecnica-superiore-";
+const die=technique+"dado-usi";
+test("G4e · una sola tecnica con d6 e CD anche tramite Rudimenti, senza il Maestro di Battaglia",async()=>{
+  const {getEnabledClassFeatures,getClassFeatureDefinition,featBorrowedCandidates}=await import("../src/classFeatureCatalog.js");
+  const {pcAttackActivationOptions}=await import("../src/pcAttackCore.js");
+  const {classChoiceStatus}=await import("../src/classChoiceCore.js");
+  const id=technique+"attacco-minaccioso";
+  const borrowed={...feat("superior-technique"),characterBuild:[{classId:"ladro",level:7}]};
+  borrowed.feats[0].choice.technique="attacco-minaccioso";
+  const list=c=>getEnabledClassFeatures(c).filter(f=>f.id.startsWith(technique));
+  assert.equal(list(card([id])).length,0);
+  assert.equal(list(card([superior,id,technique+"parata"])).length,1);
+  assert.match(classChoiceStatus(card([superior])).get("guerriero-stile-di-combattimento").warnings.join(),/manovra/);
+  for (const {slug} of featBorrowedCandidates("adepto-marziale")) {
+    const record=getClassFeatureDefinition(technique+slug);
+    assert.deepEqual(record.resourceCosts,[{poolId:die,amount:1}]);
+    assert.equal(record.minimumLevel,1);
+    const original=getClassFeatureDefinition(record.sourceFeatureId);
+    assert.deepEqual([record.source,record.page],[original.source,original.page]);
+  }
+  for(const profile of [borrowed,card([superior,id])]) {
+    assert.deepEqual(list(profile).map(f=>f.id),[id]);
+    await reset([token("f",{initiativeCard:profile,attitude:"pc"}),token("t",{attitude:"enemy"})]);
+    const [option]=pcAttackActivationOptions({action:action(""),sourceItem:items[0],targetItem:items[1],outcome:"hit",turnState:{round:2,order:["f","t"],current:0}}).filter(o=>o.id===id);
+    assert.equal(option.dice,"1d6");
+    assert.equal(option.save.dc,15);
+    assert.equal(option.resources[0].current,1);
+  }
+});
+test("G4e · la tecnica ha un dado indipendente e torna anche al riposo breve",async()=>{
+  const {activateClassFeature,shortRestClassFeatureResources}=await import("../src/classFeatureRuntime.js");
+  const id=technique+"scarto-elusivo";
+  const profile=card([superior,id],[{id:"adepto-marziale",choice:{optionIds:["incoraggiamento"]}}]);
+  await reset([token("f",{initiativeCard:profile,attitude:"pc"})]);
+  const use=value=>activateClassFeature({sourceId:"f",featureId:id,value});
+  await assert.rejects(use(7),/d6/);
+  await use(5);
+  assert.equal(meta("f").classFeatureState.resources[die].current,0);
+  assert.equal(meta("f").classFeatureState.resources["talento-adepto-marziale-dado-usi"],undefined);
+  await assert.rejects(use(2));
+  await shortRestClassFeatureResources("f");
+  await use(1);
+});
+
 test("G4d · vista cieca, armi da lancio, Versatilità al 4° solo se scelta",async()=>{
   const {characterSenses}=await import("../src/tokenSensesCore.js");
   const {getEnabledClassFeatures}=await import("../src/classFeatureCatalog.js");

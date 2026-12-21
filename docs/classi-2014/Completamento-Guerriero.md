@@ -17,7 +17,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G1 | Completato | Risorse, PF, secondo tiro del TS, aumenti e conteggio degli attacchi per azione. |
 | G2 | Completato | Sei stili PHB condivisi. Controllare CA, danni, reazioni e bonus già inclusi. |
 | G3 | Completato | Campione. Verificare soglie di critico, prove, secondo stile e recupero dei PF. |
-| G4 | G4a–G4d completati | Maestro di Battaglia. Riprovare le 16 manovre PHB, i dadi, le CD e i recuperi. Includere le opzioni di Tasha e le interazioni con i talenti. |
+| G4 | Completato (G4a–G4e) | Maestro di Battaglia. Riprovare le 16 manovre PHB, i dadi, le CD e i recuperi. Includere le opzioni di Tasha e le interazioni con i talenti. |
 | G5 | Aperto | Cavaliere Mistico. Controllare armi legate, magia, attacchi bonus e spostamento. |
 | G6 | Aperto | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Aperto | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
@@ -74,3 +74,9 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - [Combattere Senz’Armi](../../src/fightingStyle.js) usa Forza. Scegli il d8 solo senza armi né scudo, altrimenti il d6. A inizio turno seleziona chi tieni afferrato e conferma il d4. Il danno della presa controlla la fonte, le difese e il limite di un uso nel turno.
 - Versatilità Marziale ricorda il cambio di uno stile o di una manovra agli aumenti di caratteristica del Guerriero dal 4°. Aggiorna la scelta nella scheda.
 - [Prove](../../test/fightingStyle.test.js) di sensi, bonus, reazione, presa, PF temporanei e Annulla. In Chrome nel VTT di prova con Forza +3 il colpo da 1d8+3 registrato con totale 8 porta il bersaglio da 30 a 22 PF. Entrambe le build riuscite. Su 7684 test, Owlbear ne supera 7675 e ne salta 9, VTT ne supera 7683 e ne salta uno.
+
+## G4e · Tecnica Superiore
+
+- Il quinto [stile di Tasha](https://dnd5e.wikidot.com/fighter) completa le 11 opzioni del Guerriero. Scegli una manovra fra le 23 in Modifica → Capacità, accanto allo stile o sotto il talento Rudimenti da Guerriero. I comandi sono gli stessi del Maestro di Battaglia, con un d6 separato recuperato al riposo breve o lungo e CD suggerita usando la migliore fra Forza e Destrezza.
+- Le varianti [in catalogo](../../src/classFeatureCatalog.js) conservano fonte e pagina della manovra originale. I contatori PHB non crescono per le manovre prese in prestito. Le 15 in attacco condividono il limite di una per attacco, indipendentemente da classe, stile o talento.
+- [Prove](../../test/fightingStyle.test.js) di progressione, riposo, CD e fonte. In Chrome nel VTT di prova un Campione salva Scarto Elusivo e consuma il d6. Un Ladro salva Incoraggiamento tramite il talento e vede il dado e il riferimento al Manuale del Giocatore. Entrambe le build riuscite. Su 7686 test, Owlbear ne supera 7677 e ne salta 9, VTT ne supera 7685 e ne salta uno.

@@ -231,13 +231,17 @@ const BASE_ACTIVATIONS = Object.freeze([
 // Martial Adept (lot F9-3 of docs/STUDIO_TALENTI.md, decision D14): each maneuver again for the feat's card,
 // "talento-adepto-marziale-<maneuver>", with its d6 instead of the Battle Master's die; its cost, the feat's die, comes
 // from the card. Same group: still one maneuver per attack.
+import { TECHNIQUE_PREFIX } from "./classProgression.js";
 const MANEUVER_PREFIX = "guerriero-maestro-di-battaglia-manovre-";
 const MARTIAL_ADEPT_DIE = Object.freeze({ fixed: "1d6" });
 const martialAdeptManeuver = (activation) => Object.freeze({ ...activation, id: `talento-adepto-marziale-${activation.id.slice(MANEUVER_PREFIX.length)}`,
   ...(activation.dice ? { dice: MARTIAL_ADEPT_DIE } : {}), ...(activation.rollBonus ? { rollBonus: MARTIAL_ADEPT_DIE } : {}) });
 
 export const PC_ATTACK_ACTIVATIONS = Object.freeze([...BASE_ACTIVATIONS,
-  ...BASE_ACTIVATIONS.filter((activation) => activation.id.startsWith(MANEUVER_PREFIX)).map(martialAdeptManeuver)]);
+  ...BASE_ACTIVATIONS.filter((activation) => activation.id.startsWith(MANEUVER_PREFIX)).map(martialAdeptManeuver),
+  ...BASE_ACTIVATIONS.filter(a=>a.id.startsWith(MANEUVER_PREFIX)).map(a=>Object.freeze({
+    ...martialAdeptManeuver(a),id:TECHNIQUE_PREFIX+a.id.slice(MANEUVER_PREFIX.length),
+  }))]); // Resolve feature names only after the catalog has finished loading.
 
 const ACTIVATION_BY_ID = new Map(PC_ATTACK_ACTIVATIONS.map((activation) => [activation.id, activation]));
 
@@ -258,6 +262,7 @@ export function pcAttackModesForCard(card = {}) {
 }
 
 export function pcAttackActivationLabel(activation) {
+  if (activation?.id?.startsWith(TECHNIQUE_PREFIX)) return "Tecnica Superiore · "+getClassFeatureDefinition(activation.id).name;
   return activation?.label || getClassFeatureDefinition(activation?.id)?.name || activation?.id || "";
 }
 

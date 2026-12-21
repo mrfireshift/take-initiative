@@ -21,14 +21,14 @@ test("the two feats borrow from the fighter's styles and the warlock's invocatio
     parentFeatureId: "guerriero-stile-di-combattimento" });
   assert.deepEqual(featBorrowedSlot("adepto-occulto").count, 1);
   assert.equal(featBorrowedSlot("robusto"), null);
-  // The six styles of the Handbook and four more, and the invocations of the Handbook, Xanathar and Tasha.
+  // The six styles of the Handbook and five more, and the invocations of the Handbook, Xanathar and Tasha.
   assert.deepEqual(featBorrowedCandidates("rudimenti-da-guerriero").map((option) => option.name),
     ["Combattere con Armi Possenti", "Combattere con Due Armi", "Difesa", "Duellare", "Protezione", "Tiro",
-      "Combattere alla Cieca","Intercettazione","Combattere con Armi da Lancio","Combattere Senz’Armi"]);
+      "Combattere alla Cieca","Intercettazione","Combattere con Armi da Lancio","Tecnica Superiore","Combattere Senz’Armi"]);
   assert.equal(featBorrowedCandidates("adepto-occulto").length, 54);
   // And the eight metamagic options of Metamagic Adept (lot F9-2, test/featMetamagicAdept.test.js), the 23
   // maneuvers of Martial Adept (lot F9-3, test/featMartialAdept.test.js).
-  assert.equal(FEAT_OPTION_FEATURES.length, 10 + 54 + 8 + 23);
+  assert.equal(FEAT_OPTION_FEATURES.length, 11 + 54 + 8 + 23);
   assert.deepEqual(featBorrowedCandidates("adepto-occulto").find((option) => option.slug === "fardello-mentale"),
     { slug: "fardello-mentale", name: "Fardello Mentale", featureId: "talento-adepto-occulto-fardello-mentale", minimumLevel: 5 });
 });

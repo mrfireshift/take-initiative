@@ -14,7 +14,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 |---|---|
 | Warlock | [W1–W11](Completamento-Warlock.md) conclusi. Ricontrollo finale dei casi lasciati al GM. |
 | Monaco | [M0–M10](Completamento-Monaco.md) conclusi. Otto tradizioni, 83 voci e 160 profili verificati. |
-| Guerriero | [G0–G4d](Completamento-Guerriero.md) conclusi. Segue Tecnica Superiore. |
+| Guerriero | [G0–G4e](Completamento-Guerriero.md) conclusi. Segue il Cavaliere Mistico. |
 | Barbaro | Verificare Ira, totem, difese e Critico Brutale. |
 | Ladro | Verificare Attacco Furtivo, reazioni e condizioni di Assassinio. |
 | Ranger | Distinguere le versioni, le scelte del Cacciatore e il compagno. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Guerriero, G4e** · Le riserve del Maestro di Battaglia, di Tecnica Superiore e di Adepto Marziale restano distinte come previsto per il talento in [D14](../STUDIO_TALENTI.md). In presenza di più fonti, decidere se offrire la scelta di quale dado spendere per qualunque manovra nota. Verificare anche la nomenclatura italiana dei cinque stili di Tasha.
 
 - **Guerriero, G4b** · Confrontare con l’edizione italiana i nomi provvisori Imboscata, Scambio, Colpo Afferrante, Lancio Rapido, Prepararsi, Presenza Autoritaria e Valutazione Tattica. Gli identificativi delle sette [manovre aggiuntive](https://dnd5e.wikidot.com/fighter:battle-master:maneuvers) sono indipendenti dai nomi.
 

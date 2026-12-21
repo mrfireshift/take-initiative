@@ -24,6 +24,21 @@ export const additionalManeuvers=[
 export const STYLE="guerriero-stile-di-combattimento";
 export const UNARMED_STYLE=STYLE+"-unarmed-fighting";
 export const VERSATILITY="guerriero-martial-versatility";
+export const TECHNIQUE=STYLE+"-superior-technique";
+export const TECHNIQUE_PREFIX="tecnica-superiore-";
+export const techniquePool={id:TECHNIQUE_PREFIX+"dado-usi",name:"Tecnica Superiore · dado d6",
+  capacity:{type:"fixed",value:1},maximumByClassLevel:null,refreshByClassLevel:[],
+  refresh:["riposo_breve","riposo_lungo"].map(event=>({event,amount:"massimo"}))};
+
+// Same maneuver, with the style's own d6 even without fighter levels (Fighting Initiate).
+export function techniqueOptions(features) {
+  return features.filter(f=>f.parentFeatureId===parent).map(f=>({
+    ...f,id:TECHNIQUE_PREFIX+f.id.slice(parent.length+1),sourceFeatureId:f.id,defaultEnabled:false,
+    // The style is from Tasha, but the selected maneuver keeps its original book and page.
+    parentFeatureId:TECHNIQUE,optionGroup:TECHNIQUE,minimumLevel:1,subclassId:"",
+    trackedResourcePoolIds:[techniquePool.id],resourceCosts:[{poolId:techniquePool.id,amount:1}],
+  }));
+}
 const tashaFighter={defaultEnabled:false,classId:"guerriero",source:"tasha",sourceLabel:"Calderone Omnicomprensivo di Tasha",
   trackingMode:"instant",targetMode:"self",activation:{primary:"passiva"},automationLevel:"assistita",
   runtimeSupport:{status:"not-automated",adapter:null,reason:"adapter-not-implemented"}};
@@ -34,6 +49,7 @@ export const optionalFighterFeatures=[
     ["blind-fighting","Combattere alla Cieca","Vista cieca entro 3 m, salvo copertura totale e creature nascoste con successo."],
     ["interception","Intercettazione","Con uno scudo o un’arma semplice o da guerra puoi ridurre di 1d10 più competenza il danno di un attacco che vedi colpire un altro bersaglio entro 1,5 m."],
     ["thrown-weapon-fighting","Combattere con Armi da Lancio","Estrai l’arma da lancio insieme all’attacco. In scheda indica lo stile sull’attacco a distanza per aggiungere 2 ai danni."],
+    ["superior-technique","Tecnica Superiore","Scegli una manovra. Il dado di superiorità d6 si recupera al riposo breve o lungo. Per la CD si usa la migliore fra Forza e Destrezza."],
     ["unarmed-fighting","Combattere Senz’Armi","In Attacchi trovi i colpi senz’armi con Forza. Usa il d8 solo senza armi né scudo. A inizio turno puoi infliggere 1d4 contundenti a una creatura che tieni afferrata."],
   ].map(([slug,name,description])=>({...tashaFighter,id:STYLE+"-"+slug,name,description,
     parentFeatureId:STYLE,collection:"opzioni",minimumLevel:1,
