@@ -24,7 +24,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA4 | Completato (BA4a–BA4b) | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
 | BA5 | Completato (BA5a–BA5c) | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
-| BA7 | Aperto | Tre cammini di Xanathar, verificati separatamente. |
+| BA7 | BA7a1 completato | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Aperto | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
 | BA9 | Aperto | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
@@ -122,3 +122,8 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - Dal 6° la scheda calcola il carico dell’Orso con la Forza esatta. I valori sono per taglia Piccola o Media senza altri moltiplicatori. La scheda distingue il vantaggio sugli oggetti dalle altre prove di Forza. Per Aquila e Lupo ricorda vista, luce fioca, tracce e passo di viaggio. Il tavolo stabilisce le circostanze.
 - L’avviso compatto di movimento mostra lo svantaggio contro lo Spirito dell’Aquila. La Sintonia dell’Aquila conserva la velocità di volo esistente. A fine turno, se il Barbaro è ancora in quota, il tavolo verifica se ha un altro sostegno prima di risolvere la caduta.
 - [Prove degli aspetti](../../test/barbarianTotem.test.js) e [del promemoria](../../test/barbarianRage.test.js). In Chrome sul VTT un Barbaro di 6° con Forza 17 mostra 255 kg di carico e 510 kg per spinta, traino e sollevamento. Entrambe le build riuscite. Su 7786 test, Owlbear ne supera 7777 e ne salta 9, VTT ne supera 7785 e ne salta uno.
+
+## BA7a1 · Guardiano Ancestrale, Consultare gli Spiriti
+
+- Dal 10° il [Guardiano Ancestrale](https://dnd5e.wikidot.com/barbarian:ancestral-guardian) sceglie in Capacità tra Presagio e Chiaroveggenza. I due lanci usano Saggezza e condividono una risorsa, senza slot né materiali. Il costo viene ricontrollato alla conferma. La descrizione del presagio e del sensore resta al tavolo.
+- [Prove](../../test/ancestralGuardian.test.js) di livello, multiclasse, lancio, esaurimento, Annulla e recupero dopo entrambi i riposi. In Chrome sul VTT Presagio ha consumato l’uso e Annulla lo ha restituito. Entrambe le build riuscite. Su 7788 test, Owlbear ne supera 7779 e ne salta 9, VTT ne supera 7787 e ne salta uno.

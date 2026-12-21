@@ -147,6 +147,7 @@ import { coverSave, BULWARK, POWER, MIND, LEAP, MOVING, leapRange } from "./psiW
 import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
+import { CONSULT, consultation, spiritSpells } from "./ancestralGuardian.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { classSaveHints, primalMaximum, totemAspectNotes } from "./barbarianCore.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
@@ -2621,6 +2622,8 @@ function buildSpeciesSpellControls(feature, state) {
     const dc = cast?.dc ? " · CD " + cast.dc + " (Sag)" : "";
     note.textContent = spellbookSpell(feature.innateSpell.spellId).label + " · " + (ki ? ki + " ki" : "gratis")
       + (feature.innateSpell.self ? " · solo su di sé" : dc);
+  } else if (feature.id===CONSULT) {
+    note.textContent=spellbookSpell(feature.innateSpell.spellId).label+" · Saggezza · senza slot né materiali.";
   } else if (isWarlockSpell(feature)) {
     const spell = spellbookSpell(feature.innateSpell.spellId);
     note.textContent = [spell.label, feature.innateSpell.self && "su di sé", note.textContent, feature.innateSpell.note]
@@ -2630,7 +2633,7 @@ function buildSpeciesSpellControls(feature, state) {
   button.type = "button";
   button.textContent = "Lancia";
   button.title = `Apri il pannello incantesimi · ${slot}`;
-  button.disabled = classFeatureMutating || ((cast?.psiCost || ki > 0) && !(cast?.uses?.current >= (ki || 1)));
+  button.disabled = classFeatureMutating || ((feature.id===CONSULT || cast?.psiCost || ki > 0) && !(cast?.uses?.current >= (ki || 1)));
   button.addEventListener("click", async () => {
     if (!item) return;
     await openSpeciesSpell(feature);
@@ -3576,6 +3579,7 @@ function renderClassFeatures() {
           status.textContent = intervention ? "Intervento del GM sulla creatura selezionata" : coverage?.notes || (referenceOnly
             ? "Promemoria Descrittivo"
             : "Non ancora automatizzata: gestione manuale al tavolo");
+          if (feature.id===CONSULT) status.textContent="Presagio o Chiaroveggenza · un uso condiviso per riposo breve o lungo.";
           if (feature.id===RELENTLESS_RAGE_FEATURE_ID) status.textContent+=" CD attuale "+rageSaveDC(item)+".";
           if (feature.id===COURT) {
             const social=courtierPersuasion(profile);
@@ -3737,7 +3741,9 @@ function renderClassFeatures() {
           });
           appendFeatureControl(button);
         }
-        if (isGM && !referenceOnly && ![DIAMOND,BOLT,BURST,SHIELD].includes(feature.id)) {
+        if (isGM && feature.id===CONSULT) {
+          for (const id of spiritSpells) appendFeatureControl(buildSpeciesSpellControls(consultation(feature,id),state));
+        } else if (isGM && !referenceOnly && ![DIAMOND,BOLT,BURST,SHIELD].includes(feature.id)) {
           const adapter = String(feature.runtimeSupport?.adapter || "").trim();
           if (adapter === "lay-on-hands") {
             appendFeatureControl(buildLayOnHandsControls(feature, state));
