@@ -114,8 +114,7 @@ const BASE_ACTIVATIONS = Object.freeze([
     type: "force", limit: ONCE_PER_OWN_TURN }),
   Object.freeze({ id: "guerriero-cavaliere-errante-marchio-incrollabile", effect: Object.freeze({ pill: true }),
     requires: Object.freeze({ range: "melee" }) }),
-  Object.freeze({ id: "guerriero-cavaliere-mistico-colpo-mistico",
-    effect: Object.freeze({ note: "Svantaggio al prossimo TS contro un incantesimo del guerriero prima della fine del suo prossimo turno." }) }),
+  // Eldritch Strike is automatic on a weapon hit (pcAttackCore).
   Object.freeze({ id: "guerriero-cavaliere-errante-mantenere-la-posizione", requires: Object.freeze({ range: "melee" }),
     effect: Object.freeze({ note: "Con un attacco di opportunità: velocità 0 fino alla fine del turno." }) }),
   // Bard: Bardic Inspiration.

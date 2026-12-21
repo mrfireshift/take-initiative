@@ -6,6 +6,7 @@
 // Phase 3A adds the activations on a hit (pcAttackActivationCatalog.js): the class feature's resource, its die,
 // its save and its pill, committed with the attack.
 import { invocationRuleId } from "./warlockOptions.js";
+import { ELDRITCH_STRIKE, spendEldritchMark } from "./eldritchStrike.js";
 import { ID } from "./constants.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
 import { adjustForDamageReactions, damageReactionAppliesTo } from "./damageReactionCore.js";
@@ -2045,6 +2046,16 @@ export function buildPcAttackMutation({
     condition: rider.option.onHit.condition, featureId: rider.id,
     instanceId: bossGroupConditionInstanceId(attackInstanceId, rider.option.onHit.condition, targetItem.id),
   }));
+  const mark = (outcome==="hit" || outcome==="critical") && !attack.cantrip && !attack.spell && !attack.mode
+    && !attack.breath && !attack.monster && attack.id!==BOLT && getEnabledClassFeatureIds(sourceMeta.initiativeCard || {}).has(ELDRITCH_STRIKE);
+  if (mark) conditions.push({
+    condition:"Colpo Mistico",featureId:ELDRITCH_STRIKE,
+    instanceId:bossGroupConditionInstanceId(attackInstanceId,ELDRITCH_STRIKE,targetItem.id),
+    expiry:{mode:"turn-end",actor:"source",remaining:1,anchor:"next-turn"},
+  });
+  const spellSave = (attack.cantrip || (attack.spell && !attack.spell.fromActiveSpell)) && pcAttackSave(attack)
+    && (outcome==="passed" || outcome==="failed");
+  const strikeRemoval = mark || spellSave ? spendEldritchMark(targetItem,sourceItem.id) : [];
   // A cantrip that deals its damage (hit, critical, failed save) also applies its pills; a half on a passed save
   // (Potent Cantrip) has "no other effect".
   const cantripOperations = DAMAGING_OUTCOMES.has(outcome)
@@ -2079,7 +2090,8 @@ export function buildPcAttackMutation({
   // others are removed by hand.
   const conditionOperations = [...conditions, ...activationConditions].map((entry) => ({ type: "condition:add", targetIds: [targetItem.id], conditionName: entry.condition,
     instanceIds: { [targetItem.id]: entry.instanceId },
-    options: { sourceId: sourceItem.id, sourceName, parentEffectId: "", type: "automatic", manualRemoval: !entry.expiry,
+    options: { sourceId: sourceItem.id, sourceName, parentEffectId: "", type: "automatic", manualRemoval: !entry.expiry || entry.featureId===ELDRITCH_STRIKE,
+      ...(entry.featureId===ELDRITCH_STRIKE ? {effectId:ELDRITCH_STRIKE,effectDetail:"Svantaggio al prossimo TS contro un incantesimo di "+sourceName+"."} : {}),
       expiry: entry.expiry ? { ...entry.expiry, ...(entry.expiry.actor === "source" ? { actorId: sourceItem.id } : {}) } : { mode: "manual" },
       ...(appliedAt ? { appliedAt } : {}) } }));
   // Vampiric Bite's bonus: a pill on the dhampir with the damage dealt, removed by hand after that roll.
@@ -2142,7 +2154,7 @@ export function buildPcAttackMutation({
       { attack, outcome, targetDown: !!change && targetMeta.hp > 0 && change.afterHP === 0 }), ...activationPlan.notes],
     // Temporary hit points (Inspiring Smite): their own projections after the commit (no concentration warnings).
     tempHpChanges: activationPlan.tempHp.filter((row) => row.change.changed).map((row) => ({ item: row.item, change: row.change })),
-    labelTargetIds: [...new Set([...pillTargetIds, ...(activationConditions.length ? [targetItem.id] : []),
+    labelTargetIds: [...new Set([...pillTargetIds, ...(activationConditions.length || mark || strikeRemoval.length ? [targetItem.id] : []),
       ...(command.instanceId || biteBonusOperations.length || readiedHold || noOpportunity ? [sourceItem.id] : []), ...(allyPlan ? [ally.item.id] : []),
       ...hitPlan.labelTargetIds])],
     ...(secondaryItemUsed ? { secondaryChange, secondaryItem: secondaryItemUsed } : {}),
@@ -2181,7 +2193,7 @@ export function buildPcAttackMutation({
         hpIntent: { mode: QUICK_HP_MODES.HEAL, amount: casterHealChange.requested, eventId: attackInstanceId },
         expectedHP: bossMetadataSnapshot(sourceHpMeta, "hp"), expectedHPMax: bossMetadataSnapshot(sourceHpMeta, "hpMax"),
       }] : []),
-    ] }] : []), ...conditionOperations, ...hitPlan.operations,
+    ] }] : []), ...strikeRemoval, ...conditionOperations, ...hitPlan.operations,
     ...(conditionOperations.length || hitPlan.operations.length ? [{ type: "condition:automate", subjectIds: [targetItem.id] }] : []), ...cantripOperations,
     ...(activationPlan.removals || []), ...activationPillOperations, ...biteBonusOperations, ...(noOpportunity ? [noOpportunity.operation] : []),
     ...(allyPlan ? [allyPlan.pill.operation, ...allyPlan.reaction.operations] : []),
@@ -2735,7 +2747,10 @@ export function buildPcAttackAreaMutation({
     ...(spend?.uses || []),
   ];
   const sunAction = attack.breath?.featureId === BURST && breathSpend.spent.length && kiActionTurn(sourceItem,turnState);
-  const areaTurn = sunAction || sourceMeta.pcAttackState?.monkTurn;
+  const areaWar = attack.cantrip && warMagicTurn(sourceItem,turnState,getSpellDefinition(attack.cantrip.spellId));
+  const areaTurn = sunAction || areaWar || sourceMeta.pcAttackState?.monkTurn;
+  const spentMarks = attack.cantrip ? rows.filter(row=>["failed","passed"].includes(row.outcome))
+    .flatMap(row=>spendEldritchMark(row.item,sourceItem.id)) : [];
   const state = {
     version: PC_ATTACK_STATE_VERSION,
     lastAttack: { attackInstanceId, quickActionId: attack.id, targetIds: rows.map((row) => row.item.id), outcome: "area",
@@ -2838,12 +2853,13 @@ export function buildPcAttackAreaMutation({
   const stateChanged = !!nextFeatureState && JSON.stringify(nextFeatureState) !== JSON.stringify(originalState);
   return {
     causality, rows, changes: changed.map((row) => ({ item: row.item, change: row.change })),
-    labelTargetIds: [...new Set(conditionOperations.flatMap((operation) => operation.targetIds))],
+    labelTargetIds: [...new Set([...conditionOperations.flatMap((operation) => operation.targetIds),
+      ...spentMarks.flatMap(op=>op.removals.map(removal=>removal.itemId))])],
     operations: [...(changed.length ? [{ type: "hp:set", updates: changed.map((row) => ({
       itemId: row.item.id, hp: row.change.afterHP, hpMax: row.change.hpMax, tempHp: row.change.afterTempHp,
       hpIntent: { mode: "damage", amount: row.change.requested, eventId: attackInstanceId },
       expectedHP: bossMetadataSnapshot(row.meta, "hp"), expectedHPMax: bossMetadataSnapshot(row.meta, "hpMax"),
-    })) }] : []), ...conditionOperations],
+    })) }] : []), ...spentMarks, ...conditionOperations],
     options: {
       commandId: attackInstanceId, correlationId: attackInstanceId, sourceId: sourceItem.id, targetIds: rows.map((row) => row.item.id),
       kind: PC_ATTACK_HISTORY_KIND, label,

@@ -4,21 +4,21 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11, M0–M10 e G1–G5b
+## Risultato dopo C0–C2, W1–W11, M0–M10 e G1–G5c
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
-| Tutte le classi | 440 | 247 | 52 | 32 | 109 |
-| Guerriero e tre archetipi | 46 | 40 | 2 | 4 | 0 |
+| Tutte le classi | 440 | 248 | 51 | 32 | 109 |
+| Guerriero e tre archetipi | 46 | 41 | 1 | 4 | 0 |
 | Monaco e tre tradizioni | 49 | 41 | 4 | 4 | 0 |
 | Warlock e tre patroni | 54 | 44 | 7 | 3 | 0 |
 | Di cui suppliche | 32 | 28 | 4 | 0 | 0 |
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Guerriero · G1–G5b completati
+### Guerriero · G1–G5c completati
 
-Il [piano del Guerriero](Completamento-Guerriero.md) copre gli otto archetipi. G1 collega risorse, azioni, aumenti e attacchi, compresi quelli delle altre classi. G2 collega gli stili condivisi con Paladino, Ranger, Bardo e Rudimenti da Guerriero. G3 completa il Campione e calcola le prove senza competenza anche con Factotum. G4a collega le prime manovre e i privilegi del Maestro di Battaglia. G4b collega le manovre in attacco. G4c chiude le manovre sulle prove e Scambio. G4d aggiunge quattro stili e Versatilità Marziale. G4e chiude G4 con Tecnica Superiore. G5a collega lista e vincoli del Cavaliere Mistico. G5b collega Magia da Guerra e Carica Arcana. Segue Colpo Mistico.
+Il [piano del Guerriero](Completamento-Guerriero.md) copre gli otto archetipi. G1–G5 completano la classe base, gli stili, il Campione, il Maestro di Battaglia e il Cavaliere Mistico. Le regole condivise comprendono gli attacchi extra, gli aumenti di caratteristica, le prove senza competenza, le manovre e le scelte di magia del Mistificatore Arcano. Segue l’Arciere Arcano.
 
 ### Warlock · stato corrente
 

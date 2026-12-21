@@ -156,6 +156,7 @@ import {
   spellTeleportDestinationForSubject,
   validateSpellTeleportPassenger,
 } from "./spellTeleportCore.js";
+import { spendEldritchMark } from "./eldritchStrike.js";
 import { warMagicTurn } from "./monkTurn.js";
 import { getSpellStructureRule, spellStructureInitialState, spellStructureSegments } from "./spellStructureCore.js";
 import { expandAnimatedObjectComposition } from "./animatedObjectsCore.js";
@@ -2632,6 +2633,16 @@ async function buildPlan(command, runtime) {
         .find((instance) => instance?.active !== false && String(instance?.id || "") === source
           && instance?.mechanics?.endsWhenTempHpGone === true);
       if (pill) effectOperations.push({ type: "condition:remove-instances", removals: [{ itemId: entry.item.id, instanceId: pill.id }] });
+    }
+  }
+  if (command.source?.kind==="cast" && command.spell?.phase==="cast") {
+    for (const id of targetIds) {
+      if (!["passed","failed"].includes(outcomes.get(id))) continue;
+      const spent=spendEldritchMark(allById.get(id),casterId);
+      if (spent.length) {
+        effectOperations.push(...spent);
+        effectSubjectIds.push(id);
+      }
     }
   }
   const areaDeathSaves = !sharedHpPreview.groups.length && !isTeleportSpell(spell.id)

@@ -21,6 +21,7 @@ import {
   spellPanelDamageTypes,
 } from "./spellDamageDefenseCore.js";
 import { evasionFactor, RESISTANCE_VULNERABILITY, withResistanceBypass } from "./damageDefensesCore.js";
+import { STRIKE_NOTE } from "./eldritchStrike.js";
 import { DODGE_SAVE_NOTE, SHIELD_MASTER_SAVE_NOTE } from "./attackAdvantagePillsCore.js";
 import { spellTargetMatchesFilters } from "./spellsPanelTargetPicker.js";
 import {
@@ -329,6 +330,7 @@ function normalizeTargetCandidates(
       ...(candidate?.magicMissileGuard ? { magicMissileGuard: clone(candidate.magicMissileGuard) } : {}),
       ...(candidate?.damageDefenses ? { damageDefenses: clone(candidate.damageDefenses) } : {}),
       ...(candidate?.evasion === true ? { evasion: true } : {}),
+      ...(candidate?.eldritchSources?.length ? { eldritchSources:candidate.eldritchSources } : {}),
       ...(candidate?.dodging === true ? { dodging: true } : {}),
       ...(candidate?.shieldMaster === true ? { shieldMaster: true } : {}),
       ...(candidate?.transformationStash ? { transformationStash: clone(candidate.transformationStash) } : {}),
@@ -1348,17 +1350,22 @@ export function buildUnifiedPanelViewModel({
     (hpPreview.targets || []).map((target) => [target.key, target]),
   );
   // In Dodge, a Dexterity save has advantage (lot T5 of docs/STUDIO_AZIONI_DI_TURNO.md): said under the name, a reminder.
+  const strikeSave = ["save","attack-and-save"].includes(outcomeMode) && phase.selected==="cast";
   const dexSave = outcomeMode === "save" && asText(saveDescriptor?.ability).toLowerCase() === "dex";
   const candidates = filteredCandidates.map((candidate) => {
     const preview = hpPreviewByKey.get(candidate.key) || null;
+    const saveNotes = [
+      ...(dexSave && candidate.dodging ? [DODGE_SAVE_NOTE] : []),
+      ...(dexSave && candidate.shieldMaster ? [SHIELD_MASTER_SAVE_NOTE] : []),
+      ...(strikeSave && candidate.eldritchSources?.includes(session?.casterId) ? [STRIKE_NOTE] : []),
+    ];
     return {
       ...candidate,
       hpPreview: preview,
       defenseChips: candidateDefenseChips({ candidate, presentation, session, spellId: contract?.spell?.id, damageInputVisible,
         count: preview?.defenseCount }),
       // Shield Master (lot F8-1 of docs/STUDIO_TALENTI.md) beside Dodge.
-      ...(dexSave && (candidate.dodging === true || candidate.shieldMaster === true) ? { saveNote: [
-        ...(candidate.dodging === true ? [DODGE_SAVE_NOTE] : []), ...(candidate.shieldMaster === true ? [SHIELD_MASTER_SAVE_NOTE] : [])].join(" · ") } : {}),
+      ...(saveNotes.length ? { saveNote:saveNotes.join(" · ") } : {}),
     };
   });
   const eligiblePassengerIds = new Set(

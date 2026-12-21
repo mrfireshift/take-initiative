@@ -30,6 +30,63 @@ const {buildPcAttackMutation}=await import("../src/pcAttackCore.js");
 const {runEffectsMutation,requireAppliedEffectsMutation}=await import("../src/effectsMutations.js");
 const attack=(extra={})=>buildPcAttackMutation({action:sword("one"),sourceItem:items[0],targetItem:items[1],turnState:turn,
   outcome:"miss",attackInstanceId:"sword",...extra});
+const strike=knight+"-colpo-mistico";
+const striker={...veteran(10),enabledClassFeatureIds:[strike]};
+const land=(id="first",outcome="hit")=>attack({attackInstanceId:id,outcome,componentAmounts:{c1:2}});
+const cantripSave=(outcome="passed")=>attack({attackInstanceId:"save-"+outcome,action:{id:"can",kind:"attack",label:"Trucchetto",source:{kind:"cantrip"}},
+  spellId:"sacred-flame",outcome,componentAmounts:outcome==="failed"?{c1:2}:{}});
+const marks=()=>meta("t").conditions?.instances?.filter(i=>i.effectId===strike && i.active!==false)||[];
+test("G5c · Colpo Mistico si rinnova al critico e termina al primo TS, anche se superato senza danni",async()=>{
+  await scene(striker);
+  await apply(attack());
+  assert.equal(marks().length,0);
+  await apply(land());
+  assert.equal(marks().length,1);
+  assert.equal(marks()[0].expiry.actorId,"f");
+  assert.equal(marks()[0].expiry.anchor,"next-turn");
+  await apply(land("second","critical"));
+  assert.equal(marks().length,1);
+  await apply(cantripSave());
+  assert.equal(marks().length,0);
+  await undo();
+  assert.equal(marks().length,1);
+  await apply(cantripSave("failed"));
+  assert.equal(marks().length,0);
+});
+test("G5c · un altro incantatore o un tiro per colpire non consumano Colpo Mistico",async()=>{
+  await scene(veteran(10));
+  await apply(land());
+  assert.equal(marks().length,0);
+  await scene(striker);
+  await apply(land());
+  await apply(attack({attackInstanceId:"fire",action:{id:"can",kind:"attack",label:"Trucchetto",source:{kind:"cantrip"}},
+    spellId:"fire-bolt",outcome:"hit",componentAmounts:{c1:1}}));
+  assert.equal(marks().length,1);
+  marks()[0].sourceId="other";
+  await apply(cantripSave());
+  assert.equal(marks().length,1);
+});
+test("G5c · il pannello combina Schivata e Colpo Mistico solo per il Guerriero giusto",async()=>{
+  const {buildSpellUnifiedPanelContract,createSpellPanelSession}=await import("../src/spellUnifiedPanelCore.js");
+  const {buildUnifiedPanelViewModel}=await import("../src/spellUnifiedPanelViewCore.js");
+  const contract=buildSpellUnifiedPanelContract({spellId:"fireball",phase:"cast"});
+  const view=buildUnifiedPanelViewModel({contract,session:createSpellPanelSession({contract,casterId:"f",targetIds:["t","u"]}),
+    selectedCatalogKey:"fireball",casterOptions:[{value:"f",label:"Guerriero"}],
+    targetCandidates:["t","u"].map(key=>({key,label:key,hp:30,hpMax:30,dodging:true,eldritchSources:[key==="t"?"f":"other"]}))});
+  assert.match(view.targets.candidates[0].saveNote,/Schivata.*Colpo Mistico/);
+  assert.doesNotMatch(view.targets.candidates[1].saveNote,/Colpo Mistico/);
+});
+test("G5c · Turbine di Spade consuma solo il segno del bersaglio e conta un unico lancio",async()=>{
+  const {buildPcAttackAreaMutation}=await import("../src/pcAttackCore.js");
+  await scene({...striker,enabledClassFeatureIds:[strike,war]});
+  await apply(land());
+  const plan=buildPcAttackAreaMutation({sourceItem:items[0],turnState:turn,attackInstanceId:"swords",
+    action:{id:"can",kind:"attack",label:"Trucchetto",source:{kind:"cantrip"}},spellId:"tasha-turbine-di-spade",
+    componentAmounts:{c1:4},members:[{item:items[1],outcome:"passed"},{item:token("u"),outcome:"failed"}]});
+  assert.deepEqual(plan.labelTargetIds,["t"]);
+  assert.equal(plan.options.metadataPatches[0].fields.pcAttackState.value.monkTurn.warSpell,"tasha-turbine-di-spade");
+  assert.equal(plan.operations.filter(o=>o.type==="condition:remove-instances").length,1);
+});
 const apply=async plan=>requireAppliedEffectsMutation(await runEffectsMutation(plan.operations,plan.options));
 test("G5b · un trucchetto mancato dà un solo attacco bonus, non un’azione Attacco",async()=>{
   await scene(veteran(7));
@@ -61,11 +118,13 @@ test("G5b · il pannello considera Palla di Fuoco dal 18°, esclude reazioni e a
       preview:{type:"circle",start:{x:0,y:0},end:{x:600,y:0},gridOrigin:{x:0,y:0},dpi:150,targetIds,targetLocked:true}},
     targetLocked:true,sceneEpoch:3,currentSceneEpoch:3,validateSpatial:false});
   for (const level of [17,18]) {
-    await scene(veteran(level));
+    await scene({...veteran(level),enabledClassFeatureIds:[...veteran(level).enabledClassFeatureIds,strike]});
+    await apply(land());
     const plan=await buildSpellAreaResolutionExecutionPlan(command,{sceneEpoch:3,isCurrent:()=>true,
       readItems:async ids=>items.filter(i=>ids.includes(i.id)),readAllItems:async()=>items,
       readSceneMetadata:sdk.scene.getMetadata,getInitiativeActorId:async()=>"f",createSpellInstanceId:async()=>"fireball-1"});
     assert.equal(plan.valid,true);
+    assert.ok(plan.effectOperations.some(op=>op.removals?.some(r=>r.instanceId===marks()[0].id)));
     const patch=plan.coordinatedMetadataPatches.find(p=>p.id==="f");
     assert.equal(patch?.fields.pcAttackState.value.monkTurn.warSpell,level>=18?"fireball":undefined);
     if (patch) assert.ok(plan.historyIds.includes("f"));

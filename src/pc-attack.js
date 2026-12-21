@@ -1,6 +1,7 @@
 import { askGame } from "./gameQuestion.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { hasCapability, spatial, words as platformWords } from "#platform";
+import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
 import { ID } from "./constants.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { fightingStyleDamage, greatWeaponDice, rollGreatWeapon } from "./fightingStyle.js";
@@ -3099,6 +3100,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const first=node("span","","target-facts-line");
     first.append(node("span",facts.main,"target-fact"),...(facts.need?[documentRef.createTextNode(". "),node("span",`${facts.need}.`,"target-fact need")]:[]));
     targetFacts.replaceChildren(first,...(facts.influence?[node("span",`(${facts.influence})`,"target-facts-line target-fact influence")]:[]));
+    if (ability && (attack.cantrip || (attack.spell && !attack.spell.fromActiveSpell))
+      && eldritchMarks(targetById(draft.targetId)).some(i=>i.sourceId===presentation.item.id))
+      targetFacts.append(node("span",STRIKE_NOTE,"target-facts-line target-fact influence"));
     targetFacts.title=facts.title;
   }
   // The focus follows the GM's own click to what is typed next, never a live update: after an outcome that deals
@@ -3409,6 +3413,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       row.querySelector('[data-area-field="amount"]').textContent=damage?.amount || "";
       // Shield Master (lot F8-1): on a Dexterity save of a damage, no damage with its reaction if it succeeds.
       const notes=[...(dodgeSaveAdvantage(item,pcAttackSave(attack))?[DODGE_SAVE_NOTE]:[]),
+        ...(attack.cantrip && eldritchMarks(item).some(i=>i.sourceId===presentation.item.id)?[STRIKE_NOTE]:[]),
         ...(attack.components.length && shieldMasterDexSave(item,pcAttackSave(attack))?[SHIELD_MASTER_SAVE_NOTE]:[]),...(pcAttackTargetEvasion(attack,item)?["Elusione"]:[]),
         ...(condition && pcAttackTargetConditionImmune(item,condition)?[`immune a ${condition.toLowerCase()}`]:[]),
         ...(pcAttackTargetActionImmune(item,attack,sourceId)?[`immune a ${attack.label}`]:[]),...(damage?.reason?[damage.reason]:[])];

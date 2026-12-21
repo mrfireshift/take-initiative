@@ -88,6 +88,8 @@ export function phbCoverage(f) {
   }
   if (id==="guerriero-cavaliere-mistico-magia-da-guerra" || id==="guerriero-cavaliere-mistico-magia-da-guerra-migliorata")
     return {kind:"Meccanica",notes:"In Attacchi scegli Magia da Guerra per un attacco bonus con arma dopo il lancio con un’azione. Trucchetto dal 7°, anche incantesimo dal 18°.",files:["monkTurn.js","pcAttackCore.js","spellAreaResolutionExecutor.js"]};
+  if (id==="guerriero-cavaliere-mistico-colpo-mistico")
+    return {kind:"Meccanica",notes:"Segno automatico al colpo con arma. Svantaggio al primo TS contro una magia del Guerriero entro la fine del suo prossimo turno.",files:["eldritchStrike.js","pcAttackCore.js","spellAreaResolutionExecutor.js"]};
   if (id==="guerriero-cavaliere-mistico-carica-arcana")
     return {kind:"Meccanica",notes:"Con Azione Impetuosa scegli una casella libera e visibile entro 9 m prima o dopo l’azione aggiuntiva.",files:["classFeatureRuntime.js","monkTurn.js"]};
   if (id==="guerriero-cavaliere-mistico-arma-vincolata")

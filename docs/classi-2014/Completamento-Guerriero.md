@@ -18,7 +18,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G2 | Completato | Sei stili PHB condivisi. Controllare CA, danni, reazioni e bonus già inclusi. |
 | G3 | Completato | Campione. Verificare soglie di critico, prove, secondo stile e recupero dei PF. |
 | G4 | Completato (G4a–G4e) | Maestro di Battaglia. Riprovare le 16 manovre PHB, i dadi, le CD e i recuperi. Includere le opzioni di Tasha e le interazioni con i talenti. |
-| G5 | G5a–G5b completati | Cavaliere Mistico. Controllare armi legate, magia, attacchi bonus e spostamento. |
+| G5 | Completato (G5a–G5c) | Cavaliere Mistico. Controllare armi legate, magia, attacchi bonus e spostamento. |
 | G6 | Aperto | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Aperto | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
 | G8 | Aperto | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
@@ -93,3 +93,9 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - In Attacchi scegli l’attacco bonus con arma dopo aver usato l’azione per un trucchetto dal 7° livello o per un incantesimo dal 18°. Conta il lancio anche se manca. La console e il pannello registrano il lancio da un’azione nel turno. Per i lanci risolti al tavolo c’è una conferma esplicita. L’attacco bonus resta fuori dal conteggio dell’azione Attacco.
 - Dal 15° con Azione Impetuosa scegli una posizione visibile e libera entro 9 m prima o dopo l’azione aggiuntiva. Il comando sposta solo il Guerriero e registra l’uso nel turno. Il GM controlla visuale e spazio disponibile.
 - [Prove del turno](../../test/eldritchKnight.test.js) e [dello spostamento](../../test/fighterVisual.test.js). In Chrome nel VTT di prova un Dardo di Fuoco mancato sblocca Magia da Guerra e il colpo bonus lascia a zero il numero di attacchi ordinari. Entrambe le build riuscite. Su 7692 test, Owlbear ne supera 7683 e ne salta 9, VTT ne supera 7691 e ne salta uno.
+
+## G5c · Colpo Mistico
+
+- Dal 10° il colpo con arma applica [Colpo Mistico](../../src/eldritchStrike.js). Un nuovo colpo dello stesso Guerriero rinnova il segno fino alla fine del suo prossimo turno. Gli altri Guerrieri conservano i propri segni.
+- In Attacchi e nel pannello degli incantesimi il GM vede lo svantaggio prima di registrare il TS. Il primo esito, anche un successo senza danni, rimuove il segno per quel lanciatore. Per una magia risolta interamente al tavolo si può togliere il segno a mano. Un tiro per colpire con incantesimo non lo consuma.
+- [Prove](../../test/eldritchKnight.test.js) di rinnovo, critico, Schivata, più incantatori, TS individuale e d’area, Annulla e Magia da Guerra con Turbine di Spade. In Chrome nel VTT di prova un colpo di spada fa comparire lo svantaggio su Fiamma Sacra. Dopo il TS superato il segno è sparito e i PF sono rimasti a 22. Entrambe le build riuscite. Su 7696 test, Owlbear ne supera 7687 e ne salta 9, VTT ne supera 7695 e ne salta uno.
