@@ -38,8 +38,13 @@ export async function openPcAttackConsoleOnEntry(sourceId, entryKey) {
     {destination:"LOCAL"})).catch(()=>{});
 }
 
-async function openPcAttackQuery(query) {
-  await openTrackedPopover({id:PC_ATTACK_POPOVER_ID,url:`/pc-attack.html?${query}`,
+export async function openCounterAttack({sourceId,targetId,requestId,turn}) {
+  await openPcAttackQuery(new URLSearchParams({source:sourceId,counter:targetId,requestId,turn}),
+    PC_ATTACK_POPOVER_ID+"/"+requestId);
+}
+
+async function openPcAttackQuery(query,id=PC_ATTACK_POPOVER_ID) {
+  await openTrackedPopover({id,url:`/pc-attack.html?${query}`,
     width:PC_ATTACK_WIDTH,height:PC_ATTACK_HEIGHT,anchorReference:"POSITION",anchorPosition:{left:80,top:60},
     anchorOrigin:{horizontal:"LEFT",vertical:"TOP"},transformOrigin:{horizontal:"LEFT",vertical:"TOP"},disableClickAway:true,
     marginThreshold:12,hidePaper:true});

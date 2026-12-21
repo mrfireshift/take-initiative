@@ -9,6 +9,7 @@ import { spellCastWithOneAction } from "./spellCastPhaseCore.js";
 import { RAPID, SPIRIT, CURVE, CHARGE, IMPROVED_MAGIC, WAR_MAGIC, BOND, SECOND_WIND, SURGE } from "./classProgression.js";
 import { HAND, TRICK } from "./arcaneTrickster.js";
 import { SOUL_POWER, SOUL_DICE, PSI_TELEPORT, GUIDED, soulDie, BLADES, bladeId, isBlade, isSecondBlade } from "./soulknife.js";
+import { COUNTER, defendedPrey } from "./rangerSlayerDefense.js";
 import { companionOf } from "./rangerCompanion.js";
 import { PLANAR, ETHEREAL, PREY, DISTANT, HORIZON, distantMode, distantProgress, distantAttack } from "./rangerHorizon.js";
 import { DREAD, GLOOM, STALKER, dreadMode, gloomAttack } from "./rangerGloom.js";
@@ -290,6 +291,15 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     return {label:"Ordine del Ranger · attacco "+(state.attacks+1)+"/"+order.limit,
       next:{...state,attacks:state.attacks+1}};
   }
+  if (mode==="slayer-counter") {
+    if (!state.turnKey || !targetItem || !targetId || targetId===item.id || targetId!==defendedPrey(item,COUNTER))
+      return {reason:"Contrattacco dell’Uccisore richiede la preda attuale e il 15° livello da Ranger."};
+    if (outside || !attack || attack.spellAttack || attack.source || attack.save || attack.spell || attack.cantrip || attack.mode)
+      return {reason:"Contrattacco dell’Uccisore richiede un attacco con arma."};
+    const conditions=Array.isArray(meta.conditions)?{instances:meta.conditions}:meta.conditions;
+    if (reactionBlocked(conditions) || hasReactionUsed(conditions)) return {reason:"Reazione non disponibile."};
+    return {label:"Contrattacco dell’Uccisore · reazione",...(own && state.immediate?{next:{...state,immediate:false}}:{})};
+  }
   if (mode==="giant-killer") {
     if (!state.turnKey || !has(card,GIANT_KILLER) || !targetItem || targetId===item.id ||
         outside || attack.spellAttack || attack.source || attack.save || attack.spell || attack.cantrip || attack.mode)
@@ -453,7 +463,7 @@ export function spiritAdvantage(item,attack,mode) {
 }
 
 export function monkAttackChoices(item, turnState, attack, targetItem = null) {
-  return ["companion","with-companion","attack","blade","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table",...hunterModes,"horde","dread","dread-surge","stalker","distant","distant-surge","sudden","frenzy","giant-killer","retaliation"].flatMap(id => {
+  return ["companion","with-companion","attack","blade","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table",...hunterModes,"horde","dread","dread-surge","stalker","distant","distant-surge","sudden","frenzy","giant-killer","slayer-counter","retaliation"].flatMap(id => {
     const plan = monkAttackPlan(item,turnState,attack,id,false,targetItem?.id,targetItem);
     return plan.reason ? [] : [{id,label:plan.label}];
   });

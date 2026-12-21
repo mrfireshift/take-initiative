@@ -303,3 +303,35 @@ test("R8g · Difesa Soprannaturale solo dal 7° e solo sui TS imposti dalla pred
   meta("r").initiativeCard.enabledClassFeatureIds=[prey];
   assert.doesNotMatch(save(1),/1d6/);
 });
+
+test("R8h · Nemesi risponde al teletrasporto entro 18 m, senza offrire Controincantesimo",async()=>{
+  const {reactionCandidates}=await import("../src/reactionCandidatesCore.js");
+  await scene(slayer,11);
+  const event={trigger:"teleport",casterId:"t"};
+  const offers=(meters=18,options)=>reactionCandidates(event,{items,state:turn,distance:()=>meters,options}).candidates;
+  assert.deepEqual(offers().map(c=>c.reactionId),["magic-users-nemesis"]);
+  assert.equal(offers(18.01).length,0);
+  assert.equal(offers(9,{triggers:{spellCast:false}}).length,0);
+  meta("r").conditions={instances:[{id:"blind",condition:"Accecato",active:true}]};
+  assert.equal(offers().length,0);
+  await scene(slayer,10);
+  assert.equal(offers().length,0);
+});
+test("R8h · Nemesi annulla solo il teletrasporto, rispetta la rinuncia, registra TS e consumo annullabile",async()=>{
+  const {teleportChallenge}=await import("../src/rangerNemesis.js");
+  await scene(slayer,11);
+  const plan=answers=>teleportChallenge(sdk,"t","move",currentSceneEpoch(),{options:{},ask:async()=>answers.shift()});
+  assert.equal((await plan([false])).operations.length,0);
+  const passed=await plan([true,true]);
+  assert.equal(passed.blocked,false);
+  assert.ok(passed.operations.length);
+  const failed=await plan([true,false]);
+  assert.equal(failed.blocked,true);
+  effects.requireAppliedEffectsMutation(await effects.runEffectsMutation(failed.operations,{
+    sceneEpoch:currentSceneEpoch(),targetIds:["t",...failed.ids],kind:"class-feature",label:"Teletrasporto fallito"}));
+  assert.equal(meta("r").classFeatureState.resources[slayer+"-nemesi-degli-incantatori-usi"].current,0);
+  assert.ok(meta("r").conditions.instances.some(c=>c.condition==="Reazione usata"));
+  assert.equal((await plan([true,false])).operations.length,0);
+  await undo();
+  assert.ok((await plan([true,false])).blocked);
+});

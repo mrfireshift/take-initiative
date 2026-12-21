@@ -1,3 +1,4 @@
+import { COUNTER_CHANNEL, counterButton, counterTarget } from "./rangerCounter.js";
 import { preySaveNote } from "./rangerSlayerDefense.js";
 import { askGame } from "./gameQuestion.js";
 import OBR from "@owlbear-rodeo/sdk";
@@ -327,6 +328,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     return Object.assign([...shapeEntries,...pcAttackMonsterTraitEntries(view)],{view:shape?shapeView:view});
   }
   const params=new URLSearchParams(globalThis.location?.search || "");
+  const counter=params.get("counter") && params.get("requestId") ? {
+    targetId:params.get("counter"),sourceId:params.get("source"),requestId:params.get("requestId"),turn:params.get("turn")
+  } : null;
+  const popoverId=counter ? PC_ATTACK_POPOVER_ID+"/"+counter.requestId : PC_ATTACK_POPOVER_ID;
+  if (counter) {
+    const shell=documentRef.querySelector?.("[data-popover-id]");
+    if (shell) shell.dataset.popoverId=popoverId;
+  }
   let retaliationTarget=params.get("retaliation") || "";
   let giantTarget=params.get("giantKiller") || "";
   // The open console follows the turn (pcAttackTurnController.js): the actor changes in place.
@@ -340,7 +349,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const lastEntryKey=id=>`${ID}/pc-attack-last-entry/${id}`;
   const rememberEntry=key=>{try{if(key && sourceId)globalThis.localStorage?.setItem(lastEntryKey(sourceId),key);}catch{}};
   const rememberedEntry=()=>{try{return globalThis.localStorage?.getItem(lastEntryKey(sourceId)) || "";}catch{return "";}};
-  let restoreLastAsked=!actionId && !requestedSpellId;
+  let restoreLastAsked=!counter && !actionId && !requestedSpellId;
   const confirmSwitch=(question, targetIds=[], checkSelection=false)=>{
     if(overrides.confirm) return overrides.confirm(question);
     const key=()=>JSON.stringify([sourceId,actionId,launchKey,draft,palmDraft,maneuverDraft,turnActionDraft]);
@@ -906,6 +915,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       draft.monkMode=choices.find(c=>["attack","distant","surge","distant-surge"].includes(c.id))?.id;
     }
     if (draft.monkMode===undefined && beast && choices.some(c=>c.id==="companion")) draft.monkMode="companion";
+    if(counter && choices.some(c=>c.id==="slayer-counter")) draft.monkMode="slayer-counter";
     if(giantTarget && draft.targetId===giantTarget && choices.some(c=>c.id==="giant-killer")) {
       draft.monkMode="giant-killer";
       giantTarget="";
@@ -946,6 +956,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       draft.monkMode?.startsWith("whirlwind") ? "Un tiro per bersaglio entro 1,5 m dal Ranger." :
       draft.monkMode==="horde" && action.range==="ranged" && !action.rangeFeet?.normal ?
         "Conferma la gittata della stessa arma. La console controlla la distanza tra i due bersagli." :
+      draft.monkMode==="slayer-counter" ? "Confermi che la preda ti impone un TS ancora da tirare. Se colpisci, lo superi." :
       draft.monkMode==="giant-killer" ? "Confermi che il bersaglio è Grande o più, lo vedi e ti ha appena attaccato, anche mancando." :
       draft.monkMode==="retaliation" ? "Confermi di aver appena subito danni dal bersaglio entro 1,5 m." :
         !progress && choices.some(c=>c.id==="attack") && "Seleziona Attacco per iniziare il conteggio.",
@@ -1509,7 +1520,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
           member.outcome="immune";
       }
     }
-    const signature=`${presentation.targets.map(item=>item.id).join(",")}|${outcomes.join(",")}`;
+    const signature=JSON.stringify([sourceId,draft.attackInstanceId,presentation.targets.map(item=>[item.id,counterTarget(item)]),outcomes]);
     if(areaList.dataset.signature!==signature) {
       areaList.dataset.signature=signature;
       areaList.replaceChildren(...presentation.targets.map(item=>{
@@ -1527,6 +1538,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
           const button=node("button",outcomeButtonLabel(outcome));button.type="button";button.dataset.outcome=outcome;button.dataset.areaField=outcome;
           button.addEventListener("click",()=>{const member=draft.area.members[item.id] ||= {on:false,outcome:""};member.on=true;member.outcome=outcome;renderArea();renderState();});
           outcomesBox.append(button);
+        }
+        if (pcAttackSave(attack) && counterTarget(item)===sourceId && outcomes.includes("passed")) {
+          const pending=draft;
+          outcomesBox.append(counterButton(documentRef,item.id,sourceId,
+            ()=>pending===draft && !busy && !invalidated && !draft.area.members[item.id]?.outcome && !!targetById(item.id),
+            ()=>{draft.area.members[item.id]={...draft.area.members[item.id],on:true,outcome:"passed"};renderArea();renderState();}));
         }
         // What this creature takes in its column; below the row, only when there is something to say (renderAreaState).
         const amount=node("span","","area-amount");amount.dataset.areaField="amount";
@@ -1900,6 +1917,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // A spell the console does not resolve only shows its card: the attack in progress stays, untouched, behind it.
   async function chooseEntry(entry) {
     if(!entry || busy || invalidated || !presentation) return;
+    if(counter && entry.mode!=="attack"){setStatus("Scegli un’arma per il Contrattacco.","warn");return;}
     if(entry.mode!=="attack"){launchKey=entry.key;render();return;}
     const previousLaunch=launchKey,fromLaunch=!!launchKey;
     launchKey="";
@@ -3445,6 +3463,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const first=node("span","","target-facts-line");
     first.append(node("span",facts.main,"target-fact"),...(facts.need?[documentRef.createTextNode(". "),node("span",`${facts.need}.`,"target-fact need")]:[]));
     targetFacts.replaceChildren(first,...(facts.influence?[node("span",`(${facts.influence})`,"target-facts-line target-fact influence")]:[]));
+    const pending=draft,id=draft.targetId;
+    if (ability && !draft.outcome && counterTarget(targetById(id))===sourceId) {
+      targetFacts.append(counterButton(documentRef,id,sourceId,
+        ()=>pending===draft && draft.targetId===id && !draft.outcome && !invalidated && !busy,
+        ()=>outcomes.querySelector('[data-outcome="passed"]')?.click()));
+    }
     const markNote=!ability && pcAttackOutcomesFor(attack).includes("miss")
       && markDisadvantage(presentation.item,targetById(draft.targetId),presentation.targets || [],reactionDistance);
     if(!ability && pcAttackOutcomesFor(attack).includes("miss"))
@@ -3632,7 +3656,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // Off turn (another creature's turn, the Lair's, an Epic Action's) an attack is taken with the reaction: a checkbox
   // above Registra, on by default; with the reaction already used, a warning instead (the attack marks nothing).
   function attackReaction() {
-    if(["retaliation","giant-killer","companion"].includes(draft?.monkMode)) return null;
+    if(["retaliation","giant-killer","slayer-counter","companion"].includes(draft?.monkMode)) return null;
     if(isMissileReturn(presentation?.action?.id) || samuraiExtraTurn(presentation?.item,presentation?.turnState)) return null;
     if(!presentation || !draft || launching() || isArea() || !isOffTurn(presentation.turnState,sourceId)) return null;
     const conditions=presentation.item?.metadata?.[META_KEY]?.conditions;
@@ -3884,7 +3908,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(!shown){hitSignature="";return;}
     const hit=draft.hitEffect ||= {saveOutcome:"",amounts:{}};
     const target=targetById(draft.targetId);
-    const signature=JSON.stringify([attack.id,draft.outcome,draft.targetId]);
+    const signature=JSON.stringify([attack.id,draft.outcome,draft.targetId,counterTarget(target),draft.attackInstanceId]);
     if(signature!==hitSignature) {
       hitSignature=signature;
       const children=[node("span","Effetto del colpo","caption")];
@@ -3899,6 +3923,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
           const button=node("button",outcomeButtonLabel(outcome));button.type="button";button.dataset.hitOutcome=outcome;
           button.addEventListener("click",()=>{hit.saveOutcome=outcome;renderHitEffect();renderState();});
           outcomes.append(button);
+        }
+        if (counterTarget(target)===sourceId && !hit.saveOutcome) {
+          const pending=draft;
+          children.push(counterButton(documentRef,target.id,sourceId,
+            ()=>pending===draft && !busy && !invalidated && draft.targetId===target.id && draft.hitEffect===hit &&
+              hits(draft.outcome) && !hit.saveOutcome,
+            ()=>{hit.saveOutcome="passed";renderHitEffect();renderState();}));
         }
         children.push(outcomes);
         // Its damage: a row like the attack's own (name over the dice, the total rolled at the table on the right).
@@ -3969,7 +4000,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const requested=fresh && [...pcAttackCantripIds(loaded.action),...pcAttackSpellIds(loaded.action)].includes(wanted)?wanted:"";
     requestedSpellId="";
     // Another action (the picker) starts without the previous one's arrow.
-    if(fresh) draft=emptyDraft(loaded.action,draft?.targetId || null,requested || defaultCantripId(loaded.action,loaded.item,loaded.picker),switched?"":draft?.attackMode || "");
+    if(fresh) draft=emptyDraft(loaded.action,counter?.targetId || draft?.targetId || null,requested || defaultCantripId(loaded.action,loaded.item,loaded.picker),switched?"":draft?.attackMode || "");
     if(draft.targetId && !targetById(draft.targetId)) {draft.targetId=null;delete draft.redirected;}
     // Vampiric Touch, just cast: its row turns from Lancia into an attack, and the console goes on with it, unless the attack
     // behind holds decisions. An entry gone for any other reason falls back in render().
@@ -4018,7 +4049,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       }
       if(draft && !busy) {
         const next=reconcileBossDraftTarget({targetId:draft.targetId,locked:draftLocked(draft)},selection);
-        if(next.targetId && targetById(next.targetId)) draft.targetId=next.targetId;
+        if(!counter && next.targetId && targetById(next.targetId)) draft.targetId=next.targetId;
         renderLive();
       } else if(launching()) renderLaunch();
       renderUseSelected();
@@ -4104,12 +4135,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   async function foldConsole(fold,restore=0) {
     try {
       if(fold) {
-        const height=Number(await api.popover?.getHeight?.(PC_ATTACK_POPOVER_ID)) || PC_ATTACK_HEIGHT;
+        const height=Number(await api.popover?.getHeight?.(popoverId)) || PC_ATTACK_HEIGHT;
         const header=documentRef.querySelector?.(".header");
-        await api.popover?.setHeight?.(PC_ATTACK_POPOVER_ID,Math.ceil((header?.offsetHeight || 44)+2));
+        await api.popover?.setHeight?.(popoverId,Math.ceil((header?.offsetHeight || 44)+2));
         return height;
       }
-      if(restore) await api.popover?.setHeight?.(PC_ATTACK_POPOVER_ID,restore);
+      if(restore) await api.popover?.setHeight?.(popoverId,restore);
     } catch {}
     return 0;
   }
@@ -4183,6 +4214,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     extrasBox.querySelector(`[data-extra-index="${draft.extras.length-1}"] select`)?.focus?.();
   });
   apply.addEventListener("click",()=>perform(async operation=>{
+    if(counter && (counter.sourceId!==sourceId || counter.targetId!==draft?.targetId || isArea() ||
+        draft?.monkMode!=="slayer-counter" || counter.turn!==currentInitiativeTurnKey(presentation?.turnState)))
+      throw new Error("Scegli un’arma e la preda che ha imposto il TS nello stesso turno.");
     if(isArea()) {
       const view=areaPreview();
       if(!view.ready) throw new Error(view.blocker);
@@ -4223,6 +4257,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const hitEffect=resolved()?.onHit && ["hit","critical"].includes(draft.outcome) && draft.hitEffect
       ?{saveOutcome:draft.hitEffect.saveOutcome,amounts:Object.fromEntries(Object.entries(draft.hitEffect.amounts).filter(([,value])=>value!=="").map(([id,value])=>[id,Number(value)]))}:null;
     const request={sourceId,actionId,targetId:draft.targetId,outcome:draft.outcome,
+      ...(draft.monkMode==="slayer-counter"?{counterTurnKey:counter?.turn || currentInitiativeTurnKey(presentation?.turnState)}:{}),
       ...kenseiRequest(),...(draft.foeSlayer?{foeSlayer:draft.foeSlayer}:{}),...(draft.assassin?{assassin:draft.assassin}:{}),...(draft.stroke?{stroke:draft.stroke}:{}),...(draft.duelist?{duelist:draft.duelist}:{}),...(draft.drunkLuck?{drunkLuck:true}:{}),...(draft.focus?{focus:draft.focus}:{}),...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
       componentAmounts:draft.outcome==="miss"?{}:Object.fromEntries(Object.entries(draft.amounts).map(([id,value])=>[id,Number(value)])),
       ignoredDefenses:[...draft.ignored],reappliedDefenses:[...(draft.reapplied || [])],expectedDefenses:view.profileDefenses,expectedAction:presentation.action,
@@ -4305,10 +4340,15 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const missVisual=draft.missVisual;
     const result=await runtime.executePcAttack(request);
     if(!lifecycle.isCurrent(operation)) return;
+    if(counter && result.counterSave) {
+      await api.broadcast.sendMessage(COUNTER_CHANNEL,{...counter,result:result.counterSave},{destination:"LOCAL"});
+      closeConsole(false);
+      return;
+    }
     if(result.duplicate!==true) showMissVisual(missVisual,{outcome:request.outcome,targetId:request.targetId,attackerId:sourceId,eventId:request.attackInstanceId});
     showUndo(result);
     if(result.reaction?.spent) reactionSpentBy=sourceId;
-    setStatus([resultSummary(result),...(result.spell?[spellResultSummary(result.spell)]:[]),
+    setStatus([resultSummary(result),...(result.counterSave?[result.counterSave==="passed"?"Contrattacco · TS superato automaticamente.":"Contrattacco mancato · effettua il TS."]:[]),...(result.spell?[spellResultSummary(result.spell)]:[]),
       // A readied spell released (lot T6d): its hold ends with the attack, its slot spent at the hold.
       ...(result.readiedRelease?[`Incantesimo preparato rilasciato: ${result.readiedRelease.name || "la presa"}.`]:[]),
       ...(result.reaction?.spent || result.reaction?.readied
@@ -4371,7 +4411,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const key=rememberedEntry(),entry=(presentation.picker || []).find(item=>item.key===key);
     if(entry && entry.key!==currentEntry()?.key) chooseEntry(entry);
   }
-  function closeConsole() {destroy();void api.popover.close(PC_ATTACK_POPOVER_ID);}
+  function closeConsole(cancelled=true) {
+    if (counter && cancelled) void api.broadcast.sendMessage(COUNTER_CHANNEL,{...counter,result:"cancel"},{destination:"LOCAL"}).catch(()=>{});
+    destroy();void api.popover.close(popoverId);
+  }
   // A registration while a turn change waits: the bar offers the move in evidence (another attack still can be made).
   function markPendingReady() {
     if(!pendingFollow) return;
@@ -4506,7 +4549,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     button.click();
   });
   // The turn controller (pcAttackTurnController.js) asks whether a console is open: an open one is never reloaded.
-  if(typeof api.broadcast?.onMessage==="function") offPing=api.broadcast.onMessage(PC_ATTACK_CONSOLE_CHANNEL,event=>{
+  if(!counter && typeof api.broadcast?.onMessage==="function") offPing=api.broadcast.onMessage(PC_ATTACK_CONSOLE_CHANNEL,event=>{
     if(event?.data?.type==="follow"){followTurn(String(event.data.sourceId || ""),String(event.data.name || ""));return;}
     // An entry asked from elsewhere (openPcAttackConsoleOnEntry: the sheet's Wild Shape): another actor follows as a turn
     // does, and its remembered entry is that one; the same actor moves to it, unless the GM is in the middle of something.

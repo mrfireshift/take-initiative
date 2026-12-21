@@ -1214,3 +1214,37 @@ test("R5e · Raffica conserva il centro in gittata, controlla il raggio e rifiut
   sceneMetadata["com.thebigpicture.initiative/state"].round++;
   await assert.rejects(volley("new-round"),/centro/);
 });
+
+test("R8i · Contrattacco solo contro la preda, prima del TS, reazione anche su un mancato e Annulla",async()=>{
+  const {SLAYER,PREY}=await import("../src/rangerHorizon.js");
+  const card=meta("aria").initiativeCard;
+  card.characterBuild=[{classId:"ranger",level:14,subclassId:SLAYER}];
+  const mark={featureId:PREY,instanceId:"mark",targetIds:["ghoul"],active:true};
+  meta("aria").classFeatureState={instances:[mark]};
+  const counter=(attackInstanceId,params={})=>attack({attackInstanceId,monkMode:"slayer-counter",...params});
+  await assert.rejects(counter("low"),/Preda|preda/);
+  card.characterBuild[0].level=15;
+  mark.targetIds=["other"];
+  await assert.rejects(counter("other"),/preda/i);
+  mark.targetIds=["ghoul"];
+  await assert.rejects(counter("old-turn",{outcome:"miss",componentAmounts:{},counterTurnKey:"1:0:aria"}),/turno/);
+  assert.equal(reactionsOf("aria").length,0);
+  meta("ghoul").conditions={instances:[{id:"mark-target",sourceId:"aria",condition:"Preda dell'Uccisore",effectId:PREY,parentEffectId:"mark"}]};
+  sceneItems[1].position.x=500;
+  await assert.rejects(counter("far",{outcome:"miss",componentAmounts:{}}),/portata/);
+  sceneItems[1].position.x=40;
+  const hit=await counter("own",{riders:[{id:PREY,amount:3,type:"slashing"}]});
+  assert.equal(hit.reaction.spent,true);
+  assert.equal(hit.counterSave,"passed");
+  assert.equal(meta("ghoul").hp,10);
+  assert.equal(reactionsOf("aria").length,1);
+  await assert.rejects(counter("again"),/reazione/i);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("ghoul").hp,30);
+  assert.equal(reactionsOf("aria").length,0);
+  sceneMetadata["com.thebigpicture.initiative/state"].current=1;
+  const miss=await counter("miss",{outcome:"miss",componentAmounts:{}});
+  assert.equal(miss.reaction.spent,true);
+  assert.equal(miss.counterSave,"roll");
+  assert.equal(meta("ghoul").hp,30);
+});

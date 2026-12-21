@@ -1886,7 +1886,7 @@ export function buildPcAttackMutation({
   const castingBlock = (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem.metadata?.[META_KEY]);
   if (castingBlock) throw new Error(castingBlock);
   if (monkAbility && attack === baseAttack) throw new Error("Arti Marziali non disponibili. Verifica equipaggiamento e modificatori.");
-  const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, (useReaction && !["retaliation","giant-killer"].includes(monkMode)) || vigilant || weaponCantrip || attackMode,targetItem.id,targetItem);
+  const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, (useReaction && !["retaliation","giant-killer","slayer-counter"].includes(monkMode)) || vigilant || weaponCantrip || attackMode,targetItem.id,targetItem);
   if (monk.reason) throw new Error(monk.reason);
   if (monkMode==="volley" || monkMode==="volley-surge") {
     const group=monk.next[multiKey(monkMode)];
@@ -2484,7 +2484,7 @@ export function buildPcAttackMutation({
         ...burstRows.filter((row) => row.change.changed && row.item.id !== sourceItem.id).map((row) => targetProfileAssert(row.item)),
       ],
       // A use counted per turn belongs to the turn the GM saw: a turn change before the commit refuses it.
-      ...(planar && turn || newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || monk.markBonus || ((naturalAttack(attack.id) || isBlade(attack.id)) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" || hunterModes.includes(monkMode) || monkMode==="horde" || monkMode==="giant-killer" || monkMode==="companion" || monkMode==="with-companion" || distantMode(monkMode) || monk.next?.distant || monk.next?.distantSurge || dreadMode(monkMode) || monkMode==="stalker" || slayer.record ? { sceneMetadataPreconditions: [
+      ...(planar && turn || newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || monk.markBonus || ((naturalAttack(attack.id) || isBlade(attack.id)) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" || hunterModes.includes(monkMode) || monkMode==="horde" || monkMode==="giant-killer" || monkMode==="slayer-counter" || monkMode==="companion" || monkMode==="with-companion" || distantMode(monkMode) || monk.next?.distant || monk.next?.distantSurge || dreadMode(monkMode) || monkMode==="stalker" || slayer.record ? { sceneMetadataPreconditions: [
         { key: STATE_KEY, field: "round", value: turnState?.round },
         { key: STATE_KEY, field: "current", value: turnState?.current },
       ] } : {}),

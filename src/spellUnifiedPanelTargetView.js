@@ -1,3 +1,4 @@
+import { counterButton } from "./rangerCounter.js";
 import { DODGE_SAVE_NOTE } from "./attackAdvantagePillsCore.js";
 import {
   createButton,
@@ -475,6 +476,10 @@ export function renderTargetMatrix(documentRef, model, callbacks = {}) {
     }
     if (targets.outcomes.visible) {
       const primaryOutcome = renderOutcomeButtons(documentRef, target, callbacks);
+      if (target.counterSave && target.eligible!==false && (!target.disabled || target.selected) && callbacks.counterGuard) {
+        row.append(counterButton(documentRef,target.key,target.counterId,callbacks.counterGuard(),
+          ()=>callbacks.onOutcomeChange(target.key,"passed")));
+      }
       if (dependentOutcomes.length) {
         const outcomeStack = createNode(documentRef, "div", {
           className: "unified-target-row__outcomes",

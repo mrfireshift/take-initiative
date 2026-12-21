@@ -429,6 +429,12 @@ export function createBossActionRuntime({
         // Strappare la Cucitura: the drawings of the seam it tears go once the tear is committed.
         if(group && action.execution.target.area?.shape==="seam")
           plan.seamDrawingIds=[...(bossActiveSeam(bossRuntimeStateForItem(scope.item,profile),scope.round)?.itemIds || [])];
+        if (plan.causality?.teleport) {
+          const {teleportChallenge,appendBossNemesis}=await import("./rangerNemesis.js");
+          const counter=await teleportChallenge(api,scope.item.id,actionInstanceId,scope.epoch,{spent:plan.reactorIds});
+          if (!scope.isCurrent()) throw new Error("Scena cambiata: riapri la console Boss.");
+          appendBossNemesis(plan,counter);
+        }
         draft={decisionKey,plan,options:{...plan.options,
           sharedHp:request.sharedHp || {},sceneIdentity:request.sceneIdentity || scope.scene.sceneIdentity,sceneEpoch:scope.epoch}};
         drafts.set(actionInstanceId,draft);
@@ -442,6 +448,7 @@ export function createBossActionRuntime({
         throw error;
       }
       let warnings=(plan.options.history?.payload?.wildRetribution || []).map(row=>row.text);
+      if (plan.teleportBlocked) warnings.push("Nemesi degli Incantatori · teletrasporto fallito.");
       // Post-commit projections run once per damaged creature; they never mutate canonical HP.
       const damaged=group
         ? [...(plan.vengeance?[plan.vengeance]:[]),...plan.changes.filter(row=>row.change?.changed).map(row=>({item:targetItems.find(item=>item.id===row.targetId),change:row.change}))]

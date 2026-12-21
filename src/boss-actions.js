@@ -1,3 +1,4 @@
+import { counterButton, counterTarget } from "./rangerCounter.js";
 import { preySaveNote } from "./rangerSlayerDefense.js";
 import { askGame } from "./gameQuestion.js";
 import { askValue } from "./pluginDialog.js";
@@ -1136,6 +1137,12 @@ export function bootBossActions(documentRef=document, overrides={}) {
       box.appendChild(node("small",PANACHE_NOTE,"save-advantage-badge"));
     const prey=draft.kind==="save-damage" && preySaveNote(target,presentation?.item?.id);
     if (prey) box.appendChild(node("small",prey,"save-advantage-badge"));
+    if (draft.kind==="save-damage" && target && counterTarget(target)===presentation.item.id) {
+      const pending=draft,initial=draft.outcome;
+      box.appendChild(counterButton(documentRef,target.id,presentation.item.id,
+        ()=>draft===pending && view==="resolve" && !busy && draft.targetId===target.id && draft.outcome===initial,
+        ()=>{draft.outcome="passed";lockDraft();renderTargetBox();renderDecisions();persistDraft();}));
+    }
     if (draft.kind==="save-damage" && fearHint(target,draft.action.execution.onFailed?.conditions))
       box.appendChild(node("small",fearHint(target,draft.action.execution.onFailed.conditions),"save-advantage-badge"));
     if (draft.kind==="attack-damage" && hunterDefenseNote(presentation?.item,target))
@@ -1833,6 +1840,13 @@ export function bootBossActions(documentRef=document, overrides={}) {
       if(hint) {
         if(!chips){chips=node("span","","defense-chips");chips.dataset.defensesFor=id;}
         chips.appendChild(node("small",hint,"save-advantage-badge"));
+      }
+      if (!attackGroup() && item && counterTarget(item)===presentation.item.id) {
+        const pending=draft;
+        if(!chips){chips=node("span","","defense-chips");chips.dataset.defensesFor=id;}
+        chips.appendChild(counterButton(documentRef,id,presentation.item.id,
+          ()=>draft===pending && view==="resolve" && !busy && draft.targetIds.includes(id) && (draft.outcomes[id] || "")===outcome,
+          ()=>setGroupOutcome([id],"passed")));
       }
       if(item && dodgeSaveAdvantage(item,draft.action.execution.save?.ability)) {
         if(!chips){chips=node("span","","defense-chips");chips.dataset.defensesFor=id;}

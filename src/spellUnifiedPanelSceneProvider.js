@@ -1,4 +1,5 @@
 import { ID } from "./constants.js";
+import { counterTarget } from "./rangerCounter.js";
 import { defendedPrey } from "./rangerSlayerDefense.js";
 import { steelWill } from "./rangerHunterDefense.js";
 import { warriorOfGods } from "./zealot.js";
@@ -260,10 +261,11 @@ function targetCandidate(item, dpi = 150) {
     item?.id,
     "Token",
   ].map(text).find(Boolean) || "Token";
-  const preyId=defendedPrey(item);
+  const preyId=defendedPrey(item),counterId=counterTarget(item);
   return {
     key: item.id,
     ...(preyId?{preyId}:{}),
+    ...(counterId?{counterId}:{}),
     label,
     subtitle: boardToken
       ? `Pedina · ${boardToken.objectSizeLabel || boardToken.sizeCategory || "Oggetto"}`

@@ -1,3 +1,4 @@
+import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { classFeatureTargetWithinRange } from "./classFeatureCore.js";
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { WAILS, wailsInRange } from "./phantom.js";
@@ -327,6 +328,8 @@ export function createPcAttackRuntime({
     try {
       const scope=await session(sourceId);
       const action=attackOf(scope.item,actionId,scope.turnState);
+      if (request.monkMode==="slayer-counter" && request.counterTurnKey && request.counterTurnKey!==currentInitiativeTurnKey(scope.turnState))
+        throw new Error("Il turno del Contrattacco è terminato.");
       // The definition the GM saw must be the one committed (the card assert guards the rest).
       if(request.expectedAction!==undefined && JSON.stringify(request.expectedAction)!==JSON.stringify(action))
         throw new Error("L'azione è cambiata nel profilo: riapri l'attacco.");
@@ -470,15 +473,19 @@ export function createPcAttackRuntime({
           const move=getPcAttackActivation(entry.id);
           return move?.group==="manovra" && move.requires?.reaction;
         });
+        const counter=request.monkMode==="slayer-counter";
         const retaliation=["retaliation","giant-killer"].includes(request.monkMode);
-        if (retaliation) {
+        if (retaliation || counter) {
           const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
           if (!scope.isCurrent()) throw new Error("Scena cambiata. Riapri l’attacco.");
           const distance=reactionDistanceFunction({dpi,scale,squares:true})(scope.item,targetItem);
-          if (!Number.isFinite(distance) || distance>1.5) throw new Error((request.monkMode==="giant-killer"?"Uccisore di Giganti":"Ritorsione")+" richiede un bersaglio entro 1,5 m.");
+          if (counter) {
+            const feet=action.range==="melee" ? action.reachFeet || 5 : action.rangeFeet?.long || action.rangeFeet?.normal;
+            if (feet && (!Number.isFinite(distance) || distance>feet*0.3)) throw new Error("Preda fuori dalla portata dell’arma.");
+          } else if (!Number.isFinite(distance) || distance>1.5) throw new Error((request.monkMode==="giant-killer"?"Uccisore di Giganti":"Ritorsione")+" richiede un bersaglio entro 1,5 m.");
         }
-        const reaction=spendAttackReaction(scope.item,plan,scope.turnState,forcedReaction || request.useReaction===true,retaliation);
-        if (retaliation && !reaction?.spent) throw new Error("Reazione non disponibile.");
+        const reaction=spendAttackReaction(scope.item,plan,scope.turnState,forcedReaction || request.useReaction===true,retaliation || counter);
+        if ((retaliation || counter) && !reaction?.spent) throw new Error("Reazione non disponibile.");
         if ((forcedReaction || plan.causality.cavalier) && reaction?.alreadyUsed) throw new Error("Reazione già usata.");
         if (pcAttackOutcomesFor(pcAttackResolvedAction(action,request.spellId,request.attackMode)).includes("miss"))
           appendWildRetribution(plan,scope.item,[{item:targetItem,outcome:request.outcome}],scope.turnState?.round);
@@ -653,6 +660,7 @@ export function createPcAttackRuntime({
         spell:plan.causality.spell ? structuredClone(plan.causality.spell) : null,
         manualRemainder:plan.options?.history?.payload?.manualRemainder || "",conditions:(plan.causality.conditionsApplied || []).map(entry=>entry.condition),
         ...(draft.reaction?{reaction:{...draft.reaction}}:{}),
+        ...(request.monkMode==="slayer-counter"?{counterSave:["hit","critical"].includes(request.outcome)?"passed":"roll"}:{}),
         // The readied spell this attack released (lot T6d of docs/STUDIO_AZIONI_DI_TURNO.md).
         ...(plan.causality.readiedRelease?{readiedRelease:{...plan.causality.readiedRelease}}:{}),
         target:{id:targetItem.id,name:targetItem.name || targetItem.id},

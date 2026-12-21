@@ -251,6 +251,7 @@ function why(event, { attacker, caster, mover, target }) {
     case "damage": return `Danno di ${attackerName} a ${targetName}${types}.`;
     case "targeted": return `${attackerName} prende di mira ${targetName}.`;
     case "miss": return `${attackerName} manca ${targetName}.`;
+    case "teleport": return nameOf(caster,"Una creatura")+" tenta di teletrasportarsi.";
     case "spell-cast": {
       const spell = event.spellName || "un incantesimo";
       const spellLevel = event.spellLevel === null ? "" : event.spellLevel === 0 ? " (trucchetto)" : ` (${event.spellLevel}°)`;
@@ -310,7 +311,8 @@ export function reactionCandidates(event, { items = [], state = null, options = 
   const caster = byId.get(value.casterId) || null;
   const mover = byId.get(value.moverId) || null;
   const targets = value.targetIds.map((id) => byId.get(id)).filter(Boolean);
-  const origin = value.trigger === "spell-cast" ? value.casterId : value.trigger.startsWith("move") || value.trigger === "turn-end-near"
+  const casting = value.trigger === "spell-cast" || value.trigger === "teleport";
+  const origin = casting ? value.casterId : value.trigger.startsWith("move") || value.trigger === "turn-end-near"
     ? value.moverId : value.attackerId;
   // Movement (lot R5): its own switch already says so, and the usual case is a monster's Opportunity Attack on a
   // character: the other creatures react even with their switch off.
@@ -351,7 +353,8 @@ export function reactionCandidates(event, { items = [], state = null, options = 
         storm={stormChoice:choice,short:check+" · "+effect,rule:trigger+". Conferma distanza e assenza di copertura totale."};
       } else if (["targeted", "hit", "damage", "miss"].includes(value.trigger)) {
         protectedList = protectedTargets(entry, reactor, attacker, targets, distance);
-      } else if (value.trigger === "spell-cast") {
+      } else if (casting) {
+        if (entry.id==="magic-users-nemesis" && !canSeeForDodge(reactor)) continue;
         if (!caster || !hostile(reactor, caster)) continue;
         if (entry.casterRangeMeters && within(distance, reactor, caster, entry.casterRangeMeters) !== true) continue;
         if (entry.requiresSpellTarget && !value.spellTargetIds.includes(baseId(reactor.id))) continue;

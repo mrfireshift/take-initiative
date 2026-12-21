@@ -919,18 +919,23 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
   const show = () => emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds: otherItem ? [otherItem.id] : [], eventId, lifecycleId: eventId, sceneEpoch, preview,
     ...(ally ? { facts: { from: ally.id } } : {}) });
   if (PLACED.has(score.place)) {
+    const nemesis=score.place==="leap" && !trackOnly
+      ? await (await import("./rangerNemesis.js")).teleportChallenge(OBR,sourceId,eventId,sceneEpoch) : null;
+    if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+    if (nemesis) operations.push(...nemesis.operations);
     // Before the command, as the spells' teleports do: the token is still there, and visible to everyone.
     const since = Date.now();
-    const shown = trackOnly ? {sent:false} : show().catch((error) => { console.warn("[class-feature] leap visual:", error?.message || error); return { sent: false }; });
-    const label = `${sourceItem.name || "Personaggio"}: ${name}`;
+    const shown = nemesis?.blocked ? {sent:false,rangerReport:"Nemesi degli Incantatori · teletrasporto fallito."}
+      : trackOnly ? {sent:false} : show().catch((error) => { console.warn("[class-feature] leap visual:", error?.message || error); return { sent: false }; });
+    const label = `${sourceItem.name || "Personaggio"}: ${name}`+(nemesis?.blocked?" · teletrasporto fallito":"");
     const later = ally ? score.pace.paired : 0;
     const moves = [{ type: "token:teleport", targetId: carried.id, position: point, operationId: eventId, pace: placePace(score.pace, since, later) },
       // Whoever goes along keeps its place beside the character.
       ...(ally ? [{ type: "token:teleport", targetId: ally.id, operationId: `${eventId}:ally`, pace: placePace(score.pace, since, later + score.pace.pairedGap),
         position: { x: ally.position.x + point.x - carried.position.x, y: ally.position.y + point.y - carried.position.y } }] : [])];
     const mutation = await runEffectsMutation(operations, { kind: "class-feature", label,
-      targetIds: [...new Set([...(operations.length?[sourceId]:[]),...moves.map(move=>move.targetId)])], sceneEpoch,
-      sideEffects: trackOnly?[]:moves,
+      targetIds: [...new Set([...(operations.length?[sourceId]:[]),...(nemesis?.ids || []),...moves.map(move=>move.targetId)])], sceneEpoch,
+      sideEffects: trackOnly || nemesis?.blocked?[]:moves,
       ...(wild ? {sceneMetadataPreconditions:wild.sceneMetadataPreconditions,metadataPatches:[{id:sourceId,fields:wild.fields}]} : {}),
       ...(distantTurn ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:distantTurn[field]}))} : {}),
       ...(charge ? {metadataPatches:[{id:sourceId,fields:{pcAttackState:{mode:"set",
@@ -938,7 +943,7 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
         value:{...sourceItem.metadata[META_KEY].pcAttackState,version:1,monkTurn:charge}}}}]} : {}),
       history: { kind: "class-feature", label, payload: {} } });
     requireAppliedEffectsMutation(mutation);
-    if (featureId===LEAP) await refreshConditionLabels([sourceId]);
+    if (featureId===LEAP || nemesis?.ids.length) await refreshConditionLabels([sourceId,...(nemesis?.ids || [])]);
     return shown;
   }
   if (wild) {
@@ -1486,9 +1491,11 @@ async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targ
     }] : []),
     ...conditionOperations,
   ];
-  const label = `${sourceName}: ${feature.name}`;
-  const itemIds = [...new Set([sourceItem.id, plan.subjectId, ...targets.map((entry) => entry.id)])];
-  const mutation = await runEffectsMutation(operations, {
+  const {teleportChallenge}=await import("./rangerNemesis.js");
+  const nemesis=await teleportChallenge(OBR,plan.subjectId,instanceId,originEpoch);
+  const label = `${sourceName}: ${feature.name}`+(nemesis.blocked?" · teletrasporto fallito":"");
+  const itemIds = [...new Set([sourceItem.id, plan.subjectId, ...nemesis.ids, ...targets.map((entry) => entry.id)])];
+  const mutation = await runEffectsMutation([...(nemesis.blocked?[]:operations),...nemesis.operations], {
     kind: "class-feature",
     label,
     targetIds: itemIds,
@@ -1507,16 +1514,18 @@ async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targ
           value:{...sourceMeta.pcAttackState,version:1,monkTurn:monk.next}}} : {}),
       },
     }],
-    sideEffects: [{ type: "token:teleport", targetId: plan.subjectId, position: { x: Number(position.x), y: Number(position.y) }, operationId: instanceId }],
+    sideEffects: nemesis.blocked?[]:[{ type: "token:teleport", targetId: plan.subjectId, position: { x: Number(position.x), y: Number(position.y) }, operationId: instanceId }],
     history: {
       kind: "class-feature",
       label,
       payload: { speciesTrait: { featureId: feature.id, name: feature.name, actor: { id: sourceItem.id, name: sourceName },
-        detail: plan.detail, spent: speciesTraitSpent(feature, profile, beforeState, activation.state) } },
+        detail: nemesis.blocked?"Nemesi degli Incantatori · teletrasporto fallito.":plan.detail, spent: speciesTraitSpent(feature, profile, beforeState, activation.state) } },
     },
   });
   requireAppliedEffectsMutation(mutation);
   await refreshConditionLabels(itemIds);
+  if (nemesis.blocked) return {feature,state:activation.state,subjectId:plan.subjectId,season:plan.season,
+    rangerReport:"Nemesi degli Incantatori · teletrasporto fallito.",detail:"Teletrasporto fallito.",damage:[]};
   return { feature, state: activation.state, subjectId: plan.subjectId, season: plan.season, detail: plan.detail,
     damage: plan.damage.map((row) => ({ id: row.item.id, before: row.change.hp, after: row.change.afterHP })) };
 }

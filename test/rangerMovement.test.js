@@ -66,3 +66,14 @@ test("R8g · il pannello considera chi impone il TS per Difesa Soprannaturale",(
   assert.doesNotMatch(view("u"),/Difesa Soprannaturale/);
   assert.doesNotMatch(view("m","cure-wounds"),/Difesa Soprannaturale/);
 });
+
+test("R8i · il TS della magia offre Contrattacco solo al Ranger designato e solo contro la preda",()=>{
+  function view(spellId) {
+    const contract=buildSpellUnifiedPanelContract({spellId});
+    const session=createSpellPanelSession({contract,casterId:"m"});
+    return buildUnifiedPanelViewModel({contract,session,casterOptions:[{value:"m",label:"Mago"}],
+      targetCandidates:[{key:"r",label:"Ranger",counterId:"m"},{key:"u",label:"Altro",counterId:"z"}]}).targets.candidates;
+  }
+  assert.deepEqual(view("hold-person").filter(c=>c.counterSave).map(c=>c.key),["r"]);
+  assert.ok(!view("cure-wounds").some(c=>c.counterSave));
+});

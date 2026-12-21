@@ -1,3 +1,4 @@
+import { counterButton, counterTarget } from "./rangerCounter.js";
 import { preySaveNote } from "./rangerSlayerDefense.js";
 import OBR, { buildPath, Command } from "@owlbear-rodeo/sdk";
 import {
@@ -1454,6 +1455,13 @@ function renderSave() {
     if(hint) {
       name.textContent += " · " + hint;
       name.title += " · " + hint;
+    }
+    if (ability && payload?.casterId && counterTarget(item)===payload.casterId) {
+      const pending=payload,initial=outcomes.get(item.id);
+      name.appendChild(counterButton(document,item.id,payload.casterId,
+        ()=>pending===payload && !busy && sceneLifecycle.isReady() && outcomes.get(item.id)===initial &&
+          currentTargetItems().some(row=>row.id===item.id),
+        ()=>{outcomes.set(item.id,"passed");render();}));
     }
     const outcomeLabels = { passed: "Superato", failed: "Fallito", immune: "Immune" };
     row.appendChild(name);

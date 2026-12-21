@@ -72,3 +72,18 @@ test("the reach warning measures grid distance between the boss's space and the 
   assert.equal(bossReachFeet(rect(0, 0, 3), rect(450, 450, 1), 150, 5), 5, "diagonal neighbour");
   assert.equal(bossReachFeet(rect(0, 0, 3), rect(0, 0, 1), 150, null), null, "no scale, no warning");
 });
+
+test("R8h · Nemesi annulla la parte di teletrasporto lasciando il danno e il consumo del boss",async()=>{
+  const {appendBossNemesis}=await import("../src/rangerNemesis.js");
+  const value=plan();
+  const prior=structuredClone(value.operations);
+  const patches=structuredClone(value.options.metadataPatches);
+  appendBossNemesis(value,{blocked:true,ids:["r"],operations:[{type:"condition:add",targetIds:["r"]}]});
+  assert.deepEqual(value.operations.slice(0,-1),prior);
+  assert.deepEqual(value.options.metadataPatches,patches);
+  assert.deepEqual(value.options.sideEffects,[]);
+  assert.equal(value.causality.teleport,undefined);
+  assert.equal(value.options.history.payload.causality.teleport,undefined);
+  assert.ok(value.options.targetIds.includes("r"));
+  assert.deepEqual(value.reactorIds,["r"]);
+});

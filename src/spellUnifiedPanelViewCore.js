@@ -336,6 +336,7 @@ function normalizeTargetCandidates(
       ...(candidate?.damageDefenses ? { damageDefenses: clone(candidate.damageDefenses) } : {}),
       ...(candidate?.evasion === true ? { evasion: true } : {}),
       ...(candidate?.preyId ? {preyId:candidate.preyId} : {}),
+      ...(candidate?.counterId ? {counterId:candidate.counterId} : {}),
       ...(candidate?.steelWill ? {steelWill:true} : {}),
       ...(candidate?.landStride ? {landStride:true} : {}),
       ...(candidate?.soulOfDeceit ? {soulOfDeceit:true} : {}),
@@ -1388,6 +1389,8 @@ export function buildUnifiedPanelViewModel({
         count: preview?.defenseCount }),
       // Shield Master (lot F8-1 of docs/STUDIO_TALENTI.md) beside Dodge.
       ...(saveNotes.length ? { saveNote:saveNotes.join(" · ") } : {}),
+      ...(saveDescriptor?.ability && ["save","attack-and-save"].includes(outcomeMode)
+        && candidate.counterId && candidate.counterId===session?.casterId ? {counterSave:true} : {}),
     };
   });
   const eligiblePassengerIds = new Set(

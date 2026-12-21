@@ -34,7 +34,7 @@
 // §7.15), records of featCatalog.js with the ids "talento-…"; an "ac-bonus" with proficiency adds the reactor's
 // proficiency bonus (Defensive Duelist).
 
-export const REACTION_TRIGGERS = Object.freeze(["targeted", "hit", "damage", "miss", "spell-cast", "move-leave", "move-enter", "move-enter-reach", "move-within", "move-brace",
+export const REACTION_TRIGGERS = Object.freeze(["targeted", "hit", "damage", "miss", "spell-cast", "teleport", "move-leave", "move-enter", "move-enter-reach", "move-within", "move-brace",
   "turn-end-near"]);
 export const REACTION_TIMINGS = Object.freeze(["before", "after"]);
 // "monster-cast" (27/11, Gift of the Gulthias): the monster casts the spell its reaction names on itself, its slot and
@@ -46,7 +46,7 @@ export const REACTION_FLOWS = Object.freeze(["cast-spell", "spell-panel", "use-f
 
 // The option switch of each trigger (reactionPromptOptions in reactionCandidatesCore.js).
 export const REACTION_TRIGGER_OPTION = Object.freeze({
-  targeted: "hit", hit: "hit", damage: "damage", miss: "miss", "spell-cast": "spellCast",
+  targeted: "hit", hit: "hit", damage: "damage", miss: "miss", "spell-cast": "spellCast", teleport: "spellCast",
   "move-leave": "move", "move-enter": "move", "move-enter-reach": "move", "move-within":"move", "move-brace":"move", "turn-end-near": "move",
 });
 
@@ -285,9 +285,9 @@ export const REACTION_TRIGGER_CATALOG = Object.freeze([
     effect: { kind: "counter" }, short: "Contrasta",
     rule: "Una creatura entro 18 m lancia un incantesimo: lo contrasta, automatico fino al livello dello slot, oltre prova con CD 10 + livello." }),
   feature({ id: "magic-users-nemesis", label: "Nemesi degli Incantatori", featureIds: ["ranger-uccisore-di-mostri-nemesi-degli-incantatori"],
-    triggers: ["spell-cast"], timing: "before", casterRangeMeters: 18, targetsCaster: true, lot: "R2b",
+    triggers: ["spell-cast","teleport"], timing: "before", casterRangeMeters: 18, targetsCaster: true, lot: "R2b",
     effect: { kind: "counter", save: "wis" }, short: "TS Saggezza o fallisce",
-    rule: "Una creatura entro 18 m lancia un incantesimo: TS Saggezza contro la CD del ranger, o l'incantesimo fallisce." }),
+    rule: "Una creatura visibile entro 18 m lancia un incantesimo o si teletrasporta. Se fallisce il TS Saggezza contro la CD del Ranger, il tentativo va sprecato." }),
   feature({ id: "spell-thief", label: "Ladro di Incantesimi", featureIds: ["ladro-mistificatore-arcano-ladro-di-incantesimi"],
     triggers: ["spell-cast"], timing: "before", requiresSpellTarget: true, targetsCaster: true, lot: "R2b",
     effect: { kind: "counter", save: "spellcasting" }, short: "Ruba l'incantesimo",

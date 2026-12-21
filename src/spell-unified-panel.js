@@ -4326,6 +4326,10 @@ export function bootSpellUnifiedPanel(
       });
       await writeSelection([]);
     },
+    counterGuard: () => {
+      const revision=state.revision;
+      return ()=>!destroyed && !state.committing && sceneAvailable() && revision===state.revision;
+    },
     onOutcomeChange: async (key, value) => {
       const candidate = state.model?.targets?.candidates?.find((entry) => entry.key === key);
       if (!candidate || candidate.eligible === false
