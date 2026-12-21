@@ -1,4 +1,6 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { endsInside } from "./ghostTerrain.js";
+import { ghostWalking } from "./phantom.js";
 import {
   EFFECT_SAVE_REMINDER_NOTICE_CHANNEL,
   ID,
@@ -140,8 +142,17 @@ async function reconcileEffectSaveReminders(
     && Date.now() - recentDeathSaveTurn.at <= DEATH_SAVE_LATE_HP_GRACE_MS
     ? recentDeathSaveTurn.turnKey
     : "";
+  let insideObstacle=null;
+  if (previousState && initiativeState && reachedPastMark &&
+      items.some(item=>ghostWalking(item?.metadata?.[ID+"/meta"]))) {
+    try {
+      const [{readAbsoluteElevation},dpi]=await Promise.all([import("./distance3d.js"),OBR.scene.grid.getDpi()]);
+      if (dpi>0) insideObstacle=item=>endsInside(items,item,dpi,readAbsoluteElevation);
+    } catch (error) { console.warn("Cammino Fantasma · griglia non disponibile",error); }
+    if (!isCurrentReconcile(sceneEpoch,reconcileRevision)) return;
+  }
   const plannedNotices = planEffectSaveReminderNotices({
-    items,
+    items,insideObstacle,
     previousInitiativeState: previousState,
     initiativeState,
     includeCurrentTurnStart: previousState !== null,

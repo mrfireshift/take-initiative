@@ -38,6 +38,8 @@ import {
 import { normalizeElevation } from "./distance3dCore.js";
 import { floorRebased } from "./floorFlightCore.js";
 import { activeBossSeamTerrainAreas, bossSeamTerrainSourceItems } from "./bossSeamTerrainCore.js";
+import { ghostWalking } from "./phantom.js";
+import { ghostTerrain } from "./ghostTerrain.js";
 import { wildTerrainAreas, wildTerrainSources } from "./barbarianWildTerrain.js";
 import { activePrimalBlizzardTerrainAreas, primalBlizzardTerrainCenter, primalBlizzardTerrainSources } from "./bossAuraTerrainCore.js";
 import { getSpatialSceneSnapshotService } from "./spatialSceneSnapshot.js";
@@ -483,7 +485,8 @@ async function livePrimalBlizzardTerrainModifiers(state) {
   // Use the current full read model: an item event may contain only a changed hero,
   // and no boss event is required before the first movement in a loaded scene.
   const sceneItems=readSceneItemsSnapshot(state.sceneEpoch).items;
-  if (!primalBlizzardTerrainSources(sceneItems).length && !wildTerrainSources(sceneItems).length) return [];
+  const ghost=ghostWalking(sceneItems.find(i=>i.id===state.itemId)?.metadata?.[META_KEY]);
+  if (!ghost && !primalBlizzardTerrainSources(sceneItems).length && !wildTerrainSources(sceneItems).length) return [];
   const spatial = getSpatialSceneSnapshotService();
   // The tracker runs in a different page from the background aura controller.
   // Its own read model must subscribe too, so radius/position edits invalidate the cache.
@@ -504,7 +507,13 @@ async function livePrimalBlizzardTerrainModifiers(state) {
     movementImmunities: state.movementImmunities || [], boundsById: bounds.boundsById,
     dpi: snapshot.dpiValue, scale: snapshot.scale.parsed, gridOrigins,
   };
-  return [...activePrimalBlizzardTerrainAreas(terrainContext),...wildTerrainAreas(terrainContext)];
+  const terrain=[...activePrimalBlizzardTerrainAreas(terrainContext),...wildTerrainAreas(terrainContext)];
+  if (ghost) {
+    const {readAbsoluteElevation}=await import("./distance3d.js");
+    if (!spatial.isCurrent(snapshot)) return [];
+    terrain.push(...ghostTerrain(snapshot.items,terrainContext.target,snapshot.dpiValue,readAbsoluteElevation));
+  }
+  return terrain;
 }
 async function liveTerrainMovementModifiers(state) {
   if ((Array.isArray(state?.movementImmunities) ? state.movementImmunities : []).includes("difficult-terrain")) return [];

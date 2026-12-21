@@ -21,7 +21,7 @@ import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js
 import { classActionTurn, arcaneChargeTurn, flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
 import { PANACHE, panacheContest, panacheChoice } from "./roguePanache.js";
-import { COMPANION, TRINKETS, soulTrinkets, updateTrinkets } from "./phantom.js";
+import { GHOST_WALK, ghostPayment, COMPANION, TRINKETS, soulTrinkets, updateTrinkets } from "./phantom.js";
 import { ELEGANT, EYE } from "./rogueOptions.js";
 import { STUDY, studyContest, replaceStudy } from "./rogueInquisitive.js";
 import { ID } from "./constants.js";
@@ -2674,6 +2674,7 @@ export async function activateClassFeature({
   hit = true,
   spendReaction = true,
   position = null,
+  trinketId = "",
   // Beguiling Twist: the creature that made the save, for its clips only.
   passedById = "",
   // Trasformazioni, lotto W2a: the form chosen in the attack console (prepareTransformationFeatureActivation).
@@ -3078,9 +3079,10 @@ export async function activateClassFeature({
   const palm = studying && !studyFailed ? replaceStudy(before)
     : feature.id===MARK ? renewMark(before,(await OBR.scene.items.getItems(resolvedTargetIds))[0])
     : feature.id===BRAMBLES ? replaceBrambles(before) : feature.id === SHARPEN ? replaceSharpen(before) : replacePalm(before,feature.id,resolvedTargetIds[0]);
+  const remainingTrinkets=feature.id===GHOST_WALK ? ghostPayment(sourceItem.metadata[META_KEY],before,trinketId) : null;
   activation = planClassFeatureActivation({
     state: palm.state,
-    feature,
+    feature:remainingTrinkets ? {...feature,resourceCosts:[]} : feature,
     poolsById: CLASS_FEATURE_RESOURCE_POOL_BY_ID,
     characterBuild: profile.characterBuild,
     abilityModifiers: profile.abilityModifiers,
@@ -3199,6 +3201,7 @@ export async function activateClassFeature({
       },
     },
   }];
+  if (remainingTrinkets) Object.assign(metadataPatches[0].fields,trinketPatch(sourceItem,remainingTrinkets).fields);
   if (actionPatch) metadataPatches[0].fields.pcAttackState=actionPatch;
   if (recoverSlot) {
     const target=currentById.get(resolvedTargetIds[0]);
@@ -3344,7 +3347,7 @@ export async function activateClassFeature({
       kind: "class-feature",
       label: panacheFailed ? "Spavalderia · nessun effetto" : studyFailed ? "Combattimento Intuitivo · prova fallita" : backlash ? "Reazione Instabile · "+(backlash.trigger==="damage"?"danno subito":"TS fallito") : `Capacità: ${feature.name}`,
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(backlash || stone || reckless || presence || actionPatch || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(backlash || stone || reckless || presence || actionPatch || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,
@@ -3470,9 +3473,10 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
   const sourceMeta = sourceItem.metadata?.[META_KEY] || {};
   let bonus = null, turn;
   if (voluntary) {
-    if (!removedEntries.some(i=>i.instanceId===instanceId && i.featureId==="barbaro-ira")) throw new Error("Ira non attiva.");
+    const id=removedEntries.find(i=>i.instanceId===instanceId)?.featureId;
+    if (!["barbaro-ira",GHOST_WALK].includes(id)) throw new Error("Capacità non attiva.");
     turn = (await currentTurnState()).state;
-    bonus = monkBonusPlan(sourceItem,turn,"barbaro-ira");
+    bonus = monkBonusPlan(sourceItem,turn,id);
     if (bonus?.reason) throw new Error(bonus.reason);
   }
   const frenzyMeta = { conditions: structuredClone(sourceMeta.conditions || {}) };

@@ -140,7 +140,7 @@ import {
   featBorrowedCandidates,
   featBorrowedWarnings,
 } from "./classFeatureCatalog.js";
-import { TRINKETS, COMPANION, soulTrinkets, trinketLimit } from "./phantom.js";
+import { GHOST_WALK, ghostPool, TRINKETS, COMPANION, soulTrinkets, trinketLimit } from "./phantom.js";
 import { MANIPULATOR } from "./rogueOptions.js";
 import { KNOW, RELENTLESS, comparisons, mentalComparisons, compareEnemy, maneuverForm, relentlessOperation } from "./battleMaster.js";
 import { thiefJump } from "./rogueThief.js";
@@ -3603,6 +3603,9 @@ function renderClassFeatures() {
           if (isGM) row.append(classFeatureButton("Fine Ira · bonus","Termina volontariamente nel tuo turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Ira terminata."));
         }
+        if (isGM && feature?.id===GHOST_WALK)
+          row.append(classFeatureButton("Fine Cammino · bonus","Termina la forma nel tuo turno",
+            ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Cammino Fantasma terminato."));
         if (isGM && feature?.id===STORM_AURA) copy.append(stormPulseControl(item.id,instance,classFeatureButton));
         if (feature?.id===WILD_SURGE && instance.choiceId==="4") {
           const weapons=wildWeapons(profile);
@@ -3662,7 +3665,7 @@ function renderClassFeatures() {
           end.type = "button";
           end.className = "class-feature-end";
           setIconContent(end, "close.svg");
-          end.title = `Termina ${feature?.name || "capacità"}`;
+          end.title = feature?.id===GHOST_WALK?"Rimuovi come GM senza usare il bonus":`Termina ${feature?.name || "capacità"}`;
           end.setAttribute("aria-label", end.title);
           end.disabled = classFeatureMutating;
           end.addEventListener("click", () => void runClassFeatureMutation(
@@ -3986,6 +3989,21 @@ function renderClassFeatures() {
           if (isGM) for (const [mode,[label,hint]] of Object.entries(ADAPTATIONS))
             appendFeatureControl(classFeatureButton("Dopo il riposo · "+label,hint,
               ()=>bestialAdaptation(item.id,mode),hint,choice?.condition===soulName(mode)));
+        } else if (isGM && feature.id===GHOST_WALK) {
+          const spent=state?.resources?.[ghostPool.id]?.current===0;
+          const tokens=soulTrinkets(item.metadata?.[META_KEY]);
+          const select=document.createElement("select");
+          select.setAttribute("aria-label","Pegno da distruggere per Cammino Fantasma");
+          if (spent && tokens.length) {
+            select.add(new Option("Scegli un pegno da distruggere",""));
+            for (const token of tokens) select.add(new Option(token.spirit+(token.carried?"":" · distante"),token.id));
+            appendFeatureControl(select);
+          }
+          const walking=active.some(i=>i.featureId===GHOST_WALK);
+          const title=walking?"Cammino già attivo":spent?"Distruggi un pegno o completa un riposo lungo.":"Un uso per riposo lungo.";
+          appendFeatureControl(classFeatureButton(walking?"Cammino attivo":spent?"Bonus · Distruggi e attiva":"Bonus · Attiva Cammino",title,
+            ()=>activateClassFeature({sourceId:item.id,featureId:GHOST_WALK,trinketId:select.value}),
+            "Cammino Fantasma attivo.",walking || (spent && !tokens.length)));
         } else if (isGM && feature.id===TRINKETS) {
           appendTrinketControls(item,profile,appendFeatureControl);
         } else if (isGM && feature.id===CONSULT) {

@@ -107,3 +107,107 @@ test("L9c · Vantaggio a Costituzione, concentrazione e morte solo con il pegno 
   check(false);
   assert.match(concentrationSaveHint({soulTrinket:true,disadvantage:true}).roll,/annullati/);
 });
+
+const walk=sub+"-cammino-fantasma";
+const {activateClassFeature,deactivateClassFeature}=await import("../src/classFeatureRuntime.js");
+const enter=trinketId=>activateClassFeature({sourceId:"r",featureId:walk,trinketId});
+const walkInstance=()=>meta("r").conditions?.instances?.find(i=>i.effectId===walk && i.active!==false);
+const finish=()=>deactivateClassFeature("r",walkInstance().parentEffectId,{voluntary:true});
+const next=round=>sdk.scene.setMetadata({[ID+"/state"]:{...turn,current:0,round}});
+
+test("L9e · Cammino Fantasma usa il bonus per entrare e uscire, si recupera solo al riposo lungo",async()=>{
+  await scene(13);
+  await assert.rejects(enter(),/turno/);
+  await start(0);
+  await enter();
+  assert.equal(meta("r").pcAttackState.monkTurn.bonus,"ghost");
+  assert.equal(meta("r").classFeatureState.resources[walk+"-usi"].current,0);
+  await assert.rejects(finish(),/bonus/);
+  await next(2);
+  await finish();
+  assert.ok(!walkInstance());
+  assert.equal(meta("r").pcAttackState.monkTurn.bonus,"ghost");
+  await next(3);
+  await shortRestClassFeatureResources("r");
+  await assert.rejects(enter());
+  await resetClassFeatureResources("r");
+  await enter();
+  assert.ok(walkInstance());
+});
+
+test("L9e · Il riuso può distruggere un pegno distante. Annulla ripristina pegno, bonus e forma",async()=>{
+  await scene(13,0,[{...one,carried:false}]);
+  await start(0);
+  await enter();
+  await next(2);
+  await finish();
+  await next(3);
+  await assert.rejects(enter("old"),/pegno/i);
+  await enter("a");
+  assert.equal(trinkets().length,0);
+  assert.equal(meta("r").classFeatureState.resources[walk+"-usi"].current,0);
+  assert.ok(walkInstance());
+  const {pcAttackTargetNotes}=await import("../src/pcAttackTurnActionCore.js");
+  const notes=pcAttackTargetNotes({attack:{range:"melee",components:[]},targetItem:token("r",meta("r")),sourceItem:token("t")});
+  assert.ok(notes.some(s=>/Cammino Fantasma.*svantaggio/.test(s)));
+  await undo();
+  assert.ok(!walkInstance());
+  assert.equal(trinkets()[0].id,"a");
+  assert.equal(trinkets()[0].carried,false);
+  await enter("a");
+});
+
+test("L9f · Fine turno dentro una creatura o un oggetto, il danno non interrompe la forma",async()=>{
+  const {planEffectSaveReminderNotices}=await import("../src/effectSaveReminderCore.js");
+  const {buildReminderResolutionPlan}=await import("../src/reminderResolutionCore.js");
+  const {readAbsoluteElevation}=await import("../src/distance3d.js");
+  const {endsInside}=await import("../src/ghostTerrain.js");
+  await scene(13);
+  await start(0);
+  await enter();
+  const actor=token("r",meta("r")),occupant=token("other");
+  const previousInitiativeState={...turn,current:0},initiativeState={...turn,current:1};
+  const items=[actor,occupant];
+  const end=()=>planEffectSaveReminderNotices({items,previousInitiativeState,initiativeState,
+    insideObstacle:item=>endsInside(items,item,100,readAbsoluteElevation)}).filter(n=>n.effectName==="Cammino Fantasma");
+  occupant.position.x=100;
+  assert.equal(end().length,0);
+  occupant.position.x=0;
+  occupant.metadata[ID+"/meta"].elevation=3;
+  assert.equal(end().length,0);
+  occupant.metadata[ID+"/meta"].elevation=0;
+  const [notice]=end();
+  assert.equal(notice.resolution.mode,"manual-damage");
+  assert.equal(notice.resolution.damage.dice,"1d10");
+  assert.equal(notice.resolution.damage.type,"force");
+  const plan=buildReminderResolutionPlan({notice,items,outcome:"confirmed",damageRoll:7,sceneMetadata:{[ID+"/state"]:initiativeState}});
+  assert.equal(plan.status,"ready",plan.message);
+  assert.equal(plan.hpChange.after,18);
+  assert.ok(!plan.operations.some(o=>o.type==="condition:remove-instances"));
+  occupant.layer="PROP";
+  assert.equal(end().length,1);
+  occupant.attachedTo="r";
+  assert.equal(end().length,0);
+});
+
+test("L9f · Solo gli spazi attraversati in forma spettrale alla stessa quota costano il doppio",async()=>{
+  const {ghostTerrain}=await import("../src/ghostTerrain.js");
+  const {movementCostForSegment}=await import("../src/speedCheckCore.js");
+  await scene(13);
+  await start(0);
+  const target=token("r",meta("r")),other=token("t"),duplicate=token("u");
+  const items=[target,other,duplicate];
+  const cost=()=>movementCostForSegment({movedCells:3,beforePosition:{x:-150,y:0},afterPosition:{x:150,y:0},
+    terrainModifiers:ghostTerrain(items,target,100,item=>Number(item.metadata[ID+"/meta"].elevation)||0)}).chargedCells;
+  assert.equal(cost(),3);
+  await enter();
+  target.metadata[ID+"/meta"]=meta("r");
+  assert.equal(cost(),4);
+  other.metadata[ID+"/meta"].elevation=3;
+  duplicate.attachedTo="t";
+  assert.equal(cost(),3);
+  other.metadata[ID+"/meta"].elevation=0;
+  other.image={width:200,height:200};
+  other.grid={dpi:100};
+  assert.equal(cost(),5);
+});

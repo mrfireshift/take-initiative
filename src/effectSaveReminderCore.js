@@ -1,3 +1,4 @@
+import { GHOST_WALK } from "./phantom.js";
 import { rageEndCheck } from "./barbarianRage.js";
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { ID } from "./constants.js";
@@ -736,6 +737,7 @@ function noticesForTiming(
   boundaryActorId,
   eventKey,
   noticeTurnKey = eventKey,
+  insideObstacle = null,
 ) {
   const notices = [];
   notices.push(...spellTurnBoundaryNoticesForTiming({
@@ -758,11 +760,15 @@ function noticesForTiming(
       if (instance?.active === false || !instance?.id) continue;
       const rage = timing==="turn-end" && instance.effectId==="barbaro-ira" &&
         rageEndCheck(item.metadata?.[META_KEY],instance,eventKey);
+      const ghost=timing==="turn-end" && instance.effectId===GHOST_WALK && item.id===boundaryActorId &&
+        insideObstacle?.(item)
+        && {timing,actor:"target",mode:"manual-damage",damage:{dice:"1d10",type:"force"},
+          label:"Cammino Fantasma · se sei dentro una creatura o un oggetto, applica 1d10 da forza. Altrimenti indica 0."};
       const eagle=timing==="turn-end" && instance.effectId==="barbaro-cammino-del-combattente-totemico-sintonia-totemica-aquila"
         && Number(item.metadata?.[META_KEY]?.elevation)>0 && {timing,actor:"target",mode:"consume",
           label:"Sintonia dell’Aquila · se sei ancora in aria senza altro sostegno, cadi. Verifica la quota."};
       for (const normalizedReminder of normalizeEffectSaveReminders(
-        rage || eagle || instance.saveReminder,
+        rage || eagle || ghost || instance.saveReminder,
       )) {
         const fleshReminder = fleshToStoneReminderForInstance({
           instance,
@@ -905,6 +911,7 @@ export function planEffectSaveReminderNotices({
   // The turn reached a moment ago (effectSaveReminderController.js): the HP write that dropped its PC to 0 can land
   // just after the turn change.
   recentDeathSaveTurnKey = "",
+  insideObstacle = null,
   // The furthest turn already reached (turnBoundaryCore.js, lot L15): a boundary at or before it was already asked
   // for (◀ then ▶, a creature removed before the active one). null: no mark, every boundary counts.
   turnMark = null,
@@ -962,6 +969,7 @@ export function planEffectSaveReminderNotices({
       boundary.actorId,
       boundary.turnKey,
       boundary.noticeTurnKey,
+      insideObstacle,
     ),
     ...concentrationNoticesForTiming(
       list,

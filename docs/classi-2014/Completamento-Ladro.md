@@ -27,7 +27,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 | L6 | Completato | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
 | L7 | Completato | [Indagatore](https://dnd5e.wikidot.com/rogue:inquisitive) e [Pianificatore](https://dnd5e.wikidot.com/rogue:mastermind). Prove, avversario studiato, Aiuto e deviazione. |
 | L8 | Completato | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
-| L9 | L9a–L9d completati | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
+| L9 | L9a–L9f completati | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
 | L10 | Aperto | Ripetere confronto su 180 profili, importazione, multiclasse, comandi annullabili e indicazioni in scheda. Riunire le decisioni residue nel registro comune. |
 
 ## L1 · Prove e Maestria
@@ -173,3 +173,9 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 - Nel turno del Ladro, dopo i danni del Furtivo, la console propone una seconda creatura visibile entro 9 m dalla prima. Il tiro necrotico usa metà dei dadi del Furtivo arrotondata per eccesso e non raddoppia sul critico. Il costo è un uso o un pegno portato.
 - Dal 17° lo stesso tiro può danneggiare entrambe le creature. Le difese si applicano separatamente. La [prova di esecuzione](../../test/pcAttackExecutionIntegration.test.js) verifica anche l’annullamento di danni e costo. In Chrome sul VTT un colpo da 5, un Furtivo da 12 e Lamenti da 7 hanno portato due bersagli da 30 a 6 e 23 PF.
 - Entrambe le build riuscite. Su 7937 test, Owlbear ne supera 7928 e ne salta 9, VTT ne supera 7936 e ne salta uno.
+
+## L9e e L9f · Cammino Fantasma
+
+- Il Ladro spende l’azione bonus per iniziare o terminare il Cammino. Dopo il primo uso prima del riposo lungo può distruggere un pegno anche distante. Il GM può correggere lo stato senza costo. In Chrome sul VTT la conferma ha consumato l’uso e il bonus e attivato il Cammino.
+- La scheda concede il volo stazionario di 3 m per dieci minuti. Le due console segnalano lo svantaggio agli attacchi contro il Fantasma. Attraversare pedine o oggetti alla stessa quota costa terreno difficile. A fine turno una sovrapposizione propone al GM i danni da forza senza interrompere il Cammino.
+- [Prove](../../test/roguePhantom.test.js) di attivazione, riuso, movimento, quota, promemoria e danni. Entrambe le build riuscite. Su 7941 test, Owlbear ne supera 7932 e ne salta 9, VTT ne supera 7940 e ne salta uno.

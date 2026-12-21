@@ -56,3 +56,21 @@ export function wailsInRange(first,second,distance) {
   const meters=distance(first,second);
   return Number.isFinite(meters) && meters<=9;
 }
+
+export const GHOST_WALK="ladro-fantasma-cammino-fantasma";
+export const ghostPool={id:GHOST_WALK+"-usi",name:"Cammino Fantasma",classId:"ladro",
+  capacity:{type:"fixed",value:1},refresh:[{event:"riposo_lungo",amount:"massimo"}]};
+export const GHOST_NOTE="Cammino Fantasma · svantaggio agli attacchi contro il Ladro.";
+
+export function ghostWalking(meta) {
+  const pills=meta?.conditions?.instances ?? meta?.conditions;
+  return Array.isArray(pills) && pills.some(pill=>pill?.effectId===GHOST_WALK && pill.active!==false);
+}
+
+export function ghostPayment(meta,state,id) {
+  if (!id) return null;
+  if (state?.resources?.[ghostPool.id]?.current!==0) throw new Error("Hai ancora l’uso di Cammino Fantasma.");
+  const tokens=soulTrinkets(meta);
+  if (!tokens.some(t=>t.id===id)) throw new Error("Il pegno non è più disponibile.");
+  return tokens.filter(t=>t.id!==id);
+}
