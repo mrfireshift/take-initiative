@@ -14,6 +14,7 @@ export const TRANSFORMATION_TOKEN_BEFORE_FIELD = "transformationTokenBefore";
 
 export const GIANT_FEATURE_ID = "guerriero-cavaliere-runico-potenza-del-gigante";
 const GIANT_CELLS = MONSTER_TOKEN_SIZES.large.cells;
+const HUGE_CELLS = MONSTER_TOKEN_SIZES.huge.cells;
 // The frames of its clips (30 a second) at which the token changes size (featureScores.js).
 export const GIANT_FRAMES = Object.freeze({ grows: 18, ends: 11 });
 // The clips are sent once the command is done, after the pill: the size waits for their event, which gives the instant they
@@ -70,17 +71,20 @@ function tokenSnapshot(item) {
 }
 
 /**
- * Where the centre of a token of one square goes when it takes four: the first corner of its square whose four are free of
+ * The nearest centre that keeps the original footprint within the enlarged token, free of
  * the other creatures in sight. null without room, or for a token that is that large already. Walls stay the GM's to judge.
  */
-export function giantRoom(item, items = [], dpi = 150) {
+export function giantRoom(item, items = [], dpi = 150, wanted = GIANT_CELLS) {
   const cells = isCreatureToken(item) ? tokenCells(item) : 0;
-  if (!cells || cells >= GIANT_CELLS || !(dpi > 0)) return null;
+  if (!cells || cells >= wanted || !(dpi > 0)) return null;
   const others = (Array.isArray(items) ? items : []).filter((entry) => isCreatureToken(entry) && entry.id !== item.id && entry.visible !== false);
-  for (const [x, y] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+  const offsets = wanted-cells===2
+    ? [[0,0],[2,0],[-2,0],[0,2],[0,-2],[2,2],[-2,2],[2,-2],[-2,-2]]
+    : [[1,1],[-1,1],[1,-1],[-1,-1]];
+  for (const [x, y] of offsets) {
     const at = { x: item.position.x + x * dpi / 2, y: item.position.y + y * dpi / 2 };
     const taken = (other) => {
-      const apart = (GIANT_CELLS + (tokenCells(other) || 1)) / 2 * dpi - dpi * 0.1;
+      const apart = (wanted + (tokenCells(other) || 1)) / 2 * dpi - dpi * 0.1;
       return Math.abs(other.position.x - at.x) < apart && Math.abs(other.position.y - at.y) < apart;
     };
     if (!others.some(taken)) return at;
@@ -122,9 +126,10 @@ export function planTransformationTokenSizes(items = [], metaKey = "") {
       continue;
     }
     if (kept?.giant && activeGiant(meta)) {
-      // Large again after a form taken meanwhile.
+      // Restore the actual footprint after another form, including the fallback when Huge did not fit.
       const now = tokenCells(item);
-      if (now && now !== GIANT_CELLS) resize.push({ id: item.id, cells: GIANT_CELLS, before: null });
+      const cells = kept.giant.cells===HUGE_CELLS ? HUGE_CELLS : GIANT_CELLS;
+      if (now && now !== cells) resize.push({ id:item.id, cells, before:null });
       continue;
     }
     if (kept !== undefined) {
@@ -136,7 +141,7 @@ export function planTransformationTokenSizes(items = [], metaKey = "") {
   return { resize, restore, portrait };
 }
 
-// The tokens of one square whose Giant's Might has just begun ([{ id, instanceId }]). One found already under way when the
+// The tokens whose Giant's Might has just begun ([{ id, instanceId }]). One found already under way when the
 // scene opens kept its size for want of room, or by the GM's hand: not again.
 const GIANT_FRESH_MS = 10000;
 export function startingGiants(items = [], metaKey = "", now = Date.now()) {
@@ -144,12 +149,27 @@ export function startingGiants(items = [], metaKey = "", now = Date.now()) {
     const meta = item?.metadata?.[metaKey] || {};
     const giant = isCreatureToken(item) && !activeTransformation(meta) && !Object.hasOwn(meta, TRANSFORMATION_TOKEN_BEFORE_FIELD) ? activeGiant(meta) : null;
     const cells = giant ? tokenCells(item) : 0;
-    return cells && cells < GIANT_CELLS && Math.abs(now - Number(giant.createdAt)) < GIANT_FRESH_MS ? [{ id: item.id, instanceId: giant.instanceId }] : [];
+    const huge=giant?.choiceId==="huge";
+    return cells && cells < (huge?HUGE_CELLS:GIANT_CELLS) && Math.abs(now - Number(giant.createdAt)) < GIANT_FRESH_MS
+      ? [{ id:item.id, instanceId:giant.instanceId, ...(huge?{huge}:{}) }] : [];
   });
 }
 
 // The size Giant's Might gives, with what the token had: its scale, and how far its centre goes (giant).
-export function giantResize(item, position) {
-  return { id: item.id, cells: GIANT_CELLS, position, before: { scale: { x: Number(item.scale?.x) || 1, y: Number(item.scale?.y) || 1 },
-    giant: { x: position.x - item.position.x, y: position.y - item.position.y } } };
+export function giantGrowth(item,items,dpi,huge=false) {
+  for (const cells of huge ? [HUGE_CELLS,GIANT_CELLS] : [GIANT_CELLS]) {
+    const position=giantRoom(item,items,dpi,cells);
+    if (position) return giantResize(item,position,cells);
+  }
+  return null;
+}
+
+export function colossusReach(item,meta) {
+  return activeGiant(meta)?.choiceId==="huge" && !activeTransformation(meta)
+    && tokenCells(item)===HUGE_CELLS ? 1.5 : 0;
+}
+
+export function giantResize(item, position, cells=GIANT_CELLS) {
+  return { id: item.id, cells, position, before: { scale: { x: Number(item.scale?.x) || 1, y: Number(item.scale?.y) || 1 },
+    giant: { ...(cells===HUGE_CELLS?{cells}:{}), x: position.x - item.position.x, y: position.y - item.position.y } } };
 }

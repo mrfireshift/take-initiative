@@ -142,7 +142,8 @@ import { KNOW, RELENTLESS, comparisons, compareEnemy, maneuverForm, relentlessOp
 import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
-import { STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
+import { colossusReach } from "./transformationTokenSizeCore.js";
+import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
 import { LAST_STAND, TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
 import { monkExpansionCoverage } from "./monkCoverage.js";
@@ -3299,7 +3300,8 @@ function renderClassFeatures() {
   const checks=physicalChecks(profile,enabled);
   const checkNotes=[];
   const currentMeta=item?.metadata?.[META_KEY];
-  if (runeActive(currentMeta,GIANT)) checkNotes.push("Potenza del Gigante · vantaggio a prove e TS su Forza.");
+  if (runeActive(currentMeta,GIANT)) checkNotes.push("Potenza del Gigante · vantaggio a prove e TS su Forza."
+    +(colossusReach(item,currentMeta)?" Taglia Enorme · portata +1,5 m.":""));
   if (runeActive(currentMeta,FROST)) {
     const values=["str","con"].map(key=>[key==="str"?"For":"Cos",abilityModifier(profile.abilityModifiers,key)])
       .map(([label,mod])=>label+" "+(mod===null?"—":signedText(mod+2)));
@@ -3709,6 +3711,13 @@ function renderClassFeatures() {
             note.textContent = feature.id===HARM ? "In Attacchi scegli un colpo senz’armi e Mano del Dolore."
               : "Scegli la condizione con Mano Guaritrice oppure Avvelenato con Mano del Dolore.";
             appendFeatureControl(note);
+          } else if (feature.id===GIANT && enabled.some(f=>f.id===COLOSSUS)) {
+            const blocked=active.some(c=>c.featureId===GIANT) || classFeatureResourceRemaining(feature)===0;
+            for (const [choiceId,label] of [["large","Grande"],["huge","Enorme"]]) {
+              appendFeatureControl(classFeatureButton("Cresci · "+label,"Se manca spazio cresci solo quanto possibile. Verifica le pareti al tavolo.",
+                ()=>activateClassFeature({sourceId:item.id,featureId:GIANT,choiceId}),
+                "Potenza del Gigante attiva.",blocked));
+            }
           } else if (feature.id===STONE) {
             const note=document.createElement("small");
             const con=abilityModifier(profile.abilityModifiers,"con");

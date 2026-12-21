@@ -9,7 +9,7 @@ import { renewMark } from "./cavalier.js";
 import { MARK, WARD, BRAMBLES } from "./classProgression.js";
 import { replaceBrambles } from "./arcaneArrow.js";
 import { maneuverTargeting, maneuverPlan, relentlessOperation } from "./battleMaster.js";
-import { STONE, STORM, runeActive, CLOUD, RUNIC_SHIELD } from "./runeKnight.js";
+import { COLOSSUS, GIANT, STONE, STORM, runeActive, CLOUD, RUNIC_SHIELD } from "./runeKnight.js";
 import { startSamuraiTurn, closeSamuraiTurn } from "./samuraiTurn.js";
 import { LAST_STAND, SPIRIT, CHARGE, BOND, bondedWeapons, SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
 import { mercyPlan } from "./monkMercy.js";
@@ -75,7 +75,7 @@ import { emitMatchedClassFeatureVisual, emitMatchedClassFeatureVisualEnd } from 
 import { FEATURE_COPY_META_KEY, FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
 import { directionFor } from "./spellDirection.js";
 import { isSilentFeatureChoice, joinWait, orderedFacts } from "./featureScores.js";
-import { giantRoom } from "./transformationTokenSizeCore.js";
+import { giantGrowth } from "./transformationTokenSizeCore.js";
 import { hostClock } from "#platform";
 import { visibleDarkness } from "./darknessReachCore.js";
 import { spellSlotPoolId, spellSlotStatus } from "./spellSlotCore.js";
@@ -454,7 +454,7 @@ async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId
   if (score.muted && enabledIds.includes(score.muted)) return;
   const { targetIds: selected, facts: guarded } = await guardedVisual(score, sourceId, score.optionalTargetMeters ? await visualSelectionIds(sourceId, featureId) : targetIds);
   // grows: whether the token has room to (Giant's Might); the GM's background then does it (transformationTokenSize.js).
-  const grown = score.grows ? await tokenHasRoom(sourceId) : null;
+  const grown = score.grows ? await tokenHasRoom(sourceId,choiceId==="huge") : null;
   const gained = score.phases.some((phase) => phase.who === "gained") ? gainedIds : [];
   // from: the creature the effect leaves for its target. Whoever made the save (the character itself, unless named), or the
   // one marked before (follows).
@@ -478,9 +478,9 @@ async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId
   await sending;
 }
 
-async function tokenHasRoom(sourceId) {
+async function tokenHasRoom(sourceId,huge=false) {
   const [items, dpi] = await Promise.all([OBR.scene.items.getItems(), OBR.scene.grid.getDpi().catch(() => 150)]);
-  return !!giantRoom(items.find((entry) => entry.id === sourceId), items, dpi);
+  return !!giantGrowth(items.find((entry) => entry.id === sourceId), items, dpi,huge);
 }
 
 // The manual clips shown once and not yet undone (toggles), by feature.
@@ -2205,6 +2205,8 @@ export async function activateClassFeature({
   }
   const { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
   if (astralForm(feature.id) && astralState(sourceItem).blocked) throw new Error("Non puoi evocare il Sé Astrale mentre sei incapacitato.");
+  if (feature.id===GIANT && choiceId==="huge" && !getEnabledClassFeatures(profile).some(f=>f.id===COLOSSUS))
+    throw new Error("La taglia Enorme richiede Colosso Runico.");
   feature=maneuverTargeting(feature);
   if (feature.id===BOND) {
     const weapon=bondedWeapons(profile.quickActions).find(a=>a.id===weaponId);

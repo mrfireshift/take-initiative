@@ -40,6 +40,40 @@ test("G9b · Nuvole protegge anche il Cavaliere, Scudo Runico solo un’altra cr
   assert.equal(status(cloud).current,2);
   assert.ok(!pills("f").length);
 });
+test("G9d · Colosso solo dal 18°, crescita 3×3, portata, ritorno anche se spostato e spazio ridotto",async()=>{
+  const {planTransformationTokenSizes,startingGiants,giantGrowth}=await import("../src/transformationTokenSizeCore.js");
+  const {reactorReachMeters}=await import("../src/opportunityAttackCore.js");
+  const key="com.thebigpicture.initiative/meta",colossus=knight+"-colosso-runico";
+  const request=()=>use(giant,{choiceId:"huge"});
+  await scene(17,{initiativeCard:card(17,[colossus])});
+  await assert.rejects(request(),/Colosso/);
+  await scene(18,{initiativeCard:card(18,[colossus])});
+  await request();
+  const c=meta("f").classFeatureState.instances[0];
+  assert.equal(c.choiceId,"huge");
+  const hero={...items[0],type:"IMAGE",layer:"CHARACTER",position:{x:75,y:75},scale:{x:1,y:1},grid:{dpi:150},image:{width:150,height:150}};
+  assert.deepEqual(startingGiants([hero],key,c.createdAt),[{id:"f",instanceId:c.instanceId,huge:true}]);
+  const grow=giantGrowth(hero,[hero],150,true);
+  assert.equal(grow.cells,3);
+  assert.deepEqual(grow.position,hero.position);
+  assert.equal(reactorReachMeters(hero),1.5);
+  const large={...hero,scale:{x:2,y:2},position:{x:150,y:150}};
+  assert.equal(giantGrowth(large,[],150,true).cells,3);
+  const moved={...hero,scale:{x:3,y:3},position:{x:525,y:225},
+    metadata:{[key]:{...meta("f"),transformationTokenBefore:grow.before}}};
+  assert.equal(reactorReachMeters(moved),3);
+  assert.deepEqual(planTransformationTokenSizes([moved],key).resize,[]);
+  moved.metadata[key].classFeatureState.instances=[];
+  assert.equal(reactorReachMeters(moved),1.5);
+  const [restore]=planTransformationTokenSizes([moved],key).restore;
+  assert.deepEqual(restore.scale,hero.scale);
+  assert.deepEqual(restore.position,moved.position);
+  const at=x=>({...hero,id:"other"+x,position:{x,y:75}});
+  assert.equal(giantGrowth(hero,[at(-75),at(375)],150,true).cells,2);
+  assert.equal(giantGrowth(hero,[at(-75),at(225)],150,true),null);
+  assert.equal(giantGrowth(hero,[at(-75),{...at(225),visible:false}],150,true).cells,3);
+});
+
 function grid() {
   sdk.scene.grid={getDpi:async()=>150,getScale:async()=>({parsed:{multiplier:1.5,unit:"m"}})};
   sdk.scene.items.getItemBounds=async()=>null;

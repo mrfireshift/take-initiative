@@ -11,7 +11,7 @@ import { isCurrentSceneEpoch, currentSceneEpoch } from "./sceneEpoch.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { setTokenCells, tokenCells, tokenCentreSnap } from "./tokenSizeCore.js";
 import { setTokenPortrait } from "./tokenPortraitCore.js";
-import { TRANSFORMATION_TOKEN_BEFORE_FIELD, giantCue, giantResize, giantRoom, giantWait, planTransformationTokenSizes, startingGiants } from "./transformationTokenSizeCore.js";
+import { TRANSFORMATION_TOKEN_BEFORE_FIELD, giantCue, giantGrowth, giantWait, planTransformationTokenSizes, startingGiants } from "./transformationTokenSizeCore.js";
 import { EMBERS_MATCHED_VISUAL_CHANNEL, onOwnMatchedVisual } from "./embersMatchedVisualCore.js";
 import { hostClock } from "#platform";
 
@@ -72,13 +72,13 @@ async function reconcileOnce(sceneEpoch) {
   const starting = startingGiants(items, META_KEY);
   if (starting.length) {
     const dpi = await OBR.scene.grid.getDpi().catch(() => 150);
-    for (const { id, instanceId } of starting) {
-      const room = giantRoom(byId.get(id), items, dpi);
+    for (const { id, instanceId, huge } of starting) {
+      const room = giantGrowth(byId.get(id), items, dpi, huge);
       if (!giants.has(instanceId)) giants.set(instanceId, !!room);
       if (!giants.get(instanceId) || !whenDue(`${instanceId}:grows`, "grows", id)) continue;
       giants.set(instanceId, false);
       done(`${instanceId}:grows`, id, "grows");
-      if (room) resize.push(giantResize(byId.get(id), room));
+      if (room) resize.push(room);
     }
   }
   const restore = returning.filter((entry) => !entry.giant || whenDue(`${entry.id}:ends`, "ends", entry.id));

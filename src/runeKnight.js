@@ -1,5 +1,6 @@
 export const KNIGHT="guerriero-cavaliere-runico";
 export const CARVER=KNIGHT+"-intagliatore-di-rune";
+export const COLOSSUS=KNIGHT+"-colosso-runico";
 export const GIANT=KNIGHT+"-potenza-del-gigante";
 export const RUNIC_SHIELD=KNIGHT+"-scudo-runico";
 const rune=CARVER+"-runa-";
@@ -12,7 +13,7 @@ const notes={
   [RUNIC_SHIELD]:"Quando un altro bersaglio visibile entro 18 m viene colpito, puoi far ripetere il d20 dell’attaccante. Usa il nuovo tiro.",
   [KNIGHT+"-statura-torreggiante"]:"Aggiungi 3d4 × 2,54 cm alla statura. Il dado di Potenza del Gigante diventa d8.",
   [KNIGHT+"-maestro-delle-rune"]:"Due usi separati per ciascuna runa, recuperati a ogni riposo.",
-  [KNIGHT+"-colosso-runico"]:"Il dado diventa d10. Se scegli la taglia Enorme, la portata aumenta di 1,5 m finché sei Enorme.",
+  [COLOSSUS]:"Il dado diventa d10. Se scegli la taglia Enorme, la portata aumenta di 1,5 m finché sei Enorme.",
   [FIRE]:"Competenza raddoppiata nelle prove con strumenti in cui sei competente. Sul colpo con arma in Attacchi aggiungi 2d6 fuoco e chiedi un TS Forza per le catene.",
   [FROST]:"Vantaggio a Addestrare Animali e Intimidire. Attiva per +2 a prove e TS su Forza e Costituzione per 10 minuti.",
   [STONE]:"Vantaggio a Intuizione e scurovisione 36 m. Reazione a fine turno di un bersaglio visibile entro 9 m. TS Saggezza.",

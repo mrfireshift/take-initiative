@@ -12,6 +12,7 @@
 //   (Sentinel's exception speaks of leaving the reach).
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { ID } from "./constants.js";
+import { colossusReach } from "./transformationTokenSizeCore.js";
 import { FEAT_LONG_REACH_METERS, featFeaturesForProfile, sanitizeFeats } from "./featCatalog.js";
 
 const META_KEY = `${ID}/meta`;
@@ -40,7 +41,8 @@ export function reactorReachMeters(item) {
     .reduce((max, feet) => Math.max(max, feet), 5);
   const meters = Math.round(longest * FEET_TO_METERS * 10) / 10;
   const polearm = sanitizeFeats(metaOf(item).initiativeCard?.feats).find((entry) => entry.id === POLEARM_MASTER_FEAT_ID);
-  return Number(polearm?.choice?.reachMeters) === FEAT_LONG_REACH_METERS ? Math.max(meters, FEAT_LONG_REACH_METERS) : meters;
+  const base=Number(polearm?.choice?.reachMeters) === FEAT_LONG_REACH_METERS ? Math.max(meters, FEAT_LONG_REACH_METERS) : meters;
+  return base+colossusReach(item,metaOf(item));
 }
 
 // Zephyr Strike's "Movimento: no AdO" on the mover: its spell pill (supplementSpellRules.js), or a pill with that label.

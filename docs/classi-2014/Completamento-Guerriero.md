@@ -22,7 +22,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G6 | Completato (G6a–G6b) | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Completato (G7a–G7c) | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
 | G8 | Completato (G8a–G8b) | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
-| G9 | G9a–G9c completati | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
+| G9 | G9a–G9d completati | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
 | G10 | Aperto | Ricontrollo delle tre fonti, multiclasse, importazione, riposi, Annulla e dubbi da discutere a fine revisione. |
 
 ## G1 · Classe e progressioni comuni
@@ -164,3 +164,9 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - Durante lo Stato Profetico il Cavaliere può spendere la reazione per dare vantaggio o svantaggio a un tiro entro 18 m. Se diventa incapacitato lo stato termina.
 - [Prove](../../test/runeKnight.test.js) di distanze, effetti, risorse, fine stato e Annulla. In Chrome su host VTT di prova Pietra ha mostrato CD 17, registrato Reazione usata e 1/2 usi e applicato Affascinato alla creatura di turno.
 - Entrambe le build riuscite. Su 7727 test, Owlbear ne supera 7718 e ne salta 9, VTT ne supera 7726 e ne salta uno.
+
+## G9d · Colosso Runico
+
+- Dal 18° livello si può scegliere di crescere fino a Grande o Enorme. La mappa cerca spazio libero fra le pedine, ripiega su Grande se necessario e conserva la taglia se non c'è spazio. Il tavolo verifica pareti e soffitti. La portata degli attacchi di opportunità aumenta di 1,5 m solo con la taglia Enorme effettiva.
+- [Prove](../../test/runeKnight.test.js) di livello, occupazione, portata e ripristino. In Chrome su host VTT di prova il Guerriero è cresciuto a 3×3 con 5/6 usi, è stato spostato e ha ripreso le dimensioni originali nella nuova posizione con i suoi 20 PF.
+- Entrambe le build riuscite. Su 7728 test, Owlbear ne supera 7719 e ne salta 9, VTT ne supera 7727 e ne salta uno.
