@@ -141,6 +141,12 @@ export function phbCoverage(f) {
   if (id.endsWith("-aumento-dei-punteggi-di-caratteristica")) {
     return {kind:"Meccanica",notes:"Soglie della classe e calcolo dei modificatori in Modifica → Statistiche.",files:["classProgression.js","warlockChecks.js"]};
   }
+  if (id==="paladino-punizione-divina") return {kind:"Meccanica",
+    notes:"Dopo un colpo in mischia con arma scegli la riserva e il livello dello slot in Attacchi. Se il tipo è ignoto conferma il dado extra per non morti e immondi.",
+    files:["paladinSmite.js","pcAttackRiderCatalog.js","pcAttackExecution.js","pc-attack.js"]};
+  if (id==="paladino-punizione-divina-migliorata") return {kind:"Meccanica",
+    notes:"In Attacchi il dado radioso è preselezionato con un’arma da mischia. Per un’arma da lancio conferma se è un’arma da mischia.",
+    files:["paladinSmite.js","pcAttackCore.js","pc-attack.js"]};
   if (id==="paladino-imposizione-delle-mani") return {kind:"Meccanica",
     notes:"Seleziona una creatura a contatto oppure cura te stesso. Cerca malattie e veleni sul bersaglio. Solo al tavolo scala 5 punti per effetto senza cambiare le condizioni.",
     files:["paladinCleanse.js","classFeatureRuntime.js"]};

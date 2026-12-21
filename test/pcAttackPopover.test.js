@@ -2638,3 +2638,33 @@ test("BA2c · bonus fisso dell’Ira in mischia con Forza, disattivabile se il t
     assert.equal(toggle.checked,false);
   }
 });
+
+test("P2a · nella console il Patto è una scelta separata con il proprio livello e disponibilità",async()=>{
+  const f=fixture({attacker:{initiativeCard:{characterBuild:[{classId:"paladino",level:5},{classId:"warlock",level:5}]}},turnState:ownTurn});
+  await f.controller.ready;
+  await f.select(["ghoul"]);
+  await f.outcome("hit").click();
+  const row=riderRow(f,"paladino-punizione-divina");
+  const toggle=riderField(row,"on");toggle.checked=true;await toggle.emit("change");
+  const slot=riderField(row,"slot");
+  assert.match(textOf(slot),/Patto.*3°.*2\/2/);
+  slot.value="pact";await slot.emit("change");
+  assert.equal(riderField(row,"dice").textContent,"4d8");
+  await typeAmounts(f,["10","0"]);
+  const amount=riderField(row,"amount");amount.value="16";await amount.emit("input");
+  await f.$("pc-attack-apply").click();await tick();
+  assert.deepEqual(f.calls[0].riders,[{id:"paladino-punizione-divina",type:"radiant",amount:16,slotLevel:3,pact:true}]);
+});
+
+test("P2b · il bonus sul bersaglio registrato è automatico e si azzera cambiando bersaglio",async()=>{
+  const f=fixture({attacker:{initiativeCard:{characterBuild:[{classId:"paladino",level:5}]}},
+    metas:{ghoul:{creatureType:"undead"},imp:{creatureType:"beast"}},turnState:ownTurn});
+  await f.controller.ready;
+  await f.select(["ghoul"]);
+  const row=()=>riderRow(f,"paladino-punizione-divina");
+  assert.ok(riderField(row(),"bonus").checked && riderField(row(),"bonus").disabled);
+  assert.equal(riderField(row(),"dice").textContent,"3d8");
+  await f.select(["imp"]);
+  assert.ok(!riderField(row(),"bonus").checked && riderField(row(),"bonus").disabled);
+  assert.equal(riderField(row(),"dice").textContent,"2d8");
+});

@@ -97,7 +97,7 @@ export function attackFocus(item,target,focus,outcome,rollsToHit,attack=null) {
 }
 
 export function canCountAttacks(card) {
-  return !!card?.characterBuild?.some(c=>["monaco","guerriero"].includes(c.classId)) || monkAttackLimit(card)>1
+  return !!card?.characterBuild?.some(c=>["monaco","guerriero","paladino"].includes(c.classId)) || monkAttackLimit(card)>1
     || suddenStrike(card) || has(card,BLADES) || has(card,PRIMAL_BEAST)
     || !!card?.characterBuild?.some(c=>c.subclassId===GLOOM) && (has(card,DREAD) || has(card,STALKER))
     || !!card?.characterBuild?.some(c=>c.subclassId===HUNTER && c.level>=3) && (has(card,HORDE) || has(card,GIANT_KILLER))

@@ -890,7 +890,7 @@ function causalityDetailLines(event) {
     const type = stringValue(extra?.typeLabel);
     const slot = finiteNumber(extra?.slotLevel);
     const notes = [stringValue(extra?.bonus), stringValue(extra?.condition)].filter(Boolean);
-    lines.push(`Extra: ${name}${slot !== null ? ` (slot ${numberText(slot)}°)` : ""}${dice ? ` ${dice}` : ""}`
+    lines.push(`Extra: ${name}${slot !== null ? ` (slot${extra.pact?" del Patto":""} ${numberText(slot)}°)` : ""}${dice ? ` ${dice}` : ""}`
       + `${amount !== null ? ` (${numberText(amount)}${type ? ` ${type}` : ""})` : ""}${notes.length ? ` · ${notes.join(" · ")}` : ""}`);
   }
   // Activations on a hit (maneuvers, Arcane Shot, Stunning Strike…): die and damage, the save and its outcome, the

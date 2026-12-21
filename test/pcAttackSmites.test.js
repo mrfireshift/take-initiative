@@ -89,3 +89,47 @@ test("slot, bonus and on-hit effect are validated against the rider", () => {
     riders: [{ id: SMITE, type: "radiant", amount: "9" }] });
   assert.equal(preview.blocker, "Punizione Divina: scegli il livello dello slot.");
 });
+
+test("P2a · slot di multiclasse dal 6° al 9° e limite dei dadi, Patto solo al livello giusto",()=>{
+  const wizard=actor({characterBuild:[{classId:"paladino",level:2},{classId:"mago",level:18}]});
+  const smite=option(wizard,SMITE);
+  assert.deepEqual(smite.slotLevels,[1,2,3,4,5,6,7,8,9]);
+  const rider={id:SMITE,type:"radiant",amount:16,slotLevel:9,bonus:true};
+  assert.equal(plan(wizard,[rider]).causality.riders[0].dice,"6d8");
+  assert.throws(()=>plan(wizard,[{...rider,pact:true,slotLevel:2}]),/Patto/);
+  const hex=actor({characterBuild:[{classId:"paladino",level:5},{classId:"warlock",level:5}]});
+  assert.throws(()=>plan(hex,[{...rider,pact:true,slotLevel:2}]),/Patto/);
+  const result=plan(hex,[{...rider,pact:true,slotLevel:3}]);
+  assert.equal(result.causality.riders[0].pact,true);
+  assert.match(result.followUps.join(" "),/Patto/);
+});
+
+test("P2b · il tipo sul token determina il d8 aggiuntivo, la scheda ignota conserva la scelta",()=>{
+  const rider={id:SMITE,type:"radiant",amount:19,slotLevel:1};
+  for (const meta of [{creatureType:"non morto"},{initiativeCard:{monster:{type:"fiend"}}}]) {
+    const targetItem=creature("wight","Anonimo",meta);
+    const result=plan(paladin(),[rider],{targetItem});
+    assert.equal(result.causality.riders[0].dice,"3d8");
+    assert.equal(result.causality.riders[0].bonus,"Non morto o immondo");
+  }
+  assert.throws(()=>plan(paladin(),[{...rider,bonus:true}],{targetItem:creature("wight","Bestia",{creatureType:"beast"})}),/bersaglio/);
+  assert.throws(()=>plan(paladin(),[rider]),/2d8/);
+  assert.equal(plan(paladin(),[{...rider,bonus:true}]).causality.riders[0].dice,"3d8");
+});
+
+test("P2b · punizioni solo con arma, danni limitati anche sul critico",()=>{
+  const imp=SMITE+"-migliorata";
+  for (const id of [SMITE,imp]) {
+    for (const attack of [{...longsword,monkWeapon:"unarmed"},{...longsword,spellAttack:true}])
+      assert.equal(option(paladin(11),id,attack).available,false);
+  }
+  assert.equal(option(paladin(11),SMITE,{...javelin,fightingStyle:"thrown"}).available,false);
+  const thrown=option(paladin(11),imp,{...javelin,fightingStyle:"thrown"});
+  assert.ok(thrown.available && !thrown.auto && thrown.warning);
+  const rider={id:SMITE,type:"radiant",slotLevel:5,bonus:true};
+  const critical=amount=>plan(paladin(17),[{...rider,amount}],{outcome:"critical"});
+  assert.throws(()=>critical(11),/12d8/);
+  assert.throws(()=>critical(97),/12d8/);
+  assert.equal(critical(96).causality.riders[0].dice,"6d8");
+  assert.throws(()=>plan(paladin(11),[{id:imp,type:"radiant",amount:9}]),/1d8/);
+});

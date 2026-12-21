@@ -72,7 +72,7 @@ export function pcAttackSmiteSlotPlans(item,riders=[]) {
     const definition=getPcAttackRider(rider?.featureId || rider?.id);
     if(!rider?.slotLevel || !definition?.slot) continue;
     const plan=planSpellSlotSpend({characterBuild:card.characterBuild,resources,spellLevel:1,slotLevel:rider.slotLevel,
-      source:definition.slot.pact?"pact":""});
+      source:definition.slot.pact || rider.pact===true?"pact":"",allowPactFallback:false});
     plans.push({rider,name:rider.name || definition.label,plan});
     if(plan.spend) resources={...resources,[plan.spend.poolId]:{...resources[plan.spend.poolId],current:plan.spend.current-1}};
   }
@@ -87,7 +87,10 @@ function spendSmiteSlots(item,plan,castWithoutSlot=false) {
   const statePatch=(plan.options?.metadataPatches || []).find(patch=>patch.id===item.id)?.fields?.[CLASS_FEATURE_STATE_FIELD];
   for(const {rider,name,plan:slotPlan} of pcAttackSmiteSlotPlans(item,plan.causality?.riders)) {
     if(slotPlan.exhausted && !castWithoutSlot) throw new Error(`${name}: ${slotPlan.message} Conferma l'attacco senza slot.`);
-    if(!slotPlan.spend) continue;
+    if(!slotPlan.spend) {
+      plan.followUps=(plan.followUps || []).map(note=>note.startsWith(name+": slot")?name+": nessuno slot scalato.":note);
+      continue;
+    }
     const operation=spellSlotSpendOperation({sourceId:item.id,poolId:slotPlan.spend.poolId,characterBuild:card.characterBuild,
       abilityModifiers:card.abilityModifiers || null});
     if(statePatch) statePatch.value=planClassFeatureResourceAdjustment(statePatch.value,operation.pool,operation.characterBuild,

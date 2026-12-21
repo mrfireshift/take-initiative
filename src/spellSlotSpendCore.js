@@ -34,6 +34,7 @@ export function planSpellSlotSpend({
   slotLevel = null,
   source = "",
   phase = "cast",
+  allowPactFallback = true,
 } = {}) {
   const baseLevel = level(spellLevel) ?? 0;
   const requestedLevel = Math.max(baseLevel, level(slotLevel) ?? baseLevel);
@@ -61,6 +62,7 @@ export function planSpellSlotSpend({
     if (!pact) return exhausted(null);
     return pact.current > 0 ? spendRow(pact) : exhausted(pact);
   }
+  if (!allowPactFallback) return standard?.current>0 ? spendRow(standard) : exhausted(standard);
   // A warlock without other slots always casts with Pact Magic, at the pact slot level.
   if (!hasStandardSlots) {
     if (!pact) return exhausted(null);

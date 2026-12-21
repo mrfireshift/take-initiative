@@ -96,6 +96,8 @@ import { resolveSpeedCheckTurn } from "./speedCheckCore.js";
 import { NO_OPPORTUNITY_FROM_PREFIX, noOpportunityFromIds } from "./opportunityAttackCore.js";
 import { activeTransformation, transformedCardView } from "./transformationFormsCore.js";
 import { transformationPreviewReturn, transformationStashForMeta } from "./transformationHpCore.js";
+import { SMITE, IMPROVED_SMITE, smiteRollError, smiteTarget, thrownMeleeWeapon } from "./paladinSmite.js";
+import { spellSlotMaximums } from "./spellSlotCore.js";
 import { PC_ATTACK_RIDERS, PC_ATTACK_SPELL_RIDERS, getPcAttackRider, pcAttackHasPotentCantrip, pcAttackRiderDice, pcAttackRiderFeatureActive, pcAttackRidersForCard, pcAttackRiderSlotLevels } from "./pcAttackRiderCatalog.js";
 
 export const PC_ATTACK_HISTORY_KIND = "pc-attack";
@@ -923,7 +925,10 @@ function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round
   if (rider.spellOnly && !attack.cantrip) return "Solo per i trucchetti.";
   if (rider.spellIds && !rider.spellIds.includes(attack.cantrip?.spellId)) return rider.spellReason || "Non per questo trucchetto.";
   if ((attack.id === BOLT || attack.cantrip || attack.spell) && !rider.anyAttack && !rider.spellOnly) return "Solo per gli attacchi con arma.";
-  if (requires.range && attack.range !== requires.range) return "Solo per gli attacchi in mischia.";
+  if ([SMITE,IMPROVED_SMITE].includes(rider.id) &&
+    (attack.monkWeapon==="unarmed" || attack.spellAttack || attack.source || pcAttackSave(attack)))
+    return "Serve un colpo con arma.";
+  if (requires.range && attack.range !== requires.range && !thrownMeleeWeapon(rider,attack)) return "Solo per gli attacchi in mischia.";
   if (rider.id==="ranger-viandante-fatato-colpi-terribili" && (attack.spellAttack || attack.source || pcAttackSave(attack)))
     return "Colpi Terribili richiede un colpo con arma.";
   if (rider.id===PLANAR || rider.id===PREY) {
@@ -990,6 +995,7 @@ function riderOptionsFor(attack, { favoredFoe = null, sourceItem, targetItem = n
     turnState, weaponTypes })).filter(Boolean);
   return [...own, ...granted].map((rider) => {
     const slotLevels = pcAttackRiderSlotLevels(rider, card);
+    const pactLevel=rider.slot?.choose && spellSlotMaximums(card.characterBuild).pact?.level;
     const reason = riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round: turnState?.round ?? null, turnState, monkMode })
       || (rider.slot && !slotLevels.length ? "Livello da warlock mancante nel profilo." : "");
     // A smite's dice follow the slot level (and the undead/fiend bonus): one entry per level the GM may pick.
@@ -1000,6 +1006,7 @@ function riderOptionsFor(attack, { favoredFoe = null, sourceItem, targetItem = n
       types: rider.type === "weapon" ? weaponTypes : rider.type?.choice ? [...rider.type.choice] : [rider.type],
       limit: rider.limit ? { ...rider.limit } : null, available: !reason, reason,
       ...(slotLevels.length ? { slotLevels, diceBySlot: diceBySlot(false) } : {}),
+      ...(pactLevel ? {pactLevel} : {}),
       ...(rider.bonus && slotLevels.length ? { bonus: { label: rider.bonus.label, diceBySlot: diceBySlot(true) } } : {}),
       ...(rider.onHit ? { onHit: { ...rider.onHit } } : {}),
       ...([PLANAR,PREY].includes(rider.id) && !reason ? {mandatory:true,
@@ -1008,7 +1015,9 @@ function riderOptionsFor(attack, { favoredFoe = null, sourceItem, targetItem = n
       ...(rider.id===DIVINE_FURY ? divineRider(card,!!turn && !reason) : {}),
       ...(rider.id==="barbaro-ira" ? {fixedAmount:Number(pcAttackRiderDice(rider,card)),
         ...(attack.weaponAbility==="str" ? {auto:true} : {warning:"Spunta solo se attacchi con Forza."})} : {}),
-      ...(rider.auto ? { auto: true } : {}),
+      ...(rider.id===SMITE ? {smiteBonus:smiteTarget(targetItem)} : {}),
+      ...(thrownMeleeWeapon(rider,attack) ? {warning:"Spunta solo se hai lanciato un’arma da mischia."}
+        : rider.auto ? { auto: true } : {}),
       ...(rider.limit && !turn ? { warning: "Fuori dal combattimento: il limite per turno non viene contato." } : {}),
     };
   }).concat(spellOptions,pcAttackOutcomesFor(attack).includes("miss")
@@ -1245,7 +1254,7 @@ const POLEARM_MASTER_FEATURE_ID = "talento-maestro-delle-armi-su-asta";
 // Master's other end after a melee attack.
 export function pcAttackFollowUps(card = {}, riders = [], activationIds = [], { attack = null, outcome = "", targetDown = false } = {}) {
   const notes = riders.filter((rider) => rider.slotLevel)
-    .map((rider) => `${rider.option?.label || rider.id}: slot di ${rider.slotLevel}° livello speso.`);
+    .map((rider) => `${rider.option?.label || rider.id}: slot${rider.pact?" del Patto":""} di ${rider.slotLevel}° livello speso.`);
   const enabled = getEnabledClassFeatureIds(card);
   if (riders.some((rider) => rider.id === "paladino-punizione-divina")
       && !activationIds.includes("paladino-giuramento-di-gloria-incanalare-divinita-punizione-ispiratrice")
@@ -1771,7 +1780,10 @@ export function pcAttackPreview({
     if (rider.id===BITES && validAmount(rider.amount)) return swarmRollError(option,rider.amount,outcome);
     if (rider.id===HUNT && (huntRollError(rider,outcome) || !total)) return huntRollError(rider,outcome) || "Chiamata alla Caccia richiede danni.";
     if (option.fixedAmount!=null && Number(rider.amount)!==option.fixedAmount) return "Verifica il bonus dell’Ira.";
+    if (rider.pact && (!option.pactLevel || option.pactLevel!==rider.slotLevel)) return "Verifica il livello dello slot del Patto.";
     if (option.slotLevels && !option.slotLevels.includes(rider.slotLevel)) return `${option.label}: scegli il livello dello slot.`;
+    const smiteError=validAmount(rider.amount) && smiteRollError(option,rider,outcome);
+    if (smiteError) return smiteError;
     return option.types.includes(rider.type) ? "" : `${option.label}: scegli il tipo di danno.`;
   }).find(Boolean) || "");
   // The second creature: Green-Flame Blade's fire or an activation's die (Sweeping Attack, Slashing Flourish, Wails
@@ -1995,12 +2007,15 @@ export function buildPcAttackMutation({
     if (rollError) throw new Error(rollError);
     // A smite needs one of its slot levels; the bonus and the on-hit effect exist only where the rider has them.
     const slotLevel = option.slotLevels ? request.slotLevel : null;
+    if (request.pact && (!option.pactLevel || option.pactLevel!==slotLevel)) throw new Error("Verifica il livello dello slot del Patto.");
     if (option.slotLevels && !option.slotLevels.includes(slotLevel)) throw new Error(`${option.label}: scegli il livello dello slot.`);
     if (request.bonus === true && !option.bonus) throw new Error(`${option.label}: bonus non previsto.`);
     if (request.onHit === true && !option.onHit) throw new Error(`${option.label}: effetto non previsto.`);
-    const bonus = request.bonus === true;
+    const smiteError=smiteRollError(option,request,outcome);
+    if (smiteError) throw new Error(smiteError);
+    const bonus = option.smiteBonus ?? (request.bonus === true);
     const dice = slotLevel ? (bonus ? option.bonus.diceBySlot : option.diceBySlot)[slotLevel] : option.dice;
-    return { id: option.id, type: request.type, amount: damageAmount(request.amount), option, slotLevel, bonus, onHit: request.onHit === true, dice };
+    return { id: option.id, type: request.type, amount: damageAmount(request.amount), option, slotLevel, pact:request.pact===true, bonus, onHit: request.onHit === true, dice };
   });
   const chosenExtras = extraRequests.map((request) => {
     if (!damageTypeSet.has(request?.type)) throw new Error("Tipo di danno non valido in una componente extra.");
@@ -2271,6 +2286,7 @@ export function buildPcAttackMutation({
       ...(rider.option.limit ? { limit: { ...rider.option.limit } } : {}),
       // slotTracked turns true when pcAttackExecution.js spends the slot in the attack's command.
       ...(rider.slotLevel ? { slotLevel: rider.slotLevel, slotTracked: false } : {}),
+      ...(rider.pact ? {pact:true} : {}),
       ...(rider.bonus ? { bonus: rider.option.bonus.label } : {}),
       ...(rider.onHit ? { condition: rider.option.onHit.condition } : {}),
     })) } : {}),

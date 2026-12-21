@@ -23,7 +23,7 @@ La [prova dei giuramenti](../../test/paladinProgression.test.js) verifica 70 con
 | --- | --- | --- |
 | P0 | Completato | Fonti, accesso, incantesimi e soglie dei sette giuramenti. |
 | P1 | Completato | Percezione del Divino, Imposizione delle Mani, Salute Divina e Tocco Purificatore. Verificare azioni, condizioni, riserva, cura e annullamento. |
-| P2 | Aperto | Stili PHB, Attacco Extra, Punizione Divina e migliorata. Controllare colpo, critico, bersaglio, slot del Patto, limiti e danni. |
+| P2 | Completato | Stili PHB, Attacco Extra, Punizione Divina e migliorata. Controllare colpo, critico, bersaglio, slot del Patto, limiti e danni. |
 | P3 | Aperto | Incantesimi, preparazione, progressione, multiclasse, Incanalare Divinità condiviso e recupero. |
 | P4 | Aperto | Aure di Protezione e Coraggio. Verificare sovrapposizioni, coscienza della fonte, alleati, distanze e ampliamento al 18°. |
 | P5 | Aperto | Devozione. Verificare Arma Consacrata, scacciare, aura, Purezza di Spirito e Nube Sacra. |
@@ -49,3 +49,12 @@ Entrambe le build riuscite. Su 8168 test, Owlbear ne supera 8159 e ne salta 9, V
 - [Cura e condizioni](../../test/layOnHandsZeroHp.test.js), [immunità](../../test/paladinSense.test.js), [purificazione](../../test/paladinPurify.test.js) e [effetti visivi](../../test/paladinVisual.test.js). In Chrome sul VTT il Paladino passa da 25 punti a 20 per rimuovere Avvelenato e conserva la febbre.
 
 Entrambe le build riuscite. Su 8175 test, Owlbear ne supera 8166 e ne salta 9, VTT ne supera 8174 e ne salta uno.
+
+## P2 · Punizioni, stili e azione Attacco
+
+- [Punizioni](../../test/pcAttackSmites.test.js). La console distingue lo slot ordinario da quello del Patto anche a parità di livello. La riserva scelta deve avere disponibilità. Il limite base di Punizione Divina è 5d8 anche per slot dal 6° al 9°. Il tipo della creatura determina il dado aggiuntivo contro immondi e non morti quando noto. Il tavolo conferma i casi incerti. I limiti dei danni tengono conto del critico.
+- [Regole 2014 e chiarimenti](https://www.dndbeyond.com/sources/dnd/sac/sage-advice-compendium). Serve un’arma. La Punizione Divina Migliorata si applica al colpo con arma da mischia. Per un’arma lanciata il GM può confermare che si tratti di un’arma da mischia.
+- [Spesa e annullamento](../../test/pcAttackExecutionIntegration.test.js). Punizione Occulta e Divina insieme possono costare due slot del Patto. Una riserva insufficiente blocca l’intera spesa. In Chrome sul VTT un Paladino 4 / Warlock 5 sceglie uno slot del Patto di 3° contro un non morto. La console indica 5d8. Il colpo da 13 danni porta il bersaglio da 20 PF a 7 e gli slot da due a uno. Annulla ripristina PF, slot e attacchi.
+- [Stili e azioni](../../test/paladinCombat.test.js). Verificati i quattro stili PHB, l’azione dal 1° livello, il secondo attacco dal 5°, i colpi mancati e l’alternativa a Imposizione delle Mani. Attacco Extra di più classi non si somma.
+
+Entrambe le build riuscite. Su 8185 test, Owlbear ne supera 8176 e ne salta 9, VTT ne supera 8184 e ne salta uno.

@@ -2,6 +2,7 @@
 // structures the dice of Sneak Attack only; every other value here is read from the printed text (PHB 2014,
 // Xanathar, Tasha) and checked by test/pcAttackRiderCatalog.test.js against the catalog ids.
 // Pure: no SDK, DOM or runtime state.
+import { spellSlotMaximums } from "./spellSlotCore.js";
 import { SWARM, BITES, MIGHTY } from "./rangerSwarm.js";
 import { invocationRuleId } from "./warlockOptions.js";
 import { getClassFeatureDefinition, getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -171,7 +172,10 @@ function tableValue(table, level) {
 // The slot levels a smite may use: any level for Divine Smite (the console shows what is left), the pact
 // slot level for Eldritch Smite. Empty for riders without a slot.
 export function pcAttackRiderSlotLevels(rider, card = {}) {
-  if (rider?.slot?.choose) return [...PC_ATTACK_SLOT_LEVELS];
+  if (rider?.slot?.choose) {
+    const {slots}=spellSlotMaximums(card.characterBuild);
+    return [...PC_ATTACK_SLOT_LEVELS,...Object.keys(slots).map(Number).filter(n=>n>5 && slots[n]>0)];
+  }
   if (rider?.slot?.pact) {
     const level = tableValue(PACT_SLOT_LEVEL, characterClassLevel(card?.characterBuild, "warlock"));
     return level ? [level] : [];

@@ -171,7 +171,7 @@ const hits=outcome=>outcome==="hit" || outcome==="critical" || outcome==="failed
 export function chosenRiders(draft) {
   return hits(draft?.outcome) ? Object.entries(draft.riders || {}).filter(([,rider])=>rider.on).map(([id,rider])=>({id,type:rider.type,
     amount:rider.rollBonus!=null && String(rider.amount || "").trim() ? Number(rider.amount)+rider.rollBonus : rider.amount,
-    ...(rider.slotLevel?{slotLevel:rider.slotLevel}:{}),...(rider.bonus?{bonus:true}:{}),...(rider.onHit?{onHit:true}:{})})) : [];
+    ...(rider.slotLevel?{slotLevel:rider.slotLevel}:{}),...(rider.pact?{pact:true}:{}),...(rider.bonus?{bonus:true}:{}),...(rider.onHit?{onHit:true}:{})})) : [];
 }
 // Activations (maneuvers, Arcane Shot, Stunning Strike…): only with an attack roll. On a miss the console keeps only
 // those used on the roll itself (Precision Attack, Guided Strike): the others are unticked as unavailable.
@@ -1205,8 +1205,18 @@ export function bootPcAttack(documentRef=document,overrides={}) {
             return `Slot ${level}°${row?` · ${row.current}/${row.maximum}`:""}`;
           };
           slot.replaceChildren(...option.slotLevels.map(level=>{const entry=node("option",slotLabel(level));entry.value=String(level);return entry;}));
-          slot.value=String(state.slotLevel);slot.disabled=option.slotLevels.length===1;
-          slot.addEventListener("change",()=>{state.slotLevel=Number(slot.value);updateRiders();renderState();});
+          if(option.pactLevel) {
+            const pact=rows.find(entry=>entry.pact);
+            const entry=node("option",`Patto ${option.pactLevel}° · ${pact.current}/${pact.maximum}`);
+            entry.value="pact";
+            slot.append(entry);
+          }
+          slot.value=state.pact?"pact":String(state.slotLevel);slot.disabled=option.slotLevels.length===1;
+          slot.addEventListener("change",()=>{
+            state.pact=slot.value==="pact";
+            state.slotLevel=state.pact?option.pactLevel:Number(slot.value);
+            updateRiders();renderState();
+          });
           extra.append(slot);
         }
         const check=(field,label)=>{
@@ -1249,12 +1259,18 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       field("on").checked=state.on;field("on").disabled=busy || !!option.mandatory || !option.available;
       field("amount").hidden=!state.on;field("amount").disabled=busy;
       if(field("type")) field("type").disabled=busy;
+      if (field("bonus")) {
+        const known=typeof option.smiteBonus==="boolean";
+        if (known || state.knownBonus) state.bonus=known && option.smiteBonus;
+        state.knownBonus=known;
+        field("bonus").checked=state.bonus;
+      }
       const dice=option.slotLevels?(state.bonus?option.bonus.diceBySlot:option.diceBySlot)[state.slotLevel]:option.dice;
       field("dice").textContent=dice?(draft.outcome==="critical"?`${dice} · critico ${pcAttackCriticalDice(dice)}`:dice):"—";
       field("amount").placeholder=option.rollBonus!=null?(draft.outcome==="critical"?"2d6":"1d6")
         :amountHint(dice && (draft.outcome==="critical"?pcAttackCriticalDice(dice):dice));
       if(field("options")) field("options").hidden=!state.on;
-      for(const name of ["slot","bonus","onHit"]) if(field(name)) field(name).disabled=busy || (name==="slot" && option.slotLevels.length===1);
+      for(const name of ["slot","bonus","onHit"]) if(field(name)) field(name).disabled=busy || (name==="bonus" && state.knownBonus) || (name==="slot" && option.slotLevels.length===1);
       field("reason").textContent=option.available?option.warning || "":option.reason;
       row.dataset.unavailable=option.available?"false":"true";
     }

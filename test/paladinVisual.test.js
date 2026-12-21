@@ -303,7 +303,7 @@ const attackWith = () => {
     return shown.map(({ featureId, targetIds, facts, impactIds }) => [featureId, targetIds, facts, impactIds]);
   } };
 };
-const smite = (slotLevel) => ({ id: SMITE, type: "radiant", amount: 2, slotLevel });
+const smite = (slotLevel) => ({ id: SMITE, type: "radiant", amount: Math.min(5,slotLevel+1), slotLevel });
 
 test("from the console: the smite lands with the blow, in the size of its slot", async () => {
   const { strike } = attackWith();

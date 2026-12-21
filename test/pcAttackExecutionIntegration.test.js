@@ -1248,3 +1248,50 @@ test("R8i · Contrattacco solo contro la preda, prima del TS, reazione anche su 
   assert.equal(miss.counterSave,"roll");
   assert.equal(meta("ghoul").hp,30);
 });
+
+test("P2a · Punizione Divina sceglie fra slot di uguale livello, Undo ripristina il Patto",async()=>{
+  paladinWithSlots();
+  meta("aria").initiativeCard.characterBuild.push({classId:"warlock",level:3});
+  const rider={id:"paladino-punizione-divina",type:"radiant",slotLevel:2,amount:9};
+  await attack({attackInstanceId:"pact-smite",riders:[{...rider,pact:true}]});
+  assert.equal(slots()["spell-slot-pact"]?.current,1);
+  assert.equal(slots()["spell-slot-2"]?.current ?? 2,2);
+  const entry=await attackEntry();
+  assert.equal(entry.payload.causality.riders[0].pact,true);
+  await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(slots()["spell-slot-pact"]?.current ?? 2,2);
+  assert.equal(meta("ghoul").hp,30);
+  await attack({attackInstanceId:"regular-smite",riders:[rider]});
+  assert.equal(slots()["spell-slot-2"].current,1);
+  assert.equal(slots()["spell-slot-pact"]?.current ?? 2,2);
+});
+
+test("P2a · la riserva esaurita non passa all’altra e la deroga non annuncia una spesa",async()=>{
+  paladinWithSlots({"spell-slot-1":{current:0,maximum:4}});
+  meta("aria").initiativeCard.characterBuild.push({classId:"warlock",level:5});
+  const riders=[{id:"paladino-punizione-divina",type:"radiant",slotLevel:1,amount:9}];
+  await assert.rejects(attack({attackInstanceId:"no-swap",riders}),/Nessuno slot/);
+  assert.equal(meta("ghoul").hp,30);
+  const result=await attack({attackInstanceId:"no-swap-confirm",riders,castWithoutSlot:true});
+  assert.doesNotMatch(result.followUps.join(" "),/livello speso/);
+  assert.equal(slots()["spell-slot-pact"]?.current ?? 2,2);
+});
+
+test("P2a · due punizioni nello stesso colpo scalano due slot del Patto o rifiutano il comando",async()=>{
+  paladinWithSlots({"spell-slot-pact":{current:1,maximum:2}});
+  const card=meta("aria").initiativeCard;
+  card.characterBuild.push({classId:"warlock",level:5});
+  const eldritch="warlock-suppliche-occulte-punizione-occulta";
+  card.enabledClassFeatureIds.push(eldritch);
+  const riders=[{id:"paladino-punizione-divina",type:"radiant",slotLevel:3,pact:true,amount:7},
+    {id:eldritch,type:"force",slotLevel:3,amount:5}];
+  await assert.rejects(attack({attackInstanceId:"double-no",riders}),/Patto/);
+  assert.equal(slots()["spell-slot-pact"].current,1);
+  assert.equal(meta("ghoul").hp,30);
+  slots()["spell-slot-pact"].current=2;
+  await attack({attackInstanceId:"double-yes",riders});
+  assert.equal(slots()["spell-slot-pact"].current,0);
+  await history.undoHistoryThrough((await attackEntry()).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(slots()["spell-slot-pact"].current,2);
+  assert.equal(meta("ghoul").hp,30);
+});
