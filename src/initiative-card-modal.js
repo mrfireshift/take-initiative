@@ -176,6 +176,8 @@ import { classSaveHints, primalMaximum, totemAspectNotes } from "./barbarianCore
 import { HUNTER_SENSE } from "./rangerHunterSense.js";
 import { PORTAL, detectPortal, ETHEREAL, RETURN as ETHEREAL_RETURN } from "./rangerHorizon.js";
 import { IRON_MIND } from "./rangerGloom.js";
+import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
+import { primalForms } from "./rangerPrimalBeast.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
@@ -3855,7 +3857,7 @@ function renderClassFeatures() {
           end.type = "button";
           end.className = "class-feature-end";
           setIconContent(end, "close.svg");
-          end.title = feature?.id===ETHEREAL?"Rimuovi come GM senza usare l’azione":feature?.id===GHOST_WALK?"Rimuovi come GM senza usare il bonus":`Termina ${feature?.name || "capacità"}`;
+          end.title = feature?.id===PRIMAL_BEAST?"Congeda la bestia e rimuovi il token evocato":feature?.id===ETHEREAL?"Rimuovi come GM senza usare l’azione":feature?.id===GHOST_WALK?"Rimuovi come GM senza usare il bonus":`Termina ${feature?.name || "capacità"}`;
           end.setAttribute("aria-label", end.title);
           end.disabled = classFeatureMutating;
           end.addEventListener("click", () => void runClassFeatureMutation(
@@ -4517,6 +4519,21 @@ function renderClassFeatures() {
             appendFeatureControl(buildBreathControls(feature));
           } else if (adapter === "resource-only" && isTwinnedSpell(feature)) {
             appendFeatureControl(buildTwinnedSpellControls(feature));
+          } else if (feature.id===PRIMAL_BEAST) {
+            if (!active.some(i=>i.featureId===PRIMAL_BEAST)) {
+              const form=document.createElement("select"),name=document.createElement("input");
+              form.setAttribute("aria-label","Forma del compagno");
+              for (const [id,shape] of Object.entries(primalForms)) form.add(new Option(shape.name,id));
+              name.type="text";
+              name.placeholder="Nome della bestia";
+              name.maxLength=60;
+              name.setAttribute("aria-label",name.placeholder);
+              appendFeatureControl(form);
+              appendFeatureControl(name);
+              appendFeatureControl(classFeatureButton("Evoca accanto al Ranger","Usa uno spazio libero entro 1,5 m.",
+                async()=>{const {summonPrimal}=await import("./rangerPrimalSummon.js");
+                  return summonPrimal({sourceId:item.id,form:form.value,name:name.value});},"Compagno evocato."));
+            }
           } else if (adapter === "resource-only") {
             appendFeatureControl(buildResourceOnlyControls(feature));
           } else if (transformationTemplateOf(feature) && runtimeSupport.ready) {

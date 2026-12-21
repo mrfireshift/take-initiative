@@ -1,0 +1,141 @@
+import OBR,{buildImage} from "@owlbear-rodeo/sdk";
+import { monsterTokenImage } from "#platform";
+import { ID } from "./constants.js";
+import { currentSceneEpoch,isCurrentSceneEpoch } from "./sceneEpoch.js";
+import { getInitiativeCard,sanitizeInitiativeCard } from "./initiativeCards.js";
+import { getEnabledClassFeatures,CLASS_FEATURE_RESOURCE_POOL_BY_ID } from "./classFeatureCatalog.js";
+import { classFeatureConditionInstancesForActivation,planClassFeatureActivation,planClassFeatureDeactivation } from "./classFeatureCore.js";
+import { bossMetadataSnapshot } from "./bossActionExecutionCore.js";
+import { maxHpEffectiveValuesWithin } from "./maxHpModifierCore.js";
+import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
+import { reactionDistanceFunction } from "./reactionSceneContext.js";
+import { readAbsoluteElevation,readElevation } from "./distance3d.js";
+import { gridFootprintSize } from "./distance3dCore.js";
+import { endsInside } from "./ghostTerrain.js";
+import { companionDodge } from "./rangerCompanion.js";
+import { PRIMAL_BEAST,companionFeature,companionOf } from "./rangerCompanionLink.js";
+import { primalBeast,primalLink,primalForms } from "./rangerPrimalBeast.js";
+import { runEffectsMutation,requireAppliedEffectsMutation } from "./effectsMutations.js";
+
+const key=ID+"/meta",meta=item=>item?.metadata?.[key];
+const assertField=(item,field)=>({mode:"assert",expected:bossMetadataSnapshot(meta(item),field)});
+const field=(item,id,value)=>({mode:"set",expected:bossMetadataSnapshot(meta(item),id),value});
+const checkScene=epoch=>{if (!isCurrentSceneEpoch(epoch)) throw new Error("Scena cambiata.");};
+const bondOf=(ranger,id)=>meta(ranger)?.classFeatureState?.instances?.find(i=>i.instanceId===id && i.featureId===PRIMAL_BEAST);
+
+function nearby(ranger,pet,items,dpi,scale) {
+  const distance=reactionDistanceFunction({dpi,scale,squares:true});
+  const meters=distance(ranger,pet);
+  return Number.isFinite(meters) && meters<=1.5 && !endsInside(items,pet,dpi,readAbsoluteElevation);
+}
+
+export async function summonPrimal({sourceId,form,name,makeImage=buildImage,sceneEpoch=currentSceneEpoch()}) {
+  if (await OBR.player.getRole()!=="GM") throw new Error("Evocazione riservata al GM.");
+  const [items,dpi,scale,scene]=await Promise.all([OBR.scene.items.getItems(),OBR.scene.grid.getDpi(),
+    OBR.scene.grid.getScale(),OBR.scene.getMetadata()]);
+  checkScene(sceneEpoch);
+  const ranger=items.find(i=>i.id===sourceId),state=meta(ranger)?.classFeatureState;
+  if (!ranger?.position || ranger.layer!=="CHARACTER" || !meta(ranger) || !(dpi>0 && scale?.parsed?.multiplier>0))
+    throw new Error("Verifica il Ranger e la scala della mappa.");
+  if (state?.instances?.some(i=>companionFeature(i.featureId)) || items.some(i=>companionOf(meta(i))?.sourceId===sourceId))
+    throw new Error("Termina il legame precedente prima di evocare la bestia.");
+  const profile=getInitiativeCard(ranger),features=getEnabledClassFeatures(profile),ids=features.map(f=>f.id);
+  const stats=primalBeast(profile,form,new Set(ids));
+  const feature=features.find(f=>f.id===PRIMAL_BEAST);
+  const instanceId=crypto.randomUUID(),petId=crypto.randomUUID(),turn=scene[ID+"/state"];
+  const plan=planClassFeatureActivation({state,feature,poolsById:CLASS_FEATURE_RESOURCE_POOL_BY_ID,
+    characterBuild:profile.characterBuild,sourceId,targetIds:[petId],currentRound:turn?.round,
+    currentTurnKey:currentInitiativeTurnKey(turn),instanceId,enabledFeatureIds:ids});
+  if (!plan.ok) throw new Error("Verifica il legame con la bestia.");
+  const [link]=classFeatureConditionInstancesForActivation(feature,plan.instance,ranger.name,profile.characterBuild);
+  primalLink(link,stats,instanceId);
+  const label=String(name || "").trim().slice(0,60) || primalForms[form].name;
+  const image=monsterTokenImage(label);
+  const generated={rangerSummon:{sourceId,instanceId,form},attitude:"ally",creatureType:"bestia",
+    hp:stats.hpMax,hpMax:stats.hpMax,initiativeCard:sanitizeInitiativeCard(stats.card),
+    elevation:readElevation(ranger),conditions:{version:2,instances:[link,companionDodge(link)]}};
+  const pet=makeImage(image,{dpi:Math.max(image.width,image.height),offset:{x:image.width/2,y:image.height/2}})
+    .id(petId).name(label).plainText(label).position(ranger.position).layer("CHARACTER")
+    .visible(ranger.visible!==false).metadata({[key]:generated}).build();
+  const size=gridFootprintSize(ranger,dpi);
+  const spot=[[1,0],[0,1],[-1,0],[0,-1],[1,1],[-1,1],[-1,-1],[1,-1]]
+    .map(([dx,dy])=>({x:ranger.position.x+dx*(size.width+dpi)/2,y:ranger.position.y+dy*(size.height+dpi)/2}))
+    .find(position=>nearby(ranger,{...pet,position},items,dpi,scale));
+  if (!spot) throw new Error("Nessuno spazio libero entro 1,5 m.");
+  const result=await runEffectsMutation([],{sceneEpoch,kind:"class-feature",sourceId,targetIds:[sourceId],
+    label:"Evoca "+label,metadataPatches:[{id:sourceId,fields:{
+      initiativeCard:assertField(ranger,"initiativeCard"),
+      classFeatureState:field(ranger,"classFeatureState",plan.state),
+      rangerCompanion:field(ranger,"rangerCompanion",{key:instanceId,name:label,form,actorProfileId:""}),
+    }}],sideEffects:[{type:"ranger-beast:create",sourceId,instanceId,item:{...pet,position:spot}}]});
+  requireAppliedEffectsMutation(result);
+  return plan;
+}
+
+export async function dismissPrimal(ranger,bond,sceneEpoch,automatic=false) {
+  checkScene(sceneEpoch);
+  if (await OBR.player.getRole()!=="GM") throw new Error("Operazione riservata al GM.");
+  checkScene(sceneEpoch);
+  const sourceId=ranger.id,instanceId=bond.instanceId;
+  const plan=planClassFeatureDeactivation(meta(ranger).classFeatureState,instanceId);
+  requireAppliedEffectsMutation(await runEffectsMutation([],{sceneEpoch,kind:"class-feature",sourceId,targetIds:[sourceId],
+    label:"Fine del legame primordiale",
+    ...(automatic?{history:{kind:"class-feature",label:"Fine del legame primordiale",payload:{automaticConsequence:true}}}:{}),
+    metadataPatches:[{id:sourceId,fields:{classFeatureState:field(ranger,"classFeatureState",plan.state),
+      rangerCompanion:field(ranger,"rangerCompanion",null)}}],
+    sideEffects:[{type:"ranger-beast:remove",sourceId,instanceId}]}));
+  return plan;
+}
+
+// The coordinator checks the exact source, instance and creature before any write.
+// Only a token created by this feature can disappear with its bond.
+export async function preparePrimalChange(descriptor,plan) {
+  const {sourceId,instanceId,type}=descriptor;
+  const change=plan.changes.find(c=>c.id===sourceId);
+  const after=change?.afterMetadata?.classFeatureState?.value?.instances?.find(i=>i.instanceId===instanceId);
+  const items=await OBR.scene.items.getItems();
+  const ranger=items.find(i=>i.id===sourceId),previous=bondOf(ranger,instanceId);
+  const creation=type==="ranger-beast:create";
+  const bond=creation?after:previous;
+  if (!instanceId || !ranger || !change || bond?.featureId!==PRIMAL_BEAST || bond.sourceId!==sourceId ||
+      (creation?previous:after)) throw new Error("Legame primordiale cambiato.");
+  const id=bond.targetIds[0],existing=items.find(i=>i.id===id);
+  if (!creation && !existing) return null;
+  const item=creation?descriptor.item:existing;
+  const generated=meta(item)?.rangerSummon,link=companionOf(meta(item));
+  if (!id || id===sourceId || item?.id!==id || item.layer!=="CHARACTER" || generated?.sourceId!==sourceId ||
+      generated.instanceId!==instanceId || link?.parentEffectId!==instanceId || link.sourceId!==sourceId)
+    throw new Error("Identità del compagno non verificata.");
+  if (creation) {
+    const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+    if (existing || !nearby(ranger,item,items,dpi,scale)) throw new Error("Spazio occupato.");
+  }
+  return {type,item};
+}
+
+export async function syncPrimal(ranger,beast,bond,profile,enabled,sceneEpoch) {
+  checkScene(sceneEpoch);
+  const pet=meta(beast),generated=pet?.rangerSummon,link=companionOf(pet);
+  if (!generated || generated.instanceId!==bond.instanceId || generated.sourceId!==ranger.id ||
+      link?.parentEffectId!==bond.instanceId || link.sourceId!==ranger.id || link.targetId!==beast.id) return false;
+  const stats=primalBeast(profile,generated.form,enabled);
+  const updated=structuredClone(link);
+  primalLink(updated,stats,bond.instanceId);
+  if (JSON.stringify(updated.mechanics)===JSON.stringify(link.mechanics)) return false;
+  const current=pet.initiativeCard,derived=sanitizeInitiativeCard(stats.card);
+  const next={...current,armorClass:derived.armorClass,savingThrows:derived.savingThrows,
+    monster:{...current.monster,hitPoints:derived.monster.hitPoints},
+    quickActions:[...derived.quickActions,...(current.quickActions || []).filter(a=>!a.id.startsWith("primal-"+generated.form+"-"))]};
+  const conditions=(pet.conditions.instances ?? pet.conditions).map(c=>c.id===link.id?updated:c);
+  const {hp,hpMax}=maxHpEffectiveValuesWithin({hp:pet.hp,hpMax:stats.hpMax},pet);
+  requireAppliedEffectsMutation(await runEffectsMutation([
+    {type:"condition:set-instances",instancesByTarget:{[beast.id]:conditions}},
+  ],{sceneEpoch,kind:"class-feature",label:"Aggiorna il Compagno Primordiale",targetIds:[ranger.id,beast.id],
+    metadataPatches:[
+      {id:ranger.id,fields:{initiativeCard:assertField(ranger,"initiativeCard"),classFeatureState:assertField(ranger,"classFeatureState")}},
+      {id:beast.id,maxHpAware:true,fields:{hp:field(beast,"hp",hp),hpMax:field(beast,"hpMax",hpMax),
+        initiativeCard:field(beast,"initiativeCard",next),conditions:assertField(beast,"conditions"),
+        rangerSummon:assertField(beast,"rangerSummon")}},
+    ]}));
+  return true;
+}

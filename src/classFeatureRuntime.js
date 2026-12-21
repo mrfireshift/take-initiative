@@ -38,6 +38,7 @@ import {
 } from "./distance3dCore.js";
 import { calculateQuickHPChange, QUICK_HP_MODES, quickHPTempHpPatchField } from "./quickHpCore.js";
 import { getInitiativeCard, initiativeCardBaseExhaustion } from "./initiativeCards.js";
+import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
 import { TIRELESS } from "./rangerOptions.js";
 import { getConditionInstances, refreshConditionLabels } from "./conditions.js";
 import { EXHAUSTION_CONDITION } from "./exhaustionCore.js";
@@ -2261,9 +2262,20 @@ export async function syncRangerCompanion(sourceId,sceneEpoch=currentSceneEpoch(
   const sourceMeta=ranger.metadata[META_KEY];
   if (!sourceMeta?.initiativeCard) return false;
   const saved=sourceMeta.rangerCompanion;
-  const active=getClassFeatureState(ranger).instances.find(i=>i.featureId===RANGER_COMPANION);
+  const instances=getClassFeatureState(ranger).instances;
+  const active=instances.find(i=>i.featureId===RANGER_COMPANION);
+  const primal=instances.find(i=>i.featureId===PRIMAL_BEAST);
   const profile=getInitiativeCard(ranger);
   const enabled=new Set(getEnabledClassFeatures(profile).map(f=>f.id));
+  if (primal) {
+    const {syncPrimal,dismissPrimal}=await import("./rangerPrimalSummon.js");
+    if (!enabled.has(PRIMAL_BEAST) || saved===null) {
+      await dismissPrimal(ranger,primal,sceneEpoch,true);
+      return true;
+    }
+    const beast=items.find(i=>i.id===primal.targetIds[0]);
+    return syncPrimal(ranger,beast,primal,profile,enabled,sceneEpoch);
+  }
   if (!enabled.has(RANGER_COMPANION) || saved===null) {
     if (!active) return false;
     await deactivateClassFeature(sourceId,active.instanceId,{automatic:true,sceneEpoch});
@@ -2983,6 +2995,7 @@ export async function activateClassFeature({
 } = {}) {
   const originEpoch = Number.isInteger(sceneEpoch) ? sceneEpoch : currentSceneEpoch();
   let feature = featureOverride || getClassFeatureDefinition(featureId);
+  if (feature?.id===PRIMAL_BEAST) throw new Error("Scegli una forma nella scheda del Ranger.");
   if (!featureOverride && feature?.runtimeSupport?.adapter === "spell-thief") {
     const prepared = prepareSpellThiefFeatureActivation({
       feature,
@@ -3816,6 +3829,11 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
   if (!sourceItem) throw classFeatureError("source-not-found");
   const currentState = getClassFeatureState(sourceItem);
+  const primal=currentState.instances.find(i=>i.instanceId===instanceId && i.featureId===PRIMAL_BEAST);
+  if (primal) {
+    const {dismissPrimal}=await import("./rangerPrimalSummon.js");
+    return dismissPrimal(sourceItem,primal,sceneEpoch,automatic);
+  }
   const plannedRemoval = planClassFeatureDeactivation(currentState, instanceId);
   const removedInstanceIds = new Set(plannedRemoval.removedInstanceIds || [String(instanceId || "")]);
   const removedEntries = currentState.instances.filter((entry) => removedInstanceIds.has(entry.instanceId));

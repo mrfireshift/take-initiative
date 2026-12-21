@@ -4,7 +4,7 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10, BA1–BA10, L0–L10 e R0–R9
+## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10, BA1–BA10, L0–L10 e R0–R10a
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
@@ -19,9 +19,9 @@ I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il 
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Ranger · R0–R9 completati
+### Ranger · R0–R10a completati
 
-Il [piano del Ranger](Completamento-Ranger.md) copre sette archetipi. R1–R4 integrano esplorazione, combattimento e incantesimi. R5–R6 completano Cacciatore e Signore delle Bestie del PHB. R7–R8 coprono Cacciatore delle Tenebre, Viandante dell’Orizzonte e Uccisore di Mostri di Xanathar. R9a–R9b aggiungono Esploratore Esperto e Instancabile. R9c–R9d integrano gli stili opzionali e Consapevolezza Primeva. R9e–R9f completano le sostituzioni opzionali con Velo della Natura e Avversario Prescelto. Segue il Compagno Primordiale.
+Il [piano del Ranger](Completamento-Ranger.md) copre sette archetipi. R1–R4 integrano esplorazione, combattimento e incantesimi. R5–R6 completano Cacciatore e Signore delle Bestie del PHB. R7–R8 coprono Cacciatore delle Tenebre, Viandante dell’Orizzonte e Uccisore di Mostri di Xanathar. R9a–R9b aggiungono Esploratore Esperto e Instancabile. R9c–R9d integrano gli stili opzionali e Consapevolezza Primeva. R9e–R9f completano le sostituzioni opzionali con Velo della Natura e Avversario Prescelto. R10a introduce il Compagno Primordiale. Seguono gli ordini e gli attacchi delle tre forme.
 
 ### Ladro · L0–L10 completati
 

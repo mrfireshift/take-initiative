@@ -1,4 +1,4 @@
-import { COMPANION, companionOf } from "./rangerCompanionLink.js";
+import { companionFeature, companionOf } from "./rangerCompanionLink.js";
 import { ID } from "./constants.js";
 import { quickHPStateOf } from "./quickHpCore.js";
 import { isSpellBoardTokenItem } from "./spellBoardTokenTrackerCore.js";
@@ -50,7 +50,7 @@ export function groupRestMembers(items = [], {companions=false}={}) {
       const ranger=byId.get(pill.sourceId);
       const owner=ranger?.metadata?.[META_KEY];
       if (isGroupRestMemberMeta(owner) && owner.classFeatureState?.instances?.some(i=>
-        i.featureId===COMPANION && i.instanceId===pill.parentEffectId && i.targetIds?.includes(beast.id)))
+        companionFeature(i.featureId) && i.featureId===pill.effectId && i.instanceId===pill.parentEffectId && i.targetIds?.includes(beast.id)))
         bonds.set(beast.id,ranger.name || "Ranger");
     }
   }

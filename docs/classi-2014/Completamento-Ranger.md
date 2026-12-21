@@ -29,7 +29,7 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 | R7 | Completato | [Cacciatore delle Tenebre](https://dnd5e.wikidot.com/ranger:gloom-stalker). Primo turno, iniziativa, movimento, attacco in più, oscurità, TS, recupero di un mancato e reazione. |
 | R8 | Completato | [Viandante dell’Orizzonte](https://dnd5e.wikidot.com/ranger:horizon-walker) e [Uccisore di Mostri](https://dnd5e.wikidot.com/ranger:monster-slayer). Marchi, danni, conversione di tipo, teletrasporti, informazioni, difese e interruzioni. |
 | R9 | Completato | Opzioni di Tasha disattivate in partenza. Sostituzioni di Nemico Prescelto, Esploratore Nato, Consapevolezza Primordiale e Nascondersi in Piena Vista. Ampliamento della lista anticipato in R2b, focus, nuovi stili e versatilità. |
-| R10 | Aperto | [Compagno Primordiale](https://dnd5e.wikidot.com/ranger:beast-master) di Tasha. Tre forme, statistiche derivate, comandi alternativi, sostituzione del compagno PHB, ripristino e morte. |
+| R10 | R10a completato | [Compagno Primordiale](https://dnd5e.wikidot.com/ranger:beast-master) di Tasha. Tre forme, statistiche derivate, comandi alternativi, sostituzione del compagno PHB, ripristino e morte. |
 | R11 | Aperto | [Viandante Fatato](https://dnd5e.wikidot.com/ranger:fey-wanderer) e [Custode degli Sciami](https://dnd5e.wikidot.com/ranger:swarmkeeper). Prove sociali, danni, evocazione, TS, condizioni, movimento, copertura e reazioni. |
 | R12 | Aperto | Verifica del catalogo esteso, tutti i livelli e le scelte, multiclasse, importazione, riposi e annullamento. Trasferire le questioni residue al registro comune. |
 
@@ -169,3 +169,11 @@ Il Velo sostituisce Nascondersi in Piena Vista. Si spende un’azione bonus, l�
 Avversario Prescelto sostituisce Nemico Prescelto. Al colpo si può marcare il bersaglio per un minuto con concentrazione. La scelta non consuma slot. La console e il pannello incantesimi usano lo stesso marchio e lo stesso limite di un danno aggiuntivo per turno proprio. Il dado passa da d4 a d6 al 6° e a d8 al 14°. Se il bersaglio non subisce danni, il bonus resta disponibile. Sterminatore può aumentare i danni del colpo iniziale. Il bonus al tiro richiede una preda già marcata. Per gli incantesimi con attacco e danno ad area conta il bersaglio colpito, non le creature coinvolte nello scoppio.
 
 [Prove del Velo](../../test/rangerVeil.test.js) e [del marchio](../../test/rangerFoe.test.js), inclusi critico, scadenze, cambio di concentrazione, conflitti e annullamento. In Chrome sul VTT il Velo ha consumato un uso ed è scaduto al turno previsto. Col marchio, 6 danni più 3 hanno portato il bersaglio da 20 a 11 PF, con concentrazione attiva e usi da 4 a 3. Entrambe le build riuscite. Su 8112 test, Owlbear ne supera 8103 e ne salta 9, VTT ne supera 8111 e ne salta uno.
+
+## R10a · Compagno Primordiale
+
+L’opzione di Tasha del [Signore delle Bestie](https://dnd5e.wikidot.com/ranger:beast-master) sostituisce il compagno PHB. Il GM sceglie nome e forma tra Terra, Mare e Cielo. Il plugin cerca uno spazio libero adiacente e crea una creatura con i valori derivati dal Ranger. Il livello di classe determina PF e dadi vita, quello totale determina la competenza. Addestramento Straordinario rende magici gli attacchi dal 7°. In multiclasse il calcolo usa Saggezza per evitare la CD di un altro incantatore.
+
+La bestia usa le funzioni esistenti di movimento, riposo e condivisione degli incantesimi. La sincronizzazione preserva le ferite e i modificatori temporanei ai PF massimi. Il congedo controlla l’identità del token creato. Sia evocazione sia congedo sono annullabili.
+
+[Prove](../../test/rangerPrimalBeast.test.js) sulle tre forme dal 3° al 20° e sui vincoli del legame. In Chrome sul VTT un Ranger di 11° ha evocato Nerea, Bestia del Mare con 60 PF, CA 17 e due varianti di Colpo Vincolante, e l’ha congedata. Entrambe le build riuscite. Su 8119 test, Owlbear ne supera 8110 e ne salta 9, VTT ne supera 8118 e ne salta uno.

@@ -3653,6 +3653,10 @@ async function prepareEffectsSideEffects(plan, command) {
           ...auraItemsEndedByPlan(auraCandidates, plan),
         ]),
       });
+    } else if (["ranger-beast:create","ranger-beast:remove"].includes(descriptor?.type)) {
+      const {preparePrimalChange}=await import("./rangerPrimalSummon.js");
+      const effect=await preparePrimalChange(descriptor,plan);
+      if (effect) prepared.push(effect);
     } else if (descriptor?.type === "spell-board-token:place") {
       const spellId = String(descriptor.spellId || "").trim();
       const instanceId = String(descriptor.instanceId || "").trim();
@@ -4661,7 +4665,7 @@ async function applyPreparedSideEffect(sideEffect, isCurrent) {
       after: clone(after),
     }];
   }
-  if (sideEffect.type === "spell-board-token:create") {
+  if (sideEffect.type === "spell-board-token:create" || sideEffect.type==="ranger-beast:create") {
     const item = sideEffect.item;
     if (!item?.id) return [];
     const [existing] = await OBR.scene.items.getItems([item.id]);
@@ -4673,7 +4677,7 @@ async function applyPreparedSideEffect(sideEffect, isCurrent) {
     await OBR.scene.items.addItems([clone(item)]);
     return [{ id: item.id, type: "item", before: null, after: clone(item) }];
   }
-  if (sideEffect.type === "spell-board-token:remove") {
+  if (sideEffect.type === "spell-board-token:remove" || sideEffect.type==="ranger-beast:remove") {
     const expected = sideEffect.item;
     if (!expected?.id) return [];
     const [actual] = await OBR.scene.items.getItems([expected.id]);

@@ -1,5 +1,5 @@
 import { ID } from "./constants.js";
-import { COMPANION, companionOf } from "./rangerCompanionLink.js";
+import { companionFeature, companionOf } from "./rangerCompanionLink.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { activeClassFeatureInstances } from "./classFeatureCore.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
@@ -17,8 +17,8 @@ export function shareOffer(caster,contract,session) {
   if (!["none","discrete"].includes(presentation?.targeting?.mode) ||
     !["self","caster"].includes(presentation.subjectMode) && !targets.includes(caster.id)) return null;
   const enabled=new Set(getEnabledClassFeatures(card).map(f=>f.id));
-  if (!enabled.has(SHARE) || !enabled.has(COMPANION)) return null;
-  const bond=activeClassFeatureInstances(meta.classFeatureState).find(i=>i.featureId===COMPANION);
+  if (!enabled.has(SHARE)) return null;
+  const bond=activeClassFeatureInstances(meta.classFeatureState).find(i=>companionFeature(i.featureId) && enabled.has(i.featureId));
   const companionId=bond?.targetIds?.[0];
   if (!companionId || companionId===caster.id || targets.includes(companionId)) return null;
   return {casterId:caster.id,companionId,instanceId:bond.instanceId,spellId:contract.spell.id};

@@ -1,3 +1,4 @@
+import { COMPANION,PRIMAL_BEAST } from "./rangerCompanionLink.js";
 import { rangerSpellOption } from "./rangerSpellOptions.js";
 
 export const RANGER_STYLE="ranger-stile-di-combattimento";
@@ -45,6 +46,13 @@ export const primalPools=primalSpells.map(f=>({id:f.id+"-usi",classId:"ranger",n
 
 export const optionalRangerFeatures=[
   rangerSpellOption,
+  {...rangerSpellOption,id:PRIMAL_BEAST,name:"Compagno Primordiale",minimumLevel:3,
+    subclassId:"ranger-signore-delle-bestie",replacesFeatureId:COMPANION,
+    description:"Evoca una bestia della terra, del mare o del cielo. Agisce nel tuo turno. Puoi cambiarla alla fine di un riposo lungo.",
+    activation:{primary:"scelta"},trackingMode:"active",automationLevel:"assistita",targetMode:"selection",
+    targeting:{mode:"single-target",rangeMeters:null,maxTargets:1,excludeSource:true},
+    runtimeSupport:{status:"implemented",adapter:"condition",reason:null},duration:{rounds:null},
+    effectPlan:{kind:"condition",conditionName:"Compagno Primordiale"}},
   {...rangerSpellOption,id:PRIMAL,name:"Consapevolezza Primeva",minimumLevel:3,
     replacesFeatureId:"ranger-consapevolezza-primordiale",
     description:"Sostituisce Consapevolezza Primordiale. Al 3°, 5°, 9°, 13° e 17° aggiungi al libro una magia extra. Ogni magia ha un uso gratuito per riposo lungo."},

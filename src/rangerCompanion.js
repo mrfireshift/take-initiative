@@ -24,7 +24,9 @@ export function withCompanionRules(feature) {
 // Only the saving throws printed in the monster block. Without a monster profile
 // use the same proficiency threshold as the party overview, never a fallback ability.
 export function companionSave(meta,key,save) {
-  const bonus=companionOf(meta)?.mechanics?.companion?.bonus;
+  const stats=companionOf(meta)?.mechanics?.companion;
+  if (stats?.form) return save; // Primal saves already include proficiency on the generated card.
+  const bonus=stats?.bonus;
   const card=meta?.initiativeCard;
   const mod=card?.abilityModifiers?.[key];
   if (!bonus || !Number.isFinite(save) || !Number.isFinite(card?.savingThrows?.[key])) return save;
@@ -36,8 +38,9 @@ export function companionStrike(attack,item) {
   if (!attack || attack.save || attack.area || attack.source || attack.cantrip || attack.spell || attack.mode) return attack;
   const stats=companionOf(item?.metadata?.[ID+"/meta"])?.mechanics?.companion;
   if (!stats?.bonus || !attack.components?.length || attack.companionBonus) return attack;
+  if (stats.form && !attack.id?.startsWith("primal-"+stats.form+"-")) return attack;
   return {...attack,companionBonus:stats.bonus,
-    ...(Number.isInteger(attack.attackBonus)?{attackBonus:attack.attackBonus+stats.bonus}:{}),
+    ...(!stats.form && Number.isInteger(attack.attackBonus)?{attackBonus:attack.attackBonus+stats.bonus}:{}),
     ...(stats.magical?{magical:true,companionMagic:true}:{})};
 }
 
@@ -56,7 +59,8 @@ export async function companionView(item,api) {
 }
 
 export function companionChecks(view,meta) {
-  const bonus=companionOf(meta)?.mechanics?.companion?.bonus;
+  const {bonus,form}=companionOf(meta)?.mechanics?.companion || {};
+  if (form) return "Legame Primordiale · +"+bonus+" alle prove di caratteristica. Già incluso nei TS.";
   const skills=view?.header?.find(row=>row.label==="Skills")?.text;
   if (!bonus || !skills) return "";
   return skills.split(",").flatMap(entry=>{
