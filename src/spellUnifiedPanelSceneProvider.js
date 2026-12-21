@@ -594,7 +594,7 @@ export async function getSpellAreaSpatialValidation(
   const teleportMode = text(contractSpatial?.mode) === "teleport"
     || !!command?.teleport?.spellId;
   if (teleportMode) {
-    const teleportRule = getSpellTeleportRule(spell);
+    const teleportRule = getSpellTeleportRule(spell,session?.castContext || command?.spell?.castContext);
     const maxMeters = Number(contractSpatial?.maxMeters ?? teleportRule?.rangeMeters);
     const passengerMaxMeters = Number(
       contractSpatial?.passengerMaxMeters ?? teleportRule?.passengerMaxDistanceMeters,

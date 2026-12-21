@@ -111,6 +111,8 @@ function resetScene(initialToken = null) {
 }
 
 function dimensionDoorCommand({
+  spellId = "dimension-door",
+  castContext = {},
   casterId = "dimension-caster",
   passengerId = "",
   destination = { x: 300, y: 300 },
@@ -119,11 +121,11 @@ function dimensionDoorCommand({
   passengerRelativeOffset = null,
 } = {}) {
   const contract = buildSpellUnifiedPanelContract({
-    spellId: "dimension-door",
+    spellId, castContext,
   });
   return buildSpellAreaResolutionCommand({
-    contract,
-    spellId: "dimension-door",
+    contract, castContext,
+    spellId,
     phase: "cast",
     source: {
       kind: "cast",
@@ -144,7 +146,7 @@ function dimensionDoorCommand({
       confirmed: true,
       targetLocked: true,
       ruleId: contract.presentation.placement.ruleId,
-      spellId: "dimension-door",
+      spellId,
       casterId,
       preview: {
         type: "square",
@@ -813,4 +815,51 @@ test("Dimension Door: il VFX parte prima del commit, sullo stesso orologio dei t
   assert.deepEqual(emitted, [{ spellId: "dimension-door", historyEntries: 0 }], "sent once, before the mutation committed");
   assert.deepEqual(result.visualEvents.filter((event) => event.type === "matched-spell").map((event) => event.phase), ["pre-commit"]);
   assert.equal((await history.getHistoryEntries()).length, 1);
+});
+
+test("R11d · Passo Velato ricontrolla il privilegio e sposta il passeggero nella casella scelta con un solo Annulla", async()=>{
+  const origin={x:300,y:300},other={x:150,y:300},destination={x:750,y:300};
+  const passengerId="dimension-passenger",casterId="dimension-caster",spellId="misty-step";
+  const make=(mistyWanderer)=>dimensionDoorCommand({casterId,passengerId,destination,spellId,
+    castContext:{mistyWanderer,passengerSide:"s"},commandId:"fey-mist"});
+  assert.equal(make(false).valid,false);
+  const command=make(true);
+  assert.equal(command.valid,true,JSON.stringify(command.errors));
+  const {speciesSpellCast,planSpeciesSpellCost}=await import("../src/speciesInnateSpellCore.js");
+  const featureId="ranger-viandante-fatato-viandante-velato";
+  const move=(card)=>{
+    const cast=speciesSpellCast({actionId:"species-spell:"+featureId,card,spellId});
+    const cost=planSpeciesSpellCost({cast,sourceId:casterId,card});
+    return executeSpellAreaResolution(command,{
+    extraOperations:cost.operation?[cost.operation]:[],
+    getItems:sdkStub.scene.items.getItems,updateItems:sdkStub.scene.items.updateItems,
+    getSceneMetadata:sdkStub.scene.getMetadata,currentSceneEpoch,isCurrent:()=>true,
+    syncHPVisuals:async()=>{},readAuthoritativeHPVisualUpdates:async()=>[],
+    syncHPBatchToMemory:async()=>{},emitFireballVisual:async()=>{},emitMatchedSpellVisual:async()=>{},
+    onConcentrationWarnings:async()=>{},onEffectSaveWarnings:async()=>{}});
+  };
+  for (const reason of ["level","distance","occupied","ok"]) {
+    const caster=dimensionDoorToken(casterId,origin);
+    caster.metadata[META_KEY].initiativeCard={abilityModifiers:{wis:3},characterBuild:[{classId:"ranger",subclassId:"ranger-viandante-fatato",level:reason==="level"?14:15}]};
+    resetScene(caster);
+    sceneState.items.push(dimensionDoorToken(passengerId,reason==="distance"?{x:900,y:900}:other));
+    if (reason==="occupied") sceneState.items.push(dimensionDoorToken("third",{x:750,y:450}));
+    const result=await move(caster.metadata[META_KEY].initiativeCard);
+    const remaining=()=>sceneState.items[0].metadata[META_KEY].classFeatureState?.resources?.[featureId+"-usi"]?.current ?? 3;
+    if (reason!=="ok") {
+      assert.equal(remaining(),3);
+      assert.notEqual(result.status,"applied",reason);
+      assert.deepEqual(sceneState.items[0].position,origin);
+      continue;
+    }
+    assert.equal(result.status,"applied",JSON.stringify(result));
+    assert.equal(remaining(),2);
+    const expected=[destination,{x:750,y:450}];
+    assert.deepEqual((await waitForPositions([casterId,passengerId],expected)).map(i=>i.position),expected);
+    const entries=await history.getHistoryEntries();
+    assert.equal(entries.length,1);
+    await history.undoHistoryThrough(entries[0].id,{sceneEpoch:currentSceneEpoch()});
+    assert.deepEqual((await sdkStub.scene.items.getItems([casterId,passengerId])).map(i=>i.position),[origin,other]);
+    assert.equal(remaining(),3);
+  }
 });

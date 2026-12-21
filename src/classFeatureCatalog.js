@@ -1,3 +1,4 @@
+import { withFeyMagic } from "./rangerFeyMagic.js";
 import { withHunterSense, hunterPool } from "./rangerHunterSense.js";
 import { optionalRangerFeatures, rangerReplacedIds, tirelessPool, veilPool, foePool, primalPools } from "./rangerOptions.js";
 import { withGloomRules, ironChoices } from "./rangerGloom.js";
@@ -50,7 +51,7 @@ const CLASS_FEATURE_ENDS_ON_ATTACK = Object.freeze({
   "ladro-lama-spirituale-velo-psichico": "damage-or-save",
 });
 export const CLASS_FEATURES = Object.freeze(
-  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...optionalBarbarianFeatures, optionalAim, ...optionalRangerFeatures, ...ironChoices, ...additionalManeuvers, ...optionalFighterFeatures].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map(withRuneRules).map(withPsiRules).map(withBeastRules).map(withWildRules).map(withRogueRules).map(withPrimevalAwareness).map(withCompanionRules).map(withGloomRules).map(withHunterSense).map((feature) => Object.freeze(
+  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...optionalBarbarianFeatures, optionalAim, ...optionalRangerFeatures, ...ironChoices, ...additionalManeuvers, ...optionalFighterFeatures].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map(withRuneRules).map(withPsiRules).map(withBeastRules).map(withWildRules).map(withRogueRules).map(withPrimevalAwareness).map(withCompanionRules).map(withGloomRules).map(withHunterSense).map(withFeyMagic).map((feature) => Object.freeze(
     Object.hasOwn(CLASS_FEATURE_ENDS_ON_ATTACK, feature?.id) ? { ...feature, endsOnAttack: CLASS_FEATURE_ENDS_ON_ATTACK[feature.id] } : feature))
 );
 export const TECHNIQUES = Object.freeze(techniqueOptions(CLASS_FEATURES).map(Object.freeze));

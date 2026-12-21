@@ -65,6 +65,7 @@ import { warlockPact } from "./warlockPact.js";
 import { CHAINS, chainsTarget } from "./warlockTargets.js";
 import { spellRangeForCaster } from "./warlockChecks.js";
 import { DRUIDIC_WARRIOR, druidicChoices } from "./rangerOptions.js";
+import { REINFORCEMENTS, MISTY_WANDERER } from "./rangerFeyMagic.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { featSpellcastingAbility } from "./featCatalog.js";
 import { abilitySaveDC } from "./abilityModifiersCore.js";
@@ -578,11 +579,20 @@ export function bootSpellUnifiedPanel(
   // The Slot menu shows what the caster has left at each level; "Spendi" picks Pact Magic or no slot (a
   // ritual, a free cast). Hidden for a caster without slots.
   let sharedBond=null;
+  const canShortenSummon = card => state.contract?.spell?.id==="tasha-evoca-folletto" &&
+    slotSpendApplies() && getEnabledClassFeatures(card || {}).some(f=>f.id===REINFORCEMENTS);
+  const setFeyMinute = checked => {
+    const castContext={...state.session.castContext,feyMinute:checked};
+    state.contract=buildContract(state.contract.spell.id,{...state.session,castContext});
+    patchSession({castContext,durationTurns:state.contract.presentation.duration.defaultTurns});
+  };
   const decorateSpellSlotControls = (model) => {
     const slot = model?.context?.slot;
     if (!slot) return;
     const caster = state.casters.find((item) => item.id === state.session?.casterId);
     const meta = caster?.metadata?.[`${ID}/meta`] || {};
+    if (canShortenSummon(meta.initiativeCard)) model.context.feySummon={
+      checked:state.session.castContext?.feyMinute===true,disabled:state.committing};
     const offer=shareOffer(caster,state.contract,state.session);
     if (!offer || offer.instanceId!==sharedBond?.instanceId || offer.spellId!==sharedBond?.spellId) sharedBond=null;
     if (offer) model.context.companion={offer,checked:!!sharedBond,disabled:state.committing};
@@ -605,7 +615,7 @@ export function bootSpellUnifiedPanel(
       if (levels) {
         slot.options = levels.map(entry=>({value:String(entry.slotLevel),label:entry.slotLevel+"° · "+entry.ki+" ki"}));
         slot.value = String(speciesCast.slotLevel);
-      } else if (speciesCast.feature.innateSpell.primalAwareness || speciesCast.feature.id===CONSULT || speciesCast.psiCost || invocation || Number.isInteger(ki)) {
+      } else if (speciesCast.feature.innateSpell.rangerFreeCast || speciesCast.feature.id===CONSULT || speciesCast.psiCost || invocation || Number.isInteger(ki)) {
         slot.options = [{ value: String(speciesCast.slotLevel), label: `${speciesCast.slotLevel}°` }];
         slot.value = String(speciesCast.slotLevel);
       }
@@ -615,7 +625,7 @@ export function bootSpellUnifiedPanel(
         value: "species",
         options: [{ value: "species", label: speciesCast.psiCost ? speciesCast.psiCost + uses + " · prova di Intelligenza" : Number.isInteger(ki)
           ? speciesCast.feature.name + " · " + (ki ? ki + " ki" : "gratis") + (speciesCast.self ? " · personale" : dc)
-          : speciesCast.feature.innateSpell.primalAwareness ? "Consapevolezza Primeva · senza slot"+uses
+          : speciesCast.feature.innateSpell.rangerFreeCast ? speciesCast.feature.innateSpell.rangerFreeCast+" · senza slot"+uses
           : speciesCast.feature.id===CONSULT ? "Consultare gli Spiriti · Saggezza · senza slot"+uses
           : invocation
           ? [cost + dc + uses, speciesCast.feature.innateSpell.note].filter(Boolean).join(" · ")
@@ -661,6 +671,11 @@ export function bootSpellUnifiedPanel(
     const [caster] = await OBR.scene.items.getItems([state.session.casterId]).catch(() => []);
     if (!sceneLifecycle.isCurrent(operation)) return null;
     const meta = caster?.metadata?.[`${ID}/meta`] || {};
+    if (spell?.id==="tasha-evoca-folletto" && state.session.castContext?.feyMinute && !canShortenSummon(meta.initiativeCard)) {
+      setFeyMinute(false);
+      patchSession({feedback:{state:"error",message:"Rinforzi Fatati non è più disponibile. Verifica la concentrazione."}},{clearFeedback:false});
+      return null;
+    }
     const block = rageCastingBlock(meta) || theftCastingBlock(meta,spell?.id,resuming);
     if (block) {
       patchSession({ feedback: { state:"error", message:block } }, { clearFeedback:false });
@@ -673,7 +688,7 @@ export function bootSpellUnifiedPanel(
       : null;
     const speciesCast = speciesCastFor(caster, spell?.id);
     const origin = getSpeciesSpellFeature(speciesSpellFeatureId(quickActionId));
-    if ((origin?.innateSpell?.primalAwareness || origin?.id===CONSULT || origin?.id===TELEKINETIC_MASTER || origin?.innateSpell?.elemental || origin?.id === EMPTY_BODY || origin?.id === SHADOW_ARTS || (isWarlockSpell(origin) && (origin.innateSpell?.spellId === spell?.id || !origin.innateSpell))) && !speciesCast) {
+    if ((origin?.innateSpell?.rangerFreeCast || origin?.id===CONSULT || origin?.id===TELEKINETIC_MASTER || origin?.innateSpell?.elemental || origin?.id === EMPTY_BODY || origin?.id === SHADOW_ARTS || (isWarlockSpell(origin) && (origin.innateSpell?.spellId === spell?.id || !origin.innateSpell))) && !speciesCast) {
       patchSession({ feedback: { state: "error", message: "Privilegio non più disponibile. Riapri il lancio dalla scheda." } }, { clearFeedback: false });
       return null;
     }
@@ -719,10 +734,10 @@ export function bootSpellUnifiedPanel(
         source: state.slotSource,
         phase: state.session.phase,
       });
-    if ((speciesCast?.feature.innateSpell.primalAwareness || speciesCast?.feature.id===CONSULT || speciesCast?.psiCost || isWarlockSpell(speciesCast?.feature) || Number.isInteger(speciesCast?.feature.innateSpell.ki)) && (cost.exhausted ||
+    if ((speciesCast?.feature.innateSpell.rangerFreeCast || speciesCast?.feature.id===CONSULT || speciesCast?.psiCost || isWarlockSpell(speciesCast?.feature) || Number.isInteger(speciesCast?.feature.innateSpell.ki)) && (cost.exhausted ||
       (speciesCast.feature.id === EMPTY_BODY && state.session.targetIds.length !== 1) ||
       (speciesCast.self && state.session.targetIds.some(id => id !== caster.id)))) {
-      patchSession({ feedback: { state: "error", message: cost.message || (speciesCast.feature.innateSpell.primalAwareness || speciesCast.feature.id===CONSULT ? "Lancia su te stesso." : Number.isInteger(speciesCast.feature.innateSpell.ki) ? "Questa capacità ha effetto solo sul Monaco." : "Questa supplica ha effetto solo su chi la lancia.") } }, { clearFeedback: false });
+      patchSession({ feedback: { state: "error", message: cost.message || (speciesCast.feature.innateSpell.rangerFreeCast || speciesCast.feature.id===CONSULT ? "Lancia su te stesso." : Number.isInteger(speciesCast.feature.innateSpell.ki) ? "Questa capacità ha effetto solo sul Monaco." : "Questa supplica ha effetto solo su chi la lancia.") } }, { clearFeedback: false });
       return null;
     }
     if (cost.exhausted && !await askCast(operation, {
@@ -1314,7 +1329,7 @@ export function bootSpellUnifiedPanel(
         targetIds: [],
         feedback: {
           state: "error",
-          message: "Porta Dimensionale consente un solo passeggero.",
+          message: "È consentito un solo passeggero.",
         },
       }, { clearFeedback: false });
       await writeSelection([]);
@@ -1442,6 +1457,14 @@ export function bootSpellUnifiedPanel(
   };
 
   const refreshTeleportPassengerCandidates = async (operation = null) => {
+    if (state.contract?.spell?.id==="misty-step") {
+      const caster=state.casters.find(i=>i.id===state.session.casterId);
+      const card=caster?.metadata?.[`${ID}/meta`]?.initiativeCard;
+      const mistyWanderer=getEnabledClassFeatures(card || {}).some(f=>f.id===MISTY_WANDERER);
+      const castContext={...state.session.castContext,mistyWanderer};
+      state.contract=buildContract("misty-step",{...state.session,castContext});
+      state.session=updateSpellPanelSession(state.session,{castContext});
+    }
     // Thunder Step (CAP-TELEPORT, lotto T2): the creatures next to the caster may travel along; the one chosen stops
     // being a passenger when it is no longer there.
     const teleportStep = state.contract?.presentation?.teleportStep;
@@ -1537,7 +1560,7 @@ export function bootSpellUnifiedPanel(
         || sourceId
         || selectedIds[0]
         || "";
-      const selectedPassengerId = isTeleportSpell(state.contract?.spell?.id)
+      const selectedPassengerId = isTeleportSpell(state.contract?.spell?.id) && state.contract.spell.id!=="misty-step"
         ? state.session.passengerId
           || selectedIds.find((id) => id !== String(preferredCaster || "").trim())
           || ""
@@ -1776,7 +1799,7 @@ export function bootSpellUnifiedPanel(
       const passengerId = passengerCandidates.includes(persistedPassengerId)
         && persistedPassengerId !== casterId
         ? persistedPassengerId
-        : passengerCandidates.find((id) => (
+        : state.contract.spell.id==="misty-step" ? "" : passengerCandidates.find((id) => (
           id !== casterId
           && (!eligiblePassengerIds || eligiblePassengerIds.has(id))
         )) || "";
@@ -4085,6 +4108,7 @@ export function bootSpellUnifiedPanel(
         patchSession({ feedback: { state: "info", message: "Questa azione appartiene al token reale del boss." } }, { clearFeedback: false });
         return;
       }
+      if (state.contract?.spell?.id==="tasha-evoca-folletto" && state.session.castContext?.feyMinute) setFeyMinute(false);
       const isArea = usesPersistentCastAdapter();
       ++targetingSelectionSequence;
       provider.clearTargetingReference?.();
@@ -4121,9 +4145,16 @@ export function bootSpellUnifiedPanel(
         patchSession({ castContext: { ...state.session.castContext, blocked } });
       }
     },
+    onPassengerSide: passengerSide => {
+      if (!state.committing && !commitPreparing && state.contract?.spell?.id==="misty-step")
+        patchSession({castContext:{passengerSide}});
+    },
     onPassengerChange: async (passengerId) => {
       if (!isTeleportSpell(state.contract?.spell?.id)) return;
       await applyTeleportPassengerSelection(passengerId ? [passengerId] : []);
+    },
+    onFeyMinute: checked => {
+      if (!state.committing && !commitPreparing && state.contract?.spell?.id==="tasha-evoca-folletto") setFeyMinute(checked);
     },
     onShareCompanion: (offer) => {
       if (state.committing || commitPreparing) return;
@@ -4683,7 +4714,7 @@ export function bootSpellUnifiedPanel(
           const eligiblePassengerIds = Array.isArray(state.teleportPassengerCandidateIds)
             ? new Set(state.teleportPassengerCandidateIds)
             : null;
-          const passengerId = selectedIds.find((id) => (
+          const passengerId = state.contract.spell.id==="misty-step" ? "" : selectedIds.find((id) => (
             id !== casterId
             && (!eligiblePassengerIds || eligiblePassengerIds.has(id))
           )) || "";

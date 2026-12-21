@@ -158,6 +158,7 @@ import { rangerSpellStatus } from "./rangerSpells.js";
 import { ADDITIONAL as RANGER_ADDITIONAL } from "./rangerSpellOptions.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
 import { colossusReach } from "./transformationTokenSizeCore.js";
+import { MISTY_WANDERER } from "./rangerFeyMagic.js";
 import { TWIST, rangerSpellDC } from "./rangerHunterDefense.js";
 import { coverSave, BULWARK, POWER, MIND, LEAP, MOVING, leapRange } from "./psiWarrior.js";
 import { initiativeCheck } from "./classInitiative.js";
@@ -2659,6 +2660,10 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
   const place = document.createElement("button");
   place.type = "button";
   place.textContent = leap ? "Teletrasporta" : score.placeLabel || (score.place === "wisp" ? "Evoca lo spirito" : "Sposta");
+  if (score.id===MISTY_WANDERER) {
+    note.textContent="Solo per un lancio già risolto al tavolo. Sposta le pedine senza spendere usi o slot. Il passeggero selezionato resta sullo stesso lato.";
+    place.textContent="Solo spostamento · 9 m";
+  }
   if (score.id===WILD_SURGE+"-risultato-3") note.textContent="Scegli un punto entro 1,5 m da una creatura visibile entro 9 m. Dopo il primo uso serve un’azione bonus.";
   if (score.id===WILD_SURGE+"-risultato-2") note.textContent="Spazio libero visibile entro 9 m. Dopo il primo uso serve un’azione bonus.";
   place.disabled = classFeatureMutating || (score.id===WILD_SURGE+"-risultato-3" && !!spirit);
@@ -2882,6 +2887,8 @@ function buildSpeciesSpellControls(feature, state) {
     const dc = cast?.dc ? " · CD " + cast.dc + " (Sag)" : "";
     note.textContent = spellbookSpell(feature.innateSpell.spellId).label + " · " + (ki ? ki + " ki" : "gratis")
       + (feature.innateSpell.self ? " · solo su di sé" : dc);
+  } else if (feature.innateSpell.rangerFreeCast && !feature.innateSpell.primalAwareness) {
+    note.textContent=spellbookSpell(feature.innateSpell.spellId).label+" · senza slot · "+feature.innateSpell.note;
   } else if (feature.id===CONSULT) {
     note.textContent=spellbookSpell(feature.innateSpell.spellId).label+" · Saggezza · senza slot né materiali.";
   } else if (isWarlockSpell(feature)) {
@@ -2893,7 +2900,7 @@ function buildSpeciesSpellControls(feature, state) {
   button.type = "button";
   button.textContent = "Lancia";
   button.title = `Apri il pannello incantesimi · ${slot}`;
-  button.disabled = classFeatureMutating || ((feature.innateSpell.primalAwareness || feature.id===CONSULT || cast?.psiCost || ki > 0) && !(cast?.uses?.current >= (ki || 1)));
+  button.disabled = classFeatureMutating || ((feature.innateSpell.rangerFreeCast || feature.id===CONSULT || cast?.psiCost || ki > 0) && !(cast?.uses?.current >= (ki || 1)));
   button.addEventListener("click", async () => {
     if (!item) return;
     await openSpeciesSpell(feature);

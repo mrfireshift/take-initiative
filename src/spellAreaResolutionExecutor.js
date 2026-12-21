@@ -148,6 +148,9 @@ import {
   SPELL_BOARD_TOKEN_META_KEY,
   spellBoardTokenPlacementPosition,
 } from "./spellBoardTokenCore.js";
+import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { MISTY_WANDERER } from "./rangerFeyMagic.js";
+import { feyStepArrival } from "./rangerFeyStep.js";
 import {
   getSpellTeleportRule,
   getSpellTeleportStepRule,
@@ -1542,7 +1545,9 @@ async function buildPlan(command, runtime) {
       };
     }
     const passengerValidation = validateSpellTeleportPassenger({
-      rule: movingRule,
+      rule: spell.id==="misty-step" && passenger
+        ? getSpellTeleportRule(spell.id,{mistyWanderer:getEnabledClassFeatures(caster?.metadata?.[META_KEY]?.initiativeCard || {})
+            .some(f=>f.id===MISTY_WANDERER)}) : movingRule,
       caster,
       passenger,
     });
@@ -2132,13 +2137,19 @@ async function buildPlan(command, runtime) {
       passenger?.position,
     )
     : null;
-  const passengerDestination = passengerId && teleportDestination
+  let passengerDestination = passengerId && teleportDestination
     ? livePassengerDestination
       || (passengerRelativeOffset ? {
         x: teleportDestination.x + passengerRelativeOffset.x,
         y: teleportDestination.y + passengerRelativeOffset.y,
       } : null)
     : null;
+  if (spell.id==="misty-step" && passenger && caster) {
+    const arrival=await feyStepArrival({caster,passenger,destination:teleportDestination,side:command.teleport?.passengerSide,
+      dpi:Number(placement?.preview?.dpi),items:allItems,getItemBounds:runtime.getItemBounds});
+    if (arrival.error) return {valid:false,errors:[{code:"fey-step-invalid",message:arrival.error}]};
+    passengerDestination=arrival.position;
+  }
   if (movingRule && passengerId && !passengerDestination) {
     return {
       valid: false,

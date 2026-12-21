@@ -38,7 +38,7 @@ const primalSpells=[
     description:"Consapevolezza Primeva · un lancio senza slot per riposo lungo. Dal libro puoi usare anche gli slot.",
     activation:{primary:"incantesimo"},automationLevel:"assistita",quickActionEligible:true,
     runtimeSupport:{status:"implemented",adapter:"resource-only",reason:null},
-    innateSpell:{spellId,slotLevel:i+1,self,ability:"wis",primalAwareness:true},
+    innateSpell:{spellId,slotLevel:i+1,self,ability:"wis",primalAwareness:true,rangerFreeCast:"Consapevolezza Primeva"},
     trackedResourcePoolIds:[id+"-usi"],resourceCosts:[{poolId:id+"-usi",amount:1}]};
 });
 export const primalPools=primalSpells.map(f=>({id:f.id+"-usi",classId:"ranger",name:f.name,

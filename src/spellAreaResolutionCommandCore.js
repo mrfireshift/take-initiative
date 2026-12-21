@@ -1304,7 +1304,7 @@ export function buildSpellAreaResolutionCommand(input = {}) {
       ? sourceInput.spell
       : null
   );
-  const teleportRule = getSpellTeleportRule(spell || spellId);
+  const teleportRule = getSpellTeleportRule(spell || spellId,session?.castContext ?? sourceInput.castContext);
   // Thunder Step (CAP-TELEPORT, lotto T2): a teleport that is a step of the cast; the area keeps its own targets.
   const teleportStepRule = teleportRule ? null : getSpellTeleportStepRule(spell || spellId);
   const passengerId = teleportPassengerId(sourceInput, session);
@@ -1950,6 +1950,8 @@ export function buildSpellAreaResolutionCommand(input = {}) {
         spellId: spellId || null,
         destination: teleportDestination,
         passengerId: selectedPassengerId || null,
+        ...(selectedPassengerId && teleportRule.passenger?.destinationPlacement==="choose-adjacent"
+          ? {passengerSide:text(effectiveCastContext.passengerSide) || "n"} : {}),
         affectedTargetIds: uniqueIds([casterId, selectedPassengerId]),
         ...(teleportRule.passenger?.destinationPlacement
           ? { passengerPlacement: teleportRule.passenger.destinationPlacement }

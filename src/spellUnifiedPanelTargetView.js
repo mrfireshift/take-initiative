@@ -285,6 +285,14 @@ export function renderTargetMatrix(documentRef, model, callbacks = {}) {
       hint: passenger.hint,
       invalid: model.workflow.validation.firstInvalidField === "passenger",
     }));
+    if (passenger.side) {
+      const options=[["n","Sopra"],["ne","In alto a destra"],["e","A destra"],["se","In basso a destra"],
+        ["s","Sotto"],["sw","In basso a sinistra"],["w","A sinistra"],["nw","In alto a sinistra"]];
+      const side=createSelect(documentRef,{id:"spell-fey-side",value:passenger.side,
+        options:options.map(([value,label])=>({value,label}))});
+      side.addEventListener("change",()=>callbacks.onPassengerSide?.(side.value));
+      section.append(createField(documentRef,{id:side.id,label:"Arrivo rispetto al Ranger",control:side}));
+    }
     if (typeof targets.teleport.blocked === "boolean") {
       const blocked = documentRef.createElement("input");
       blocked.type = "checkbox";

@@ -1565,7 +1565,7 @@ export function buildSpellUnifiedPanelContract({
   const spell = spellForCastContext(requestedSpell, castContext);
   if (!spell) return null;
 
-  const teleportRule = getSpellTeleportRule(spell);
+  const teleportRule = getSpellTeleportRule(spell,castContext);
   const teleport = teleportRule
     ? {
       available: true,

@@ -1589,7 +1589,7 @@ export function buildUnifiedPanelViewModel({
       countLabel: selectionPolarity === "exclude"
         ? `${selectedTargetIds.length} escluse`
         : teleport?.available === true
-          // Misty Step and Far Step take nobody along: no passenger to offer.
+          // A passenger is available only for the spells and features that allow one.
           ? teleport.passenger?.available !== true
             ? "Solo caster"
             : (asText(session?.passengerId) ? "1 passeggero selezionato" : "Solo caster · passeggero opzionale")
@@ -1624,7 +1624,11 @@ export function buildUnifiedPanelViewModel({
             visible: inputs.passenger?.visible === true,
             required: inputs.passenger?.required === true,
             label: "Passeggero (opzionale)",
-            hint: teleport.passenger?.adjacency === "grid-adjacent"
+            ...(contract?.spell?.id==="misty-step" && session?.passengerId
+              ? {side:session.castContext?.passengerSide || "n"} : {}),
+            hint: contract?.spell?.id==="misty-step"
+              ? "Viandante Velato · una creatura consenziente visibile entro 1,5 m. Verifica gli spazi liberi all’arrivo."
+              : teleport.passenger?.adjacency === "grid-adjacent"
               ? `Una creatura consenziente adiacente al caster${teleport.passenger?.maxDistanceMeters
                 ? ` (entro ${teleport.passenger.maxDistanceMeters} m)`
                 : ""}; taglia pari o inferiore. Consenso, peso e capacità di trasporto restano al GM.`

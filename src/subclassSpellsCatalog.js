@@ -54,8 +54,8 @@ export function subclassGrantedSpells(profile) {
   const spells=subclassSpells(profile, GRANTING_CLASSES);
   if (profile?.characterBuild?.some?.(c=>c.classId==="ranger" && c.level>=3)) {
     for (const f of getEnabledClassFeatures(profile)) {
-      if (!f.innateSpell?.primalAwareness || spells.some(s=>s.spellId===f.innateSpell.spellId)) continue;
-      spells.push({spellId:f.innateSpell.spellId,classId:"ranger",source:"Consapevolezza Primeva",classLevel:f.minimumLevel});
+      if (!f.innateSpell?.rangerFreeCast || spells.some(s=>s.spellId===f.innateSpell.spellId)) continue;
+      spells.push({spellId:f.innateSpell.spellId,classId:"ranger",source:f.innateSpell.rangerFreeCast,classLevel:f.minimumLevel});
     }
   }
   if (profile?.rangerTraining?.cantrips && getEnabledClassFeatures(profile).some(f=>f.id===DRUIDIC_WARRIOR)) {

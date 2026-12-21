@@ -82,6 +82,14 @@ export function renderWorkflowContextBar(documentRef, model, callbacks = {}) {
       hint: "",
     }));
   }
+  if (context.feySummon) {
+    const input=createNode(documentRef,"input",{id:"spell-fey-minute",attributes:{type:"checkbox"}});
+    input.checked=context.feySummon.checked;
+    input.disabled=context.feySummon.disabled;
+    input.addEventListener("change",()=>callbacks.onFeyMinute?.(input.checked));
+    grid.append(createField(documentRef,{id:input.id,label:"1 minuto senza concentrazione",control:input,
+      hint:"Rinforzi Fatati · nessun componente materiale anche usando uno slot."}));
+  }
   if (context.companion) {
     const {offer,checked,disabled}=context.companion;
     const input=createNode(documentRef,"input",{id:"spell-share-companion",attributes:{type:"checkbox"}});

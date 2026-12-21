@@ -14,6 +14,8 @@ export function spellForCastContext(spell, castContext = {}) {
   if (castContext?.readied === true && String(castContext?.phase || "").trim() === "prepare") {
     return spell.concentration === true ? spell : { ...spell, concentration: true };
   }
+  if (spell.id==="tasha-evoca-folletto" && castContext?.feyMinute===true)
+    return {...spell,concentration:false,duration:"1 minuto",defaultTurns:10};
   if (spell.concentration === true) {
     const exempt = String(castContext?.withoutConcentration || "").trim();
     if (exempt && exempt === String(spell.id || "").trim()) return { ...spell, concentration: false };

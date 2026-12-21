@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {cleanup,token,reset,meta,items,sdk,history} from "../test-support/sharedHpHarness.js";
+import {cleanup,token,reset,meta,items,sdk,history,apply} from "../test-support/sharedHpHarness.js";
 import { getEnabledClassFeatures } from "../src/classFeatureCatalog.js";
 import { expertiseView,proficientCheck } from "../src/classExpertise.js";
 const {sanitizeInitiativeCard,mergeInitiativeCardFields}=await import("../src/initiativeCards.js");
@@ -118,4 +118,67 @@ test("R11b · la CD del Ranger multiclasse usa Saggezza e la competenza totale",
     {classId:"ranger",level:7,subclassId},{classId:"mago",level:2}]});
   await cast();
   assert.equal(pills("t").find(c=>c.condition==="Spaventato").saveReminder.dc,15);
+});
+
+const {speciesSpellCast,speciesSpellOpenRequest,planSpeciesSpellCost}=await import("../src/speciesInnateSpellCore.js");
+const {takeGroupRest,shortRestClassFeatureResources}=await import("../src/classFeatureRuntime.js");
+const {rangerSpellStatus}=await import("../src/rangerSpells.js");
+const feySummon="tasha-evoca-folletto",step="misty-step";
+test("R11c · Evoca Folletto e Passo Velato senza slot hanno soglie, usi separati e riposo lungo",async()=>{
+  for(const [wis,n] of [[3,3],[-1,1]]) {
+    const profile=card(15,{abilityModifiers:{wis},spellbook:{spellIds:[feySummon,step,"alarm"]}});
+    await reset([token("r",{attitude:"pc",inInitiative:true,initiativeCard:profile})]);
+    assert.equal(rangerSpellStatus(profile).count,1);
+    const uses=()=>meta("r").classFeatureState?.resources || {};
+    const entries=[];
+    for(const [spellId,level,slotLevel,max] of [[feySummon,11,3,1],[step,15,2,n]]) {
+      const feature=getEnabledClassFeatures(profile).find(f=>f.innateSpell?.spellId===spellId);
+      assert.ok(feature,spellId);
+      const req=speciesSpellOpenRequest(feature,"r",profile);
+      assert.equal(req.slotSource,"none");
+      const cast=speciesSpellCast({actionId:req.quickActionId,spellId,card:profile});
+      assert.equal(cast.ability,"wis");
+      assert.equal(cast.slotLevel,slotLevel);
+      assert.equal(cast.uses.maximum,max);
+      const plan=(current=profile)=>planSpeciesSpellCost({cast,sourceId:"r",card:current,resources:uses()});
+      assert.ok(plan(card(level-1)).exhausted);
+      const pool=feature.id+"-usi";
+      for(let i=0;i<max;i++){
+        const cost=plan();
+        assert.equal(cost.operation.pool.id,pool);
+        assert.equal(cost.operation.requireAvailable,true);
+        assert.equal(cost.castContext.sourceFeatureId,feature.id);
+        await apply([cost.operation]);
+        assert.equal(uses()[pool].current,max-i-1);
+      }
+      assert.ok(plan().exhausted);
+      entries.push([pool,max]);
+    }
+    await shortRestClassFeatureResources("r");
+    for(const [pool] of entries) assert.equal(uses()[pool].current,0);
+    await takeGroupRest({sourceIds:["r"],longRest:true});
+    for(const [pool,max] of entries) assert.equal(uses()[pool]?.current ?? max,max);
+    await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+    for(const [pool] of entries) assert.equal(uses()[pool].current,0);
+  }
+});
+
+test("R11c · Rinforzi Fatati dura dieci round senza concentrazione anche con uno slot superiore",async()=>{
+  const {getSpellDefinition}=await import("../src/spells-srd.js");
+  const {buildSpellUnifiedPanelContract,createSpellPanelSession}=await import("../src/spellUnifiedPanelCore.js");
+  const {executeSpellUnifiedLifecycle}=await import("../src/spellUnifiedLifecycleAdapter.js");
+  for (const [slotLevel,feyMinute,turns] of [[3,true,10],[4,true,10],[3,false,600]]) {
+    const castContext={slotLevel,feyMinute};
+    const contract=buildSpellUnifiedPanelContract({spellId:feySummon,castContext});
+    const session=createSpellPanelSession({contract,casterId:"r",targetIds:["r"],slotLevel,castContext});
+    assert.equal(session.durationTurns,turns);
+    assert.equal(contract.spell.concentration,!feyMinute);
+    let request;
+    await executeSpellUnifiedLifecycle({contract,session,runtime:{spell:getSpellDefinition(feySummon),
+      executor:async(next)=>{request=next;return ["r"];}}});
+    assert.equal(request.spell.concentration,!feyMinute);
+    assert.equal(request.requestedConcentration,!feyMinute);
+    assert.equal(request.turns,turns);
+    assert.ok(buildSpellUnifiedPanelContract({spellId:"levitate",castContext}).spell.concentration);
+  }
 });

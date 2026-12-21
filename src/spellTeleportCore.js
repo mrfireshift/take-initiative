@@ -77,8 +77,12 @@ export function isTeleportSpell(value) {
   return Object.prototype.hasOwnProperty.call(SPELL_TELEPORT_RULES, String(id || "").trim());
 }
 
-export function getSpellTeleportRule(value) {
+export function getSpellTeleportRule(value, castContext = {}) {
   const id = typeof value === "object" ? value?.id : value;
+  if (id==="misty-step" && castContext?.mistyWanderer===true) return {
+    ...SPELL_TELEPORT_RULES[id],allowPassenger:true,passengerMaxDistanceMeters:1.5,
+    passenger:{optional:true,maximum:1,requireCreature:true,adjacency:"grid-adjacent",destinationPlacement:"choose-adjacent"},
+  };
   return SPELL_TELEPORT_RULES[String(id || "").trim()] || null;
 }
 

@@ -105,8 +105,8 @@ export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spe
   const level = totalCharacterLevel(card?.characterBuild);
   const invocation = isWarlockSpell(feature);
   const psi=feature.id===TELEKINETIC_MASTER;
-  const primal=feature.innateSpell.primalAwareness;
-  const available = primal || invocation || monk || psi || spirits ? getEnabledClassFeatures(card)
+  const ranger=feature.innateSpell.rangerFreeCast;
+  const available = ranger || invocation || monk || psi || spirits ? getEnabledClassFeatures(card)
     : feature.featId ? featFeaturesForProfile(card) : speciesFeaturesForProfile(card, level);
   if (!available.some((entry) => entry.id === feature.id)) return null;
   const ability = speciesSpellAbility(feature, card);
@@ -114,7 +114,7 @@ export function speciesSpellCast({ actionId = "", card = {}, resources = {}, spe
   let uses = speciesSpellUses(feature, card, resources);
   if (psi && !uses?.current) uses=speciesSpellUses({resourceCosts:[{poolId:DICE,amount:1}]},card,resources);
   const total = arcanum ? speciesSpellUses(origin, card, resources) : null;
-  const kind = primal ? "Ranger" : spirits ? "Barbaro" : psi ? "Guerriero" : monk ? "Monaco" : arcanum ? "Arcano" : invocation ? "Supplica" : feature.featId ? "Incantesimo di talento" : "Incantesimo di specie";
+  const kind = ranger ? "Ranger" : spirits ? "Barbaro" : psi ? "Guerriero" : monk ? "Monaco" : arcanum ? "Arcano" : invocation ? "Supplica" : feature.featId ? "Incantesimo di talento" : "Incantesimo di specie";
   const usesText = uses && !uses.unlimited && uses.current !== null && uses.maximum !== null ? ` · usi ${uses.current}/${uses.maximum}` : "";
   return {
     feature,
@@ -141,12 +141,13 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
   const castPhase = String(phase || "cast").trim().toLowerCase();
   if (!cast || (castPhase !== "cast" && castPhase !== "prepare")) return nothing;
   const spell = cast.feature.innateSpell;
-  if (spell.primalAwareness) {
+  if (spell.rangerFreeCast) {
     const live=speciesSpellCast({actionId:speciesSpellActionId(cast.feature.id),card,resources,spellId:cast.spellId});
     if (!live?.uses?.current || !cast.uses?.current) return {...nothing,exhausted:true,
       message:"Uso gratuito non disponibile. Per spendere uno slot, lancia l’incantesimo dal libro."};
     return {...nothing,slotLevel:live.slotLevel,spent:live.feature.name,castContext:{sourceFeatureId:live.feature.id,spellcastingAbility:"wis"},
       operation:{type:"class-feature:adjust-resource",sourceId,operationId:"primal:"+live.feature.id+":"+Date.now().toString(36),
+        abilityModifiers:card.abilityModifiers,
         pool:live.uses.pool,characterBuild:card.characterBuild,adjustment:{delta:-1},requireAvailable:true}};
   }
   if (cast.feature.id===CONSULT) {

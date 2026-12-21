@@ -1854,3 +1854,90 @@ test("R9d · lancio gratuito dal Ranger, annullato se cambiano gli usi o il priv
   assert.deepEqual(requests[0].extraOperations.map(op=>op.pool.id),[featureId+"-usi"]);
   assert.equal(requests[0].castContext.slotLevel,1);
 });
+
+test("R11c · Rinforzi Fatati con e senza slot, verifica al lancio e concentrazione preservata",async t=>{
+  const provider=createProvider(),requests=[];
+  const [owner]=await provider.getCasters();
+  const subclassId="ranger-viandante-fatato",spellId="tasha-evoca-folletto",featureId=subclassId+"-rinforzi-fatati";
+  const old=sdkStub.scene.items.getItems;
+  t.after(()=>{sdkStub.scene.items.getItems=old;});
+  const meta=owner.metadata[META_KEY];
+  const card={characterBuild:[{classId:"ranger",level:11,subclassId}],abilityModifiers:{wis:3}};
+  Object.assign(meta,{attitude:"pc",initiativeCard:card,classFeatureState:{resources:{}}});
+  sdkStub.scene.items.getItems=async ids=>ids.includes(owner.id)?[owner]:[];
+  const {speciesSpellActionId}=await import("../src/speciesInnateSpellCore.js");
+  for (const free of [false,true]) {
+    const {root,panel}=boot({provider,broadcast:new FakeBroadcast(),route:{status:"ready",spellId,
+      quickActionId:free?speciesSpellActionId(featureId):"",session:{casterId:owner.id,slotLevel:3,targetIds:[owner.id]}},
+      lifecycleExecutor:async request=>{requests.push(request);return request.targetIds;}});
+    t.after(()=>panel.destroy());
+    await settle();
+    const cast=async()=>{await requiredNode(root,'[data-primary-action="apply"]').click();await settle(14);};
+    const choose=async()=>{
+      const check=requiredNode(root,"#spell-fey-minute");
+      assert.equal(check.checked,false);
+      check.checked=true;
+      await check.emit("change");
+      assert.equal(panel.state.contract.spell.concentration,false);
+      assert.equal(panel.state.session.durationTurns,10);
+    };
+    await choose();
+    card.characterBuild[0].level=10;
+    await cast();
+    assert.equal(requests.length,0);
+    assert.equal(panel.state.contract.spell.concentration,true);
+    card.characterBuild[0].level=11;
+    panel.render();
+    await settle();
+    await choose();
+    await cast();
+    assert.equal(requests.length,1,panel.state.session.feedback.message);
+    const request=requests.pop();
+    assert.equal(request.requestedConcentration,false);
+    assert.equal(request.turns,10);
+    assert.equal(request.extraOperations.some(op=>op.pool?.id===featureId+"-usi"),free);
+  }
+});
+
+test("R11d · solo il Viandante Velato può scegliere un passeggero per Passo Velato",async t=>{
+  for (const level of [14,15]) {
+    const provider=createProvider();
+    const [owner]=await provider.getCasters();
+    owner.metadata[META_KEY].initiativeCard={abilityModifiers:{wis:3},characterBuild:[{classId:"ranger",subclassId:"ranger-viandante-fatato",level}]};
+    provider.getTeleportPassengerCandidateIds=async()=>["target-a"];
+    const old=sdkStub.scene.items.getItems;
+    t.after(()=>{sdkStub.scene.items.getItems=old;});
+    sdkStub.scene.items.getItems=async ids=>ids.includes(owner.id)?[owner]:[];
+    const broadcast=new FakeBroadcast(),{speciesSpellActionId}=await import("../src/speciesInnateSpellCore.js");
+    const featureId="ranger-viandante-fatato-viandante-velato";
+    const emit=broadcast.emit.bind(broadcast);
+    broadcast.emit=(channel,data)=>emit(channel,data.preview?{...data,preview:{type:"square",dpi:150,
+      position:{x:300,y:300},start:{x:225,y:225},end:{x:375,y:375},targetIds:[]}}:data);
+    let command;
+    const {root,panel}=boot({provider,broadcast,route:{status:"ready",spellId:"misty-step",
+      quickActionId:speciesSpellActionId(featureId),session:{casterId:owner.id,slotLevel:2}},
+      areaExecutor:async next=>{command=next;return {status:"applied",changedIds:[owner.id,"target-a"]};}});
+    t.after(()=>panel.destroy());
+    await settle();
+    const pick=root.querySelector("#spell-unified-teleport-passenger");
+    assert.equal(!!pick,level===15);
+    assert.equal(panel.state.session.passengerId,"");
+    if (!pick) continue;
+    pick.value="target-a";
+    await pick.emit("change");
+    await settle();
+    assert.equal(panel.state.session.passengerId,"target-a");
+    const side=requiredNode(root,"#spell-fey-side");
+    side.value="s";
+    await side.emit("change");
+    assert.equal(panel.state.session.castContext.passengerSide,"s");
+    await requiredNode(root,'[data-placement-action="required"]').click();
+    await settle(5);
+    await requiredNode(root,"[data-placement-confirm]").click();
+    await settle(8);
+    await requiredNode(root,'[data-primary-action="apply"]').click();
+    await settle(10);
+    assert.equal(command?.teleport?.passengerId,"target-a",panel.state.session.feedback.message);
+    assert.equal(command.teleport.passengerSide,"s");
+  }
+});

@@ -84,6 +84,7 @@ test("R0 · archetipi e incantesimi aggiuntivi del Ranger 2014 a tutti i livelli
   assert.deepEqual(names.map(s=>s.id).sort(),Object.keys(tables).map(key=>"ranger-"+key).sort());
   for (const [id,spells] of Object.entries(tables)) {
     const expected=spells.map((spellId,i)=>[spellId,[3,5,9,13,17][i]]);
+    if (id==="viandante-fatato") expected.push(["tasha-evoca-folletto",11]);
     if (id==="custode-degli-sciami") expected.push(["mage-hand",3]);
     for (let level=1;level<=20;level++) {
       const characterBuild=[{classId:"ranger",level,subclassId:"ranger-"+id}];

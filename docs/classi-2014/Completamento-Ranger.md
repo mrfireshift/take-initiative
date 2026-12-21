@@ -30,7 +30,7 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 | R8 | Completato | [Viandante dell’Orizzonte](https://dnd5e.wikidot.com/ranger:horizon-walker) e [Uccisore di Mostri](https://dnd5e.wikidot.com/ranger:monster-slayer). Marchi, danni, conversione di tipo, teletrasporti, informazioni, difese e interruzioni. |
 | R9 | Completato | Opzioni di Tasha disattivate in partenza. Sostituzioni di Nemico Prescelto, Esploratore Nato, Consapevolezza Primordiale e Nascondersi in Piena Vista. Ampliamento della lista anticipato in R2b, focus, nuovi stili e versatilità. |
 | R10 | Completato | [Compagno Primordiale](https://dnd5e.wikidot.com/ranger:beast-master) di Tasha. Tre forme, statistiche derivate, comandi alternativi, sostituzione del compagno PHB, ripristino e morte. |
-| R11 | R11a–R11b completati | [Viandante Fatato](https://dnd5e.wikidot.com/ranger:fey-wanderer) e [Custode degli Sciami](https://dnd5e.wikidot.com/ranger:swarmkeeper). Prove sociali, danni, evocazione, TS, condizioni, movimento, copertura e reazioni. |
+| R11 | R11a–R11d completati | [Viandante Fatato](https://dnd5e.wikidot.com/ranger:fey-wanderer) e [Custode degli Sciami](https://dnd5e.wikidot.com/ranger:swarmkeeper). Prove sociali, danni, evocazione, TS, condizioni, movimento, copertura e reazioni. |
 | R12 | Aperto | Verifica del catalogo esteso, tutti i livelli e le scelte, multiclasse, importazione, riposi e annullamento. Trasferire le questioni residue al registro comune. |
 
 ## R1 · nemici e ambienti
@@ -221,3 +221,9 @@ La scheda propone Inganno, Intrattenere o Persuasione. La prova di Carisma aggiu
 Il promemoria del vantaggio contro Affascinato e Spaventato compare anche nei pannelli degli incantesimi riconosciuti. Per Scambio Seducente il tavolo conferma il primo TS riuscito e la visibilità. La scheda verifica le distanze e che il bersaglio sia diverso. Il secondo TS usa la CD del Ranger, anche in multiclasse. Un successo o un’immunità spende comunque la reazione. Al fallimento vengono registrati la condizione scelta, i dieci round e il TS ripetibile a fine turno.
 
 [Prove del Viandante](../../test/rangerFey.test.js) e [pannello incantesimi](../../test/rangerMovement.test.js). In Chrome al 7° livello un 8 ha dato 15 con Inganno e 12 senza competenza. Il TS riuscito a CD 14 ha speso la reazione e ha lasciato il bersaglio senza condizioni. Entrambe le build riuscite. Su 8146 test, Owlbear ne supera 8137 e ne salta 9, VTT ne supera 8145 e ne salta uno.
+
+## R11c–R11d · Rinforzi Fatati e Viandante Velato
+
+- Dal livello 11 Evoca Folletto è aggiuntivo, senza componenti materiali, con un lancio gratuito per riposo lungo. Anche spendendo uno slot superiore si può scegliere un minuto senza concentrazione. In questo caso il tracker conserva l’eventuale concentrazione in corso.
+- Dal 15° Passo Velato ha lanci gratuiti pari al modificatore di Saggezza (minimo uno) per riposo lungo. Anche con slot si può portare una creatura consenziente, visibile e adiacente. Il pannello controlla le posizioni alla conferma e permette di annullare insieme spostamenti e spesa. Per un lancio già risolto al tavolo resta il solo spostamento.
+- [Regole](../../test/rangerFey.test.js), [pannello](../../test/spellUnifiedPanelController.test.js) e [annullamento](../../test/teleportUndoIntegration.test.js). In Chrome sul VTT, verificati i 10 round senza concentrazione e il teletrasporto con passeggero, con spesa di un solo uso in entrambi i casi. Entrambe le build riuscite. Su 8151 test, Owlbear ne supera 8142 e ne salta 9, VTT ne supera 8150 e ne salta uno.
