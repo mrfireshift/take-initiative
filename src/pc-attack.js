@@ -3462,6 +3462,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(view.weakened) total.append(node("span"," · Freccia Indebolente, danni dimezzati"));
       const secondaryCounts=(view.secondary?.defenseCounts || []).map(row=>damageDefenseCount(row)).join(", ");
       if(view.secondary?.hp) total.append(node("span",` · seconda: ${view.secondary.total}${secondaryCounts?` (${secondaryCounts})`:""}`));
+      if(view.naturalHeal) total.append(node("span"," · Morso +"+view.naturalHeal+" PF"));
       if(view.spell?.casterHeal) total.append(node("span",` · caster PF ${view.spell.casterHeal.before} → ${view.spell.casterHeal.after}`));
     } else total.textContent=view.blocker;
     apply.disabled=busy || invalidated || !view.ready;

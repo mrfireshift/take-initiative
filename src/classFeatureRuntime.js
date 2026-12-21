@@ -38,6 +38,7 @@ import {
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { PRESENCE, IMMUNE, checkPresenceTarget, presenceCheck } from "./berserker.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
+import { FORM } from "./beastForm.js";
 import { POUNCE } from "./barbarianOptions.js";
 import { BEYOND, beyondDeath, FANATIC, ZEALOUS } from "./zealot.js";
 import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, PULSE, stormStats, stormPulseChanges } from "./stormHerald.js";
@@ -2705,6 +2706,13 @@ export async function activateClassFeature({
   }
   const turnState = await currentTurnState();
   const round = turnState.round;
+  if (feature.id===FORM) {
+    const active=activeClassFeatureInstances(getClassFeatureState(sourceItem),round);
+    const parent=active.find(f=>f.featureId==="barbaro-ira");
+    if (!parent || (turnState.turnKey && parent.startedTurnKey!==turnState.turnKey))
+      throw new Error("Scegli la forma entrando in Ira.");
+    if (active.some(f=>f.featureId===FORM)) throw new Error("Forma già scelta per questa Ira.");
+  }
   const instanceId = createInstanceId();
   let activation = null;
   const itemIds = Array.from(new Set([sourceItem.id, ...resolvedTargetIds]));
@@ -2972,7 +2980,7 @@ export async function activateClassFeature({
       kind: "class-feature",
       label: `Capacità: ${feature.name}`,
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(stone || reckless || presence || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(stone || reckless || presence || (feature.id===FORM && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,

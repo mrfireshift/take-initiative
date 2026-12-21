@@ -719,3 +719,79 @@ test("BA8 · Balzo Istintivo solo in ingresso, mezza velocità effettiva una vol
   await runtime.deactivateClassFeature("b",active().instanceId,{voluntary:true});
   assert.equal(consolePounce(items[0],"5:0:b"),false);
 });
+
+const beast="barbaro-cammino-della-bestia",form=beast+"-forma-della-bestia",soul=beast+"-anima-bestiale";
+const shape=choiceId=>runtime.activateClassFeature({sourceId:"b",featureId:form,choiceId});
+async function beastScene(choiceId,level=6) {
+  await scene(level);
+  const card=meta("b").initiativeCard;
+  card.characterBuild[0].subclassId=beast;
+  card.abilityModifiers={str:4,con:3};
+  card.enabledClassFeatureIds=[rage,form,soul,"barbaro-attacco-extra"];
+  await use();
+  if (choiceId) await shape(choiceId);
+}
+async function naturalWeapon() {
+  const {beastAttack}=await import("../src/beastForm.js");
+  return beastAttack(items[0],turn.round);
+}
+const naturalArgs=(action,monkMode="",outcome="hit",turnState=turn)=>({action,sourceItem:items[0],targetItem:items[1],turnState,
+    outcome,monkMode,componentAmounts:{c1:6},amounts:{c1:6},attackInstanceId:"beast-"+monkMode+"-"+meta("t").hp});
+test("BA9a1 · arma della sola forma attiva, scelta all’ingresso, attacco su Forza e magia dal 6°",async()=>{
+  await beastScene();
+  await setTurn(after);
+  await assert.rejects(shape("morso"),/entrando in Ira/);
+  await beastScene("coda",5);
+  const tail=await naturalWeapon();
+  assert.equal(tail.attackBonus,7);
+  assert.equal(tail.reachFeet,10);
+  assert.ok(!tail.magical);
+  assert.equal(tail.components[0].formula,"1d8+4");
+  await assert.rejects(shape("morso"));
+  await endB();
+  assert.equal(await naturalWeapon(),null);
+  assert.throws(()=>buildPcAttackMutation(naturalArgs(tail)),/forma/i);
+  await beastScene("coda");
+  assert.ok((await naturalWeapon()).magical);
+});
+test("BA9a1 · Artigli concede un solo colpo aggiuntivo anche sul mancato, senza consumare un altro attacco",async()=>{
+  await beastScene("artigli",3);
+  const claw=await naturalWeapon();
+  assert.equal(claw.components[0].formula,"1d6+4");
+  const offered=()=>monkAttackChoices(items[0],turn,claw,items[1]).map(c=>c.id);
+  assert.ok(!offered().includes("claws"));
+  const plan=buildPcAttackMutation(naturalArgs(claw,"attack","miss"));
+  await apply(plan.operations,plan.options);
+  assert.ok(!offered().includes("attack"));
+  assert.ok(offered().includes("claws"));
+  assert.throws(()=>buildPcAttackMutation(naturalArgs(sword,"claws")));
+  const more=buildPcAttackMutation(naturalArgs(claw,"claws"));
+  await apply(more.operations,more.options);
+  assert.ok(!offered().includes("claws"));
+  await undo();
+  assert.ok(offered().includes("claws"));
+});
+test("BA9a1 · Morso cura sotto metà PF solo nel proprio turno, una volta, con danno e Annulla",async()=>{
+  await beastScene("morso");
+  const bite=await naturalWeapon();
+  const heal=state=>buildPcAttackMutation(naturalArgs(bite,"","hit",state)).casterHealChange;
+  assert.ok(!heal(off));
+  assert.ok(!buildPcAttackMutation(naturalArgs(bite,"","miss")).casterHealChange);
+  meta("b").hp=20;
+  assert.ok(!heal(turn));
+  meta("b").hp=19;
+  const args=naturalArgs(bite,"attack");
+  const plan=buildPcAttackMutation(args);
+  assert.equal(plan.casterHealChange.change.afterHP,22);
+  await apply(plan.operations,plan.options);
+  assert.equal(meta("b").hp,22);
+  assert.equal(meta("t").hp,36);
+  meta("b").hp=16;
+  assert.ok(!heal(turn));
+  assert.ok(heal(after));
+  meta("b").hp=22;
+  await undo();
+  assert.equal(meta("b").hp,19);
+  assert.equal(meta("t").hp,42);
+  assert.ok(heal(turn));
+});

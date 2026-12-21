@@ -2,6 +2,7 @@ import { classFeatureTargetWithinRange } from "./classFeatureCore.js";
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { STRIKE } from "./psiWarrior.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
+import { beastAttack, naturalAttack } from "./beastForm.js";
 import { sunBolt } from "./monkTurn.js";
 import { astralFist } from "./monkAstral.js";
 import { unarmedStyleAttacks } from "./fightingStyle.js";
@@ -206,6 +207,11 @@ export function createPcAttackRuntime({
       if(!current) throw new Error("Verifica Forza e Combattere Senz’Armi in scheda.");
       return pcAttackAction(current);
     }
+    if(naturalAttack(actionId)) {
+      const current=beastAttack(item,turnState?.round);
+      if (current?.id!==actionId) throw new Error("Forma della Bestia cambiata o terminata.");
+      return pcAttackAction(current);
+    }
     if(actionId===ARMS) {
       const current=astralFist(item,turnState);
       if(!current) throw new Error("Verifica Saggezza e durata delle Braccia astrali.");
@@ -254,13 +260,15 @@ export function createPcAttackRuntime({
     if(arms) grantedActions.push(arms);
     const bolt=sunBolt(card);
     if(bolt) grantedActions.push(bolt);
+    const natural=beastAttack(scope.item,scope.turnState?.round);
+    if(natural) grantedActions.push(natural);
     grantedActions.push(...unarmedStyleAttacks(card));
     if(missile) grantedActions.push(missile.action);
     const picker=pcAttackPickerEntries(card,{activeSpellIds:spellbookActiveSpellIds(scope.item?.metadata?.[`${ID}/meta`]),
       grantedActions});
     // Trasformazioni (docs/PIANO_TRASFORMAZIONI.md): an action a pill gave that is gone (a form ended with Termina or at 0
     // HP, a spell's concentration over) opens the console on the default one, not on an error.
-    const asked=actionId===ARMS && !arms?"":isMissileReturn(actionId) && missile?.action.id!==actionId?"":actionId && isSpellGrantActionId(actionId) && !spellGrantedActionForItem(scope.item,actionId)?"":actionId;
+    const asked=naturalAttack(actionId) && natural?.id!==actionId?"":actionId===ARMS && !arms?"":isMissileReturn(actionId) && missile?.action.id!==actionId?"":actionId && isSpellGrantActionId(actionId) && !spellGrantedActionForItem(scope.item,actionId)?"":actionId;
     const chosen=asked?null:pcAttackPickerDefault(picker,{lastAttack:scope.item?.metadata?.[`${ID}/meta`]?.pcAttackState?.lastAttack,attackOnly:true});
     const action=asked || chosen?attackOf(scope.item,asked || chosen.actionId,scope.turnState):null;
     const items=await itemsRead;

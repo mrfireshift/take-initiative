@@ -16,6 +16,7 @@ import { targetArmorClassEffects, targetEffectiveArmorClass } from "./pcAttackTa
 import { transformationArmorClassView } from "./transformationFormsCore.js";
 import { kenseiWeapon } from "./monkKensei.js";
 import { astralState } from "./monkAstral.js";
+import { CLAWS, FORM, BEAST } from "./beastForm.js";
 import { ARMS, VISAGE, AWAKENED, ARC, SHIELD, BOLT, SHOT, SHARPEN, DRUNKEN, FRENZY, LUCK, SHADOW_STEP, DEDICATED, FUELED, QUICK_HEAL, FOCUS } from "./monkOptions.js";
 import { monkSummary } from "./monkCore.js";
 
@@ -73,6 +74,7 @@ export function attackFocus(item,target,focus,outcome,rollsToHit) {
 
 export function canCountAttacks(card) {
   return !!card?.characterBuild?.some(c=>["monaco","guerriero"].includes(c.classId)) || monkAttackLimit(card)>1
+    || !!card?.characterBuild?.some(c=>c.subclassId===BEAST && c.level>=3) && has(card,FORM)
     || !!card?.characterBuild?.some(c=>c.subclassId==="barbaro-cammino-del-berserker" && c.level>=3) && (has(card,BERSERKER_FRENZY) || has(card,RETALIATION));
 }
 
@@ -264,6 +266,10 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     return {label,next:{...state,bonus:"war",immediate:false}};
   }
   const monk = monkSummary(card,meta.classFeatureState);
+  if (mode==="claws") {
+    if (attack.id!==CLAWS || !state.usedClaw || state.extraClaw) return {reason:"Serve un attacco con Artigli nell’azione Attacco, una volta per turno."};
+    return {label:"Artigli · colpo aggiuntivo",next:{...state,extraClaw:true,immediate:true}};
+  }
   if (!monk && !["attack","surge"].includes(mode)) return {reason:"Manca il livello da Monaco."};
   if (!monk && !canCountAttacks(card)) return {reason:"Conteggio degli attacchi non disponibile."};
   if (mode==="surge") {
@@ -271,7 +277,7 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     const limit = monkAttackLimit(card,item,attack,{attacks:state.surgeAttacks,allAstral:state.surgeAstral});
     const hits = state.surgeAttacks+1;
     if (state.surgeFeature || hits>limit) return {reason:"Azione Impetuosa conclusa."};
-    return {label:"Attacco aggiuntivo "+hits+"/"+limit,next:{...state,surgeAttacks:hits,
+    return {label:"Attacco aggiuntivo "+hits+"/"+limit,next:{...state,...(attack.id===CLAWS?{usedClaw:true}:{}),surgeAttacks:hits,
       surgeAstral:attack.id===ARMS && (hits===1 || !!state.surgeAstral),immediate:true,
       qualifies:!!state.qualifies || monkWeaponAllowed(attack,card),sunBolt:!!state.sunBolt || attack.id===BOLT}};
   }
@@ -290,7 +296,7 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     const limit = monkAttackLimit(card,item,attack,state);
     if (state.actionFeature || state.attacks >= limit || ["flurry","arc"].includes(state.bonus)) return {reason:"Azione Attacco conclusa."};
     return {label:"Attacco " + (state.attacks+1) + "/" + limit,
-      next:{...state,...(attack.id===ARMS || state.allAstral ? {allAstral:attack.id===ARMS && (!state.attacks || !!state.allAstral)} : {}),...(bolt?{sunBolt:true}:{}),attacks:state.attacks+1,immediate:true,qualifies:!!state.qualifies || monkWeaponAllowed(attack,card)}};
+      next:{...state,...(attack.id===CLAWS?{usedClaw:true}:{}),...(attack.id===ARMS || state.allAstral ? {allAstral:attack.id===ARMS && (!state.attacks || !!state.allAstral)} : {}),...(bolt?{sunBolt:true}:{}),attacks:state.attacks+1,immediate:true,qualifies:!!state.qualifies || monkWeaponAllowed(attack,card)}};
   }
   if (mode === "fueled") {
     if (state.bonus) return {reason:bonusBlocker(state,mode)};
@@ -327,7 +333,7 @@ export function spiritAdvantage(item,attack,mode) {
 }
 
 export function monkAttackChoices(item, turnState, attack, targetItem = null) {
-  return ["attack","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table","frenzy","retaliation"].flatMap(id => {
+  return ["attack","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table","frenzy","retaliation"].flatMap(id => {
     const plan = monkAttackPlan(item,turnState,attack,id,false,targetItem?.id,targetItem);
     return plan.reason ? [] : [{id,label:plan.label}];
   });

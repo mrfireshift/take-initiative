@@ -327,7 +327,7 @@
           "effectPlan": {
             "kind": "condition",
             "conditionName": "Forma della Bestia: Morso",
-            "detail": "Forma Morso attiva fino al termine di Ira; il recupero di punti ferita pari al bonus di competenza resta manuale."
+            "detail": "Morso in Attacchi. Sotto metà PF recuperi il bonus di competenza in PF quando infliggi danni, una volta nel tuo turno."
           }
         },
         {
@@ -336,7 +336,7 @@
           "effectPlan": {
             "kind": "condition",
             "conditionName": "Forma della Bestia: Artigli",
-            "detail": "Forma Artigli attiva fino al termine di Ira; l'attacco aggiuntivo resta un promemoria manuale."
+            "detail": "Artigli in Attacchi. Con una mano libera scegli Attacco e poi il colpo aggiuntivo, una volta nel tuo turno."
           }
         },
         {
@@ -345,7 +345,7 @@
           "effectPlan": {
             "kind": "condition",
             "conditionName": "Forma della Bestia: Coda",
-            "detail": "Forma Coda attiva fino al termine di Ira; portata e reazione con d8 alla CA restano manuali."
+            "detail": "Coda in Attacchi con portata 3 m. Contro un colpo da un attaccante visibile entro 3 m puoi usare la reazione per aggiungere 1d8 alla CA."
           }
         }
       ],

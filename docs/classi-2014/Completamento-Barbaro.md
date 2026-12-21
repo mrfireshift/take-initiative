@@ -26,7 +26,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Completato (BA7a1–BA7c3) | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Completato | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
-| BA9 | Aperto | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
+| BA9 | BA9a1 completato | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
 
 ## BA1 · Difesa Senza Armatura e Movimento Veloce
@@ -188,3 +188,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - Conoscenza Primordiale permette una scelta dal 3° e due dal 10° livello da Barbaro. La scheda conserva le selezioni in eccesso e avvisa. Per i calcoli valgono solo le prime ammesse in ordine di catalogo. Mostra modificatore e competenza insieme, anche in lotta e spinta per Atletica. In Statistiche il giocatore può applicare la Percezione passiva calcolata. Il tavolo verifica le competenze pregresse.
 - Balzo Istintivo dal 7° aggiunge metà della velocità del modo attivo al limite di movimento del turno d'ingresso, una sola volta anche con Scatto. La mappa registra il movimento, al tavolo va effettuato subito. Nessuna seconda azione bonus. Annulla rimuove il beneficio con l'Ira.
 - [Scelte](../../test/classChoiceCore.test.js) e [movimento](../../test/barbarianRage.test.js). Nel VTT di sviluppo un Barbaro di 11° mostra Atletica +8, Percezione +7 e il Balzo nel turno d'ingresso. Entrambe le build riuscite. Su 7819 test, Owlbear ne supera 7810 e ne salta 9, VTT ne supera 7818 e ne salta uno.
+
+## BA9a1 · Armi della Bestia
+
+- [Cammino della Bestia](https://dnd5e.wikidot.com/barbarian:beast). Attivare Forma della Bestia in scheda e scegliere una delle tre armi all'ingresso in Ira. Attacchi usa la forma attiva e calcola tiro e danni su Forza, portata e natura magica dal 6° con Anima Bestiale. Se Forza manca in scheda si completa il tiro al tavolo.
+- Artigli richiede una mano libera, verificata al tavolo. Registrare il primo come parte dell'azione Attacco per sbloccare il colpo aggiuntivo, anche se il primo manca. Il Morso che infligge danni sotto metà PF cura una volta nel proprio turno. La registrazione e Annulla comprendono il bersaglio e il Barbaro.
+- [Prove](../../test/barbarianRage.test.js). Nel VTT di sviluppo 8 danni del Morso più 3 di Ira portano il bersaglio da 30 a 19 PF e la cura porta il Barbaro da 20 a 24 su 50. Entrambe le build riuscite. Su 7822 test, Owlbear ne supera 7813 e ne salta 9, VTT ne supera 7821 e ne salta uno.

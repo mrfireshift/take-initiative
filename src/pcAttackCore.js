@@ -57,6 +57,7 @@ import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { frostBonus } from "./runeKnight.js";
 import { rageImmunities, hasEffectiveCondition } from "./conditionRulesCore.js";
+import { BITE, naturalAttack, beastAttack, biteHealing } from "./beastForm.js";
 import { rageActivityFields, rageCastingBlock } from "./barbarianRage.js";
 import { warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkBonusPlan, monkStrike } from "./monkTurn.js";
 import { coverSave, STRIKE, ADEPT, withThrust } from "./psiWarrior.js";
@@ -1745,6 +1746,7 @@ export function pcAttackPreview({
   const casterHeal = spellDamage > 0 && Number.isFinite(sourceMeta.hp) && Number.isFinite(sourceMeta.hpMax)
     ? spellCasterHealingChange({ damageChanges: [{ requested: spellDamage }], ratio: attack.spell.casterHealRatio, hp: sourceMeta.hp, hpMax: sourceMeta.hpMax, tempHp: sourceMeta.tempHp })
     : null;
+  const naturalHeal=biteHealing(attack,sourceItem,attackTurn(turnState),!miss && total);
   const spellBlocker = attack.spell && !spellPlan ? "Scegli l'attaccante." : spellPlan && !spellPlan.ok ? spellPlan.reason : "";
   const usesBlocker = sourceItem ? monsterUsesBlocker(action, sourceItem) : "";
   const blocker = usesBlocker ? usesBlocker
@@ -1762,7 +1764,7 @@ export function pcAttackPreview({
     : hitPlan?.blocker ? hitPlan.blocker
     : !hp ? "Il bersaglio non ha PF canonici validi."
     : "";
-  return { ready: !blocker, blocker, defenses, defenseCounts, ...(weakened ? {weakened:true} : {}), ...(hitEffectCounts.length ? { hitEffectCounts } : {}), profileDefenses, total, hp, ...(secondary ? { secondary } : {}),
+  return { ready: !blocker, blocker, defenses, defenseCounts, ...(naturalHeal?{naturalHeal}:{}), ...(weakened ? {weakened:true} : {}), ...(hitEffectCounts.length ? { hitEffectCounts } : {}), profileDefenses, total, hp, ...(secondary ? { secondary } : {}),
     ...(hitPlan?.causality ? { hitEffect: hitPlan.causality } : {}),
     ...(spellPlan?.ok ? { spell: { slotLevel: spellPlan.slotLevel, dice: spellPlan.dice, index: spellPlan.index, total: spellPlan.total,
       firstOfCast: spellPlan.firstOfCast, ...(spellPlan.leap ? { leap: true } : {}), ...(spellPlan.fromActiveSpell ? { fromActiveSpell: true } : {}),
@@ -1798,6 +1800,8 @@ export function buildPcAttackMutation({
   if (sourceItem.id === targetItem.id) throw new Error("L'attaccante non può essere anche il bersaglio.");
   if (!attackInstanceId || typeof attackInstanceId !== "string") throw new Error("Identità dell'attacco mancante.");
   if (!pcAttackAction(action)) throw new Error("Azione rapida di attacco non valida.");
+  if (naturalAttack(action.id) && beastAttack(sourceItem,turnState?.round)?.id!==action.id)
+    throw new Error("Forma della Bestia cambiata o terminata.");
   const resolved = pcAttackResolvedAction(action, spellId, attackMode);
   if (!resolved) throw new Error(attackMode ? "Freccia non disponibile per questo attacco."
     : pcAttackAction(action).source?.kind === "spell" ? "Incantesimo non disponibile per questa azione." : "Trucchetto non disponibile per questa azione.");
@@ -2007,7 +2011,9 @@ export function buildPcAttackMutation({
   const bite = activationPlan.chosen.find((entry) => entry.applies && ["caster-heal", "self-bonus"].includes(entry.effect?.kind)) || null;
   const biteDamage = bite && !miss ? damageComponents.filter((component) => component.type === bite.effect.damageType)
     .reduce((sum, component) => sum + (Number(component.amount) || 0), 0) : 0;
-  const biteHeal = bite?.effect?.kind === "caster-heal" ? biteDamage : 0;
+  const naturalHeal=biteHealing(attack,sourceItem,turn,requestedDamage);
+  const biteHeal = (bite?.effect?.kind === "caster-heal" ? biteDamage : 0)+naturalHeal;
+  if (naturalHeal) activationPlan.notes.push("Morso · recuperi "+naturalHeal+" PF.");
   const casterHealChange = spellNecrotic > 0 && Number.isFinite(sourceHpMeta.hp) && Number.isFinite(sourceHpMeta.hpMax)
     ? spellCasterHealingChange({ damageChanges: [{ requested: spellNecrotic }], ratio: attack.spell.casterHealRatio, hp: sourceHpMeta.hp, hpMax: sourceHpMeta.hpMax, tempHp: sourceHpMeta.tempHp })
     : biteHeal > 0 && Number.isFinite(sourceHpMeta.hp) && Number.isFinite(sourceHpMeta.hpMax)
@@ -2038,6 +2044,7 @@ export function buildPcAttackMutation({
   const newUses = turn ? chosenRiders.filter((rider) => rider.option.limit).map((rider) => ({
     riderId: rider.id, turnKey: turn.turnKey, ...(rider.option.limit.scope === "target" ? { targetId: targetItem.id } : {}),
   })) : [];
+  if (naturalHeal) newUses.push({riderId:BITE,turnKey:turn.turnKey});
   const riderUses = [...currentRiderUses(sourceMeta, turn?.turnKey), ...newUses, ...activationPlan.uses];
   const state = {
     version: PC_ATTACK_STATE_VERSION,
@@ -2326,6 +2333,8 @@ export function buildPcAttackMutation({
           ...(pcAttackOutcomesFor(attack).includes("miss") && !attack.mode &&
               sideOf(sourceItem)!=="neutral" && sideOf(targetItem)!=="neutral" && sideOf(sourceItem)!==sideOf(targetItem)
             ? rageActivityFields(sourceItem.id,sourceMeta,turnState) : {}),
+          ...(naturalAttack(attack.id) && !featureStateChanged ? {[CLASS_FEATURE_STATE_FIELD]:{mode:"assert",
+            expected:bossMetadataSnapshot(sourceMeta, CLASS_FEATURE_STATE_FIELD)}} : {}),
           // The resources the activations spent and their active instances: the field the card's activation writes.
           ...(featureStateChanged ? { [CLASS_FEATURE_STATE_FIELD]: { value: featureState,
             expected: bossMetadataSnapshot(sourceMeta, CLASS_FEATURE_STATE_FIELD) } } : {}),
@@ -2335,7 +2344,7 @@ export function buildPcAttackMutation({
         ...burstRows.filter((row) => row.change.changed && row.item.id !== sourceItem.id).map((row) => targetProfileAssert(row.item)),
       ],
       // A use counted per turn belongs to the turn the GM saw: a turn change before the commit refuses it.
-      ...(newUses.length || activationPlan.uses.length || opportunity.length || wolfTrip || monk.markBonus || monkMode?.startsWith("rapid") || monkMode==="curve" ? { sceneMetadataPreconditions: [
+      ...(newUses.length || activationPlan.uses.length || opportunity.length || wolfTrip || monk.markBonus || (naturalAttack(attack.id) && turn) || monkMode?.startsWith("rapid") || monkMode==="curve" ? { sceneMetadataPreconditions: [
         { key: STATE_KEY, field: "round", value: turnState?.round },
         { key: STATE_KEY, field: "current", value: turnState?.current },
       ] } : {}),
