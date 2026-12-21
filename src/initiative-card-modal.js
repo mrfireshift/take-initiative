@@ -37,7 +37,7 @@ import {
   speciesDisplayName, speciesOptionMissing, supernaturalGiftDisplayName,
 } from "./speciesTraitCore.js";
 import { ABILITY_KEYS, ABILITY_MODIFIERS_FIELD, abilityModifier, sanitizeAbilityModifiers, hasAbilityModifiers, weaponAttackBonusSuggestion } from "./abilityModifiersCore.js";
-import { OTHER_BONUSES_FIELD, derivedCharacterStats, monkStats, sanitizeOtherBonuses } from "./characterDerivedStatsCore.js";
+import { OTHER_BONUSES_FIELD, courtierPersuasion, derivedCharacterStats, monkStats, sanitizeOtherBonuses } from "./characterDerivedStatsCore.js";
 import { SENSE_RANGES, SENSES_CARD_FIELD, sanitizeSensesCorrection } from "./tokenSensesCorrectionCore.js";
 import {
   MAX_QUICK_ACTIONS,
@@ -142,7 +142,7 @@ import { KNOW, RELENTLESS, comparisons, compareEnemy, maneuverForm, relentlessOp
 import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
-import { MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
+import { TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
 import { monkExpansionCoverage } from "./monkCoverage.js";
 import { phbCoverage } from "./phbCoverage.js";
 import { classChoiceStatus, adeptWarnings } from "./classChoiceCore.js";
@@ -3495,6 +3495,11 @@ function renderClassFeatures() {
           status.textContent = intervention ? "Intervento del GM sulla creatura selezionata" : coverage?.notes || (referenceOnly
             ? "Promemoria Descrittivo"
             : "Non ancora automatizzata: gestione manuale al tavolo");
+          if (feature.id===COURT) {
+            const social=courtierPersuasion(profile);
+            if (social?.bonus!=null) status.textContent+=" Persuasione "+signedText(social.bonus)
+              +(social.proficient?" (competenza inclusa).":" (prima di eventuali competenze).");
+          }
           copy.appendChild(status);
         }
         head.appendChild(copy);
@@ -3567,6 +3572,10 @@ function renderClassFeatures() {
           };
           appendFeatureControl(button);
           appendFeatureControl(result);
+        }
+        if (isGM && feature.id===TIRELESS) {
+          appendFeatureControl(classFeatureButton("Ho tirato iniziativa · +1 Spirito Combattivo","Solo a riserva vuota",
+            ()=>regainSuperiority(item.id,TIRELESS),"Recuperato un uso di Spirito Combattivo.",!relentlessOperation(item,TIRELESS)));
         }
         if (isGM && feature.id===EVER_READY) {
           appendFeatureControl(classFeatureButton("Ho tirato iniziativa · +1 Tiro Arcano","Solo a riserva vuota",
@@ -5745,6 +5754,7 @@ function buildClassFeatureEditor() {
         draftEnabledFeatureIds.delete(feature.id);
       }
       syncClassChoiceWarnings();
+      if (feature.id===COURT || feature.parentFeatureId===COURT) syncDerivedStats();
       previewClassSpells();
     });
     const copy = document.createElement("span");
@@ -6705,6 +6715,7 @@ function syncDerivedStats() {
   let derived = null;
   try {
     derived = draftMonsterProfile ? null : derivedCharacterStats({
+      classFeaturesConfigured:true, enabledClassFeatureIds:[...draftEnabledFeatureIds],
       characterBuild: collectCharacterBuildEditor(),
       [ABILITY_MODIFIERS_FIELD]: sanitizeAbilityModifiers(Object.fromEntries(ABILITY_KEYS.map((key) => [key, $(`ability-${key}`)?.value ?? ""]))),
       [FEATS_FIELD]: collectFeats(),

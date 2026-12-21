@@ -1,4 +1,4 @@
-import { ARCANE_SHOT, EVER_READY } from "./classProgression.js";
+import { SPIRIT, TIRELESS, ARCANE_SHOT, EVER_READY } from "./classProgression.js";
 import { ID } from "./constants.js";
 import { abilityModifier, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { getClassFeatureResourcePool, getEnabledClassFeatures, classFeatureResourceStatus } from "./classFeatureCatalog.js";
@@ -19,8 +19,8 @@ export const KNOW=MASTER+"conosci-il-tuo-nemico";
 const metaOf=item=>item?.metadata?.[ID+"/meta"] || {};
 
 export function relentlessOperation(item,id=RELENTLESS) {
-  if (![RELENTLESS,EVER_READY].includes(id)) return null;
-  const poolId=id===EVER_READY ? ARCANE_SHOT+"-usi" : SUPERIORITY;
+  if (![RELENTLESS,EVER_READY,TIRELESS].includes(id)) return null;
+  const poolId=id===TIRELESS ? SPIRIT+"-usi" : id===EVER_READY ? ARCANE_SHOT+"-usi" : SUPERIORITY;
   const {initiativeCard:card,classFeatureState}=metaOf(item);
   if (!card || !getEnabledClassFeatures(card).some(f=>f.id===id)) return null;
   const feature={resourceCosts:[{poolId,amount:1}]};

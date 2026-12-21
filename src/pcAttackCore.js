@@ -2248,7 +2248,7 @@ export function buildPcAttackMutation({
         ...burstRows.filter((row) => row.change.changed && row.item.id !== sourceItem.id).map((row) => targetProfileAssert(row.item)),
       ],
       // A use counted per turn belongs to the turn the GM saw: a turn change before the commit refuses it.
-      ...(newUses.length || activationPlan.uses.length || opportunity.length || monk.markBonus || monkMode==="curve" ? { sceneMetadataPreconditions: [
+      ...(newUses.length || activationPlan.uses.length || opportunity.length || monk.markBonus || monkMode?.startsWith("rapid") || monkMode==="curve" ? { sceneMetadataPreconditions: [
         { key: STATE_KEY, field: "round", value: turnState?.round },
         { key: STATE_KEY, field: "current", value: turnState?.current },
       ] } : {}),

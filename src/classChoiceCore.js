@@ -4,7 +4,8 @@ import { getAvailableClassFeatures, getClassFeatureDefinition } from "./classFea
 import { featChosenOptionIds, featGrantedSpells, ADEPT_ABILITIES } from "./featCatalog.js";
 import { sanitizeCharacterBuild } from "./classFeatureCore.js";
 
-import { CAVALIER_SKILL, LORE, ARCANE_SHOT, STYLE, TECHNIQUE } from "./classProgression.js";
+import { needsCourtSave } from "./characterDerivedStatsCore.js";
+import { COURT, SAMURAI_SKILL, CAVALIER_SKILL, LORE, ARCANE_SHOT, STYLE, TECHNIQUE } from "./classProgression.js";
 import { INVOCATIONS, PACT } from "./warlockOptions.js";
 const DISCIPLINES = "monaco-via-dei-quattro-elementi-discipline-elementali";
 const TOTEM = "barbaro-cammino-del-combattente-totemico";
@@ -12,6 +13,8 @@ const limits = new Map([
   [INVOCATIONS, [2, 2, 5, 7, 9, 12, 15, 18]],
   [PACT, [3]],
   [LORE,[3,3]],
+  [SAMURAI_SKILL,[3]],
+  [COURT,[7]],
   [CAVALIER_SKILL,[3]],
   [ARCANE_SHOT,[3,3,7,10,15,18]],
   ["stregone-metamagia", [3, 3, 10, 17]],
@@ -91,6 +94,11 @@ export function classChoiceStatus(profile) {
     const warnings = [];
     if (count < limit) warnings.push(limit - count === 1 ? "Manca 1 scelta." : "Mancano " + (limit - count) + " scelte.");
     if (count > limit) warnings.push("Scelte in eccesso: " + (count - limit) + ".");
+    if (parent===COURT && !needsCourtSave({...profile,classFeaturesConfigured:true})) {
+      if (!count) continue;
+      limit=0;
+      warnings.splice(0,warnings.length,"Scegli un TS alternativo solo se sei già competente in Saggezza.");
+    }
     if (parent===LORE && chosen.filter(f=>f.grantedCantrip).length!==1)
       warnings.push("Scegli una competenza e un trucchetto.");
     if (parent===STYLE && enabled.has(TECHNIQUE)) {

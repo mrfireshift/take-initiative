@@ -8,7 +8,7 @@ import { ID } from "./constants.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { fightingStyleDamage, greatWeaponDice, rollGreatWeapon } from "./fightingStyle.js";
 import { accuracyAvailable, kenseiBonus, kenseiShot, parryWeapons } from "./monkKensei.js";
-import { canCountAttacks, luckAvailable, focusResult, monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
+import { spiritAdvantage, canCountAttacks, luckAvailable, focusResult, monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import { createPcAttackRuntime, pcAttackSmiteSlotPlans, pcAttackSpellSlotPlan } from "./pcAttackExecution.js";
 import { spellSlotStatus } from "./spellSlotCore.js";
@@ -3105,6 +3105,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     targetFacts.replaceChildren(first,...(facts.influence?[node("span",`(${facts.influence})`,"target-facts-line target-fact influence")]:[]));
     const markNote=!ability && pcAttackOutcomesFor(attack).includes("miss")
       && markDisadvantage(presentation.item,targetById(draft.targetId),presentation.targets || [],reactionDistance);
+    const spirit=spiritAdvantage(presentation.item,attack,draft.monkMode);
+    if(spirit)targetFacts.append(node("span",spirit,"target-facts-line target-fact influence"));
     if(markNote)targetFacts.append(node("span",markNote,"target-facts-line target-fact influence"));
     if (ability && (attack.cantrip || (attack.spell && !attack.spell.fromActiveSpell))
       && eldritchMarks(targetById(draft.targetId)).some(i=>i.sourceId===presentation.item.id))

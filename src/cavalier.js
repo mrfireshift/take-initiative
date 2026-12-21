@@ -46,6 +46,8 @@ export function markChoice(item,target,attack,turn,mode) {
   if (!enabled(item,MARK) || attack.range!=="melee" || attack.spellAttack || !target ||
     !pills(target,MARK).some(c=>c.sourceId===item.id)) return {reason:"Scegli una creatura marchiata e un’arma da mischia."};
   const ready=pills(target,MARK_ATTACK).find(c=>c.sourceId===item.id && c.appliedAt?.turnKey!==currentInitiativeTurnKey(turn));
+  if (!ready && pills(target,MARK).some(c=>c.sourceId===item.id && c.appliedAt?.turnKey===currentInitiativeTurnKey(turn)))
+    return {reason:"Attendi il prossimo turno del Cavaliere."};
   if (!ready && mode==="mark") return {reason:"Manca il danno a un’altra creatura."};
   if (ready && mode==="mark-table") return {reason:"Danno già registrato."};
   const {initiativeCard:card,classFeatureState}=meta(item);

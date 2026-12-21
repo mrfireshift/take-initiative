@@ -80,6 +80,8 @@ test("G7c · il danno a terzi abilita il bonus contro il solo marchiato, spesa a
   const {pcAttackPreview}=await import("../src/pcAttackCore.js");
   await scene(card(11,[mark]),{classFeatureState:{version:1,resources:{[pool]:{current:2,maximum:4},[ward+"-usi"]:{current:1,maximum:2}}}});
   await apply(markAttack());
+  assert.throws(()=>marked({turnState:turn,monkMode:"mark-table"}),/prossimo/);
+  assert.ok(marked({monkMode:"mark-table"}));
   assert.throws(()=>marked(),/dann/);
   const hurt=targetItem=>attack({sourceItem:items[1],targetItem,turnState:off,attackInstanceId:"other"});
   await sdk.scene.setMetadata({"com.thebigpicture.initiative/state":off});

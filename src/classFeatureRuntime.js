@@ -9,7 +9,7 @@ import { renewMark } from "./cavalier.js";
 import { MARK, WARD, BRAMBLES } from "./classProgression.js";
 import { replaceBrambles } from "./arcaneArrow.js";
 import { maneuverTargeting, maneuverPlan, relentlessOperation } from "./battleMaster.js";
-import { CHARGE, BOND, bondedWeapons, SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
+import { SPIRIT, CHARGE, BOND, bondedWeapons, SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
 import { mercyPlan } from "./monkMercy.js";
 import { astralState } from "./monkAstral.js";
 import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
@@ -2481,6 +2481,10 @@ export async function activateClassFeature({
     })) throw new Error("Turno o posizione cambiati. Ripeti Scambio.");
   }
   if (maneuver.temp) temporaryHpApplications.push(...maneuver.temp);
+  if (feature.id===SPIRIT) {
+    const level=profile.characterBuild.find(c=>c.classId==="guerriero").level;
+    temporaryHpApplications.push({targetId:sourceItem.id,amount:level>=15 ? 15 : level>=10 ? 10 : 5});
+  }
   const monk = monkBonusPlan(sourceItem, turnState.state, feature.id);
   if (monk?.reason) throw new Error(monk.reason);
   if (feature.id===BOND && monk) monk.next.bondedWeaponId=weaponId;

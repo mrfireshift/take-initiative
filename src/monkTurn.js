@@ -1,7 +1,7 @@
 import { markChoice } from "./cavalier.js";
 import { RALLY, COMMAND } from "./battleMaster.js";
 import { spellCastWithOneAction } from "./spellCastPhaseCore.js";
-import { CURVE, CHARGE, IMPROVED_MAGIC, WAR_MAGIC, BOND, SECOND_WIND, SURGE } from "./classProgression.js";
+import { RAPID, SPIRIT, CURVE, CHARGE, IMPROVED_MAGIC, WAR_MAGIC, BOND, SECOND_WIND, SURGE } from "./classProgression.js";
 import { ID } from "./constants.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { classFeatureConditionInstance, characterClassLevel } from "./classFeatureCore.js";
@@ -17,7 +17,7 @@ import { monkSummary } from "./monkCore.js";
 
 const META = ID + "/meta";
 const FLURRY = "monaco-ki-raffica-di-colpi";
-const BONUS = new Map([[BOND,"bond"],[SECOND_WIND,"windHeal"],[ARMS,"astral"],[VISAGE,"astral"],[AWAKENED,"astral"],[ARC,"arc"],[SHIELD,"light"],[SHOT,"shot"],[SHARPEN,"sharpen"],[SHADOW_STEP,"shadow"],[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
+const BONUS = new Map([[SPIRIT,"spirit"],[BOND,"bond"],[SECOND_WIND,"windHeal"],[ARMS,"astral"],[VISAGE,"astral"],[AWAKENED,"astral"],[ARC,"arc"],[SHIELD,"light"],[SHOT,"shot"],[SHARPEN,"sharpen"],[SHADOW_STEP,"shadow"],[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
 const has = (card,id) => getEnabledClassFeatures(card).some(f => f.id === id);
 const martial = card => card.monkEquipment === "martial" && has(card,"monaco-arti-marziali");
 
@@ -181,6 +181,17 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
   if (!own) return {reason:"Solo nel turno del personaggio."};
   if (outside || attack?.source || attack?.save || attack?.spell || attack?.cantrip || attack?.mode)
     return {reason:"Un incantesimo, una reazione o un attacco isolato non sono l’azione Attacco."};
+  if (["rapid","rapid-surge","rapid-extra"].includes(mode)) {
+    if (!targetId || attack.id===BOLT || attack.spellAttack || !has(card,RAPID))
+      return {reason:"Colpo Rapido richiede un attacco con arma nel tuo turno."};
+    if (mode==="rapid-extra") {
+      if (state.rapidTarget!==targetId || state.rapidSpent) return {reason:"Manca l’attacco aggiuntivo contro questo bersaglio."};
+      return {label:"Colpo Rapido · attacco aggiuntivo",next:{...state,rapidSpent:true,immediate:true}};
+    }
+    if (state.rapidTarget) return {reason:"Colpo Rapido già usato."};
+    const base=monkAttackPlan(item,turnState,attack,mode==="rapid"?"attack":"surge",false,targetId,targetItem);
+    return base.reason ? base : {label:base.label+" · Colpo Rapido, rinuncio al vantaggio",next:{...base.next,rapidTarget:targetId}};
+  }
   if (mode==="mark" || mode==="mark-table") {
     if (state.bonus) return {reason:"Azione bonus già usata."};
     const plan=markChoice(item,targetItem,attack,turnState,mode);
@@ -261,8 +272,15 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
       ...(frenzy && targetId ? {flurryTargets:[...targets,targetId]} : {})}};
 }
 
+export function spiritAdvantage(item,attack,mode) {
+  if (!attack || attack.id===BOLT || attack.spellAttack || attack.spell || attack.cantrip || attack.save) return "";
+  if (mode==="rapid" || mode==="rapid-surge") return "Colpo Rapido · vantaggio ceduto per questo tiro.";
+  return item?.metadata?.[META]?.conditions?.instances?.some(c=>c.active!==false && c.effectId===SPIRIT)
+    ? "Spirito Combattivo · vantaggio con arma." : "";
+}
+
 export function monkAttackChoices(item, turnState, attack, targetItem = null) {
-  return ["attack","surge","bonus","flurry","fueled","sun","war","war-table","curve","mark","mark-table"].flatMap(id => {
+  return ["attack","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","curve","mark","mark-table"].flatMap(id => {
     const plan = monkAttackPlan(item,turnState,attack,id,false,targetItem?.id,targetItem);
     return plan.reason ? [] : [{id,label:plan.label}];
   });

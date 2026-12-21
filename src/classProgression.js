@@ -1,4 +1,10 @@
 // No catalog imports here. The catalog applies these overrides during initialization.
+export const SAMURAI="guerriero-samurai";
+export const SPIRIT=SAMURAI+"-spirito-combattivo";
+export const TIRELESS=SAMURAI+"-spirito-instancabile";
+export const COURT=SAMURAI+"-cortigiano-elegante";
+export const SAMURAI_SKILL=SAMURAI+"-competenza-bonus";
+export const RAPID=SAMURAI+"-colpo-rapido";
 export const CAVALIER="guerriero-cavaliere-errante";
 export const CAVALIER_SKILL=CAVALIER+"-competenza-bonus";
 export const MARK=CAVALIER+"-marchio-incrollabile";
@@ -73,11 +79,17 @@ const tashaFighter={defaultEnabled:false,classId:"guerriero",source:"tasha",sour
   trackingMode:"instant",targetMode:"self",activation:{primary:"passiva"},automationLevel:"assistita",
   runtimeSupport:{status:"not-automated",adapter:null,reason:"adapter-not-implemented"}};
 export const optionalFighterFeatures=[
-  ...[["addestrare","Addestrare Animali"],["storia","Storia"],["intuizione","Intuizione"],["intrattenere","Intrattenere"],
-    ["persuasione","Persuasione"],["lingua","Lingua a scelta"]].map(([id,name])=>({...tashaFighter,
-      id:CAVALIER_SKILL+"-"+id,name,minimumLevel:3,subclassId:CAVALIER,collection:"opzioni",source:"xanathar",
-      sourceLabel:"Guida Omnicomprensiva di Xanathar",page:30,parentFeatureId:CAVALIER_SKILL,optionGroup:CAVALIER_SKILL,
-      description:id==="lingua"?"Segna la lingua scelta nelle note.":"Competenza nelle prove di "+name+"."})),
+  ...[["int","Intelligenza"],["cha","Carisma"]].map(([id,name])=>({...tashaFighter,
+    id:COURT+"-"+id,name:"TS "+name+" se già competente in Saggezza",minimumLevel:7,
+    subclassId:SAMURAI,collection:"opzioni",source:"xanathar",sourceLabel:"Guida Omnicomprensiva di Xanathar",
+    page:31,parentFeatureId:COURT,optionGroup:COURT})),
+  ...[[CAVALIER,CAVALIER_SKILL,30],[SAMURAI,SAMURAI_SKILL,31]].flatMap(([subclassId,parentFeatureId,page])=>
+    [["addestrare","Addestrare Animali"],["storia","Storia"],["intuizione","Intuizione"],["intrattenere","Intrattenere"],
+    ["persuasione","Persuasione"],["lingua","Lingua a scelta"]]
+    .filter(([id])=>subclassId===CAVALIER || id!=="addestrare").map(([id,name])=>({...tashaFighter,
+      id:parentFeatureId+"-"+id,name,minimumLevel:3,subclassId,collection:"opzioni",source:"xanathar",
+      sourceLabel:"Guida Omnicomprensiva di Xanathar",page,parentFeatureId,optionGroup:parentFeatureId,
+      description:id==="lingua"?"Segna la lingua scelta nelle note.":"Competenza nelle prove di "+name+"."}))),
   ...[["arcana","Competenza in Arcano","skill"],["nature","Competenza in Natura","skill"],
     ["druidcraft","Artificio druidico","cantrip"],["prestidigitation","Prestidigitazione","cantrip"]]
     .map(([id,name,kind])=>({...tashaFighter,id:LORE+"-"+id,name,minimumLevel:3,subclassId:ARCHER,collection:"opzioni",
@@ -98,6 +110,13 @@ export const optionalFighterFeatures=[
 ];
 
 export function withFighterRules(feature) {
+  if (feature.id===SPIRIT) return {...feature,trackingMode:"active",duration:{rounds:null,timing:"turn-end"},
+    effectPlan:{kind:"condition",conditionName:feature.name,detail:"Vantaggio agli attacchi con arma fino a fine turno."},
+    completenessStatus:"implemented",runtimeSupport:{status:"implemented",adapter:"condition"},
+    description:"Vantaggio agli attacchi con arma nel tuo turno. Ottieni 5 PF temporanei, 10 dal 10° e 15 dal 15° livello da Guerriero."};
+  if (feature.id===RAPID) return {...feature,description:"Una volta nel tuo turno, in Attacchi rinuncia al vantaggio con l’azione Attacco per un altro attacco con arma contro lo stesso bersaglio."};
+  if (feature.id===COURT) return {...feature,description:"Aggiungi Saggezza a Carisma (Persuasione). Competenza nei TS Saggezza o, se già competente, in Intelligenza o Carisma a scelta."};
+  if (feature.id===TIRELESS) return {...feature,description:"Quando tiri iniziativa con Spirito Combattivo esaurito ne recuperi un uso."};
   if (feature.id===MARK) return {...feature,trackedResourcePoolIds:[MARK+"-usi"],
     description:"Colpendo in mischia marchi senza spesa. Entro 1,5 m il marchiato ha svantaggio contro altri. Se danneggia un altro, nel tuo prossimo turno scegli Marchio in Attacchi. L’attacco bonus ha vantaggio e aggiunge metà del livello da Guerriero ai danni."};
   if (feature.id===HOLD_LINE) return {...feature,activation:{primary:"reazione"},description:"Un movimento di almeno 1,5 m entro la portata provoca un attacco di opportunità. Quando lo colpisci con un attacco di opportunità la sua velocità diventa 0 fino a fine turno."};

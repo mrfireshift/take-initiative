@@ -21,7 +21,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G5 | Completato (G5a–G5c) | Cavaliere Mistico. Controllare armi legate, magia, attacchi bonus e spostamento. |
 | G6 | Completato (G6a–G6b) | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Completato (G7a–G7c) | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
-| G8 | Aperto | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
+| G8 | G8a completato | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
 | G9 | Aperto | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
 | G10 | Aperto | Ricontrollo delle tre fonti, multiclasse, importazione, riposi, Annulla e dubbi da discutere a fine revisione. |
 
@@ -130,3 +130,10 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - Applica il marchio sul colpo in mischia, lo rinnova o lo sostituisce e lo toglie quando il Cavaliere è incapacitato. Segnala lo svantaggio contro terzi entro 1,5 m. Le risoluzioni di attacchi e aree che registrano danni a terzi abilitano l’attacco speciale nel prossimo turno del Cavaliere. Per il danno al tavolo c’è una conferma in Attacchi.
 - L’attacco in mischia con vantaggio consuma azione bonus e un uso anche a vuoto. Al colpo aggiunge metà del livello da Guerriero arrotondata per difetto. [Prove](../../test/cavalier.test.js) di sostituzione, distanze, danno, risorse, incapacità e Annulla. In Chrome su host VTT di prova un Guerriero di livello 18 marchia con 8 danni e al turno successivo infligge 5 + 9. Il bersaglio passa da 30 a 22 e poi a 8 PF.
 - Entrambe le build riuscite. Su 7712 test, Owlbear ne supera 7703 e ne salta 9, VTT ne supera 7711 e ne salta uno.
+
+## G8a · Samurai fino al livello 15
+
+- La scheda conta la competenza o lingua, calcola Persuasione con Saggezza e applica il TS di Cortigiano Elegante. Se Saggezza è già coperta dalla prima classe o da Resiliente avvisa della scelta alternativa.
+- Spirito Combattivo usa l’azione bonus, una delle tre cariche e assegna 5, 10 o 15 PF temporanei senza ridurre quelli superiori. Il vantaggio sugli attacchi con arma dura fino a fine turno. Spirito Instancabile recupera un uso su conferma dell’iniziativa a riserva vuota.
+- Colpo Rapido conta il tiro senza vantaggio e offre l’attacco aggiuntivo contro lo stesso bersaglio, anche dopo un mancato. Una volta fra le due azioni. La dichiarazione manuale del danno per Marchio Incrollabile attende il prossimo turno del Cavaliere.
+- [Prove](../../test/samurai.test.js) di soglie, multiclasse, risorse, turni e Annulla. In Chrome su host VTT di prova Persuasione +10, 15 PF temporanei e attacco aggiuntivo dopo un mancato con il conteggio fermo a 1/3. Entrambe le build riuscite. Su 7716 test, Owlbear ne supera 7707 e ne salta 9, VTT ne supera 7715 e ne salta uno.

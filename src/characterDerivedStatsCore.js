@@ -12,6 +12,7 @@
 // A monster's sheet keeps its stat block's values.
 import { ABILITY_MODIFIERS_FIELD, abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { FEATS_FIELD, sanitizeFeats } from "./featCatalog.js";
+import { COURT, SAMURAI, SAMURAI_SKILL } from "./classProgression.js";
 import { MONSTER_PROFILE_FIELD } from "./monsterProfileCore.js";
 
 export function sanitizeMonkEquipment(value) {
@@ -98,6 +99,24 @@ function proficientSaves(characterBuild, feats) {
   return saves;
 }
 
+function hasCourt(profile) {
+  return profile?.characterBuild?.some(c=>c.classId==="guerriero" && c.subclassId===SAMURAI && c.level>=7)
+    && (!profile.classFeaturesConfigured || new Set(profile.enabledClassFeatureIds).has(COURT));
+}
+
+export function needsCourtSave(profile) {
+  return hasCourt(profile) && proficientSaves(profile.characterBuild,profile[FEATS_FIELD]).has("wis");
+}
+
+export function courtierPersuasion(profile) {
+  if (!hasCourt(profile)) return null;
+  const ids=new Set(profile.enabledClassFeatureIds);
+  const proficient=ids.has(SAMURAI_SKILL+"-persuasione") || ids.has("warlock-suppliche-occulte-influenza-seducente");
+  const wis=abilityModifier(profile.abilityModifiers,"wis"), cha=abilityModifier(profile.abilityModifiers,"cha");
+  const proficiency=proficient ? proficiencyBonusForLevel(totalCharacterLevel(profile.characterBuild)) : 0;
+  return {proficient,bonus:wis===null || cha===null ? null : cha+wis+proficiency};
+}
+
 // What the tables give the sheet: null for a monster's sheet or without a level. Each value null when it cannot be
 // computed (its modifier missing, no spellcasting class).
 export function derivedCharacterStats(profile) {
@@ -107,6 +126,11 @@ export function derivedCharacterStats(profile) {
   const modifiers = profile[ABILITY_MODIFIERS_FIELD];
   const other = sanitizeOtherBonuses(profile[OTHER_BONUSES_FIELD]);
   const saves = proficientSaves(profile.characterBuild, profile[FEATS_FIELD]);
+  if (hasCourt(profile)) {
+    const ids=new Set(profile.enabledClassFeatureIds);
+    const key=saves.has("wis") ? ["int","cha"].find(k=>ids.has(COURT+"-"+k)) : "wis";
+    if (key) saves.add(key);
+  }
   const savingThrows = Object.fromEntries(SAVE_KEYS.map((key) => {
     const modifier = abilityModifier(modifiers, key);
     return [key, modifier === null ? null : modifier + (saves.has(key) ? proficiency : 0) + (other.savingThrows || 0)];
