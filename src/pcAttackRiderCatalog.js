@@ -67,7 +67,7 @@ export const PC_ATTACK_RIDERS = Object.freeze([
   // Call the Hunt (Path of the Beast): the creatures who joined the hunt get 1d6 once per turn. grantedByCondition: the
   // rider is offered to any attacker with the pill, whatever its own class features.
   Object.freeze({ id: "barbaro-cammino-della-bestia-chiamata-alla-caccia", label: "Chiamata alla Caccia", dice: Object.freeze({ fixed: "1d6" }),
-    type: "weapon", limit: ONCE_PER_TURN, grantedByCondition: "Chiamata alla Caccia" }),
+    type: "weapon", anyAttack:true, requires:Object.freeze({attackRoll:true}), limit: ONCE_PER_OWN_TURN, grantedByCondition: "Chiamata alla Caccia" }),
   // Foe Slayer (revised ranger, 20th level): the Wisdom modifier to the damage, once on each of the ranger's turns.
   Object.freeze({ id: "ranger-revised-sterminatore-di-nemici", label: "Sterminatore di Nemici", dice: Object.freeze({ ability: "wis", minimum: 0 }),
     type: "weapon", limit: ONCE_PER_OWN_TURN }),

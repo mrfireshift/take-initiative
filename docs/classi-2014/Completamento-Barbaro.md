@@ -26,7 +26,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Completato (BA7a1–BA7c3) | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Completato | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
-| BA9 | BA9a1–BA9a2 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
+| BA9 | BA9a1–BA9a3 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
 
 ## BA1 · Difesa Senza Armatura e Movimento Veloce
@@ -200,3 +200,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - Con la Coda attiva le console propongono la reazione prima dei danni entro 3 m. Il giocatore conferma di vedere l'attaccante. Il d8 aumenta la CA solo per il colpo, tenendo conto dei bonus noti. Se si indica il totale del tiro la console può segnare Mancato, tranne sul critico. Annulla restituisce la reazione.
 - In Capacità si registra la scelta fatta al riposo. Nuoto e Scalata seguono la velocità di cammino. Il salto traduce il totale di Atletica in metri una volta per turno. Il tavolo decide il percorso, gestisce la respirazione e conferma quando avviene il riposo. Riposo breve e lungo cancellano la scelta precedente anche in gruppo.
 - [Prove](../../test/barbarianRage.test.js). Nel VTT di sviluppo Nuoto resta attivo mentre la Coda trasforma un 21 in Mancato, da CA 18 a 22. Risultano 0 danni e una reazione spesa. Entrambe le build riuscite. Su 7825 test, Owlbear ne supera 7816 e ne salta 9, VTT ne supera 7824 e ne salta uno.
+
+## BA9a3 · Chiamata alla Caccia
+
+- All'ingresso in Ira il Barbaro invita altre creature visibili e consenzienti entro 9 m. Il tavolo conferma vista e consenso. Il limite è il modificatore di Costituzione, minimo uno. Ogni partecipante concede 5 PF temporanei al Barbaro. La Chiamata consuma un uso su competenza per riposo lungo.
+- In Attacchi ogni invitato può aggiungere 1d6 ai danni una volta nel proprio turno finché dura l'Ira. Vale anche per un attacco con incantesimo. Restano esclusi gli effetti automatici e i tiri salvezza. Annulla ripristina la disponibilità.
+- [Prove](../../test/barbarianRage.test.js). Entrambe le build riuscite. Su 7827 test, Owlbear ne supera 7818 e ne salta 9, VTT ne supera 7826 e ne salta uno.

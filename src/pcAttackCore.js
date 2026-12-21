@@ -57,7 +57,7 @@ import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { frostBonus } from "./runeKnight.js";
 import { rageImmunities, hasEffectiveCondition } from "./conditionRulesCore.js";
-import { BITE, naturalAttack, beastAttack, biteHealing } from "./beastForm.js";
+import { HUNT, huntRollError, BITE, naturalAttack, beastAttack, biteHealing } from "./beastForm.js";
 import { rageActivityFields, rageCastingBlock } from "./barbarianRage.js";
 import { warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkBonusPlan, monkStrike } from "./monkTurn.js";
 import { coverSave, STRIKE, ADEPT, withThrust } from "./psiWarrior.js";
@@ -865,6 +865,7 @@ function targetNotActedYet(turnState, targetId) {
 }
 
 function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round, turnState = null }) {
+  if (rider.id===HUNT && (attack.spell?.delivery==="auto" || attack.breath)) return "Serve un tiro per colpire.";
   if (rider.id===DIVINE_FURY && pcAttackSave(attack)) return "Solo con un tiro per colpire.";
   if (rider.id === "barbaro-ira") {
     if (sourceItem?.metadata?.[META_KEY]?.initiativeCard?.barbarianEquipment==="heavy") return "Nessun bonus in armatura pesante.";
@@ -923,7 +924,7 @@ function riderOptionsFor(attack, { sourceItem, targetItem = null, turnState = nu
   const uses = currentRiderUses(sourceMeta, turn?.turnKey);
   const weaponTypes = [...new Set(attack.components.map((component) => component.type))];
   // The attacker's riders, and those a pill grants whatever its class features (Call the Hunt on a willing ally).
-  const own = pcAttackRidersForCard(card);
+  const own = pcAttackRidersForCard(card).filter(r=>!r.grantedByCondition);
   const granted = PC_ATTACK_RIDERS.filter((rider) => rider.grantedByCondition && !own.includes(rider)
     && conditionInstancesOf(sourceItem).some((instance) => instance?.active !== false && instance?.condition === rider.grantedByCondition));
   const spellOptions = PC_ATTACK_SPELL_RIDERS.map((rider) => spellRiderOptionFor(rider, { attack, sourceItem, targetItem, turn, uses,
@@ -1674,6 +1675,7 @@ export function pcAttackPreview({
     if (!option.available) return `${option.label}: ${option.reason}`;
     if (option.rollBonus!=null && validAmount(rider.amount)) return option.types.includes(rider.type)
       ? divineRollBlocker(option,rider.amount,outcome==="critical") : "Verifica il tipo di Furia Divina.";
+    if (rider.id===HUNT && (huntRollError(rider,outcome) || !total)) return huntRollError(rider,outcome) || "Chiamata alla Caccia richiede danni.";
     if (option.fixedAmount!=null && Number(rider.amount)!==option.fixedAmount) return "Verifica il bonus dell’Ira.";
     if (option.slotLevels && !option.slotLevels.includes(rider.slotLevel)) return `${option.label}: scegli il livello dello slot.`;
     return option.types.includes(rider.type) ? "" : `${option.label}: scegli il tipo di danno.`;
@@ -1867,7 +1869,7 @@ export function buildPcAttackMutation({
     if (!option.available) throw new Error(`${option.label}: ${option.reason} Riapri l'attacco.`);
     if (option.fixedAmount!=null && Number(request.amount)!==option.fixedAmount) throw new Error("Verifica il bonus dell’Ira.");
     if (!option.types.includes(request.type)) throw new Error(`${option.label}: tipo di danno non valido.`);
-    const rollError=divineRollBlocker(option,request.amount,outcome==="critical");
+    const rollError=huntRollError(request,outcome) || divineRollBlocker(option,request.amount,outcome==="critical");
     if (rollError) throw new Error(rollError);
     // A smite needs one of its slot levels; the bonus and the on-hit effect exist only where the rider has them.
     const slotLevel = option.slotLevels ? request.slotLevel : null;
@@ -1980,6 +1982,7 @@ export function buildPcAttackMutation({
     ? adjustForDamageReactions({ components, inputs: defendedInputs, factor, reactions: reactionsOnTarget }).records
       .map((record) => ({ id: targetItem.id, ...record })) : [];
   const requestedDamage = damageComponents.reduce((sum, component) => sum + component.amount, 0);
+  if (!requestedDamage && chosenRiders.some(r=>r.id===HUNT)) throw new Error("Chiamata alla Caccia richiede danni.");
   const heavyArmorRecord = heavy?.reduction?.amount > 0 ? { name: HEAVY_ARMOR_MASTER_NAME, ...heavy.reduction }
     : heavy?.off ? { name: HEAVY_ARMOR_MASTER_NAME, off: true } : null;
   const targetMeta = targetItem.metadata?.[META_KEY] || {};

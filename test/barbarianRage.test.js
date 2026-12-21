@@ -859,3 +859,60 @@ test("BA9a2 · salto dopo il riposo, estensione in metri e un solo uso nel turno
   await undo();
   assert.equal(await runtime.bestialAdaptation("b","jump",20),6);
 });
+
+const hunt=beast+"-chiamata-alla-caccia";
+const callHunt=targetIds=>runtime.activateClassFeature({sourceId:"b",featureId:hunt,targetIds});
+async function huntScene(con=3) {
+  await beastScene(null,14);
+  meta("b").initiativeCard.enabledClassFeatureIds.push(hunt);
+  meta("b").initiativeCard.abilityModifiers.con=con;
+  sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
+  sdk.scene.items.getItemBounds=async()=>null;
+  items.push(token("a",{hp:10,hpMax:10,attitude:"ally",inInitiative:true}));
+}
+test("BA9a3 · Chiamata alla Caccia, scelta all’ingresso, limite di Cos, distanza e usi",async()=>{
+  await huntScene(-1);
+  await assert.rejects(callHunt(["a","t"]));
+  await assert.rejects(callHunt(["b"]));
+  items[1].position.x=900;
+  await assert.rejects(callHunt(["t"]));
+  await setTurn(after);
+  await assert.rejects(callHunt(["a"]),/entrando in Ira/);
+  await huntScene();
+  await callHunt(["a","t"]);
+  const spent=()=>meta("b").classFeatureState?.resources?.[hunt+"-usi"]?.current;
+  assert.equal(spent(),4);
+  assert.equal(meta("b").tempHp,10);
+  assert.ok(!meta("t").tempHp);
+  assert.ok(meta("t").conditions.instances.some(c=>c.effectId===hunt));
+  await assert.rejects(callHunt(["a"]));
+  await undo();
+  assert.ok(!meta("b").tempHp);
+  assert.ok(!meta("t").conditions?.instances?.some(c=>c.effectId===hunt));
+  await callHunt(["t"]);
+  await endB();
+  assert.ok(!meta("t").conditions?.instances?.some(c=>c.effectId===hunt));
+  await runtime.shortRestClassFeatureResources("b");
+  assert.equal(spent(),4);
+  await runtime.resetClassFeatureResources("b");
+  assert.equal(spent(),5);
+});
+test("BA9a3 · il dado è solo per chi ha accettato, una volta nel proprio turno su tiro per colpire",async()=>{
+  await huntScene();
+  const extra=(actor,other,turnState,action=sword)=>pcAttackRiderOptions({sourceItem:actor,targetItem:other,turnState,action}).find(r=>r.id===hunt);
+  await callHunt(["t"]);
+  assert.ok(!extra(items[0],items[1],turn)?.available);
+  assert.ok(!extra(items[1],items[0],turn)?.available);
+  await setTurn(off);
+  assert.ok(extra(items[1],items[0],off)?.available);
+  const grant=(amount,outcome="hit")=>({...naturalArgs(sword,"",outcome,off),sourceItem:items[1],targetItem:items[0],
+    componentAmounts:{c1:6,c2:1},amounts:{c1:6,c2:1},riders:[{id:hunt,type:sword.components[0].type,amount}]});
+  assert.equal(pcAttackPreview(grant(6)).ready,true);
+  assert.equal(pcAttackPreview(grant(7)).ready,false);
+  assert.throws(()=>buildPcAttackMutation(grant(7)),/Caccia/);
+  const attack=buildPcAttackMutation(grant(4));
+  await apply(attack.operations,attack.options);
+  assert.ok(!extra(items[1],items[0],off)?.available);
+  await undo();
+  assert.ok(extra(items[1],items[0],off)?.available);
+});

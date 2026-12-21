@@ -38,7 +38,7 @@ import {
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { PRESENCE, IMMUNE, checkPresenceTarget, presenceCheck } from "./berserker.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
-import { FORM, TAIL, SOUL, ADAPTATIONS, beastChoice, jumpId, soulName, soulRest } from "./beastForm.js";
+import { FORM, HUNT, TAIL, SOUL, ADAPTATIONS, beastChoice, jumpId, soulName, soulRest } from "./beastForm.js";
 import { POUNCE } from "./barbarianOptions.js";
 import { BEYOND, beyondDeath, FANATIC, ZEALOUS } from "./zealot.js";
 import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, PULSE, stormStats, stormPulseChanges } from "./stormHerald.js";
@@ -2461,6 +2461,12 @@ export async function activateClassFeature({
     throw new Error("Concentrazione Fanatica richiede Ira attiva.");
   if (feature.id===ZEALOUS && astralState(sourceItem).blocked) throw new Error("Non puoi gridare mentre sei incapacitato.");
   if (feature.id==="barbaro-ira" && astralState(sourceItem).blocked) throw new Error("Non puoi entrare in Ira mentre sei incapacitato.");
+  if (feature.id===HUNT) {
+    if (conditionInstancesForMeta(sourceItem.metadata?.[META_KEY]).some(c=>c.active!==false && c.condition==="Accecato"))
+      throw new Error("Per la Caccia devi vedere le creature scelte.");
+    const maxTargets=Math.max(1,abilityModifier(profile.abilityModifiers,"con")??1);
+    feature={...feature,targeting:{...feature.targeting,maxTargets}};
+  }
   if (feature.id===BULWARK) {
     if (astralState(sourceItem).blocked) throw new Error("Non puoi usare il Baluardo mentre sei incapacitato.");
     const maxTargets=Math.max(1,abilityModifier(profile.abilityModifiers,"int")??1);
@@ -2706,12 +2712,12 @@ export async function activateClassFeature({
   }
   const turnState = await currentTurnState();
   const round = turnState.round;
-  if (feature.id===FORM) {
+  if (feature.id===FORM || feature.id===HUNT) {
     const active=activeClassFeatureInstances(getClassFeatureState(sourceItem),round);
     const parent=active.find(f=>f.featureId==="barbaro-ira");
     if (!parent || (turnState.turnKey && parent.startedTurnKey!==turnState.turnKey))
-      throw new Error("Scegli la forma entrando in Ira.");
-    if (active.some(f=>f.featureId===FORM)) throw new Error("Forma già scelta per questa Ira.");
+      throw new Error("Scegli "+feature.name+" entrando in Ira.");
+    if (active.some(f=>f.featureId===feature.id)) throw new Error(feature.name+" già scelta per questa Ira.");
   }
   const instanceId = createInstanceId();
   let activation = null;
@@ -2980,7 +2986,7 @@ export async function activateClassFeature({
       kind: "class-feature",
       label: `Capacità: ${feature.name}`,
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(stone || reckless || presence || (feature.id===FORM && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(stone || reckless || presence || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,

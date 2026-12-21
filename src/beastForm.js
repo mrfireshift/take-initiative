@@ -60,3 +60,5 @@ export function soulRest(item) {
     .map(c=>({itemId:item.id,instanceId:c.id}));
   return removals.length?[{type:"condition:remove-instances",removals}]:[];
 }
+
+export { HUNT, huntRollError } from "./beastOptions.js";
