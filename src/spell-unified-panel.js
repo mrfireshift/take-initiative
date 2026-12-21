@@ -3,6 +3,7 @@ import { canResumeCast, castResumeLabel, reactionTurn } from "./spellReactionRes
 import { glyphControls } from "./glyphVisual.js";
 import { askGame } from "./gameQuestion.js";
 import { ID } from "./constants.js";
+import { rageCastingBlock } from "./barbarianRage.js";
 import {
   buildSpellUnifiedPanelContract,
   changeSpellPanelActiveAction,
@@ -648,6 +649,11 @@ export function bootSpellUnifiedPanel(
     const [caster] = await OBR.scene.items.getItems([state.session.casterId]).catch(() => []);
     if (!sceneLifecycle.isCurrent(operation)) return null;
     const meta = caster?.metadata?.[`${ID}/meta`] || {};
+    const block = rageCastingBlock(meta);
+    if (block) {
+      patchSession({ feedback: { state:"error", message:block } }, { clearFeedback:false });
+      return null;
+    }
     const quickActionId = String(route?.quickActionId || "").trim();
     const quickAction = quickActionId
       ? sanitizeQuickActions(meta.initiativeCard?.quickActions, { limit: 64, attackLimit: 64 })

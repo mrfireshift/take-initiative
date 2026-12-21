@@ -4,6 +4,7 @@
 import { reactionTurn } from "./spellReactionResume.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { rageCastingBlock } from "./barbarianRage.js";
 import { getSpellDefinition } from "./spells-srd.js";
 import { sanitizeQuickActions } from "./quickActionsCore.js";
 import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
@@ -90,6 +91,8 @@ export async function castCounterspell(selection = {}, { confirm = () => false }
   if (targetId && !target) return { status: "invalid", message: "Bersaglio non disponibile." };
   if (!caster) return { status: "invalid", message: "Il lanciatore non è più sulla scena." };
   const card = metaOf(caster).initiativeCard || {};
+  const block = rageCastingBlock(metaOf(caster));
+  if (block) return { status:"invalid", message:block };
   const slot = selection.slot || { source: "none", level: COUNTERSPELL_BASE_LEVEL };
   const cost = planSpellCastCost({
     action: quickActionOf(caster, selection.quickActionId),

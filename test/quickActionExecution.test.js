@@ -279,3 +279,11 @@ test("a selection out of the initiative sends the spell to the panel, with its r
   assert.equal(result.route.request.casterId, "caster");
   assert.equal(result.route.request.quickActionId, "spellbook:goodberry");
 });
+
+test("BA2d · azione rapida, ricontrollo dell’Ira sul lanciatore prima di spendere",async()=>{
+  resetScene();
+  const sourceItem=structuredClone(sceneItems.get("caster"));
+  sceneItems.get("caster").metadata[META_KEY].conditions={instances:[{type:"class-feature",effectId:"barbaro-ira",active:true}]};
+  await assert.rejects(executeDirectQuickAction({action:action(5),sourceItem,selectedTargetIds:["target-a"]}),/Ira/);
+  assert.equal(areaCalls.length,0);
+});

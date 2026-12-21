@@ -18,6 +18,7 @@
 //   console off turn, and the attack registered with the reaction removes it (pcAttackExecution.js).
 // Pure: no SDK, DOM or runtime state.
 import { ID } from "./constants.js";
+import { rageCastingBlock } from "./barbarianRage.js";
 import { bossConditionAppliedAt, bossGroupConditionInstanceId, bossMetadataSnapshot } from "./bossActionExecutionCore.js";
 import { PC_ATTACK_HISTORY_KIND, PC_ATTACK_STATE_FIELD, PC_ATTACK_STATE_VERSION, pcAttackSave, pcAttackSpellRangeNote } from "./pcAttackCore.js";
 import { NEXT_OWN_TURN_START_EXPIRY, READIED_ACTION_CONDITION, conditionInstancesNamed, initiativeTurnCreatureId } from "./reactionTrackerCore.js";
@@ -309,6 +310,7 @@ export function buildPcReadiedSpellMutation({ sourceItem, spellId = "", slotLeve
   if (!spell || !spellCanBeReadied(spell)) throw new Error("Si prepara solo un incantesimo da 1 azione.");
   const meta = sourceItem.metadata?.[`${ID}/meta`] || {};
   const card = meta.initiativeCard || {};
+  if (rageCastingBlock(meta)) throw new Error(rageCastingBlock(meta));
   const cost = planSpellCastCost({ sourceId: sourceItem.id, characterBuild: card.characterBuild, abilityModifiers: card.abilityModifiers || null,
     resources: meta.classFeatureState?.resources || {}, spellLevel: spell.level, slotLevel, source: pact ? "pact" : "", phase: "prepare" });
   if (cost.exhausted && !castWithoutSlot) throw new Error(`${cost.message} Conferma la preparazione senza slot.`);

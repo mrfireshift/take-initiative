@@ -53,7 +53,7 @@ import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { frostBonus } from "./runeKnight.js";
-import { rageActivityFields } from "./barbarianRage.js";
+import { rageActivityFields, rageCastingBlock } from "./barbarianRage.js";
 import { warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkStrike } from "./monkTurn.js";
 import { coverSave, STRIKE, ADEPT, withThrust } from "./psiWarrior.js";
 import { commandDamage, maneuverBlocker, pushingAttack } from "./battleMaster.js";
@@ -621,6 +621,7 @@ export function pcAttackSpellCastPlan({ attack, sourceItem, targetItem = null, s
     && (live.index < live.total || live.leapPending === true);
   // A readied spell going off (lot T6d): a new cast at the hold's slot, already spent; its next rays go on as any cast's.
   const release = continuing ? null : pcAttackReadiedRelease({ sourceItem, spellId: spell.spellId, turnState });
+  if (!continuing && !release && rageCastingBlock(sourceMeta)) return blocked(rageCastingBlock(sourceMeta));
   const requested = Math.floor(Number(release ? Math.max(spell.level, release.slotLevel || spell.level) : spellCast?.slotLevel));
   const slotLevel = continuing ? live.slotLevel : (Number.isInteger(requested) && requested >= spell.level && requested <= 9 ? requested : null);
   if (!slotLevel) return blocked("Scegli il livello dello slot.");
@@ -1531,6 +1532,8 @@ export function pcAttackPreview({
   // A leveled spell (lotto L4): the type picked, and the cast this registration opens or continues.
   const baseAttack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round);
   const attack = monkStrike(baseAttack,sourceItem?.metadata?.[META_KEY]?.initiativeCard || {},monkAbility);
+  const castingBlock = (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem?.metadata?.[META_KEY]);
+  if (castingBlock) return {ready:false,blocker:castingBlock,defenses:[],profileDefenses:{},total:0,hp:null};
   const aim = attackFocus(sourceItem,targetItem,focus,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   const kensei = kenseiAttack(sourceItem,attack,turnState,monkMode,outcome,{shotRoll,parryId,accuracy});
   const style = fightingStyleDamage(sourceItem?.metadata?.[META_KEY]?.initiativeCard,attack);
@@ -1760,6 +1763,8 @@ export function buildPcAttackMutation({
     : pcAttackAction(action).source?.kind === "spell" ? "Incantesimo non disponibile per questa azione." : "Trucchetto non disponibile per questa azione.");
   const baseAttack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round);
   const attack = monkStrike(baseAttack, sourceItem.metadata?.[META_KEY]?.initiativeCard || {}, monkAbility);
+  const castingBlock = (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem.metadata?.[META_KEY]);
+  if (castingBlock) throw new Error(castingBlock);
   if (monkAbility && attack === baseAttack) throw new Error("Arti Marziali non disponibili. Verifica equipaggiamento e modificatori.");
   const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, useReaction || vigilant || weaponCantrip || attackMode,targetItem.id,targetItem);
   if (monk.reason) throw new Error(monk.reason);
@@ -2661,6 +2666,8 @@ export function pcAttackAreaPreview({
 } = {}) {
   const raw = pcAttackResolvedAction(action, spellId, attackMode);
   const attack = pcAttackMagicArrow(raw,sourceItem?.metadata?.[META_KEY]?.initiativeCard) ? {...raw,magical:true} : raw;
+  const castingBlock = attack?.cantrip && rageCastingBlock(sourceItem?.metadata?.[META_KEY]);
+  if (castingBlock) return {ready:false,blocker:castingBlock,rows:[],total:0};
   if (!attack?.area) return { ready: false, blocker: "Non è un attacco ad area.", rows: [], total: 0 };
   const card = sourceItem?.metadata?.[META_KEY]?.initiativeCard || {};
   const chosen = (Array.isArray(members) ? members : []).filter((member) => member?.item);
@@ -2737,6 +2744,8 @@ export function buildPcAttackAreaMutation({
   if (!pcAttackAction(action)) throw new Error("Azione rapida di attacco non valida.");
   const raw = pcAttackResolvedAction(action, spellId, attackMode);
   const attack = pcAttackMagicArrow(raw,sourceItem.metadata?.[META_KEY]?.initiativeCard) ? {...raw,magical:true} : raw;
+  const castingBlock = attack?.cantrip && rageCastingBlock(sourceItem.metadata?.[META_KEY]);
+  if (castingBlock) throw new Error(castingBlock);
   if (!attack?.area) throw new Error("Non è un attacco ad area: riapri l'attacco.");
   const list = Array.isArray(members) ? members : [];
   if (!list.length) throw new Error("Scegli le creature dell'area.");

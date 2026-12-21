@@ -200,3 +200,33 @@ test("BA2c · mischia su Forza, bonus fisso per livello di classe anche su criti
     assert.ok(!option().available);
   }
 });
+
+const {pcAttackAreaPreview,buildPcAttackAreaMutation}=await import("../src/pcAttackCore.js");
+const {buildPcReadiedSpellMutation}=await import("../src/pcAttackTurnActionCore.js");
+const {castCounterspell}=await import("../src/counterspellRuntime.js");
+const {reactionSpellAvailable}=await import("../src/reactionCandidatesCore.js");
+test("BA2d · l’Ira impedisce nuovi lanci gratuiti, con slot, preparati o di reazione",async()=>{
+  await scene(3);
+  const c=meta("b").initiativeCard;
+  c.characterBuild.push({classId:"mago",level:5});
+  const action={id:"cantrip",label:"Trucchetto",kind:"attack",source:{kind:"cantrip"}};
+  const leveled={id:"bolt",label:"Dardo",kind:"attack",source:{kind:"spell",spellIds:["guiding-bolt"]}};
+  c.quickActions=[action,leveled,{id:"r",kind:"spell",spellId:"shield",targetMode:"self",cost:"free",label:"Scudo"}];
+  await use();
+  const args={action,spellId:"fire-bolt",turnState:turn,sourceItem:items[0],targetItem:items[1],outcome:"hit",attackInstanceId:"ray",
+    componentAmounts:{c1:10},amounts:{c1:10}};
+  const area={...args,spellId:"xanathar-parola-radiosa",members:[{item:items[1],outcome:"failed"}]};
+  for(const a of [args,{...args,action:leveled,spellId:"guiding-bolt",spellCast:{castId:"x",slotLevel:1}}]){
+    assert.match(pcAttackPreview(a).blocker,/Ira/);
+    assert.throws(()=>buildPcAttackMutation(a),/Ira/);
+  }
+  assert.match(pcAttackAreaPreview(area).blocker,/Ira/);
+  assert.throws(()=>buildPcAttackAreaMutation(area),/Ira/);
+  assert.throws(()=>buildPcReadiedSpellMutation({...args,instanceId:"ready"}),/Ira/);
+  assert.equal(reactionSpellAvailable(items[0],"shield"),false);
+  assert.match((await castCounterspell({casterId:"b"})).message,/Ira/);
+  assert.deepEqual(Object.keys(meta("b").classFeatureState.resources),[pool]);
+  await runtime.deactivateClassFeature("b",active().instanceId);
+  assert.ok(reactionSpellAvailable(items[0],"shield"));
+  assert.ok(pcAttackPreview({...args,sourceItem:items[0]}).ready);
+});

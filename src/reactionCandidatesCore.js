@@ -15,6 +15,7 @@
 // The options then drop the triggers and the creatures switched off and the reactions muted ("Non chiedere più").
 import { astralState } from "./monkAstral.js";
 import { ID } from "./constants.js";
+import { rageCastingBlock } from "./barbarianRage.js";
 import { vigilantAvailable } from "./cavalier.js";
 import { hasReactionUsed, reactionBlocked } from "./reactionTrackerCore.js";
 import { conditionKey, hasEffectiveCondition } from "./conditionRulesCore.js";
@@ -143,6 +144,7 @@ function hasActiveSpell(item, spellId) {
 // plugin (a monster, an innate spell: the GM knows). Only a creature whose slots are all spent is kept out.
 export function reactionSpellAvailable(item, spellId, slotLevel = 1) {
   const meta = metaOf(item);
+  if (rageCastingBlock(meta)) return false;
   const card = meta.initiativeCard || {};
   const resources = meta[CLASS_FEATURE_STATE_FIELD]?.resources || {};
   const actions = (Array.isArray(card.quickActions) ? card.quickActions : []).map((action) => sanitizeQuickAction(action))

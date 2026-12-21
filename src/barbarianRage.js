@@ -1,6 +1,12 @@
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { ZERO_HP_UNCONSCIOUS_TYPE } from "./hpConditionRulesCore.js";
 
+export function rageCastingBlock(meta) {
+  const pills = meta?.conditions?.instances ?? meta?.conditions;
+  return Array.isArray(pills) && pills.some(c=>c?.active!==false && c?.type==="class-feature" && c.effectId==="barbaro-ira")
+    ? "Durante l’Ira non puoi lanciare incantesimi." : "";
+}
+
 // Death and unconsciousness end Rage. The automatic marker at 0 HP must leave
 // time for Relentless Rage, or for the Zealot's Rage Beyond Death.
 export function rageEnds(conditions,card) {

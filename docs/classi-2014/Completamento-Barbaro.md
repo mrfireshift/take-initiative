@@ -19,7 +19,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | Lotto | Stato | Criterio di verifica |
 |---|---|---|
 | BA1 | Completato | CA con o senza scudo, ordine delle classi e velocità in mappa. |
-| BA2 | BA2a–BA2c completati | Ira, azione bonus, durata, concentrazione, attacchi, danni subiti e uscita anticipata. |
+| BA2 | Completato (BA2a–BA2d) | Ira, azione bonus, durata, concentrazione, attacchi, danni subiti e uscita anticipata. |
 | BA3 | Aperto | Attacco Irruento, Percezione del Pericolo, Istinto Ferino e dadi di Critico Brutale. |
 | BA4 | Aperto | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
 | BA5 | Aperto | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
@@ -52,3 +52,8 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - Configurare la caratteristica degli attacchi in mischia. Con Forza la console seleziona il bonus dell’Ira e lo compila con 2, 3 o 4 punti al livello di Barbaro 1, 9 o 16. Il bonus resta fisso su critico e si può deselezionare se è già incluso nel totale. La console verifica di nuovo l’importo alla conferma.
 - Per le vecchie armi senza indicazione rimane la spunta manuale con il valore calcolato. Con altra caratteristica, a distanza o in armatura pesante il bonus è escluso. Le Arti Marziali comunicano la caratteristica usata per il colpo.
 - [Prove](../../test/barbarianRage.test.js) di mischia, livelli, multiclasse, importi e Annulla. In Chrome sul VTT un Barbaro di 15° ha inflitto 8 + 3 danni, da 30 a 19 PF. Entrambe le build riuscite. Su 7754 test, Owlbear ne supera 7745 e ne salta 9, VTT ne supera 7753 e ne salta uno.
+
+## BA2d · Incantesimi in Ira
+
+- Il pannello incantesimi, le azioni rapide, gli attacchi, la preparazione e le reazioni controllano l’Ira anche alla conferma. Entrare in Ira interrompe la concentrazione. Restano risolvibili gli effetti di incantesimi già lanciati che non la richiedono.
+- [Prove](../../test/barbarianRage.test.js) di attacco e di [lancio rapido](../../test/quickActionExecution.test.js). In Chrome sul VTT un Barbaro 15 / Mago 5 in Ira ha scelto bersaglio, colpo e danni per Dardo di Fuoco. Il comando è rimasto disabilitato con la motivazione visibile. Entrambe le build riuscite. Su 7756 test, Owlbear ne supera 7747 e ne salta 9, VTT ne supera 7755 e ne salta uno.
