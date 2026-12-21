@@ -3,6 +3,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import { hasCapability, spatial, words as platformWords } from "#platform";
 import { ID } from "./constants.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
+import { fightingStyleDamage, greatWeaponDice, rollGreatWeapon } from "./fightingStyle.js";
 import { accuracyAvailable, kenseiBonus, kenseiShot, parryWeapons } from "./monkKensei.js";
 import { canCountAttacks, luckAvailable, focusResult, monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
@@ -3099,6 +3100,26 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       // No damage to enter on a miss or a passed save (half on a passed save with Potent Cantrip).
       input.disabled=busy || !!draft.outcome && pcAttackDamageFactor(attack,draft.outcome,attackerCard())==="zero";
       input.addEventListener("input",()=>{draft.amounts[component.id]=input.value.trim();renderState();});
+      if (index===0 && attack.fightingStyle) {
+        const style=fightingStyleDamage(attackerCard(),attack);
+        if (style.note) body.append(node("div",style.note+(style.great?"":" ai danni · inserisci il totale senza questo modificatore."),"component-meta"));
+        const critical=draft.outcome==="critical";
+        if (style.great && (critical || draft.outcome==="hit") && greatWeaponDice(component.formula,critical)) {
+          const roll=node("button","Tira con Armi Possenti","target-select");
+          const detail=node("div","","component-meta");
+          roll.type="button";
+          roll.addEventListener("click",()=>{
+            if (busy || invalidated || input.disabled) return;
+            const result=rollGreatWeapon(component.formula,critical);
+            detail.textContent=result.original.map((n,i)=>n<=2?n+"→"+result.final[i]:n).join(", ")+" · totale "+result.total;
+            input.value=String(result.total);
+            draft.amounts[component.id]=input.value;
+            renderState();
+          });
+          input.addEventListener("input",()=>{detail.textContent="";});
+          body.append(roll,detail);
+        }
+      }
       return componentRow(null,body,input);
     }),...(attack?.mode?[modeRow(attack)]:[]));
     updateDamageMeta();

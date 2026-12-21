@@ -49,6 +49,7 @@ import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkStrike } from "./monkTurn.js";
+import { fightingStyleDamage } from "./fightingStyle.js";
 import { kenseiAttack, kenseiWeapon, parryInstance } from "./monkKensei.js";
 import { mercyActivation } from "./monkMercy.js";
 import { astralState } from "./monkAstral.js";
@@ -731,6 +732,11 @@ export function pcAttackRollBonus(attack, card = {}) {
 // (weaponAttackBonusFromDamage). A monster's attack has only the bonus its stat block prints.
 function pcAttackWeaponBonus(attack, card) {
   if (attack.source || attack.mode || card?.monster) return null;
+  if (attack.fightingStyle?.startsWith("off-")) {
+    const style=fightingStyleDamage(card,attack);
+    const proficiency=proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild));
+    if (style.ability && proficiency!==null) return style.bonus + proficiency;
+  }
   return weaponAttackBonusFromDamage(card, attack);
 }
 
@@ -1502,7 +1508,8 @@ export function pcAttackPreview({
   const attack = monkStrike(baseAttack,sourceItem?.metadata?.[META_KEY]?.initiativeCard || {},monkAbility);
   const aim = attackFocus(sourceItem,targetItem,focus,outcome,pcAttackOutcomesFor(attack).includes("miss"));
   const kensei = kenseiAttack(sourceItem,attack,turnState,monkMode,outcome,{shotRoll,parryId,accuracy});
-  const reason = kensei.reason || aim.reason || (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss"))
+  const style = fightingStyleDamage(sourceItem?.metadata?.[META_KEY]?.initiativeCard,attack);
+  const reason = style.reason || kensei.reason || aim.reason || (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss"))
     ? "Fortuna dell’Ubriacone non disponibile." : "")
     || (monkMode && monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode,targetItem?.id).reason);
   if (reason || (monkAbility && attack === baseAttack)) return {ready:false, blocker:reason || "Controlla le Arti Marziali.",
@@ -1539,8 +1546,8 @@ export function pcAttackPreview({
     ...Object.fromEntries(chosenExtras.map((extra, index) => [`x${index + 1}`, extra.amount])),
   };
   const weaponId = attack.components[0]?.id;
-  if (!miss && (kensei.added || kensei.bonus) && validAmount(allAmounts[weaponId])) {
-    allAmounts[weaponId] = Number(allAmounts[weaponId]) + kensei.added + kensei.bonus;
+  if (!miss && (style.bonus || kensei.added || kensei.bonus) && validAmount(allAmounts[weaponId])) {
+    allAmounts[weaponId] = Math.max(0,Number(allAmounts[weaponId]) + kensei.added + kensei.bonus + style.bonus);
   }
   const profileDefenses = targetItem ? damageDefensesForItem(targetItem, META_KEY) : {};
   // Lot F7-2: the resistances the attacker's feats ignore, unless the GM applied them again (reappliedDefenses).
@@ -1728,6 +1735,8 @@ export function buildPcAttackMutation({
   const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, useReaction || weaponCantrip || attackMode,targetItem.id);
   if (monk.reason) throw new Error(monk.reason);
   const kensei = kenseiAttack(sourceItem,attack,turnState,monkMode,outcome,{shotRoll,parryId,accuracy});
+  const style = fightingStyleDamage(sourceItem.metadata?.[META_KEY]?.initiativeCard,attack);
+  if (style.reason) throw new Error(style.reason);
   if (kensei.reason) throw new Error(kensei.reason);
   if (accuracy) monk.next = {...(monk.next || {turnKey:attackTurn(turnState)?.turnKey,attacks:0}),accuracy:true};
   const aim = attackFocus(sourceItem,targetItem,focus,outcome,pcAttackOutcomesFor(attack).includes("miss"));
@@ -1830,7 +1839,10 @@ export function buildPcAttackMutation({
     ...chosenExtras.map((extra, index) => [`x${index + 1}`, extra.amount]),
   ]);
   // A monster's hit effect (fase 5, lotto 4): its save's damage joins the attack's, its conditions the attack's command.
-  if (!miss && (kensei.added || kensei.bonus)) inputs[attack.components[0].id] += kensei.added + kensei.bonus;
+  if (!miss && (style.bonus || kensei.added || kensei.bonus)) {
+    const id=attack.components[0].id;
+    inputs[id]=Math.max(0,Number(inputs[id]) + kensei.added + kensei.bonus + style.bonus);
+  }
   const hitPlan = pcAttackHitEffectPlan({ attack, outcome, hitEffect, targetItem, sourceItem, attackInstanceId, turnState });
   if (hitPlan.blocker) throw new Error(hitPlan.blocker);
   // A critical hit keeps the full factor: the totals the GM enters already include the doubled dice.
@@ -1933,6 +1945,7 @@ export function buildPcAttackMutation({
       ...(attack.cantrip ? { spellId: attack.cantrip.spellId, spellName: attack.cantrip.name } : {}),
       ...(attack.spell ? { spellId: attack.spell.spellId, spellName: attack.spell.name, slotLevel: spellPlan.slotLevel } : {}) },
     action: { id: attack.id, label: actionName, ...(pcAttackSave(attack) ? {} : { attackOutcome: outcome }) },
+    ...(!miss && style.bonus ? {fightingStyle:{id:attack.fightingStyle,bonus:style.bonus}} : {}),
     ...(kensei.added || kensei.bonus || parryId || accuracy ? {kensei:{shotRoll,bonus:kensei.bonus,parryId,accuracy}} : {}),
     ...(drunkLuck ? {drunkLuck:{ki:2}} : {}),
     ...(aim.ki ? {focus:aim} : {}),

@@ -319,6 +319,8 @@ export function sanitizeQuickAction(value) {
       range: attackRangeSet.has(value.range) ? value.range : "melee",
       components,
       ...monsterAttackFieldsOf(value, save),
+      ...(!save && value.monkWeapon!=="unarmed" && ["duel","off-str","off-dex","great"].includes(value.fightingStyle)
+        && !(value.range==="ranged" && value.fightingStyle==="great") ? {fightingStyle:value.fightingStyle} : {}),
       ...(!save && (["weapon","dedicated"].includes(value.monkWeapon) || (value.monkWeapon === "unarmed" && value.range !== "ranged"))
         ? { monkWeapon:value.monkWeapon } : {}),
       ...(!save && value.monkWeapon!=="unarmed" && shortText(value.kenseiWeapon,60)

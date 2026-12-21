@@ -82,14 +82,15 @@ export function abilitySaveDC(profile, ability) {
 
 // Lotto BA3 di docs/STUDIO_GIOCO_ONLINE.md: il bonus al tiro che la scheda fa pensare per un'arma, proposto nella casella
 // vuota dell'editor e salvato solo se il GM lo usa. Forza in mischia, Destrezza a distanza, più la competenza del livello
-// totale. Non conosce armi accurate o magiche né stili di combattimento: per questo resta una proposta. null se manca il
+// totale e Tiro a distanza. Non conosce armi accurate o magiche. null se manca il
 // livello o il modificatore.
 export function weaponAttackBonusSuggestion(profile, range = "melee") {
   const ability = range === "ranged" ? "dex" : "str";
   const proficiency = proficiencyBonusForLevel(totalCharacterLevel(profile?.characterBuild));
   const modifier = abilityModifier(profile?.[ABILITY_MODIFIERS_FIELD], ability);
   if (proficiency === null || modifier === null) return null;
-  return { bonus: modifier + proficiency, ability, modifier, proficiency };
+  const archery = range === "ranged" && hasArchery(profile);
+  return { bonus: modifier + proficiency + (archery ? 2 : 0), ability, modifier, proficiency, ...(archery ? {archery:true} : {}) };
 }
 
 // The bonus to hit of a character's weapon whose «Bonus al tiro» is empty, for the attack console (19/12): the damage
@@ -98,6 +99,10 @@ export function weaponAttackBonusSuggestion(profile, range = "melee") {
 // on the sheet. null when the damage matches neither (a magic weapon, Dueling, a cantrip written as an attack): no guess.
 const WEAPON_DAMAGE_TYPES = new Set(["bludgeoning", "piercing", "slashing"]);
 const ARCHERY_STYLE = /-stile-di-combattimento-tiro$/u;
+function hasArchery(profile) {
+  return (Array.isArray(profile?.enabledClassFeatureIds) && profile.enabledClassFeatureIds.some(id=>ARCHERY_STYLE.test(String(id))))
+    || (Array.isArray(profile?.feats) && profile.feats.some(f=>f?.id==="rudimenti-da-guerriero" && f.choice?.optionIds?.[0]==="tiro"));
+}
 export function weaponAttackBonusFromDamage(profile, attack) {
   const component = Array.isArray(attack?.components) ? attack.components[0] : null;
   if (!WEAPON_DAMAGE_TYPES.has(component?.type)) return null;
@@ -110,6 +115,5 @@ export function weaponAttackBonusFromDamage(profile, attack) {
   const ability = (ranged ? ["dex", "str"] : ["str", "dex"])
     .find((key) => abilityModifier(profile?.[ABILITY_MODIFIERS_FIELD], key) === flat);
   if (!ability) return null;
-  const features = Array.isArray(profile?.enabledClassFeatureIds) ? profile.enabledClassFeatureIds : [];
-  return flat + proficiency + (ranged && features.some((id) => ARCHERY_STYLE.test(String(id))) ? 2 : 0);
+  return flat + proficiency + (ranged && hasArchery(profile) ? 2 : 0);
 }

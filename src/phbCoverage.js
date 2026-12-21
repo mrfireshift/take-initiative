@@ -86,6 +86,17 @@ export function phbCoverage(f) {
   if (id.endsWith("-attacco-extra")) {
     return {kind:"Meccanica",notes:"Conteggio in Attacchi nel proprio turno, senza cumulo multiclasse.",files:["monkTurn.js"]};
   }
+  if (id.includes("-stile-di-combattimento-")) {
+    const option=id.split("-stile-di-combattimento-")[1];
+    const notes={
+      "combattere-con-armi-possenti":"Indica l’arma in Modifica → Attacchi. Tiro con ripetizione degli 1 e 2 sui dadi dell’arma.",
+      "combattere-con-due-armi":"Indica la seconda arma e il modificatore in Modifica → Attacchi. Inserisci il danno senza quel modificatore.",
+      duellare:"In Modifica → Attacchi indica l’unica arma da mischia a una mano. +2 al danno prima delle difese.",
+      difesa:"In Modifica → Statistiche indica la CA con armatura prima dello stile e applica il totale.",
+      protezione:"Dichiara prima del tiro con scudo e attaccante visibile. Avviso e reazione per il bersaglio vicino.",
+    }[option];
+    if (notes) return {kind:"Meccanica",notes,files:option==="protezione"?["reactionTriggerCatalog.js"]:["fightingStyle.js"]};
+  }
   if (id==="guerriero-recuperare-energie") return {kind:"Meccanica",notes:"Azione bonus per 1d10 + livello da Guerriero. Recupero al riposo breve o lungo.",files:["classFeatureRuntime.js"]};
   if (id==="guerriero-azione-impetuosa") return {kind:"Meccanica",notes:"Un’azione in più, una volta per turno. Conteggio separato in Attacchi.",files:["monkTurn.js"]};
   if (id==="guerriero-indomito") return {kind:"Meccanica",notes:"Sul TS fallito indica il secondo esito nel promemoria oppure registra l’uso in scheda.",files:["reminderResolutionCore.js"]};

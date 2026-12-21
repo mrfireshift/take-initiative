@@ -137,6 +137,7 @@ import {
   featBorrowedCandidates,
   featBorrowedWarnings,
 } from "./classFeatureCatalog.js";
+import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
 import { SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones } from "./classProgression.js";
 import { monkExpansionCoverage } from "./monkCoverage.js";
 import { phbCoverage } from "./phbCoverage.js";
@@ -4082,12 +4083,16 @@ function quickActionFeatureOptions(currentId = "") {
 // whose Type offers no attack.
 // Lotto BA3 di docs/STUDIO_GIOCO_ONLINE.md: the bonus to hit the sheet suggests for a weapon, from the form as it is now
 // (modifiers and classes not saved yet count). None on a monster's card: its stat block prints its bonuses.
+function draftStyleProfile() {
+  return {characterBuild:collectCharacterBuildEditor(), classFeaturesConfigured:true,
+    enabledClassFeatureIds:[...draftEnabledFeatureIds], feats:collectFeats()};
+}
 function formWeaponAttackBonusSuggestion(range) {
   if (draftMonsterProfile) return null;
   const abilityModifiers = sanitizeAbilityModifiers(
     Object.fromEntries(ABILITY_KEYS.map((key) => [key, $(`ability-${key}`)?.value ?? ""])),
   );
-  return weaponAttackBonusSuggestion({ [ABILITY_MODIFIERS_FIELD]: abilityModifiers, characterBuild: collectCharacterBuildEditor() }, range);
+  return weaponAttackBonusSuggestion({ ...draftStyleProfile(), [ABILITY_MODIFIERS_FIELD]: abilityModifiers }, range);
 }
 
 // The attack rows' suggestions again, when the Attacchi tab shows while editing: modifiers or classes may have changed.
@@ -4413,6 +4418,12 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
   fixedKensei.dataset.quickActionField="kenseiFixed";
   fixedKensei.checked=!!current.kenseiFixed;
   const fixedKenseiLabel=makeLabel("Bonus magico a tiro e danni già presente",fixedKensei);
+  const styleSelect=document.createElement("select");
+  styleSelect.dataset.quickActionField="fightingStyle";
+  styleSelect.add(new Option("Nessuna modifica ai danni",""));
+  for (const [value,,label] of styleOptions) styleSelect.add(new Option(label,value));
+  styleSelect.value=current.fightingStyle || "";
+  const styleLabel=makeLabel("Stile · solo se manca nel totale",styleSelect);
   const monkLabel = makeLabel("Arti Marziali", monkWeapon);
   monkLabel.title = "Spada corta o arma semplice da mischia senza le proprietà pesante e a due mani.";
   const pactWeapon = document.createElement("input");
@@ -4435,6 +4446,14 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
   attackBonusSuggestion.hidden = true;
   attackBonusSuggestion.title = "Dalla scheda. Armi accurate o magiche e stili di combattimento restano da controllare.";
   const syncAttackBonusSuggestion = () => {
+    const styles=fightingStyles(draftStyleProfile());
+    for (const [value,key] of styleOptions) {
+      const option=Array.from(styleSelect.options).find(entry=>entry.value===value);
+      option.disabled=!styles.has(key) || (value==="great" && sourceSelect.value==="ranged");
+      option.hidden=option.disabled && !option.selected;
+    }
+    styleLabel.hidden=attackBonusLabel.hidden || !!draftMonsterProfile ||
+      (!styleSelect.value && !styleOptions.some(([,key])=>styles.has(key)));
     typeKenseiLabel.hidden=fixedKenseiLabel.hidden=attackBonusLabel.hidden || !draftEnabledFeatureIds.has(WEAPONS);
     dedicated.disabled = !draftEnabledFeatureIds.has(DEDICATED);
     dedicated.hidden = dedicated.disabled && !dedicated.selected;
@@ -4447,7 +4466,7 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
     const signed = (value) => `${value >= 0 ? "+" : ""}${value}`;
     attackBonusSuggestion.dataset.value = signed(suggestion.bonus);
     attackBonusSuggestion.textContent = `Usa ${signed(suggestion.bonus)} · ${suggestion.ability === "dex" ? "Des" : "For"} `
-      + `${signed(suggestion.modifier)}, comp. ${signed(suggestion.proficiency)}`;
+      + `${signed(suggestion.modifier)}, comp. ${signed(suggestion.proficiency)}${suggestion.archery?" · Tiro +2":""}`;
   };
   attackBonusSuggestion.addEventListener("click", () => {
     attackBonusInput.value = attackBonusSuggestion.dataset.value || "";
@@ -4462,7 +4481,7 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
     sourceLabel,
     attackBonusLabel,
     pactLabel,
-    monkLabel,
+    monkLabel, styleLabel,
     typeKenseiLabel, fixedKenseiLabel,
     targetLabel,
     referenceLabel,
@@ -5378,6 +5397,7 @@ function collectQuickActions() {
         range: field("attackSource").value,
         components,
         ...kept,
+        ...(field("fightingStyle")?.value ? {fightingStyle:field("fightingStyle").value} : {}),
         ...(field("kenseiWeapon")?.value ? {kenseiWeapon:field("kenseiWeapon").value,kenseiFixed:field("kenseiFixed")?.checked} : {}),
         ...(field("monkWeapon")?.value ? { monkWeapon: field("monkWeapon").value } : {}),
         ...(field("pactWeapon")?.checked ? { pactWeapon: true } : {}),
@@ -6367,6 +6387,7 @@ function setEditing(active) {
     syncCardTabs();
     return;
   }
+  $("styleBaseAC").value = "";
   $("armorClassInput").value = profile.armorClass ?? "";
   $("passivePerceptionInput").value = profile.passivePerception ?? "";
   for (const field of PASSIVE_SKILL_FIELDS) $(`${field}Input`).value = profile[field] ?? "";
@@ -6505,6 +6526,12 @@ function syncMonkTraining() {
 
 function syncDerivedStats() {
   syncMonkTraining();
+  const profile=draftStyleProfile();
+  $("styleDefense").hidden=!!draftMonsterProfile || !fightingStyles(profile).has("difesa");
+  const ac=defenseAC(profile,$("styleBaseAC").value);
+  $("styleAC").disabled=ac===null;
+  $("styleAC").textContent=ac===null?"Applica Difesa +1":"Applica CA "+ac;
+  $("styleAC").onclick=()=>{ if (ac!==null) $("armorClassInput").value=ac; };
   const signed = (value) => `${value >= 0 ? "+" : ""}${value}`;
   let derived = null;
   try {

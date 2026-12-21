@@ -15,7 +15,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | Lotto | Stato | Criterio di uscita |
 |---|---|---|
 | G1 | Completato | Risorse, PF, secondo tiro del TS, aumenti e conteggio degli attacchi per azione. |
-| G2 | Aperto | Sei stili PHB condivisi. Controllare CA, danni, reazioni e bonus già inclusi. |
+| G2 | Completato | Sei stili PHB condivisi. Controllare CA, danni, reazioni e bonus già inclusi. |
 | G3 | Aperto | Campione. Verificare soglie di critico, prove, secondo stile e recupero dei PF. |
 | G4 | Aperto | Maestro di Battaglia. Riprovare le 16 manovre PHB, i dadi, le CD e i recuperi. Includere le opzioni di Tasha e le interazioni con i talenti. |
 | G5 | Aperto | Cavaliere Mistico. Controllare armi legate, magia, attacchi bonus e spostamento. |
@@ -32,3 +32,10 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - [Recuperare Energie](../../src/classFeatureRuntime.js) dalla scheda e dalla console aggiunge al d10 il livello da Guerriero e applica il limite di PF. [Indomito](../../src/reminderResolutionCore.js) permette di ripetere il TS fallito nel promemoria e conserva la spesa se il secondo tiro fallisce.
 - Entrambe le build riuscite. Su 7657 test, Owlbear ne supera 7648 e ne salta 9, VTT ne supera 7656 e ne salta uno.
 - [Prove](../../test/fighterBase.test.js) di progressione, multiclasse, conteggio, spesa e annullamento. In Chrome nel VTT di prova un Guerriero di 11° nel proprio turno sale da 20 a 37 PF con un 6. Entrambi gli usi scendono a zero e la console registra tre attacchi ordinari e uno aggiuntivo anche quando mancano il bersaglio.
+
+## G2 · Stili del PHB
+
+- In Modifica → Attacchi indica per ciascuna arma solo ciò che manca nei danni. [Duellare e seconda arma](../../src/fightingStyle.js) correggono il primo componente una sola volta prima delle resistenze. Il tiro con Armi Possenti ripete una volta gli 1 e i 2 dell’arma e mostra i risultati. Si può immettere anche il totale dei dadi fisici. Per un’arma lanciata conferma al tavolo quali stili si applicano.
+- Tiro entra nei suggerimenti in scheda e nel bonus dedotto per un attacco a distanza. Un valore esplicito prevale. Per Difesa inserisci la CA con armatura prima del bonus e applica il totale. Al cambio di equipaggiamento aggiorna la CA della scheda.
+- Per Protezione dichiara prima del tiro scudo e visibilità. Il plugin osserva l’esito dichiarato. L’[avviso](../../src/reactionTriggerCatalog.js) permette di registrare la reazione per un alleato entro 1,5 m e rivedere l’esito prima dell’applicazione. Contro un altro bersaglio usa il comando della scheda.
+- [Prove](../../test/fightingStyle.test.js) di selezione da talento e classe, critico, tiro, CA, reazione e annullamento. In Chrome nel VTT di prova un Guerriero con Difesa e Duellare salva CA 17 partendo da 16. Otto danni inseriti diventano dieci sia nell’anteprima sia sui PF, da 30 a 20. Entrambe le build riuscite. Su 7662 test, 7653 superati e 9 saltati per Owlbear, 7661 superati e uno saltato per VTT.

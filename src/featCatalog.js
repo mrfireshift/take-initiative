@@ -579,7 +579,7 @@ const DEFINITIONS = [
     chosenSpells: [{ key: "incantesimo", label: "Incantesimo di 1° livello", candidates: FIRST_LEVEL_SPELLS, uses: "lungo", slots: true }] }),
   // Lot F9-1: the fighting style chosen, a card of the feat with its text (the six of the Player's Handbook in the catalog).
   feat("tce", 81, "Rudimenti da Guerriero", "Fighting Initiate", { prerequisite: "Competenza in un'arma da guerra",
-    plugin: "Lo stile di combattimento scelto nei Talenti della scheda è una card di questo talento, con il suo testo; i bonus vanno nella scheda.",
+    plugin: "Lo stile di combattimento scelto nei Talenti della scheda è una card di questo talento. Difesa in Statistiche, danni in Attacchi, Tiro nei suggerimenti e Protezione fra le reazioni.",
     borrowed: { key: "stile", label: "Stile di combattimento", count: 1, parentFeatureId: "guerriero-stile-di-combattimento" } }),
   feat("tce", 81, "Stile Penetrante", "Piercer", { abilities: ["str", "dex"],
     plugin: "Nella console attacchi: al critico con danni perforanti, un dado di danno in più; sui colpi perforanti il promemoria di ritirare un dado, una volta per turno." }),
