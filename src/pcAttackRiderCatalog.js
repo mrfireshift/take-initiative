@@ -49,6 +49,9 @@ export const PC_ATTACK_RIDERS = Object.freeze([
     requires: Object.freeze({ activeFeatureId: "barbaro-ira" }) }),
   Object.freeze({ id: "barbaro-ira", label: "Danno dell'Ira", dice: Object.freeze({ table: Object.freeze({ 1: "+2", 9: "+3", 16: "+4" }) }),
     type: "weapon", limit: null, requires: Object.freeze({ activeFeatureId: "barbaro-ira", range: "melee" }) }),
+  Object.freeze({ id: "ranger-viandante-dell-orizzonte-combattente-planare", label: "Combattente Planare",
+    dice: Object.freeze({table:Object.freeze({3:"1d8",11:"2d8"})}),type:"force",limit:null,
+    requires:Object.freeze({targetCondition:"Combattente Planare"}) }),
   Object.freeze({ id: "ranger-uccisore-di-mostri-preda-dell-uccisore", label: "Preda dell'Uccisore", dice: Object.freeze({ fixed: "1d6" }),
     type: "weapon", limit: ONCE_PER_TURN_PER_TARGET, requires: Object.freeze({ targetCondition: "Preda dell'Uccisore" }) }),
   // Hexblade's Curse: every damage roll against the cursed target (auto, like Improved Divine Smite).

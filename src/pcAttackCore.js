@@ -19,6 +19,7 @@ import { markTrigger, renewMark, cavalierOpportunity } from "./cavalier.js";
 import { MARK, BEGUILE, BRAMBLES, MAGIC_ARROW } from "./classProgression.js";
 import { ELDRITCH_STRIKE, spendEldritchMark } from "./eldritchStrike.js";
 import { assassination, doubleHit, targetNotActedYet } from "./rogueAssassin.js";
+import { PLANAR, PREY, HORIZON, SLAYER, planarBond, markedDamage, planarComponents } from "./rangerHorizon.js";
 import { DREAD, STALKER, dreadMode, dreadDamage } from "./rangerGloom.js";
 import { hunterModes, multiKey, volleyPoint } from "./rangerMultiattack.js";
 import { hunterDefenseOperations } from "./rangerHunterDefense.js";
@@ -910,6 +911,11 @@ function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round
   if (rider.spellIds && !rider.spellIds.includes(attack.cantrip?.spellId)) return rider.spellReason || "Non per questo trucchetto.";
   if ((attack.id === BOLT || attack.cantrip || attack.spell) && !rider.anyAttack && !rider.spellOnly) return "Solo per gli attacchi con arma.";
   if (requires.range && attack.range !== requires.range) return "Solo per gli attacchi in mischia.";
+  if (rider.id===PLANAR || rider.id===PREY) {
+    if (attack.spellAttack || attack.breath || attack.source || pcAttackSave(attack)) return "Serve un attacco con arma.";
+    if (rider.id===PLANAR && (!planarBond(sourceItem.metadata?.[META_KEY],targetItem?.id,turn) ||
+      turn && turn.actorId!==sourceItem.id)) return "Scegli il bersaglio del marchio in questo turno.";
+  }
   if (rider.id===DREAD && monkMode) {
     if (!dreadMode(monkMode)) return "Scegli l’attacco aggiuntivo di Imboscata Terrificante.";
     return monkAttackPlan(sourceItem,turnState,attack,monkMode,false,targetItem?.id,targetItem).reason || "";
@@ -981,6 +987,8 @@ function riderOptionsFor(attack, { sourceItem, targetItem = null, turnState = nu
       ...(slotLevels.length ? { slotLevels, diceBySlot: diceBySlot(false) } : {}),
       ...(rider.bonus && slotLevels.length ? { bonus: { label: rider.bonus.label, diceBySlot: diceBySlot(true) } } : {}),
       ...(rider.onHit ? { onHit: { ...rider.onHit } } : {}),
+      ...([PLANAR,PREY].includes(rider.id) && !reason ? {mandatory:true,
+        ...(rider.id===PLANAR ? {warning:"Tutti i danni del colpo diventano forza."} : {types:weaponTypes.slice(0,1)})} : {}),
       ...(rider.id===DREAD && dreadMode(monkMode) && !reason ? {mandatory:true,types:weaponTypes.slice(0,1)} : {}),
       ...(rider.id===DIVINE_FURY ? divineRider(card,!!turn && !reason) : {}),
       ...(rider.id==="barbaro-ira" ? {fixedAmount:Number(pcAttackRiderDice(rider,card)),
@@ -1661,7 +1669,7 @@ export function pcAttackPreview({
   // The arrow that replaces the attack roll: its extra die is one more component, halved with the rest on a success.
   const modeOption = attack.mode && sourceItem ? modeOptionFor(getPcAttackActivation(attack.mode.id), { sourceItem, turnState }) : null;
   if (modeOption && outcome && factor !== "zero") chosenActivations.push({ id: modeOption.id, type: modeOption.types[0], amount: modeAmount, option: { ...modeOption, save: null } });
-  const components = attackComponents(attack, chosenRiders, chosenExtras, woven, chosenActivations.filter((activation) => activation.option));
+  const components = planarComponents(attackComponents(attack, chosenRiders, chosenExtras, woven, chosenActivations.filter((activation) => activation.option)),chosenRiders);
   const allAmounts = {
     ...amounts,
     ...(woven ? { [`w:${woven.spellId}`]: weaponCantrip.amount } : {}),
@@ -1727,8 +1735,9 @@ export function pcAttackPreview({
     ? { before: meta.hp, after: miss ? meta.hp : hpChange.afterHP, hpMax: meta.hpMax, ...(formReturn ? { formReturn } : {}) }
     : null;
   const furyHit=ATTACK_HITS.has(outcome) && card?.characterBuild?.some(c=>c.subclassId===ZEALOT);
-  const options = (chosenRiders.length || furyHit) && sourceItem ? riderOptionsFor(attack, { sourceItem, targetItem, turnState, monkMode }) : [];
-  const riderBlock = dreadDamage(monkMode,outcome,chosenRiders) || (furyHit && options.some(o=>o.id===DIVINE_FURY && o.mandatory) && !chosenRiders.some(r=>r.id===DIVINE_FURY)
+  const markedHit=ATTACK_HITS.has(outcome) && card.characterBuild?.some(c=>[HORIZON,SLAYER].includes(c.subclassId));
+  const options = (chosenRiders.length || furyHit || markedHit) && sourceItem ? riderOptionsFor(attack, { sourceItem, targetItem, turnState, monkMode }) : [];
+  const riderBlock = markedDamage(options,outcome,chosenRiders) || dreadDamage(monkMode,outcome,chosenRiders) || (furyHit && options.some(o=>o.id===DIVINE_FURY && o.mandatory) && !chosenRiders.some(r=>r.id===DIVINE_FURY)
     ? "Applica Furia Divina al primo colpo con arma." : chosenRiders.map((rider) => {
     const option = options.find((entry) => entry.id === rider.id);
     if (!option) return "Extra non disponibile per questo attaccante.";
@@ -1939,8 +1948,9 @@ export function buildPcAttackMutation({
   const sourceMeta = sourceItem.metadata?.[META_KEY] || {};
   // Riders are checked against the live attacker, target and turn: the console may be stale.
   const furyHit=ATTACK_HITS.has(outcome) && sourceMeta.initiativeCard?.characterBuild?.some(c=>c.subclassId===ZEALOT);
-  const options = riderRequests.length || furyHit ? riderOptionsFor(attack, { sourceItem, targetItem, turnState, monkMode }) : [];
-  const dreadError=dreadDamage(monkMode,outcome,riderRequests);
+  const markedHit=ATTACK_HITS.has(outcome) && sourceMeta.initiativeCard?.characterBuild?.some(c=>[HORIZON,SLAYER].includes(c.subclassId));
+  const options = riderRequests.length || furyHit || markedHit ? riderOptionsFor(attack, { sourceItem, targetItem, turnState, monkMode }) : [];
+  const dreadError=markedDamage(options,outcome,riderRequests) || dreadDamage(monkMode,outcome,riderRequests);
   if (dreadError) throw new Error(dreadError);
   if (furyHit && options.some(o=>o.id===DIVINE_FURY && o.mandatory) && !riderRequests.some(r=>r?.id===DIVINE_FURY))
     throw new Error("Applica Furia Divina al primo colpo con arma.");
@@ -2006,7 +2016,8 @@ export function buildPcAttackMutation({
   const soulError=soulAttackCost(sourceMeta[CLASS_FEATURE_STATE_FIELD],aim,focusOutcome,activationPlan.chosen);
   if (soulError) throw new Error(soulError);
   const guidedHit=!!aim.bladeRoll && focusOutcome==="hit";
-  const featureStateChanged = guidedHit || !!duelist || !!stroke || activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
+  const planar=chosenRiders.some(r=>r.id===PLANAR) && planarBond(sourceMeta,targetItem.id,turn);
+  const featureStateChanged = !!planar || guidedHit || !!duelist || !!stroke || activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
   let featureState = monsterSpend.changed ? monsterSpend.state : activationPlan.state;
   if (kiCost) {
     const card = sourceMeta.initiativeCard;
@@ -2027,6 +2038,7 @@ export function buildPcAttackMutation({
     featureState=planClassFeatureResourceAdjustment(featureState ?? sourceMeta[CLASS_FEATURE_STATE_FIELD],getClassFeatureResourcePool(MARK+"-usi"),
       card.characterBuild,{delta:-1},card.abilityModifiers).state;
   }
+  if (planar) featureState=planClassFeatureDeactivation(featureState ?? sourceMeta[CLASS_FEATURE_STATE_FIELD],planar.instanceId).state;
   if (["attack","surge"].includes(monkMode) && featureStateChanged && kiActionTurn(sourceItem,turnState)
     && monkSummary(sourceMeta.initiativeCard,featureState).current < monkSummary(sourceMeta.initiativeCard,sourceMeta[CLASS_FEATURE_STATE_FIELD]).current) {
     monk.next.kiAction = true;
@@ -2034,7 +2046,7 @@ export function buildPcAttackMutation({
   const amounts = componentAmounts && typeof componentAmounts === "object" ? componentAmounts : {};
   if (!miss && Object.keys(amounts).some((id) => !attack.components.some((component) => component.id === id)))
     throw new Error("Componente di danno sconosciuta.");
-  const components = attackComponents(attack, chosenRiders, chosenExtras, woven?.amount !== null && woven ? woven : null, activationPlan.chosen);
+  const components = planarComponents(attackComponents(attack, chosenRiders, chosenExtras, woven?.amount !== null && woven ? woven : null, activationPlan.chosen),chosenRiders);
   const inputs = Object.fromEntries([
     ...attack.components.map((component) => [component.id, miss ? null : damageAmount(amounts[component.id])]),
     ...(woven && woven.amount !== null ? [[`w:${woven.spellId}`, woven.amount]] : []),
@@ -2177,6 +2189,7 @@ export function buildPcAttackMutation({
     ...(spellPlan?.next ? { spellCast: spellPlan.next } : {}),
   };
   const componentOf = (id) => damageComponents.find((component) => component.id === id);
+  const hitType=type=>planar?"force":type;
   // A cantrip is named by the spell; its dice follow the attacker's character level.
   const actionName = attack.cantrip ? attack.cantrip.name : attack.spell ? attack.spell.name : attack.label;
   const cantripDice = pcAttackCantripDiceFor(attack, sourceMeta.initiativeCard, targetItem);
@@ -2221,7 +2234,7 @@ export function buildPcAttackMutation({
     ...(turn ? { turn } : {}),
     ...(chosenRiders.length ? { riders: chosenRiders.map((rider) => ({
       featureId: rider.id, name: rider.option.label, ...(rider.dice ? { dice: rider.dice } : {}),
-      type: rider.type, typeLabel: damageTypeLabel(rider.type), inputAmount: rider.amount, amount: componentOf(`r:${rider.id}`).amount,
+      type: hitType(rider.type), typeLabel: damageTypeLabel(hitType(rider.type)), inputAmount: rider.amount, amount: componentOf(`r:${rider.id}`).amount,
       ...(rider.option.limit ? { limit: { ...rider.option.limit } } : {}),
       // slotTracked turns true when pcAttackExecution.js spends the slot in the attack's command.
       ...(rider.slotLevel ? { slotLevel: rider.slotLevel, slotTracked: false } : {}),
@@ -2230,8 +2243,8 @@ export function buildPcAttackMutation({
     })) } : {}),
     ...(activationPlan.chosen.length ? { activations: activationPlan.chosen.map((activation) => ({
       featureId: activation.id, name: activation.option.label, ...(activation.option.group ? { group: activation.option.group } : {}),
-      ...(activation.option.damage ? { ...(activation.option.dice ? { dice: activation.option.dice } : {}), type: activation.type,
-        typeLabel: damageTypeLabel(activation.type), inputAmount: activation.amount, amount: componentOf(`a:${activation.id}`).amount } : {}),
+      ...(activation.option.damage ? { ...(activation.option.dice ? { dice: activation.option.dice } : {}), type: hitType(activation.type),
+        typeLabel: damageTypeLabel(hitType(activation.type)), inputAmount: activation.amount, amount: componentOf(`a:${activation.id}`).amount } : {}),
       ...(activation.choice ? { choice: { id: activation.choice.id, label: activation.choice.label } } : {}),
       ...(activation.save ? { save: { ability: activation.save.ability, label: activation.save.label,
         ...(activation.save.dc ? { dc: activation.save.dc } : {}), outcome: activation.saveOutcome } } : {}),
@@ -2247,7 +2260,7 @@ export function buildPcAttackMutation({
       ...(activationPlan.burst?.id === activation.id ? { burst: burstRows.map((row) => ({ targetId: row.item.id, name: row.item.name || row.item.id })) } : {}),
     })) } : {}),
     ...(chosenExtras.length ? { extras: chosenExtras.map((extra, index) => ({
-      ...(extra.label ? { label: extra.label } : {}), type: extra.type, typeLabel: damageTypeLabel(extra.type),
+      ...(extra.label ? { label: extra.label } : {}), type: hitType(extra.type), typeLabel: damageTypeLabel(hitType(extra.type)),
       inputAmount: extra.amount, amount: componentOf(`x${index + 1}`).amount,
     })) } : {}),
     ...(woven ? { weaponCantrip: { spellId: woven.spellId, name: woven.name, type: woven.type,
@@ -2433,6 +2446,7 @@ export function buildPcAttackMutation({
     ...(conditionOperations.length || hitPlan.operations.length ? [{ type: "condition:automate", subjectIds: [targetItem.id] }] : []), ...cantripOperations,
     ...(activationPlan.removals || []), ...activationPillOperations, ...biteBonusOperations, ...(noOpportunity ? [noOpportunity.operation] : []),
     ...(allyPlan ? [allyPlan.pill.operation, ...allyPlan.reaction.operations] : []),
+    ...(planar?[{type:"condition:remove-parent-effects",parentEffectIds:[planar.instanceId],conditionTypes:["class-feature"]}]:[]),
     ...(monk.spentMark ? [{type:"condition:remove-instances",removals:[{itemId:targetItem.id,instanceId:monk.spentMark}]}] : []),
     ...(command.instanceId ? [{ type:"condition:remove-instances", removals:[{itemId:sourceItem.id,instanceId:command.instanceId}] }] : []),
     ...(missile ? [{ type:"condition:remove-instances", removals:[{itemId:sourceItem.id,instanceId:missile.instanceId}] }] : []),
@@ -2463,12 +2477,14 @@ export function buildPcAttackMutation({
           ...(featureStateChanged ? { [CLASS_FEATURE_STATE_FIELD]: { value: featureState,
             expected: bossMetadataSnapshot(sourceMeta, CLASS_FEATURE_STATE_FIELD) } } : {}),
         } },
+        ...(planar || chosenRiders.some(r=>r.id===PREY) ? [{id:targetItem.id,fields:{conditions:{
+          mode:"assert",expected:bossMetadataSnapshot(targetItem.metadata[META_KEY],"conditions")}}}] : []),
         ...(change?.changed ? [targetProfileAssert(targetItem)] : []),
         ...(secondaryChange?.changed ? [targetProfileAssert(secondaryItemUsed)] : []),
         ...burstRows.filter((row) => row.change.changed && row.item.id !== sourceItem.id).map((row) => targetProfileAssert(row.item)),
       ],
       // A use counted per turn belongs to the turn the GM saw: a turn change before the commit refuses it.
-      ...(newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || monk.markBonus || ((naturalAttack(attack.id) || isBlade(attack.id)) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" || hunterModes.includes(monkMode) || monkMode==="horde" || monkMode==="giant-killer" || monkMode==="companion" || monkMode==="with-companion" || dreadMode(monkMode) || monkMode==="stalker" || slayer.record ? { sceneMetadataPreconditions: [
+      ...(planar && turn || newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || monk.markBonus || ((naturalAttack(attack.id) || isBlade(attack.id)) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" || hunterModes.includes(monkMode) || monkMode==="horde" || monkMode==="giant-killer" || monkMode==="companion" || monkMode==="with-companion" || dreadMode(monkMode) || monkMode==="stalker" || slayer.record ? { sceneMetadataPreconditions: [
         { key: STATE_KEY, field: "round", value: turnState?.round },
         { key: STATE_KEY, field: "current", value: turnState?.current },
       ] } : {}),

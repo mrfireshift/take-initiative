@@ -46,6 +46,7 @@ import { bossFeetPerCell, bossInnerTargetIds } from "./bossActionsViewCore.js";
 import { getEffectsMutationSceneContext, runEffectsMutation, requireAppliedEffectsMutation } from "./effectsMutations.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import { withBossLinkDefenses } from "./bossLinkResistanceCore.js";
+import { PLANAR } from "./rangerHorizon.js";
 import { agathysVisual, auraVisual, fireShieldVisual, planarVisual, retributionVisual } from "./partySecondary.js";
 import { BEGUILE, CURVE } from "./classProgression.js";
 import { FEATURE_SPENT_META_KEY } from "./embersVisualRehydrationCore.js";
@@ -550,12 +551,14 @@ export function createPcAttackRuntime({
       const struckBy=["hit","critical"].includes(request.outcome)?(plan.causality.riders || []).flatMap(({featureId,type,slotLevel})=>
         featureScores.some(entry=>entry.id===featureId && entry.strike) && (!loneBlow || featureId===loneBlow)
           ?[{featureId,onId:targetItem.id,self:false,element:type,...(slotLevel?{slotLevel}:{}),...(strikesOnCue(featureId)?{cue:"hit"}:{})}]:[]):[];
-      // Planar Warrior: the blow takes its loops away at once; the use itself ends with the turn, as before.
+      // A mechanical hit removes the bond in the attack command, including Undo.
+      // Keep the visual-only marker for old uses without a target condition.
+      const consumed=plan.causality.riders?.some(r=>r.featureId===PLANAR);
       const planar=result.duplicate!==true && scope.isCurrent()
-        ?planarVisual(scope.item,targetItem,plan.causality.attack,request.outcome,scope.item.metadata?.[FEATURE_SPENT_META_KEY]):null;
+        ?planarVisual(scope.item,targetItem,plan.causality.attack,request.outcome,consumed?"":scope.item.metadata?.[FEATURE_SPENT_META_KEY]):null;
       if(planar) {
         struckBy.push(planar);
-        void api.scene.items.updateItems([scope.item.id],rows=>{ if(rows[0]) rows[0].metadata[FEATURE_SPENT_META_KEY]=planar.spends; })
+        if (!consumed) void api.scene.items.updateItems([scope.item.id],rows=>{ if(rows[0]) rows[0].metadata[FEATURE_SPENT_META_KEY]=planar.spends; })
           .catch(error=>console.warn("[pc-attack] planar mark:",error?.message || error));
       }
       if (request.monkMode==="curve" && result.duplicate!==true && scope.isCurrent() && ["hit","critical"].includes(request.outcome)) {

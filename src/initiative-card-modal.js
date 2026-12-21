@@ -172,6 +172,7 @@ import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, stormSoulNotes, s
 import { stormPulseControl } from "./stormHeraldControls.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { classSaveHints, primalMaximum, totemAspectNotes } from "./barbarianCore.js";
+import { PORTAL, detectPortal } from "./rangerHorizon.js";
 import { IRON_MIND } from "./rangerGloom.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
@@ -1860,7 +1861,7 @@ async function runClassFeatureMutation(operation, successMessage) {
       status.dataset.tone = "error";
       return;
     }
-    status.textContent = result?.checkResult!=null ? result.feature.name+" · totale "+result.checkResult : successMessage;
+    status.textContent = result?.rangerReport || (result?.checkResult!=null ? result.feature.name+" · totale "+result.checkResult : successMessage);
     status.dataset.tone = "success";
   } catch (error) {
     console.warn("[initiative-card] class feature:", error?.message || error);
@@ -2927,6 +2928,9 @@ function buildTransformationConsoleControl(feature) {
 }
 
 function buildResourceOnlyControls(feature) {
+  if (feature.id===PORTAL) return classFeatureButton("Azione · Cerca portali",
+    "Seleziona i portali planari da confrontare entro 1,5 km. Senza selezione registra solo l’uso.",
+    ()=>detectPortal(item.id,OBR,activateClassFeature),"Ricerca completata.");
   // Lot F5-1 of docs/STUDIO_TALENTI.md: a card that gives temporary hit points (Inspiring Leader's speech, the Chef's
   // treat) says so; the command reads the creatures selected on the map.
   const temporaryHp = !!feature?.effectPlan?.temporaryHp;

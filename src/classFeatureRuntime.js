@@ -21,6 +21,7 @@ import { mercyPlan } from "./monkMercy.js";
 import { astralState } from "./monkAstral.js";
 import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
 import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js";
+import { PLANAR, ETHEREAL, PREY, PORTAL } from "./rangerHorizon.js";
 import { classActionTurn, arcaneChargeTurn, flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
 import { PANACHE, panacheContest, panacheChoice } from "./roguePanache.js";
@@ -2858,6 +2859,16 @@ export async function resolvePactIntervention({ sourceId, featureId, damage, met
   await refreshConditionLabels(itemIds);
 }
 
+// Old sheets may hold multiple uses. Retire only this Ranger’s marks, even
+// when a marked token is gone. The rest command also owns the resource reset.
+function endPrey(state) {
+  const prior=normalizeClassFeatureState(state).instances.filter(i=>i.featureId===PREY);
+  const endPreyIds=prior.map(i=>i.instanceId);
+  for (const id of endPreyIds) state=planClassFeatureDeactivation(state,id).state;
+  const operations=endPreyIds.length?[{type:"condition:remove-parent-effects",parentEffectIds:endPreyIds,conditionTypes:["class-feature"]}]:[];
+  return {state,operations,endPreyIds};
+}
+
 export async function activateClassFeature({
   restoreCompanionKey = "",
   contest = null,
@@ -3250,7 +3261,7 @@ export async function activateClassFeature({
     if (["Accecato","Assordato"].some(name=>hasEffectiveCondition(conditions,name)))
       throw new Error("Occhio Infallibile non disponibile se accecato o assordato.");
   }
-  if (presence || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -3324,7 +3335,7 @@ export async function activateClassFeature({
   }
   const before = priorPresence || backlash || (restoreCompanionKey && feature.id===RANGER_COMPANION && renewInstanceId) ? planClassFeatureDeactivation(getClassFeatureState(sourceItem),renewInstanceId).state
     : renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD],feature.id,renewInstanceId);
-  const palm = studying && !studyFailed ? replaceStudy(before)
+  const palm = feature.id===PREY ? endPrey(before) : studying && !studyFailed ? replaceStudy(before)
     : feature.id===MARK ? renewMark(before,(await OBR.scene.items.getItems(resolvedTargetIds))[0])
     : feature.id===BRAMBLES ? replaceBrambles(before) : feature.id === SHARPEN ? replaceSharpen(before) : replacePalm(before,feature.id,resolvedTargetIds[0]);
   const remainingTrinkets=feature.id===GHOST_WALK ? ghostPayment(sourceItem.metadata[META_KEY],before,trinketId) : null;
@@ -3626,7 +3637,7 @@ export async function activateClassFeature({
       label: panacheFailed ? "Spavalderia · nessun effetto" : studyFailed ? "Combattimento Intuitivo · prova fallita" : backlash ? "Reazione Instabile · "+(backlash.trigger==="damage"?"danno subito":"TS fallito") : `Capacità: ${feature.name}`,
       ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(backlash || stone || reckless || presence || actionPatch || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(backlash || stone || reckless || presence || actionPatch || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK,PLANAR,ETHEREAL,PREY].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,
@@ -4205,10 +4216,13 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated 
   // Divinity...); the long rest, every pool.
   const pools = restPools(sourceItem, profile, shortRest, meditated);
   const metadataPatches=[...resetRageSave(sourceItem),...companionRest(sourceItem,profile,!shortRest)];
-  const endSoul=soulRest(sourceItem);
-  if (!pools.length && !metadataPatches.length && !endSoul.length) return null;
+  const prey=endPrey(getClassFeatureState(sourceItem));
+  const reset=pools.length || prey.endPreyIds.length;
+  const endSoul=[...soulRest(sourceItem),...prey.operations];
+  if (!reset && !metadataPatches.length && !endSoul.length) return null;
   const operationId = classFeatureStateOperationId(shortRest ? "short-rest" : "reset-resources");
-  const mutation = await runEffectsMutation([...endSoul,...(pools.length ? [{
+  const mutation = await runEffectsMutation([...endSoul,...(reset ? [{
+    endPreyIds:prey.endPreyIds,
     type: "class-feature:reset-resources",
     operationId,
     sourceId,
@@ -4221,7 +4235,7 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated 
     label: shortRest ? "Riposo breve: risorse ripristinate" : "Risorse di classe ripristinate",
     targetIds: [sourceId],
   });
-  if (!pools.length) return requireAppliedEffectsMutation(mutation);
+  if (!reset) return requireAppliedEffectsMutation(mutation);
   return requireClassFeatureStateMutation(mutation, operationId);
 }
 
@@ -4245,13 +4259,15 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     const item = itemsById.get(member.id);
     const profile = getInitiativeCard(item);
     metadataPatches.push(...resetRageSave(item),...companionRest(item,profile,longRest));
-    wards.push(...soulRest(item));
+    const prey=endPrey(getClassFeatureState(item));
+    wards.push(...soulRest(item),...prey.operations);
     const pools = restPools(item, profile, !longRest, meditated.has(member.id));
     if (longRest) wards.push(...tranquilityRest(member.id, item.metadata?.[META_KEY]?.conditions,
       getEnabledClassFeatures(profile).some(f=>f.id===TRANQUILITY)));
     if (longRest && spellbookPreparation(profile).preparing) preparingIds.push(member.id);
-    if (!pools.length) continue;
+    if (!pools.length && !prey.endPreyIds.length) continue;
     resourceOperations.push({
+      endPreyIds:prey.endPreyIds,
       type: "class-feature:reset-resources",
       operationId: classFeatureStateOperationId(longRest ? "group-long-rest" : "group-short-rest"),
       sourceId: member.id,

@@ -1,0 +1,156 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { reset,cleanup,token,items,meta,history,sdk } from "../test-support/sharedHpHarness.js";
+import {currentSceneEpoch} from "../src/sceneEpoch.js";
+import {ID} from "../src/constants.js";
+const runtime=await import("../src/classFeatureRuntime.js");
+const horizon="ranger-viandante-dell-orizzonte",slayer="ranger-uccisore-di-mostri";
+const portal=horizon+"-individuazione-dei-portali",planar=horizon+"-combattente-planare",ethereal=horizon+"-passo-etereo";
+const prey=slayer+"-preda-dell-uccisore";
+const key=ID+"/meta",turn={round:3,current:0,order:["r","t","u"]};
+const bow={id:"bow",kind:"attack",label:"Arco",range:"ranged",components:[{type:"piercing",formula:"1d8+4"}]};
+async function scene(subclassId=horizon,level=11) {
+  const ranger=token("r",{attitude:"pc",inInitiative:true,initiativeCard:{quickActions:[bow],
+    characterBuild:[{classId:"ranger",subclassId,level}],abilityModifiers:{dex:4,wis:3}}});
+  await reset([ranger,token("t",{hp:42,hpMax:50}),token("u",{hp:10,hpMax:10})]);
+  sdk.scene.items.getItemBounds=async()=>null;
+  sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:1.5,unit:"m"}})};
+  await sdk.scene.setMetadata({[ID+"/state"]:turn});
+}
+const activate=(featureId,targetIds=[])=>runtime.activateClassFeature({sourceId:"r",featureId,targetIds});
+const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+test.after(cleanup);
+test("R8a · Individuazione dei Portali usa l’azione, mostra solo distanza e direzione, recupera con riposo breve",async()=>{
+  await scene();
+  items[1].position.x=500;
+  items[2].position.y=-300;
+  const {detectPortal}=await import("../src/rangerHorizon.js");
+  sdk.player.getSelection=async()=>["t","r","u"];
+  const detect=()=>detectPortal("r",sdk,runtime.activateClassFeature);
+  const result=await detect();
+  assert.match(result.rangerReport,/4,5 m.*alto/);
+  assert.equal(meta("r").pcAttackState.monkTurn.actionFeature,portal);
+  assert.equal(meta("r").classFeatureState.resources[portal+"-usi"].current,0);
+  await assert.rejects(detect(),/usata|esaurit|disponibil|risors/i);
+  await undo();
+  assert.ok(!meta("r").pcAttackState?.monkTurn?.actionFeature);
+  items[2].position.y=150000;
+  items[1].position.x=-150000;
+  assert.match((await detect()).rangerReport,/Nessun.*1,5 km/);
+  await runtime.shortRestClassFeatureResources("r");
+  assert.notEqual(meta("r").classFeatureState.resources[portal+"-usi"]?.current,0);
+});
+test("R8a · Passo Etereo e i due marchi usano il bonus, rispettano il turno e verificano la distanza",async()=>{
+  for (const [mark,range,subclass] of [[planar,6,horizon],[prey,12,slayer]]) {
+    await scene(subclass);
+    items[1].position.x=(range+1)*100;
+    await assert.rejects(activate(mark,["t"]),/portata/);
+    items[1].position.x=range*100;
+    await sdk.scene.setMetadata({[ID+"/state"]:{...turn,current:1}});
+    await assert.rejects(activate(mark,["t"]),/turno/);
+    await sdk.scene.setMetadata({[ID+"/state"]:turn});
+    await activate(mark,["t"]);
+    assert.ok(meta("r").pcAttackState.monkTurn.bonus);
+    if (mark===planar) await assert.rejects(activate(ethereal),/bonus/);
+    await undo();
+    assert.ok(!meta("r").pcAttackState?.monkTurn?.bonus);
+  }
+  await scene();
+  await activate(ethereal);
+  assert.ok(meta("r").pcAttackState.monkTurn.bonus);
+  assert.equal(meta("r").classFeatureState.resources[ethereal+"-usi"].current,0);
+  await assert.rejects(activate(planar,["t"]),/bonus/);
+});
+
+const {buildPcAttackMutation,pcAttackPreview,pcAttackRiderOptions}=await import("../src/pcAttackCore.js");
+const {effects}=await import("../test-support/sharedHpHarness.js");
+const attack=(target=1,extra={})=>({sourceItem:items[0],targetItem:items[target],turnState:turn,action:bow,
+  outcome:"hit",attackInstanceId:"shot",componentAmounts:{c1:10},amounts:{c1:10},...extra});
+const hit=(id,amount,type="force")=>({id,amount,type});
+const option=(s,id)=>pcAttackRiderOptions(s).find(o=>o.id===id);
+test("R8b · il colpo planare converte l’intero attacco prima delle difese, consuma il marchio anche a zero, Annulla lo restituisce",async()=>{
+  for (const [level,immune] of [[10,false],[11,true]]) {
+    await scene(horizon,level);
+    meta("t").initiativeCard={damageDefenses:{resistances:["piercing","cold"],immunities:immune?["force"]:[],vulnerabilities:[]}};
+    await activate(planar,["t"]);
+    const offered=option(attack(),planar);
+    assert.deepEqual([offered.available,offered.mandatory,offered.dice],[true,true,level===10?"1d8":"2d8"]);
+    assert.ok(!option(attack(2),planar)?.available);
+    assert.match(pcAttackPreview(attack()).blocker,/Planare/);
+    assert.throws(()=>buildPcAttackMutation(attack()),/Planare/);
+    const miss=buildPcAttackMutation(attack(1,{outcome:"miss",componentAmounts:{}}));
+    assert.ok(!miss.options.metadataPatches[0].fields.classFeatureState?.value);
+    const s=attack(1,{riders:[hit(planar,7)],extras:[{type:"cold",amount:3}]});
+    assert.equal(pcAttackPreview(s).total,immune?0:20);
+    const plan=buildPcAttackMutation(s);
+    assert.ok(plan.options.history.payload.damageComponents.every(d=>d.type==="force"));
+    assert.equal(plan.causality.extras[0].type,"force");
+    const result=await effects.runEffectsMutation(plan.operations,plan.options);
+    assert.ok(result.committed,result.reason);
+    assert.equal(meta("t").hp,immune?42:22);
+    assert.ok(!meta("t").conditions?.instances?.some(c=>c.effectId===planar));
+    assert.ok(!meta("r").classFeatureState.instances.some(c=>c.featureId===planar));
+    await undo();
+    assert.equal(meta("t").hp,42);
+    assert.equal(option(attack(),planar).mandatory,true);
+  }
+});
+test("R8b · il critico del Viandante raddoppia i dadi. Un altro turno non riusa il marchio",async()=>{
+  await scene();
+  await activate(planar,["t"]);
+  const s=attack(1,{outcome:"critical",riders:[hit(planar,31)]});
+  assert.equal(buildPcAttackMutation(s).change.afterHP,1);
+  assert.throws(()=>buildPcAttackMutation({...s,riders:[hit(planar,33)]}),/4d8/);
+  assert.throws(()=>buildPcAttackMutation({...s,turnState:{...turn,current:1}}),/turno/);
+});
+test("R8b · Preda obbligatoria sul primo colpo con arma di ciascun turno, anche altrui",async()=>{
+  await scene(slayer);
+  await activate(prey,["t"]);
+  assert.throws(()=>buildPcAttackMutation(attack()),/Preda/);
+  const s=attack(1,{riders:[hit(prey,3,"piercing")]});
+  const first=buildPcAttackMutation(s);
+  assert.equal(first.change.afterHP,29);
+  meta("r").pcAttackState=first.options.metadataPatches[0].fields.pcAttackState.value;
+  assert.equal(buildPcAttackMutation(attack()).change.afterHP,32);
+  assert.equal(option(attack(),prey).available,false);
+  const other=attack(1,{turnState:{...turn,current:1},useReaction:true});
+  assert.equal(option(other,prey).mandatory,true);
+  assert.throws(()=>buildPcAttackMutation({...other,riders:[hit(prey,7,"piercing")]}),/1d6/);
+});
+
+test("R8c · si può spostare la preda al turno seguente. Il riposo del bersaglio non scioglie il marchio",async()=>{
+  for (const group of [false,true]) {
+    await scene(slayer);
+    await activate(prey,["t"]);
+    const marked=id=>!!meta(id).conditions?.instances?.some(c=>c.effectId===prey);
+    const targets=()=>meta("r").classFeatureState.instances.filter(i=>i.featureId===prey).flatMap(i=>i.targetIds);
+    await assert.rejects(activate(prey,["u"]),/bonus/);
+    await sdk.scene.setMetadata({[ID+"/state"]:{...turn,round:4}});
+    await activate(prey,["u"]);
+    assert.deepEqual(targets(),["u"]);
+    assert.equal(marked("t"),false);
+    assert.ok(marked("u"));
+    await runtime.shortRestClassFeatureResources("u");
+    assert.ok(marked("u"));
+    if (group) await runtime.takeGroupRest({sourceIds:["r"],longRest:true});
+    else await runtime.shortRestClassFeatureResources("r");
+    assert.equal(marked("u"),false);
+    assert.deepEqual(targets(),[]);
+    await undo();
+    assert.ok(marked("u"));
+    assert.deepEqual(targets(),["u"]);
+    await undo();
+    assert.ok(marked("t"));
+    assert.deepEqual(targets(),["t"]);
+  }
+});
+test("R8c · un riposo chiude il marchio anche se la preda ha lasciato la scena, senza ripristinare altri usi",async()=>{
+  await scene(slayer);
+  await activate(prey,["t"]);
+  const state=meta("r").classFeatureState;
+  state.resources["spell-slot-1"]={current:0};
+  await sdk.scene.items.deleteItems(["t"]);
+  await runtime.shortRestClassFeatureResources("r");
+  assert.equal(meta("r").classFeatureState.instances.length,0);
+  assert.equal(meta("r").classFeatureState.resources["spell-slot-1"].current,0);
+});

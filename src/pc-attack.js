@@ -23,6 +23,7 @@ import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { companionChecks, companionStrike } from "./rangerCompanion.js";
 import { fightingStyleDamage, greatWeaponDice, rollGreatWeapon } from "./fightingStyle.js";
 import { accuracyAvailable, kenseiBonus, kenseiShot, parryWeapons } from "./monkKensei.js";
+import { PLANAR, planarComponents } from "./rangerHorizon.js";
 import { UMBRAL, gloomFeature } from "./rangerGloom.js";
 import { spiritAdvantage, canCountAttacks, luckAvailable, focusResult, monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
@@ -582,7 +583,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     return {castId:spell.castId,...(Number.isInteger(spell.slotLevel)?{slotLevel:spell.slotLevel}:{}),...(spell.pact?{pact:true}:{}),
       ...(spell.damageType?{damageType:spell.damageType}:{}),...(spell.doubles?{doubles:true}:{})};
   }
-  const typedAttack=()=>pcAttackWithSpellType(resolved(),draft?.spell?.damageType);
+  const typedAttack=()=>{
+    const attack=pcAttackWithSpellType(resolved(),draft?.spell?.damageType);
+    if (!attack?.components || !draft?.riders?.[PLANAR] || !riderOptions().some(r=>r.id===PLANAR && r.mandatory)) return attack;
+    return {...attack,components:planarComponents(attack.components,[{id:PLANAR}])};
+  };
   function preview() {
     return pcAttackPreview({action:presentation?.action,...kenseiRequest(),foeSlayer:draft?.foeSlayer,assassin:draft?.assassin,stroke:draft?.stroke,duelist:draft?.duelist,focus:draft?.focus,drunkLuck:draft?.drunkLuck,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
       amounts:draft?.amounts,ignoredDefenses:draft?.ignored,riders:chosenRiders(draft),extras:chosenExtras(draft),turnState:presentation?.turnState,
