@@ -6,6 +6,7 @@ import { markDisadvantage, vigilantAvailable } from "./cavalier.js";
 import { BEGUILE } from "./classProgression.js";
 import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
 import { ID } from "./constants.js";
+import { naturalAttack } from "./beastForm.js";
 import { KNOWLEDGE, primalSkills } from "./barbarianOptions.js";
 import { strengthCheckNote } from "./characterDerivedStatsCore.js";
 import { classSaveNote, brutalDice } from "./barbarianCore.js";
@@ -1700,7 +1701,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       multiattackLine.textContent=multiattack?`Multiattacco: ${multiattack}`:"";
     }
     const note=launching()?"":resolved()?.note || "";
-    if(monsterNote){monsterNote.hidden=!note;monsterNote.textContent=note?`Da risolvere al tavolo: ${note}`:"";}
+    if(monsterNote){monsterNote.hidden=!note;monsterNote.textContent=naturalAttack(resolved()?.id)?note:note?`Da risolvere al tavolo: ${note}`:"";}
     // Testo dello statblock: the attack as the monster's stat block writes it (the one kept in this browser, as the
     // Capacità tab reads it). Only its text changes: opened once, it stays open from an attack to the next.
     if(statblockTextBox) {
@@ -2969,15 +2970,24 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         }
         setStatus("Deviazione · spesi 1 ki e reazione. Registra il colpo sul nuovo bersaglio.","ok");return;
       }
+      const pendingAttack=draft;
       const result=await useReactionFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
         monster:candidate.source==="monster",label:candidate.label,visualTargetIds:reactionVisualTargetIds(candidate,sourceId),
+        tailRoll:candidate.tailRoll,tailTotal:draft?.outcome==="critical"?null:candidate.tailTotal,
         stormChoice:candidate.stormChoice,stormSave:candidate.stormSave});
       if(!result.ok){setStatus(result.message,"error");return;}
+      if (candidate.tailRoll && (draft!==pendingAttack || draft?.targetId!==candidate.reactorId)) {
+        setStatus(result.message+" · Bersaglio cambiato, verifica l’esito.","warn");return;
+      }
       if(draft) draft.missVisual=reactionMissVisual(candidate) || draft.missVisual;
+      if (result.missed && draft?.outcome==="hit") {
+        draft.outcome="miss";
+        renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();
+      }
       const downgrade=reactionTriggerEntry(candidate.reactionId)?.effect?.kind==="downgrade-critical" && draft?.outcome==="critical";
       if(downgrade){draft.outcome="hit";renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();}
       // After the damage or the miss (lot R3c): the rule, its dice and save are rolled at the table.
-      const said=candidate.stormChoice?result.message:downgrade?"Il critico diventa Colpito.":candidate.timing==="after"?candidate.rule:`${reactionPromptEffectText(candidate,reactionPromptContext().items)}.`;
+      const said=candidate.tailRoll || candidate.stormChoice?result.message:downgrade?"Il critico diventa Colpito.":candidate.timing==="after"?candidate.rule:`${reactionPromptEffectText(candidate,reactionPromptContext().items)}.`;
       setStatus(`${candidate.reactorName} · ${candidate.label}: reazione segnata. ${said}`,"ok");
     } catch(error) {setStatus(String(error?.message || error),"error");}
     finally {reactionsBusy=false;renderTargetReactions();scheduleRefresh();}

@@ -75,7 +75,7 @@ export const REACTION_TRIGGER_CATALOG = Object.freeze([
     effect: { kind: "ac-bonus", amount: 5 }, short: "+5 CA",
     rule: "+5 CA fino al suo prossimo turno, anche contro questo attacco." }),
   feature({ id: "beast-tail", label: "Coda", featureIds: ["barbaro-cammino-della-bestia-forma-della-bestia-coda"],
-    triggers: ["hit"], timing: "before", filters: { attackRoll: true }, attackerRangeMeters: 3, lot: "R3a",
+    triggers: ["hit"], timing: "before", filters: { attackRoll: true }, attackerRangeMeters: 3, targetsAttacker:true, lot: "R3a",
     effect: { kind: "ac-bonus", dice: "1d8" }, short: "+1d8 CA",
     rule: "Colpito da un attacco con tiro entro 3 m: tira 1d8 e lo aggiunge alla CA, anche contro questo attacco." }),
   feature({ id: "arcane-deflection", label: "Deviazione Arcana", featureIds: ["mago-magia-della-guerra-deviazione-arcana"],

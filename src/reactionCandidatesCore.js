@@ -13,6 +13,7 @@
 //   to the protected ally or to the caster (an unknown distance keeps a reaction on the reactor itself, and drops one
 //   on somebody else), the pill a reaction asks (Rage, Bladesong).
 // The options then drop the triggers and the creatures switched off and the reactions muted ("Non chiedere più").
+import { beastChoice, TAIL } from "./beastForm.js";
 import { beyondDeath } from "./zealot.js";
 import { astralState } from "./monkAstral.js";
 import { ID } from "./constants.js";
@@ -344,7 +345,10 @@ export function reactionCandidates(event, { items = [], state = null, options = 
         if (entry.skipIfActiveSpell && hasActiveSpell(reactor, entry.spellId)) continue;
         if (!reactionSpellAvailable(reactor, entry.spellId, entry.slotLevel || 1)) continue;
       } else if (entry.source === "class-feature") {
-        const feature = enabledReactionFeature(reactor, entry.featureIds);
+        const feature = entry.id==="beast-tail"
+          ? (beastChoice(metaOf(reactor),state?.round)==="coda" && !hasCondition(reactor,"Accecato")
+            && within(distance,reactor,attacker,3)===true ? {id:TAIL}:null)
+          : enabledReactionFeature(reactor, entry.featureIds);
         if (!feature) continue;
         featureId = feature.id;
       }

@@ -1007,16 +1007,25 @@ export function bootBossActions(documentRef=document, overrides={}) {
         }
         setStatus("Deviazione · spesi 1 ki e reazione. Registra il colpo sul nuovo bersaglio.","ok");return;
       }
+      const pendingAttack=draft;
       const result=await useReactionFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
         monster:candidate.source==="monster",label:candidate.label,visualTargetIds:reactionVisualTargetIds(candidate,sourceId),
+        tailRoll:candidate.tailRoll,tailTotal:outcomeChoice()==="critical"?null:candidate.tailTotal,
         stormChoice:candidate.stormChoice,stormSave:candidate.stormSave});
       if(!result.ok){setStatus(result.message,"error");return;}
+      if (candidate.tailRoll && (draft!==pendingAttack || draft?.targetId!==candidate.reactorId)) {
+        setStatus(result.message+" · Bersaglio cambiato, verifica l’esito.","warn");return;
+      }
       if(draft) draft.missVisual=reactionMissVisual(candidate) || draft.missVisual;
+      if (result.missed && outcomeChoice()==="hit") {
+        draft.outcome="miss";
+        draft.critical=false;lockDraft();persistDraft();
+      }
       const downgrade=reactionTriggerEntry(candidate.reactionId)?.effect?.kind==="downgrade-critical" && outcomeChoice()==="critical";
       if(downgrade && draft){draft.critical=false;lockDraft();persistDraft();}
       targets=bossActionTargets(await api.scene.items.getItems(),sourceId);
       // After the damage or the miss (lot R3c): the rule, its dice and save are rolled at the table.
-      const said=candidate.stormChoice?result.message:downgrade?"Il critico diventa Colpito.":candidate.timing==="after"?candidate.rule
+      const said=candidate.tailRoll || candidate.stormChoice?result.message:downgrade?"Il critico diventa Colpito.":candidate.timing==="after"?candidate.rule
         :`${reactionPromptEffectText(candidate,[...targets,...(presentation?.item?[presentation.item]:[])])}.`;
       setStatus(`${candidate.reactorName} · ${candidate.label}: reazione segnata. ${said}`,"ok");
     } catch(error) {setStatus(String(error?.message || error),"error");}

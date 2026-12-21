@@ -38,7 +38,7 @@ import {
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { PRESENCE, IMMUNE, checkPresenceTarget, presenceCheck } from "./berserker.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
-import { FORM } from "./beastForm.js";
+import { FORM, TAIL, SOUL, ADAPTATIONS, beastChoice, jumpId, soulName, soulRest } from "./beastForm.js";
 import { POUNCE } from "./barbarianOptions.js";
 import { BEYOND, beyondDeath, FANATIC, ZEALOUS } from "./zealot.js";
 import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, PULSE, stormStats, stormPulseChanges } from "./stormHerald.js";
@@ -3333,6 +3333,7 @@ function activeFeatureVariant(sourceItem, featureId) {
 export async function useClassFeatureReaction({ sourceId, featureId, visualTargetIds = null, element = "" } = {}) {
   const feature = getClassFeatureDefinition(featureId);
   if (!isReactionClassFeature(feature)) throw new Error("Questa capacità non usa la reazione.");
+  if (featureId===TAIL) throw new Error("Per la Coda usa l’avviso sul colpo e indica il d8.");
   if (featureId===CLOUD) {
     const result=await adjustClassFeatureResource(sourceId,featureId+"-usi",{delta:-1},{featureId,visualTargetIds});
     return {feature,...result};
@@ -3472,9 +3473,10 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated 
   // Divinity...); the long rest, every pool.
   const pools = restPools(sourceItem, profile, shortRest, meditated);
   const metadataPatches=resetRageSave(sourceItem);
-  if (!pools.length && !metadataPatches.length) return null;
+  const endSoul=soulRest(sourceItem);
+  if (!pools.length && !metadataPatches.length && !endSoul.length) return null;
   const operationId = classFeatureStateOperationId(shortRest ? "short-rest" : "reset-resources");
-  const mutation = await runEffectsMutation(pools.length ? [{
+  const mutation = await runEffectsMutation([...endSoul,...(pools.length ? [{
     type: "class-feature:reset-resources",
     operationId,
     sourceId,
@@ -3482,7 +3484,7 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated 
     characterBuild: profile.characterBuild,
     abilityModifiers: profile.abilityModifiers,
     poolIds: pools.map((pool) => pool.id),
-  }] : [], {
+  }] : [])], {
     kind: "class-feature", metadataPatches,
     label: shortRest ? "Riposo breve: risorse ripristinate" : "Risorse di classe ripristinate",
     targetIds: [sourceId],
@@ -3511,6 +3513,7 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     const item = itemsById.get(member.id);
     const profile = getInitiativeCard(item);
     metadataPatches.push(...resetRageSave(item));
+    wards.push(...soulRest(item));
     const pools = restPools(item, profile, !longRest, meditated.has(member.id));
     if (longRest) wards.push(...tranquilityRest(member.id, item.metadata?.[META_KEY]?.conditions,
       getEnabledClassFeatures(profile).some(f=>f.id===TRANQUILITY)));
@@ -3559,4 +3562,65 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     preparingIds,
     label,
   };
+}
+
+export async function bestialAdaptation(sourceId,mode,total=null) {
+  const sceneEpoch=currentSceneEpoch();
+  const [[item],{state,turnKey}]=await Promise.all([OBR.scene.items.getItems([sourceId]),currentTurnState()]);
+  const meta=item?.metadata?.[META_KEY] || {};
+  const card=meta.initiativeCard;
+  if (!card || !Object.hasOwn(ADAPTATIONS,mode) || !getEnabledClassFeatures(card).some(f=>f.id===SOUL))
+    throw new Error("Anima Bestiale non disponibile.");
+  const operations=[];
+  let label=soulName(mode),meters=null;
+  if (total!==null) {
+    const pills=conditionInstancesForMeta(meta);
+    if (mode!=="jump" || !pills.some(c=>c.effectId===SOUL && c.condition===label) || !Number.isInteger(total) || total<0 || total>99)
+      throw new Error("Scegli Salto e indica il totale della prova di Atletica.");
+    if (turnKey && pills.some(c=>c.effectId===jumpId)) throw new Error("Salto già usato in questo turno.");
+    const {barbarianScoreView,strengthCheckNote,sanitizeBarbarianScores}=await import("./characterDerivedStatsCore.js");
+    const floor=strengthCheckNote(card)?barbarianScoreView(card,sanitizeBarbarianScores(card,card.barbarianScores)).str:0;
+    meters=Math.max(total,floor||0)*3/10;
+    label+=" +"+meters.toLocaleString("it")+" m";
+    operations.push({type:"condition:add",targetIds:[sourceId],conditionName:label,options:{type:"automatic",effectId:jumpId,
+      sourceId,expiry:turnKey?{mode:"turn-end",actor:"source",actorId:state.order[state.current],remaining:1}:{mode:"manual"}}});
+  } else {
+    operations.push(...soulRest(item),{type:"condition:add",targetIds:[sourceId],conditionName:label,
+      options:{type:"automatic",effectId:SOUL,sourceId,expiry:{mode:"manual"},effectDetail:ADAPTATIONS[mode][1],
+        ...(mode==="jump"?{}:{mechanics:{movement:{modes:{[mode]:{copyFrom:"walk"}}}}})}});
+  }
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",label,targetIds:[sourceId],
+    metadataPatches:[{id:sourceId,fields:{initiativeCard:{mode:"assert",expected:metadataFieldExpectation(meta,"initiativeCard")}}}],
+    ...(turnKey && total!==null?{sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:state[field]}))}:{})}));
+  await refreshConditionLabels([sourceId]);
+  return meters;
+}
+
+export async function beastTailReaction(sourceId,attackerId,roll,total=null) {
+  const sceneEpoch=currentSceneEpoch();
+  if (!Number.isInteger(roll) || roll<1 || roll>8 || (total!==null && !Number.isInteger(total)))
+    throw new Error("Coda richiede il d8 e, se presente, il totale del tiro per colpire.");
+  const [{creatureCanReact},items,{state,round},dpi,scale,{targetEffectiveArmorClass,targetArmorClassEffects}]=await Promise.all([
+    import("./reactionCandidatesCore.js"),OBR.scene.items.getItems([sourceId,attackerId]),currentTurnState(),
+    OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),import("./pcAttackTargetFactsCore.js")]);
+  const source=items.find(i=>i.id===sourceId),attacker=items.find(i=>i.id===attackerId);
+  const meta=source?.metadata?.[META_KEY] || {};
+  const distance=attacker && source && reactionDistanceFunction({dpi,scale})(source,attacker);
+  if (!attacker || attacker===source || !Number.isFinite(distance) || distance>3 || !creatureCanReact(source) ||
+      beastChoice(meta,round)!=="coda" || conditionInstancesForMeta(meta).some(c=>c.condition==="Accecato"))
+    throw new Error("Serve Coda attiva e un attaccante visibile entro 3 m.");
+  const reaction=classFeatureReactionSpend(getClassFeatureDefinition(TAIL),source,state);
+  if (!reaction.applies || reaction.alreadyUsed) throw new Error("Reazione non disponibile.");
+  const ac=getInitiativeCard(source).armorClass;
+  const effective=targetEffectiveArmorClass(ac,targetArmorClassEffects(meta));
+  const known=Number.isFinite(ac) && !effective.uncounted.length;
+  const next=effective.armorClass+roll;
+  const missed=known && total!==null && total<next;
+  const message="Coda · "+(known?"CA "+effective.armorClass+" → "+next:"CA +"+roll)
+    +(missed?" · Mancato":known && total!==null?" · Colpito":" · verifica il colpo al tavolo");
+  requireAppliedEffectsMutation(await runEffectsMutation(reaction.operations,{sceneEpoch,kind:"class-feature",label:message,targetIds:[sourceId],
+    metadataPatches:[{id:sourceId,fields:{[CLASS_FEATURE_STATE_FIELD]:{mode:"assert",expected:metadataFieldExpectation(meta,CLASS_FEATURE_STATE_FIELD)}}}],
+    sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:state[field]}))}));
+  await refreshConditionLabels([sourceId]);
+  return {message,missed};
 }

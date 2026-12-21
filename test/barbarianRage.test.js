@@ -795,3 +795,67 @@ test("BA9a1 · Morso cura sotto metà PF solo nel proprio turno, una volta, con 
   assert.equal(meta("t").hp,42);
   assert.ok(heal(turn));
 });
+
+const {useReactionFeature}=await import("../src/reactionFeatureRuntime.js");
+const {resolveItemMovementProfile}=await import("../src/movementProfileItemCore.js");
+test("BA9a2 · Coda richiede la forma attiva, verifica distanza, calcola la CA e spende la reazione",async()=>{
+  const prompt=(meters=3)=>reactionCandidates({trigger:"hit",attackerId:"t",targetIds:["b"],attackRoll:true,range:"ranged"},
+    {items,state:turn,distance:()=>meters}).candidates.find(c=>c.reactionId==="beast-tail");
+  await beastScene("artigli");
+  meta("b").initiativeCard.enabledClassFeatureIds.push(form+"-coda");
+  assert.ok(!prompt());
+  await beastScene("coda");
+  meta("b").initiativeCard.armorClass=16;
+  sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
+  assert.ok(!prompt(3.1));
+  assert.equal(prompt().featureId,form+"-coda");
+  const strike=(tailRoll=4,tailTotal=19)=>useReactionFeature({sourceId:"b",featureId:form+"-coda",visualTargetIds:["t"],tailRoll,tailTotal});
+  items[1].position.x=900;
+  assert.ok(!(await strike()).ok);
+  items[1].position.x=100;
+  assert.ok(!(await strike(9)).ok);
+  assert.ok(!!prompt());
+  const result=await strike();
+  assert.ok(result.ok,result.message);
+  assert.match(result.message,/CA 16 → 20/);
+  assert.equal(result.missed,true);
+  assert.ok(!prompt());
+  assert.ok(!(await strike()).ok);
+  await undo();
+  assert.ok(prompt());
+  assert.equal((await strike(4,20)).missed,false);
+  await undo();
+  await endB();
+  assert.ok(!(await strike()).ok);
+});
+test("BA9a2 · Anima Bestiale copia il passo e termina con il riposo breve e lungo anche in gruppo",async()=>{
+  for(const group of [false,true]) for(const long of [false,true]) {
+    await beastScene();
+    await endB();
+    const card=meta("b").initiativeCard;
+    card.enabledClassFeatureIds.push("barbaro-movimento-veloce");
+    const mode=long?"climb":"swim";
+    await runtime.bestialAdaptation("b",mode);
+    const profile=()=>resolveItemMovementProfile(items[0],9,mode);
+    assert.equal(profile().activeMode,mode);
+    assert.equal(profile().speedMeters,12);
+    if(group) await runtime.takeGroupRest({sourceIds:["b"],longRest:long});
+    else await (long?runtime.resetClassFeatureResources:runtime.shortRestClassFeatureResources)("b");
+    assert.equal(profile().activeMode,"walk");
+    await undo();
+    assert.equal(profile().activeMode,mode);
+  }
+  await beastScene(null,5);
+  await assert.rejects(runtime.bestialAdaptation("b","climb"));
+});
+test("BA9a2 · salto dopo il riposo, estensione in metri e un solo uso nel turno",async()=>{
+  await beastScene();
+  await runtime.bestialAdaptation("b","swim");
+  await runtime.bestialAdaptation("b","jump");
+  assert.equal(pillsB().filter(c=>c.effectId===soul).length,1);
+  assert.equal(resolveItemMovementProfile(items[0],9,"swim").activeMode,"walk");
+  assert.equal(await runtime.bestialAdaptation("b","jump",15),4.5);
+  await assert.rejects(runtime.bestialAdaptation("b","jump",15));
+  await undo();
+  assert.equal(await runtime.bestialAdaptation("b","jump",20),6);
+});

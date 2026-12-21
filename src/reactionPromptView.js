@@ -76,6 +76,7 @@ export function reactionPromptEffectText(candidate, items = []) {
     const fixed = Number.isInteger(effect.amount) ? effect.amount : Number.isInteger(candidate?.amount) ? candidate.amount
       : effect.proficiency ? proficiencyBonusForLevel(totalCharacterLevel(cardOf(items, candidate.reactorId).characterBuild))
         : effect.ability ? abilityModifier(cardOf(items, candidate.reactorId).abilityModifiers, effect.ability) : null;
+    if (candidate.reactionId==="beast-tail") return "Attaccante visibile entro 3 m · d8 alla CA. Con il totale del tiro per colpire verifica anche l’esito.";
     if (Number.isInteger(fixed) && fixed > 0) {
       if (!Number.isInteger(ac) || ac <= 0) return `${short}${onAlly}: se il tiro non arriva alla CA + ${fixed}, segna Mancato`;
       return `${short}${onAlly} · CA ${ac} → ${ac + fixed}: un tiro da ${ac} a ${ac + fixed - 1} diventa Mancato`;
@@ -259,6 +260,21 @@ export function createReactionPrompt(box, {
         useButton.disabled = true;
         redirect.addEventListener("change",()=>{useButton.disabled=busy || !redirect.value;});
       }
+      let tail=null,total=null;
+      if (candidate.reactionId==="beast-tail") {
+        tail=element("select");
+        tail.setAttribute?.("aria-label","Dado Coda");
+        for (let i=0;i<=8;i++) {
+          const option=element("option",i?"+"+i+" CA":"d8…");
+          option.value=i?String(i):"";
+          tail.append(option);
+        }
+        total=element("input");
+        total.type="number";total.placeholder="Totale per colpire (facoltativo)";
+        total.setAttribute?.("aria-label",total.placeholder);
+        useButton.disabled=true;
+        tail.addEventListener("change",()=>{useButton.disabled=busy || !tail.value;});
+      }
       let stormSave=null;
       if (candidate.stormChoice) {
         stormSave=element("select");
@@ -271,7 +287,8 @@ export function createReactionPrompt(box, {
         useButton.disabled=true;
         stormSave.addEventListener("change",()=>{useButton.disabled=busy || !stormSave.value;});
       }
-      useButton.addEventListener("click", () => { void use(stormSave ? {...candidate,stormSave:stormSave.value}
+      useButton.addEventListener("click", () => { void use(tail ? {...candidate,tailRoll:Number(tail.value),tailTotal:total.value===""?null:Number(total.value)}
+        : stormSave ? {...candidate,stormSave:stormSave.value}
         : redirect ? {...candidate,redirectId:redirect.value} : candidate); });
       const muteButton = element("button", "Non chiedere più", "reaction-prompt-mute");
       muteButton.type = "button";
@@ -283,6 +300,7 @@ export function createReactionPrompt(box, {
       body.append(text, effect);
       if (redirect) body.append(redirect);
       if (stormSave) body.append(stormSave);
+      if (tail) body.append(tail,total);
       // Lot R6: the player's answer from their screen (Online profile).
       const answer = answers.get(candidate.key);
       if (answer) {

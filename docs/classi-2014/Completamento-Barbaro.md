@@ -26,7 +26,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Completato (BA7a1–BA7c3) | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Completato | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
-| BA9 | BA9a1 completato | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
+| BA9 | BA9a1–BA9a2 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
 
 ## BA1 · Difesa Senza Armatura e Movimento Veloce
@@ -194,3 +194,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - [Cammino della Bestia](https://dnd5e.wikidot.com/barbarian:beast). Attivare Forma della Bestia in scheda e scegliere una delle tre armi all'ingresso in Ira. Attacchi usa la forma attiva e calcola tiro e danni su Forza, portata e natura magica dal 6° con Anima Bestiale. Se Forza manca in scheda si completa il tiro al tavolo.
 - Artigli richiede una mano libera, verificata al tavolo. Registrare il primo come parte dell'azione Attacco per sbloccare il colpo aggiuntivo, anche se il primo manca. Il Morso che infligge danni sotto metà PF cura una volta nel proprio turno. La registrazione e Annulla comprendono il bersaglio e il Barbaro.
 - [Prove](../../test/barbarianRage.test.js). Nel VTT di sviluppo 8 danni del Morso più 3 di Ira portano il bersaglio da 30 a 19 PF e la cura porta il Barbaro da 20 a 24 su 50. Entrambe le build riuscite. Su 7822 test, Owlbear ne supera 7813 e ne salta 9, VTT ne supera 7821 e ne salta uno.
+
+## BA9a2 · Coda e Anima Bestiale
+
+- Con la Coda attiva le console propongono la reazione prima dei danni entro 3 m. Il giocatore conferma di vedere l'attaccante. Il d8 aumenta la CA solo per il colpo, tenendo conto dei bonus noti. Se si indica il totale del tiro la console può segnare Mancato, tranne sul critico. Annulla restituisce la reazione.
+- In Capacità si registra la scelta fatta al riposo. Nuoto e Scalata seguono la velocità di cammino. Il salto traduce il totale di Atletica in metri una volta per turno. Il tavolo decide il percorso, gestisce la respirazione e conferma quando avviene il riposo. Riposo breve e lungo cancellano la scelta precedente anche in gruppo.
+- [Prove](../../test/barbarianRage.test.js). Nel VTT di sviluppo Nuoto resta attivo mentre la Coda trasforma un 21 in Mancato, da CA 18 a 22. Risultano 0 danni e una reazione spesa. Entrambe le build riuscite. Su 7825 test, Owlbear ne supera 7816 e ne salta 9, VTT ne supera 7824 e ne salta uno.

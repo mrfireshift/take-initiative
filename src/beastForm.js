@@ -45,3 +45,18 @@ export function biteHealing(attack,item,turn,damage) {
       || meta.pcAttackState?.riderUses?.some(r=>r.turnKey===turn.turnKey && r.riderId===BITE)) return 0;
   return proficiencyBonusForLevel(totalCharacterLevel(meta.initiativeCard?.characterBuild));
 }
+
+export const ADAPTATIONS={
+  swim:["Nuoto","Nuota alla velocità di cammino e respira sott’acqua."],
+  climb:["Scalata","Scala alla velocità di cammino, anche su soffitti o superfici difficili senza prova."],
+  jump:["Salto","Una volta per turno estendi il salto di 30 cm per punto della prova di Atletica."],
+};
+export const jumpId=SOUL+"-salto";
+export const soulName=mode=>"Anima Bestiale · "+ADAPTATIONS[mode][0];
+export function soulRest(item) {
+  const conditions=item?.metadata?.[ID+"/meta"]?.conditions;
+  const instances=conditions?.instances ?? conditions;
+  const removals=(Array.isArray(instances)?instances:[]).filter(c=>c?.effectId===SOUL || c?.effectId===jumpId)
+    .map(c=>({itemId:item.id,instanceId:c.id}));
+  return removals.length?[{type:"condition:remove-instances",removals}]:[];
+}

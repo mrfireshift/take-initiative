@@ -23,6 +23,7 @@ import { MONSTER_MODEL_EDITOR_ID, MONSTER_MODEL_NEW, monsterModelAfterSave, mons
 import {
   APPLICABLE_CONDITION_LIST,
   formatConditionName,
+  getConditionInstances,
 } from "./conditions.js";
 import {
   getSpellDefinition,
@@ -148,6 +149,7 @@ import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { CONSULT, consultation, spiritSpells } from "./ancestralGuardian.js";
+import { SOUL, ADAPTATIONS, soulName } from "./beastForm.js";
 import { KNOWLEDGE, POUNCE, primalSkills } from "./barbarianOptions.js";
 import { BEYOND, beyondDeath, DIVINE_FURY, WARRIOR_GODS, FANATIC, ZEALOUS, fanaticAvailable } from "./zealot.js";
 import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, stormSoulNotes, stormFuryRule } from "./stormHerald.js";
@@ -198,6 +200,7 @@ import {
   toggleSunShield,
   usePsiPower,
   applyPrimalMaximum,
+  bestialAdaptation,
   resolveRelentlessRage,
   regainSuperiority,
   resolveMonkPrivilege,
@@ -3591,6 +3594,7 @@ function renderClassFeatures() {
           status.textContent = intervention ? "Intervento del GM sulla creatura selezionata" : coverage?.notes || (referenceOnly
             ? "Promemoria Descrittivo"
             : "Non ancora automatizzata: gestione manuale al tavolo");
+          if (feature.id===SOUL) status.textContent="Le armi della forma superano le difese non magiche. Scegli un adattamento dopo ogni riposo breve o lungo.";
           if (feature.id===CONSULT) status.textContent="Presagio o Chiaroveggenza · un uso condiviso per riposo breve o lungo.";
           if (feature.id===RELENTLESS_RAGE_FEATURE_ID) status.textContent+=" CD attuale "+rageSaveDC(item)+".";
           if (feature.id===COURT) {
@@ -3801,6 +3805,23 @@ function renderClassFeatures() {
             appendFeatureControl(classFeatureButton(frost?"Congela acqua · azione":"Incendia oggetto · azione",note.textContent,
               ()=>useStormSoul(item.id,choice),frost?"Ghiaccio per 10 round.":"Oggetto incendiato."));
           }
+        } else if (feature.id===SOUL) {
+          const choice=getConditionInstances(currentMeta.conditions || {}).find(c=>c.effectId===SOUL);
+          if (choice) {
+            const note=document.createElement("small");
+            note.textContent=choice.condition+" · "+choice.effectDetail;
+            appendFeatureControl(note);
+          }
+          if (isGM && choice?.condition===soulName("jump")) {
+            const total=document.createElement("input");
+            total.type="number";total.min="0";total.max="99";total.placeholder="Totale Atletica";
+            appendFeatureControl(total);
+            appendFeatureControl(classFeatureButton("Estendi salto","Indica la prova completa di Forza (Atletica).",
+              ()=>bestialAdaptation(item.id,"jump",total.valueAsNumber),"Metri aggiuntivi sulla condizione di salto."));
+          }
+          if (isGM) for (const [mode,[label,hint]] of Object.entries(ADAPTATIONS))
+            appendFeatureControl(classFeatureButton("Dopo il riposo · "+label,hint,
+              ()=>bestialAdaptation(item.id,mode),hint,choice?.condition===soulName(mode)));
         } else if (isGM && feature.id===CONSULT) {
           for (const id of spiritSpells) appendFeatureControl(buildSpeciesSpellControls(consultation(feature,id),state));
         } else if (isGM && !referenceOnly && ![DIAMOND,BOLT,BURST,SHIELD].includes(feature.id)) {
