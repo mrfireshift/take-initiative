@@ -10,7 +10,9 @@ const optional = [
 // A suggestion for the table. The tracker still takes the rolled total.
 export function initiativeCheck(card,features) {
   const ids = new Set(features.map(f=>f.id));
-  const advantage = ids.has("barbaro-istinto-ferino");
+  const advantageSources=[ids.has("barbaro-istinto-ferino") && "Istinto Ferino",
+    ids.has("ladro-esploratore-maestro-di-imboscate") && "Maestro di Imboscate"].filter(Boolean);
+  const advantage=advantageSources.length>0;
   const alert = ids.has("talento-allerta");
   const hare = ids.has("specie-harengon-grilletto-della-lepre");
   const bonuses = optional.filter(([id])=>ids.has(id));
@@ -28,5 +30,5 @@ export function initiativeCheck(card,features) {
       included.push(label);
     }
   }
-  return {advantage, modifier, included, alert};
+  return {advantage, advantageSources, modifier, included, alert};
 }

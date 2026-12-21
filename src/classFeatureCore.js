@@ -113,6 +113,8 @@ export function classFeaturePassiveMovementMechanics(feature, profile = null, en
   if (feature?.id === "barbaro-cammino-dell-araldo-della-tempesta-anima-tempestosa"
     && enabled.some(f=>f.id==="barbaro-cammino-dell-araldo-della-tempesta-aura-tempestosa-mare"))
     return {modes:{swim:{grantMeters:9}},label:"Anima Tempestosa · Mare"};
+  if (feature?.id === "ladro-esploratore-mobilita-superiore")
+    return {addMeters:3,appliesTo:["walk","swim","climb"],label:"Mobilità Superiore (+3 m)"};
   if (feature?.id === "barbaro-movimento-veloce" && profile?.barbarianEquipment === "heavy") return null;
   const activation = String(feature?.activation?.primary || "")
     .trim()

@@ -3376,11 +3376,11 @@ function renderClassFeatures() {
   const currentMeta=item?.metadata?.[META_KEY];
   const initiative = initiativeCheck(profile,enabled);
   if (initiative) {
-    const {modifier,advantage,included,alert}=initiative;
+    const {modifier,advantage,advantageSources,included,alert}=initiative;
     checkNotes.push(["Iniziativa",modifier===null ? "verifica i modificatori" : signedText(modifier),
       included.length && modifier!==null && "inclusi "+included.join(", "),
-      advantage && "vantaggio (Istinto Ferino)",alert && "niente sorpresa se cosciente"].filter(Boolean).join(" · "));
-    if (advantage && !alert) checkNotes.push("Se sei sorpreso ma non incapacitato puoi agire nel primo turno entrando in Ira prima di fare altro.");
+      advantage && "vantaggio ("+advantageSources.join(", ")+")",alert && "niente sorpresa se cosciente"].filter(Boolean).join(" · "));
+    if (enabled.some(f=>f.id==="barbaro-istinto-ferino") && !alert) checkNotes.push("Se sei sorpreso ma non incapacitato puoi agire nel primo turno entrando in Ira prima di fare altro.");
   }
   checkNotes.push(...totemAspectNotes(profile,enabled));
   const primalChecks=primalSkills(profile);
