@@ -1,5 +1,5 @@
 import { INTRIGUE, DECEIT } from "./rogueOptions.js";
-import { expertiseClasses, expertiseSkills, expertiseView, proficientCheck, sanitizeExpertise } from "./classExpertise.js";
+import { WHISPERS, expertiseClasses, expertiseSkills, expertiseView, proficientCheck, sanitizeExpertise } from "./classExpertise.js";
 
 const signed=n=>n===null?"—":n>=0?"+"+n:String(n);
 const el=(tag,text="")=>{
@@ -39,16 +39,35 @@ export function expertiseEditor(box,card,change) {
     intrigue.append(row);
     training[key]=field;
   }
-  box.append(intrigue);
+  const whispers=el("div"),whisper=el("select"),tool=el("input");
+  whispers.className="expertise-grid";
+  const choice=el("label","Sussurri dei Morti · una competenza mancante dopo un riposo breve o lungo");
+  whisper.setAttribute("aria-label","Sussurri dei Morti");
+  whisper.add(new Option("Nessuna",""));
+  for (const skill of expertiseSkills) whisper.add(new Option(skill.name,skill.id));
+  whisper.add(new Option("Altro strumento","tool"));
+  whisper.value=values.whisper?.skill || "";
+  const toolLabel=el("label","Strumento");
+  tool.maxLength=64;
+  tool.value=values.whisper?.tool || "";
+  tool.addEventListener("change",change);
+  whisper.addEventListener("change",change);
+  choice.append(whisper);
+  toolLabel.append(tool);
+  whispers.append(choice,toolLabel);
+  box.append(intrigue,whispers);
   function collect() {
     const picked={ladro:[],bardo:[],intrigue:Object.fromEntries(Object.entries(training).map(([k,f])=>[k,f.value]))};
     for (const {menu,key} of selects) picked[key].push(menu.value);
+    picked.whisper={skill:whisper.value,tool:tool.value};
     return sanitizeExpertise(picked);
   }
   function sync(profile,features) {
     const info=expertiseView({...profile,classExpertise:collect()},features);
     intrigue.hidden=!features.some(f=>f.id===INTRIGUE);
-    box.hidden=!info.limits.ladro && !info.limits.bardo && intrigue.hidden;
+    whispers.hidden=!features.some(f=>f.id===WHISPERS);
+    toolLabel.hidden=whisper.value!=="tool";
+    box.hidden=!info.limits.ladro && !info.limits.bardo && intrigue.hidden && whispers.hidden;
     if (box.hidden) return;
     for (const {row,menu,key,i} of selects) {
       row.hidden=i>=info.limits[key];
@@ -81,7 +100,7 @@ export function expertiseSummary(box,card,features,labels,luckButton=null) {
       "Imita l’accento dopo almeno 1 minuto di ascolto in una lingua nota."].join(" · ")));
   }
   if (features.some(f=>f.id===DECEIT)) box.append(el("small","Anima Ingannevole · puoi apparire sincero alla magia e impedire la lettura del pensiero."));
-  for (const text of [...info.warnings,...info.choices.map(s=>s.name+" "+signed(s.bonus)+" · "+s.source)]) {
+  for (const text of [...info.warnings,...info.choices.map(s=>s.name+" "+(s.id==="tool"?"+"+info.proficiency+" e modificatore":signed(s.bonus))+" · "+s.source)]) {
     const badge=el("span",text);
     badge.className="class-build-badge";
     box.append(badge);
@@ -94,7 +113,7 @@ export function expertiseSummary(box,card,features,labels,luckButton=null) {
   skill.setAttribute("aria-label","Competenza della prova");
   skill.add(new Option("Competenza semplice",""));
   if (luckButton || info.ear) skill.add(new Option("Senza competenza","none"));
-  for (const s of info.choices) skill.add(new Option(s.name+" ×2",s.id));
+  for (const s of info.choices) skill.add(new Option(s.name+(s.simple?" · Sussurri":" ×2"),s.id));
   ability.setAttribute("aria-label","Caratteristica della prova");
   for (const [key,label] of Object.entries(labels)) ability.add(new Option(label,key));
   die.type="number";
@@ -116,7 +135,7 @@ export function expertiseSummary(box,card,features,labels,luckButton=null) {
   };
   skill.onchange=()=>{
     const choice=info.choices.find(s=>s.id===skill.value);
-    if (choice) ability.value=choice.ability;
+    if (choice?.ability) ability.value=choice.ability;
     if (choice && choice.id!=="intuizione") lie.checked=false;
     calculate();
   };

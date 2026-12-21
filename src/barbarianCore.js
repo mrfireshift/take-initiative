@@ -3,6 +3,7 @@ import { maxHpBonusOf } from "./maxHpModifierCore.js";
 import { activeTransformation } from "./transformationFormsCore.js";
 import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
 import { samuraiExtraTurn } from "./samuraiTurn.js";
+import { carryingTrinket } from "./phantom.js";
 import { elusive } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
@@ -24,6 +25,7 @@ export function classSaveHints(meta) {
     if (!["Accecato","Assordato","Incapacitato","Morto"].some(c=>hasEffectiveCondition(pills,c)))
       hints.dex = "vant. se vedi l’effetto (Percezione del Pericolo)";
   }
+  if (carryingTrinket(meta)) hints.con="vant. (Pegni dei Defunti)";
   const zeal=runeActive(meta,ZEALOUS),focus=fanaticAvailable(meta);
   const surge=level>=10 && card.characterBuild.some(c=>c.subclassId==="barbaro-cammino-della-magia-selvaggia")
     && (!card.classFeaturesConfigured || card.enabledClassFeatureIds?.includes(UNSTABLE)) && hasRagingSurge(meta)

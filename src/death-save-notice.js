@@ -1,3 +1,4 @@
+import { carryingTrinket } from "./phantom.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { getConditionInstances } from "./conditions.js";
@@ -72,6 +73,7 @@ function renderToken(item) {
   const result = dead ? "dead" : stable ? "stable" : revived ? "revived" : deathDeferred(meta,instances) ? "deferred" : "";
   if (result) $("card").dataset.result = result;
   const resolved = !!meta.reminderResolutions && Object.prototype.hasOwnProperty.call(meta.reminderResolutions, activationId);
+  if (!resolved && !result && !resolving) $("status").textContent=carryingTrinket(meta)?"Pegni dei Defunti · vantaggio":"";
   if (resolved || result) {
     $("status").textContent = dead ? "Tre fallimenti: è morto." : stable ? "Tre successi: è stabile."
       : result==="deferred" ? "Ira Imperitura · recupera PF prima della fine dell’Ira o morirai."

@@ -11,6 +11,7 @@ export const expertiseSkills=[
   ["sopravvivenza","Sopravvivenza","wis"],["storia","Storia","int"],["arnesi","Arnesi da scasso","dex"],
 ].map(([id,name,ability,field])=>({id,name,ability,field}));
 const byId=new Map(expertiseSkills.map(s=>[s.id,s]));
+export const WHISPERS="ladro-fantasma-sussurri-dei-morti";
 export const scoutTraining="ladro-esploratore-survivalista";
 export const expertiseClasses={ladro:"Ladro",bardo:"Bardo"};
 
@@ -21,6 +22,9 @@ export function sanitizeExpertise(value) {
     const ids=value[key].filter(id=>byId.has(id) && (key==="ladro" || id!=="arnesi"));
     if (ids.length) clean[key]=[...new Set(ids)].slice(0,4);
   }
+  const skill=value?.whisper?.skill,tool=value?.whisper?.tool;
+  if (byId.has(skill)) clean.whisper={skill};
+  else if (skill==="tool" && typeof tool==="string" && tool.trim()) clean.whisper={skill,tool:tool.trim().slice(0,64)};
   const intrigue={};
   for (const key of ["language1","language2","game"]) {
     const raw=value?.intrigue?.[key];
@@ -38,16 +42,16 @@ export function expertiseView(card,features) {
   const proficiency=proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild));
   const saved=sanitizeExpertise(card.classExpertise);
   const choices=[],warnings=[];
-  const add=(id,source)=>{
-    const skill=byId.get(id);
+  const add=(id,source,simple=false)=>{
+    const skill=id==="tool"?{id,name:saved.whisper.tool}:byId.get(id);
     const prev=choices.find(r=>r.id===id);
     if (prev) {
       warnings.push(skill.name+" già coperta da "+prev.source+". Scegli un’altra competenza.");
       return;
     }
-    const mod=abilityModifier(card.abilityModifiers,skill.ability);
-    const bonus=mod===null || !proficiency ? null : mod+2*proficiency;
-    choices.push({...skill,source,bonus,passive:bonus!==null && skill.field?10+bonus:null});
+    const mod=skill.ability?abilityModifier(card.abilityModifiers,skill.ability):null;
+    const bonus=mod===null || !proficiency ? null : mod+(simple?1:2)*proficiency;
+    choices.push({...skill,source,bonus,...(simple?{simple:true}:{}),passive:bonus!==null && skill.field?10+bonus:null});
   };
   if (ids.has(scoutTraining)) for (const id of ["natura","sopravvivenza"]) add(id,"Survivalista");
   for (const [key,label] of Object.entries(expertiseClasses)) {
@@ -55,6 +59,10 @@ export function expertiseView(card,features) {
     const active=(saved[key]||[]).slice(0,limits[key]);
     if (active.length<limits[key]) warnings.push(label+" · Maestria "+active.length+"/"+limits[key]);
     for (const id of active) add(id,label);
+  }
+  if (ids.has(WHISPERS)) {
+    if (saved.whisper) add(saved.whisper.skill,"Sussurri dei Morti",true);
+    else warnings.push("Sussurri dei Morti · scegli una competenza dopo il riposo breve o lungo.");
   }
   return {limits,choices,warnings,proficiency,ear:ids.has(EAR),reliable:ids.has("ladro-dote-affidabile")};
 }
@@ -66,6 +74,7 @@ export function proficientCheck(card,view,{roll,ability,expert,lie=false}) {
   if (expert && expert!=="none" && !view.choices.some(r=>r.id===expert)) return null;
   const minimum=lie && view.ear && ability==="wis" && (!expert || ["none","intuizione"].includes(expert)) ? 8 : 1;
   const used=Math.max(die,view.reliable && expert!=="none"?10:minimum);
-  const bonus=mod+view.proficiency*(expert==="none"?0:expert?2:1);
+  const simple=!expert || view.choices.some(c=>c.id===expert && c.simple);
+  const bonus=mod+view.proficiency*(expert==="none"?0:simple?1:2);
   return {used,bonus,total:used+bonus};
 }

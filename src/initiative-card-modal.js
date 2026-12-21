@@ -140,6 +140,7 @@ import {
   featBorrowedCandidates,
   featBorrowedWarnings,
 } from "./classFeatureCatalog.js";
+import { TRINKETS, COMPANION, soulTrinkets, trinketLimit } from "./phantom.js";
 import { MANIPULATOR } from "./rogueOptions.js";
 import { KNOW, RELENTLESS, comparisons, mentalComparisons, compareEnemy, maneuverForm, relentlessOperation } from "./battleMaster.js";
 import { thiefJump } from "./rogueThief.js";
@@ -242,6 +243,7 @@ import {
   burstPlacedFeature,
   spendBardicInspirationDie,
   KEPT_DIE_SPENT_LABELS,
+  changeTrinket,
   unarmedGrapple,
 } from "./classFeatureRuntime.js";
 import { activationVisualHint, featurePassedByLabel, featureVisualHint, isManualFeatureVisual, placeRangeFeet, placedFeatureVisuals, repeatedFeatureVisual } from "./featureScores.js";
@@ -2024,6 +2026,34 @@ function classFeatureButton(label, title, operation, message, disabled = false) 
   return button;
 }
 
+function appendTrinketControls(item,profile,append) {
+  const tokens=soulTrinkets(item.metadata?.[META_KEY]),limit=trinketLimit(profile);
+  const note=document.createElement("small");
+  note.textContent=tokens.length+" su "+limit+" pegni. Conferma la morte in vista entro 9 m e una mano libera.";
+  append(note);
+  const spirit=document.createElement("input");
+  spirit.placeholder="Nome se fuori mappa";
+  spirit.maxLength=80;
+  spirit.setAttribute("aria-label","Spirito fuori mappa");
+  append(spirit);
+  append(classFeatureButton("Reazione · Crea pegno","Seleziona il defunto sulla mappa. Se manca il token, indica il nome e verifica la distanza.",async()=>{
+    const ids=(await OBR.player.getSelection() || []).filter(id=>id!==item.id);
+    if (ids.length>1) throw new Error("Seleziona solo la creatura morta.");
+    if (ids.length && spirit.value.trim()) throw new Error("Per uno spirito fuori mappa togli la selezione.");
+    return changeTrinket(item.id,{action:"capture",targetId:ids[0],spirit:spirit.value});
+  },"Pegno creato.",tokens.length>=limit));
+  for (const {id,spirit,carried} of tokens) {
+    const row=document.createElement("div");
+    const name=document.createElement("strong");
+    name.textContent=spirit+(carried?" · con te":" · distante");
+    row.append(name,classFeatureButton(carried?"Lascia":"Riprendi","Aggiorna il possesso del pegno.",
+      ()=>changeTrinket(item.id,{action:carried?"leave":"carry",id}),"Possesso aggiornato."),
+      classFeatureButton("Azione · Distruggi e interroga","Una domanda. Lo spirito può mentire e parla una lingua che conosceva.",
+        ()=>changeTrinket(item.id,{action:"ask",id}),"Pegno distrutto. Rivolgi una domanda allo spirito."));
+    append(row);
+  }
+}
+
 function wildMagicGuidance(row) {
   return WILD_MAGIC_GUIDANCE[row?.d100] || {
     where: "Bersagli e posizione indicati nell'effetto",
@@ -3703,6 +3733,8 @@ function renderClassFeatures() {
           status.textContent = intervention ? "Intervento del GM sulla creatura selezionata" : coverage?.notes || (referenceOnly
             ? "Promemoria Descrittivo"
             : "Non ancora automatizzata: gestione manuale al tavolo");
+          if (feature.id===TRINKETS) status.textContent="Il GM registra i pegni e le domande nella scheda.";
+          if (feature.id===COMPANION) status.textContent="A fine riposo lungo ottieni un pegno se non ne hai.";
           if (feature.id===RELENTLESS_RAGE_FEATURE_ID)
             status.textContent+=" CD attuale "+rageSaveDC(item)+".";
           if (feature.id===COURT) {
@@ -3954,9 +3986,11 @@ function renderClassFeatures() {
           if (isGM) for (const [mode,[label,hint]] of Object.entries(ADAPTATIONS))
             appendFeatureControl(classFeatureButton("Dopo il riposo · "+label,hint,
               ()=>bestialAdaptation(item.id,mode),hint,choice?.condition===soulName(mode)));
+        } else if (isGM && feature.id===TRINKETS) {
+          appendTrinketControls(item,profile,appendFeatureControl);
         } else if (isGM && feature.id===CONSULT) {
           for (const id of spiritSpells) appendFeatureControl(buildSpeciesSpellControls(consultation(feature,id),state));
-        } else if (isGM && !referenceOnly && ![DIAMOND,BOLT,BURST,SHIELD].includes(feature.id)) {
+        } else if (isGM && !referenceOnly && ![DIAMOND,BOLT,BURST,SHIELD,COMPANION].includes(feature.id)) {
           const adapter = String(feature.runtimeSupport?.adapter || "").trim();
           if (adapter === "lay-on-hands") {
             appendFeatureControl(buildLayOnHandsControls(feature, state));

@@ -1,3 +1,4 @@
+import { carryingTrinket } from "./phantom.js";
 import { beyondDeath } from "./zealot.js";
 import { ID } from "./constants.js";
 import { conditionKey } from "./conditionRulesCore.js";
@@ -226,7 +227,7 @@ export function deathSaveNotice({ item, eventKey = "", noticeTurnKey = eventKey,
     turnKey: noticeTurnKey,
     effectName: "TS contro la morte",
     saveLabel: deathSaveTallyText(tally),
-    instruction: `${deathSaveTallyText(tally)}. Tira un d20: con 10 o più è un successo, sotto 10 un fallimento. `
+    instruction: `${deathSaveTallyText(tally)}. ${carryingTrinket(meta)?"Pegni dei Defunti · tira con vantaggio":"Tira un d20"}: con 10 o più è un successo, sotto 10 un fallimento. `
       + "Un 1 vale due fallimenti, un 20 riporta a 1 PF. Tre successi rendono stabile. "
       + (beyondDeath(meta) ? "Ira Imperitura · dopo tre fallimenti muori a fine Ira se sei ancora a 0 PF." : "Tre fallimenti: morto."),
     timing: "turn-start",

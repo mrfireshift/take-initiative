@@ -27,7 +27,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 | L6 | Completato | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
 | L7 | Completato | [Indagatore](https://dnd5e.wikidot.com/rogue:inquisitive) e [Pianificatore](https://dnd5e.wikidot.com/rogue:mastermind). Prove, avversario studiato, Aiuto e deviazione. |
 | L8 | Completato | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
-| L9 | Aperto | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
+| L9 | L9a–L9c completati | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
 | L10 | Aperto | Ripetere confronto su 180 profili, importazione, multiclasse, comandi annullabili e indicazioni in scheda. Riunire le decisioni residue nel registro comune. |
 
 ## L1 · Prove e Maestria
@@ -160,3 +160,10 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 - La console confronta Persuasione e Intuizione, verifica l’udito, registra l’azione anche in caso di insuccesso e propone l’atteggiamento dal token. Contro un ostile segnala lo svantaggio e limita gli attacchi di opportunità. Per un non ostile applica Affascinato se non è immune.
 - [Prove](../../test/rogueSwashbuckler.test.js) di attacchi, magie, danni, movimento e annullamento. Un attacco di un compagno interrompe la provocazione anche se manca. La distanza viene controllata al movimento e al cambio di turno. In Chrome sul VTT un 18 contro 15 ha applicato l’effetto ostile che si è rimosso oltre 18 m.
 - Entrambe le build riuscite. Su 7927 test, Owlbear ne supera 7918 e ne salta 9, VTT ne supera 7926 e ne salta uno.
+
+## L9a–L9c · Sussurri dei Morti e Pegni dei Defunti
+
+- In Modifica puoi scegliere una competenza mancante dopo il riposo. Il calcolatore la usa senza raddoppiare il bonus. In Chrome sul VTT Percezione è rimasta salvata. Dote Affidabile ha trasformato un 3 in 10 e portato il totale a 19.
+- La scheda registra un pegno per spirito con il limite di competenza, la reazione per crearlo e il possesso. Per porre una domanda usa un’azione e distruggi il pegno. Dal 17° il riposo lungo dà un pegno se mancano tutti.
+- Un pegno portato conferisce vantaggio ai TS su Costituzione, compresa la concentrazione, e contro morte. [Prove sui pegni](../../test/roguePhantom.test.js) e [sulle competenze](../../test/rogueSkills.test.js).
+- Entrambe le build riuscite. Su 7934 test, Owlbear ne supera 7925 e ne salta 9, VTT ne supera 7933 e ne salta uno.

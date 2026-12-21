@@ -71,3 +71,36 @@ test("L1 · Survivalista concede Natura e Sopravvivenza una sola volta",()=>{
   assert.equal(info.choices.find(r=>r.id==="sopravvivenza").bonus,6);
   assert.match(info.warnings.join(" "),/Natura/);
 });
+
+test("L9a · Sussurri dei Morti conserva una sola competenza semplice e usa la Dote Affidabile",()=>{
+  const phantom=(level,whisper)=>sanitizeInitiativeCard({characterBuild:[{classId:"ladro",level,subclassId:"ladro-fantasma"}],
+    abilityModifiers:{wis:3,dex:2},classExpertise:{whisper},passivePerception:18});
+  const high=phantom(11,{skill:"percezione"});
+  assert.deepEqual(high.classExpertise.whisper,{skill:"percezione"});
+  const info=view(high),choice=info.choices.find(c=>c.id==="percezione");
+  assert.equal(choice.bonus,7);
+  assert.equal(choice.passive,17);
+  assert.equal(high.passivePerception,18);
+  assert.deepEqual(skills.proficientCheck(high,info,{roll:1,ability:"wis",expert:"percezione"}),{used:10,bonus:7,total:17});
+  const low=phantom(2,high.classExpertise.whisper);
+  assert.equal(view(low).choices.length,0);
+  assert.deepEqual(low.classExpertise.whisper,high.classExpertise.whisper);
+  const tool=phantom(11,{skill:"tool",tool:"  Strumenti da cartografo "});
+  assert.equal(view(tool).choices[0].name,"Strumenti da cartografo");
+  assert.equal(skills.proficientCheck(tool,view(tool),{roll:2,ability:"dex",expert:"tool"}).total,16);
+  assert.equal(view(phantom(11,{skill:"tool",tool:"  "})).choices.length,0);
+  assert.deepEqual(skills.sanitizeExpertise({whisper:{skill:"storia",tool:"vecchio"}}),{whisper:{skill:"storia"}});
+  assert.deepEqual(skills.sanitizeExpertise({whisper:{skill:"__proto__"}}),{});
+  const registry={a:{profile:tool,updatedAt:10}};
+  const restored=decodeInitiativeCardRegistryFromRoom(encodeInitiativeCardRegistryForRoom(registry));
+  assert.deepEqual(restored.a.profile.classExpertise,tool.classExpertise);
+});
+test("L9a · nessuna somma con Maestria e nessun bonus se Sussurri è disabilitato",()=>{
+  const profile={characterBuild:[{classId:"ladro",subclassId:"ladro-fantasma",level:5}],
+    abilityModifiers:{wis:2},classExpertise:{ladro:["percezione"],whisper:{skill:"percezione"}}};
+  const info=view(profile);
+  assert.equal(info.choices.length,1);
+  assert.equal(info.choices[0].bonus,8);
+  assert.match(info.warnings.join(" "),/già coperta/);
+  assert.equal(view({...profile,classFeaturesConfigured:true,enabledClassFeatureIds:[]}).choices.length,0);
+});

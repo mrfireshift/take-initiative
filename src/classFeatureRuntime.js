@@ -21,6 +21,7 @@ import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js
 import { classActionTurn, arcaneChargeTurn, flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
 import { PANACHE, panacheContest, panacheChoice } from "./roguePanache.js";
+import { COMPANION, TRINKETS, soulTrinkets, updateTrinkets } from "./phantom.js";
 import { ELEGANT, EYE } from "./rogueOptions.js";
 import { STUDY, studyContest, replaceStudy } from "./rogueInquisitive.js";
 import { ID } from "./constants.js";
@@ -3836,6 +3837,66 @@ export async function shortRestClassFeatureResources(sourceId, { meditated = fal
   return resetCharacterResources(sourceId, { shortRest: true, meditated });
 }
 
+function trinketPatch(item,tokens) {
+  const meta=item.metadata[META_KEY];
+  return {id:item.id,fields:{
+    initiativeCard:{mode:"assert",expected:metadataFieldExpectation(meta,"initiativeCard")},
+    phantomTrinkets:{mode:"set",expected:metadataFieldExpectation(meta,"phantomTrinkets"),value:tokens},
+  }};
+}
+
+function companionRest(item,profile,longRest) {
+  if (!longRest || soulTrinkets(item.metadata?.[META_KEY]).length) return [];
+  const enabled=getEnabledClassFeatures(profile);
+  if (![TRINKETS,COMPANION].every(id=>enabled.some(f=>f.id===id))) return [];
+  return [trinketPatch(item,[{id:createInstanceId(),spirit:"Spirito del riposo",carried:true}])];
+}
+
+export async function changeTrinket(sourceId,{action,id,targetId,spirit}) {
+  const sceneEpoch=currentSceneEpoch();
+  const [items,{state}]=await Promise.all([
+    OBR.scene.items.getItems(targetId?[sourceId,targetId]:[sourceId]),currentTurnState(),
+  ]);
+  const source=items.find(i=>i.id===sourceId);
+  if (!source) throw classFeatureError("source-not-found");
+  const card=getInitiativeCard(source),meta=source.metadata[META_KEY];
+  if (!getEnabledClassFeatures(card).some(f=>f.id===TRINKETS)) throw new Error("Pegni dei Defunti non disponibile.");
+  const operations=[];
+  let next;
+  if (action==="capture") {
+    const {creatureCanReact}=await import("./reactionCandidatesCore.js");
+    if (!creatureCanReact(source)) throw new Error("Serve una reazione disponibile.");
+    if (conditionInstancesForMeta(meta).some(c=>c.active!==false && c.condition==="Accecato"))
+      throw new Error("Devi poter vedere la creatura.");
+    if (targetId) {
+      const target=items.find(i=>i.id===targetId && i.id!==sourceId && i.layer==="CHARACTER" && !i.attachedTo);
+      if (!target) throw new Error("Seleziona solo la creatura morta.");
+      const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+      const meters=reactionDistanceFunction({dpi,scale})(source,target);
+      if (!Number.isFinite(meters) || meters>9) throw new Error("La creatura deve essere entro 9 m.");
+      spirit=target.name || "Spirito senza nome";
+    }
+    const spend=planReactionSpend({casterId:sourceId,casterName:source.name,conditions:meta.conditions,initiativeState:state});
+    if (spend.alreadyUsed) throw new Error(spend.message);
+    operations.push(...spend.operations);
+    id=createInstanceId();
+  } else if (action==="ask") {
+    if (astralState(source).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
+    next=classActionTurn(source,state,TRINKETS);
+  }
+  const tokens=updateTrinkets(meta,card,{action,id,spirit});
+  const patch=trinketPatch(source,tokens);
+  if (next) patch.fields.pcAttackState={mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+    value:{...meta.pcAttackState,version:1,monkTurn:next}};
+  const label={capture:"Crea pegno",ask:"Interroga lo spirito",carry:"Riprendi pegno",leave:"Lascia pegno"}[action];
+  const turnCost=next || operations.length;
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,{
+    kind:"class-feature",label:label+" · "+(action==="capture"?spirit:soulTrinkets(meta).find(t=>t.id===id).spirit),
+    metadataPatches:[patch],targetIds:[sourceId],sceneEpoch,
+    ...(turnCost?{sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:state[field]}))}:{}),
+  }));
+}
+
 function resetRageSave(item) {
   const meta=item.metadata?.[META_KEY];
   return meta?.rageSaveDC ? [{id:item.id,fields:{rageSaveDC:{mode:"delete",expected:metadataFieldExpectation(meta,"rageSaveDC")}}}] : [];
@@ -3854,7 +3915,7 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated 
   // A short rest restores the pools that come back with it at the character's level (Pact Magic, ki, Channel
   // Divinity...); the long rest, every pool.
   const pools = restPools(sourceItem, profile, shortRest, meditated);
-  const metadataPatches=resetRageSave(sourceItem);
+  const metadataPatches=[...resetRageSave(sourceItem),...companionRest(sourceItem,profile,!shortRest)];
   const endSoul=soulRest(sourceItem);
   if (!pools.length && !metadataPatches.length && !endSoul.length) return null;
   const operationId = classFeatureStateOperationId(shortRest ? "short-rest" : "reset-resources");
@@ -3894,7 +3955,7 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     if (!groupRestBenefits(member, longRest)) continue;
     const item = itemsById.get(member.id);
     const profile = getInitiativeCard(item);
-    metadataPatches.push(...resetRageSave(item));
+    metadataPatches.push(...resetRageSave(item),...companionRest(item,profile,longRest));
     wards.push(...soulRest(item));
     const pools = restPools(item, profile, !longRest, meditated.has(member.id));
     if (longRest) wards.push(...tranquilityRest(member.id, item.metadata?.[META_KEY]?.conditions,

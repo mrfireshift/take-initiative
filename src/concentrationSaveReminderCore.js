@@ -1,6 +1,7 @@
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { frostBonus } from "./runeKnight.js";
 import { samuraiMarker } from "./samuraiTurn.js";
+import { carryingTrinket } from "./phantom.js";
 import { ID } from "./constants.js";
 import { readiedHoldName } from "./reactionTrackerCore.js";
 import { FEATS_FIELD, getFeat, sanitizeFeats } from "./featCatalog.js";
@@ -33,9 +34,9 @@ function concentrationSaveBonus(item) {
 
 // What the warning says about the roll (lot F4): { bonus, roll, reason }, or null with nothing to say. roll is a word the
 // popup shows next to the save, reason its tooltip; the attacker is never named (the warning reaches the players).
-export function concentrationSaveHint({ bonus = null, advantage = false, disadvantage = false, eldritchMind = false } = {}) {
-  const warCaster = eldritchMind ? "Mente Occulta" : getFeat(WAR_CASTER)?.name || "Incantatore da Guerra";
-  advantage ||= eldritchMind;
+export function concentrationSaveHint({ bonus = null, advantage = false, disadvantage = false, eldritchMind = false, soulTrinket = false } = {}) {
+  const warCaster = soulTrinket ? "Pegni dei Defunti" : eldritchMind ? "Mente Occulta" : getFeat(WAR_CASTER)?.name || "Incantatore da Guerra";
+  advantage ||= eldritchMind || soulTrinket;
   const mageSlayer = getFeat(MAGE_SLAYER)?.name || "Sterminatore di Maghi";
   const [roll, reason] = advantage && disadvantage
     ? ["vantaggio e svantaggio annullati", `${warCaster} e ${mageSlayer} di chi ha colpito: si annullano`]
@@ -180,6 +181,7 @@ export function concentrationSaveWarningsForItems({
     const sourceId = sourceById.get(text(item.id)) || "";
     const source = sourceId && sourceId !== text(item.id) ? list.find((candidate) => text(candidate?.id) === sourceId) : null;
     const saveHint = concentrationSaveHint({ bonus: concentrationSaveBonus(item), advantage: featIdsOf(item).has(WAR_CASTER),
+      soulTrinket: carryingTrinket(meta),
       eldritchMind: getEnabledClassFeatures(meta.initiativeCard).some(f =>
         (f.sourceFeatureId || f.id) === "warlock-suppliche-occulte-mente-occulta"),
       disadvantage: !!source && featIdsOf(source).has(MAGE_SLAYER) });
