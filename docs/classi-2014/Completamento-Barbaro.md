@@ -24,7 +24,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA4 | Completato (BA4a–BA4b) | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
 | BA5 | Completato (BA5a–BA5c) | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
-| BA7 | BA7a1 completato | Tre cammini di Xanathar, verificati separatamente. |
+| BA7 | BA7a1–BA7a2 completati | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Aperto | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
 | BA9 | Aperto | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
@@ -127,3 +127,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 
 - Dal 10° il [Guardiano Ancestrale](https://dnd5e.wikidot.com/barbarian:ancestral-guardian) sceglie in Capacità tra Presagio e Chiaroveggenza. I due lanci usano Saggezza e condividono una risorsa, senza slot né materiali. Il costo viene ricontrollato alla conferma. La descrizione del presagio e del sensore resta al tavolo.
 - [Prove](../../test/ancestralGuardian.test.js) di livello, multiclasse, lancio, esaurimento, Annulla e recupero dopo entrambi i riposi. In Chrome sul VTT Presagio ha consumato l’uso e Annulla lo ha restituito. Entrambe le build riuscite. Su 7788 test, Owlbear ne supera 7779 e ne salta 9, VTT ne supera 7787 e ne salta uno.
+
+## BA7a2 · Protettori Ancestrali
+
+- [Attacco del PG](../../src/pcAttackCore.js) e [azioni dei mostri](../../src/bossActionExecutionCore.js) distinguono il Barbaro dagli altri bersagli. Il primo colpo nel proprio turno durante l’Ira applica il marchio, vincolato all’Ira e all’inizio del turno seguente. Resta disponibile la registrazione da scheda per i tiri risolti al tavolo.
+- Sul marchiato la console ricorda lo svantaggio contro terzi e applica la resistenza ai danni dell’attacco contro di loro, senza dimezzare due volte. Esclusi gli effetti su TS.
+- [Prove](../../test/ancestralGuardian.test.js) e [azioni dei mostri](../../test/bossActionExecutionCore.test.js). In Chrome sul VTT di prova ho verificato la selezione automatica bloccata al primo colpo e il marchio legato all’Ira sul bersaglio. Entrambe le build riuscite. Su 7792 test, Owlbear ne supera 7783 e ne salta 9, VTT ne supera 7791 e ne salta uno.

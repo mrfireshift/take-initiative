@@ -21,7 +21,7 @@ import { bossActionTargets,bossActionGroups,bossActionExecutionKind,bossActionDa
   bossFeetPerCell,bossInnerTargetIds,bossPointTooClose,bossGroupConfirmationText,bossGroupOutcomes,bossGroupMissingDamageIds,bossAreaTheme,bossPointDistanceFeet,
   validateBossThrowSelection,validateBossEffectEndSelection,bossReachFeet,
   BOSS_ACTIONS_HEIGHT,bossMetricText } from "./bossActionsViewCore.js";
-import { damageDefensesForItem, markNonmagicalDefenses, relevantDamageDefenses, damageDefenseCount, damageDefenseTag, EVASION_DEFENSE, evasionAppliesTo, evasionForItem, evasionFactor,
+import { attackDefensesFor, damageDefensesForItem, markNonmagicalDefenses, relevantDamageDefenses, damageDefenseCount, damageDefenseTag, EVASION_DEFENSE, evasionAppliesTo, evasionForItem, evasionFactor,
   HEAVY_ARMOR_DEFENSE, heavyArmorInputs, heavyArmorMasterForItem } from "./damageDefensesCore.js";
 import { bossActionAreaRuleId,bossAreaShapeLabel,bossGroupRequiresConfirmation,bossTargetImmune,bossGrappledIds,bossGrappleBlocker,bossEffectSummaryParts,
   bossMarkApplies,bossMarkReady,bossTargetMarked,bossMarkBlocker,bossMarkedDefenses,bossTriggerMet,bossActiveEffects,bossThrowDistances,
@@ -360,6 +360,8 @@ export function bootBossActions(documentRef=document, overrides={}) {
     return line;
   }
   const defensesOf=id=>damageDefensesForItem(targetById(id),META_KEY);
+  const hitDefenses=id=>draft?.action?.execution?.kind==="attack-damage"
+    ? attackDefensesFor(defensesOf(id),presentation?.item,targetById(id),META_KEY) : defensesOf(id);
   const ignoredFor=id=>draft?.ignoredDefenses?.[id] || [];
   // Boss mark (cold-ward-break): ready while the target is marked and the rule is unused this round.
   const hasCold=()=>bossActionDamageComponents(draft?.action).some(component=>component.type==="cold");
@@ -386,7 +388,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
     ?heavyArmorInputs(componentsFor(id),amountsFor(id),{item:targetById(id),metaKey:META_KEY,weapon:heavyWeapon(),ignoredTypes:ignoredFor(id)}):null;
   const defendedAmountsFor=(id,outcome)=>heavyFor(id,outcome)?.inputs || amountsFor(id);
   function defendedDamage(id,outcome) {
-    return bossDefendedDamage(componentsFor(id),defendedAmountsFor(id,outcome),outcome,defensesOf(id),ignoredFor(id),markReadyFor(id),evasionUsedFor(id),
+    return bossDefendedDamage(componentsFor(id),defendedAmountsFor(id,outcome),outcome,hitDefenses(id),ignoredFor(id),markReadyFor(id),evasionUsedFor(id),
       id?activeBossDamageReactions().filter(row=>damageReactionAppliesTo(row,id)).map(bossDamageReactionRequest):[]);
   }
   // Lot R3b-4: a group save with damage (not an attack group): the creatures with a save outcome.
@@ -473,7 +475,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
     if(outcomeFactor(outcome,id)==="zero") return [];
     const heavy=heavyFor(id,outcome);
     return [...(heavy?.reduction?[{type:HEAVY_ARMOR_DEFENSE,reduction:heavy.reduction}]:[]),
-      ...markNonmagicalDefenses(bossDefenseCounts(componentsFor(id),defendedAmountsFor(id,outcome),outcome,defensesOf(id),ignoredFor(id),markReadyFor(id),evasionUsedFor(id)),targetById(id)?.metadata?.[META_KEY]?.initiativeCard)];
+      ...markNonmagicalDefenses(bossDefenseCounts(componentsFor(id),defendedAmountsFor(id,outcome),outcome,hitDefenses(id),ignoredFor(id),markReadyFor(id),evasionUsedFor(id)),targetById(id)?.metadata?.[META_KEY]?.initiativeCard)];
   }
   function markBadge(id) {
     if(!draft || !bossTargetMarked(targetById(id),presentation?.profile)) return null;
@@ -486,7 +488,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
   // Actor Profile defenses relevant to this action; a click ignores one for this resolution only (explicit, locks the draft).
   // counts: what each one did to the damage (defenseCountsFor), said on its chip.
   function defenseChips(id,onChange,counts=[]) {
-    const effective=markReadyFor(id)?bossMarkedDefenses(defensesOf(id)):defensesOf(id);
+    const effective=markReadyFor(id)?bossMarkedDefenses(hitDefenses(id)):hitDefenses(id);
     const rows=markNonmagicalDefenses(relevantDamageDefenses(effective,bossActionDamageComponents(draft.action),ignoredFor(id)),targetById(id)?.metadata?.[META_KEY]?.initiativeCard);
     if(evasionFor(id))rows.push({type:EVASION_DEFENSE,defense:"evasion",ignored:ignoredFor(id).includes(EVASION_DEFENSE)});
     if(heavyWeapon() && heavyArmorMasterForItem(targetById(id),META_KEY))rows.unshift({type:HEAVY_ARMOR_DEFENSE,defense:"heavy-armor",ignored:ignoredFor(id).includes(HEAVY_ARMOR_DEFENSE)});
@@ -1215,7 +1217,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
       clear(total);total.append(node("strong",String(amount))," danni",noDamageOutcome()?"":draft.outcome==="passed"?" (metà)":draft.outcome==="miss"?" (mancato)":"",hpChangeText(draft.targetId,amount));
       if(draft.action.execution.drain && draft.outcome==="hit" && draft.targetId) {
         const necrotic=bossDefendedDamage(bossActionDamageComponents(draft.action).filter(component=>component.id===draft.action.execution.drain.component),
-          draft.amounts,"hit",defensesOf(draft.targetId),ignoredFor(draft.targetId));
+          draft.amounts,"hit",hitDefenses(draft.targetId),ignoredFor(draft.targetId));
         total.append(` · boss +${necrotic} PF`);
       }
     }

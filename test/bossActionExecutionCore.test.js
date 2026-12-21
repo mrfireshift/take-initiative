@@ -103,3 +103,13 @@ test("Cutting Words against a monster's attack: the History names the monster th
   assert.deepEqual(cuttingWordsVisuals(payload.damageReactions, roller?.tokenId || roller?.id, "action-one").map((event) => [event.casterId, event.targetIds]),
     [["bard", [source().id]]]);
 });
+
+test("BA7a2 · il boss sotto Protettori Ancestrali dimezza i danni di attacco a un altro bersaglio, mai quelli da TS",()=>{
+  const actor=source();
+  const pill={sourceId:"b",effectId:"barbaro-cammino-del-guardiano-ancestrale-protettori-ancestrali",active:true};
+  actor.metadata[META].conditions={instances:[pill]};
+  assert.equal(plan({sourceItem:actor}).change.afterHP,48);
+  assert.equal(plan({sourceItem:actor,action:blizzard,outcome:"failed",componentAmounts:{bludgeoning:9,cold:9},manualConfirmed:true}).change.afterHP,42);
+  pill.sourceId="dars";
+  assert.equal(plan({sourceItem:actor}).change.afterHP,35);
+});

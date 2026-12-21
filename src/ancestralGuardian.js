@@ -1,4 +1,5 @@
 const guardian="barbaro-cammino-del-guardiano-ancestrale";
+export const PROTECTORS=guardian+"-protettori-ancestrali";
 export const CONSULT=guardian+"-consultare-gli-spiriti";
 export const spiritSpells=["augury","clairvoyance"];
 

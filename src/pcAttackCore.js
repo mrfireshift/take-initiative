@@ -5,6 +5,7 @@
 // initiative turn, and components the GM adds on the fly (Booming Blade, Hunter's Mark, a magic weapon).
 // Phase 3A adds the activations on a hit (pcAttackActivationCatalog.js): the class feature's resource, its die,
 // its save and its pill, committed with the attack.
+import { PROTECTORS } from "./ancestralGuardian.js";
 import { WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
 import { invocationRuleId } from "./warlockOptions.js";
 import { beguileEnds, replaceBrambles, weakenedWeapon } from "./arcaneArrow.js";
@@ -28,7 +29,7 @@ import { bossDefendedDamage, bossDefenseCounts } from "./bossActionsViewCore.js"
 import { getSpellDefinition, getSpellEffects, getSpellSummaryParts } from "./spells-srd.js";
 import { catalogSpellApplicationOperations } from "./spellLifecycleOperationsCore.js";
 import { spellEffectThemeFor } from "./spellColorCore.js";
-import { DAMAGE_TYPES, actorHasEvasion, creatureConditionImmunities, damageDefenseCount, damageDefenseFor, damageDefenseTag, damageDefensesForItem, damageTypeLabel, evasionFactor,
+import { DAMAGE_TYPES, attackDefensesFor, protectedByAncestors, actorHasEvasion, creatureConditionImmunities, damageDefenseCount, damageDefenseFor, damageDefenseTag, damageDefensesForItem, damageTypeLabel, evasionFactor,
   markNonmagicalDefenses, nonmagicalDefenseMarkerForItem, relevantDamageDefenses, withSpellDamageResistance,
   featResistanceBypassForItem, withResistanceBypass, HEAVY_ARMOR_DEFENSE, HEAVY_ARMOR_MASTER_NAME, heavyArmorInputs,
   heavyArmorMasterForItem } from "./damageDefensesCore.js";
@@ -363,6 +364,7 @@ export function totemAttackNotes(source,target,range,items=[]) {
   const wolf=path+"-spirito-totemico-lupo", bear=path+"-sintonia-totemica-orso";
   const on=(item,id)=>conditionInstancesOf(item).filter(c=>c?.active!==false && c?.effectId===id+":area" && c.sourceId);
   const notes=[];
+  if (protectedByAncestors(source,target,META_KEY)) notes.push("Protettori Ancestrali · svantaggio al tiro, bersaglio resistente ai danni dell’attacco");
   if (range==="melee" && on(target,wolf).some(c=>{
     const ally=items.find(i=>i.id===c.sourceId);
     return ally && ally.id!==source.id && sideOf(ally)!=="neutral" && sideOf(ally)===sideOf(source) && sideOf(target)!==sideOf(ally);
@@ -1040,6 +1042,7 @@ function activationBlocker(activation, { attack, sourceItem, targetItem, turn, u
   if (pcAttackSave(attack) || attack.spell?.delivery === "auto") return "Solo con un tiro per colpire.";
   if (outcome && !activation.preRoll && !ATTACK_HITS.has(outcome)) return "Solo se l'attacco colpisce.";
   // Savage Attacks: only a critical hit.
+  if (activation.id===PROTECTORS && featureActive(sourceItem,PROTECTORS,turnState?.round ?? null)) return "Protettori già attivi.";
   if (requires.critical && outcome !== "critical") return "Solo con un colpo critico.";
   if (activation.spellIds) {
     if (!activation.spellIds.includes(attack.cantrip?.spellId)) return "Solo con la Deflagrazione occulta.";
@@ -1120,6 +1123,7 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
     const rollBonus = pcAttackActivationRollBonus(activation, card);
     return {
       id: activation.id, label: pcAttackActivationLabel(activation),
+      ...(activation.id===PROTECTORS && turn && !reason && ATTACK_HITS.has(outcome) ? {automatic:true} : {}),
       ...(activation.group ? { group: activation.group, groupLabel: activation.groupLabel } : {}),
       damage, dice: deals || activation.tempHp ? (activation.dice?.weaponDie ? weaponDieOf(attack) : pcAttackActivationDice(activation, card)) : null,
       ...(activation.noCriticalDouble ? { noCriticalDouble: true } : {}),
@@ -1607,14 +1611,17 @@ export function pcAttackPreview({
   const profileDefenses = targetItem ? damageDefensesForItem(targetItem, META_KEY) : {};
   // Lot F7-2: the resistances the attacker's feats ignore, unless the GM applied them again (reappliedDefenses).
   const attackBypass = pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack));
-  const rawAttackDefenses = pcAttackDefensesAgainst(attack, profileDefenses, targetItem);
+  const ancestral=pcAttackOutcomesFor(attack).includes("miss") && protectedByAncestors(sourceItem,targetItem,META_KEY);
+  const bypassedPhysical=pcAttackMagicIgnoredDefenses(attack,targetItem,reappliedDefenses);
+  const effectiveDefenses=ancestral ? attackDefensesFor(profileDefenses,sourceItem,targetItem,META_KEY,bypassedPhysical) : profileDefenses;
+  const rawAttackDefenses = pcAttackDefensesAgainst(attack, effectiveDefenses, targetItem);
   const attackDefenses = withResistanceBypass(rawAttackDefenses, attackBypass, reappliedDefenses);
   // A spell with several types (Chromatic Orb): until one is picked no defense applies to its damage, whatever type it holds meanwhile.
   const typedComponents = attack.spell?.types && !attack.spell.types.includes(spellCast?.damageType)
     ? components.filter((component) => component.id !== attack.components[0]?.id) : components;
-  const magicIgnored = pcAttackMagicIgnoredDefenses(attack, targetItem, reappliedDefenses);
+  const magicIgnored = ancestral ? [] : bypassedPhysical;
   // A magic weapon's (lotto M5) stay in view, marked magic: struck through, or applied again to this hit. A spell's do not.
-  const magicWeapon = !pcAttackSpellDamage(attack) ? pcAttackMagicIgnoredDefenses(attack, targetItem) : [];
+  const magicWeapon = !ancestral && !pcAttackSpellDamage(attack) ? pcAttackMagicIgnoredDefenses(attack, targetItem) : [];
   const heldDefense = (row) => magicWeapon.includes(row.type) || !magicIgnored.includes(row.type);
   const magicRow = (row) => (magicWeapon.includes(row.type) ? { ...row, magic: true, ignored: row.ignored === true || magicIgnored.includes(row.type) } : row);
   const appliedIgnored = [...ignoredDefenses, ...magicIgnored];
@@ -1630,7 +1637,7 @@ export function pcAttackPreview({
   const defenses = [...(heavyArmorRow ? [{ type: HEAVY_ARMOR_DEFENSE, defense: "heavy-armor", ignored: ignoredDefenses.includes(HEAVY_ARMOR_DEFENSE),
     ...(heavy?.reduction ? { reduction: heavy.reduction } : {}) }] : []),
   ...markNonmagicalDefenses(relevantDamageDefenses(attackDefenses, typedForDefenses, ignoredDefenses),
-    targetItem?.metadata?.[META_KEY]?.initiativeCard).filter(heldDefense).map(magicRow)
+    ancestral ? null : targetItem?.metadata?.[META_KEY]?.initiativeCard).filter(heldDefense).map(magicRow)
     .map((row) => { const again = bypassRows.find((entry) => entry.type === row.type && !entry.ignored); return again ? { ...row, bypass: again.bypass } : row; }),
   ...bypassRows.filter((row) => row.ignored)];
   // Full damage on a hit, a critical or a failed save (the shared helper would halve a "passed" save).
@@ -1938,9 +1945,11 @@ export function buildPcAttackMutation({
   const heavy = !miss ? heavyArmorInputs(components, inputs, { item: targetItem, metaKey: META_KEY, weapon: pcAttackHeavyArmorWeapon(attack),
     ignoredTypes: ignoredDefenses }) : null;
   const defendedInputs = heavy?.inputs || inputs;
+  const ancestral=pcAttackOutcomesFor(attack).includes("miss") && protectedByAncestors(sourceItem,targetItem,META_KEY);
+  const bypassedPhysical=pcAttackMagicIgnoredDefenses(attack,targetItem,reappliedDefenses);
   const damageComponents = [...defendedComponents(components, defendedInputs, factor, targetItem,
-    [...ignoredDefenses, ...pcAttackMagicIgnoredDefenses(attack, targetItem, reappliedDefenses)],
-    expectedDefenses, false, { spell: pcAttackSpellDamage(attack), reactions: reactionsOnTarget,
+    ancestral ? ignoredDefenses : [...ignoredDefenses,...bypassedPhysical],
+    expectedDefenses, false, { attacker:ancestral?sourceItem:null, bypassedPhysical, spell: pcAttackSpellDamage(attack), reactions: reactionsOnTarget,
       bypass: pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack)), kept: reappliedDefenses }), ...hitPlan.components];
   const psiStrike=activationPlan.chosen.find(a=>a.id===STRIKE);
   if (psiStrike) {
@@ -2404,7 +2413,8 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
   const list = Array.isArray(requests) ? requests : [];
   const empty = { chosen: [], state: null, stateChanged: false, instancesByTarget: {}, pillFeatureIds: {}, conditions: [], notes: [], uses: [],
     secondary: null, tempHp: [], burst: null, ally: null };
-  if (!list.length && !attack.mode) return empty;
+  const automatic=turn && ATTACK_HITS.has(outcome) && featureActive(sourceItem,"barbaro-ira",turnState?.round);
+  if (!list.length && !attack.mode && !automatic) return empty;
   if (list.length && !ATTACK_ROLL_OUTCOMES.has(outcome)) throw new Error("Le attivazioni richiedono un tiro per colpire.");
   if (new Set(list.map((request) => request?.id)).size !== list.length) throw new Error("La stessa attivazione è indicata due volte.");
   const sourceMeta = sourceItem.metadata?.[META_KEY] || {};
@@ -2427,7 +2437,8 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
     result.chosen.push({ id: spend.option.id, option: { ...spend.option, damage: deals }, applies: true, spent: spend.spent, save: null, effect: null,
       choice: null, saveOutcome: null, mode: true, ...(deals ? { type: spend.option.types[0], amount: damageAmount(modeAmount) } : {}) });
   }
-  for (const original of list) {
+  const firstHit=automatic && options.some(o=>o.id===PROTECTORS && o.automatic) && !list.some(o=>o.id===PROTECTORS);
+  for (const original of firstHit ? [...list,{id:PROTECTORS}] : list) {
     const option = options.find((entry) => entry.id === original?.id);
     const request = passedSaveNoDamage({ ...original, option }, true);
     const base = getPcAttackActivation(request?.id);

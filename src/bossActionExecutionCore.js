@@ -5,7 +5,7 @@ import { createMonsterActionContext } from "./monsterActionContextCore.js";
 import { bossActionUsageAvailability, consumeBossActionUsage, bossActionUsageSummary } from "./bossActionUsageCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { SPELL_BOARD_TOKEN_META_KEY } from "./spellBoardTokenCore.js";
-import { componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem, mergeDamageDefenses, profileDamageDefensesForItem,
+import { attackDefensesFor, componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem, mergeDamageDefenses, profileDamageDefensesForItem,
   EVASION_DEFENSE, evasionAppliesTo, evasionFactor, evasionForItem, withResistanceBypass, withSpellDamageResistance,
   HEAVY_ARMOR_MASTER_NAME, heavyArmorInputs } from "./damageDefensesCore.js";
 import { adjustForDamageReactions, damageReactionAppliesTo, defenseWithReactionResistance } from "./damageReactionCore.js";
@@ -215,14 +215,15 @@ export function damageAmount(value) {
 // bypass, kept (lot F7-2 of docs/STUDIO_TALENTI.md): the resistances the attacker's feats ignore (featResistanceBypass), but
 // not those the GM applied again; each piece they touch says its source (resistanceBypass).
 export function defendedComponents(components, inputs, factor, targetItem, ignoredTypes = [], expectedDefenses, marked = false,
-  { spell = false, reactions = [], bypass = [], kept = [] } = {}) {
+  { attacker = null, bypassedPhysical = [], spell = false, reactions = [], bypass = [], kept = [] } = {}) {
   const profileDefenses = damageDefensesForItem(targetItem, META_KEY);
   const ownProfileDefenses = profileDamageDefensesForItem(targetItem, META_KEY);
   // Cleaned as the effective defenses are: a resistance and a vulnerability to the same type both stay (lotto M6).
   if (expectedDefenses !== undefined && JSON.stringify(mergeDamageDefenses(expectedDefenses)) !== JSON.stringify(profileDefenses))
     throw new Error(`Le difese ai danni di ${targetItem.name || targetItem.id} sono cambiate: riapri l’azione.`);
   // A boss mark changes only this resolution's cold defense; the Actor Profile is never rewritten.
-  const marks = marked ? bossMarkedDefenses(profileDefenses) : profileDefenses;
+  const attackDefenses=attackDefensesFor(profileDefenses,attacker,targetItem,META_KEY,bypassedPhysical);
+  const marks = marked ? bossMarkedDefenses(attackDefenses) : attackDefenses;
   const defenses = withResistanceBypass(spell ? withSpellDamageResistance(marks, targetItem, META_KEY) : marks, bypass, kept);
   const bypassedBy = new Map((defenses.bypassed || []).map((row) => [row.type, row.source]));
   const ignored = new Set(Array.isArray(ignoredTypes) ? ignoredTypes : []);
@@ -396,7 +397,7 @@ export function buildBossActionMutation({
     ignoredTypes:ignoredDefenses}) : null;
   const defendedInputs = heavy?.inputs || inputs;
   const damageComponents = defendedComponents(components,defendedInputs,miss?"zero":factor,targetItem,ignoredDefenses,expectedDefenses,marked,
-    {reactions:reactionsOnTarget});
+    {attacker:attack?sourceItem:null,reactions:reactionsOnTarget});
   // Why the damage is what it is (lot R3b): one line per reaction, for the History and the combat log.
   const damageReactionRecords = reactionsOnTarget.length
     ? adjustForDamageReactions({components,inputs:defendedInputs,factor,reactions:reactionsOnTarget}).records.map(record=>({id:targetItem.id,...record})) : [];
@@ -912,7 +913,7 @@ export function buildBossActionGroupAttackMutation({
     const heavy = outcome === "miss" ? null : heavyArmorInputs(components,inputsFor[target.id],{item:target,metaKey:META_KEY,
       weapon:execution.attack?.type==="weapon",ignoredTypes:ignoredDefenses?.[target.id] || []});
     const damageComponents = defendedComponents(components,heavy?.inputs || inputsFor[target.id],outcome === "miss" ? "zero" : "full",target,
-      ignoredDefenses?.[target.id] || [],expectedDefenses === undefined ? undefined : expectedDefenses?.[target.id] || {},markedIds.includes(target.id));
+      ignoredDefenses?.[target.id] || [],expectedDefenses === undefined ? undefined : expectedDefenses?.[target.id] || {},markedIds.includes(target.id),{attacker:sourceItem});
     const requestedDamage = damageComponents.reduce((sum,component)=>sum+component.amount,0);
     const heavyArmorRecord = heavy?.reduction?.amount > 0 ? {name:HEAVY_ARMOR_MASTER_NAME,...heavy.reduction}
       : heavy?.off ? {name:HEAVY_ARMOR_MASTER_NAME,off:true} : null;

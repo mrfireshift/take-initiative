@@ -1100,9 +1100,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const state=draft.activations[option.id];
       // An activation that stops applying (another target, a new turn, a rider unticked) is unticked; its amount stays.
       if(!option.available) state.on=false;
+      if(option.automatic) state.on=true;
       if(option.types.length && !option.types.includes(state.type)) state.type=option.types[0];
       const field=name=>row.querySelector(`[data-activation-field="${name}"]`);
-      field("on").checked=state.on;field("on").disabled=busy || !option.available;
+      field("on").checked=state.on;field("on").disabled=busy || !!option.automatic || !option.available;
       // The number on the right of the row, what it counts in its tooltip; a pool with no number keeps its name here.
       const pools=common?[]:option.resources;
       const resource=pools.filter(entry=>!counted(entry)).map(entry=>entry.name);

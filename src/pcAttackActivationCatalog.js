@@ -133,7 +133,7 @@ const BASE_ACTIVATIONS = Object.freeze([
     cost: Object.freeze([Object.freeze({ poolId: "bardo-ispirazione-bardica-usi", amount: 1 })]),
     effect: Object.freeze({ note: "Spinto di 1,5 m più il risultato del dado; il bardo può seguirlo con la reazione." }) }),
   // Barbarian: while raging.
-  Object.freeze({ id: "barbaro-cammino-del-guardiano-ancestrale-protettori-ancestrali", effect: Object.freeze({ pill: true }),
+  Object.freeze({ id: "barbaro-cammino-del-guardiano-ancestrale-protettori-ancestrali", anyAttack:true, effect: Object.freeze({ pill: true }),
     limit: ONCE_PER_OWN_TURN, requires: Object.freeze({ activeFeatureId: "barbaro-ira" }) }),
   Object.freeze({ id: "barbaro-cammino-del-combattente-totemico-sintonia-totemica-lupo", size: SIZE_NOTE, effect: Object.freeze({ pill: true }),
     requires: Object.freeze({ activeFeatureId: "barbaro-ira", range: "melee" }) }),

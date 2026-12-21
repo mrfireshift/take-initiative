@@ -52,3 +52,66 @@ test("BA7a1 · Presagio e Chiaroveggenza condividono un uso, Annulla e recupero 
     assert.deepEqual(meta("b").initiativeCard.spellbook.spellIds,["augury","clairvoyance"]);
   }
 });
+
+const protect=path+"-protettori-ancestrali";
+const {buildPcAttackMutation,pcAttackPreview,pcAttackActivationOptions}=await import("../src/pcAttackCore.js");
+const turn={order:["b","e","a"],current:0,round:2};
+const weapon={id:"axe",kind:"attack",targetMode:"selection",label:"Ascia",range:"ranged",
+  components:[{id:"c1",type:"slashing",formula:"1d6"},{id:"c2",type:"fire",formula:"1d6"}]};
+const mark=()=>meta("e").conditions?.instances?.find(i=>i.effectId===protect);
+async function execute(plan){requireAppliedEffectsMutation(await runEffectsMutation(plan.operations,{kind:"pc-attack",targetIds:["b","e","a"],...plan.options}));}
+async function raging(){
+  await reset(["b","e","a"].map((id,i)=>token(id,{hp:42,hpMax:55,attitude:i===1?"enemy":"pc",inInitiative:true,
+    initiativeCard:{...(i===0?card(6):{}),quickActions:[weapon]}})));
+  await sdk.scene.setMetadata({[ID+"/state"]:turn});
+  await runtime.activateClassFeature({sourceId:"b",featureId:"barbaro-ira"});
+}
+const swing=(i=0,j=1,outcome="hit",current=i)=>({sourceItem:items[i],targetItem:items[j],action:weapon,
+  outcome,turnState:{...turn,current},attackInstanceId:"swing"+i+j+current+outcome,amounts:{c1:7,c2:5},componentAmounts:outcome==="miss"?{}:{c1:7,c2:5}});
+test("BA7a2 · Protettori al primo colpo in Ira anche a distanza, mai fuori turno, e Annulla",async()=>{
+  await raging();
+  await execute(buildPcAttackMutation(swing(0,1,"miss")));
+  assert.equal(mark(),undefined);
+  await execute(buildPcAttackMutation(swing(0,1,"hit",1)));
+  assert.equal(mark(),undefined);
+  assert.ok(pcAttackActivationOptions(swing()).find(o=>o.id===protect)?.automatic);
+  await execute(buildPcAttackMutation(swing()));
+  assert.equal(mark().sourceId,"b");
+  assert.equal(mark().expiry.mode,"turn-start");
+  assert.equal(mark().expiry.actorId,"b");
+  assert.equal(pcAttackActivationOptions(swing(0,2)).find(o=>o.id===protect)?.available,false);
+  await execute(buildPcAttackMutation(swing(0,2)));
+  assert.ok(!meta("a").conditions?.instances?.some(c=>c.effectId===protect));
+  await undo();await undo();
+  assert.equal(mark(),undefined);
+});
+test("BA7a2 · la creatura segnata infligge danni resistiti solo contro altri, senza cumuli né difese permanenti",async()=>{
+  await raging();
+  await execute(buildPcAttackMutation(swing()));
+  assert.equal(pcAttackPreview(swing(1,0)).total,8); // Il Barbaro resiste ai soli taglienti per Ira.
+  const target=swing(1,2);
+  assert.equal(pcAttackPreview(target).total,5);
+  assert.equal(pcAttackPreview({...target,ignoredDefenses:["fire"]}).total,8);
+  await execute(buildPcAttackMutation(target));
+  assert.equal(meta("a").hp,37);
+  await undo();
+  assert.equal(meta("a").hp,42);
+  await runtime.deactivateClassFeature("b",meta("b").classFeatureState.instances.find(i=>i.featureId==="barbaro-ira").instanceId);
+  assert.equal(mark(),undefined);
+  assert.equal(pcAttackPreview(swing(1,2)).total,12);
+});
+
+test("BA7a2 · una difesa fisica limitata alle armi non magiche non cancella la resistenza dei Protettori",async()=>{
+  await raging();
+  await runtime.activateClassFeature({sourceId:"b",featureId:protect,targetIds:["e"]});
+  await assert.rejects(runtime.activateClassFeature({sourceId:"b",featureId:protect,targetIds:["a"]}),/già attivi/);
+  const c=meta("a").initiativeCard;
+  c.damageDefenses={resistances:["slashing"]};
+  c.monster={source:"manual",nonmagicalDefenses:{types:["slashing"],except:["silvered"]}};
+  const hit={...swing(1,2),action:{...weapon,magical:true}};
+  assert.equal(pcAttackPreview(hit).total,5);
+  c.damageDefenses={immunities:["slashing"]};
+  assert.equal(pcAttackPreview(hit).total,5);
+  await execute(buildPcAttackMutation(hit));
+  assert.equal(meta("a").hp,37);
+});

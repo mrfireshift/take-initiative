@@ -82,6 +82,7 @@ import { emitMatchedClassFeatureVisual, emitMatchedClassFeatureVisualEnd } from 
 import { FEATURE_COPY_META_KEY, FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
 import { directionFor } from "./spellDirection.js";
 import { isSilentFeatureChoice, joinWait, orderedFacts } from "./featureScores.js";
+import { PROTECTORS } from "./ancestralGuardian.js";
 import { EAGLE_SPIRIT, WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
 import { giantGrowth } from "./transformationTokenSizeCore.js";
 import { hostClock } from "#platform";
@@ -2574,6 +2575,11 @@ export async function activateClassFeature({
     const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
     if (pcAttackTargetConditionImmune(target,"Spaventato")) throw new Error("Bersaglio immune alla paura.");
   }
+  if (feature.id===PROTECTORS && turnState.turnKey) {
+    if (initiativeTurnCreatureId(turnState.state)!==sourceId) throw new Error("Protettori solo nel tuo turno.");
+    if (activeClassFeatureInstances(getClassFeatureState(sourceItem),round).some(i=>i.featureId===PROTECTORS))
+      throw new Error("Protettori già attivi.");
+  }
   const before = priorPresence ? planClassFeatureDeactivation(getClassFeatureState(sourceItem),renewInstanceId).state
     : renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD],feature.id,renewInstanceId);
   const palm = feature.id===MARK ? renewMark(before,(await OBR.scene.items.getItems(resolvedTargetIds))[0])
@@ -2803,7 +2809,7 @@ export async function activateClassFeature({
       kind: "class-feature",
       label: `Capacità: ${feature.name}`,
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(stone || reckless || presence || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (feature.id==="barbaro-ira" && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(stone || reckless || presence || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (feature.id==="barbaro-ira" && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,

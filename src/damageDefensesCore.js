@@ -1,5 +1,6 @@
 // Damage-type defenses stored in the Actor Profile (initiativeCard.damageDefenses).
 // Pure data + arithmetic: no SDK, no metadata writes.
+import { PROTECTORS } from "./ancestralGuardian.js";
 import { scaledQuickHPAmount } from "./quickHpCore.js";
 import { classFeatureEffectPlan, sanitizeCharacterBuild } from "./classFeatureCore.js";
 import { CLASS_FEATURE_BY_ID, CLASS_FEATURES, classFeatureAvailableForBuild, getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -196,6 +197,19 @@ export function spellDamageResistanceForItem(item, metaKey) {
   return activeConditionInstances(item, metaKey)
     .some((instance) => classFeaturePillCatalogEffect(instance)?.spellDamageResistance === true);
 }
+// Ancestral Protectors affects only attacks against someone other than the guardian.
+export function protectedByAncestors(attacker,target,metaKey) {
+  return !!target?.id && activeConditionInstances(attacker,metaKey).some(c=>
+    c.effectId===PROTECTORS && c.sourceId && c.sourceId!==target.id);
+}
+
+export function attackDefensesFor(defenses,attacker,target,metaKey,bypassedPhysical=[]) {
+  if (!protectedByAncestors(attacker,target,metaKey)) return defenses;
+  // A magic weapon can bypass a monster's physical immunity, never the spirits' resistance.
+  const base=bypassedPhysical.length ? {...defenses,immunities:(defenses.immunities || []).filter(t=>!bypassedPhysical.includes(t))} : defenses;
+  return mergeDamageDefenses(base,SPELL_DAMAGE_RESISTANCE);
+}
+
 // The defenses against a spell's damage: a creature that resists spells resists every type, unless it is immune.
 export function withSpellDamageResistance(defenses, item, metaKey) {
   return spellDamageResistanceForItem(item, metaKey) ? mergeDamageDefenses(defenses, SPELL_DAMAGE_RESISTANCE) : defenses;
