@@ -50,6 +50,7 @@ import {
   validateChildZoneContainment,
 } from "./spellChildZoneCore.js";
 import { getSpellAreaRuleById } from "./spellAreaRules.js";
+import { STORM } from "./runeKnight.js";
 import { LAST_STAND } from "./classProgression.js";
 import { DEATH_SAVES_FIELD, deathSaveConditionOperation, planDeathSaveHpChange } from "./deathSaveCore.js";
 import { planDeathWard, planWardingBondDamage } from "./reactionHpCore.js";
@@ -1126,7 +1127,7 @@ function planZeroHpGrappleRelease(item, beforeHP, afterHP, hpOperations, sceneIt
   const removals = incapacitationRemovals(sceneItems, [item?.id],
     (candidate) => getConditionInstances(candidate?.metadata?.[META_KEY]?.conditions || {}));
   for (const c of getConditionInstances(item?.metadata?.[META_KEY]?.conditions || {})) {
-    if (astralForm(c.effectId)) removals.push({itemId:item.id,instanceId:c.id});
+    if (astralForm(c.effectId) || c.effectId===STORM) removals.push({itemId:item.id,instanceId:c.id});
   }
   if (removals.length) hpOperations.push({ type: "condition:remove-instances", removals });
 }

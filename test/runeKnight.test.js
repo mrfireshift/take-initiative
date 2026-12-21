@@ -40,6 +40,64 @@ test("G9b · Nuvole protegge anche il Cavaliere, Scudo Runico solo un’altra cr
   assert.equal(status(cloud).current,2);
   assert.ok(!pills("f").length);
 });
+function grid() {
+  sdk.scene.grid={getDpi:async()=>150,getScale:async()=>({parsed:{multiplier:1.5,unit:"m"}})};
+  sdk.scene.items.getItemBounds=async()=>null;
+  items[0].position={x:0,y:0};
+  items[1].position={x:150,y:0};
+}
+test("G9c · Pietra al termine del turno, fascino e incapacità insieme, costo anche a TS superato",async()=>{
+  const {hasEffectiveCondition}=await import("../src/conditionRulesCore.js");
+  const {creatureCanReact}=await import("../src/reactionCandidatesCore.js");
+  await scene(15);
+  grid();
+  const cast=(runeSave,target="t")=>use(stone,{targetIds:[target],runeSave});
+  await assert.rejects(cast("failed"),/turno/);
+  await sdk.scene.setMetadata({[stateKey]:off});
+  await assert.rejects(cast("failed","u"),/turno/);
+  items[1].position.x=1600;
+  await assert.rejects(cast("failed"),/9 m|portata/);
+  items[1].position.x=150;
+  await cast("passed");
+  assert.equal(status(stone).current,1);
+  assert.ok(pills("f").some(c=>c.condition==="Reazione usata"));
+  assert.equal(pills("t").length,0);
+  assert.ok(!meta("f").classFeatureState.instances.some(c=>c.featureId===stone));
+  await assert.rejects(cast("failed"),/reazione/);
+  await undo();
+  await cast("failed");
+  assert.ok(hasEffectiveCondition(pills("t"),"Incapacitato"));
+  assert.ok(!hasEffectiveCondition([{id:"a",condition:"Affascinato"}],"Incapacitato"));
+  assert.equal(creatureCanReact(items[1]),false);
+  assert.equal(status(stone).current,1);
+  await undo();
+  assert.ok(!hasEffectiveCondition(pills("t"),"Incapacitato"));
+  assert.equal(status(stone).current,2);
+});
+test("G9c · presagio entro 18 m durante lo Stato Profetico, reazione e rimozione",async()=>{
+  const {useStormOmen}=await import("../src/classFeatureRuntime.js");
+  await scene(15);
+  grid();
+  const react=()=>useStormOmen("f","t","vantaggio");
+  await assert.rejects(react(),/Stato Profetico/);
+  await use(storm);
+  items[1].position.x=2300;
+  await assert.rejects(react(),/18 m/);
+  items[1].position.x=300;
+  await react();
+  assert.ok(pills("f").some(c=>c.condition==="Reazione usata"));
+  assert.equal(status(storm).current,1);
+  await assert.rejects(react(),/reazione/);
+  await undo();
+  await apply({operations:[{type:"condition:add",targetIds:["f"],conditionName:"Stordito",options:{expiry:{mode:"manual"}}},
+    {type:"condition:automate",subjectIds:["f"]}],options:{commandId:"stun-rune",kind:"condition",targetIds:["f"]}});
+  assert.ok(!pills("f").some(c=>c.effectId===storm));
+  assert.ok(!meta("f").classFeatureState.instances.some(c=>c.featureId===storm));
+  await assert.rejects(react());
+  await undo();
+  assert.ok(pills("f").some(c=>c.effectId===storm));
+});
+
 const knight="guerriero-cavaliere-runico",carver=knight+"-intagliatore-di-rune",giant=knight+"-potenza-del-gigante";
 const all=["del-fuoco","del-gelo","della-pietra","delle-nuvole","delle-colline","delle-tempeste"].map(k=>carver+"-runa-"+k);
 const [fire,frost,stone,cloud,hill,storm]=all;

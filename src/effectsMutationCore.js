@@ -1,3 +1,4 @@
+import { STORM } from "./runeKnight.js";
 import { astralForm } from "./monkOptions.js";
 import {
   conditionKey,
@@ -2194,9 +2195,9 @@ export function buildEffectsMutationPlan(items = [], operations = [], options = 
   const changes = [];
   for (const [id, state] of states) {
     const before = original.get(id);
-    if (state.conditions.some(c=>astralForm(c.effectId)) && !sameValue(before.conditions,state.conditions)
+    if (state.conditions.some(c=>astralForm(c.effectId) || c.effectId===STORM) && !sameValue(before.conditions,state.conditions)
       && (hasEffectiveCondition(state.conditions,"Incapacitato") || hasEffectiveCondition(state.conditions,"Morto"))) {
-      state.conditions = state.conditions.filter(c=>!astralForm(c.effectId));
+      state.conditions = state.conditions.filter(c=>!astralForm(c.effectId) && c.effectId!==STORM);
     }
     const fields = {
       spells: !sameValue(before.spells, state.spells),

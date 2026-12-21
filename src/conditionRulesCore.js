@@ -1,3 +1,4 @@
+import { STONE } from "./runeKnight.js";
 const CONDITION_LABELS = Object.freeze({
   incapacitato: "Incapacitato",
   prono: "Prono",
@@ -38,7 +39,8 @@ export function getEffectiveConditionInstances(instances = []) {
 
   while (queue.length) {
     const parent = queue.shift();
-    const implied = CONTINUOUS_IMPLICATIONS.get(conditionKey(parent)) || [];
+    const implied = parent.effectId===STONE && conditionKey(parent)==="affascinato"
+      ? ["Incapacitato"] : CONTINUOUS_IMPLICATIONS.get(conditionKey(parent)) || [];
     for (const childName of implied) {
       const childKey = conditionKey(childName);
       if (!childKey || explicitKeys.has(childKey)) continue;

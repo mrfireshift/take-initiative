@@ -9,7 +9,7 @@ import { renewMark } from "./cavalier.js";
 import { MARK, WARD, BRAMBLES } from "./classProgression.js";
 import { replaceBrambles } from "./arcaneArrow.js";
 import { maneuverTargeting, maneuverPlan, relentlessOperation } from "./battleMaster.js";
-import { CLOUD, RUNIC_SHIELD } from "./runeKnight.js";
+import { STONE, STORM, runeActive, CLOUD, RUNIC_SHIELD } from "./runeKnight.js";
 import { startSamuraiTurn, closeSamuraiTurn } from "./samuraiTurn.js";
 import { LAST_STAND, SPIRIT, CHARGE, BOND, bondedWeapons, SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
 import { mercyPlan } from "./monkMercy.js";
@@ -1863,6 +1863,30 @@ export function prepareSpellThiefFeatureActivation({
   };
 }
 
+export async function useStormOmen(sourceId,targetId,choice) {
+  const sceneEpoch=currentSceneEpoch();
+  const [{creatureCanReact},items,{state}]=await Promise.all([
+    import("./reactionCandidatesCore.js"),OBR.scene.items.getItems([...new Set([sourceId,targetId])]),currentTurnState()]);
+  const source=items.find(i=>i.id===sourceId),target=items.find(i=>i.id===targetId);
+  const meta=source?.metadata?.[META_KEY] || {};
+  if (!runeActive(meta,STORM) || !getEnabledClassFeatures(meta.initiativeCard).some(f=>f.id===STORM))
+    throw new Error("Serve lo Stato Profetico.");
+  if (!["vantaggio","svantaggio"].includes(choice) || !target || target.layer!=="CHARACTER" || target.attachedTo)
+    throw new Error("Seleziona la creatura che sta tirando.");
+  const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+  const distance=targetId===sourceId ? 0 : reactionDistanceFunction({dpi,scale})(source,target);
+  if (!Number.isFinite(distance) || distance>18) throw new Error("Serve un bersaglio entro 18 m.");
+  const spend=planReactionSpend({casterId:sourceId,casterName:source.name,conditions:meta.conditions,initiativeState:state});
+  if (!creatureCanReact(source) || !spend.applies || spend.alreadyUsed)
+    throw new Error(spend.message || "Serve una reazione disponibile.");
+  const label="Runa delle Tempeste · "+choice+" per "+(target.name || "il bersaglio");
+  requireAppliedEffectsMutation(await runEffectsMutation(spend.operations,{
+    kind:"class-feature",label,targetIds:[sourceId,targetId],sceneEpoch,
+    sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:state[field]}))}));
+  if (isCurrentSceneEpoch(sceneEpoch)) void emitMatchedClassFeatureVisual({featureId:STORM,casterId:sourceId,targetIds:[targetId],
+    eventId:createInstanceId(),facts:{cue:"roll"}}).catch(error=>console.warn("[rune] presagio",error));
+}
+
 export async function finishSamuraiTurn(sourceId) {
   const sceneEpoch=currentSceneEpoch();
   const [actor]=await OBR.scene.items.getItems([sourceId]);
@@ -2110,6 +2134,7 @@ export async function resolvePactIntervention({ sourceId, featureId, damage, met
 }
 
 export async function activateClassFeature({
+  runeSave="",
   withVisage = false,
   burst = null,
   renewInstanceId = "",
@@ -2376,6 +2401,15 @@ export async function activateClassFeature({
     }
   }
 
+  const stone=feature.id===STONE;
+  const stoneTarget=stone ? initiativeTurnCreatureId((await currentTurnState()).state) : "";
+  if (stone) {
+    if (!["passed","failed"].includes(runeSave)) throw new Error("Indica il TS Saggezza per la Runa della Pietra.");
+    if (!stoneTarget || stoneTarget===sourceId || (targetIds && (targetIds.length!==1 || targetIds[0]!==stoneTarget)))
+      throw new Error("Usa la runa a fine turno della creatura attiva.");
+    targetIds=[stoneTarget];
+    if (runeSave==="passed") feature={...feature,effectPlan:null,trackingMode:"instant",duration:{rounds:null}};
+  }
   const resolvedTargetIds = speciesChoiceTargetIds(feature, choiceId, sourceItem.id, await resolveTargetIds(
     sourceItem.id,
     feature,
@@ -2468,6 +2502,12 @@ export async function activateClassFeature({
   const currentById = new Map(currentItems.map((item) => [item.id, item]));
   // Only the feature the GM used: a parent or a child activated along with it spends nothing.
   const reaction = classFeatureReactionSpend(feature, currentById.get(sourceItem.id) || sourceItem, turnState.state, spendReaction);
+  if (stone) {
+    const {creatureCanReact}=await import("./reactionCandidatesCore.js");
+    if (initiativeTurnCreatureId(turnState.state)!==stoneTarget) throw new Error("Turno cambiato.");
+    if (!reaction.applies || reaction.alreadyUsed || !creatureCanReact(currentById.get(sourceId)))
+      throw new Error(reaction.message || "Serve una reazione disponibile.");
+  }
   const metadataPatches = [{
     id: sourceItem.id,
     fields: {
@@ -2543,6 +2583,7 @@ export async function activateClassFeature({
   const activationOperations = Object.keys(instancesByTarget).length
     ? [{ type: "condition:add-instances", instancesByTarget }]
     : [];
+  if (stone && runeSave==="failed") activationOperations.push({type:"condition:automate",subjectIds:[stoneTarget]});
   if (monk?.next.bonus === "flurry" && featureId === "monaco-ki-raffica-di-colpi") {
     const technique = flurryTechnique(sourceItem,instanceId);
     if (technique) activationOperations.push({type:"condition:add-instances",instancesByTarget:{[sourceItem.id]:[technique]}});
@@ -2591,6 +2632,7 @@ export async function activateClassFeature({
       kind: "class-feature",
       label: `Capacità: ${feature.name}`,
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
+      ...(stone?{sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,

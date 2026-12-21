@@ -22,7 +22,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G6 | Completato (G6a–G6b) | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Completato (G7a–G7c) | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
 | G8 | Completato (G8a–G8b) | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
-| G9 | G9a–G9b completati | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
+| G9 | G9a–G9c completati | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
 | G10 | Aperto | Ricontrollo delle tre fonti, multiclasse, importazione, riposi, Annulla e dubbi da discutere a fine revisione. |
 
 ## G1 · Classe e progressioni comuni
@@ -157,3 +157,10 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - Le console degli attacchi e dei boss offrono Nuvole per un colpo sul Cavaliere o su un’altra creatura entro 9 m. Il GM sceglie un nuovo bersaglio entro 9 m dal Cavaliere, esclusi attaccante e bersaglio originale. Si verificano di nuovo le distanze alla conferma. Si conserva il tiro al tavolo e si confronta con la nuova CA. Il critico resta tale.
 - Scudo Runico si offre per un’altra creatura entro 18 m. Il GM riporta l’esito del nuovo tiro. [Prove](../../test/runeKnight.test.js) di distanze, cambio bersaglio, riserve, reazione e Annulla. In Chrome su host VTT di prova il Cavaliere ha deviato su di sé il colpo, passando a 1/2 usi e Reazione usata.
 - Entrambe le build riuscite. Su 7725 test, Owlbear ne supera 7716 e ne salta 9, VTT ne supera 7724 e ne salta uno.
+
+## G9c · Pietra e Tempeste
+
+- A fine turno, prima di avanzare, Pietra prende la creatura di turno entro 9 m. Il GM conferma la visibilità e l'esito del TS Saggezza. Entrambi gli esiti consumano reazione e runa. Se fallisce, il fascino della runa comporta incapacità e velocità zero, con promemoria per ripetere il TS. Il fascino ordinario resta distinto.
+- Durante lo Stato Profetico il Cavaliere può spendere la reazione per dare vantaggio o svantaggio a un tiro entro 18 m. Se diventa incapacitato lo stato termina.
+- [Prove](../../test/runeKnight.test.js) di distanze, effetti, risorse, fine stato e Annulla. In Chrome su host VTT di prova Pietra ha mostrato CD 17, registrato Reazione usata e 1/2 usi e applicato Affascinato alla creatura di turno.
+- Entrambe le build riuscite. Su 7727 test, Owlbear ne supera 7718 e ne salta 9, VTT ne supera 7726 e ne salta uno.

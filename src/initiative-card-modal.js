@@ -36,7 +36,7 @@ import {
   SPECIES_SPELL_ABILITY_FIELD, sanitizeSpeciesSpellAbility, speciesHasSpellAbilityChoice,
   speciesDisplayName, speciesOptionMissing, supernaturalGiftDisplayName,
 } from "./speciesTraitCore.js";
-import { ABILITY_KEYS, ABILITY_MODIFIERS_FIELD, abilityModifier, sanitizeAbilityModifiers, hasAbilityModifiers, weaponAttackBonusSuggestion } from "./abilityModifiersCore.js";
+import { ABILITY_KEYS, ABILITY_MODIFIERS_FIELD, proficiencyBonusForLevel, totalCharacterLevel, abilityModifier, sanitizeAbilityModifiers, hasAbilityModifiers, weaponAttackBonusSuggestion } from "./abilityModifiersCore.js";
 import { OTHER_BONUSES_FIELD, courtierPersuasion, derivedCharacterStats, monkStats, sanitizeOtherBonuses } from "./characterDerivedStatsCore.js";
 import { SENSE_RANGES, SENSES_CARD_FIELD, sanitizeSensesCorrection } from "./tokenSensesCorrectionCore.js";
 import {
@@ -142,7 +142,7 @@ import { KNOW, RELENTLESS, comparisons, compareEnemy, maneuverForm, relentlessOp
 import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
-import { FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
+import { STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
 import { LAST_STAND, TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
 import { monkExpansionCoverage } from "./monkCoverage.js";
@@ -193,6 +193,7 @@ import {
   createClassFeatureSpellSlot,
   deactivateClassFeature,
   finishSamuraiTurn,
+  useStormOmen,
   getClassFeatureState,
   applyLayOnHands,
   applySpeciesHpTrait,
@@ -3708,6 +3709,26 @@ function renderClassFeatures() {
             note.textContent = feature.id===HARM ? "In Attacchi scegli un colpo senz’armi e Mano del Dolore."
               : "Scegli la condizione con Mano Guaritrice oppure Avvelenato con Mano del Dolore.";
             appendFeatureControl(note);
+          } else if (feature.id===STONE) {
+            const note=document.createElement("small");
+            const con=abilityModifier(profile.abilityModifiers,"con");
+            const dc=con===null ? "8 + competenza + Cos" : 8+proficiencyBonusForLevel(totalCharacterLevel(profile.characterBuild))+con;
+            note.textContent="A fine turno della creatura attiva, prima di avanzare. TS Saggezza CD "+dc+".";
+            appendFeatureControl(note);
+            for (const [label,runeSave] of [["Pietra · TS fallito","failed"],["Pietra · TS superato","passed"]]) {
+              appendFeatureControl(classFeatureButton(label,"Conferma visibilità e usa la reazione contro la creatura di turno.",
+                ()=>activateClassFeature({sourceId:item.id,featureId:STONE,runeSave}),
+                "Reazione e uso della runa registrati.",classFeatureResourceRemaining(feature)===0));
+            }
+          } else if (feature.id===STORM && runeActive(item.metadata?.[META_KEY],STORM)) {
+            for (const choice of ["vantaggio","svantaggio"]) {
+              appendFeatureControl(classFeatureButton("Presagio · "+choice,"Seleziona chi tira. Senza selezione agisci sul Cavaliere.",
+                async()=>{
+                  const ids=await OBR.player.getSelection();
+                  if (ids.length>1) throw new Error("Seleziona solo la creatura che tira.");
+                  return useStormOmen(item.id,ids[0] || item.id,choice);
+                },"Reazione usata. Tira con "+choice+"."));
+            }
           } else if (feature.id===FIRE) {
             const note=document.createElement("small");
             note.textContent="In Attacchi scegli Runa del Fuoco al colpo. L’uso si spende anche a TS superato.";
