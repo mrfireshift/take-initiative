@@ -73,6 +73,60 @@ test("G7b · movimento di 1,5 m dentro la portata, avviso anche con reazione ord
   assert.equal(reactionCandidates(event,{items,state:off,options}).candidates[0].reactorId,"f");
   assert.equal(reactionCandidates(event,{items,state:turn,options}).candidates.length,0);
 });
+const mark=knight+"-marchio-incrollabile",pool=mark+"-usi";
+const markAttack=(extra={})=>attack({activations:[{id:mark}],...extra});
+const marked=(extra={})=>attack({monkMode:"mark",turnState:{...turn,round:3},attackInstanceId:"special",...extra});
+test("G7c · il danno a terzi abilita il bonus contro il solo marchiato, spesa a vuoto, Annulla e difese",async()=>{
+  const {pcAttackPreview}=await import("../src/pcAttackCore.js");
+  await scene(card(11,[mark]),{classFeatureState:{version:1,resources:{[pool]:{current:2,maximum:4},[ward+"-usi"]:{current:1,maximum:2}}}});
+  await apply(markAttack());
+  assert.throws(()=>marked(),/dann/);
+  const hurt=targetItem=>attack({sourceItem:items[1],targetItem,turnState:off,attackInstanceId:"other"});
+  await sdk.scene.setMetadata({"com.thebigpicture.initiative/state":off});
+  await apply(hurt(items[0]));
+  assert.throws(()=>marked(),/dann/);
+  await undo();
+  await apply(attack({sourceItem:items[1],targetItem:items[2],turnState:off,attackInstanceId:"hurt"}));
+  await sdk.scene.setMetadata({"com.thebigpicture.initiative/state":{...turn,round:3}});
+  assert.throws(()=>marked({targetItem:items[2]}),/marchi/i);
+  const preview=pcAttackPreview(args({monkMode:"mark",amounts:{c1:3},turnState:{...turn,round:3}}));
+  assert.equal(preview.total,8,preview.blocker);
+  assert.equal(marked().damageComponents[0].amount,8);
+  await apply(marked({outcome:"miss",componentAmounts:{}}));
+  assert.equal(meta("f").classFeatureState.resources[pool].current,1);
+  assert.equal(meta("f").classFeatureState.resources[ward+"-usi"].current,1);
+  assert.ok(meta("f").classFeatureState.instances.some(c=>c.featureId===mark));
+  assert.equal(meta("f").pcAttackState.monkTurn.bonus,"mark");
+  assert.throws(()=>marked(),/bonus/);
+  await undo();
+  assert.ok(marked());
+});
+test("G7c · rinnovo e sostituzione del marchio, un solo titolare, incapacità e Annulla",async()=>{
+  await scene(card(11,[mark]));
+  meta("u").initiativeCard=card(11,[mark]);
+  await apply(markAttack());
+  await apply(markAttack({attackInstanceId:"refresh"}));
+  assert.equal(pills("t").filter(c=>c.effectId===mark).length,1);
+  await apply(markAttack({sourceItem:items[2],attackInstanceId:"replace"}));
+  assert.deepEqual(pills("t").filter(c=>c.effectId===mark).map(c=>c.sourceId),["u"]);
+  await apply({operations:[{type:"condition:add",targetIds:["u"],conditionName:"Stordito",options:{expiry:{mode:"manual"}}},
+    {type:"condition:automate",subjectIds:["u"]}],options:{commandId:"stun",kind:"condition",targetIds:["u","t"]}});
+  assert.equal(pills("t").length,0);
+  await undo();
+  assert.equal(pills("t")[0].sourceId,"u");
+});
+test("G7c · svantaggio solo contro terzi entro 1,5 m, rimozione a 0 PF",async()=>{
+  const {markDisadvantage}=await import("../src/cavalier.js");
+  await scene(card(11,[mark]));
+  await apply(markAttack());
+  const note=(target,d)=>markDisadvantage(items[1],target,items,()=>d);
+  assert.match(note(items[2],1.5),/Svantaggio/);
+  assert.equal(note(items[0],1.5),"");
+  assert.equal(note(items[2],3),"");
+  await apply(attack({attackInstanceId:"kill",sourceItem:items[1],targetItem:items[0],componentAmounts:{c1:300}}));
+  assert.equal(meta("f").hp,0);
+  assert.equal(pills("t").length,0);
+});
 const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
 const args=(extra={})=>({action:sword,sourceItem:items[0],targetItem:items[1],turnState:turn,
   outcome:"hit",componentAmounts:{c1:3},attackInstanceId:"sword",...extra});

@@ -5,7 +5,8 @@ import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { sharpenFeature, replaceSharpen } from "./monkKensei.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
-import { WARD, BRAMBLES } from "./classProgression.js";
+import { renewMark } from "./cavalier.js";
+import { MARK, WARD, BRAMBLES } from "./classProgression.js";
 import { replaceBrambles } from "./arcaneArrow.js";
 import { maneuverTargeting, maneuverPlan, relentlessOperation } from "./battleMaster.js";
 import { CHARGE, BOND, bondedWeapons, SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
@@ -2383,7 +2384,8 @@ export async function activateClassFeature({
   let activation = null;
   const itemIds = Array.from(new Set([sourceItem.id, ...resolvedTargetIds]));
   const before = renewalState(sourceItem.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD],feature.id,renewInstanceId);
-  const palm = feature.id===BRAMBLES ? replaceBrambles(before) : feature.id === SHARPEN ? replaceSharpen(before) : replacePalm(before,feature.id,resolvedTargetIds[0]);
+  const palm = feature.id===MARK ? renewMark(before,(await OBR.scene.items.getItems(resolvedTargetIds))[0])
+    : feature.id===BRAMBLES ? replaceBrambles(before) : feature.id === SHARPEN ? replaceSharpen(before) : replacePalm(before,feature.id,resolvedTargetIds[0]);
   activation = planClassFeatureActivation({
     state: palm.state,
     feature,

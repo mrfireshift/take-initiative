@@ -19,7 +19,7 @@ import {
   terminationRequestId,
 } from "./spellTerminationGatewayCore.js";
 import { initiativeTurnKeyAtOrdinal } from "./turnBoundaryCore.js";
-import { grappleReleaseRemovals } from "./conditionAutomationCore.js";
+import { incapacitationRemovals } from "./conditionAutomationCore.js";
 
 const CONDITION_SCHEMA_VERSION = 2;
 const EXHAUSTION_CONDITION = "Indebolimento";
@@ -1516,7 +1516,7 @@ function applyConditionAutomation(states, subjectIds, context = {}, operation = 
   }
   // A grapple ends when its grappler is incapacitated, never because the grappled creature is (a grapple whose source
   // is the creature itself, the condition panel's default source); the Restrained that lasts while it holds goes with it.
-  const released = new Set(grappleReleaseRemovals([...states.values()], [...incapacitated], (state) => state.conditions)
+  const released = new Set(incapacitationRemovals([...states.values()], [...incapacitated], (state) => state.conditions)
     .map((removal) => `${removal.itemId}|${removal.instanceId}`));
   if (!released.size) return null;
   for (const state of states.values()) {

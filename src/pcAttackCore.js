@@ -7,8 +7,8 @@
 // its save and its pill, committed with the attack.
 import { invocationRuleId } from "./warlockOptions.js";
 import { beguileEnds, replaceBrambles, weakenedWeapon } from "./arcaneArrow.js";
-import { cavalierOpportunity } from "./cavalier.js";
-import { BEGUILE, BRAMBLES, MAGIC_ARROW } from "./classProgression.js";
+import { markTrigger, renewMark, cavalierOpportunity } from "./cavalier.js";
+import { MARK, BEGUILE, BRAMBLES, MAGIC_ARROW } from "./classProgression.js";
 import { ELDRITCH_STRIKE, spendEldritchMark } from "./eldritchStrike.js";
 import { ID } from "./constants.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
@@ -1026,7 +1026,7 @@ function activationBlocker(activation, { attack, sourceItem, targetItem, turn, u
   // A pill follows the card's activation rules: its parent feature, no second copy on the same creature.
   if (effect?.kind === "pill" && (effect.self || targetItem)) {
     const plan = planActivationPill({ feature: getClassFeatureDefinition(activation.id), card,
-      state:activation.id===BRAMBLES ? replaceBrambles(state).state : state, sourceItem,
+      state:activation.id===MARK ? renewMark(state,targetItem).state : activation.id===BRAMBLES ? replaceBrambles(state).state : state, sourceItem,
       targetId: effect.self ? sourceItem.id : targetItem.id, turn, turnState, instanceId: "pc-attack:preview" });
     if (!plan.ok) return activationPlanReason(plan);
   }
@@ -1522,9 +1522,10 @@ export function pcAttackPreview({
   const kensei = kenseiAttack(sourceItem,attack,turnState,monkMode,outcome,{shotRoll,parryId,accuracy});
   const style = fightingStyleDamage(sourceItem?.metadata?.[META_KEY]?.initiativeCard,attack);
   const command=commandDamage(sourceItem,turnState,attack,outcome,commandRoll);
+  const monk=monkMode ? monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode,targetItem?.id,targetItem) : {};
   const reason = command.reason || style.reason || kensei.reason || aim.reason || (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss"))
     ? "Fortuna dell’Ubriacone non disponibile." : "")
-    || (monkMode && monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode,targetItem?.id).reason);
+    || monk.reason;
   if (reason || (monkAbility && attack === baseAttack)) return {ready:false, blocker:reason || "Controlla le Arti Marziali.",
     defenses:[],profileDefenses:{},total:0,hp:null};
   const spellPlan = attack.spell && sourceItem ? pcAttackSpellCastPlan({ attack, sourceItem, targetItem, spellCast, turnState, outcome }) : null;
@@ -1560,8 +1561,8 @@ export function pcAttackPreview({
     ...Object.fromEntries(chosenExtras.map((extra, index) => [`x${index + 1}`, extra.amount])),
   };
   const weaponId = attack.components[0]?.id;
-  if (!miss && (command.added || style.bonus || kensei.added || kensei.bonus) && validAmount(allAmounts[weaponId])) {
-    allAmounts[weaponId] = Math.max(0,Number(allAmounts[weaponId]) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus);
+  if (!miss && (monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus) && validAmount(allAmounts[weaponId])) {
+    allAmounts[weaponId] = Math.max(0,Number(allAmounts[weaponId]) + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus);
   }
   const profileDefenses = targetItem ? damageDefensesForItem(targetItem, META_KEY) : {};
   // Lot F7-2: the resistances the attacker's feats ignore, unless the GM applied them again (reappliedDefenses).
@@ -1746,7 +1747,7 @@ export function buildPcAttackMutation({
   const baseAttack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round);
   const attack = monkStrike(baseAttack, sourceItem.metadata?.[META_KEY]?.initiativeCard || {}, monkAbility);
   if (monkAbility && attack === baseAttack) throw new Error("Arti Marziali non disponibili. Verifica equipaggiamento e modificatori.");
-  const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, useReaction || vigilant || weaponCantrip || attackMode,targetItem.id);
+  const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, useReaction || vigilant || weaponCantrip || attackMode,targetItem.id,targetItem);
   if (monk.reason) throw new Error(monk.reason);
   const kensei = kenseiAttack(sourceItem,attack,turnState,monkMode,outcome,{shotRoll,parryId,accuracy});
   const style = fightingStyleDamage(sourceItem.metadata?.[META_KEY]?.initiativeCard,attack);
@@ -1843,7 +1844,7 @@ export function buildPcAttackMutation({
   if (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss")))
     throw new Error("Fortuna dell’Ubriacone non disponibile.");
   const kiCost = (monk.spend ? 1 : 0) + (aim.ki || 0) + (drunkLuck ? 2 : 0);
-  const featureStateChanged = activationPlan.stateChanged || monsterSpend.changed || kiCost > 0;
+  const featureStateChanged = activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
   let featureState = monsterSpend.changed ? monsterSpend.state : activationPlan.state;
   if (kiCost) {
     const card = sourceMeta.initiativeCard;
@@ -1851,6 +1852,11 @@ export function buildPcAttackMutation({
     if ((monkSummary(card,before)?.current || 0) < kiCost) throw new Error("Ki insufficiente per le capacità scelte.");
     featureState = planClassFeatureResourceAdjustment(before, getClassFeatureResourcePool(KI_POOL),
       card.characterBuild, {delta:-kiCost}, card.abilityModifiers).state;
+  }
+  if (monk.markBonus) {
+    const card=sourceMeta.initiativeCard;
+    featureState=planClassFeatureResourceAdjustment(featureState ?? sourceMeta[CLASS_FEATURE_STATE_FIELD],getClassFeatureResourcePool(MARK+"-usi"),
+      card.characterBuild,{delta:-1},card.abilityModifiers).state;
   }
   if (["attack","surge"].includes(monkMode) && featureStateChanged && kiActionTurn(sourceItem,turnState)
     && monkSummary(sourceMeta.initiativeCard,featureState).current < monkSummary(sourceMeta.initiativeCard,sourceMeta[CLASS_FEATURE_STATE_FIELD]).current) {
@@ -1868,9 +1874,9 @@ export function buildPcAttackMutation({
     ...chosenExtras.map((extra, index) => [`x${index + 1}`, extra.amount]),
   ]);
   // A monster's hit effect (fase 5, lotto 4): its save's damage joins the attack's, its conditions the attack's command.
-  if (!miss && (command.added || style.bonus || kensei.added || kensei.bonus)) {
+  if (!miss && (monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus)) {
     const id=attack.components[0].id;
-    inputs[id]=Math.max(0,Number(inputs[id]) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus);
+    inputs[id]=Math.max(0,Number(inputs[id]) + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus);
   }
   const hitPlan = pcAttackHitEffectPlan({ attack, outcome, hitEffect, targetItem, sourceItem, attackInstanceId, turnState });
   if (hitPlan.blocker) throw new Error(hitPlan.blocker);
@@ -2070,6 +2076,8 @@ export function buildPcAttackMutation({
   const opportunity=cavalierOpportunity({sourceItem,targetItem,attack,outcome,turnState,vigilant,useReaction,
     otherReaction:!!readiedHold || !!weaponCantrip || activationPlan.chosen.some(a=>getPcAttackActivation(a.id)?.requires?.reaction)});
   if (opportunity.length) causality.cavalier=opportunity.map(op=>op.options.effectId);
+  const markReady=markTrigger(sourceItem,causality.targets.filter(t=>t.requestedDamage>0).map(t=>t.id),turnState);
+  if (monk.markBonus) causality.markAttack={added:miss?0:monk.markBonus,confirmed:!monk.spentMark};
   const strikeRemoval = mark || spellSave ? spendEldritchMark(targetItem,sourceItem.id) : [];
   // A cantrip that deals its damage (hit, critical, failed save) also applies its pills; a half on a passed save
   // (Potent Cantrip) has "no other effect".
@@ -2169,7 +2177,7 @@ export function buildPcAttackMutation({
       { attack, outcome, targetDown: !!change && targetMeta.hp > 0 && change.afterHP === 0 }), ...activationPlan.notes],
     // Temporary hit points (Inspiring Smite): their own projections after the commit (no concentration warnings).
     tempHpChanges: activationPlan.tempHp.filter((row) => row.change.changed).map((row) => ({ item: row.item, change: row.change })),
-    labelTargetIds: [...new Set([...pillTargetIds,...opportunity.flatMap(op=>op.targetIds), ...(activationConditions.length || mark || strikeRemoval.length ? [targetItem.id] : []),
+    labelTargetIds: [...new Set([...pillTargetIds,...(markReady.length?[sourceItem.id]:[]),...(monk.spentMark?[targetItem.id]:[]),...opportunity.flatMap(op=>op.targetIds), ...(activationConditions.length || mark || strikeRemoval.length ? [targetItem.id] : []),
       ...(command.instanceId || biteBonusOperations.length || readiedHold || noOpportunity ? [sourceItem.id] : []), ...(allyPlan ? [ally.item.id] : []),
       ...hitPlan.labelTargetIds])],
     ...(secondaryItemUsed ? { secondaryChange, secondaryItem: secondaryItemUsed } : {}),
@@ -2208,10 +2216,11 @@ export function buildPcAttackMutation({
         hpIntent: { mode: QUICK_HP_MODES.HEAL, amount: casterHealChange.requested, eventId: attackInstanceId },
         expectedHP: bossMetadataSnapshot(sourceHpMeta, "hp"), expectedHPMax: bossMetadataSnapshot(sourceHpMeta, "hpMax"),
       }] : []),
-    ] }] : []), ...opportunity, ...strikeRemoval, ...conditionOperations, ...hitPlan.operations,
+    ] }] : []), ...opportunity, ...markReady, ...strikeRemoval, ...conditionOperations, ...hitPlan.operations,
     ...(conditionOperations.length || hitPlan.operations.length ? [{ type: "condition:automate", subjectIds: [targetItem.id] }] : []), ...cantripOperations,
     ...(activationPlan.removals || []), ...activationPillOperations, ...biteBonusOperations, ...(noOpportunity ? [noOpportunity.operation] : []),
     ...(allyPlan ? [allyPlan.pill.operation, ...allyPlan.reaction.operations] : []),
+    ...(monk.spentMark ? [{type:"condition:remove-instances",removals:[{itemId:targetItem.id,instanceId:monk.spentMark}]}] : []),
     ...(command.instanceId ? [{ type:"condition:remove-instances", removals:[{itemId:sourceItem.id,instanceId:command.instanceId}] }] : []),
     ...(missile ? [{ type:"condition:remove-instances", removals:[{itemId:sourceItem.id,instanceId:missile.instanceId}] }] : []),
     ...(linkEnds.length ? [{ type: "condition:remove-instances", removals: linkEnds.map(({ itemId, instanceId }) => ({ itemId, instanceId })) }] : []),
@@ -2220,7 +2229,7 @@ export function buildPcAttackMutation({
     ...(readiedHold ? [{ type: "concentration:break", casterIds: [sourceItem.id], reference: readiedHold.instanceId, reason: "readied-release" }] : [])],
     options: {
       commandId: attackInstanceId, correlationId: attackInstanceId, sourceId: sourceItem.id,
-      targetIds: [...new Set([targetItem.id, ...opportunity.flatMap(op=>op.targetIds), ...(secondaryItemUsed ? [secondaryItemUsed.id] : []), ...pillTargetIds,
+      targetIds: [...new Set([targetItem.id, ...(markReady.length?[sourceItem.id]:[]), ...opportunity.flatMap(op=>op.targetIds), ...(secondaryItemUsed ? [secondaryItemUsed.id] : []), ...pillTargetIds,
         ...burstRows.map((row) => row.item.id), ...(command.instanceId || casterHealChange?.changed || biteBonusOperations.length || readiedHold || noOpportunity
           ? [sourceItem.id] : []), ...(allyPlan ? [ally.item.id] : [])])],
       kind: PC_ATTACK_HISTORY_KIND, label,
@@ -2239,7 +2248,7 @@ export function buildPcAttackMutation({
         ...burstRows.filter((row) => row.change.changed && row.item.id !== sourceItem.id).map((row) => targetProfileAssert(row.item)),
       ],
       // A use counted per turn belongs to the turn the GM saw: a turn change before the commit refuses it.
-      ...(newUses.length || activationPlan.uses.length || opportunity.length || monkMode==="curve" ? { sceneMetadataPreconditions: [
+      ...(newUses.length || activationPlan.uses.length || opportunity.length || monk.markBonus || monkMode==="curve" ? { sceneMetadataPreconditions: [
         { key: STATE_KEY, field: "round", value: turnState?.round },
         { key: STATE_KEY, field: "current", value: turnState?.current },
       ] } : {}),
@@ -2408,7 +2417,7 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
     const before = state;
     if (applies && effect?.kind === "pill") {
       const targetId = effect.self ? sourceItem.id : targetItem.id;
-      const replaced = activation.id===BRAMBLES ? replaceBrambles(state) : replacePalm(state, activation.id, targetId);
+      const replaced = activation.id===MARK ? renewMark(state,targetItem) : activation.id===BRAMBLES ? replaceBrambles(state) : replacePalm(state, activation.id, targetId);
       result.removals = [...(result.removals || []), ...replaced.operations];
       const plan = planActivationPill({ feature, card, state:replaced.state, sourceItem, targetId, turn, turnState, instanceId: `${attackInstanceId}:${activation.id}` });
       if (!plan.ok) throw new Error(`${option.label}: ${activationPlanReason(plan)} Riapri l'attacco.`);
@@ -2772,6 +2781,7 @@ export function buildPcAttackAreaMutation({
   const sunAction = attack.breath?.featureId === BURST && breathSpend.spent.length && kiActionTurn(sourceItem,turnState);
   const areaWar = attack.cantrip && warMagicTurn(sourceItem,turnState,getSpellDefinition(attack.cantrip.spellId));
   const areaTurn = sunAction || areaWar || sourceMeta.pcAttackState?.monkTurn;
+  const markedArea=markTrigger(sourceItem,rows.filter(r=>r.change.requested>0).map(r=>r.item.id),turnState);
   const spentMarks = rows.filter(row=>["failed","passed"].includes(row.outcome)).flatMap(row=>{
     const ends=beguileEnds(row.item,sourceItem.id);
     return [...(attack.cantrip ? spendEldritchMark(row.item,sourceItem.id) : []),
@@ -2880,14 +2890,14 @@ export function buildPcAttackAreaMutation({
   return {
     causality, rows, changes: changed.map((row) => ({ item: row.item, change: row.change })),
     labelTargetIds: [...new Set([...conditionOperations.flatMap((operation) => operation.targetIds),
-      ...spentMarks.flatMap(op=>op.removals.map(removal=>removal.itemId))])],
+      ...(markedArea.length?[sourceItem.id]:[]),...spentMarks.flatMap(op=>op.removals.map(removal=>removal.itemId))])],
     operations: [...(changed.length ? [{ type: "hp:set", updates: changed.map((row) => ({
       itemId: row.item.id, hp: row.change.afterHP, hpMax: row.change.hpMax, tempHp: row.change.afterTempHp,
       hpIntent: { mode: "damage", amount: row.change.requested, eventId: attackInstanceId },
       expectedHP: bossMetadataSnapshot(row.meta, "hp"), expectedHPMax: bossMetadataSnapshot(row.meta, "hpMax"),
-    })) }] : []), ...spentMarks, ...conditionOperations],
+    })) }] : []), ...spentMarks, ...markedArea, ...conditionOperations],
     options: {
-      commandId: attackInstanceId, correlationId: attackInstanceId, sourceId: sourceItem.id, targetIds: rows.map((row) => row.item.id),
+      commandId: attackInstanceId, correlationId: attackInstanceId, sourceId: sourceItem.id, targetIds: [...rows.map((row) => row.item.id),...(markedArea.length?[sourceItem.id]:[])],
       kind: PC_ATTACK_HISTORY_KIND, label,
       metadataPatches: [
         { id: sourceItem.id, fields: {

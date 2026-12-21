@@ -17,7 +17,7 @@ import {
 } from "./conditions.js";
 import { CLASS_FEATURE_STATE_FIELD } from "./classFeatureCore.js";
 import { creatureConditionImmunities, diseaseImmune } from "./damageDefensesCore.js";
-import { grappleReleaseRemovals } from "./conditionAutomationCore.js";
+import { incapacitationRemovals } from "./conditionAutomationCore.js";
 import {
   isClassFeatureStateMutationOperation,
   planClassFeatureStateMutations,
@@ -1122,7 +1122,7 @@ function planZeroHpConcentrationBreak(item, beforeHP, afterHP, hpOperations) {
 // (conditionAutomationCore.js). A character's Privo di sensi did it already (condition:automate); a monster's death did not.
 function planZeroHpGrappleRelease(item, beforeHP, afterHP, hpOperations, sceneItems) {
   if (!(Number(beforeHP) > 0) || !(Number(afterHP) <= 0)) return;
-  const removals = grappleReleaseRemovals(sceneItems, [item?.id],
+  const removals = incapacitationRemovals(sceneItems, [item?.id],
     (candidate) => getConditionInstances(candidate?.metadata?.[META_KEY]?.conditions || {}));
   for (const c of getConditionInstances(item?.metadata?.[META_KEY]?.conditions || {})) {
     if (astralForm(c.effectId)) removals.push({itemId:item.id,instanceId:c.id});

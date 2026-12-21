@@ -1,11 +1,15 @@
 // No catalog imports here. The catalog applies these overrides during initialization.
 export const CAVALIER="guerriero-cavaliere-errante";
 export const CAVALIER_SKILL=CAVALIER+"-competenza-bonus";
+export const MARK=CAVALIER+"-marchio-incrollabile";
+export const MARK_ATTACK=MARK+"-attacco";
 export const HOLD_LINE=CAVALIER+"-mantenere-la-posizione";
 export const VIGILANT=CAVALIER+"-difensore-vigile";
 export const WARD=CAVALIER+"-manovra-protettrice";
 export const FEROCIOUS=CAVALIER+"-carica-feroce";
-export const cavalierPools=[{id:WARD+"-usi",name:"Manovra Protettrice",
+export const cavalierPools=[{id:MARK+"-usi",name:"Marchio Incrollabile · attacco bonus",
+  capacity:{type:"formula",expression:"max(1, modificatore_forza)",class_id:"guerriero"},
+  refresh:[{event:"riposo_lungo",amount:"massimo"}]},{id:WARD+"-usi",name:"Manovra Protettrice",
   capacity:{type:"formula",expression:"max(1, modificatore_con)",class_id:"guerriero"},
   refresh:[{event:"riposo_lungo",amount:"massimo"}]}];
 export const ARCHER="guerriero-arciere-arcano";
@@ -94,6 +98,8 @@ export const optionalFighterFeatures=[
 ];
 
 export function withFighterRules(feature) {
+  if (feature.id===MARK) return {...feature,trackedResourcePoolIds:[MARK+"-usi"],
+    description:"Colpendo in mischia marchi senza spesa. Entro 1,5 m il marchiato ha svantaggio contro altri. Se danneggia un altro, nel tuo prossimo turno scegli Marchio in Attacchi. L’attacco bonus ha vantaggio e aggiunge metà del livello da Guerriero ai danni."};
   if (feature.id===HOLD_LINE) return {...feature,activation:{primary:"reazione"},description:"Un movimento di almeno 1,5 m entro la portata provoca un attacco di opportunità. Quando lo colpisci con un attacco di opportunità la sua velocità diventa 0 fino a fine turno."};
   if (feature.id===VIGILANT) return {...feature,description:"Una reazione speciale per attacco di opportunità in ogni turno altrui in cui non usi la reazione normale."};
   if (feature.id===WARD) return {...feature,resourceCosts:[{poolId:WARD+"-usi",amount:1}],trackedResourcePoolIds:[WARD+"-usi"],

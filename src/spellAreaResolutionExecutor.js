@@ -156,6 +156,7 @@ import {
   spellTeleportDestinationForSubject,
   validateSpellTeleportPassenger,
 } from "./spellTeleportCore.js";
+import { markTrigger } from "./cavalier.js";
 import { beguileEnds } from "./arcaneArrow.js";
 import { spendEldritchMark } from "./eldritchStrike.js";
 import { warMagicTurn } from "./monkTurn.js";
@@ -2654,6 +2655,13 @@ async function buildPlan(command, runtime) {
     if (rolled || entries.some(row=>row.item.id===id && row.change?.requested>0 && command.hp?.mode==="damage")) {
       effectOperations.push({type:"condition:remove-instances",removals:ended.map(({itemId,instanceId})=>({itemId,instanceId}))});
       effectSubjectIds.push(id);
+    }
+  }
+  if (caster && command.hp?.mode==="damage") {
+    const marked=markTrigger(caster,entries.filter(row=>row.change?.requested>0).map(row=>row.item.id),stateMetadata?.[ID+"/state"]);
+    if (marked.length) {
+      effectOperations.push(...marked);
+      effectSubjectIds.push(casterId);
     }
   }
   const areaDeathSaves = !sharedHpPreview.groups.length && !isTeleportSpell(spell.id)

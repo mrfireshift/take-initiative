@@ -1,3 +1,4 @@
+import { markChoice } from "./cavalier.js";
 import { RALLY, COMMAND } from "./battleMaster.js";
 import { spellCastWithOneAction } from "./spellCastPhaseCore.js";
 import { CURVE, CHARGE, IMPROVED_MAGIC, WAR_MAGIC, BOND, SECOND_WIND, SURGE } from "./classProgression.js";
@@ -174,12 +175,17 @@ export function luckAvailable(item) {
   return !!card && has(card,LUCK) && monkSummary(card,classFeatureState).current>=2;
 }
 
-export function monkAttackPlan(item, turnState, attack, mode, outside = false, targetId = "") {
+export function monkAttackPlan(item, turnState, attack, mode, outside = false, targetId = "", targetItem = null) {
   const {meta,card,own,state} = turnInfo(item,turnState);
   if (!mode) return state.attacks || state.bonus ? {next:{...state,immediate:false}} : {};
   if (!own) return {reason:"Solo nel turno del personaggio."};
   if (outside || attack?.source || attack?.save || attack?.spell || attack?.cantrip || attack?.mode)
     return {reason:"Un incantesimo, una reazione o un attacco isolato non sono l’azione Attacco."};
+  if (mode==="mark" || mode==="mark-table") {
+    if (state.bonus) return {reason:"Azione bonus già usata."};
+    const plan=markChoice(item,targetItem,attack,turnState,mode);
+    return plan.reason ? plan : {...plan,next:{...state,bonus:"mark",immediate:false}};
+  }
   if (mode==="curve") {
     const last=meta.pcAttackState?.lastAttack;
     if (state.bonus) return {reason:"Azione bonus già usata."};
@@ -255,9 +261,9 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
       ...(frenzy && targetId ? {flurryTargets:[...targets,targetId]} : {})}};
 }
 
-export function monkAttackChoices(item, turnState, attack) {
-  return ["attack","surge","bonus","flurry","fueled","sun","war","war-table","curve"].flatMap(id => {
-    const plan = monkAttackPlan(item,turnState,attack,id);
+export function monkAttackChoices(item, turnState, attack, targetItem = null) {
+  return ["attack","surge","bonus","flurry","fueled","sun","war","war-table","curve","mark","mark-table"].flatMap(id => {
+    const plan = monkAttackPlan(item,turnState,attack,id,false,targetItem?.id,targetItem);
     return plan.reason ? [] : [{id,label:plan.label}];
   });
 }

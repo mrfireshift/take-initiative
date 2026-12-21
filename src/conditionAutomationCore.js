@@ -1,3 +1,4 @@
+import { MARK, MARK_ATTACK } from "./classProgression.js";
 import { conditionKey, hasEffectiveCondition } from "./conditionRulesCore.js";
 
 function uniqueIds(ids = []) {
@@ -19,6 +20,7 @@ export function getPotentialConditionAutomationChanges(items = [], itemIds = [],
   const readConditions = options.readConditions || ((item) => item?.conditions || []);
   const readConcentrations = options.readConcentrations || ((item) => item?.concentrations || {});
   const concentrationTargetIds = new Set();
+  const affectedMarks = [];
   const grappleRemovals = [];
 
   for (const item of Array.isArray(items) ? items : []) {
@@ -31,6 +33,7 @@ export function getPotentialConditionAutomationChanges(items = [], itemIds = [],
     }
 
     for (const instance of conditionsFor(item, readConditions)) {
+      if (endsMark(instance,subjects)) affectedMarks.push(item.id);
       if (conditionKey(instance) !== "afferrato") continue;
       if (!subjects.has(String(instance.sourceId || ""))) continue;
       grappleRemovals.push({ itemId: item.id, instanceId: instance.id });
@@ -44,9 +47,22 @@ export function getPotentialConditionAutomationChanges(items = [], itemIds = [],
     affectedIds: uniqueIds([
       ...subjects,
       ...concentrationTargetIds,
-      ...grappleRemovals.map((entry) => entry.itemId),
+      ...grappleRemovals.map((entry) => entry.itemId),...affectedMarks,
     ]),
   };
+}
+
+const endsMark=(c,ids)=>[MARK,MARK_ATTACK].includes(c?.effectId) && ids.has(c.sourceId);
+
+export function incapacitationRemovals(items,ids,readConditions) {
+  const sources=new Set(ids);
+  const removals=grappleReleaseRemovals(items,ids,readConditions);
+  for (const item of items || []) {
+    for (const c of conditionsFor(item,readConditions)) {
+      if (c?.id && endsMark(c,sources)) removals.push({itemId:item.id,instanceId:c.id});
+    }
+  }
+  return removals;
 }
 
 // The grapples the creatures of grapplerIds hold, when they fall to 0 HP or are incapacitated: each Grappled pill they

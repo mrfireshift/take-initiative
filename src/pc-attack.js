@@ -1,7 +1,7 @@
 import { askGame } from "./gameQuestion.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { hasCapability, spatial, words as platformWords } from "#platform";
-import { vigilantAvailable } from "./cavalier.js";
+import { markDisadvantage, vigilantAvailable } from "./cavalier.js";
 import { BEGUILE } from "./classProgression.js";
 import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
 import { ID } from "./constants.js";
@@ -702,7 +702,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       || !canCountAttacks(card);
     if(box.hidden)return;
     const monk=card.characterBuild?.some(c=>c.classId==="monaco");
-    const choices=isMissileReturn(action.id) || chosenWeaponCantrip(draft)?[]:monkAttackChoices(item,turn,action);
+    const choices=isMissileReturn(action.id) || chosenWeaponCantrip(draft)?[]:monkAttackChoices(item,turn,action,targetById(draft.targetId));
     const abilities=["str","dex"].flatMap(id=>{
       const strike=monkStrike(action,card,id);
       return strike===action?[]:[{id,label:(id==="str"?"For":"Des")+" · tiro "+(strike.attackBonus>=0?"+":"")
@@ -3103,6 +3103,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const first=node("span","","target-facts-line");
     first.append(node("span",facts.main,"target-fact"),...(facts.need?[documentRef.createTextNode(". "),node("span",`${facts.need}.`,"target-fact need")]:[]));
     targetFacts.replaceChildren(first,...(facts.influence?[node("span",`(${facts.influence})`,"target-facts-line target-fact influence")]:[]));
+    const markNote=!ability && pcAttackOutcomesFor(attack).includes("miss")
+      && markDisadvantage(presentation.item,targetById(draft.targetId),presentation.targets || [],reactionDistance);
+    if(markNote)targetFacts.append(node("span",markNote,"target-facts-line target-fact influence"));
     if (ability && (attack.cantrip || (attack.spell && !attack.spell.fromActiveSpell))
       && eldritchMarks(targetById(draft.targetId)).some(i=>i.sourceId===presentation.item.id))
       targetFacts.append(node("span",STRIKE_NOTE,"target-facts-line target-fact influence"));
@@ -3265,7 +3268,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const conditions=presentation.item?.metadata?.[META_KEY]?.conditions;
     const instances={instances:Array.isArray(conditions)?conditions:conditions?.instances || []};
     // A readied action (lot T3): the attack registered with the reaction makes it go off.
-    return {used:hasReactionUsed(instances) || reactionBlocked(instances),readied:hasReadiedAction(instances)};
+    return {blocked:reactionBlocked(instances),used:hasReactionUsed(instances) || reactionBlocked(instances),readied:hasReadiedAction(instances)};
   }
   function renderReaction() {
     if(!reactionRow) return;
@@ -3279,7 +3282,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(!reaction || quiet){if(draft) delete draft.vigilant;reactionSignature="";return;}
     const special=vigilantAvailable(presentation.item,presentation.turnState,resolved());
     if (!special) delete draft.vigilant;
-    const signature=JSON.stringify([reaction.used,reaction.readied,useReaction,special,!!draft.vigilant,busy]);
+    const signature=JSON.stringify([reaction.used,reaction.blocked,reaction.readied,useReaction,special,!!draft.vigilant,busy]);
     if(signature===reactionSignature) return;
     reactionSignature=signature;
     const extra=[];
@@ -3291,7 +3294,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       extra.push(label);
     }
     if(reaction.used){
-      reactionRow.replaceChildren(node("span",special?"Reazione ordinaria già usata.":"Reazione già usata in questo round: l'attacco non la segna.","reaction-warning"),...extra);
+      reactionRow.replaceChildren(node("span",reaction.blocked?"Niente reazioni in questo turno.":special?"Reazione ordinaria già usata.":"Reazione già usata in questo round: l'attacco non la segna.","reaction-warning"),...extra);
       return;
     }
     const label=node("label","","reaction-toggle");
