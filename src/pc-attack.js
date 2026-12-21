@@ -137,7 +137,7 @@ export function chosenRiders(draft) {
 }
 // Activations (maneuvers, Arcane Shot, Stunning Strike…): only with an attack roll. On a miss the console keeps only
 // those used on the roll itself (Precision Attack, Guided Strike): the others are unticked as unavailable.
-import { BURST, FOCUS, OPEN_HAND, SHADOW_STEP } from "./monkOptions.js";
+import { HARM, BURST, FOCUS, OPEN_HAND, SHADOW_STEP } from "./monkOptions.js";
 import { monkSummary } from "./monkCore.js";
 import { REPELLING } from "./warlockCombat.js";
 export function chosenActivations(draft) {
@@ -1061,6 +1061,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       // The number on the right of the row, what it counts in its tooltip; a pool with no number keeps its name here.
       const pools=common?[]:option.resources;
       const resource=pools.filter(entry=>!counted(entry)).map(entry=>entry.name);
+      if(option.id===HARM && !option.resources.length) resource.push("Raffica · 0 ki aggiuntivi");
       field("uses").textContent=pools.filter(counted).map(usesLeft).join(" · ");
       field("uses").title=pools.filter(counted).map(entry=>`${entry.name} ${usesLeft(entry)}`).join(" · ");
       const dice=option.tempHp?`${option.dice || "2d8 + livello"} PF temporanei`

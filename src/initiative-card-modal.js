@@ -172,6 +172,7 @@ import {
 import {
   activateClassFeature,
   resolvePactIntervention,
+  useMercy,
   toggleSunShield,
   resolveMonkPrivilege,
   applyMonkDiscipline,
@@ -204,7 +205,8 @@ import { speciesSpellCast, speciesSpellActionId, speciesSpellOpenRequest, specie
 import { ADEPT_ABILITIES } from "./featCatalog.js";
 import { sunShieldOff, stillnessChoices, monkHighLevelOperation } from "./monkDefenseCore.js";
 import { kenseiTraining, kenseiWeapon } from "./monkKensei.js";
-import { BOLT, BURST, SHIELD, PARRY, SHARPEN, WEAPONS, DRUNKEN_TRAINING, SWAY, LUCK, FRENZY, QUICK_HEAL, DEDICATED, STILLNESS, DIAMOND, PERFECT, EMPTY_BODY, SHADOW_ARTS, shadowSpells, monkSpellFeature, WHIP, AIR_FIST } from "./monkOptions.js";
+import { mercyChoices } from "./monkMercy.js";
+import { HEALING, ULTIMATE, HARM, TOUCH, BOLT, BURST, SHIELD, PARRY, SHARPEN, WEAPONS, DRUNKEN_TRAINING, SWAY, LUCK, FRENZY, QUICK_HEAL, DEDICATED, STILLNESS, DIAMOND, PERFECT, EMPTY_BODY, SHADOW_ARTS, shadowSpells, monkSpellFeature, WHIP, AIR_FIST } from "./monkOptions.js";
 import { ARCANUM, MASTER, arcanumLevels, chosenArcanum, isWarlockSpell, invocationRuleId } from "./warlockOptions.js";
 import { perfBootPage } from "./perfProbe.js";
 import { rulesTextBlock } from "./rulesTextView.js";
@@ -3035,6 +3037,61 @@ function buildSpellThiefControls(feature) {
   return controls;
 }
 
+function buildMercyControls(feature,profile,enabled) {
+  const box = document.createElement("div");
+  box.className = "class-feature-special-controls class-feature-lay-on-hands-controls";
+  const revive = feature.id===ULTIMATE;
+  const die = revive ? "4d10" : monkSummary(profile).die;
+  const [min,sides] = die.split("d").map(Number);
+  const target = document.createElement("span");
+  const roll = document.createElement("select");
+  roll.setAttribute("aria-label","Dadi di "+feature.name);
+  roll.add(new Option(die+" senza Sag",""));
+  for (let n=min;n<=min*sides;n++) roll.add(new Option(String(n),String(n)));
+  const cleanse = document.createElement("select");
+  cleanse.setAttribute("aria-label","Tocco del Medico");
+  const within = document.createElement("input");
+  within.type = "checkbox";
+  let targetId;
+  function choose(actor) {
+    targetId = actor?.id;
+    target.textContent = actor?.name || "Seleziona una creatura a contatto";
+    cleanse.replaceChildren(new Option("Solo cura",""));
+    if (actor && !revive && enabled.some(f=>f.id===TOUCH)) {
+      for (const c of mercyChoices(actor)) {
+        const label = [c.condition,c.sourceName,c.effectDetail].filter(Boolean).join(" · ");
+        cleanse.add(new Option("Rimuovi "+label,c.id));
+      }
+    }
+    cleanse.hidden = cleanse.length===1;
+  }
+  choose(revive ? null : item);
+  const select = document.createElement("button");
+  select.type = "button";
+  select.textContent = "Usa selezione";
+  select.addEventListener("click",async()=>{
+    choose(null);
+    const ids = await OBR.player.getSelection().catch(()=>[]);
+    if (ids?.length===1) choose((await OBR.scene.items.getItems(ids).catch(()=>[]))[0]);
+  });
+  box.append(select,target,roll,cleanse);
+  if (revive) {
+    const confirm = document.createElement("label");
+    confirm.append(within," Morta da non più di 24 ore");
+    box.append(confirm);
+  }
+  const action = flurry=>()=>{
+    if (!targetId) throw new Error("Scegli una creatura a contatto.");
+    return useMercy({featureId:feature.id,sourceId:item.id,targetId,roll:Number(roll.value),flurry,
+      withinDay:within.checked,removeId:cleanse.value});
+  };
+  box.append(classFeatureButton(revive?"Riporta in vita · 5 ki":"Azione · 1 ki","Aggiungi Saggezza al risultato dei dadi",
+    action(false),feature.name+" applicata."));
+  if (!revive) box.append(classFeatureButton("Sostituisci colpo di Raffica","Paga solo il ki della Raffica, se ancora dovuto",
+    action(true),"Colpo sostituito con una cura."));
+  return box;
+}
+
 function buildLayOnHandsControls(feature, state) {
   const controls = document.createElement("div");
   controls.className = "class-feature-special-controls class-feature-lay-on-hands-controls";
@@ -3522,6 +3579,13 @@ function renderClassFeatures() {
           } else if (feature.id === LUCK) {
             appendFeatureControl(classFeatureButton("Annulla svantaggio · 2 ki","Per una sola prova, un attacco o un TS. Non spendere di nuovo nella console.",
               () => activateClassFeature({sourceId:item.id,featureId:feature.id}),"Tira senza svantaggio per questa volta.",monk.current<2));
+          } else if ([HEALING,ULTIMATE].includes(feature.id)) {
+            appendFeatureControl(buildMercyControls(feature,profile,orderedEnabled));
+          } else if (feature.id===HARM || feature.id===TOUCH) {
+            const note = document.createElement("small");
+            note.textContent = feature.id===HARM ? "In Attacchi scegli un colpo senz’armi e Mano del Dolore."
+              : "Scegli la condizione con Mano Guaritrice oppure Avvelenato con Mano del Dolore.";
+            appendFeatureControl(note);
           } else if (feature.id === QUICK_HEAL) {
             const monk = monkSummary(profile,state);
             const roll = document.createElement("select");

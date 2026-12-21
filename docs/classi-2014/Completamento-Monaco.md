@@ -2,7 +2,7 @@
 
 [Audit M0](Audit-Monaco-2014.md) · [Avanzamento delle dodici classi](README.md) · [Lotti comuni](Piano-classi-2014.md)
 
-**Stato** · M0–M9d completati. Prossimo lotto M9e.
+**Stato** · M0–M9e completati. Prossimo lotto M9f.
 
 Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Monk) e del [multiclasse](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/customization-options#ClassFeatures). Per Difesa Senza Armatura si considera l’ordine delle classi nella scheda.
 
@@ -161,7 +161,7 @@ Suddividere in sei sottolotti, ciascuno con prove e commit. Confrontare con il t
 | M9b ✓ | Maestro Ubriaco | Raffica con bonus di 3 m per il turno, deviazione su bersaglio valido con 1 ki, rimozione dello svantaggio con 2 ki e Raffica superiore con bersagli distinti. |
 | M9c ✓ | Kensei | Verificare scelte di armi, Parata Agile, d4 a distanza, Colpo Abile per turno, bonus di 1–3 ki su arma idonea e ritiro di Precisione Infallibile. |
 | M9d ✓ | Anima Solare | Distinguere dardo gratuito e due dardi bonus, lancio potenziabile dopo Attacco, esplosione gratuita o potenziata e reazione dello Scudo. |
-| M9e | Misericordia | Provare cura e danno sia isolati sia nella Raffica prima e dopo l’11°. Verificare condizioni e, al 17°, una sola spesa congiunta di 5 ki e uso giornaliero. |
+| M9e ✓ | Misericordia | Provare cura e danno sia isolati sia nella Raffica prima e dopo l’11°. Verificare condizioni e, al 17°, una sola spesa congiunta di 5 ki e uso giornaliero. |
 | M9f | Sé Astrale | Provare Braccia sole, Volto solo, entrambi, Corpo e forma risvegliata. Verificare prerequisiti e formula di Deviare Energia, danno aggiuntivo, CA, portata, tre attacchi, incapacità e scadenza. |
 
 **Esito M9a** · Entrambe le build riuscite. Su 7623 prove, Owlbear ne supera 7614 e ne salta 9, VTT ne supera 7622 e ne salta una. [Prove delle quattro opzioni](../../test/monkTasha.test.js) e [riferimento di controllo](https://dnd5e.wikidot.com/monk). L’audit distingue i 13 record di Tasha importati dalle 4 aggiunte locali. Abilitarle singolarmente in Modifica. I nomi italiani sono etichette di lavoro.
@@ -185,6 +185,12 @@ Suddividere in sei sottolotti, ciascuno con prove e commit. Confrontare con il t
 
 - L’Onda usa Mani brucianti su Saggezza subito dopo Attacco. Il costo totale parte da 2 ki e può arrivare a metà livello da Monaco arrotondata per difetto. L’Esplosione offre quattro importi da 0 a 3 ki, da 2d6 a 8d6. Disegnare la sfera di 6 m entro 45 m, escludere chi ha copertura totale opaca e indicare i TS su Costituzione. Un successo evita il danno.
 - La luce dello Scudo parte accesa. La scheda ne traccia lo spegnimento e la riaccensione con azione bonus. L’illuminazione della mappa resta al tavolo. Dopo un colpo in mischia la reazione applica 5 + Saggezza in danni radiosi, comprese le difese. Annulla ripristina insieme reazione e PF.
+
+**Esito M9e** · Entrambe le build riuscite. Su 7643 prove, Owlbear ne supera 7634 e ne salta 9, VTT ne supera 7642 e ne salta una. [Prove della Misericordia](../../test/monkMercy.test.js) e [riferimento](https://dnd5e.wikidot.com/monk:mercy). Chrome nel VTT, Monaco 17. Con un 4 e Saggezza +3, Mano Guaritrice ha portato i PF da 20 a 27 e il ki da 17 a 16.
+
+- Per curare un altro personaggio, selezionarlo sulla mappa e premere Usa selezione. Dal 6° scegliere eventualmente anche una condizione idonea o una malattia registrata. Durante la Raffica si può sostituire un colpo, dall’11° anche entrambi. Il ki della Raffica si spende una volta, anche iniziando con una cura.
+- Mano del Dolore richiede un colpo senz’armi a segno. Dal 6° offre Avvelenato fino alla fine del turno successivo del Monaco. Il limite di un uso per turno vale anche sul colpo gratuito di Raffica dall’11°.
+- Al 17° il GM conferma la morte entro 24 ore e inserisce il totale di 4d10. La scheda aggiunge Saggezza, rimuove la morte e le cinque condizioni previste. Spende insieme 5 ki e l’uso per riposo lungo. Se manca una risorsa, l’intero comando viene rifiutato.
 
 ### M10 · Collaudo e chiusura
 

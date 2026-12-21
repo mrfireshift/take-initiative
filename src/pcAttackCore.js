@@ -50,7 +50,8 @@ import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkStrike } from "./monkTurn.js";
 import { kenseiAttack, kenseiWeapon, parryInstance } from "./monkKensei.js";
-import { BOLT, BURST, BLADE_STRIKE, OPEN_HAND, PALM, SHADOW_STEP, FANGS } from "./monkOptions.js";
+import { mercyActivation } from "./monkMercy.js";
+import { HARM, BOLT, BURST, BLADE_STRIKE, OPEN_HAND, PALM, SHADOW_STEP, FANGS } from "./monkOptions.js";
 import { replacePalm } from "./monkHandCore.js";
 import { isMissileReturn, missileReturn } from "./monkDefenseCore.js";
 import { KI_POOL, monkSummary } from "./monkCore.js";
@@ -1041,10 +1042,12 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
   const uses = currentRiderUses(sourceMeta, turn?.turnKey);
   const state = sourceMeta[CLASS_FEATURE_STATE_FIELD];
   const weaponTypes = [...new Set(attack.components.map((component) => component.type))];
-  return pcAttackActivationsForCard(card).map((activation) => {
+  return pcAttackActivationsForCard(card).map((base) => {
+    const activation = base.id===HARM ? mercyActivation(base,card,monkMode) : base;
     const effect = pcAttackActivationEffect(activation);
     const resources = activationResources(activation, card, state);
-    const reason = activation.id === BLADE_STRIKE && (!kenseiWeapon(attack,card) || !turn || turn.actorId!==sourceItem.id)
+    const reason = activation.id===HARM && attack.monkWeapon!=="unarmed" ? "Serve un colpo senz’armi."
+      : activation.id === BLADE_STRIKE && (!kenseiWeapon(attack,card) || !turn || turn.actorId!==sourceItem.id)
       ? "Colpo Abile richiede un’arma da kensei nel tuo turno."
       : activation.id === FANGS && (["weapon","dedicated"].includes(attack.monkWeapon) || attack.kenseiWeapon || attack.range !== "melee")
       ? "Serve un colpo senz’armi."
@@ -2289,7 +2292,8 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
   for (const original of list) {
     const option = options.find((entry) => entry.id === original?.id);
     const request = passedSaveNoDamage({ ...original, option }, true);
-    const activation = getPcAttackActivation(request?.id);
+    const base = getPcAttackActivation(request?.id);
+    const activation = base?.id===HARM ? mercyActivation(base,card,monkMode) : base;
     if (!activation || !option) throw new Error("Attivazione non disponibile per questo attaccante: riapri l'attacco.");
     if (!option.available) throw new Error(`${option.label}: ${option.reason} Riapri l'attacco.`);
     if (option.group && groups.has(option.group)) throw new Error(`${option.label}: ${option.groupLabel}.`);

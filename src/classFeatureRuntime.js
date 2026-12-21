@@ -5,7 +5,8 @@ import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { sharpenFeature, replaceSharpen } from "./monkKensei.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
-import { SHIELD, LIGHT_OFF, SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
+import { mercyPlan } from "./monkMercy.js";
+import { ULTIMATE, SHIELD, LIGHT_OFF, SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
 import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js";
 import { flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
@@ -1857,6 +1858,50 @@ export async function applyMonkDiscipline({sourceId,featureId,ki,roll,outcome,pr
   const mutation = await runEffectsMutation(plan.operations,{...plan.options,sceneEpoch});
   requireAppliedEffectsMutation(mutation);
   await refreshConditionLabels([sourceId,target.id]);
+}
+
+export async function useMercy(request) {
+  const {sourceId,targetId,featureId} = request;
+  const sceneEpoch = currentSceneEpoch();
+  const ids = [...new Set([sourceId,targetId])];
+  const actors = await OBR.scene.items.getItems(ids);
+  const source = actors.find(i=>i.id===sourceId);
+  const target = actors.find(i=>i.id===targetId);
+  if (!source || target?.layer!=="CHARACTER") throw classFeatureError("target-required");
+  const sourceMeta = source.metadata[META_KEY];
+  const meta = target.metadata?.[META_KEY] || {};
+  const card = getInitiativeCard(source);
+  const actor = sourceMeta.actorProfileId || card.actorProfileId;
+  if (actor && targetId!==sourceId && actor===(meta.actorProfileId || meta.initiativeCard?.actorProfileId))
+    throw new Error("Per curare te stesso seleziona il token della scheda.");
+  if (!Number.isFinite(meta.hp) || !(meta.hpMax>0)) throw classFeatureError("hp-invalid");
+  const turn = (await currentTurnState()).state;
+  if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+  const {amount,removals,ki,next} = mercyPlan(source,target,turn,request);
+  const feature = getClassFeatureDefinition(featureId);
+  const eventId = classFeatureStateOperationId("mercy");
+  const operations = [];
+  if (amount) {
+    const change = calculateQuickHPChange({mode:QUICK_HP_MODES.HEAL,value:amount,hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp});
+    if (change.changed) operations.push({type:"hp:set",updates:[{
+      itemId:targetId,hp:change.afterHP,hpMax:change.hpMax,tempHp:change.afterTempHp,
+      hpIntent:{mode:QUICK_HP_MODES.HEAL,amount,eventId},expectedHP:metadataFieldExpectation(meta,"hp"),
+      expectedHPMax:metadataFieldExpectation(meta,"hpMax"),
+    }]});
+  }
+  if (removals.length) operations.push({type:"condition:remove-instances",targetIds:[targetId],
+    removals:removals.map(instanceId=>({itemId:targetId,instanceId}))});
+  if (!operations.length) throw new Error("Nessuna cura o condizione da applicare.");
+  const spend = (poolId,n)=>operations.push({type:"class-feature:adjust-resource",sourceId,
+    operationId:eventId+"-"+poolId,pool:CLASS_FEATURE_RESOURCE_POOL_BY_ID.get(poolId),
+    characterBuild:card.characterBuild,adjustment:{delta:-n},requireAvailable:true});
+  if (ki) spend("monaco-punti-ki",ki);
+  if (featureId===ULTIMATE) spend(ULTIMATE+"-usi",1);
+  const metadataPatches = next ? [{id:sourceId,fields:{pcAttackState:{mode:"set",
+    expected:metadataFieldExpectation(sourceMeta,"pcAttackState"),value:{...sourceMeta.pcAttackState,version:1,monkTurn:next}}}}] : [];
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",targetIds:ids,
+    metadataPatches,label:feature.name+(request.flurry?" · Raffica":"")}));
+  await refreshConditionLabels(ids);
 }
 
 async function sunShieldContext(sourceId,targetId) {

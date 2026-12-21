@@ -8,6 +8,13 @@ export const BLADE_STRIKE = KENSEI_PATH+"tutt-uno-con-la-lama";
 export const SHARPEN = KENSEI_PATH+"affilare-la-lama";
 export const ACCURACY = KENSEI_PATH+"precisione-infallibile";
 
+const MERCY = "monaco-via-della-misericordia-";
+export const HEALING = MERCY+"mano-guaritrice";
+export const HARM = MERCY+"mano-del-dolore";
+export const TOUCH = MERCY+"tocco-del-medico";
+export const MERCY_FLURRY = MERCY+"raffica-di-guarigione-e-dolore";
+export const ULTIMATE = MERCY+"mano-della-misericordia-suprema";
+
 const SUN = "monaco-via-dell-anima-solare-";
 export const BOLT = SUN+"dardo-del-sole-radioso";
 export const ARC = SUN+"colpo-dell-onda-incandescente";
