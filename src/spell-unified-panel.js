@@ -3,6 +3,7 @@ import { canResumeCast, castResumeLabel, reactionTurn } from "./spellReactionRes
 import { glyphControls } from "./glyphVisual.js";
 import { askGame } from "./gameQuestion.js";
 import { ID } from "./constants.js";
+import { theftCastingBlock, theftMode, theftEndsCast } from "./spellTheft.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import {
   buildSpellUnifiedPanelContract,
@@ -644,14 +645,14 @@ export function bootSpellUnifiedPanel(
 
   // Reads the caster again and returns the operations that spend the cost of the cast (a slot, or the uses of the
   // quick action that opened the panel); null when the GM cancels a cast with nothing left to spend.
-  const prepareSpellSlotSpend = async (operation) => {
+  const prepareSpellSlotSpend = async (operation, resuming = "") => {
     if (state.session?.readiedRelease) return prepareReadiedRelease(operation);
     if (!slotSpendApplies()) return { extraOperations: [] };
     const spell = getSpellDefinition(state.contract?.spell?.id);
     const [caster] = await OBR.scene.items.getItems([state.session.casterId]).catch(() => []);
     if (!sceneLifecycle.isCurrent(operation)) return null;
     const meta = caster?.metadata?.[`${ID}/meta`] || {};
-    const block = rageCastingBlock(meta);
+    const block = rageCastingBlock(meta) || theftCastingBlock(meta,spell?.id,resuming);
     if (block) {
       patchSession({ feedback: { state:"error", message:block } }, { clearFeedback:false });
       return null;
@@ -2222,7 +2223,7 @@ export function bootSpellUnifiedPanel(
   // A click while the commit still reads its scene context, the concentration and the slot (before state.committing):
   // a double click on Applica cast twice, with two slots and the damage twice.
   let commitPreparing = false;
-  const commitArea = async () => {
+  const commitArea = async (resuming = "") => {
     if (state.session.monsterActionContext && state.session.monsterActionCompleted) return;
     if (!sceneAvailable()
       || commitPreparing
@@ -2261,7 +2262,7 @@ export function bootSpellUnifiedPanel(
         if (!sceneLifecycle.isCurrent(operation)) return;
       }
       if (!await confirmConcentrationReplacement(operation)) return;
-      slotSpend = await prepareSpellSlotSpend(operation);
+      slotSpend = await prepareSpellSlotSpend(operation,resuming);
       // The reactors' reaction and resource, read again now, in the cast's own command (decision E3).
       if (slotSpend && damageReactions.length) {
         const spend = await castDamageReactionSpend(operation, damageReactions);
@@ -3334,10 +3335,11 @@ export function bootSpellUnifiedPanel(
   }
   const castSpellLevel = () => {
     const spell = state.contract?.spell || {};
-    if (Number(spell.level) === 0) return 0;
+    const level=spell.level ?? getSpellDefinition(spell.id)?.level;
+    if (Number(level) === 0) return 0;
     const slot = Number(state.session?.slotLevel);
     if (Number.isInteger(slot) && slot > 0) return slot;
-    return Number.isInteger(Number(spell.level)) ? Number(spell.level) : null;
+    return Number.isInteger(Number(level)) ? Number(level) : null;
   };
   // The spell's Italian name, from the catalog: the contract's spell carries its id.
   const castSpellName = () => {
@@ -3381,10 +3383,22 @@ export function bootSpellUnifiedPanel(
     const spell = state.contract?.spell || {};
     try {
       const { activateClassFeature } = await import("./classFeatureRuntime.js");
-      await activateClassFeature({ sourceId: reactor.id, featureId: reactor.featureId, targetIds: [state.session?.casterId || ""],
-        spellId: spell.id || "", spellName: castSpellName(), spellMode: Number(spell.level) >= 1 ? "steal" : "deny",
-        spellLevelConfirmed: true });
-      return { ok: true };
+      const casterId=state.session.casterId;
+      const card=castReactionItems.find(item=>item.id===reactor.id)?.metadata?.[ID+"/meta"]?.initiativeCard;
+      const spellMode=theftMode(card,getSpellDefinition(spell.id)?.level ?? spell.level,castSpellLevel());
+      const targets=state.session.targetIds || [];
+      let deniedCast=null;
+      if (theftEndsCast(state.contract.execution,targets,reactor.id)) {
+        const operation=captureSceneOperation("spell-panel-denied-cast");
+        const payment=await prepareSpellSlotSpend(operation);
+        if (!payment || !sceneLifecycle.isCurrent(operation) || castReaction.key!==castReactionKey()
+          || JSON.stringify(targets)!==JSON.stringify(state.session.targetIds))
+          return {ok:false,message:"Lancio annullato o modificato."};
+        deniedCast={casterId,extraOperations:payment.extraOperations};
+      }
+      const result=await activateClassFeature({ sourceId: reactor.id, featureId: reactor.featureId, targetIds: [casterId],
+        spellId: spell.id || "", spellName: castSpellName(), spellMode, deniedCast, spellLevelConfirmed: true });
+      return {ok:true,closed:!!deniedCast,stolen:spellMode==="steal" ? result.instance.instanceId : ""};
     } catch (error) {
       return { ok: false, message: String(error?.message || error || "Ladro di Incantesimi non registrato.") };
     }
@@ -3418,14 +3432,17 @@ export function bootSpellUnifiedPanel(
       castReaction = { ...castReaction, phase: "proceed" };
       if (outcome === "thief-failed") {
         const targets = () => (Array.isArray(state.session?.targetIds) ? state.session.targetIds : []);
-        if (targets().includes(reactor.id)) await callbacks.onTargetToggle?.(reactor.id, false);
-        // An area already placed keeps its creatures locked: the GM takes the thief out (Modifica bersagli).
-        const stillTargeted = targets().includes(reactor.id);
-        patchSession({ feedback: { state: "info", message: stillTargeted
-          ? `${reactor.name} non subisce ${spellName} e lo ruba: toglilo dai bersagli (Modifica bersagli).`
-          : targets().length
-            ? `${reactor.name} non subisce ${spellName} e lo ruba.`
-            : `${reactor.name} non subisce ${spellName} e lo ruba: non resta nessun bersaglio.` } }, { clearFeedback: false });
+        castReaction={...castReaction,phase:result.closed?"cancelled":"proceed",excluded:reactor.id,stolen:result.stolen};
+        if (targets().includes(reactor.id)) {
+          if (state.session.placement?.targetLocked) patchSession({
+            placement:{...state.session.placement,targetLocked:false,targetsEdited:true},
+          });
+          await callbacks.onTargetToggle?.(reactor.id, false);
+        }
+        const detail=result.closed ? " Nessun altro bersaglio. Costo del lancio registrato."
+          : targets().includes(reactor.id) ? " Rimuovi il Ladro dai bersagli prima di proseguire." : "";
+        patchSession({ feedback: { state: "info",
+          message: reactor.name+" evita "+spellName+(result.stolen?" e lo ruba per 8 ore.":".")+detail } }, { clearFeedback: false });
         return;
       }
       patchSession({ feedback: { state: "info",
@@ -3521,7 +3538,7 @@ export function bootSpellUnifiedPanel(
     if (candidate?.reactionId === "spell-thief") {
       castReaction = { ...castReaction, phase: "waiting", requestId: requestFor("thief"), label: reactor.label, reactor };
       showReactionWait(`${reactor.label}: ${casterName} tira il ${reactionPromptEffectText(candidate, castReactionItems)}.`,
-        [["TS fallito: lo ruba", "thief-failed"], ["TS superato: prosegui", "thief-passed", "reaction-prompt-use"]]);
+        [["TS fallito", "thief-failed"], ["TS superato: prosegui", "thief-passed", "reaction-prompt-use"]]);
       return;
     }
     if (candidate?.flow !== "counterspell") return;
@@ -3732,6 +3749,12 @@ export function bootSpellUnifiedPanel(
       const context = { ...scene, monsterReactions };
       castReactionItems = context.items;
       const spell = state.contract?.spell || {};
+      const caster=context.items.find(item=>item.id===state.session?.casterId);
+      const block=theftCastingBlock(caster?.metadata?.[ID+"/meta"],spell.id);
+      if (block && key===castReactionKey()) {
+        patchSession({feedback:{state:"error",message:block}},{clearFeedback:false});
+        return true;
+      }
       // Lot R3b-5 (decision F2): the reactions to the cast's damage in the same prompt, at the same click.
       const event = [{ trigger: "spell-cast", casterId: state.session?.casterId || "", spellId: spell.id || "",
         spellName: castSpellName(), spellLevel: castSpellLevel(),
@@ -3799,8 +3822,17 @@ export function bootSpellUnifiedPanel(
     // hold (lot T6b of docs/STUDIO_AZIONI_DI_TURNO.md, decision P9): Counterspell then, never at the release (lot T6c).
     const readiedHold = actionId === "prepare" && state.session.castContext?.readied === true;
     const readiedRelease = actionId === "apply" && !!state.session.readiedRelease;
+    let resuming="";
     if ((actionId === "apply" && !readiedRelease) || readiedHold) {
       if (castReaction.phase && castReaction.key === castReactionKey() && !await checkCastPause()) return;
+      // Only this paused cast may finish after the theft. A new cast must see the block.
+      if (castReaction.key===castReactionKey() && castReaction.phase==="proceed" && castReaction.excluded) {
+        if (state.session.targetIds?.includes(castReaction.excluded)) {
+          patchSession({feedback:{state:"error",message:"Rimuovi il Ladro dai bersagli."}},{clearFeedback:false});
+          return;
+        }
+        resuming=castReaction.stolen;
+      }
       const step = castReactionStep();
       if (step === "stop") return;
       if (step === "check") {
@@ -3809,7 +3841,7 @@ export function bootSpellUnifiedPanel(
       }
     }
     if (usesPersistentCastAdapter()) {
-      await commitArea();
+      await commitArea(resuming);
       return;
     }
     let ownerSceneContext = null;
@@ -3832,7 +3864,7 @@ export function bootSpellUnifiedPanel(
         if (!sceneLifecycle.isCurrent(operation)) return;
       }
       if (!await confirmConcentrationReplacement(operation)) return;
-      slotSpend = await prepareSpellSlotSpend(operation);
+      slotSpend = await prepareSpellSlotSpend(operation,resuming);
     } finally {
       commitPreparing = false;
     }

@@ -2643,6 +2643,7 @@ export async function activateClassFeature({
   spellId = "",
   spellMode = "",
   spellLevelConfirmed = false,
+  deniedCast = null,
   resourceValues = {},
   featureOverride = null,
   sceneEpoch = null,
@@ -2677,6 +2678,7 @@ export async function activateClassFeature({
       suppressAutoActivation,
       resourceValues,
       featureOverride: prepared.feature,
+      deniedCast,
       sceneEpoch: originEpoch,
     });
     return {
@@ -3223,6 +3225,12 @@ export async function activateClassFeature({
   const activationOperations = Object.keys(instancesByTarget).length
     ? [{ type: "condition:add-instances", instancesByTarget }]
     : [];
+  // No remaining target. The original cast still spends its slot, in the same Undo as the theft.
+  if (feature.id===SPELL_THIEF && deniedCast) {
+    if (resolvedTargetIds.length!==1 || resolvedTargetIds[0]!==deniedCast.casterId || deniedCast.casterId===sourceId)
+      throw new Error("Lanciatore cambiato. Riprova.");
+    activationOperations.push(...deniedCast.extraOperations);
+  }
   if (stone && runeSave==="failed") activationOperations.push({type:"condition:automate",subjectIds:[stoneTarget]});
   if (monk?.next.bonus === "flurry" && featureId === "monaco-ki-raffica-di-colpi") {
     const technique = flurryTechnique(sourceItem,instanceId);
@@ -3682,6 +3690,13 @@ export async function adjustClassFeatureResource(
   const reaction = isReactionClassFeature(spentFor) && Number(adjustment?.delta) < 0
     ? classFeatureReactionSpend(spentFor, sourceItem, (await currentTurnState()).state)
     : planReactionSpend({ applies: false });
+  const thief=spentFor?.id===SPELL_THIEF && adjustment.delta<0;
+  if (thief) {
+    const {creatureCanReact}=await import("./reactionCandidatesCore.js");
+    if (reaction.alreadyUsed || !creatureCanReact(sourceItem) || pool.id!==SPELL_THIEF+"-usi"
+      || !getEnabledClassFeatures(profile).some(entry=>entry.id===SPELL_THIEF))
+      throw new Error("Ladro di Incantesimi non disponibile.");
+  }
   const warding=spentFor?.id===WARD && adjustment.delta<0;
   const runic=[CLOUD,RUNIC_SHIELD].includes(spentFor?.id) && adjustment.delta<0;
   if (runic && (reaction.alreadyUsed || !getEnabledClassFeatures(profile).some(f=>f.id===featureId)
@@ -3696,7 +3711,7 @@ export async function adjustClassFeatureResource(
     characterBuild: profile.characterBuild,
     abilityModifiers: profile.abilityModifiers,
     adjustment,
-    ...(warding || runic || spentFor?.id === SWAY && adjustment.delta < 0 ? {requireAvailable:true} : {}),
+    ...(thief || warding || runic || spentFor?.id === SWAY && adjustment.delta < 0 ? {requireAvailable:true} : {}),
   }, ...reaction.operations], {
     kind: "class-feature",
     label: `Risorsa: ${pool.name}`,

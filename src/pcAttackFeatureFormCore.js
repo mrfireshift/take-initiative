@@ -2,6 +2,7 @@ import { UNSTABLE, CONTROLLED, controlledError, WILD_SURGE, BOLSTER, bolsterChoi
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { BOND, bondedWeapons, UNARMED_STYLE } from "./classProgression.js";
 import { maneuverForm } from "./battleMaster.js";
+import { theftNote } from "./spellTheft.js";
 import { SECOND_WIND } from "./classProgression.js";
 import { QUICK_HEAL, PARRY, SHARPEN } from "./monkOptions.js";
 import { CLASS_FEATURE_BY_ID, CLASS_FEATURE_RESOURCE_POOL_BY_ID } from "./classFeatureCatalog.js";
@@ -359,7 +360,7 @@ export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], 
         { id: "spellMode", type: "select", label: "Risoluzione", options: [{ value: "deny", label: "Solo effetto negato" }, { value: "steal", label: "Incantesimo rubato per 8 ore" }] },
         { id: "spellLevelConfirmed", type: "checkbox", label: "Confermo che il Ladro può lanciare questo livello", showWhen: { field: "spellMode", value: "steal" } },
       ],
-      note: "Seleziona sulla mappa la creatura che lancia; trigger, CD e TS restano conferme del tavolo.",
+      note: theftNote({characterBuild,abilityModifiers}),
       disabledReason: remaining === 0 ? "Nessun uso rimasto." : "" };
   }
   if (adapter === "resource-only" && isTwinnedSpell(feature)) {

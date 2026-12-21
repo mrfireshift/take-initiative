@@ -77,7 +77,7 @@ import {
   spellbookSpellReferenceLoaded,
   loadSpellbookSpellReference,
 } from "./spellbookCatalog.js";
-import { theftProfile } from "./spellTheft.js";
+import { theftProfile, theftNote } from "./spellTheft.js";
 import { subclassGrantedSpells, subclassSuggestedSpells } from "./subclassSpellsCatalog.js";
 import { warlockPact } from "./warlockPact.js";
 import { PROTECT, INVEST, REBUKE } from "./warlockLinks.js";
@@ -3065,7 +3065,7 @@ function buildSpellThiefControls(feature) {
   controls.className = "class-feature-special-controls class-feature-spell-thief-controls";
 
   const note = document.createElement("small");
-  note.textContent = "Seleziona una sola creatura-lanciatore sulla mappa; trigger, CD e TS sono già stati confermati al tavolo.";
+  note.textContent = theftNote(profile);
 
   const spellLabel = document.createElement("label");
   spellLabel.textContent = "Incantesimo";

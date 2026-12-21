@@ -5,6 +5,7 @@
 // - "before" (decision D2, soft stop): shown when the GM picks an outcome that allows it; Registra counts as Ignora.
 // - "after": shown once Registra is applied (Hellish Rebuke); it closes when the GM picks the next outcome.
 // The same event on the same draft does not come back once answered (section 5.1, point 7).
+import { theftDC } from "./spellTheft.js";
 import { ID } from "./constants.js";
 import { redirectChoices, reactionCandidates, reactionEventSignature, withReactionPromptMuted } from "./reactionCandidatesCore.js";
 import { createReactionPromptOption } from "./reactionPromptOption.js";
@@ -91,8 +92,8 @@ export function reactionPromptEffectText(candidate, items = []) {
     return `TS Saggezza${Number.isInteger(dc) && dc > 0 ? ` CD ${dc}` : ""}: se lo fallisce, l'incantesimo fallisce e lo slot è perso`;
   }
   if (candidate?.reactionId === "spell-thief") {
-    const dc = Math.floor(Number(cardOf(items, candidate.reactorId).spellSaveDC));
-    return `TS di caratteristica da incantatore${Number.isInteger(dc) && dc > 0 ? ` CD ${dc}` : ""}: se lo fallisce, non ha effetto sul ladro, che lo ruba`;
+    const dc = theftDC(cardOf(items, candidate.reactorId));
+    return `TS di caratteristica da incantatore${Number.isInteger(dc) && dc > 0 ? ` CD ${dc}` : ""}: se lo fallisce, non ha effetto sul ladro, che lo ruba se il livello lo consente`;
   }
   if (effect.kind === "reduce-roll") return short;
   // War Caster (lot F6-4 of docs/STUDIO_TALENTI.md): instead of an opportunity attack, a spell of one action on that

@@ -16,7 +16,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Monaco | [M0–M10](Completamento-Monaco.md) conclusi. Otto tradizioni, 83 voci e 160 profili verificati. |
 | Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
 | Barbaro | [BA0–BA10](Completamento-Barbaro.md) conclusi. Sette cammini, 76 voci e 140 profili verificati. |
-| Ladro | [L0–L6b1](Completamento-Ladro.md) conclusi. Segue la reazione nel pannello incantesimi. |
+| Ladro | [L0–L6b2](Completamento-Ladro.md) conclusi. Segue l’Indagatore. |
 | Ranger | Distinguere le versioni, le scelte del Cacciatore e il compagno. |
 | Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
 | Bardo | Maestria condivisa con il Ladro in L1. Verificare Ispirazione, Segreti Magici e fonti degli incantesimi. |
@@ -29,6 +29,7 @@ Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a 
 
 ## Dubbi da risolvere insieme a fine revisione
 
+- **Ladro, L6b** · Il confronto usa il livello dello slot speso, anche se superiore al livello base. Fuori dalla scansione dei round, il GM termina il furto al trascorrere di otto ore di gioco. Confermare il trattamento del lancio potenziato e delle aree persistenti.
 - **Ladro, L6a** · Il tavolo conferma la posizione della Mano Magica e da chi è nascosto il Ladro. Il segno di Imboscata Magica ricorda il TS contro la magia scelta, senza un identificatore del singolo lancio.
 - **Ladro, L5** · L’ordine del primo round indica chi ha già agito. Il GM conferma la sorpresa e verifica ingressi tardivi e riordini manuali.
 - **Ladro, L4b** · Il tracker non conosce la sorpresa se manca la condizione Sorpreso. In tal caso disattivare Riflessi per il primo round se il Furfante è sorpreso. Un ordine Paragon personalizzato richiede di verificare a mano il turno aggiuntivo. Tornando dal secondo round il turno rientra dopo le eventuali parità esistenti.
