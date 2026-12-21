@@ -24,7 +24,7 @@ La [prova dei giuramenti](../../test/paladinProgression.test.js) verifica 70 con
 | P0 | Completato | Fonti, accesso, incantesimi e soglie dei sette giuramenti. |
 | P1 | Completato | Percezione del Divino, Imposizione delle Mani, Salute Divina e Tocco Purificatore. Verificare azioni, condizioni, riserva, cura e annullamento. |
 | P2 | Completato | Stili PHB, Attacco Extra, Punizione Divina e migliorata. Controllare colpo, critico, bersaglio, slot del Patto, limiti e danni. |
-| P3 | P3a completato | Incantesimi, preparazione, progressione, multiclasse, Incanalare Divinità condiviso e recupero. |
+| P3 | P3a–P3b completati | Incantesimi, preparazione, progressione, multiclasse, Incanalare Divinità condiviso e recupero. |
 | P4 | Aperto | Aure di Protezione e Coraggio. Verificare sovrapposizioni, coscienza della fonte, alleati, distanze e ampliamento al 18°. |
 | P5 | Aperto | Devozione. Verificare Arma Consacrata, scacciare, aura, Purezza di Spirito e Nube Sacra. |
 | P6 | Aperto | Antichi e Vendetta. Verificare i due usi di ogni giuramento, resistenze, reazioni, sopravvivenza e trasformazioni finali. |
@@ -66,3 +66,11 @@ La [regola multiclasse 2014](https://www.dndbeyond.com/sources/dnd/basic-rules-2
 La [prova di integrazione](../../test/paladinChannel.test.js) verifica spese dalle due classi, rifiuto a zero, recuperi individuali e di gruppo, reazioni e annullamento. I vecchi contatori separati conservano le spese fino al massimo condiviso. Una volta sincronizzati vengono letti una volta sola.
 
 Entrambe le build riuscite. Su 8189 test, Owlbear ne supera 8180 e ne salta 9, VTT ne supera 8188 e ne salta uno.
+
+## P3b · Lista e preparazione dal 2° al 20° livello
+
+In **Modifica → Incantesimi** il comando **Prepara da Paladino** propone i 45 incantesimi del PHB e i tre di Xanathar della [lista 2014](https://dnd5e.wikidot.com/spells:paladin). Le cinque aggiunte opzionali di Tasha sono riservate a P8. Il selettore esclude le voci già presenti, comprese le concessioni dei giuramenti. Le aggiunte fuori lista restano disponibili al GM.
+
+La [prova della lista](../../test/paladinSpells.test.js) verifica i 48 identificativi, i livelli massimi agli scatti 2, 5, 9, 13 e 17, la progressione separata dagli slot degli altri incantatori, Carisma e il minimo di un preparato. Gli incantesimi del giuramento sono sempre disponibili senza incidere sul limite.
+
+Entrambe le build riuscite. Su 8192 test, Owlbear ne supera 8183 e ne salta 9, VTT ne supera 8191 e ne salta uno.

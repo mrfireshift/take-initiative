@@ -157,6 +157,7 @@ import { expertiseEditor, expertiseSummary } from "./classExpertiseControls.js";
 import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
 import { rangerSpellStatus } from "./rangerSpells.js";
+import { paladinSpellStatus } from "./paladinSpells.js";
 import { ADDITIONAL as RANGER_ADDITIONAL } from "./rangerSpellOptions.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
 import { colossusReach } from "./transformationTokenSizeCore.js";
@@ -5117,7 +5118,9 @@ function renderSpellbookSubclassHelp(draft) {
   const bookProfile={...draft,spellbook:draftSpellbook};
   const rows=thirdCasterStatus(bookProfile);
   const ranger=rangerSpellStatus(bookProfile);
+  const paladin=paladinSpellStatus(bookProfile);
   if (ranger) rows.push(ranger);
+  if (paladin) rows.push(paladin);
   third.replaceChildren(...rows.map(row=>{
     const line=document.createElement("p");
     line.textContent=row.summary;
@@ -5125,17 +5128,21 @@ function renderSpellbookSubclassHelp(draft) {
     return line;
   }));
   third.hidden=!rows.length;
-  if (ranger?.choices.length) {
+  for (const [status,label,action] of [
+    [ranger,"Incantesimo da Ranger da apprendere","Apprendi da Ranger"],
+    [paladin,"Incantesimo da Paladino da preparare","Prepara da Paladino"],
+  ]) {
+    if (!status?.choices.length) continue;
     const field=document.createElement("div"),select=document.createElement("select"),add=document.createElement("button");
     field.className="expertise-grid";
-    select.setAttribute("aria-label","Incantesimo da Ranger da apprendere");
-    const spells=ranger.choices.map(spellbookSpell).sort((a,b)=>a.level-b.level || a.label.localeCompare(b.label,"it"));
+    select.setAttribute("aria-label",label);
+    const spells=status.choices.map(spellbookSpell).sort((a,b)=>a.level-b.level || a.label.localeCompare(b.label,"it"));
     for (const spell of spells) select.add(new Option(spell.level+"° · "+spell.label,spell.id));
     add.type="button";
-    add.textContent="Apprendi da Ranger";
+    add.textContent=action;
     add.disabled=draftSpellbook.spellIds.length>=MAX_SPELLBOOK_SPELLS;
     add.onclick=()=>{
-      if (!ranger.choices.includes(select.value)) return;
+      if (!status.choices.includes(select.value)) return;
       draftSpellbook=sanitizeSpellbook({...draftSpellbook,spellIds:[...draftSpellbook.spellIds,select.value]});
       setSpellbookEditStatus("Aggiunto "+spellbookSpell(select.value).label+". Premi Salva per conservarlo.","success");
       renderSpellbookEditor();
