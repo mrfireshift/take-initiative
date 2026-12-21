@@ -8,6 +8,7 @@ import { PC_ATTACK_SPELLS, getPcAttackSpell } from "./pcAttackSpellCatalog.js";
 import { QUICK_ACTION_VERSION, sanitizeQuickAction } from "./quickActionsCore.js";
 import { sanitizeSpellbook, spellbookAttackActionId, spellbookQuickActionId } from "./spellbookCore.js";
 import { preparesSpells, spellPreparationClasses, spellPreparationLimit } from "./spellPreparationCore.js";
+import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { subclassGrantedSpells } from "./subclassSpellsCatalog.js";
 import { featGrantedSpells } from "./featCatalog.js";
 import { pactSpells, warlockPact } from "./warlockPact.js";
@@ -130,7 +131,7 @@ export function spellbookSpellDetails(spellId) {
 // book (ritualOnly, lot F3b-4), whatever the class. spell: an entry of spellbookGroups.
 export function spellbookRitualCastable(profile, spell) {
   if (!spell?.ritual || !spell.launchable || !spell.level) return false;
-  if (spell.ritualOnly) return true;
+  if (spell.ritualOnly || totemRituals(profile).some(entry=>entry.spellId===spell.id)) return true;
   const pact = warlockPact(profile);
   if (pact.chain && spell.id === "find-familiar") return true;
   if (pact.book && (pactSpells(profile, spellbookSpell).some(g => g.spellId === spell.id)
@@ -228,12 +229,23 @@ export function spellbookQuickAction(spellId, { launchMode = "auto", cost = "slo
   });
 }
 
+// BA6a. Keep a second class's normal cast available when the same spell is in its book.
+function totemRituals(profile) {
+  const path="barbaro-cammino-del-combattente-totemico";
+  if (!Array.isArray(profile?.characterBuild) || !profile.characterBuild.some(c=>c?.subclassId===path && c.level>=3)) return [];
+  return getEnabledClassFeatures(profile).flatMap(feature=>{
+    const spells=feature.id===path+"-cercatore-di-spiriti"?["speak-with-animals","phb2014-percezione-delle-bestie"]:
+      feature.id===path+"-viandante-spirituale"?["commune-with-nature"]:[];
+    return spells.map(spellId=>({spellId,source:feature.name,ritualOnly:true}));
+  });
+}
+
 // The book of a profile, with its prepared spells when the character prepares them.
 export function spellbookGroupsForProfile(profile) {
   return spellbookGroups(profile?.spellbook, {
     preparing: preparesSpells(profile?.characterBuild),
     // The subclass's spells, and those a feat lets cast with the slots too (Fey Touched's Misty Step: lot F3a).
-    granted: [...subclassGrantedSpells(profile), ...featGrantedSpells(profile), ...pactSpells(profile, spellbookSpell)],
+    granted: [...subclassGrantedSpells(profile), ...featGrantedSpells(profile), ...pactSpells(profile, spellbookSpell), ...totemRituals(profile)],
   });
 }
 

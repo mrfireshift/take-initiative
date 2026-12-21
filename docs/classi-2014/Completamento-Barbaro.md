@@ -23,7 +23,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA3 | Completato (BA3a–BA3b) | Attacco Irruento, Percezione del Pericolo, Istinto Ferino e dadi di Critico Brutale. |
 | BA4 | Completato (BA4a–BA4b) | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
 | BA5 | Completato (BA5a–BA5c) | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
-| BA6 | Aperto | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
+| BA6 | BA6a completato | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Aperto | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Aperto | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
 | BA9 | Aperto | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
@@ -98,3 +98,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 
 - Dal 14° l’avviso di reazione apre Attacchi contro l’aggressore. Anche per i danni dichiarati al tavolo si può scegliere Ritorsione. Il giocatore conferma l’innesco. Il comando verifica attacco con arma in mischia, distanza entro 1,5 m e reazione disponibile. La spende anche su un mancato e durante il turno del Barbaro, senza usare l’azione Attacco.
 - [Regole del Berserker](https://dnd5e.wikidot.com/barbarian:berserker) e [prova integrata](../../test/pcAttackExecutionIntegration.test.js) di conferma, esclusioni e Annulla. In Chrome sul VTT la console ha preselezionato Ritorsione contro il bersaglio indicato e registrato la reazione su un mancato nel turno del Barbaro. Entrambe le build riuscite. Su 7775 test, Owlbear ne supera 7766 e ne salta 9, VTT ne supera 7774 e ne salta uno.
+
+## BA6a · Scelte e rituali
+
+- Il [Combattente Totemico](https://dnd5e.wikidot.com/barbarian:totem-warrior) ha tre scelte indipendenti al 3°, 6° e 14°. Per ciascuna il conteggio segnala una scelta mancante o di troppo, anche quando si ripete lo stesso animale a livelli diversi. Le opzioni di altri manuali restano fuori dal perimetro.
+- Cercatore di Spiriti aggiunge Parlare con gli Animali e Percezione delle Bestie, Viandante Spirituale aggiunge Comunione con la Natura. Il libro e il menu rapido li propongono come rituali senza slot anche senza un libro compilato. Chi conosce lo stesso incantesimo da un’altra fonte conserva il lancio normale e può scegliere il rituale dalla scheda. Al tavolo si gestiscono il tempo di lancio, la bestia e le risposte degli spiriti.
+- [Prove](../../test/barbarianTotem.test.js) di livello, multiclasse, abilitazione e scelte. In Chrome sul VTT un Barbaro di 10° vede le tre righe con il privilegio di provenienza e la dicitura «solo come rituale». Entrambe le build riuscite. Su 7779 test, Owlbear ne supera 7770 e ne salta 9, VTT ne supera 7778 e ne salta uno.

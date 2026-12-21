@@ -4,12 +4,12 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10 e BA1–BA5c
+## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10 e BA1–BA6a
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
-| Tutte le classi | 440 | 258 | 49 | 32 | 101 |
-| Barbaro e due cammini | 32 | 23 | 0 | 4 | 5 |
+| Tutte le classi | 440 | 260 | 49 | 32 | 99 |
+| Barbaro e due cammini | 32 | 25 | 0 | 4 | 3 |
 | Guerriero e tre archetipi | 46 | 41 | 1 | 4 | 0 |
 | Monaco e tre tradizioni | 49 | 41 | 4 | 4 | 0 |
 | Warlock e tre patroni | 54 | 44 | 7 | 3 | 0 |
@@ -17,9 +17,9 @@ I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il 
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Barbaro · BA1–BA5c completati
+### Barbaro · BA1–BA6a completati
 
-Il [piano del Barbaro](Completamento-Barbaro.md) copre i sette cammini. BA1–BA4 coprono la classe base, compresi equipaggiamento, Ira, attacchi, iniziativa, sopravvivenza e progressione. BA5 completa i quattro privilegi del Berserker. Segue il Combattente Totemico.
+Il [piano del Barbaro](Completamento-Barbaro.md) copre i sette cammini. BA1–BA4 coprono la classe base, compresi equipaggiamento, Ira, attacchi, iniziativa, sopravvivenza e progressione. BA5 completa i quattro privilegi del Berserker. BA6a collega i rituali del Combattente Totemico al libro. Seguono le aure del Lupo e dell’Orso.
 
 ### Guerriero · G1–G10 completati
 
