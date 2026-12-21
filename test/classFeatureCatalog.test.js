@@ -236,15 +236,15 @@ test("Frenesia resta disponibile quando usa l'Ira gi\u00e0 attiva", () => {
   assert.equal(frenzy?.resourceReady, true);
 });
 
-test("il menu Feature conserva una voce non automatizzata non descrittiva", () => {
+test("il menu Feature espone il comando attivo per Recuperare Energie", () => {
   const entries = buildClassFeatureContextEntries({
     characterBuild: [{ classId: "guerriero", level: 1 }],
     classFeaturesConfigured: true,
     enabledClassFeatureIds: ["guerriero-recuperare-energie"],
   }, null, 1);
   assert.equal(entries.length, 1);
-  assert.equal(entries[0].runtimeReady, false);
-  assert.equal(entries[0].runtimeStatus, "not-automated");
+  assert.equal(entries[0].runtimeReady, true);
+  assert.equal(entries[0].runtimeStatus, "implemented");
 });
 
 test("i reminder Barbaro restano disponibili ma non diventano azioni o voci context", () => {

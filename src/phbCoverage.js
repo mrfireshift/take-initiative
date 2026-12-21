@@ -80,6 +80,15 @@ const parents = new Set(CLASS_FEATURES.filter(f => f.source === "phb2014").map(f
 export function phbCoverage(f) {
   if (f?.source !== "phb2014" || !f.classId) return null;
   const { id } = f;
+  if (id.endsWith("-aumento-dei-punteggi-di-caratteristica")) {
+    return {kind:"Meccanica",notes:"Soglie della classe e calcolo dei modificatori in Modifica → Statistiche.",files:["classProgression.js","warlockChecks.js"]};
+  }
+  if (id.endsWith("-attacco-extra")) {
+    return {kind:"Meccanica",notes:"Conteggio in Attacchi nel proprio turno, senza cumulo multiclasse.",files:["monkTurn.js"]};
+  }
+  if (id==="guerriero-recuperare-energie") return {kind:"Meccanica",notes:"Azione bonus per 1d10 + livello da Guerriero. Recupero al riposo breve o lungo.",files:["classFeatureRuntime.js"]};
+  if (id==="guerriero-azione-impetuosa") return {kind:"Meccanica",notes:"Un’azione in più, una volta per turno. Conteggio separato in Attacchi.",files:["monkTurn.js"]};
+  if (id==="guerriero-indomito") return {kind:"Meccanica",notes:"Sul TS fallito indica il secondo esito nel promemoria oppure registra l’uso in scheda.",files:["reminderResolutionCore.js"]};
   if (id === "warlock-l-immondo-benedizione-dell-oscuro") {
     return { kind:"Meccanica", notes:"Conferma se hai ridotto a 0 PF una creatura ostile. Conservi il valore di PF temporanei più alto.",
       files:["classFeatureCore.js","classFeatureRuntime.js"] };

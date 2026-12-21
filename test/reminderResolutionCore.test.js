@@ -69,7 +69,7 @@ function zoneResolution(overrides = {}) {
   });
 }
 
-function planForZone({ outcome, drunkLuck = false, diamondSoul = false, damageRoll = 0, targetMeta = {}, resolution = zoneResolution() }) {
+function planForZone({ outcome, indomitable = false, drunkLuck = false, diamondSoul = false, damageRoll = 0, targetMeta = {}, resolution = zoneResolution() }) {
   return buildReminderResolutionPlan({
     notice: {
       activationId: "zone-activation",
@@ -79,6 +79,7 @@ function planForZone({ outcome, drunkLuck = false, diamondSoul = false, damageRo
     items: sceneItems(targetMeta),
     drunkLuck,
     diamondSoul,
+    indomitable,
     outcome,
     damageRoll,
     sceneMetadata: { [STATE_KEY]: { round: 1, current: 0 } },
@@ -94,6 +95,19 @@ test("Fortuna dell’Ubriacone costa 2 ki solo sul TS selezionato",()=>{
   assert.equal(plan.status,"ready");
   assert.deepEqual(plan.operations.filter(op=>op.type==="class-feature:adjust-resource").map(op=>op.adjustment.delta),[-2]);
   assert.equal(planForZone({outcome:"immune",targetMeta,drunkLuck:true}).status,"unsupported");
+});
+
+test("G1 · Indomito consuma un uso sul secondo esito e rifiuta i TS non validi",()=>{
+  const targetMeta={hp:12,hpMax:12,initiativeCard:{characterBuild:[{classId:"guerriero",level:9}]}};
+  const resolve=outcome=>planForZone({outcome,damageRoll:5,targetMeta,indomitable:true});
+  for (const outcome of ["passed","failed"]) {
+    const plan=resolve(outcome);
+    assert.equal(plan.status,"ready");
+    assert.equal(plan.operations.filter(o=>o.pool?.id==="guerriero-indomito-usi" && o.adjustment.delta===-1).length,1);
+  }
+  assert.equal(resolve("immune").status,"unsupported");
+  targetMeta.classFeatureState={resources:{"guerriero-indomito-usi":{current:0}}};
+  assert.equal(resolve("passed").status,"unsupported");
 });
 
 test("Anima Adamantina registra il secondo esito e il costo nello stesso comando", () => {

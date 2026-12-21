@@ -1814,7 +1814,7 @@ export function buildPcAttackMutation({
     featureState = planClassFeatureResourceAdjustment(before, getClassFeatureResourcePool(KI_POOL),
       card.characterBuild, {delta:-kiCost}, card.abilityModifiers).state;
   }
-  if (monkMode === "attack" && featureStateChanged && kiActionTurn(sourceItem,turnState)
+  if (["attack","surge"].includes(monkMode) && featureStateChanged && kiActionTurn(sourceItem,turnState)
     && monkSummary(sourceMeta.initiativeCard,featureState).current < monkSummary(sourceMeta.initiativeCard,sourceMeta[CLASS_FEATURE_STATE_FIELD]).current) {
     monk.next.kiAction = true;
   }

@@ -11,6 +11,7 @@ import {
 } from "./exhaustionCore.js";
 import { normalizeSaveSpellAutomation } from "./saveSpellCore.js";
 import { carriageExitOf, spellCarriageExit } from "./zoneCarriageCore.js";
+import { indomitableSpend } from "./fighterCore.js";
 import { DIAMOND, LUCK } from "./monkOptions.js";
 import { slowFallReduction, monkHighLevelOperation } from "./monkDefenseCore.js";
 import { ZONE_FALL_EFFECT_ID } from "./zoneLandingCore.js";
@@ -1746,6 +1747,7 @@ export function buildReminderResolutionPlan({
   outcome = "",
   damageRoll = 0,
   slowFall = false,
+  indomitable = false,
   diamondSoul = false,
   drunkLuck = false,
   // REMINDER_REMOVE_CONDITION_OUTCOME: the condition the creature drops (one of resolutionData.removableConditions).
@@ -2039,6 +2041,12 @@ export function buildReminderResolutionPlan({
     const spend = resolution.save?.ability && !resolution.mode && ["passed","failed"].includes(normalizedOutcome)
       && monkHighLevelOperation(target,LUCK);
     if (!spend) return {status:"unsupported",message:"Fortuna dell’Ubriacone richiede un TS e 2 ki disponibili."};
+    operations.push(spend);
+  }
+  if (indomitable) {
+    const spend = resolution.save?.ability && !resolution.mode && ["passed","failed"].includes(normalizedOutcome)
+      && indomitableSpend(target);
+    if (!spend) return {status:"unsupported",message:"Indomito richiede un TS e un uso disponibile."};
     operations.push(spend);
   }
   if (diamondSoul) {

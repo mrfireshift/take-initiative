@@ -5,6 +5,7 @@ import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { sharpenFeature, replaceSharpen } from "./monkKensei.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
+import { SECOND_WIND, secondWindAmount } from "./classProgression.js";
 import { mercyPlan } from "./monkMercy.js";
 import { astralState } from "./monkAstral.js";
 import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
@@ -2447,9 +2448,9 @@ export async function activateClassFeature({
     itemIds.push(...targets.map(t=>t.id));
   }
   activationOperations.unshift(...palm.operations);
-  if (feature.id === WHOLENESS || feature.id === QUICK_HEAL) {
+  if (feature.id === WHOLENESS || feature.id === QUICK_HEAL || feature.id===SECOND_WIND) {
     const meta = currentById.get(sourceItem.id)?.metadata?.[META_KEY] || {};
-    const amount = feature.id === QUICK_HEAL ? quickHealing(profile,value) : wholenessAmount(profile);
+    const amount = feature.id===SECOND_WIND ? secondWindAmount(profile,value) : feature.id === QUICK_HEAL ? quickHealing(profile,value) : wholenessAmount(profile);
     const change = calculateQuickHPChange({mode:QUICK_HP_MODES.HEAL,value:amount,hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp});
     if (!change.changed) throw new Error("Nessun PF da recuperare.");
     activationOperations.push({type:"hp:set",updates:[{

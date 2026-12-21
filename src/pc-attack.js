@@ -4,7 +4,7 @@ import { hasCapability, spatial, words as platformWords } from "#platform";
 import { ID } from "./constants.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { accuracyAvailable, kenseiBonus, kenseiShot, parryWeapons } from "./monkKensei.js";
-import { luckAvailable, focusResult, monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
+import { canCountAttacks, luckAvailable, focusResult, monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import { createPcAttackRuntime, pcAttackSmiteSlotPlans, pcAttackSpellSlotPlan } from "./pcAttackExecution.js";
 import { spellSlotStatus } from "./spellSlotCore.js";
@@ -691,8 +691,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(!box)return;
     const card=attackerCard(), action=rawAttack(), item=presentation?.item, turn=presentation?.turnState;
     box.hidden=!draft || !action || !!(action.source || action.save || action.mode || action.spell || action.cantrip)
-      || !card.characterBuild?.some(c=>c.classId==="monaco");
+      || !canCountAttacks(card);
     if(box.hidden)return;
+    const monk=card.characterBuild?.some(c=>c.classId==="monaco");
     const choices=isMissileReturn(action.id) || chosenWeaponCantrip(draft)?[]:monkAttackChoices(item,turn,action);
     const abilities=["str","dex"].flatMap(id=>{
       const strike=monkStrike(action,card,id);
@@ -717,11 +718,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const progress=record?.turnKey===currentInitiativeTurnKey(turn) ? record : null;
     $("monk-note").textContent=[
       progress && "Attacco "+progress.attacks+"/"+monkAttackLimit(card,item,action,progress)+(progress.bonus?" · bonus usato":""),
+      progress?.surge && "Azione Impetuosa · "+progress.surgeAttacks+" attacchi aggiuntivi",
       progress?.bonus==="flurry" && "Raffica "+progress.flurryHits+(progress.flurryTargets?"/5 · bersagli diversi":"/2"),
       !progress && choices.length>0 && "Seleziona Attacco per iniziare il conteggio.",
-      progress?.attacks>0 && !progress.bonus && !progress.qualifies && "Il colpo bonus gratuito richiede un’arma da monaco o un colpo senz’armi.",
-      !action.monkWeapon && !action.kenseiWeapon && "Indica arma da monaco o colpo senz’armi in scheda.",
-      card.monkEquipment!=="martial" && "Verifica l’equipaggiamento in Statistiche per le Arti Marziali.",
+      monk && progress?.attacks>0 && !progress.bonus && !progress.qualifies && "Il colpo bonus gratuito richiede un’arma da monaco o un colpo senz’armi.",
+      monk && !action.monkWeapon && !action.kenseiWeapon && "Indica arma da monaco o colpo senz’armi in scheda.",
+      monk && card.monkEquipment!=="martial" && "Verifica l’equipaggiamento in Statistiche per le Arti Marziali.",
       abilities.length && "For e Des usano i valori base, senza bonus magici.",
     ].filter(Boolean).join(" ");
   }

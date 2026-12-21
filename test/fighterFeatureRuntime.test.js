@@ -253,6 +253,6 @@ test("le capacità non rappresentabili restano carte descrittive", () => {
   ]) {
     assert.equal(classFeatureIsReferenceOnly(feature(id)), true, id);
   }
-  // Recuperare Energie aspetta la primitiva value-input.
-  assert.equal(classFeatureRuntimeSupport(feature("guerriero-recuperare-energie")).ready, false);
+  // G1 · il comando usa il d10 e il livello da Guerriero.
+  assert.equal(classFeatureRuntimeSupport(feature("guerriero-recuperare-energie")).ready, true);
 });

@@ -137,6 +137,7 @@ import {
   featBorrowedCandidates,
   featBorrowedWarnings,
 } from "./classFeatureCatalog.js";
+import { SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones } from "./classProgression.js";
 import { monkExpansionCoverage } from "./monkCoverage.js";
 import { phbCoverage } from "./phbCoverage.js";
 import { classChoiceStatus, adeptWarnings } from "./classChoiceCore.js";
@@ -3623,6 +3624,20 @@ function renderClassFeatures() {
             note.textContent = feature.id===HARM ? "In Attacchi scegli un colpo senz’armi e Mano del Dolore."
               : "Scegli la condizione con Mano Guaritrice oppure Avvelenato con Mano del Dolore.";
             appendFeatureControl(note);
+          } else if (feature.id===SURGE || feature.id===INDOMITABLE) {
+            const surge = feature.id===SURGE;
+            appendFeatureControl(classFeatureButton(surge?"Azione aggiuntiva":"Ripeti il TS fallito",
+              surge?"Una volta nel tuo turno. Se scegli Attacco usa la riga aggiuntiva nella console."
+                :"Usa il secondo esito. Se lo registri nel promemoria non spendere anche qui.",
+              ()=>activateClassFeature({sourceId:item.id,featureId:feature.id}),surge?"Azione Impetuosa registrata.":"Usa il secondo esito."));
+          } else if (feature.id===SECOND_WIND) {
+            const die = document.createElement("select");
+            die.setAttribute("aria-label","Dado di Recuperare Energie");
+            die.add(new Option("1d10",""));
+            for (let n=1;n<=10;n++) die.add(new Option(String(n),String(n)));
+            appendFeatureControl(die);
+            appendFeatureControl(classFeatureButton("Recupera PF","Aggiungi automaticamente il livello da Guerriero",
+              ()=>activateClassFeature({sourceId:item.id,featureId:feature.id,value:Number(die.value)}),"Recuperare Energie applicato."));
           } else if (feature.id === QUICK_HEAL) {
             const monk = monkSummary(profile,state);
             const roll = document.createElement("select");
@@ -5469,13 +5484,11 @@ function syncClassChoiceWarnings() {
 function renderWarlockIncreases(build) {
   const box = $("warlockIncreases");
   const features = getEnabledClassFeatures(build);
-  const levels = invocationChecks(features,build).increases;
-  const monkLevels = features.some(f => f.id === "monaco-aumento-dei-punteggi-di-caratteristica")
-    ? monkStats(build)?.increases ?? [] : [];
-  box.hidden = !levels.length && !monkLevels.length;
+  const milestones = increaseMilestones(build,features).map(({classId,levels})=>
+    (CLASS_FEATURE_CLASSES.find(c=>c.id===classId)?.name || classId)+" · "+levels.join(", "));
+  box.hidden = !milestones.length;
   if (box.hidden) return;
   const title = document.createElement("span");
-  const milestones = [levels.length && "Warlock · " + levels.join(", "), monkLevels.length && "Monaco · " + monkLevels.join(", ")].filter(Boolean);
   title.textContent = milestones.join("° · ") + "° · indica il punteggio attuale. Applica un +2 oppure due +1, massimo 20. Se scegli un talento usa Talenti.";
   const fields = [0,1].map(i => {
     const key = document.createElement("select"), value = document.createElement("input");

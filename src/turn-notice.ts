@@ -1,3 +1,5 @@
+import { INDOMITABLE } from "./classProgression.js";
+import { indomitableSpend } from "./fighterCore.js";
 import { DIAMOND, LUCK } from "./monkOptions.js";
 import { slowFallReduction, monkHighLevelOperation } from "./monkDefenseCore.js";
 import { setPicture } from "./iconGlyph.js";
@@ -188,6 +190,7 @@ const resolutionDrafts = new Map<string, {
   outcome: string;
   damageRoll: string;
   slowFall: boolean;
+  indomitable: boolean;
   diamondSoul: boolean;
   drunkLuck: boolean;
   turbineSize: string;
@@ -436,6 +439,7 @@ function resolutionDraftFor(activationId: string) {
     outcome: "",
     damageRoll: "",
     slowFall: false,
+    indomitable: false,
     diamondSoul: false,
     drunkLuck: false,
     // Twilight Sanctuary: the condition the creature drops (outcome REMINDER_REMOVE_CONDITION_OUTCOME).
@@ -905,10 +909,11 @@ function buildResolutionControls(line: HTMLElement, row: any) {
     void OBR.scene.items.getItems([defenseTargetId]).then(([actor]) => {
       const choices = [
         ["drunkLuck", LUCK, " Fortuna dell’Ubriacone · 2 ki per annullare lo svantaggio di questo TS"],
+        ["indomitable", INDOMITABLE, " Indomito · dopo un fallimento consuma un uso e indica il secondo esito"],
         ["diamondSoul", DIAMOND, " Anima Adamantina · dopo un fallimento spendi 1 ki e indica il secondo esito"],
       ] as const;
       for (const [key,featureId,description] of choices) {
-        if (!monkHighLevelOperation(actor,featureId)) { draft[key] = false; continue; }
+        if (!(featureId===INDOMITABLE ? indomitableSpend(actor) : monkHighLevelOperation(actor,featureId))) { draft[key] = false; continue; }
         const label = document.createElement("label");
         const box = document.createElement("input");
         box.type = "checkbox";
@@ -917,7 +922,7 @@ function buildResolutionControls(line: HTMLElement, row: any) {
         label.append(box,description);
         outcomes.before(label);
       }
-    }).catch(() => { draft.diamondSoul = draft.drunkLuck = false; });
+    }).catch(() => { draft.indomitable = draft.diamondSoul = draft.drunkLuck = false; });
   }
   outcomes.className = "zone-resolution-outcomes";
 
@@ -1042,6 +1047,7 @@ function buildResolutionControls(line: HTMLElement, row: any) {
         outcome: draft.outcome,
         damageRoll: draft.damageRoll,
         ...(draft.slowFall ? { slowFall: true } : {}),
+        ...(draft.indomitable ? { indomitable:true } : {}),
         ...(draft.diamondSoul ? { diamondSoul:true } : {}),
         ...(draft.drunkLuck ? { drunkLuck:true } : {}),
         ...(draft.removeCondition ? { removeCondition: draft.removeCondition } : {}),

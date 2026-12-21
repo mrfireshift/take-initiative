@@ -1,4 +1,5 @@
-import { PARRY, SHARPEN } from "./monkOptions.js";
+import { SECOND_WIND } from "./classProgression.js";
+import { QUICK_HEAL, PARRY, SHARPEN } from "./monkOptions.js";
 import { CLASS_FEATURE_BY_ID, CLASS_FEATURE_RESOURCE_POOL_BY_ID } from "./classFeatureCatalog.js";
 import {
   activeClassFeatureInstances,
@@ -201,6 +202,13 @@ const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
 // offered, as before.
 export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], reaction = {}, spellSlots } = {}) {
   if (!feature) return { kind: "reference", fields: [], label: "" };
+  if (feature.id===SECOND_WIND || feature.id===QUICK_HEAL) {
+    const level = characterClassLevel(characterBuild,"monaco");
+    const sides = feature.id===SECOND_WIND || level>=17 ? 10 : level>=11 ? 8 : level>=5 ? 6 : 4;
+    return {kind:"activate",label:"Cura",call:"activateClassFeature",
+      fields:[{id:"value",type:"number",label:"Risultato di 1d"+sides,min:1,max:sides,value:""}],
+      note:feature.id===SECOND_WIND?"Si aggiunge il livello da Guerriero.":"Si aggiunge il bonus di competenza."};
+  }
   if (feature.id===PARRY || feature.id===SHARPEN) return {kind:"reference",fields:[],label:"",
     note:feature.id===PARRY ? "Scegli l’arma in Attacchi durante il colpo senz’armi."
       : "Scegli l’arma e il bonus nella scheda del personaggio, in Capacità."};
@@ -364,6 +372,11 @@ export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], 
 // message. targetIds: the map selection (when the feature takes one); spell: the target's spell chosen.
 export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = "", targetIds } = {}) {
   if (!feature || !form) return { error: "Capacità non disponibile." };
+  if (feature.id===SECOND_WIND || feature.id===QUICK_HEAL) {
+    const value = Number(values.value);
+    if (!Number.isInteger(value) || value<1 || value>form.fields[0].max) return {error:"Indica il risultato del dado."};
+    return {fn:"activateClassFeature",params:{sourceId,featureId:feature.id,value}};
+  }
   // Lot T4a: the Azioni tab's command, run by the console (pc-attack.js), with the feature that grants the action.
   if (form.call === "turn-action") {
     const kinds = Array.isArray(form.kinds) ? form.kinds : [];
