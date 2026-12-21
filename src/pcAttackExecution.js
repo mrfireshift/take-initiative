@@ -1,5 +1,6 @@
 import { sunBolt } from "./monkTurn.js";
-import { BOLT, OPEN_HAND } from "./monkOptions.js";
+import { astralFist } from "./monkAstral.js";
+import { ARMS, BOLT, OPEN_HAND } from "./monkOptions.js";
 import { REPELLING, repellingMove, pushAway } from "./warlockCombat.js";
 import { announceImpacts } from "./consoleImpacts.js";
 import { struckTargets } from "./consoleImpactCore.js";
@@ -190,6 +191,11 @@ export function createPcAttackRuntime({
     return {item,epoch,scene,turnState:metadata?.[ID+"/state"] || null,isCurrent:()=>isCurrentEpoch(epoch)};
   }
   function attackOf(item,actionId,turnState) {
+    if(actionId===ARMS) {
+      const current=astralFist(item,turnState);
+      if(!current) throw new Error("Verifica Saggezza e durata delle Braccia astrali.");
+      return pcAttackAction(current);
+    }
     if(actionId===BOLT) {
       const bolt=sunBolt(getCard(item));
       if(!bolt) throw new Error("Verifica Destrezza e Dardo del Sole Radioso nella scheda.");
@@ -229,6 +235,8 @@ export function createPcAttackRuntime({
     const card=getCard(scope.item);
     const grantedActions=spellGrantedActionsForItem(scope.item);
     const missile=missileReturn(scope.item,scope.turnState);
+    const arms=astralFist(scope.item,scope.turnState);
+    if(arms) grantedActions.push(arms);
     const bolt=sunBolt(card);
     if(bolt) grantedActions.push(bolt);
     if(missile) grantedActions.push(missile.action);
@@ -236,7 +244,7 @@ export function createPcAttackRuntime({
       grantedActions});
     // Trasformazioni (docs/PIANO_TRASFORMAZIONI.md): an action a pill gave that is gone (a form ended with Termina or at 0
     // HP, a spell's concentration over) opens the console on the default one, not on an error.
-    const asked=isMissileReturn(actionId) && missile?.action.id!==actionId?"":actionId && isSpellGrantActionId(actionId) && !spellGrantedActionForItem(scope.item,actionId)?"":actionId;
+    const asked=actionId===ARMS && !arms?"":isMissileReturn(actionId) && missile?.action.id!==actionId?"":actionId && isSpellGrantActionId(actionId) && !spellGrantedActionForItem(scope.item,actionId)?"":actionId;
     const chosen=asked?null:pcAttackPickerDefault(picker,{lastAttack:scope.item?.metadata?.[`${ID}/meta`]?.pcAttackState?.lastAttack,attackOnly:true});
     const action=asked || chosen?attackOf(scope.item,asked || chosen.actionId,scope.turnState):null;
     const items=await itemsRead;

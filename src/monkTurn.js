@@ -7,12 +7,13 @@ import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { targetArmorClassEffects, targetEffectiveArmorClass } from "./pcAttackTargetFactsCore.js";
 import { transformationArmorClassView } from "./transformationFormsCore.js";
 import { kenseiWeapon } from "./monkKensei.js";
-import { ARC, SHIELD, BOLT, SHOT, SHARPEN, DRUNKEN, FRENZY, LUCK, SHADOW_STEP, DEDICATED, FUELED, QUICK_HEAL, FOCUS } from "./monkOptions.js";
+import { astralState } from "./monkAstral.js";
+import { ARMS, VISAGE, AWAKENED, ARC, SHIELD, BOLT, SHOT, SHARPEN, DRUNKEN, FRENZY, LUCK, SHADOW_STEP, DEDICATED, FUELED, QUICK_HEAL, FOCUS } from "./monkOptions.js";
 import { monkSummary } from "./monkCore.js";
 
 const META = ID + "/meta";
 const FLURRY = "monaco-ki-raffica-di-colpi";
-const BONUS = new Map([[ARC,"arc"],[SHIELD,"light"],[SHOT,"shot"],[SHARPEN,"sharpen"],[SHADOW_STEP,"shadow"],[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
+const BONUS = new Map([[ARMS,"astral"],[VISAGE,"astral"],[AWAKENED,"astral"],[ARC,"arc"],[SHIELD,"light"],[SHOT,"shot"],[SHARPEN,"sharpen"],[SHADOW_STEP,"shadow"],[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
 const has = (card,id) => getEnabledClassFeatures(card).some(f => f.id === id);
 const martial = card => card.monkEquipment === "martial" && has(card,"monaco-arti-marziali");
 
@@ -58,7 +59,8 @@ export function attackFocus(item,target,focus,outcome,rollsToHit) {
   return result;
 }
 
-export function monkAttackLimit(card) {
+export function monkAttackLimit(card,item=null,attack=null,state={}) {
+  if (attack?.id===ARMS && (!state.attacks || state.allAstral) && astralState(item).awake) return 3;
   const level = id => characterClassLevel(card.characterBuild,id);
   const fighter = level("guerriero");
   if (fighter >= 11) return fighter >= 20 ? 4 : 3;
@@ -156,10 +158,10 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
       next:{...state,bonus:mode,sunHits:hits,immediate:false}};
   }
   if (mode === "attack") {
-    const limit = monkAttackLimit(card);
+    const limit = monkAttackLimit(card,item,attack,state);
     if (state.attacks >= limit || ["flurry","arc"].includes(state.bonus)) return {reason:"Azione Attacco conclusa."};
     return {label:"Attacco " + (state.attacks+1) + "/" + limit,
-      next:{...state,...(bolt?{sunBolt:true}:{}),attacks:state.attacks+1,immediate:true,qualifies:!!state.qualifies || monkWeaponAllowed(attack,card)}};
+      next:{...state,...(attack.id===ARMS || state.allAstral ? {allAstral:attack.id===ARMS && (!state.attacks || !!state.allAstral)} : {}),...(bolt?{sunBolt:true}:{}),attacks:state.attacks+1,immediate:true,qualifies:!!state.qualifies || monkWeaponAllowed(attack,card)}};
   }
   if (mode === "fueled") {
     if (state.bonus) return {reason:bonusBlocker(state,mode)};

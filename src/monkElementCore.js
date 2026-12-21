@@ -5,6 +5,21 @@ import { monkSummary } from "./monkCore.js";
 import { ID } from "./constants.js";
 import { buildPcAttackAreaMutation } from "./pcAttackCore.js";
 
+// The GM selects the visible creatures that failed. All others take no damage.
+export function planAstralBurst({feature,source,targets,profile,turnState,dpi,scale,eventId,burst}) {
+  const {die,dc} = monkSummary(profile);
+  const formula = "2"+die.slice(1);
+  const {roll,failedIds} = burst;
+  if (!Number.isInteger(roll) || roll<2 || roll>2*Number(die.slice(2))) throw new Error("Indica il totale di "+formula+".");
+  const distance = reactionDistanceFunction({dpi,scale});
+  if (!dc || targets.length!==failedIds.length || targets.some(t=>t.id===source.id || t.layer!=="CHARACTER"
+    || !Number.isFinite(distance(source,t)) || distance(source,t)>3)) throw new Error("Scegli creature visibili entro 3 m e verifica Saggezza.");
+  const action = {kind:"attack",id:feature.id,label:feature.name,targetMode:"selection",range:"ranged",
+    save:"dex",saveDC:dc,saveHalf:false,components:[{id:"c1",type:"force",formula}]};
+  return buildPcAttackAreaMutation({sourceItem:source,action,turnState,attackInstanceId:eventId,
+    members:targets.map(item=>({item,outcome:"failed"})),componentAmounts:{c1:roll}});
+}
+
 // A single save uses the same damage, Evasion, immunities and HP checks as the console.
 export function planMonkDiscipline({feature,source,target,profile,turnState,dpi,scale,eventId,ki,roll,outcome,prone=false,meters=0}) {
   const water = feature.id === WHIP;

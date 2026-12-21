@@ -6,7 +6,8 @@ import OBR from "@owlbear-rodeo/sdk";
 import { sharpenFeature, replaceSharpen } from "./monkKensei.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
 import { mercyPlan } from "./monkMercy.js";
-import { ULTIMATE, SHIELD, LIGHT_OFF, SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
+import { astralState } from "./monkAstral.js";
+import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
 import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js";
 import { flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
@@ -2023,6 +2024,8 @@ export async function resolvePactIntervention({ sourceId, featureId, damage, met
 }
 
 export async function activateClassFeature({
+  withVisage = false,
+  burst = null,
   renewInstanceId = "",
   weaponId = "",
   sourceId,
@@ -2088,6 +2091,7 @@ export async function activateClassFeature({
     };
   }
   const { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
+  if (astralForm(feature.id) && astralState(sourceItem).blocked) throw new Error("Non puoi evocare il Sé Astrale mentre sei incapacitato.");
   if (feature.id === SHARPEN) feature = sharpenFeature(feature,profile,weaponId,value);
   const adapter = String(feature?.runtimeSupport?.adapter || "").trim();
   // Trasformazioni, lotto W2a: the form chosen in the console, on the pill, then the activation as usual. From the
@@ -2350,6 +2354,17 @@ export async function activateClassFeature({
     sourceItem.name,
     profile.characterBuild,
   ));
+  if (feature.id===ARMS && withVisage) {
+    const visage = getEnabledClassFeatures(profile).find(f=>f.id===VISAGE);
+    if (!visage) throw new Error("Volto del Sé Astrale non disponibile.");
+    const second = planClassFeatureActivation({state:activation.state,feature:visage,poolsById:CLASS_FEATURE_RESOURCE_POOL_BY_ID,
+      characterBuild:profile.characterBuild,abilityModifiers:profile.abilityModifiers,sourceId,targetIds:[sourceId],
+      currentRound:round,currentTurnKey:turnState.turnKey,instanceId:instanceId+"-visage",
+      enabledFeatureIds:getEnabledClassFeatures(profile).map(f=>f.id)});
+    if (!second.ok) throw classFeatureError(second.reason,second.poolId);
+    activation.state = second.state;
+    additions.push(...classFeatureConditionInstancesForActivation(visage,second.instance,sourceItem.name,profile.characterBuild));
+  }
   const instancesByTarget = {};
   for (const instance of additions) {
     (instancesByTarget[instance.targetId] ||= []).push(instance);
@@ -2420,6 +2435,16 @@ export async function activateClassFeature({
   if (monk?.next.bonus === "flurry" && featureId === "monaco-ki-raffica-di-colpi") {
     const technique = flurryTechnique(sourceItem,instanceId);
     if (technique) activationOperations.push({type:"condition:add-instances",instancesByTarget:{[sourceItem.id]:[technique]}});
+  }
+  if ((feature.id===ARMS || feature.id===AWAKENED) && burst?.failedIds?.length) {
+    const {planAstralBurst} = await import("./monkElementCore.js");
+    const targets = await OBR.scene.items.getItems([...new Set(burst.failedIds)]);
+    const [dpi,scale] = await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+    const plan = planAstralBurst({feature,source:sourceItem,targets,profile,turnState:turnState.state,
+      dpi,scale,eventId:instanceId,burst});
+    activationOperations.push(...plan.operations);
+    metadataPatches.push(...plan.options.metadataPatches.filter(p=>p.id!==sourceId));
+    itemIds.push(...targets.map(t=>t.id));
   }
   activationOperations.unshift(...palm.operations);
   if (feature.id === WHOLENESS || feature.id === QUICK_HEAL) {

@@ -137,7 +137,7 @@ export function chosenRiders(draft) {
 }
 // Activations (maneuvers, Arcane Shot, Stunning Strike…): only with an attack roll. On a miss the console keeps only
 // those used on the roll itself (Precision Attack, Guided Strike): the others are unticked as unavailable.
-import { HARM, BURST, FOCUS, OPEN_HAND, SHADOW_STEP } from "./monkOptions.js";
+import { ARMS, HARM, BURST, FOCUS, OPEN_HAND, SHADOW_STEP } from "./monkOptions.js";
 import { monkSummary } from "./monkCore.js";
 import { REPELLING } from "./warlockCombat.js";
 export function chosenActivations(draft) {
@@ -712,11 +712,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       select.hidden=!options.length && !value;
     }
     list(monkMode,choices,"Attacco isolato · fuori dal conteggio",draft.monkMode);
-    list(monkAbility,abilities,"Usa i valori della scheda",draft.monkAbility);
+    list(monkAbility,abilities,action.id===ARMS?"Braccia · Saggezza":"Usa i valori della scheda",draft.monkAbility);
     const record=item?.metadata?.[META_KEY]?.pcAttackState?.monkTurn;
     const progress=record?.turnKey===currentInitiativeTurnKey(turn) ? record : null;
     $("monk-note").textContent=[
-      progress && "Attacco "+progress.attacks+"/"+monkAttackLimit(card)+(progress.bonus?" · bonus usato":""),
+      progress && "Attacco "+progress.attacks+"/"+monkAttackLimit(card,item,action,progress)+(progress.bonus?" · bonus usato":""),
       progress?.bonus==="flurry" && "Raffica "+progress.flurryHits+(progress.flurryTargets?"/5 · bersagli diversi":"/2"),
       !progress && choices.length>0 && "Seleziona Attacco per iniziare il conteggio.",
       progress?.attacks>0 && !progress.bonus && !progress.qualifies && "Il colpo bonus gratuito richiede un’arma da monaco o un colpo senz’armi.",
@@ -3222,7 +3222,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         select.value=row.slotLevel;
         select.addEventListener("change",()=>{row.slotLevel=select.value;renderState();});
         line.append(select);
-      } else if(row.reactionId==="deflect-missiles") {
+      } else if(row.reactionId==="deflect-missiles" || row.reactionId==="deflect-energy") {
         deflectInputs(node,line,row,targetById(row.reactorId),busy,renderState);
       } else {
         const input=node("input");input.type="number";input.min="0";input.inputMode="numeric";input.value=row.amount;input.disabled=busy;

@@ -68,6 +68,7 @@ import { isCounterspell } from "./counterspellCore.js";
 import { COUNTERSPELL_RESULT_CHANNEL, openCounterspellPopover } from "./counterspellLauncher.js";
 import { createReactionPrompt, reactionPromptCandidates, reactionPromptEffectText } from "./reactionPromptView.js";
 import { loadMonsterReactions, loadReactionSceneContext } from "./reactionSceneContext.js";
+import { deflectInputs } from "./monkDefenseInputs.js";
 import { planReactionFeatureSpend, useReactionFeature } from "./reactionFeatureRuntime.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
 import { isDamageRollReaction } from "./damageReactionCore.js";
@@ -793,7 +794,7 @@ export function bootSpellUnifiedPanel(
   let castDamageReactions = [];
   let castDamageReactionsKey = "";
   const castDamageReactionRequest = (row) => ({ reactionId: row.reactionId, reactorId: row.reactorId, reactorName: row.reactorName,
-    featureId: row.featureId, targetId: row.targetId,
+    featureId: row.featureId, targetId: row.targetId, ...(row.die ? {die:row.die} : {}),
     ...(row.amount !== "" ? { amount: Number(row.amount) } : {}), ...(row.slotLevel !== "" ? { slotLevel: Number(row.slotLevel) } : {}) });
   const sessionWithDamageReactions = (session) => (castDamageReactions.length
     ? { ...session, damageReactions: castDamageReactions.map(castDamageReactionRequest) }
@@ -3661,6 +3662,8 @@ export function bootSpellUnifiedPanel(
         select.value = row.slotLevel;
         select.addEventListener("change", () => { row.slotLevel = select.value; update(); });
         line.append(select);
+      } else if (row.reactionId==="deflect-energy") {
+        deflectInputs(node,line,row,castReactionContext?.items?.find(i=>i.id===row.reactorId),busy,update);
       } else {
         const input = node("input");
         input.type = "number"; input.min = "0"; input.inputMode = "numeric"; input.value = row.amount; input.disabled = busy;

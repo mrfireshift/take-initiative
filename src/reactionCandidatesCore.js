@@ -13,6 +13,7 @@
 //   to the protected ally or to the caster (an unknown distance keeps a reaction on the reactor itself, and drops one
 //   on somebody else), the pill a reaction asks (Rage, Bladesong).
 // The options then drop the triggers and the creatures switched off and the reactions muted ("Non chiedere più").
+import { astralState } from "./monkAstral.js";
 import { ID } from "./constants.js";
 import { hasReactionUsed, reactionBlocked } from "./reactionTrackerCore.js";
 import { conditionKey, hasEffectiveCondition } from "./conditionRulesCore.js";
@@ -288,6 +289,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
     for (const reactor of reactors) {
       const actorKey = reactionActorKey(reactor);
       if (isReactionPromptMuted(opts, actorKey, entry.id)) continue;
+      if (entry.id==="deflect-energy" && !astralState(reactor,state?.round).body) continue;
       if (entry.id === "sun-shield" && hasCondition(reactor,"Scudo Solare spento")) continue;
       if (entry.requiresReactorCondition && !hasCondition(reactor, entry.requiresReactorCondition)) continue;
       if (entry.requiresAttackerCondition && !(attacker && hasCondition(attacker, entry.requiresAttackerCondition, reactor.id))) continue;

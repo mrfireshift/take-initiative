@@ -206,7 +206,8 @@ import { ADEPT_ABILITIES } from "./featCatalog.js";
 import { sunShieldOff, stillnessChoices, monkHighLevelOperation } from "./monkDefenseCore.js";
 import { kenseiTraining, kenseiWeapon } from "./monkKensei.js";
 import { mercyChoices } from "./monkMercy.js";
-import { HEALING, ULTIMATE, HARM, TOUCH, BOLT, BURST, SHIELD, PARRY, SHARPEN, WEAPONS, DRUNKEN_TRAINING, SWAY, LUCK, FRENZY, QUICK_HEAL, DEDICATED, STILLNESS, DIAMOND, PERFECT, EMPTY_BODY, SHADOW_ARTS, shadowSpells, monkSpellFeature, WHIP, AIR_FIST } from "./monkOptions.js";
+import { astralState } from "./monkAstral.js";
+import { ARMS, VISAGE, BODY, AWAKENED, HEALING, ULTIMATE, HARM, TOUCH, BOLT, BURST, SHIELD, PARRY, SHARPEN, WEAPONS, DRUNKEN_TRAINING, SWAY, LUCK, FRENZY, QUICK_HEAL, DEDICATED, STILLNESS, DIAMOND, PERFECT, EMPTY_BODY, SHADOW_ARTS, shadowSpells, monkSpellFeature, WHIP, AIR_FIST } from "./monkOptions.js";
 import { ARCANUM, MASTER, arcanumLevels, chosenArcanum, isWarlockSpell, invocationRuleId } from "./warlockOptions.js";
 import { perfBootPage } from "./perfProbe.js";
 import { rulesTextBlock } from "./rulesTextView.js";
@@ -3037,6 +3038,33 @@ function buildSpellThiefControls(feature) {
   return controls;
 }
 
+function buildAstralControls(feature,profile,enabled,active) {
+  const box = document.createElement("div");
+  box.className = "class-feature-special-controls class-feature-lay-on-hands-controls";
+  const {die,dc} = monkSummary(profile);
+  const formula = "2"+die.slice(1);
+  const note = document.createElement("span");
+  note.textContent = "TS Des CD "+(dc || "?")+" · scegli fra le creature visibili entro 3 m quelle che hanno fallito.";
+  const roll = document.createElement("select");
+  roll.setAttribute("aria-label","Danni da forza di "+feature.name);
+  roll.add(new Option("Nessun danno",""));
+  for (let n=2;n<=2*Number(die.slice(2));n++) roll.add(new Option(formula+" = "+n,String(n)));
+  box.append(note,roll);
+  const summon = withVisage=>async()=>{
+    const failedIds = roll.value ? (await OBR.player.getSelection() || []).filter(id=>id!==item.id) : [];
+    if (roll.value && !failedIds.length) throw new Error("Seleziona chi ha fallito il tiro salvezza.");
+    await activateClassFeature({sourceId:item.id,featureId:feature.id,withVisage,
+      burst:failedIds.length ? {failedIds,roll:Number(roll.value)} : null});
+  };
+  const duplicate = active.some(a=>a.featureId===feature.id);
+  box.append(classFeatureButton(feature.id===ARMS?"Braccia · 1 ki":"Risveglio · 5 ki",
+    "Azione bonus · 10 minuti",summon(false),"Sé Astrale evocato.",duplicate));
+  if (feature.id===ARMS && enabled.some(f=>f.id===VISAGE) && !active.some(a=>a.featureId===VISAGE))
+    box.append(classFeatureButton("Braccia e Volto · 2 ki","In una sola azione bonus",summon(true),
+      "Braccia e Volto evocati.",duplicate));
+  return box;
+}
+
 function buildMercyControls(feature,profile,enabled) {
   const box = document.createElement("div");
   box.className = "class-feature-special-controls class-feature-lay-on-hands-controls";
@@ -3500,6 +3528,12 @@ function renderClassFeatures() {
         if (isGM && feature.id === EMPTY_BODY) {
           appendFeatureControl(buildSpeciesSpellControls(monkSpellFeature(feature,"astral-projection"),state));
         }
+        if (feature.id===BODY) {
+          const note = document.createElement("small");
+          note.textContent = astralState(item).body ? "Corpo disponibile · Deviare Energia e Braccia Potenziate."
+            : "Evoca Braccia e Volto oppure il Sé Astrale Risvegliato.";
+          appendFeatureControl(note);
+        }
         if (isGM && feature.id === SHIELD) {
           const off = sunShieldOff(item);
           appendFeatureControl(classFeatureButton(off?"Riaccendi · bonus":"Spegni · bonus",
@@ -3579,6 +3613,8 @@ function renderClassFeatures() {
           } else if (feature.id === LUCK) {
             appendFeatureControl(classFeatureButton("Annulla svantaggio · 2 ki","Per una sola prova, un attacco o un TS. Non spendere di nuovo nella console.",
               () => activateClassFeature({sourceId:item.id,featureId:feature.id}),"Tira senza svantaggio per questa volta.",monk.current<2));
+          } else if ([ARMS,AWAKENED].includes(feature.id)) {
+            appendFeatureControl(buildAstralControls(feature,profile,orderedEnabled,active));
           } else if ([HEALING,ULTIMATE].includes(feature.id)) {
             appendFeatureControl(buildMercyControls(feature,profile,orderedEnabled));
           } else if (feature.id===HARM || feature.id===TOUCH) {

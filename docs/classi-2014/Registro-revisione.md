@@ -13,7 +13,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Classe | Punto di ripresa |
 |---|---|
 | Warlock | [W1–W11](Completamento-Warlock.md) conclusi. Ricontrollo finale dei casi lasciati al GM. |
-| Monaco | [M0–M9e](Completamento-Monaco.md) conclusi. Proseguire con M9f, Sé Astrale. |
+| Monaco | [M0–M9f](Completamento-Monaco.md) conclusi. Proseguire con M10, collaudo e chiusura. |
 | Guerriero | C1 come base per le manovre. Verificare prima Attacco Extra, stili e critici condivisi. |
 | Barbaro | Verificare Ira, totem, difese e Critico Brutale. |
 | Ladro | Verificare Attacco Furtivo, reazioni e condizioni di Assassinio. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Monaco, M9f** · Per Deviare Energia è stata usata la formula del [riscontro in inglese](https://dnd5e.wikidot.com/monk:astral-self), minimo 1 senza livello. Resta il confronto con l’edizione italiana.
 
 - **Monaco, M9b** · Andatura Ondeggiante propone una terza creatura visibile. Il testo consultato esclude esplicitamente l’attaccante. Stabilire se offrire anche il Monaco stesso nel caso in cui desideri farsi colpire e come trattare una deviazione dopo un tentativo fallito di Mira focalizzata.
 

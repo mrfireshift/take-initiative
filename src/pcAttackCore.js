@@ -51,7 +51,8 @@ import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTracke
 import { flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkStrike } from "./monkTurn.js";
 import { kenseiAttack, kenseiWeapon, parryInstance } from "./monkKensei.js";
 import { mercyActivation } from "./monkMercy.js";
-import { HARM, BOLT, BURST, BLADE_STRIKE, OPEN_HAND, PALM, SHADOW_STEP, FANGS } from "./monkOptions.js";
+import { astralState } from "./monkAstral.js";
+import { ARMS, BODY, HARM, BOLT, BURST, BLADE_STRIKE, OPEN_HAND, PALM, SHADOW_STEP, FANGS } from "./monkOptions.js";
 import { replacePalm } from "./monkHandCore.js";
 import { isMissileReturn, missileReturn } from "./monkDefenseCore.js";
 import { KI_POOL, monkSummary } from "./monkCore.js";
@@ -1046,7 +1047,9 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
     const activation = base.id===HARM ? mercyActivation(base,card,monkMode) : base;
     const effect = pcAttackActivationEffect(activation);
     const resources = activationResources(activation, card, state);
-    const reason = activation.id===HARM && attack.monkWeapon!=="unarmed" ? "Serve un colpo senz’armi."
+    const reason = activation.id===BODY && (attack.id!==ARMS || !turn || !astralState(sourceItem,turnState?.round).body)
+      ? "Servono Corpo e Braccia astrali nel tuo turno."
+      : activation.id===HARM && attack.monkWeapon!=="unarmed" ? "Serve un colpo senz’armi."
       : activation.id === BLADE_STRIKE && (!kenseiWeapon(attack,card) || !turn || turn.actorId!==sourceItem.id)
       ? "Colpo Abile richiede un’arma da kensei nel tuo turno."
       : activation.id === FANGS && (["weapon","dedicated"].includes(attack.monkWeapon) || attack.kenseiWeapon || attack.range !== "melee")

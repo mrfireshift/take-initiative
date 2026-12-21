@@ -11,6 +11,7 @@ import { planReactionSpend } from "./reactionTrackerCore.js";
 import { spellSlotPoolId, spellSlotStatus } from "./spellSlotCore.js";
 import { spellSlotSpendOperation } from "./spellSlotSpendCore.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
+import { validEnergy } from "./monkAstral.js";
 import { SHIELD } from "./monkOptions.js";
 import { ID } from "./constants.js";
 
@@ -102,6 +103,8 @@ export function planReactionFeatureSpend({ reactorItem = null, reaction = {}, in
   }
   const meta = reactorItem.metadata?.[META_KEY] || {};
   const card = meta.initiativeCard || {};
+  if (entry.id==="deflect-energy" && !validEnergy(reactorItem,reaction,initiativeState?.round))
+    return {ok:false,operations:[],message:"Verifica Corpo astrale e d10 di Deviare Energia."};
   if (!getEnabledClassFeatures(card).some((value) => value.id === feature.id)) {
     return { ok: false, operations: [], message: `${name}: ${feature.name} non è più nella scheda: togli la riga.` };
   }

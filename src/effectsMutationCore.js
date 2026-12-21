@@ -1,3 +1,4 @@
+import { astralForm } from "./monkOptions.js";
 import {
   conditionKey,
   getConditionEntryAdditions,
@@ -1509,6 +1510,7 @@ function applyConditionAutomation(states, subjectIds, context = {}, operation = 
   if (!incapacitated.size) return null;
 
   for (const casterId of incapacitated) {
+    // Concentration uses the termination gateway. Astral forms end on the final condition set below.
     const pending = breakConcentration(states, casterId, null, context, operation);
     if (pending) return pending;
   }
@@ -2192,6 +2194,10 @@ export function buildEffectsMutationPlan(items = [], operations = [], options = 
   const changes = [];
   for (const [id, state] of states) {
     const before = original.get(id);
+    if (state.conditions.some(c=>astralForm(c.effectId)) && !sameValue(before.conditions,state.conditions)
+      && (hasEffectiveCondition(state.conditions,"Incapacitato") || hasEffectiveCondition(state.conditions,"Morto"))) {
+      state.conditions = state.conditions.filter(c=>!astralForm(c.effectId));
+    }
     const fields = {
       spells: !sameValue(before.spells, state.spells),
       concentrations: !sameValue(before.concentrations, state.concentrations),

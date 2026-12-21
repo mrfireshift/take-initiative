@@ -79,6 +79,8 @@ const BASE_ACTIVATIONS = Object.freeze([
   // «Termina le vibrazioni»), not an activation.
   Object.freeze({ id: "monaco-via-della-mano-aperta-palmo-tremante", effect: Object.freeze({ pill: true }), requires: Object.freeze({ range: "melee" }),
     hint: "Una sola creatura alla volta." }),
+  Object.freeze({ id: "monaco-via-del-se-astrale-corpo-del-se-astrale", label:"Braccia Potenziate",
+    dice:Object.freeze({martialArts:true}), type:"force", limit:Object.freeze({per:"own-turn"}) }),
   Object.freeze({ id: "monaco-via-della-misericordia-mano-del-dolore", dice: Object.freeze({ martialArts: true, plus: "wis" }),
     type: "necrotic", limit: ONCE_PER_TURN, requires: Object.freeze({ range: "melee" }) }),
   Object.freeze({ id: "monaco-via-del-kensei-tutt-uno-con-la-lama", label: "Colpo Abile", dice: Object.freeze({ martialArts: true }),

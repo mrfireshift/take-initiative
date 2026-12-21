@@ -8,6 +8,13 @@ export const BLADE_STRIKE = KENSEI_PATH+"tutt-uno-con-la-lama";
 export const SHARPEN = KENSEI_PATH+"affilare-la-lama";
 export const ACCURACY = KENSEI_PATH+"precisione-infallibile";
 
+const ASTRAL = "monaco-via-del-se-astrale-";
+export const ARMS = ASTRAL+"braccia-del-se-astrale";
+export const VISAGE = ASTRAL+"volto-del-se-astrale";
+export const BODY = ASTRAL+"corpo-del-se-astrale";
+export const AWAKENED = ASTRAL+"se-astrale-risvegliato";
+export const astralForm = id => id===ARMS || id===VISAGE || id===AWAKENED;
+
 const MERCY = "monaco-via-della-misericordia-";
 export const HEALING = MERCY+"mano-guaritrice";
 export const HARM = MERCY+"mano-del-dolore";
@@ -122,7 +129,7 @@ export function withMonkRules(feature) {
       const dice = (2+ki*2)+"d6";
       return ["ki"+ki,{ki,dice,label:ki+" ki · "+dice}];
     }))}};
-  if (feature.id === PARRY) return {...feature,effectPlan:{...feature.effectPlan,
+  if (feature.id === PARRY || feature.id === AWAKENED) return {...feature,effectPlan:{...feature.effectPlan,
     mechanics:{...feature.effectPlan.mechanics,armorClass:{bonus:2}}}};
   if (feature.id === SHARPEN) return {...feature,automationLevel:"assistita",trackingMode:"duration",
     duration:{rounds:10},targetMode:"self",activation:{primary:"azione_bonus"},

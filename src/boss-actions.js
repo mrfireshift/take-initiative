@@ -444,7 +444,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
         select.value=row.slotLevel;
         select.addEventListener("change",()=>{row.slotLevel=select.value;persistDraft();refreshBossDamageView();});
         line.appendChild(select);
-      } else if(row.reactionId==="deflect-missiles") {
+      } else if(row.reactionId==="deflect-missiles" || row.reactionId==="deflect-energy") {
         deflectInputs(node,line,row,targetById(row.reactorId),busy,()=>{persistDraft();refreshBossDamageView();});
       } else {
         const input=node("input");input.type="number";input.min="0";input.inputMode="numeric";input.value=row.amount;input.disabled=busy;

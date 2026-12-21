@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { astralForm } from "./monkOptions.js";
 import { current, isDraft } from "immer";
 import { planSharedHpLinks, planSharedHpMutation } from "./sharedHpCore.js";
 import { BOSS_LINK_RESISTANCE_FIELD, bossLinkResistanceNoticeText, planBossLinkResistance } from "./bossLinkResistanceCore.js";
@@ -1123,6 +1124,9 @@ function planZeroHpGrappleRelease(item, beforeHP, afterHP, hpOperations, sceneIt
   if (!(Number(beforeHP) > 0) || !(Number(afterHP) <= 0)) return;
   const removals = grappleReleaseRemovals(sceneItems, [item?.id],
     (candidate) => getConditionInstances(candidate?.metadata?.[META_KEY]?.conditions || {}));
+  for (const c of getConditionInstances(item?.metadata?.[META_KEY]?.conditions || {})) {
+    if (astralForm(c.effectId)) removals.push({itemId:item.id,instanceId:c.id});
+  }
   if (removals.length) hpOperations.push({ type: "condition:remove-instances", removals });
 }
 
