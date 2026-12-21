@@ -26,7 +26,7 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 | R4 | Completato | Sterminatore di Nemici. Un impiego nel proprio turno sul bersaglio adatto, per colpire o per i danni. Annullamento e interazione con la sostituzione di Tasha. |
 | R5 | Completato | [Cacciatore](https://dnd5e.wikidot.com/ranger:hunter). Quattro scelte esclusive, attacchi condizionati, difese successive, multiattacco, reazioni ed Elusione. |
 | R6 | Completato | [Signore delle Bestie](https://dnd5e.wikidot.com/ranger:beast-master) del PHB. Legame, bonus e PF del compagno, comandi, movimento, reazioni, progressione 3/7/11/15, condivisione delle magie, sostituzione, cambio scena e recupero. |
-| R7 | Aperto | [Cacciatore delle Tenebre](https://dnd5e.wikidot.com/ranger:gloom-stalker). Primo turno, iniziativa, movimento, attacco in più, oscurità, TS, recupero di un mancato e reazione. |
+| R7 | R7a–R7b completati | [Cacciatore delle Tenebre](https://dnd5e.wikidot.com/ranger:gloom-stalker). Primo turno, iniziativa, movimento, attacco in più, oscurità, TS, recupero di un mancato e reazione. |
 | R8 | Aperto | [Viandante dell’Orizzonte](https://dnd5e.wikidot.com/ranger:horizon-walker) e [Uccisore di Mostri](https://dnd5e.wikidot.com/ranger:monster-slayer). Marchi, danni, conversione di tipo, teletrasporti, informazioni, difese e interruzioni. |
 | R9 | Aperto | Opzioni di Tasha disattivate in partenza. Sostituzioni di Nemico Prescelto, Esploratore Nato, Consapevolezza Primordiale e Nascondersi in Piena Vista. Ampliamento della lista anticipato in R2b, focus, nuovi stili e versatilità. |
 | R10 | Aperto | [Compagno Primordiale](https://dnd5e.wikidot.com/ranger:beast-master) di Tasha. Tre forme, statistiche derivate, comandi alternativi, sostituzione del compagno PHB, ripristino e morte. |
@@ -109,3 +109,10 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 - L’archivio conserva l’identità della bestia. Il [controllo del legame](../../src/rangerCompanionSync.js) si attiva quando cambiano scena, token o scheda. Un nome uguale non basta. Se trova più copie lascia la scelta al GM. In Capacità si vedono il nome e le istruzioni per ricollegare il compagno.
 - Il ricalcolo conserva danni, modificatori indipendenti e condizioni. Un conflitto interrompe l’aggiornamento. Il riposo di gruppo propone il compagno collegato, anche senza un suo profilo ricorrente. Il GM sceglie se includerlo.
 - [Prove](../../test/rangerCompanion.test.js) con trasferimento, sostituzione, ritorno alla mappa precedente, variazione di livello, aggiornamenti concorrenti e riposi. Entrambe le build riuscite. Su 8049 test, Owlbear ne supera 8040 e ne salta 9, VTT ne supera 8048 e ne salta uno.
+
+## R7a–R7b · Imboscata e Raffica del Cacciatore
+
+- Dal 3° il Cacciatore delle Tenebre aggiunge Saggezza all’iniziativa e 3 m alla velocità a piedi nel [primo turno](../../test/speedCheckRuntime.test.js). Il comando manuale del GM evita di sommare il beneficio due volte.
+- Imboscata permette un attacco aggiuntivo per azione Attacco nel primo turno. Con Azione Impetuosa il conteggio è separato. Il danno aggiuntivo è obbligatorio sul colpo giusto e raddoppia sul critico. Un mancato consuma quell’attacco.
+- Dall’11° la Raffica concede un altro attacco dopo un mancato con arma, una volta nel proprio turno. [Prove](../../test/rangerGloom.test.js) con più azioni e più bersagli.
+- Entrambe le build riuscite. Su 8055 test, Owlbear ne supera 8046 e ne salta 9, VTT ne supera 8054 e ne salta uno.

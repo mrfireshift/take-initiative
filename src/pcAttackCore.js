@@ -19,6 +19,7 @@ import { markTrigger, renewMark, cavalierOpportunity } from "./cavalier.js";
 import { MARK, BEGUILE, BRAMBLES, MAGIC_ARROW } from "./classProgression.js";
 import { ELDRITCH_STRIKE, spendEldritchMark } from "./eldritchStrike.js";
 import { assassination, doubleHit, targetNotActedYet } from "./rogueAssassin.js";
+import { DREAD, STALKER, dreadMode, dreadDamage } from "./rangerGloom.js";
 import { hunterModes, multiKey, volleyPoint } from "./rangerMultiattack.js";
 import { hunterDefenseOperations } from "./rangerHunterDefense.js";
 import { slayerPlan } from "./rangerSlayer.js";
@@ -909,6 +910,10 @@ function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round
   if (rider.spellIds && !rider.spellIds.includes(attack.cantrip?.spellId)) return rider.spellReason || "Non per questo trucchetto.";
   if ((attack.id === BOLT || attack.cantrip || attack.spell) && !rider.anyAttack && !rider.spellOnly) return "Solo per gli attacchi con arma.";
   if (requires.range && attack.range !== requires.range) return "Solo per gli attacchi in mischia.";
+  if (rider.id===DREAD && monkMode) {
+    if (!dreadMode(monkMode)) return "Scegli l’attacco aggiuntivo di Imboscata Terrificante.";
+    return monkAttackPlan(sourceItem,turnState,attack,monkMode,false,targetItem?.id,targetItem).reason || "";
+  }
   if (requires.activeFeatureId && !featureActive(sourceItem, requires.activeFeatureId, round))
     return `${getClassFeatureDefinition(requires.activeFeatureId)?.name || "Il privilegio"} non è attiva.`;
   if (rider.limit?.per === "own-turn" && turn && turn.actorId !== sourceItem.id) return "Solo nel proprio turno.";
@@ -976,6 +981,7 @@ function riderOptionsFor(attack, { sourceItem, targetItem = null, turnState = nu
       ...(slotLevels.length ? { slotLevels, diceBySlot: diceBySlot(false) } : {}),
       ...(rider.bonus && slotLevels.length ? { bonus: { label: rider.bonus.label, diceBySlot: diceBySlot(true) } } : {}),
       ...(rider.onHit ? { onHit: { ...rider.onHit } } : {}),
+      ...(rider.id===DREAD && dreadMode(monkMode) && !reason ? {mandatory:true,types:weaponTypes.slice(0,1)} : {}),
       ...(rider.id===DIVINE_FURY ? divineRider(card,!!turn && !reason) : {}),
       ...(rider.id==="barbaro-ira" ? {fixedAmount:Number(pcAttackRiderDice(rider,card)),
         ...(attack.weaponAbility==="str" ? {auto:true} : {warning:"Spunta solo se attacchi con Forza."})} : {}),
@@ -1722,7 +1728,7 @@ export function pcAttackPreview({
     : null;
   const furyHit=ATTACK_HITS.has(outcome) && card?.characterBuild?.some(c=>c.subclassId===ZEALOT);
   const options = (chosenRiders.length || furyHit) && sourceItem ? riderOptionsFor(attack, { sourceItem, targetItem, turnState, monkMode }) : [];
-  const riderBlock = furyHit && options.some(o=>o.mandatory) && !chosenRiders.some(r=>r.id===DIVINE_FURY)
+  const riderBlock = dreadDamage(monkMode,outcome,chosenRiders) || (furyHit && options.some(o=>o.id===DIVINE_FURY && o.mandatory) && !chosenRiders.some(r=>r.id===DIVINE_FURY)
     ? "Applica Furia Divina al primo colpo con arma." : chosenRiders.map((rider) => {
     const option = options.find((entry) => entry.id === rider.id);
     if (!option) return "Extra non disponibile per questo attaccante.";
@@ -1735,7 +1741,7 @@ export function pcAttackPreview({
     if (option.fixedAmount!=null && Number(rider.amount)!==option.fixedAmount) return "Verifica il bonus dell’Ira.";
     if (option.slotLevels && !option.slotLevels.includes(rider.slotLevel)) return `${option.label}: scegli il livello dello slot.`;
     return option.types.includes(rider.type) ? "" : `${option.label}: scegli il tipo di danno.`;
-  }).find(Boolean) || "";
+  }).find(Boolean) || "");
   // The second creature: Green-Flame Blade's fire or an activation's die (Sweeping Attack, Slashing Flourish, Wails
   // from the Grave). One per attack; its own defenses, its own hit points.
   const wovenSecondary = wovenOption?.secondary && weaponCantrip?.secondary?.targetId
@@ -1934,7 +1940,9 @@ export function buildPcAttackMutation({
   // Riders are checked against the live attacker, target and turn: the console may be stale.
   const furyHit=ATTACK_HITS.has(outcome) && sourceMeta.initiativeCard?.characterBuild?.some(c=>c.subclassId===ZEALOT);
   const options = riderRequests.length || furyHit ? riderOptionsFor(attack, { sourceItem, targetItem, turnState, monkMode }) : [];
-  if (furyHit && options.some(o=>o.mandatory) && !riderRequests.some(r=>r?.id===DIVINE_FURY))
+  const dreadError=dreadDamage(monkMode,outcome,riderRequests);
+  if (dreadError) throw new Error(dreadError);
+  if (furyHit && options.some(o=>o.id===DIVINE_FURY && o.mandatory) && !riderRequests.some(r=>r?.id===DIVINE_FURY))
     throw new Error("Applica Furia Divina al primo colpo con arma.");
   const chosenRiders = riderRequests.map((request) => {
     const option = options.find((entry) => entry.id === request?.id);
@@ -2141,7 +2149,7 @@ export function buildPcAttackMutation({
   const targetName = targetItem.name || targetItem.id;
   // Only the uses of the current turn are kept: the field never grows past one turn.
   const newUses = turn ? chosenRiders.filter((rider) => rider.option.limit).map((rider) => ({
-    riderId: rider.id, turnKey: turn.turnKey, ...(rider.option.limit.scope === "target" || (rider.id===SNEAK && suddenStrike(sourceMeta.initiativeCard)) ? { targetId: targetItem.id } : {}),
+    riderId: rider.id, turnKey: turn.turnKey, ...(rider.id===DREAD && dreadMode(monkMode)?{dreadMode:monkMode}:{}), ...(rider.option.limit.scope === "target" || (rider.id===SNEAK && suddenStrike(sourceMeta.initiativeCard)) ? { targetId: targetItem.id } : {}),
   })) : [];
   if (naturalHeal) newUses.push({riderId:BITE,turnKey:turn.turnKey});
   const riderUses = [...currentRiderUses(sourceMeta, turn?.turnKey), ...newUses, ...activationPlan.uses];
@@ -2151,6 +2159,9 @@ export function buildPcAttackMutation({
     version: PC_ATTACK_STATE_VERSION,
     lastAttack: {
       ...(pcAttackMagicArrow(attack,sourceMeta.initiativeCard) && !attack.mode && !useReaction ? {magicArrow:true} : {}),
+      ...(turn?.actorId===sourceItem.id && outcome==="miss" && !attack.mode && !attack.cantrip && !attack.spell &&
+        !attack.spellAttack && !attack.source && !weaponCantrip && attack.id!==BOLT && !pcAttackSave(attack) &&
+        getEnabledClassFeatureIds(sourceMeta.initiativeCard || {}).has(STALKER) ? {stalkerMiss:true} : {}),
       attackInstanceId, quickActionId: attack.id, targetId: targetItem.id, outcome, ...(attack.cantrip ? { spellId: attack.cantrip.spellId } : {}),
       ...(attack.spell ? { spellId: attack.spell.spellId } : {}), ...(turn ? { round: turn.round, turnKey: turn.turnKey } : {}),
     },
@@ -2457,7 +2468,7 @@ export function buildPcAttackMutation({
         ...burstRows.filter((row) => row.change.changed && row.item.id !== sourceItem.id).map((row) => targetProfileAssert(row.item)),
       ],
       // A use counted per turn belongs to the turn the GM saw: a turn change before the commit refuses it.
-      ...(newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || monk.markBonus || ((naturalAttack(attack.id) || isBlade(attack.id)) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" || hunterModes.includes(monkMode) || monkMode==="horde" || monkMode==="giant-killer" || monkMode==="companion" || monkMode==="with-companion" || slayer.record ? { sceneMetadataPreconditions: [
+      ...(newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || monk.markBonus || ((naturalAttack(attack.id) || isBlade(attack.id)) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" || hunterModes.includes(monkMode) || monkMode==="horde" || monkMode==="giant-killer" || monkMode==="companion" || monkMode==="with-companion" || dreadMode(monkMode) || monkMode==="stalker" || slayer.record ? { sceneMetadataPreconditions: [
         { key: STATE_KEY, field: "round", value: turnState?.round },
         { key: STATE_KEY, field: "current", value: turnState?.current },
       ] } : {}),

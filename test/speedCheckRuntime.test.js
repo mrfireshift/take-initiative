@@ -1128,3 +1128,22 @@ test("R6b · il compagno si muove nel turno del Ranger, con Scatto proprio e sen
   assert.equal(env.snapshot.totalMeters,0);
   assert.equal(env.snapshot.speedMeters,9);
 });
+
+test("R7a · Imboscata al primo turno del Ranger, anche in prelettura. Nessun doppione con il comando del GM",async()=>{
+  const hero=token();
+  const id="ranger-cacciatore-delle-tenebre-imboscata-terrificante";
+  hero.metadata[META_KEY].initiativeCard.diagnosticFeatures=[{id,name:"Imboscata Terrificante"}];
+  const api=await runtime({items:[hero,token("ally")]});
+  await ready();
+  assert.equal(env.snapshot.speedMeters,12);
+  await metadataEdit(meta=>{meta.conditions={instances:[{id:"dread",effectId:id,condition:"Imboscata Terrificante",
+    mechanics:{movement:{addMeters:3}}}]};});
+  assert.equal(env.snapshot.speedMeters,12);
+  await metadataEdit(meta=>{meta.conditions={instances:[]};});
+  assert.equal(env.snapshot.speedMeters,12);
+  const next={...turn,round:2};
+  api.prewarmSpeedCheckTurn(next);
+  env.turn=next;
+  api.syncSpeedCheckTurn(next);
+  await until(()=>env.snapshot?.speedMeters===9);
+});

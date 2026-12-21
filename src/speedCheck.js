@@ -6,6 +6,7 @@ import { getInitiativeCard, loadInitiativeCard } from "./initiativeCards.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { classFeaturePassiveMovementMechanics } from "./classFeatureCore.js";
 import { getConditionInstances } from "./conditions.js";
+import { ambushMovement } from "./rangerGloom.js";
 import { monsterSpeedsMovementInstance } from "./monsterProfileCore.js";
 import {
   proneStandingCostMeters,
@@ -394,7 +395,7 @@ const MOBILE_DASH_INSTANCE = Object.freeze({ id: "feat-mobile-dash", effectId: M
   mechanics: Object.freeze({ movement: Object.freeze({ ignoreDifficultTerrain: true }) }) });
 const turnDashCount = (state) => (Number(state?.dashCount) || 0) + (Number(state?.actionDashCount) || 0);
 
-function conditionSpeedForItem(item, baseSpeedMeters, preferredMode = "walk", speedProfile = null) {
+function conditionSpeedForItem(item, baseSpeedMeters, preferredMode = "walk", speedProfile = null, turnKey = "") {
   const meta = item?.metadata?.[META_KEY] || {};
   const conditions = meta.conditions || {};
   const spells = meta[SPELLS_META_KEY] || [];
@@ -417,7 +418,7 @@ function conditionSpeedForItem(item, baseSpeedMeters, preferredMode = "walk", sp
   const instances = [
     ...passiveFeatureInstances,
     ...(statblockSpeeds ? [statblockSpeeds] : []),
-    ...getConditionInstances(conditions),
+    ...ambushMovement(getConditionInstances(conditions),features,item.id,turnKey),
   ];
   const resolved = {...resolveConditionSpeed(baseSpeedMeters, instances, spells, preferredMode),secondStory:secondStory(features)};
   if (!features.some((feature) => feature?.id === MOBILE_FEATURE_ID)) return resolved;
@@ -605,6 +606,7 @@ async function applyConditionSpeedItem(item, { refreshProfile = false } = {}) {
     baseSpeedMeters,
     state.activeMode,
     state.speedProfile,
+    state.turnKey,
   );
   // The speed was taken off the card: no tracking from now on, not a token that cannot move until its next turn.
   if (refreshProfile && !resolved.hasMovementModes && currentTurn) {
@@ -704,6 +706,7 @@ function applyPersistedMovementItem(item) {
     movementState.baseSpeedMeters,
     payload.activeMode || movementState.activeMode,
     movementState.speedProfile,
+    movementState.turnKey,
   );
   applyResolvedMovementState(movementState, resolved, totalMeters);
   movementState.climbing = item?.metadata?.[META_KEY]?.[CLIMBING_META_FIELD] === true;
@@ -927,6 +930,7 @@ async function loadMovementState(turn, { itemId: requestedItemId = "", boardToke
       baseSpeedMeters,
       startingMovementMode(persisted, turnKey, meta.attitude),
       profile,
+      turnKey,
     );
   if (!resolvedSpeed.hasMovementModes) {
     return { turnKey, itemId, sceneEpoch, generation, disabled: true, path: [] };
