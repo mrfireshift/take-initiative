@@ -57,6 +57,7 @@ export function shouldAnnounceRelentlessRage({
   currentRound = null,
 } = {}) {
   return isZeroHPTransition(beforeItem, afterItem)
+    && !speciesHpTargetDead(itemMeta(afterItem))
     && relentlessRageIsEnabled(afterItem)
     && rageIsActive(afterItem, currentRound);
 }
@@ -115,6 +116,11 @@ export function relentlessEnduranceNotice({
   };
 }
 
+export function rageSaveDC(item) {
+  const dc=itemMeta(item).rageSaveDC;
+  return Number.isSafeInteger(dc) && dc>=10 && dc%5===0 ? dc : 10;
+}
+
 export function relentlessRageNotice({
   item,
   activationId,
@@ -129,10 +135,10 @@ export function relentlessRageNotice({
     ...(String(turnKey || "").trim() ? { turnKey: String(turnKey).trim() } : {}),
     timing: "damage",
     effectName: "Ira Implacabile",
-    saveLabel: "TS Costituzione CD 10",
+    saveLabel: "TS Costituzione CD "+rageSaveDC(item),
     kind: "effect-reminder",
     eyebrow: "Ira Implacabile",
-    instruction: "A 0 PF durante l'Ira: effettua un TS Costituzione CD 10. Se lo supera, resta a 1 PF; dopo ogni uso la CD aumenta di 5 e un riposo breve o lungo la riporta a 10.",
+    instruction: "A 0 PF puoi restare a 1 PF. In Capacità registra l’esito del TS o la rinuncia. Dopo ogni tentativo la CD aumenta di 5 fino al prossimo riposo.",
     target: {
       id,
       name: name.slice(0, 100),

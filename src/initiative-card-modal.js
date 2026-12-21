@@ -145,6 +145,8 @@ import { thirdCasterStatus } from "./thirdCaster.js";
 import { colossusReach } from "./transformationTokenSizeCore.js";
 import { coverSave, BULWARK, POWER, MIND, LEAP, MOVING, leapRange } from "./psiWarrior.js";
 import { initiativeCheck } from "./classInitiative.js";
+import { rageSavePending } from "./hpConditionRulesCore.js";
+import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { classSaveHints } from "./barbarianCore.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
@@ -189,6 +191,7 @@ import {
   useMercy,
   toggleSunShield,
   usePsiPower,
+  resolveRelentlessRage,
   regainSuperiority,
   resolveMonkPrivilege,
   applyMonkDiscipline,
@@ -3380,7 +3383,7 @@ function renderClassFeatures() {
       : [classFeatureEmpty("Nessuna risorsa da tracciare.")]
   ));
   const restActions = $("classFeatureRestActions");
-  restActions.hidden = !isGM || !resources.length;
+  restActions.hidden = !isGM || (!resources.length && !currentMeta?.rageSaveDC);
   restActions.replaceChildren(...(restActions.hidden ? [] : buildRestActions("classFeatureRunStatus").childNodes));
 
   $("classFeatureActive").replaceChildren(...(
@@ -3563,6 +3566,7 @@ function renderClassFeatures() {
           status.textContent = intervention ? "Intervento del GM sulla creatura selezionata" : coverage?.notes || (referenceOnly
             ? "Promemoria Descrittivo"
             : "Non ancora automatizzata: gestione manuale al tavolo");
+          if (feature.id===RELENTLESS_RAGE_FEATURE_ID) status.textContent+=" CD attuale "+rageSaveDC(item)+".";
           if (feature.id===COURT) {
             const social=courtierPersuasion(profile);
             if (social?.bonus!=null) status.textContent+=" Persuasione "+signedText(social.bonus)
@@ -3655,6 +3659,14 @@ function renderClassFeatures() {
         if (isGM && feature.id===MIND && stillnessChoices(item).length) {
           appendFeatureControl(classFeatureButton("Inizio turno · spendi un dado","Termina tutti gli effetti di fascino e paura",
             ()=>usePsiPower(item.id,MIND),"Terminati fascino e paura."));
+        }
+        if (isGM && feature.id===RELENTLESS_RAGE_FEATURE_ID &&
+            rageSavePending(currentMeta,currentMeta?.conditions?.instances ?? currentMeta?.conditions)) {
+          const dc=rageSaveDC(item);
+          for (const [choice,label,message] of [["passed","TS superato · 1 PF","Resta a 1 PF."],
+            ["failed","TS fallito","Ira terminata a 0 PF."],["decline","Rinuncia","Ira terminata senza aumentare la CD."]])
+            appendFeatureControl(classFeatureButton(label,"Ira Implacabile · TS Cos CD "+dc,
+              ()=>resolveRelentlessRage(item.id,choice,dc),message));
         }
         if (isGM && feature.id===TIRELESS) {
           appendFeatureControl(classFeatureButton("Ho tirato iniziativa · +1 Spirito Combattivo","Solo a riserva vuota",

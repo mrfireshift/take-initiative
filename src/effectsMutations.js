@@ -30,6 +30,7 @@ import {
 } from "./saveSpellOperationsCore.js";
 import { catalogSpellApplicationOperations } from "./spellLifecycleOperationsCore.js";
 import {
+  rageSavePending,
   resolveZeroHPUnconsciousAction,
   resolveDamageEndsConditionRemovals,
   ZERO_HP_UNCONSCIOUS_TYPE,
@@ -1874,6 +1875,13 @@ export async function prepareEffectsMutation(operations = [], {
   const hpItemsById = new Map(hpProjectedItems.map((item) => [item.id, item]));
   const instantDeathIds = new Set();
   const rageDamage = new Set();
+  const awaitingSave = new Set();
+  function deferRageConsequences(id,meta,hp,hpMax) {
+    if (hp!==0 || instantDeathIds.has(id) ||
+        !rageSavePending({...meta,hp,hpMax},getConditionInstances(meta.conditions || {}))) return false;
+    awaitingSave.add(id);
+    return true;
+  }
   // Trasformazioni, lotto W5b: the creatures whose form a write of this command brought to 0 HP.
   const revertedIds = new Set();
   const zeroHpBoardTokenIds = new Set();
@@ -1974,7 +1982,7 @@ export async function prepareEffectsMutation(operations = [], {
         || beforeTempHp!==plannedUpdate.priorTempHp)) {
         return {status:EFFECTS_MUTATION_STATUS.CONFLICT,reason:"invalid-hp-target",conflicts:[{itemId:item.id}]};
       }
-      if (!boardToken && !delayed) {
+      if (!boardToken && !delayed && !deferRageConsequences(item.id,meta,update.hp,update.hpMax)) {
         planZeroHpConcentrationBreak(item, meta.hp, update.hp, hpOperations);
         planZeroHpGrappleRelease(item, meta.hp, update.hp, hpOperations, sceneItems);
       }
@@ -2061,8 +2069,10 @@ export async function prepareEffectsMutation(operations = [], {
     const deathSaveFields = planDeathSaveHpWrite(hpItem, { hp, hpMax, tempHp: patchTempHp, hpIntent: patch.hpIntent,
       hpIntents: patch.hpIntents }, hpOperations, instantDeathIds);
     if (Object.keys(deathSaveFields).length) hpPatches.push({ id: patch.id, fields: deathSaveFields });
-    planZeroHpConcentrationBreak(item, hpMeta.hp, hp, hpOperations);
-    planZeroHpGrappleRelease(item, hpMeta.hp, hp, hpOperations, sceneItems);
+    if (!deferRageConsequences(item.id,hpMeta,hp,hpMax)) {
+      planZeroHpConcentrationBreak(item, hpMeta.hp, hp, hpOperations);
+      planZeroHpGrappleRelease(item, hpMeta.hp, hp, hpOperations, sceneItems);
+    }
     // After a return, Privo di sensi follows the creature's own HP (the writer's own, read on the form, goes below).
     if (shaped) {
       item.metadata[META_KEY] = { ...hpMeta, hp, hpMax };
@@ -2092,13 +2102,14 @@ export async function prepareEffectsMutation(operations = [], {
   for (const id of instantDeathIds) hpOperations.push(...temporaryFormPillRemovals(id, hpItemsById.get(id)?.metadata?.[META_KEY]));
   // Instant death: Morto, not Privo di sensi (neither the coordinator's nor one a writer adds with its HP, as a
   // reminder's damage does).
-  if (instantDeathIds.size) {
+  // A writer may have requested the automatic pill directly (spell areas and reminders).
+  if (instantDeathIds.size || awaitingSave.size) {
     for (let index = hpOperations.length - 1; index >= 0; index -= 1) {
       const operation = hpOperations[index];
       const zeroHpUnconscious = operation?.type === "condition:add"
         && operation.options?.type === ZERO_HP_UNCONSCIOUS_TYPE;
       if (operation?.type !== "condition:reconcile-zero-hp" && !zeroHpUnconscious) continue;
-      const targetIds = uniqueIds(operation.targetIds).filter((id) => !instantDeathIds.has(id));
+      const targetIds = uniqueIds(operation.targetIds).filter((id) => !instantDeathIds.has(id) && !awaitingSave.has(id));
       if (targetIds.length) hpOperations[index] = { ...operation, targetIds };
       else hpOperations.splice(index, 1);
     }
@@ -2258,6 +2269,20 @@ export async function prepareEffectsMutation(operations = [], {
   if (endedRages.length) {
     effectsOperations.push(prepareOperation({type:"condition:remove-instances",removals:endedRages}));
     plan = buildEffectsMutationPlan(sceneItems.map(normalizedSceneItem),effectsOperations,planOptions);
+  }
+  // Also covers manual dismissal or expiry while the table is deciding the save.
+  const fallen=[];
+  for (const change of plan.changes || []) {
+    if (!change.fields?.conditions) continue;
+    const meta=hpItemsById.get(change.id)?.metadata?.[META_KEY];
+    if (meta?.hp!==0 || !rageSavePending(meta,getConditionInstances(meta.conditions || {}))) continue;
+    if (resolveZeroHPUnconsciousAction(meta,change.after.conditions).add) fallen.push(change.id);
+  }
+  if (fallen.length) {
+    effectsOperations.push(prepareOperation({type:"condition:add",targetIds:fallen,conditionName:"Privo di sensi",
+      options:{type:ZERO_HP_UNCONSCIOUS_TYPE,expiry:{mode:"manual"}}}),
+      prepareOperation({type:"condition:automate",subjectIds:fallen}));
+    plan=buildEffectsMutationPlan(sceneItems.map(normalizedSceneItem),effectsOperations,planOptions);
   }
   const patchedPlan = applyMetadataPatchesToPlan(
     plan,

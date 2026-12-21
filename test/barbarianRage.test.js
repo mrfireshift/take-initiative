@@ -281,3 +281,102 @@ test("BA3b · Critico Brutale somma solo dadi dell’arma, indipendente dall’I
     assert.equal(extra(),0);
   }
 });
+
+const {relentlessRageNotice,shouldAnnounceRelentlessRage}=await import("../src/classFeatureReminderCore.js");
+const {isDyingPC}=await import("../src/deathSaveCore.js");
+const rageDC=()=>relentlessRageNotice({item:items[0],activationId:"hit"}).saveLabel;
+const zero=()=>meta("b").conditions.instances.some(c=>c.type==="hp-zero");
+async function atZero({patch=false,damage=18}={}) {
+  await scene(11);
+  meta("b").initiativeCard.enabledClassFeatureIds.push(rage+"-implacabile");
+  await use();
+  const beforeItem=structuredClone(items[0]);
+  const hpIntent={mode:"damage",amount:damage};
+  if (patch) await apply([{type:"condition:add",targetIds:["b"],conditionName:"Privo di sensi",options:{type:"hp-zero"}}],
+    {metadataPatches:[{id:"b",fields:{hp:{value:0}},hpIntent}]});
+  else await apply([{type:"hp:set",updates:[{itemId:"b",hp:0,hpMax:40,hpIntent}]}]);
+  return shouldAnnounceRelentlessRage({beforeItem,afterItem:items[0]});
+}
+const resolveRage=(choice,dc=10)=>runtime.resolveRelentlessRage("b",choice,dc);
+
+test("BA4a · Ira Implacabile, successo, nuova CD, altro danno e Annulla",async()=>{
+  for (const patch of [false,true]) {
+    assert.ok(await atZero({patch}));
+    assert.equal(zero(),false);
+    assert.ok(!isDyingPC(meta("b"),meta("b").conditions.instances));
+    await resolveRage("passed");
+    assert.equal(meta("b").hp,1);
+    assert.ok(active());
+    assert.match(rageDC(),/CD 15/);
+    await assert.rejects(resolveRage("passed",15));
+    await undo();
+    assert.equal(meta("b").hp,0);
+    assert.match(rageDC(),/CD 10/);
+    await resolveRage("passed");
+    await apply([{type:"hp:set",updates:[{itemId:"b",hp:0,hpMax:40,hpIntent:{mode:"damage",amount:1}}]}]);
+    await assert.rejects(resolveRage("passed",10));
+    await resolveRage("passed",15);
+    assert.match(rageDC(),/CD 20/);
+  }
+});
+test("BA4a · fallimento o rinuncia, conseguenze a 0 e morte sul colpo",async()=>{
+  for(const choice of ["failed","decline","end"]) {
+    await atZero();
+    if(choice==="end") await runtime.deactivateClassFeature("b",active().instanceId);
+    else await resolveRage(choice);
+    assert.equal(meta("b").hp,0);
+    assert.ok(zero());
+    assert.ok(!active());
+    assert.ok(isDyingPC(meta("b"),meta("b").conditions.instances));
+    assert.match(rageDC(),choice==="failed"?/CD 15/:/CD 10/);
+    await undo();
+    assert.ok(active());
+    assert.equal(zero(),false);
+    assert.match(rageDC(),/CD 10/);
+  }
+  assert.equal(await atZero({damage:58}),false);
+  assert.ok(meta("b").conditions.instances.some(c=>c.condition==="Morto"));
+  await assert.rejects(resolveRage("passed"));
+});
+test("BA4a · entrambi i riposi azzerano la CD, anche in gruppo e con Annulla",async()=>{
+  for(const group of [false,true]) for(const long of [false,true]) {
+    await atZero();
+    await resolveRage("passed");
+    if (group) await runtime.takeGroupRest({sourceIds:["b"],longRest:long});
+    else await (long?runtime.resetClassFeatureResources:runtime.shortRestClassFeatureResources)("b");
+    assert.match(rageDC(),/CD 10/);
+    await undo();
+    assert.match(rageDC(),/CD 15/);
+  }
+});
+
+test("BA4a · una presa termina solo se il Barbaro perde i sensi",async()=>{
+  for(const choice of ["passed","failed"]) {
+    await scene(11);
+    meta("b").initiativeCard.enabledClassFeatureIds.push(rage+"-implacabile");
+    await use();
+    meta("t").conditions={instances:["Afferrato","Trattenuto"].map(condition=>({id:condition,active:true,
+      condition,sourceId:"b",sourceName:"Barbaro",expiry:{mode:"manual"}}))};
+    const held=()=>meta("t").conditions?.instances?.length || 0;
+    await apply([{type:"hp:set",updates:[{itemId:"b",hp:0,hpMax:40,hpIntent:{mode:"damage",amount:18}}]}]);
+    assert.equal(held(),2);
+    await resolveRage(choice);
+    assert.equal(held(),choice==="passed"?2:0);
+    await undo();
+    assert.equal(held(),2);
+  }
+});
+
+test("BA4a · l’archivio segue la CD fra scene e conserva gli effetti locali",async()=>{
+  const {actorStateFromMeta,actorStateRestoreMeta,sameActorState}=await import("../src/actorStateArchiveCore.js");
+  await atZero();
+  await resolveRage("passed");
+  const saved=actorStateFromMeta(meta("b"));
+  const local={hp:40,hpMax:40,attitude:"pc"};
+  assert.equal(saved.rageSaveDC,15);
+  assert.ok(!sameActorState(saved,{...saved,rageSaveDC:20}));
+  const next=actorStateRestoreMeta(local,saved);
+  assert.equal(next.rageSaveDC,15);
+  assert.equal(next.conditions,undefined);
+  assert.equal(actorStateRestoreMeta(next,actorStateFromMeta(local)).rageSaveDC,undefined);
+});

@@ -36,6 +36,8 @@ import {
   runEffectsMutation,
 } from "./effectsMutations.js";
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
+import { rageSavePending } from "./hpConditionRulesCore.js";
+import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { RECKLESS, checkReckless } from "./barbarianCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
@@ -1945,6 +1947,29 @@ export async function usePsiPower(sourceId,id) {
   if (id===MIND) await refreshConditionLabels([sourceId]);
 }
 
+export async function resolveRelentlessRage(sourceId,choice,dc) {
+  const sceneEpoch=currentSceneEpoch();
+  const [item]=await OBR.scene.items.getItems([sourceId]);
+  const meta=item?.metadata?.[META_KEY] || {};
+  const pills=conditionInstancesForMeta(meta);
+  if (!item || !rageSavePending(meta,pills) || !getEnabledClassFeatures(getInitiativeCard(item)).some(f=>f.id===RELENTLESS_RAGE_FEATURE_ID)
+      || dc!==rageSaveDC(item) || !["passed","failed","decline"].includes(choice)) throw new Error("Ira Implacabile non disponibile o CD cambiata.");
+  const rage=pills.find(c=>c.active!==false && c.effectId==="barbaro-ira");
+  const passed=choice==="passed";
+  const fields={};
+  for (const key of [CLASS_FEATURE_STATE_FIELD,"initiativeCard","rageSaveDC",...(!passed ? ["hp"] : [])])
+    fields[key]={mode:"assert",expected:metadataFieldExpectation(meta,key)};
+  if (choice!=="decline") fields.rageSaveDC={mode:"set",value:dc+5,expected:fields.rageSaveDC.expected};
+  const action=passed ? {type:"hp:set",updates:[{itemId:sourceId,hp:1,hpMax:meta.hpMax,tempHp:meta.tempHp,
+    hpIntent:{mode:QUICK_HP_MODES.HEAL,amount:1,eventId:classFeatureStateOperationId("rage-save")},
+    expectedHP:metadataFieldExpectation(meta,"hp"),expectedHPMax:metadataFieldExpectation(meta,"hpMax")}]}
+    : {type:"condition:remove-instances",removals:[{itemId:sourceId,instanceId:rage.id}]};
+  const label=choice==="decline" ? "rinuncia" : "TS Cos CD "+dc+(passed ? " superato" : " fallito");
+  requireAppliedEffectsMutation(await runEffectsMutation([action],{sceneEpoch,kind:"class-feature",label:"Ira Implacabile · "+label,
+    targetIds:[sourceId],metadataPatches:[{id:sourceId,fields}]}));
+  await refreshConditionLabels([sourceId]);
+}
+
 export async function regainSuperiority(sourceId,featureId) {
   const sceneEpoch=currentSceneEpoch();
   const [actor]=await OBR.scene.items.getItems([sourceId]);
@@ -3171,6 +3196,11 @@ export async function shortRestClassFeatureResources(sourceId, { meditated = fal
   return resetCharacterResources(sourceId, { shortRest: true, meditated });
 }
 
+function resetRageSave(item) {
+  const meta=item.metadata?.[META_KEY];
+  return meta?.rageSaveDC ? [{id:item.id,fields:{rageSaveDC:{mode:"delete",expected:metadataFieldExpectation(meta,"rageSaveDC")}}}] : [];
+}
+
 function restPools(item, profile, shortRest, meditated) {
   return characterResourcePools(item, profile).filter(pool =>
     (pool.id !== KI_POOL || meditated === true) &&
@@ -3184,9 +3214,10 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated 
   // A short rest restores the pools that come back with it at the character's level (Pact Magic, ki, Channel
   // Divinity...); the long rest, every pool.
   const pools = restPools(sourceItem, profile, shortRest, meditated);
-  if (!pools.length) return null;
+  const metadataPatches=resetRageSave(sourceItem);
+  if (!pools.length && !metadataPatches.length) return null;
   const operationId = classFeatureStateOperationId(shortRest ? "short-rest" : "reset-resources");
-  const mutation = await runEffectsMutation([{
+  const mutation = await runEffectsMutation(pools.length ? [{
     type: "class-feature:reset-resources",
     operationId,
     sourceId,
@@ -3194,11 +3225,12 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated 
     characterBuild: profile.characterBuild,
     abilityModifiers: profile.abilityModifiers,
     poolIds: pools.map((pool) => pool.id),
-  }], {
-    kind: "class-feature",
+  }] : [], {
+    kind: "class-feature", metadataPatches,
     label: shortRest ? "Riposo breve: risorse ripristinate" : "Risorse di classe ripristinate",
     targetIds: [sourceId],
   });
+  if (!pools.length) return requireAppliedEffectsMutation(mutation);
   return requireClassFeatureStateMutation(mutation, operationId);
 }
 
@@ -3214,12 +3246,14 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
   if (!members.length) throw classFeatureError("source-not-found");
   const itemsById = new Map(sceneItems.map((item) => [item.id, item]));
   const resourceOperations = [];
+  const metadataPatches=[];
   const preparingIds = [];
   const wards = [];
   for (const member of members) {
     if (!groupRestBenefits(member, longRest)) continue;
     const item = itemsById.get(member.id);
     const profile = getInitiativeCard(item);
+    metadataPatches.push(...resetRageSave(item));
     const pools = restPools(item, profile, !longRest, meditated.has(member.id));
     if (longRest) wards.push(...tranquilityRest(member.id, item.metadata?.[META_KEY]?.conditions,
       getEnabledClassFeatures(profile).some(f=>f.id===TRANQUILITY)));
@@ -3248,10 +3282,11 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     ...wards,
   ];
   const label = `${longRest ? "Riposo lungo" : "Riposo breve"} del gruppo · ${members.length} PG`;
-  if (!operations.length) return { historyEntryId: "", members, hpUpdates, restoredIds: [], preparingIds, label };
+  if (!operations.length && !metadataPatches.length) return { historyEntryId: "", members, hpUpdates, restoredIds: [], preparingIds, label };
   const mutation = await runEffectsMutation(operations, {
     history: true,
     kind: "rest",
+    metadataPatches,
     label,
     targetIds: members.map((member) => member.id),
   });

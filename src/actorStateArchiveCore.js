@@ -3,6 +3,7 @@
 // { resources, tempHp, deathSaves, updatedAt }
 // - resources: classFeatureState.resources of the token (spell slots, Pact slots, class and feat resources);
 // - tempHp: the temporary hit points (meta.tempHp);
+// - rageSaveDC: the DC reached after using Relentless Rage, until the next rest;
 // - deathSaves: the death save tally (meta.deathSaves);
 // - attitude: the character's faction, only PG («pc») or ally (lot S1 of docs/STUDIO_COSA_SEGUE_IL_PERSONAGGIO.md).
 //   A token that turns neutral or an enemy in a scene keeps that change in the scene; the archive keeps PG or ally, and
@@ -23,7 +24,7 @@ export const ACTOR_STATE_ARCHIVE_SECTION = "state";
 // The active spells a token holds, inside its plugin metadata (spells.js).
 const SPELLS_FIELD = `${ID}/spells`;
 // The fields of the token's plugin metadata whose change may change the state.
-export const ACTOR_STATE_META_FIELDS = Object.freeze([CLASS_FEATURE_STATE_FIELD, "tempHp", DEATH_SAVES_FIELD, "attitude", "conditions",
+export const ACTOR_STATE_META_FIELDS = Object.freeze([CLASS_FEATURE_STATE_FIELD, "rageSaveDC", "tempHp", DEATH_SAVES_FIELD, "attitude", "conditions",
   SPELLS_FIELD]);
 // Lot S1: the factions the archive remembers for a character.
 const REMEMBERED_ATTITUDES = new Set(["pc", "ally"]);
@@ -149,6 +150,7 @@ export function actorStateFromMeta(meta = {}) {
   const attitude = rememberedActorAttitude(source.attitude);
   return {
     resources: sortedResources(normalizeClassFeatureState(source[CLASS_FEATURE_STATE_FIELD]).resources),
+    ...(Number.isSafeInteger(source.rageSaveDC) && source.rageSaveDC>10 && source.rageSaveDC%5===0 ? {rageSaveDC:source.rageSaveDC} : {}),
     tempHp: nonNegativeInteger(source.tempHp),
     deathSaves: tally(source[DEATH_SAVES_FIELD]),
     ...(attitude ? { attitude } : {}),
@@ -161,6 +163,7 @@ export function normalizeActorStateValue(value) {
   if (!plainObject(value)) return null;
   const state = actorStateFromMeta({
     [CLASS_FEATURE_STATE_FIELD]: { resources: plainObject(value.resources) ? value.resources : {} },
+    rageSaveDC: value.rageSaveDC,
     tempHp: value.tempHp,
     [DEATH_SAVES_FIELD]: value.deathSaves,
     attitude: value.attitude,
@@ -176,8 +179,8 @@ export function sameActorState(left, right) {
   const a = normalizeActorStateValue(left);
   const b = normalizeActorStateValue(right);
   if (!a || !b) return a === b;
-  return JSON.stringify([a.resources, a.tempHp, a.deathSaves, a.attitude || "", a.carriedEffects ?? null])
-    === JSON.stringify([b.resources, b.tempHp, b.deathSaves, b.attitude || "", b.carriedEffects ?? null]);
+  return JSON.stringify([a.resources, a.rageSaveDC, a.tempHp, a.deathSaves, a.attitude || "", a.carriedEffects ?? null])
+    === JSON.stringify([b.resources, b.rageSaveDC, b.tempHp, b.deathSaves, b.attitude || "", b.carriedEffects ?? null]);
 }
 
 /**
@@ -211,6 +214,12 @@ export function actorStateRestoreMeta(meta = {}, value = null, { appeared = fals
       };
       changed = true;
     }
+  }
+
+  if (current.rageSaveDC !== target.rageSaveDC) {
+    if (target.rageSaveDC) next.rageSaveDC = target.rageSaveDC;
+    else delete next.rageSaveDC;
+    changed = true;
   }
 
   if (current.tempHp !== target.tempHp) {

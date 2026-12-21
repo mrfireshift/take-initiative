@@ -21,7 +21,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA1 | Completato | CA con o senza scudo, ordine delle classi e velocità in mappa. |
 | BA2 | Completato (BA2a–BA2d) | Ira, azione bonus, durata, concentrazione, attacchi, danni subiti e uscita anticipata. |
 | BA3 | Completato (BA3a–BA3b) | Attacco Irruento, Percezione del Pericolo, Istinto Ferino e dadi di Critico Brutale. |
-| BA4 | Aperto | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
+| BA4 | BA4a completato | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
 | BA5 | Aperto | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
 | BA6 | Aperto | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Aperto | Tre cammini di Xanathar, verificati separatamente. |
@@ -69,3 +69,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - Attivare Attacco Irruento quando si decide il primo attacco nel proprio turno. Dopo il primo tiro registrato, anche mancato, la scelta è chiusa. La console indica il vantaggio in mischia con Forza, condizionale per le vecchie armi senza caratteristica. Chi attacca il Barbaro vede il vantaggio anche a distanza fino all’inizio del prossimo turno del Barbaro.
 - Il critico in mischia aggiunge un dado dell’arma dal 9° livello, due dal 13°, tre dal 17°. Il primo gruppo di dadi della prima componente rappresenta l’arma. Se manca la formula si indica quanti dadi aggiungere. Il tavolo inserisce il totale.
 - [Prove](../../test/barbarianRage.test.js) di attacchi, turni, livelli e Annulla. In Chrome sul VTT un Barbaro di 9° ha attivato Attacco Irruento e visto il vantaggio e 5d6+4 su critico con un’arma da 2d6+4. Entrambe le build riuscite. Su 7760 test, Owlbear ne supera 7751 e ne salta 9, VTT ne supera 7759 e ne salta uno.
+
+## BA4a · Ira Implacabile
+
+- A 0 PF durante l’Ira, se il personaggio non è morto sul colpo, la scheda propone il TS di Costituzione alla CD corrente. Prima dell’esito attendono la perdita dei sensi, il rilascio delle prese e il primo tiro contro la morte. Risolvere prima di proseguire con altri danni.
+- Con successo resta a 1 PF. Fallimento o rinuncia chiudono l’Ira e applicano le conseguenze a 0 PF. La CD parte da 10, aumenta di 5 per tentativo, segue il personaggio fra le scene e si azzera al riposo breve o lungo anche di gruppo. Il caso speciale dello Zelota è previsto in BA7.
+- [Prove](../../test/barbarianRage.test.js) di entrambi i percorsi dei PF, presa, Annulla, riposi e archivio. In Chrome sul VTT un attacco da 20 danni ha portato il Barbaro da 20 a 0 PF. Con «TS superato» è rimasto a 1 PF, CD 15, poi CD 10 dopo il riposo breve. Entrambe le build riuscite. Su 7765 test, Owlbear ne supera 7756 e ne salta 9, VTT ne supera 7764 e ne salta uno.

@@ -1,6 +1,6 @@
 import { ID } from "./constants.js";
 import { conditionKey } from "./conditionRulesCore.js";
-import { resolveZeroHPUnconsciousAction, rollsDeathSaves, shouldPCBeUnconsciousAtZeroHP } from "./hpConditionRulesCore.js";
+import { rageSavePending, resolveZeroHPUnconsciousAction, rollsDeathSaves, shouldPCBeUnconsciousAtZeroHP } from "./hpConditionRulesCore.js";
 import { quickHPStateOf } from "./quickHpCore.js";
 
 // Death saving throws (PHB 2014, p. 197). A PC at 0 HP rolls a d20 at the start of each of its turns:
@@ -68,7 +68,8 @@ export function isStableByDeathSaves(instances = []) {
 export function isDyingPC(meta = {}, instances = []) {
   return shouldPCBeUnconsciousAtZeroHP(meta)
     && !isDeadByDeathSaves(instances)
-    && !isStableByDeathSaves(instances);
+    && !isStableByDeathSaves(instances)
+    && !rageSavePending(meta,instances);
 }
 
 // A PC at 0 HP not yet dead: damage taken now counts on its death saves, though its HP stay at 0.

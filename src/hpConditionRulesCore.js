@@ -24,6 +24,16 @@ export function shouldPCBeUnconsciousAtZeroHP(meta = {}) {
     && hp <= 0;
 }
 
+// Await the Constitution save before applying unconsciousness and releasing grapples.
+export function rageSavePending(meta,instances) {
+  if (!shouldPCBeUnconsciousAtZeroHP(meta) || !Array.isArray(instances)) return false;
+  const card=meta.initiativeCard;
+  if (!card?.characterBuild?.some(c=>c.classId==="barbaro" && c.level>=11) ||
+      (card.classFeaturesConfigured && !card.enabledClassFeatureIds?.includes("barbaro-ira-implacabile"))) return false;
+  return instances.some(c=>c?.active!==false && c?.type==="class-feature" && c.effectId==="barbaro-ira")
+    && !instances.some(c=>c?.active!==false && ["morto","stabile"].includes(conditionKey(c)));
+}
+
 export function resolveZeroHPUnconsciousAction(meta = {}, instances = []) {
   const automaticIds = (Array.isArray(instances) ? instances : [])
     .filter((instance) => instance?.active !== false)
@@ -35,7 +45,7 @@ export function resolveZeroHPUnconsciousAction(meta = {}, instances = []) {
   const dead = (Array.isArray(instances) ? instances : [])
     .some((instance) => instance?.active !== false && conditionKey(instance) === "morto");
   const delayed = Array.isArray(instances) && instances.some(c=>c?.active!==false && c?.effectId===LAST_STAND);
-  const shouldHave = shouldPCBeUnconsciousAtZeroHP(meta) && !dead && !delayed;
+  const shouldHave = shouldPCBeUnconsciousAtZeroHP(meta) && !dead && !delayed && !rageSavePending(meta,instances);
   return {
     shouldHave,
     add: shouldHave && automaticIds.length === 0,
