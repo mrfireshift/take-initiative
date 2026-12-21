@@ -204,7 +204,9 @@ export function withSpellDamageResistance(defenses, item, metaKey) {
 // Active effects (species traits, consumables, buffs) may grant defenses through
 // instance.mechanics.damageDefenses, the same shape as the Actor Profile field; a class feature's pill, from the catalog.
 export function effectDamageDefensesForItem(item, metaKey) {
+  const heavy = item?.metadata?.[metaKey]?.initiativeCard?.barbarianEquipment === "heavy";
   return mergeDamageDefenses(...activeConditionInstances(item, metaKey)
+    .filter(instance => !heavy || instance.type !== CLASS_FEATURE_PILL_TYPE || instance.effectId !== "barbaro-ira")
     .flatMap((instance) => [instance.mechanics?.[DAMAGE_DEFENSES_FIELD], classFeaturePillDamageDefenses(instance)]));
 }
 

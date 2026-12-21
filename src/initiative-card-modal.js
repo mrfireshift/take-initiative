@@ -3455,6 +3455,20 @@ function renderClassFeatures() {
           copy.appendChild(manual);
         }
         row.appendChild(copy);
+        if (feature?.id === "barbaro-ira") {
+          const note = document.createElement("small");
+          note.className = "class-feature-manual";
+          note.textContent = [
+            enabled.some(f=>f.id==="barbaro-ira-persistente")
+              ? "Ira Persistente · l’inattività non la interrompe. Dura al massimo 10 round."
+              : "A fine turno verifica attacchi contro nemici o danni subiti dal turno precedente.",
+            "Termina se perdi i sensi. Non puoi lanciare incantesimi né concentrarti.",
+            profile.barbarianEquipment === "heavy" && "Armatura pesante · niente benefici base dell’Ira.",
+          ].filter(Boolean).join(" ");
+          copy.append(note);
+          if (isGM) row.append(classFeatureButton("Fine Ira · bonus","Termina volontariamente nel tuo turno",
+            ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Ira terminata."));
+        }
         if (isGM && feature?.id === "warlock-suppliche-occulte-sguardo-delle-due-menti") {
           row.append(classFeatureButton("Rinnova", "Conferma l’azione e la permanenza sullo stesso piano.",
             () => activateClassFeature({sourceId:item.id,featureId:feature.id,renewInstanceId:instance.instanceId}),

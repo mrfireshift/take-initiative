@@ -332,6 +332,7 @@ const barbarian = (id, subclassId, enabledClassFeatureIds) => ({ id, name: id, l
 
 test("Rage with Shadowy Tendrils: the 1d12 entered at the table becomes the barbarian's temporary hit points", async () => {
   const SURGE = "barbaro-cammino-della-magia-selvaggia-impeto-selvaggio";
+  scene.metadata[STATE_KEY].order.unshift("wb");
   scene.items.push(barbarian("wb", "barbaro-cammino-della-magia-selvaggia", ["barbaro-ira", SURGE]));
   await classFeatureRuntime.activateClassFeature({ sourceId: "wb", featureId: "barbaro-ira", autoChoiceIds: { [SURGE]: "1" },
     autoChoiceValues: { [SURGE]: 8 } });
@@ -343,10 +344,12 @@ test("Rage with Shadowy Tendrils: the 1d12 entered at the table becomes the barb
 // is the one entered at the table; with none entered, Rage starts alone.
 test("Rage with Wild Surge: the outcome rolled at the table, whatever outcome card the sheet enables", async () => {
   const SURGE = "barbaro-cammino-della-magia-selvaggia-impeto-selvaggio";
+  scene.metadata[STATE_KEY].order.unshift("wf");
   scene.items.push(barbarian("wf", "barbaro-cammino-della-magia-selvaggia", ["barbaro-ira", SURGE, `${SURGE}-risultato-2`]));
   const rolled = await classFeatureRuntime.activateClassFeature({ sourceId: "wf", featureId: "barbaro-ira", autoChoiceIds: { [SURGE]: "7" } });
   assert.deepEqual(rolled.autoResults.map((result) => [result.feature.id, result.instance.choiceId]), [[SURGE, "7"]]);
   assert.ok(conditionNames("wf").some((name) => /Rampicanti/u.test(name)), conditionNames("wf").join(","));
+  scene.metadata[STATE_KEY].order.unshift("wn");
   scene.items.push(barbarian("wn", "barbaro-cammino-della-magia-selvaggia", ["barbaro-ira", SURGE, `${SURGE}-risultato-2`]));
   const open = await classFeatureRuntime.activateClassFeature({ sourceId: "wn", featureId: "barbaro-ira" });
   assert.deepEqual(open.autoResults, [], "no outcome entered: the card of the 2nd is not the roll");
@@ -357,6 +360,7 @@ test("Rage with Wild Surge: the outcome rolled at the table, whatever outcome ca
 // environment, and the Tundra's temporary hit points go to the creatures selected inside its 3 m.
 test("Rage starts Storm Aura with the sheet's environment: the Tundra's temporary hit points within its 3 m", async () => {
   const AURA = "barbaro-cammino-dell-araldo-della-tempesta-aura-tempestosa";
+  scene.metadata[STATE_KEY].order.unshift("sh");
   scene.items.push(barbarian("sh", "barbaro-cammino-dell-araldo-della-tempesta", ["barbaro-ira", AURA, `${AURA}-tundra`]),
     PC("ally", "Ally", 9650, 30, 40, { id: "umano" }));
   selection = ["sh", "ally", "zar"];
@@ -368,6 +372,7 @@ test("Rage starts Storm Aura with the sheet's environment: the Tundra's temporar
 
 test("Rage with Storm Aura and no environment on the sheet: Rage starts, the aura does not, and the GM is told", async () => {
   const AURA = "barbaro-cammino-dell-araldo-della-tempesta-aura-tempestosa";
+  scene.metadata[STATE_KEY].order.unshift("sx");
   scene.items.push(barbarian("sx", "barbaro-cammino-dell-araldo-della-tempesta", ["barbaro-ira", AURA]));
   const rage = await classFeatureRuntime.activateClassFeature({ sourceId: "sx", featureId: "barbaro-ira" });
   assert.deepEqual(rage.autoResults, []);

@@ -164,35 +164,35 @@ test("una capacità a bersaglio può restare attiva su bersagli diversi", () => 
   assert.equal(otherTarget.state.instances.length, 2);
 });
 
-test("Ira Persistente rende indefinita l'istanza di Ira quando la capacità è abilitata", () => {
+test("durata indefinita solo se prevista dai dati e con il privilegio abilitato", () => {
   const feature = {
-    id: "barbaro-ira",
+    id: "effetto",
     trackingMode: "active",
-    duration: { rounds: 10, indefiniteWithFeatureId: "barbaro-ira-persistente" },
+    duration: { rounds: 10, indefiniteWithFeatureId: "estensione" },
   };
-  const withPersistentRage = planClassFeatureActivation({
+  const withExtension = planClassFeatureActivation({
     feature,
     poolsById: new Map(),
     characterBuild: build,
     sourceId: "barbarian",
     targetIds: ["barbarian"],
     currentRound: 4,
-    instanceId: "rage-persistent",
-    enabledFeatureIds: ["barbaro-ira-persistente"],
+    instanceId: "extended",
+    enabledFeatureIds: ["estensione"],
   });
-  assert.equal(withPersistentRage.ok, true);
-  assert.equal(withPersistentRage.instance.expiresRound, null);
+  assert.equal(withExtension.ok, true);
+  assert.equal(withExtension.instance.expiresRound, null);
 
-  const withFiniteRage = planClassFeatureActivation({
+  const withoutExtension = planClassFeatureActivation({
     feature,
     poolsById: new Map(),
     characterBuild: build,
     sourceId: "barbarian",
     targetIds: ["barbarian"],
     currentRound: 4,
-    instanceId: "rage-finite",
+    instanceId: "finite",
   });
-  assert.equal(withFiniteRage.instance.expiresRound, 13);
+  assert.equal(withoutExtension.instance.expiresRound, 13);
 });
 
 test("le mechanics di movimento del piano diventano parte dell'istanza", () => {

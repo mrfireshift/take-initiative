@@ -2252,7 +2252,7 @@ export async function activateClassFeature({
       spellMode: prepared.mode,
     };
   }
-  const { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
+  let { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
   if (feature.id===BULWARK) {
     if (astralState(sourceItem).blocked) throw new Error("Non puoi usare il Baluardo mentre sei incapacitato.");
     const maxTargets=Math.max(1,abilityModifier(profile.abilityModifiers,"int")??1);
@@ -2455,6 +2455,8 @@ export async function activateClassFeature({
         sceneEpoch: originEpoch,
         spendReaction: false,
       }));
+      // Frenzy must attach to the Rage just written, including its bonus action and resource cost.
+      ({ sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature));
     }
   }
 
@@ -2689,7 +2691,7 @@ export async function activateClassFeature({
       kind: "class-feature",
       label: `Capacità: ${feature.name}`,
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(stone?{sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(stone || (feature.id==="barbaro-ira" && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,
@@ -2779,7 +2781,7 @@ export async function activateClassFeature({
 
 // automatic: ended by the plugin in reaction to another entry (classFeatureAuraController.js), not by the GM. Its History
 // entry is undone with the one before it (history.js).
-export async function deactivateClassFeature(sourceId, instanceId, { automatic = false } = {}) {
+export async function deactivateClassFeature(sourceId, instanceId, { automatic = false, voluntary = false } = {}) {
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
   if (!sourceItem) throw classFeatureError("source-not-found");
   const currentState = getClassFeatureState(sourceItem);
@@ -2803,6 +2805,13 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
     String(entry?.featureId || "") === BERSERKER_FRENZY_FEATURE_ID
   );
   const sourceMeta = sourceItem.metadata?.[META_KEY] || {};
+  let bonus = null, turn;
+  if (voluntary) {
+    if (!removedEntries.some(i=>i.instanceId===instanceId && i.featureId==="barbaro-ira")) throw new Error("Ira non attiva.");
+    turn = (await currentTurnState()).state;
+    bonus = monkBonusPlan(sourceItem,turn,"barbaro-ira");
+    if (bonus?.reason) throw new Error(bonus.reason);
+  }
   const frenzyMeta = { conditions: structuredClone(sourceMeta.conditions || {}) };
   for (const entry of endedFrenzyEntries) {
     applyBerserkerFrenzyExhaustion(frenzyMeta, sourceId, entry.instanceId);
@@ -2824,6 +2833,7 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
   const mutation = await runEffectsMutation(operations, {
     kind: "class-feature",
     label: "Capacità terminata",
+    ...(bonus ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turn[field]}))} : {}),
     ...(automatic ? {
       history: { kind: "class-feature", label: "Capacità terminata", payload: { automaticConsequence: true } },
     } : {}),
@@ -2831,6 +2841,8 @@ export async function deactivateClassFeature(sourceId, instanceId, { automatic =
     metadataPatches: [{
       id: sourceId,
       fields: {
+        ...(bonus ? {pcAttackState:{mode:"set",expected:metadataFieldExpectation(sourceMeta,"pcAttackState"),
+          value:{...sourceMeta.pcAttackState,version:1,monkTurn:bonus.next}}} : {}),
         [CLASS_FEATURE_STATE_FIELD]: {
           mode: "set",
           value: plannedRemoval.state,

@@ -5079,7 +5079,6 @@
       "breaksConcentration": true,
       "duration": {
         "rounds": 10,
-        "indefiniteWithFeatureId": "barbaro-ira-persistente",
         "endConditions": [
           "privo_di_sensi",
           "fine_turno_senza_attacco_contro_creatura_ostile_e_senza_danni_dal_turno_precedente",

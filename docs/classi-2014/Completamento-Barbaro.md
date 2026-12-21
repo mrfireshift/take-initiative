@@ -19,7 +19,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | Lotto | Stato | Criterio di verifica |
 |---|---|---|
 | BA1 | Completato | CA con o senza scudo, ordine delle classi e velocità in mappa. |
-| BA2 | Aperto | Ira, azione bonus, durata, concentrazione, attacchi, danni subiti e uscita anticipata. |
+| BA2 | BA2a completato | Ira, azione bonus, durata, concentrazione, attacchi, danni subiti e uscita anticipata. |
 | BA3 | Aperto | Attacco Irruento, Percezione del Pericolo, Istinto Ferino e dadi di Critico Brutale. |
 | BA4 | Aperto | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
 | BA5 | Aperto | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
@@ -34,3 +34,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - In Modifica → Statistiche indicare l’equipaggiamento. La scheda propone 10 + Des + Cos, con altri 2 punti se si usa lo scudo. La CA cambia solo con il pulsante di conferma. Se il Monaco precede il Barbaro rimane la prima Difesa Senza Armatura.
 - Dal 5° livello la mappa aggiunge già 3 m alla velocità indicata. Profilo e controllo sul percorso sospendono il bonus in armatura pesante. Le vecchie schede senza indicazione mantengono il comportamento precedente.
 - [Prove](../../test/barbarianTraining.test.js) di equipaggiamento, ordine delle classi, soglie, modificatori e salvataggio. In Chrome sul VTT la proposta con scudo ha portato la CA da 18 a 17 solo alla conferma, preservando la velocità di 9 m. Entrambe le build riuscite. Su 7744 test, Owlbear ne supera 7735 e ne salta 9, VTT ne supera 7743 e ne salta uno.
+
+## BA2a · Durata e azione bonus
+
+- L’Ira dura al massimo dieci round anche dal 15° livello. Al 20° sono illimitati gli usi. La scheda distingue «Fine Ira · bonus» dalla rimozione amministrativa e controlla il turno prima di spendere. Le resistenze fisiche di base dipendono dall’armatura attuale.
+- Frenesia ora rilegge l’Ira se l’ha avviata direttamente. Prima tentava di collegarsi a uno stato precedente, dopo aver già consumato la risorsa.
+- [Prove](../../test/barbarianRage.test.js) di attivazione, durata, usi, riposi, Frenesia e Annulla. Adeguate al turno del Barbaro le scene delle prove visive e di Tempesta e Magia Selvaggia. In Chrome sul VTT un Barbaro di 15° è passato da 5 a 4 usi e ha terminato l’Ira con l’azione bonus del turno successivo. Entrambe le build riuscite. Su 7747 test, Owlbear ne supera 7738 e ne salta 9, VTT ne supera 7746 e ne salta uno.

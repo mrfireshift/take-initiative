@@ -233,6 +233,7 @@ test("from the sheet: Rage starts with everything the path adds to it, each thin
   assert.equal(await effects.mountEffectsMutationCoordinatorService(), true);
   const rage = async (sourceId, count, picked = [], more = {}) => {
     fresh(sourceId, picked);
+    turnOf([sourceId, "ogre"]);
     await activateClassFeature({ sourceId, featureId: RAGE, ...more });
     if (more.then) await activateClassFeature({ sourceId, ...more.then });
     await until(() => events.length >= count, sourceId);
@@ -268,6 +269,7 @@ test("the loops end with their feature, and whoever reloads finds them", async (
   const loops = (items, wanted) => activeMatchedVisualLifecycles(items, { isFeatureVisual: (value) => value === wanted }).filter((entry) => entry.casterId === "berserker").map((entry) => [entry.lifecycleId, entry.casterId, [...entry.targetIds].sort()]);
   for (const [sourceId, featureId, targetIds] of [["berserker", RAGE, ["berserker"]], ["berserker", MENACE, ["ogre"]]]) {
     fresh(sourceId);
+    turnOf([sourceId, "ogre"]);
     await activateClassFeature({ sourceId, featureId, targetIds });
     await until(() => events.length === 1, featureId);
     const instance = instances(sourceId).find((entry) => entry.featureId === featureId);

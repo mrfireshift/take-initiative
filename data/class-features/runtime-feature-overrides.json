@@ -11,8 +11,7 @@
           "privo_di_sensi",
           "fine_turno_senza_attacco_contro_creatura_ostile_e_senza_danni_dal_turno_precedente",
           "terminazione_volontaria_azione_bonus"
-        ],
-        "indefiniteWithFeatureId": "barbaro-ira-persistente"
+        ]
       },
       "autoActivateFeatureIds": [
         "barbaro-cammino-della-magia-selvaggia-impeto-selvaggio",
