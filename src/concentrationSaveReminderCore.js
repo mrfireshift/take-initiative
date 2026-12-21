@@ -1,3 +1,4 @@
+import { preySaveNote } from "./rangerSlayerDefense.js";
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { companionSave } from "./rangerCompanion.js";
 import { frostBonus } from "./runeKnight.js";
@@ -181,11 +182,14 @@ export function concentrationSaveWarningsForItems({
     if (Number(meta.hpMax) > 0 && Number(meta.hp) <= 0 && !samuraiMarker(item)) continue;
     const sourceId = sourceById.get(text(item.id)) || "";
     const source = sourceId && sourceId !== text(item.id) ? list.find((candidate) => text(candidate?.id) === sourceId) : null;
-    const saveHint = concentrationSaveHint({ bonus: concentrationSaveBonus(item), advantage: featIdsOf(item).has(WAR_CASTER),
+    let saveHint = concentrationSaveHint({ bonus: concentrationSaveBonus(item), advantage: featIdsOf(item).has(WAR_CASTER),
       soulTrinket: carryingTrinket(meta),
       eldritchMind: getEnabledClassFeatures(meta.initiativeCard).some(f =>
         (f.sourceFeatureId || f.id) === "warlock-suppliche-occulte-mente-occulta"),
       disadvantage: !!source && featIdsOf(source).has(MAGE_SLAYER) });
+    const prey=preySaveNote(item,sourceId);
+    if (prey) saveHint={bonus:saveHint?.bonus ?? null,roll:[saveHint?.roll,"+1d6"].filter(Boolean).join(" · "),
+      reason:[saveHint?.reason,prey].filter(Boolean).join(" · ")};
     const warning = buildConcentrationSaveWarning({
       casterId: item.id,
       casterName: item.name || "Token",

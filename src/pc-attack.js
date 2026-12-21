@@ -1,3 +1,4 @@
+import { preySaveNote } from "./rangerSlayerDefense.js";
 import { askGame } from "./gameQuestion.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { hasCapability, spatial, words as platformWords } from "#platform";
@@ -2301,7 +2302,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         && "Manovra Elegante · vantaggio alla prossima prova di Atletica o Acrobazia"].filter(Boolean).join(" · ");
       return note && (item.name || item.id)+" · "+note;
     }).filter(Boolean).join(". ");
-    const signature=JSON.stringify([holds,on,busy,invalidated,squat,strength]);
+    const heldBonus=holds.map(h=>preySaveNote(targetById(h.targetId),sourceId));
+    const escapeBonus=on.map(g=>preySaveNote(presentation.item,g.grapplerId));
+    const signature=JSON.stringify([holds,on,busy,invalidated,squat,strength,heldBonus,escapeBonus]);
     if(signature===grappleSignature) return;
     grappleSignature=signature;
     const actor=actorName();
@@ -2316,13 +2319,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const escapeTitle=(who,dc)=>dc?`${who} supera il TS per sfuggire (CD ${dc})`:`${who} vince la prova contrapposta (Atletica o Acrobazia contro Atletica)`;
     grappleBox.replaceChildren(node("span","Presa","caption"),...(strength?[node("span",strength,"caption")]:[]),
       // Grappler (lot F8-2): «Immobilizza», the new grapple check's success, until the creature is pinned.
-      ...holds.map(hold=>row(`Tiene ${hold.name}`,`${hold.name}: Afferrato da ${actor}`,[
+      ...holds.map((hold,i)=>row(`Tiene ${hold.name}${heldBonus[i]?" · "+heldBonus[i]:""}`,`${hold.name}: Afferrato da ${actor}`,[
         ...(pcGrapplePinOffered(presentation.item,presentation.targets.find(item=>item.id===hold.targetId),hold.instanceId)
           ?[button("Immobilizza",`${actor} immobilizza ${hold.name} (Lottatore). ${PC_GRAPPLE_PIN_NOTE}`,()=>void pinGrapple(hold.targetId,hold.instanceId))]:[]),
         button("Lascia andare",`${actor} lascia andare ${hold.name} (nessuna azione)`,()=>void endGrapple(hold.targetId,hold.instanceId,"release")),
         button("Sfugge",escapeTitle(hold.name),()=>void endGrapple(hold.targetId,hold.instanceId,"escaped")),
         button("Non sfugge",`${hold.name} tenta di sfuggire e resta Afferrato`,()=>void endGrapple(hold.targetId,hold.instanceId,"escape-failed"))])),
-      ...on.map(grab=>row(`Afferrato${grab.name?` da ${grab.name}`:""}${grab.escapeDC?` (CD ${grab.escapeDC})`:""}${squat?" · vantaggio":""}`,
+      ...on.map((grab,i)=>row(`Afferrato${grab.name?` da ${grab.name}`:""}${grab.escapeDC?` (CD ${grab.escapeDC})`:""}${squat?" · vantaggio":""}${escapeBonus[i]?" · "+escapeBonus[i]:""}`,
         `${actor}: Afferrato${grab.name?` da ${grab.name}`:""}${grab.escapeDC?` (CD ${grab.escapeDC} per sfuggire)`:""}${squat?`, con vantaggio (${squat})`:""}`,[
         button("Sfugge",`${escapeTitle(actor,grab.escapeDC)}${squat?` con vantaggio (${squat})`:""}`,()=>void endGrapple(sourceId,grab.instanceId,"escaped")),
         button("Non sfugge",`${actor} tenta di sfuggire e resta Afferrato`,()=>void endGrapple(sourceId,grab.instanceId,"escape-failed"))])));
@@ -3811,7 +3814,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const damage=pcAttackAreaRowDamage(view.rows.find(entry=>entry.id===item.id));
       row.querySelector('[data-area-field="amount"]').textContent=damage?.amount || "";
       // Shield Master (lot F8-1): on a Dexterity save of a damage, no damage with its reaction if it succeeds.
-      const hint=[classSaveNote(item,pcAttackSave(attack)),fearHint(item,attack.monster?.onFail)].filter(Boolean).join(" · ");
+      const hint=[pcAttackSave(attack) && preySaveNote(item,sourceId),classSaveNote(item,pcAttackSave(attack)),fearHint(item,attack.monster?.onFail)].filter(Boolean).join(" · ");
       const notes=[...(hint?[hint]:[]),...(dodgeSaveAdvantage(item,pcAttackSave(attack))?[DODGE_SAVE_NOTE]:[]),
         ...((attack.cantrip || attack.spell) && ambushSources(item).includes(presentation.item.id)?[AMBUSH_NOTE]:[]),
         ...(attack.cantrip && eldritchMarks(item).some(i=>i.sourceId===presentation.item.id)?[STRIKE_NOTE]:[]),
@@ -3888,7 +3891,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const save=onHit.save;
       if(save) {
         const bonus=pcAttackTargetSaveBonus(target,save.ability);
-        const hint=[classSaveNote(target,save.ability),fearHint(target,save.onFail)].filter(Boolean).join(" · ");
+        const hint=[preySaveNote(target,sourceId),classSaveNote(target,save.ability),fearHint(target,save.onFail)].filter(Boolean).join(" · ");
         if(hint) children.push(node("p",hint,"launch-details"));
         children.push(node("p",`${hitSaveLabel({save:save.ability,saveDC:save.dc})}${bonus!==null?` · ${target?.name || "bersaglio"} TS ${bonus>=0?"+":""}${bonus}`:""}`,"launch-details"));
         const outcomes=node("div","","segmented mini");outcomes.setAttribute("role","group");outcomes.setAttribute("aria-label","Tiro salvezza al colpo");

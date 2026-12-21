@@ -27,7 +27,7 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 | R5 | Completato | [Cacciatore](https://dnd5e.wikidot.com/ranger:hunter). Quattro scelte esclusive, attacchi condizionati, difese successive, multiattacco, reazioni ed Elusione. |
 | R6 | Completato | [Signore delle Bestie](https://dnd5e.wikidot.com/ranger:beast-master) del PHB. Legame, bonus e PF del compagno, comandi, movimento, reazioni, progressione 3/7/11/15, condivisione delle magie, sostituzione, cambio scena e recupero. |
 | R7 | Completato | [Cacciatore delle Tenebre](https://dnd5e.wikidot.com/ranger:gloom-stalker). Primo turno, iniziativa, movimento, attacco in più, oscurità, TS, recupero di un mancato e reazione. |
-| R8 | R8a–R8e completati | [Viandante dell’Orizzonte](https://dnd5e.wikidot.com/ranger:horizon-walker) e [Uccisore di Mostri](https://dnd5e.wikidot.com/ranger:monster-slayer). Marchi, danni, conversione di tipo, teletrasporti, informazioni, difese e interruzioni. |
+| R8 | R8a–R8g completati | [Viandante dell’Orizzonte](https://dnd5e.wikidot.com/ranger:horizon-walker) e [Uccisore di Mostri](https://dnd5e.wikidot.com/ranger:monster-slayer). Marchi, danni, conversione di tipo, teletrasporti, informazioni, difese e interruzioni. |
 | R9 | Aperto | Opzioni di Tasha disattivate in partenza. Sostituzioni di Nemico Prescelto, Esploratore Nato, Consapevolezza Primordiale e Nascondersi in Piena Vista. Ampliamento della lista anticipato in R2b, focus, nuovi stili e versatilità. |
 | R10 | Aperto | [Compagno Primordiale](https://dnd5e.wikidot.com/ranger:beast-master) di Tasha. Tre forme, statistiche derivate, comandi alternativi, sostituzione del compagno PHB, ripristino e morte. |
 | R11 | Aperto | [Viandante Fatato](https://dnd5e.wikidot.com/ranger:fey-wanderer) e [Custode degli Sciami](https://dnd5e.wikidot.com/ranger:swarmkeeper). Prove sociali, danni, evocazione, TS, condizioni, movimento, copertura e reazioni. |
@@ -127,7 +127,7 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 ## R8a–R8c · Portali e marchi di Xanathar
 
 - Il GM seleziona i portali conosciuti sulla mappa. La scheda calcola il più vicino entro 1,5 km, distanza e direzione. Anche senza selezione si può registrare l’uso e recuperarlo dopo un riposo breve o lungo.
-- Guerriero Planare e Preda dell’Uccisore controllano turno, azione bonus, bersaglio e portata. Per il Viandante il primo colpo valido aggiunge 1d8 o 2d8 e converte l’intero danno in forza prima delle difese. Per l’Uccisore il primo colpo sulla preda per turno aggiunge 1d6, anche di reazione.
+- Combattente Planare e Preda dell’Uccisore controllano turno, azione bonus, bersaglio e portata. Per il Viandante il primo colpo valido aggiunge 1d8 o 2d8 e converte l’intero danno in forza prima delle difese. Per l’Uccisore il primo colpo sulla preda per turno aggiunge 1d6, anche di reazione.
 - [Prove](../../test/rangerHorizon.test.js) di cambio preda, riposi, critici, immunità, consumo al colpo e Annulla. Entrambe le build riuscite. Su 8067 test, Owlbear ne supera 8058 e ne salta 9, VTT ne supera 8066 e ne salta uno.
 
 ## R8d–R8e · Viandante dell’Orizzonte
@@ -135,3 +135,9 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 - Colpo Distante tiene distinti i bersagli di ogni azione Attacco, anche con Azione Impetuosa. Dopo due creature diverse si può attaccarne una terza. Il teletrasporto fino a 3 m prima del colpo richiede spazio libero e non si può ripetere senza attaccare.
 - Passo Etereo ignora il terreno, raddoppia il costo verticale e segnala l’interazione fra piani. Al rientro anticipato o a fine turno, se il Ranger si sovrappone a un oggetto o una creatura, il GM lo sposta e conferma dalla scheda. La distanza determina i danni da forza, con difese, PF temporanei e Annulla.
 - [Attacchi e rientro](../../test/rangerHorizon.test.js), [movimento](../../test/speedCheckRuntime.test.js) e [Difesa Spettrale](../../test/damageReactionIntegration.test.js). Entrambe le build riuscite. Su 8074 test, Owlbear ne supera 8065 e ne salta 9, VTT ne supera 8073 e ne salta uno.
+
+## R8f–R8g · Percezione del Cacciatore e Difesa Soprannaturale
+
+- La scheda chiede un bersaglio visibile entro 18 m. Nel VTT, se la mappa esclude la visibilità, un’eccezione richiede una seconda conferma. Il GM legge localmente immunità, resistenze e vulnerabilità registrate, comprese le limitazioni. La protezione dalla divinazione restituisce lo stesso risultato di una creatura senza difese note. Consumo di azione e usi su Saggezza, minimo uno, recupero lungo.
+- Il +1d6 compare sui tiri salvezza imposti dalla preda marcata, inclusi quelli di concentrazione per i suoi danni, e quando il Ranger si libera dalla sua lotta. Il tavolo tira il dado e indica l’esito. Le altre creature e le cure non generano l’avviso.
+- [Bersagli e risorse](../../test/rangerHorizon.test.js), [lotta](../../test/rangerMovement.test.js) e [promemoria](../../test/effectSaveReminderCore.test.js). Entrambe le build riuscite. Su 8079 test, Owlbear ne supera 8070 e ne salta 9, VTT ne supera 8078 e ne salta uno.

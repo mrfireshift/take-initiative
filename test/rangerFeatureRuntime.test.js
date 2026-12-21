@@ -119,9 +119,9 @@ test("Imboscata Terrificante e Marea Avvolgente modificano il movimento", () => 
 
 test("le capacità senza pool restano fuori; Viandante Velato è sbloccato da P1", () => {
   assert.equal(classFeatureRuntimeSupport(feature("ranger-viandante-fatato-viandante-velato")).ready, true);
+  assert.equal(classFeatureRuntimeSupport(feature("ranger-uccisore-di-mostri-percezione-del-cacciatore")).ready,true);
   for (const id of [
     "ranger-custode-degli-sciami-sciame-possente",
-    "ranger-uccisore-di-mostri-percezione-del-cacciatore",
     "ranger-custode-degli-sciami-dispersione-brulicante",
   ]) {
     assert.equal(classFeatureIsReferenceOnly(feature(id)), true, id);

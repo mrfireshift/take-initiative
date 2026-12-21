@@ -1,3 +1,4 @@
+import { preySaveNote } from "./rangerSlayerDefense.js";
 // The turn's actions that are not an attack (docs/STUDIO_AZIONI_DI_TURNO.md, decisions D1, D3–D7, D11, D12): Dash,
 // Disengage, Dodge, Help and Hide in the attack console's Azioni tab, beside Grapple and Shove. One click each, never asked
 // for: the plugin counts none of the turn's actions (the action economy was dropped on 23/10). Each is a command with its
@@ -397,6 +398,8 @@ export function pcAttackTargetNotes({ distance = null, attack = null, targetItem
     const fear=fearHint(targetItem,attack.monster?.onFail) ||
       (steelWill(targetItem.metadata?.[META_KEY]) && fearSpellHint(attack.spell?.spellId || attack.cantrip?.spellId));
     if (fear) notes.push(fear);
+    const prey=preySaveNote(targetItem,sourceItem?.id);
+    if (prey) notes.push(prey);
     const hint = classSaveNote(targetItem,save);
     if (hint) notes.push(hint);
     if (save === "dex" && COVER_SAVE_NOTES[map?.cover]) notes.push(COVER_SAVE_NOTES[map.cover]+stronger);

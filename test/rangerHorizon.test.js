@@ -246,3 +246,60 @@ test("R8e · chi attacca o subisce un attacco da un altro piano riceve un avviso
   assert.match(notes(1,0),/attraversare i piani/);
   assert.doesNotMatch(notes(0,0),/Etereo/);
 });
+
+const sense=slayer+"-percezione-del-cacciatore";
+const inspectTarget=(protectedTarget=false)=>runtime.activateClassFeature({sourceId:"r",featureId:sense,targetIds:["t"],
+  visibleTarget:true,protectedTarget});
+test("R8f · Percezione del Cacciatore verifica la portata e spende un’azione e un uso",async()=>{
+  await scene(slayer,3);
+  items[1].position.x=1300;
+  await assert.rejects(inspectTarget(),/portata|distanza|raggio|fuori/i);
+  items[1].position.x=1200;
+  meta("t").initiativeCard={damageDefenses:{immunities:["fire"],resistances:["slashing"],vulnerabilities:["cold"]},
+    monster:{nonmagicalDefenses:{types:["slashing"],except:[]}}};
+  await assert.rejects(activate(sense,["t"]),/visibile/);
+  const {rangerReport}=await inspectTarget();
+  assert.match(rangerReport,/fuoco/);
+  assert.match(rangerReport,/taglienti.*non magici/);
+  assert.match(rangerReport,/freddo/);
+  assert.equal(meta("r").pcAttackState.monkTurn.actionFeature,sense);
+  const remaining=()=>meta("r").classFeatureState.resources[sense+"-usi"].current;
+  assert.equal(remaining(),2);
+  await assert.rejects(inspectTarget(),/Azione/);
+  await runtime.shortRestClassFeatureResources("r");
+  assert.equal(remaining(),2);
+  await runtime.takeGroupRest({sourceIds:["r"],longRest:true});
+  assert.equal(remaining(),3);
+});
+test("R8f · la divinazione protetta appare priva di difese, minimo un uso, Annulla",async()=>{
+  await scene(slayer,3);
+  meta("r").initiativeCard.abilityModifiers.wis=-1;
+  meta("t").initiativeCard={damageDefenses:{immunities:["fire"]}};
+  const {rangerReport}=await inspectTarget(true);
+  assert.doesNotMatch(rangerReport,/fuoco|divinazione/i);
+  assert.equal(meta("r").classFeatureState.resources[sense+"-usi"].current,0);
+  await undo();
+  assert.ok(!meta("r").pcAttackState?.monkTurn?.actionFeature);
+  meta("t")[ID+"/spells"]=[{spellId:"nondetection",active:true}];
+  assert.equal((await inspectTarget()).rangerReport,rangerReport);
+});
+
+test("R8g · Difesa Soprannaturale solo dal 7° e solo sui TS imposti dalla preda attuale",async()=>{
+  const {pcAttackTargetNotes}=await import("../src/pcAttackTurnActionCore.js");
+  const {concentrationSaveWarningsForItems}=await import("../src/concentrationSaveReminderCore.js");
+  const save=i=>pcAttackTargetNotes({attack:{save:"dex"},sourceItem:items[i],targetItem:items[0]}).join(" ");
+  const concentration=id=>concentrationSaveWarningsForItems({items,changes:[{itemId:"r",damage:8,sourceId:id}],eventId:"c"})[0].notice.saveHint?.roll || "";
+  await scene(slayer,6);
+  await activate(prey,["t"]);
+  assert.doesNotMatch(save(1),/1d6/);
+  await scene(slayer,7);
+  await activate(prey,["t"]);
+  meta("r")[ID+"/concentration"]={bless:{instanceId:"bless-1",name:"Benedizione"}};
+  assert.match(save(1),/Difesa Soprannaturale.*1d6/);
+  assert.match(concentration("t"),/1d6/);
+  assert.doesNotMatch(save(2),/1d6/);
+  assert.doesNotMatch(concentration("u"),/1d6/);
+  meta("r").initiativeCard.classFeaturesConfigured=true;
+  meta("r").initiativeCard.enabledClassFeatureIds=[prey];
+  assert.doesNotMatch(save(1),/1d6/);
+});

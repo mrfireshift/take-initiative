@@ -1,3 +1,4 @@
+import { preySaveNote } from "./rangerSlayerDefense.js";
 import { askGame } from "./gameQuestion.js";
 import { askValue } from "./pluginDialog.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
@@ -1133,6 +1134,8 @@ export function bootBossActions(documentRef=document, overrides={}) {
       box.appendChild(node("small",GHOST_NOTE,"save-advantage-badge"));
     if (draft.kind==="attack-damage" && panacheAgainst(presentation?.item,target))
       box.appendChild(node("small",PANACHE_NOTE,"save-advantage-badge"));
+    const prey=draft.kind==="save-damage" && preySaveNote(target,presentation?.item?.id);
+    if (prey) box.appendChild(node("small",prey,"save-advantage-badge"));
     if (draft.kind==="save-damage" && fearHint(target,draft.action.execution.onFailed?.conditions))
       box.appendChild(node("small",fearHint(target,draft.action.execution.onFailed.conditions),"save-advantage-badge"));
     if (draft.kind==="attack-damage" && hunterDefenseNote(presentation?.item,target))
@@ -1825,7 +1828,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
       // In Dodge, a Dexterity save has advantage (lot T5 of docs/STUDIO_AZIONI_DI_TURNO.md): a reminder, the dice stay the table's.
       const plane=etherealNote(presentation?.item,item);
       const hint=attackGroup()?[plane,hunterDefenseNote(presentation?.item,item),recklessTargetNote(item),...totemAttackNotes(presentation?.item,item,
-        draft.mode || draft.action.execution?.attack?.modes?.[0],targets)].filter(Boolean).join(" · "):[plane,classSaveNote(item,draft.action.execution.save?.ability),
+        draft.mode || draft.action.execution?.attack?.modes?.[0],targets)].filter(Boolean).join(" · "):[plane,preySaveNote(item,presentation?.item?.id),classSaveNote(item,draft.action.execution.save?.ability),
           fearHint(item,draft.action.execution.onFailed?.conditions)].filter(Boolean).join(" · ");
       if(hint) {
         if(!chips){chips=node("span","","defense-chips");chips.dataset.defensesFor=id;}

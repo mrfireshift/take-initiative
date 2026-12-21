@@ -21,6 +21,7 @@ import { mercyPlan } from "./monkMercy.js";
 import { astralState } from "./monkAstral.js";
 import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
 import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js";
+import { HUNTER_SENSE, inspectDefenses } from "./rangerHunterSense.js";
 import { PLANAR, ETHEREAL, PREY, PORTAL, DISTANT, RETURN as ETHEREAL_RETURN } from "./rangerHorizon.js";
 import { classActionTurn, arcaneChargeTurn, distantStepTurn, flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
@@ -2919,6 +2920,8 @@ function endPrey(state) {
 
 export async function activateClassFeature({
   restoreCompanionKey = "",
+  visibleTarget = false,
+  protectedTarget = false,
   contest = null,
   wildDice,
   backlash,
@@ -3309,7 +3312,11 @@ export async function activateClassFeature({
     if (["Accecato","Assordato"].some(name=>hasEffectiveCondition(conditions,name)))
       throw new Error("Occhio Infallibile non disponibile se accecato o assordato.");
   }
-  if (presence || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (feature.id===HUNTER_SENSE) {
+    if (await OBR.player.getRole()!=="GM") throw new Error("Verifica riservata al GM.");
+    if (!visibleTarget) throw new Error("Conferma una creatura visibile.");
+  }
+  if (presence || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -3468,6 +3475,8 @@ export async function activateClassFeature({
   }
   const currentItems = await OBR.scene.items.getItems(itemIds);
   const currentById = new Map(currentItems.map((item) => [item.id, item]));
+  const rangerReport=feature.id===HUNTER_SENSE
+    ? await inspectDefenses(OBR,currentById.get(sourceId),currentById.get(resolvedTargetIds[0]),protectedTarget) : "";
   // Only the feature the GM used: a parent or a child activated along with it spends nothing.
   if (feature.id===WOLF_TRIP) {
     const blocker=wolfSizeBlocker(currentById.get(resolvedTargetIds[0]));
@@ -3779,6 +3788,7 @@ export async function activateClassFeature({
     targetIds: resolvedTargetIds,
     autoResults,
     ...(eyeReport?{eyeReport}:{}),
+    ...(rangerReport?{rangerReport}:{}),
     ...(maneuver.checkResult!=null?{checkResult:maneuver.checkResult}:{}),
     ...reactionResult(reaction),
   };

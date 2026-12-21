@@ -1,3 +1,4 @@
+import { preySaveNote } from "./rangerSlayerDefense.js";
 import { GHOST_WALK } from "./phantom.js";
 import { rageEndCheck } from "./barbarianRage.js";
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
@@ -495,7 +496,7 @@ function reminderNotice({
     ...(spellName ? { spellName } : {}),
     ...(spellId ? { spellId } : {}),
     saveLabel,
-    instruction: [instruction,ability && classSaveNote(item,ability.key),ability && fearHint(item,instance)].filter(Boolean).join(" · "),
+    instruction: [instruction,ability && classSaveNote(item,ability.key),ability && preySaveNote(item,instance.sourceId),ability && fearHint(item,instance)].filter(Boolean).join(" · "),
     timing: reminder.timing,
     ...(ability ? { ability: ability.short } : {}),
     ...(dc !== null ? { dc } : {}),

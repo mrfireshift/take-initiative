@@ -480,3 +480,15 @@ test("R5d · Volontà di Acciaio nei TS ripetuti contro la paura, anche per capa
   assert.match(instruction("Spaventato"),/Volontà di Acciaio/);
   assert.doesNotMatch(instruction("Affascinato"),/Volontà di Acciaio/);
 });
+
+test("R8g · il TS ripetuto distingue la preda da un altro incantatore",()=>{
+  const slayer="ranger-uccisore-di-mostri";
+  function instruction(id) {
+    const first=target("first",[condition("curse","turn-start",{sourceId:"caster"})]);
+    first.metadata[META_KEY].initiativeCard={characterBuild:[{classId:"ranger",level:7,subclassId:slayer}]};
+    first.metadata[META_KEY].classFeatureState={instances:[{featureId:slayer+"-preda-dell-uccisore",instanceId:"mark",targetIds:[id]}]};
+    return planEffectSaveReminderNotices({items:[caster(),first],previousInitiativeState:state(0),initiativeState:state(1)})[0].instruction;
+  }
+  assert.match(instruction("caster"),/Difesa Soprannaturale.*1d6/);
+  assert.doesNotMatch(instruction("x"),/Difesa Soprannaturale/);
+});

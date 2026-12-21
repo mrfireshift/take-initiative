@@ -1,3 +1,4 @@
+import { preySaveNote } from "./rangerSlayerDefense.js";
 import OBR, { buildPath, Command } from "@owlbear-rodeo/sdk";
 import {
   spellActiveResolutionPopoverId,
@@ -1448,7 +1449,8 @@ function renderSave() {
       shield ? ` · ${SHIELD_MASTER_SAVE_NOTE}` : ""}`;
     name.title = `${advantage ? `${displayName(item)}: vantaggio al TS, ha scoperto l'illusione`
       : dodging ? `${displayName(item)}: vantaggio al TS su Destrezza, è in Schivata` : displayName(item)}${shield ? `. ${SHIELD_MASTER_SAVE_TITLE}` : ""}`;
-    const hint=classSaveNote(item,saveAbility || child?.save?.ability || payload?.action?.save?.ability);
+    const ability=saveAbility || child?.save?.ability || payload?.action?.save?.ability;
+    const hint=[classSaveNote(item,ability),ability && preySaveNote(item,payload?.casterId)].filter(Boolean).join(" · ");
     if(hint) {
       name.textContent += " · " + hint;
       name.title += " · " + hint;

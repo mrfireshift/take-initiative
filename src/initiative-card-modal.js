@@ -102,7 +102,7 @@ import { createFiveToolsArchivePanel } from "./fiveToolsArchivePanel.js";
 import { monsterStatblockOf, monsterStatblockSectionsToClear, monsterStatblockTargets, sameMonsterStatblock } from "./monsterStatblockShareCore.js";
 import { setTokenDisplayName, statblockReplacesHitPoints, statblockTokenName } from "./tokenNameCore.js";
 import { setTokenPortrait, tokenPortraitUrl } from "./tokenPortraitCore.js";
-import { hasCapability, portraitAddress, sharedPortrait, words as platformWords } from "#platform";
+import { spatial, hasCapability, portraitAddress, sharedPortrait, words as platformWords } from "#platform";
 import { MONSTER_TOKEN_SIZES, monsterTokenSizeText, planMonsterTokenSize } from "./tokenSizeCore.js";
 import { fiveToolsTokenUrl } from "./fiveToolsArchiveCore.js";
 import { fiveToolsBase, fiveToolsFallbackBases, loadFiveToolsSource } from "./fiveToolsSource.js";
@@ -172,6 +172,7 @@ import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, stormSoulNotes, s
 import { stormPulseControl } from "./stormHeraldControls.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { classSaveHints, primalMaximum, totemAspectNotes } from "./barbarianCore.js";
+import { HUNTER_SENSE } from "./rangerHunterSense.js";
 import { PORTAL, detectPortal, ETHEREAL, RETURN as ETHEREAL_RETURN } from "./rangerHorizon.js";
 import { IRON_MIND } from "./rangerGloom.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
@@ -2929,6 +2930,36 @@ function buildTransformationConsoleControl(feature) {
 }
 
 function buildResourceOnlyControls(feature) {
+  if (feature.id===HUNTER_SENSE) {
+    const controls=document.createElement("div"),label=document.createElement("label");
+    const shield=document.createElement("input");
+    shield.type="checkbox";
+    label.append(shield," Protetta dalla divinazione");
+    const inspect=document.createElement("button"),warning=document.createElement("small");
+    inspect.type="button";
+    inspect.disabled=classFeatureMutating;
+    inspect.textContent="Conferma creatura visibile · azione";
+    let overrideId="";
+    inspect.addEventListener("click",async()=>{
+      const targetIds=await OBR.player.getSelection().catch(()=>[]);
+      if (!inspect.isConnected || classFeatureMutating) return;
+      if (targetIds?.length!==1) {
+        overrideId="";
+        warning.textContent="Seleziona una sola creatura.";
+        return;
+      }
+      const view=hasCapability("spatialQueries") && spatial.canSee(item.id,targetIds[0]);
+      if (view?.sees==="no" && overrideId!==targetIds[0]) {
+        overrideId=targetIds[0];
+        warning.textContent="La mappa non indica visibilità. Conferma di nuovo solo se il Ranger vede la creatura.";
+        return;
+      }
+      void runClassFeatureMutation(()=>activateClassFeature({sourceId:item.id,featureId:feature.id,targetIds,
+        visibleTarget:true,protectedTarget:shield.checked}),"Percezione completata.");
+    });
+    controls.append(label,inspect,warning);
+    return controls;
+  }
   if (feature.id===PORTAL) return classFeatureButton("Azione · Cerca portali",
     "Seleziona i portali planari da confrontare entro 1,5 km. Senza selezione registra solo l’uso.",
     ()=>detectPortal(item.id,OBR,activateClassFeature),"Ricerca completata.");

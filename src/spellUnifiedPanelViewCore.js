@@ -22,6 +22,7 @@ import {
   spellPanelDamageTypes,
 } from "./spellDamageDefenseCore.js";
 import { evasionFactor, RESISTANCE_VULNERABILITY, withResistanceBypass } from "./damageDefensesCore.js";
+import { PREY_NOTE } from "./rangerSlayerDefense.js";
 import { fearSpellHint } from "./rangerHunterDefense.js";
 import { deceitNote } from "./rogueOptions.js";
 import { AMBUSH_NOTE } from "./arcaneTrickster.js";
@@ -334,6 +335,7 @@ function normalizeTargetCandidates(
       ...(candidate?.magicMissileGuard ? { magicMissileGuard: clone(candidate.magicMissileGuard) } : {}),
       ...(candidate?.damageDefenses ? { damageDefenses: clone(candidate.damageDefenses) } : {}),
       ...(candidate?.evasion === true ? { evasion: true } : {}),
+      ...(candidate?.preyId ? {preyId:candidate.preyId} : {}),
       ...(candidate?.steelWill ? {steelWill:true} : {}),
       ...(candidate?.landStride ? {landStride:true} : {}),
       ...(candidate?.soulOfDeceit ? {soulOfDeceit:true} : {}),
@@ -1367,6 +1369,7 @@ export function buildUnifiedPanelViewModel({
     const hint = ["save","attack-and-save"].includes(outcomeMode) && candidate.classSaveHints?.[saveDescriptor?.ability];
     const deceit=candidate.soulOfDeceit && deceitNote(contract?.spell?.id);
     const saveNotes = [
+      ...(saveDescriptor?.ability && ["save","attack-and-save"].includes(outcomeMode) && candidate.preyId && candidate.preyId===session?.casterId ? [PREY_NOTE] : []),
       ...(candidate.steelWill && fearSpellHint(contract?.spell?.id)?[fearSpellHint(contract.spell.id)]:[]),
       ...(candidate.landStride && ["entangle","phb2014-colpo-intrappolante","phb2014-rampicante-afferrante"].includes(contract?.spell?.id)
         ? ["Andatura sul Territorio · vantaggio al TS contro piante magiche che ostacolano il movimento."] : []),

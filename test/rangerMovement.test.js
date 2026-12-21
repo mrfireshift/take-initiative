@@ -54,3 +54,15 @@ test("R5d · il vantaggio di Volontà di Acciaio vale contro la paura, non per o
   assert.doesNotMatch(view("fear",false),/Volontà di Acciaio/);
   assert.doesNotMatch(view("hold-person",true),/Volontà di Acciaio/);
 });
+
+test("R8g · il pannello considera chi impone il TS per Difesa Soprannaturale",()=>{
+  function view(preyId,spellId="hold-person") {
+    const contract=buildSpellUnifiedPanelContract({spellId});
+    const session=createSpellPanelSession({contract,casterId:"m"});
+    return JSON.stringify(buildUnifiedPanelViewModel({contract,session,casterOptions:[{value:"m",label:"Mago"}],
+      targetCandidates:[{key:"r",label:"Ranger",preyId}]}).targets);
+  }
+  assert.match(view("m"),/Difesa Soprannaturale/);
+  assert.doesNotMatch(view("u"),/Difesa Soprannaturale/);
+  assert.doesNotMatch(view("m","cure-wounds"),/Difesa Soprannaturale/);
+});
