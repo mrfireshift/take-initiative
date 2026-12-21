@@ -24,7 +24,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA4 | Completato (BA4a–BA4b) | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
 | BA5 | Completato (BA5a–BA5c) | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
-| BA7 | BA7a1–BA7a4 completati | Tre cammini di Xanathar, verificati separatamente. |
+| BA7 | BA7a1–BA7b1 completati | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Aperto | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
 | BA9 | Aperto | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
@@ -145,3 +145,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - Dal 14° con il privilegio abilitato, [il contraccolpo](../../src/ancestralVengeance.js) parte dai danni effettivamente prevenuti da Spiriti Protettori contro un attacco. Se il tiro è 11 e restano 3 danni, la base è 3. La resistenza della vittima si calcola dopo la riduzione. I danni da forza rispettano le difese e i PF temporanei dell’attaccante. Senza PF registrati resta la cifra nel registro.
 - [Attacchi](../../test/damageReactionIntegration.test.js) e [azioni dei mostri](../../test/bossActionExecutionCore.test.js) mantengono nello stesso comando riduzione, reazione e danni. Se l’attacco cura anche il mostro, si applica prima la cura. I danni da TS non provocano il contraccolpo. Verificati Annulla, immunità, resistenza, vulnerabilità e il limite al livello 13.
 - Entrambe le build riuscite. Su 7796 test, Owlbear ne supera 7787 e ne salta 9, VTT ne supera 7795 e ne salta uno.
+
+## BA7b1 · Aura Tempestosa
+
+- [Araldo della Tempesta](https://dnd5e.wikidot.com/barbarian:storm-herald). In **Capacità → Attive → Risolvi aura** il GM conferma la copertura totale e la visibilità. [La scheda](../../src/stormHeraldControls.js) propone le creature entro 3 m, [il comando](../../src/classFeatureRuntime.js) rilegge l’aura, le posizioni e il turno alla conferma. All’ingresso in Ira la Tundra mantiene l’assegnazione sulla selezione. Deserto e Mare si risolvono una volta senza altra spesa. Nei turni successivi si usa l’azione bonus, condivisa con le altre capacità.
+- [Calcoli](../../src/stormHerald.js) per fuoco a tutti gli altri inclusi gli alleati, fulmine su una creatura con TS Des ed Elusione, PF temporanei a scelta senza somma. [Prove con il coordinatore](../../test/speciesHpTraitsIntegration.test.js) per reimpiego, distanza, turno cambiato, difese e Annulla.
+- In Chrome sul VTT di prova, Mare a livello 10 ha proposto 2d6 e CD 15. Con 11 e TS riuscito il bersaglio è passato da 30 a 25 PF. Entrambe le build riuscite. Su 7799 test, Owlbear ne supera 7790 e ne salta 9, VTT ne supera 7798 e ne salta uno.

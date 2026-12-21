@@ -380,3 +380,75 @@ test("Rage with Storm Aura and no environment on the sheet: Rage starts, the aur
   assert.match(notices.at(-1)?.message || "", /^Aura Tempestosa: nessuna variante nella scheda/u);
   assert.equal(notices.at(-1)?.variant, "WARNING");
 });
+
+const pathOfStorm="barbaro-cammino-dell-araldo-della-tempesta",stormAura=pathOfStorm+"-aura-tempestosa";
+async function stormEntry(choice,level=5) {
+  scene.metadata[STATE_KEY].order.unshift("herald");
+  const actor=barbarian("herald",pathOfStorm,["barbaro-ira",stormAura,stormAura+"-"+choice]);
+  actor.metadata[META_KEY].initiativeCard.characterBuild[0].level=level;
+  scene.items.push(actor,PC("near","Vicino",9650,20,20,{id:"umano"}),PC("covered","Dietro il muro",9350,20,20,{id:"umano"}));
+  const result=await classFeatureRuntime.activateClassFeature({sourceId:"herald",featureId:"barbaro-ira"});
+  return {sourceId:"herald",instanceId:result.autoResults[0].instance.instanceId};
+}
+
+test("BA7b1 · Deserto include alleati ed esclude il Barbaro e la copertura, un solo impulso per turno e Annulla",async()=>{
+  const entry=await stormEntry("deserto",10);
+  metaOf("near").initiativeCard.damageDefenses={resistances:["fire"]};
+  const preview=await classFeatureRuntime.stormPulsePreview(entry);
+  assert.deepEqual(preview.targets.map(t=>t.id).sort(),["covered","near"]);
+  assert.equal(preview.initial,true);
+  scene.metadata[STATE_KEY].round++;
+  await assert.rejects(()=>classFeatureRuntime.resolveStormPulse({...entry,...preview,targetIds:["near"]}),/turno/);
+  scene.metadata[STATE_KEY].round--;
+  assert.equal(metaOf("near").hp,20);
+  const pulse=()=>classFeatureRuntime.resolveStormPulse({...entry,targetIds:["near"]});
+  await pulse();
+  assert.deepEqual([metaOf("herald").hp,metaOf("near").hp,metaOf("covered").hp],[30,18,20]);
+  await assert.rejects(pulse,/bonus/);
+  scene.metadata[STATE_KEY].current=1;
+  await assert.rejects(pulse,/turno/);
+  scene.metadata[STATE_KEY].current=0;
+  scene.metadata[STATE_KEY].round++;
+  await pulse();
+  assert.equal(metaOf("near").hp,16);
+  assert.equal(metaOf("herald").pcAttackState.monkTurn.bonus,"stormAura");
+  await assert.rejects(pulse,/bonus/);
+  const entryLog=(await waitForHistoryCount(4)).at(-1);
+  await history.undoHistoryThrough(entryLog.id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(metaOf("near").hp,18);
+  assert.equal((await classFeatureRuntime.stormPulsePreview(entry)).initial,false);
+});
+
+test("BA7b1 · Mare ricontrolla distanza, scelta singola, tiro e salvezza con Elusione",async()=>{
+  const entry=await stormEntry("mare",15);
+  const {dice,dc}=await classFeatureRuntime.stormPulsePreview(entry);
+  assert.deepEqual([dice,dc],[3,15]);
+  const pulse=(targetIds,roll=17,save="failed")=>classFeatureRuntime.resolveStormPulse({...entry,targetIds,roll,save});
+  await assert.rejects(()=>pulse(["near","covered"]),/una creatura/);
+  await assert.rejects(()=>pulse(["near"],19),/3d6/);
+  await assert.rejects(()=>pulse(["near"],12,""),/TS/);
+  await assert.rejects(()=>pulse(["grom"]),/3 m/);
+  metaOf("near").initiativeCard.characterBuild=[{classId:"ladro",level:7}];
+  await pulse(["near"]);
+  assert.equal(metaOf("near").hp,12);
+  scene.metadata[STATE_KEY].round++;
+  await pulse(["covered"],13,"passed");
+  assert.equal(metaOf("covered").hp,14);
+  scene.metadata[STATE_KEY].round++;
+  await pulse(["near"],13,"passed");
+  assert.equal(metaOf("near").hp,12);
+  await classFeatureRuntime.deactivateClassFeature("herald",metaOf("herald").classFeatureState.instances[0].instanceId);
+  await assert.rejects(()=>pulse(["near"]),/Aura/);
+});
+
+test("BA7b1 · Tundra non concede due volte i PF all’ingresso, poi usa il bonus senza sommare i PF",async()=>{
+  const entry=await stormEntry("tundra",20);
+  assert.equal(metaOf("herald").tempHp,6);
+  const pulse=()=>classFeatureRuntime.resolveStormPulse({...entry,targetIds:["near","covered"]});
+  await assert.rejects(pulse,/bonus/);
+  scene.metadata[STATE_KEY].round++;
+  metaOf("covered").tempHp=12;
+  await pulse();
+  assert.deepEqual([metaOf("near").tempHp,metaOf("covered").tempHp],[6,12]);
+  await assert.rejects(pulse,/bonus/);
+});

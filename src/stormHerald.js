@@ -1,0 +1,40 @@
+import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
+import { componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem, evasionForItem, evasionFactor } from "./damageDefensesCore.js";
+import { takesDeathSaveDamage } from "./deathSaveCore.js";
+import { calculateQuickHPChange } from "./quickHpCore.js";
+import { ID } from "./constants.js";
+
+export const HERALD="barbaro-cammino-dell-araldo-della-tempesta";
+export const STORM_AURA=HERALD+"-aura-tempestosa";
+export const PULSE=STORM_AURA+"-pulse";
+const key=ID+"/meta";
+
+export function stormStats(card,choice) {
+  const level=card?.characterBuild?.find(c=>c.classId==="barbaro")?.level;
+  if (!(level>=3) || !["deserto","mare","tundra"].includes(choice)) throw new Error("Verifica l’ambiente dell’Aura Tempestosa.");
+  const con=abilityModifier(card.abilityModifiers,"con");
+  return {choice,level,amount:2+Math.floor(level/5),dice:Math.max(1,Math.floor(level/5)),
+    dc:con===null ? null : 8+proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild))+con};
+}
+
+export function stormPulseChanges({choice,amount,dice},targets,{roll,save}) {
+  const sea=choice==="mare",temp=choice==="tundra";
+  if (sea) {
+    if (targets.length!==1) throw new Error("Scegli una creatura visibile nel Mare.");
+    if (!Number.isInteger(roll) || roll<dice || roll>6*dice) throw new Error("Inserisci il totale di "+dice+"d6.");
+    if (!["failed","passed"].includes(save)) throw new Error("Indica l’esito del TS Destrezza.");
+  }
+  return targets.map(item=>{
+    const meta=item.metadata?.[key];
+    if (!Number.isFinite(meta?.hp) || !(meta.hpMax>0)) throw new Error("Verifica i PF di "+(item.name || item.id)+".");
+    const mode=temp?"temp":"damage";
+    const type=sea?"lightning":"fire";
+    const factor=sea && save==="passed"?"half":"full";
+    const afterSave=sea && evasionForItem(item,key)?evasionFactor(factor):factor;
+    const value=temp?amount:afterSave==="zero"?0:componentDamageAfterDefense(sea?roll:amount,
+      afterSave,damageDefenseFor(damageDefensesForItem(item,key),type));
+    const change=calculateQuickHPChange({value,mode,hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp,
+      deathSaveDamage:!temp && takesDeathSaveDamage(meta)});
+    return {item,mode,change};
+  });
+}

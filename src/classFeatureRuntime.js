@@ -37,6 +37,7 @@ import {
 } from "./effectsMutations.js";
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { PRESENCE, IMMUNE, checkPresenceTarget, presenceCheck } from "./berserker.js";
+import { STORM_AURA, PULSE, stormStats, stormPulseChanges } from "./stormHerald.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { RECKLESS, checkReckless, primalMaximum } from "./barbarianCore.js";
@@ -311,8 +312,8 @@ async function selectedTemporaryHpCreatureIds(feature, choiceId, requestedTarget
 }
 
 // The ids within meters of the source, measured as resolveTargetIds measures a feature's range (bounds on the grid);
-// one whose place is unknown counts as within, as there.
-async function idsWithinMetersOf(sourceId, ids, meters) {
+// Unknown positions are accepted for the legacy selection, excluded for an automatically populated aura.
+async function idsWithinMetersOf(sourceId, ids, meters, strict = false) {
   const [dpiValue, scale, sourceBounds, boundsById] = await Promise.all([
     OBR.scene.grid.getDpi().catch(() => 1),
     OBR.scene.grid.getScale().catch(() => ({ parsed: { multiplier: 1.5, unit: "m" } })),
@@ -323,10 +324,10 @@ async function idsWithinMetersOf(sourceId, ids, meters) {
   const parsedScale = scale?.parsed && typeof scale.parsed === "object" ? scale.parsed : { multiplier: 1.5, unit: "m" };
   const rangeCells = spellAreaGridCells({ value: meters, unit: "m" }, parsedScale);
   const source = sourceBounds ? gridGeometryFromBounds(sourceBounds, dpi) : null;
-  if (!source?.position) return ids;
+  if (!source?.position) return strict ? [] : ids;
   return boundsById
-    .filter(([, bounds]) => !bounds
-      || classFeatureTargetWithinRange(source, gridGeometryFromBounds(bounds, dpi), rangeCells, dpi))
+    .filter(([, bounds]) => !bounds ? !strict
+      : classFeatureTargetWithinRange(source, gridGeometryFromBounds(bounds, dpi), rangeCells, dpi))
     .map(([id]) => id);
 }
 
@@ -1948,6 +1949,69 @@ export async function usePsiPower(sourceId,id) {
   }
   requireAppliedEffectsMutation(await runEffectsMutation(operations,options));
   if (id===MIND) await refreshConditionLabels([sourceId]);
+}
+
+async function stormContext({sourceId,instanceId}) {
+  const sceneEpoch=currentSceneEpoch();
+  const [{round,turnKey,state},items]=await Promise.all([currentTurnState(),OBR.scene.items.getItems()]);
+  const source=items.find(i=>i.id===sourceId);
+  const meta=source?.metadata?.[META_KEY],card=meta?.initiativeCard;
+  const active=source && activeClassFeatureInstances(getClassFeatureState(source),round);
+  const aura=active?.find(i=>i.featureId===STORM_AURA && i.instanceId===instanceId);
+  const enabled=getEnabledClassFeatures(card || {});
+  if (!aura || !active.some(i=>i.featureId==="barbaro-ira" && aura.parentInstanceId===i.instanceId)
+    || !enabled.some(f=>f.id===STORM_AURA) || !enabled.some(f=>f.id===STORM_AURA+"-"+aura.choiceId))
+    throw new Error("Verifica l’Aura Tempestosa e l’Ira attiva.");
+  const stats=stormStats(card,aura.choiceId);
+  const initial=stats.choice!=="tundra" && aura.startedTurnKey===turnKey
+    && (!turnKey || (meta.pcAttackState?.monkTurn?.bonus==="rage" && !meta.pcAttackState.monkTurn.stormEntry));
+  const bonus=initial?null:monkBonusPlan(source,state,PULSE);
+  if (bonus?.reason) throw new Error(bonus.reason);
+  if (stats.choice==="mare" && conditionInstancesForMeta(meta).some(c=>c.active!==false && c.condition==="Accecato"))
+    throw new Error("Serve una creatura visibile nel Mare.");
+  const candidates=items.filter(i=>i.layer==="CHARACTER" && !i.attachedTo && (i.id!==sourceId || stats.choice==="tundra"));
+  const ids=await idsWithinMetersOf(sourceId,candidates.map(i=>i.id),3,true);
+  if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+  return {sceneEpoch,turnKey,state,meta,initial,bonus,stats,targets:candidates.filter(i=>ids.includes(i.id))};
+}
+
+export async function stormPulsePreview(request) {
+  const {initial,stats,targets,turnKey}=await stormContext(request);
+  return {...stats,initial,turnKey,targets:targets.map(({id,name})=>({id,name:name||id}))};
+}
+
+export async function resolveStormPulse(request) {
+  const {sceneEpoch,turnKey,state,meta,initial,bonus,stats,targets}=await stormContext(request);
+  const {sourceId,instanceId}=request;
+  if (request.turnKey!==undefined && (request.turnKey!==turnKey || request.initial!==initial))
+    throw new Error("Il turno è cambiato. Riapri l’aura.");
+  const ids=[...new Set(request.targetIds || [])];
+  const chosen=targets.filter(t=>ids.includes(t.id));
+  if (ids.length!==chosen.length) throw new Error("Scegli solo creature entro 3 m nell’aura.");
+  const rows=stormPulseChanges(stats,chosen,request);
+  const eventId=classFeatureStateOperationId("storm");
+  const updates=rows.filter(r=>r.change.changed).map(({item,change,mode})=>({
+    itemId:item.id,hp:change.afterHP,hpMax:change.hpMax,tempHp:change.afterTempHp,
+    hpIntent:{mode,amount:change.requested,eventId},
+    expectedHP:metadataFieldExpectation(item.metadata[META_KEY],"hp"),
+    expectedHPMax:metadataFieldExpectation(item.metadata[META_KEY],"hpMax"),
+  }));
+  const next={...meta.pcAttackState,version:1,...(bonus?{monkTurn:bonus.next}:{}),
+    ...(initial && turnKey?{monkTurn:{...meta.pcAttackState.monkTurn,stormEntry:instanceId}}:{})};
+  const label="Aura Tempestosa · "+stats.choice+" · "+(initial?"ingresso in Ira":"azione bonus");
+  const options={sceneEpoch,kind:"class-feature",label,sourceId,targetIds:[...new Set([sourceId,...ids])],
+    sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:state[field]})),
+    metadataPatches:[{id:sourceId,fields:{
+      pcAttackState:{mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),value:next},
+      classFeatureState:{mode:"set",expected:metadataFieldExpectation(meta,"classFeatureState"),value:meta.classFeatureState},
+    }}],history:{kind:"class-feature",label,payload:{featureId:STORM_AURA,initial,choice:stats.choice,targetIds:ids,
+      ...(stats.choice==="mare"?{roll:request.roll,save:request.save,dc:stats.dc}:{amount:stats.amount})}}};
+  requireAppliedEffectsMutation(await runEffectsMutation(updates.length?[{type:"hp:set",updates}]:[],options));
+  if (isCurrentSceneEpoch(sceneEpoch)) {
+    await refreshConditionLabels(options.targetIds);
+    if (!initial) void emitMatchedClassFeatureVisual({featureId:STORM_AURA,casterId:sourceId,targetIds:ids,
+      choiceId:stats.choice,sceneEpoch,eventId});
+  }
 }
 
 export async function applyPrimalMaximum(sourceId,expectedMax) {

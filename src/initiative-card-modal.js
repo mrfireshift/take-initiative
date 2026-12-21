@@ -148,6 +148,8 @@ import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { CONSULT, consultation, spiritSpells } from "./ancestralGuardian.js";
+import { STORM_AURA } from "./stormHerald.js";
+import { stormPulseControl } from "./stormHeraldControls.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { classSaveHints, primalMaximum, totemAspectNotes } from "./barbarianCore.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
@@ -3494,6 +3496,7 @@ function renderClassFeatures() {
           if (isGM) row.append(classFeatureButton("Fine Ira · bonus","Termina volontariamente nel tuo turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Ira terminata."));
         }
+        if (isGM && feature?.id===STORM_AURA) copy.append(stormPulseControl(item.id,instance,classFeatureButton));
         if (isGM && feature?.id===PRESENCE) {
           row.append(classFeatureButton("Rinnova","Usa l’azione per prolungare la paura senza un nuovo tiro.",
             ()=>activateClassFeature({sourceId:item.id,featureId:PRESENCE,renewInstanceId:instance.instanceId,presenceSave:"renew"}),
