@@ -1,3 +1,4 @@
+import { soulRecoveryPool } from "./soulknife.js";
 import { ghostPool } from "./phantom.js";
 import { eyePool, rogueRecovery, withRogueRules } from "./rogueOptions.js";
 import { optionalAim } from "./rogueAim.js";
@@ -55,7 +56,7 @@ export const CLASS_FEATURE_SUBCLASSES = Object.freeze(
   (Array.isArray(catalog.subclasses) ? catalog.subclasses : []).map(Object.freeze)
 );
 export const CLASS_FEATURE_RESOURCE_POOLS = Object.freeze(
-  [...catalog.resourcePools.filter(pool=>pool.id!==STORM+"-usi").map(rogueRecovery), ...runePools(CLASS_FEATURES), ...psiPools, huntPool, bolsterRecipientPool, eyePool, ghostPool, ...cavalierPools, techniquePool, ...monkPools, ...warlockPools(CLASS_FEATURES)].map(Object.freeze)
+  [...catalog.resourcePools.filter(pool=>pool.id!==STORM+"-usi").map(rogueRecovery), ...runePools(CLASS_FEATURES), ...psiPools, huntPool, bolsterRecipientPool, eyePool, ghostPool, soulRecoveryPool, ...cavalierPools, techniquePool, ...monkPools, ...warlockPools(CLASS_FEATURES)].map(Object.freeze)
 );
 
 // Lot F9 of docs/STUDIO_TALENTI.md: the options a feat borrows from a class (a fighting style, an invocation), each a

@@ -1,3 +1,4 @@
+import { SOUL_POWER, SOUL_DICE, SOUL_RECOVER, KNACK, PSYCHIC_WHISPERS, VEIL } from "./soulknife.js";
 import { GHOST_WALK, ghostPool } from "./phantom.js";
 const sub="ladro-indagatore-";
 export const DETAILS=sub+"occhio-per-i-dettagli";
@@ -11,6 +12,16 @@ export const eyePool={id:EYE+"-usi",name:"Occhio Infallibile",classId:"ladro",
 
 export const ELEGANT="ladro-spadaccino-manovra-elegante";
 export function withRogueRules(feature) {
+  if (feature.id===PSYCHIC_WHISPERS) return {...feature,quickActionEligible:false,trackingMode:"active",
+    targetMode:"selection",targeting:{mode:"single-target",maxTargets:null,excludeSource:true},targetRemovalMode:"single",
+    runtimeSupport:{status:"implemented",adapter:"condition",reason:null},missingForExecution:[],
+    effectPlan:{kind:"condition",conditionName:feature.name,effectKind:"buff",
+      detail:"Telepatia con la Lama Spirituale entro 1,5 km. Rimuovi la condizione per scollegarti."}};
+  if (feature.id===VEIL) return {...feature,quickActionEligible:false};
+  if (feature.id===SOUL_POWER) return {...feature,trackedResourcePoolIds:[SOUL_DICE,SOUL_RECOVER],
+    description:"Dadi pari al doppio della competenza. Li ripristini al riposo lungo e ne recuperi uno con un’azione bonus una volta per riposo."};
+  if (feature.id===KNACK) return {...feature,quickActionEligible:false,
+    description:"Dopo una prova fallita con competenza usa il calcolatore nella scheda. Spendi il dado solo se la prova riesce."};
   if (feature.id===GHOST_WALK) return {...feature,resourceCosts:[{poolId:ghostPool.id,amount:1}],
     trackedResourcePoolIds:[ghostPool.id],effectPlan:{...feature.effectPlan,
       detail:"Volo stazionario 3 m per 10 minuti. Gli attacchi contro di te hanno svantaggio. Attraversi oggetti e creature come terreno difficile. Se termini il turno al loro interno subisci 1d10 danni da forza."}};

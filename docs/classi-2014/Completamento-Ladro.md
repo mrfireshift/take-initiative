@@ -27,7 +27,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 | L6 | Completato | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
 | L7 | Completato | [Indagatore](https://dnd5e.wikidot.com/rogue:inquisitive) e [Pianificatore](https://dnd5e.wikidot.com/rogue:mastermind). Prove, avversario studiato, Aiuto e deviazione. |
 | L8 | Completato | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
-| L9 | L9a–L9f completati | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
+| L9 | L9a–L9h completati | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
 | L10 | Aperto | Ripetere confronto su 180 profili, importazione, multiclasse, comandi annullabili e indicazioni in scheda. Riunire le decisioni residue nel registro comune. |
 
 ## L1 · Prove e Maestria
@@ -179,3 +179,10 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 - Il Ladro spende l’azione bonus per iniziare o terminare il Cammino. Dopo il primo uso prima del riposo lungo può distruggere un pegno anche distante. Il GM può correggere lo stato senza costo. In Chrome sul VTT la conferma ha consumato l’uso e il bonus e attivato il Cammino.
 - La scheda concede il volo stazionario di 3 m per dieci minuti. Le due console segnalano lo svantaggio agli attacchi contro il Fantasma. Attraversare pedine o oggetti alla stessa quota costa terreno difficile. A fine turno una sovrapposizione propone al GM i danni da forza senza interrompere il Cammino.
 - [Prove](../../test/roguePhantom.test.js) di attivazione, riuso, movimento, quota, promemoria e danni. Entrambe le build riuscite. Su 7941 test, Owlbear ne supera 7932 e ne salta 9, VTT ne supera 7940 e ne salta uno.
+
+## L9g e L9h · energia della Lama Spirituale
+
+- La riserva è distinta da quella del Guerriero Psionico. Il dado cresce al 5°, 11° e 17° livello del Ladro. Il riposo lungo ripristina i dadi. Una volta per riposo il Ladro può recuperarne uno con l’azione bonus.
+- In Chrome sul VTT Abilità Psicorinforzata ha conservato il dado con 12 + 3 contro CD 16 e portato la riserva da 12 a 11 con 12 + 4.
+- Sussurri Psichici registra destinatari e durata, consente di interrompere un singolo collegamento e controlla la distanza. Velo Psichico applica Invisibile e termina per danni inflitti o TS imposto. Ciascun potere offre il primo uso gratuito per riposo lungo e poi costa un dado.
+- [Prove](../../test/rogueSoulknife.test.js) di progressione, costi, durata e annullamento. Entrambe le build riuscite. Su 7947 test, Owlbear ne supera 7938 e ne salta 9, VTT ne supera 7946 e ne salta uno.

@@ -47,6 +47,7 @@ function activate(id, { build, targetIds = ["rogue"], choiceId = "", instanceId 
 }
 
 const CONDITIONS = {
+  "ladro-lama-spirituale-potere-psionico-sussurri-psichici": "Sussurri Psichici",
   "ladro-lama-spirituale-velo-psichico": "Invisibile",
   "ladro-lama-spirituale-squarciare-la-mente": "Stordito",
   "ladro-fantasma-cammino-fantasma": "Cammino Fantasma",
@@ -58,7 +59,6 @@ const CONDITIONS = {
 
 const RESOURCE_ONLY = [
   "ladro-lama-spirituale-potere-psionico-abilita-psicorinforzata",
-  "ladro-lama-spirituale-potere-psionico-sussurri-psichici",
   "ladro-lama-spirituale-lame-dell-anima-colpi-guidati",
   "ladro-lama-spirituale-lame-dell-anima-teletrasporto-psichico",
   "ladro-fantasma-lamenti-dalla-tomba",
@@ -87,7 +87,7 @@ test("i poteri della Lama Spirituale spendono un dado di Energia Psionica", () =
   assert.equal(activation.state.resources[PSIONIC].maximum, 8);
   assert.equal(activation.state.resources[PSIONIC].current, 7);
   assert.equal(classFeatureIsReferenceOnly(feature("ladro-lama-spirituale-potere-psionico")), true);
-  assert.deepEqual(feature("ladro-lama-spirituale-potere-psionico").trackedResourcePoolIds, [PSIONIC]);
+  assert.deepEqual(feature("ladro-lama-spirituale-potere-psionico").trackedResourcePoolIds, [PSIONIC,"ladro-lama-spirituale-potere-psionico-recupero"]);
 });
 
 test("Velo Psichico rende invisibili per un'ora; Squarciare la Mente stordisce per 10 round", () => {

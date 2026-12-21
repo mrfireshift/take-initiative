@@ -1,3 +1,4 @@
+import { psiBoost, soulDie } from "./soulknife.js";
 import { INTRIGUE, DECEIT } from "./rogueOptions.js";
 import { WHISPERS, expertiseClasses, expertiseSkills, expertiseView, proficientCheck, sanitizeExpertise } from "./classExpertise.js";
 
@@ -91,7 +92,39 @@ export function expertiseEditor(box,card,change) {
   return {collect,sync};
 }
 
-export function expertiseSummary(box,card,features,labels,luckButton=null) {
+function knackControls(card,makeButton) {
+  const box=el("div"),fields=el("div"),answer=el("output"),spend=el("div");
+  fields.className="expertise-grid";
+  const size=soulDie(card);
+  const [total,dc,roll]=["Totale fallito","CD","d"+size].map(name=>{
+    const input=el("input");
+    input.type="number";input.placeholder=name;input.setAttribute("aria-label","Abilità Psicorinforzata · "+name);
+    fields.append(input);
+    return input;
+  });
+  roll.min=1;roll.max=size;
+  const refresh=()=>{
+    spend.replaceChildren();
+    answer.textContent="";
+    if (!roll.value || !dc.value || !total.value) return;
+    const values={total:total.value,dc:dc.value,roll:roll.value};
+    try {
+      const check=psiBoost(card,values);
+      answer.textContent=check.total+(check.success?" · successo":" · fallimento, conserva il dado");
+      if (check.success) spend.append(makeButton(values,check.total));
+    } catch (error) {answer.textContent=error.message;}
+  };
+  fields.addEventListener("input",refresh);
+  box.append(el("small","Abilità Psicorinforzata · verifica il totale con eventuali altri bonus."),fields,answer,spend);
+  return {box,update(value,proficient){
+    box.hidden=!proficient;
+    total.value=value??"";
+    roll.value="";
+    refresh();
+  }};
+}
+
+export function expertiseSummary(box,card,features,labels,luckButton=null,knackButton=null) {
   const info=expertiseView(card,features);
   if (features.some(f=>f.id===INTRIGUE)) {
     const data=sanitizeExpertise(card.classExpertise).intrigue || {};
@@ -105,7 +138,7 @@ export function expertiseSummary(box,card,features,labels,luckButton=null) {
     badge.className="class-build-badge";
     box.append(badge);
   }
-  if (!info.ear && !info.choices.length && !info.reliable && !luckButton && !features.some(f=>f.id==="ladro-assassino-competenze-bonus")) return;
+  if (!info.ear && !info.choices.length && !info.reliable && !luckButton && !knackButton && !features.some(f=>f.id==="ladro-assassino-competenze-bonus")) return;
   const panel=el("details"),fields=el("div"),ability=el("select"),skill=el("select"),die=el("input"),result=el("output");
   panel.className="expertise-check";
   panel.append(el("summary","Prova con competenza"+(info.reliable?" · Dote Affidabile":"")));
@@ -125,12 +158,14 @@ export function expertiseSummary(box,card,features,labels,luckButton=null) {
   lie.type="checkbox";
   lieLabel.prepend(lie);
   const luck=el("div");
+  const knack=knackButton?knackControls(card,knackButton):null;
   const calculate=()=>{
     if (luckButton) {
       const updated=proficientCheck(card,info,{roll:20,ability:ability.value,expert:skill.value});
       luck.replaceChildren(luckButton(updated?.total));
     }
     const check=proficientCheck(card,info,{roll:die.value,ability:ability.value,expert:skill.value,lie:lie.checked});
+    knack?.update(die.value?check?.total:null,skill.value!=="none");
     result.textContent=!die.value?"":check?check.used+" "+signed(check.bonus)+" = "+check.total:"Verifica d20 e modificatore.";
   };
   skill.onchange=()=>{
@@ -153,6 +188,7 @@ export function expertiseSummary(box,card,features,labels,luckButton=null) {
   panel.append(fields,el("small","Inserisci il dado scelto al tavolo. Aggiungi eventuali altri bonus al totale."));
   if (info.ear) panel.append(lieLabel);
   if (luckButton) panel.append(luck);
+  if (knack) panel.append(knack.box);
   calculate();
   box.append(panel);
 }

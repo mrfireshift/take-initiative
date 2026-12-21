@@ -21,6 +21,7 @@ import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js
 import { classActionTurn, arcaneChargeTurn, flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
 import { PANACHE, panacheContest, panacheChoice } from "./roguePanache.js";
+import { SOUL_POWER, SOUL_DICE, SOUL_RECOVER, KNACK, psiBoost, PSYCHIC_WHISPERS, VEIL, soulPowerUse } from "./soulknife.js";
 import { GHOST_WALK, ghostPayment, COMPANION, TRINKETS, soulTrinkets, updateTrinkets } from "./phantom.js";
 import { ELEGANT, EYE } from "./rogueOptions.js";
 import { STUDY, studyContest, replaceStudy } from "./rogueInquisitive.js";
@@ -2081,20 +2082,22 @@ export async function usePsiPower(sourceId,id) {
   const [actor]=await OBR.scene.items.getItems([sourceId]);
   const turn=(await currentTurnState()).state;
   const meta=actor?.metadata?.[META_KEY]||{}, card=meta.initiativeCard;
-  if (!isCurrentSceneEpoch(sceneEpoch) || ![POWER,MIND].includes(id)
+  if (!isCurrentSceneEpoch(sceneEpoch) || ![POWER,MIND,SOUL_POWER].includes(id)
     || !getEnabledClassFeatures(card).some(f=>f.id===id)) throw new Error("Privilegio non disponibile.");
   const operations=[];
   const adjust=(poolId,delta)=>operations.push({type:"class-feature:adjust-resource",sourceId,
     operationId:poolId+"-"+Date.now(),pool:CLASS_FEATURE_RESOURCE_POOL_BY_ID.get(poolId),
     characterBuild:card.characterBuild,adjustment:{delta},requireAvailable:delta<0});
   const options={kind:"class-feature",label:getClassFeatureDefinition(id).name,targetIds:[sourceId],sceneEpoch};
-  if (id===POWER) {
+  if (id===POWER || id===SOUL_POWER) {
+    const poolId=id===POWER?DICE:SOUL_DICE;
     const bonus=monkBonusPlan(actor,turn,id);
     if (bonus?.reason) throw new Error(bonus.reason);
-    const [pool]=classFeatureResourceStatus({resourceCosts:[{poolId:DICE,amount:1}]},card,meta.classFeatureState).entries;
+    const [pool]=classFeatureResourceStatus({resourceCosts:[{poolId,amount:1}]},card,meta.classFeatureState).entries;
     if (pool.current>=pool.maximum) throw new Error("Hai già tutti i dadi psionici.");
-    adjust(RECOVER,-1);
-    adjust(DICE,1);
+    adjust(id===POWER?RECOVER:SOUL_RECOVER,-1);
+    adjust(poolId,1);
+    if (bonus) options.sceneMetadataPreconditions=["round","current"].map(field=>({key:STATE_KEY,field,value:turn[field]}));
     if (bonus) options.metadataPatches=[{id:sourceId,fields:{pcAttackState:{mode:"set",
       expected:metadataFieldExpectation(meta,"pcAttackState"),value:{...meta.pcAttackState,version:1,monkTurn:bonus.next}}}}];
   } else {
@@ -2675,6 +2678,7 @@ export async function activateClassFeature({
   spendReaction = true,
   position = null,
   trinketId = "",
+  psiCheck = null,
   // Beguiling Twist: the creature that made the save, for its clips only.
   passedById = "",
   // Trasformazioni, lotto W2a: the form chosen in the attack console (prepareTransformationFeatureActivation).
@@ -2712,6 +2716,19 @@ export async function activateClassFeature({
     };
   }
   let { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
+  if (feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+    const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
+    if (feature.id===PSYCHIC_WHISPERS && hasEffectiveCondition(conditionInstancesForMeta(sourceItem.metadata?.[META_KEY]),"Accecato"))
+      throw new Error("Devi poter vedere i destinatari.");
+    feature=soulPowerUse(feature,profile,getClassFeatureState(sourceItem),value,
+      proficiencyBonusForLevel(totalCharacterLevel(profile.characterBuild)));
+  }
+  if (feature.id===KNACK) {
+    if (!classFeatureResourceStatus(feature,profile,getClassFeatureState(sourceItem)).ready)
+      throw new Error("Nessun dado psionico disponibile.");
+    const check=psiBoost(profile,psiCheck);
+    if (!check.success) return check;
+  }
   if (feature.id===SPELL_THIEF && feature.trackingMode==="active" && getSpellDefinition(choiceId)?.level>theftLimit(profile))
     throw new Error("Incantesimo di livello troppo alto. Scegli solo effetto negato.");
   if ((feature.id===WILD_SURGE && choiceId==="1") || (feature.id==="barbaro-ira" && autoChoiceIds?.[WILD_SURGE]==="1")) {
@@ -3006,7 +3023,7 @@ export async function activateClassFeature({
     if (["Accecato","Assordato"].some(name=>hasEffectiveCondition(conditions,name)))
       throw new Error("Occhio Infallibile non disponibile se accecato o assordato.");
   }
-  if (presence || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE) {
+  if (presence || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {

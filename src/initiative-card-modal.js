@@ -140,6 +140,7 @@ import {
   featBorrowedCandidates,
   featBorrowedWarnings,
 } from "./classFeatureCatalog.js";
+import { SOUL_POWER, SOUL_DICE, KNACK, soulDie, PSYCHIC_WHISPERS, VEIL, whisperPartners } from "./soulknife.js";
 import { GHOST_WALK, ghostPool, TRINKETS, COMPANION, soulTrinkets, trinketLimit } from "./phantom.js";
 import { MANIPULATOR } from "./rogueOptions.js";
 import { KNOW, RELENTLESS, comparisons, mentalComparisons, compareEnemy, maneuverForm, relentlessOperation } from "./battleMaster.js";
@@ -3460,7 +3461,11 @@ function renderClassFeatures() {
       "Usa 20 sul dado di una prova fallita e consuma l’uso fino al prossimo riposo.",
       ()=>activateClassFeature({sourceId:item.id,featureId:STROKE}),"Colpo di Fortuna · "+text+".");
   } : null;
-  expertiseSummary(buildSummary,profile,enabled,labels,luckButton);
+  const knackButton=isGM && enabled.some(f=>f.id===KNACK) && state.resources?.[SOUL_DICE]?.current!==0
+    ? (psiCheck,total)=>classFeatureButton("Conferma successo · spendi un dado","Prova con competenza recuperata",
+      ()=>activateClassFeature({sourceId:item.id,featureId:KNACK,psiCheck}),"Abilità Psicorinforzata · totale "+total+".")
+    : null;
+  expertiseSummary(buildSummary,profile,enabled,labels,luckButton,knackButton);
   if (bolstered(getConditionInstances(currentMeta?.conditions || {}))) {
     const row=document.createElement("span");
     row.className="class-build-badge";
@@ -3602,6 +3607,20 @@ function renderClassFeatures() {
           copy.append(note);
           if (isGM) row.append(classFeatureButton("Fine Ira · bonus","Termina volontariamente nel tuo turno",
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Ira terminata."));
+        }
+        if (isGM && feature?.id===PSYCHIC_WHISPERS) {
+          const check=document.createElement("button"),result=document.createElement("small");
+          check.type="button";check.textContent="Verifica collegamenti";
+          check.addEventListener("click",async()=>{
+            check.disabled=true;
+            try {
+              const [items,dpi,scale]=await Promise.all([OBR.scene.items.getItems([instance.sourceId,...instance.targetIds]),
+                OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+              if (result.isConnected) result.textContent=whisperPartners(instance,items,reactionDistanceFunction({dpi,scale})).join(" · ");
+            } catch { result.textContent="Verifica le distanze al tavolo."; }
+            finally { check.disabled=false; }
+          });
+          copy.append(check,result);
         }
         if (isGM && feature?.id===GHOST_WALK)
           row.append(classFeatureButton("Fine Cammino · bonus","Termina la forma nel tuo turno",
@@ -3849,9 +3868,14 @@ function renderClassFeatures() {
             :"Bersagli entro 9 m, massimo "+Math.max(1,int)+". Senza selezione proteggi te stesso.";
           appendFeatureControl(note);
         }
-        if (isGM && feature.id===POWER) {
+        if (feature.id===SOUL_POWER) {
+          const note=document.createElement("small");
+          note.textContent="Dado di Energia Psionica del Ladro · d"+soulDie(profile);
+          appendFeatureControl(note);
+        }
+        if (isGM && [POWER,SOUL_POWER].includes(feature.id)) {
           appendFeatureControl(classFeatureButton("Recupera un dado · bonus","Una volta per riposo breve o lungo",
-            ()=>usePsiPower(item.id,POWER),"Recuperato un dado psionico."));
+            ()=>usePsiPower(item.id,feature.id),"Recuperato un dado psionico."));
         }
         if (isGM && feature.id===MIND && stillnessChoices(item).length) {
           appendFeatureControl(classFeatureButton("Inizio turno · spendi un dado","Termina tutti gli effetti di fascino e paura",
@@ -3989,6 +4013,30 @@ function renderClassFeatures() {
           if (isGM) for (const [mode,[label,hint]] of Object.entries(ADAPTATIONS))
             appendFeatureControl(classFeatureButton("Dopo il riposo · "+label,hint,
               ()=>bestialAdaptation(item.id,mode),hint,choice?.condition===soulName(mode)));
+        } else if (isGM && [PSYCHIC_WHISPERS,VEIL].includes(feature.id)) {
+          const whispers=feature.id===PSYCHIC_WHISPERS;
+          const spent=state.resources?.[feature.id+"-usi"]?.current===0;
+          const empty=state.resources?.[SOUL_DICE]?.current===0;
+          const die=document.createElement("select"),note=document.createElement("small");
+          if (whispers) {
+            die.setAttribute("aria-label","Durata dei Sussurri Psichici");
+            die.add(new Option("Tira 1d"+soulDie(profile),""));
+            for (let n=1;n<=soulDie(profile);n++) die.add(new Option(n===1?"1 ora":n+" ore",String(n)));
+            appendFeatureControl(die);
+          }
+          note.textContent=whispers?"Seleziona fino a "+proficiencyBonusForLevel(totalCharacterLevel(profile.characterBuild))+
+            " creature visibili. Per comunicare servono una lingua e una distanza entro 1,5 km.":
+            "Invisibile per un’ora. Termina quando infliggi danni o imponi un tiro salvezza.";
+          appendFeatureControl(note);
+          const unavailable=(whispers || spent) && empty;
+          const blocked=unavailable || (!whispers && active.some(i=>i.featureId===VEIL));
+          appendFeatureControl(classFeatureButton(unavailable?"Nessun dado disponibile":spent?"Azione · spendi un dado":"Azione · primo uso gratuito",
+            feature.name,()=>activateClassFeature({sourceId:item.id,featureId:feature.id,value:die.value}),
+            feature.name+" · attivazione registrata.",blocked));
+        } else if (isGM && feature.id===KNACK) {
+          const note=document.createElement("small");
+          note.textContent=state.resources?.[SOUL_DICE]?.current===0?"Nessun dado disponibile.":"Usa Prova con competenza nel riepilogo della scheda.";
+          appendFeatureControl(note);
         } else if (isGM && feature.id===GHOST_WALK) {
           const spent=state?.resources?.[ghostPool.id]?.current===0;
           const tokens=soulTrinkets(item.metadata?.[META_KEY]);

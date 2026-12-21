@@ -1,0 +1,54 @@
+import { psiDie } from "./psiWarrior.js";
+
+const subclass="ladro-lama-spirituale";
+export const SOUL_POWER=subclass+"-potere-psionico";
+export const SOUL_DICE=SOUL_POWER+"-usi";
+export const SOUL_RECOVER=SOUL_POWER+"-recupero";
+export const KNACK=SOUL_POWER+"-abilita-psicorinforzata";
+export const soulRecoveryPool={
+  id:SOUL_RECOVER,name:"Recupero psionico del Ladro",classId:"ladro",
+  capacity:{type:"fixed",value:1,class_id:"ladro"},
+  refresh:["riposo_breve","riposo_lungo"].map(event=>({event,amount:"massimo"})),
+};
+
+export function soulDie(card) {
+  const level=card?.characterBuild?.find(c=>c.classId==="ladro" && c.subclassId===subclass)?.level;
+  return level>=3?psiDie(level):0;
+}
+
+export function psiBoost(card,check) {
+  const size=soulDie(card);
+  const number=v=>v==null || String(v).trim()==="" ? NaN : Number(v);
+  const total=number(check?.total),dc=number(check?.dc),roll=number(check?.roll);
+  if (!Number.isInteger(total) || !Number.isInteger(dc) || total>=dc)
+    throw new Error("Indica il totale della prova fallita e la difficoltà da raggiungere.");
+  if (!Number.isInteger(roll) || roll<1 || roll>size)
+    throw new Error("Inserisci il dado psionico del Ladro, da 1 a "+size+".");
+  return {total:total+roll,success:total+roll>=dc};
+}
+
+export const PSYCHIC_WHISPERS=SOUL_POWER+"-sussurri-psichici";
+export const VEIL=subclass+"-velo-psichico";
+
+export function soulPowerUse(feature,card,state,value,maxTargets) {
+  const repeat=state?.resources?.[feature.id+"-usi"]?.current===0;
+  const cost=repeat?{resourceCosts:[{poolId:SOUL_DICE,amount:1}]}:{};
+  if (feature.id===VEIL) return {...feature,...cost};
+  const hours=Number(value);
+  if (!Number.isInteger(hours) || hours<1 || hours>soulDie(card))
+    throw new Error("Indica il dado di Energia Psionica per la durata dei Sussurri.");
+  if (state?.resources?.[SOUL_DICE]?.current===0) throw new Error("Serve un dado psionico disponibile.");
+  return {...feature,...cost,targeting:{...feature.targeting,maxTargets},
+    duration:{rounds:600*hours},effectPlan:{...feature.effectPlan,
+      detail:hours+" h · telepatia con la Lama Spirituale entro 1,5 km. Serve una lingua, anche diversa. Puoi terminare il collegamento in qualsiasi momento."}};
+}
+
+export function whisperPartners(instance,items,distance) {
+  const source=items.find(i=>i.id===instance.sourceId);
+  return instance.targetIds.map(id=>{
+    const target=items.find(i=>i.id===id);
+    const meters=source?.position && target?.position ? distance(source,target) : null;
+    const label=Number.isFinite(meters)?meters<=1500?"in portata":"oltre 1,5 km":"distanza da verificare";
+    return (target?.name || "Creatura")+" · "+label;
+  });
+}
