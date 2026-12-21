@@ -1,4 +1,10 @@
 const wild="barbaro-cammino-della-magia-selvaggia";
+export const WILD_SURGE=wild+"-impeto-selvaggio";
+export const WILD_REPEAT=WILD_SURGE+"-ripeti";
+const wildDetails={
+  "1":"Scegli le creature visibili entro 9 m. Su TS Costituzione fallito subiscono 1d12 necrotici. Il d12 dei tuoi PF temporanei è separato.",
+  "8":"Un’altra creatura visibile entro 9 m. Su TS Costituzione fallito subisce 1d6 radianti ed è Accecata fino all’inizio del tuo prossimo turno. Puoi ripetere con azione bonus durante l’Ira.",
+};
 export const AWARENESS=wild+"-consapevolezza-magica";
 export const BOLSTER=wild+"-magia-corroborante";
 export const bolsterRecipientPool={id:BOLSTER+"-ricezione",name:"Ricevere uno slot da Magia Corroborante",
@@ -16,6 +22,8 @@ export function bolsterChoice(choice,value) {
 }
 
 export function withWildRules(feature) {
+  if (feature.id===WILD_SURGE) return {...feature,choiceOptions:feature.choiceOptions.map(option=>
+    wildDetails[option.id] ? {...option,effectPlan:{...option.effectPlan,detail:wildDetails[option.id]}} : option)};
   if (feature.id===BOLSTER) return {...feature,defaultEnabled:true,
     description:"A contatto anche su di te. Aggiungi 1d3 agli attacchi e alle prove per 10 minuti oppure recupera uno slot speso entro il risultato di 1d3, una volta per riposo lungo di chi lo riceve.",
     choiceOptions:feature.choiceOptions.map(option=>option.id==="recupero-slot"

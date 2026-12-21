@@ -134,3 +134,68 @@ test("BA9b3 · d3 facoltativo una sola volta sul totale, 1 naturale e critico in
   await undo();
   assert.ok(!bolstered(meta("t").conditions?.instances));
 });
+
+const surge=wild+"-impeto-selvaggio";
+async function raging(choice) {
+  await scene(10,[surge]);
+  meta("b").initiativeCard.abilityModifiers={con:3};
+  await use("barbaro-ira",{autoChoiceIds:{[surge]:choice},autoChoiceValues:{[surge]:8}});
+  const instance=meta("b").classFeatureState.instances.find(i=>i.featureId===surge);
+  return {sourceId:"b",instanceId:instance.instanceId};
+}
+test("BA9b4 · Viti Oscure una volta, danno comune, esiti distinti e Annulla",async()=>{
+  const request=await raging("1");
+  items.push(token("a",{hp:30,hpMax:30}));
+  assert.equal(meta("b").tempHp,8);
+  const preview=await runtime.wildSavePreview(request);
+  assert.equal(preview.dc,15);
+  assert.equal(preview.initial,true);
+  const saves=[{id:"t",save:"failed"},{id:"a",save:"passed"}];
+  const apply=(roll=11)=>runtime.resolveWildSave({...request,saves,roll});
+  await assert.rejects(apply(13),/d12/);
+  await apply();
+  assert.equal(meta("t").hp,289);
+  assert.equal(meta("a").hp,30);
+  assert.equal(meta("b").pcAttackState.monkTurn.bonus,"rage");
+  await assert.rejects(apply(),/risol|esaur/);
+  await undo();
+  assert.equal(meta("t").hp,300);
+  assert.equal(meta("b").tempHp,8);
+  await apply();
+});
+test("BA9b4 · Dardo iniziale, Accecato fino al prossimo inizio, nuova azione bonus solo nel proprio turno",async()=>{
+  const request=await raging("8");
+  const apply=(save="failed")=>runtime.resolveWildSave({...request,saves:[{id:"t",save}],roll:5});
+  items[1].position.x=900;
+  await assert.rejects(apply(),/9 m/);
+  items[1].position.x=100;
+  await apply();
+  assert.equal(meta("t").hp,295);
+  const blind=meta("t").conditions.instances.find(c=>c.condition==="Accecato");
+  assert.equal(blind.expiry.actorId,"b");
+  assert.equal(blind.expiry.mode,"turn-start");
+  await assert.rejects(apply(),/bonus/);
+  await setTurn({...turn,current:1});
+  await assert.rejects(apply(),/turno/);
+  await setTurn({...turn,round:5});
+  await apply("passed");
+  assert.equal(meta("t").hp,295);
+  assert.equal(meta("b").pcAttackState.monkTurn.bonus,"wildSurge");
+  await undo();
+  await runtime.deactivateClassFeature("b",meta("b").classFeatureState.instances.find(i=>i.featureId==="barbaro-ira").instanceId);
+  await assert.rejects(apply(),/Ira/);
+});
+
+test("BA9b4 · applica resistenza, PF temporanei e immunità ad Accecato senza ripetere una richiesta",async()=>{
+  const request=await raging("8");
+  meta("t").initiativeCard={monster:{conditionImmunities:["Accecato"]},damageDefenses:{resistances:["radiant"]}};
+  meta("t").tempHp=1;
+  const {initial,turnKey}=await runtime.wildSavePreview(request);
+  const apply=()=>runtime.resolveWildSave({...request,initial,turnKey,saves:[{id:"t",save:"failed"}],roll:5});
+  await apply();
+  assert.equal(meta("t").hp,299);
+  assert.doesNotMatch(JSON.stringify(meta("t").conditions || {}),/Accecato/);
+  await setTurn({...turn,round:5});
+  await assert.rejects(apply(),/cambiato/);
+  assert.equal(meta("t").hp,299);
+});

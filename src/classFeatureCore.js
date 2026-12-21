@@ -380,6 +380,7 @@ export function normalizeClassFeatureState(value) {
       parentInstanceId: shortText(entry.parentInstanceId, 220),
       startedRound,
       startedTurnKey: shortText(entry.startedTurnKey, 220),
+      ...(entry.wildResolved===true ? {wildResolved:true} : {}),
       expiresRound,
       createdAt: Math.max(0, Number(entry.createdAt) || 0),
       ...(shortText(entry.choiceId, 120)

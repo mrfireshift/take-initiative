@@ -38,7 +38,7 @@ import {
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { PRESENCE, IMMUNE, checkPresenceTarget, presenceCheck } from "./berserker.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
-import { AWARENESS, BOLSTER, bolsterRecipientPool, magicSchool } from "./barbarianWild.js";
+import { AWARENESS, BOLSTER, bolsterRecipientPool, magicSchool, WILD_SURGE, WILD_REPEAT } from "./barbarianWild.js";
 import { FORM, HUNT, TAIL, SOUL, ADAPTATIONS, beastChoice, jumpId, soulName, soulRest } from "./beastForm.js";
 import { POUNCE } from "./barbarianOptions.js";
 import { BEYOND, beyondDeath, FANATIC, ZEALOUS } from "./zealot.js";
@@ -2070,6 +2070,90 @@ export async function useStormSoul(sourceId,choice) {
       expiry:{mode:"rounds",remaining:10},manualRemoval:true}}]:[];
   if (next || operations.length) requireAppliedEffectsMutation(await runEffectsMutation(operations,options));
   if (frost && isCurrentSceneEpoch(sceneEpoch)) await refreshConditionLabels([sourceId]);
+}
+
+function wildUse(source,{round,turnKey,state},instanceId,choices) {
+  const meta=source?.metadata?.[META_KEY],card=meta?.initiativeCard;
+  const active=source && activeClassFeatureInstances(getClassFeatureState(source),round);
+  const surge=active?.find(i=>i.featureId===WILD_SURGE && i.instanceId===instanceId);
+  if (!surge || !choices.includes(surge.choiceId) || !getEnabledClassFeatures(card || {}).some(f=>f.id===WILD_SURGE)
+    || !active.some(i=>i.featureId==="barbaro-ira" && i.instanceId===surge.parentInstanceId))
+    throw new Error("Verifica Impeto Selvaggio e l’Ira attiva.");
+  const initial=!surge.wildResolved && surge.startedTurnKey===turnKey;
+  if (!initial && surge.choiceId==="1") throw new Error("Viti Oscure già risolte o turno terminato.");
+  const bonus=initial?null:monkBonusPlan(source,state,WILD_REPEAT);
+  if (bonus?.reason) throw new Error(bonus.reason);
+  if (!initial && astralState(source).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
+  const con=abilityModifier(card.abilityModifiers,"con");
+  const dc=con===null ? null : 8+proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild))+con;
+  const fields={classFeatureState:{mode:initial?"set":"assert",expected:metadataFieldExpectation(meta,"classFeatureState"),
+    ...(initial?{value:{...meta.classFeatureState,instances:meta.classFeatureState.instances.map(i=>
+      i.instanceId===instanceId?{...i,wildResolved:true}:i)}}:{})}};
+  if (bonus) fields.pcAttackState={mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+    value:{...meta.pcAttackState,version:1,monkTurn:bonus.next}};
+  return {initial,choice:surge.choiceId,turnKey,dc,fields,state};
+}
+
+async function wildSaveContext({sourceId,instanceId}) {
+  const sceneEpoch=currentSceneEpoch();
+  const [turn,items]=await Promise.all([currentTurnState(),OBR.scene.items.getItems()]);
+  const source=items.find(i=>i.id===sourceId);
+  const use=wildUse(source,turn,instanceId,["1","8"]);
+  const blind=conditionInstancesForMeta(source.metadata[META_KEY]).some(c=>c.active!==false && c.condition==="Accecato");
+  const candidates=items.filter(i=>i.layer==="CHARACTER" && !i.attachedTo && !blind
+    && (i.id!==sourceId || use.choice==="1"));
+  const ids=await idsWithinMetersOf(sourceId,candidates.map(t=>t.id),9,true);
+  if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+  return {...use,source,sceneEpoch,targets:candidates.filter(t=>ids.includes(t.id))};
+}
+
+export async function wildSavePreview(request) {
+  const {initial,choice,dc,turnKey,targets}=await wildSaveContext(request);
+  return {initial,choice,dc,turnKey,targets:targets.map(t=>({id:t.id,name:t.name || "Pedina"}))};
+}
+
+export async function resolveWildSave(request) {
+  const {sourceId,saves,roll}=request;
+  const {initial,choice,dc,turnKey,targets,source,sceneEpoch,state,fields}=await wildSaveContext(request);
+  if (request.turnKey!==undefined && (turnKey!==request.turnKey || initial!==request.initial))
+    throw new Error("Turno o esito cambiato. Riapri Impeto Selvaggio.");
+  const bolt=choice==="8",die=bolt?6:12;
+  if (!Array.isArray(saves) || (bolt && saves.length!==1) || new Set(saves.map(s=>s.id)).size!==saves.length
+    || saves.some(s=>!targets.some(t=>t.id===s.id) || !["failed","passed"].includes(s.save)))
+    throw new Error("Verifica le creature visibili entro 9 m e i TS.");
+  const failed=saves.filter(s=>s.save==="failed");
+  if (failed.length && (!Number.isInteger(roll) || roll<1 || roll>die)) throw new Error("Inserisci il tiro di 1d"+die+".");
+  const eventId=classFeatureStateOperationId("wild");
+  const updates=failed.flatMap(({id})=>wildDamage(targets.find(t=>t.id===id),roll,bolt?"radiant":"necrotic",eventId));
+  const operations=updates.length?[{type:"hp:set",updates}]:[];
+  if (bolt && failed.length) {
+    const target=targets.find(t=>t.id===failed[0].id);
+    const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
+    if (!pcAttackTargetConditionImmune(target,"Accecato")) operations.push({type:"condition:add",targetIds:[target.id],
+      conditionName:"Accecato",instanceIds:{[target.id]:eventId},options:{sourceId,sourceName:source.name,
+        type:"automatic",effectId:WILD_SURGE+"-risultato-8",manualRemoval:true,
+        expiry:{mode:"turn-start",actor:"source",actorId:sourceId,remaining:1,anchor:"next-turn"}}});
+  }
+  const label=(bolt?"Dardo di Luce":"Viti Oscure")+(initial?"":" · azione bonus");
+  const ids=saves.map(s=>s.id);
+  const targetIds=[...new Set([sourceId,...ids])];
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",label,sourceId,targetIds,
+    sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:state[field]})),
+    metadataPatches:[{id:sourceId,fields}],history:{kind:"class-feature",label,payload:{featureId:WILD_SURGE,choice,dc,saves,roll}}}));
+  if (!isCurrentSceneEpoch(sceneEpoch)) return;
+  await refreshConditionLabels(targetIds);
+  if (bolt) void emitMatchedClassFeatureVisual({featureId:WILD_SURGE+"-risultato-8",casterId:sourceId,targetIds:ids,eventId,sceneEpoch});
+}
+
+function wildDamage(item,roll,type,eventId) {
+  const meta=item.metadata?.[META_KEY];
+  if (!Number.isFinite(meta?.hp) || !(meta.hpMax>0)) throw new Error("Verifica i PF di "+(item.name || item.id)+".");
+  const value=componentDamageAfterDefense(roll,"full",damageDefenseFor(damageDefensesForItem(item,META_KEY),type));
+  const change=calculateQuickHPChange({value,mode:"damage",hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp,
+    deathSaveDamage:takesDeathSaveDamage(meta)});
+  return change.changed ? [{itemId:item.id,hp:change.afterHP,hpMax:change.hpMax,tempHp:change.afterTempHp,
+    hpIntent:{mode:"damage",amount:value,eventId},expectedHP:metadataFieldExpectation(meta,"hp"),
+    expectedHPMax:metadataFieldExpectation(meta,"hpMax")}] : [];
 }
 
 async function stormContext({sourceId,instanceId}) {

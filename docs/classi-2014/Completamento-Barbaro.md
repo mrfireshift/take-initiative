@@ -26,7 +26,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Completato (BA7a1–BA7c3) | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Completato | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
-| BA9 | BA9a1–BA9b3 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
+| BA9 | BA9a1–BA9b4 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
 
 ## BA1 · Difesa Senza Armatura e Movimento Veloce
@@ -228,3 +228,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 
 - In Capacità si sommano al risultato della prova o dell'iniziativa i punti del d3. In Attacchi il dado facoltativo modifica la soglia per colpire e il confronto con la CA. Il critico e l'1 naturale dipendono dal d20. Il beneficio non entra nei TS. Il cambio bersaglio e un nuovo attacco azzerano il dado.
 - [Prove](../../test/barbarianWild.test.js), incluse condizioni rilette e recupero slot precedente. Chrome sul VTT conferma la prova 11 + 3 = 14 e il colpo contro CA 18 con 6 naturale, +10 e 2 sul d3. Entrambe le build riuscite. Su 7833 test, Owlbear ne supera 7824 e ne salta 9, VTT ne supera 7832 e ne salta uno.
+
+## BA9b4 · Viti Oscure e Dardo di Luce
+
+- In Capacità aprire l'Impeto attivo. La scheda legge la mappa, calcola la CD di Costituzione e propone le creature entro 9 m. Il tavolo verifica la vista e registra i TS. Viti Oscure applica un tiro comune di 1d12 necrotici ai fallimenti. I PF temporanei del Barbaro sono già registrati all'attivazione, con un tiro distinto.
+- Dardo di Luce applica 1d6 radianti a una sola altra creatura se fallisce e, salvo immunità, Accecato fino all'inizio del prossimo turno del Barbaro. La prima risoluzione è inclusa nell'Impeto. Le successive usano l'azione bonus. Annulla comprende danni, condizione e disponibilità.
+- [Prove](../../test/barbarianWild.test.js), incluse resistenze, PF temporanei e turno cambiato. Nel VTT di sviluppo il Dardo porta il bersaglio da 30 a 25 PF e lo acceca. Entrambe le build riuscite. Su 7836 test, Owlbear ne supera 7827 e ne salta 9, VTT ne supera 7835 e ne salta uno.

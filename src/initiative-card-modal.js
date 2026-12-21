@@ -149,7 +149,8 @@ import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { CONSULT, consultation, spiritSpells } from "./ancestralGuardian.js";
-import { AWARENESS, BOLSTER, bolsterChoice, bolsterOptions, bolstered, bolsteredTotal } from "./barbarianWild.js";
+import { wildSaveControl } from "./barbarianWildControls.js";
+import { WILD_SURGE, AWARENESS, BOLSTER, bolsterChoice, bolsterOptions, bolstered, bolsteredTotal } from "./barbarianWild.js";
 import { SOUL, ADAPTATIONS, soulName } from "./beastForm.js";
 import { KNOWLEDGE, POUNCE, primalSkills } from "./barbarianOptions.js";
 import { BEYOND, beyondDeath, DIVINE_FURY, WARRIOR_GODS, FANATIC, ZEALOUS, fanaticAvailable } from "./zealot.js";
@@ -3535,6 +3536,9 @@ function renderClassFeatures() {
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Ira terminata."));
         }
         if (isGM && feature?.id===STORM_AURA) copy.append(stormPulseControl(item.id,instance,classFeatureButton));
+        if (isGM && feature?.id===WILD_SURGE && ["1","8"].includes(instance.choiceId)
+          && !(instance.choiceId==="1" && instance.wildResolved))
+          copy.append(wildSaveControl(item.id,instance,classFeatureButton));
         if (isGM && feature?.id===AWARENESS) {
           const scan=document.createElement("button");
           const report=document.createElement("small");
@@ -4203,7 +4207,7 @@ function renderClassFeatures() {
         const waiting = String(item?.metadata?.[FEATURE_PLACE_META_KEY]?.featureId || "").split(`${feature.id}-risultato-`)[1];
         const repeated = isGM ? repeatedFeatureVisual(feature.id, result || waiting,
           (Array.isArray(enabled) ? enabled : []).map((entry) => entry.id)) : null;
-        if (repeated) appendFeatureControl(buildRepeatedVisualControls(repeated, { over: !result && Boolean(waiting) }));
+        if (repeated && !(feature.id===WILD_SURGE && result==="8")) appendFeatureControl(buildRepeatedVisualControls(repeated, { over: !result && Boolean(waiting) }));
         // Telekinetic Adept: a leap and a push, each with its own point to choose.
         if (isGM) for (const score of placedFeatureVisuals(feature.id)) appendFeatureControl(buildRepeatedVisualControls(score));
         // A species' natural weapon, passive or not: added to the attacks from here.
