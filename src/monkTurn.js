@@ -1,3 +1,4 @@
+import { RALLY, COMMAND } from "./battleMaster.js";
 import { SECOND_WIND, SURGE } from "./classProgression.js";
 import { ID } from "./constants.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
@@ -126,10 +127,17 @@ export function monkBonusPlan(item, turnState, featureId) {
     if (!own || state.surge) return {reason:"Azione Impetuosa solo una volta nel proprio turno."};
     return {next:{...state,surge:true,surgeAttacks:0}};
   }
-  const bonus = BONUS.get(featureId);
+  const id=getClassFeatureDefinition(featureId)?.sourceFeatureId || featureId;
+  const bonus = id===COMMAND ? "command" : id===RALLY ? "rally" : BONUS.get(featureId);
   if (!bonus || !turnState?.order?.length) return null;
-  const {state,own} = turnInfo(item,turnState);
+  const {state,own,card} = turnInfo(item,turnState);
   const reason = own ? bonusBlocker(state,bonus) : "Solo nel turno del personaggio.";
+  if (bonus==="command" && !reason) {
+    const limit=monkAttackLimit(card,item);
+    const counter=state.attacks<limit ? "attacks" : state.surge && state.surgeAttacks<limit ? "surgeAttacks" : "";
+    if (!counter) return {reason:"Serve ancora un attacco da cedere."};
+    return {next:{...state,[counter]:state[counter]+1,bonus,immediate:false}};
+  }
   return {reason,next:{...state,bonus,immediate:false,flurryHits:0}};
 }
 

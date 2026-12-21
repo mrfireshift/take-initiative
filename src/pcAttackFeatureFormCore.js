@@ -1,3 +1,4 @@
+import { maneuverForm } from "./battleMaster.js";
 import { SECOND_WIND } from "./classProgression.js";
 import { QUICK_HEAL, PARRY, SHARPEN } from "./monkOptions.js";
 import { CLASS_FEATURE_BY_ID, CLASS_FEATURE_RESOURCE_POOL_BY_ID } from "./classFeatureCatalog.js";
@@ -202,6 +203,8 @@ const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
 // offered, as before.
 export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], reaction = {}, spellSlots } = {}) {
   if (!feature) return { kind: "reference", fields: [], label: "" };
+  const maneuver=maneuverForm(feature,characterBuild);
+  if (maneuver) return {...maneuver,kind:"activate",label:"Usa",call:"activateClassFeature",maneuver:true};
   if (feature.id===SECOND_WIND || feature.id===QUICK_HEAL) {
     const level = characterClassLevel(characterBuild,"monaco");
     const sides = feature.id===SECOND_WIND || level>=17 ? 10 : level>=11 ? 8 : level>=5 ? 6 : 4;
@@ -372,6 +375,13 @@ export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], 
 // message. targetIds: the map selection (when the feature takes one); spell: the target's spell chosen.
 export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = "", targetIds } = {}) {
   if (!feature || !form) return { error: "Capacità non disponibile." };
+  if (form.maneuver) {
+    const value=Number(values.value);
+    const ids=(targetIds || []).filter(id=>id!==sourceId);
+    if (form.selectionTargets && ids.length!==1) return {error:"Scegli un solo alleato."};
+    if (form.fields.length && (!Number.isInteger(value) || value<1 || value>form.sides)) return {error:"Indica il risultato del dado."};
+    return {fn:"activateClassFeature",params:{sourceId,featureId:feature.id,targetIds:ids,...(form.fields.length?{value}:{})}};
+  }
   if (feature.id===SECOND_WIND || feature.id===QUICK_HEAL) {
     const value = Number(values.value);
     if (!Number.isInteger(value) || value<1 || value>form.fields[0].max) return {error:"Indica il risultato del dado."};

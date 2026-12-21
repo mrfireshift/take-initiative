@@ -5,6 +5,7 @@ import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { sharpenFeature, replaceSharpen } from "./monkKensei.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
+import { maneuverTargeting, maneuverPlan, relentlessOperation } from "./battleMaster.js";
 import { SECOND_WIND, secondWindAmount } from "./classProgression.js";
 import { mercyPlan } from "./monkMercy.js";
 import { astralState } from "./monkAstral.js";
@@ -1829,6 +1830,15 @@ export function prepareSpellThiefFeatureActivation({
   };
 }
 
+export async function regainSuperiority(sourceId) {
+  const sceneEpoch=currentSceneEpoch();
+  const [actor]=await OBR.scene.items.getItems([sourceId]);
+  const operation=relentlessOperation(actor);
+  if (!operation || !isCurrentSceneEpoch(sceneEpoch)) throw new Error("Implacabile richiede il tiro di iniziativa e la riserva vuota.");
+  requireAppliedEffectsMutation(await runEffectsMutation([operation],{
+    kind:"class-feature",label:"Implacabile",targetIds:[sourceId],sceneEpoch}));
+}
+
 export async function resolveMonkPrivilege(sourceId,featureId,instanceId) {
   const sceneEpoch = currentSceneEpoch();
   const {monkHighLevelOperation} = await import("./monkDefenseCore.js");
@@ -2093,6 +2103,7 @@ export async function activateClassFeature({
   }
   const { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
   if (astralForm(feature.id) && astralState(sourceItem).blocked) throw new Error("Non puoi evocare il Sé Astrale mentre sei incapacitato.");
+  feature=maneuverTargeting(feature);
   if (feature.id === SHARPEN) feature = sharpenFeature(feature,profile,weaponId,value);
   const adapter = String(feature?.runtimeSupport?.adapter || "").trim();
   // Trasformazioni, lotto W2a: the form chosen in the console, on the pill, then the activation as usual. From the
@@ -2387,6 +2398,8 @@ export async function activateClassFeature({
       },
     },
   }];
+  const maneuver=maneuverPlan(feature,profile,value,sourceItem,currentById.get(resolvedTargetIds[0]),turnState.state);
+  if (maneuver.temp) temporaryHpApplications.push(...maneuver.temp);
   const monk = monkBonusPlan(sourceItem, turnState.state, feature.id);
   if (monk?.reason) throw new Error(monk.reason);
   if (monk) {
@@ -2447,7 +2460,7 @@ export async function activateClassFeature({
     metadataPatches.push(...plan.options.metadataPatches.filter(p=>p.id!==sourceId));
     itemIds.push(...targets.map(t=>t.id));
   }
-  activationOperations.unshift(...palm.operations);
+  activationOperations.unshift(...palm.operations,...(maneuver.operations || []));
   if (feature.id === WHOLENESS || feature.id === QUICK_HEAL || feature.id===SECOND_WIND) {
     const meta = currentById.get(sourceItem.id)?.metadata?.[META_KEY] || {};
     const amount = feature.id===SECOND_WIND ? secondWindAmount(profile,value) : feature.id === QUICK_HEAL ? quickHealing(profile,value) : wholenessAmount(profile);

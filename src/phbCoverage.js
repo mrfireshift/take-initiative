@@ -86,6 +86,19 @@ export function phbCoverage(f) {
   if (id.endsWith("-attacco-extra")) {
     return {kind:"Meccanica",notes:"Conteggio in Attacchi nel proprio turno, senza cumulo multiclasse.",files:["monkTurn.js"]};
   }
+  if (id.startsWith("guerriero-maestro-di-battaglia-")) {
+    const key=id.slice("guerriero-maestro-di-battaglia-".length);
+    if (key==="studioso-di-guerra") return {kind:"Ausilio",notes:"Segna la competenza in uno strumento da artigiano nelle note del personaggio.",files:["initiative-card-modal.js"]};
+    const notes={
+      "conosci-il-tuo-nemico":"Dopo un minuto di osservazione fuori dal combattimento il GM confronta due aspetti della creatura selezionata.",
+      implacabile:"Dopo il tiro di iniziativa recuperi un dado di superiorità se la riserva è vuota.",
+      "manovre-incoraggiamento":"Seleziona un compagno e indica il dado. Si aggiunge Carisma ai PF temporanei.",
+      "manovre-scarto-elusivo":"Il risultato del dado aumenta la CA. Termina l’effetto quando ti fermi.",
+      "manovre-colpo-del-comandante":"Cedi un attacco e usa l’azione bonus. L’alleato spende la reazione e attacca subito in Attacchi.",
+      "manovre-parata":"Nell’avviso di reazione il dado e Destrezza riducono i danni in mischia.",
+    }[key];
+    if (notes) return {kind:"Meccanica",notes,files:[key==="manovre-parata"?"reactionTriggerCatalog.js":"battleMaster.js"]};
+  }
   if (id==="guerriero-campione-stile-di-combattimento-aggiuntivo")
     return {kind:"Scelta",notes:"Al 10° livello scegli un secondo stile nel gruppo della classe.",files:["classChoiceCore.js"]};
   if (id==="guerriero-campione-critico-superiore" || id==="guerriero-campione-critico-migliorato")

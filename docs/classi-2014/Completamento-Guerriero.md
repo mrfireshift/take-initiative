@@ -17,7 +17,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G1 | Completato | Risorse, PF, secondo tiro del TS, aumenti e conteggio degli attacchi per azione. |
 | G2 | Completato | Sei stili PHB condivisi. Controllare CA, danni, reazioni e bonus già inclusi. |
 | G3 | Completato | Campione. Verificare soglie di critico, prove, secondo stile e recupero dei PF. |
-| G4 | Aperto | Maestro di Battaglia. Riprovare le 16 manovre PHB, i dadi, le CD e i recuperi. Includere le opzioni di Tasha e le interazioni con i talenti. |
+| G4 | G4a completato | Maestro di Battaglia. Riprovare le 16 manovre PHB, i dadi, le CD e i recuperi. Includere le opzioni di Tasha e le interazioni con i talenti. |
 | G5 | Aperto | Cavaliere Mistico. Controllare armi legate, magia, attacchi bonus e spostamento. |
 | G6 | Aperto | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Aperto | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
@@ -46,3 +46,10 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - Atleta Straordinario mostra i modificatori di For, Des, Cos e iniziativa per prove senza competenza e il cambiamento del salto con rincorsa. Con Factotum si arrotonda per eccesso solo sulle tre caratteristiche fisiche coperte da Atleta. La scelta del secondo stile usa il limite di C1 e gli effetti di G2.
 - Sopravvissuto usa il [comando di avanzamento](../../src/effectsMutations.js) e i PF correnti, con controllo su 0, metà, temporanei, divieto di cura e forma alternativa. Nel [registro](Registro-revisione.md) rimane il primo turno senza avanzamento.
 - [Prove](../../test/champion.test.js) di soglia, critico, avanzamenti multipli, ripetizione del comando e Annulla. In Chrome nel VTT di prova un Campione di 18° con Cos +3 passa da 20 a 28 PF su 50. Un 18 naturale seleziona Critico e mostra 2d8+3 anche con CA ignota. Entrambe le build riuscite. Su 7667 test, Owlbear ne supera 7658 e ne salta 9, VTT ne supera 7666 e ne salta uno.
+
+## G4a · Maestro di Battaglia
+
+- [Manovre e riserva](../../src/battleMaster.js) secondo i [privilegi](https://dnd5e.wikidot.com/fighter:battle-master) e le [manovre](https://dnd5e.wikidot.com/fighter:battle-master:maneuvers). Per Implacabile conferma il tiro di iniziativa. La riserva deve essere vuota. Per lo strumento di Studioso di Guerra usa le note. Dopo un minuto di osservazione il GM può confrontare due aspetti della creatura selezionata. A parità di modificatore si devono confrontare i punteggi originali.
+- Seleziona un alleato per Incoraggiamento o Colpo del Comandante. Conferma al tavolo che ti veda o ti senta. Il primo usa Carisma e mantiene i PF temporanei migliori. Il secondo cede un attacco, usa l’azione bonus e registra la reazione del compagno. Apri subito l’attacco con arma del compagno e inserisci il dado separato. Il comando si esaurisce anche sul mancato.
+- Scarto Elusivo modifica la CA. Chiudi l’effetto quando ti fermi, al più tardi scade col turno. Per Parata resta il comando di reazione che usa il dado e Destrezza. Adepto Marziale conserva il proprio d6.
+- [Prove](../../test/battleMaster.test.js) di attacco del compagno fino alla conferma, critico, risorse, ripetizione del comando e Annulla. In Chrome nel VTT di prova un 6 con Carisma +2 assegna 8 PF temporanei, registra l’azione bonus e porta i dadi da 5 a 4. La scheda confronta i PF e segnala la CA mancante. Entrambe le build riuscite. Su 7673 test, Owlbear ne supera 7664 e ne salta 9, VTT ne supera 7672 e ne salta uno.

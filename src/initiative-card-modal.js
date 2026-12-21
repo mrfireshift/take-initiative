@@ -137,6 +137,7 @@ import {
   featBorrowedCandidates,
   featBorrowedWarnings,
 } from "./classFeatureCatalog.js";
+import { KNOW, RELENTLESS, comparisons, compareEnemy, maneuverForm, relentlessOperation } from "./battleMaster.js";
 import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
 import { SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones } from "./classProgression.js";
@@ -178,6 +179,7 @@ import {
   resolvePactIntervention,
   useMercy,
   toggleSunShield,
+  regainSuperiority,
   resolveMonkPrivilege,
   applyMonkDiscipline,
   applySorcerousRestoration,
@@ -3528,6 +3530,35 @@ function renderClassFeatures() {
             () => resolvePactIntervention({sourceId:item.id,featureId:pactId,damage:Number(damage.value),meters:Number(meters.value)}),
             feature.name + " · risolto."));
         }
+        if (isGM && feature.id===KNOW) {
+          const keys=["hp","ac"].map((key,i)=>{
+            const select=document.createElement("select");
+            select.setAttribute("aria-label","Aspetto da confrontare "+(i+1));
+            for (const [value,name] of Object.entries(comparisons)) select.add(new Option(name,value));
+            select.value=key;
+            appendFeatureControl(select);
+            return select;
+          });
+          const button=document.createElement("button"), result=document.createElement("small");
+          button.type="button";
+          button.textContent="Dopo 1 minuto · confronta";
+          button.onclick=async()=>{
+            const source=item;
+            try {
+              const ids=(await OBR.player.getSelection() || []).filter(id=>id!==source.id);
+              if (ids.length!==1) throw new Error("Seleziona un’altra creatura.");
+              const [target]=await OBR.scene.items.getItems(ids);
+              if (target?.layer!=="CHARACTER" || target.attachedTo) throw new Error("Seleziona una creatura.");
+              result.textContent=compareEnemy(source.metadata[META_KEY],target.metadata?.[META_KEY] || {},keys.map(s=>s.value)).join(" · ");
+            } catch (error) {result.textContent=error.message;}
+          };
+          appendFeatureControl(button);
+          appendFeatureControl(result);
+        }
+        if (isGM && feature.id===RELENTLESS) {
+          appendFeatureControl(classFeatureButton("Ho tirato iniziativa · +1 dado","Solo a riserva vuota",
+            ()=>regainSuperiority(item.id),"Recuperato un dado di superiorità.",!relentlessOperation(item)));
+        }
         if (isGM && feature.id === STILLNESS) {
           for (const [index,c] of stillnessChoices(item).entries()) {
             const origin = [c.spellName,c.sourceName].filter(Boolean).join(" · ");
@@ -3646,6 +3677,20 @@ function renderClassFeatures() {
               surge?"Una volta nel tuo turno. Se scegli Attacco usa la riga aggiuntiva nella console."
                 :"Usa il secondo esito. Se lo registri nel promemoria non spendere anche qui.",
               ()=>activateClassFeature({sourceId:item.id,featureId:feature.id}),surge?"Azione Impetuosa registrata.":"Usa il secondo esito."));
+          } else if (maneuverForm(feature,profile.characterBuild)) {
+            const form=maneuverForm(feature,profile.characterBuild);
+            const note=document.createElement("small");
+            note.textContent=form.note;
+            appendFeatureControl(note);
+            const die=document.createElement("select");
+            if (form.fields.length) {
+              die.setAttribute("aria-label","Dado di "+feature.name);
+              die.add(new Option("1d"+form.sides,""));
+              for (let n=1;n<=form.sides;n++) die.add(new Option(String(n),String(n)));
+              appendFeatureControl(die);
+            }
+            appendFeatureControl(classFeatureButton("Usa "+feature.name,form.note,
+              ()=>activateClassFeature({sourceId:item.id,featureId:feature.id,value:Number(die.value)}),feature.name+" · applicato."));
           } else if (feature.id===SECOND_WIND) {
             const die = document.createElement("select");
             die.setAttribute("aria-label","Dado di Recuperare Energie");

@@ -19,6 +19,7 @@ import { PC_ATTACK_OUTCOME_LABELS, MAX_PC_ATTACK_EXTRAS, pcAttackPreview, pcAtta
   pcAttackModeOptions, pcAttackAreaPreview, pcAttackAreaRowDamage, pcAttackActionPanelCantripIds, pcAttackSpellIds, pcAttackWithSpellType, pcAttackOpenSpellCast, pcAttackReadiedRelease,
   pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackWeaponBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackPactHint, pcAttackPactWeapon, pcAttackKiWeapon, fireSnakeStrike, pcAttackDefenseText,
   pcAttackRollBonus, pcAttackSaveDC } from "./pcAttackCore.js";
+import { commandStrike } from "./battleMaster.js";
 import { weaponCritical } from "./fighterCore.js";
 import { naturalOutcome, pcAttackTargetFacts } from "./pcAttackTargetFactsCore.js";
 import { pcAttackHasStatblock, pcAttackStatblockLines } from "./pcAttackStatblockCore.js";
@@ -613,7 +614,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   shot?.addEventListener("input",()=>{draft.shotRoll=shot.value;renderState();});
   function kenseiRequest() {
     if(!draft)return {};
-    return {...(draft.parryId && draft.monkMode==="attack"?{parryId:draft.parryId}:{}),
+    return {...(["hit","critical"].includes(draft.outcome) && draft.commandRoll ? {commandRoll:Number(draft.commandRoll)} : {}),
+      ...(draft.parryId && draft.monkMode==="attack"?{parryId:draft.parryId}:{}),
       ...(draft.accuracy?{accuracy:true}:{}),
       ...(["hit","critical"].includes(draft.outcome) && draft.shotRoll?{shotRoll:Number(draft.shotRoll)}:{})};
   }
@@ -3126,6 +3128,17 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       // No damage to enter on a miss or a passed save (half on a passed save with Potent Cantrip).
       input.disabled=busy || !!draft.outcome && pcAttackDamageFactor(attack,draft.outcome,attackerCard())==="zero";
       input.addEventListener("input",()=>{draft.amounts[component.id]=input.value.trim();renderState();});
+      const command=index===0 && commandStrike(presentation?.item,presentation?.turnState);
+      if (command && ["hit","critical"].includes(draft.outcome)) {
+        const count=draft.outcome==="critical"?2:1;
+        const label="Colpo del Comandante · "+count+"d"+command.sides;
+        const roll=amountInput(draft.commandRoll || "",label);
+        roll.min=String(count);
+        roll.max=String(count*command.sides);
+        roll.disabled=busy || invalidated;
+        roll.addEventListener("input",()=>{draft.commandRoll=roll.value;renderState();});
+        body.append(node("span",label,"component-meta"),roll);
+      }
       if (index===0 && attack.fightingStyle) {
         const style=fightingStyleDamage(attackerCard(),attack);
         if (style.note) body.append(node("div",style.note+(style.great?"":" ai danni · inserisci il totale senza questo modificatore."),"component-meta"));
