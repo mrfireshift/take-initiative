@@ -73,7 +73,7 @@ export function focusResult(item,target,focus) {
   if (!target || !Number.isInteger(total) || Math.abs(total)>999) return {reason:"Indica il totale del tiro mancato."};
   const meta = target.metadata?.[META] || {};
   const armor = transformationArmorClassView(meta.initiativeCard || {},meta).armorClass;
-  const effective = Number.isFinite(armor) ? targetEffectiveArmorClass(armor,targetArmorClassEffects(meta)) : null;
+  const effective = Number.isFinite(armor) ? targetEffectiveArmorClass(armor,targetArmorClassEffects(meta,false,item.id)) : null;
   const ac = effective && !effective.uncounted.length ? effective.armorClass : null;
   if (ac !== null && total >= ac) return {reason:"Il tiro raggiunge già la CA."};
   const corrected = total + 2*ki + bladeRoll;

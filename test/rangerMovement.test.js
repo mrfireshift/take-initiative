@@ -42,3 +42,15 @@ test("R3a · il pannello ricorda il vantaggio contro le piante di Intralciare so
   assert.doesNotMatch(view("entangle",false),/Andatura sul Territorio/);
   assert.doesNotMatch(view("web",true),/Andatura sul Territorio/);
 });
+
+test("R5d · il vantaggio di Volontà di Acciaio vale contro la paura, non per ogni TS Saggezza",()=>{
+  function view(spellId,steelWill) {
+    const contract=buildSpellUnifiedPanelContract({spellId});
+    const session=createSpellPanelSession({contract,casterId:"m"});
+    return JSON.stringify(buildUnifiedPanelViewModel({contract,session,casterOptions:[{value:"m",label:"Mago"}],
+      targetCandidates:[{key:"r",label:"Ranger",steelWill}]}).targets);
+  }
+  assert.match(view("fear",true),/Volontà di Acciaio/);
+  assert.doesNotMatch(view("fear",false),/Volontà di Acciaio/);
+  assert.doesNotMatch(view("hold-person",true),/Volontà di Acciaio/);
+});

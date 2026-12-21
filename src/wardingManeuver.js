@@ -2,18 +2,18 @@ import { ID } from "./constants.js";
 import { targetArmorClassEffects,targetEffectiveArmorClass } from "./pcAttackTargetFactsCore.js";
 import { transformationArmorClassView } from "./transformationFormsCore.js";
 
-export function wardingArmor(item,die) {
+export function wardingArmor(item,die,attackerId="") {
   if (!Number.isInteger(die) || die<1 || die>8) return null;
   const meta=item?.metadata?.[ID+"/meta"] || {};
   const ac=transformationArmorClassView(meta.initiativeCard || {},meta).armorClass;
   if (!Number.isFinite(ac)) return null;
-  const value=targetEffectiveArmorClass(ac,targetArmorClassEffects(meta));
+  const value=targetEffectiveArmorClass(ac,targetArmorClassEffects(meta,false,attackerId));
   return value.uncounted.length?null:value.armorClass+die;
 }
 
 // A hit stays in the damage command. Averted hits no longer have a damage row,
 // so the GM can spend just the reaction and its use before recording the miss.
-export function wardingInputs(node,line,row,target,busy,onAvoided) {
+export function wardingInputs(node,line,row,target,busy,onAvoided,attackerId="") {
   const die=node("input"),note=node("span","","damage-reaction-effect");
   const avoid=node("button","Colpo evitato · spendi reazione");
   avoid.type="button";
@@ -24,7 +24,7 @@ export function wardingInputs(node,line,row,target,busy,onAvoided) {
     const n=Number(die.value);
     const valid=Number.isInteger(n) && n>=1 && n<=8;
     row.die=valid?n:null;
-    const ac=wardingArmor(target,n);
+    const ac=wardingArmor(target,n,attackerId);
     note.textContent=(valid?(ac===null?"CA +"+n:"CA "+ac)+" · ":"")+"Se colpito, resistenza";
     avoid.disabled=busy || !valid;
   }

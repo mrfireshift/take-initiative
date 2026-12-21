@@ -5,6 +5,7 @@ import { ID } from "./constants.js";
 import { GHOST_NOTE, ghostWalking } from "./phantom.js";
 import { PANACHE_NOTE, panacheAgainst } from "./roguePanache.js";
 import { totemAttackNotes } from "./pcAttackCore.js";
+import { fearHint, hunterDefenseNote } from "./rangerHunterDefense.js";
 import { classSaveNote, recklessTargetNote } from "./barbarianCore.js";
 import { describeError } from "./errorText.js";
 import { buildSharedHpPreview } from "./sharedHpViewCore.js";
@@ -446,7 +447,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
         if (!line.isConnected) return;
         remove.click();
         setStatus("Manovra Protettrice spesa. Segna il colpo mancato.","ok");
-      });
+      },presentation?.item?.id);
       else if (effect.kind==="resistance") line.append(node("span","resistenza a questo danno","damage-reaction-effect"));
       else if(Number.isInteger(effect.perSlotLevel)) {
         const select=node("select");select.setAttribute("aria-label",`Slot speso per ${row.label}`);select.disabled=busy;
@@ -1122,6 +1123,10 @@ export function bootBossActions(documentRef=document, overrides={}) {
       box.appendChild(node("small",GHOST_NOTE,"save-advantage-badge"));
     if (draft.kind==="attack-damage" && panacheAgainst(presentation?.item,target))
       box.appendChild(node("small",PANACHE_NOTE,"save-advantage-badge"));
+    if (draft.kind==="save-damage" && fearHint(target,draft.action.execution.onFailed?.conditions))
+      box.appendChild(node("small",fearHint(target,draft.action.execution.onFailed.conditions),"save-advantage-badge"));
+    if (draft.kind==="attack-damage" && hunterDefenseNote(presentation?.item,target))
+      box.appendChild(node("small",hunterDefenseNote(presentation.item,target),"save-advantage-badge"));
     if (draft.kind==="attack-damage" && recklessTargetNote(target))
       box.appendChild(node("small",recklessTargetNote(target),"save-advantage-badge"));
     if(!target) {
@@ -1808,8 +1813,9 @@ export function bootBossActions(documentRef=document, overrides={}) {
         chips.appendChild(badge);
       }
       // In Dodge, a Dexterity save has advantage (lot T5 of docs/STUDIO_AZIONI_DI_TURNO.md): a reminder, the dice stay the table's.
-      const hint=attackGroup()?[recklessTargetNote(item),...totemAttackNotes(presentation?.item,item,
-        draft.mode || draft.action.execution?.attack?.modes?.[0],targets)].filter(Boolean).join(" · "):classSaveNote(item,draft.action.execution.save?.ability);
+      const hint=attackGroup()?[hunterDefenseNote(presentation?.item,item),recklessTargetNote(item),...totemAttackNotes(presentation?.item,item,
+        draft.mode || draft.action.execution?.attack?.modes?.[0],targets)].filter(Boolean).join(" · "):[classSaveNote(item,draft.action.execution.save?.ability),
+          fearHint(item,draft.action.execution.onFailed?.conditions)].filter(Boolean).join(" · ");
       if(hint) {
         if(!chips){chips=node("span","","defense-chips");chips.dataset.defensesFor=id;}
         chips.appendChild(node("small",hint,"save-advantage-badge"));

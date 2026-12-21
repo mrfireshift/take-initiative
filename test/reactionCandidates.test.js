@@ -289,3 +289,12 @@ test("R5b · avviso Uccisore di Giganti dopo colpo o mancato, taglia effettiva e
     assert.ok(react("",1.5));
   }
 });
+
+test("R5d · Sfuggire all’Orda segnala lo svantaggio solo con la tattica corretta",()=>{
+  const mover=level=>creature("r",sheet([{classId:"ranger",level,subclassId:"ranger-cacciatore"}],
+    ["ranger-cacciatore-tattiche-difensive-sfuggire-all-orda"]));
+  const move={trigger:"move-leave",moverId:"r",reactorIds:["orc"]};
+  const text=level=>run(move,[orc,mover(level)],{options:{triggers:{move:true},actors:{npcs:true}}}).candidates[0].short;
+  assert.doesNotMatch(text(6),/Svantaggio/);
+  assert.match(text(7),/Svantaggio.*Sfuggire/);
+});

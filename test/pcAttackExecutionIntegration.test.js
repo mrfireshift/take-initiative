@@ -1146,3 +1146,29 @@ test("R5b · Uccisore di Giganti richiede taglia Grande o superiore, portata e r
   assert.equal(reactionsOf("aria").length,1);
   assert.equal(meta("ghoul").hp,30);
 });
+
+test("R5c · Difesa dal Multiattacco solo dopo un colpo, contro la stessa creatura, senza cumulo e con Annulla",async()=>{
+  const {naturalOutcome,pcAttackTargetFacts}=await import("../src/pcAttackTargetFactsCore.js");
+  meta("ghoul").initiativeCard={armorClass:15,characterBuild:[{classId:"ranger",level:7,subclassId:"ranger-cacciatore"}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:["ranger-cacciatore-tattiche-difensive-difesa-dal-multiattacco"]};
+  const check=(attackerId="aria")=>naturalOutcome(10,{targetItem:sceneItems[1],attackerId,attackBonus:5});
+  const facts=()=>pcAttackTargetFacts({targetItem:sceneItems[1],attackerId:"aria",rollsToHit:true,attackBonus:5});
+  assert.equal(check(),"hit");
+  await attack({attackInstanceId:"missed",outcome:"miss",componentAmounts:{}});
+  assert.equal(check(),"hit");
+  await attack({attackInstanceId:"first",componentAmounts:{c1:0,c2:0}});
+  assert.equal(check(),"miss");
+  assert.equal(check("alt"),"hit");
+  assert.equal(facts().main,"CA 19");
+  await attack({attackInstanceId:"second",outcome:"critical"});
+  assert.equal(facts().main,"CA 19");
+  const defenses=()=>meta("ghoul").conditions?.instances?.filter(p=>p.mechanics?.hunterDefense) || [];
+  assert.equal(defenses().length,1);
+  assert.equal(defenses()[0].expiry.mode,"turn-end");
+  const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  await undo();
+  assert.equal(check(),"miss");
+  await undo();
+  assert.equal(check(),"hit");
+  assert.equal(defenses().length,0);
+});

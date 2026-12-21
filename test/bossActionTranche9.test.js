@@ -147,3 +147,33 @@ test("frost theme: only Auril's boss areas, only a requestable theme, the user's
   assert.deepEqual(spellAreaStyle("fireball", base, "fire-but-unknown"), spellAreaStyle("fireball", base), "an unknown request changes nothing");
   assert.deepEqual(spellAreaStyle("fireball", base, "arcane"), spellAreaStyle("fireball", base), "spell themes cannot be requested");
 });
+
+test("R5c · Difesa dal Multiattacco nelle reazioni del boss, solo sui bersagli colpiti e fino alla fine del turno corrente",()=>{
+  const targets=["dars","mira","sera"].map(id=>creature(id,45));
+  for (const target of [targets[0],targets[2]]) target.metadata[META].initiativeCard={
+    characterBuild:[{classId:"ranger",level:7,subclassId:"ranger-cacciatore"}],classFeaturesConfigured:true,
+    enabledClassFeatureIds:["ranger-cacciatore-tattiche-difensive-difesa-dal-multiattacco"]};
+  const turnState={round:3,current:1,order:["auril","mira","dars","sera"]};
+  const result=plan({targetItems:targets,turnState});
+  const pills=result.operations.filter(op=>op.options?.mechanics?.hunterDefense);
+  assert.equal(pills.length,1);
+  assert.deepEqual(pills[0].targetIds,["dars"]);
+  assert.equal(pills[0].options.mechanics.hunterDefense,"auril");
+  assert.equal(pills[0].options.expiry.actorId,"mira");
+});
+
+test("R5c · durante una reazione il +4 termina con il turno in corso, anche quando il boss non è di turno",async()=>{
+  const {buildEffectsMutationPlan}=await import("../src/effectsMutationCore.js");
+  const {hunterDefenseOperations}=await import("../src/rangerHunterDefense.js");
+  const hunter=creature("dars",45);
+  hunter.metadata[META].initiativeCard={characterBuild:[{classId:"ranger",level:7,subclassId:"ranger-cacciatore"}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:["ranger-cacciatore-tattiche-difensive-difesa-dal-multiattacco"]};
+  const turn={round:3,actorId:"mira",phase:"turn",turnKey:"3:1:mira"};
+  const ops=hunterDefenseOperations(creature("auril",98),hunter,turn,"hit","test");
+  const states=buildEffectsMutationPlan([{id:"dars",conditions:[],spells:[],concentrations:{}}],ops).states;
+  assert.equal(states[0].conditions.length,1);
+  const atEnd=actorId=>buildEffectsMutationPlan(states,[{type:"effects:tick-boundaries",targetIds:["dars"],
+    boundaries:[{phase:"end",actorId,turnKey:turn.turnKey}]}]).states[0].conditions.length;
+  assert.equal(atEnd("auril"),1);
+  assert.equal(atEnd("mira"),0);
+});

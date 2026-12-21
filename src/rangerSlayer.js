@@ -42,7 +42,7 @@ export function slayerPlan(choice,source,target,state,outcome,roll) {
     return {reason:"Inserisci il totale per colpire senza Sterminatore di Nemici."};
   const meta=target.metadata?.[key] || {};
   const armor=transformationArmorClassView(meta.initiativeCard || {},meta).armorClass;
-  const effective=Number.isFinite(armor)?targetEffectiveArmorClass(armor,targetArmorClassEffects(meta)):null;
+  const effective=Number.isFinite(armor)?targetEffectiveArmorClass(armor,targetArmorClassEffects(meta,false,source.id)):null;
   const ac=effective && !effective.uncounted.length?effective.armorClass:null;
   const corrected=total+view.bonus;
   const expected=ac===null?"":corrected>=ac?"hit":"miss";

@@ -3684,7 +3684,7 @@ export function bootSpellUnifiedPanel(
         if (!line.isConnected) return;
         remove.click();
         refreshCastPrompt();
-      });
+      },state.session?.casterId);
       else if (effect.kind==="resistance") line.append(node("span","resistenza a questo danno","damage-reaction-effect"));
       else if (Number.isInteger(effect.perSlotLevel)) {
         const select = node("select");

@@ -68,6 +68,7 @@ import { rulesTextBlock } from "./rulesTextView.js";
 import { privateTextMissingNote } from "./privatePackCore.js";
 import { getClassFeatureDefinition, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { classFeatureTargeting } from "./classFeatureCore.js";
+import { escapeHorde, fearHint } from "./rangerHunterDefense.js";
 import { slayerPlan, slayerView } from "./rangerSlayer.js";
 import { canCamouflage, camouflageLabel } from "./rangerCamouflage.js";
 import { pcAttackFeatureForm, pcAttackFeatureRequest } from "./pcAttackFeatureFormCore.js";
@@ -3369,7 +3370,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       $("natural-note").textContent="Inserisci 1, 2 o 3 oppure lascia vuoto il d3.";
       return;
     }
-    const outcome=naturalOutcome(Number(natural.value),{targetItem:targetById(draft.targetId),
+    const outcome=naturalOutcome(Number(natural.value),{attackerId:sourceId,targetItem:targetById(draft.targetId),
       attackBonus:bolsteredTotal(pcAttackRollBonus(resolved(),attackerCard()),optionalDie()),critical:criticalRange(),ignoreCover:ignoresAttackCover(resolved(),presentation.item)});
     if (!outcome) {
       $("natural-note").textContent=natural.valueAsNumber>=1 && natural.valueAsNumber<=20
@@ -3400,7 +3401,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(!presentation || !draft?.targetId){targetFacts.hidden=true;return;}
     const attack=resolved(),attackerCard=presentation?.item?.metadata?.[META_KEY]?.initiativeCard || {};
     const ability=pcAttackSave(attack);
-    const facts=isArea() || !draft?.targetId?null:pcAttackTargetFacts({targetItem:targetById(draft.targetId),
+    const facts=isArea() || !draft?.targetId?null:pcAttackTargetFacts({attackerId:sourceId,targetItem:targetById(draft.targetId),
       critical:criticalRange(),ignoreCover:ignoresAttackCover(attack,presentation.item),rollsToHit:pcAttackOutcomesFor(attack).includes("miss"),attackBonus:bolsteredTotal(pcAttackRollBonus(attack,attackerCard),optionalDie()),
       save:ability?{ability,dc:pcAttackSaveDC(attack,attackerCard)}:null});
     targetFacts.hidden=!facts;
@@ -3612,7 +3613,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(!reaction || quiet){if(draft) delete draft.vigilant;reactionSignature="";return;}
     const special=vigilantAvailable(presentation.item,presentation.turnState,resolved());
     if (!special) delete draft.vigilant;
-    const signature=JSON.stringify([reaction.used,reaction.blocked,reaction.readied,useReaction,special,!!draft.vigilant,busy]);
+    const escape=!reaction.readied && escapeHorde(targetById(draft.targetId));
+    const signature=JSON.stringify([reaction.used,reaction.blocked,reaction.readied,useReaction,special,!!draft.vigilant,escape,busy]);
     if(signature===reactionSignature) return;
     reactionSignature=signature;
     const extra=[];
@@ -3631,6 +3633,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const box=node("input");box.type="checkbox";box.checked=useReaction && !draft.vigilant;box.disabled=busy || invalidated || !!draft.vigilant;
     box.addEventListener("change",()=>{useReaction=box.checked;reactionSignature="";});
     label.append(box,node("span",reaction.readied?"Usa la reazione (azione preparata)":"Usa la reazione (attacco di opportunità)"));
+    if (escape) extra.push(node("span","Sfuggire all’Orda · svantaggio se attacco di opportunità.","damage-reaction-effect"));
     reactionRow.replaceChildren(label,...extra);
   }
   const damageReactionsBox=$("pc-attack-damage-reactions");
@@ -3656,7 +3659,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         remove.click();
         outcomes.querySelector('[data-outcome="miss"]')?.click();
         setStatus("Manovra Protettrice spesa. Registra il mancato.","ok");
-      });
+      },sourceId);
       else if (effect.kind==="resistance") line.append(node("span","resistenza a questo danno","damage-reaction-effect"));
       else if(Number.isInteger(effect.perSlotLevel)) {
         const select=node("select");select.setAttribute("aria-label",`Slot speso per ${row.label}`);select.disabled=busy;
@@ -3772,7 +3775,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const damage=pcAttackAreaRowDamage(view.rows.find(entry=>entry.id===item.id));
       row.querySelector('[data-area-field="amount"]').textContent=damage?.amount || "";
       // Shield Master (lot F8-1): on a Dexterity save of a damage, no damage with its reaction if it succeeds.
-      const hint=classSaveNote(item,pcAttackSave(attack));
+      const hint=[classSaveNote(item,pcAttackSave(attack)),fearHint(item,attack.monster?.onFail)].filter(Boolean).join(" · ");
       const notes=[...(hint?[hint]:[]),...(dodgeSaveAdvantage(item,pcAttackSave(attack))?[DODGE_SAVE_NOTE]:[]),
         ...((attack.cantrip || attack.spell) && ambushSources(item).includes(presentation.item.id)?[AMBUSH_NOTE]:[]),
         ...(attack.cantrip && eldritchMarks(item).some(i=>i.sourceId===presentation.item.id)?[STRIKE_NOTE]:[]),
@@ -3849,7 +3852,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const save=onHit.save;
       if(save) {
         const bonus=pcAttackTargetSaveBonus(target,save.ability);
-        const hint=classSaveNote(target,save.ability);
+        const hint=[classSaveNote(target,save.ability),fearHint(target,save.onFail)].filter(Boolean).join(" · ");
         if(hint) children.push(node("p",hint,"launch-details"));
         children.push(node("p",`${hitSaveLabel({save:save.ability,saveDC:save.dc})}${bonus!==null?` · ${target?.name || "bersaglio"} TS ${bonus>=0?"+":""}${bonus}`:""}`,"launch-details"));
         const outcomes=node("div","","segmented mini");outcomes.setAttribute("role","group");outcomes.setAttribute("aria-label","Tiro salvezza al colpo");

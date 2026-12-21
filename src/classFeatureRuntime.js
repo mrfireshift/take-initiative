@@ -4229,7 +4229,7 @@ export async function beastTailReaction(sourceId,attackerId,roll,total=null) {
   const reaction=classFeatureReactionSpend(getClassFeatureDefinition(TAIL),source,state);
   if (!reaction.applies || reaction.alreadyUsed) throw new Error("Reazione non disponibile.");
   const ac=getInitiativeCard(source).armorClass;
-  const effective=targetEffectiveArmorClass(ac,targetArmorClassEffects(meta));
+  const effective=targetEffectiveArmorClass(ac,targetArmorClassEffects(meta,false,attacker.id));
   const known=Number.isFinite(ac) && !effective.uncounted.length;
   const next=effective.armorClass+roll;
   const missed=known && total!==null && total<next;

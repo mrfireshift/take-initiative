@@ -27,6 +27,7 @@ import { DETAILS } from "./rogueOptions.js";
 import { HANDS } from "./rogueThief.js";
 import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
+import { fearHint, steelWill, fearSpellHint } from "./rangerHunterDefense.js";
 import { classSaveNote, recklessNotes } from "./barbarianCore.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import { theftCastingBlock } from "./spellTheft.js";
@@ -386,6 +387,9 @@ export function pcAttackTargetNotes({ distance = null, attack = null, targetItem
   if (save) {
     const notes = save === "dex" && hasActiveCondition(targetItem, DODGE_CONDITION) ? ["Schivata: vantaggio al TS su Destrezza."] : [];
     if ((attack.cantrip || attack.spell) && ambushSources(targetItem).includes(sourceItem?.id)) notes.push(AMBUSH_NOTE);
+    const fear=fearHint(targetItem,attack.monster?.onFail) ||
+      (steelWill(targetItem.metadata?.[META_KEY]) && fearSpellHint(attack.spell?.spellId || attack.cantrip?.spellId));
+    if (fear) notes.push(fear);
     const hint = classSaveNote(targetItem,save);
     if (hint) notes.push(hint);
     if (save === "dex" && COVER_SAVE_NOTES[map?.cover]) notes.push(COVER_SAVE_NOTES[map.cover]+stronger);

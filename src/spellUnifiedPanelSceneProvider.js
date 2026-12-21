@@ -1,4 +1,5 @@
 import { ID } from "./constants.js";
+import { steelWill } from "./rangerHunterDefense.js";
 import { warriorOfGods } from "./zealot.js";
 import { classSaveHints } from "./barbarianCore.js";
 import { gridGeometryFromBounds, gridRangeDistance } from "./distance3dCore.js";
@@ -288,6 +289,7 @@ function targetCandidate(item, dpi = 150) {
       && getEnabledClassFeatures(meta.initiativeCard).some(f=>f.id==="ranger-andatura-sul-territorio")?{landStride:true}:{}),
     ...(meta.initiativeCard?.characterBuild?.some(c=>c.subclassId==="ladro-pianificatore")
       && getEnabledClassFeatures(meta.initiativeCard).some(f=>f.id===DECEIT)?{soulOfDeceit:true}:{}),
+    ...(steelWill(meta)?{steelWill:true}:{}),
     eldritchSources: eldritchMarks(item).map(i=>i.sourceId),
     dodging: isDodging(item),
     ...(warriorOfGods(meta.initiativeCard)?{warriorOfGods:true}:{}),

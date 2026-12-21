@@ -1,4 +1,5 @@
 import { ID } from "./constants.js";
+import { hunterDefenseOperations } from "./rangerHunterDefense.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
 import { createMonsterActionContext } from "./monsterActionContextCore.js";
@@ -472,6 +473,7 @@ export function buildBossActionMutation({
         hpIntent:{mode:"heal",amount:drain.healing.requested,eventId:`${actionInstanceId}:drain`},
         expectedHP:bossMetadataSnapshot(sourceMeta,"hp"),expectedHPMax:bossMetadataSnapshot(sourceMeta,"hpMax")}]:[]),
     ]}] : []),...conditionOperations,
+    ...(attack?hunterDefenseOperations(sourceItem,targetItem,appliedAt,recordedOutcome,actionInstanceId):[]),
     ...(consumedMarks.length?[{type:"condition:remove-instances",targetIds:[targetItem.id],removals:consumedMarks.map((instanceId)=>({itemId:targetItem.id,instanceId}))}]:[]),
     ...(conditionOperations.length || consumedMarks.length?[{type:"condition:automate",subjectIds:[targetItem.id]}]:[])],
     options:{
@@ -862,7 +864,7 @@ export function buildBossActionGroupMutation({
 // History entry. The trigger (boss below the printed HP) is checked on the committed boss state.
 export function buildBossActionGroupAttackMutation({
   profile, action, sourceItem, targetItems = [], outcomes = {}, targetAmounts = {},
-  actionInstanceId, round, manualConfirmed = false, areaPlacement = null,
+  actionInstanceId, round, turnState = null, manualConfirmed = false, areaPlacement = null,
   ignoredDefenses = {}, expectedDefenses, expectedMarkedIds,
 } = {}) {
   if (!isBossActionCreature(sourceItem)) throw new Error("L’attore deve essere il token reale del boss.");
@@ -951,7 +953,8 @@ export function buildBossActionGroupAttackMutation({
   return {
     changes,causality,manualText:action.manualText || "",
     damageComponents:causalTargets.map((target)=>({targetId:target.id,components:target.damageComponents})),
-    operations:hpUpdates.length ? [{type:"hp:set",updates:hpUpdates}] : [],
+    operations:[...(hpUpdates.length ? [{type:"hp:set",updates:hpUpdates}] : []),
+      ...targets.flatMap(target=>hunterDefenseOperations(sourceItem,target,bossConditionAppliedAt(turnState),outcomes[target.id],actionInstanceId))],
     options:{
       commandId:actionInstanceId,correlationId:actionInstanceId,sourceId:sourceItem.id,
       targetIds:chosenIds,kind:"monster-action",label,

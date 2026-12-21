@@ -19,6 +19,7 @@ import { markTrigger, renewMark, cavalierOpportunity } from "./cavalier.js";
 import { MARK, BEGUILE, BRAMBLES, MAGIC_ARROW } from "./classProgression.js";
 import { ELDRITCH_STRIKE, spendEldritchMark } from "./eldritchStrike.js";
 import { assassination, doubleHit, targetNotActedYet } from "./rogueAssassin.js";
+import { hunterDefenseOperations } from "./rangerHunterDefense.js";
 import { slayerPlan } from "./rangerSlayer.js";
 import { duelistError, spendDuelist, strokeError, spendStroke } from "./rogueLuck.js";
 import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
@@ -2411,6 +2412,7 @@ export function buildPcAttackMutation({
         expectedHP: bossMetadataSnapshot(sourceHpMeta, "hp"), expectedHPMax: bossMetadataSnapshot(sourceHpMeta, "hpMax"),
       }] : []),
     ] }] : []), ...(canStrike?strike.operations:[]), ...opportunity, ...markReady, ...strikeRemoval, ...conditionOperations, ...hitPlan.operations,
+    ...(pcAttackOutcomesFor(attack).includes("miss") ? hunterDefenseOperations(sourceItem,targetItem,appliedAt,outcome,attackInstanceId) : []),
     ...(conditionOperations.length || hitPlan.operations.length ? [{ type: "condition:automate", subjectIds: [targetItem.id] }] : []), ...cantripOperations,
     ...(activationPlan.removals || []), ...activationPillOperations, ...biteBonusOperations, ...(noOpportunity ? [noOpportunity.operation] : []),
     ...(allyPlan ? [allyPlan.pill.operation, ...allyPlan.reaction.operations] : []),

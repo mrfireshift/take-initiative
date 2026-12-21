@@ -3,6 +3,7 @@
 // knows the bonus, the d20 it needs. A save: the target's bonus, the DC and the d20 that passes it. The effects on the
 // target that change its AC (Shield of Faith, Haste, Mage Armor…) are named beside it, never added: the number stays the
 // sheet's (decision of 29/11).
+import { hunterDefenseAgainst } from "./rangerHunterDefense.js";
 import { BULWARK, hasBulwark } from "./psiWarrior.js";
 import { ID } from "./constants.js";
 import { activeTransformation, transformationArmorClassView } from "./transformationFormsCore.js";
@@ -38,8 +39,9 @@ function armorClassChange(instance, label) {
 
 // The active effects that change the target's AC: a summary part about the armour class («CA +2», «CA 13 + Des», «CA min
 // 16») or a mechanics bonus. [{ name, label, bonus?, floor? }], one per effect name.
-export function targetArmorClassEffects(meta,ignoreCover=false) {
+export function targetArmorClassEffects(meta,ignoreCover=false,attackerId="") {
   const effects = new Map();
+  if (hunterDefenseAgainst(meta,attackerId)) effects.set("Difesa dal Multiattacco",{name:"Difesa dal Multiattacco",label:"CA +4",bonus:4});
   const spells = Array.isArray(meta?.[`${ID}/spells`]) ? meta[`${ID}/spells`] : [];
   for (const instance of activeInstances(meta)) {
     if (ignoreCover && instance.effectId===BULWARK) continue;
@@ -76,14 +78,14 @@ export function targetEffectiveArmorClass(ac, effects = []) {
 
 // The d20 an attack roll needs against the AC, as a sentence (30/11): 2 at least (a 1 always misses), 20 at most (a 20
 // always hits).
-export function naturalOutcome(die,{targetItem,attackBonus,critical=20,ignoreCover=false}={}) {
+export function naturalOutcome(die,{targetItem,attackBonus,critical=20,ignoreCover=false,attackerId=""}={}) {
   if (!Number.isInteger(die) || die<1 || die>20) return "";
   if (die===1) return "miss";
   if (die>=critical) return "critical";
   const meta=targetItem?.metadata?.[META_KEY] || {};
   const ac=finite(transformationArmorClassView(meta.initiativeCard || {},meta).armorClass);
   if (ac===null || finite(attackBonus)===null) return "";
-  const effective=targetEffectiveArmorClass(ac,targetArmorClassEffects(meta,ignoreCover));
+  const effective=targetEffectiveArmorClass(ac,targetArmorClassEffects(meta,ignoreCover,attackerId));
   if (effective.uncounted.length) return "";
   return die+Number(attackBonus)>=effective.armorClass ? "hit" : "miss";
 }
@@ -114,7 +116,7 @@ function saveNeed(dc, bonus) {
  * - need: the d20, as a sentence («Serve 6 o più per colpire»), or "" when the bonus is unknown;
  * - effects: what changes the AC with its value («Scudo della Fede: CA +2»); title: the full account, for the tooltip.
  */
-export function pcAttackTargetFacts({ targetItem = null, rollsToHit = false, attackBonus = null, critical = 20, save = null, ignoreCover = false } = {}) {
+export function pcAttackTargetFacts({ targetItem = null, rollsToHit = false, attackBonus = null, critical = 20, save = null, ignoreCover = false, attackerId = "" } = {}) {
   if (!targetItem) return null;
   const meta = targetItem.metadata?.[META_KEY] || {};
   const name = text(targetItem.name) || "Il bersaglio";
@@ -122,7 +124,7 @@ export function pcAttackTargetFacts({ targetItem = null, rollsToHit = false, att
     const { armorClass, title: formTitle } = transformationArmorClassView(meta.initiativeCard || {}, meta);
     const ac = finite(armorClass);
     const bonus = finite(attackBonus);
-    const acEffects = targetArmorClassEffects(meta,ignoreCover);
+    const acEffects = targetArmorClassEffects(meta,ignoreCover,attackerId);
     const effects = acEffects.map((effect) => `${effect.name}: ${effect.label}`);
     // 30/11: «Influenzata da Scudo della Fede, +2; Pelle coriacea, minimo 16; Armatura magica, CA 13 + Des, non contata».
     const influence = acEffects.length

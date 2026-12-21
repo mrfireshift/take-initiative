@@ -17,7 +17,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
 | Barbaro | [BA0–BA10](Completamento-Barbaro.md) conclusi. Sette cammini, 76 voci e 140 profili verificati. |
 | Ladro | [L0–L10](Completamento-Ladro.md) conclusi. Nove archetipi e 180 profili verificati. |
-| Ranger | [R0–R5b](Completamento-Ranger.md) conclusi. Seguono le difese del Cacciatore. |
+| Ranger | [R0–R5d](Completamento-Ranger.md) conclusi. Seguono Multiattacco e le difese superiori. |
 | Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
 | Bardo | Maestria condivisa con il Ladro in L1. Verificare Ispirazione, Segreti Magici e fonti degli incantesimi. |
 | Chierico | Verificare domini, Incanalare Divinità, distruzione dei non morti e riposi. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Ranger, R5d** · Per i tiri effettuati al tavolo confermare la causa della paura e dichiarare se un attacco è di opportunità quando manca il relativo evento.
 
 - **Ranger, R3** · Il GM verifica piante magiche prive di dati strutturati e creature fuori mappa. Le posizioni degli invisibili restano nel pannello del GM. Valutare se comunicarle alla proiezione con un comando esplicito.
 

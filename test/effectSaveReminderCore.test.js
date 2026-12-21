@@ -469,3 +469,14 @@ test("supporta fine turno e danno, recuperando la CD dal caster sorgente", () =>
   }]);
   assert.deepEqual(effectSaveReminderSourceIds([first]), ["caster"]);
 });
+
+test("R5d · Volontà di Acciaio nei TS ripetuti contro la paura, anche per capacità senza incantesimo",()=>{
+  function instruction(name) {
+    const first=target("first",[condition("fright","turn-start",{condition:name})]);
+    first.metadata[META_KEY].initiativeCard={characterBuild:[{classId:"ranger",level:7,subclassId:"ranger-cacciatore"}],
+      classFeaturesConfigured:true,enabledClassFeatureIds:["ranger-cacciatore-tattiche-difensive-volonta-di-acciaio"]};
+    return planEffectSaveReminderNotices({items:[caster(),first],previousInitiativeState:state(0),initiativeState:state(1)})[0].instruction;
+  }
+  assert.match(instruction("Spaventato"),/Volontà di Acciaio/);
+  assert.doesNotMatch(instruction("Affascinato"),/Volontà di Acciaio/);
+});

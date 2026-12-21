@@ -18,6 +18,7 @@ import { beastChoice, TAIL } from "./beastForm.js";
 import { beyondDeath } from "./zealot.js";
 import { astralState } from "./monkAstral.js";
 import { ID } from "./constants.js";
+import { escapeHorde } from "./rangerHunterDefense.js";
 import { giantSize } from "./rangerHunter.js";
 import { hasRagingSurge } from "./barbarianWild.js";
 import { rageCastingBlock } from "./barbarianRage.js";
@@ -412,6 +413,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
           variant: absorbed ? ABSORB_ELEMENTS_CHOICES[absorbed] : "",
           targetIds: entry.targetsHitCreature ? [target.id] : targetIds,
           short: entry.id==="spirit-shield" ? "− "+spiritDice(metaOf(reactor).initiativeCard)+"d6"
+            : entry.opportunityAttack && escapeHorde(mover) ? entry.short+" · Svantaggio (Sfuggire all’Orda)"
             : entry.opportunityAttack && metaOf(mover).initiativeCard?.barbarianEquipment!=="heavy" &&
             conditionInstances(mover).some(c=>c.effectId===EAGLE_SPIRIT) ? entry.short+" · Svantaggio (Aquila)"
             : monsterReaction?.kind === "ac-bonus" ? `+${monsterReaction.amount} CA`

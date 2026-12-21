@@ -2,6 +2,7 @@ import { GHOST_WALK } from "./phantom.js";
 import { rageEndCheck } from "./barbarianRage.js";
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { ID } from "./constants.js";
+import { fearHint } from "./rangerHunterDefense.js";
 import { classSaveNote } from "./barbarianCore.js";
 import { initiativeTurnKeyAtOrdinal, initiativeTurnMarkOrdinal } from "./turnBoundaryCore.js";
 import { fleshToStoneReminderForInstance } from "./fleshToStoneRules.js";
@@ -494,7 +495,7 @@ function reminderNotice({
     ...(spellName ? { spellName } : {}),
     ...(spellId ? { spellId } : {}),
     saveLabel,
-    instruction: [instruction,ability && classSaveNote(item,ability.key)].filter(Boolean).join(" · "),
+    instruction: [instruction,ability && classSaveNote(item,ability.key),ability && fearHint(item,instance)].filter(Boolean).join(" · "),
     timing: reminder.timing,
     ...(ability ? { ability: ability.short } : {}),
     ...(dc !== null ? { dc } : {}),
