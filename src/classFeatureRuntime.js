@@ -21,6 +21,7 @@ import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js
 import { classActionTurn, arcaneChargeTurn, flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
 import { ID } from "./constants.js";
+import { SPELL_THIEF, theftLimit } from "./spellTheft.js";
 import {
   gridFootprintSize,
   gridGeometryFromBounds,
@@ -2013,7 +2014,7 @@ export function prepareSpellThiefFeatureActivation({
         ? {
           kind: "condition",
           conditionName: `Incantesimo rubato: ${spellLabel}`,
-          detail: `Il Ladro ha rubato ${spellLabel} per 8 ore. Il marker è un promemoria: non blocca il lancio del bersaglio e non aggiunge l'incantesimo all'inventario del Ladro.`,
+          detail: `Il Ladro ha rubato ${spellLabel} per 8 ore. Il Ladro può lanciarlo con i propri slot. Il lanciatore originale deve attendere la fine del furto.`,
         }
         : { kind: "none" },
     },
@@ -2685,6 +2686,8 @@ export async function activateClassFeature({
     };
   }
   let { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
+  if (feature.id===SPELL_THIEF && feature.trackingMode==="active" && getSpellDefinition(choiceId)?.level>theftLimit(profile))
+    throw new Error("Incantesimo di livello troppo alto. Scegli solo effetto negato.");
   if ((feature.id===WILD_SURGE && choiceId==="1") || (feature.id==="barbaro-ira" && autoChoiceIds?.[WILD_SURGE]==="1")) {
     const roll=Number(feature.id===WILD_SURGE ? value : autoChoiceValues?.[WILD_SURGE]);
     if (!Number.isInteger(roll) || roll<1 || roll>12) throw new Error("Viti Oscure · inserisci 1d12 per i PF temporanei.");
@@ -3098,6 +3101,11 @@ export async function activateClassFeature({
   }
   const reaction = classFeatureReactionSpend(backlash ? getClassFeatureDefinition(UNSTABLE) : feature,
     currentById.get(sourceItem.id) || sourceItem, turnState.state, spendReaction);
+  if (feature.id===SPELL_THIEF) {
+    const {creatureCanReact}=await import("./reactionCandidatesCore.js");
+    if (reaction.alreadyUsed || !creatureCanReact(currentById.get(sourceId)))
+      throw new Error("Ladro di Incantesimi richiede una reazione disponibile.");
+  }
   if (backlash) {
     const {creatureCanReact}=await import("./reactionCandidatesCore.js");
     if (!reaction.applies || reaction.alreadyUsed || !creatureCanReact(currentById.get(sourceId)))

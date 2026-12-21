@@ -38,7 +38,7 @@ const contextMenuSource = readFileSync(
 test("il tracker usa solo le azioni rapide e i preferiti configurati nella scheda", () => {
   assert.match(
     initiativeSource,
-    /const initiativeCard = getInitiativeCard\(it\)/,
+    /const initiativeCard = theftProfile\(getInitiativeCard\(it\),it\)/,
   );
   assert.match(
     initiativeSource,

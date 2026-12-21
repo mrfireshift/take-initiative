@@ -235,6 +235,7 @@ import {
   spellbookMenuSections,
   spellbookTrackerQuickActions,
 } from "./spellbookCatalog.js";
+import { theftProfile } from "./spellTheft.js";
 import { isSpellbookQuickAction } from "./spellbookCore.js";
 import {
   buildSpellUnifiedPanelRouteQuery,
@@ -5653,7 +5654,7 @@ async function nudgeSelectionBy(dxCells, dyCells, doubleStep = false) {
 function entryFromSceneItem(it, characterBuildBySourceId = null) {
   const meta = it?.metadata?.[META_KEY];
   if (!it?.id || !meta || meta.inInitiative !== true || isSharedHpInitiativeExcluded(it)) return null;
-  const initiativeCard = getInitiativeCard(it);
+  const initiativeCard = theftProfile(getInitiativeCard(it),it);
   const safeConditions = __safeConditions(meta.conditions);
   const conditions = appendClassFeatureConditionInstances(
     {

@@ -77,6 +77,7 @@ import {
   spellbookSpellReferenceLoaded,
   loadSpellbookSpellReference,
 } from "./spellbookCatalog.js";
+import { theftProfile } from "./spellTheft.js";
 import { subclassGrantedSpells, subclassSuggestedSpells } from "./subclassSpellsCatalog.js";
 import { warlockPact } from "./warlockPact.js";
 import { PROTECT, INVEST, REBUKE } from "./warlockLinks.js";
@@ -1185,7 +1186,7 @@ function renderQuickActionList(list, actions, emptyText) {
 // built from the book. Vampiric Touch goes to the panel until it is cast, then the console records its touches.
 function spellbookCantripAttack(spellId) {
   if (!isGM || spellbookAttackWaitsForCast(spellId, spellbookActiveSpellIds(item?.metadata?.[META_KEY]))) return null;
-  return spellbookAttackActionFor(profile, spellId);
+  return spellbookAttackActionFor(theftProfile(profile,item), spellId);
 }
 
 function spellbookSpellSummary(spell, cantripAttack) {
@@ -1535,7 +1536,7 @@ function renderSpellbook() {
   const list = $("spellbookList");
   list.replaceChildren();
   if (isGM && item) appendVisualChoices(list, item);
-  const groups = spellbookGroupsForProfile(shownProfile);
+  const groups = spellbookGroupsForProfile(theftProfile(shownProfile,item));
   if (!groups.length) {
     const empty = document.createElement("div");
     empty.className = "quick-actions-empty";

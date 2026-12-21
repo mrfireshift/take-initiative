@@ -1,6 +1,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { rageCastingBlock } from "./barbarianRage.js";
+import { theftCastingBlock } from "./spellTheft.js";
 import { sanitizeQuickAction } from "./quickActionsCore.js";
 import {
   buildDirectQuickActionConditionRequest,
@@ -74,7 +75,8 @@ export async function executeDirectQuickAction({
   const freshById = new Map(freshItems.map((item) => [item.id, item]));
   const freshSource = freshById.get(sourceItem?.id);
   if (!freshSource) throw new Error("quick-action-source-missing");
-  const block = decision.kind==="spell" && rageCastingBlock(freshSource.metadata?.[META_KEY]);
+  const block = decision.kind==="spell" && (rageCastingBlock(freshSource.metadata?.[META_KEY])
+    || theftCastingBlock(freshSource.metadata?.[META_KEY],normalized?.spellId));
   if (block) throw new Error(block);
   if (
     normalized?.targetMode === "selection"

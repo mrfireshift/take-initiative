@@ -24,7 +24,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 | L3 | Completato (L3a–L3b) | Schivata Prodigiosa, Elusione, Percezione Cieca, Mente Sfuggente, Inafferrabile e Colpo di Fortuna. Controllare anche soglie e aumenti. |
 | L4 | Completato (L4a–L4b) | [Furfante](https://dnd5e.wikidot.com/rogue:thief). Azioni sugli oggetti, scalata, salto, furtività e secondo turno nel primo round. |
 | L5 | Completato | [Assassino](https://dnd5e.wikidot.com/rogue:assassin). Competenze, identità, ordine di iniziativa, sorpresa confermata, critico e TS per il raddoppio dei danni. |
-| L6 | L6a completato | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
+| L6 | L6a e L6b1 completati | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
 | L7 | Aperto | [Indagatore](https://dnd5e.wikidot.com/rogue:inquisitive) e [Pianificatore](https://dnd5e.wikidot.com/rogue:mastermind). Prove, avversario studiato, Aiuto e deviazione. |
 | L8 | Aperto | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
 | L9 | Aperto | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
@@ -85,3 +85,9 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 - [Mano Magica](../../src/arcaneTrickster.js) si controlla come azione bonus. Ingannatore Versatile usa la stessa azione e concede vantaggio contro il bersaglio indicato fino a fine turno, anche per il Furtivo. Imboscata Magica segnala lo svantaggio ai TS contro gli incantesimi del Ladro nel pannello e in console.
 - [Prove](../../test/rogueMageHand.test.js) di progressione del libro, scuole, azione bonus, bersaglio e annullamento. In Chrome nel VTT il comando per controllare la mano registra l’azione bonus del turno.
 - Entrambe le build riuscite. Su 7883 test, Owlbear ne supera 7874 e ne salta 9, VTT ne supera 7882 e ne salta uno.
+
+## L6b1 · Libro temporaneo
+
+- [Ladro di Incantesimi](../../src/spellTheft.js) proietta le magie sottratte nel libro, nella console e nel menu del tracker per la durata del furto. Il Ladro spende i propri slot. Il libro salvato resta invariato. Il lanciatore perde l’accesso per nuovi attacchi, preparazioni, azioni rapide e reazioni con quella magia.
+- [Prove](../../test/rogueSpellThief.test.js) di livello, reazione, scadenza, termine anticipato e annullamento. In Chrome nel VTT Raggio rovente compare nella console del Ladro al 17° con slot di 2° e 3° dopo un furto manuale.
+- Entrambe le build riuscite. Su 7887 test, Owlbear ne supera 7878 e ne salta 9, VTT ne supera 7886 e ne salta uno.

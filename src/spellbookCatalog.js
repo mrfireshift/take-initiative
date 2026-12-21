@@ -3,6 +3,7 @@
 // (the character sheet and the tracker), never from initiativeCards.js.
 import { getQuickActionSpellOptions, getSpellCatalog, getSpellDefinition } from "./spells-srd.js";
 import { ID } from "./constants.js";
+import { theftGrants } from "./spellTheft.js";
 import { PC_ATTACK_CANTRIPS } from "./pcAttackCantripCatalog.js";
 import { PC_ATTACK_SPELLS, getPcAttackSpell } from "./pcAttackSpellCatalog.js";
 import { QUICK_ACTION_VERSION, sanitizeQuickAction } from "./quickActionsCore.js";
@@ -245,7 +246,7 @@ export function spellbookGroupsForProfile(profile) {
   return spellbookGroups(profile?.spellbook, {
     preparing: preparesSpells(profile?.characterBuild),
     // The subclass's spells, and those a feat lets cast with the slots too (Fey Touched's Misty Step: lot F3a).
-    granted: [...subclassGrantedSpells(profile), ...featGrantedSpells(profile), ...pactSpells(profile, spellbookSpell), ...totemRituals(profile)],
+    granted: [...theftGrants(profile), ...subclassGrantedSpells(profile), ...featGrantedSpells(profile), ...pactSpells(profile, spellbookSpell), ...totemRituals(profile)],
   });
 }
 

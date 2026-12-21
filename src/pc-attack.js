@@ -11,6 +11,7 @@ import { assassinView } from "./rogueAssassin.js";
 import { strokeAvailable } from "./rogueLuck.js";
 import { elusive } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
+import { theftProfile } from "./spellTheft.js";
 import { INFECTION } from "./beastOptions.js";
 import { naturalAttack } from "./beastForm.js";
 import { KNOWLEDGE, primalSkills } from "./barbarianOptions.js";
@@ -2374,7 +2375,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // a bonus action that casts a spell of 1 action of its book (Speed of the Adder), launched as the 🪄 menu does.
   const monsterUseLabel=entry=>plainLabel(entry.label).replace(/\s*\([^()]*\)\s*$/u,"");
   function actionSpellChoices() {
-    const card=attackerCard();
+    const card=theftProfile(attackerCard(),presentation?.item,presentation?.turnState?.round);
     return spellbookGroupsForProfile(card).flatMap(group=>group.spells || []).filter(spell=>spell.prepared!==false && spell.id)
       // Its casting time once the reference has loaded: 1 action only; before, every spell of the book.
       .filter(spell=>!spellbookSpellReferenceLoaded() || castingTimeLabel(spell.id)==="azione")

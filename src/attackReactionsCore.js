@@ -1,4 +1,5 @@
 import { ID } from "./constants.js";
+import { theftProfile, theftCastingBlock } from "./spellTheft.js";
 import { DAMAGE_TYPES, damageTypeLabel } from "./damageDefensesCore.js";
 import { hasReactionUsed, reactionBlocked } from "./reactionTrackerCore.js";
 import { spellbookGroupsForProfile } from "./spellbookCatalog.js";
@@ -50,7 +51,7 @@ function hasActiveSpell(item, spellId) {
 export function creatureCastableSpellIds(item) {
   const card = metaOf(item).initiativeCard || {};
   const ids = new Set();
-  for (const group of spellbookGroupsForProfile(card)) {
+  for (const group of spellbookGroupsForProfile(theftProfile(card,item))) {
     for (const spell of group.spells || []) if (spell.prepared !== false && text(spell.id)) ids.add(text(spell.id));
   }
   for (const action of Array.isArray(card.quickActions) ? card.quickActions : []) {
@@ -60,6 +61,7 @@ export function creatureCastableSpellIds(item) {
   for (const feature of [...speciesFeaturesForProfile(card, totalCharacterLevel(card.characterBuild)), ...featFeaturesForProfile(card)]) {
     if (text(feature?.innateSpell?.spellId)) ids.add(text(feature.innateSpell.spellId));
   }
+  for (const id of ids) if (theftCastingBlock(metaOf(item),id)) ids.delete(id);
   return ids;
 }
 

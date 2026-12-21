@@ -65,6 +65,7 @@ import { rageImmunities, hasEffectiveCondition } from "./conditionRulesCore.js";
 import { INFECTION, infectionError } from "./beastOptions.js";
 import { HUNT, huntRollError, BITE, naturalAttack, beastAttack, biteHealing } from "./beastForm.js";
 import { rageActivityFields, rageCastingBlock } from "./barbarianRage.js";
+import { theftCastingBlock } from "./spellTheft.js";
 import { warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkBonusPlan, monkStrike } from "./monkTurn.js";
 import { coverSave, STRIKE, ADEPT, withThrust } from "./psiWarrior.js";
 import { commandDamage, maneuverBlocker, pushingAttack } from "./battleMaster.js";
@@ -656,7 +657,10 @@ export function pcAttackSpellCastPlan({ attack, sourceItem, targetItem = null, s
     && (live.index < live.total || live.leapPending === true);
   // A readied spell going off (lot T6d): a new cast at the hold's slot, already spent; its next rays go on as any cast's.
   const release = continuing ? null : pcAttackReadiedRelease({ sourceItem, spellId: spell.spellId, turnState });
-  if (!continuing && !release && rageCastingBlock(sourceMeta)) return blocked(rageCastingBlock(sourceMeta));
+  if (!continuing && !release) {
+    const block=rageCastingBlock(sourceMeta) || theftCastingBlock(sourceMeta,spell.spellId);
+    if (block) return blocked(block);
+  }
   const requested = Math.floor(Number(release ? Math.max(spell.level, release.slotLevel || spell.level) : spellCast?.slotLevel));
   const slotLevel = continuing ? live.slotLevel : (Number.isInteger(requested) && requested >= spell.level && requested <= 9 ? requested : null);
   if (!slotLevel) return blocked("Scegli il livello dello slot.");

@@ -14,6 +14,7 @@ import { announceImpacts } from "./consoleImpacts.js";
 import { struckTargets } from "./consoleImpactCore.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { theftProfile } from "./spellTheft.js";
 import { mockeryFacts } from "./mockeryFacts.js";
 import { featureScores, strikesOnCue } from "./featureScores.js";
 import { directionFor } from "./spellDirection.js";
@@ -240,7 +241,7 @@ export function createPcAttackRuntime({
       : isSpellGrantActionId(actionId)
         ? pcAttackAction(spellGrantedActionForItem(item,actionId))
       : isSpellbookAttackActionId(actionId)
-        ? pcAttackAction(spellbookAttackAction(getCard(item),actionId))
+        ? pcAttackAction(spellbookAttackAction(theftProfile(getCard(item),item,turnState?.round),actionId))
         : pcAttackAction(findQuickAction(getCard(item),actionId));
     if(!action) throw new Error("Azione di attacco non trovata nel profilo: riapri l'attacco.");
     return action;
@@ -258,7 +259,7 @@ export function createPcAttackRuntime({
     const scope=await session(sourceId);
     // The console's picker (pcAttackPickerCore.js). Without an action: the last attack, else the first weapon; an actor
     // with spells and no attack opens with no action (the console shows its spells).
-    const card=getCard(scope.item);
+    const card=theftProfile(getCard(scope.item),scope.item,scope.turnState?.round);
     const grantedActions=spellGrantedActionsForItem(scope.item);
     const missile=missileReturn(scope.item,scope.turnState);
     const arms=astralFist(scope.item,scope.turnState);
