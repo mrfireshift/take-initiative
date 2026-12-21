@@ -2320,7 +2320,7 @@ export async function commandCompanion(sourceId,request) {
     import("./rangerCommands.js"),OBR.scene.items.getItems(),currentTurnState()]);
   const ranger=items.find(i=>i.id===sourceId);
   const bond=ranger && activeClassFeatureInstances(getClassFeatureState(ranger),turn.round)
-    .find(instance=>instance.featureId===RANGER_COMPANION);
+    .find(instance=>instance.featureId===RANGER_COMPANION || instance.featureId===PRIMAL_BEAST);
   const beast=items.find(i=>i.id===bond?.targetIds?.[0]);
   if (!beast || !bond || request.instanceId && request.instanceId!==bond.instanceId)
     throw new Error("Compagno non presente o legame cambiato.");
@@ -2335,7 +2335,7 @@ export async function commandCompanion(sourceId,request) {
     request,eventId:classFeatureStateOperationId("companion"),distance});
   const camouflage=camouflagePill(ranger);
   requireAppliedEffectsMutation(await runEffectsMutation(operations,{...options,sceneEpoch,
-    ...(camouflage?{camouflageAction:{actor:sourceId,pill:camouflage.id}}:{})}));
+    ...(camouflage && options.sourceId===sourceId?{camouflageAction:{actor:sourceId,pill:camouflage.id}}:{})}));
   await refreshConditionLabels(options.targetIds);
   return beast.id;
 }

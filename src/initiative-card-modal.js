@@ -177,6 +177,7 @@ import { HUNTER_SENSE } from "./rangerHunterSense.js";
 import { PORTAL, detectPortal, ETHEREAL, RETURN as ETHEREAL_RETURN } from "./rangerHorizon.js";
 import { IRON_MIND } from "./rangerGloom.js";
 import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
+import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { primalForms } from "./rangerPrimalBeast.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
@@ -2051,12 +2052,18 @@ function classFeatureButton(label, title, operation, message, disabled = false) 
 
 function companionOrders(ranger,instance,enabled) {
   const box=document.createElement("details"),title=document.createElement("summary");
-  title.textContent="Ordini al compagno";
+  const primal=instance.featureId===PRIMAL_BEAST;
+  const meta=ranger.metadata[META_KEY];
+  const autonomous=primal && ((meta.hp!=null && Number(meta.hp)<=0) ||
+    hasEffectiveCondition(meta.conditions?.instances ?? meta.conditions ?? [],"Incapacitato"));
+  title.textContent=autonomous?"Azioni autonome del compagno":"Ordini al compagno";
   const note=document.createElement("small");
   const extra=enabled.some(f=>f.id.endsWith("-attacco-extra"));
   const fury=enabled.some(f=>f.id===BEAST_FURY);
   note.textContent="Muovi la bestia liberamente. Senza ordini Schiva. Reazioni indipendenti. "+
-    (fury?"Due attacchi o Multiattacco. ":"Un attacco. ")+(extra?"Con l’ordine di Attacco puoi attaccare anche tu una volta. ":"")+
+    (fury?(primal?"Due attacchi. ":"Due attacchi o Multiattacco. "):"Un attacco. ")+
+    (autonomous?"Il Ranger è incapacitato. ":primal?"Per l’ordine di Attacco puoi cedere un tuo attacco al posto del bonus. ":
+      extra?"Con l’ordine di Attacco puoi attaccare anche tu una volta. ":"")+
     "Per Aiutare seleziona un alleato per la prova o un nemico entro 1,5 m per l’attacco.";
   const list=document.createElement("select"),cost=document.createElement("select");
   list.setAttribute("aria-label","Ordine del Ranger");
@@ -2066,25 +2073,46 @@ function companionOrders(ranger,instance,enabled) {
   const count=document.createElement("input");
   count.type="number"; count.min="1"; count.placeholder="Numero di attacchi";
   count.setAttribute("aria-label","Numero di attacchi del Multiattacco");
-  if (fury) list.add(new Option("Multiattacco · come da scheda","attack-multi"));
-  cost.add(new Option("Azione","action"));
+  const stealth=document.createElement("input");
+  stealth.type="number"; stealth.min="0"; stealth.placeholder="Totale di Furtività";
+  stealth.setAttribute("aria-label","Furtività della bestia");
+  if (primal) {
+    for (const [kind,label] of [["hide","Nascondersi"],["ready","Preparare"],["stabilize-success","Stabilizzare · riuscita"],
+      ["stabilize-fail","Stabilizzare · fallita"],["stabilize-kit","Stabilizzare · kit"],["other","Altra azione al tavolo"]])
+      list.add(new Option(label,kind));
+    if (autonomous) cost.add(new Option("Azione autonoma","free"));
+    else {
+      cost.add(new Option("Azione bonus","bonus"));
+      cost.add(new Option("Cedi un attacco","attack"));
+    }
+  } else {
+    if (fury) list.add(new Option("Multiattacco · come da scheda","attack-multi"));
+    cost.add(new Option("Azione","action"));
+  }
   const training=enabled.some(f=>f.id===BEAST_TRAINING);
-  if (training) cost.add(new Option("Azione bonus","bonus"));
+  if (!primal && training) cost.add(new Option("Azione bonus","bonus"));
   list.onchange=()=>{
     count.hidden=list.value!=="attack-multi";
+    stealth.hidden=list.value!=="hide";
+    if (primal) {
+      cost.disabled=autonomous || list.value!=="attack";
+      if (cost.disabled) cost.value=autonomous?"free":"bonus";
+      return;
+    }
     cost.disabled=!training || list.value.startsWith("attack");
     if (cost.disabled) cost.value="action";
   };
   list.onchange();
-  const order=classFeatureButton("Dai ordine","Registra anche la spesa del Ranger.",async()=>{
+  const order=classFeatureButton(autonomous?"Registra azione":"Dai ordine",autonomous?"La bestia agisce da sola.":"Registra anche la spesa del Ranger.",async()=>{
     const [kind,mode]=list.value.split("-");
     let targetId;
-    if (kind==="help") {
+    if (kind==="help" || kind==="stabilize") {
       const ids=await OBR.player.getSelection();
       if (ids?.length!==1) throw new Error("Seleziona un solo bersaglio sulla mappa.");
       targetId=ids[0];
     }
     await commandCompanion(ranger.id,{instanceId:instance.instanceId,kind,mode,targetId,
+      sacrifice:cost.value==="attack",stealth:kind==="hide" && stealth.value?Number(stealth.value):null,
       ...(mode==="multi"?{multiattack:Number(count.value)}:{}),bonus:cost.value==="bonus"});
   },"Ordine registrato.");
   const open=classFeatureButton("Attacchi della bestia","Apri la console del compagno.",
@@ -2094,7 +2122,7 @@ function companionOrders(ranger,instance,enabled) {
       if (!entry) throw new Error("Aggiungi un attacco alla scheda del compagno.");
       await openPcAttackConsoleOnEntry(beast.id,entry.id);
     },"Console del compagno aperta.");
-  box.append(title,note,list,count,cost,order,open);
+  box.append(title,note,list,count,stealth,cost,order,open);
   return box;
 }
 
@@ -3793,7 +3821,7 @@ function renderClassFeatures() {
         if (isGM && feature?.id===WILD_SURGE && ["1","8"].includes(instance.choiceId)
           && !(instance.choiceId==="1" && instance.wildResolved))
           copy.append(wildSaveControl(item.id,instance,classFeatureButton));
-        if (isGM && feature?.id===RANGER_COMPANION) copy.append(companionOrders(item,instance,enabled));
+        if (isGM && (feature?.id===RANGER_COMPANION || feature?.id===PRIMAL_BEAST)) copy.append(companionOrders(item,instance,enabled));
         if (isGM && feature?.id===PRIMEVAL) {
           const region=document.createElement("select"),scan=document.createElement("button"),report=document.createElement("small");
           report.setAttribute("role","status");

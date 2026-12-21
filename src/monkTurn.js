@@ -10,7 +10,7 @@ import { RAPID, SPIRIT, CURVE, CHARGE, IMPROVED_MAGIC, WAR_MAGIC, BOND, SECOND_W
 import { HAND, TRICK } from "./arcaneTrickster.js";
 import { SOUL_POWER, SOUL_DICE, PSI_TELEPORT, GUIDED, soulDie, BLADES, bladeId, isBlade, isSecondBlade } from "./soulknife.js";
 import { COUNTER, defendedPrey } from "./rangerSlayerDefense.js";
-import { companionOf } from "./rangerCompanion.js";
+import { companionOf, PRIMAL_BEAST } from "./rangerCompanionLink.js";
 import { NATURES_VEIL } from "./rangerOptions.js";
 import { PLANAR, ETHEREAL, PREY, DISTANT, HORIZON, distantMode, distantProgress, distantAttack } from "./rangerHorizon.js";
 import { DREAD, GLOOM, STALKER, dreadMode, gloomAttack } from "./rangerGloom.js";
@@ -97,7 +97,7 @@ export function attackFocus(item,target,focus,outcome,rollsToHit,attack=null) {
 
 export function canCountAttacks(card) {
   return !!card?.characterBuild?.some(c=>["monaco","guerriero"].includes(c.classId)) || monkAttackLimit(card)>1
-    || suddenStrike(card) || has(card,BLADES)
+    || suddenStrike(card) || has(card,BLADES) || has(card,PRIMAL_BEAST)
     || !!card?.characterBuild?.some(c=>c.subclassId===GLOOM) && (has(card,DREAD) || has(card,STALKER))
     || !!card?.characterBuild?.some(c=>c.subclassId===HUNTER && c.level>=3) && (has(card,HORDE) || has(card,GIANT_KILLER))
     || !!card?.characterBuild?.some(c=>c.subclassId===BEAST && c.level>=3) && has(card,FORM)

@@ -19,7 +19,7 @@ import { preySaveNote } from "./rangerSlayerDefense.js";
 //   console off turn, and the attack registered with the reaction removes it (pcAttackExecution.js).
 // Pure: no SDK, DOM or runtime state.
 import { assassinView } from "./rogueAssassin.js";
-import { companionOf } from "./rangerCompanion.js";
+import { companionOf, PRIMAL_BEAST } from "./rangerCompanionLink.js";
 import { canCamouflage } from "./rangerCamouflage.js";
 import { etherealNote } from "./rangerHorizon.js";
 import { feralSenses, detectsInvisible, umbralNote } from "./rangerSenses.js";
@@ -171,9 +171,10 @@ export function pcTurnActionBlocker({ commanderId = "", kind = "", sourceItem = 
   fortitude = null } = {}) {
   if (!LABELS[kind]) return "Azione non valida.";
   const turn = pcTurnActionTurnBlocker({ sourceItem, turnState });
-  if (turn && !(commanderId && ["dash","disengage","help"].includes(kind)
-    && initiativeTurnCreatureId(turnState)===commanderId
-    && companionOf(sourceItem?.metadata?.[META_KEY])?.sourceId===commanderId)) return turn;
+  const bond=commanderId && companionOf(sourceItem?.metadata?.[META_KEY]);
+  if (turn && !(bond && (["dash","disengage","help"].includes(kind) ||
+      bond.effectId===PRIMAL_BEAST && ["hide","ready","stabilize"].includes(kind))
+    && initiativeTurnCreatureId(turnState)===commanderId && bond.sourceId===commanderId)) return turn;
   if (kind === "disengage" && hasActiveCondition(sourceItem, DISENGAGE_CONDITION)) return "Ha già il Disimpegno in questo turno.";
   if (kind === "dodge" && hasActiveCondition(sourceItem, DODGE_CONDITION)) return "È già in Schivata.";
   if (kind === "dodge") {

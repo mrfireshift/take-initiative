@@ -166,3 +166,84 @@ test("R10a · ricalcolo senza cura, senza accumulare Aiuto, con riposo di gruppo
   assert.ok(!items.some(i=>i.id===pet));
   assert.ok(!bond());
 });
+
+const order=(kind="attack",cost="bonus",options={})=>runtime.commandCompanion("r",{
+  kind,bonus:cost==="bonus",sacrifice:cost==="attack",...options
+});
+const progress=id=>meta(id).pcAttackState?.monkTurn;
+const {monkAttackChoices}=await import("../src/monkTurn.js");
+const turn={round:2,order:["r","t"],current:0};
+const choices=id=>monkAttackChoices(items.find(i=>i.id===id),turn,
+  {id:"test",kind:"attack",range:"melee",components:[{formula:"1d6",type:"slashing"}]}).map(a=>a.id);
+
+test("R10b · l’ordine bonus lascia l’intera azione Attacco e non dà un colpo PHB",async()=>{
+  for (const level of [3,5,11]) {
+    const profile=card(level);
+    await scene({...profile,enabledClassFeatureIds:[primal,"ranger-attacco-extra",subclassId+"-furia-bestiale"]});
+    await summon();
+    const id=bond().targetIds[0];
+    await order();
+    assert.equal(progress("r").bonus,primal);
+    assert.equal(progress("r").attacks,0);
+    assert.equal(progress(id).beastOrder.limit,level>=11?2:1);
+    assert.ok(choices(id).includes("companion"));
+    assert.ok(choices("r").includes("attack"));
+    assert.ok(!choices("r").includes("with-companion"));
+    await assert.rejects(order("attack","attack"),/già/);
+    await undo();
+    assert.ok(!progress("r") && !progress(id));
+  }
+});
+
+test("R10b · cede un solo attacco, anche dopo un colpo o con Azione Impetuosa",async()=>{
+  for(const [level,attacks,surge] of [[3,0,false],[5,0,false],[5,1,false],[5,2,true]]) {
+    await scene(card(level));
+    await summon();
+    meta("r").pcAttackState={version:1,monkTurn:{turnKey:"2:0:r",attacks,bonus:"altro",surge,surgeAttacks:0}};
+    await assert.rejects(order(),/bonus/);
+    await assert.rejects(order("dash","attack"),/Attacco/);
+    await order("attack","attack");
+    assert.equal(progress("r").bonus,"altro");
+    assert.equal(progress("r").attacks,surge?2:attacks+1);
+    assert.equal(progress("r").surgeAttacks,surge?1:0);
+    assert.equal(choices("r").includes("attack"),level===5 && !attacks);
+    await undo();
+    meta("r").pcAttackState.monkTurn={turnKey:"2:0:r",attacks:0,actionFeature:"altro"};
+    await assert.rejects(order("attack","attack"),/Attacco/);
+  }
+});
+
+test("R10b · azione autonoma con Ranger incapacitato e azioni non di attacco",async()=>{
+  await scene(card(3));
+  await summon();
+  const id=bond().targetIds[0];
+  await assert.rejects(order("attack","free"));
+  meta("r").hp=0;
+  await order("attack","free");
+  assert.ok(!progress("r")?.bonus && !progress("r")?.attacks);
+  assert.ok(choices(id).includes("companion"));
+  await undo();
+  meta("r").hp=8;
+  await order("hide","bonus",{stealth:17});
+  assert.ok(meta(id).conditions.instances.some(c=>c.displayLabel?.includes("17")));
+  await undo();
+  await order("ready");
+  assert.ok(meta(id).conditions.instances.some(c=>c.expiry?.actorId==="r"));
+  await undo();
+  await order("dash");
+  assert.ok(progress("r").bonus);
+  assert.equal(progress(id).beastOrder.kind,"dash");
+});
+
+test("R10b · stabilizzare il Ranger morente non spende il suo turno e annulla anche il conteggio",async()=>{
+  await scene(card(3));
+  await summon();
+  meta("r").hp=0;
+  meta("r").deathSaves={successes:1,failures:2};
+  await order("stabilize","free",{mode:"success",targetId:"r"});
+  assert.ok(meta("r").conditions.instances.some(c=>c.condition==="Stabile"));
+  assert.ok(!meta("r").deathSaves && !progress("r")?.bonus);
+  await undo();
+  assert.equal(meta("r").deathSaves.failures,2);
+  assert.ok(!meta("r").conditions?.instances?.some(c=>c.condition==="Stabile"));
+});
