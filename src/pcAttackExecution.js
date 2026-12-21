@@ -1,5 +1,6 @@
 import { classFeatureTargetWithinRange } from "./classFeatureCore.js";
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
+import { WAILS, wailsInRange } from "./phantom.js";
 import { STRIKE } from "./psiWarrior.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import { beastAttack, naturalAttack } from "./beastForm.js";
@@ -389,6 +390,12 @@ export function createPcAttackRuntime({
           await spendDamageReactions(request.damageReactions,plan,scope,
             rangedWeapon(action) && !request.attackMode && !request.weaponCantrip ? targetId : "",
             pcAttackOutcomesFor(pcAttackResolvedAction(action,request.spellId,request.attackMode)).includes("miss"));
+        if (request.activations?.some(entry=>entry.id===WAILS)) {
+          const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
+          if (!scope.isCurrent()) throw new Error("Scena cambiata. Riapri l’attacco.");
+          if (!wailsInRange(targetItem,secondaryItem,reactionDistanceFunction({dpi,scale})))
+            throw new Error("Lamenti dalla Tomba richiede una seconda creatura entro 9 m dalla prima.");
+        }
         const strike=request.activations?.find(entry=>entry.id===STRIKE);
         if (strike) {
           const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);

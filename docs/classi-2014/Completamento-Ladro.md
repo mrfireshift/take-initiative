@@ -27,7 +27,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 | L6 | Completato | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
 | L7 | Completato | [Indagatore](https://dnd5e.wikidot.com/rogue:inquisitive) e [Pianificatore](https://dnd5e.wikidot.com/rogue:mastermind). Prove, avversario studiato, Aiuto e deviazione. |
 | L8 | Completato | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
-| L9 | L9a–L9c completati | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
+| L9 | L9a–L9d completati | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
 | L10 | Aperto | Ripetere confronto su 180 profili, importazione, multiclasse, comandi annullabili e indicazioni in scheda. Riunire le decisioni residue nel registro comune. |
 
 ## L1 · Prove e Maestria
@@ -167,3 +167,9 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 - La scheda registra un pegno per spirito con il limite di competenza, la reazione per crearlo e il possesso. Per porre una domanda usa un’azione e distruggi il pegno. Dal 17° il riposo lungo dà un pegno se mancano tutti.
 - Un pegno portato conferisce vantaggio ai TS su Costituzione, compresa la concentrazione, e contro morte. [Prove sui pegni](../../test/roguePhantom.test.js) e [sulle competenze](../../test/rogueSkills.test.js).
 - Entrambe le build riuscite. Su 7934 test, Owlbear ne supera 7925 e ne salta 9, VTT ne supera 7933 e ne salta uno.
+
+## L9d · Lamenti dalla Tomba
+
+- Nel turno del Ladro, dopo i danni del Furtivo, la console propone una seconda creatura visibile entro 9 m dalla prima. Il tiro necrotico usa metà dei dadi del Furtivo arrotondata per eccesso e non raddoppia sul critico. Il costo è un uso o un pegno portato.
+- Dal 17° lo stesso tiro può danneggiare entrambe le creature. Le difese si applicano separatamente. La [prova di esecuzione](../../test/pcAttackExecutionIntegration.test.js) verifica anche l’annullamento di danni e costo. In Chrome sul VTT un colpo da 5, un Furtivo da 12 e Lamenti da 7 hanno portato due bersagli da 30 a 6 e 23 PF.
+- Entrambe le build riuscite. Su 7937 test, Owlbear ne supera 7928 e ne salta 9, VTT ne supera 7936 e ne salta uno.

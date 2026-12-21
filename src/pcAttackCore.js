@@ -8,6 +8,7 @@
 import { ZEALOUS, DIVINE_FURY, ZEALOT, divineRider, divineRollBlocker } from "./zealot.js";
 import { aimReady } from "./rogueAim.js";
 import { studiedDice } from "./rogueInquisitive.js";
+import { WAILS, COMPANION, carryingTrinket, soulTrinkets, wailsError, wailsOption } from "./phantom.js";
 import { SNEAK, sneakRollError, sneakHint } from "./rogueAttack.js";
 import { PROTECTORS } from "./ancestralGuardian.js";
 import { WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
@@ -1089,7 +1090,9 @@ function activationBlocker(activation, { attack, sourceItem, targetItem, turn, u
   if (limit && turn && uses.some((use) => use.riderId === pcAttackActivationLimitKey(activation)))
     return activation.groupLimit ? `Già usato in questo turno (${activation.groupLabel}).` : "Già usato in questo turno.";
   const empty = resources.find((entry) => !entry.unlimited && entry.current !== null && entry.current < entry.amount);
-  if (empty) return `${empty.name}: nessun uso rimasto.`;
+  if (activation.id===WAILS && hasEffectiveCondition(conditionInstancesOf(sourceItem),"Accecato"))
+    return "Devi vedere la seconda creatura.";
+  if (empty && !(activation.id===WAILS && carryingTrinket(sourceItem.metadata?.[META_KEY]))) return `${empty.name}: nessun uso rimasto.`;
   // A pill follows the card's activation rules: its parent feature, no second copy on the same creature.
   if (effect?.kind === "pill" && (effect.self || targetItem)) {
     const plan = planActivationPill({ feature: getClassFeatureDefinition(activation.id), card,
@@ -1156,6 +1159,8 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
     const rollBonus = pcAttackActivationRollBonus(activation, card);
     return {
       id: activation.id, label: pcAttackActivationLabel(activation),
+      ...(activation.id===WAILS ? {companion:getEnabledClassFeatureIds(card).has(COMPANION),
+        trinkets:carryingTrinket(sourceMeta)?soulTrinkets(sourceMeta).filter(t=>t.carried===true):[]} : {}),
       ...([PROTECTORS,SCOUT_AMBUSH].includes(activation.id) && turn && !reason && ATTACK_HITS.has(outcome) ? {automatic:true} : {}),
       ...(activation.group ? { group: activation.group, groupLabel: activation.groupLabel } : {}),
       damage, dice: deals || activation.tempHp ? (activation.dice?.weaponDie ? weaponDieOf(attack) : pcAttackActivationDice(activation, card)) : null,
@@ -1627,7 +1632,7 @@ export function pcAttackPreview({
     ? activationOptionsFor(attack, { monkMode, sourceItem, targetItem, turnState, outcome, riderIds: chosenRiders.map((rider) => rider.id),
       damageTypes: [...chosenRiders, ...chosenExtras].map((entry) => entry.type).filter(Boolean) }) : [];
   const chosenActivations = ATTACK_ROLL_OUTCOMES.has(outcome)
-    ? activations.map((request) => passedSaveNoDamage({ ...request, option: activationOptions.find((entry) => entry.id === request.id) || null }))
+    ? activations.map((request) => passedSaveNoDamage({ ...request, option: wailsOption(activationOptions.find((entry) => entry.id === request.id) || null,request) }))
     : [];
   // The arrow that replaces the attack roll: its extra die is one more component, halved with the rest on a success.
   const modeOption = attack.mode && sourceItem ? modeOptionFor(getPcAttackActivation(attack.mode.id), { sourceItem, turnState }) : null;
@@ -1754,6 +1759,7 @@ export function pcAttackPreview({
     if (option.group) groups.add(option.group);
     if (option.types.length && !option.types.includes(activation.type)) return `${option.label}: scegli il tipo di danno.`;
     if (option.secondary && !activation.secondaryTargetId) return `${option.label}: scegli la seconda creatura.`;
+    if (wailsError(option,activation)) return wailsError(option,activation);
     if (infectionError(activation)) return infectionError(activation);
     if ((option.damage || option.secondary) && !validAmount(activation.amount)) return `Inserisci il danno di ${option.label}.`;
     const choice = option.choices ? option.choices.find((entry) => entry.id === (activation.choice || (option.id===STRIKE?"solo":""))) : null;
@@ -2014,6 +2020,8 @@ export function buildPcAttackMutation({
     ancestral ? ignoredDefenses : [...ignoredDefenses,...bypassedPhysical],
     expectedDefenses, false, { attacker:ancestral?sourceItem:null, bypassedPhysical, spell: pcAttackSpellDamage(attack), reactions: reactionsOnTarget,
       bypass: pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack)), kept: reappliedDefenses }), ...hitPlan.components];
+  if (activationPlan.secondary?.id===WAILS && !damageComponents.some(c=>c.id==="r:"+SNEAK && c.amount>0))
+    throw new Error("Lamenti dalla Tomba richiede danni inflitti dal Furtivo.");
   const psiStrike=activationPlan.chosen.find(a=>a.id===STRIKE);
   if (psiStrike) {
     if (!damageComponents.some(c=>c.source?.kind==="weapon" && c.amount>0))
@@ -2397,6 +2405,8 @@ export function buildPcAttackMutation({
             ? rageActivityFields(sourceItem.id,sourceMeta,turnState) : {}),
           ...(naturalAttack(attack.id) && !featureStateChanged ? {[CLASS_FEATURE_STATE_FIELD]:{mode:"assert",
             expected:bossMetadataSnapshot(sourceMeta, CLASS_FEATURE_STATE_FIELD)}} : {}),
+          ...(activationPlan.phantomTrinkets ? {phantomTrinkets:{mode:"set",
+            expected:bossMetadataSnapshot(sourceMeta,"phantomTrinkets"),value:activationPlan.phantomTrinkets}} : {}),
           // The resources the activations spent and their active instances: the field the card's activation writes.
           ...(featureStateChanged ? { [CLASS_FEATURE_STATE_FIELD]: { value: featureState,
             expected: bossMetadataSnapshot(sourceMeta, CLASS_FEATURE_STATE_FIELD) } } : {}),
@@ -2525,13 +2535,19 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
   }
   const firstHits=automatic?options.filter(o=>o.automatic && !list.some(r=>r.id===o.id)).map(o=>({id:o.id})):[];
   for (const original of [...list,...firstHits]) {
-    const option = options.find((entry) => entry.id === original?.id);
+    const option = wailsOption(options.find((entry) => entry.id === original?.id),original);
     const request = passedSaveNoDamage({ ...original, option }, true);
     if (infectionError(request)) throw new Error(infectionError(request));
     const base = getPcAttackActivation(request?.id);
-    const activation = base?.id===HARM ? mercyActivation(base,card,monkMode) : base;
+    const payTrinket=option?.id===WAILS && request.trinketId;
+    const activation = payTrinket ? {...base,cost:[]} : base?.id===HARM ? mercyActivation(base,card,monkMode) : base;
     if (!activation || !option) throw new Error("Attivazione non disponibile per questo attaccante: riapri l'attacco.");
     if (!option.available) throw new Error(`${option.label}: ${option.reason} Riapri l'attacco.`);
+    if (wailsError(option,request)) throw new Error(wailsError(option,request));
+    if (payTrinket) {
+      result.phantomTrinkets=soulTrinkets(sourceMeta).filter(t=>t.id!==request.trinketId);
+      result.notes.push("Lamenti dalla Tomba · pegno distrutto al posto dell’uso.");
+    }
     if (option.group && groups.has(option.group)) throw new Error(`${option.label}: ${option.groupLabel}.`);
     if (option.group) groups.add(option.group);
     if (option.types.length && !option.types.includes(request.type)) throw new Error(`${option.label}: tipo di danno non valido.`);

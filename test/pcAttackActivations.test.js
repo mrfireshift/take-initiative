@@ -391,3 +391,38 @@ test("L8c · Maestro di Imboscate automatico al primo colpo, anche fuori turno, 
   assert.equal(repeated.causality.activations,undefined);
   assert.throws(()=>plan(later,[{id}],next),/primo colpo/);
 });
+
+const phantomId="ladro-fantasma",wail=phantomId+"-lamenti-dalla-tomba";
+const phantom=(level=17,meta={})=>actor("ladro",level,["ladro-attacco-furtivo",wail,phantomId+"-pegni-dei-defunti",phantomId+"-compagno-della-morte"],{
+  phantomTrinkets:[{id:"near",spirit:"Eco",carried:true},{id:"far",spirit:"Vento",carried:false}],...meta},phantomId);
+const phantomHit={riders:[{id:"ladro-attacco-furtivo",type:"slashing",amount:17}],secondaryItem:imp()};
+const lament={id:wail,type:"necrotic",amount:10,secondaryTargetId:"imp"};
+
+test("L9d · Compagno della Morte estende lo stesso tiro alla prima creatura su scelta, dal 17°",()=>{
+  const rogue=phantom(),both={...lament,alsoFirst:true};
+  const preview=pcAttackPreview({sourceItem:rogue,action:sword,targetItem:ghoul(),turnState:ownTurn,outcome:"hit",amounts:{c1:9},
+    activations:[both],...phantomHit});
+  assert.equal(preview.ready,true,preview.blocker);
+  assert.equal(preview.hp.after,4);
+  const result=plan(rogue,[both],phantomHit);
+  assert.deepEqual([result.change.afterHP,result.secondaryChange.afterHP],[4,2]);
+  assert.equal(sourcePatch(result)[CLASS_FEATURE_STATE_FIELD].value.resources[wail+"-usi"].current,5);
+  assert.equal(plan(rogue,[lament],phantomHit).change.afterHP,14);
+  assert.throws(()=>plan(phantom(16),[both],phantomHit),/Compagno/);
+  const critical=option(options(rogue,{...phantomHit,outcome:"critical"}),wail);
+  assert.equal(critical.noCriticalDouble,true);
+  assert.throws(()=>plan(rogue,[{...lament,amount:31}],phantomHit),/5d6/);
+});
+
+test("L9d · Un pegno portato sostituisce un uso di Lamenti, anche a riserva vuota",()=>{
+  const paid={...lament,trinketId:"near"};
+  const rogue=phantom(9,{classFeatureState:{resources:{[wail+"-usi"]:{current:0}}}});
+  assert.throws(()=>plan(rogue,[lament],phantomHit),/uso|pegno/);
+  const result=plan(rogue,[paid],phantomHit);
+  assert.equal(result.secondaryChange.afterHP,2);
+  assert.deepEqual(sourcePatch(result).phantomTrinkets.value.map(t=>t.id),["far"]);
+  assert.ok(!sourcePatch(result)[CLASS_FEATURE_STATE_FIELD]?.value);
+  assert.throws(()=>plan(rogue,[{...paid,trinketId:"far"}],phantomHit),/pegno/i);
+  assert.throws(()=>plan(rogue,[{...paid,trinketId:"old"}],phantomHit),/pegno/i);
+  assert.throws(()=>plan(phantom(9,{conditions:{instances:[{condition:"Accecato",active:true}]}}),[paid],phantomHit),/vedere/);
+});

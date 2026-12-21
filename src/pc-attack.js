@@ -163,11 +163,14 @@ export function chosenRiders(draft) {
 // those used on the roll itself (Precision Attack, Guided Strike): the others are unticked as unavailable.
 import { ARMS, HARM, BURST, FOCUS, OPEN_HAND, SHADOW_STEP } from "./monkOptions.js";
 import { monkSummary } from "./monkCore.js";
+import { WAILS, wailsInRange } from "./phantom.js";
 import { REPELLING } from "./warlockCombat.js";
 export function chosenActivations(draft) {
   if(!["hit","critical","miss"].includes(draft?.outcome)) return [];
   return Object.entries(draft.activations || {}).filter(([,activation])=>activation.on).map(([id,activation])=>({id,
     ...(activation.type?{type:activation.type,amount:activation.amount}:{}),...(activation.saveOutcome?{saveOutcome:activation.saveOutcome}:{}),
+    ...(id===WAILS && activation.trinketId?{trinketId:activation.trinketId}:{}),
+    ...(id===WAILS && activation.alsoFirst?{alsoFirst:true}:{}),
     ...(activation.secondaryTargetId?{secondaryTargetId:activation.secondaryTargetId}:{}),...(activation.choice?{choice:activation.choice}:{}),
     ...(activation.allyId?{allyId:activation.allyId}:{}),
     ...((id===REPELLING || ((pushingAttack(id) || id===OPEN_HAND && activation.choice==="push") && activation.saveOutcome==="failed")) && activation.pushMeters ? {pushMeters:activation.pushMeters} : {}),
@@ -1157,6 +1160,20 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         const second=node("select","","inline-select");second.dataset.activationField="secondary";second.setAttribute("aria-label",`Seconda creatura di ${option.label}`);
         second.addEventListener("change",()=>{state.secondaryTargetId=second.value;updateActivations();renderState();});
         extra.append(second);
+        if(option.id===WAILS) {
+          const payment=node("select","","inline-select");
+          payment.dataset.activationField="payment";
+          payment.setAttribute("aria-label","Costo di Lamenti dalla Tomba");
+          payment.addEventListener("change",()=>{state.trinketId=payment.value;renderState();});
+          extra.append(payment);
+          if(option.companion) {
+            const label=node("label"),both=node("input");
+            both.type="checkbox";both.dataset.activationField="also-first";
+            both.addEventListener("change",()=>{state.alsoFirst=both.checked;renderState();});
+            label.append(both,"Compagno della Morte · anche sulla prima");
+            extra.append(label);
+          }
+        }
       }
       // Maneuvering Attack (lot F2-3 of docs/STUDIO_TALENTI.md): the ally that moves with its reaction, optional.
       if(option.ally) {
@@ -1248,7 +1265,18 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(field("burst")) updateBurst(field("burst"),option,state);
       const second=field("secondary");
       if(second) {
-        const others=presentation.targets.filter(item=>item.id!==draft.targetId);
+        const first=targetById(draft.targetId);
+        const others=presentation.targets.filter(item=>item.id!==draft.targetId &&
+          (option.id!==WAILS || !first || !reactionDistance || wailsInRange(first,item,reactionDistance)));
+        const payment=field("payment"),both=field("also-first");
+        if (payment) {
+          const choices=[["","Spendi un uso"],...option.trinkets.map(t=>[t.id,"Distruggi · "+t.spirit])];
+          if (state.trinketId && !choices.some(([id])=>id===state.trinketId))
+            choices.push([state.trinketId,"Pegno non disponibile · scegli di nuovo"]);
+          payment.replaceChildren(...choices.map(([value,label])=>{const entry=node("option",label);entry.value=value;return entry;}));
+          payment.value=state.trinketId;payment.disabled=busy;payment.hidden=!option.trinkets.length && !state.trinketId;
+          if (both) {both.checked=!!state.alsoFirst;both.disabled=busy;}
+        }
         if(state.secondaryTargetId && !others.some(item=>item.id===state.secondaryTargetId)) state.secondaryTargetId="";
         second.replaceChildren(...[["","Seconda creatura"],...others.map(item=>[item.id,bossTargetLabel(item)])].map(([value,label])=>{const entry=node("option",label);entry.value=value;return entry;}));
         second.value=state.secondaryTargetId;second.disabled=busy;

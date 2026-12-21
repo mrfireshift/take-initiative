@@ -32,3 +32,27 @@ export function updateTrinkets(meta,card,{action,id,spirit}) {
   if (action!=="carry" && action!=="leave") throw new Error("Scegli come usare il pegno.");
   return tokens.map(t=>t.id===id?{...t,carried:action==="carry"}:t);
 }
+
+export const WAILS="ladro-fantasma-lamenti-dalla-tomba";
+
+export function wailsOption(option,request) {
+  if (option?.id!==WAILS || !request.alsoFirst || !option.companion) return option;
+  return {...option,damage:true,secondary:{...option.secondary,targetDamage:true}};
+}
+
+export function wailsError(option,request) {
+  if (option?.id!==WAILS) return "";
+  if (request.alsoFirst && !option.companion) return "Serve Compagno della Morte.";
+  if (request.trinketId && !option.trinkets.some(t=>t.id===request.trinketId)) return "Il pegno scelto non è con te.";
+  if (!request.trinketId && option.resources.some(r=>!r.unlimited && r.current!==null && r.current<r.amount))
+    return "Nessun uso rimasto. Scegli un pegno da distruggere.";
+  const count=Number(/^(\d+)d6$/.exec(option.dice)?.[1]),amount=Number(request.amount);
+  return count && (!Number.isInteger(amount) || amount<count || amount>count*6)
+    ? "Lamenti dalla Tomba · indica il tiro di "+option.dice+"." : "";
+}
+
+export function wailsInRange(first,second,distance) {
+  if (!first || !second || !distance) return false;
+  const meters=distance(first,second);
+  return Number.isFinite(meters) && meters<=9;
+}

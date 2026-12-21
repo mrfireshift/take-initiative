@@ -1033,3 +1033,26 @@ test("BA5c · Ritorsione entro 1,5 m anche nel proprio turno, una sola reazione 
   assert.equal(reactionsOf("aria").length,1);
   assert.equal(meta("ghoul").hp,30);
 });
+
+test("L9d · Distanza tra creature riletta al colpo, Annulla ripristina i due bersagli e il pegno",async()=>{
+  const rogue=meta("aria");
+  rogue.initiativeCard.characterBuild=[{classId:"ladro",level:17,subclassId:"ladro-fantasma"}];
+  rogue.initiativeCard.quickActions=[{...sword,label:"Stocco"}];
+  rogue.phantomTrinkets=[{id:"soul",spirit:"Eco",carried:true}];
+  sceneItems.push({...clone(sceneItems[1]),id:"imp",name:"Imp",position:{x:640,y:20}});
+  const presentation=await runtime.getPcAttackPresentation("aria","holy-sword");
+  const hit=attackInstanceId=>runtime.executePcAttack({sourceId:"aria",actionId:"holy-sword",targetId:"ghoul",
+    sceneIdentity:presentation.sceneIdentity,expectedAction:presentation.action,expectedDefenses:{},expectedSecondaryDefenses:{},
+    outcome:"hit",componentAmounts:{c1:3,c2:2},attackInstanceId,
+    riders:[{id:"ladro-attacco-furtivo",type:"slashing",amount:10}],
+    activations:[{id:"ladro-fantasma-lamenti-dalla-tomba",type:"necrotic",amount:7,secondaryTargetId:"imp",alsoFirst:true,trinketId:"soul"}]});
+  const snapshot=()=>[meta("ghoul").hp,meta("imp").hp,meta("aria").phantomTrinkets.length];
+  sceneItems[2].position.x+=100;
+  await assert.rejects(hit("far"),/9 m/);
+  assert.deepEqual(snapshot(),[30,30,1]);
+  sceneItems[2].position.x-=100;
+  await hit("near");
+  assert.deepEqual(snapshot(),[8,23,0]);
+  await history.undoHistoryThrough((await attackEntry()).id,{sceneEpoch:currentSceneEpoch()});
+  assert.deepEqual(snapshot(),[30,30,1]);
+});

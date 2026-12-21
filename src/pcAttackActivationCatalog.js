@@ -151,9 +151,9 @@ const BASE_ACTIVATIONS = Object.freeze([
     requires: Object.freeze({ firstRound: true }) }),
   // Wails from the Grave: right after Sneak Attack on the rogue's turn, half its dice (rounded up) as necrotic damage to
   // another creature within 9 m of the first.
-  Object.freeze({ id: "ladro-fantasma-lamenti-dalla-tomba", dice: Object.freeze({ halfSneak: true }), type: "necrotic",
+  Object.freeze({ id: "ladro-fantasma-lamenti-dalla-tomba", noCriticalDouble: true, dice: Object.freeze({ halfSneak: true }), type: "necrotic",
     requires: Object.freeze({ riderId: "ladro-attacco-furtivo", ownTurn: true }),
-    secondary: Object.freeze({ targetDamage: false, note: "entro 9 m dalla prima creatura" }) }),
+    secondary: Object.freeze({ targetDamage: false, note: "visibile, entro 9 m dalla prima creatura" }) }),
   // Inspiring Smite (Oath of Glory): right after a Divine Smite, 2d8 + paladin level temporary hit points shared among
   // creatures within 9 m (the paladin included).
   Object.freeze({ id: "paladino-giuramento-di-gloria-incanalare-divinita-punizione-ispiratrice", anyAttack: false,
