@@ -140,6 +140,7 @@ import {
   featBorrowedWarnings,
 } from "./classFeatureCatalog.js";
 import { KNOW, RELENTLESS, comparisons, compareEnemy, maneuverForm, relentlessOperation } from "./battleMaster.js";
+import { STROKE, strokeAvailable } from "./rogueLuck.js";
 import { expertiseEditor, expertiseSummary } from "./classExpertiseControls.js";
 import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
@@ -3413,7 +3414,13 @@ function renderClassFeatures() {
     note.textContent = text;
     buildSummary.append(note);
   }
-  expertiseSummary(buildSummary,profile,enabled,labels);
+  const luckButton=isGM && strokeAvailable(item) ? total=>{
+    const text=total==null?"d20 = 20 · aggiungi i modificatori":"totale "+total+" prima degli altri bonus";
+    return classFeatureButton("Prova fallita · Colpo di Fortuna · "+text,
+      "Usa 20 sul dado di una prova fallita e consuma l’uso fino al prossimo riposo.",
+      ()=>activateClassFeature({sourceId:item.id,featureId:STROKE}),"Colpo di Fortuna · "+text+".");
+  } : null;
+  expertiseSummary(buildSummary,profile,enabled,labels,luckButton);
   if (bolstered(getConditionInstances(currentMeta?.conditions || {}))) {
     const row=document.createElement("span");
     row.className="class-build-badge";

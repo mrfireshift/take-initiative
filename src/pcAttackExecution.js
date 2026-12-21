@@ -361,7 +361,7 @@ export function createPcAttackRuntime({
         weaponCantrip:request.weaponCantrip ?? null,expectedSecondaryDefenses:request.expectedSecondaryDefenses ?? null,sharedHp:request.sharedHp || null,
         activations:request.activations ?? null,attackMode:request.attackMode || "",modeAmount:request.modeAmount ?? null,
         expectedBurstDefenses:request.expectedBurstDefenses ?? null,castWithoutSlot:request.castWithoutSlot===true,
-        monkMode:request.monkMode || "",monkAbility:request.monkAbility || "",focus:request.focus ?? null,drunkLuck:request.drunkLuck===true,
+        stroke:request.stroke ?? null,monkMode:request.monkMode || "",monkAbility:request.monkAbility || "",focus:request.focus ?? null,drunkLuck:request.drunkLuck===true,
         parryId:request.parryId || "",accuracy:request.accuracy===true,shotRoll:request.shotRoll ?? null,commandRoll:request.commandRoll ?? null,
         vigilant:request.vigilant===true,useReaction:request.useReaction===true,damageReactions:request.damageReactions ?? null,
         spellCast:request.spellCast ?? null,hitEffect:request.hitEffect ?? null,reappliedDefenses:request.reappliedDefenses ?? null});
@@ -371,7 +371,7 @@ export function createPcAttackRuntime({
       if(draft?.result) return {...structuredClone(draft.result),duplicate:true};
       if(!draft) {
         const plan=buildPcAttackMutation({action,sourceItem:scope.item,targetItem,outcome:request.outcome,
-          monkMode:request.monkMode,monkAbility:request.monkAbility,focus:request.focus,drunkLuck:request.drunkLuck===true,
+          stroke:request.stroke ?? null,monkMode:request.monkMode,monkAbility:request.monkAbility,focus:request.focus,drunkLuck:request.drunkLuck===true,
           parryId:request.parryId,accuracy:request.accuracy===true,shotRoll:request.shotRoll,commandRoll:request.commandRoll,vigilant:request.vigilant===true,useReaction:request.useReaction===true,
           componentAmounts:request.componentAmounts || {},attackInstanceId,ignoredDefenses:request.ignoredDefenses || [],
           expectedDefenses:request.expectedDefenses,turnState:scope.turnState,riders:request.riders || [],extras:request.extras || [],

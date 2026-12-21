@@ -58,20 +58,21 @@ export function expertiseEditor(box,card,change) {
   return {collect,sync};
 }
 
-export function expertiseSummary(box,card,features,labels) {
+export function expertiseSummary(box,card,features,labels,luckButton=null) {
   const info=expertiseView(card,features);
   for (const text of [...info.warnings,...info.choices.map(s=>s.name+" "+signed(s.bonus)+" · "+s.source)]) {
     const badge=el("span",text);
     badge.className="class-build-badge";
     box.append(badge);
   }
-  if (!info.choices.length && !info.reliable) return;
+  if (!info.choices.length && !info.reliable && !luckButton) return;
   const panel=el("details"),fields=el("div"),ability=el("select"),skill=el("select"),die=el("input"),result=el("output");
   panel.className="expertise-check";
   panel.append(el("summary","Prova con competenza"+(info.reliable?" · Dote Affidabile":"")));
   fields.className="expertise-grid";
   skill.setAttribute("aria-label","Competenza della prova");
   skill.add(new Option("Competenza semplice",""));
+  if (luckButton) skill.add(new Option("Senza competenza","none"));
   for (const s of info.choices) skill.add(new Option(s.name+" ×2",s.id));
   ability.setAttribute("aria-label","Caratteristica della prova");
   for (const [key,label] of Object.entries(labels)) ability.add(new Option(label,key));
@@ -80,7 +81,12 @@ export function expertiseSummary(box,card,features,labels) {
   die.max=20;
   die.placeholder="d20";
   die.setAttribute("aria-label","d20 della prova");
+  const luck=el("div");
   const calculate=()=>{
+    if (luckButton) {
+      const updated=proficientCheck(card,info,{roll:20,ability:ability.value,expert:skill.value});
+      luck.replaceChildren(luckButton(updated?.total));
+    }
     const check=proficientCheck(card,info,{roll:die.value,ability:ability.value,expert:skill.value});
     result.textContent=!die.value?"":check?check.used+" "+signed(check.bonus)+" = "+check.total:"Verifica d20 e modificatore.";
   };
@@ -92,5 +98,7 @@ export function expertiseSummary(box,card,features,labels) {
   ability.onchange=die.oninput=calculate;
   fields.append(skill,ability,die,result);
   panel.append(fields,el("small","Inserisci il dado scelto al tavolo. Aggiungi eventuali altri bonus al totale."));
+  if (luckButton) panel.append(luck);
+  calculate();
   box.append(panel);
 }

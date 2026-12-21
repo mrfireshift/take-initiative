@@ -21,7 +21,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 | L0 | Completato | Censimento delle tre fonti e percorso di prova. |
 | L1 | Completato | Maestria, Gergo Ladresco, Dote Affidabile, competenze del Bardo e Survivalista. |
 | L2 | Completato (L2a–L2b) | Attacco Furtivo, Azione Scaltra e Mira Stabile. Arma, distanza, dadi, turno di reazione e movimento. |
-| L3 | L3a completato | Schivata Prodigiosa, Elusione, Percezione Cieca, Mente Sfuggente, Inafferrabile e Colpo di Fortuna. Controllare anche soglie e aumenti. |
+| L3 | Completato (L3a–L3b) | Schivata Prodigiosa, Elusione, Percezione Cieca, Mente Sfuggente, Inafferrabile e Colpo di Fortuna. Controllare anche soglie e aumenti. |
 | L4 | Aperto | [Furfante](https://dnd5e.wikidot.com/rogue:thief). Azioni sugli oggetti, scalata, salto, furtività e secondo turno nel primo round. |
 | L5 | Aperto | [Assassino](https://dnd5e.wikidot.com/rogue:assassin). Competenze, identità, ordine di iniziativa, sorpresa confermata, critico e TS per il raddoppio dei danni. |
 | L6 | Aperto | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
@@ -55,3 +55,9 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 - Elusione al 7° e Mente Sfuggente al 15° sono già collegate a danni e TS. [Inafferrabile](../../src/rogueDefenses.js) aggiorna gli avvisi di vantaggio nelle console del personaggio e del boss. Il vantaggio non si applica, ma gli effetti che terminano al primo attacco si consumano comunque. Il tavolo tira il dado fisico.
 - [Percezione Cieca](../../src/tokenSensesCore.js) si sospende con Assordato, senza cancellare correzioni o altri sensi. La sola localizzazione uditiva non basta per [Schivata Prodigiosa](../../src/reactionFeatureRuntime.js). Al momento della spesa si ricontrollano vista, reazione e bersaglio. Il tavolo conferma la visibilità dell’attaccante.
 - [Test mirati](../../test/rogueDefenses.test.js) e [prova di annullamento dei danni](../../test/damageReactionIntegration.test.js). In Chrome nel VTT il suggerimento Inafferrabile è sparito quando il bersaglio è stato stordito. Entrambe le build riuscite. Su 7865 test, Owlbear ne supera 7856 e ne salta 9, VTT ne supera 7864 e ne salta uno.
+
+## L3b · Colpo di Fortuna
+
+- Dal 20° dopo **Mancato** il Ladro può convertire l’esito in **Colpito**. Se cambia bersaglio, attacco o incantesimo, la conversione decade. [La risorsa](../../src/rogueLuck.js) è la stessa usata in **Capacità** per trattare come 20 il dado di una prova fallita. Il tavolo conferma il fallimento e gli eventuali bonus aggiuntivi.
+- [Test](../../test/rogueLuck.test.js) di disattivazione sotto soglia, aumenti di caratteristica incluso il 10°, seconda spesa, riposo breve e lungo, annullamento di spesa e danni insieme. In Chrome nel VTT una prova senza competenza con Des +4 propone 24. Cambiando bersaglio il colpo torna da determinare. Confermando sul bersaglio scelto i PF scendono da 30 a 25 e l’uso da 1 a 0.
+- Entrambe le build riuscite. Su 7868 test, Owlbear ne supera 7859 e ne salta 9, VTT ne supera 7867 e ne salta uno.

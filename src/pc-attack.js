@@ -5,6 +5,7 @@ import { samuraiExtraTurn } from "./samuraiTurn.js";
 import { markDisadvantage, vigilantAvailable } from "./cavalier.js";
 import { BEGUILE } from "./classProgression.js";
 import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
+import { strokeAvailable } from "./rogueLuck.js";
 import { elusive } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
 import { INFECTION } from "./beastOptions.js";
@@ -562,7 +563,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   const typedAttack=()=>pcAttackWithSpellType(resolved(),draft?.spell?.damageType);
   function preview() {
-    return pcAttackPreview({action:presentation?.action,...kenseiRequest(),focus:draft?.focus,drunkLuck:draft?.drunkLuck,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
+    return pcAttackPreview({action:presentation?.action,...kenseiRequest(),stroke:draft?.stroke,focus:draft?.focus,drunkLuck:draft?.drunkLuck,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
       amounts:draft?.amounts,ignoredDefenses:draft?.ignored,riders:chosenRiders(draft),extras:chosenExtras(draft),turnState:presentation?.turnState,
       weaponCantrip:chosenWeaponCantrip(draft),secondaryItem:targetById(secondaryTargetId()),activations:chosenActivations(draft),
       tempHpItems:presentation?[presentation.item,...presentation.targets]:[],attackMode:draft?.attackMode || "",modeAmount:draft?.modeAmount ?? "",
@@ -671,9 +672,33 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     renderHeader();updateDamageMeta();updateRiders();renderState();
   });
   const aimBox=$("monk-focus"),missed=$("monk-missed"),correction=$("monk-correction");
+  const stroke=$("rogue-stroke");
+  stroke?.addEventListener("change",()=>{
+    if (!draft || busy || invalidated) return;
+    if (stroke.checked && draft.outcome==="miss" && strokeAvailable(presentation?.item)) {
+      draft.stroke={targetId:draft.targetId,actionId:presentation.action.id,spellId:draft.spellId || ""};
+      draft.outcome="hit";
+    } else if (draft.stroke) {
+      delete draft.stroke;
+      draft.outcome="miss";
+    }
+    renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();
+  });
   const luck=$("monk-luck");
   luck?.addEventListener("change",()=>{draft.drunkLuck=luck.checked;renderState();});
   function renderAim() {
+    if (stroke) {
+      const used=draft?.stroke;
+      if (used && (draft.targetId!==used.targetId || (draft.spellId || "")!==used.spellId
+          || presentation?.action?.id!==used.actionId || draft.outcome!=="hit")) {
+        delete draft.stroke;
+        if (draft.outcome==="hit") draft.outcome="";
+        renderOutcomes();renderDamage();updateRiders();updateActivations();
+      }
+      stroke.checked=!!draft?.stroke;
+      stroke.parentElement.hidden=!stroke.checked && (!draft?.targetId || draft.outcome!=="miss" || !strokeAvailable(presentation?.item));
+      stroke.disabled=busy || invalidated;
+    }
     if (luck) {
       luck.parentElement.hidden=!draft || !resolved() || !pcAttackOutcomesFor(resolved()).includes("miss")
         || (!draft.drunkLuck && !luckAvailable(presentation?.item));
@@ -3217,7 +3242,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     outcomes.replaceChildren(...pcAttackOutcomesFor(resolved()).map(outcome=>{
       const button=node("button",outcomeButtonLabel(outcome));button.type="button";button.dataset.outcome=outcome;
       button.setAttribute("aria-pressed",String(draft.outcome===outcome));button.disabled=busy;
-      button.addEventListener("click",()=>{if(outcome==="critical")delete draft.focus;draft.outcome=outcome;renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();focusDamage();});
+      button.addEventListener("click",()=>{if(outcome==="critical")delete draft.focus;if(outcome!=="hit")delete draft.stroke;draft.outcome=outcome;renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();focusDamage();});
       return button;
     }));
   }
@@ -3936,7 +3961,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const hitEffect=resolved()?.onHit && ["hit","critical"].includes(draft.outcome) && draft.hitEffect
       ?{saveOutcome:draft.hitEffect.saveOutcome,amounts:Object.fromEntries(Object.entries(draft.hitEffect.amounts).filter(([,value])=>value!=="").map(([id,value])=>[id,Number(value)]))}:null;
     const request={sourceId,actionId,targetId:draft.targetId,outcome:draft.outcome,
-      ...kenseiRequest(),...(draft.drunkLuck?{drunkLuck:true}:{}),...(draft.focus?{focus:draft.focus}:{}),...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
+      ...kenseiRequest(),...(draft.stroke?{stroke:draft.stroke}:{}),...(draft.drunkLuck?{drunkLuck:true}:{}),...(draft.focus?{focus:draft.focus}:{}),...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
       componentAmounts:draft.outcome==="miss"?{}:Object.fromEntries(Object.entries(draft.amounts).map(([id,value])=>[id,Number(value)])),
       ignoredDefenses:[...draft.ignored],reappliedDefenses:[...(draft.reapplied || [])],expectedDefenses:view.profileDefenses,expectedAction:presentation.action,
       riders:chosenRiders(draft).map(rider=>({...rider,amount:Number(rider.amount)})),

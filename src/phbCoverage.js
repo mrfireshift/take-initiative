@@ -62,6 +62,7 @@ const specific={
   "monaco-anima-adamantina": ["Meccanica","Competenza in tutti i TS, una volta sola. Dopo un fallimento ripeti per 1 ki e usa il nuovo esito. Se lo registri nel promemoria, non spendere anche qui.","monkDefenseCore"],
   "monaco-perfezione-interiore": ["Meccanica","Quando tiri iniziativa a zero ki, recuperi 4 ki.","monkDefenseCore"],
   "ladro-percezione-cieca": ["Meccanica", "Se puoi sentire, localizzi creature nascoste o invisibili entro 3 m. Assordato sospende il senso comunicato alla mappa.", "tokenSensesCore"],
+  "ladro-colpo-di-fortuna": ["Meccanica","Dopo Mancato scegli Colpo di Fortuna per colpire. Per una prova fallita usa il calcolatore in Capacità per sostituire il d20 con 20. Un solo uso per riposo.","rogueLuck"],
   "ladro-inafferrabile": ["Meccanica","Finché non sei incapacitato, nessun tiro per colpire contro di te può avere vantaggio. Le console aggiornano i suggerimenti.","rogueDefenses"],
   "ladro-schivata-prodigiosa": ["Meccanica","Se vedi chi ti ha colpito, puoi usare la reazione per dimezzare i danni dell’attacco.","reactionFeatureRuntime"],
   "warlock-suppliche-occulte-vista-del-diavolo": ["Meccanica", "Senso comunicato alla visione dinamica del VTT.", "tokenSensesCore"],

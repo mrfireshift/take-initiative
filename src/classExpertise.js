@@ -56,8 +56,8 @@ export function proficientCheck(card,view,{roll,ability,expert}) {
   const die=Number(roll);
   const mod=abilityModifier(card.abilityModifiers,ability);
   if (!Number.isInteger(die) || die<1 || die>20 || mod===null || !view.proficiency) return null;
-  if (expert && !view.choices.some(r=>r.id===expert)) return null;
-  const used=view.reliable?Math.max(10,die):die;
-  const bonus=mod+view.proficiency*(expert?2:1);
+  if (expert && expert!=="none" && !view.choices.some(r=>r.id===expert)) return null;
+  const used=view.reliable && expert!=="none"?Math.max(10,die):die;
+  const bonus=mod+view.proficiency*(expert==="none"?0:expert?2:1);
   return {used,bonus,total:used+bonus};
 }
