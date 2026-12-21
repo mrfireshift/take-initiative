@@ -26,7 +26,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Completato (BA7a1–BA7c3) | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Completato | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
-| BA9 | BA9a1–BA9a4 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
+| BA9 | BA9a1–BA9b1 completati | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
 
 ## BA1 · Difesa Senza Armatura e Movimento Veloce
@@ -212,3 +212,8 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - Al colpo di Morso, Coda o Artigli in Ira, Attacchi propone il TS Saggezza con CD su Costituzione. Consuma un uso anche sul successo, con usi pari alla competenza per riposo lungo. Sul fallimento si applicano 2d12 psichici anche sul critico oppure si impegna la reazione disponibile del bersaglio. Annulla comprende danni, uso e reazione.
 - Nel secondo caso la console permette di passare alla vittima. Il Barbaro sceglie un'altra creatura che vede. Il tavolo verifica che sia possibile colpirla in mischia e registra l'attacco separatamente.
 - [Prove](../../test/barbarianRage.test.js). In Chrome sul VTT il Morso porta il Barbaro da 20 a 24 PF e la vittima da 30 a 19. La vittima mostra Reazione usata e si apre come attaccante fuori turno. Entrambe le build riuscite. Su 7828 test, Owlbear ne supera 7819 e ne salta 9, VTT ne supera 7827 e ne salta uno.
+
+## BA9b1 · Consapevolezza Magica
+
+- Consuma l'azione e un uso su competenza per riposo lungo. Scade al termine del prossimo turno. In Capacità il GM può ripetere la ricerca sulle posizioni correnti entro 18 m. Il risultato mostra pedina e scuola degli incantesimi registrati senza pubblicare l'elenco nei dati della scena. Il GM esclude la copertura totale e integra oggetti e magie non registrati.
+- [Prove](../../test/barbarianWild.test.js) con bersaglio sul limite e fuori portata, azione, Annulla e scadenza. Su Chrome nel VTT Armatura Magica produce «Bersaglio · Abiurazione». Entrambe le build riuscite. Su 7829 test, Owlbear ne supera 7820 e ne salta 9, VTT ne supera 7828 e ne salta uno.

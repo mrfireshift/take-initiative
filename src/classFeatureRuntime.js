@@ -38,6 +38,7 @@ import {
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { PRESENCE, IMMUNE, checkPresenceTarget, presenceCheck } from "./berserker.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
+import { AWARENESS, magicSchool } from "./barbarianWild.js";
 import { FORM, HUNT, TAIL, SOUL, ADAPTATIONS, beastChoice, jumpId, soulName, soulRest } from "./beastForm.js";
 import { POUNCE } from "./barbarianOptions.js";
 import { BEYOND, beyondDeath, FANATIC, ZEALOUS } from "./zealot.js";
@@ -333,6 +334,22 @@ async function idsWithinMetersOf(sourceId, ids, meters, strict = false) {
     .filter(([, bounds]) => !bounds ? !strict
       : classFeatureTargetWithinRange(source, gridGeometryFromBounds(bounds, dpi), rangeCells, dpi))
     .map(([id]) => id);
+}
+
+// The GM checks total cover. Keep the report out of shared token metadata.
+export async function magicSchoolsNearby(sourceId) {
+  const epoch=currentSceneEpoch();
+  const items=await OBR.scene.items.getItems();
+  const source=items.find(i=>i.id===sourceId);
+  if (!source || !getClassFeatureState(source).instances.some(i=>i.featureId===AWARENESS))
+    throw new Error("Consapevolezza Magica non attiva.");
+  const candidates=items.filter(i=>getSpellsFromItem(i).length);
+  const ids=await idsWithinMetersOf(sourceId,candidates.map(i=>i.id),18,true);
+  if (!isCurrentSceneEpoch(epoch)) throw new Error("Scena cambiata.");
+  return candidates.filter(i=>ids.includes(i.id)).map(i=>{
+    const names=getSpellsFromItem(i).map(s=>magicSchool(getSpellDefinition(s.spellId || s.name) || s));
+    return (i.name || "Pedina")+" · "+names.join(", ");
+  });
 }
 
 // A notice in Owlbear for what an activation left out (an automatic child it could not start); never in the way.
@@ -2722,15 +2739,18 @@ export async function activateClassFeature({
   const instanceId = createInstanceId();
   let activation = null;
   const itemIds = Array.from(new Set([sourceItem.id, ...resolvedTargetIds]));
-  let presencePatch=null;
-  if (presence) {
-    const next=classActionTurn(sourceItem,turnState.state,PRESENCE);
+  let actionPatch=null;
+  if (presence || feature.id===AWARENESS) {
+    if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
+    const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
       const meta=sourceItem.metadata[META_KEY];
-      presencePatch={mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+      actionPatch={mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
         value:{...meta.pcAttackState,version:1,monkTurn:next}};
     }
     if (turnState.turnKey && initiativeTurnCreatureId(turnState.state)!==sourceId) throw new Error("Serve il turno del Barbaro.");
+  }
+  if (presence) {
     if (priorPresence && turnState.turnKey && priorPresence.startedTurnKey===turnState.turnKey)
       throw new Error("Rinnova dal prossimo turno.");
     const [target]=await OBR.scene.items.getItems(resolvedTargetIds);
@@ -2741,7 +2761,7 @@ export async function activateClassFeature({
           sourceId,sourceName:sourceItem.name,expiry:{mode:"manual"},manualRemoval:true,
           effectDetail:"TS superato. Immunità contro "+(sourceItem.name || "il Barbaro")+" per 24 ore di gioco."}}],
         {kind:"class-feature",label:feature.name+" · TS superato",sceneEpoch:originEpoch,targetIds:itemIds,
-          metadataPatches:presencePatch ? [{id:sourceId,fields:{pcAttackState:presencePatch}}] : [],
+          metadataPatches:actionPatch ? [{id:sourceId,fields:{pcAttackState:actionPatch}}] : [],
           sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))});
       requireAppliedEffectsMutation(mutation);
       await refreshConditionLabels(resolvedTargetIds);
@@ -2865,7 +2885,7 @@ export async function activateClassFeature({
       },
     },
   }];
-  if (presencePatch) metadataPatches[0].fields.pcAttackState=presencePatch;
+  if (actionPatch) metadataPatches[0].fields.pcAttackState=actionPatch;
   const reckless=feature.id===RECKLESS;
   if (reckless) {
     const current=currentById.get(sourceItem.id);
@@ -2986,7 +3006,7 @@ export async function activateClassFeature({
       kind: "class-feature",
       label: `Capacità: ${feature.name}`,
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(stone || reckless || presence || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(stone || reckless || presence || actionPatch || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,

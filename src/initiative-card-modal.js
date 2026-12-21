@@ -149,6 +149,7 @@ import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { CONSULT, consultation, spiritSpells } from "./ancestralGuardian.js";
+import { AWARENESS } from "./barbarianWild.js";
 import { SOUL, ADAPTATIONS, soulName } from "./beastForm.js";
 import { KNOWLEDGE, POUNCE, primalSkills } from "./barbarianOptions.js";
 import { BEYOND, beyondDeath, DIVINE_FURY, WARRIOR_GODS, FANATIC, ZEALOUS, fanaticAvailable } from "./zealot.js";
@@ -195,6 +196,7 @@ import {
 } from "./classFeatureCore.js";
 import {
   activateClassFeature,
+  magicSchoolsNearby,
   resolvePactIntervention,
   useMercy,
   toggleSunShield,
@@ -3509,6 +3511,22 @@ function renderClassFeatures() {
             ()=>deactivateClassFeature(item.id,instance.instanceId,{voluntary:true}),"Ira terminata."));
         }
         if (isGM && feature?.id===STORM_AURA) copy.append(stormPulseControl(item.id,instance,classFeatureButton));
+        if (isGM && feature?.id===AWARENESS) {
+          const scan=document.createElement("button");
+          const report=document.createElement("small");
+          report.setAttribute("role","status");
+          scan.type="button";
+          scan.textContent="Cerca magie · 18 m";
+          scan.addEventListener("click",async()=>{
+            scan.disabled=true;
+            try {
+              const lines=await magicSchoolsNearby(item.id);
+              report.textContent=lines.join(" · ") || "Nessun incantesimo registrato in portata.";
+            } catch (error) { report.textContent=error.message; }
+            finally { scan.disabled=false; }
+          });
+          copy.append(scan,report);
+        }
         if (isGM && feature?.id===PRESENCE) {
           row.append(classFeatureButton("Rinnova","Usa l’azione per prolungare la paura senza un nuovo tiro.",
             ()=>activateClassFeature({sourceId:item.id,featureId:PRESENCE,renewInstanceId:instance.instanceId,presenceSave:"renew"}),
