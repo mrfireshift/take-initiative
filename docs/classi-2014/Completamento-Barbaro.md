@@ -20,7 +20,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 |---|---|---|
 | BA1 | Completato | CA con o senza scudo, ordine delle classi e velocità in mappa. |
 | BA2 | Completato (BA2a–BA2d) | Ira, azione bonus, durata, concentrazione, attacchi, danni subiti e uscita anticipata. |
-| BA3 | BA3a completato | Attacco Irruento, Percezione del Pericolo, Istinto Ferino e dadi di Critico Brutale. |
+| BA3 | Completato (BA3a–BA3b) | Attacco Irruento, Percezione del Pericolo, Istinto Ferino e dadi di Critico Brutale. |
 | BA4 | Aperto | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
 | BA5 | Aperto | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
 | BA6 | Aperto | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
@@ -63,3 +63,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - La scheda e le console segnalano il vantaggio al TS Des se il Barbaro vede il pericolo. Accecamento, assordamento e incapacità lo escludono. Per il TS For si controllano Ira, equipaggiamento e Potenza del Gigante.
 - In Capacità compaiono iniziativa, vantaggio e indicazione sulla sorpresa. Il tracker riceve il totale del tavolo. [Calcolo](../../src/classInitiative.js) con Allerta, competenza intera o dimezzata e modificatori delle sottoclassi. Riscontri per [Harengon](https://dnd5e.wikidot.com/harengon), [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler), [Cacciatore delle Tenebre](https://dnd5e.wikidot.com/ranger:gloom-stalker) e [Magia della Guerra](https://dnd5e.wikidot.com/wizard:war-magic).
 - [Prove](../../test/dodgeSaveAdvantage.test.js) di condizioni, soglie, opzioni e multiclasse. In Chrome sul VTT un Barbaro di 7° con Des +2 e Allerta vede +7, vantaggio e avvertenza sulla sorpresa. Entrambe le build riuscite. Su 7758 test, Owlbear ne supera 7749 e ne salta 9, VTT ne supera 7757 e ne salta uno.
+
+## BA3b · Attacco Irruento e Critico Brutale
+
+- Attivare Attacco Irruento quando si decide il primo attacco nel proprio turno. Dopo il primo tiro registrato, anche mancato, la scelta è chiusa. La console indica il vantaggio in mischia con Forza, condizionale per le vecchie armi senza caratteristica. Chi attacca il Barbaro vede il vantaggio anche a distanza fino all’inizio del prossimo turno del Barbaro.
+- Il critico in mischia aggiunge un dado dell’arma dal 9° livello, due dal 13°, tre dal 17°. Il primo gruppo di dadi della prima componente rappresenta l’arma. Se manca la formula si indica quanti dadi aggiungere. Il tavolo inserisce il totale.
+- [Prove](../../test/barbarianRage.test.js) di attacchi, turni, livelli e Annulla. In Chrome sul VTT un Barbaro di 9° ha attivato Attacco Irruento e visto il vantaggio e 5d6+4 su critico con un’arma da 2d6+4. Entrambe le build riuscite. Su 7760 test, Owlbear ne supera 7751 e ne salta 9, VTT ne supera 7759 e ne salta uno.

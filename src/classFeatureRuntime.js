@@ -36,6 +36,7 @@ import {
   runEffectsMutation,
 } from "./effectsMutations.js";
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
+import { RECKLESS, checkReckless } from "./barbarianCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import {
@@ -2581,6 +2582,12 @@ export async function activateClassFeature({
       },
     },
   }];
+  const reckless=feature.id===RECKLESS;
+  if (reckless) {
+    const current=currentById.get(sourceItem.id);
+    checkReckless(current,turnState);
+    metadataPatches[0].fields.pcAttackState={mode:"assert",expected:metadataFieldExpectation(current.metadata[META_KEY],"pcAttackState")};
+  }
   const maneuver=maneuverPlan(feature,profile,value,sourceItem,currentById.get(resolvedTargetIds[0]),turnState.state,{checkTotal,armorRecipient});
   if (maneuver.moves) {
     await requireSwapMovement(maneuver.turnActions.turnKey);
@@ -2692,7 +2699,7 @@ export async function activateClassFeature({
       kind: "class-feature",
       label: `Capacità: ${feature.name}`,
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(stone || (feature.id==="barbaro-ira" && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(stone || reckless || (feature.id==="barbaro-ira" && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,

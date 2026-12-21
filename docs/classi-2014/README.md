@@ -4,12 +4,12 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10 e BA1–BA3a
+## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10 e BA1–BA3b
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
-| Tutte le classi | 440 | 252 | 51 | 32 | 105 |
-| Barbaro e due cammini | 32 | 17 | 2 | 4 | 9 |
+| Tutte le classi | 440 | 253 | 51 | 32 | 104 |
+| Barbaro e due cammini | 32 | 18 | 2 | 4 | 8 |
 | Guerriero e tre archetipi | 46 | 41 | 1 | 4 | 0 |
 | Monaco e tre tradizioni | 49 | 41 | 4 | 4 | 0 |
 | Warlock e tre patroni | 54 | 44 | 7 | 3 | 0 |
@@ -17,9 +17,9 @@ I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il 
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Barbaro · BA1–BA3a completati
+### Barbaro · BA1–BA3b completati
 
-Il [piano del Barbaro](Completamento-Barbaro.md) copre i sette cammini. BA1 propone la CA con l’eventuale scudo e sospende Movimento Veloce in armatura pesante. BA2a corregge la durata dell’Ira e conta l’azione bonus. BA2b verifica l’attività prima di chiedere conferma. BA2c calcola il bonus in mischia con Forza. BA2d impedisce nuovi lanci durante l’Ira. BA3a indica vantaggi e modificatore d’iniziativa. Segue Attacco Irruento.
+Il [piano del Barbaro](Completamento-Barbaro.md) copre i sette cammini. BA1 propone la CA con l’eventuale scudo e sospende Movimento Veloce in armatura pesante. BA2a corregge la durata dell’Ira e conta l’azione bonus. BA2b verifica l’attività prima di chiedere conferma. BA2c calcola il bonus in mischia con Forza. BA2d impedisce nuovi lanci durante l’Ira. BA3a indica vantaggi e modificatore d’iniziativa. BA3b distingue i due vantaggi di Attacco Irruento e calcola Critico Brutale. Segue Ira Implacabile.
 
 ### Guerriero · G1–G10 completati
 

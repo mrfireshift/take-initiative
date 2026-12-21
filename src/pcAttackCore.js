@@ -1738,6 +1738,7 @@ function carryTurn(meta, turn, next = null) {
   const monkTurn = next || prior?.monkTurn;
   return {
     ...(turn && monkTurn?.turnKey === turn.turnKey ? {monkTurn} : {}),
+    ...(turn && prior?.firstAttackTurn===turn.turnKey ? {firstAttackTurn:turn.turnKey} : {}),
     ...(turn && prior?.turnActions?.turnKey === turn.turnKey ? {turnActions:prior.turnActions} : {}),
   };
 }
@@ -1993,6 +1994,9 @@ export function buildPcAttackMutation({
       ...(attack.spell ? { spellId: attack.spell.spellId } : {}), ...(turn ? { round: turn.round, turnKey: turn.turnKey } : {}),
     },
     ...carryTurn(sourceMeta,turn,monk.next),
+    ...(turn && !attack.mode && pcAttackOutcomesFor(attack).includes("miss") &&
+        sourceMeta.initiativeCard?.characterBuild?.some(c=>c.classId==="barbaro" && c.level>=2)
+      ? {firstAttackTurn:turn.turnKey} : {}),
     ...(riderUses.length ? { riderUses } : {}),
     // The cast still open: rays or darts left, or a pending leap. Any other attack closes it.
     ...(spellPlan?.next ? { spellCast: spellPlan.next } : {}),

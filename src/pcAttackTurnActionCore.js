@@ -18,7 +18,7 @@
 //   console off turn, and the attack registered with the reaction removes it (pcAttackExecution.js).
 // Pure: no SDK, DOM or runtime state.
 import { ID } from "./constants.js";
-import { classSaveNote } from "./barbarianCore.js";
+import { classSaveNote, recklessNotes } from "./barbarianCore.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import { bossConditionAppliedAt, bossGroupConditionInstanceId, bossMetadataSnapshot } from "./bossActionExecutionCore.js";
 import { PC_ATTACK_HISTORY_KIND, PC_ATTACK_STATE_FIELD, PC_ATTACK_STATE_VERSION, pcAttackSave, pcAttackSpellRangeNote } from "./pcAttackCore.js";
@@ -351,7 +351,7 @@ export function ignoresAttackCover(attack,sourceItem) {
   const feat=attack.cantrip || attack.spell ? "cecchino-magico" : "tiratore-scelto";
   return sanitizeFeats(sourceItem?.metadata?.[META_KEY]?.initiativeCard?.[FEATS_FIELD]).some(entry=>entry.id===feat);
 }
-export function pcAttackTargetNotes({ attack = null, targetItem = null, sourceItem = null, items = [], map = null } = {}) {
+export function pcAttackTargetNotes({ attack = null, targetItem = null, sourceItem = null, items = [], map = null, turnState = null } = {}) {
   if (!attack || !targetItem) return [];
   const shield=hasBulwark(targetItem.metadata?.[META_KEY]);
   if (shield && map?.cover==="half") map={...map,cover:null};
@@ -365,7 +365,7 @@ export function pcAttackTargetNotes({ attack = null, targetItem = null, sourceIt
     return notes;
   }
   if (attack.mode || attack.spell?.delivery === "auto") return [];
-  const notes = [];
+  const notes = recklessNotes(sourceItem,targetItem,attack,turnState);
   // Spell Sniper and Sharpshooter bypass partial cover for the corresponding ranged attack.
   const sniper = ignoresAttackCover(attack,sourceItem);
   if (COVER_ATTACK_NOTES[map?.cover] && !(sniper && map.cover !== "total")) notes.push(COVER_ATTACK_NOTES[map.cover]+stronger);

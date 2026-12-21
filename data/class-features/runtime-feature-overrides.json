@@ -51,7 +51,7 @@
       "effectPlan": {
         "kind": "condition",
         "conditionName": "Attacco Irruento",
-        "detail": "Vantaggio agli attacchi con Forza; gli attacchi contro il barbaro hanno vantaggio fino al suo prossimo turno."
+        "detail": "In questo turno hai vantaggio agli attacchi con arma in mischia con Forza. Chi ti attacca ha vantaggio fino all’inizio del tuo prossimo turno."
       }
     },
     "barbaro-attacco-extra": {

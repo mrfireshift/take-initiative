@@ -230,3 +230,54 @@ test("BA2d · l’Ira impedisce nuovi lanci gratuiti, con slot, preparati o di r
   assert.ok(reactionSpellAvailable(items[0],"shield"));
   assert.ok(pcAttackPreview({...args,sourceItem:items[0]}).ready);
 });
+
+const reckless="barbaro-attacco-irruento", brutal="barbaro-critico-brutale";
+const sword={id:"blade",kind:"attack",targetMode:"selection",label:"Spadone",range:"melee",weaponAbility:"str",
+  components:[{id:"c1",type:"slashing",formula:"2d6+4"},{id:"c2",type:"fire",formula:"1d6"}]};
+const {pcAttackTargetNotes}=await import("../src/pcAttackTurnActionCore.js");
+const {brutalDice}=await import("../src/barbarianCore.js");
+const {pcAttackCriticalDice}=await import("../src/pcAttackRiderCatalog.js");
+async function armed() {
+  await scene(13);
+  meta("b").initiativeCard.enabledClassFeatureIds.push(reckless,brutal);
+  meta("b").initiativeCard.quickActions=[sword];
+}
+test("BA3b · Irruento al primo attacco anche mancato, cambio turno e Annulla",async()=>{
+  await armed();
+  await setTurn(off);
+  await assert.rejects(use(reckless),/tuo turno/);
+  await setTurn(turn);
+  const plan=buildPcAttackMutation({action:sword,sourceItem:items[0],targetItem:items[1],turnState:turn,
+    attackInstanceId:"blade",outcome:"miss"});
+  await apply(plan.operations,plan.options);
+  await assert.rejects(use(reckless),/primo attacco/);
+  await undo();
+  await use(reckless);
+  const notes=(changes={},turnState=turn,reverse=false)=>pcAttackTargetNotes({attack:{...sword,...changes},
+    sourceItem:items[reverse?1:0],targetItem:items[reverse?0:1],turnState}).join(" ");
+  assert.match(notes(),/Irruento.*vantaggio/);
+  assert.match(notes({weaponAbility:undefined}),/se usi Forza/);
+  for (const change of [{weaponAbility:"dex"},{range:"ranged"},{spell:{delivery:"attack"}}])
+    assert.doesNotMatch(notes(change),/Irruento/);
+  assert.doesNotMatch(notes({},off),/Irruento/);
+  assert.match(notes({range:"ranged"},off,true),/Irruento.*vantaggio/);
+  assert.doesNotMatch(notes({save:"dex"},off,true),/Irruento/);
+  await undo();
+  assert.doesNotMatch(notes({},off,true),/Irruento/);
+  await apply(plan.operations,plan.options);
+  await setTurn({...turn,round:5});
+  await use(reckless);
+});
+test("BA3b · Critico Brutale somma solo dadi dell’arma, indipendente dall’Ira",()=>{
+  for(const [level,n] of [[8,0],[9,1],[12,1],[13,2],[16,2],[17,3]]) {
+    const card={characterBuild:[{classId:"barbaro",level},{classId:"guerriero",level:3}]};
+    const extra=(changes={},i=0)=>brutalDice(card,{...sword,...changes},sword.components[i]);
+    assert.equal(extra(),n);
+    assert.equal(pcAttackCriticalDice("2d6+4+1d8",extra()),(4+n)+"d6+4+2d8");
+    assert.equal(extra({},1),0);
+    for(const changes of [{range:"ranged"},{cantrip:{}},{spell:{}},{monkWeapon:"unarmed"}]) assert.equal(extra(changes),0);
+    card.classFeaturesConfigured=true;
+    card.enabledClassFeatureIds=[];
+    assert.equal(extra(),0);
+  }
+});

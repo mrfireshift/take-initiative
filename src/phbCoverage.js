@@ -57,6 +57,7 @@ const specific={
   "mago-scuola-di-divinazione-portento-superiore": ["Meccanica", "Il massimo della riserva passa da due a tre dadi. Valori da gestire a parte.", "classFeatureCore"],
   "stregone-magia-selvaggia-caos-controllato": ["Meccanica", "Scelta fra risultati dell’impulso di magia selvaggia.", "initiative-card-modal"],
   "barbaro-percezione-del-pericolo": ["Meccanica","TS Des con vantaggio se vedi il pericolo. La proposta tiene conto di accecamento, assordamento e incapacità.","barbarianCore"],
+  "barbaro-critico-brutale": ["Meccanica","Su critico in mischia la formula include 1, 2 o 3 dadi aggiuntivi della prima componente dell’arma.","barbarianCore"],
   "barbaro-istinto-ferino": ["Meccanica","Iniziativa con vantaggio. In Capacità trovi modificatore e regola sulla sorpresa. Inserisci il totale tirato al tavolo.","classInitiative"],
   "barbaro-ira-persistente": ["Meccanica","Nessun controllo di attività a fine turno. Restano il limite di 10 round, la perdita dei sensi e la fine volontaria.","barbarianRage"],
   "barbaro-ira-implacabile": ["Ausilio", "Promemoria di Ira Implacabile.", "classFeatureReminderCore"],

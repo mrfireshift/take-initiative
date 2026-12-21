@@ -1,3 +1,5 @@
+import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
+import { samuraiExtraTurn } from "./samuraiTurn.js";
 import { ID } from "./constants.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { GIANT, runeActive } from "./runeKnight.js";
@@ -20,4 +22,44 @@ export function classSaveHints(meta) {
 
 export function classSaveNote(item,ability) {
   return classSaveHints(item?.metadata?.[ID+"/meta"])[ability] || "";
+}
+
+export const RECKLESS="barbaro-attacco-irruento";
+const metaOf=item=>item?.metadata?.[ID+"/meta"] || {};
+function ownTurn(item,state) {
+  return !!item && (initiativeTurnCreatureId(state)===item.id || samuraiExtraTurn(item,state));
+}
+
+export function checkReckless(item,turn) {
+  const meta=metaOf(item);
+  if (!ownTurn(item,turn.state)) throw new Error("Attacco Irruento richiede il tuo turno.");
+  if (meta.pcAttackState?.firstAttackTurn===turn.turnKey)
+    throw new Error("Decidi al primo attacco del turno.");
+  if (hasEffectiveCondition(meta.conditions?.instances ?? meta.conditions,"Incapacitato"))
+    throw new Error("Non puoi attaccare mentre sei incapacitato.");
+  if (runeActive(meta,RECKLESS)) throw new Error("Attacco Irruento già attivo.");
+}
+
+export function recklessTargetNote(item) {
+  return runeActive(metaOf(item),RECKLESS) ? "Attacco Irruento del bersaglio · vantaggio al tiro per colpire." : "";
+}
+
+function meleeWeapon(attack) {
+  return attack?.range==="melee" && !attack.cantrip && !attack.spell && !attack.mode && !attack.save;
+}
+
+export function recklessNotes(source,target,attack,state) {
+  const notes=[recklessTargetNote(target)].filter(Boolean);
+  if (meleeWeapon(attack) && (!attack.weaponAbility || attack.weaponAbility==="str") &&
+      runeActive(metaOf(source),RECKLESS) && ownTurn(source,state))
+    notes.push("Attacco Irruento · vantaggio"+(attack.weaponAbility ? "." : " se usi Forza."));
+  return notes;
+}
+
+// The first component holds the weapon die. Do not multiply a greatsword's pair or any extra damage.
+export function brutalDice(card,attack,component) {
+  if (!meleeWeapon(attack) || attack.monkWeapon==="unarmed" || component!==attack.components?.[0]) return 0;
+  if (card?.classFeaturesConfigured && !card.enabledClassFeatureIds?.includes("barbaro-critico-brutale")) return 0;
+  const level=card?.characterBuild?.find(c=>c.classId==="barbaro")?.level;
+  return level>=17 ? 3 : level>=13 ? 2 : level>=9 ? 1 : 0;
 }

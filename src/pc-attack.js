@@ -6,7 +6,7 @@ import { markDisadvantage, vigilantAvailable } from "./cavalier.js";
 import { BEGUILE } from "./classProgression.js";
 import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
 import { ID } from "./constants.js";
-import { classSaveNote } from "./barbarianCore.js";
+import { classSaveNote, brutalDice } from "./barbarianCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { fightingStyleDamage, greatWeaponDice, rollGreatWeapon } from "./fightingStyle.js";
 import { accuracyAvailable, kenseiBonus, kenseiShot, parryWeapons } from "./monkKensei.js";
@@ -3034,7 +3034,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const map=draft.targetId && presentation.item?.id && hasCapability("spatialQueries")
         ?{cover:spatial.cover(presentation.item.id,draft.targetId).grade,sees:spatial.canSee(presentation.item.id,draft.targetId).sees}:null;
       const notes=pcAttackTargetNotes({attack:resolved(),targetItem:targetById(draft.targetId),sourceItem:presentation.item,
-        items:[presentation.item,...presentation.targets],map});
+        items:[presentation.item,...presentation.targets],map,turnState:presentation.turnState});
       targetNote.textContent=notes.join(" ");targetNote.hidden=!notes.length;
     }
     renderTargetFacts();
@@ -3273,10 +3273,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       // A cantrip's dice follow the character level; a weapon shows the formula written in its quick action.
       const formula=(attack.cantrip?pcAttackCantripDiceFor(attack,presentation.item.metadata?.[META_KEY]?.initiativeCard,targetById(draft.targetId))
         :attack.spell?preview().spell?.dice || pcAttackSpellDice(getPcAttackSpell(attack.spell.spellId),draft.spell?.slotLevel):component.formula) || "";
-      meta.textContent=formula?(draft.outcome==="critical"?`${formula} · critico ${pcAttackCriticalDice(formula)}`:formula):"";
+      const extra=draft.outcome==="critical"?brutalDice(attackerCard(),attack,component):0;
+      const dice=draft.outcome==="critical"?pcAttackCriticalDice(formula,extra):formula;
+      const note=extra ? " · Critico Brutale "+(/\d+d\d+/iu.test(formula)?"incluso":"+"+extra+" dadi dell’arma") : "";
+      meta.textContent=(formula && draft.outcome==="critical" ? formula+" · critico "+dice : formula)+note;
       const input=damage.querySelector(`[data-damage-input="${component.id}"]`);
-      if(input) input.placeholder=amountHint(formula && (draft.outcome==="critical"?pcAttackCriticalDice(formula):formula));
-      meta.hidden=!formula;
+      if(input) input.placeholder=amountHint(dice);
+      meta.hidden=!formula && !note;
     }
   }
   // Off turn (another creature's turn, the Lair's, an Epic Action's) an attack is taken with the reaction: a checkbox

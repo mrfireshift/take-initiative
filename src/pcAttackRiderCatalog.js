@@ -207,8 +207,13 @@ export function pcAttackRiderDice(rider, card = {}, { slotLevel = null, bonus = 
 }
 
 // A critical hit doubles the dice, never the flat bonus: "3d6" → "6d6", "1d6+5" → "2d6+5", "+2" stays.
-export function pcAttackCriticalDice(value) {
-  return String(value || "").replace(/(\d+)d(\d+)/gu, (match, count, sides) => `${Number(count) * 2}d${sides}`);
+export function pcAttackCriticalDice(value, extraWeaponDice = 0) {
+  let first = true;
+  return String(value || "").replace(/(\d+)d(\d+)/giu, (match, count, sides) => {
+    const dice = Number(count)*2 + (first ? extraWeaponDice : 0);
+    first = false;
+    return dice+"d"+sides;
+  });
 }
 
 // The riders of this actor: the curated ones whose class feature is enabled in the Actor Profile.
