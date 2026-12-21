@@ -1,0 +1,53 @@
+import { ID } from "./constants.js";
+import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { calculateQuickHPChange } from "./quickHpCore.js";
+import { takesDeathSaveDamage } from "./deathSaveCore.js";
+import { bossMetadataSnapshot } from "./bossActionExecutionCore.js";
+import { componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem } from "./damageDefensesCore.js";
+
+const key=ID+"/meta";
+const feature="barbaro-cammino-del-guardiano-ancestrale-antenati-vendicativi";
+
+// Use the reduction recorded by the damage resolver, never the uncapped dice entered in the form.
+export function appendVengeance(plan,attacker,reactors,attack) {
+  const payload=plan.options.history.payload;
+  const meta=attacker.metadata?.[key];
+  const known=Number.isFinite(meta?.hp) && meta.hpMax>0;
+  let amount=0,sourceId;
+  for (const row of payload.damageReactions || []) {
+    if (row.reactionId!=="spirit-shield") continue;
+    row.vengeance=false;
+    const card=reactors.find(i=>i.id===row.reactorId)?.metadata?.[key]?.initiativeCard;
+    if (!attack || !row.amount || !card || !getEnabledClassFeatures(card).some(f=>f.id===feature)) continue;
+    const defense=damageDefenseFor(damageDefensesForItem(attacker,key),"force");
+    const damage=componentDamageAfterDefense(row.amount,"full",defense);
+    row.vengeance={targetId:attacker.id,damage,manual:!known};
+    row.text+=" · Antenati Vendicativi · "+damage+" danni da forza a "+(attacker.name || attacker.id)+(known?"":" (PF al tavolo)");
+    sourceId=row.reactorId;
+    amount+=damage;
+  }
+  if (plan.causality?.damageReactions) plan.causality.damageReactions=structuredClone(payload.damageReactions);
+  if (payload.causality?.damageReactions) payload.causality.damageReactions=structuredClone(payload.damageReactions);
+  if (!amount || !known) return;
+
+  // A draining attack may already have a healing intent. Keep both in order on one HP write.
+  const op=plan.operations.find(x=>x.type==="hp:set");
+  const prior=op?.updates.find(x=>x.itemId===attacker.id);
+  const change=calculateQuickHPChange({value:amount,hp:prior?.hp??meta.hp,hpMax:prior?.hpMax??meta.hpMax,
+    tempHp:prior?.tempHp??meta.tempHp,deathSaveDamage:takesDeathSaveDamage(meta)});
+  if (!change.changed) return;
+  const damageIntent={mode:"damage",amount,eventId:plan.options.commandId+":vengeance"};
+  if (prior) {
+    prior.hpIntents=[...(prior.hpIntents || [prior.hpIntent]),damageIntent];
+    delete prior.hpIntent;
+    prior.hp=change.afterHP;
+    prior.tempHp=change.afterTempHp;
+  } else {
+    const update={itemId:attacker.id,hp:change.afterHP,hpMax:change.hpMax,tempHp:change.afterTempHp,hpIntent:damageIntent,
+      expectedHP:bossMetadataSnapshot(meta,"hp"),expectedHPMax:bossMetadataSnapshot(meta,"hpMax")};
+    if (op) op.updates.push(update);
+    else plan.operations.unshift({type:"hp:set",updates:[update]});
+  }
+  plan.options.targetIds=[...new Set([...plan.options.targetIds,attacker.id])];
+  plan.vengeance={item:attacker,change,sourceId};
+}

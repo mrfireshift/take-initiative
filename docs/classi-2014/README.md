@@ -4,7 +4,7 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10 e BA1–BA7a3
+## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10 e BA1–BA7a4
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
@@ -17,9 +17,9 @@ I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il 
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Barbaro · BA1–BA7a3 completati
+### Barbaro · BA1–BA7a4 completati
 
-Il [piano del Barbaro](Completamento-Barbaro.md) copre i sette cammini. BA1–BA4 coprono la classe base, compresi equipaggiamento, Ira, attacchi, iniziativa, sopravvivenza e progressione. BA5 completa i quattro privilegi del Berserker. BA6a collega i rituali del Combattente Totemico al libro. BA6b corregge le aure del Lupo e dell’Orso. BA6c unifica il conteggio delle azioni bonus dei totem. BA6d completa Aspetto della Bestia e il controllo del volo. BA7a1 collega Consultare gli Spiriti al pannello di lancio. BA7a2 automatizza Protettori Ancestrali. BA7a3 gestisce Spiriti Protettori. Seguono Antenati Vendicativi.
+Il [piano del Barbaro](Completamento-Barbaro.md) copre i sette cammini. BA1–BA4 coprono la classe base, compresi equipaggiamento, Ira, attacchi, iniziativa, sopravvivenza e progressione. BA5 completa i quattro privilegi del Berserker. BA6 copre rituali, aure, azioni bonus, aspetti e volo del Combattente Totemico. BA7a1–BA7a4 completano il Guardiano Ancestrale con marchio, consultazione degli spiriti, riduzione dei danni e contraccolpo. Segue l’Araldo della Tempesta.
 
 ### Guerriero · G1–G10 completati
 

@@ -406,3 +406,43 @@ test("BA7a3 · Spiriti Protettori richiede un’altra creatura entro 9 m, Ira e 
   await assert.rejects(attack("vex",12,[shield(6)]),/Ira/);
   assert.equal(meta("vex").hp,30);
 });
+
+test("BA7a4 · Antenati Vendicativi usa i danni tolti, applica resistenza e PF temporanei e si annulla con la reazione",async()=>{
+  for (const [level,defenses,expected] of [[13,{},30],[14,{},27],[14,{resistances:["force"]},29],
+    [14,{immunities:["force"]},30],[14,{vulnerabilities:["force"]},24]]) {
+    await spiritScene(level,{damageDefenses:defenses});
+    await attack("vex",3,[shield(11)]);
+    assert.equal(meta("vex").hp,30);
+    assert.equal(meta("goblin").hp,expected);
+    assert.ok(pills("brok").includes("Reazione usata"));
+    const [row]=(await history.getHistoryEntries()).at(-1).payload.damageReactions;
+    assert.equal(row.amount,3);
+    if (level>=14) assert.match(row.text,/Antenati Vendicativi/);
+    await undoLast();
+    assert.equal(meta("goblin").hp,30);
+    assert.deepEqual(pills("brok"),["Ira"]);
+  }
+  await spiritScene(14);
+  meta("goblin").tempHp=4;
+  await attack("vex",10,[shield(7)]);
+  assert.equal(meta("goblin").hp,27);
+  assert.equal(meta("goblin").tempHp||0,0);
+  assert.equal(meta("vex").hp,27);
+  await undoLast();
+  assert.equal(meta("vex").hp,30);
+  assert.equal(meta("goblin").tempHp,4);
+  assert.equal(meta("goblin").hp,30);
+});
+
+test("BA7a4 · nessuna risposta senza il privilegio abilitato o contro danni da TS",async()=>{
+  await spiritScene(14);
+  Object.assign(meta("brok").initiativeCard,{classFeaturesConfigured:true,enabledClassFeatureIds:[spirits]});
+  await attack("vex",12,[shield(7)]);
+  assert.equal(meta("goblin").hp,30);
+  await spiritScene(14,{characterBuild:[{classId:"mago",level:5}],spellSaveDC:14,
+    quickActions:[{id:"cantrip",label:"Trucchetto",kind:"attack",source:{kind:"cantrip"}}]});
+  await runtime.executePcAttackArea({sourceId:"goblin",actionId:"cantrip",spellId:"tasha-turbine-di-spade",
+    members:[{targetId:"vex",outcome:"failed"}],componentAmounts:{c1:10},attackInstanceId:"guard-area",damageReactions:[shield(7)]});
+  assert.equal(meta("vex").hp,27);
+  assert.equal(meta("goblin").hp,30);
+});

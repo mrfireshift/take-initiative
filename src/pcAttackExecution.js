@@ -16,7 +16,8 @@ import { ID } from "./constants.js";
 import { mockeryFacts } from "./mockeryFacts.js";
 import { featureScores, strikesOnCue } from "./featureScores.js";
 import { directionFor } from "./spellDirection.js";
-import { pcAttackBreathAction } from "./pcAttackCore.js";
+import { appendVengeance } from "./ancestralVengeance.js";
+import { pcAttackBreathAction, pcAttackResolvedAction, pcAttackOutcomesFor } from "./pcAttackCore.js";
 import { PC_ATTACK_BREATH_PREFIX } from "./pcAttackBreathId.js";
 import { getInitiativeCard, saveInitiativeCard } from "./initiativeCards.js";
 import { findQuickAction } from "./quickActionsCore.js";
@@ -274,7 +275,7 @@ export function createPcAttackRuntime({
       targets,turnState:scope.turnState,sceneIdentity:scope.scene.sceneIdentity};
   }
   // Lot R3b: the operations of the creatures that react to the damage (reactionFeatureRuntime.js).
-  async function spendDamageReactions(reactions,plan,scope,missileTarget="") {
+  async function spendDamageReactions(reactions,plan,scope,missileTarget="",attack=false) {
     const ids=[...new Set(reactions.map(reaction=>String(reaction?.reactorId || "")).filter(Boolean))];
     const reactors=ids.length?await api.scene.items.getItems(ids):[];
     const spiritContext=reactions.some(r=>r.reactionId==="spirit-shield") ? await loadReactionSceneContext(api) : null;
@@ -288,6 +289,7 @@ export function createPcAttackRuntime({
       plan.operations.push(...spend.operations, ...deflectOperations(plan,reactions,reactorItem,reaction,scope.turnState,missileTarget));
       if(spend.operations.length) plan.labelTargetIds=[...new Set([...(plan.labelTargetIds || []),reactorItem.id])];
     }
+    if(spiritContext) appendVengeance(plan,scope.item,reactors,attack);
   }
   async function executePcAttack(request={}) {
     const {sourceId,actionId,targetId}=request;
@@ -367,7 +369,8 @@ export function createPcAttackRuntime({
         // again now; a reaction used meanwhile stops the commit with its reason, nothing written.
         if(request.outcome!=="miss" && Array.isArray(request.damageReactions) && request.damageReactions.length)
           await spendDamageReactions(request.damageReactions,plan,scope,
-            rangedWeapon(action) && !request.attackMode && !request.weaponCantrip ? targetId : "");
+            rangedWeapon(action) && !request.attackMode && !request.weaponCantrip ? targetId : "",
+            pcAttackOutcomesFor(pcAttackResolvedAction(action,request.spellId,request.attackMode)).includes("miss"));
         const strike=request.activations?.find(entry=>entry.id===STRIKE);
         if (strike) {
           const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
@@ -547,20 +550,20 @@ export function createPcAttackRuntime({
       }
       const warnings=[];
       // Post-commit projections run once; they never mutate canonical HP.
-      const damaged=[...(plan.change?.changed?[{item:targetItem,change:plan.change}]:[]),
+      const damaged=[...(plan.vengeance?[plan.vengeance]:[]),...(plan.change?.changed?[{item:targetItem,change:plan.change}]:[]),
         ...(plan.secondaryChange?.changed?[{item:plan.secondaryItem,change:plan.secondaryChange}]:[]),
         ...(plan.burstChanges || []).map(row=>({item:row.item,change:row.change}))];
       if(result.duplicate!==true && scope.isCurrent()) for(const row of damaged) {
         try {warnings.push(...(await postDamage({item:row.item,change:row.change,result,sceneEpoch:scope.epoch,
-          sceneIdentity:scope.scene.sceneIdentity,isCurrent:scope.isCurrent,sourceId:scope.item.id}) || []));}
+          sceneIdentity:scope.scene.sceneIdentity,isCurrent:scope.isCurrent,sourceId:row.sourceId || scope.item.id}) || []));}
         catch(error) {warnings.push(String(error?.message || error));}
       }
       if(result.duplicate!==true && plan.tempHpChanges?.length && scope.isCurrent()) {
-        try {await postTempHp({rows:plan.tempHpChanges,sceneEpoch:scope.epoch,isCurrent:scope.isCurrent});}
+        try {await postTempHp({rows:plan.tempHpChanges.filter(row=>row.item.id!==plan.vengeance?.item.id),sceneEpoch:scope.epoch,isCurrent:scope.isCurrent});}
         catch(error) {warnings.push(String(error?.message || error));}
       }
       // Vampiric Touch: the caster's healing, projected like temporary hit points (HP bar, text, hpMemory, labels).
-      if(result.duplicate!==true && plan.casterHealChange && scope.isCurrent()) {
+      if(result.duplicate!==true && plan.casterHealChange && !plan.vengeance && scope.isCurrent()) {
         try {await postTempHp({rows:[plan.casterHealChange],sceneEpoch:scope.epoch,isCurrent:scope.isCurrent});}
         catch(error) {warnings.push(String(error?.message || error));}
       }

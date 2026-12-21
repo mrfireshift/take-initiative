@@ -24,7 +24,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA4 | Completato (BA4a–BA4b) | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
 | BA5 | Completato (BA5a–BA5c) | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
-| BA7 | BA7a1–BA7a3 completati | Tre cammini di Xanathar, verificati separatamente. |
+| BA7 | BA7a1–BA7a4 completati | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Aperto | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
 | BA9 | Aperto | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
@@ -139,3 +139,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - Durante l’Ira il Barbaro può spendere la reazione per un’altra creatura visibile entro 9 m, anche neutrale. Il tavolo conferma la linea di vista e inserisce il tiro. Il plugin verifica 2d6, 3d6 o 4d6 ai livelli 6, 10 e 14, limita la riduzione al danno e registra la reazione nello stesso comando.
 - [Controlli](../../src/ancestralGuardian.js) alla conferma per posizione, accecamento, Ira, bersaglio e reazione disponibile. [Candidati](../../test/reactionCandidates.test.js) e [integrazione](../../test/damageReactionIntegration.test.js) coprono anche lo spostamento tra proposta e conferma, il doppio uso e Annulla.
 - Entrambe le build riuscite. Su 7793 test, Owlbear ne supera 7784 e ne salta 9, VTT ne supera 7792 e ne salta uno.
+
+## BA7a4 · Antenati Vendicativi
+
+- Dal 14° con il privilegio abilitato, [il contraccolpo](../../src/ancestralVengeance.js) parte dai danni effettivamente prevenuti da Spiriti Protettori contro un attacco. Se il tiro è 11 e restano 3 danni, la base è 3. La resistenza della vittima si calcola dopo la riduzione. I danni da forza rispettano le difese e i PF temporanei dell’attaccante. Senza PF registrati resta la cifra nel registro.
+- [Attacchi](../../test/damageReactionIntegration.test.js) e [azioni dei mostri](../../test/bossActionExecutionCore.test.js) mantengono nello stesso comando riduzione, reazione e danni. Se l’attacco cura anche il mostro, si applica prima la cura. I danni da TS non provocano il contraccolpo. Verificati Annulla, immunità, resistenza, vulnerabilità e il limite al livello 13.
+- Entrambe le build riuscite. Su 7796 test, Owlbear ne supera 7787 e ne salta 9, VTT ne supera 7795 e ne salta uno.

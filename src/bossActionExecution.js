@@ -3,6 +3,7 @@ import { struckTargets } from "./consoleImpactCore.js";
 import { agathysVisual, fireShieldVisual, retributionVisual } from "./partySecondary.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
 import { committedHpFor, sharedHpCommittedUpdates } from "./sharedHpViewCore.js";
+import { appendVengeance } from "./ancestralVengeance.js";
 import { ID, EFFECT_SAVE_REMINDER_NOTICE_CHANNEL } from "./constants.js";
 import { getInitiativeCard, saveInitiativeCard } from "./initiativeCards.js";
 import { sanitizeBossActionBinding, bossSpellReferenceIds } from "./bossActionProfileCore.js";
@@ -320,6 +321,7 @@ export function createBossActionRuntime({
       plan.operations.push(...spend.operations, ...deflectOperations(plan,reactions,reactorItem,reaction,scope.turnState,missileTarget));
       if(spend.operations.length) plan.reactorIds.push(reactorItem.id);
     }
+    if(spiritContext) appendVengeance(plan,scope.item,reactors,!!plan.causality?.attack);
   }
   async function executeBossAction(request={},manualRegistration=false) {
     const {sourceId,actionId,targetId}=request;
@@ -440,7 +442,7 @@ export function createBossActionRuntime({
       // Post-commit projections run once per damaged creature; they never mutate canonical HP.
       const damaged=group
         ? plan.changes.filter(row=>row.change?.changed).map(row=>({item:targetItems.find(item=>item.id===row.targetId),change:row.change}))
-        : [...(plan.change?.changed ? [{item:targetItem,change:plan.change}] : []),...(plan.extraChanges || [])];
+        : [...(plan.vengeance?[plan.vengeance]:[]),...(plan.change?.changed ? [{item:targetItem,change:plan.change}] : []),...(plan.extraChanges || [])];
       if(result.duplicate!==true && scope.isCurrent()) {
         announceImpacts([...struckTargets(plan.causality?.targets),...damaged.map(row=>row.item?.id)],scope.epoch);
         // An attack roll that hit (one creature, or each of a group's): the Barbarian's Retribution answers.
@@ -456,7 +458,7 @@ export function createBossActionRuntime({
         }
         for(const row of damaged) {
           try {warnings.push(...(await postDamage({item:row.item,change:row.change,result,sceneEpoch:scope.epoch,
-            sceneIdentity:scope.scene.sceneIdentity,isCurrent:scope.isCurrent,sourceId:scope.item.id}) || []));}
+            sceneIdentity:scope.scene.sceneIdentity,isCurrent:scope.isCurrent,sourceId:row.sourceId || scope.item.id}) || []));}
           catch(error) {warnings.push(String(error?.message || error));}
         }
       }

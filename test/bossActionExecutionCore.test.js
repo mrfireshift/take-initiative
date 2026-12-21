@@ -113,3 +113,27 @@ test("BA7a2 · il boss sotto Protettori Ancestrali dimezza i danni di attacco a 
   pill.sourceId="dars";
   assert.equal(plan({sourceItem:actor}).change.afterHP,35);
 });
+
+import { appendVengeance } from "../src/ancestralVengeance.js";
+import { damageReactionVisuals } from "../src/partyResults.js";
+
+test("BA7a4 · il risucchio del mostro e il contraccolpo sono due intenti ordinati su un’unica scrittura",()=>{
+  const actor=source(),path="barbaro-cammino-del-guardiano-ancestrale";
+  actor.metadata[META].hp=400;
+  const guard={id:"brok",metadata:{[META]:{initiativeCard:{characterBuild:[{classId:"barbaro",level:14,subclassId:path}]}}}};
+  const damageReactions=[{reactionId:"spirit-shield",reactorId:guard.id,targetId:"dars",amount:5}];
+  const action={...ice,execution:{...ice.execution,drain:{component:"cold"}}};
+  const p=plan({sourceItem:actor,action,damageReactions});
+  appendVengeance(p,actor,[guard],!!p.causality.attack);
+  const own=p.operations.flatMap(op=>op.updates||[]).filter(row=>row.itemId===actor.id);
+  assert.equal(own.length,1);
+  assert.equal(own[0].hp,400+p.drain.healed-5);
+  assert.deepEqual(own[0].hpIntents.map(r=>r.mode),["heal","damage"]);
+  assert.ok(p.options.targetIds.includes(actor.id));
+  const events=damageReactionVisuals(p.options.history.payload.damageReactions,actor.id,"av");
+  assert.equal(events.length,2);
+  const save=plan({sourceItem:actor,action:blizzard,outcome:"failed",componentAmounts:{bludgeoning:9,cold:9},damageReactions,manualConfirmed:true});
+  appendVengeance(save,actor,[guard],!!save.causality.attack);
+  assert.equal(save.vengeance,undefined);
+  assert.equal(damageReactionVisuals(save.options.history.payload.damageReactions,actor.id,"shield").length,1);
+});

@@ -76,6 +76,7 @@ function spiritShieldVisuals(records, attackerId, commandId) {
       const event = (name) => ({ featureId: `${guardian}-${name}`, casterId: String(record.reactorId),
         targetIds: [String(record.id), ...(attackerId && attackerId !== record.id ? [String(attackerId)] : [])],
         eventId: `${commandId}:${name}:${record.reactorId}:${record.id}`, facts: { fallen: String(record.id) } });
+      if (record.vengeance===false) return [event("spiriti-protettori")];
       return [event("spiriti-protettori"), { ...event("antenati-vendicativi"), onlyWith: `${guardian}-antenati-vendicativi` }];
     });
 }

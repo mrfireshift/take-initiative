@@ -15,7 +15,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Warlock | [W1–W11](Completamento-Warlock.md) conclusi. Ricontrollo finale dei casi lasciati al GM. |
 | Monaco | [M0–M10](Completamento-Monaco.md) conclusi. Otto tradizioni, 83 voci e 160 profili verificati. |
 | Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
-| Barbaro | [BA0–BA7a3](Completamento-Barbaro.md) conclusi. Seguono Antenati Vendicativi. |
+| Barbaro | [BA0–BA7a4](Completamento-Barbaro.md) conclusi. Segue l’Araldo della Tempesta. |
 | Ladro | Verificare Attacco Furtivo, reazioni e condizioni di Assassinio. |
 | Ranger | Distinguere le versioni, le scelte del Cacciatore e il compagno. |
 | Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Barbaro, BA7a4** · Se lo stesso attacco cura chi colpisce e gli infligge il contraccolpo, il comando applica la cura prima dei danni da forza. Verificare a fine revisione se il tavolo preferisce scegliere l’ordine quando cambia l’esito a 0 PF o al massimo.
 
 - **Incantatori, G9i** · Il pannello di Telecinesi richiede una creatura per la contesa. Per i soli oggetti si gioca al tavolo. Valutare un’opzione comune per il lancio su oggetti senza una creatura fittizia, distinguendo oggetti liberi e portati.
 
