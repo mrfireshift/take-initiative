@@ -67,7 +67,7 @@ export const rendCost=(id,state)=>id===REND && state?.resources?.[REND+"-usi"]?.
 
 export function soulAttackCost(state,aim,outcome,activations) {
   const guided=aim.bladeRoll && outcome==="hit";
-  const repeat=activations.some(a=>a.id===REND) && rendCost(REND,state);
+  const repeat=activations.some(a=>a?.id===REND) && rendCost(REND,state);
   const cost=(guided?1:0)+(repeat?3:0);
   const remaining=state?.resources?.[SOUL_DICE]?.current;
   return remaining!=null && cost>remaining?"Dadi psionici insufficienti · servono "+cost+" dadi.":"";

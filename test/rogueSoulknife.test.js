@@ -209,3 +209,22 @@ test("L9k · Teletrasporto Psichico entro 3 m per punto, spazio libero, bonus e 
   assert.equal(items[0].position.x,0);
   assert.ok(!meta("r").pcAttackState);
 });
+
+test("L10 · dopo Colpi Guidati falliti, Colpo di Fortuna conserva il dado anche senza CA registrata",()=>{
+  for (const manual of [false,true]) {
+    const base=strike({level:20,manual,resources:{[dice]:{current:3},[rend+"-usi"]:{current:0}}});
+    const stroke={targetId:base.targetItem.id,actionId:base.action.id,spellId:""};
+    const request={...base,focus:{total:10,bladeRoll:4},stroke};
+    assert.equal(pcAttackPreview(request).ready,true);
+    const resources=spent(buildPcAttackMutation(request));
+    assert.equal(resources["ladro-colpo-di-fortuna-usi"].current,0);
+    assert.equal(resources[dice].current,3);
+    const combined={...request,activations:[{id:rend,saveOutcome:"passed"}]};
+    assert.equal(pcAttackPreview(combined).ready,true);
+    assert.equal(spent(buildPcAttackMutation(combined))[dice].current,0);
+    if (!manual) {
+      assert.equal(pcAttackPreview({...request,focus:guided}).ready,false);
+      assert.throws(()=>buildPcAttackMutation({...request,focus:guided}),/esito/);
+    }
+  }
+});

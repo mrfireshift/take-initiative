@@ -1,3 +1,4 @@
+import { isSecondBlade } from "./soulknife.js";
 import { sanitizeQuickActions } from "./quickActionsCore.js";
 import { pcAttackAction, pcAttackKiWeapon, pcAttackPactWeapon, pcAttackBreathActionsForCard, pcAttackCantripIds, pcAttackSpellIds } from "./pcAttackCore.js";
 import { getPcAttackCantrip } from "./pcAttackCantripCatalog.js";
@@ -77,7 +78,10 @@ export function pcAttackPickerEntries(card, { activeSpellIds = [], grantedAction
   }
   for (const action of transformation ? [] : pcAttackBreathActionsForCard(profile)) add("attacks", action.id, "", action.label || action.id);
   for (const action of (Array.isArray(grantedActions) ? grantedActions : []).map(pcAttackAction).filter(Boolean)) {
-    add("attacks", action.id, "", action.label || action.id, action.magical === true ? { magical: true } : {});
+    add("attacks", action.id, "", action.label || action.id, {
+      ...(action.magical === true ? { magical: true } : {}),
+      ...(isSecondBlade(action.id) ? { activation: "azione bonus" } : {}),
+    });
   }
   entries.features = pcAttackFeatureEntries(profile);
   if (transformation && !transformation.canCast) return PC_ATTACK_PICKER_TABS.flatMap((tab) => entries[tab.id]);

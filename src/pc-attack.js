@@ -809,10 +809,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         const choices=[empty?"Dadi psionici esauriti":"Colpi Guidati · 1d"+die,...Array.from({length:die},(_,i)=>"+"+(i+1))];
         guided.replaceChildren(...choices.map((text,i)=>{const entry=node("option",text);entry.value=String(i);return entry;}));
         guided.value=String(draft.focus?.bladeRoll || 0);
-        guided.disabled=busy || invalidated || (empty && !draft.focus?.bladeRoll);
+        guided.disabled=busy || invalidated || !!draft.stroke || (empty && !draft.focus?.bladeRoll);
       }
     }
-    correction.disabled=missed.disabled=busy || invalidated;
+    correction.disabled=missed.disabled=busy || invalidated || !!draft.stroke;
     correction.value=String(draft.focus?.ki || 0);
     if(missed!==documentRef.activeElement)missed.value=String(draft.missedTotal ?? "");
     const aim=draft.focus?focusResult(presentation.item,target,draft.focus):null;

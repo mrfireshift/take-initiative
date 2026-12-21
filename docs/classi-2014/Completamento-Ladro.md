@@ -28,7 +28,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 | L7 | Completato | [Indagatore](https://dnd5e.wikidot.com/rogue:inquisitive) e [Pianificatore](https://dnd5e.wikidot.com/rogue:mastermind). Prove, avversario studiato, Aiuto e deviazione. |
 | L8 | Completato | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
 | L9 | Completato | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
-| L10 | Aperto | Ripetere confronto su 180 profili, importazione, multiclasse, comandi annullabili e indicazioni in scheda. Riunire le decisioni residue nel registro comune. |
+| L10 | Completato | Ripetere confronto su 180 profili, importazione, multiclasse, comandi annullabili e indicazioni in scheda. Riunire le decisioni residue nel registro comune. |
 
 ## L1 · Prove e Maestria
 
@@ -198,3 +198,18 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 
 - L’archivio conserva per ogni pegno l’identificativo, lo spirito e se il Ladro lo porta con sé. Un elenco vuoto cancella i pegni precedenti. Se il campo manca in un vecchio archivio, il primo passaggio conserva quelli del token senza alterare la data della scheda.
 - Le [prove](../../test/actorStateArchive.test.js) includono la lettura delle vecchie schede e l’annullamento dopo la prima acquisizione. Entrambe le build riuscite. Su 7953 test, Owlbear ne supera 7944 e ne salta 9, VTT ne supera 7952 e ne salta uno.
+
+## L10 · Controllo finale
+
+L’audit ripetibile con `node scripts/audit-class2014.mjs ladro` ha verificato 180 profili dei nove archetipi dal 1° al 20° livello. Nessun errore. Alle 63 voci importate si aggiunge Mira Stabile, opzionale.
+
+| Fonte | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
+|---|---:|---:|---:|---:|---:|
+| PHB 2014 | 28 | 22 | 5 | 1 | 0 |
+| Xanathar | 21 | 19 | 1 | 1 | 0 |
+| Tasha | 15 | 14 | 0 | 1 | 0 |
+| Totale | 64 | 55 | 6 | 3 | 0 |
+
+- Le [prove di completamento](../../test/rogueCompletion.test.js) includono multiclasse, disattivazione e ripristino delle soglie. Le [prove sulle lame](../../test/rogueSoulknife.test.js) coprono Colpo di Fortuna dopo Colpi Guidati falliti. Il dado resta disponibile e il costo di Squarciare la Mente rimane distinto.
+- Su Chrome nel VTT di prova, Spavalderia apre il confronto tra Persuasione e Intuizione. Dopo un mancato con la prima lama, la seconda indica e consuma il bonus, portando il bersaglio da 30 a 24 PF.
+- I casi di arbitraggio sono nel [registro condiviso](Registro-revisione.md). Entrambe le build riuscite. Su 7958 test, Owlbear ne supera 7949 e ne salta 9, VTT ne supera 7957 e ne salta uno.

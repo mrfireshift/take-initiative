@@ -169,6 +169,7 @@ import { classSaveHints, primalMaximum, totemAspectNotes } from "./barbarianCore
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
 import { LAST_STAND, TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
+import { rogueExpansionCoverage, rogueContest } from "./rogueCoverage.js";
 import { barbarianExpansionCoverage } from "./barbarianCoverage.js";
 import { fighterExpansionCoverage } from "./fighterCoverage.js";
 import { monkExpansionCoverage } from "./monkCoverage.js";
@@ -3747,7 +3748,7 @@ function renderClassFeatures() {
         meta.textContent = classFeatureMetaText(feature);
         copy.append(name, meta);
         const coverage = phbCoverage(feature) || monkExpansionCoverage(feature)
-          || fighterExpansionCoverage(feature) || barbarianExpansionCoverage(feature);
+          || fighterExpansionCoverage(feature) || barbarianExpansionCoverage(feature) || rogueExpansionCoverage(feature);
         const intervention = [PROTECT, INVEST, REBUKE].includes(invocationRuleId(feature));
         if (intervention || coverage?.notes || referenceOnly || !runtimeSupport.ready) {
           const status = document.createElement("small");
@@ -3755,8 +3756,6 @@ function renderClassFeatures() {
           status.textContent = intervention ? "Intervento del GM sulla creatura selezionata" : coverage?.notes || (referenceOnly
             ? "Promemoria Descrittivo"
             : "Non ancora automatizzata: gestione manuale al tavolo");
-          if (feature.id===TRINKETS) status.textContent="Il GM registra i pegni e le domande nella scheda.";
-          if (feature.id===COMPANION) status.textContent="A fine riposo lungo ottieni un pegno se non ne hai.";
           if (feature.id===RELENTLESS_RAGE_FEATURE_ID)
             status.textContent+=" CD attuale "+rageSaveDC(item)+".";
           if (feature.id===COURT) {
@@ -4033,6 +4032,9 @@ function renderClassFeatures() {
           appendFeatureControl(classFeatureButton(unavailable?"Nessun dado disponibile":spent?"Azione · spendi un dado":"Azione · primo uso gratuito",
             feature.name,()=>activateClassFeature({sourceId:item.id,featureId:feature.id,value:die.value}),
             feature.name+" · attivazione registrata.",blocked));
+        } else if (isGM && rogueContest(feature.id)) {
+          appendFeatureControl(classFeatureButton("Confronta nella console", "Seleziona un bersaglio e inserisci i due totali.",
+            ()=>openPcAttackConsoleOnEntry(item.id,"feature::"+feature.id),feature.name+" · inserisci i totali nella console."));
         } else if (isGM && feature.id===PSI_TELEPORT) {
           const die=document.createElement("select"),button=document.createElement("button");
           const empty=state.resources?.[SOUL_DICE]?.current===0;

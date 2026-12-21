@@ -1604,7 +1604,9 @@ export function pcAttackPreview({
   const attack = monkStrike(baseAttack,sourceItem?.metadata?.[META_KEY]?.initiativeCard || {},monkAbility);
   const castingBlock = (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem?.metadata?.[META_KEY]);
   if (castingBlock) return {ready:false,blocker:castingBlock,defenses:[],profileDefenses:{},total:0,hp:null};
-  const aim = attackFocus(sourceItem,targetItem,focus,outcome,pcAttackOutcomesFor(attack).includes("miss"),attack);
+  // Stroke of Luck only follows a miss, including after a failed Homing Strike.
+  const focusOutcome=stroke?"miss":outcome;
+  const aim = attackFocus(sourceItem,targetItem,focus,focusOutcome,pcAttackOutcomesFor(attack).includes("miss"),attack);
   const kensei = kenseiAttack(sourceItem,attack,turnState,monkMode,outcome,{shotRoll,parryId,accuracy});
   const style = fightingStyleDamage(sourceItem?.metadata?.[META_KEY]?.initiativeCard,attack);
   const command=commandDamage(sourceItem,turnState,attack,outcome,commandRoll);
@@ -1613,7 +1615,7 @@ export function pcAttackPreview({
   const reason = ambush.reason || strokeError(stroke,sourceItem,targetItem,action,spellId,ambush.record?"hit":outcome,pcAttackOutcomesFor(attack).includes("miss"))
     || duelistError(duelist,sourceItem,targetItem,action,spellId,outcome,pcAttackOutcomesFor(attack).includes("miss"))
     || command.reason || style.reason || kensei.reason || aim.reason
-    || soulAttackCost(sourceItem?.metadata?.[META_KEY]?.classFeatureState,aim,outcome,Array.isArray(activations)?activations:[]) || (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss"))
+    || soulAttackCost(sourceItem?.metadata?.[META_KEY]?.classFeatureState,aim,focusOutcome,Array.isArray(activations)?activations:[]) || (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss"))
     ? "Fortuna dell’Ubriacone non disponibile." : "")
     || monk.reason;
   if (reason || (monkAbility && attack === baseAttack)) return {ready:false, blocker:reason || "Controlla le Arti Marziali.",
@@ -1873,7 +1875,9 @@ export function buildPcAttackMutation({
   if (style.reason) throw new Error(style.reason);
   if (kensei.reason) throw new Error(kensei.reason);
   if (accuracy) monk.next = {...(monk.next || {turnKey:attackTurn(turnState)?.turnKey,attacks:0}),accuracy:true};
-  const aim = attackFocus(sourceItem,targetItem,focus,outcome,pcAttackOutcomesFor(attack).includes("miss"),attack);
+  // Stroke of Luck only follows a miss, including after a failed Homing Strike.
+  const focusOutcome=stroke?"miss":outcome;
+  const aim = attackFocus(sourceItem,targetItem,focus,focusOutcome,pcAttackOutcomesFor(attack).includes("miss"),attack);
   if (aim.reason) throw new Error(aim.reason);
   const missile = isMissileReturn(action.id) ? missileReturn(sourceItem, turnState) : null;
   if (isMissileReturn(action.id)) {
@@ -1974,9 +1978,9 @@ export function buildPcAttackMutation({
   if (drunkLuck && (!luckAvailable(sourceItem) || !pcAttackOutcomesFor(attack).includes("miss")))
     throw new Error("Fortuna dell’Ubriacone non disponibile.");
   const kiCost = (monk.spend ? 1 : 0) + (aim.ki || 0) + (drunkLuck ? 2 : 0);
-  const soulError=soulAttackCost(sourceMeta[CLASS_FEATURE_STATE_FIELD],aim,outcome,activationPlan.chosen);
+  const soulError=soulAttackCost(sourceMeta[CLASS_FEATURE_STATE_FIELD],aim,focusOutcome,activationPlan.chosen);
   if (soulError) throw new Error(soulError);
-  const guidedHit=!!aim.bladeRoll && outcome==="hit";
+  const guidedHit=!!aim.bladeRoll && focusOutcome==="hit";
   const featureStateChanged = guidedHit || !!duelist || !!stroke || activationPlan.stateChanged || monsterSpend.changed || kiCost > 0 || !!monk.markBonus;
   let featureState = monsterSpend.changed ? monsterSpend.state : activationPlan.state;
   if (kiCost) {
