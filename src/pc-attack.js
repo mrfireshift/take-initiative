@@ -16,7 +16,7 @@ import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import { createPcAttackRuntime, pcAttackSmiteSlotPlans, pcAttackSpellSlotPlan } from "./pcAttackExecution.js";
 import { spellSlotStatus } from "./spellSlotCore.js";
 import { quickActionRechargeState } from "./quickActionsCore.js";
-import { pcAttackAreaOutcomes, pcAttackTargetActionImmune, pcAttackTargetConditionImmune, pcAttackTargetEvasion, pcAttackTargetSaveBonus,
+import { totemAttackNotes, pcAttackAreaOutcomes, pcAttackTargetActionImmune, pcAttackTargetConditionImmune, pcAttackTargetEvasion, pcAttackTargetSaveBonus,
   pcAttackAllyCandidates, pcAttackFeetLabel, pcAttackGrappleEscapeAdvantage, pcAttackMonsterFailureText, pcAttackSave, pcAttackSaveLabel as hitSaveLabel } from "./pcAttackCore.js";
 import { DODGE_SAVE_NOTE, dodgeSaveAdvantage, SHIELD_MASTER_SAVE_NOTE, shieldMasterDexSave } from "./attackAdvantagePillsCore.js";
 import { PC_ATTACK_OUTCOME_LABELS, MAX_PC_ATTACK_EXTRAS, pcAttackPreview, pcAttackRiderOptions, pcAttackSelectionHint, pcAttackActivationOptions,
@@ -3138,6 +3138,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     targetFacts.replaceChildren(first,...(facts.influence?[node("span",`(${facts.influence})`,"target-facts-line target-fact influence")]:[]));
     const markNote=!ability && pcAttackOutcomesFor(attack).includes("miss")
       && markDisadvantage(presentation.item,targetById(draft.targetId),presentation.targets || [],reactionDistance);
+    if(!ability && pcAttackOutcomesFor(attack).includes("miss"))
+      for(const note of totemAttackNotes(presentation.item,targetById(draft.targetId),attack.range,presentation.targets))
+        targetFacts.append(node("span",note,"target-facts-line target-fact influence"));
     const spirit=spiritAdvantage(presentation.item,attack,draft.monkMode);
     if(spirit)targetFacts.append(node("span",spirit,"target-facts-line target-fact influence"));
     if(markNote)targetFacts.append(node("span",markNote,"target-facts-line target-fact influence"));

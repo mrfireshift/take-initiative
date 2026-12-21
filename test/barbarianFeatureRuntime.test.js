@@ -209,17 +209,17 @@ test("Spirito Totemico: Lupo produce un'aura legata a Ira", () => {
   const projection = classFeatureEffectProjection(lupo);
   assert.equal(projection.kind, "aura");
   assert.equal(projection.radiusMeters, 1.5);
-  assert.equal(projection.targetEffect.conditionName, "Vantaggio: attacchi in mischia");
+  assert.equal(projection.targetEffect.conditionName, "Lupo · esposto agli alleati in mischia");
   assert.deepEqual(projection.targetEffects.map((effect) => ({
     conditionName: effect.conditionName,
     effectKind: effect.effectKind,
   })), [{
-    conditionName: "Vantaggio: attacchi in mischia",
-    effectKind: "buff",
+    conditionName: "Lupo · esposto agli alleati in mischia",
+    effectKind: "debuff",
   }]);
   assert.deepEqual(projection.secondaryEffects, []);
   assert.deepEqual(projection.membershipTargeting, {
-    filter: "friendly",
+    filter: "hostile",
     includeCaster: false,
   });
   const pills = classFeatureConditionInstancesForActivation(

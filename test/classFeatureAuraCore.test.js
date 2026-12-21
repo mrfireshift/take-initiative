@@ -108,7 +108,7 @@ test("un'aura di capacità produce membership e buff area", () => {
   assert.equal(leavingPlan.operations[0].removals[0].skipClassFeatureReconcile, true);
 });
 
-test("Spirito Totemico: Lupo produce aura e pill di vantaggio agli alleati", () => {
+test("Spirito Totemico: Lupo produce aura e indicazione sul nemico vicino, mai sull’alleato", () => {
   const items = [
     {
       id: "barbarian",
@@ -159,8 +159,8 @@ test("Spirito Totemico: Lupo produce aura e pill di vantaggio agli alleati", () 
   const [aura] = auras;
   assert.equal(aura.featureId, wolfId);
   assert.equal(aura.radiusMeters, 1.5);
-  assert.equal(aura.targetEffect.label, "Vantaggio: attacchi in mischia");
-  assert.equal(aura.targetEffect.kind, "buff");
+  assert.equal(aura.targetEffect.label, "Lupo · esposto agli alleati in mischia");
+  assert.equal(aura.targetEffect.kind, "debuff");
   assert.equal(aura.targetEffects.length, 1);
 
   const area = buildCircleArea({ x: 0, y: 0 }, { x: 6, y: 0 }, 1, { x: 0, y: 0 });
@@ -177,7 +177,7 @@ test("Spirito Totemico: Lupo produce aura e pill di vantaggio agli alleati", () 
     ],
     metaKey: META_KEY,
   });
-  assert.deepEqual(targetIds, ["ally"]);
+  assert.deepEqual(targetIds, ["enemy"]);
   const plan = classFeatureAuraMembershipPlan({
     aura,
     desiredTargetIds: targetIds,
@@ -185,10 +185,12 @@ test("Spirito Totemico: Lupo produce aura e pill di vantaggio agli alleati", () 
     metaKey: META_KEY,
   });
   assert.equal(plan.operations[0].type, "condition:add");
-  assert.deepEqual(plan.operations[0].targetIds, ["ally"]);
+  assert.deepEqual(plan.operations[0].targetIds, ["enemy"]);
   assert.equal(plan.operations[0].options.type, CLASS_FEATURE_AREA_EFFECT_TYPE);
-  assert.equal(plan.operations[0].options.effectKind, "buff");
+  assert.equal(plan.operations[0].options.effectKind, "debuff");
   assert.equal(plan.operations[0].options.parentEffectId, "wolf-1");
+  assert.equal(plan.operations[0].options.effectId, wolfId+":area");
+  assert.equal(plan.operations[0].options.sourceId, "barbarian");
 });
 
 test("le aure del Paladino usano 3/9 metri e mostrano lo stesso effetto a Paladino e alleati", () => {

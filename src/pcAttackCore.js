@@ -53,7 +53,7 @@ import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { frostBonus } from "./runeKnight.js";
-import { rageImmunities } from "./conditionRulesCore.js";
+import { rageImmunities, hasEffectiveCondition } from "./conditionRulesCore.js";
 import { rageActivityFields, rageCastingBlock } from "./barbarianRage.js";
 import { warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkStrike } from "./monkTurn.js";
 import { coverSave, STRIKE, ADEPT, withThrust } from "./psiWarrior.js";
@@ -355,6 +355,26 @@ const sideOf = (item) => {
   const attitude = String(item?.metadata?.[META_KEY]?.attitude || "").toLocaleLowerCase("it");
   return attitude === "enemy" ? "enemy" : attitude === "pc" || attitude === "ally" ? "friendly" : "neutral";
 };
+// BA6b. Aura membership tracks the hostile creature, including when a friend attacks with reach.
+export function totemAttackNotes(source,target,range,items=[]) {
+  if (!source || !target || source.id===target.id) return [];
+  const path="barbaro-cammino-del-combattente-totemico";
+  const wolf=path+"-spirito-totemico-lupo", bear=path+"-sintonia-totemica-orso";
+  const on=(item,id)=>conditionInstancesOf(item).filter(c=>c?.active!==false && c?.effectId===id+":area" && c.sourceId);
+  const notes=[];
+  if (range==="melee" && on(target,wolf).some(c=>{
+    const ally=items.find(i=>i.id===c.sourceId);
+    return ally && ally.id!==source.id && sideOf(ally)!=="neutral" && sideOf(ally)===sideOf(source) && sideOf(target)!==sideOf(ally);
+  })) notes.push("Vantaggio · Spirito Totemico del Lupo");
+  if (on(source,bear).some(c=>c.sourceId!==target.id) &&
+      !getEnabledClassFeatures(target.metadata?.[META_KEY]?.initiativeCard || {}).some(f=>f.id===bear) &&
+      !pcAttackTargetConditionImmune(source,"Spaventato") &&
+      !["Accecato","Assordato"].every(name=>hasEffectiveCondition(conditionInstancesOf(source),name))) {
+    notes.push("Svantaggio · Sintonia dell’Orso se vedi o senti il Barbaro");
+  }
+  return notes;
+}
+
 export function pcAttackAllyCandidates({ sourceItem, targetItem = null, items = [] } = {}) {
   const side = sideOf(sourceItem);
   return (Array.isArray(items) ? items : []).filter((item) => isBossActionCreature(item) && item.id !== sourceItem?.id

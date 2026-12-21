@@ -23,7 +23,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA3 | Completato (BA3a–BA3b) | Attacco Irruento, Percezione del Pericolo, Istinto Ferino e dadi di Critico Brutale. |
 | BA4 | Completato (BA4a–BA4b) | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
 | BA5 | Completato (BA5a–BA5c) | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
-| BA6 | BA6a completato | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
+| BA6 | BA6a–BA6b completati | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
 | BA7 | Aperto | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Aperto | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
 | BA9 | Aperto | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
@@ -104,3 +104,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - Il [Combattente Totemico](https://dnd5e.wikidot.com/barbarian:totem-warrior) ha tre scelte indipendenti al 3°, 6° e 14°. Per ciascuna il conteggio segnala una scelta mancante o di troppo, anche quando si ripete lo stesso animale a livelli diversi. Le opzioni di altri manuali restano fuori dal perimetro.
 - Cercatore di Spiriti aggiunge Parlare con gli Animali e Percezione delle Bestie, Viandante Spirituale aggiunge Comunione con la Natura. Il libro e il menu rapido li propongono come rituali senza slot anche senza un libro compilato. Chi conosce lo stesso incantesimo da un’altra fonte conserva il lancio normale e può scegliere il rituale dalla scheda. Al tavolo si gestiscono il tempo di lancio, la bestia e le risposte degli spiriti.
 - [Prove](../../test/barbarianTotem.test.js) di livello, multiclasse, abilitazione e scelte. In Chrome sul VTT un Barbaro di 10° vede le tre righe con il privilegio di provenienza e la dicitura «solo come rituale». Entrambe le build riuscite. Su 7779 test, Owlbear ne supera 7770 e ne salta 9, VTT ne supera 7778 e ne salta uno.
+
+## BA6b · Aure del Lupo e dell’Orso
+
+- Lo Spirito del Lupo segna gli ostili entro 1,5 m. Le console di attacco indicano il vantaggio agli alleati che li attaccano in mischia, anche con portata da fuori dell’aura. Il Barbaro stesso è escluso.
+- La Sintonia dell’Orso indica lo svantaggio all’attaccante nell’aura contro bersagli diversi dal Barbaro e dagli altri portatori del privilegio. Niente indicazione per chi è immune alla paura o insieme accecato e assordato. Al tavolo rimane la verifica di vista e udito.
+- Catalogo rigenerato a partire dalle [regole locali](../../data/class-features/runtime-feature-overrides.json). [Prove delle aure](../../test/classFeatureAuraCore.test.js) e [delle due console](../../test/barbarianTotem.test.js). In Chrome sul VTT il bersaglio con l’effetto dell’aura ha mostrato il vantaggio in mischia. Entrambe le build riuscite. Su 7781 test, Owlbear ne supera 7772 e ne salta 9, VTT ne supera 7780 e ne salta uno.

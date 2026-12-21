@@ -51,3 +51,32 @@ test("BA6a · tre scelte indipendenti, si può ripetere l’animale ma non scegl
   card.characterBuild[0].level=5;
   assert.equal(classChoiceStatus(card).size,1);
 });
+
+import { ID } from "../src/constants.js";
+import { totemAttackNotes } from "../src/pcAttackCore.js";
+const wolf=path+"-spirito-totemico-lupo", bear=path+"-sintonia-totemica-orso";
+const token=(id,attitude,conditions=[],initiativeCard={})=>({id,metadata:{[ID+"/meta"]:{attitude,conditions:{instances:conditions},initiativeCard}}});
+const area=id=>({effectId:id+":area",sourceId:"b",parentEffectId:"instance",active:true});
+
+test("BA6b · solo un alleato in mischia contro il nemico nell’aura del Lupo",()=>{
+  const b=token("b","pc"), ally=token("ally","ally"), enemy=token("enemy","enemy",[area(wolf)]);
+  const notes=(actor,mode="melee")=>totemAttackNotes(actor,enemy,mode,[b,ally,enemy]);
+  assert.match(notes(ally)[0],/Vantaggio.*Lupo/);
+  assert.deepEqual(notes(b),[]);
+  assert.deepEqual(notes(ally,"ranged"),[]);
+  assert.deepEqual(notes(token("other","enemy")),[]);
+  enemy.metadata[ID+"/meta"].conditions.instances[0].active=false;
+  assert.deepEqual(notes(ally),[]);
+});
+
+test("BA6b · Orso esclude sé, altri portatori, immuni alla paura e creature che non vedono né sentono",()=>{
+  const b=token("b","pc"), other=token("other","ally",[],{...barbarian(14),classFeaturesConfigured:true,enabledClassFeatureIds:[bear]});
+  const notes=(target=token("ally","ally"),extra=[])=>totemAttackNotes(token("enemy","enemy",[area(bear),...extra]),target,"ranged",[b,other]);
+  assert.match(notes()[0],/Svantaggio.*Orso/);
+  assert.deepEqual(notes(b),[]);
+  assert.deepEqual(notes(other),[]);
+  const immune=token("immune","enemy",[area(bear)],{monster:{conditionImmunities:["Spaventato"]}});
+  assert.deepEqual(totemAttackNotes(immune,token("ally","pc"),"melee",[b]),[]);
+  assert.deepEqual(notes(undefined,[{condition:"Accecato"},{condition:"Assordato"}]),[]);
+  assert.deepEqual(notes(undefined,[{effectId:"barbaro-ira",mechanics:{conditionImmunities:["Spaventato"]}}]),[]);
+});

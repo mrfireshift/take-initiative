@@ -2,6 +2,7 @@ import { askGame } from "./gameQuestion.js";
 import { askValue } from "./pluginDialog.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { totemAttackNotes } from "./pcAttackCore.js";
 import { classSaveNote, recklessTargetNote } from "./barbarianCore.js";
 import { describeError } from "./errorText.js";
 import { buildSharedHpPreview } from "./sharedHpViewCore.js";
@@ -1090,6 +1091,9 @@ export function bootBossActions(documentRef=document, overrides={}) {
     change.addEventListener("click",()=>{if(!draft || busy)return;draft.picker=!draft.picker;renderTargetBox();if(draft.picker)focusTargetMenu();});
     change.addEventListener("keydown",event=>{if(event.key==="ArrowDown" && draft && !draft.picker && !busy){event.preventDefault?.();draft.picker=true;renderTargetBox();focusTargetMenu();}});
     dropdown.appendChild(change);field.appendChild(dropdown);box.appendChild(field);
+    if (draft.kind==="attack-damage")
+      for (const note of totemAttackNotes(presentation?.item,target,draft.mode || draft.action.execution?.attack?.modes?.[0],targets))
+        box.appendChild(node("small",note,"save-advantage-badge"));
     if (draft.kind==="attack-damage" && recklessTargetNote(target))
       box.appendChild(node("small",recklessTargetNote(target),"save-advantage-badge"));
     if(!target) {
@@ -1776,7 +1780,8 @@ export function bootBossActions(documentRef=document, overrides={}) {
         chips.appendChild(badge);
       }
       // In Dodge, a Dexterity save has advantage (lot T5 of docs/STUDIO_AZIONI_DI_TURNO.md): a reminder, the dice stay the table's.
-      const hint=attackGroup()?recklessTargetNote(item):classSaveNote(item,draft.action.execution.save?.ability);
+      const hint=attackGroup()?[recklessTargetNote(item),...totemAttackNotes(presentation?.item,item,
+        draft.mode || draft.action.execution?.attack?.modes?.[0],targets)].filter(Boolean).join(" · "):classSaveNote(item,draft.action.execution.save?.ability);
       if(hint) {
         if(!chips){chips=node("span","","defense-chips");chips.dataset.defensesFor=id;}
         chips.appendChild(node("small",hint,"save-advantage-badge"));

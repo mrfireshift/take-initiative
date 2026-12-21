@@ -6611,13 +6611,13 @@
         "kind": "aura",
         "conditionName": "Spirito Totemico: Lupo",
         "radiusMeters": 1.5,
-        "detail": "Gli alleati entro 1,5 m dal barbaro hanno vantaggio agli attacchi in mischia contro creature ostili entro 1,5 m da lui finché è in Ira.",
+        "detail": "Gli alleati del barbaro hanno vantaggio agli attacchi in mischia contro creature ostili entro 1,5 m da lui finché è in Ira.",
         "targetEffect": {
-          "conditionName": "Vantaggio: attacchi in mischia",
-          "effectKind": "buff",
-          "detail": "Vantaggio agli attacchi in mischia contro creature ostili entro 1,5 m dal barbaro.",
+          "conditionName": "Lupo · esposto agli alleati in mischia",
+          "effectKind": "debuff",
+          "detail": "Gli alleati del barbaro hanno vantaggio agli attacchi in mischia contro questa creatura.",
           "targeting": {
-            "filter": "friendly",
+            "filter": "hostile",
             "includeCaster": false
           }
         }
