@@ -41,18 +41,20 @@ export function paladinSpellStatus(profile) {
   const spells=spellbookGroupsForProfile(profile).flatMap(group=>group.spells);
   const present=new Set(spells.map(s=>s.id));
   const choices=paladinSpells.filter(id=>!present.has(id) && getSpellDefinition(id)?.level<=maximum);
-  const prepared=spells.filter(s=>s.level && s.prepared && !s.granted);
-  const check=shared?[]:prepared.filter(s=>!s.manual);
+  const ready=spells.filter(s=>s.level && s.prepared && !s.granted && !s.known);
+  const pending=shared && ready.some(s=>!s.bookClass);
+  const prepared=ready.filter(s=>!shared || s.bookClass==="paladino");
+  const check=prepared.filter(s=>!s.manual);
   const outside=check.filter(s=>!paladinSpells.includes(s.id)).map(s=>s.id);
   const tooHigh=check.filter(s=>s.level>maximum).map(s=>s.id);
-  const count=shared?null:prepared.length;
+  const count=prepared.length;
   const warnings=[];
   const names=ids=>ids.map(id=>getSpellDefinition(id).displayName).join(", ");
-  if (shared) warnings.push("Libro condiviso. Verifica le preparazioni per classe.");
-  else if (limit!==null && count>limit) warnings.push("Superato il limite di preparazione.");
+  if (pending) warnings.push("Libro condiviso. Assegna una classe ai preparati ancora da attribuire.");
+  if (limit!==null && count>limit) warnings.push("Superato il limite di preparazione.");
   if (outside.length) warnings.push("Fuori lista del Paladino · "+names(outside)+".");
   if (tooHigh.length) warnings.push("Oltre il livello del Paladino · "+names(tooHigh)+".");
-  const summary="Paladino · "+(shared?"limite ":count+"/")+(limit??"?")+" preparati fino al "+maximum+
+  const summary="Paladino · "+count+"/"+(limit??"?")+" preparati fino al "+maximum+
     "°. Gli incantesimi del giuramento sono sempre pronti e non contano nel limite. "+
     "Puoi cambiare la preparazione dopo un riposo lungo. "+warnings.join(" ");
   return {count,limit,maximum,shared,choices,tooHigh,outside,warnings,summary};

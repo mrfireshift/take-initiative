@@ -707,8 +707,10 @@ export function mergeImportedSpellbook(current, imported, mode = "add") {
   // The "Aggiunto manualmente" marks survive like favourites: on a spell still in the book (sanitizeSpellbook drops
   // the others).
   const manualIds = [...(incoming.manualIds || []), ...(base.manualIds || [])];
+  const classBySpell = { ...base.classBySpell, ...incoming.classBySpell };
   if (mode === "replace") {
     return sanitizeSpellbook({
+      classBySpell,
       spellIds: incoming.spellIds,
       pinnedIds: [...incoming.pinnedIds, ...base.pinnedIds],
       unpreparedIds: incoming.unpreparedIds || [],
@@ -717,6 +719,7 @@ export function mergeImportedSpellbook(current, imported, mode = "add") {
   }
   const importedIds = new Set(incoming.spellIds);
   return sanitizeSpellbook({
+    classBySpell,
     spellIds: [...base.spellIds, ...incoming.spellIds],
     pinnedIds: [...base.pinnedIds, ...incoming.pinnedIds],
     unpreparedIds: [...(base.unpreparedIds || []).filter((id) => !importedIds.has(id)), ...(incoming.unpreparedIds || [])],

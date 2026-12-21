@@ -73,6 +73,12 @@ export function sanitizeSpellbook(value) {
   // lists something, as unpreparedIds.
   const manualIds = uniqueSpellIds(source.manualIds, MAX_SPELLBOOK_SPELLS)
     .filter((id) => known.has(id));
+  // Optional origin for a spell shared between class lists. Removing a spell drops its assignment.
+  const casters = ["bardo","chierico","druido","guerriero","ladro","mago","paladino","ranger","ranger-revised","stregone","warlock"];
+  const classBySpell = Object.fromEntries(spellIds.flatMap(id=>{
+    const origin=source.classBySpell?.[id];
+    return casters.includes(origin)?[[id,origin]]:[];
+  }));
   const pact = sanitizePact(source.pact);
   return {
     spellIds,
@@ -80,6 +86,7 @@ export function sanitizeSpellbook(value) {
     ...(pact ? { pact } : {}),
     ...(unpreparedIds.length ? { unpreparedIds } : {}),
     ...(manualIds.length ? { manualIds } : {}),
+    ...(Object.keys(classBySpell).length ? { classBySpell } : {}),
   };
 }
 

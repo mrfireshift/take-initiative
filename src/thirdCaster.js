@@ -1,5 +1,5 @@
 import { getSpellDefinition } from "./spells-srd.js";
-import { spellcastingProgression, spellSlotMaximums } from "./spellSlotCore.js";
+import { spellcastingProgression, spellbookCasters, spellSlotMaximums } from "./spellSlotCore.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 
 // Local IDs through spell level 4, including optional wizard spells. See Completamento-Guerriero G5a.
@@ -65,10 +65,12 @@ export function thirdCasterStatus(profile) {
   if (!thirds.length) return [];
   const enabled=new Set(getEnabledClassFeatures(profile).map(f=>f.id));
   const book=profile.spellbook || {};
-  const ids=[...new Set(book.spellIds || [])].filter(id=>!book.manualIds?.includes(id));
-  const selected=ids.map(getSpellDefinition).filter(Boolean);
+  const casters=spellbookCasters(build);
   return thirds.filter(entry=>enabled.has(entry.subclassId+"-incantesimi")).map(entry=>{
     const {classId,level}=entry, rogue=classId==="ladro";
+    const ids=[...new Set(book.spellIds || [])].filter(id=>!book.manualIds?.includes(id) &&
+      (!casters.includes(book.classBySpell?.[id]) || book.classBySpell[id]===classId));
+    const selected=ids.map(getSpellDefinition).filter(Boolean);
     const name=rogue?"Mistificatore Arcano":"Cavaliere Mistico";
     const allowed=schools[classId];
     const cantrips=(rogue?3:2)+(level>=10?1:0), spells=known[level-3];
@@ -78,7 +80,7 @@ export function thirdCasterStatus(profile) {
     const spellCount=selected.length-cantripCount;
     const other=selected.filter(s=>s.level && !allowed.includes(s.school || s.italianReference?.school)).length;
     const warnings=[];
-    if (build.some(c=>c!==entry && (spellcastingProgression(c) || c.classId==="warlock")))
+    if (casters.length>1 && ids.some(id=>!casters.includes(book.classBySpell?.[id])))
       warnings.push("Libro condiviso. Verifica quali scelte appartengono alla sottoclasse.");
     if (rogue && !ids.includes("mage-hand")) warnings.push("Includi Mano Magica.");
     if (other>open) warnings.push("Troppe scelte di scuola libera.");

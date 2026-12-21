@@ -86,7 +86,7 @@ import { monkSummary } from "./monkCore.js";
 import { invocationChecks, witchSightResult, awakenedMindResult, increasePlan } from "./warlockChecks.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import { classFeatureDescription, classFeatureMissingText, classFeatureTableText, loadClassFeatureDescriptions } from "./classFeatureDescriptions.js";
-import { spellSlotStatus } from "./spellSlotCore.js";
+import { spellbookCasters, spellSlotStatus } from "./spellSlotCore.js";
 import {
   SHEET_IMPORT_LIST_SECTIONS,
   SHEET_IMPORT_SECTIONS,
@@ -1426,7 +1426,7 @@ function renderSpellPreparation(preparation) {
   const bar = $("spellbookPreparation");
   bar.hidden = !preparation.preparing;
   if (!preparation.preparing) return;
-  const over = preparation.limit !== null && preparation.prepared > preparation.limit;
+  const over = preparation.over || (preparation.limit !== null && preparation.prepared > preparation.limit);
   bar.dataset.over = over ? "1" : "0";
   const count = document.createElement("span");
   count.append("Preparati ");
@@ -1437,6 +1437,12 @@ function renderSpellPreparation(preparation) {
     .map((entry) => `${entry.label} ${entry.level}: ${entry.limit === null ? "manca il modificatore" : entry.limit}`)
     .join(" · ");
   const parts = [count];
+  if (preparation.unassigned || (preparation.unassigned===0 && preparation.classes.length>1)) {
+    const detail=document.createElement("small");
+    detail.textContent=preparation.classes.map(entry=>entry.label+" "+entry.prepared+"/"+(entry.limit??"?"))
+      .concat(preparation.unassigned?["Da assegnare "+preparation.unassigned]:[]).join(" · ");
+    parts.push(detail);
+  }
   if (spellPreparationReminder && isGM && !spellPreparationDraft) {
     const hint = document.createElement("small");
     hint.className = "spellbook-preparation-reminder";
@@ -1599,7 +1605,7 @@ function buildSpellbookEntry(spell) {
   const entry = document.createElement("div");
   entry.className = "spellbook-entry";
   // Prepara mode: a tick per spell (cantrips and the subclass's spells are always ready), nothing to launch.
-  if (spellPreparationDraft && spell.level && !spell.granted) {
+  if (spellPreparationDraft && spell.level && !spell.granted && !spell.known) {
     const row = document.createElement("label");
     row.className = "quick-action";
     row.dataset.preparing = "1";
@@ -5121,16 +5127,41 @@ function renderSpellbookSubclassHelp(draft) {
   const paladin=paladinSpellStatus(bookProfile);
   if (ranger) rows.push(ranger);
   if (paladin) rows.push(paladin);
+  const expanded=third.querySelector("details")?.open;
   third.replaceChildren(...rows.map(row=>{
     const line=document.createElement("p");
     line.textContent=row.summary;
     line.classList.toggle("feat-editor-warning",!!row.warnings.length);
     return line;
   }));
-  third.hidden=!rows.length;
-  for (const [status,label,action] of [
-    [ranger,"Incantesimo da Ranger da apprendere","Apprendi da Ranger"],
-    [paladin,"Incantesimo da Paladino da preparare","Prepara da Paladino"],
+  const casters=spellbookCasters(bookProfile.characterBuild);
+  const assignable=casters.length>1 ? spellbookGroupsForProfile(bookProfile).flatMap(g=>g.spells).filter(s=>!s.granted) : [];
+  third.hidden=!rows.length && !assignable.length;
+  if (assignable.length) {
+    const details=document.createElement("details"),summary=document.createElement("summary");
+    summary.textContent="Classe degli incantesimi · "+assignable.filter(s=>!s.bookClass).length+" da assegnare";
+    details.open=!!expanded;
+    details.append(summary);
+    for (const spell of assignable) {
+      const field=document.createElement("label"),select=document.createElement("select");
+      field.className="expertise-grid";
+      select.setAttribute("aria-label","Classe di "+spell.label);
+      select.add(new Option("Da assegnare",""));
+      for (const id of casters) select.add(new Option(id[0].toUpperCase()+id.slice(1),id));
+      select.value=spell.bookClass || "";
+      select.onchange=()=>{
+        draftSpellbook=sanitizeSpellbook({...draftSpellbook,
+          classBySpell:{...draftSpellbook.classBySpell,[spell.id]:select.value}});
+        renderSpellbookEditor();
+      };
+      field.append(spell.label,select);
+      details.append(field);
+    }
+    third.append(details);
+  }
+  for (const [status,label,action,classId] of [
+    [ranger,"Incantesimo da Ranger da apprendere","Apprendi da Ranger","ranger"],
+    [paladin,"Incantesimo da Paladino da preparare","Prepara da Paladino","paladino"],
   ]) {
     if (!status?.choices.length) continue;
     const field=document.createElement("div"),select=document.createElement("select"),add=document.createElement("button");
@@ -5143,7 +5174,8 @@ function renderSpellbookSubclassHelp(draft) {
     add.disabled=draftSpellbook.spellIds.length>=MAX_SPELLBOOK_SPELLS;
     add.onclick=()=>{
       if (!status.choices.includes(select.value)) return;
-      draftSpellbook=sanitizeSpellbook({...draftSpellbook,spellIds:[...draftSpellbook.spellIds,select.value]});
+      draftSpellbook=sanitizeSpellbook({...draftSpellbook,spellIds:[...draftSpellbook.spellIds,select.value],
+        classBySpell:{...draftSpellbook.classBySpell,[select.value]:classId}});
       setSpellbookEditStatus("Aggiunto "+spellbookSpell(select.value).label+". Premi Salva per conservarlo.","success");
       renderSpellbookEditor();
     };

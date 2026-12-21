@@ -160,3 +160,9 @@ export function spellSlotStatus(characterBuild, resources = {}) {
 export function isSpellSlotPool(pool) {
   return pool?.capacity?.type === SPELL_SLOT_CAPACITY_TYPE;
 }
+
+export function spellbookCasters(characterBuild) {
+  return (Array.isArray(characterBuild)?characterBuild:[])
+    .filter(row=>spellcastingProgression(row) || (row?.classId==="warlock" && row.level>=1))
+    .map(row=>row.classId);
+}

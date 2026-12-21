@@ -8,7 +8,8 @@ import { PC_ATTACK_CANTRIPS } from "./pcAttackCantripCatalog.js";
 import { PC_ATTACK_SPELLS, getPcAttackSpell } from "./pcAttackSpellCatalog.js";
 import { QUICK_ACTION_VERSION, sanitizeQuickAction } from "./quickActionsCore.js";
 import { sanitizeSpellbook, spellbookAttackActionId, spellbookQuickActionId } from "./spellbookCore.js";
-import { preparesSpells, spellPreparationClasses, spellPreparationLimit } from "./spellPreparationCore.js";
+import { spellbookCasters } from "./spellSlotCore.js";
+import { spellPreparationClasses, spellPreparationLimit } from "./spellPreparationCore.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { subclassGrantedSpells } from "./subclassSpellsCatalog.js";
 import { featGrantedSpells } from "./featCatalog.js";
@@ -141,6 +142,10 @@ export function spellbookRitualCastable(profile, spell) {
   const classes = new Set((Array.isArray(profile?.characterBuild) ? profile.characterBuild : [])
     .filter((entry) => Number(entry?.level) > 0)
     .map((entry) => String(entry?.classId || "").trim()));
+  if (spell.bookClass) {
+    return spell.bookClass==="mago" || spell.bookClass==="bardo" ||
+      (["chierico","druido"].includes(spell.bookClass) && spell.prepared);
+  }
   if (classes.has("mago") && !spell.granted) return true;
   if (classes.has("bardo")) return true;
   return (classes.has("chierico") || classes.has("druido")) && spell.prepared;
@@ -243,11 +248,24 @@ function totemRituals(profile) {
 
 // The book of a profile, with its prepared spells when the character prepares them.
 export function spellbookGroupsForProfile(profile) {
-  return spellbookGroups(profile?.spellbook, {
-    preparing: preparesSpells(profile?.characterBuild),
+  const casters=spellbookCasters(profile?.characterBuild);
+  const preparing=spellPreparationClasses(profile?.characterBuild);
+  const groups=spellbookGroups(profile?.spellbook, {
+    preparing: preparing.length>0,
     // The subclass's spells, and those a feat lets cast with the slots too (Fey Touched's Misty Step: lot F3a).
     granted: [...theftGrants(profile), ...subclassGrantedSpells(profile), ...featGrantedSpells(profile), ...pactSpells(profile, spellbookSpell), ...totemRituals(profile)],
   });
+  const origins=profile?.spellbook?.classBySpell;
+  if (origins) for (const {spells} of groups) for (const spell of spells) {
+    const origin=origins[spell.id];
+    if (spell.granted || !casters.includes(origin)) continue;
+    spell.bookClass=origin;
+    if (!preparing.some(c=>c.classId===origin)) {
+      spell.known=true;
+      spell.prepared=true;
+    }
+  }
+  return groups;
 }
 
 // The attack the console resolves a book's spells with when the card has no action for them: built from the book and never
@@ -301,12 +319,20 @@ export function spellbookAttackWaitsForCast(spellId, activeSpellIds = []) {
 export function spellbookPreparation(profile) {
   const classes = spellPreparationClasses(profile?.characterBuild, profile?.abilityModifiers);
   if (!classes.length) return { preparing: false, prepared: 0, limit: null, classes };
-  const prepared = spellbookGroupsForProfile(profile)
+  const spells = spellbookGroupsForProfile(profile)
     .flatMap((group) => group.spells)
-    .filter((spell) => spell.level && spell.prepared && !spell.granted).length;
+    .filter((spell) => spell.level && spell.prepared && !spell.granted && !spell.known);
+  const shared = spellbookCasters(profile.characterBuild).length>1;
+  const detail = {};
+  if (shared) {
+    for (const entry of classes) entry.prepared=spells.filter(s=>s.bookClass===entry.classId).length;
+    detail.unassigned=spells.filter(s=>!s.bookClass).length;
+    detail.over=classes.some(c=>c.limit!==null && c.prepared>c.limit);
+  }
   return {
     preparing: true,
-    prepared,
+    ...detail,
+    prepared: spells.length,
     limit: spellPreparationLimit(profile?.characterBuild, profile?.abilityModifiers),
     classes,
   };

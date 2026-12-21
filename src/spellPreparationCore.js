@@ -50,8 +50,8 @@ export function preparesSpells(characterBuild) {
   return spellPreparationClasses(characterBuild).length > 0;
 }
 
-// The number of spells the character prepares: the sum over its preparing classes (the book does not tell which
-// class a spell belongs to), null when a modifier is missing.
+// The number of spells the character prepares: the sum over its preparing classes. The book checks each
+// class separately where assigned. Null when a modifier is missing.
 export function spellPreparationLimit(characterBuild, abilityModifiers = null) {
   const classes = spellPreparationClasses(characterBuild, abilityModifiers);
   if (!classes.length || classes.some((entry) => entry.limit === null)) return null;

@@ -24,7 +24,7 @@ La [prova dei giuramenti](../../test/paladinProgression.test.js) verifica 70 con
 | P0 | Completato | Fonti, accesso, incantesimi e soglie dei sette giuramenti. |
 | P1 | Completato | Percezione del Divino, Imposizione delle Mani, Salute Divina e Tocco Purificatore. Verificare azioni, condizioni, riserva, cura e annullamento. |
 | P2 | Completato | Stili PHB, Attacco Extra, Punizione Divina e migliorata. Controllare colpo, critico, bersaglio, slot del Patto, limiti e danni. |
-| P3 | P3a–P3b completati | Incantesimi, preparazione, progressione, multiclasse, Incanalare Divinità condiviso e recupero. |
+| P3 | Completato | Incantesimi, preparazione, progressione, multiclasse, Incanalare Divinità condiviso e recupero. |
 | P4 | Aperto | Aure di Protezione e Coraggio. Verificare sovrapposizioni, coscienza della fonte, alleati, distanze e ampliamento al 18°. |
 | P5 | Aperto | Devozione. Verificare Arma Consacrata, scacciare, aura, Purezza di Spirito e Nube Sacra. |
 | P6 | Aperto | Antichi e Vendetta. Verificare i due usi di ogni giuramento, resistenze, reazioni, sopravvivenza e trasformazioni finali. |
@@ -74,3 +74,11 @@ In **Modifica → Incantesimi** il comando **Prepara da Paladino** propone i 45 
 La [prova della lista](../../test/paladinSpells.test.js) verifica i 48 identificativi, i livelli massimi agli scatti 2, 5, 9, 13 e 17, la progressione separata dagli slot degli altri incantatori, Carisma e il minimo di un preparato. Gli incantesimi del giuramento sono sempre disponibili senza incidere sul limite.
 
 Entrambe le build riuscite. Su 8192 test, Owlbear ne supera 8183 e ne salta 9, VTT ne supera 8191 e ne salta uno.
+
+## P3c · Origine delle magie nel libro condiviso
+
+La sezione **Classe degli incantesimi** in Modifica permette di assegnare una voce alla classe che la fornisce. I selettori del Paladino e del Ranger impostano direttamente la classe. La scheda distingue limite e preparati di ciascuna classe, tiene separati i conosciuti e controlla i rituali. Restano valide le preparazioni dei libri precedenti fino a quando il GM sceglie l’origine. Una classe rimossa non conferisce benefici.
+
+[Prove di assegnazione, importazione, preparazione e rituali](../../test/spellbookClass.test.js). In Chrome sul VTT un Paladino 4 / Warlock 5 assegna Individuazione del Magico al Warlock e prepara Benedizione dal selettore del Paladino. Dopo il salvataggio entrambe le associazioni sono presenti e il Paladino occupa un solo posto su quattro.
+
+Entrambe le build riuscite. Su 8196 test, Owlbear ne supera 8187 e ne salta 9, VTT ne supera 8195 e ne salta uno.
