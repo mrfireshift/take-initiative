@@ -2269,7 +2269,8 @@ export async function syncRangerCompanion(sourceId,sceneEpoch=currentSceneEpoch(
   const enabled=new Set(getEnabledClassFeatures(profile).map(f=>f.id));
   if (primal) {
     const {syncPrimal,dismissPrimal}=await import("./rangerPrimalSummon.js");
-    if (!enabled.has(PRIMAL_BEAST) || saved===null) {
+    const {primalDead}=await import("./rangerPrimalDeath.js");
+    if (!enabled.has(PRIMAL_BEAST) || saved===null || primalDead(sourceMeta)) {
       await dismissPrimal(ranger,primal,sceneEpoch,true);
       return true;
     }

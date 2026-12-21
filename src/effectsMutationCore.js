@@ -214,6 +214,13 @@ function boundaryMatchCount(expiry, actorId, appliedAt, boundaries) {
   }).length;
 }
 
+export function expiresAtBoundary(instance,boundaries) {
+  const expiry=instance?.expiry;
+  if (!expiry?.actorId || !["turn-start","turn-end"].includes(expiry.mode) || instance.active===false) return false;
+  return boundaryMatchCount(expiry,expiry.actorId,instance.appliedAt,normalizedBoundaries(boundaries))
+    >=Math.max(1,Math.floor(Number(expiry.remaining) || 1));
+}
+
 function terminalAccumulationRule(spell) {
   const descriptor = terminalResolutionDescriptor(spell);
   const accumulation = descriptor?.accumulation;

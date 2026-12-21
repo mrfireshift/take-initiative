@@ -2052,6 +2052,48 @@ function classFeatureButton(label, title, operation, message, disabled = false) 
   return button;
 }
 
+function primalRevivalControls(ranger,instance) {
+  const box=document.createElement("details"),title=document.createElement("summary"),body=document.createElement("div");
+  title.textContent="Ritorno in vita della bestia";
+  box.append(title,body);
+  const show=async()=>{
+    body.textContent="Verifica della bestia…";
+    const [{revivePrimal,REVIVAL},{primalDead},[pet],scene]=await Promise.all([
+      import("./rangerPrimalRevival.js"),import("./rangerPrimalDeath.js"),OBR.scene.items.getItems(instance.targetIds),OBR.scene.getMetadata()
+    ]);
+    if (!box.open || !box.isConnected) return;
+    const data=pet?.metadata?.[META_KEY];
+    if (data?.rangerSummon?.instanceId!==instance.instanceId) throw new Error("Verifica il legame con la bestia.");
+    if (!primalDead(data)) {body.textContent="La bestia è viva.";return;}
+    const request={sourceId:ranger.id,instanceId:instance.instanceId};
+    const pending=(data.conditions?.instances ?? data.conditions ?? []).find(c=>c.effectId===REVIVAL);
+    if (pending) {
+      body.textContent="Ritorno in vita in corso · "+pending.expiry.remaining+" turni del Ranger rimasti.";
+      if (!scene[ID+"/state"]?.order?.length)
+        body.append(classFeatureButton("È passato un minuto","Ripristina tutti i PF della bestia.",
+          ()=>revivePrimal({...request,elapsed:true}),"Bestia tornata in vita."));
+      return;
+    }
+    const slot=document.createElement("select"),confirm=document.createElement("input"),line=document.createElement("label");
+    slot.setAttribute("aria-label","Slot per rianimare la bestia");
+    for (const row of spellSlotStatus(profile.characterBuild,getClassFeatureState(ranger).resources)) {
+      if (row.current>0) slot.add(new Option((row.pact?"Patto · ":"Slot · ")+row.level+"° ("+row.current+")",row.poolId));
+    }
+    if (!slot.length) {body.textContent="Nessuno slot disponibile.";return;}
+    confirm.type="checkbox";
+    line.append(confirm," La bestia è morta entro l’ultima ora e la tocco.");
+    body.textContent="Un’azione e uno slot. La bestia torna a tutti i PF dopo un minuto.";
+    const start=classFeatureButton("Rianima la bestia","Spendi l’azione e lo slot scelto.",
+      ()=>revivePrimal({...request,withinHour:confirm.checked,poolId:slot.value}),"Ritorno in vita avviato.",true);
+    confirm.onchange=()=>{start.disabled=classFeatureMutating || !confirm.checked;};
+    body.append(slot,line,start);
+  };
+  box.addEventListener("toggle",()=>{
+    if (box.open) void show().catch(error=>{body.textContent=error.message;});
+  });
+  return box;
+}
+
 function companionOrders(ranger,instance,enabled) {
   const box=document.createElement("details"),title=document.createElement("summary");
   const primal=instance.featureId===PRIMAL_BEAST;
@@ -3853,6 +3895,7 @@ function renderClassFeatures() {
           && !(instance.choiceId==="1" && instance.wildResolved))
           copy.append(wildSaveControl(item.id,instance,classFeatureButton));
         if (isGM && (feature?.id===RANGER_COMPANION || feature?.id===PRIMAL_BEAST)) copy.append(companionOrders(item,instance,enabled));
+        if (isGM && feature?.id===PRIMAL_BEAST) copy.append(primalRevivalControls(item,instance));
         if (isGM && feature?.id===PRIMEVAL) {
           const region=document.createElement("select"),scan=document.createElement("button"),report=document.createElement("small");
           report.setAttribute("role","status");

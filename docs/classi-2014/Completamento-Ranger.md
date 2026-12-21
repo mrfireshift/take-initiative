@@ -29,7 +29,7 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 | R7 | Completato | [Cacciatore delle Tenebre](https://dnd5e.wikidot.com/ranger:gloom-stalker). Primo turno, iniziativa, movimento, attacco in più, oscurità, TS, recupero di un mancato e reazione. |
 | R8 | Completato | [Viandante dell’Orizzonte](https://dnd5e.wikidot.com/ranger:horizon-walker) e [Uccisore di Mostri](https://dnd5e.wikidot.com/ranger:monster-slayer). Marchi, danni, conversione di tipo, teletrasporti, informazioni, difese e interruzioni. |
 | R9 | Completato | Opzioni di Tasha disattivate in partenza. Sostituzioni di Nemico Prescelto, Esploratore Nato, Consapevolezza Primordiale e Nascondersi in Piena Vista. Ampliamento della lista anticipato in R2b, focus, nuovi stili e versatilità. |
-| R10 | R10a–R10c3 completati | [Compagno Primordiale](https://dnd5e.wikidot.com/ranger:beast-master) di Tasha. Tre forme, statistiche derivate, comandi alternativi, sostituzione del compagno PHB, ripristino e morte. |
+| R10 | R10a–R10d completati | [Compagno Primordiale](https://dnd5e.wikidot.com/ranger:beast-master) di Tasha. Tre forme, statistiche derivate, comandi alternativi, sostituzione del compagno PHB, ripristino e morte. |
 | R11 | Aperto | [Viandante Fatato](https://dnd5e.wikidot.com/ranger:fey-wanderer) e [Custode degli Sciami](https://dnd5e.wikidot.com/ranger:swarmkeeper). Prove sociali, danni, evocazione, TS, condizioni, movimento, copertura e reazioni. |
 | R12 | Aperto | Verifica del catalogo esteso, tutti i livelli e le scelte, multiclasse, importazione, riposi e annullamento. Trasferire le questioni residue al registro comune. |
 
@@ -197,3 +197,11 @@ Il misuratore conserva l’ultimo tratto rettilineo della Bestia della Terra. Se
 In Ordini al compagno il GM sceglie Passo o l’andatura alternativa della forma attuale. Il misuratore conserva i metri già percorsi. I movimenti del compagno durante il turno del Ranger sono considerati per le reazioni. In volo la Bestia del Cielo non provoca attacchi di opportunità quando esce dalla portata. L’ingresso in portata e le altre reazioni restano distinti.
 
 [Prove di movimento e annullamento](../../test/rangerPrimalBeast.test.js). In Chrome sul VTT la Bestia del Cielo ha conservato Volo a 18 m con CA 17 e 48 PF. Entrambe le build riuscite. Su 8130 test, Owlbear ne supera 8121 e ne salta 9, VTT ne supera 8129 e ne salta uno.
+
+## R10d · Ritorno in vita della Bestia Primordiale
+
+Dalla scheda del Ranger il GM conferma la morte entro un’ora e il contatto. Il plugin verifica il legame, la distanza, la disponibilità dell’azione in turno e dello slot scelto. Dopo dieci turni del Ranger ripristina i PF massimi e rimuove Morto. Fuori iniziativa il GM conferma il minuto trascorso. La spesa iniziale e il successivo ritorno in vita sono annullabili separatamente.
+
+Il riposo non rianima una bestia morta. Per chi usa i tiri salvezza contro morte, zero PF da soli non bastano a far cessare il legame. Alla morte del Ranger la bestia scompare.
+
+[Prove di morte, ripristino e annullamento](../../test/rangerPrimalBeast.test.js). In Chrome fuori iniziativa Luna è tornata da 0 a 60 PF e gli slot disponibili sono passati da quattro a tre. Entrambe le build riuscite. Su 8135 test, Owlbear ne supera 8126 e ne salta 9, VTT ne supera 8134 e ne salta uno.

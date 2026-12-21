@@ -405,3 +405,103 @@ test("R10c · nuoto e scalata sono indipendenti dal movimento del Ranger",async(
     assert.equal(meta(id).speedCheckMovement.activeMode,"walk");
   }
 });
+
+const {advanceTurnBoundaryEffects}=await import("../src/effectsMutations.js");
+const back=async(opts={})=>(await import("../src/rangerPrimalRevival.js")).revivePrimal({
+  sourceId:"r",instanceId:bond().instanceId,poolId:"spell-slot-1",withinHour:true,...opts
+});
+const waits=id=>meta(id).conditions.instances.find(c=>c.effectId==="ranger-primal-revival");
+const passes=(actorId,round)=>advanceTurnBoundaryEffects(["r","t"],[{phase:"start",turnKey:round+":0:"+actorId,actorId}]);
+test("R10d · servono contatto, azione, morte da meno di un’ora e uno slot disponibile",async()=>{
+  await scene();
+  await summon();
+  const id=bond().targetIds[0],pet=items.find(i=>i.id===id);
+  await assert.rejects(back(),/morta/);
+  meta(id).hp=0;
+  await assert.rejects(back({withinHour:false}),/ora/);
+  await assert.rejects(back({poolId:"spell-slot-9"}),/slot/);
+  const position=pet.position;
+  pet.position=pt(900);
+  await assert.rejects(back(),/1,5 m|contatto/);
+  pet.position=position;
+  await sdk.scene.setMetadata({[ID+"/state"]:{...turn,current:1}});
+  await assert.rejects(back(),/turno/);
+  await sdk.scene.setMetadata({[ID+"/state"]:turn});
+  assert.ok(!progress("r") && !waits(id));
+  await back();
+  assert.ok(progress("r").actionFeature);
+  assert.equal(meta("r").classFeatureState.resources["spell-slot-1"].current,3);
+  assert.equal(waits(id).expiry.remaining,10);
+  assert.equal(meta(id).hp,0);
+  await assert.rejects(back());
+  await undo();
+  assert.ok(!progress("r") && !waits(id));
+  assert.equal(meta("r").classFeatureState.resources?.["spell-slot-1"]?.current ?? 4,4);
+});
+test("R10d · il decimo turno del Ranger ripristina i PF massimi correnti una sola volta",async()=>{
+  await scene();
+  await summon();
+  const id=bond().targetIds[0];
+  meta(id).hp=0;
+  meta(id).conditions.instances.push({id:"dead",condition:"Morto",targetId:id,active:true,expiry:{mode:"manual"}});
+  await back();
+  await passes("t",3);
+  await passes("r",2);
+  assert.equal(waits(id).expiry.remaining,10);
+  for (let round=3;round<=11;round++) await passes("r",round);
+  assert.equal(waits(id).expiry.remaining,1);
+  assert.equal(meta(id).hp,0);
+  await passes("r",12);
+  assert.equal(meta(id).hp,meta(id).hpMax);
+  assert.ok(!waits(id) && !meta(id).conditions.instances.some(c=>c.condition==="Morto"));
+  meta(id).hp=1;
+  await passes("r",13);
+  assert.equal(meta(id).hp,1);
+});
+test("R10d · a fine combattimento il GM conferma il minuto, con annullamento distinto",async()=>{
+  await scene();
+  await summon("sky");
+  const id=bond().targetIds[0];
+  meta(id).hp=0;
+  await back();
+  await assert.rejects(back({elapsed:true}));
+  await sdk.scene.setMetadata({[ID+"/state"]:{order:[],current:0,round:1}});
+  await back({elapsed:true});
+  assert.equal(meta(id).hp,32);
+  assert.ok(!waits(id));
+  await undo();
+  assert.equal(meta(id).hp,0);
+  assert.ok(waits(id));
+});
+
+test("R10d · la bestia scompare alla morte del Ranger, non quando cade a zero, e torna con Annulla",async()=>{
+  const {affectsCompanion}=await import("../src/rangerCompanionSync.js");
+  await scene();
+  await summon("sky");
+  const id=bond().targetIds[0],r=items.find(i=>i.id==="r");
+  meta("r").hp=0;
+  assert.equal(await runtime.syncRangerCompanion("r"),false);
+  const before={item:structuredClone(r),metadataSignatures:{conditions:"before"}};
+  const result=await runEffectsMutation([{type:"condition:add",targetIds:["r"],conditionName:"Morto",
+    instanceIds:{r:"dead"},options:{manualRemoval:true}}],{sceneEpoch:currentSceneEpoch(),kind:"class-feature",targetIds:["r"],label:"Morte"});
+  assert.equal(result.status,"applied");
+  const after={item:items.find(i=>i.id==="r"),metadataSignatures:{conditions:"dead"}};
+  assert.ok(affectsCompanion({before,after}));
+  assert.equal(await runtime.syncRangerCompanion("r"),true);
+  assert.ok(!items.some(i=>i.id===id) && !bond());
+  await assert.rejects(summon(),/morto/);
+  await undo();
+  assert.ok(items.some(i=>i.id===id) && bond());
+  assert.ok(!meta("r").conditions?.instances?.some(c=>c.condition==="Morto"));
+});
+test("R10d · una bestia morta non si cura con il riposo breve, una ricorrente attende i TS",async()=>{
+  const {groupRestMembers}=await import("../src/groupRestCore.js");
+  const {FOLLOWS_CHARACTER_FIELD}=await import("../src/actorIdentityCore.js");
+  await scene();
+  await summon();
+  const id=bond().targetIds[0];
+  meta(id).hp=0;
+  assert.ok(groupRestMembers(items,{companions:true}).find(i=>i.id===id).dead);
+  meta(id).initiativeCard[FOLLOWS_CHARACTER_FIELD]=true;
+  await assert.rejects(back(),/non è morta/);
+});

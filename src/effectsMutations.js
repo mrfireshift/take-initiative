@@ -42,6 +42,7 @@ import {
 } from "./hpConditionRulesCore.js";
 import {
   buildEffectsMutationPlan,
+  expiresAtBoundary,
   EFFECTS_MUTATION_CONDITION_VERSION,
 } from "./effectsMutationCore.js";
 import {
@@ -1849,9 +1850,18 @@ export async function prepareEffectsMutation(operations = [], {
   if (Array.isArray(tick?.boundaries) && Array.isArray(tick.targetIds)) {
     const tracked=new Set(tick.targetIds);
     for (const item of sceneItems) {
-      if (tracked.has(item.id)) continue;
-      const owner=companionOf(item.metadata?.[META_KEY])?.sourceId;
+      const pet=item.metadata?.[META_KEY];
+      const owner=companionOf(pet)?.sourceId;
       if (!owner || !tracked.has(owner)) continue;
+      if (pet.rangerSummon) {
+        const pending=(pet.conditions?.instances ?? pet.conditions ?? []).find(c=>c.effectId==="ranger-primal-revival");
+        if (pending && expiresAtBoundary(pending,tick.boundaries)) {
+          const {primalRecovery}=await import("./rangerPrimalRevival.js");
+          if (!canPrepare()) return {status:EFFECTS_MUTATION_STATUS.REJECTED,reason:"stale-after-read"};
+          operations=[...operations,...primalRecovery(item,pending)];
+        }
+      }
+      if (tracked.has(item.id)) continue;
       // Target-anchored effects (including Reazione usata) follow its shared turn.
       const shared=tick.boundaries.filter(b=>b.actorId===owner).map(b=>({...b,actorId:item.id}));
       operations=[...operations,{type:"condition:tick-boundaries",targetIds:[item.id],

@@ -12,6 +12,7 @@ import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import { readAbsoluteElevation,readElevation } from "./distance3d.js";
 import { gridFootprintSize } from "./distance3dCore.js";
 import { endsInside } from "./ghostTerrain.js";
+import { primalDead } from "./rangerPrimalDeath.js";
 import { grappleReleaseRemovals } from "./conditionAutomationCore.js";
 import { companionDodge } from "./rangerCompanion.js";
 import { PRIMAL_BEAST,companionFeature,companionOf } from "./rangerCompanionLink.js";
@@ -38,6 +39,7 @@ export async function summonPrimal({sourceId,form,name,makeImage=buildImage,scen
   const ranger=items.find(i=>i.id===sourceId),state=meta(ranger)?.classFeatureState;
   if (!ranger?.position || ranger.layer!=="CHARACTER" || !meta(ranger) || !(dpi>0 && scale?.parsed?.multiplier>0))
     throw new Error("Verifica il Ranger e la scala della mappa.");
+  if (primalDead(meta(ranger))) throw new Error("Il Ranger è morto.");
   if (state?.instances?.some(i=>companionFeature(i.featureId)) || items.some(i=>companionOf(meta(i))?.sourceId===sourceId))
     throw new Error("Termina il legame precedente prima di evocare la bestia.");
   const profile=getInitiativeCard(ranger),features=getEnabledClassFeatures(profile),ids=features.map(f=>f.id);
@@ -65,7 +67,7 @@ export async function summonPrimal({sourceId,form,name,makeImage=buildImage,scen
   if (!spot) throw new Error("Nessuno spazio libero entro 1,5 m.");
   const result=await runEffectsMutation([],{sceneEpoch,kind:"class-feature",sourceId,targetIds:[sourceId],
     label:"Evoca "+label,metadataPatches:[{id:sourceId,fields:{
-      initiativeCard:assertField(ranger,"initiativeCard"),
+      initiativeCard:assertField(ranger,"initiativeCard"),conditions:assertField(ranger,"conditions"),hp:assertField(ranger,"hp"),
       classFeatureState:field(ranger,"classFeatureState",plan.state),
       rangerCompanion:field(ranger,"rangerCompanion",{key:instanceId,name:label,form,actorProfileId:""}),
     }}],sideEffects:[{type:"ranger-beast:create",sourceId,instanceId,item:{...pet,position:spot}}]});
@@ -87,7 +89,8 @@ export async function dismissPrimal(ranger,bond,sceneEpoch,automatic=false) {
   requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",sourceId,targetIds,
     label:"Fine del legame primordiale",
     ...(automatic?{history:{kind:"class-feature",label:"Fine del legame primordiale",payload:{automaticConsequence:true}}}:{}),
-    metadataPatches:[{id:sourceId,fields:{classFeatureState:field(ranger,"classFeatureState",plan.state),
+    metadataPatches:[{id:sourceId,fields:{conditions:assertField(ranger,"conditions"),hp:assertField(ranger,"hp"),
+      classFeatureState:field(ranger,"classFeatureState",plan.state),
       rangerCompanion:field(ranger,"rangerCompanion",null)}}],
     sideEffects:[{type:"ranger-beast:remove",sourceId,instanceId}]}));
   return plan;

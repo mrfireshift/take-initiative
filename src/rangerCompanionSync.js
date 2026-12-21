@@ -1,9 +1,10 @@
 import { ID } from "./constants.js";
-import { COMPANION, companionOf } from "./rangerCompanionLink.js";
+import { primalDead } from "./rangerPrimalDeath.js";
+import { companionFeature, companionOf } from "./rangerCompanionLink.js";
 
 const meta=item=>item?.metadata?.[ID+"/meta"];
 const owner=item=>!!meta(item)?.rangerCompanion?.key ||
-  meta(item)?.classFeatureState?.instances?.some(i=>i.featureId===COMPANION);
+  meta(item)?.classFeatureState?.instances?.some(i=>companionFeature(i.featureId));
 
 export function affectsCompanion({before,after}) {
   const a=before?.item,b=after?.item;
@@ -12,6 +13,7 @@ export function affectsCompanion({before,after}) {
   if (!owner(a) && !owner(b) && !companionOf(meta(a)) && !companionOf(meta(b)) &&
     !meta(a)?.actorProfileId && !meta(b)?.actorProfileId) return false;
   if (!a || !b) return true;
+  if (meta(b)?.rangerCompanion?.form && !primalDead(meta(a)) && primalDead(meta(b))) return true;
   return ["actorProfileId","rangerCompanion","initiativeCard"].some(field=>
     before.metadataSignatures?.[field]!==after.metadataSignatures?.[field]);
 }

@@ -1,3 +1,4 @@
+import { primalDead } from "./rangerPrimalDeath.js";
 import { companionFeature, companionOf } from "./rangerCompanionLink.js";
 import { ID } from "./constants.js";
 import { quickHPStateOf } from "./quickHpCore.js";
@@ -80,7 +81,7 @@ export function groupRestMembers(items = [], {companions=false}={}) {
         sharedHp: sources.has(item.id),
         // PHB 2014, p. 186: a long rest needs at least 1 HP at its start; the dead do not rest at all.
         down: tracked && state.hp <= 0,
-        dead: activePills(meta).some((instance) => text(instance.condition) === DEATH_SAVE_DEAD_CONDITION),
+        dead: meta.rangerSummon ? primalDead(meta) : activePills(meta).some((instance) => text(instance.condition) === DEATH_SAVE_DEAD_CONDITION),
         // CAP-STABILIZE: the return from death of Raise Dead and Resurrection (stabilizeSpellRules.js).
         returnPill: returnFromDeathPill(meta),
         // CAP-MAXHP (decision M11): its pills, for those of the maximum that the rest outlasts.
