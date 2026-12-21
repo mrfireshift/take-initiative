@@ -53,3 +53,38 @@ test("L2a · la console e il comando verificano i d6 del livello da Ladro e il c
   for (const [amount,outcome] of [[3,"hit"],[18,"hit"],[6,"critical"],[36,"critical"]])
     assert.equal(buildPcAttackMutation(plan(amount,weapon,outcome)).causality.riders[0].inputAmount,amount);
 });
+
+const explorer=level=>creature("L","pc",{initiativeCard:{characterBuild:[{classId:"ladro",level,subclassId:"ladro-esploratore"}]}});
+const afterScout=(actor,plan)=>creature("L","pc",{initiativeCard:actor.metadata[key].initiativeCard,
+  pcAttackState:plan.options.metadataPatches[0].fields.pcAttackState.value});
+const sudden=(sourceItem,targetItem=target,extra={})=>({...plan(30),turnState:{...turnState,round:2},
+  sourceItem,targetItem,monkMode:"sudden",attackInstanceId:"sudden",...extra});
+test("L8d · azione Attacco anche mancata, livello 17, bonus e turno proprio",async()=>{
+  const {monkAttackChoices}=await import("../src/monkTurn.js");
+  const actor=explorer(17);
+  assert.throws(()=>buildPcAttackMutation(sudden(actor)),/azione Attacco/);
+  assert.throws(()=>buildPcAttackMutation(sudden(explorer(16))),/Colpo Improvviso/);
+  const miss=buildPcAttackMutation(sudden(actor,target,{monkMode:"attack",outcome:"miss",riders:[],componentAmounts:{}}));
+  const ready=afterScout(actor,miss);
+  const input=sudden(ready);
+  assert.ok(monkAttackChoices(ready,input.turnState,weapon,target).some(o=>o.id==="sudden"));
+  const used=afterScout(ready,buildPcAttackMutation(input));
+  assert.equal(used.metadata[key].pcAttackState.monkTurn.bonus,"sudden");
+  assert.throws(()=>buildPcAttackMutation(sudden(used,target,{riders:[]})),/bonus/i);
+  assert.throws(()=>buildPcAttackMutation({...input,turnState:{...input.turnState,current:1}}),/turno del personaggio/);
+});
+test("L8d · secondo Furtivo soltanto sul Colpo Improvviso e su un bersaglio diverso",()=>{
+  const actor=explorer(17),another=creature("A","enemy");
+  const ready=afterScout(actor,buildPcAttackMutation(sudden(actor,target,{monkMode:"attack",attackInstanceId:"one"})));
+  const input=sudden(ready,another);
+  assert.equal(get(weapon,input).available,true);
+  assert.equal(get(weapon,{...input,monkMode:""}).available,false);
+  assert.equal(get(weapon,sudden(ready)).available,false);
+  assert.throws(()=>buildPcAttackMutation(sudden(ready)),/bersaglio/);
+  assert.doesNotThrow(()=>buildPcAttackMutation(sudden(ready,target,{riders:[]})));
+  const result=buildPcAttackMutation(input);
+  const used=afterScout(ready,result);
+  assert.deepEqual(used.metadata[key].pcAttackState.riderUses.map(u=>u.targetId),["T","A"]);
+  assert.equal(get(weapon,sudden(used,creature("B","enemy"))).available,false);
+  assert.equal(get(weapon,{...input,sourceItem:used,monkMode:"",turnState:{...input.turnState,current:1}}).available,true);
+});

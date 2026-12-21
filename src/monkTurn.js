@@ -25,6 +25,8 @@ import { ARMS, VISAGE, AWAKENED, ARC, SHIELD, BOLT, SHOT, SHARPEN, DRUNKEN, FREN
 import { monkSummary } from "./monkCore.js";
 
 const META = ID + "/meta";
+const SUDDEN="ladro-esploratore-colpo-improvviso";
+export const suddenStrike=card=>!!card?.characterBuild?.some(c=>c.subclassId==="ladro-esploratore" && c.level>=17) && has(card,SUDDEN);
 const RETALIATION="barbaro-cammino-del-berserker-ritorsione";
 const BERSERKER_FRENZY="barbaro-cammino-del-berserker-frenesia";
 const FLURRY = "monaco-ki-raffica-di-colpi";
@@ -80,6 +82,7 @@ export function attackFocus(item,target,focus,outcome,rollsToHit) {
 
 export function canCountAttacks(card) {
   return !!card?.characterBuild?.some(c=>["monaco","guerriero"].includes(c.classId)) || monkAttackLimit(card)>1
+    || suddenStrike(card)
     || !!card?.characterBuild?.some(c=>c.subclassId===BEAST && c.level>=3) && has(card,FORM)
     || !!card?.characterBuild?.some(c=>c.subclassId==="barbaro-cammino-del-berserker" && c.level>=3) && (has(card,BERSERKER_FRENZY) || has(card,RETALIATION));
 }
@@ -218,6 +221,12 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
   if (!own) return {reason:"Solo nel turno del personaggio."};
   if (outside || attack?.source || attack?.save || attack?.spell || attack?.cantrip || attack?.mode)
     return {reason:"Un incantesimo, una reazione o un attacco isolato non sono l’azione Attacco."};
+  if (mode==="sudden") {
+    if (!suddenStrike(card)) return {reason:"Colpo Improvviso non disponibile."};
+    if (!state.attacks && !state.surgeAttacks) return {reason:"Usa prima l’azione Attacco."};
+    if (state.bonus) return {reason:"Azione bonus già usata."};
+    return {label:"Colpo Improvviso · azione bonus",next:{...state,bonus:mode,immediate:false}};
+  }
   if (mode==="frenzy") {
     const pills=meta.conditions?.instances ?? meta.conditions;
     const frenzy=Array.isArray(pills) && pills.find(c=>c.active!==false && c.effectId===BERSERKER_FRENZY);
@@ -339,7 +348,7 @@ export function spiritAdvantage(item,attack,mode) {
 }
 
 export function monkAttackChoices(item, turnState, attack, targetItem = null) {
-  return ["attack","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table","frenzy","retaliation"].flatMap(id => {
+  return ["attack","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table","sudden","frenzy","retaliation"].flatMap(id => {
     const plan = monkAttackPlan(item,turnState,attack,id,false,targetItem?.id,targetItem);
     return plan.reason ? [] : [{id,label:plan.label}];
   });

@@ -67,7 +67,7 @@ import { INFECTION, infectionError } from "./beastOptions.js";
 import { HUNT, huntRollError, BITE, naturalAttack, beastAttack, biteHealing } from "./beastForm.js";
 import { rageActivityFields, rageCastingBlock } from "./barbarianRage.js";
 import { theftCastingBlock } from "./spellTheft.js";
-import { warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkBonusPlan, monkStrike } from "./monkTurn.js";
+import { suddenStrike, warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkBonusPlan, monkStrike } from "./monkTurn.js";
 import { coverSave, STRIKE, ADEPT, withThrust } from "./psiWarrior.js";
 import { commandDamage, maneuverBlocker, pushingAttack } from "./battleMaster.js";
 import { fightingStyleDamage } from "./fightingStyle.js";
@@ -871,7 +871,7 @@ function featureActive(sourceItem, featureId, round) {
 }
 
 // Rider requirements are checked again against the live turn at commit.
-function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round, turnState = null }) {
+function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round, turnState = null, monkMode = "" }) {
   if (rider.id===HUNT && (attack.spell?.delivery==="auto" || attack.breath)) return "Serve un tiro per colpire.";
   if (rider.id===SNEAK && (attack.monkWeapon==="unarmed" || naturalAttack(attack.id) || attack.sneakWeapon==="other" || pcAttackSave(attack)))
     return "Serve un tiro per colpire con arma accurata o a distanza.";
@@ -902,6 +902,12 @@ function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round
   if (rider.limit?.per === "own-turn" && turn && turn.actorId !== sourceItem.id) return "Solo nel proprio turno.";
   if (rider.limit && turn) {
     const spent = uses.some((use) => use.riderId === rider.id && (rider.limit.scope !== "target" || use.targetId === targetItem?.id));
+    if (spent && rider.id===SNEAK && monkMode==="sudden") {
+      const prior=uses.filter(u=>u.riderId===SNEAK);
+      if (prior.length!==1 || !prior[0].targetId || !targetItem?.id || prior[0].targetId===targetItem.id)
+        return "Colpo Improvviso richiede un bersaglio diverso per il secondo Attacco Furtivo.";
+      return monkAttackPlan(sourceItem,turnState,attack,"sudden",false,targetItem.id,targetItem).reason || "";
+    }
     if (spent) return rider.limit.scope === "target" ? "Già usato su questo bersaglio in questo turno." : "Già usato in questo turno.";
   }
   if ((requires.targetCondition || requires.targetBelowMax) && !targetItem) return "Scegli il bersaglio.";
@@ -919,10 +925,10 @@ function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round
 
 // The riders of this attacker for this attack: availability, suggested dice and the damage types allowed.
 // Recomputed from live state at commit, so a rider spent or invalidated meanwhile is refused.
-export function pcAttackRiderOptions({ action, items = [], distance = null, spellId = "", attackMode = "", monkAbility = "", sourceItem, targetItem = null, turnState = null } = {}) {
+export function pcAttackRiderOptions({ action, items = [], monkMode = "", distance = null, spellId = "", attackMode = "", monkAbility = "", sourceItem, targetItem = null, turnState = null } = {}) {
   const attack = pcAttackResolvedAction(action, spellId, attackMode);
   if (!attack || !sourceItem) return [];
-  const options=riderOptionsFor(monkStrike(attack,sourceItem.metadata?.[META_KEY]?.initiativeCard || {},monkAbility), { sourceItem, targetItem, turnState });
+  const options=riderOptionsFor(monkStrike(attack,sourceItem.metadata?.[META_KEY]?.initiativeCard || {},monkAbility), { sourceItem, targetItem, turnState, monkMode });
   const sneak=options.find(o=>o.id===SNEAK && o.available);
   if (sneak) {
     const creatures=Array.isArray(items)?items.filter(isBossActionCreature):[];
@@ -931,7 +937,7 @@ export function pcAttackRiderOptions({ action, items = [], distance = null, spel
   return options;
 }
 
-function riderOptionsFor(attack, { sourceItem, targetItem = null, turnState = null }) {
+function riderOptionsFor(attack, { sourceItem, targetItem = null, turnState = null, monkMode = "" }) {
   if (attack?.breath) return [];
   const sourceMeta = sourceItem.metadata?.[META_KEY] || {};
   const card = sourceMeta.initiativeCard || {};
@@ -946,7 +952,7 @@ function riderOptionsFor(attack, { sourceItem, targetItem = null, turnState = nu
     turnState, weaponTypes })).filter(Boolean);
   return [...own, ...granted].map((rider) => {
     const slotLevels = pcAttackRiderSlotLevels(rider, card);
-    const reason = riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round: turnState?.round ?? null, turnState })
+    const reason = riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round: turnState?.round ?? null, turnState, monkMode })
       || (rider.slot && !slotLevels.length ? "Livello da warlock mancante nel profilo." : "");
     // A smite's dice follow the slot level (and the undead/fiend bonus): one entry per level the GM may pick.
     const diceBySlot = (bonus) => Object.fromEntries(slotLevels.map((slotLevel) => [slotLevel, pcAttackRiderDice(rider, card, { slotLevel, bonus })]));
@@ -1691,7 +1697,7 @@ export function pcAttackPreview({
     ? { before: meta.hp, after: miss ? meta.hp : hpChange.afterHP, hpMax: meta.hpMax, ...(formReturn ? { formReturn } : {}) }
     : null;
   const furyHit=ATTACK_HITS.has(outcome) && card?.characterBuild?.some(c=>c.subclassId===ZEALOT);
-  const options = (chosenRiders.length || furyHit) && sourceItem ? riderOptionsFor(attack, { sourceItem, targetItem, turnState }) : [];
+  const options = (chosenRiders.length || furyHit) && sourceItem ? riderOptionsFor(attack, { sourceItem, targetItem, turnState, monkMode }) : [];
   const riderBlock = furyHit && options.some(o=>o.mandatory) && !chosenRiders.some(r=>r.id===DIVINE_FURY)
     ? "Applica Furia Divina al primo colpo con arma." : chosenRiders.map((rider) => {
     const option = options.find((entry) => entry.id === rider.id);
@@ -1892,7 +1898,7 @@ export function buildPcAttackMutation({
   const sourceMeta = sourceItem.metadata?.[META_KEY] || {};
   // Riders are checked against the live attacker, target and turn: the console may be stale.
   const furyHit=ATTACK_HITS.has(outcome) && sourceMeta.initiativeCard?.characterBuild?.some(c=>c.subclassId===ZEALOT);
-  const options = riderRequests.length || furyHit ? riderOptionsFor(attack, { sourceItem, targetItem, turnState }) : [];
+  const options = riderRequests.length || furyHit ? riderOptionsFor(attack, { sourceItem, targetItem, turnState, monkMode }) : [];
   if (furyHit && options.some(o=>o.mandatory) && !riderRequests.some(r=>r?.id===DIVINE_FURY))
     throw new Error("Applica Furia Divina al primo colpo con arma.");
   const chosenRiders = riderRequests.map((request) => {
@@ -2087,7 +2093,7 @@ export function buildPcAttackMutation({
   const targetName = targetItem.name || targetItem.id;
   // Only the uses of the current turn are kept: the field never grows past one turn.
   const newUses = turn ? chosenRiders.filter((rider) => rider.option.limit).map((rider) => ({
-    riderId: rider.id, turnKey: turn.turnKey, ...(rider.option.limit.scope === "target" ? { targetId: targetItem.id } : {}),
+    riderId: rider.id, turnKey: turn.turnKey, ...(rider.option.limit.scope === "target" || (rider.id===SNEAK && suddenStrike(sourceMeta.initiativeCard)) ? { targetId: targetItem.id } : {}),
   })) : [];
   if (naturalHeal) newUses.push({riderId:BITE,turnKey:turn.turnKey});
   const riderUses = [...currentRiderUses(sourceMeta, turn?.turnKey), ...newUses, ...activationPlan.uses];
@@ -2395,7 +2401,7 @@ export function buildPcAttackMutation({
         ...burstRows.filter((row) => row.change.changed && row.item.id !== sourceItem.id).map((row) => targetProfileAssert(row.item)),
       ],
       // A use counted per turn belongs to the turn the GM saw: a turn change before the commit refuses it.
-      ...(newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || monk.markBonus || (naturalAttack(attack.id) && turn) || monkMode?.startsWith("rapid") || monkMode==="curve" ? { sceneMetadataPreconditions: [
+      ...(newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || monk.markBonus || (naturalAttack(attack.id) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" ? { sceneMetadataPreconditions: [
         { key: STATE_KEY, field: "round", value: turnState?.round },
         { key: STATE_KEY, field: "current", value: turnState?.current },
       ] } : {}),

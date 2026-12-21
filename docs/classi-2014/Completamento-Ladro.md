@@ -26,7 +26,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 | L5 | Completato | [Assassino](https://dnd5e.wikidot.com/rogue:assassin). Competenze, identità, ordine di iniziativa, sorpresa confermata, critico e TS per il raddoppio dei danni. |
 | L6 | Completato | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
 | L7 | Completato | [Indagatore](https://dnd5e.wikidot.com/rogue:inquisitive) e [Pianificatore](https://dnd5e.wikidot.com/rogue:mastermind). Prove, avversario studiato, Aiuto e deviazione. |
-| L8 | L8a–L8c completati | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
+| L8 | L8a–L8d completati | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
 | L9 | Aperto | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
 | L10 | Aperto | Ripetere confronto su 180 profili, importazione, multiclasse, comandi annullabili e indicazioni in scheda. Riunire le decisioni residue nel registro comune. |
 
@@ -141,3 +141,9 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 - Il primo colpo del primo round segna il bersaglio fino all’inizio del prossimo turno dell’Esploratore. Vale anche per un attacco con incantesimo o fuori turno. La console segnala il vantaggio salvo Inafferrabile.
 - [Prove degli attacchi](../../test/pcAttackActivations.test.js) e [dell’uscita dall’iniziativa](../../test/rogueScout.test.js). Svuotare l’iniziativa rimuove il segno del primo colpo, Annulla lo ripristina. Nel VTT su Chrome il colpo da 5 danni ha portato il bersaglio da 30 a 25 PF, con la scadenza agganciata al turno dell’Esploratore.
 - Entrambe le build riuscite. Su 7911 test, Owlbear ne supera 7902 e ne salta 9, VTT ne supera 7910 e ne salta uno.
+
+## L8d · Colpo Improvviso
+
+- Dal 17° l’Esploratore può effettuare un attacco come azione bonus dopo aver usato l’azione Attacco nel proprio turno, anche se ha mancato. Il primo Furtivo conserva il bersaglio. Un eventuale secondo Furtivo richiede questa azione bonus e una creatura diversa.
+- [Prove](../../test/rogueAttack.test.js) di livello, turno, bersaglio e azione bonus. Nel VTT su Chrome due creature distinte sono passate ciascuna da 30 a 13 PF e il secondo attacco ha impegnato il bonus.
+- Entrambe le build riuscite. Su 7913 test, Owlbear ne supera 7904 e ne salta 9, VTT ne supera 7912 e ne salta uno. Ripetuta la suite VTT dopo il mancato completamento della sincronizzazione entro i 30 ms del test A6 bis.
