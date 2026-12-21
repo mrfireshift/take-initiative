@@ -5307,7 +5307,7 @@
           "effectPlan": {
             "kind": "aura",
             "conditionName": "Aura Tempestosa: Tundra",
-            "detail": "Area di 3 m: quando l'effetto viene attivato, le creature scelte nell'aura ottengono PF temporanei (2, poi 3 al 5°, 4 al 10°, 5 al 15°, 6 al 20° livello). Entrando in Ira vanno alle creature selezionate sulla mappa entro 3 m (nessuna: solo il barbaro); nei turni dopo, con l'azione bonus, dalla console PF rapidi.",
+            "detail": "Area di 3 m: quando l'effetto viene attivato, le creature scelte nell'aura ottengono PF temporanei (2, poi 3 al 5°, 4 al 10°, 5 al 15°, 6 al 20° livello). Entrando in Ira vanno alle creature selezionate sulla mappa entro 3 m (nessuna: solo il barbaro); nei turni successivi usa Risolvi aura in Capacità con un’azione bonus.",
             "temporaryHp": {
               "amount": {
                 "byClassLevel": {
@@ -7797,7 +7797,7 @@
         "reason": null
       },
       "activation": {
-        "primary": "azione"
+        "primary": "innesco"
       },
       "targetMode": "selection",
       "targeting": {
@@ -7823,7 +7823,7 @@
           "detail": "Resistenza ai danni dell'ambiente scelto dal barbaro finché il bersaglio resta nell'Aura Tempestosa.",
           "targeting": {
             "membership": "selected",
-            "filter": "friendly",
+            "filter": "all",
             "includeCaster": false
           }
         }
@@ -7848,7 +7848,7 @@
               },
               "targeting": {
                 "membership": "selected",
-                "filter": "friendly",
+                "filter": "all",
                 "includeCaster": false
               }
             }
@@ -7873,7 +7873,7 @@
               },
               "targeting": {
                 "membership": "selected",
-                "filter": "friendly",
+                "filter": "all",
                 "includeCaster": false
               }
             }
@@ -7898,7 +7898,7 @@
               },
               "targeting": {
                 "membership": "selected",
-                "filter": "friendly",
+                "filter": "all",
                 "includeCaster": false
               }
             }

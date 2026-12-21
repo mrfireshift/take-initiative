@@ -391,7 +391,7 @@ function conditionSpeedForItem(item, baseSpeedMeters, preferredMode = "walk", sp
   const features = getEnabledClassFeatures(card);
   const passiveFeatureInstances = features
     .map((feature) => {
-      const movement = classFeaturePassiveMovementMechanics(feature, card);
+      const movement = classFeaturePassiveMovementMechanics(feature, card, features);
       if (!movement) return null;
       return {
         id: `class-feature-passive:${feature.id}`,

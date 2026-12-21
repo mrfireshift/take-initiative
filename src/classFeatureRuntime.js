@@ -37,7 +37,7 @@ import {
 } from "./effectsMutations.js";
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { PRESENCE, IMMUNE, checkPresenceTarget, presenceCheck } from "./berserker.js";
-import { STORM_AURA, PULSE, stormStats, stormPulseChanges } from "./stormHerald.js";
+import { STORM_AURA, STORM_SOUL, stormEnvironment, PULSE, stormStats, stormPulseChanges } from "./stormHerald.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { RECKLESS, checkReckless, primalMaximum } from "./barbarianCore.js";
@@ -1949,6 +1949,29 @@ export async function usePsiPower(sourceId,id) {
   }
   requireAppliedEffectsMutation(await runEffectsMutation(operations,options));
   if (id===MIND) await refreshConditionLabels([sourceId]);
+}
+
+export async function useStormSoul(sourceId,choice) {
+  const sceneEpoch=currentSceneEpoch();
+  const [[source],{state}]=await Promise.all([OBR.scene.items.getItems([sourceId]),currentTurnState()]);
+  const meta=source?.metadata?.[META_KEY] || {};
+  const enabled=getEnabledClassFeatures(meta.initiativeCard || {});
+  if (!["deserto","tundra"].includes(choice) || !enabled.some(f=>f.id===STORM_SOUL) || stormEnvironment(enabled)!==choice)
+    throw new Error("Verifica l’ambiente di Anima Tempestosa.");
+  if (!isCurrentSceneEpoch(sceneEpoch) || astralState(source).blocked) throw new Error("Azione non disponibile.");
+  const next=classActionTurn(source,state,STORM_SOUL);
+  const frost=choice==="tundra";
+  const label=frost?"Anima Tempestosa · ghiaccio per 10 round":"Anima Tempestosa · oggetto incendiato";
+  const options={sceneEpoch,kind:"class-feature",label,sourceId,targetIds:[sourceId],
+    sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:state[field]})),
+    metadataPatches:next?[{id:sourceId,fields:{pcAttackState:{mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+      value:{...meta.pcAttackState,version:1,monkTurn:next}}}}]:[]};
+  const operations=frost?[{type:"condition:add",targetIds:[sourceId],conditionName:"Ghiaccio creato",
+    instanceIds:{[sourceId]:classFeatureStateOperationId("ice")},options:{type:"automatic",effectId:STORM_SOUL,sourceId,
+      sourceName:source.name,effectDetail:"Cubo di ghiaccio di 1,5 m. Si scioglie alla scadenza.",
+      expiry:{mode:"rounds",remaining:10},manualRemoval:true}}]:[];
+  if (next || operations.length) requireAppliedEffectsMutation(await runEffectsMutation(operations,options));
+  if (frost && isCurrentSceneEpoch(sceneEpoch)) await refreshConditionLabels([sourceId]);
 }
 
 async function stormContext({sourceId,instanceId}) {

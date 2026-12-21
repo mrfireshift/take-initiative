@@ -24,7 +24,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA4 | Completato (BA4a–BA4b) | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
 | BA5 | Completato (BA5a–BA5c) | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
-| BA7 | BA7a1–BA7b1 completati | Tre cammini di Xanathar, verificati separatamente. |
+| BA7 | BA7a1–BA7b2 completati | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Aperto | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
 | BA9 | Aperto | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
@@ -151,3 +151,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - [Araldo della Tempesta](https://dnd5e.wikidot.com/barbarian:storm-herald). In **Capacità → Attive → Risolvi aura** il GM conferma la copertura totale e la visibilità. [La scheda](../../src/stormHeraldControls.js) propone le creature entro 3 m, [il comando](../../src/classFeatureRuntime.js) rilegge l’aura, le posizioni e il turno alla conferma. All’ingresso in Ira la Tundra mantiene l’assegnazione sulla selezione. Deserto e Mare si risolvono una volta senza altra spesa. Nei turni successivi si usa l’azione bonus, condivisa con le altre capacità.
 - [Calcoli](../../src/stormHerald.js) per fuoco a tutti gli altri inclusi gli alleati, fulmine su una creatura con TS Des ed Elusione, PF temporanei a scelta senza somma. [Prove con il coordinatore](../../test/speciesHpTraitsIntegration.test.js) per reimpiego, distanza, turno cambiato, difese e Annulla.
 - In Chrome sul VTT di prova, Mare a livello 10 ha proposto 2d6 e CD 15. Con 11 e TS riuscito il bersaglio è passato da 30 a 25 PF. Entrambe le build riuscite. Su 7799 test, Owlbear ne supera 7790 e ne salta 9, VTT ne supera 7798 e ne salta uno.
+
+## BA7b2 · Anima Tempestosa e Tempesta Protettrice
+
+- Dal 6° anche senza Ira la resistenza dipende dall’ambiente. Il Mare concede nuoto 9 m nel [profilo di movimento](../../src/movementProfileItemCore.js) e nel [controllo sulla mappa](../../src/speedCheck.js). La scheda ricorda respirazione e protezione dal clima. Deserto e Tundra registrano l’azione per il fuoco o il ghiaccio. Il ghiaccio ha un promemoria di 10 round sul Barbaro. La posizione del cubo, il contatto e la natura dell’oggetto spettano al tavolo.
+- Dal 10° la protezione segue [le creature scelte](../../data/class-features/runtime-feature-overrides.json), anche di altre fazioni, senza costo di azione. La resistenza segue ingresso, uscita e fine dell’aura.
+- [Movimento](../../test/barbarianTraining.test.js), [azioni e Annulla](../../test/speciesHpTraitsIntegration.test.js), [aure](../../test/barbarianFeatureRuntime.test.js) e catalogo rigenerato. Entrambe le build riuscite. Su 7803 test, Owlbear ne supera 7794 e ne salta 9, VTT ne supera 7802 e ne salta uno.

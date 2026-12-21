@@ -452,3 +452,37 @@ test("BA7b1 · Tundra non concede due volte i PF all’ingresso, poi usa il bonu
   assert.deepEqual([metaOf("near").tempHp,metaOf("covered").tempHp],[6,12]);
   await assert.rejects(pulse,/bonus/);
 });
+
+const soulId=pathOfStorm+"-anima-tempestosa";
+function soulProfile(choice,level=6) {
+  scene.metadata[STATE_KEY].order.unshift("herald");
+  const actor=barbarian("herald",pathOfStorm,["barbaro-ira",stormAura,stormAura+"-"+choice,soulId]);
+  actor.metadata[META_KEY].initiativeCard.characterBuild[0].level=level;
+  scene.items.push(actor);
+}
+
+test("BA7b2 · Anima Tempestosa funziona senza Ira e registra un’azione con durata e Annulla sul ghiaccio",async()=>{
+  soulProfile("tundra");
+  const use=()=>classFeatureRuntime.useStormSoul("herald","tundra");
+  await use();
+  const ice=metaOf("herald").conditions.instances.find(c=>c.effectId===soulId);
+  assert.equal(ice.expiry.mode,"rounds");
+  assert.equal(ice.expiry.remaining,10);
+  assert.equal(metaOf("herald").pcAttackState.monkTurn.actionFeature,soulId);
+  await assert.rejects(use,/Azione/);
+  const event=(await waitForHistoryCount(1)).at(-1);
+  await history.undoHistoryThrough(event.id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(metaOf("herald").pcAttackState?.monkTurn?.actionFeature,undefined);
+  assert.ok(!conditionNames("herald").includes(ice.condition));
+});
+test("BA7b2 · serve l’ambiente configurato e Deserto non crea ghiaccio",async()=>{
+  soulProfile("deserto");
+  await assert.rejects(()=>classFeatureRuntime.useStormSoul("herald","tundra"),/ambiente/);
+  await classFeatureRuntime.useStormSoul("herald","deserto");
+  assert.deepEqual(conditionNames("herald"),[]);
+  assert.equal(metaOf("herald").pcAttackState.monkTurn.actionFeature,soulId);
+});
+test("BA7b2 · il Mare non richiede azioni per il nuoto e la respirazione",async()=>{
+  soulProfile("mare");
+  await assert.rejects(()=>classFeatureRuntime.useStormSoul("herald","mare"),/ambiente/);
+});

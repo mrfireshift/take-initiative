@@ -859,6 +859,9 @@ test("Tempesta Protettrice propaga l'aura di resistenza agli alleati scelti con 
     metaKey: META_KEY,
   });
   assert.deepEqual(insideTargets, ["ally-1"]);
+  const selected={...aura,activation:{...aura.activation,targetIds:["enemy","barbarian"]}};
+  assert.deepEqual(classFeatureAuraTargetIds({aura:selected,area,candidates,metaKey:META_KEY}),["enemy"],
+    "BA7b2 · anche una creatura di un’altra fazione può essere protetta se scelta");
 
   const entryPlan = classFeatureAuraMembershipPlan({
     aura,

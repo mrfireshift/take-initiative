@@ -496,7 +496,7 @@
       "choiceOptions": [
         { "id": "deserto", "label": "Deserto", "effectPlan": { "kind": "aura", "conditionName": "Aura Tempestosa: Deserto", "detail": "Area di 3 m: quando l'effetto viene attivato, le altre creature subiscono danni da fuoco (2-6 in base al livello)." } },
         { "id": "mare", "label": "Mare", "effectPlan": { "kind": "aura", "conditionName": "Aura Tempestosa: Mare", "detail": "Area di 3 m: quando l'effetto viene attivato, scegli una creatura nell'aura per il tiro salvezza su Destrezza e i danni da fulmine (1-4d6)." } },
-        { "id": "tundra", "label": "Tundra", "effectPlan": { "kind": "aura", "conditionName": "Aura Tempestosa: Tundra", "detail": "Area di 3 m: quando l'effetto viene attivato, le creature scelte nell'aura ottengono PF temporanei (2, poi 3 al 5°, 4 al 10°, 5 al 15°, 6 al 20° livello). Entrando in Ira vanno alle creature selezionate sulla mappa entro 3 m (nessuna: solo il barbaro); nei turni dopo, con l'azione bonus, dalla console PF rapidi.", "temporaryHp": { "amount": { "byClassLevel": { "3": 2, "5": 3, "10": 4, "15": 5, "20": 6 } }, "applyTo": "selection" } } }
+        { "id": "tundra", "label": "Tundra", "effectPlan": { "kind": "aura", "conditionName": "Aura Tempestosa: Tundra", "detail": "Area di 3 m: quando l'effetto viene attivato, le creature scelte nell'aura ottengono PF temporanei (2, poi 3 al 5°, 4 al 10°, 5 al 15°, 6 al 20° livello). Entrando in Ira vanno alle creature selezionate sulla mappa entro 3 m (nessuna: solo il barbaro); nei turni successivi usa Risolvi aura in Capacità con un’azione bonus.", "temporaryHp": { "amount": { "byClassLevel": { "3": 2, "5": 3, "10": 4, "15": 5, "20": 6 } }, "applyTo": "selection" } } }
       ],
       "effectPlan": {
         "kind": "aura",
@@ -533,7 +533,7 @@
       "adapter": "aura",
       "defaultEnabled": false,
       "displayName": "Tempesta Protettrice",
-      "activation": { "primary": "azione" },
+      "activation": { "primary": "innesco" },
       "targeting": { "mode": "single-target", "rangeMeters": 3, "maxTargets": null, "excludeSource": true },
       "duration": { "untilFeatureId": "barbaro-cammino-dell-araldo-della-tempesta-aura-tempestosa" },
       "trackingMode": "active",
@@ -552,7 +552,7 @@
               "effectKind": "buff",
               "detail": "Resistenza ai danni da fuoco finché il bersaglio resta nell'Aura Tempestosa.",
               "damageDefenses": { "resistances": ["fire"] },
-              "targeting": { "membership": "selected", "filter": "friendly", "includeCaster": false }
+              "targeting": { "membership": "selected", "filter": "all", "includeCaster": false }
             }
           }
         },
@@ -569,7 +569,7 @@
               "effectKind": "buff",
               "detail": "Resistenza ai danni da fulmine finché il bersaglio resta nell'Aura Tempestosa.",
               "damageDefenses": { "resistances": ["lightning"] },
-              "targeting": { "membership": "selected", "filter": "friendly", "includeCaster": false }
+              "targeting": { "membership": "selected", "filter": "all", "includeCaster": false }
             }
           }
         },
@@ -586,7 +586,7 @@
               "effectKind": "buff",
               "detail": "Resistenza ai danni da freddo finché il bersaglio resta nell'Aura Tempestosa.",
               "damageDefenses": { "resistances": ["cold"] },
-              "targeting": { "membership": "selected", "filter": "friendly", "includeCaster": false }
+              "targeting": { "membership": "selected", "filter": "all", "includeCaster": false }
             }
           }
         }
@@ -600,7 +600,7 @@
           "conditionName": "Resistenza: Anima Tempestosa",
           "effectKind": "buff",
           "detail": "Resistenza ai danni dell'ambiente scelto dal barbaro finché il bersaglio resta nell'Aura Tempestosa.",
-          "targeting": { "membership": "selected", "filter": "friendly", "includeCaster": false }
+          "targeting": { "membership": "selected", "filter": "all", "includeCaster": false }
         }
       }
     },

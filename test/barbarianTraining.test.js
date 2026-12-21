@@ -101,3 +101,17 @@ test("BA4b · solo massimo, protezione contro la doppia applicazione, Aiuto e An
   meta("a").initiativeCard.characterBuild[0].level=19;
   await assert.rejects(applyPrimalMaximum("a",225));
 });
+
+test("BA7b2 · Anima Tempestosa del Mare concede nuoto anche senza Ira solo dal 6° livello",()=>{
+  const path="barbaro-cammino-dell-araldo-della-tempesta",aura=path+"-aura-tempestosa",soul=path+"-anima-tempestosa";
+  const swim=(level,choice="mare",include=true)=>{
+    const card={...base,characterBuild:[{classId:"barbaro",level,subclassId:path}],classFeaturesConfigured:true,
+      enabledClassFeatureIds:[aura,aura+"-"+choice,...(include?[soul]:[])]};
+    return resolveItemMovementProfile({id:"herald",metadata:{[ID+"/meta"]:{initiativeCard:card}}},9,"swim");
+  };
+  assert.equal(swim(6).activeMode,"swim");
+  assert.equal(swim(6).speedMeters,9);
+  assert.equal(swim(5).activeMode,"walk");
+  assert.equal(swim(6,"tundra").activeMode,"walk");
+  assert.equal(swim(6,"mare",false).activeMode,"walk");
+});

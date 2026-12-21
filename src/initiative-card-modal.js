@@ -148,7 +148,7 @@ import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { CONSULT, consultation, spiritSpells } from "./ancestralGuardian.js";
-import { STORM_AURA } from "./stormHerald.js";
+import { STORM_AURA, STORM_SOUL, stormEnvironment, stormSoulNotes } from "./stormHerald.js";
 import { stormPulseControl } from "./stormHeraldControls.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { classSaveHints, primalMaximum, totemAspectNotes } from "./barbarianCore.js";
@@ -208,6 +208,7 @@ import {
   deactivateClassFeature,
   finishSamuraiTurn,
   useStormOmen,
+  useStormSoul,
   getClassFeatureState,
   applyLayOnHands,
   applySpeciesHpTrait,
@@ -3744,7 +3745,17 @@ function renderClassFeatures() {
           });
           appendFeatureControl(button);
         }
-        if (isGM && feature.id===CONSULT) {
+        if (feature.id===STORM_SOUL) {
+          const choice=stormEnvironment(enabled);
+          const note=document.createElement("small");
+          note.textContent=stormSoulNotes[choice] || "Scegli l’ambiente dell’Aura Tempestosa nella scheda.";
+          appendFeatureControl(note);
+          if (isGM && ["deserto","tundra"].includes(choice)) {
+            const frost=choice==="tundra";
+            appendFeatureControl(classFeatureButton(frost?"Congela acqua · azione":"Incendia oggetto · azione",note.textContent,
+              ()=>useStormSoul(item.id,choice),frost?"Ghiaccio per 10 round.":"Oggetto incendiato."));
+          }
+        } else if (isGM && feature.id===CONSULT) {
           for (const id of spiritSpells) appendFeatureControl(buildSpeciesSpellControls(consultation(feature,id),state));
         } else if (isGM && !referenceOnly && ![DIAMOND,BOLT,BURST,SHIELD].includes(feature.id)) {
           const adapter = String(feature.runtimeSupport?.adapter || "").trim();

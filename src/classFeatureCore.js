@@ -109,7 +109,10 @@ export function classFeatureParentFeatureId(feature) {
   );
 }
 
-export function classFeaturePassiveMovementMechanics(feature, profile = null) {
+export function classFeaturePassiveMovementMechanics(feature, profile = null, enabled = []) {
+  if (feature?.id === "barbaro-cammino-dell-araldo-della-tempesta-anima-tempestosa"
+    && enabled.some(f=>f.id==="barbaro-cammino-dell-araldo-della-tempesta-aura-tempestosa-mare"))
+    return {modes:{swim:{grantMeters:9}},label:"Anima Tempestosa · Mare"};
   if (feature?.id === "barbaro-movimento-veloce" && profile?.barbarianEquipment === "heavy") return null;
   const activation = String(feature?.activation?.primary || "")
     .trim()

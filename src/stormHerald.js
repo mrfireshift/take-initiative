@@ -38,3 +38,16 @@ export function stormPulseChanges({choice,amount,dice},targets,{roll,save}) {
     return {item,mode,change};
   });
 }
+
+export const STORM_SOUL=HERALD+"-anima-tempestosa";
+
+export function stormEnvironment(enabled) {
+  const choices=["deserto","mare","tundra"].filter(choice=>enabled.some(f=>f.id===STORM_AURA+"-"+choice));
+  return choices.length===1 ? choices[0] : "";
+}
+
+export const stormSoulNotes={
+  deserto:"Resistenza al fuoco e protezione dal caldo estremo. Tocca un oggetto infiammabile che altri non indossano né trasportano.",
+  mare:"Resistenza al fulmine, respirazione sott’acqua e velocità di nuotare 9 m.",
+  tundra:"Resistenza al freddo e protezione dal freddo estremo. Tocca un cubo d’acqua di 1,5 m senza creature. Il ghiaccio dura 10 round.",
+};
