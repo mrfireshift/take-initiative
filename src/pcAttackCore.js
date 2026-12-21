@@ -6,6 +6,7 @@
 // Phase 3A adds the activations on a hit (pcAttackActivationCatalog.js): the class feature's resource, its die,
 // its save and its pill, committed with the attack.
 import { ZEALOUS, DIVINE_FURY, ZEALOT, divineRider, divineRollBlocker } from "./zealot.js";
+import { aimReady } from "./rogueAim.js";
 import { SNEAK, sneakRollError, sneakHint } from "./rogueAttack.js";
 import { PROTECTORS } from "./ancestralGuardian.js";
 import { WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
@@ -2072,6 +2073,8 @@ export function buildPcAttackMutation({
   })) : [];
   if (naturalHeal) newUses.push({riderId:BITE,turnKey:turn.turnKey});
   const riderUses = [...currentRiderUses(sourceMeta, turn?.turnKey), ...newUses, ...activationPlan.uses];
+  if (aimReady(sourceItem,turn?.turnKey) && pcAttackOutcomesFor(attack).includes("miss"))
+    monk.next={...(monk.next || sourceMeta.pcAttackState.monkTurn),bonus:"aim",aimUsed:true};
   const state = {
     version: PC_ATTACK_STATE_VERSION,
     lastAttack: {

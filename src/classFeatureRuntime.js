@@ -39,6 +39,7 @@ import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { PRESENCE, IMMUNE, checkPresenceTarget, presenceCheck } from "./berserker.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
 import { wildWeapons } from "./wildWeapon.js";
+import { AIM, hasMoved } from "./rogueAim.js";
 import { UNSTABLE, CONTROLLED, controlledError, AWARENESS, BOLSTER, bolsterRecipientPool, magicSchool, WILD_SURGE, WILD_REPEAT } from "./barbarianWild.js";
 import { FORM, HUNT, TAIL, SOUL, ADAPTATIONS, beastChoice, jumpId, soulName, soulRest } from "./beastForm.js";
 import { POUNCE } from "./barbarianOptions.js";
@@ -374,7 +375,8 @@ function classFeatureNotice(message) {
 }
 
 // Same local movement snapshot as the floor transfer. With tracking off the table confirms the cost.
-async function requireSwapMovement(turnKey) {
+async function readTurnMovement(turnKey) {
+  if (!OBR.broadcast?.onMessage || !OBR.broadcast?.sendMessage) return null;
   const channel=ID+"/speed-state";
   const snapshot=await new Promise(resolve=>{
     const finish=data=>{clearTimeout(timer); off(); resolve(data);};
@@ -384,6 +386,11 @@ async function requireSwapMovement(turnKey) {
     });
     void OBR.broadcast.sendMessage(channel,{type:"request-speed-state",turnKey},{destination:"LOCAL"}).catch(()=>finish(null));
   });
+  return snapshot;
+}
+
+async function requireSwapMovement(turnKey) {
+  const snapshot=await readTurnMovement(turnKey);
   if (snapshot?.available && (snapshot.blocked || snapshot.remainingMeters<1.5))
     throw new Error("Scambio richiede 1,5 m di movimento residuo.");
 }
@@ -3155,6 +3162,12 @@ export async function activateClassFeature({
   // Activating the spirit grants Dash. Only the Dash itself costs a bonus action.
   const monk = feature.id===EAGLE_SPIRIT ? null : monkBonusPlan(sourceItem, turnState.state, feature.id);
   if (monk?.reason) throw new Error(monk.reason);
+  if (feature.id===AIM) {
+    if (!monk || !turnState.turnKey) throw new Error("Mira Stabile richiede il tuo turno.");
+    const snapshot=await readTurnMovement(turnState.turnKey);
+    if (hasMoved(sourceItem,turnState.turnKey) || (snapshot?.available && snapshot.totalMeters>0))
+      throw new Error("Mira Stabile va usata prima del movimento.");
+  }
   if (feature.id==="barbaro-ira" && monk && getEnabledClassFeatures(profile).some(f=>f.id===POUNCE))
     monk.next.instinctivePounce=true;
   if (feature.id===BOND && monk) monk.next.bondedWeaponId=weaponId;
@@ -3251,7 +3264,7 @@ export async function activateClassFeature({
       kind: "class-feature",
       label: backlash ? "Reazione Instabile · "+(backlash.trigger==="damage"?"danno subito":"TS fallito") : `Capacità: ${feature.name}`,
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(backlash || stone || reckless || presence || actionPatch || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(backlash || stone || reckless || presence || actionPatch || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS,AIM].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,

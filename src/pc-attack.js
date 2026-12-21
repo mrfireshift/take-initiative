@@ -11,6 +11,7 @@ import { naturalAttack } from "./beastForm.js";
 import { KNOWLEDGE, primalSkills } from "./barbarianOptions.js";
 import { strengthCheckNote } from "./characterDerivedStatsCore.js";
 import { classSaveNote, brutalDice } from "./barbarianCore.js";
+import { aimReady } from "./rogueAim.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { fightingStyleDamage, greatWeaponDice, rollGreatWeapon } from "./fightingStyle.js";
 import { accuracyAvailable, kenseiBonus, kenseiShot, parryWeapons } from "./monkKensei.js";
@@ -2774,6 +2775,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     $("pc-attack-subtitle").textContent=pickerNamesEntry?"":line([named || action?.label,...(attack?.cantrip?["Trucchetto"]:[]),...(attack?.spell?[`Incantesimo di ${attack.spell.level}° livello`]:[])]);
     // What the roll needs, right above the damage it leads to.
     if(attackFacts) attackFacts.textContent=line([...(area.length?area:[saveLabel || (attack?.spell?.delivery==="auto"?"Senza tiro per colpire":pickerNamesRange?"":RANGE_LABELS[attack?.range]) || ""]),
+      ...(attack && pcAttackOutcomesFor(attack).includes("miss") && aimReady(presentation?.item,currentInitiativeTurnKey(presentation?.turnState))
+        ? ["Vantaggio · Mira Stabile"] : []),
       ...(attack?.range==="melee" && !saveLabel && !attack?.area &&
         presentation?.item?.metadata?.[META_KEY]?.conditions?.instances?.some(c=>c.active!==false && c.effectId===SHADOW_STEP)
           ? ["Vantaggio · Passo dell’Ombra"] : []),

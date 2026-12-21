@@ -20,7 +20,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 |---|---|---|
 | L0 | Completato | Censimento delle tre fonti e percorso di prova. |
 | L1 | Completato | Maestria, Gergo Ladresco, Dote Affidabile, competenze del Bardo e Survivalista. |
-| L2 | L2a completato | Attacco Furtivo, Azione Scaltra e Mira Stabile. Arma, distanza, dadi, turno di reazione e movimento. |
+| L2 | Completato (L2a–L2b) | Attacco Furtivo, Azione Scaltra e Mira Stabile. Arma, distanza, dadi, turno di reazione e movimento. |
 | L3 | Aperto | Schivata Prodigiosa, Elusione, Percezione Cieca, Mente Sfuggente, Inafferrabile e Colpo di Fortuna. Controllare anche soglie e aumenti. |
 | L4 | Aperto | [Furfante](https://dnd5e.wikidot.com/rogue:thief). Azioni sugli oggetti, scalata, salto, furtività e secondo turno nel primo round. |
 | L5 | Aperto | [Assassino](https://dnd5e.wikidot.com/rogue:assassin). Competenze, identità, ordine di iniziativa, sorpresa confermata, critico e TS per il raddoppio dei danni. |
@@ -43,3 +43,9 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 - In **Modifica → Attacchi** si indica se l’arma è accurata, a distanza o di altro tipo. La [console](../../src/rogueAttack.js) esclude i colpi senz’armi, le armi naturali della Bestia, le armi dichiarate non idonee e le azioni prive di tiro per colpire. Per gli attacchi importati senza proprietà chiede di controllare l’arma al tavolo.
 - La console segnala un altro nemico del bersaglio entro 1,5 m, se la misura è disponibile e la creatura può agire. Il tavolo verifica vantaggio e svantaggio. Il controllo finale applica i limiti dei d6 anche sul critico e conserva la possibilità di un altro Furtivo nel turno altrui.
 - [Prove](../../test/rogueAttack.test.js) e verifica su Chrome nel VTT. La console ha riconosciuto il secondo nemico, rifiutato 20 su 3d6 e sottratto 15 PF per 5 danni base e 10 di Furtivo. Entrambe le build riuscite. Su 7858 test, Owlbear ne supera 7849 e ne salta 9, VTT ne supera 7857 e ne salta uno.
+
+## L2b · Azioni bonus e Mira Stabile
+
+- L’opzione di [Tasha](https://dnd5e.wikidot.com/rogue) porta il catalogo del Ladro a 64 voci. Dal 3° livello, [Mira Stabile](../../src/rogueAim.js) controlla turno, azione bonus e movimento registrato. Il comando conferma l’assenza di movimento al tavolo se la misura manca. Azione Scaltra e Maestro di Tattiche condividono la stessa azione bonus.
+- Il primo attacco del turno consuma il beneficio anche quando manca. La velocità rimane zero fino a fine turno, inclusi Scatto e volo. [Prove](../../test/rogueAim.test.js) di movimento, consumo e annullamento. In Chrome nel VTT un Ladro di 5° ha usato il vantaggio e inflitto 15 danni conservando il vincolo al movimento.
+- Entrambe le build riuscite. Su 7861 test, Owlbear ne supera 7852 e ne salta 9, VTT ne supera 7860 e ne salta uno.

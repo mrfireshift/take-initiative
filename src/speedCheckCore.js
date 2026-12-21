@@ -28,21 +28,23 @@ export function climbingMovementCostMultiplier(climbing, movementModes = []) {
 
 export function buildSpeedCheckSnapshot(state, enabled = true, movementLimited = false) {
   const source = state && typeof state === "object" ? state : {};
-  const speedMeters = Math.max(0, Number(source.speedMeters) || 0);
-  const baseSpeedMeters = Math.max(0, Number(source.baseSpeedMeters ?? speedMeters) || 0);
+  const aim=source.steadyAim===true;
+  const ordinarySpeed=Math.max(0,Number(source.speedMeters)||0);
+  const speedMeters=aim ? 0 : ordinarySpeed;
+  const baseSpeedMeters = Math.max(0, Number(source.baseSpeedMeters ?? ordinarySpeed) || 0);
   const completedCycles = Math.max(0, Math.floor(Number(source.cycle) || 0));
   const usedMeters = Math.max(0, Number(source.cycleMeters) || 0) + Math.max(0, Number(source.actionCostMeters) || 0);
   const dashCount = Math.max(0, Math.floor(Number(source.dashCount) || 0));
   const bonusMeters = Math.max(0, Number(source.bonusMeters) || 0);
-  const effectiveBonusMeters = source.blocksSpeedBonuses ? 0 : bonusMeters;
+  const effectiveBonusMeters = aim || source.blocksSpeedBonuses ? 0 : bonusMeters;
   const movementModes = (Array.isArray(source.movementModes) ? source.movementModes : [])
     .map((entry) => ({
       id: String(entry?.id || ""),
       label: String(entry?.label || ""),
       baseSpeedMeters: Math.max(0, Number(entry?.baseSpeedMeters) || 0),
-      speedMeters: Math.max(0, Number(entry?.speedMeters) || 0),
-      blocked: entry?.blocked === true,
-      blocksSpeedBonuses: entry?.blocksSpeedBonuses === true,
+      speedMeters: aim ? 0 : Math.max(0, Number(entry?.speedMeters) || 0),
+      blocked: aim || entry?.blocked === true,
+      blocksSpeedBonuses: aim || entry?.blocksSpeedBonuses === true,
       reasons: Array.isArray(entry?.reasons) ? [...entry.reasons] : [],
       summary: String(entry?.summary || ""),
     }))
@@ -60,7 +62,7 @@ export function buildSpeedCheckSnapshot(state, enabled = true, movementLimited =
     || movementModes.some((entry) => entry.baseSpeedMeters > 0)
     || baseSpeedMeters > 0;
   const available = !!enabled && !source.disabled && hasMovementModes;
-  const totalMeters = (completedCycles * speedMeters) + usedMeters;
+  const totalMeters = (completedCycles * ordinarySpeed) + usedMeters;
   // Movement on entering Rage is separate from speed, so Dash never doubles it.
   const pounce = source.instinctivePounce && !source.blocked ? speedMeters / 2 : 0;
   const allowanceMeters = speedMeters * (1 + dashCount) + effectiveBonusMeters + pounce;
@@ -98,8 +100,8 @@ export function buildSpeedCheckSnapshot(state, enabled = true, movementLimited =
     dashCount,
     bonusMeters,
     effectiveBonusMeters,
-    blocked: !!source.blocked,
-    blocksSpeedBonuses: !!source.blocksSpeedBonuses,
+    blocked: aim || !!source.blocked,
+    blocksSpeedBonuses: aim || !!source.blocksSpeedBonuses,
     prone: !!source.prone,
     movementCostMultiplier: Math.max(1, Number(source.movementCostMultiplier) || 1),
     movementImmunities: Array.isArray(source.movementImmunities)
@@ -108,7 +110,8 @@ export function buildSpeedCheckSnapshot(state, enabled = true, movementLimited =
     directionalCostModifiers: Array.isArray(source.directionalCostModifiers)
       ? source.directionalCostModifiers.map((modifier) => ({ ...modifier }))
       : [],
-    conditionSummary: pounce ? [source.conditionSummary,"Balzo Istintivo +"+pounce.toLocaleString("it")+" m all’ingresso in Ira"].filter(Boolean).join(" · ")
+    conditionSummary: aim ? [source.conditionSummary,"Mira Stabile · velocità 0"].filter(Boolean).join(" · ")
+      : pounce ? [source.conditionSummary,"Balzo Istintivo +"+pounce.toLocaleString("it")+" m all’ingresso in Ira"].filter(Boolean).join(" · ")
       : String(source.conditionSummary || ""),
     conditionReasons: Array.isArray(source.conditionReasons) ? [...source.conditionReasons] : [],
     completedCycles,
