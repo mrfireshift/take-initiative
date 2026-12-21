@@ -57,9 +57,9 @@ export const PC_ATTACK_RIDERS = Object.freeze([
     requires: Object.freeze({ targetCondition: "Maledizione della Lama del Sortilegio" }) }),
   Object.freeze({ id: "warlock-suppliche-occulte-succhiavita", label: "Succhiavita", dice: Object.freeze({ ability: "cha", minimum: 1 }),
     type: "necrotic", limit: null, auto: true }),
-  // Phase 3A: Giant's Might (Rune Knight) while active, once per turn: 1d6, 1d8 from 10th, 1d10 from 18th level.
+  // Phase 3A: Giant's Might (Rune Knight) while active, once on the fighter's own turn: 1d6, 1d8 from 10th, 1d10 from 18th level.
   Object.freeze({ id: "guerriero-cavaliere-runico-potenza-del-gigante", label: "Potenza del Gigante",
-    dice: Object.freeze({ table: Object.freeze({ 3: "1d6", 10: "1d8", 18: "1d10" }) }), type: "weapon", limit: ONCE_PER_TURN,
+    dice: Object.freeze({ table: Object.freeze({ 3: "1d6", 10: "1d8", 18: "1d10" }) }), type: "weapon", limit: ONCE_PER_OWN_TURN,
     requires: Object.freeze({ activeFeatureId: "guerriero-cavaliere-runico-potenza-del-gigante" }) }),
   // 3B-1: Dread Ambusher (Gloom Stalker): the extra attack of the first turn deals 1d8 more, while its pill is active.
   Object.freeze({ id: "ranger-cacciatore-delle-tenebre-imboscata-terrificante", label: "Imboscata Terrificante", dice: Object.freeze({ fixed: "1d8" }),

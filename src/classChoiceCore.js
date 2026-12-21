@@ -4,6 +4,7 @@ import { getAvailableClassFeatures, getClassFeatureDefinition } from "./classFea
 import { featChosenOptionIds, featGrantedSpells, ADEPT_ABILITIES } from "./featCatalog.js";
 import { sanitizeCharacterBuild } from "./classFeatureCore.js";
 
+import { CARVER } from "./runeKnight.js";
 import { needsCourtSave } from "./characterDerivedStatsCore.js";
 import { COURT, SAMURAI_SKILL, CAVALIER_SKILL, LORE, ARCANE_SHOT, STYLE, TECHNIQUE } from "./classProgression.js";
 import { INVOCATIONS, PACT } from "./warlockOptions.js";
@@ -13,6 +14,7 @@ const limits = new Map([
   [INVOCATIONS, [2, 2, 5, 7, 9, 12, 15, 18]],
   [PACT, [3]],
   [LORE,[3,3]],
+  [CARVER,[3,3,7,10,15]],
   [SAMURAI_SKILL,[3]],
   [COURT,[7]],
   [CAVALIER_SKILL,[3]],

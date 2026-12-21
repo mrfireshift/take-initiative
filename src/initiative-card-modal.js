@@ -142,6 +142,7 @@ import { KNOW, RELENTLESS, comparisons, compareEnemy, maneuverForm, relentlessOp
 import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
+import { FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
 import { LAST_STAND, TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
 import { monkExpansionCoverage } from "./monkCoverage.js";
@@ -3296,9 +3297,17 @@ function renderClassFeatures() {
   ));
   const checks=physicalChecks(profile,enabled);
   const checkNotes=[];
+  const currentMeta=item?.metadata?.[META_KEY];
+  if (runeActive(currentMeta,GIANT)) checkNotes.push("Potenza del Gigante · vantaggio a prove e TS su Forza.");
+  if (runeActive(currentMeta,FROST)) {
+    const values=["str","con"].map(key=>[key==="str"?"For":"Cos",abilityModifier(profile.abilityModifiers,key)])
+      .map(([label,mod])=>label+" "+(mod===null?"—":signedText(mod+2)));
+    checkNotes.push("Runa del Gelo · prove base "+values.join(", ")+". +2 incluso nei TS.");
+  }
   if (checks) {
     const signed=n=>n===null?"—":n>=0?"+"+n:String(n);
-    const values=["For "+signed(checks.str),"Des e iniziativa "+signed(checks.dex),"Cos "+signed(checks.con)];
+    const values=["For "+signed(frostBonus(currentMeta,"str",checks.str)),"Des e iniziativa "+signed(checks.dex),
+      "Cos "+signed(frostBonus(currentMeta,"con",checks.con))];
     if (checks.jack) values.push("Int "+signed(checks.int),"Sag "+signed(checks.wis),"Car "+signed(checks.cha));
     checkNotes.push("Prove senza competenza · "+values.join(", "));
     if (checks.jumpMeters!==null) checkNotes.push("Salto in lungo con rincorsa · "+signed(checks.jumpMeters).replace(".",",")+" m");
@@ -3698,6 +3707,10 @@ function renderClassFeatures() {
             const note = document.createElement("small");
             note.textContent = feature.id===HARM ? "In Attacchi scegli un colpo senz’armi e Mano del Dolore."
               : "Scegli la condizione con Mano Guaritrice oppure Avvelenato con Mano del Dolore.";
+            appendFeatureControl(note);
+          } else if (feature.id===FIRE) {
+            const note=document.createElement("small");
+            note.textContent="In Attacchi scegli Runa del Fuoco al colpo. L’uso si spende anche a TS superato.";
             appendFeatureControl(note);
           } else if (feature.id===LAST_STAND) {
             if (samuraiMarker(item)) {
@@ -6014,7 +6027,7 @@ function renderView() {
     const label = document.createElement("span");
     label.textContent = labels[key];
     const value = document.createElement("strong");
-    value.textContent = signedText(profile.savingThrows[key]);
+    value.textContent = signedText(frostBonus(item?.metadata?.[META_KEY],key,profile.savingThrows[key]));
     row.append(label, value);
     return row;
   }));

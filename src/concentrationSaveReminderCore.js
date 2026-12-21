@@ -1,4 +1,5 @@
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
+import { frostBonus } from "./runeKnight.js";
 import { samuraiMarker } from "./samuraiTurn.js";
 import { ID } from "./constants.js";
 import { readiedHoldName } from "./reactionTrackerCore.js";
@@ -25,7 +26,7 @@ function concentrationSaveBonus(item) {
   const meta = item?.metadata?.[META_KEY] || {};
   const card = meta.initiativeCard || {};
   const known = (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
-  if (known(card.savingThrows?.con)) return Math.trunc(Number(card.savingThrows.con));
+  if (known(card.savingThrows?.con)) return frostBonus(meta,"con",Math.trunc(Number(card.savingThrows.con)));
   const monster = text(meta.attitude).toLowerCase() !== "pc" && !!card[MONSTER_PROFILE_FIELD];
   return monster && known(card.abilityModifiers?.con) ? Math.trunc(Number(card.abilityModifiers.con)) : null;
 }

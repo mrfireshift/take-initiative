@@ -1,0 +1,85 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { reset,cleanup,token,items,meta,history,sdk } from "../test-support/sharedHpHarness.js";
+import { currentSceneEpoch } from "../src/sceneEpoch.js";
+import { classChoiceStatus } from "../src/classChoiceCore.js";
+import { classFeatureResourceStatus,getClassFeatureDefinition,CLASS_FEATURE_RESOURCE_POOLS } from "../src/classFeatureCatalog.js";
+import { concentrationSaveWarningsForItems } from "../src/concentrationSaveReminderCore.js";
+const {activateClassFeature,shortRestClassFeatureResources,resetClassFeatureResources}=await import("../src/classFeatureRuntime.js");
+const {buildPcAttackMutation,pcAttackTargetSaveBonus}=await import("../src/pcAttackCore.js");
+const {runEffectsMutation,requireAppliedEffectsMutation}=await import("../src/effectsMutations.js");
+test.after(cleanup);
+const knight="guerriero-cavaliere-runico",carver=knight+"-intagliatore-di-rune",giant=knight+"-potenza-del-gigante";
+const all=["del-fuoco","del-gelo","della-pietra","delle-nuvole","delle-colline","delle-tempeste"].map(k=>carver+"-runa-"+k);
+const [fire,frost,stone,cloud,hill,storm]=all;
+const sword={id:"sword",kind:"attack",targetMode:"selection",label:"Spada",range:"melee",
+  components:[{id:"c1",type:"slashing",formula:"1d8+4"}]};
+const card=(level=15,runes=all)=>({characterBuild:[{classId:"guerriero",subclassId:knight,level}],
+  abilityModifiers:{str:4,con:2,wis:2},savingThrows:{con:7,str:9,wis:2},classFeaturesConfigured:true,
+  enabledClassFeatureIds:[carver,giant,knight+"-scudo-runico",...runes],quickActions:[sword]});
+const turn={order:["f","t","u"],current:0,round:2},stateKey="com.thebigpicture.initiative/state",off={...turn,current:1};
+const conc="com.thebigpicture.initiative/concentration";
+async function scene(level,extras={}) {
+  await reset([token("f",{initiativeCard:card(level),hp:18,hpMax:40,inInitiative:true,attitude:"pc",...extras}),
+    token("t",{hp:42,hpMax:42,attitude:"enemy",inInitiative:true}),token("u",{attitude:"ally",inInitiative:true})]);
+  await sdk.scene.setMetadata({[stateKey]:turn});
+}
+const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+const use=(featureId,extra={})=>activateClassFeature({sourceId:"f",featureId,...extra});
+const status=(id,c=meta("f").initiativeCard,state=meta("f").classFeatureState)=>
+  classFeatureResourceStatus(getClassFeatureDefinition(id),c,state).entries[0];
+const attack=(extra={})=>buildPcAttackMutation({action:sword,sourceItem:items[0],targetItem:items[1],turnState:turn,
+  outcome:"hit",componentAmounts:{c1:3},attackInstanceId:"hit",...extra});
+const apply=async p=>requireAppliedEffectsMutation(await runEffectsMutation(p.operations,p.options));
+const pills=id=>meta(id).conditions?.instances?.filter(c=>c.active!==false)||[];
+test("G9a · scelte e sei riserve indipendenti, soglie da Guerriero",()=>{
+  for (const [lv,limit] of [[3,2],[6,2],[7,3],[10,4],[14,4],[15,5],[20,5]]) {
+    const c=card(lv);
+    assert.equal(classChoiceStatus(c).get(carver).limit,limit);
+    assert.equal(classChoiceStatus(c).get(carver).count,lv<7?4:6);
+    if (lv===14) c.characterBuild.push({classId:"mago",level:5});
+    for (const id of all) {
+      assert.equal(CLASS_FEATURE_RESOURCE_POOLS.filter(p=>p.id===id+"-usi").length,1,id);
+      assert.equal(status(id,c,{}).current,lv<15?1:2,id);
+    }
+  }
+});
+test("G9a · Fuoco consuma anche a TS superato, catene soltanto se fallito, riposi e Annulla",async()=>{
+  await scene(15);
+  const chain=saveOutcome=>attack({activations:[{id:fire,type:"fire",amount:6,saveOutcome}],attackInstanceId:saveOutcome});
+  await apply(chain("passed"));
+  assert.equal(meta("t").hp,33);
+  assert.equal(status(fire).current,1);
+  assert.equal(status(frost).current,2);
+  assert.equal(pills("t").length,0);
+  await apply(chain("failed"));
+  assert.equal(status(fire).current,0);
+  assert.equal(pills("t")[0].condition,"Trattenuto");
+  assert.throws(()=>chain("passed"));
+  await undo();
+  assert.equal(status(fire).current,1);
+  await shortRestClassFeatureResources("f");
+  assert.equal(status(fire).current,2);
+  await scene(7);
+  await apply(chain("passed"));
+  await resetClassFeatureResources("f");
+  assert.equal(status(fire).current,1);
+});
+test("G9a · Gelo, +2 a Forza, Costituzione e concentrazione, incompatibilità fra azioni bonus",async()=>{
+  await scene(10,{[conc]:{web:{name:"Ragnatela",instanceId:"w",targets:["f"]}}});
+  await use(frost);
+  assert.equal(status(frost).current,0);
+  assert.equal(pcAttackTargetSaveBonus(items[0],"str"),11);
+  assert.equal(pcAttackTargetSaveBonus(items[0],"con"),9);
+  assert.equal(pcAttackTargetSaveBonus(items[0],"wis"),2);
+  assert.equal(meta("f").initiativeCard.savingThrows.str,9);
+  const [notice]=concentrationSaveWarningsForItems({items,changes:[{itemId:"f",damage:4}],eventId:"hit"});
+  assert.equal(notice.notice.saveHint.bonus,9);
+  for (const id of [giant,hill,storm]) await assert.rejects(use(id),/bonus/i);
+  await undo();
+  assert.equal(pcAttackTargetSaveBonus(items[0],"str"),9);
+  await use(giant);
+  const extra={riders:[{id:giant,amount:6,type:"slashing"}]};
+  assert.throws(()=>attack({...extra,turnState:off}),/turno/);
+  assert.ok(attack(extra));
+});

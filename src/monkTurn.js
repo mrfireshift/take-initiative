@@ -1,3 +1,4 @@
+import { GIANT, FROST, HILL, STORM } from "./runeKnight.js";
 import { samuraiExtraTurn } from "./samuraiTurn.js";
 import { markChoice } from "./cavalier.js";
 import { RALLY, COMMAND } from "./battleMaster.js";
@@ -18,7 +19,7 @@ import { monkSummary } from "./monkCore.js";
 
 const META = ID + "/meta";
 const FLURRY = "monaco-ki-raffica-di-colpi";
-const BONUS = new Map([[SPIRIT,"spirit"],[BOND,"bond"],[SECOND_WIND,"windHeal"],[ARMS,"astral"],[VISAGE,"astral"],[AWAKENED,"astral"],[ARC,"arc"],[SHIELD,"light"],[SHOT,"shot"],[SHARPEN,"sharpen"],[SHADOW_STEP,"shadow"],[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
+const BONUS = new Map([[GIANT,"giant"],[FROST,"frost"],[HILL,"hill"],[STORM,"storm"],[SPIRIT,"spirit"],[BOND,"bond"],[SECOND_WIND,"windHeal"],[ARMS,"astral"],[VISAGE,"astral"],[AWAKENED,"astral"],[ARC,"arc"],[SHIELD,"light"],[SHOT,"shot"],[SHARPEN,"sharpen"],[SHADOW_STEP,"shadow"],[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
 const has = (card,id) => getEnabledClassFeatures(card).some(f => f.id === id);
 const martial = card => card.monkEquipment === "martial" && has(card,"monaco-arti-marziali");
 

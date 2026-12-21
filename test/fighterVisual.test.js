@@ -352,6 +352,8 @@ test("from the sheet: the spent uses, the guards chosen on the map, the order of
 
 test("Giant's Might from the sheet: the clips say whether the token had room", async () => {
   fresh("knight");
+  const previous = scene.metadata[`${ID}/state`];
+  turnOf(["knight","ogre"]);
   const crowd = scene.items;
   await activateClassFeature({ sourceId: "knight", featureId: GIANT });
   await until(() => events.length === 1);
@@ -368,6 +370,7 @@ test("Giant's Might from the sheet: the clips say whether the token had room", a
   await until(() => events.length === 1);
   assert.deepEqual([events[0].mode, events[0].lifecycleId], ["end", instanceId]);
   scene.items = crowd;
+  scene.metadata[`${ID}/state`] = previous;
 });
 
 const attackWith = () => {

@@ -52,6 +52,7 @@ import { speciesNaturalWeaponActionId } from "./speciesNaturalWeaponCore.js";
 import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
+import { frostBonus } from "./runeKnight.js";
 import { warMagicTurn, flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkStrike } from "./monkTurn.js";
 import { commandDamage, maneuverBlocker, pushingAttack } from "./battleMaster.js";
 import { fightingStyleDamage } from "./fightingStyle.js";
@@ -103,7 +104,7 @@ export function pcAttackTargetSaveBonus(item, ability) {
   // Trasformazioni, lotto W3b (G26): a creature in a form saves with the form's physical abilities.
   const card = transformedCardView(meta.initiativeCard || {}, activeTransformation(meta));
   const save = Number(card.savingThrows?.[ability]);
-  if (card.savingThrows?.[ability] !== null && card.savingThrows?.[ability] !== undefined && Number.isFinite(save)) return Math.trunc(save);
+  if (card.savingThrows?.[ability] !== null && card.savingThrows?.[ability] !== undefined && Number.isFinite(save)) return frostBonus(meta,ability,Math.trunc(save));
   const modifier = Number(card.abilityModifiers?.[ability]);
   const npc = String(meta.attitude || "").trim().toLowerCase() !== "pc" && !!card[MONSTER_PROFILE_FIELD];
   return npc && card.abilityModifiers?.[ability] !== null && card.abilityModifiers?.[ability] !== undefined && Number.isFinite(modifier) ? Math.trunc(modifier) : null;

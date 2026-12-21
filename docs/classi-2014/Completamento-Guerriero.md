@@ -22,7 +22,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G6 | Completato (G6a–G6b) | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Completato (G7a–G7c) | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
 | G8 | Completato (G8a–G8b) | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
-| G9 | Aperto | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
+| G9 | G9a completato | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
 | G10 | Aperto | Ricontrollo delle tre fonti, multiclasse, importazione, riposi, Annulla e dubbi da discutere a fine revisione. |
 
 ## G1 · Classe e progressioni comuni
@@ -144,3 +144,10 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - Un solo comando spende reazione e uso e apre un conteggio separato di attacchi e azione bonus. Al tavolo si interrompe il turno corrente. Il GM conclude il turno extra in Capacità prima di riprendere l’iniziativa. I danni a zero contano per i fallimenti. Con la registrazione diretta resta attivo il TS di concentrazione. Alla chiusura si verifica se il Samurai è stato curato o è morto.
 - [Prove](../../test/samurai.test.js) di PF temporanei, morte istantanea, concentrazione, terzo fallimento, cura, interruzione del proprio turno e Annulla. In Chrome su host VTT di prova il Samurai a 0 PF ha registrato Attacco 1/3 durante il turno avversario. Alla chiusura sono comparsi Privo di sensi e Prono.
 - Entrambe le build riuscite. Su 7721 test, Owlbear ne supera 7712 e ne salta 9, VTT ne supera 7720 e ne salta uno.
+
+## G9a · Intagliatore di Rune e Potenza del Gigante
+
+- [Cavaliere Runico di Tasha](https://dnd5e.wikidot.com/fighter:rune-knight) · 2/3/4/5 rune ai livelli 3/7/10/15. Si segna in scheda quale oggetto si porta. Sei riserve separate da uno o due usi dal 15° livello da Guerriero. Recupero al riposo breve e lungo.
+- Gelo aggiunge 2 ai TS di Forza e Costituzione mostrati in scheda, gruppo, attacchi e concentrazione, con le prove in Capacità. Condivide l’azione bonus con Colline, Tempeste e Potenza del Gigante. Il danno del Gigante vale una volta nel proprio turno. Fuoco consuma anche su TS superato. Restano i promemoria di danno e TS delle catene, le resistenze di Colline e la crescita se c’è spazio.
+- [Prove](../../test/runeKnight.test.js) di progressione, multiclasse, CD, uso, Annulla e riposi. In Chrome su host VTT di prova un Guerriero di livello 18 usa Gelo e Fuoco. Le due riserve passano ciascuna a 1/2. Fallito il TS Forza CD 17, il bersaglio è Trattenuto e passa da 30 a 16 PF.
+- Entrambe le build riuscite. Su 7724 test, Owlbear ne supera 7715 e ne salta 9, VTT ne supera 7723 e ne salta uno.
