@@ -967,7 +967,8 @@ export function bootBossActions(documentRef=document, overrides={}) {
     try {
       if(attackerId) await Promise.resolve(api.player?.select?.([attackerId],true)).catch(()=>{});
       const {openPcAttackConsoleForActor}=await import("./pcAttackLauncher.js");
-      await openPcAttackConsoleForActor(candidate.reactorId,candidate.reactionId==="berserker-retaliation"?attackerId:"");
+      await openPcAttackConsoleForActor(candidate.reactorId,candidate.reactionId==="berserker-retaliation"?attackerId:"",
+        candidate.reactionId==="giant-killer"?attackerId:"");
       setStatus(`${candidate.reactorName} · ${candidate.label}: nella console attacchi, fuori turno.`,"ok");
     } catch(error) {setStatus(String(error?.message || error),"error");}
   }

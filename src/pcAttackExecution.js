@@ -2,6 +2,7 @@ import { classFeatureTargetWithinRange } from "./classFeatureCore.js";
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { WAILS, wailsInRange } from "./phantom.js";
 import { STRIKE } from "./psiWarrior.js";
+import { hordeDistance } from "./rangerHunter.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import { beastAttack, naturalAttack } from "./beastForm.js";
 import { isBlade } from "./soulknife.js";
@@ -397,6 +398,13 @@ export function createPcAttackRuntime({
           await spendDamageReactions(request.damageReactions,plan,scope,
             rangedWeapon(action) && !request.attackMode && !request.weaponCantrip ? targetId : "",
             pcAttackOutcomesFor(pcAttackResolvedAction(action,request.spellId,request.attackMode)).includes("miss"));
+        if (request.monkMode==="horde") {
+          const firstId=scope.item.metadata[ID+"/meta"].pcAttackState.lastAttack.targetId;
+          const [[first],dpi,scale]=await Promise.all([api.scene.items.getItems([firstId]),api.scene.grid.getDpi(),api.scene.grid.getScale()]);
+          if (!scope.isCurrent()) throw new Error("Scena cambiata. Riapri l’attacco.");
+          hordeDistance(scope.item,first,targetItem,action,reactionDistanceFunction({dpi,scale,squares:true}),
+            reactionDistanceFunction({dpi,scale,squares:action.range==="melee"}));
+        }
         if (isBlade(action.id)) {
           const melee=action.range==="melee";
           const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
@@ -444,12 +452,12 @@ export function createPcAttackRuntime({
           const move=getPcAttackActivation(entry.id);
           return move?.group==="manovra" && move.requires?.reaction;
         });
-        const retaliation=request.monkMode==="retaliation";
+        const retaliation=["retaliation","giant-killer"].includes(request.monkMode);
         if (retaliation) {
           const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
           if (!scope.isCurrent()) throw new Error("Scena cambiata. Riapri l’attacco.");
           const distance=reactionDistanceFunction({dpi,scale,squares:true})(scope.item,targetItem);
-          if (!Number.isFinite(distance) || distance>1.5) throw new Error("Ritorsione richiede un bersaglio entro 1,5 m.");
+          if (!Number.isFinite(distance) || distance>1.5) throw new Error((request.monkMode==="giant-killer"?"Uccisore di Giganti":"Ritorsione")+" richiede un bersaglio entro 1,5 m.");
         }
         const reaction=spendAttackReaction(scope.item,plan,scope.turnState,forcedReaction || request.useReaction===true,retaliation);
         if (retaliation && !reaction?.spent) throw new Error("Reazione non disponibile.");

@@ -20,10 +20,10 @@ export async function openPcAttackPopover(sourceId, actionId, spellId = "") {
 }
 
 // The console for the actor's turn (pcAttackTurnController.js): no action, the console opens on the last attack.
-export async function openPcAttackConsoleForActor(sourceId,retaliation="") {
+export async function openPcAttackConsoleForActor(sourceId,retaliation="",giantKiller="") {
   if(!sourceId || String(sourceId).startsWith("__") || String(sourceId).includes("::")) return;
   if(await OBR.player.getRole()!=="GM") return;
-  await openPcAttackQuery(new URLSearchParams({source:String(sourceId),...(retaliation?{retaliation:String(retaliation)}:{})}));
+  await openPcAttackQuery(new URLSearchParams({source:String(sourceId),...(retaliation?{retaliation:String(retaliation)}:{}),...(giantKiller?{giantKiller:String(giantKiller)}:{})}));
 }
 
 // The console on one entry of its picker (its key, as pcAttackPickerEntries makes it: "feature::<id>"), asked from

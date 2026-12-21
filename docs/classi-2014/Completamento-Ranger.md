@@ -24,7 +24,7 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 | R2 | Completato | Consapevolezza Primordiale. Verificare slot, azione, durata, ambiente e tipi percepiti, con conferma del GM per le presenze fuori mappa. Controllare incantesimi, stili, aumenti e Attacco Extra. |
 | R3 | Completato | Andatura sul Territorio, mimetizzazione, Svanire, Sensi Ferini. Verificare terreno, cause di interruzione, azione bonus e distinzione tra invisibile e nascosto. |
 | R4 | Completato | Sterminatore di Nemici. Un impiego nel proprio turno sul bersaglio adatto, per colpire o per i danni. Annullamento e interazione con la sostituzione di Tasha. |
-| R5 | Aperto | [Cacciatore](https://dnd5e.wikidot.com/ranger:hunter). Quattro scelte esclusive, attacchi condizionati, difese successive, multiattacco, reazioni ed Elusione. |
+| R5 | R5a–R5b completati | [Cacciatore](https://dnd5e.wikidot.com/ranger:hunter). Quattro scelte esclusive, attacchi condizionati, difese successive, multiattacco, reazioni ed Elusione. |
 | R6 | Aperto | [Signore delle Bestie](https://dnd5e.wikidot.com/ranger:beast-master) del PHB. Legame, bonus e PF del compagno, comandi, movimento, reazioni, progressione 3/7/11/15, condivisione delle magie, sostituzione, cambio scena e recupero. |
 | R7 | Aperto | [Cacciatore delle Tenebre](https://dnd5e.wikidot.com/ranger:gloom-stalker). Primo turno, iniziativa, movimento, attacco in più, oscurità, TS, recupero di un mancato e reazione. |
 | R8 | Aperto | [Viandante dell’Orizzonte](https://dnd5e.wikidot.com/ranger:horizon-walker) e [Uccisore di Mostri](https://dnd5e.wikidot.com/ranger:monster-slayer). Marchi, danni, conversione di tipo, teletrasporti, informazioni, difese e interruzioni. |
@@ -66,3 +66,9 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 - [Sterminatore di Nemici](../../test/rangerSlayer.test.js) controlla il livello da Ranger, il turno e il nemico prescelto. In assenza del tipo della creatura chiede conferma. Consente di aggiungere Saggezza al tiro per colpire oppure ai danni, una volta nel proprio turno. Con CA nota verifica anche un tiro corretto che continua a mancare. Il bonus ai danni precede la resistenza e resta singolo sui critici.
 - Le prove includono il cambio di bersaglio, l’annullamento e la disattivazione. R9 verificherà la sostituzione del Nemico Prescelto.
 - Entrambe le build riuscite. Su 8010 test, Owlbear ne supera 8001 e ne salta 9, VTT ne supera 8009 e ne salta uno.
+
+## R5a–R5b · Preda del Cacciatore
+
+- Devastatore dell’Orda offre un altro attacco con la stessa arma, anche dopo un mancato. Verifica turno, uso precedente, secondo bersaglio, distanza di 1,5 m dal primo e portata dell’arma. Per un’arma a distanza senza gittata salvata chiede conferma.
+- Uccisore di Giganti compare tra le [reazioni](../../test/reactionCandidates.test.js) dopo un attacco a segno o mancato da una creatura di taglia Grande o superiore entro 1,5 m. Le console riaprono il contrattacco sul responsabile. Se manca la taglia, il GM la conferma insieme alla visibilità.
+- Le [prove della console](../../test/pcAttackExecutionIntegration.test.js) verificano anche l’uso della reazione nel proprio turno e l’annullamento. Entrambe le build riuscite. Su 8013 test, Owlbear ne supera 8004 e ne salta 9, VTT ne supera 8012 e ne salta uno.

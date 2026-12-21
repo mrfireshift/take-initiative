@@ -9,6 +9,7 @@ import { spellCastWithOneAction } from "./spellCastPhaseCore.js";
 import { RAPID, SPIRIT, CURVE, CHARGE, IMPROVED_MAGIC, WAR_MAGIC, BOND, SECOND_WIND, SURGE } from "./classProgression.js";
 import { HAND, TRICK } from "./arcaneTrickster.js";
 import { SOUL_POWER, SOUL_DICE, PSI_TELEPORT, GUIDED, soulDie, BLADES, bladeId, isBlade, isSecondBlade } from "./soulknife.js";
+import { HUNTER, HORDE, hordeAttack, GIANT_KILLER, giantSize } from "./rangerHunter.js";
 import { GHOST_WALK } from "./phantom.js";
 import { ELEGANT, DETAILS } from "./rogueOptions.js";
 import { STUDY } from "./rogueInquisitive.js";
@@ -91,6 +92,7 @@ export function attackFocus(item,target,focus,outcome,rollsToHit,attack=null) {
 export function canCountAttacks(card) {
   return !!card?.characterBuild?.some(c=>["monaco","guerriero"].includes(c.classId)) || monkAttackLimit(card)>1
     || suddenStrike(card) || has(card,BLADES)
+    || !!card?.characterBuild?.some(c=>c.subclassId===HUNTER && c.level>=3) && (has(card,HORDE) || has(card,GIANT_KILLER))
     || !!card?.characterBuild?.some(c=>c.subclassId===BEAST && c.level>=3) && has(card,FORM)
     || !!card?.characterBuild?.some(c=>c.subclassId==="barbaro-cammino-del-berserker" && c.level>=3) && (has(card,BERSERKER_FRENZY) || has(card,RETALIATION));
 }
@@ -250,6 +252,15 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     if (!["attack","surge","rapid","rapid-surge","rapid-extra"].includes(mode))
       return {reason:"Registra la Lama Psichica come azione Attacco."};
   } else if (mode==="blade") return {reason:"Serve la seconda Lama Psichica."};
+  if (mode==="giant-killer") {
+    if (!state.turnKey || !has(card,GIANT_KILLER) || !targetItem || targetId===item.id ||
+        outside || attack.spellAttack || attack.source || attack.save || attack.spell || attack.cantrip || attack.mode)
+      return {reason:"Uccisore di Giganti richiede un attacco con arma contro l’attaccante."};
+    if (giantSize(targetItem)===false) return {reason:"L’attaccante deve essere Grande o di taglia superiore."};
+    const conditions=Array.isArray(meta.conditions)?{instances:meta.conditions}:meta.conditions;
+    if (reactionBlocked(conditions) || hasReactionUsed(conditions)) return {reason:"Reazione non disponibile."};
+    return {label:"Uccisore di Giganti · reazione",...(own && state.immediate?{next:{...state,immediate:false}}:{})};
+  }
   if (mode==="retaliation") {
     if (!state.turnKey || !has(card,RETALIATION) || !targetId || targetId===item.id)
       return {reason:"Ritorsione richiede in iniziativa la creatura che ti ha inflitto danni."};
@@ -263,6 +274,10 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
   if (!own) return {reason:"Solo nel turno del personaggio."};
   if (outside || attack?.source || attack?.save || attack?.spell || attack?.cantrip || attack?.mode)
     return {reason:"Un incantesimo, una reazione o un attacco isolato non sono l’azione Attacco."};
+  if (mode==="horde") {
+    if (!has(card,HORDE) || [BOLT,ARMS].includes(attack.id)) return {reason:"Devastatore dell’Orda non disponibile."};
+    return hordeAttack(attack,state,meta.pcAttackState?.lastAttack,targetId);
+  }
   if (mode==="sudden") {
     if (!suddenStrike(card)) return {reason:"Colpo Improvviso non disponibile."};
     if (!state.attacks && !state.surgeAttacks) return {reason:"Usa prima l’azione Attacco."};
@@ -390,7 +405,7 @@ export function spiritAdvantage(item,attack,mode) {
 }
 
 export function monkAttackChoices(item, turnState, attack, targetItem = null) {
-  return ["attack","blade","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table","sudden","frenzy","retaliation"].flatMap(id => {
+  return ["attack","blade","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table","horde","sudden","frenzy","giant-killer","retaliation"].flatMap(id => {
     const plan = monkAttackPlan(item,turnState,attack,id,false,targetItem?.id,targetItem);
     return plan.reason ? [] : [{id,label:plan.label}];
   });

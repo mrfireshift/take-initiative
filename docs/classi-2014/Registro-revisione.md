@@ -17,7 +17,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
 | Barbaro | [BA0–BA10](Completamento-Barbaro.md) conclusi. Sette cammini, 76 voci e 140 profili verificati. |
 | Ladro | [L0–L10](Completamento-Ladro.md) conclusi. Nove archetipi e 180 profili verificati. |
-| Ranger | [R0–R4](Completamento-Ranger.md) conclusi. Segue il Cacciatore. |
+| Ranger | [R0–R5b](Completamento-Ranger.md) conclusi. Seguono le difese del Cacciatore. |
 | Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
 | Bardo | Maestria condivisa con il Ladro in L1. Verificare Ispirazione, Segreti Magici e fonti degli incantesimi. |
 | Chierico | Verificare domini, Incanalare Divinità, distruzione dei non morti e riposi. |

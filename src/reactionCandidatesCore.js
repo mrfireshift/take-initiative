@@ -18,6 +18,7 @@ import { beastChoice, TAIL } from "./beastForm.js";
 import { beyondDeath } from "./zealot.js";
 import { astralState } from "./monkAstral.js";
 import { ID } from "./constants.js";
+import { giantSize } from "./rangerHunter.js";
 import { hasRagingSurge } from "./barbarianWild.js";
 import { rageCastingBlock } from "./barbarianRage.js";
 import { theftCastingBlock } from "./spellTheft.js";
@@ -209,6 +210,7 @@ function hasEnabledFeature(item, featureIds) {
 
 // The creatures of an attack the reactor protects with this entry (one candidate each).
 function protectedTargets(entry, reactor, attacker, targets, distance) {
+  if (entry.id==="giant-killer" && giantSize(attacker)===false) return [];
   if (entry.targetsHitCreature) return !attacker || reactor.id === attacker.id ? [] : targets.filter(target =>
     target.id !== reactor.id && within(distance, reactor, target, entry.rangeMeters) === true);
   if (entry.attackerRangeMeters !== null && entry.protects !== "other") {

@@ -1093,3 +1093,56 @@ test("L9i · Lame Psichiche in mischia e da lancio, seconda lama anche dopo un m
   assert.ok(!(await show("bonus-melee")).picker.some(entry=>entry.actionId===base+"-bonus-melee"));
   await assert.rejects(hit(thrown,{monkMode:"attack"}),/turno/);
 });
+
+test("R5a · Devastatore dell’Orda dopo un mancato, due distanze e un solo uso annullabile",async()=>{
+  const card=meta("aria").initiativeCard;
+  card.characterBuild=[{classId:"ranger",level:3,subclassId:"ranger-cacciatore"}];
+  card.classFeaturesConfigured=true;
+  card.enabledClassFeatureIds=["ranger-cacciatore-preda-del-cacciatore-devastatore-dell-orda"];
+  sceneItems.push({...clone(sceneItems[1]),id:"imp",name:"Imp",position:{x:800,y:20}});
+  const extra=(id,options={})=>attack({attackInstanceId:id,monkMode:"horde",targetId:"imp",...options});
+  await assert.rejects(extra("empty"),/stessa arma/);
+  await attack({attackInstanceId:"first",monkMode:"attack",outcome:"miss",componentAmounts:{}});
+  await assert.rejects(extra("same",{targetId:"ghoul"}),/diverso/);
+  await assert.rejects(extra("far"),/1,5 m/);
+  sceneItems[1].position.x=740;
+  await assert.rejects(extra("reach"),/portata/);
+  assert.equal(meta("imp").hp,30);
+  sceneItems[1].position.x=40;
+  sceneItems[2].position.x=70;
+  await extra("second");
+  assert.equal(meta("imp").hp,13);
+  assert.equal(meta("aria").pcAttackState.monkTurn.attacks,1);
+  assert.ok(meta("aria").pcAttackState.monkTurn.horde);
+  await assert.rejects(extra("again",{targetId:"ghoul"}),/già/);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("imp").hp,30);
+  assert.ok(!meta("aria").pcAttackState.monkTurn.horde);
+  sceneMetadata["com.thebigpicture.initiative/state"].current=1;
+  await assert.rejects(extra("other"),/turno/);
+});
+
+test("R5b · Uccisore di Giganti richiede taglia Grande o superiore, portata e reazione anche nel proprio turno",async()=>{
+  Object.assign(meta("aria").initiativeCard,{characterBuild:[{classId:"ranger",level:3,subclassId:"ranger-cacciatore"}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:["ranger-cacciatore-preda-del-cacciatore-uccisore-di-giganti"]});
+  const counter=(attackInstanceId,params={})=>attack({attackInstanceId,monkMode:"giant-killer",...params});
+  meta("ghoul").initiativeCard={monster:{tokenSize:"medium"}};
+  await assert.rejects(counter("small"),/Grande/);
+  meta("ghoul").initiativeCard.monster.tokenSize="large";
+  sceneItems[1].position.x=500;
+  await assert.rejects(counter("far"),/1,5 m/);
+  sceneItems[1].position.x=40;
+  assert.ok((await counter("own")).reaction.spent);
+  assert.equal(meta("ghoul").hp,13);
+  assert.equal(reactionsOf("aria").length,1);
+  await assert.rejects(counter("second"),/reazione/i);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(reactionsOf("aria").length,0);
+  assert.equal(meta("ghoul").hp,30);
+  sceneMetadata["com.thebigpicture.initiative/state"].current=1;
+  delete meta("ghoul").initiativeCard;
+  const missed=await counter("enemy",{outcome:"miss",componentAmounts:{},useReaction:true});
+  assert.ok(missed.reaction.spent);
+  assert.equal(reactionsOf("aria").length,1);
+  assert.equal(meta("ghoul").hp,30);
+});

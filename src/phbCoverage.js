@@ -39,6 +39,8 @@ const specific={
   "ranger-sensi-ferini": ["Meccanica","Non vedere il bersaglio non penalizza l’attacco. Entro 9 m localizzi gli invisibili non nascosti se non sei accecato o assordato. La copertura resta valida.","rangerSenses"],
   "ranger-sterminatore-di-nemici": ["Meccanica","Nel tuo turno contro un Nemico Prescelto puoi applicare Saggezza al tiro per colpire o ai danni di un attacco. La console verifica tipo di creatura e CA quando disponibili.","rangerSlayer"],
   "ranger-svanire": ["Meccanica","Puoi Nasconderti come azione bonus. Puoi farti seguire solo magicamente, a meno che tu scelga di lasciare tracce.","pcAttackTurnActionViaCore"],
+  "ranger-cacciatore-preda-del-cacciatore-devastatore-dell-orda": ["Meccanica","Dopo un attacco con arma, anche mancato, scegli un’altra creatura entro 1,5 m dalla prima. Usa la stessa arma una volta nel tuo turno. Controlla la gittata se manca in scheda.","rangerHunter"],
+  "ranger-cacciatore-preda-del-cacciatore-uccisore-di-giganti": ["Meccanica","Dopo l’attacco di una creatura visibile Grande o più, anche mancato, attaccala per reazione entro 1,5 m. Conferma la taglia se assente.","rangerHunter"],
   "ranger-archetipo-ranger": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "stregone-origine-stregonesca": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "warlock-patrono-ultraterreno": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],

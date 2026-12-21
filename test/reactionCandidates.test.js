@@ -275,3 +275,17 @@ test("BA7b3 · Deserto risponde al colpo subito, Mare a quello inflitto. La Tund
   assert.deepEqual(prompts("tundra"),[]);
   assert.deepEqual(prompts("tundra",true),[]);
 });
+
+test("R5b · avviso Uccisore di Giganti dopo colpo o mancato, taglia effettiva e distanza",()=>{
+  const hunter=creature("r",sheet([{classId:"ranger",level:3,subclassId:"ranger-cacciatore"}],
+    ["ranger-cacciatore-preda-del-cacciatore-uccisore-di-giganti"]));
+  for (const trigger of ["hit","miss"]) {
+    const react=(tokenSize,distance)=>run(hitOn("r",{trigger}),[
+      creature("orc",{attitude:"enemy",initiativeCard:{monster:{tokenSize}}}),hunter],{distance:()=>distance})
+      .candidates.find(c=>c.reactionId==="giant-killer");
+    assert.ok(!react("medium",1.5));
+    assert.ok(!react("large",3));
+    assert.deepEqual(react("huge",1.5).targetIds,["orc"]);
+    assert.ok(react("",1.5));
+  }
+});

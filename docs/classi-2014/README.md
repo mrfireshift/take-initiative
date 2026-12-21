@@ -4,24 +4,24 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10, BA1–BA10, L0–L10 e R0–R4
+## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10, BA1–BA10, L0–L10 e R0–R5b
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
-| Tutte le classi | 440 | 280 | 54 | 33 | 73 |
+| Tutte le classi | 440 | 282 | 53 | 33 | 72 |
 | Barbaro e due cammini | 32 | 26 | 2 | 4 | 0 |
 | Guerriero e tre archetipi | 46 | 41 | 1 | 4 | 0 |
 | Ladro e tre archetipi | 28 | 22 | 5 | 1 | 0 |
 | Monaco e tre tradizioni | 49 | 41 | 4 | 4 | 0 |
-| Ranger e due archetipi | 36 | 17 | 3 | 7 | 9 |
+| Ranger e due archetipi | 36 | 19 | 2 | 7 | 8 |
 | Warlock e tre patroni | 54 | 44 | 7 | 3 | 0 |
 | Di cui suppliche | 32 | 28 | 4 | 0 | 0 |
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Ranger · R0–R4 completati
+### Ranger · R0–R5b completati
 
-Il [piano del Ranger](Completamento-Ranger.md) copre i sette archetipi del Ranger 2014. R1 registra nemici, lingue e ambienti e applica il raddoppio di competenza nelle prove pertinenti. R2a–R2b integrano la ricerca delle presenze e la lista degli incantesimi apprendibili. R3a–R3b distinguono il terreno magico, registrano l’azione bonus di Svanire e applicano Sensi Ferini. R3c registra e interrompe la mimetizzazione. R2c e R4 verificano lo stile Tiro e l’uso di Sterminatore di Nemici. Segue il Cacciatore.
+Il [piano del Ranger](Completamento-Ranger.md) copre i sette archetipi del Ranger 2014. R1 registra nemici, lingue e ambienti e applica il raddoppio di competenza nelle prove pertinenti. R2a–R2b integrano la ricerca delle presenze e la lista degli incantesimi apprendibili. R3a–R3b distinguono il terreno magico, registrano l’azione bonus di Svanire e applicano Sensi Ferini. R3c registra e interrompe la mimetizzazione. R2c e R4 verificano lo stile Tiro e l’uso di Sterminatore di Nemici. R5a–R5b integrano Devastatore dell’Orda e Uccisore di Giganti. Seguono le difese del Cacciatore.
 
 ### Ladro · L0–L10 completati
 
