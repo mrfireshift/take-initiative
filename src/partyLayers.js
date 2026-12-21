@@ -12,6 +12,15 @@ const strikePose = (a, b) => {
   const facing = b.x < a.x ? -1 : 1;
   return { mirror: facing < 0, rotation: Math.atan2(facing * (b.y - a.y), facing * (b.x - a.x)) * 180 / Math.PI };
 };
+// The cube a feature sweeps (Clockwork Cavalcade): its middle, and the way it goes, as the area tool draws it from the square
+// beside the caster: half a square back to its face, and half a square aside when its width is even.
+export function cubePreview({ start, end, dpi, widthSquares = 6 } = {}) {
+  const length = Math.hypot(end?.x - start?.x, end?.y - start?.y);
+  if (!(length > 0) || !(dpi > 0)) return null;
+  const way = { x: (end.x - start.x) / length, y: (end.y - start.y) / length }, aside = widthSquares % 2 === 0 ? dpi / 2 : 0;
+  const face = { x: start.x - way.x * dpi / 2 - way.y * aside, y: start.y - way.y * dpi / 2 + way.x * aside };
+  return { type: "circle", start: face, origin: face, destination: { x: face.x + way.x * length / 2, y: face.y + way.y * length / 2 } };
+}
 // flip: only mirrored towards the other creature, its ground stays level.
 const posed = (aim, a, b) => aim === "flip" ? { mirror: b.x < a.x } : strikePose(a, b);
 const valid = p => Number.isFinite(p?.x) && Number.isFinite(p?.y);
@@ -204,7 +213,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       const facing = p.aim === "dest" ? aim : chosen(p)[0]?.center;
       if ((p.aim && !valid(facing)) || (p.who === "gained" && !facts.gained?.includes(casterId))) continue;
       circle(source, score.grows && persistent && facts.grown ? diameter : diameter / 2, p.place ? "" : "caster", "", p.when === "parry" ? { rotation: direction * 180 / Math.PI }
-        : p.aim && valid(source) ? { ...(p.aim === "home" ? strikePose(facing, source) : strikePose(source, facing)), ...carried(casterId, source) } : {});
+        : valid(source) ? { ...(!p.aim ? {} : p.aim === "home" ? strikePose(facing, source) : strikePose(source, facing)), ...carried(casterId, source) } : {});
     } else if (anchor === "mid") {
       // Halfway between the caster and the creature that goes along.
       if (valid(source) && from) circle({ x: (source.x + from.center.x) / 2, y: (source.y + from.center.y) / 2 }, diameter / 2, "", "", p.aim ? strikePose(source, from.center) : {});
@@ -219,6 +228,8 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       const half = square && preview.end ? Math.max(Math.abs(preview.end.x - preview.start.x), Math.abs(preview.end.y - preview.start.y)) / 2 : preview?.radius;
       const radius = half > 0 ? half : cells * cell;
       circle(center, radius, persistent && zoneId ? "zone" : "");
+    } else if (anchor === "cube") {
+      if (valid(origin) && valid(aim)) circle(aim, cell / 2, "", "", strikePose(origin, aim));
     } else if (anchor === "origin" || anchor === "dest") {
       const arrival = score.id === "xanathar-colpo-del-vento-dacciaio" ? preview?.destination || source : aim;
       if (p.who === "from") {
@@ -228,7 +239,8 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
         circle(anchor === "origin" ? center : { x: center.x + aim.x - origin.x, y: center.y + aim.y - origin.y }, (from.diameter || dpi) / 2, "", "", p.aim ? strikePose(origin, aim) : {});
         continue;
       }
-      circle(anchor === "origin" ? origin : arrival, (diameter / 2) * (score.id === "dimension-door" && targets.length > 1 ? 1.34 : 1), "", "",
+      // fixed: as wide as the rule says, not as the token.
+      circle(anchor === "origin" ? origin : arrival, p.fixed ? cell / 2 : (diameter / 2) * (score.id === "dimension-door" && targets.length > 1 ? 1.34 : 1), "", "",
         { delay: p.clip === "p-return-A" ? Math.max(32, 26 + targets.length * 11) * 1000 / 30 : delay,
           ...(p.aim && valid(origin) && valid(aim) ? strikePose(origin, aim) : {}) });
     } else if (anchor === "cone") {

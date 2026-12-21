@@ -81,6 +81,16 @@ const bound = (opens, holds, when) => [pierced(opens, 720, 48, 7, when), { ...st
 const rune = (clip) => gesture(clip, "c", 50, 15, 0, { side: 720 });
 const guard = (use) => [answer("f-parry-A", 36, 7, 0, 0, { id: `f-parry-A-${use}`, side: 640, fallen: true, aim: true })];
 
+// The Sorcerer.
+const SORCERER = "stregone-";
+const SHADOW = `${SORCERER}magia-delle-ombre-`;
+const TEMPEST = `${SORCERER}stregoneria-della-tempesta-`;
+const DIVINE = `${SORCERER}anima-divina-`;
+const CLOCKWORK = `${SORCERER}anima-meccanica-`;
+const AFFINITY = `${DIVINE}magia-divina-`;
+const crosses = (use, anchor, at, more = {}) => gesture("p-recover-H", anchor, 51, 13, at, { id: `p-recover-H-${use}`, side: 960, dpi: 320, ...more });
+const beneath = (phase, side) => ({ ...phase, side, layer: "DRAWING" });
+
 // hint: what the sheet and the console say when the clips need a token selected on the map.
 export const featureVisualHint = (featureId) => featureScores.find((score) => score.id === featureId)?.hint || "";
 // The damage types a feature's clips tell apart, for the one the GM chooses in the console.
@@ -114,6 +124,17 @@ export const featurePassedByLabel = (featureId) => featureScores.find((score) =>
 // The variant chosen, for the loops that tell them apart.
 export const featureLoopFacts = (featureId, choiceId) => (choiceId && featureScores.some((score) => score.id === featureId && score.byChoice)
   ? { facts: { element: choiceId } } : {});
+
+// looks: the aspect that another feature's option, set on the sheet, gives to this one (Otherworldly Wings, by the affinity of
+// Divine Magic). With none set, or with several that disagree, the first.
+export const featureLook = (featureId, enabledIds = []) => {
+  const looks = featureScores.find((score) => score.id === featureId)?.looks;
+  if (!looks) return "";
+  const fixed = new Set(enabledIds.map((id) => looks[id]).filter(Boolean));
+  return fixed.size === 1 ? [...fixed][0] : Object.values(looks)[0];
+};
+// kept: clips that last on a creature with nothing in the game behind them: raised, struck and ended from the card.
+export const keptFeatureVisual = (featureId) => featureScores.find((score) => score.id === featureId && score.kept) || null;
 
 // on: clips with a point to choose, offered on the card of another feature that has more than one (Telekinetic Adept).
 export const placedFeatureVisuals = (featureId) => featureScores.filter((score) => score.on === featureId);
@@ -1028,5 +1049,102 @@ export const featureScores = [
   { ...fighter, id: `${PSIONIC}baluardo-della-forza`, name: "Baluardo della Forza", level: 15, count: 16, areaTargets: true, excludeSelf: false, phases: [
     answer("f-psi-bulwark-A", 48, 15, 0, 0, { side: 720 }),
     stays("f-psi-bulwark-held-A", 640, 34),
+  ] },
+
+  // INT-24 · The approved Sorcerer. Telepathic Speech shows nothing on purpose: the bond is a secret.
+  // Wild Magic Surge: the same burst whatever the row says, once its outcome is written (wildMagicSurgeRuntime.js).
+  onSelf(`${SORCERER}magia-selvaggia-impulso-di-magia-selvaggia`, "Impulso di Magia Selvaggia", 1, "f-wild-magic-A", 640, 56, 14),
+
+  // Draconic Bloodline. The scales of the damage type chosen, for as long as the resistance lasts. The wings open under the
+  // token, which stands on them.
+  { ...fighter, id: `${SORCERER}discendenza-draconica-affinita-elementale`, name: "Affinità Elementale", level: 6, excludeSelf: false, byChoice: true, phases: [
+    ...["fire", "cold", "lightning", "acid", "poison"].map((type) => gesture(`f-scales-${type}-A`, "c", 50, 14, 0, { element: type })),
+    ...["fire", "cold", "lightning", "acid", "poison"].map((type) => ({ ...held(`f-scales-${type}-held-A`, "c", 42), element: type })),
+  ] },
+  { ...fighter, id: `${SORCERER}discendenza-draconica-ali-di-drago`, name: "Ali di Drago", level: 14, excludeSelf: false, endsUnder: true, phases: [
+    beneath(gesture("f-dragon-wings-A", "c", 52, 16), 560),
+    beneath(held("f-dragon-winged-A", "c", 44, 6), 400),
+    beneath(leaving("f-dragon-wings-fold-A", 40, 7), 480),
+  ] },
+
+  // Shadow Magic.
+  { ...fighter, id: `${SHADOW}camminare-nelle-ombre`, name: "Camminare nelle Ombre", level: 14, excludeSelf: false, place: "leap", placeMeters: 36, pace: { hide: 26, move: 31, show: 41 },
+    placeHint: "Da un'ombra a un'altra, fino a 36 m: scegli la casella e la pedina ricompare lì.", phases: [
+    gesture("f-shadow-walk-leaves-A", "origin", 46, 26),
+    gesture("f-shadow-walk-lands-A", "dest", 40, 7, 34),
+  ] },
+  onSelf(`${SHADOW}forza-della-tomba`, "Forza della Tomba", 1, "f-grave-strength-A", 480, 48, 20),
+  { ...fighter, id: `${SHADOW}forma-d-ombra`, name: "Forma d'Ombra", level: 18, excludeSelf: false, endsUnder: true, phases: [
+    gesture("f-umbral-A", "c", 44, 14),
+    held("f-umbral-held-A", "c", 38, 6),
+    leaving("f-umbral-ends-A", 36, 6),
+  ] },
+  // Hound of Ill Omen: the omen on its prey, as long as the condition lasts. The pool of shadow opens where the GM is about to
+  // put the hound (mark: nothing moves and nothing stays): one square, whatever the size of the sorcerer (fixed).
+  { ...fighter, id: `${SHADOW}segugio-dei-presagi-nefasti`, name: "Segugio dei Presagi Nefasti", level: 6, phases: [
+    answer("f-hound-omen-A", 40, 12, 0),
+    answered("f-hound-omen-held-A", 34),
+  ] },
+  { ...fighter, id: `${SHADOW}segugio-dei-presagi-nefasti-arrivo`, on: `${SHADOW}segugio-dei-presagi-nefasti`, name: "Arrivo del segugio", level: 6, excludeSelf: false, place: "mark", placeMeters: 45,
+    placeLabel: "Apri la pozza d'ombra", placeHint: "Prima di mettere la pedina del segugio: scegli la sua casella, entro 9 m dal bersaglio.", phases: [
+    gesture("f-hound-rises-A", "dest", 44, 18, 0, { fixed: true }),
+  ] },
+
+  // Storm Sorcery. Tempestuous Magic: the air stays where it lifted the sorcerer, who glides three metres (slide).
+  { ...fighter, id: `${TEMPEST}magia-tempestosa`, name: "Magia Tempestosa", level: 1, excludeSelf: false, place: "step", placeMeters: 3, pace: { move: 18 }, placeLabel: "Vola",
+    placeHint: "Prima o dopo un incantesimo dal 1° livello in su, fino a 3 m: scegli la casella e la pedina vola lì.", phases: [
+    gesture("f-gale-leaves-A", "c", 40, 10, 0, { place: true, slide: [10, 20] }),
+    gesture("f-gale-lands-A", "dest", 30, 4, 16),
+  ] },
+  // Heart of the Storm: the burst as wide as its three metres (a2), then the Tempest Domain's blow on each creature chosen.
+  { ...holy, id: `${TEMPEST}cuore-della-tempesta`, name: "Cuore della Tempesta", level: 6, manual: true, element: "lightning", optionalTargetMeters: 3,
+    hint: "Per l'animazione, seleziona le creature scelte entro 3 m.", phases: [
+    gesture("f-storm-heart-lightning-A", "a2", 36, 5, 0, { side: 880, element: "lightning" }),
+    gesture("f-storm-heart-thunder-A", "a2", 36, 5, 0, { side: 880, element: "thunder" }),
+    answer("f-storm-lightning-A", 36, 8, 6, 0, { id: "f-storm-lightning-A-heart", aim: true, element: "lightning" }),
+    answer("f-storm-thunder-A", 36, 8, 6, 0, { id: "f-storm-thunder-A-heart", aim: true, element: "thunder" }),
+  ] },
+  { ...fighter, id: `${TEMPEST}furia-della-tempesta`, name: "Furia della Tempesta", level: 14, byReaction: true, optionalTargetMeters: ANYWHERE,
+    hint: "Per l'animazione, seleziona chi ha colpito lo stregone.", phases: [
+    answer("f-storm-lightning-A", 36, 8, 0, 0, { id: "f-storm-lightning-A-fury", aim: true }),
+  ] },
+
+  // Clockwork Soul. Bastion of Law: the ring stays on whoever is warded until the GM ends it (kept); a blow absorbed bends it
+  // towards the striker (fallen: the one warded).
+  { ...fighter, id: `${CLOCKWORK}bastione-della-legge`, name: "Bastione della Legge", level: 6, count: 2, excludeSelf: false, endsUnder: true, optionalTargetMeters: 9,
+    kept: { raise: "Alza il bastione", hit: "Assorbe un colpo", end: "Il bastione finisce",
+      hint: "Seleziona chi è protetto, entro 9 m; senza nessuno, lo stregone. Solo animazione.",
+      after: "Il bastione resta finché non lo fai finire. Quando assorbe un colpo, seleziona chi ha colpito." }, phases: [
+    answer("f-law-A", 44, 16, 0),
+    answered("f-law-held-A", 38, 0, 6),
+    answer("f-law-absorbs-A", 26, 4, 0, 0, { side: 400, when: "hit", fallen: true, aim: true }),
+    { ...answer("f-law-ends-A", 32, 2, 0), phase: "end" },
+  ] },
+  // Clockwork Cavalcade: the cube is drawn on the map as Thunderwave's, and the clip turns with it (cube).
+  { ...holy, id: `${CLOCKWORK}cavalleria-meccanica`, name: "Cavalleria Meccanica", level: 18, excludeSelf: false, place: "cube", placeMeters: 9, optionalTargetMeters: 13.5,
+    placeLabel: "Scegli il cubo", placeHint: "Per le croci, seleziona prima chi recupera punti ferita. Poi trascina il cubo di 9 m da una casella accanto allo stregone e conferma con ✓.", phases: [
+    gesture("f-cavalcade-A", "cube", 64, 30, 0, { side: 1120 }),
+    crosses("cavalcade", "t", 30, { stagger: 4 }),
+  ] },
+
+  // Divine Soul. The wings are one score, with three aspects that share every offset.
+  onSelf(`${DIVINE}prescelto-dagli-dei`, "Prescelto dagli Dèi", 1, "f-favored-A", 480, 38, 12),
+  { ...fighter, id: `${DIVINE}recupero-ultraterreno`, name: "Recupero Ultraterreno", level: 18, excludeSelf: false, phases: [
+    gesture("f-unearthly-A", "c", 30, 10),
+    crosses("unearthly", "c", 10),
+  ] },
+  { ...fighter, id: `${DIVINE}ali-ultraterrene`, name: "Ali Ultraterrene", level: 14, excludeSelf: false, byChoice: true,
+    looks: { [`${AFFINITY}bene`]: "eagle", [`${AFFINITY}legge`]: "eagle", [`${AFFINITY}male`]: "bat", [`${AFFINITY}caos`]: "bat", [`${AFFINITY}neutralita`]: "dragonfly" },
+    hint: "L'aspetto delle ali segue l'affinità segnata in Magia Divina; senza, sono d'aquila.", phases: [
+    ...["eagle", "bat", "dragonfly"].map((look) => gesture(`f-wings-${look}-A`, "c", 58, 20, 0, { element: look })),
+    ...["eagle", "bat", "dragonfly"].map((look) => ({ ...held(`f-winged-${look}-A`, "c", 40, 12), side: 480, element: look })),
+  ] },
+
+  // Aberrant Mind. Warping Implosion: nine metres around the space left, whatever the size of the sorcerer (fixed), who is
+  // back while they still collapse.
+  { ...fighter, id: `${SORCERER}mente-aberrante-implosione-distorcente`, name: "Implosione Distorcente", level: 18, excludeSelf: false, place: "leap", placeMeters: 36, pace: { hide: 10, move: 11, show: 12 },
+    placeHint: "Fino a 36 m: scegli la casella e la pedina ricompare lì. Chi è trascinato verso lo spazio lasciato si sposta a mano.", phases: [
+    gesture("f-implosion-A", "origin", 44, 14, 0, { side: 2160, fixed: true }),
+    gesture("f-implosion-lands-A", "dest", 30, 4, 8),
   ] },
 ];

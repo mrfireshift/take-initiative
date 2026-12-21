@@ -32,6 +32,8 @@ let currentRow = null;
 let busy = false;
 // This roll's row is already written: a second Applica would write it again, until a new d100 is typed.
 let applied = false;
+// This roll's clip has already been shown: the pill put after Applica is the same surge.
+let shown = false;
 
 function setStatus(message, kind = "") {
   $("status").textContent = message || "";
@@ -77,6 +79,7 @@ function renderRow() {
   const row = wildMagicRowForRoll(rows, $("roll").value);
   currentRow = row;
   applied = false;
+  shown = false;
   // A message about the row before says nothing about this one.
   setStatus("");
   $("outcome").hidden = !row;
@@ -162,7 +165,7 @@ async function run(useDraft) {
     }
     const recoverTides = !$("tides-row").hidden && $("tides").checked;
     // The surge is named in History and in the combat log: its roll, its row, what Applica did.
-    const record = { sorcererId, sorcererName, recoverTides, row, roll: $("roll").value };
+    const record = { sorcererId, sorcererName, recoverTides, row, roll: $("roll").value, shown };
     if (plan.kind === "spell") {
       const spell = getSpellDefinition(row.spellId);
       const spellName = spell?.displayName || spell?.name || row.spellId;
@@ -176,6 +179,7 @@ async function run(useDraft) {
       const { message } = await applyWildMagicSurgePlan(plan, record);
       setStatus(message, "ok");
     }
+    shown = true;
     if (recoverTides) $("tides-row").hidden = true;
     if (!useDraft) {
       applied = true;

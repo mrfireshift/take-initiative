@@ -19,6 +19,9 @@ export const EMBERS_ZONE_VISUAL_KEY = `${ID}/embersZoneVisual`;
 export const FEATURE_COPY_META_KEY = `${ID}/featureCopy`;
 // On the character whose feature waits at a point of the map (the Wild Surge's spirit): { instanceId, featureId, point, turnKey }.
 export const FEATURE_PLACE_META_KEY = `${ID}/featurePlace`;
+// On the character: a ward its clips keep on a creature, with nothing in the game behind it (Bastion of Law): { instanceId,
+// featureId, targetId }.
+export const FEATURE_KEPT_META_KEY = `${ID}/featureKept`;
 // On the character: the use whose blow has landed (Planar Warrior). Its loops are gone; the game ends it with the turn.
 export const FEATURE_SPENT_META_KEY = `${ID}/featureSpent`;
 export const featureCopyIds = (items, instanceId) => (Array.isArray(items) ? items : [])
@@ -196,6 +199,10 @@ export function activeMatchedVisualLifecycles(items = [], {
       const start = finitePoint(placed.point);
       lifecycleEntry(map, text(placed.instanceId), { featureId: text(placed.featureId), casterId: itemId, targetIds: [] });
       map.get(text(placed.instanceId)).preview = { start, destination: start, type: "circle" };
+    }
+    const kept = item.metadata?.[FEATURE_KEPT_META_KEY];
+    if (text(kept?.instanceId) && text(kept.targetId) && isFeatureVisual(text(kept.featureId))) {
+      lifecycleEntry(map, text(kept.instanceId), { featureId: text(kept.featureId), casterId: itemId, targetIds: [text(kept.targetId)] });
     }
     const zone = zoneMetaKey ? item.metadata?.[zoneMetaKey] : null;
     if (zone && text(zone.role || "root") === "root" && text(zone.instanceId) && isSpellVisual(text(zone.spellId))) {

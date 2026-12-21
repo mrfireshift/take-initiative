@@ -354,11 +354,12 @@ test("Gathered Swarm: the window draws the token on its way until the scene's ow
   await unmountEmbersMatchedVisualRenderer();
   mountEmbersMatchedVisualRenderer();
   const drawn = [], foreign = [];
-  let open = 0, landed = null;
+  let open = 0, landed = null, taken = 0;
   // The VTT's host: the drafts are its own objects, and the map leaves at 0,0 an item whose position another window made.
   sdkStub.interaction = { startItemInteraction: async (base) => {
     let current = clone(base);
     open++;
+    taken = Date.now();
     return [(updater) => {
       const draft = clone(current), positions = draft.map((item) => item.position);
       current = updater(draft) ?? draft;
@@ -367,7 +368,7 @@ test("Gathered Swarm: the window draws the token on its way until the scene's ow
     }, () => { open--; landed = sceneItemsState.find((item) => item.id === "target-1").position.x; }];
   } };
   const start = { x: 250, y: 250 }, goal = { x: 700, y: 250 };
-  await emitMatchedClassFeatureVisual({
+  const { startAt } = await emitMatchedClassFeatureVisual({
     featureId: "ranger-custode-degli-sciami-sciame-riunito-spostare-il-bersaglio", casterId: "caster-1", targetIds: ["target-1"],
     preview: { start: goal, origin: start, destination: goal, type: "circle" }, sceneEpoch: currentSceneEpoch(),
   });
@@ -375,6 +376,7 @@ test("Gathered Swarm: the window draws the token on its way until the scene's ow
   assert.deepEqual(drawn.at(-1), [1, "target-1", 700, 250], "there");
   assert.ok(drawn.some(([, , x]) => x > 300 && x < 650), "by degrees");
   assert.deepEqual(foreign, [], "moved in the host's own objects");
+  assert.ok(taken - startAt > 480 && taken - startAt < 900, `taken at the clip's own frame 15, not while it is being made ready: ${taken - startAt}`);
   assert.equal(open, 1, "held until the scene's token is there");
   await sdkStub.scene.items.updateItems(["target-1"], ([item]) => { item.position = goal; });
   for (let wait = 0; wait < 50 && open; wait++) await sleep(20);

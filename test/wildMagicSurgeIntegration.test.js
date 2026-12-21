@@ -149,3 +149,20 @@ test("a surge resolved at the table writes nothing to the token and no History e
   }, { sequence: 1 })]);
   assert.equal(model.events[0].summary, "al tavolo");
 });
+
+test("the surge's clip shows once its outcome is written, the same for every row, and not twice for one roll (INT-24)", async () => {
+  const shown = [];
+  const stop = sdk.broadcast.onMessage("com.thebigpicture.initiative/embers-matched-visual", ({ data }) => shown.push([data.featureId || data.spellId, data.casterId, data.layers.map((layer) => layer.effectId)]));
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+  const surge = [WILD_MAGIC_SURGE_FEATURE_ID, "sor", ["f-wild-magic-A"]];
+  for (const [range, roll] of [["05-06", "6"], ["41-42", "42"]]) {
+    const options = { sorcererId: "sor", row: row(range), roll };
+    await applyWildMagicSurgePlan(planWildMagicSurgeAction(row(range), { sorcererId: "sor" }), options);
+    await settle();
+    assert.deepEqual(shown.splice(0), [surge], range);
+  }
+  await applyWildMagicSurgePlan(planWildMagicSurgeAction(row("05-06"), { sorcererId: "sor" }), { sorcererId: "sor", row: row("05-06"), roll: "6", shown: true });
+  await settle();
+  assert.deepEqual(shown, [], "the pill put after Applica is the same surge");
+  stop();
+});

@@ -35,7 +35,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | A16. Stabilizzare e riportare in vita (CAP-STABILIZE) | 4 |
 | A17. Tre incantesimi singoli e il terreno (CAP-DURATION, CAP-MODE, CAP-REPEAT-HEAL, CAP-TERRAIN) | 7 |
 | A18. PF massimi (CAP-MAXHP) | 12 |
-| **B. Console attacchi, mostri e capacità** | **492** |
+| **B. Console attacchi, mostri e capacità** | **506** |
 | B1. Pannello attacchi, lotti 1–5 | 27 |
 | B2. Pannello attacchi dopo la prova dell'utente | 15 |
 | B3. Console Boss (lotto 7) | 9 |
@@ -116,6 +116,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B87. Ordine delle clip sovrapposte | 6 |
 | B88. Animazioni del Guerriero | 11 |
 | B89. Animazioni del Warlock | 12 |
+| B90. Animazioni dello Stregone | 14 |
 | **C. Tracker e UX** | **79** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
@@ -159,7 +160,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **993** |
+| **Totale** | **1007** |
 
 ## A. Incantesimi
 
@@ -1558,6 +1559,25 @@ Fonte: INT-23, test in `test/warlockVisual.test.js`. Provato solo in una stanza 
 - [ ] **Interdizione Entropica:** con «Usa reazione» la linea del colpo si piega; se l'attacco è registrato come mancato torna la fortuna.
 - [ ] **Tentacoli delle Profondità:** «Fai sorgere il tentacolo» e la casella: il tentacolo resta anche dopo il turno; «Ritira il tentacolo» lo fa rientrare.
 - [ ] **A mano:** Tutt'Uno con le Ombre si chiude e, premuto di nuovo, si apre; il Recipiente del Genio si apre; Sortilegio Implacabile sparisce e ricompare nella casella scelta.
+
+### B90. Animazioni dello Stregone
+
+Fonte: INT-24, test in `test/sorcererVisual.test.js`. Provato solo in una stanza sintetica. Serve uno stregone di 20° con una sottoclasse per volta, un nemico a 2 caselle e un alleato accanto. Ogni voce su mappa scura e chiara.
+
+- [ ] **Impulso di Magia Selvaggia:** dalla finestra dell'impulso, «Applica» con un esito automatico e con uno al tavolo: la stessa clip sulla pedina, una volta per tiro.
+- [ ] **Affinità Elementale:** con ogni tipo di danno, le scaglie compaiono e restano finché dura. L'aggiunta al danno nella console non mostra nulla.
+- [ ] **Ali di Drago:** le ali si aprono sotto la pedina, restano e si chiudono alla ✕.
+- [ ] **Ali Ultraterrene:** l'aspetto segue l'affinità scelta in Magia Divina: Bene o Legge aquila, Male o Caos pipistrello, Neutralità libellula. Stessi tempi, sopra la pedina, stessa dissolvenza finale.
+- [ ] **Camminare nelle Ombre e Implosione Distorcente:** «Teletrasporta» sulla scheda, poi la casella: la pedina sparisce e riappare sotto le clip. L'implosione è larga 9 m attorno allo spazio lasciato, anche con uno stregone Grande.
+- [ ] **Forza della Tomba, Prescelto dagli Dèi, Recupero Ultraterreno:** una clip sulla pedina all'uso; il Recupero con le croci.
+- [ ] **Segugio dei Presagi Nefasti:** il presagio resta sul bersaglio finché dura. «Apri la pozza d'ombra» e la casella: la pozza è di una casella; poi si mette la pedina del segugio.
+- [ ] **Forma d'Ombra:** resta finché dura e si chiude con la sua clip.
+- [ ] **Magia Tempestosa:** «Vola», poi una casella entro 3 m: la pedina scivola con la clip.
+- [ ] **Cuore della Tempesta:** «Mostra animazione» con le creature scelte selezionate, una volta con fulmine e una con tuono. Largo 3 m attorno alla pedina.
+- [ ] **Furia della Tempesta:** «Usa reazione» con chi ha colpito selezionato, a qualunque distanza.
+- [ ] **Bastione della Legge:** «Alza il bastione» con l'alleato selezionato, poi senza nessuno (lo stregone). «Assorbe un colpo» con chi ha colpito selezionato: l'anello si piega verso di lui e resta. «Il bastione finisce» lo chiude. I PF non cambiano mai.
+- [ ] **Cavalleria Meccanica:** seleziona chi recupera PF, «Scegli il cubo», trascina da una casella accanto allo stregone in ognuna delle otto direzioni e conferma: la carica riempie il cubo e va nel suo verso, poi arrivano le croci.
+- [ ] **Rientro:** con le ali, le scaglie, il presagio, la Forma d'Ombra o il bastione attivi, un altro giocatore ricarica la pagina nel VTT: l'effetto torna anche a lui, con lo stesso aspetto.
 
 ## C. Tracker e UX
 

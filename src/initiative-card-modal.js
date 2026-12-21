@@ -241,6 +241,7 @@ import {
   shortRestClassFeatureResources,
   showClassFeatureVisual,
   placeClassFeatureVisual,
+  keepClassFeatureVisual,
   placeTargetIds,
   burstPlacedFeature,
   spendBardicInspirationDie,
@@ -248,8 +249,10 @@ import {
   changeTrinket,
   unarmedGrapple,
 } from "./classFeatureRuntime.js";
-import { activationVisualHint, featurePassedByLabel, featureVisualHint, isManualFeatureVisual, placeRangeFeet, placedFeatureVisuals, repeatedFeatureVisual } from "./featureScores.js";
-import { FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
+import { activationVisualHint, featurePassedByLabel, featureVisualElements, featureVisualHint, isManualFeatureVisual, keptFeatureVisual, placeRangeFeet, placedFeatureVisuals, repeatedFeatureVisual } from "./featureScores.js";
+import { FEATURE_KEPT_META_KEY, FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
+import { damageTypeLabel } from "./damageDefensesCore.js";
+import { pcMonsterAreaRuleId } from "./pcAttackBreathId.js";
 import { speciesHealDice, speciesHpTraitAmount, speciesHpTraitAmountLabel, speciesReductionHint } from "./speciesHpTraitCore.js";
 import { speciesSpellCast, speciesSpellActionId, speciesSpellOpenRequest, speciesTraitSave } from "./speciesInnateSpellCore.js";
 import { ADEPT_ABILITIES } from "./featCatalog.js";
@@ -2432,8 +2435,13 @@ async function teleportWithSpeciesTrait(feature) {
 
 // The card folds to its header while the GM picks a cell on the map; null, with the reason on the card, when none is picked.
 async function pickFeatureCell(sourceId, ruleId, { cancelled = "Teletrasporto annullato." } = {}) {
+  return spellTeleportDestinationPosition(await pickFeatureArea(sourceId, ruleId, { cancelled,
+    context: { pointSelection: true, directPointSelection: true, autoConfirmPoint: true } }));
+}
+// The area the GM draws, as the tool's preview (a cube: a feature swept across it).
+async function pickFeatureArea(sourceId, ruleId, { cancelled, context = {}, guide = "Scegli sulla mappa la casella di arrivo; Esc annulla." } = {}) {
   const status = $("classFeatureRunStatus");
-  status.textContent = "Scegli sulla mappa la casella di arrivo; Esc annulla.";
+  status.textContent = guide;
   status.dataset.tone = "";
   const popoverId = `${ID}/initiative-card-modal`;
   let height = 0;
@@ -2444,7 +2452,7 @@ async function pickFeatureCell(sourceId, ruleId, { cancelled = "Teletrasporto an
   let result;
   try {
     result = await requestSpellAreaPlacement({ ruleId, casterId: sourceId,
-      context: { phase: "species-trait", pointSelection: true, directPointSelection: true, autoConfirmPoint: true } },
+      context: { phase: "species-trait", ...context } },
     { broadcast: OBR.broadcast, windowRef: window });
   } catch (error) {
     result = { status: "error", error: String(error?.message || error) };
@@ -2452,11 +2460,11 @@ async function pickFeatureCell(sourceId, ruleId, { cancelled = "Teletrasporto an
   try {
     if (height) await OBR.popover.setHeight(popoverId, height);
   } catch {}
-  const position = result?.status === "confirmed" ? spellTeleportDestinationPosition(result.preview) : null;
-  if (!position) {
+  const preview = result?.status === "confirmed" ? result.preview : null;
+  if (!preview) {
     status.textContent = result?.status === "cancelled" ? cancelled : `Destinazione non scelta${result?.error ? `: ${result.error}` : ""}.`;
   }
-  return position;
+  return preview;
 }
 
 // A feature used at a cell chosen on the map: the leap moves the token there, the swarm carries a creature or the Ranger; the
@@ -2498,6 +2506,12 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
     if (flight && !rangeFeet) {
       $("classFeatureRunStatus").textContent="Indica la velocità di camminare.";
       walk?.focus();
+      return;
+    }
+    if (score.place === "cube") {
+      const area = await pickFeatureArea(sourceId, pcMonsterAreaRuleId({ shape: "cube", sizeFeet: rangeFeet }, "force"), { cancelled: `${score.name}: annullato.`,
+        guide: "Trascina il cubo sulla mappa da una casella accanto al personaggio, poi conferma con ✓." });
+      if (area) await runClassFeatureMutation(() => placeClassFeatureVisual({ sourceId, featureId: score.id, area, targetIds }), `${score.name}: fatto.`);
       return;
     }
     const position = await pickFeatureCell(score.place === "push" ? targetIds[0] : sourceId, speciesTeleportRuleId({ speciesTeleport: { rangeFeet } }), { cancelled: `${score.name}: annullato.` });
@@ -2875,8 +2889,27 @@ function buildManualVisualControls(feature) {
     note.textContent = hint;
     controls.append(note);
   }
+  const elements = featureVisualElements(feature.id);
+  const type = elements.length ? document.createElement("select") : null;
+  if (type) {
+    type.setAttribute("aria-label", "Danno");
+    type.append(...elements.map((element) => new Option(damageTypeLabel(element), element)));
+    controls.append(type);
+  }
   controls.append(classFeatureButton("Mostra animazione", "Solo animazione: non cambia nulla",
-    () => showClassFeatureVisual({ sourceId: item.id, featureId: feature.id }), `${feature.name}: animazione mostrata.`));
+    () => showClassFeatureVisual({ sourceId: item.id, featureId: feature.id, ...(type ? { element: type.value } : {}) }), `${feature.name}: animazione mostrata.`));
+  return controls;
+}
+
+// Clips that last on a creature until the GM ends them (kept: Bastion of Law).
+function buildKeptVisualControls(score) {
+  const controls = document.createElement("div");
+  controls.className = "class-feature-special-controls";
+  const active = item?.metadata?.[FEATURE_KEPT_META_KEY]?.featureId === score.id;
+  const note = document.createElement("small");
+  note.textContent = active ? score.kept.after : score.kept.hint;
+  controls.append(note, ...(active ? ["hit", "end"] : ["raise"]).map((moment) => classFeatureButton(score.kept[moment], "Solo animazione: non cambia nulla",
+    () => keepClassFeatureVisual({ sourceId: item.id, featureId: score.id, moment }), `${score.name}: fatto.`)));
   return controls;
 }
 
@@ -4427,6 +4460,8 @@ function renderClassFeatures() {
           }
         }
         if (isGM && isManualFeatureVisual(feature.id)) appendFeatureControl(buildManualVisualControls(feature));
+        const kept = isGM ? keptFeatureVisual(feature.id) : null;
+        if (kept) appendFeatureControl(buildKeptVisualControls(kept));
         const result = active.find((entry) => entry.featureId === feature.id)?.choiceId;
         // A spirit still on the map can be made to burst even when Rage has ended.
         const waiting = String(item?.metadata?.[FEATURE_PLACE_META_KEY]?.featureId || "").split(`${feature.id}-risultato-`)[1];

@@ -95,13 +95,16 @@ export function pcAttackFeatureReactable(feature) {
   return !!feature && isReactionClassFeature(feature) && !pcAttackFeatureUsable(feature) && !pcAttackFeatureSpendable(feature);
 }
 
-// reaction: { inCombat, used } of the actor (the console reads them from the turn and the actor's conditions).
-// The damage type only where the clips tell it apart (Wrath of the Storm).
-function reactionForm(feature, reaction = {}) {
+// The damage type, only where a feature's clips tell it apart (Wrath of the Storm, Heart of the Storm).
+const elementFields = (feature) => {
   const elements = featureVisualElements(feature.id);
+  return elements.length ? [{ id: "element", type: "select", label: "Danno", options: elements.map((value) => ({ value, label: damageTypeLabel(value) })) }] : [];
+};
+// reaction: { inCombat, used } of the actor (the console reads them from the turn and the actor's conditions).
+function reactionForm(feature, reaction = {}) {
   return {
     kind: "reaction", label: "Usa reazione", call: "reaction",
-    fields: elements.length ? [{ id: "element", type: "select", label: "Danno", options: elements.map((value) => ({ value, label: damageTypeLabel(value) })) }] : [],
+    fields: elementFields(feature),
     note: ["Effetto da risolvere al tavolo: la console segna solo la reazione.", featureVisualHint(feature.id)].filter(Boolean).join(" "),
     disabledReason: reaction.inCombat !== true ? "Fuori dal combattimento: nessuna reazione da segnare."
       : reaction.used === true ? "Reazione già usata in questo round." : "",
@@ -266,7 +269,7 @@ export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], 
   if (pcAttackFeatureReactable(feature)) return reactionForm(feature, reaction);
   // Clips of a feature nothing in the game starts: shown by hand, after the table has settled it.
   if (isManualFeatureVisual(feature.id)) {
-    return { kind: "visual", label: "Mostra animazione", call: "visual", fields: [],
+    return { kind: "visual", label: "Mostra animazione", call: "visual", fields: elementFields(feature),
       note: ["Solo animazione: non cambia nulla.", featureVisualHint(feature.id)].filter(Boolean).join(" ") };
   }
   if (classFeatureIsReferenceOnly(feature)) return { kind: "reference", fields: [], label: "" };
@@ -508,7 +511,7 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
       done: `Reazione segnata: ${feature.name}.` };
   }
   if (form.call === "visual") {
-    return { fn: "showClassFeatureVisual", params: { sourceId, featureId: feature.id }, done: `Animazione mostrata: ${feature.name}.` };
+    return { fn: "showClassFeatureVisual", params: { sourceId, featureId: feature.id, ...(values.element ? { element: values.element } : {}) }, done: `Animazione mostrata: ${feature.name}.` };
   }
   if (form.call === "spend") {
     const amount = form.variable ? Number(values.amount) : form.amount;

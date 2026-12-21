@@ -691,8 +691,9 @@ async function slideToken(event, layer) {
   const { id, at: origin, by, from, to } = layer.slide;
   if (typeof OBR.interaction?.startItemInteraction !== "function") return;
   if (clockNow() === null && (!event.carrier || event.carrier !== await OBR.player.getId().catch(() => ""))) return;
-  const { wait } = layerSchedule({ startAt: event.startAt, delay: layer.delay, now: clockNow() });
-  const begin = wait + from;
+  // From when the clip plays, not from when its item is made ahead of it.
+  const now = clockNow(), { wait, playAt } = layerSchedule({ startAt: event.startAt, delay: layer.delay, now });
+  const begin = Math.max(0, (playAt === null ? wait : playAt - now) + from);
   scheduleIndependent(async () => {
     const begun = Date.now();
     let stop = () => {}, starts = new Map(), clips = [];

@@ -171,6 +171,7 @@ test("the GM's own pill stays possible after Applica, and does not count as it",
   assert.equal($("apply").disabled, true);
   await press("pill-apply");
   assert.equal(applied.length, before + 2, "the builder has no such limit");
+  assert.deepEqual(applied.slice(-3).map(({ record }) => record.shown), [false, true, true], "one roll, one clip");
   assert.equal(applied.at(-1).plan.kind, "buff");
   assert.equal(applied.at(-1).plan.pill.targetIds[0], "sor");
 });

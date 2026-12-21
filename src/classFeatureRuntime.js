@@ -94,9 +94,10 @@ import {
 } from "./classFeatureCatalog.js";
 import { isMatchedClassFeatureVisual } from "./embersMatchedVisualCore.js";
 import { emitMatchedClassFeatureVisual, emitMatchedClassFeatureVisualEnd } from "./embersMatchedVisualRenderer.js";
-import { FEATURE_COPY_META_KEY, FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
+import { FEATURE_COPY_META_KEY, FEATURE_KEPT_META_KEY, FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
 import { directionFor } from "./spellDirection.js";
-import { isSilentFeatureChoice, joinWait, orderedFacts } from "./featureScores.js";
+import { featureLook, isSilentFeatureChoice, joinWait, keptFeatureVisual, orderedFacts } from "./featureScores.js";
+import { cubePreview } from "./partyLayers.js";
 import { PROTECTORS } from "./ancestralGuardian.js";
 import { EAGLE_SPIRIT, WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
 import { giantGrowth } from "./transformationTokenSizeCore.js";
@@ -498,8 +499,8 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
 
 // A feature whose clips go on tokens the rules do not ask for: those selected on the map, within the score's reach. More
 // than the score allows are none: the GM selected them for something else. Never a target of the game.
-export async function visualSelectionIds(sourceId, featureId) {
-  const { count = 1, areaTargets, excludeSelf, optionalTargetMeters, ordered } = directionFor(featureId) || {};
+export async function visualSelectionIds(sourceId, featureId, meters = directionFor(featureId)?.optionalTargetMeters) {
+  const { count = 1, areaTargets, excludeSelf, ordered } = directionFor(featureId) || {};
   const selected = await OBR.player.getSelection().catch(() => []);
   const ids = (Array.isArray(selected) ? selected : []).filter((id) => id && !(excludeSelf && id === sourceId));
   const items = ids.length ? await OBR.scene.items.getItems(ids).catch(() => []) : [];
@@ -508,7 +509,7 @@ export async function visualSelectionIds(sourceId, featureId) {
   // ordered: as they were selected, not as the scene lists them.
   if (ordered) valid.sort((left, right) => ids.indexOf(left) - ids.indexOf(right));
   if (!valid.length || (!areaTargets && valid.length > count)) return [];
-  return Number.isFinite(optionalTargetMeters) ? idsWithinMetersOf(sourceId, valid, optionalTargetMeters) : valid;
+  return Number.isFinite(meters) ? idsWithinMetersOf(sourceId, valid, meters) : valid;
 }
 
 // Whoever is protected and whoever struck (guards), for the clips between the two: named by a reaction prompt, in this order,
@@ -631,7 +632,8 @@ async function emitSpentFeatureVisual(sourceId, featureId, eventId, visualTarget
 }
 
 // «Mostra animazione»: the clips of a feature nothing in the game starts. It writes nothing: no resource, state or History.
-export async function showClassFeatureVisual({ sourceId, featureId } = {}) {
+// element: the damage type chosen, for the clips that tell them apart (Heart of the Storm).
+export async function showClassFeatureVisual({ sourceId, featureId, element = "" } = {}) {
   const score = directionFor(featureId);
   if (!score?.manual) throw new Error("Questa capacità non ha un'animazione da mostrare.");
   const sceneEpoch = currentSceneEpoch();
@@ -676,6 +678,7 @@ export async function showClassFeatureVisual({ sourceId, featureId } = {}) {
     });
   }
   if (cue) facts = { ...facts, cue };
+  if (element) facts = { ...facts, element };
   let casterId = sourceId;
   if (score.beast) {
     // Whoever is not an enemy is the beast; the creatures are measured from it, not from the Ranger.
@@ -686,6 +689,38 @@ export async function showClassFeatureVisual({ sourceId, featureId } = {}) {
   }
   const eventId = classFeatureStateOperationId("visual");
   return emitMatchedClassFeatureVisual({ featureId, casterId, targetIds, eventId, lifecycleId: eventId, sceneEpoch, ...(facts ? { facts } : {}) });
+}
+
+// Clips that last on a creature with nothing in the game behind them (kept: Bastion of Law). moment: raise, on the creature
+// selected or on the character; hit, turned to the striker selected; end. Remembered on the character, never in the History.
+export async function keepClassFeatureVisual({ sourceId, featureId, moment = "raise" } = {}) {
+  const score = keptFeatureVisual(featureId);
+  if (!score) throw new Error("Questa capacità non ha un effetto da tenere.");
+  const sceneEpoch = currentSceneEpoch();
+  const eventId = classFeatureStateOperationId("kept");
+  const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
+  if (!sourceItem) throw classFeatureError("source-not-found");
+  const kept = sourceItem.metadata?.[FEATURE_KEPT_META_KEY];
+  if (moment !== "raise" && kept?.featureId !== featureId) throw new Error(`${score.name}: non è attivo.`);
+  if (moment === "hit") {
+    const [striker, ...others] = (await visualSelectionIds(sourceId, featureId, Infinity)).filter((id) => ![kept.targetId, sourceId].includes(id));
+    if (others.length) throw new Error(score.kept.after);
+    return emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds: [kept.targetId, ...(striker ? [striker] : [])], eventId, lifecycleId: eventId,
+      sceneEpoch, facts: { cue: "hit", fallen: kept.targetId } });
+  }
+  const targetIds = moment === "raise" ? await visualSelectionIds(sourceId, featureId) : [];
+  // Whoever is out of reach, or one of too many, is not the character's own ward.
+  if (moment === "raise" && targetIds.length !== 1 && (await OBR.player.getSelection().catch(() => []))?.length) throw new Error(score.kept.hint);
+  if (kept) {
+    await emitMatchedClassFeatureVisualEnd({ featureId: kept.featureId, casterId: sourceId, targetIds: [kept.targetId], eventId: `${kept.instanceId}:end`,
+      lifecycleId: kept.instanceId, sceneEpoch });
+  }
+  const next = moment === "raise" ? { instanceId: eventId, featureId, targetId: targetIds[0] || sourceId } : null;
+  await OBR.scene.items.updateItems([sourceId], (drafts) => {
+    for (const draft of drafts) if (next) draft.metadata[FEATURE_KEPT_META_KEY] = next; else delete draft.metadata[FEATURE_KEPT_META_KEY];
+  });
+  if (!next) return null;
+  return emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds: [next.targetId], eventId, lifecycleId: eventId, sceneEpoch });
 }
 
 // The frames of the clips at which a token vanishes, moves and is back (a leap), or moves alone (push, step), in ms. With a
@@ -779,11 +814,14 @@ export const placeTargetIds = async (sourceId, featureId) => {
   return targetIds;
 };
 // A feature used at a point chosen on the map (place). The leap moves the token there, the swarm carries a creature (push) or
-// the Ranger (step), in one command that Undo puts back; the spirit waits there until it bursts (burstPlacedFeature).
-export async function placeClassFeatureVisual({ sourceId, featureId, position, targetIds = [], manualSpeed, trackOnly=false } = {}) {
+// the Ranger (step), in one command that Undo puts back; the spirit waits there until it bursts (burstPlacedFeature). mark and
+// cube only show their clips: at that point, or across the cube drawn there (area: the area tool's preview).
+export async function placeClassFeatureVisual({ sourceId, featureId, position, area = null, targetIds = [], manualSpeed, trackOnly=false } = {}) {
   const score = directionFor(featureId);
   if (!score?.place) throw new Error("Questa capacità non ha un punto da scegliere.");
-  const point = { x: Number(position?.x), y: Number(position?.y) };
+  const cube = score.place === "cube" ? cubePreview(area || {}) : null;
+  if (score.place === "cube" && !cube) throw new Error("Scegli il cubo sulla mappa.");
+  const point = cube ? cube.destination : { x: Number(position?.x), y: Number(position?.y) };
   if (trackOnly && ![LEAP,MOVING].includes(featureId)) throw new Error("Serve una destinazione.");
   if (!trackOnly && ![point.x, point.y].every(Number.isFinite)) throw new Error("Scegli il punto sulla mappa.");
   const sceneEpoch = currentSceneEpoch();
@@ -802,6 +840,8 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, t
   }
   const name = score.name;
   const eventId = classFeatureStateOperationId(score.place);
+  if (cube || score.place === "mark") return emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds, eventId, lifecycleId: eventId, sceneEpoch,
+    preview: cube || { start: point, destination: point, type: "circle" } });
   // Who goes to the point: the creature pushed, or the character; with an ally (paired), both.
   const [otherItem] = targetIds.length ? await OBR.scene.items.getItems([targetIds[0]]) : [];
   const carried = !trackOnly && score.place === "push" ? otherItem : sourceItem;
@@ -2749,6 +2789,8 @@ export async function activateClassFeature({
     const check=psiBoost(profile,psiCheck);
     if (!check.success) return check;
   }
+  // The aspect the sheet fixes (Otherworldly Wings): kept with the use, so that everyone draws the same one again.
+  choiceId = featureLook(feature.id, getEnabledClassFeatures(profile).map((entry) => entry.id)) || choiceId;
   if (feature.id===SPELL_THIEF && feature.trackingMode==="active" && getSpellDefinition(choiceId)?.level>theftLimit(profile))
     throw new Error("Incantesimo di livello troppo alto. Scegli solo effetto negato.");
   if ((feature.id===WILD_SURGE && choiceId==="1") || (feature.id==="barbaro-ira" && autoChoiceIds?.[WILD_SURGE]==="1")) {

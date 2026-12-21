@@ -10,6 +10,7 @@ import {
   runEffectsMutation,
 } from "./effectsMutations.js";
 import { getClassFeatureState } from "./classFeatureRuntime.js";
+import { emitMatchedClassFeatureVisual } from "./embersMatchedVisualRenderer.js";
 import { getClassFeatureResourcePool } from "./classFeatureCatalog.js";
 import { currentSceneEpoch } from "./sceneEpoch.js";
 import { getInitiativeCard } from "./initiativeCards.js";
@@ -17,7 +18,7 @@ import { spellSlotStatus } from "./spellSlotCore.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { refreshConditionLabels } from "./conditions.js";
-import { lowestSpentSpellSlot, WILD_MAGIC_TIDES_POOL_ID, wildMagicSurgeRecord } from "./wildMagicSurgeCore.js";
+import { lowestSpentSpellSlot, WILD_MAGIC_SURGE_FEATURE_ID, WILD_MAGIC_TIDES_POOL_ID, wildMagicSurgeRecord } from "./wildMagicSurgeCore.js";
 
 const META_KEY = `${ID}/meta`;
 const STATE_KEY = `${ID}/state`;
@@ -130,10 +131,11 @@ async function recordInCombatLog(entry, sceneEpoch) {
 /**
  * Applica: one command with the outcome's writes and, when asked, the use of Onde di Caos given back, named
  * "Impulso di Magia Selvaggia (72): ..." in History and in the combat log (wildMagicSurgeRecord). An outcome that
- * writes nothing (at the table, a spell the popup opens in the panel) is still written to the combat log.
+ * writes nothing (at the table, a spell the popup opens in the panel) is still written to the combat log. Then the surge's
+ * clip, the same for every row; not for a second write of the same roll (shown).
  */
 export async function applyWildMagicSurgePlan(plan, {
-  sorcererId, sorcererName = "", recoverTides = false, row = null, roll = null, outcome = "",
+  sorcererId, sorcererName = "", recoverTides = false, row = null, roll = null, outcome = "", shown = false,
 } = {}) {
   if (!plan?.ok) throw new Error(plan?.error || "Esito non applicabile.");
   const sceneEpoch = currentSceneEpoch();
@@ -205,6 +207,11 @@ export async function applyWildMagicSurgePlan(plan, {
       payload: record.payload,
       provenance: { recordingSource: "wild-magic-surge" },
     }, sceneEpoch).catch((error) => console.warn("[wild-magic] combat log:", error?.message || error));
+  }
+  if (!shown) {
+    const eventId = `${globalThis.crypto.randomUUID()}:wild-magic`;
+    void emitMatchedClassFeatureVisual({ featureId: WILD_MAGIC_SURGE_FEATURE_ID, casterId: sorcererId, targetIds: [], eventId, lifecycleId: eventId, sceneEpoch })
+      .catch((error) => console.warn("[wild-magic] visual:", error?.message || error));
   }
   return { message, label: record.label };
 }
