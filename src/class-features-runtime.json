@@ -7112,19 +7112,19 @@
       "page": 11,
       "collection": "privilegi",
       "defaultEnabled": true,
-      "automationLevel": "riferimento",
+      "automationLevel": "assistita",
       "completenessStatus": "reference",
       "runtimeRequirements": [],
       "missingForExecution": [
         "effetti_strutturati"
       ],
       "runtimeSupport": {
-        "status": "not-automated",
-        "adapter": null,
-        "reason": "adapter-not-implemented"
+        "status": "implemented",
+        "adapter": "condition",
+        "reason": null
       },
       "activation": {
-        "primary": "passiva_o_non_specificata"
+        "primary": "innesco"
       },
       "quickActionEligible": false,
       "targetMode": "self",
@@ -7140,12 +7140,17 @@
         "background": "#0c4a6e",
         "text": "#ecfeff"
       },
-      "effectPlan": null,
-      "breaksConcentration": false,
-      "duration": {
-        "rounds": null
+      "effectPlan": {
+        "kind": "condition",
+        "conditionName": "Concentrazione Fanatica usata",
+        "detail": "Ritira il TS fallito e usa il nuovo risultato. Già usata per questa Ira."
       },
-      "trackingMode": "instant",
+      "breaksConcentration": true,
+      "duration": {
+        "rounds": null,
+        "untilFeatureId": "barbaro-ira"
+      },
+      "trackingMode": "active",
       "resourceCosts": []
     },
     {
@@ -7712,7 +7717,7 @@
       "effectPlan": {
         "kind": "condition",
         "conditionName": "Presenza Zelante",
-        "detail": "Gli alleati scelti hanno vantaggio ai tiri per colpire e ai tiri salvezza fino all'inizio del prossimo turno del barbaro."
+        "detail": "Le altre creature scelte che sentono il grido hanno vantaggio ai tiri per colpire e ai tiri salvezza fino all'inizio del prossimo turno del barbaro."
       },
       "breaksConcentration": false,
       "duration": {
@@ -50651,7 +50656,7 @@
     "mechanicRecords": 861,
     "activeFeatures": 861,
     "resourcePools": 105,
-    "runtimeImplemented": 273,
-    "runtimeNotAutomated": 588
+    "runtimeImplemented": 274,
+    "runtimeNotAutomated": 587
   }
 }

@@ -23,3 +23,14 @@ export function warriorOfGods(card) {
   return card?.characterBuild?.some(c=>c.classId==="barbaro" && c.subclassId===ZEALOT && c.level>=3)
     && (!card.classFeaturesConfigured || card.enabledClassFeatureIds?.includes(WARRIOR_GODS));
 }
+
+export const FANATIC=ZEALOT+"-concentrazione-fanatica";
+export const ZEALOUS=ZEALOT+"-presenza-zelante";
+
+export function fanaticAvailable(meta) {
+  const card=meta?.initiativeCard;
+  if (!card?.characterBuild?.some(c=>c.classId==="barbaro" && c.subclassId===ZEALOT && c.level>=6)
+    || (card.classFeaturesConfigured && !card.enabledClassFeatureIds?.includes(FANATIC))) return false;
+  const active=meta.classFeatureState?.instances;
+  return Array.isArray(active) && active.some(i=>i.featureId==="barbaro-ira") && !active.some(i=>i.featureId===FANATIC);
+}

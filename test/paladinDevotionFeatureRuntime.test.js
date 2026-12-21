@@ -373,9 +373,9 @@ test("le capacità di Devozione attivabili hanno emoji calzanti e nessuna tracci
 
 test("il catalogo include le cinque capacità di Devozione e i quattro privilegi implementati incrementano i conteggi derivati", () => {
   assert.equal(DEVOTION_IDS.every((id) => CLASS_FEATURE_CATALOG.features.some((entry) => entry.id === id)), true);
-  // 272 with Combat Wild Shape (Trasformazioni, lotto W6), 273 with the homebrew Twilight Sanctuary.
-  assert.equal(CLASS_FEATURE_CATALOG.validation.runtimeImplemented, 273);
-  assert.equal(CLASS_FEATURE_CATALOG.validation.runtimeNotAutomated, 588);
+  // 273 with the homebrew Twilight Sanctuary, 274 with Fanatical Focus (BA7c2).
+  assert.equal(CLASS_FEATURE_CATALOG.validation.runtimeImplemented, 274);
+  assert.equal(CLASS_FEATURE_CATALOG.validation.runtimeNotAutomated, 587);
 });
 
 test("Abiurare Nemico espone due esiti (TS fallito e TS superato) con movement ed endsOnDamage differenziati", () => {

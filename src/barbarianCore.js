@@ -5,6 +5,7 @@ import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
 import { samuraiExtraTurn } from "./samuraiTurn.js";
 import { ID } from "./constants.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
+import { ZEALOUS, fanaticAvailable } from "./zealot.js";
 import { GIANT, runeActive } from "./runeKnight.js";
 
 // The players roll. A hazard can be seen even when its caster is hidden, or vice versa.
@@ -19,6 +20,11 @@ export function classSaveHints(meta) {
     const pills = meta.conditions?.instances ?? meta.conditions;
     if (!["Accecato","Assordato","Incapacitato","Morto"].some(c=>hasEffectiveCondition(pills,c)))
       hints.dex = "vant. se vedi l’effetto (Percezione del Pericolo)";
+  }
+  const zeal=runeActive(meta,ZEALOUS),focus=fanaticAvailable(meta);
+  if (zeal || focus) for (const ability of ["str","dex","con","int","wis","cha"]) {
+    hints[ability]=[hints[ability],zeal && "vant. (Presenza Zelante)",focus && "se fallisci puoi ritirare (Concentrazione Fanatica)"]
+      .filter(Boolean).join(" · ");
   }
   return hints;
 }

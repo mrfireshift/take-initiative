@@ -32,9 +32,9 @@ test("il catalogo runtime copre PHB, Xanathar, Tasha, Ranger Revised e l'homebre
   );
   // 861 with the homebrew Twilight Sanctuary (docs/STUDIO_SANTUARIO_HOMEBREW.md).
   assert.equal(CLASS_FEATURE_CATALOG.validation.catalogRecords, 861);
-  // 272 with Combat Wild Shape (Trasformazioni, lotto W6), 273 with the homebrew Twilight Sanctuary.
-  assert.equal(CLASS_FEATURE_CATALOG.validation.runtimeImplemented, 273);
-  assert.equal(CLASS_FEATURE_CATALOG.validation.runtimeNotAutomated, 588);
+  // 273 with the homebrew Twilight Sanctuary, 274 with Fanatical Focus (BA7c2).
+  assert.equal(CLASS_FEATURE_CATALOG.validation.runtimeImplemented, 274);
+  assert.equal(CLASS_FEATURE_CATALOG.validation.runtimeNotAutomated, 587);
   assert.ok(CLASS_FEATURE_CATALOG.features.some((entry) => entry.id === rageId));
   assert.ok(CLASS_FEATURE_CATALOG.features.some((entry) => entry.id === vowId));
   assert.ok(CLASS_FEATURE_CATALOG.features.some((entry) => entry.id === twilightId));

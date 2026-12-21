@@ -536,3 +536,53 @@ test("BA7b3 · Tundra una volta per impulso blocca il movimento fino al turno se
   assert.deepEqual(conditionNames("covered"),[]);
   await assert.rejects(use,/aura/);
 });
+
+const zealotPath="barbaro-cammino-dello-zelota",focusId=zealotPath+"-concentrazione-fanatica",zealId=zealotPath+"-presenza-zelante";
+function zealotScene() {
+  scene.metadata[STATE_KEY].order.unshift("zealot");
+  const actor=barbarian("zealot",zealotPath,["barbaro-ira",focusId,zealId]);
+  actor.metadata[META_KEY].initiativeCard.characterBuild[0].level=10;
+  scene.items.push(actor,PC("near","Vicino",9650,20,20,{id:"umano"}),
+    PC("deaf","Assordato",9350,20,20,{id:"umano"},{conditions:{version:2,instances:[{id:"d",condition:"Assordato",active:true}]}}));
+}
+const zeal=(featureId,targetIds)=>classFeatureRuntime.activateClassFeature({sourceId:"zealot",featureId,targetIds});
+test("BA7c2 · Concentrazione Fanatica una volta per Ira, senza azione, anche fuori turno",async()=>{
+  zealotScene();
+  const {classSaveHints}=await import("../src/barbarianCore.js");
+  await assert.rejects(()=>zeal(focusId),/Ira/);
+  const rage=await zeal("barbaro-ira");
+  scene.metadata[STATE_KEY].current=1;
+  assert.match(classSaveHints(metaOf("zealot")).wis,/Fanatica/);
+  const focus=await zeal(focusId);
+  assert.equal(focus.instance.parentInstanceId,rage.instance.instanceId);
+  assert.doesNotMatch(classSaveHints(metaOf("zealot")).wis||"",/Fanatica/);
+  await assert.rejects(()=>zeal(focusId),/già/);
+  assert.ok(!conditionNames("zealot").includes("Reazione usata"));
+  await classFeatureRuntime.deactivateClassFeature("zealot",rage.instance.instanceId);
+  assert.ok(!metaOf("zealot").conditions?.instances?.some(c=>c.effectId===focusId));
+  scene.metadata[STATE_KEY].current=0;
+  scene.metadata[STATE_KEY].round++;
+  await zeal("barbaro-ira");
+  await zeal(focusId);
+  assert.equal(metaOf("zealot").conditions.instances.filter(c=>c.effectId===focusId).length,1);
+});
+
+test("BA7c2 · Presenza Zelante considera udito, distanza, azione bonus, vantaggio e Annulla",async()=>{
+  zealotScene();
+  const {classSaveHints}=await import("../src/barbarianCore.js");
+  const {totemAttackNotes}=await import("../src/pcAttackCore.js");
+  await assert.rejects(()=>zeal(zealId,["near","deaf"]),/Assordato/);
+  await assert.rejects(()=>zeal(zealId,["grom"]));
+  await zeal(zealId,["zealot","near"]);
+  assert.deepEqual(conditionNames("zealot"),[]);
+  assert.equal(metaOf("zealot").pcAttackState.monkTurn.bonus,"zealous");
+  assert.equal(uses("zealot",zealId+"-usi"),0);
+  for (const ability of ["str","dex","con","int","wis","cha"]) assert.match(classSaveHints(metaOf("near"))[ability],/Presenza Zelante/);
+  assert.match(totemAttackNotes(itemsFor(["near"])[0],itemsFor(["deaf"])[0],"ranged").join(" "),/Presenza Zelante/);
+  await assert.rejects(()=>zeal("barbaro-ira"),/bonus/);
+  await history.undoHistoryThrough((await waitForHistoryCount(1)).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(metaOf("zealot").pcAttackState?.monkTurn,undefined);
+  assert.deepEqual(conditionNames("near"),[]);
+  await zeal("barbaro-ira");
+  await assert.rejects(()=>zeal(zealId,["near"]),/bonus/);
+});

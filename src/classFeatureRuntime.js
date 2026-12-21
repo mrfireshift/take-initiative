@@ -38,6 +38,7 @@ import {
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { PRESENCE, IMMUNE, checkPresenceTarget, presenceCheck } from "./berserker.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
+import { FANATIC, ZEALOUS } from "./zealot.js";
 import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, PULSE, stormStats, stormPulseChanges } from "./stormHerald.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
@@ -372,6 +373,9 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
       && !entry.attachedTo
       && (!targeting.excludeSource || entry.id !== sourceId)
     ));
+  if (feature.id===ZEALOUS && validItems.some(item=>conditionInstancesForMeta(item.metadata?.[META_KEY])
+    .some(c=>c.active!==false && c.condition==="Assordato")))
+    throw new Error("Escludi chi è Assordato e chi non può sentirti.");
   const valid = validItems.map((entry) => entry.id);
   if (!valid.length) throw classFeatureError("target-required");
   if (targeting.maxTargets !== null && valid.length > targeting.maxTargets) {
@@ -2449,6 +2453,9 @@ export async function activateClassFeature({
   }
   let { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
   if (feature.id===EAGLE_SPIRIT && profile.barbarianEquipment==="heavy") throw new Error("Spirito dell’Aquila non disponibile in armatura pesante.");
+  if (feature.id===FANATIC && !getClassFeatureState(sourceItem).instances.some(i=>i.featureId==="barbaro-ira"))
+    throw new Error("Concentrazione Fanatica richiede Ira attiva.");
+  if (feature.id===ZEALOUS && astralState(sourceItem).blocked) throw new Error("Non puoi gridare mentre sei incapacitato.");
   if (feature.id==="barbaro-ira" && astralState(sourceItem).blocked) throw new Error("Non puoi entrare in Ira mentre sei incapacitato.");
   if (feature.id===BULWARK) {
     if (astralState(sourceItem).blocked) throw new Error("Non puoi usare il Baluardo mentre sei incapacitato.");
@@ -2960,7 +2967,7 @@ export async function activateClassFeature({
       kind: "class-feature",
       label: `Capacità: ${feature.name}`,
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
-      ...(stone || reckless || presence || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (feature.id==="barbaro-ira" && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(stone || reckless || presence || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,
       metadataPatches,
       sceneEpoch: originEpoch,

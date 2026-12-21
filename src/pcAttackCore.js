@@ -5,7 +5,7 @@
 // initiative turn, and components the GM adds on the fly (Booming Blade, Hunter's Mark, a magic weapon).
 // Phase 3A adds the activations on a hit (pcAttackActivationCatalog.js): the class feature's resource, its die,
 // its save and its pill, committed with the attack.
-import { DIVINE_FURY, ZEALOT, divineRider, divineRollBlocker } from "./zealot.js";
+import { ZEALOUS, DIVINE_FURY, ZEALOT, divineRider, divineRollBlocker } from "./zealot.js";
 import { PROTECTORS } from "./ancestralGuardian.js";
 import { WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
 import { invocationRuleId } from "./warlockOptions.js";
@@ -365,6 +365,7 @@ export function totemAttackNotes(source,target,range,items=[]) {
   const wolf=path+"-spirito-totemico-lupo", bear=path+"-sintonia-totemica-orso";
   const on=(item,id)=>conditionInstancesOf(item).filter(c=>c?.active!==false && c?.effectId===id+":area" && c.sourceId);
   const notes=[];
+  if (conditionInstancesOf(source).some(c=>c.active!==false && c.effectId===ZEALOUS)) notes.push("Vantaggio · Presenza Zelante");
   if (protectedByAncestors(source,target,META_KEY)) notes.push("Protettori Ancestrali · svantaggio al tiro, bersaglio resistente ai danni dell’attacco");
   if (range==="melee" && on(target,wolf).some(c=>{
     const ally=items.find(i=>i.id===c.sourceId);

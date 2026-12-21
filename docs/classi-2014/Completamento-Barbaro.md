@@ -24,7 +24,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | BA4 | Completato (BA4a–BA4b) | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
 | BA5 | Completato (BA5a–BA5c) | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
 | BA6 | Completato (BA6a–BA6d) | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
-| BA7 | BA7a1–BA7c1 completati | Tre cammini di Xanathar, verificati separatamente. |
+| BA7 | BA7a1–BA7c2 completati | Tre cammini di Xanathar, verificati separatamente. |
 | BA8 | Aperto | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
 | BA9 | Aperto | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
 | BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
@@ -169,3 +169,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - [Zelota](https://dnd5e.wikidot.com/barbarian:zealot) dal 3°. In Statistiche si fissa il tipo di danno. Al primo colpo con arma nel proprio turno in Ira la console chiede il tiro, verifica 1d6 o 2d6 sul critico e aggiunge metà del livello da barbaro. Per le vecchie schede senza scelta si indicano tipo e totale. Un mancato non consuma l'effetto.
 - Il pannello incantesimi segnala l'esenzione dai materiali per il bersaglio idoneo su cinque magie di ritorno in vita. La disponibilità dei materiali rimane al tavolo.
 - [Prove](../../test/pcAttackRiders.test.js) e prova nel VTT di sviluppo. Con 8 danni dell'arma, 3 sul dado e bonus 5, il bersaglio passa da 30 a 14 PF. Entrambe le build riuscite. Su 7811 test, Owlbear ne supera 7802 e ne salta 9, VTT ne supera 7810 e ne salta uno.
+
+## BA7c2 · Concentrazione Fanatica e Presenza Zelante
+
+- Dal 6° livello la scheda segnala il nuovo tiro disponibile sui TS durante l'Ira. Il comando registra l'uso sulla singola Ira, anche se il primo tiro è stato fatto al tavolo. Vale il nuovo risultato.
+- Dal 10° Presenza Zelante spende l'azione bonus e l'uso per riposo lungo. Controlla distanza di 18 m, massimo dieci altre creature e sordità. Il tavolo conferma chi può sentire. Attacchi e TS segnalano il vantaggio fino all'inizio del prossimo turno.
+- [Prove](../../test/speciesHpTraitsIntegration.test.js) di attivazione, limiti e Annulla. Nel VTT di sviluppo il comando di ritira compare in Ira e ne registra l'uso. Entrambe le build riuscite. Su 7813 test, Owlbear ne supera 7804 e ne salta 9, VTT ne supera 7812 e ne salta uno.

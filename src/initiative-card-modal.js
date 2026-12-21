@@ -148,7 +148,7 @@ import { initiativeCheck } from "./classInitiative.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { rageSaveDC, RELENTLESS_RAGE_FEATURE_ID } from "./classFeatureReminderCore.js";
 import { CONSULT, consultation, spiritSpells } from "./ancestralGuardian.js";
-import { DIVINE_FURY, WARRIOR_GODS } from "./zealot.js";
+import { DIVINE_FURY, WARRIOR_GODS, FANATIC, ZEALOUS, fanaticAvailable } from "./zealot.js";
 import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, stormSoulNotes, stormFuryRule } from "./stormHerald.js";
 import { stormPulseControl } from "./stormHeraldControls.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
@@ -3749,7 +3749,15 @@ function renderClassFeatures() {
           });
           appendFeatureControl(button);
         }
-        if (feature.id===DIVINE_FURY || feature.id===WARRIOR_GODS) {
+        if (feature.id===ZEALOUS) {
+          const note=document.createElement("small");
+          note.textContent="Azione bonus · seleziona fino a dieci altre creature che ti sentono entro 18 m.";
+          appendFeatureControl(note);
+        }
+        if (feature.id===FANATIC) {
+          if (isGM) appendFeatureControl(classFeatureButton("Ritira TS fallito","Una volta per Ira. Devi usare il nuovo risultato.",
+            ()=>activateClassFeature({sourceId:item.id,featureId:FANATIC}),"Ritira il TS e usa il nuovo risultato.",!fanaticAvailable(currentMeta)));
+        } else if (feature.id===DIVINE_FURY || feature.id===WARRIOR_GODS) {
           const note=document.createElement("small");
           note.textContent=feature.id===DIVINE_FURY ? "In Ira, primo colpo con arma nel tuo turno. Scegli il tipo in Statistiche."
             : "Chi ti riporta in vita senza altri effetti non spende componenti materiali. Esclusa la non morte.";

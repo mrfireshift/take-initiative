@@ -615,7 +615,7 @@
       "effectPlan": {
         "kind": "condition",
         "conditionName": "Presenza Zelante",
-        "detail": "Gli alleati scelti hanno vantaggio ai tiri per colpire e ai tiri salvezza fino all'inizio del prossimo turno del barbaro."
+        "detail": "Le altre creature scelte che sentono il grido hanno vantaggio ai tiri per colpire e ai tiri salvezza fino all'inizio del prossimo turno del barbaro."
       }
     },
     "barbaro-cammino-della-magia-selvaggia-impeto-selvaggio-risultato-1": {
@@ -2494,8 +2494,18 @@
     },
     "barbaro-cammino-dello-zelota-concentrazione-fanatica": {
       "include": true,
-      "status": "not-automated",
-      "automationLevel": "riferimento",
+      "status": "implemented",
+      "adapter": "condition",
+      "automationLevel": "assistita",
+      "activation": { "primary": "innesco" },
+      "targeting": { "mode": "self" },
+      "duration": { "untilFeatureId": "barbaro-ira" },
+      "trackingMode": "active",
+      "effectPlan": {
+        "kind": "condition",
+        "conditionName": "Concentrazione Fanatica usata",
+        "detail": "Ritira il TS fallito e usa il nuovo risultato. Già usata per questa Ira."
+      },
       "defaultEnabled": true,
       "quickActionEligible": false
     },
