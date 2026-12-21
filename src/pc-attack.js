@@ -68,7 +68,7 @@ import { spellGrantedActionsForItem } from "./spellGrantedActionsCore.js";
 import { PC_MANEUVER_CONTEST, PC_MANEUVER_NOTES, PC_MANEUVER_OUTCOMES, PC_MANEUVER_OUTCOME_LABELS, PC_SHOVE_EFFECTS, PC_SHOVE_EFFECT_LABELS,
   pcAttackManeuverEntries, pcGrappleHolds, pcGrapplePinOffered, PC_GRAPPLE_PIN_NOTE, pcGrapplesOn, pcManeuverBlocker, pcManeuverLabel } from "./pcAttackManeuverCore.js";
 import { PC_STABILIZE_OUTCOMES, PC_STABILIZE_OUTCOME_LABELS } from "./pcAttackTurnActionCore.js";
-import { PC_HELP_MODES, PC_HELP_MODE_LABELS, PC_READY_SPELL_NOTE, PC_TURN_ACTION_NOTES, pcAttackTargetNotes, pcAttackTurnActionEntries,
+import { PC_HELP_MODES, PC_HELP_MODE_LABELS, PC_READY_SPELL_NOTE, PC_TURN_ACTION_NOTES, ignoresAttackCover, pcAttackTargetNotes, pcAttackTurnActionEntries,
   pcTurnActionBlocker, pcTurnActionLabel, pcTurnActionTurnBlocker, pcDwarvenFortitudeOffered, pcDwarvenFortitudePlan } from "./pcAttackTurnActionCore.js";
 import { isEpicActionId, isLairId, splitParagonId } from "./initiativeSelectionProjectionCore.js";
 import { requestSpellAreaPlacement, cancelSpellAreaPlacementRequest, createSpellAreaPlacementRequestId } from "./spellAreaPlacementClient.js";
@@ -3080,7 +3080,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   $("natural-apply")?.addEventListener("click",()=>{
     if (!draft || busy || invalidated || !draft.targetId) return;
     const outcome=naturalOutcome(Number(natural.value),{targetItem:targetById(draft.targetId),
-      attackBonus:pcAttackRollBonus(resolved(),attackerCard()),critical:criticalRange()});
+      attackBonus:pcAttackRollBonus(resolved(),attackerCard()),critical:criticalRange(),ignoreCover:ignoresAttackCover(resolved(),presentation.item)});
     if (!outcome) {
       $("natural-note").textContent=natural.valueAsNumber>=1 && natural.valueAsNumber<=20
         ? "Verifica CA e bonus e scegli l’esito." : "Indica un d20 da 1 a 20.";
@@ -3106,7 +3106,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const attack=resolved(),attackerCard=presentation?.item?.metadata?.[META_KEY]?.initiativeCard || {};
     const ability=pcAttackSave(attack);
     const facts=isArea() || !draft?.targetId?null:pcAttackTargetFacts({targetItem:targetById(draft.targetId),
-      critical:criticalRange(),rollsToHit:pcAttackOutcomesFor(attack).includes("miss"),attackBonus:pcAttackRollBonus(attack,attackerCard),
+      critical:criticalRange(),ignoreCover:ignoresAttackCover(attack,presentation.item),rollsToHit:pcAttackOutcomesFor(attack).includes("miss"),attackBonus:pcAttackRollBonus(attack,attackerCard),
       save:ability?{ability,dc:pcAttackSaveDC(attack,attackerCard)}:null});
     targetFacts.hidden=!facts;
     if(!facts) return;

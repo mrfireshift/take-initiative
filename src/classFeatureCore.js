@@ -1,3 +1,4 @@
+import { BULWARK } from "./psiWarrior.js";
 import { BRAMBLES } from "./classProgression.js";
 import { gridRangeDistance } from "./distance3dCore.js";
 import { normalizeEffectSaveReminders } from "./effectSaveReminderCore.js";
@@ -1251,7 +1252,7 @@ export function planClassFeatureActivation({
         ? true
         : (Array.isArray(entry.targetIds) ? entry.targetIds : [])
           .some((id) => requestedTargetIds.has(id)));
-    if (duplicate) {
+    if (duplicate && feature.id!==BULWARK) {
       return { ok: false, reason: "feature-already-active" };
     }
   }

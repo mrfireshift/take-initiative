@@ -22,7 +22,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G6 | Completato (G6a–G6b) | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Completato (G7a–G7c) | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
 | G8 | Completato (G8a–G8b) | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
-| G9 | G9a–G9g completati | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
+| G9 | G9a–G9h completati | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
 | G10 | Aperto | Ricontrollo delle tre fonti, multiclasse, importazione, riposi, Annulla e dubbi da discutere a fine revisione. |
 
 ## G1 · Classe e progressioni comuni
@@ -191,3 +191,10 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - Il Balzo usa l'azione bonus e concede volo fino a fine turno, con o senza spostamento immediato. Raddoppia la velocità di camminare della scheda e la chiede se manca. I due privilegi hanno ciascuno un uso per riposo breve o lungo, poi consumano un dado a ogni nuovo uso.
 - [Prove sulla mappa](../../test/fighterVisual.test.js) e [sulle risorse](../../test/psiWarrior.test.js) con distanze, limiti, condizioni, Annulla e riposi. In Chrome su host VTT di prova sono stati consumati i due usi gratuiti e il Balzo ha concesso 21 m di volo con velocità 10,5 m.
 - Entrambe le build riuscite. Su 7736 test, Owlbear ne supera 7727 e ne salta 9, VTT ne supera 7735 e ne salta uno.
+
+## G9h · Baluardo della Forza
+
+- Seleziona entro 9 m fino al modificatore di Intelligenza, minimo una creatura. Il Guerriero può includersi. L'azione bonus consuma prima l'uso per riposo lungo e poi, per i nuovi usi, un dado psionico. La mezza copertura dura dieci round o fino all'incapacità del Guerriero.
+- La CA effettiva nella console e i TS Destrezza contano il +2 una volta sola. Le armi a distanza con Tiratore Scelto e gli attacchi magici a distanza con Cecchino Magico ignorano la copertura parziale. Se la mappa propone tre quarti di copertura, il GM valuta se sostituire il +2 con +5.
+- [Prove](../../test/psiWarrior.test.js) di selezione, reimpiego, effetti sovrapposti, incapacità, riposo e Annulla. In Chrome su host VTT di prova un unico uso ha protetto insieme il Guerriero e un secondo bersaglio, riservando l'azione bonus.
+- Entrambe le build riuscite. Su 7738 test, Owlbear ne supera 7729 e ne salta 9, VTT ne supera 7737 e ne salta uno.

@@ -3,6 +3,7 @@
 // knows the bonus, the d20 it needs. A save: the target's bonus, the DC and the d20 that passes it. The effects on the
 // target that change its AC (Shield of Faith, Haste, Mage Armor…) are named beside it, never added: the number stays the
 // sheet's (decision of 29/11).
+import { BULWARK, hasBulwark } from "./psiWarrior.js";
 import { ID } from "./constants.js";
 import { activeTransformation, transformationArmorClassView } from "./transformationFormsCore.js";
 import { pcAttackTargetSaveBonus } from "./pcAttackCore.js";
@@ -37,10 +38,11 @@ function armorClassChange(instance, label) {
 
 // The active effects that change the target's AC: a summary part about the armour class («CA +2», «CA 13 + Des», «CA min
 // 16») or a mechanics bonus. [{ name, label, bonus?, floor? }], one per effect name.
-export function targetArmorClassEffects(meta) {
+export function targetArmorClassEffects(meta,ignoreCover=false) {
   const effects = new Map();
   const spells = Array.isArray(meta?.[`${ID}/spells`]) ? meta[`${ID}/spells`] : [];
   for (const instance of activeInstances(meta)) {
+    if (ignoreCover && instance.effectId===BULWARK) continue;
     const parts = Array.isArray(instance.summaryParts) ? instance.summaryParts : [];
     const part = parts.find((entry) => /armor-class/.test(text(entry?.id)));
     const mechanicsBonus = finite(instance.mechanics?.armorClass?.bonus);
@@ -74,14 +76,14 @@ export function targetEffectiveArmorClass(ac, effects = []) {
 
 // The d20 an attack roll needs against the AC, as a sentence (30/11): 2 at least (a 1 always misses), 20 at most (a 20
 // always hits).
-export function naturalOutcome(die,{targetItem,attackBonus,critical=20}={}) {
+export function naturalOutcome(die,{targetItem,attackBonus,critical=20,ignoreCover=false}={}) {
   if (!Number.isInteger(die) || die<1 || die>20) return "";
   if (die===1) return "miss";
   if (die>=critical) return "critical";
   const meta=targetItem?.metadata?.[META_KEY] || {};
   const ac=finite(transformationArmorClassView(meta.initiativeCard || {},meta).armorClass);
   if (ac===null || finite(attackBonus)===null) return "";
-  const effective=targetEffectiveArmorClass(ac,targetArmorClassEffects(meta));
+  const effective=targetEffectiveArmorClass(ac,targetArmorClassEffects(meta,ignoreCover));
   if (effective.uncounted.length) return "";
   return die+Number(attackBonus)>=effective.armorClass ? "hit" : "miss";
 }
@@ -112,7 +114,7 @@ function saveNeed(dc, bonus) {
  * - need: the d20, as a sentence («Serve 6 o più per colpire»), or "" when the bonus is unknown;
  * - effects: what changes the AC with its value («Scudo della Fede: CA +2»); title: the full account, for the tooltip.
  */
-export function pcAttackTargetFacts({ targetItem = null, rollsToHit = false, attackBonus = null, critical = 20, save = null } = {}) {
+export function pcAttackTargetFacts({ targetItem = null, rollsToHit = false, attackBonus = null, critical = 20, save = null, ignoreCover = false } = {}) {
   if (!targetItem) return null;
   const meta = targetItem.metadata?.[META_KEY] || {};
   const name = text(targetItem.name) || "Il bersaglio";
@@ -120,7 +122,7 @@ export function pcAttackTargetFacts({ targetItem = null, rollsToHit = false, att
     const { armorClass, title: formTitle } = transformationArmorClassView(meta.initiativeCard || {}, meta);
     const ac = finite(armorClass);
     const bonus = finite(attackBonus);
-    const acEffects = targetArmorClassEffects(meta);
+    const acEffects = targetArmorClassEffects(meta,ignoreCover);
     const effects = acEffects.map((effect) => `${effect.name}: ${effect.label}`);
     // 30/11: «Influenzata da Scudo della Fede, +2; Pelle coriacea, minimo 16; Armatura magica, CA 13 + Des, non contata».
     const influence = acEffects.length
@@ -153,5 +155,6 @@ export function pcAttackTargetFacts({ targetItem = null, rollsToHit = false, att
     `${name}: tiro salvezza su ${short} ${bonus === null ? "non scritto nella scheda" : signed(bonus)}${dc === null ? "" : ` contro CD ${dc}`}.`,
     ...(need ? [`${name} ${need.charAt(0).toLowerCase()}${need.slice(1)}.`] : []),
   ].join(" ");
-  return { main, influence: "", need, effects: [], title };
+  const influence=ability==="dex" && hasBulwark(meta) ? "Baluardo della Forza · mezza copertura +2"+(bonus===null?"":" inclusa") : "";
+  return { main, influence, need, effects: [], title };
 }

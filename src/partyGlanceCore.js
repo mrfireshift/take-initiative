@@ -2,6 +2,7 @@
 // row per player character of the scene, in initiative or not (the members of «Riposo del gruppo»): AC, the passive
 // Perception, Insight and Investigation, the spell save DC, the speed, the six saves and the state (HP, concentration,
 // exhaustion, a form). Read only: nothing here writes.
+import { coverSave } from "./psiWarrior.js";
 import { frostBonus } from "./runeKnight.js";
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { ID } from "./constants.js";
@@ -144,7 +145,7 @@ export function partyGlanceRows(items = [], { profileOf = () => ({}), bareCharac
       spellSaveDC: finite(own.spellSaveDC),
       speed: finite(own.speed),
       saves: PARTY_GLANCE_SAVES.map(([key, label]) => ({
-        key, label, value: frostBonus(meta,key,finite(card.savingThrows?.[key])), proficient: proficient.has(key),
+        key, label, value: coverSave(meta,key,frostBonus(meta,key,finite(card.savingThrows?.[key]))), proficient: proficient.has(key),
       })),
       tracked: member.tracked,
       hp: member.hp,

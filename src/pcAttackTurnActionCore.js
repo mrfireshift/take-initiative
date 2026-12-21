@@ -25,6 +25,7 @@ import { resolveSpeedCheckTurn } from "./speedCheckCore.js";
 import { MAX_TURN_DASHES, TURN_ACTIONS_STATE_KEY, consoleDashCount } from "./pcAttackTurnDashCore.js";
 import { shadowEnds } from "./warlockCombat.js";
 import { DODGE_CONDITION, HELPED_CONDITION, HELP_TARGET_CONDITION, HIDDEN_CONDITION, consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
+import { hasBulwark } from "./psiWarrior.js";
 import { CRUSHER_CRITICAL_CONDITION, FEATS_FIELD, SLASHER_CRITICAL_CONDITION, sanitizeFeats } from "./featCatalog.js";
 import { getSpellDefinition } from "./spells-srd.js";
 import { spellCanBeReadied } from "./spellCastPhaseCore.js";
@@ -342,20 +343,27 @@ export function buildPcReadiedSpellMutation({ sourceItem, spellId = "", slotLeve
 // Nothing about the roll for an attack without one (Magic Missile, an arrow that replaces the roll).
 // FV-10b of the VTT (EV-D3 (a): line of sight and cover are proposed): `map`, what the map says ({ cover, sees } from
 // spatial.cover and spatial.canSee; "unknown" on Owlbear, where nothing is added).
+export function ignoresAttackCover(attack,sourceItem) {
+  if (attack?.range!=="ranged") return false;
+  const feat=attack.cantrip || attack.spell ? "cecchino-magico" : "tiratore-scelto";
+  return sanitizeFeats(sourceItem?.metadata?.[META_KEY]?.initiativeCard?.[FEATS_FIELD]).some(entry=>entry.id===feat);
+}
 export function pcAttackTargetNotes({ attack = null, targetItem = null, sourceItem = null, items = [], map = null } = {}) {
   if (!attack || !targetItem) return [];
+  const shield=hasBulwark(targetItem.metadata?.[META_KEY]);
+  if (shield && map?.cover==="half") map={...map,cover:null};
+  const stronger=shield && map?.cover==="three-quarters"?" Sostituisce il +2 del Baluardo.":"";
   const save = pcAttackSave(attack);
   if (save) {
     const notes = save === "dex" && hasActiveCondition(targetItem, DODGE_CONDITION) ? ["Schivata: vantaggio al TS su Destrezza."] : [];
-    if (save === "dex" && COVER_SAVE_NOTES[map?.cover]) notes.push(COVER_SAVE_NOTES[map.cover]);
+    if (save === "dex" && COVER_SAVE_NOTES[map?.cover]) notes.push(COVER_SAVE_NOTES[map.cover]+stronger);
     return notes;
   }
   if (attack.mode || attack.spell?.delivery === "auto") return [];
   const notes = [];
-  // Spell Sniper ignores half and three-quarters cover on a spell's ranged attack.
-  const sniper = !!sourceItem && !!(attack.cantrip || attack.spell) && attack.range === "ranged"
-    && sanitizeFeats(sourceItem.metadata?.[META_KEY]?.initiativeCard?.[FEATS_FIELD]).some((entry) => entry.id === "cecchino-magico");
-  if (COVER_ATTACK_NOTES[map?.cover] && !(sniper && map.cover !== "total")) notes.push(COVER_ATTACK_NOTES[map.cover]);
+  // Spell Sniper and Sharpshooter bypass partial cover for the corresponding ranged attack.
+  const sniper = ignoresAttackCover(attack,sourceItem);
+  if (COVER_ATTACK_NOTES[map?.cover] && !(sniper && map.cover !== "total")) notes.push(COVER_ATTACK_NOTES[map.cover]+stronger);
   if (map?.sees === "no") notes.push("Non lo vede (proposta): svantaggio all'attacco.");
   if (hasActiveCondition(targetItem, DODGE_CONDITION)) notes.push("Schivata: svantaggio all'attacco, se il bersaglio vede chi attacca.");
   if (hiddenPills(targetItem).length) notes.push("Bersaglio nascosto: svantaggio all'attacco, se chi attacca non lo vede.");

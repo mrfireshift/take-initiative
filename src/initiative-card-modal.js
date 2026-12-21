@@ -143,7 +143,7 @@ import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
 import { colossusReach } from "./transformationTokenSizeCore.js";
-import { POWER, MIND, LEAP, MOVING, leapRange } from "./psiWarrior.js";
+import { coverSave, BULWARK, POWER, MIND, LEAP, MOVING, leapRange } from "./psiWarrior.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
 import { LAST_STAND, TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
@@ -3609,6 +3609,13 @@ function renderClassFeatures() {
           appendFeatureControl(button);
           appendFeatureControl(result);
         }
+        if (isGM && feature.id===BULWARK) {
+          const int=abilityModifier(profile.abilityModifiers,"int");
+          const note=document.createElement("small");
+          note.textContent=int===null?"Per proteggere più creature inserisci il modificatore di Intelligenza."
+            :"Bersagli entro 9 m, massimo "+Math.max(1,int)+". Senza selezione proteggi te stesso.";
+          appendFeatureControl(note);
+        }
         if (isGM && feature.id===POWER) {
           appendFeatureControl(classFeatureButton("Recupera un dado · bonus","Una volta per riposo breve o lungo",
             ()=>usePsiPower(item.id,POWER),"Recuperato un dado psionico."));
@@ -3909,7 +3916,7 @@ function renderClassFeatures() {
           const activate = document.createElement("button");
           activate.type = "button";
           const activeInstance = active.find((entry) => entry.featureId === feature.id) || null;
-          const alreadyActive = Boolean(activeInstance);
+          const alreadyActive = Boolean(activeInstance) && feature.id!==BULWARK;
           const canGrantInspiration = adapter === "bardic-inspiration";
           activate.textContent = !runtimeSupport.ready
             ? "Non disponibile"
@@ -6087,7 +6094,7 @@ function renderView() {
     const label = document.createElement("span");
     label.textContent = labels[key];
     const value = document.createElement("strong");
-    value.textContent = signedText(frostBonus(item?.metadata?.[META_KEY],key,profile.savingThrows[key]));
+    value.textContent = signedText(coverSave(item?.metadata?.[META_KEY],key,frostBonus(item?.metadata?.[META_KEY],key,profile.savingThrows[key])));
     row.append(label, value);
     return row;
   }));

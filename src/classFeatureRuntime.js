@@ -9,8 +9,8 @@ import { renewMark } from "./cavalier.js";
 import { MARK, WARD, BRAMBLES } from "./classProgression.js";
 import { replaceBrambles } from "./arcaneArrow.js";
 import { maneuverTargeting, maneuverPlan, relentlessOperation } from "./battleMaster.js";
-import { psiMove } from "./psiWarriorCore.js";
-import { POWER, MIND, DICE, RECOVER, LEAP, THRUST, MOVING } from "./psiWarrior.js";
+import { psiCost, psiMove } from "./psiWarriorCore.js";
+import { BULWARK, POWER, MIND, DICE, RECOVER, LEAP, THRUST, MOVING } from "./psiWarrior.js";
 import { COLOSSUS, GIANT, STONE, STORM, runeActive, CLOUD, RUNIC_SHIELD } from "./runeKnight.js";
 import { startSamuraiTurn, closeSamuraiTurn } from "./samuraiTurn.js";
 import { LAST_STAND, SPIRIT, CHARGE, BOND, bondedWeapons, SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
@@ -2253,6 +2253,12 @@ export async function activateClassFeature({
     };
   }
   const { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
+  if (feature.id===BULWARK) {
+    if (astralState(sourceItem).blocked) throw new Error("Non puoi usare il Baluardo mentre sei incapacitato.");
+    const maxTargets=Math.max(1,abilityModifier(profile.abilityModifiers,"int")??1);
+    const poolId=psiCost(sourceItem,BULWARK).pool.id;
+    feature={...feature,targeting:{...feature.targeting,maxTargets},resourceCosts:[{poolId,amount:1}]};
+  }
   if (astralForm(feature.id) && astralState(sourceItem).blocked) throw new Error("Non puoi evocare il Sé Astrale mentre sei incapacitato.");
   if (feature.id===GIANT && choiceId==="huge" && !getEnabledClassFeatures(profile).some(f=>f.id===COLOSSUS))
     throw new Error("La taglia Enorme richiede Colosso Runico.");
@@ -2933,7 +2939,7 @@ export async function reconcileClassFeatureActivationsAfterConditionRemoval(
       && !sourceConditionRemoved;
     const removeSingleTarget = feature?.targetRemovalMode === "single"
       && projection.kind !== "aura"
-      && !sourceConditionRemoved;
+      && (!sourceConditionRemoved || feature.id===BULWARK);
     let nextInstances;
     if (removeSingleTarget) {
       const removedTargetIds = new Set(Array.from(entry.targetIds).map((id) => String(id)));

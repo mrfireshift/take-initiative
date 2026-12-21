@@ -212,3 +212,67 @@ test("G9g · oggetto libero fino a Grande, mai un elemento bloccato o un allegat
   assert.throws(()=>move({},450));
   assert.equal(move().operations[0].pool.id,moving+"-usi");
 });
+
+const bulwark=psi+"-baluardo-della-forza";
+async function protect(int=2) {
+  const c=card(15,int);
+  c.enabledClassFeatureIds.push(bulwark);
+  c.savingThrows={dex:3,str:9};
+  c.armorClass=16;
+  await scene(15,{initiativeCard:c});
+  sdk.scene.grid={getDpi:async()=>150,getScale:async()=>({parsed:{multiplier:1.5,unit:"m"}})};
+  sdk.scene.items.getItemBounds=async()=>null;
+}
+const shield=(...targetIds)=>runtime.activateClassFeature({sourceId:"f",featureId:bulwark,targetIds});
+test("G9h · Baluardo, massimo su Int, gittata, copertura una sola volta, due costi e riposo",async()=>{
+  await protect(-1);
+  await assert.rejects(shield("f","u"));
+  await protect();
+  await assert.rejects(shield("f","t","u"));
+  items[2].position.x=1200;
+  await assert.rejects(shield("f","u"));
+  items[2].position.x=900;
+  await shield("f","u");
+  assert.equal(current(bulwark+"-usi"),0);
+  assert.equal(current(),10);
+  assert.equal(meta("f").pcAttackState.monkTurn.bonus,"bulwark");
+  await assert.rejects(shield("t"),/bonus/i);
+  await sdk.scene.setMetadata({[stateKey]:{...turn,round:3}});
+  await shield("f","t");
+  assert.equal(current(),9);
+  const {pcAttackTargetFacts,naturalOutcome}=await import("../src/pcAttackTargetFactsCore.js");
+  const {pcAttackTargetSaveBonus}=await import("../src/pcAttackCore.js");
+  const {pcAttackTargetNotes,ignoresAttackCover}=await import("../src/pcAttackTurnActionCore.js");
+  const targetItem=items[0],args={targetItem,rollsToHit:true,attackBonus:5};
+  assert.equal(pcAttackTargetFacts(args).main,"CA 18");
+  assert.equal(naturalOutcome(12,args),"miss");
+  assert.equal(naturalOutcome(12,{...args,ignoreCover:true}),"hit");
+  assert.equal(pcAttackTargetFacts({...args,ignoreCover:true}).main,"CA 16");
+  assert.equal(pcAttackTargetSaveBonus(targetItem,"dex"),5);
+  assert.equal(pcAttackTargetSaveBonus(targetItem,"str"),9);
+  assert.ok(!pcAttackTargetNotes({targetItem,attack:sword,map:{cover:"half"}}).some(n=>n.includes("+2")));
+  assert.match(pcAttackTargetNotes({targetItem,attack:sword,map:{cover:"three-quarters"}}).join(" "),/Sostituisce/);
+  const archer=token("archer",{initiativeCard:{feats:[{id:"tiratore-scelto"}]}});
+  assert.ok(ignoresAttackCover({...sword,range:"ranged"},archer));
+  assert.ok(!ignoresAttackCover(sword,archer));
+  assert.ok(!ignoresAttackCover({range:"ranged",spell:{}},archer));
+  await undo();
+  assert.equal(current(),10);
+  assert.equal(meta("f").conditions.instances.filter(c=>c.effectId===bulwark).length,1);
+  await runtime.shortRestClassFeatureResources("f");
+  assert.equal(current(bulwark+"-usi"),0);
+  await runtime.resetClassFeatureResources("f");
+  assert.equal(current(bulwark+"-usi"),1);
+});
+test("G9h · l'incapacità del Guerriero termina Baluardo su tutte le creature, Annulla lo ripristina",async()=>{
+  await protect();
+  await shield("f","u");
+  const isProtected=id=>meta(id).conditions?.instances?.some(c=>c.effectId===bulwark && c.active!==false);
+  assert.ok(isProtected("u"));
+  requireAppliedEffectsMutation(await runEffectsMutation([
+    {type:"condition:add",targetIds:["f"],conditionName:"Stordito",options:{expiry:{mode:"manual"}}},
+    {type:"condition:automate",subjectIds:["f"]}],{commandId:"stun-psi",kind:"condition",targetIds:["f"]}));
+  assert.ok(!isProtected("f") && !isProtected("u"));
+  await undo();
+  assert.ok(isProtected("f") && isProtected("u"));
+});
