@@ -244,13 +244,14 @@ import {
   keepClassFeatureVisual,
   placeTargetIds,
   burstPlacedFeature,
+  useFeatureStay,
   spendBardicInspirationDie,
   KEPT_DIE_SPENT_LABELS,
   changeTrinket,
   unarmedGrapple,
 } from "./classFeatureRuntime.js";
-import { activationVisualHint, featurePassedByLabel, featureVisualElements, featureVisualHint, isManualFeatureVisual, keptFeatureVisual, placeRangeFeet, placedFeatureVisuals, repeatedFeatureVisual } from "./featureScores.js";
-import { FEATURE_KEPT_META_KEY, FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
+import { activationVisualHint, featurePassedByLabel, featureVisualElements, featureVisualHint, isManualFeatureVisual, keptFeatureVisual, placeRangeFeet, placedFeatureVisuals, stayingFeatureVisual, repeatedFeatureVisual } from "./featureScores.js";
+import { FEATURE_KEPT_META_KEY, FEATURE_PLACE_META_KEY, activeFeatureStays } from "./embersVisualRehydrationCore.js";
 import { damageTypeLabel } from "./damageDefensesCore.js";
 import { pcMonsterAreaRuleId } from "./pcAttackBreathId.js";
 import { speciesHealDice, speciesHpTraitAmount, speciesHpTraitAmountLabel, speciesReductionHint } from "./speciesHpTraitCore.js";
@@ -2471,6 +2472,8 @@ async function pickFeatureArea(sourceId, ruleId, { cancelled, context = {}, guid
 // Wild Surge's spirit waits on it until the turn ends, or until it is made to burst here.
 function buildRepeatedVisualControls(score, { over = false } = {}) {
   if (!score.place) return buildManualVisualControls(score);
+  // during: a point to choose only while the feature is active.
+  if (score.during && !getClassFeatureState(item).instances.some((entry) => entry.featureId === score.id)) return null;
   const controls = document.createElement("div");
   controls.className = "class-feature-special-controls";
   const note = document.createElement("small");
@@ -2526,6 +2529,11 @@ function buildRepeatedVisualControls(score, { over = false } = {}) {
       ()=>placeClassFeatureVisual({sourceId:item.id,featureId:score.id,trackOnly:true,manualSpeed:walk?.value}),
       flight?"Volo fino a fine turno.":"Oggetto mosso da o verso la mano."));
   }
+  // What it left on the map: what it does to the creatures selected, and its end.
+  const staying = stayingFeatureVisual(score.id) && activeFeatureStays(item).some((stay) => stay.featureId === score.id) ? score.uses || [] : [];
+  if (staying.some((use) => use.cue) && score.hint) controls.append(Object.assign(document.createElement("small"), { textContent: score.hint }));
+  controls.append(...staying.map((use) => classFeatureButton(use.label, "Solo animazione: non cambia nulla",
+    () => useFeatureStay({ sourceId: item.id, featureId: score.id, cue: use.cue }), `${score.name}: fatto.`)));
   if (waiting) controls.append(score.burstLabel ? classFeatureButton(score.burstLabel, score.burstLabel, () => burstPlacedFeature(item.id), `${score.name}: fatto.`)
     : classFeatureButton("Fai scoppiare", "Lo spirito scoppia adesso", () => burstPlacedFeature(item.id), `${score.name}: scoppiato.`));
   return controls;
@@ -4469,7 +4477,7 @@ function renderClassFeatures() {
           (Array.isArray(enabled) ? enabled : []).map((entry) => entry.id)) : null;
         if (repeated && !(feature.id===WILD_SURGE && result==="8")) appendFeatureControl(buildRepeatedVisualControls(repeated, { over: !result && Boolean(waiting) }));
         // Telekinetic Adept: a leap and a push, each with its own point to choose.
-        if (isGM) for (const score of placedFeatureVisuals(feature.id)) appendFeatureControl(buildRepeatedVisualControls(score));
+        if (isGM) for (const score of placedFeatureVisuals(feature.id, result)) appendFeatureControl(buildRepeatedVisualControls(score));
         // A species' natural weapon, passive or not: added to the attacks from here.
         if (isGM && feature.naturalWeapon) appendFeatureControl(buildNaturalWeaponControl(feature));
         card.appendChild(head);

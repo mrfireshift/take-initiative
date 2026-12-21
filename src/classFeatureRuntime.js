@@ -94,7 +94,8 @@ import {
 } from "./classFeatureCatalog.js";
 import { isMatchedClassFeatureVisual } from "./embersMatchedVisualCore.js";
 import { emitMatchedClassFeatureVisual, emitMatchedClassFeatureVisualEnd } from "./embersMatchedVisualRenderer.js";
-import { FEATURE_COPY_META_KEY, FEATURE_KEPT_META_KEY, FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
+import { FEATURE_COPY_META_KEY, FEATURE_KEPT_META_KEY, FEATURE_PLACE_META_KEY, FEATURE_STAYS_META_KEY, activeFeatureStays } from "./embersVisualRehydrationCore.js";
+import { formCells, wildShapeFacts, wildShapeShift } from "./wildShapeVisual.js";
 import { directionFor } from "./spellDirection.js";
 import { featureLook, isSilentFeatureChoice, joinWait, keptFeatureVisual, orderedFacts } from "./featureScores.js";
 import { cubePreview } from "./partyLayers.js";
@@ -528,12 +529,14 @@ async function guardedVisual(score, sourceId, picked, named = false) {
 // instance they belong to, so that they are found again after a reload and when it ends; the light's event names the magical
 // darkness it reaches.
 // choiceId: the variant chosen, for the clips that tell them apart; gainedIds: who took temporary hit points with it.
-async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId, sceneEpoch, choiceId = "", gainedIds = [], enabledIds = [], turn = null, passedById = "" }) {
+async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId, sceneEpoch, choiceId = "", gainedIds = [], enabledIds = [], turn = null, passedById = "", form = null }) {
   const score = directionFor(featureId);
   if (score.muted && enabledIds.includes(score.muted)) return;
   const { targetIds: selected, facts: guarded } = await guardedVisual(score, sourceId, score.optionalTargetMeters ? await visualSelectionIds(sourceId, featureId) : targetIds);
   // grows: whether the token has room to (Giant's Might); the GM's background then does it (transformationTokenSize.js).
   const grown = score.grows ? await tokenHasRoom(sourceId,choiceId==="huge") : null;
+  const shape = score.shapes ? await shapeFacts(featureId, sourceId, form) : null;
+  if (score.shapes && !shape) return;
   const gained = score.phases.some((phase) => phase.who === "gained") ? gainedIds : [];
   // from: the creature the effect leaves for its target. Whoever made the save (the character itself, unless named), or the
   // one marked before (follows).
@@ -550,11 +553,18 @@ async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId
   const opened = score.joins ? await openings.get(`${score.joins.id}:${sourceId}`) : null;
   const wait = opened ? joinWait(score, (visualNow() - opened) * 30 / 1000, enabledIds) : 0;
   const facts = { ...(darkness.length ? { darkness } : {}), ...(score.byChoice && choiceId ? { element: choiceId } : {}),
-    ...(gained.length ? { gained } : {}), ...(from ? { from } : {}), ...(wait ? { wait } : {}), ...guarded, ...orderedFacts(score, sourceId, shown), ...(grown === null ? {} : { grown }), ...(renewedVisual(score, sourceId, shown, turn) ? { renewed: true } : {}) };
+    ...shape, ...(gained.length ? { gained } : {}), ...(from ? { from } : {}), ...(wait ? { wait } : {}), ...guarded, ...orderedFacts(score, sourceId, shown), ...(grown === null ? {} : { grown }), ...(renewedVisual(score, sourceId, shown, turn) ? { renewed: true } : {}) };
   const sending = emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds: shown, eventId: instanceId, lifecycleId: instanceId, sceneEpoch,
     ...(Object.keys(facts).length ? { facts } : {}) });
   openings.set(`${featureId}:${sourceId}`, Promise.resolve(sending).then((sent) => (sent?.sent ? sent.startAt ?? visualNow() : null), () => null));
   await sending;
+}
+
+// Wild Shape: its clips by the form (wildShapeVisual.js).
+async function shapeFacts(featureId, sourceId, form) {
+  const [item] = await OBR.scene.items.getItems([sourceId]);
+  const shape = wildShapeFacts(featureId, form, item);
+  return shape && { ...shape, ...await wildShapeShift(item, formCells(form), OBR.scene.grid) };
 }
 
 async function tokenHasRoom(sourceId,huge=false) {
@@ -838,6 +848,8 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
     if (!classFeatureTargetWithinRange({position:sourceItem.position,size:1},{position:point,size:1},cells,dpi))
       throw new Error("Carica Arcana arriva fino a 9 m.");
   }
+  if (score.during && !getClassFeatureState(sourceItem).instances.some((entry) => entry.featureId === featureId)) throw new Error(`${score.name}: prima attiva la capacità.`);
+  if (score.place === "stay") return keepAtPoint({ score, sourceItem, point, sceneEpoch });
   const name = score.name;
   const eventId = classFeatureStateOperationId(score.place);
   if (cube || score.place === "mark") return emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds, eventId, lifecycleId: eventId, sceneEpoch,
@@ -902,6 +914,58 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
     for (const draft of drafts) draft.metadata[FEATURE_PLACE_META_KEY] = { instanceId: eventId, featureId, point: destination, turnKey };
   });
   return show();
+}
+
+// What a feature's clips keep at points of the map (stay): the point chosen, over the ones already there; past the score's
+// number (stays, one when it does not say) the oldest goes, so a second point moves the spirit. Never in the History.
+async function keepAtPoint({ score, sourceItem, point, sceneEpoch }) {
+  const use = score.during ? getClassFeatureState(sourceItem).instances.find((entry) => entry.featureId === score.id) : null;
+  let at = point;
+  if (score.corner) {
+    const [dpi, scale] = await Promise.all([OBR.scene.grid.getDpi(), OBR.scene.grid.getScale()]);
+    const half = spellAreaGridCells({ value: 1.5, unit: "m" }, scale.parsed) * dpi / 2;
+    at = { x: point.x + half, y: point.y + half };
+  }
+  const instanceId = classFeatureStateOperationId("stay"), element = score.byChoice ? use?.choiceId || "" : "";
+  const next = { instanceId, featureId: score.id, point: at, ...(element ? { element } : {}), ...(use ? { parentId: use.instanceId } : {}) };
+  const live = activeFeatureStays(sourceItem), own = live.filter((stay) => stay.featureId === score.id);
+  const gone = own.slice(0, Math.max(0, own.length + 1 - (score.stays || 1)));
+  await writeStays(sourceItem.id, [...live.filter((stay) => !gone.includes(stay)), next]);
+  await Promise.all(gone.map((stay) => endStay(sourceItem.id, stay, sceneEpoch)));
+  return emitMatchedClassFeatureVisual({ featureId: score.id, casterId: sourceItem.id, targetIds: [], eventId: instanceId, lifecycleId: instanceId, sceneEpoch,
+    preview: { start: at, destination: at, type: "circle" }, ...(element ? { facts: { element } } : {}) });
+}
+const writeStays = (sourceId, stays) => OBR.scene.items.updateItems([sourceId], (drafts) => {
+  for (const draft of drafts) if (stays.length) draft.metadata[FEATURE_STAYS_META_KEY] = stays; else delete draft.metadata[FEATURE_STAYS_META_KEY];
+});
+const endStay = (sourceId, stay, sceneEpoch) => emitMatchedClassFeatureVisualEnd({ featureId: stay.featureId, casterId: sourceId, targetIds: [], eventId: `${stay.instanceId}:gone`,
+  lifecycleId: stay.instanceId, sceneEpoch, preview: { start: stay.point, destination: stay.point, type: "circle" } });
+
+// What it does to the creatures selected (uses of the score: a flame that heals or burns), or nothing but its end (no cue).
+export async function useFeatureStay({ sourceId, featureId, cue = "" } = {}) {
+  const score = directionFor(featureId);
+  const use = score?.uses?.find((entry) => entry.cue === cue);
+  if (!use) throw new Error("Questa capacità non ha questo effetto.");
+  const sceneEpoch = currentSceneEpoch();
+  const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
+  const live = activeFeatureStays(sourceItem), own = live.filter((stay) => stay.featureId === featureId);
+  if (!own.length) throw new Error(`${score.name}: scegli prima il punto sulla mappa.`);
+  const targetIds = cue ? await visualSelectionIds(sourceId, featureId, Infinity) : [];
+  if (cue && !targetIds.length) throw new Error(score.hint || score.placeHint);
+  if (use.ends) {
+    let gone = own;
+    if (cue) {
+      // The flame whoever is selected stands in: the nearest one.
+      const [one] = await OBR.scene.items.getItems([targetIds[0]]);
+      const far = (stay) => Math.hypot(stay.point.x - one.position.x, stay.point.y - one.position.y);
+      gone = [own.reduce((near, stay) => (far(stay) < far(near) ? stay : near))];
+    }
+    await writeStays(sourceId, live.filter((stay) => !gone.includes(stay)));
+    await Promise.all(gone.map((stay) => endStay(sourceId, stay, sceneEpoch)));
+  }
+  if (!cue) return null;
+  const eventId = classFeatureStateOperationId("stay");
+  return emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds, eventId, lifecycleId: eventId, sceneEpoch, facts: { cue } });
 }
 
 // The spirit bursts: at the end of the turn it was sent (turnKey: the turn now current; nothing while it is still the same),
@@ -2016,6 +2080,7 @@ async function healWildShapeWithSlot({ feature, sourceItem, profile, slotLevel, 
     targetIds: [sourceItem.id],
   });
   const result = requireClassFeatureStateMutation(mutation, operationId);
+  if (healed) showResolvedFeature(feature.id, sourceItem.id, [sourceItem.id], operationId, currentSceneEpoch());
   return { feature, ...result, slotLevel: slot.level, healed };
 }
 
@@ -3458,6 +3523,7 @@ export async function activateClassFeature({
       enabledIds: getEnabledClassFeatures(profile).map((entry) => entry.id),
       turn: turnState,
       passedById,
+      form: feature.effectPlan?.mechanics?.transformation?.form || null,
     }).catch((error) => {
       console.warn("[class-feature] matched visual:", error?.message || error);
     });

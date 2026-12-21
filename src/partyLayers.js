@@ -4,7 +4,7 @@ import { missileLayers } from "./flight.js";
 import { encounterLayers } from "./encounterLayers.js";
 import { whirlDelay } from "./featureScores.js";
 import { elementLayers } from "./elementLayers.js";
-export const secondaryCues = new Set(["parry", "kindle", "eat", "spend", "reveal", "pulse", "miss", "move", "flare", "roll", "avert", "clean", "deaf", "stifle", "thorn", "truce", "dispel", "fire", "shock", "ice", "acid", "peal", "stored", "hit", "darkHit", "turn", "damage", "restrain", "release", "consumed", "gift"]);
+export const secondaryCues = new Set(["parry", "kindle", "eat", "spend", "reveal", "pulse", "miss", "move", "flare", "roll", "avert", "clean", "deaf", "stifle", "thorn", "truce", "dispel", "fire", "shock", "ice", "acid", "peal", "stored", "hit", "darkHit", "turn", "damage", "restrain", "release", "consumed", "gift", "mend", "burn", "spores"]);
 const polar = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
 const point = (p, angle, length) => ({ x: p.x + length * Math.cos(angle), y: p.y + length * Math.sin(angle) });
 // A strike drawn from the left: turned towards the target, mirrored when it goes left so it is never upside down.
@@ -65,7 +65,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
   preview, placement, choice, facts, zoneId }) {
   if (score.encounter) return encounterLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale, placement, choice, facts, zoneId });
   if (score.elemental) return elementLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale, preview, placement, choice, facts, zoneId });
-  if ((score.id === "shatter" || score.place) && !valid(placement)) return [];
+  if ((score.id === "shatter" || (score.place && score.place !== "stay")) && !valid(placement)) return [];
   const scale = Number(gridScale?.multiplier);
   const cell = scale > 0 ? dpi * (/^m/i.test(gridScale.unit) ? 1.5 : 5) / scale : dpi;
   if (mode === "start" && score.id === "magic-missile")
@@ -123,6 +123,8 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
     if (p.ward && (p.ward === "self") !== (facts.fallen === casterId)) continue;
     const effect = effects[p.id];
     const anchor = p.anchor;
+    // stay: what is drawn at its point needs one; what goes on the creatures does not.
+    if (score.place === "stay" && anchor === "dest" && !valid(preview?.destination)) continue;
     if (p.element && p.element !== (facts.element || score.element)) continue;
     const slot = Number(facts.slotLevel) || 1;
     if (p.slots && (slot < p.slots[0] || slot > p.slots[1])) continue;
@@ -149,7 +151,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       ...(p.over && facts.spends ? { over: { lifecycleId: facts.spends, fadeMs: p.over * 1000 / 30 } } : {}),
       ...(p.asLoop ? { asLoop: p.asLoop } : {}),
       // Drawn for the size the token is about to take: it does not grow with it.
-      ...(score.grows && grown ? { ownScale: true } : {}),
+      ...((score.grows && grown) || p.shape ? { ownScale: true } : {}),
       ...(score.casterOnly || p.casterOnly ? { privateCaster: true } : {}) };
     // slide: the token carried to the place chosen, within these frames of the clip.
     const carried = (id, at) => p.slide && valid(at) && valid(aim)
@@ -210,6 +212,13 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
         diameter / 2, "", "", strikePose(source, ward.center));
     } else if (anchor === "c") {
       // aim: the clip answers a creature, and turns to it; home: it comes from that creature. place: it stays where the caster was.
+      if (p.shape) {
+        // Wild Shape: as wide as the wider of the two bodies. A larger one stays where the token is about to stand (shift).
+        const { span = p.shape, shift } = facts;
+        const middle = valid(source) && valid(shift) ? { x: source.x + shift.x, y: source.y + shift.y } : source;
+        circle(middle, dpi / 2 * span / p.shape, p.shape > 1 ? "" : "caster");
+        continue;
+      }
       const facing = p.aim === "dest" ? aim : chosen(p)[0]?.center;
       if ((p.aim && !valid(facing)) || (p.who === "gained" && !facts.gained?.includes(casterId))) continue;
       circle(source, score.grows && persistent && facts.grown ? diameter : diameter / 2, p.place ? "" : "caster", "", p.when === "parry" ? { rotation: direction * 180 / Math.PI }

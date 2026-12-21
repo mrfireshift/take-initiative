@@ -4,7 +4,7 @@
 import { ID } from "./constants.js";
 import { visualChoice } from "./partySecondary.js";
 import { isSecretFeature } from "./secretFeatureCore.js";
-import { featureLoopFacts, isSilentFeatureChoice } from "./featureScores.js";
+import { featureLoopFacts, isSilentFeatureChoice, lapsedFeatureVisual } from "./featureScores.js";
 import { heldSpells } from "./elementScores.js";
 import { CLASS_FEATURE_STATE_FIELD, classFeatureRemainingRounds } from "./classFeatureCore.js";
 
@@ -22,6 +22,9 @@ export const FEATURE_PLACE_META_KEY = `${ID}/featurePlace`;
 // On the character: a ward its clips keep on a creature, with nothing in the game behind it (Bastion of Law): { instanceId,
 // featureId, targetId }.
 export const FEATURE_KEPT_META_KEY = `${ID}/featureKept`;
+// On the character: what its clips keep at points of the map (Spirit Totem, the Cauterizing Flames): [{ instanceId, featureId,
+// point, element, parentId }]. With a parentId it means nothing once that use of the feature has ended.
+export const FEATURE_STAYS_META_KEY = `${ID}/featureStays`;
 // On the character: the use whose blow has landed (Planar Warrior). Its loops are gone; the game ends it with the turn.
 export const FEATURE_SPENT_META_KEY = `${ID}/featureSpent`;
 export const featureCopyIds = (items, instanceId) => (Array.isArray(items) ? items : [])
@@ -33,6 +36,18 @@ const finitePoint = (value) => (
     ? { x: Number(value.x), y: Number(value.y) }
     : null
 );
+
+export function featureStays(item) {
+  const list = item?.metadata?.[FEATURE_STAYS_META_KEY];
+  return (Array.isArray(list) ? list : []).filter((stay) => text(stay?.instanceId) && text(stay.featureId) && finitePoint(stay.point));
+}
+// The ones still there. In the VTT another player finds the use from the condition: the feature state is not theirs.
+export function activeFeatureStays(item) {
+  const meta = item?.metadata?.[META_KEY] || {};
+  const uses = new Set([...(meta[CLASS_FEATURE_STATE_FIELD]?.instances || []).map((entry) => text(entry?.instanceId)),
+    ...(meta.conditions?.instances || []).filter((entry) => entry?.active !== false).map((entry) => text(entry?.parentEffectId))]);
+  return featureStays(item).filter((stay) => !stay.parentId || uses.has(text(stay.parentId)));
+}
 
 // Only the geometry the visual core reads (see normalizedPreview), never target lists.
 export function storableVisualPreview(preview) {
@@ -190,6 +205,8 @@ export function activeMatchedVisualLifecycles(items = [], {
       const featureId = text(instance?.featureId);
       if (!lifecycleId || !isFeatureVisual(featureId) || isSilentFeatureChoice(featureId, instance.choiceId)) continue;
       if (item.metadata?.[FEATURE_SPENT_META_KEY] === lifecycleId) continue;
+      // endsWith: gone with its temporary hit points.
+      if (lapsedFeatureVisual(featureId, meta)) continue;
       const remaining = currentRound == null ? null : classFeatureRemainingRounds(instance, currentRound);
       if (remaining !== null && remaining <= 0) continue;
       lifecycleEntry(map, lifecycleId, { featureId, casterId: itemId, targetIds: [...(instance.targetIds || [itemId]), ...featureCopyIds(items, lifecycleId)], ...featureLoopFacts(featureId, instance.choiceId) });
@@ -199,6 +216,12 @@ export function activeMatchedVisualLifecycles(items = [], {
       const start = finitePoint(placed.point);
       lifecycleEntry(map, text(placed.instanceId), { featureId: text(placed.featureId), casterId: itemId, targetIds: [] });
       map.get(text(placed.instanceId)).preview = { start, destination: start, type: "circle" };
+    }
+    for (const stay of activeFeatureStays(item)) {
+      if (!isFeatureVisual(text(stay.featureId))) continue;
+      const start = finitePoint(stay.point);
+      lifecycleEntry(map, text(stay.instanceId), { featureId: text(stay.featureId), casterId: itemId, targetIds: [], ...(stay.element ? { facts: { element: stay.element } } : {}) });
+      map.get(text(stay.instanceId)).preview = { start, destination: start, type: "circle" };
     }
     const kept = item.metadata?.[FEATURE_KEPT_META_KEY];
     if (text(kept?.instanceId) && text(kept.targetId) && isFeatureVisual(text(kept.featureId))) {
@@ -231,6 +254,7 @@ export function activeMatchedVisualLifecycles(items = [], {
       if (condition?.type !== "class-feature" || condition.active === false || !lifecycleId || !isFeatureVisual(featureId) || isSecretFeature(featureId)
         || isSilentFeatureChoice(featureId, condition.choiceId)) continue;
       const caster = tokens.get(casterId);
+      if (lapsedFeatureVisual(featureId, item.metadata?.[META_KEY])) continue;
       if (!caster || caster.metadata?.[META_KEY]?.[CLASS_FEATURE_STATE_FIELD] || caster.metadata?.[FEATURE_SPENT_META_KEY] === lifecycleId) continue;
       lifecycleEntry(map, lifecycleId, { featureId, casterId, targetIds: [itemId, ...featureCopyIds(items, lifecycleId)], ...featureLoopFacts(featureId, condition.choiceId) });
     }

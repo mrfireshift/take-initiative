@@ -11,8 +11,10 @@ import { isCurrentSceneEpoch, currentSceneEpoch } from "./sceneEpoch.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { setTokenCells, tokenCells, tokenCentreSnap } from "./tokenSizeCore.js";
 import { setTokenPortrait } from "./tokenPortraitCore.js";
-import { TRANSFORMATION_TOKEN_BEFORE_FIELD, giantCue, giantGrowth, giantWait, planTransformationTokenSizes, startingGiants } from "./transformationTokenSizeCore.js";
+import { TRANSFORMATION_TOKEN_BEFORE_FIELD, giantCue, giantGrowth, giantWait, planTransformationTokenSizes, startingGiants, wildShapedTokens } from "./transformationTokenSizeCore.js";
 import { EMBERS_MATCHED_VISUAL_CHANNEL, onOwnMatchedVisual } from "./embersMatchedVisualCore.js";
+import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
+import { selectEmbersAnimationsEnabled } from "./options/optionsSelectors.js";
 import { hostClock } from "#platform";
 
 const META_KEY = `${ID}/meta`;
@@ -20,6 +22,11 @@ let mounted = false;
 let unsubscribe = null;
 let running = null;
 let again = false;
+// Without animations nothing hides the token: it changes at once.
+let animated = true;
+async function animationsOn() {
+  try { await startRuntimeOptions(); return runtimeOptionsService.get(selectEmbersAnimationsEnabled) !== false; } catch { return true; }
+}
 // Giant's Might (INT-22): for each use, whether the token had room to grow as it started, as its clips show; and the changes of
 // size whose moment in the clips has come (due), or is on its way (timers, each { timer, cued }).
 const giants = new Map();
@@ -42,7 +49,7 @@ function wake(key, ms, cued) {
 }
 
 function whenDue(key, moment, tokenId) {
-  if (due.has(key)) return true;
+  if (due.has(key) || !animated) return true;
   const wait = giantWait(moment, { now: hostClock()?.(), cue: cues.get(`${tokenId}:${moment}`) });
   if (wait.cued ? !timers.get(key)?.cued : !timers.has(key)) wake(key, wait.ms, wait.cued);
   return false;
@@ -67,9 +74,22 @@ function restoreTokenImage(draft, saved) {
 async function reconcileOnce(sceneEpoch) {
   const items = await OBR.scene.items.getItems();
   if (!isCurrentSceneEpoch(sceneEpoch)) return;
-  const { resize, restore: returning, portrait } = planTransformationTokenSizes(items, META_KEY);
-  const byId = new Map(items.map((item) => [item.id, item]));
+  const planned = planTransformationTokenSizes(items, META_KEY);
+  const returning = planned.restore;
   const starting = startingGiants(items, META_KEY);
+  if (returning.length || starting.length || planned.resize.length || planned.portrait.length) animated = await animationsOn();
+  // Wild Shape: the size and the portrait of its form together, at the frame of its clips that hides the token.
+  const shaped = wildShapedTokens(items, META_KEY);
+  const covered = new Map();
+  const ready = ({ id }) => {
+    const use = shaped.get(id);
+    if (use && !covered.has(id)) covered.set(id, whenDue(`${use}:shapes`, "shapes", id));
+    return covered.get(id) ?? true;
+  };
+  const resize = planned.resize.filter(ready);
+  const portrait = planned.portrait.filter(ready);
+  for (const [id, now] of covered) if (now) done(`${shaped.get(id)}:shapes`, id, "shapes");
+  const byId = new Map(items.map((item) => [item.id, item]));
   if (starting.length) {
     const dpi = await OBR.scene.grid.getDpi().catch(() => 150);
     for (const { id, instanceId, huge } of starting) {
@@ -81,8 +101,9 @@ async function reconcileOnce(sceneEpoch) {
       if (room) resize.push(room);
     }
   }
-  const restore = returning.filter((entry) => !entry.giant || whenDue(`${entry.id}:ends`, "ends", entry.id));
-  for (const entry of restore) done(`${entry.id}:ends`, entry.id, "ends");
+  const returns = (entry) => (entry.giant ? "ends" : entry.shape ? "returns" : "");
+  const restore = returning.filter((entry) => !returns(entry) || whenDue(`${entry.id}:${returns(entry)}`, returns(entry), entry.id));
+  for (const entry of restore) if (returns(entry)) done(`${entry.id}:${returns(entry)}`, entry.id, returns(entry));
   if (!resize.length && !restore.length && !portrait.length) return;
   const resizes = new Map(resize.map((entry) => [entry.id, entry]));
   const restores = new Map(restore.map((entry) => [entry.id, entry]));
@@ -114,7 +135,7 @@ async function reconcileOnce(sceneEpoch) {
       const grown = grow ? setTokenCells(draft, grow.cells) : false;
       // What the token had, kept with its first change: never a portrait worn without it.
       const before = grown || worn ? (grow?.before || wear?.before || null) : null;
-      if (before) draft.metadata[META_KEY] = { ...meta, [TRANSFORMATION_TOKEN_BEFORE_FIELD]: before };
+      if (before) draft.metadata[META_KEY] = { ...meta, [TRANSFORMATION_TOKEN_BEFORE_FIELD]: { ...before, ...(shaped.has(draft.id) ? { shape: true } : {}) } };
       if (back) {
         if (back.image) restoreTokenImage(draft, back);
         if (back.scale) draft.scale = { x: back.scale.x, y: back.scale.y };

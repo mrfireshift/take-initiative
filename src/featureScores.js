@@ -91,6 +91,24 @@ const AFFINITY = `${DIVINE}magia-divina-`;
 const crosses = (use, anchor, at, more = {}) => gesture("p-recover-H", anchor, 51, 13, at, { id: `p-recover-H-${use}`, side: 960, dpi: 320, ...more });
 const beneath = (phase, side) => ({ ...phase, side, layer: "DRAWING" });
 
+// The Druid. balm: leaves of light, then the crosses.
+const DRUID = "druido-";
+const MOON = `${DRUID}circolo-della-luna-`;
+const DREAMS = `${DRUID}circolo-dei-sogni-`;
+const SHEPHERD = `${DRUID}circolo-del-pastore-`;
+const WILDFIRE = `${DRUID}circolo-della-fiamma-`;
+const SPORES = `${DRUID}circolo-delle-spore-`;
+const SPIRIT_TOTEM = `${SHEPHERD}totem-spirituale`;
+const STARRY = `${DRUID}circolo-delle-stelle-forma-siderale`;
+const ELEMENTALS = ["earth", "fire", "water", "air"];
+const SPIRITS = [["falco", "hawk"], ["orso", "bear"], ["unicorno", "unicorn"]];
+const STARS = [["arciere", "archer"], ["calice", "chalice"], ["drago", "dragon"]];
+const PATH = { hide: 12, move: 16, show: 26 };
+const balm = (use, anchor, more = {}) => gesture("f-balm-A", anchor, 50, 16, 0, { id: `f-balm-A-${use}`, ...more });
+const burns = (use, at, more = {}) => answer("f-wildfire-burns-A", 42, 12, at, 0, { id: `f-wildfire-burns-A-${use}`, ...more });
+const path = (use = "") => [["leaves", "origin", 34, 9, 0], ["lands", "dest", 48, 10, 16]].map(([way, anchor, frames, accent, at]) =>
+  gesture(`f-hidden-path-${way}-A`, anchor, frames, accent, at, { aim: true, ...(use ? { id: `f-hidden-path-${way}-A-${use}` } : {}) }));
+
 // hint: what the sheet and the console say when the clips need a token selected on the map.
 export const featureVisualHint = (featureId) => featureScores.find((score) => score.id === featureId)?.hint || "";
 // The damage types a feature's clips tell apart, for the one the GM chooses in the console.
@@ -137,7 +155,16 @@ export const featureLook = (featureId, enabledIds = []) => {
 export const keptFeatureVisual = (featureId) => featureScores.find((score) => score.id === featureId && score.kept) || null;
 
 // on: clips with a point to choose, offered on the card of another feature that has more than one (Telekinetic Adept).
-export const placedFeatureVisuals = (featureId) => featureScores.filter((score) => score.on === featureId);
+// onChoice: only while that variant is the one active (Unicorn Spirit).
+export const placedFeatureVisuals = (featureId, choiceId = "") => featureScores.filter((score) => score.on === featureId && (!score.onChoice || score.onChoice === choiceId));
+// endsWith: the loop goes when that number of the character runs out (Symbiotic Entity's temporary hit points). Where the
+// character's hit points are not told, it stays.
+export const lapsedFeatureVisual = (featureId, meta) => {
+  const field = featureScores.find((score) => score.id === featureId)?.endsWith;
+  return !!field && Object.hasOwn(meta || {}, "hp") && !(Number(meta[field]) > 0) && !(Number(meta.hp) > Number(meta.hpMax));
+};
+// stay: what the clips keep at points of the map, moved, used and put out from the card; with the feature active only (during).
+export const stayingFeatureVisual = (featureId) => featureScores.find((score) => score.id === featureId && score.place === "stay") || null;
 // guards: the clips stand between whoever is protected (the character itself, or the one chosen) and whoever struck.
 export const guardsFeature = (featureId) => featureScores.some((score) => score.id === featureId && score.guards);
 // ordered: the creatures are selected as the blow goes. from: the one it leaves for the last; before: the one it came from.
@@ -1147,4 +1174,96 @@ export const featureScores = [
     gesture("f-implosion-A", "origin", 44, 14, 0, { side: 2160, fixed: true }),
     gesture("f-implosion-lands-A", "dest", 30, 4, 8),
   ] },
+
+  // INT-25 · The approved Druid (vfx/class-features/arte/druido 003, 011, 017). Several creatures: six frames apart.
+  // Wild Shape. shapes: the clips follow the form on the pill (wildShapeVisual.js), and the token takes its size and its
+  // portrait at 24, both ways, while they hide it (transformationTokenSize.js). shape: the squares each clip is drawn for.
+  { ...fighter, id: `${DRUID}forma-selvatica`, name: "Forma Selvatica", level: 2, excludeSelf: false, shapes: true, phases: [
+    gesture("f-wild-shape-A", "c", 67, 24, 0, { element: "medium", shape: 1 }),
+    gesture("f-wild-shape-large-A", "c", 67, 24, 0, { side: 960, element: "large", shape: 2 }),
+    gesture("f-wild-shape-ends-A", "c", 72, 24, 0, { phase: "end", element: "medium", shape: 1 }),
+    gesture("f-wild-shape-large-ends-A", "c", 72, 24, 0, { side: 960, phase: "end", element: "large", shape: 2 }),
+  ] },
+  { ...fighter, id: `${MOON}forma-selvatica-elementale`, name: "Forma Selvatica Elementale", level: 10, excludeSelf: false, shapes: true, phases: [
+    ...ELEMENTALS.map((matter) => gesture(`f-wild-shape-${matter}-A`, "c", 67, 24, 0, { side: 960, element: matter, shape: 2 })),
+    ...ELEMENTALS.map((matter) => gesture(`f-wild-shape-${matter}-ends-A`, "c", 72, 24, 0, { side: 960, phase: "end", element: matter, shape: 2 })),
+  ] },
+  // Combat Wild Shape plays once its slot has healed the form.
+  { ...fighter, id: `${MOON}forma-selvatica-da-combattimento`, name: "Forma Selvatica da Combattimento", level: 2, excludeSelf: false, phases: [balm("combat", "c")] },
+
+  // Dreams.
+  { ...fighter, id: `${DREAMS}balsamo-della-corte-dell-estate`, name: "Balsamo della Corte dell'Estate", level: 2, excludeSelf: false, bySpend: true, manual: true, needsTarget: true,
+    optionalTargetMeters: 36, hint: `${HEALED}, entro 36 m.`, phases: [balm("summer", "t")] },
+  { ...fighter, id: `${DREAMS}sentieri-nascosti`, name: "Sentieri Nascosti", level: 10, excludeSelf: false, place: "leap", placeMeters: 18, pace: PATH,
+    placeHint: "Fino a 18 m: scegli la casella e la pedina ricompare lì.", phases: path() },
+  { ...fighter, id: `${DREAMS}sentieri-nascosti-alleato`, on: `${DREAMS}sentieri-nascosti`, name: "Sentieri Nascosti", level: 10, place: "push", placeMeters: 9, pace: PATH,
+    optionalTargetMeters: 1.5, placeLabel: "Teletrasporta un'altra creatura",
+    placeHint: "Seleziona la creatura consenziente che tocchi, poi scegli la casella, fino a 9 m.", phases: path("ally") },
+
+  // Shepherd. stay: the spirit waits at the point chosen, and leaves with the feature (during); the Bear's strength goes at
+  // once to whoever takes its temporary hit points.
+  { ...holy, id: SPIRIT_TOTEM, name: "Totem Spirituale", level: 2, excludeSelf: false, byChoice: true, place: "stay", during: true, placeMeters: 18,
+    placeLabel: "Fai apparire lo spirito", placeHint: "Fino a 18 m: scegli il punto dello spirito. Per muoverlo, scegline un altro. Solo animazione.", phases: [
+    ...SPIRITS.map(([choice, spirit]) => gesture(`f-spirit-${spirit}-A`, "dest", 64, 32, 0, { fixed: true, element: choice })),
+    ...SPIRITS.map(([choice, spirit]) => ({ ...held(`f-spirit-${spirit}-held-A`, "dest", 46), fixed: true, element: choice })),
+    answer("f-bear-vigor-A", 48, 20, 0, 0, { element: "orso", who: "gained", stagger: 6 }),
+  ] },
+  { ...holy, id: `${SPIRIT_TOTEM}-spirito-unicorno`, on: SPIRIT_TOTEM, onChoice: "unicorno", name: "Spirito Unicorno", level: 2, excludeSelf: false, manual: true, needsTarget: true,
+    hint: `Dopo una cura con uno slot, seleziona chi è nell'aura e recupera i punti ferita in più.`, phases: [balm("unicorn", "t", { stagger: 6 })] },
+  { ...holy, id: `${SHEPHERD}spirito-guardiano`, name: "Spirito Guardiano", level: 10, excludeSelf: false, manual: true, needsTarget: true,
+    hint: "Seleziona le bestie e i folletti evocati che recuperano punti ferita nell'aura.", phases: [balm("guardian", "t", { stagger: 6 })] },
+
+  // Wildfire. The spirit rises where its token will stand, which appears at 20.
+  { ...holy, id: `${WILDFIRE}evocare-spirito-della-fiamma`, name: "Evocare Spirito della Fiamma", level: 2, place: "mark", during: true, placeMeters: 9, optionalTargetMeters: ANYWHERE,
+    placeLabel: "Fai apparire lo spirito", placeHint: "Seleziona prima chi ha fallito il tiro salvezza, se c'è; poi scegli la casella dello spirito, entro 9 m. Solo animazione.", phases: [
+    gesture("f-wildfire-rises-A", "dest", 58, 19, 0, { side: 960, fixed: true }),
+    burns("spirit", 18, { stagger: 6 }),
+  ] },
+  // The flames wait where a creature fell, more than one at a time (stays); the use puts out the one beside whoever enters.
+  { ...fighter, id: `${WILDFIRE}fiamme-cauterizzanti`, name: "Fiamme Cauterizzanti", level: 10, excludeSelf: false, place: "stay", stays: 6, placeMeters: 36,
+    placeLabel: "Accendi una fiamma", placeHint: "Scegli dove è morta la creatura. Quando qualcuno entra nella fiamma, selezionalo e scegli l'effetto. Solo animazione.",
+    uses: [{ cue: "mend", label: "Cura", ends: true }, { cue: "burn", label: "Brucia", ends: true }, { cue: "", label: "Spegni", ends: true }], phases: [
+    gesture("f-ember-rises-A", "dest", 50, 20, 0, { fixed: true }),
+    { ...held("f-ember-held-A", "dest", 38, 12), fixed: true },
+    answer("f-ember-heals-A", 50, 16, 0, 0, { when: "mend" }),
+    burns("ember", 0, { when: "burn" }),
+  ] },
+  { ...fighter, id: `${WILDFIRE}recupero-ardente`, name: "Recupero Ardente", level: 14, optionalTargetMeters: 36, hint: "Per l'animazione, seleziona lo spirito della fiamma.", phases: [
+    answer("f-wildfire-yields-A", 44, 12, 0, 0, { aim: "home" }),
+    gesture("f-blazing-revival-A", "c", 68, 33, 12),
+  ] },
+
+  // Spores. The cloud on a creature only when it failed: the game does not write that save, so the GM shows it.
+  { ...fighter, id: `${SPORES}alone-di-spore`, name: "Alone di Spore", level: 2, manual: true, needsTarget: true, optionalTargetMeters: 3,
+    hint: "Se il tiro salvezza fallisce, seleziona chi subisce le spore, entro 3 m.", phases: [
+    answer("f-spores-hit-A", 48, 18, 0, 0, { aim: true }),
+  ] },
+  // endsWith: the loop also goes when the temporary hit points do.
+  { ...fighter, id: `${SPORES}entita-simbiotica`, name: "Entità Simbiotica", level: 2, excludeSelf: false, endsWith: "tempHp", phases: [
+    gesture("f-symbiotic-A", "c", 58, 24),
+    held("f-symbiotic-held-A", "c", 44),
+  ] },
+  { ...fighter, id: `${SPORES}infestazione-fungina`, name: "Infestazione Fungina", level: 6, phases: [answer("f-infestation-A", 62, 30, 0)] },
+  // corner: a cube of two squares, from its first one.
+  { ...holy, id: `${SPORES}diffusione-di-spore`, name: "Diffusione di Spore", level: 10, excludeSelf: false, place: "stay", during: true, corner: true, placeMeters: 9,
+    placeLabel: "Scegli il cubo", placeHint: "Fino a 9 m: scegli la casella in alto a sinistra del cubo di 3 m. Solo animazione.",
+    uses: [{ cue: "spores", label: "Spore sulle creature" }], hint: "Seleziona chi fallisce il tiro salvezza nel cubo.", phases: [
+    gesture("f-spore-cube-A", "dest", 56, 20, 0, { side: 640, fixed: true }),
+    { ...held("f-spore-cube-held-A", "dest", 42), side: 640, fixed: true },
+    answer("f-spores-hit-A", 48, 18, 0, 0, { id: "f-spores-hit-A-cube", when: "spores", stagger: 6 }),
+  ] },
+
+  // Stars. The constellation chosen with the form; the Archer's arrow and the Chalice's healing are the table's.
+  { ...fighter, id: STARRY, name: "Forma Siderale", level: 2, excludeSelf: false, byChoice: true, phases: [
+    ...STARS.map(([choice, star]) => gesture(`f-starry-${star}-A`, "c", 64, 25, 0, { element: choice })),
+    ...STARS.map(([choice, star]) => ({ ...held(`f-starry-${star}-held-A`, "c", 46), element: choice })),
+  ] },
+  // The arrow lands twelve frames after it leaves, and two later for each square beyond 3.7 (front, by squares).
+  { ...fighter, id: `${STARRY}-arciere`, name: "Arciere", level: 2, manual: true, needsTarget: true, optionalTargetMeters: 18,
+    hint: "Quando la freccia colpisce, seleziona il bersaglio, entro 18 m.", phases: [
+    gesture("f-star-arrow-leaves-A", "c", 34, 10, 0, { aim: true }),
+    answer("f-star-arrow-hits-A", 44, 8, 12, 0, { aim: true, front: [0, 0, 0, 0, ...Array.from({ length: 9 }, (_, i) => .6 + 2 * i)] }),
+  ] },
+  { ...fighter, id: `${STARRY}-calice`, name: "Calice", level: 2, excludeSelf: false, manual: true, needsTarget: true, optionalTargetMeters: 9,
+    hint: "Dopo una cura con uno slot, seleziona chi recupera i punti ferita in più, entro 9 m.", phases: [balm("chalice", "t")] },
 ];

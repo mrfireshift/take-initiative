@@ -35,7 +35,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | A16. Stabilizzare e riportare in vita (CAP-STABILIZE) | 4 |
 | A17. Tre incantesimi singoli e il terreno (CAP-DURATION, CAP-MODE, CAP-REPEAT-HEAL, CAP-TERRAIN) | 7 |
 | A18. PF massimi (CAP-MAXHP) | 12 |
-| **B. Console attacchi, mostri e capacità** | **506** |
+| **B. Console attacchi, mostri e capacità** | **521** |
 | B1. Pannello attacchi, lotti 1–5 | 27 |
 | B2. Pannello attacchi dopo la prova dell'utente | 15 |
 | B3. Console Boss (lotto 7) | 9 |
@@ -117,6 +117,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B88. Animazioni del Guerriero | 11 |
 | B89. Animazioni del Warlock | 12 |
 | B90. Animazioni dello Stregone | 14 |
+| B91. Animazioni del Druido | 15 |
 | **C. Tracker e UX** | **79** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
@@ -160,7 +161,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **1007** |
+| **Totale** | **1022** |
 
 ## A. Incantesimi
 
@@ -1578,6 +1579,26 @@ Fonte: INT-24, test in `test/sorcererVisual.test.js`. Provato solo in una stanza
 - [ ] **Bastione della Legge:** «Alza il bastione» con l'alleato selezionato, poi senza nessuno (lo stregone). «Assorbe un colpo» con chi ha colpito selezionato: l'anello si piega verso di lui e resta. «Il bastione finisce» lo chiude. I PF non cambiano mai.
 - [ ] **Cavalleria Meccanica:** seleziona chi recupera PF, «Scegli il cubo», trascina da una casella accanto allo stregone in ognuna delle otto direzioni e conferma: la carica riempie il cubo e va nel suo verso, poi arrivano le croci.
 - [ ] **Rientro:** con le ali, le scaglie, il presagio, la Forma d'Ombra o il bastione attivi, un altro giocatore ricarica la pagina nel VTT: l'effetto torna anche a lui, con lo stesso aspetto.
+
+### B91. Animazioni del Druido
+
+Fonte: INT-25, test in `test/druidVisual.test.js`. Provato solo in una stanza sintetica. Serve un druido di 20° con una sottoclasse per volta e forme rapide di taglia Media e Grande, un nemico e un alleato vicini. Ogni voce su mappa scura e chiara.
+
+- [ ] **Forma Selvatica:** nella console, scheda Capacità, scegli una forma Media e poi una Grande. Le radici si chiudono sulla pedina; ritratto e taglia cambiano sotto, mai a vista. Alla ✕ la clip del ritorno, e la pedina di prima.
+- [ ] **Forma a 0 PF:** porta a 0 i PF della forma: parte la clip del ritorno, una volta sola.
+- [ ] **Forma Selvatica Elementale:** terra, fuoco, acqua e aria, all'andata e al ritorno, ognuna con la sua materia e con la stessa ampiezza.
+- [ ] **Forma Selvatica da Combattimento:** in forma, lo slot cura: foglie e croci sulla pedina.
+- [ ] **Balsamo della Corte dell'Estate, Spirito Guardiano:** «Mostra animazione» con chi viene curato selezionato.
+- [ ] **Sentieri Nascosti:** «Teletrasporta», poi la casella entro 18 m; «Teletrasporta un'altra creatura» con un'alleata adiacente selezionata, entro 9 m. La pedina sparisce e riappare sotto le clip, nel verso giusto.
+- [ ] **Totem Spirituale:** con Falco, Orso e Unicorno, «Fai apparire lo spirito» e il punto: lo spirito resta lì, un secondo punto lo sposta, la ✕ lo toglie. Con l'Orso la forza arriva subito su chi riceve i PF temporanei. Con l'Unicorno c'è anche la cura a mano.
+- [ ] **Evocare Spirito della Fiamma:** seleziona chi ha fallito il tiro salvezza, poi «Fai apparire lo spirito» e la casella. La pedina dello spirito la mette il GM.
+- [ ] **Fiamme Cauterizzanti:** accendi due fiamme. Con una creatura selezionata, «Cura» e «Brucia» spengono la più vicina a lei; «Spegni» le toglie tutte.
+- [ ] **Recupero Ardente:** con la pedina dello spirito selezionata, la sua fiamma va verso il druido, poi il druido si rialza.
+- [ ] **Alone di Spore, Infestazione Fungina:** l'Alone a mano su chi fallisce, con le spore che vanno dal druido al bersaglio; l'Infestazione all'uso, sul caduto.
+- [ ] **Entità Simbiotica:** resta finché dura, e si spegne quando finiscono i PF temporanei.
+- [ ] **Diffusione di Spore:** «Scegli il cubo», poi la casella in alto a sinistra: il cubo copre 2×2 caselle. «Spore sulle creature» con chi fallisce selezionato non lo spegne.
+- [ ] **Forma Siderale:** Arciere, Calice e Drago restano attorno alla pedina. Con l'Arciere la freccia a mano su un bersaglio vicino e uno a 18 m; con il Calice la cura a mano.
+- [ ] **Rientro:** con la Forma Siderale, l'Entità Simbiotica, un totem, il cubo o due fiamme attivi, un altro giocatore ricarica la pagina nel VTT: l'effetto torna anche a lui.
 
 ## C. Tracker e UX
 

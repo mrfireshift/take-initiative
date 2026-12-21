@@ -1,3 +1,4 @@
+import { ID } from "./constants.js";
 import { followBond, visiblePartyLayers } from "./partyView.js";
 import { committedStrike, visualChoice } from "./partySecondary.js";
 import { reactionVisuals } from "./partyResults.js";
@@ -20,10 +21,11 @@ import {
   ownMatchedVisual,
 } from "./embersMatchedVisualCore.js";
 import { CLASS_FEATURE_STATE_FIELD } from "./classFeatureCore.js";
-import { activeHarm, activeHeld, activeMatchedVisualLifecycles, featureCopyIds, rehydrationLayers, zoneRootVisual } from "./embersVisualRehydrationCore.js";
+import { activeHarm, activeHeld, activeMatchedVisualLifecycles, featureCopyIds, featureStays, rehydrationLayers, zoneRootVisual } from "./embersVisualRehydrationCore.js";
 import { SPELL_STATIC_ZONE_META_KEY } from "./spellStaticZoneCore.js";
 import { runtimeOptionsService, startRuntimeOptions } from "./options/optionsRuntime.js";
 import { selectEmbersAnimationsEnabled } from "./options/optionsSelectors.js";
+import { wildShapeFacts, wildShapePills, wildShapeShift, wornCells } from "./wildShapeVisual.js";
 import { hostAnimation, hostClock } from "#platform";
 import { layerSchedule, remainingLife, timingMetadata } from "./animationClockCore.js";
 import { animationLightFor } from "./animationLightCore.js";
@@ -1398,12 +1400,29 @@ export async function emitMatchedVisualEndsFromMutation(
       });
     }
 
+    // Wild Shape ends with its pill, which carries the form: at 0 hit points the use itself goes in a later command. A new
+    // form over the old one shows its own clips alone.
+    const shapesAfter = wildShapePills(change?.after?.conditions);
+    for (const pill of change?.before?.conditions && !shapesAfter.length ? wildShapePills(change.before.conditions) : []) {
+      const lifecycleId = String(pill.parentEffectId || pill.id);
+      addLifecycleEnd(ends, { lifecycleId, featureId: pill.effectId, casterId: itemId, targetIds: [itemId], partial: false });
+      ends.get(`feature:${lifecycleId}`).form = pill.mechanics.transformation.form || null;
+    }
+    // endsWith: the temporary hit points a loop lives on are gone, the use may still be there.
+    if (Number(metadataValue(change?.beforeMetadata?.tempHp)) > 0 && !(Number(metadataValue(change?.afterMetadata?.tempHp)) > 0)) {
+      const [holder] = await OBR.scene.items.getItems([itemId]).catch(() => []);
+      for (const feature of holder?.metadata?.[`${ID}/meta`]?.[CLASS_FEATURE_STATE_FIELD]?.instances || []) {
+        if (directionFor(feature?.featureId)?.endsWith !== "tempHp") continue;
+        addLifecycleEnd(ends, { lifecycleId: feature.instanceId, featureId: feature.featureId, casterId: itemId, targetIds: feature.targetIds || [itemId], partial: false });
+      }
+    }
+
     const beforeFeatures = stateInstances(change?.beforeMetadata?.[CLASS_FEATURE_STATE_FIELD]);
     const afterFeatures = stateInstances(change?.afterMetadata?.[CLASS_FEATURE_STATE_FIELD]);
     for (const feature of beforeFeatures) {
       const lifecycleId = String(feature?.instanceId || "").trim();
       const featureId = String(feature?.featureId || "").trim();
-      if (!lifecycleId || !featureId) continue;
+      if (!lifecycleId || !featureId || directionFor(featureId)?.shapes) continue;
       const afterFeature = afterFeatures.find((entry) => sameInstance(feature, entry));
       if (afterFeature) {
         const targets = removedTargetIds(feature?.targetIds, afterFeature?.targetIds);
@@ -1433,7 +1452,16 @@ export async function emitMatchedVisualEndsFromMutation(
     // The Cleric's copies end with the feature that made them.
     const copies = entry.featureId && !entry.partial && directionFor(entry.featureId)?.copies
       ? featureCopyIds(await OBR.scene.items.getItems().catch(() => []), entry.lifecycleId) : [];
+    const [holder] = entry.featureId && (entry.form !== undefined || directionFor(entry.featureId)?.during)
+      ? await OBR.scene.items.getItems([entry.casterId]).catch(() => []) : [];
+    // What the feature kept at a point of the map goes with it.
+    for (const stay of featureStays(holder).filter((stay) => stay.parentId === entry.lifecycleId)) {
+      void emitMatchedClassFeatureVisualEnd({ featureId: stay.featureId, casterId: entry.casterId, targetIds: [], eventId: `${eventId}:${stay.instanceId}`,
+        lifecycleId: stay.instanceId, sceneEpoch, preview: { start: stay.point, destination: stay.point, type: "circle" } }).catch(() => {});
+    }
+    const shape = entry.form === undefined ? null : wildShapeFacts(entry.featureId, entry.form, holder);
     const args = {
+      ...(shape ? { facts: { ...shape, ...await wildShapeShift(holder, wornCells(holder), OBR.scene.grid) } } : {}),
       casterId: entry.casterId,
       targetIds: [...entry.targetIds, ...copies],
       eventId,
