@@ -4,6 +4,7 @@ import { committedStrike, visualChoice } from "./partySecondary.js";
 import { reactionVisuals } from "./partyResults.js";
 import { showDamageReactions } from "./damageReactionVisuals.js";
 import { directionFor } from "./spellDirection.js";
+import { sendWizardVisual, showWizardPortrait } from "./wizardView.js";
 import { flightPose, flightPath } from "./flight.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
 import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
@@ -485,6 +486,13 @@ async function renderLayer(event, layer, playAt = null) {
       return false;
     }
     activeLocalVideoIds.add(item.id);
+    if (layer.wizardPortrait && layer.flight) {
+      const start = performance.now();
+      void showWizardPortrait(event.casterId, layer.flight,
+        () => playAt === null ? performance.now() - start : clockNow() - playAt,
+        () => activeLocalVideoIds.has(item.id) && isCurrentSceneEpoch(event.sceneEpoch))
+        .catch(error => console.warn("Sosia Illusorio", error));
+    }
     // Owlbear has no host clock. Only move its local overlay.
     if (layer.flight && playAt === null) {
       const start = performance.now();
@@ -1211,12 +1219,17 @@ async function emitVisual({
   try {
     // A hidden caster or target: only the GM sees the animation (lot L16).
     if (spellId === "spiritual-weapon" && zoneId) targetIds = [...(targetIds || []), zoneId];
-    const destination = await broadcastDestinationForTokens([casterId, ...(Array.isArray(targetIds) ? targetIds : [])]);
-    await OBR.broadcast.sendMessage(
-      EMBERS_MATCHED_VISUAL_CHANNEL,
-      event,
-      { destination },
-    );
+    if (spellId.startsWith("mago-")) {
+      if (!await sendWizardVisual(EMBERS_MATCHED_VISUAL_CHANNEL, event, directionFor(spellId)?.localChoice))
+        return { sent: false, reason: "private" };
+    } else {
+      const destination = await broadcastDestinationForTokens([casterId, ...(Array.isArray(targetIds) ? targetIds : [])]);
+      await OBR.broadcast.sendMessage(
+        EMBERS_MATCHED_VISUAL_CHANNEL,
+        event,
+        { destination },
+      );
+    }
     ownMatchedVisual(event);
     // ALL reaches this client's background renderer. A popover (spell panel, attack console) drawing its own copy
     // put two clips on the GM's screen, offset by the broadcast, and left that copy's cleanup to the popover's timers.

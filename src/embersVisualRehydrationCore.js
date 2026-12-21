@@ -21,6 +21,8 @@ export const FEATURE_COPY_META_KEY = `${ID}/featureCopy`;
 export const FEATURE_PLACE_META_KEY = `${ID}/featurePlace`;
 // On the character: a ward its clips keep on a creature, with nothing in the game behind it (Bastion of Law): { instanceId,
 // featureId, targetId }.
+// A multiclass wizard may have both a Bastion of Law and an Arcane Ward.
+export const WIZARD_WARD_META_KEY = `${ID}/wizardWardVisual`;
 export const FEATURE_KEPT_META_KEY = `${ID}/featureKept`;
 // On the character: what its clips keep at points of the map (Spirit Totem, the Cauterizing Flames): [{ instanceId, featureId,
 // point, element, parentId }]. With a parentId it means nothing once that use of the feature has ended.
@@ -223,9 +225,11 @@ export function activeMatchedVisualLifecycles(items = [], {
       lifecycleEntry(map, text(stay.instanceId), { featureId: text(stay.featureId), casterId: itemId, targetIds: [], ...(stay.element ? { facts: { element: stay.element } } : {}) });
       map.get(text(stay.instanceId)).preview = { start, destination: start, type: "circle" };
     }
-    const kept = item.metadata?.[FEATURE_KEPT_META_KEY];
-    if (text(kept?.instanceId) && text(kept.targetId) && isFeatureVisual(text(kept.featureId))) {
-      lifecycleEntry(map, text(kept.instanceId), { featureId: text(kept.featureId), casterId: itemId, targetIds: [text(kept.targetId)] });
+    for (const key of [FEATURE_KEPT_META_KEY, WIZARD_WARD_META_KEY]) {
+      const kept = item.metadata?.[key];
+      if (text(kept?.instanceId) && text(kept.targetId) && isFeatureVisual(text(kept.featureId))) {
+        lifecycleEntry(map, text(kept.instanceId), { featureId: text(kept.featureId), casterId: itemId, targetIds: [text(kept.targetId)] });
+      }
     }
     const zone = zoneMetaKey ? item.metadata?.[zoneMetaKey] : null;
     if (zone && text(zone.role || "root") === "root" && text(zone.instanceId) && isSpellVisual(text(zone.spellId))) {

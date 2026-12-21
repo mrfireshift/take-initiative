@@ -277,8 +277,9 @@ import {
   changeTrinket,
   unarmedGrapple,
 } from "./classFeatureRuntime.js";
-import { activationVisualHint, featurePassedByLabel, featureVisualElements, featureVisualHint, isManualFeatureVisual, keptFeatureVisual, placeRangeFeet, placedFeatureVisuals, stayingFeatureVisual, repeatedFeatureVisual } from "./featureScores.js";
-import { FEATURE_KEPT_META_KEY, FEATURE_PLACE_META_KEY, activeFeatureStays } from "./embersVisualRehydrationCore.js";
+import { wizard } from "./wizardScores.js";
+import { visualButtons, activationVisualHint, featurePassedByLabel, featureVisualElements, featureVisualHint, isManualFeatureVisual, keptFeatureVisual, placeRangeFeet, placedFeatureVisuals, stayingFeatureVisual, repeatedFeatureVisual } from "./featureScores.js";
+import { WIZARD_WARD_META_KEY, FEATURE_KEPT_META_KEY, FEATURE_PLACE_META_KEY, activeFeatureStays } from "./embersVisualRehydrationCore.js";
 import { damageTypeLabel } from "./damageDefensesCore.js";
 import { pcMonsterAreaRuleId } from "./pcAttackBreathId.js";
 import { speciesHealDice, speciesHpTraitAmount, speciesHpTraitAmountLabel, speciesReductionHint } from "./speciesHpTraitCore.js";
@@ -345,6 +346,7 @@ const $ = (id) => document.getElementById(id);
 let item = null;
 let profile = null;
 let isGM = false;
+let viewerId = "";
 let exhaustionSaving = false;
 // The exhaustion level being saved, shown at once; null when no save runs.
 let exhaustionPending = null;
@@ -3175,10 +3177,13 @@ function buildManualVisualControls(feature) {
 function buildKeptVisualControls(score) {
   const controls = document.createElement("div");
   controls.className = "class-feature-special-controls";
-  const active = item?.metadata?.[FEATURE_KEPT_META_KEY]?.featureId === score.id;
+  const active = item?.metadata?.[score.kept.self ? WIZARD_WARD_META_KEY : FEATURE_KEPT_META_KEY]?.featureId === score.id;
+  const actions = score.kept.self
+    ? active ? ["hit", "recharge", "end", "dismiss"] : ["raise", "recharge"]
+    : active ? ["hit", "end"] : ["raise"];
   const note = document.createElement("small");
   note.textContent = active ? score.kept.after : score.kept.hint;
-  controls.append(note, ...(active ? ["hit", "end"] : ["raise"]).map((moment) => classFeatureButton(score.kept[moment], "Solo animazione: non cambia nulla",
+  controls.append(note, ...actions.map((moment) => classFeatureButton(score.kept[moment], "Solo animazione: non cambia nulla",
     () => keepClassFeatureVisual({ sourceId: item.id, featureId: score.id, moment }), `${score.name}: fatto.`)));
   return controls;
 }
@@ -4925,6 +4930,26 @@ function renderClassFeatures() {
           }
         }
         if (isGM && isManualFeatureVisual(feature.id)) appendFeatureControl(buildManualVisualControls(feature));
+        if (!isGM && feature.id === wizard.charm && viewerId && viewerId === (item.metadata?.[META_KEY]?.assignedPlayer?.id || item.createdUserId)) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = "Mostra solo a me";
+          button.title = featureVisualHint(feature.id);
+          button.addEventListener("click", () => void showClassFeatureVisual({ sourceId: item.id, featureId: feature.id })
+            .catch(error => OBR.notification.show(error.message, "WARNING")));
+          appendFeatureControl(button);
+        }
+        // Additional confirmed outcomes are visual only. Leave the feature action and resource controls intact.
+        const moments = isGM && visualButtons(feature.id);
+        if (moments) {
+          const controls = document.createElement("div");
+          controls.className = "class-feature-special-controls";
+          const hint = featureVisualHint(feature.id);
+          if (hint && !isManualFeatureVisual(feature.id)) controls.append(Object.assign(document.createElement("small"), { textContent: hint }));
+          for (const [element, label] of Object.entries(moments)) controls.append(classFeatureButton(label, "Solo animazione",
+            () => showClassFeatureVisual({ sourceId: item.id, featureId: feature.id, element }), feature.name + ": animazione mostrata."));
+          appendFeatureControl(controls);
+        }
         const kept = isGM ? keptFeatureVisual(feature.id) : null;
         if (kept) appendFeatureControl(buildKeptVisualControls(kept));
         const result = active.find((entry) => entry.featureId === feature.id)?.choiceId;
@@ -8048,6 +8073,7 @@ OBR.onReady(async () => {
     if (!sceneLifecycle.isReady()) throw new Error("Scena cambiata: riapri la scheda.");
     item = items[0] || null;
     isGM = role === "GM";
+    viewerId = isGM ? "" : await OBR.player.getId();
     currentRoundValue = Math.max(
       1,
       Math.floor(Number(sceneMetadata?.[`${ID}/state`]?.round) || 1)

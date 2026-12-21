@@ -35,7 +35,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | A16. Stabilizzare e riportare in vita (CAP-STABILIZE) | 4 |
 | A17. Tre incantesimi singoli e il terreno (CAP-DURATION, CAP-MODE, CAP-REPEAT-HEAL, CAP-TERRAIN) | 7 |
 | A18. PF massimi (CAP-MAXHP) | 12 |
-| **B. Console attacchi, mostri e capacità** | **521** |
+| **B. Console attacchi, mostri e capacità** | **533** |
 | B1. Pannello attacchi, lotti 1–5 | 27 |
 | B2. Pannello attacchi dopo la prova dell'utente | 15 |
 | B3. Console Boss (lotto 7) | 9 |
@@ -118,6 +118,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | B89. Animazioni del Warlock | 12 |
 | B90. Animazioni dello Stregone | 14 |
 | B91. Animazioni del Druido | 15 |
+| B92. Animazioni del Mago | 12 |
 | **C. Tracker e UX** | **79** |
 | C1. Testata, maniglia e compilazione | 5 |
 | C2. Lotto U11 | 4 |
@@ -161,7 +162,7 @@ Questa è la lista unica delle prove in stanza ancora da fare: da oggi si spunta
 | G3. Movimento, boss, cronologia e clock | 21 |
 | G4. Quota, aree, mappa e opzioni | 19 |
 | G5. Capacità di classe, pannelli e robustezza | 17 |
-| **Totale** | **1022** |
+| **Totale** | **1034** |
 
 ## A. Incantesimi
 
@@ -1599,6 +1600,23 @@ Fonte: INT-25, test in `test/druidVisual.test.js`. Provato solo in una stanza si
 - [ ] **Diffusione di Spore:** «Scegli il cubo», poi la casella in alto a sinistra: il cubo copre 2×2 caselle. «Spore sulle creature» con chi fallisce selezionato non lo spegne.
 - [ ] **Forma Siderale:** Arciere, Calice e Drago restano attorno alla pedina. Con l'Arciere la freccia a mano su un bersaglio vicino e uno a 18 m; con il Calice la cura a mano.
 - [ ] **Rientro:** con la Forma Siderale, l'Entità Simbiotica, un totem, il cubo o due fiamme attivi, un altro giocatore ricarica la pagina nel VTT: l'effetto torna anche a lui.
+
+### B92. Animazioni del Mago
+
+[Regie e comandi del Mago](VFX_MAGO.md) · `test/wizardVisual.test.js`. Preparare un Mago di 20° con una scuola alla volta, un alleato e tre nemici. Confrontare mappa chiara e scura sul tavolo e nella stanza di prova Owlbear.
+
+- [ ] **Melodia della Lama e Canzone di Difesa** — Attivare il ciclo, ridurre i danni con uno slot e verificare una sola parata rivolta verso il colpo. Terminare la Melodia.
+- [ ] **Deviazione Arcana** — Provare il colpo da entrambi i lati e il gesto senza direzione per un tiro salvezza.
+- [ ] **Sudario di Deviazione** — Scegliere prima uno e poi tre bersagli. I globi particellari arretrano e accelerano. Dopo una Deviazione già mostrata deve apparire solo il seguito.
+- [ ] **Impulso di Potere** — L’accumulo resta silenzioso. Dopo la spesa, mostrare il rilascio sul Mago e l’eco sul soggetto selezionato.
+- [ ] **Interdizione Arcana e Proiettata** — Provare assorbimento, ricarica attiva e da zero, esaurimento e spegnimento manuale. Proiettare gli archi su un alleato senza lasciare un secondo ciclo.
+- [ ] **Mente Manifesta e Comunione con il Testo** — Scegliere e cambiare il punto. Alla riconnessione torna solo il libro. Al sacrificio la pagina torna dal punto corretto al Mago.
+- [ ] **Sguardo Ipnotico e Comandare Non Morti** — Con il TS fallito seguire la pedina controllata. Ricaricare la finestra, poi terminare lo stato e verificare la scomparsa del ciclo.
+- [ ] **Fascino Istintivo** — Selezionare attaccante e nuova mira in ordine. Il VTT mostra il cambio a GM e proprietario. Su Owlbear verificare la riproduzione locale di ciascuno. Nessun segnale agli altri.
+- [ ] **Trasposizione Benevola ed Evocazione Minore** — Provare salto, scambio e punto di creazione. Annullare la scelta e verificare che non appaia nulla. I comandi visivi non spostano le pedine.
+- [ ] **Sosia Illusorio** — Confermare l’uso e verificare che l’alone segua la copia fino alla rottura. Il Mago resta fermo e non compare un secondo attore.
+- [ ] **Raccolto Macabro e Maestro Trasmutatore** — Dopo la morte valida il soffio torna al Mago. Entrambe le cure usano croci mediche. Solo per il ringiovanimento appare la clessidra.
+- [ ] **Visibilità** — Nascondere una fonte, poi uno dei bersagli. Solo il GM vede l’intera regia. Con i punti liberi confermare solo destinazioni visibili.
 
 ## C. Tracker e UX
 

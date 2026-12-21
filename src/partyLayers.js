@@ -2,6 +2,7 @@
 // not a simulation of saves, damage or spell duration. Coordinates are scene pixels.
 import { missileLayers } from "./flight.js";
 import { encounterLayers } from "./encounterLayers.js";
+import { wizardLayers } from "./wizardMotion.js";
 import { whirlDelay } from "./featureScores.js";
 import { elementLayers } from "./elementLayers.js";
 export const secondaryCues = new Set(["parry", "kindle", "eat", "spend", "reveal", "pulse", "miss", "move", "flare", "roll", "avert", "clean", "deaf", "stifle", "thorn", "truce", "dispel", "fire", "shock", "ice", "acid", "peal", "stored", "hit", "darkHit", "turn", "damage", "restrain", "release", "consumed", "gift", "mend", "burn", "spores"]);
@@ -65,7 +66,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
   preview, placement, choice, facts, zoneId }) {
   if (score.encounter) return encounterLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale, placement, choice, facts, zoneId });
   if (score.elemental) return elementLayers({ score, effects, mode, source, diameter, casterId, targets, dpi, gridScale, preview, placement, choice, facts, zoneId });
-  if ((score.id === "shatter" || (score.place && score.place !== "stay")) && !valid(placement)) return [];
+  if ((score.id === "shatter" || (score.place && score.place !== "stay")) && !valid(placement) && !(facts.element === "swap" && targets[0]?.center)) return [];
   const scale = Number(gridScale?.multiplier);
   const cell = scale > 0 ? dpi * (/^m/i.test(gridScale.unit) ? 1.5 : 5) / scale : dpi;
   if (mode === "start" && score.id === "magic-missile")
@@ -161,6 +162,17 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       layers.push({ ...common, kind: "circle", center: pos, radius,
         anchor: attach === "caster" ? "caster" : attach === "target" ? "target" : "area",
         attachedTo: attach, ...(id ? { targetId: id } : {}), ...extra });
+    }
+    if (p.wizard) {
+      if (["raise", "recharge", "save", "break", "heal", "youth"].includes(p.wizard)) {
+        const moment = mode === "end" ? (facts.element || "break") : (facts.element || "raise");
+        if (moment !== p.wizard) continue;
+      } else {
+        if (accepts(p.when, facts, "", choice)) {
+          layers.push(...wizardLayers(p, common, { source, targets, diameter, dpi, preview, facts }));
+        }
+        continue;
+      }
     }
     if (anchor === "double" && !facts.double) {
       // The image stays where the caster vanished. Only a designated double can move it.

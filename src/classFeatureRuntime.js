@@ -106,7 +106,8 @@ import {
 } from "./classFeatureCatalog.js";
 import { isMatchedClassFeatureVisual } from "./embersMatchedVisualCore.js";
 import { emitMatchedClassFeatureVisual, emitMatchedClassFeatureVisualEnd } from "./embersMatchedVisualRenderer.js";
-import { FEATURE_COPY_META_KEY, FEATURE_KEPT_META_KEY, FEATURE_PLACE_META_KEY, FEATURE_STAYS_META_KEY, activeFeatureStays } from "./embersVisualRehydrationCore.js";
+import { WIZARD_WARD_META_KEY, FEATURE_COPY_META_KEY, FEATURE_KEPT_META_KEY, FEATURE_PLACE_META_KEY, FEATURE_STAYS_META_KEY, activeFeatureStays } from "./embersVisualRehydrationCore.js";
+import { wizard } from "./wizardScores.js";
 import { formCells, wildShapeFacts, wildShapeShift } from "./wildShapeVisual.js";
 import { directionFor } from "./spellDirection.js";
 import { featureLook, isSilentFeatureChoice, joinWait, keptFeatureVisual, orderedFacts } from "./featureScores.js";
@@ -576,7 +577,10 @@ async function guardedVisual(score, sourceId, picked, named = false) {
 // choiceId: the variant chosen, for the clips that tell them apart; gainedIds: who took temporary hit points with it.
 async function emitActivationVisual({ featureId, sourceId, targetIds, instanceId, sceneEpoch, choiceId = "", gainedIds = [], enabledIds = [], turn = null, passedById = "", form = null }) {
   const score = directionFor(featureId);
-  if (score.muted && enabledIds.includes(score.muted)) return;
+  // Only a confirmed use of the feature can sacrifice the currently projected book.
+  if (featureId === wizard.text) return closeWizardMind(sourceId, instanceId, sceneEpoch);
+  // No point, target or confirmed outcome is implicit in a wizard resource counter.
+  if (score.visualOnly || (score.muted && enabledIds.includes(score.muted))) return;
   const { targetIds: selected, facts: guarded } = await guardedVisual(score, sourceId, score.optionalTargetMeters ? await visualSelectionIds(sourceId, featureId) : targetIds);
   // grows: whether the token has room to (Giant's Might); the GM's background then does it (transformationTokenSize.js).
   const grown = score.grows ? await tokenHasRoom(sourceId,choiceId==="huge") : null;
@@ -679,8 +683,10 @@ async function darknessInReach(sourceId, meters) {
 // the character plays without them too (Preserve Life). visualTargetIds: the creature a reaction prompt answers, instead of
 // the selection.
 async function emitSpentFeatureVisual(sourceId, featureId, eventId, visualTargetIds) {
+  if (featureId === wizard.text) return closeWizardMind(sourceId, eventId, currentSceneEpoch());
   const named = !!visualTargetIds?.length, score = directionFor(featureId);
-  const { targetIds, facts } = await guardedVisual(score, sourceId, named ? visualTargetIds : await visualSelectionIds(sourceId, featureId), named);
+  const picked = featureId === wizard.double ? [] : named ? visualTargetIds : await visualSelectionIds(sourceId, featureId);
+  const { targetIds, facts } = await guardedVisual(score, sourceId, picked, named);
   if (!targetIds.length && !score.signAlone) return;
   const details=score.ordered ? {...facts,...orderedFacts(score,sourceId,targetIds)} : facts;
   await emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds, eventId, lifecycleId: eventId, ...(Object.keys(details).length ? { facts:details } : {}) });
@@ -690,9 +696,20 @@ async function emitSpentFeatureVisual(sourceId, featureId, eventId, visualTarget
 // element: the damage type chosen, for the clips that tell them apart (Heart of the Storm).
 export async function showClassFeatureVisual({ sourceId, featureId, element = "" } = {}) {
   const score = directionFor(featureId);
-  if (!score?.manual) throw new Error("Questa capacità non ha un'animazione da mostrare.");
+  const option = element && Object.hasOwn(score?.visualButtons || {}, element);
+  if (!score?.manual && !option) throw new Error("Questa capacità non ha un'animazione da mostrare.");
   const sceneEpoch = currentSceneEpoch();
+  if (featureId === wizard.text) return closeWizardMind(sourceId, classFeatureStateOperationId("visual"), sceneEpoch, true);
   let targetIds = score.needsTarget || score.optionalTargetMeters ? await visualSelectionIds(sourceId, featureId) : [];
+  if (featureId === wizard.jump || featureId === wizard.stone) {
+    targetIds = await visualSelectionIds(sourceId, featureId, featureId === wizard.jump ? 9 : Infinity);
+    if (targetIds.length !== 1) throw new Error(score.hint || score.placeHint);
+  }
+  if (featureId === wizard.reap && targetIds.length) {
+    const [fallen] = await OBR.scene.items.getItems(targetIds);
+    const hp = fallen?.metadata?.[META_KEY]?.hp;
+    if (hp == null || !(Number(hp) <= 0)) throw new Error(score.hint);
+  }
   if (score.needsTarget && targetIds.length < (score.ordered || 1)) throw new Error(score.hint);
   // manualCue: by hand only the clips of that moment (Storm Rune's omen); the others have their own.
   let facts = score.manualCue ? { cue: score.manualCue } : score.ordered ? orderedFacts(score, sourceId, targetIds) : undefined;
@@ -755,27 +772,32 @@ export async function keepClassFeatureVisual({ sourceId, featureId, moment = "ra
   const eventId = classFeatureStateOperationId("kept");
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
   if (!sourceItem) throw classFeatureError("source-not-found");
-  const kept = sourceItem.metadata?.[FEATURE_KEPT_META_KEY];
-  if (moment !== "raise" && kept?.featureId !== featureId) throw new Error(`${score.name}: non è attivo.`);
+  const key = score.kept.self ? WIZARD_WARD_META_KEY : FEATURE_KEPT_META_KEY;
+  const kept = sourceItem.metadata?.[key];
+  const allowed = score.kept.self ? ["raise", "hit", "recharge", "end", "dismiss"] : ["raise", "hit", "end"];
+  if (!allowed.includes(moment)) throw new Error("Momento non previsto.");
+  const raising = moment === "raise" || moment === "recharge";
+  if (!raising && kept?.featureId !== featureId) throw new Error(`${score.name}: non è attivo.`);
   if (moment === "hit") {
     const [striker, ...others] = (await visualSelectionIds(sourceId, featureId, Infinity)).filter((id) => ![kept.targetId, sourceId].includes(id));
     if (others.length) throw new Error(score.kept.after);
     return emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds: [kept.targetId, ...(striker ? [striker] : [])], eventId, lifecycleId: eventId,
       sceneEpoch, facts: { cue: "hit", fallen: kept.targetId } });
   }
-  const targetIds = moment === "raise" ? await visualSelectionIds(sourceId, featureId) : [];
+  const targetIds = !raising ? [] : score.kept.self ? [sourceId] : await visualSelectionIds(sourceId, featureId);
   // Whoever is out of reach, or one of too many, is not the character's own ward.
-  if (moment === "raise" && targetIds.length !== 1 && (await OBR.player.getSelection().catch(() => []))?.length) throw new Error(score.kept.hint);
+  if (raising && targetIds.length !== 1 && (await OBR.player.getSelection().catch(() => []))?.length) throw new Error(score.kept.hint);
   if (kept) {
     await emitMatchedClassFeatureVisualEnd({ featureId: kept.featureId, casterId: sourceId, targetIds: [kept.targetId], eventId: `${kept.instanceId}:end`,
-      lifecycleId: kept.instanceId, sceneEpoch });
+      lifecycleId: kept.instanceId, sceneEpoch, ...(score.kept.self && moment !== "end" ? { facts: { element: "dismiss" } } : {}) });
   }
-  const next = moment === "raise" ? { instanceId: eventId, featureId, targetId: targetIds[0] || sourceId } : null;
+  const next = raising ? { instanceId: eventId, featureId, targetId: targetIds[0] || sourceId } : null;
   await OBR.scene.items.updateItems([sourceId], (drafts) => {
-    for (const draft of drafts) if (next) draft.metadata[FEATURE_KEPT_META_KEY] = next; else delete draft.metadata[FEATURE_KEPT_META_KEY];
+    for (const draft of drafts) if (next) draft.metadata[key] = next; else delete draft.metadata[key];
   });
   if (!next) return null;
-  return emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds: [next.targetId], eventId, lifecycleId: eventId, sceneEpoch });
+  return emitMatchedClassFeatureVisual({ featureId, casterId: sourceId, targetIds: [next.targetId], eventId, lifecycleId: eventId, sceneEpoch,
+    ...(moment === "recharge" ? { facts: { element: "recharge" } } : {}) });
 }
 
 // The frames of the clips at which a token vanishes, moves and is back (a leap), or moves alone (push, step), in ms. With a
@@ -1056,6 +1078,22 @@ const writeStays = (sourceId, stays) => OBR.scene.items.updateItems([sourceId], 
 });
 const endStay = (sourceId, stay, sceneEpoch) => emitMatchedClassFeatureVisualEnd({ featureId: stay.featureId, casterId: sourceId, targetIds: [], eventId: `${stay.instanceId}:gone`,
   lifecycleId: stay.instanceId, sceneEpoch, preview: { start: stay.point, destination: stay.point, type: "circle" } });
+
+// The last confirmed point is the only place that can supply the returning page.
+async function closeWizardMind(sourceId, eventId, sceneEpoch, manual = false) {
+  const [actor] = await OBR.scene.items.getItems([sourceId]);
+  const live = activeFeatureStays(actor);
+  const mind = live.find(s => s.featureId === wizard.mind);
+  if (!mind) {
+    if (manual) throw new Error("Scegli prima il punto della Mente Manifesta.");
+    return null;
+  }
+  if (!isCurrentSceneEpoch(sceneEpoch)) return null;
+  await writeStays(sourceId, live.filter(s => s.instanceId !== mind.instanceId));
+  await endStay(sourceId, mind, sceneEpoch);
+  return emitMatchedClassFeatureVisual({ featureId: wizard.text, casterId: sourceId, targetIds: [],
+    eventId, lifecycleId: eventId, sceneEpoch, preview: { start: mind.point, destination: mind.point, type: "circle" } });
+}
 
 // What it does to the creatures selected (uses of the score: a flame that heals or burns), or nothing but its end (no cue).
 export async function useFeatureStay({ sourceId, featureId, cue = "" } = {}) {
