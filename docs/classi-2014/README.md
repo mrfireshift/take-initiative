@@ -4,7 +4,7 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10, BA1–BA10 e L0–L1
+## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10, BA1–BA10 e L0–L2a
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
@@ -18,9 +18,9 @@ I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il 
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Ladro · L0–L1 completati
+### Ladro · L0–L2a completati
 
-Il [piano del Ladro](Completamento-Ladro.md) copre i nove archetipi. L1 integra Maestria anche per il Bardo, Survivalista, Dote Affidabile e Gergo Ladresco. Segue Attacco Furtivo.
+Il [piano del Ladro](Completamento-Ladro.md) copre i nove archetipi. L1 integra Maestria anche per il Bardo, Survivalista, Dote Affidabile e Gergo Ladresco. L2a controlla l’arma e i dadi di Attacco Furtivo. Seguono Mira Stabile e le azioni bonus.
 
 ### Barbaro · BA1–BA10 completati
 

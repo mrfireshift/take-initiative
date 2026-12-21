@@ -4932,6 +4932,13 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
   styleSelect.add(new Option("Nessuna modifica ai danni",""));
   for (const [value,,label] of styleOptions) styleSelect.add(new Option(label,value));
   styleSelect.value=current.fightingStyle || "";
+  const sneakWeapon=document.createElement("select");
+  sneakWeapon.dataset.quickActionField="sneakWeapon";
+  for (const [value,label] of [["","Da verificare"],["finesse","Accurata"],["ranged","Arma a distanza"],["other","Nessuna delle due"]])
+    sneakWeapon.add(new Option(label,value));
+  sneakWeapon.value=current.sneakWeapon || "";
+  const sneakLabel=makeLabel("Attacco Furtivo · arma",sneakWeapon);
+  sneakLabel.title="Lanciare un’arma da mischia non la rende un’arma a distanza.";
   const weaponAbility=document.createElement("select");
   weaponAbility.dataset.quickActionField="weaponAbility";
   for (const [label,value] of [["Da verificare al colpo",""],["Forza","str"],["Destrezza","dex"],["Altra caratteristica","other"]])
@@ -4988,6 +4995,7 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
       option.disabled=!styles.has(key) || (value==="great" && sourceSelect.value==="ranged") || (value==="thrown" && sourceSelect.value!=="ranged");
       option.hidden=option.disabled && !option.selected;
     }
+    sneakLabel.hidden=attackBonusLabel.hidden || !!draftMonsterProfile || !collectCharacterBuildEditor().some(c=>c.classId==="ladro");
     weaponAbilityLabel.hidden=attackBonusLabel.hidden || sourceSelect.value==="ranged" || !!draftMonsterProfile ||
       !collectCharacterBuildEditor().some(c=>c.classId==="barbaro");
     styleLabel.hidden=attackBonusLabel.hidden || !!draftMonsterProfile ||
@@ -5021,7 +5029,7 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
     sourceLabel,
     attackBonusLabel,
     pactLabel, bondLabel, arrowLabel,
-    monkLabel, weaponAbilityLabel, styleLabel,
+    monkLabel, weaponAbilityLabel, sneakLabel, styleLabel,
     typeKenseiLabel, fixedKenseiLabel,
     targetLabel,
     referenceLabel,
@@ -5947,6 +5955,7 @@ function collectQuickActions() {
         range: field("attackSource").value,
         components,
         ...kept,
+        ...(field("sneakWeapon")?.value ? {sneakWeapon:field("sneakWeapon").value} : {}),
         ...(field("weaponAbility")?.value ? {weaponAbility:field("weaponAbility").value} : {}),
         ...(field("fightingStyle")?.value ? {fightingStyle:field("fightingStyle").value} : {}),
         ...(field("kenseiWeapon")?.value ? {kenseiWeapon:field("kenseiWeapon").value,kenseiFixed:field("kenseiFixed")?.checked} : {}),

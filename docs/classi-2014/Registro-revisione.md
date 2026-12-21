@@ -16,7 +16,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Monaco | [M0–M10](Completamento-Monaco.md) conclusi. Otto tradizioni, 83 voci e 160 profili verificati. |
 | Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
 | Barbaro | [BA0–BA10](Completamento-Barbaro.md) conclusi. Sette cammini, 76 voci e 140 profili verificati. |
-| Ladro | [L0–L1](Completamento-Ladro.md) conclusi. Segue Attacco Furtivo. |
+| Ladro | [L0–L2a](Completamento-Ladro.md) conclusi. Seguono Mira Stabile e le azioni bonus. |
 | Ranger | Distinguere le versioni, le scelte del Cacciatore e il compagno. |
 | Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
 | Bardo | Maestria condivisa con il Ladro in L1. Verificare Ispirazione, Segreti Magici e fonti degli incantesimi. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Ladro, L2a** · Le armi pregresse prive di proprietà rimangono utilizzabili con un avviso. Il tavolo verifica se l’arma è accurata o a distanza e risolve vantaggio e svantaggio. Valutare se chiedere sempre la conferma sulle armi senza proprietà.
 
 - **Barbaro, BA9b7** · La Ritorsione tira automaticamente il d6 nelle due console per evitare di interrompere ogni attacco. Per i colpi gestiti integralmente fuori console il danno si registra dai PF. Valutare un’opzione per il dado fisico.
 

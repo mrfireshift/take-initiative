@@ -22,6 +22,7 @@ const specific={
   "chierico-dominio-divino": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "druido-circolo-druidico": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "guerriero-archetipo-marziale": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
+  "ladro-attacco-furtivo": ["Meccanica","Specifica l’arma in Modifica → Attacchi. Al colpo verifica il vantaggio o la vicinanza di un altro nemico del bersaglio. Un uso per turno, anche fuori dal tuo.","rogueAttack"],
   "ladro-maestria": ["Meccanica","Scegli in Modifica → Capacità due competenze, quattro dal 6°. Puoi includere gli arnesi da scasso. Il raddoppio si applica una volta sola.","classExpertise"],
   "bardo-maestria": ["Meccanica","Scegli in Modifica → Capacità due abilità in cui sei competente, quattro dal 10°. Il raddoppio si applica una volta sola.","classExpertise"],
   "ladro-dote-affidabile": ["Meccanica","In Prova con competenza i risultati del d20 inferiori a 10 possono valere 10. Non vale per attacchi, TS o mezza competenza.","classExpertise"],

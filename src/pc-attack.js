@@ -611,7 +611,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   const wovenOptions=()=>pcAttackWeaponCantripOptions(presentation?.action,attackerCard());
   function riderOptions() {
-    return pcAttackRiderOptions({monkAbility:draft?.monkAbility,action:presentation?.action,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
+    return pcAttackRiderOptions({items:presentation?.targets || [],distance:reactionDistance,monkAbility:draft?.monkAbility,action:presentation?.action,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
       targetItem:isArea()?null:targetById(draft?.targetId),turnState:presentation?.turnState});
   }
   const rawAttack=()=>fireSnakeStrike(pcAttackResolvedAction(presentation?.action,draft?.spellId,draft?.attackMode || ""),

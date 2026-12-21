@@ -20,7 +20,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 |---|---|---|
 | L0 | Completato | Censimento delle tre fonti e percorso di prova. |
 | L1 | Completato | Maestria, Gergo Ladresco, Dote Affidabile, competenze del Bardo e Survivalista. |
-| L2 | Aperto | Attacco Furtivo, Azione Scaltra e Mira Stabile. Arma, distanza, dadi, turno di reazione e movimento. |
+| L2 | L2a completato | Attacco Furtivo, Azione Scaltra e Mira Stabile. Arma, distanza, dadi, turno di reazione e movimento. |
 | L3 | Aperto | Schivata Prodigiosa, Elusione, Percezione Cieca, Mente Sfuggente, Inafferrabile e Colpo di Fortuna. Controllare anche soglie e aumenti. |
 | L4 | Aperto | [Furfante](https://dnd5e.wikidot.com/rogue:thief). Azioni sugli oggetti, scalata, salto, furtività e secondo turno nel primo round. |
 | L5 | Aperto | [Assassino](https://dnd5e.wikidot.com/rogue:assassin). Competenze, identità, ordine di iniziativa, sorpresa confermata, critico e TS per il raddoppio dei danni. |
@@ -37,3 +37,9 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 - [Prove](../../test/rogueSkills.test.js) di soglia, disattivazione, sovrapposizioni e persistenza nel registro della stanza. In Chrome sul VTT un Ladro 11/Bardo 3 ha conservato Percezione 24 e applicato Intuizione 23 su conferma. Con 3 sul d20, Des +4 e arnesi con Maestria il totale proposto è 24.
 
 - Entrambe le build riuscite. Su 7855 test, Owlbear ne supera 7846 e ne salta 9, VTT ne supera 7854 e ne salta uno. Il controllo PHB supera 4.277 confronti.
+
+## L2a · Attacco Furtivo
+
+- In **Modifica → Attacchi** si indica se l’arma è accurata, a distanza o di altro tipo. La [console](../../src/rogueAttack.js) esclude i colpi senz’armi, le armi naturali della Bestia, le armi dichiarate non idonee e le azioni prive di tiro per colpire. Per gli attacchi importati senza proprietà chiede di controllare l’arma al tavolo.
+- La console segnala un altro nemico del bersaglio entro 1,5 m, se la misura è disponibile e la creatura può agire. Il tavolo verifica vantaggio e svantaggio. Il controllo finale applica i limiti dei d6 anche sul critico e conserva la possibilità di un altro Furtivo nel turno altrui.
+- [Prove](../../test/rogueAttack.test.js) e verifica su Chrome nel VTT. La console ha riconosciuto il secondo nemico, rifiutato 20 su 3d6 e sottratto 15 PF per 5 danni base e 10 di Furtivo. Entrambe le build riuscite. Su 7858 test, Owlbear ne supera 7849 e ne salta 9, VTT ne supera 7857 e ne salta uno.

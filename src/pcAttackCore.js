@@ -1,11 +1,12 @@
 // PC attack tracking: one attack of an actor against one creature, as one command.
 // Pure: no SDK, DOM or runtime state. The GM enters the rolled total of each typed component;
-// no formula is evaluated and no eligibility (advantage, reach, weapon properties) is checked.
+// check recorded properties and uses here. The table decides visibility and the net advantage.
 // Phase 1 adds the extra damage on a hit: class feature riders (pcAttackRiderCatalog.js), counted per
 // initiative turn, and components the GM adds on the fly (Booming Blade, Hunter's Mark, a magic weapon).
 // Phase 3A adds the activations on a hit (pcAttackActivationCatalog.js): the class feature's resource, its die,
 // its save and its pill, committed with the attack.
 import { ZEALOUS, DIVINE_FURY, ZEALOT, divineRider, divineRollBlocker } from "./zealot.js";
+import { SNEAK, sneakRollError, sneakHint } from "./rogueAttack.js";
 import { PROTECTORS } from "./ancestralGuardian.js";
 import { WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
 import { invocationRuleId } from "./warlockOptions.js";
@@ -867,6 +868,8 @@ function targetNotActedYet(turnState, targetId) {
 
 function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round, turnState = null }) {
   if (rider.id===HUNT && (attack.spell?.delivery==="auto" || attack.breath)) return "Serve un tiro per colpire.";
+  if (rider.id===SNEAK && (attack.monkWeapon==="unarmed" || naturalAttack(attack.id) || attack.sneakWeapon==="other" || pcAttackSave(attack)))
+    return "Serve un tiro per colpire con arma accurata o a distanza.";
   if (rider.id===DIVINE_FURY && pcAttackSave(attack)) return "Solo con un tiro per colpire.";
   if (rider.id === "barbaro-ira") {
     if (sourceItem?.metadata?.[META_KEY]?.initiativeCard?.barbarianEquipment==="heavy") return "Nessun bonus in armatura pesante.";
@@ -911,10 +914,16 @@ function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round
 
 // The riders of this attacker for this attack: availability, suggested dice and the damage types allowed.
 // Recomputed from live state at commit, so a rider spent or invalidated meanwhile is refused.
-export function pcAttackRiderOptions({ action, spellId = "", attackMode = "", monkAbility = "", sourceItem, targetItem = null, turnState = null } = {}) {
+export function pcAttackRiderOptions({ action, items = [], distance = null, spellId = "", attackMode = "", monkAbility = "", sourceItem, targetItem = null, turnState = null } = {}) {
   const attack = pcAttackResolvedAction(action, spellId, attackMode);
   if (!attack || !sourceItem) return [];
-  return riderOptionsFor(monkStrike(attack,sourceItem.metadata?.[META_KEY]?.initiativeCard || {},monkAbility), { sourceItem, targetItem, turnState });
+  const options=riderOptionsFor(monkStrike(attack,sourceItem.metadata?.[META_KEY]?.initiativeCard || {},monkAbility), { sourceItem, targetItem, turnState });
+  const sneak=options.find(o=>o.id===SNEAK && o.available);
+  if (sneak) {
+    const creatures=Array.isArray(items)?items.filter(isBossActionCreature):[];
+    sneak.warning=[sneak.warning,sneakHint(attack,sourceItem,targetItem,creatures,distance)].filter(Boolean).join(" ");
+  }
+  return options;
 }
 
 function riderOptionsFor(attack, { sourceItem, targetItem = null, turnState = null }) {
@@ -1676,6 +1685,8 @@ export function pcAttackPreview({
     const option = options.find((entry) => entry.id === rider.id);
     if (!option) return "Extra non disponibile per questo attaccante.";
     if (!option.available) return `${option.label}: ${option.reason}`;
+    if (rider.id===SNEAK && validAmount(rider.amount) && sneakRollError(option,rider.amount,outcome))
+      return sneakRollError(option,rider.amount,outcome);
     if (option.rollBonus!=null && validAmount(rider.amount)) return option.types.includes(rider.type)
       ? divineRollBlocker(option,rider.amount,outcome==="critical") : "Verifica il tipo di Furia Divina.";
     if (rider.id===HUNT && (huntRollError(rider,outcome) || !total)) return huntRollError(rider,outcome) || "Chiamata alla Caccia richiede danni.";
@@ -1873,7 +1884,7 @@ export function buildPcAttackMutation({
     if (!option.available) throw new Error(`${option.label}: ${option.reason} Riapri l'attacco.`);
     if (option.fixedAmount!=null && Number(request.amount)!==option.fixedAmount) throw new Error("Verifica il bonus dell’Ira.");
     if (!option.types.includes(request.type)) throw new Error(`${option.label}: tipo di danno non valido.`);
-    const rollError=huntRollError(request,outcome) || divineRollBlocker(option,request.amount,outcome==="critical");
+    const rollError=sneakRollError(option,request.amount,outcome) || huntRollError(request,outcome) || divineRollBlocker(option,request.amount,outcome==="critical");
     if (rollError) throw new Error(rollError);
     // A smite needs one of its slot levels; the bonus and the on-hit effect exist only where the rider has them.
     const slotLevel = option.slotLevels ? request.slotLevel : null;

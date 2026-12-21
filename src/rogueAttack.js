@@ -1,0 +1,39 @@
+import { ID } from "./constants.js";
+import { hasEffectiveCondition } from "./conditionRulesCore.js";
+import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
+import { beyondDeath } from "./zealot.js";
+
+export const SNEAK="ladro-attacco-furtivo";
+const meta=item=>item?.metadata?.[ID+"/meta"] || {};
+function side(item) {
+  const attitude=meta(item).attitude;
+  return attitude==="pc" || attitude==="ally" ? 1 : attitude==="enemy" ? -1 : 0;
+}
+
+export function sneakRollError(option,amount,outcome) {
+  if (option?.id!==SNEAK) return "";
+  const count=Number(/^(\d+)d6$/.exec(option.dice)?.[1])*(outcome==="critical"?2:1);
+  if (!count) return "";
+  const n=Number(amount);
+  return Number.isInteger(n) && n>=count && n<=6*count?"":"Attacco Furtivo · indica il tiro di "+count+"d6.";
+}
+
+// The table decides advantage after all sources cancel. Another enemy of the target need not be the rogue's ally.
+export function sneakHint(attack,source,target,items=[],distance) {
+  const notes=[];
+  if (!attack.sneakWeapon) notes.push("Verifica l’arma accurata o a distanza.");
+  const advantages=consumedAdvantagePills({attackerItem:source,targetItem:target,items}).map(p=>p.name);
+  if (hiddenPills(source).length) advantages.push("Nascosto");
+  if (advantages.length) notes.push("Vantaggio da verificare · "+advantages.join(", ")+".");
+  const near=side(target) && typeof distance==="function" && items.find(item=>{
+    if (!item?.id || item.id===source.id || item.id===target.id || side(item)!==-side(target)) return false;
+    const m=meta(item),pills=m.conditions?.instances ?? m.conditions;
+    if (hasEffectiveCondition(pills,"Incapacitato") || hasEffectiveCondition(pills,"Morto")
+      || (Number.isFinite(m.hp) && m.hp<=0 && !beyondDeath(m))) return false;
+    const meters=distance(item,target);
+    return Number.isFinite(meters) && meters>=0 && meters<=1.5;
+  });
+  if (near) notes.push("Nemico del bersaglio entro 1,5 m · "+(near.name || "presente")+".");
+  notes.push(near?"Conferma l’assenza di svantaggio.":"Serve vantaggio o un altro nemico non incapacitato entro 1,5 m dal bersaglio senza svantaggio al tiro.");
+  return notes.join(" ");
+}
