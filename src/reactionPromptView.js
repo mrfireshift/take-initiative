@@ -7,7 +7,7 @@
 // The same event on the same draft does not come back once answered (section 5.1, point 7).
 import { theftDC } from "./spellTheft.js";
 import { ID } from "./constants.js";
-import { redirectChoices, reactionCandidates, reactionEventSignature, withReactionPromptMuted } from "./reactionCandidatesCore.js";
+import { tideChoices, redirectChoices, reactionCandidates, reactionEventSignature, withReactionPromptMuted } from "./reactionCandidatesCore.js";
 import { createReactionPromptOption } from "./reactionPromptOption.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
@@ -38,8 +38,11 @@ export function reactionPromptCandidates({ event = null, items = [], state = nul
       if (candidate.reactionId==="skirmisher" && entry.movement?.[candidate.reactorId])
         candidate.short=entry.movement[candidate.reactorId]+" senza AdO";
       const cloud=candidate.reactionId==="cloud-rune";
-      if (candidate.reactionId === "redirect-attack" || candidate.reactionId==="misdirection" || cloud) {
-        candidate.redirectTargets = redirectChoices(items,candidate.reactorId,entry.attackerId,distance,cloud?candidate.protectedId:"")
+      const tide=candidate.reactionId==="stand-against-the-tide";
+      if (candidate.reactionId === "redirect-attack" || candidate.reactionId==="misdirection" || cloud || tide) {
+        if (tide) candidate.reachFeet=entry.reachFeet || 5;
+        candidate.redirectTargets = (tide?tideChoices(items,candidate.reactorId,entry.attackerId,distance,candidate.reachFeet)
+          :redirectChoices(items,candidate.reactorId,entry.attackerId,distance,cloud?candidate.protectedId:""))
           .map(target=>({id:target.id,name:target.name || target.id}));
         if (!candidate.redirectTargets.length) continue;
         candidate.attackerId = entry.attackerId;
@@ -264,9 +267,9 @@ export function createReactionPrompt(box, {
       let redirect = null;
       if (candidate.redirectTargets) {
         redirect = element("select");
-        const cover=candidate.reactionId==="misdirection";
-        redirect.setAttribute?.("aria-label",cover?"Creatura che offre copertura":"Bersaglio visibile della deviazione");
-        for (const target of [{id:"",name:cover?"Conferma chi offre copertura…":"Bersaglio visibile…"},...candidate.redirectTargets]) {
+        const cover=candidate.reactionId==="misdirection",tide=candidate.reactionId==="stand-against-the-tide";
+        redirect.setAttribute?.("aria-label",tide?"Nuovo bersaglio dell’attaccante":cover?"Creatura che offre copertura":"Bersaglio visibile della deviazione");
+        for (const target of [{id:"",name:tide?"Bersaglio del nuovo tiro…":cover?"Conferma chi offre copertura…":"Bersaglio visibile…"},...candidate.redirectTargets]) {
           const option = element("option",target.name);
           option.value = target.id;
           redirect.append(option);

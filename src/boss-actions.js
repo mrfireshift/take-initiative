@@ -927,7 +927,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
     if(!hit && outcome!=="failed" && outcome!=="passed" && outcome!=="miss") return null;
     const mode=draft.mode || draft.action.execution?.attack?.modes?.[0] || "";
     const base={attackerId:presentation?.item?.id || sourceId,targetIds:[draft.targetId],range:mode==="melee"?"melee":mode==="ranged"?"ranged":"",
-      weaponAttack:heavyWeapon(),attackRoll:draft.kind==="attack-damage",critical:outcome==="critical",damageTypes:bossActionDamageComponents(draft.action).map(component=>component.type)};
+      reachFeet:draft.action.execution?.attack?.reach,weaponAttack:heavyWeapon(),attackRoll:draft.kind==="attack-damage",critical:outcome==="critical",damageTypes:bossActionDamageComponents(draft.action).map(component=>component.type)};
     // Lot R3c: a miss allows the reactions after it (Riposte), shown once Registra is applied.
     if(outcome==="miss") return [{...base,trigger:"miss"}];
     return [...(hit?[{...base,trigger:"hit"}]:[]),{...base,trigger:"damage"}];
@@ -998,7 +998,8 @@ export function bootBossActions(documentRef=document, overrides={}) {
       const {useReactionFeature,useRedirect}=await import("./reactionFeatureRuntime.js");
       const cloud=candidate.reactionId==="cloud-rune";
       const misdirect=candidate.reactionId==="misdirection";
-      if(cloud || misdirect || candidate.reactionId==="redirect-attack") {
+      const tide=candidate.reactionId==="stand-against-the-tide";
+      if(cloud || misdirect || tide || candidate.reactionId==="redirect-attack") {
         const from=cloud?candidate.protectedId:candidate.reactorId, outcome=outcomeChoice();
         if(!draft || (misdirect?!!outcome:cloud?!["hit","critical"].includes(outcome):outcome!=="miss") || draft.targetId!==from || busy)return;
         const current=draft;
@@ -1008,8 +1009,12 @@ export function bootBossActions(documentRef=document, overrides={}) {
           setStatus("Reazione spesa, attacco cambiato. Controlla la cronologia.");return;
         }
         chooseTarget(candidate.redirectId);
-        draft.outcome=misdirect || (cloud && outcome!=="critical")?"":"hit";
+        draft.outcome=misdirect || tide || (cloud && outcome!=="critical")?"":"hit";
         draft.critical=outcome==="critical";draft.ignoredDefenses={};draft.damageReactions=[];persistDraft();
+        if(tide) {
+          renderDecisions();
+          setStatus("Opporsi alla Marea · reazione spesa. Ripeti il tiro contro il nuovo bersaglio.","ok");return;
+        }
         if(misdirect) {
           renderDecisions();
           setStatus("Fuorviare · reazione spesa. Risolvi il tiro contro la creatura che dava copertura.","ok");return;

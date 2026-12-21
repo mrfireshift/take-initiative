@@ -446,3 +446,17 @@ test("BA7a4 · nessuna risposta senza il privilegio abilitato o contro danni da 
   assert.equal(meta("vex").hp,27);
   assert.equal(meta("goblin").hp,30);
 });
+
+test("R5f · Schivata Prodigiosa del Cacciatore dimezza i danni e Annulla restituisce la reazione",async()=>{
+  const featureId="ranger-cacciatore-difesa-del-cacciatore-superiore-schivata-prodigiosa";
+  const hunter={characterBuild:[{classId:"ranger",level:15,subclassId:"ranger-cacciatore"}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[featureId]};
+  await resetScene([token("goblin",7,7,{attitude:"enemy",initiativeCard:goblinCard}),
+    token("r",30,30,{attitude:"pc",initiativeCard:hunter})]);
+  await attack("r",11,[{reactionId:"uncanny-dodge",reactorId:"r",reactorName:"r",featureId}]);
+  assert.equal(meta("r").hp,25);
+  assert.deepEqual(pills("r"),["Reazione usata"]);
+  await undoLast();
+  assert.equal(meta("r").hp,30);
+  assert.deepEqual(pills("r"),[]);
+});

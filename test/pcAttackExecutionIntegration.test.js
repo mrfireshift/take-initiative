@@ -1172,3 +1172,45 @@ test("R5c · Difesa dal Multiattacco solo dopo un colpo, contro la stessa creatu
   assert.equal(check(),"hit");
   assert.equal(defenses().length,0);
 });
+
+function hunterMulti(variant,range) {
+  const parent="ranger-cacciatore-multiattacco";
+  const card=meta("aria").initiativeCard;
+  Object.assign(card,{characterBuild:[{classId:"ranger",level:11,subclassId:"ranger-cacciatore"}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[parent,parent+"-"+variant],
+    quickActions:[{...sword,range,...(range==="ranged"?{rangeFeet:{normal:30,long:90}}:{})}]});
+  sceneItems.push({...clone(sceneItems[1]),id:"imp",name:"Imp",position:{x:120,y:20}});
+}
+test("R5e · Attacco Turbinante vincola distanza, azione e bersagli distinti, inclusi i mancati",async()=>{
+  hunterMulti("attacco-turbinante","melee");
+  const spin=(id,extra={})=>attack({attackInstanceId:id,monkMode:"whirlwind",...extra});
+  await spin("first",{outcome:"miss",componentAmounts:{}});
+  await assert.rejects(spin("same"),/già/);
+  await assert.rejects(attack({attackInstanceId:"ordinary",monkMode:"attack"}),/conclusa/);
+  sceneItems[2].position.x=500;
+  await assert.rejects(spin("far",{targetId:"imp"}),/1,5 m/);
+  sceneItems[2].position.x=80;
+  await spin("second",{targetId:"imp"});
+  assert.equal(meta("imp").hp,13);
+  assert.equal(meta("ghoul").hp,30);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("imp").hp,30);
+  await spin("again",{targetId:"imp"});
+});
+test("R5e · Raffica conserva il centro in gittata, controlla il raggio e rifiuta i duplicati",async()=>{
+  hunterMulti("raffica","ranged");
+  const volley=(id,extra={})=>attack({attackInstanceId:id,monkMode:"volley",...extra});
+  await assert.rejects(volley("no-position"),/centro/);
+  await assert.rejects(volley("far",{volleyCenter:{x:2500,y:0}}),/gittata/);
+  await volley("first",{volleyCenter:{x:100,y:50}});
+  await assert.rejects(volley("same"),/già/);
+  sceneItems[2].position.x=600;
+  await assert.rejects(volley("outside",{targetId:"imp"}),/3 m/);
+  await assert.rejects(volley("changed",{targetId:"imp",volleyCenter:{x:600,y:50}}),/centro/);
+  sceneItems[2].position.x=180;
+  await volley("next",{targetId:"imp"});
+  assert.equal(meta("imp").hp,13);
+  assert.equal(meta("ghoul").hp,13);
+  sceneMetadata["com.thebigpicture.initiative/state"].round++;
+  await assert.rejects(volley("new-round"),/centro/);
+});

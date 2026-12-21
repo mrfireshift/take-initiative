@@ -41,7 +41,8 @@ import { buildPcGrappleEndMutation, buildPcGrapplePinMutation, buildPcManeuverMu
 import { buildPcReadiedSpellMutation, buildPcTurnActionMutation } from "./pcAttackTurnActionCore.js";
 import { scoutTurnMatches } from "./rogueScout.js";
 import { buildPcNoOpportunityMutation } from "./pcAttackTurnActionViaCore.js";
-import { bossFeetPerCell } from "./bossActionsViewCore.js";
+import { hunterModes, multiKey } from "./rangerMultiattack.js";
+import { bossFeetPerCell, bossInnerTargetIds } from "./bossActionsViewCore.js";
 import { getEffectsMutationSceneContext, runEffectsMutation, requireAppliedEffectsMutation } from "./effectsMutations.js";
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import { withBossLinkDefenses } from "./bossLinkResistanceCore.js";
@@ -373,7 +374,7 @@ export function createPcAttackRuntime({
         weaponCantrip:request.weaponCantrip ?? null,expectedSecondaryDefenses:request.expectedSecondaryDefenses ?? null,sharedHp:request.sharedHp || null,
         activations:request.activations ?? null,attackMode:request.attackMode || "",modeAmount:request.modeAmount ?? null,
         expectedBurstDefenses:request.expectedBurstDefenses ?? null,castWithoutSlot:request.castWithoutSlot===true,
-        foeSlayer:request.foeSlayer ?? null,assassin:request.assassin ?? null,stroke:request.stroke ?? null,duelist:request.duelist ?? null,monkMode:request.monkMode || "",monkAbility:request.monkAbility || "",focus:request.focus ?? null,drunkLuck:request.drunkLuck===true,
+        volleyCenter:request.volleyCenter ?? null,foeSlayer:request.foeSlayer ?? null,assassin:request.assassin ?? null,stroke:request.stroke ?? null,duelist:request.duelist ?? null,monkMode:request.monkMode || "",monkAbility:request.monkAbility || "",focus:request.focus ?? null,drunkLuck:request.drunkLuck===true,
         parryId:request.parryId || "",accuracy:request.accuracy===true,shotRoll:request.shotRoll ?? null,commandRoll:request.commandRoll ?? null,
         vigilant:request.vigilant===true,useReaction:request.useReaction===true,damageReactions:request.damageReactions ?? null,
         spellCast:request.spellCast ?? null,hitEffect:request.hitEffect ?? null,reappliedDefenses:request.reappliedDefenses ?? null});
@@ -383,7 +384,7 @@ export function createPcAttackRuntime({
       if(draft?.result) return {...structuredClone(draft.result),duplicate:true};
       if(!draft) {
         const plan=buildPcAttackMutation({action,sourceItem:scope.item,targetItem,outcome:request.outcome,
-          foeSlayer:request.foeSlayer ?? null,assassin:request.assassin ?? null,stroke:request.stroke ?? null,duelist:request.duelist ?? null,monkMode:request.monkMode,monkAbility:request.monkAbility,focus:request.focus,drunkLuck:request.drunkLuck===true,
+          volleyCenter:request.volleyCenter ?? null,foeSlayer:request.foeSlayer ?? null,assassin:request.assassin ?? null,stroke:request.stroke ?? null,duelist:request.duelist ?? null,monkMode:request.monkMode,monkAbility:request.monkAbility,focus:request.focus,drunkLuck:request.drunkLuck===true,
           parryId:request.parryId,accuracy:request.accuracy===true,shotRoll:request.shotRoll,commandRoll:request.commandRoll,vigilant:request.vigilant===true,useReaction:request.useReaction===true,
           componentAmounts:request.componentAmounts || {},attackInstanceId,ignoredDefenses:request.ignoredDefenses || [],
           expectedDefenses:request.expectedDefenses,turnState:scope.turnState,riders:request.riders || [],extras:request.extras || [],
@@ -398,6 +399,22 @@ export function createPcAttackRuntime({
           await spendDamageReactions(request.damageReactions,plan,scope,
             rangedWeapon(action) && !request.attackMode && !request.weaponCantrip ? targetId : "",
             pcAttackOutcomesFor(pcAttackResolvedAction(action,request.spellId,request.attackMode)).includes("miss"));
+        if (hunterModes.includes(request.monkMode)) {
+          const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
+          if (request.monkMode.startsWith("whirlwind")) {
+            const distance=reactionDistanceFunction({dpi,scale,squares:true})(scope.item,targetItem);
+            if (!Number.isFinite(distance) || distance>1.5) throw new Error("Attacco Turbinante richiede un bersaglio entro 1,5 m.");
+          } else {
+            const group=plan.options.metadataPatches.find(p=>p.id===sourceId)?.fields.pcAttackState.value.monkTurn[multiKey(request.monkMode)];
+            const center=group.center,feetPerCell=bossFeetPerCell(scale);
+            const inRadius=async(item,radiusFeet)=>bossInnerTargetIds({center,dpi,feetPerCell,radiusFeet,
+              bounds:[{id:item.id,bounds:await api.scene.items.getItemBounds([item.id])}]}).includes(item.id);
+            const max=action.rangeFeet?.long || action.rangeFeet?.normal;
+            if (max && !await inRadius(scope.item,max)) throw new Error("Centro di Raffica fuori gittata.");
+            if (!await inRadius(targetItem,10)) throw new Error("Raffica richiede un bersaglio entro 3 m dal centro.");
+          }
+          if (!scope.isCurrent()) throw new Error("Scena cambiata. Riapri l’attacco.");
+        }
         if (request.monkMode==="horde") {
           const firstId=scope.item.metadata[ID+"/meta"].pcAttackState.lastAttack.targetId;
           const [[first],dpi,scale]=await Promise.all([api.scene.items.getItems([firstId]),api.scene.grid.getDpi(),api.scene.grid.getScale()]);

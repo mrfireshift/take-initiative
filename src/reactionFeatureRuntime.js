@@ -27,19 +27,22 @@ const META_KEY = `${ID}/meta`;
 const text = (value) => String(value ?? "").trim();
 
 export async function useRedirect(candidate,api) {
-  const [{loadReactionSceneContext},{redirectChoices,reactionCandidates}] = await Promise.all([
+  const [{loadReactionSceneContext},{redirectChoices,reactionCandidates,tideChoices}] = await Promise.all([
     import("./reactionSceneContext.js"),import("./reactionCandidatesCore.js"),
   ]);
   const context = await loadReactionSceneContext(api);
   const {reactorId,attackerId,redirectId,featureId} = candidate;
   const cloud=candidate.reactionId==="cloud-rune";
-  const misdirect=candidate.reactionId==="misdirection";
+  const misdirect=candidate.reactionId==="misdirection",tide=candidate.reactionId==="stand-against-the-tide";
   const from=cloud ? candidate.protectedId : reactorId;
   if (!from) return {ok:false,message:"Manca il bersaglio originale."};
   const event = {trigger:misdirect?"targeted":cloud?"hit":"miss",attackerId,targetIds:[from],range:"melee",attackRoll:true};
   const available = reactionCandidates(event,{...context,options:{actors:{pcs:true,npcs:true}}}).candidates
-    .some(c=>c.reactionId===(misdirect?"misdirection":cloud?"cloud-rune":"redirect-attack") && c.reactorId===reactorId && c.featureId===featureId);
-  const target = redirectChoices(context.items,reactorId,attackerId,context.distance,cloud?from:"").find(i=>i.id===redirectId);
+    .some(c=>c.reactionId===(tide?"stand-against-the-tide":misdirect?"misdirection":cloud?"cloud-rune":"redirect-attack") && c.reactorId===reactorId && c.featureId===featureId);
+  const targets=tide?tideChoices(context.items,reactorId,attackerId,context.distance,candidate.reachFeet)
+    :redirectChoices(context.items,reactorId,attackerId,context.distance,cloud?from:"");
+  const target=targets.find(i=>i.id===redirectId);
+  if (tide && (!available || !target)) return {ok:false,message:"Controlla ostilità, reazione e portata dell’attaccante."};
   if (!available || !target) return {ok:false,message:misdirect?"Verifica copertura, distanza entro 1,5 m e reazione.":cloud?"Controlla le due distanze di 9 m, reazione e usi della runa.":"Controlla distanza, reazione e ki disponibili."};
   return useReactionFeature({sourceId:reactorId,featureId,visualTargetIds:cloud?[attackerId,from,redirectId]:[redirectId]});
 }

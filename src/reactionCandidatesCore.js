@@ -211,6 +211,7 @@ function hasEnabledFeature(item, featureIds) {
 
 // The creatures of an attack the reactor protects with this entry (one candidate each).
 function protectedTargets(entry, reactor, attacker, targets, distance) {
+  if (entry.id==="stand-against-the-tide" && (!attacker || !hostile(reactor,attacker))) return [];
   if (entry.id==="giant-killer" && giantSize(attacker)===false) return [];
   if (entry.targetsHitCreature) return !attacker || reactor.id === attacker.id ? [] : targets.filter(target =>
     target.id !== reactor.id && within(distance, reactor, target, entry.rangeMeters) === true);
@@ -273,6 +274,15 @@ const CATALOG_INDEX = new Map(REACTION_TRIGGER_CATALOG.map((entry, index) => [en
  * Returns { trigger, candidates }: each candidate { key, reactionId, label, source, timing, flow, lot, reactorId,
  * reactorName, actorKey, protectedId, protectedName, spellId, featureId, variant, targetIds, short, rule, why }.
  */
+// The new target is within the attacker's reach, not the ranger’s.
+export function tideChoices(items,reactorId,attackerId,distance,reachFeet) {
+  const attacker=items.find(i=>i.id===attackerId);
+  if (!attacker || typeof distance!=="function") return [];
+  const reach=Number.isFinite(reachFeet) && reachFeet>0 ? reachFeet*0.3 : 1.5;
+  return items.filter(target=>target.id && target.id!==reactorId && target.id!==attackerId
+    && target.layer==="CHARACTER" && !target.attachedTo && within(distance,attacker,target,reach)===true);
+}
+
 export function redirectChoices(items,monkId,attackerId,distance,cloudFrom="") {
   if (typeof distance !== "function") return [];
   const monk = items.find(i=>i.id===monkId);

@@ -69,6 +69,7 @@ import { privateTextMissingNote } from "./privatePackCore.js";
 import { getClassFeatureDefinition, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { classFeatureTargeting } from "./classFeatureCore.js";
 import { escapeHorde, fearHint } from "./rangerHunterDefense.js";
+import { multiKey } from "./rangerMultiattack.js";
 import { slayerPlan, slayerView } from "./rangerSlayer.js";
 import { canCamouflage, camouflageLabel } from "./rangerCamouflage.js";
 import { pcAttackFeatureForm, pcAttackFeatureRequest } from "./pcAttackFeatureFormCore.js";
@@ -925,6 +926,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       progress?.warSpell && !progress.bonus && "Magia da Guerra disponibile · "+(getSpellDefinition(progress.warSpell)?.displayName || progress.warSpell),
       progress?.surgeFeature ? "Azione Impetuosa già usata" : progress?.surge && "Azione Impetuosa · "+progress.surgeAttacks+" attacchi aggiuntivi",
       progress?.bonus==="flurry" && "Raffica "+progress.flurryHits+(progress.flurryTargets?"/5 · bersagli diversi":"/2"),
+      draft.monkMode?.startsWith("volley") ?
+        "Un tiro per bersaglio. Conferma munizioni, centro visibile e gittata. Al primo tiro scegli il centro sulla mappa." :
+      draft.monkMode?.startsWith("whirlwind") ? "Un tiro per bersaglio entro 1,5 m dal Ranger." :
       draft.monkMode==="horde" && action.range==="ranged" && !action.rangeFeet?.normal ?
         "Conferma la gittata della stessa arma. La console controlla la distanza tra i due bersagli." :
       draft.monkMode==="giant-killer" ? "Confermi che il bersaglio è Grande o più, lo vedi e ti ha appena attaccato, anche mancando." :
@@ -3096,7 +3100,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     }
     if(!hit && outcome!=="failed" && outcome!=="passed" && outcome!=="miss") return null;
     const attack=resolved(),range=attack?.range==="melee"?"melee":attack?.range==="ranged"?"ranged":"";
-    const base={attackerId:presentation.item?.id || sourceId,targetIds:[draft.targetId],range,weaponAttack:rangedWeapon(attack),attackRoll:pcAttackOutcomesFor(attack).includes("miss"),
+    const base={attackerId:presentation.item?.id || sourceId,targetIds:[draft.targetId],range,reachFeet:attack?.reachFeet,weaponAttack:rangedWeapon(attack),attackRoll:pcAttackOutcomesFor(attack).includes("miss"),
       critical:outcome==="critical",damageTypes:(typedAttack()?.components || []).map(component=>component.type)};
     // Lot R3c: a miss allows the reactions after it (Riposte), shown once Registra is applied.
     if(outcome==="miss") return [{...base,trigger:"miss"}];
@@ -3186,7 +3190,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const {useReactionFeature,useRedirect}=await import("./reactionFeatureRuntime.js");
       const cloud=candidate.reactionId==="cloud-rune";
       const misdirect=candidate.reactionId==="misdirection";
-      if(cloud || misdirect || candidate.reactionId==="redirect-attack") {
+      const tide=candidate.reactionId==="stand-against-the-tide";
+      if(cloud || misdirect || tide || candidate.reactionId==="redirect-attack") {
         const from=cloud?candidate.protectedId:candidate.reactorId, outcome=draft?.outcome;
         if(!draft || (misdirect?!!outcome:cloud?!["hit","critical"].includes(outcome):outcome!=="miss") || draft.targetId!==from || !targetById(candidate.redirectId))return;
         const current=draft;
@@ -3198,12 +3203,20 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         // Keep the choice while the reaction write refreshes the map's still-selected original target.
         draft.targetId=candidate.redirectId;
         draft.redirected=true;
-        draft.outcome=misdirect?"":cloud?(outcome==="critical"?"critical":""):"hit";
+        if (tide) {
+          delete draft.focus;delete draft.missedTotal;delete draft.duelist;delete draft.stroke;
+          delete draft.foeSlayer;delete draft.missVisual;
+          if(natural)natural.value="";
+        }
+        draft.outcome=misdirect || tide?"":cloud?(outcome==="critical"?"critical":""):"hit";
         draft.ignored=[];draft.reapplied=[];
         draft.damageReactions=[];
         if(draft.focus)draft.focus.target=draft.targetId;
         if(draft.duelist)draft.duelist.targetId=draft.targetId;
         renderOutcomes();renderDamage();renderLive();renderMirrorImage();
+        if (tide) {
+          setStatus("Opporsi alla Marea · reazione spesa. Ripeti il tiro contro il nuovo bersaglio.","ok");return;
+        }
         if (misdirect) {
           setStatus("Fuorviare · reazione spesa. Risolvi il tiro contro la creatura che dava copertura.","ok");return;
         }
@@ -4220,6 +4233,29 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         return;
       }
       request.castWithoutSlot=true;
+    }
+    if (request.monkMode?.startsWith("volley")) {
+      const prior=presentation.item?.metadata?.[META_KEY]?.pcAttackState?.monkTurn;
+      const center=prior?.turnKey===currentInitiativeTurnKey(presentation.turnState) && prior[multiKey(request.monkMode)]?.center;
+      if (center) request.volleyCenter=center;
+      else {
+        const requestId=createSpellAreaPlacementRequestId();
+        drawing=requestId;renderMinimized();
+        setStatus("Raffica · scegli il centro del cerchio di 3 m. Esc annulla l’attacco.");
+        const height=await foldConsole(true);
+        try {
+          const picked=await placeArea({ruleId:"boss-action-area:circle:10ft",casterId:sourceId,requestId,context:{phase:"pc-attack"}});
+          if (!lifecycle.isCurrent(operation) || drawing!==requestId) return;
+          const point=picked?.status==="confirmed" && picked.preview?.start;
+          if (!Number.isFinite(point?.x) || !Number.isFinite(point?.y)) {
+            setStatus(picked?.error || "Raffica annullata. Attacco non registrato.","warn");
+            return;
+          }
+          request.volleyCenter={x:point.x,y:point.y};
+        } finally {
+          if (drawing===requestId) {drawing="";renderMinimized();await foldConsole(false,height);}
+        }
+      }
     }
     const thrust=request.activations?.find(a=>a.id===STRIKE && a.choice==="push" && a.saveOutcome==="failed");
     if (thrust) {

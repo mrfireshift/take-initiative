@@ -246,7 +246,7 @@ export const REACTION_TRIGGER_CATALOG = Object.freeze([
   feature({ id: "stand-against-the-tide", label: "Opporsi alla Marea", featureIds: [
     "ranger-cacciatore-difesa-del-cacciatore-superiore-opporsi-alla-marea",
     "ranger-revised-conclave-del-cacciatore-difesa-superiore-del-cacciatore-opporsi-alla-marea"],
-  triggers: ["miss"], timing: "after", filters: { range: "melee" }, flow: "note", lot: "R3c",
+  triggers: ["miss"], timing: "before", filters: { range: "melee", attackRoll:true }, lot: "R3c",
   effect: { kind: "other" }, short: "Ripete su un altro",
   rule: "Mancato in mischia: l'attaccante ripete l'attacco contro un'altra creatura a scelta del ranger." }),
   feature({ id: "sun-shield", label: "Scudo Solare", featureIds: ["monaco-via-dell-anima-solare-scudo-solare"],

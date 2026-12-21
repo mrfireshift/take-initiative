@@ -24,7 +24,7 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 | R2 | Completato | Consapevolezza Primordiale. Verificare slot, azione, durata, ambiente e tipi percepiti, con conferma del GM per le presenze fuori mappa. Controllare incantesimi, stili, aumenti e Attacco Extra. |
 | R3 | Completato | Andatura sul Territorio, mimetizzazione, Svanire, Sensi Ferini. Verificare terreno, cause di interruzione, azione bonus e distinzione tra invisibile e nascosto. |
 | R4 | Completato | Sterminatore di Nemici. Un impiego nel proprio turno sul bersaglio adatto, per colpire o per i danni. Annullamento e interazione con la sostituzione di Tasha. |
-| R5 | R5a–R5d completati | [Cacciatore](https://dnd5e.wikidot.com/ranger:hunter). Quattro scelte esclusive, attacchi condizionati, difese successive, multiattacco, reazioni ed Elusione. |
+| R5 | Completato | [Cacciatore](https://dnd5e.wikidot.com/ranger:hunter). Quattro scelte esclusive, attacchi condizionati, difese successive, multiattacco, reazioni ed Elusione. |
 | R6 | Aperto | [Signore delle Bestie](https://dnd5e.wikidot.com/ranger:beast-master) del PHB. Legame, bonus e PF del compagno, comandi, movimento, reazioni, progressione 3/7/11/15, condivisione delle magie, sostituzione, cambio scena e recupero. |
 | R7 | Aperto | [Cacciatore delle Tenebre](https://dnd5e.wikidot.com/ranger:gloom-stalker). Primo turno, iniziativa, movimento, attacco in più, oscurità, TS, recupero di un mancato e reazione. |
 | R8 | Aperto | [Viandante dell’Orizzonte](https://dnd5e.wikidot.com/ranger:horizon-walker) e [Uccisore di Mostri](https://dnd5e.wikidot.com/ranger:monster-slayer). Marchi, danni, conversione di tipo, teletrasporti, informazioni, difese e interruzioni. |
@@ -78,3 +78,9 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 - Difesa dal Multiattacco applica +4 alla CA dopo un colpo, anche se non infligge danni. Il bonus vale solo contro lo stesso attaccante fino alla fine del turno. Le prove coprono le console [PG](../../test/pcAttackExecutionIntegration.test.js) e [boss](../../test/bossActionTranche9.test.js).
 - [Fuga dall’Orda](../../test/reactionCandidates.test.js) segnala lo svantaggio sugli attacchi di opportunità. [Volontà di Ferro](../../test/effectSaveReminderCore.test.js) segnala il vantaggio sui tiri salvezza contro la paura.
 - Entrambe le build riuscite. Su 8019 test, Owlbear ne supera 8010 e ne salta 9, VTT ne supera 8018 e ne salta uno.
+
+## R5e–R5f · Multiattacco e difese superiori
+
+- [La console](../../test/pcAttackExecutionIntegration.test.js) registra un tiro distinto per bersaglio. Controlla la posizione rispetto al centro dell’area o al Cacciatore, evita bersagli ripetuti e distingue una seconda azione dovuta ad Azione Impetuosa.
+- [Opporsi alla Marea](../../test/rangerSuperior.test.js) consente di spendere la reazione dopo un mancato ostile in mischia. Il nuovo bersaglio deve essere alla portata dell’attaccante, che ripete il tiro. Le prove verificano anche le alternative Elusione e Schivata Prodigiosa e [la riduzione dei danni](../../test/damageReactionIntegration.test.js).
+- Entrambe le build riuscite. Su 8025 test, Owlbear ne supera 8016 e ne salta 9, VTT ne supera 8024 e ne salta uno. L’audit PHB supera 4277 confronti.
