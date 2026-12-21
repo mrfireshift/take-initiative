@@ -68,6 +68,7 @@ import { rulesTextBlock } from "./rulesTextView.js";
 import { privateTextMissingNote } from "./privatePackCore.js";
 import { getClassFeatureDefinition, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { classFeatureTargeting } from "./classFeatureCore.js";
+import { canCamouflage, camouflageLabel } from "./rangerCamouflage.js";
 import { pcAttackFeatureForm, pcAttackFeatureRequest } from "./pcAttackFeatureFormCore.js";
 import { transformationFormField } from "./pcAttackTransformationField.js";
 import { getSpellCatalog, getSpellDefinition } from "./spells-srd.js";
@@ -1881,7 +1882,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // The values the GM entered, by feature: they survive a re-render (a live update, another entry and back).
   const featureValues=new Map();
   const featureForm=entry=>pcAttackFeatureForm(getClassFeatureDefinition(entry.featureId),presentation?.featureState || {},
-    {characterBuild:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild || [],
+    {canCamouflage:canCamouflage(presentation?.item),characterBuild:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild || [],
       abilityModifiers:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.abilityModifiers,
       quickActions:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.quickActions || [],
       spellSlots:spellSlotStatus(presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild,presentation?.item?.metadata?.[META_KEY]?.classFeatureState?.resources),
@@ -2589,6 +2590,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // Stabilizzare: the outcome goes in the draft's mode, as Help's.
   stabilizeOutcomes?.replaceChildren(...PC_STABILIZE_OUTCOMES.map(outcome=>choiceButton(PC_STABILIZE_OUTCOME_LABELS[outcome],false,
     ()=>{turnActionDraft={...turnActionDraft,mode:outcome,modePicked:true};rerenderTurnAction();},{stabilizeOutcome:outcome})));
+  const cloakRow=$("pc-attack-camouflage-row"),cloak=$("pc-attack-camouflage");
+  if (cloakRow) cloakRow.querySelector("span").textContent=camouflageLabel;
+  cloak?.addEventListener("change",()=>{turnActionDraft.camouflage=cloak.checked;rerenderTurnAction();});
   hideStealth?.addEventListener("input",()=>{turnActionDraft.stealth=String(hideStealth.value ?? "").trim();rerenderTurnAction();});
   fortitudeInput?.addEventListener("input",()=>{turnActionDraft.fortitude=String(fortitudeInput.value ?? "").trim();rerenderTurnAction();});
   // Ready (lot T6b, decision P1): an action, the pill of T3; or a spell of the book, held here in one click (after lot T6e):
@@ -2627,6 +2631,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function turnActionRequest(entry) {
     const kind=entry.turnAction;
     return {kind,...(kind==="help" || kind==="stabilize"?{targetId:turnActionDraft.targetId,mode:turnActionDraft.mode}:{}),
+      ...(kind==="hide" && turnActionDraft.camouflage?{camouflage:true}:{}),
       ...(kind==="hide" && turnActionDraft.stealth!==""?{stealth:Number(turnActionDraft.stealth)}:{}),
       ...(kind==="dodge" && turnActionDraft.fortitude!==""?{fortitude:turnActionDraft.fortitude}:{})};
   }
@@ -2634,7 +2639,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const request=turnActionRequest(entry);
     const blocker=pcTurnActionBlocker({kind:entry.turnAction,sourceItem:presentation?.item,turnState:presentation?.turnState,
       targetItem:request.targetId?targetById(request.targetId):null,mode:request.mode || "",stealth:entry.turnAction==="hide"?turnActionDraft.stealth:null,
-      fortitude:entry.turnAction==="dodge"?turnActionDraft.fortitude:null});
+      camouflage:request.camouflage,fortitude:entry.turnAction==="dodge"?turnActionDraft.fortitude:null});
     if(blocker || entry.turnAction!=="ready" || turnActionDraft.readyMode!=="spell") return blocker;
     // A spell: one of the book's the Ready action can hold.
     if(!readiableSpells().length) return "Nessun incantesimo da 1 azione nel grimorio.";
@@ -2678,7 +2683,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       dodge:(()=>{const cure=pcDwarvenFortitudePlan(presentation?.item,turnActionDraft.fortitude);
         return `Schivata fino all'inizio del suo prossimo turno.${cure?.change?` Tempra Nanica: ${cure.roll} ${cure.con<0?"−":"+"} ${Math.abs(cure.con)} = ${cure.amount} PF, ${cure.change.hp} → ${cure.change.afterHP}.`:""}`;})(),
       help:turnActionDraft.mode==="attack"?`${targetName}: il primo attacco di un alleato contro di lui ha vantaggio.`:`${targetName}: vantaggio alla prossima prova del compito.`,
-      hide:request.stealth!==undefined?`Nascosto, Furtività ${request.stealth}.`:"Nascosto, senza il totale di Furtività.",
+      hide:request.stealth!==undefined?`Nascosto, Furtività ${request.stealth+(request.camouflage?10:0)}${request.camouflage?" (+10 incluso)":""}.`:"Nascosto, senza il totale di Furtività.",
       stabilize:turnActionDraft.mode==="fail"?`${targetName}: la prova di Medicina è fallita, continua a tirare contro la morte.`
         :`${targetName}: stabile, smette di tirare contro la morte.`,
       ready:readyChosen?`${readyChosen.label} (${readyCost}): si tiene con la concentrazione fino all'inizio del suo prossimo turno e si rilascia con la reazione.`
@@ -2693,6 +2698,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(helpTargetRow) helpTargetRow.hidden=kind!=="help" && kind!=="stabilize";
     if(stabilizeRow) stabilizeRow.hidden=kind!=="stabilize";
     if(hideRow) hideRow.hidden=kind!=="hide";
+    if(cloakRow && cloak) {
+      cloakRow.hidden=kind!=="hide" || !canCamouflage(presentation?.item);
+      cloak.checked=!!turnActionDraft.camouflage;
+      cloak.disabled=busy || invalidated;
+    }
     if(readyModeRow) readyModeRow.hidden=kind!=="ready";
     if(readySpellRow) readySpellRow.hidden=!readySpellMode;
     if(kind==="ready") {

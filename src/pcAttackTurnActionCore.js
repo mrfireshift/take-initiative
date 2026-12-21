@@ -18,6 +18,7 @@
 //   console off turn, and the attack registered with the reaction removes it (pcAttackExecution.js).
 // Pure: no SDK, DOM or runtime state.
 import { assassinView } from "./rogueAssassin.js";
+import { canCamouflage } from "./rangerCamouflage.js";
 import { feralSenses, detectsInvisible } from "./rangerSenses.js";
 import { GHOST_NOTE, ghostWalking } from "./phantom.js";
 import { PANACHE_NOTE, panacheAgainst } from "./roguePanache.js";
@@ -162,7 +163,7 @@ export function pcTurnActionTurnBlocker({ sourceItem = null, turnState = null } 
   return "";
 }
 
-export function pcTurnActionBlocker({ kind = "", sourceItem = null, turnState = null, targetItem = null, mode = "", stealth = null,
+export function pcTurnActionBlocker({ kind = "", sourceItem = null, turnState = null, targetItem = null, mode = "", stealth = null, camouflage = false,
   fortitude = null } = {}) {
   if (!LABELS[kind]) return "Azione non valida.";
   const turn = pcTurnActionTurnBlocker({ sourceItem, turnState });
@@ -193,6 +194,8 @@ export function pcTurnActionBlocker({ kind = "", sourceItem = null, turnState = 
   }
   if (kind === "hide") {
     if (hasActiveCondition(sourceItem, HIDDEN_CONDITION)) return "È già nascosto.";
+    if (camouflage && !canCamouflage(sourceItem)) return "Nascondersi in Piena Vista non disponibile.";
+    if (camouflage && stealthTotal(stealth)===null) return "Inserisci il totale di Furtività prima del +10.";
     if (Number.isNaN(stealthTotal(stealth))) return `Furtività: un numero intero da 0 a ${MAX_STEALTH}, o niente.`;
   }
   return "";
@@ -237,10 +240,10 @@ function actionPill({ kind, sourceItem, targetItem, mode, stealth, sourceName })
 // via (lot T4a): the feature that grants the action as a bonus action (pcAttackTurnActionViaCore.js), its cost and its
 // name in the same command; Adrenaline Rush's temporary hit points too.
 // fortitude (lot F8-3): Dwarven Fortitude's roll with the Dodge.
-export function buildPcTurnActionMutation({ kind = "", sourceItem, attackInstanceId, turnState = null, targetItem = null, mode = "", stealth = null,
+export function buildPcTurnActionMutation({ kind = "", sourceItem, attackInstanceId, turnState = null, targetItem = null, mode = "", stealth = null, camouflage = false,
   via = "", fortitude = null } = {}) {
   if (!attackInstanceId || typeof attackInstanceId !== "string") throw new Error("Identità dell'azione mancante.");
-  const blocker = pcTurnActionBlocker({ kind, sourceItem, turnState, targetItem, mode, stealth, fortitude });
+  const blocker = pcTurnActionBlocker({ kind, sourceItem, turnState, targetItem, mode, stealth, camouflage, fortitude });
   if (blocker) throw new Error(blocker);
   if (["spot","investigate"].includes(kind) && via!==DETAILS) throw new Error("Richiede Occhio per i Dettagli.");
   if (["handControl","handObject","handTools"].includes(kind) && via!==HAND) throw new Error("Richiede Gioco di Prestigio della Mano Magica.");
@@ -253,8 +256,13 @@ export function buildPcTurnActionMutation({ kind = "", sourceItem, attackInstanc
   const sourceName = sourceItem.name || sourceItem.id;
   const appliedAt = bossConditionAppliedAt(turnState);
   const turn = appliedAt?.turnKey ? appliedAt : null;
-  const total = kind === "hide" ? stealthTotal(stealth) : null;
+  const base = kind === "hide" ? stealthTotal(stealth) : null;
+  const total = base!==null && camouflage ? base+10 : base;
   const pill = actionPill({ kind, sourceItem, targetItem, mode, stealth: total, sourceName });
+  if (kind==="hide" && camouflage) {
+    pill.options.mechanics={...pill.options.mechanics,camouflage:{base}};
+    pill.options.effectDetail+=" Il +10 termina con movimento, azione o reazione.";
+  }
   // Stabilize: no pill of its own; on a success or with the kit, «Stabile» on the dying creature and its tally emptied.
   const stabilized = kind === "stabilize" && (mode === "success" || mode === "kit");
   const holder = pill?.holder || (kind === "stabilize" ? targetItem : sourceItem);

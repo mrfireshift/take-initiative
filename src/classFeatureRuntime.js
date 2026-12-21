@@ -1,6 +1,7 @@
 import { renewalState, pushAway } from "./warlockCombat.js";
 import { warlockPact } from "./warlockPact.js";
 import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
+import { camouflagePill } from "./rangerCamouflage.js";
 import { PRIMEVAL, primevalUse, sensedCreatures } from "./rangerAwareness.js";
 import { rangerTrainingView } from "./rangerTraining.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
@@ -3506,11 +3507,14 @@ export async function activateClassFeature({
     activationOperations.push(...lastStand.operations);
   }
   activationOperations.push(...reaction.operations);
+  const endsCamouflage=["azione","azione_bonus","reazione"].includes(feature.activation?.primary)
+    && camouflagePill(sourceItem);
   const classFeatureMutation = await runEffectsMutation(
     activationOperations,
     {
       kind: "class-feature",
       label: panacheFailed ? "Spavalderia · nessun effetto" : studyFailed ? "Combattimento Intuitivo · prova fallita" : backlash ? "Reazione Instabile · "+(backlash.trigger==="damage"?"danno subito":"TS fallito") : `Capacità: ${feature.name}`,
+      ...(endsCamouflage?{camouflageAction:{actor:sourceItem.id,pill:endsCamouflage.id}}:{}),
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
       ...(backlash || stone || reckless || presence || actionPatch || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT,GHOST_WALK].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,

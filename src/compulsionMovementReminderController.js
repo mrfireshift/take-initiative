@@ -4,6 +4,7 @@ import {
   ID,
 } from "./constants.js";
 import { planBrambleMovementNotices, planShadowMovementNotices, planBoomingBladeMovementNotices, planCompulsionMovementReminderNotices } from "./compulsionMovementReminderCore.js";
+import { camouflagePill, camouflagedIds } from "./rangerCamouflage.js";
 import { panachePairs } from "./roguePanache.js";
 import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
@@ -31,6 +32,15 @@ async function handleMovement(event) {
   // L8h. The GM's coordinator rechecks both live positions and the instance before removing it.
   const movedIds=(event.changedRecords || []).filter(r=>r?.flags?.movement || r?.domains?.includes("movement"))
     .map(r=>r.after?.item?.id || r.after?.id).filter(Boolean);
+  const movedRangers=camouflagedIds(event.allItems || [],movedIds);
+  if (movedRangers.length) {
+    const camouflageIds=Object.fromEntries(movedRangers.map(id=>[id,camouflagePill(event.allItems.find(i=>i.id===id)).id]));
+    const label="Nascondersi in Piena Vista · movimento";
+    void import("./effectsMutations.js").then(({runEffectsMutation})=>isCurrentSceneEpoch(sceneEpoch)
+      && runEffectsMutation([],{kind:"camouflage-move",targetIds:movedRangers,sceneEpoch,label,
+        history:{kind:"camouflage-move",label,payload:{camouflageIds}}}))
+      .catch(error=>console.warn("[ranger] movimento:",error?.message || error));
+  }
   if (panachePairs(event.allItems || [],movedIds).length) {
     void import("./effectsMutations.js").then(({runEffectsMutation})=>isCurrentSceneEpoch(sceneEpoch)
       && runEffectsMutation([],{kind:"panache-distance",targetIds:movedIds,sceneEpoch,label:"Spavalderia · oltre 18 m"}))

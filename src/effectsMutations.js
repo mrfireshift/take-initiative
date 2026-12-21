@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { camouflageChanges } from "./rangerCamouflage.js";
 import { panacheBreaks, panachePairs } from "./roguePanache.js";
 import { presencePairs } from "./berserker.js";
 import { checkRageActivity, rageActivityFields, rageEnds } from "./barbarianRage.js";
@@ -2211,6 +2212,8 @@ export async function prepareEffectsMutation(operations = [], {
     knownConditionNames: CONDITION_LIST,
     maxCustomConditions: 3,
   };
+  const camouflage=camouflageChanges(sceneItems,command,effectsOperations);
+  if (camouflage) effectsOperations.unshift(prepareOperation(camouflage));
   // CAP-MAXHP, decision M9: a bonus to the maximum only where the coordinator writes the hit points.
   effectsOperations.splice(0, effectsOperations.length, ...withMaxHpTargetsChecked(effectsOperations, sceneItems));
   // Trasformazioni, decision G25: the same for a form's hit points.

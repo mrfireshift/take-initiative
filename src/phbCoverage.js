@@ -35,6 +35,7 @@ const specific={
   "ranger-esploratore-nato": ["Meccanica","Scegli un ambiente al 1°, 6° e 10°. Per una prova di abilità legata all’ambiente selezionalo nel calcolatore. Il riepilogo ricorda i benefici di viaggio.","classExpertise"],
   "ranger-consapevolezza-primordiale": ["Meccanica","Spendi uno slot per percepire presenze per un minuto per livello dello slot. In Attive cerca tipi di creature entro 1,5 km o entro 9 km nel terreno prescelto.","rangerAwareness"],
   "ranger-andatura-sul-territorio": ["Meccanica","Ignori il costo del terreno difficile non magico e i rallentamenti o danni delle piante comuni. Hai vantaggio ai TS contro piante create o manipolate magicamente per ostacolare il movimento.","movementProfileCore"],
+  "ranger-nascondersi-in-piena-vista": ["Meccanica","Dopo la preparazione, registra il totale di Furtività prima del +10. Aggiungi la mimetizzazione in Nascondersi o Svanire. Movimento, azione o reazione interrompono il bonus.","rangerCamouflage"],
   "ranger-sensi-ferini": ["Meccanica","Non vedere il bersaglio non penalizza l’attacco. Entro 9 m localizzi gli invisibili non nascosti se non sei accecato o assordato. La copertura resta valida.","rangerSenses"],
   "ranger-svanire": ["Meccanica","Puoi Nasconderti come azione bonus. Puoi farti seguire solo magicamente, a meno che tu scelga di lasciare tracce.","pcAttackTurnActionViaCore"],
   "ranger-archetipo-ranger": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],

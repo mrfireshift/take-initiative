@@ -897,7 +897,7 @@ export function createPcAttackRuntime({
     // via (lot T4a): the feature that grants the action as a bonus action, read on the live creature (its pool, Rage).
     // fortitude (lot F8-3 of docs/STUDIO_TALENTI.md): Dwarven Fortitude's roll with the Dodge.
     return runManeuver(request,{kind:"turn-action",sourceId,turnAction:request.kind || "",targetId:targetId || "",mode:request.mode || "",
-      stealth:request.stealth ?? null,via:request.via || "",fortitude:request.fortitude ?? null},
+      stealth:request.stealth ?? null,camouflage:request.camouflage===true,via:request.via || "",fortitude:request.fortitude ?? null},
       async(scope,attackInstanceId)=>{
         const [targetItem]=targetId?await api.scene.items.getItems([targetId]):[];
         if(targetId && !targetItem) throw new Error("La creatura scelta non è più presente nella scena.");
@@ -909,7 +909,7 @@ export function createPcAttackRuntime({
           if (Number.isFinite(meters) && meters>9) throw new Error("Maestro di Tattiche · scegli un nemico entro 9 m.");
         }
         return buildPcTurnActionMutation({kind:request.kind,sourceItem:scope.item,attackInstanceId,turnState:scope.turnState,
-          targetItem:targetItem || null,mode:request.mode || "",stealth:request.stealth ?? null,via:request.via || "",
+          targetItem:targetItem || null,mode:request.mode || "",stealth:request.stealth ?? null,camouflage:request.camouflage===true,via:request.via || "",
           fortitude:request.fortitude ?? null});
       });
   }
