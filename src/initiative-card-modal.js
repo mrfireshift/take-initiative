@@ -3326,6 +3326,8 @@ function renderClassFeatures() {
   const checks=physicalChecks(profile,enabled);
   const checkNotes=[];
   const currentMeta=item?.metadata?.[META_KEY];
+  if (runeActive(currentMeta,"barbaro-ira") && profile.barbarianEquipment!=="heavy")
+    checkNotes.push("Ira · vantaggio alle prove e ai TS di Forza. In Attacchi il bonus ai danni vale solo in mischia con Forza.");
   if (runeActive(currentMeta,GIANT)) checkNotes.push("Potenza del Gigante · vantaggio a prove e TS su Forza."
     +(colossusReach(item,currentMeta)?" Taglia Enorme · portata +1,5 m.":""));
   if (runeActive(currentMeta,FROST)) {
@@ -4654,6 +4656,13 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
   styleSelect.add(new Option("Nessuna modifica ai danni",""));
   for (const [value,,label] of styleOptions) styleSelect.add(new Option(label,value));
   styleSelect.value=current.fightingStyle || "";
+  const weaponAbility=document.createElement("select");
+  weaponAbility.dataset.quickActionField="weaponAbility";
+  for (const [label,value] of [["Da verificare al colpo",""],["Forza","str"],["Destrezza","dex"],["Altra caratteristica","other"]])
+    weaponAbility.add(new Option(label,value));
+  weaponAbility.value=current.weaponAbility || "";
+  const weaponAbilityLabel=makeLabel("Barbaro · mischia con",weaponAbility);
+  weaponAbilityLabel.title="Con Forza, Attacchi propone il danno dell’Ira in aggiunta al totale inserito.";
   const styleLabel=makeLabel("Stile · solo se manca nel totale",styleSelect);
   const monkLabel = makeLabel("Arti Marziali", monkWeapon);
   monkLabel.title = "Spada corta o arma semplice da mischia senza le proprietà pesante e a due mani.";
@@ -4703,6 +4712,8 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
       option.disabled=!styles.has(key) || (value==="great" && sourceSelect.value==="ranged") || (value==="thrown" && sourceSelect.value!=="ranged");
       option.hidden=option.disabled && !option.selected;
     }
+    weaponAbilityLabel.hidden=attackBonusLabel.hidden || sourceSelect.value==="ranged" || !!draftMonsterProfile ||
+      !collectCharacterBuildEditor().some(c=>c.classId==="barbaro");
     styleLabel.hidden=attackBonusLabel.hidden || !!draftMonsterProfile ||
       (!styleSelect.value && !styleOptions.some(([,key])=>styles.has(key)));
     typeKenseiLabel.hidden=fixedKenseiLabel.hidden=attackBonusLabel.hidden || !draftEnabledFeatureIds.has(WEAPONS);
@@ -4734,7 +4745,7 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
     sourceLabel,
     attackBonusLabel,
     pactLabel, bondLabel, arrowLabel,
-    monkLabel, styleLabel,
+    monkLabel, weaponAbilityLabel, styleLabel,
     typeKenseiLabel, fixedKenseiLabel,
     targetLabel,
     referenceLabel,
@@ -5650,6 +5661,7 @@ function collectQuickActions() {
         range: field("attackSource").value,
         components,
         ...kept,
+        ...(field("weaponAbility")?.value ? {weaponAbility:field("weaponAbility").value} : {}),
         ...(field("fightingStyle")?.value ? {fightingStyle:field("fightingStyle").value} : {}),
         ...(field("kenseiWeapon")?.value ? {kenseiWeapon:field("kenseiWeapon").value,kenseiFixed:field("kenseiFixed")?.checked} : {}),
         ...(field("monkWeapon")?.value ? { monkWeapon: field("monkWeapon").value } : {}),

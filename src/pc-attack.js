@@ -603,7 +603,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   const wovenOptions=()=>pcAttackWeaponCantripOptions(presentation?.action,attackerCard());
   function riderOptions() {
-    return pcAttackRiderOptions({action:presentation?.action,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
+    return pcAttackRiderOptions({monkAbility:draft?.monkAbility,action:presentation?.action,spellId:draft?.spellId,attackMode:draft?.attackMode || "",sourceItem:presentation?.item,
       targetItem:isArea()?null:targetById(draft?.targetId),turnState:presentation?.turnState});
   }
   const rawAttack=()=>fireSnakeStrike(pcAttackResolvedAction(presentation?.action,draft?.spellId,draft?.attackMode || ""),
@@ -658,7 +658,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   monkMode?.addEventListener("change",()=>{draft.monkMode=monkMode.value;renderState();});
   monkAbility?.addEventListener("change",()=>{
     draft.monkAbility=monkAbility.value;
-    renderHeader();updateDamageMeta();renderState();
+    renderHeader();updateDamageMeta();updateRiders();renderState();
   });
   const aimBox=$("monk-focus"),missed=$("monk-missed"),correction=$("monk-correction");
   const luck=$("monk-luck");
@@ -929,10 +929,15 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const row=ridersBox.querySelector(`[data-rider-id="${option.id}"]`);
       const state=draft.riders[option.id];
       // A rider that stops applying (another target, a new turn) is unticked; its amount stays.
-      if(!option.available) state.on=false;
+      if(!option.available || (state.auto && !option.auto)) state.on=false;
       // One that applies to every hit (Improved Divine Smite) ticks itself, until the GM unticks it for this attack.
       else if(option.auto && !state.touched && !state.on){state.on=true;state.auto=true;}
       const field=name=>row.querySelector(`[data-rider-field="${name}"]`);
+      if(option.fixedAmount!=null) {
+        state.amount=String(option.fixedAmount);
+        field("amount").value=state.amount;
+        field("amount").readOnly=true;
+      }
       field("on").checked=state.on;field("on").disabled=busy || !option.available;
       field("amount").hidden=!state.on;field("amount").disabled=busy;
       if(field("type")) field("type").disabled=busy;

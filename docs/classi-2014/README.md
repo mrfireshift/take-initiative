@@ -4,7 +4,7 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10 e BA1–BA2b
+## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10 e BA1–BA2c
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
@@ -17,9 +17,9 @@ I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il 
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Barbaro · BA1–BA2b completati
+### Barbaro · BA1–BA2c completati
 
-Il [piano del Barbaro](Completamento-Barbaro.md) copre i sette cammini. BA1 propone la CA con l’eventuale scudo e sospende Movimento Veloce in armatura pesante. BA2a corregge la durata dell’Ira e conta l’azione bonus. BA2b verifica l’attività prima di chiedere conferma. Segue il danno dell’Ira.
+Il [piano del Barbaro](Completamento-Barbaro.md) copre i sette cammini. BA1 propone la CA con l’eventuale scudo e sospende Movimento Veloce in armatura pesante. BA2a corregge la durata dell’Ira e conta l’azione bonus. BA2b verifica l’attività prima di chiedere conferma. BA2c calcola il bonus in mischia con Forza. Segue il controllo dei lanci.
 
 ### Guerriero · G1–G10 completati
 

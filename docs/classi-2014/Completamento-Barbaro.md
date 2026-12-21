@@ -19,7 +19,7 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 | Lotto | Stato | Criterio di verifica |
 |---|---|---|
 | BA1 | Completato | CA con o senza scudo, ordine delle classi e velocità in mappa. |
-| BA2 | BA2a–BA2b completati | Ira, azione bonus, durata, concentrazione, attacchi, danni subiti e uscita anticipata. |
+| BA2 | BA2a–BA2c completati | Ira, azione bonus, durata, concentrazione, attacchi, danni subiti e uscita anticipata. |
 | BA3 | Aperto | Attacco Irruento, Percezione del Pericolo, Istinto Ferino e dadi di Critico Brutale. |
 | BA4 | Aperto | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
 | BA5 | Aperto | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
@@ -46,3 +46,9 @@ Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/source
 - Il comando di attacco registra anche un tiro mancato contro un nemico. I comandi per i PF registrano i danni, compresi quelli assorbiti dai PF temporanei. Gli eventi contano fino alla fine del turno del Barbaro, inclusi quelli avvenuti prima di entrare in Ira.
 - Se mancano riscontri digitali il promemoria permette di confermare l’attività al tavolo oppure chiudere l’Ira con gli effetti collegati. Ira Persistente esclude questa domanda. La perdita dei sensi o la morte chiudono l’Ira. A 0 PF restano da risolvere Ira Implacabile e Ira Imperitura se abilitate. Anche il comando volontario in Attacchi usa l’azione bonus.
 - [Prove](../../test/barbarianRage.test.js) di attacco, PF, condizioni, reazioni fuori turno e Annulla, inclusa la chiusura di Frenesia con indebolimento. In Chrome sul VTT scelta «Fine Ira» dal promemoria e verificata l’uscita. Entrambe le build riuscite. Su 7752 test, Owlbear ne supera 7743 e ne salta 9, VTT ne supera 7751 e ne salta uno.
+
+## BA2c · Danni con Forza
+
+- Configurare la caratteristica degli attacchi in mischia. Con Forza la console seleziona il bonus dell’Ira e lo compila con 2, 3 o 4 punti al livello di Barbaro 1, 9 o 16. Il bonus resta fisso su critico e si può deselezionare se è già incluso nel totale. La console verifica di nuovo l’importo alla conferma.
+- Per le vecchie armi senza indicazione rimane la spunta manuale con il valore calcolato. Con altra caratteristica, a distanza o in armatura pesante il bonus è escluso. Le Arti Marziali comunicano la caratteristica usata per il colpo.
+- [Prove](../../test/barbarianRage.test.js) di mischia, livelli, multiclasse, importi e Annulla. In Chrome sul VTT un Barbaro di 15° ha inflitto 8 + 3 danni, da 30 a 19 PF. Entrambe le build riuscite. Su 7754 test, Owlbear ne supera 7745 e ne salta 9, VTT ne supera 7753 e ne salta uno.

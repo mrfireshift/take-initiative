@@ -92,7 +92,7 @@ export function monkStrike(attack, card, ability) {
   if (attack.monkWeapon !== "unarmed" && !original) return attack;
   const sides = Math.max(Number(info.die.slice(2)),Number(original?.[1] || 0));
   const formula = "1d" + sides + (mod ? (mod > 0 ? "+" : "") + mod : "");
-  return {...attack, attackBonus:proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild)) + mod,
+  return {...attack, weaponAbility:ability, attackBonus:proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild)) + mod,
     components:[{...base,formula},...other]};
 }
 

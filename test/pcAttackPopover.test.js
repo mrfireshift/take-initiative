@@ -2616,3 +2616,25 @@ test("Capacità → Schermagliatore: Usa in the enemy's turn sends the move with
   const balm = await open(clericCardPeace, "chierico-dominio-della-pace-incanalare-divinita-balsamo-della-pace", "Balsamo della Pace", enemyTurn);
   assert.deepEqual([balm.$("pc-attack-launch-button").disabled, balm.$("pc-attack-total").textContent], [true, "Solo nel turno della creatura."]);
 });
+
+test("BA2c · bonus fisso dell’Ira in mischia con Forza, disattivabile se il totale lo include già",async()=>{
+  for (const weaponAbility of ["str","","dex"]) {
+    const action={...sword,weaponAbility};
+    const f=fixture({action,turnState:ownTurn,attacker:{initiativeCard:{characterBuild:[{classId:"barbaro",level:9}],quickActions:[action]},
+      classFeatureState:{version:1,instances:[{instanceId:"ira",featureId:"barbaro-ira"}]}}});
+    await f.controller.ready;
+    await f.select(["ghoul"]);
+    await f.outcome("critical").click();
+    const row=riderRow(f,"barbaro-ira");
+    const toggle=riderField(row,"on");
+    assert.equal(toggle.checked,weaponAbility==="str");
+    assert.equal(toggle.disabled,weaponAbility==="dex");
+    if (weaponAbility==="dex") continue;
+    const amount=riderField(row,"amount");
+    assert.equal(amount.value,"3");
+    assert.equal(amount.readOnly,true);
+    toggle.checked=false;
+    await toggle.emit("change");
+    assert.equal(toggle.checked,false);
+  }
+});

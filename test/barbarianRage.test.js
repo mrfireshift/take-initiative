@@ -167,3 +167,36 @@ test("BA2b · a zero PF Ira Implacabile abilitata attende il TS prima della rimo
     assert.equal(meta("b").hp,18);
   }
 });
+
+const {pcAttackPreview,pcAttackRiderOptions}=await import("../src/pcAttackCore.js");
+const {sanitizeQuickAction}=await import("../src/quickActionsCore.js");
+test("BA2c · mischia su Forza, bonus fisso per livello di classe anche su critico, correzioni e armatura",async()=>{
+  for (const [level,bonus] of [[1,2],[8,2],[9,3],[15,3],[16,4]]) {
+    await scene(level);
+    meta("b").initiativeCard.characterBuild.push({classId:"ladro",level:4});
+    await use();
+    const action={id:"axe",kind:"attack",targetMode:"selection",label:"Ascia",range:"melee",weaponAbility:"str",
+      components:[{id:"c1",type:"slashing",formula:"1d12+4"}]};
+    const sourceItem=items[0],targetItem=items[1],turnState=turn;
+    const option=overrides=>pcAttackRiderOptions({action:{...action,...overrides},sourceItem:items[0],targetItem:items[1],turnState}).find(r=>r.id===rage);
+    assert.equal(sanitizeQuickAction(action).weaponAbility,"str");
+    assert.equal(option().auto,true);
+    assert.equal(option().fixedAmount,bonus);
+    assert.ok(!option({weaponAbility:undefined}).auto);
+    assert.ok(!option({weaponAbility:"other"}).available);
+    assert.ok(!option({weaponAbility:"dex"}).available);
+    assert.ok(!option({range:"ranged"}).available);
+    const args=amount=>({action,sourceItem,targetItem,turnState,outcome:"critical",amounts:{c1:10},componentAmounts:{c1:10},attackInstanceId:"hit",
+      riders:[{id:rage,type:"slashing",amount}]});
+    assert.equal(pcAttackPreview(args(bonus)).total,10+bonus);
+    assert.equal(pcAttackPreview(args(2*bonus)).ready,false);
+    assert.throws(()=>buildPcAttackMutation(args(2*bonus)),/Ira/);
+    const attack=buildPcAttackMutation(args(bonus));
+    await apply(attack.operations,attack.options);
+    assert.equal(meta("t").hp,32-bonus);
+    await undo();
+    assert.equal(meta("t").hp,42);
+    meta("b").initiativeCard.barbarianEquipment="heavy";
+    assert.ok(!option().available);
+  }
+});

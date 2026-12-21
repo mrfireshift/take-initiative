@@ -837,6 +837,11 @@ function targetNotActedYet(turnState, targetId) {
 }
 
 function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round, turnState = null }) {
+  if (rider.id === "barbaro-ira") {
+    if (sourceItem?.metadata?.[META_KEY]?.initiativeCard?.barbarianEquipment==="heavy") return "Nessun bonus in armatura pesante.";
+    if (attack.weaponAbility && attack.weaponAbility!=="str") return "Solo con Forza.";
+    if (pcAttackSave(attack)) return "Solo con un tiro per colpire.";
+  }
   if (rider.id === "warlock-suppliche-occulte-succhiavita" && !pcAttackPactWeapon(attack, sourceItem?.metadata?.[META_KEY]?.initiativeCard))
     return "Scegli l’arma del Patto della Lama nella scheda.";
   const requires = rider.requires || {};
@@ -875,10 +880,10 @@ function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round
 
 // The riders of this attacker for this attack: availability, suggested dice and the damage types allowed.
 // Recomputed from live state at commit, so a rider spent or invalidated meanwhile is refused.
-export function pcAttackRiderOptions({ action, spellId = "", attackMode = "", sourceItem, targetItem = null, turnState = null } = {}) {
+export function pcAttackRiderOptions({ action, spellId = "", attackMode = "", monkAbility = "", sourceItem, targetItem = null, turnState = null } = {}) {
   const attack = pcAttackResolvedAction(action, spellId, attackMode);
   if (!attack || !sourceItem) return [];
-  return riderOptionsFor(attack, { sourceItem, targetItem, turnState });
+  return riderOptionsFor(monkStrike(attack,sourceItem.metadata?.[META_KEY]?.initiativeCard || {},monkAbility), { sourceItem, targetItem, turnState });
 }
 
 function riderOptionsFor(attack, { sourceItem, targetItem = null, turnState = null }) {
@@ -907,6 +912,8 @@ function riderOptionsFor(attack, { sourceItem, targetItem = null, turnState = nu
       ...(slotLevels.length ? { slotLevels, diceBySlot: diceBySlot(false) } : {}),
       ...(rider.bonus && slotLevels.length ? { bonus: { label: rider.bonus.label, diceBySlot: diceBySlot(true) } } : {}),
       ...(rider.onHit ? { onHit: { ...rider.onHit } } : {}),
+      ...(rider.id==="barbaro-ira" ? {fixedAmount:Number(pcAttackRiderDice(rider,card)),
+        ...(attack.weaponAbility==="str" ? {auto:true} : {warning:"Spunta solo se attacchi con Forza."})} : {}),
       ...(rider.auto ? { auto: true } : {}),
       ...(rider.limit && !turn ? { warning: "Fuori dal combattimento: il limite per turno non viene contato." } : {}),
     };
@@ -1624,6 +1631,7 @@ export function pcAttackPreview({
     const option = options.find((entry) => entry.id === rider.id);
     if (!option) return "Extra non disponibile per questo attaccante.";
     if (!option.available) return `${option.label}: ${option.reason}`;
+    if (option.fixedAmount!=null && Number(rider.amount)!==option.fixedAmount) return "Verifica il bonus dell’Ira.";
     if (option.slotLevels && !option.slotLevels.includes(rider.slotLevel)) return `${option.label}: scegli il livello dello slot.`;
     return option.types.includes(rider.type) ? "" : `${option.label}: scegli il tipo di danno.`;
   }).find(Boolean) || "";
@@ -1805,6 +1813,7 @@ export function buildPcAttackMutation({
     const option = options.find((entry) => entry.id === request?.id);
     if (!option) throw new Error("Extra non disponibile per questo attaccante: riapri l'attacco.");
     if (!option.available) throw new Error(`${option.label}: ${option.reason} Riapri l'attacco.`);
+    if (option.fixedAmount!=null && Number(request.amount)!==option.fixedAmount) throw new Error("Verifica il bonus dell’Ira.");
     if (!option.types.includes(request.type)) throw new Error(`${option.label}: tipo di danno non valido.`);
     // A smite needs one of its slot levels; the bonus and the on-hit effect exist only where the rider has them.
     const slotLevel = option.slotLevels ? request.slotLevel : null;
