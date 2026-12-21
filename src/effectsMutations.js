@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { panacheBreaks, panachePairs } from "./roguePanache.js";
 import { presencePairs } from "./berserker.js";
 import { checkRageActivity, rageActivityFields, rageEnds } from "./barbarianRage.js";
 import { astralForm } from "./monkOptions.js";
@@ -1838,8 +1839,10 @@ export async function prepareEffectsMutation(operations = [], {
     const updates=survivorUpdates(sceneItems,tick.boundaries,tick.targetIds);
     if (updates.length) operations=[tick,{type:"hp:set",updates}];
   }
-  if (Array.isArray(tick?.boundaries) && Array.isArray(tick.targetIds)) {
-    const pairs=presencePairs(sceneItems,tick);
+  const checkPanache=command.kind==="panache-distance";
+  if (checkPanache || (Array.isArray(tick?.boundaries) && Array.isArray(tick.targetIds))) {
+    const pairs=checkPanache?panachePairs(sceneItems,command.targetIds)
+      :[...presencePairs(sceneItems,tick),...panachePairs(sceneItems,tick.targetIds)];
     if (pairs.length && OBR.scene.grid?.getDpi && OBR.scene.grid?.getScale) {
       const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]).catch(()=>[]);
       if (dpi>0 && scale?.parsed?.multiplier>0) {
@@ -2217,6 +2220,11 @@ export async function prepareEffectsMutation(operations = [], {
     effectsOperations,
     planOptions,
   );
+  const brokenPanache=panacheBreaks(sceneItems,command.history?.payload?.causality,plan.changes,command.sourceId);
+  if (brokenPanache.length) {
+    effectsOperations.push(prepareOperation({type:"condition:remove-instances",removals:brokenPanache}));
+    plan=buildEffectsMutationPlan(sceneItems.map(normalizedSceneItem),effectsOperations,planOptions);
+  }
   // CAP-CARRIAGE (decisions H-3 and H-4 of 12/11/2026): who a zone lets go comes down in this command; a fall adds its
   // pill, so the plan is built again with it (zoneLandingCore.js). Only a command that takes such a pill off reads more.
   const zoneLandings = await planCommandZoneLandings(plan, sceneItems, command);

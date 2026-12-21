@@ -4,6 +4,7 @@ import {
   ID,
 } from "./constants.js";
 import { planBrambleMovementNotices, planShadowMovementNotices, planBoomingBladeMovementNotices, planCompulsionMovementReminderNotices } from "./compulsionMovementReminderCore.js";
+import { panachePairs } from "./roguePanache.js";
 import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { sendProjectedReminderPayload } from "./options/reminderProjectionBroadcast.js";
@@ -27,6 +28,14 @@ async function handleMovement(event) {
     changedRecords: event?.changedRecords,
     initiativeState: metadata?.[STATE_KEY] || null,
   };
+  // L8h. The GM's coordinator rechecks both live positions and the instance before removing it.
+  const movedIds=(event.changedRecords || []).filter(r=>r?.flags?.movement || r?.domains?.includes("movement"))
+    .map(r=>r.after?.item?.id || r.after?.id).filter(Boolean);
+  if (panachePairs(event.allItems || [],movedIds).length) {
+    void import("./effectsMutations.js").then(({runEffectsMutation})=>isCurrentSceneEpoch(sceneEpoch)
+      && runEffectsMutation([],{kind:"panache-distance",targetIds:movedIds,sceneEpoch,label:"Spavalderia · oltre 18 m"}))
+      .catch(error=>console.warn("[panache] distanza:",error?.message || error));
+  }
   const notices = [...planCompulsionMovementReminderNotices(movement), ...planBoomingBladeMovementNotices(movement), ...planShadowMovementNotices(movement), ...planBrambleMovementNotices(movement)]
     .filter((notice) => !announcedActivationIds.has(notice.activationId));
   if (!notices.length || !isCurrentSceneEpoch(sceneEpoch)) return;

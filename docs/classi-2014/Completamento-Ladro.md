@@ -26,7 +26,7 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 | L5 | Completato | [Assassino](https://dnd5e.wikidot.com/rogue:assassin). Competenze, identità, ordine di iniziativa, sorpresa confermata, critico e TS per il raddoppio dei danni. |
 | L6 | Completato | [Mistificatore Arcano](https://dnd5e.wikidot.com/rogue:arcane-trickster). Scuole, Mano Magica, imboscata, vantaggio e furto degli incantesimi. |
 | L7 | Completato | [Indagatore](https://dnd5e.wikidot.com/rogue:inquisitive) e [Pianificatore](https://dnd5e.wikidot.com/rogue:mastermind). Prove, avversario studiato, Aiuto e deviazione. |
-| L8 | L8a–L8f completati | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
+| L8 | Completato | [Esploratore](https://dnd5e.wikidot.com/rogue:scout) e [Spadaccino](https://dnd5e.wikidot.com/rogue:swashbuckler). Movimento, iniziativa, duello, secondo Furtivo, scadenze e riposi. |
 | L9 | Aperto | [Fantasma](https://dnd5e.wikidot.com/rogue:phantom) e [Lama Spirituale](https://dnd5e.wikidot.com/rogue:soulknife). Pegni, danni secondari, lame, poteri e dadi psionici. |
 | L10 | Aperto | Ripetere confronto su 180 profili, importazione, multiclasse, comandi annullabili e indicazioni in scheda. Riunire le decisioni residue nel registro comune. |
 
@@ -154,3 +154,9 @@ Riscontri iniziali nel [catalogo](../../src/classFeatureCatalog.js), nei [danni 
 - Manovra Elegante impegna il bonus e dà vantaggio alla prossima prova di Atletica o Acrobazia entro fine turno. Le manovre della console consumano il beneficio anche quando la prova fallisce. Per una prova al tavolo si può rimuovere l’effetto dalla scheda.
 - [Attacchi](../../test/rogueAttack.test.js) e [manovre](../../test/rogueSwashbuckler.test.js) verificati. In Chrome sul VTT un mancato seguito dal secondo tiro ha portato il bersaglio da 30 a 25 PF e consumato Maestro Duellante.
 - Entrambe le build riuscite. Su 7920 test, Owlbear ne supera 7911 e ne salta 9, VTT ne supera 7919 e ne salta uno. Ripetuta la suite VTT dopo il limite di tempo del test A6 bis.
+
+## L8g e L8h · Spavalderia
+
+- La console confronta Persuasione e Intuizione, verifica l’udito, registra l’azione anche in caso di insuccesso e propone l’atteggiamento dal token. Contro un ostile segnala lo svantaggio e limita gli attacchi di opportunità. Per un non ostile applica Affascinato se non è immune.
+- [Prove](../../test/rogueSwashbuckler.test.js) di attacchi, magie, danni, movimento e annullamento. Un attacco di un compagno interrompe la provocazione anche se manca. La distanza viene controllata al movimento e al cambio di turno. In Chrome sul VTT un 18 contro 15 ha applicato l’effetto ostile che si è rimosso oltre 18 m.
+- Entrambe le build riuscite. Su 7927 test, Owlbear ne supera 7918 e ne salta 9, VTT ne supera 7926 e ne salta uno.

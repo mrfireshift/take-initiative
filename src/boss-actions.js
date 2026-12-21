@@ -2,6 +2,7 @@ import { askGame } from "./gameQuestion.js";
 import { askValue } from "./pluginDialog.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
+import { PANACHE_NOTE, panacheAgainst } from "./roguePanache.js";
 import { totemAttackNotes } from "./pcAttackCore.js";
 import { classSaveNote, recklessTargetNote } from "./barbarianCore.js";
 import { describeError } from "./errorText.js";
@@ -1115,6 +1116,8 @@ export function bootBossActions(documentRef=document, overrides={}) {
     if (draft.kind==="attack-damage")
       for (const note of totemAttackNotes(presentation?.item,target,draft.mode || draft.action.execution?.attack?.modes?.[0],targets))
         box.appendChild(node("small",note,"save-advantage-badge"));
+    if (draft.kind==="attack-damage" && panacheAgainst(presentation?.item,target))
+      box.appendChild(node("small",PANACHE_NOTE,"save-advantage-badge"));
     if (draft.kind==="attack-damage" && recklessTargetNote(target))
       box.appendChild(node("small",recklessTargetNote(target),"save-advantage-badge"));
     if(!target) {

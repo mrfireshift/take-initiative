@@ -16,7 +16,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Monaco | [M0–M10](Completamento-Monaco.md) conclusi. Otto tradizioni, 83 voci e 160 profili verificati. |
 | Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
 | Barbaro | [BA0–BA10](Completamento-Barbaro.md) conclusi. Sette cammini, 76 voci e 140 profili verificati. |
-| Ladro | [L0–L8f](Completamento-Ladro.md) conclusi. Segue Spavalderia. |
+| Ladro | [L0–L8h](Completamento-Ladro.md) conclusi. Segue il Fantasma. |
 | Ranger | Distinguere le versioni, le scelte del Cacciatore e il compagno. |
 | Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
 | Bardo | Maestria condivisa con il Ladro in L1. Verificare Ispirazione, Segreti Magici e fonti degli incantesimi. |
@@ -29,6 +29,7 @@ Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a 
 
 ## Dubbi da risolvere insieme a fine revisione
 
+- **Ladro, L8h** · Il GM conferma la lingua condivisa e le alleanze non deducibili dall’atteggiamento. Verificare al tavolo gli atti ostili o gli incantesimi senza effetti osservabili. La fine per distanza è un comando distinto dal movimento.
 - **Ladro, L8c** · L’uscita del Ladro dall’iniziativa azzera il primo colpo dell’incontro. Se lo si toglie e reinserisce nello stesso primo round, controllare il vantaggio al tavolo.
 - **Ladro, L8b** · Schermagliatore segue l’opzione locale degli avvisi di movimento. L’ultimo spostamento e la conferma di fine turno spettano al GM.
 - **Ladro, L7d** · In Zona di Verità resta da distinguere il divieto di mentire dall’obbligo di dire il vero. Il pannello segnala Anima Ingannevole al GM. Per Aiuto a distanza il tavolo conferma che il nemico possa vedere o sentire il Ladro.

@@ -20,6 +20,7 @@ import { ARMS, VISAGE, AWAKENED, astralForm, ULTIMATE, SHIELD, LIGHT_OFF, SHARPE
 import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js";
 import { classActionTurn, arcaneChargeTurn, flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
+import { PANACHE, panacheContest, panacheChoice } from "./roguePanache.js";
 import { ELEGANT, EYE } from "./rogueOptions.js";
 import { STUDY, studyContest, replaceStudy } from "./rogueInquisitive.js";
 import { ID } from "./constants.js";
@@ -3003,7 +3004,7 @@ export async function activateClassFeature({
     if (["Accecato","Assordato"].some(name=>hasEffectiveCondition(conditions,name)))
       throw new Error("Occhio Infallibile non disponibile se accecato o assordato.");
   }
-  if (presence || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE) {
+  if (presence || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -3039,6 +3040,26 @@ export async function activateClassFeature({
       throw new Error("Protettori già attivi.");
   }
   // The card confirms a success at the table. The console can also compare the actual totals.
+  let panacheFailed=false;
+  if (feature.id===PANACHE) {
+    const [target]=await OBR.scene.items.getItems(resolvedTargetIds);
+    const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
+    if (!target || hasEffectiveCondition(conditionInstancesForMeta(target.metadata?.[META_KEY]),"Assordato"))
+      throw new Error("La creatura deve poterti sentire.");
+    choiceId=panacheChoice(sourceItem,target,choiceId);
+    if (contest) {
+      const {persuasion,insight}=panacheContest(contest);
+      panacheFailed=persuasion<=insight;
+    }
+    if (!panacheFailed && choiceId==="non-ostile") {
+      const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
+      panacheFailed=pcAttackTargetConditionImmune(target,"Affascinato");
+    }
+    if (panacheFailed) {
+      feature={...feature,choiceOptions:[],effectPlan:null,trackingMode:"instant",duration:{rounds:null}};
+      choiceId="";
+    }
+  }
   const studying=feature.id===STUDY;
   let studyFailed=false;
   if (studying) {
@@ -3320,7 +3341,7 @@ export async function activateClassFeature({
     activationOperations,
     {
       kind: "class-feature",
-      label: studyFailed ? "Combattimento Intuitivo · prova fallita" : backlash ? "Reazione Instabile · "+(backlash.trigger==="damage"?"danno subito":"TS fallito") : `Capacità: ${feature.name}`,
+      label: panacheFailed ? "Spavalderia · nessun effetto" : studyFailed ? "Combattimento Intuitivo · prova fallita" : backlash ? "Reazione Instabile · "+(backlash.trigger==="damage"?"danno subito":"TS fallito") : `Capacità: ${feature.name}`,
       ...(lastStand?{sceneMetadataPreconditions:lastStand.sceneMetadataPreconditions}:{}),
       ...(backlash || stone || reckless || presence || actionPatch || ([FORM,HUNT].includes(feature.id) && turnState.turnKey) || (feature.id===PROTECTORS && turnState.turnKey) || (feature.id===WOLF_TRIP && monk) || (autoActivateParentFeatureId && turnState.turnKey) || (["barbaro-ira",ZEALOUS,AIM,STUDY,ELEGANT].includes(feature.id) && monk) ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       targetIds: itemIds,

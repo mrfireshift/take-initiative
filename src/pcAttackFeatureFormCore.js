@@ -2,6 +2,7 @@ import { UNSTABLE, CONTROLLED, controlledError, WILD_SURGE, BOLSTER, bolsterChoi
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { BOND, bondedWeapons, UNARMED_STYLE } from "./classProgression.js";
 import { maneuverForm } from "./battleMaster.js";
+import { PANACHE, panacheContest } from "./roguePanache.js";
 import { STUDY, studyContest } from "./rogueInquisitive.js";
 import { theftNote } from "./spellTheft.js";
 import { SECOND_WIND } from "./classProgression.js";
@@ -353,6 +354,12 @@ export function pcAttackFeatureForm(feature, state = {}, { characterBuild = [], 
         { id: "slotConfirmed", type: "checkbox", label: "Confermo che lo slot è già stato speso", showWhen: { field: "mode", value: "slot" } },
       ] };
   }
+  if (feature.id===PANACHE) return {kind:"activate",label:"Confronta",call:"activateClassFeature",selectionTargets:true,
+    fields:[{id:"persuasion",type:"number",label:"Persuasione · totale",min:-99,max:999,value:""},
+      {id:"insight",type:"number",label:"Intuizione avversaria · totale",min:-99,max:999,value:""},
+      {id:"attitude",type:"select",label:"Atteggiamento",options:[{value:"auto",label:"Dal token"},
+        ...feature.choiceOptions.map(c=>({value:c.id,label:c.label}))]}],
+    note:"Conferma che possa sentirti e conosca una lingua in comune. La parità consuma l’azione."};
   if (feature.id===STUDY) return {kind:"activate",label:"Confronta",call:"activateClassFeature",selectionTargets:true,
     fields:[{id:"insight",type:"number",label:"Intuizione · totale",min:-99,max:999,value:""},
       {id:"deception",type:"number",label:"Inganno avversario · totale",min:-99,max:999,value:""}],
@@ -553,6 +560,13 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
   if (adapter === "universal-speech") {
     const mode = values.mode === "slot" ? "slot" : "daily";
     return { fn: "activateClassFeature", params: { sourceId, featureId: feature.id, ...targets, mode, slotConfirmed: mode === "slot" && values.slotConfirmed === true } };
+  }
+  if (feature.id===PANACHE) {
+    try {
+      const contest=panacheContest(values);
+      return {fn:form.call,params:{sourceId,featureId:PANACHE,...targets,contest,choiceId:values.attitude || "auto"},
+        done:contest.persuasion>contest.insight?"Prova superata · Spavalderia dura fino a 1 minuto salvo immunità.":"Prova fallita · azione spesa."};
+    } catch (error) {return {error:error.message};}
   }
   if (feature.id===STUDY) {
     try {

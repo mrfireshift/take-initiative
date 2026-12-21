@@ -58,3 +58,126 @@ test("L8f · sfuggire alla presa consuma Manovra Elegante, il rilascio o un TS n
   hold.escapeDC=14;
   assert.equal(plan("escaped").causality.maneuver.elegant,undefined);
 });
+
+const panache=sub+"-spavalderia";
+const tryCharm=(targetId,persuasion=18,insight=13,choiceId="auto")=>activateClassFeature({
+  sourceId:"r",targetIds:[targetId],featureId:panache,choiceId,contest:{persuasion,insight}});
+test("L8g · Persuasione e Intuizione obbligatorie in console, la parità consuma l’azione senza effetto",async()=>{
+  await scene(9);
+  const {pcAttackFeatureForm,pcAttackFeatureRequest}=await import("../src/pcAttackFeatureFormCore.js");
+  const {getClassFeatureDefinition}=await import("../src/classFeatureCatalog.js");
+  const feature=getClassFeatureDefinition(panache),form=pcAttackFeatureForm(feature,{});
+  const read=values=>pcAttackFeatureRequest(feature,form,values,{sourceId:"r",targetIds:["t"]});
+  assert.match(read({}).error,/Persuasione/);
+  const request=read({persuasion:"11",insight:"11"});
+  await activateClassFeature(request.params);
+  assert.equal(pill("t",panache),undefined);
+  assert.equal(meta("r").pcAttackState.monkTurn.actionFeature,panache);
+  await assert.rejects(tryCharm("t"),/azione/i);
+  await undo();
+  assert.ok(!meta("r").pcAttackState?.monkTurn?.actionFeature);
+});
+test("L8g · ostile, svantaggio e niente AdO salvo contro il Ladro, senza sopprimere altre reazioni",async()=>{
+  await scene();
+  const {movementReactionEvents}=await import("../src/opportunityAttackCore.js");
+  const {pcAttackTargetNotes}=await import("../src/pcAttackTurnActionCore.js");
+  await tryCharm("t");
+  assert.equal(pill("t",panache).condition,"Spavalderia");
+  const notes=id=>pcAttackTargetNotes({attack:{range:"melee"},sourceItem:item("t"),targetItem:item(id)}).join(" ");
+  assert.match(notes("u"),/Spavalderia.*svantaggio/);
+  assert.doesNotMatch(notes("r"),/Spavalderia/);
+  const move=id=>movementReactionEvents({mover:item(id),path:[{x:1,y:0},{x:3,y:0}],others:[item("t")],
+    distance:(_a,b)=>b.position.x*1.5}).some(e=>e.trigger==="move-leave");
+  assert.equal(move("u"),false);
+  assert.equal(move("r"),true);
+  await undo();
+  assert.equal(move("u"),true);
+});
+test("L8g · la variante non ostile affascina, l’atteggiamento si può confermare al tavolo",async()=>{
+  await scene();
+  await tryCharm("u");
+  assert.equal(pill("u",panache).condition,"Affascinato");
+  await undo();
+  await tryCharm("t",19,12,"non-ostile");
+  assert.equal(pill("t",panache).condition,"Affascinato");
+  await undo();
+  meta("t").conditions={instances:[{id:"s",condition:"Assordato",active:true}]};
+  await assert.rejects(tryCharm("t"),/sentire/);
+});
+
+const {executePcAttack}=await import("../src/pcAttackExecution.js");
+const {runEffectsMutation}=await import("../src/effectsMutations.js");
+const swing=async(sourceId,targetId,outcome)=>{
+  const card=meta(sourceId).initiativeCard || {};
+  meta(sourceId).initiativeCard={...card,quickActions:[{kind:"attack",id:"arma",label:"Spada",range:"melee",
+    components:[{id:"c1",type:"slashing",formula:"1d8"}]}]};
+  return executePcAttack({sourceId,actionId:"arma",targetId,outcome,componentAmounts:outcome==="miss"?{}:{c1:6}});
+};
+test("L8h · l’alleato manca il nemico e termina Spavalderia, il Ladro e gli altri bersagli non la interrompono",async()=>{
+  await scene();
+  await tryCharm("t");
+  await start(1);
+  await swing("r","t","miss");
+  await swing("u","r","miss");
+  assert.ok(pill("t",panache));
+  await swing("u","t","miss");
+  assert.equal(pill("t",panache),undefined);
+  assert.ok(!meta("r").classFeatureState.instances.some(c=>c.featureId===panache));
+  await undo();
+  assert.ok(pill("t",panache));
+  assert.ok(meta("r").classFeatureState.instances.some(c=>c.featureId===panache));
+});
+test("L8h · danni inflitti dal Ladro a una creatura non ostile e annullamento",async()=>{
+  await scene();
+  await tryCharm("u");
+  await start(1);
+  const hp=meta("u").hp;
+  await swing("r","u","hit");
+  assert.equal(meta("u").hp,hp-6);
+  assert.equal(pill("u",panache),undefined);
+  await undo();
+  assert.equal(meta("u").hp,hp);
+  assert.ok(pill("u",panache));
+});
+test("L8h · incantesimo di un alleato, immunità, effettiva influenza e distanza oltre 18 m",async()=>{
+  const {panacheBreaks,panachePairs}=await import("../src/roguePanache.js");
+  await scene();
+  await tryCharm("t");
+  const spell=(result)=>panacheBreaks(items,{source:"spell-area",spellId:"x",casterId:"u",
+    targets:[{id:"t",...result}]});
+  assert.equal(spell({outcome:"immune"}).length,0);
+  assert.equal(spell({outcome:"passed",appliedHpDelta:0}).length,0);
+  assert.equal(spell({outcome:"passed",appliedHpDelta:-5}).length,1);
+  assert.equal(spell({appliedHpDelta:5}).length,1);
+  assert.equal(spell({outcome:"failed"}).length,1);
+  assert.equal(panachePairs(items,["u"]).length,0);
+  assert.equal(panachePairs(items,["t"]).length,1);
+  const old=sdk.scene.grid;
+  try {
+    sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:1.5,unit:"m"}})};
+    for(const n of [12,13]) {
+      item("t").position={x:100*n,y:0};
+      await runEffectsMutation([],{kind:"panache-distance",targetIds:["r"],label:"Spavalderia"});
+      assert.equal(!!pill("t",panache),n===12);
+    }
+    await undo();
+    assert.ok(pill("t",panache));
+  } finally {sdk.scene.grid=old;}
+});
+
+test("L8h · lo stato causale del pannello incantesimi rimuove anche il genitore nello stesso comando",async()=>{
+  const {spellAreaCausality}=await import("../src/spellAreaResolutionExecutor.js");
+  await scene();
+  await tryCharm("t");
+  const causality=spellAreaCausality({allItems:items,caster:item("u"),spell:{id:"hold-person"},
+    command:{targeting:{targetIds:["t"]},outcomes:{byTarget:{t:"failed"}}}});
+  const result=await runEffectsMutation([{type:"condition:add",targetIds:["t"],conditionName:"Paralizzato",
+    instanceIds:{t:"test-hold"},options:{type:"automatic",sourceId:"u"}}],
+    {kind:"spell",sourceId:"u",targetIds:["t"],history:{kind:"spell",label:"Blocca Persone",payload:{causality}}});
+  assert.equal(result.status,"applied");
+  assert.equal(pill("t",panache),undefined);
+  assert.ok(!meta("r").classFeatureState.instances.some(c=>c.featureId===panache));
+  await undo();
+  assert.ok(pill("t",panache));
+  assert.ok(!meta("t").conditions.instances.some(c=>c.id==="test-hold"));
+});

@@ -18,6 +18,7 @@
 //   console off turn, and the attack registered with the reaction removes it (pcAttackExecution.js).
 // Pure: no SDK, DOM or runtime state.
 import { assassinView } from "./rogueAssassin.js";
+import { PANACHE_NOTE, panacheAgainst } from "./roguePanache.js";
 import { HAND, distracted, ambushSources, AMBUSH_NOTE } from "./arcaneTrickster.js";
 import { DETAILS } from "./rogueOptions.js";
 import { HANDS } from "./rogueThief.js";
@@ -384,6 +385,7 @@ export function pcAttackTargetNotes({ attack = null, targetItem = null, sourceIt
   const notes = recklessNotes(sourceItem,targetItem,attack,turnState);
   const blocked = elusive(targetItem);
   if (blocked) notes.push(ELUSIVE_NOTE);
+  if (panacheAgainst(sourceItem,targetItem)) notes.push(PANACHE_NOTE);
   if (!blocked && hasActiveCondition(targetItem,"Maestro di Imboscate"))
     notes.push("Maestro di Imboscate · vantaggio agli attacchi fino all’inizio del prossimo turno dell’Esploratore.");
   if (!blocked && distracted(targetItem,sourceItem)) notes.push("Ingannatore Versatile · vantaggio agli attacchi fino a fine turno.");
