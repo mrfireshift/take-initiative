@@ -375,6 +375,13 @@
           </div>
         </section>
         <section class="block" aria-label="Esito" id="pc-attack-outcome-block">
+          <div class="palm-row" id="expanded-critical" hidden>
+            <label><span id="critical-range"></span> · d20
+              <input class="amount" type="number" id="natural-roll" min="1" max="20" step="1" aria-label="d20 naturale">
+            </label>
+            <button type="button" class="small" id="natural-apply">Usa d20</button>
+            <span class="cantrip-note" id="natural-note"></span>
+          </div>
           <div class="segmented" id="pc-attack-outcomes" role="group" aria-label="Esito dell'attacco"></div>
         </section>
         <section class="card" aria-label="Danno">

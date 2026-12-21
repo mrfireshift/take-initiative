@@ -36,7 +36,7 @@ import {
   SPECIES_SPELL_ABILITY_FIELD, sanitizeSpeciesSpellAbility, speciesHasSpellAbilityChoice,
   speciesDisplayName, speciesOptionMissing, supernaturalGiftDisplayName,
 } from "./speciesTraitCore.js";
-import { ABILITY_KEYS, ABILITY_MODIFIERS_FIELD, sanitizeAbilityModifiers, hasAbilityModifiers, weaponAttackBonusSuggestion } from "./abilityModifiersCore.js";
+import { ABILITY_KEYS, ABILITY_MODIFIERS_FIELD, abilityModifier, sanitizeAbilityModifiers, hasAbilityModifiers, weaponAttackBonusSuggestion } from "./abilityModifiersCore.js";
 import { OTHER_BONUSES_FIELD, derivedCharacterStats, monkStats, sanitizeOtherBonuses } from "./characterDerivedStatsCore.js";
 import { SENSE_RANGES, SENSES_CARD_FIELD, sanitizeSensesCorrection } from "./tokenSensesCorrectionCore.js";
 import {
@@ -137,6 +137,7 @@ import {
   featBorrowedCandidates,
   featBorrowedWarnings,
 } from "./classFeatureCatalog.js";
+import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
 import { SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones } from "./classProgression.js";
 import { monkExpansionCoverage } from "./monkCoverage.js";
@@ -3286,7 +3287,21 @@ function renderClassFeatures() {
       })
       : [classFeatureEmpty("Nessuna classe configurata.")]
   ));
-  for (const text of warlockPact(profile).notes) {
+  const checks=physicalChecks(profile,enabled);
+  const checkNotes=[];
+  if (checks) {
+    const signed=n=>n===null?"—":n>=0?"+"+n:String(n);
+    const values=["For "+signed(checks.str),"Des e iniziativa "+signed(checks.dex),"Cos "+signed(checks.con)];
+    if (checks.jack) values.push("Int "+signed(checks.int),"Sag "+signed(checks.wis),"Car "+signed(checks.cha));
+    checkNotes.push("Prove senza competenza · "+values.join(", "));
+    if (checks.jumpMeters!==null) checkNotes.push("Salto in lungo con rincorsa · "+signed(checks.jumpMeters).replace(".",",")+" m");
+  }
+  if (enabled.some(f=>f.id==="guerriero-campione-sopravvissuto")) {
+    const con=abilityModifier(profile.abilityModifiers,"con");
+    checkNotes.push(con===null ? "Sopravvissuto · inserisci Cos" :
+      "Sopravvissuto · +"+(5+con)+" PF a inizio turno da 1 PF a metà del massimo. Primo turno senza avanzamento da verificare.");
+  }
+  for (const text of [...checkNotes,...warlockPact(profile).notes]) {
     const note = document.createElement("span");
     note.className = "class-build-badge";
     note.textContent = text;

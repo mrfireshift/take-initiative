@@ -74,9 +74,22 @@ export function targetEffectiveArmorClass(ac, effects = []) {
 
 // The d20 an attack roll needs against the AC, as a sentence (30/11): 2 at least (a 1 always misses), 20 at most (a 20
 // always hits).
-function attackNeed(ac, bonus) {
+export function naturalOutcome(die,{targetItem,attackBonus,critical=20}={}) {
+  if (!Number.isInteger(die) || die<1 || die>20) return "";
+  if (die===1) return "miss";
+  if (die>=critical) return "critical";
+  const meta=targetItem?.metadata?.[META_KEY] || {};
+  const ac=finite(transformationArmorClassView(meta.initiativeCard || {},meta).armorClass);
+  if (ac===null || finite(attackBonus)===null) return "";
+  const effective=targetEffectiveArmorClass(ac,targetArmorClassEffects(meta));
+  if (effective.uncounted.length) return "";
+  return die+Number(attackBonus)>=effective.armorClass ? "hit" : "miss";
+}
+
+function attackNeed(ac, bonus, critical) {
   const need = ac - bonus;
   if (need <= 2) return "Colpisce con qualsiasi tiro tranne 1";
+  if (critical<20 && need>=critical) return "Colpisce con "+critical+" o più";
   if (need >= 20) return "Colpisce solo con 20";
   return `Serve ${need} o più per colpire`;
 }
@@ -99,7 +112,7 @@ function saveNeed(dc, bonus) {
  * - need: the d20, as a sentence («Serve 6 o più per colpire»), or "" when the bonus is unknown;
  * - effects: what changes the AC with its value («Scudo della Fede: CA +2»); title: the full account, for the tooltip.
  */
-export function pcAttackTargetFacts({ targetItem = null, rollsToHit = false, attackBonus = null, save = null } = {}) {
+export function pcAttackTargetFacts({ targetItem = null, rollsToHit = false, attackBonus = null, critical = 20, save = null } = {}) {
   if (!targetItem) return null;
   const meta = targetItem.metadata?.[META_KEY] || {};
   const name = text(targetItem.name) || "Il bersaglio";
@@ -118,7 +131,7 @@ export function pcAttackTargetFacts({ targetItem = null, rollsToHit = false, att
       return { main: "CA —", influence, need: "", effects, title: `${name}: la scheda non ha la CA.` };
     }
     const effective = targetEffectiveArmorClass(ac, acEffects);
-    const need = bonus === null ? "" : attackNeed(effective.armorClass, bonus);
+    const need = bonus === null ? "" : attackNeed(effective.armorClass, bonus, critical);
     const form = activeTransformation(meta);
     const title = [
       `${name}: CA ${ac} sulla scheda${form ? ` (forma: ${text(form.form?.name)})` : ""}${effective.armorClass !== ac ? `, ${effective.armorClass} con gli effetti attivi` : ""}.`,

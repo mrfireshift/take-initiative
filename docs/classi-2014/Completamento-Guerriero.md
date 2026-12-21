@@ -16,7 +16,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 |---|---|---|
 | G1 | Completato | Risorse, PF, secondo tiro del TS, aumenti e conteggio degli attacchi per azione. |
 | G2 | Completato | Sei stili PHB condivisi. Controllare CA, danni, reazioni e bonus già inclusi. |
-| G3 | Aperto | Campione. Verificare soglie di critico, prove, secondo stile e recupero dei PF. |
+| G3 | Completato | Campione. Verificare soglie di critico, prove, secondo stile e recupero dei PF. |
 | G4 | Aperto | Maestro di Battaglia. Riprovare le 16 manovre PHB, i dadi, le CD e i recuperi. Includere le opzioni di Tasha e le interazioni con i talenti. |
 | G5 | Aperto | Cavaliere Mistico. Controllare armi legate, magia, attacchi bonus e spostamento. |
 | G6 | Aperto | Arciere Arcano. Verificare scelte, effetti e recuperi. |
@@ -39,3 +39,10 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - Tiro entra nei suggerimenti in scheda e nel bonus dedotto per un attacco a distanza. Un valore esplicito prevale. Per Difesa inserisci la CA con armatura prima del bonus e applica il totale. Al cambio di equipaggiamento aggiorna la CA della scheda.
 - Per Protezione dichiara prima del tiro scudo e visibilità. Il plugin osserva l’esito dichiarato. L’[avviso](../../src/reactionTriggerCatalog.js) permette di registrare la reazione per un alleato entro 1,5 m e rivedere l’esito prima dell’applicazione. Contro un altro bersaglio usa il comando della scheda.
 - [Prove](../../test/fightingStyle.test.js) di selezione da talento e classe, critico, tiro, CA, reazione e annullamento. In Chrome nel VTT di prova un Guerriero con Difesa e Duellare salva CA 17 partendo da 16. Otto danni inseriti diventano dieci sia nell’anteprima sia sui PF, da 30 a 20. Entrambe le build riuscite. Su 7662 test, 7653 superati e 9 saltati per Owlbear, 7661 superati e uno saltato per VTT.
+
+## G3 · Campione
+
+- [Soglie e prove](../../src/fighterCore.js) secondo i [privilegi del Campione](https://dnd5e.wikidot.com/fighter:champion). Sull’arma il critico parte da 19 al 3° e da 18 al 15°. La Maledizione della Lama del Sortilegio vale anche per le magie contro il bersaglio del personaggio. Si usa la soglia migliore. Con il d20 naturale la console seleziona l’esito se ha i dati necessari. Restano disponibili i pulsanti del tavolo.
+- Atleta Straordinario mostra i modificatori di For, Des, Cos e iniziativa per prove senza competenza e il cambiamento del salto con rincorsa. Con Factotum si arrotonda per eccesso solo sulle tre caratteristiche fisiche coperte da Atleta. La scelta del secondo stile usa il limite di C1 e gli effetti di G2.
+- Sopravvissuto usa il [comando di avanzamento](../../src/effectsMutations.js) e i PF correnti, con controllo su 0, metà, temporanei, divieto di cura e forma alternativa. Nel [registro](Registro-revisione.md) rimane il primo turno senza avanzamento.
+- [Prove](../../test/champion.test.js) di soglia, critico, avanzamenti multipli, ripetizione del comando e Annulla. In Chrome nel VTT di prova un Campione di 18° con Cos +3 passa da 20 a 28 PF su 50. Un 18 naturale seleziona Critico e mostra 2d8+3 anche con CA ignota. Entrambe le build riuscite. Su 7667 test, Owlbear ne supera 7658 e ne salta 9, VTT ne supera 7666 e ne salta uno.

@@ -19,7 +19,8 @@ import { PC_ATTACK_OUTCOME_LABELS, MAX_PC_ATTACK_EXTRAS, pcAttackPreview, pcAtta
   pcAttackModeOptions, pcAttackAreaPreview, pcAttackAreaRowDamage, pcAttackActionPanelCantripIds, pcAttackSpellIds, pcAttackWithSpellType, pcAttackOpenSpellCast, pcAttackReadiedRelease,
   pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackWeaponBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackPactHint, pcAttackPactWeapon, pcAttackKiWeapon, fireSnakeStrike, pcAttackDefenseText,
   pcAttackRollBonus, pcAttackSaveDC } from "./pcAttackCore.js";
-import { pcAttackTargetFacts } from "./pcAttackTargetFactsCore.js";
+import { weaponCritical } from "./fighterCore.js";
+import { naturalOutcome, pcAttackTargetFacts } from "./pcAttackTargetFactsCore.js";
 import { pcAttackHasStatblock, pcAttackStatblockLines } from "./pcAttackStatblockCore.js";
 import { transformationArmorClassView } from "./transformationFormsCore.js";
 import { MONSTER_PROFILE_FIELD, sanitizeMonsterProfile } from "./monsterProfileCore.js";
@@ -3037,13 +3038,38 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         return paragraph;
       })));
   }
+  const natural=$("natural-roll");
+  const criticalRange=()=>weaponCritical(presentation?.item,resolved(),targetById(draft?.targetId));
+  $("natural-apply")?.addEventListener("click",()=>{
+    if (!draft || busy || invalidated || !draft.targetId) return;
+    const outcome=naturalOutcome(Number(natural.value),{targetItem:targetById(draft.targetId),
+      attackBonus:pcAttackRollBonus(resolved(),attackerCard()),critical:criticalRange()});
+    if (!outcome) {
+      $("natural-note").textContent=natural.valueAsNumber>=1 && natural.valueAsNumber<=20
+        ? "Verifica CA e bonus e scegli l’esito." : "Indica un d20 da 1 a 20.";
+      return;
+    }
+    outcomes.querySelector('[data-outcome="'+outcome+'"]')?.click();
+    natural.value="";
+    $("natural-note").textContent="";
+  });
   function renderTargetFacts() {
     if(!targetFacts) return;
+    if(natural) {
+      const shown=presentation && draft?.targetId && !isArea() && pcAttackOutcomesFor(resolved()).includes("miss") && criticalRange()<20;
+      $("expanded-critical").hidden=!shown;
+      if (shown) $("critical-range").textContent="Critico "+criticalRange()+"–20";
+      if (!shown || natural.dataset.target!==draft.targetId) {
+        natural.value="";
+        natural.dataset.target=draft?.targetId || "";
+        $("natural-note").textContent="";
+      }
+    }
     if(!presentation || !draft?.targetId){targetFacts.hidden=true;return;}
     const attack=resolved(),attackerCard=presentation?.item?.metadata?.[META_KEY]?.initiativeCard || {};
     const ability=pcAttackSave(attack);
     const facts=isArea() || !draft?.targetId?null:pcAttackTargetFacts({targetItem:targetById(draft.targetId),
-      rollsToHit:pcAttackOutcomesFor(attack).includes("miss"),attackBonus:pcAttackRollBonus(attack,attackerCard),
+      critical:criticalRange(),rollsToHit:pcAttackOutcomesFor(attack).includes("miss"),attackBonus:pcAttackRollBonus(attack,attackerCard),
       save:ability?{ability,dc:pcAttackSaveDC(attack,attackerCard)}:null});
     targetFacts.hidden=!facts;
     if(!facts) return;

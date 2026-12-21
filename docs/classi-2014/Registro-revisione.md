@@ -14,7 +14,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 |---|---|
 | Warlock | [W1–W11](Completamento-Warlock.md) conclusi. Ricontrollo finale dei casi lasciati al GM. |
 | Monaco | [M0–M10](Completamento-Monaco.md) conclusi. Otto tradizioni, 83 voci e 160 profili verificati. |
-| Guerriero | [G0–G2](Completamento-Guerriero.md) conclusi. Segue G3 sul Campione. |
+| Guerriero | [G0–G3](Completamento-Guerriero.md) conclusi. Segue G4 sul Maestro di Battaglia. |
 | Barbaro | Verificare Ira, totem, difese e Critico Brutale. |
 | Ladro | Verificare Attacco Furtivo, reazioni e condizioni di Assassinio. |
 | Ranger | Distinguere le versioni, le scelte del Cacciatore e il compagno. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Guerriero, G3** · La prima apparizione dell’ordine può essere la riapertura di una scena. Se il Campione agisce per primo, verificare al tavolo il primo recupero di Sopravvissuto. Valutare a fine revisione se serve un comando generale per dichiarare l’inizio dello scontro. In una forma alternativa, verificare al tavolo se la capacità resta disponibile.
 
 - **Monaco, M9f** · Per Deviare Energia è stata usata la formula del [riscontro in inglese](https://dnd5e.wikidot.com/monk:astral-self), minimo 1 senza livello. Resta il confronto con l’edizione italiana.
 

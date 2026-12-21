@@ -1824,6 +1824,14 @@ export async function prepareEffectsMutation(operations = [], {
   let metadataPatches = Array.isArray(command.metadataPatches) ? command.metadataPatches : [];
   let sharedHpGroups = [];
   let bossLinkNotices = [];
+  // A turn's healing enters the ordinary HP path before shared groups and History are planned.
+  const tick=operations.length===1 && operations[0]?.type==="effects:tick-boundaries" ? operations[0] : null;
+  if (Array.isArray(tick?.boundaries) && Array.isArray(tick.targetIds) && tick.boundaries.some(b=>b?.phase==="start")) {
+    const { survivorUpdates }=await import("./fighterCore.js");
+    if (!canPrepare()) return {status:EFFECTS_MUTATION_STATUS.REJECTED,reason:"stale-after-read"};
+    const updates=survivorUpdates(sceneItems,tick.boundaries,tick.targetIds);
+    if (updates.length) operations=[tick,{type:"hp:set",updates}];
+  }
   const linkOperations = operations.filter(operation => ["shared-hp:link", "shared-hp:unlink", "shared-hp:visibility"].includes(operation?.type));
   if (linkOperations.length) {
     if (await OBR.player.getRole() !== "GM") return { status: EFFECTS_MUTATION_STATUS.REJECTED, reason: "shared-hp-gm-only" };

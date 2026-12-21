@@ -4,21 +4,21 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11, M0–M10 e G1–G2
+## Risultato dopo C0–C2, W1–W11, M0–M10 e G1–G3
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
-| Tutte le classi | 440 | 232 | 55 | 31 | 122 |
-| Guerriero e tre archetipi | 46 | 26 | 5 | 3 | 12 |
+| Tutte le classi | 440 | 237 | 55 | 32 | 116 |
+| Guerriero e tre archetipi | 46 | 30 | 5 | 4 | 7 |
 | Monaco e tre tradizioni | 49 | 41 | 4 | 4 | 0 |
 | Warlock e tre patroni | 54 | 44 | 7 | 3 | 0 |
 | Di cui suppliche | 32 | 28 | 4 | 0 | 0 |
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Guerriero · G1–G2 completati
+### Guerriero · G1–G3 completati
 
-Il [piano del Guerriero](Completamento-Guerriero.md) copre gli otto archetipi. G1 collega risorse, azioni, aumenti e attacchi, compresi quelli delle altre classi. G2 collega gli stili condivisi con Paladino, Ranger, Bardo e Rudimenti da Guerriero. Segue G3 sul Campione.
+Il [piano del Guerriero](Completamento-Guerriero.md) copre gli otto archetipi. G1 collega risorse, azioni, aumenti e attacchi, compresi quelli delle altre classi. G2 collega gli stili condivisi con Paladino, Ranger, Bardo e Rudimenti da Guerriero. G3 completa il Campione e calcola le prove senza competenza anche con Factotum. Segue G4 sul Maestro di Battaglia.
 
 ### Warlock · stato corrente
 

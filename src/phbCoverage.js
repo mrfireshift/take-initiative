@@ -86,6 +86,14 @@ export function phbCoverage(f) {
   if (id.endsWith("-attacco-extra")) {
     return {kind:"Meccanica",notes:"Conteggio in Attacchi nel proprio turno, senza cumulo multiclasse.",files:["monkTurn.js"]};
   }
+  if (id==="guerriero-campione-stile-di-combattimento-aggiuntivo")
+    return {kind:"Scelta",notes:"Al 10° livello scegli un secondo stile nel gruppo della classe.",files:["classChoiceCore.js"]};
+  if (id==="guerriero-campione-critico-superiore" || id==="guerriero-campione-critico-migliorato")
+    return {kind:"Meccanica",notes:"In Attacchi trovi la soglia per l’arma e puoi inserire il d20 naturale.",files:["fighterCore.js","pc-attack.js"]};
+  if (id==="guerriero-campione-sopravvissuto")
+    return {kind:"Meccanica",notes:"Recupero durante l’avanzamento al tuo turno. Verifica il primo turno se si parte già da te.",files:["fighterCore.js","effectsMutations.js"]};
+  if (id==="guerriero-campione-atleta-straordinario" || id==="bardo-factotum")
+    return {kind:"Meccanica",notes:"Bonus alle prove senza competenza in Capacità, compresa l’iniziativa.",files:["fighterCore.js"]};
   if (id.includes("-stile-di-combattimento-")) {
     const option=id.split("-stile-di-combattimento-")[1];
     const notes={
