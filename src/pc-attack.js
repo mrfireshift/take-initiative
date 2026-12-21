@@ -73,6 +73,7 @@ import { renderAttackReactions } from "./attackReactionsView.js";
 import { reactionMissVisual, showMissVisual } from "./reactionMissVisual.js";
 import { REACTION_PROMPT_CONSOLE_HINT, createReactionPrompt, reactionPromptEffectText, reactionVisualTargetIds } from "./reactionPromptView.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
+import { wardingInputs } from "./wardingManeuver.js";
 import { deflectInputs } from "./monkDefenseInputs.js";
 import { isMissileReturn, rangedWeapon } from "./monkDefenseCore.js";
 import { isDamageRollReaction } from "./damageReactionCore.js";
@@ -3303,7 +3304,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const label=node("span",`${row.label} di ${row.reactorName}${on}`,"damage-reaction-label");label.title=entry?.rule || "";
       line.append(label);
       if(effect.kind==="halve") line.append(node("span","danno dimezzato","damage-reaction-effect"));
-      else if(effect.kind==="resistance") line.append(node("span",effect.acBonusDice?"resistenza, se colpisce lo stesso":"resistenza a questo danno","damage-reaction-effect"));
+      else if (effect.acBonusDice) wardingInputs(node,line,row,targetById(row.targetId),busy,()=>{
+        if (!line.isConnected) return;
+        remove.click();
+        outcomes.querySelector('[data-outcome="miss"]')?.click();
+        setStatus("Manovra Protettrice spesa. Registra il mancato.","ok");
+      });
+      else if (effect.kind==="resistance") line.append(node("span","resistenza a questo danno","damage-reaction-effect"));
       else if(Number.isInteger(effect.perSlotLevel)) {
         const select=node("select");select.setAttribute("aria-label",`Slot speso per ${row.label}`);select.disabled=busy;
         select.append(...[["","Slot"],...[1,2,3,4,5,6,7,8,9].map(level=>[String(level),`${level}° (−${level*effect.perSlotLevel})`])].map(([value,text])=>{const option=node("option",text);option.value=value;return option;}));

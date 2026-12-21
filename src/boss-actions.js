@@ -34,6 +34,7 @@ import { renderAttackReactions } from "./attackReactionsView.js";
 import { createReactionPrompt, reactionPromptEffectText, reactionVisualTargetIds } from "./reactionPromptView.js";
 import { reactionMissVisual, showMissVisual } from "./reactionMissVisual.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
+import { wardingInputs } from "./wardingManeuver.js";
 import { deflectInputs } from "./monkDefenseInputs.js";
 import { damageReactionAppliesTo, isDamageRollReaction } from "./damageReactionCore.js";
 import { loadMonsterReactions, loadReactionSceneGrid } from "./reactionSceneContext.js";
@@ -435,7 +436,12 @@ export function bootBossActions(documentRef=document, overrides={}) {
       const label=node("span",`${row.label} di ${row.reactorName}${on}`,"damage-reaction-label");label.title=entry?.rule || "";
       line.appendChild(label);
       if(effect.kind==="halve") line.appendChild(node("span","danno dimezzato","damage-reaction-effect"));
-      else if(effect.kind==="resistance") line.appendChild(node("span",effect.acBonusDice?"resistenza, se colpisce lo stesso":"resistenza a questo danno","damage-reaction-effect"));
+      else if (effect.acBonusDice) wardingInputs(node,line,row,targetById(row.targetId),busy,()=>{
+        if (!line.isConnected) return;
+        remove.click();
+        setStatus("Manovra Protettrice spesa. Segna il colpo mancato.","ok");
+      });
+      else if (effect.kind==="resistance") line.append(node("span","resistenza a questo danno","damage-reaction-effect"));
       else if(Number.isInteger(effect.perSlotLevel)) {
         const select=node("select");select.setAttribute("aria-label",`Slot speso per ${row.label}`);select.disabled=busy;
         for(const [value,text] of [["","Slot"],...[1,2,3,4,5,6,7,8,9].map(level=>[String(level),`${level}° (−${level*effect.perSlotLevel})`])]) {

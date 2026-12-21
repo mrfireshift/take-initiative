@@ -3486,7 +3486,8 @@ function renderClassFeatures() {
         meta.className = "class-feature-meta";
         meta.textContent = classFeatureMetaText(feature);
         copy.append(name, meta);
-        const coverage = phbCoverage(feature) || monkExpansionCoverage(feature);
+        const coverage = phbCoverage(feature) || monkExpansionCoverage(feature)
+          || (feature.classId==="guerriero" && feature.description ? {notes:feature.description} : null);
         const intervention = [PROTECT, INVEST, REBUKE].includes(invocationRuleId(feature));
         if (intervention || coverage?.notes || referenceOnly || !runtimeSupport.ready) {
           const status = document.createElement("small");

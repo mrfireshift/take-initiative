@@ -5,7 +5,7 @@ import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { sharpenFeature, replaceSharpen } from "./monkKensei.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
-import { BRAMBLES } from "./classProgression.js";
+import { WARD, BRAMBLES } from "./classProgression.js";
 import { replaceBrambles } from "./arcaneArrow.js";
 import { maneuverTargeting, maneuverPlan, relentlessOperation } from "./battleMaster.js";
 import { CHARGE, BOND, bondedWeapons, SECOND_WIND, secondWindAmount, UNARMED_STYLE } from "./classProgression.js";
@@ -2951,6 +2951,9 @@ export async function adjustClassFeatureResource(
   const reaction = isReactionClassFeature(spentFor) && Number(adjustment?.delta) < 0
     ? classFeatureReactionSpend(spentFor, sourceItem, (await currentTurnState()).state)
     : planReactionSpend({ applies: false });
+  const warding=spentFor?.id===WARD && adjustment.delta<0;
+  if (warding && reaction.alreadyUsed) throw new Error(reaction.message);
+  if (warding && !getEnabledClassFeatures(profile).some(f=>f.id===WARD)) throw new Error("Manovra Protettrice non disponibile.");
   const mutation = await runEffectsMutation([{
     type: "class-feature:adjust-resource",
     operationId,
@@ -2959,14 +2962,14 @@ export async function adjustClassFeatureResource(
     characterBuild: profile.characterBuild,
     abilityModifiers: profile.abilityModifiers,
     adjustment,
-    ...(spentFor?.id === SWAY && adjustment.delta < 0 ? {requireAvailable:true} : {}),
+    ...(warding || spentFor?.id === SWAY && adjustment.delta < 0 ? {requireAvailable:true} : {}),
   }, ...reaction.operations], {
     kind: "class-feature",
     label: `Risorsa: ${pool.name}`,
     targetIds: [sourceId],
     // A manual edit from the card: the caller gets its answer once the token is written; the History follows
     // on the Effects lane (effectsRecovery.js).
-    deferRecoveryHistory: true,
+    deferRecoveryHistory: !warding,
   });
   const result = requireClassFeatureStateMutation(mutation, operationId);
   if (Number(adjustment?.delta) < 0 && directionFor(featureId)?.bySpend) {

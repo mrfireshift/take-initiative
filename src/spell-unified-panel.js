@@ -68,6 +68,7 @@ import { isCounterspell } from "./counterspellCore.js";
 import { COUNTERSPELL_RESULT_CHANNEL, openCounterspellPopover } from "./counterspellLauncher.js";
 import { createReactionPrompt, reactionPromptCandidates, reactionPromptEffectText } from "./reactionPromptView.js";
 import { loadMonsterReactions, loadReactionSceneContext } from "./reactionSceneContext.js";
+import { wardingInputs } from "./wardingManeuver.js";
 import { deflectInputs } from "./monkDefenseInputs.js";
 import { planReactionFeatureSpend, useReactionFeature } from "./reactionFeatureRuntime.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
@@ -3652,7 +3653,12 @@ export function bootSpellUnifiedPanel(
       label.title = entry?.rule || "";
       line.append(label);
       if (effect.kind === "halve") line.append(node("span", "danno dimezzato", "damage-reaction-effect"));
-      else if (effect.kind === "resistance") line.append(node("span", effect.acBonusDice ? "resistenza, se colpisce lo stesso" : "resistenza a questo danno", "damage-reaction-effect"));
+      else if (effect.acBonusDice) wardingInputs(node,line,row,castReactionContext?.items?.find(i=>i.id===row.targetId),busy,()=>{
+        if (!line.isConnected) return;
+        remove.click();
+        refreshCastPrompt();
+      });
+      else if (effect.kind==="resistance") line.append(node("span","resistenza a questo danno","damage-reaction-effect"));
       else if (Number.isInteger(effect.perSlotLevel)) {
         const select = node("select");
         select.setAttribute("aria-label", `Slot speso per ${row.label}`);

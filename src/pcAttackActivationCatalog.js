@@ -112,6 +112,8 @@ const BASE_ACTIVATIONS = Object.freeze([
     save: "str", dc: "con", effect: Object.freeze({ pill: true }) }),
   Object.freeze({ id: "guerriero-guerriero-psionico-potere-psionico-colpo-psionico", dice: Object.freeze({ psionic: true, plus: "int" }),
     type: "force", limit: ONCE_PER_OWN_TURN }),
+  Object.freeze({ id:"guerriero-cavaliere-errante-carica-feroce", dc:"str", save:"str", limit:ONCE_PER_OWN_TURN,
+    anyAttack:true, size:"Dopo 3 m in linea retta",effect:Object.freeze({condition:"Prono"}) }),
   Object.freeze({ id: "guerriero-cavaliere-errante-marchio-incrollabile", effect: Object.freeze({ pill: true }),
     requires: Object.freeze({ range: "melee" }) }),
   // Eldritch Strike is automatic on a weapon hit (pcAttackCore).

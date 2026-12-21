@@ -4,7 +4,7 @@ import { getAvailableClassFeatures, getClassFeatureDefinition } from "./classFea
 import { featChosenOptionIds, featGrantedSpells, ADEPT_ABILITIES } from "./featCatalog.js";
 import { sanitizeCharacterBuild } from "./classFeatureCore.js";
 
-import { LORE, ARCANE_SHOT, STYLE, TECHNIQUE } from "./classProgression.js";
+import { CAVALIER_SKILL, LORE, ARCANE_SHOT, STYLE, TECHNIQUE } from "./classProgression.js";
 import { INVOCATIONS, PACT } from "./warlockOptions.js";
 const DISCIPLINES = "monaco-via-dei-quattro-elementi-discipline-elementali";
 const TOTEM = "barbaro-cammino-del-combattente-totemico";
@@ -12,6 +12,7 @@ const limits = new Map([
   [INVOCATIONS, [2, 2, 5, 7, 9, 12, 15, 18]],
   [PACT, [3]],
   [LORE,[3,3]],
+  [CAVALIER_SKILL,[3]],
   [ARCANE_SHOT,[3,3,7,10,15,18]],
   ["stregone-metamagia", [3, 3, 10, 17]],
   ["guerriero-stile-di-combattimento", [1]],

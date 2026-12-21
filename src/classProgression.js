@@ -1,4 +1,11 @@
 // No catalog imports here. The catalog applies these overrides during initialization.
+export const CAVALIER="guerriero-cavaliere-errante";
+export const CAVALIER_SKILL=CAVALIER+"-competenza-bonus";
+export const WARD=CAVALIER+"-manovra-protettrice";
+export const FEROCIOUS=CAVALIER+"-carica-feroce";
+export const cavalierPools=[{id:WARD+"-usi",name:"Manovra Protettrice",
+  capacity:{type:"formula",expression:"max(1, modificatore_con)",class_id:"guerriero"},
+  refresh:[{event:"riposo_lungo",amount:"massimo"}]}];
 export const ARCHER="guerriero-arciere-arcano";
 export const LORE=ARCHER+"-conoscenze-dell-arciere-arcano";
 export const ARCANE_SHOT=ARCHER+"-tiro-arcano";
@@ -60,6 +67,11 @@ const tashaFighter={defaultEnabled:false,classId:"guerriero",source:"tasha",sour
   trackingMode:"instant",targetMode:"self",activation:{primary:"passiva"},automationLevel:"assistita",
   runtimeSupport:{status:"not-automated",adapter:null,reason:"adapter-not-implemented"}};
 export const optionalFighterFeatures=[
+  ...[["addestrare","Addestrare Animali"],["storia","Storia"],["intuizione","Intuizione"],["intrattenere","Intrattenere"],
+    ["persuasione","Persuasione"],["lingua","Lingua a scelta"]].map(([id,name])=>({...tashaFighter,
+      id:CAVALIER_SKILL+"-"+id,name,minimumLevel:3,subclassId:CAVALIER,collection:"opzioni",source:"xanathar",
+      sourceLabel:"Guida Omnicomprensiva di Xanathar",page:30,parentFeatureId:CAVALIER_SKILL,optionGroup:CAVALIER_SKILL,
+      description:id==="lingua"?"Segna la lingua scelta nelle note.":"Competenza nelle prove di "+name+"."})),
   ...[["arcana","Competenza in Arcano","skill"],["nature","Competenza in Natura","skill"],
     ["druidcraft","Artificio druidico","cantrip"],["prestidigitation","Prestidigitazione","cantrip"]]
     .map(([id,name,kind])=>({...tashaFighter,id:LORE+"-"+id,name,minimumLevel:3,subclassId:ARCHER,collection:"opzioni",
@@ -80,6 +92,11 @@ export const optionalFighterFeatures=[
 ];
 
 export function withFighterRules(feature) {
+  if (feature.id===WARD) return {...feature,resourceCosts:[{poolId:WARD+"-usi",amount:1}],trackedResourcePoolIds:[WARD+"-usi"],
+    description:"Se impugni uno scudo o un’arma da mischia, come reazione aggiungi 1d8 alla CA tua o di una creatura visibile entro 1,5 m. Se il colpo passa comunque, resiste ai danni dell’attacco."};
+  if (feature.id===CAVALIER+"-nato-in-sella") return {...feature,
+    description:"Montare o smontare costa 1,5 m. Vantaggio ai TS per restare in sella. Se cadi per non più di 3 m puoi atterrare in piedi se non sei incapacitato."};
+  if (feature.id===FEROCIOUS) return {...feature,description:"Una volta nel tuo turno, a piedi o in sella, dopo almeno 3 m in linea retta subito prima di colpire, imponi un TS Forza. Se fallisce il bersaglio cade prono."};
   if (feature.id===BANISH) return {...feature,duration:{rounds:null,timing:"target-turn-end",anchor:"next-turn"}};
   if (feature.id!==SECOND_WIND && feature.id!==BOND) return feature;
   return {...feature,...(feature.id===BOND ? {trackingMode:"instant",duration:{rounds:null},automationLevel:"assistita",missingForExecution:[]} : {}),
