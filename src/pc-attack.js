@@ -3244,7 +3244,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       // FV-10b of the VTT: the cover and the sight the map proposes (nothing on Owlbear).
       const map=draft.targetId && presentation.item?.id && hasCapability("spatialQueries")
         ?{cover:spatial.cover(presentation.item.id,draft.targetId).grade,sees:spatial.canSee(presentation.item.id,draft.targetId).sees}:null;
-      const notes=pcAttackTargetNotes({attack:resolved(),targetItem:targetById(draft.targetId),sourceItem:presentation.item,
+      const notes=pcAttackTargetNotes({distance:reactionDistance,attack:resolved(),targetItem:targetById(draft.targetId),sourceItem:presentation.item,
         items:[presentation.item,...presentation.targets],map,turnState:presentation.turnState});
       targetNote.textContent=notes.join(" ");targetNote.hidden=!notes.length;
     }

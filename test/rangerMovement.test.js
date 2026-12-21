@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {getEnabledClassFeatures} from "../src/classFeatureCatalog.js";
+import {classFeaturePassiveMovementMechanics} from "../src/classFeatureCore.js";
+import {resolveConditionSpeed} from "../src/conditionSpeedCore.js";
+import {buildUnifiedPanelViewModel} from "../src/spellUnifiedPanelViewCore.js";
+import {buildSpellUnifiedPanelContract,createSpellPanelSession} from "../src/spellUnifiedPanelCore.js";
+
+const stride="ranger-andatura-sul-territorio";
+function walk(level,conditions,options={}) {
+  const card={characterBuild:[{classId:"ranger",level}],...options};
+  const features=getEnabledClassFeatures(card);
+  const feature=features.find(f=>f.id===stride);
+  const movement=feature && classFeaturePassiveMovementMechanics(feature,card,features);
+  return resolveConditionSpeed(9,[{condition:"Andatura sul Territorio",mechanics:{movement}},...conditions]);
+}
+const terrain=(movement={},extra={})=>({condition:"Terreno difficile",active:true,...extra,
+  mechanics:{movement:{category:"difficult-terrain",costMultiplier:2,...movement}}});
+
+test("R3a · il Ranger dall’8° ignora i costi del terreno difficile non magico, anche per modalità",()=>{
+  assert.equal(walk(7,[terrain()]).movementCostMultiplier,2);
+  assert.equal(walk(8,[terrain()]).movementCostMultiplier,1);
+  assert.equal(walk(8,[terrain({modes:{walk:{costMultiplier:3}}})]).movementCostMultiplier,1);
+  assert.equal(walk(8,[terrain()],{classFeaturesConfigured:true,enabledClassFeatureIds:[]}).movementCostMultiplier,2);
+  for (const effect of [terrain({magical:true}),terrain({}, {type:"spell"}),terrain({sourceType:"spell"}),
+    {condition:"Fango incantato",type:"spell",mechanics:{movement:{costMultiplier:2,category:"difficult-terrain"}}}]) {
+    assert.equal(walk(8,[effect]).movementCostMultiplier,2);
+  }
+  assert.equal(walk(8,[terrain(),{condition:"Trattenuto",active:true}]).speedMeters,0);
+  assert.equal(walk(8,[{condition:"Peso",mechanics:{movement:{costMultiplier:2}}}]).movementCostMultiplier,2);
+  assert.ok(!walk(8,[terrain()]).movementImmunities.includes("difficult-terrain"));
+});
+
+test("R3a · il pannello ricorda il vantaggio contro le piante di Intralciare solo al Ranger abilitato",()=>{
+  function view(spellId,landStride) {
+    const contract=buildSpellUnifiedPanelContract({spellId});
+    const session=createSpellPanelSession({contract,casterId:"m"});
+    return JSON.stringify(buildUnifiedPanelViewModel({contract,session,casterOptions:[{value:"m",label:"Mago"}],
+      targetCandidates:[{key:"r",label:"Ranger",landStride}]}).targets);
+  }
+  assert.match(view("entangle",true),/Andatura sul Territorio/);
+  assert.doesNotMatch(view("entangle",false),/Andatura sul Territorio/);
+  assert.doesNotMatch(view("web",true),/Andatura sul Territorio/);
+});

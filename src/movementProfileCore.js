@@ -284,6 +284,9 @@ function resolveMode({
         String(rule?.conditionName || rule?.label || ""),
       )
   );
+  const stride=rules.some(rule=>rule.ignoreNaturalDifficultTerrain===true);
+  const ignoresTerrain=rule=>isDifficultTerrain(rule) && (ignoreDifficultTerrain ||
+    (stride && rule.magical!==true && !["spell","spell-area"].includes(rule.sourceType)));
   const collectDirectional = (rule, definition = null) => {
     const entries = directionalMovementEntries(definition || rule, {
       sourceId: rule?.sourceId,
@@ -342,7 +345,7 @@ function resolveMode({
       if (
         costMultiplier != null
         && costMultiplier >= 1
-        && !(ignoreDifficultTerrain && isDifficultTerrain(rule))
+        && !ignoresTerrain(rule)
       ) {
         movementCostMultiplier = Math.max(movementCostMultiplier, costMultiplier);
         touched = true;
@@ -383,7 +386,7 @@ function resolveMode({
       if (
         costMultiplier != null
         && costMultiplier >= 1
-        && !(ignoreDifficultTerrain && isDifficultTerrain({ ...rule, ...definition }))
+        && !ignoresTerrain({ ...rule, ...definition })
       ) {
         movementCostMultiplier = Math.max(movementCostMultiplier, costMultiplier);
         touched = true;

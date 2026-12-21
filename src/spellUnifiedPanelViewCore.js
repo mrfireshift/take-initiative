@@ -333,6 +333,7 @@ function normalizeTargetCandidates(
       ...(candidate?.magicMissileGuard ? { magicMissileGuard: clone(candidate.magicMissileGuard) } : {}),
       ...(candidate?.damageDefenses ? { damageDefenses: clone(candidate.damageDefenses) } : {}),
       ...(candidate?.evasion === true ? { evasion: true } : {}),
+      ...(candidate?.landStride ? {landStride:true} : {}),
       ...(candidate?.soulOfDeceit ? {soulOfDeceit:true} : {}),
       ...(candidate?.ambushSources?.length ? { ambushSources:candidate.ambushSources } : {}),
       ...(candidate?.eldritchSources?.length ? { eldritchSources:candidate.eldritchSources } : {}),
@@ -1364,6 +1365,8 @@ export function buildUnifiedPanelViewModel({
     const hint = ["save","attack-and-save"].includes(outcomeMode) && candidate.classSaveHints?.[saveDescriptor?.ability];
     const deceit=candidate.soulOfDeceit && deceitNote(contract?.spell?.id);
     const saveNotes = [
+      ...(candidate.landStride && ["entangle","phb2014-colpo-intrappolante","phb2014-rampicante-afferrante"].includes(contract?.spell?.id)
+        ? ["Andatura sul Territorio · vantaggio al TS contro piante magiche che ostacolano il movimento."] : []),
       ...(deceit?[deceit]:[]),
       ...(hint ? [hint] : []),
       ...(dexSave && candidate.dodging ? [DODGE_SAVE_NOTE] : []),

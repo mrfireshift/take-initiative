@@ -18,6 +18,7 @@
 //   console off turn, and the attack registered with the reaction removes it (pcAttackExecution.js).
 // Pure: no SDK, DOM or runtime state.
 import { assassinView } from "./rogueAssassin.js";
+import { feralSenses, detectsInvisible } from "./rangerSenses.js";
 import { GHOST_NOTE, ghostWalking } from "./phantom.js";
 import { PANACHE_NOTE, panacheAgainst } from "./roguePanache.js";
 import { HAND, distracted, ambushSources, AMBUSH_NOTE } from "./arcaneTrickster.js";
@@ -368,7 +369,7 @@ export function ignoresAttackCover(attack,sourceItem) {
   const feat=attack.cantrip || attack.spell ? "cecchino-magico" : "tiratore-scelto";
   return sanitizeFeats(sourceItem?.metadata?.[META_KEY]?.initiativeCard?.[FEATS_FIELD]).some(entry=>entry.id===feat);
 }
-export function pcAttackTargetNotes({ attack = null, targetItem = null, sourceItem = null, items = [], map = null, turnState = null } = {}) {
+export function pcAttackTargetNotes({ distance = null, attack = null, targetItem = null, sourceItem = null, items = [], map = null, turnState = null } = {}) {
   if (!attack || !targetItem) return [];
   const shield=hasBulwark(targetItem.metadata?.[META_KEY]);
   if (shield && map?.cover==="half") map={...map,cover:null};
@@ -397,9 +398,14 @@ export function pcAttackTargetNotes({ attack = null, targetItem = null, sourceIt
   // Spell Sniper and Sharpshooter bypass partial cover for the corresponding ranged attack.
   const sniper = ignoresAttackCover(attack,sourceItem);
   if (COVER_ATTACK_NOTES[map?.cover] && !(sniper && map.cover !== "total")) notes.push(COVER_ATTACK_NOTES[map.cover]+stronger);
-  if (map?.sees === "no") notes.push("Non lo vede (proposta): svantaggio all'attacco.");
+  const feral=feralSenses(sourceItem);
+  if (feral && (map?.sees==="no" || hiddenPills(targetItem).length || hasActiveCondition(targetItem,"Invisibile"))) {
+    notes.push("Sensi Ferini · non vedere il bersaglio non penalizza il tiro per colpire.");
+    if (detectsInvisible(sourceItem,targetItem,distance)) notes.push("Invisibile entro 9 m · posizione nota.");
+  }
+  if (!feral && map?.sees === "no") notes.push("Non lo vede (proposta): svantaggio all'attacco.");
   if (hasActiveCondition(targetItem, DODGE_CONDITION)) notes.push("Schivata: svantaggio all'attacco, se il bersaglio vede chi attacca.");
-  if (hiddenPills(targetItem).length) notes.push("Bersaglio nascosto: svantaggio all'attacco, se chi attacca non lo vede.");
+  if (!feral && hiddenPills(targetItem).length) notes.push("Bersaglio nascosto: svantaggio all'attacco, se chi attacca non lo vede.");
   // Skulker (lot F8-1 of docs/STUDIO_TALENTI.md): a ranged weapon's miss does not reveal it.
   // Grappler (lot F8-2 of docs/STUDIO_TALENTI.md): advantage against the creature it holds.
   if (!blocked && sourceItem && sanitizeFeats(sourceItem.metadata?.[META_KEY]?.initiativeCard?.[FEATS_FIELD]).some((entry) => entry.id === "lottatore")

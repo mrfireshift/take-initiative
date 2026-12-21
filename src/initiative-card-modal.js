@@ -146,6 +146,7 @@ import { MANIPULATOR } from "./rogueOptions.js";
 import { KNOW, RELENTLESS, comparisons, mentalComparisons, compareEnemy, maneuverForm, relentlessOperation } from "./battleMaster.js";
 import { thiefJump } from "./rogueThief.js";
 import { STROKE, strokeAvailable } from "./rogueLuck.js";
+import { FERAL, invisibleLocations } from "./rangerSenses.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
 import { rangerTrainingView, terrains } from "./rangerTraining.js";
 import { rangerEditor } from "./rangerTrainingControls.js";
@@ -4100,6 +4101,27 @@ function renderClassFeatures() {
           appendFeatureControl(classFeatureButton(unavailable?"Nessun dado disponibile":spent?"Azione · spendi un dado":"Azione · primo uso gratuito",
             feature.name,()=>activateClassFeature({sourceId:item.id,featureId:feature.id,value:die.value}),
             feature.name+" · attivazione registrata.",blocked));
+        } else if (isGM && feature.id===FERAL) {
+          const scan=document.createElement("button"),report=document.createElement("small");
+          report.setAttribute("role","status");
+          scan.type="button";
+          scan.textContent="Localizza invisibili · 9 m";
+          scan.onclick=async()=>{
+            const sourceId=item.id;
+            scan.disabled=true;
+            try {
+              const [items,dpi,scale,{readAbsoluteElevation}]=await Promise.all([OBR.scene.items.getItems(),
+                OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),import("./distance3d.js")]);
+              if (!report.isConnected || item?.id!==sourceId) return;
+              const source=items.find(i=>i.id===sourceId);
+              if (!source?.position || !(dpi>0 && scale?.parsed?.multiplier>0)) throw new Error("Verifica posizione e scala.");
+              const positions=invisibleLocations(source,items,reactionDistanceFunction({dpi,scale}),dpi,readAbsoluteElevation);
+              report.textContent=positions.length?"Caselle dal Ranger · "+positions.join(" / "):"Nessuna posizione rilevata. Verifica vista e udito.";
+            } catch (error) {report.textContent=error.message;}
+            finally {scan.disabled=false;}
+          };
+          appendFeatureControl(scan);
+          appendFeatureControl(report);
         } else if (isGM && feature.id===PRIMEVAL) {
           const slot=document.createElement("select");
           slot.setAttribute("aria-label","Slot per Consapevolezza Primordiale");

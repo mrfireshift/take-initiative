@@ -284,6 +284,8 @@ function targetCandidate(item, dpi = 150) {
     evasion: evasionForItem(item, `${ID}/meta`),
     // In Dodge: advantage on a Dexterity save, said on its row (lot T5 of docs/STUDIO_AZIONI_DI_TURNO.md).
     ambushSources: ambushSources(item),
+    ...(meta.initiativeCard?.characterBuild?.some(c=>c.classId==="ranger" && c.level>=8)
+      && getEnabledClassFeatures(meta.initiativeCard).some(f=>f.id==="ranger-andatura-sul-territorio")?{landStride:true}:{}),
     ...(meta.initiativeCard?.characterBuild?.some(c=>c.subclassId==="ladro-pianificatore")
       && getEnabledClassFeatures(meta.initiativeCard).some(f=>f.id===DECEIT)?{soulOfDeceit:true}:{}),
     eldritchSources: eldritchMarks(item).map(i=>i.sourceId),

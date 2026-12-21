@@ -22,7 +22,7 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 | R0 | Completato | Fonti, catalogo, progressione di classe, sette archetipi, magie aggiuntive, separazione da Revised. |
 | R1 | Completato | Nemico Prescelto ed Esploratore Nato. Salvare nemici, lingue e terreni, distinguere le soglie, usare il bonus nelle prove e mostrare i benefici di viaggio. |
 | R2 | R2a–R2b completati | Consapevolezza Primordiale. Verificare slot, azione, durata, ambiente e tipi percepiti, con conferma del GM per le presenze fuori mappa. Controllare incantesimi, stili, aumenti e Attacco Extra. |
-| R3 | Aperto | Andatura sul Territorio, mimetizzazione, Svanire, Sensi Ferini. Verificare terreno, cause di interruzione, azione bonus e distinzione tra invisibile e nascosto. |
+| R3 | R3a–R3b completati | Andatura sul Territorio, mimetizzazione, Svanire, Sensi Ferini. Verificare terreno, cause di interruzione, azione bonus e distinzione tra invisibile e nascosto. |
 | R4 | Aperto | Sterminatore di Nemici. Un impiego nel proprio turno sul bersaglio adatto, per colpire o per i danni. Annullamento e interazione con la sostituzione di Tasha. |
 | R5 | Aperto | [Cacciatore](https://dnd5e.wikidot.com/ranger:hunter). Quattro scelte esclusive, attacchi condizionati, difese successive, multiattacco, reazioni ed Elusione. |
 | R6 | Aperto | [Signore delle Bestie](https://dnd5e.wikidot.com/ranger:beast-master) del PHB. Legame, bonus e PF del compagno, comandi, movimento, reazioni, progressione 3/7/11/15, condivisione delle magie, sostituzione, cambio scena e recupero. |
@@ -47,3 +47,9 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 - Il libro propone i 55 incantesimi del [PHB](https://dnd5e.wikidot.com/spells:ranger-core) e di [Xanathar](https://dnd5e.wikidot.com/spells:ranger) entro il livello di magia della classe. L’opzione di Tasha anticipata da R9 aggiunge 14 scelte. Le magie concesse dall’archetipo sono escluse dal conteggio e le scelte salvate restano consultabili. [Prove del libro](../../test/rangerSpells.test.js).
 - In Chrome sul VTT ho salvato Allarme, attivato Consapevolezza con uno slot di 2° e verificato il passaggio da tre slot a due con l’azione registrata.
 - Entrambe le build riuscite. Su 7996 test, Owlbear ne supera 7987 e ne salta 9, VTT ne supera 7995 e ne salta uno.
+
+## R3a–R3b · Movimento e sensi
+
+- [Andatura sul Territorio](../../test/rangerMovement.test.js) lascia intatti gli ostacoli magici e gli altri impedimenti. Il pannello segnala il vantaggio contro le piante magiche riconosciute.
+- [Svanire e Sensi Ferini](../../test/rangerSenses.test.js) controllano il livello di classe e l’abilitazione del privilegio. Nascondersi con Svanire usa l’azione bonus del Ranger. Sensi Ferini toglie lo svantaggio per l’attacco senza vista, preservando la copertura. Il GM può localizzare entro 9 m i token invisibili non nascosti. Il risultato riporta solo le posizioni relative. In Chrome sul VTT ho verificato il comando anche in assenza di posizioni rilevabili.
+- Entrambe le build riuscite. Su 8001 test, Owlbear ne supera 7992 e ne salta 9, VTT ne supera 8000 e ne salta uno.
