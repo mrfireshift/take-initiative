@@ -13,7 +13,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Classe | Punto di ripresa |
 |---|---|
 | Warlock | [W1–W11](Completamento-Warlock.md) conclusi. Ricontrollo finale dei casi lasciati al GM. |
-| Monaco | [M0–M8](Completamento-Monaco.md) conclusi. Proseguire con le opzioni di Tasha e le cinque tradizioni delle espansioni. |
+| Monaco | [M0–M9a](Completamento-Monaco.md) conclusi. Proseguire con M9b, Maestro Ubriaco. |
 | Guerriero | C1 come base per le manovre. Verificare prima Attacco Extra, stili e critici condivisi. |
 | Barbaro | Verificare Ira, totem, difese e Critico Brutale. |
 | Ladro | Verificare Attacco Furtivo, reazioni e condizioni di Assassinio. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Monaco, M9a** · Verificare in chiusura i nomi italiani provvisori Arma dedicata, Attacco alimentato dal ki, Guarigione rapida e Mira focalizzata. Gli identificativi inglesi restano stabili.
 
 - **Fonti** · Distinguere le regole controllate dai testi integrali delle espansioni ancora da confrontare. Riunire qui solo le differenze che cambiano una decisione al tavolo.
 - **Monaco, M4** · Gli attacchi a distanza importati in precedenza possono conservare solo il segno di magia, comune a incantesimi e armi magiche. Per i casi ambigui il GM può ignorare l’avviso. Una nuova importazione con codice di attacco esplicito distingue le due origini. Verificare a fine revisione se serve anche un selettore manuale per i vecchi profili.

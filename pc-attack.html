@@ -386,6 +386,18 @@
             <p class="cantrip-note" id="pc-attack-cantrip-note" hidden></p>
             <details class="spell-details" id="pc-attack-spell-details" hidden><summary>Dettagli</summary><div class="spell-details-body" id="pc-attack-spell-details-body"></div></details>
           </div>
+          <div class="cantrip-row" id="monk-focus" hidden>
+            <label>Mira focalizzata · totale mancato (escluso 1 naturale)
+              <input type="number" id="monk-missed" aria-label="Totale mancato" min="-999" max="999">
+            </label>
+            <select class="target-select" id="monk-correction" aria-label="Ki per Mira focalizzata">
+              <option value="0">Nessuna correzione</option>
+              <option value="1">1 ki · +2</option>
+              <option value="2">2 ki · +4</option>
+              <option value="3">3 ki · +6</option>
+            </select>
+            <p class="cantrip-note" id="monk-corrected"></p>
+          </div>
           <div class="cantrip-row" id="monk-options" hidden>
             <select class="target-select" id="monk-mode" aria-label="Azione del Monaco"></select>
             <select class="target-select" id="monk-ability" aria-label="Arti Marziali"></select>

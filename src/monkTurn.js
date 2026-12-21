@@ -4,7 +4,9 @@ import { characterClassLevel } from "./classFeatureCore.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
-import { SHADOW_STEP } from "./monkOptions.js";
+import { targetArmorClassEffects, targetEffectiveArmorClass } from "./pcAttackTargetFactsCore.js";
+import { transformationArmorClassView } from "./transformationFormsCore.js";
+import { SHADOW_STEP, DEDICATED, FUELED, QUICK_HEAL, FOCUS } from "./monkOptions.js";
 import { monkSummary } from "./monkCore.js";
 
 const META = ID + "/meta";
@@ -12,6 +14,38 @@ const FLURRY = "monaco-ki-raffica-di-colpi";
 const BONUS = new Map([[SHADOW_STEP,"shadow"],[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
 const has = (card,id) => getEnabledClassFeatures(card).some(f => f.id === id);
 const martial = card => card.monkEquipment === "martial" && has(card,"monaco-arti-marziali");
+
+export const monkWeaponAllowed = (attack,card) => !!attack?.monkWeapon
+  && (attack.monkWeapon !== "dedicated" || has(card,DEDICATED));
+
+export function quickHealing(profile,roll) {
+  const die = monkSummary(profile)?.die;
+  if (!Number.isInteger(roll) || roll < 1 || !die || roll > Number(die.slice(2))) throw new Error("Indica il risultato di "+die+".");
+  return roll + proficiencyBonusForLevel(totalCharacterLevel(profile.characterBuild));
+}
+
+export function focusResult(item,target,focus) {
+  const {initiativeCard:card,classFeatureState} = item?.metadata?.[META] || {};
+  const {ki,total} = focus || {};
+  if (!card || !has(card,FOCUS) || ![1,2,3].includes(ki) || ki > monkSummary(card,classFeatureState).current)
+    return {reason:"Mira focalizzata richiede da 1 a 3 ki disponibili."};
+  if (!target || !Number.isInteger(total) || Math.abs(total)>999) return {reason:"Indica il totale del tiro mancato."};
+  const meta = target.metadata?.[META] || {};
+  const armor = transformationArmorClassView(meta.initiativeCard || {},meta).armorClass;
+  const effective = Number.isFinite(armor) ? targetEffectiveArmorClass(armor,targetArmorClassEffects(meta)) : null;
+  const ac = effective && !effective.uncounted.length ? effective.armorClass : null;
+  if (ac !== null && total >= ac) return {reason:"Il tiro raggiunge già la CA."};
+  const corrected = total + 2*ki;
+  return {ki,total,corrected,ac,outcome:ac === null ? "" : corrected >= ac ? "hit" : "miss"};
+}
+
+export function attackFocus(item,target,focus,outcome,rollsToHit) {
+  if (!focus) return {};
+  if (!rollsToHit || !["hit","miss"].includes(outcome)) return {reason:"Serve un tiro per colpire mancato."};
+  const result = focusResult(item,target,focus);
+  if (result.outcome && result.outcome !== outcome) return {reason:"Verifica l’esito dopo Mira focalizzata."};
+  return result;
+}
 
 export function monkAttackLimit(card) {
   const level = id => characterClassLevel(card.characterBuild,id);
@@ -24,14 +58,14 @@ export function monkAttackLimit(card) {
 // A per-roll alternative, never a rewrite of the action. Keep the larger weapon die, and
 // leave special formulas and magic bonuses to the original/manual choice.
 export function monkStrike(attack, card, ability) {
-  if (!attack?.monkWeapon || !["str","dex"].includes(ability) || !martial(card)) return attack;
+  if (!monkWeaponAllowed(attack,card) || !["str","dex"].includes(ability) || !martial(card)) return attack;
   const mod = abilityModifier(card.abilityModifiers,ability);
   const info = monkSummary(card);
   if (mod === null || !info) return attack;
   const [base,...other] = attack.components || [];
   if (!base) return attack;
   const original = /^1d(4|6|8|10|12)(?:\s*[+-]\s*\d+)?$/i.exec(base.formula || "");
-  if (attack.monkWeapon === "weapon" && !original) return attack;
+  if (attack.monkWeapon !== "unarmed" && !original) return attack;
   const sides = Math.max(Number(info.die.slice(2)),Number(original?.[1] || 0));
   const formula = "1d" + sides + (mod ? (mod > 0 ? "+" : "") + mod : "");
   return {...attack, attackBonus:proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild)) + mod,
@@ -48,6 +82,11 @@ function turnInfo(item, turnState) {
   return {meta,card,own,state};
 }
 
+export function kiActionTurn(item,turnState) {
+  const {own,state,card} = turnInfo(item,turnState);
+  return own && has(card,FUELED) ? {...state,kiAction:true} : null;
+}
+
 function bonusBlocker(state, bonus) {
   if (state.bonus) return "Azione bonus del Monaco già usata.";
   if (bonus === "flurry") {
@@ -60,6 +99,10 @@ function bonusBlocker(state, bonus) {
 // The sheet and the action console reserve the same bonus action. A Flurry paid
 // here leaves two unarmed strikes available. Outside combat the GM keeps manual control.
 export function monkBonusPlan(item, turnState, featureId) {
+  if (featureId === QUICK_HEAL) {
+    const next = kiActionTurn(item,turnState);
+    return next ? {next:{...next,immediate:false}} : null;
+  }
   const bonus = BONUS.get(featureId);
   if (!bonus || !turnState?.order?.length) return null;
   const {state,own} = turnInfo(item,turnState);
@@ -79,7 +122,12 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false) {
     const limit = monkAttackLimit(card);
     if (state.attacks >= limit || state.bonus === "flurry") return {reason:"Azione Attacco conclusa."};
     return {label:"Attacco " + (state.attacks+1) + "/" + limit,
-      next:{...state,attacks:state.attacks+1,immediate:true,qualifies:!!state.qualifies || !!attack.monkWeapon}};
+      next:{...state,attacks:state.attacks+1,immediate:true,qualifies:!!state.qualifies || monkWeaponAllowed(attack,card)}};
+  }
+  if (mode === "fueled") {
+    if (state.bonus) return {reason:bonusBlocker(state,mode)};
+    if (!state.kiAction || !has(card,FUELED) || !monkWeaponAllowed(attack,card)) return {reason:"Serve una spesa di ki nell’azione e un attacco idoneo."};
+    return {label:"Attacco alimentato dal ki · bonus",next:{...state,bonus:mode,immediate:false}};
   }
   if (attack.monkWeapon !== "unarmed") return {reason:"Serve un colpo senz’armi."};
   if (mode === "bonus") {
@@ -99,7 +147,7 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false) {
 }
 
 export function monkAttackChoices(item, turnState, attack) {
-  return ["attack","bonus","flurry"].flatMap(id => {
+  return ["attack","bonus","flurry","fueled"].flatMap(id => {
     const plan = monkAttackPlan(item,turnState,attack,id);
     return plan.reason ? [] : [{id,label:plan.label}];
   });

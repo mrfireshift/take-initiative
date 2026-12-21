@@ -3,9 +3,9 @@ import { warlockPact } from "./warlockPact.js";
 import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import OBR from "@owlbear-rodeo/sdk";
-import { WHOLENESS, TRANQUILITY } from "./monkOptions.js";
+import { QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
 import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js";
-import { monkBonusPlan } from "./monkTurn.js";
+import { monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
 import { ID } from "./constants.js";
 import {
@@ -1851,7 +1851,7 @@ export async function applyMonkDiscipline({sourceId,featureId,ki,roll,outcome,pr
   const plan = planMonkDiscipline({feature,source,target,profile,dpi,scale,turnState:turn.state,eventId,ki,roll,outcome,prone,meters});
   plan.operations.unshift({type:"class-feature:adjust-resource",sourceId,operationId:eventId,
     pool:CLASS_FEATURE_RESOURCE_POOL_BY_ID.get(KI_POOL),characterBuild:profile.characterBuild,
-    adjustment:{delta:-ki},requireAvailable:true});
+    adjustment:{delta:-ki},kiAction:true,requireAvailable:true});
   const mutation = await runEffectsMutation(plan.operations,{...plan.options,sceneEpoch});
   requireAppliedEffectsMutation(mutation);
   await refreshConditionLabels([sourceId,target.id]);
@@ -2317,9 +2317,9 @@ export async function activateClassFeature({
     ? [{ type: "condition:add-instances", instancesByTarget }]
     : [];
   activationOperations.unshift(...palm.operations);
-  if (feature.id === WHOLENESS) {
+  if (feature.id === WHOLENESS || feature.id === QUICK_HEAL) {
     const meta = currentById.get(sourceItem.id)?.metadata?.[META_KEY] || {};
-    const amount = wholenessAmount(profile);
+    const amount = feature.id === QUICK_HEAL ? quickHealing(profile,value) : wholenessAmount(profile);
     const change = calculateQuickHPChange({mode:QUICK_HP_MODES.HEAL,value:amount,hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp});
     if (!change.changed) throw new Error("Nessun PF da recuperare.");
     activationOperations.push({type:"hp:set",updates:[{

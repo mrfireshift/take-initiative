@@ -3,7 +3,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import { hasCapability, spatial, words as platformWords } from "#platform";
 import { ID } from "./constants.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
-import { monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
+import { focusResult, monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import { createPcAttackRuntime, pcAttackSmiteSlotPlans, pcAttackSpellSlotPlan } from "./pcAttackExecution.js";
 import { spellSlotStatus } from "./spellSlotCore.js";
@@ -42,7 +42,7 @@ import { loadSpellbookSpellReference, spellbookGroupsForProfile, spellbookSpellD
 import { spellbookQuickActionId } from "./spellbookCore.js";
 import { rulesTextBlock } from "./rulesTextView.js";
 import { privateTextMissingNote } from "./privatePackCore.js";
-import { getClassFeatureDefinition } from "./classFeatureCatalog.js";
+import { getClassFeatureDefinition, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { classFeatureTargeting } from "./classFeatureCore.js";
 import { pcAttackFeatureForm, pcAttackFeatureRequest } from "./pcAttackFeatureFormCore.js";
 import { transformationFormField } from "./pcAttackTransformationField.js";
@@ -136,7 +136,7 @@ export function chosenRiders(draft) {
 }
 // Activations (maneuvers, Arcane Shot, Stunning Strike…): only with an attack roll. On a miss the console keeps only
 // those used on the roll itself (Precision Attack, Guided Strike): the others are unticked as unavailable.
-import { OPEN_HAND, SHADOW_STEP } from "./monkOptions.js";
+import { FOCUS, OPEN_HAND, SHADOW_STEP } from "./monkOptions.js";
 import { monkSummary } from "./monkCore.js";
 import { REPELLING } from "./warlockCombat.js";
 export function chosenActivations(draft) {
@@ -541,7 +541,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   const typedAttack=()=>pcAttackWithSpellType(resolved(),draft?.spell?.damageType);
   function preview() {
-    return pcAttackPreview({action:presentation?.action,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
+    return pcAttackPreview({action:presentation?.action,focus:draft?.focus,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
       amounts:draft?.amounts,ignoredDefenses:draft?.ignored,riders:chosenRiders(draft),extras:chosenExtras(draft),turnState:presentation?.turnState,
       weaponCantrip:chosenWeaponCantrip(draft),secondaryItem:targetById(secondaryTargetId()),activations:chosenActivations(draft),
       tempHpItems:presentation?[presentation.item,...presentation.targets]:[],attackMode:draft?.attackMode || "",modeAmount:draft?.modeAmount ?? "",
@@ -604,6 +604,35 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     draft.monkAbility=monkAbility.value;
     renderHeader();updateDamageMeta();renderState();
   });
+  const aimBox=$("monk-focus"),missed=$("monk-missed"),correction=$("monk-correction");
+  function renderAim() {
+    if(!aimBox)return;
+    const target=targetById(draft?.targetId);
+    if(draft?.focus && (draft.focus.target!==draft.targetId || draft.focus.action!==actionId)) {
+      draft.outcome=""; delete draft.focus; delete draft.missedTotal;
+    }
+    aimBox.hidden=!draft || !target || (!draft.focus && draft.outcome!=="miss") ||
+      !getEnabledClassFeatures(attackerCard()).some(f=>f.id===FOCUS) || !pcAttackOutcomesFor(resolved()).includes("miss");
+    if(aimBox.hidden)return;
+    correction.disabled=missed.disabled=busy || invalidated;
+    correction.value=String(draft.focus?.ki || 0);
+    if(missed!==documentRef.activeElement)missed.value=String(draft.missedTotal ?? "");
+    const aim=draft.focus?.ki?focusResult(presentation.item,target,draft.focus):null;
+    $("monk-corrected").textContent=aim?.reason || (aim
+      ? "Totale "+aim.corrected+" · "+(aim.outcome ? "CA "+aim.ac+(aim.outcome==="hit"?" · colpito":" · mancato") : "Verifica la CA e indica l’esito.")
+      : "Scegli il costo dopo un tiro mancato.");
+  }
+  function changeAim() {
+    if(!draft || busy || invalidated)return;
+    draft.missedTotal=missed.value===""?null:Number(missed.value);
+    draft.focus={ki:Number(correction.value),total:draft.missedTotal,target:draft.targetId,action:actionId};
+    const aim=focusResult(presentation.item,targetById(draft.targetId),draft.focus);
+    if(!draft.focus.ki) delete draft.focus;
+    draft.outcome=aim.outcome || "miss";
+    renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();
+  }
+  correction?.addEventListener("change",changeAim);
+  missed?.addEventListener("input",changeAim);
   function renderMonk() {
     const box=$("monk-options");
     if(!box)return;
@@ -2982,7 +3011,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     outcomes.replaceChildren(...pcAttackOutcomesFor(resolved()).map(outcome=>{
       const button=node("button",outcomeButtonLabel(outcome));button.type="button";button.dataset.outcome=outcome;
       button.setAttribute("aria-pressed",String(draft.outcome===outcome));button.disabled=busy;
-      button.addEventListener("click",()=>{draft.outcome=outcome;renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();focusDamage();});
+      button.addEventListener("click",()=>{if(outcome==="critical")delete draft.focus;draft.outcome=outcome;renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();focusDamage();});
       return button;
     }));
   }
@@ -3142,6 +3171,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     damageReactionsBox.replaceChildren(...(lines.length?[node("span","Reazioni al danno","damage-reactions-caption")]:[]),...lines);
   }
   function renderState() {
+    renderAim();
     // As after a click on the outcome, once the fields can take it; only inside a panel already in use: opening on its own,
     // the console must not take the keyboard away from the map.
     if(focusOnlyOutcome && !busy){focusOnlyOutcome=false;if(documentRef.hasFocus?.())focusDamage();}
@@ -3455,7 +3485,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     lifecycle.dispose();
   }
 
-  function chooseTarget() {draft.targetId=targetSelect.value || null;draft.ignored=[];draft.reapplied=[];renderLive();renderMirrorImage();}
+  function chooseTarget() {delete draft.missedTotal;draft.targetId=targetSelect.value || null;draft.ignored=[];draft.reapplied=[];renderLive();renderMirrorImage();}
   targetSelect.addEventListener("change",chooseTarget);
   // Another cantrip: other damage (fresh amount), range and notes; the target, outcome and extras stay.
   function selectSpell(spellId) {
@@ -3629,7 +3659,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const hitEffect=resolved()?.onHit && ["hit","critical"].includes(draft.outcome) && draft.hitEffect
       ?{saveOutcome:draft.hitEffect.saveOutcome,amounts:Object.fromEntries(Object.entries(draft.hitEffect.amounts).filter(([,value])=>value!=="").map(([id,value])=>[id,Number(value)]))}:null;
     const request={sourceId,actionId,targetId:draft.targetId,outcome:draft.outcome,
-      ...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
+      ...(draft.focus?{focus:draft.focus}:{}),...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
       componentAmounts:draft.outcome==="miss"?{}:Object.fromEntries(Object.entries(draft.amounts).map(([id,value])=>[id,Number(value)])),
       ignoredDefenses:[...draft.ignored],reappliedDefenses:[...(draft.reapplied || [])],expectedDefenses:view.profileDefenses,expectedAction:presentation.action,
       riders:chosenRiders(draft).map(rider=>({...rider,amount:Number(rider.amount)})),

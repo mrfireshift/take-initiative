@@ -319,7 +319,7 @@ export function sanitizeQuickAction(value) {
       range: attackRangeSet.has(value.range) ? value.range : "melee",
       components,
       ...monsterAttackFieldsOf(value, save),
-      ...(!save && (value.monkWeapon === "weapon" || (value.monkWeapon === "unarmed" && value.range !== "ranged"))
+      ...(!save && (["weapon","dedicated"].includes(value.monkWeapon) || (value.monkWeapon === "unarmed" && value.range !== "ranged"))
         ? { monkWeapon:value.monkWeapon } : {}),
       ...(!save && value.pactWeapon === true ? { pactWeapon: true } : {}),
     };
@@ -445,6 +445,7 @@ export function sanitizeQuickActions(values, { limit = MAX_QUICK_ACTIONS, attack
     const attack = isAttackQuickAction(action);
     if (attack ? attackCount >= attackMaximum : quickCount >= maximum) continue;
     seen.add(action.id);
+    if (action.monkWeapon === "dedicated" && actions.some(other => other.monkWeapon === "dedicated")) delete action.monkWeapon;
     if (action.pactWeapon && actions.some(other => other.pactWeapon)) delete action.pactWeapon;
     actions.push(action);
     if (attack) attackCount += 1;

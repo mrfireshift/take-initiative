@@ -140,7 +140,8 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
     if (!ki) return result;
     if (ki > current) return {...result, exhausted:true, message:"Ki insufficiente per " + cast.feature.name + "."};
     return {...result, operation:{type:"class-feature:adjust-resource",operationId:"monk-spell:" + Date.now().toString(36),
-      sourceId, pool:cast.uses.pool,characterBuild:card.characterBuild,adjustment:{delta:-ki},requireAvailable:true},
+      sourceId, pool:cast.uses.pool,characterBuild:card.characterBuild,adjustment:{delta:-ki},requireAvailable:true,
+      ...(spell.elemental || cast.feature.id === SHADOW_ARTS ? {kiAction:true} : {})},
       spent:cast.feature.name + " · " + ki + " ki"};
   }
   if (isWarlockSpell(cast.feature)) nothing.slotLevel = cast.slotLevel;

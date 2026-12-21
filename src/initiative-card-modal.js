@@ -202,7 +202,7 @@ import { speciesHealDice, speciesHpTraitAmount, speciesHpTraitAmountLabel, speci
 import { speciesSpellCast, speciesSpellActionId, speciesSpellOpenRequest, speciesTraitSave } from "./speciesInnateSpellCore.js";
 import { ADEPT_ABILITIES } from "./featCatalog.js";
 import { stillnessChoices, monkHighLevelOperation } from "./monkDefenseCore.js";
-import { STILLNESS, DIAMOND, PERFECT, EMPTY_BODY, SHADOW_ARTS, shadowSpells, monkSpellFeature, WHIP, AIR_FIST } from "./monkOptions.js";
+import { QUICK_HEAL, DEDICATED, STILLNESS, DIAMOND, PERFECT, EMPTY_BODY, SHADOW_ARTS, shadowSpells, monkSpellFeature, WHIP, AIR_FIST } from "./monkOptions.js";
 import { ARCANUM, MASTER, arcanumLevels, chosenArcanum, isWarlockSpell, invocationRuleId } from "./warlockOptions.js";
 import { perfBootPage } from "./perfProbe.js";
 import { rulesTextBlock } from "./rulesTextView.js";
@@ -3476,6 +3476,16 @@ function renderClassFeatures() {
             appendFeatureControl(buildWildMagicTidesControls());
           } else if (adapter === "spell-thief") {
             appendFeatureControl(buildSpellThiefControls(feature));
+          } else if (feature.id === QUICK_HEAL) {
+            const monk = monkSummary(profile,state);
+            const roll = document.createElement("select");
+            roll.setAttribute("aria-label","Dado di Guarigione rapida");
+            roll.add(new Option(monk.die,""));
+            for (let n=1;n<=Number(monk.die.slice(2));n++) roll.add(new Option(String(n),String(n)));
+            appendFeatureControl(roll);
+            appendFeatureControl(classFeatureButton("Cura · 2 ki","Aggiungi automaticamente la competenza",
+              () => activateClassFeature({sourceId:item.id,featureId:feature.id,value:Number(roll.value)}),
+              "Guarigione rapida applicata.",monk.current<2));
           } else if (feature.id === WHIP || feature.id === AIR_FIST) {
             appendFeatureControl(buildDisciplineControls(feature,state));
           } else if (feature.id === SHADOW_ARTS) {
@@ -4221,7 +4231,15 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
   monkWeapon.add(new Option("Altro", ""));
   monkWeapon.add(new Option("Colpo senz’armi", "unarmed"));
   monkWeapon.add(new Option("Arma da monaco", "weapon"));
+  const dedicated = new Option("Arma dedicata", "dedicated");
+  monkWeapon.add(dedicated);
   monkWeapon.value = current.monkWeapon || "";
+  monkWeapon.addEventListener("change", () => {
+    if (monkWeapon.value !== "dedicated") return;
+    for (const other of $("attackEditorList").querySelectorAll("[data-quick-action-field='monkWeapon']")) {
+      if (other !== monkWeapon && other.value === "dedicated") other.value = "";
+    }
+  });
   const monkLabel = makeLabel("Arti Marziali", monkWeapon);
   monkLabel.title = "Spada corta o arma semplice da mischia senza le proprietà pesante e a due mani.";
   const pactWeapon = document.createElement("input");
@@ -4244,6 +4262,8 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
   attackBonusSuggestion.hidden = true;
   attackBonusSuggestion.title = "Dalla scheda. Armi accurate o magiche e stili di combattimento restano da controllare.";
   const syncAttackBonusSuggestion = () => {
+    dedicated.disabled = !draftEnabledFeatureIds.has(DEDICATED);
+    dedicated.hidden = dedicated.disabled && !dedicated.selected;
     monkLabel.hidden = attackBonusLabel.hidden || !collectCharacterBuildEditor().some(c => c.classId === "monaco");
     pactLabel.hidden = attackBonusLabel.hidden || !draftEnabledFeatureIds.has("warlock-dono-del-patto-patto-della-lama");
     const suggestion = attackBonusInput.value.trim() || monsterFields.save

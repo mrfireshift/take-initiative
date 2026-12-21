@@ -48,7 +48,7 @@ import { speciesNaturalWeaponActionId } from "./speciesNaturalWeaponCore.js";
 import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
-import { monkAttackPlan, monkStrike } from "./monkTurn.js";
+import { attackFocus, kiActionTurn, monkAttackPlan, monkStrike } from "./monkTurn.js";
 import { OPEN_HAND, PALM, SHADOW_STEP, FANGS } from "./monkOptions.js";
 import { replacePalm } from "./monkHandCore.js";
 import { isMissileReturn, missileReturn } from "./monkDefenseCore.js";
@@ -1043,11 +1043,11 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
   return pcAttackActivationsForCard(card).map((activation) => {
     const effect = pcAttackActivationEffect(activation);
     const resources = activationResources(activation, card, state);
-    const reason = activation.id === FANGS && (attack.monkWeapon === "weapon" || attack.range !== "melee")
+    const reason = activation.id === FANGS && (["weapon","dedicated"].includes(attack.monkWeapon) || attack.range !== "melee")
       ? "Serve un colpo senz’armi."
       : activation.id === OPEN_HAND && (monkMode || attack.monkWeapon) && monkMode !== "flurry"
       ? "Solo sui colpi della Raffica."
-      : activation.id === PALM && attack.monkWeapon === "weapon" ? "Serve un colpo senz’armi."
+      : activation.id === PALM && ["weapon","dedicated"].includes(attack.monkWeapon) ? "Serve un colpo senz’armi."
       : activationBlocker(activation, { attack, sourceItem, targetItem, turn, uses, turnState, riderIds,
       damageTypes: [...weaponTypes, ...damageTypes], resources, card, state, effect, outcome });
     // The die is rolled once: it damages the target (damage) and/or a second creature (secondary). Inspiring Smite's dice
@@ -1474,7 +1474,7 @@ function pcAttackBypassRows(defenses, raw, bypass, kept, types) {
 // What the GM sees before committing: the defenses that apply, the damage after them and the HP it leaves.
 // The commit recomputes everything from live state; this is a read model only.
 export function pcAttackPreview({
-  monkMode = "", monkAbility = "",
+  monkMode = "", monkAbility = "", focus = null,
   action, spellId = "", sourceItem = null, targetItem = null, outcome = "", amounts = {}, ignoredDefenses = [],
   riders = [], extras = [], turnState = null, weaponCantrip = null, secondaryItem = null, activations = [], tempHpItems = [],
   attackMode = "", modeAmount = "", burstItems = [], spellCast = null, hitEffect = null, reappliedDefenses = [],
@@ -1488,7 +1488,8 @@ export function pcAttackPreview({
   // A leveled spell (lotto L4): the type picked, and the cast this registration opens or continues.
   const baseAttack = withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round);
   const attack = monkStrike(baseAttack,sourceItem?.metadata?.[META_KEY]?.initiativeCard || {},monkAbility);
-  const reason = monkMode && monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode).reason;
+  const aim = attackFocus(sourceItem,targetItem,focus,outcome,pcAttackOutcomesFor(attack).includes("miss"));
+  const reason = aim.reason || (monkMode && monkAttackPlan(sourceItem,turnState,attack,monkMode,weaponCantrip || attackMode).reason);
   if (reason || (monkAbility && attack === baseAttack)) return {ready:false, blocker:reason || "Controlla le Arti Marziali.",
     defenses:[],profileDefenses:{},total:0,hp:null};
   const spellPlan = attack.spell && sourceItem ? pcAttackSpellCastPlan({ attack, sourceItem, targetItem, spellCast, turnState, outcome }) : null;
@@ -1684,7 +1685,7 @@ function carryTurn(meta, turn, next = null) {
 }
 
 export function buildPcAttackMutation({
-  monkMode = "", monkAbility = "", useReaction = false,
+  monkMode = "", monkAbility = "", focus = null, useReaction = false,
   action, sourceItem, targetItem, outcome = "", componentAmounts = {}, attackInstanceId,
   ignoredDefenses = [], expectedDefenses, turnState = null, riders = [], extras = [], spellId = "",
   weaponCantrip = null, secondaryItem = null, expectedSecondaryDefenses, activations = [], tempHpItems = [],
@@ -1707,6 +1708,8 @@ export function buildPcAttackMutation({
   if (monkAbility && attack === baseAttack) throw new Error("Arti Marziali non disponibili. Verifica equipaggiamento e modificatori.");
   const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, useReaction || weaponCantrip || attackMode);
   if (monk.reason) throw new Error(monk.reason);
+  const aim = attackFocus(sourceItem,targetItem,focus,outcome,pcAttackOutcomesFor(attack).includes("miss"));
+  if (aim.reason) throw new Error(aim.reason);
   const missile = isMissileReturn(action.id) ? missileReturn(sourceItem, turnState) : null;
   if (isMissileReturn(action.id)) {
     if (missile?.action.id !== action.id || useReaction || monkMode || weaponCantrip || attackMode)
@@ -1777,14 +1780,19 @@ export function buildPcAttackMutation({
   // A monster's uses a day and recharge, on top of what the activations spent.
   const monsterSpend = planMonsterActionSpend({ action, sourceItem, card: sourceMeta.initiativeCard || {},
     state: activationPlan.stateChanged ? activationPlan.state : normalizeClassFeatureState(sourceMeta[CLASS_FEATURE_STATE_FIELD]) });
-  const featureStateChanged = activationPlan.stateChanged || monsterSpend.changed || monk.spend;
+  const kiCost = (monk.spend ? 1 : 0) + (aim.ki || 0);
+  const featureStateChanged = activationPlan.stateChanged || monsterSpend.changed || kiCost > 0;
   let featureState = monsterSpend.changed ? monsterSpend.state : activationPlan.state;
-  if (monk.spend) {
+  if (kiCost) {
     const card = sourceMeta.initiativeCard;
     const before = activationPlan.stateChanged || monsterSpend.changed ? featureState : sourceMeta[CLASS_FEATURE_STATE_FIELD];
-    if (!monkSummary(card,before)?.current) throw new Error("Ki insufficiente per le capacità scelte.");
+    if ((monkSummary(card,before)?.current || 0) < kiCost) throw new Error("Ki insufficiente per le capacità scelte.");
     featureState = planClassFeatureResourceAdjustment(before, getClassFeatureResourcePool(KI_POOL),
-      card.characterBuild, {delta:-1}, card.abilityModifiers).state;
+      card.characterBuild, {delta:-kiCost}, card.abilityModifiers).state;
+  }
+  if (monkMode === "attack" && featureStateChanged && kiActionTurn(sourceItem,turnState)
+    && monkSummary(sourceMeta.initiativeCard,featureState).current < monkSummary(sourceMeta.initiativeCard,sourceMeta[CLASS_FEATURE_STATE_FIELD]).current) {
+    monk.next.kiAction = true;
   }
   const amounts = componentAmounts && typeof componentAmounts === "object" ? componentAmounts : {};
   if (!miss && Object.keys(amounts).some((id) => !attack.components.some((component) => component.id === id)))
@@ -1900,6 +1908,7 @@ export function buildPcAttackMutation({
       ...(attack.cantrip ? { spellId: attack.cantrip.spellId, spellName: attack.cantrip.name } : {}),
       ...(attack.spell ? { spellId: attack.spell.spellId, spellName: attack.spell.name, slotLevel: spellPlan.slotLevel } : {}) },
     action: { id: attack.id, label: actionName, ...(pcAttackSave(attack) ? {} : { attackOutcome: outcome }) },
+    ...(aim.ki ? {focus:aim} : {}),
     ...(monk.label ? { monk:{mode:monkMode,label:monk.label,ki:monk.spend ? 1 : 0} } : {}),
     attack: { range: attack.range, outcome, source: attack.cantrip ? "cantrip" : attack.spell ? "spell" : "weapon" },
     // A monster's attack with uses a day or a recharge: what it spent.
@@ -1969,7 +1978,8 @@ export function buildPcAttackMutation({
       appliedHpDelta: row.change.delta, damageComponents: structuredClone(row.components),
     }))],
   };
-  const label = `${sourceName}: ${actionName} → ${targetName}` + (monk.label ? " · " + monk.label : "");
+  const label = `${sourceName}: ${actionName} → ${targetName}` + (monk.label ? " · " + monk.label : "")
+    + (aim.ki ? " · Mira "+aim.total+" → "+aim.corrected+" ("+aim.ki+" ki)" : "");
   // On-hit conditions (Eldritch Smite: Prono): standard pills, removed by hand, undone with the attack.
   const appliedAt = bossConditionAppliedAt(turnState);
   const conditions = chosenRiders.filter((rider) => rider.onHit).map((rider) => ({

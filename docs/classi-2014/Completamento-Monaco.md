@@ -2,7 +2,7 @@
 
 [Audit M0](Audit-Monaco-2014.md) · [Avanzamento delle dodici classi](README.md) · [Lotti comuni](Piano-classi-2014.md)
 
-**Stato** · M0–M8 completati. Prossimo lotto M9a.
+**Stato** · M0–M9a completati. Prossimo lotto M9b.
 
 Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Monk) e del [multiclasse](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/customization-options#ClassFeatures). Per Difesa Senza Armatura si considera l’ordine delle classi nella scheda.
 
@@ -18,7 +18,7 @@ Per M1–M3 i riferimenti sono le regole 2014 del [Monaco](https://www.dndbeyond
 | M7a | Completato | Via dei Quattro Elementi, scelte e dodici lanci | M1, M3, M6 | C1, C5, C11 |
 | M7b | Completato | Cinque discipline senza lancio | M3, M7a | C5, C6, C9 |
 | M8 | Completato | Privilegi superiori, recuperi e competenze | M1, M4, M6 | C7–C9 |
-| M9 | Da fare | Cinque tradizioni delle espansioni e quattro opzioni di Tasha | M1–M8 | C5–C9, C11 |
+| M9 | In corso | Cinque tradizioni delle espansioni e quattro opzioni di Tasha | M1–M8 | C5–C9, C11 |
 | M10 | Da fare | Collaudo dei profili e aggiornamento dell’audit | M1–M9 | C0, C11 |
 
 ## Come chiudere un lotto
@@ -157,12 +157,19 @@ Suddividere in sei sottolotti, ciascuno con prove e commit. Confrontare con il t
 
 | Passo | Perimetro | Prova decisiva |
 |---|---|---|
-| M9a | Quattro opzioni di classe di Tasha | Tutte disattivate in origine. Abilitarne una alla volta ai livelli 2/3/4/5. Provare designazione dell’arma, attacco bonus dopo spesa nell’azione, cura a 2 ki e correzione di un mancato con 1–3 ki. |
+| M9a ✓ | Quattro opzioni di classe di Tasha | Tutte disattivate in origine. Abilitarne una alla volta ai livelli 2/3/4/5. Provare designazione dell’arma, attacco bonus dopo spesa nell’azione, cura a 2 ki e correzione di un mancato con 1–3 ki. |
 | M9b | Maestro Ubriaco | Raffica con bonus di 3 m per il turno, deviazione su bersaglio valido con 1 ki, rimozione dello svantaggio con 2 ki e Raffica superiore con bersagli distinti. |
 | M9c | Kensei | Verificare scelte di armi, Parata Agile, d4 a distanza, Colpo Abile per turno, bonus di 1–3 ki su arma idonea e ritiro di Precisione Infallibile. |
 | M9d | Anima Solare | Distinguere dardo gratuito e due dardi bonus, lancio potenziabile dopo Attacco, esplosione gratuita o potenziata e reazione dello Scudo. |
 | M9e | Misericordia | Provare cura e danno sia isolati sia nella Raffica prima e dopo l’11°. Verificare condizioni e, al 17°, una sola spesa congiunta di 5 ki e uso giornaliero. |
 | M9f | Sé Astrale | Provare Braccia sole, Volto solo, entrambi, Corpo e forma risvegliata. Verificare prerequisiti e formula di Deviare Energia, danno aggiuntivo, CA, portata, tre attacchi, incapacità e scadenza. |
+
+**Esito M9a** · Entrambe le build riuscite. Su 7623 prove, Owlbear ne supera 7614 e ne salta 9, VTT ne supera 7622 e ne salta una. [Prove delle quattro opzioni](../../test/monkTasha.test.js) e [riferimento di controllo](https://dnd5e.wikidot.com/monk). L’audit distingue i 13 record di Tasha importati dalle 4 aggiunte locali. Abilitarle singolarmente in Modifica. I nomi italiani sono etichette di lavoro.
+
+- Arma dedicata si sceglie nell’attacco al termine del riposo. Il GM controlla proprietà e competenza. Solo l’ultima designazione resta attiva.
+- Guarigione rapida aggiunge al dado inserito la competenza del personaggio. Recupero di PF e costo di 2 ki condividono Annulla.
+- In Chrome nel VTT, Mira focalizzata ha portato il totale da 10 a 16 contro CA 15 con 3 ki. Registrati 6 danni e reso disponibile l’attacco bonus. Senza CA certa il GM decide sull’esito corretto. Il costo è dovuto anche se il colpo continua a mancare.
+- Attacco alimentato dal ki richiede un’azione con spesa nel turno corrente. La console riconosce le spese nell’azione Attacco, le discipline, le Arti dell’Ombra a pagamento e la cura. Il bonus si esclude con gli altri del Monaco.
 
 ### M10 · Collaudo e chiusura
 

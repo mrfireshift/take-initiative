@@ -1,3 +1,23 @@
+export const DEDICATED = "monaco-dedicated-weapon";
+export const FUELED = "monaco-ki-fueled-attack";
+export const QUICK_HEAL = "monaco-quickened-healing";
+export const FOCUS = "monaco-focused-aim";
+
+export const optionalMonkFeatures = [
+  [DEDICATED,"Arma dedicata",2,"passiva","A fine riposo breve o lungo tocca un’arma semplice o da guerra in cui sei competente, priva delle proprietà pesante e speciale. In Modifica → Attacchi scegli Arma dedicata. La nuova scelta sostituisce la precedente."],
+  [FUELED,"Attacco alimentato dal ki",3,"azione_bonus","Dopo aver speso ki nell’azione del tuo turno, puoi effettuare come azione bonus un attacco senz’armi o con un’arma da monaco entro la fine del turno."],
+  [QUICK_HEAL,"Guarigione rapida",4,"azione","Spendi 2 ki per recuperare PF pari a un dado di Arti Marziali più il tuo bonus di competenza."],
+  [FOCUS,"Mira focalizzata",5,"innesco","Quando manchi, scegli nella console da 1 a 3 ki. Ogni punto aumenta di 2 il totale del tiro per colpire."],
+].map(([id,name,minimumLevel,primary,description]) => ({
+  id,name,minimumLevel,description,classId:"monaco",subclassId:"",parentFeatureId:"",
+  source:"tasha",sourceLabel:"Calderone Omnicomprensivo di Tasha · opzionale",defaultEnabled:false,
+  collection:"privilegi",activation:{primary},trackingMode:"instant",targetMode:"self",
+  resourceCosts:id===QUICK_HEAL ? [{poolId:"monaco-punti-ki",amount:2}] : [],
+  runtimeSupport:id===QUICK_HEAL ? {status:"implemented",adapter:"resource-only"}
+    : {status:"not-automated",adapter:null,reason:"adapter-not-implemented"},
+  automationLevel:id===QUICK_HEAL ? "assistita" : "riferimento",
+}));
+
 export const STILLNESS = "monaco-mente-lucida";
 export const DIAMOND = "monaco-anima-adamantina";
 export const PERFECT = "monaco-perfezione-interiore";
