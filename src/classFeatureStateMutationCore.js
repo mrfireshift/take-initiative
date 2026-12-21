@@ -7,6 +7,7 @@ import {
   planClassFeatureResourceAdjustment,
   planClassFeatureResourceReset,
   planClassFeatureSpecialRefresh,
+  storedResourceCurrent,
 } from "./classFeatureCore.js";
 
 export const CLASS_FEATURE_STATE_OPERATION_TYPES = Object.freeze([
@@ -112,10 +113,10 @@ function planOperation(state, operation) {
   }
   if (operation.type === "class-feature:adjust-resource") {
     if (!operation.pool?.id) return { ok: false, reason: "resource-pool-missing" };
-    if (operation.requireEmpty && state.resources[operation.pool.id]?.current !== 0) {
+    if (operation.requireEmpty && storedResourceCurrent(state,operation.pool.id,operation.characterBuild) !== 0) {
       return {ok:false, reason:"resource-not-empty"};
     }
-    if (operation.requireAvailable && state.resources[operation.pool.id]?.current < Math.max(1, -Number(operation.adjustment?.delta || 0))) {
+    if (operation.requireAvailable && storedResourceCurrent(state,operation.pool.id,operation.characterBuild) < Math.max(1, -Number(operation.adjustment?.delta || 0))) {
       return { ok:false, reason:"resource-exhausted" };
     }
     const result = planClassFeatureResourceAdjustment(

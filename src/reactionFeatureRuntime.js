@@ -187,7 +187,7 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
     const amount = cost.variable === true ? 1 : Math.max(1, Math.floor(Number(cost.amount) || 1));
     operations.push({ type: "class-feature:adjust-resource", operationId: `${opId}:resource`, sourceId: reactorItem.id, pool,
       characterBuild: card.characterBuild, abilityModifiers: card.abilityModifiers || null, adjustment: { delta: -amount },
-      ...(["protective-field","magic-users-nemesis","swarming-dispersal"].includes(entry.id)?{requireAvailable:true}:{}) });
+      ...(["protective-field","magic-users-nemesis","swarming-dispersal","rebuke-the-violent"].includes(entry.id)?{requireAvailable:true}:{}) });
   }
   return { ok: true, operations, message: "" };
 }

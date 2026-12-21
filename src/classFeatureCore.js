@@ -435,10 +435,42 @@ function abilityModifierFormulaValue(expression, characterBuild, abilityModifier
   return null;
 }
 
+const PALADIN_CHANNEL="paladino-incanalare-divinita-usi";
+const CLERIC_CHANNEL="chierico-incanalare-divinita-usi";
+
+function sharedChannelMaximum(id,build) {
+  if (id!==PALADIN_CHANNEL && id!==CLERIC_CHANNEL) return 0;
+  if (characterClassLevel(build,"paladino")<3) return 0;
+  const level=characterClassLevel(build,"chierico");
+  return level>=18?3:level>=6?2:level>=2?1:0;
+}
+
+// Keep both existing keys for single-class consumers. A legacy sheet may have two
+// independent counters. Count spent uses once after the first synchronized write.
+function channelRemaining(resources,maximum) {
+  const pal=resources[PALADIN_CHANNEL],cler=resources[CLERIC_CHANNEL];
+  const spent=(entry,limit)=>Math.max(0,(entry?.maximum ?? limit)-(entry?.current ?? entry?.maximum ?? limit));
+  const mirrored=pal && cler && pal.maximum===cler.maximum && pal.current===cler.current;
+  return Math.max(0,maximum-spent(pal,1)-(mirrored?0:spent(cler,maximum)));
+}
+
+export function storedResourceCurrent(state,poolId,build) {
+  const maximum=sharedChannelMaximum(poolId,build);
+  return maximum?channelRemaining(state.resources,maximum):state.resources[poolId]?.current;
+}
+
+function resourceUpdate(poolId,entry,build) {
+  return sharedChannelMaximum(poolId,build)
+    ? {[PALADIN_CHANNEL]:entry,[CLERIC_CHANNEL]:{...entry}}
+    : {[poolId]:entry};
+}
+
 export function resolveClassFeatureResourceMaximum(pool, characterBuild, abilityModifiers = null) {
   if (!pool || typeof pool !== "object") {
     return { maximum: null, unlimited: false };
   }
+  const shared=sharedChannelMaximum(pool.id,characterBuild);
+  if (shared) return {maximum:shared,unlimited:false};
   // Spell slots (spellSlotCore.js): the maximum comes from the whole build, not from one class.
   if (pool.capacity?.type === SPELL_SLOT_CAPACITY_TYPE) {
     return { maximum: spellSlotPoolMaximum(pool, characterBuild), unlimited: false };
@@ -564,6 +596,8 @@ export function classFeatureResourceRefreshEvents(pool, characterBuild) {
 }
 
 function resourceEntryForCost(state, pool, characterBuild, abilityModifiers = null) {
+  const shared=sharedChannelMaximum(pool.id,characterBuild);
+  if (shared) return {current:channelRemaining(state.resources,shared),maximum:shared,unlimited:false};
   const stored = state.resources[pool.id];
   const resolved = resolveClassFeatureResourceMaximum(pool, characterBuild, abilityModifiers);
   if (resolved.unlimited) {
@@ -614,7 +648,9 @@ export function classFeatureResourceEntries(
       ])
       .filter(Boolean)
   ));
-  return poolIds.map((poolId) => {
+  const shared=poolIds.includes(CLERIC_CHANNEL) && poolIds.includes(PALADIN_CHANNEL) &&
+    sharedChannelMaximum(CLERIC_CHANNEL,characterBuild);
+  return poolIds.filter(id=>!shared || id!==PALADIN_CHANNEL).map((poolId) => {
     const pool = poolsById.get(poolId);
     if (!pool) return null;
     const die = resolveClassFeatureResourceDie(pool, characterBuild);
@@ -1285,11 +1321,12 @@ export function planClassFeatureActivation({
     if (!entry.unlimited && entry.current !== null && entry.current < amount) {
       return { ok: false, reason: "resource-empty", poolId: cost.poolId };
     }
-    next.resources[cost.poolId] = entry.unlimited
+    const updated = entry.unlimited
       ? entry
       : entry.current === null
         ? entry
         : { ...entry, current: entry.current - amount };
+    Object.assign(next.resources,resourceUpdate(cost.poolId,updated,characterBuild));
   }
 
   const durationTiming = classFeatureDurationTiming(feature);
@@ -1402,12 +1439,10 @@ export function planClassFeatureResourceAdjustment(
     maximum: nextMaximum,
     unlimited: resolved.unlimited,
   };
+  const updates=resourceUpdate(pool.id,entry,characterBuild);
   return {
-    changed: JSON.stringify(state.resources[pool.id] || null) !== JSON.stringify(entry),
-    state: {
-      ...state,
-      resources: { ...state.resources, [pool.id]: entry },
-    },
+    changed: Object.keys(updates).some(id=>JSON.stringify(state.resources[id] || null)!==JSON.stringify(entry)),
+    state:{...state,resources:{...state.resources,...updates}},
   };
 }
 
