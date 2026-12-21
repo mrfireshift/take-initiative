@@ -1,3 +1,4 @@
+import { auraImmunities } from "./paladinAura.js";
 import { STONE } from "./runeKnight.js";
 const CONDITION_LABELS = Object.freeze({
   incapacitato: "Incapacitato",
@@ -38,7 +39,7 @@ export function rageImmunities(instances) {
 }
 
 export function getEffectiveConditionInstances(instances = []) {
-  const suspended=rageImmunities(instances).map(conditionKey);
+  const suspended=[...rageImmunities(instances),...auraImmunities(instances)].map(conditionKey);
   const explicit = activeInstances(instances).filter(c=>!suspended.includes(conditionKey(c))).map((instance) => ({ ...instance }));
   const explicitKeys = new Set(explicit.map(conditionKey));
   const effective = [...explicit];

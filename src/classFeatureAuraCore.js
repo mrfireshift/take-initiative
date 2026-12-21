@@ -1,3 +1,4 @@
+import { paladinAuraEffect } from "./paladinAura.js";
 import { WILD_SURGE } from "./barbarianWild.js";
 import { ID } from "./constants.js";
 import {
@@ -86,6 +87,7 @@ export function collectActiveClassFeatureAuras(
     featureById = new Map(),
     currentRound = null,
     characterBuildBySourceId = new Map(),
+    charismaBySourceId = new Map(),
   } = {},
 ) {
   const result = [];
@@ -107,6 +109,8 @@ export function collectActiveClassFeatureAuras(
         characterBuild || [],
       );
       if (projection.kind !== "aura") continue;
+      const cha=charismaBySourceId.get(activation.sourceId || item.id) ?? item?.metadata?.[metaKey]?.initiativeCard?.abilityModifiers?.cha;
+      const benefit=paladinAuraEffect(activation.featureId,cha);
       result.push({
         instanceId: activation.instanceId,
         featureId: activation.featureId,
@@ -125,6 +129,7 @@ export function collectActiveClassFeatureAuras(
             detail: projection.targetEffect.detail,
             mechanics: projection.targetEffect.mechanics,
             theme: projection.targetEffect.theme,
+            ...benefit,
           }
           : null,
         targetEffects: projection.targetEffects.map((effect, index) => ({
@@ -136,6 +141,7 @@ export function collectActiveClassFeatureAuras(
           detail: effect.detail,
           mechanics: effect.mechanics,
           theme: effect.theme,
+          ...(index===0 ? benefit : {}),
         })),
         membershipTargeting: projection.membershipTargeting,
         membershipMode: projection.membershipTargeting?.membership || "",

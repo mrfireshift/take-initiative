@@ -312,14 +312,19 @@ async function reconcileClassFeatureAuras({ reason = "event", force = false } = 
   } = snapshot;
   const round = await currentRound(sceneMetadata);
   if (!isCurrentSceneEpoch(sceneEpoch) || !spatialSceneSnapshot.isCurrent(snapshot)) return;
-  const characterBuildBySourceId = new Map(
-    items.map((item) => [item.id, getInitiativeCard(item).characterBuild])
-  );
+  const characterBuildBySourceId = new Map();
+  const charismaBySourceId = new Map();
+  for (const item of items) {
+    const card=getInitiativeCard(item);
+    characterBuildBySourceId.set(item.id,card.characterBuild);
+    charismaBySourceId.set(item.id,card.abilityModifiers?.cha);
+  }
   const collectedAuras = collectActiveClassFeatureAuras(items, {
     metaKey: META_KEY,
     featureById: CLASS_FEATURE_BY_ID,
     currentRound: round,
     characterBuildBySourceId,
+    charismaBySourceId,
   });
   const byId = new Map(items.map((item) => [item.id, item]));
   const stoppedByCondition = collectedAuras.filter((aura) => (

@@ -25,7 +25,7 @@ La [prova dei giuramenti](../../test/paladinProgression.test.js) verifica 70 con
 | P1 | Completato | Percezione del Divino, Imposizione delle Mani, Salute Divina e Tocco Purificatore. Verificare azioni, condizioni, riserva, cura e annullamento. |
 | P2 | Completato | Stili PHB, Attacco Extra, Punizione Divina e migliorata. Controllare colpo, critico, bersaglio, slot del Patto, limiti e danni. |
 | P3 | Completato | Incantesimi, preparazione, progressione, multiclasse, Incanalare Divinità condiviso e recupero. |
-| P4 | Aperto | Aure di Protezione e Coraggio. Verificare sovrapposizioni, coscienza della fonte, alleati, distanze e ampliamento al 18°. |
+| P4 | Completato | Aure di Protezione e Coraggio. Verificare sovrapposizioni, coscienza della fonte, alleati, distanze e ampliamento al 18°. |
 | P5 | Aperto | Devozione. Verificare Arma Consacrata, scacciare, aura, Purezza di Spirito e Nube Sacra. |
 | P6 | Aperto | Antichi e Vendetta. Verificare i due usi di ogni giuramento, resistenze, reazioni, sopravvivenza e trasformazioni finali. |
 | P7 | Aperto | Conquista e Redenzione. Collegare attacchi, paura, danni, protezione, guarigione e stati per bersaglio. |
@@ -82,3 +82,13 @@ La sezione **Classe degli incantesimi** in Modifica permette di assegnare una vo
 [Prove di assegnazione, importazione, preparazione e rituali](../../test/spellbookClass.test.js). In Chrome sul VTT un Paladino 4 / Warlock 5 assegna Individuazione del Magico al Warlock e prepara Benedizione dal selettore del Paladino. Dopo il salvataggio entrambe le associazioni sono presenti e il Paladino occupa un solo posto su quattro.
 
 Entrambe le build riuscite. Su 8196 test, Owlbear ne supera 8187 e ne salta 9, VTT ne supera 8195 e ne salta uno.
+
+## P4 · Aure di Protezione e Coraggio
+
+La scheda, il riepilogo del gruppo e i tiri salvezza in attacco e in concentrazione includono il bonus di Protezione. Vale il maggiore fra quelli presenti, con minimo +1 per una fonte di Carisma noto. L’aura si aggiorna anche quando cambia il Carisma senza movimento. Se manca il modificatore, la scheda invita a verificarlo al tavolo. Per la sovrapposizione vale la [regola degli effetti omonimi](https://www.dndbeyond.com/sources/dnd/sae/dungeon-masters-guide-2014).
+
+Coraggio impedisce una nuova condizione Spaventato e sospende quella in corso. Il tempo continua a trascorrere e all’uscita torna efficace solo la paura ancora presente. Il GM conserva il comando per mostrare o togliere le aree sulla mappa proiettata.
+
+[Prove di bonus, variazioni e immunità](../../test/paladinAura.test.js). In Chrome sul VTT due fonti da +2 e +4 assegnano il beneficio più alto. Spostando la seconda fonte rimane il +2.
+
+Entrambe le build riuscite. Su 8199 test, Owlbear ne supera 8190 e ne salta 9, VTT ne supera 8198 e ne salta uno.

@@ -4,6 +4,7 @@
 // exhaustion, a form). Read only: nothing here writes.
 import { coverSave } from "./psiWarrior.js";
 import { companionSave } from "./rangerCompanion.js";
+import { protectedSave } from "./paladinAura.js";
 import { frostBonus } from "./runeKnight.js";
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { ID } from "./constants.js";
@@ -146,7 +147,7 @@ export function partyGlanceRows(items = [], { profileOf = () => ({}), bareCharac
       spellSaveDC: finite(own.spellSaveDC),
       speed: finite(own.speed),
       saves: PARTY_GLANCE_SAVES.map(([key, label]) => ({
-        key, label, value: coverSave(meta,key,frostBonus(meta,key,companionSave(meta,key,finite(card.savingThrows?.[key])))), proficient: proficient.has(key),
+        key, label, value: protectedSave(meta,coverSave(meta,key,frostBonus(meta,key,companionSave(meta,key,finite(card.savingThrows?.[key]))))), proficient: proficient.has(key),
       })),
       tracked: member.tracked,
       hp: member.hp,

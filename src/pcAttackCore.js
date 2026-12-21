@@ -74,6 +74,7 @@ import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { chargeBlocker,withPrimalCharge } from "./rangerPrimalCharge.js";
 import { companionSave, companionStrike } from "./rangerCompanion.js";
+import { protectedSave, auraImmunities } from "./paladinAura.js";
 import { frostBonus } from "./runeKnight.js";
 import { rageImmunities, hasEffectiveCondition } from "./conditionRulesCore.js";
 import { INFECTION, infectionError } from "./beastOptions.js";
@@ -135,10 +136,10 @@ export function pcAttackTargetSaveBonus(item, ability) {
   // Trasformazioni, lotto W3b (G26): a creature in a form saves with the form's physical abilities.
   const card = transformedCardView(meta.initiativeCard || {}, activeTransformation(meta));
   const save = Number(card.savingThrows?.[ability]);
-  if (card.savingThrows?.[ability] !== null && card.savingThrows?.[ability] !== undefined && Number.isFinite(save)) return coverSave(meta,ability,frostBonus(meta,ability,companionSave(meta,ability,Math.trunc(save))));
+  if (card.savingThrows?.[ability] !== null && card.savingThrows?.[ability] !== undefined && Number.isFinite(save)) return protectedSave(meta,coverSave(meta,ability,frostBonus(meta,ability,companionSave(meta,ability,Math.trunc(save)))));
   const modifier = Number(card.abilityModifiers?.[ability]);
   const npc = String(meta.attitude || "").trim().toLowerCase() !== "pc" && !!card[MONSTER_PROFILE_FIELD];
-  return npc && card.abilityModifiers?.[ability] !== null && card.abilityModifiers?.[ability] !== undefined && Number.isFinite(modifier) ? coverSave(meta,ability,Math.trunc(modifier)) : null;
+  return npc && card.abilityModifiers?.[ability] !== null && card.abilityModifiers?.[ability] !== undefined && Number.isFinite(modifier) ? protectedSave(meta,coverSave(meta,ability,Math.trunc(modifier))) : null;
 }
 
 // The conditions of a monster's action a target is immune to (its monster card's immunities, D3), and those of its species
@@ -149,7 +150,7 @@ export function pcAttackTargetConditionImmune(item, condition) {
   // Trasformazioni, lotto W3b (G27): a form's immunities join the creature's own.
   const form = activeTransformation(item?.metadata?.[META_KEY])?.form?.conditionImmunities;
   const wanted = String(condition || "").trim().toLocaleLowerCase("it");
-  return !!wanted && [...(Array.isArray(monster) ? monster : []), ...(Array.isArray(form) ? form : []), ...rageImmunities(conditionInstancesOf(item)), ...creatureConditionImmunities(card)]
+  return !!wanted && [...(Array.isArray(monster) ? monster : []), ...(Array.isArray(form) ? form : []), ...rageImmunities(conditionInstancesOf(item)), ...auraImmunities(conditionInstancesOf(item)), ...creatureConditionImmunities(card)]
     .some((name) => String(name || "").trim().toLocaleLowerCase("it") === wanted);
 }
 

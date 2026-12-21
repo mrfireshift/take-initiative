@@ -1,6 +1,7 @@
 import { preySaveNote } from "./rangerSlayerDefense.js";
 import { tokenPortraitUrl } from "./tokenPortraitCore.js";
 import { companionSave } from "./rangerCompanion.js";
+import { protectedSave } from "./paladinAura.js";
 import { frostBonus } from "./runeKnight.js";
 import { samuraiMarker } from "./samuraiTurn.js";
 import { carryingTrinket } from "./phantom.js";
@@ -29,9 +30,9 @@ function concentrationSaveBonus(item) {
   const meta = item?.metadata?.[META_KEY] || {};
   const card = meta.initiativeCard || {};
   const known = (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value));
-  if (known(card.savingThrows?.con)) return frostBonus(meta,"con",companionSave(meta,"con",Math.trunc(Number(card.savingThrows.con))));
+  if (known(card.savingThrows?.con)) return protectedSave(meta,frostBonus(meta,"con",companionSave(meta,"con",Math.trunc(Number(card.savingThrows.con)))));
   const monster = text(meta.attitude).toLowerCase() !== "pc" && !!card[MONSTER_PROFILE_FIELD];
-  return monster && known(card.abilityModifiers?.con) ? Math.trunc(Number(card.abilityModifiers.con)) : null;
+  return monster && known(card.abilityModifiers?.con) ? protectedSave(meta,Math.trunc(Number(card.abilityModifiers.con))) : null;
 }
 
 // What the warning says about the roll (lot F4): { bonus, roll, reason }, or null with nothing to say. roll is a word the

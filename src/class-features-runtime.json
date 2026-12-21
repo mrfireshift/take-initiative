@@ -35363,11 +35363,11 @@
           "19": 9,
           "20": 9
         },
-        "detail": "Il Paladino e gli alleati entro il raggio aggiungono il modificatore di Carisma ai tiri salvezza, minimo +1. Il Paladino deve essere cosciente; il bonus resta un reminder e non modifica i tiri.",
+        "detail": "Il Paladino cosciente e gli alleati entro il raggio aggiungono ai tiri salvezza il suo modificatore di Carisma, minimo +1. Se le aure si sovrappongono vale il bonus maggiore.",
         "targetEffect": {
           "conditionName": "Bonus ai tiri salvezza",
           "effectKind": "buff",
-          "detail": "Aggiungi manualmente il modificatore di Carisma del Paladino ai tiri salvezza; bonus minimo +1.",
+          "detail": "I tiri salvezza in scheda includono il bonus più alto fra le Aure di Protezione attive con Carisma noto.",
           "targeting": {
             "filter": "friendly",
             "includeCaster": true
@@ -35903,11 +35903,11 @@
           "19": 9,
           "20": 9
         },
-        "detail": "Il Paladino e gli alleati entro il raggio non possono essere spaventati finché il Paladino è cosciente. Non rimuove automaticamente una condizione Spaventato già applicata.",
+        "detail": "Il Paladino e gli alleati entro il raggio non possono essere spaventati finché il Paladino è cosciente. La paura già presente resta sospesa e la durata continua a scorrere.",
         "targetEffect": {
           "conditionName": "Immunità a Spaventato",
           "effectKind": "buff",
-          "detail": "Reminder: il bersaglio non può essere spaventato finché il Paladino è cosciente; non rimuovere condizioni esistenti automaticamente.",
+          "detail": "Impedisce nuove paure e sospende quelle in corso mentre il Paladino è cosciente.",
           "targeting": {
             "filter": "friendly",
             "includeCaster": true
