@@ -1,3 +1,4 @@
+import { ARCANE_SHOT, EVER_READY } from "./classProgression.js";
 import { ID } from "./constants.js";
 import { abilityModifier, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { getClassFeatureResourcePool, getEnabledClassFeatures, classFeatureResourceStatus } from "./classFeatureCatalog.js";
@@ -17,13 +18,15 @@ export const RELENTLESS=MASTER+"implacabile";
 export const KNOW=MASTER+"conosci-il-tuo-nemico";
 const metaOf=item=>item?.metadata?.[ID+"/meta"] || {};
 
-export function relentlessOperation(item) {
+export function relentlessOperation(item,id=RELENTLESS) {
+  if (![RELENTLESS,EVER_READY].includes(id)) return null;
+  const poolId=id===EVER_READY ? ARCANE_SHOT+"-usi" : SUPERIORITY;
   const {initiativeCard:card,classFeatureState}=metaOf(item);
-  if (!card || !getEnabledClassFeatures(card).some(f=>f.id===RELENTLESS)) return null;
-  const feature={resourceCosts:[{poolId:SUPERIORITY,amount:1}]};
+  if (!card || !getEnabledClassFeatures(card).some(f=>f.id===id)) return null;
+  const feature={resourceCosts:[{poolId,amount:1}]};
   if (classFeatureResourceStatus(feature,card,classFeatureState).entries[0]?.current!==0) return null;
-  return {type:"class-feature:adjust-resource",sourceId:item.id,operationId:RELENTLESS+"-"+item.id,
-    pool:getClassFeatureResourcePool(SUPERIORITY),characterBuild:card.characterBuild,adjustment:{delta:1},requireEmpty:true};
+  return {type:"class-feature:adjust-resource",sourceId:item.id,operationId:id+"-"+item.id,
+    pool:getClassFeatureResourcePool(poolId),characterBuild:card.characterBuild,adjustment:{delta:1},requireEmpty:true};
 }
 
 export const comparisons={hp:"PF",ac:"CA",str:"For",dex:"Des",con:"Cos",level:"Livelli di classe",fighter:"Livelli da Guerriero"};

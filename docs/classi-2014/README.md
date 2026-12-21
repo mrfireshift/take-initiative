@@ -4,7 +4,7 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11, M0–M10 e G1–G5c
+## Risultato dopo C0–C2, W1–W11, M0–M10 e G1–G6a
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
@@ -16,9 +16,9 @@ I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il 
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Guerriero · G1–G5c completati
+### Guerriero · G1–G6a completati
 
-Il [piano del Guerriero](Completamento-Guerriero.md) copre gli otto archetipi. G1–G5 completano la classe base, gli stili, il Campione, il Maestro di Battaglia e il Cavaliere Mistico. Le regole condivise comprendono gli attacchi extra, gli aumenti di caratteristica, le prove senza competenza, le manovre e le scelte di magia del Mistificatore Arcano. Segue l’Arciere Arcano.
+Il [piano del Guerriero](Completamento-Guerriero.md) copre gli otto archetipi. G1–G5 completano la classe base, gli stili, il Campione, il Maestro di Battaglia e il Cavaliere Mistico. Le regole condivise comprendono gli attacchi extra, gli aumenti di caratteristica, le prove senza competenza, le manovre e le scelte di magia del Mistificatore Arcano. G6a collega conoscenze, Tiro Curvo e recuperi dell’Arciere Arcano. Seguono gli effetti delle frecce.
 
 ### Warlock · stato corrente
 

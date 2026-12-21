@@ -19,7 +19,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G3 | Completato | Campione. Verificare soglie di critico, prove, secondo stile e recupero dei PF. |
 | G4 | Completato (G4a–G4e) | Maestro di Battaglia. Riprovare le 16 manovre PHB, i dadi, le CD e i recuperi. Includere le opzioni di Tasha e le interazioni con i talenti. |
 | G5 | Completato (G5a–G5c) | Cavaliere Mistico. Controllare armi legate, magia, attacchi bonus e spostamento. |
-| G6 | Aperto | Arciere Arcano. Verificare scelte, effetti e recuperi. |
+| G6 | G6a completato | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Aperto | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
 | G8 | Aperto | Samurai. Vantaggio, competenze, PF temporanei e turno aggiuntivo. |
 | G9 | Aperto | Cavaliere Runico e Guerriero Psionico in interventi distinti. |
@@ -99,3 +99,9 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - Dal 10° il colpo con arma applica [Colpo Mistico](../../src/eldritchStrike.js). Un nuovo colpo dello stesso Guerriero rinnova il segno fino alla fine del suo prossimo turno. Gli altri Guerrieri conservano i propri segni.
 - In Attacchi e nel pannello degli incantesimi il GM vede lo svantaggio prima di registrare il TS. Il primo esito, anche un successo senza danni, rimuove il segno per quel lanciatore. Per una magia risolta interamente al tavolo si può togliere il segno a mano. Un tiro per colpire con incantesimo non lo consuma.
 - [Prove](../../test/eldritchKnight.test.js) di rinnovo, critico, Schivata, più incantatori, TS individuale e d’area, Annulla e Magia da Guerra con Turbine di Spade. In Chrome nel VTT di prova un colpo di spada fa comparire lo svantaggio su Fiamma Sacra. Dopo il TS superato il segno è sparito e i PF sono rimasti a 22. Entrambe le build riuscite. Su 7696 test, Owlbear ne supera 7687 e ne salta 9, VTT ne supera 7695 e ne salta uno.
+
+## G6a · Arciere Arcano
+
+- In Modifica → Capacità scegli una competenza e un trucchetto delle [Conoscenze dell’Arciere Arcano](https://dnd5e.wikidot.com/fighter:arcane-archer). Il trucchetto entra nel libro. La scheda conta le frecce scelte fra le otto opzioni, da due al 3° a sei al 18°. I due usi di Tiro Arcano tornano al riposo breve o lungo. Dal 15° a riserva vuota conferma il tiro di iniziativa per recuperarne uno.
+- Dal 7° spunta Freccia Magica sull’arco corto o lungo. Le frecce superano le difese non magiche anche in linea. Dopo un tiro mancato con l’arco segnato scegli Tiro Curvo e un bersaglio diverso entro 18 m dal primo. Il secondo tiro usa l’azione bonus e conserva il conteggio degli attacchi. Per una freccia speciale o una risoluzione fuori turno resta disponibile il tiro isolato al tavolo.
+- [Prove delle scelte e del turno](../../test/arcaneArcher.test.js) e [delle resistenze](../../test/pcAttackMagicWeapon.test.js). In Chrome nel VTT di prova, Tiro Curvo dopo un tiro mancato con arco magico porta il secondo bersaglio da 30 a 22 PF e lascia il turno a un attacco su tre con bonus usato. Entrambe le build riuscite. Su 7699 test, Owlbear ne supera 7690 e ne salta 9, VTT ne supera 7698 e ne salta uno.

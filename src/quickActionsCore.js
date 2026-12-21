@@ -326,6 +326,7 @@ export function sanitizeQuickAction(value) {
         ? { monkWeapon:value.monkWeapon } : {}),
       ...(!save && value.monkWeapon!=="unarmed" && shortText(value.kenseiWeapon,60)
         ? {kenseiWeapon:shortText(value.kenseiWeapon,60),...(value.kenseiFixed===true ? {kenseiFixed:true} : {})} : {}),
+      ...(!save && value.range==="ranged" && value.magicArrow===true ? {magicArrow:true} : {}),
       ...(!save && value.monkWeapon!=="unarmed" && value.bondedWeapon===true ? {bondedWeapon:true} : {}),
       ...(!save && value.pactWeapon === true ? { pactWeapon: true } : {}),
     };

@@ -1,4 +1,10 @@
 // No catalog imports here. The catalog applies these overrides during initialization.
+export const ARCHER="guerriero-arciere-arcano";
+export const LORE=ARCHER+"-conoscenze-dell-arciere-arcano";
+export const ARCANE_SHOT=ARCHER+"-tiro-arcano";
+export const EVER_READY=ARCHER+"-tiro-sempre-pronto";
+export const MAGIC_ARROW=ARCHER+"-freccia-magica";
+export const CURVE=ARCHER+"-tiro-curvo";
 export const KNIGHT="guerriero-cavaliere-mistico-";
 export const BOND=KNIGHT+"arma-vincolata";
 export const CHARGE=KNIGHT+"carica-arcana";
@@ -50,6 +56,12 @@ const tashaFighter={defaultEnabled:false,classId:"guerriero",source:"tasha",sour
   trackingMode:"instant",targetMode:"self",activation:{primary:"passiva"},automationLevel:"assistita",
   runtimeSupport:{status:"not-automated",adapter:null,reason:"adapter-not-implemented"}};
 export const optionalFighterFeatures=[
+  ...[["arcana","Competenza in Arcano","skill"],["nature","Competenza in Natura","skill"],
+    ["druidcraft","Artificio druidico","cantrip"],["prestidigitation","Prestidigitazione","cantrip"]]
+    .map(([id,name,kind])=>({...tashaFighter,id:LORE+"-"+id,name,minimumLevel:3,subclassId:ARCHER,collection:"opzioni",
+      source:"xanathar",sourceLabel:"Guida Omnicomprensiva di Xanathar",page:28,parentFeatureId:LORE,
+      optionGroup:LORE+"-"+kind,description:kind==="skill"?"Competenza nelle prove della relativa abilità.":"Trucchetto aggiunto al libro.",
+      ...(kind==="cantrip"?{grantedCantrip:id}:{})})),
   {...tashaFighter,id:VERSATILITY,minimumLevel:4,collection:"opzioni",name:"Versatilità Marziale",
     description:"Quando il Guerriero ottiene un aumento di caratteristica può cambiare uno stile con un altro da Guerriero oppure sostituire una manovra conosciuta. Aggiorna una sola scelta in scheda."},
   ...[

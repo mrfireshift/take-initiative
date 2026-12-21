@@ -1,6 +1,6 @@
 import { RALLY, COMMAND } from "./battleMaster.js";
 import { spellCastWithOneAction } from "./spellCastPhaseCore.js";
-import { CHARGE, IMPROVED_MAGIC, WAR_MAGIC, BOND, SECOND_WIND, SURGE } from "./classProgression.js";
+import { CURVE, CHARGE, IMPROVED_MAGIC, WAR_MAGIC, BOND, SECOND_WIND, SURGE } from "./classProgression.js";
 import { ID } from "./constants.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { classFeatureConditionInstance, characterClassLevel } from "./classFeatureCore.js";
@@ -180,6 +180,14 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
   if (!own) return {reason:"Solo nel turno del personaggio."};
   if (outside || attack?.source || attack?.save || attack?.spell || attack?.cantrip || attack?.mode)
     return {reason:"Un incantesimo, una reazione o un attacco isolato non sono l’azione Attacco."};
+  if (mode==="curve") {
+    const last=meta.pcAttackState?.lastAttack;
+    if (state.bonus) return {reason:"Azione bonus già usata."};
+    if (!has(card,CURVE) || !last?.magicArrow || last.turnKey!==state.turnKey || last.outcome!=="miss" || last.quickActionId!==attack.id)
+      return {reason:"Serve una freccia magica appena mancata con lo stesso arco."};
+    if (last.targetId===targetId) return {reason:"Scegli un bersaglio diverso entro 18 m dal primo."};
+    return {label:"Tiro Curvo · bonus entro 18 m dal primo bersaglio",next:{...state,bonus:"curve",immediate:false}};
+  }
   if (mode==="war" || mode==="war-table") {
     const improved=has(card,IMPROVED_MAGIC);
     if ((!improved && !has(card,WAR_MAGIC)) || attack?.monkWeapon==="unarmed" || [ARMS,BOLT].includes(attack?.id))
@@ -248,7 +256,7 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
 }
 
 export function monkAttackChoices(item, turnState, attack) {
-  return ["attack","surge","bonus","flurry","fueled","sun","war","war-table"].flatMap(id => {
+  return ["attack","surge","bonus","flurry","fueled","sun","war","war-table","curve"].flatMap(id => {
     const plan = monkAttackPlan(item,turnState,attack,id);
     return plan.reason ? [] : [{id,label:plan.label}];
   });

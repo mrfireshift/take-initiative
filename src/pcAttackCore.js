@@ -6,6 +6,7 @@
 // Phase 3A adds the activations on a hit (pcAttackActivationCatalog.js): the class feature's resource, its die,
 // its save and its pill, committed with the attack.
 import { invocationRuleId } from "./warlockOptions.js";
+import { MAGIC_ARROW } from "./classProgression.js";
 import { ELDRITCH_STRIKE, spendEldritchMark } from "./eldritchStrike.js";
 import { ID } from "./constants.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
@@ -1446,10 +1447,13 @@ export function fireSnakeStrike(action, sourceItem, round) {
   return {...action,reachFeet:(action.reachFeet || 5)+10,components:[{...base,type:"fire"},...other]};
 }
 
+export function pcAttackMagicArrow(action,card) {
+  return action?.magicArrow===true && action.range==="ranged" && getEnabledClassFeatureIds(card || {}).has(MAGIC_ARROW);
+}
 function withPactMagic(action, sourceItem, round) {
   action = fireSnakeStrike(action, sourceItem, round);
   const card = sourceItem?.metadata?.[META_KEY]?.initiativeCard;
-  return pcAttackPactWeapon(action, card) || pcAttackKiWeapon(action, card) ? { ...action, magical: true } : action;
+  return pcAttackPactWeapon(action, card) || pcAttackKiWeapon(action, card) || pcAttackMagicArrow(action,card) ? { ...action, magical: true } : action;
 }
 
 export function pcAttackKiWeapon(action, card) {
@@ -1945,6 +1949,7 @@ export function buildPcAttackMutation({
   const state = {
     version: PC_ATTACK_STATE_VERSION,
     lastAttack: {
+      ...(pcAttackMagicArrow(attack,sourceMeta.initiativeCard) && !attack.mode && !useReaction ? {magicArrow:true} : {}),
       attackInstanceId, quickActionId: attack.id, targetId: targetItem.id, outcome, ...(attack.cantrip ? { spellId: attack.cantrip.spellId } : {}),
       ...(attack.spell ? { spellId: attack.spell.spellId } : {}), ...(turn ? { round: turn.round, turnKey: turn.turnKey } : {}),
     },
@@ -2224,7 +2229,7 @@ export function buildPcAttackMutation({
         ...burstRows.filter((row) => row.change.changed && row.item.id !== sourceItem.id).map((row) => targetProfileAssert(row.item)),
       ],
       // A use counted per turn belongs to the turn the GM saw: a turn change before the commit refuses it.
-      ...(newUses.length || activationPlan.uses.length ? { sceneMetadataPreconditions: [
+      ...(newUses.length || activationPlan.uses.length || monkMode==="curve" ? { sceneMetadataPreconditions: [
         { key: STATE_KEY, field: "round", value: turnState?.round },
         { key: STATE_KEY, field: "current", value: turnState?.current },
       ] } : {}),
@@ -2603,7 +2608,8 @@ export function pcAttackAreaPreview({
   action, spellId = "", attackMode = "", sourceItem = null, members = [], amounts = {}, riders = [], extras = [], modeAmount = "", turnState = null,
   damageReactions = [],
 } = {}) {
-  const attack = pcAttackResolvedAction(action, spellId, attackMode);
+  const raw = pcAttackResolvedAction(action, spellId, attackMode);
+  const attack = pcAttackMagicArrow(raw,sourceItem?.metadata?.[META_KEY]?.initiativeCard) ? {...raw,magical:true} : raw;
   if (!attack?.area) return { ready: false, blocker: "Non è un attacco ad area.", rows: [], total: 0 };
   const card = sourceItem?.metadata?.[META_KEY]?.initiativeCard || {};
   const chosen = (Array.isArray(members) ? members : []).filter((member) => member?.item);
@@ -2678,7 +2684,8 @@ export function buildPcAttackAreaMutation({
   if (!isBossActionCreature(sourceItem)) throw new Error("L'attaccante deve essere un token creatura reale.");
   if (!attackInstanceId || typeof attackInstanceId !== "string") throw new Error("Identità dell'attacco mancante.");
   if (!pcAttackAction(action)) throw new Error("Azione rapida di attacco non valida.");
-  const attack = pcAttackResolvedAction(action, spellId, attackMode);
+  const raw = pcAttackResolvedAction(action, spellId, attackMode);
+  const attack = pcAttackMagicArrow(raw,sourceItem.metadata?.[META_KEY]?.initiativeCard) ? {...raw,magical:true} : raw;
   if (!attack?.area) throw new Error("Non è un attacco ad area: riapri l'attacco.");
   const list = Array.isArray(members) ? members : [];
   if (!list.length) throw new Error("Scegli le creature dell'area.");

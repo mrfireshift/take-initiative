@@ -34,6 +34,7 @@ import { getEffectsMutationSceneContext, runEffectsMutation, requireAppliedEffec
 import { currentSceneEpoch, isCurrentSceneEpoch } from "./sceneEpoch.js";
 import { withBossLinkDefenses } from "./bossLinkResistanceCore.js";
 import { agathysVisual, auraVisual, fireShieldVisual, planarVisual, retributionVisual } from "./partySecondary.js";
+import { CURVE } from "./classProgression.js";
 import { FEATURE_SPENT_META_KEY } from "./embersVisualRehydrationCore.js";
 import { getPcAttackRider } from "./pcAttackRiderCatalog.js";
 import { planSpellSlotSpend, spellSlotSpendOperation } from "./spellSlotSpendCore.js";
@@ -315,6 +316,12 @@ export function createPcAttackRuntime({
         .filter(([item,raw])=>item && item!==raw).map(([item])=>item.id);
       // CAP-LINK: the creatures whose links this attack may end (a Compelled Duel on another creature).
       const linkItems=(await api.scene.items.getItems()).filter(item=>isBossActionCreature(item));
+      if (request.monkMode==="curve") {
+        const first=scope.item.metadata?.[ID+"/meta"]?.pcAttackState?.lastAttack?.targetId;
+        if (!first || first===targetId) throw new Error("Scegli un bersaglio diverso dal primo.");
+        const nearby=await getPcAttackNearby({sourceId,centerId:first,radiusFeet:60});
+        if (!nearby.includes(targetId)) throw new Error("Tiro Curvo richiede un altro bersaglio entro 18 m dal primo.");
+      }
       if(!scope.isCurrent()) throw new Error("Scena cambiata: riapri l'attacco.");
       const attackInstanceId=request.attackInstanceId || newId();
       const decisionKey=JSON.stringify({sourceId,actionId,targetId,outcome:request.outcome || "",
@@ -441,6 +448,12 @@ export function createPcAttackRuntime({
         struckBy.push(planar);
         void api.scene.items.updateItems([scope.item.id],rows=>{ if(rows[0]) rows[0].metadata[FEATURE_SPENT_META_KEY]=planar.spends; })
           .catch(error=>console.warn("[pc-attack] planar mark:",error?.message || error));
+      }
+      if (request.monkMode==="curve" && result.duplicate!==true && scope.isCurrent() && ["hit","critical"].includes(request.outcome)) {
+        const first=scope.item.metadata?.[ID+"/meta"]?.pcAttackState?.lastAttack?.targetId;
+        void Promise.resolve().then(()=>emitFeature({featureId:CURVE,casterId:sourceId,targetIds:[first,targetItem.id],
+          eventId:attackInstanceId+":"+CURVE,lifecycleId:attackInstanceId+":"+CURVE,sceneEpoch:scope.epoch,impactIds:[targetItem.id]}))
+          .catch(error=>console.warn("[pc-attack] Tiro Curvo:",error?.message || error));
       }
       // Seeking Arrow has no attack roll: it reaches its creature whatever the save says, as long as it does something.
       const seeking=featureScores.find(entry=>entry.id===plan.causality.mode?.id)?.id;

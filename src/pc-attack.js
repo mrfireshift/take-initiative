@@ -18,7 +18,7 @@ import { PC_ATTACK_OUTCOME_LABELS, MAX_PC_ATTACK_EXTRAS, pcAttackPreview, pcAtta
   pcAttackCantripDiceFor, pcAttackCantripIds, pcAttackResolvedAction, pcAttackOutcomesFor, pcAttackSaveLabel, pcAttackDamageFactor,
   pcAttackCantripPillLabels, pcAttackWeaponCantripOptions, pcAttackActionWeaponCantripIds, pcAttackQuiveringPalm,
   pcAttackModeOptions, pcAttackAreaPreview, pcAttackAreaRowDamage, pcAttackActionPanelCantripIds, pcAttackSpellIds, pcAttackWithSpellType, pcAttackOpenSpellCast, pcAttackReadiedRelease,
-  pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackWeaponBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackPactHint, pcAttackPactWeapon, pcAttackKiWeapon, fireSnakeStrike, pcAttackDefenseText,
+  pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackWeaponBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackPactHint, pcAttackPactWeapon, pcAttackMagicArrow, pcAttackKiWeapon, fireSnakeStrike, pcAttackDefenseText,
   pcAttackRollBonus, pcAttackSaveDC } from "./pcAttackCore.js";
 import { commandStrike, pushingAttack, adjustedRoll } from "./battleMaster.js";
 import { weaponCritical } from "./fighterCore.js";
@@ -3203,12 +3203,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(!button) return;
     const pact=pcAttackPactWeapon(presentation?.action,attackerCard());
     const ki=pcAttackKiWeapon(presentation?.action,attackerCard());
-    const on=pact || ki || presentation?.action?.magical===true;
+    const arrow=pcAttackMagicArrow(presentation?.action,attackerCard());
+    const on=pact || ki || arrow || presentation?.action?.magical===true;
     button.setAttribute("aria-pressed",String(on));
-    button.disabled=busy || invalidated || pact || ki || isMissileReturn(presentation?.action?.id);
-    button.title=ki?(presentation?.action?.kenseiWeapon?"Tutt’Uno con la Lama · arma da kensei magica.":"Colpi Ki Potenziati · colpo senz’armi magico."):pact?"Arma del patto · modifica il legame nella scheda.":on?"Arma magica: supera le difese ai danni non magici. La scheda lo ricorda; clic per toglierlo."
+    button.disabled=busy || invalidated || pact || ki || arrow || isMissileReturn(presentation?.action?.id);
+    button.title=arrow?"Freccia Magica · modifica l’arco nella scheda.":ki?(presentation?.action?.kenseiWeapon?"Tutt’Uno con la Lama · arma da kensei magica.":"Colpi Ki Potenziati · colpo senz’armi magico."):pact?"Arma del patto · modifica il legame nella scheda.":on?"Arma magica: supera le difese ai danni non magici. La scheda lo ricorda; clic per toglierlo."
       :"Arma magica? Clic per segnarla: la scheda lo ricorda per i prossimi attacchi.";
-    const text=ki?button.title:pact?pcAttackPactHint(presentation.action,attackerCard(),!!(draft && chosenWeaponCantrip(draft))
+    const text=ki || arrow?button.title:pact?pcAttackPactHint(presentation.action,attackerCard(),!!(draft && chosenWeaponCantrip(draft))
       || !!(presentation.turnState?.order?.length && isOffTurn(presentation.turnState,sourceId))):on?"":pcAttackMagicHint(presentation?.action,attackerCard());
     if(hint){hint.textContent=text;hint.hidden=!text;}
   }

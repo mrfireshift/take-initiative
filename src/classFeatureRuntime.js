@@ -1857,13 +1857,13 @@ export function prepareSpellThiefFeatureActivation({
   };
 }
 
-export async function regainSuperiority(sourceId) {
+export async function regainSuperiority(sourceId,featureId) {
   const sceneEpoch=currentSceneEpoch();
   const [actor]=await OBR.scene.items.getItems([sourceId]);
-  const operation=relentlessOperation(actor);
-  if (!operation || !isCurrentSceneEpoch(sceneEpoch)) throw new Error("Implacabile richiede il tiro di iniziativa e la riserva vuota.");
+  const operation=relentlessOperation(actor,featureId);
+  if (!operation || !isCurrentSceneEpoch(sceneEpoch)) throw new Error("Servono il tiro di iniziativa e la riserva vuota.");
   requireAppliedEffectsMutation(await runEffectsMutation([operation],{
-    kind:"class-feature",label:"Implacabile",targetIds:[sourceId],sceneEpoch}));
+    kind:"class-feature",label:featureId?getClassFeatureDefinition(featureId).name:"Implacabile",targetIds:[sourceId],sceneEpoch}));
 }
 
 export async function resolveMonkPrivilege(sourceId,featureId,instanceId) {

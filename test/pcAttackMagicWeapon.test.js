@@ -81,9 +81,16 @@ test("Piercing Arrow from a magic bow: the line's creatures take it in full", ()
   const bow = { version: 2, id: "bow", label: "Arco lungo", kind: "attack", targetMode: "selection", range: "ranged", components: [{ id: "c1", type: "piercing", formula: "1d8+3" }] };
   const area = (action) => pcAttackAreaPreview({ action, attackMode: arrow, sourceItem: archer,
     members: [{ item: devil, outcome: "failed" }], amounts: { c1: 9 }, modeAmount: 4 });
+  for (const [magicArrow,expected] of [[true,9],[false,4]]) {
+    const args={action:{...bow,magicArrow},sourceItem:archer,targetItem:devil,outcome:"hit"};
+    assert.equal(pcAttackPreview({...args,amounts:{c1:9}}).total,expected);
+    const plan=buildPcAttackMutation({...args,componentAmounts:{c1:9},attackInstanceId:"arrow",expectedDefenses:damageDefensesForItem(devil,META)});
+    assert.equal(plan.damageComponents[0].amount,expected);
+  }
   const plain = area(bow);
   assert.equal(plain.rows.length, 1, plain.blocker);
   assert.deepEqual(plain.rows[0].defenseCounts.map((row) => [row.type, row.before, row.after]), [["piercing", 13, 6]], "the die adds to the piercing");
+  assert.equal(area({...bow,magicArrow:true}).rows[0].total,13);
   const magic = area({ ...bow, magical: true }).rows[0];
   assert.equal(magic.total, 13);
   assert.equal(pcAttackAreaRowDamage(magic).reason, "Res. perforanti (non magici né d'argento) · superata (arma magica)");

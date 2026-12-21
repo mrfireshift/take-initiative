@@ -50,7 +50,14 @@ function subclassSpells(profile, classes) {
 // The spells the subclasses of the build give for good, up to the class level reached:
 // [{ spellId, classId, source, classLevel }].
 export function subclassGrantedSpells(profile) {
-  return subclassSpells(profile, GRANTING_CLASSES);
+  const spells=subclassSpells(profile, GRANTING_CLASSES);
+  if (profile?.characterBuild?.some?.(row=>row.classId==="guerriero")) {
+    for (const feature of getEnabledClassFeatures(profile)) {
+      if (feature.grantedCantrip && !spells.some(s=>s.spellId===feature.grantedCantrip))
+        spells.push({spellId:feature.grantedCantrip,classId:feature.classId,source:"Arciere Arcano",classLevel:feature.minimumLevel});
+    }
+  }
+  return spells;
 }
 
 // The spells a warlock's patron adds to the list the warlock chooses from. Their table goes by spell level, not

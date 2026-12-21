@@ -142,7 +142,7 @@ import { KNOW, RELENTLESS, comparisons, compareEnemy, maneuverForm, relentlessOp
 import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
-import { BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
+import { MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
 import { monkExpansionCoverage } from "./monkCoverage.js";
 import { phbCoverage } from "./phbCoverage.js";
 import { classChoiceStatus, adeptWarnings } from "./classChoiceCore.js";
@@ -3567,6 +3567,10 @@ function renderClassFeatures() {
           appendFeatureControl(button);
           appendFeatureControl(result);
         }
+        if (isGM && feature.id===EVER_READY) {
+          appendFeatureControl(classFeatureButton("Ho tirato iniziativa · +1 Tiro Arcano","Solo a riserva vuota",
+            ()=>regainSuperiority(item.id,EVER_READY),"Recuperato un Tiro Arcano.",!relentlessOperation(item,EVER_READY)));
+        }
         if (isGM && feature.id===RELENTLESS) {
           appendFeatureControl(classFeatureButton("Ho tirato iniziativa · +1 dado","Solo a riserva vuota",
             ()=>regainSuperiority(item.id),"Recuperato un dado di superiorità.",!relentlessOperation(item)));
@@ -4524,6 +4528,12 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
   const styleLabel=makeLabel("Stile · solo se manca nel totale",styleSelect);
   const monkLabel = makeLabel("Arti Marziali", monkWeapon);
   monkLabel.title = "Spada corta o arma semplice da mischia senza le proprietà pesante e a due mani.";
+  const arrow=document.createElement("input");
+  arrow.type="checkbox";
+  arrow.dataset.quickActionField="magicArrow";
+  arrow.checked=current.magicArrow===true;
+  const arrowLabel=makeLabel("Freccia Magica · arco corto o lungo",arrow);
+  arrowLabel.title="Rende magiche le frecce contro resistenze e immunità. Dopo un tiro mancato puoi scegliere Tiro Curvo in Attacchi.";
   const bonded=document.createElement("input");
   bonded.type="checkbox";
   bonded.dataset.quickActionField="bondedWeapon";
@@ -4570,6 +4580,7 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
     dedicated.disabled = !draftEnabledFeatureIds.has(DEDICATED);
     dedicated.hidden = dedicated.disabled && !dedicated.selected;
     monkLabel.hidden = attackBonusLabel.hidden || !collectCharacterBuildEditor().some(c => c.classId === "monaco");
+    arrowLabel.hidden=attackBonusLabel.hidden || sourceSelect.value!=="ranged" || !draftEnabledFeatureIds.has(MAGIC_ARROW);
     bondLabel.hidden=attackBonusLabel.hidden || !draftEnabledFeatureIds.has(BOND);
     pactLabel.hidden = attackBonusLabel.hidden || !draftEnabledFeatureIds.has("warlock-dono-del-patto-patto-della-lama");
     const suggestion = attackBonusInput.value.trim() || monsterFields.save
@@ -4593,7 +4604,7 @@ function buildQuickActionEditorRow(action = null, { attack: attackRow = false } 
     kindLabel,
     sourceLabel,
     attackBonusLabel,
-    pactLabel, bondLabel,
+    pactLabel, bondLabel, arrowLabel,
     monkLabel, styleLabel,
     typeKenseiLabel, fixedKenseiLabel,
     targetLabel,
@@ -5514,6 +5525,7 @@ function collectQuickActions() {
         ...(field("kenseiWeapon")?.value ? {kenseiWeapon:field("kenseiWeapon").value,kenseiFixed:field("kenseiFixed")?.checked} : {}),
         ...(field("monkWeapon")?.value ? { monkWeapon: field("monkWeapon").value } : {}),
         ...(field("pactWeapon")?.checked ? { pactWeapon: true } : {}),
+        ...(field("magicArrow")?.checked ? {magicArrow:true} : {}),
         ...(field("bondedWeapon")?.checked ? {bondedWeapon:true} : {}),
       };
     }
