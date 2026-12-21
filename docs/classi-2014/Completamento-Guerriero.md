@@ -17,7 +17,7 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 | G1 | Completato | Risorse, PF, secondo tiro del TS, aumenti e conteggio degli attacchi per azione. |
 | G2 | Completato | Sei stili PHB condivisi. Controllare CA, danni, reazioni e bonus già inclusi. |
 | G3 | Completato | Campione. Verificare soglie di critico, prove, secondo stile e recupero dei PF. |
-| G4 | G4a–G4b completati | Maestro di Battaglia. Riprovare le 16 manovre PHB, i dadi, le CD e i recuperi. Includere le opzioni di Tasha e le interazioni con i talenti. |
+| G4 | G4a–G4c completati | Maestro di Battaglia. Riprovare le 16 manovre PHB, i dadi, le CD e i recuperi. Includere le opzioni di Tasha e le interazioni con i talenti. |
 | G5 | Aperto | Cavaliere Mistico. Controllare armi legate, magia, attacchi bonus e spostamento. |
 | G6 | Aperto | Arciere Arcano. Verificare scelte, effetti e recuperi. |
 | G7 | Aperto | Cavaliere Errante. Marchio, protezione, reazioni e cavalcatura. |
@@ -60,3 +60,9 @@ Le 93 voci contano i record di [catalogo](../../src/classFeatureCatalog.js), inc
 - In [Attacchi](../../src/pcAttackActivationCatalog.js) 15 manovre. Finta, Affondo, Replica, Prepararsi e Lancio Rapido impegnano le risorse anche sul mancato. Conferma la proprietà da lancio. Con il controllo del movimento acceso, Prepararsi può scattare all’ingresso in portata anche dopo Disimpegno. Verifica la visibilità al tavolo.
 - Per Attacco Preciso è disponibile il calcolo del tiro corretto. Per Attacco con Spinta si sceglie la distanza. Per Colpo Afferrante risolvi la prova contrapposta con il dado mostrato e conferma l’esito per applicare la presa.
 - [Prove](../../test/maneuverAttacks.test.js) di vincoli, reazione, azione bonus ed esiti. In Chrome nel VTT di prova una finta mancata porta i dadi da 5 a 4 e impegna il bonus. Entrambe le build riuscite. Su 7679 test, Owlbear ne supera 7670 e ne salta 9, VTT ne supera 7678 e ne salta uno.
+
+## G4c · Prove e Scambio
+
+- Per Imboscata, Presenza Autoritaria e Valutazione Tattica inserisci il totale della prova e il dado di superiorità. Scheda e console mostrano la somma. Per l’iniziativa usa quel totale al momento di ordinare il gruppo. Imboscata richiede di poter agire.
+- Per [Scambio](../../src/battleMaster.js) seleziona la creatura consenziente, conferma lo spazio e scegli chi guadagna CA fino all’inizio del prossimo turno del Guerriero. Verifica al tavolo i 1,5 m disponibili se il controllo del movimento è spento o non risponde. Il tracker addebita il costo solo a chi usa la manovra. I due spostamenti non provocano attacchi di opportunità.
+- [Prove](../../test/battleMaster.test.js) di distanza, incapacità, turno, movimento residuo, CA e Annulla di posizioni, movimento e risorse. In Chrome nel VTT di prova Imboscata mostra 19 da 13 + 6 e Scambio inverte le posizioni, aggiunge 5 alla CA del compagno e consuma 1,5 m. Entrambe le build riuscite. Su 7681 test, Owlbear ne supera 7672 e ne salta 9, VTT ne supera 7680 e ne salta uno.

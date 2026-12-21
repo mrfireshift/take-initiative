@@ -325,6 +325,21 @@ function classFeatureNotice(message) {
   }
 }
 
+// Same local movement snapshot as the floor transfer. With tracking off the table confirms the cost.
+async function requireSwapMovement(turnKey) {
+  const channel=ID+"/speed-state";
+  const snapshot=await new Promise(resolve=>{
+    const finish=data=>{clearTimeout(timer); off(); resolve(data);};
+    const timer=setTimeout(()=>finish(null),400);
+    const off=OBR.broadcast.onMessage(channel,({data})=>{
+      if (data?.type==="speed-state" && data.snapshot?.turnKey===turnKey) finish(data.snapshot);
+    });
+    void OBR.broadcast.sendMessage(channel,{type:"request-speed-state",turnKey},{destination:"LOCAL"}).catch(()=>finish(null));
+  });
+  if (snapshot?.available && (snapshot.blocked || snapshot.remainingMeters<1.5))
+    throw new Error("Scambio richiede 1,5 m di movimento residuo.");
+}
+
 async function resolveTargetIds(sourceId, feature, requestedTargetIds, characterBuild = []) {
   const targeting = classFeatureTargeting(feature, characterBuild);
   if (targeting.mode === "self" || targeting.mode === "aura") return [sourceId];
@@ -2039,6 +2054,8 @@ export async function activateClassFeature({
   burst = null,
   renewInstanceId = "",
   weaponId = "",
+  checkTotal,
+  armorRecipient,
   sourceId,
   featureId,
   targetIds,
@@ -2398,15 +2415,24 @@ export async function activateClassFeature({
       },
     },
   }];
-  const maneuver=maneuverPlan(feature,profile,value,sourceItem,currentById.get(resolvedTargetIds[0]),turnState.state);
+  const maneuver=maneuverPlan(feature,profile,value,sourceItem,currentById.get(resolvedTargetIds[0]),turnState.state,{checkTotal,armorRecipient});
+  if (maneuver.moves) {
+    await requireSwapMovement(maneuver.turnActions.turnKey);
+    const [live,now]=await Promise.all([OBR.scene.items.getItems(maneuver.moves.map(m=>m.targetId)),currentTurnState()]);
+    if (now.turnKey!==turnState.turnKey || maneuver.moves.some((move,i)=>{
+      const point=live.find(item=>item.id===move.targetId)?.position;
+      const original=maneuver.moves[1-i].position;
+      return !point || point.x!==original?.x || point.y!==original?.y;
+    })) throw new Error("Turno o posizione cambiati. Ripeti Scambio.");
+  }
   if (maneuver.temp) temporaryHpApplications.push(...maneuver.temp);
   const monk = monkBonusPlan(sourceItem, turnState.state, feature.id);
   if (monk?.reason) throw new Error(monk.reason);
-  if (monk) {
+  if (monk || maneuver.turnActions) {
     const meta = sourceItem.metadata?.[META_KEY] || {};
     metadataPatches[0].fields.pcAttackState = {
       mode:"set", expected:metadataFieldExpectation(meta, "pcAttackState"),
-      value:{...meta.pcAttackState, version:1, monkTurn:monk.next},
+      value:{...meta.pcAttackState, version:1, ...(monk?{monkTurn:monk.next}:{turnActions:maneuver.turnActions})},
     };
   }
   const gainedIds = [];
@@ -2495,7 +2521,7 @@ export async function activateClassFeature({
           type: "static-zone:remove-ended",
           selectors: [{ casterId: sourceItem.id }],
         }]
-        : [],
+        : (maneuver.moves || []).map(move=>({...move,operationId:instanceId+"-"+move.targetId})),
     },
   );
   requireAppliedEffectsMutation(classFeatureMutation);
@@ -2563,6 +2589,7 @@ export async function activateClassFeature({
     state: activation.state,
     targetIds: resolvedTargetIds,
     autoResults,
+    ...(maneuver.checkResult!=null?{checkResult:maneuver.checkResult}:{}),
     ...reactionResult(reaction),
   };
 }

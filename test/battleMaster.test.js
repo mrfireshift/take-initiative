@@ -105,6 +105,71 @@ test("G4a · la console consegna il dado all’esecutore e lo include nel contro
   await assert.rejects(runtime.executePcAttack({...request,commandRoll:6}),/decisioni/);
 });
 
+const swap=MANEUVER+"-bait-and-switch";
+const checks=["ambush","commanding-presence","tactical-assessment"].map(id=>MANEUVER+"-"+id);
+const trained={...card(),enabledClassFeatureIds:[MANEUVER,swap,...checks]};
+test("G4c · le tre prove aggiungono un dado valido e Imboscata richiede di poter agire",async()=>{
+  await scene({initiativeCard:trained});
+  for (const id of checks) {
+    const feature=getClassFeatureDefinition(id);
+    const form=pcAttackFeatureForm(feature,{},trained);
+    const request=pcAttackFeatureRequest(feature,form,{value:3,checkTotal:"-1"},{sourceId:"f"});
+    assert.equal(form.selectionTargets,false);
+    assert.ok(pcAttackFeatureRequest(feature,form,{value:3,checkTotal:""},{sourceId:"f"}).error);
+    const result=await activateClassFeature(request.params);
+    assert.equal(result.checkResult,2);
+  }
+  assert.equal(die(),3);
+  await scene({initiativeCard:trained,hp:0});
+  await assert.rejects(activateClassFeature({sourceId:"f",featureId:checks[0],value:2,checkTotal:4}),/incapacitat/i);
+  assert.equal(die(),undefined);
+});
+test("G4c · Scambio, controllo della distanza, movimento e CA del compagno, Annulla di entrambi",async()=>{
+  const {consoleMovementCost}=await import("../src/pcAttackTurnDashCore.js");
+  const {buildSpeedCheckSnapshot}=await import("../src/speedCheckCore.js");
+  const run=()=>activateClassFeature({sourceId:"f",targetIds:["p"],featureId:swap,value:7,armorRecipient:"ally"});
+  const key="2:0:f";
+  const speed="com.thebigpicture.initiative/speed-state";
+  let remaining=0;
+  const off=sdk.broadcast.onMessage(speed,async({data})=>{
+    if(data.type==="request-speed-state") await sdk.broadcast.sendMessage(speed,{type:"speed-state",snapshot:{available:true,turnKey:key,remainingMeters:remaining}});
+  });
+  sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:1.5,unit:"m"}})};
+  sdk.scene.items.getItemBounds=async()=>null;
+  try {
+    await scene({initiativeCard:trained,pcAttackState:{turnActions:{turnKey:key,dashes:1}}});
+    await history.mountMovementHistoryWatcher();
+    items[1].position.x=500;
+    await assert.rejects(run(),/distanz|portata|raggio/i);
+    items[1].position.x=100;
+    await assert.rejects(run(),/movimento/);
+    remaining=3;
+    meta("p").hp=0;
+    await assert.rejects(run(),/incapacitat/i);
+    meta("p").hp=12;
+    await sdk.scene.setMetadata({"com.thebigpicture.initiative/state":{...turn,current:1}});
+    await assert.rejects(run(),/turno/);
+    await sdk.scene.setMetadata({"com.thebigpicture.initiative/state":turn});
+    assert.equal(die(),undefined);
+    await run();
+    assert.equal(die(),5);
+    assert.deepEqual(items.slice(0,2).map(i=>i.position.x),[100,0]);
+    assert.equal(targetArmorClassEffects(meta("p"))[0].bonus,7);
+    assert.equal(targetArmorClassEffects(meta("f")).length,0);
+    assert.equal(meta("f").pcAttackState.turnActions.dashes,1);
+    assert.equal(consoleMovementCost(items[1],key),0);
+    assert.equal(consoleMovementCost(items[0],"3:0:f"),0);
+    const actionCostMeters=consoleMovementCost(items[0],key);
+    assert.equal(actionCostMeters,1.5);
+    assert.equal(buildSpeedCheckSnapshot({speedMeters:9,cycleMeters:3,actionCostMeters}).remainingMeters,4.5);
+    await undo();
+    assert.deepEqual(items.slice(0,2).map(i=>i.position.x),[0,100]);
+    assert.equal(consoleMovementCost(items[0],key),0);
+    assert.equal(die(),undefined);
+    assert.equal(targetArmorClassEffects(meta("p")).length,0);
+  } finally { off(); delete sdk.scene.items.getItemBounds; delete sdk.scene.grid; }
+});
+
 test("G4a · Conosci il tuo nemico, due confronti senza esporre i valori del bersaglio",()=>{
   const compare=(other,keys)=>compareEnemy({initiativeCard:card(),hp:14},other,keys);
   assert.deepEqual(compare({initiativeCard:{armorClass:13},hp:28},["hp","ac"]),["PF superiori","CA inferiore"]);

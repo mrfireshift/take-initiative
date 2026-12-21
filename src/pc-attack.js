@@ -1883,7 +1883,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const runtime=overrides.featureRuntime || await import("./classFeatureRuntime.js");
       const result=await (request.args?runtime[request.fn](...request.args):runtime[request.fn](request.params));
       // "Capacità" agrees with every verb, whatever the feature's gender (il Tocco, l'Aura).
-      const done=request.done?request.done:request.fn==="deactivateClassFeature"?`Capacità ${form.kind==="toggle"?"disattivata":"terminata"}: ${name}.`
+      const done=result?.checkResult!=null?name+" · totale "+result.checkResult:request.done?request.done:request.fn==="deactivateClassFeature"?`Capacità ${form.kind==="toggle"?"disattivata":"terminata"}: ${name}.`
         :definition?.trackingMode==="instant" || form.label==="Usa"?`Capacità usata: ${name}.`:`Capacità attivata: ${name}.`;
       setStatus(result?.reaction?.spent && form.kind!=="reaction"?`${done} Reazione segnata.`:done,"ok");
       rememberEntry(entry.key);

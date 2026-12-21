@@ -1775,7 +1775,7 @@ async function runClassFeatureMutation(operation, successMessage) {
   status.dataset.tone = "";
   renderClassFeatures();
   try {
-    await operation();
+    const result=await operation();
     if (!sceneLifecycle.isCurrent(sceneOperation)) {
       status.textContent = "Scena cambiata: riapri la scheda.";
       status.dataset.tone = "error";
@@ -1787,7 +1787,7 @@ async function runClassFeatureMutation(operation, successMessage) {
       status.dataset.tone = "error";
       return;
     }
-    status.textContent = successMessage;
+    status.textContent = result?.checkResult!=null ? result.feature.name+" · totale "+result.checkResult : successMessage;
     status.dataset.tone = "success";
   } catch (error) {
     console.warn("[initiative-card] class feature:", error?.message || error);
@@ -3689,8 +3689,17 @@ function renderClassFeatures() {
               for (let n=1;n<=form.sides;n++) die.add(new Option(String(n),String(n)));
               appendFeatureControl(die);
             }
+            const extra=document.createElement(form.swap?"select":"input");
+            if (form.fields[1]) {
+              const field=form.fields[1];
+              extra.setAttribute("aria-label",field.label+" · "+feature.name);
+              if (form.swap) for (const option of field.options) extra.add(new Option("CA · "+option.label,option.value));
+              else { extra.type="number"; extra.placeholder=field.label; }
+              appendFeatureControl(extra);
+            }
             appendFeatureControl(classFeatureButton("Usa "+feature.name,form.note,
-              ()=>activateClassFeature({sourceId:item.id,featureId:feature.id,value:Number(die.value)}),feature.name+" · applicato."));
+              ()=>activateClassFeature({sourceId:item.id,featureId:feature.id,value:Number(die.value),
+                ...(form.check?{checkTotal:extra.value}:{}),...(form.swap?{armorRecipient:extra.value}:{})}),feature.name+" · applicato."));
           } else if (feature.id===SECOND_WIND) {
             const die = document.createElement("select");
             die.setAttribute("aria-label","Dado di Recuperare Energie");

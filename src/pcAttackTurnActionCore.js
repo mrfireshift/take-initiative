@@ -188,7 +188,7 @@ function dashStatePatch(sourceItem, turnKey, dashes, monkTurn) {
   const sourceMeta = sourceItem.metadata?.[META_KEY] || {};
   const current = sourceMeta[PC_ATTACK_STATE_FIELD];
   const state = { ...(current && typeof current === "object" ? structuredClone(current) : {}), version: PC_ATTACK_STATE_VERSION,
-    ...(dashes ? { [TURN_ACTIONS_STATE_KEY]: { turnKey, dashes } } : {}),
+    ...(dashes ? { [TURN_ACTIONS_STATE_KEY]: { ...(current?.[TURN_ACTIONS_STATE_KEY]?.turnKey===turnKey ? current[TURN_ACTIONS_STATE_KEY] : {}), turnKey, dashes } } : {}),
     ...(monkTurn ? { monkTurn } : {}) };
   return { id: sourceItem.id, fields: { [PC_ATTACK_STATE_FIELD]: { value: state, expected: bossMetadataSnapshot(sourceMeta, PC_ATTACK_STATE_FIELD) } } };
 }

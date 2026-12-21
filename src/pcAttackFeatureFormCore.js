@@ -380,7 +380,9 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
     const ids=(targetIds || []).filter(id=>id!==sourceId);
     if (form.selectionTargets && ids.length!==1) return {error:"Scegli un solo alleato."};
     if (form.fields.length && (!Number.isInteger(value) || value<1 || value>form.sides)) return {error:"Indica il risultato del dado."};
-    return {fn:"activateClassFeature",params:{sourceId,featureId:feature.id,targetIds:ids,...(form.fields.length?{value}:{})}};
+    if (form.check && !/^-?\d{1,3}$/.test(String(values.checkTotal))) return {error:"Inserisci il totale prima del dado."};
+    return {fn:"activateClassFeature",params:{sourceId,featureId:feature.id,targetIds:ids,...(form.fields.length?{value}:{}),
+      ...(form.swap?{armorRecipient:values.armorRecipient || "self"}:{}),...(form.check?{checkTotal:values.checkTotal}:{})}};
   }
   if (feature.id===SECOND_WIND || feature.id===QUICK_HEAL) {
     const value = Number(values.value);

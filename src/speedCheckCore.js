@@ -31,7 +31,7 @@ export function buildSpeedCheckSnapshot(state, enabled = true, movementLimited =
   const speedMeters = Math.max(0, Number(source.speedMeters) || 0);
   const baseSpeedMeters = Math.max(0, Number(source.baseSpeedMeters ?? speedMeters) || 0);
   const completedCycles = Math.max(0, Math.floor(Number(source.cycle) || 0));
-  const usedMeters = Math.max(0, Number(source.cycleMeters) || 0);
+  const usedMeters = Math.max(0, Number(source.cycleMeters) || 0) + Math.max(0, Number(source.actionCostMeters) || 0);
   const dashCount = Math.max(0, Math.floor(Number(source.dashCount) || 0));
   const bonusMeters = Math.max(0, Number(source.bonusMeters) || 0);
   const effectiveBonusMeters = source.blocksSpeedBonuses ? 0 : bonusMeters;

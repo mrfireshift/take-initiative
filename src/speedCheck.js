@@ -12,7 +12,7 @@ import {
 } from "./conditionSpeedCore.js";
 import { readSceneItemsSnapshot, subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { suppressMovementHistory } from "./history.js";
-import { consoleDashCount } from "./pcAttackTurnDashCore.js";
+import { consoleDashCount, consoleMovementCost } from "./pcAttackTurnDashCore.js";
 import { getSpellBoardTokenRule, SPELL_BOARD_TOKEN_META_KEY } from "./spellBoardTokenCore.js";
 import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
 import {
@@ -269,7 +269,9 @@ function movementSnapshot(state, enabled, limited) {
 function syncConsoleDashes(state, item) {
   if (!state || state.disabled || state.boardToken) return false;
   const dashes = consoleDashCount(item, state.turnKey);
-  if (dashes === (Number(state.actionDashCount) || 0)) return false;
+  const cost = consoleMovementCost(item, state.turnKey);
+  if (dashes === (Number(state.actionDashCount) || 0) && cost === (state.actionCostMeters || 0)) return false;
+  state.actionCostMeters = cost;
   state.actionDashCount = dashes;
   return true;
 }
@@ -943,6 +945,7 @@ async function loadMovementState(turn, { itemId: requestedItemId = "", boardToke
     dashCount: 0,
     // The attack console's dashes of this turn (Azioni → Scatto), added to the count in movementSnapshot.
     actionDashCount: boardTokenRule ? 0 : consoleDashCount(item, turnKey),
+    actionCostMeters: boardTokenRule ? 0 : consoleMovementCost(item, turnKey),
     bonusMeters: 0,
     name: String(item.name || "Personaggio").trim() || "Personaggio",
     portrait: portraitUrl(item),
