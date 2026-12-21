@@ -71,6 +71,7 @@ import { speciesNaturalWeaponActionId } from "./speciesNaturalWeaponCore.js";
 import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
+import { chargeBlocker,withPrimalCharge } from "./rangerPrimalCharge.js";
 import { companionSave, companionStrike } from "./rangerCompanion.js";
 import { frostBonus } from "./runeKnight.js";
 import { rageImmunities, hasEffectiveCondition } from "./conditionRulesCore.js";
@@ -195,11 +196,17 @@ const ROUND_TEXT = (rounds) => (rounds % 600 === 0 ? `${rounds / 600} ${rounds =
 // console's { saveOutcome: "failed" | "passed", amounts: { h1, h2 } }. Returns { components (defended), operations,
 // causality, blocker, labelTargetIds }; nothing on a miss.
 const GRAPPLED_CONDITION = "Afferrato";
-function heldBy(item, sourceId) {
+function bindingStrikeBlocked(attack,source,target,items) {
+  if (!attack?.onHit?.grapple?.bindingStrike || !target?.id) return "";
+  return items.some(item=>item.id!==target.id && conditionInstancesOf(item).some(c=>
+    c.active!==false && c.condition===GRAPPLED_CONDITION && c.sourceId===source.id && c.mechanics?.bindingStrike))
+    ? "Colpo Vincolante già in uso su un altro bersaglio. Termina la presa prima di cambiare bersaglio." : "";
+}
+function heldBy(item, sourceId, bindingStrike=false) {
   const value = item?.metadata?.[META_KEY]?.conditions;
   const instances = Array.isArray(value) ? value : Array.isArray(value?.instances) ? value.instances : [];
   return instances.some((instance) => instance?.active !== false && (instance?.condition || instance?.name) === GRAPPLED_CONDITION
-    && String(instance?.sourceId || "") === sourceId);
+    && String(instance?.sourceId || "") === sourceId && (!bindingStrike || instance.mechanics?.bindingStrike));
 }
 export function pcAttackHitEffectPlan({ attack, outcome = "", hitEffect = null, targetItem = null, sourceItem = null, attackInstanceId = "",
   turnState = null } = {}) {
@@ -235,9 +242,10 @@ export function pcAttackHitEffectPlan({ attack, outcome = "", hitEffect = null, 
         ...(timing.saveReminder ? { saveReminder: { ...timing.saveReminder, label: `Se supera il TS, termina ${name}.` } } : {}) }));
     }
   }
-  const grapple = onHit.grapple && !heldBy(targetItem, sourceId) && !pcAttackTargetConditionImmune(targetItem, GRAPPLED_CONDITION) ? onHit.grapple : null;
+  const grapple = onHit.grapple && !heldBy(targetItem, sourceId, onHit.grapple.bindingStrike) && !pcAttackTargetConditionImmune(targetItem, GRAPPLED_CONDITION) ? onHit.grapple : null;
   if (grapple) {
-    operations.push(condition(GRAPPLED_CONDITION, { escapeDC: grapple.escapeDC }));
+    operations.push(condition(GRAPPLED_CONDITION, { escapeDC: grapple.escapeDC,
+      ...(grapple.bindingStrike?{mechanics:{bindingStrike:true}}:{}) }));
     if (grapple.restrained && !pcAttackTargetConditionImmune(targetItem, "Trattenuto")) operations.push(condition("Trattenuto"));
   }
   if (onHit.prone && !pcAttackTargetConditionImmune(targetItem, "Prono")) operations.push(condition("Prono"));
@@ -1617,8 +1625,8 @@ function pcAttackBypassRows(defenses, raw, bypass, kept, types) {
 // What the GM sees before committing: the defenses that apply, the damage after them and the HP it leaves.
 // The commit recomputes everything from live state; this is a read model only.
 export function pcAttackPreview({
-  favoredFoe = null, foeSlayer = null, assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null,
-  action, spellId = "", sourceItem = null, targetItem = null, outcome = "", amounts = {}, ignoredDefenses = [],
+  primalCharge = null, favoredFoe = null, foeSlayer = null, assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null,
+  action, spellId = "", sourceItem = null, targetItem = null, outcome = "", amounts = {}, ignoredDefenses = [], linkItems = [],
   riders = [], extras = [], turnState = null, weaponCantrip = null, secondaryItem = null, activations = [], tempHpItems = [],
   attackMode = "", modeAmount = "", burstItems = [], spellCast = null, hitEffect = null, reappliedDefenses = [],
   // Avvisi di reazione, lot R3b: the target's reactions to this damage (Uncanny Dodge, Parry...), as the commit applies them.
@@ -1630,7 +1638,11 @@ export function pcAttackPreview({
     : "Azione di attacco non valida.", defenses: [], profileDefenses: {}, total: 0, hp: null };
   // A leveled spell (lotto L4): the type picked, and the cast this registration opens or continues.
   const baseAttack = companionStrike(withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round),sourceItem);
-  const attack = monkStrike(baseAttack,sourceItem?.metadata?.[META_KEY]?.initiativeCard || {},monkAbility);
+  const grabBlock=bindingStrikeBlocked(baseAttack,sourceItem,targetItem,linkItems);
+  if (grabBlock) return {ready:false,blocker:grabBlock,defenses:[],profileDefenses:{},total:0,hp:null};
+  const invalidCharge=chargeBlocker(primalCharge,sourceItem,targetItem,turnState,baseAttack,outcome,amounts);
+  if (invalidCharge) return {ready:false,blocker:invalidCharge,defenses:[],profileDefenses:{},total:0,hp:null};
+  const attack = withPrimalCharge(monkStrike(baseAttack,sourceItem?.metadata?.[META_KEY]?.initiativeCard || {},monkAbility),primalCharge);
   const castingBlock = (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem?.metadata?.[META_KEY]);
   if (castingBlock) return {ready:false,blocker:castingBlock,defenses:[],profileDefenses:{},total:0,hp:null};
   // Stroke of Luck only follows a miss, including after a failed Homing Strike.
@@ -1868,7 +1880,7 @@ function carryTurn(meta, turn, next = null) {
 }
 
 export function buildPcAttackMutation({
-  volleyCenter = null, favoredFoe = null, foeSlayer = null, assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null, useReaction = false, vigilant = false,
+  volleyCenter = null, primalCharge = null, favoredFoe = null, foeSlayer = null, assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null, useReaction = false, vigilant = false,
   action, sourceItem, targetItem, outcome = "", componentAmounts = {}, attackInstanceId,
   ignoredDefenses = [], expectedDefenses, turnState = null, riders = [], extras = [], spellId = "",
   weaponCantrip = null, secondaryItem = null, expectedSecondaryDefenses, activations = [], tempHpItems = [],
@@ -1889,7 +1901,11 @@ export function buildPcAttackMutation({
   if (!resolved) throw new Error(attackMode ? "Freccia non disponibile per questo attacco."
     : pcAttackAction(action).source?.kind === "spell" ? "Incantesimo non disponibile per questa azione." : "Trucchetto non disponibile per questa azione.");
   const baseAttack = companionStrike(withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round),sourceItem);
-  const attack = monkStrike(baseAttack, sourceItem.metadata?.[META_KEY]?.initiativeCard || {}, monkAbility);
+  const grabBlock=bindingStrikeBlocked(baseAttack,sourceItem,targetItem,linkItems);
+  if (grabBlock) throw new Error(grabBlock);
+  const invalidCharge=chargeBlocker(primalCharge,sourceItem,targetItem,turnState,baseAttack,outcome,componentAmounts);
+  if (invalidCharge) throw new Error(invalidCharge);
+  const attack = withPrimalCharge(monkStrike(baseAttack, sourceItem.metadata?.[META_KEY]?.initiativeCard || {}, monkAbility),primalCharge);
   const castingBlock = (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem.metadata?.[META_KEY]);
   if (castingBlock) throw new Error(castingBlock);
   if (monkAbility && attack === baseAttack) throw new Error("Arti Marziali non disponibili. Verifica equipaggiamento e modificatori.");

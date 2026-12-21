@@ -235,6 +235,8 @@ function __normalizeConditionInstance(value, fallbackId) {
   if (value.theme && typeof value.theme === "object") {
     instance.theme = { ...value.theme };
   }
+  if (condition==="Afferrato" && Number.isSafeInteger(value.escapeDC) && value.escapeDC>0)
+    instance.escapeDC=value.escapeDC;
   if (value.mechanics && typeof value.mechanics === "object") {
     instance.mechanics = { ...value.mechanics };
   }
@@ -410,6 +412,8 @@ function __buildConditionInstance(conditionName, opts = {}, targetId = "") {
       ? saveReminders[0]
       : saveReminders;
   }
+  if (condition==="Afferrato" && Number.isSafeInteger(opts.escapeDC) && opts.escapeDC>0)
+    instance.escapeDC=opts.escapeDC;
   if (opts.mechanics && typeof opts.mechanics === "object") {
     instance.mechanics = { ...opts.mechanics };
   }

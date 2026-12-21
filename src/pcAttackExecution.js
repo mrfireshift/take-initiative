@@ -387,7 +387,7 @@ export function createPcAttackRuntime({
         throw new Error("Le decisioni o la scena dell'attacco sono cambiate: riapri l'attacco.");
       if(draft?.result) return {...structuredClone(draft.result),duplicate:true};
       if(!draft) {
-        const plan=buildPcAttackMutation({action,sourceItem:scope.item,targetItem,outcome:request.outcome,
+        const plan=buildPcAttackMutation({action,sourceItem:scope.item,targetItem,outcome:request.outcome,primalCharge:request.primalCharge,
           volleyCenter:request.volleyCenter ?? null,favoredFoe:request.favoredFoe ?? null,foeSlayer:request.foeSlayer ?? null,assassin:request.assassin ?? null,stroke:request.stroke ?? null,duelist:request.duelist ?? null,monkMode:request.monkMode,monkAbility:request.monkAbility,focus:request.focus,drunkLuck:request.drunkLuck===true,
           parryId:request.parryId,accuracy:request.accuracy===true,shotRoll:request.shotRoll,commandRoll:request.commandRoll,vigilant:request.vigilant===true,useReaction:request.useReaction===true,
           componentAmounts:request.componentAmounts || {},attackInstanceId,ignoredDefenses:request.ignoredDefenses || [],

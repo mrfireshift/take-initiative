@@ -328,6 +328,8 @@ function conditionInstance(operation, targetId, instanceId, conditionName, overr
     createdAt: Number(operation?.createdAt) || Date.now(),
   };
   if (activation) instance.activation = activation;
+  if (condition==="Afferrato" && Number.isSafeInteger(options.escapeDC) && options.escapeDC>0)
+    instance.escapeDC=options.escapeDC;
   if (sourceId) instance.sourceId = sourceId;
   if (options.sourceName) instance.sourceName = String(options.sourceName);
   if (options.parentEffectId) instance.parentEffectId = String(options.parentEffectId);

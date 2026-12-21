@@ -29,7 +29,7 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 | R7 | Completato | [Cacciatore delle Tenebre](https://dnd5e.wikidot.com/ranger:gloom-stalker). Primo turno, iniziativa, movimento, attacco in più, oscurità, TS, recupero di un mancato e reazione. |
 | R8 | Completato | [Viandante dell’Orizzonte](https://dnd5e.wikidot.com/ranger:horizon-walker) e [Uccisore di Mostri](https://dnd5e.wikidot.com/ranger:monster-slayer). Marchi, danni, conversione di tipo, teletrasporti, informazioni, difese e interruzioni. |
 | R9 | Completato | Opzioni di Tasha disattivate in partenza. Sostituzioni di Nemico Prescelto, Esploratore Nato, Consapevolezza Primordiale e Nascondersi in Piena Vista. Ampliamento della lista anticipato in R2b, focus, nuovi stili e versatilità. |
-| R10 | R10a–R10b completati | [Compagno Primordiale](https://dnd5e.wikidot.com/ranger:beast-master) di Tasha. Tre forme, statistiche derivate, comandi alternativi, sostituzione del compagno PHB, ripristino e morte. |
+| R10 | R10a–R10c2 completati | [Compagno Primordiale](https://dnd5e.wikidot.com/ranger:beast-master) di Tasha. Tre forme, statistiche derivate, comandi alternativi, sostituzione del compagno PHB, ripristino e morte. |
 | R11 | Aperto | [Viandante Fatato](https://dnd5e.wikidot.com/ranger:fey-wanderer) e [Custode degli Sciami](https://dnd5e.wikidot.com/ranger:swarmkeeper). Prove sociali, danni, evocazione, TS, condizioni, movimento, copertura e reazioni. |
 | R12 | Aperto | Verifica del catalogo esteso, tutti i livelli e le scelte, multiclasse, importazione, riposi e annullamento. Trasferire le questioni residue al registro comune. |
 
@@ -183,3 +183,11 @@ La bestia usa le funzioni esistenti di movimento, riposo e condivisione degli in
 Dal 3° il Ranger può dare un ordine con l’azione bonus. Per l’ordine di Attacco può anche cedere un solo attacco della sua azione Attacco. La console conserva gli attacchi residui, compresa l’eventuale Azione Impetuosa. Furia Bestiale concede due attacchi alla bestia. Un ordine sostituisce la Schivata automatica e il secondo ordine nello stesso turno viene rifiutato. Se il Ranger è incapacitato la bestia agisce autonomamente.
 
 La scheda usa le azioni già disponibili, incluse Nascondersi, Preparare e Stabilizzare. Per altri gesti conserva l’azione e il suo costo. Le [prove](../../test/rangerPrimalBeast.test.js) includono l’annullamento del comando e della stabilizzazione del Ranger morente, con ripristino dei tiri contro la morte. In Chrome sul VTT un Ranger di 11° ha ceduto un attacco conservando l’azione bonus e la Bestia del Mare ha ricevuto due attacchi. Entrambe le build riuscite. Su 8123 test, Owlbear ne supera 8114 e ne salta 9, VTT ne supera 8122 e ne salta uno.
+
+## R10c1–R10c2 · Colpo Vincolante e Carica
+
+Le due varianti del Colpo Vincolante applicano Afferrato al colpo, con CD derivata dal Ranger. Finché dura la presa, la Bestia del Mare può ripetere il colpo sullo stesso bersaglio. La console e l’esecuzione impediscono di colpirne un altro. Il congedo libera la presa. La CD di fuga, anche per gli attacchi dei mostri, sopravvive al salvataggio e all’annullamento.
+
+Il misuratore conserva l’ultimo tratto rettilineo della Bestia della Terra. Se riconosce 6 m verso il bersaglio nel turno in corso, la console propone Carica già selezionata. Il GM può confermare un percorso non registrato o correggere la proposta. Il danno tagliente aggiuntivo raddoppia i dadi sul critico. Il TS Forza evita solo Prono.
+
+[Prove di combattimento](../../test/rangerPrimalBeast.test.js). In Chrome sul VTT un aggiornamento dei PF non cancella forma, nome o costo dell’ordine ancora in preparazione. Nerea ha inflitto 10 danni e afferrato con CD 15. Luna ha inflitto 13 danni con Carica confermata dal GM e applicato Prono dopo il TS fallito. Entrambe le build riuscite. Su 8128 test, Owlbear ne supera 8119 e ne salta 9, VTT ne supera 8127 e ne salta uno.

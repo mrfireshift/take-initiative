@@ -22,6 +22,8 @@ import { strengthCheckNote } from "./characterDerivedStatsCore.js";
 import { classSaveNote, brutalDice } from "./barbarianCore.js";
 import { aimReady } from "./rogueAim.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
+import { primalChargeView,withPrimalCharge } from "./rangerPrimalCharge.js";
+import { companionOf } from "./rangerCompanionLink.js";
 import { companionChecks, companionStrike } from "./rangerCompanion.js";
 import { fightingStyleDamage, greatWeaponDice, rollGreatWeapon } from "./fightingStyle.js";
 import { accuracyAvailable, kenseiBonus, kenseiShot, parryWeapons } from "./monkKensei.js";
@@ -601,7 +603,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     return {...attack,components:planarComponents(attack.components,[{id:PLANAR}])};
   };
   function preview() {
-    return pcAttackPreview({action:presentation?.action,...kenseiRequest(),favoredFoe:draft?.favoredFoe,foeSlayer:draft?.foeSlayer,assassin:draft?.assassin,stroke:draft?.stroke,duelist:draft?.duelist,focus:draft?.focus,drunkLuck:draft?.drunkLuck,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
+    return pcAttackPreview({action:presentation?.action,linkItems:presentation?.targets,primalCharge:draft?.primalCharge,...kenseiRequest(),favoredFoe:draft?.favoredFoe,foeSlayer:draft?.foeSlayer,assassin:draft?.assassin,stroke:draft?.stroke,duelist:draft?.duelist,focus:draft?.focus,drunkLuck:draft?.drunkLuck,monkMode:draft?.monkMode,monkAbility:draft?.monkAbility,spellId:draft?.spellId,sourceItem:presentation?.item,targetItem:targetById(draft?.targetId),outcome:draft?.outcome,spellCast:chosenSpellCast(),
       amounts:draft?.amounts,ignoredDefenses:draft?.ignored,riders:chosenRiders(draft),extras:chosenExtras(draft),turnState:presentation?.turnState,
       weaponCantrip:chosenWeaponCantrip(draft),secondaryItem:targetById(secondaryTargetId()),activations:chosenActivations(draft),
       tempHpItems:presentation?[presentation.item,...presentation.targets]:[],attackMode:draft?.attackMode || "",modeAmount:draft?.modeAmount ?? "",
@@ -658,7 +660,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const rawAttack=()=>fireSnakeStrike(pcAttackResolvedAction(presentation?.action,draft?.spellId,draft?.attackMode || ""),
     presentation?.item,presentation?.turnState?.round);
   const resolved=()=>{
-    const attack=companionStrike(monkStrike(rawAttack(),attackerCard(),draft?.monkAbility),presentation?.item);
+    const attack=withPrimalCharge(companionStrike(monkStrike(rawAttack(),attackerCard(),draft?.monkAbility),presentation?.item),draft?.primalCharge);
     const bonus=kenseiBonus(presentation?.item,attack);
     if(!bonus)return attack;
     const base=pcAttackRollBonus(attack,attackerCard());
@@ -768,6 +770,46 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   });
   const slayerBox=$("ranger-slayer"),slayerMode=$("ranger-slayer-mode"),slayerRoll=$("ranger-slayer-roll");
   const slayerConfirm=$("ranger-slayer-confirm");
+  const chargeBox=node("label","","cantrip-row"),chargeCheck=node("input"),chargeNote=node("span");
+  chargeCheck.type="checkbox";
+  chargeCheck.id="primal-charge";
+  chargeBox.hidden=true;
+  chargeBox.append(chargeCheck,chargeNote);
+  slayerBox?.parentNode?.insertBefore?.(chargeBox,slayerBox);
+  chargeCheck.addEventListener("change",()=>{
+    if (!draft || busy || invalidated) return;
+    draft.confirmCharge=chargeCheck.checked;
+    renderState();
+  });
+  function renderCharge() {
+    const view=draft && hits(draft.outcome) && primalChargeView(presentation?.item,targetById(draft.targetId),presentation?.turnState,presentation?.action);
+    chargeBox.hidden=!view;
+    if (!draft || !view && !draft.chargeKey) return;
+    const key=view?JSON.stringify(view):"";
+    const changed=key!==draft.chargeKey;
+    if (changed) {
+      draft.chargeKey=key;
+      draft.confirmCharge=!!view?.measured;
+    }
+    const selected=!!view && !!draft.confirmCharge;
+    if (changed || selected!==!!draft.primalCharge) {
+      delete draft.hitEffect;
+      hitSignature="";
+      if (selected) {
+        draft.primalCharge=view;
+        draft.amounts.charge="";
+      } else {
+        delete draft.primalCharge;
+        delete draft.amounts.charge;
+      }
+      renderDamage();
+    }
+    if (!view) return;
+    chargeCheck.checked=selected;
+    chargeCheck.disabled=busy || invalidated;
+    chargeNote.textContent="Carica · "+(view.measured?"percorso rilevato":"conferma 6 m in linea retta verso il bersaglio")+
+      " · +"+(draft.outcome==="critical"?"2d6":"1d6")+" taglienti e TS Forza CD "+view.dc+" per non cadere prono.";
+  }
   const foeBox=node("label","","cantrip-row"),foeCheck=node("input"),foeNote=node("span");
   foeCheck.type="checkbox";
   foeCheck.id="ranger-foe";
@@ -3039,7 +3081,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(!turnBadge) return;
     const order=Array.isArray(presentation?.turnState?.order)?presentation.turnState.order.filter(Boolean):[];
     turnBadge.hidden=!presentation || !order.length || samuraiExtraTurn(presentation.item,presentation.turnState) || !isOffTurn(presentation.turnState,sourceId);
-    if(!turnBadge.hidden) turnBadge.textContent="Fuori turno";
+    if(!turnBadge.hidden) {
+      const owner=companionOf(presentation.item?.metadata?.[META_KEY])?.sourceId;
+      turnBadge.textContent=owner && !isOffTurn(presentation.turnState,owner)?"Turno del Ranger":"Fuori turno";
+    }
   }
   // An area in the line under the picker: where its creatures are, its save, what a success and a failure do, once. How to
   // draw it is the tooltip of Disegna, its dice are in the damage's row.
@@ -3563,7 +3608,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const untyped=!!attack?.spell?.types && !attack.spell.types.includes(draft.spell.damageType);
     damage.replaceChildren(...(attack?.components || []).map((component,index)=>{
       const body=node("div","","component-body");
-      const typeName=untyped?"Danno":typeLabel(component.type);
+      const typeName=component.id==="charge"?"Carica · "+typeLabel(component.type):untyped?"Danno":typeLabel(component.type);
       // A cantrip's dice follow the character level; a weapon shows the formula written in its quick action.
       const meta=node("div","","component-meta");meta.dataset.damageMeta=component.id;
       body.append(node("span",typeName,"component-title"),meta,...(index===0 && pcAttackMagicToggleable(presentation?.action)?[magicTools()]:[]));
@@ -3583,7 +3628,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         body.append(node("span",label,"component-meta"),roll);
       }
       if (index===0 && attack.companionBonus) {
-        body.append(node("div","Compagno del Ranger · +"+attack.companionBonus+" al tiro e ai danni. Inserisci il danno senza questo bonus.","component-meta"));
+        const primal=companionOf(presentation?.item?.metadata?.[META_KEY])?.mechanics?.companion?.form;
+        body.append(node("div",primal?"Compagno Primordiale · +"+attack.companionBonus+" ai danni. Inserisci il danno senza questo bonus.":
+          "Compagno del Ranger · +"+attack.companionBonus+" al tiro e ai danni. Inserisci il danno senza questo bonus.","component-meta"));
       }
       if (index===0 && attack.fightingStyle) {
         const style=fightingStyleDamage(attackerCard(),attack);
@@ -3783,6 +3830,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     damageReactionsBox.replaceChildren(...(lines.length?[node("span","Reazioni al danno","damage-reactions-caption")]:[]),...lines);
   }
   function renderState() {
+    renderCharge();
     renderFoe();
     renderSlayer();
     renderAssassin();
@@ -4295,7 +4343,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       ?{saveOutcome:draft.hitEffect.saveOutcome,amounts:Object.fromEntries(Object.entries(draft.hitEffect.amounts).filter(([,value])=>value!=="").map(([id,value])=>[id,Number(value)]))}:null;
     const request={sourceId,actionId,targetId:draft.targetId,outcome:draft.outcome,
       ...(draft.monkMode==="slayer-counter"?{counterTurnKey:counter?.turn || currentInitiativeTurnKey(presentation?.turnState)}:{}),
-      ...kenseiRequest(),...(draft.favoredFoe?{favoredFoe:draft.favoredFoe}:{}),...(draft.foeSlayer?{foeSlayer:draft.foeSlayer}:{}),...(draft.assassin?{assassin:draft.assassin}:{}),...(draft.stroke?{stroke:draft.stroke}:{}),...(draft.duelist?{duelist:draft.duelist}:{}),...(draft.drunkLuck?{drunkLuck:true}:{}),...(draft.focus?{focus:draft.focus}:{}),...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
+      ...kenseiRequest(),...(draft.primalCharge?{primalCharge:draft.primalCharge}:{}),...(draft.favoredFoe?{favoredFoe:draft.favoredFoe}:{}),...(draft.foeSlayer?{foeSlayer:draft.foeSlayer}:{}),...(draft.assassin?{assassin:draft.assassin}:{}),...(draft.stroke?{stroke:draft.stroke}:{}),...(draft.duelist?{duelist:draft.duelist}:{}),...(draft.drunkLuck?{drunkLuck:true}:{}),...(draft.focus?{focus:draft.focus}:{}),...(draft.monkMode?{monkMode:draft.monkMode}:{}),...(draft.monkAbility?{monkAbility:draft.monkAbility}:{}),...(hitEffect?{hitEffect}:{}),
       componentAmounts:draft.outcome==="miss"?{}:Object.fromEntries(Object.entries(draft.amounts).map(([id,value])=>[id,Number(value)])),
       ignoredDefenses:[...draft.ignored],reappliedDefenses:[...(draft.reapplied || [])],expectedDefenses:view.profileDefenses,expectedAction:presentation.action,
       riders:chosenRiders(draft).map(rider=>({...rider,amount:Number(rider.amount)})),

@@ -12,6 +12,7 @@ import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import { readAbsoluteElevation,readElevation } from "./distance3d.js";
 import { gridFootprintSize } from "./distance3dCore.js";
 import { endsInside } from "./ghostTerrain.js";
+import { grappleReleaseRemovals } from "./conditionAutomationCore.js";
 import { companionDodge } from "./rangerCompanion.js";
 import { PRIMAL_BEAST,companionFeature,companionOf } from "./rangerCompanionLink.js";
 import { primalBeast,primalLink,primalForms } from "./rangerPrimalBeast.js";
@@ -78,7 +79,12 @@ export async function dismissPrimal(ranger,bond,sceneEpoch,automatic=false) {
   checkScene(sceneEpoch);
   const sourceId=ranger.id,instanceId=bond.instanceId;
   const plan=planClassFeatureDeactivation(meta(ranger).classFeatureState,instanceId);
-  requireAppliedEffectsMutation(await runEffectsMutation([],{sceneEpoch,kind:"class-feature",sourceId,targetIds:[sourceId],
+  const items=await OBR.scene.items.getItems();
+  checkScene(sceneEpoch);
+  const removals=grappleReleaseRemovals(items,bond.targetIds,item=>meta(item)?.conditions?.instances ?? meta(item)?.conditions);
+  const targetIds=[...new Set([sourceId,...removals.map(r=>r.itemId)])];
+  const operations=removals.length?[{type:"condition:remove-instances",removals}]:[];
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",sourceId,targetIds,
     label:"Fine del legame primordiale",
     ...(automatic?{history:{kind:"class-feature",label:"Fine del legame primordiale",payload:{automaticConsequence:true}}}:{}),
     metadataPatches:[{id:sourceId,fields:{classFeatureState:field(ranger,"classFeatureState",plan.state),

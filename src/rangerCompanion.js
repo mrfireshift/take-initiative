@@ -40,6 +40,7 @@ export function companionStrike(attack,item) {
   if (!stats?.bonus || !attack.components?.length || attack.companionBonus) return attack;
   if (stats.form && !attack.id?.startsWith("primal-"+stats.form+"-")) return attack;
   return {...attack,companionBonus:stats.bonus,
+    ...(stats.form==="sea"?{onHit:{...attack.onHit,grapple:{escapeDC:stats.dc,bindingStrike:true}}}:{}),
     ...(!stats.form && Number.isInteger(attack.attackBonus)?{attackBonus:attack.attackBonus+stats.bonus}:{}),
     ...(stats.magical?{magical:true,companionMagic:true}:{})};
 }

@@ -247,3 +247,123 @@ test("R10b · stabilizzare il Ranger morente non spende il suo turno e annulla a
   assert.equal(meta("r").deathSaves.failures,2);
   assert.ok(!meta("r").conditions?.instances?.some(c=>c.condition==="Stabile"));
 });
+
+const {runEffectsMutation}=await import("../src/effectsMutations.js");
+function beastRoll(id,targetItem,index=0,outcome="hit") {
+  const sourceItem=items.find(i=>i.id===id);
+  return {sourceItem,targetItem,action:meta(id).initiativeCard.quickActions[index],outcome,turnState:turn,
+    attackInstanceId:crypto.randomUUID(),monkMode:"companion",amounts:{c1:3},componentAmounts:{c1:3},linkItems:items};
+}
+async function hitBeast(request) {
+  const plan=buildPcAttackMutation(request);
+  const result=await runEffectsMutation(plan.operations,{...plan.options,sceneEpoch:currentSceneEpoch()});
+  assert.equal(result.status,"applied",JSON.stringify(result.conflicts));
+}
+const grabs=()=>meta("t").conditions?.instances?.filter(c=>c.condition==="Afferrato") || [];
+test("R10c · la Bestia del Mare lega con entrambi i tipi di danno e conserva la CD nella condizione",async()=>{
+  for(const first of [0,1]) {
+    await scene({...card(11),enabledClassFeatureIds:[primal,subclassId+"-furia-bestiale"]});
+    await summon("sea");
+    const id=bond().targetIds[0],hp=meta("t").hp;
+    await order();
+    const target=()=>items.find(i=>i.id==="t");
+    await hitBeast(beastRoll(id,target(),first));
+    assert.equal(grabs().length,1);
+    assert.equal(grabs()[0].escapeDC,16);
+    assert.equal(grabs()[0].sourceId,id);
+    const other=beastRoll(id,token("other"),1-first);
+    assert.match(pcAttackPreview(other).blocker,/Colpo Vincolante/);
+    assert.throws(()=>buildPcAttackMutation(other),/Colpo Vincolante/);
+    await hitBeast(beastRoll(id,target(),1-first));
+    assert.equal(grabs().length,1);
+    await undo();
+    assert.equal(grabs().length,1);
+    await undo();
+    assert.equal(meta("t").hp,hp);
+    assert.equal(grabs().length,0);
+    assert.ok(pcAttackPreview(beastRoll(id,token("other"))).ready);
+  }
+});
+test("R10c · mancato, immunità e presa già terminata non vincolano il bersaglio",async()=>{
+  await scene();
+  await summon("sea");
+  const id=bond().targetIds[0];
+  await order();
+  for(const outcome of ["miss","hit"]) {
+    if (outcome==="hit") meta("t").initiativeCard={monster:{conditionImmunities:["Afferrato"]}};
+    const request=beastRoll(id,items.find(i=>i.id==="t"),0,outcome);
+    assert.ok(!buildPcAttackMutation(request).operations.some(op=>op.conditionName==="Afferrato"));
+  }
+  meta("t").conditions={instances:[{condition:"Afferrato",active:false,sourceId:id,mechanics:{bindingStrike:true}},
+    {condition:"Afferrato",active:true,sourceId:"altra",mechanics:{bindingStrike:true}}]};
+  assert.ok(pcAttackPreview(beastRoll(id,token("other"))).ready);
+});
+
+test("R10c · congedo e annullamento comprendono la presa ma rispettano quelle altrui",async()=>{
+  await scene();
+  await summon("sea");
+  const id=bond().targetIds[0],instanceId=bond().instanceId;
+  await order();
+  meta("t").conditions={version:2,instances:[{id:"else",sourceId:"x",targetId:"t",condition:"Afferrato",active:true}]};
+  await hitBeast(beastRoll(id,items.find(i=>i.id==="t")));
+  assert.equal(grabs().length,2);
+  await runtime.deactivateClassFeature("r",instanceId);
+  assert.deepEqual(grabs().map(g=>g.id),["else"]);
+  await undo();
+  assert.ok(items.some(i=>i.id===id));
+  assert.equal(grabs().find(g=>g.sourceId===id).escapeDC,15);
+});
+
+const {landRunAfter,primalChargeView}=await import("../src/rangerPrimalCharge.js");
+const pt=(x,y=0)=>({x,y});
+test("R10c · la Carica misura metri percorsi, curve, direzione e turno della bestia",async()=>{
+  await scene();
+  await summon();
+  const id=bond().targetIds[0],source=items.find(i=>i.id===id),target=items.find(i=>i.id==="t");
+  source.position=pt(400);
+  target.position=pt(500);
+  const movement=meta(id).speedCheckMovement={turnKey:"2:0:r"};
+  const view=()=>primalChargeView(source,target,turn,meta(id).initiativeCard.quickActions[0]);
+  const start=landRunAfter(null,pt(0),pt(200),3,100);
+  movement.landRun=start;
+  movement.totalMeters=12;
+  assert.ok(!view().measured);
+  const straight=landRunAfter(start,pt(200),pt(400),3,100);
+  movement.landRun=straight;
+  assert.ok(view().measured);
+  movement.landRun=landRunAfter(start,pt(200),pt(200,200),3,100);
+  assert.equal(movement.landRun.meters,3);
+  assert.equal(landRunAfter(start,pt(200),pt(0),3,100).meters,3);
+  movement.landRun=straight;
+  target.position=pt(400,100);
+  assert.ok(!view().measured);
+  target.position=pt(500);
+  movement.turnKey="1:0:r";
+  assert.ok(!view().measured);
+  assert.equal(primalChargeView(source,target,{...turn,current:1},meta(id).initiativeCard.quickActions[0]),null);
+});
+test("R10c · Carica dopo Dilaniare, il TS evita solo Prono e il critico raddoppia il dado",async()=>{
+  await scene();
+  await summon();
+  await order();
+  const id=bond().targetIds[0],hp=meta("t").hp;
+  for (const [outcome,saveOutcome,extra] of [["hit","passed",4],["critical","failed",11]]) {
+    const request=beastRoll(id,items.find(i=>i.id==="t"),0,outcome);
+    const charge=primalChargeView(request.sourceItem,request.targetItem,turn,request.action);
+    request.primalCharge=charge;
+    request.amounts=request.componentAmounts={c1:3,charge:extra};
+    assert.match(pcAttackPreview(request).blocker,/salvezza/);
+    request.hitEffect={saveOutcome};
+    const view=pcAttackPreview(request);
+    assert.ok(view.ready,view.blocker);
+    assert.equal(view.total,7+extra);
+    assert.equal(view.hitEffect.save.dc,15);
+    assert.equal(view.hitEffect.save.ability,"str");
+    assert.throws(()=>buildPcAttackMutation({...request,targetItem:token("other")}),/Carica/);
+    assert.throws(()=>buildPcAttackMutation({...request,componentAmounts:{c1:3,charge:outcome==="hit"?7:13}}),/Carica/);
+    await hitBeast(request);
+    assert.equal(meta("t").hp,Math.max(0,hp-7-extra));
+    assert.equal(!!meta("t").conditions?.instances?.some(c=>c.condition==="Prono"),saveOutcome==="failed");
+    await undo();
+  }
+});

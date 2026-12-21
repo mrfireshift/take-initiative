@@ -343,6 +343,8 @@ let classFeatureMutating = false;
 let currentRoundValue = 1;
 let expertiseDraft=null;
 let rangerDraft=null;
+let summonDraft=null;
+let beastOrderDraft=null;
 let draftEnabledFeatureIds = new Set();
 let draftKnownAvailableFeatureIds = new Set();
 let requestedFeature = initiativeCardSearchParams.get("feature") || "";
@@ -2102,7 +2104,21 @@ function companionOrders(ranger,instance,enabled) {
     cost.disabled=!training || list.value.startsWith("attack");
     if (cost.disabled) cost.value="action";
   };
+  const orderKey=JSON.stringify([ranger.id,instance.instanceId,autonomous,training,fury]);
+  if (beastOrderDraft?.key===orderKey) {
+    list.value=beastOrderDraft.kind;
+    cost.value=beastOrderDraft.cost;
+    count.value=beastOrderDraft.count;
+    stealth.value=beastOrderDraft.stealth;
+    box.open=true;
+  }
   list.onchange();
+  const rememberOrder=()=>{beastOrderDraft={key:orderKey,kind:list.value,cost:cost.value,count:count.value,stealth:stealth.value};};
+  list.addEventListener("change",rememberOrder);
+  cost.addEventListener("change",rememberOrder);
+  count.addEventListener("input",rememberOrder);
+  stealth.addEventListener("input",rememberOrder);
+  box.addEventListener("toggle",()=>{if (!box.open && box.isConnected && beastOrderDraft?.key===orderKey) beastOrderDraft=null;});
   const order=classFeatureButton(autonomous?"Registra azione":"Dai ordine",autonomous?"La bestia agisce da sola.":"Registra anche la spesa del Ranger.",async()=>{
     const [kind,mode]=list.value.split("-");
     let targetId;
@@ -2114,6 +2130,7 @@ function companionOrders(ranger,instance,enabled) {
     await commandCompanion(ranger.id,{instanceId:instance.instanceId,kind,mode,targetId,
       sacrifice:cost.value==="attack",stealth:kind==="hide" && stealth.value?Number(stealth.value):null,
       ...(mode==="multi"?{multiattack:Number(count.value)}:{}),bonus:cost.value==="bonus"});
+    beastOrderDraft=null;
   },"Ordine registrato.");
   const open=classFeatureButton("Attacchi della bestia","Apri la console del compagno.",
     async()=>{
@@ -4556,11 +4573,21 @@ function renderClassFeatures() {
               name.placeholder="Nome della bestia";
               name.maxLength=60;
               name.setAttribute("aria-label",name.placeholder);
+              const sourceId=item.id;
+              if (summonDraft?.sourceId===sourceId) {
+                form.value=summonDraft.form;
+                name.value=summonDraft.name;
+              }
+              const remember=()=>{summonDraft={sourceId,form:form.value,name:name.value};};
+              form.addEventListener("change",remember);
+              name.addEventListener("input",remember);
               appendFeatureControl(form);
               appendFeatureControl(name);
               appendFeatureControl(classFeatureButton("Evoca accanto al Ranger","Usa uno spazio libero entro 1,5 m.",
                 async()=>{const {summonPrimal}=await import("./rangerPrimalSummon.js");
-                  return summonPrimal({sourceId:item.id,form:form.value,name:name.value});},"Compagno evocato."));
+                  if (sourceId!==item?.id) throw new Error("Ranger cambiato.");
+                  await summonPrimal({sourceId,form:form.value,name:name.value});
+                  summonDraft=null;},"Compagno evocato."));
             }
           } else if (adapter === "resource-only") {
             appendFeatureControl(buildResourceOnlyControls(feature));

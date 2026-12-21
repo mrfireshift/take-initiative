@@ -17,6 +17,7 @@ import { readSceneItemsSnapshot, subscribeSceneItemChanges } from "./sceneItemEv
 import { suppressMovementHistory } from "./history.js";
 import { aimLimitsMovement } from "./rogueAim.js";
 import { companionOf } from "./rangerCompanionLink.js";
+import { landRunAfter } from "./rangerPrimalCharge.js";
 import { consoleDashCount, consoleMovementCost, consolePounce } from "./pcAttackTurnDashCore.js";
 import { getSpellBoardTokenRule, SPELL_BOARD_TOKEN_META_KEY } from "./spellBoardTokenCore.js";
 import { currentSceneEpoch, isCurrentSceneEpoch, subscribeSceneEpoch } from "./sceneEpoch.js";
@@ -655,6 +656,7 @@ function persistedMovementPayload(state) {
     turnKey: String(state?.turnKey || ""),
     totalMeters: Math.round(movementTotalMeters(state) * 1000) / 1000,
     activeMode: String(state?.activeMode || "walk"),
+    ...(state.landBeast && state.landRun?{landRun:state.landRun}:{}),
     lastCell: validPoint(state?.lastCell),
     startPosition: validPoint(state?.startPosition),
     startCell: validPoint(state?.startCell),
@@ -959,6 +961,8 @@ async function loadMovementState(turn, { itemId: requestedItemId = "", boardToke
     turnKey,
     itemId,
     ...(boardTokenRule ? { boardToken: true } : companion ? { companion:true } : {}),
+    ...(companion && companionOf(meta).mechanics?.companion?.form==="land"
+      ? {landBeast:true,landRun:persistedMatches?persisted.landRun:null}:{}),
     sceneEpoch,
     generation,
     disabled: false,
@@ -1339,6 +1343,7 @@ async function processSpeedCheckMovement(movement, turn) {
       if (item && state === movementState) applyPersistedMovementItem(item);
     }
     state.lastCell = afterCell;
+    if (state.landBeast) state.landRun=null;
     notifyMovementState();
     await persistMovementState(state);
     return;
@@ -1374,8 +1379,9 @@ async function processSpeedCheckMovement(movement, turn) {
       : movedCells;
     Object.assign(state, retreatSpeedCycle(state, revertedCells, state.speedMeters));
     state.lastCell = afterCell;
+    if (state.landBeast) state.landRun=reverted[0]?.previousRun ?? null;
     notifyMovementState();
-    if (sample.undo === true) await persistMovementState(state);
+    if (sample.undo === true || state.landBeast) await persistMovementState(state);
     return;
   }
 
@@ -1456,8 +1462,12 @@ async function processSpeedCheckMovement(movement, turn) {
   }
   const next = advanceSpeedCycle(state, chargedCells, state.speedMeters);
   Object.assign(state, next);
+  const previousRun=state.landRun;
+  if (state.landBeast) state.landRun=verticalMovement?null:
+    landRunAfter(previousRun,rawBefore,rawAfter,movedCells*SPEED_CHECK_METERS_PER_CELL,state.gridDpi);
   if (!verticalMovement) {
     state.path.push({
+      ...(state.landBeast?{previousRun}:{}),
       beforeCell: { ...beforeCell },
       afterCell: { ...afterCell },
       cells: chargedCells,
