@@ -1780,3 +1780,43 @@ test("L4: un doppio clic su Registra lancio o su Applica esegue una volta sola",
     await panel.destroy();
   }
 });
+
+test("R6c · il pannello offre la condivisione solo sul Ranger, richiede la scelta e ricontrolla la posizione",async t=>{
+  const provider=createProvider(),requests=[];
+  const [owner,pet]=await provider.getCasters();
+  const subclassId="ranger-signore-delle-bestie",featureId=subclassId+"-compagno-del-ranger";
+  const old=sdkStub.scene.items.getItems,oldGrid=sdkStub.scene.grid;
+  t.after(()=>{sdkStub.scene.items.getItems=old;sdkStub.scene.grid=oldGrid;});
+  Object.assign(owner.metadata[META_KEY],{attitude:"pc",initiativeCard:{characterBuild:[{classId:"ranger",subclassId,level:15}]},
+    classFeatureState:{instances:[{instanceId:"bond",featureId,sourceId:owner.id,targetIds:[pet.id],startedRound:1}]}});
+  pet.metadata[META_KEY].conditions={instances:[{id:"beast",condition:"Compagno del Ranger",effectId:featureId,parentEffectId:"bond",sourceId:owner.id}]};
+  owner.position={x:0,y:0};
+  pet.position={x:800,y:0};
+  sdkStub.scene.items.getItems=async ids=>[owner,pet].filter(i=>ids.includes(i.id));
+  sdkStub.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
+  const {root,panel}=boot({provider,broadcast:new FakeBroadcast(),
+    route:{status:"ready",spellId:"longstrider",session:{casterId:owner.id,slotLevel:1}},
+    lifecycleExecutor:async request=>{requests.push(request);return request.targetIds;}});
+  t.after(()=>panel.destroy());
+  await settle();
+  assert.ok(!root.querySelector("#spell-share-companion"));
+  const target=targetInput(root,owner.id);
+  target.checked=true;
+  await target.emit("change");
+  await settle();
+  const check=requiredNode(root,"#spell-share-companion");
+  assert.equal(check.checked,false);
+  check.checked=true;
+  await check.emit("change");
+  const apply=async()=>{
+    await requiredNode(root,'[data-primary-action="apply"]').click();
+    await settle(14);
+  };
+  await apply();
+  assert.equal(requests.length,0);
+  assert.match(panel.state.session.feedback.message,/9 m/);
+  pet.position.x=400;
+  await apply();
+  assert.equal(requests.length,1,panel.state.session.feedback.message);
+  assert.deepEqual(requests[0].targetIds,[owner.id,pet.id]);
+});

@@ -25,7 +25,7 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 | R3 | Completato | Andatura sul Territorio, mimetizzazione, Svanire, Sensi Ferini. Verificare terreno, cause di interruzione, azione bonus e distinzione tra invisibile e nascosto. |
 | R4 | Completato | Sterminatore di Nemici. Un impiego nel proprio turno sul bersaglio adatto, per colpire o per i danni. Annullamento e interazione con la sostituzione di Tasha. |
 | R5 | Completato | [Cacciatore](https://dnd5e.wikidot.com/ranger:hunter). Quattro scelte esclusive, attacchi condizionati, difese successive, multiattacco, reazioni ed Elusione. |
-| R6 | R6a–R6b completati | [Signore delle Bestie](https://dnd5e.wikidot.com/ranger:beast-master) del PHB. Legame, bonus e PF del compagno, comandi, movimento, reazioni, progressione 3/7/11/15, condivisione delle magie, sostituzione, cambio scena e recupero. |
+| R6 | R6a–R6c completati | [Signore delle Bestie](https://dnd5e.wikidot.com/ranger:beast-master) del PHB. Legame, bonus e PF del compagno, comandi, movimento, reazioni, progressione 3/7/11/15, condivisione delle magie, sostituzione, cambio scena e recupero. |
 | R7 | Aperto | [Cacciatore delle Tenebre](https://dnd5e.wikidot.com/ranger:gloom-stalker). Primo turno, iniziativa, movimento, attacco in più, oscurità, TS, recupero di un mancato e reazione. |
 | R8 | Aperto | [Viandante dell’Orizzonte](https://dnd5e.wikidot.com/ranger:horizon-walker) e [Uccisore di Mostri](https://dnd5e.wikidot.com/ranger:monster-slayer). Marchi, danni, conversione di tipo, teletrasporti, informazioni, difese e interruzioni. |
 | R9 | Aperto | Opzioni di Tasha disattivate in partenza. Sostituzioni di Nemico Prescelto, Esploratore Nato, Consapevolezza Primordiale e Nascondersi in Piena Vista. Ampliamento della lista anticipato in R2b, focus, nuovi stili e versatilità. |
@@ -97,3 +97,9 @@ Il confronto con i tre JSON non rileva discrepanze tra le voci importate e quell
 - La bestia si muove nel turno del Ranger con un [conteggio separato](../../test/speedCheckRuntime.test.js). In assenza di ordini Schiva. La sua reazione rimane indipendente anche se la bestia non ha un turno nel tracciatore.
 - In Chrome sul VTT ho dato al lupo l’ordine di attaccare. Con Morso registrato in scheda la console ha selezionato il primo di due attacchi, mostrato +8 al tiro, attacco magico e +4 ai danni.
 - Entrambe le build riuscite. Su 8038 test, Owlbear ne supera 8029 e ne salta 9, VTT ne supera 8037 e ne salta uno.
+
+## R6c · Condividere Incantesimi
+
+- Dal 15° il pannello offre la bestia legata quando il Ranger lancia una magia su di sé. La [scelta è facoltativa](../../test/spellUnifiedPanelController.test.js). Prima di applicare l’effetto, il sistema ricontrolla legame, presenza e distanza entro 9 m.
+- [Prove](../../test/rangerShare.test.js) su bersaglio diverso dal Ranger, bestia fuori portata, cure e annullamento, effetto personale e concentrazione. Il lancio usa un solo slot e mantiene un’unica concentrazione.
+- Entrambe le build riuscite. Su 8042 test, Owlbear ne supera 8033 e ne salta 9, VTT ne supera 8041 e ne salta uno.

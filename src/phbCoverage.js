@@ -32,6 +32,7 @@ const specific={
   "monaco-tradizione-monastica": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "paladino-giuramento-sacro": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "ranger-signore-delle-bestie-addestramento-straordinario": ["Meccanica","Gli attacchi della bestia sono magici. Se non attacca puoi ordinarle Scatto, Disimpegno o Aiutare come azione bonus.","rangerCommands"],
+  "ranger-signore-delle-bestie-condividere-incantesimi": ["Meccanica","Quando lanci una magia che ti bersaglia, puoi estenderla al compagno entro 9 m nel pannello del lancio. Per le aree verifica con il GM.","rangerShare"],
   "ranger-signore-delle-bestie-furia-bestiale": ["Meccanica","Un ordine di Attacco concede due attacchi della bestia o il suo Multiattacco, se presente.","rangerCommands"],
   "ranger-signore-delle-bestie-compagno-del-ranger": ["Meccanica","Lega una bestia di taglia fino a Media e GS massimo 1/4. La condizione calcola CA, PF massimi, attacchi, danni e competenze. Dopo la morte occorrono 8 ore per legare una nuova bestia non ostile.","rangerCompanion"],
   "ranger-nemico-prescelto": ["Scelta","Scegli un tipo di creatura o due stirpi umanoidi in Modifica → Capacità. Registra una lingua se i nemici ne parlano una. Nuove scelte al 6° e al 14°.","rangerTraining"],

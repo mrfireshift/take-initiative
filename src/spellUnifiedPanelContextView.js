@@ -82,6 +82,15 @@ export function renderWorkflowContextBar(documentRef, model, callbacks = {}) {
       hint: "",
     }));
   }
+  if (context.companion) {
+    const {offer,checked,disabled}=context.companion;
+    const input=createNode(documentRef,"input",{id:"spell-share-companion",attributes:{type:"checkbox"}});
+    input.checked=checked;
+    input.disabled=disabled;
+    input.addEventListener("change",()=>callbacks.onShareCompanion?.(input.checked?offer:null));
+    grid.append(createField(documentRef,{id:input.id,label:"Condividere Incantesimi",control:input,
+      hint:"Applica anche al compagno entro 9 m. Un solo lancio."}));
+  }
   if (context.duration.visible) {
     const input = createNode(documentRef, "input", {
       id: "spell-unified-duration",

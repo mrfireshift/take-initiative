@@ -470,6 +470,10 @@ export async function executeSpellUnifiedLifecycle({
     ? runtime.executor
     : (await import("./spellApplicationExecutor.js")).executeSpellApplication;
   try {
+    // Validate the ordinary targets first. Only the companion is additional.
+    if (runtime.companionId && request.targetIds.includes(request.casterId) && !request.targetIds.includes(runtime.companionId)) {
+      request={...request,targetIds:[...request.targetIds,runtime.companionId],ignoreTargetLimit:true};
+    }
     const executionResult = await executor(request);
     const changedIds = Array.isArray(executionResult)
       ? executionResult

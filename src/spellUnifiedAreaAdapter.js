@@ -511,7 +511,7 @@ export async function executeSpellUnifiedArea({
     }
   }
 
-  const command = buildSpellUnifiedAreaCommand({
+  let command = buildSpellUnifiedAreaCommand({
     contract,
     session,
     source: {
@@ -530,6 +530,13 @@ export async function executeSpellUnifiedArea({
     };
   }
 
+  if (runtime.companionId && session.targetIds?.includes(session.casterId) && !session.targetIds.includes(runtime.companionId)) {
+    const targetIds=[...session.targetIds,runtime.companionId];
+    command=buildSpellUnifiedAreaCommand({contract,source:{...source,sceneEpoch:source.sceneEpoch ?? runtime.sceneEpoch ?? null},
+      session:{...session,targetIds,ignoreTargetLimit:true,rangeOverrideIds:[...(session.rangeOverrideIds || []),runtime.companionId]},
+      spatialValidation,candidateTargetIds:uniqueIds([...(candidateTargetIds.length?candidateTargetIds:targetIds),runtime.companionId])});
+    if (!command.valid) return {...resultBase({command,errors:command.errors}),status:SPELL_UNIFIED_AREA_STATUS.REJECTED,eligibility,command};
+  }
   const executor = typeof runtime.executor === "function"
     ? runtime.executor
     : (await import("./spellAreaResolutionExecutor.js")).executeSpellAreaResolution;

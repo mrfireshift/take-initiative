@@ -52,6 +52,7 @@ import {
 import {
   getSpellDefinition,
 } from "./spells-srd.js";
+import { shareOffer, resolveShare } from "./rangerShare.js";
 import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
 import { getSpeciesSpellFeature, planSpeciesSpellCost, speciesSpellCast, speciesSpellFeatureId } from "./speciesInnateSpellCore.js";
 import { CONSULT } from "./ancestralGuardian.js";
@@ -573,11 +574,15 @@ export function bootSpellUnifiedPanel(
 
   // The Slot menu shows what the caster has left at each level; "Spendi" picks Pact Magic or no slot (a
   // ritual, a free cast). Hidden for a caster without slots.
+  let sharedBond=null;
   const decorateSpellSlotControls = (model) => {
     const slot = model?.context?.slot;
     if (!slot) return;
     const caster = state.casters.find((item) => item.id === state.session?.casterId);
     const meta = caster?.metadata?.[`${ID}/meta`] || {};
+    const offer=shareOffer(caster,state.contract,state.session);
+    if (!offer || offer.instanceId!==sharedBond?.instanceId || offer.spellId!==sharedBond?.spellId) sharedBond=null;
+    if (offer) model.context.companion={offer,checked:!!sharedBond,disabled:state.committing};
     // The feature fixes both the source and, for invocations, the casting level.
     const speciesCast = slotSpendApplies() ? speciesCastFor(caster, state.contract?.spell?.id) : null;
     if (speciesCast) {
@@ -737,10 +742,22 @@ export function bootSpellUnifiedPanel(
     const side = sideOfFaction(meta.attitude);
     const hostile = side !== "neutral" && state.targetCandidates?.some(target =>
       state.session.targetIds?.includes(target.key) && sideOfFaction(target.faction) === (side === "party" ? "enemy" : "party"));
+    let companionId="";
+    if (sharedBond) {
+      const offer=sharedBond;
+      try {
+        companionId=await resolveShare(OBR,offer,state.contract,state.session);
+        if (!sceneLifecycle.isCurrent(operation) || offer!==sharedBond) return null;
+      } catch (error) {
+        if (sceneLifecycle.isCurrent(operation)) patchSession({ feedback:{state:"error",message:error.message} },{clearFeedback:false});
+        return null;
+      }
+    }
     const ends = monkCastEnds(caster, hostile);
     const featDC = speciesCast ? null : featCastDC(caster, spell?.id);
     return {
       extraOperations: [cost.operation, cost.slotOperation, cost.counterOperation, targetOperation, ...ends, ...reaction.operations].filter(Boolean),
+      ...(companionId?{companionId}:{}),
       spellCost: cost.spent,
       slotLevel: cost.slotLevel,
       ...(cost.castContext?{castContext:cost.castContext}:{}),
@@ -2280,6 +2297,7 @@ export function bootSpellUnifiedPanel(
     state.committing = true;
     const runtime = {
       ...areaRuntime(operation, ownerSceneContext),
+      companionId:slotSpend.companionId,
       extraOperations: [...slotSpend.extraOperations, ...reactionSpend.operations],
       castCost: slotSpend.spellCost,
     };
@@ -2323,6 +2341,7 @@ export function bootSpellUnifiedPanel(
       const success = result.status === SPELL_UNIFIED_AREA_STATUS.APPLIED
         || result.status === SPELL_UNIFIED_AREA_STATUS.NOOP;
       if (success) {
+        sharedBond=null;
         if (usesPrimarySecondarySelection()) provider.clearTargetingReference?.();
         const hasUndo = result.undoAvailable === true && !!result.historyEntryId;
         state.session = updateSpellPanelSession(state.session, {
@@ -3908,6 +3927,7 @@ export function bootSpellUnifiedPanel(
             ? { executor: runtimeOverrides.lifecycleExecutor }
             : {}),
           validateCasterRange: (input) => provider.validateCasterRange?.(input),
+          companionId:slotSpend.companionId,
           extraOperations: slotSpend.extraOperations,
           castCost: slotSpend.spellCost,
       },
@@ -3915,6 +3935,7 @@ export function bootSpellUnifiedPanel(
     if (!sceneLifecycle.isCurrent(operation)) return;
     state.committing = false;
     if (result.status === SPELL_UNIFIED_LIFECYCLE_STATUS.COMMITTED) {
+      sharedBond=null;
       const hasUndo = result.undoAvailable === true && !!result.historyEntryId;
       state.session = updateSpellPanelSession(state.session, {
         commitState: {
@@ -4098,6 +4119,12 @@ export function bootSpellUnifiedPanel(
     onPassengerChange: async (passengerId) => {
       if (!isTeleportSpell(state.contract?.spell?.id)) return;
       await applyTeleportPassengerSelection(passengerId ? [passengerId] : []);
+    },
+    onShareCompanion: (offer) => {
+      if (state.committing || commitPreparing) return;
+      sharedBond=offer;
+      state.revision+=1;
+      render();
     },
     onSlotSourceChange: (value) => {
       state.slotSource = ["pact", "none"].includes(value) ? value : "";

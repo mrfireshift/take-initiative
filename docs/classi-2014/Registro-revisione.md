@@ -17,7 +17,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Guerriero | [G0–G10](Completamento-Guerriero.md) conclusi. Otto archetipi, 123 voci e 160 profili verificati. |
 | Barbaro | [BA0–BA10](Completamento-Barbaro.md) conclusi. Sette cammini, 76 voci e 140 profili verificati. |
 | Ladro | [L0–L10](Completamento-Ladro.md) conclusi. Nove archetipi e 180 profili verificati. |
-| Ranger | [R0–R6b](Completamento-Ranger.md) conclusi. Segue la condivisione degli incantesimi. |
+| Ranger | [R0–R6c](Completamento-Ranger.md) conclusi. Seguono cambio scena, progressione e riposo del compagno. |
 | Paladino | Verificare punizioni, aure, guarigione e giuramenti. |
 | Bardo | Maestria condivisa con il Ladro in L1. Verificare Ispirazione, Segreti Magici e fonti degli incantesimi. |
 | Chierico | Verificare domini, Incanalare Divinità, distruzione dei non morti e riposi. |
@@ -28,6 +28,8 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a tutti i suoi privilegi e sottoclassi.
 
 ## Dubbi da risolvere insieme a fine revisione
+
+- **Ranger, R6c** · Per magie ad area, teletrasporti, risoluzioni differite o con più fasi, valutare caso per caso se la bestia può condividere l’effetto e quali scelte servono al GM.
 
 - **Ranger, R6b** · Per il Multiattacco descritto solo in prosa il GM indica il numero degli attacchi e ne sceglie la sequenza. Verificare anche la condotta autonoma del compagno se il Ranger è assente o incapacitato.
 
