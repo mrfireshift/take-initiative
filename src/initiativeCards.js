@@ -50,7 +50,7 @@ import { SPELLBOOK_FIELD, hasSpellbook, sanitizeSpellbook } from "./spellbookCor
 import { MONSTER_PROFILE_FIELD, isMonsterProfileCard, sanitizeMonsterProfile } from "./monsterProfileCore.js";
 import { FEATS_FIELD, hasFeats, sanitizeFeats } from "./featCatalog.js";
 import { TRANSFORMATION_FORMS_FIELD, sanitizeTransformationForms } from "./transformationFormsCore.js";
-import { sanitizeMonkEquipment, OTHER_BONUSES_FIELD, sanitizeOtherBonuses, withDerivedCharacterStats } from "./characterDerivedStatsCore.js";
+import { sanitizeBarbarianEquipment, sanitizeMonkEquipment, OTHER_BONUSES_FIELD, sanitizeOtherBonuses, withDerivedCharacterStats } from "./characterDerivedStatsCore.js";
 import { SENSES_CARD_FIELD, sanitizeSensesCorrection } from "./tokenSensesCorrectionCore.js";
 import {
   sanitizeCharacterBuild,
@@ -151,6 +151,7 @@ export function sanitizeInitiativeCard(value) {
     normalized.monkKensei = {weapons:Array.isArray(weapons) ? weapons.slice(0,5).map(w=>shortText(w,60)) : [],
       brush:["painter","calligrapher"].includes(brush) ? brush : ""};
   }
+  if (Object.hasOwn(source, "barbarianEquipment")) normalized.barbarianEquipment = sanitizeBarbarianEquipment(source.barbarianEquipment);
   if (Object.hasOwn(source, "monkEquipment")) normalized.monkEquipment = sanitizeMonkEquipment(source.monkEquipment);
   if (Object.hasOwn(source, OTHER_BONUSES_FIELD)) normalized[OTHER_BONUSES_FIELD] = sanitizeOtherBonuses(source[OTHER_BONUSES_FIELD]);
   // FV-8 of the VTT: the GM's correction of the senses, only when given or already there; null takes it away.
@@ -247,6 +248,9 @@ function mergeProfile(base, value) {
   }
   if (Object.hasOwn(value,"monkKensei") || Object.hasOwn(base || {},"monkKensei")) {
     merged.monkKensei = value.monkKensei !== undefined ? cleanValue.monkKensei : cleanBase.monkKensei;
+  }
+  if (Object.hasOwn(value, "barbarianEquipment") || Object.hasOwn(base || {}, "barbarianEquipment")) {
+    merged.barbarianEquipment = value.barbarianEquipment !== undefined ? cleanValue.barbarianEquipment : cleanBase.barbarianEquipment;
   }
   if (Object.hasOwn(value, "monkEquipment") || Object.hasOwn(base || {}, "monkEquipment")) {
     merged.monkEquipment = value.monkEquipment !== undefined ? cleanValue.monkEquipment : cleanBase.monkEquipment;
@@ -346,6 +350,7 @@ const INITIATIVE_CARD_KNOWN_FIELDS = new Set([
   FEATS_FIELD,
   TRANSFORMATION_FORMS_FIELD,
   OTHER_BONUSES_FIELD,
+  "barbarianEquipment",
   "monkEquipment",
   "monkKensei",
   SENSES_CARD_FIELD,

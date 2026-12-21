@@ -11,6 +11,7 @@ import { PC_TURN_ACTION_VIAS, PC_NO_OPPORTUNITY_FEATURES } from "./pcAttackTurnA
 const specific={
   "warlock-il-grande-antico-mente-risvegliata": ["Ausilio","In Statistiche misura i 9 m. Verifica visibilità e linguaggio al tavolo.","warlockChecks"],
   "warlock-aumento-dei-punteggi-di-caratteristica": ["Meccanica","Soglie e calcolo dei modificatori in Modifica → Statistiche.","warlockChecks"],
+  "barbaro-difesa-senza-armatura": ["Meccanica","CA proposta in Statistiche con Des, Cos ed eventuale scudo. Vale la prima Difesa Senza Armatura acquisita.","characterDerivedStatsCore"],
   "barbaro-cammino-primordiale": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "bardo-collegio-bardico": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "chierico-dominio-divino": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],

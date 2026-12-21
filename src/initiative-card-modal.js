@@ -37,7 +37,7 @@ import {
   speciesDisplayName, speciesOptionMissing, supernaturalGiftDisplayName,
 } from "./speciesTraitCore.js";
 import { ABILITY_KEYS, ABILITY_MODIFIERS_FIELD, proficiencyBonusForLevel, totalCharacterLevel, abilityModifier, sanitizeAbilityModifiers, hasAbilityModifiers, weaponAttackBonusSuggestion } from "./abilityModifiersCore.js";
-import { OTHER_BONUSES_FIELD, courtierPersuasion, derivedCharacterStats, monkStats, sanitizeOtherBonuses } from "./characterDerivedStatsCore.js";
+import { OTHER_BONUSES_FIELD, courtierPersuasion, derivedCharacterStats, barbarianAC, monkStats, sanitizeOtherBonuses } from "./characterDerivedStatsCore.js";
 import { SENSE_RANGES, SENSES_CARD_FIELD, sanitizeSensesCorrection } from "./tokenSensesCorrectionCore.js";
 import {
   MAX_QUICK_ACTIONS,
@@ -6676,6 +6676,7 @@ function setEditing(active) {
   $("passivePerceptionInput").value = profile.passivePerception ?? "";
   for (const field of PASSIVE_SKILL_FIELDS) $(`${field}Input`).value = profile[field] ?? "";
   $("speedInput").value = profile.speed ?? "";
+  $("barbarianEquipment").value = profile.barbarianEquipment || "";
   $("monkEquipment").value = profile.monkEquipment || "";
   for(let n=0;n<5;n++) $("kensei-type-"+n).value=profile.monkKensei?.weapons?.[n] || "";
   $("kensei-brush").value=profile.monkKensei?.brush || "";
@@ -6808,9 +6809,34 @@ function syncMonkTraining() {
   $("monkSpeed").onclick = () => { if (speed !== null) $("speedInput").value = speed; };
 }
 
+function syncBarbarianTraining(profile) {
+  const panel = $("barbarianTraining");
+  panel.hidden = !!draftMonsterProfile || !profile.characterBuild.some(c => c.classId === "barbaro");
+  if (panel.hidden) return;
+  const equipment = $("barbarianEquipment").value;
+  const ac = barbarianAC({...profile, barbarianEquipment:equipment,
+    abilityModifiers:Object.fromEntries(ABILITY_KEYS.map(key => [key, $("ability-"+key)?.value ?? ""]))});
+  const button = $("barbarianAC");
+  button.disabled = ac === null;
+  button.textContent = ac === null ? "Applica CA" : "Applica CA " + ac;
+  button.onclick = () => { if (ac !== null) $("armorClassInput").value = ac; };
+  const features = getEnabledClassFeatures(profile);
+  const first = profile.characterBuild.find(c => ["monaco","barbaro"].includes(c.classId));
+  $("barbarianTrainingNote").textContent = [
+    !equipment && "Conferma l’equipaggiamento per la CA.",
+    features.some(f => f.id === "barbaro-difesa-senza-armatura") &&
+      (first.classId === "monaco" ? "Difesa Senza Armatura già acquisita da Monaco." :
+        ["bare","shield"].includes(equipment) && (ac === null ? "Servono Des e Cos." : "CA pari a 10 + Des + Cos" + (equipment === "shield" ? " + 2 di scudo." : "."))),
+    features.some(f => f.id === "barbaro-movimento-veloce") && (equipment === "heavy"
+      ? "Movimento Veloce sospeso con l’armatura pesante."
+      : "La mappa aggiunge 3 m alla velocità indicata. Non includerli nella scheda."),
+  ].filter(Boolean).join(" ");
+}
+
 function syncDerivedStats() {
   syncMonkTraining();
   const profile=draftStyleProfile();
+  syncBarbarianTraining(profile);
   $("styleDefense").hidden=!!draftMonsterProfile || !fightingStyles(profile).has("difesa");
   const ac=defenseAC(profile,$("styleBaseAC").value);
   $("styleAC").disabled=ac===null;
@@ -7350,6 +7376,8 @@ function collectCardFields() {
     passivePerception: $("passivePerceptionInput").value,
     speed: $("speedInput").value,
     ...(!$("kensei-training").hidden || profile.monkKensei ? {monkKensei:collectKensei()} : {}),
+    ...($("barbarianEquipment").value || Object.hasOwn(profile, "barbarianEquipment")
+      ? {barbarianEquipment:$("barbarianEquipment").value} : {}),
     ...($("monkEquipment").value || Object.hasOwn(profile, "monkEquipment")
       ? {monkEquipment:$("monkEquipment").value} : {}),
     exhaustion: $("exhaustionInput").value,

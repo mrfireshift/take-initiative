@@ -21,7 +21,7 @@ export function resolveItemMovementProfile(
     : baseSpeedMeters;
   const passiveFeatureInstances = getEnabledClassFeatures(profile)
     .map((feature) => {
-      const movement = classFeaturePassiveMovementMechanics(feature);
+      const movement = classFeaturePassiveMovementMechanics(feature, profile);
       return movement
         ? {
           id: `class-feature-passive:${feature.id}`,

@@ -15,6 +15,22 @@ import { FEATS_FIELD, sanitizeFeats } from "./featCatalog.js";
 import { COURT, SAMURAI, SAMURAI_SKILL } from "./classProgression.js";
 import { MONSTER_PROFILE_FIELD } from "./monsterProfileCore.js";
 
+export function sanitizeBarbarianEquipment(value) {
+  return ["bare","shield","armor","heavy"].includes(value) ? value : "";
+}
+
+export function barbarianAC(profile) {
+  const classes = profile?.characterBuild ?? [];
+  const first = classes.find(c => c.classId === "barbaro" || c.classId === "monaco");
+  const equipment = sanitizeBarbarianEquipment(profile?.barbarianEquipment);
+  if (first?.classId !== "barbaro" || profile[MONSTER_PROFILE_FIELD] ||
+      !["bare","shield"].includes(equipment) ||
+      (profile.classFeaturesConfigured && !profile.enabledClassFeatureIds?.includes("barbaro-difesa-senza-armatura"))) return null;
+  const dex = abilityModifier(profile.abilityModifiers, "dex");
+  const con = abilityModifier(profile.abilityModifiers, "con");
+  return dex === null || con === null ? null : 10 + dex + con + (equipment === "shield" ? 2 : 0);
+}
+
 export function sanitizeMonkEquipment(value) {
   return ["martial","other","armor","shield"].includes(value) ? value : "";
 }

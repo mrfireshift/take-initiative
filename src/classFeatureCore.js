@@ -109,7 +109,8 @@ export function classFeatureParentFeatureId(feature) {
   );
 }
 
-export function classFeaturePassiveMovementMechanics(feature) {
+export function classFeaturePassiveMovementMechanics(feature, profile = null) {
+  if (feature?.id === "barbaro-movimento-veloce" && profile?.barbarianEquipment === "heavy") return null;
   const activation = String(feature?.activation?.primary || "")
     .trim()
     .toLowerCase();

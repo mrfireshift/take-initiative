@@ -1,0 +1,36 @@
+# Barbaro 2014 · audit e completamento
+
+[Avanzamento comune](README.md) · [Registro della revisione](Registro-revisione.md)
+
+## BA0 · Inventario alla chiusura del Guerriero
+
+La base è il commit `f95c60d5`. Sono presenti 68 voci e sette cammini. Il conteggio comprende opzioni e risultati casuali. Non equivale al numero dei privilegi distinti.
+
+| Fonte | Voci presenti | Verifiche prioritarie |
+|---|---:|---|
+| PHB 2014 | 32 | 14 di classe, 4 del Berserker e 14 del Combattente Totemico. All’inizio 13 meccaniche, 2 ausili, 4 scelte e 13 voci di sola scheda. |
+| Xanathar | 16 | Guardiano Ancestrale, Araldo della Tempesta e Zelota. Verificare scelta dell’ambiente, reazioni, trasferimento dei danni e sopravvivenza. |
+| Tasha | 20 | Bestia e Magia Selvaggia, inclusi gli otto risultati dell’impeto. Mancano le due opzioni di classe Primal Knowledge e Instinctive Pounce. |
+
+Riferimenti per la [classe 2014 e il Berserker](https://www.dndbeyond.com/sources/dnd/basic-rules-2014/classes#Barbarian) e per le [opzioni di classe](https://dnd5e.wikidot.com/barbarian). Il [primo audit del combattimento](../../data/class-features/barbaro-combat-audit.json) resta storico. Il confronto con i dati importati richiede di distinguere le etichette estese di sei totem e degli otto esiti dell’impeto da eventuali differenze di livello o di origine.
+
+## Piano
+
+| Lotto | Stato | Criterio di verifica |
+|---|---|---|
+| BA1 | Completato | CA con o senza scudo, ordine delle classi e velocità in mappa. |
+| BA2 | Aperto | Ira, azione bonus, durata, concentrazione, attacchi, danni subiti e uscita anticipata. |
+| BA3 | Aperto | Attacco Irruento, Percezione del Pericolo, Istinto Ferino e dadi di Critico Brutale. |
+| BA4 | Aperto | Ira Implacabile con CD progressiva, Potenza Indomabile e Campione Primordiale. |
+| BA5 | Aperto | Berserker, Frenesia e indebolimento, immunità, intimidazione e reazioni. |
+| BA6 | Aperto | Combattente Totemico, scelte indipendenti a 3/6/14, rituali ed effetti durante l’Ira. |
+| BA7 | Aperto | Tre cammini di Xanathar, verificati separatamente. |
+| BA8 | Aperto | Opzioni di Tasha attivabili separatamente. Competenze a 3 e 10, movimento a 7. |
+| BA9 | Aperto | Bestia e Magia Selvaggia, scelte e tiri per ogni nuova Ira. |
+| BA10 | Aperto | Sette cammini dal 1° al 20°, multiclasse, importazione, riposi, Annulla e dubbi residui. |
+
+## BA1 · Difesa Senza Armatura e Movimento Veloce
+
+- In Modifica → Statistiche indicare l’equipaggiamento. La scheda propone 10 + Des + Cos, con altri 2 punti se si usa lo scudo. La CA cambia solo con il pulsante di conferma. Se il Monaco precede il Barbaro rimane la prima Difesa Senza Armatura.
+- Dal 5° livello la mappa aggiunge già 3 m alla velocità indicata. Profilo e controllo sul percorso sospendono il bonus in armatura pesante. Le vecchie schede senza indicazione mantengono il comportamento precedente.
+- [Prove](../../test/barbarianTraining.test.js) di equipaggiamento, ordine delle classi, soglie, modificatori e salvataggio. In Chrome sul VTT la proposta con scudo ha portato la CA da 18 a 17 solo alla conferma, preservando la velocità di 9 m. Entrambe le build riuscite. Su 7744 test, Owlbear ne supera 7735 e ne salta 9, VTT ne supera 7743 e ne salta uno.

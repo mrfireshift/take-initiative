@@ -217,7 +217,7 @@
     .spellbook-manual[aria-pressed="true"] { border-color:#7dd3fc; background:rgba(56,189,248,.18); color:#7dd3fc; }
     .spellbook-pin:disabled { opacity:.32; cursor:default; }
     .spellbook-suggestions { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-top:9px; }
-    #monkTraining label, #monkEquipment { max-width:100%; min-width:0; }
+    #barbarianTraining label, #barbarianEquipment, #monkTraining label, #monkEquipment { max-width:100%; min-width:0; }
     .spellbook-suggestions[hidden] { display:none; }
     #pactEditor input, #pactEditor select { width:100%; min-width:0; }
     .spellbook-suggestions > span { flex-basis:100%; color:rgba(255,255,255,.62); font-size:var(--obrt-type-caption); }
@@ -610,6 +610,19 @@
         <div id="styleDefense" class="spellbook-suggestions" hidden>
           <label>CA con armatura prima di Difesa<input id="styleBaseAC" type="number" min="1" max="98"></label>
           <button type="button" id="styleAC">Applica Difesa</button>
+        </div>
+        <div id="barbarianTraining" class="spellbook-suggestions" hidden>
+          <label>Barbaro · equipaggiamento
+            <select id="barbarianEquipment">
+              <option value="">Da verificare</option>
+              <option value="bare">Senza armatura né scudo</option>
+              <option value="shield">Solo scudo</option>
+              <option value="armor">Armatura leggera o media</option>
+              <option value="heavy">Armatura pesante</option>
+            </select>
+          </label>
+          <button type="button" id="barbarianAC">Applica CA</button>
+          <span id="barbarianTrainingNote"></span>
         </div>
         <div id="monkTraining" class="spellbook-suggestions" hidden>
           <label>Monaco · equipaggiamento
