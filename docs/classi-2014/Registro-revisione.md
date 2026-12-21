@@ -13,7 +13,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Classe | Punto di ripresa |
 |---|---|
 | Warlock | [W1–W11](Completamento-Warlock.md) conclusi. Ricontrollo finale dei casi lasciati al GM. |
-| Monaco | [M0–M9c](Completamento-Monaco.md) conclusi. Proseguire con M9d, Anima Solare. |
+| Monaco | [M0–M9d](Completamento-Monaco.md) conclusi. Proseguire con M9e, Misericordia. |
 | Guerriero | C1 come base per le manovre. Verificare prima Attacco Extra, stili e critici condivisi. |
 | Barbaro | Verificare Ira, totem, difese e Critico Brutale. |
 | Ladro | Verificare Attacco Furtivo, reazioni e condizioni di Assassinio. |

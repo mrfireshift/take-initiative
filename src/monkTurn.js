@@ -7,17 +7,27 @@ import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { targetArmorClassEffects, targetEffectiveArmorClass } from "./pcAttackTargetFactsCore.js";
 import { transformationArmorClassView } from "./transformationFormsCore.js";
 import { kenseiWeapon } from "./monkKensei.js";
-import { SHOT, SHARPEN, DRUNKEN, FRENZY, LUCK, SHADOW_STEP, DEDICATED, FUELED, QUICK_HEAL, FOCUS } from "./monkOptions.js";
+import { ARC, SHIELD, BOLT, SHOT, SHARPEN, DRUNKEN, FRENZY, LUCK, SHADOW_STEP, DEDICATED, FUELED, QUICK_HEAL, FOCUS } from "./monkOptions.js";
 import { monkSummary } from "./monkCore.js";
 
 const META = ID + "/meta";
 const FLURRY = "monaco-ki-raffica-di-colpi";
-const BONUS = new Map([[SHOT,"shot"],[SHARPEN,"sharpen"],[SHADOW_STEP,"shadow"],[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
+const BONUS = new Map([[ARC,"arc"],[SHIELD,"light"],[SHOT,"shot"],[SHARPEN,"sharpen"],[SHADOW_STEP,"shadow"],[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
 const has = (card,id) => getEnabledClassFeatures(card).some(f => f.id === id);
 const martial = card => card.monkEquipment === "martial" && has(card,"monaco-arti-marziali");
 
 export const monkWeaponAllowed = (attack,card) => kenseiWeapon(attack,card) || !!attack?.monkWeapon
   && (attack.monkWeapon !== "dedicated" || has(card,DEDICATED));
+
+export function sunBolt(card) {
+  if (!has(card,BOLT)) return null;
+  const mod = abilityModifier(card.abilityModifiers,"dex");
+  const die = monkSummary(card)?.die;
+  if (mod === null || !die) return null;
+  return {id:BOLT,kind:"attack",label:"Dardo del Sole Radioso",targetMode:"selection",range:"ranged",
+    rangeFeet:{normal:30},magical:true,attackBonus:proficiencyBonusForLevel(totalCharacterLevel(card.characterBuild))+mod,
+    components:[{id:"c1",type:"radiant",formula:die+(mod ? (mod>0?"+":"")+mod : "")}]};
+}
 
 export function quickHealing(profile,roll) {
   const die = monkSummary(profile)?.die;
@@ -90,9 +100,9 @@ export function kiActionTurn(item,turnState) {
 
 function bonusBlocker(state, bonus) {
   if (state.bonus) return "Azione bonus del Monaco già usata.";
-  if (bonus === "flurry") {
+  if (bonus === "flurry" || bonus === "arc") {
     if (!state.attacks) return "Usa prima l’azione Attacco.";
-    if (!state.immediate) return "Raffica solo subito dopo l’azione Attacco.";
+    if (!state.immediate) return (bonus === "arc" ? "Onda" : "Raffica")+" solo subito dopo l’azione Attacco.";
   }
   return "";
 }
@@ -134,11 +144,22 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     return {reason:"Un incantesimo, una reazione o un attacco isolato non sono l’azione Attacco."};
   const monk = monkSummary(card,meta.classFeatureState);
   if (!monk) return {reason:"Manca il livello da Monaco."};
+  const bolt = attack.id === BOLT && has(card,BOLT);
+  if (mode === "sun") {
+    if (!bolt || !state.sunBolt) return {reason:"Serve un Dardo nell’azione Attacco."};
+    const paid = state.bonus === "sun";
+    if (state.bonus && !paid) return {reason:bonusBlocker(state,mode)};
+    if (!paid && !monk.current) return {reason:"Ki esaurito."};
+    const hits = (state.sunHits || 0)+1;
+    if (hits>2) return {reason:"Dardi bonus conclusi."};
+    return {label:"Dardo bonus "+hits+"/2"+(paid?"":" · 1 ki"),spend:!paid,
+      next:{...state,bonus:mode,sunHits:hits,immediate:false}};
+  }
   if (mode === "attack") {
     const limit = monkAttackLimit(card);
-    if (state.attacks >= limit || state.bonus === "flurry") return {reason:"Azione Attacco conclusa."};
+    if (state.attacks >= limit || ["flurry","arc"].includes(state.bonus)) return {reason:"Azione Attacco conclusa."};
     return {label:"Attacco " + (state.attacks+1) + "/" + limit,
-      next:{...state,attacks:state.attacks+1,immediate:true,qualifies:!!state.qualifies || monkWeaponAllowed(attack,card)}};
+      next:{...state,...(bolt?{sunBolt:true}:{}),attacks:state.attacks+1,immediate:true,qualifies:!!state.qualifies || monkWeaponAllowed(attack,card)}};
   }
   if (mode === "fueled") {
     if (state.bonus) return {reason:bonusBlocker(state,mode)};
@@ -168,7 +189,7 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
 }
 
 export function monkAttackChoices(item, turnState, attack) {
-  return ["attack","bonus","flurry","fueled"].flatMap(id => {
+  return ["attack","bonus","flurry","fueled","sun"].flatMap(id => {
     const plan = monkAttackPlan(item,turnState,attack,id);
     return plan.reason ? [] : [{id,label:plan.label}];
   });

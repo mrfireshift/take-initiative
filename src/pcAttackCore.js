@@ -50,7 +50,7 @@ import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { flurryTechnique, luckAvailable, attackFocus, kiActionTurn, monkAttackPlan, monkStrike } from "./monkTurn.js";
 import { kenseiAttack, kenseiWeapon, parryInstance } from "./monkKensei.js";
-import { BLADE_STRIKE, OPEN_HAND, PALM, SHADOW_STEP, FANGS } from "./monkOptions.js";
+import { BOLT, BURST, BLADE_STRIKE, OPEN_HAND, PALM, SHADOW_STEP, FANGS } from "./monkOptions.js";
 import { replacePalm } from "./monkHandCore.js";
 import { isMissileReturn, missileReturn } from "./monkDefenseCore.js";
 import { KI_POOL, monkSummary } from "./monkCore.js";
@@ -278,7 +278,7 @@ function breathActionShape(action) {
   // Dragon Fear (lot F9-4 of docs/STUDIO_TALENTI.md): the roar instead of a breath with damage, no component.
   const roar = variant === DRAGON_FEAR_VARIANT;
   if (!breath || (breath.damageType && !roar && component?.type !== breath.damageType)) return null;
-  if (roar ? !breath.damageType : breath.variants ? !breath.variants[variant] : !!variant) return null;
+  if (roar ? featureId === BURST || !breath.damageType : breath.variants ? !breath.variants[variant] : !!variant) return null;
   return {
     version: QUICK_ACTION_VERSION, id: pcAttackBreathActionId(featureId, variant), label: String(action.label || ""), kind: "attack",
     targetMode: "selection", range: "ranged", source: { kind: "breath", featureId, ...(variant ? { variant } : {}) },
@@ -373,14 +373,14 @@ export function pcAttackBreathAction(card = {}, actionId = "") {
   if (!feature) return null;
   const variant = pcAttackBreathVariant(actionId) || Object.keys(feature.breath.variants || {})[0] || "";
   if (variant === DRAGON_FEAR_VARIANT) {
-    if (!feature.breath.damageType || !hasDragonFear(card)) return null;
+    if (featureId === BURST || !feature.breath.damageType || !hasDragonFear(card)) return null;
     return breathActionShape({ id: pcAttackBreathActionId(featureId, variant), label: `${feature.name}: Paura Draconica (ruggito)`,
       source: { kind: "breath", featureId }, components: [] });
   }
   const option = variant ? feature.breath.variants?.[variant] : null;
   return breathActionShape({ id: pcAttackBreathActionId(featureId, variant), label: option ? `${feature.name}: ${option.label}` : feature.name,
     source: { kind: "breath", featureId },
-    components: feature.breath.damageType ? [{ type: feature.breath.damageType, formula: pcAttackBreathDice(feature.breath, card) }] : [] });
+    components: feature.breath.damageType ? [{ type: feature.breath.damageType, formula: option?.dice || pcAttackBreathDice(feature.breath, card) }] : [] });
 }
 
 // The breath weapons a card offers: one per enabled breath trait, one per option of the metallic breath, and Dragon
@@ -388,7 +388,7 @@ export function pcAttackBreathAction(card = {}, actionId = "") {
 export function pcAttackBreathActionsForCard(card = {}) {
   return getEnabledClassFeatures(card).filter((feature) => feature.breath)
     .flatMap((feature) => [...(feature.breath.variants ? Object.keys(feature.breath.variants) : [""]),
-      ...(feature.breath.damageType && hasDragonFear(card) ? [DRAGON_FEAR_VARIANT] : [])]
+      ...(feature.id !== BURST && feature.breath.damageType && hasDragonFear(card) ? [DRAGON_FEAR_VARIANT] : [])]
       .map((variant) => pcAttackBreathAction(card, pcAttackBreathActionId(feature.id, variant))))
     .filter(Boolean);
 }
@@ -483,7 +483,7 @@ export function pcAttackResolvedAction(action, spellId = "", attackMode = "") {
     const onFail = option?.condition
       ? { condition: option.condition, ...(option.expiry ? { expiry: option.expiry, when: option.when } : {}), ...(option.note ? { note: option.note } : {}) } : null;
     return { ...attack, save: option?.save || breath.save, saveHalf: breath.half !== false,
-      area: breath.shape === "target"
+      area: feature.id === BURST ? {manual:true,shape:"sphere",sizeFeet:20,origin:"point",rangeFeet:150} : breath.shape === "target"
         ? { manual: true, shape: "target", maxTargets: breath.maxTargets || 1, rangeFeet: breath.rangeFeet }
         : { manual: true, shape: breath.shape, lengthFeet: breath.lengthFeet, ...(breath.widthFeet ? { widthFeet: breath.widthFeet } : {}) },
       breath: { featureId: feature.id, name: attack.label || feature.name, damageType: breath.damageType || "", half: breath.half !== false,
@@ -694,7 +694,7 @@ export function pcAttackSaveDC(attack, card = {}) {
   if (Number.isInteger(attack?.saveDC)) return attack.saveDC;
   if (attack?.mode) return pcAttackActivationSaveDC(getPcAttackActivation(attack.mode.id), card) || null;
   // Dragon Fear's roar (lot F9-4): 8 + proficiency + Charisma.
-  if (attack?.breath) return abilitySaveDC(card, attack.breath.dragonFear ? "cha" : "con");
+  if (attack?.breath) return abilitySaveDC(card, attack.breath.featureId === BURST ? "wis" : attack.breath.dragonFear ? "cha" : "con");
   // Decision S3 of docs/STUDIO_TALENTI.md: a spell the character knows only from a feat takes the feat's ability.
   const featAbility = attackSpellAbility(attack, card);
   const featDC = featAbility ? abilitySaveDC(card, featAbility) : null;
@@ -834,7 +834,7 @@ function riderBlocker(rider, { attack, sourceItem, targetItem, turn, uses, round
   // Casters' riders exist only on cantrips (Agonizing Blast only on Eldritch Blast); the others need a weapon.
   if (rider.spellOnly && !attack.cantrip) return "Solo per i trucchetti.";
   if (rider.spellIds && !rider.spellIds.includes(attack.cantrip?.spellId)) return rider.spellReason || "Non per questo trucchetto.";
-  if ((attack.cantrip || attack.spell) && !rider.anyAttack && !rider.spellOnly) return "Solo per gli attacchi con arma.";
+  if ((attack.id === BOLT || attack.cantrip || attack.spell) && !rider.anyAttack && !rider.spellOnly) return "Solo per gli attacchi con arma.";
   if (requires.range && attack.range !== requires.range) return "Solo per gli attacchi in mischia.";
   if (requires.activeFeatureId && !featureActive(sourceItem, requires.activeFeatureId, round))
     return `${getClassFeatureDefinition(requires.activeFeatureId)?.name || "Il privilegio"} non è attiva.`;
@@ -996,7 +996,7 @@ function activationBlocker(activation, { attack, sourceItem, targetItem, turn, u
   if (requires.critical && outcome !== "critical") return "Solo con un colpo critico.";
   if (activation.spellIds) {
     if (!activation.spellIds.includes(attack.cantrip?.spellId)) return "Solo con la Deflagrazione occulta.";
-  } else if ((attack.cantrip || attack.spell) && !activation.anyAttack) return "Solo per gli attacchi con arma.";
+  } else if ((attack.id === BOLT || attack.cantrip || attack.spell) && !activation.anyAttack) return "Solo per gli attacchi con arma.";
   if (requires.range && attack.range !== requires.range) return requires.range === "melee" ? "Solo per gli attacchi in mischia." : "Solo per gli attacchi a distanza.";
   if ((requires.ownTurn || limit?.per === "own-turn") && turn && turn.actorId !== sourceItem.id) return "Solo nel proprio turno.";
   if (requires.reaction && turn && turn.actorId === sourceItem.id) return "Solo come reazione, fuori dal proprio turno.";
@@ -1178,9 +1178,11 @@ function planModeSpend({ attack, sourceItem, turnState, turn, state }) {
 // The breath's own use (its trait's pool), read on the attacker's class feature state.
 function breathOptionFor(attack, card, state) {
   const feature = getEnabledClassFeatures(card).find((entry) => entry.id === attack.breath.featureId) || null;
+  const ki = feature?.id === BURST ? feature.breath.variants[attack.breath.variant]?.ki : null;
+  const cost = ki ? {...feature,resourceCosts:[{poolId:"monaco-punti-ki",amount:ki}]} : feature;
   const resources = feature
-    ? classFeatureResourceEntries(state, [feature], CLASS_FEATURE_RESOURCE_POOL_BY_ID, card.characterBuild, card.abilityModifiers)
-      .map((entry) => ({ poolId: entry.pool.id, name: entry.pool.name, current: entry.current, unlimited: entry.unlimited, amount: 1 }))
+    ? classFeatureResourceEntries(state, [cost], CLASS_FEATURE_RESOURCE_POOL_BY_ID, card.characterBuild, card.abilityModifiers)
+      .map((entry) => ({ poolId: entry.pool.id, name: entry.pool.name, current: entry.current, unlimited: entry.unlimited, amount: ki || 1 }))
     : [];
   const empty = resources.find((entry) => !entry.unlimited && entry.current !== null && entry.current < entry.amount);
   const reason = !feature ? "tratto non disponibile per questo personaggio." : empty ? "nessun uso rimasto." : "";
@@ -1192,12 +1194,12 @@ function planBreathSpend({ attack, card, state }) {
   if (!option.available) throw new Error(`${attack.breath.name}: ${option.reason} Riapri l'attacco.`);
   let next = state;
   for (const entry of option.resources) {
-    next = planClassFeatureResourceAdjustment(next, getClassFeatureResourcePool(entry.poolId), card.characterBuild, { delta: -1 }, card.abilityModifiers).state;
+    next = planClassFeatureResourceAdjustment(next, getClassFeatureResourcePool(entry.poolId), card.characterBuild, { delta: -entry.amount }, card.abilityModifiers).state;
   }
   const after = breathOptionFor(attack, card, next).resources;
   const spent = option.resources.map((entry) => {
     const left = after.find((row) => row.poolId === entry.poolId)?.current;
-    return { poolId: entry.poolId, name: entry.name, amount: 1, ...(entry.current !== null ? { before: entry.current } : {}),
+    return { poolId: entry.poolId, name: entry.name, amount: entry.amount, ...(entry.current !== null ? { before: entry.current } : {}),
       ...(left !== null && left !== undefined ? { after: left } : {}) };
   });
   return { state: next, spent };
@@ -1248,7 +1250,7 @@ function planMonsterActionSpend({ action, card, state, sourceItem }) {
 export function pcAttackBreathInfo(attack, card = {}) {
   if (!attack?.breath) return null;
   const feature = getClassFeatureDefinition(attack.breath.featureId);
-  return { name: attack.breath.name, dice: pcAttackBreathDice(feature?.breath, card), damageType: attack.breath.damageType,
+  return { name: attack.breath.name, dice: feature?.breath?.variants?.[attack.breath.variant]?.dice || pcAttackBreathDice(feature?.breath, card), damageType: attack.breath.damageType,
     shape: attack.area?.shape || "", dc: pcAttackSaveDC(attack, card), save: pcAttackSave(attack) };
 }
 
@@ -2078,7 +2080,7 @@ export function buildPcAttackMutation({
     ? [{ type: "condition:add-instances", instancesByTarget: activationPlan.instancesByTarget }] : [];
   // CAP-LINK: Invisibility and Compelled Duel ended by this attack, in its own command (one Undo brings them back).
   // Skulker (lot F8-1): a ranged weapon's miss does not reveal the attacker.
-  const skulkerMiss = outcome === "miss" && attack.range === "ranged" && !attack.cantrip && !attack.spell
+  const skulkerMiss = attack.id !== BOLT && outcome === "miss" && attack.range === "ranged" && !attack.cantrip && !attack.spell
     && getEnabledClassFeatureIds(sourceMeta.initiativeCard).has("talento-appostato");
   const linkEnds = pcAttackLinkEnds({ sourceItem, targetItem, linkItems, keepHidden: skulkerMiss, damaged: !!change?.changed && change.requested > 0,
     melee: attack.range === "melee", attackRoll: !pcAttackSave(attack) && !attack.mode && attack.spell?.delivery !== "auto", saveForced: !!pcAttackSave(attack) });
@@ -2689,11 +2691,13 @@ export function buildPcAttackAreaMutation({
     ...(turn ? chosenRiders.filter((rider) => rider.option.limit).map((rider) => ({ riderId: rider.id, turnKey: turn.turnKey })) : []),
     ...(spend?.uses || []),
   ];
+  const sunAction = attack.breath?.featureId === BURST && breathSpend.spent.length && kiActionTurn(sourceItem,turnState);
+  const areaTurn = sunAction || sourceMeta.pcAttackState?.monkTurn;
   const state = {
     version: PC_ATTACK_STATE_VERSION,
     lastAttack: { attackInstanceId, quickActionId: attack.id, targetIds: rows.map((row) => row.item.id), outcome: "area",
       ...(attack.cantrip ? { spellId: attack.cantrip.spellId } : {}), ...(turn ? { round: turn.round, turnKey: turn.turnKey } : {}) },
-    ...carryTurn(sourceMeta,turn,sourceMeta.pcAttackState?.monkTurn && {...sourceMeta.pcAttackState.monkTurn, immediate:false}),
+    ...carryTurn(sourceMeta,turn,areaTurn && {...areaTurn, immediate:false}),
     ...([...currentRiderUses(sourceMeta, turn?.turnKey), ...newUses].length ? { riderUses: [...currentRiderUses(sourceMeta, turn?.turnKey), ...newUses] } : {}),
   };
   const sourceName = sourceItem.name || sourceItem.id;

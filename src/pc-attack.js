@@ -137,7 +137,7 @@ export function chosenRiders(draft) {
 }
 // Activations (maneuvers, Arcane Shot, Stunning Strike…): only with an attack roll. On a miss the console keeps only
 // those used on the roll itself (Precision Attack, Guided Strike): the others are unticked as unavailable.
-import { FOCUS, OPEN_HAND, SHADOW_STEP } from "./monkOptions.js";
+import { BURST, FOCUS, OPEN_HAND, SHADOW_STEP } from "./monkOptions.js";
 import { monkSummary } from "./monkCore.js";
 import { REPELLING } from "./warlockCombat.js";
 export function chosenActivations(draft) {
@@ -450,7 +450,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // The colour of the drawn shape: the breath's damage type (the metallic breath has none: the arcane colour).
   const breathAreaType=attack=>attack?.breath?(attack.breath.damageType || "force"):"";
   // The shape drawn on the map: a breath's cone or line, a monster's area at its stat block's size (fase 5, lotto 1).
-  const areaRuleId=attack=>attack?.monster?pcMonsterAreaRuleId(attack.area,attack.components?.[0]?.type)
+  const areaRuleId=attack=>attack?.monster || attack?.breath?.featureId===BURST?pcMonsterAreaRuleId(attack.area,attack.components?.[0]?.type)
     :pcBreathAreaRuleId(attack?.area?.shape,breathAreaType(attack));
   let presentation=null,draft=null,busy=false,committing=false,invalidated=false,lastUndo=null;
   let focusOnlyOutcome=false;
@@ -2684,6 +2684,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // creature, nothing on a success. The metallic breath: its condition on a failure, no damage.
     if(attack.breath) {
       const onFail=attack.breath.onFail;
+      if(attack.breath.featureId===BURST) return ["Sfera di raggio 6 m entro 45 m",save,"niente se superato","escludi chi ha copertura totale opaca"];
       return [area.shape==="target"?"Un bersaglio entro 9 m":area.shape==="line"?"Linea di 9 m":area.shape==="sphere"?`Entro 9 m da ${presentation.item?.name || "l'attaccante"}, solo quelle che scegli`:"Cono di 4,5 m",save,
         onFail?`chi fallisce è ${onFail.condition.toLowerCase()}${onFail.when?` ${onFail.when}`:""}`:attack.breath.half===false?"niente se superato":"metà se superato",
         ...(onFail?.note?[onFail.note]:[])];

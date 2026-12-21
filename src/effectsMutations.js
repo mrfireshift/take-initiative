@@ -2115,15 +2115,17 @@ export async function prepareEffectsMutation(operations = [], {
   );
   if (classFeatureStatePlan?.status) return classFeatureStatePlan;
   // A monk spell or discipline paid during the action. Record eligibility with the same undoable spend.
-  const kiActions = classFeatureStateOperations.filter(op => op.kiAction && op.adjustment?.delta < 0);
+  const kiActions = classFeatureStateOperations.filter(op => (op.kiAction || op.kiBonus) && op.adjustment?.delta < 0);
   if (kiActions.length) {
-    const {kiActionTurn} = await import("./monkTurn.js");
+    const {kiActionTurn,monkBonusPlan} = await import("./monkTurn.js");
     const turn = (await OBR.scene.getMetadata())?.[`${ID}/state`];
     if (!canPrepare()) return {status:EFFECTS_MUTATION_STATUS.REJECTED,reason:"stale-after-ki-action"};
-    for (const {sourceId} of kiActions) {
+    for (const {sourceId,kiBonus} of kiActions) {
       const item = sceneItems.find(actor=>actor.id===sourceId);
       const patch = classFeatureStatePlan.patches.find(p=>p.id===sourceId);
-      const monkTurn = item && patch && kiActionTurn(item,turn);
+      const bonus = item && kiBonus && monkBonusPlan(item,turn,kiBonus);
+      if (bonus?.reason) return {status:EFFECTS_MUTATION_STATUS.REJECTED,reason:bonus.reason};
+      const monkTurn = item && patch && (kiBonus ? bonus?.next : kiActionTurn(item,turn));
       if (!monkTurn) continue;
       const meta = item.metadata?.[META_KEY] || {};
       patch.fields.pcAttackState = {mode:"set",expected:metadataFieldSnapshot(meta,"pcAttackState"),

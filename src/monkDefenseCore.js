@@ -1,6 +1,6 @@
 import { ID } from "./constants.js";
 import { characterClassLevel } from "./classFeatureCore.js";
-import { STILLNESS, DIAMOND, PERFECT, LUCK } from "./monkOptions.js";
+import { LIGHT_OFF, BOLT, STILLNESS, DIAMOND, PERFECT, LUCK } from "./monkOptions.js";
 import { conditionKey } from "./conditionRulesCore.js";
 import { CLASS_FEATURE_RESOURCE_POOL_BY_ID, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { ZONE_FALL_EFFECT_ID } from "./zoneLandingCore.js";
@@ -18,6 +18,8 @@ function levelFor(item, featureId) {
   const card = meta(item).initiativeCard || {};
   return getEnabledClassFeatures(card).some(f => f.id === featureId) ? characterClassLevel(card.characterBuild,"monaco") : 0;
 }
+
+export const sunShieldOff = item => active(item).find(c=>conditionKey(c)===conditionKey(LIGHT_OFF));
 
 export function stillnessChoices(item) {
   return active(item).filter(c => c.id && ["affascinato","spaventato"].includes(conditionKey(c)));
@@ -48,7 +50,7 @@ export function slowFallReduction(item, instanceId) {
 const DEFLECT = "monaco-deviare-proiettili";
 const PROJECTILE = "monk-projectile-";
 export const isMissileReturn = id => String(id || "").startsWith("missile:");
-export const rangedWeapon = action => action?.range === "ranged" && !action.spellAttack && !action.spell
+export const rangedWeapon = action => action?.id !== BOLT && action?.range === "ranged" && !action.spellAttack && !action.spell
   && !action.cantrip && !action.source && !action.save && !action.mode;
 
 export function missileBonus(item) {

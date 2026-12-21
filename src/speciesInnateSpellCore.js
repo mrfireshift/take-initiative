@@ -10,7 +10,7 @@ import { spellSlotMaximums } from "./spellSlotCore.js";
 import { planSpellCastCost } from "./spellSlotSpendCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
 // Class sources share the grant route with innate spells.
-import { EMPTY_BODY, SHADOW_ARTS, monkSpellFeature } from "./monkOptions.js";
+import { ARC, EMPTY_BODY, SHADOW_ARTS, monkSpellFeature } from "./monkOptions.js";
 import { ARCANUM, arcanumSpellFeature, isWarlockSpell } from "./warlockOptions.js";
 import {
   SPECIES_SPELL_ABILITY_FIELD,
@@ -141,7 +141,7 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
     if (ki > current) return {...result, exhausted:true, message:"Ki insufficiente per " + cast.feature.name + "."};
     return {...result, operation:{type:"class-feature:adjust-resource",operationId:"monk-spell:" + Date.now().toString(36),
       sourceId, pool:cast.uses.pool,characterBuild:card.characterBuild,adjustment:{delta:-ki},requireAvailable:true,
-      ...(spell.elemental || cast.feature.id === SHADOW_ARTS ? {kiAction:true} : {})},
+      ...(cast.feature.id === ARC ? {kiBonus:ARC} : spell.elemental || cast.feature.id === SHADOW_ARTS ? {kiAction:true} : {})},
       spent:cast.feature.name + " · " + ki + " ki"};
   }
   if (isWarlockSpell(cast.feature)) nothing.slotLevel = cast.slotLevel;

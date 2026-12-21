@@ -4,7 +4,8 @@ import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { sharpenFeature, replaceSharpen } from "./monkKensei.js";
-import { SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
+import { sunShieldOff } from "./monkDefenseCore.js";
+import { SHIELD, LIGHT_OFF, SHARPEN, SWAY, QUICK_HEAL, WHOLENESS, TRANQUILITY } from "./monkOptions.js";
 import { wholenessAmount, tranquilityRest, replacePalm } from "./monkHandCore.js";
 import { flurryTechnique, monkBonusPlan, quickHealing } from "./monkTurn.js";
 import { KI_POOL } from "./monkCore.js";
@@ -83,8 +84,8 @@ import { getHistoryEntries } from "./history.js";
 import { planSpeciesHpTrait, SPECIES_HP_TRAIT_KINDS, speciesHpTraitAmount, speciesLastDamageTaken } from "./speciesHpTraitCore.js";
 import { planSpeciesTeleport } from "./speciesTeleportCore.js";
 import { normalizeEffectSaveReminders } from "./effectSaveReminderCore.js";
-import { proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
-import { damageDefensesForItem } from "./damageDefensesCore.js";
+import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
+import { componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem } from "./damageDefensesCore.js";
 import { isReactionClassFeature, planReactionSpend } from "./reactionTrackerCore.js";
 import {
   sanitizeTransformationForm,
@@ -1856,6 +1857,58 @@ export async function applyMonkDiscipline({sourceId,featureId,ki,roll,outcome,pr
   const mutation = await runEffectsMutation(plan.operations,{...plan.options,sceneEpoch});
   requireAppliedEffectsMutation(mutation);
   await refreshConditionLabels([sourceId,target.id]);
+}
+
+async function sunShieldContext(sourceId,targetId) {
+  const sceneEpoch = currentSceneEpoch();
+  const ids = targetId ? [sourceId,targetId] : [sourceId];
+  const actors = await OBR.scene.items.getItems(ids);
+  const source = actors.find(i=>i.id===sourceId);
+  const target = actors.find(i=>i.id===targetId);
+  if (!source || !getEnabledClassFeatures(getInitiativeCard(source)).some(f=>f.id===SHIELD))
+    throw classFeatureError("feature-not-enabled");
+  const turn = (await currentTurnState()).state;
+  if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+  return {source,target,turn,options:{sceneEpoch,kind:"class-feature",label:"Scudo Solare",targetIds:ids}};
+}
+
+export async function toggleSunShield(sourceId) {
+  const {source,turn,options} = await sunShieldContext(sourceId);
+  const off = sunShieldOff(source);
+  const bonus = monkBonusPlan(source,turn,SHIELD);
+  if (bonus?.reason) throw new Error(bonus.reason);
+  const meta = source.metadata[META_KEY];
+  if (bonus) options.metadataPatches = [{id:sourceId,fields:{pcAttackState:{mode:"set",
+    expected:metadataFieldExpectation(meta,"pcAttackState"),value:{...meta.pcAttackState,version:1,monkTurn:bonus.next}}}}];
+  const op = off ? {type:"condition:remove-instances",targetIds:[sourceId],removals:[{itemId:sourceId,instanceId:off.id}]}
+    : {type:"condition:add",targetIds:[sourceId],conditionName:LIGHT_OFF,instanceIds:{[sourceId]:classFeatureStateOperationId("sun")},
+      options:{sourceId,sourceName:source.name,type:"class-feature"}};
+  requireAppliedEffectsMutation(await runEffectsMutation([op],options));
+  await refreshConditionLabels([sourceId]);
+}
+
+export async function sunShieldReaction(sourceId,targetId) {
+  const {source,target,turn,options} = await sunShieldContext(sourceId,targetId);
+  if (!target || target.layer !== "CHARACTER" || sourceId===targetId) throw classFeatureError("target-required");
+  if (sunShieldOff(source)) throw new Error(LIGHT_OFF);
+  const wis = abilityModifier(getInitiativeCard(source).abilityModifiers,"wis");
+  if (wis===null) throw new Error("Indica il modificatore di Saggezza.");
+  const meta = target.metadata?.[META_KEY] || {};
+  const reaction = planReactionSpend({casterId:sourceId,casterName:source.name,
+    conditions:source.metadata[META_KEY].conditions,initiativeState:turn});
+  if (reaction.alreadyUsed) throw new Error(reaction.message);
+  const operations = [...reaction.operations];
+  const amount = componentDamageAfterDefense(Math.max(0,5+wis),"full",damageDefenseFor(damageDefensesForItem(target,META_KEY),"radiant"));
+  if (amount) {
+    if (!Number.isFinite(meta.hp) || !(meta.hpMax>0)) throw classFeatureError("hp-invalid");
+    const change = calculateQuickHPChange({mode:"damage",value:amount,hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp});
+    operations.push({type:"hp:set",updates:[{itemId:targetId,hp:change.afterHP,hpMax:change.hpMax,tempHp:change.afterTempHp,
+      hpIntent:{mode:"damage",amount,eventId:classFeatureStateOperationId("sun")},
+      expectedHP:metadataFieldExpectation(meta,"hp"),expectedHPMax:metadataFieldExpectation(meta,"hpMax")}]});
+  }
+  if (operations.length) requireAppliedEffectsMutation(await runEffectsMutation(operations,options));
+  await refreshConditionLabels(options.targetIds);
+  return amount;
 }
 
 export async function resolvePactIntervention({ sourceId, featureId, damage, meters }) {

@@ -11,6 +11,7 @@ import { planReactionSpend } from "./reactionTrackerCore.js";
 import { spellSlotPoolId, spellSlotStatus } from "./spellSlotCore.js";
 import { spellSlotSpendOperation } from "./spellSlotSpendCore.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
+import { SHIELD } from "./monkOptions.js";
 import { ID } from "./constants.js";
 
 const META_KEY = `${ID}/meta`;
@@ -38,6 +39,10 @@ export async function useReactionFeature({ sourceId = "", featureId = "", runtim
   const api = runtime || await import("./classFeatureRuntime.js");
   const cost = (Array.isArray(feature.resourceCosts) ? feature.resourceCosts : []).find((entry) => text(entry?.poolId));
   try {
+    if (feature.id === SHIELD) {
+      const amount = await api.sunShieldReaction(sourceId,visualTargetIds?.[0]);
+      return {ok:true,feature,message:"Scudo Solare · "+amount+" danni radiosi."};
+    }
     if (cost) {
       const amount = cost.variable === true ? 1 : Math.max(1, Math.floor(Number(cost.amount) || 1));
       await api.adjustClassFeatureResource(text(sourceId), text(cost.poolId), { delta: -amount },

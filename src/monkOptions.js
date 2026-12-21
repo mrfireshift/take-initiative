@@ -8,6 +8,13 @@ export const BLADE_STRIKE = KENSEI_PATH+"tutt-uno-con-la-lama";
 export const SHARPEN = KENSEI_PATH+"affilare-la-lama";
 export const ACCURACY = KENSEI_PATH+"precisione-infallibile";
 
+const SUN = "monaco-via-dell-anima-solare-";
+export const BOLT = SUN+"dardo-del-sole-radioso";
+export const ARC = SUN+"colpo-dell-onda-incandescente";
+export const BURST = SUN+"esplosione-solare-incandescente";
+export const SHIELD = SUN+"scudo-solare";
+export const LIGHT_OFF = "Scudo Solare spento";
+
 const MASTER = "monaco-via-del-maestro-ubriaco-";
 export const DRUNKEN = MASTER+"tecnica-dell-ubriaco";
 export const DRUNKEN_TRAINING = MASTER+"competenze-bonus";
@@ -77,7 +84,7 @@ export function monkSpellFeature(feature, spellId, level, slotLevel) {
   const spell = feature?.innateSpell;
   if (spell?.elemental) {
     if (spellId && spell.spellId !== spellId) return null;
-    const maximum = spell.upcast && level >= 5 ? (level>=17?6:level>=13?5:level>=9?4:3) : spell.ki;
+    const maximum = feature.id === ARC ? Math.floor(level/2) : spell.upcast && level >= 5 ? (level>=17?6:level>=13?5:level>=9?4:3) : spell.ki;
     const selected = Number(slotLevel ?? spell.slotLevel);
     const ki = spell.ki + selected - spell.slotLevel;
     if (!Number.isInteger(ki) || ki < spell.ki || ki > maximum) return null;
@@ -101,6 +108,13 @@ export const monkPools = [{
 }];
 
 export function withMonkRules(feature) {
+  if (feature.id === SHIELD) return {...feature,activation:{...feature.activation,primary:"reazione",secondary:"azione_bonus"}};
+  if (feature.id === ARC) return {...feature,innateSpell:{spellId:"burning-hands",slotLevel:1,ability:"wis",ki:2,upcast:true,elemental:true}};
+  if (feature.id === BURST) return {...feature,breath:{shape:"sphere",damageType:"radiant",save:"con",half:false,
+    variants:Object.fromEntries([0,1,2,3].map(ki=>{
+      const dice = (2+ki*2)+"d6";
+      return ["ki"+ki,{ki,dice,label:ki+" ki · "+dice}];
+    }))}};
   if (feature.id === PARRY) return {...feature,effectPlan:{...feature.effectPlan,
     mechanics:{...feature.effectPlan.mechanics,armorClass:{bonus:2}}}};
   if (feature.id === SHARPEN) return {...feature,automationLevel:"assistita",trackingMode:"duration",

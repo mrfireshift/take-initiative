@@ -172,6 +172,7 @@ import {
 import {
   activateClassFeature,
   resolvePactIntervention,
+  toggleSunShield,
   resolveMonkPrivilege,
   applyMonkDiscipline,
   applySorcerousRestoration,
@@ -201,9 +202,9 @@ import { FEATURE_PLACE_META_KEY } from "./embersVisualRehydrationCore.js";
 import { speciesHealDice, speciesHpTraitAmount, speciesHpTraitAmountLabel, speciesReductionHint } from "./speciesHpTraitCore.js";
 import { speciesSpellCast, speciesSpellActionId, speciesSpellOpenRequest, speciesTraitSave } from "./speciesInnateSpellCore.js";
 import { ADEPT_ABILITIES } from "./featCatalog.js";
-import { stillnessChoices, monkHighLevelOperation } from "./monkDefenseCore.js";
+import { sunShieldOff, stillnessChoices, monkHighLevelOperation } from "./monkDefenseCore.js";
 import { kenseiTraining, kenseiWeapon } from "./monkKensei.js";
-import { PARRY, SHARPEN, WEAPONS, DRUNKEN_TRAINING, SWAY, LUCK, FRENZY, QUICK_HEAL, DEDICATED, STILLNESS, DIAMOND, PERFECT, EMPTY_BODY, SHADOW_ARTS, shadowSpells, monkSpellFeature, WHIP, AIR_FIST } from "./monkOptions.js";
+import { BOLT, BURST, SHIELD, PARRY, SHARPEN, WEAPONS, DRUNKEN_TRAINING, SWAY, LUCK, FRENZY, QUICK_HEAL, DEDICATED, STILLNESS, DIAMOND, PERFECT, EMPTY_BODY, SHADOW_ARTS, shadowSpells, monkSpellFeature, WHIP, AIR_FIST } from "./monkOptions.js";
 import { ARCANUM, MASTER, arcanumLevels, chosenArcanum, isWarlockSpell, invocationRuleId } from "./warlockOptions.js";
 import { perfBootPage } from "./perfProbe.js";
 import { rulesTextBlock } from "./rulesTextView.js";
@@ -3442,7 +3443,24 @@ function renderClassFeatures() {
         if (isGM && feature.id === EMPTY_BODY) {
           appendFeatureControl(buildSpeciesSpellControls(monkSpellFeature(feature,"astral-projection"),state));
         }
-        if (isGM && !referenceOnly && feature.id !== DIAMOND) {
+        if (isGM && feature.id === SHIELD) {
+          const off = sunShieldOff(item);
+          appendFeatureControl(classFeatureButton(off?"Riaccendi · bonus":"Spegni · bonus",
+            "Luce intensa 9 m e fioca per altri 9 m. Reazione dopo un colpo in mischia.",
+            () => toggleSunShield(item.id),off?"Scudo Solare acceso.":"Scudo Solare spento."));
+        }
+        if (isGM && feature.id === BURST) appendFeatureControl(buildBreathControls(feature));
+        if (isGM && feature.id === BOLT) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = "Dardo · 9 m";
+          button.addEventListener("click", async () => {
+            await openPcAttackPopover(item.id,BOLT);
+            closeInitiativeCardPopover();
+          });
+          appendFeatureControl(button);
+        }
+        if (isGM && !referenceOnly && ![DIAMOND,BOLT,BURST,SHIELD].includes(feature.id)) {
           const adapter = String(feature.runtimeSupport?.adapter || "").trim();
           if (adapter === "lay-on-hands") {
             appendFeatureControl(buildLayOnHandsControls(feature, state));

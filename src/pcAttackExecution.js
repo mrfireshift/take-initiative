@@ -1,4 +1,5 @@
-import { OPEN_HAND } from "./monkOptions.js";
+import { sunBolt } from "./monkTurn.js";
+import { BOLT, OPEN_HAND } from "./monkOptions.js";
 import { REPELLING, repellingMove, pushAway } from "./warlockCombat.js";
 import { announceImpacts } from "./consoleImpacts.js";
 import { struckTargets } from "./consoleImpactCore.js";
@@ -189,6 +190,11 @@ export function createPcAttackRuntime({
     return {item,epoch,scene,turnState:metadata?.[ID+"/state"] || null,isCurrent:()=>isCurrentEpoch(epoch)};
   }
   function attackOf(item,actionId,turnState) {
+    if(actionId===BOLT) {
+      const bolt=sunBolt(getCard(item));
+      if(!bolt) throw new Error("Verifica Destrezza e Dardo del Sole Radioso nella scheda.");
+      return pcAttackAction(bolt);
+    }
     if(isMissileReturn(actionId)) {
       const current=missileReturn(item,turnState);
       if(!current || current.action.id!==actionId) throw new Error("Rilancio non disponibile.");
@@ -223,6 +229,8 @@ export function createPcAttackRuntime({
     const card=getCard(scope.item);
     const grantedActions=spellGrantedActionsForItem(scope.item);
     const missile=missileReturn(scope.item,scope.turnState);
+    const bolt=sunBolt(card);
+    if(bolt) grantedActions.push(bolt);
     if(missile) grantedActions.push(missile.action);
     const picker=pcAttackPickerEntries(card,{activeSpellIds:spellbookActiveSpellIds(scope.item?.metadata?.[`${ID}/meta`]),
       grantedActions});
