@@ -4105,6 +4105,7 @@ function renderClassFeatures() {
         const intervention = [PROTECT, INVEST, REBUKE].includes(invocationRuleId(feature));
         // Keep rule text and the short operational hint in one place. Only live state belongs in the heading.
         const automaticOath = {
+          emissary:"Resistenza ai danni delle altre creature. Chi ti colpisce subisce metà dei danni ricevuti come danni radiosi. Se attacchi, lanci un incantesimo su una creatura o le infliggi altri danni, perdi entrambi i benefici verso di lei fino al riposo lungo.",
           "protective-spirit":"A fine turno, sotto metà dei PF e senza incapacità, recuperi 1d6 + metà del livello da Paladino.",
           guardian:"Quando una creatura nell’aura subisce danni, scegli la reazione per prendere i danni al suo posto.",
           "hit-retaliation":"Quando subisci un colpo senza essere incapacitato, l’attaccante subisce danni psichici pari al tuo modificatore di Carisma, minimo 1."
@@ -4834,7 +4835,7 @@ function renderClassFeatures() {
           }
           // Clips on tokens the rules do not ask for (the copies of the Cleric).
           const visualHint = activationVisualHint(feature, enabledList);
-          if (visualHint && runtimeSupport.ready) {
+          if (!automaticOath && visualHint && runtimeSupport.ready) {
             const note = document.createElement("small");
             note.textContent = visualHint;
             appendFeatureControl(note);
@@ -4976,7 +4977,7 @@ function renderClassFeatures() {
           const description = rulesTextBlock(descriptionText, { className: "class-feature-description" });
           description.title = rule && guidance ? guidance : descriptionText;
           card.appendChild(description);
-        } else if (classFeatureMissingText(feature)) {
+        } else if (feature.id!==CONQUERING && classFeatureMissingText(feature)) {
           const note = rulesTextBlock(privateTextMissingNote(classFeatureMissingText(feature)), { className: "class-feature-description" });
           card.appendChild(note);
         }

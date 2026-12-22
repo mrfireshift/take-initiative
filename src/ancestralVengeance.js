@@ -1,5 +1,7 @@
 import { abilityModifier } from "./abilityModifiersCore.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
+import { EMISSARY } from "./paladinRedemption.js";
+import { emissaryReturn } from "./emissaryDamage.js";
 import { REBUKE } from "./paladinConquest.js";
 import { randomDieValue } from "./diceCore.js";
 import { activeClassFeatureInstances } from "./classFeatureCore.js";
@@ -72,6 +74,9 @@ export function appendHitRetaliations(plan,attacker,hits,round) {
     if (!item || item.id===attacker.id || !["hit","critical"].includes(outcome)) continue;
     const target=item.metadata?.[key];
     const card=target?.initiativeCard;
+    const received=(plan.changes?.find(row=>row.targetId===item.id)?.change ?? plan.change)?.requested;
+    const returned=emissaryReturn(item,attacker,outcome,received);
+    if (returned) rows.push(returned);
     if (!card?.characterBuild?.some(c=>c?.subclassId==="paladino-giuramento-di-conquista" && c.level>=15)
       || !getEnabledClassFeatures(card).some(f=>f.id===REBUKE)
       || hasEffectiveCondition(target.conditions?.instances ?? target.conditions,"Incapacitato")) continue;
@@ -86,7 +91,7 @@ export function appendHitRetaliations(plan,attacker,hits,round) {
   if (!rows.length) return;
   plan.options.history.payload.hitRetaliations=rows;
   const amount=rows.reduce((n,r)=>n+(r.damage ?? 0),0);
-  if (known && amount) appendForceDamage(plan,attacker,amount,rows[0].sourceId,"scornful-rebuke");
+  if (known && amount) appendForceDamage(plan,attacker,amount,rows[0].sourceId,rows.every(r=>r.featureId===EMISSARY)?"emissary":"scornful-rebuke");
 }
 
 export function appendGuardianDamage(plan,paladin) {

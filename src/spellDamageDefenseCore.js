@@ -1,6 +1,7 @@
 // What a creature's defenses do to the damage of a spell, where the GM writes the damage by hand: the panel's cast, the ⚡
 // actions and the smites' popup. Pure data and arithmetic: the preview and the commit read the same rows, so they always agree.
 import {
+  attackDefensesFor,
   DAMAGE_TYPES,
   componentDamageAfterDefense,
   damageDefenseCount,
@@ -87,13 +88,14 @@ export function spellPanelDamageTypes(spellId, trigger = null) {
 // damage that is magical without being a spell's (a class feature's reminder).
 // bypass (lot F7-2 of docs/STUDIO_TALENTI.md): the resistances the caster's damage ignores (featResistanceBypass), struck
 // through in the rows below.
-export function magicalDamageDefensesForItem(item, metaKey, { spell = true, bypass = [] } = {}) {
+export function magicalDamageDefensesForItem(item, metaKey, { spell = true, bypass = [], source = null } = {}) {
   const all = damageDefensesForItem(item, metaKey);
   const nonmagical = nonmagicalDefenseMarkerForItem(item, metaKey)?.types;
   // Only a resistance or an immunity holds against nonmagical weapons: a vulnerability to the same type stays (lotto M6).
   const defenses = !Array.isArray(nonmagical) || !nonmagical.length ? all : Object.fromEntries(Object.entries(all)
     .map(([list, types]) => [list, list === "vulnerabilities" ? types : types.filter((type) => !nonmagical.includes(type))]));
-  return withResistanceBypass(spell ? withSpellDamageResistance(defenses, item, metaKey) : defenses, bypass);
+  const effective=attackDefensesFor(defenses,null,item,metaKey,[],source);
+  return withResistanceBypass(spell ? withSpellDamageResistance(effective, item, metaKey) : effective, bypass);
 }
 
 // One row for each defense of the creature against this damage. manual: two types in one number, the GM does the sum.

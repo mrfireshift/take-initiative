@@ -14,6 +14,7 @@ import { isBlade, SOUL_DICE, REND, rendCost, soulAttackCost } from "./soulknife.
 import { WAILS, COMPANION, carryingTrinket, soulTrinkets, wailsError, wailsOption } from "./phantom.js";
 import { BITES, swarmRollError } from "./rangerSwarm.js";
 import { SNEAK, sneakRollError, sneakHint } from "./rogueAttack.js";
+import { emissaryProtects } from "./redemptionEmissary.js";
 import { PROTECTORS } from "./ancestralGuardian.js";
 import { WOLF_TRIP, wolfSizeBlocker } from "./totemWarrior.js";
 import { invocationRuleId } from "./warlockOptions.js";
@@ -241,7 +242,7 @@ export function pcAttackHitEffectPlan({ attack, outcome = "", hitEffect = null, 
   if (factor !== "zero" && components.some((component) => !validAmount(amounts[component.id])))
     return { ...empty, blocker: "Inserisci il danno del tiro salvezza al colpo." };
   const defended = factor !== "zero" && targetItem && components.length
-    ? defendedComponents(components, Object.fromEntries(components.map((component) => [component.id, Number(amounts[component.id])])), factor, targetItem, [], undefined)
+    ? defendedComponents(components, Object.fromEntries(components.map((component) => [component.id, Number(amounts[component.id])])), factor, targetItem, [], undefined, false, {source:sourceItem})
     : [];
   const condition = (name, extra = {}) => ({ type: "condition:add", targetIds: [targetId], conditionName: name,
     instanceIds: { [targetId]: bossGroupConditionInstanceId(`${attackInstanceId}:hit`, name, targetId) },
@@ -1735,17 +1736,18 @@ export function pcAttackPreview({
   const profileDefenses = targetItem ? damageDefensesForItem(targetItem, META_KEY) : {};
   // Lot F7-2: the resistances the attacker's feats ignore, unless the GM applied them again (reappliedDefenses).
   const attackBypass = pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack));
-  const ancestral=pcAttackOutcomesFor(attack).includes("miss") && protectedByAncestors(sourceItem,targetItem,META_KEY);
+  const attackSource=pcAttackOutcomesFor(attack).includes("miss")?sourceItem:null;
+  const protectedHit=emissaryProtects(targetItem,sourceItem) || protectedByAncestors(attackSource,targetItem,META_KEY);
   const bypassedPhysical=pcAttackMagicIgnoredDefenses(attack,targetItem,reappliedDefenses);
-  const effectiveDefenses=ancestral ? attackDefensesFor(profileDefenses,sourceItem,targetItem,META_KEY,bypassedPhysical) : profileDefenses;
+  const effectiveDefenses=protectedHit ? attackDefensesFor(profileDefenses,attackSource,targetItem,META_KEY,bypassedPhysical,sourceItem) : profileDefenses;
   const rawAttackDefenses = pcAttackDefensesAgainst(attack, effectiveDefenses, targetItem);
   const attackDefenses = withResistanceBypass(rawAttackDefenses, attackBypass, reappliedDefenses);
   // A spell with several types (Chromatic Orb): until one is picked no defense applies to its damage, whatever type it holds meanwhile.
   const typedComponents = attack.spell?.types && !attack.spell.types.includes(spellCast?.damageType)
     ? components.filter((component) => component.id !== attack.components[0]?.id) : components;
-  const magicIgnored = ancestral ? [] : bypassedPhysical;
+  const magicIgnored = protectedHit ? [] : bypassedPhysical;
   // A magic weapon's (lotto M5) stay in view, marked magic: struck through, or applied again to this hit. A spell's do not.
-  const magicWeapon = !ancestral && !pcAttackSpellDamage(attack) ? pcAttackMagicIgnoredDefenses(attack, targetItem) : [];
+  const magicWeapon = !protectedHit && !pcAttackSpellDamage(attack) ? pcAttackMagicIgnoredDefenses(attack, targetItem) : [];
   const heldDefense = (row) => magicWeapon.includes(row.type) || !magicIgnored.includes(row.type);
   const magicRow = (row) => (magicWeapon.includes(row.type) ? { ...row, magic: true, ignored: row.ignored === true || magicIgnored.includes(row.type) } : row);
   const appliedIgnored = [...ignoredDefenses, ...magicIgnored];
@@ -1761,7 +1763,7 @@ export function pcAttackPreview({
   const defenses = [...(heavyArmorRow ? [{ type: HEAVY_ARMOR_DEFENSE, defense: "heavy-armor", ignored: ignoredDefenses.includes(HEAVY_ARMOR_DEFENSE),
     ...(heavy?.reduction ? { reduction: heavy.reduction } : {}) }] : []),
   ...markNonmagicalDefenses(relevantDamageDefenses(attackDefenses, typedForDefenses, ignoredDefenses),
-    ancestral ? null : targetItem?.metadata?.[META_KEY]?.initiativeCard).filter(heldDefense).map(magicRow)
+    protectedHit ? null : targetItem?.metadata?.[META_KEY]?.initiativeCard).filter(heldDefense).map(magicRow)
     .map((row) => { const again = bypassRows.find((entry) => entry.type === row.type && !entry.ignored); return again ? { ...row, bypass: again.bypass } : row; }),
   ...bypassRows.filter((row) => row.ignored)];
   // Full damage on a hit, a critical or a failed save (the shared helper would halve a "passed" save).
@@ -1815,8 +1817,9 @@ export function pcAttackPreview({
   const secondaryWanted = !!secondarySource;
   const secondaryDefenses = secondaryWanted && secondaryItem ? damageDefensesForItem(secondaryItem, META_KEY) : {};
   // Green-Flame Blade's fire is a cantrip's damage: a resistance to spells counts on it, not on an activation's die.
+  const secondaryEffective=attackDefensesFor(secondaryDefenses,null,secondaryItem,META_KEY,[],sourceItem);
   const secondaryAgainst = withResistanceBypass(wovenSecondary && secondaryItem
-    ? withSpellDamageResistance(secondaryDefenses, secondaryItem, META_KEY) : secondaryDefenses, pcAttackResistanceBypass(sourceItem, !!wovenSecondary));
+    ? withSpellDamageResistance(secondaryEffective, secondaryItem, META_KEY) : secondaryEffective, pcAttackResistanceBypass(sourceItem, !!wovenSecondary));
   const secondaryMeta = secondaryItem?.metadata?.[META_KEY] || {};
   const secondaryTotal = secondaryWanted && secondaryItem && validAmount(secondarySource.amount) && damageTypeSet.has(secondarySource.type)
     ? bossDefendedDamage([{ id: "s1", type: secondarySource.type }], { s1: secondarySource.amount }, "hit", secondaryAgainst, []) : 0;
@@ -2136,11 +2139,12 @@ export function buildPcAttackMutation({
   const heavy = !miss ? heavyArmorInputs(components, inputs, { item: targetItem, metaKey: META_KEY, weapon: pcAttackHeavyArmorWeapon(attack),
     ignoredTypes: ignoredDefenses }) : null;
   const defendedInputs = heavy?.inputs || inputs;
-  const ancestral=pcAttackOutcomesFor(attack).includes("miss") && protectedByAncestors(sourceItem,targetItem,META_KEY);
+  const attackSource=pcAttackOutcomesFor(attack).includes("miss")?sourceItem:null;
+  const protectedHit=emissaryProtects(targetItem,sourceItem) || protectedByAncestors(attackSource,targetItem,META_KEY);
   const bypassedPhysical=pcAttackMagicIgnoredDefenses(attack,targetItem,reappliedDefenses);
   const damageComponents = [...defendedComponents(components, defendedInputs, factor, targetItem,
-    ancestral ? ignoredDefenses : [...ignoredDefenses,...bypassedPhysical],
-    expectedDefenses, false, { attacker:ancestral?sourceItem:null, bypassedPhysical, spell: pcAttackSpellDamage(attack), reactions: reactionsOnTarget,
+    protectedHit ? ignoredDefenses : [...ignoredDefenses,...bypassedPhysical],
+    expectedDefenses, false, { source:sourceItem, attacker:attackSource, bypassedPhysical, spell: pcAttackSpellDamage(attack), reactions: reactionsOnTarget,
       bypass: pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack)), kept: reappliedDefenses }), ...hitPlan.components];
   if (activationPlan.chosen.some(a=>a.id===REND) && !damageComponents.some(c=>c.id==="r:"+SNEAK && c.amount>0))
     throw new Error("Squarciare la Mente richiede i danni del Furtivo.");
@@ -2176,11 +2180,11 @@ export function buildPcAttackMutation({
   const secondaryComponents = woven?.secondary
     ? defendedComponents([{ id: "s1", type: woven.type, source: { kind: "cantrip", spellId: woven.spellId, name: woven.name } }],
       { s1: woven.secondary.amount }, "full", secondaryItemUsed, [], expectedSecondaryDefenses, false,
-      { spell: true, bypass: pcAttackResistanceBypass(sourceItem, true) })
+      { source:sourceItem, spell: true, bypass: pcAttackResistanceBypass(sourceItem, true) })
     : activationSecondary
       ? defendedComponents([{ id: "s1", type: activationSecondary.type, source: { kind: "class-feature", featureId: activationSecondary.id,
         name: activationSecondary.option.label, activation: true } }], { s1: activationSecondary.amount }, "full", secondaryItemUsed, [], expectedSecondaryDefenses,
-        false, { bypass: pcAttackResistanceBypass(sourceItem, false) })
+        false, { source:sourceItem, bypass: pcAttackResistanceBypass(sourceItem, false) })
       : [];
   // Vampiric Touch: the caster regains half the spell's necrotic damage, after the target's defenses.
   const sourceHpMeta = sourceItem.metadata?.[META_KEY] || {};
@@ -2221,7 +2225,7 @@ export function buildPcAttackMutation({
       throw new Error(`${item.name || item.id} non ha PF canonici validi.`);
     const components = defendedComponents([{ id: "b1", type: activationPlan.burst.type, source: { kind: "class-feature",
       featureId: activationPlan.burst.id, name: activationPlan.burst.option.label, activation: true } }],
-    { b1: activationPlan.burst.amount }, "full", item, [], expectedBurstDefenses?.[item.id]);
+    { b1: activationPlan.burst.amount }, "full", item, [], expectedBurstDefenses?.[item.id],false,{source:sourceItem});
     return { item, meta, components, change: calculateQuickHPChange({ value: components.reduce((sum, component) => sum + component.amount, 0),
       hp: meta.hp, hpMax: meta.hpMax, tempHp: meta.tempHp, deathSaveDamage: takesDeathSaveDamage(meta) }) };
   });
@@ -2869,7 +2873,7 @@ export function buildPcAttackQuiveringPalmMutation({
   } else if (outcome === "passed") {
     if (!validAmount(amount)) throw new Error("Inserisci i danni necrotici (10d10).");
     damageComponents = defendedComponents([{ id: "c1", type: "necrotic", source: { kind: "class-feature", featureId: PC_ATTACK_QUIVERING_PALM_FEATURE_ID, name } }],
-      { c1: damageAmount(amount) }, "full", targetItem, ignoredDefenses, expectedDefenses);
+      { c1: damageAmount(amount) }, "full", targetItem, ignoredDefenses, expectedDefenses,false,{source:sourceItem});
     change = calculateQuickHPChange({ value: damageComponents.reduce((sum, component) => sum + component.amount, 0), hp: targetMeta.hp, hpMax: targetMeta.hpMax, tempHp: targetMeta.tempHp,
       deathSaveDamage: takesDeathSaveDamage(targetMeta) });
   }
@@ -2987,9 +2991,10 @@ export function pcAttackAreaPreview({
     const factor = areaFactor(attack, member.outcome, card, evasion);
     const meta = member.item.metadata?.[META_KEY] || {};
     const profileDefenses = damageDefensesForItem(member.item, META_KEY);
-    const memberDefenses = withResistanceBypass(pcAttackDefensesAgainst(attack, profileDefenses, member.item),
+    const effective=attackDefensesFor(profileDefenses,null,member.item,META_KEY,pcAttackAreaMagicIgnored(attack,member.item),sourceItem);
+    const memberDefenses = withResistanceBypass(pcAttackDefensesAgainst(attack, effective, member.item),
       pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack)));
-    const magicTypes = pcAttackAreaMagicIgnored(attack, member.item);
+    const magicTypes = emissaryProtects(member.item,sourceItem) ? [] : pcAttackAreaMagicIgnored(attack, member.item);
     const memberReactions = (Array.isArray(damageReactions) ? damageReactions : []).filter((reaction) => damageReactionAppliesTo(reaction, member.item.id));
     const total = member.outcome && factor !== "zero" && amountsReady
       ? bossDefendedDamage(components, inputs, factor === "half" ? "passed" : "hit", memberDefenses, magicTypes, false, false, memberReactions) : 0;
@@ -3102,8 +3107,8 @@ export function buildPcAttackAreaMutation({
     const factor = areaFactor(attack, member.outcome, card, evasion);
     const memberReactions = factor === "zero" ? []
       : (Array.isArray(damageReactions) ? damageReactions : []).filter((reaction) => damageReactionAppliesTo(reaction, member.item.id));
-    const damageComponents = defendedComponents(components, inputs, factor, member.item, pcAttackAreaMagicIgnored(attack, member.item),
-      expectedDefenses?.[member.item.id], false, { spell: pcAttackSpellDamage(attack), reactions: memberReactions,
+    const damageComponents = defendedComponents(components, inputs, factor, member.item, emissaryProtects(member.item,sourceItem) ? [] : pcAttackAreaMagicIgnored(attack, member.item),
+      expectedDefenses?.[member.item.id], false, { source:sourceItem, bypassedPhysical:pcAttackAreaMagicIgnored(attack,member.item), spell: pcAttackSpellDamage(attack), reactions: memberReactions,
         bypass: pcAttackResistanceBypass(sourceItem, pcAttackSpellDamage(attack)) });
     const requested = damageComponents.reduce((sum, component) => sum + component.amount, 0);
     const reactionRecords = memberReactions.length

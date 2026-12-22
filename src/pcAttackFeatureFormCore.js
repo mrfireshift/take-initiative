@@ -121,7 +121,7 @@ const adapterOf = (feature) => String(feature?.runtimeSupport?.adapter || "").tr
 // a feature that grants an action of the Azioni tab too (lot T4a), which the console does itself.
 export function pcAttackFeatureUsable(feature) {
   // Linking needs the sheet editor, and camouflage is a choice inside Hide.
-  if (["protective-spirit","hit-retaliation","guardian"].includes(adapterOf(feature))) return false;
+  if (["emissary","protective-spirit","hit-retaliation","guardian"].includes(adapterOf(feature))) return false;
   if (feature?.id===ANIMAL || feature?.id==="ranger-revised-nascondersi-in-piena-vista") return false;
   if (pcTurnActionViaKinds(feature?.id).length) return true;
   // Lot T4b: a feature that lets a creature move without opportunity attacks (Swiftstride keeps its own rule: the sheet).

@@ -3340,6 +3340,7 @@ export async function activateClassFeature({
   const recoverSlot=feature.id===BOLSTER && choiceId==="recupero-slot";
   if (recoverSlot) feature={...feature,trackingMode:"instant"};
   const adapter = String(feature?.runtimeSupport?.adapter || "").trim();
+  if (adapter==="emissary") throw new Error("Emissario di Redenzione si applica automaticamente ai danni da altre creature.");
   if (adapter==="hit-retaliation") throw new Error("La ritorsione si applica al colpo nelle console PG e Boss.");
   // Trasformazioni, lotto W2a: the form chosen in the console, on the pill, then the activation as usual. From the
   // character sheet (no form) the pill stays a label, with the same duration (lotto W6).
@@ -4642,6 +4643,12 @@ function tirelessRest(item,profile,metadataPatches) {
   return [{type:"condition:reconcile-exhaustion",targetIds:[item.id],level:level-1}];
 }
 
+function redemptionRest(item,longRest) {
+  const meta=item.metadata?.[META_KEY];
+  return longRest && meta?.redemptionExcluded?.length ?
+    [{id:item.id,fields:{redemptionExcluded:{mode:"delete",expected:metadataFieldExpectation(meta,"redemptionExcluded")}}}] : [];
+}
+
 function primalRest(item,longRest) {
   const meta=item?.metadata?.[META_KEY],saved=meta?.rangerCompanion;
   if (!longRest || !saved?.form || saved.replacementReady || meta.hp===0 ||
@@ -4657,7 +4664,7 @@ async function resetCharacterResources(sourceId, { shortRest = false, meditated,
   // A short rest restores the pools that come back with it at the character's level (Pact Magic, ki, Channel
   // Divinity...); the long rest, every pool.
   const pools = restPools(sourceItem, profile, shortRest, meditated);
-  const metadataPatches=[...resetRageSave(sourceItem),...companionRest(sourceItem,profile,!shortRest),...primalRest(sourceItem,longRest)];
+  const metadataPatches=[...resetRageSave(sourceItem),...companionRest(sourceItem,profile,!shortRest),...primalRest(sourceItem,longRest),...redemptionRest(sourceItem,longRest)];
   const prey=endPrey(getClassFeatureState(sourceItem));
   const reset=pools.length || prey.endPreyIds.length;
   const endSoul=[...soulRest(sourceItem),...prey.operations,...(shortRest?tirelessRest(sourceItem,profile,metadataPatches):[])];
@@ -4700,7 +4707,7 @@ export async function takeGroupRest({ sourceIds = [], longRest = false, recovere
     if (!groupRestBenefits(member, longRest)) continue;
     const item = itemsById.get(member.id);
     const profile = getInitiativeCard(item);
-    metadataPatches.push(...resetRageSave(item),...companionRest(item,profile,longRest),...primalRest(item,longRest));
+    metadataPatches.push(...resetRageSave(item),...companionRest(item,profile,longRest),...primalRest(item,longRest),...redemptionRest(item,longRest));
     const prey=endPrey(getClassFeatureState(item));
     wards.push(...soulRest(item),...prey.operations);
     if (!longRest) wards.push(...tirelessRest(item,profile,metadataPatches));

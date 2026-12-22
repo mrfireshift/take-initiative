@@ -21,7 +21,7 @@ import {
   spellDamagePartsAfterDefense,
   spellPanelDamageTypes,
 } from "./spellDamageDefenseCore.js";
-import { evasionFactor, RESISTANCE_VULNERABILITY, withResistanceBypass } from "./damageDefensesCore.js";
+import { mergeDamageDefenses, SPELL_DAMAGE_RESISTANCE, evasionFactor, RESISTANCE_VULNERABILITY, withResistanceBypass } from "./damageDefensesCore.js";
 import { PREY_NOTE } from "./rangerSlayerDefense.js";
 import { explorerHint, greaterSaveHint } from "./rangerRevised.js";
 import { fearSpellHint, beguilingSpellHint } from "./rangerHunterDefense.js";
@@ -1262,9 +1262,10 @@ export function buildUnifiedPanelViewModel({
   const casterCandidate = (Array.isArray(targetCandidates) ? targetCandidates : [])
     .find((candidate) => asText(candidate?.key || candidate?.value) === asText(session?.casterId));
   const casterBypass = casterCandidate?.resistanceBypass || [];
-  const bypassedCandidates = casterBypass.length && Array.isArray(targetCandidates)
+  const bypassedCandidates = Array.isArray(targetCandidates) && (casterBypass.length || targetCandidates.some(c=>c?.emissarySources))
     ? targetCandidates.map((candidate) => (candidate?.damageDefenses
-      ? { ...candidate, damageDefenses: withResistanceBypass(candidate.damageDefenses, casterBypass) } : candidate))
+      ? { ...candidate, damageDefenses: withResistanceBypass(candidate.emissarySources?.includes(session?.casterId)
+        ? mergeDamageDefenses(candidate.damageDefenses,SPELL_DAMAGE_RESISTANCE) : candidate.damageDefenses, casterBypass) } : candidate))
     : targetCandidates;
   const allCandidates = normalizeTargetCandidates(
     bypassedCandidates,

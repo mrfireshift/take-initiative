@@ -2,6 +2,7 @@ import OBR from "@owlbear-rodeo/sdk";
 import { companionOf } from "./rangerCompanionLink.js";
 import { etherealReturns } from "./rangerHorizon.js";
 import { camouflageChanges } from "./rangerCamouflage.js";
+import { emissaryExclusions } from "./redemptionEmissary.js";
 import { panacheBreaks, panachePairs } from "./roguePanache.js";
 import { presencePairs } from "./berserker.js";
 import { hasPurity, wardSource } from "./paladinWard.js";
@@ -1841,6 +1842,8 @@ export async function prepareEffectsMutation(operations = [], {
   const sceneItems = await OBR.scene.items.getItems();
   if (!canPrepare()) return { status: EFFECTS_MUTATION_STATUS.REJECTED, reason: "stale-after-read" };
   let metadataPatches = Array.isArray(command.metadataPatches) ? command.metadataPatches : [];
+  const exclusions=emissaryExclusions(sceneItems,command.history?.payload?.causality,operations,command.sourceId);
+  if (exclusions) metadataPatches=[...metadataPatches,exclusions];
   let sharedHpGroups = [];
   let bossLinkNotices = [];
   // A turn's healing enters the ordinary HP path before shared groups and History are planned.

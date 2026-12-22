@@ -28,7 +28,7 @@ La [prova dei giuramenti](../../test/paladinProgression.test.js) verifica 70 con
 | P4 | Completato | Aure di Protezione e Coraggio. Verificare sovrapposizioni, coscienza della fonte, alleati, distanze e ampliamento al 18°. |
 | P5 | Completato | Devozione. Verificare Arma Consacrata, scacciare, aura, Purezza di Spirito e Nube Sacra. |
 | P6 | Completato | Antichi e Vendetta. Verificare i due usi di ogni giuramento, resistenze, reazioni, sopravvivenza e trasformazioni finali. |
-| P7 | In corso | Conquista e Redenzione fino a P7h. Prossimo intervento su Emissario di Redenzione e lo stato per avversario. |
+| P7 | Completato | Conquista e Redenzione, comprese le esclusioni individuali di Emissario di Redenzione. |
 | P8 | Aperto | Opzioni di Tasha con adesione esplicita. Incantesimi aggiuntivi, stili, recupero slot e versatilità. |
 | P9 | Aperto | Gloria e Sentinelle. Verificare PF temporanei, prove, velocità, iniziativa, TS, reazioni e forme finali. |
 | P10 | Aperto | Audit esteso, profili, importazione, riposi, annullamento e dubbi residui nel registro comune. |
@@ -159,6 +159,14 @@ Entrambe le build riuscite. Su 8250 test, Owlbear ne supera 8215 e ne salta 35, 
 - Con Aura del Guardiano il Paladino può prendere il danno già risolto di una creatura entro 3 m, oppure 9 m dal 18°. Niente seconda riduzione. Gli altri effetti rimangono sulla vittima. Se un’area colpisce entrambi si distinguono i due danni nell’unico comando.
 - Spirito Protettivo verifica a fine turno la soglia strettamente inferiore a metà dei PF, l’incapacità e le cure impedite. Il recupero fa parte del cambio turno e si annulla con esso.
 - [Regole di Redenzione](https://dnd5e.wikidot.com/paladin:redemption), [prove del giuramento](../../test/paladinRedemption.test.js) e [interazione con le aree](../../test/spellDamageReactionIntegration.test.js).
+
+## P7i · Emissario di Redenzione
+
+Al 20° il privilegio è passivo. Le console PG e Boss e il pannello incantesimi confrontano la fonte con le creature ancora protette. La resistenza non si somma a un’altra resistenza. Su un colpo, la metà per difetto del danno ricevuto diventa danno radioso per l’attaccante, con le sue difese. I PF temporanei assorbono danno ricevuto. Un TS da solo non provoca ritorsioni.
+
+Un attacco anche mancato, un incantesimo anche benefico o altri danni attribuiti al Paladino escludono la singola creatura. Il riflesso del privilegio non la esclude. L’identità segue PG e PNG ricorrenti fra mappe. Per i mostri ordinari conta il singolo token. Annulla e riposo lungo, individuale o collettivo, gestiscono le esclusioni.
+
+Le prove coprono attacco mancato, colpo critico, danno riflesso resistito, PF temporanei, lancio amico, Palla di Fuoco, Dardo Tracciante, archivio e riposi. Se si correggono direttamente i PF senza fonte o si risolve tutto fuori dal plugin, il tavolo gestisce anche le conseguenze.
 
 ### Verifica della scheda
 

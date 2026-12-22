@@ -1122,7 +1122,7 @@ export function reminderDamageDefenseRows({ resolution = null, target = null, ig
   const spell = Boolean(resolution?.activation?.spellId || resolution?.effect?.spellId || resolution?.spellId);
   return spellDamageDefenseRows({
     types: spellActionDamageTypes(resolution),
-    defenses: magicalDamageDefensesForItem(target, META_KEY, { spell, bypass: featResistanceBypassForItem(source, META_KEY, { spell }) }),
+    defenses: magicalDamageDefensesForItem(target, META_KEY, { source, spell, bypass: featResistanceBypassForItem(source, META_KEY, { spell }) }),
     ignoredTypes,
   });
 }

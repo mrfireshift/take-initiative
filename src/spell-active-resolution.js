@@ -2175,8 +2175,9 @@ function updatePrismaticWallApplyState(state = prismaticWallLiveState()) {
 // What the whole wall does to the creature, by the plan and the defenses the resolution applies.
 // Lot F7-2 of docs/STUDIO_TALENTI.md: the resistances the caster's spell ignores, struck through on the chips, as the executor
 // counts them (spellApplicationExecutor.js).
-function casterResistanceBypass() {
-  return featResistanceBypassForItem(sceneItems.find((item) => item?.id === payload?.casterId), META_KEY, { spell: true });
+function casterDefenseOptions() {
+  const source=sceneItems.find((item) => item?.id === payload?.casterId);
+  return {source,bypass:featResistanceBypassForItem(source, META_KEY, { spell: true })};
 }
 
 function prismaticWallTraversalDamage(state) {
@@ -2189,7 +2190,7 @@ function prismaticWallTraversalDamage(state) {
     parentEffectId: payload?.instanceId,
     sourceId: payload?.casterId,
   });
-  const defenses = magicalDamageDefensesForItem(item, META_KEY, { bypass: casterResistanceBypass() });
+  const defenses = magicalDamageDefensesForItem(item, META_KEY, casterDefenseOptions());
   const ignored = [...(ignoredDefenses.get(selectedPrismaticTarget) || [])];
   return plan.damageContributions.reduce(
     (sum, part) => sum + (Number(spellDamagePartAfterDefense(part, defenses, ignored)?.amount) || 0),
@@ -2512,7 +2513,7 @@ function renderTargetLine(targetName = "", emptyText = "", item = null) {
 function targetDefenseRows(item, types = popupDamageTypes()) {
   return spellDamageDefenseRows({
     types,
-    defenses: magicalDamageDefensesForItem(item, META_KEY, { bypass: casterResistanceBypass() }),
+    defenses: magicalDamageDefensesForItem(item, META_KEY, casterDefenseOptions()),
     ignoredTypes: [...(ignoredDefenses.get(item?.id) || [])],
   });
 }
@@ -2602,7 +2603,7 @@ function prismaticLayerDefenseChips(layer, layerId) {
   const roll = written !== "" && Number.isFinite(Number(written)) ? Math.max(0, Math.floor(Number(written))) : 0;
   return spellDamageDefenseRows({
     types: spellActionDamageTypes(layer),
-    defenses: magicalDamageDefensesForItem(item, META_KEY, { bypass: casterResistanceBypass() }),
+    defenses: magicalDamageDefensesForItem(item, META_KEY, casterDefenseOptions()),
     ignoredTypes: [...(ignoredDefenses.get(item.id) || [])],
   }).map((row) => {
     const before = Math.floor(roll * factor);

@@ -367,8 +367,8 @@ export function bootBossActions(documentRef=document, overrides={}) {
     return line;
   }
   const defensesOf=id=>damageDefensesForItem(targetById(id),META_KEY);
-  const hitDefenses=id=>draft?.action?.execution?.kind==="attack-damage"
-    ? attackDefensesFor(defensesOf(id),presentation?.item,targetById(id),META_KEY) : defensesOf(id);
+  const hitDefenses=id=>attackDefensesFor(defensesOf(id),
+    draft?.action?.execution?.kind==="attack-damage"?presentation?.item:null,targetById(id),META_KEY,[],presentation?.item);
   const ignoredFor=id=>draft?.ignoredDefenses?.[id] || [];
   // Boss mark (cold-ward-break): ready while the target is marked and the rule is unused this round.
   const hasCold=()=>bossActionDamageComponents(draft?.action).some(component=>component.type==="cold");
@@ -1589,10 +1589,10 @@ export function bootBossActions(documentRef=document, overrides={}) {
       formula.textContent=draft.distance || !draft.action.execution.distance.step?`${label} ${throwFormula(draft.distance)}`:label;}
     const total=$("boss-total");
     if(total && draft.kind==="throw") {
-      const amount=draft.targetId?bossDefendedDamage([throwComponent()],{[throwComponent().id]:draft.damage},"hit",defensesOf(draft.targetId),ignoredFor(draft.targetId)):0;
+      const amount=draft.targetId?bossDefendedDamage([throwComponent()],{[throwComponent().id]:draft.damage},"hit",hitDefenses(draft.targetId),ignoredFor(draft.targetId)):0;
       clear(total);total.append(node("strong",String(amount))," danni",hpChangeText(draft.targetId,amount),draft.landing==="edge"?" · oltre il bordo":draft.landing==="platform"?" · Prono":"");
       const hit=targetById(draft.collisionTargetId);
-      if(hit && draft.collisionOutcome==="failed")total.append(` · ${hit.name || hit.id} −${bossDefendedDamage([throwComponent()],{[throwComponent().id]:draft.damage},"hit",defensesOf(hit.id),ignoredFor(hit.id))} e Prono`);
+      if(hit && draft.collisionOutcome==="failed")total.append(` · ${hit.name || hit.id} −${bossDefendedDamage([throwComponent()],{[throwComponent().id]:draft.damage},"hit",hitDefenses(hit.id),ignoredFor(hit.id))} e Prono`);
       else if(hit && draft.collisionOutcome==="passed")total.append(` · ${hit.name || hit.id} illeso`);
     }
     if(draft.kind==="seam" && draft.action.execution.seam.points) {

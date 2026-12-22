@@ -3,6 +3,7 @@
 import { PROTECTORS } from "./ancestralGuardian.js";
 import { scaledQuickHPAmount } from "./quickHpCore.js";
 import { classFeatureEffectPlan, sanitizeCharacterBuild } from "./classFeatureCore.js";
+import { emissaryProtects } from "./redemptionEmissary.js";
 import { CLASS_FEATURE_BY_ID, CLASS_FEATURES, classFeatureAvailableForBuild, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { featFeaturesForProfile, sanitizeFeats } from "./featCatalog.js";
 import { SPECIES_FIELD, speciesDamageDefenses } from "./speciesTraitCore.js";
@@ -203,8 +204,8 @@ export function protectedByAncestors(attacker,target,metaKey) {
     c.effectId===PROTECTORS && c.sourceId && c.sourceId!==target.id);
 }
 
-export function attackDefensesFor(defenses,attacker,target,metaKey,bypassedPhysical=[]) {
-  if (!protectedByAncestors(attacker,target,metaKey)) return defenses;
+export function attackDefensesFor(defenses,attacker,target,metaKey,bypassedPhysical=[],source=attacker) {
+  if (!protectedByAncestors(attacker,target,metaKey) && !emissaryProtects(target,source)) return defenses;
   // A magic weapon can bypass a monster's physical immunity, never the spirits' resistance.
   const base=bypassedPhysical.length ? {...defenses,immunities:(defenses.immunities || []).filter(t=>!bypassedPhysical.includes(t))} : defenses;
   return mergeDamageDefenses(base,SPELL_DAMAGE_RESISTANCE);

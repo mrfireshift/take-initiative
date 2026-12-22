@@ -122,7 +122,7 @@ function renderDamageDefenseChips(ids, itemsById, roll) {
     return spellDamageDefenseRows({
       types,
       // Lot F7-2 of docs/STUDIO_TALENTI.md: the resistances the caster's spell ignores, as the area executor counts them.
-      defenses: magicalDamageDefensesForItem(item, META_KEY, { bypass: featResistanceBypassForItem(context?.caster, META_KEY, { spell: true }) }),
+      defenses: magicalDamageDefensesForItem(item, META_KEY, { source:context?.caster, bypass: featResistanceBypassForItem(context?.caster, META_KEY, { spell: true }) }),
       ignoredTypes: [...(ignoredDefenses.get(id) || [])],
     }).map((row) => {
       // Evasion (a Dexterity save that halves): nothing on a success, half on a failure, as the executor counts it.

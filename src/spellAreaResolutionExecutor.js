@@ -1,3 +1,5 @@
+import { emissaryReturn } from "./emissaryDamage.js";
+import { creatureKey, emissaryExclusions } from "./redemptionEmissary.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { broadcastConcentrationSaveWarnings, broadcastEffectSaveDamageNotices } from "./concentrationSaveReminder.js";
 import { spellForCastContext } from "./spellCastContextCore.js";
@@ -396,7 +398,7 @@ function casterHealingEntryFromAppliedDamage({ entries = [], caster = null, rati
   return change.changed ? { item: caster, change, outcome: "healing" } : null;
 }
 
-function prismaticSprayHPEntries(items, prismaticSprayPlan, ignoredDefenses = {}, bypass = []) {
+function prismaticSprayHPEntries(items, prismaticSprayPlan, ignoredDefenses = {}, bypass = [], source = null) {
   const contributionsByTarget = new Map();
   for (const contribution of prismaticSprayPlan?.damageContributions || []) {
     const targetId = text(contribution?.targetId);
@@ -410,7 +412,7 @@ function prismaticSprayHPEntries(items, prismaticSprayPlan, ignoredDefenses = {}
     .map((item) => {
       // Each ray with its own type and save, after the creature's defense (spellDamageDefenseCore.js).
       const contributions = (contributionsByTarget.get(text(item.id)) || [])
-        .map((contribution) => spellDamagePartAfterDefense(contribution, magicalDamageDefensesForItem(item, META_KEY, { bypass }),
+        .map((contribution) => spellDamagePartAfterDefense(contribution, magicalDamageDefensesForItem(item, META_KEY, { source, bypass }),
           ignoredDefenses?.[text(item.id)]));
       if (!contributions.length) return null;
       const value = contributions.reduce(
@@ -483,7 +485,7 @@ function magicMissileHPEntries(command, items, allItems = items) {
 function spellHpDefenseRows(hp, spell, item) {
   return spellDamageDefenseRows({
     types: Array.isArray(hp?.damageTypes) ? hp.damageTypes : spellDamageTypes(spell?.id),
-    defenses: magicalDamageDefensesForItem(item, META_KEY, { bypass: hp?.resistanceBypass }),
+    defenses: magicalDamageDefensesForItem(item, META_KEY, { source:hp?.damageSource, bypass: hp?.resistanceBypass }),
     ignoredTypes: hp?.ignoredDefenses?.[text(item?.id)],
   });
 }
@@ -499,7 +501,7 @@ function spellHpDamagePartRows(hp, item) {
   return parts
     ? spellDamagePartsAfterDefense({
       parts,
-      defenses: magicalDamageDefensesForItem(item, META_KEY, { bypass: hp?.resistanceBypass }),
+      defenses: magicalDamageDefensesForItem(item, META_KEY, { source:hp?.damageSource, bypass: hp?.resistanceBypass }),
       ignoredTypes: hp?.ignoredDefenses?.[text(item?.id)],
     }).rows
     : null;
@@ -509,14 +511,14 @@ function spellHpDamagePartRows(hp, item) {
 function spellPrimaryHitDefenseRows(hp, primaryHit, item) {
   return spellDamageDefenseRows({
     types: Array.isArray(hp?.primaryDamageTypes) ? hp.primaryDamageTypes : spellCastPrimaryHitTypes(primaryHit),
-    defenses: magicalDamageDefensesForItem(item, META_KEY, { bypass: hp?.resistanceBypass }),
+    defenses: magicalDamageDefensesForItem(item, META_KEY, { source:hp?.damageSource, bypass: hp?.resistanceBypass }),
     ignoredTypes: hp?.ignoredDefenses?.[text(item?.id)],
   });
 }
 
 function hpEntries({ command, items, allItems = items, spell, prismaticSprayPlan = null }) {
   if (spell?.id === PRISMATIC_SPRAY_SPELL_ID && prismaticSprayPlan) {
-    return prismaticSprayHPEntries(items, prismaticSprayPlan, command?.hp?.ignoredDefenses, command?.hp?.resistanceBypass);
+    return prismaticSprayHPEntries(items, prismaticSprayPlan, command?.hp?.ignoredDefenses, command?.hp?.resistanceBypass, command?.hp?.damageSource);
   }
   if (spell?.id === MAGIC_MISSILE_SPELL_ID) return magicMissileHPEntries(command, items, allItems);
   const hp = command?.hp || {};
@@ -563,7 +565,7 @@ function hpEntries({ command, items, allItems = items, spell, prismaticSprayPlan
         ? spellDamagePartsAfterDefense({
           parts: spellHpDamageParts(hp),
           factor: factorName,
-          defenses: magicalDamageDefensesForItem(item, META_KEY, { bypass: hp?.resistanceBypass }),
+          defenses: magicalDamageDefensesForItem(item, META_KEY, { source:hp?.damageSource, bypass: hp?.resistanceBypass }),
           ignoredTypes: hp?.ignoredDefenses?.[targetId],
         })
         : null;
@@ -578,7 +580,7 @@ function hpEntries({ command, items, allItems = items, spell, prismaticSprayPlan
         parts: spellHpDamageParts(hp) || [{ type: reactionTypes[0], amount }],
         factor: factorName,
         defenseFor: (type) => (!spellHpDamageParts(hp) && reactionTypes.length > 1 ? null : spellDamageDefenseApplied(spellDamageDefenseRows({
-          types: [type], defenses: magicalDamageDefensesForItem(item, META_KEY, { bypass: hp?.resistanceBypass }), ignoredTypes: hp?.ignoredDefenses?.[targetId] }))),
+          types: [type], defenses: magicalDamageDefensesForItem(item, META_KEY, { source:hp?.damageSource, bypass: hp?.resistanceBypass }), ignoredTypes: hp?.ignoredDefenses?.[targetId] }))),
         reactions: (Array.isArray(hp?.damageReactions) ? hp.damageReactions : []).filter((row) => damageReactionAppliesTo(row, targetId)),
       });
       const reactionRecords = reacted ? reacted.records.map((record) => ({ id: targetId, ...record })) : [];
@@ -1524,7 +1526,8 @@ async function buildPlan(command, runtime) {
   // Lot F7-2 of docs/STUDIO_TALENTI.md: the resistances the caster's spells ignore, read from its card (never from the
   // request), for every defense of this cast (hp.resistanceBypass), as the panel's preview counts them.
   if (command?.hp && typeof command.hp === "object") {
-    command = { ...command, hp: { ...command.hp, resistanceBypass: featResistanceBypassForItem(caster, META_KEY, { spell: true }) } };
+    command = { ...command, hp: { ...command.hp, damageSource:caster ? {id:caster.id,creatureKey:creatureKey(caster)} : null,
+      resistanceBypass: featResistanceBypassForItem(caster, META_KEY, { spell: true }) } };
   }
   let bossActionProfile = null;
   let bossAction = null;
@@ -2611,6 +2614,18 @@ async function buildPlan(command, runtime) {
     spell,
     prismaticSprayPlan: resolution.prismaticSpray,
   });
+  // Ice Knife: only the direct hit can return damage. The explosion is a separate save.
+  const directHit=entries.find(e=>e.item.id===foeTarget);
+  const returned=emissaryReturn(directHit?.item,caster,primary?command.hp?.primaryAttackOutcome:attackResolution?.outcome,
+    primary?directHit?.change?.primaryRequested:directHit?.change?.requested);
+  if (returned?.damage && !returned.manual) {
+    const meta=itemMeta(caster);
+    const prior=entries.find(e=>e.item.id===caster.id);
+    const change=calculateQuickHPChange({value:(prior?.change.requested || 0)+returned.damage,
+      hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp,deathSaveDamage:takesDeathSaveDamage(meta)});
+    if (prior) prior.change={...prior.change,...change};
+    else entries.push({item:caster,outcome:"",change});
+  }
   const guardianError=transferGuardianDamage(entries,allItems,command?.hp?.damageReactions);
   if (guardianError) return {valid:false,errors:[{code:"guardian-damage",message:guardianError}]};
   if (foe) warPatch=foe.turnPatch(entries,warPatch);
@@ -2837,6 +2852,9 @@ async function buildPlan(command, runtime) {
     targetIds: uniqueIds(resolution.passedIds || []).filter((id) => targetIds.includes(id)),
     spellName: spell.displayName || spell.name || "",
   }] : [];
+  // Area spells keep their own History around a coordinator call with history disabled.
+  const exclusions=emissaryExclusions(allItems,{source:"spell-area",casterId,
+    targets:uniqueIds([...targetIds,...effectSubjectIds]).map(id=>({id}))});
   const ids = entries.map((entry) => entry.item.id);
   const affectedIds = uniqueIds([
     ...ids,
@@ -2848,7 +2866,7 @@ async function buildPlan(command, runtime) {
     ...ids,
     ...sharedHpScopeIds(allItems, ids),
     ...effectSubjectIds,
-    ...(bossActionUse || warPatch ? [casterId] : []),
+    ...(bossActionUse || warPatch || exclusions ? [casterId] : []),
     // The spell slot spent with the cast: the caster's entry keeps the History even when the area is empty.
     ...(Array.isArray(runtime.extraOperations) && runtime.extraOperations.length && casterId ? [casterId] : []),
     // Lot R3b-5: the creatures that reacted to the damage (their reaction and resource), for the Undo.
@@ -2901,7 +2919,10 @@ async function buildPlan(command, runtime) {
     // command wrote their maximum itself.
     ...(warPatch ? {warPatch} : {}),
     ...(foe?{favoredFoe:foe.record,foeChecks:foe.turnChecks}:{}),
+    ...(returned?{hitRetaliations:[returned]}:{}),
+    ...(exclusions?{redemptionExclusions:true}:{}),
     coordinatedMetadataPatches: [
+      ...(exclusions?[exclusions]:[]),
       ...(foe?.guards || []),
       ...(warPatch ? [warPatch] : []),
       ...(cleanse?.metadataPatches || []),
@@ -3470,6 +3491,7 @@ export async function executeSpellAreaResolution(
       itemIds: plan.historyIds,
       sceneItemIds: plan.staticZoneSceneItemIds,
       fields: ["hp", "hpMax", "tempHp", "tempHpSource", DEATH_SAVES_FIELD, "conditions", SPELLS_KEY, CONCENTRATION_KEY,
+        ...(plan.redemptionExclusions ? ["redemptionExcluded"] : []),
         ...(plan.warPatch ? ["pcAttackState"] : []),
         ...(plan.favoredFoe?.marking ? ["classFeatureState"] : []),
         ...(plan.bossActionUse ? [BOSS_ACTION_STATE_FIELD] : [])],
@@ -3519,6 +3541,7 @@ export async function executeSpellAreaResolution(
             ...(plan.reactionRecords?.length
               ? { reactions: [...(decorated?.payload?.reactions || []), ...plan.reactionRecords] } : {}),
             causality: withSpellCastCost(spellAreaCausality(plan), runtime.castCost),
+            ...(plan.hitRetaliations ? {hitRetaliations:plan.hitRetaliations} : {}),
             ...(castWithoutSave ? { castWithoutSave: true } : {}),
           },
         };
@@ -3586,7 +3609,7 @@ export async function executeSpellAreaResolution(
             targetIds: uniqueIds([
               ...plan.ids,
               ...plan.effectSubjectIds,
-              ...(plan.bossActionUse || plan.warPatch ? [plan.caster.id] : []),
+              ...(plan.bossActionUse || plan.warPatch || plan.redemptionExclusions ? [plan.caster.id] : []),
               ...(isTeleport
                 ? [plan.caster?.id, plan.command?.teleport?.passengerId]
                 : []),

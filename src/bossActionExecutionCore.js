@@ -216,14 +216,14 @@ export function damageAmount(value) {
 // bypass, kept (lot F7-2 of docs/STUDIO_TALENTI.md): the resistances the attacker's feats ignore (featResistanceBypass), but
 // not those the GM applied again; each piece they touch says its source (resistanceBypass).
 export function defendedComponents(components, inputs, factor, targetItem, ignoredTypes = [], expectedDefenses, marked = false,
-  { attacker = null, bypassedPhysical = [], spell = false, reactions = [], bypass = [], kept = [] } = {}) {
+  { attacker = null, source = attacker, bypassedPhysical = [], spell = false, reactions = [], bypass = [], kept = [] } = {}) {
   const profileDefenses = damageDefensesForItem(targetItem, META_KEY);
   const ownProfileDefenses = profileDamageDefensesForItem(targetItem, META_KEY);
   // Cleaned as the effective defenses are: a resistance and a vulnerability to the same type both stay (lotto M6).
   if (expectedDefenses !== undefined && JSON.stringify(mergeDamageDefenses(expectedDefenses)) !== JSON.stringify(profileDefenses))
     throw new Error(`Le difese ai danni di ${targetItem.name || targetItem.id} sono cambiate: riapri l’azione.`);
   // A boss mark changes only this resolution's cold defense; the Actor Profile is never rewritten.
-  const attackDefenses=attackDefensesFor(profileDefenses,attacker,targetItem,META_KEY,bypassedPhysical);
+  const attackDefenses=attackDefensesFor(profileDefenses,attacker,targetItem,META_KEY,bypassedPhysical,source);
   const marks = marked ? bossMarkedDefenses(attackDefenses) : attackDefenses;
   const defenses = withResistanceBypass(spell ? withSpellDamageResistance(marks, targetItem, META_KEY) : marks, bypass, kept);
   const bypassedBy = new Map((defenses.bypassed || []).map((row) => [row.type, row.source]));
@@ -398,7 +398,7 @@ export function buildBossActionMutation({
     ignoredTypes:ignoredDefenses}) : null;
   const defendedInputs = heavy?.inputs || inputs;
   const damageComponents = defendedComponents(components,defendedInputs,miss?"zero":factor,targetItem,ignoredDefenses,expectedDefenses,marked,
-    {attacker:attack?sourceItem:null,reactions:reactionsOnTarget});
+    {source:sourceItem,attacker:attack?sourceItem:null,reactions:reactionsOnTarget});
   // Why the damage is what it is (lot R3b): one line per reaction, for the History and the combat log.
   const damageReactionRecords = reactionsOnTarget.length
     ? adjustForDamageReactions({components,inputs:defendedInputs,factor,reactions:reactionsOnTarget}).records.map(record=>({id:targetItem.id,...record})) : [];
@@ -716,7 +716,7 @@ export function buildBossActionGroupMutation({
     const factor = factorFor(target);
     const targetReactions = (Array.isArray(damageReactions) ? damageReactions : []).filter((reaction) => damageReactionAppliesTo(reaction, target.id));
     const damageComponents = defendedComponents(componentsFor(target),inputs,factor,target,ignoredDefenses?.[target.id] || [],
-      expectedDefenses === undefined ? undefined : expectedDefenses?.[target.id] || {},markedIds.includes(target.id),{reactions:targetReactions});
+      expectedDefenses === undefined ? undefined : expectedDefenses?.[target.id] || {},markedIds.includes(target.id),{source:sourceItem,reactions:targetReactions});
     if (targetReactions.length) groupReactionRecords.push(...adjustForDamageReactions({components:componentsFor(target),inputs,factor,reactions:targetReactions})
       .records.map((record)=>({id:target.id,...record})));
     const requestedDamage = guardianDamage(groupReactionRecords,target.id,damageComponents.reduce((sum,component)=>sum+component.amount,0));
@@ -1000,7 +1000,7 @@ export function buildBossThrowMutation({
   if (collisionItem && !["failed", "passed"].includes(collisionOutcome)) throw new Error("Scegli l’esito del TS della creatura colpita.");
   const [component] = execution.damage;
   const inputs = { [component.id]: damageAmount(damage) };
-  const damageComponents = defendedComponents([component], inputs, "full", targetItem, ignoredDefenses, expectedDefenses, false);
+  const damageComponents = defendedComponents([component], inputs, "full", targetItem, ignoredDefenses, expectedDefenses, false, {source:sourceItem});
   const requestedDamage = damageComponents.reduce((sum, entry) => sum + entry.amount, 0);
   const targetMeta = targetItem.metadata?.[META_KEY] || {};
   if (!Number.isFinite(targetMeta.hp) || !Number.isFinite(targetMeta.hpMax) || targetMeta.hp < 0 || targetMeta.hpMax < 0)
@@ -1014,7 +1014,7 @@ export function buildBossThrowMutation({
     if (!Number.isFinite(collisionMeta.hp) || !Number.isFinite(collisionMeta.hpMax) || collisionMeta.hp < 0 || collisionMeta.hpMax < 0)
       throw new Error("La creatura colpita non ha PF canonici validi.");
     const failed = collisionOutcome === "failed";
-    const collisionComponents = defendedComponents([component], inputs, failed ? "full" : "zero", collisionItem, collisionIgnoredDefenses, collisionExpectedDefenses, false);
+    const collisionComponents = defendedComponents([component], inputs, failed ? "full" : "zero", collisionItem, collisionIgnoredDefenses, collisionExpectedDefenses, false, {source:sourceItem});
     const collisionDamage = collisionComponents.reduce((sum, entry) => sum + entry.amount, 0);
     collision = { item: collisionItem, meta: collisionMeta, outcome: collisionOutcome, components: collisionComponents, damage: collisionDamage,
       change: calculateQuickHPChange({ value: collisionDamage, hp: collisionMeta.hp, hpMax: collisionMeta.hpMax, tempHp: collisionMeta.tempHp,

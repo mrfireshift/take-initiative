@@ -252,12 +252,12 @@ function placementFor(contract, spellId, targetIds) {
     preview: { type: "circle", start: { x: 0, y: 0 }, end: { x: 150, y: 0 }, gridOrigin: { x: 0, y: 0 }, dpi: 150, targetIds, targetLocked: true } };
 }
 
-async function cast(spellId, slotLevel, outcomes, { amount, damageReactions = [], status = "applied", emitMatchedClassFeatureVisual = async () => {} } = {}) {
+async function cast(spellId, slotLevel, outcomes, { amount, attackOutcome, damageReactions = [], status = "applied", emitMatchedClassFeatureVisual = async () => {} } = {}) {
   const contract = buildSpellUnifiedPanelContract({ spellId, phase: "cast", castContext: { slotLevel } });
   const targetIds = Object.keys(outcomes);
   const placement = placementFor(contract, spellId, targetIds);
   const command = buildSpellAreaResolutionCommand({
-    contract, spellId, phase: "cast", casterId: CASTER, slotLevel, targetIds, outcomes,
+    contract, spellId, phase: "cast", casterId: CASTER, slotLevel, targetIds, ...(attackOutcome ? {attackOutcome} : {outcomes}),
     ...(placement ? { placement, targetLocked: true, candidateTargetIds: targetIds } : {}),
     ...(amount !== undefined ? { hpAmount: amount } : {}),
     damageReactions,
@@ -370,6 +370,37 @@ test("Cutting Words on a two-creature cast: the roll reduced for both, before th
   assert.deepEqual(pills("bard"), []);
   assert.ok(Object.values(meta("bard").classFeatureState?.resources || {}).every((pool) => pool.current === undefined || pool.current === pool.maximum),
     "the die is back");
+});
+
+test("P7i · Dardo Tracciante restituisce danno solo sul colpo, Annulla ripristina anche il lanciatore",async()=>{
+  const paladin={characterBuild:[{classId:"paladino",level:20,subclassId:"paladino-giuramento-di-redenzione"}]};
+  await resetScene([token(CASTER,40,40),token("p",40,40,{attitude:"pc",initiativeCard:paladin})]);
+  await cast("guiding-bolt",1,{p:""},{amount:21,attackOutcome:"hit"});
+  assert.equal(meta("p").hp,30);
+  assert.equal(meta(CASTER).hp,35);
+  await undoLast();
+  assert.equal(meta(CASTER).hp,40);
+});
+
+test("P7i · Palla di Fuoco dimezzata solo per il Paladino protetto, senza ritorsione",async()=>{
+  const paladin={characterBuild:[{classId:"paladino",level:20,subclassId:"paladino-giuramento-di-redenzione"}]};
+  await resetScene([token(CASTER,40,40),token("p",40,40,{attitude:"pc",initiativeCard:paladin}),
+    token("q",40,40,{attitude:"pc",initiativeCard:paladin,redemptionExcluded:["token:"+CASTER]})]);
+  await cast("fireball",3,{p:"failed",q:"failed"},{amount:21});
+  assert.equal(meta("p").hp,30);
+  assert.equal(meta("q").hp,19);
+  assert.equal(meta(CASTER).hp,40);
+  await undoLast();
+  assert.equal(meta("p").hp,40);
+});
+
+test("P7i · il lancio ad area esclude anche chi supera il TS, Annulla ripristina la protezione",async()=>{
+  const paladin={characterBuild:[{classId:"paladino",level:20,subclassId:"paladino-giuramento-di-redenzione"}]};
+  await resetScene([token(CASTER,40,40,{attitude:"pc",initiativeCard:paladin}),token("p",40,40),token("q",40,40)]);
+  await cast("fireball",3,{p:"passed",q:"failed"},{amount:21});
+  assert.deepEqual(meta(CASTER).redemptionExcluded,["token:p","token:q"]);
+  await undoLast();
+  assert.ok(!meta(CASTER).redemptionExcluded);
 });
 
 test("P7g · Palla di Fuoco sul Guardiano e sull’alleato, due danni distinti e un solo Annulla",async()=>{

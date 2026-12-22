@@ -48,6 +48,7 @@ import { pendingSpellZoneTriggerActivations } from "./spellZoneTriggerCore.js";
 import { turbineSizeFromToken } from "./xanatharTurbineCore.js";
 import { magicMissileTargetGuard } from "./magicMissileCore.js";
 import { magicalDamageDefensesForItem } from "./spellDamageDefenseCore.js";
+import { hasEmissary, emissaryProtects } from "./redemptionEmissary.js";
 import { evasionForItem, featResistanceBypassForItem } from "./damageDefensesCore.js";
 import { DECEIT } from "./rogueOptions.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -383,6 +384,7 @@ async function getAllSpellTargetCandidates(obr, spellId = "") {
   const actor=rangers.find(r=>r.id===getTrackerBaseItemId(currentInitiativeActorId(state)));
   return candidates.map(item=>{
     const row=targetCandidate(item,dpi);
+    if (row && hasEmissary(item)) row.emissarySources=candidates.filter(c=>emissaryProtects(item,c)).map(c=>c.id);
     return actor && explorerAdvantage(actor,item,state)?{...row,uaFirst:actor.id}:row;
   });
 }

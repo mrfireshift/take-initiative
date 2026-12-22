@@ -16,7 +16,83 @@ async function setup(level=3) {
   sdk.scene.items.getItemBounds=async()=>null;
   sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
 }
+const {emissaryProtects}=await import("../src/redemptionEmissary.js");
+const {actorStateFromMeta,actorStateRestoreMeta,sameActorState}=await import("../src/actorStateArchiveCore.js");
+const {magicalDamageDefensesForItem}=await import("../src/spellDamageDefenseCore.js");
+const {buildSpellCausality}=await import("../src/combatLogCausalityCore.js");
+const {resetClassFeatureResources,shortRestClassFeatureResources,takeGroupRest}=await import("../src/classFeatureRuntime.js");
 const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+
+async function fireArrow(sourceId,targetId,outcome) {
+  meta(sourceId).initiativeCard={...meta(sourceId).initiativeCard,quickActions:[{id:"arrow",kind:"attack",targetMode:"selection",
+    label:"Freccia",range:"ranged",attackBonus:7,components:[{type:"piercing",formula:"1d8+4"}]}]};
+  await sdk.scene.setMetadata({[ID+"/state"]:{...turn,current:turn.order.indexOf(sourceId)}});
+  const {createPcAttackRuntime}=await import("../src/pcAttackExecution.js");
+  const attacks=createPcAttackRuntime({postDamage:async()=>[],refreshLabels:async()=>{},emitFeature:async()=>{}});
+  const {sceneIdentity}=await attacks.getPcAttackPresentation(sourceId,"arrow");
+  return attacks.executePcAttack({sourceId,targetId,actionId:"arrow",sceneIdentity,
+    attackInstanceId:"emissary-"+sourceId+outcome,outcome,componentAmounts:outcome==="miss"?{}:{c1:19}});
+}
+
+test("P7i · al colpo dimezza il danno, poi riflette metà del residuo anche con PF temporanei",async()=>{
+  await setup(20);
+  meta("p").tempHp=3;
+  meta("b").initiativeCard={damageDefenses:{resistances:["radiant"]}};
+  const hit=await fireArrow("b","p","critical");
+  assert.equal(hit.attackDamage,9);
+  assert.equal(meta("p").hp,294);
+  assert.equal(meta("b").hp,298);
+  assert.ok(hit.followUps.some(t=>t.includes("Emissario di Redenzione")));
+  assert.ok(emissaryProtects(items[0],items[2]));
+  await undo();
+  assert.equal(meta("b").hp,300);
+  assert.equal(meta("p").tempHp,3);
+  assert.equal(meta("p").hp,300);
+});
+
+test("P7i · un attacco mancato esclude solo il suo bersaglio, anche cambiando mappa, con Annulla",async()=>{
+  await setup(20);
+  meta("b").actorProfileId="recurring";
+  await fireArrow("p","b","miss");
+  assert.deepEqual(meta("p").redemptionExcluded,["actor:recurring"]);
+  assert.ok(emissaryProtects(items[0],items[1]));
+  assert.ok(!emissaryProtects(items[0],token("other",{actorProfileId:"recurring"})));
+  await fireArrow("b","p","hit");
+  assert.equal(meta("p").hp,281);
+  assert.equal(meta("b").hp,300);
+  await undo();
+  const state=actorStateFromMeta(meta("p"));
+  assert.ok(!sameActorState(state,actorStateFromMeta({})));
+  assert.deepEqual(actorStateRestoreMeta({},state).redemptionExcluded,["actor:recurring"]);
+  await undo();
+  assert.ok(emissaryProtects(items[0],items[2]));
+});
+
+test("P7i · un incantesimo amico esclude l’alleato, il riposo lungo personale o di gruppo lo ripristina",async()=>{
+  await setup(20);
+  const causality=buildSpellCausality({eventType:"application/cast",spellId:"bless",casterId:"p",targetIds:["a","p"]});
+  await apply([{type:"condition:add",targetIds:["a"],conditionName:"Prono"}],
+    {kind:"spell",history:{kind:"spell",label:"Benedizione",payload:{causality}}});
+  assert.deepEqual(meta("p").redemptionExcluded,["token:a"]);
+  await shortRestClassFeatureResources("p");
+  assert.ok(!emissaryProtects(items[0],items[1]));
+  await resetClassFeatureResources("p",{longRest:true});
+  assert.ok(emissaryProtects(items[0],items[1]));
+  await undo();
+  assert.deepEqual(meta("p").redemptionExcluded,["token:a"]);
+  await takeGroupRest({sourceIds:["p","a"],longRest:true});
+  assert.ok(emissaryProtects(items[0],items[1]));
+});
+
+test("P7i · danni senza attacco, incantesimi, effetti senza fonte e soglia del 20°",async()=>{
+  await setup(19);
+  const resist=source=>magicalDamageDefensesForItem(items[0],META_KEY,{source}).resistances.includes("fire");
+  assert.ok(!resist(items[1]));
+  meta("p").initiativeCard=card(20);
+  assert.ok(resist(items[1]) && !resist(items[0]) && !resist(null));
+  await apply([damage("a",2)],{sourceId:"p",history:{kind:"test",label:"Danno",payload:{}}});
+  assert.ok(!resist(items[1]) && resist(items[2]));
+});
 
 test("P7e · Emissario di Pace spende il bonus e l’uso comune, dura dieci minuti e si annulla",async()=>{
   await setup();

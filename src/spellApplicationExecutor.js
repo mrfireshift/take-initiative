@@ -1,3 +1,4 @@
+import { emissaryReturn } from "./emissaryDamage.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
@@ -720,7 +721,7 @@ async function buildPreparedInitialDamageMutation({
   amount = null,
   damageTypes = [],
   ignoredDefenses = {},
-  bypass = [],
+  source, attackOutcome, instanceId,
 } = {}) {
   const damage = manualDamageValue(amount);
   if (damage === null || damage <= 0) {
@@ -735,6 +736,7 @@ async function buildPreparedInitialDamageMutation({
   const unconsciousRemovals = [];
   const targets = [];
   const currentHpById = new Map();
+  const hitRetaliations=[];
 
   for (const targetId of ids) {
     const item = byId.get(targetId);
@@ -750,10 +752,12 @@ async function buildPreparedInitialDamageMutation({
     const currentHp = current.hp;
     const defenses = spellDamageDefenseRows({
       types: damageTypes,
-      defenses: magicalDamageDefensesForItem(item, `${ID}/meta`, { bypass }),
+      defenses: magicalDamageDefensesForItem(item, `${ID}/meta`, { source, bypass:featResistanceBypassForItem(source, `${ID}/meta`, { spell:true }) }),
       ignoredTypes: ignoredDefenses?.[targetId],
     });
     const taken = spellDamageAfterDefense(damage, "full", spellDamageDefenseApplied(defenses));
+    const returned=emissaryReturn(item,source,attackOutcome,taken);
+    if (returned) hitRetaliations.push(returned);
     const hpChange = calculateQuickHPChange({
       mode: QUICK_HP_MODES.DAMAGE,
       value: taken,
@@ -825,10 +829,22 @@ async function buildPreparedInitialDamageMutation({
   if (unconsciousRemovals.length) {
     operations.push({ type: "condition:remove-instances", removals: unconsciousRemovals });
   }
+  const reflected=hitRetaliations.reduce((n,r)=>n+(r.manual?0:r.damage),0);
+  if (reflected) {
+    const meta=source.metadata?.[`${ID}/meta`];
+    const change=calculateQuickHPChange({value:reflected,hp:meta?.hp,hpMax:meta?.hpMax,tempHp:meta?.tempHp,
+      deathSaveDamage:takesDeathSaveDamage(meta)});
+    if (change.changed) operations.push({type:"hp:set",updates:[{
+      itemId:source.id,hp:change.afterHP,hpMax:change.hpMax,tempHp:change.afterTempHp,
+      hpIntent:{mode:"damage",amount:reflected,eventId:instanceId+":emissary"},
+      expectedHP:metadataSnapshot(meta,"hp"),expectedHPMax:metadataSnapshot(meta,"hpMax")
+    }]});
+  }
   return {
     metadataPatches,
     operations,
     applied: damage,
+    hitRetaliations,
     targets,
   };
 }
@@ -1453,9 +1469,14 @@ export async function executeSpellActiveResolution({
     ...(outcomes && typeof outcomes === "object" ? { outcomes } : {}),
   };
   // Lot F7-2 of docs/STUDIO_TALENTI.md: the resistances the caster's spell ignores, read from its card when a damage needs them.
-  let activeBypass = null;
-  const casterBypass = async () => (activeBypass ??= featResistanceBypassForItem(
-    (await OBR.scene.items.getItems([payload?.casterId]).catch(() => []))[0], `${ID}/meta`, { spell: true }));
+  let activeDefenses;
+  const casterDefenseOptions = async () => {
+    if (!activeDefenses) {
+      const [source]=await OBR.scene.items.getItems([payload?.casterId]).catch(() => []);
+      activeDefenses={source,bypass:featResistanceBypassForItem(source,`${ID}/meta`,{spell:true})};
+    }
+    return activeDefenses;
+  };
   const payloadValidation = validateSpellActiveResolutionPayload(payload);
   if (!payloadValidation.valid) {
     throw new Error("Invalid active spell resolution: " + payloadValidation.errors.join(", "));
@@ -1803,10 +1824,10 @@ export async function executeSpellActiveResolution({
       const targetPlan = plan.targetPlans?.[0] || null;
       // Each layer with its own type and save, after the creature's defense. A copy: the plan is frozen, and the commit's
       // validation reads it as it is.
-      const wallBypass = await casterBypass();
+      const wallDefenses = await casterDefenseOptions();
       const damageContributions = (targetPlan?.damageContributions || []).map((contribution) => spellDamagePartAfterDefense(
         contribution,
-        magicalDamageDefensesForItem(byId.get(contribution.targetId), `${ID}/meta`, { bypass: wallBypass }),
+        magicalDamageDefensesForItem(byId.get(contribution.targetId), `${ID}/meta`, wallDefenses),
         ignoredDefenses?.[contribution.targetId],
       ));
       const currentHpById = new Map();
@@ -2093,7 +2114,7 @@ export async function executeSpellActiveResolution({
         // The creature's defense against this damage, the same as the popup's preview.
         const defenses = spellDamageDefenseRows({
           types: spellActionDamageTypes(damageAction),
-          defenses: magicalDamageDefensesForItem(item, `${ID}/meta`, { bypass: await casterBypass() }),
+          defenses: magicalDamageDefensesForItem(item, `${ID}/meta`, await casterDefenseOptions()),
           ignoredTypes: ignoredDefenses?.[targetId],
         });
         const damage = direct
@@ -2857,7 +2878,8 @@ export async function executeSpellApplication({
       amount: manualDamage,
       damageTypes: spellDamageTypes(spell?.id),
       ignoredDefenses,
-      bypass: featResistanceBypassForItem((await OBR.scene.items.getItems([casterId]).catch(() => []))[0], `${ID}/meta`, { spell: true }),
+      attackOutcome:intent.attackOutcome, instanceId,
+      source: (await OBR.scene.items.getItems([casterId]).catch(() => []))[0],
     })
     : { metadataPatches: [], operations: [], applied: 0, targets: [] };
   if (typeof isCurrent === "function" && sceneEpoch != null && !isCurrent(sceneEpoch)) {
@@ -2870,6 +2892,7 @@ export async function executeSpellApplication({
   ) {
     return spellApplicationNoop("stale", "prepared-instance-stale", { stale: true });
   }
+  const returns=initialDamageMutation.hitRetaliations || [];
   const banishmentEligibleTargetIds = banishmentThresholdTargetIds({
     spell,
     phasePlan: applicationPlan.phasePlan,
@@ -2932,6 +2955,7 @@ export async function executeSpellApplication({
       kind: "spell",
       label: applicationPlan.historyLabel,
       payload: {
+        ...(returns.length?{hitRetaliations:returns}:{}),
         ...(applicationPlan.phasePlan?.phase === "resolve" && spell.id === "branding-smite"
           ? { weaponRange: castContext?.attackRange === "melee" ? "melee" : "ranged" } : {}),
         ...(applicationPlan.phasePlan?.phase === "resolve" && spell.id === "phb2014-punizione-collerica"
