@@ -14,6 +14,7 @@ import { assassinView } from "./rogueAssassin.js";
 import { duelistAvailable, strokeAvailable } from "./rogueLuck.js";
 import { elusive } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
+import { featureSheetDestination, sheetId } from "./featureSheetLink.js";
 import { theftProfile } from "./spellTheft.js";
 import { INFECTION } from "./beastOptions.js";
 import { GUIDED, SOUL_DICE, soulDie, isBlade, isSecondBlade } from "./soulknife.js";
@@ -2318,12 +2319,34 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     return fields;
   }
   // The character sheet, for the features whose controls only it hosts.
-  function openCharacterSheet(featureId) {
-    const featureQuery=featureId?"&feature="+encodeURIComponent(featureId):"";
-    void openTrackedPopover({id:`${ID}/initiative-card-modal`,url:`/initiative-card-modal.html?source=${encodeURIComponent(sourceId)}${featureQuery}`,
-      width:440,height:560,anchorReference:"POSITION",anchorPosition:{left:80+PC_ATTACK_WIDTH+12,top:60},
-      anchorOrigin:{horizontal:"LEFT",vertical:"TOP"},transformOrigin:{horizontal:"LEFT",vertical:"TOP"},disableClickAway:true,
-      marginThreshold:12,hidePaper:true}).catch(error=>setStatus(String(error?.message || error),"error"));
+  async function openCharacterSheet(featureId) {
+    if(launchBusy || busy || invalidated) return;
+    const actor=sourceId, operation=lifecycle.capture(), key=currentEntry()?.key;
+    const current=()=>lifecycle.isCurrent(operation) && actor===sourceId && currentEntry()?.key===key && !invalidated;
+    launchBusy=true;
+    try {
+      let id=sheetId;
+      if(featureId) {
+        const [item]=await api.scene.items.getItems([actor]);
+        const card=item?.metadata?.[META_KEY]?.initiativeCard;
+        if(!card || !getEnabledClassFeatures(card).some(f=>f.id===featureId)) throw new Error("Capacità non più disponibile.");
+        if(await api.player.getRole()!=="GM") throw new Error("Solo il GM può aprire la scheda.");
+        if(!current()) return;
+        id=await featureSheetDestination(api,actor,featureId,current);
+      }
+      if(!id || !current()) return;
+      const featureQuery=featureId?"&feature="+encodeURIComponent(featureId):"";
+      const url="/initiative-card-modal.html?source="+encodeURIComponent(actor)+featureQuery+(id===sheetId?"":"&parallel=1");
+      await openTrackedPopover({id,url,
+        width:440,height:560,anchorReference:"POSITION",anchorPosition:{left:80+PC_ATTACK_WIDTH+12,top:60},
+        anchorOrigin:{horizontal:"LEFT",vertical:"TOP"},transformOrigin:{horizontal:"LEFT",vertical:"TOP"},disableClickAway:true,
+        marginThreshold:12,hidePaper:true});
+    } catch(error) {
+      if(current()) setStatus(String(error?.message || error),"error");
+    } finally {
+      launchBusy=false;
+      if(current()){launchSignature="";renderLaunch();}
+    }
   }
   // Wild Magic Surge's d100 engine, beside the console.
   function openWildMagicSurge() {
@@ -2473,9 +2496,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const definition=getClassFeatureDefinition(entry.featureId);
     const card=featureCard(entry),form=card.form;
     if(form.kind==="sheet"){
-      openCharacterSheet(form.configureFeatureId);
       setStatus(form.configureFeatureId?form.note:`${entry.label}: usala dalla scheda personaggio.`);
-      return;
+      return openCharacterSheet(form.configureFeatureId);
     }
     if(form.kind==="wild-magic"){openWildMagicSurge();setStatus(`${entry.label}: scrivi il d100 nel popup.`);return;}
     if(card.blocked) return;
@@ -2838,6 +2860,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // The uses left sit in the fixed row when the feature has a button; the reason it is off too.
     if(isFeature && feature.detailText && !canLaunch && !pickerNamesEntry) children.push(node("p",feature.detailText,"launch-details"));
     if(isFeature && feature.form.fields?.length) children.push(...featureFields(entry,feature.form,feature.blocked));
+    if(isFeature && feature.form.kind!=="sheet" && feature.form.configureFeatureId) {
+      const sheet=node("button","Configura in scheda","small");
+      sheet.type="button";sheet.disabled=launchBusy || busy || invalidated;
+      sheet.addEventListener("click",()=>openCharacterSheet(feature.form.configureFeatureId));
+      children.push(sheet);
+    }
     if(slotChoices.length) children.push(launchSlotRow(entry));
     const shownNotes=isFeature && canLaunch && feature.blocked?notes.filter(([text])=>text!==feature.blockReason):notes;
     children.push(...shownNotes.map(([text,kind])=>node("p",text,`launch-note${kind?" "+kind:""}`)));

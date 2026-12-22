@@ -598,9 +598,11 @@ I quattro lotti coprono 10 capacità, tutte fra le osservazioni aggiuntive. Il c
 
 **Prove** `initiativeCardTabs.test.js`, `initiativeCardVariantChoice.test.js`, `pcAttackFeatureForm.test.js`.
 
-- [ ] **Prima della modifica** — Provare collegamento puntuale a Conosci il tuo Nemico, Manipolatore Intuitivo, Anima Bestiale, Anima Tempestosa, Campione Primordiale e Arma Vincolata.
-- [ ] **Intervento** — Completare il collegamento introdotto in B1 con source e feature. Mantenere in scheda confronti, progressione, adattamenti e associazione. Evidenziare il controllo di salto o interazione ambientale dove disponibile. Richiama resta in console.
-- [ ] **Verifica e commit F1** — Aprire con scheda chiusa, già aperta sullo stesso PG o su altro PG, e con voce scomparsa. Nessuna modifica automatica di PF massimi, legami o selezioni. Conservare gli editor aperti.
+- [x] **Prima della modifica** — Provare collegamento puntuale a Conosci il tuo Nemico, Manipolatore Intuitivo, Anima Bestiale, Anima Tempestosa, Campione Primordiale e Arma Vincolata.
+- [x] **Intervento** — Completare il collegamento introdotto in B1 con source e feature. Mantenere in scheda confronti, progressione, adattamenti e associazione. Evidenziare il controllo di salto o interazione ambientale dove disponibile. Richiama resta in console.
+- [x] **Verifica e commit F1** — Aprire con scheda chiusa, già aperta sullo stesso PG o su altro PG, e con voce scomparsa. Nessuna modifica automatica di PF massimi, legami o selezioni. Conservare gli editor aperti.
+
+**Esito** — In Chrome headless sul VTT, sei destinazioni verificate a 380 o 440 × 560, compresi salto, interazione ambientale e vincolo. Provati tastiera, riuso, altro PG e conservazione della modifica, dei PF e della selezione. Coperta la capacità rimossa prima del clic. Suite complete su Owlbear e VTT (8509 e 8517 superati). Entrambe le build riuscite.
 
 ### F2 · Compagno del Ranger e Compagno Primordiale · 2 voci
 

@@ -330,9 +330,9 @@ test("B1 · Parata Agile si sceglie sul colpo, Arma Vincolata conserva Richiama"
     const card=profile(feature);
     if(id===PARRY) card.enabledClassFeatureIds.push(KENSEI,WEAPONS);
     const mode=()=>pcAttackFeatureEntries(card).find(e=>e.featureId===id).mode;
-    assert.equal(mode(),"reference");
+    assert.equal(mode(),id===PARRY?"reference":"activate");
     const ref=pcAttackFeatureForm(feature,{}, {card});
-    assert.equal(ref.kind,"reference");
+    assert.equal(ref.kind,id===PARRY?"reference":"sheet");
     assert.ok(pcAttackFeatureRequest(feature,ref).error);
     if(id===PARRY) continue;
     card.quickActions=[{...blade,bondedWeapon:true}];
@@ -896,4 +896,24 @@ test("E1 · due effetti sullo stesso bersaglio hanno etichette diverse",()=>{
   const {form}=activeCase("E1",2,{},["a","b"].map(instanceId=>({instanceId,targetIds:["pg"]})));
   const labels=form.fields[0].options.map(o=>o.label);
   assert.equal(new Set(labels).size,labels.length);
+});
+
+test("F1 · sei destinazioni esplicite, senza effetto o spesa al clic",()=>{
+  const ids=[
+    "barbaro-cammino-dell-araldo-della-tempesta-anima-tempestosa",
+    "barbaro-cammino-della-bestia-anima-bestiale","barbaro-campione-primordiale",BOND,
+    "guerriero-maestro-di-battaglia-conosci-il-tuo-nemico","ladro-pianificatore-manipolatore-intuitivo"
+  ];
+  assert.deepEqual(audit.filter(r=>r.lot==="F1").map(r=>r.featureId),ids);
+  for(const [index,id] of ids.entries()) {
+    const {card,form,send}=choiceCase("F1",index);
+    assert.equal(pcAttackFeatureEntries(card).find(e=>e.featureId===id)?.mode,"activate",id);
+    assert.equal(form.kind,"sheet",id);
+    assert.equal(form.configureFeatureId,id);
+    assert.match(form.label,/scheda/i);
+    assert.ok(send().error);
+  }
+  const {form}=choiceCase("F1",3,{quickActions:[{...blade,bondedWeapon:true}]});
+  assert.equal(form.label,"Richiama");
+  assert.equal(form.configureFeatureId,BOND);
 });

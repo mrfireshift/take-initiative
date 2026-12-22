@@ -14,7 +14,11 @@ import { FERAL } from "./rangerSenses.js";
 import { activeChoices } from "./pcAttackActiveChoices.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { BOND, bondedWeapons, UNARMED_STYLE } from "./classProgression.js";
-import { maneuverForm } from "./battleMaster.js";
+import { PRIMAL_CHAMPION } from "./characterDerivedStatsCore.js";
+import { SOUL } from "./beastForm.js";
+import { STORM_SOUL } from "./stormHerald.js";
+import { MANIPULATOR } from "./rogueOptions.js";
+import { KNOW, maneuverForm } from "./battleMaster.js";
 import { PANACHE, panacheContest } from "./roguePanache.js";
 import { STUDY, studyContest } from "./rogueInquisitive.js";
 import { theftNote } from "./spellTheft.js";
@@ -131,6 +135,7 @@ const adapterOf = (feature) => String(feature?.runtimeSupport?.adapter || "").tr
 // Whether the console's Capacità tab lists it among the usable ones: the sheet's rule (not reference only, automated);
 // a feature that grants an action of the Azioni tab too (lot T4a), which the console does itself.
 export function pcAttackFeatureUsable(feature) {
+  if(sheetFeatures.has(feature?.id)) return true;
   if(feature?.id===FERAL || feature?.id===TRINKETS || initiativeFeature(feature?.id) || pactField(feature?.id)) return true;
   if(feature?.id===STILLNESS || powerClass(feature?.id)) return true;
   if(feature?.id===TOUCH) return false;
@@ -235,8 +240,23 @@ const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
 
 // spellSlots: the actor's slots (spellSlotStatus's rows), for Font of Magic's conversions; without them every level is
 // offered, as before.
+const sheetFeatures=new Map([
+  [KNOW,["Confronta in scheda","Dopo un minuto di osservazione confronta due aspetti della creatura selezionata."]],
+  [MANIPULATOR,["Confronta in scheda","Dopo un minuto di osservazione confronta due aspetti mentali."]],
+  [SOUL,["Apri in scheda","Scegli l’adattamento dopo il riposo o estendi il salto con il totale di Atletica."]],
+  [STORM_SOUL,["Apri in scheda","Verifica l’ambiente scelto per l’aura e le interazioni disponibili."]],
+  [PRIMAL_CHAMPION,["Apri in scheda","Controlla la progressione e conferma in scheda eventuali modifiche ai PF massimi."]],
+  [BOND,["Configura in scheda","Segna fino a due armi vincolate in Modifica → Attacchi."]]
+]);
+
+function sheetFeature(feature,options) {
+  const link=sheetFeatures.get(feature.id);
+  if(!link || (feature.id===BOND && bondedWeapons(options.quickActions ?? options.card?.quickActions ?? []).length)) return null;
+  return {kind:"sheet",configureFeatureId:feature.id,label:link[0],note:link[1],fields:[]};
+}
+
 export function pcAttackFeatureForm(feature, state = {}, options = {}) {
-  const choice=feature && (activeChoices(feature,state,options) || eventChoices(feature,state,options) || hpChoices(feature,state,options) || featureChoices(feature,state,options));
+  const choice=feature && (sheetFeature(feature,options) || activeChoices(feature,state,options) || eventChoices(feature,state,options) || hpChoices(feature,state,options) || featureChoices(feature,state,options));
   if(choice) return choice;
   const spell = pcAttackFeatureSpellForm(feature, options);
   if (!spell) return baseFeatureForm(feature, state, options);
@@ -246,10 +266,9 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
   return {...effect, fields:[...spell.fields, ...effect.fields]};
 }
 
-// A weapon picked during an unarmed strike and an unconfigured bond have no standalone command.
+// Parry is picked during the unarmed strike.
 export function pcAttackWeaponHint(feature, quickActions) {
   if (feature.id===PARRY) return "Scegli l’arma in Attacchi durante il colpo senz’armi.";
-  if (feature.id===BOND && !bondedWeapons(quickActions).length) return "Segna fino a due armi vincolate in Modifica → Attacchi.";
   return "";
 }
 
@@ -283,7 +302,7 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
   if (hint) return {kind:"reference",fields:[],label:"",note:hint};
   if (feature.id===BOND) {
     const options=bondedWeapons(quickActions).map(a=>({value:a.id,label:a.label}));
-    return {kind:"activate",label:"Richiama",call:"activateClassFeature",note:"Azione bonus · arma sullo stesso piano.",
+    return {kind:"activate",label:"Richiama",configureFeatureId:BOND,call:"activateClassFeature",note:"Azione bonus · arma sullo stesso piano.",
       fields:[{id:"weaponId",type:"select",label:"Arma vincolata",options}]};
   }
   if ((feature.sourceFeatureId || feature.id)===UNARMED_STYLE) return {kind:"activate",label:"Danno della presa",

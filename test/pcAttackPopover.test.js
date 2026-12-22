@@ -3217,3 +3217,18 @@ test("E2 · la riga della Tundra non richiede una reazione",async()=>{
   assert.doesNotMatch(textOf(row),/Reazione/i);
   assert.match(textOf(row),/attivazione/i);
 });
+
+test("F1 · se la capacità è sparita non apre una scheda e non cambia la selezione",async()=>{
+  const id="barbaro-campione-primordiale";
+  const card={characterBuild:[{classId:"barbaro",level:20}],quickActions:[sword]};
+  const f=fixture({card,attacker:{initiativeCard:card}});
+  await f.controller.ready;await tick();await openFeatures(f);await pickFeatureRow(f,"Campione Primordiale");
+  await f.select(["ghoul"]);
+  const before=sheetOpened.length;
+  f.items[0].metadata[META].initiativeCard={...card,characterBuild:[]};
+  await f.$("pc-attack-launch-button").click();await tick();
+  assert.equal(sheetOpened.length,before);
+  assert.match(textOf(f.$("pc-attack-status")),/non più disponibile/);
+  assert.equal(f.calls.length,0);
+  f.controller.destroy();
+});

@@ -320,7 +320,12 @@ const modelMode = modelSearch !== null;
 let monsterModel = null;
 // A monster's block applied in the editor since it was opened: the model is the import's, not a correction.
 let modelImportApplied = false;
-const MODAL_ID = modelMode ? MONSTER_MODEL_EDITOR_ID : `${ID}/initiative-card-modal`;
+import { listenForFeature, otherSheetId, sheetId } from "./featureSheetLink.js";
+const initiativeCardSearchParams = new URLSearchParams(window.location.search);
+const sourceId = initiativeCardSearchParams.get("source") || "";
+const parallelSheet = sourceId && initiativeCardSearchParams.get("parallel")==="1";
+const MODAL_ID = modelMode ? MONSTER_MODEL_EDITOR_ID : parallelSheet ? otherSheetId(sourceId) : sheetId;
+if (parallelSheet) document.querySelector("[data-popover-id]").dataset.popoverId=MODAL_ID;
 const TRACKER_POPOVER_TOGGLE_CHANNEL = ID + "/tracker-popover-toggle";
 const sceneLifecycle = createSceneLifecycleAdapter({ obr: OBR });
 
@@ -334,8 +339,6 @@ async function closeInitiativeCardPopover() {
   }, { destination: "LOCAL" }).catch(() => {});
   void OBR.popover.close(MODAL_ID);
 }
-const initiativeCardSearchParams = new URLSearchParams(window.location.search);
-const sourceId = initiativeCardSearchParams.get("source") || "";
 const requestedQuickActionId = initiativeCardSearchParams.get("quickAction") || "";
 let requestedQuickActionHandled = false;
 const labels = { str: "FOR", dex: "DES", con: "COS", int: "INT", wis: "SAG", cha: "CAR" };
@@ -503,6 +506,38 @@ function setCardTab(tab) {
     ? tab
     : "stats";
   syncCardTabs();
+}
+
+function focusFeature(id) {
+  if (!sceneLifecycle.isReady() || !isGM || classFeatureMutating || quickActionLaunching) return "busy";
+  if (editing || spellPreparationDraft) return "editing";
+  const article=()=>Array.from($("classFeatureList").children).find(el=>el.dataset.featureId===id);
+  if (!article()) {
+    setCardTab("class-features");
+    const status=$("classFeatureRunStatus");
+    status.textContent="Capacità non più disponibile.";
+    status.dataset.tone="error";
+    status.scrollIntoView({block:"center"});
+    return "missing";
+  }
+  if (id===BOND) setEditing(true);
+  const tab=id===BOND?"attacks":"class-features";
+  setCardTab(tab);
+  requestAnimationFrame(()=>{
+    if (activeCardTab!==tab || editing!==(id===BOND)) return;
+    const card=id===BOND
+      ? Array.from($("attackEditorList").querySelectorAll("[data-quick-action-field='bondedWeapon']")).find(box=>!box.closest("[hidden]")) || $("attackAdd")
+      : article();
+    if (!card) return;
+    const control=card.querySelector('input[placeholder="Totale Atletica"], select[aria-label="Aspetto da confrontare 1"]')
+      || (id===STORM_SOUL && card.querySelector(".class-feature-controls button")) || card;
+    if (control.tagName==="ARTICLE") control.tabIndex=-1;
+    control.focus({preventScroll:true});
+    control.style.outline="2px solid currentColor";
+    control.addEventListener("blur",()=>control.style.removeProperty("outline"),{once:true});
+    control.scrollIntoView({block:"center"});
+  });
+  return "focused";
 }
 
 function valueText(value, suffix = "") {
@@ -2640,7 +2675,7 @@ async function pickFeatureArea(sourceId, ruleId, { cancelled, context = {}, guid
   const status = $("classFeatureRunStatus");
   status.textContent = guide;
   status.dataset.tone = "";
-  const popoverId = `${ID}/initiative-card-modal`;
+  const popoverId = MODAL_ID;
   let height = 0;
   try {
     height = Number(await OBR.popover.getHeight(popoverId)) || 560;
@@ -4131,11 +4166,7 @@ function renderClassFeatures() {
       ? orderedEnabled.map((feature) => {
         const card = document.createElement("article");
         card.className = "class-feature-card";
-        if (requestedFeature===feature.id && isGM) requestAnimationFrame(()=>{
-          if (!card.isConnected || requestedFeature!==feature.id) return;
-          requestedFeature="";
-          card.scrollIntoView({block:"start"});
-        });
+        card.dataset.featureId=feature.id;
         const theme = classFeatureTheme(feature);
         const runtimeSupport = classFeatureRuntimeSupport(feature);
         const referenceOnly = classFeatureIsReferenceOnly(feature);
@@ -8096,7 +8127,9 @@ OBR.onReady(async () => {
     // The realignment of the Room registry and of the token runs after the first render (deferWrites). A player reads
     // their own token only (F4-11 of the VTT's docs/PIANO_FASE_4B.md): online the room's cards by name, with the
     // monsters' stat blocks, never reach them; the GM keeps the token aligned with the room's card.
-    profile = await loadInitiativeCard(item, { hydrate: isGM, deferWrites: true, ...(isGM ? {} : { registry: {} }) });
+    // The console already resolved this token. Navigation must not hydrate it or replace its current build.
+    profile = requestedFeature && isGM ? getInitiativeCard(item)
+      : await loadInitiativeCard(item, { hydrate: isGM, deferWrites: true, ...(isGM ? {} : { registry: {} }) });
     populateQuickActionDatalists();
     populateSpellbookDatalist();
     buildAbilityModifierInputs();
@@ -8108,11 +8141,19 @@ OBR.onReady(async () => {
     // The rules text of the class features arrives after the first render (classFeatureDescriptions.js).
     void loadClassFeatureDescriptions()
       .then(() => {
-        if (sceneLifecycle.isReady() && !editing && !classFeatureMutating) renderClassFeatures();
+        if (sceneLifecycle.isReady() && !editing && !classFeatureMutating) {
+          const focused=document.activeElement?.closest("#classFeatureList [data-feature-id]")?.dataset.featureId;
+          renderClassFeatures();
+          if (focused && activeCardTab==="class-features") focusFeature(focused);
+        }
       })
       .catch((error) => console.warn("[initiative-card] class feature descriptions:", error?.message || error));
     if (isGM && !hasInitiativeCardValues(profile)) setEditing(true);
     else syncCardTabs();
+    if (isGM && !modelMode) {
+      listenForFeature(OBR,MODAL_ID,sourceId,focusFeature);
+      if (requestedFeature) focusFeature(requestedFeature);
+    }
     if (!editing) await runRequestedQuickActionOnce();
   } catch (err) {
     $("title").textContent = "Scheda non disponibile";

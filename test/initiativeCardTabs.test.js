@@ -58,7 +58,9 @@ test("statistiche, azioni rapide e capacità vivono in pannelli distinti", () =>
 test("il cambio tab sincronizza vista, editor e altezza del popover", () => {
   assert.match(source, /let requestedFeature = initiativeCardSearchParams\.get\("feature"\) \|\| ""/);
   assert.match(source, /let activeCardTab = requestedFeature \? "class-features" : "stats"/);
-  assert.match(source, /requestedFeature===feature\.id && isGM[\s\S]*?card\.scrollIntoView/);
+  assert.match(source, /card\.dataset\.featureId=feature\.id/);
+  assert.match(source, /listenForFeature\(OBR,MODAL_ID,sourceId,focusFeature\)/);
+  assert.match(source, /function focusFeature[\s\S]*?control\.scrollIntoView/);
   assert.match(source, /function syncCardTabs\(\)/);
   assert.match(source, /\$\("view"\)\.hidden = editing \|\| !statsActive/);
   assert.match(source, /\$\("quickActionsView"\)\.hidden = editing \|\| !quickActionsActive/);

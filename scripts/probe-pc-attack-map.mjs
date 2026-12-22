@@ -35,6 +35,7 @@ export async function probeMap({run,until,page}) {
     const f=getClassFeatureDefinition(id);
     const profile={characterBuild:[{classId:f.classId || "guerriero",subclassId:f.subclassId,level:20}],
       classFeaturesConfigured:true,enabledClassFeatureIds:[id,...more],abilityModifiers:{int:2,cha:3,str:2,dex:3,con:3,wis:0},
+      ...(process.argv.includes("--sheet") || process.argv.includes("--companions")?{updatedAt:Date.now()}:{}),
       species:f.speciesId?{id:f.speciesId}:undefined,...card};
     await run(`sdk.scene.items.updateItems(["pg"],([p])=>{
       p.position=point;p.metadata[meta]=${json({hp:25,hpMax:30,attitude:"pc",inInitiative:true,initiativeCard:profile,
@@ -64,6 +65,10 @@ export async function probeMap({run,until,page}) {
     await run("action().click()");
   }
   try {
+    if(process.argv.includes("--sheet")) {
+      const {probeSheet}=await import("./probe-pc-attack-sheet.mjs");
+      return await probeSheet({begin,run,until,close,confirm,key,page});
+    }
     if(process.argv.includes("--active")) {
       const fx=(featureId,extra={})=>({sourceId:"pg",featureId,instanceId:featureId+"-live",startedRound:2,targetIds:["pg"],...extra});
       const active=(...instances)=>({classFeatureState:{version:1,resources:{},instances}});
