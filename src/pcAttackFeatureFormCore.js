@@ -1,6 +1,8 @@
 import { pcAttackFeatureSpellForm } from "./pcAttackFeatureSpellCore.js";
 import { STILLNESS, TOUCH } from "./monkOptions.js";
 import { powerClass } from "./pcAttackPowerChoices.js";
+import { companionChoices } from "./pcAttackCompanionChoices.js";
+import { companionFeature } from "./rangerCompanionLink.js";
 import { featureChoices } from "./pcAttackFeatureChoices.js";
 import { TRINKETS } from "./phantom.js";
 import { initiativeFeature } from "./pcAttackInitiativeCore.js";
@@ -135,7 +137,7 @@ const adapterOf = (feature) => String(feature?.runtimeSupport?.adapter || "").tr
 // Whether the console's Capacità tab lists it among the usable ones: the sheet's rule (not reference only, automated);
 // a feature that grants an action of the Azioni tab too (lot T4a), which the console does itself.
 export function pcAttackFeatureUsable(feature) {
-  if(sheetFeatures.has(feature?.id)) return true;
+  if(companionFeature(feature?.id) || sheetFeatures.has(feature?.id)) return true;
   if(feature?.id===FERAL || feature?.id===TRINKETS || initiativeFeature(feature?.id) || pactField(feature?.id)) return true;
   if(feature?.id===STILLNESS || powerClass(feature?.id)) return true;
   if(feature?.id===TOUCH) return false;
@@ -203,6 +205,7 @@ export function pcAttackFeatureState(profile, stateValue, features, currentRound
     active: Object.fromEntries(list.map((feature) => [feature.id, active
       .filter((instance) => instance.featureId === feature.id)
       .map((instance) => ({ instanceId: instance.instanceId, remainingRounds: classFeatureRemainingRounds(instance, currentRound),
+        ...(companionFeature(instance.featureId)?{sourceId:instance.sourceId}:{}),
         ...(instance.featureId===WILD_SURGE?{startedTurnKey:instance.startedTurnKey,wildResolved:instance.wildResolved,wildWeaponId:instance.wildWeaponId}:{}),
         ...(instance.choiceId?{choiceId:instance.choiceId}:{}),
         ...(instance.targetIds?.length?{targetIds:instance.targetIds}:{}) }))])
@@ -256,7 +259,7 @@ function sheetFeature(feature,options) {
 }
 
 export function pcAttackFeatureForm(feature, state = {}, options = {}) {
-  const choice=feature && (sheetFeature(feature,options) || activeChoices(feature,state,options) || eventChoices(feature,state,options) || hpChoices(feature,state,options) || featureChoices(feature,state,options));
+  const choice=feature && (sheetFeature(feature,options) || companionChoices(feature.id,state,options) || activeChoices(feature,state,options) || eventChoices(feature,state,options) || hpChoices(feature,state,options) || featureChoices(feature,state,options));
   if(choice) return choice;
   const spell = pcAttackFeatureSpellForm(feature, options);
   if (!spell) return baseFeatureForm(feature, state, options);

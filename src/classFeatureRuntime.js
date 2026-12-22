@@ -2508,6 +2508,34 @@ export async function syncRangerCompanion(sourceId,sceneEpoch=currentSceneEpoch(
   return true;
 }
 
+export async function recallCompanion(sourceId,expected) {
+  const sceneEpoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
+  const [{recallableCompanion},items,turn]=await Promise.all([
+    import("./rangerCommands.js"),OBR.scene.items.getItems(),currentTurnState()]);
+  const ranger=items.find(i=>i.id===sourceId);
+  const {featureId,beastId,companionKey,previousId,expectedTurn}=expected;
+  if (!ranger || !beastId || ![PRIMAL_BEAST,RANGER_COMPANION].includes(featureId) ||
+      ranger.metadata[META_KEY]?.rangerCompanion?.key!==companionKey ||
+      recallableCompanion(ranger,items,featureId)?.id!==beastId)
+    throw new Error("Legame cambiato.");
+  const profile=getInitiativeCard(ranger);
+  const previous=getClassFeatureState(ranger).instances.find(i=>[PRIMAL_BEAST,RANGER_COMPANION].includes(i.featureId));
+  if (!getEnabledClassFeatures(profile).some(f=>f.id===featureId) ||
+      (previous?.instanceId || "")!==previousId || previous && (previous.featureId!==featureId ||
+      items.some(i=>previous.targetIds.includes(i.id)) || featureId===PRIMAL_BEAST && previousId!==companionKey))
+    throw new Error("Legame cambiato.");
+  if (!isCurrentSceneEpoch(sceneEpoch) || currentInitiativeTurnKey(turn.state)!==expectedTurn)
+    throw new Error("Scena o turno cambiato.");
+  if (featureId===PRIMAL_BEAST) {
+    const {restorePrimal}=await import("./rangerPrimalSummon.js");
+    if (!await restorePrimal(ranger,items.find(i=>i.id===beastId),previous,profile,sceneEpoch))
+      throw new Error("Impossibile ricollegare la bestia.");
+  } else {
+    await activateClassFeature({sourceId,featureId,targetIds:[beastId],restoreCompanionKey:companionKey,sceneEpoch});
+  }
+}
+
 export async function commandCompanion(sourceId,request) {
   const sceneEpoch=currentSceneEpoch();
   if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
@@ -2519,7 +2547,9 @@ export async function commandCompanion(sourceId,request) {
   const beast=items.find(i=>i.id===bond?.targetIds?.[0]);
   if (!beast || !bond || request.instanceId && request.instanceId!==bond.instanceId)
     throw new Error("Compagno non presente o legame cambiato.");
-  const target=items.find(i=>i.id===request.targetId && i.layer==="CHARACTER");
+  const target=items.find(i=>i.id===request.targetId && i.layer==="CHARACTER" && !i.attachedTo);
+  if (["help","stabilize"].includes(request.kind) && (!target || target.id===beast.id))
+    throw new Error("Seleziona un bersaglio valido per la bestia.");
   let distance;
   if (target && request.kind==="help" && request.mode==="attack" && OBR.scene.grid) {
     const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);

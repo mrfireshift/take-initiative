@@ -1,3 +1,5 @@
+import { companionSceneItems } from "./rangerCompanion.js";
+import { companionFeature } from "./rangerCompanionLink.js";
 import { TWIST } from "./rangerHunterDefense.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { classFeatureTargetWithinRange } from "./classFeatureCore.js";
@@ -309,7 +311,9 @@ export function createPcAttackRuntime({
     const twistSubjects=featureState?.enabledIds.includes(TWIST)
       ? items.filter(i=>i.id!==scope.item.id && i.layer==="CHARACTER" && !i.attachedTo).map(({id,name})=>({id,name}))
       : undefined;
-    return {item:scope.item,action,actionId:action?.id || "",...(chosen?.spellId?{spellId:chosen.spellId}:{}),picker,featureState,twistSubjects,
+    // A companion need not have an initiative slot. Keep it separate from valid attack targets.
+    const companionItems=featureState?.enabledIds.some(companionFeature)?companionSceneItems(items,scope.item.metadata[ID+"/meta"]):undefined;
+    return {item:scope.item,...(companionItems?{companionItems}:{}),action,actionId:action?.id || "",...(chosen?.spellId?{spellId:chosen.spellId}:{}),picker,featureState,twistSubjects,
       targets,turnState:scope.turnState,sceneIdentity:scope.scene.sceneIdentity};
   }
   // Lot R3b: the operations of the creatures that react to the damage (reactionFeatureRuntime.js).

@@ -32,8 +32,18 @@ import { speciesSpellOpenRequest, planSpeciesSpellCost, speciesSpellCast } from 
 const csv = new URL("../docs/superpowers/plans/2026-12-22-console-attacchi-capacita.csv", import.meta.url);
 const audit = readFileSync(csv, "utf8").trim().split(/\r?\n/).slice(1).map(line => {
   const columns = line.slice(1,-1).split('";"');
-  return {lot:columns[0], original:columns[1], min:Number(columns[6]), featureId:columns.at(-2), spellId:columns.at(-1)};
+  return {lot:columns[0], original:columns[1], group:columns[8], min:Number(columns[6]), featureId:columns.at(-2), spellId:columns.at(-1)};
 });
+test("F2 · 233 voci distinte, comprese le 68 osservazioni aggiuntive",()=>{
+  assert.equal(new Set(audit.map(row=>row.featureId)).size,233);
+  const extra=audit.filter(row=>row.original!=="Rinvio");
+  assert.equal(extra.length,68);
+  assert.equal(extra.filter(r=>r.original==="Testo").length,2);
+  for (const [group,n] of Object.entries({Lancio:4,Dati:20,Mappa:8,Evento:16,Seguito:10,Scheda:8}))
+    assert.equal(extra.filter(r=>r.original==="Controllo" && r.group===group).length,n,group);
+  for (const row of extra) assert.ok(getClassFeatureDefinition(row.featureId),row.featureId);
+});
+
 function profile(f, level = 20) {
   return {
     characterBuild:[{classId:f.classId || "mago", subclassId:f.subclassId, level}],
@@ -916,4 +926,15 @@ test("F1 · sei destinazioni esplicite, senza effetto o spesa al clic",()=>{
   const {form}=choiceCase("F1",3,{quickActions:[{...blade,bondedWeapon:true}]});
   assert.equal(form.label,"Richiama");
   assert.equal(form.configureFeatureId,BOND);
+});
+
+test("F2 · le due voci senza legame aprono la scheda, mai Attiva",()=>{
+  assert.equal(audit.filter(row=>row.lot==="F2").length,2);
+  for (const index of [0,1]) {
+    const {form,feature,card,send}=choiceCase("F2",index);
+    assert.equal(form.kind,"sheet");
+    assert.equal(form.configureFeatureId,feature.id);
+    assert.equal(pcAttackFeatureEntries(card).find(e=>e.featureId===feature.id).mode,"activate");
+    assert.ok(send().error);
+  }
 });

@@ -25,8 +25,9 @@ import { classSaveNote, brutalDice } from "./barbarianCore.js";
 import { aimReady } from "./rogueAim.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { primalChargeView,withPrimalCharge } from "./rangerPrimalCharge.js";
-import { companionOf } from "./rangerCompanionLink.js";
-import { companionChecks, companionStrike } from "./rangerCompanion.js";
+import { companionOf,companionFeature } from "./rangerCompanionLink.js";
+import { companionLinkValid } from "./rangerCommands.js";
+import { companionChecks, companionStrike, companionSceneItems } from "./rangerCompanion.js";
 import { fightingStyleDamage, greatWeaponDice, rollGreatWeapon } from "./fightingStyle.js";
 import { sacredWeaponBenefit } from "./sacredWeapon.js";
 import { accuracyAvailable, kenseiBonus, kenseiShot, parryWeapons } from "./monkKensei.js";
@@ -2149,7 +2150,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const featureForm=entry=>pcAttackFeatureForm(getClassFeatureDefinition(entry.featureId),presentation?.featureState || {},
     {sourceId,inspection:featureValues.get(entry.featureId)?.effectPreview || inspection,values:featureValues.get(entry.featureId) || {},turnState:presentation?.turnState,
       damagePreview:damageCheck?.entryKey===entry.key?damageCheck.preview:null,
-      item:presentation?.item,creatures:presentation?.targets,twistSubjects:presentation?.twistSubjects,meta:presentation?.item?.metadata?.[META_KEY],selectedItems,
+      item:presentation?.item,creatures:presentation?.targets,companionItems:presentation?.companionItems,twistSubjects:presentation?.twistSubjects,meta:presentation?.item?.metadata?.[META_KEY],selectedItems,
       grantSpell:featureValues.get(entry.featureId)?.grantSpell,card:presentation?.item?.metadata?.[META_KEY]?.initiativeCard,
       resources:presentation?.item?.metadata?.[META_KEY]?.classFeatureState?.resources,
       canCamouflage:canCamouflage(presentation?.item),characterBuild:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild || [],
@@ -2281,7 +2282,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         if(Number.isFinite(field.max)) control.max=String(field.max);
         if(values[field.id]===undefined) values[field.id]=field.value ?? "";
         control.value=values[field.id];
-        control.addEventListener("input",()=>{values[field.id]=control.value.trim();if(field.required) renderLaunch();});
+        control.addEventListener("input",()=>{values[field.id]=control.value.trim();if(field.required || field.live) renderLaunch();});
       } else if(field.type==="target-spell") {
         const {item,spells}=purifyTarget();
         control=node("select","","inline-select");
@@ -2319,6 +2320,23 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     return fields;
   }
   // The character sheet, for the features whose controls only it hosts.
+  async function openBeast(entry,form) {
+    if (busy || launchBusy || invalidated) return;
+    const actor=sourceId,operation=lifecycle.capture();
+    try {
+      const items=await api.scene.items.getItems([actor,form.beastId]);
+      const owner=items.find(i=>i.id===actor),pet=items.find(i=>i.id===form.beastId);
+      const meta=owner?.metadata?.[META_KEY];
+      const bond=activeClassFeatureInstances(meta?.classFeatureState,presentation?.turnState?.round)
+        .find(i=>i.instanceId===form.activeId && i.featureId===entry.featureId);
+      if (await api.player.getRole()!=="GM" || !lifecycle.isCurrent(operation) || invalidated ||
+          actor!==sourceId || entry.key!==currentEntry()?.key || launchBusy || busy) return;
+      if (!bond || !companionLinkValid(owner,pet,bond) || !getEnabledClassFeatures(meta.initiativeCard).some(f=>f.id===entry.featureId))
+        throw new Error("Legame cambiato.");
+      if (draft && draftLocked(draft) || palmDraft.outcome || maneuverDraft.outcome) throw new Error("Concludi prima l’azione in corso.");
+      switchActor(pet.id,pet.name,{offTurn:true});
+    } catch (error) {if (actor===sourceId) setStatus(error.message,"error");}
+  }
   async function openCharacterSheet(featureId) {
     if(launchBusy || busy || invalidated) return;
     const actor=sourceId, operation=lifecycle.capture(), key=currentEntry()?.key;
@@ -2345,7 +2363,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(current()) setStatus(String(error?.message || error),"error");
     } finally {
       launchBusy=false;
-      if(current()){launchSignature="";renderLaunch();}
+      if(!invalidated && lifecycle.isCurrent(operation)){launchSignature="";renderLaunch();}
     }
   }
   // Wild Magic Surge's d100 engine, beside the console.
@@ -2399,7 +2417,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const request=pcAttackFeatureRequest(definition,form,values,{sourceId:actor,targetIds});
       if(request.error) throw new Error(request.error);
       const scan=["feralReport","primevalReport","divineSenseReport","magicSchoolsNearby"].includes(request.fn);
-      if(form.activeId || scan || request.portalIds || request.preview || request.fn==="resolveEtherealReturn") {
+      if(form.activeId || request.fn==="recallCompanion" || scan || request.portalIds || request.preview || request.fn==="resolveEtherealReturn") {
         if(await api.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
         const live=(await api.scene.getMetadata())[STATE_KEY] || {};
         if(!current()) return;
@@ -2839,7 +2857,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // A feature keeps its tags and uses in view, its text in the accordion; a spell's details all go in the accordion.
     const body=isFeature?featureDetailsNodes(entry):entry?.spellId?spellDetailsNodes(entry.spellId):[];
     // A feature's form follows its state and, for Purifying Touch, the creature selected and its spells.
-    const formSignature=isFeature?[feature.form.kind,feature.form.label,(feature.form.fields || []).map(field=>[field.id,field.label,field.min,field.max,field.required || field.id==="grantSpell"?field.options:field.options?.length]),
+    const formSignature=isFeature?[feature.form.kind,feature.form.label,feature.form.beastId,feature.form.showAttacks,(feature.form.fields || []).map(field=>[field.id,field.label,field.min,field.max,field.required || field.id==="grantSpell" || field.id==="weaponId"?field.options:field.options?.length]),
       (feature.form.fields || []).some(field=>field.type==="target-spell")?(()=>{const {item,spells}=purifyTarget();return [item?.id,spells.map(spell=>spell.instanceId || spell.name)];})():null]:null;
     const slotChoices=launchSlotChoices(entry);
     const signature=JSON.stringify([entry?.key,slotChoices.map(choice=>choice.label),notes,isFeature?[tags,feature.detailText,!!feature.target]:null,formSignature,body.length,launchBusy,busy,
@@ -2860,6 +2878,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // The uses left sit in the fixed row when the feature has a button; the reason it is off too.
     if(isFeature && feature.detailText && !canLaunch && !pickerNamesEntry) children.push(node("p",feature.detailText,"launch-details"));
     if(isFeature && feature.form.fields?.length) children.push(...featureFields(entry,feature.form,feature.blocked));
+    if(isFeature && feature.form.showAttacks) {
+      const open=node("button","Attacchi della bestia","small");
+      open.type="button";open.disabled=launchBusy || busy || invalidated;
+      open.addEventListener("click",()=>openBeast(entry,feature.form));
+      children.push(open);
+    }
     if(isFeature && feature.form.kind!=="sheet" && feature.form.configureFeatureId) {
       const sheet=node("button","Configura in scheda","small");
       sheet.type="button";sheet.disabled=launchBusy || busy || invalidated;
@@ -4409,7 +4433,18 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     monsterView=traits.view || null;
     // A monster's traits join the Capacità tab; Grapple and Shove: every creature can try them (never counted as
     // something to show by pcAttackPickerEntries).
-    loaded.picker=[...(loaded.picker || []),...traits,...pcAttackTurnActionEntries(),...pcAttackManeuverEntries()];
+    const orders=[];
+    for (const entry of loaded.picker || []) {
+      if (!companionFeature(entry.featureId)) continue;
+      const link=view=>view?.featureState?.active?.[entry.featureId]?.[0];
+      const identity=view=>[link(view)?.instanceId,link(view)?.targetIds?.[0],view?.item?.metadata?.[META_KEY]?.rangerCompanion?.key];
+      if (presentation && JSON.stringify(identity(loaded))!==JSON.stringify(identity(presentation))) {
+        featureValues.delete(entry.featureId);
+        launchSignature="";
+      }
+      if (link(loaded)) orders.push({...entry,key:"order::"+entry.featureId,tab:"actions",label:"Ordini al compagno"});
+    }
+    loaded.picker=[...(loaded.picker || []),...traits,...pcAttackTurnActionEntries(),...orders,...pcAttackManeuverEntries()];
     // Without an action asked for, the runtime picked one (the last attack, else the first weapon).
     const switched=!!presentation && loaded.actionId!==undefined && loaded.actionId!==presentation.actionId;
     const beforeHp=presentation?.item?.metadata?.[META_KEY],afterHp=loaded.item?.metadata?.[META_KEY];
@@ -4462,6 +4497,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // The attacker's card, active features, pills and turn uses decide which riders apply; the targets'
     // HP, defenses and pills (Preda dell'Uccisore, Maledizione) too.
     return JSON.stringify([source.initiativeCard ?? null,source.classFeatureState ?? null,source.conditions ?? null,source.pcAttackState ?? null,
+      source.rangerCompanion,source.rangerCompanion?.key?companionSceneItems(items,source).filter(i=>i.id!==sourceId)
+        .map(i=>[i.id,i.name,i.layer,i.attachedTo,i.metadata?.[META_KEY]]):null,
       source.phantomTrinkets,source.speedCheckMovement?.turnKey,source.speedCheckMovement?.totalMeters,
       source.hp ?? null,source.tempHp,source.hpMax,source.rageSaveDC,source.deathSaves,source[`${ID}/concentration`] ?? null,
       companionOf(source)?.mechanics?.companion?.form==="land"?

@@ -185,6 +185,8 @@ import { IRON_MIND } from "./rangerGloom.js";
 import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { primalForms } from "./rangerPrimalBeast.js";
+import { primalDead } from "./rangerPrimalDeath.js";
+import { companionOrdersFor, autonomousCompanion } from "./rangerCommands.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
 import { TABLE_WEAPON, sacredWeaponOptions } from "./sacredWeapon.js";
 import { protectedSave } from "./paladinAura.js";
@@ -529,9 +531,26 @@ function focusFeature(id) {
       ? Array.from($("attackEditorList").querySelectorAll("[data-quick-action-field='bondedWeapon']")).find(box=>!box.closest("[hidden]")) || $("attackAdd")
       : article();
     if (!card) return;
-    const control=card.querySelector('input[placeholder="Totale Atletica"], select[aria-label="Aspetto da confrontare 1"]')
+    const companion=[RANGER_COMPANION,PRIMAL_BEAST].includes(id);
+    const active=companion && Array.from($("classFeatureActive").children).find(row=>row.dataset.companionId===id);
+    const shape=card.querySelector('select[aria-label="Forma del compagno"]');
+    const revival=active && active.querySelector("[data-revival]");
+    if (revival && !shape) {
+      // Details load asynchronously. Never move focus again after a tab change or user input.
+      void OBR.scene.items.getItems([revival.dataset.revival]).then(([pet])=>{
+        if (!revival.isConnected || document.activeElement!==active || activeCardTab!==tab) return;
+        const data=pet?.metadata?.[META_KEY];
+        if (data?.hp===0 || data && primalDead(data)) {
+          revival.open=true;
+          revival.querySelector("summary").focus();
+          revival.scrollIntoView({block:"center"});
+        }
+      }).catch(()=>{});
+    }
+    const control=shape || active ||
+      card.querySelector('input[placeholder="Totale Atletica"], select[aria-label="Aspetto da confrontare 1"]')
       || (id===STORM_SOUL && card.querySelector(".class-feature-controls button")) || card;
-    if (control.tagName==="ARTICLE") control.tabIndex=-1;
+    if (control===active || control.tagName==="ARTICLE") control.tabIndex=-1;
     control.focus({preventScroll:true});
     control.style.outline="2px solid currentColor";
     control.addEventListener("blur",()=>control.style.removeProperty("outline"),{once:true});
@@ -2118,12 +2137,13 @@ function classFeatureButton(label, title, operation, message, disabled = false) 
 
 function primalRevivalControls(ranger,instance) {
   const box=document.createElement("details"),title=document.createElement("summary"),body=document.createElement("div");
+  box.dataset.revival=instance.targetIds[0];
   title.textContent="Ritorno in vita della bestia";
   box.append(title,body);
   const show=async()=>{
     body.textContent="Verifica della bestia…";
-    const [{revivePrimal,REVIVAL},{primalDead},[pet],scene]=await Promise.all([
-      import("./rangerPrimalRevival.js"),import("./rangerPrimalDeath.js"),OBR.scene.items.getItems(instance.targetIds),OBR.scene.getMetadata()
+    const [{revivePrimal,REVIVAL},[pet],scene]=await Promise.all([
+      import("./rangerPrimalRevival.js"),OBR.scene.items.getItems(instance.targetIds),OBR.scene.getMetadata()
     ]);
     if (!box.open || !box.isConnected) return;
     const data=pet?.metadata?.[META_KEY];
@@ -2149,7 +2169,7 @@ function primalRevivalControls(ranger,instance) {
     body.textContent="Un’azione e uno slot. La bestia torna a tutti i PF dopo un minuto.";
     const start=classFeatureButton("Rianima la bestia","Spendi l’azione e lo slot scelto.",
       ()=>revivePrimal({...request,withinHour:confirm.checked,poolId:slot.value}),"Ritorno in vita avviato.",true);
-    confirm.onchange=()=>{start.disabled=classFeatureMutating || !confirm.checked;};
+    confirm.addEventListener("change",()=>{start.disabled=classFeatureMutating || !confirm.checked;});
     body.append(slot,line,start);
   };
   box.addEventListener("toggle",()=>{
@@ -2162,8 +2182,7 @@ function companionOrders(ranger,instance,enabled) {
   const box=document.createElement("details"),title=document.createElement("summary");
   const primal=instance.featureId===PRIMAL_BEAST;
   const meta=ranger.metadata[META_KEY];
-  const autonomous=primal && ((meta.hp!=null && Number(meta.hp)<=0) ||
-    hasEffectiveCondition(meta.conditions?.instances ?? meta.conditions ?? [],"Incapacitato"));
+  const autonomous=autonomousCompanion(ranger,primal);
   title.textContent=autonomous?"Azioni autonome del compagno":"Ordini al compagno";
   const note=document.createElement("small");
   const extra=enabled.some(f=>f.id.endsWith("-attacco-extra"));
@@ -2176,8 +2195,7 @@ function companionOrders(ranger,instance,enabled) {
   const list=document.createElement("select"),cost=document.createElement("select");
   list.setAttribute("aria-label","Ordine del Ranger");
   cost.setAttribute("aria-label","Costo dell’ordine");
-  for (const [kind,label] of [["attack","Attacco"],["dash","Scatto"],["disengage","Disimpegno"],
-    ["help-check","Aiutare · prova"],["help-attack","Aiutare · attacco"]]) list.add(new Option(label,kind));
+  for (const [kind,label] of companionOrdersFor(primal,fury)) list.add(new Option(label,kind));
   const count=document.createElement("input");
   count.type="number"; count.min="1"; count.placeholder="Numero di attacchi";
   count.setAttribute("aria-label","Numero di attacchi del Multiattacco");
@@ -2185,21 +2203,17 @@ function companionOrders(ranger,instance,enabled) {
   stealth.type="number"; stealth.min="0"; stealth.placeholder="Totale di Furtività";
   stealth.setAttribute("aria-label","Furtività della bestia");
   if (primal) {
-    for (const [kind,label] of [["hide","Nascondersi"],["ready","Preparare"],["stabilize-success","Stabilizzare · riuscita"],
-      ["stabilize-fail","Stabilizzare · fallita"],["stabilize-kit","Stabilizzare · kit"],["other","Altra azione al tavolo"]])
-      list.add(new Option(label,kind));
     if (autonomous) cost.add(new Option("Azione autonoma","free"));
     else {
       cost.add(new Option("Azione bonus","bonus"));
       cost.add(new Option("Cedi un attacco","attack"));
     }
   } else {
-    if (fury) list.add(new Option("Multiattacco · come da scheda","attack-multi"));
     cost.add(new Option("Azione","action"));
   }
   const training=enabled.some(f=>f.id===BEAST_TRAINING);
   if (!primal && training) cost.add(new Option("Azione bonus","bonus"));
-  list.onchange=()=>{
+  const syncCost=()=>{
     count.hidden=list.value!=="attack-multi";
     stealth.hidden=list.value!=="hide";
     if (primal) {
@@ -2218,7 +2232,8 @@ function companionOrders(ranger,instance,enabled) {
     stealth.value=beastOrderDraft.stealth;
     box.open=true;
   }
-  list.onchange();
+  list.addEventListener("change",syncCost);
+  syncCost();
   const rememberOrder=()=>{beastOrderDraft={key:orderKey,kind:list.value,cost:cost.value,count:count.value,stealth:stealth.value};};
   list.addEventListener("change",rememberOrder);
   cost.addEventListener("change",rememberOrder);
@@ -3927,6 +3942,7 @@ function renderClassFeatures() {
         const feature = CLASS_FEATURE_BY_ID.get(instance.featureId);
         const row = document.createElement("div");
         row.className = "class-feature-active-row";
+        if ([RANGER_COMPANION,PRIMAL_BEAST].includes(feature?.id)) row.dataset.companionId=feature.id;
         const theme = classFeatureTheme(feature);
         row.style.setProperty("--feature-accent", theme.accent);
         row.style.setProperty("--feature-background", `${theme.background}26`);
@@ -8127,9 +8143,8 @@ OBR.onReady(async () => {
     // The realignment of the Room registry and of the token runs after the first render (deferWrites). A player reads
     // their own token only (F4-11 of the VTT's docs/PIANO_FASE_4B.md): online the room's cards by name, with the
     // monsters' stat blocks, never reach them; the GM keeps the token aligned with the room's card.
-    // The console already resolved this token. Navigation must not hydrate it or replace its current build.
-    profile = requestedFeature && isGM ? getInitiativeCard(item)
-      : await loadInitiativeCard(item, { hydrate: isGM, deferWrites: true, ...(isGM ? {} : { registry: {} }) });
+    // A targeted visit reads the winning profile, without writing back to the registry or the token.
+    profile = await loadInitiativeCard(item, { hydrate: isGM && !requestedFeature, deferWrites: true, ...(isGM ? {} : { registry: {} }) });
     populateQuickActionDatalists();
     populateSpellbookDatalist();
     buildAbilityModifierInputs();
@@ -8142,13 +8157,14 @@ OBR.onReady(async () => {
     void loadClassFeatureDescriptions()
       .then(() => {
         if (sceneLifecycle.isReady() && !editing && !classFeatureMutating) {
-          const focused=document.activeElement?.closest("#classFeatureList [data-feature-id]")?.dataset.featureId;
+          const focused=document.activeElement?.closest("#classFeatureList [data-feature-id]")?.dataset.featureId
+            || document.activeElement?.closest("[data-companion-id]")?.dataset.companionId;
           renderClassFeatures();
           if (focused && activeCardTab==="class-features") focusFeature(focused);
         }
       })
       .catch((error) => console.warn("[initiative-card] class feature descriptions:", error?.message || error));
-    if (isGM && !hasInitiativeCardValues(profile)) setEditing(true);
+    if (isGM && !requestedFeature && !hasInitiativeCardValues(profile)) setEditing(true);
     else syncCardTabs();
     if (isGM && !modelMode) {
       listenForFeature(OBR,MODAL_ID,sourceId,focusFeature);

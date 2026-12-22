@@ -1,7 +1,7 @@
 import { actorProfileIdFromItem, isActorIdentityCandidate } from "./actorIdentityCore.js";
 import { ID } from "./constants.js";
 
-import { COMPANION, companionOf } from "./rangerCompanionLink.js";
+import { COMPANION, companionOf, companionFeature } from "./rangerCompanionLink.js";
 export { COMPANION, companionOf };
 
 const subclass="ranger-signore-delle-bestie-";
@@ -75,6 +75,20 @@ export function companionChecks(view,meta) {
 export function companionIdentity(beast,key) {
   return {key,name:String(beast.name||"Bestia").slice(0,120),
     actorProfileId:isActorIdentityCandidate(beast)?actorProfileIdFromItem(beast):""};
+}
+
+
+// Includes the off-initiative beast and any duplicate identity that would prevent a safe recall.
+export function companionSceneItems(items,owner) {
+  const saved=owner.rangerCompanion;
+  const ids=new Set(owner.classFeatureState?.instances?.filter(i=>companionFeature(i.featureId)).flatMap(i=>i.targetIds) || []);
+  if (!saved?.key && !ids.size) return [];
+  return items.filter(item=>{
+    const data=item.metadata?.[ID+"/meta"];
+    return ids.has(item.id) || saved?.key && data && (data.rangerCompanion?.key===saved.key ||
+      companionOf(data)?.mechanics?.companion?.key===saved.key ||
+      saved.actorProfileId && actorProfileIdFromItem(item)===saved.actorProfileId);
+  });
 }
 
 // A copied bond or an individual recurring character, never a stat block or a name.

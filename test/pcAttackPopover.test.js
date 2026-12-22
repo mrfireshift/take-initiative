@@ -145,7 +145,7 @@ function fixture({ defenses = null, attacker = {}, turnState = null, action = sw
     for (const callback of documentRef.listeners.keydown || []) await callback({ key, target, preventDefault() {} });
     await tick();
   };
-  return { $, controller, calls, undoCalls, nearbyCalls, loads, sources, closed, runtime, items, documentRef, keydown,
+  return { $, controller, calls, undoCalls, nearbyCalls, loads, sources, closed, runtime, items, documentRef, keydown, api,
     // The turn moves on in the scene: the next presentation reads it.
     turn: async (next) => { turnState = next; for (const listener of listeners.metadata) listener({ "com.thebigpicture.initiative/state": next }); await tick(); await tick(); },
     select: async (ids) => { selection = ids; for (const listener of listeners.player) listener({ selection: ids }); await tick(); },
@@ -3230,5 +3230,34 @@ test("F1 · se la capacità è sparita non apre una scheda e non cambia la selez
   assert.equal(sheetOpened.length,before);
   assert.match(textOf(f.$("pc-attack-status")),/non più disponibile/);
   assert.equal(f.calls.length,0);
+  f.controller.destroy();
+});
+
+test("F1 · cambio voce mentre la scheda è in apertura, la nuova capacità resta utilizzabile",async()=>{
+  const card={characterBuild:[{classId:"barbaro",level:20}],quickActions:[sword]};
+  const f=fixture({card,attacker:{initiativeCard:card}});
+  await f.controller.ready;await tick();await openFeatures(f);await pickFeatureRow(f,"Campione Primordiale");
+  let release;
+  const read=f.api.scene.items.getItems;
+  f.api.scene.items.getItems=ids=>new Promise(resolve=>{release=()=>resolve(read(ids));});
+  const before=sheetOpened.length;
+  const click=f.$("pc-attack-launch-button").click();
+  await tick();await pickFeatureRow(f,"Ira");
+  release();await click;await tick();
+  assert.equal(sheetOpened.length,before);
+  assert.equal(f.$("pc-attack-launch-button").disabled,false);
+  f.controller.destroy();
+});
+
+test("F1 · cambiare l’unica arma vincolata aggiorna Richiama",async()=>{
+  const card={characterBuild:[{classId:"guerriero",level:3,subclassId:"guerriero-cavaliere-mistico"}],
+    quickActions:[{...sword,bondedWeapon:true}]};
+  const f=fixture({card,attacker:{initiativeCard:card}});
+  await f.controller.ready;await tick();await openFeatures(f);await pickFeatureRow(f,"Arma Vincolata");
+  const selected=()=>f.$("pc-attack-launch").querySelector("select").value;
+  assert.equal(selected(),sword.id);
+  f.items[0].metadata[META].initiativeCard.quickActions=[{...sword,id:"altra",label:"Pugnale",bondedWeapon:true}];
+  await f.itemsChanged();await tick();
+  assert.equal(selected(),"altra");
   f.controller.destroy();
 });

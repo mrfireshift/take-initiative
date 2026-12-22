@@ -168,3 +168,59 @@ test("R6b · Multiattacco richiede Furia Bestiale, una voce in scheda e il conte
     assert.throws(()=>buildPcAttackMutation(roll("b","companion")),/attacchi/);
   }
 });
+
+test("F2 · una conferma vecchia non spende il turno né comanda il sostituto",async()=>{
+  await scene(11);
+  const instanceId=meta("r").classFeatureState.instances.find(i=>i.featureId===featureId).instanceId;
+  const expected={instanceId,beastId:"b",featureId,expectedTurn:"2:0:r",companionKey:meta("r").rangerCompanion.key};
+  for(const stale of [{beastId:"t"},{featureId:"altra"},{companionKey:"altro"},{expectedTurn:"1:0:r"}]) {
+    await assert.rejects(command("dash",true,{...expected,...stale}),/legame|turno/i);
+    assert.equal(state("r"),undefined);
+    assert.equal(state("b"),undefined);
+  }
+  meta("r").rangerCompanion.key="cambiato";
+  await assert.rejects(command("attack",false,expected),/legame/i);
+  assert.equal(state("b"),undefined);
+});
+
+async function consoleChoice(id,values={},targetIds=[]) {
+  const {getEnabledClassFeatures}=await import("../src/classFeatureCatalog.js");
+  const {pcAttackFeatureForm,pcAttackFeatureState,pcAttackFeatureRequest}=await import("../src/pcAttackFeatureFormCore.js");
+  const item=items.find(i=>i.id==="r"),owner=meta("r"),card=owner.initiativeCard;
+  const enabled=getEnabledClassFeatures(card);
+  const state=pcAttackFeatureState(card,owner.classFeatureState,enabled,turn.round);
+  const feature=enabled.find(f=>f.id===id);
+  const form=pcAttackFeatureForm(feature,state,{item,meta:owner,card,values,turnState:turn,companionItems:items});
+  return {form,request:pcAttackFeatureRequest(feature,form,values,{sourceId:"r",targetIds})};
+}
+
+test("F2 · Aiutare dalla console vincola costo, bersaglio e compagno fuori iniziativa",async()=>{
+  await scene(7);
+  const values={order:"help-check",orderCost:"bonus"};
+  for (const targets of [[],["r","t"],["b"]]) assert.ok((await consoleChoice(featureId,values,targets)).request.error);
+  const {form,request}=await consoleChoice(featureId,values,["r"]);
+  assert.equal(form.label,"Dai ordine");
+  assert.equal(request.fn,"commandCompanion");
+  assert.equal(request.args[1].targetId,"r");
+  await runtime[request.fn](...request.args);
+  assert.equal(state("r").bonus,featureId);
+  assert.equal(state("b").beastOrder.kind,"help");
+  assert.match((await consoleChoice(featureId,values,["r"])).form.disabledReason,/già ricevuto/);
+  await undo();
+  assert.ok(!state("r"));
+  const link=pills("b").find(c=>c.effectId===featureId);
+  link.sourceId="altro";
+  assert.equal((await consoleChoice(featureId,values,["r"])).form.kind,"sheet");
+  await assert.rejects(runtime[request.fn](...request.args),/legame/);
+});
+
+test("F2 · il Multiattacco richiede Furia, scheda e numero di attacchi, mai il bonus",async()=>{
+  await scene(11);
+  const values={order:"attack-multi"};
+  assert.ok((await consoleChoice(featureId,values)).request.error);
+  meta("b").initiativeCard={monster:{multiattack:"Tre attacchi."}};
+  assert.ok((await consoleChoice(featureId,values)).request.error);
+  const {request}=await consoleChoice(featureId,{...values,multiattack:3});
+  assert.equal(request.args[1].bonus,false);
+  assert.equal(request.args[1].multiattack,3);
+});

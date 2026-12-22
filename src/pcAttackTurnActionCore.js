@@ -78,7 +78,7 @@ export const PC_HELP_MODE_LABELS = Object.freeze({ check: "Una prova", attack: "
 // until the start of the helper's next turn (the pill is on another creature, its source the helper).
 const DISENGAGE_EXPIRY = Object.freeze({ mode: "turn-end", actor: "target", remaining: 1 });
 const HELP_EXPIRY = Object.freeze({ mode: "turn-start", actor: "source", remaining: 1 });
-const MAX_STEALTH = 60;
+export const MAX_STEALTH = 60;
 // What the card says of the action (PHB 2014, in short); the line beside Registra says what the plugin does with it.
 export const PC_TURN_ACTION_NOTES = Object.freeze({
   dash: "Un movimento extra pari alla velocità, per questo turno.",
@@ -123,7 +123,7 @@ function friendly(item) {
   return attitude === "pc" || attitude === "ally";
 }
 // The Stealth total the GM typed: an integer, or null when there is none; NaN when it is not a number.
-function stealthTotal(value) {
+export function stealthTotal(value) {
   if (value === undefined || value === null || String(value).trim() === "") return null;
   const number = Number(value);
   return Number.isInteger(number) && number >= 0 && number <= MAX_STEALTH ? number : NaN;
