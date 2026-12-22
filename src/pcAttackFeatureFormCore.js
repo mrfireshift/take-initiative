@@ -1,4 +1,5 @@
 import { pcAttackFeatureSpellForm } from "./pcAttackFeatureSpellCore.js";
+import { weaponForm } from "./pcAttackFeatureWeaponCore.js";
 import { camouflageLabel } from "./rangerCamouflage.js";
 import { UNSTABLE, CONTROLLED, controlledError, WILD_SURGE, BOLSTER, bolsterChoice, bolsterOptions } from "./barbarianWild.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
@@ -226,7 +227,18 @@ export function pcAttackFeatureForm(feature, state = {}, options = {}) {
   return {...effect, fields:[...spell.fields, ...effect.fields]};
 }
 
-function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild = [], abilityModifiers, quickActions = [], reaction = {}, spellSlots }) {
+// A weapon picked during an unarmed strike and an unconfigured bond have no standalone command.
+export function pcAttackWeaponHint(feature, quickActions) {
+  if (feature.id===PARRY) return "Scegli l’arma in Attacchi durante il colpo senz’armi.";
+  if (feature.id===BOND && !bondedWeapons(quickActions).length) return "Segna fino a due armi vincolate in Modifica → Attacchi.";
+  return "";
+}
+
+export function missingFeatureChoice(form, values = {}) {
+  return form.fields?.find(field=>field.required && !field.options.some(o=>o.value && o.value===String(values[field.id] ?? "")));
+}
+
+function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild = [], abilityModifiers, card, quickActions = card?.quickActions || [], reaction = {}, spellSlots }) {
   if (!feature) return { kind: "reference", fields: [], label: "" };
   if (feature.id===UNSTABLE) {
     const current=state.active?.[WILD_SURGE]?.[0];
@@ -251,9 +263,10 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
       note:presenceNote({characterBuild,abilityModifiers}),fields:[{id:"presenceSave",type:"select",label:"TS Saggezza",
         options:[{value:"",label:"Esito…"},{value:"failed",label:"Fallito"},{value:"passed",label:"Superato"}]}]};
   }
+  const hint = pcAttackWeaponHint(feature,quickActions);
+  if (hint) return {kind:"reference",fields:[],label:"",note:hint};
   if (feature.id===BOND) {
     const options=bondedWeapons(quickActions).map(a=>({value:a.id,label:a.label}));
-    if (!options.length) return {kind:"reference",fields:[],label:"",note:"Segna fino a due armi vincolate in Modifica → Attacchi."};
     return {kind:"activate",label:"Richiama",call:"activateClassFeature",note:"Azione bonus · arma sullo stesso piano.",
       fields:[{id:"weaponId",type:"select",label:"Arma vincolata",options}]};
   }
@@ -269,11 +282,7 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
       fields:[{id:"value",type:"number",label:"Risultato di 1d"+sides,min:1,max:sides,value:""}],
       note:feature.id===SECOND_WIND?"Si aggiunge il livello da Guerriero.":"Si aggiunge il bonus di competenza."};
   }
-  if (feature.id===SACRED_WEAPON && !(state.activeFeatureIds || []).includes(feature.id)) return {kind:"reference",fields:[],label:"",
-    note:"Scegli l’arma da consacrare nella scheda del personaggio, in Capacità."};
-  if (feature.id===PARRY || feature.id===SHARPEN) return {kind:"reference",fields:[],label:"",
-    note:feature.id===PARRY ? "Scegli l’arma in Attacchi durante il colpo senz’armi."
-      : "Scegli l’arma e il bonus nella scheda del personaggio, in Capacità."};
+  if (feature.id===SACRED_WEAPON || feature.id===SHARPEN) return weaponForm(feature,state,card,quickActions);
   const viaKinds = pcTurnActionViaKinds(feature.id);
   if (viaKinds.length) return turnActionViaForm(feature, viaKinds, state, canCamouflage);
   const noOpportunity = pcNoOpportunitySpec(feature.id);
@@ -448,7 +457,14 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
 // The runtime call for a form and the values the GM entered: { fn, params } for classFeatureRuntime.js, or an error
 // message. targetIds: the map selection (when the feature takes one); spell: the target's spell chosen.
 export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = "", targetIds } = {}) {
-  if (!feature || !form) return { error: "Capacità non disponibile." };
+  if (!feature || !form || ["reference","manual","sheet"].includes(form.kind)) return { error: "Capacità non disponibile." };
+  if (form.kind==="activate" && (feature.id===SHARPEN || feature.id===SACRED_WEAPON)) {
+    if (form.disabledReason) return {error:form.disabledReason};
+    const missing = missingFeatureChoice(form,values);
+    if (missing) return {error:missing.id==="value"?"Scegli quanti ki spendere.":"Scegli un’arma disponibile."};
+    const weapon = feature.id===SHARPEN ? {weaponId:values.weaponId,value:Number(values.value)} : {choiceId:values.choiceId};
+    return {fn:"activateClassFeature",params:{sourceId,featureId:feature.id,requireInactive:true,...weapon}};
+  }
   if (form.kind === "feature-spell") return form.disabledReason ? {error:form.disabledReason}
     : {featureSpell:{featureId:feature.id, spellId:form.spellId}};
   if (feature.id===UNSTABLE) {

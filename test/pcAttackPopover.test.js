@@ -2752,3 +2752,58 @@ test("A · ogni Monaco conserva la sua scelta quando la console segue il turno",
   assert.equal((await pick()).value,"minor-illusion");
   f.controller.destroy();
 });
+
+test("B1 · Affila richiede arma e ki e non cambia arma dopo un aggiornamento",async()=>{
+  const {KENSEI,WEAPONS,PARRY,SHARPEN}=await import("../src/monkOptions.js");
+  const blade={...sword,kenseiWeapon:"Spada lunga"};
+  const card={characterBuild:[{classId:"monaco",subclassId:"monaco-via-del-kensei",level:11}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[KENSEI,WEAPONS,PARRY,SHARPEN,"monaco-ki"],
+    monkKensei:{weapons:["Spada lunga"]},quickActions:[blade,{...blade,id:"fixed",kenseiFixed:true}]};
+  const runtime=fakeFeatureRuntime();
+  const featureState={resources:{[SHARPEN]:[{poolId:"monaco-punti-ki",name:"Ki",current:2,maximum:11}]}};
+  const f=fixture({card,attacker:{initiativeCard:card},featureState,featureRuntime:runtime.runtime});
+  await f.controller.ready; await tick();
+  await pickerTabs(f).find(b=>b.textContent==="Capacità").click(); await tick();
+  await pickFeatureRow(f,"Affilare la Lama");
+  const button=f.$("pc-attack-launch-button");
+  const fields=()=>f.$("pc-attack-launch").querySelectorAll("select");
+  const choose=async(index,value)=>{const select=fields()[index];select.value=value;await select.emit("change");await tick();};
+  assert.equal(button.textContent,"Affila");
+  assert.equal(button.disabled,true);
+  await choose(0,blade.id);
+  assert.equal(button.disabled,true);
+  await choose(1,"2");
+  assert.equal(button.disabled,false);
+  await f.turn({order:["ghoul","aria"],current:0,round:1});
+  assert.equal(button.disabled,true,"fuori dal proprio turno");
+  await f.turn({order:["ghoul","aria"],current:1,round:1});
+  assert.equal(button.disabled,false);
+  card.quickActions[0]={...blade,id:"replacement",label:"Spada nuova"};
+  await f.itemsChanged();
+  assert.equal(fields()[0].value,"");
+  assert.equal(button.disabled,true);
+  assert.deepEqual(runtime.calls,[]);
+  await choose(0,"replacement");
+  await button.click(); await tick();
+  assert.deepEqual(runtime.calls,[["activateClassFeature",{sourceId:"aria",featureId:SHARPEN,weaponId:"replacement",value:2,requireInactive:true}]]);
+  assert.equal(button.disabled,true,"nessun secondo clic prima di itemsChanged");
+  await pickFeatureRow(f,"Parata Agile");
+  assert.equal(button.hidden,true);
+  f.controller.destroy();
+});
+
+test("B1 · Arma Consacrata senza armi apre la capacità corretta e conserva la risorsa",async()=>{
+  const {SACRED_WEAPON}=await import("../src/sacredWeapon.js");
+  const card={characterBuild:[{classId:"paladino",subclassId:"paladino-giuramento-di-devozione",level:5}]};
+  const runtime=fakeFeatureRuntime();
+  const f=fixture({card,attacker:{initiativeCard:card},featureRuntime:runtime.runtime});
+  await f.controller.ready; await tick();
+  await pickerTabs(f).find(b=>b.textContent==="Capacità").click(); await tick();
+  await pickFeatureRow(f,"Arma Consacrata");
+  const button=f.$("pc-attack-launch-button");
+  assert.equal(button.textContent,"Configura in scheda");
+  await button.click(); await tick();
+  assert.equal(sheetOpened.at(-1).url,"/initiative-card-modal.html?source=aria&feature="+SACRED_WEAPON);
+  assert.deepEqual(runtime.calls,[]);
+  f.controller.destroy();
+});

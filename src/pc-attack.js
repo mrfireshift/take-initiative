@@ -82,7 +82,8 @@ import { FOE } from "./rangerOptions.js";
 import { foeView } from "./rangerFoe.js";
 import { slayerPlan, slayerView } from "./rangerSlayer.js";
 import { canCamouflage, camouflageLabel } from "./rangerCamouflage.js";
-import { pcAttackFeatureForm, pcAttackFeatureRequest } from "./pcAttackFeatureFormCore.js";
+import { weaponTurnBlocker } from "./pcAttackFeatureWeaponCore.js";
+import { missingFeatureChoice, pcAttackFeatureForm, pcAttackFeatureRequest } from "./pcAttackFeatureFormCore.js";
 import { transformationFormField } from "./pcAttackTransformationField.js";
 import { getSpellCatalog, getSpellDefinition } from "./spells-srd.js";
 import { spellCanBeReadied } from "./spellCastPhaseCore.js";
@@ -2112,6 +2113,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const definition=getClassFeatureDefinition(entry.featureId);
     const targeting=definition?.targeting?.mode;
     const target=form.kind==="feature-spell"?(form.self?"Su di sé":""):
+      form.weapon?"Sull’arma":
       form.auraMeters?`Aura ${form.auraMeters} m`:targeting==="aura"?"Aura":targeting==="single-target"?"Su un bersaglio":entry.mode==="activate"?"Su di sé":"";
     const remaining=active[0]?.remainingRounds;
     const firstPool=(state.resources?.[entry.featureId] || [])[0];
@@ -2119,6 +2121,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // Lot T4a: an action of the Azioni tab granted by the feature, on the creature's own turn only, as Registra there.
     // Lot T4b: a movement without opportunity attacks, in combat; on the creature's own turn for an action or a bonus action.
     const disabledReason=form.disabledReason
+      || (form.weapon && weaponTurnBlocker(presentation.item,presentation.turnState,entry.featureId))
       || (form.kind==="turn-action" || (form.kind==="no-opportunity" && form.ownTurn)
         ?pcTurnActionTurnBlocker({sourceItem:presentation?.item,turnState:presentation?.turnState})
         :form.kind==="no-opportunity" && !(presentation?.turnState?.order || []).filter(Boolean).length?"Solo in combattimento, con un ordine di iniziativa.":"");
@@ -2208,6 +2211,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         control.addEventListener("change",()=>{
           values[field.id]=control.value;
           if(field.id==="grantSpell"){launchSignature="";renderLaunch();}
+          else if(field.required) renderLaunch();
           else syncShown();
         });
       }
@@ -2276,6 +2280,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     try {
       const runtime=overrides.featureRuntime || await import("./classFeatureRuntime.js");
       const result=await (request.args?runtime[request.fn](...request.args):runtime[request.fn](request.params));
+      if(form.weapon && sourceId===request.params.sourceId) featureValues.delete(entry.featureId);
       // "Capacità" agrees with every verb, whatever the feature's gender (il Tocco, l'Aura).
       const done=result?.eyeReport || (result?.checkResult!=null?name+" · totale "+result.checkResult:request.done?request.done:request.fn==="deactivateClassFeature"?`Capacità ${form.kind==="toggle"?"disattivata":"terminata"}: ${name}.`
         :definition?.trackingMode==="instant" || form.label==="Usa"?`Capacità usata: ${name}.` :`Capacità attivata: ${name}.`);
@@ -2550,7 +2555,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
           :[`${rechargeLabel} · usata: lancialo di nuovo quando il d6 al tavolo la ricarica.`,"warning"]]:[]),
         ...(!freeSlot?[[`Nessuno slot libero dal ${level}° livello in su.`,"warning"]]:[]),
         ...(entry.recordOnly?[["Il plugin registra il lancio e lo slot: gli effetti si risolvono al tavolo.",""]]:[])];
-    const canLaunch=entry?.mode==="launch" || (entry?.mode==="activate" && feature?.form.kind!=="manual");
+    const canLaunch=entry?.mode==="launch" || (entry?.mode==="activate" && !["manual","reference"].includes(feature?.form.kind));
     // The fixed row: what it costs at a glance, and the button.
     const details=entry?.spellId?spellbookSpellDetails(entry.spellId):null;
     if(applyRow) applyRow.hidden=!canLaunch;
@@ -2558,7 +2563,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(launchButton) {
       launchButton.hidden=!canLaunch;
       launchButton.textContent=isFeature?`${feature.form.label || "Usa"}${launchBusy?"…":""}`:(launchBusy?"Lancio…":"Lancia");
-      launchButton.disabled=launchBusy || busy || invalidated || !!feature?.blocked;
+      const missing=isFeature && missingFeatureChoice(feature.form,featureValues.get(entry.featureId));
+      launchButton.disabled=launchBusy || busy || invalidated || !!feature?.blocked || !!missing;
     }
     // The casting time in short (Azione, Reazione, 1 minuto…) on one line; the full text in its tooltip.
     if(canLaunch) {
@@ -2583,7 +2589,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // A feature keeps its tags and uses in view, its text in the accordion; a spell's details all go in the accordion.
     const body=isFeature?featureDetailsNodes(entry):entry?.spellId?spellDetailsNodes(entry.spellId):[];
     // A feature's form follows its state and, for Purifying Touch, the creature selected and its spells.
-    const formSignature=isFeature?[feature.form.kind,feature.form.label,(feature.form.fields || []).map(field=>[field.id,field.max,field.id==="grantSpell"?field.options:field.options?.length]),
+    const formSignature=isFeature?[feature.form.kind,feature.form.label,(feature.form.fields || []).map(field=>[field.id,field.max,field.required || field.id==="grantSpell"?field.options:field.options?.length]),
       (feature.form.fields || []).some(field=>field.type==="target-spell")?(()=>{const {item,spells}=purifyTarget();return [item?.id,spells.map(spell=>spell.instanceId || spell.name)];})():null]:null;
     const slotChoices=launchSlotChoices(entry);
     const signature=JSON.stringify([entry?.key,slotChoices.map(choice=>choice.label),notes,isFeature?[tags,feature.detailText,!!feature.target]:null,formSignature,body.length,launchBusy,busy,

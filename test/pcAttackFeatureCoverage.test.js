@@ -270,3 +270,75 @@ test("A8 · una scelta assente o obsoleta non lancia un altro Arcano", () => {
   assert.ok(pcAttackFeatureForm(arcanum,{}, {...options,card:changed,grantSpell:""}).disabledReason);
   blocked({...arcanumRow,spellId:arcana[0]},changed);
 });
+
+import { KENSEI, WEAPONS, PARRY, SHARPEN } from "../src/monkOptions.js";
+import { SACRED_WEAPON } from "../src/sacredWeapon.js";
+import { BOND } from "../src/classProgression.js";
+import { pcAttackFeatureState } from "../src/pcAttackFeatureFormCore.js";
+
+const blade = {id:"blade",kind:"attack",label:"Spada lunga",kenseiWeapon:"Spada lunga"};
+const weaponRows = audit.filter(r=>r.lot==="B1");
+assert.deepEqual(weaponRows.map(r=>r.featureId).sort(),[SACRED_WEAPON,SHARPEN].sort());
+for (const {featureId} of weaponRows) test("B1 · "+featureId,()=>{
+  const feature=getClassFeatureDefinition(featureId);
+  const card=profile(feature);
+  const monk=featureId===SHARPEN;
+  if (monk) {
+    card.enabledClassFeatureIds.push(KENSEI,WEAPONS,"monaco-ki");
+    card.monkKensei={weapons:["Spada lunga"]};
+  }
+  const state=pcAttackFeatureState(card,null,[feature]);
+  const form=()=>pcAttackFeatureForm(feature,state,{card});
+  const request=values=>pcAttackFeatureRequest(feature,form(),values,{sourceId:"pg"});
+  assert.equal(pcAttackFeatureEntries(card).find(e=>e.featureId===featureId).mode,"activate");
+  assert.equal(form().kind,"sheet");
+  assert.equal(form().configureFeatureId,featureId);
+  assert.ok(request({}).error);
+  card.quickActions=[blade,{...blade,id:"fist",monkWeapon:"unarmed"},{...blade,id:"magic",kenseiFixed:true}];
+  const action=form();
+  assert.equal(action.kind,"activate");
+  assert.deepEqual(action.fields[0].options.map(o=>o.value).filter(Boolean),monk?["blade"]:["blade","magic"]);
+  assert.ok(request({}).error);
+  const values=monk?{weaponId:"blade",value:"2"}:{choiceId:"blade"};
+  assert.deepEqual(request(values),{fn:"activateClassFeature",
+    params:{sourceId:"pg",featureId,requireInactive:true,...(monk?{weaponId:"blade",value:2}:{choiceId:"blade"})}});
+  const pool=state.resources[featureId][0];
+  if (monk) {
+    assert.ok(request({weaponId:"magic",value:1}).error);
+    assert.ok(request({weaponId:"blade"}).error);
+    for(const n of [1,2,3,7]) {
+      pool.current=n;
+      assert.deepEqual(form().fields[1].options.map(o=>o.value).filter(Boolean),["1","2","3"].slice(0,n));
+      assert.ok(request({weaponId:"blade",value:String(n+1)}).error);
+    }
+  }
+  pool.current=0;
+  assert.ok(form().disabledReason);
+  assert.ok(request(values).error);
+  pool.current=2;
+  card.quickActions=[{...blade,id:"other"}];
+  assert.ok(request(values).error,"non sostituire l’arma rimossa");
+  card.quickActions=[];
+  state.active[featureId]=[{instanceId:"active-weapon"}];
+  assert.equal(form().label,"Termina");
+  assert.deepEqual(request(values),{fn:"deactivateClassFeature",args:["pg","active-weapon"]});
+});
+
+test("B1 · Parata Agile si sceglie sul colpo, Arma Vincolata conserva Richiama",()=>{
+  for (const id of [PARRY,BOND]) {
+    const feature=getClassFeatureDefinition(id);
+    const card=profile(feature);
+    if(id===PARRY) card.enabledClassFeatureIds.push(KENSEI,WEAPONS);
+    const mode=()=>pcAttackFeatureEntries(card).find(e=>e.featureId===id).mode;
+    assert.equal(mode(),"reference");
+    const ref=pcAttackFeatureForm(feature,{}, {card});
+    assert.equal(ref.kind,"reference");
+    assert.ok(pcAttackFeatureRequest(feature,ref).error);
+    if(id===PARRY) continue;
+    card.quickActions=[{...blade,bondedWeapon:true}];
+    assert.equal(mode(),"activate");
+    const form=pcAttackFeatureForm(feature,{}, {card,quickActions:card.quickActions});
+    assert.equal(form.label,"Richiama");
+    assert.equal(pcAttackFeatureRequest(feature,form).params.weaponId,"blade");
+  }
+});

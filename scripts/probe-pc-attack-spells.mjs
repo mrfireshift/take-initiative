@@ -40,6 +40,10 @@ metadata:{[meta]:{inInitiative:true,hp:30,hpMax:30,attitude:'pc',initiative:10,i
 image:{width:256,height:256,mime:"image/svg+xml",url:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><circle cx="128" cy="128" r="118" fill="green"/></svg>')},grid:{dpi:256,offset:{x:128,y:128}},text:{type:"PLAIN",plainText:"Zar",style:{}},textItemType:"LABEL"}])`);
 await run("sdk.scene.setMetadata({[TI+'/state']:{order:['pg'],current:0,round:1}})");
 await delay(1300);
+if (process.argv.includes("--weapons")) {
+  const {probeWeapons} = await import("./probe-pc-attack-weapons.mjs");
+  await probeWeapons({run,until,page});
+} else {
 await run("localStorage.setItem(TI+'/pc-attack-last-entry/pg','feature::specie-tiefling-eredita-infernale-oscurita');openTool('pc-attack','/pc-attack.html?source=pg',380,560)");
 await until("fr('pc-attack.html')?.body?.innerText.includes('Oscurità')");
 
@@ -141,5 +145,6 @@ await until("snap().classFeatureState?.resources?.['warlock-arcanum-mistico-live
 assert.equal(await run("snap().classFeatureState.resources['warlock-arcanum-mistico-usi'].current"),3);
 assert.equal(await run("snap().classFeatureState.resources['spell-slot-pact']"),undefined);
 console.log("A8 · Controincantesimo. Arcano 1 → 0, totale 4 → 3, Patto invariato.");
+}
 } catch(e){console.error(e.message,await page?.evaluate("typeof choices==='function'?choices():document.body.innerText.slice(0,320)"),errors.slice(-4));process.exitCode=1}
 finally{if(page){void page.call('Browser.close');await delay(400);page.close()}else proc.kill();await srv.close()}

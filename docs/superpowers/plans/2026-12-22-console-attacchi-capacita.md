@@ -214,15 +214,19 @@ Build Owlbear e VTT riuscite, con avvisi di Vite sugli import e sulle dimensioni
 
 ### B1 · Arma Consacrata e Affilare la Lama · 2 voci
 
-**File** `pcAttackPickerCore.js`, `pcAttackFeatureFormCore.js`, `pc-attack.js`, `sacredWeapon.js`, `monkKensei.js`.
+**File** `pcAttackPickerCore.js`, `pcAttackFeatureFormCore.js`, `pc-attack.js`, `pcAttackFeatureWeaponCore.js`, `classFeatureRuntime.js`, `sacredWeapon.js`, `monkKensei.js`.
 
-**Prove** `paladinWeapon.test.js`, `monkKensei.test.js`, `pcAttackPicker.test.js`.
+**Prove** `paladinWeapon.test.js`, `monkKensei.test.js`, `monkCompletion.test.js`, `pcAttackPicker.test.js`, `pcAttackFeatureCoverage.test.js`, `pcAttackPopover.test.js` e `node scripts/probe-pc-attack-spells.mjs --weapons`.
 
-- [ ] **Prima della modifica** — Una voce di consultazione non deve generare Usa per ripiego. Verificare zero armi, arma valida, arma già potenziata e arma rimossa dopo la scelta.
-- [ ] **Intervento** — Riutilizzare sacredWeaponOptions per choiceId e il filtro kenseiWeapon per weaponId e value da 1 a min(3, ki). Allineare classificazione, pulsante e richiesta. Per mancanza di armi usare il collegamento mirato descritto in F1.
-- [ ] **Verifica e commit B1** — Il bonus si applica alla sola arma scelta. Termina conserva l’istanza corretta. Parata Agile resta associata al colpo senz’armi e Arma Vincolata conserva Richiama.
+- [x] **Prima della modifica** — Una voce di consultazione non deve generare Usa per ripiego. Verificare zero armi, arma valida, arma già potenziata e arma rimossa dopo la scelta.
+- [x] **Intervento** — Riutilizzare sacredWeaponOptions per choiceId e il filtro kenseiWeapon per weaponId e value da 1 a min(3, ki). Allineare classificazione, pulsante e richiesta. Per mancanza di armi usare il collegamento mirato descritto in F1.
+- [x] **Verifica e commit B1** — Il bonus si applica alla sola arma scelta. Termina conserva l’istanza corretta. Parata Agile resta associata al colpo senz’armi e Arma Vincolata conserva Richiama.
+
+**Esito** — Sei prove mirate superate su entrambi gli host, compresi cambio di arma, risorse, doppia conferma fuori iniziativa e rinvio alla capacità corretta. In Chrome sul VTT, la Spada di riserva riceve il bonus senza aprire la scheda. Incanalare Divinità passa da 1 a 0 e i ki da 11 a 8. Termina rimuove il bonus e lascia consumata l'azione bonus del Monaco. Build riuscite e suite complete senza errori su Owlbear (8.348 superate, 35 saltate) e VTT (8.356 superate, 27 saltate). Su Windows le suite hanno usato temporaneamente la suddivisione in gruppi di `scripts/test-local-store.mjs` presente nello sviluppo locale, esclusa dal commit.
 
 ### B2 · Tiri salvezza con più esiti · 4 voci
+
+**Dipendenze verificate alla chiusura di B1** — Nel ramo derivato da `3eed34b8` mancano `paladinAncients.js` e `paladinVengeance.js`. Le regole di Collera della Natura e Abiurare Nemico sono in sviluppo nella copia principale del plugin. Prima di collegare queste due voci, verificare la disponibilità dei comandi del Paladino e riusarli.
 
 **File** `pcAttackFeatureFormCore.js`, `classFeatureRuntime.js`, `runeKnight.js`, `paladinAncients.js`, `paladinVengeance.js`, `rangerHunterDefense.js`.
 

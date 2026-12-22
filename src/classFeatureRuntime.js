@@ -3098,6 +3098,7 @@ export async function activateClassFeature({
   burst = null,
   renewInstanceId = "",
   weaponId = "",
+  requireInactive = false,
   checkTotal,
   armorRecipient,
   sourceId,
@@ -3468,6 +3469,9 @@ export async function activateClassFeature({
     if (!["failed","damage"].includes(backlash.trigger)) throw new Error("Conferma un danno subito o un TS fallito.");
     renewInstanceId=old.instanceId;
   }
+  // The console offers activation or ending. Only the sheet can explicitly replace a sharpened weapon.
+  if (requireInactive && activeClassFeatureInstances(getClassFeatureState(sourceItem),round).some(i=>i.featureId===feature.id))
+    throw new Error("Capacità già attiva. Termina prima l’effetto in corso.");
   if (feature.id===FORM || feature.id===HUNT || (feature.id===WILD_SURGE && !backlash)) {
     const active=activeClassFeatureInstances(getClassFeatureState(sourceItem),round);
     const parent=active.find(f=>f.featureId==="barbaro-ira");
