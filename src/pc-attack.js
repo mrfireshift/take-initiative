@@ -2213,6 +2213,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         control.value=values[field.id];
         control.addEventListener("change",()=>{
           values[field.id]=control.value;
+          for(const reset of field.reset || []) delete values[reset];
           if(field.id==="grantSpell"){launchSignature="";renderLaunch();}
           else if(field.required) renderLaunch();
           else syncShown();
@@ -2639,7 +2640,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // A feature keeps its tags and uses in view, its text in the accordion; a spell's details all go in the accordion.
     const body=isFeature?featureDetailsNodes(entry):entry?.spellId?spellDetailsNodes(entry.spellId):[];
     // A feature's form follows its state and, for Purifying Touch, the creature selected and its spells.
-    const formSignature=isFeature?[feature.form.kind,feature.form.label,(feature.form.fields || []).map(field=>[field.id,field.max,field.required || field.id==="grantSpell"?field.options:field.options?.length]),
+    const formSignature=isFeature?[feature.form.kind,feature.form.label,(feature.form.fields || []).map(field=>[field.id,field.label,field.min,field.max,field.required || field.id==="grantSpell"?field.options:field.options?.length]),
       (feature.form.fields || []).some(field=>field.type==="target-spell")?(()=>{const {item,spells}=purifyTarget();return [item?.id,spells.map(spell=>spell.instanceId || spell.name)];})():null]:null;
     const slotChoices=launchSlotChoices(entry);
     const signature=JSON.stringify([entry?.key,slotChoices.map(choice=>choice.label),notes,isFeature?[tags,feature.detailText,!!feature.target]:null,formSignature,body.length,launchBusy,busy,

@@ -268,9 +268,11 @@ Build Owlbear e VTT riuscite, con avvisi di Vite sugli import e sulle dimensioni
 
 **Prove** `monkElements.test.js`, `monkKi.test.js`.
 
-- [ ] **Prima della modifica** — Provare ki insufficienti, tiro assente, successo, fallimento e combinazioni non valide di spinta e prono.
-- [ ] **Intervento** — Riprendere buildDisciplineControls. Inviare ki, roll, outcome, prone e meters ad applyMonkDiscipline. Mostrare tiro e CD corretti. Usare il bersaglio effettivo al momento della conferma.
-- [ ] **Verifica e commit B5** — Controllare dimezzamento, direzione e distanza massima di ogni disciplina. Una conferma produce un costo e un danno. Annulla ripristina anche la posizione quando il comando la modifica.
+- [x] **Prima della modifica** — Provare ki insufficienti, tiro assente, successo, fallimento e combinazioni non valide di spinta e prono.
+- [x] **Intervento** — Riprendere buildDisciplineControls. Inviare ki, roll, outcome, prone e meters ad applyMonkDiscipline. Mostrare tiro e CD corretti. Usare il bersaglio effettivo al momento della conferma.
+- [x] **Verifica e commit B5** — Controllare dimezzamento, direzione e distanza massima di ogni disciplina. Una conferma produce un costo e un danno. Annulla ripristina anche la posizione quando il comando la modifica.
+
+**Esito** — 178 prove mirate per host su esiti, distanze, combinazioni, costo, PF e Annulla. Il comando rilegge la selezione e rifiuta il cambio di bersaglio prima di applicare danni. Suite complete senza errori (8.361 su Owlbear, 8.369 su VTT) e build riuscite.
 
 ### B6 · Sé Astrale · 2 voci
 

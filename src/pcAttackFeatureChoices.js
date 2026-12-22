@@ -11,35 +11,8 @@ import { TWIST } from "./rangerHunterDefense.js";
 const VINES="paladino-giuramento-degli-antichi-incanalare-divinita-collera-della-natura";
 const ABJURE="paladino-giuramento-di-vendetta-incanalare-divinita-abiurare-nemico";
 
-export function selectChoice(id,label,entries) {
-  return {id,label,type:"select",required:true,options:[{value:"",label:"Scegli…"},
-    ...entries.map(([value,text])=>({value:String(value),label:text}))]};
-}
-
-export function missingChoice(form,values={}) {
-  return form.fields?.find(field=>{
-    if(!field.required) return false;
-    const value=values[field.id];
-    if(field.type==="number") return value==null || value==="" || !Number.isInteger(Number(value))
-      || Number(value)<field.min || Number(value)>field.max;
-    if(field.type==="checkbox") return value!==true;
-    return !field.options.some(o=>o.value && o.value===String(value ?? ""));
-  });
-}
-
-export const invalid=error=>({error});
-export const oneTarget="Seleziona una sola creatura sulla mappa.";
-export function choiceForm(label,fields,note,request,options={}) {
-  return {kind:"choice",label,fields,note,request,...options};
-}
-
-export function choiceRequest(form,values,sourceId,targetIds=[]) {
-  if(form.disabledReason) return invalid(form.disabledReason);
-  const field=missingChoice(form,values);
-  if(field) return invalid("Completa il campo «"+field.label+"».");
-  const ids=[...new Set((targetIds || []).filter(id=>id && (form.includeSource || id!==sourceId)))];
-  return form.request(values,sourceId,ids);
-}
+import { choiceForm, endForm, invalid, oneTarget, reactionBlock, selectChoice, spentPool } from "./pcAttackChoiceFields.js";
+import { monkChoices } from "./pcAttackMonkChoices.js";
 
 const turning=new Map([
   ["chierico-incanalare-divinita-scacciare-non-morti","Escludi i non morti già distrutti. Verifica vista o udito."],
@@ -49,13 +22,12 @@ const turning=new Map([
 ]);
 
 const save=id=>selectChoice(id,"Esito del TS",[["failed","Fallito"],["passed","Superato"]]);
-export const reactionBlock=reaction=>reaction?.inCombat && reaction.used ? "Reazione già usata in questo round." : "";
-export const spentPool=(state,id)=>state.resources?.[id]?.some(p=>!p.unlimited && p.current===0) ? "Nessun uso rimasto." : "";
-export const endForm=instance=>({kind:"end",label:"Termina",fields:[],instanceId:instance.instanceId});
 
 export function featureChoices(feature,state,context) {
   const {sourceId,card,turnState,creatures=[],reaction,inspection}=context;
   const id=feature.id;
+  const monk=monkChoices(id,state,context);
+  if(monk) return monk;
   const active=state.active?.[id]?.[0];
   const remaining=spentPool(state,id);
   const dc=ability=>abilitySaveDC(card,ability) ?? "da verificare";

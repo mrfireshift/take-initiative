@@ -1,5 +1,6 @@
 import { pcAttackFeatureSpellForm } from "./pcAttackFeatureSpellCore.js";
-import { featureChoices, choiceRequest, missingChoice } from "./pcAttackFeatureChoices.js";
+import { featureChoices } from "./pcAttackFeatureChoices.js";
+import { choiceRequest, missingChoice } from "./pcAttackChoiceFields.js";
 import { weaponForm } from "./pcAttackFeatureWeaponCore.js";
 import { camouflageLabel } from "./rangerCamouflage.js";
 import { UNSTABLE, CONTROLLED, controlledError, WILD_SURGE, BOLSTER, bolsterChoice, bolsterOptions } from "./barbarianWild.js";

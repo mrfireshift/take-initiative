@@ -88,3 +88,10 @@ test("M7 · Zanne sostituisce il tipo del pugno e spende un altro ki solo al col
   assert.equal(plan.change.afterHP,34);
   assert.equal(plan.options.metadataPatches[0].fields.classFeatureState.value.resources["monaco-punti-ki"].current,9);
 });
+
+test("B5 · la selezione cambiata dopo la conferma non spende ki e non infligge danni",async()=>{
+  await scene();
+  const before=[balance(),meta("t").hp];
+  await assert.rejects(use(whip,{targetId:"altro"}),/cambiata/);
+  assert.deepEqual([balance(),meta("t").hp],before);
+});

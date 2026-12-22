@@ -2859,10 +2859,11 @@ export async function resolveMonkPrivilege(sourceId,featureId,instanceId) {
   await refreshConditionLabels([sourceId]);
 }
 
-export async function applyMonkDiscipline({sourceId,featureId,ki,roll,outcome,prone,meters}={}) {
+export async function applyMonkDiscipline({sourceId,featureId,targetId,ki,roll,outcome,prone,meters}={}) {
   const sceneEpoch = currentSceneEpoch();
   const {planMonkDiscipline} = await import("./monkElementCore.js");
   const ids = await OBR.player.getSelection();
+  if (targetId && (ids?.length!==1 || ids[0]!==targetId)) throw new Error("Selezione cambiata. Conferma di nuovo il bersaglio.");
   if (ids?.length !== 1 || ids[0] === sourceId) throw new Error("Seleziona solo la creatura bersaglio.");
   const feature = getClassFeatureDefinition(featureId);
   const {sourceItem:source, profile} = await loadEnabledClassFeatureSource(sourceId,feature);

@@ -430,3 +430,25 @@ test("B4 · luce dello Scudo distinta dal danno di reazione",async()=>{
   assert.ok(off.send({shield:"react"}).error);
   assert.match(off.form.fields[0].options[1].label,/Riaccendi/);
 });
+
+for(const [index,row] of audit.filter(r=>r.lot==="B5").entries()) test("B5 · "+row.featureId,()=>{
+  const send=(extra={},ids=["t"])=>{
+    const values={ki:"2",roll:"18",outcome:"failed",meters:"0",...extra};
+    return choiceCase("B5",index,{values}).send(values,ids);
+  };
+  assert.ok(send({roll:""}).error);
+  assert.ok(send({roll:31}).error);
+  assert.ok(send({outcome:""}).error);
+  assert.ok(send({outcome:"passed",prone:true}).error);
+  assert.ok(send({outcome:"passed",meters:"1.5"}).error);
+  assert.ok(send({meters:"9"}).error);
+  assert.ok(send({},["t","u"]).error);
+  assert.ok(choiceCase("B5",index,{resources:{"monaco-punti-ki":{current:1}}}).form.disabledReason);
+  const max=index?6:7.5;
+  assert.ok(send({meters:max+1.5}).error);
+  assert.equal(!!send({meters:max,prone:true}).error,!index);
+  const action=send({meters:max});
+  assert.equal(action.fn,"applyMonkDiscipline");
+  assert.deepEqual(action.params,{featureId:row.featureId,sourceId:"pg",targetId:"t",ki:2,roll:18,outcome:"failed",meters:max,prone:false});
+  assert.equal(send({outcome:"passed"}).params.meters,0);
+});
