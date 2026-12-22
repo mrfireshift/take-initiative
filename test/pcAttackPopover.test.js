@@ -3054,3 +3054,24 @@ test("D1 · Esc conserva il privilegio, un cambio di turno scarta la casella, do
   assert.deepEqual(calls[0].position,confirm.preview.position);
   assert.ok(Number.isInteger(calls[0].sceneEpoch));
 });
+
+test("D5 · l’avviso di iniziativa porta alla conferma e si ritira quando cambia il tiro",async()=>{
+  const id="guerriero-samurai-spirito-instancabile";
+  const card={characterBuild:[{classId:"guerriero",level:15,subclassId:"guerriero-samurai"}],quickActions:[sword]};
+  const f=fixture({card,attacker:{initiativeCard:card,initiative:12,
+    classFeatureState:{resources:{"guerriero-samurai-spirito-combattivo-usi":{current:0}}},
+    pcAttackState:{initiativeRecovery:{revision:"one",eligible:[id],value:12}}}});
+  await f.controller.ready;await tick();
+  const box=f.$("pc-attack-hp-options");
+  assert.match(textOf(box),/Spirito Instancabile/i);
+  await box.querySelectorAll("button")[0].click();await tick();
+  const apply=f.$("pc-attack-launch-button");
+  assert.equal(apply.disabled,true);
+  const check=f.$("pc-attack-launch").querySelectorAll("input")[0];
+  check.checked=true;await check.emit("change");await tick();
+  assert.equal(apply.disabled,false);
+  f.items[0].metadata[META].pcAttackState={initiativeRecovery:{revision:"two",eligible:[]}};
+  await f.itemsChanged();
+  assert.equal(box.hidden,true);
+  assert.equal(apply.disabled,true);
+});

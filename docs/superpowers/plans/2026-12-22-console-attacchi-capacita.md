@@ -490,9 +490,11 @@ Per verificare anche Collera della Natura, Abiurare Nemico, Scacciare gli Infede
 
 **Prove** `fighterFeatureRuntime.test.js`, `monkHighLevels.test.js`, `psiWarrior.test.js`.
 
-- [ ] **Prima della modifica** — Riserva vuota o non vuota per Implacabile, Tiro Sempre Pronto, Spirito Instancabile e Perfezione Interiore. Per Scudo Mentale verificare inizio turno con fascino, paura o nessuno dei due.
-- [ ] **Intervento** — Usare regainSuperiority, resolveMonkPrivilege e usePsiPower. Offrire il recupero su tiro di iniziativa confermato, anche manuale. Per Scudo Mentale consentire il dado solo all’inizio del turno pertinente.
-- [ ] **Verifica e commit D5** — Ripetere apertura, aggiornamento e nuovo round senza simulare un nuovo tiro. Verificare recuperi +1, +1, +1 e +4 ki, rimozione dei soli effetti pertinenti e nessun cambio dell’ordine.
+- [x] **Prima della modifica** — Riserva vuota o non vuota per Implacabile, Tiro Sempre Pronto, Spirito Instancabile e Perfezione Interiore. Per Scudo Mentale verificare inizio turno con fascino, paura o nessuno dei due.
+- [x] **Intervento** — Usare regainSuperiority, resolveMonkPrivilege e usePsiPower. Offrire il recupero su tiro di iniziativa confermato, anche manuale. Per Scudo Mentale consentire il dado solo all’inizio del turno pertinente.
+- [x] **Verifica e commit D5** — Ripetere apertura, aggiornamento e nuovo round senza simulare un nuovo tiro. Verificare recuperi +1, +1, +1 e +4 ki, rimozione dei soli effetti pertinenti e nessun cambio dell’ordine.
+
+**Esito** — 388 prove mirate per versione. Conferma del tiro inserito o tirato al tavolo, riserve a zero, recuperi +1 o +4 ki, rifiuto della stessa richiesta e Annulla senza riordinare. Scudo al proprio inizio turno su fascino o paura. Suite complete su Owlbear e VTT (8472 e 8480 superati). Entrambe le build riuscite.
 
 ### D6 · Pegni dei Defunti e Cammino Fantasma · 2 voci
 

@@ -1,3 +1,4 @@
+import { initiativeChoice, initiativeFeature } from "./pcAttackInitiativeCore.js";
 import { warlockPact } from "./warlockPact.js";
 import { PROTECT, INVEST, REBUKE, signed } from "./warlockLinks.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
@@ -34,6 +35,7 @@ function pactChoice({id},state,context) {
 }
 
 export function eventChoices(feature,state,context) {
+  if(initiativeFeature(feature.id)) return initiativeChoice(feature.id,context.item,context.turnState);
   if(pactField(feature.id)) return pactChoice(feature,state,context);
   if(feature.id===KNACK || feature.id===STROKE) {
     const psi=feature.id===KNACK,max=psi?soulDie(context.card):20;

@@ -699,3 +699,14 @@ test("D4 · le tre suppliche del registro hanno controlli dedicati",()=>{
     assert.ok(form.disabledReason);
   }
 });
+
+test("D5 · cinque controlli subordinati all’evento e alla riserva",()=>{
+  assert.equal(audit.filter(r=>r.lot==="D5").length,5);
+  for(let i=0;i<5;i++) {
+    const {card,feature,form,send}=choiceCase("D5",i);
+    assert.equal(pcAttackFeatureEntries(card).find(e=>e.featureId===feature.id)?.mode,"activate",feature.id);
+    assert.equal(form.kind,"choice");
+    assert.equal(form.fields[0].id,i===1?"start":"initiative");
+    assert.ok(send().error);
+  }
+});

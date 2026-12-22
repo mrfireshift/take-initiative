@@ -101,6 +101,7 @@ import {
   isInitiativeTurnTransition,
   turnNoticeForPlayers,
 } from "./turnNotice.js";
+import { initiativeInputPatch } from "./pcAttackInitiativeCore.js";
 import { shouldSuppressTurnNoticeBroadcast } from "./turnNoticeHostCore.js";
 import {
   effectSaveReminderNoticesForDamage,
@@ -7444,7 +7445,7 @@ function syncTrackerHPNow(itemId, hp, hpMax, tempHp = null) {
     await OBR.scene.items.updateItems([baseId], (items) => {
       for (const it of items) {
         const prevMeta = (it.metadata && it.metadata[META_KEY]) || {};
-        it.metadata = { ...(it.metadata || {}), [META_KEY]: { ...prevMeta, initiative: val, initTouched: true }  };
+        it.metadata = { ...(it.metadata || {}), [META_KEY]: { ...prevMeta, ...initiativeInputPatch(it,val), initiative: val, initTouched: true } };
       }
     });
   }

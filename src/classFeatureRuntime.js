@@ -15,6 +15,7 @@ import { sunShieldOff } from "./monkDefenseCore.js";
 import { renewMark } from "./cavalier.js";
 import { MARK, WARD, BRAMBLES } from "./classProgression.js";
 import { replaceBrambles } from "./arcaneArrow.js";
+import { mindShieldBlocker } from "./pcAttackInitiativeCore.js";
 import { maneuverTargeting, maneuverPlan, relentlessOperation } from "./battleMaster.js";
 import { psiCost, psiMove } from "./psiWarriorCore.js";
 import { BULWARK, POWER, MIND, DICE, RECOVER, LEAP, THRUST, MOVING } from "./psiWarrior.js";
@@ -2522,7 +2523,7 @@ export async function commandCompanion(sourceId,request) {
   return beast.id;
 }
 
-export async function usePsiPower(sourceId,id) {
+export async function usePsiPower(sourceId,id,expected) {
   const sceneEpoch=currentSceneEpoch();
   const {stillnessChoices}=await import("./monkDefenseCore.js");
   const [actor]=await OBR.scene.items.getItems([sourceId]);
@@ -2548,7 +2549,16 @@ export async function usePsiPower(sourceId,id) {
       expected:metadataFieldExpectation(meta,"pcAttackState"),value:{...meta.pcAttackState,version:1,monkTurn:bonus.next}}}}];
   } else {
     const removals=stillnessChoices(actor).map(c=>({itemId:sourceId,instanceId:c.id}));
-    if (!removals.length || initiativeTurnCreatureId(turn)!==sourceId) throw new Error("Serve un effetto valido a inizio turno.");
+    const turnKey=currentInitiativeTurnKey(turn);
+    const reason=mindShieldBlocker(actor,turn);
+    if(reason || (expected && expected.turn!==turnKey)) throw new Error(reason || "Turno cambiato.");
+    options.sceneMetadataPreconditions=["round","current"].map(field=>({key:STATE_KEY,field,value:turn[field]}));
+    options.metadataPatches=[{id:sourceId,fields:{
+      conditions:{mode:"assert",expected:metadataFieldExpectation(meta,"conditions")},
+      initiativeCard:{mode:"assert",expected:metadataFieldExpectation(meta,"initiativeCard")},
+      pcAttackState:{mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+        value:{...meta.pcAttackState,version:1,mindShieldTurn:turnKey}}
+    }}];
     adjust(DICE,-1);
     operations.push({type:"condition:remove-instances",targetIds:[sourceId],removals});
   }
@@ -2874,22 +2884,42 @@ export async function resolveRelentlessRage(sourceId,choice,dc) {
   await refreshConditionLabels([sourceId]);
 }
 
-export async function regainSuperiority(sourceId,featureId) {
+async function initiativeRecoveryOptions(actor,expected) {
+  const meta=actor.metadata[META_KEY],state=meta.pcAttackState;
+  const event=state?.initiativeRecovery;
+  const {turnKey,state:turn}=await currentTurnState();
+  if(expected && ((event?.revision || "")!==expected.revision || turnKey!==expected.turn))
+    throw new Error("Iniziativa cambiata. Verifica il tiro.");
+  const revision=classFeatureStateOperationId("initiative");
+  return {
+    ...(turnKey?{sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turn[field]}))}:{}),
+    metadataPatches:[{id:actor.id,fields:{
+      initiativeCard:{mode:"assert",expected:metadataFieldExpectation(meta,"initiativeCard")},
+      initiative:{mode:"assert",expected:metadataFieldExpectation(meta,"initiative")},
+      pcAttackState:{mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+        value:{...state,version:1,initiativeRecovery:{revision,eligible:[]}}}
+    }}]
+  };
+}
+
+export async function regainSuperiority(sourceId,featureId,expected) {
   const sceneEpoch=currentSceneEpoch();
   const [actor]=await OBR.scene.items.getItems([sourceId]);
   const operation=relentlessOperation(actor,featureId);
   if (!operation || !isCurrentSceneEpoch(sceneEpoch)) throw new Error("Servono il tiro di iniziativa e la riserva vuota.");
   requireAppliedEffectsMutation(await runEffectsMutation([operation],{
+    ...await initiativeRecoveryOptions(actor,expected),
     kind:"class-feature",label:featureId?getClassFeatureDefinition(featureId).name:"Implacabile",targetIds:[sourceId],sceneEpoch}));
 }
 
-export async function resolveMonkPrivilege(sourceId,featureId,instanceId) {
+export async function resolveMonkPrivilege(sourceId,featureId,instanceId,expected) {
   const sceneEpoch = currentSceneEpoch();
   const {monkHighLevelOperation} = await import("./monkDefenseCore.js");
   const [actor] = await OBR.scene.items.getItems([sourceId]);
   const operation = monkHighLevelOperation(actor,featureId,instanceId);
   if (!operation || !isCurrentSceneEpoch(sceneEpoch)) throw new Error("Verifica il privilegio, la condizione e il ki attuale.");
   const mutation = await runEffectsMutation([operation],{
+    ...(operation.requireEmpty?await initiativeRecoveryOptions(actor,expected):{}),
     kind:"class-feature",label:getClassFeatureDefinition(featureId).name,targetIds:[sourceId],sceneEpoch,
   });
   requireAppliedEffectsMutation(mutation);

@@ -46,6 +46,7 @@ import { PC_ATTACK_OUTCOME_LABELS, MAX_PC_ATTACK_EXTRAS, pcAttackPreview, pcAtta
   pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackWeaponBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackPactHint, pcAttackPactWeapon, pcAttackMagicArrow, pcAttackKiWeapon, fireSnakeStrike, pcAttackDefenseText,
   pcAttackRollBonus, pcAttackSaveDC } from "./pcAttackCore.js";
 import { STRIKE } from "./psiWarrior.js";
+import { initiativeFeature } from "./pcAttackInitiativeCore.js";
 import { speciesTeleportRuleId } from "./speciesTeleportCore.js";
 import { commandStrike, pushingAttack, adjustedRoll } from "./battleMaster.js";
 import { weaponCritical } from "./fighterCore.js";
@@ -1843,13 +1844,17 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         if(option.hpOffer && !option.disabledReason) offers.push([entry,option.hpOffer]);
       }
     }
-    const key=JSON.stringify([sourceId,offers.map(([e,label])=>[e.key,label]),busy,launchBusy,invalidated]);
+    const hpCount=offers.length;
+    if(!counter) for(const entry of presentation?.picker || []) {
+      if(initiativeFeature(entry.featureId) && featureForm(entry).offer) offers.push([entry,entry.label]);
+    }
+    const key=JSON.stringify([sourceId,hpCount,offers.map(([e,label])=>[e.key,label]),busy,launchBusy,invalidated]);
     if(key===hpOfferSignature) return;
     hpOfferSignature=key;
     box.hidden=!offers.length;
     box.replaceChildren();
     if(!offers.length) return;
-    box.append(node("strong",extra?"Samurai":"0 PF"));
+    box.append(node("strong",hpCount?(extra?"Samurai":"0 PF"):"Iniziativa"));
     for(const [entry,label] of offers){
       const button=node("button",label,"small");
       button.type="button";button.disabled=busy || launchBusy || invalidated;
@@ -2109,7 +2114,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const capitalized=text=>text?text.charAt(0).toUpperCase()+text.slice(1):"";
   // The values the GM entered, by feature: they survive a re-render (a live update, another entry and back).
   const draftsByActor=new Map();
-  let featureValues=new Map();
+  let featureValues=new Map(),initiativeRevision="";
   let damageCheck=null;
   function refreshDamageReview(entry,meta){
     if(getClassFeatureDefinition(entry.featureId)?.hpTrait?.kind!=="reduce") return;
@@ -4327,6 +4332,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // Without an action asked for, the runtime picked one (the last attack, else the first weapon).
     const switched=!!presentation && loaded.actionId!==undefined && loaded.actionId!==presentation.actionId;
     const beforeHp=presentation?.item?.metadata?.[META_KEY],afterHp=loaded.item?.metadata?.[META_KEY];
+    const revision=afterHp?.pcAttackState?.initiativeRecovery?.revision || "";
+    if(initiativeRevision!==revision) {
+      initiativeRevision=revision;
+      for(const id of featureValues.keys()) if(initiativeFeature(id)) featureValues.delete(id);
+      launchSignature="";
+    }
     if(beforeHp?.hp!==afterHp?.hp || beforeHp?.tempHp!==afterHp?.tempHp) featureValues.delete(LAST_STAND);
     if(beforeHp?.hp!==afterHp?.hp || beforeHp?.rageSaveDC!==afterHp?.rageSaveDC){
       featureValues.delete("barbaro-ira-implacabile");
