@@ -298,7 +298,10 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
   if (viaKinds.length) return turnActionViaForm(feature, viaKinds, state, canCamouflage);
   const noOpportunity = pcNoOpportunitySpec(feature.id);
   if (noOpportunity && (!noOpportunity.whileActive || (state.activeFeatureIds || []).includes(feature.id))) {
-    return noOpportunityForm(feature, noOpportunity, state);
+    const move=noOpportunityForm(feature,noOpportunity,state);
+    if(noOpportunity.whileActive && noOpportunity.reaction && reaction.inCombat && reaction.used)
+      move.disabledReason="Reazione già usata in questo round.";
+    return move;
   }
   const runtime = classFeatureRuntimeSupport(feature);
   if (pcAttackFeatureSpendable(feature)) return spendForm(feature, state);

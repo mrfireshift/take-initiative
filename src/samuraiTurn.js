@@ -5,6 +5,7 @@ import { resolveZeroHPUnconsciousAction, rollsDeathSaves, ZERO_HP_UNCONSCIOUS_TY
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { hasReactionUsed, reactionBlocked, reactionAppliedAt } from "./reactionTrackerCore.js";
 import { quickHPStateOf } from "./quickHpCore.js";
+import { readDeathSaves } from "./deathSaveCore.js";
 
 const metaOf=item=>item?.metadata?.[ID+"/meta"] || {};
 function active(meta) {
@@ -25,6 +26,8 @@ function automatic(meta) {
 export function canDelay(item) {
   const meta=metaOf(item), ids=automatic(meta);
   const conditions=active(meta).filter(c=>!ids.includes(c.id));
+  const saves=readDeathSaves(meta);
+  if(meta.hp===0 && (saves.successes || saves.failures || hasEffectiveCondition(conditions,"Stabile"))) return false;
   return rollsDeathSaves(meta) && meta.hpMax>0 && Number.isFinite(meta.hp) && !samuraiMarker(item)
     && !hasEffectiveCondition(conditions,"Morto") && !hasEffectiveCondition(conditions,"Incapacitato")
     && !hasReactionUsed(meta.conditions) && !reactionBlocked(meta.conditions);
@@ -38,13 +41,18 @@ function attackPatch(meta,next) {
   return {mode:"set",expected:expected(meta,"pcAttackState"),value};
 }
 
-export function startSamuraiTurn(item,turn,damage) {
+const turnGuards=turn=>["round","current","order"].map(field=>({key:ID+"/state",field,value:turn[field]}));
+
+export function startSamuraiTurn(item,turn,damage,shown) {
   const meta=metaOf(item), id=item.id, turnKey=currentInitiativeTurnKey(turn);
+  if(shown && (shown.turnKey!==turnKey || shown.hp!==meta.hp || shown.tempHp!==(meta.tempHp??0)))
+    throw new Error("Turno o PF cambiati. Ricontrolla il danno.");
   if (!turnKey || !canDelay(item)) throw new Error("Verifica iniziativa, reazione e condizioni del Samurai.");
   const operations=[];
   const old=meta.pcAttackState?.monkTurn;
   const next={turnKey,attacks:0,...(old?.turnKey===turnKey ? {suspended:old} : {})};
-  const fields={pcAttackState:attackPatch(meta,next),initiativeCard:assertField(meta,"initiativeCard")};
+  const fields={pcAttackState:attackPatch(meta,next),initiativeCard:assertField(meta,"initiativeCard"),
+    conditions:assertField(meta,"conditions")};
   if (meta.hp>0) {
     const amount=Number(damage), {hp,hpMax,tempHp}=quickHPStateOf(meta);
     if (!Number.isInteger(amount) || amount<hp+tempHp) throw new Error("Indica il danno effettivo che ti porta a 0 PF.");
@@ -61,17 +69,21 @@ export function startSamuraiTurn(item,turn,damage) {
   operations.push({type:"condition:add",targetIds:[id],conditionName:"Forza di Fronte alla Morte",
     options:{effectId:LAST_STAND,type:"automatic",sourceId:id,appliedAt:reactionAppliedAt(turn),expiry:{mode:"manual"},
       effectDetail:"Turno extra. Concludilo in Capacità prima di riprendere l’iniziativa."}});
-  return {operations,fields,sceneMetadataPreconditions:["round","current"].map(field=>({key:ID+"/state",field,value:turn[field]}))};
+  return {operations,fields,sceneMetadataPreconditions:turnGuards(turn)};
 }
 
-export function closeSamuraiTurn(item) {
+export function closeSamuraiTurn(item,turn,expectedMarker,expectedTurn) {
   const marker=samuraiMarker(item);
   if (!marker) throw new Error("Turno extra già concluso.");
   const meta=metaOf(item), id=item.id, state=meta.pcAttackState?.monkTurn;
-  const fields={hp:assertField(meta,"hp")};
+  const turnKey=currentInitiativeTurnKey(turn);
+  if((expectedMarker!==undefined && marker.id!==expectedMarker) || (expectedTurn!==undefined && turnKey!==expectedTurn))
+    throw new Error("Turno extra cambiato. Ricontrolla la capacità.");
+  const fields={hp:assertField(meta,"hp"),conditions:assertField(meta,"conditions")};
   const removals=[{itemId:id,instanceId:marker.id}];
   if (state?.turnKey===marker.appliedAt?.turnKey) {
-    fields.pcAttackState=attackPatch(meta,state.suspended);
+    // The tracker can already have moved on. Never restore counters belonging to a different turn.
+    fields.pcAttackState=attackPatch(meta,!turn || state.turnKey===turnKey?state.suspended:null);
     if (state.bonus==="spirit") {
       const current=meta.classFeatureState;
       const instances=(current?.instances || []).filter(c=>c.featureId!==SPIRIT);
@@ -85,5 +97,5 @@ export function closeSamuraiTurn(item) {
     operations.push({type:"condition:add",targetIds:[id],conditionName:"Privo di sensi",
       options:{type:ZERO_HP_UNCONSCIOUS_TYPE,expiry:{mode:"manual"}}},{type:"condition:automate",subjectIds:[id]});
   }
-  return {operations,metadataPatches:[{id,fields}]};
+  return {operations,metadataPatches:[{id,fields}],sceneMetadataPreconditions:turn?turnGuards(turn):[]};
 }

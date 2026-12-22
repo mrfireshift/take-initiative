@@ -1319,7 +1319,13 @@ for(const species of ["lucertoloide","lucertoloide-multiverso"]) for(const outco
     card.quickActions.push(action);
     const offered=action=>pcAttackActivationOptions({action,sourceItem:sceneItems[0],targetItem:sceneItems[1],outcome,turnState:sceneMetadata["com.thebigpicture.initiative/state"]}).find(o=>o.id===id);
     assert.ok(!offered(sword));
+    const turn=sceneMetadata["com.thebigpicture.initiative/state"];
+    turn.current=1;
+    assert.equal(offered(action)?.available,false);
+    turn.current=0;
     assert.ok(offered(action)?.available);
+    const counted=pcAttackActivationOptions({action,sourceItem:sceneItems[0],targetItem:sceneItems[1],outcome,turnState:turn,monkMode:"attack"});
+    assert.equal(counted.find(o=>o.id===id).available,false);
     const p=await runtime.getPcAttackPresentation("aria",action.id);
     const bite=(key,activations)=>runtime.executePcAttack({sourceId:"aria",actionId:action.id,targetId:"ghoul",sceneIdentity:p.sceneIdentity,
       expectedAction:p.action,expectedDefenses:{},outcome,componentAmounts:outcome==="hit"?{c1:6}:{},attackInstanceId:key,activations});
@@ -1329,6 +1335,8 @@ for(const species of ["lucertoloide","lucertoloide-multiverso"]) for(const outco
     assert.equal(meta("aria").tempHp,undefined);
     await assert.rejects(bite("twice",[{id},{id}]));
     const first=await bite("hungry",[{id}]);
+    assert.equal(meta("aria").pcAttackState.monkTurn.bonus,"jaws");
+    await assert.rejects(bite("again",[{id}]));
     assert.equal((await bite("hungry",[{id}])).duplicate,true);
     assert.equal(left(),species==="lucertoloide"?0:2);
     assert.equal(meta("aria").tempHp??0,outcome==="miss"?0:species==="lucertoloide"?2:3);

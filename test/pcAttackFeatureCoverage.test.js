@@ -618,3 +618,16 @@ test("B2 · le CD seguono la scheda e Scambio si può usare ancora mentre un alt
     }
   }
 });
+
+test("C · le 19 capacità del registro hanno un comando diretto in console",()=>{
+  const rows=audit.filter(r=>/^C[1-6]$/.test(r.lot));
+  assert.equal(new Set(rows.map(r=>r.featureId)).size,19);
+  const expected={C1:"Attiva",C2:"Cura",C3:"Registra morso",C4:"Resta a 1 PF",C5:"Riduci danni",C6:"Inizia turno extra"};
+  for(const {featureId,lot} of rows){
+    const feature=getClassFeatureDefinition(featureId),card=profile(feature);
+    const form=pcAttackFeatureForm(feature,{}, {card});
+    assert.equal(form.kind,"choice",featureId);
+    assert.equal(form.label,featureId==="barbaro-ira-implacabile"?"Conferma":expected[lot],featureId);
+    assert.equal(pcAttackFeatureEntries(card).find(e=>e.featureId===featureId)?.mode,"activate",featureId);
+  }
+});

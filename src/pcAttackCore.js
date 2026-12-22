@@ -1188,7 +1188,9 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
       : base.id===HARM ? mercyActivation(base,card,monkMode) : base;
     const effect = pcAttackActivationEffect(activation);
     const resources = activationResources(activation, card, state);
-    const reason = activation.id===INFECTION && (!naturalAttack(attack.id) || beastAttack(sourceItem,turnState?.round)?.id!==attack.id)
+    const jawsBlock=activation.biteId && (monkMode?"Scegli Attacco isolato per usare il morso come azione bonus."
+      :monkBonusPlan(sourceItem,turnState,activation.id)?.reason);
+    const reason = jawsBlock || (activation.id===INFECTION && (!naturalAttack(attack.id) || beastAttack(sourceItem,turnState?.round)?.id!==attack.id)
       ? "Serve un colpo con l’arma della Forma della Bestia."
       : activation.id===STRIKE && (attack.id===ARMS || attack.monkWeapon==="unarmed")
       ? "Il Colpo Psionico richiede un’arma."
@@ -1205,7 +1207,7 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
       : (activation.id===WOLF_TRIP && (wolfSizeBlocker(targetItem) || monkBonusPlan(sourceItem,turnState,WOLF_TRIP)?.reason ||
         (attack.spellAttack && "Serve un attacco con arma in mischia."))) ||
         maneuverBlocker(activation,sourceItem,turnState,monkMode) || activationBlocker(activation, { attack, sourceItem, targetItem, turn, uses, turnState, riderIds,
-      damageTypes: [...weaponTypes, ...damageTypes], resources, card, state, effect, outcome });
+      damageTypes: [...weaponTypes, ...damageTypes], resources, card, state, effect, outcome }));
     // The die is rolled once: it damages the target (damage) and/or a second creature (secondary). Inspiring Smite's dice
     // are a total of temporary hit points, never damage. An activation chosen before the roll deals its damage only if the
     // attack hits (Great Weapon Master's +10): on a miss it keeps only its bonus to the roll.
@@ -2045,6 +2047,13 @@ export function buildPcAttackMutation({
     attackInstanceId, chosenRiders, chosenExtras, secondaryItem, wovenSecondary: !!woven?.secondary, tempHpItems, burstItems,
     modeAmount, factor });
   const bonusManeuver=activationPlan.chosen.map(a=>getPcAttackActivation(a.id)).find(a=>a?.group==="manovra" && a.bonus);
+  const jaws=turn && activationPlan.chosen.find(a=>getPcAttackActivation(a.id)?.biteId);
+  if(jaws){
+    if(bonusManeuver || monk.next?.bonus) throw new Error("Azione bonus già usata.");
+    const bonus=monkBonusPlan(sourceItem,turnState,jaws.id);
+    if(bonus?.reason) throw new Error(bonus.reason);
+    monk.next={...(monk.next || bonus.next),bonus:bonus.next.bonus,immediate:false};
+  }
   const wolfTrip=turn && activationPlan.chosen.some(a=>a.id===WOLF_TRIP);
   if (wolfTrip) {
     if (bonusManeuver || monk.next?.bonus) throw new Error("Azione bonus già usata.");
@@ -2539,9 +2548,10 @@ export function buildPcAttackMutation({
         ...burstRows.filter((row) => row.change.changed && row.item.id !== sourceItem.id).map((row) => targetProfileAssert(row.item)),
       ],
       // A use counted per turn belongs to the turn the GM saw: a turn change before the commit refuses it.
-      ...((planar || foe.marking) && turn || newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || monk.markBonus || ((naturalAttack(attack.id) || isBlade(attack.id)) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" || hunterModes.includes(monkMode) || monkMode==="horde" || monkMode==="giant-killer" || monkMode==="slayer-counter" || monkMode==="companion" || monkMode==="with-companion" || distantMode(monkMode) || monk.next?.distant || monk.next?.distantSurge || dreadMode(monkMode) || monkMode==="stalker" || slayer.record ? { sceneMetadataPreconditions: [
+      ...((planar || foe.marking) && turn || newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || jaws || monk.markBonus || ((naturalAttack(attack.id) || isBlade(attack.id)) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" || hunterModes.includes(monkMode) || monkMode==="horde" || monkMode==="giant-killer" || monkMode==="slayer-counter" || monkMode==="companion" || monkMode==="with-companion" || distantMode(monkMode) || monk.next?.distant || monk.next?.distantSurge || dreadMode(monkMode) || monkMode==="stalker" || slayer.record ? { sceneMetadataPreconditions: [
         { key: STATE_KEY, field: "round", value: turnState?.round },
         { key: STATE_KEY, field: "current", value: turnState?.current },
+        ...(jaws?[{key:STATE_KEY,field:"order",value:turnState.order}]:[]),
       ] } : {}),
       history: { kind: PC_ATTACK_HISTORY_KIND, label, payload: { causality, damageComponents: structuredClone(damageComponents),
         ...(damageReactionRecords.length ? { damageReactions: structuredClone(damageReactionRecords) } : {}),

@@ -33,6 +33,8 @@ for(const feature of lot("C1")) test("C1 · "+feature.id,()=>{
     assert.equal(active.form.kind,"no-opportunity");
     assert.equal(active.form.reaction,true);
     assert.ok(!active.form.disabledReason);
+    const used=sample(feature,{reaction:{inCombat:true,used:true}},state);
+    assert.match(used.form.disabledReason,/Reazione/);
   } else assert.deepEqual(active.send().args,["pg","shift"]);
   assert.ok(sample(feature,{},{resources:state.resources}).form.disabledReason);
 });
@@ -77,6 +79,8 @@ for(const feature of lot("C4")) test("C4 · "+feature.id,()=>{
     assert.ok(sample(feature,{card,meta:{...meta,...changed}}).form.disabledReason);
   if(feature.speciesId){
     assert.equal(send().fn,"applySpeciesHpTrait");
+    const stable={...meta,conditions:{instances:[{id:"s",condition:"Stabile",active:true}]}};
+    assert.ok(sample(feature,{card,meta:stable}).form.disabledReason);
     assert.deepEqual(send().params,{sourceId:"pg",featureId:feature.id});
   }else{
     assert.match(form.note,/CD 10/);
@@ -103,4 +107,30 @@ for(const feature of lot("C5")) test("C5 · "+feature.id,()=>{
   assert.equal(manual.send({value:6,damage:8}).params.damage,8);
   assert.ok(sample(feature,{damagePreview,reaction:{inCombat:true,used:true}}).form.disabledReason);
   assert.ok(sample(feature,{damagePreview:{corrected:true}}).form.disabledReason);
+});
+
+test("C6 · danno necessario solo se mancano ancora i PF da sottrarre, conclusione dopo ricarica",async()=>{
+  const feature=lot("C6")[0];
+  const {currentInitiativeTurnKey}=await import("../src/turnBoundaryCore.js");
+  const turnState={order:["altro","pg"],current:0,round:2},turnKey=currentInitiativeTurnKey(turnState);
+  const card={characterBuild:[{classId:"guerriero",subclassId:"guerriero-samurai",level:18}]};
+  const get=(hp,instances=[])=>{
+    const meta={attitude:"pc",hp,hpMax:40,tempHp:hp?2:0,initiativeCard:card,conditions:{version:2,instances}};
+    return sample(feature,{card,meta,item:{id:"pg",metadata:{"com.thebigpicture.initiative/meta":meta}},turnState});
+  };
+  const draft=get(15);
+  assert.equal(draft.entry.mode,"activate");
+  assert.equal(draft.form.kind,"choice");
+  for(const damage of ["",16,57]) assert.ok(draft.send({damage}).error);
+  assert.deepEqual(draft.send({damage:18}).params,{sourceId:"pg",featureId:feature.id,damage:18,
+    expectedSamurai:{turnKey,hp:15,tempHp:2}});
+  const recorded=get(0);
+  assert.equal(recorded.form.fields.length,0);
+  assert.equal(Object.hasOwn(recorded.send({damage:18}).params,"damage"),false);
+  for(const hp of [0,5]){
+    const active=get(hp,[{effectId:feature.id,id:"extra",appliedAt:{turnKey}}]);
+    assert.equal(active.form.label,"Concludi turno extra");
+    assert.equal(active.send().fn,"finishSamuraiTurn");
+    assert.deepEqual(active.send().args,["pg","extra",turnKey]);
+  }
 });

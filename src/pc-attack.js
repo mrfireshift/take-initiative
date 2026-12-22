@@ -3,7 +3,8 @@ import { preySaveNote } from "./rangerSlayerDefense.js";
 import { askGame } from "./gameQuestion.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { hasCapability, spatial, words as platformWords } from "#platform";
-import { samuraiExtraTurn } from "./samuraiTurn.js";
+import { samuraiExtraTurn, samuraiMarker } from "./samuraiTurn.js";
+import { LAST_STAND } from "./classProgression.js";
 import { markDisadvantage, vigilantAvailable } from "./cavalier.js";
 import { BEGUILE } from "./classProgression.js";
 import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
@@ -1458,7 +1459,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       field("reason").textContent=option.available?option.warning || "":option.reason;
       field("options").hidden=!state.on;
       // On a miss only the activations used on the roll itself are listed.
-      row.hidden=draft.outcome==="miss" && !option.preRoll;
+      row.hidden=(!draft.outcome || draft.outcome==="miss") && !option.preRoll;
       // Poisoner's potent poison (lot F7-1): no damage to write on a passed save.
       field("amount").hidden=!state.on || !(option.damage || option.secondary || option.tempHp)
         || (option.id===INFECTION && state.choice!=="psychic")
@@ -1832,11 +1833,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const box=$("pc-attack-hp-options");
     if(!box) return;
     const offers=[];
-    if(presentation?.item?.metadata?.[META_KEY]?.hp===0 && !counter){
+    const extra=samuraiMarker(presentation?.item);
+    if((extra || presentation?.item?.metadata?.[META_KEY]?.hp===0) && !counter){
       for(const entry of presentation.picker || []){
         if(entry.mode!=="activate") continue;
         const def=getClassFeatureDefinition(entry.featureId);
-        if(def?.hpTrait?.kind!=="relentless" && def?.id!=="barbaro-ira-implacabile") continue;
+        if(def?.hpTrait?.kind!=="relentless" && def?.id!=="barbaro-ira-implacabile" && def?.id!==LAST_STAND) continue;
         const option=featureForm(entry);
         if(option.hpOffer && !option.disabledReason) offers.push([entry,option.hpOffer]);
       }
@@ -1847,7 +1849,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     box.hidden=!offers.length;
     box.replaceChildren();
     if(!offers.length) return;
-    box.append(node("strong","0 PF"));
+    box.append(node("strong",extra?"Samurai":"0 PF"));
     for(const [entry,label] of offers){
       const button=node("button",label,"small");
       button.type="button";button.disabled=busy || launchBusy || invalidated;
@@ -2205,7 +2207,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         ...(form.kinds?.includes("hide")?[sneakNote(presentation?.item,currentInitiativeTurnKey(presentation?.turnState))].filter(Boolean).map(note=>[note,""]):[]),
         ...(disabledReason?[[disabledReason,"warning"]]:[]),
         ...(spent && !disabledReason?[["Nessun uso rimasto.","warning"]]:[]),
-        ...(!["reference","reaction"].includes(form.kind) && reactionAlreadyUsed(definition)?[["Reazione già usata in questo round.","warning"]]:[])],
+        ...(!["reference","reaction"].includes(form.kind) && !form.disabledReason && !form.finishesTurn && reactionAlreadyUsed(definition)?[["Reazione già usata in questo round.","warning"]]:[])],
       blocked:!!disabledReason || spent,
       // Why Usa is off, beside it in the fixed row.
       blockReason:disabledReason || (spent?"Nessun uso rimasto.":""),
@@ -4047,7 +4049,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // On a miss the section stays only for the activations used on the roll (a bonus to hit); the extras need a hit,
     // or a passed save that still halves an arrow's damage.
     const damaging=hits(draft.outcome) || (!!resolved()?.saveHalf && draft.outcome==="passed");
-    const preRollOnMiss=draft.outcome==="miss" && activationOptions().some(option=>option.preRoll);
+    const preRollOnMiss=draft.outcome==="miss" ? activationOptions().some(option=>option.preRoll)
+      : !draft.outcome && activationOptions().some(option=>option.id.endsWith("-fauci-fameliche"));
     extrasSection.hidden=!damaging && !preRollOnMiss;
     if(!damaging) {if(wovenBox)wovenBox.hidden=true;ridersBox.hidden=true;}
     extrasBox.hidden=!damaging;addExtra.hidden=!damaging;
@@ -4271,6 +4274,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // Without an action asked for, the runtime picked one (the last attack, else the first weapon).
     const switched=!!presentation && loaded.actionId!==undefined && loaded.actionId!==presentation.actionId;
     const beforeHp=presentation?.item?.metadata?.[META_KEY],afterHp=loaded.item?.metadata?.[META_KEY];
+    if(beforeHp?.hp!==afterHp?.hp || beforeHp?.tempHp!==afterHp?.tempHp) featureValues.delete(LAST_STAND);
     if(beforeHp?.hp!==afterHp?.hp || beforeHp?.rageSaveDC!==afterHp?.rageSaveDC){
       featureValues.delete("barbaro-ira-implacabile");
       launchSignature="";

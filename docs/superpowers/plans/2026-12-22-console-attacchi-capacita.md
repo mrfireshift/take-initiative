@@ -409,9 +409,29 @@ Per verificare anche Collera della Natura, Abiurare Nemico, Scacciare gli Infede
 
 **Prove** `samurai.test.js`, `reactionHpIntegration.test.js`.
 
-- [ ] **Prima della modifica** — Distinguere danno ancora da registrare da danno già registrato. Verificare personaggio a 0 PF e turno extra già attivo.
-- [ ] **Intervento** — Usare il percorso del Samurai per iniziare l’extra con damage solo se necessario, poi finishSamuraiTurn. Rendere raggiungibile la conclusione dalla console senza avanzare arbitrariamente l’iniziativa.
-- [ ] **Verifica e commit C6** — Provare guarigione nel turno extra e permanenza a zero. Il turno originale riprende una volta sola. Verificare anche avanzamento concorrente, ricaricamento e registrazione del danno una volta.
+- [x] **Prima della modifica** — Distinguere danno ancora da registrare da danno già registrato. Verificare personaggio a 0 PF e turno extra già attivo.
+- [x] **Intervento** — Usare il percorso del Samurai per iniziare l’extra con damage solo se necessario, poi finishSamuraiTurn. Rendere raggiungibile la conclusione dalla console senza avanzare arbitrariamente l’iniziativa.
+- [x] **Verifica e commit C6** — Provare guarigione nel turno extra e permanenza a zero. Il turno originale riprende una volta sola. Verificare anche avanzamento concorrente, ricaricamento e registrazione del danno una volta.
+
+**Esito** — Provati danno al tavolo e già applicato, guarigione e permanenza a zero, riapertura, Annulla, cambio d’ordine a indice invariato e doppia chiusura. Il turno interrotto mantiene i suoi conteggi. Suite complete su Owlbear e VTT (8451 e 8459 superati). Entrambe le build riuscite.
+
+### Collaudo della fase C
+
+**Copertura** — `pcAttackFeatureCoverage.test.js` confronta 19 ID distinti del registro con i comandi visibili. Sono 17 rinvii alla scheda e 2 casi aggiuntivi. Insieme ad A e B sono stati trattati 195 dei 233 ID, di cui 30 dei 68 casi aggiuntivi.
+
+**Uso in console**
+
+- C1 e C2 usano i valori della singola edizione. Il movimento di Passo rapido durante la Mutazione consuma la reazione. Mani guaritrici mostra il destinatario prima di curare e rifiuta una selezione cambiata.
+- C3 propone Fauci fameliche sul Morso generato dal tratto, come attacco isolato con azione bonus. In Capacità si registra un morso risolto al tavolo. In combattimento i due percorsi condividono il controllo dell’azione bonus. Fuori combattimento il tavolo gestisce il turno.
+- C4 propone le alternative disponibili a 0 PF. Un successo del TS o Tenacia fanno rivalutare le altre opzioni. Dopo la stabilizzazione o l’inizio dei tiri contro morte non si apre un nuovo recupero.
+- C5 distingue la reazione prima della conferma del danno dalla restituzione dopo la conferma. La Cronologia collega la riduzione all’ultimo colpo. Se il danno ha portato a 0 PF e manca il totale, si indica anche la parte oltre lo zero. Senza Cronologia si possono indicare i danni a mano a PF positivi. Se il colpo ha già chiuso l’effetto che forniva i PF temporanei, usare Annulla e la riduzione preventiva.
+- C6 chiede i danni solo se il Samurai ha ancora PF. A turno extra aperto, anche dopo aver riaperto la console o essersi curati, «Concludi turno extra» chiude l’istanza mostrata. L’iniziativa resta sotto il controllo del tavolo.
+
+**Riproduzione nel VTT** — Con client e plugin VTT compilati, impostare `VTT_DIR` sulla radice del VTT se si usa una copia isolata. Eseguire `node scripts/probe-pc-attack-spells.mjs --hp` dalla radice del plugin. La prova in Chrome headless crea un server, una scena e un profilo temporanei. Copre i sei lotti, tastiera, annullamento della bozza, nome lungo, 380 × 560 e riapertura a 340 px. Ha superato il percorso anche con la patch cumulativa A–C applicata alla copia locale di sviluppo basata su `8a85f22b`.
+
+**Regressioni nel VTT** — Nella copia di integrazione sono passati anche i percorsi A e B dello stesso script, senza argomenti e con `--weapons`, `--choices` e `--choices --paladin`.
+
+**Revisione e verifiche** — La revisione indipendente ha portato a ulteriori prove sulle riserve temporanee, sulla riduzione dovuta a una magia, sui PF massimi, sullo stato del curante, sull’azione bonus, sui TS contro morte e sui cambiamenti del turno. Il commit di chiusura include queste ultime correzioni trasversali. Superate 613 prove mirate per configurazione sul ramo e 616 per configurazione nella copia di integrazione. Le suite complete di ciascun lotto sono state eseguite su copie isolate con il runner Windows a gruppi già presente nello sviluppo locale. Il runner resta esterno ai commit. Gli avvisi di build riguardano import e dimensioni dei pacchetti. Questa fase non pubblica il plugin e non interviene su `ti.lock`. La prova in stanza Owlbear resta prevista prima della pubblicazione.
 
 <a id="fase-d"></a>
 ## D · Mappa, prove e reazioni

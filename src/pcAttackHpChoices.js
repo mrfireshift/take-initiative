@@ -1,5 +1,9 @@
-import { planSpeciesHpTrait, speciesHpTraitAmount, speciesHealDice, speciesReductionRange, speciesReductionHint, reductionBlocker } from "./speciesHpTraitCore.js";
+import { planSpeciesHpTrait, speciesHpTraitAmount, speciesHealDice, speciesReductionRange, speciesReductionHint, reductionBlocker, speciesActionBlocker } from "./speciesHpTraitCore.js";
+import { monkBonusPlan } from "./monkTurn.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
+import { canDelay, samuraiMarker } from "./samuraiTurn.js";
+import { LAST_STAND } from "./classProgression.js";
+import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { RELENTLESS_RAGE_FEATURE_ID, rageSaveDC } from "./classFeatureReminderCore.js";
 import { pcNoOpportunitySpec } from "./pcAttackTurnActionViaCore.js";
 import { choiceForm, endForm, invalid, oneTarget, reactionBlock, selectChoice, spentPool, totalField } from "./pcAttackChoiceFields.js";
@@ -7,6 +11,23 @@ import { choiceForm, endForm, invalid, oneTarget, reactionBlock, selectChoice, s
 export function hpChoices(feature,state,context) {
   const {id,hpTrait:spec}=feature;
   const {card,meta={}}=context;
+  if(id===LAST_STAND){
+    const turnKey=currentInitiativeTurnKey(context.turnState);
+    const marker=samuraiMarker(context.item);
+    if(marker) return choiceForm("Concludi turno extra",[],
+      (meta.hp>0?"Hai recuperato PF. ":"Se resti a 0 PF perderai conoscenza. ")+"L’ordine di iniziativa resta invariato.",
+      (_,actor)=>({fn:"finishSamuraiTurn",args:[actor,marker.id,turnKey],done:"Turno extra concluso."}),
+      {hpOffer:"Concludi turno extra",finishesTurn:true});
+    const hp=meta.hp,tempHp=meta.tempHp??0;
+    const min=hp+tempHp;
+    return choiceForm("Inizia turno extra",hp>0?[totalField("damage","Danni effettivi da applicare",min,min+meta.hpMax-1)]:[],
+      (hp>0?"Indica il danno ancora da applicare che ti porta a 0 PF. ":"Danno già registrato. ")+
+        "Spendi la reazione. Al termine dell’extra concludilo da qui.",
+      (v,actor)=>({fn:"activateClassFeature",params:{sourceId:actor,featureId:id,expectedSamurai:{turnKey,hp,tempHp},
+        ...(hp>0?{damage:Number(v.damage)}:{})},done:"Turno extra iniziato."}),
+      {hpOffer:feature.name,resetOnTurn:["damage"],disabledReason:spentPool(state,id) || reactionBlock(context.reaction)
+        || (!turnKey?"Serve un turno in corso.":!canDelay(context.item)?"Verifica le condizioni e la reazione del Samurai.":"")});
+  }
   if(id===RELENTLESS_RAGE_FEATURE_ID){
     const dc=rageSaveDC(context.item);
     const pills=Array.isArray(meta.conditions)?meta.conditions:meta.conditions?.instances;
@@ -52,13 +73,14 @@ export function hpChoices(feature,state,context) {
         fn:"applySpeciesHpTrait",params:{sourceId,featureId:id,targetIds:ids.length?ids:[sourceId],
           ...(dice?{value:Number(v.value)}:{})},done:"Cura applicata."},
       {selectionTargets:true,includeSource:true,selfFallback:true,targetLabel:"Destinatario",
-        disabledReason:spent || (!ready?"Completa la scheda.":"")});
+        disabledReason:spent || speciesActionBlocker(meta) || (!ready?"Completa la scheda.":"")});
   }
   if(spec.kind==="temp" && spec.onHit){
     return choiceForm("Registra morso",[selectChoice("outcome","Morso al tavolo",[["hit","Colpito"],["miss","Mancato"]])],
       "In Attacchi dichiaralo sul Morso. Registra qui solo un morso esterno. Spendi un uso anche se manchi.",
       (v,sourceId)=>({fn:"applySpeciesHpTrait",params:{sourceId,featureId:id,hit:v.outcome==="hit"},done:"Morso registrato."}),
-      {disabledReason:spent || (meta?.hp===0?"Servono PF positivi.":"")});
+      {disabledReason:spent || speciesActionBlocker(meta) || monkBonusPlan(context.item,context.turnState,id)?.reason,
+        resetOnTurn:["outcome"]});
   }
   if(spec.kind==="shift"){
     // While shifted, Swiftstride still offers its movement on the same card.

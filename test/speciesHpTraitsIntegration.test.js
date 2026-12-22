@@ -224,6 +224,7 @@ test("Shifting: the pill and the temporary hit points of Beasthide (level + Con 
 });
 
 test("Hungry Jaws: a missed bite spends the use and leaves the hit points", async () => {
+  scene.metadata[STATE_KEY].current=scene.metadata[STATE_KEY].order.indexOf("ssa");
   await classFeatureRuntime.applySpeciesHpTrait({ sourceId: "ssa", featureId: "specie-lucertoloide-fauci-fameliche", hit: false });
   assert.equal(metaOf("ssa").hp, 40);
   assert.equal(uses("ssa", "specie-lucertoloide-fauci-fameliche-usi"), 0);
@@ -722,4 +723,25 @@ test("C5 · la riduzione conserva la fonte dei PF temporanei rimasti",async()=>{
   await waitForHistoryCount(1);
   await classFeatureRuntime.applySpeciesHpTrait({...params,value:6});
   assert.equal(metaOf("kael").tempHpSource,"pill");
+});
+
+test("C3 · un solo morso manuale per azione bonus anche con usi residui",async()=>{
+  metaOf("ssa").initiativeCard.species={id:"lucertoloide-multiverso"};
+  const bite=()=>classFeatureRuntime.applySpeciesHpTrait({sourceId:"ssa",featureId:"specie-lucertoloide-multiverso-fauci-fameliche",hit:false});
+  await assert.rejects(bite(),/turno/);
+  scene.metadata[STATE_KEY].current=scene.metadata[STATE_KEY].order.indexOf("ssa");
+  await bite();
+  await assert.rejects(bite(),/bonus/);
+  const [entry]=await waitForHistoryCount(1);
+  await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+  await bite();
+});
+test("C2 · Mani guaritrici richiede che la fonte possa agire, può curare un alleato a zero",async()=>{
+  const heal=()=>classFeatureRuntime.applySpeciesHpTrait({sourceId:"zar",featureId:"specie-aasimar-mani-guaritrici",targetIds:["grom"]});
+  metaOf("zar").hp=0;
+  await assert.rejects(heal());
+  metaOf("zar").hp=12;
+  await damage("grom",6);
+  await heal();
+  assert.equal(metaOf("grom").hp,5);
 });

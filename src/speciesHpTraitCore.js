@@ -89,6 +89,11 @@ export function speciesReductionHint(spec, card = {}) {
   return bonus === 0 ? spec.die : `${spec.die} ${bonus > 0 ? "+" : "−"} ${Math.abs(bonus)}`;
 }
 
+export function speciesActionBlocker(meta){
+  return meta?.hp===0 || hasEffectiveCondition(conditionInstances(meta),"Incapacitato")
+    ?"La creatura non può agire.":"";
+}
+
 export function reductionBlocker(meta,lastDamage){
   if(lastDamage?.endedSource) return "L’effetto dei PF temporanei è terminato. Annulla il danno e riducilo prima di registrarlo.";
   const pills=conditionInstances(meta);

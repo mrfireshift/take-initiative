@@ -2976,6 +2976,7 @@ test("C3 · il Morso mantiene la dichiarazione anche su Mancato",async()=>{
   const card={characterBuild:[{classId:"guerriero",level:5}],species:{id:"lucertoloide"},abilityModifiers:{con:2},quickActions:[action]};
   const f=fixture({card,attacker:{initiativeCard:card},action,actionId:action.id,turnState:ownTurn});
   await f.controller.ready; await f.select(["ghoul"]);
+  assert.equal(f.$("pc-attack-extras-section").hidden,false);
   const id="specie-lucertoloide-fauci-fameliche";
   const row=f.$("pc-attack-activations").querySelector('[data-activation-id="'+id+'"]');
   const box=activationField(row,"on"); box.checked=true; await box.emit("change");

@@ -129,7 +129,7 @@ import {
 } from "./groupRestCore.js";
 import { spellbookPreparation } from "./spellbookCatalog.js";
 import { getHistoryEntries } from "./history.js";
-import { planSpeciesHpTrait, SPECIES_HP_TRAIT_KINDS, speciesHpTraitAmount, speciesDamageReview, speciesReductionRange, reductionBlocker } from "./speciesHpTraitCore.js";
+import { planSpeciesHpTrait, SPECIES_HP_TRAIT_KINDS, speciesHpTraitAmount, speciesDamageReview, speciesReductionRange, reductionBlocker, speciesActionBlocker } from "./speciesHpTraitCore.js";
 import { planSpeciesTeleport } from "./speciesTeleportCore.js";
 import { normalizeEffectSaveReminders } from "./effectSaveReminderCore.js";
 import { linkCompanion } from "./rangerCompanionBond.js";
@@ -1425,6 +1425,10 @@ async function applySpeciesHpTraitResolved({
   if (!currentSource || !targetItem) throw classFeatureError("target-required");
   const sourceMeta = currentSource.metadata?.[META_KEY] || {};
   const targetMeta = targetItem.metadata?.[META_KEY] || {};
+  if(feature.speciesId && (spec.kind==="heal" || spec.onHit)){
+    const reason=speciesActionBlocker(sourceMeta);
+    if(reason) throw new Error(reason);
+  }
   const review = spec.kind === SPECIES_HP_TRAIT_KINDS.REDUCE
     ? speciesDamageReview(await getHistoryEntries(),targetId,targetMeta) : null;
   const lastDamage=review?.lastDamage;
@@ -1488,6 +1492,8 @@ async function applySpeciesHpTraitResolved({
     spent: speciesTraitSpent(feature, profile, beforeState, activation.state),
   };
   const kind = hpChanged ? SPECIES_HP_TRAIT_HISTORY_KIND : "class-feature";
+  const jaws=spec.onHit && monkBonusPlan(currentSource,turnState.state,feature.id);
+  if(jaws?.reason) throw new Error(jaws.reason);
   const reaction = classFeatureReactionSpend(feature, currentSource, turnState.state);
   if(review && reaction.alreadyUsed) throw new Error("Reazione già usata in questo round.");
   const mutation = await runEffectsMutation(
@@ -1509,9 +1515,12 @@ async function applySpeciesHpTraitResolved({
       label,
       targetIds: itemIds,
       sceneEpoch: originEpoch,
+      ...(jaws?{sceneMetadataPreconditions:["round","current","order"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       metadataPatches: [{
         id: sourceItem.id,
         fields: {
+          ...(jaws?{pcAttackState:{mode:"set",expected:metadataFieldExpectation(sourceMeta,"pcAttackState"),
+            value:{...sourceMeta.pcAttackState,version:1,monkTurn:jaws.next}}}:{}),
           ...(review?{tempHp:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"tempHp")},
             conditions:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"conditions")}}:{}),
           [CLASS_FEATURE_STATE_FIELD]: {
@@ -2397,12 +2406,12 @@ export async function useStormOmen(sourceId,targetId,choice) {
     eventId:createInstanceId(),facts:{cue:"roll"}}).catch(error=>console.warn("[rune] presagio",error));
 }
 
-export async function finishSamuraiTurn(sourceId) {
+export async function finishSamuraiTurn(sourceId,expectedMarker,expectedTurn) {
   const sceneEpoch=currentSceneEpoch();
-  const [actor]=await OBR.scene.items.getItems([sourceId]);
-  const {operations,metadataPatches}=closeSamuraiTurn(actor);
+  const [[actor],turn]=await Promise.all([OBR.scene.items.getItems([sourceId]),currentTurnState()]);
+  const {operations,metadataPatches,sceneMetadataPreconditions}=closeSamuraiTurn(actor,turn.state,expectedMarker,expectedTurn);
   requireAppliedEffectsMutation(await runEffectsMutation(operations,{
-    kind:"class-feature",label:"Concluso turno extra del Samurai",targetIds:[sourceId],metadataPatches,sceneEpoch}));
+    kind:"class-feature",label:"Concluso turno extra del Samurai",targetIds:[sourceId],metadataPatches,sceneMetadataPreconditions,sceneEpoch}));
 }
 
 export async function syncRangerCompanion(sourceId,sceneEpoch=currentSceneEpoch()) {
@@ -3126,6 +3135,7 @@ export async function activateClassFeature({
   renewInstanceId = "",
   weaponId = "",
   requireInactive = false,
+  expectedSamurai,
   expectedWhisperCost,
   checkTotal,
   armorRecipient,
@@ -3919,7 +3929,7 @@ export async function activateClassFeature({
       casterIds: [sourceItem.id],
     });
   }
-  const lastStand=feature.id===LAST_STAND ? startSamuraiTurn(sourceItem,turnState.state,damage) : null;
+  const lastStand=feature.id===LAST_STAND ? startSamuraiTurn(sourceItem,turnState.state,damage,expectedSamurai) : null;
   if (lastStand) {
     if (!reaction.applies || reaction.alreadyUsed) throw new Error(reaction.message || "Serve la reazione del Samurai.");
     Object.assign(metadataPatches[0].fields,lastStand.fields);
