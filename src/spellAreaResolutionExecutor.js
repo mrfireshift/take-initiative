@@ -654,7 +654,32 @@ function hpEntries({ command, items, allItems = items, spell, prismaticSprayPlan
         ...(reactionRecords.length ? { reactionRecords } : {}),
       };
     })
-    .filter((entry) => entry.change.changed || resolveSharedHpGroup(allItems, entry.item.id).memberIds?.length > 1);
+    .filter((entry) => entry.change.changed || entry.reactionRecords?.some(r=>r.reactionId==="aura-of-guardian")
+      || resolveSharedHpGroup(allItems, entry.item.id).memberIds?.length > 1);
+}
+
+// The Paladin may already be in the area. Keep the protected target's saving throw and
+// effects there, and add an independent damage intent to the Paladin's own hit.
+function transferGuardianDamage(entries,allItems,reactions) {
+  const transfers=(reactions || []).filter(r=>r.reactionId==="aura-of-guardian");
+  const records=entries.flatMap(e=>e.reactionRecords || []);
+  for (const {reactorId,targetId} of transfers) {
+    const item=allItems.find(i=>i.id===reactorId);
+    const record=records.find(r=>r.reactionId==="aura-of-guardian" && r.reactorId===reactorId && r.id===targetId);
+    if (!item || !trackedHP(item) || reactorId===targetId || !(record?.amount>0) ||
+        transfers.some(r=>r.reactorId!==reactorId && r.targetId===targetId) ||
+        transfers.filter(r=>r.reactorId===reactorId).length!==1)
+      return "Verifica PF, danno e bersaglio dell’Aura del Guardiano.";
+    const meta=itemMeta(item);
+    const prior=entries.find(e=>e.item.id===reactorId);
+    if (prior && prior.change.mode!==QUICK_HP_MODES.DAMAGE) return "Verifica gli effetti sul Guardiano.";
+    const change=calculateQuickHPChange({mode:QUICK_HP_MODES.DAMAGE,value:(prior?.change.requested ?? 0)+record.amount,
+      hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp,deathSaveDamage:takesDeathSaveDamage(meta)});
+    if (prior) {
+      prior.change={...prior.change,...change,guardianRequested:record.amount};
+    } else entries.push({item,outcome:"",change});
+  }
+  return "";
 }
 
 // CAP-HP-BRANCH (hpBranchSpellRules.js): for each creature, the pills and the death its hit points decide, read
@@ -2586,6 +2611,8 @@ async function buildPlan(command, runtime) {
     spell,
     prismaticSprayPlan: resolution.prismaticSpray,
   });
+  const guardianError=transferGuardianDamage(entries,allItems,command?.hp?.damageReactions);
+  if (guardianError) return {valid:false,errors:[{code:"guardian-damage",message:guardianError}]};
   if (foe) warPatch=foe.turnPatch(entries,warPatch);
   // CAP-RELATION: Life Transference's two rows in place of a damage on the target: the caster's damage, the whole roll
   // with no defense, then the healing it gives (spellHpRelationCore.js).

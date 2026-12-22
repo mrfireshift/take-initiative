@@ -229,6 +229,10 @@ function protectedTargets(entry, reactor, attacker, targets, distance) {
   if (entry.attackerRangeMeters !== null && entry.protects !== "other") {
     if (within(distance, reactor, attacker, entry.attackerRangeMeters) === false) return [];
   }
+  if (entry.id==="aura-of-guardian") {
+    const level=metaOf(reactor).initiativeCard?.characterBuild?.find(c=>c.classId==="paladino")?.level;
+    return targets.filter(t=>t.id!==reactor.id && within(distance,reactor,t,level>=18?9:3)===true);
+  }
   if (entry.id==="spirit-shield") return targets.filter(target=>target.id!==reactor.id && within(distance,reactor,target,9)===true);
   if (["cloud-rune","runic-shield","protective-field"].includes(entry.id))
     return targets.filter(target=>target.id===reactor.id ? entry.id!=="runic-shield"
@@ -243,7 +247,8 @@ function protectedTargets(entry, reactor, attacker, targets, distance) {
       return targets.filter((target) => target.id !== reactor.id && friendly(reactor, target)
         && within(distance, reactor, target, entry.rangeMeters) === true);
     case "other":
-      if (!attacker || !hostile(reactor, attacker) || within(distance, reactor, attacker, entry.attackerRangeMeters) !== true) return [];
+      if (!attacker || (entry.id!=="rebuke-the-violent" && !hostile(reactor, attacker))
+        || within(distance, reactor, attacker, entry.attackerRangeMeters) !== true) return [];
       return targets.filter((target) => target.id !== reactor.id
         && !(entry.unlessProtectedHasFeature && hasEnabledFeature(target, entry.featureIds))).slice(0, 1);
     default:

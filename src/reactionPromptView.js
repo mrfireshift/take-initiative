@@ -5,6 +5,7 @@
 // - "before" (decision D2, soft stop): shown when the GM picks an outcome that allows it; Registra counts as Ignora.
 // - "after": shown once Registra is applied (Hellish Rebuke); it closes when the GM picks the next outcome.
 // The same event on the same draft does not come back once answered (section 5.1, point 7).
+import { paladinSpellDC } from "./paladinTurning.js";
 import { theftDC } from "./spellTheft.js";
 import { ID } from "./constants.js";
 import { tideChoices, redirectChoices, reactionCandidates, reactionEventSignature, withReactionPromptMuted } from "./reactionCandidatesCore.js";
@@ -26,7 +27,7 @@ const DISMISSED_LIMIT = 64;
 
 // The candidates of one phase, with the lots wired. Pure.
 // skip: the keys of candidates already taken (lot R3b: a damage reaction already on the draft is not offered again).
-export function reactionPromptCandidates({ event = null, items = [], state = null, options = undefined, distance = null, skip = [], monsterReactions = null } = {}, phase = "before") {
+export function reactionPromptCandidates({ event = null, items = [], state = null, options = undefined, distance = null, skip = [], monsterReactions = null, violentDamage = 0 } = {}, phase = "before") {
   if (!event) return [];
   const skipped = new Set(Array.isArray(skip) ? skip : []);
   const events = Array.isArray(event) ? event : [event];
@@ -35,6 +36,13 @@ export function reactionPromptCandidates({ event = null, items = [], state = nul
   for (const entry of events) {
     for (const candidate of reactionCandidates(entry, { items, state, options, distance, monsterReactions }).candidates) {
       if (candidate.timing !== phase || !REACTION_PROMPT_LOTS.includes(candidate.lot) || seen.has(candidate.key) || skipped.has(candidate.key)) continue;
+      if (candidate.reactionId==="rebuke-the-violent") {
+        if (!Number.isSafeInteger(violentDamage) || violentDamage<1) continue;
+        const card=items.find(i=>i.id===candidate.reactorId)?.metadata?.[META_KEY]?.initiativeCard;
+        const dc=paladinSpellDC(card);
+        candidate.violentDamage=violentDamage;
+        candidate.short="TS Saggezza"+(dc?" CD "+dc:"")+" · "+violentDamage+" radiosi, metà se superato";
+      }
       if (candidate.reactionId==="skirmisher" && entry.movement?.[candidate.reactorId])
         candidate.short=entry.movement[candidate.reactorId]+" senza AdO";
       const cloud=candidate.reactionId==="cloud-rune";
@@ -293,9 +301,9 @@ export function createReactionPrompt(box, {
         tail.addEventListener("change",()=>{useButton.disabled=busy || !tail.value;});
       }
       let stormSave=null;
-      if (candidate.stormChoice) {
+      if (candidate.stormChoice || candidate.violentDamage) {
         stormSave=element("select");
-        stormSave.setAttribute?.("aria-label","TS Tempesta Furibonda");
+        stormSave.setAttribute?.("aria-label",candidate.violentDamage?"TS Intimorire i Violenti":"TS Tempesta Furibonda");
         for (const [value,name] of [["","TS…"],["failed","Fallito"],["passed","Superato"]]) {
           const option=element("option",name);
           option.value=value;
@@ -305,6 +313,7 @@ export function createReactionPrompt(box, {
         stormSave.addEventListener("change",()=>{useButton.disabled=busy || !stormSave.value;});
       }
       useButton.addEventListener("click", () => { void use(tail ? {...candidate,tailRoll:Number(tail.value),tailTotal:total.value===""?null:Number(total.value)}
+        : candidate.violentDamage ? {...candidate,violentSave:stormSave.value}
         : stormSave ? {...candidate,stormSave:stormSave.value}
         : redirect ? {...candidate,redirectId:redirect.value} : candidate); });
       const muteButton = element("button", "Non chiedere più", "reaction-prompt-mute");

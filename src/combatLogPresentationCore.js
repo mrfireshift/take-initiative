@@ -398,6 +398,7 @@ function hpTargetLine(target, event = null) {
   // Avvisi di reazione, lot R3b (decision E5): the reactions that changed an attack's damage, under a key of their own.
   const reasons = [...(Array.isArray(event?.payload?.reactions) ? event.payload.reactions : []),
     ...(Array.isArray(event?.payload?.damageReactions) ? event.payload.damageReactions : []),
+    ...(Array.isArray(event?.payload?.hitRetaliations) ? event.payload.hitRetaliations : []),
     ...(Array.isArray(event?.payload?.wildRetribution) ? event.payload.wildRetribution : [])]
     .filter((record) => stringValue(record?.id) && stringValue(record.id) === stringValue(target?.id))
     .map((record) => stringValue(record.text))

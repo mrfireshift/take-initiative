@@ -9,7 +9,7 @@ import { SPELL_BOARD_TOKEN_META_KEY } from "./spellBoardTokenCore.js";
 import { attackDefensesFor, componentDamageAfterDefense, damageDefenseFor, damageDefensesForItem, mergeDamageDefenses, profileDamageDefensesForItem,
   EVASION_DEFENSE, evasionAppliesTo, evasionFactor, evasionForItem, withResistanceBypass, withSpellDamageResistance,
   HEAVY_ARMOR_MASTER_NAME, heavyArmorInputs } from "./damageDefensesCore.js";
-import { adjustForDamageReactions, damageReactionAppliesTo, defenseWithReactionResistance } from "./damageReactionCore.js";
+import { guardianDamage, adjustForDamageReactions, damageReactionAppliesTo, defenseWithReactionResistance } from "./damageReactionCore.js";
 
 export const BOSS_ACTION_STATE_FIELD = "bossActionState";
 // The seam drawing kept on the map (Cucitura del Non-Luogo): { sourceId, actionInstanceId } of its boss and use.
@@ -404,7 +404,7 @@ export function buildBossActionMutation({
     ? adjustForDamageReactions({components,inputs:defendedInputs,factor,reactions:reactionsOnTarget}).records.map(record=>({id:targetItem.id,...record})) : [];
   const heavyArmorRecord = heavy?.reduction?.amount > 0 ? {name:HEAVY_ARMOR_MASTER_NAME,...heavy.reduction}
     : heavy?.off ? {name:HEAVY_ARMOR_MASTER_NAME,off:true} : null;
-  const requestedDamage = damageComponents.reduce((sum,c)=>sum+c.amount,0);
+  const requestedDamage = guardianDamage(damageReactionRecords,targetItem.id,damageComponents.reduce((sum,c)=>sum+c.amount,0));
   const sourceMeta = sourceItem.metadata?.[META_KEY] || {};
   const targetMeta = targetItem.metadata?.[META_KEY] || {};
   let change = null;
@@ -719,7 +719,7 @@ export function buildBossActionGroupMutation({
       expectedDefenses === undefined ? undefined : expectedDefenses?.[target.id] || {},markedIds.includes(target.id),{reactions:targetReactions});
     if (targetReactions.length) groupReactionRecords.push(...adjustForDamageReactions({components:componentsFor(target),inputs,factor,reactions:targetReactions})
       .records.map((record)=>({id:target.id,...record})));
-    const requestedDamage = damageComponents.reduce((sum,component)=>sum+component.amount,0);
+    const requestedDamage = guardianDamage(groupReactionRecords,target.id,damageComponents.reduce((sum,component)=>sum+component.amount,0));
     const meta = target.metadata?.[META_KEY] || {};
     const change = calculateQuickHPChange({value:requestedDamage,hp:meta.hp,hpMax:meta.hpMax,tempHp:meta.tempHp,deathSaveDamage:takesDeathSaveDamage(meta)});
     changes.push({targetId:target.id,targetName:target.name || target.id,outcome,change});

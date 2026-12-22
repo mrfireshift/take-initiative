@@ -155,3 +155,37 @@ test("BA9b7 · dopo il risucchio si applica il d6 di forza con le difese del mos
   assert.deepEqual(own[0].hpIntents.map(r=>r.mode),["heal","damage"]);
   assert.equal(p.options.history.payload.wildRetribution[0].roll,5);
 });
+
+test("P7c · ritorsione su un mostro dopo il risucchio, minimo 1 e controllo dell’incapacità",async()=>{
+  const {appendHitRetaliations}=await import("../src/ancestralVengeance.js");
+  const actor=source();
+  actor.metadata[META].hp=400;
+  const action={...ice,execution:{...ice.execution,drain:{component:"cold"}}};
+  const subclassId="paladino-giuramento-di-conquista";
+  const card={characterBuild:[{classId:"paladino",subclassId,level:15}],abilityModifiers:{cha:-1}};
+  const victim={id:"dars",metadata:{[META]:{initiativeCard:card}}};
+  const attack=()=>{
+    const p=plan({sourceItem:actor,action});
+    appendHitRetaliations(p,actor,[{item:victim,outcome:"hit"}],1);
+    return p;
+  };
+  const p=attack();
+  const own=p.operations.flatMap(op=>op.updates||[]).filter(row=>row.itemId===actor.id);
+  assert.equal(own.length,1);
+  assert.equal(own[0].hp,400+p.drain.healed-1);
+  assert.deepEqual(own[0].hpIntents.map(r=>r.mode),["heal","damage"]);
+  victim.metadata[META].conditions=[{name:"Paralizzato"}];
+  assert.ok(!attack().vengeance);
+  victim.metadata[META].conditions=[];
+  card.characterBuild[0].level=14;
+  assert.ok(!attack().vengeance);
+  card.characterBuild[0].level=15;
+  card.classFeaturesConfigured=true;
+  card.enabledClassFeatureIds=[];
+  assert.ok(!attack().vengeance);
+  card.classFeaturesConfigured=false;
+  delete card.abilityModifiers;
+  const manual=attack();
+  assert.ok(!manual.vengeance);
+  assert.match(manual.options.history.payload.hitRetaliations[0].text,/Carisma/);
+});

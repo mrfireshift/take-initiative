@@ -188,6 +188,7 @@ import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { primalForms } from "./rangerPrimalBeast.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
+import { CONQUERING } from "./paladinConquest.js";
 import { ABJURE } from "./paladinVengeance.js";
 import { VINES } from "./paladinAncients.js";
 import { turningNote, paladinSpellDC } from "./paladinTurning.js";
@@ -3246,6 +3247,10 @@ function buildTurnCreaturesControls(feature, { legacyTurnUndead = false } = {}) 
   note.textContent = legacyTurnUndead
     ? "Dopo aver risolto al tavolo i TS Saggezza e Distruggere Non Morti, seleziona soltanto i fallimenti non distrutti. Tipo, vista, udito, GS e danni restano manuali."
     : turningNote(feature.id,profile) || "Seleziona le creature che hanno fallito il TS Saggezza.";
+  if (feature.id===CONQUERING) {
+    const dc=paladinSpellDC(profile);
+    note.textContent="Creature visibili entro 9 m. TS Saggezza"+(dc?" CD "+dc:"")+". Seleziona solo i fallimenti. Ripetono a fine turno.";
+  }
 
   const failedTargets = classFeatureButton(
     legacyTurnUndead ? "Marca fallimenti" : "Applica ai fallimenti selezionati",
@@ -4099,7 +4104,12 @@ function renderClassFeatures() {
           || fighterExpansionCoverage(feature) || barbarianExpansionCoverage(feature) || rogueExpansionCoverage(feature) || rangerExpansionCoverage(feature);
         const intervention = [PROTECT, INVEST, REBUKE].includes(invocationRuleId(feature));
         // Keep rule text and the short operational hint in one place. Only live state belongs in the heading.
-        const guidance = revisedNote || coverage?.notes;
+        const automaticOath = {
+          "protective-spirit":"A fine turno, sotto metà dei PF e senza incapacità, recuperi 1d6 + metà del livello da Paladino.",
+          guardian:"Quando una creatura nell’aura subisce danni, scegli la reazione per prendere i danni al suo posto.",
+          "hit-retaliation":"Quando subisci un colpo senza essere incapacitato, l’attaccante subisce danni psichici pari al tuo modificatore di Carisma, minimo 1."
+        }[runtimeSupport.adapter];
+        const guidance = revisedNote || coverage?.notes || automaticOath;
         if (intervention || feature.id===RELENTLESS_RAGE_FEATURE_ID) {
           const status = document.createElement("small");
           status.className = "class-feature-runtime-status";
@@ -4504,7 +4514,7 @@ function renderClassFeatures() {
             appendFeatureControl(buildUnsettlingWordsControls(feature));
           } else if (adapter === "turn-undead") {
             appendFeatureControl(buildTurnUndeadControls(feature));
-          } else if (adapter === "turn-creatures") {
+          } else if (adapter === "turn-creatures" || feature.id===CONQUERING) {
             appendFeatureControl(buildTurnCreaturesControls(feature));
           } else if (adapter === "universal-speech") {
             appendFeatureControl(buildUniversalSpeechControls(feature));
@@ -4922,7 +4932,7 @@ function renderClassFeatures() {
                 : `${feature.name} attivata.`,
           ));
           // Some reviewed actions are resolved only by another console.
-          if (!revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
+          if (!automaticOath && !revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
             appendFeatureControl(activate);
           }
         }

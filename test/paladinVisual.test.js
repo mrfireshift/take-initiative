@@ -394,7 +394,11 @@ test("reactions: Rebuke the Violent from its prompt on whoever did the damage; t
   const { useReactionFeature } = await import("../src/reactionFeatureRuntime.js");
   scene.metadata = { ...scene.metadata, [`${ID}/state`]: { order: ["redemption", "ogre"], current: 1, round: 1 } };
   events.length = 0; rested("redemption"); selection = ["wolf"];
-  assert.equal((await useReactionFeature({ sourceId: "redemption", featureId: REBUKE, visualTargetIds: ["ogre"] })).ok, true);
+  const before=meta("ogre").hp;
+  const response=await useReactionFeature({ sourceId: "redemption", featureId: REBUKE, visualTargetIds: ["ogre"],
+    violentDamage:5,violentSave:"passed" });
+  assert.ok(response.ok,response.message);
+  assert.equal(meta("ogre").hp,before-2);
   await until(() => events.length === 1);
   assert.deepEqual([events[0].casterId, events[0].targetIds, clips(events[0])], ["redemption", ["ogre"], ["f-scorn-radiant-A"]]);
   events.length = 0; rested("redemption"); selection = ["ally"];

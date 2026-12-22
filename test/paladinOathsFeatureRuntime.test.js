@@ -151,12 +151,11 @@ test("le aure di 7° livello crescono al 18° e segnano solo gli alleati", () =>
 
 test("le capacità non rappresentabili restano carte o aspettano una primitiva", () => {
   for (const id of [
-    "paladino-giuramento-di-conquista-aura-di-conquista",
-    "paladino-giuramento-di-redenzione-aura-del-guardiano",
     "paladino-giuramento-di-redenzione-emissario-di-redenzione",
   ]) {
     assert.equal(classFeatureIsReferenceOnly(feature(id)), true, id);
   }
+  assert.ok(classFeatureRuntimeSupport(feature("paladino-giuramento-di-redenzione-aura-del-guardiano")).ready);
   // Difesa Gloriosa: usi pari al Carisma, sbloccata da P1 (massimo dai modificatori della card).
   assert.equal(classFeatureRuntimeSupport(feature("paladino-giuramento-di-gloria-difesa-gloriosa")).ready, true);
 });

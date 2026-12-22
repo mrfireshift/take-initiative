@@ -16,7 +16,7 @@ const text = (value, limit = 120) => String(value ?? "").trim().slice(0, limit);
 const halfDown = (value) => Math.floor(Math.max(0, Number(value) || 0) / 2);
 
 // The effect kinds a damage reaction may have in the catalog.
-export const DAMAGE_REACTION_KINDS = Object.freeze(["halve", "reduce", "reduce-roll", "resistance"]);
+export const DAMAGE_REACTION_KINDS = Object.freeze(["halve", "reduce", "reduce-roll", "resistance", "transfer"]);
 
 // A reduction of the damage roll, not of one creature's damage (Cutting Words).
 export const isDamageRollReaction = (reaction) => reactionTriggerEntry(reaction?.reactionId)?.effect?.kind === "reduce-roll";
@@ -139,12 +139,25 @@ export function adjustForDamageReactions({ components = [], inputs = {}, factor 
         ? { caughtType: rows[0].type } : {}),
       text: `${reaction.label} di ${reaction.reactorName}: −${taken}` });
   }
+  for (const reaction of list.filter(r=>r.kind==="transfer")) {
+    records.push({reactionId:reaction.reactionId,reactorId:reaction.reactorId,
+      text:"Aura del Guardiano · danno trasferito a "+reaction.reactorName});
+  }
   const resistanceTypes = new Set();
   for (const reaction of list.filter((entry) => entry.kind === "resistance")) {
     for (const component of rows) if (covers(reaction, component.type)) resistanceTypes.add(component.type);
     records.push({ reactionId: reaction.reactionId, reactorId: reaction.reactorId, text: `${reaction.label} di ${reaction.reactorName}: resistenza` });
   }
   return { active: true, inputs: adjusted, factor: "full", resistanceTypes: [...resistanceTypes], records };
+}
+
+// The recipient takes only the damage left after the original target's defenses.
+export function guardianDamage(records,targetId,amount) {
+  const transfer=records.find(r=>r.reactionId==="aura-of-guardian" && r.id===targetId);
+  if (!transfer) return amount;
+  transfer.amount=amount;
+  transfer.text+=" · "+amount+" danni";
+  return 0;
 }
 
 // A type's defense with a reaction's resistance on top: a resistance does not stack, an immunity stays, a vulnerability
@@ -176,5 +189,5 @@ export function spellDamageWithReactions({ parts = [], factor = "full", defenseF
     const own = defenseFor(type) || null;
     value += componentDamageAfterDefense(total, adjusted.factor, resisted.has(type) ? defenseWithReactionResistance(own) : own);
   }
-  return { value, records: adjusted.records };
+  return { value:guardianDamage(adjusted.records,undefined,value), records: adjusted.records };
 }

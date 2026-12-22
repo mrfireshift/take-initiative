@@ -3,7 +3,7 @@ import { struckTargets } from "./consoleImpactCore.js";
 import { agathysVisual, fireShieldVisual, retributionVisual } from "./partySecondary.js";
 import OBR, { buildImage } from "@owlbear-rodeo/sdk";
 import { committedHpFor, sharedHpCommittedUpdates } from "./sharedHpViewCore.js";
-import { appendVengeance, appendWildRetribution } from "./ancestralVengeance.js";
+import { appendVengeance, appendHitRetaliations, hitRetaliationVisuals, appendGuardianDamage } from "./ancestralVengeance.js";
 import { ID, EFFECT_SAVE_REMINDER_NOTICE_CHANNEL } from "./constants.js";
 import { getInitiativeCard, saveInitiativeCard } from "./initiativeCards.js";
 import { sanitizeBossActionBinding, bossSpellReferenceIds } from "./bossActionProfileCore.js";
@@ -310,7 +310,7 @@ export function createBossActionRuntime({
     const reactors=await api.scene.items.getItems(ids);
     if(!scope.isCurrent()) throw new Error("Scena cambiata: riapri la console Boss.");
     plan.reactorIds=[];
-    const spiritContext=reactions.some(r=>r.reactionId==="spirit-shield") ? await loadReactionSceneContext(api) : null;
+    const spiritContext=reactions.some(r=>r.reactionId==="spirit-shield" || r.reactionId==="aura-of-guardian") ? await loadReactionSceneContext(api) : null;
     if (spiritContext && !scope.isCurrent()) throw new Error("Scena cambiata. Verifica gli Spiriti Protettori.");
     for(const reaction of reactions) {
       const reactorItem=reactors.find(item=>item.id===reaction?.reactorId) || null;
@@ -318,6 +318,7 @@ export function createBossActionRuntime({
         damageRecords:plan.options?.history?.payload?.damageReactions || [], reactions,
         operationId:`${actionInstanceId}:${reaction?.reactorId}:${reaction?.reactionId}`});
       if(!spend.ok) throw new Error(spend.message);
+      if (reaction.reactionId==="aura-of-guardian") appendGuardianDamage(plan,reactorItem);
       plan.operations.push(...spend.operations, ...deflectOperations(plan,reactions,reactorItem,reaction,scope.turnState,missileTarget));
       if(spend.operations.length) plan.reactorIds.push(reactorItem.id);
     }
@@ -423,7 +424,7 @@ export function createBossActionRuntime({
             await spendBossDamageReactions(plan,request.damageReactions,scope,actionInstanceId,
               request.mode==="ranged" && action.execution?.attack?.type==="weapon" ? targetId : "");
         }
-        if (plan.causality?.attack) appendWildRetribution(plan,scope.item,(plan.causality.targets || []).map(row=>({
+        if (plan.causality?.attack) appendHitRetaliations(plan,scope.item,(plan.causality.targets || []).map(row=>({
           item:group ? targetItems.find(item=>item.id===row.id) : targetItem,outcome:row.outcome,
         })),scope.round);
         // Strappare la Cucitura: the drawings of the seam it tears go once the tear is committed.
@@ -447,15 +448,19 @@ export function createBossActionRuntime({
           error.message="Lo stato è cambiato prima del commit. Riapri l’azione e verifica bersaglio, esito e risorse.";
         throw error;
       }
-      let warnings=(plan.options.history?.payload?.wildRetribution || []).map(row=>row.text);
+      let warnings=[...(plan.options.history?.payload?.wildRetribution || []),
+        ...(plan.options.history?.payload?.hitRetaliations || [])].map(row=>row.text);
       if (plan.teleportBlocked) warnings.push("Nemesi degli Incantatori · teletrasporto fallito.");
       // Post-commit projections run once per damaged creature; they never mutate canonical HP.
       const damaged=group
         ? [...(plan.vengeance?[plan.vengeance]:[]),...plan.changes.filter(row=>row.change?.changed).map(row=>({item:targetItems.find(item=>item.id===row.targetId),change:row.change}))]
         : [...(plan.vengeance?[plan.vengeance]:[]),...(plan.change?.changed ? [{item:targetItem,change:plan.change}] : []),...(plan.extraChanges || [])];
+      damaged.push(...(plan.guardianChanges || []));
       if(result.duplicate!==true && scope.isCurrent()) {
         announceImpacts([...struckTargets(plan.causality?.targets),...damaged.map(row=>row.item?.id)],scope.epoch);
-        // An attack roll that hit (one creature, or each of a group's): the Barbarian's Retribution answers.
+        for (const visual of hitRetaliationVisuals(plan,actionInstanceId))
+          void Promise.resolve().then(()=>emitFeature({...visual,sceneEpoch:scope.epoch}))
+            .catch(error=>console.warn("[boss] feature visual:",error?.message || error));
         if(plan.causality?.attack) for(const row of plan.causality.targets || []) {
           const struck=group?targetItems.find(item=>item.id===row.id):targetItem;
           const retribution=retributionVisual(scope.item.id,struck,row.outcome,actionInstanceId);
@@ -499,6 +504,7 @@ export function createBossActionRuntime({
       draft.result={...result,damageComponents:plan.damageComponents,manualText:plan.manualText,warnings,
         outcome:manualRegistration?"":request.outcome || "",
         target:targetItem?{id:targetItem.id,name:targetItem.name || targetItem.id}:null,
+        attackDamage:plan.change?.requested ?? 0,
         hpChange:plan.change?{before:plan.change.hp,after:(targetItem?committedHpFor(result,targetItem.id):null) ?? plan.change.afterHP,hpMax:plan.change.hpMax,
           ...(plan.change.tempHp || plan.change.afterTempHp?{tempBefore:plan.change.tempHp,tempAfter:plan.change.afterTempHp}:{})}:null,
         ...(!group && plan.conditions?.length?{conditions:plan.conditions.map(entry=>entry.condition)}:{}),

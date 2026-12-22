@@ -3379,7 +3379,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const result=await useReactionFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
         monster:candidate.source==="monster",label:candidate.label,visualTargetIds:reactionVisualTargetIds(candidate,sourceId),
         tailRoll:candidate.tailRoll,tailTotal:draft?.outcome==="critical"?null:candidate.tailTotal,
-        stormChoice:candidate.stormChoice,stormSave:candidate.stormSave});
+        stormChoice:candidate.stormChoice,stormSave:candidate.stormSave,
+        violentDamage:candidate.violentDamage,violentSave:candidate.violentSave});
       if(!result.ok){setStatus(result.message,"error");return;}
       if (candidate.tailRoll && (draft!==pendingAttack || draft?.targetId!==candidate.reactorId)) {
         setStatus(result.message+" · Bersaglio cambiato, verifica l’esito.","warn");return;
@@ -3392,7 +3393,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const downgrade=reactionTriggerEntry(candidate.reactionId)?.effect?.kind==="downgrade-critical" && draft?.outcome==="critical";
       if(downgrade){if(draft.assassin)draft.assassin.negated=true;draft.outcome="hit";renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();}
       // After the damage or the miss (lot R3c): the rule, its dice and save are rolled at the table.
-      const said=candidate.tailRoll || candidate.stormChoice?result.message:downgrade?"Il critico diventa Colpito.":candidate.timing==="after"?candidate.rule:`${reactionPromptEffectText(candidate,reactionPromptContext().items)}.`;
+      const said=candidate.tailRoll || candidate.stormChoice || candidate.violentSave?result.message:downgrade?"Il critico diventa Colpito.":candidate.timing==="after"?candidate.rule:`${reactionPromptEffectText(candidate,reactionPromptContext().items)}.`;
       setStatus(`${candidate.reactorName} · ${candidate.label}: reazione segnata. ${said}`,"ok");
     } catch(error) {setStatus(String(error?.message || error),"error");}
     finally {reactionsBusy=false;renderTargetReactions();scheduleRefresh();}
@@ -3861,6 +3862,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         outcomes.querySelector('[data-outcome="miss"]')?.click();
         setStatus("Manovra Protettrice spesa. Registra il mancato.","ok");
       },sourceId);
+      else if (effect.kind==="transfer") line.append(node("span","danno al Paladino senza altre riduzioni","damage-reaction-effect"));
       else if (effect.kind==="resistance") line.append(node("span","resistenza a questo danno","damage-reaction-effect"));
       else if(Number.isInteger(effect.perSlotLevel)) {
         const select=node("select");select.setAttribute("aria-label",`Slot speso per ${row.label}`);select.disabled=busy;
@@ -4514,7 +4516,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     await refresh(operation);
     render();
     // The reactions after the damage (Hellish Rebuke), on the creatures read again.
-    if(lifecycle.isCurrent(operation)) reactionPrompt.showAfter({...promptContext,items:reactionPromptContext().items,state:presentation?.turnState || null});
+    if(lifecycle.isCurrent(operation)) reactionPrompt.showAfter({...promptContext,violentDamage:result.attackDamage,items:reactionPromptContext().items,state:presentation?.turnState || null});
   },{commit:true}));
   function chooseManeuverTarget() {maneuverDraft.targetId=maneuverTarget.value;const entry=currentEntry();if(entry?.mode==="maneuver")renderManeuver(entry);}
   maneuverTarget?.addEventListener("change",chooseManeuverTarget);

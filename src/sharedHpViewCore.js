@@ -23,6 +23,12 @@ export function sharedHpIntent(entry, eventId = "shared-hp-preview") {
 
 export function sharedHpIntents(entry, eventId = "shared-hp-preview") {
   const intent = sharedHpIntent(entry, eventId);
+  if (entry.change.guardianRequested>0) {
+    const {guardianRequested,...own}=entry.change;
+    own.requested-=guardianRequested;
+    return [...sharedHpIntents({...entry,change:own},eventId),
+      {...intent,amount:guardianRequested,eventId:eventId+":guardian:"+entry.item.id}];
+  }
   if (entry.change.primaryRequested === undefined) return [intent];
   // A primary hit and its area are independent applications, even when the
   // primary and secondary targets use the same pool.

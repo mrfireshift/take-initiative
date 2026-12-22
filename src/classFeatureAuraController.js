@@ -24,6 +24,7 @@ import {
   mergeClassFeatureAuraReminderMetadata,
   planClassFeatureAuraReminder,
 } from "./classFeatureAuraReminderCore.js";
+import { CONQUEST } from "./paladinConquest.js";
 import { NIMBUS } from "./paladinAura.js";
 import { nimbusVisuals } from "./partySecondary.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
@@ -352,7 +353,9 @@ async function reconcileClassFeatureAuras({ reason = "event", force = false } = 
     requested = true;
     return;
   }
-  const auras = collectedAuras;
+  // Resolve overlapping Conquest auras in descending damage order. Only the strongest applies.
+  const conquestDamage=a=>a.featureId===CONQUEST ? a.triggerPolicy.triggers[0].resolutionData.suggestedAmount : 0;
+  const auras = collectedAuras.slice().sort((a,b)=>conquestDamage(b)-conquestDamage(a));
   const order = Array.isArray(sceneMetadata?.[STATE_KEY]?.order)
     ? sceneMetadata[STATE_KEY].order
     : [];
@@ -473,6 +476,8 @@ async function reconcileClassFeatureAuras({ reason = "event", force = false } = 
       initiativeState: sceneMetadata?.[STATE_KEY] || {},
       itemsById: byId,
       areaPosition: center,
+      priorConquestTargets: aura.featureId===CONQUEST ? newTriggerNotices
+        .filter(n=>n.spellId===CONQUEST).flatMap(n=>n.targets.map(t=>t.id)) : [],
       priorNimbusTargets: aura.featureId===NIMBUS ? newTriggerNotices
         .filter(n=>n.spellId===NIMBUS).flatMap(n=>n.targets.map(t=>t.id)) : [],
     });

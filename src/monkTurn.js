@@ -1,3 +1,5 @@
+import { PEACE } from "./paladinRedemption.js";
+import { invincibleConqueror } from "./paladinConquest.js";
 import { ENMITY, SOUL, swornEnemy } from "./paladinVengeance.js";
 import { animalTurn, coordinated, storm } from "./revisedAnimalTurn.js";
 import { AIM } from "./rogueAim.js";
@@ -45,7 +47,7 @@ const FLURRY = "monaco-ki-raffica-di-colpi";
 import { ZEALOUS } from "./zealot.js";
 import { WILD_REPEAT } from "./barbarianWild.js";
 import { PULSE } from "./stormHerald.js";
-const BONUS = new Map([[ENMITY,"enmity"],[TIDE,"tide"],[NATURES_VEIL,"veil"],[PLANAR,"planar"],[ETHEREAL,"ethereal"],[PREY,"prey"],[GHOST_WALK,"ghost"],[ELEGANT,"elegant"],[DETAILS,"details"],[STUDY,"study"],[HAND,"mageHand"],[TRICK,"distract"],["ladro-furfante-mani-veloci","hands"],["ladro-azione-scaltra","cunning"],["ranger-svanire","vanish"],["ranger-revised-svanire","vanish"],["ranger-revised-passo-veloce","fleet"],["ladro-pianificatore-maestro-di-tattiche","tactics"],
+const BONUS = new Map([[PEACE,"peace"],[ENMITY,"enmity"],[TIDE,"tide"],[NATURES_VEIL,"veil"],[PLANAR,"planar"],[ETHEREAL,"ethereal"],[PREY,"prey"],[GHOST_WALK,"ghost"],[ELEGANT,"elegant"],[DETAILS,"details"],[STUDY,"study"],[HAND,"mageHand"],[TRICK,"distract"],["ladro-furfante-mani-veloci","hands"],["ladro-azione-scaltra","cunning"],["ranger-svanire","vanish"],["ranger-revised-svanire","vanish"],["ranger-revised-passo-veloce","fleet"],["ladro-pianificatore-maestro-di-tattiche","tactics"],
   [AIM,"aim"],[ZEALOUS,"zealous"],[PULSE,"stormAura"],[WILD_REPEAT,"wildSurge"],[WOLF_TRIP,"wolf"],[EAGLE_SPIRIT,"eagle"],["barbaro-ira","rage"],[BULWARK,"bulwark"],[ADEPT,"leap"],[POWER,"recover"],[SOUL_POWER,"recover"],[PSI_TELEPORT,"psiTeleport"],[GIANT,"giant"],[FROST,"frost"],[HILL,"hill"],[STORM,"storm"],[SPIRIT,"spirit"],[BOND,"bond"],[SECOND_WIND,"windHeal"],[ARMS,"astral"],[VISAGE,"astral"],[AWAKENED,"astral"],[ARC,"arc"],[SHIELD,"light"],[SHOT,"shot"],[SHARPEN,"sharpen"],[SHADOW_STEP,"shadow"],[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
 const has = (card,id) => getEnabledClassFeatures(card).some(f => f.id === id);
 const martial = card => card.monkEquipment === "martial" && has(card,"monaco-arti-marziali");
@@ -110,6 +112,7 @@ export function canCountAttacks(card) {
 }
 
 export function monkAttackLimit(card,item=null,attack=null,state={}) {
+  if (invincibleConqueror(item)) return 3;
   if (attack?.id===ARMS && (!state.attacks || state.allAstral) && astralState(item).awake) return 3;
   const level = id => characterClassLevel(card.characterBuild,id);
   const fighter = level("guerriero");

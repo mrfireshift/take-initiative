@@ -1,3 +1,4 @@
+import { CONQUEST } from "./paladinConquest.js";
 import { ANGEL, angelSave } from "./paladinVengeance.js";
 import { CLASS_FEATURE_AURA_META_KEY } from "./classFeatureAuraCore.js";
 import { characterClassLevel } from "./classFeatureCore.js";
@@ -81,6 +82,7 @@ export function planClassFeatureAuraReminder({
   auraItem = null,
   desiredTargetIds = [],
   priorNimbusTargets = [],
+  priorConquestTargets = [],
   initiativeState = null,
   itemsById = new Map(),
   areaPosition = null,
@@ -91,7 +93,7 @@ export function planClassFeatureAuraReminder({
     auraMetadata.triggerRuntime,
   );
   // A single transformation can cover several battles. Do not reuse the previous battle's save ids.
-  if (aura?.featureId===ANGEL && Array.isArray(initiativeState?.order) && !initiativeState.order.length) {
+  if ((aura?.featureId===ANGEL || aura?.featureId===CONQUEST) && Array.isArray(initiativeState?.order) && !initiativeState.order.length) {
     const runtime=normalizeSpellZoneTriggerRuntime({sequence:previousRuntime.sequence});
     return {changed:JSON.stringify(runtime)!==JSON.stringify(previousRuntime),resetBattle:true,
       baseRuntime:previousRuntime,runtime,newActivations:[],notices:[]};
@@ -121,6 +123,7 @@ export function planClassFeatureAuraReminder({
     candidateIds: uniqueIds([...desiredTargetIds, ...previousRuntime.memberIds]),
     reactionUsed,
   });
+  if (priorConquestTargets.length) suppressedTargetIdsByTrigger["conquista-inizio-turno"]=priorConquestTargets;
   if (priorNimbusTargets.length) suppressedTargetIdsByTrigger["nube-sacra-danni-inizio-turno"]=priorNimbusTargets;
   const triggerPlan = planSpellZoneTriggers({
     rule: {

@@ -2,6 +2,8 @@ import { renewalState, pushAway } from "./warlockCombat.js";
 import { warlockPact } from "./warlockPact.js";
 import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
+import { VIOLENT } from "./paladinRedemption.js";
+import { CONQUERING, CONQUEROR } from "./paladinConquest.js";
 import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
@@ -2590,6 +2592,38 @@ export async function usePsiPower(sourceId,id) {
   if (id===MIND) await refreshConditionLabels([sourceId]);
 }
 
+export async function rebukeViolent(sourceId,targetId,damage,save) {
+  if (!Number.isSafeInteger(damage) || damage<1 || !["passed","failed"].includes(save))
+    throw new Error("Conferma i danni inflitti a un’altra creatura e il TS Saggezza.");
+  const sceneEpoch=currentSceneEpoch();
+  const [{creatureCanReact},{planReactionFeatureSpend},items,{state}]=await Promise.all([
+    import("./reactionCandidatesCore.js"),import("./reactionFeatureRuntime.js"),
+    OBR.scene.items.getItems([sourceId,targetId]),currentTurnState()]);
+  const source=items.find(i=>i.id===sourceId),target=items.find(i=>i.id===targetId);
+  if (!source || !state?.order?.length || !creatureCanReact(source)) throw new Error("Serve una reazione disponibile.");
+  if (!target || target.layer!=="CHARACTER" || target.attachedTo || sourceId===targetId ||
+      !(await idsWithinMetersOf(sourceId,[targetId],9,true)).length) throw new Error("Seleziona l’attaccante entro 9 m.");
+  if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+  const eventId=classFeatureStateOperationId("rebuke");
+  const spend=planReactionFeatureSpend({reactorItem:source,initiativeState:state,operationId:eventId,
+    reaction:{featureId:VIOLENT,reactionId:"rebuke-the-violent",reactorId:sourceId}});
+  if (!spend.ok) throw new Error(spend.message);
+  const amount=save==="passed"?Math.floor(damage/2):damage;
+  const updates=amount ? wildDamage(target,amount,"radiant",eventId) : [];
+  const operations=[...spend.operations];
+  if (updates.length) operations.push({type:"hp:set",updates});
+  const label="Intimorire i Violenti · TS "+(save==="passed"?"superato":"fallito")+" · "+
+    (updates[0]?.hpIntent.amount ?? 0)+" danni radiosi";
+  const result=requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",label,
+    sourceId,targetIds:[sourceId,targetId],commandId:eventId,correlationId:eventId,
+    sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:state[field]}))}));
+  if (isCurrentSceneEpoch(sceneEpoch) && !result?.duplicate) {
+    await refreshConditionLabels([sourceId,targetId]);
+    void emitMatchedClassFeatureVisual({featureId:VIOLENT,casterId:sourceId,targetIds:[targetId],eventId,sceneEpoch});
+  }
+  return label;
+}
+
 export async function resolveStormFury(sourceId,targetId,choice,save) {
   const sceneEpoch=currentSceneEpoch();
   const [{creatureCanReact},items,{round,turnKey,state}]=await Promise.all([
@@ -3306,6 +3340,7 @@ export async function activateClassFeature({
   const recoverSlot=feature.id===BOLSTER && choiceId==="recupero-slot";
   if (recoverSlot) feature={...feature,trackingMode:"instant"};
   const adapter = String(feature?.runtimeSupport?.adapter || "").trim();
+  if (adapter==="hit-retaliation") throw new Error("La ritorsione si applica al colpo nelle console PG e Boss.");
   // Trasformazioni, lotto W2a: the form chosen in the console, on the pill, then the activation as usual. From the
   // character sheet (no form) the pill stays a label, with the same duration (lotto W6).
   const timedWithoutForm = !featureOverride && !transformationForm && transformationTemplateOf(feature)
@@ -3449,7 +3484,8 @@ export async function activateClassFeature({
       paymentMode: prepared.mode,
     };
   }
-  if (!featureOverride && (adapter === "turn-undead" || adapter === "turn-creatures")) {
+  if (!featureOverride && (adapter === "turn-undead" || adapter === "turn-creatures" ||
+    (feature.id===CONQUERING && mode==="no-targets"))) {
     const prepared = adapter === "turn-undead"
       ? prepareTurnUndeadFeatureActivation({
         feature,
@@ -3527,6 +3563,12 @@ export async function activateClassFeature({
     targetIds,
     profile.characterBuild,
   ));
+  if (feature.id===CONQUERING && feature.trackingMode==="active") {
+    const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
+    const selected=await OBR.scene.items.getItems(resolvedTargetIds);
+    if (selected.some(target=>pcAttackTargetConditionImmune(target,"Spaventato",sourceItem)))
+      throw new Error("Bersaglio immune alla paura. Seleziona solo i fallimenti validi.");
+  }
   const immuneAbjuration=feature.id===ABJURE && choiceId==="immune";
   if (feature.id===ABJURE) {
     if (immuneAbjuration) feature={...feature,name:feature.name+" · immune",effectPlan:null,
@@ -3580,7 +3622,7 @@ export async function activateClassFeature({
     const meta=sourceItem.metadata[META_KEY];
     if (!Number.isFinite(meta.hp) || !(meta.hpMax>0)) throw new Error("Inserisci i PF del Ranger.");
   }
-  if (presence || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -3726,10 +3768,10 @@ export async function activateClassFeature({
     sourceItem.name,
     profile.characterBuild,
   ));
-  if (feature.id===TWIST || feature.id===VINES) for (const pill of additions) {
+  if (feature.id===TWIST || feature.id===VINES || feature.id===CONQUERING) for (const pill of additions) {
     if (!pill.saveReminder) continue;
     const {dcSource,...reminder}=pill.saveReminder;
-    const dc=feature.id===VINES ? paladinSpellDC(profile) : rangerSpellDC(profile);
+    const dc=feature.id===TWIST ? rangerSpellDC(profile) : paladinSpellDC(profile);
     pill.saveReminder=dc===null ? reminder : {...reminder,dc};
   }
   if (presence) for (const pill of additions) {
@@ -4016,7 +4058,7 @@ export async function activateClassFeature({
     ).catch(error=>console.warn("[samurai] concentrazione",error));
   }
   const showRogue = !panacheFailed && !studyFailed && (feature.id !== SPELL_THIEF || feature.trackingMode === "active");
-  if (!classFeatureMutation.duplicate && showRogue && !resistedTwist && !escapedVines && !immuneAbjuration && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
+  if (!classFeatureMutation.duplicate && showRogue && !resistedTwist && !escapedVines && !immuneAbjuration && !(feature.id===CONQUERING && choiceId==="no-targets") && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
     void emitActivationVisual({
       featureId: feature.id,
       sourceId: sourceItem.id,

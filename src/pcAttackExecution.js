@@ -26,7 +26,7 @@ import { theftProfile } from "./spellTheft.js";
 import { mockeryFacts } from "./mockeryFacts.js";
 import { featureScores, strikesOnCue } from "./featureScores.js";
 import { directionFor } from "./spellDirection.js";
-import { appendVengeance, appendWildRetribution } from "./ancestralVengeance.js";
+import { appendVengeance, appendHitRetaliations, hitRetaliationVisuals, appendGuardianDamage } from "./ancestralVengeance.js";
 import { pcAttackBreathAction, pcAttackResolvedAction, pcAttackOutcomesFor } from "./pcAttackCore.js";
 import { PC_ATTACK_BREATH_PREFIX } from "./pcAttackBreathId.js";
 import { getInitiativeCard, saveInitiativeCard } from "./initiativeCards.js";
@@ -314,7 +314,7 @@ export function createPcAttackRuntime({
   async function spendDamageReactions(reactions,plan,scope,missileTarget="",attack=false) {
     const ids=[...new Set(reactions.map(reaction=>String(reaction?.reactorId || "")).filter(Boolean))];
     const reactors=ids.length?await api.scene.items.getItems(ids):[];
-    const spiritContext=reactions.some(r=>r.reactionId==="spirit-shield") ? await loadReactionSceneContext(api) : null;
+    const spiritContext=reactions.some(r=>r.reactionId==="spirit-shield" || r.reactionId==="aura-of-guardian") ? await loadReactionSceneContext(api) : null;
     if (spiritContext && !scope.isCurrent()) throw new Error("Scena cambiata. Verifica gli Spiriti Protettori.");
     for(const reaction of reactions) {
       const reactorItem=reactors.find(item=>item.id===reaction?.reactorId) || null;
@@ -322,6 +322,7 @@ export function createPcAttackRuntime({
         damageRecords:plan.options?.history?.payload?.damageReactions || [], reactions,
         operationId:`${plan.options?.commandId || "attack"}:${reaction?.reactorId}:${reaction?.reactionId}`});
       if(!spend.ok) throw new Error(spend.message);
+      if (reaction.reactionId==="aura-of-guardian") appendGuardianDamage(plan,reactorItem);
       plan.operations.push(...spend.operations, ...deflectOperations(plan,reactions,reactorItem,reaction,scope.turnState,missileTarget));
       if(spend.operations.length) plan.labelTargetIds=[...new Set([...(plan.labelTargetIds || []),reactorItem.id])];
     }
@@ -507,7 +508,7 @@ export function createPcAttackRuntime({
         if ((animalReaction || retaliation || counter) && !reaction?.spent) throw new Error("Reazione non disponibile.");
         if ((forcedReaction || plan.causality.cavalier) && reaction?.alreadyUsed) throw new Error("Reazione già usata.");
         if (pcAttackOutcomesFor(pcAttackResolvedAction(action,request.spellId,request.attackMode)).includes("miss"))
-          appendWildRetribution(plan,scope.item,[{item:targetItem,outcome:request.outcome}],scope.turnState?.round);
+          appendHitRetaliations(plan,scope.item,[{item:targetItem,outcome:request.outcome}],scope.turnState?.round);
         draft={decisionKey,plan,reaction,options:{...plan.options,...(bossLinkResisted.length?{bossLinkResisted}:{}),
           sharedHp:request.sharedHp || {},sceneIdentity:request.sceneIdentity || scope.scene.sceneIdentity,sceneEpoch:scope.epoch}};
         drafts.set(attackInstanceId,draft);
@@ -536,6 +537,9 @@ export function createPcAttackRuntime({
         if(recoil) animateCantrip({...recoil,scope});
         const lash=fireShieldVisual(scope.item.id,targetItem,plan.causality.attack?.range,request.outcome,attackInstanceId);
         if(lash) animateCantrip({...lash,scope});
+        if (scope.isCurrent()) for (const visual of hitRetaliationVisuals(plan,attackInstanceId))
+          void Promise.resolve().then(()=>emitFeature({...visual,sceneEpoch:scope.epoch}))
+            .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
         const retribution=scope.isCurrent()?retributionVisual(scope.item.id,targetItem,request.outcome,attackInstanceId):null;
         if(retribution) void Promise.resolve().then(()=>emitFeature({...retribution,sceneEpoch:scope.epoch}))
           .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));
@@ -647,7 +651,7 @@ export function createPcAttackRuntime({
       }
       const warnings=[];
       // Post-commit projections run once; they never mutate canonical HP.
-      const damaged=[...(plan.vengeance?[plan.vengeance]:[]),...(plan.change?.changed?[{item:targetItem,change:plan.change}]:[]),
+      const damaged=[...(plan.guardianChanges || []),...(plan.vengeance?[plan.vengeance]:[]),...(plan.change?.changed?[{item:targetItem,change:plan.change}]:[]),
         ...(plan.secondaryChange?.changed?[{item:plan.secondaryItem,change:plan.secondaryChange}]:[]),
         ...(plan.burstChanges || []).map(row=>({item:row.item,change:row.change}))];
       if(result.duplicate!==true && scope.isCurrent()) for(const row of damaged) {
@@ -676,7 +680,8 @@ export function createPcAttackRuntime({
         ...(plan.causality.vampiricBite?{vampiricBite:{...plan.causality.vampiricBite}}:{}),
         tempHp:(plan.tempHpChanges || []).map(row=>({id:row.item.id,name:row.item.name || row.item.id,before:row.change.tempHp,after:row.change.afterTempHp})),
         ...(plan.forcedAttack && !result.duplicate ? {forcedAttack:plan.forcedAttack}:{}),
-        followUps:[...(plan.followUps || []),...(plan.options.history?.payload?.wildRetribution || []).map(row=>row.text)],cantrip:plan.causality.cantrip ? structuredClone(plan.causality.cantrip) : null,
+        followUps:[...(plan.followUps || []),...(plan.options.history?.payload?.wildRetribution || []).map(row=>row.text),
+          ...(plan.options.history?.payload?.hitRetaliations || []).map(row=>row.text)],cantrip:plan.causality.cantrip ? structuredClone(plan.causality.cantrip) : null,
         spell:plan.causality.spell ? structuredClone(plan.causality.spell) : null,
         manualRemainder:plan.options?.history?.payload?.manualRemainder || "",conditions:(plan.causality.conditionsApplied || []).map(entry=>entry.condition),
         ...(draft.reaction?{reaction:{...draft.reaction}}:{}),
@@ -684,6 +689,7 @@ export function createPcAttackRuntime({
         // The readied spell this attack released (lot T6d of docs/STUDIO_AZIONI_DI_TURNO.md).
         ...(plan.causality.readiedRelease?{readiedRelease:{...plan.causality.readiedRelease}}:{}),
         target:{id:targetItem.id,name:targetItem.name || targetItem.id},
+        attackDamage:plan.change?.requested ?? 0,
         ...(plan.causality.weaponCantrip?{weaponCantrip:structuredClone(plan.causality.weaponCantrip)}:{}),
         ...(plan.secondaryChange?{secondary:{id:plan.secondaryItem.id,name:plan.secondaryItem.name || plan.secondaryItem.id,
           before:plan.secondaryChange.hp,after:plan.secondaryChange.afterHP}}:{}),
@@ -818,7 +824,7 @@ export function createPcAttackRuntime({
         targetIds:reachedIds,eventId:attackInstanceId,scope,
         ...(directionFor(plan.causality.cantrip?.spellId)?.elemental ? {facts:{outcomes:Object.fromEntries(plan.rows.map(row=>[row.item.id,row.outcome]))}} : {})});
       const warnings=[];
-      if(result.duplicate!==true && scope.isCurrent()) for(const row of plan.changes) {
+      if(result.duplicate!==true && scope.isCurrent()) for(const row of [...plan.changes,...(plan.guardianChanges || [])]) {
         try {warnings.push(...(await postDamage({item:row.item,change:row.change,result,sceneEpoch:scope.epoch,
           sceneIdentity:scope.scene.sceneIdentity,isCurrent:scope.isCurrent,sourceId:scope.item.id}) || []));}
         catch(error) {warnings.push(String(error?.message || error));}

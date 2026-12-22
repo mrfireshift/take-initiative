@@ -1,3 +1,4 @@
+import { CONQUEST, conquestTrigger } from "./paladinConquest.js";
 import { ANGEL } from "./paladinVengeance.js";
 import { ELDER } from "./paladinAncients.js";
 import { NIMBUS, paladinAuraEffect } from "./paladinAura.js";
@@ -6,6 +7,7 @@ import { ID } from "./constants.js";
 import {
   CLASS_FEATURE_STATE_FIELD,
   activeClassFeatureInstances,
+  characterClassLevel,
   classFeatureEffectProjection,
   normalizeClassFeatureState,
 } from "./classFeatureCore.js";
@@ -13,7 +15,7 @@ import {
   areaMembershipPlan,
   areaMembershipTargetIds,
 } from "./spellAreaMembershipCore.js";
-import { hasEffectiveCondition } from "./conditionRulesCore.js";
+import { hasEffectiveCondition, getEffectiveConditionInstances, conditionKey } from "./conditionRulesCore.js";
 
 export const CLASS_FEATURE_AURA_META_KEY = `${ID}/classFeatureAura`;
 export const CLASS_FEATURE_AREA_EFFECT_TYPE = "class-feature-area";
@@ -111,6 +113,11 @@ export function collectActiveClassFeatureAuras(
         characterBuild || [],
       );
       if (projection.kind !== "aura") continue;
+      if (activation.featureId===CONQUEST) {
+        const level=characterClassLevel(characterBuild ?? item?.metadata?.[metaKey]?.initiativeCard?.characterBuild,"paladino");
+        if (level<7) continue;
+        projection.triggerPolicy={triggers:[conquestTrigger(level)]};
+      }
       const cha=charismaBySourceId.get(activation.sourceId || item.id) ?? item?.metadata?.[metaKey]?.initiativeCard?.abilityModifiers?.cha;
       const benefit=paladinAuraEffect(activation.featureId,cha);
       result.push({
@@ -177,6 +184,15 @@ export function classFeatureAuraTargetIds({
     centreHeight,
     multiplier,
   });
+  if (aura.featureId===CONQUEST) {
+    const afraid=new Set();
+    for (const {item} of candidates) {
+      const state=item?.metadata?.[metaKey]?.conditions;
+      if (getEffectiveConditionInstances(state?.instances ?? state).some(c=>
+        c.sourceId===aura.sourceId && conditionKey(c)==="spaventato")) afraid.add(item.id);
+    }
+    return ids.filter(id=>afraid.has(id));
+  }
   if (aura.featureId===WILD_SURGE || aura.featureId===ANGEL || aura.featureId===ELDER || aura.featureId===NIMBUS) {
     // Neutral creatures have no declared alliance or hostility.
     const known=new Set(candidates.filter(({item})=>["pc","ally","enemy"].includes(item?.metadata?.[metaKey]?.attitude))

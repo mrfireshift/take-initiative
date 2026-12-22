@@ -1,3 +1,6 @@
+import { abilityModifier } from "./abilityModifiersCore.js";
+import { hasEffectiveCondition } from "./conditionRulesCore.js";
+import { REBUKE } from "./paladinConquest.js";
 import { randomDieValue } from "./diceCore.js";
 import { activeClassFeatureInstances } from "./classFeatureCore.js";
 import { WILD_SURGE } from "./barbarianWild.js";
@@ -59,7 +62,43 @@ export function appendWildRetribution(plan,attacker,hits,round,rollDie=randomDie
   if (known && amount) appendForceDamage(plan,attacker,amount,rows[0].sourceId,"wild-retribution");
 }
 
-function appendForceDamage(plan,attacker,amount,sourceId,suffix) {
+// Both attack consoles use the same hit outcome, before damage can incapacitate the target.
+export function appendHitRetaliations(plan,attacker,hits,round) {
+  appendWildRetribution(plan,attacker,hits,round);
+  const meta=attacker.metadata?.[key];
+  const known=Number.isFinite(meta?.hp) && meta.hpMax>0;
+  const rows=[];
+  for (const {item,outcome} of hits) {
+    if (!item || item.id===attacker.id || !["hit","critical"].includes(outcome)) continue;
+    const target=item.metadata?.[key];
+    const card=target?.initiativeCard;
+    if (!card?.characterBuild?.some(c=>c?.subclassId==="paladino-giuramento-di-conquista" && c.level>=15)
+      || !getEnabledClassFeatures(card).some(f=>f.id===REBUKE)
+      || hasEffectiveCondition(target.conditions?.instances ?? target.conditions,"Incapacitato")) continue;
+    const cha=abilityModifier(card.abilityModifiers,"cha");
+    const damage=cha===null ? null : componentDamageAfterDefense(Math.max(1,cha),"full",
+      damageDefenseFor(damageDefensesForItem(attacker,key),"psychic"));
+    const value=damage===null ? "modificatore di Carisma, minimo 1" : damage;
+    rows.push({id:attacker.id,sourceId:item.id,featureId:REBUKE,damage,manual:!known || damage===null,
+      text:"Intimorire Sprezzante · "+(item.name || item.id)+" · "+value+" danni psichici a "+
+        (attacker.name || attacker.id)+(known && damage!==null?"":" (PF al tavolo)")});
+  }
+  if (!rows.length) return;
+  plan.options.history.payload.hitRetaliations=rows;
+  const amount=rows.reduce((n,r)=>n+(r.damage ?? 0),0);
+  if (known && amount) appendForceDamage(plan,attacker,amount,rows[0].sourceId,"scornful-rebuke");
+}
+
+export function appendGuardianDamage(plan,paladin) {
+  const record=plan.options.history.payload.damageReactions.find(r=>r.reactionId==="aura-of-guardian" && r.reactorId===paladin.id);
+  if (!record?.amount) throw new Error("Nessun danno da trasferire al Guardiano.");
+  const meta=paladin.metadata?.[key];
+  if (!Number.isFinite(meta?.hp) || !(meta.hpMax>0)) throw new Error("Verifica i PF del Guardiano.");
+  appendForceDamage(plan,paladin,record.amount,plan.options.sourceId,"guardian:"+paladin.id,true);
+}
+
+// The amount already includes defenses for the damage type of the individual feature.
+function appendForceDamage(plan,attacker,amount,sourceId,suffix,guardian=false) {
   const meta=attacker.metadata[key];
   // A draining attack may already have a healing intent. Keep both in order on one HP write.
   const op=plan.operations.find(x=>x.type==="hp:set");
@@ -80,5 +119,13 @@ function appendForceDamage(plan,attacker,amount,sourceId,suffix) {
     else plan.operations.unshift({type:"hp:set",updates:[update]});
   }
   plan.options.targetIds=[...new Set([...plan.options.targetIds,attacker.id])];
-  plan.vengeance={item:attacker,change,sourceId};
+  if (guardian) (plan.guardianChanges ??= []).push({item:attacker,change,sourceId});
+  else plan.vengeance={item:attacker,change,sourceId};
+}
+
+export function hitRetaliationVisuals(plan,attackId) {
+  return (plan.options.history?.payload?.hitRetaliations || []).map(({featureId,sourceId,id})=>{
+    const eventId=attackId+":"+featureId+":"+sourceId;
+    return {featureId,casterId:sourceId,targetIds:[id],eventId,lifecycleId:eventId,persistent:false};
+  });
 }

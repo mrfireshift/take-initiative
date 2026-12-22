@@ -91,11 +91,12 @@ function spectralDefenseVisuals(records, attackerId, commandId) {
 
 // The Fighter's, in the same command: on the creature protected, towards whoever struck (to the right, without one on the map).
 const GUARDS = { "song-of-defense": "mago-canto-della-lama-canzone-di-difesa", "parry-maneuver": "guerriero-maestro-di-battaglia-manovre-parata", "warding-maneuver": "guerriero-cavaliere-errante-manovra-protettrice",
+  "aura-of-guardian": "paladino-giuramento-di-redenzione-aura-del-guardiano",
   "protective-field": "guerriero-guerriero-psionico-potere-psionico-campo-protettivo" };
 function guardVisuals(records, attackerId, commandId) {
   return (Array.isArray(records) ? records : []).filter((record) => GUARDS[record?.reactionId] && record.reactorId && record.id && commandId)
     .map((record) => ({ featureId: GUARDS[record.reactionId], casterId: String(record.reactorId),
-      targetIds: [String(record.id), ...(attackerId && attackerId !== record.id ? [String(attackerId)] : [])],
+      targetIds: [String(record.id), ...(record.reactionId!=="aura-of-guardian" && attackerId && attackerId !== record.id ? [String(attackerId)] : [])],
       eventId: `${commandId}:${record.reactionId}:${record.reactorId}:${record.id}`, facts: { fallen: String(record.id) } }));
 }
 

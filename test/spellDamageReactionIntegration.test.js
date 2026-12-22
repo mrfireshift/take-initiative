@@ -267,7 +267,8 @@ async function cast(spellId, slotLevel, outcomes, { amount, damageReactions = []
   const extraOperations = [];
   for (const reaction of damageReactions) {
     const spend = planReactionFeatureSpend({ reactorItem: sceneState.items.find((item) => item.id === reaction.reactorId),
-      reaction, initiativeState: sceneState.metadata[STATE_KEY], operationId: `cast:${reaction.reactorId}:${reaction.reactionId}` });
+      reaction,reactions:damageReactions,spiritContext:{items:sceneState.items,distance:()=>3},
+      initiativeState: sceneState.metadata[STATE_KEY], operationId: `cast:${reaction.reactorId}:${reaction.reactionId}` });
     assert.equal(spend.ok, true, spend.message);
     extraOperations.push(...spend.operations);
   }
@@ -369,4 +370,24 @@ test("Cutting Words on a two-creature cast: the roll reduced for both, before th
   assert.deepEqual(pills("bard"), []);
   assert.ok(Object.values(meta("bard").classFeatureState?.resources || {}).every((pool) => pool.current === undefined || pool.current === pool.maximum),
     "the die is back");
+});
+
+test("P7g · Palla di Fuoco sul Guardiano e sull’alleato, due danni distinti e un solo Annulla",async()=>{
+  const subclassId="paladino-giuramento-di-redenzione";
+  const guard={reactionId:"aura-of-guardian",reactorId:"dars",reactorName:"Dars",featureId:subclassId+"-aura-del-guardiano",targetId:"vex"};
+  const paladin={characterBuild:[{classId:"paladino",level:7,subclassId}],damageDefenses:{resistances:["fire"]}};
+  for (const both of [true,false]) {
+    await resetScene([token(CASTER,30,30),token("vex",30,30,{attitude:"pc"}),
+      token("dars",40,40,{attitude:"pc",initiativeCard:paladin})]);
+    const shown=[];
+    await cast("fireball",3,{vex:"passed",...(both?{dars:"failed"}:{})},{amount:20,damageReactions:[guard],
+      emitMatchedClassFeatureVisual:async e=>shown.push([e.featureId,e.casterId,e.targetIds])});
+    assert.equal(meta("vex").hp,30);
+    assert.equal(meta("dars").hp,both?20:30);
+    assert.deepEqual(pills("dars"),["Reazione usata"]);
+    assert.deepEqual(shown,[[guard.featureId,"dars",["vex"]]]);
+    await undoLast();
+    assert.equal(meta("dars").hp,40);
+    assert.deepEqual(pills("dars"),[]);
+  }
 });

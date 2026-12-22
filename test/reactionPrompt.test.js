@@ -324,3 +324,24 @@ test("L8e · stessa griglia per la portata in caselle dello Spadaccino e quella 
   assert.ok(reactionDistanceFunction(grid)(a,far)>3);
   assert.equal(reads,2);
 });
+
+test("P7f · il GM sceglie l’esito di Intimorire i Violenti solo dopo il colpo",async()=>{
+  const paladin=creature("p",{initiativeCard:{characterBuild:[{classId:"paladino",level:5,
+    subclassId:"paladino-giuramento-di-redenzione"}],abilityModifiers:{cha:3}}});
+  let answer;
+  const box=new FakeNode(createDocument(),"div");
+  const prompt=createReactionPrompt(box,{documentRef:box.ownerDocument,option:fakeOption(),onUse:async c=>{answer=c;}});
+  prompt.showAfter({event:hitEvents("rogue"),items:[orc,rogue,paladin],state:{...state,order:["orc","rogue","p"]},
+    distance:()=>6,draftKey:"violent",violentDamage:17});
+  const [use]=buttons(box,"reactionPromptUse");
+  assert.ok(use.disabled);
+  assert.match(textOf(box),/CD 14/);
+  const [select]=box.querySelectorAll("SELECT");
+  select.value="passed";
+  await select.emit("change");
+  assert.ok(!use.disabled);
+  await use.click();
+  assert.equal(answer.violentSave,"passed");
+  assert.equal(answer.violentDamage,17);
+  assert.deepEqual(answer.targetIds,["orc"]);
+});

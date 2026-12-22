@@ -28,7 +28,7 @@ La [prova dei giuramenti](../../test/paladinProgression.test.js) verifica 70 con
 | P4 | Completato | Aure di Protezione e Coraggio. Verificare sovrapposizioni, coscienza della fonte, alleati, distanze e ampliamento al 18°. |
 | P5 | Completato | Devozione. Verificare Arma Consacrata, scacciare, aura, Purezza di Spirito e Nube Sacra. |
 | P6 | Completato | Antichi e Vendetta. Verificare i due usi di ogni giuramento, resistenze, reazioni, sopravvivenza e trasformazioni finali. |
-| P7 | Aperto | Conquista e Redenzione. Collegare attacchi, paura, danni, protezione, guarigione e stati per bersaglio. |
+| P7 | In corso | Conquista e Redenzione fino a P7h. Prossimo intervento su Emissario di Redenzione e lo stato per avversario. |
 | P8 | Aperto | Opzioni di Tasha con adesione esplicita. Incantesimi aggiuntivi, stili, recupero slot e versatilità. |
 | P9 | Aperto | Gloria e Sentinelle. Verificare PF temporanei, prove, velocità, iniziativa, TS, reazioni e forme finali. |
 | P10 | Aperto | Audit esteso, profili, importazione, riposi, annullamento e dubbi residui nel registro comune. |
@@ -144,3 +144,22 @@ Dopo un attacco di opportunità a segno il Paladino può registrare il movimento
 L’azione consuma la carica per riposo lungo e concede volo a 18 m per 600 round. L’aura di 9 m chiede un TS Saggezza per nemico alla prima entrata o inizio turno di ogni battaglia. Il fallimento applica paura per dieci round e vantaggio agli attacchi contro il bersaglio finché l’effetto è attivo. Subire danni pone fine all’effetto. Il tracker azzera le prove effettuate quando si svuota l’ordine, anche se la trasformazione continua. [Prove](../../test/paladinVengeance.test.js) e [seconda battaglia](../../test/classFeatureAuraReminderCore.test.js).
 
 Entrambe le build riuscite. Su 8250 test, Owlbear ne supera 8215 e ne salta 35, VTT ne supera 8223 e ne salta 27. Fra i test saltati su ciascuna piattaforma, 26 richiedono i testi privati non disponibili.
+
+## P7a–P7d · Giuramento di Conquista
+
+- Presenza Conquistatrice registra l’azione e Incanalare Divinità anche quando tutti superano il tiro. Il GM seleziona i fallimenti visibili entro 9 m. La scheda usa la CD del Paladino e propone il nuovo tiro a fine turno. Colpo Guidato usa il +10 già disponibile nella console prima di confermare l’esito.
+- Aura di Conquista blocca il movimento quando l’origine della paura è il Paladino. Il raggio sale da 3 a 9 m al 18°. All’inizio del turno il GM conferma la copertura e il danno psichico proposto.
+- Le console del personaggio e del boss applicano Intimorire Sprezzante al colpo. Conquistatore Invincibile occupa l’azione, dura dieci round e si ricarica al riposo lungo. Controllare resistenza, terzo attacco e critico al 19 soltanto in mischia con arma.
+- [Regole di Conquista](https://dnd5e.wikidot.com/paladin:conquest) e [prove automatiche](../../test/paladinConquest.test.js).
+
+## P7e–P7h · Giuramento di Redenzione
+
+- Emissario di Pace registra l’azione bonus, l’uso comune e i dieci minuti. La prova di Persuasione e il suo +5 restano al tavolo.
+- Intimorire i Violenti propone la reazione dopo danni da attacco a un’altra creatura. Il GM conferma l’esito del TS Saggezza dell’attaccante. Il plugin ricontrolla i 9 m, spende reazione e risorsa e applica i danni radiosi.
+- Con Aura del Guardiano il Paladino può prendere il danno già risolto di una creatura entro 3 m, oppure 9 m dal 18°. Niente seconda riduzione. Gli altri effetti rimangono sulla vittima. Se un’area colpisce entrambi si distinguono i due danni nell’unico comando.
+- Spirito Protettivo verifica a fine turno la soglia strettamente inferiore a metà dei PF, l’incapacità e le cure impedite. Il recupero fa parte del cambio turno e si annulla con esso.
+- [Regole di Redenzione](https://dnd5e.wikidot.com/paladin:redemption), [prove del giuramento](../../test/paladinRedemption.test.js) e [interazione con le aree](../../test/spellDamageReactionIntegration.test.js).
+
+### Verifica della scheda
+
+Confronto nel VTT con `b36b89fe` su due Paladini di livello 20 e una Ladra 11/Maga 9. Verificati i comandi dei fallimenti, i passivi, la larghezza della scheda e l’assenza di controlli dei giuramenti sulla multiclasse. Non servono nuove scelte di abilità.

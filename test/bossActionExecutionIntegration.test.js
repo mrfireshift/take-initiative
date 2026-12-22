@@ -138,7 +138,8 @@ async function settledHistoryEntries(){
 }
 
 test("production coordinator: Icekiss has exactly one History entry and Undo restores complete mutation",async()=>{
-  await resolve(p2,"attack-damage",{mode:"ranged",outcome:"hit",componentAmounts:{slashing:18,cold:7}});
+  const result=await resolve(p2,"attack-damage",{mode:"ranged",outcome:"hit",componentAmounts:{slashing:18,cold:7}});
+  assert.equal(result.attackDamage,25);
   assert.equal(meta("dars").hp,35);
   assert.equal(meta("auril").untouched,"actor");
   assert.equal(meta("dars").untouched,"target");

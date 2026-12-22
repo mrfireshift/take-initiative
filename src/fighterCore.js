@@ -1,3 +1,4 @@
+import { invincibleConqueror } from "./paladinConquest.js";
 import { ID } from "./constants.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { quickHPStateOf } from "./quickHpCore.js";
@@ -15,7 +16,9 @@ function activeConditions(meta) {
 export function weaponCritical(item,attack,target) {
   const cursed=item?.id && activeConditions(metaOf(target)).some(c=>
     c.sourceId===item.id && c.condition==="Maledizione della Lama del Sortilegio");
-  const minimum=cursed ? 19 : 20;
+  const conqueror=attack?.range==="melee" && !attack.spellAttack && !attack.spell && !attack.cantrip
+    && !attack.save && !attack.mode && (!attack.source || attack.source==="weapon") && invincibleConqueror(item);
+  const minimum=cursed || conqueror ? 19 : 20;
   const card=metaOf(item).initiativeCard;
   if (!attack || attack.spell || attack.cantrip || attack.source || attack.save || attack.mode ||
       !card?.characterBuild?.some(c=>c.subclassId==="guerriero-campione")) return minimum;

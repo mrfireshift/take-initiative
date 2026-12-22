@@ -34,7 +34,7 @@ import { duelistError, spendDuelist, strokeError, spendStroke } from "./rogueLuc
 import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
 import { calculateQuickHPChange, QUICK_HP_MODES } from "./quickHpCore.js";
-import { adjustForDamageReactions, damageReactionAppliesTo } from "./damageReactionCore.js";
+import { guardianDamage, adjustForDamageReactions, damageReactionAppliesTo } from "./damageReactionCore.js";
 import { takesDeathSaveDamage } from "./deathSaveCore.js";
 import { spellCasterHealingChange } from "./spellDamageHealingCore.js";
 import { sanitizeQuickAction, sanitizeQuickActions, QUICK_ACTION_ATTACK_DAMAGE_TYPES, QUICK_ACTION_VERSION, quickActionRechargeState,
@@ -2157,7 +2157,7 @@ export function buildPcAttackMutation({
   const damageReactionRecords = reactionsOnTarget.length
     ? adjustForDamageReactions({ components, inputs: defendedInputs, factor, reactions: reactionsOnTarget }).records
       .map((record) => ({ id: targetItem.id, ...record })) : [];
-  const requestedDamage = damageComponents.reduce((sum, component) => sum + component.amount, 0);
+  const requestedDamage = guardianDamage(damageReactionRecords,targetItem.id,damageComponents.reduce((sum, component) => sum + component.amount, 0));
   if (!requestedDamage && chosenRiders.some(r=>r.id===HUNT)) throw new Error("Chiamata alla Caccia richiede danni.");
   const heavyArmorRecord = heavy?.reduction?.amount > 0 ? { name: HEAVY_ARMOR_MASTER_NAME, ...heavy.reduction }
     : heavy?.off ? { name: HEAVY_ARMOR_MASTER_NAME, off: true } : null;
@@ -3110,7 +3110,7 @@ export function buildPcAttackAreaMutation({
       ? adjustForDamageReactions({ components, inputs, factor, reactions: memberReactions }).records.map((record) => ({ id: member.item.id, ...record })) : [];
     return { item: member.item, meta, outcome: member.outcome, factor, damageComponents, evasion, reactionRecords,
       conditionImmune: attack.monster?.onFail ? pcAttackTargetConditionImmune(member.item, attack.monster.onFail.condition, sourceItem) : false,
-      change: calculateQuickHPChange({ value: requested, hp: meta.hp, hpMax: meta.hpMax, tempHp: meta.tempHp, deathSaveDamage: takesDeathSaveDamage(meta) }) };
+      change: calculateQuickHPChange({ value: guardianDamage(reactionRecords,member.item.id,requested), hp: meta.hp, hpMax: meta.hpMax, tempHp: meta.tempHp, deathSaveDamage: takesDeathSaveDamage(meta) }) };
   });
   const newUses = [
     ...(turn ? chosenRiders.filter((rider) => rider.option.limit).map((rider) => ({ riderId: rider.id, turnKey: turn.turnKey })) : []),
