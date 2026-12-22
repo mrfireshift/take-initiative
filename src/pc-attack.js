@@ -2072,7 +2072,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const draftsByActor=new Map();
   let featureValues=new Map();
   const transientDrafts=new WeakMap();
-  let inspection=null;
+  let inspection=null, choiceReport=null, visibilityOverride="";
   const featureForm=entry=>pcAttackFeatureForm(getClassFeatureDefinition(entry.featureId),presentation?.featureState || {},
     {sourceId,inspection,values:featureValues.get(entry.featureId) || {},turnState:presentation?.turnState,
       item:presentation?.item,creatures:presentation?.targets,meta:presentation?.item?.metadata?.[META_KEY],selectedItems,
@@ -2136,6 +2136,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         ...(active.length?[[Number.isFinite(remaining)?`Attiva · ${remaining} r`:"Attiva",""]]:[]),...(entry.species?[["Specie",""]]:[])],
       detailText:form.kind==="feature-spell"?"":resources.join(" · "),
       notes:[...(form.note?[[form.note,""]]:[]),
+        ...(choiceReport?.key===entry.key?[[choiceReport.text,""]]:[]),
         ...(form.kinds?.includes("spot") || entry.featureId==="ladro-indagatore-occhio-di-lince"
           ? [steadyEyeNote(presentation?.item,currentInitiativeTurnKey(presentation?.turnState))].filter(Boolean).map(note=>[note,""]) : []),
         ...(form.kinds?.includes("hide")?[sneakNote(presentation?.item,currentInitiativeTurnKey(presentation?.turnState))].filter(Boolean).map(note=>[note,""]):[]),
@@ -2271,6 +2272,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(!current()) return;
       const request=pcAttackFeatureRequest(definition,form,values,{sourceId:actor,targetIds});
       if(request.error) throw new Error(request.error);
+      if(request.params?.visibleTarget && hasCapability("spatialQueries")) {
+        const id=targetIds[0];
+        if(spatial.canSee(actor,id)?.sees==="no" && visibilityOverride!==id) {
+          visibilityOverride=id;
+          throw new Error("La mappa non indica visibilità. Conferma di nuovo solo se il Ranger vede la creatura.");
+        }
+        visibilityOverride="";
+      }
       if(request.needsVines && request.params.vineSave==="passed" && definition.quickActionEligible!==false)
         throw new Error("Questa versione del Paladino non gestisce ancora il TS superato.");
       if(request.fn==="inspectAbjuration" || request.inspection) {
@@ -2287,7 +2296,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const result=await (request.args?runtime[request.fn](...request.args):runtime[request.fn](request.params));
       if(!current()) return;
       inspection=null;featureValues.delete(entry.featureId);
-      setStatus(request.done || definition.name+" · confermato.","ok");
+      const report=request.fn==="primevalReport"
+        ? (result.join(", ") || "Nessun tipo rilevato")+". Verifica i tipi mancanti e le creature fuori mappa."
+        : result?.rangerReport;
+      choiceReport=report?{key:entry.key,text:report,targeted:form.selectionTargets}:null;
+      setStatus(report || request.done || definition.name+" · confermato.","ok");
       rememberEntry(entry.key);
     } catch(error) {
       if(current() && !error?.cancelled) setStatus(String(error?.message || error),"error");
@@ -4237,6 +4250,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const selectedBefore=selectedItems.map(i=>i.id);
       selectedItems=(Array.isArray(items)?items:[]).filter(item=>item?.id);
       if(selectedItems.length!==selectedBefore.length || selectedItems.some(i=>!selectedBefore.includes(i.id))) {
+        visibilityOverride="";
+        if(choiceReport?.targeted) choiceReport=null;
         for(const values of featureValues.values()) for(const key of transientDrafts.get(values) || []) {
           delete values[key];
           launchSignature="";
@@ -4631,6 +4646,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     void setMinimized(false);
     pendingFollow=null;pendingReady=false;renderFollow();
     inspection=null;
+    choiceReport=null;visibilityOverride="";
     // Never restore a previous actor’s confirmed targets or damage rolls.
     for(const id of featureValues.keys()) {
       if(transientDrafts.has(featureValues.get(id))) featureValues.delete(id);

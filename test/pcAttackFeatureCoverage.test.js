@@ -512,3 +512,34 @@ test("B7 · Mano Guaritrice su sé o a contatto, Tocco del Medico solo collegato
   assert.ok(choiceCase("B7",2,{selectedItems:[choiceActor("t")]},{enabledIds:[TOUCH]}).send(v).error);
   assert.equal(choiceCase("B7",2).send({...v,removeId:""},[]).params.targetId,"pg");
 });
+
+test("B8 · Consapevolezza usa solo slot da incantatore disponibili, poi scansiona senza spesa",()=>{
+  const spellSlots=[{level:1,current:0},{level:2,current:1},{level:3,current:1,pact:true}];
+  const {feature,send,form}=choiceCase("B8",0,{spellSlots});
+  for(const slotLevel of ["",1,3]) assert.ok(send({slotLevel}).error);
+  assert.match(form.fields[0].options[1].label,/2 min/);
+  assert.equal(send({slotLevel:"2"}).params.slotLevel,2);
+  assert.ok(choiceCase("B8",0,{spellSlots:[]}).form.disabledReason);
+  const running=choiceCase("B8",0,{spellSlots:[]},{active:{[feature.id]:[{instanceId:"p"}]}});
+  assert.deepEqual(running.send({region:"normal"}),{fn:"primevalReport",args:["pg",""]});
+  assert.deepEqual(running.send({region:"end"}).args,["pg","p"]);
+  assert.ok(running.send({region:"inesistente"}).error);
+});
+
+test("B8 · Instancabile richiede il d8, il modificatore è del motore",()=>{
+  const {send}=choiceCase("B8",1);
+  for(const value of ["",0,1.2,9]) assert.ok(send({value}).error);
+  for(const value of [1,8]) assert.equal(send({value}).params.value,value);
+});
+
+test("B8 · Percezione richiede visibilità confermata, passa la protezione e un solo bersaglio",()=>{
+  const {send}=choiceCase("B8",2);
+  assert.ok(send({visibleTarget:false}).error);
+  assert.ok(send({visibleTarget:true},["a","b"]).error);
+  for(const protectedTarget of [false,true]) {
+    const {params}=send({visibleTarget:true,protectedTarget});
+    assert.equal(params.visibleTarget,true);
+    assert.equal(params.protectedTarget,protectedTarget);
+    assert.deepEqual(params.targetIds,["t"]);
+  }
+});

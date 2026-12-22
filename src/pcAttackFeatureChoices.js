@@ -2,6 +2,11 @@ import { COLOSSUS, GIANT, STORM, runeActive } from "./runeKnight.js";
 import { SHIELD } from "./monkOptions.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
 import { monkBonusPlan } from "./monkTurn.js";
+import { TIRELESS } from "./rangerOptions.js";
+import { PRIMEVAL } from "./rangerAwareness.js";
+import { HUNTER_SENSE } from "./rangerHunterSense.js";
+import { rangerTrainingView, terrains } from "./rangerTraining.js";
+import { totalField } from "./pcAttackChoiceFields.js";
 import { abilitySaveDC } from "./abilityModifiersCore.js";
 import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
 import { STONE } from "./runeKnight.js";
@@ -32,6 +37,32 @@ export function featureChoices(feature,state,context) {
   const remaining=spentPool(state,id);
   const dc=ability=>abilitySaveDC(card,ability) ?? "da verificare";
   const activate=(actor,params)=>({fn:"activateClassFeature",params:{sourceId:actor,featureId:id,...params}});
+  if(id===TIRELESS) return choiceForm("Ottieni PF temporanei",[totalField("value","Risultato di 1d8",1,8)],
+    "Inserisci il dado. Il modificatore di Saggezza viene aggiunto automaticamente.",
+    (v,actor)=>activate(actor,{value:Number(v.value)}),{disabledReason:remaining});
+  if(id===HUNTER_SENSE) return choiceForm("Esamina",[
+    {id:"visibleTarget",type:"checkbox",required:true,label:"Confermo di vedere la creatura"},
+    {id:"protectedTarget",type:"checkbox",label:"Protetta dalla divinazione"}],
+    "Seleziona una creatura visibile entro 18 m. Il responso appare qui.",
+    (v,actor,targetIds)=>targetIds.length!==1?invalid(oneTarget)
+      :activate(actor,{targetIds,visibleTarget:true,protectedTarget:v.protectedTarget===true}),
+    {selectionTargets:true,resetOnTarget:["visibleTarget","protectedTarget"],disabledReason:remaining});
+  if(id===PRIMEVAL) {
+    if(active) {
+      const training=rangerTrainingView(card,(state.enabledIds || []).map(id=>({id})));
+      const regions=[["normal","Normale · 1,5 km"],...training.terrains.map(t=>[t,terrains[t]+" · 9 km"]),["end","Termina effetto"]];
+      return choiceForm(context.values?.region==="end"?"Termina":"Cerca presenze",[selectChoice("region","Terreno",regions)],
+        "Puoi ripetere la ricerca durante l’effetto senza spendere altri slot.",
+        ({region},actor)=>region==="end"?{fn:"deactivateClassFeature",args:[actor,active.instanceId]}
+          :{fn:"primevalReport",args:[actor,region==="normal"?"":region]});
+    }
+    const available=(context.spellSlots || []).filter(s=>!s.pact && s.current>0);
+    const slots=available.map(s=>[s.level,s.level+"° · "+s.level+" min · "+s.current+" disponibili"]);
+    return choiceForm("Spendi lo slot",[selectChoice("slotLevel","Slot e durata",slots)],
+      "Un’azione per percepire le presenze. Dopo l’attivazione scegli il terreno e avvia la ricerca.",
+      (v,actor)=>activate(actor,{slotLevel:Number(v.slotLevel),requireInactive:true}),
+      {disabledReason:slots.length?"":"Nessuno slot da incantatore disponibile."});
+  }
   if(id===GIANT) {
     if(active) return endForm(active);
     const sizes=[["large","Grande"]];

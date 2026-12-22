@@ -2849,3 +2849,25 @@ test("B7 · la conferma di morte non si trasferisce a una seconda creatura",asyn
   assert.equal(fields()[1].checked,false);
   assert.equal(fields()[0].value,"22");
 });
+
+test("B8 · il responso del Ranger rimane nella console e la conferma segue il bersaglio",async()=>{
+  const {HUNTER_SENSE}=await import("../src/rangerHunterSense.js");
+  const card={characterBuild:[{classId:"ranger",subclassId:"ranger-uccisore-di-mostri",level:7}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[HUNTER_SENSE],abilityModifiers:{wis:3},quickActions:[sword]};
+  const uses=[];
+  const featureRuntime={activateClassFeature:async p=>{uses.push(p);return {rangerReport:"Resistenze · Fuoco"};}};
+  const f=fixture({card,attacker:{initiativeCard:card},featureRuntime});
+  await f.controller.ready; await tick(); await openFeatures(f); await pickFeatureRow(f,"Percezione del Cacciatore");
+  const button=f.$("pc-attack-launch-button");
+  const visible=async()=>{const check=f.$("pc-attack-launch").querySelectorAll("input")[0];
+    check.checked=true; await check.emit("change"); await tick();};
+  await f.select(["ghoul"]);
+  await visible();
+  assert.equal(button.disabled,false);
+  await f.select(["imp"]);
+  assert.equal(button.disabled,true);
+  await visible();
+  await button.click(); await tick();
+  assert.deepEqual(uses[0].targetIds,["imp"]);
+  assert.match(textOf(f.$("pc-attack-launch")),/Resistenze · Fuoco/);
+});

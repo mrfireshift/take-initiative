@@ -304,9 +304,11 @@ Build Owlbear e VTT riuscite, con avvisi di Vite sugli import e sulle dimensioni
 
 **Prove** `rangerTireless.test.js`, `rangerSlayer.test.js`, `rangerAwareness.test.js`.
 
-- [ ] **Prima della modifica** — Instancabile senza d8, Percezione del Cacciatore senza visibilità e Consapevolezza Primordiale senza slot valido devono fermarsi prima del comando.
-- [ ] **Intervento** — Chiedere rispettivamente value 1–8, visibleTarget e protectedTarget, slotLevel disponibile e durata. Dare il responso nella console del GM e consentire la scansione durante l’effetto.
-- [ ] **Verifica e commit B8** — Controllare protezione dalla divinazione, selezione cambiata, nessuno slot e scansione ripetuta senza nuovo addebito. Distinguere il privilegio a slot dai cinque lanci di A3.
+- [x] **Prima della modifica** — Instancabile senza d8, Percezione del Cacciatore senza visibilità e Consapevolezza Primordiale senza slot valido devono fermarsi prima del comando.
+- [x] **Intervento** — Chiedere rispettivamente value 1–8, visibleTarget e protectedTarget, slotLevel disponibile e durata. Dare il responso nella console del GM e consentire la scansione durante l’effetto.
+- [x] **Verifica e commit B8** — Controllare protezione dalla divinazione, selezione cambiata, nessuno slot e scansione ripetuta senza nuovo addebito. Distinguere il privilegio a slot dai cinque lanci di A3.
+
+**Esito** — 186 prove mirate per host e prova del responso in console su selezione aggiornata. Verificati d8, visibilità, protezione, durata e scansioni ripetute senza nuovi addebiti. Suite complete senza errori (8.372 su Owlbear, 8.380 su VTT) e build riuscite.
 
 ### B9 · Riserve psioniche e Maestro dell’Occulto · 4 voci
 
