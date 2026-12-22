@@ -18,7 +18,7 @@ import { preySaveNote } from "./rangerSlayerDefense.js";
 //   menu. What and when stay at the table. It goes off with the reaction: the card's «Innesca con un attacco» opens this
 //   console off turn, and the attack registered with the reaction removes it (pcAttackExecution.js).
 // Pure: no SDK, DOM or runtime state.
-import { greaterSaveNote } from "./rangerRevised.js";
+import { explorerAdvantage, explorerHint, greaterSaveNote } from "./rangerRevised.js";
 import { assassinView } from "./rogueAssassin.js";
 import { companionOf, PRIMAL_BEAST } from "./rangerCompanionLink.js";
 import { canCamouflage } from "./rangerCamouflage.js";
@@ -423,6 +423,7 @@ export function pcAttackTargetNotes({ distance = null, attack = null, targetItem
   if (!blocked && hasActiveCondition(targetItem,"Maestro di Imboscate"))
     notes.push("Maestro di Imboscate · vantaggio agli attacchi fino all’inizio del prossimo turno dell’Esploratore.");
   if (!blocked && distracted(targetItem,sourceItem)) notes.push("Ingannatore Versatile · vantaggio agli attacchi fino a fine turno.");
+  if (!blocked && explorerAdvantage(sourceItem,targetItem,turnState)) notes.push(explorerHint);
   const assassin=assassinView(sourceItem,targetItem,turnState);
   if (assassin && !blocked) notes.push("Assassinare · vantaggio contro chi non ha ancora svolto il proprio turno.");
   if (assassin?.alert) notes.push("Allerta · bersaglio cosciente, niente sorpresa.");

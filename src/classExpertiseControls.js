@@ -1,3 +1,4 @@
+import { explorerInitiativeTotal, initiativeCheck } from "./classInitiative.js";
 import { CREATURE_TYPES } from "./transformationFormsCore.js";
 import { rangerSummary } from "./rangerTrainingControls.js";
 import { terrains } from "./rangerTraining.js";
@@ -142,6 +143,26 @@ export function expertiseSummary(box,card,features,labels,luckButton=null,knackB
     box.append(badge);
   }
   rangerSummary(box,info.training);
+  if (info.training.explorerUA) {
+    const check=initiativeCheck(card,features);
+    const panel=el("details"),fields=el("div"),total=el("output");
+    panel.className="expertise-check";
+    fields.className="expertise-grid";
+    const dice=[1,2].map(n=>{
+      const die=el("input");
+      die.type="number"; die.min=1; die.max=20; die.placeholder="d20";
+      die.setAttribute("aria-label","Iniziativa con vantaggio · dado "+n);
+      return die;
+    });
+    fields.oninput=()=>{
+      const value=explorerInitiativeTotal(check,dice[0].value,dice[1].value);
+      total.textContent=value===null?"Verifica i due dadi e il modificatore.":"Totale "+value;
+    };
+    fields.append(...dice,total);
+    panel.append(el("summary","Iniziativa con vantaggio"),fields,
+      el("small","Usa solo se il vantaggio non è annullato. Riporta il totale nel tracker con gli altri modificatori del tavolo."));
+    box.append(panel);
+  }
   const uaEnemies=info.training.revised?.enemies || [];
   if (!uaEnemies.length && !info.training.glamour && !info.training.terrains.length && !info.ear && !info.choices.length && !info.reliable && !luckButton && !knackButton && !features.some(f=>f.id==="ladro-assassino-competenze-bonus")) return;
   const panel=el("details"),fields=el("div"),ability=el("select"),skill=el("select"),die=el("input"),result=el("output");

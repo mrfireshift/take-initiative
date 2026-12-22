@@ -82,7 +82,8 @@ export function rangerTrainingView(card,features) {
     if (revised.enemies.length<revised.enabled.filter(Boolean).length) warnings.push("Nemico Prescelto UA · completa i tipi di nemico.");
     if (revised.enemies.some(e=>!e.language)) warnings.push("Indica una lingua a scelta per ogni nemico UA.");
   }
-  return {...(revised?{revised}:{}),enemyCount,terrainCount,enemies,terrains:regions,warnings,
+  const explorerUA=features.some(f=>f.id==="ranger-revised-esploratore-nato");
+  return {...(explorerUA?{explorerUA}:{}),...(revised?{revised}:{}),enemyCount,terrainCount,enemies,terrains:regions,warnings,
     ...(glamour?{glamour:{skill:saved.feySkill,bonus:wis===null?null:Math.max(1,wis)}}:{}),...(druidic?{cantrips:saved.cantrips || []}:{}),...(explorer?{languages}:{})};
 }
 

@@ -1,6 +1,7 @@
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { AUDACITY } from "./rogueOptions.js";
 import { distracted } from "./arcaneTrickster.js";
+import { explorerAdvantage } from "./rangerRevised.js";
 import { assassinView } from "./rogueAssassin.js";
 import { elusive } from "./rogueDefenses.js";
 import { studied } from "./rogueInquisitive.js";
@@ -33,6 +34,7 @@ export function sneakHint(attack,source,target,items=[],distance,turnState=null)
   if (distracted(target,source)) advantages.push("Ingannatore Versatile");
   if (hasEffectiveCondition(meta(target).conditions?.instances ?? meta(target).conditions,"Maestro di Imboscate"))
     advantages.push("Maestro di Imboscate");
+  if (explorerAdvantage(source,target,turnState)) advantages.push("Esploratore Nato");
   if (assassinView(source,target,turnState)) advantages.push("Assassinare");
   const blocked=elusive(target);
   if (!blocked && advantages.length) notes.push("Vantaggio da verificare · "+advantages.join(", ")+".");

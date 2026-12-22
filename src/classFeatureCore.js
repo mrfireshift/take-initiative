@@ -117,6 +117,8 @@ export function classFeaturePassiveMovementMechanics(feature, profile = null, en
     const speed={copyFrom:"walk",atLeastWalkingSpeed:true};
     return {addMeters:1.5,appliesTo:["walk"],modes:{climb:speed,swim:speed},label:"Esploratore Esperto (+1,5 m)"};
   }
+  if (feature?.id === "ranger-revised-esploratore-nato")
+    return {ignoreDifficultTerrain:true,label:"Esploratore Nato"};
   if (feature?.id === "ranger-andatura-sul-territorio")
     return {ignoreNaturalDifficultTerrain:true,label:"Andatura sul Territorio"};
   if (feature?.id === "ladro-esploratore-mobilita-superiore")

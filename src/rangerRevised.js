@@ -1,9 +1,25 @@
+import { elusive } from "./rogueDefenses.js";
+import { targetNotActedYet } from "./rogueAssassin.js";
 import { ID } from "./constants.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { activeTransformation, creatureTypeOf } from "./transformationFormsCore.js";
 import { revisedTraining } from "./rangerTraining.js";
 
 const meta=item=>item?.metadata?.[ID+"/meta"];
+export const UA_EXPLORER="ranger-revised-esploratore-nato";
+export const explorerHint="Esploratore Nato · vantaggio nel primo turno contro chi non ha ancora agito.";
+
+// Use the same initiative order as Assassin. Only the ranger's first entry
+// counts, never an off-turn reaction or a second paragon turn.
+export function explorerAdvantage(source,target,state) {
+  const card=meta(source)?.initiativeCard;
+  if (!source?.id || !target?.id || source.id===target.id || !state?.order?.length ||
+      !card?.characterBuild?.some(c=>c.classId==="ranger-revised") ||
+      !targetNotActedYet(state,target.id) || elusive(target)) return false;
+  const first=state.order.findIndex(id=>String(id).replace(/::p\d+$/u,"")===source.id);
+  return first>=0 && first===Number(state.current) && getEnabledClassFeatures(card).some(f=>f.id===UA_EXPLORER);
+}
+
 function training(item) {
   const card=meta(item)?.initiativeCard;
   if (!card?.characterBuild?.some(c=>c.classId==="ranger-revised")) return;

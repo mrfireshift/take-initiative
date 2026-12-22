@@ -84,7 +84,7 @@ export function rangerSummary(box,training) {
       " ai danni di ogni colpo con arma. Vantaggio per seguire le tracce (Sopravvivenza) o ricordare informazioni (Intelligenza)."+
       (greater?" Vantaggio ai TS contro incantesimi e capacità del tipo "+CREATURE_TYPES[greater]+".":"")));
   }
-  if (!training.revised && !training.terrainCount && !training.enemyCount && !training.languages && !training.cantrips && !training.glamour) return;
+  if (!training.explorerUA && !training.revised && !training.terrainCount && !training.enemyCount && !training.languages && !training.cantrips && !training.glamour) return;
   if (training.glamour?.bonus) box.append(element("small","Fascino Ultraterreno · +"+training.glamour.bonus+
     " alle prove di Carisma, già incluso nei totali."));
   if (training.languages?.length) box.append(element("small","Esploratore Esperto · "+training.languages.join(", ")));
@@ -93,11 +93,12 @@ export function rangerSummary(box,training) {
     const names=training.enemies.map(e=>enemyLabel(e)+(e.language?" · "+e.language:""));
     box.append(element("small","Nemico Prescelto · "+names.join(", ")+". Vantaggio a Sopravvivenza per seguire le tracce e alle prove di Intelligenza per ricordare informazioni."));
   }
-  if (training.terrains.length) {
+  if (training.explorerUA || training.terrains.length) {
     const travel=element("details");
     travel.className="expertise-check";
-    travel.append(element("summary","Esploratore Nato · "+training.terrains.map(id=>terrains[id]).join(", ")),
+    travel.append(element("summary",training.explorerUA?"Esploratore Nato · tutti i terreni":"Esploratore Nato · "+training.terrains.map(id=>terrains[id]).join(", ")),
       element("small","Dopo almeno un’ora di viaggio il gruppo mantiene il passo sul terreno difficile e si perde solo per magia. Resti all’erta anche svolgendo altri compiti, trovi il doppio del cibo e dalle tracce ricavi numero, taglia e tempo trascorso. Da solo puoi muoverti furtivamente a passo normale."));
+    if (training.explorerUA) travel.append(element("small","Ignori il terreno difficile anche in combattimento. Hai vantaggio all’iniziativa e, nel tuo primo turno, ai tiri per colpire contro chi non ha ancora agito."));
     box.append(travel);
   }
 }

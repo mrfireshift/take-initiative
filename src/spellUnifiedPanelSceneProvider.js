@@ -1,7 +1,7 @@
 import { ID } from "./constants.js";
 import { counterTarget } from "./rangerCounter.js";
 import { defendedPrey } from "./rangerSlayerDefense.js";
-import { greaterEnemy, revisedCreatureType } from "./rangerRevised.js";
+import { explorerAdvantage, greaterEnemy, revisedCreatureType } from "./rangerRevised.js";
 import { steelWill, beguiling } from "./rangerHunterDefense.js";
 import { warriorOfGods } from "./zealot.js";
 import { classSaveHints } from "./barbarianCore.js";
@@ -378,7 +378,13 @@ async function getAllSpellTargetCandidates(obr, spellId = "") {
   const candidates = String(spellId || "").trim() === "telekinesis"
     ? items.filter((item) => item?.layer === "CHARACTER")
     : items;
-  return candidates.map((item) => targetCandidate(item, dpi));
+  const rangers=candidates.filter(item=>item.metadata?.[META_KEY]?.initiativeCard?.characterBuild?.some(c=>c.classId==="ranger-revised"));
+  const state=rangers.length && obr.scene?.getMetadata ? (await obr.scene.getMetadata().catch(()=>null))?.[STATE_KEY] : null;
+  const actor=rangers.find(r=>r.id===getTrackerBaseItemId(currentInitiativeActorId(state)));
+  return candidates.map(item=>{
+    const row=targetCandidate(item,dpi);
+    return actor && explorerAdvantage(actor,item,state)?{...row,uaFirst:actor.id}:row;
+  });
 }
 
 function gridMetersPerCell(scale = {}) {

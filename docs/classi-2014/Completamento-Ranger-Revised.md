@@ -28,7 +28,7 @@ Il [catalogo](../../data/class-features/ranger_revised_database_finale.json) con
 |---|---|---|
 | RR0 | Completato | Audit, indice e [conformità della progressione e dei conclavi](../../test/rangerRevisedUA.test.js) indipendente dai conteggi del generatore. |
 | RR1 | Completato | Due liste distinte, lingue, danni +2/+4 per colpo, vantaggi su prove pertinenti e TS solo contro il tipo migliorato. |
-| RR2 | Da fare | Iniziativa, primo turno per bersaglio, movimento senza sovrapprezzo del terreno difficile e viaggio da un’ora. |
+| RR2 | Completato | Iniziativa, primo turno per bersaglio, movimento senza sovrapprezzo del terreno difficile e viaggio da un’ora. |
 | RR3 | Da fare | Attacchi ordinari per conclave ai livelli 4 e 5, anche in multiclasse. Conservare Attacco Coordinato come privilegio distinto. |
 | RR4 | Da fare | Incantesimi conosciuti e sostituzione per livello, due modalità di Consapevolezza senza slot e senza divulgare token nascosti. |
 | RR5 | Da fare | Profondità a 3/5/7/11/15. Tre attacchi al primo turno dal 5°, senza d8 né Saggezza all’iniziativa di Xanathar. |
@@ -43,6 +43,10 @@ Ogni lotto ha un commit separato con test mirati, suite e build Owlbear e VTT. I
 ### RR1 · Nemico Prescelto
 
 L’editor conserva due scelte UA e lingue separate dai dati PHB, anche al cambio di livello. La console aggiunge il bonus alla prima componente dell’arma prima delle difese e lo annota in cronologia. Inserire i danni senza il bonus. Per un tipo assente o ambiguo verificare il tipo sul token. In scheda si possono confrontare due d20 per tracce e ricordi. Per i TS il vantaggio è indicato nelle console quando la fonte è identificata, il tiro resta al tavolo. [Prove RR1](../../test/rangerRevisedEnemy.test.js).
+
+### RR2 · Esploratore Nato
+
+La scheda propone il vantaggio e calcola l’iniziativa da due d20, senza modificare l’ordine. Le console segnalano il vantaggio per ciascun tiro per colpire, anche magico, verso un bersaglio ancora in attesa. Si usa il primo turno nell’ordine del primo round, come per Assassinare. Ingressi tardivi e azioni non registrate sono da valutare al tavolo. Il profilo di movimento ignora il terreno difficile anche magico, mantenendo gli impedimenti indipendenti. Il viaggio da un’ora è un promemoria. [Prove RR2](../../test/rangerRevisedExplorer.test.js).
 
 ### Caso di controllo a Barovia
 
