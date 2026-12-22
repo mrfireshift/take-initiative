@@ -17,7 +17,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 const facts = (f) => f.$("pc-attack-facts").textContent.replaceAll("\u00a0", " ");
 const nameLine = (f) => f.$("pc-attack-subtitle").textContent.replaceAll("\u00a0", " ");
 
-const IDS = ["pc-attack-reaction", "pc-attack-turn", "pc-attack-picker-search", "pc-attack-minimize", "pc-attack-picker-dropdown", "pc-attack-picker-dropdown-button", "pc-attack-picker-menu", "pc-attack-use-selected-row", "pc-attack-title", "pc-attack-subtitle", "pc-attack-facts", "pc-attack-close", "pc-attack-form", "pc-attack-target", "pc-attack-target-hint", "pc-attack-target-note",
+const IDS = ["pc-attack-hp-options", "pc-attack-reaction", "pc-attack-turn", "pc-attack-picker-search", "pc-attack-minimize", "pc-attack-picker-dropdown", "pc-attack-picker-dropdown-button", "pc-attack-picker-menu", "pc-attack-use-selected-row", "pc-attack-title", "pc-attack-subtitle", "pc-attack-facts", "pc-attack-close", "pc-attack-form", "pc-attack-target", "pc-attack-target-hint", "pc-attack-target-note",
   "pc-attack-outcomes", "pc-attack-damage", "pc-attack-defenses", "pc-attack-total", "pc-attack-apply", "pc-attack-status", "pc-attack-undo",
   "pc-attack-extras-section", "pc-attack-riders", "pc-attack-extras", "pc-attack-add-extra", "pc-attack-cantrip-row", "pc-attack-cantrip",
   "pc-attack-cantrip-note", "pc-attack-extras-caption", "pc-attack-woven", "pc-attack-activations", "pc-attack-activations-caption",
@@ -2982,4 +2982,23 @@ test("C3 · il Morso mantiene la dichiarazione anche su Mancato",async()=>{
   await f.outcome("miss").click();
   await f.$("pc-attack-apply").click(); await tick();
   assert.deepEqual(f.calls[0].activations,[{id}]);
+});
+
+test("C4 · a zero entrambe le alternative sono proposte senza spesa e spariscono al recupero",async()=>{
+  const card={characterBuild:[{classId:"barbaro",level:11}],species:{id:"mezzorco"},quickActions:[sword]};
+  const attacker={attitude:"pc",hp:0,initiativeCard:card,conditions:{version:2,instances:[{id:"r",condition:"Ira",type:"class-feature",effectId:"barbaro-ira"}]}};
+  const calls=[];
+  const f=fixture({card,attacker,featureRuntime:{applySpeciesHpTrait:async p=>{calls.push(p);}}});
+  await f.controller.ready; await tick();
+  const offer=f.$("pc-attack-hp-options");
+  assert.match(textOf(offer),/Ira Implacabile/);
+  assert.match(textOf(offer),/Tenacia implacabile/);
+  assert.equal(calls.length,0);
+  await offer.querySelectorAll("button").find(b=>/Tenacia/.test(b.textContent)).click();await tick();
+  assert.equal(calls.length,0);
+  await f.$("pc-attack-launch-button").click();await tick();
+  assert.equal(calls[0].featureId,"specie-mezzorco-tenacia-implacabile");
+  f.items[0].metadata[META].hp=1;
+  await f.itemsChanged();
+  assert.equal(offer.hidden,true);
 });

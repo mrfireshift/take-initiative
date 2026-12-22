@@ -107,7 +107,7 @@ export function relentlessEnduranceNotice({
     effectName: "Tenacia implacabile",
     kind: "effect-reminder",
     eyebrow: "Tenacia implacabile",
-    instruction: "Sceso a 0 PF senza morire sul colpo: può restare a 1 PF. Sulla scheda, «Resta a 1 PF» lo applica e spende l'uso (una volta per riposo lungo).",
+    instruction: "In Attacchi → Capacità, «Resta a 1 PF» spende un uso se sei sceso a 0 PF senza morire sul colpo.",
     target: {
       id,
       name: name.slice(0, 100),
@@ -138,7 +138,8 @@ export function relentlessRageNotice({
     saveLabel: "TS Costituzione CD "+rageSaveDC(item),
     kind: "effect-reminder",
     eyebrow: "Ira Implacabile",
-    instruction: "A 0 PF puoi restare a 1 PF. In Capacità registra l’esito del TS o la rinuncia. Dopo ogni tentativo la CD aumenta di 5 fino al prossimo riposo.",
+    instruction: "In Attacchi → Capacità registra l’esito del TS o la rinuncia. Se riesce resti a 1 PF. Ogni tiro aumenta la CD di 5 fino al riposo."
+      +(relentlessEnduranceFeature(item)?" Puoi anche scegliere "+relentlessEnduranceFeature(item).name+" per restare a 1 PF senza tiro.":""),
     target: {
       id,
       name: name.slice(0, 100),

@@ -1826,7 +1826,38 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // The spell card replaces the form: a spell chosen in the picker, or an actor without attacks (spells only).
   const launching=()=>!!launchKey || !draft;
   let pickerSignature="";
+  // Offer only the actor's current alternatives. Opening one leaves the attack draft intact.
+  let hpOfferSignature="";
+  function renderHpOptions(){
+    const box=$("pc-attack-hp-options");
+    if(!box) return;
+    const offers=[];
+    if(presentation?.item?.metadata?.[META_KEY]?.hp===0 && !counter){
+      for(const entry of presentation.picker || []){
+        if(entry.mode!=="activate") continue;
+        const def=getClassFeatureDefinition(entry.featureId);
+        if(def?.hpTrait?.kind!=="relentless" && def?.id!=="barbaro-ira-implacabile") continue;
+        const option=featureForm(entry);
+        if(option.hpOffer && !option.disabledReason) offers.push([entry,option.hpOffer]);
+      }
+    }
+    const key=JSON.stringify([sourceId,offers.map(([e,label])=>[e.key,label]),busy,launchBusy,invalidated]);
+    if(key===hpOfferSignature) return;
+    hpOfferSignature=key;
+    box.hidden=!offers.length;
+    box.replaceChildren();
+    if(!offers.length) return;
+    box.append(node("strong","0 PF"));
+    for(const [entry,label] of offers){
+      const button=node("button",label,"small");
+      button.type="button";button.disabled=busy || launchBusy || invalidated;
+      button.addEventListener("click",()=>chooseEntry(entry));
+      box.append(button);
+    }
+  }
+
   function renderPicker() {
+    renderHpOptions();
     if(!picker) return;
     const entries=presentation?.picker || [];
     const current=currentEntry();
@@ -4205,6 +4236,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     loaded.picker=[...(loaded.picker || []),...traits,...pcAttackTurnActionEntries(),...pcAttackManeuverEntries()];
     // Without an action asked for, the runtime picked one (the last attack, else the first weapon).
     const switched=!!presentation && loaded.actionId!==undefined && loaded.actionId!==presentation.actionId;
+    const beforeHp=presentation?.item?.metadata?.[META_KEY],afterHp=loaded.item?.metadata?.[META_KEY];
+    if(beforeHp?.hp!==afterHp?.hp || beforeHp?.rageSaveDC!==afterHp?.rageSaveDC){
+      featureValues.delete("barbaro-ira-implacabile");
+      launchSignature="";
+    }
     if(loaded.actionId) actionId=loaded.actionId;
     // An actor without attacks: only its spells, no attack form.
     if(currentInitiativeTurnKey(presentation?.turnState)!==currentInitiativeTurnKey(loaded.turnState)) {

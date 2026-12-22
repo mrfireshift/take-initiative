@@ -1,12 +1,29 @@
-import { speciesHpTraitAmount, speciesHealDice } from "./speciesHpTraitCore.js";
+import { planSpeciesHpTrait, speciesHpTraitAmount, speciesHealDice } from "./speciesHpTraitCore.js";
+import { rageSavePending } from "./hpConditionRulesCore.js";
+import { RELENTLESS_RAGE_FEATURE_ID, rageSaveDC } from "./classFeatureReminderCore.js";
 import { pcNoOpportunitySpec } from "./pcAttackTurnActionViaCore.js";
 import { choiceForm, endForm, invalid, oneTarget, selectChoice, spentPool, totalField } from "./pcAttackChoiceFields.js";
 
 export function hpChoices(feature,state,context) {
   const {id,hpTrait:spec}=feature;
+  const {card,meta={}}=context;
+  if(id===RELENTLESS_RAGE_FEATURE_ID){
+    const dc=rageSaveDC(context.item);
+    const pills=Array.isArray(meta.conditions)?meta.conditions:meta.conditions?.instances;
+    return choiceForm("Conferma",[selectChoice("save","TS Costituzione CD "+dc,[
+      ["passed","Superato"],["failed","Fallito"],["decline","Rinuncio al tiro"]])],
+      "A 0 PF durante l’Ira. TS Costituzione CD "+dc+". Se riesce resti a 1 PF. Ogni tiro aumenta la CD di 5.",
+      (v,actor)=>({fn:"resolveRelentlessRage",args:[actor,v.save,dc],done:"Ira Implacabile risolta."}),
+      {hpOffer:feature.name,resetOnTurn:["save"],disabledReason:rageSavePending(meta,pills)?"":"Serve un TS in sospeso a 0 PF durante l’Ira."});
+  }
   if(!feature.speciesId || !spec) return null;
-  const {card,meta}=context;
   const spent=spentPool(state,id);
+  if(spec.kind==="relentless"){
+    const plan=planSpeciesHpTrait({feature,card,targetMeta:meta});
+    return choiceForm("Resta a 1 PF",[],"Solo quando scendi a 0 PF senza morire sul colpo. Spendi un uso.",
+      (_,sourceId)=>({fn:"applySpeciesHpTrait",params:{sourceId,featureId:id},done:"Tenacia applicata."}),
+      {hpOffer:feature.name,disabledReason:spent || plan.blocker || ""});
+  }
   if(spec.kind==="heal"){
     const dice=speciesHealDice(spec,card);
     const amount=speciesHpTraitAmount(spec.amount,card);

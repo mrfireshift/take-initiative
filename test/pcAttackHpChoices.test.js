@@ -65,3 +65,24 @@ for(const feature of lot("C3")) test("C3 · "+feature.id,()=>{
     assert.deepEqual(req.params,{sourceId:"pg",featureId:feature.id,hit:outcome==="hit"});
   }
 });
+
+for(const feature of lot("C4")) test("C4 · "+feature.id,()=>{
+  const card={characterBuild:[{classId:"barbaro",level:11}],species:{id:feature.speciesId || "mezzorco"}};
+  const meta={initiativeCard:card,attitude:"pc",hp:0,hpMax:40,conditions:{instances:[{type:"class-feature",effectId:"barbaro-ira"}]}};
+  const {form,entry,send}=sample(feature,{card,meta});
+  assert.equal(entry.mode,"activate");
+  assert.equal(form.kind,"choice");
+  assert.ok(!form.disabledReason);
+  for(const changed of [{hp:1},{conditions:{instances:[{condition:"Morto"}]}}])
+    assert.ok(sample(feature,{card,meta:{...meta,...changed}}).form.disabledReason);
+  if(feature.speciesId){
+    assert.equal(send().fn,"applySpeciesHpTrait");
+    assert.deepEqual(send().params,{sourceId:"pg",featureId:feature.id});
+  }else{
+    assert.match(form.note,/CD 10/);
+    assert.ok(send().error);
+    for(const save of ["passed","failed","decline"])
+      assert.deepEqual(send({save}).args,["pg",save,10]);
+    assert.ok(sample(feature,{card,meta:{...meta,conditions:{instances:[]}}}).form.disabledReason);
+  }
+});

@@ -385,9 +385,11 @@ Per verificare anche Collera della Natura, Abiurare Nemico, Scacciare gli Infede
 
 **Prove** `reactionHpIntegration.test.js`, `barbarianRage.test.js`, `speciesHpTraitsIntegration.test.js`.
 
-- [ ] **Prima della modifica** — Verificare Mezzorco, Orco e Barbaro anche sullo stesso PG. Provare 0 PF, PF già ripristinati, morte immediata, Ira non attiva e rinuncia.
-- [ ] **Intervento** — Quando si scende a zero proporre le alternative idonee nel flusso PF. Usare applySpeciesHpTrait o resolveRelentlessRage con la CD corrente. Se il danno proviene dal tavolo rendere disponibile la conferma manuale.
-- [ ] **Verifica e commit C4** — Risolvere un’alternativa, poi rivalutare le altre. Verificare TS riuscito e fallito, CD successiva, coscienza, reazione se prevista e Annulla. Nessun recupero automatico alla sola lettura dei PF.
+- [x] **Prima della modifica** — Verificare Mezzorco, Orco e Barbaro anche sullo stesso PG. Provare 0 PF, PF già ripristinati, morte immediata, Ira non attiva e rinuncia.
+- [x] **Intervento** — Quando si scende a zero proporre le alternative idonee nel flusso PF. Usare applySpeciesHpTrait o resolveRelentlessRage con la CD corrente. Se il danno proviene dal tavolo rendere disponibile la conferma manuale.
+- [x] **Verifica e commit C4** — Risolvere un’alternativa, poi rivalutare le altre. Verificare TS riuscito e fallito, CD successiva, coscienza, reazione se prevista e Annulla. Nessun recupero automatico alla sola lettura dei PF.
+
+**Esito** — Proposte indipendenti a 0 PF, niente recupero in lettura. Su Barbaro mezzorco e orco verificati recupero unico, TS, rinuncia, coscienza, CD e Annulla. Suite complete su Owlbear e VTT (8422 e 8430 superati). Entrambe le build riuscite.
 
 ### C5 · Riduzioni dopo il danno · 3 voci
 

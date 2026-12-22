@@ -24,6 +24,8 @@
     body[data-minimized="true"] .reaction-prompt { display: none !important; }
     /* An off-turn action with the creature selected on the map. */
     .use-selected-row { display: flex; min-width: 0; }
+    #pc-attack-hp-options:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:4px; color:var(--warn-text); }
+    #pc-attack-hp-options button { white-space: normal; max-width: 100%; }
     .use-selected { min-width: 0; overflow: hidden; border-color: rgba(var(--obrt-accent-light-rgb), .45); text-overflow: ellipsis; }
     .picker:not([hidden]) + .action-facts { margin-top: -6px; }
     /* Under the menu it describes, level with its text: not in the labels' column. */
@@ -264,6 +266,7 @@
     </div>
     <main class="panel">
       <section class="view" id="pc-attack-form" aria-label="Attacco" hidden>
+        <div id="pc-attack-hp-options" aria-live="polite" hidden></div>
         <section class="picker" id="pc-attack-picker" aria-label="Scelta dell'attacco" hidden>
           <div class="segmented picker-tabs" id="pc-attack-picker-tabs" role="group" aria-label="Tipo di attacco"></div>
           <div class="form-row">
