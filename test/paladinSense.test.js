@@ -67,3 +67,25 @@ test("P1b · Salute Divina dal 3° livello di Paladino blocca le malattie, non i
     assert.deepEqual(meta("p").conditions.instances.map(i=>i.id),immune?["i2"]:["i0","i1","i2"]);
   }
 });
+
+test("E4 · Sensi Ferini a 9 m, nessuna identità o spesa, verifica del GM e della griglia",async()=>{
+  await reset([token("r",{initiativeCard:{characterBuild:[{classId:"ranger",level:18}]}}),
+    token("Segreto",{conditions:{instances:[{id:"invis",condition:"Invisibile",active:true}]}})]);
+  sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
+  items[1].position.x=600;
+  const scan=()=>runtime.feralReport("r");
+  assert.deepEqual(await scan(),["6 a destra"]);
+  items[1].position.x=700;
+  assert.deepEqual(await scan(),[]);
+  assert.equal(meta("r").classFeatureState,undefined);
+  sdk.scene.grid.getDpi=async()=>0;
+  await assert.rejects(scan(),/scala/);
+  setRole("PLAYER");
+  try {await assert.rejects(scan(),/GM/);} finally {setRole("GM");}
+});
+
+test("E4 · un altro effetto di Percezione non autorizza il vecchio rapporto",async()=>{
+  await scene();await use();
+  await assert.rejects(runtime.divineSenseReport("p","scaduto"),/attiva/);
+  assert.equal(meta("p").classFeatureState.resources[pool].current,2);
+});

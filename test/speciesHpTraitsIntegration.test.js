@@ -765,3 +765,23 @@ for(const blocker of ["Accecato","Stordito","occupata"]) test("D1 · destinazion
   assert.equal(metaOf("sk").classFeatureState,undefined);
   assert.equal(positionOf("sk").x,5000);
 });
+
+for(const changed of ["aura","conditions"]) test("E2 · annulla Tempesta Furibonda se cambia "+changed+" durante la misura",async()=>{
+  const entry=await furious("deserto");
+  const api=sdkStub.scene.items,read=api.getItemBounds;
+  let once=true;
+  api.getItemBounds=async ids=>{
+    if(once) {
+      once=false;
+      scene.items=clone(scene.items);
+      if(changed==="aura") metaOf("herald").classFeatureState.instances.find(i=>i.instanceId===entry.instanceId).instanceId="new";
+      else metaOf("herald").conditions.instances.push({id:"reazione",active:true,condition:"Reazione usata"});
+    }
+    return read(ids);
+  };
+  try {
+    await assert.rejects(classFeatureRuntime.resolveStormFury("herald","near","deserto","failed",entry.instanceId));
+    assert.equal(once,false);
+    assert.equal(metaOf("near").hp,20);
+  } finally {api.getItemBounds=read;}
+});

@@ -10,11 +10,14 @@ export const PREY=SLAYER+"-preda-dell-uccisore";
 const directions=["a destra","in basso a destra","in basso","in basso a sinistra","a sinistra","in alto a sinistra","in alto","in alto a destra"];
 
 // The GM supplies the set of planar portals, which the map cannot infer from artwork.
-export async function detectPortal(sourceId,api,activate) {
+export async function detectPortal(sourceId,api,activate,expectedIds) {
   const {currentSceneEpoch,isCurrentSceneEpoch}=await import("./sceneEpoch.js");
   const sceneEpoch=currentSceneEpoch();
   if (await api.player.getRole()!=="GM") throw new Error("Individuazione riservata al GM.");
-  const ids=(await api.player.getSelection() || []).filter(id=>id!==sourceId);
+  const selection=async()=>[...new Set((await api.player.getSelection() || []).filter(id=>id!==sourceId))].sort();
+  const ids=await selection();
+  const changed=list=>list.length!==ids.length || list.some(id=>!ids.includes(id));
+  if (expectedIds && (!ids.length || changed(expectedIds))) throw new Error("Selezione dei portali cambiata.");
   let rangerReport="Verifica al tavolo il portale planare più vicino entro 1,5 km.";
   if (ids.length) {
     const [items,dpi,scale,{reactionDistanceFunction},{readAbsoluteElevation}]=await Promise.all([
@@ -34,6 +37,7 @@ export async function detectPortal(sourceId,api,activate) {
       "Portale più vicino fra quelli selezionati · "+meters.toLocaleString("it-IT")+" m · "+bearing+
       (elevation>0?" · quota superiore":elevation<0?" · quota inferiore":"");
   }
+  if (expectedIds && changed(await selection())) throw new Error("Selezione dei portali cambiata.");
   if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
   await activate({sourceId,featureId:PORTAL,sceneEpoch});
   return {rangerReport};

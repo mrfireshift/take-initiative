@@ -1,18 +1,21 @@
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { STORM_AURA, STORM_FURY, stormFuryRule } from "./stormHerald.js";
-import { WILD_SURGE } from "./barbarianWild.js";
+import { WILD_SURGE, AWARENESS } from "./barbarianWild.js";
 import { wildWeapons } from "./wildWeapon.js";
 import { PRESENCE } from "./berserker.js";
 import { GAZE } from "./warlockCombat.js";
-import { ETHEREAL, RETURN } from "./rangerHorizon.js";
-import { choiceForm, selectChoice, invalid, oneTarget, totalField, reactionBlock } from "./pcAttackChoiceFields.js";
+import { DIVINE_SENSE } from "./paladinSense.js";
+import { FERAL } from "./rangerSenses.js";
+import { ETHEREAL, RETURN, PORTAL } from "./rangerHorizon.js";
+import { choiceForm, selectChoice, invalid, oneTarget, totalField, reactionBlock, spentPool } from "./pcAttackChoiceFields.js";
 
 // Bind the option to its effect, even when two instances have the same title.
-function followUp(instances,values,actions,build) {
+function followUp(instances,values,actions,build,ethereal=false) {
   const options=[];
-  for(const instance of instances) {
+  for(const [index,instance] of instances.entries()) {
     for(const [key,label] of actions(instance)) {
-      const suffix=instances.length>1?" · "+(instance.targetIds?.join(", ") || instance.instanceId):"";
+      const remaining=Number.isFinite(instance.remainingRounds)?" · "+instance.remainingRounds+" r":"";
+      const suffix=instances.length>1?" · "+(index+1)+remaining:"";
       options.push({key,value:key+":"+instance.instanceId,label:label+suffix,instance});
     }
   }
@@ -21,8 +24,8 @@ function followUp(instances,values,actions,build) {
   if(!selected) return choiceForm("Scegli",[field],"",()=>invalid("Scegli l’effetto."));
   const {key,instance}=selected;
   const form=key==="end"
-    ?choiceForm(instance.featureId===ETHEREAL?"Rientra":"Termina",[],"Concludi solo questo effetto.",
-      (_,sourceId)=>({fn:"deactivateClassFeature",args:[sourceId,instance.instanceId]}))
+    ?choiceForm(ethereal?"Rientra · azione":"Termina",[],ethereal?"Rientro volontario prima della fine del turno.":"Concludi solo questo effetto.",
+      (_,sourceId)=>({fn:"deactivateClassFeature",args:[sourceId,instance.instanceId,...(ethereal?[{voluntary:true}]:[])]}))
     :build(key,instance);
   field.reset=["effectPreview",...form.fields.map(f=>f.id)];
   return {...form,fields:[field,...form.fields],activeId:instance.instanceId,resetOnTurn:["follow",...field.reset]};
@@ -43,14 +46,33 @@ export function activeChoices({id},state,context) {
           {fn:"etherealReturnPreview",args:[sourceId,pending.id],preview:true},{returnPending:true,resetOnTurn:["effectPreview"]});
     }
   }
+  if(id===FERAL) return choiceForm("Localizza invisibili",[],
+    "Entro 9 m · verifica vista e udito. Le creature nascoste restano escluse.",
+    (_,sourceId)=>({fn:"feralReport",args:[sourceId]}));
+  if(id===PORTAL) {
+    const scan=values.portal==="scan";
+    return choiceForm(scan?"Cerca portali":values.portal==="record"?"Registra uso":"Scegli",
+      [selectChoice("portal","Un’azione · un uso",[["scan","Misura i portali selezionati"],["record","Registra solo l’uso al tavolo"]])],
+      scan?"Seleziona solo i portali sulla mappa. Distanza e direzione del più vicino entro 1,5 km.":
+        "Entrambe le opzioni consumano un uso. La sola registrazione non misura distanze.",
+      (v,sourceId,ids)=>v.portal==="record"?{fn:"activateClassFeature",params:{sourceId,featureId:id}}:
+        ids.length?{portalIds:ids}:invalid("Seleziona i portali da misurare."),
+      {selectionTargets:scan,disabledReason:spentPool(state,id),resetOnTurn:["portal"]});
+  }
+  if(instances.length && (id===DIVINE_SENSE || id===AWARENESS)) {
+    const magic=id===AWARENESS,label=magic?"Cerca magie":"Cerca presenze";
+    return followUp(instances,values,()=>[["scan",label+" · 18 m"],["end","Termina"]],
+      (_,i)=>choiceForm(label,[],"Ricerca ripetibile entro 18 m senza altri usi. Verifica la copertura totale.",
+        (v,sourceId)=>({fn:magic?"magicSchoolsNearby":"divineSenseReport",args:[sourceId,i.instanceId]})));
+  }
   if(id===STORM_FURY) return fury(state,context);
   if(!instances.length) return null;
   if(id===WILD_SURGE) return wildFollowUp(instances,context);
   if(id===STORM_AURA) return followUp(instances,values,
     i=>[["pulse","Impulso · "+i.choiceId],["end","Disattiva"]],(_,i)=>pulse(i,context));
-  if([PRESENCE,GAZE,ETHEREAL].includes(id)) {
-    const end=["end",id===ETHEREAL?"Rientro volontario":"Termina"];
-    return followUp(instances,values,()=>id===ETHEREAL?[end]:[["renew","Rinnova"],end],
+  if(id===ETHEREAL) return followUp(instances,values,()=>[["end","Rientro volontario"]],null,true);
+  if(id===PRESENCE || id===GAZE) {
+    return followUp(instances,values,()=>[["renew","Rinnova"],["end","Termina"]],
       (_,instance)=>choiceForm("Rinnova",[{id:"confirm",type:"checkbox",required:true,
         label:id===GAZE?"Confermo l’azione e lo stesso piano":"Confermo l’azione sullo stesso bersaglio"}],
         "Un’azione, senza un nuovo tiro.",(v,sourceId)=>({fn:"activateClassFeature",
@@ -93,7 +115,7 @@ function fury(state,{card,reaction}) {
   const frost=choice==="tundra";
   const {trigger,check,effect}=stormFuryRule(card,choice);
   return choiceForm(frost?"Applica gelo":"Usa reazione",[selectChoice("save",check,saveOptions)],
-    choice+" · "+trigger+" · "+effect+". Seleziona una creatura "+(frost?"visibile ":"")+"entro 3 m.",
+    choice+" · "+trigger+(frost?" senza reazione":"")+" · "+effect+". Seleziona una creatura "+(frost?"visibile ":"")+"entro 3 m.",
     (v,sourceId,ids)=>ids.length===1?{fn:"resolveStormFury",args:[sourceId,ids[0],choice,v.save,aura.instanceId]}:invalid(oneTarget),
     {selectionTargets:true,includeSource:frost,activeId:aura.instanceId,activeFeatureId:STORM_AURA,
       disabledReason:frost?"":reactionBlock(reaction),noReaction:frost,resetOnTurn:["save"],resetOnTarget:["save"]});
@@ -142,4 +164,20 @@ function wildSaves(instance,{inspection,turnState,values={}}) {
       return invalid("Indica il danno di 1d"+die+".");
     return {fn:"resolveWildSave",params:{sourceId,instanceId,initial,choice,turnKey,saves,...(failed?{roll:Number(v.roll)}:{})}};
   });
+}
+
+export function featureReport(fn,result) {
+  switch(fn) {
+    case "divineSenseReport":
+      return (result.length?"Caselle dal Paladino · "+result.join(" / "):"Nessuna presenza registrata")+
+        ". Escludi chi è dietro copertura totale. Verifica tipi mancanti, oggetti e luoghi al tavolo.";
+    case "magicSchoolsNearby":
+      return result.join(" · ") || "Nessun incantesimo registrato in portata.";
+    case "feralReport":
+      return result.length?"Caselle dal Ranger · "+result.join(" / "):"Nessuna posizione rilevata. Verifica vista e udito.";
+    case "primevalReport":
+      return (result.join(", ") || "Nessun tipo rilevato")+". Verifica i tipi mancanti e le creature fuori mappa.";
+    default:
+      return result?.rangerReport;
+  }
 }

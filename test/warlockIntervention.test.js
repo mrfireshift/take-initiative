@@ -142,3 +142,29 @@ test("D4 · l’avviso del Castigo scade quando il colpo è stato annullato dall
   await assert.rejects(trigger(REBUKE,{attackInstanceId:"old",attackerId:"b",targetId:"b",linkedId:"a",meters:0}),/colpo/i);
   assert.equal(meta("b").hp,9);
 });
+
+test("E1 · il rinnovo dello Sguardo richiede l’azione e la stessa istanza ancora attiva",async()=>{
+  const {GAZE}=await import("../src/warlockCombat.js");
+  const {activateClassFeature}=await import("../src/classFeatureRuntime.js");
+  const initiativeCard={characterBuild:[{classId:"warlock",level:12}],classFeaturesConfigured:true,
+    enabledClassFeatureIds:[INVOCATIONS,GAZE]};
+  const prior={featureId:GAZE,instanceId:"g",sourceId:"w",targetIds:["w"],startedRound:1};
+  await reset([token("w",{initiativeCard,attitude:"pc",inInitiative:true,classFeatureState:{instances:[prior]}})]);
+  const turn=current=>sdk.scene.setMetadata({"com.thebigpicture.initiative/state":{order:["b","w"],current,round:2}});
+  const renew=()=>activateClassFeature({sourceId:"w",featureId:GAZE,renewInstanceId:"g"});
+  await turn(0);
+  await assert.rejects(renew(),/turno/);
+  await turn(1);
+  meta("w").classFeatureState.instances[0].expiresRound=1;
+  await assert.rejects(renew(),/terminato/);
+  delete meta("w").classFeatureState.instances[0].expiresRound;
+  meta("w").pcAttackState={version:1,monkTurn:{turnKey:"2:1:w",actionFeature:"other"}};
+  await assert.rejects(renew(),/già usata/);
+  delete meta("w").pcAttackState;
+  await renew();
+  assert.equal(meta("w").pcAttackState.monkTurn.actionFeature,GAZE);
+  assert.notEqual(meta("w").classFeatureState.instances[0].instanceId,"g");
+  await undo();
+  assert.equal(meta("w").classFeatureState.instances[0].instanceId,"g");
+  assert.ok(!meta("w").pcAttackState?.monkTurn?.actionFeature);
+});

@@ -765,7 +765,9 @@ test("E1 · Presenza e Sguardo distinguono due istanze, rinnovo e conclusione",(
 
 test("E1 · rientro volontario e correzione pendente sono distinti",()=>{
   const v={follow:"end:a"};
-  assert.equal(activeCase("E1",1,v).send(v).fn,"deactivateClassFeature");
+  const voluntary=activeCase("E1",1,v);
+  assert.deepEqual(voluntary.send(v).args,["pg","a",{voluntary:true}]);
+  assert.match(voluntary.form.label,/Rientra.*azione/);
   const effectId=choiceCase("E1",1).feature.id+"-rientro";
   const meta={conditions:{instances:[{id:"pending",effectId}]}};
   const check=activeCase("E1",1,{},[],{meta});
@@ -854,4 +856,44 @@ test("E3 · un TS per bersaglio, dado solo su fallimento, nessuna ripetizione de
     const q=activeCase("E3",0,{},[{instanceId:"a",choiceId}]);
     assert.equal(q.form.kind,"end");
   }
+});
+
+test("E4 · le quattro voci sono raggiungibili, le scansioni non riattivano né spendono",()=>{
+  for(let i=0;i<4;i++) {
+    const {card,feature,form}=choiceCase("E4",i);
+    assert.equal(pcAttackFeatureEntries(card).find(e=>e.featureId===feature.id)?.mode,"activate",feature.id);
+    if(i<2) assert.equal(form.kind,"activate");
+  }
+  for(const [index,fn] of ["magicSchoolsNearby","divineSenseReport"].entries()) {
+    const v={follow:"scan:a"};
+    const r=activeCase("E4",index,v);
+    assert.equal(r.form.activeId,"a");
+    assert.deepEqual(r.send(v),{fn,args:["pg","a"]});
+    const end={follow:"end:a"};
+    assert.equal(activeCase("E4",index,end).send(end).fn,"deactivateClassFeature");
+  }
+  const feral=choiceCase("E4",2);
+  assert.equal(feral.send().fn,"feralReport");
+  assert.match(feral.form.note,/udito/);
+  const portal=choiceCase("E4",3);
+  assert.ok(portal.send().error);
+  const scan=choiceCase("E4",3,{values:{portal:"scan"}});
+  assert.ok(scan.send({portal:"scan"},[]).error);
+  assert.deepEqual(scan.send({portal:"scan"},["p2","p1"]).portalIds,["p2","p1"]);
+  assert.deepEqual(portal.send({portal:"record"}).params,{sourceId:"pg",featureId:portal.feature.id});
+});
+
+test("E · dieci ID distinti e nessuna voce caduta in consultazione",()=>{
+  const rows=audit.filter(r=>/^E[1-4]$/.test(r.lot));
+  assert.equal(new Set(rows.map(r=>r.featureId)).size,10);
+  for(const row of rows) {
+    const feature=getClassFeatureDefinition(row.featureId);
+    assert.equal(pcAttackFeatureEntries(profile(feature)).find(e=>e.featureId===feature.id)?.mode,"activate",feature.id);
+  }
+});
+
+test("E1 · due effetti sullo stesso bersaglio hanno etichette diverse",()=>{
+  const {form}=activeCase("E1",2,{},["a","b"].map(instanceId=>({instanceId,targetIds:["pg"]})));
+  const labels=form.fields[0].options.map(o=>o.label);
+  assert.equal(new Set(labels).size,labels.length);
 });

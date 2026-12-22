@@ -29,7 +29,9 @@ import { companionChecks, companionStrike } from "./rangerCompanion.js";
 import { fightingStyleDamage, greatWeaponDice, rollGreatWeapon } from "./fightingStyle.js";
 import { sacredWeaponBenefit } from "./sacredWeapon.js";
 import { accuracyAvailable, kenseiBonus, kenseiShot, parryWeapons } from "./monkKensei.js";
-import { PLANAR, planarComponents } from "./rangerHorizon.js";
+import { STORM_AURA, STORM_FURY } from "./stormHerald.js";
+import { featureReport } from "./pcAttackActiveChoices.js";
+import { PLANAR, planarComponents, detectPortal } from "./rangerHorizon.js";
 import { UMBRAL, gloomFeature } from "./rangerGloom.js";
 import { spiritAdvantage, canCountAttacks, luckAvailable, focusResult, monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
@@ -1913,7 +1915,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // listed apart, names its level. A legendary action says only a cost above 1: its group's title says the rest.
     const favourite=entry=>entry.tab==="spells" && entry.pinned;
     const legendaryCost=text=>{const cost=String(text || "").match(/^leggendaria(?: \((\d+)\))?$/u);return cost?(cost[1]?`costo ${cost[1]}`:""):text;};
-    const rowCost=entry=>entry.tab==="features"?legendaryCost(entry.activation):entry.tab==="attacks"?(entry.activation || "azione"):castingTimeLabel(entry.spellId);
+    const rowCost=entry=>entry.featureId===STORM_FURY && presentation.featureState?.active?.[STORM_AURA]?.[0]?.choiceId==="tundra"
+      ?"all’attivazione":entry.tab==="features"?legendaryCost(entry.activation):entry.tab==="attacks"?(entry.activation || "azione"):castingTimeLabel(entry.spellId);
     const rowParts=entry=>(entry.tab==="features"
       ?[featureActive(entry)?{text:"attiva",title:"Capacità attiva"}:null,
         ...featureUses(entry).map(row=>({text:`${row.current}/${row.maximum}`,title:row.name,uses:true,zero:row.current===0}))]
@@ -2206,7 +2209,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         ...(active.length?[[Number.isFinite(remaining)?`Attiva · ${remaining} r`:"Attiva",""]]:[]),...(entry.species?[["Specie",""]]:[])],
       detailText:form.kind==="feature-spell"?"":resources.join(" · "),
       notes:[...(form.note?[[form.note,""]]:[]),
-        ...(choiceReport?.key===entry.key?[[choiceReport.text,""]]:[]),
+        ...(choiceReport?.key===entry.key && (!choiceReport.instanceId || choiceReport.instanceId===form.activeId)
+          ?[[choiceReport.text,""]]:[]),
         ...(form.kinds?.includes("spot") || entry.featureId==="ladro-indagatore-occhio-di-lince"
           ? [steadyEyeNote(presentation?.item,currentInitiativeTurnKey(presentation?.turnState))].filter(Boolean).map(note=>[note,""]) : []),
         ...(form.kinds?.includes("hide")?[sneakNote(presentation?.item,currentInitiativeTurnKey(presentation?.turnState))].filter(Boolean).map(note=>[note,""]):[]),
@@ -2371,7 +2375,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(!current()) return;
       const request=pcAttackFeatureRequest(definition,form,values,{sourceId:actor,targetIds});
       if(request.error) throw new Error(request.error);
-      if(form.activeId || request.preview || request.fn==="resolveEtherealReturn") {
+      const scan=["feralReport","primevalReport","divineSenseReport","magicSchoolsNearby"].includes(request.fn);
+      if(form.activeId || scan || request.portalIds || request.preview || request.fn==="resolveEtherealReturn") {
+        if(await api.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
         const live=(await api.scene.getMetadata())[STATE_KEY] || {};
         if(!current()) return;
         if(currentInitiativeTurnKey(live)!==turn) throw new Error("Turno cambiato. Ricontrolla la capacità.");
@@ -2380,7 +2386,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
           throw new Error("Effetto terminato o sostituito.");
         if(request.preview) {
           const preview=await runtime[request.fn](...request.args);
-          if(!current()) return;
+          if(await api.player.getRole()!=="GM" || !current() || turn!==currentInitiativeTurnKey(presentation.turnState)) return;
           featureValues.set(entry.featureId,{follow:values.follow,effectPreview:{...preview,id:preview.id || form.activeId}});return;
         }
       }
@@ -2428,15 +2434,30 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         }
       }
       if(turn!==currentInitiativeTurnKey(presentation.turnState)) throw new Error("Turno cambiato. Ricontrolla la capacità.");
-      const result=await (request.args?runtime[request.fn](...request.args):runtime[request.fn](request.params));
+      if(request.fn==="primevalReport") request.args.push(form.activeId);
+      const result=request.portalIds
+        ?await detectPortal(actor,api,async params=>{
+          if(!current() || turn!==currentInitiativeTurnKey(presentation.turnState)) throw new Error("Turno o personaggio cambiato.");
+          return runtime.activateClassFeature(params);
+        },request.portalIds)
+        :await (request.args?runtime[request.fn](...request.args):runtime[request.fn](request.params));
       if(!current()) return;
+      if(scan || request.portalIds) {
+        const [latest]=await api.scene.items.getItems([actor]);
+        const live=(await api.scene.getMetadata())[STATE_KEY] || {};
+        const gm=await api.player.getRole()==="GM";
+        if(!current() || !gm || currentInitiativeTurnKey(live)!==turn) return;
+        const meta=latest?.metadata?.[META_KEY];
+        if(!meta?.initiativeCard || !getEnabledClassFeatures(meta.initiativeCard).some(f=>f.id===entry.featureId)
+          || (form.activeId && !activeClassFeatureInstances(meta.classFeatureState,live.round)
+            .some(i=>i.instanceId===form.activeId && i.featureId===entry.featureId))) return;
+      }
       if(form.selectionTargets && JSON.stringify(filter(selectedItems.map(i=>i.id)))!==JSON.stringify(shown)) return;
-      inspection=null;featureValues.delete(entry.featureId);
-      const report=request.fn==="primevalReport"
-        ? (result.join(", ") || "Nessun tipo rilevato")+". Verifica i tipi mancanti e le creature fuori mappa."
-        : result?.rangerReport;
-      choiceReport=report?{key:entry.key,text:report,targeted:form.selectionTargets}:null;
-      setStatus(report || request.done || definition.name+" · confermato.","ok");
+      inspection=null;
+      if(!scan) featureValues.delete(entry.featureId);
+      const report=featureReport(request.fn,result);
+      choiceReport=report?{key:entry.key,text:report,targeted:form.selectionTargets,instanceId:scan?form.activeId:null}:null;
+      setStatus(scan && request.fn!=="primevalReport"?"Ricerca completata.":report || request.done || definition.name+" · confermato.","ok");
       rememberEntry(entry.key);
     } catch(error) {
       if(current() && form.returnPending) featureValues.delete(entry.featureId);
@@ -4468,7 +4489,15 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   function mountLiveUpdates() {
     const add=unsubscribe=>{if(typeof unsubscribe==="function")unsubscribers.push(unsubscribe);};
-    if(typeof api.player?.onChange==="function")add(api.player.onChange(player=>{if(Array.isArray(player?.selection))void readSelection(player.selection);}));
+    if(typeof api.player?.onChange==="function")add(api.player.onChange(player=>{
+      if(player?.role && player.role!=="GM") {
+        invalidated=true;presentation=null;draft=null;
+        featureValues.clear();draftsByActor.clear();inspection=null;choiceReport=null;
+        launchBox?.replaceChildren();unmountLiveUpdates();render();showUndo(null);
+        setStatus("Console riservata al GM.","error");return;
+      }
+      if(Array.isArray(player?.selection)) void readSelection(player.selection);
+    }));
     if(typeof api.scene?.items?.onChange==="function")add(api.scene.items.onChange(items=>{
       const signature=computeLiveSignature(Array.isArray(items)?items:[]);
       if(signature!==liveSignature){liveSignature=signature;scheduleRefresh();}}));

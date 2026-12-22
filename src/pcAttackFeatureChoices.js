@@ -54,7 +54,7 @@ export function featureChoices(feature,state,context) {
       return choiceForm(context.values?.region==="end"?"Termina":"Cerca presenze",[selectChoice("region","Terreno",regions)],
         "Puoi ripetere la ricerca durante l’effetto senza spendere altri slot.",
         ({region},actor)=>region==="end"?{fn:"deactivateClassFeature",args:[actor,active.instanceId]}
-          :{fn:"primevalReport",args:[actor,region==="normal"?"":region]});
+          :{fn:"primevalReport",args:[actor,region==="normal"?"":region]},{activeId:active.instanceId});
     }
     const available=(context.spellSlots || []).filter(s=>!s.pact && s.current>0);
     const slots=available.map(s=>[s.level,s.level+"° · "+s.level+" min · "+s.current+" disponibili"]);

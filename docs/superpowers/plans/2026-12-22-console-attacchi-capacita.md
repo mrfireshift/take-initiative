@@ -568,9 +568,26 @@ Le sei prove di lotto coprono i 20 ID del registro. In totale le fasi A–D copr
 
 **Prove** `paladinSense.test.js`, `barbarianWild.test.js`, `rangerSenses.test.js`, `rangerHorizon.test.js`.
 
-- [ ] **Prima della modifica** — Confrontare con la scheda Percezione del Divino, Consapevolezza Magica, Sensi Ferini e Individuazione dei Portali. Includere scena priva di risultati e dati spaziali incompleti.
-- [ ] **Intervento** — Offrire la ricerca durante gli effetti attivi, la scansione pertinente per Sensi Ferini e detectPortal all’uso. Riutilizzare il formato anche per Consapevolezza Primordiale di B8. Tenere i risultati nella vista autorizzata.
-- [ ] **Verifica e commit E4** — Provare distanze limite, risultato vuoto e secondo controllo durante l’effetto. Le ricerche gratuite non ripagano il costo iniziale. La registrazione di un nuovo uso di Portali resta distinta.
+- [x] **Prima della modifica** — Confrontare con la scheda Percezione del Divino, Consapevolezza Magica, Sensi Ferini e Individuazione dei Portali. Includere scena priva di risultati e dati spaziali incompleti.
+- [x] **Intervento** — Offrire la ricerca durante gli effetti attivi, la scansione pertinente per Sensi Ferini e detectPortal all’uso. Riutilizzare il formato anche per Consapevolezza Primordiale di B8. Tenere i risultati nella vista autorizzata.
+- [x] **Verifica e commit E4** — Provare distanze limite, risultato vuoto e secondo controllo durante l’effetto. Le ricerche gratuite non ripagano il costo iniziale. La registrazione di un nuovo uso di Portali resta distinta.
+
+**Esito** — Scansioni ripetute senza nuovi addebiti, controllo del ruolo, portali selezionati e registrazione al tavolo. 408 prove mirate per configurazione sulle scansioni e 637 con le regressioni di fase. In Chrome, tutte le dieci voci delle fasi E1–E4. Suite complete su Owlbear e VTT (8507 e 8515 superati). Entrambe le build riuscite.
+
+### Collaudo della fase E
+
+I quattro lotti coprono 10 capacità, tutte fra le osservazioni aggiuntive. Il controllo del CSV restituisce **225 ID distinti su 233** per A–E, con 165 rinvii e 60 dei 68 casi ulteriori. Restano 6 voci in F1 e 2 in F2. I talenti sono conteggiati separatamente.
+
+- **Rinnovi e rientro** — Selezionare l’effetto attivo. Due istanze sullo stesso bersaglio hanno numeri distinti. Presenza Intimidatoria rinnova la paura o la termina. Sguardo delle Due Menti richiede l’azione e la conferma dello stesso piano. Il rientro volontario usa l’azione del Ranger. Se il rientro lascia una correzione pendente, spostare il Ranger nello spazio libero più vicino, verificare la distanza e confermare il danno. Una distanza cambiata richiede una nuova lettura.
+- **Araldo** — L’impulso riprende l’ambiente dell’aura e distingue ingresso e bonus. Il GM decide visibilità e copertura. Per Tempesta Furibonda il TS è esplicito, la reazione serve soltanto in Deserto e Mare. Il comando verifica anche l’istanza e le condizioni alla scrittura.
+- **Impeto** — Con esito 4 si sceglie l’arma impugnata. Viti Oscure e Dardo di Luce richiedono i TS delle creature scelte. Il dado di danno appare su fallimento. Il Dardo ripetuto richiede il bonus. I controlli dell’Impeto iniziale e dello spirito restano sui percorsi esistenti.
+- **Scansioni** — I responsi restano nella console GM. Percezione del Divino e Consapevolezza Magica si possono ripetere sull’istanza attiva. Sensi Ferini mostra caselle senza identità e lascia al tavolo la verifica dei sensi. Individuazione dei Portali misura la selezione o registra un uso al tavolo. Entrambe le modalità consumano un uso. Verificati anche i limiti di 9 m, 18 m, 1,5 km e 9 km e il responso di Consapevolezza Primordiale in B8.
+- **Revisione e regressioni** — Il lotto di chiusura include le prove sui costi di rientro e rinnovo, sulla perdita del ruolo GM, sulle istanze omonime, sul costo mostrato in Tundra e sui cambiamenti durante la misura dell’aura. Per i casi fuori combattimento resta il conteggio delle azioni al tavolo previsto dal runtime.
+- **Ambiente** — Per ogni lotto, suite complete e build su copie isolate su E:. Su Windows è stato usato il runner locale a gruppi per il limite di lunghezza della riga di comando, escluso dai commit. Restano gli avvisi di build sugli import e sulle dimensioni dei pacchetti. Nessun aggiornamento di `ti.lock`. Prima del rilascio Owlbear resta la prova in stanza.
+
+**Prova VTT ripetibile** — Con il client VTT compilato e `VTT_DIR` impostato, eseguire `npm.cmd run build:vtt` e `node scripts/probe-pc-attack-spells.mjs --map --active`. Il percorso in Chrome headless usa scena e profilo privati, console a 380 × 560 e 440 × 560, conferma da tastiera, bersaglio dal nome lungo e controllo della mancata apertura della scheda.
+
+**Compatibilità** — Su una copia del plugin locale alla revisione `305965f2`, comprese le modifiche locali alla scheda, la patch cumulativa ha superato `git apply --check`, 673 prove mirate per configurazione e le due build. Superati i sette percorsi Chrome di A–E, comprese le due varianti con `--choices`. La prova B8 ha fatto ripristinare il responso nella barra di stato oltre che nella capacità. Le prove in copia non aggiornano il ramo principale.
 
 <a id="fase-f"></a>
 ## F · Scheda mirata e compagni

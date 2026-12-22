@@ -338,3 +338,15 @@ test("R8h · Nemesi annulla solo il teletrasporto, rispetta la rinuncia, registr
   await undo();
   assert.ok((await plan([true,false])).blocked);
 });
+
+test("E4 · un portale cambiato durante la misurazione non consuma l’uso",async()=>{
+  await scene();
+  const {detectPortal}=await import("../src/rangerHorizon.js");
+  let reads=0;
+  sdk.player.getSelection=async()=>[++reads===1?"t":"u"];
+  await assert.rejects(detectPortal("r",sdk,runtime.activateClassFeature,["t"]),/selezione/i);
+  assert.equal(meta("r").classFeatureState?.resources?.[portal+"-usi"],undefined);
+  sdk.player.getSelection=async()=>["t"];
+  sdk.scene.grid.getDpi=async()=>0;
+  await assert.rejects(detectPortal("r",sdk,runtime.activateClassFeature,["t"]),/scala/);
+});

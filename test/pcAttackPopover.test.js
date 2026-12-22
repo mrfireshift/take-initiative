@@ -153,6 +153,7 @@ function fixture({ defenses = null, attacker = {}, turnState = null, action = sw
     itemsChanged: async () => { for (const listener of listeners.items) listener(items); await tick(); await tick(); await tick(); },
     outcome: (value) => $("pc-attack-outcomes").querySelector(`[data-outcome="${value}"]`),
     inputs: () => $("pc-attack-damage").querySelectorAll("input"),
+    demote: async()=>{for(const listener of listeners.player) listener({role:"PLAYER"});await tick();},
     listenerCount: () => listeners.player.size + listeners.items.size };
 }
 async function typeAmounts(f, values) {
@@ -3156,4 +3157,63 @@ test("E3 · l’elenco non dipende dalla selezione sulla mappa, ma richiede lo s
   await button.click();await tick();
   assert.equal(calls.length,0);
   assert.match(textOf(f.$("pc-attack-status")),/sostituito/);
+});
+
+test("E4 · ripetere una scansione aggiorna solo il rapporto del GM",async()=>{
+  const id="paladino-percezione-del-divino";
+  const card={characterBuild:[{classId:"paladino",level:3}],abilityModifiers:{cha:2},quickActions:[sword]};
+  const active={featureId:id,instanceId:"live",sourceId:"aria",startedRound:1};
+  const calls=[];
+  const f=fixture({card,attacker:{initiativeCard:card,classFeatureState:{instances:[active]}},turnState:ownTurn,
+    featureState:{active:{[id]:[active]}},featureRuntime:{
+      divineSenseReport:async(...args)=>{calls.push(args);return calls.length===1?["immondo · 3 a destra"]:[];}}});
+  await f.controller.ready;await tick();await openFeatures(f);await pickFeatureRow(f,"Percezione del Divino");
+  const button=f.$("pc-attack-launch-button");
+  const row=()=>textOf(f.$("pc-attack-launch"));
+  const field=f.$("pc-attack-launch").querySelectorAll("select")[0];
+  field.value="scan:live";await field.emit("change");await tick();
+  await button.click();await tick();
+  assert.match(row(),/immondo/);
+  await button.click();await tick();
+  assert.match(row(),/Nessuna presenza/);
+  assert.doesNotMatch(row(),/immondo/);
+  assert.deepEqual(calls,[["aria","live"],["aria","live"]]);
+  assert.equal(f.calls.length,0);
+});
+
+test("E · perdere il ruolo GM ritira l’anteprima anche se arriva in ritardo",async()=>{
+  const {STORM_AURA:id}=await import("../src/stormHerald.js");
+  const card={characterBuild:[{classId:"barbaro",level:10,subclassId:"barbaro-cammino-dell-araldo-della-tempesta"}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[id,id+"-mare","barbaro-ira"],quickActions:[sword]};
+  const active={featureId:id,instanceId:"live",choiceId:"mare",sourceId:"aria",startedRound:1};
+  for(const late of [false,true]) {
+    let finish;
+    const f=fixture({card,attacker:{initiativeCard:card,classFeatureState:{instances:[active]}},turnState:ownTurn,
+      featureState:{active:{[id]:[active]}},featureRuntime:{
+        stormPulsePreview:()=>new Promise(resolve=>{finish=resolve;})}});
+    await f.controller.ready;await tick();await openFeatures(f);await pickFeatureRow(f,"Aura Tempestosa");
+    const box=f.$("pc-attack-launch"),field=box.querySelectorAll("select")[0];
+    field.value="pulse:live";await field.emit("change");await tick();
+    await f.$("pc-attack-launch-button").click();await tick();
+    if(late) await f.demote();
+    finish({turnKey:"1:0:aria",choice:"mare",initial:true,dice:1,targets:[{id:"ghoul",name:"Segreto"}]});
+    await tick();
+    if(!late) {
+      assert.match(textOf(box),/Segreto/);
+      await f.demote();
+    }
+    assert.doesNotMatch(textOf(box),/Segreto/);
+  }
+});
+
+test("E2 · la riga della Tundra non richiede una reazione",async()=>{
+  const {STORM_AURA:aura,STORM_FURY:id}=await import("../src/stormHerald.js");
+  const card={characterBuild:[{classId:"barbaro",level:15,subclassId:"barbaro-cammino-dell-araldo-della-tempesta"}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[id,aura,aura+"-tundra","barbaro-ira"],quickActions:[sword]};
+  const f=fixture({card,attacker:{initiativeCard:card},turnState:ownTurn,
+    featureState:{active:{[aura]:[{instanceId:"live",choiceId:"tundra"}]}}});
+  await f.controller.ready;await tick();await openFeatures(f);await pickFeatureRow(f,"Tempesta Furibonda");
+  const row=f.$("pc-attack-picker-list").querySelector('[aria-pressed="true"]');
+  assert.doesNotMatch(textOf(row),/Reazione/i);
+  assert.match(textOf(row),/attivazione/i);
 });

@@ -375,28 +375,41 @@ function bolsterSlot(state,build,roll,level,pact) {
 }
 
 // The report is local to the GM. Never attach identities or counts to the shared effect.
-export async function divineSenseReport(sourceId) {
+export async function feralReport(sourceId) {
+  const epoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Rapporto riservato al GM.");
+  const [items,dpi,scale,{readAbsoluteElevation},{feralSenses,invisibleLocations}]=await Promise.all([
+    OBR.scene.items.getItems(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),
+    import("./distance3d.js"),import("./rangerSenses.js")]);
+  if (!isCurrentSceneEpoch(epoch)) throw new Error("Scena cambiata.");
+  const source=items.find(i=>i.id===sourceId);
+  if (!source || !feralSenses(source)) throw new Error("Sensi Ferini non disponibili.");
+  if (!source.position || !(dpi>0 && scale?.parsed?.multiplier>0)) throw new Error("Verifica posizione e scala.");
+  return invisibleLocations(source,items,reactionDistanceFunction({dpi,scale}),dpi,readAbsoluteElevation);
+}
+
+export async function divineSenseReport(sourceId,instanceId) {
   const epoch=currentSceneEpoch();
   if (await OBR.player.getRole()!=="GM") throw new Error("Rapporto riservato al GM.");
   const [items,turn,dpi,scale,{readAbsoluteElevation}]=await Promise.all([OBR.scene.items.getItems(),currentTurnState(),
     OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),import("./distance3d.js")]);
   if (!isCurrentSceneEpoch(epoch)) throw new Error("Scena cambiata.");
   const source=items.find(i=>i.id===sourceId);
-  if (!source || !activeClassFeatureInstances(getClassFeatureState(source),turn.round).some(i=>i.featureId===DIVINE_SENSE)
+  if (!source || !activeClassFeatureInstances(getClassFeatureState(source),turn.round).some(i=>i.featureId===DIVINE_SENSE && (!instanceId || instanceId===i.instanceId))
     || !getEnabledClassFeatures(getInitiativeCard(source)).some(f=>f.id===DIVINE_SENSE))
     throw new Error("Percezione del Divino non attiva.");
   if (!source.position || !(dpi>0 && scale?.parsed?.multiplier>0)) throw new Error("Verifica posizione e scala.");
   return divinePresence(items,source,reactionDistanceFunction({dpi,scale}),dpi,readAbsoluteElevation);
 }
 
-export async function primevalReport(sourceId,terrain="") {
+export async function primevalReport(sourceId,terrain="",instanceId) {
   const epoch=currentSceneEpoch();
   if (await OBR.player.getRole()!=="GM") throw new Error("Rapporto riservato al GM.");
   const [items,turn,dpi,scale]=await Promise.all([OBR.scene.items.getItems(),currentTurnState(),
     OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
   if (!isCurrentSceneEpoch(epoch)) throw new Error("Scena cambiata.");
   const source=items.find(i=>i.id===sourceId);
-  if (!source || !activeClassFeatureInstances(getClassFeatureState(source),turn.round).some(i=>i.featureId===PRIMEVAL))
+  if (!source || !activeClassFeatureInstances(getClassFeatureState(source),turn.round).some(i=>i.featureId===PRIMEVAL && (!instanceId || instanceId===i.instanceId)))
     throw new Error("Consapevolezza Primordiale non attiva.");
   const card=getInitiativeCard(source),features=getEnabledClassFeatures(card);
   if (!features.some(f=>f.id===PRIMEVAL)) throw new Error("Consapevolezza Primordiale non disponibile.");
@@ -406,12 +419,17 @@ export async function primevalReport(sourceId,terrain="") {
 }
 
 // The GM checks total cover. Keep the report out of shared token metadata.
-export async function magicSchoolsNearby(sourceId) {
+export async function magicSchoolsNearby(sourceId,instanceId) {
   const epoch=currentSceneEpoch();
-  const items=await OBR.scene.items.getItems();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Rapporto riservato al GM.");
+  const [items,turn,dpi,scale]=await Promise.all([OBR.scene.items.getItems(),currentTurnState(),
+    OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
   const source=items.find(i=>i.id===sourceId);
-  if (!source || !getClassFeatureState(source).instances.some(i=>i.featureId===AWARENESS))
+  if (!source || !activeClassFeatureInstances(getClassFeatureState(source),turn.round)
+    .some(i=>i.featureId===AWARENESS && (!instanceId || instanceId===i.instanceId))
+    || !getEnabledClassFeatures(getInitiativeCard(source)).some(f=>f.id===AWARENESS))
     throw new Error("Consapevolezza Magica non attiva.");
+  if (!source.position || !(dpi>0 && scale?.parsed?.multiplier>0)) throw new Error("Verifica posizione e scala.");
   const candidates=items.filter(i=>getSpellsFromItem(i).length);
   const ids=await idsWithinMetersOf(sourceId,candidates.map(i=>i.id),18,true);
   if (!isCurrentSceneEpoch(epoch)) throw new Error("Scena cambiata.");
@@ -2577,7 +2595,12 @@ export async function resolveStormFury(sourceId,targetId,choice,save,instanceId)
     || !(await idsWithinMetersOf(sourceId,[targetId],3,true)).length) throw new Error("Scegli una creatura nell’aura entro 3 m.");
   if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
   if (!["failed","passed"].includes(save)) throw new Error("Indica il risultato del TS.");
-  const operations=[],metadataPatches=[];
+  const fields={
+    classFeatureState:{mode:"assert",expected:metadataFieldExpectation(meta,"classFeatureState")},
+    conditions:{mode:"assert",expected:metadataFieldExpectation(meta,"conditions")},
+    initiativeCard:{mode:"assert",expected:metadataFieldExpectation(meta,"initiativeCard")},
+  };
+  const operations=[],metadataPatches=[{id:sourceId,fields}];
   if (frost) {
     const turn=meta.pcAttackState?.monkTurn;
     if (conditionInstancesForMeta(meta).some(c=>c.active!==false && c.condition==="Accecato"))
@@ -2585,8 +2608,8 @@ export async function resolveStormFury(sourceId,targetId,choice,save,instanceId)
     if (!turnKey || turn?.turnKey!==turnKey || turn.stormFreeze ||
       !(turn.bonus==="stormAura" || turn.bonus==="rage" && aura.startedTurnKey===turnKey))
       throw new Error("Attiva prima l’aura. Una sola creatura per attivazione.");
-    metadataPatches.push({id:sourceId,fields:{pcAttackState:{mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
-      value:{...meta.pcAttackState,monkTurn:{...turn,stormFreeze:true}}}}});
+    fields.pcAttackState={mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+      value:{...meta.pcAttackState,monkTurn:{...turn,stormFreeze:true}}};
   } else {
     const spend=planReactionSpend({casterId:sourceId,casterName:source.name,conditions:meta.conditions,initiativeState:state});
     if (!creatureCanReact(source) || !spend.applies || spend.alreadyUsed)
@@ -3629,7 +3652,7 @@ export async function activateClassFeature({
     const meta=sourceItem.metadata[META_KEY];
     if (!Number.isFinite(meta.hp) || !(meta.hpMax>0)) throw new Error("Inserisci i PF del Ranger.");
   }
-  if (presence || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || (feature.id===GAZE && renewInstanceId) || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
