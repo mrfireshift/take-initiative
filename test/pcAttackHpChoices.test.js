@@ -36,3 +36,20 @@ for(const feature of lot("C1")) test("C1 · "+feature.id,()=>{
   } else assert.deepEqual(active.send().args,["pg","shift"]);
   assert.ok(sample(feature,{},{resources:state.resources}).form.disabledReason);
 });
+
+for(const feature of lot("C2")) test("C2 · "+feature.id,()=>{
+  const {form,send,entry}=sample(feature,{card:{species:{id:feature.speciesId,ancestryId:feature.hpTrait.dice?"anima-radiosa":"protettore"}}});
+  assert.equal(entry.mode,"activate");
+  assert.equal(form.kind,"choice");
+  assert.ok(form.selectionTargets && form.includeSource && form.selfFallback);
+  const dice=Boolean(feature.hpTrait.dice);
+  assert.match(form.note,dice?/4d4/:/12 PF/);
+  if(dice) for(const value of ["",3,17]) assert.ok(send({value}).error);
+  assert.ok(send({value:8},["pg","alleato"]).error);
+  for(const ids of [[],["pg"],["alleato"]]){
+    const req=send({value:8},ids);
+    assert.equal(req.fn,"applySpeciesHpTrait");
+    assert.deepEqual(req.params,{sourceId:"pg",featureId:feature.id,targetIds:ids.length?ids:["pg"],...(dice?{value:8}:{})});
+  }
+  assert.ok(sample(feature,{},{resources:{[feature.id]:[{current:0}]}}).send({value:8}).error);
+});

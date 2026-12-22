@@ -2948,3 +2948,25 @@ test("B5 · se cambia il numero di dadi occorre reinserire il totale",async()=>{
   assert.equal(roll().value,"");
   assert.equal(button.disabled,true);
 });
+
+test("C2 · Mani guaritrici mostra il destinatario e non cura una selezione cambiata",async()=>{
+  const card={characterBuild:[{classId:"guerriero",level:5}],species:{id:"aasimar",ancestryId:"protettore"},quickActions:[sword]};
+  const calls=[];
+  const f=fixture({card,attacker:{initiativeCard:card},featureRuntime:{applySpeciesHpTrait:async p=>{calls.push(p);return {};}}});
+  await f.controller.ready; await tick(); await openFeatures(f); await pickFeatureRow(f,"Mani guaritrici");
+  const button=f.$("pc-attack-launch-button");
+  const text=()=>textOf(f.$("pc-attack-launch"));
+  assert.match(text(),/su Aria/);
+  await f.select(["ghoul","imp"]);
+  await button.click(); await tick();
+  assert.equal(calls.length,0);
+  const ids=["ghoul"];
+  await f.select(ids);
+  assert.match(text(),/Ghoul/i);
+  ids[0]="imp";
+  await button.click(); await tick();
+  assert.equal(calls.length,0);
+  await f.select(["imp"]);
+  await button.click(); await tick();
+  assert.deepEqual(calls.map(p=>p.targetIds),[["imp"]]);
+});

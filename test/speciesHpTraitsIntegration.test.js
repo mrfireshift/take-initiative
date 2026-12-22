@@ -604,3 +604,22 @@ for(const edition of ["shifter","shifter-multiverso"]) for(const variant of ["pa
     assert.equal(metaOf("tek").classFeatureState,undefined);
   });
 }
+
+for(const species of ["aasimar","aasimar-multiverso"]) for(const target of ["zar","grom"]){
+  test("C2 · "+species+" su "+target+" · limite, uso e Annulla",async()=>{
+    metaOf("zar").initiativeCard.species={id:species,ancestryId:species==="aasimar"?"protettore":"anima-radiosa"};
+    metaOf(target).hp=38;
+    const params={sourceId:"zar",featureId:"specie-"+species+"-mani-guaritrici",targetIds:[target],
+      ...(species==="aasimar"?{}:{value:7})};
+    await assert.rejects(classFeatureRuntime.applySpeciesHpTrait({...params,targetIds:["kael"]}));
+    assert.equal((await history.getHistoryEntries()).length,0);
+    await classFeatureRuntime.applySpeciesHpTrait(params);
+    const [entry]=await waitForHistoryCount(1);
+    assert.equal(metaOf(target).hp,40);
+    assert.equal(uses("zar",params.featureId+"-usi"),0);
+    await assert.rejects(classFeatureRuntime.applySpeciesHpTrait({...params,targetIds:[target==="zar"?"grom":"zar"]}));
+    await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+    assert.equal(metaOf(target).hp,38);
+    assert.equal(metaOf("zar").classFeatureState,undefined);
+  });
+}

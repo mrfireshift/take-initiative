@@ -361,9 +361,11 @@ Per verificare anche Collera della Natura, Abiurare Nemico, Scacciare gli Infede
 
 **Prove** `speciesHpTraits.test.js`, `speciesHpTraitsIntegration.test.js`.
 
-- [ ] **Prima della modifica** — Provare Aasimar a livello noto e variante Multiverso con somma dei d4, sé senza selezione, un alleato a contatto, due selezioni e fuori portata.
-- [ ] **Intervento** — Inviare ad applySpeciesHpTrait il bersaglio e il valore solo se richiesto. Rileggere la selezione alla conferma e rendere esplicito il destinatario.
-- [ ] **Verifica e commit C2** — Verificare il limite dei PF massimi, uso esaurito, Cronologia e Annulla sul PG e sull’alleato. Il comando annullato non scrive nulla.
+- [x] **Prima della modifica** — Provare Aasimar a livello noto e variante Multiverso con somma dei d4, sé senza selezione, un alleato a contatto, due selezioni e fuori portata.
+- [x] **Intervento** — Inviare ad applySpeciesHpTrait il bersaglio e il valore solo se richiesto. Rileggere la selezione alla conferma e rendere esplicito il destinatario.
+- [x] **Verifica e commit C2** — Verificare il limite dei PF massimi, uso esaurito, Cronologia e Annulla sul PG e sull’alleato. Il comando annullato non scrive nulla.
+
+**Esito** — Cura fissa o somma dei d4, sé e alleato, doppia selezione, cambio del bersaglio, distanza, riserva, limite dei PF e Annulla verificati. Suite complete su Owlbear e VTT (8410 e 8418 superati). Entrambe le build riuscite.
 
 ### C3 · Fauci fameliche · 2 voci
 

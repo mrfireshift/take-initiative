@@ -1,12 +1,25 @@
-import { speciesHpTraitAmount } from "./speciesHpTraitCore.js";
+import { speciesHpTraitAmount, speciesHealDice } from "./speciesHpTraitCore.js";
 import { pcNoOpportunitySpec } from "./pcAttackTurnActionViaCore.js";
-import { choiceForm, endForm, spentPool, totalField } from "./pcAttackChoiceFields.js";
+import { choiceForm, endForm, invalid, oneTarget, spentPool, totalField } from "./pcAttackChoiceFields.js";
 
 export function hpChoices(feature,state,context) {
   const {id,hpTrait:spec}=feature;
   if(!feature.speciesId || !spec) return null;
   const {card,meta}=context;
   const spent=spentPool(state,id);
+  if(spec.kind==="heal"){
+    const dice=speciesHealDice(spec,card);
+    const amount=speciesHpTraitAmount(spec.amount,card);
+    const fields=dice?[totalField("value","Totale "+dice.label,dice.min,dice.max)]:[];
+    const ready=spec.dice?dice:amount;
+    return choiceForm("Cura",fields,
+      (ready?(dice?.label || amount)+" PF. ":"")+"Tocca una creatura o lascia vuota la selezione per curarti.",
+      (v,sourceId,ids)=>ids.length>1?invalid(oneTarget):{
+        fn:"applySpeciesHpTrait",params:{sourceId,featureId:id,targetIds:ids.length?ids:[sourceId],
+          ...(dice?{value:Number(v.value)}:{})},done:"Cura applicata."},
+      {selectionTargets:true,includeSource:true,selfFallback:true,targetLabel:"Destinatario",
+        disabledReason:spent || (!ready?"Completa la scheda.":"")});
+  }
   if(spec.kind==="shift"){
     // While shifted, Swiftstride still offers its movement on the same card.
     if(pcNoOpportunitySpec(id)?.whileActive && state.activeFeatureIds?.includes(id)) return null;
