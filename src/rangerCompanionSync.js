@@ -1,16 +1,17 @@
+import { ANIMAL,animalLink } from "./revisedBond.js";
 import { ID } from "./constants.js";
 import { primalDead } from "./rangerPrimalDeath.js";
 import { companionFeature, companionOf } from "./rangerCompanionLink.js";
 
 const meta=item=>item?.metadata?.[ID+"/meta"];
 const owner=item=>!!meta(item)?.rangerCompanion?.key ||
-  meta(item)?.classFeatureState?.instances?.some(i=>companionFeature(i.featureId));
+  meta(item)?.classFeatureState?.instances?.some(i=>i.featureId===ANIMAL || companionFeature(i.featureId));
 
 export function affectsCompanion({before,after}) {
   const a=before?.item,b=after?.item;
   // Do not write after a drag, damage, an order, a change to Dodge or the
   // automatic recalculation itself. The dispatcher has already compared fields.
-  if (!owner(a) && !owner(b) && !companionOf(meta(a)) && !companionOf(meta(b)) &&
+  if (!owner(a) && !owner(b) && !animalLink(meta(a)) && !animalLink(meta(b)) && !companionOf(meta(a)) && !companionOf(meta(b)) &&
     !meta(a)?.actorProfileId && !meta(b)?.actorProfileId) return false;
   if (!a || !b) return true;
   if (meta(b)?.rangerCompanion?.form && !primalDead(meta(a)) && primalDead(meta(b))) return true;

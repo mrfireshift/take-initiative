@@ -33,7 +33,7 @@ Il [catalogo](../../data/class-features/ranger_revised_database_finale.json) con
 | RR4 | Completato | Incantesimi conosciuti e sostituzione per livello, due modalità di Consapevolezza senza slot e senza divulgare token nascosti. |
 | RR5 | Completato | Profondità a 3/5/7/11/15. Tre attacchi al primo turno dal 5°, senza d8 né Saggezza all’iniziativa di Xanathar. |
 | RR6 | Completato | Prove complete delle undici opzioni del Cacciatore, comprese reazioni, distanze e tiri separati. |
-| RR7 | Da fare | Creazione, recupero e crescita della bestia con statistiche reversibili e nemici condivisi. |
+| RR7 | Completato | Creazione, recupero e crescita della bestia con statistiche reversibili e nemici condivisi. |
 | RR8 | Da fare | Reazione in mischia del compagno che vede il Ranger usare Attacco nel proprio turno, vantaggio ai TS al 7°, Tempesta all’11° e dimezzamento al 15°. |
 | RR9 | Da fare | Privilegi residui di livello 8–20, attivazione, scadenze e limiti per turno. |
 | RR10 | Da fare | Regressioni PHB, multiclasse, importazione, salvataggio, ripristino, prove in entrambi gli host e revisione finale della copertura. |
@@ -63,6 +63,10 @@ La console distingue il colpo di apertura e la Raffica dopo un mancato nel propr
 ### RR6 · Cacciatore
 
 Le opzioni UA usano i controlli del Cacciatore per attacchi, reazioni e difese, conservando l’identificativo del conclave. Per Raffica scegli il centro una volta, poi risolvi separatamente ogni bersaglio. La console verifica distanze e duplicati. Conferma al tavolo visuale, taglia non registrata e munizioni.
+
+### RR7 · Legame del Compagno
+
+Seleziona un token bestia predisposto dal GM, con PF, modificatori e attacchi originali. Nel privilegio Compagno Animale conferma il rituale e scegli due abilità. La bestia ha iniziativa propria. Il legame aggiorna CA, competenza, attacchi, danni, TS, nemici, DV e PF massimi senza curare. Per i DV extra inserisci i tiri o usa la media arrotondata per eccesso. Registra i punteggi originali per assegnare gli aumenti. Specifica la caratteristica degli attacchi, verifica al tavolo gli attacchi con caratteristica diversa, i modificatori speciali e le abilità stampate. Multiattacco resta nel documento originale, escluso dalla console. Per il ritorno in vita si usa il massimo dei PF, come per il compagno primordiale. Tempi e costi sono confermati dal GM. Per un ex compagno sciogli il legame corrente, ricollega il suo token o una ricostruzione e usa il recupero da 25 mo. I legami precedenti a RR7 si aggiornano dal pannello Crescita.
 
 ### Caso di controllo a Barovia
 

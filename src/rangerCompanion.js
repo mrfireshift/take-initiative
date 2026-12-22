@@ -1,3 +1,4 @@
+import { animalStats } from "./revisedBond.js";
 import { actorProfileIdFromItem, isActorIdentityCandidate } from "./actorIdentityCore.js";
 import { ID } from "./constants.js";
 
@@ -29,6 +30,8 @@ export function companionSave(meta,key,save) {
   const bonus=stats?.bonus;
   const card=meta?.initiativeCard;
   const mod=card?.abilityModifiers?.[key];
+  const ua=animalStats(meta);
+  if (ua && Number.isFinite(mod)) return mod+ua.bonus+(ua.change[key]||0);
   if (!bonus || !Number.isFinite(save) || !Number.isFinite(card?.savingThrows?.[key])) return save;
   return (Number.isFinite(mod)?card.savingThrows[key]-mod>=2:!!card.monster) ? save+bonus : save;
 }
@@ -36,6 +39,10 @@ export function companionSave(meta,key,save) {
 // A single roll, including attacks made as reactions. The shared block stays unchanged.
 export function companionStrike(attack,item) {
   if (!attack || attack.save || attack.area || attack.source || attack.cantrip || attack.spell || attack.mode) return attack;
+  const ua=animalStats(item?.metadata?.[ID+"/meta"]);
+  if (ua && !attack.spellAttack && !attack.companionBonus && attack.components?.length)
+    return {...attack,companionBonus:ua.damage,uaDelta:ua.attackDelta,
+      ...(Number.isInteger(attack.attackBonus)?{attackBonus:attack.attackBonus+ua.attackDelta}:{})};
   const stats=companionOf(item?.metadata?.[ID+"/meta"])?.mechanics?.companion;
   if (!stats?.bonus || !attack.components?.length || attack.companionBonus) return attack;
   if (stats.form && !attack.id?.startsWith("primal-"+stats.form+"-")) return attack;
@@ -63,6 +70,8 @@ export function companionChecks(view,meta) {
   const {bonus,form}=companionOf(meta)?.mechanics?.companion || {};
   if (form) return "Legame Primordiale · +"+bonus+" alle prove di caratteristica. Già incluso nei TS.";
   const skills=view?.header?.find(row=>row.label==="Skills")?.text;
+  const ua=animalStats(meta);
+  if (ua) return "Competenze UA · "+ua.config.trained.join(", ")+". Altre abilità già competenti · correggi i valori stampati di "+(ua.bonus-ua.config.base)+".";
   if (!bonus || !skills) return "";
   return skills.split(",").flatMap(entry=>{
     const match=entry.trim().match(/^(.+?)\s+([+−-]?\d+)$/u);

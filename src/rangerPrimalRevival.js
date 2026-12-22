@@ -1,6 +1,7 @@
 import OBR from "@owlbear-rodeo/sdk";
 import { ID } from "./constants.js";
 import { currentSceneEpoch,isCurrentSceneEpoch } from "./sceneEpoch.js";
+import { ANIMAL, animalLink } from "./revisedBond.js";
 import { PRIMAL_BEAST,companionOf } from "./rangerCompanionLink.js";
 import { planStabilizeTarget } from "./stabilizeSpellRules.js";
 import { primalDead } from "./rangerPrimalDeath.js";
@@ -27,6 +28,11 @@ export function primalRecovery(pet,pending) {
   if (!pending || pending.effectId!==REVIVAL || !summon || pending.sourceId!==summon.sourceId ||
     link?.effectId!==PRIMAL_BEAST || link.parentEffectId!==summon.instanceId ||
     pending.mechanics?.primalBond!==summon.instanceId || !dead(pet) || !(data.hpMax>0)) return [];
+  return companionRecovery(pet,pending.id);
+}
+
+function companionRecovery(pet,eventId) {
+  const data=meta(pet);
   const back=planStabilizeTarget({spellId:"revivify",item:pet});
   if (back.error) return [];
   const operations=[];
@@ -36,10 +42,27 @@ export function primalRecovery(pet,pending) {
   const change=calculateQuickHPChange({mode:QUICK_HP_MODES.HEAL,value:amount,hp:data.hp,hpMax:amount,tempHp:data.tempHp});
   if (change.changed) operations.push({type:"hp:set",updates:[{
     itemId:pet.id,hp:change.afterHP,hpMax:change.hpMax,tempHp:change.afterTempHp,
-    hpIntent:{mode:QUICK_HP_MODES.HEAL,amount,eventId:pending.id},
+    hpIntent:{mode:QUICK_HP_MODES.HEAL,amount,eventId},
     expectedHP:snapshot(pet,"hp"),expectedHPMax:snapshot(pet,"hpMax"),
   }]});
   return operations;
+}
+
+export async function reviveAnimal(sourceId,instanceId,confirmed) {
+  const sceneEpoch=currentSceneEpoch();
+  if (!confirmed || await OBR.player.getRole()!=="GM") throw new Error("Conferma il rituale UA come GM.");
+  const items=await OBR.scene.items.getItems();
+  const ranger=items.find(i=>i.id===sourceId);
+  const bond=meta(ranger)?.classFeatureState?.instances?.find(i=>i.featureId===ANIMAL && i.instanceId===instanceId);
+  const pet=items.find(i=>i.id===bond?.targetIds?.[0]),link=animalLink(meta(pet));
+  if (!isCurrentSceneEpoch(sceneEpoch) || !bond || !pet || link?.sourceId!==sourceId || link.parentEffectId!==instanceId ||
+    !getEnabledClassFeatures(getInitiativeCard(ranger)).some(f=>f.id===ANIMAL) || !dead(pet) || !(meta(pet)?.hpMax>0))
+    throw new Error("Verifica il legame UA e la morte della bestia.");
+  const operations=companionRecovery(pet,instanceId+":return:"+Date.now());
+  if (!operations.length) throw new Error("Verifica i PF della bestia.");
+  requireAppliedEffectsMutation(await runEffectsMutation(operations,{sceneEpoch,kind:"class-feature",sourceId,
+    targetIds:[sourceId,pet.id],label:"Compagno UA · ritorno in vita",
+    metadataPatches:[guard(ranger,["classFeatureState","initiativeCard"]),guard(pet,["conditions","initiativeCard"])]}));
 }
 
 export async function revivePrimal({sourceId,instanceId,poolId,withinHour,elapsed=false}) {

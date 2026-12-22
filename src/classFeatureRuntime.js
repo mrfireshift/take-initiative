@@ -136,6 +136,8 @@ import { getHistoryEntries } from "./history.js";
 import { planSpeciesHpTrait, SPECIES_HP_TRAIT_KINDS, speciesHpTraitAmount, speciesLastDamageTaken } from "./speciesHpTraitCore.js";
 import { planSpeciesTeleport } from "./speciesTeleportCore.js";
 import { normalizeEffectSaveReminders } from "./effectSaveReminderCore.js";
+import { ANIMAL, BOND_UA, animalLink } from "./revisedBond.js";
+import { linkAnimal } from "./revisedBondPlan.js";
 import { linkCompanion } from "./rangerCompanionBond.js";
 import { COMPANION as RANGER_COMPANION, companionDodge, companionView, companionIdentity, companionOf, rememberedBeast } from "./rangerCompanion.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
@@ -2425,7 +2427,7 @@ export async function finishSamuraiTurn(sourceId) {
     kind:"class-feature",label:"Concluso turno extra del Samurai",targetIds:[sourceId],metadataPatches,sceneEpoch}));
 }
 
-export async function syncRangerCompanion(sourceId,sceneEpoch=currentSceneEpoch()) {
+export async function syncRangerCompanion(sourceId,sceneEpoch=currentSceneEpoch(),animalEdit=null) {
   if (await OBR.player.getRole()!=="GM" || !isCurrentSceneEpoch(sceneEpoch)) return false;
   const items=await OBR.scene.items.getItems();
   const ranger=items.find(i=>i.id===sourceId);
@@ -2438,6 +2440,36 @@ export async function syncRangerCompanion(sourceId,sceneEpoch=currentSceneEpoch(
   const primal=instances.find(i=>i.featureId===PRIMAL_BEAST);
   const profile=getInitiativeCard(ranger);
   const enabled=new Set(getEnabledClassFeatures(profile).map(f=>f.id));
+  const ua=instances.find(i=>i.featureId===ANIMAL);
+  if (ua || animalEdit) {
+    if (!ua || ua.sourceId!==sourceId || (animalEdit && animalEdit.instanceId!==ua.instanceId))
+      throw new Error("Legame UA cambiato.");
+    if (!enabled.has(ANIMAL) || !enabled.has(BOND_UA)) {
+      await deactivateClassFeature(sourceId,ua.instanceId,{automatic:true,sceneEpoch});
+      return true;
+    }
+    const pet=items.find(i=>i.id===ua.targetIds?.[0]),data=pet?.metadata?.[META_KEY];
+    const pill=animalLink(data);
+    if (!pill || pill.sourceId!==sourceId || pill.parentEffectId!==ua.instanceId) {
+      if (animalEdit) throw new Error("Verifica il token della bestia.");
+      return false;
+    }
+    const config=animalEdit?.config || pill.mechanics?.uaBeast?.config;
+    if (!config) return false;
+    const updated=structuredClone(pill);
+    linkAnimal(updated,profile,getEnabledClassFeatures(profile),data,config,pill);
+    if (JSON.stringify(pill.mechanics)===JSON.stringify(updated.mechanics) && pill.effectDetail===updated.effectDetail) return false;
+    const guard=(item,fields)=>({id:item.id,fields:Object.fromEntries(fields.map(field=>
+      [field,{mode:"assert",expected:metadataFieldExpectation(item.metadata[META_KEY],field)}]))});
+    const conditions=(data.conditions.instances ?? data.conditions).map(c=>c.id===pill.id?updated:c);
+    requireAppliedEffectsMutation(await runEffectsMutation([
+      {type:"condition:set-instances",instancesByTarget:{[pet.id]:conditions}},
+    ],{sceneEpoch,kind:"class-feature",sourceId,label:"Aggiorna il compagno UA",targetIds:[sourceId,pet.id],
+      metadataPatches:[guard(ranger,["initiativeCard",CLASS_FEATURE_STATE_FIELD]),
+        guard(pet,["conditions","hpMax","initiativeCard","creatureType"])]}));
+    if (isCurrentSceneEpoch(sceneEpoch)) await refreshConditionLabels([pet.id]);
+    return true;
+  }
   if (primal || saved?.form && !active && enabled.has(PRIMAL_BEAST)) {
     const {syncPrimal,dismissPrimal,restorePrimal}=await import("./rangerPrimalSummon.js");
     const {primalDead}=await import("./rangerPrimalDeath.js");
@@ -3125,6 +3157,7 @@ function endPrey(state) {
 }
 
 export async function activateClassFeature({
+  animalConfig = null,
   restoreCompanionKey = "",
   visibleTarget = false,
   protectedTarget = false,
@@ -3775,6 +3808,17 @@ export async function activateClassFeature({
       },
     },
   }];
+  if (feature.id===ANIMAL) {
+    if (activeClassFeatureInstances(before,round).some(i=>i.featureId===ANIMAL))
+      throw new Error("Termina il legame UA precedente prima di sostituire la bestia.");
+    if (!animalConfig) throw new Error("Conferma il rituale e configura la bestia UA.");
+    const id=resolvedTargetIds[0],meta=currentById.get(id)?.metadata?.[META_KEY];
+    const pill=instancesByTarget[id]?.find(p=>p.effectId===ANIMAL);
+    linkAnimal(pill,profile,getEnabledClassFeatures(profile),meta,animalConfig);
+    metadataPatches[0].fields.initiativeCard={mode:"assert",expected:metadataFieldExpectation(sourceItem.metadata[META_KEY],"initiativeCard")};
+    metadataPatches.push({id,fields:Object.fromEntries(["hpMax","initiativeCard","conditions","creatureType"].map(field=>
+      [field,{mode:"assert",expected:metadataFieldExpectation(meta,field)}]))});
+  }
   let oldCompanionPills;
   if (feature.id===RANGER_COMPANION) {
     if (activeClassFeatureInstances(before,round).some(i=>i.featureId===RANGER_COMPANION))

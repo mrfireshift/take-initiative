@@ -76,6 +76,7 @@ import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
 import { hasReadiedAction, isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { chargeBlocker,withPrimalCharge } from "./rangerPrimalCharge.js";
+import { animalMulti, animalStats } from "./revisedBond.js";
 import { companionSave, companionStrike } from "./rangerCompanion.js";
 import { hasPurity, wardNote, wardBlocks, wardSource } from "./paladinWard.js";
 import { turnedActionBlock } from "./paladinTurning.js";
@@ -141,6 +142,8 @@ export function pcAttackTargetSaveBonus(item, ability) {
   const meta = item?.metadata?.[META_KEY] || {};
   // Trasformazioni, lotto W3b (G26): a creature in a form saves with the form's physical abilities.
   const card = transformedCardView(meta.initiativeCard || {}, activeTransformation(meta));
+  if (animalStats(meta) && Number.isFinite(card.abilityModifiers?.[ability]))
+    return protectedSave(meta,coverSave(meta,ability,frostBonus(meta,ability,companionSave(meta,ability,null))));
   const save = Number(card.savingThrows?.[ability]);
   if (card.savingThrows?.[ability] !== null && card.savingThrows?.[ability] !== undefined && Number.isFinite(save)) return protectedSave(meta,coverSave(meta,ability,frostBonus(meta,ability,companionSave(meta,ability,Math.trunc(save)))));
   const modifier = Number(card.abilityModifiers?.[ability]);
@@ -1664,6 +1667,7 @@ export function pcAttackPreview({
     : "Azione di attacco non valida.", defenses: [], profileDefenses: {}, total: 0, hp: null };
   // A leveled spell (lotto L4): the type picked, and the cast this registration opens or continues.
   const baseAttack = companionStrike(withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round),sourceItem);
+  if (animalMulti(sourceItem?.metadata?.[META_KEY],baseAttack)) return {ready:false,blocker:"Il compagno UA perde Multiattacco.",defenses:[],profileDefenses:{},total:0,hp:null};
   const grabBlock=bindingStrikeBlocked(baseAttack,sourceItem,targetItem,linkItems);
   if (grabBlock) return {ready:false,blocker:grabBlock,defenses:[],profileDefenses:{},total:0,hp:null};
   const invalidCharge=chargeBlocker(primalCharge,sourceItem,targetItem,turnState,baseAttack,outcome,amounts);
@@ -1933,6 +1937,7 @@ export function buildPcAttackMutation({
     : pcAttackAction(action).source?.kind === "spell" ? "Incantesimo non disponibile per questa azione." : "Trucchetto non disponibile per questa azione.");
   const baseAttack = companionStrike(withPactMagic(pcAttackWithSpellType(resolved, spellCast?.damageType), sourceItem, turnState?.round),sourceItem);
   const grabBlock=bindingStrikeBlocked(baseAttack,sourceItem,targetItem,linkItems);
+  if (animalMulti(sourceItem.metadata?.[META_KEY],baseAttack)) throw new Error("Il compagno UA perde Multiattacco.");
   if (grabBlock) throw new Error(grabBlock);
   const invalidCharge=chargeBlocker(primalCharge,sourceItem,targetItem,turnState,baseAttack,outcome,componentAmounts);
   if (invalidCharge) throw new Error(invalidCharge);

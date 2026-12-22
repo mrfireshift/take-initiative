@@ -1,3 +1,4 @@
+import { animalLink } from "./revisedBond.js";
 import { proficiencyBonusForLevel,totalCharacterLevel } from "./abilityModifiersCore.js";
 import { maxHpBaseValues } from "./maxHpModifierCore.js";
 import { normalizeMonsterSize, MONSTER_TOKEN_SIZES } from "./tokenSizeCore.js";
@@ -6,7 +7,7 @@ import { COMPANION, companionOf, TRAINING } from "./rangerCompanion.js";
 
 export function linkCompanion(pill,build,meta,view,enabled=null,key="",replaceId="") {
   if (!pill || !meta) throw new Error("Seleziona la bestia compagna.");
-  if (companionOf(meta) && companionOf(meta).id!==replaceId) throw new Error("Bestia già legata a un Ranger.");
+  if (animalLink(meta) || companionOf(meta) && companionOf(meta).id!==replaceId) throw new Error("Bestia già legata a un Ranger.");
   const monster=meta.initiativeCard?.monster;
   const line=view?.header?.find(row=>!row.label)?.text || "";
   const sizeWord=line.split(/\s/u)[0];

@@ -1,3 +1,4 @@
+import { animalStats } from "./revisedBond.js";
 import { elusive } from "./rogueDefenses.js";
 import { targetNotActedYet } from "./rogueAssassin.js";
 import { ID } from "./constants.js";
@@ -21,6 +22,8 @@ export function explorerAdvantage(source,target,state) {
 }
 
 function training(item) {
+  const pet=animalStats(meta(item));
+  if (pet) return pet.enemies;
   const card=meta(item)?.initiativeCard;
   if (!card?.characterBuild?.some(c=>c.classId==="ranger-revised")) return;
   return revisedTraining(card,getEnabledClassFeatures(card));

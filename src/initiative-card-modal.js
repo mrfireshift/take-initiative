@@ -156,6 +156,9 @@ import { rangerEditor } from "./rangerTrainingControls.js";
 import { expertiseEditor, expertiseSummary } from "./classExpertiseControls.js";
 import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
+import { ANIMAL } from "./revisedBond.js";
+import { animalEditor } from "./revisedBondEditor.js";
+import { syncRangerCompanion } from "./classFeatureRuntime.js";
 import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
@@ -4197,7 +4200,12 @@ function renderClassFeatures() {
           featureControls.appendChild(control);
         };
         const pactId = invocationRuleId(feature);
-        if (isGM && feature.id===UNSTABLE) {
+        if (isGM && feature.id===ANIMAL) {
+          const prior=active.find(i=>i.featureId===ANIMAL);
+          appendFeatureControl(animalEditor(item,profile,prior,OBR,classFeatureButton,config=>prior
+            ? syncRangerCompanion(item.id,undefined,{instanceId:prior.instanceId,config})
+            : activateClassFeature({sourceId:item.id,featureId:ANIMAL,animalConfig:config})));
+        } else if (isGM && feature.id===UNSTABLE) {
           const prior=active.find(i=>i.featureId===WILD_SURGE);
           if (!prior) {
             const note=document.createElement("small");

@@ -27,6 +27,7 @@ import { aimReady } from "./rogueAim.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { primalChargeView,withPrimalCharge } from "./rangerPrimalCharge.js";
 import { companionOf } from "./rangerCompanionLink.js";
+import { animalStats } from "./revisedBond.js";
 import { companionChecks, companionStrike } from "./rangerCompanion.js";
 import { fightingStyleDamage, greatWeaponDice, rollGreatWeapon } from "./fightingStyle.js";
 import { sacredWeaponBenefit } from "./sacredWeapon.js";
@@ -2050,7 +2051,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // Trasformazioni (docs/PIANO_TRASFORMAZIONI.md, lotto W3): a creature in a form attacks as the form, with its Multiattack
     // (or none); its own stays aside until the form ends.
     const shape=transformationFormOf(presentation?.item?.metadata?.[META_KEY]);
-    const multiattack=(shape?shape.multiattack:sanitizeMonsterProfile(attackerCard()[MONSTER_PROFILE_FIELD])?.multiattack) || "";
+    const multiattack=(shape?shape.multiattack:animalStats(presentation?.item?.metadata?.[META_KEY])?"":sanitizeMonsterProfile(attackerCard()[MONSTER_PROFILE_FIELD])?.multiattack) || "";
     if(multiattackLine) {
       multiattackLine.hidden=!multiattack || currentEntry()?.tab!=="attacks";
       multiattackLine.textContent=multiattack?`Multiattacco: ${multiattack}`:"";
@@ -3659,7 +3660,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if (revisedBonus) body.append(node("div","Nemico Prescelto UA · +"+revisedBonus+" ai danni. Inserisci il danno senza questo bonus.","component-meta"));
       if (index===0 && attack.companionBonus) {
         const primal=companionOf(presentation?.item?.metadata?.[META_KEY])?.mechanics?.companion?.form;
-        body.append(node("div",primal?"Compagno Primordiale · +"+attack.companionBonus+" ai danni. Inserisci il danno senza questo bonus.":
+        body.append(node("div",attack.uaDelta!==undefined?"Compagno UA · correzione al tiro "+attack.uaDelta+", +"+attack.companionBonus+" ai danni. Inserisci il danno senza questo bonus.":primal?"Compagno Primordiale · +"+attack.companionBonus+" ai danni. Inserisci il danno senza questo bonus.":
           "Compagno del Ranger · +"+attack.companionBonus+" al tiro e ai danni. Inserisci il danno senza questo bonus.","component-meta"));
       }
       if (index===0 && attack.fightingStyle) {
