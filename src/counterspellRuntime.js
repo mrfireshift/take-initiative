@@ -9,6 +9,7 @@ import { theftCastingBlock } from "./spellTheft.js";
 import { getSpellDefinition } from "./spells-srd.js";
 import { sanitizeQuickActions } from "./quickActionsCore.js";
 import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
+import { planSpeciesSpellCost, speciesSpellActionId, speciesSpellCast } from "./speciesInnateSpellCore.js";
 import { planSpellReactionSpend } from "./spellReactionCore.js";
 import { executeSpellCastRecord } from "./spellCastRecord.js";
 import { getEffectsMutationSceneContext } from "./effectsMutations.js";
@@ -25,6 +26,21 @@ const META_KEY = `${ID}/meta`;
 const STATE_KEY = `${ID}/state`;
 
 const metaOf = (item) => item?.metadata?.[META_KEY] || {};
+
+// The interrupted cast and the reaction share a single History entry. Re-read the grant
+// on the target, including the selected ki level or the second debit for Pact/Arcanum.
+export function counteredFeatureCost(target, featureId, spellId, slotLevel) {
+  const meta = metaOf(target);
+  const card = meta.initiativeCard || {};
+  const resources = meta.classFeatureState?.resources;
+  const cast = target && spellId && speciesSpellCast({
+    actionId:speciesSpellActionId(featureId), card, resources, spellId, slotLevel
+  });
+  if (!cast || cast.slotLevel !== slotLevel) {
+    return {exhausted:true, message:"Lancio della capacità non più disponibile."};
+  }
+  return planSpeciesSpellCost({cast,sourceId:target.id,card,resources});
+}
 
 function quickActionOf(caster, quickActionId) {
   const id = String(quickActionId || "").trim();
@@ -113,7 +129,11 @@ export async function castCounterspell(selection = {}, { confirm = () => false }
   const preview = planCounterspellContext({ ...selection, target, slotLevel });
   if (!preview.ok) return { status: "invalid", message: preview.error };
   const countered = preview.context.outcome === COUNTERSPELL_OUTCOMES.COUNTERED;
-  const targetCost = target && countered && selection.spendTargetSlot !== false && preview.context.spellLevel >= 1
+  const grantCost = countered && selection.targetFeatureId
+    ? counteredFeatureCost(target,selection.targetFeatureId,selection.spell?.id,preview.context.spellLevel)
+    : null;
+  if (grantCost?.exhausted) return {status:"invalid",message:grantCost.message};
+  const targetCost = grantCost || (target && countered && selection.spendTargetSlot !== false && preview.context.spellLevel >= 1
     ? planSpellCastCost({
       sourceId: target.id,
       characterBuild: targetCard.characterBuild,
@@ -123,7 +143,7 @@ export async function castCounterspell(selection = {}, { confirm = () => false }
       slotLevel: preview.context.spellLevel,
       phase: "cast",
     })
-    : null;
+    : null);
   const targetOperation = targetCost?.operation
     ? { ...targetCost.operation, operationId: `${targetCost.operation.operationId}:countered` }
     : null;
@@ -163,7 +183,7 @@ export async function castCounterspell(selection = {}, { confirm = () => false }
     isCurrent: isCurrentSceneEpoch,
     sceneIdentity: sceneContext.sceneIdentity,
     commandId: sceneContext.commandId,
-    extraOperations: [...(cost.operation ? [cost.operation] : []), ...reaction.operations, ...(targetOperation ? [targetOperation] : [])],
+    extraOperations: [...(cost.operation ? [cost.operation] : []), ...reaction.operations, ...[targetOperation, grantCost?.slotOperation, grantCost?.counterOperation].filter(Boolean)],
     castCost: cost.spent,
   });
   const spent = [cost.spent, reaction.applies && !reaction.alreadyUsed ? "reazione" : "", planned.context.targetSlot

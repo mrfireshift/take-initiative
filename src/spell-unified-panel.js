@@ -428,6 +428,9 @@ export function bootSpellUnifiedPanel(
     || provider.getCatalogEntries?.()
     || buildSpellCatalogEntries();
   const initialSpellId = route.spellId || "";
+  const grantId = speciesSpellFeatureId(route.quickActionId);
+  // A grant belongs to one token in the scene that opened it, even across a refresh.
+  let grantOwner = sourceId || route.session?.casterId || "";
   const firstContract = buildContract(initialSpellId, {
     phase: route.session?.phase || "",
     actionId: route.session?.activeActionId || "",
@@ -458,7 +461,8 @@ export function bootSpellUnifiedPanel(
     operationId: sceneOperationId(prefix),
   });
 
-  const validCasterIds = () => state.casters.map((item) => item.id);
+  const eligibleCasters = () => grantId ? state.casters.filter(item => item.id === grantOwner) : state.casters;
+  const validCasterIds = () => eligibleCasters().map((item) => item.id);
 
   const usesPersistentCastAdapter = () => {
     const execution = state.contract?.execution || {};
@@ -556,6 +560,7 @@ export function bootSpellUnifiedPanel(
   // An innate spell of the caster's species (speciesInnateSpellCore.js): the trait named by the quick action that
   // opened the panel ("species-spell:<trait id>"), for this spell. Its use is the cast's cost, its DC the cast's.
   const speciesCastFor = (caster, spellId) => {
+    if (grantId && (!grantOwner || caster?.id !== grantOwner || spellId !== initialSpellId)) return null;
     const meta = caster?.metadata?.[`${ID}/meta`] || {};
     return speciesSpellCast({
       actionId: route?.quickActionId,
@@ -877,7 +882,7 @@ export function bootSpellUnifiedPanel(
         loading: state.loading,
       },
       selectedCatalogKey: state.contract?.spell?.id,
-      casterOptions: casterOptions(state.casters),
+      casterOptions: casterOptions(eligibleCasters()),
       castSaveDC: castSaveDC(),
       targetCandidates: state.targetCandidates,
       teleportPassengerCandidateIds: state.teleportPassengerCandidateIds,
@@ -1567,7 +1572,7 @@ export function bootSpellUnifiedPanel(
         ? (selectedPassengerId ? [selectedPassengerId] : [])
         : selectedIds;
       state.session = updateSpellPanelSession(state.session, {
-        casterId: firstValidCaster(state.casters, preferredCaster),
+        casterId: firstValidCaster(eligibleCasters(), preferredCaster),
         ...(isTeleportSpell(state.contract?.spell?.id)
           ? { passengerId: selectedPassengerId }
           : {}),
@@ -1581,7 +1586,7 @@ export function bootSpellUnifiedPanel(
       });
     } else if (!validCasterIds().includes(state.session.casterId)) {
       state.session = updateSpellPanelSession(state.session, {
-        casterId: firstValidCaster(state.casters, sourceId),
+        casterId: firstValidCaster(eligibleCasters(), sourceId),
       });
     }
     if (!await refreshTeleportPassengerCandidates(operation)) return false;
@@ -3241,6 +3246,7 @@ export function bootSpellUnifiedPanel(
     if (refreshTimer) clearTimeout(refreshTimer);
     refreshTimer = null;
     refreshQueued = false;
+    grantOwner = "";
     sourceId = "";
     state.casters = [];
     state.targetCandidates = [];
@@ -3590,7 +3596,7 @@ export function bootSpellUnifiedPanel(
     const requestId = `counterspell:${Date.now().toString(36)}:${Math.random().toString(36).slice(2)}`;
     castReaction = { ...castReaction, phase: "waiting", requestId, label: `Controincantesimo di ${candidate.reactorName}` };
     await openCounterspellPopover({ sourceId: candidate.reactorId, targetId: state.session?.casterId || "",
-      spellId: state.contract?.spell?.id || "", spellLevel: castSpellLevel(), requestId });
+      spellId: state.contract?.spell?.id || "", spellLevel: castSpellLevel(), requestId, targetFeatureId: grantId });
     showReactionWait(`In attesa del Controincantesimo di ${candidate.reactorName}: il lancio parte solo se non annulla.`);
   };
   let castReactionItems = [];
@@ -3831,6 +3837,10 @@ export function bootSpellUnifiedPanel(
       || commitPreparing
       || state.committing
       || state.session.commitState.state === "committing") return;
+    if (grantId && (!grantOwner || grantOwner !== state.session.casterId || initialSpellId !== state.contract?.spell?.id)) {
+      patchSession({ feedback:{state:"error",message:"Lancio non più disponibile. Riapri la capacità sul PG di origine."} }, {clearFeedback:false});
+      return;
+    }
     const operation = captureSceneOperation("spell-panel-lifecycle-commit");
     if (!sceneLifecycle.isCurrent(operation)) return;
     const model = state.model || render();
@@ -4038,6 +4048,10 @@ export function bootSpellUnifiedPanel(
       render();
     },
     onSelect: async (spellKey) => {
+      if (grantId) {
+        patchSession({ feedback:{state:"info",message:"Per cambiare incantesimo, riapri il lancio da Capacità o dal libro."} }, {clearFeedback:false});
+        return;
+      }
       if (state.session.monsterActionContext && spellKey !== state.session.spellId) {
         patchSession({ feedback: { state: "info", message: "Questa risoluzione appartiene a Spellcasting del boss. Apri il catalogo normale per un altro incantesimo." } }, { clearFeedback: false });
         return;
@@ -4102,6 +4116,7 @@ export function bootSpellUnifiedPanel(
       render();
     },
     onCasterChange: async (casterId) => {
+      if (grantId && casterId !== grantOwner) return;
       if (state.session.monsterActionContext && casterId !== state.session.casterId) {
         patchSession({ feedback: { state: "info", message: "Questa azione appartiene al token reale del boss." } }, { clearFeedback: false });
         return;

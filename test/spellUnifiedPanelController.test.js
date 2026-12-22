@@ -1855,6 +1855,39 @@ test("R9d · lancio gratuito dal Ranger, annullato se cambiano gli usi o il priv
   assert.equal(requests[0].castContext.slotLevel,1);
 });
 
+test("A · la scomparsa del PG non trasferisce il tratto a un altro Tiefling",async t=>{
+  const provider=createProvider();
+  const [owner,other]=await provider.getCasters();
+  provider.getCasters=async()=>[other];
+  other.metadata[META_KEY].initiativeCard={species:{id:"tiefling"},characterBuild:[{classId:"mago",level:5}]};
+  const {panel}=boot({provider,broadcast:new FakeBroadcast(),route:{status:"ready",spellId:"darkness",
+    sourceId:owner.id,quickActionId:"species-spell:specie-tiefling-eredita-infernale-oscurita",
+    session:{casterId:owner.id,slotLevel:2}}});
+  t.after(()=>panel.destroy());
+  await settle();
+  assert.notEqual(panel.state.session.casterId,other.id);
+  assert.ok(panel.state.casters.some(c=>c.id===other.id),"gli altri PG restano fra i bersagli");
+});
+
+test("A · la nuova scena non eredita il lancio neppure a parità di ID del token",async t=>{
+  const provider=createProvider();
+  const [owner]=await provider.getCasters();
+  owner.metadata[META_KEY].initiativeCard={species:{id:"tiefling"},characterBuild:[{classId:"mago",level:5}]};
+  let notify;
+  const sceneLifecycle={mount:async()=>{},isReady:()=>true,capture:()=>({sceneEpoch:1}),isCurrent:()=>true,
+    registerSceneCleanup:()=>{},subscribe:callback=>{notify=callback;return ()=>{};}};
+  const {panel}=boot({provider,sceneLifecycle,broadcast:new FakeBroadcast(),route:{status:"ready",spellId:"darkness",
+    sourceId:owner.id,quickActionId:"species-spell:specie-tiefling-eredita-infernale-oscurita",
+    session:{casterId:owner.id,slotLevel:2}}});
+  t.after(()=>panel.destroy());
+  await settle();
+  assert.equal(panel.state.session.casterId,owner.id);
+  notify({phase:"unavailable"});
+  notify({phase:"ready",reason:"scene-switch"});
+  await settle();
+  assert.equal(panel.state.session.casterId,"");
+});
+
 test("A1 · la perdita del tratto dopo apertura non rende gratuito il lancio",async t=>{
   const provider=createProvider(),requests=[];
   const [owner]=await provider.getCasters();

@@ -2068,7 +2068,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // console itself; its activation, target, uses left and whether it is active (presentation.featureState).
   const capitalized=text=>text?text.charAt(0).toUpperCase()+text.slice(1):"";
   // The values the GM entered, by feature: they survive a re-render (a live update, another entry and back).
-  const featureValues=new Map();
+  const draftsByActor=new Map();
+  let featureValues=new Map();
   const featureForm=entry=>pcAttackFeatureForm(getClassFeatureDefinition(entry.featureId),presentation?.featureState || {},
     {sourceId,grantSpell:featureValues.get(entry.featureId)?.grantSpell,card:presentation?.item?.metadata?.[META_KEY]?.initiativeCard,
       resources:presentation?.item?.metadata?.[META_KEY]?.classFeatureState?.resources,
@@ -4559,7 +4560,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     retaliationTarget=retaliation;
     void setMinimized(false);
     pendingFollow=null;pendingReady=false;renderFollow();
-    featureValues.clear();
+    draftsByActor.set(sourceId,featureValues);
+    featureValues=draftsByActor.get(next) || new Map();
     sourceId=next;actionId="";requestedSpellId="";launchKey="";launchSignature="";
     presentation=null;draft=null;liveSignature="";useReaction=true;reactionSignature="";ownTurnSeen=false;reactionSpentBy="";
     beamTally={spellId:"",count:0};palmDraft={targetId:"",outcome:"",amount:"",id:newAttackId()};

@@ -191,6 +191,24 @@ node --conditions=vtt --experimental-test-module-mocks --test $prove
 
 **Esito** — 8.372 test rilevati per ambiente, nessun errore. Entrambe le build superate. Verificati Arcani 6°–9°, scelte ambigue, riserva totale e individuale. Prova Chrome VTT superata per A1–A8, incluso lancio da tastiera dopo ridimensionamento. Il comando usa VTT_DIR se il VTT non è nella cartella accanto al plugin.
 
+### Chiusura della fase A
+
+I test collegano il registro a 144 lanci diretti e alle 4 capacità con scelta. Le 21 voci rimanenti del gruppo iniziale restano nei lotti successivi. La differenza fra inventario e versione di partenza del Paladino è annotata in A6.
+
+La revisione ha aggiunto quattro controlli.
+
+- La capacità resta legata alla scena, al PG e alla magia di origine. Se il PG sparisce, il lancio non si trasferisce a un altro incantatore.
+- Il costo di una magia contrastata con successo usa la stessa risorsa della capacità. Il comando di Controincantesimo include l’eventuale secondo addebito e un unico Annulla.
+- Il cambio di turno conserva la modalità scelta separatamente per ciascun PG. Il costo delle suppliche mostra anche gli slot del Patto rimasti.
+- `node scripts/probe-pc-attack-spells.mjs` usa il client VTT compilato e `dist-vtt`, Chrome headless, una scena fittizia e un profilo temporaneo. La prova copre tutti i lotti, una selezione da tastiera dopo il ridimensionamento e il Controincantesimo su Dito della Morte. L’Arcano di 7° passa da 1 a 0 e il totale da 4 a 3, con il Patto invariato. In un worktree separato impostare `VTT_DIR` sulla radice di Take Initiative VTT. Per Chrome fuori dal percorso predefinito usare `CHROME_PATH`.
+
+| Controllo finale | Superati | Saltati | Falliti |
+|---|---:|---:|---:|
+| `npm.cmd test` | 8.342 | 35 | 0 |
+| `npm.cmd run test:vtt` | 8.350 | 27 | 0 |
+
+Build Owlbear e VTT riuscite, con avvisi di Vite sugli import e sulle dimensioni dei pacchetti. Per i lotti intermedi sono state eseguite le prove mirate sui due ambienti e le due build. Le suite complete sono state eseguite per A1, A8 e dopo la revisione. Su Windows si è usata la modifica locale già presente in `scripts/test-local-store.mjs`, che divide l’elenco dei test in più comandi. Tale modifica è indipendente dai commit della fase A. Nessuna pubblicazione o modifica a `ti.lock`.
+
 <a id="fase-b"></a>
 ## B · Scelte da completare in console
 

@@ -1,6 +1,7 @@
 import { CONSULT, spiritSpells } from "./ancestralGuardian.js";
 import { ARC, EMPTY_BODY, SHADOW_ARTS, shadowSpells } from "./monkOptions.js";
 import { ARCANUM, arcanumLevels, chosenArcanum } from "./warlockOptions.js";
+import { spellSlotStatus } from "./spellSlotCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
 import { getSpeciesSpellFeature, speciesSpellActionId, speciesSpellCast, speciesSpellOpenRequest, planSpeciesSpellCost } from "./speciesInnateSpellCore.js";
 import { spellbookSpell } from "./spellbookCatalog.js";
@@ -57,7 +58,9 @@ export function pcAttackFeatureSpellForm(feature, {sourceId, card, resources, gr
   const uses = cast?.uses;
   const remaining = uses && !uses.unlimited && uses.current != null ? uses.current+"/"+uses.maximum : "";
   const spell = cast?.feature.innateSpell || feature.innateSpell || {};
-  const cost = spell.pact ? "1 uso + slot del Patto" : Number.isInteger(spell.ki) ? spell.ki+" ki"
+  const pact = spell.pact && spellSlotStatus(card?.characterBuild, resources).find(row=>row.pact);
+  const cost = spell.pact ? "1 uso + slot del Patto"+(pact ? " ("+pact.current+"/"+pact.maximum+")" : "")
+    : Number.isInteger(spell.ki) ? spell.ki+" ki"
     : cast?.psiCost || (spell.rangerFreeCast ? "Uso gratuito" : "senza slot");
   const total = cast?.total ? "Totale "+cast.total.current+"/"+cast.total.maximum : "";
   const note = [spellbookSpell(spellId).label, cast?.slotLevel ? cast.slotLevel+"°" : "", cost, remaining, total,

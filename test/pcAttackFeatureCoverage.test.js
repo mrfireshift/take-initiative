@@ -157,7 +157,7 @@ for (const row of pact) test("A6 · "+row.featureId, () => {
   const card = profile(getClassFeatureDefinition(row.featureId),17);
   card.characterBuild.push({classId:"mago",level:3});
   const {cast, cost, request, form} = verify(row,card);
-  assert.match(form.note,/Patto/);
+  assert.match(form.note,/Patto.*4\/4/);
   assert.equal(request.slotSource,"pact");
   assert.equal(request.slotLevel,5);
   const uses = cast.uses.pool.id;

@@ -2731,3 +2731,24 @@ test("A8 · un Arcano ambiguo apre la configurazione della capacità sul PG",asy
   assert.equal(bus.sent.some(s=>s.data.type==="launch"),false);
   f.controller.destroy();
 });
+
+test("A · ogni Monaco conserva la sua scelta quando la console segue il turno",async()=>{
+  const featureId="monaco-via-dell-ombra-arti-dell-ombra";
+  const card={characterBuild:[{classId:"monaco",subclassId:"monaco-via-dell-ombra",level:8}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[featureId,"monaco-ki"],abilityModifiers:{wis:3}};
+  const bus=followBroadcast();
+  const f=fixture({card,attacker:{initiativeCard:card},broadcast:bus.broadcast});
+  await f.controller.ready; await tick();
+  const pick=async()=>{
+    await pickerTabs(f).find(b=>b.textContent==="Capacità").click(); await tick();
+    await pickFeatureRow(f,"Arti dell");
+    return f.$("pc-attack-launch").querySelectorAll("select")[0];
+  };
+  const select=await pick();
+  select.value="minor-illusion"; await select.emit("change"); await tick();
+  await bus.follow("imp","Imp");
+  assert.equal((await pick()).value,"darkness");
+  await bus.follow("aria","Aria");
+  assert.equal((await pick()).value,"minor-illusion");
+  f.controller.destroy();
+});

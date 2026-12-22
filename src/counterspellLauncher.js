@@ -11,13 +11,14 @@ export const COUNTERSPELL_RESULT_CHANNEL = `${ID}/counterspell-result`;
 
 // targetId, spellId, spellLevel, requestId (lot R2): the cast that triggered the reaction, filled in for the GM.
 export function counterspellPopoverUrl({
-  sourceId = "", quickActionId = "", slotLevel = null, slotSource = "", targetId = "", spellId = "", spellLevel = null, requestId = "",
+  sourceId = "", quickActionId = "", slotLevel = null, slotSource = "", targetId = "", spellId = "", spellLevel = null, requestId = "", targetFeatureId = "",
 } = {}) {
   const query = new URLSearchParams({ source: String(sourceId || "") });
   if (quickActionId) query.set("quickAction", String(quickActionId));
   if (Number.isInteger(Number(slotLevel)) && Number(slotLevel) > 0) query.set("slotLevel", String(Number(slotLevel)));
   if (slotSource) query.set("slotSource", String(slotSource));
   if (targetId) query.set("target", String(targetId));
+  if (targetFeatureId) query.set("targetFeature", String(targetFeatureId));
   if (spellId) query.set("spell", String(spellId));
   if (spellLevel !== null && spellLevel !== "" && Number.isInteger(Number(spellLevel)) && Number(spellLevel) >= 0 && Number(spellLevel) <= 9) {
     query.set("spellLevel", String(Number(spellLevel)));

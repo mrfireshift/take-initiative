@@ -124,5 +124,22 @@ for (const [lot,id,spell] of cases) {
   assert.equal(route.get("slotSource"),lot==="A6"?"pact":"none");
   console.log(lot,spell,route.get("slotSource"),route.get("slotLevel") || "base");
 }
+// The last route is the Warlock's 7th-level Arcanum. Counter it with a second actor.
+await run(`window.reactor=structuredClone(__vtt.host.items().find(i=>i.id==='pg'));
+reactor.id='reactor'; reactor.name='Mira'; reactor.position.x=860;
+reactor.metadata[meta].initiativeCard={characterBuild:[{classId:'mago',level:7}]};
+sdk.scene.items.addItems([reactor])`);
+await until("__vtt.host.items().some(i=>i.id==='reactor')");
+await run("openTool('counterspell','/counterspell.html?source=reactor&target=pg&spell=finger-of-death&spellLevel=7&targetFeature=warlock-arcanum-mistico&request=check',420,600)");
+await until("fr('counterspell.html')?.querySelector('#target')?.disabled");
+await run("window.counter=fr('counterspell.html'); counter.querySelector('[data-result=passed]').click()");
+assert.equal(await run("counter.querySelector('#target').value"),"pg");
+assert.equal(await run("counter.querySelector('#spellLevel').value"),"7");
+assert.equal(await run("counter.querySelector('#targetSlot').hidden"),true);
+await run("counter.querySelector('#cast').click()");
+await until("snap().classFeatureState?.resources?.['warlock-arcanum-mistico-livello-7']?.current===0",60);
+assert.equal(await run("snap().classFeatureState.resources['warlock-arcanum-mistico-usi'].current"),3);
+assert.equal(await run("snap().classFeatureState.resources['spell-slot-pact']"),undefined);
+console.log("A8 · Controincantesimo. Arcano 1 → 0, totale 4 → 3, Patto invariato.");
 } catch(e){console.error(e.message,await page?.evaluate("typeof choices==='function'?choices():document.body.innerText.slice(0,320)"),errors.slice(-4));process.exitCode=1}
 finally{if(page){void page.call('Browser.close');await delay(400);page.close()}else proc.kill();await srv.close()}
