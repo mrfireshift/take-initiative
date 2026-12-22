@@ -1855,6 +1855,28 @@ test("R9d · lancio gratuito dal Ranger, annullato se cambiano gli usi o il priv
   assert.equal(requests[0].castContext.slotLevel,1);
 });
 
+test("A1 · la perdita del tratto dopo apertura non rende gratuito il lancio",async t=>{
+  const provider=createProvider(),requests=[];
+  const [owner]=await provider.getCasters();
+  const old=sdkStub.scene.items.getItems;
+  t.after(()=>{sdkStub.scene.items.getItems=old;});
+  const card={species:{id:"tiefling"},characterBuild:[{classId:"mago",level:5}],abilityModifiers:{cha:3}};
+  Object.assign(owner.metadata[META_KEY],{initiativeCard:card,classFeatureState:{resources:{}}});
+  sdkStub.scene.items.getItems=async()=>[owner];
+  const {root,panel}=boot({provider,broadcast:new FakeBroadcast(),route:{status:"ready",spellId:"darkness",
+    quickActionId:"species-spell:specie-tiefling-eredita-infernale-oscurita",slotSource:"none",
+    session:{casterId:owner.id,slotLevel:2,targetIds:[owner.id]}},
+    areaExecutor:async command=>{requests.push(command);return {status:"applied",changedIds:[owner.id]};}});
+  t.after(()=>panel.destroy());
+  await settle();
+  assert.deepEqual(panel.state.model.context.slot.options.map(o=>o.value),["2"]);
+  delete card.species;
+  await requiredNode(root,'[data-primary-action="apply"]').click();
+  await settle(14);
+  assert.match(panel.state.session.feedback.message,/non più disponibile/);
+  assert.equal(requests.length,0);
+});
+
 test("R11c · Rinforzi Fatati con e senza slot, verifica al lancio e concentrazione preservata",async t=>{
   const provider=createProvider(),requests=[];
   const [owner]=await provider.getCasters();

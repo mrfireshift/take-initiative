@@ -1,0 +1,516 @@
+# Console Attacchi · Piano di implementazione delle capacità PG
+
+> **Per chi esegue il piano** — Usare `superpowers:executing-plans` per procedere un lotto alla volta. Se è stato scelto il lavoro con agenti separati, usare `superpowers:subagent-driven-development`. Le caselle documentano l’avanzamento.
+
+**Obiettivo** — Il GM deve poter usare le capacità di combattimento da Attacchi, aprire Incantesimi con la fonte corretta e trovare in scheda soltanto le scelte che richiedono davvero la configurazione del PG.
+
+**Architettura** — Il codice condiviso di Take Initiative gestisce i due host. La console raccoglie i dati e richiama i comandi già usati dalla scheda. Il pannello Incantesimi conserva il controllo del lancio, del costo e dell’annullamento.
+
+**Tecnologie** — Moduli ES e DOM delle pagine esistenti, Node con `node:test`, Vite, SDK Owlbear e facciata VTT già presenti. Nessuna dipendenza aggiuntiva.
+
+**Specifica e tracciabilità** — [Registro delle 233 capacità con lotto, ID, comportamento attuale e risultato richiesto](./2026-12-22-console-attacchi-capacita.csv). La colonna «Vincoli» integra le prove del lotto. Vedere anche [regole del plugin](../../../AGENTS.md) e [prove in stanza](../../PROVE_IN_STANZA.md).
+
+## Ordine di consegna
+
+**Partire da A1.** Con un Tiefling base di 5° livello, scegliere **Capacità → Eredità infernale – Oscurità → Lancia**. Si apre direttamente Incantesimi con Oscurità già selezionata, Carisma e uso razziale. Finché si sta scegliendo il bersaglio, l’uso è intatto. Intimorire infernale prova anche la reazione e il livello imposto. Questo percorso completo è la prima consegna, senza una fase preliminare di rifacimento della console.
+
+| Fase | Cosa cambia per chi gioca | Rinvii | Altri casi | Totale |
+|---|---|---:|---:|---:|
+| [A · A1–A8](#fase-a) | Lancia direttamente, con eventuale scelta della magia | 144 | 4 | 148 |
+| [B · B1–B9](#fase-b) | Sceglie arma, esito, bersaglio e costo in Capacità | 4 | 24 | 28 |
+| [C · C1–C6](#fase-c) | Gestisce mutazioni, cure, danni e caduta a 0 PF | 17 | 2 | 19 |
+| [D · D1–D6](#fase-d) | Sceglie sulla mappa e risponde all’evento pertinente | 0 | 20 | 20 |
+| [E · E1–E4](#fase-e) | Rinnova, termina o completa un effetto già attivo | 0 | 10 | 10 |
+| [F · F1–F2](#fase-f) | Apre la voce esatta della scheda e impartisce ordini al compagno | 0 | 8 | 8 |
+| **35 lotti del registro** | **Un lotto principale per ID** | **165** | **68** | **233** |
+
+Seguono [T1–T2](#fase-t) per le **208 opzioni di talento** citate a margine e [il collaudo conclusivo](#chiusura). Lavorare nell’ordine indicato. A1 introduce il percorso riutilizzato fino ad A8 e in T1. B1 introduce il collegamento puntuale completato in F1. C2 serve a T2, D1 a D2, B8 a E4 e F1 a F2. Ogni lotto deve lasciare utilizzabili le voci ancora da migrare.
+
+### Base di partenza e confini
+
+- Audit del 22 dicembre 2026, repository `obr-initiative`. Con `ti.lock` a `933fec1da41c6c59b2dabbc2b1d4be645e5255c8` ci sono 163 rinvii. Nel codice locale di sviluppo ce ne sono 165, inclusi Scacciare gli Infedeli e Abiurare Creature Extraplanari. Il CSV distingue le due aggiunte. I 68 casi ulteriori sono osservazioni sullo sviluppo, incluse due indicazioni testuali e quattro capacità con magia alternativa.
+- Verificare all’avvio di ciascun lotto se la regola di classe è nel commit corrente o ancora in modifiche di altri lavori. Se una parte è già risolta, provarla e registrarne la copertura. Tenere separati i cambiamenti altrui. Non introdurre nel lotto una seconda implementazione di una regola ancora in sviluppo.
+- Contare per ID di capacità. Le 144 voci di lancio corrispondono a 86 incantesimi distinti. Il CSV conserva l’ID della magia quando è fisso. Il catalogo è la fonte delle regole. Il CSV è un riferimento per prove e copertura e non va caricato nell’app.
+- Restano sui percorsi attuali i 42 attacchi con `breath`, le armi naturali già configurate, Scarica di adrenalina, Sentinella Imperitura, Parata Agile e il popup dell’Impulso di Magia Selvaggia. Occhi della Notte è di consultazione nel catalogo analizzato. Taumaturgia è testo del tratto del Tiefling, senza un’azione autonoma da migrare.
+
+## Vincoli comuni
+
+- Lavorare in `E:\Progetti\obr-initiative`. Nessuna pagina duplicata nel VTT, nessuna modifica al contratto con l’host o a `ti.lock` per sviluppare. Se occorre un servizio di piattaforma, rispettare la regola dello specchio. Mantenere i permessi esistenti.
+- Prima della patch individuare funzioni e file e spiegare l’intervento. Per i lotti che potrebbero toccare sincronizzazione PF, barre, turno attivo, ordine o cicli di metadata, fermarsi prima della modifica e spiegare il rischio concreto come richiede AGENTS.md. Riusare i comandi esistenti. PF e massimi rimangono in `meta.hp` e `meta.hpMax`. Conservare memoria PG, precondizioni, gestione delle revisioni e Cronologia.
+- Nessuna spesa per apertura, consultazione, selezione o annullamento della bozza. Confermare l’azione nell’interfaccia che ne è responsabile. Se un evento è già stato registrato, chiudere una scelta successiva non annulla quell’evento. I comandi manuali e le proposte automatiche condividono controlli e identità dell’operazione.
+- A ogni conferma rileggere scena, PG, capacità abilitata, bersagli, stato di turno, riserve e istanza pertinente. Scartare risposte obsolete. Un rifiuto lascia intatta la bozza valida e spiega il motivo. Non perdere attacco, scheda della console, filtri e selezione al ritorno da un pannello.
+- In console mostrare azione, fonte, costo, residuo e condizione che impedisce l’uso. «Spendi» è riservato ai casi davvero manuali. «Usa reazione» da solo non sostituisce un effetto eseguibile. Nessun comando «Usa» implicito per un modulo di consultazione.
+- Usare un server di prova e profili Chrome headless isolati. Per le build e i materiali voluminosi usare una cartella univoca in `E:\Progetti\_CodexWork` oppure una directory ignorata su E: se la prima non è scrivibile. Impostare TEMP e TMP solo nel processo di lavoro. Tenere separati gli output delle build dalle modifiche locali.
+
+## Cinque rischi da verificare
+
+| Rischio | Prova che deve passare |
+|---|---|
+| Stessa magia da fonti diverse | A1, A4 e T1. L’origine scelta determina costo e CD anche se il titolo coincide. |
+| Richiesta ripetuta o scena cambiata | A1 e D1. Una sola apertura per richiesta, nessuna scrittura sul nuovo attore. |
+| Spesa composta interrotta | A6 e A8. Se uno dei costi manca non si addebita nulla. Un solo Annulla ripristina tutto. |
+| Assenza di scelta interpretata come esito | B2 e B3. Selezione vuota, fallimento e successo sono tre stati distinti. |
+| Evento già trattato da un altro flusso | C3–C6 e D2. Un solo addebito e una sola variazione dei PF, anche dopo riapertura. |
+
+## File e interfacce da usare
+
+I riferimenti ai file dei lotti sono relativi a `src/`. Le prove sono in `test/`. I moduli di regole elencati vanno consultati e riutilizzati. Modificarli solo se un test dimostra che manca un dato necessario.
+
+| Componente | Responsabilità |
+|---|---|
+| `pcAttackPickerCore.js` · `pcAttackFeatureEntries(profile)` | Ordine e visibilità. Considerare utilizzabili anche i nuovi comandi specifici su voci oggi di consultazione. Non mostrare passivi come azioni autonome. |
+| `pcAttackFeatureFormCore.js` · `pcAttackFeatureForm(feature, state, options)` e `pcAttackFeatureRequest(feature, form, values, context)` | Descrivere i campi e validare la richiesta. Estendere le opzioni con profilo e risorse correnti quando servono. Mantenere le richieste esistenti con fn e params oppure args. |
+| `pc-attack.js` · `featureForm`, `featureCard`, `featureFields`, `renderLaunch`, `runFeature` | Mostrare i dati, raccogliere input, proteggere da doppio clic e aggiornare lo stato. Per sottocomandi sullo stesso ID conservare la modalità scelta nella bozza del singolo PG. |
+| `initiative-card-modal.js` · `renderClassFeatures`, `openSpeciesSpell`, `buildSpeciesHpTraitControls` | Riferimento per la parità. Estrarre solo calcoli puri condivisibili. Non caricare la pagina della scheda per eseguire un comando in console. |
+| `classFeatureRuntime.js` e moduli di classe | Risolvere regole, controllare stato e scrivere con i comandi canonici. La vista non modifica direttamente metadata o PF. |
+| `pc-attack.js` · `openCharacterSheet(featureId)` | Da B1 conservare source, aggiungere feature codificato quando noto. Rispettare la gestione di requestedFeature in scheda e mantenere l’apertura generica senza selezione. |
+
+### Contratto del primo lotto
+
+1. Creare `src/pcAttackFeatureSpellCore.js` con `pcAttackFeatureSpellRequest({sourceId, featureId, spellId, card, resources})` che restituisce `{request, cast}` oppure `{error}`. Accettare solo fonti migrate e disponibili. Usare `speciesSpellCast` per ricostruire la combinazione valida e `speciesSpellOpenRequest(cast.feature, sourceId, card)` per aprirla. Non replicare calcolo di CD o costi. Per un’opzione multipla il chiamante deve passare lo spellId selezionato.
+2. In `pcAttackFeatureForm` introdurre `kind: "feature-spell"` con etichetta «Lancia». In `pcAttackFeatureRequest` produrre `{featureSpell: {featureId, spellId}}`. In `runFeature` trattare questo ramo prima dell’invocazione generica. Il bersaglio personale deriva dalla magia concessa. Non dedurlo dal targetMode della capacità.
+3. Estendere `askTrackerToLaunch` e `launchThroughTracker` sul canale locale già esistente `PC_ATTACK_SPELL_LAUNCH_CHANNEL`. Il messaggio dedicato è `{type:"launch", requestId, sourceId, featureSpell:{featureId, spellId}}`. Non accettare insieme actionId e featureSpell. Per i tentativi della stessa apertura riutilizzare requestId e scartare duplicati anche durante l’attesa. Conservare il percorso del grimorio e delle ricariche dei mostri.
+4. In `initiativeList.js` limitare la modifica a `mountPcAttackSpellLaunchListener` e agli import necessari. Dopo i controlli GM, lettura dell’attore e verifica della scena, ricostruire la richiesta dai dati canonici del token. Se la proiezione del tracker è incompleta, leggere la scheda completa e classFeatureState dal token. Richiamare `openCardSpellsPopup` con quickActionId e routeRequest come in `__activateClassFeatureFromContext`. Conservare `launch-accepted` e `launch-result` con `mode: "review"` all’apertura. Tenere il rifiuto di un featureId generico, già coperto in `pcAttackSpellLaunchListener.test.js`.
+5. In `spell-unified-panel.js` verificare l’origine identificata da `species-spell:<featureId>` anche alla conferma. Se il tratto è sparito o la scelta non è più valida, arrestare il lancio. La spesa rimane nel flusso di conferma esistente con `planSpeciesSpellCost`. Preservare preparazione, concentrazione, reazioni e ripristino. Una risposta di apertura non equivale a un lancio avvenuto.
+
+### Ciclo obbligatorio per ciascun lotto
+
+Le tre caselle di ogni lotto descrivono il test iniziale, la modifica e la verifica. La terza comprende la chiusura indicata qui.
+
+1. Aggiungere il caso in `test/pcAttackFeatureForm.test.js` o in un test mirato elencato nel lotto. In A1 creare anche `test/pcAttackFeatureSpell.test.js` e `test/pcAttackFeatureCoverage.test.js`. Nel secondo usare profili compatibili e un elenco atteso indipendente dal codice di instradamento. Estenderlo nei lotti successivi con gli ID del registro. Un test per ogni ID deve identificare azione attesa, eventuale stato attivo e dati obbligatori, anche quando il destinatario finale resta la scheda.
+2. Prima della modifica eseguire il test mirato e verificare che fallisca per la causa prevista. Se il caso è già risolto, conservare la prova come regressione. Dopo la modifica ripetere su entrambe le configurazioni. Esempio per A1, dalla radice di Take Initiative.
+
+```powershell
+$prove = @('test/pcAttackFeatureSpell.test.js', 'test/pcAttackFeatureCoverage.test.js',
+  'test/pcAttackFeatureForm.test.js', 'test/pcAttackSpellLaunchListener.test.js',
+  'test/speciesInnateSpells.test.js', 'test/spellUnifiedPanelController.test.js')
+node --experimental-test-module-mocks --test $prove
+node --conditions=vtt --experimental-test-module-mocks --test $prove
+```
+
+3. Eseguire la prova funzionale descritta nel lotto, automatizzando le interazioni su server di prova. In A1 predisporre un percorso ripetibile con PG fittizio, console a 380 × 560 e pannello Incantesimi. Estenderlo alle nuove famiglie. Verificare uso da tastiera, testi lunghi, ridimensionamento e annullamento. Conservare prima e dopo di risorse, bersagli, istanze e Cronologia.
+4. Prima di chiudere il lotto, eseguire nell’ordine `npm.cmd test`, `npm.cmd run test:vtt`, `npm.cmd run build` e `npm.cmd run build:vtt`. Eseguire le build in una copia isolata su E: se gli output locali sono occupati. Controllare il diff e registrare esito e prove nel piano. Fare un commit circoscritto al lotto con la sigla nel messaggio. Nessun push senza richiesta.
+5. Le prove nel VTT precedono ogni eventuale avanzamento di `ti.lock`. Le prove in stanza Owlbear precedono la pubblicazione Owlbear. Non vincolano il rilascio VTT.
+
+<a id="fase-a"></a>
+## A · Incantesimi direttamente da Capacità
+
+### A1 · Tiefling del Manuale del Giocatore · 2 voci
+
+**File** `pcAttackFeatureSpellCore.js` (nuovo), `pcAttackFeatureFormCore.js`, `pcAttackPickerCore.js`, `pc-attack.js`, `initiativeList.js`, `speciesInnateSpellCore.js`, `spell-unified-panel.js`.
+
+**Prove** `pcAttackSpellLaunchListener.test.js`, `speciesInnateSpells.test.js`, `spellUnifiedPanelController.test.js`.
+
+- [x] **Prima della modifica** — Su un Tiefling senza grimorio, controllare 0, 1, 2 lanci razziali ai livelli 1, 3, 5. Al 3° la reazione apre Intimorire infernale di 2° con Carisma. Al 5° Oscurità ha un uso distinto. Nessuna apertura della scheda e nessuna spesa all’apertura.
+- [x] **Intervento** — Collegare la richiesta descritta nel [contratto del primo lotto](#contratto-del-primo-lotto) ai due ID del Tiefling base, con una sola funzione di ammissibilità condivisa tra modulo e tracker. Esercitare anche il caso in cui lo stesso PG abbia Oscurità nel libro. Mostrare origine, costo e motivo di indisponibilità.
+- [x] **Verifica e commit A1** — Nel VTT scegliere Oscurità dal tratto, annullare, riaprire, confermare e annullare in Cronologia. Osservare 1 → 1 → 0 → 1 usi e slot invariati. Ripetere dal libro, verificando il costo del libro. Provare tracker chiuso, doppio clic, richiesta ripetuta e cambio scena.
+
+**Esito** — Suite complete e build Owlbear e VTT riuscite. In Chrome sul VTT, `node scripts/probe-pc-attack-spells.mjs` controlla chiusura, conferma e Annulla sullo stesso PG. Uso 1 → 1 → 0 → 1, slot 3 → 2 → 3 dal libro. Test di scena e richieste duplicate superati. Su Windows le suite usano la suddivisione in gruppi di test-local-store.mjs già presente nello sviluppo locale.
+
+### A2 · Altri incantesimi di specie · 97 voci
+
+**File** `pcAttackFeatureSpellCore.js`, `speciesTraitCore.js`, `speciesInnateSpellCore.js`.
+
+**Prove** `speciesInnateSpells.test.js`, `speciesTraits.test.js`.
+
+- [ ] **Prima della modifica** — Per tutti i 99 ID di specie verificare equivalenza tra console e richiesta della scheda. Usare variante corretta, livello minimo, livello sotto soglia e scelta di caratteristica quando prevista.
+- [ ] **Intervento** — Estendere il criterio a tutti i tratti di specie con innateSpell abilitati. Togliere il limite del caso pilota. Utilizzare speciesSpellCast per CD, livello, sé, risorsa e caratteristica. Informare delle reazioni senza spenderle due volte.
+- [ ] **Verifica e commit A2** — Provare le 26 voci Tiefling incluse le prime due, Scudo githzerai, una variante con caratteristica scelta e un bersaglio esterno. Verificare anche la perdita del tratto dopo apertura. Nessun lancio libero di ripiego.
+
+### A3 · Guerriero psionico e Ranger · 8 voci
+
+**File** `pcAttackFeatureSpellCore.js`, `psiWarrior.js`, `rangerOptions.js`, `rangerFeyMagic.js`, `speciesInnateSpellCore.js`.
+
+**Prove** `psiWarrior.test.js`, `rangerPrimalAwareness.test.js`, `rangerFey.test.js`.
+
+- [ ] **Prima della modifica** — Esaurire l’uso gratuito di Telecinesi con e senza dado psionico disponibile. Verificare i cinque incantesimi di Consapevolezza Primordiale opzionale e i due del Viandante Fatato con riserve separate.
+- [ ] **Intervento** — Abilitare Maestro della Telecinesi e le sette concessioni del Ranger. Leggere il costo effettivo dal profilo corrente. Per il Ranger esaurito indicare l’eventuale lancio dal libro come scelta separata.
+- [ ] **Verifica e commit A3** — Confermare che il secondo uso di Telecinesi consuma un solo dado, la rinuncia non lo tocca e il Ranger non spende slot implicitamente. Verificare la scelta del passeggero per Passo velato.
+
+### A4 · Discipline elementali e Anima Solare · 13 voci
+
+**File** `pcAttackFeatureSpellCore.js`, `monkOptions.js`, `speciesInnateSpellCore.js`, `spell-unified-panel.js`.
+
+**Prove** `monkElementSpells.test.js`, `monkElements.test.js`, `monkSun.test.js`.
+
+- [ ] **Prima della modifica** — Provare le 12 discipline e Colpo dell’Onda Incandescente al costo base, sotto costo e al massimo potenziamento lecito. Separare livello dell’incantesimo e ki.
+- [ ] **Intervento** — Usare monkSpellFeature e i livelli restituiti al pannello. Verificare la spesa sulla riserva effettiva del Monaco, rispettare la limitazione personale di Volare e l’innesco dopo Attacco dell’Anima Solare.
+- [ ] **Verifica e commit A4** — Provare Mani brucianti dalle due origini e dal libro. Rifiutare un livello oltre limite e il cambio di riserva mentre il pannello è aperto. Annulla ripristina i ki.
+
+### A5 · Suppliche senza slot del Patto · 17 voci
+
+**File** `pcAttackFeatureSpellCore.js`, `warlockOptions.js`, `warlockLinks.js`, `spell-unified-panel.js`.
+
+**Prove** `warlockInvocations.test.js`, `warlockLinks.test.js`, `warlockSpells.test.js`.
+
+- [ ] **Prima della modifica** — Separare 14 voci senza addebito di riserva e 3 con uso dedicato. Per Catene di Carceri e Scrittura Lontana coprire i vincoli speciali anche senza addebito.
+- [ ] **Intervento** — Abilitare le suppliche senza pact. Lasciare nel pannello la verifica del bersaglio, della firma e della ripetibilità. Per le voci a uso limitato mostrare il residuo.
+- [ ] **Verifica e commit A5** — Lanciare due volte una supplica a volontà. Esaurire Dono delle Profondità. Verificare il rifiuto del bersaglio non idoneo e l’assenza di addebiti agli slot.
+
+### A6 · Suppliche con doppio costo · 7 voci
+
+**File** `pcAttackFeatureSpellCore.js`, `speciesInnateSpellCore.js`, `spellSlotSpendCore.js`, `spell-unified-panel.js`.
+
+**Prove** `warlockSpells.test.js`, `warlockInvocations.test.js`, `classFeatureUndoIntegration.test.js`.
+
+- [ ] **Prima della modifica** — Per ciascuna delle sette suppliche combinare uso e slot disponibili o esauriti, inclusa perdita dell’ultimo slot prima della conferma.
+- [ ] **Intervento** — Abilitare pact e mantenere operation e slotOperation nello stesso comando. Usare il livello corrente del Patto anche su multiclasse. Eliminare i filtri provvisori per famiglia dove ormai basta la fonte abilitata.
+- [ ] **Verifica e commit A6** — Dopo conferma entrambi i contatori scendono di uno. Un solo Annulla li restituisce. Il riposo breve ripristina solo ciò che è previsto. Misurare 144 lanci diretti e 21 rinvii residui sui 165 ID iniziali.
+
+### A7 · Magie alternative di Barbaro e Monaco · 3 voci
+
+**File** `pcAttackFeatureSpellCore.js`, `pcAttackFeatureFormCore.js`, `ancestralGuardian.js`, `monkOptions.js`.
+
+**Prove** `barbarianFeatureRuntime.test.js`, `monkShadow.test.js`, `monkHighLevels.test.js`.
+
+- [ ] **Prima della modifica** — Consultare gli Spiriti deve offrire due magie al posto del solo Spendi, Arti dell’Ombra cinque e Corpo Vuoto una via alternativa all’effetto personale.
+- [ ] **Intervento** — Creare le opzioni da spiritSpells e shadowSpells tramite consultation e monkSpellFeature. Presentare Proiezione astrale personale per 8 ki separata dall’attivazione ordinaria di Corpo Vuoto. Verificare l’opzione ricevuta sul tracker.
+- [ ] **Verifica e commit A7** — Provare Presagio e Chiaroveggenza, Illusione minore a costo zero, le altre quattro a 2 ki e Corpo Vuoto in entrambe le modalità. La sola scelta non scala risorse.
+
+### A8 · Arcanum Mistico · 1 voce
+
+**File** `pcAttackFeatureSpellCore.js`, `warlockOptions.js`, `initiative-card-modal.js`, `spell-unified-panel.js`.
+
+**Prove** `warlockArcana.test.js`, `warlockChoices.test.js`.
+
+- [ ] **Prima della modifica** — Costruire un Warlock con Arcani appresi e un altro incantesimo dello stesso livello in libro. Verificare che compaia solo la scelta valida per ogni livello accessibile.
+- [ ] **Intervento** — Riusare chosenArcanum e arcanumSpellFeature con il profilo completo. Mostrare uso per livello e totale. Se manca la scelta offrire la configurazione in scheda, senza inventare un Arcano.
+- [ ] **Verifica e commit A8** — Provare livelli 6–9, esaurimento del totale e del singolo livello separatamente. La conferma aggiorna entrambi, Annulla li restituisce, il Patto resta invariato.
+
+<a id="fase-b"></a>
+## B · Scelte da completare in console
+
+### B1 · Arma Consacrata e Affilare la Lama · 2 voci
+
+**File** `pcAttackPickerCore.js`, `pcAttackFeatureFormCore.js`, `pc-attack.js`, `sacredWeapon.js`, `monkKensei.js`.
+
+**Prove** `paladinWeapon.test.js`, `monkKensei.test.js`, `pcAttackPicker.test.js`.
+
+- [ ] **Prima della modifica** — Una voce di consultazione non deve generare Usa per ripiego. Verificare zero armi, arma valida, arma già potenziata e arma rimossa dopo la scelta.
+- [ ] **Intervento** — Riutilizzare sacredWeaponOptions per choiceId e il filtro kenseiWeapon per weaponId e value da 1 a min(3, ki). Allineare classificazione, pulsante e richiesta. Per mancanza di armi usare il collegamento mirato descritto in F1.
+- [ ] **Verifica e commit B1** — Il bonus si applica alla sola arma scelta. Termina conserva l’istanza corretta. Parata Agile resta associata al colpo senz’armi e Arma Vincolata conserva Richiama.
+
+### B2 · Tiri salvezza con più esiti · 4 voci
+
+**File** `pcAttackFeatureFormCore.js`, `classFeatureRuntime.js`, `runeKnight.js`, `paladinAncients.js`, `paladinVengeance.js`, `rangerHunterDefense.js`.
+
+**Prove** `runeKnight.test.js`, `paladinAncients.test.js`, `paladinVengeance.test.js`, `rangerFey.test.js`.
+
+- [ ] **Prima della modifica** — Senza esito esplicito il comando deve restare inattivo. Runa della Pietra richiede runeSave, Collera della Natura vineSave, Scambio Seducente twistSave e il primo soggetto, Abiurare Nemico la verifica preventiva.
+- [ ] **Intervento** — Usare inspectAbjuration e choiceId per successo, fallimento o immunità. Mantenere bersaglio di turno della runa, distinzione tra i soggetti di Scambio e conferma del bersaglio dopo la verifica. Tradurre pulsante per pulsante gli esiti della scheda.
+- [ ] **Verifica e commit B2** — Provare fallimento, successo, immunità applicabile, reazione già usata e cambio selezione. Su successo spendere ciò che è previsto senza imporre l’effetto di un fallimento.
+
+### B3 · Incanalare Divinità su più bersagli · 4 voci
+
+**File** `pcAttackFeatureFormCore.js`, `pc-attack.js`, `paladinTurning.js`, `classFeatureRuntime.js`.
+
+**Prove** `clericDomainsFeatureRuntime.test.js`, `paladinTurning.test.js`, `paladinChannel.test.js`.
+
+- [ ] **Prima della modifica** — Provare Scacciare Non Morti, Scacciare i Sacrileghi, Scacciare gli Infedeli e Abiurare Creature Extraplanari. Una selezione vuota senza conferma lascia l’uso intatto.
+- [ ] **Intervento** — Riprendere buildTurnCreaturesControls. Inviare mode failed-targets con gli ID scelti oppure no-targets solo per «Nessun fallimento». Ricordare di escludere i non morti già distrutti. Conservare limiti e validazioni per giuramento.
+- [ ] **Verifica e commit B3** — Con tre fallimenti e con nessuno verificare un solo consumo. Annulla ripristina uso e condizioni. In fase di gioco includere i due nuovi giuramenti solo dopo la disponibilità delle relative regole.
+
+### B4 · Taglia, presagio e luce · 3 voci
+
+**File** `pcAttackFeatureFormCore.js`, `classFeatureRuntime.js`, `runeKnight.js`, `monkOptions.js`.
+
+**Prove** `runeKnight.test.js`, `monkSun.test.js`.
+
+- [ ] **Prima della modifica** — Potenza del Gigante offre Enorme solo con Colosso Runico. Runa delle Tempeste attiva permette Presagio. Scudo Solare richiede una modalità luce distinta dalla reazione.
+- [ ] **Intervento** — Inviare choiceId large o huge, useStormOmen per soggetto e segno, toggleSunShield per Spegni o Riaccendi. Preservare il comando di attivazione della runa.
+- [ ] **Verifica e commit B4** — Verificare spazio ridotto, selezione multipla vietata per Presagio e cambio della luce senza consumo della reazione.
+
+### B5 · Frusta d’Acqua e Pugno dell’Aria Inviolabile · 2 voci
+
+**File** `pcAttackFeatureFormCore.js`, `monkElementCore.js`, `classFeatureRuntime.js`.
+
+**Prove** `monkElements.test.js`, `monkKi.test.js`.
+
+- [ ] **Prima della modifica** — Provare ki insufficienti, tiro assente, successo, fallimento e combinazioni non valide di spinta e prono.
+- [ ] **Intervento** — Riprendere buildDisciplineControls. Inviare ki, roll, outcome, prone e meters ad applyMonkDiscipline. Mostrare tiro e CD corretti. Usare il bersaglio effettivo al momento della conferma.
+- [ ] **Verifica e commit B5** — Controllare dimezzamento, direzione e distanza massima di ogni disciplina. Una conferma produce un costo e un danno. Annulla ripristina anche la posizione quando il comando la modifica.
+
+### B6 · Sé Astrale · 2 voci
+
+**File** `pcAttackFeatureFormCore.js`, `monkAstral.js`, `classFeatureRuntime.js`.
+
+**Prove** `monkAstral.test.js`, `monkKi.test.js`.
+
+- [ ] **Prima della modifica** — Provare Braccia da sole, Braccia e Volto, Risveglio, Volto già attivo e bersagli che hanno superato il TS.
+- [ ] **Intervento** — Usare withVisage e burst facoltativo con failedIds e roll. Mostrare un costo totale di 1, 2 o 5 ki secondo la forma. Non ripetere l’evocazione se già attiva.
+- [ ] **Verifica e commit B6** — Senza danno attivare solo la forma. Con danno richiedere fallimenti validi e applicare una volta i danni e il costo. Cambiare PG azzera la selezione.
+
+### B7 · Misericordia e Mente Lucida · 4 voci
+
+**File** `pcAttackFeatureFormCore.js`, `pc-attack.js`, `monkMercy.js`, `monkTurn.js`, `classFeatureRuntime.js`.
+
+**Prove** `monkMercy.test.js`, `monkHighLevels.test.js`, `monkTurn.test.js`.
+
+- [ ] **Prima della modifica** — Coprire Mano Guaritrice, Mano della Misericordia Suprema, Tocco del Medico e Mente Lucida. Provare condizione scomparsa e bersaglio non più raggiungibile.
+- [ ] **Intervento** — Riprendere buildMercyControls e useMercy. Integrare Tocco nella cura o in Mano del Dolore. Mostrare la sostituzione del colpo di Raffica e la conferma di morte entro 24 ore. Per Mente Lucida usare resolveMonkPrivilege con istanza selezionata.
+- [ ] **Verifica e commit B7** — Una Raffica già pagata non costa di nuovo. Rimuovere solo la condizione selezionata. Verificare PF, esiti della rianimazione e Annulla con gli altri effetti intatti.
+
+### B8 · Ranger, cure temporanee e percezioni · 3 voci
+
+**File** `pcAttackFeatureFormCore.js`, `rangerOptions.js`, `rangerHunterSense.js`, `rangerAwareness.js`, `classFeatureRuntime.js`.
+
+**Prove** `rangerTireless.test.js`, `rangerSlayer.test.js`, `rangerAwareness.test.js`.
+
+- [ ] **Prima della modifica** — Instancabile senza d8, Percezione del Cacciatore senza visibilità e Consapevolezza Primordiale senza slot valido devono fermarsi prima del comando.
+- [ ] **Intervento** — Chiedere rispettivamente value 1–8, visibleTarget e protectedTarget, slotLevel disponibile e durata. Dare il responso nella console del GM e consentire la scansione durante l’effetto.
+- [ ] **Verifica e commit B8** — Controllare protezione dalla divinazione, selezione cambiata, nessuno slot e scansione ripetuta senza nuovo addebito. Distinguere il privilegio a slot dai cinque lanci di A3.
+
+### B9 · Riserve psioniche e Maestro dell’Occulto · 4 voci
+
+**File** `pcAttackFeatureFormCore.js`, `psiWarrior.js`, `soulknife.js`, `warlockOptions.js`, `classFeatureRuntime.js`.
+
+**Prove** `psiWarrior.test.js`, `rogueSoulknife.test.js`, `warlockBase.test.js`.
+
+- [ ] **Prima della modifica** — Distinguere i due Poteri Psionici anche in multiclasse. Verificare Sussurri Psichici senza tiro di durata e recupero del Patto con slot già pieni.
+- [ ] **Intervento** — Usare usePsiPower per la riserva corretta, value e destinatari per Sussurri con verifica dei collegamenti, applyEldritchMaster dopo conferma del minuto trascorso.
+- [ ] **Verifica e commit B9** — Provare primo uso gratuito e successivo, limite per riposo, destinatario non valido e Patto ripristinato. Nessun recupero duplicato.
+
+<a id="fase-c"></a>
+## C · PF e risoluzione del danno
+
+### C1 · Otto Mutazioni degli Shifter · 8 voci
+
+**File** `pcAttackFeatureFormCore.js`, `speciesHpTraitCore.js`, `pcAttackTurnActionViaCore.js`, `classFeatureRuntime.js`.
+
+**Prove** `speciesHpTraits.test.js`, `speciesHpTraitsIntegration.test.js`.
+
+- [ ] **Prima della modifica** — Su entrambe le edizioni verificare ciascuna delle quattro varianti, il d6 solo per Pelle bestiale e il rifiuto della seconda attivazione.
+- [ ] **Intervento** — Inviare il valore eventuale ad activateClassFeature, come in buildSpeciesHpTraitControls. Usare le regole della singola edizione per i PF temporanei e l’istanza per la durata.
+- [ ] **Verifica e commit C1** — Mutazione e PF cambiano insieme. Passo rapido già attivo mantiene il movimento senza attacchi di opportunità e la sua reazione. Non sommare due riserve temporanee.
+
+### C2 · Mani guaritrici · 2 voci
+
+**File** `pcAttackFeatureFormCore.js`, `speciesHpTraitCore.js`, `classFeatureRuntime.js`.
+
+**Prove** `speciesHpTraits.test.js`, `speciesHpTraitsIntegration.test.js`.
+
+- [ ] **Prima della modifica** — Provare Aasimar a livello noto e variante Multiverso con somma dei d4, sé senza selezione, un alleato a contatto, due selezioni e fuori portata.
+- [ ] **Intervento** — Inviare ad applySpeciesHpTrait il bersaglio e il valore solo se richiesto. Rileggere la selezione alla conferma e rendere esplicito il destinatario.
+- [ ] **Verifica e commit C2** — Verificare il limite dei PF massimi, uso esaurito, Cronologia e Annulla sul PG e sull’alleato. Il comando annullato non scrive nulla.
+
+### C3 · Fauci fameliche · 2 voci
+
+**File** `pcAttackFeatureFormCore.js`, `pc-attack.js`, `pcAttackExecution.js`, `speciesHpTraitCore.js`.
+
+**Prove** `speciesHpTraits.test.js`, `pcAttackExecutionIntegration.test.js`.
+
+- [ ] **Prima della modifica** — Per ciascun Lucertoloide simulare morso a segno e mancato. Un normale morso senza dichiarazione della capacità non consuma l’uso.
+- [ ] **Intervento** — Offrire la dichiarazione sul morso compatibile. Usare hit dall’esito confermato oppure Colpito e Mancato manuali se risolto al tavolo. Evitare due risoluzioni della stessa dichiarazione.
+- [ ] **Verifica e commit C3** — Controllare un consumo in entrambi gli esiti e PF temporanei solo sul colpo secondo l’edizione. Ripetere conferma, annullamento e ripristino senza doppio beneficio.
+
+### C4 · Tenacia implacabile e Ira Implacabile · 3 voci
+
+**File** `reactionHpCore.js`, `hpConditionAutomation.js`, `classFeatureRuntime.js`, `speciesHpTraitCore.js`.
+
+**Prove** `reactionHpIntegration.test.js`, `barbarianRage.test.js`, `speciesHpTraitsIntegration.test.js`.
+
+- [ ] **Prima della modifica** — Verificare Mezzorco, Orco e Barbaro anche sullo stesso PG. Provare 0 PF, PF già ripristinati, morte immediata, Ira non attiva e rinuncia.
+- [ ] **Intervento** — Quando si scende a zero proporre le alternative idonee nel flusso PF. Usare applySpeciesHpTrait o resolveRelentlessRage con la CD corrente. Se il danno proviene dal tavolo rendere disponibile la conferma manuale.
+- [ ] **Verifica e commit C4** — Risolvere un’alternativa, poi rivalutare le altre. Verificare TS riuscito e fallito, CD successiva, coscienza, reazione se prevista e Annulla. Nessun recupero automatico alla sola lettura dei PF.
+
+### C5 · Riduzioni dopo il danno · 3 voci
+
+**File** `reactionHpCore.js`, `reactionFeatureRuntime.js`, `speciesHpTraitCore.js`, `classFeatureRuntime.js`.
+
+**Prove** `damageReactionIntegration.test.js`, `reactionHpPreview.test.js`, `speciesHpTraitsIntegration.test.js`.
+
+- [ ] **Prima della modifica** — Per Goliath nelle due edizioni e Hadozee provare danno noto, cronologia assente, secondo danno sopravvenuto, riduzione già registrata e reazione usata.
+- [ ] **Intervento** — Distinguere riduzione preventiva da restituzione successiva. Dopo il danno usare previewSpeciesHpTrait, mostrare fonte e quantità, chiedere il valore e passare damage e value ad applySpeciesHpTrait. Invalidare l’anteprima superata.
+- [ ] **Verifica e commit C5** — Un danno non deve essere corretto due volte. Verificare anche i PF temporanei, la riduzione superiore al danno e l’uso manuale. Un giocatore non riceve dettagli riservati alla vista GM.
+
+### C6 · Forza di Fronte alla Morte · 1 voce
+
+**File** `samuraiTurn.js`, `classFeatureRuntime.js`, `pc-attack.js`, `reactionHpCore.js`.
+
+**Prove** `samurai.test.js`, `reactionHpIntegration.test.js`.
+
+- [ ] **Prima della modifica** — Distinguere danno ancora da registrare da danno già registrato. Verificare personaggio a 0 PF e turno extra già attivo.
+- [ ] **Intervento** — Usare il percorso del Samurai per iniziare l’extra con damage solo se necessario, poi finishSamuraiTurn. Rendere raggiungibile la conclusione dalla console senza avanzare arbitrariamente l’iniziativa.
+- [ ] **Verifica e commit C6** — Provare guarigione nel turno extra e permanenza a zero. Il turno originale riprende una volta sola. Verificare anche avanzamento concorrente, ricaricamento e registrazione del danno una volta.
+
+<a id="fase-d"></a>
+## D · Mappa, prove e reazioni
+
+### D1 · Destinazione dei teletrasporti · 6 voci
+
+**File** `pc-attack.js`, `speciesTeleportCore.js`, `spellAreaPlacementClient.js`, `classFeatureRuntime.js`.
+
+**Prove** `speciesTeleport.test.js`, `monkShadow.test.js`.
+
+- [ ] **Prima della modifica** — Verificare le due versioni di Eladrin e Shadar-kai, Elfo astrale e Passo dell’Ombra. Coprire casella fuori limite, annullamento e cambio PG.
+- [ ] **Intervento** — Usare speciesTeleportRuleId e la scelta casella già disponibile. Delegare ad applySpeciesTeleport con sourceId, featureId, targetIds, position e sceneEpoch. Conservare limiti, condizioni ambientali, eventuale passeggero e benefici collegati.
+- [ ] **Verifica e commit D1** — Esc ripristina la console con attore e scelta originali, senza costo. Confermare una sola volta e ripristinare posizione ed effetti con Annulla.
+
+### D2 · Spostamenti dopo dado o reazione · 2 voci
+
+**File** `pc-attack.js`, `soulknife.js`, `rangerSwarm.js`, `reactionFeatureRuntime.js`, `classFeatureRuntime.js`.
+
+**Prove** `rogueSoulknife.test.js`, `rangerSwarm.test.js`.
+
+- [ ] **Prima della modifica** — Teletrasporto Psichico richiede il dado prima della scelta. Per Dispersione Brulicante verificare sia la reazione sospesa sia una reazione già completata.
+- [ ] **Intervento** — Calcolare la portata con psychicDestination. Riutilizzare il selettore di D1. Per il Ranger collegare la destinazione alla reazione esistente distinguendo ciò che è già stato pagato.
+- [ ] **Verifica e commit D2** — Rifiutare dado fuori intervallo e destinazione scaduta. Annullare la sola scelta non restituisce né ripaga una reazione già applicata. Il completamento non riduce di nuovo il danno. Includere la prova delle due spinte descritta nella [chiusura](#chiusura).
+
+### D3 · Recuperare prove e mancati del Ladro · 2 voci
+
+**File** `classExpertiseControls.js`, `rogueLuck.js`, `soulknife.js`, `pcAttackExecution.js`.
+
+**Prove** `rogueLuck.test.js`, `rogueSoulknife.test.js`, `rogueSkills.test.js`.
+
+- [ ] **Prima della modifica** — Provare Abilità Psicorinforzata su prova con e senza competenza, fallimento o successo dopo il dado, Colpo di Fortuna su prova fallita e su mancato.
+- [ ] **Intervento** — Rendere raggiungibile lo stesso calcolo di totale, CD e dado con psiCheck. Tenere separata la trasformazione di un mancato con Colpo di Fortuna. Non offrire un pagamento generico anticipato.
+- [ ] **Verifica e commit D3** — Consumare il dado psicorinforzato soltanto quando la prova riesce. Un rilancio della vista non riapplica la correzione.
+
+### D4 · Interventi del Patto · 3 voci
+
+**File** `warlockLinks.js`, `classFeatureRuntime.js`, `reactionCandidatesCore.js`, `reactionFeatureRuntime.js`.
+
+**Prove** `warlockIntervention.test.js`, `warlockLinks.test.js`, `featReactions.test.js`.
+
+- [ ] **Prima della modifica** — Provare Dono del Protettore con firmatario a 0 PF, Investitura con danno al famiglio e Castigo del Talismano con scelta della spinta. Includere omonimi scollegati.
+- [ ] **Intervento** — Richiamare resolvePactIntervention passando i dati richiesti e rileggendo il soggetto collegato. Condividere il comando tra evento pertinente e conferma manuale.
+- [ ] **Verifica e commit D4** — Nessun intervento su collegamento scaduto. Verificare applicazione unica di resistenza, reazione e spinta, compresa rinuncia allo spostamento.
+
+### D5 · Recuperi su iniziativa e Scudo Mentale · 5 voci
+
+**File** `classProgression.js`, `monkDefenseCore.js`, `psiWarrior.js`, `classFeatureRuntime.js`, `turnNotice.js`.
+
+**Prove** `fighterFeatureRuntime.test.js`, `monkHighLevels.test.js`, `psiWarrior.test.js`.
+
+- [ ] **Prima della modifica** — Riserva vuota o non vuota per Implacabile, Tiro Sempre Pronto, Spirito Instancabile e Perfezione Interiore. Per Scudo Mentale verificare inizio turno con fascino, paura o nessuno dei due.
+- [ ] **Intervento** — Usare regainSuperiority, resolveMonkPrivilege e usePsiPower. Offrire il recupero su tiro di iniziativa confermato, anche manuale. Per Scudo Mentale consentire il dado solo all’inizio del turno pertinente.
+- [ ] **Verifica e commit D5** — Ripetere apertura, aggiornamento e nuovo round senza simulare un nuovo tiro. Verificare recuperi +1, +1, +1 e +4 ki, rimozione dei soli effetti pertinenti e nessun cambio dell’ordine.
+
+### D6 · Pegni dei Defunti e Cammino Fantasma · 2 voci
+
+**File** `phantom.js`, `classFeatureRuntime.js`, `reactionFeatureRuntime.js`.
+
+**Prove** `roguePhantom.test.js`, `reactionCandidates.test.js`.
+
+- [ ] **Prima della modifica** — Provare cattura con limite o reazione esaurita, pegno portato o lasciato e pagamento alternativo quando manca l’uso gratuito.
+- [ ] **Intervento** — Usare changeTrinket per l’evento e identificare il pegno con trinketId nel comando di Cammino. Offrire Fine Cammino come bonus. L’inventario completo resta nella scheda.
+- [ ] **Verifica e commit D6** — Il pegno scelto deve esistere ancora alla conferma. Distruggerlo una sola volta. Interrompere il Cammino senza nuovo pagamento e verificare il ripristino.
+
+<a id="fase-e"></a>
+## E · Azioni sulle capacità attive
+
+### E1 · Rinnovi, conclusioni e rientro · 3 voci
+
+**File** `berserker.js`, `warlockCombat.js`, `rangerHorizon.js`, `classFeatureRuntime.js`.
+
+**Prove** `barbarianFeatureRuntime.test.js`, `warlockCombat.test.js`, `rangerHorizon.test.js`.
+
+- [ ] **Prima della modifica** — Presenza Intimidatoria deve potersi terminare anche quando compare Rinnova. Sguardo delle Due Menti deve potersi rinnovare. Passo Etereo distingue il rientro dal danno di spostamento.
+- [ ] **Intervento** — Usare l’instanceId attuale per deactivateClassFeature e renewInstanceId per il rinnovo. Rispettare durata e stesso piano. Per la correzione del rientro chiamare resolveEtherealReturn sull’effetto pendente.
+- [ ] **Verifica e commit E1** — Non ripetere tiro, costo iniziale o danno. Rifiutare un’istanza scaduta e provare due istanze distinte.
+
+### E2 · Araldo della Tempesta · 2 voci
+
+**File** `stormHerald.js`, `stormHeraldControls.js`, `classFeatureRuntime.js`.
+
+**Prove** `barbarianCompletion.test.js`, `barbarianFeatureRuntime.test.js`.
+
+- [ ] **Prima della modifica** — Aura Tempestosa già attiva deve permettere l’impulso. Tempesta Furibonda richiede il ramo ambientale e, solo dove prevista, la reazione.
+- [ ] **Intervento** — Riutilizzare i dati di stormPulseControl con resolveStormPulse e resolveStormFury. Mostrare esito del TS e selezione pertinenti all’ambiente senza riattivare l’aura.
+- [ ] **Verifica e commit E2** — Provare deserto, mare e tundra con successo, fallimento e reazione esaurita. Controllare durata dell’aura e applicazione singola dell’impulso.
+
+### E3 · Impeto Selvaggio già risolto · 1 voce
+
+**File** `barbarianWild.js`, `classFeatureRuntime.js`, `pcAttackFeatureFormCore.js`.
+
+**Prove** `barbarianWild.test.js`, `barbarianChoiceRoll.test.js`.
+
+- [ ] **Prima della modifica** — Con esito 4 deve essere selezionabile un’arma. Con 1 e 8 sono disponibili i TS successivi applicabili. Gli altri esiti non devono offrire azioni incompatibili.
+- [ ] **Intervento** — Riprendere i controlli dell’istanza attiva della scheda e resolveWildSave. Conservare il tiro iniziale, eventuali esiti controllati e gestione dello spirito rimasto in scena.
+- [ ] **Verifica e commit E3** — Sostituire l’Impeto mentre il modulo è aperto invalida i comandi precedenti. Nessun nuovo tiro o ulteriore uso di Ira per queste azioni.
+
+### E4 · Scansioni e responso al GM · 4 voci
+
+**File** `paladinSense.js`, `barbarianWild.js`, `rangerSenses.js`, `rangerHorizon.js`, `rangerAwareness.js`.
+
+**Prove** `paladinSense.test.js`, `barbarianWild.test.js`, `rangerSenses.test.js`, `rangerHorizon.test.js`.
+
+- [ ] **Prima della modifica** — Confrontare con la scheda Percezione del Divino, Consapevolezza Magica, Sensi Ferini e Individuazione dei Portali. Includere scena priva di risultati e dati spaziali incompleti.
+- [ ] **Intervento** — Offrire la ricerca durante gli effetti attivi, la scansione pertinente per Sensi Ferini e detectPortal all’uso. Riutilizzare il formato anche per Consapevolezza Primordiale di B8. Tenere i risultati nella vista autorizzata.
+- [ ] **Verifica e commit E4** — Provare distanze limite, risultato vuoto e secondo controllo durante l’effetto. Le ricerche gratuite non ripagano il costo iniziale. La registrazione di un nuovo uso di Portali resta distinta.
+
+<a id="fase-f"></a>
+## F · Scheda mirata e compagni
+
+### F1 · Configurazioni e confronti in scheda · 6 voci
+
+**File** `pc-attack.js`, `pcAttackFeatureFormCore.js`, `initiative-card-modal.js`, `classProgression.js`, `barbarianCore.js`.
+
+**Prove** `initiativeCardTabs.test.js`, `initiativeCardVariantChoice.test.js`, `pcAttackFeatureForm.test.js`.
+
+- [ ] **Prima della modifica** — Provare collegamento puntuale a Conosci il tuo Nemico, Manipolatore Intuitivo, Anima Bestiale, Anima Tempestosa, Campione Primordiale e Arma Vincolata.
+- [ ] **Intervento** — Completare il collegamento introdotto in B1 con source e feature. Mantenere in scheda confronti, progressione, adattamenti e associazione. Evidenziare il controllo di salto o interazione ambientale dove disponibile. Richiama resta in console.
+- [ ] **Verifica e commit F1** — Aprire con scheda chiusa, già aperta sullo stesso PG o su altro PG, e con voce scomparsa. Nessuna modifica automatica di PF massimi, legami o selezioni. Conservare gli editor aperti.
+
+### F2 · Compagno del Ranger e Compagno Primordiale · 2 voci
+
+**File** `rangerCommands.js`, `rangerCompanion.js`, `rangerPrimalSummon.js`, `rangerPrimalRevival.js`, `classFeatureRuntime.js`, `initiative-card-modal.js`.
+
+**Prove** `rangerCommands.test.js`, `rangerCompanion.test.js`, `rangerPrimalBeast.test.js`.
+
+- [ ] **Prima della modifica** — Provare assenza di compagno, evocazione, compagno già collegato, sostituzione dopo riposo e compagno a terra. La forma mancante non deve generare un Attiva destinato a fallire.
+- [ ] **Intervento** — Usare il collegamento mirato per forma, nome, associazione, sostituzione e manutenzione. Esporre ordini e richiamo consentiti in console dal legame attuale con commandCompanion e i controlli di companionOrders.
+- [ ] **Verifica e commit F2** — Verificare proprietario, costo di turno, bersaglio e stato della bestia. Un compagno sostituito non riceve ordini. La gestione della rianimazione resta raggiungibile.
+
+<a id="fase-t"></a>
+## T · Estensione ai talenti
+
+Questi due lotti estendono la soluzione alle opzioni collaterali dell’audit. Restano separati dalla chiusura delle 233 voci di classe e specie. Le 207 opzioni magiche si ripartiscono fra Iniziato alla Magia (73), Rudimenti da Artefice (73), Adepto Occulto (24), Contaminazione Fatata (20), Contaminazione Ombrosa (9), Alta Magia Drow (3), Magia degli Elfi dei Boschi (2), Teletrasporto Fatato, Telecinesi e Telepatia (una ciascuno).
+
+### T1 · Opzioni magiche di talento · 207 opzioni
+
+**File** `featCatalog.js`, `classFeatureCatalog.js`, `speciesInnateSpellCore.js`, `pcAttackFeatureSpellCore.js`.
+
+**Prove** `featSpells.test.js`, `featChosenSpells.test.js`, `featBorrowedOptions.test.js`.
+
+- [ ] **Prima della modifica** — Per le 207 opzioni individuare almeno un profilo ammesso o documentare perché l’opzione non è selezionabile. Provare lo stesso incantesimo da talento, specie e classe.
+- [ ] **Intervento** — Estendere il percorso di A1–A6 alla fonte talento con ID proprio, caratteristica scelta e costi effettivi. Per Adepto Occulto mantenere i controlli delle suppliche e la riserva corretta.
+- [ ] **Verifica e commit T1** — Le opzioni non scelte restano assenti. Verificare limiti, recupero, identità della fonte e Annulla. Tenere il risultato separato dai 144 lanci di classe e specie.
+
+### T2 · Guaritore · 1 opzione
+
+**File** `featCatalog.js`, `speciesHpTraitCore.js`, `pcAttackFeatureFormCore.js`, `classFeatureRuntime.js`.
+
+**Prove** `featHealer.test.js`, `speciesHpTraitsIntegration.test.js`.
+
+- [ ] **Prima della modifica** — Verificare bersaglio a contatto, tiro, Dadi Vita letti o richiesti, eventuale limite per bersaglio e uso del kit secondo le regole già presenti.
+- [ ] **Intervento** — Estendere il modulo di C2 con hitDice e il calcolo già definito per Guaritore. Mantenere separata l’azione Stabilizzare.
+- [ ] **Verifica e commit T2** — Confrontare con la scheda a parità di tiro e bersaglio. Controllare che selezione annullata e bersaglio non idoneo lascino PF e risorse invariati.
+
+<a id="chiusura"></a>
+## Chiusura e criteri di accettazione
+
+Integrare questi controlli nell’ultimo commit della fase interessata e ripeterli alla chiusura del piano. Le conferme sullo stato finale sono distinte dai conteggi iniziali del registro.
+
+- [ ] **A6** — 99 origini di specie e 45 di classe aprono direttamente Incantesimi. La scheda non si apre lungo il percorso.
+- [ ] **A8** — I quattro casi A7–A8 mantengono le proprie alternative senza addebiti preliminari.
+- [ ] **B3 e C5** — Tutti i 165 ID originari hanno un percorso di gioco senza apertura obbligatoria della scheda quando i prerequisiti sono presenti. Incanalare con selezione vuota richiede una decisione esplicita. Le modifiche ai PF partono da un solo comando riconoscibile.
+- [ ] **D1–D2** — Coprire anche il limite combinato segnalato fuori dal CSV in `pcAttackExecution.js`. Per due spinte sullo stesso colpo, registrare il colpo una sola volta e offrire la seconda scelta di Adepto Telecinetico sulla mappa dopo la prima. Rileggere la posizione aggiornata. Consentire rinuncia alla seconda spinta senza ripetere attacco, costo o danni. Test in `test/pcAttackExecutionIntegration.test.js`. Contare questa prova come scenario combinato di D2, senza creare un altro ID.
+- [ ] **F2** — Le 68 osservazioni aggiuntive sono tutte provate. Verificare separatamente 2 rinvii testuali, 4 opzioni di lancio, 20 casi con dati specifici, 8 sulla mappa, 16 su evento, 10 azioni successive e 8 gestioni in scheda. Per queste ultime provare arrivo sulla voce esatta e ritorno senza perdita del contesto.
+- [ ] **T2** — Rendicontare a parte le 207 opzioni magiche e Guaritore. Provare le opzioni effettivamente selezionabili e indicare quelle escluse dal catalogo per prerequisiti. Non sommare i talenti ai 233 ID.
+- [ ] **Controllo finale** — Confrontare gli ID effettivi col registro, distinguendo eventuali nuove capacità. Aggiungere una prova che segnali ogni nuova voce che ricade su `kind: "sheet"` senza motivazione documentata. Controllare le azioni già dirette, i percorsi originali dalla scheda e dal tracker e il lancio delle magie dei mostri con ricarica. Nessun aggiornamento automatico della lista attesa.
+- [ ] **Rilascio** — Riportare gli esiti delle due suite, delle due build e della prova VTT. Annotare in `docs/PROVE_IN_STANZA.md` i percorsi verificati e quelli rimasti da provare nei due host. Nessuna pubblicazione implicita.
+
+### Controllo ripetibile del registro
+
+In PowerShell dalla radice di Take Initiative. I 68 includono anche le due righe di tipo Testo.
+
+```powershell
+$registro = Import-Csv -LiteralPath 'docs/superpowers/plans/2026-12-22-console-attacchi-capacita.csv' -Delimiter ';'
+if ($registro.Count -ne 233 -or ($registro.FeatureId | Sort-Object -Unique).Count -ne 233) { throw 'ID mancanti o duplicati' }
+if (($registro | Where-Object Tipo -eq 'Rinvio').Count -ne 165) { throw 'Rinvii diversi da 165' }
+if (($registro | Where-Object Tipo -ne 'Rinvio').Count -ne 68) { throw 'Altri casi diversi da 68' }
+if (($registro | Where-Object Gruppo -eq 'Incantesimi').Count -ne 144) { throw 'Lanci diversi da 144' }
+if ($registro | Where-Object { $_.Lotto -notmatch '^(A[1-8]|B[1-9]|[CD][1-6]|E[1-4]|F[12])$' }) { throw 'Lotto non previsto' }
+$registro | Group-Object Lotto | Sort-Object Name | Format-Table Name,Count
+```

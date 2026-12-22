@@ -177,7 +177,7 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
       ...(cast.feature.id === ARC ? {kiBonus:ARC} : spell.elemental || cast.feature.id === SHADOW_ARTS ? {kiAction:true} : {})},
       spent:cast.feature.name + " · " + ki + " ki"};
   }
-  if (isWarlockSpell(cast.feature)) nothing.slotLevel = cast.slotLevel;
+  if (cast.feature.speciesId || isWarlockSpell(cast.feature)) nothing.slotLevel = cast.slotLevel;
   if (!cast.uses) return nothing;
   const { pool, current, maximum, unlimited } = cast.uses;
   if (spell.arcanum && (!cast.total || cast.total.current < 1)) {
@@ -200,6 +200,7 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
     characterBuild: card?.characterBuild,
     abilityModifiers: card?.abilityModifiers || null,
     adjustment: { delta: -1 },
+    requireAvailable: true,
   });
   return {
     ...nothing,
@@ -213,7 +214,7 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
 // The request that opens the spell panel on the trait's spell (the tracker's panel channel, or openCardSpellsPopup):
 // no slot, the level it is cast at, the character as target of a spell cast on itself.
 function castingLevel(spell, card) {
-  return spell.pact ? spellSlotMaximums(card?.characterBuild).pact?.level || spell.slotLevel : spell.slotLevel;
+  return spell.pact ? spellSlotMaximums(card?.characterBuild).pact?.level || spell.slotLevel : spell.slotLevel ?? getSpellDefinition(spell.spellId)?.level;
 }
 
 export function speciesSpellOpenRequest(feature, sourceId = "", card = {}) {

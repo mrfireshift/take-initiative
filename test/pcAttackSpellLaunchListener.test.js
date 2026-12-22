@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { sanitizeQuickActions } from "../src/quickActionsCore.js";
 import { isSpellbookQuickAction } from "../src/spellbookCore.js";
 
+import { pcAttackFeatureSpellRequest } from "../src/pcAttackFeatureSpellCore.js";
+
 const CHANNEL = "com.thebigpicture.initiative/pc-attack-spell-launch";
 const source = readFileSync(new URL("../src/initiativeList.js", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -15,7 +17,9 @@ function harness({ isGm = true, current = true, entries = null, run = async () =
   const end = source.indexOf("function __toggleTrackerQuickActionsPopover", start);
   assert.ok(start >= 0 && end > start);
   const listeners = [], sent = [], runs = [], runOptions = [], activations = [];
-  const OBR = { broadcast: {
+  const openings = [];
+  const card = { species: { id: "tiefling" }, characterBuild: [{classId:"mago",level:5}] };
+  const OBR = { scene: { items: { getItems: async ids => [{id:ids[0],metadata:{meta:{initiativeCard:card}}}] } }, broadcast: {
     onMessage: (channel, listener) => { listeners.push({ channel, listener }); return () => {}; },
     sendMessage: async (channel, data, options) => { sent.push({ channel, data, options }); },
   } };
@@ -29,10 +33,12 @@ function harness({ isGm = true, current = true, entries = null, run = async () =
   const list = entries || [{ id: "mira", name: "Mira", quickActions: [mace, bless, rageAction], classFeatures }];
   const mount = new Function("OBR", "PC_ATTACK_SPELL_LAUNCH_CHANNEL", "IS_GM", "currentSceneEpoch", "readEntries",
     "__isCurrentSceneOperation", "sanitizeQuickActions", "isSpellbookQuickAction", "__runTrackerQuickAction", "__activateClassFeatureFromContext",
+    "META_KEY", "pcAttackFeatureSpellRequest", "openCardSpellsPopup",
     `${source.slice(start, end)}\nreturn mountPcAttackSpellLaunchListener;`)(
     OBR, CHANNEL, isGm, () => 7, async () => list, () => current, sanitizeQuickActions, isSpellbookQuickAction,
     async (entry, action, options) => { runs.push([entry.id, action.id]); runOptions.push(options); return run(entry, action); },
-    async (entry, featureId) => { activations.push([entry.id, featureId]); return activate(entry, featureId); });
+    async (entry, featureId) => { activations.push([entry.id, featureId]); return activate(entry, featureId); },
+    "meta", pcAttackFeatureSpellRequest, async (entry, options) => { openings.push(options); });
   mount();
   const send = async (data) => {
     for (const { channel, listener } of listeners) if (channel === CHANNEL) listener({ data });
@@ -40,7 +46,7 @@ function harness({ isGm = true, current = true, entries = null, run = async () =
     await new Promise((resolve) => setTimeout(resolve, 0));
   };
   const results = () => sent.filter((message) => message.data.type === "launch-result").map((message) => message.data);
-  return { send, sent, runs, runOptions, activations, results };
+  return { send, sent, runs, runOptions, activations, results, openings, card };
 }
 
 test("Lancia casts the spell: the tracker is told it comes from the console, which must not open again", async () => {
@@ -83,6 +89,24 @@ test("only the book's spells by actionId: an attack, a ⚡ quick action or an un
   assert.deepEqual(h.runs, []);
   assert.deepEqual(h.results().map((result) => [result.requestId, result.ok]), [["r2", false], ["r3", false], ["r4", false], ["r5", false]]);
   assert.match(h.results()[1].message, /non più nel grimorio/);
+});
+
+test("A1 · fonte canonica senza grimorio, duplicati e selezione obsoleta", async () => {
+  const h = harness();
+  const data = {type:"launch",requestId:"id",sourceId:"mira",
+    featureSpell:{featureId:"specie-tiefling-eredita-infernale-oscurita",spellId:"darkness"}};
+  await Promise.all([h.send(data),h.send(data)]);
+  await h.send(data);
+  assert.equal(h.openings.length,1);
+  assert.equal(h.openings[0].routeRequest.quickActionId,"species-spell:"+data.featureSpell.featureId);
+  assert.equal(h.openings[0].routeRequest.slotSource,"none");
+  assert.equal(h.results()[0].mode,"review");
+  await h.send({...data,requestId:"ambiguous",actionId:"book:bless"});
+  h.card.species=null;
+  await h.send({...data,requestId:"expired"});
+  assert.deepEqual(h.results().slice(-2).map(x=>x.ok),[false,false]);
+  assert.equal(h.openings.length,1);
+  assert.deepEqual(h.runs,[]);
 });
 
 test("a featureId is no longer served: the console runs its features itself", async () => {

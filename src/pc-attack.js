@@ -2070,7 +2070,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // The values the GM entered, by feature: they survive a re-render (a live update, another entry and back).
   const featureValues=new Map();
   const featureForm=entry=>pcAttackFeatureForm(getClassFeatureDefinition(entry.featureId),presentation?.featureState || {},
-    {canCamouflage:canCamouflage(presentation?.item),characterBuild:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild || [],
+    {sourceId,card:presentation?.item?.metadata?.[META_KEY]?.initiativeCard,
+      resources:presentation?.item?.metadata?.[META_KEY]?.classFeatureState?.resources,
+      canCamouflage:canCamouflage(presentation?.item),characterBuild:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild || [],
       abilityModifiers:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.abilityModifiers,
       quickActions:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.quickActions || [],
       spellSlots:spellSlotStatus(presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild,presentation?.item?.metadata?.[META_KEY]?.classFeatureState?.resources),
@@ -2108,7 +2110,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const active=state.active?.[entry.featureId] || [];
     const definition=getClassFeatureDefinition(entry.featureId);
     const targeting=definition?.targeting?.mode;
-    const target=form.auraMeters?`Aura ${form.auraMeters} m`:targeting==="aura"?"Aura":targeting==="single-target"?"Su un bersaglio":entry.mode==="activate"?"Su di sé":"";
+    const target=form.kind==="feature-spell"?(form.self?"Su di sé":""):
+      form.auraMeters?`Aura ${form.auraMeters} m`:targeting==="aura"?"Aura":targeting==="single-target"?"Su un bersaglio":entry.mode==="activate"?"Su di sé":"";
     const remaining=active[0]?.remainingRounds;
     const firstPool=(state.resources?.[entry.featureId] || [])[0];
     const spent=["activate","toggle"].includes(form.kind) && !active.length && firstPool && !firstPool.unlimited && firstPool.current===0;
@@ -2249,6 +2252,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     }
     const request=pcAttackFeatureRequest(definition,form,values,{sourceId,targetIds});
     if(request.error){setStatus(request.error,"error");return;}
+    if(request.featureSpell) return launchSpell({...entry,mode:"launch",featureSpell:request.featureSpell});
     // Lot T4a: a feature that grants an action of the Azioni tab does it with that tab's command.
     if(request.turnAction) return runTurnActionVia(entry,request.turnAction);
     // Lot T4b: a movement without opportunity attacks, the console's command too.
@@ -3033,9 +3037,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     },{commit:true});
   }
   // Lancia: the tracker casts the spell as the 🪄 menu does (the spell panel, or the cast at once when nothing is asked).
-  function askTrackerToLaunch(entry,{ackTimeoutMs=overrides.launchAckTimeoutMs ?? LAUNCH_ACK_TIMEOUT_MS}={}) {
+  function askTrackerToLaunch(entry,{requestId=newLaunchId(),ackTimeoutMs=overrides.launchAckTimeoutMs ?? LAUNCH_ACK_TIMEOUT_MS}={}) {
     return new Promise(resolve=>{
-      const requestId=newLaunchId();
       let off=()=>{},timer=null;
       const finish=value=>{clearTimeout(timer);off();resolve(value);};
       const wait=()=>{clearTimeout(timer);timer=setTimeout(()=>finish(null),ackTimeoutMs);};
@@ -3047,18 +3050,24 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         else if(data.type==="launch-result") finish(data);
       }) || (()=>{});
       wait();
-      Promise.resolve().then(()=>api.broadcast.sendMessage(PC_ATTACK_SPELL_LAUNCH_CHANNEL,
-        {type:"launch",requestId,sourceId,actionId:entry.actionId,...(launchSlotLevel(entry)?{slotLevel:launchSlotLevel(entry)}:{})},{destination:"LOCAL"})).catch(()=>finish(null));
+      Promise.resolve().then(()=>entry.featureSpell
+        ? api.broadcast.sendMessage(PC_ATTACK_SPELL_LAUNCH_CHANNEL,
+          {type:"launch",requestId,sourceId,featureSpell:entry.featureSpell},{destination:"LOCAL"})
+        : api.broadcast.sendMessage(PC_ATTACK_SPELL_LAUNCH_CHANNEL,
+          {type:"launch",requestId,sourceId,actionId:entry.actionId,...(launchSlotLevel(entry)?{slotLevel:launchSlotLevel(entry)}:{})},{destination:"LOCAL"})).catch(()=>finish(null));
     });
   }
   // The tracker hosts the 🪄 routing: no answer, it is closed. Open it and ask again while it loads; a request it never
   // received is lost, never run twice.
   async function launchThroughTracker(entry) {
-    let result=await askTrackerToLaunch(entry);
+    const actor=sourceId, options=entry.featureSpell?{requestId:newLaunchId()}:{};
+    let result=await askTrackerToLaunch(entry,options);
+    if(actor!==sourceId || invalidated) return null;
     if(!result) {
       setStatus(`Apro il tracker per lanciare ${entry.label}…`);
       if(await openTracker().then(()=>true,()=>false)) {
-        for(let attempt=0;attempt<TRACKER_OPEN_ATTEMPTS && !result && !invalidated;attempt+=1) result=await askTrackerToLaunch(entry);
+        for(let attempt=0;attempt<TRACKER_OPEN_ATTEMPTS && !result && !invalidated && actor===sourceId;attempt+=1)
+          result=await askTrackerToLaunch(entry,options);
       }
     }
     return result;
@@ -3076,7 +3085,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(typeof api.broadcast?.onMessage!=="function"){setStatus("Lancio non disponibile.","error");return;}
     launchBusy=true;renderLaunch();
     try {
-      const result=await launchThroughTracker(entry);
+      const actor=sourceId, result=await launchThroughTracker(entry);
+      if(invalidated || actor!==sourceId) return;
       setStatus(launchSummary(entry,result),!result?"warn":result.ok && ["review","executed"].includes(result.mode)?"ok":"error");
       if(result?.ok) rememberEntry(entry.key);
     } finally {

@@ -1,3 +1,4 @@
+import { pcAttackFeatureSpellForm } from "./pcAttackFeatureSpellCore.js";
 import { camouflageLabel } from "./rangerCamouflage.js";
 import { UNSTABLE, CONTROLLED, controlledError, WILD_SURGE, BOLSTER, bolsterChoice, bolsterOptions } from "./barbarianWild.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
@@ -216,7 +217,7 @@ const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
 
 // spellSlots: the actor's slots (spellSlotStatus's rows), for Font of Magic's conversions; without them every level is
 // offered, as before.
-export function pcAttackFeatureForm(feature, state = {}, { canCamouflage=false, characterBuild = [], abilityModifiers, quickActions = [], reaction = {}, spellSlots } = {}) {
+export function pcAttackFeatureForm(feature, state = {}, { canCamouflage=false, characterBuild = [], abilityModifiers, quickActions = [], reaction = {}, spellSlots, sourceId, card, resources: spellResources } = {}) {
   if (!feature) return { kind: "reference", fields: [], label: "" };
   if (feature.id===UNSTABLE) {
     const current=state.active?.[WILD_SURGE]?.[0];
@@ -271,6 +272,8 @@ export function pcAttackFeatureForm(feature, state = {}, { canCamouflage=false, 
     return noOpportunityForm(feature, noOpportunity, state);
   }
   const runtime = classFeatureRuntimeSupport(feature);
+  const spellForm = pcAttackFeatureSpellForm(feature, {sourceId, card, resources:spellResources});
+  if (spellForm) return spellForm;
   if (pcAttackFeatureSpendable(feature)) return spendForm(feature, state);
   if (pcAttackFeatureReactable(feature)) return reactionForm(feature, reaction);
   // Clips of a feature nothing in the game starts: shown by hand, after the table has settled it.
@@ -439,6 +442,8 @@ export function pcAttackFeatureForm(feature, state = {}, { canCamouflage=false, 
 // message. targetIds: the map selection (when the feature takes one); spell: the target's spell chosen.
 export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = "", targetIds } = {}) {
   if (!feature || !form) return { error: "Capacità non disponibile." };
+  if (form.kind === "feature-spell") return form.disabledReason ? {error:form.disabledReason}
+    : {featureSpell:{featureId:feature.id, spellId:form.spellId}};
   if (feature.id===UNSTABLE) {
     if (!values.trigger || !values.choice) return {error:"Indica l’innesco e il nuovo esito."};
     const wildDice=values.wildDie1 || values.wildDie2 ? [values.wildDie1,values.wildDie2] : null;

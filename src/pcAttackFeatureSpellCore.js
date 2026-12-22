@@ -1,0 +1,27 @@
+import { getClassFeatureDefinition } from "./classFeatureCatalog.js";
+import { speciesSpellActionId, speciesSpellCast, speciesSpellOpenRequest, planSpeciesSpellCost } from "./speciesInnateSpellCore.js";
+import { spellbookSpell } from "./spellbookCatalog.js";
+
+// The grant is identified by its feature, even when the book contains the same spell.
+function supportsSpell(feature) {
+  return feature?.speciesId === "tiefling" && !!feature.innateSpell;
+}
+
+export function pcAttackFeatureSpellRequest({sourceId, featureId, spellId, card, resources} = {}) {
+  const feature = getClassFeatureDefinition(featureId);
+  if (!sourceId || !spellId || !supportsSpell(feature)) return {error:"Lancio non disponibile."};
+  const cast = speciesSpellCast({actionId:speciesSpellActionId(featureId), spellId, card, resources});
+  if (!cast) return {error:"Capacità non più disponibile per questo personaggio."};
+  const cost = planSpeciesSpellCost({cast, sourceId, card, resources});
+  if (cost.exhausted) return {error:cost.message, cast};
+  return {request:speciesSpellOpenRequest(cast.feature, sourceId, card), cast};
+}
+
+export function pcAttackFeatureSpellForm(feature, {sourceId, card, resources}) {
+  if (!supportsSpell(feature)) return null;
+  const spellId = feature.innateSpell.spellId;
+  const {cast, error} = pcAttackFeatureSpellRequest({sourceId, featureId:feature.id, spellId, card, resources});
+  const note = [spellbookSpell(spellId).label, cast?.slotLevel && cast.slotLevel+"°", "senza slot",
+    cast?.abilityLabel, cast?.dc != null && "CD "+cast.dc].filter(Boolean).join(" · ");
+  return {kind:"feature-spell", label:"Lancia", fields:[], spellId, self:cast?.self, note, disabledReason:error};
+}

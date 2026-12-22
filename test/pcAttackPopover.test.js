@@ -1075,6 +1075,30 @@ const clericCard = { characterBuild: [{ classId: "chierico", level: 3 }], quickA
 const clericMeta = { initiativeCard: clericCard, classFeatureState: { resources: { "spell-slot-1": { current: 1 } } },
   "com.thebigpicture.initiative/concentration": { bless: { spellId: "bless", name: "Benedizione" } } };
 // online(): whether the tracker answers now (a closed tracker answers nothing; open it with goOnline).
+test("A1 · la console riapre il tracker senza duplicare il lancio razziale", async () => {
+  const card = {species:{id:"tiefling"},characterBuild:[{classId:"mago",level:5}],abilityModifiers:{cha:2}};
+  let open = false;
+  const bus = launchBroadcast({online:()=>open});
+  const f = fixture({card,attacker:{initiativeCard:card},broadcast:bus.broadcast,openTracker:async()=>open=true});
+  await f.controller.ready; await tick();
+  await pickerTabs(f).find(b=>b.textContent==="Capacità").click(); await tick();
+  await f.$("pc-attack-picker-list").querySelectorAll("button").find(b=>/Oscurità/.test(textOf(b))).click();
+  await tick();
+  const button=f.$("pc-attack-launch-button");
+  assert.equal(button.textContent,"Lancia");
+  assert.doesNotMatch(textOf(f.$("pc-attack-launch")),/Su di sé/);
+  const before=sheetOpened.length;
+  await Promise.all([button.click(),button.click()]);
+  await new Promise(resolve=>setTimeout(resolve,110));
+  const sent=bus.sent.filter(s=>s.data.type==="launch").map(s=>s.data);
+  assert.equal(sent.length,2);
+  assert.equal(new Set(sent.map(m=>m.requestId)).size,1);
+  assert.deepEqual(sent[0].featureSpell,{featureId:"specie-tiefling-eredita-infernale-oscurita",spellId:"darkness"});
+  assert.equal(sheetOpened.length,before);
+  assert.equal(button.disabled,false);
+  f.controller.destroy();
+});
+
 function launchBroadcast({ ack = true, result = { ok: true, mode: "review" }, online = () => true } = {}) {
   const listeners = new Set(), sent = [];
   return { sent, broadcast: {

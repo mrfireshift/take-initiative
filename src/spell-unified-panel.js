@@ -54,11 +54,10 @@ import {
 } from "./spells-srd.js";
 import { shareOffer, resolveShare } from "./rangerShare.js";
 import { planSpellCastCost, spellSlotChoices } from "./spellSlotSpendCore.js";
-import { getSpeciesSpellFeature, planSpeciesSpellCost, speciesSpellCast, speciesSpellFeatureId } from "./speciesInnateSpellCore.js";
+import { planSpeciesSpellCost, speciesSpellCast, speciesSpellFeatureId } from "./speciesInnateSpellCore.js";
 import { CONSULT } from "./ancestralGuardian.js";
-import { EMPTY_BODY, SHADOW_ARTS } from "./monkOptions.js";
+import { EMPTY_BODY } from "./monkOptions.js";
 import { monkCastEnds } from "./monkHandCore.js";
-import { TELEKINETIC_MASTER } from "./psiWarrior.js";
 import { isWarlockSpell } from "./warlockOptions.js";
 import { WRITING, signed } from "./warlockLinks.js";
 import { warlockPact } from "./warlockPact.js";
@@ -615,7 +614,7 @@ export function bootSpellUnifiedPanel(
       if (levels) {
         slot.options = levels.map(entry=>({value:String(entry.slotLevel),label:entry.slotLevel+"° · "+entry.ki+" ki"}));
         slot.value = String(speciesCast.slotLevel);
-      } else if (speciesCast.feature.innateSpell.rangerFreeCast || speciesCast.feature.id===CONSULT || speciesCast.psiCost || invocation || Number.isInteger(ki)) {
+      } else if (speciesCast.feature.speciesId || speciesCast.feature.innateSpell.rangerFreeCast || speciesCast.feature.id===CONSULT || speciesCast.psiCost || invocation || Number.isInteger(ki)) {
         slot.options = [{ value: String(speciesCast.slotLevel), label: `${speciesCast.slotLevel}°` }];
         slot.value = String(speciesCast.slotLevel);
       }
@@ -687,9 +686,8 @@ export function bootSpellUnifiedPanel(
         .find((action) => action.id === quickActionId && action.spellId === spell?.id) || null
       : null;
     const speciesCast = speciesCastFor(caster, spell?.id);
-    const origin = getSpeciesSpellFeature(speciesSpellFeatureId(quickActionId));
-    if ((origin?.innateSpell?.rangerFreeCast || origin?.id===CONSULT || origin?.id===TELEKINETIC_MASTER || origin?.innateSpell?.elemental || origin?.id === EMPTY_BODY || origin?.id === SHADOW_ARTS || (isWarlockSpell(origin) && (origin.innateSpell?.spellId === spell?.id || !origin.innateSpell))) && !speciesCast) {
-      patchSession({ feedback: { state: "error", message: "Privilegio non più disponibile. Riapri il lancio dalla scheda." } }, { clearFeedback: false });
+    if (speciesSpellFeatureId(quickActionId) && !speciesCast) {
+      patchSession({ feedback: { state: "error", message: "Privilegio non più disponibile. Riapri il lancio da Capacità." } }, { clearFeedback: false });
       return null;
     }
     let targetOperation = null;
@@ -734,10 +732,10 @@ export function bootSpellUnifiedPanel(
         source: state.slotSource,
         phase: state.session.phase,
       });
-    if ((speciesCast?.feature.innateSpell.rangerFreeCast || speciesCast?.feature.id===CONSULT || speciesCast?.psiCost || isWarlockSpell(speciesCast?.feature) || Number.isInteger(speciesCast?.feature.innateSpell.ki)) && (cost.exhausted ||
+    if (speciesCast && (cost.exhausted ||
       (speciesCast.feature.id === EMPTY_BODY && state.session.targetIds.length !== 1) ||
       (speciesCast.self && state.session.targetIds.some(id => id !== caster.id)))) {
-      patchSession({ feedback: { state: "error", message: cost.message || (speciesCast.feature.innateSpell.rangerFreeCast || speciesCast.feature.id===CONSULT ? "Lancia su te stesso." : Number.isInteger(speciesCast.feature.innateSpell.ki) ? "Questa capacità ha effetto solo sul Monaco." : "Questa supplica ha effetto solo su chi la lancia.") } }, { clearFeedback: false });
+      patchSession({ feedback: { state: "error", message: cost.message || (speciesCast.feature.innateSpell.rangerFreeCast || speciesCast.feature.id===CONSULT ? "Lancia su te stesso." : Number.isInteger(speciesCast.feature.innateSpell.ki) ? "Questa capacità ha effetto solo sul Monaco." : "Questa capacità ha effetto solo su chi la usa.") } }, { clearFeedback: false });
       return null;
     }
     if (cost.exhausted && !await askCast(operation, {
