@@ -2830,3 +2830,22 @@ test("B2 · la verifica di Abiurare è legata al bersaglio e non spende",async()
   await button.click(); await tick();
   assert.deepEqual(uses,[{sourceId:"aria",featureId:id,choiceId:"immune",targetIds:["imp"]}]);
 });
+
+test("B7 · la conferma di morte non si trasferisce a una seconda creatura",async()=>{
+  const {ULTIMATE}=await import("../src/monkOptions.js");
+  const card={characterBuild:[{classId:"monaco",subclassId:"monaco-via-della-misericordia",level:17}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[ULTIMATE,"monaco-ki"],abilityModifiers:{wis:3},quickActions:[sword]};
+  const f=fixture({card,attacker:{initiativeCard:card}});
+  await f.controller.ready; await tick(); await openFeatures(f); await pickFeatureRow(f,"Misericordia Suprema");
+  await f.select(["ghoul"]);
+  const fields=()=>f.$("pc-attack-launch").querySelectorAll("input");
+  const [roll,check]=fields();
+  roll.value="22"; await roll.emit("input");
+  check.checked=true; await check.emit("change"); await tick();
+  const button=f.$("pc-attack-launch-button");
+  assert.equal(button.disabled,false);
+  await f.select(["imp"]);
+  assert.equal(button.disabled,true);
+  assert.equal(fields()[1].checked,false);
+  assert.equal(fields()[0].value,"22");
+});

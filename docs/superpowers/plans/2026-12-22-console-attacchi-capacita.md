@@ -292,9 +292,11 @@ Build Owlbear e VTT riuscite, con avvisi di Vite sugli import e sulle dimensioni
 
 **Prove** `monkMercy.test.js`, `monkHighLevels.test.js`, `monkTurn.test.js`.
 
-- [ ] **Prima della modifica** — Coprire Mano Guaritrice, Mano della Misericordia Suprema, Tocco del Medico e Mente Lucida. Provare condizione scomparsa e bersaglio non più raggiungibile.
-- [ ] **Intervento** — Riprendere buildMercyControls e useMercy. Integrare Tocco nella cura o in Mano del Dolore. Mostrare la sostituzione del colpo di Raffica e la conferma di morte entro 24 ore. Per Mente Lucida usare resolveMonkPrivilege con istanza selezionata.
-- [ ] **Verifica e commit B7** — Una Raffica già pagata non costa di nuovo. Rimuovere solo la condizione selezionata. Verificare PF, esiti della rianimazione e Annulla con gli altri effetti intatti.
+- [x] **Prima della modifica** — Coprire Mano Guaritrice, Mano della Misericordia Suprema, Tocco del Medico e Mente Lucida. Provare condizione scomparsa e bersaglio non più raggiungibile.
+- [x] **Intervento** — Riprendere buildMercyControls e useMercy. Integrare Tocco nella cura o in Mano del Dolore. Mostrare la sostituzione del colpo di Raffica e la conferma di morte entro 24 ore. Per Mente Lucida usare resolveMonkPrivilege con istanza selezionata.
+- [x] **Verifica e commit B7** — Una Raffica già pagata non costa di nuovo. Rimuovere solo la condizione selezionata. Verificare PF, esiti della rianimazione e Annulla con gli altri effetti intatti.
+
+**Esito** — 191 prove mirate per host e prova del cambio di bersaglio prima della rianimazione. Verificati portata a contatto, rimozione puntuale, veleno su Mano del Dolore, Raffica già pagata e Annulla. Suite complete senza errori (8.368 su Owlbear, 8.376 su VTT) e build riuscite.
 
 ### B8 · Ranger, cure temporanee e percezioni · 3 voci
 

@@ -5,6 +5,7 @@ import { getPcAttackCantrip } from "./pcAttackCantripCatalog.js";
 import { getPcAttackSpell } from "./pcAttackSpellCatalog.js";
 import { spellbookAttackAction, spellbookAttackWaitsForCast, spellbookCantripAttackAction, spellbookGroupsForProfile, spellbookSpellAttackAction } from "./spellbookCatalog.js";
 import { classFeatureDisplayNameWithParent, getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { TOUCH } from "./monkOptions.js";
 import { pcAttackWeaponHint, pcAttackFeatureReactable, pcAttackFeatureSpendable, pcAttackFeatureUsable } from "./pcAttackFeatureFormCore.js";
 import { isManualFeatureVisual } from "./featureScores.js";
 import { spellbookAttackActionId, spellbookQuickActionId } from "./spellbookCore.js";
@@ -138,7 +139,7 @@ export function pcAttackFeatureEntries(profile) {
   const entries = getEnabledClassFeatures(profile).filter((feature) => !feature.breath).map((feature) => {
     // A cost the console spends by hand (Spendi), a reaction it marks (Usa reazione) or clips it shows (Mostra animazione)
     // count as usable too.
-    const usable = !pcAttackWeaponHint(feature,profile?.quickActions) && (pcAttackFeatureUsable(feature) || pcAttackFeatureSpendable(feature) || pcAttackFeatureReactable(feature)
+    const usable = feature.id!==TOUCH && !pcAttackWeaponHint(feature,profile?.quickActions) && (pcAttackFeatureUsable(feature) || pcAttackFeatureSpendable(feature) || pcAttackFeatureReactable(feature)
       || isManualFeatureVisual(feature.id));
     return { key: `feature::${feature.id}`, tab: "features", actionId: "", spellId: "", featureId: feature.id,
       label: classFeatureDisplayNameWithParent(feature), mode: usable ? "activate" : "reference", group: usable ? "usable" : "other",

@@ -12,7 +12,7 @@ import { STUDY, studyContest } from "./rogueInquisitive.js";
 import { theftNote } from "./spellTheft.js";
 import { SECOND_WIND } from "./classProgression.js";
 import { SACRED_WEAPON } from "./sacredWeapon.js";
-import { QUICK_HEAL, PARRY, SHARPEN } from "./monkOptions.js";
+import { QUICK_HEAL, PARRY, SHARPEN, STILLNESS, TOUCH } from "./monkOptions.js";
 import { CLASS_FEATURE_BY_ID, CLASS_FEATURE_RESOURCE_POOL_BY_ID } from "./classFeatureCatalog.js";
 import {
   activeClassFeatureInstances,
@@ -122,6 +122,8 @@ const adapterOf = (feature) => String(feature?.runtimeSupport?.adapter || "").tr
 // Whether the console's Capacità tab lists it among the usable ones: the sheet's rule (not reference only, automated);
 // a feature that grants an action of the Azioni tab too (lot T4a), which the console does itself.
 export function pcAttackFeatureUsable(feature) {
+  if(feature?.id===STILLNESS) return true;
+  if(feature?.id===TOUCH) return false;
   if (pcTurnActionViaKinds(feature?.id).length) return true;
   // Lot T4b: a feature that lets a creature move without opportunity attacks (Swiftstride keeps its own rule: the sheet).
   if (pcNoOpportunitySpec(feature?.id) && !pcNoOpportunitySpec(feature?.id).whileActive) return true;

@@ -1,6 +1,8 @@
-import { AIR_FIST, WHIP, ARMS, VISAGE, AWAKENED } from "./monkOptions.js";
+import { AIR_FIST, WHIP, ARMS, VISAGE, AWAKENED, HEALING, ULTIMATE, STILLNESS, TOUCH } from "./monkOptions.js";
 import { monkSummary } from "./monkCore.js";
-import { monkBonusPlan } from "./monkTurn.js";
+import { stillnessChoices } from "./monkDefenseCore.js";
+import { mercyChoices } from "./monkMercy.js";
+import { monkAttackPlan, monkBonusPlan } from "./monkTurn.js";
 import { choiceForm, endForm, invalid, oneTarget, selectChoice, totalField } from "./pcAttackChoiceFields.js";
 
 function discipline(id,monk,values) {
@@ -56,7 +58,51 @@ function astral(id,state,context,monk) {
 
 export function monkChoices(id,state,context) {
   const {card,resources,values={}}=context;
+  if(id===TOUCH) return {kind:"reference",fields:[],note:"In Mano Guaritrice scegli una condizione da rimuovere. In Mano del Dolore, dopo un colpo senz’armi, scegli Anche Avvelenato."};
+  if(id===STILLNESS) {
+    const choices=context.item?stillnessChoices(context.item):[];
+    const effects=choices.map((c,i)=>[c.id,[c.condition || c.name,i+1,c.spellName,c.sourceName,c.effectDetail].filter(Boolean).join(" · ")]);
+    return choiceForm("Termina effetto",[selectChoice("instanceId","Fascino o paura",effects)],"Un’azione per terminare un solo effetto.",
+      ({instanceId},actor)=>({fn:"resolveMonkPrivilege",args:[actor,id,instanceId]}),
+      {disabledReason:choices.length?"":"Nessun effetto di paura o fascino da terminare."});
+  }
+  if(id===HEALING || id===ULTIMATE) return mercy(id,state,context,monkSummary(card,{resources}));
   if(id===ARMS || id===AWAKENED) return astral(id,state,context,monkSummary(card,{resources}));
   if(id===WHIP || id===AIR_FIST) return discipline(id,monkSummary(card,{resources}),values);
   return null;
+}
+
+function mercy(id,state,{item,creatures=[],selectedItems=[],values={},turnState},monk) {
+  const revive=id===ULTIMATE;
+  const picked=selectedItems[0];
+  const target=picked ? creatures.find(c=>c.id===picked.id) || picked : revive ? null : item;
+  const die=revive?"4d10":monk?.die || "1d4";
+  const [min,sides]=die.split("d").map(Number);
+  const fields=[totalField("roll",die+" senza Saggezza",min,min*sides)];
+  const flurry=!revive && values.healing==="flurry";
+  const plan=flurry && item && turnState?.order?.length ? monkAttackPlan(item,turnState,{monkWeapon:"unarmed"},"flurry") : null;
+  const cost=revive?5:plan?.next && !plan.spend?0:1;
+  let disabledReason=flurry ? plan?.reason || (!plan?.next?"Serve una Raffica nel turno del Monaco.":"") : "";
+  if(!disabledReason && (!monk || monk.current<cost)) disabledReason="Ki insufficienti.";
+  if(revive) {
+    fields.push({id:"withinDay",type:"checkbox",required:true,label:"Morte avvenuta entro le ultime 24 ore"});
+    if(state.resources?.[id]?.some(p=>p.poolId===id+"-usi" && !p.current)) disabledReason="Rianimazione già usata.";
+  } else {
+    fields.unshift(selectChoice("healing","Come curare",[["action","Azione · 1 ki"],["flurry","Sostituisci un colpo di Raffica"]]));
+    const removable=target && state.enabledIds?.includes(TOUCH) ? mercyChoices(target) : [];
+    if(removable.length || values.removeId) fields.push(selectChoice("removeId","Tocco del Medico",
+      [["none","Solo cura"],...removable.map(c=>[c.id,"Rimuovi "+[c.condition,c.sourceName,c.effectDetail].filter(Boolean).join(" · ")])]));
+  }
+  return choiceForm(revive?"Riporta in vita":"Cura",fields,
+    (revive?"Seleziona il defunto a contatto.":"Seleziona una creatura a contatto, oppure nessuna per curarti.")+
+      " "+cost+" ki · Saggezza viene aggiunta al tiro.",
+    (v,actor,ids)=>{
+      if(ids.length>1 || (revive && (!ids.length || ids[0]===actor))) return invalid(oneTarget);
+      const targetId=ids[0] || actor;
+      if(target && targetId!==target.id) return invalid("Bersaglio cambiato. Controlla la cura.");
+      const removeId=!revive && v.removeId && v.removeId!=="none"?v.removeId:"";
+      if(removeId && !fields.some(f=>f.id==="removeId")) return invalid("Condizione non più presente.");
+      return {fn:"useMercy",params:{sourceId:actor,featureId:id,targetId,requireTouch:true,roll:Number(v.roll),
+        flurry:v.healing==="flurry",withinDay:revive && v.withinDay===true,removeId}};
+    },{selectionTargets:true,includeSource:true,resetOnTarget:["withinDay","removeId"],selfFallback:!revive,targetLabel:"A contatto",disabledReason});
 }

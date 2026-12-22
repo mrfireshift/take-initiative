@@ -473,3 +473,42 @@ for(const [index,row] of audit.filter(r=>r.lot==="B6").entries()) test("B6 · "+
     assert.ok(run({},[],{[AWAKENED]:[{instanceId:"awake"}]}).error);
   }
 });
+
+const choiceActor=(id,instances=[])=>({id,name:id,metadata:{"com.thebigpicture.initiative/meta":{conditions:{instances}}}});
+test("B7 · Mente Lucida rimuove solo paura o fascino con ID ancora attivo",()=>{
+  const item=choiceActor("pg",[{condition:"Spaventato",id:"a"},{condition:"Avvelenato",id:"b"},
+    {condition:"Affascinato",id:"c",active:false},{condition:"Affascinato",id:"d"}]);
+  const {feature,card,send}=choiceCase("B7",0,{item});
+  assert.equal(pcAttackFeatureEntries(card).find(e=>e.featureId===feature.id)?.mode,"activate");
+  for(const instanceId of ["a","d"]) assert.deepEqual(send({instanceId}).args,["pg",feature.id,instanceId]);
+  for(const instanceId of ["","b","c"]) assert.ok(send({instanceId}).error);
+  assert.ok(choiceCase("B7",0,{item:choiceActor("pg")}).form.disabledReason);
+});
+
+test("B7 · rianimazione richiede tiro, conferma delle 24 ore e altro bersaglio",()=>{
+  const {send}=choiceCase("B7",1);
+  assert.ok(send({roll:21}).error);
+  assert.ok(send({withinDay:true}).error);
+  assert.ok(send({roll:21,withinDay:true},["pg"]).error);
+  assert.ok(send({roll:41,withinDay:true}).error);
+  const request=send({roll:21,withinDay:true});
+  assert.equal(request.fn,"useMercy");
+  assert.equal(request.params.withinDay,true);
+  assert.equal(request.params.targetId,"t");
+});
+
+test("B7 · Mano Guaritrice su sé o a contatto, Tocco del Medico solo collegato",async()=>{
+  const {TOUCH}=await import("../src/monkOptions.js");
+  const {feature,card,form,send}=choiceCase("B7",3);
+  assert.equal(pcAttackFeatureEntries(card).find(e=>e.featureId===feature.id)?.mode,"reference");
+  assert.match(form.note,/Mano del Dolore/);
+  assert.ok(send().error);
+  const target=choiceActor("t",[{id:"dis",condition:"Avvelenato"},{id:"fear",condition:"Spaventato"}]);
+  const cure=choiceCase("B7",2,{item:choiceActor("pg"),selectedItems:[target]},{enabledIds:[TOUCH]});
+  const v={roll:4,healing:"action",removeId:"dis"};
+  assert.equal(cure.send(v).params.removeId,"dis");
+  assert.ok(cure.send({...v,removeId:"fear"}).error);
+  assert.ok(cure.send(v,["altro"]).error);
+  assert.ok(choiceCase("B7",2,{selectedItems:[choiceActor("t")]},{enabledIds:[TOUCH]}).send(v).error);
+  assert.equal(choiceCase("B7",2).send({...v,removeId:""},[]).params.targetId,"pg");
+});

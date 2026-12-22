@@ -2897,6 +2897,11 @@ export async function useMercy(request) {
   if (!Number.isFinite(meta.hp) || !(meta.hpMax>0)) throw classFeatureError("hp-invalid");
   const turn = (await currentTurnState()).state;
   if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+  if(request.requireTouch && sourceId!==targetId) {
+    await resolveTargetIds(sourceId,{targeting:{mode:"single-target",rangeMeters:1.5,excludeSource:true}},
+      [targetId],card.characterBuild);
+    if(!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+  }
   const {amount,removals,ki,next} = mercyPlan(source,target,turn,request);
   const feature = getClassFeatureDefinition(featureId);
   const eventId = classFeatureStateOperationId("mercy");

@@ -117,3 +117,31 @@ test("M9e · Misericordia Suprema, solo morti entro 24 ore, risorse congiunte e 
   assert.equal(meta("a").hp,0);
   assert.ok(conditions().includes("Morto"));
 });
+
+test("B7 · cura da console, bersaglio allontanato e sostituzione di Raffica già pagata",async()=>{
+  const {pcAttackFeatureForm,pcAttackFeatureRequest}=await import("../src/pcAttackFeatureFormCore.js");
+  const {getClassFeatureDefinition}=await import("../src/classFeatureCatalog.js");
+  await scene();
+  sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
+  sdk.scene.items.getItemBounds=async()=>null;
+  items[0].position={x:0,y:0};
+  items[2].position={x:800,y:0};
+  await assert.rejects(heal({requireTouch:true}),/portata|distanza|contatto|fuori/i);
+  assert.equal(balance(),17);
+  assert.equal(meta("a").hp,4);
+  items[2].position={x:100,y:0};
+  await apply(attack("attack"));
+  await apply(attack("flurry"));
+  const feature=getClassFeatureDefinition(HEALING);
+  const values={healing:"flurry",roll:"4"};
+  const form=pcAttackFeatureForm(feature,{},{item:items[0],turnState:turn,values,card:meta("m").initiativeCard,selectedItems:[items[2]]});
+  const request=pcAttackFeatureRequest(feature,form,values,{sourceId:"m",targetIds:["a"]});
+  assert.equal(request.fn,"useMercy",request.error);
+  assert.match(form.note,/0 ki/);
+  await useMercy(request.params);
+  assert.equal(balance(),16);
+  assert.equal(meta("a").hp,11);
+  await undo();
+  assert.equal(meta("a").hp,4);
+  assert.equal(balance(),16);
+});

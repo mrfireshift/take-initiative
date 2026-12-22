@@ -2071,7 +2071,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // The values the GM entered, by feature: they survive a re-render (a live update, another entry and back).
   const draftsByActor=new Map();
   let featureValues=new Map();
-  const transientDrafts=new WeakSet();
+  const transientDrafts=new WeakMap();
   let inspection=null;
   const featureForm=entry=>pcAttackFeatureForm(getClassFeatureDefinition(entry.featureId),presentation?.featureState || {},
     {sourceId,inspection,values:featureValues.get(entry.featureId) || {},turnState:presentation?.turnState,
@@ -2161,7 +2161,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function featureFields(entry,form,blocked=false) {
     const values=featureValues.get(entry.featureId) || {};
     featureValues.set(entry.featureId,values);
-    if(form.kind==="choice") transientDrafts.add(values);
+    if(form.kind==="choice") transientDrafts.set(values,form.resetOnTarget || []);
     const rows=[];
     // A field shown only for one value of another (a confirmation for a slot spent, for a stolen spell).
     const syncShown=()=>{for(const row of rows) if(row.__showWhen) row.hidden=values[row.__showWhen.field]!==row.__showWhen.value;};
@@ -4234,7 +4234,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const items=list.length?await api.scene.items.getItems(list):[];
       if(!lifecycle.isCurrent(operation) || sequence!==selectionSequence || invalidated) return;
       selection=bossSelectionTarget(items,sourceId);
+      const selectedBefore=selectedItems.map(i=>i.id);
       selectedItems=(Array.isArray(items)?items:[]).filter(item=>item?.id);
+      if(selectedItems.length!==selectedBefore.length || selectedItems.some(i=>!selectedBefore.includes(i.id))) {
+        for(const values of featureValues.values()) for(const key of transientDrafts.get(values) || []) {
+          delete values[key];
+          launchSignature="";
+        }
+      }
       if(inspection) {
         const ids=selectedItems.filter(i=>i.id!==sourceId);
         if(ids.length!==1 || ids[0].id!==inspection.id) inspection=null;
