@@ -1,13 +1,13 @@
+import { HUNTER, UA_HUNTER, hunterId } from "./rangerHunterIds.js";
 import { ID } from "./constants.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { abilitySaveDC } from "./abilityModifiersCore.js";
 
 const key=ID+"/meta";
-const HUNTER="ranger-cacciatore";
 const STEEL=HUNTER+"-tattiche-difensive-volonta-di-acciaio";
 const ESCAPE=HUNTER+"-tattiche-difensive-sfuggire-all-orda";
-const hasTactic=(card,id)=>!!card?.characterBuild?.some?.(c=>c.subclassId===HUNTER && c.level>=7)
-  && getEnabledClassFeatures(card).some(f=>f.id===id);
+const hasTactic=(card,id)=>!!card?.characterBuild?.some?.(c=>[HUNTER,UA_HUNTER].includes(c.subclassId) && c.level>=7)
+  && getEnabledClassFeatures(card).some(f=>f.id===hunterId(card,id));
 export const escapeHorde=item=>hasTactic(item?.metadata?.[key]?.initiativeCard,ESCAPE);
 export const steelWill=meta=>hasTactic(meta?.initiativeCard,STEEL);
 export const steelNote="Volontà di Acciaio · vantaggio al TS contro Spaventato.";

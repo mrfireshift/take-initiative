@@ -4,9 +4,9 @@ export const WHIRLWIND=prefix+"attacco-turbinante";
 export const hunterModes=["whirlwind","volley","whirlwind-surge","volley-surge"];
 export const multiKey=mode=>mode.endsWith("-surge")?"hunterSurge":"hunterMulti";
 
-export function hunterAttack(mode,attack,state,targetId,enabled) {
+export function hunterAttack(mode,attack,state,targetId,enabled,mapId=id=>id) {
   const surge=mode.endsWith("-surge"),volley=mode.startsWith("volley");
-  const feature=volley?VOLLEY:WHIRLWIND;
+  const feature=mapId(volley?VOLLEY:WHIRLWIND);
   if (!enabled(feature) || !targetId || attack.spellAttack || attack.range!==(volley?"ranged":"melee"))
     return {reason:volley?"Raffica richiede un attacco a distanza.":"Attacco Turbinante richiede un attacco in mischia."};
   const field=multiKey(mode),used=state[field],action=surge?"surgeFeature":"actionFeature";

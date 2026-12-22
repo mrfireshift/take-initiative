@@ -32,7 +32,7 @@ Il [catalogo](../../data/class-features/ranger_revised_database_finale.json) con
 | RR3 | Completato | Attacchi ordinari per conclave ai livelli 4 e 5, anche in multiclasse. Conservare Attacco Coordinato come privilegio distinto. |
 | RR4 | Completato | Incantesimi conosciuti e sostituzione per livello, due modalità di Consapevolezza senza slot e senza divulgare token nascosti. |
 | RR5 | Completato | Profondità a 3/5/7/11/15. Tre attacchi al primo turno dal 5°, senza d8 né Saggezza all’iniziativa di Xanathar. |
-| RR6 | Da fare | Prove complete delle undici opzioni del Cacciatore, comprese reazioni, distanze e tiri separati. |
+| RR6 | Completato | Prove complete delle undici opzioni del Cacciatore, comprese reazioni, distanze e tiri separati. |
 | RR7 | Da fare | Creazione, recupero e crescita della bestia con statistiche reversibili e nemici condivisi. |
 | RR8 | Da fare | Reazione in mischia del compagno che vede il Ranger usare Attacco nel proprio turno, vantaggio ai TS al 7°, Tempesta all’11° e dimezzamento al 15°. |
 | RR9 | Da fare | Privilegi residui di livello 8–20, attivazione, scadenze e limiti per turno. |
@@ -59,6 +59,10 @@ Il libro usa le liste già disponibili per il Ranger, senza aggiunte opzionali d
 ### RR5 · Cacciatore delle Profondità
 
 La console distingue il colpo di apertura e la Raffica dopo un mancato nel proprio turno. Scurovisione 27 m oppure +9 m alla specie, nota su luce fioca e oscurità, +3 m al primo turno e competenza nei TS Saggezza. La Schivata usa il flusso di Schivata dell’Ombra, da dichiarare prima di conoscere l’esito. Nessun d8 o bonus Saggezza all’iniziativa.
+
+### RR6 · Cacciatore
+
+Le opzioni UA usano i controlli del Cacciatore per attacchi, reazioni e difese, conservando l’identificativo del conclave. Per Raffica scegli il centro una volta, poi risolvi separatamente ogni bersaglio. La console verifica distanze e duplicati. Conferma al tavolo visuale, taglia non registrata e munizioni.
 
 ### Caso di controllo a Barovia
 

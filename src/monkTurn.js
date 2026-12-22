@@ -17,7 +17,7 @@ import { NATURES_VEIL } from "./rangerOptions.js";
 import { PLANAR, ETHEREAL, PREY, DISTANT, HORIZON, distantMode, distantProgress, distantAttack } from "./rangerHorizon.js";
 import { SCOUT, deepAttack, deepFeature, DREAD, GLOOM, STALKER, dreadMode, gloomAttack } from "./rangerGloom.js";
 import { hunterAttack, hunterModes } from "./rangerMultiattack.js";
-import { HUNTER, HORDE, hordeAttack, GIANT_KILLER, giantSize } from "./rangerHunter.js";
+import { hunterId, HUNTER, HORDE, hordeAttack, GIANT_KILLER, giantSize } from "./rangerHunter.js";
 import { GHOST_WALK } from "./phantom.js";
 import { ELEGANT, DETAILS } from "./rogueOptions.js";
 import { STUDY } from "./rogueInquisitive.js";
@@ -103,7 +103,7 @@ export function canCountAttacks(card) {
     || suddenStrike(card) || has(card,BLADES) || has(card,PRIMAL_BEAST)
     || deepFeature(card,SCOUT)
     || !!card?.characterBuild?.some(c=>c.subclassId===GLOOM) && (has(card,DREAD) || has(card,STALKER))
-    || !!card?.characterBuild?.some(c=>c.subclassId===HUNTER && c.level>=3) && (has(card,HORDE) || has(card,GIANT_KILLER))
+    || !!card?.characterBuild?.some(c=>c.subclassId===hunterId(card,HUNTER) && c.level>=3) && (has(card,hunterId(card,HORDE)) || has(card,hunterId(card,GIANT_KILLER)))
     || !!card?.characterBuild?.some(c=>c.subclassId===BEAST && c.level>=3) && has(card,FORM)
     || !!card?.characterBuild?.some(c=>c.subclassId==="barbaro-cammino-del-berserker" && c.level>=3) && (has(card,BERSERKER_FRENZY) || has(card,RETALIATION));
 }
@@ -317,7 +317,7 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     return {label:"Anima di Vendetta · reazione",...(own && state.immediate?{next:{...state,immediate:false}}:{})};
   }
   if (mode==="giant-killer") {
-    if (!state.turnKey || !has(card,GIANT_KILLER) || !targetItem || targetId===item.id ||
+    if (!state.turnKey || !has(card,hunterId(card,GIANT_KILLER)) || !targetItem || targetId===item.id ||
         outside || attack.spellAttack || attack.source || attack.save || attack.spell || attack.cantrip || attack.mode)
       return {reason:"Uccisore di Giganti richiede un attacco con arma contro l’attaccante."};
     if (giantSize(targetItem)===false) return {reason:"L’attaccante deve essere Grande o di taglia superiore."};
@@ -351,9 +351,9 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
       return {reason:"Serve un attacco con arma del Cacciatore delle Tenebre."};
     return gloomAttack(mode,state,turnState,meta,id=>has(card,id));
   }
-  if (hunterModes.includes(mode)) return hunterAttack(mode,attack,state,targetId,id=>has(card,id));
+  if (hunterModes.includes(mode)) return hunterAttack(mode,attack,state,targetId,id=>has(card,id),id=>hunterId(card,id));
   if (mode==="horde") {
-    if (!has(card,HORDE) || [BOLT,ARMS].includes(attack.id)) return {reason:"Devastatore dell’Orda non disponibile."};
+    if (!has(card,hunterId(card,HORDE)) || [BOLT,ARMS].includes(attack.id)) return {reason:"Devastatore dell’Orda non disponibile."};
     return hordeAttack(attack,state,meta.pcAttackState?.lastAttack,targetId);
   }
   if (mode==="sudden") {

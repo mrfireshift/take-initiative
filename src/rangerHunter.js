@@ -2,7 +2,8 @@ import { ID } from "./constants.js";
 import { activeTransformation } from "./transformationFormsCore.js";
 import { normalizeMonsterSize, MONSTER_TOKEN_SIZES } from "./tokenSizeCore.js";
 
-export const HUNTER="ranger-cacciatore";
+import { HUNTER } from "./rangerHunterIds.js";
+export { HUNTER, UA_HUNTER, hunterId } from "./rangerHunterIds.js";
 export const PREY=HUNTER+"-preda-del-cacciatore";
 export const HORDE=PREY+"-devastatore-dell-orda";
 export const GIANT_KILLER=PREY+"-uccisore-di-giganti";
