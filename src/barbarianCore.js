@@ -13,6 +13,7 @@ import { ZEALOUS, fanaticAvailable } from "./zealot.js";
 import { GIANT, runeActive } from "./runeKnight.js";
 
 // The players roll. A hazard can be seen even when its caster is hidden, or vice versa.
+import { beastHas, BEAST_DEFENSE, abilities as beastAbilities } from "./revisedBond.js";
 export function classSaveHints(meta) {
   const hints = {};
   const card = meta?.initiativeCard;
@@ -36,6 +37,8 @@ export function classSaveHints(meta) {
       surge && "se fallisci puoi cambiare Impeto (Reazione Instabile)"]
       .filter(Boolean).join(" · ");
   }
+  if (beastHas(meta,BEAST_DEFENSE) && !hasEffectiveCondition(meta?.conditions?.instances ?? meta?.conditions,"Accecato"))
+    for (const ability of beastAbilities) hints[ability]=[hints[ability],"Difesa della Bestia · vantaggio se vedi il Ranger"].filter(Boolean).join(" · ");
   return hints;
 }
 

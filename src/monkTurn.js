@@ -1,4 +1,5 @@
 import { ENMITY, SOUL, swornEnemy } from "./paladinVengeance.js";
+import { animalTurn, coordinated, storm } from "./revisedAnimalTurn.js";
 import { AIM } from "./rogueAim.js";
 import { WOLF_TRIP, EAGLE_SPIRIT } from "./totemWarrior.js";
 import { POWER, ADEPT, BULWARK, TELEKINETIC_MASTER } from "./psiWarrior.js";
@@ -281,6 +282,7 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     if (!["attack","surge","rapid","rapid-surge","rapid-extra"].includes(mode))
       return {reason:"Registra la Lama Psichica come azione Attacco."};
   } else if (mode==="blade") return {reason:"Serve la seconda Lama Psichica."};
+  if (mode===coordinated || mode===storm) return animalTurn(item,turnState,state,attack,mode,targetId,outside);
   if (mode==="companion" || mode==="with-companion") {
     if (!state.turnKey || outside || attack?.source || attack?.save || attack?.spell || attack?.cantrip || attack?.spellAttack || attack?.mode)
       return {reason:"Serve un attacco con arma nel turno dell’ordine."};
@@ -483,7 +485,7 @@ export function spiritAdvantage(item,attack,mode) {
 }
 
 export function monkAttackChoices(item, turnState, attack, targetItem = null) {
-  return ["companion","with-companion","attack","blade","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table",...hunterModes,"horde","ua-scout","ua-surge","ua-flurry","dread","dread-surge","stalker","distant","distant-surge","sudden","frenzy","giant-killer","soul-vengeance","slayer-counter","retaliation"].flatMap(id => {
+  return [coordinated,storm,"companion","with-companion","attack","blade","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table",...hunterModes,"horde","ua-scout","ua-surge","ua-flurry","dread","dread-surge","stalker","distant","distant-surge","sudden","frenzy","giant-killer","soul-vengeance","slayer-counter","retaliation"].flatMap(id => {
     const plan = monkAttackPlan(item,turnState,attack,id,false,targetItem?.id,targetItem);
     return plan.reason ? [] : [{id,label:plan.label}];
   });

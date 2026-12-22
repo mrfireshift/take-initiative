@@ -108,6 +108,7 @@ async function useMonsterReaction({ sourceId = "", label = "" } = {}) {
  * (decision E4). reactorItem: the creature read again at the commit; reaction: { reactionId, featureId, slotLevel }.
  * { ok, operations, message }: not ok when the feature left the sheet, the reaction is used or the resource is empty.
  */
+import { beastHas, SUPERIOR_UA } from "./revisedBond.js";
 export function planReactionFeatureSpend({ spiritContext=null, damageRecords=null, reactions=[],  reactorItem = null, reaction = {}, initiativeState = null, operationId = "" } = {}) {
   const name = text(reactorItem?.name) || "La creatura";
   const entry = reactionTriggerEntry(reaction?.reactionId);
@@ -144,7 +145,7 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
   }
   if (entry.id==="deflect-energy" && !validEnergy(reactorItem,reaction,initiativeState?.round))
     return {ok:false,operations:[],message:"Verifica Corpo astrale e d10 di Deviare Energia."};
-  if (!getEnabledClassFeatures(card).some((value) => value.id === feature.id)) {
+  if (feature.id===SUPERIOR_UA ? !beastHas(meta,SUPERIOR_UA) : !getEnabledClassFeatures(card).some((value) => value.id === feature.id)) {
     return { ok: false, operations: [], message: `${name}: ${feature.name} non è più nella scheda: togli la riga.` };
   }
   const spend = planReactionSpend({ casterId: reactorItem.id, casterName: name, conditions: meta.conditions, initiativeState });

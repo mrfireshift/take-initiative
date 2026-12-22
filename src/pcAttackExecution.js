@@ -3,6 +3,7 @@ import { classFeatureTargetWithinRange } from "./classFeatureCore.js";
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
 import { WAILS, wailsInRange } from "./phantom.js";
 import { STRIKE } from "./psiWarrior.js";
+import { coordinated, storm, checkAnimalStrike } from "./revisedAnimalTurn.js";
 import { hordeDistance } from "./rangerHunter.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import { beastAttack, naturalAttack } from "./beastForm.js";
@@ -408,6 +409,17 @@ export function createPcAttackRuntime({
           await spendDamageReactions(request.damageReactions,plan,scope,
             rangedWeapon(action) && !request.attackMode && !request.weaponCantrip ? targetId : "",
             pcAttackOutcomesFor(pcAttackResolvedAction(action,request.spellId,request.attackMode)).includes("miss"));
+        if ([coordinated,storm].includes(request.monkMode)) {
+          const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
+          if (!scope.isCurrent()) throw new Error("Scena cambiata.");
+          const master=checkAnimalStrike(scope.item,targetItem,linkItems,scope.turnState,action,request.monkMode,
+            reactionDistanceFunction({dpi,scale,squares:true}));
+          if (master) {
+            const metadata=master.metadata[ID+"/meta"];
+            plan.options.metadataPatches.push({id:master.id,fields:Object.fromEntries(["pcAttackState","classFeatureState"].map(field=>
+              [field,{mode:"assert",expected:{present:true,value:metadata[field]}}]))});
+          }
+        }
         if (hunterModes.includes(request.monkMode)) {
           const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
           if (request.monkMode.startsWith("whirlwind")) {
@@ -490,8 +502,9 @@ export function createPcAttackRuntime({
             if (feet && (!Number.isFinite(distance) || distance>feet*0.3)) throw new Error(vengeance?"Nemico fuori dalla portata dell’arma.":"Preda fuori dalla portata dell’arma.");
           } else if (!Number.isFinite(distance) || distance>1.5) throw new Error((request.monkMode==="giant-killer"?"Uccisore di Giganti":"Ritorsione")+" richiede un bersaglio entro 1,5 m.");
         }
-        const reaction=spendAttackReaction(scope.item,plan,scope.turnState,forcedReaction || request.useReaction===true,retaliation || counter);
-        if ((retaliation || counter) && !reaction?.spent) throw new Error("Reazione non disponibile.");
+        const animalReaction=request.monkMode===coordinated;
+        const reaction=spendAttackReaction(scope.item,plan,scope.turnState,forcedReaction || request.useReaction===true,retaliation || counter || animalReaction);
+        if ((animalReaction || retaliation || counter) && !reaction?.spent) throw new Error("Reazione non disponibile.");
         if ((forcedReaction || plan.causality.cavalier) && reaction?.alreadyUsed) throw new Error("Reazione già usata.");
         if (pcAttackOutcomesFor(pcAttackResolvedAction(action,request.spellId,request.attackMode)).includes("miss"))
           appendWildRetribution(plan,scope.item,[{item:targetItem,outcome:request.outcome}],scope.turnState?.round);

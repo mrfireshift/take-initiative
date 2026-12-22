@@ -2,6 +2,11 @@
 // enter companionOf(), which shares initiative, Dodge and orders with the PHB.
 export const UA_BEAST="ranger-revised-conclave-della-bestia";
 export const ANIMAL=UA_BEAST+"-compagno-animale";
+export const COORDINATED=UA_BEAST+"-attacco-coordinato";
+export const BEAST_DEFENSE=UA_BEAST+"-difesa-della-bestia";
+export const STORM_UA=UA_BEAST+"-tempesta-di-artigli-e-zanne";
+export const SUPERIOR_UA=UA_BEAST+"-difesa-superiore-della-bestia";
+export const beastHas=(meta,id)=>animalStats(meta)?.features?.includes(id)===true;
 export const BOND_UA=UA_BEAST+"-legame-del-compagno";
 export const milestones=[4,8,12,16,19];
 export const abilities=["str","dex","con","int","wis","cha"];

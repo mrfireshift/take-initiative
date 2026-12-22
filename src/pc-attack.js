@@ -27,7 +27,7 @@ import { aimReady } from "./rogueAim.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { primalChargeView,withPrimalCharge } from "./rangerPrimalCharge.js";
 import { companionOf } from "./rangerCompanionLink.js";
-import { animalStats } from "./revisedBond.js";
+import { animalStats, beastHas, COORDINATED, STORM_UA } from "./revisedBond.js";
 import { companionChecks, companionStrike } from "./rangerCompanion.js";
 import { fightingStyleDamage, greatWeaponDice, rollGreatWeapon } from "./fightingStyle.js";
 import { sacredWeaponBenefit } from "./sacredWeapon.js";
@@ -992,7 +992,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const order=item?.metadata?.[META_KEY]?.pcAttackState?.monkTurn;
     const beast=order?.turnKey===currentInitiativeTurnKey(turn) && order?.beastOrder?.kind==="attack";
     box.hidden=!draft || !action || !!(action.source || action.save || action.mode || action.spell || action.cantrip)
-      || !(beast || canCountAttacks(card));
+      || !(beast || canCountAttacks(card) || beastHas(item?.metadata?.[META_KEY],COORDINATED) || beastHas(item?.metadata?.[META_KEY],STORM_UA));
     if(box.hidden)return;
     const monk=card.characterBuild?.some(c=>c.classId==="monaco");
     const choices=isMissileReturn(action.id) || chosenWeaponCantrip(draft)?[]:monkAttackChoices(item,turn,action,targetById(draft.targetId));
@@ -1047,6 +1047,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         "Conferma la gittata della stessa arma. La console controlla la distanza tra i due bersagli." :
       draft.monkMode==="slayer-counter" ? "Confermi che la preda ti impone un TS ancora da tirare. Se colpisci, lo superi." :
       draft.monkMode==="soul-vengeance" ? "Confermi che il nemico marchiato ha appena attaccato, anche mancando." :
+      draft.monkMode==="ua-coordinated" ? "Confermi che la bestia vede il Ranger mentre usa Attacco. Spendi la reazione della bestia." :
+      draft.monkMode==="ua-storm" ? "Un tiro in mischia per bersaglio entro 1,5 m dalla bestia." :
       draft.monkMode==="giant-killer" ? "Confermi che il bersaglio è Grande o più, lo vedi e ti ha appena attaccato, anche mancando." :
       draft.monkMode==="retaliation" ? "Confermi di aver appena subito danni dal bersaglio entro 1,5 m." :
         !progress && choices.some(c=>c.id==="attack") && "Seleziona Attacco per iniziare il conteggio.",
@@ -3779,7 +3781,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // Off turn (another creature's turn, the Lair's, an Epic Action's) an attack is taken with the reaction: a checkbox
   // above Registra, on by default; with the reaction already used, a warning instead (the attack marks nothing).
   function attackReaction() {
-    if(["retaliation","giant-killer","soul-vengeance","slayer-counter","companion"].includes(draft?.monkMode)) return null;
+    if(["ua-coordinated","retaliation","giant-killer","soul-vengeance","slayer-counter","companion"].includes(draft?.monkMode)) return null;
     if(isMissileReturn(presentation?.action?.id) || samuraiExtraTurn(presentation?.item,presentation?.turnState)) return null;
     if(!presentation || !draft || launching() || isArea() || !isOffTurn(presentation.turnState,sourceId)) return null;
     const conditions=presentation.item?.metadata?.[META_KEY]?.conditions;

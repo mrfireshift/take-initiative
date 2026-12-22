@@ -169,12 +169,14 @@ export function reactionSpellAvailable(item, spellId, slotLevel = 1) {
 }
 
 // The sheet's enabled feature among the entry's ids, with its resource left; null when it has none of them.
+import { beastHas, SUPERIOR_UA } from "./revisedBond.js";
 function enabledReactionFeature(item, featureIds) {
   const meta = metaOf(item);
   const card = meta.initiativeCard || {};
   const wanted = new Set(featureIds || []);
+  if (wanted.has(SUPERIOR_UA) && beastHas(meta,SUPERIOR_UA)) return {id:SUPERIOR_UA};
   for (const feature of getEnabledClassFeatures(card)) {
-    if (!wanted.has(feature.id)) continue;
+    if (feature.id===SUPERIOR_UA || !wanted.has(feature.id)) continue;
     const resources = classFeatureResourceStatus(feature, card, meta[CLASS_FEATURE_STATE_FIELD]);
     return resources.ready ? feature : null;
   }
