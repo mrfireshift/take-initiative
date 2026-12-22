@@ -137,9 +137,11 @@ node --conditions=vtt --experimental-test-module-mocks --test $prove
 
 **Prove** `monkElementSpells.test.js`, `monkElements.test.js`, `monkSun.test.js`.
 
-- [ ] **Prima della modifica** — Provare le 12 discipline e Colpo dell’Onda Incandescente al costo base, sotto costo e al massimo potenziamento lecito. Separare livello dell’incantesimo e ki.
-- [ ] **Intervento** — Usare monkSpellFeature e i livelli restituiti al pannello. Verificare la spesa sulla riserva effettiva del Monaco, rispettare la limitazione personale di Volare e l’innesco dopo Attacco dell’Anima Solare.
-- [ ] **Verifica e commit A4** — Provare Mani brucianti dalle due origini e dal libro. Rifiutare un livello oltre limite e il cambio di riserva mentre il pannello è aperto. Annulla ripristina i ki.
+- [x] **Prima della modifica** — Provare le 12 discipline e Colpo dell’Onda Incandescente al costo base, sotto costo e al massimo potenziamento lecito. Separare livello dell’incantesimo e ki.
+- [x] **Intervento** — Usare monkSpellFeature e i livelli restituiti al pannello. Verificare la spesa sulla riserva effettiva del Monaco, rispettare la limitazione personale di Volare e l’innesco dopo Attacco dell’Anima Solare.
+- [x] **Verifica e commit A4** — Provare Mani brucianti dalle due origini e dal libro. Rifiutare un livello oltre limite e il cambio di riserva mentre il pannello è aperto. Annulla ripristina i ki.
+
+**Esito** — 134 test mirati e build riusciti per ambiente. Verificati costo base, massimo e rifiuto oltre limite, riserva insufficiente, Volare personale e vincolo di Attacco per Anima Solare.
 
 ### A5 · Suppliche senza slot del Patto · 17 voci
 

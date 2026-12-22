@@ -104,3 +104,25 @@ for (const row of psionicAndRanger) test("A3 · "+row.featureId, () => {
   }
   assert.deepEqual(resources,{[cast.uses.pool.id]:{current:0}});
 });
+
+const monkRows = audit.filter(row=>row.lot==="A4");
+assert.equal(monkRows.length,13);
+for (const row of monkRows) test("A4 · "+row.featureId, () => {
+  const feature = getClassFeatureDefinition(row.featureId);
+  const card = profile(feature);
+  const {cast, cost, request, form} = verify(row,card);
+  const {ki, levels} = cast.feature.innateSpell;
+  assert.ok(form.note.includes(ki+" ki"));
+  assert.equal(cost.operation.adjustment.delta,-ki);
+  assert.equal(request.slotSource,"none");
+  if (feature.id.includes("anima-solare")) assert.match(form.note,/Attacco/);
+  if (row.spellId==="fly") assert.deepEqual(request.targetIds,["pg"]);
+  const short = {[cast.uses.pool.id]:{current:ki-1}};
+  assert.match(blocked(row,card,short),/Ki/);
+  const highest = levels.at(-1);
+  const atLevel = slotLevel => speciesSpellCast({actionId:request.quickActionId,spellId:row.spellId,slotLevel,card});
+  const boosted = atLevel(highest.slotLevel);
+  assert.equal(planSpeciesSpellCost({cast:boosted,card}).operation.adjustment.delta,-highest.ki);
+  assert.equal(atLevel(highest.slotLevel+1),null);
+  assert.equal(planSpeciesSpellCost({cast:boosted,card,resources:short}).exhausted,true);
+});
