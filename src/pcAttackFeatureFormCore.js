@@ -10,6 +10,7 @@ import { choiceRequest, missingChoice } from "./pcAttackChoiceFields.js";
 import { weaponForm } from "./pcAttackFeatureWeaponCore.js";
 import { camouflageLabel } from "./rangerCamouflage.js";
 import { UNSTABLE, CONTROLLED, controlledError, WILD_SURGE, BOLSTER, bolsterChoice, bolsterOptions } from "./barbarianWild.js";
+import { activeChoices } from "./pcAttackActiveChoices.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { BOND, bondedWeapons, UNARMED_STYLE } from "./classProgression.js";
 import { maneuverForm } from "./battleMaster.js";
@@ -232,7 +233,7 @@ const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
 // spellSlots: the actor's slots (spellSlotStatus's rows), for Font of Magic's conversions; without them every level is
 // offered, as before.
 export function pcAttackFeatureForm(feature, state = {}, options = {}) {
-  const choice=feature && (eventChoices(feature,state,options) || hpChoices(feature,state,options) || featureChoices(feature,state,options));
+  const choice=feature && (activeChoices(feature,state,options) || eventChoices(feature,state,options) || hpChoices(feature,state,options) || featureChoices(feature,state,options));
   if(choice) return choice;
   const spell = pcAttackFeatureSpellForm(feature, options);
   if (!spell) return baseFeatureForm(feature, state, options);
@@ -271,9 +272,6 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
     fields:[{id:"benefit",type:"select",label:"Beneficio",options:bolsterOptions},
       {id:"value",type:"number",min:1,max:3,label:"1d3 · solo recupero slot",value:""}]};
   if (feature.id===PRESENCE) {
-    const active=state.active?.[PRESENCE]?.[0];
-    if (active) return {kind:"activate",label:"Rinnova",call:"activateClassFeature",instanceId:active.instanceId,
-      note:"Azione sullo stesso bersaglio, senza un nuovo tiro. Per terminarla usa la scheda.",fields:[]};
     return {kind:"activate",label:"Usa",call:"activateClassFeature",selectionTargets:true,
       note:presenceNote({characterBuild,abilityModifiers}),fields:[{id:"presenceSave",type:"select",label:"TS Saggezza",
         options:[{value:"",label:"Esito…"},{value:"failed",label:"Fallito"},{value:"passed",label:"Superato"}]}]};
@@ -504,7 +502,7 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
   }
   if (feature.id===PRESENCE) {
     const params={sourceId,featureId:PRESENCE};
-    if (form.instanceId) return {fn:form.call,params:{...params,renewInstanceId:form.instanceId,presenceSave:"renew"}};
+
     const ids=(targetIds || []).filter(id=>id!==sourceId);
     if (ids.length!==1) return {error:"Scegli una creatura."};
     if (!["failed","passed"].includes(values.presenceSave)) return {error:"Indica l’esito del TS Saggezza."};

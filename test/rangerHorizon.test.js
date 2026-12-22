@@ -207,7 +207,10 @@ test("R8e · rientro nello spazio di una creatura, quota, danni da forza una sol
   assert.ok(id);
   await assert.rejects(runtime.resolveEtherealReturn("r",id),/libero/);
   items[0].position.x=100;
-  await runtime.resolveEtherealReturn("r",id);
+  assert.equal((await runtime.etherealReturnPreview("r",id)).feet,5);
+  await assert.rejects(runtime.resolveEtherealReturn("r",id,10),/distanza/i);
+  assert.equal(meta("r").hp,300);
+  await runtime.resolveEtherealReturn("r",id,5);
   assert.equal(meta("r").hp,290);
   assert.equal(shunt(),undefined);
   await assert.rejects(runtime.resolveEtherealReturn("r",id),/rientro/i);

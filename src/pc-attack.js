@@ -2361,6 +2361,19 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(!current()) return;
       const request=pcAttackFeatureRequest(definition,form,values,{sourceId:actor,targetIds});
       if(request.error) throw new Error(request.error);
+      if(form.activeId || request.preview || request.fn==="resolveEtherealReturn") {
+        const live=(await api.scene.getMetadata())[STATE_KEY] || {};
+        if(!current()) return;
+        if(currentInitiativeTurnKey(live)!==turn) throw new Error("Turno cambiato. Ricontrolla la capacità.");
+        if(form.activeId && !activeClassFeatureInstances(item.metadata[META_KEY].classFeatureState,live.round)
+          .some(i=>i.featureId===(form.activeFeatureId || entry.featureId) && i.instanceId===form.activeId && i.sourceId===actor))
+          throw new Error("Effetto terminato o sostituito.");
+        if(request.preview) {
+          const preview=await runtime[request.fn](...request.args);
+          if(!current()) return;
+          inspection=preview;featureValues.delete(entry.featureId);return;
+        }
+      }
       if(request.fn==="changeTrinket") Object.assign(request.args[1],{expectedTurn:turn,sceneEpoch:operation.epoch});
       if(request.fn==="resolvePactIntervention") Object.assign(request.params,{expectedTurn:turn,sceneEpoch:operation.epoch});
       if(request.cell) {
@@ -2416,6 +2429,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       setStatus(report || request.done || definition.name+" · confermato.","ok");
       rememberEntry(entry.key);
     } catch(error) {
+      if(current() && entry.featureId==="ranger-viandante-dell-orizzonte-passo-etereo") inspection=null;
       if(current() && !error?.cancelled) setStatus(String(error?.message || error),"error");
     } finally {
       if(definition.hpTrait?.kind==="reduce" && current() && damageCheck) damageCheck.key="";

@@ -1,4 +1,4 @@
-import { renewalState, pushAway } from "./warlockCombat.js";
+import { GAZE, renewalState, pushAway } from "./warlockCombat.js";
 import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
@@ -2735,7 +2735,7 @@ export async function resolveWildSave(request) {
   if (bolt) void emitMatchedClassFeatureVisual({featureId:WILD_SURGE+"-risultato-8",casterId:sourceId,targetIds:ids,eventId,sceneEpoch});
 }
 
-export async function resolveEtherealReturn(sourceId,instanceId) {
+async function etherealReturnContext(sourceId,instanceId) {
   const sceneEpoch=currentSceneEpoch();
   if (await OBR.player.getRole()!=="GM") throw new Error("Rientro riservato al GM.");
   const [items,dpi,scale,{endsInside},{readAbsoluteElevation},{gridPlanarDistance,gridScaleParts,spatialDistance}]=await Promise.all([
@@ -2755,6 +2755,17 @@ export async function resolveEtherealReturn(sourceId,instanceId) {
   // Italian grid convention: 1.5 m equals 5 feet. Imperial maps already measure in feet.
   const metric=[1,0.01,0.001,1000].includes(unitMeters);
   const feet=Math.round(distance*unitMeters/(metric ? 0.3 : 0.3048));
+  return {feet,actor,meta,sceneEpoch};
+}
+
+export async function etherealReturnPreview(sourceId,instanceId) {
+  const {feet}=await etherealReturnContext(sourceId,instanceId);
+  return {id:instanceId,feet};
+}
+
+export async function resolveEtherealReturn(sourceId,instanceId,expectedFeet) {
+  const {feet,actor,meta,sceneEpoch}=await etherealReturnContext(sourceId,instanceId);
+  if(expectedFeet!==undefined && feet!==expectedFeet) throw new Error("Distanza cambiata. Verifica di nuovo il rientro.");
   const updates=wildDamage(actor,2*feet,"force",classFeatureStateOperationId("ethereal"));
   const operations=[{type:"condition:remove-instances",removals:[{itemId:sourceId,instanceId}]}];
   if (updates.length) operations.push({type:"hp:set",updates});
@@ -3541,7 +3552,7 @@ export async function activateClassFeature({
   }
 
   const presence=feature.id===PRESENCE;
-  const priorPresence=presence && getClassFeatureState(sourceItem).instances.find(i=>i.featureId===PRESENCE);
+  const priorPresence=presence && getClassFeatureState(sourceItem).instances.find(i=>i.featureId===PRESENCE && (!renewInstanceId || i.instanceId===renewInstanceId));
   if (presence) {
     if (presenceSave==="renew") {
       if (!renewInstanceId || priorPresence?.instanceId!==renewInstanceId) throw new Error("Presenza Intimidatoria già terminata.");
@@ -3575,6 +3586,8 @@ export async function activateClassFeature({
   }
   const turnState = await currentTurnState();
   const round = turnState.round;
+  if (renewInstanceId && (presence || feature.id===GAZE) && !activeClassFeatureInstances(getClassFeatureState(sourceItem),round)
+    .some(i=>i.featureId===feature.id && i.instanceId===renewInstanceId)) throw new Error("Effetto già terminato.");
   if (backlash) {
     const active=activeClassFeatureInstances(getClassFeatureState(sourceItem),round);
     const old=active.find(i=>i.featureId===WILD_SURGE && i.instanceId===backlash.instanceId);

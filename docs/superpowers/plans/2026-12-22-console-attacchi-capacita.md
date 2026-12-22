@@ -532,9 +532,11 @@ Le sei prove di lotto coprono i 20 ID del registro. In totale le fasi A–D copr
 
 **Prove** `barbarianFeatureRuntime.test.js`, `warlockCombat.test.js`, `rangerHorizon.test.js`.
 
-- [ ] **Prima della modifica** — Presenza Intimidatoria deve potersi terminare anche quando compare Rinnova. Sguardo delle Due Menti deve potersi rinnovare. Passo Etereo distingue il rientro dal danno di spostamento.
-- [ ] **Intervento** — Usare l’instanceId attuale per deactivateClassFeature e renewInstanceId per il rinnovo. Rispettare durata e stesso piano. Per la correzione del rientro chiamare resolveEtherealReturn sull’effetto pendente.
-- [ ] **Verifica e commit E1** — Non ripetere tiro, costo iniziale o danno. Rifiutare un’istanza scaduta e provare due istanze distinte.
+- [x] **Prima della modifica** — Presenza Intimidatoria deve potersi terminare anche quando compare Rinnova. Sguardo delle Due Menti deve potersi rinnovare. Passo Etereo distingue il rientro dal danno di spostamento.
+- [x] **Intervento** — Usare l’instanceId attuale per deactivateClassFeature e renewInstanceId per il rinnovo. Rispettare durata e stesso piano. Per la correzione del rientro chiamare resolveEtherealReturn sull’effetto pendente.
+- [x] **Verifica e commit E1** — Non ripetere tiro, costo iniziale o danno. Rifiutare un’istanza scaduta e provare due istanze distinte.
+
+**Esito** — Due istanze distinte, azione e stesso piano, danno confermato sulla distanza aggiornata e Annulla. 400 prove mirate per configurazione. In Chrome, rinnovo da tastiera e conclusione senza aprire la scheda. Suite complete su Owlbear e VTT (8489 e 8497 superati). Entrambe le build riuscite.
 
 ### E2 · Araldo della Tempesta · 2 voci
 

@@ -741,3 +741,38 @@ test("D · il registro conserva esattamente i venti ID aggiuntivi",()=>{
   assert.equal(new Set(rows.map(r=>r.featureId)).size,20);
   assert.deepEqual([1,2,3,4,5,6].map(i=>rows.filter(r=>r.lot==="D"+i).length),[6,2,2,3,5,2]);
 });
+
+function activeCase(lot,index,values,instances=[{instanceId:"a"}],context={}) {
+  const {featureId}=audit.filter(r=>r.lot===lot)[index];
+  return choiceCase(lot,index,{values,...context},{active:{[featureId]:instances}});
+}
+
+test("E1 · Presenza e Sguardo distinguono due istanze, rinnovo e conclusione",()=>{
+  for(const index of [0,2]) {
+    const instances=[{instanceId:"a"},{instanceId:"b"}];
+    const renew={follow:"renew:b",confirm:true};
+    const c=activeCase("E1",index,renew,instances);
+    assert.equal(c.form.kind,"choice");
+    assert.ok(c.send({follow:"renew:b"}).error);
+    const r=c.send(renew);
+    assert.equal(r.params.renewInstanceId,"b");
+    assert.equal(r.params.presenceSave,index===0?"renew":undefined);
+    assert.ok(activeCase("E1",index,renew).send(renew).error);
+    const end={follow:"end:a"};
+    assert.deepEqual(activeCase("E1",index,end,instances).send(end).args,["pg","a"]);
+  }
+});
+
+test("E1 · rientro volontario e correzione pendente sono distinti",()=>{
+  const v={follow:"end:a"};
+  assert.equal(activeCase("E1",1,v).send(v).fn,"deactivateClassFeature");
+  const effectId=choiceCase("E1",1).feature.id+"-rientro";
+  const meta={conditions:{instances:[{id:"pending",effectId}]}};
+  const check=activeCase("E1",1,{},[],{meta});
+  assert.equal(check.send().fn,"etherealReturnPreview");
+  const inspection={id:"pending",feet:5};
+  const apply=activeCase("E1",1,{},[],{meta,inspection});
+  assert.equal(apply.send().fn,"resolveEtherealReturn");
+  assert.deepEqual(apply.send().args,["pg","pending",5]);
+  assert.equal(activeCase("E1",1,{},[],{inspection}).form.kind,"activate");
+});

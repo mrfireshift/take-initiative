@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {setTimeout as delay} from "node:timers/promises";
 import {getClassFeatureDefinition} from "../src/classFeatureCatalog.js";
 import {PSI_TELEPORT,SOUL_POWER,KNACK,SOUL_DICE} from "../src/soulknife.js";
+import {GAZE} from "../src/warlockCombat.js";
 import {INVOCATIONS,PACT} from "../src/warlockOptions.js";
 import {PROTECT} from "../src/warlockLinks.js";
 import {SPIRIT,TIRELESS} from "../src/classProgression.js";
@@ -56,6 +57,25 @@ export async function probeMap({run,until,page}) {
     await run("action().click()");
   }
   try {
+    if(process.argv.includes("--active")) {
+      const fx=(featureId,extra={})=>({sourceId:"pg",featureId,instanceId:featureId+"-live",startedRound:2,targetIds:["pg"],...extra});
+      const active=(...instances)=>({classFeatureState:{version:1,resources:{},instances}});
+      await begin(GAZE,"Scegli",{more:[INVOCATIONS],meta:active(fx(GAZE))});
+      await run("fill(0,"+json("renew:"+GAZE+"-live")+")");
+      assert.ok(await run("action().disabled"));
+      await page.call("Emulation.setFocusEmulationEnabled",{enabled:true});
+      await run("fill(1,true)");
+      assert.equal(await run("action().disabled"),false);
+      await until("(att.defaultView.focus(),action().focus(),att.hasFocus() && att.activeElement===action())");
+      await key(" ","Space",32);
+      await until("snap().classFeatureState.instances.length===1 && snap().classFeatureState.instances[0].instanceId!=="+json(GAZE+"-live"));
+      await until("action().textContent==='Scegli'");
+      await confirm(["end:"+await run("snap().classFeatureState.instances[0].instanceId")]);
+      await until("!snap().classFeatureState.instances.length");
+      await close();
+      console.log("E1 · OK");
+      return;
+    }
     const id="specie-shadar-kai-benedizione-della-regina-corvo";
     await begin(id,"Scegli casella");
     await confirm();
