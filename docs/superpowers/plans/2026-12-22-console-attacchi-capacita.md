@@ -113,9 +113,11 @@ node --conditions=vtt --experimental-test-module-mocks --test $prove
 
 **Prove** `speciesInnateSpells.test.js`, `speciesTraits.test.js`.
 
-- [ ] **Prima della modifica** — Per tutti i 99 ID di specie verificare equivalenza tra console e richiesta della scheda. Usare variante corretta, livello minimo, livello sotto soglia e scelta di caratteristica quando prevista.
-- [ ] **Intervento** — Estendere il criterio a tutti i tratti di specie con innateSpell abilitati. Togliere il limite del caso pilota. Utilizzare speciesSpellCast per CD, livello, sé, risorsa e caratteristica. Informare delle reazioni senza spenderle due volte.
-- [ ] **Verifica e commit A2** — Provare le 26 voci Tiefling incluse le prime due, Scudo githzerai, una variante con caratteristica scelta e un bersaglio esterno. Verificare anche la perdita del tratto dopo apertura. Nessun lancio libero di ripiego.
+- [x] **Prima della modifica** — Per tutti i 99 ID di specie verificare equivalenza tra console e richiesta della scheda. Usare variante corretta, livello minimo, livello sotto soglia e scelta di caratteristica quando prevista.
+- [x] **Intervento** — Estendere il criterio a tutti i tratti di specie con innateSpell abilitati. Togliere il limite del caso pilota. Utilizzare speciesSpellCast per CD, livello, sé, risorsa e caratteristica. Informare delle reazioni senza spenderle due volte.
+- [x] **Verifica e commit A2** — Provare le 26 voci Tiefling incluse le prime due, Scudo githzerai, una variante con caratteristica scelta e un bersaglio esterno. Verificare anche la perdita del tratto dopo apertura. Nessun lancio libero di ripiego.
+
+**Esito** — 99 tratti controllati sul registro, con soglia di livello, caratteristica, bersaglio e perdita del tratto. 132 test mirati e build riusciti in ciascuna versione.
 
 ### A3 · Guerriero psionico e Ranger · 8 voci
 

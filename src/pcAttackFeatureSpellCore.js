@@ -4,7 +4,7 @@ import { spellbookSpell } from "./spellbookCatalog.js";
 
 // The grant is identified by its feature, even when the book contains the same spell.
 function supportsSpell(feature) {
-  return feature?.speciesId === "tiefling" && !!feature.innateSpell;
+  return !!feature?.speciesId && !!feature.innateSpell;
 }
 
 export function pcAttackFeatureSpellRequest({sourceId, featureId, spellId, card, resources} = {}) {

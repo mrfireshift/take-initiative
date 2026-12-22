@@ -22,3 +22,61 @@ test("A1 · in Capacità il Tiefling guadagna due lanci separati, ai livelli 3 e
     }
   }
 });
+
+import { readFileSync } from "node:fs";
+import { getSpecies } from "../src/speciesTraitCore.js";
+import { pcAttackFeatureSpellRequest } from "../src/pcAttackFeatureSpellCore.js";
+import { speciesSpellOpenRequest, planSpeciesSpellCost, speciesSpellCast } from "../src/speciesInnateSpellCore.js";
+
+// Independent inventory. The audit fixes both IDs and the level before any routing decisions.
+const csv = new URL("../docs/superpowers/plans/2026-12-22-console-attacchi-capacita.csv", import.meta.url);
+const audit = readFileSync(csv, "utf8").trim().split(/\r?\n/).slice(1).map(line => {
+  const columns = line.slice(1,-1).split('";"');
+  return {lot:columns[0], min:Number(columns[6]), featureId:columns.at(-2), spellId:columns.at(-1)};
+});
+function profile(f, level = 20) {
+  return {
+    characterBuild:[{classId:f.classId || "mago", subclassId:f.subclassId, level}],
+    classFeaturesConfigured:true,
+    enabledClassFeatureIds:[f.id, f.grantedByFeatureId, f.parentFeatureId].filter(Boolean),
+    abilityModifiers:{int:3, cha:2, con:3, wis:4, dex:2, str:1},
+    species:f.speciesId ? {id:f.speciesId, ancestryId:f.ancestryId || getSpecies(f.speciesId)?.ancestries?.[0]?.id} : null,
+    speciesSpellAbility:"int"
+  };
+}
+function verify(row, card, resources = {}) {
+  const {featureId, spellId} = row;
+  const feature = getClassFeatureDefinition(featureId);
+  const entry = pcAttackFeatureEntries(card).find(e=>e.featureId===featureId);
+  assert.equal(entry?.mode,"activate",featureId);
+  const form = pcAttackFeatureForm(feature, {}, {card,sourceId:"pg",resources});
+  assert.equal(form.kind,"feature-spell",featureId);
+  assert.deepEqual(pcAttackFeatureRequest(feature,form), {featureSpell:{featureId,spellId}});
+  const {request, cast, error} = pcAttackFeatureSpellRequest({sourceId:"pg",featureId,spellId,card,resources});
+  assert.equal(error, undefined, error);
+  assert.deepEqual(request, speciesSpellOpenRequest(cast.feature,"pg",card));
+  assert.equal(request.quickActionId, "species-spell:"+featureId);
+  assert.equal(request.spellId, spellId);
+  assert.equal(!!form.self, !!request.targetIds);
+  const cost = planSpeciesSpellCost({cast,sourceId:"pg",card,resources});
+  return {cast, cost, form, request};
+}
+function blocked(row, card, resources) {
+  const {featureId, spellId} = row;
+  const result = pcAttackFeatureSpellRequest({sourceId:"pg",featureId,spellId,card,resources});
+  assert.ok(result.error && !result.request,featureId);
+  return result.error;
+}
+const traits = audit.filter(row=>["A1","A2"].includes(row.lot));
+assert.equal(traits.length,99);
+for (const row of traits) test("A2 · "+row.featureId, () => {
+  const feature = getClassFeatureDefinition(row.featureId);
+  const card = profile(feature, row.min);
+  const {cast, request, cost} = verify(row,card);
+  assert.deepEqual(request, speciesSpellOpenRequest(feature,"pg",card));
+  assert.equal(request.slotSource,"none");
+  if (feature.innateSpell.ability==="choice") assert.equal(cast.ability,"int");
+  if (row.min>1) blocked(row,profile(feature,row.min-1));
+  blocked(row,{...card,species:null});
+  if (cost.operation) blocked(row,card,{[cast.uses.pool.id]:{current:0}});
+});
