@@ -1,6 +1,7 @@
 // Placement for the approved party catalog. The caller supplies committed outcomes,
 // not a simulation of saves, damage or spell duration. Coordinates are scene pixels.
 import { missileLayers } from "./flight.js";
+import { movingClip, contactPose } from "./rogueFlight.js";
 import { encounterLayers } from "./encounterLayers.js";
 import { wizardLayers } from "./wizardMotion.js";
 import { whirlDelay } from "./featureScores.js";
@@ -187,8 +188,25 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       }
       continue;
     }
+    if (p.moving || p.contact || anchor === "crossing") {
+      const target = targets[0], leap = p.moving === "leap" || anchor === "crossing";
+      const a = leap ? preview?.origin : p.moving === "hand" ? target?.center : source;
+      const b = leap ? preview?.destination : p.moving === "hand" ? source : target?.center;
+      if (!valid(a) || !valid(b)) continue;
+      if (anchor === "crossing") {
+        layers.push({ ...common, kind: "target", source: a, destination: b, attachedTo: "", scaleY: cell/dpi * (b.x < a.x ? -1 : 1) });
+      } else if (p.moving) {
+        layers.push({ ...common, ...movingClip(p, strikePose(a,b), a, b, p.moving === "hand" ? cell : diameter,
+          target?.diameter || dpi, leap ? "" : target.id) });
+      } else if ((p.contact === "sneak") === !!facts.sneak) {
+        const size = target.diameter || dpi;
+        circle(b, size/2, "target", target.id, contactPose(p, strikePose(a,b), facts.element || score.element, size));
+      }
+      continue;
+    }
     if (anchor === "t" || anchor === "double" || anchor === "others") {
-      const people = anchor === "others" ? facts.others || [] : anchor === "double" ? (facts.double ? [facts.double] : []) : chosen(p);
+      const people = anchor === "others" ? facts.others || [] : anchor === "double" ? (facts.double ? [facts.double] : [])
+        : p.who === "to" && facts.both ? targets : chosen(p);
       people.forEach((token, index) => {
         if (!token.id || !accepts(p.when, facts, anchor === "others" ? targets[0]?.id : token.id, choice)) return;
         if (score.id === "vicious-mockery" && facts.outcomes?.[token.id] !== "failed") return;
@@ -270,7 +288,7 @@ export function partyLayers({ score, effects, mode, source, diameter, casterId, 
       // From the creature left to the next one.
       const next = onward[0];
       if (!from || !valid(next?.center)) continue;
-      layers.push({ ...common, kind: "target", source: from.center, destination: next.center, targetId: next.id, attachedTo: "", scaleY: cell / dpi });
+      layers.push({ ...common, kind: "target", source: from.center, destination: next.center, targetId: next.id, attachedTo: "", scaleY: cell / dpi * (p.upright && next.center.x < from.center.x ? -1 : 1) });
     } else if (anchor === "line") {
       const line = lineOf(p.line);
       if (line) layers.push({ ...common, kind: "target", source, destination: line.end, targetId: "", attachedTo: "", scaleY: cell / dpi });

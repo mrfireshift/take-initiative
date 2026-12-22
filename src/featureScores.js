@@ -1,3 +1,5 @@
+import { rogueScores } from "./rogueScores.js";
+
 import { wizardScores } from "./wizardScores.js";
 
 // Class features with approved local clips, apart from the spells: they are never listed or cast as one.
@@ -1270,4 +1272,5 @@ export const featureScores = [
   ] },
   { ...fighter, id: `${STARRY}-calice`, name: "Calice", level: 2, excludeSelf: false, manual: true, needsTarget: true, optionalTargetMeters: 9,
     hint: "Dopo una cura con uno slot, seleziona chi recupera i punti ferita in più, entro 9 m.", phases: [balm("chalice", "t")] },
+  ...rogueScores,
 ];

@@ -1655,7 +1655,8 @@ async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targ
           value:{...sourceMeta.pcAttackState,version:1,monkTurn:monk.next}}} : {}),
       },
     }],
-    sideEffects: nemesis.blocked?[]:[{ type: "token:teleport", targetId: plan.subjectId, position: { x: Number(position.x), y: Number(position.y) }, operationId: instanceId }],
+    sideEffects: nemesis.blocked?[]:[{ type: "token:teleport", targetId: plan.subjectId, position: { x: Number(position.x), y: Number(position.y) }, operationId: instanceId,
+      ...(feature.id === PSI_TELEPORT ? { pace: placePace(directionFor(PSI_TELEPORT).pace, undefined) } : {}) }],
     history: {
       kind: "class-feature",
       label,
@@ -1664,6 +1665,14 @@ async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targ
     },
   });
   requireAppliedEffectsMutation(mutation);
+  // The committed teleport already owns the token's movement. Only the clip travels here.
+  if (feature.id === PSI_TELEPORT && !nemesis.blocked && !mutation.duplicate && isCurrentSceneEpoch(originEpoch)) {
+    const destination = { x: Number(position.x), y: Number(position.y) };
+    void emitMatchedClassFeatureVisual({ featureId: PSI_TELEPORT, casterId: plan.subjectId, targetIds: [], eventId: instanceId,
+      lifecycleId: instanceId, sceneEpoch: originEpoch, preview: { start: destination, destination,
+        origin: { x: currentSource.position.x, y: currentSource.position.y }, type: "circle" } })
+      .catch(error => console.warn("[ladro] teletrasporto:", error?.message || error));
+  }
   await refreshConditionLabels(itemIds);
   if (nemesis.blocked) return {feature,state:activation.state,subjectId:plan.subjectId,season:plan.season,
     rangerReport:"Nemesi degli Incantatori · teletrasporto fallito.",detail:"Teletrasporto fallito.",damage:[]};
@@ -3948,7 +3957,8 @@ export async function activateClassFeature({
       [{itemId:sourceId,damage:Number(damage)}],{sceneEpoch:originEpoch,eventId:instanceId}
     ).catch(error=>console.warn("[samurai] concentrazione",error));
   }
-  if (!resistedTwist && !escapedVines && !immuneAbjuration && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
+  const showRogue = !panacheFailed && !studyFailed && (feature.id !== SPELL_THIEF || feature.trackingMode === "active");
+  if (!classFeatureMutation.duplicate && showRogue && !resistedTwist && !escapedVines && !immuneAbjuration && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
     void emitActivationVisual({
       featureId: feature.id,
       sourceId: sourceItem.id,
@@ -4495,11 +4505,16 @@ export async function changeTrinket(sourceId,{action,id,targetId,spirit}) {
     value:{...meta.pcAttackState,version:1,monkTurn:next}};
   const label={capture:"Crea pegno",ask:"Interroga lo spirito",carry:"Riprendi pegno",leave:"Lascia pegno"}[action];
   const turnCost=next || operations.length;
-  requireAppliedEffectsMutation(await runEffectsMutation(operations,{
+  const mutation = await runEffectsMutation(operations,{
     kind:"class-feature",label:label+" · "+(action==="capture"?spirit:soulTrinkets(meta).find(t=>t.id===id).spirit),
     metadataPatches:[patch],targetIds:[sourceId],sceneEpoch,
     ...(turnCost?{sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:state[field]}))}:{}),
-  }));
+  });
+  requireAppliedEffectsMutation(mutation);
+  if (!mutation.duplicate && (action === "capture" || action === "ask") && isCurrentSceneEpoch(sceneEpoch)) {
+    void emitActivationVisual({ featureId: TRINKETS, sourceId, targetIds: [], instanceId: createInstanceId(), sceneEpoch, choiceId: action })
+      .catch(error => console.warn("[ladro] pegno:", error?.message || error));
+  }
 }
 
 function resetRageSave(item) {

@@ -7,6 +7,8 @@ import { hordeDistance } from "./rangerHunter.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import { beastAttack, naturalAttack } from "./beastForm.js";
 import { isBlade } from "./soulknife.js";
+import { rogueStrikes } from "./rogueAttackVisual.js";
+import { rogue } from "./rogueScores.js";
 import { sunBolt, psychicBlades } from "./monkTurn.js";
 import { astralFist } from "./monkAstral.js";
 import { unarmedStyleAttacks } from "./fightingStyle.js";
@@ -581,7 +583,8 @@ export function createPcAttackRuntime({
       // Seeking Arrow has no attack roll: it reaches its creature whatever the save says, as long as it does something.
       const seeking=featureScores.find(entry=>entry.id===plan.causality.mode?.id)?.id;
       if(seeking && reached && ["failed","passed"].includes(request.outcome)) struckBy.push({featureId:seeking,onId:targetItem.id,self:false});
-      const shownFeatures=result.duplicate===true?[]:[...struckBy,...(plan.causality.activations || []).flatMap(({featureId,effect,secondary,save,burst})=>{
+      const shownFeatures=result.duplicate===true?[]:[...struckBy,...rogueStrikes(plan.causality,targetItem.id),...(plan.causality.activations || []).flatMap(({featureId,effect,secondary,save,burst})=>{
+        if (featureId===rogue.opening || featureId===rogue.rend || featureId===rogue.wails) return [];
         const score=featureScores.find(entry=>entry.id===featureId);
         if(!score || featureId===seeking || !(effect?.applied || score.strike)) return [];
         const onId=effect?.self?scope.item.id:score.strike==="secondary"?secondary?.targetId:targetItem.id;
@@ -596,13 +599,13 @@ export function createPcAttackRuntime({
       })];
       const timedByFeature=shownFeatures.filter(({self})=>!self).flatMap(({onId,alsoIds=[]})=>[onId,...alsoIds]);
       const spellShown=plan.causality.cantrip?.spellId || plan.causality.spell?.spellId || woven?.spellId;
-      for(const {featureId,onId,self,element,slotLevel,wait,cue,spends,nextId,alsoIds=[],saved} of scope.isCurrent()?shownFeatures:[]) {
+      for(const {featureId,onId,self,element,slotLevel,wait,cue,spends,nextId,alsoIds=[],saved,visualFacts,accentOnly} of scope.isCurrent()?shownFeatures:[]) {
         // One flash for the creature: the first blow's.
         const flashed=struckBy.some(row=>row.onId===onId && row.featureId!==featureId);
-        const impactIds=[...((spellShown && onId===targetItem.id)||self||flashed?[]:[onId]),...alsoIds];
+        const impactIds=[...((spellShown && onId===targetItem.id)||self||flashed||accentOnly?[]:[onId]),...alsoIds];
         void Promise.resolve().then(()=>emitFeature({featureId,casterId:scope.item.id,targetIds:[onId,...(nextId?[nextId]:[])],
           eventId:`${attackInstanceId}:${featureId}`,lifecycleId:`${attackInstanceId}:${featureId}`,sceneEpoch:scope.epoch,
-          ...(element||wait||cue||nextId||saved?{facts:{...(element?{element}:{}),...(slotLevel?{slotLevel}:{}),...(wait?{wait}:{}),...(cue?{cue}:{}),...(spends?{spends}:{}),
+          ...(visualFacts||element||wait||cue||nextId||saved?{facts:{...visualFacts,...(element?{element}:{}),...(slotLevel?{slotLevel}:{}),...(wait?{wait}:{}),...(cue?{cue}:{}),...(spends?{spends}:{}),
             ...(nextId?{from:onId}:{}),...(saved?{outcomes:{[onId]:saved}}:{})}}:{}),
           ...(impactIds.length?{impactIds}:{})}))
           .catch(error=>console.warn("[pc-attack] feature visual:",error?.message || error));

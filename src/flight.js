@@ -1,6 +1,9 @@
+import { roguePose } from "./rogueFlight.js";
+
 // The same parametric trajectory drives both local SDK overlays and the studio.
 import { wizardPose } from "./wizardMotion.js";
 export function flightPose(flight, age) {
+  if (flight.kind) return roguePose(flight, age);
   if (flight.wizard) return wizardPose(flight, age);
   const { from, to, ms, lift, drag } = flight;
   const t = Math.max(0, Math.min(1, age / ms));
@@ -16,11 +19,12 @@ export function flightPose(flight, age) {
 
 // Even samples, expressed in unrotated item coordinates for the host renderer.
 export function flightPath(flight, scale = 1) {
-  // One sample per source frame for wizard clips. The host accepts at most 64 points.
-  const count = flight.wizard ? Math.min(63, flight.wizard.frames) : Math.ceil(flight.ms * .06);
+  // The host accepts at most 64 points. Its container is already mirrored on the x axis.
+  const count = flight.kind ? Math.min(63, flight.frames) : flight.wizard ? Math.min(63, flight.wizard.frames) : Math.ceil(flight.ms * .06);
+  const sign = flight.mirror ? -1 : 1;
   return { travelMs: flight.ms, path: Array.from({ length: count + 1 }, (_, i) => {
     const { x, y, rotation } = flightPose(flight, flight.ms * i / count);
-    return { x: (x - flight.from.x) / scale, y: (y - flight.from.y) / scale, rotation };
+    return { x: sign * (x - flight.from.x) / scale, y: (y - flight.from.y) / scale, rotation: sign * rotation };
   }) };
 }
 

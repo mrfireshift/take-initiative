@@ -1,5 +1,7 @@
 import { ID } from "./constants.js";
 import { followBond, visiblePartyLayers } from "./partyView.js";
+import { knownToViewer, resolveRogueCue, sendRogueVisual } from "./rogueView.js";
+import { followPortrait } from "./roguePortrait.js";
 import { committedStrike, visualChoice } from "./partySecondary.js";
 import { reactionVisuals } from "./partyResults.js";
 import { showDamageReactions } from "./damageReactionVisuals.js";
@@ -394,6 +396,8 @@ async function hasValidSceneAnchors(event, layer = null) {
   ]);
   if (!candidateIds.length) return true;
   const items = await OBR.scene.items.getItems(candidateIds).catch(() => []);
+  if (event.spellId?.startsWith("ladro-") && !knownToViewer(items, candidateIds)
+      && await OBR.player.getRole().catch(() => "") !== "GM") return false;
   const layerAnchor = layerAttachmentId(event, layer) || String(layer?.targetId || "").trim();
   if (layerAnchor) {
     return items.some((item) => item.id === layerAnchor);
@@ -486,6 +490,13 @@ async function renderLayer(event, layer, playAt = null) {
       return false;
     }
     activeLocalVideoIds.add(item.id);
+    if (layer.effectId?.startsWith("f-rogue-")) {
+      const start = performance.now();
+      const stop = followPortrait(event, layer, item.zIndex,
+        () => playAt === null ? performance.now() - start : (clockNow() ?? playAt) - playAt,
+        () => activeLocalVideoIds.has(item.id) && isCurrentSceneEpoch(event.sceneEpoch));
+      if (stop) bondSubscriptions.set(item.id, stop);
+    }
     if (layer.wizardPortrait && layer.flight) {
       const start = performance.now();
       void showWizardPortrait(event.casterId, layer.flight,
@@ -525,6 +536,7 @@ async function renderLayer(event, layer, playAt = null) {
         targetId: String(layer.targetId || "").trim(),
         anchor: String(layer.anchor || "").trim(),
         attachmentId,
+        ...(isPersistentStart && event.spellId.startsWith("ladro-") ? { rogueAnchors: [event.casterId, ...event.targetIds] } : {}),
         ...(isPersistentStart && layer.attachedTo === "zone" && directionFor(event.spellId)?.party
           ? { zoneId: event.zoneId } : {}),
         ...(isPersistentStart && event.spellId === "produce-flame" ? { hand: event.casterId, held: lifecycleId } : {}),
@@ -907,7 +919,7 @@ async function readGeometry(ids, sceneDpi) {
   for (const id of normalizedIds) {
     const item = byId.get(id);
     if (!item) continue;
-    const bounds = await OBR.scene.items.getItemBounds([id]).catch(() => null);
+    const bounds = await OBR.scene.items.getItemBounds?.([id]).catch(() => null);
     const geometry = itemGeometry(item, bounds, sceneDpi);
     if (geometry) entries.push(geometry);
   }
@@ -1085,7 +1097,7 @@ async function buildSceneVisualEvent({
   const [gridDpi, gridScaleValue] = await Promise.all([
     preview?.dpi
       ? Promise.resolve(preview.dpi)
-      : OBR.scene.grid.getDpi().catch(() => 150),
+      : OBR.scene.grid?.getDpi?.().catch(() => 150),
     typeof OBR.scene.grid?.getScale === "function"
       ? OBR.scene.grid.getScale().catch(() => null)
       : Promise.resolve(null),
@@ -1203,7 +1215,8 @@ async function emitVisual({
   // Keep the relative markers, the speed of the throw and the impact clock intact.
   const now = clockNow();
   const prepare = event.layers.some(l => l.flight || l.effectId === "u-reach-A" || l.effectId === "u-dart-A" || l.effectId === "v-glyph-seal-A" || l.over || l.asLoop || (mode === "start" && l.effectId.startsWith("e-") && !l.persistent) || (mode === "end" && burnsOut(spellId)) || (mode === "start" && !facts?.cue && l.effectId.startsWith("f-") && !l.delay && !l.persistent)) ? PREPARE_MS : 0;
-  const castAt = now === null ? null : now + prepare;
+  // The condition or second victim can have only delayed clips. Give them the same lead as the weapon.
+  const castAt = now === null ? null : now + (mode === "start" && spellId.startsWith("ladro-") ? PREPARE_MS : prepare);
   if (castAt !== null) event.startAt = castAt;
   else if (event.layers.some((layer) => layer.slide)) event.carrier = await OBR.player.getId().catch(() => "");
   if (timings && castAt !== null) {
@@ -1219,7 +1232,9 @@ async function emitVisual({
   try {
     // A hidden caster or target: only the GM sees the animation (lot L16).
     if (spellId === "spiritual-weapon" && zoneId) targetIds = [...(targetIds || []), zoneId];
-    if (spellId.startsWith("mago-")) {
+    if (spellId.startsWith("ladro-")) {
+      await sendRogueVisual(EMBERS_MATCHED_VISUAL_CHANNEL, event, directionFor(spellId)?.localGeometry);
+    } else if (spellId.startsWith("mago-")) {
       if (!await sendWizardVisual(EMBERS_MATCHED_VISUAL_CHANNEL, event, directionFor(spellId)?.localChoice))
         return { sent: false, reason: "private" };
     } else {
@@ -1587,6 +1602,10 @@ function pruneDetachedLayers(items) {
   if (!Array.isArray(items)) return;
   for (const entries of activeLifecycleVisuals.values()) {
     for (const entry of entries) {
+      if (entry.rogueAnchors && !knownToViewer(items, entry.rogueAnchors)) {
+        void deleteLocalItem(entry.itemId, entry.sceneEpoch);
+        continue;
+      }
       if (entry.hand && !entry.leaving && items.find(t => t.id === entry.hand)?.metadata?.["com.thebigpicture.initiative/flameThrown"] === entry.held) {
         // The throw's own clip takes the flame from the hand: the loop waits for it.
         if (clockNow() === null) leave(entry);
@@ -1687,6 +1706,11 @@ export function mountEmbersMatchedVisualRenderer() {
     if (!data) return;
     const localEpoch = currentSceneEpoch();
     if (!isCurrentSceneEpoch(localEpoch)) return;
+    if (data.privateCue) {
+      void resolveRogueCue(data, localEpoch, buildSceneVisualEvent).then(renderEvent)
+        .catch(error => console.warn("[ladro] effetto privato:", error?.message || error));
+      return;
+    }
     const localEvent = { ...data, sceneEpoch: localEpoch };
     const scheduleEvent = hasOneShotLayers(localEvent) ? scheduleIndependent : schedule;
     scheduleEvent(() => renderEvent(localEvent), 0, localEvent?.lifecycleId);
