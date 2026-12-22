@@ -14,6 +14,7 @@ import { canSeeForDodge } from "./tokenSensesCore.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { psiDie } from "./psiWarrior.js";
 import { characterClassLevel } from "./classFeatureCore.js";
+import { speciesReductionRange } from "./speciesHpTraitCore.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { DISPERSE } from "./rangerSwarm.js";
 import { planReactionSpend, reactionAppliedAt } from "./reactionTrackerCore.js";
@@ -149,6 +150,14 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
   }
   const spend = planReactionSpend({ casterId: reactorItem.id, casterName: name, conditions: meta.conditions, initiativeState });
   if (spend.alreadyUsed) return { ok: false, operations: [], message: `${name} ha già usato la reazione: togli la riga.` };
+  if(feature.hpTrait?.kind==="reduce"){
+    const range=speciesReductionRange(feature.hpTrait,card),amount=Number(reaction.amount);
+    if(!creatureCanReact(reactorItem) || (reaction.targetId && reaction.targetId!==reactorItem.id)
+      || (reaction.reactorId && reaction.reactorId!==reactorItem.id) || reactions.filter(r=>r.reactorId===reactorItem.id).length>1
+      || (damageRecords && !damageRecords.some(r=>r.id===reactorItem.id && r.reactorId===reactorItem.id && r.reactionId===entry.id))
+      || !Number.isInteger(amount) || !range || amount<range.min || amount>range.max)
+      return {ok:false,operations:[],message:"Verifica il bersaglio, il totale della riduzione e la reazione."};
+  }
   if (entry.id==="uncanny-dodge") {
     if (!creatureCanReact(reactorItem) || (reaction.targetId && reaction.targetId!==reactorItem.id)
       || (reaction.reactorId && reaction.reactorId!==reactorItem.id) || reactions.filter(r=>r.reactorId===reactorItem.id).length>1)
@@ -187,7 +196,7 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
     const amount = cost.variable === true ? 1 : Math.max(1, Math.floor(Number(cost.amount) || 1));
     operations.push({ type: "class-feature:adjust-resource", operationId: `${opId}:resource`, sourceId: reactorItem.id, pool,
       characterBuild: card.characterBuild, abilityModifiers: card.abilityModifiers || null, adjustment: { delta: -amount },
-      ...(["protective-field","magic-users-nemesis","swarming-dispersal","rebuke-the-violent"].includes(entry.id)?{requireAvailable:true}:{}) });
+      ...(["stone-endurance","hadozee-dodge","protective-field","magic-users-nemesis","swarming-dispersal","rebuke-the-violent"].includes(entry.id)?{requireAvailable:true}:{}) });
   }
   return { ok: true, operations, message: "" };
 }

@@ -397,9 +397,11 @@ Per verificare anche Collera della Natura, Abiurare Nemico, Scacciare gli Infede
 
 **Prove** `damageReactionIntegration.test.js`, `reactionHpPreview.test.js`, `speciesHpTraitsIntegration.test.js`.
 
-- [ ] **Prima della modifica** — Per Goliath nelle due edizioni e Hadozee provare danno noto, cronologia assente, secondo danno sopravvenuto, riduzione già registrata e reazione usata.
-- [ ] **Intervento** — Distinguere riduzione preventiva da restituzione successiva. Dopo il danno usare previewSpeciesHpTrait, mostrare fonte e quantità, chiedere il valore e passare damage e value ad applySpeciesHpTrait. Invalidare l’anteprima superata.
-- [ ] **Verifica e commit C5** — Un danno non deve essere corretto due volte. Verificare anche i PF temporanei, la riduzione superiore al danno e l’uso manuale. Un giocatore non riceve dettagli riservati alla vista GM.
+- [x] **Prima della modifica** — Per Goliath nelle due edizioni e Hadozee provare danno noto, cronologia assente, secondo danno sopravvenuto, riduzione già registrata e reazione usata.
+- [x] **Intervento** — Distinguere riduzione preventiva da restituzione successiva. Dopo il danno usare previewSpeciesHpTrait, mostrare fonte e quantità, chiedere il valore e passare damage e value ad applySpeciesHpTrait. Invalidare l’anteprima superata.
+- [x] **Verifica e commit C5** — Un danno non deve essere corretto due volte. Verificare anche i PF temporanei, la riduzione superiore al danno e l’uso manuale. Un giocatore non riceve dettagli riservati alla vista GM.
+
+**Esito** — Verificate riduzioni di Goliath e Hadozee su attacchi, magie e danni al tavolo. Provati danni assorbiti o eccedenti i PF, riserva temporanea, fonte, secondo colpo, reazione già usata, conferme concorrenti e Annulla. Suite complete su Owlbear e VTT (8445 e 8453 superati). Entrambe le build riuscite.
 
 ### C6 · Forza di Fronte alla Morte · 1 voce
 

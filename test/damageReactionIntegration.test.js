@@ -495,3 +495,18 @@ test("R11h · Dispersione Brulicante dimezza, spende un uso e lascia un solo tel
   assert.equal(meta("r").classFeatureState.resources[pool].current,2);
   assert.deepEqual(pills("r"),[]);
 });
+
+for(const species of ["goliath","goliath-multiverso","hadozee"]) test("C5 · "+species+" riduce prima del danno",async()=>{
+  const card={characterBuild:[{classId:"guerriero",level:5}],abilityModifiers:{con:2},species:{id:species}};
+  await resetScene([token("goblin",7,7,{attitude:"enemy",initiativeCard:goblinCard}),token("vex",30,30,{attitude:"pc",initiativeCard:card})]);
+  const featureId="specie-"+species+(species==="hadozee"?"-schivata-hadozee":"-resistenza-della-pietra");
+  const reaction={reactionId:species==="hadozee"?"hadozee-dodge":"stone-endurance",reactorId:"vex",reactorName:"Vex",featureId,amount:7};
+  await attack("vex",11,[reaction]);
+  assert.equal(meta("vex").hp,26);
+  assert.deepEqual(pills("vex"),["Reazione usata"]);
+  const {speciesDamageReview}=await import("../src/speciesHpTraitCore.js");
+  assert.ok(speciesDamageReview(await history.getHistoryEntries(),"vex",meta("vex")).corrected);
+  await undoLast();
+  assert.equal(meta("vex").hp,30);
+  assert.deepEqual(pills("vex"),[]);
+});

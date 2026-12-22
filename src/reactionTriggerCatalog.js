@@ -144,6 +144,13 @@ export const REACTION_TRIGGER_CATALOG = Object.freeze([
   triggers: ["hit"], timing: "before", filters: { attackRoll: true }, lot: "R3b", flow: "modifier",
   effect: { kind: "halve" }, short: "Danno dimezzato",
   rule: "Colpito da un attaccante che vede: dimezza il danno di questo attacco." }),
+  feature({id:"stone-endurance",label:"Resistenza della pietra",
+    featureIds:["specie-goliath-resistenza-della-pietra","specie-goliath-multiverso-resistenza-della-pietra"],
+    triggers:["damage"],timing:"before",flow:"modifier",lot:"R3b",effect:{kind:"reduce",dice:"1d12",ability:"con"},
+    short:"− 1d12 + Cos",rule:"Riduci i danni di 1d12 + Costituzione prima di registrarli."}),
+  feature({id:"hadozee-dodge",label:"Schivata hadozee",featureIds:["specie-hadozee-schivata-hadozee"],
+    triggers:["damage"],timing:"before",flow:"modifier",lot:"R3b",effect:{kind:"reduce",dice:"1d6",proficiency:true},
+    short:"− 1d6 + competenza",rule:"Riduci i danni di 1d6 + competenza prima di registrarli."}),
   // Lot F9-3: Martial Adept's maneuver too (featCatalog.js), with the feat's die.
   feature({ id: "parry-maneuver", label: "Parata", featureIds: ["guerriero-maestro-di-battaglia-manovre-parata", "talento-adepto-marziale-parata","tecnica-superiore-parata"],
     triggers: ["damage"], timing: "before", filters: { range: "melee", attackRoll: true }, lot: "R3b", flow: "modifier",

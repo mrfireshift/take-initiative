@@ -298,3 +298,13 @@ test("R5d · Sfuggire all’Orda segnala lo svantaggio solo con la tattica corre
   assert.doesNotMatch(text(6),/Svantaggio/);
   assert.match(text(7),/Svantaggio.*Sfuggire/);
 });
+
+test("C5 · la reazione preventiva è proposta solo per i danni a chi reagisce",()=>{
+  for(const species of ["goliath","goliath-multiverso","hadozee"]){
+    const who=creature("who",{initiativeCard:{characterBuild:[{classId:"guerriero",level:5}],species:{id:species}}});
+    const id=species==="hadozee"?"hadozee-dodge":"stone-endurance";
+    const choices=target=>ids(run(damageOn(target),[orc,who,creature("other")]));
+    assert.deepEqual(choices("who"),["who:"+id]);
+    assert.deepEqual(choices("other"),[]);
+  }
+});

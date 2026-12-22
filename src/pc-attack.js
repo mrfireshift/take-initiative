@@ -2048,7 +2048,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   async function chooseEntry(entry) {
     if(!entry || busy || invalidated || !presentation) return;
     if(counter && entry.mode!=="attack"){setStatus("Scegli un’arma per il Contrattacco.","warn");return;}
-    if(entry.mode!=="attack"){launchKey=entry.key;render();return;}
+    if(entry.mode!=="attack"){
+      if(damageCheck?.entryKey!==entry.key || damageCheck?.preview?.error) damageCheck=null;
+      launchKey=entry.key;render();return;
+    }
+    damageCheck=null;
     const previousLaunch=launchKey,fromLaunch=!!launchKey;
     launchKey="";
     if(draft && entry.actionId===actionId) {
@@ -2104,10 +2108,36 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // The values the GM entered, by feature: they survive a re-render (a live update, another entry and back).
   const draftsByActor=new Map();
   let featureValues=new Map();
+  let damageCheck=null;
+  function refreshDamageReview(entry,meta){
+    if(getClassFeatureDefinition(entry.featureId)?.hpTrait?.kind!=="reduce") return;
+    const key=JSON.stringify([sourceId,entry.key,meta.hp,meta.hpMax,meta.tempHp,currentTurnKey()]);
+    if(damageCheck?.key===key) return;
+    const actor=sourceId,featureId=entry.featureId;
+    const check={key,entryKey:entry.key};
+    const previous=damageCheck?.preview;
+    damageCheck=check;
+    if(!previous) featureValues.delete(featureId);
+    const operation=lifecycle.capture();
+    void (async()=>{
+      try{
+        const runtime=overrides.featureRuntime || await import("./classFeatureRuntime.js");
+        check.preview=await runtime.previewSpeciesHpTrait({sourceId:actor,featureId});
+      }catch{
+        check.preview={error:"Cronologia non disponibile. Riapri la capacità."};
+      }
+      if(check===damageCheck && lifecycle.isCurrent(operation) && actor===sourceId &&
+         currentEntry()?.key===entry.key && !invalidated){
+        if(previous?.revision!==check.preview?.revision) featureValues.delete(featureId);
+        renderLaunch();
+      }
+    })();
+  }
   const transientDrafts=new WeakMap();
   let inspection=null, choiceReport=null, visibilityOverride="";
   const featureForm=entry=>pcAttackFeatureForm(getClassFeatureDefinition(entry.featureId),presentation?.featureState || {},
     {sourceId,inspection,values:featureValues.get(entry.featureId) || {},turnState:presentation?.turnState,
+      damagePreview:damageCheck?.entryKey===entry.key?damageCheck.preview:null,
       item:presentation?.item,creatures:presentation?.targets,twistSubjects:presentation?.twistSubjects,meta:presentation?.item?.metadata?.[META_KEY],selectedItems,
       grantSpell:featureValues.get(entry.featureId)?.grantSpell,card:presentation?.item?.metadata?.[META_KEY]?.initiativeCard,
       resources:presentation?.item?.metadata?.[META_KEY]?.classFeatureState?.resources,
@@ -2348,7 +2378,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       rememberEntry(entry.key);
     } catch(error) {
       if(current() && !error?.cancelled) setStatus(String(error?.message || error),"error");
-    } finally {launchBusy=false;launchSignature="";if(!invalidated) renderLaunch();}
+    } finally {
+      if(definition.hpTrait?.kind==="reduce" && current() && damageCheck) damageCheck.key="";
+      launchBusy=false;launchSignature="";if(!invalidated) renderLaunch();
+    }
   }
 
   async function runFeature(entry) {
@@ -2653,6 +2686,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const recharge=rechargeAction?quickActionRechargeState(rechargeAction,meta.classFeatureState?.resources || {}):null;
     const rechargeLabel=recharge?`Ricarica ${recharge.recharge===6?"6":`${recharge.recharge}–6`}`:"";
     const freeSlot=!!recharge || !level || !slotRows.length || slotRows.some(row=>row.level>=level && row.current>0);
+    if(isFeature) refreshDamageReview(entry,meta);
     const feature=isFeature?featureCard(entry):null;
     const notes=!entry?[["Nessun attacco, incantesimo o capacità da mostrare per questo attore.",""]]
       :isFeature?feature.notes
@@ -4279,7 +4313,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // The attacker's card, active features, pills and turn uses decide which riders apply; the targets'
     // HP, defenses and pills (Preda dell'Uccisore, Maledizione) too.
     return JSON.stringify([source.initiativeCard ?? null,source.classFeatureState ?? null,source.conditions ?? null,source.pcAttackState ?? null,
-      source.hp ?? null,source[`${ID}/concentration`] ?? null,
+      source.hp ?? null,source.tempHp,source.hpMax,source.rageSaveDC,source.deathSaves,source[`${ID}/concentration`] ?? null,
       companionOf(source)?.mechanics?.companion?.form==="land"?
         [source.speedCheckMovement?.landRun,items.find(i=>i.id===sourceId)?.position,items.find(i=>i.id===draft?.targetId)?.position]:null,
       source.initiativeCard?.characterBuild?.some(c=>c?.subclassId==="ladro-furfante" && c.level>=9)
@@ -4710,6 +4744,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     }
     draftsByActor.set(sourceId,featureValues);
     featureValues=draftsByActor.get(next) || new Map();
+    damageCheck=null;
     sourceId=next;actionId="";requestedSpellId="";launchKey="";launchSignature="";
     presentation=null;draft=null;liveSignature="";useReaction=true;reactionSignature="";ownTurnSeen=false;reactionSpentBy="";
     beamTally={spellId:"",count:0};palmDraft={targetId:"",outcome:"",amount:"",id:newAttackId()};

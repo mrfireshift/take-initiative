@@ -623,3 +623,103 @@ for(const species of ["aasimar","aasimar-multiverso"]) for(const target of ["zar
     assert.equal(metaOf("zar").classFeatureState,undefined);
   });
 }
+
+const speciesReducers=["goliath","goliath-multiverso","hadozee"];
+function reducer(species){
+  metaOf("kael").initiativeCard.species={id:species};
+  return {sourceId:"kael",featureId:"specie-"+species+(species==="hadozee"?"-schivata-hadozee":"-resistenza-della-pietra")};
+}
+for(const species of speciesReducers){
+  test("C5 · "+species+" · anteprima obsoleta, reazione e danno già corretto",async()=>{
+    const params=reducer(species);
+    await damage("kael",8);
+    await waitForHistoryCount(1);
+    const stale=await classFeatureRuntime.previewSpeciesHpTrait(params);
+    await damage("kael",6);
+    await waitForHistoryCount(2);
+    const correct=expectedDamage=>classFeatureRuntime.applySpeciesHpTrait({...params,damage:6,value:7,expectedDamage});
+    await assert.rejects(correct(stale.revision),/cambiat/);
+    const current=await classFeatureRuntime.previewSpeciesHpTrait(params);
+    await correct(current.revision);
+    const entries=await waitForHistoryCount(3);
+    assert.equal(metaOf("kael").hp,32);
+    assert.equal(entries.at(-1).payload.speciesTrait.damageEntryId,current.lastDamage.entryId);
+    assert.ok((await classFeatureRuntime.previewSpeciesHpTrait(params)).corrected);
+    await assert.rejects(correct(current.revision));
+    await history.undoHistoryThrough(entries.at(-1).id,{sceneEpoch:currentSceneEpoch()});
+    assert.equal(metaOf("kael").hp,26);
+    assert.equal((await classFeatureRuntime.previewSpeciesHpTrait(params)).lastDamage.amount,6);
+  });
+  test("C5 · "+species+" · manuale senza Cronologia",async()=>{
+    const params=reducer(species);
+    metaOf("kael").hp=19;
+    const context=await classFeatureRuntime.previewSpeciesHpTrait(params);
+    assert.equal(context.lastDamage,null);
+    await classFeatureRuntime.applySpeciesHpTrait({...params,damage:4,value:7,expectedDamage:context.revision});
+    await waitForHistoryCount(1);
+    assert.equal(metaOf("kael").hp,23);
+    await assert.rejects(classFeatureRuntime.applySpeciesHpTrait({...params,damage:4,value:7}));
+  });
+}
+for(const [hp,temp,amount,roll,expected] of [[19,2,3,7,[19,5]],[16,0,8,7,[19,4]]]){
+  test("C5 · "+amount+" danni con PF temporanei e ferite preesistenti",async()=>{
+    const params=reducer("hadozee");
+    const m=metaOf("kael");m.hp=19;m.tempHp=5;
+    effects.requireAppliedEffectsMutation(await effects.runEffectsMutation([{type:"hp:set",updates:[{
+      itemId:"kael",hp,hpMax:m.hpMax,tempHp:temp,hpIntent:{mode:"damage",amount,eventId:"attack"}}]}],
+      {kind:"hp",label:"riservato al GM",targetIds:["kael"]}));
+    await waitForHistoryCount(1);
+    const preview=await classFeatureRuntime.previewSpeciesHpTrait(params);
+    assert.equal(preview.lastDamage?.amount,amount);
+    assert.doesNotMatch(JSON.stringify(preview),/riservato/);
+    await classFeatureRuntime.applySpeciesHpTrait({...params,value:roll,damage:amount,expectedDamage:preview.revision});
+    const [,entry]=await waitForHistoryCount(2);
+    assert.deepEqual([metaOf("kael").hp,metaOf("kael").tempHp],expected);
+    await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+    assert.deepEqual([metaOf("kael").hp,metaOf("kael").tempHp??0],[hp,temp]);
+  });
+}
+
+test("C5 · reazione già spesa su un colpo precedente e conferma concorrente",async()=>{
+  const params=reducer("hadozee");
+  await damage("kael",6);
+  await waitForHistoryCount(1);
+  const review=await classFeatureRuntime.previewSpeciesHpTrait(params);
+  const apply=()=>classFeatureRuntime.applySpeciesHpTrait({...params,value:5,expectedDamage:review.revision});
+  const responses=await Promise.allSettled([apply(),apply()]);
+  assert.equal(responses.filter(r=>r.status==="fulfilled").length,1);
+  await waitForHistoryCount(2);
+  assert.equal(metaOf("kael").hp,39);
+  await damage("kael",5);
+  await waitForHistoryCount(3);
+  await assert.rejects(classFeatureRuntime.applySpeciesHpTrait({...params,value:5}),/Reazione già usata/);
+  assert.equal(metaOf("kael").hp,34);
+});
+
+test("C5 · a zero servono i danni effettivi anche oltre i PF residui",async()=>{
+  const params=reducer("hadozee");
+  metaOf("kael").hp=5;
+  await damage("kael",12);
+  await waitForHistoryCount(1);
+  const review=await classFeatureRuntime.previewSpeciesHpTrait(params);
+  assert.ok(review.lastDamage.needsTotal);
+  await assert.rejects(classFeatureRuntime.applySpeciesHpTrait({...params,value:4}));
+  await classFeatureRuntime.applySpeciesHpTrait({...params,damage:12,value:4});
+  assert.equal(metaOf("kael").hp,0);
+  assert.ok(conditionNames("kael").includes("Reazione usata"));
+});
+test("C5 · non si reagisce da storditi",async()=>{
+  const params=reducer("hadozee");
+  metaOf("kael").conditions.instances.push({id:"s",condition:"Stordito",active:true});
+  await assert.rejects(classFeatureRuntime.applySpeciesHpTrait({...params,damage:8,value:6}));
+});
+test("C5 · la riduzione conserva la fonte dei PF temporanei rimasti",async()=>{
+  const params=reducer("hadozee");
+  const m=metaOf("kael");m.tempHp=5;m.tempHpSource="pill";
+  effects.requireAppliedEffectsMutation(await effects.runEffectsMutation([{type:"hp:set",updates:[{
+    itemId:"kael",hp:m.hp,hpMax:m.hpMax,tempHp:2,hpIntent:{mode:"damage",amount:3,eventId:"attack"}}]}],
+    {kind:"hp",targetIds:["kael"]}));
+  await waitForHistoryCount(1);
+  await classFeatureRuntime.applySpeciesHpTrait({...params,value:6});
+  assert.equal(metaOf("kael").tempHpSource,"pill");
+});

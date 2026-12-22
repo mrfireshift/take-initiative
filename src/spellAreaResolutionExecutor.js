@@ -514,7 +514,7 @@ function spellPrimaryHitDefenseRows(hp, primaryHit, item) {
   });
 }
 
-function hpEntries({ command, items, allItems = items, spell, prismaticSprayPlan = null }) {
+function hpEntries({ command, items, allItems = items, spell, prismaticSprayPlan = null, prevented = [] }) {
   if (spell?.id === PRISMATIC_SPRAY_SPELL_ID && prismaticSprayPlan) {
     return prismaticSprayHPEntries(items, prismaticSprayPlan, command?.hp?.ignoredDefenses, command?.hp?.resistanceBypass);
   }
@@ -654,7 +654,12 @@ function hpEntries({ command, items, allItems = items, spell, prismaticSprayPlan
         ...(reactionRecords.length ? { reactionRecords } : {}),
       };
     })
-    .filter((entry) => entry.change.changed || resolveSharedHpGroup(allItems, entry.item.id).memberIds?.length > 1);
+    .filter((entry) => {
+      if(entry.change.changed || resolveSharedHpGroup(allItems,entry.item.id).memberIds?.length>1) return true;
+      // Preserve the record of a full reduction without manufacturing a zero-value HP write.
+      for(const row of entry.reactionRecords || []) if(["stone-endurance","hadozee-dodge"].includes(row.reactionId)) prevented.push(row);
+      return false;
+    });
 }
 
 // CAP-HP-BRANCH (hpBranchSpellRules.js): for each creature, the pills and the death its hit points decide, read
@@ -2579,8 +2584,9 @@ async function buildPlan(command, runtime) {
     effectOperations.push(...foe.operations);
     effectSubjectIds.push(casterId);
   }
+  const prevented=[];
   const entries = hpEntries({
-    command,
+    command,prevented,
     allItems,
     items: teleportHPItems,
     spell,
@@ -2898,7 +2904,7 @@ async function buildPlan(command, runtime) {
     prismaticSprayPlan: resolution.prismaticSpray || null,
     // CAP-CLEANSE: what the GM still has to do (Dispel Magic's spells above its limit, a construct Heal leaves).
     zoneResourceSideEffects: zoneResource?.sideEffects || [],
-    reactionRecords: [...reactionHp.records, ...entries.flatMap((entry) => entry.reactionRecords || [])],
+    reactionRecords: [...reactionHp.records, ...prevented, ...entries.flatMap((entry) => entry.reactionRecords || [])],
     notes: [
       ...(cleanse?.notes || []),
       ...(stabilize?.notes || []),

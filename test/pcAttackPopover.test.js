@@ -3002,3 +3002,30 @@ test("C4 · a zero entrambe le alternative sono proposte senza spesa e spariscon
   await f.itemsChanged();
   assert.equal(offer.hidden,true);
 });
+
+test("C5 · il secondo danno invalida la bozza, si conferma solo la nuova anteprima",async()=>{
+  const card={characterBuild:[{classId:"guerriero",level:5}],species:{id:"hadozee"},quickActions:[sword]};
+  let amount=8;
+  const calls=[];
+  const featureRuntime={
+    previewSpeciesHpTrait:async()=>({revision:"d"+amount,lastDamage:{amount,entryId:"e"+amount,label:"Segreto GM"}}),
+    applySpeciesHpTrait:async params=>{calls.push(params);return {};},
+  };
+  const f=fixture({card,attacker:{initiativeCard:card,hp:32},featureRuntime,turnState:ownTurn});
+  await f.controller.ready; await tick(); await openFeatures(f); await pickFeatureRow(f,"Schivata hadozee");await tick();
+  const button=f.$("pc-attack-launch-button");
+  const area=f.$("pc-attack-launch");
+  const fill=async value=>{const input=area.querySelectorAll("input")[0];input.value=value;await input.emit("input");await tick();};
+  assert.match(textOf(area),/Cronologia.*8 danni/);
+  assert.doesNotMatch(textOf(area),/Segreto/);
+  await fill("6");assert.equal(button.disabled,false);
+  amount=4;
+  f.items[0].metadata[META].hp=28;
+  await f.itemsChanged();await tick();
+  assert.match(textOf(area),/Cronologia.*4 danni/);
+  assert.equal(button.disabled,true);
+  assert.equal(calls.length,0);
+  await fill("7");
+  await button.click();await tick();
+  assert.deepEqual(calls,[{sourceId:"aria",featureId:"specie-hadozee-schivata-hadozee",damage:4,value:7,expectedDamage:"d4"}]);
+});

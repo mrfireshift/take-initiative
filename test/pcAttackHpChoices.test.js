@@ -86,3 +86,21 @@ for(const feature of lot("C4")) test("C4 · "+feature.id,()=>{
     assert.ok(sample(feature,{card,meta:{...meta,conditions:{instances:[]}}}).form.disabledReason);
   }
 });
+
+for(const feature of lot("C5")) test("C5 · "+feature.id,()=>{
+  const damagePreview={revision:"p",lastDamage:{entryId:"e",amount:6}};
+  const {form,send,entry}=sample(feature,{damagePreview});
+  assert.equal(entry.mode,"activate");
+  assert.equal(form.kind,"choice");
+  assert.match(form.note,/Cronologia.*6/);
+  assert.ok(send().error);
+  assert.ok(send({value:20}).error);
+  const x=send({value:7});
+  assert.equal(x.fn,"applySpeciesHpTrait");
+  assert.deepEqual(x.params,{sourceId:"pg",featureId:feature.id,value:7,damage:6,expectedDamage:"p"});
+  const manual=sample(feature,{damagePreview:{lastDamage:null,revision:"m"}});
+  assert.ok(manual.send({value:6}).error);
+  assert.equal(manual.send({value:6,damage:8}).params.damage,8);
+  assert.ok(sample(feature,{damagePreview,reaction:{inCombat:true,used:true}}).form.disabledReason);
+  assert.ok(sample(feature,{damagePreview:{corrected:true}}).form.disabledReason);
+});

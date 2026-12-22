@@ -370,3 +370,14 @@ test("Cutting Words on a two-creature cast: the roll reduced for both, before th
   assert.ok(Object.values(meta("bard").classFeatureState?.resources || {}).every((pool) => pool.current === undefined || pool.current === pool.maximum),
     "the die is back");
 });
+
+for(const amount of [6,12]) test("C5 · Schivata su incantesimo, "+amount+" danni, traccia anche se azzerati",async()=>{
+  const card={characterBuild:[{classId:"guerriero",level:5}],species:{id:"hadozee"}};
+  await resetScene([token(CASTER,30,30),token("vex",30,30,{attitude:"pc",initiativeCard:card})]);
+  const reaction={reactionId:"hadozee-dodge",featureId:"specie-hadozee-schivata-hadozee",reactorId:"vex",
+    targetId:"vex",reactorName:"Vex",amount:6};
+  await cast("blight",4,{vex:"failed"},{amount,damageReactions:[reaction]});
+  assert.equal(meta("vex").hp,36-amount);
+  const {speciesDamageReview}=await import("../src/speciesHpTraitCore.js");
+  assert.ok(speciesDamageReview(await history.getHistoryEntries(),"vex",meta("vex")).corrected);
+});

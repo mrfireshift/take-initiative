@@ -929,6 +929,7 @@ async function launchSpeciesHpTrait(feature, targetIds) {
   let damage = "";
   let hit = true;
   let hitDice = "";
+  let expectedDamage;
   const dice = spec.kind === "heal" ? speciesHealDice(spec, profile) : null;
   if (dice) value = await ask(`Totale di ${dice.label} (${dice.min}–${dice.max})`, { min: dice.min, max: dice.max });
   // Lot F5-2 of docs/STUDIO_TALENTI.md: Healer's cure, the target's Hit Dice when its sheet has none.
@@ -939,11 +940,13 @@ async function launchSpeciesHpTrait(feature, targetIds) {
     if (hit === null) throw { cancelled: true };
   }
   if (spec.kind === "reduce") {
-    value = await ask(`Totale tirato (${speciesReductionHint(spec, profile)})`);
-    const { lastDamage } = await previewSpeciesHpTrait({ sourceId: item.id, featureId: feature.id });
-    if (!lastDamage) damage = await ask("Danni subiti");
+    const { lastDamage, revision, corrected } = await previewSpeciesHpTrait({ sourceId: item.id, featureId: feature.id });
+    if(corrected) throw new Error("Riduzione già registrata su questo danno.");
+    expectedDamage=revision;
+    value = await ask((lastDamage?"Cronologia · "+lastDamage.amount+" danni. ":"")+`Totale tirato (${speciesReductionHint(spec, profile)})`);
+    if (!lastDamage || lastDamage.needsTotal) damage = await ask("Danni subiti prima del limite a 0 PF");
   }
-  await applySpeciesHpTrait({ sourceId: item.id, featureId: feature.id, targetIds, value, damage, hit, hitDice });
+  await applySpeciesHpTrait({ sourceId: item.id, featureId: feature.id, targetIds, value, damage, hit, hitDice, expectedDamage });
 }
 
 // The list a launch starts from and its status line: the spellbook, the quick actions or the attacks.
@@ -3068,8 +3071,16 @@ function buildSpeciesHpTraitControls(feature, state, active = []) {
     const info = note("Ultimi danni: ricerca nella cronologia…");
     const rollInput = numberField(`Riduzione (${hint})`, { min: 1, placeholder: hint });
     const damageInput = numberField("Danni subiti", { min: 1 });
-    void previewSpeciesHpTrait({ sourceId: item.id, featureId: feature.id }).then(({ lastDamage }) => {
-      if (lastDamage) {
+    let expectedDamage;
+    void previewSpeciesHpTrait({ sourceId: item.id, featureId: feature.id }).then(({ lastDamage, revision, corrected }) => {
+      if(corrected){
+        damageInput.disabled=rollInput.disabled=true;
+        info.textContent="Riduzione già registrata su questo danno.";
+        return;
+      }
+      expectedDamage=revision;
+      if(lastDamage?.needsTotal) info.textContent="Indica il danno totale prima del limite a 0 PF.";
+      else if (lastDamage) {
         damageInput.value = String(lastDamage.amount);
         damageInput.disabled = true;
         info.textContent = `Ultimi danni dalla cronologia: ${lastDamage.amount} (PF ${lastDamage.beforeHP} → ${lastDamage.afterHP}).`;
@@ -3077,10 +3088,12 @@ function buildSpeciesHpTraitControls(feature, state, active = []) {
         info.textContent = "Ultimi danni non trovati nella cronologia: inseriscili a mano.";
       }
     }).catch(() => {
-      info.textContent = "Inserisci i danni subiti.";
+      info.textContent = "Cronologia non disponibile. Riapri la capacità.";
     });
-    apply("Riduci", "Restituisce i PF della riduzione e spende l'uso",
-      () => ({ value: rollInput.value, damage: damageInput.value }), `${feature.name}: danni ridotti.`);
+    apply("Riduci", "Restituisce i PF della riduzione e spende l'uso",()=>{
+      if(expectedDamage===undefined) throw new Error(info.textContent);
+      return {value:rollInput.value,damage:damageInput.value,expectedDamage};
+    }, `${feature.name}: danni ridotti.`);
   }
   return controls;
 }

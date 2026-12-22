@@ -129,7 +129,7 @@ import {
 } from "./groupRestCore.js";
 import { spellbookPreparation } from "./spellbookCatalog.js";
 import { getHistoryEntries } from "./history.js";
-import { planSpeciesHpTrait, SPECIES_HP_TRAIT_KINDS, speciesHpTraitAmount, speciesLastDamageTaken } from "./speciesHpTraitCore.js";
+import { planSpeciesHpTrait, SPECIES_HP_TRAIT_KINDS, speciesHpTraitAmount, speciesDamageReview, speciesReductionRange, reductionBlocker } from "./speciesHpTraitCore.js";
 import { planSpeciesTeleport } from "./speciesTeleportCore.js";
 import { normalizeEffectSaveReminders } from "./effectSaveReminderCore.js";
 import { linkCompanion } from "./rangerCompanionBond.js";
@@ -1399,6 +1399,7 @@ function speciesTraitSpent(feature, profile, beforeState, afterState) {
 // give back the damage just taken, read from the history when nothing changed the HP since (else entered by the GM).
 // Shifting gives its temporary hit points with its pill, in activateClassFeature.
 async function applySpeciesHpTraitResolved({
+  expectedDamage,
   feature,
   sourceItem,
   profile,
@@ -1424,9 +1425,19 @@ async function applySpeciesHpTraitResolved({
   if (!currentSource || !targetItem) throw classFeatureError("target-required");
   const sourceMeta = currentSource.metadata?.[META_KEY] || {};
   const targetMeta = targetItem.metadata?.[META_KEY] || {};
-  const lastDamage = spec.kind === SPECIES_HP_TRAIT_KINDS.REDUCE
-    ? speciesLastDamageTaken(await getHistoryEntries().catch(() => []), targetId, Number(targetMeta.hp))
-    : null;
+  const review = spec.kind === SPECIES_HP_TRAIT_KINDS.REDUCE
+    ? speciesDamageReview(await getHistoryEntries(),targetId,targetMeta) : null;
+  const lastDamage=review?.lastDamage;
+  if(review){
+    if(review.corrected) throw new Error("Riduzione già registrata su questo danno.");
+    if(expectedDamage!==undefined && expectedDamage!==review.revision)
+      throw new Error("Danno cambiato. Ricontrolla l’anteprima.");
+    const blocker=reductionBlocker(targetMeta,lastDamage);
+    if(blocker) throw new Error(blocker);
+    const range=speciesReductionRange(spec,profile);
+    if(range && (Number(value)<range.min || Number(value)>range.max))
+      throw new Error("Totale della riduzione fuori intervallo.");
+  }
   if (spec.kind === SPECIES_HP_TRAIT_KINDS.REDUCE && !lastDamage && Number(targetMeta.hp) <= 0) {
     throw new Error(`${feature.name}: a 0 PF, senza gli ultimi danni nella cronologia, correggi i PF a mano.`);
   }
@@ -1436,7 +1447,8 @@ async function applySpeciesHpTraitResolved({
     targetMeta,
     targetName: targetItem.name,
     value,
-    damage: lastDamage ? lastDamage.amount : damage,
+    damage: lastDamage && !lastDamage.needsTotal ? lastDamage.amount : damage,
+    lastDamage,
     hit,
     // Lot F5-2 of docs/STUDIO_TALENTI.md: the target's Hit Dice written by the GM (Healer's cure).
     hitDice,
@@ -1472,11 +1484,12 @@ async function applySpeciesHpTraitResolved({
     actor: { id: sourceItem.id, name: sourceName },
     target: { id: targetId, name: targetName },
     detail: plan.detail,
-    ...(lastDamage ? { damageFrom: "history" } : {}),
+    ...(lastDamage ? { damageFrom:"history",damageEntryId:lastDamage.entryId } : review?{damageFrom:"manual"}:{}),
     spent: speciesTraitSpent(feature, profile, beforeState, activation.state),
   };
   const kind = hpChanged ? SPECIES_HP_TRAIT_HISTORY_KIND : "class-feature";
   const reaction = classFeatureReactionSpend(feature, currentSource, turnState.state);
+  if(review && reaction.alreadyUsed) throw new Error("Reazione già usata in questo round.");
   const mutation = await runEffectsMutation(
     [...(hpChanged ? [{
       type: "hp:set",
@@ -1485,6 +1498,7 @@ async function applySpeciesHpTraitResolved({
         hp: change.afterHP,
         hpMax: change.hpMax,
         tempHp: change.afterTempHp,
+        ...(review && targetMeta.tempHpSource?{tempHpSourceId:targetMeta.tempHpSource}:{}),
         hpIntent: { mode: plan.mode, amount: plan.amount, eventId: instanceId },
         expectedHP: metadataFieldExpectation(targetMeta, "hp"),
         expectedHPMax: metadataFieldExpectation(targetMeta, "hpMax"),
@@ -1498,6 +1512,8 @@ async function applySpeciesHpTraitResolved({
       metadataPatches: [{
         id: sourceItem.id,
         fields: {
+          ...(review?{tempHp:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"tempHp")},
+            conditions:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"conditions")}}:{}),
           [CLASS_FEATURE_STATE_FIELD]: {
             mode: "set",
             value: activation.state,
@@ -1664,6 +1680,7 @@ export async function applySpeciesTeleport({ sourceId, featureId, targetIds = []
 }
 
 export async function applySpeciesHpTrait({
+  expectedDamage,
   sourceId,
   featureId,
   targetIds,
@@ -1675,7 +1692,7 @@ export async function applySpeciesHpTrait({
 } = {}) {
   const feature = getClassFeatureDefinition(featureId);
   const { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
-  return applySpeciesHpTraitResolved({ feature, sourceItem, profile, targetIds, value, damage, hit, hitDice, sceneEpoch });
+  return applySpeciesHpTraitResolved({ feature, sourceItem, profile, targetIds, value, damage, hit, hitDice, sceneEpoch, expectedDamage });
 }
 
 // The damage a reduction trait would give back now (read from the history), for the card's controls. Reads only.
@@ -1683,8 +1700,8 @@ export async function previewSpeciesHpTrait({ sourceId, featureId } = {}) {
   const feature = getClassFeatureDefinition(featureId);
   if (feature?.hpTrait?.kind !== SPECIES_HP_TRAIT_KINDS.REDUCE) return { lastDamage: null };
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
-  const hp = Number(sourceItem?.metadata?.[META_KEY]?.hp);
-  return { lastDamage: speciesLastDamageTaken(await getHistoryEntries().catch(() => []), sourceId, Number.isFinite(hp) ? hp : null) };
+  if(!sourceItem) throw new Error("Personaggio non disponibile.");
+  return speciesDamageReview(await getHistoryEntries(),sourceId,sourceItem.metadata?.[META_KEY]);
 }
 
 export async function purifyClassFeatureSpell({

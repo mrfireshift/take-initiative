@@ -1,8 +1,8 @@
-import { planSpeciesHpTrait, speciesHpTraitAmount, speciesHealDice } from "./speciesHpTraitCore.js";
+import { planSpeciesHpTrait, speciesHpTraitAmount, speciesHealDice, speciesReductionRange, speciesReductionHint, reductionBlocker } from "./speciesHpTraitCore.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { RELENTLESS_RAGE_FEATURE_ID, rageSaveDC } from "./classFeatureReminderCore.js";
 import { pcNoOpportunitySpec } from "./pcAttackTurnActionViaCore.js";
-import { choiceForm, endForm, invalid, oneTarget, selectChoice, spentPool, totalField } from "./pcAttackChoiceFields.js";
+import { choiceForm, endForm, invalid, oneTarget, reactionBlock, selectChoice, spentPool, totalField } from "./pcAttackChoiceFields.js";
 
 export function hpChoices(feature,state,context) {
   const {id,hpTrait:spec}=feature;
@@ -23,6 +23,23 @@ export function hpChoices(feature,state,context) {
     return choiceForm("Resta a 1 PF",[],"Solo quando scendi a 0 PF senza morire sul colpo. Spendi un uso.",
       (_,sourceId)=>({fn:"applySpeciesHpTrait",params:{sourceId,featureId:id},done:"Tenacia applicata."}),
       {hpOffer:feature.name,disabledReason:spent || plan.blocker || ""});
+  }
+  if(spec.kind==="reduce"){
+    const review=context.damagePreview;
+    const known=review?.lastDamage;
+    const range=speciesReductionRange(spec,card);
+    const fixed=known && !known.needsTotal;
+    const reason=spent || reactionBlock(context.reaction) || review?.error || reductionBlocker(meta,known)
+      || (!review?"Lettura della Cronologia…":review.corrected?"Riduzione già registrata su questo danno.":
+        !known && meta.hp===0?"A 0 PF serve il danno in Cronologia.":!range?"Completa la scheda.":"");
+    const fields=reason?[]:[...(fixed?[]:[totalField("damage",known?"Danni totali prima del limite a 0 PF":"Danni già subiti al tavolo",known?.amount || 1,9999)]),
+      totalField("value","Totale "+speciesReductionHint(spec,card),range.min,range.max)];
+    return choiceForm("Riduci danni",fields,
+      (known?"Cronologia · "+(fixed?"":"almeno ")+known.amount+" danni. ":reason?"":"Inserisci i danni già sottratti ai PF. ")+
+        "Usa la reazione solo se non hai già ridotto il colpo prima di registrarlo.",
+      (v,sourceId)=>({fn:"applySpeciesHpTrait",params:{sourceId,featureId:id,damage:fixed?known.amount:Number(v.damage),
+        value:Number(v.value),expectedDamage:review.revision},done:"Riduzione registrata."}),
+      {disabledReason:reason,resetOnTurn:["damage","value"]});
   }
   if(spec.kind==="heal"){
     const dice=speciesHealDice(spec,card);
