@@ -2807,3 +2807,26 @@ test("B1 · Arma Consacrata senza armi apre la capacità corretta e conserva la 
   assert.deepEqual(runtime.calls,[]);
   f.controller.destroy();
 });
+
+test("B2 · la verifica di Abiurare è legata al bersaglio e non spende",async()=>{
+  const id="paladino-giuramento-di-vendetta-incanalare-divinita-abiurare-nemico";
+  const card={characterBuild:[{classId:"paladino",subclassId:"paladino-giuramento-di-vendetta",level:5}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[id],quickActions:[sword]};
+  const uses=[];
+  const featureRuntime={inspectAbjuration:async(item,profile,[id])=>({id,immune:true,label:"Immune"}),
+    activateClassFeature:async p=>{uses.push(p);}};
+  const f=fixture({card,attacker:{initiativeCard:card},featureRuntime});
+  await f.controller.ready; await tick(); await openFeatures(f); await pickFeatureRow(f,"Abiurare Nemico");
+  const button=f.$("pc-attack-launch-button");
+  await f.select(["ghoul"]);
+  await button.click(); await tick();
+  assert.equal(uses.length,0);
+  assert.equal(button.textContent,"Conferma e spendi");
+  await f.select(["imp"]);
+  assert.equal(button.textContent,"Verifica bersaglio");
+  await button.click(); await tick();
+  const field=f.$("pc-attack-launch").querySelectorAll("select")[0];
+  field.value="immune"; await field.emit("change"); await tick();
+  await button.click(); await tick();
+  assert.deepEqual(uses,[{sourceId:"aria",featureId:id,choiceId:"immune",targetIds:["imp"]}]);
+});

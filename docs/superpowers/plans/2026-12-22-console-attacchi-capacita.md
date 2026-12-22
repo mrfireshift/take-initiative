@@ -232,9 +232,11 @@ Build Owlbear e VTT riuscite, con avvisi di Vite sugli import e sulle dimensioni
 
 **Prove** `runeKnight.test.js`, `paladinAncients.test.js`, `paladinVengeance.test.js`, `rangerFey.test.js`.
 
-- [ ] **Prima della modifica** — Senza esito esplicito il comando deve restare inattivo. Runa della Pietra richiede runeSave, Collera della Natura vineSave, Scambio Seducente twistSave e il primo soggetto, Abiurare Nemico la verifica preventiva.
-- [ ] **Intervento** — Usare inspectAbjuration e choiceId per successo, fallimento o immunità. Mantenere bersaglio di turno della runa, distinzione tra i soggetti di Scambio e conferma del bersaglio dopo la verifica. Tradurre pulsante per pulsante gli esiti della scheda.
-- [ ] **Verifica e commit B2** — Provare fallimento, successo, immunità applicabile, reazione già usata e cambio selezione. Su successo spendere ciò che è previsto senza imporre l’effetto di un fallimento.
+- [x] **Prima della modifica** — Senza esito esplicito il comando deve restare inattivo. Runa della Pietra richiede runeSave, Collera della Natura vineSave, Scambio Seducente twistSave e il primo soggetto, Abiurare Nemico la verifica preventiva.
+- [x] **Intervento** — Usare inspectAbjuration e choiceId per successo, fallimento o immunità. Mantenere bersaglio di turno della runa, distinzione tra i soggetti di Scambio e conferma del bersaglio dopo la verifica. Tradurre pulsante per pulsante gli esiti della scheda.
+- [x] **Verifica e commit B2** — Provare fallimento, successo, immunità applicabile, reazione già usata e cambio selezione. Su successo spendere ciò che è previsto senza imporre l’effetto di un fallimento.
+
+**Esito** — 305 prove mirate per host e prova del cambio di selezione nel pannello. Suite complete senza errori (8.351 superate su Owlbear, 8.359 su VTT) e build riuscite. In assenza dei comandi del Paladino la verifica di Abiurare e il successo di Collera si fermano prima di spendere. Le prove complete da B2 usano una copia isolata con il runner Windows a gruppi già presente nello sviluppo locale.
 
 ### B3 · Incanalare Divinità su più bersagli · 4 voci
 

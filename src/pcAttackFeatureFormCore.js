@@ -1,4 +1,5 @@
 import { pcAttackFeatureSpellForm } from "./pcAttackFeatureSpellCore.js";
+import { featureChoices, choiceRequest, missingChoice } from "./pcAttackFeatureChoices.js";
 import { weaponForm } from "./pcAttackFeatureWeaponCore.js";
 import { camouflageLabel } from "./rangerCamouflage.js";
 import { UNSTABLE, CONTROLLED, controlledError, WILD_SURGE, BOLSTER, bolsterChoice, bolsterOptions } from "./barbarianWild.js";
@@ -219,6 +220,8 @@ const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
 // spellSlots: the actor's slots (spellSlotStatus's rows), for Font of Magic's conversions; without them every level is
 // offered, as before.
 export function pcAttackFeatureForm(feature, state = {}, options = {}) {
+  const choice=feature && featureChoices(feature,state,options);
+  if(choice) return choice;
   const spell = pcAttackFeatureSpellForm(feature, options);
   if (!spell) return baseFeatureForm(feature, state, options);
   if (spell.kind !== "effect") return spell;
@@ -235,7 +238,7 @@ export function pcAttackWeaponHint(feature, quickActions) {
 }
 
 export function missingFeatureChoice(form, values = {}) {
-  return form.fields?.find(field=>field.required && !field.options.some(o=>o.value && o.value===String(values[field.id] ?? "")));
+  return missingChoice(form,values);
 }
 
 function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild = [], abilityModifiers, card, quickActions = card?.quickActions || [], reaction = {}, spellSlots }) {
@@ -458,6 +461,7 @@ function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild =
 // message. targetIds: the map selection (when the feature takes one); spell: the target's spell chosen.
 export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = "", targetIds } = {}) {
   if (!feature || !form || ["reference","manual","sheet"].includes(form.kind)) return { error: "Capacità non disponibile." };
+  if (form.kind==="choice") return choiceRequest(form,values,sourceId,targetIds);
   if (form.kind==="activate" && (feature.id===SHARPEN || feature.id===SACRED_WEAPON)) {
     if (form.disabledReason) return {error:form.disabledReason};
     const missing = missingFeatureChoice(form,values);

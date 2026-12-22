@@ -2071,8 +2071,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // The values the GM entered, by feature: they survive a re-render (a live update, another entry and back).
   const draftsByActor=new Map();
   let featureValues=new Map();
+  let inspection=null;
   const featureForm=entry=>pcAttackFeatureForm(getClassFeatureDefinition(entry.featureId),presentation?.featureState || {},
-    {sourceId,grantSpell:featureValues.get(entry.featureId)?.grantSpell,card:presentation?.item?.metadata?.[META_KEY]?.initiativeCard,
+    {sourceId,inspection,values:featureValues.get(entry.featureId) || {},turnState:presentation?.turnState,
+      creatures:presentation?.targets,meta:presentation?.item?.metadata?.[META_KEY],selectedItems,
+      grantSpell:featureValues.get(entry.featureId)?.grantSpell,card:presentation?.item?.metadata?.[META_KEY]?.initiativeCard,
       resources:presentation?.item?.metadata?.[META_KEY]?.classFeatureState?.resources,
       canCamouflage:canCamouflage(presentation?.item),characterBuild:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild || [],
       abilityModifiers:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.abilityModifiers,
@@ -2176,7 +2179,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         control=node("input");control.type="checkbox";
         if(values[field.id]===undefined) values[field.id]=false;
         control.checked=values[field.id]===true;
-        control.addEventListener("change",()=>{values[field.id]=control.checked;});
+        control.addEventListener("change",()=>{values[field.id]=control.checked;if(form.kind==="choice") renderLaunch();});
         row.append(control,node("span",field.label,"feature-field-label"));
       } else if(field.type==="spell-text") {
         control=node("input","","field");control.type="text";control.autocomplete="off";control.spellcheck=false;
@@ -2191,7 +2194,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         if(Number.isFinite(field.max)) control.max=String(field.max);
         if(values[field.id]===undefined) values[field.id]=field.value ?? "";
         control.value=values[field.id];
-        control.addEventListener("input",()=>{values[field.id]=control.value.trim();});
+        control.addEventListener("input",()=>{values[field.id]=control.value.trim();if(field.required) renderLaunch();});
       } else if(field.type==="target-spell") {
         const {item,spells}=purifyTarget();
         control=node("select","","inline-select");
@@ -2215,7 +2218,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
           else syncShown();
         });
       }
-      control.disabled=control.disabled || busy || launchBusy || invalidated || (blocked && field.id!=="grantSpell");
+      control.disabled=control.disabled || busy || launchBusy || invalidated || (blocked && field.id!=="grantSpell" && form.kind!=="choice");
       // The number already there (Lay on Hands' 1) is replaced by typing.
       if(field.type==="number") control.addEventListener("focus",()=>{control.select?.();});
       if(field.type!=="checkbox") row.append(control);
@@ -2242,6 +2245,52 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       marginThreshold:12,hidePaper:true}).catch(error=>setStatus(String(error?.message || error),"error"));
   }
   // Usa / Attiva / Disattiva / Termina: the runtime call the sheet makes, with the targets selected on the map.
+  // Bind the confirmation to the actor, turn and targets shown when the GM pressed the button.
+  async function runChoice(entry,definition,form) {
+    const actor=sourceId, operation=lifecycle.capture(), turn=currentInitiativeTurnKey(presentation.turnState);
+    const current=()=>lifecycle.isCurrent(operation) && actor===sourceId && currentEntry()?.key===entry.key && !invalidated;
+    const values={...featureValues.get(entry.featureId)};
+    const filter=ids=>[...new Set((ids || []).filter(id=>form.includeSource || id!==actor))].sort();
+    const shown=filter(selectedItems.map(item=>item.id));
+    const readTargets=async()=>{
+      if(!form.selectionTargets) return [];
+      const ids=filter(await api.player.getSelection());
+      if(JSON.stringify(ids)!==JSON.stringify(shown)) throw new Error("Selezione cambiata. Controlla i bersagli.");
+      return ids;
+    };
+    launchBusy=true;launchSignature="";renderLaunch();
+    try {
+      const runtime=overrides.featureRuntime || await import("./classFeatureRuntime.js");
+      const [item]=await api.scene.items.getItems([actor]);
+      const card=item?.metadata?.[META_KEY]?.initiativeCard;
+      if(!card || !getEnabledClassFeatures(card).some(f=>f.id===entry.featureId)) throw new Error("Capacità non più disponibile.");
+      const targetIds=await readTargets();
+      if(!current()) return;
+      const request=pcAttackFeatureRequest(definition,form,values,{sourceId:actor,targetIds});
+      if(request.error) throw new Error(request.error);
+      if(request.needsVines && request.params.vineSave==="passed" && definition.quickActionEligible!==false)
+        throw new Error("Questa versione del Paladino non gestisce ancora il TS superato.");
+      if(request.fn==="inspectAbjuration" || request.inspection) {
+        if(!runtime.inspectAbjuration) throw new Error("Verifica non disponibile in questa versione del Paladino.");
+        const check=await runtime.inspectAbjuration(item,card,targetIds);
+        await readTargets();
+        if(!current()) return;
+        if(!request.inspection || check.id!==request.inspection.id || check.immune!==request.inspection.immune) {
+          inspection=check;featureValues.delete(entry.featureId);
+          setStatus(check.label);return;
+        }
+      }
+      if(turn!==currentInitiativeTurnKey(presentation.turnState)) throw new Error("Turno cambiato. Ricontrolla la capacità.");
+      const result=await (request.args?runtime[request.fn](...request.args):runtime[request.fn](request.params));
+      if(!current()) return;
+      inspection=null;featureValues.delete(entry.featureId);
+      setStatus(request.done || definition.name+" · confermato.","ok");
+      rememberEntry(entry.key);
+    } catch(error) {
+      if(current() && !error?.cancelled) setStatus(String(error?.message || error),"error");
+    } finally {launchBusy=false;launchSignature="";if(!invalidated) renderLaunch();}
+  }
+
   async function runFeature(entry) {
     if(launchBusy || busy || invalidated || entry?.mode!=="activate") return;
     const definition=getClassFeatureDefinition(entry.featureId);
@@ -2253,6 +2302,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     }
     if(form.kind==="wild-magic"){openWildMagicSurge();setStatus(`${entry.label}: scrivi il d100 nel popup.`);return;}
     if(card.blocked) return;
+    if(form.kind==="choice") return runChoice(entry,definition,form);
     const values={...(featureValues.get(entry.featureId) || {})};
     let targetIds;
     if(form.call==="purifyClassFeatureSpell") {
@@ -4182,6 +4232,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(!lifecycle.isCurrent(operation) || sequence!==selectionSequence || invalidated) return;
       selection=bossSelectionTarget(items,sourceId);
       selectedItems=(Array.isArray(items)?items:[]).filter(item=>item?.id);
+      if(inspection) {
+        const ids=selectedItems.filter(i=>i.id!==sourceId);
+        if(ids.length!==1 || ids[0].id!==inspection.id) inspection=null;
+      }
       // Grapple and Shove follow the map selection like the attack, until the outcome is chosen.
       if(launching() && currentEntry()?.mode==="maneuver" && !busy) {
         const next=reconcileBossDraftTarget({targetId:maneuverDraft.targetId || null,locked:!!maneuverDraft.outcome},selection);
@@ -4566,6 +4620,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     retaliationTarget=retaliation;
     void setMinimized(false);
     pendingFollow=null;pendingReady=false;renderFollow();
+    inspection=null;
     draftsByActor.set(sourceId,featureValues);
     featureValues=draftsByActor.get(next) || new Map();
     sourceId=next;actionId="";requestedSpellId="";launchKey="";launchSignature="";

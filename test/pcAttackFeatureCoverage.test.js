@@ -342,3 +342,40 @@ test("B1 · Parata Agile si sceglie sul colpo, Arma Vincolata conserva Richiama"
     assert.equal(pcAttackFeatureRequest(feature,form).params.weaponId,"blade");
   }
 });
+
+function choiceCase(lot,index,options={},state={}) {
+  const {featureId}=audit.filter(r=>r.lot===lot)[index];
+  const feature=getClassFeatureDefinition(featureId),card=profile(feature);
+  const form=pcAttackFeatureForm(feature,state,{sourceId:"pg",card,characterBuild:card.characterBuild,...options});
+  const send=(values={},targetIds=["t"])=>pcAttackFeatureRequest(feature,form,values,{sourceId:"pg",targetIds});
+  return {feature,card,form,send};
+}
+
+test("B2 · esito esplicito, soggetto di turno e doppio TS",()=>{
+  const stone=choiceCase("B2",0,{turnState:{order:["orso"],current:0}});
+  assert.ok(stone.send().error);
+  assert.deepEqual(stone.send({runeSave:"passed"}).params.targetIds,["orso"]);
+  assert.equal(stone.send({runeSave:"failed"}).params.runeSave,"failed");
+  assert.ok(choiceCase("B2",0,{turnState:{order:["pg"]}}).form.disabledReason);
+  const vines=choiceCase("B2",1);
+  assert.ok(vines.send().error);
+  for(const vineSave of ["failed","passed"]) assert.equal(vines.send({vineSave}).params.vineSave,vineSave);
+  const twist=choiceCase("B2",3,{creatures:[{id:"orso"},{id:"t"}]});
+  const v={choiceId:"affascinato",passedById:"orso",twistSave:"passed"};
+  assert.ok(twist.send({...v,passedById:"t"}).error);
+  assert.ok(twist.send({...v,twistSave:""}).error);
+  assert.equal(twist.send(v).params.passedById,"orso");
+  assert.equal(twist.send({...v,twistSave:"failed",passedById:"pg"}).params.twistSave,"failed");
+  assert.ok(choiceCase("B2",3,{reaction:{used:true,inCombat:true}}).form.disabledReason);
+});
+
+test("B2 · Abiurare verifica prima di spendere e rifiuta una selezione cambiata",()=>{
+  assert.equal(choiceCase("B2",2).send().fn,"inspectAbjuration");
+  for(const immune of [true,false]){
+    const {send}=choiceCase("B2",2,{inspection:{id:"t",immune,label:"Ghoul"}});
+    assert.ok(send({choiceId:"immune"},["altro"]).error);
+    assert.ok(send().error);
+    assert.equal(send({choiceId:"immune"}).params.choiceId,"immune");
+    for(const choiceId of ["failed","succeeded"]) assert.equal(!!send({choiceId}).error,immune);
+  }
+});
