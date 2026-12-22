@@ -35,7 +35,7 @@ Il [catalogo](../../data/class-features/ranger_revised_database_finale.json) con
 | RR6 | Completato | Prove complete delle undici opzioni del Cacciatore, comprese reazioni, distanze e tiri separati. |
 | RR7 | Completato | Creazione, recupero e crescita della bestia con statistiche reversibili e nemici condivisi. |
 | RR8 | Completato | Reazione in mischia del compagno che vede il Ranger usare Attacco nel proprio turno, vantaggio ai TS al 7°, Tempesta all’11° e dimezzamento al 15°. |
-| RR9 | Da fare | Privilegi residui di livello 8–20, attivazione, scadenze e limiti per turno. |
+| RR9 | Completato | Privilegi residui di livello 8–20, attivazione, scadenze e limiti per turno. |
 | RR10 | Da fare | Regressioni PHB, multiclasse, importazione, salvataggio, ripristino, prove in entrambi gli host e revisione finale della copertura. |
 
 Ogni lotto ha un commit separato con test mirati, suite e build Owlbear e VTT. I controlli in stanza restano distinti dai test automatici.
@@ -71,6 +71,10 @@ Seleziona un token bestia predisposto dal GM, con PF, modificatori e attacchi or
 ### RR8 · Combattimento della bestia
 
 Registra Attacco sulla console del Ranger, poi seleziona Attacco Coordinato in quella della bestia. Il sistema ricontrolla legame, turno, attacco, portata e reazione. Il GM conferma la visuale. Dal 7° i TS indicano il vantaggio condizionale. All’11° risolvi Tempesta un bersaglio per volta. Al 15° il dimezzamento usa la reazione Schivata Prodigiosa della bestia. Per un token alleato abilita le proposte di reazione dei PNG. [Prove con la console e annullamento](../../test/rangerRevisedAnimalTurn.test.js).
+
+### RR9 · Privilegi di livello 8–20
+
+Passo Veloce e Svanire impegnano l’azione bonus. Svanire ricorda la regola sulle tracce. Nascondersi in Piena Vista richiede di confermare l’immobilità per l’intero turno. In scheda il GM può confrontare la Percezione ridotta di 10 con la Furtività invariata. Il beneficio prosegue se si resta nascosti e immobili e cessa con movimento rilevato, caduta prona o perdita di Nascosto. Il GM rimuove Nascosto in caso di scoperta. Sensi Ferini usa le indicazioni di attacco e la ricerca locale degli invisibili entro 9 m. Sterminatore offre un’unica scelta fra tiro per colpire e danni, contro qualsiasi tipo, una volta nel proprio turno. [Prove sui privilegi avanzati](../../test/rangerRevisedHigh.test.js).
 
 ### Caso di controllo a Barovia
 

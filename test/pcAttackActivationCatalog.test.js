@@ -83,10 +83,10 @@ test("only the activations whose class feature is enabled on the card", () => {
   assert.deepEqual(pcAttackActivationsForCard(enabled).map((activation) => activation.id), ["monaco-colpo-stordente"]);
 });
 
-test("Giant's Might and Foe Slayer are damage riders, not activations", () => {
+test("Giant's Might is a damage rider, Foe Slayer uses its own attack or damage choice", () => {
   const ids = PC_ATTACK_RIDERS.map((rider) => rider.id);
   assert.ok(ids.includes("guerriero-cavaliere-runico-potenza-del-gigante"));
-  assert.ok(ids.includes("ranger-revised-sterminatore-di-nemici"));
+  assert.ok(!ids.includes("ranger-revised-sterminatore-di-nemici"));
 });
 
 test("3B-1: a second creature's die, half the Sneak Attack dice, bonuses to the attack roll", async () => {

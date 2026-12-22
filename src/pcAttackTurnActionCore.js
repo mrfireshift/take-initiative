@@ -21,7 +21,7 @@ import { preySaveNote } from "./rangerSlayerDefense.js";
 import { explorerAdvantage, explorerHint, greaterSaveNote } from "./rangerRevised.js";
 import { assassinView } from "./rogueAssassin.js";
 import { companionOf, PRIMAL_BEAST } from "./rangerCompanionLink.js";
-import { canCamouflage } from "./rangerCamouflage.js";
+import { canCamouflage, revisedHide } from "./rangerCamouflage.js";
 import { etherealNote } from "./rangerHorizon.js";
 import { feralSenses, detectsInvisible, umbralNote } from "./rangerSenses.js";
 import { GHOST_NOTE, ghostWalking } from "./phantom.js";
@@ -206,7 +206,7 @@ export function pcTurnActionBlocker({ commanderId = "", kind = "", sourceItem = 
   if (kind === "hide") {
     if (hasActiveCondition(sourceItem, HIDDEN_CONDITION)) return "È già nascosto.";
     if (camouflage && !canCamouflage(sourceItem)) return "Nascondersi in Piena Vista non disponibile.";
-    if (camouflage && stealthTotal(stealth)===null) return "Inserisci il totale di Furtività prima del +10.";
+    if (camouflage && stealthTotal(stealth)===null) return "Inserisci il totale di Furtività senza modifiche.";
     if (Number.isNaN(stealthTotal(stealth))) return `Furtività: un numero intero da 0 a ${MAX_STEALTH}, o niente.`;
   }
   return "";
@@ -268,10 +268,15 @@ export function buildPcTurnActionMutation({ commanderId = "", kind = "", sourceI
   const appliedAt = bossConditionAppliedAt(turnState);
   const turn = appliedAt?.turnKey ? appliedAt : null;
   const base = kind === "hide" ? stealthTotal(stealth) : null;
-  const total = base!==null && camouflage ? base+10 : base;
+  const revised=camouflage && revisedHide(sourceItem);
+  const total = base!==null && camouflage && !revised ? base+10 : base;
   const pill = actionPill({ kind, sourceItem, targetItem, mode, stealth: total, sourceName });
   if (commanderId && pill?.options?.expiry) pill.options.expiry.actorId=commanderId;
-  if (kind==="hide" && camouflage) {
+  if (kind==="hide" && revised) {
+    pill.options.mechanics={...pill.options.mechanics,camouflage:{base,revised:true}};
+    pill.options.displayLabel+=" · Percezione −10";
+    pill.options.effectDetail+=" Percezione −10 finché resta immobile e nascosto. Il beneficio termina anche se cade prono.";
+  } else if (kind==="hide" && camouflage) {
     pill.options.mechanics={...pill.options.mechanics,camouflage:{base}};
     pill.options.effectDetail+=" Il +10 termina con movimento, azione o reazione.";
   }

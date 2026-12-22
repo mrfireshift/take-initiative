@@ -30,7 +30,7 @@ export const PC_TURN_ACTION_VIAS = Object.freeze({
   "monaco-ki-passo-del-vento": freezeVia(["dash", "disengage"], { note: "Per il turno raddoppia anche la distanza dei salti." }),
   "ranger-revised-passo-veloce": freezeVia(["dash"]),
   "ranger-svanire": freezeVia(["hide"]),
-  "ranger-revised-svanire": freezeVia(["hide"]),
+  "ranger-revised-svanire": freezeVia(["hide"], {note:"Non puoi essere seguito con mezzi non magici, a meno che tu scelga di lasciare tracce."}),
   "ladro-pianificatore-maestro-di-tattiche": freezeVia(["help"],
     { note: "Aiutando in un attacco, conferma che il nemico sia entro 9 m e che oltre 1,5 m possa vedere o sentire il Ladro." }),
   "specie-goblin-fuga-agile": freezeVia(["disengage", "hide"]),

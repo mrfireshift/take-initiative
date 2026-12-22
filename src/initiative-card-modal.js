@@ -146,7 +146,8 @@ import { MANIPULATOR } from "./rogueOptions.js";
 import { KNOW, RELENTLESS, comparisons, mentalComparisons, compareEnemy, maneuverForm, relentlessOperation } from "./battleMaster.js";
 import { thiefJump } from "./rogueThief.js";
 import { STROKE, strokeAvailable } from "./rogueLuck.js";
-import { FERAL, invisibleLocations } from "./rangerSenses.js";
+import { revisedPerception } from "./rangerCamouflage.js";
+import { FERAL, UA_FERAL, invisibleLocations } from "./rangerSenses.js";
 import { layOnHandsChoices } from "./paladinCleanse.js";
 import { DIVINE_SENSE } from "./paladinSense.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
@@ -3770,6 +3771,17 @@ function renderClassFeatures() {
   const checks=physicalChecks(profile,enabled);
   const checkNotes=[];
   const currentMeta=item?.metadata?.[META_KEY];
+  if (isGM && revisedPerception(item,0)) {
+    const row=document.createElement("label"),input=document.createElement("input"),result=document.createElement("output");
+    input.type="number";
+    input.placeholder="Totale";
+    row.append("Percezione per trovare il Ranger immobile (−10) ",input,result);
+    input.oninput=()=>{
+      const check=revisedPerception(item,input.valueAsNumber);
+      result.textContent=check ? " Percezione "+check.adjusted+" contro Furtività "+check.stealth+". Se scoperto, rimuovi Nascosto." : "";
+    };
+    buildSummary.append(row);
+  }
   if (isGM && enabled.some(f=>f.id===UA_AWARE)) buildSummary.append(awarenessPanel(item.id,revisedAwarenessReport));
   const initiative = initiativeCheck(profile,enabled);
   if (initiative) {
@@ -4461,7 +4473,7 @@ function renderClassFeatures() {
           appendFeatureControl(classFeatureButton(unavailable?"Nessun dado disponibile":spent?"Azione · spendi un dado":"Azione · primo uso gratuito",
             feature.name,()=>activateClassFeature({sourceId:item.id,featureId:feature.id,value:die.value}),
             feature.name+" · attivazione registrata.",blocked));
-        } else if (isGM && feature.id===FERAL) {
+        } else if (isGM && (feature.id===FERAL || feature.id===UA_FERAL)) {
           const scan=document.createElement("button"),report=document.createElement("small");
           report.setAttribute("role","status");
           scan.type="button";

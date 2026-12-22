@@ -4,13 +4,14 @@ import { tokenSensesOf } from "./tokenSensesCore.js";
 import { SCOUT, deepFeature, UMBRAL, gloomFeature } from "./rangerGloom.js";
 import { hiddenPills } from "./attackAdvantagePillsCore.js";
 
+export const UA_FERAL="ranger-revised-sensi-ferini";
 export const FERAL="ranger-sensi-ferini";
 const meta=item=>item?.metadata?.[ID+"/meta"];
 const conditions=item=>meta(item)?.conditions?.instances ?? meta(item)?.conditions;
 export function feralSenses(source) {
   const card=meta(source)?.initiativeCard;
-  return !!card?.characterBuild?.some?.(c=>c.classId==="ranger" && c.level>=18) &&
-    (!card.classFeaturesConfigured || !!card.enabledClassFeatureIds?.includes(FERAL));
+  return !!card?.characterBuild?.some?.(c=>c.level>=18 && ["ranger","ranger-revised"].includes(c.classId)
+    && (!card.classFeaturesConfigured || card.enabledClassFeatureIds?.includes(c.classId==="ranger" ? FERAL : UA_FERAL)));
 }
 
 export function detectsInvisible(source,target,distance) {

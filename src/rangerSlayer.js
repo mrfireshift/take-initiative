@@ -13,11 +13,12 @@ const slayer="ranger-sterminatore-di-nemici";
 
 export function slayerView(source,target,state,marking=false) {
   const meta=source?.metadata?.[key],card=meta?.initiativeCard;
-  if (!card?.characterBuild?.some?.(c=>c.classId==="ranger" && c.level>=20))
+  const revised=card?.characterBuild?.some?.(c=>c.classId==="ranger-revised" && c.level>=20);
+  if (!revised && !card?.characterBuild?.some?.(c=>c.classId==="ranger" && c.level>=20))
     return {reason:"Sterminatore di Nemici richiede il 20° livello da Ranger."};
   const features=getEnabledClassFeatures(card);
-  const marked=marking || foeView(source,target,state).active;
-  if (!features.some(f=>f.id===slayer) || (!marked && !features.some(f=>f.id===FAVORED)))
+  const marked=revised || marking || foeView(source,target,state).active;
+  if (!features.some(f=>f.id===(revised?"ranger-revised-sterminatore-di-nemici":slayer)) || (!marked && !features.some(f=>f.id===FAVORED)))
     return {reason:"Sterminatore di Nemici non disponibile."};
   const turnKey=currentInitiativeTurnKey(state);
   if (!turnKey || initiativeTurnCreatureId(state)!==source.id) return {reason:"Solo nel proprio turno."};

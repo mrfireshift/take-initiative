@@ -1,4 +1,4 @@
-import { camouflageLabel } from "./rangerCamouflage.js";
+import { camouflageLabel, revisedLabel } from "./rangerCamouflage.js";
 import { UNSTABLE, CONTROLLED, controlledError, WILD_SURGE, BOLSTER, bolsterChoice, bolsterOptions } from "./barbarianWild.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { BOND, bondedWeapons, UNARMED_STYLE } from "./classProgression.js";
@@ -147,7 +147,7 @@ function noOpportunityForm(feature, spec, state) {
 // action does it from its card, through the Azioni tab's command, its cost in it (pcAttackTurnActionViaCore.js). The
 // action to choose when it grants more than one; Hide's Stealth total, optional; Help's mode, the creature selected on the
 // map. Off while its pool is spent, or for the Eagle totem spirit without Rage.
-function turnActionViaForm(feature, kinds, state, canCamouflage) {
+function turnActionViaForm(feature, kinds, state, canCamouflage, revised) {
   const pool = (Array.isArray(state.resources?.[feature.id]) ? state.resources[feature.id] : [])[0] || null;
   const amount = Math.max(1, Math.floor(Number(feature.resourceCosts?.[0]?.amount) || 1));
   const spent = pool && !pool.unlimited && Number.isFinite(pool.current) && pool.current < amount;
@@ -161,7 +161,7 @@ function turnActionViaForm(feature, kinds, state, canCamouflage) {
         options: kinds.map((kind) => ({ value: kind, label: pcTurnActionLabel(kind) })) }] : []),
       ...(kinds.includes("hide") ? [{ id: "stealth", type: "number", label: "Furtività (facoltativa)", min: 0, max: 60, value: "",
         ...(kinds.length > 1 ? { showWhen: { field: "action", value: "hide" } } : {}) }] : []),
-      ...(canCamouflage && kinds.includes("hide") ? [{id:"camouflage",type:"checkbox",label:camouflageLabel,
+      ...(canCamouflage && kinds.includes("hide") ? [{id:"camouflage",type:"checkbox",label:revised ? revisedLabel : camouflageLabel,
         ...(kinds.length > 1 ? {showWhen:{field:"action",value:"hide"}} : {})}] : []),
       ...(kinds.includes("help") ? [{ id: "mode", type: "select", label: "Aiuta in",
         options: PC_HELP_MODES.map((mode) => ({ value: mode, label: PC_HELP_MODE_LABELS[mode] })) }] : []),
@@ -266,7 +266,7 @@ export function pcAttackFeatureForm(feature, state = {}, { canCamouflage=false, 
     note:feature.id===PARRY ? "Scegli l’arma in Attacchi durante il colpo senz’armi."
       : "Scegli l’arma e il bonus nella scheda del personaggio, in Capacità."};
   const viaKinds = pcTurnActionViaKinds(feature.id);
-  if (viaKinds.length) return turnActionViaForm(feature, viaKinds, state, canCamouflage);
+  if (viaKinds.length) return turnActionViaForm(feature, viaKinds, state, canCamouflage, characterBuild.some(c=>c.classId==="ranger-revised"));
   const noOpportunity = pcNoOpportunitySpec(feature.id);
   if (noOpportunity && (!noOpportunity.whileActive || (state.activeFeatureIds || []).includes(feature.id))) {
     return noOpportunityForm(feature, noOpportunity, state);
@@ -508,7 +508,7 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
     }
     const stealth = kind === "hide" ? String(values.stealth ?? "").trim() : "";
     const camouflage=kind==="hide" && values.camouflage===true;
-    if (camouflage && !stealth) return {error:"Inserisci il totale di Furtività prima del +10."};
+    if (camouflage && !stealth) return {error:"Inserisci il totale di Furtività senza modifiche."};
     return { turnAction: { kind, via: feature.id, ...(camouflage?{camouflage}:{}), ...(stealth !== "" ? { stealth: Number(stealth) } : {}) } };
   }
   // Lot T4b: the console's command for a movement without opportunity attacks; the Mantle's creatures from the map.

@@ -16,7 +16,7 @@ function hide(sourceItem,stealth=13,via="") {
 test("R3c · solo Ranger PHB abilitato dal 10°, totale obbligatorio, anche con Svanire",()=>{
   assert.throws(()=>hide(ranger(9)),/Vista/);
   assert.throws(()=>hide(ranger(10,{classFeaturesConfigured:true,enabledClassFeatureIds:[]})),/Vista/);
-  assert.throws(()=>hide(ranger(10,{characterBuild:[{classId:"ranger-revised",level:15}]})),/Vista/);
+  assert.equal(hide(ranger(10,{characterBuild:[{classId:"ranger-revised",level:15}]})).options.history.payload.causality.turnAction.stealth,13);
   assert.throws(()=>hide(ranger(10),null),/Furtività/);
   for (const plan of [hide(ranger(10)),hide(ranger(14),13,"ranger-svanire")]) {
     const pill=plan.operations.find(op=>op.conditionName==="Nascosto");

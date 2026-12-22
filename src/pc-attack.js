@@ -86,7 +86,7 @@ import { FOE } from "./rangerOptions.js";
 import { foeView } from "./rangerFoe.js";
 import { greaterSaveNote, revisedWeaponBonus } from "./rangerRevised.js";
 import { slayerPlan, slayerView } from "./rangerSlayer.js";
-import { canCamouflage, camouflageLabel } from "./rangerCamouflage.js";
+import { canCamouflage, camouflageLabel, revisedHide, revisedLabel } from "./rangerCamouflage.js";
 import { pcAttackFeatureForm, pcAttackFeatureRequest } from "./pcAttackFeatureFormCore.js";
 import { transformationFormField } from "./pcAttackTransformationField.js";
 import { getSpellCatalog, getSpellDefinition } from "./spells-srd.js";
@@ -2886,7 +2886,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       dodge:(()=>{const cure=pcDwarvenFortitudePlan(presentation?.item,turnActionDraft.fortitude);
         return `Schivata fino all'inizio del suo prossimo turno.${cure?.change?` Tempra Nanica: ${cure.roll} ${cure.con<0?"−":"+"} ${Math.abs(cure.con)} = ${cure.amount} PF, ${cure.change.hp} → ${cure.change.afterHP}.`:""}`;})(),
       help:turnActionDraft.mode==="attack"?`${targetName}: il primo attacco di un alleato contro di lui ha vantaggio.`:`${targetName}: vantaggio alla prossima prova del compito.`,
-      hide:request.stealth!==undefined?`Nascosto, Furtività ${request.stealth+(request.camouflage?10:0)}${request.camouflage?" (+10 incluso)":""}.`:"Nascosto, senza il totale di Furtività.",
+      hide:request.stealth!==undefined?`Nascosto, Furtività ${request.stealth+(request.camouflage && !revisedHide(presentation?.item)?10:0)}${request.camouflage?(revisedHide(presentation?.item)?" · Percezione −10":" (+10 incluso)"):""}.`:"Nascosto, senza il totale di Furtività.",
       stabilize:turnActionDraft.mode==="fail"?`${targetName}: la prova di Medicina è fallita, continua a tirare contro la morte.`
         :`${targetName}: stabile, smette di tirare contro la morte.`,
       ready:readyChosen?`${readyChosen.label} (${readyCost}): si tiene con la concentrazione fino all'inizio del suo prossimo turno e si rilascia con la reazione.`
@@ -2902,6 +2902,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(stabilizeRow) stabilizeRow.hidden=kind!=="stabilize";
     if(hideRow) hideRow.hidden=kind!=="hide";
     if(cloakRow && cloak) {
+      cloakRow.querySelector("span").textContent=revisedHide(presentation?.item)?revisedLabel:camouflageLabel;
       cloakRow.hidden=kind!=="hide" || !canCamouflage(presentation?.item);
       cloak.checked=!!turnActionDraft.camouflage;
       cloak.disabled=busy || invalidated;
