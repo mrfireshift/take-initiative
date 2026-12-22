@@ -1,0 +1,45 @@
+# Ranger Revised · audit UA 2016 e piano RR0–RR10
+
+[Indice](README.md) · [Ranger PHB, Xanathar e Tasha](Completamento-Ranger.md)
+
+## RR0 · confronto iniziale
+
+Fonte fornita dal tavolo di Curse of Strahd, *Unearthed Arcana — The Ranger, Revised* (2016), pp. 2–8. Il PDF non è distribuito con il plugin. Riscontro iniziale su `8a85f22b`. La classe `ranger-revised` è separata da `ranger` e resta fuori dai totali PHB. Il piano R0–R12 copre solo la seconda.
+
+Il [catalogo](../../data/class-features/ranger_revised_database_finale.json) contiene 20 livelli, 30 privilegi e 15 opzioni in cinque gruppi. I [test iniziali](../../test/rangerRevisedFeatureRuntime.test.js) registrano 43 riferimenti e due ausili (Compagno Animale e Nascondersi in Piena Vista). Questo misura le attivazioni di scheda. Un tiro, una reazione o una regola passiva possono già funzionare altrove.
+
+| PDF | Riscontro prima di RR1 | Lotto |
+|---|---|---|
+| 2, 4 · Nemico Prescelto e Migliorato | Dati presenti. L’editor PHB restituisce zero scelte UA. Mancano danni a ogni colpo con arma, lingue e vantaggi situazionali. | RR1 |
+| 3 · Esploratore Nato | Mancano vantaggio all’iniziativa e nel primo turno contro chi non ha agito, terreno difficile ignorato ovunque e promemoria di viaggio. | RR2 |
+| 2–4 · Stili, incantesimi, aumenti | Quattro stili tramite regole comuni, modificatori espliciti da controllare. Slot e Saggezza corretti. Verifica degli incantesimi conosciuti limitata al PHB. Aumenti manuali a 4/8/12/16/19. | RR4, RR10 |
+| 4 · Consapevolezza Primordiale | Manca la comunicazione con bestie non attaccate negli ultimi 10 minuti. Dopo un minuto di concentrazione senza slot, il GM deve poter riferire tipo, numero, direzione e distanza per gruppo entro 5 miglia. | RR4 |
+| 4–5 · Passo Veloce e Svanire | Scatto e Nascondersi bonus già riconosciuti. Tracce non magiche gestite dal tavolo. | RR9 |
+| 4–5 · Nascondersi in Piena Vista | Promemoria. Mancano −10 alla Percezione degli osservatori, fine per movimento anche forzato, caduta prona o rivelazione, prosecuzione se ancora nascosto e immobile. | RR9 |
+| 5 · Sensi Ferini e Sterminatore di Nemici | Sensi solo PHB. Bonus Saggezza ai danni con arma, manca alternativa al tiro per colpire, anche su altri attacchi, una volta nel proprio turno contro qualunque nemico. | RR9 |
+| 2, 5–8 · Conclavi | Soglie 3/5/7/11/15 corrette. Il contatore concede due attacchi dal 5° anche alla Bestia. | RR3 |
+| 5–7 · Bestia | Collegamento di un token senza modifiche alle statistiche. Mancano rituali, iniziativa propria, rimozione Multiattacco, competenza anche a CA e danni, due abilità, tutti i TS, DV/PF, aumenti, condivisione dei nemici e gestione delle difese. | RR7–8 |
+| 7 · Cacciatore | Sterminatore di Colossi, Attacco Extra, Elusione e Schivata Prodigiosa supportati. Verificare esecuzione di Uccisore di Giganti e Opporsi alla Marea. Mancano Devastatore dell’Orda, tre Tattiche Difensive e i due Multiattacchi. | RR6 |
+| 8 · Profondità | Attacco Extra e cinque incantesimi presenti. Si segue la tabella per Sembrare al 17° (il paragrafo indica 15°). Mancano scurovisione, elusione della scurovisione altrui, +3 m e attacco del primo turno, TS Saggezza, attacco dopo errore e reazione difensiva. | RR5 |
+
+## Piano e criteri di chiusura
+
+| Lotto | Stato | Verifica richiesta |
+|---|---|---|
+| RR0 | Completato | Audit, indice e [conformità della progressione e dei conclavi](../../test/rangerRevisedUA.test.js) indipendente dai conteggi del generatore. |
+| RR1 | Da fare | Due liste distinte, lingue, danni +2/+4 per colpo, vantaggi su prove pertinenti e TS solo contro il tipo migliorato. |
+| RR2 | Da fare | Iniziativa, primo turno per bersaglio, movimento senza sovrapprezzo del terreno difficile e viaggio da un’ora. |
+| RR3 | Da fare | Attacchi ordinari per conclave ai livelli 4 e 5, anche in multiclasse. Conservare Attacco Coordinato come privilegio distinto. |
+| RR4 | Da fare | Incantesimi conosciuti e sostituzione per livello, due modalità di Consapevolezza senza slot e senza divulgare token nascosti. |
+| RR5 | Da fare | Profondità a 3/5/7/11/15. Tre attacchi al primo turno dal 5°, senza d8 né Saggezza all’iniziativa di Xanathar. |
+| RR6 | Da fare | Prove complete delle undici opzioni del Cacciatore, comprese reazioni, distanze e tiri separati. |
+| RR7 | Da fare | Creazione, recupero e crescita della bestia con statistiche reversibili e nemici condivisi. |
+| RR8 | Da fare | Reazione in mischia del compagno che vede il Ranger usare Attacco nel proprio turno, vantaggio ai TS al 7°, Tempesta all’11° e dimezzamento al 15°. |
+| RR9 | Da fare | Privilegi residui di livello 8–20, attivazione, scadenze e limiti per turno. |
+| RR10 | Da fare | Regressioni PHB, multiclasse, importazione, salvataggio, ripristino, prove in entrambi gli host e revisione finale della copertura. |
+
+Ogni lotto ha un commit separato con test mirati, suite e build Owlbear e VTT. I controlli in stanza restano distinti dai test automatici.
+
+### Caso di controllo a Barovia
+
+Con non morti al 1° e immondi al 6°, due colpi con arma contro non morti valgono +4 danni totali prima del 6° e +8 dal 6°, prima delle resistenze. Il vantaggio ai TS contro poteri e incantesimi riguarda gli immondi soltanto. Un tipo sconosciuto non prova che il bersaglio sia un nemico prescelto.
