@@ -52,7 +52,7 @@ export function revisedTraining(card,features,saved=sanitizeRangerTraining(card?
   return {enabled,enemies,greater:slots[1]?.type || "",bonus:enabled[1]?4:2};
 }
 
-export function rangerTrainingView(card,features) {
+export function rangerTrainingView(card,features,{tableChoices=true}={}) {
   const level=card?.characterBuild?.find?.(c=>c?.classId==="ranger")?.level || 0;
   const count=(id,levels)=>level && features.some(f=>f.id===id)?levels.filter(n=>level>=n).length:0;
   const enemyCount=count(FAVORED,enemyLevels),terrainCount=count(NATURAL,terrainLevels);
@@ -70,17 +70,17 @@ export function rangerTrainingView(card,features) {
   if (terrainCount>regions.length) warnings.push("Esploratore Nato · scegli "+terrainCount+" ambienti distinti.");
   const explorer=level>0 && features.some(f=>f.id===DEFT);
   const languages=explorer?(saved.languages || []).filter(Boolean):[];
-  if (explorer && new Set(languages.map(normalize)).size<2) warnings.push("Esploratore Esperto · scegli due lingue diverse.");
+  if (tableChoices && explorer && new Set(languages.map(normalize)).size<2) warnings.push("Esploratore Esperto · scegli due lingue diverse.");
   const druidic=features.some(f=>f.id===DRUIDIC_WARRIOR);
   if (druidic && saved.cantrips?.length!==2) warnings.push("Guerriero Druidico · scegli due trucchetti diversi.");
   const glamour=features.some(f=>f.id===GLAMOUR);
   const wis=abilityModifier(card?.abilityModifiers,"wis");
-  if (glamour && !saved.feySkill) warnings.push("Fascino Ultraterreno · scegli una competenza.");
-  if (glamour && wis===null) warnings.push("Fascino Ultraterreno · indica la Saggezza.");
+  if (tableChoices && glamour && !saved.feySkill) warnings.push("Fascino Ultraterreno · scegli una competenza.");
+  if (tableChoices && glamour && wis===null) warnings.push("Fascino Ultraterreno · indica la Saggezza.");
   const revised=revisedTraining(card,features,saved);
   if (revised) {
     if (revised.enemies.length<revised.enabled.filter(Boolean).length) warnings.push("Nemico Prescelto UA · completa i tipi di nemico.");
-    if (revised.enemies.some(e=>!e.language)) warnings.push("Indica una lingua a scelta per ogni nemico UA.");
+    if (tableChoices && revised.enemies.some(e=>!e.language)) warnings.push("Indica una lingua a scelta per ogni nemico UA.");
   }
   const explorerUA=features.some(f=>f.id==="ranger-revised-esploratore-nato");
   return {...(explorerUA?{explorerUA}:{}),...(revised?{revised}:{}),enemyCount,terrainCount,enemies,terrains:regions,warnings,

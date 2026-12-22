@@ -2,8 +2,8 @@
 // Most UA rules run in the attack console, on the linked token or in the sheet.
 const notes={
   "esploratore-nato":"Iniziativa con vantaggio in scheda. La console segnala chi deve ancora agire nel primo turno. Verifica al tavolo le condizioni del viaggio.",
-  "nemico-prescelto":"Scegli tipo e lingua. Inserisci il danno dell’arma senza il bonus. Per le prove usa i due d20 in scheda.",
-  "nemico-prescelto-migliorato":"Scegli il secondo tipo e la lingua. +4 contro entrambi. Vantaggio ai TS solo contro capacità e incantesimi del secondo.",
+  "nemico-prescelto":"Scegli il tipo di nemico in Modifica. Il bonus si aggiunge ai danni dell’arma.",
+  "nemico-prescelto-migliorato":"+4 ai danni contro entrambi i tipi di nemico. Vantaggio ai TS solo contro capacità e incantesimi del secondo.",
   "stile-di-combattimento":"Scegli un solo stile, diverso da quelli già appresi.",
   "stile-di-combattimento-tiro":"Il +2 si applica al bonus a distanza dedotto dal danno. Controlla i valori espliciti.",
   "stile-di-combattimento-difesa":"Con armatura, applica in Statistiche la CA calcolata dalla base prima dello stile.",
@@ -11,7 +11,7 @@ const notes={
   "stile-di-combattimento-combattere-con-due-armi":"Indica in Attacchi la caratteristica della seconda arma. Inserisci i danni senza il modificatore.",
   "incantesimi":"Il libro mostra il limite e gli incantesimi disponibili. Effettua la sostituzione al passaggio di livello prima di salvare.",
   "conclave-ranger":"Dal 3° scegli il conclave nel profilo.",
-  "consapevolezza-primordiale":"Il GM usa il pannello nel riepilogo della scheda. Conferma le condizioni della modalità scelta. Nessuno slot.",
+  "consapevolezza-primordiale":"Il GM può cercare i nemici prescelti sulla mappa senza spendere slot.",
   "aumento-dei-punteggi-di-caratteristica":"Applica gli aumenti in Statistiche o scegli il talento. Controlla anche la crescita della bestia.",
   "passo-veloce":"Scatto come azione bonus dalla console delle azioni.",
   "nascondersi-in-piena-vista":"In Azioni scegli Nascondersi, indica la Furtività e conferma l’immobilità. Il GM confronta la Percezione ridotta in scheda.",

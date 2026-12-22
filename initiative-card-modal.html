@@ -301,7 +301,8 @@
     .class-feature-editor-head .section-title { margin:0; }
     .class-build-editor-list,.class-feature-editor-list { display:grid; gap:8px; margin-top:8px; }
     .class-build-editor-row { display:grid; grid-template-columns:minmax(0,1fr) 72px minmax(0,1.25fr) auto; gap:6px; align-items:end; padding:9px; border:1px solid rgba(var(--faction-rgb),.23); border-radius:9px; background:rgba(0,0,0,.18); }
-    .class-build-editor-row select { width:100%; min-height:32px; padding:5px 7px; border:1px solid rgba(var(--faction-rgb),.22); border-radius:8px; background:rgba(0,0,0,.35); color:#fff; font:inherit; }
+    .class-build-editor-row select, #rangerTrainingEditor select, #warlockIncreases select, #pactEditor select,
+    #monkTraining select, #barbarianTraining select, .class-feature-editor-option select { width:100%; min-height:32px; padding:5px 7px; border:1px solid rgba(var(--faction-rgb),.22); border-radius:8px; background:rgba(0,0,0,.35); color:#fff; font:inherit; }
     .class-build-remove { width:28px; min-height:28px; padding:0; border-radius:7px; }
     /* Lotto F0 di docs/STUDIO_TALENTI.md: the Talenti box, one row per feat with its choices under it. */
     .feat-editor-list { display:grid; gap:8px; margin-top:8px; }
@@ -317,7 +318,14 @@
     .expertise-check summary { cursor:pointer; padding:6px 0; }
     .expertise-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; align-items:center; margin:6px 0; }
     .expertise-grid :is(label,select,input) { width:100%; min-width:0; }
-    .expertise-grid [hidden],#expertiseEditor[hidden] { display:none; }
+    .expertise-grid[hidden],.expertise-grid [hidden],#kensei-training [hidden] { display:none; }
+    #warlockIncreases select { width:auto; }
+    .expertise-check input { min-height:28px; padding:4px 6px; border-radius:7px; }
+    #classFeaturesEditPane [hidden],#barbarianTraining [hidden],#monkTraining [hidden] { display:none !important; }
+    #warlockIncreases summary { cursor:pointer; font-size:var(--obrt-type-secondary); }
+    #classFeatureTasks:empty { display:none; }
+    #classFeatureTasks { display:grid; gap:6px; margin-top:6px; }
+    #classFeatureTasks .class-feature-special-controls { align-items:center; font-size:var(--obrt-type-secondary); }
     .class-build-badge.feat { border-color:rgba(250,204,21,.38); background:rgba(250,204,21,.10); color:#fde68a; }
     .class-feature-editor-option { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px; align-items:start; padding:9px; border:1px solid rgba(var(--faction-rgb),.20); border-radius:9px; background:rgba(0,0,0,.15); cursor:pointer; }
     .class-feature-editor-subgroup { display:grid; gap:6px; margin-left:14px; padding-left:9px; border-left:2px solid rgba(var(--faction-rgb),.25); }
@@ -559,10 +567,10 @@
     <section id="classFeaturesView" role="tabpanel" aria-labelledby="classFeaturesTab" hidden>
       <div id="monsterTraits" class="monster-traits" hidden></div>
       <div id="classBuildSummary" class="class-build-summary"></div>
-      <div id="monkResources" class="notes" hidden></div>
       <span id="classFeatureResourcesTitle" class="section-title">Risorse</span>
       <div id="classFeatureRestActions" class="rest-actions" hidden></div>
       <div id="classFeatureResources" class="class-feature-resources"></div>
+      <div id="classFeatureTasks"></div>
       <span id="classFeatureActiveTitle" class="section-title">Attive</span>
       <div id="classFeatureActive" class="class-feature-active"></div>
       <span id="classFeatureListTitle" class="section-title">Capacità abilitate</span>
@@ -639,7 +647,6 @@
               <option value="radiant">Radiosi</option>
             </select>
           </label>
-          <button type="button" id="primalPerception" hidden>Applica Percezione passiva</button>
           <span id="barbarianTrainingNote"></span>
           <div id="barbarianScores" hidden>
             <span>Punteggi esatti facoltativi · aggiornano i modificatori</span>
@@ -674,15 +681,12 @@
             <label>Dall’11°<input id="kensei-type-3" maxlength="60"></label>
             <label>Dal 17°<input id="kensei-type-4" maxlength="60"></label>
             <datalist id="kensei-types"></datalist>
-            <label>Via del Pennello<select id="kensei-brush"><option value="">Da scegliere</option>
-              <option value="calligrapher">Strumenti da calligrafo</option><option value="painter">Strumenti da pittore</option>
-            </select></label>
           </div>
           <button type="button" id="monkAC">Applica CA</button>
           <label>Base senza bonus (m)<input id="monkBase" type="number" min="0" max="999" step="0.1"></label>
           <button type="button" id="monkSpeed">Applica velocità</button>
         </div>
-        <div id="warlockIncreases" class="spellbook-suggestions" hidden></div>
+        <details id="warlockIncreases" hidden></details>
         <span class="section-title">Modificatori tiri salvezza</span>
         <div id="saveInputs" class="save-inputs"></div>
         <p id="derivedStatsHint" class="class-feature-help" hidden></p>
@@ -753,10 +757,8 @@
         <div id="classBuildEditorList" class="class-build-editor-list"></div>
         <p class="class-feature-help">Fino a quattro classi. Il livello è quello della singola classe, non il livello totale del personaggio.</p>
         <div id="rangerTrainingEditor" hidden></div>
-        <div id="expertiseEditor" hidden></div>
         <span class="section-title">Capacità attive</span>
         <div id="classFeatureEditorList" class="class-feature-editor-list"></div>
-      <p class="class-feature-help">Le istruzioni di ogni capacità indicano dove usarla e quali scelte spettano al tavolo. Controlla gli effetti attivi prima di applicare modifiche a mano.</p>
       </section>
       <div id="status" class="status"></div>
       <div class="actions">

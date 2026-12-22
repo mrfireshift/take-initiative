@@ -11,20 +11,20 @@ function add(id,files,notes,kind="Meccanica") {
   rows.set(id,{kind,notes,files:files.split(" ").map(file=>file+".js")});
 }
 
-add(EAR,"classExpertise classExpertiseControls","Quando cerchi di scoprire una bugia, il calcolatore porta il d20 di Intuizione almeno a 8.");
+add(EAR,"classExpertise classExpertiseControls","Quando cerchi di scoprire una bugia, considera un risultato del d20 inferiore a 8 come un 8 nelle prove di Intuizione.");
 add(DETAILS,"pcAttackTurnActionViaCore","Usa l’azione bonus per cercare creature o oggetti nascosti con Percezione o per esaminare indizi con Indagare.");
 add(STUDY,"rogueInquisitive pcAttackFeatureFormCore","Seleziona un bersaglio. Con un’azione bonus confronta Intuizione e Inganno. Se vinci puoi usare il Furtivo anche senza vantaggio, purché tu non abbia svantaggio.");
 add(STEADY_EYE,"rogueThief classExpertiseControls","Confronta il movimento con metà velocità per il vantaggio a Percezione e Indagare. Rispetta il limite per tutto il turno.");
 add(EYE,"rogueOptions classFeatureRuntime","Con un’azione percepisci gli inganni magici e i mutaforma trasformati entro 9 m. Servono vista e udito. Il GM verifica la presenza senza svelarne la natura.");
 add("ladro-indagatore-individuare-il-punto-debole","rogueInquisitive pcAttackCore","Contro il bersaglio di Combattimento Intuitivo la console aggiunge 3d6 al Furtivo.");
 
-add(INTRIGUE,"classExpertise classExpertiseControls","In Modifica scegli due lingue e un gioco. Nel riepilogo trovi strumenti e indicazioni per imitare gli accenti.","Scelta");
+add(INTRIGUE,"classExpertise classExpertiseControls","Dopo un minuto di ascolto puoi imitare l’accento di chi parla una lingua che conosci.","Scelta");
 add(TACTICS,"pcAttackTurnActionViaCore","Puoi Aiutare come azione bonus. Per favorire un attacco puoi stare entro 9 m dal nemico se ti vede o ti sente.");
 add(MANIPULATOR,"battleMaster initiative-card-modal","Dopo un minuto di osservazione o interazione fuori dal combattimento seleziona la creatura e confronta due aspetti.");
 add("ladro-pianificatore-fuorviare","reactionFeatureRuntime reactionPromptView","Prima dell’esito dell’attacco puoi usare la reazione per deviarlo sulla creatura entro 1,5 m che ti offre copertura.");
 add(DECEIT,"rogueOptions spellUnifiedPanelViewCore","Puoi impedire la lettura del pensiero e apparire sincero alla magia. Per simulare pensieri opponi Inganno a Intuizione.","Ausilio");
 
-add(scoutTraining,"classExpertise","Il riepilogo include Natura e Sopravvivenza con doppia competenza. Evita doppioni con Maestria.");
+add(scoutTraining,"classExpertise","Doppia competenza in Natura e Sopravvivenza.");
 add("ladro-esploratore-schermagliatore","rogueScout reactionTriggerCatalog","Se un nemico termina il turno entro 1,5 m, prima di avanzare puoi usare la reazione per muoverti fino a metà velocità senza provocare attacchi di opportunità.");
 add("ladro-esploratore-mobilita-superiore","classFeatureCore movementProfileItemCore","Guadagni 3 m a piedi e alle velocità di scalata e nuoto che già possiedi.");
 add("ladro-esploratore-maestro-di-imboscate","classInitiative pcAttackCore","Vantaggio all’iniziativa. Nel primo round il primo colpo segna la creatura e dà vantaggio agli attacchi contro di lei fino all’inizio del tuo prossimo turno.");
@@ -37,14 +37,14 @@ add(ELEGANT,"rogueOptions pcAttackManeuverCore","Usa il bonus per ottenere vanta
 add(DUELIST,"rogueLuck pc-attack","Dopo un mancato ripeti il tiro con vantaggio e registra il nuovo esito. Un uso per riposo breve o lungo.");
 
 add(AIM,"rogueAim monkTurn","Se non ti sei mosso usa il bonus per avere vantaggio al prossimo tiro per colpire del turno. La velocità diventa zero fino a fine turno.");
-add(WHISPERS,"classExpertise classExpertiseControls","Dopo un riposo breve o lungo scegli in Modifica una competenza mancante in un’abilità o uno strumento.","Scelta");
+add(WHISPERS,"classExpertise classExpertiseControls","Dopo un riposo breve o lungo scegli al tavolo una competenza mancante in un’abilità o uno strumento.","Scelta");
 add(WAILS,"phantom pcAttackCore","Dopo i danni del Furtivo nel tuo turno indica in Attacchi una seconda creatura visibile entro 9 m dalla prima. Usa una carica o distruggi un pegno che porti con te.");
 add(TRINKETS,"phantom classFeatureRuntime deathSaveCore","Con una mano libera usa la reazione quando vedi morire una creatura entro 9 m. Portare almeno un pegno dà vantaggio ai TS su Costituzione e contro morte. Per interrogare uno spirito usa un’azione e distruggi il suo pegno.");
 add(GHOST_WALK,"phantom ghostTerrain effectSaveReminderCore","Azione bonus per iniziare o terminare il volo stazionario di 3 m. Dura 10 minuti. Dopo il primo uso distruggi un pegno o completa un riposo lungo. Conferma se a fine turno sei dentro un oggetto o una creatura.");
 add(COMPANION,"phantom pcAttackCore classFeatureRuntime","In Attacchi puoi infliggere i danni dei Lamenti anche al primo bersaglio. A fine riposo lungo ottieni un pegno se non ne hai.");
 
 add(SOUL_POWER,"soulknife classFeatureRuntime","Dadi pari al doppio della competenza. Recuperane uno come azione bonus una volta per riposo. Il riposo lungo ripristina la riserva.");
-add(KNACK,"soulknife classExpertiseControls","Dopo una prova fallita con competenza indica totale, CD e dado in Prova con competenza. Spendi il dado solo se la prova riesce.");
+add(KNACK,"soulknife classExpertiseControls","Dopo una prova fallita con competenza, spendi il dado solo se la prova riesce.");
 add(PSYCHIC_WHISPERS,"soulknife classFeatureRuntime","Seleziona le creature visibili, indica la durata e usa l’azione. Il primo collegamento dopo il riposo lungo non consuma il dado. In Attive verifica le distanze.");
 add(BLADES,"soulknife monkTurn","Con una mano libera scegli la Lama Psichica in Attacchi, in mischia o a distanza. Dopo il primo attacco puoi creare l’altra lama con l’altra mano libera usando il bonus.");
 add("ladro-lama-spirituale-lame-dell-anima","monkTurn classFeatureRuntime","Usa Colpi Guidati in Attacchi e Teletrasporto Psichico dalla scheda.");

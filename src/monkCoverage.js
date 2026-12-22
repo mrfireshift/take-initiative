@@ -10,11 +10,11 @@ add(monk.DRUNKEN,"La Raffica attiva Disimpegno e +3 m fino alla fine del turno."
 add(monk.SWAY,"Per rialzarti spendi 1,5 m. Su un mancato in mischia, devia con reazione e 1 ki.","reactionCandidatesCore");
 add(monk.LUCK,"Spendi 2 ki su un tiro con svantaggio, una volta sola per quel tiro.","monkTurn");
 add(monk.FRENZY,"Fino a cinque colpi di Raffica se scegli sempre bersagli diversi.","monkTurn");
-add(monk.KENSEI,"Scegli armi e strumento in Modifica → Statistiche.","monkKensei","Scelta");
+add(monk.KENSEI,"Indica le armi da Kensei in Modifica → Statistiche.","monkKensei","Scelta");
 add(monk.WEAPONS,"Associa il tipo ai singoli attacchi. Verifica le proprietà dell’arma al tavolo.","monkKensei");
 add(monk.PARRY,"Durante Attacco, sul pugno indica l’arma da mischia impugnata per +2 CA.","monkKensei");
 add(monk.SHOT,"Azione bonus per il d4 sui colpi a distanza da kensei del turno.","monkKensei");
-add(monk.BRUSH,"Scegli strumenti da calligrafo o da pittore in Statistiche.","monkKensei","Scelta");
+add(monk.BRUSH,"Competenza negli strumenti da calligrafo o da pittore.","monkKensei","Scelta");
 add(monk.BLADE_STRIKE,"Armi magiche ai fini delle difese. Una volta nel tuo turno puoi spendere 1 ki al colpo.","pcAttackCore");
 add(monk.SHARPEN,"Scegli l’arma e il bonus per un minuto. Escludi armi già dotate di bonus magico a tiro e danni.","monkKensei");
 add(monk.ACCURACY,"Sul mancato con arma da monaco, registra il ritiro una volta nel tuo turno.","monkKensei");

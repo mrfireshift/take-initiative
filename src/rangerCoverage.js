@@ -36,7 +36,7 @@ add(slayer+"-contrattacco-dell-uccisore","rangerCounter pcAttackExecution","Prim
 const fey="ranger-viandante-fatato";
 add(fey+"-magia-del-viandante-fatato","subclassSpellsCatalog","Il libro aggiunge gli incantesimi dell’archetipo alle soglie previste, senza occupare il limite degli incantesimi conosciuti.");
 add(fey+"-colpi-terribili","pcAttackRiderCatalog pcAttackCore","Una volta per creatura in ogni turno, aggiungi 1d4 psichici a un colpo con arma. Il dado diventa 1d6 all’11°.");
-add(fey+"-fascino-ultraterreno","rangerTraining classExpertise","In Modifica scegli Inganno, Intrattenere o Persuasione. Le prove di Carisma includono il modificatore di Saggezza, minimo uno.");
+add(fey+"-fascino-ultraterreno","rangerTraining classExpertise","Alle prove di Carisma aggiungi il modificatore di Saggezza, minimo +1.");
 add(TWIST,"rangerHunterDefense classFeatureRuntime","Vantaggio ai TS contro fascino e paura. Un successo tuo o di una creatura visibile può innescare la reazione contro un’altra creatura.");
 add(REINFORCEMENTS,"rangerFeyMagic spellCastContextCore","Evoca Folletto è sempre conosciuto. Un lancio gratuito per riposo lungo. Anche con slot puoi scegliere un minuto senza concentrazione.");
 add(MISTY_WANDERER,"rangerFeyMagic rangerFeyStep","Lancia Passo Velato senza slot dalla scheda. Anche con uno slot il pannello offre un passeggero adiacente e la scelta della casella d’arrivo.");

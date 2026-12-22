@@ -38,7 +38,7 @@ import {
   speciesDisplayName, speciesOptionMissing, supernaturalGiftDisplayName,
 } from "./speciesTraitCore.js";
 import { ABILITY_KEYS, ABILITY_MODIFIERS_FIELD, proficiencyBonusForLevel, totalCharacterLevel, abilityModifier, sanitizeAbilityModifiers, hasAbilityModifiers, weaponAttackBonusSuggestion } from "./abilityModifiersCore.js";
-import { PRIMAL_CHAMPION, barbarianScoreView, strengthCheckNote, OTHER_BONUSES_FIELD, courtierPersuasion, derivedCharacterStats, barbarianAC, monkStats, sanitizeOtherBonuses } from "./characterDerivedStatsCore.js";
+import { PRIMAL_CHAMPION, barbarianScoreView, OTHER_BONUSES_FIELD, derivedCharacterStats, barbarianAC, monkStats, sanitizeOtherBonuses } from "./characterDerivedStatsCore.js";
 import { SENSE_RANGES, SENSES_CARD_FIELD, sanitizeSensesCorrection } from "./tokenSensesCorrectionCore.js";
 import {
   MAX_QUICK_ACTIONS,
@@ -79,7 +79,6 @@ import {
 } from "./spellbookCatalog.js";
 import { theftProfile, theftNote } from "./spellTheft.js";
 import { subclassGrantedSpells, subclassSuggestedSpells } from "./subclassSpellsCatalog.js";
-import { warlockPact } from "./warlockPact.js";
 import { PROTECT, INVEST, REBUKE } from "./warlockLinks.js";
 import { renderPactEditor } from "./warlockPactEditor.js";
 import { monkSummary } from "./monkCore.js";
@@ -144,7 +143,6 @@ import { SOUL_POWER, SOUL_DICE, KNACK, soulDie, PSYCHIC_WHISPERS, VEIL, whisperP
 import { GHOST_WALK, ghostPool, TRINKETS, COMPANION, soulTrinkets, trinketLimit } from "./phantom.js";
 import { MANIPULATOR } from "./rogueOptions.js";
 import { KNOW, RELENTLESS, comparisons, mentalComparisons, compareEnemy, maneuverForm, relentlessOperation } from "./battleMaster.js";
-import { thiefJump } from "./rogueThief.js";
 import { STROKE, strokeAvailable } from "./rogueLuck.js";
 import { revisedFeatureNote } from "./rangerRevisedNotes.js";
 import { revisedPerception } from "./rangerCamouflage.js";
@@ -153,10 +151,9 @@ import { layOnHandsChoices } from "./paladinCleanse.js";
 import { DIVINE_SENSE } from "./paladinSense.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
 import { rangerTrainingView, terrains } from "./rangerTraining.js";
-import { rangerReplacedIds, TIRELESS as RANGER_TIRELESS, RANGER_VERSATILITY } from "./rangerOptions.js";
+import { rangerReplacedIds, TIRELESS as RANGER_TIRELESS } from "./rangerOptions.js";
 import { rangerEditor } from "./rangerTrainingControls.js";
-import { expertiseEditor, expertiseSummary } from "./classExpertiseControls.js";
-import { physicalChecks } from "./fighterCore.js";
+import { knackControls, explorerInitiative } from "./classExpertiseControls.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
 import { ANIMAL } from "./revisedBond.js";
 import { animalEditor } from "./revisedBondEditor.js";
@@ -165,9 +162,7 @@ import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
 import { revisedAwarenessReport } from "./classFeatureRuntime.js";
 import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
-import { ADDITIONAL as RANGER_ADDITIONAL } from "./rangerSpellOptions.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
-import { colossusReach } from "./transformationTokenSizeCore.js";
 import { MIGHTY, PUSH_SWARM, STEP_SWARM, DISPERSE } from "./rangerSwarm.js";
 import { MISTY_WANDERER } from "./rangerFeyMagic.js";
 import { TWIST, rangerSpellDC } from "./rangerHunterDefense.js";
@@ -180,12 +175,12 @@ import { wildWeapons } from "./wildWeapon.js";
 import { wildSaveControl, wildSpiritControl, wildDiceControl } from "./barbarianWildControls.js";
 import { UNSTABLE, CONTROLLED, WILD_SURGE, AWARENESS, BOLSTER, bolsterChoice, bolsterOptions, bolstered, bolsteredTotal } from "./barbarianWild.js";
 import { SOUL, ADAPTATIONS, soulName } from "./beastForm.js";
-import { KNOWLEDGE, POUNCE, primalSkills } from "./barbarianOptions.js";
+import { POUNCE } from "./barbarianOptions.js";
 import { BEYOND, beyondDeath, DIVINE_FURY, WARRIOR_GODS, FANATIC, ZEALOUS, fanaticAvailable } from "./zealot.js";
 import { STORM_AURA, STORM_SOUL, STORM_FURY, stormEnvironment, stormSoulNotes, stormFuryRule } from "./stormHerald.js";
 import { stormPulseControl } from "./stormHeraldControls.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
-import { classSaveHints, primalMaximum, totemAspectNotes } from "./barbarianCore.js";
+import { primalMaximum, totemAspectNotes } from "./barbarianCore.js";
 import { HUNTER_SENSE } from "./rangerHunterSense.js";
 import { PORTAL, detectPortal, ETHEREAL, RETURN as ETHEREAL_RETURN } from "./rangerHorizon.js";
 import { IRON_MIND } from "./rangerGloom.js";
@@ -198,16 +193,16 @@ import { VINES } from "./paladinAncients.js";
 import { turningNote, paladinSpellDC } from "./paladinTurning.js";
 import { TABLE_WEAPON, sacredWeaponOptions } from "./sacredWeapon.js";
 import { protectedSave } from "./paladinAura.js";
-import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
+import { COLOSSUS, STORM, STONE, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
-import { LAST_STAND, TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, VERSATILITY, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
+import { LAST_STAND, TIRELESS, COURT, MAGIC_ARROW, EVER_READY, BOND, bondedWeapons, SECOND_WIND, SURGE, INDOMITABLE, increaseMilestones, UNARMED_STYLE, TECHNIQUE, TECHNIQUE_PREFIX } from "./classProgression.js";
 import { rangerExpansionCoverage } from "./rangerCoverage.js";
 import { rogueExpansionCoverage, rogueContest } from "./rogueCoverage.js";
 import { barbarianExpansionCoverage } from "./barbarianCoverage.js";
 import { fighterExpansionCoverage } from "./fighterCoverage.js";
 import { monkExpansionCoverage } from "./monkCoverage.js";
 import { phbCoverage } from "./phbCoverage.js";
-import { classChoiceStatus, adeptWarnings } from "./classChoiceCore.js";
+import { classChoiceStatus, sheetFeatureOption, adeptWarnings } from "./classChoiceCore.js";
 import {
   MAX_CHARACTER_CLASSES,
   activeClassFeatureInstances,
@@ -299,7 +294,7 @@ import { sunShieldOff, stillnessChoices, monkHighLevelOperation } from "./monkDe
 import { kenseiTraining, kenseiWeapon } from "./monkKensei.js";
 import { mercyChoices } from "./monkMercy.js";
 import { astralState } from "./monkAstral.js";
-import { ARMS, VISAGE, BODY, AWAKENED, HEALING, ULTIMATE, HARM, TOUCH, BOLT, BURST, SHIELD, PARRY, SHARPEN, WEAPONS, DRUNKEN_TRAINING, SWAY, LUCK, FRENZY, QUICK_HEAL, DEDICATED, STILLNESS, DIAMOND, PERFECT, EMPTY_BODY, SHADOW_ARTS, shadowSpells, monkSpellFeature, WHIP, AIR_FIST } from "./monkOptions.js";
+import { ARMS, VISAGE, BODY, AWAKENED, HEALING, ULTIMATE, HARM, TOUCH, BOLT, BURST, SHIELD, PARRY, SHARPEN, WEAPONS, LUCK, QUICK_HEAL, DEDICATED, STILLNESS, DIAMOND, PERFECT, EMPTY_BODY, SHADOW_ARTS, shadowSpells, monkSpellFeature, WHIP, AIR_FIST } from "./monkOptions.js";
 import { ARCANUM, MASTER, arcanumLevels, chosenArcanum, isWarlockSpell, invocationRuleId } from "./warlockOptions.js";
 import { perfBootPage } from "./perfProbe.js";
 import { rulesTextBlock } from "./rulesTextView.js";
@@ -363,7 +358,6 @@ let exhaustionPending = null;
 let quickActionLaunching = false;
 let classFeatureMutating = false;
 let currentRoundValue = 1;
-let expertiseDraft=null;
 let rangerDraft=null;
 let summonDraft=null;
 let beastOrderDraft=null;
@@ -3732,27 +3726,16 @@ function buildAdditionalSpellsSummary({ subclass, entries }) {
 function renderClassFeatures() {
   if (!profile || !item) return;
   const enabled = getEnabledClassFeatures(profile);
-  const orderedEnabled = orderClassFeaturesByParent(enabled);
+  const orderedEnabled = orderClassFeaturesByParent(enabled.filter(sheetFeatureOption));
   const state = getClassFeatureState(item);
   const active = activeClassFeatureInstances(state, currentRoundValue);
 
   const monk = monkSummary(profile, state);
-  const training = monkStats(profile);
-  const kensei = kenseiTraining(profile);
-  for (const id of ["monkStats", "monkResources"]) {
-    $(id).hidden = !monk;
-    $(id).textContent = monk ? [
-      "Monaco " + monk.level, "Arti Marziali " + monk.die,
-      ...(kensei.limit ? ["Armi da kensei "+kensei.weapons.length+"/"+kensei.limit+" · "+(kensei.weapons.join(", ") || "scegli in Statistiche")] : []),
-      ...(kensei.brush ? [kensei.brush==="painter" ? "Strumenti da pittore" : "Strumenti da calligrafo"] : []),
-      ...(enabled.some(f=>f.id===DRUNKEN_TRAINING) ? ["Competenza in Intrattenere e strumenti da mescitore, senza cumulo"] : []),
-      ...(enabled.some(f=>f.id===SWAY) ? ["Alzarsi da Prono costa 1,5 m"] : []),
-      ...(enabled.some(f=>f.id===FRENZY) ? ["Fino a cinque colpi di Raffica su bersagli diversi"] : []),
-      ...(training?.surfaces ? ["Pareti e liquidi solo in movimento durante il tuo turno"] : []),
-      ...(monk.maximum ? ["Ki " + monk.current + "/" + monk.maximum,
-        "CD del ki " + (monk.dc ?? "— manca il modificatore di Saggezza")] : ["Ki e CD dal 2° livello"]),
-    ].join(" · ") : "";
-  }
+  $("monkStats").hidden = !monk;
+  $("monkStats").textContent = monk ? [
+    "Arti Marziali " + monk.die,
+    ...(monk.maximum ? ["Ki " + monk.current + "/" + monk.maximum, "CD del ki " + (monk.dc ?? "—")] : []),
+  ].join(" · ") : "";
   const buildSummary = $("classBuildSummary");
   const speciesLabel = speciesDisplayName(profile?.[SPECIES_FIELD]);
   const giftLabel = supernaturalGiftDisplayName(profile?.[SUPERNATURAL_GIFT_FIELD]);
@@ -3769,94 +3752,22 @@ function renderClassFeatures() {
       })
       : [classFeatureEmpty("Nessuna classe configurata.")]
   ));
-  const checks=physicalChecks(profile,enabled);
-  const checkNotes=[];
   const currentMeta=item?.metadata?.[META_KEY];
-  if (isGM && revisedPerception(item,0)) {
-    const row=document.createElement("label"),input=document.createElement("input"),result=document.createElement("output");
-    input.type="number";
-    input.placeholder="Totale";
-    row.append("Percezione per trovare il Ranger immobile (−10) ",input,result);
-    input.oninput=()=>{
-      const check=revisedPerception(item,input.valueAsNumber);
-      result.textContent=check ? " Percezione "+check.adjusted+" contro Furtività "+check.stealth+". Se scoperto, rimuovi Nascosto." : "";
-    };
-    buildSummary.append(row);
-  }
-  if (isGM && enabled.some(f=>f.id===UA_AWARE)) buildSummary.append(awarenessPanel(item.id,revisedAwarenessReport));
-  const initiative = initiativeCheck(profile,enabled);
-  if (initiative) {
-    const {modifier,advantage,advantageSources,included,alert}=initiative;
-    checkNotes.push(["Iniziativa",modifier===null ? "verifica i modificatori" : signedText(modifier),
-      included.length && modifier!==null && "inclusi "+included.join(", "),
-      advantage && "vantaggio ("+advantageSources.join(", ")+")",alert && "niente sorpresa se cosciente"].filter(Boolean).join(" · "));
-    if (enabled.some(f=>f.id==="barbaro-istinto-ferino") && !alert) checkNotes.push("Se sei sorpreso ma non incapacitato puoi agire nel primo turno entrando in Ira prima di fare altro.");
-  }
-  checkNotes.push(...totemAspectNotes(profile,enabled));
-  const primalChecks=primalSkills(profile);
-  if (primalChecks.length) checkNotes.push("Conoscenza Primordiale · "+primalChecks.map(s=>s.label).join(", "));
-  const strength=strengthCheckNote(profile);
-  if (strength) checkNotes.push(strength);
-  const danger=classSaveHints(currentMeta).dex;
-  if (danger) checkNotes.push("TS Des · "+danger);
-  if (runeActive(currentMeta,"barbaro-ira") && profile.barbarianEquipment!=="heavy")
-    checkNotes.push("Ira · vantaggio alle prove e ai TS di Forza. In Attacchi il bonus ai danni vale solo in mischia con Forza.");
-  if (runeActive(currentMeta,GIANT)) checkNotes.push("Potenza del Gigante · vantaggio a prove e TS su Forza."
-    +(colossusReach(item,currentMeta)?" Taglia Enorme · portata +1,5 m.":""));
-  if (runeActive(currentMeta,FROST)) {
-    const values=["str","con"].map(key=>[key==="str"?"For":"Cos",abilityModifier(profile.abilityModifiers,key)])
-      .map(([label,mod])=>label+" "+(mod===null?"—":signedText(mod+2)));
-    checkNotes.push("Runa del Gelo · prove base "+values.join(", ")+". +2 incluso nei TS.");
-  }
-  if (checks) {
-    const signed=n=>n===null?"—":n>=0?"+"+n:String(n);
-    const values=["For "+signed(frostBonus(currentMeta,"str",checks.str)),(initiative?"Des ":"Des e iniziativa ")+signed(checks.dex),
-      "Cos "+signed(frostBonus(currentMeta,"con",checks.con))];
-    if (checks.jack) values.push("Int "+signed(checks.int),"Sag "+signed(checks.wis),"Car "+signed(checks.cha));
-    checkNotes.push("Prove senza competenza · "+values.join(", "));
-    if (checks.jumpMeters!==null) checkNotes.push("Salto in lungo con rincorsa · "+signed(checks.jumpMeters).replace(".",",")+" m");
-  }
-  if (enabled.some(f=>f.id==="guerriero-campione-sopravvissuto")) {
-    const con=abilityModifier(profile.abilityModifiers,"con");
-    checkNotes.push(con===null ? "Sopravvissuto · inserisci Cos" :
-      "Sopravvissuto · +"+(5+con)+" PF a inizio turno da 1 PF a metà del massimo. Primo turno senza avanzamento da verificare.");
-  }
-  for (const text of [...checkNotes,...warlockPact(profile).notes]) {
-    const note = document.createElement("span");
-    note.className = "class-build-badge";
-    note.textContent = text;
-    buildSummary.append(note);
-  }
-  const jump=thiefJump(profile,enabled);
-  if (jump!==null) {
-    const note=document.createElement("span");
-    note.className="class-build-badge";
-    note.textContent="Lavoro al Secondo Piano · salti con rincorsa "+(jump>=0?"+":"")+jump.toLocaleString("it")+" m";
-    buildSummary.append(note);
-  }
-  const luckButton=isGM && strokeAvailable(item) ? total=>{
-    const text=total==null?"d20 = 20 · aggiungi i modificatori":"totale "+total+" prima degli altri bonus";
-    return classFeatureButton("Prova fallita · Colpo di Fortuna · "+text,
-      "Usa 20 sul dado di una prova fallita e consuma l’uso fino al prossimo riposo.",
-      ()=>activateClassFeature({sourceId:item.id,featureId:STROKE}),"Colpo di Fortuna · "+text+".");
-  } : null;
-  const knackButton=isGM && enabled.some(f=>f.id===KNACK) && state.resources?.[SOUL_DICE]?.current!==0
-    ? (psiCheck,total)=>classFeatureButton("Conferma successo · spendi un dado","Prova con competenza recuperata",
-      ()=>activateClassFeature({sourceId:item.id,featureId:KNACK,psiCheck}),"Abilità Psicorinforzata · totale "+total+".")
-    : null;
-  expertiseSummary(buildSummary,profile,enabled,labels,luckButton,knackButton);
+  const tasks=$("classFeatureTasks");
+  tasks.replaceChildren();
+  const initiative=initiativeCheck(profile,enabled);
   if (isGM) for (const pill of getConditionInstances(currentMeta?.conditions || {})) {
     if (pill.effectId!==ETHEREAL_RETURN || pill.active===false) continue;
     const hint=document.createElement("span");
-    hint.className="class-build-badge";
+    hint.className="class-feature-special-controls";
     hint.textContent="Rientro etereo · sposta il Ranger nello spazio libero più vicino. ";
     hint.append(classFeatureButton("Conferma rientro","Applica 2 danni da forza per piede di spostamento",
       ()=>resolveEtherealReturn(item.id,pill.id),"Rientro etereo risolto."));
-    buildSummary.append(hint);
+    tasks.append(hint);
   }
   if (bolstered(getConditionInstances(currentMeta?.conditions || {}))) {
     const row=document.createElement("span");
-    row.className="class-build-badge";
+    row.className="class-feature-special-controls";
     row.textContent="Magia Corroborante · prova o iniziativa ";
     const total=document.createElement("input");
     const roll=document.createElement("input");
@@ -3876,7 +3787,7 @@ function renderClassFeatures() {
       });
     }
     row.append(total," + ",roll,output);
-    buildSummary.append(row);
+    tasks.append(row);
   }
 
   const resources = classFeatureResourceEntries(
@@ -4187,20 +4098,12 @@ function renderClassFeatures() {
         const coverage = phbCoverage(feature) || monkExpansionCoverage(feature)
           || fighterExpansionCoverage(feature) || barbarianExpansionCoverage(feature) || rogueExpansionCoverage(feature) || rangerExpansionCoverage(feature);
         const intervention = [PROTECT, INVEST, REBUKE].includes(invocationRuleId(feature));
-        if (intervention || revisedNote || coverage?.notes || referenceOnly || !runtimeSupport.ready) {
+        // Keep rule text and the short operational hint in one place. Only live state belongs in the heading.
+        const guidance = revisedNote || coverage?.notes;
+        if (intervention || feature.id===RELENTLESS_RAGE_FEATURE_ID) {
           const status = document.createElement("small");
           status.className = "class-feature-runtime-status";
-          status.textContent = intervention ? "Intervento del GM sulla creatura selezionata" : revisedNote || coverage?.notes || (referenceOnly
-            ? "Promemoria Descrittivo"
-            : "Non ancora automatizzata: gestione manuale al tavolo");
-          if (feature.id===RANGER_ADDITIONAL) status.textContent=feature.description;
-          if (feature.id===RELENTLESS_RAGE_FEATURE_ID)
-            status.textContent+=" CD attuale "+rageSaveDC(item)+".";
-          if (feature.id===COURT) {
-            const social=courtierPersuasion(profile);
-            if (social?.bonus!=null) status.textContent+=" Persuasione "+signedText(social.bonus)
-              +(social.proficient?" (competenza inclusa).":" (prima di eventuali competenze).");
-          }
+          status.textContent = intervention ? "Intervento del GM sulla creatura selezionata" : "CD attuale "+rageSaveDC(item);
           copy.appendChild(status);
         }
         head.appendChild(copy);
@@ -4213,6 +4116,31 @@ function renderClassFeatures() {
           }
           featureControls.appendChild(control);
         };
+        if (isGM && feature.id===UA_AWARE) appendFeatureControl(awarenessPanel(item.id,revisedAwarenessReport));
+        if (feature.id==="ranger-revised-esploratore-nato") appendFeatureControl(explorerInitiative(profile,enabled));
+        if (initiative && ["barbaro-istinto-ferino","ladro-esploratore-maestro-di-imboscate",
+          "ladro-spadaccino-audacia-del-fanfarone","ranger-cacciatore-delle-tenebre-imboscata-terrificante",
+          "mago-magia-della-guerra-ingegno-tattico","ranger-revised-esploratore-nato","talento-allerta",
+          "specie-harengon-grilletto-della-lepre"].includes(feature.id) && initiative.modifier!==null) {
+          meta.textContent+=" · Iniziativa "+signedText(initiative.modifier)+(initiative.advantage?" con vantaggio":"");
+        }
+        if (feature.id.endsWith("-aspetto-della-bestia-orso")) {
+          const note=document.createElement("small");
+          note.textContent=totemAspectNotes(profile,[feature]).join(" ");
+          copy.append(note);
+        }
+        if (isGM && feature.id==="ranger-revised-nascondersi-in-piena-vista" && revisedPerception(item,0)) {
+          const row=document.createElement("label"),input=document.createElement("input"),result=document.createElement("output");
+          row.className="class-feature-special-controls";
+          input.type="number";
+          input.placeholder="Totale";
+          row.append("Percezione (−10) ",input,result);
+          input.oninput=()=>{
+            const check=revisedPerception(item,input.valueAsNumber);
+            result.textContent=check ? " Percezione "+check.adjusted+" contro Furtività "+check.stealth : "";
+          };
+          appendFeatureControl(row);
+        }
         const pactId = invocationRuleId(feature);
         if (isGM && feature.id===ANIMAL) {
           const prior=active.find(i=>i.featureId===ANIMAL);
@@ -4538,10 +4466,15 @@ function renderClassFeatures() {
           note.textContent=feature.id===GUIDED?"In Attacchi, dopo un mancato con la Lama Psichica, indica il totale e il dado di correzione.":
             "In Attacchi, con il Furtivo di una Lama Psichica, scegli il TS Saggezza. Dopo il primo uso costa tre dadi.";
           appendFeatureControl(note);
+        } else if (isGM && feature.id===STROKE) {
+          if (strokeAvailable(item)) appendFeatureControl(classFeatureButton("Usa 20 sul dado",
+            "Sostituisci il d20 di una prova fallita e spendi un uso di Colpo di Fortuna.",
+            ()=>activateClassFeature({sourceId:item.id,featureId:STROKE}),"Colpo di Fortuna · d20 sostituito con 20."));
         } else if (isGM && feature.id===KNACK) {
-          const note=document.createElement("small");
-          note.textContent=state.resources?.[SOUL_DICE]?.current===0?"Nessun dado disponibile.":"Usa Prova con competenza nel riepilogo della scheda.";
-          appendFeatureControl(note);
+          if (state.resources?.[SOUL_DICE]?.current!==0)
+            appendFeatureControl(knackControls(profile,(psiCheck,total)=>classFeatureButton("Spendi un dado",
+              "Conferma la riuscita della prova e spendi un dado psionico.",
+              ()=>activateClassFeature({sourceId:item.id,featureId:KNACK,psiCheck}),"Abilità Psicorinforzata · totale "+total+".")));
         } else if (isGM && feature.id===GHOST_WALK) {
           const spent=state?.resources?.[ghostPool.id]?.current===0;
           const tokens=soulTrinkets(item.metadata?.[META_KEY]);
@@ -5027,10 +4960,11 @@ function renderClassFeatures() {
         // A species' natural weapon, passive or not: added to the attacks from here.
         if (isGM && feature.naturalWeapon) appendFeatureControl(buildNaturalWeaponControl(feature));
         card.appendChild(head);
-        const descriptionText = classFeatureDescription(feature);
-        if (descriptionText && descriptionText!==coverage?.notes) {
+        const rule = classFeatureDescription(feature);
+        const descriptionText = rule || guidance;
+        if (descriptionText) {
           const description = rulesTextBlock(descriptionText, { className: "class-feature-description" });
-          description.title = descriptionText;
+          description.title = rule && guidance ? guidance : descriptionText;
           card.appendChild(description);
         } else if (classFeatureMissingText(feature)) {
           const note = rulesTextBlock(privateTextMissingNote(classFeatureMissingText(feature)), { className: "class-feature-description" });
@@ -5068,7 +5002,7 @@ function renderMonsterTraits(hasResources) {
   const box = $("monsterTraits");
   box.dataset.ref = ref;
   box.hidden = !ref;
-  for (const id of ["classBuildSummary", "classFeatureActiveTitle", "classFeatureActive", "classFeatureListTitle", "classFeatureList"]) $(id).hidden = !!ref;
+  for (const id of ["classBuildSummary", "classFeatureTasks", "classFeatureActiveTitle", "classFeatureActive", "classFeatureListTitle", "classFeatureList"]) $(id).hidden = !!ref;
   for (const id of ["classFeatureResourcesTitle", "classFeatureResources"]) $(id).hidden = !!ref && !hasResources;
   if (!ref) return;
   void statblockTextLoader().view(ref, { itemId: item?.metadata?.[META_KEY]?.assetMonster ? item.id : "", fromArchive: profile?.[MONSTER_PROFILE_FIELD]?.source === "5etools",
@@ -6860,8 +6794,7 @@ function syncClassChoiceWarnings() {
     summary.hidden = !status;
     if (!status) continue;
     const { count, limit, warnings } = status;
-    summary.textContent = [`Selezionate ${count}/${limit}.`, ...warnings,
-      ...(warnings.length ? ["Il GM può salvare in deroga."] : [])].join(" ");
+    summary.textContent = [count+"/"+limit, ...warnings].join(" · ");
     summary.classList.toggle("feat-editor-warning", !!warnings.length);
   }
 }
@@ -6873,10 +6806,12 @@ function renderWarlockIncreases(build) {
     (CLASS_FEATURE_CLASSES.find(c=>c.id===classId)?.name || classId)+" · "+levels.join(", "));
   box.hidden = !milestones.length;
   if (box.hidden) return;
+  const summary=document.createElement("summary");
+  summary.textContent="Aumento dei punteggi di caratteristica";
+  const controls=document.createElement("div");
+  controls.className="spellbook-suggestions";
   const title = document.createElement("span");
-  title.textContent = milestones.join("° · ") + "° · indica il punteggio attuale. Applica un +2 oppure due +1, massimo 20. Se scegli un talento usa Talenti.";
-  if (features.some(f=>f.id===RANGER_VERSATILITY)) title.textContent+=" Versatilità Marziale · agli aumenti da Ranger puoi cambiare uno stile nella scheda.";
-  if (features.some(f=>f.id===VERSATILITY)) title.textContent+=" Versatilità Marziale · a ogni aumento da Guerriero puoi sostituire uno stile o una manovra.";
+  title.textContent = milestones.join("° · ") + "°. Indica i punteggi attuali per applicare +2 oppure due +1.";
   const fields = [0,1].map(i => {
     const key = document.createElement("select"), value = document.createElement("input");
     key.add(new Option(i ? "Solo +2" : "Caratteristica",""));
@@ -6892,7 +6827,7 @@ function renderWarlockIncreases(build) {
   });
   const button = document.createElement("button"), note = document.createElement("span");
   button.type = "button";
-  button.textContent = "Calcola e applica alla bozza";
+  button.textContent = "Applica";
   button.addEventListener("click", () => {
     const rows = fields.filter((f,i) => !i || f.key.value).map(f => ({key:f.key.value,score:Number(f.value.value)}));
     const modifiers = Object.fromEntries(ABILITY_KEYS.map(k => [k,$("ability-"+k).value]));
@@ -6905,16 +6840,16 @@ function renderWarlockIncreases(build) {
     note.textContent = rows.map(r => labels[r.key]+" "+(r.score+(rows.length===1 ? 2 : 1))+" ("+signedText(plan[r.key])+")").join(" · ") +
       ". Salva per confermare. Annota i punteggi e controlla i valori derivati.";
   });
-  box.replaceChildren(title,...fields.flatMap(f => [f.key,f.value]),button,note);
+  controls.append(title,...fields.flatMap(f => [f.key,f.value]),button,note);
+  box.replaceChildren(summary,controls);
 }
 
 function syncExpertise() {
-  if (!expertiseDraft || !editing) return;
+  if (!rangerDraft || !editing) return;
   const draft=draftStyleProfile();
   draft.abilityModifiers=Object.fromEntries(ABILITY_KEYS.map(key=>[key,$("ability-"+key)?.value ?? ""]));
   const features=draftMonsterProfile ? [] : getEnabledClassFeatures(draft);
-  expertiseDraft.sync(draft,features);
-  rangerDraft?.sync(draft,features);
+  rangerDraft.sync(draft,features);
 }
 
 function previewClassSpells() {
@@ -7003,7 +6938,7 @@ function buildClassFeatureEditor() {
         draftEnabledFeatureIds.delete(feature.id);
       }
       syncClassChoiceWarnings();
-      if ([COURT,KNOWLEDGE,IRON_MIND].some(id=>feature.id===id || feature.parentFeatureId===id)) syncDerivedStats();
+      if ([COURT,IRON_MIND].some(id=>feature.id===id || feature.parentFeatureId===id)) syncDerivedStats();
       previewClassSpells();
     });
     const copy = document.createElement("span");
@@ -7011,11 +6946,7 @@ function buildClassFeatureEditor() {
     const name = document.createElement("strong");
     name.textContent = parentFeature ? `↳ ${feature.name}` : feature.name;
     const meta = document.createElement("small");
-    meta.textContent = classFeatureIsReferenceOnly(feature) || revisedFeatureNote(feature)
-      ? classFeatureMetaText(feature)
-      : classFeatureRuntimeSupport(feature).ready
-        ? classFeatureMetaText(feature)
-        : `${classFeatureMetaText(feature)} · solo riferimento`;
+    meta.textContent = classFeatureMetaText(feature);
     copy.append(name, meta);
     if (feature.id===TECHNIQUE) {
       const current=TECHNIQUES.find(f=>draftEnabledFeatureIds.has(f.id));
@@ -7036,7 +6967,7 @@ function buildClassFeatureEditor() {
   };
   const availableIds = new Set(available.map((feature) => feature.id));
   const childrenByParent = new Map();
-  for (const feature of available) {
+  for (const feature of available.filter(sheetFeatureOption)) {
     const parentId = classFeatureParentFeatureId(feature);
     if (!parentId || !availableIds.has(parentId)) continue;
     const children = childrenByParent.get(parentId) || [];
@@ -7371,11 +7302,11 @@ async function measureWitchSight(sourceId, describe) {
 function renderInvocationChecks() {
   const box = $("invocationChecks");
   const checks = invocationChecks(getEnabledClassFeatures(profile), profile || {});
-  box.hidden = !checks.social && !checks.readWriting && !checks.witchSight && !checks.awakenedMind && !checks.increases.length;
+  box.hidden = !isGM || (!checks.witchSight && !checks.awakenedMind);
   box.replaceChildren();
   if (box.hidden) return;
   const heading = document.createElement("span");
-  heading.textContent = checks.increases.length || checks.awakenedMind ? "Warlock" : "Suppliche occulte";
+  heading.textContent = "Warlock";
   box.append(heading);
   const add = text => {
     const row = document.createElement("p");
@@ -7383,12 +7314,6 @@ function renderInvocationChecks() {
     box.append(row);
     return row;
   };
-  if (checks.social) {
-    const bonus = checks.socialBonus === null ? "competente, completa Carisma e livello" : signedText(checks.socialBonus);
-    add("Inganno e Persuasione · " + bonus + " (Carisma, competenza inclusa una volta).");
-  }
-  if (checks.readWriting) add("Lettura · tutte le scritture. Le lingue parlate restano quelle conosciute.");
-  if (checks.increases.length) add("Aumenti disponibili ai livelli da warlock " + checks.increases.join(", ") + ". Calcolo in Modifica → Statistiche.");
   const measure = (label, describe) => {
     add(label);
     if (!isGM || !item) return;
@@ -7821,7 +7746,6 @@ function setEditing(active) {
   $("passivePerceptionInput").value = profile.passivePerception ?? "";
   for (const field of PASSIVE_SKILL_FIELDS) $(`${field}Input`).value = profile[field] ?? "";
   $("speedInput").value = profile.speed ?? "";
-  expertiseDraft=expertiseEditor($("expertiseEditor"),profile,syncExpertise);
   rangerDraft=rangerEditor($("rangerTrainingEditor"),profile,previewClassSpells,id=>spellbookSpell(id)?.label || id);
   $("zealotDamage").value = profile.zealotDamage || "";
   $("barbarianEquipment").value = profile.barbarianEquipment || "";
@@ -7830,7 +7754,6 @@ function setEditing(active) {
   $("primalBaseMax").value=profile.barbarianScores?.baseMax ?? "";
   $("monkEquipment").value = profile.monkEquipment || "";
   for(let n=0;n<5;n++) $("kensei-type-"+n).value=profile.monkKensei?.weapons?.[n] || "";
-  $("kensei-brush").value=profile.monkKensei?.brush || "";
   $("monkBase").value = "";
   $("exhaustionInput").value = profile.exhaustion ?? 0;
   $("spellSaveDCInput").value = profile.spellSaveDC ?? "";
@@ -7925,7 +7848,7 @@ function collectOtherBonuses() {
 // is now (classes, modifiers, feats, «Altri bonus» not saved yet count). A computed box is read only, with how it is
 // made in its tooltip; one the tables cannot give (no modifier, no spellcasting class, a monster's sheet) stays typed.
 function collectKensei() {
-  return {weapons:Array.from({length:5},(_,i)=>$("kensei-type-"+i).value.trim()),brush:$("kensei-brush").value};
+  return {weapons:Array.from({length:5},(_,i)=>$("kensei-type-"+i).value.trim()),brush:profile.monkKensei?.brush};
 }
 
 $("kensei-training").addEventListener("input",syncMonkTraining);
@@ -7937,7 +7860,7 @@ function syncMonkTraining() {
   }, $("monkBase").value);
   panel.hidden = !stats;
   if (!stats) return;
-  const {ac, speed, bonus, unarmored, barbarianFirst, surfaces} = stats;
+  const {ac, speed, bonus, unarmored, barbarianFirst} = stats;
   const training = kenseiTraining({characterBuild:collectCharacterBuildEditor(),monkKensei:collectKensei(),
     classFeaturesConfigured:true, enabledClassFeatureIds:[...draftEnabledFeatureIds]});
   $("kensei-training").hidden=!training.limit;
@@ -7954,7 +7877,6 @@ function syncMonkTraining() {
     barbarianFirst && "Difesa Senza Armatura già acquisita da Barbaro.",
     unarmored && !barbarianFirst && ac === null && "Servono Des e Sag.",
     bonus > 0 && "Movimento +" + bonus.toLocaleString("it") + " m.",
-    surfaces && "Nel tuo turno puoi attraversare pareti e liquidi senza cadere finché ti muovi.",
   ].filter(Boolean).join(" ");
   $("monkAC").onclick = () => { if (ac !== null) $("armorClassInput").value = ac; };
   $("monkSpeed").onclick = () => { if (speed !== null) $("speedInput").value = speed; };
@@ -7991,13 +7913,6 @@ function syncBarbarianTraining(profile) {
   $("zealotTraining").hidden=!getEnabledClassFeatures(profile).some(f=>f.id===DIVINE_FURY);
   const equipment = $("barbarianEquipment").value;
   const abilityModifiers=Object.fromEntries(ABILITY_KEYS.map(key => [key, $("ability-"+key)?.value ?? ""]));
-  const passive=primalSkills({...profile,abilityModifiers}).find(s=>s.passive!==null)?.passive;
-  const perception=$("primalPerception");
-  perception.hidden=passive===undefined;
-  if (!perception.hidden) {
-    perception.textContent="Applica Percezione passiva "+passive+" (Sag e competenza)";
-    perception.onclick=()=>{ $("passivePerceptionInput").value=passive; };
-  }
   const ac = barbarianAC({...profile, barbarianEquipment:equipment,abilityModifiers});
   const button = $("barbarianAC");
   button.disabled = ac === null;
@@ -8514,7 +8429,6 @@ $("statblockReread")?.addEventListener("click", () => void rereadMonsterOriginal
 function collectCardFields() {
   const savingThrows = Object.fromEntries(SAVE_KEYS.map((key) => [key, $(`save-${key}`).value]));
   const rangerTraining=rangerDraft?.collect() ?? profile?.rangerTraining ?? {};
-  const classExpertise=expertiseDraft?.collect() ?? profile?.classExpertise ?? {};
   const characterBuild = collectCharacterBuildEditor({ validate: true });
   const damageDefenses = collectDamageDefenses();
   // Only profiles that use defenses (or already had the field) store it.
@@ -8568,7 +8482,7 @@ function collectCardFields() {
     ...((!$("barbarianTraining").hidden && !$("barbarianScores").hidden && ($("score-str").value || $("score-con").value)) ||
         Object.hasOwn(profile,"barbarianScores") ? {barbarianScores:draftBarbarianScores()} : {}),
     ...(Object.keys(rangerTraining).length || Object.hasOwn(profile,"rangerTraining") ? {rangerTraining} : {}),
-    ...(Object.keys(classExpertise).length || Object.hasOwn(profile,"classExpertise") ? {classExpertise} : {}),
+    ...(Object.hasOwn(profile,"classExpertise") ? {classExpertise:profile.classExpertise} : {}),
     ...($("zealotDamage").value || Object.hasOwn(profile,"zealotDamage") ? {zealotDamage:$("zealotDamage").value} : {}),
     ...($("barbarianEquipment").value || Object.hasOwn(profile, "barbarianEquipment")
       ? {barbarianEquipment:$("barbarianEquipment").value} : {}),

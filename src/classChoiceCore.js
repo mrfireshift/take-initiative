@@ -22,7 +22,7 @@ const limits = new Map([
   ["ranger-revised-conclave-del-cacciatore-difesa-superiore-del-cacciatore",[15]],
   [INVOCATIONS, [2, 2, 5, 7, 9, 12, 15, 18]],
   [PACT, [3]],
-  [LORE,[3,3]],
+  [LORE,[3]],
   [CARVER,[3,3,7,10,15]],
   [SAMURAI_SKILL,[3]],
   [COURT,[7]],[IRON_MIND,[7]],
@@ -90,6 +90,13 @@ export function adeptWarnings(entry, profile) {
   return warnings;
 }
 
+// Keep historical choices in the profile. Only the cantrip grants a spell.
+export function sheetFeatureOption(feature) {
+  const parent=feature.parentFeatureId;
+  if (parent===LORE) return !!feature.grantedCantrip;
+  return ![SAMURAI_SKILL,CAVALIER_SKILL,KNOWLEDGE].includes(parent);
+}
+
 export function classChoiceStatus(profile) {
   const build = sanitizeCharacterBuild(profile?.characterBuild);
   const available = getAvailableClassFeatures(build);
@@ -103,7 +110,7 @@ export function classChoiceStatus(profile) {
     const entry = build.find(row => row.classId === group.classId);
     let limit = levels.filter(level => level <= entry.level).length;
     if (parent === "guerriero-stile-di-combattimento" && entry.subclassId === "guerriero-campione" && entry.level >= 10) limit++;
-    const chosen = available.filter(f => f.parentFeatureId === parent && enabled.has(f.id));
+    const chosen = available.filter(f => f.parentFeatureId === parent && enabled.has(f.id) && (parent!==LORE || sheetFeatureOption(f)));
     const count = chosen.length;
     const warnings = [];
     if (count < limit) warnings.push(limit - count === 1 ? "Manca 1 scelta." : "Mancano " + (limit - count) + " scelte.");
@@ -113,8 +120,6 @@ export function classChoiceStatus(profile) {
       limit=0;
       warnings.splice(0,warnings.length,"Scegli un TS alternativo solo se sei già competente in Saggezza.");
     }
-    if (parent===LORE && chosen.filter(f=>f.grantedCantrip).length!==1)
-      warnings.push("Scegli una competenza e un trucchetto.");
     if (parent===RANGER_STYLE || parent===revisedStyle) for (const f of chosen) {
       const slug=f.id.slice(parent.length+1);
       const duplicate=[...enabled].some(id=>id!==f.id && id.endsWith("-stile-di-combattimento-"+slug))

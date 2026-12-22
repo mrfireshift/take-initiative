@@ -9,8 +9,8 @@ function add(id,files,notes,kind="Meccanica") {
 }
 
 for (const id of [fighter.SAMURAI_SKILL,fighter.CAVALIER_SKILL])
-  add(id,"classProgression classChoiceCore","Scegli una competenza o una lingua in Modifica → Capacità.","Scelta");
-add(fighter.LORE,"classProgression classChoiceCore","Scegli una competenza e un trucchetto in Modifica → Capacità.","Scelta");
+  add(id,"classProgression classChoiceCore","Scegli una competenza o una lingua al tavolo.","Scelta");
+add(fighter.LORE,"classProgression classChoiceCore","Il trucchetto scelto in Modifica si aggiunge al libro.","Scelta");
 add(fighter.ARCANE_SHOT,"classChoiceCore pcAttackActivationCatalog","Scegli due frecce al 3° e una in più al 7°, 10°, 15° e 18°. Due usi per riposo.","Scelta");
 add(fighter.MAGIC_ARROW,"pcAttackCore","In Attacchi le frecce scagliate con arco corto o lungo superano le difese non magiche.");
 add(fighter.CURVE,"monkTurn","Dopo un mancato con freccia magica scegli lo stesso arco e un altro bersaglio entro 18 m dal primo. Usa l’azione bonus.");

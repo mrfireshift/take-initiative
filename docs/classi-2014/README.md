@@ -4,6 +4,17 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
+## Scheda personaggio · revisione del 22 dicembre 2026
+
+Le istruzioni di interfaccia nei resoconti precedenti descrivono le prove di quei lotti. Per le dodici classi e il Ranger Revised vale ora questo criterio. In **Modifica** si chiede una scelta quando cambia un’azione, una risorsa, il libro, un valore della scheda o un effetto che Take Initiative gestisce. Le competenze nelle abilità, le lingue, i giochi e gli strumenti restano al tavolo. Le schede esistenti conservano le annotazioni già salvate.
+
+- **Capacità** riepiloga specie, dono, classi e talenti. Le indicazioni operative accompagnano la capacità interessata e fanno da testo breve se manca la descrizione. I comandi per gli effetti in corso compaiono solo mentre servono.
+- **Ladro e Bardo** conservano le descrizioni della Maestria. Colpo di Fortuna e Abilità Psicorinforzata si usano dalle rispettive capacità. Per la seconda, il comando di spesa compare solo quando il dado recupera la prova.
+- **Guerriero, Barbaro e Monaco** conservano fra l’altro stili, trucchetto dell’Arciere Arcano, tiri salvezza, armatura, armi del Kensei, ki e Furia Divina. L’aumento dei punteggi si apre su richiesta in Statistiche.
+- **Ranger e Ranger Revised** conservano nemici, stirpi, terreni e trucchetti che intervengono nei calcoli o nel libro. **Warlock e Druido** conservano le scelte di patto, suppliche e terreno del circolo.
+
+[Prove di regressione della scheda](../../test/classSheetChoices.test.js)
+
 ## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10, BA1–BA10, L0–L10, R0–R12 e P0–P6
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |

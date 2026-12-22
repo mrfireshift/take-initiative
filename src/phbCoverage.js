@@ -23,9 +23,9 @@ const specific={
   "druido-circolo-druidico": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "guerriero-archetipo-marziale": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "ladro-attacco-furtivo": ["Meccanica","Specifica l’arma in Modifica → Attacchi. Al colpo verifica il vantaggio o la vicinanza di un altro nemico del bersaglio. Un uso per turno, anche fuori dal tuo.","rogueAttack"],
-  "ladro-maestria": ["Meccanica","Scegli in Modifica → Capacità due competenze, quattro dal 6°. Puoi includere gli arnesi da scasso. Il raddoppio si applica una volta sola.","classExpertise"],
-  "bardo-maestria": ["Meccanica","Scegli in Modifica → Capacità due abilità in cui sei competente, quattro dal 10°. Il raddoppio si applica una volta sola.","classExpertise"],
-  "ladro-dote-affidabile": ["Meccanica","In Prova con competenza i risultati del d20 inferiori a 10 possono valere 10. Non vale per attacchi, TS o mezza competenza.","classExpertise"],
+  "ladro-maestria": ["Meccanica","Raddoppia la competenza nelle abilità o negli arnesi scelti al tavolo.","classExpertise"],
+  "bardo-maestria": ["Meccanica","Raddoppia la competenza nelle abilità scelte al tavolo.","classExpertise"],
+  "ladro-dote-affidabile": ["Meccanica","Nelle prove con competenza i risultati del d20 inferiori a 10 possono valere 10. Non vale per attacchi, TS o mezza competenza.","classExpertise"],
   "ladro-gergo-ladresco": ["Ausilio","Usa il gergo con chi lo conosce. Per trasmettere un messaggio nel parlato occorre il quadruplo del tempo. Puoi anche lasciare brevi segni convenzionali.","classExpertise"],
   "ladro-archetipo-ladresco": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
   "mago-tradizione-arcana": ["Scelta", "Accesso alla sottoclasse tramite il profilo.", "classFeatureCatalog"],
@@ -35,8 +35,8 @@ const specific={
   "ranger-signore-delle-bestie-condividere-incantesimi": ["Meccanica","Quando lanci una magia che ti bersaglia, puoi estenderla al compagno entro 9 m nel pannello del lancio. Per le aree verifica con il GM.","rangerShare"],
   "ranger-signore-delle-bestie-furia-bestiale": ["Meccanica","Un ordine di Attacco concede due attacchi della bestia o il suo Multiattacco, se presente.","rangerCommands"],
   "ranger-signore-delle-bestie-compagno-del-ranger": ["Meccanica","Lega una bestia di taglia fino a Media e GS massimo 1/4. La condizione calcola CA, PF massimi, attacchi, danni e competenze. Dopo la morte occorrono 8 ore per legare una nuova bestia non ostile.","rangerCompanion"],
-  "ranger-nemico-prescelto": ["Scelta","Scegli un tipo di creatura o due stirpi umanoidi in Modifica → Capacità. Registra una lingua se i nemici ne parlano una. Nuove scelte al 6° e al 14°.","rangerTraining"],
-  "ranger-esploratore-nato": ["Meccanica","Scegli un ambiente al 1°, 6° e 10°. Per una prova di abilità legata all’ambiente selezionalo nel calcolatore. Il riepilogo ricorda i benefici di viaggio.","classExpertise"],
+  "ranger-nemico-prescelto": ["Scelta","Scegli un tipo di creatura o due stirpi umanoidi in Modifica → Capacità. Nuove scelte al 6° e al 14°.","rangerTraining"],
+  "ranger-esploratore-nato": ["Meccanica","Scegli un ambiente al 1°, 6° e 10°. Consapevolezza Primordiale ha una portata di 9 km nel terreno prescelto.","classExpertise"],
   "ranger-consapevolezza-primordiale": ["Meccanica","Spendi uno slot per percepire presenze per un minuto per livello dello slot. In Attive cerca tipi di creature entro 1,5 km o entro 9 km nel terreno prescelto.","rangerAwareness"],
   "ranger-andatura-sul-territorio": ["Meccanica","Ignori il costo del terreno difficile non magico e i rallentamenti o danni delle piante comuni. Hai vantaggio ai TS contro piante create o manipolate magicamente per ostacolare il movimento.","movementProfileCore"],
   "ranger-nascondersi-in-piena-vista": ["Meccanica","Dopo la preparazione, registra il totale di Furtività prima del +10. Aggiungi la mimetizzazione in Nascondersi o Svanire. Movimento, azione o reazione interrompono il bonus.","rangerCamouflage"],
@@ -86,17 +86,17 @@ const specific={
   "ladro-mistificatore-arcano-gioco-di-prestigio-della-mano-magica": ["Meccanica","Nella console usa l’azione bonus per controllare la mano, riporre o prendere un oggetto o usare gli arnesi a distanza.","pcAttackTurnActionViaCore"],
   "ladro-mistificatore-arcano-ingannatore-versatile": ["Meccanica","Conferma la Mano Magica entro 1,5 m dal bersaglio e spendi l’azione bonus. Vantaggio ai tuoi attacchi contro quel bersaglio fino a fine turno.","arcaneTrickster"],
   "ladro-mistificatore-arcano-imboscata-magica": ["Meccanica","Se sei nascosto al bersaglio quando lanci l’incantesimo, contrassegnalo prima di risolvere i TS. La console ricorda lo svantaggio fino a fine turno.","arcaneTrickster"],
-  "ladro-assassino-competenze-bonus": ["Ausilio","Competenze negli strumenti da avvelenatore e nella borsa da camuffamento. Per le prove usa il calcolatore con competenza.","classExpertise"],
+  "ladro-assassino-competenze-bonus": ["Ausilio","Competenze negli strumenti da avvelenatore e nella borsa da camuffamento.","classExpertise"],
   "ladro-assassino-maestro-infiltrato": ["Ausilio","Per costruire un’identità fittizia originale dedica sette giorni e 25 mo. Annota nelle note nome, professione, passato e legami. La copertura regge finché non emergono prove contrarie.","rogueAssassin"],
   "ladro-assassino-impostore": ["Ausilio","Studia per almeno tre ore voce, grafia e gesti della persona da imitare. Se qualcuno sospetta, hai vantaggio alla prova di Carisma (Inganno) per mantenere la copertura.","rogueAssassin"],
   "ladro-assassino-assassinare": ["Meccanica","La console propone vantaggio contro chi non ha ancora svolto il primo turno. Conferma la sorpresa al colpo per ottenere il critico.","rogueAssassin"],
   "ladro-assassino-colpo-mortale": ["Meccanica","Su un colpo contro un bersaglio sorpreso indica il TS Cos. Se fallisce la console raddoppia i danni, compreso il Furtivo. Inserisci il tiro del critico una sola volta.","rogueAssassin"],
   "ladro-furfante-riflessi-da-furfante": ["Meccanica","Nel primo round il tracker aggiunge un secondo turno a iniziativa −10. Se sei sorpreso, disattiva il privilegio per il primo round. Prevale un eventuale ordine Paragon personalizzato.","initiativeOrderCore"],
   "ladro-furfante-mani-veloci": ["Meccanica","Nella console usa l’azione bonus per Rapidità di Mano, arnesi da scasso o un oggetto. Con il kit puoi stabilizzare la creatura selezionata.","pcAttackTurnActionViaCore"],
-  "ladro-furfante-lavoro-al-secondo-piano": ["Meccanica","Scalare non richiede movimento extra. Nei salti con rincorsa aggiungi il modificatore di Destrezza in piedi, convertito in metri in Capacità.","rogueThief"],
+  "ladro-furfante-lavoro-al-secondo-piano": ["Meccanica","Scalare non richiede movimento extra. Nei salti con rincorsa aggiungi il modificatore di Destrezza in piedi.","rogueThief"],
   "ladro-furfante-furtivita-suprema": ["Meccanica","Nascondersi confronta lo spostamento registrato con metà della velocità. Mantieni il limite per tutto il turno per avere vantaggio su Des (Furtività).","rogueThief"],
   "ladro-furfante-usare-oggetto-magico": ["Ausilio","Ignora i requisiti di classe, razza e livello per usare gli oggetti magici. Restano gli altri vincoli, inclusa la sintonia quando richiesta.","rogueThief"],
-  "ladro-colpo-di-fortuna": ["Meccanica","Dopo Mancato scegli Colpo di Fortuna per colpire. Per una prova fallita usa il calcolatore in Capacità per sostituire il d20 con 20. Un solo uso per riposo.","rogueLuck"],
+  "ladro-colpo-di-fortuna": ["Meccanica","Dopo Mancato scegli Colpo di Fortuna per colpire. Per una prova fallita puoi sostituire il d20 con 20. Un solo uso per riposo.","rogueLuck"],
   "ladro-inafferrabile": ["Meccanica","Finché non sei incapacitato, nessun tiro per colpire contro di te può avere vantaggio. Le console aggiornano i suggerimenti.","rogueDefenses"],
   "ladro-schivata-prodigiosa": ["Meccanica","Se vedi chi ti ha colpito, puoi usare la reazione per dimezzare i danni dell’attacco.","reactionFeatureRuntime"],
   "warlock-suppliche-occulte-vista-del-diavolo": ["Meccanica", "Senso comunicato alla visione dinamica del VTT.", "tokenSensesCore"],
@@ -105,7 +105,7 @@ const specific={
   "stregone-magia-selvaggia-caos-controllato": ["Meccanica", "Scelta fra risultati dell’impulso di magia selvaggia.", "initiative-card-modal"],
   "barbaro-percezione-del-pericolo": ["Meccanica","TS Des con vantaggio se vedi il pericolo. La proposta tiene conto di accecamento, assordamento e incapacità.","barbarianCore"],
   "barbaro-critico-brutale": ["Meccanica","Su critico in mischia la formula include 1, 2 o 3 dadi aggiuntivi della prima componente dell’arma.","barbarianCore"],
-  "barbaro-istinto-ferino": ["Meccanica","Iniziativa con vantaggio. In Capacità trovi modificatore e regola sulla sorpresa. Inserisci il totale tirato al tavolo.","classInitiative"],
+  "barbaro-istinto-ferino": ["Meccanica","Iniziativa con vantaggio. Se sei sorpreso puoi agire entrando in Ira prima di fare altro, salvo incapacità.","classInitiative"],
   "barbaro-ira-persistente": ["Meccanica","Nessun controllo di attività a fine turno. Restano il limite di 10 round, la perdita dei sensi e la fine volontaria.","barbarianRage"],
   "barbaro-cammino-del-berserker-ritorsione": ["Meccanica","Quando subisci danni scegli Ritorsione in Attacchi contro la creatura entro 1,5 m. Usa la reazione anche nel tuo turno.","monkTurn"],
   "barbaro-cammino-del-berserker-presenza-intimidatoria": ["Meccanica","TS Saggezza. Rinnova con un’azione. A fine turno del bersaglio verifica linea di vista ed entro 18 m. Se supera il TS, rimuovi l’immunità dopo 24 ore di gioco.","berserker"],
@@ -125,7 +125,7 @@ const specific={
   "warlock-suppliche-occulte-libro-degli-antichi-segreti": ["Meccanica", "Rituali iniziali, copie per livello e lancio rituale senza slot.", "warlockPact"],
   "warlock-suppliche-occulte-voce-del-signore-delle-catene": ["Ausilio", "Promemoria sul famiglio designato e sui limiti della comunicazione.", "warlockPact"],
   "warlock-suppliche-occulte-influenza-seducente": ["Meccanica", "Bonus di Inganno e Persuasione da Carisma e competenza totale.", "warlockChecks"],
-  "warlock-suppliche-occulte-occhi-del-custode-delle-rune": ["Ausilio", "Lettura universale nel riepilogo delle competenze in Statistiche.", "warlockChecks"],
+  "warlock-suppliche-occulte-occhi-del-custode-delle-rune": ["Ausilio", "Puoi leggere tutte le scritture.", "warlockChecks"],
   "warlock-suppliche-occulte-vista-stregata": ["Ausilio", "Controllo dei 9 m sulla selezione del GM, visibilità ed effetti al tavolo.", "warlockChecks"],
   "monaco-via-dei-quattro-elementi-discepolo-degli-elementi": ["Scelta", "La scelta si trova nelle Discipline Elementali.", "classFeatureCatalog"]
 }
@@ -201,7 +201,7 @@ export function phbCoverage(f) {
   if (id==="guerriero-campione-sopravvissuto")
     return {kind:"Meccanica",notes:"Recupero durante l’avanzamento al tuo turno. Verifica il primo turno se si parte già da te.",files:["fighterCore.js","effectsMutations.js"]};
   if (id==="guerriero-campione-atleta-straordinario" || id==="bardo-factotum")
-    return {kind:"Meccanica",notes:"Bonus alle prove senza competenza in Capacità, compresa l’iniziativa.",files:["fighterCore.js"]};
+    return {kind:"Meccanica",notes:"Aggiungi metà competenza alle prove previste, inclusa l’iniziativa.",files:["fighterCore.js"]};
   if (id.includes("-stile-di-combattimento-")) {
     const option=id.split("-stile-di-combattimento-")[1];
     const notes={
