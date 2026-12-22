@@ -349,9 +349,11 @@ Per verificare anche Collera della Natura, Abiurare Nemico, Scacciare gli Infede
 
 **Prove** `speciesHpTraits.test.js`, `speciesHpTraitsIntegration.test.js`.
 
-- [ ] **Prima della modifica** — Su entrambe le edizioni verificare ciascuna delle quattro varianti, il d6 solo per Pelle bestiale e il rifiuto della seconda attivazione.
-- [ ] **Intervento** — Inviare il valore eventuale ad activateClassFeature, come in buildSpeciesHpTraitControls. Usare le regole della singola edizione per i PF temporanei e l’istanza per la durata.
-- [ ] **Verifica e commit C1** — Mutazione e PF cambiano insieme. Passo rapido già attivo mantiene il movimento senza attacchi di opportunità e la sua reazione. Non sommare due riserve temporanee.
+- [x] **Prima della modifica** — Su entrambe le edizioni verificare ciascuna delle quattro varianti, il d6 solo per Pelle bestiale e il rifiuto della seconda attivazione.
+- [x] **Intervento** — Inviare il valore eventuale ad activateClassFeature, come in buildSpeciesHpTraitControls. Usare le regole della singola edizione per i PF temporanei e l’istanza per la durata.
+- [x] **Verifica e commit C1** — Mutazione e PF cambiano insieme. Passo rapido già attivo mantiene il movimento senza attacchi di opportunità e la sua reazione. Non sommare due riserve temporanee.
+
+**Esito** — Verificate otto Mutazioni, dado, durata, riserva maggiore, seconda attivazione, movimento dopo l’ultimo uso e Annulla. Suite complete su Owlbear e VTT (8403 e 8411 superati). Entrambe le build riuscite.
 
 ### C2 · Mani guaritrici · 2 voci
 

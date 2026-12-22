@@ -2,6 +2,7 @@ import { pcAttackFeatureSpellForm } from "./pcAttackFeatureSpellCore.js";
 import { STILLNESS, TOUCH } from "./monkOptions.js";
 import { powerClass } from "./pcAttackPowerChoices.js";
 import { featureChoices } from "./pcAttackFeatureChoices.js";
+import { hpChoices } from "./pcAttackHpChoices.js";
 import { choiceRequest, missingChoice } from "./pcAttackChoiceFields.js";
 import { weaponForm } from "./pcAttackFeatureWeaponCore.js";
 import { camouflageLabel } from "./rangerCamouflage.js";
@@ -140,12 +141,12 @@ export function pcAttackFeatureUsable(feature) {
 function noOpportunityForm(feature, spec, state) {
   const pool = (Array.isArray(state.resources?.[feature.id]) ? state.resources[feature.id] : [])[0] || null;
   const amount = Math.max(1, Math.floor(Number(feature.resourceCosts?.[0]?.amount) || 1));
-  const spent = pool && !pool.unlimited && Number.isFinite(pool.current) && pool.current < amount;
+  const spent = !spec.whileActive && pool && !pool.unlimited && Number.isFinite(pool.current) && pool.current < amount;
   const who = spec.subject === "selection" ? "Le creature selezionate sulla mappa si muovono" : "Si muove";
   return {
     kind: "no-opportunity", label: "Usa", call: "no-opportunity", fields: [], selectionTargets: spec.subject === "selection",
     includeSource: spec.subject === "selection", ownTurn: !!spec.ownTurn, reaction: !!spec.reaction,
-    note: [`${who} senza provocare attacchi di opportunità fino alla fine del turno${pool && !pool.unlimited ? ` (${pool.name} −${amount})` : ""}${
+    note: [`${who} senza provocare attacchi di opportunità fino alla fine del turno${!spec.whileActive && pool && !pool.unlimited ? ` (${pool.name} −${amount})` : ""}${
       spec.reaction ? ", con la reazione" : ""}.`, spec.note, featureVisualHint(feature.id)].filter(Boolean).join(" "),
     disabledReason: spent ? `Nessun uso rimasto (${pool.name}).` : "",
   };
@@ -227,7 +228,7 @@ const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
 // spellSlots: the actor's slots (spellSlotStatus's rows), for Font of Magic's conversions; without them every level is
 // offered, as before.
 export function pcAttackFeatureForm(feature, state = {}, options = {}) {
-  const choice=feature && featureChoices(feature,state,options);
+  const choice=feature && (hpChoices(feature,state,options) || featureChoices(feature,state,options));
   if(choice) return choice;
   const spell = pcAttackFeatureSpellForm(feature, options);
   if (!spell) return baseFeatureForm(feature, state, options);

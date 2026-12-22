@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { getClassFeatureDefinition, getEnabledClassFeatures } from "../src/classFeatureCatalog.js";
+import { pcAttackFeatureForm, pcAttackFeatureRequest, pcAttackFeatureState } from "../src/pcAttackFeatureFormCore.js";
+import { pcAttackFeatureEntries } from "../src/pcAttackPickerCore.js";
+const csv=new URL("../docs/superpowers/plans/2026-12-22-console-attacchi-capacita.csv",import.meta.url);
+const audit=readFileSync(csv,"utf8").trim().split(/\r?\n/).map(row=>row.slice(1,-1).split('";"'));
+const lot=name=>audit.filter(r=>r[0]===name).map(r=>getClassFeatureDefinition(r[14]));
+function sample(feature,options={},overrides={}){
+  const card={characterBuild:[{classId:feature.classId || "guerriero",subclassId:feature.subclassId,level:12}],
+    abilityModifiers:{con:3},species:feature.speciesId?{id:feature.speciesId,ancestryId:feature.ancestryId}:undefined,...options.card};
+  const state={...pcAttackFeatureState(card,null,getEnabledClassFeatures(card)),...overrides};
+  const entry=pcAttackFeatureEntries(card).find(e=>e.featureId===feature.id);
+  const form=pcAttackFeatureForm(feature,state,{sourceId:"pg",meta:{hp:12,hpMax:20},...options,card});
+  const send=(values={},targetIds=[])=>pcAttackFeatureRequest(feature,form,values,{sourceId:"pg",targetIds});
+  return {form,send,entry,state,card};
+}
+
+for(const feature of lot("C1")) test("C1 · "+feature.id,()=>{
+  const {form,send,entry}=sample(feature);
+  assert.equal(entry.mode,"activate");
+  assert.equal(form.kind,"choice");
+  assert.match(form.note,new RegExp(feature.id.includes("multiverso")?"8 PF":"15 PF"));
+  const die=feature.id.endsWith("pelle-bestiale");
+  assert.equal(form.fields.length,die?1:0);
+  if(die) for(const value of ["",0,7]) assert.ok(send({value}).error);
+  assert.deepEqual(send({value:"5"}).params,{featureId:feature.id,sourceId:"pg",requireInactive:true,...(die?{value:5}:{})});
+  const state={activeFeatureIds:[feature.id],active:{[feature.id]:[{instanceId:"shift"}]},
+    resources:{[feature.id]:[{current:0}]}};
+  const active=sample(feature,{},state);
+  if(feature.id.endsWith("passo-rapido")){
+    assert.equal(active.form.kind,"no-opportunity");
+    assert.equal(active.form.reaction,true);
+    assert.ok(!active.form.disabledReason);
+  } else assert.deepEqual(active.send().args,["pg","shift"]);
+  assert.ok(sample(feature,{},{resources:state.resources}).form.disabledReason);
+});

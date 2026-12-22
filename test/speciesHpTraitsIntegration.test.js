@@ -586,3 +586,21 @@ test("BA7c2 · Presenza Zelante considera udito, distanza, azione bonus, vantagg
   await zeal("barbaro-ira");
   await assert.rejects(()=>zeal(zealId,["near"]),/bonus/);
 });
+
+for(const edition of ["shifter","shifter-multiverso"]) for(const variant of ["passo-rapido","pelle-bestiale","zanna-lunga","caccia-selvaggia"]){
+  test("C1 · "+edition+" "+variant+" · attivazione unica e Annulla",async()=>{
+    const meta=metaOf("tek");
+    meta.initiativeCard.species={id:edition,ancestryId:variant};
+    meta.tempHp=variant==="caccia-selvaggia"?20:2;
+    const params={sourceId:"tek",featureId:"specie-"+edition+"-mutazione-"+variant,requireInactive:true,
+      ...(variant==="pelle-bestiale"?{value:3}:{})};
+    await classFeatureRuntime.activateClassFeature(params);
+    await assert.rejects(classFeatureRuntime.activateClassFeature(params));
+    const [entry]=await waitForHistoryCount(1);
+    assert.equal(metaOf("tek").tempHp,Math.max(variant==="caccia-selvaggia"?20:2,(edition==="shifter"?7:6)+(params.value||0)));
+    assert.equal(metaOf("tek").classFeatureState.instances.length,1);
+    await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+    assert.equal(metaOf("tek").tempHp,variant==="caccia-selvaggia"?20:2);
+    assert.equal(metaOf("tek").classFeatureState,undefined);
+  });
+}
