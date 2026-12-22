@@ -37,6 +37,13 @@ export function choiceRequest(form,values,sourceId,targetIds=[]) {
   return form.request(values,sourceId,ids);
 }
 
+const turning=new Map([
+  ["chierico-incanalare-divinita-scacciare-non-morti","Escludi i non morti già distrutti. Verifica vista o udito."],
+  ["paladino-giuramento-di-devozione-incanalare-divinita-scacciare-i-sacrileghi","Immondi e non morti che ti vedono o ti sentono."],
+  ["paladino-giuramento-degli-antichi-incanalare-divinita-scacciare-gli-infedeli","Folletti e immondi che ti sentono. Rivela la vera forma se celata."],
+  ["paladino-giuramento-delle-sentinelle-incanalare-divinita-abiurare-creature-extraplanari","Aberrazioni, celestiali, elementali, folletti e immondi che ti sentono."]
+]);
+
 const save=id=>selectChoice(id,"Esito del TS",[["failed","Fallito"],["passed","Superato"]]);
 export const reactionBlock=reaction=>reaction?.inCombat && reaction.used ? "Reazione già usata in questo round." : "";
 export const spentPool=(state,id)=>state.resources?.[id]?.some(p=>!p.unlimited && p.current===0) ? "Nessun uso rimasto." : "";
@@ -49,6 +56,20 @@ export function featureChoices(feature,state,context) {
   const remaining=spentPool(state,id);
   const dc=ability=>abilitySaveDC(card,ability) ?? "da verificare";
   const activate=(actor,params)=>({fn:"activateClassFeature",params:{sourceId:actor,featureId:id,...params}});
+  if(turning.has(id)) {
+    const adapter=feature.runtimeSupport?.adapter;
+    if(!["turn-creatures","turn-undead"].includes(adapter))
+      return {kind:"reference",fields:[],note:"Questa versione del giuramento non gestisce ancora i TS di gruppo."};
+    const none=context.values?.mode==="no-targets";
+    return choiceForm(none?"Spendi un uso":"Marca fallimenti",
+      [selectChoice("mode","Esito dei TS",[["failed-targets","Applica ai fallimenti selezionati"],["no-targets","Nessun fallimento"]])],
+      "TS Saggezza entro 9 m. "+turning.get(id)+" Un uso per l’intero gruppo.",
+      ({mode},actor,targetIds)=>{
+        if(mode==="no-targets") return {...activate(actor,{mode}),done:"Un uso consumato, nessun fallimento."};
+        if(!targetIds.length) return invalid("Seleziona i fallimenti o conferma «Nessun fallimento».");
+        return activate(actor,{mode,targetIds});
+      },{selectionTargets:!none,targetLabel:none?"Nessun bersaglio":"Fallimenti selezionati",disabledReason:remaining});
+  }
   if([STONE,VINES,TWIST,ABJURE].includes(id) && active) return endForm(active);
   if(id===STONE) {
     const target=initiativeTurnCreatureId(turnState);

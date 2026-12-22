@@ -244,9 +244,11 @@ Build Owlbear e VTT riuscite, con avvisi di Vite sugli import e sulle dimensioni
 
 **Prove** `clericDomainsFeatureRuntime.test.js`, `paladinTurning.test.js`, `paladinChannel.test.js`.
 
-- [ ] **Prima della modifica** — Provare Scacciare Non Morti, Scacciare i Sacrileghi, Scacciare gli Infedeli e Abiurare Creature Extraplanari. Una selezione vuota senza conferma lascia l’uso intatto.
-- [ ] **Intervento** — Riprendere buildTurnCreaturesControls. Inviare mode failed-targets con gli ID scelti oppure no-targets solo per «Nessun fallimento». Ricordare di escludere i non morti già distrutti. Conservare limiti e validazioni per giuramento.
-- [ ] **Verifica e commit B3** — Con tre fallimenti e con nessuno verificare un solo consumo. Annulla ripristina uso e condizioni. In fase di gioco includere i due nuovi giuramenti solo dopo la disponibilità delle relative regole.
+- [x] **Prima della modifica** — Provare Scacciare Non Morti, Scacciare i Sacrileghi, Scacciare gli Infedeli e Abiurare Creature Extraplanari. Una selezione vuota senza conferma lascia l’uso intatto.
+- [x] **Intervento** — Riprendere buildTurnCreaturesControls. Inviare mode failed-targets con gli ID scelti oppure no-targets solo per «Nessun fallimento». Ricordare di escludere i non morti già distrutti. Conservare limiti e validazioni per giuramento.
+- [x] **Verifica e commit B3** — Con tre fallimenti e con nessuno verificare un solo consumo. Annulla ripristina uso e condizioni. In fase di gioco includere i due nuovi giuramenti solo dopo la disponibilità delle relative regole.
+
+**Esito** — 175 prove mirate per host. Verificati tre fallimenti distinti, selezione vuota, conferma senza bersagli e risorsa esaurita per tutte e quattro le voci. I due giuramenti aggiunti nello sviluppo usano la modalità di gruppo solo con adapter turn-creatures. Suite complete senza errori (8.355 su Owlbear, 8.363 su VTT) e build riuscite.
 
 ### B4 · Taglia, presagio e luce · 3 voci
 

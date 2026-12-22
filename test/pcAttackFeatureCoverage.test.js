@@ -379,3 +379,20 @@ test("B2 · Abiurare verifica prima di spendere e rifiuta una selezione cambiata
     for(const choiceId of ["failed","succeeded"]) assert.equal(!!send({choiceId}).error,immune);
   }
 });
+
+for(const [index,row] of audit.filter(r=>r.lot==="B3").entries()) test("B3 · "+row.featureId,()=>{
+  const {feature,card}=choiceCase("B3",index);
+  const local=index===1 || index===2;
+  if(local && feature.runtimeSupport.adapter!=="turn-creatures")
+    assert.equal(choiceCase("B3",index).form.kind,"reference");
+  const ready=local?{...feature,runtimeSupport:{...feature.runtimeSupport,adapter:"turn-creatures"}}:feature;
+  const form=pcAttackFeatureForm(ready,{},{card});
+  const send=(mode,targetIds)=>pcAttackFeatureRequest(ready,form,{mode},{sourceId:"pg",targetIds});
+  assert.ok(send("",[]).error);
+  assert.ok(send("failed-targets",["pg"]).error);
+  assert.deepEqual(send("failed-targets",["pg","a","b","b","c"]).params,
+    {sourceId:"pg",featureId:row.featureId,mode:"failed-targets",targetIds:["a","b","c"]});
+  assert.deepEqual(send("no-targets",["a"]).params,{sourceId:"pg",featureId:row.featureId,mode:"no-targets"});
+  assert.ok(pcAttackFeatureForm(ready,{resources:{[row.featureId]:[{current:0}]}},{card}).disabledReason);
+  if(!index) assert.match(form.note,/distrutti/);
+});

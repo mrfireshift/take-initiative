@@ -2115,9 +2115,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const active=state.active?.[entry.featureId] || [];
     const definition=getClassFeatureDefinition(entry.featureId);
     const targeting=definition?.targeting?.mode;
-    const target=form.kind==="feature-spell"?(form.self?"Su di sé":""):
+    const target=form.targetLabel || (form.kind==="feature-spell"?(form.self?"Su di sé":""):
       form.weapon?"Sull’arma":
-      form.auraMeters?`Aura ${form.auraMeters} m`:targeting==="aura"?"Aura":targeting==="single-target"?"Su un bersaglio":entry.mode==="activate"?"Su di sé":"";
+      form.auraMeters?`Aura ${form.auraMeters} m`:targeting==="aura"?"Aura":targeting==="single-target"?"Su un bersaglio":entry.mode==="activate"?"Su di sé":"");
     const remaining=active[0]?.remainingRounds;
     const firstPool=(state.resources?.[entry.featureId] || [])[0];
     const spent=["activate","toggle"].includes(form.kind) && !active.length && firstPool && !firstPool.unlimited && firstPool.current===0;
