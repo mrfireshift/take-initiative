@@ -1,7 +1,7 @@
 import { renewalState, pushAway } from "./warlockCombat.js";
 import { warlockPact } from "./warlockPact.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
-import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
+import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
@@ -3054,16 +3054,20 @@ export async function sunShieldReaction(sourceId,targetId) {
   return amount;
 }
 
-export async function resolvePactIntervention({ sourceId, featureId, damage, meters }) {
-  const sceneEpoch = currentSceneEpoch();
-  const ids = await OBR.player.getSelection();
-  if (ids?.length !== 1) throw new Error("Seleziona solo la creatura interessata.");
-  const targetId = ids[0];
+export async function resolvePactIntervention({ sourceId, featureId, damage, meters, targetId, linkedId, expectedTurn,
+  sceneEpoch=currentSceneEpoch(), attackInstanceId }) {
+  if(!targetId) {
+    const ids = await OBR.player.getSelection();
+    if (ids?.length !== 1) throw new Error("Seleziona solo la creatura interessata.");
+    targetId=ids[0];
+  }
+  const turn=await currentTurnState();
+  if(expectedTurn!==undefined && turn.turnKey!==expectedTurn) throw new Error("Turno cambiato.");
   const itemIds = [...new Set([sourceId,targetId])];
   const items = await OBR.scene.items.getItems(itemIds);
   const target = items.find(t => t.id === targetId);
   const source = items.find(t => t.id === sourceId);
-  if (!source || target?.layer !== "CHARACTER") throw classFeatureError("target-required");
+  if (!source || target?.layer !== "CHARACTER" || target.attachedTo) throw classFeatureError("target-required");
   const profile = getInitiativeCard(source);
   const feature = getClassFeatureDefinition(featureId);
   if (!feature || !getEnabledClassFeatures(profile).some(f => invocationRuleId(f) === featureId)) {
@@ -3084,22 +3088,28 @@ export async function resolvePactIntervention({ sourceId, featureId, damage, met
   if (featureId === REBUKE) {
     const wearerId = pact.data.links?.find(l => l.field === "wearer")?.id;
     const [wearer] = wearerId ? await OBR.scene.items.getItems([wearerId]) : [];
-    if (!wearer || wearerId === targetId || sourceId === targetId) throw new Error("Verifica portatore e attaccante nella scena.");
+    if ((linkedId && linkedId!==wearerId) || wearer?.layer!=="CHARACTER" || wearer.attachedTo || wearerId === targetId || sourceId === targetId) throw new Error("Verifica portatore e attaccante nella scena.");
     const [dpi,scale] = await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
     if (dpi > 0 && scale?.parsed?.multiplier > 0) distance = reactionDistanceFunction({ dpi,scale })(source,target);
     if (meters) move = pushAway({ source:wearer,target,meters,dpi,scale });
   }
   const { mode,amount } = pactIntervention({ featureId,pact,targetId,hp:meta.hp,damage,distance,
     defenses:featureId === REBUKE ? damageDefensesForItem(target,META_KEY) : undefined });
-  const eventId = classFeatureStateOperationId("pact");
+  const eventId = attackInstanceId ? [attackInstanceId,"pact",featureId,sourceId,targetId].join(":") : classFeatureStateOperationId("pact");
   const operations = [];
   if (featureId === PROTECT) {
     operations.push({ type:"class-feature:adjust-resource", sourceId, operationId:eventId,
       pool:CLASS_FEATURE_RESOURCE_POOL_BY_ID.get(feature.resourceCosts[0].poolId), characterBuild:profile.characterBuild,
       adjustment:{delta:-1}, requireAvailable:true });
+  } else if (featureId===INVEST && getEnabledClassFeatures(profile).some(f=>f.id===INVEST)) {
+    const {planReactionFeatureSpend}=await import("./reactionFeatureRuntime.js");
+    const spend=planReactionFeatureSpend({reactorItem:source,initiativeState:turn.state,operationId:eventId,
+      reaction:{featureId,reactionId:"chain-investment",reactorId:sourceId,targetId}});
+    if(!spend.ok) throw new Error(spend.message);
+    operations.push(...spend.operations);
   } else {
     const reaction = planReactionSpend({ casterId:sourceId, casterName:source.name,
-      conditions:source.metadata?.[META_KEY]?.conditions, initiativeState:(await currentTurnState()).state });
+      conditions:source.metadata?.[META_KEY]?.conditions, initiativeState:turn.state });
     if (reaction.alreadyUsed) throw new Error(reaction.message);
     operations.push(...reaction.operations);
   }
@@ -3113,7 +3123,12 @@ export async function resolvePactIntervention({ sourceId, featureId, damage, met
   if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata. Riapri la scheda.");
   if (!operations.length && !move) return;
   const mutation = await runEffectsMutation(operations, {
-    kind:"class-feature", label:feature.name, targetIds:itemIds, sceneEpoch,
+    kind:"class-feature", label:feature.name, targetIds:itemIds, sceneEpoch, commandId:eventId,
+    metadataPatches:[{id:sourceId,fields:{
+      initiativeCard:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"initiativeCard")},
+      conditions:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"conditions")}}},
+      ...(amount?[{id:targetId,fields:{tempHp:{mode:"assert",expected:metadataFieldExpectation(meta,"tempHp")}}}]:[])],
+    ...(turn.turnKey?{sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turn.state[field]}))}:{}),
     ...(move ? { sideEffects:[{...move,operationId:eventId}] } : {}),
   });
   requireAppliedEffectsMutation(mutation);

@@ -2,7 +2,7 @@ import { pcAttackFeatureSpellForm } from "./pcAttackFeatureSpellCore.js";
 import { STILLNESS, TOUCH } from "./monkOptions.js";
 import { powerClass } from "./pcAttackPowerChoices.js";
 import { featureChoices } from "./pcAttackFeatureChoices.js";
-import { eventChoices } from "./pcAttackEventChoices.js";
+import { eventChoices, pactField } from "./pcAttackEventChoices.js";
 import { hpChoices } from "./pcAttackHpChoices.js";
 import { choiceRequest, missingChoice } from "./pcAttackChoiceFields.js";
 import { weaponForm } from "./pcAttackFeatureWeaponCore.js";
@@ -127,6 +127,7 @@ const adapterOf = (feature) => String(feature?.runtimeSupport?.adapter || "").tr
 // Whether the console's Capacità tab lists it among the usable ones: the sheet's rule (not reference only, automated);
 // a feature that grants an action of the Azioni tab too (lot T4a), which the console does itself.
 export function pcAttackFeatureUsable(feature) {
+  if(pactField(feature?.id)) return true;
   if(feature?.id===STILLNESS || powerClass(feature?.id)) return true;
   if(feature?.id===TOUCH) return false;
   if (pcTurnActionViaKinds(feature?.id).length) return true;

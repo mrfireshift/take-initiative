@@ -265,6 +265,15 @@ export function createReactionPrompt(box, {
       useButton.dataset.reactionPromptUse = candidate.key;
       useButton.title = `${candidate.reactorName}: ${candidate.label}. ${candidate.rule}`;
       let redirect = null;
+      if(candidate.reactionId==="talisman-rebuke") {
+        redirect=element("select");
+        redirect.setAttribute?.("aria-label","Spinta dal portatore");
+        for(const [id,label] of [["","Scegli spinta…"],["0","Nessuna"],["1.5","1,5 m"],["3","3 m"]]) {
+          const option=element("option",label);option.value=id;redirect.append(option);
+        }
+        useButton.disabled=true;
+        redirect.addEventListener("change",()=>{useButton.disabled=busy || !redirect.value;});
+      }
       if (candidate.redirectTargets) {
         redirect = element("select");
         const cover=candidate.reactionId==="misdirection",tide=candidate.reactionId==="stand-against-the-tide";
@@ -306,6 +315,7 @@ export function createReactionPrompt(box, {
       }
       useButton.addEventListener("click", () => { void use(tail ? {...candidate,tailRoll:Number(tail.value),tailTotal:total.value===""?null:Number(total.value)}
         : stormSave ? {...candidate,stormSave:stormSave.value}
+        : candidate.reactionId==="talisman-rebuke"?{...candidate,meters:Number(redirect.value)}
         : redirect ? {...candidate,redirectId:redirect.value} : candidate); });
       const muteButton = element("button", "Non chiedere più", "reaction-prompt-mute");
       muteButton.type = "button";

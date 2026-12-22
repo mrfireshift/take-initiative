@@ -478,9 +478,11 @@ Per verificare anche Collera della Natura, Abiurare Nemico, Scacciare gli Infede
 
 **Prove** `warlockIntervention.test.js`, `warlockLinks.test.js`, `featReactions.test.js`.
 
-- [ ] **Prima della modifica** — Provare Dono del Protettore con firmatario a 0 PF, Investitura con danno al famiglio e Castigo del Talismano con scelta della spinta. Includere omonimi scollegati.
-- [ ] **Intervento** — Richiamare resolvePactIntervention passando i dati richiesti e rileggendo il soggetto collegato. Condividere il comando tra evento pertinente e conferma manuale.
-- [ ] **Verifica e commit D4** — Nessun intervento su collegamento scaduto. Verificare applicazione unica di resistenza, reazione e spinta, compresa rinuncia allo spostamento.
+- [x] **Prima della modifica** — Provare Dono del Protettore con firmatario a 0 PF, Investitura con danno al famiglio e Castigo del Talismano con scelta della spinta. Includere omonimi scollegati.
+- [x] **Intervento** — Richiamare resolvePactIntervention passando i dati richiesti e rileggendo il soggetto collegato. Condividere il comando tra evento pertinente e conferma manuale.
+- [x] **Verifica e commit D4** — Nessun intervento su collegamento scaduto. Verificare applicazione unica di resistenza, reazione e spinta, compresa rinuncia allo spostamento.
+
+**Esito** — 381 test mirati per versione. Dono solo a 0 PF, Investitura nel calcolo della resistenza o su danno ancora da applicare, Castigo con scelta esplicita della spinta. Verificati omonimi, collegamenti scaduti e Annulla. Le prove incrociate degli avvisi dopo il colpo sono riportate nel collaudo D6. Suite complete su Owlbear e VTT (8465 e 8473 superati). Entrambe le build riuscite.
 
 ### D5 · Recuperi su iniziativa e Scudo Mentale · 5 voci
 

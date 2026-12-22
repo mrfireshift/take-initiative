@@ -2356,6 +2356,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(!current()) return;
       const request=pcAttackFeatureRequest(definition,form,values,{sourceId:actor,targetIds});
       if(request.error) throw new Error(request.error);
+      if(request.fn==="resolvePactIntervention") Object.assign(request.params,{expectedTurn:turn,sceneEpoch:operation.epoch});
       if(request.cell) {
         const position=await chooseFeatureCell(actor,request.cell,current);
         if(!position || !current()) return;
@@ -3447,7 +3448,29 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       state:presentation?.turnState || null,draftKey:draft?.attackInstanceId || "",distance:reactionDistance,
       skip:(draft?.damageReactions || []).map(row=>row.key),monsterReactions:reactionMonsters};
   }
+  function showAttackEvents(context,result) {
+    const {items,state}=reactionPromptContext();
+    const rows=result.rows || (result.hpChange?[{id:result.target?.id,...result.hpChange}]:[]);
+    const confirmedDamage=rows.filter(row=>row.before>0 && row.after===0).map(row=>row.id);
+    const event=context.event?.map(entry=>result.duplicate?entry:{...entry,confirmedDamage,attackInstanceId:result.attackInstanceId});
+    reactionPrompt.showAfter({...context,event,items,state});
+  }
   async function useReactionPrompt(candidate) {
+    if(candidate.flow==="pact") {
+      const operation=lifecycle.capture(),expectedTurn=currentInitiativeTurnKey(presentation?.turnState);
+      try {
+        const runtime=overrides.featureRuntime || await import("./classFeatureRuntime.js");
+        if(!lifecycle.isCurrent(operation)) return;
+        await runtime.resolvePactIntervention({sourceId:candidate.reactorId,featureId:candidate.featureId,
+          targetId:candidate.targetIds[0],linkedId:candidate.protectedId,meters:candidate.meters,
+          attackInstanceId:candidate.attackInstanceId,sceneEpoch:operation.epoch,expectedTurn});
+        if(lifecycle.isCurrent(operation)) {setStatus(candidate.label+" · confermato.","ok");scheduleRefresh();}
+      } catch(error) {
+        if(lifecycle.isCurrent(operation)) setStatus(error.message,"error");
+        throw error;
+      }
+      return;
+    }
     if(candidate.flow==="counterspell") return useHoldCounterspell(candidate);
     if(candidate.flow==="modifier") return addDamageReaction(candidate);
     if(candidate.flow==="activate-feature") return activateReactionFeature(candidate);
@@ -4589,7 +4612,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       await refresh(operation);
       render();
       // The reactions after the damage (Hellish Rebuke), on the creatures read again.
-      if(lifecycle.isCurrent(operation)) reactionPrompt.showAfter({...areaPromptContext,items:reactionPromptContext().items,state:presentation?.turnState || null});
+      if(lifecycle.isCurrent(operation)) showAttackEvents(areaPromptContext,result);
       return;
     }
     const view=preview();
@@ -4726,7 +4749,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     await refresh(operation);
     render();
     // The reactions after the damage (Hellish Rebuke), on the creatures read again.
-    if(lifecycle.isCurrent(operation)) reactionPrompt.showAfter({...promptContext,items:reactionPromptContext().items,state:presentation?.turnState || null});
+    if(lifecycle.isCurrent(operation)) showAttackEvents(promptContext,result);
   },{commit:true}));
   function chooseManeuverTarget() {maneuverDraft.targetId=maneuverTarget.value;const entry=currentEntry();if(entry?.mode==="maneuver")renderManeuver(entry);}
   maneuverTarget?.addEventListener("change",chooseManeuverTarget);

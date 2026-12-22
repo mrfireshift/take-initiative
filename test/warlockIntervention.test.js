@@ -90,3 +90,38 @@ test("W11 · un raggio di Deflagrazione Respingente, movimento e danno annullabi
   await undo();
   assert.deepEqual([meta("b").hp,items[2].position.x],[9,300]);
 });
+
+import { reactionCandidates } from "../src/reactionCandidatesCore.js";
+import { pcAttackFeatureEntries } from "../src/pcAttackPickerCore.js";
+import { pcAttackFeatureForm,pcAttackFeatureRequest } from "../src/pcAttackFeatureFormCore.js";
+import { getClassFeatureDefinition } from "../src/classFeatureCatalog.js";
+
+for(const [featureId,boon,field,targetId] of [[REBUKE,"del-talismano","wearer","b"],
+  [INVEST,"della-catena","familiar","a"],[PROTECT,"del-tomo","protected","a"]]) {
+  test("D4 · avviso e azione diretta per il legame effettivo · "+field,async()=>{
+    await scene(featureId,boon,field,targetId,featureId===PROTECT?0:10);
+    const card=meta("w").initiativeCard,feature=getClassFeatureDefinition(featureId);
+    meta("w").attitude="pc";
+    items[2].name=items[1].name;
+    const event=target=>({attackerId:"b",targetIds:[target],trigger:featureId===REBUKE?"hit":"damage",
+      attackRoll:true,confirmedDamage:["a"],attackInstanceId:"hit"});
+    const offers=id=>reactionCandidates(event(id),{items,state:{round:1,current:0,order:["b","w","a"]},distance:()=>4.5})
+      .candidates.filter(c=>c.featureId===featureId);
+    assert.equal(offers("b").length,0);
+    assert.equal(offers("a").length,1);
+    assert.equal(pcAttackFeatureEntries(card).find(e=>e.featureId===featureId)?.mode,"activate");
+    const form=pcAttackFeatureForm(feature,{}, {card,sourceId:"w",creatures:items});
+    const send=(v,ids=[targetId])=>pcAttackFeatureRequest(feature,form,v,{sourceId:"w",targetIds:ids});
+    assert.ok(send({}).error);
+    const request=send({confirm:true,meters:"0",damage:9});
+    assert.equal(request.fn,"resolvePactIntervention");
+    assert.equal(request.params.targetId,targetId);
+    if(featureId!==REBUKE) assert.ok(send({confirm:true,damage:9},["b"]).error);
+    card.spellbook.pact.links[0].id="gone";
+    await assert.rejects(trigger(featureId,request.params));
+    card.spellbook.pact.links[0].id="a";
+    await trigger(featureId,request.params);
+    assert.equal(meta(targetId).hp,featureId===REBUKE?5:featureId===INVEST?6:1);
+    assert.equal(items[2].position.x,300);
+  });
+}

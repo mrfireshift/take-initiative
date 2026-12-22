@@ -26,7 +26,7 @@ export function pactIntervention({ featureId, pact, targetId, hp, damage, distan
     return { mode:"damage", amount:Math.floor(damage / 2) };
   }
   if (featureId !== REBUKE) throw new Error("Supplica non valida.");
-  if (!data.links?.some(l => l.field === "wearer")) throw new Error("Collega il portatore in Modifica → Incantesimi.");
+  if (!signed(data,"wearer",data.links?.find(l=>l.field==="wearer")?.id,limit)) throw new Error("Collega il portatore in Modifica → Incantesimi.");
   if (!Number.isFinite(distance) || distance > 9) throw new Error("L’attaccante deve essere entro 9 m dal warlock.");
   return { mode:"damage", amount:componentDamageAfterDefense(limit,"full",damageDefenseFor(defenses,"psychic")) };
 }

@@ -689,3 +689,13 @@ test("D3 · solo prove fallite, competenza obbligatoria per il dado e nessuna sp
   assert.match(change.done,/25/);
   assert.match(luck.form.note,/Mancato/);
 });
+
+test("D4 · le tre suppliche del registro hanno controlli dedicati",()=>{
+  assert.equal(audit.filter(r=>r.lot==="D4").length,3);
+  for(const [index,label] of ["Castigo","Dono","Investitura"].entries()){
+    const {form}=choiceCase("D4",index);
+    assert.equal(form.kind,"choice");
+    assert.ok(form.label.includes(label));
+    assert.ok(form.disabledReason);
+  }
+});

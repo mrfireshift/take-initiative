@@ -42,7 +42,7 @@ export const REACTION_TIMINGS = Object.freeze(["before", "after"]);
 // Guardian of the Gulthias): the monster takes the form its reaction names, one of its card's quick forms, keeping its
 // own hit points.
 export const REACTION_FLOWS = Object.freeze(["cast-spell", "spell-panel", "use-feature", "off-turn-attack", "counterspell", "note",
-  "modifier", "activate-feature", "feature-sheet", "monster-cast", "monster-form"]);
+  "modifier", "pact", "activate-feature", "feature-sheet", "monster-cast", "monster-form"]);
 
 // The option switch of each trigger (reactionPromptOptions in reactionCandidatesCore.js).
 export const REACTION_TRIGGER_OPTION = Object.freeze({
@@ -189,6 +189,18 @@ export const REACTION_TRIGGER_CATALOG = Object.freeze([
     triggers: ["damage"], timing: "before", filters: { attackRoll: true }, lot: "R3b", flow: "modifier",
     effect: { kind: "resistance", instance: true }, short: "Resistenza a questo danno",
     rule: "Subisce danni da un attacco: resistenza a tutto il danno di questo attacco." }),
+  feature({id:"chain-investment",label:"Investitura del Signore delle Catene",
+    featureIds:["warlock-suppliche-occulte-investitura-del-signore-delle-catene"],link:"familiar",
+    triggers:["damage"],timing:"before",flow:"modifier",lot:"R3b",effect:{kind:"resistance",instance:true},
+    short:"Resistenza del famiglio",rule:"Il famiglio collegato ottiene resistenza a questo danno."}),
+  feature({id:"talisman-rebuke",label:"Castigo del Talismano",
+    featureIds:["warlock-suppliche-occulte-castigo-del-talismano"],link:"wearer",targetsAttacker:true,
+    triggers:["hit"],filters:{attackRoll:true},timing:"after",flow:"pact",lot:"R3c",effect:{kind:"retaliation"},
+    short:"Attaccante visibile entro 9 m",rule:"Danni psichici all’attaccante e spinta facoltativa dal portatore."}),
+  feature({id:"protector-gift",label:"Dono del Protettore",
+    featureIds:["warlock-suppliche-occulte-dono-del-protettore"],link:"protected",targetsHitCreature:true,
+    triggers:["damage"],timing:"after",flow:"pact",lot:"R3c",effect:{kind:"other"},
+    short:"Conferma che il firmatario è vivo · 1 PF",rule:"Una volta per riposo lungo. Non consuma reazione."}),
   feature({ id: "swarming-dispersal", label: "Dispersione Brulicante", featureIds: ["ranger-custode-degli-sciami-dispersione-brulicante"],
     triggers: ["damage"], timing: "before", lot: "R3b", flow: "modifier",
     effect: { kind: "resistance", instance: true, teleportMeters: 9 }, short: "Resistenza, poi 9 m",

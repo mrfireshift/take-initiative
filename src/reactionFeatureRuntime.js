@@ -16,6 +16,8 @@ import { psiDie } from "./psiWarrior.js";
 import { characterClassLevel } from "./classFeatureCore.js";
 import { speciesReductionRange } from "./speciesHpTraitCore.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
+import { warlockPact } from "./warlockPact.js";
+import { signed } from "./warlockLinks.js";
 import { DISPERSE } from "./rangerSwarm.js";
 import { planReactionSpend, reactionAppliedAt } from "./reactionTrackerCore.js";
 import { spellSlotPoolId, spellSlotStatus } from "./spellSlotCore.js";
@@ -125,6 +127,11 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
   }
   const meta = reactorItem.metadata?.[META_KEY] || {};
   const card = meta.initiativeCard || {};
+  if(entry.id==="chain-investment") {
+    const {data,limit}=warlockPact(card);
+    if(!signed(data,"familiar",reaction.targetId,limit) || reactions.filter(r=>r.reactorId===reactorItem.id).length>1)
+      return {ok:false,operations:[],message:"Verifica il famiglio collegato e la reazione del Warlock."};
+  }
   if (entry.id==="spirit-shield") {
     if (reactions.filter(r=>r.reactorId===reactorItem.id).length>1) return {ok:false,operations:[],message:"Una sola reazione disponibile."};
     const message=spiritBlocker(meta,reactorItem.id,reaction,spiritContext,damageRecords);

@@ -530,3 +530,22 @@ test("D2 · completamento della sola Dispersione sospesa senza secondo danno o s
   assert.equal(uses(),before);
   assert.equal(meta("r").hp,25);
 });
+
+test("D4 · Investitura prima del danno, solo sul famiglio collegato e una volta",async()=>{
+  const {INVEST}=await import("../src/warlockLinks.js");
+  const {INVOCATIONS,PACT}=await import("../src/warlockOptions.js");
+  const card={characterBuild:[{classId:"warlock",level:12}],classFeaturesConfigured:true,
+    enabledClassFeatureIds:[INVOCATIONS,INVEST,PACT,PACT+"-patto-della-catena"],
+    spellbook:{pact:{familiar:"Ada",links:[{field:"familiar",id:"a",name:"Ada"}]}}};
+  await resetScene([token("goblin",7,7,{attitude:"enemy",initiativeCard:goblinCard}),
+    token("w",20,20,{attitude:"pc",initiativeCard:card}),token("a",30,30),token("b",30,30)]);
+  const hit=targetId=>attack(targetId,11,[{reactionId:"chain-investment",reactorId:"w",reactorName:"W",featureId:INVEST,targetId}]);
+  await assert.rejects(hit("b"));
+  await hit("a");
+  assert.equal(meta("a").hp,25);
+  assert.deepEqual(pills("w"),["Reazione usata"]);
+  await assert.rejects(hit("a"));
+  await undoLast();
+  assert.equal(meta("a").hp,30);
+  assert.deepEqual(pills("w"),[]);
+});

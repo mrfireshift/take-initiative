@@ -60,7 +60,8 @@ test("the catalog: ids, triggers, timings and flows are known; features and spel
       for (const featureId of entry.featureIds) {
         const feature = getClassFeatureDefinition(featureId);
         assert.ok(feature, `${entry.id}: ${featureId} exists`);
-        assert.equal(feature.activation?.primary, "reazione", `${featureId} uses the reaction`);
+        const primary={"protector-gift":"innesco","chain-investment":"passiva"}[entry.id] || "reazione";
+        assert.equal(feature.activation?.primary,primary,featureId);
       }
     }
   }

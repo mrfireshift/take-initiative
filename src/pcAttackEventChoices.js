@@ -1,13 +1,40 @@
+import { warlockPact } from "./warlockPact.js";
+import { PROTECT, INVEST, REBUKE, signed } from "./warlockLinks.js";
 import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { KNACK, psiBoost, PSI_TELEPORT, psychicDestination, soulDie } from "./soulknife.js";
 import { DISPERSE } from "./rangerSwarm.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
-import { choiceForm, invalid, spentPool, totalField, reactionBlock } from "./pcAttackChoiceFields.js";
+import { choiceForm, invalid, spentPool, totalField, reactionBlock, selectChoice, oneTarget } from "./pcAttackChoiceFields.js";
 import { speciesTeleportInfo, speciesTeleportRuleId } from "./speciesTeleportCore.js";
 
 const destination=feature=>({ruleId:speciesTeleportRuleId(feature),meters:feature.speciesTeleport.rangeFeet*0.3});
 
+export const pactField=id=>id===PROTECT?"protected":id===INVEST?"familiar":id===REBUKE?"wearer":"";
+
+function pactChoice({id},state,context) {
+  const {data,limit}=warlockPact(context.card || {});
+  const field=pactField(id),links=(data.links || []).filter(l=>l.field===field && signed(data,field,l.id,limit));
+  const protect=id===PROTECT,invest=id===INVEST;
+  const disabledReason=!links.length?"Collega prima la creatura nella scheda.":
+    protect?spentPool(state,id):reactionBlock(context.reaction);
+  const fields=protect?[{type:"checkbox",id:"confirm",required:true,label:"Firmatario a 0 PF, ancora vivo"}]:
+    invest?[totalField("damage","Danni prima della resistenza",1,9999),
+      {type:"checkbox",id:"confirm",required:true,label:"Danni ancora da applicare al famiglio"}]:
+    [selectChoice("meters","Spinta dal portatore",[[0,"Nessuna"],[1.5,"1,5 m"],[3,"3 m"]])];
+  const note=protect?"Seleziona il firmatario collegato. Torna a 1 PF.":
+    invest?"Seleziona il famiglio. Se hai già applicato la resistenza nel colpo, evita di inserire di nuovo il danno.":
+    "Seleziona l’attaccante visibile entro 9 m che ha colpito il portatore.";
+  return choiceForm(protect?"Usa Dono":invest?"Usa Investitura":"Usa Castigo",fields,note,(v,sourceId,ids)=>{
+    if(ids.length!==1) return invalid(oneTarget);
+    const targetId=ids[0],linkedId=id===REBUKE?links[0].id:targetId;
+    if(!links.some(l=>l.id===linkedId)) return invalid("La creatura selezionata non è collegata.");
+    return {fn:"resolvePactIntervention",params:{sourceId,featureId:id,targetId,linkedId,
+      ...(invest?{damage:Number(v.damage)}:id===REBUKE?{meters:Number(v.meters)}:{})}};
+  },{selectionTargets:true,includeSource:protect,disabledReason,resetOnTurn:fields.map(f=>f.id),resetOnTarget:fields.map(f=>f.id)});
+}
+
 export function eventChoices(feature,state,context) {
+  if(pactField(feature.id)) return pactChoice(feature,state,context);
   if(feature.id===KNACK || feature.id===STROKE) {
     const psi=feature.id===KNACK,max=psi?soulDie(context.card):20;
     const fields=[totalField("total","Totale fallito",-99,999),totalField("dc","CD",0,999),

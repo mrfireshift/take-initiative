@@ -26,6 +26,8 @@ import { theftCastingBlock } from "./spellTheft.js";
 import { vigilantAvailable } from "./cavalier.js";
 import { hasReactionUsed, reactionBlocked } from "./reactionTrackerCore.js";
 import { conditionKey, hasEffectiveCondition } from "./conditionRulesCore.js";
+import { warlockPact } from "./warlockPact.js";
+import { signed } from "./warlockLinks.js";
 import { ABSORB_ELEMENTS_CHOICES, creatureCastableSpellIds } from "./attackReactionsCore.js";
 import { classFeatureResourceStatus, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { spellSlotChoices } from "./spellSlotSpendCore.js";
@@ -318,7 +320,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
   // character: the other creatures react even with their switch off.
   const movement = value.trigger.startsWith("move") || value.trigger === "turn-end-near";
   const reactors = [...byId.values()].filter((item) => order.has(baseId(item.id)) && (baseId(item.id) !== origin || value.trigger==="hit")
-    && (isPlayerCharacter(item) ? opts.actors.pcs : opts.actors.npcs || movement) && (creatureCanReact(item) || movement && vigilantAvailable(item,state)));
+    && (isPlayerCharacter(item) ? opts.actors.pcs : opts.actors.npcs || movement) && (creatureCanReact(item) || movement && vigilantAvailable(item,state) || event.confirmedDamage?.length));
 
   for (const entry of reactionTriggerEntriesFor(value.trigger)) {
     if (entry.id === "counterspell" && value.spellLevel === 0 && !opts.counterspellCantrips) continue;
@@ -326,7 +328,8 @@ export function reactionCandidates(event, { items = [], state = null, options = 
     for (const reactor of reactors) {
       const isFury=entry.id==="raging-storm";
       if (baseId(reactor.id)===origin && !isFury) continue;
-      if (!entry.opportunityAttack && !creatureCanReact(reactor)) continue;
+      if (!entry.opportunityAttack && entry.link!=="protected" && !creatureCanReact(reactor)) continue;
+      if (entry.flow==="pact" && !event.attackInstanceId) continue;
       const actorKey = reactionActorKey(reactor);
       if (isReactionPromptMuted(opts, actorKey, entry.id)) continue;
       if (entry.id==="unstable-backlash" && !hasRagingSurge(metaOf(reactor))) continue;
@@ -338,7 +341,15 @@ export function reactionCandidates(event, { items = [], state = null, options = 
       if (entry.requiresAttackerCondition && !(attacker && hasCondition(attacker, entry.requiresAttackerCondition, reactor.id))) continue;
 
       let protectedList = [null],storm=null;
-      if (isFury) {
+      if (entry.link) {
+        const card=metaOf(reactor).initiativeCard;
+        if(!card?.spellbook?.pact?.links?.length) continue;
+        const {data,limit}=warlockPact(card);
+        if(entry.link==="wearer" && (!attacker || hasCondition(reactor,"Accecato") || within(distance,reactor,attacker,9)!==true)) continue;
+        protectedList=targets.filter(t=>signed(data,entry.link,t.id,limit)
+          && (entry.link!=="wearer" || t!==attacker)
+          && (entry.link!=="protected" || (event.confirmedDamage?.includes(t.id) && metaOf(t).hp===0)));
+      } else if (isFury) {
         const meta=metaOf(reactor);
         if (!value.attackRoll || !attacker || !meta.classFeatureState?.instances?.some(i=>i.featureId===STORM_AURA)) continue;
         const enabled=getEnabledClassFeatures(meta.initiativeCard || {});
@@ -411,6 +422,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
         result.candidates.push({
           key: `${baseId(reactor.id)}::${entry.id}${target ? `::${target.id}` : ""}`,
           reactionId: entry.id,
+          ...(entry.flow==="pact"?{attackInstanceId:event.attackInstanceId}:{}),
           label: monsterReaction && entry.effect?.kind === "other" ? monsterReaction.name : entry.label,
           source: entry.source,
           timing: entry.timing,
