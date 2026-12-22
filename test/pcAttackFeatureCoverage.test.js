@@ -49,7 +49,7 @@ function verify(row, card, resources = {}) {
   const feature = getClassFeatureDefinition(featureId);
   const entry = pcAttackFeatureEntries(card).find(e=>e.featureId===featureId);
   assert.equal(entry?.mode,"activate",featureId);
-  const form = pcAttackFeatureForm(feature, {}, {card,sourceId:"pg",resources});
+  const form = pcAttackFeatureForm(feature, {}, {card,sourceId:"pg",resources,grantSpell:spellId});
   assert.equal(form.kind,"feature-spell",featureId);
   assert.deepEqual(pcAttackFeatureRequest(feature,form), {featureSpell:{featureId,spellId}});
   const {request, cast, error} = pcAttackFeatureSpellRequest({sourceId:"pg",featureId,spellId,card,resources});
@@ -186,4 +186,38 @@ test("A6 · 144 lanci e 21 voci fuori dalla fase A fra i rinvii iniziali", () =>
   });
   assert.equal(left.length,21);
   assert.deepEqual(left.map(r=>r.featureId),redirects.filter(r=>!r.lot.startsWith("A")).map(r=>r.featureId));
+});
+
+const alternatives = {
+  "barbaro-cammino-del-guardiano-ancestrale-consultare-gli-spiriti": ["augury","clairvoyance"],
+  "monaco-via-dell-ombra-arti-dell-ombra": ["darkness","darkvision","pass-without-trace","silence","minor-illusion"],
+  "monaco-corpo-vuoto": ["effect","astral-projection"]
+};
+for (const row of audit.filter(r=>r.lot==="A7")) test("A7 · "+row.featureId, () => {
+  const {featureId} = row;
+  const feature = getClassFeatureDefinition(featureId);
+  const card = profile(feature);
+  const options = {sourceId:"pg", card};
+  const form = pcAttackFeatureForm(feature, {}, options);
+  assert.deepEqual(form.fields[0]?.options.map(o=>o.value),alternatives[featureId]);
+  for (const spellId of alternatives[featureId]) {
+    if (spellId==="effect") {
+      assert.equal(form.kind,"activate");
+      assert.equal(pcAttackFeatureRequest(feature,form,{},options).fn,"activateClassFeature");
+      const active = {active:{[featureId]:[{instanceId:"active"}]}};
+      assert.equal(pcAttackFeatureForm(feature,active,options).kind,"end");
+      continue;
+    }
+    const {cast,cost,request} = verify({...row,spellId},card);
+    if (spellId==="minor-illusion") {
+      assert.equal(cost.operation,null);
+      verify({...row,spellId},card,{"monaco-punti-ki":{current:0}});
+    } else {
+      const amount = spellId==="astral-projection" ? 8 : feature.classId==="monaco" ? 2 : 1;
+      assert.equal(cost.operation.adjustment.delta,-amount);
+      if (amount===8) assert.deepEqual(request.targetIds,["pg"]);
+      blocked({...row,spellId},card,{[cast.uses.pool.id]:{current:amount-1}});
+    }
+  }
+  blocked({...row,spellId:"fireball"},card);
 });

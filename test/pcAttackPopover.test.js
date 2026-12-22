@@ -2692,3 +2692,25 @@ test("P2b · il bonus sul bersaglio registrato è automatico e si azzera cambian
   assert.ok(!riderField(row(),"bonus").checked && riderField(row(),"bonus").disabled);
   assert.equal(riderField(row(),"dice").textContent,"2d8");
 });
+
+test("A7 · Arti dell’Ombra senza ki permette di scegliere Illusione minore", async () => {
+  const featureId="monaco-via-dell-ombra-arti-dell-ombra";
+  const card={characterBuild:[{classId:"monaco",subclassId:"monaco-via-dell-ombra",level:8}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[featureId,"monaco-ki"],abilityModifiers:{wis:3}};
+  const bus=launchBroadcast();
+  const resources={"monaco-punti-ki":{current:0}};
+  const f=fixture({card,attacker:{initiativeCard:card,classFeatureState:{resources}},broadcast:bus.broadcast});
+  await f.controller.ready; await tick();
+  await pickerTabs(f).find(b=>b.textContent==="Capacità").click(); await tick();
+  await pickFeatureRow(f,"Arti dell");
+  const button=f.$("pc-attack-launch-button");
+  const [select]=f.$("pc-attack-launch").querySelectorAll("select");
+  assert.equal(button.disabled,true);
+  assert.equal(!!select.disabled,false);
+  select.value="minor-illusion"; await select.emit("change"); await tick();
+  assert.equal(bus.sent.some(s=>s.data.type==="launch"),false);
+  assert.equal(button.disabled,false);
+  await button.click(); await tick(); await tick();
+  assert.deepEqual(bus.sent.find(s=>s.data.type==="launch").data.featureSpell,{featureId,spellId:"minor-illusion"});
+  f.controller.destroy();
+});

@@ -1,11 +1,12 @@
-import { ARC } from "./monkOptions.js";
+import { CONSULT, spiritSpells } from "./ancestralGuardian.js";
+import { ARC, EMPTY_BODY, SHADOW_ARTS, shadowSpells } from "./monkOptions.js";
 import { getClassFeatureDefinition } from "./classFeatureCatalog.js";
 import { speciesSpellActionId, speciesSpellCast, speciesSpellOpenRequest, planSpeciesSpellCost } from "./speciesInnateSpellCore.js";
 import { spellbookSpell } from "./spellbookCatalog.js";
 
 // The grant is identified by its feature, even when the book contains the same spell.
 function supportsSpell(feature) {
-  return !!feature?.innateSpell && !feature.featId;
+  return !!feature && !feature.featId && (feature.innateSpell || [CONSULT, SHADOW_ARTS, EMPTY_BODY].includes(feature.id));
 }
 
 export function pcAttackFeatureSpellRequest({sourceId, featureId, spellId, card, resources} = {}) {
@@ -18,16 +19,30 @@ export function pcAttackFeatureSpellRequest({sourceId, featureId, spellId, card,
   return {request:speciesSpellOpenRequest(cast.feature, sourceId, card), cast};
 }
 
-export function pcAttackFeatureSpellForm(feature, {sourceId, card, resources}) {
+function spellOptions(feature) {
+  const ids = feature.id===CONSULT ? spiritSpells : feature.id===SHADOW_ARTS ? shadowSpells
+    : feature.id===EMPTY_BODY ? ["astral-projection"] : [];
+  const options = ids.map(value=>({value,label:spellbookSpell(value).label}));
+  if (feature.id===EMPTY_BODY) options.unshift({value:"effect",label:"Corpo Vuoto · 4 ki"});
+  return options;
+}
+
+export function pcAttackFeatureSpellForm(feature, {sourceId, card, resources, grantSpell}) {
   if (!supportsSpell(feature)) return null;
-  const spellId = feature.innateSpell.spellId;
+  const options = spellOptions(feature);
+  const fields = options.length ? [{id:"grantSpell",type:"select",label:"Modalità",options}] : [];
+  const spellId = feature.innateSpell?.spellId || grantSpell || options[0]?.value;
+  if (feature.id===EMPTY_BODY && spellId==="effect") return {kind:"effect",fields};
+  if (options.length && !options.some(o=>o.value===spellId)) {
+    return {kind:"feature-spell",label:"Lancia",fields,disabledReason:"Seleziona un incantesimo disponibile."};
+  }
   const {cast, error} = pcAttackFeatureSpellRequest({sourceId, featureId:feature.id, spellId, card, resources});
   const uses = cast?.uses;
   const remaining = uses && !uses.unlimited && uses.current != null ? uses.current+"/"+uses.maximum : "";
-  const spell = cast?.feature.innateSpell || feature.innateSpell;
+  const spell = cast?.feature.innateSpell || feature.innateSpell || {};
   const cost = spell.pact ? "1 uso + slot del Patto" : Number.isInteger(spell.ki) ? spell.ki+" ki"
     : cast?.psiCost || (spell.rangerFreeCast ? "Uso gratuito" : "senza slot");
   const note = [spellbookSpell(spellId).label, cast?.slotLevel && cast.slotLevel+"°", cost, remaining,
     cast?.abilityLabel, cast?.dc != null && "CD "+cast.dc, feature.id===ARC && "Subito dopo l’azione Attacco"].filter(Boolean).join(" · ");
-  return {kind:"feature-spell", label:"Lancia", fields:[], spellId, self:cast?.self, note, disabledReason:error};
+  return {kind:"feature-spell", label:"Lancia", fields, spellId, self:cast?.self, note, disabledReason:error};
 }

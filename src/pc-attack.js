@@ -2070,7 +2070,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // The values the GM entered, by feature: they survive a re-render (a live update, another entry and back).
   const featureValues=new Map();
   const featureForm=entry=>pcAttackFeatureForm(getClassFeatureDefinition(entry.featureId),presentation?.featureState || {},
-    {sourceId,card:presentation?.item?.metadata?.[META_KEY]?.initiativeCard,
+    {sourceId,grantSpell:featureValues.get(entry.featureId)?.grantSpell,card:presentation?.item?.metadata?.[META_KEY]?.initiativeCard,
       resources:presentation?.item?.metadata?.[META_KEY]?.classFeatureState?.resources,
       canCamouflage:canCamouflage(presentation?.item),characterBuild:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild || [],
       abilityModifiers:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.abilityModifiers,
@@ -2204,9 +2204,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         control.replaceChildren(...(field.options || []).map(option=>{const element=node("option",option.label);element.value=option.value;return element;}));
         if(!(field.options || []).some(option=>option.value===values[field.id])) values[field.id]=field.options?.[0]?.value ?? "";
         control.value=values[field.id];
-        control.addEventListener("change",()=>{values[field.id]=control.value;syncShown();});
+        control.addEventListener("change",()=>{
+          values[field.id]=control.value;
+          if(field.id==="grantSpell"){launchSignature="";renderLaunch();}
+          else syncShown();
+        });
       }
-      control.disabled=control.disabled || busy || launchBusy || invalidated || blocked;
+      control.disabled=control.disabled || busy || launchBusy || invalidated || (blocked && field.id!=="grantSpell");
       // The number already there (Lay on Hands' 1) is replaced by typing.
       if(field.type==="number") control.addEventListener("focus",()=>{control.select?.();});
       if(field.type!=="checkbox") row.append(control);
@@ -2573,7 +2577,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // A feature keeps its tags and uses in view, its text in the accordion; a spell's details all go in the accordion.
     const body=isFeature?featureDetailsNodes(entry):entry?.spellId?spellDetailsNodes(entry.spellId):[];
     // A feature's form follows its state and, for Purifying Touch, the creature selected and its spells.
-    const formSignature=isFeature?[feature.form.kind,feature.form.label,(feature.form.fields || []).map(field=>[field.id,field.max,field.options?.length]),
+    const formSignature=isFeature?[feature.form.kind,feature.form.label,(feature.form.fields || []).map(field=>[field.id,field.max,field.id==="grantSpell"?field.options:field.options?.length]),
       (feature.form.fields || []).some(field=>field.type==="target-spell")?(()=>{const {item,spells}=purifyTarget();return [item?.id,spells.map(spell=>spell.instanceId || spell.name)];})():null]:null;
     const slotChoices=launchSlotChoices(entry);
     const signature=JSON.stringify([entry?.key,slotChoices.map(choice=>choice.label),notes,isFeature?[tags,feature.detailText,!!feature.target]:null,formSignature,body.length,launchBusy,busy,
@@ -4550,6 +4554,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     retaliationTarget=retaliation;
     void setMinimized(false);
     pendingFollow=null;pendingReady=false;renderFollow();
+    featureValues.clear();
     sourceId=next;actionId="";requestedSpellId="";launchKey="";launchSignature="";
     presentation=null;draft=null;liveSignature="";useReaction=true;reactionSignature="";ownTurnSeen=false;reactionSpentBy="";
     beamTally={spellId:"",count:0};palmDraft={targetId:"",outcome:"",amount:"",id:newAttackId()};

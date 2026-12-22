@@ -217,7 +217,16 @@ const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
 
 // spellSlots: the actor's slots (spellSlotStatus's rows), for Font of Magic's conversions; without them every level is
 // offered, as before.
-export function pcAttackFeatureForm(feature, state = {}, { canCamouflage=false, characterBuild = [], abilityModifiers, quickActions = [], reaction = {}, spellSlots, sourceId, card, resources: spellResources } = {}) {
+export function pcAttackFeatureForm(feature, state = {}, options = {}) {
+  const spell = pcAttackFeatureSpellForm(feature, options);
+  if (!spell) return baseFeatureForm(feature, state, options);
+  if (spell.kind !== "effect") return spell;
+  // Empty Body keeps the existing activation and end commands alongside Astral Projection.
+  const effect = baseFeatureForm(feature, state, options);
+  return {...effect, fields:[...spell.fields, ...effect.fields]};
+}
+
+function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild = [], abilityModifiers, quickActions = [], reaction = {}, spellSlots }) {
   if (!feature) return { kind: "reference", fields: [], label: "" };
   if (feature.id===UNSTABLE) {
     const current=state.active?.[WILD_SURGE]?.[0];
@@ -272,8 +281,6 @@ export function pcAttackFeatureForm(feature, state = {}, { canCamouflage=false, 
     return noOpportunityForm(feature, noOpportunity, state);
   }
   const runtime = classFeatureRuntimeSupport(feature);
-  const spellForm = pcAttackFeatureSpellForm(feature, {sourceId, card, resources:spellResources});
-  if (spellForm) return spellForm;
   if (pcAttackFeatureSpendable(feature)) return spendForm(feature, state);
   if (pcAttackFeatureReactable(feature)) return reactionForm(feature, reaction);
   // Clips of a feature nothing in the game starts: shown by hand, after the table has settled it.

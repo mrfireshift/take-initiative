@@ -173,9 +173,11 @@ node --conditions=vtt --experimental-test-module-mocks --test $prove
 
 **Prove** `barbarianFeatureRuntime.test.js`, `monkShadow.test.js`, `monkHighLevels.test.js`.
 
-- [ ] **Prima della modifica** — Consultare gli Spiriti deve offrire due magie al posto del solo Spendi, Arti dell’Ombra cinque e Corpo Vuoto una via alternativa all’effetto personale.
-- [ ] **Intervento** — Creare le opzioni da spiritSpells e shadowSpells tramite consultation e monkSpellFeature. Presentare Proiezione astrale personale per 8 ki separata dall’attivazione ordinaria di Corpo Vuoto. Verificare l’opzione ricevuta sul tracker.
-- [ ] **Verifica e commit A7** — Provare Presagio e Chiaroveggenza, Illusione minore a costo zero, le altre quattro a 2 ki e Corpo Vuoto in entrambe le modalità. La sola scelta non scala risorse.
+- [x] **Prima della modifica** — Consultare gli Spiriti deve offrire due magie al posto del solo Spendi, Arti dell’Ombra cinque e Corpo Vuoto una via alternativa all’effetto personale.
+- [x] **Intervento** — Creare le opzioni da spiritSpells e shadowSpells tramite consultation e monkSpellFeature. Presentare Proiezione astrale personale per 8 ki separata dall’attivazione ordinaria di Corpo Vuoto. Verificare l’opzione ricevuta sul tracker.
+- [x] **Verifica e commit A7** — Provare Presagio e Chiaroveggenza, Illusione minore a costo zero, le altre quattro a 2 ki e Corpo Vuoto in entrambe le modalità. La sola scelta non scala risorse.
+
+**Esito** — 358 test mirati e build riusciti nelle due versioni. Il selettore conserva la modalità per PG, permette Illusione minore a zero ki e mantiene Attiva e Termina per Corpo Vuoto.
 
 ### A8 · Arcanum Mistico · 1 voce
 
