@@ -125,9 +125,11 @@ node --conditions=vtt --experimental-test-module-mocks --test $prove
 
 **Prove** `psiWarrior.test.js`, `rangerPrimalAwareness.test.js`, `rangerFey.test.js`.
 
-- [ ] **Prima della modifica** — Esaurire l’uso gratuito di Telecinesi con e senza dado psionico disponibile. Verificare i cinque incantesimi di Consapevolezza Primordiale opzionale e i due del Viandante Fatato con riserve separate.
-- [ ] **Intervento** — Abilitare Maestro della Telecinesi e le sette concessioni del Ranger. Leggere il costo effettivo dal profilo corrente. Per il Ranger esaurito indicare l’eventuale lancio dal libro come scelta separata.
-- [ ] **Verifica e commit A3** — Confermare che il secondo uso di Telecinesi consuma un solo dado, la rinuncia non lo tocca e il Ranger non spende slot implicitamente. Verificare la scelta del passeggero per Passo velato.
+- [x] **Prima della modifica** — Esaurire l’uso gratuito di Telecinesi con e senza dado psionico disponibile. Verificare i cinque incantesimi di Consapevolezza Primordiale opzionale e i due del Viandante Fatato con riserve separate.
+- [x] **Intervento** — Abilitare Maestro della Telecinesi e le sette concessioni del Ranger. Leggere il costo effettivo dal profilo corrente. Per il Ranger esaurito indicare l’eventuale lancio dal libro come scelta separata.
+- [x] **Verifica e commit A3** — Confermare che il secondo uso di Telecinesi consuma un solo dado, la rinuncia non lo tocca e il Ranger non spende slot implicitamente. Verificare la scelta del passeggero per Passo velato.
+
+**Esito** — 255 test mirati e build riusciti in entrambe le versioni. Verificati il passaggio da uso gratuito a dado, la rinuncia senza addebito, le sette riserve del Ranger e il rifiuto a risorsa esaurita.
 
 ### A4 · Discipline elementali e Anima Solare · 13 voci
 

@@ -2126,7 +2126,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       // Its cost is on its row: the card says it only when there is no row.
       tags:[...(entry.activation && !pickerNamesEntry?[[capitalized(entry.activation),""]]:[]),...(target?[[target,""]]:[]),
         ...(active.length?[[Number.isFinite(remaining)?`Attiva · ${remaining} r`:"Attiva",""]]:[]),...(entry.species?[["Specie",""]]:[])],
-      detailText:resources.join(" · "),
+      detailText:form.kind==="feature-spell"?"":resources.join(" · "),
       notes:[...(form.note?[[form.note,""]]:[]),
         ...(form.kinds?.includes("spot") || entry.featureId==="ladro-indagatore-occhio-di-lince"
           ? [steadyEyeNote(presentation?.item,currentInitiativeTurnKey(presentation?.turnState))].filter(Boolean).map(note=>[note,""]) : []),

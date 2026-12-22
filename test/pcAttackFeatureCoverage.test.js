@@ -80,3 +80,27 @@ for (const row of traits) test("A2 · "+row.featureId, () => {
   blocked(row,{...card,species:null});
   if (cost.operation) blocked(row,card,{[cast.uses.pool.id]:{current:0}});
 });
+
+const psionicAndRanger = audit.filter(row=>row.lot==="A3");
+assert.equal(psionicAndRanger.length,8);
+for (const row of psionicAndRanger) test("A3 · "+row.featureId, () => {
+  const card = profile(getClassFeatureDefinition(row.featureId));
+  const {cast, cost, request, form} = verify(row,card);
+  assert.equal(request.slotSource,"none");
+  assert.equal(cost.operation.adjustment.delta,-1);
+  const resources = {[cast.uses.pool.id]:{current:0}};
+  if (row.spellId==="telekinesis") {
+    assert.match(form.note,/Uso gratuito/);
+    const paid = verify(row,card,resources);
+    assert.match(paid.form.note,/1 dado psionico/);
+    assert.notEqual(paid.cost.operation.pool.id,cast.uses.pool.id);
+    assert.equal(paid.cost.operation.adjustment.delta,-1);
+    assert.equal(planSpeciesSpellCost({cast,sourceId:"pg",card,resources}).exhausted,true);
+    blocked(row,card,{...resources,[paid.cast.uses.pool.id]:{current:0}});
+  } else {
+    assert.equal(cast.ability,"wis");
+    assert.match(blocked(row,card,resources),/libro/);
+    assert.equal(cost.slotOperation,undefined);
+  }
+  assert.deepEqual(resources,{[cast.uses.pool.id]:{current:0}});
+});
