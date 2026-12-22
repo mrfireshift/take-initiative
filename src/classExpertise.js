@@ -74,11 +74,19 @@ export function expertiseView(card,features) {
   return {limits,choices,warnings,proficiency,training,ear:ids.has(EAR),reliable:ids.has("ladro-dote-affidabile")};
 }
 
-export function proficientCheck(card,view,{roll,ability,expert,lie=false,terrain=""}) {
-  const die=Number(roll);
+export function proficientCheck(card,view,{roll,ability,expert,lie=false,terrain="",enemy="",secondRoll=null}) {
+  let die=Number(roll);
   const mod=abilityModifier(card.abilityModifiers,ability);
   if (!Number.isInteger(die) || die<1 || die>20 || mod===null || !view.proficiency) return null;
   if (expert && expert!=="none" && !view.choices.some(r=>r.id===expert)) return null;
+  if (enemy) {
+    const second=Number(secondRoll);
+    if (!view.training.revised?.enemies.some(e=>e.type===enemy) || !["wis","int"].includes(ability) || lie ||
+        (expert && expert!=="none" && (ability==="wis" ? expert!=="sopravvivenza" :
+          !view.choices.some(c=>c.id===expert && c.ability==="int"))) ||
+        !Number.isInteger(second) || second<1 || second>20) return null;
+    die=Math.max(die,second);
+  }
   const minimum=lie && view.ear && ability==="wis" && (!expert || ["none","intuizione"].includes(expert)) ? 8 : 1;
   const used=Math.max(die,view.reliable && expert!=="none"?10:minimum);
   const simple=!expert || view.choices.some(c=>c.id===expert && c.simple);

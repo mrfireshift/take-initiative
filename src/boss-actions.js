@@ -1,4 +1,5 @@
 import { counterButton, counterTarget } from "./rangerCounter.js";
+import { greaterSaveNote } from "./rangerRevised.js";
 import { preySaveNote } from "./rangerSlayerDefense.js";
 import { askGame } from "./gameQuestion.js";
 import { askValue } from "./pluginDialog.js";
@@ -1135,6 +1136,8 @@ export function bootBossActions(documentRef=document, overrides={}) {
       box.appendChild(node("small",GHOST_NOTE,"save-advantage-badge"));
     if (draft.kind==="attack-damage" && panacheAgainst(presentation?.item,target))
       box.appendChild(node("small",PANACHE_NOTE,"save-advantage-badge"));
+    const greater=draft.kind==="save-damage" && greaterSaveNote(target,presentation?.item);
+    if (greater) box.appendChild(node("small",greater,"save-advantage-badge"));
     const prey=draft.kind==="save-damage" && preySaveNote(target,presentation?.item?.id);
     if (prey) box.appendChild(node("small",prey,"save-advantage-badge"));
     if (draft.kind==="save-damage" && target && counterTarget(target)===presentation.item.id) {
@@ -1835,7 +1838,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
       // In Dodge, a Dexterity save has advantage (lot T5 of docs/STUDIO_AZIONI_DI_TURNO.md): a reminder, the dice stay the table's.
       const plane=etherealNote(presentation?.item,item);
       const hint=attackGroup()?[plane,hunterDefenseNote(presentation?.item,item),recklessTargetNote(item),...totemAttackNotes(presentation?.item,item,
-        draft.mode || draft.action.execution?.attack?.modes?.[0],targets)].filter(Boolean).join(" · "):[plane,preySaveNote(item,presentation?.item?.id),classSaveNote(item,draft.action.execution.save?.ability),
+        draft.mode || draft.action.execution?.attack?.modes?.[0],targets)].filter(Boolean).join(" · "):[plane,greaterSaveNote(item,presentation?.item),preySaveNote(item,presentation?.item?.id),classSaveNote(item,draft.action.execution.save?.ability),
           fearHint(item,draft.action.execution.onFailed?.conditions)].filter(Boolean).join(" · ");
       if(hint) {
         if(!chips){chips=node("span","","defense-chips");chips.dataset.defensesFor=id;}

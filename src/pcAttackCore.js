@@ -28,6 +28,7 @@ import { PLANAR, PREY, HORIZON, SLAYER, distantMode, planarBond, markedDamage, p
 import { DREAD, STALKER, dreadMode, dreadDamage } from "./rangerGloom.js";
 import { hunterModes, multiKey, volleyPoint } from "./rangerMultiattack.js";
 import { hunterDefenseOperations } from "./rangerHunterDefense.js";
+import { revisedWeaponBonus } from "./rangerRevised.js";
 import { slayerPlan } from "./rangerSlayer.js";
 import { duelistError, spendDuelist, strokeError, spendStroke } from "./rogueLuck.js";
 import { elusive, ELUSIVE_NOTE } from "./rogueDefenses.js";
@@ -1722,8 +1723,9 @@ export function pcAttackPreview({
     ...Object.fromEntries(chosenExtras.map((extra, index) => [`x${index + 1}`, extra.amount])),
   };
   const weaponId = attack.components[0]?.id;
-  if (!miss && (attack.companionBonus || slayer.added || monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus) && validAmount(allAmounts[weaponId])) {
-    allAmounts[weaponId] = Math.max(0,Number(allAmounts[weaponId]) + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus + (slayer.added || 0) + (attack.companionBonus || 0));
+  const revisedBonus=revisedWeaponBonus(sourceItem,targetItem,attack);
+  if (!miss && (revisedBonus || attack.companionBonus || slayer.added || monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus) && validAmount(allAmounts[weaponId])) {
+    allAmounts[weaponId] = Math.max(0,Number(allAmounts[weaponId]) + revisedBonus + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus + (slayer.added || 0) + (attack.companionBonus || 0));
   }
   if (ambush.double) doubleHit(allAmounts);
   const profileDefenses = targetItem ? damageDefensesForItem(targetItem, META_KEY) : {};
@@ -2115,9 +2117,10 @@ export function buildPcAttackMutation({
     ...chosenExtras.map((extra, index) => [`x${index + 1}`, extra.amount]),
   ]);
   // A monster's hit effect (fase 5, lotto 4): its save's damage joins the attack's, its conditions the attack's command.
-  if (!miss && (attack.companionBonus || slayer.added || monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus)) {
+  const revisedBonus=revisedWeaponBonus(sourceItem,targetItem,attack);
+  if (!miss && (revisedBonus || attack.companionBonus || slayer.added || monk.markBonus || command.added || style.bonus || kensei.added || kensei.bonus)) {
     const id=attack.components[0].id;
-    inputs[id]=Math.max(0,Number(inputs[id]) + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus + (slayer.added || 0) + (attack.companionBonus || 0));
+    inputs[id]=Math.max(0,Number(inputs[id]) + revisedBonus + (monk.markBonus || 0) + (command.added || 0) + kensei.added + kensei.bonus + style.bonus + (slayer.added || 0) + (attack.companionBonus || 0));
   }
   if (ambush.double) doubleHit(inputs);
   const hitPlan = pcAttackHitEffectPlan({ attack, outcome, hitEffect, targetItem, sourceItem, attackInstanceId, turnState });
@@ -2261,6 +2264,7 @@ export function buildPcAttackMutation({
       ...(attack.spell ? { spellId: attack.spell.spellId, spellName: attack.spell.name, slotLevel: spellPlan.slotLevel } : {}) },
     action: { id: attack.id, label: actionName, ...(pcAttackSave(attack) ? {} : { attackOutcome: outcome }) },
     ...(foe.marking?{favoredFoe:targetItem.id}:{}),
+    ...(!miss && revisedBonus?{revisedEnemy:revisedBonus}:{}),
     ...(slayer.record?{foeSlayer:slayer.record}:{}),
     ...(command.instanceId?{commandRoll:command.added}:{}),
     ...(!miss && style.bonus ? {fightingStyle:{id:attack.fightingStyle,bonus:style.bonus}} : {}),

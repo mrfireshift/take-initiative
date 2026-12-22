@@ -23,6 +23,7 @@ import {
 } from "./spellDamageDefenseCore.js";
 import { evasionFactor, RESISTANCE_VULNERABILITY, withResistanceBypass } from "./damageDefensesCore.js";
 import { PREY_NOTE } from "./rangerSlayerDefense.js";
+import { greaterSaveHint } from "./rangerRevised.js";
 import { fearSpellHint, beguilingSpellHint } from "./rangerHunterDefense.js";
 import { deceitNote } from "./rogueOptions.js";
 import { AMBUSH_NOTE } from "./arcaneTrickster.js";
@@ -335,6 +336,7 @@ function normalizeTargetCandidates(
       ...(candidate?.magicMissileGuard ? { magicMissileGuard: clone(candidate.magicMissileGuard) } : {}),
       ...(candidate?.damageDefenses ? { damageDefenses: clone(candidate.damageDefenses) } : {}),
       ...(candidate?.evasion === true ? { evasion: true } : {}),
+      ...(candidate?.uaGreater?{uaGreater:candidate.uaGreater}:{}),
       ...(candidate?.preyId ? {preyId:candidate.preyId} : {}),
       ...(candidate?.counterId ? {counterId:candidate.counterId} : {}),
       ...(candidate?.steelWill ? {steelWill:true} : {}),
@@ -1256,8 +1258,9 @@ export function buildUnifiedPanelViewModel({
     : workflow.placement.targetLocked;
   // Lot F7-2 of docs/STUDIO_TALENTI.md: the resistances the caster's spells ignore (its candidate's resistanceBypass) taken
   // off every target's defenses, struck through on its chips; the commit reads the same (spellAreaResolutionExecutor.js).
-  const casterBypass = (Array.isArray(targetCandidates) ? targetCandidates : [])
-    .find((candidate) => asText(candidate?.key || candidate?.value) === asText(session?.casterId))?.resistanceBypass || [];
+  const casterCandidate = (Array.isArray(targetCandidates) ? targetCandidates : [])
+    .find((candidate) => asText(candidate?.key || candidate?.value) === asText(session?.casterId));
+  const casterBypass = casterCandidate?.resistanceBypass || [];
   const bypassedCandidates = casterBypass.length && Array.isArray(targetCandidates)
     ? targetCandidates.map((candidate) => (candidate?.damageDefenses
       ? { ...candidate, damageDefenses: withResistanceBypass(candidate.damageDefenses, casterBypass) } : candidate))
@@ -1371,6 +1374,8 @@ export function buildUnifiedPanelViewModel({
     const hint = ["save","attack-and-save"].includes(outcomeMode) && candidate.classSaveHints?.[saveDescriptor?.ability];
     const deceit=candidate.soulOfDeceit && deceitNote(contract?.spell?.id);
     const saveNotes = [
+      ...(saveDescriptor?.ability && ["save","attack-and-save"].includes(outcomeMode) && candidate.uaGreater &&
+        candidate.uaGreater===casterCandidate?.uaType?[greaterSaveHint]:[]),
       ...(saveDescriptor?.ability && ["save","attack-and-save"].includes(outcomeMode) && candidate.preyId && candidate.preyId===session?.casterId ? [PREY_NOTE] : []),
       ...(candidate.beguiling && beguilingSpellHint(contract?.spell?.id)?[beguilingSpellHint(contract.spell.id)]:[]),
       ...(candidate.steelWill && fearSpellHint(contract?.spell?.id)?[fearSpellHint(contract.spell.id)]:[]),

@@ -83,6 +83,7 @@ import { escapeHorde, fearHint } from "./rangerHunterDefense.js";
 import { multiKey } from "./rangerMultiattack.js";
 import { FOE } from "./rangerOptions.js";
 import { foeView } from "./rangerFoe.js";
+import { greaterSaveNote, revisedWeaponBonus } from "./rangerRevised.js";
 import { slayerPlan, slayerView } from "./rangerSlayer.js";
 import { canCamouflage, camouflageLabel } from "./rangerCamouflage.js";
 import { pcAttackFeatureForm, pcAttackFeatureRequest } from "./pcAttackFeatureFormCore.js";
@@ -3654,6 +3655,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         roll.addEventListener("input",()=>{draft.commandRoll=roll.value;renderState();});
         body.append(node("span",label,"component-meta"),roll);
       }
+      const revisedBonus=index===0 && revisedWeaponBonus(presentation.item,targetById(draft.targetId),attack);
+      if (revisedBonus) body.append(node("div","Nemico Prescelto UA · +"+revisedBonus+" ai danni. Inserisci il danno senza questo bonus.","component-meta"));
       if (index===0 && attack.companionBonus) {
         const primal=companionOf(presentation?.item?.metadata?.[META_KEY])?.mechanics?.companion?.form;
         body.append(node("div",primal?"Compagno Primordiale · +"+attack.companionBonus+" ai danni. Inserisci il danno senza questo bonus.":
@@ -3972,7 +3975,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       row.querySelector('[data-area-field="amount"]').textContent=damage?.amount || "";
       // Shield Master (lot F8-1): on a Dexterity save of a damage, no damage with its reaction if it succeeds.
       const hint=[pcAttackSave(attack) && elderMagicNote(item,presentation.item,attack.spell?.spellId || attack.cantrip?.spellId),
-        (attack.cantrip || attack.spell) && nimbusSaveNote(item,presentation.item),pcAttackSave(attack) && preySaveNote(item,sourceId),classSaveNote(item,pcAttackSave(attack)),fearHint(item,attack.monster?.onFail)].filter(Boolean).join(" · ");
+        (attack.cantrip || attack.spell) && nimbusSaveNote(item,presentation.item),pcAttackSave(attack) && greaterSaveNote(item,presentation.item),pcAttackSave(attack) && preySaveNote(item,sourceId),classSaveNote(item,pcAttackSave(attack)),fearHint(item,attack.monster?.onFail)].filter(Boolean).join(" · ");
       const notes=[...(hint?[hint]:[]),...(dodgeSaveAdvantage(item,pcAttackSave(attack))?[DODGE_SAVE_NOTE]:[]),
         ...((attack.cantrip || attack.spell) && ambushSources(item).includes(presentation.item.id)?[AMBUSH_NOTE]:[]),
         ...(attack.cantrip && eldritchMarks(item).some(i=>i.sourceId===presentation.item.id)?[STRIKE_NOTE]:[]),
@@ -4049,7 +4052,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const save=onHit.save;
       if(save) {
         const bonus=pcAttackTargetSaveBonus(target,save.ability);
-        const hint=[preySaveNote(target,sourceId),classSaveNote(target,save.ability),fearHint(target,save.onFail)].filter(Boolean).join(" · ");
+        const hint=[greaterSaveNote(target,presentation.item),preySaveNote(target,sourceId),classSaveNote(target,save.ability),fearHint(target,save.onFail)].filter(Boolean).join(" · ");
         if(hint) children.push(node("p",hint,"launch-details"));
         children.push(node("p",`${hitSaveLabel({save:save.ability,saveDC:save.dc})}${bonus!==null?` · ${target?.name || "bersaglio"} TS ${bonus>=0?"+":""}${bonus}`:""}`,"launch-details"));
         const outcomes=node("div","","segmented mini");outcomes.setAttribute("role","group");outcomes.setAttribute("aria-label","Tiro salvezza al colpo");

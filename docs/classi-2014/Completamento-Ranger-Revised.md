@@ -27,7 +27,7 @@ Il [catalogo](../../data/class-features/ranger_revised_database_finale.json) con
 | Lotto | Stato | Verifica richiesta |
 |---|---|---|
 | RR0 | Completato | Audit, indice e [conformità della progressione e dei conclavi](../../test/rangerRevisedUA.test.js) indipendente dai conteggi del generatore. |
-| RR1 | Da fare | Due liste distinte, lingue, danni +2/+4 per colpo, vantaggi su prove pertinenti e TS solo contro il tipo migliorato. |
+| RR1 | Completato | Due liste distinte, lingue, danni +2/+4 per colpo, vantaggi su prove pertinenti e TS solo contro il tipo migliorato. |
 | RR2 | Da fare | Iniziativa, primo turno per bersaglio, movimento senza sovrapprezzo del terreno difficile e viaggio da un’ora. |
 | RR3 | Da fare | Attacchi ordinari per conclave ai livelli 4 e 5, anche in multiclasse. Conservare Attacco Coordinato come privilegio distinto. |
 | RR4 | Da fare | Incantesimi conosciuti e sostituzione per livello, due modalità di Consapevolezza senza slot e senza divulgare token nascosti. |
@@ -39,6 +39,10 @@ Il [catalogo](../../data/class-features/ranger_revised_database_finale.json) con
 | RR10 | Da fare | Regressioni PHB, multiclasse, importazione, salvataggio, ripristino, prove in entrambi gli host e revisione finale della copertura. |
 
 Ogni lotto ha un commit separato con test mirati, suite e build Owlbear e VTT. I controlli in stanza restano distinti dai test automatici.
+
+### RR1 · Nemico Prescelto
+
+L’editor conserva due scelte UA e lingue separate dai dati PHB, anche al cambio di livello. La console aggiunge il bonus alla prima componente dell’arma prima delle difese e lo annota in cronologia. Inserire i danni senza il bonus. Per un tipo assente o ambiguo verificare il tipo sul token. In scheda si possono confrontare due d20 per tracce e ricordi. Per i TS il vantaggio è indicato nelle console quando la fonte è identificata, il tiro resta al tavolo. [Prove RR1](../../test/rangerRevisedEnemy.test.js).
 
 ### Caso di controllo a Barovia
 

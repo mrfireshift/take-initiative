@@ -1,3 +1,4 @@
+import { CREATURE_TYPES } from "./transformationFormsCore.js";
 import { rangerSummary } from "./rangerTrainingControls.js";
 import { terrains } from "./rangerTraining.js";
 import { psiBoost, soulDie } from "./soulknife.js";
@@ -141,14 +142,15 @@ export function expertiseSummary(box,card,features,labels,luckButton=null,knackB
     box.append(badge);
   }
   rangerSummary(box,info.training);
-  if (!info.training.glamour && !info.training.terrains.length && !info.ear && !info.choices.length && !info.reliable && !luckButton && !knackButton && !features.some(f=>f.id==="ladro-assassino-competenze-bonus")) return;
+  const uaEnemies=info.training.revised?.enemies || [];
+  if (!uaEnemies.length && !info.training.glamour && !info.training.terrains.length && !info.ear && !info.choices.length && !info.reliable && !luckButton && !knackButton && !features.some(f=>f.id==="ladro-assassino-competenze-bonus")) return;
   const panel=el("details"),fields=el("div"),ability=el("select"),skill=el("select"),die=el("input"),result=el("output");
   panel.className="expertise-check";
   panel.append(el("summary","Prova con competenza"+(info.reliable?" · Dote Affidabile":"")));
   fields.className="expertise-grid";
   skill.setAttribute("aria-label","Competenza della prova");
   skill.add(new Option("Competenza semplice",""));
-  if (luckButton || info.ear || info.training.glamour) skill.add(new Option("Senza competenza","none"));
+  if (uaEnemies.length || luckButton || info.ear || info.training.glamour) skill.add(new Option("Senza competenza","none"));
   for (const s of info.choices) skill.add(new Option(s.name+(s.simple?" · "+(s.source==="Fascino Ultraterreno"?s.source:"Sussurri"):" ×2"),s.id));
   ability.setAttribute("aria-label","Caratteristica della prova");
   for (const [key,label] of Object.entries(labels)) ability.add(new Option(label,key));
@@ -160,6 +162,15 @@ export function expertiseSummary(box,card,features,labels,luckButton=null,knackB
   const lie=el("input"),lieLabel=el("label"," Intuizione per scoprire una menzogna · minimo 8");
   lie.type="checkbox";
   lieLabel.prepend(lie);
+  const enemy=el("select"),second=el("input");
+  if (uaEnemies.length) {
+    enemy.setAttribute("aria-label","Prova relativa al nemico prescelto UA");
+    enemy.add(new Option("Prova normale",""));
+    for (const e of uaEnemies) enemy.add(new Option(CREATURE_TYPES[e.type]+" · tracce (Sag) o ricordi (Int)",e.type));
+    second.type="number"; second.min=1; second.max=20; second.placeholder="2° d20";
+    second.setAttribute("aria-label","Secondo d20 per il vantaggio");
+    panel.append(el("small","Solo per seguire tracce con Sopravvivenza o ricordare informazioni con Intelligenza. Se il vantaggio è annullato usa Prova normale."),enemy,second);
+  }
   const region=el("select");
   if (info.training.terrains.length) {
     region.setAttribute("aria-label","Terreno della prova di abilità");
@@ -178,7 +189,8 @@ export function expertiseSummary(box,card,features,labels,luckButton=null,knackB
       const updated=proficientCheck(card,info,{terrain,roll:20,ability:ability.value,expert:skill.value});
       luck.replaceChildren(luckButton(updated?.total));
     }
-    const check=proficientCheck(card,info,{terrain,roll:die.value,ability:ability.value,expert:skill.value,lie:lie.checked});
+    second.hidden=!enemy.value;
+    const check=proficientCheck(card,info,{terrain,enemy:enemy.value,secondRoll:second.value,roll:die.value,ability:ability.value,expert:skill.value,lie:lie.checked});
     knack?.update(die.value?check?.total:null,skill.value!=="none");
     result.textContent=!die.value?"":check?check.used+" "+signed(check.bonus)+" = "+check.total:"Verifica d20 e modificatore.";
   };
@@ -189,6 +201,7 @@ export function expertiseSummary(box,card,features,labels,luckButton=null,knackB
     calculate();
   };
   ability.onchange=()=>{if (ability.value!=="wis") lie.checked=false;calculate();};
+  enemy.onchange=second.oninput=calculate;
   region.onchange=calculate;
   die.oninput=calculate;
   lie.onchange=()=>{

@@ -18,6 +18,7 @@ import { preySaveNote } from "./rangerSlayerDefense.js";
 //   menu. What and when stay at the table. It goes off with the reaction: the card's «Innesca con un attacco» opens this
 //   console off turn, and the attack registered with the reaction removes it (pcAttackExecution.js).
 // Pure: no SDK, DOM or runtime state.
+import { greaterSaveNote } from "./rangerRevised.js";
 import { assassinView } from "./rogueAssassin.js";
 import { companionOf, PRIMAL_BEAST } from "./rangerCompanionLink.js";
 import { canCamouflage } from "./rangerCamouflage.js";
@@ -403,6 +404,8 @@ export function pcAttackTargetNotes({ distance = null, attack = null, targetItem
       (beguiling(targetItem.metadata?.[META_KEY]) && beguilingSpellHint(attack.spell?.spellId || attack.cantrip?.spellId)) ||
       (steelWill(targetItem.metadata?.[META_KEY]) && fearSpellHint(attack.spell?.spellId || attack.cantrip?.spellId));
     if (fear) notes.push(fear);
+    const greater=greaterSaveNote(targetItem,sourceItem);
+    if (greater) notes.push(greater);
     const prey=preySaveNote(targetItem,sourceItem?.id);
     if (prey) notes.push(prey);
     const hint = classSaveNote(targetItem,save);

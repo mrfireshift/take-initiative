@@ -1,6 +1,7 @@
 import { counterButton, counterTarget } from "./rangerCounter.js";
 import { elderMagicNote } from "./paladinAncients.js";
 import { nimbusSaveNote } from "./paladinWard.js";
+import { greaterSaveNote } from "./rangerRevised.js";
 import { preySaveNote } from "./rangerSlayerDefense.js";
 import OBR, { buildPath, Command } from "@owlbear-rodeo/sdk";
 import {
@@ -1455,7 +1456,7 @@ function renderSave() {
     const ability=saveAbility || child?.save?.ability || payload?.action?.save?.ability;
     const saveSource=sceneItems.find(t=>t.id===payload?.casterId);
     const hint=[classSaveNote(item,ability),ability && elderMagicNote(item,saveSource,payload?.spellId),
-      ability && nimbusSaveNote(item,saveSource),ability && preySaveNote(item,payload?.casterId)].filter(Boolean).join(" · ");
+      ability && greaterSaveNote(item,saveSource),ability && nimbusSaveNote(item,saveSource),ability && preySaveNote(item,payload?.casterId)].filter(Boolean).join(" · ");
     if(hint) {
       name.textContent += " · " + hint;
       name.title += " · " + hint;

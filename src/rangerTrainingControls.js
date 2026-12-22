@@ -1,6 +1,6 @@
 import { druidCantrips } from "./rangerOptions.js";
 import { CREATURE_TYPES } from "./transformationFormsCore.js";
-import { feySkills, rangerTrainingView, sanitizeRangerTraining, enemyLevels, terrainLevels, terrains, enemyLabel } from "./rangerTraining.js";
+import { revisedTypes, feySkills, rangerTrainingView, sanitizeRangerTraining, enemyLevels, terrainLevels, terrains, enemyLabel } from "./rangerTraining.js";
 
 function element(tag,text="") {
   const node=document.createElement(tag);
@@ -27,6 +27,13 @@ export function rangerEditor(box,card,change,spellLabel=id=>id) {
     fields.append(row);
     return input;
   }
+  const revised=revisedTypes.map((types,i)=>{
+    const data=saved.revised?.[i],suffix=i?" migliorato · livello 6":" · livello 1";
+    return {
+      type:field("Nemico Prescelto UA"+suffix,data?.type,Object.fromEntries(types.map(t=>[t,CREATURE_TYPES[t]]))),
+      language:field("Lingua a scelta UA"+suffix,data?.language),
+    };
+  });
   const enemies=enemyLevels.map((level,i)=>{
     const data=saved.enemies?.[i];
     const suffix=" · livello "+level;
@@ -43,13 +50,16 @@ export function rangerEditor(box,card,change,spellLabel=id=>id) {
   const options=Object.fromEntries(druidCantrips.map(id=>[id,spellLabel(id)]).sort((a,b)=>a[1].localeCompare(b[1],"it")));
   const cantrips=[0,1].map(i=>field("Guerriero Druidico · trucchetto "+(i+1),saved.cantrips?.[i],options));
   function collect() {
-    return sanitizeRangerTraining({feySkill:feySkill.value,cantrips:cantrips.map(s=>s.value),languages:languages.map(s=>s.value),terrains:regions.map(s=>s.value),
+    return sanitizeRangerTraining({revised:revised.map(row=>({type:row.type.value,language:row.language.value})),feySkill:feySkill.value,cantrips:cantrips.map(s=>s.value),languages:languages.map(s=>s.value),terrains:regions.map(s=>s.value),
       enemies:enemies.map(row=>Object.fromEntries(Object.entries(row).map(([k,input])=>[k,input.value])))});
   }
   function sync(profile,features) {
     const data=rangerTrainingView({...profile,rangerTraining:collect()},features);
     feySkill.parentElement.hidden=!data.glamour;
-    box.hidden=!data.glamour && !data.enemyCount && !data.terrainCount && !data.languages && !data.cantrips;
+    revised.forEach(({type,language},i)=>{
+      type.parentElement.hidden=language.parentElement.hidden=!data.revised?.enabled[i];
+    });
+    box.hidden=!data.revised && !data.glamour && !data.enemyCount && !data.terrainCount && !data.languages && !data.cantrips;
     cantrips.forEach((s,i)=>{
       s.parentElement.hidden=!data.cantrips;
       for (const option of s.options) option.disabled=!!option.value && option.value===cantrips[1-i].value;
@@ -67,7 +77,14 @@ export function rangerEditor(box,card,change,spellLabel=id=>id) {
 }
 
 export function rangerSummary(box,training) {
-  if (!training.terrainCount && !training.enemyCount && !training.languages && !training.cantrips && !training.glamour) return;
+  if (training.revised?.enemies.length) {
+    const {enemies,bonus,greater}=training.revised;
+    const names=enemies.map(e=>CREATURE_TYPES[e.type]+(e.language?" · "+e.language:""));
+    box.append(element("small","Nemico Prescelto UA · "+names.join(", ")+" · +"+bonus+
+      " ai danni di ogni colpo con arma. Vantaggio per seguire le tracce (Sopravvivenza) o ricordare informazioni (Intelligenza)."+
+      (greater?" Vantaggio ai TS contro incantesimi e capacità del tipo "+CREATURE_TYPES[greater]+".":"")));
+  }
+  if (!training.revised && !training.terrainCount && !training.enemyCount && !training.languages && !training.cantrips && !training.glamour) return;
   if (training.glamour?.bonus) box.append(element("small","Fascino Ultraterreno · +"+training.glamour.bonus+
     " alle prove di Carisma, già incluso nei totali."));
   if (training.languages?.length) box.append(element("small","Esploratore Esperto · "+training.languages.join(", ")));

@@ -1,6 +1,7 @@
 import { ID } from "./constants.js";
 import { counterTarget } from "./rangerCounter.js";
 import { defendedPrey } from "./rangerSlayerDefense.js";
+import { greaterEnemy, revisedCreatureType } from "./rangerRevised.js";
 import { steelWill, beguiling } from "./rangerHunterDefense.js";
 import { warriorOfGods } from "./zealot.js";
 import { classSaveHints } from "./barbarianCore.js";
@@ -261,9 +262,12 @@ function targetCandidate(item, dpi = 150) {
     item?.id,
     "Token",
   ].map(text).find(Boolean) || "Token";
+  const uaGreater=greaterEnemy(item),uaType=revisedCreatureType(item);
   const preyId=defendedPrey(item),counterId=counterTarget(item);
   return {
     key: item.id,
+    ...(uaGreater?{uaGreater}:{}),
+    ...(uaType?{uaType}:{}),
     ...(preyId?{preyId}:{}),
     ...(counterId?{counterId}:{}),
     label,
