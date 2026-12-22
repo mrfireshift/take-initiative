@@ -186,7 +186,8 @@ import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { primalForms } from "./rangerPrimalBeast.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
-import { turningNote } from "./paladinTurning.js";
+import { VINES } from "./paladinAncients.js";
+import { turningNote, paladinSpellDC } from "./paladinTurning.js";
 import { TABLE_WEAPON, sacredWeaponOptions } from "./sacredWeapon.js";
 import { protectedSave } from "./paladinAura.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
@@ -4633,6 +4634,15 @@ function renderClassFeatures() {
             appendFeatureControl(classFeatureButton("Conferisci","Seleziona un beneficiario a contatto oppure lascia vuoto per te.",
               ()=>activateClassFeature({sourceId:item.id,featureId:BOLSTER,...bolsterChoice(select.value,die.value)}),
               "Magia Corroborante applicata.",classFeatureResourceRemaining(feature)===0));
+          } else if (feature.id===VINES) {
+            const note=document.createElement("small");
+            const dc=paladinSpellDC(profile);
+            note.textContent="Una creatura visibile entro 3 m. TS Forza o Destrezza a sua scelta"+(dc?" · CD "+dc:"")+". Ripete a fine turno.";
+            appendFeatureControl(note);
+            for (const [label,vineSave] of [["TS fallito","failed"],["TS superato","passed"]])
+              appendFeatureControl(classFeatureButton(label,"Conferma visibilità e selezione sulla mappa.",
+                ()=>activateClassFeature({sourceId:item.id,featureId:VINES,vineSave}),
+                vineSave==="failed" ? "Bersaglio trattenuto." : "Azione e uso registrati.",classFeatureResourceRemaining(feature)===0));
           } else if (feature.id===PRESENCE) {
             const note=document.createElement("small");
             note.textContent=presenceNote(profile);

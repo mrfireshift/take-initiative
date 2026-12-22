@@ -236,6 +236,13 @@ test("from the sheet: each feature starts and ends with its clips", async () => 
   scene.metadata[`${ID}/state`]=before;
   await until(() => events.length === 1);
   assert.deepEqual(clips(events[0]), ["f-abjure-A"], "every save passed: the sign alone");
+  events.length=0;
+  rested("ancients");
+  scene.metadata[`${ID}/state`]={order:["ancients","ogre"],current:0,round:++round};
+  await activateClassFeature({sourceId:"ancients",featureId:VINES,targetIds:["ogre"],vineSave:"passed"});
+  scene.metadata[`${ID}/state`]=before;
+  await settle();
+  assert.equal(events.length,0,"no vines when the save passed");
 });
 
 test("Abjure Enemy: a passed save slows and shows nothing, not even to whoever reloads", async () => {
@@ -255,7 +262,10 @@ test("a player who reloads finds the loops of somebody else's Paladin", async ()
   const loops = (items, wanted) => activeMatchedVisualLifecycles(items, { isFeatureVisual: (value) => value === wanted }).map((entry) => [entry.lifecycleId, entry.casterId, [...entry.targetIds].sort()]);
   for (const [sourceId, featureId, targetIds] of [["conquest", PRESENCE, ["ogre", "wolf"]], ["ancients", VINES, ["ogre"]], ["watchers", WATCH, ["ally", "watchers"]], ["glory", LEGEND, ["glory"]], ["vengeance", WINGS, ["vengeance"]]]) {
     rested(sourceId);
+    const previous=scene.metadata[`${ID}/state`];
+    scene.metadata[`${ID}/state`]={order:[sourceId,"ogre"],current:0,round:30};
     await activateClassFeature({ sourceId, featureId, targetIds });
+    scene.metadata[`${ID}/state`]=previous;
     const [instance] = instances(sourceId);
     const others = structuredClone(scene.items);
     delete others.find((entry) => entry.id === sourceId).metadata[META_KEY].classFeatureState;
@@ -356,12 +366,14 @@ test("uses registered by hand: the sentinel on the Paladin, the others on who is
   const { CLASS_FEATURE_BY_ID } = await import("../src/classFeatureCatalog.js");
   const spend = async (sourceId, featureId, picked) => {
     events.length = 0; rested(sourceId); selection = picked;
+    if (featureId===UNDYING) edit(sourceId,m=>{m.hp=0;});
     const feature = CLASS_FEATURE_BY_ID.get(featureId);
     const { fn, params } = pcAttackFeatureRequest(feature, pcAttackFeatureForm(feature), {}, { sourceId });
     await runtime[fn](params);
     await settle();
     const fromConsole = events.map((event) => [event.targetIds, clips(event)]);
     events.length = 0; rested(sourceId);
+    if (featureId===UNDYING) edit(sourceId,m=>{m.hp=0;});
     await activateClassFeature({ sourceId, featureId });
     await settle();
     return [fromConsole, events.map((event) => [event.targetIds, clips(event)])];

@@ -65,11 +65,12 @@ export function shouldAnnounceRelentlessRage({
 // Relentless Endurance (half-orc, orc): the enabled trait with its use left, or null.
 export function relentlessEnduranceFeature(item) {
   const profile = initiativeCardProfile(item);
-  const feature = getEnabledClassFeatures(profile).find((entry) => entry.hpTrait?.kind === "relentless");
-  if (!feature) return null;
-  const [entry] = classFeatureResourceEntries(itemMeta(item)[CLASS_FEATURE_STATE_FIELD], [feature],
-    CLASS_FEATURE_RESOURCE_POOL_BY_ID, profile.characterBuild, profile.abilityModifiers);
-  return entry && !entry.unlimited && entry.current !== null && entry.current < 1 ? null : feature;
+  return getEnabledClassFeatures(profile).find(feature=>{
+    if (feature.hpTrait?.kind!=="relentless") return false;
+    const [entry] = classFeatureResourceEntries(itemMeta(item)[CLASS_FEATURE_STATE_FIELD], [feature],
+      CLASS_FEATURE_RESOURCE_POOL_BY_ID, profile.characterBuild, profile.abilityModifiers);
+    return !entry || entry.unlimited || entry.current===null || entry.current>=1;
+  }) || null;
 }
 
 export function shouldAnnounceRelentlessEndurance({ beforeItem, afterItem } = {}) {
@@ -100,13 +101,14 @@ export function relentlessEnduranceNotice({
   const noticeId = String(activationId || "").trim();
   if (!id || !noticeId) return null;
   const name = String(item?.name || "Token").trim() || "Token";
+  const available=relentlessEnduranceFeature(item)?.name || "Tenacia implacabile";
   return {
     activationId: noticeId,
     ...(String(turnKey || "").trim() ? { turnKey: String(turnKey).trim() } : {}),
     timing: "damage",
-    effectName: "Tenacia implacabile",
+    effectName: available,
     kind: "effect-reminder",
-    eyebrow: "Tenacia implacabile",
+    eyebrow: available,
     instruction: "Sceso a 0 PF senza morire sul colpo: può restare a 1 PF. Sulla scheda, «Resta a 1 PF» lo applica e spende l'uso (una volta per riposo lungo).",
     target: {
       id,

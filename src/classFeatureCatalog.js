@@ -36,6 +36,7 @@ import { FEATS, FEATS_FIELD, FEAT_FEATURES, FEAT_RESOURCE_POOLS, FEAT_THEME, fea
   featFeaturesForProfile, sanitizeFeats } from "./featCatalog.js";
 import { SPELL_SLOT_RESOURCE_POOLS } from "./spellSlotCore.js";
 import { LAND_CHOICE, LAND_CIRCLE, landSpellsByLevel } from "./landCircleSpells.js";
+import { withAncients } from "./paladinAncients.js";
 import { withTurning } from "./paladinTurning.js";
 import { withDivineSense, withPaladinHealth } from "./paladinSense.js";
 import { OPTIONAL_WARLOCK_FEATURES, warlockPools, withWarlockRules, withArcanumLevels } from "./warlockOptions.js";
@@ -54,7 +55,7 @@ const CLASS_FEATURE_ENDS_ON_ATTACK = Object.freeze({
   "ladro-lama-spirituale-velo-psichico": "damage-or-save",
 });
 export const CLASS_FEATURES = Object.freeze(
-  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...optionalBarbarianFeatures, optionalAim, ...optionalRangerFeatures, ...ironChoices, ...additionalManeuvers, ...optionalFighterFeatures].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map(withRuneRules).map(withPsiRules).map(withBeastRules).map(withWildRules).map(withRogueRules).map(withPrimevalAwareness).map(withCompanionRules).map(withGloomRules).map(withHunterSense).map(withFeyMagic).map(withSwarmRules).map(withDivineSense).map(withPaladinHealth).map(withTurning).map((feature) => Object.freeze(
+  [...catalog.features, ...OPTIONAL_WARLOCK_FEATURES, ...optionalMonkFeatures, ...optionalBarbarianFeatures, optionalAim, ...optionalRangerFeatures, ...ironChoices, ...additionalManeuvers, ...optionalFighterFeatures].map(withWarlockRules).map(withMonkRules).map(withFighterRules).map(withRuneRules).map(withPsiRules).map(withBeastRules).map(withWildRules).map(withRogueRules).map(withPrimevalAwareness).map(withCompanionRules).map(withGloomRules).map(withHunterSense).map(withFeyMagic).map(withSwarmRules).map(withDivineSense).map(withPaladinHealth).map(withTurning).map(withAncients).map((feature) => Object.freeze(
     Object.hasOwn(CLASS_FEATURE_ENDS_ON_ATTACK, feature?.id) ? { ...feature, endsOnAttack: CLASS_FEATURE_ENDS_ON_ATTACK[feature.id] } : feature))
 );
 export const TECHNIQUES = Object.freeze(techniqueOptions(CLASS_FEATURES).map(Object.freeze));

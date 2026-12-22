@@ -7,6 +7,7 @@ import { PANACHE, panacheContest } from "./roguePanache.js";
 import { STUDY, studyContest } from "./rogueInquisitive.js";
 import { theftNote } from "./spellTheft.js";
 import { SECOND_WIND } from "./classProgression.js";
+import { SENTINEL } from "./paladinAncients.js";
 import { SACRED_WEAPON } from "./sacredWeapon.js";
 import { QUICK_HEAL, PARRY, SHARPEN } from "./monkOptions.js";
 import { CLASS_FEATURE_BY_ID, CLASS_FEATURE_RESOURCE_POOL_BY_ID } from "./classFeatureCatalog.js";
@@ -292,6 +293,8 @@ export function pcAttackFeatureForm(feature, state = {}, { canCamouflage=false, 
   if (adapter === "wild-magic-surge") {
     return { kind: "wild-magic", fields: [], label: "Tira l'Impulso", note: "Scrivi il d100: il motore applica l'esito dove può." };
   }
+  if (feature.id===SENTINEL) return {kind:"activate",label:"Resta a 1 PF",fields:[],
+    disabledReason:remaining===0?"Nessun uso rimasto.":"",note:"Quando scendi a 0 PF senza morire sul colpo."};
   // Controls of their own, in the sheet only.
   if (PC_ATTACK_SHEET_ADAPTERS.has(adapter) || feature.innateSpell || feature.hpTrait) {
     return { kind: "sheet", fields: [], label: "Apri nella scheda", note: "Si usa dalla scheda personaggio, con i suoi controlli." };

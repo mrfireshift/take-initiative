@@ -20,10 +20,16 @@ export function withTurning(feature) {
       ...(feature.id!==watchers?{noReactions:true}:{})}}};
 }
 
+export function paladinSpellDC(profile) {
+  if (profile?.characterBuild?.length===1 && Number.isInteger(profile.spellSaveDC)) return profile.spellSaveDC;
+  const dc=abilitySaveDC(profile,"cha");
+  return dc===null ? null : dc+(profile.otherBonuses?.spellSaveDC || 0);
+}
+
 export function turningNote(featureId,profile) {
   const valid=types.get(featureId);
   if (!valid) return "";
-  const dc=abilitySaveDC(profile,"cha") ?? profile?.spellSaveDC;
+  const dc=paladinSpellDC(profile);
   return "TS Saggezza"+(dc?" CD "+dc:"")+" · 9 m · "+valid.map(id=>CREATURE_TYPES[id]).join(", ")+
     ". Seleziona solo i fallimenti. Conferma il tipo se ignoto e che la creatura "+
     (featureId===devotion?"ti veda o ti senta.":"ti senta.")+

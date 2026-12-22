@@ -1,4 +1,5 @@
 import { COUNTER_CHANNEL, counterButton, counterTarget } from "./rangerCounter.js";
+import { elderMagicNote } from "./paladinAncients.js";
 import { nimbusSaveNote } from "./paladinWard.js";
 import { preySaveNote } from "./rangerSlayerDefense.js";
 import { askGame } from "./gameQuestion.js";
@@ -3951,7 +3952,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const damage=pcAttackAreaRowDamage(view.rows.find(entry=>entry.id===item.id));
       row.querySelector('[data-area-field="amount"]').textContent=damage?.amount || "";
       // Shield Master (lot F8-1): on a Dexterity save of a damage, no damage with its reaction if it succeeds.
-      const hint=[(attack.cantrip || attack.spell) && nimbusSaveNote(item,presentation.item),pcAttackSave(attack) && preySaveNote(item,sourceId),classSaveNote(item,pcAttackSave(attack)),fearHint(item,attack.monster?.onFail)].filter(Boolean).join(" · ");
+      const hint=[pcAttackSave(attack) && elderMagicNote(item,presentation.item,attack.spell?.spellId || attack.cantrip?.spellId),
+        (attack.cantrip || attack.spell) && nimbusSaveNote(item,presentation.item),pcAttackSave(attack) && preySaveNote(item,sourceId),classSaveNote(item,pcAttackSave(attack)),fearHint(item,attack.monster?.onFail)].filter(Boolean).join(" · ");
       const notes=[...(hint?[hint]:[]),...(dodgeSaveAdvantage(item,pcAttackSave(attack))?[DODGE_SAVE_NOTE]:[]),
         ...((attack.cantrip || attack.spell) && ambushSources(item).includes(presentation.item.id)?[AMBUSH_NOTE]:[]),
         ...(attack.cantrip && eldritchMarks(item).some(i=>i.sourceId===presentation.item.id)?[STRIKE_NOTE]:[]),

@@ -1,3 +1,4 @@
+import { VINES, elderSaveNote, elderMagicNote } from "./paladinAncients.js";
 import { nimbusSaveNote, wardNote } from "./paladinWard.js";
 import { preySaveNote } from "./rangerSlayerDefense.js";
 import { GHOST_WALK } from "./phantom.js";
@@ -497,7 +498,9 @@ function reminderNotice({
     ...(spellName ? { spellName } : {}),
     ...(spellId ? { spellId } : {}),
     saveLabel,
-    instruction: [instruction,ability && classSaveNote(item,ability.key),ability && preySaveNote(item,instance.sourceId),ability && fearHint(item,instance),ability && spellId && nimbusSaveNote(item,itemsById.get(instance.sourceId)),ability && wardNote(item,itemsById.get(instance.sourceId),instance.condition || instance.name || "")].filter(Boolean).join(" · "),
+    instruction: [instruction,ability && classSaveNote(item,ability.key),ability && preySaveNote(item,instance.sourceId),ability && fearHint(item,instance),ability && (instance.effectId===VINES
+      ? elderSaveNote(item,instance.sourceId) : elderMagicNote(item,itemsById.get(instance.sourceId),spellId)),
+      ability && spellId && nimbusSaveNote(item,itemsById.get(instance.sourceId)),ability && wardNote(item,itemsById.get(instance.sourceId),instance.condition || instance.name || "")].filter(Boolean).join(" · "),
     timing: reminder.timing,
     ...(ability ? { ability: ability.short } : {}),
     ...(dc !== null ? { dc } : {}),

@@ -90,6 +90,15 @@ export function renderWorkflowContextBar(documentRef, model, callbacks = {}) {
     grid.append(createField(documentRef,{id:input.id,label:"1 minuto senza concentrazione",control:input,
       hint:"Rinforzi Fatati · nessun componente materiale anche usando uno slot."}));
   }
+  if (context.elder) {
+    const {offer,checked,disabled}=context.elder;
+    const input=createNode(documentRef,"input",{id:"spell-elder-bonus",attributes:{type:"checkbox"}});
+    input.checked=checked;
+    input.disabled=disabled;
+    input.addEventListener("change",()=>callbacks.onElderCast?.(input.checked?offer:""));
+    grid.append(createField(documentRef,{id:input.id,label:"Lancia come azione bonus",control:input,
+      hint:"Campione degli Antichi · nello stesso turno, solo altri trucchetti da un’azione."}));
+  }
   if (context.companion) {
     const {offer,checked,disabled}=context.companion;
     const input=createNode(documentRef,"input",{id:"spell-share-companion",attributes:{type:"checkbox"}});

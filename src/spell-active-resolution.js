@@ -1,4 +1,5 @@
 import { counterButton, counterTarget } from "./rangerCounter.js";
+import { elderMagicNote } from "./paladinAncients.js";
 import { nimbusSaveNote } from "./paladinWard.js";
 import { preySaveNote } from "./rangerSlayerDefense.js";
 import OBR, { buildPath, Command } from "@owlbear-rodeo/sdk";
@@ -1452,7 +1453,9 @@ function renderSave() {
     name.title = `${advantage ? `${displayName(item)}: vantaggio al TS, ha scoperto l'illusione`
       : dodging ? `${displayName(item)}: vantaggio al TS su Destrezza, è in Schivata` : displayName(item)}${shield ? `. ${SHIELD_MASTER_SAVE_TITLE}` : ""}`;
     const ability=saveAbility || child?.save?.ability || payload?.action?.save?.ability;
-    const hint=[classSaveNote(item,ability),ability && nimbusSaveNote(item,sceneItems.find(t=>t.id===payload?.casterId)),ability && preySaveNote(item,payload?.casterId)].filter(Boolean).join(" · ");
+    const saveSource=sceneItems.find(t=>t.id===payload?.casterId);
+    const hint=[classSaveNote(item,ability),ability && elderMagicNote(item,saveSource,payload?.spellId),
+      ability && nimbusSaveNote(item,saveSource),ability && preySaveNote(item,payload?.casterId)].filter(Boolean).join(" · ");
     if(hint) {
       name.textContent += " · " + hint;
       name.title += " · " + hint;

@@ -1809,7 +1809,7 @@ async function buildPlan(command, runtime) {
   const war=caster && command?.source?.kind==="cast" && !command.monsterActionContext && !command.readiedRelease?.instanceId
     ? warMagicTurn(caster,stateMetadata?.[ID+"/state"],spell) : null;
   const previous=itemMeta(caster).pcAttackState;
-  let warPatch=war && {id:casterId,fields:{pcAttackState:{
+  let warPatch=runtime.elderCast?.patch || war && {id:casterId,fields:{pcAttackState:{
     expected:previous===undefined?{present:false}:{present:true,value:clone(previous)},
     value:{...previous,version:1,monkTurn:war},
   }}};
@@ -3383,6 +3383,7 @@ export async function executeSpellAreaResolution(
       }
       const mutation = await runtime.runEffectsMutation(operations, {
         ...(plan.warPatch ? {metadataPatches:[plan.warPatch]} : {}),
+        ...(runtime.elderCast?{sceneMetadataPreconditions:runtime.elderCast.checks}:{}),
         sharedHp: command.sharedHp,
         history: {
           kind: "spell",
@@ -3548,7 +3549,9 @@ export async function executeSpellAreaResolution(
               metadataPatches: [...plan.bossActionUse.metadataPatches, ...(plan.coordinatedMetadataPatches || [])],
               sceneMetadataPreconditions: plan.bossActionUse.sceneMetadataPreconditions,
             } : plan.coordinatedMetadataPatches?.length ? { metadataPatches: plan.coordinatedMetadataPatches } : {}),
-            ...(plan.foeChecks?.length ? {sceneMetadataPreconditions:plan.foeChecks} : {}),
+            ...(plan.foeChecks?.length || runtime.elderCast ? {sceneMetadataPreconditions:[
+              ...(plan.foeChecks || []),...(runtime.elderCast?.checks || []),
+            ]} : {}),
             kind: isTeleport ? "spell" : "save-resolution",
             label: isTeleport
               ? `Lancio incantesimo · ${plan.spell.displayName || plan.spell.name || "Passo Velato"}`

@@ -2684,6 +2684,7 @@ export async function executeSpellApplication({
   ignoredDefenses = {},
   // Operations committed with the spell in the same command and History entry (the spell slot spent).
   extraOperations = [],
+  elderCast = null,
   // What the cast spends (planSpellCastCost's spent), named in the combat log: "slot di 3° livello".
   castCost = "",
   // The die rolled at the table for the temporary hit points of the cast (False Life's 1d4, lotto T3b of CAP-TEMP).
@@ -2708,6 +2709,7 @@ export async function executeSpellApplication({
       commandId,
       isCurrent,
       extraOperations,
+      elderCast,
       castCost,
     });
   }
@@ -2728,6 +2730,7 @@ export async function executeSpellApplication({
         commandId,
         isCurrent,
         extraOperations,
+        elderCast,
         castCost,
       });
       const names = liveTargets.map((item) => String(item?.name || "")).filter(Boolean).join(", ");
@@ -2922,7 +2925,8 @@ export async function executeSpellApplication({
     kind: "spell",
     label: applicationPlan.historyLabel,
     targetIds: [casterId, ...targetIds],
-    metadataPatches: [...initialDamageMutation.metadataPatches, ...castTemporaryHp.metadataPatches],
+    metadataPatches: [...initialDamageMutation.metadataPatches, ...castTemporaryHp.metadataPatches, ...(elderCast?[elderCast.patch]:[])],
+    ...(elderCast?{sceneMetadataPreconditions:elderCast.checks}:{}),
     sideEffects,
     history: {
       kind: "spell",

@@ -1941,3 +1941,42 @@ test("R11d · solo il Viandante Velato può scegliere un passeggero per Passo Ve
     assert.equal(command.teleport.passengerSide,"s");
   }
 });
+
+test("P6d · il pannello offre l’azione bonus, ricontrolla la trasformazione e spende solo alla conferma",async t=>{
+  const provider=createProvider(),requests=[];
+  const [owner]=await provider.getCasters();
+  const subclassId="paladino-giuramento-degli-antichi",spellId="detect-magic",featureId=subclassId+"-campione-degli-antichi";
+  const old=sdkStub.scene.items.getItems,oldState=sdkStub.scene.getMetadata;
+  t.after(()=>{sdkStub.scene.items.getItems=old;sdkStub.scene.getMetadata=oldState;});
+  const meta=owner.metadata[META_KEY];
+  const form={instanceId:"elder",sourceId:owner.id,featureId,startedRound:1,expiresRound:10};
+  Object.assign(meta,{attitude:"pc",initiativeCard:{characterBuild:[{classId:"paladino",level:20,subclassId}]},
+    classFeatureState:{resources:{},instances:[form]}});
+  sdkStub.scene.items.getItems=async ids=>ids.includes(owner.id)?[owner]:[];
+  sdkStub.scene.getMetadata=async()=>({[META_KEY.replace("/meta","/state")]:{order:[owner.id],round:1,current:0}});
+  const {root,panel}=boot({provider,broadcast:new FakeBroadcast(),route:{status:"ready",spellId,
+    session:{casterId:owner.id,slotLevel:1,targetIds:[owner.id]}},
+    lifecycleExecutor:async request=>{requests.push(request);return request.targetIds;}});
+  t.after(()=>panel.destroy());
+  await settle();
+  const cast=async()=>{await requiredNode(root,'[data-primary-action="apply"]').click();await settle(14);};
+  const choose=async()=>{
+    const check=requiredNode(root,"#spell-elder-bonus");
+    assert.equal(check.checked,false);
+    check.checked=true;
+    await check.emit("change");
+  };
+  await choose();
+  assert.ok(!meta.pcAttackState);
+  meta.classFeatureState.instances=[];
+  await cast();
+  assert.equal(requests.length,0);
+  meta.classFeatureState.instances=[form];
+  panel.render();
+  await settle();
+  await choose();
+  await cast();
+  assert.equal(requests.length,1,panel.state.session.feedback.message);
+  assert.equal(requests[0].elderCast.patch.fields.pcAttackState.value.monkTurn.bonus,"elder");
+  assert.match(requests[0].castCost,/azione bonus/);
+});

@@ -51,6 +51,7 @@ export async function executeSpellCastRecord({
   commandId = "",
   isCurrent = null,
   extraOperations = [],
+  elderCast = null,
   // What the cast spends, for the combat log (planSpellCastCost's spent): "slot di 3° livello".
   castCost = "",
 } = {}) {
@@ -78,8 +79,9 @@ export async function executeSpellCastRecord({
   });
   const operations = (Array.isArray(extraOperations) ? extraOperations : []).filter(Boolean);
   let result;
-  if (operations.length) {
+  if (operations.length || elderCast) {
     const mutation = await runEffectsMutation(operations, {
+      ...(elderCast?{metadataPatches:[elderCast.patch],sceneMetadataPreconditions:elderCast.checks}:{}),
       kind: "spell",
       label,
       targetIds: uniqueIds([caster, ...targets]),

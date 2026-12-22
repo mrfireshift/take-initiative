@@ -71,6 +71,7 @@ import { featSpellcastingAbility } from "./featCatalog.js";
 import { abilitySaveDC } from "./abilityModifiersCore.js";
 import { fitPopoverToContent } from "./popoverFit.js";
 import { planSpellReactionSpend } from "./spellReactionCore.js";
+import { elderOffer, elderSpend, elderCastBlock } from "./elderCast.js";
 import { readiedHoldName } from "./reactionTrackerCore.js";
 import { isCounterspell } from "./counterspellCore.js";
 import { COUNTERSPELL_RESULT_CHANNEL, openCounterspellPopover } from "./counterspellLauncher.js";
@@ -579,6 +580,7 @@ export function bootSpellUnifiedPanel(
   // The Slot menu shows what the caster has left at each level; "Spendi" picks Pact Magic or no slot (a
   // ritual, a free cast). Hidden for a caster without slots.
   let sharedBond=null;
+  let elderChoice="";
   const canShortenSummon = card => state.contract?.spell?.id==="tasha-evoca-folletto" &&
     slotSpendApplies() && getEnabledClassFeatures(card || {}).some(f=>f.id===REINFORCEMENTS);
   const setFeyMinute = checked => {
@@ -591,6 +593,10 @@ export function bootSpellUnifiedPanel(
     if (!slot) return;
     const caster = state.casters.find((item) => item.id === state.session?.casterId);
     const meta = caster?.metadata?.[`${ID}/meta`] || {};
+    const elder=slotSpendApplies() && !state.session?.castContext?.readied && state.session?.phase!=="resolve" &&
+      elderOffer(caster,getSpellDefinition(state.contract?.spell?.id));
+    if (elder!==elderChoice) elderChoice="";
+    if (elder) model.context.elder={offer:elder,checked:!!elderChoice,disabled:state.committing};
     if (canShortenSummon(meta.initiativeCard)) model.context.feySummon={
       checked:state.session.castContext?.feyMinute===true,disabled:state.committing};
     const offer=shareOffer(caster,state.contract,state.session);
@@ -772,12 +778,28 @@ export function bootSpellUnifiedPanel(
         return null;
       }
     }
+    const elderBlock=elderCastBlock(caster,spell,sceneMetadata?.[ID+"/state"]);
+    if (elderBlock) {
+      patchSession({feedback:{state:"error",message:elderBlock}},{clearFeedback:false});
+      return null;
+    }
+    let elderCast=null;
+    if (elderChoice) {
+      try {
+        elderCast=elderSpend(caster,spell,sceneMetadata?.[ID+"/state"],elderChoice);
+      } catch (error) {
+        elderChoice="";
+        patchSession({feedback:{state:"error",message:error.message}},{clearFeedback:false});
+        return null;
+      }
+    }
     const ends = monkCastEnds(caster, hostile);
     const featDC = speciesCast ? null : featCastDC(caster, spell?.id);
     return {
       extraOperations: [cost.operation, cost.slotOperation, cost.counterOperation, targetOperation, ...ends, ...reaction.operations].filter(Boolean),
       ...(companionId?{companionId}:{}),
-      spellCost: cost.spent,
+      elderCast,
+      spellCost: [cost.spent,elderChoice && "azione bonus"].filter(Boolean).join(" · "),
       slotLevel: cost.slotLevel,
       ...(cost.castContext?{castContext:cost.castContext}:{}),
       ...(Number.isInteger(speciesCast?.dc) ? { spellSaveDC: speciesCast.dc } : featDC !== null ? { spellSaveDC: featDC } : {}),
@@ -2325,7 +2347,7 @@ export function bootSpellUnifiedPanel(
     const runtime = {
       ...areaRuntime(operation, ownerSceneContext),
       askFoe: question=>askCast(operation,question),
-      companionId:slotSpend.companionId,
+      elderCast:slotSpend.elderCast,companionId:slotSpend.companionId,
       extraOperations: [...slotSpend.extraOperations, ...reactionSpend.operations],
       castCost: slotSpend.spellCost,
     };
@@ -2369,7 +2391,7 @@ export function bootSpellUnifiedPanel(
       const success = result.status === SPELL_UNIFIED_AREA_STATUS.APPLIED
         || result.status === SPELL_UNIFIED_AREA_STATUS.NOOP;
       if (success) {
-        sharedBond=null;
+        sharedBond=null; elderChoice="";
         if (usesPrimarySecondarySelection()) provider.clearTargetingReference?.();
         const hasUndo = result.undoAvailable === true && !!result.historyEntryId;
         state.session = updateSpellPanelSession(state.session, {
@@ -3955,7 +3977,7 @@ export function bootSpellUnifiedPanel(
             ? { executor: runtimeOverrides.lifecycleExecutor }
             : {}),
           validateCasterRange: (input) => provider.validateCasterRange?.(input),
-          companionId:slotSpend.companionId,
+          elderCast:slotSpend.elderCast,companionId:slotSpend.companionId,
           extraOperations: slotSpend.extraOperations,
           castCost: slotSpend.spellCost,
       },
@@ -3963,7 +3985,7 @@ export function bootSpellUnifiedPanel(
     if (!sceneLifecycle.isCurrent(operation)) return;
     state.committing = false;
     if (result.status === SPELL_UNIFIED_LIFECYCLE_STATUS.COMMITTED) {
-      sharedBond=null;
+      sharedBond=null; elderChoice="";
       const hasUndo = result.undoAvailable === true && !!result.historyEntryId;
       state.session = updateSpellPanelSession(state.session, {
         commitState: {
@@ -4155,6 +4177,12 @@ export function bootSpellUnifiedPanel(
     },
     onFeyMinute: checked => {
       if (!state.committing && !commitPreparing && state.contract?.spell?.id==="tasha-evoca-folletto") setFeyMinute(checked);
+    },
+    onElderCast: offer=>{
+      if (state.committing || commitPreparing) return;
+      elderChoice=offer;
+      state.revision+=1;
+      render();
     },
     onShareCompanion: (offer) => {
       if (state.committing || commitPreparing) return;

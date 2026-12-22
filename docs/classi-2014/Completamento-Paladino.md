@@ -27,7 +27,7 @@ La [prova dei giuramenti](../../test/paladinProgression.test.js) verifica 70 con
 | P3 | Completato | Incantesimi, preparazione, progressione, multiclasse, Incanalare Divinità condiviso e recupero. |
 | P4 | Completato | Aure di Protezione e Coraggio. Verificare sovrapposizioni, coscienza della fonte, alleati, distanze e ampliamento al 18°. |
 | P5 | Completato | Devozione. Verificare Arma Consacrata, scacciare, aura, Purezza di Spirito e Nube Sacra. |
-| P6 | Aperto | Antichi e Vendetta. Verificare i due usi di ogni giuramento, resistenze, reazioni, sopravvivenza e trasformazioni finali. |
+| P6 | P6a–P6d completati | Antichi e Vendetta. Verificare i due usi di ogni giuramento, resistenze, reazioni, sopravvivenza e trasformazioni finali. |
 | P7 | Aperto | Conquista e Redenzione. Collegare attacchi, paura, danni, protezione, guarigione e stati per bersaglio. |
 | P8 | Aperto | Opzioni di Tasha con adesione esplicita. Incantesimi aggiuntivi, stili, recupero slot e versatilità. |
 | P9 | Aperto | Gloria e Sentinelle. Verificare PF temporanei, prove, velocità, iniziativa, TS, reazioni e forme finali. |
@@ -116,3 +116,17 @@ Al 20° l’azione spende la carica per riposo lungo e attiva dieci round di luc
 Su Windows [il comando dei test locali](../../scripts/test-local-store.mjs) suddivide gli elenchi troppo lunghi per il processo e conserva gli errori dei gruppi precedenti.
 
 Entrambe le build riuscite. Su 8222 test, Owlbear ne supera 8213 e ne salta 9, VTT ne supera 8221 e ne salta uno.
+
+## P6a–P6b · Sentinella Imperitura, Aura di Interdizione e Collera della Natura
+
+Al 15° il Paladino che scende a zero senza morire può spendere Sentinella per restare a 1 PF. La scelta resta distinta da altre capacità di sopravvivenza. Verificate resistenza ai danni da incantesimi e interazione con Annulla.
+
+Per Collera della Natura si seleziona sulla mappa una creatura visibile entro 3 m. Entrambi gli esiti consumano azione e Incanalare Divinità. Un fallimento applica Trattenuto e permette un nuovo TS su Forza o Destrezza a fine turno, con la CD del Paladino anche nei multiclasse.
+
+## P6c–P6d · Campione degli Antichi
+
+Una carica per riposo lungo e un’azione attivano dieci round di trasformazione. Il tracker propone 10 PF a inizio turno anche a zero PF, escludendo morti e personaggi già al massimo. Entro 3 m segnala ai nemici lo svantaggio ai TS contro Incanalare Divinità e incantesimi del Paladino trasformato.
+
+Il pannello di lancio permette di usare l’azione bonus per un incantesimo da Paladino da un’azione. Alla conferma ricontrolla turno, trasformazione e disponibilità. Un’unica operazione registra lancio, slot, azione bonus ed effetti. Il pannello controlla le limitazioni agli altri lanci nello stesso turno. [Prove del giuramento](../../test/paladinAncients.test.js) e [del pannello](../../test/spellUnifiedPanelController.test.js).
+
+Entrambe le build riuscite. Su 8238 test, Owlbear ne supera 8229 e ne salta 9, VTT ne supera 8237 e ne salta uno.

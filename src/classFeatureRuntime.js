@@ -2,8 +2,9 @@ import { renewalState, pushAway } from "./warlockCombat.js";
 import { warlockPact } from "./warlockPact.js";
 import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
+import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
-import { turnsCreatures, checkTurnedTargets } from "./paladinTurning.js";
+import { turnsCreatures, checkTurnedTargets, paladinSpellDC } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
 import { DIVINE_SENSE, divinePresence, paladinTargetType } from "./paladinSense.js";
@@ -1510,6 +1511,8 @@ async function applySpeciesHpTraitResolved({
     },
   );
   requireAppliedEffectsMutation(mutation);
+  if (feature.id===SENTINEL && !mutation.duplicate)
+    showResolvedFeature(feature.id,sourceItem.id,[],instanceId,originEpoch);
   await refreshConditionLabels(itemIds);
   return {
     feature,
@@ -3097,6 +3100,7 @@ export async function activateClassFeature({
   backlash,
   runeSave="",
   presenceSave="failed",
+  vineSave="failed",
   withVisage = false,
   burst = null,
   renewInstanceId = "",
@@ -3228,6 +3232,9 @@ export async function activateClassFeature({
     if (!weapon) throw new Error("Scegli un’arma vincolata nella scheda.");
     feature={...feature,name:feature.name+" · "+weapon.label};
   }
+  const escapedVines=feature.id===VINES && vineSave==="passed";
+  if (feature.id===VINES && !["passed","failed"].includes(vineSave)) throw new Error("Indica l’esito del TS di Collera della Natura.");
+  if (escapedVines) feature={...feature,name:feature.name+" · TS superato",effectPlan:null,trackingMode:"instant"};
   if (feature.id === SACRED_WEAPON) feature = consecrate(feature,profile,choiceId);
   if (feature.id === SHARPEN) feature = sharpenFeature(feature,profile,weaponId,value);
   const recoverSlot=feature.id===BOLSTER && choiceId==="recupero-slot";
@@ -3497,7 +3504,7 @@ export async function activateClassFeature({
     const meta=sourceItem.metadata[META_KEY];
     if (!Number.isFinite(meta.hp) || !(meta.hpMax>0)) throw new Error("Inserisci i PF del Ranger.");
   }
-  if (presence || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -3643,10 +3650,10 @@ export async function activateClassFeature({
     sourceItem.name,
     profile.characterBuild,
   ));
-  if (feature.id===TWIST) for (const pill of additions) {
+  if (feature.id===TWIST || feature.id===VINES) for (const pill of additions) {
     if (!pill.saveReminder) continue;
     const {dcSource,...reminder}=pill.saveReminder;
-    const dc=rangerSpellDC(profile);
+    const dc=feature.id===VINES ? paladinSpellDC(profile) : rangerSpellDC(profile);
     pill.saveReminder=dc===null ? reminder : {...reminder,dc};
   }
   if (presence) for (const pill of additions) {
@@ -3921,7 +3928,7 @@ export async function activateClassFeature({
       [{itemId:sourceId,damage:Number(damage)}],{sceneEpoch:originEpoch,eventId:instanceId}
     ).catch(error=>console.warn("[samurai] concentrazione",error));
   }
-  if (!resistedTwist && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
+  if (!resistedTwist && !escapedVines && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
     void emitActivationVisual({
       featureId: feature.id,
       sourceId: sourceItem.id,

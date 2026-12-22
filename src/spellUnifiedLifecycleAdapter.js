@@ -417,6 +417,7 @@ export async function executeSpellUnifiedLifecycle({
       ...(runtime.sceneIdentity ? { sceneIdentity: runtime.sceneIdentity } : {}),
       ...(runtime.commandId ? { commandId: runtime.commandId } : {}),
       // Committed with the spell, in the same command (the spell slot spent: spellSlotSpendCore.js).
+      ...(runtime.elderCast ? {elderCast:runtime.elderCast} : {}),
       ...(Array.isArray(runtime.extraOperations) && runtime.extraOperations.length
         ? { extraOperations: runtime.extraOperations }
         : {}),
