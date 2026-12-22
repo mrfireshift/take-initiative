@@ -1,7 +1,9 @@
+import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
+import { STORM_AURA, STORM_FURY, stormFuryRule } from "./stormHerald.js";
 import { PRESENCE } from "./berserker.js";
 import { GAZE } from "./warlockCombat.js";
 import { ETHEREAL, RETURN } from "./rangerHorizon.js";
-import { choiceForm, selectChoice, invalid } from "./pcAttackChoiceFields.js";
+import { choiceForm, selectChoice, invalid, oneTarget, totalField, reactionBlock } from "./pcAttackChoiceFields.js";
 
 // Bind the option to its effect, even when two instances have the same title.
 function followUp(instances,values,actions,build) {
@@ -39,7 +41,10 @@ export function activeChoices({id},state,context) {
           {fn:"etherealReturnPreview",args:[sourceId,pending.id],preview:true});
     }
   }
+  if(id===STORM_FURY) return fury(state,context);
   if(!instances.length) return null;
+  if(id===STORM_AURA) return followUp(instances,values,
+    i=>[["pulse","Impulso · "+i.choiceId],["end","Disattiva"]],(_,i)=>pulse(i,context));
   if([PRESENCE,GAZE,ETHEREAL].includes(id)) {
     const end=["end",id===ETHEREAL?"Rientro volontario":"Termina"];
     return followUp(instances,values,()=>id===ETHEREAL?[end]:[["renew","Rinnova"],end],
@@ -49,4 +54,44 @@ export function activeChoices({id},state,context) {
           params:{sourceId,featureId:id,renewInstanceId:instance.instanceId,...(id===PRESENCE?{presenceSave:"renew"}:{})}})));
   }
   return null;
+}
+
+const saveOptions=[["failed","Fallito"],["passed","Superato"]];
+const targetsOf=targets=>targets.map(t=>[t.id,t.name]);
+const currentPreview=(inspection,instance,turnState)=>inspection?.id===instance.instanceId
+  && inspection.choice===instance.choiceId && inspection.turnKey===currentInitiativeTurnKey(turnState);
+
+function pulse(instance,{inspection,turnState}) {
+  const {instanceId,choiceId}=instance;
+  const preview=(_,sourceId)=>({fn:"stormPulsePreview",args:[{sourceId,instanceId}],preview:true});
+  if(!currentPreview(inspection,instance,turnState))
+    return choiceForm("Cerca bersagli",[],choiceId+" · verifica le creature entro 3 m.",preview);
+  const {initial,turnKey,choice,targets,amount,dc,dice}=inspection;
+  const sea=choice==="mare",desert=choice==="deserto";
+  const note=sea?dice+"d6 fulmine · TS Des CD "+(dc??"da verificare")+" per dimezzare. Una creatura visibile entro 3 m.":
+    desert?amount+" fuoco a tutti gli altri entro 3 m, alleati inclusi. Escludi solo chi ha copertura totale.":
+    amount+" PF temporanei a scelta entro 3 m senza copertura totale.";
+  if(!targets.length) return choiceForm("Aggiorna",[],"Nessun bersaglio entro 3 m.",preview);
+  const fields=sea?[selectChoice("target","Bersaglio",targetsOf(targets)),totalField("roll","Totale "+dice+"d6",dice,6*dice),
+    selectChoice("save","TS Destrezza",saveOptions)]:
+    targets.map(t=>({id:"take:"+t.id,type:"checkbox",label:t.name,checked:desert}));
+  fields.push({id:"refresh",type:"refresh",label:"Aggiorna elenco"});
+  return choiceForm(initial?"Applica all’ingresso":"Usa azione bonus",fields,note,(v,sourceId)=>{
+    const targetIds=sea?[v.target]:targets.filter(t=>v["take:"+t.id]).map(t=>t.id);
+    if(!targetIds.length) return invalid("Scegli almeno una creatura.");
+    return {fn:"resolveStormPulse",params:{sourceId,instanceId,initial,turnKey,choice,targetIds,candidates:targets.map(t=>t.id),
+      ...(sea?{roll:Number(v.roll),save:v.save}:{})}};
+  });
+}
+
+function fury(state,{card,reaction}) {
+  const aura=state.active?.[STORM_AURA]?.[0],choice=aura?.choiceId;
+  if(!choice) return choiceForm("Tempesta",[],"",null,{disabledReason:"Serve l’Aura Tempestosa in Ira."});
+  const frost=choice==="tundra";
+  const {trigger,check,effect}=stormFuryRule(card,choice);
+  return choiceForm(frost?"Applica gelo":"Usa reazione",[selectChoice("save",check,saveOptions)],
+    choice+" · "+trigger+" · "+effect+". Seleziona una creatura "+(frost?"visibile ":"")+"entro 3 m.",
+    (v,sourceId,ids)=>ids.length===1?{fn:"resolveStormFury",args:[sourceId,ids[0],choice,v.save,aura.instanceId]}:invalid(oneTarget),
+    {selectionTargets:true,includeSource:frost,activeId:aura.instanceId,activeFeatureId:STORM_AURA,
+      disabledReason:frost?"":reactionBlock(reaction),noReaction:frost,resetOnTurn:["save"],resetOnTarget:["save"]});
 }

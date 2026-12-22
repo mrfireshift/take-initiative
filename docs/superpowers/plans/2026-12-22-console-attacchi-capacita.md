@@ -544,9 +544,11 @@ Le sei prove di lotto coprono i 20 ID del registro. In totale le fasi A–D copr
 
 **Prove** `barbarianCompletion.test.js`, `barbarianFeatureRuntime.test.js`.
 
-- [ ] **Prima della modifica** — Aura Tempestosa già attiva deve permettere l’impulso. Tempesta Furibonda richiede il ramo ambientale e, solo dove prevista, la reazione.
-- [ ] **Intervento** — Riutilizzare i dati di stormPulseControl con resolveStormPulse e resolveStormFury. Mostrare esito del TS e selezione pertinenti all’ambiente senza riattivare l’aura.
-- [ ] **Verifica e commit E2** — Provare deserto, mare e tundra con successo, fallimento e reazione esaurita. Controllare durata dell’aura e applicazione singola dell’impulso.
+- [x] **Prima della modifica** — Aura Tempestosa già attiva deve permettere l’impulso. Tempesta Furibonda richiede il ramo ambientale e, solo dove prevista, la reazione.
+- [x] **Intervento** — Riutilizzare i dati di stormPulseControl con resolveStormPulse e resolveStormFury. Mostrare esito del TS e selezione pertinenti all’ambiente senza riattivare l’aura.
+- [x] **Verifica e commit E2** — Provare deserto, mare e tundra con successo, fallimento e reazione esaurita. Controllare durata dell’aura e applicazione singola dell’impulso.
+
+**Esito** — 441 prove mirate per configurazione. Deserto, Mare e Tundra, TS superato e fallito, reazione già spesa, una sola risoluzione e Annulla. In Chrome, ingresso nel Mare con TS superato, danni dimezzati e aura conservata. Suite complete su Owlbear e VTT (8491 e 8499 superati). Entrambe le build riuscite.
 
 ### E3 · Impeto Selvaggio già risolto · 1 voce
 

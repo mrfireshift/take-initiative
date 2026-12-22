@@ -2202,7 +2202,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     return {
       form,
       // Its cost is on its row: the card says it only when there is no row.
-      tags:[...(entry.activation && !pickerNamesEntry?[[capitalized(entry.activation),""]]:[]),...(target?[[target,""]]:[]),
+      tags:[...(entry.activation && !form.noReaction && !pickerNamesEntry?[[capitalized(entry.activation),""]]:[]),...(target?[[target,""]]:[]),
         ...(active.length?[[Number.isFinite(remaining)?`Attiva · ${remaining} r`:"Attiva",""]]:[]),...(entry.species?[["Specie",""]]:[])],
       detailText:form.kind==="feature-spell"?"":resources.join(" · "),
       notes:[...(form.note?[[form.note,""]]:[]),
@@ -2212,7 +2212,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         ...(form.kinds?.includes("hide")?[sneakNote(presentation?.item,currentInitiativeTurnKey(presentation?.turnState))].filter(Boolean).map(note=>[note,""]):[]),
         ...(disabledReason?[[disabledReason,"warning"]]:[]),
         ...(spent && !disabledReason?[["Nessun uso rimasto.","warning"]]:[]),
-        ...(!["reference","reaction"].includes(form.kind) && !form.disabledReason && !form.finishesTurn && reactionAlreadyUsed(definition)?[["Reazione già usata in questo round.","warning"]]:[])],
+        ...(!["reference","reaction"].includes(form.kind) && !form.disabledReason && !form.finishesTurn && !form.noReaction && reactionAlreadyUsed(definition)?[["Reazione già usata in questo round.","warning"]]:[])],
       blocked:!!disabledReason || spent,
       // Why Usa is off, beside it in the fixed row.
       blockReason:disabledReason || (spent?"Nessun uso rimasto.":""),
@@ -2238,6 +2238,16 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const syncShown=()=>{for(const row of rows) if(row.__showWhen) row.hidden=values[row.__showWhen.field]!==row.__showWhen.value;};
     const fields=(form.fields || []).map(field=>{
       // Trasformazioni, lotto W2a: the form of Wild Shape, a block of its own (pcAttackTransformationField.js).
+      if(field.type==="refresh") {
+        const refresh=node("button",field.label,"inline-select");
+        refresh.type="button";refresh.disabled=busy || launchBusy || invalidated;
+        refresh.addEventListener("click",()=>{
+          inspection=null;
+          featureValues.set(entry.featureId,{follow:values.follow});
+          void runFeature(entry);
+        });
+        return refresh;
+      }
       if(field.type==="transformation-form") {
         const block=transformationFormField({documentRef,field,values,card:presentation?.item?.metadata?.[META_KEY]?.initiativeCard || {},
           item:presentation?.item || null,disabled:busy || launchBusy || invalidated || blocked,
@@ -2250,7 +2260,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       let control;
       if(field.type==="checkbox") {
         control=node("input");control.type="checkbox";
-        if(values[field.id]===undefined) values[field.id]=false;
+        if(values[field.id]===undefined) values[field.id]=field.checked===true;
         control.checked=values[field.id]===true;
         control.addEventListener("change",()=>{values[field.id]=control.checked;if(form.kind==="choice") renderLaunch();});
         row.append(control,node("span",field.label,"feature-field-label"));
@@ -2371,7 +2381,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         if(request.preview) {
           const preview=await runtime[request.fn](...request.args);
           if(!current()) return;
-          inspection=preview;featureValues.delete(entry.featureId);return;
+          inspection={...preview,id:preview.id || form.activeId};
+          featureValues.set(entry.featureId,{follow:values.follow});return;
         }
       }
       if(request.fn==="changeTrinket") Object.assign(request.args[1],{expectedTurn:turn,sceneEpoch:operation.epoch});

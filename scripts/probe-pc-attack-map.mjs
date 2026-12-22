@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {setTimeout as delay} from "node:timers/promises";
 import {getClassFeatureDefinition} from "../src/classFeatureCatalog.js";
 import {PSI_TELEPORT,SOUL_POWER,KNACK,SOUL_DICE} from "../src/soulknife.js";
+import {STORM_AURA} from "../src/stormHerald.js";
 import {GAZE} from "../src/warlockCombat.js";
 import {INVOCATIONS,PACT} from "../src/warlockOptions.js";
 import {PROTECT} from "../src/warlockLinks.js";
@@ -74,6 +75,21 @@ export async function probeMap({run,until,page}) {
       await until("!snap().classFeatureState.instances.length");
       await close();
       console.log("E1 · OK");
+      const rage=fx("barbaro-ira",{startedTurnKey:"2:0:pg"});
+      const child=(id,choiceId)=>fx(id,{choiceId,startedTurnKey:"2:0:pg",parentInstanceId:rage.instanceId});
+      await run("sdk.scene.items.updateItems(['friend'],([p])=>{p.metadata[meta].hp=25;p.position={x:point.x-100,y:point.y}})");
+      await run("window.ally=()=>__vtt.host.items().find(t=>t.id==='friend').metadata[meta];true");
+      await begin(STORM_AURA,"Scegli",{more:["barbaro-ira",STORM_AURA+"-mare"],width:440,
+        meta:{...active(rage,child(STORM_AURA,"mare")),pcAttackState:{version:1,monkTurn:{turnKey:"2:0:pg",bonus:"rage"}}}});
+      const pulse="pulse:"+STORM_AURA+"-live";
+      await confirm([pulse]);
+      await until("action().textContent==='Applica all’ingresso'");
+      assert.equal(await run("ally().hp"),25);
+      await confirm([pulse,"friend",10,"passed"]);
+      await until("ally().hp===20 && snap().pcAttackState.monkTurn.stormEntry");
+      assert.equal(await run("snap().classFeatureState.instances.length"),2);
+      await close();
+      console.log("E2 · OK");
       return;
     }
     const id="specie-shadar-kai-benedizione-della-regina-corvo";

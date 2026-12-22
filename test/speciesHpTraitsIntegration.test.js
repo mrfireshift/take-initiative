@@ -402,6 +402,7 @@ test("BA7b1 · Deserto include alleati ed esclude il Barbaro e la copertura, un 
   await assert.rejects(()=>classFeatureRuntime.resolveStormPulse({...entry,...preview,targetIds:["near"]}),/turno/);
   scene.metadata[STATE_KEY].round--;
   assert.equal(metaOf("near").hp,20);
+  await assert.rejects(classFeatureRuntime.resolveStormPulse({...entry,...preview,targetIds:["near"],candidates:["near"]}),/bersagli/);
   const pulse=()=>classFeatureRuntime.resolveStormPulse({...entry,targetIds:["near"]});
   await pulse();
   assert.deepEqual([metaOf("herald").hp,metaOf("near").hp,metaOf("covered").hp],[30,18,20]);
@@ -499,6 +500,7 @@ test("BA7b3 · Deserto spende una reazione, dimezza per resistenza al fuoco e An
   await furious("deserto");
   metaOf("near").initiativeCard.damageDefenses={resistances:["fire"]};
   scene.metadata[STATE_KEY].current=1;
+  await assert.rejects(classFeatureRuntime.resolveStormFury("herald","near","deserto","failed","stale"),/ambiente/);
   const resolve=(save,target="near")=>classFeatureRuntime.resolveStormFury("herald",target,"deserto",save);
   await assert.rejects(()=>resolve("failed","grom"),/3 m/);
   await resolve("failed");

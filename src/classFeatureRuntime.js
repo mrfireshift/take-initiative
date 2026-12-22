@@ -2560,7 +2560,7 @@ export async function usePsiPower(sourceId,id,expected) {
   if (id===MIND) await refreshConditionLabels([sourceId]);
 }
 
-export async function resolveStormFury(sourceId,targetId,choice,save) {
+export async function resolveStormFury(sourceId,targetId,choice,save,instanceId) {
   const sceneEpoch=currentSceneEpoch();
   const [{creatureCanReact},items,{round,turnKey,state}]=await Promise.all([
     import("./reactionCandidatesCore.js"),OBR.scene.items.getItems([...new Set([sourceId,targetId])]),currentTurnState()]);
@@ -2568,7 +2568,7 @@ export async function resolveStormFury(sourceId,targetId,choice,save) {
   const meta=source?.metadata?.[META_KEY] || {},card=meta.initiativeCard;
   const enabled=getEnabledClassFeatures(card || {});
   const active=source && activeClassFeatureInstances(getClassFeatureState(source),round);
-  const aura=active?.find(i=>i.featureId===STORM_AURA && i.choiceId===choice);
+  const aura=active?.find(i=>i.featureId===STORM_AURA && i.choiceId===choice && (!instanceId || i.instanceId===instanceId));
   if (!aura || !active.some(i=>i.featureId==="barbaro-ira" && aura.parentInstanceId===i.instanceId)
     || stormEnvironment(enabled)!==choice || !enabled.some(f=>f.id===STORM_FURY))
     throw new Error("Verifica l’ambiente e l’Ira attiva.");
@@ -2822,6 +2822,9 @@ export async function resolveStormPulse(request) {
   if (request.turnKey!==undefined && (request.turnKey!==turnKey || request.initial!==initial))
     throw new Error("Il turno è cambiato. Riapri l’aura.");
   const ids=[...new Set(request.targetIds || [])];
+  if(request.choice && request.choice!==stats.choice || request.candidates &&
+    (request.candidates.length!==targets.length || targets.some(t=>!request.candidates.includes(t.id))))
+    throw new Error("Ambiente o bersagli cambiati. Aggiorna l’elenco.");
   const chosen=targets.filter(t=>ids.includes(t.id));
   if (ids.length!==chosen.length) throw new Error("Scegli solo creature entro 3 m nell’aura.");
   const rows=stormPulseChanges(stats,chosen,request);

@@ -776,3 +776,43 @@ test("E1 · rientro volontario e correzione pendente sono distinti",()=>{
   assert.deepEqual(apply.send().args,["pg","pending",5]);
   assert.equal(activeCase("E1",1,{},[],{inspection}).form.kind,"activate");
 });
+
+import {STORM_AURA,STORM_FURY} from "../src/stormHerald.js";
+const turnStateE={order:["pg","t"],round:2,current:0};
+const previewE=(choice,extra={})=>({id:"a",choice,initial:true,turnKey:"2:0:pg",targets:[{id:"t",name:"Bersaglio"}],...extra});
+
+test("E2 · Aura, bersagli espliciti e costi dell’impulso senza riattivare",()=>{
+  for(const choice of ["mare","deserto","tundra"]) {
+    const rows=[{instanceId:"a",choiceId:choice}];
+    const follow="pulse:a",options={turnState:turnStateE};
+    const before=activeCase("E2",0,{follow},rows,options);
+    assert.equal(before.send({follow}).fn,"stormPulsePreview");
+    const inspection=previewE(choice,{dice:4,amount:6,dc:17,initial:choice!=="tundra"});
+    const v={follow,target:"t","take:t":true,roll:"20",save:"passed"};
+    const {send,form}=activeCase("E2",0,v,rows,{...options,inspection});
+    assert.equal(form.kind,"choice");
+    const r=send(v);
+    assert.equal(r.fn,"resolveStormPulse");
+    assert.equal(r.params.initial,inspection.initial);
+    assert.deepEqual(r.params.targetIds,["t"]);
+    assert.equal(r.params.save,choice==="mare"?"passed":undefined);
+    assert.ok(send({follow}).error);
+    assert.equal(activeCase("E2",0,v,rows,{inspection,turnState:{...turnStateE,round:3}}).send(v).fn,"stormPulsePreview");
+  }
+});
+
+test("E2 · Tempesta Furibonda usa la reazione solo nel Deserto e nel Mare",()=>{
+  const entry=choiceCase("E2",1);
+  assert.equal(entry.feature.id,STORM_FURY);
+  assert.ok(entry.form.disabledReason);
+  for(const choice of ["mare","deserto","tundra"]) {
+    const state={active:{[STORM_AURA]:[{instanceId:"a",choiceId:choice}]}};
+    const blocked=choiceCase("E2",1,{reaction:{inCombat:true,used:true}},state);
+    assert.equal(!!blocked.form.disabledReason,choice!=="tundra");
+    const {form,send}=choiceCase("E2",1,{},state);
+    assert.equal(form.activeId,"a");
+    assert.ok(send().error);
+    assert.ok(send({save:"failed"},[]).error);
+    for(const save of ["failed","passed"]) assert.deepEqual(send({save}).args,["pg","t",choice,save,"a"]);
+  }
+});
