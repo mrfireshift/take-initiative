@@ -146,6 +146,7 @@ import { MANIPULATOR } from "./rogueOptions.js";
 import { KNOW, RELENTLESS, comparisons, mentalComparisons, compareEnemy, maneuverForm, relentlessOperation } from "./battleMaster.js";
 import { thiefJump } from "./rogueThief.js";
 import { STROKE, strokeAvailable } from "./rogueLuck.js";
+import { revisedFeatureNote } from "./rangerRevisedNotes.js";
 import { revisedPerception } from "./rangerCamouflage.js";
 import { FERAL, UA_FERAL, invisibleLocations } from "./rangerSenses.js";
 import { layOnHandsChoices } from "./paladinCleanse.js";
@@ -4182,13 +4183,14 @@ function renderClassFeatures() {
             copy.append(bond);
           }
         }
+        const revisedNote=revisedFeatureNote(feature);
         const coverage = phbCoverage(feature) || monkExpansionCoverage(feature)
           || fighterExpansionCoverage(feature) || barbarianExpansionCoverage(feature) || rogueExpansionCoverage(feature) || rangerExpansionCoverage(feature);
         const intervention = [PROTECT, INVEST, REBUKE].includes(invocationRuleId(feature));
-        if (intervention || coverage?.notes || referenceOnly || !runtimeSupport.ready) {
+        if (intervention || revisedNote || coverage?.notes || referenceOnly || !runtimeSupport.ready) {
           const status = document.createElement("small");
           status.className = "class-feature-runtime-status";
-          status.textContent = intervention ? "Intervento del GM sulla creatura selezionata" : coverage?.notes || (referenceOnly
+          status.textContent = intervention ? "Intervento del GM sulla creatura selezionata" : revisedNote || coverage?.notes || (referenceOnly
             ? "Promemoria Descrittivo"
             : "Non ancora automatizzata: gestione manuale al tavolo");
           if (feature.id===RANGER_ADDITIONAL) status.textContent=feature.description;
@@ -4987,7 +4989,8 @@ function renderClassFeatures() {
                 : `${feature.name} attivata.`,
           ));
           // Some reviewed actions are resolved only by another console.
-          if (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))) appendFeatureControl(activate);
+          if (!revisedNote && (runtimeSupport.ready || (!barbarianExpansionCoverage(feature) && !rangerExpansionCoverage(feature))))
+            appendFeatureControl(activate);
           }
         }
         if (isGM && isManualFeatureVisual(feature.id)) appendFeatureControl(buildManualVisualControls(feature));
@@ -7008,7 +7011,7 @@ function buildClassFeatureEditor() {
     const name = document.createElement("strong");
     name.textContent = parentFeature ? `↳ ${feature.name}` : feature.name;
     const meta = document.createElement("small");
-    meta.textContent = classFeatureIsReferenceOnly(feature)
+    meta.textContent = classFeatureIsReferenceOnly(feature) || revisedFeatureNote(feature)
       ? classFeatureMetaText(feature)
       : classFeatureRuntimeSupport(feature).ready
         ? classFeatureMetaText(feature)

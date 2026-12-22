@@ -13,7 +13,13 @@ import { COURT, SAMURAI_SKILL, CAVALIER_SKILL, LORE, ARCANE_SHOT, STYLE, TECHNIQ
 import { INVOCATIONS, PACT } from "./warlockOptions.js";
 const DISCIPLINES = "monaco-via-dei-quattro-elementi-discipline-elementali";
 const TOTEM = "barbaro-cammino-del-combattente-totemico";
+const revisedStyle="ranger-revised-stile-di-combattimento";
 const limits = new Map([
+  [revisedStyle,[2]],
+  ["ranger-revised-conclave-del-cacciatore-preda-del-cacciatore",[3]],
+  ["ranger-revised-conclave-del-cacciatore-tattiche-difensive",[7]],
+  ["ranger-revised-conclave-del-cacciatore-multiattacco",[11]],
+  ["ranger-revised-conclave-del-cacciatore-difesa-superiore-del-cacciatore",[15]],
   [INVOCATIONS, [2, 2, 5, 7, 9, 12, 15, 18]],
   [PACT, [3]],
   [LORE,[3,3]],
@@ -109,7 +115,7 @@ export function classChoiceStatus(profile) {
     }
     if (parent===LORE && chosen.filter(f=>f.grantedCantrip).length!==1)
       warnings.push("Scegli una competenza e un trucchetto.");
-    if (parent===RANGER_STYLE) for (const f of chosen) {
+    if (parent===RANGER_STYLE || parent===revisedStyle) for (const f of chosen) {
       const slug=f.id.slice(parent.length+1);
       const duplicate=[...enabled].some(id=>id!==f.id && id.endsWith("-stile-di-combattimento-"+slug))
         || profile.feats?.some?.(feat=>feat.id==="rudimenti-da-guerriero" && featChosenOptionIds(feat).includes(slug));

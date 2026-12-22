@@ -2,6 +2,8 @@
 
 [Indice](README.md) · [Ranger PHB, Xanathar e Tasha](Completamento-Ranger.md)
 
+**RR0–RR10 completati nel plugin.** La tabella iniziale fotografa la situazione prima degli interventi. Le sezioni dei lotti descrivono il comportamento attuale e le decisioni affidate al GM.
+
 ## RR0 · confronto iniziale
 
 Fonte fornita dal tavolo di Curse of Strahd, *Unearthed Arcana — The Ranger, Revised* (2016), pp. 2–8. Il PDF non è distribuito con il plugin. Riscontro iniziale su `8a85f22b`. La classe `ranger-revised` è separata da `ranger` e resta fuori dai totali PHB. Il piano R0–R12 copre solo la seconda.
@@ -14,7 +16,7 @@ Il [catalogo](../../data/class-features/ranger_revised_database_finale.json) con
 | 3 · Esploratore Nato | Mancano vantaggio all’iniziativa e nel primo turno contro chi non ha agito, terreno difficile ignorato ovunque e promemoria di viaggio. | RR2 |
 | 2–4 · Stili, incantesimi, aumenti | Quattro stili tramite regole comuni, modificatori espliciti da controllare. Slot e Saggezza corretti. Verifica degli incantesimi conosciuti limitata al PHB. Aumenti manuali a 4/8/12/16/19. | RR4, RR10 |
 | 4 · Consapevolezza Primordiale | Manca la comunicazione con bestie non attaccate negli ultimi 10 minuti. Dopo un minuto di concentrazione senza slot, il GM deve poter riferire tipo, numero, direzione e distanza per gruppo entro 5 miglia. | RR4 |
-| 4–5 · Passo Veloce e Svanire | Scatto e Nascondersi bonus già riconosciuti. Tracce non magiche gestite dal tavolo. | RR9 |
+| 4–5 · Passo Veloce e Svanire | Scatto e Nascondersi bonus già riconosciuti nella console, ma assenti dal contatore condiviso. Tracce non magiche gestite dal tavolo. | RR9 |
 | 4–5 · Nascondersi in Piena Vista | Promemoria. Mancano −10 alla Percezione degli osservatori, fine per movimento anche forzato, caduta prona o rivelazione, prosecuzione se ancora nascosto e immobile. | RR9 |
 | 5 · Sensi Ferini e Sterminatore di Nemici | Sensi solo PHB. Bonus Saggezza ai danni con arma, manca alternativa al tiro per colpire, anche su altri attacchi, una volta nel proprio turno contro qualunque nemico. | RR9 |
 | 2, 5–8 · Conclavi | Soglie 3/5/7/11/15 corrette. Il contatore concede due attacchi dal 5° anche alla Bestia. | RR3 |
@@ -36,7 +38,7 @@ Il [catalogo](../../data/class-features/ranger_revised_database_finale.json) con
 | RR7 | Completato | Creazione, recupero e crescita della bestia con statistiche reversibili e nemici condivisi. |
 | RR8 | Completato | Reazione in mischia del compagno che vede il Ranger usare Attacco nel proprio turno, vantaggio ai TS al 7°, Tempesta all’11° e dimezzamento al 15°. |
 | RR9 | Completato | Privilegi residui di livello 8–20, attivazione, scadenze e limiti per turno. |
-| RR10 | Da fare | Regressioni PHB, multiclasse, importazione, salvataggio, ripristino, prove in entrambi gli host e revisione finale della copertura. |
+| RR10 | Completato | Regressioni PHB, multiclasse, importazione, salvataggio, ripristino, prove in entrambi gli host e revisione finale della copertura. |
 
 Ogni lotto ha un commit separato con test mirati, suite e build Owlbear e VTT. I controlli in stanza restano distinti dai test automatici.
 
@@ -50,7 +52,7 @@ La scheda propone il vantaggio e calcola l’iniziativa da due d20, senza modifi
 
 ### RR3 · Conteggio degli attacchi
 
-Dal 5° si contano 1/1 per la Bestia e 1/2, 2/2 per Cacciatore e Profondità se Attacco Extra è abilitato. Una seconda classe può concedere un limite superiore. Senza conclave il livello UA da solo non dà il secondo attacco. La reazione della Bestia resta manuale fino a RR8 e il colpo di apertura delle Profondità fino a RR5. [Prove RR3](../../test/rangerRevisedAttacks.test.js).
+Dal 5° si contano 1/1 per la Bestia e 1/2, 2/2 per Cacciatore e Profondità se Attacco Extra è abilitato. Una seconda classe può concedere un limite superiore. Senza conclave il livello UA da solo non dà il secondo attacco. La reazione della Bestia è gestita in RR8 e il colpo di apertura delle Profondità in RR5. [Prove RR3](../../test/rangerRevisedAttacks.test.js).
 
 ### RR4 · Magia e Consapevolezza
 
@@ -75,6 +77,19 @@ Registra Attacco sulla console del Ranger, poi seleziona Attacco Coordinato in q
 ### RR9 · Privilegi di livello 8–20
 
 Passo Veloce e Svanire impegnano l’azione bonus. Svanire ricorda la regola sulle tracce. Nascondersi in Piena Vista richiede di confermare l’immobilità per l’intero turno. In scheda il GM può confrontare la Percezione ridotta di 10 con la Furtività invariata. Il beneficio prosegue se si resta nascosti e immobili e cessa con movimento rilevato, caduta prona o perdita di Nascosto. Il GM rimuove Nascosto in caso di scoperta. Sensi Ferini usa le indicazioni di attacco e la ricerca locale degli invisibili entro 9 m. Sterminatore offre un’unica scelta fra tiro per colpire e danni, contro qualsiasi tipo, una volta nel proprio turno. [Prove sui privilegi avanzati](../../test/rangerRevisedHigh.test.js).
+
+### RR10 · Verifica finale e uso al tavolo
+
+I [test di completamento](../../test/rangerRevisedCompletion.test.js) verificano 60 profili di livello e conclave, le 45 voci distinte, i quattro stili, le soglie degli aumenti, il passaggio al PHB, una scheda con livelli da Mago e il ripristino degli stessi token. Le [indicazioni in scheda](../../src/rangerRevisedNotes.js) spiegano dove usare ciascun privilegio. I cinque gruppi di scelte segnalano opzioni mancanti o in eccesso. Il GM può salvare in deroga.
+
+| Ambito | Cosa verifica il plugin | Cosa resta al tavolo |
+|---|---|---|
+| Classe | Scelte, bonus, turni, slot e conteggio degli incantesimi. | Verificare i modificatori espliciti delle schede importate. Applicare gli aumenti in Statistiche o scegliere il talento. Controllare l’attribuzione degli incantesimi condivisi. |
+| [Profondità](../../test/rangerRevisedDeep.test.js) | Scurovisione, movimento iniziale, attacchi, TS e reazione. | Giudicare la luce, la possibilità di nascondersi e la visuale. Sembrare segue la tabella al 17°. |
+| [Cacciatore](../../test/rangerRevisedHunter.test.js) | Undici opzioni, colpi, distanze, reazioni e difese. | Indicare il centro e i bersagli di Raffica, confermare i dati mancanti e le munizioni. |
+| [Bestia](../../test/rangerRevisedBond.test.js) | Crescita e attacchi sul token collegato, reazione e annullamento. | Approvare la bestia, gestire costi, tempi, caratteristiche particolari e visuale. Su una nuova mappa con identificativi diversi ricontrollare il legame. |
+
+Le verifiche automatiche coprono le due configurazioni Owlbear e VTT con suite e build separate. In Chrome senza interfaccia sono stati provati i controlli locali di nemici, prove, iniziativa, crescita e Consapevolezza. La prova in stanza resta distinta. Prima della partita, su una scena di prova, aprire la scheda come GM e verificare con un giocatore il rapporto riservato, lo spostamento forzato del Ranger nascosto, le proposte di reazione e il ripristino del compagno. Nessuna modifica alle scene della campagna.
 
 ### Caso di controllo a Barovia
 
