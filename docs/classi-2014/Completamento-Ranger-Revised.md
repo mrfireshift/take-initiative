@@ -30,7 +30,7 @@ Il [catalogo](../../data/class-features/ranger_revised_database_finale.json) con
 | RR1 | Completato | Due liste distinte, lingue, danni +2/+4 per colpo, vantaggi su prove pertinenti e TS solo contro il tipo migliorato. |
 | RR2 | Completato | Iniziativa, primo turno per bersaglio, movimento senza sovrapprezzo del terreno difficile e viaggio da un’ora. |
 | RR3 | Completato | Attacchi ordinari per conclave ai livelli 4 e 5, anche in multiclasse. Conservare Attacco Coordinato come privilegio distinto. |
-| RR4 | Da fare | Incantesimi conosciuti e sostituzione per livello, due modalità di Consapevolezza senza slot e senza divulgare token nascosti. |
+| RR4 | Completato | Incantesimi conosciuti e sostituzione per livello, due modalità di Consapevolezza senza slot e senza divulgare token nascosti. |
 | RR5 | Da fare | Profondità a 3/5/7/11/15. Tre attacchi al primo turno dal 5°, senza d8 né Saggezza all’iniziativa di Xanathar. |
 | RR6 | Da fare | Prove complete delle undici opzioni del Cacciatore, comprese reazioni, distanze e tiri separati. |
 | RR7 | Da fare | Creazione, recupero e crescita della bestia con statistiche reversibili e nemici condivisi. |
@@ -51,6 +51,10 @@ La scheda propone il vantaggio e calcola l’iniziativa da due d20, senza modifi
 ### RR3 · Conteggio degli attacchi
 
 Dal 5° si contano 1/1 per la Bestia e 1/2, 2/2 per Cacciatore e Profondità se Attacco Extra è abilitato. Una seconda classe può concedere un limite superiore. Senza conclave il livello UA da solo non dà il secondo attacco. La reazione della Bestia resta manuale fino a RR8 e il colpo di apertura delle Profondità fino a RR5. [Prove RR3](../../test/rangerRevisedAttacks.test.js).
+
+### RR4 · Magia e Consapevolezza
+
+Il libro usa le liste già disponibili per il Ranger, senza aggiunte opzionali di Tasha. Al passaggio di livello scegli la sostituzione prima di salvare. Nella scheda GM conferma l’azione sulla bestia selezionata o il minuto ininterrotto. Nessuno slot. Il rapporto locale raggruppa per tipo, direzione e distanza approssimata, con il nord in alto. Seleziona un gruppo per isolarlo e integra le creature fuori scena. Tempi e intenzioni sono confermati al tavolo.
 
 ### Caso di controllo a Barovia
 

@@ -156,7 +156,9 @@ import { rangerEditor } from "./rangerTrainingControls.js";
 import { expertiseEditor, expertiseSummary } from "./classExpertiseControls.js";
 import { physicalChecks } from "./fighterCore.js";
 import { defenseAC, fightingStyles, styleOptions } from "./fightingStyle.js";
-import { rangerSpellStatus } from "./rangerSpells.js";
+import { UA_AWARE, awarenessPanel } from "./rangerRevisedAwareness.js";
+import { revisedAwarenessReport } from "./classFeatureRuntime.js";
+import { rangerSpellStatus, revisedSpellChange } from "./rangerSpells.js";
 import { paladinSpellStatus } from "./paladinSpells.js";
 import { ADDITIONAL as RANGER_ADDITIONAL } from "./rangerSpellOptions.js";
 import { thirdCasterStatus } from "./thirdCaster.js";
@@ -3765,6 +3767,7 @@ function renderClassFeatures() {
   const checks=physicalChecks(profile,enabled);
   const checkNotes=[];
   const currentMeta=item?.metadata?.[META_KEY];
+  if (isGM && enabled.some(f=>f.id===UA_AWARE)) buildSummary.append(awarenessPanel(item.id,revisedAwarenessReport));
   const initiative = initiativeCheck(profile,enabled);
   if (initiative) {
     const {modifier,advantage,advantageSources,included,alert}=initiative;
@@ -5196,7 +5199,7 @@ function renderSpellbookSubclassHelp(draft) {
   const third=$("thirdCasterNote");
   const bookProfile={...draft,spellbook:draftSpellbook};
   const rows=thirdCasterStatus(bookProfile);
-  const ranger=rangerSpellStatus(bookProfile);
+  const ranger=rangerSpellStatus(bookProfile,profile);
   const paladin=paladinSpellStatus(bookProfile);
   if (ranger) rows.push(ranger);
   if (paladin) rows.push(paladin);
@@ -5252,6 +5255,20 @@ function renderSpellbookSubclassHelp(draft) {
       setSpellbookEditStatus("Aggiunto "+spellbookSpell(select.value).label+". Premi Salva per conservarlo.","success");
       renderSpellbookEditor();
     };
+    if (status.classId==="ranger-revised") {
+      const replace=document.createElement("select");
+      replace.setAttribute("aria-label","Sostituzione Ranger Revised");
+      replace.add(new Option("Apprendi · sostituisci al passaggio di livello",""));
+      for (const id of status.replacements) replace.add(new Option("Sostituisci "+spellbookSpell(id).label,id));
+      replace.onchange=()=>{add.disabled=!replace.value && (status.count>=status.limit || draftSpellbook.spellIds.length>=MAX_SPELLBOOK_SPELLS);};
+      replace.onchange();
+      add.onclick=()=>{
+        draftSpellbook=sanitizeSpellbook(revisedSpellChange(bookProfile,profile,select.value,replace.value));
+        setSpellbookEditStatus("Libro UA aggiornato. Premi Salva per conservarlo.","success");
+        renderSpellbookEditor();
+      };
+      field.append(replace);
+    }
     field.append(select,add);
     third.append(field);
   }

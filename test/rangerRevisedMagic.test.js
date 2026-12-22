@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {cleanup,token,sdk,reset,setRole} from "../test-support/sharedHpHarness.js";
+import {rangerSpellStatus,revisedSpellChange} from "../src/rangerSpells.js";
+import {awarenessResult} from "../src/rangerRevisedAwareness.js";
+import {getEnabledClassFeatures} from "../src/classFeatureCatalog.js";
+const {revisedAwarenessReport}=await import("../src/classFeatureRuntime.js");
+test.after(cleanup);
+const ua=(level,spellIds=[])=>({characterBuild:[{classId:"ranger-revised",level,subclassId:"ranger-revised-conclave-del-cacciatore-delle-profondita"}],
+  spellbook:{spellIds},rangerTraining:{revised:[{type:"undead"},{type:"fiend"}]}});
+test("RR4 · limite UA, concessioni, sostituzione una volta per livello e classe salvata",()=>{
+  const spells=["alarm","cure-wounds","goodberry","disguise-self"];
+  const prev=ua(4,spells),next=ua(5,spells),status=rangerSpellStatus(next,prev);
+  assert.deepEqual([status.count,status.limit,status.maximum],[3,4,2]);
+  assert.ok(!status.replacements.includes("disguise-self"));
+  next.spellbook=revisedSpellChange(next,prev,"darkvision","alarm");
+  assert.equal(next.spellbook.classBySpell.darkvision,"ranger-revised");
+  assert.throws(()=>revisedSpellChange(next,prev,"jump","goodberry"));
+  next.spellbook=revisedSpellChange(next,prev,"jump");
+  assert.throws(()=>revisedSpellChange(next,prev,"longstrider"));
+  assert.equal(rangerSpellStatus(ua(2,["darkvision"])).tooHigh.length,1);
+});
+test("RR4 · rapporto GM senza nomi, slot o scritture, due modalità e condizioni",async()=>{
+  const card=ua(6),r=token("r",{initiativeCard:card}),t=token("segreto",{creatureType:"undead"}),b=token("b",{creatureType:"beast"});
+  const features=getEnabledClassFeatures(card);
+  await reset([r,t,b]);
+  sdk.scene.grid={getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})};
+  sdk.player.getSelection=async()=>[];
+  setRole("PLAYER");
+  await assert.rejects(revisedAwarenessReport("r","sense",true),/GM/);
+  setRole("GM");
+  await assert.rejects(revisedAwarenessReport("r","sense",false));
+  const result=await revisedAwarenessReport("r","sense",true);
+  assert.match(result,/non morto/);
+  assert.doesNotMatch(result,/segreto/);
+  assert.match(awarenessResult(card,features,r,[t],()=>8047,"sense",true),/Nessun/);
+  sdk.player.getSelection=async()=>["b"];
+  assert.match(await revisedAwarenessReport("r","beast",true),/intenzioni/);
+  assert.throws(()=>awarenessResult(card,features,r,[t],()=>1,"beast",true,["segreto"]));
+});

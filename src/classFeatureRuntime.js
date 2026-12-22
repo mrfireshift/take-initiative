@@ -391,6 +391,20 @@ export async function divineSenseReport(sourceId) {
   return divinePresence(items,source,reactionDistanceFunction({dpi,scale}),dpi,readAbsoluteElevation);
 }
 
+export async function revisedAwarenessReport(sourceId,mode,confirmed) {
+  const epoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Rapporto riservato al GM.");
+  const [{awarenessResult},items,selection,dpi,scale]=await Promise.all([import("./rangerRevisedAwareness.js"),
+    OBR.scene.items.getItems(),OBR.player.getSelection(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+  if (!isCurrentSceneEpoch(epoch) || await OBR.player.getRole()!=="GM") throw new Error("Verifica scena e ruolo GM.");
+  const source=items.find(i=>i.id===sourceId);
+  if (!source || (mode==="sense" && (!source.position || !(dpi>0 && scale?.parsed?.multiplier>0))))
+    throw new Error("Verifica Ranger e scala della mappa.");
+  const card=getInitiativeCard(source);
+  return awarenessResult(card,getEnabledClassFeatures(card),source,items,reactionDistanceFunction({dpi,scale}),mode,confirmed,
+    (selection || []).filter(id=>id!==sourceId));
+}
+
 export async function primevalReport(sourceId,terrain="") {
   const epoch=currentSceneEpoch();
   if (await OBR.player.getRole()!=="GM") throw new Error("Rapporto riservato al GM.");
