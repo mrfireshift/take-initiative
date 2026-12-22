@@ -32,7 +32,7 @@ import { fightingStyleDamage, greatWeaponDice, rollGreatWeapon } from "./fightin
 import { sacredWeaponBenefit } from "./sacredWeapon.js";
 import { accuracyAvailable, kenseiBonus, kenseiShot, parryWeapons } from "./monkKensei.js";
 import { PLANAR, planarComponents } from "./rangerHorizon.js";
-import { UMBRAL, gloomFeature } from "./rangerGloom.js";
+import { SCOUT, deepFeature, UMBRAL, gloomFeature } from "./rangerGloom.js";
 import { spiritAdvantage, canCountAttacks, luckAvailable, focusResult, monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
 import { createPcAttackRuntime, pcAttackSmiteSlotPlans, pcAttackSpellSlotPlan } from "./pcAttackExecution.js";
@@ -3468,7 +3468,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       // FV-10b of the VTT: the cover and the sight the map proposes (nothing on Owlbear).
       const map=draft.targetId && presentation.item?.id && hasCapability("spatialQueries")
         ?{cover:spatial.cover(presentation.item.id,draft.targetId).grade,...spatial.canSee(presentation.item.id,draft.targetId),
-          ...(gloomFeature(attackerCard(),UMBRAL)?{reverse:spatial.canSee(draft.targetId,presentation.item.id)}:{})}:null;
+          ...(deepFeature(attackerCard(),SCOUT) || gloomFeature(attackerCard(),UMBRAL)?{reverse:spatial.canSee(draft.targetId,presentation.item.id)}:{})}:null;
       const notes=pcAttackTargetNotes({distance:reactionDistance,attack:resolved(),targetItem:targetById(draft.targetId),sourceItem:presentation.item,
         items:[presentation.item,...presentation.targets],map,turnState:presentation.turnState});
       targetNote.textContent=notes.join(" ");targetNote.hidden=!notes.length;

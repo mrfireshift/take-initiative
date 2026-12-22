@@ -1,3 +1,27 @@
+export const DEEP="ranger-revised-conclave-del-cacciatore-delle-profondita";
+export const SCOUT=DEEP+"-esploratore-dell-underdark";
+export const DEEP_MAGIC=DEEP+"-magia-del-cacciatore-delle-profondita";
+export const DEEP_IRON=DEEP+"-mente-di-ferro";
+export const DEEP_FLURRY=DEEP+"-raffica-del-cacciatore";
+export function deepFeature(card,id,level=3) {
+  return !!card?.characterBuild?.some(c=>c.classId==="ranger-revised" && c.subclassId===DEEP && c.level>=level)
+    && (!card.classFeaturesConfigured || !!card.enabledClassFeatureIds?.includes(id));
+}
+export function deepAttack(mode,state,turnState,meta) {
+  if (mode==="ua-flurry") {
+    const last=meta.pcAttackState?.lastAttack;
+    if (!deepFeature(meta.initiativeCard,DEEP_FLURRY,11) || state.stalker ||
+      last?.outcome!=="miss" || last.turnKey!==state.turnKey)
+      return {reason:"Raffica del Cacciatore · serve un attacco mancato in questo turno."};
+    return {label:"Raffica del Cacciatore · attacco dopo un mancato",next:{...state,stalker:true}};
+  }
+  const surge=mode==="ua-surge",key=surge?"dreadSurge":"dread";
+  if (!deepFeature(meta.initiativeCard,SCOUT) || Number(turnState.round)!==1 || state[key] ||
+      !(surge?state.surge && state.surgeAttacks:state.attacks) || ["flurry","arc"].includes(state.bonus))
+    return {reason:"Esploratore dell’Underdark · serve Attacco nel primo turno."};
+  return {label:"Esploratore dell’Underdark · colpo aggiuntivo"+(surge?" (Azione Impetuosa)":""),next:{...state,[key]:true,immediate:true}};
+}
+
 export const GLOOM="ranger-cacciatore-delle-tenebre";
 export const DREAD=GLOOM+"-imboscata-terrificante";
 export const STALKER=GLOOM+"-raffica-del-cacciatore";
@@ -11,6 +35,8 @@ export function withGloomRules(feature) {
 // The GM may still mark a late entrant's first turn. Older saved effects
 // predate the restriction to walking. Never stack a mark and the automatic bonus.
 export function ambushMovement(instances,features,id,turnKey="") {
+  if (turnKey.startsWith("1:") && turnKey.split(":").slice(2).join(":")===id && features.some(f=>f.id===SCOUT))
+    return [...instances,{id:"passive:"+SCOUT,condition:"Esploratore dell’Underdark",effectId:SCOUT,sourceId:id,mechanics:{movement:{addMeters:3}}}];
   const hasMark=p=>p?.active!==false && (p.effectId===DREAD || p.condition==="Imboscata Terrificante");
   const rule={addMeters:3,appliesTo:["walk"]};
   if (instances.some(hasMark)) return instances.map(p=>hasMark(p)

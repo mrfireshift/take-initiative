@@ -12,7 +12,7 @@
 // A monster's sheet keeps its stat block's values.
 import { ABILITY_MODIFIERS_FIELD, abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
 import { FEATS_FIELD, sanitizeFeats } from "./featCatalog.js";
-import { IRON_MIND, gloomFeature } from "./rangerGloom.js";
+import { deepFeature, DEEP_IRON, IRON_MIND, gloomFeature } from "./rangerGloom.js";
 import { COURT, SAMURAI, SAMURAI_SKILL } from "./classProgression.js";
 import { MONSTER_PROFILE_FIELD } from "./monsterProfileCore.js";
 
@@ -166,6 +166,7 @@ function wisdomTraining(profile) {
   const sources=[];
   for (const row of profile.characterBuild || []) {
     if (row.classId==="guerriero" && hasCourt(profile)) sources.push(COURT);
+    if (row.classId==="ranger-revised" && deepFeature(profile,DEEP_IRON,7)) sources.push(DEEP_IRON);
     if (row.classId==="ranger" && gloomFeature(profile,IRON_MIND,7)) sources.push(IRON_MIND);
   }
   return sources;

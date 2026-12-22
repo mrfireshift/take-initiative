@@ -1,7 +1,7 @@
 import { ID } from "./constants.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { tokenSensesOf } from "./tokenSensesCore.js";
-import { UMBRAL, gloomFeature } from "./rangerGloom.js";
+import { SCOUT, deepFeature, UMBRAL, gloomFeature } from "./rangerGloom.js";
 import { hiddenPills } from "./attackAdvantagePillsCore.js";
 
 export const FERAL="ranger-sensi-ferini";
@@ -37,8 +37,9 @@ export function invisibleLocations(source,items,distance,dpi,elevation) {
 // The map reports light and sight, not which sense actually made sight possible.
 // A monster's private block and lighting on Owlbear may be unknown to this panel.
 export function umbralNote(ranger,observer,view,distance,attacking) {
-  if (!observer || !gloomFeature(meta(ranger)?.initiativeCard,UMBRAL) || view?.sees==="no" ||
-    ["bright","dim"].includes(view?.light)) return "";
+  const deep=deepFeature(meta(ranger)?.initiativeCard,SCOUT);
+  if (!observer || (!deep && !gloomFeature(meta(ranger)?.initiativeCard,UMBRAL)) || view?.sees==="no" ||
+    view?.light==="bright" || (!deep && view?.light==="dim")) return "";
   const meters=distance && ranger.position && observer.position ? distance(ranger,observer) : null;
   const senses=tokenSensesOf(observer,undefined,{excludeBlindsense:true});
   if (Number.isFinite(meters)) {
@@ -47,6 +48,7 @@ export function umbralNote(ranger,observer,view,distance,attacking) {
   }
   if (!senses?.darkvision && !meta(observer)?.initiativeCard?.monster &&
     meta(observer)?.initiativeCard?.species?.id) return "";
+  if (deep) return "Esploratore dell’Underdark · al buio o in luce fioca la scurovisione non aiuta a individuarti né impedisce di nasconderti.";
   const result=attacking?"vantaggio se vedi il bersaglio":"svantaggio al tiro";
   const where=view?.light==="dark"?"al buio":"se il Ranger è al buio";
   return "Vista dell’Ombra · "+where+", se l’osservatore usa solo la scurovisione, "+result+".";

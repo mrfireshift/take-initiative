@@ -15,7 +15,7 @@ import { companionOf, PRIMAL_BEAST } from "./rangerCompanionLink.js";
 import { TIDE } from "./rangerSwarm.js";
 import { NATURES_VEIL } from "./rangerOptions.js";
 import { PLANAR, ETHEREAL, PREY, DISTANT, HORIZON, distantMode, distantProgress, distantAttack } from "./rangerHorizon.js";
-import { DREAD, GLOOM, STALKER, dreadMode, gloomAttack } from "./rangerGloom.js";
+import { SCOUT, deepAttack, deepFeature, DREAD, GLOOM, STALKER, dreadMode, gloomAttack } from "./rangerGloom.js";
 import { hunterAttack, hunterModes } from "./rangerMultiattack.js";
 import { HUNTER, HORDE, hordeAttack, GIANT_KILLER, giantSize } from "./rangerHunter.js";
 import { GHOST_WALK } from "./phantom.js";
@@ -101,6 +101,7 @@ export function canCountAttacks(card) {
   return !!card?.characterBuild?.some(c=>["monaco","guerriero","paladino"].includes(c.classId)) || monkAttackLimit(card)>1
     || has(card,"ranger-revised-conclave-della-bestia-attacco-coordinato")
     || suddenStrike(card) || has(card,BLADES) || has(card,PRIMAL_BEAST)
+    || deepFeature(card,SCOUT)
     || !!card?.characterBuild?.some(c=>c.subclassId===GLOOM) && (has(card,DREAD) || has(card,STALKER))
     || !!card?.characterBuild?.some(c=>c.subclassId===HUNTER && c.level>=3) && (has(card,HORDE) || has(card,GIANT_KILLER))
     || !!card?.characterBuild?.some(c=>c.subclassId===BEAST && c.level>=3) && has(card,FORM)
@@ -341,6 +342,10 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     if (!canUseDistant(card)) return {reason:"Colpo Distante non disponibile."};
     return distantAttack(state,mode,targetId);
   }
+  if (["ua-scout","ua-surge","ua-flurry"].includes(mode)) {
+    if (attack.spellAttack && mode!=="ua-flurry") return {reason:"Serve l’azione Attacco."};
+    return deepAttack(mode,state,turnState,meta);
+  }
   if (dreadMode(mode) || mode==="stalker") {
     if (!card.characterBuild?.some(c=>c.subclassId===GLOOM) || attack.spellAttack || attack.id===BOLT || attack.breath)
       return {reason:"Serve un attacco con arma del Cacciatore delle Tenebre."};
@@ -478,7 +483,7 @@ export function spiritAdvantage(item,attack,mode) {
 }
 
 export function monkAttackChoices(item, turnState, attack, targetItem = null) {
-  return ["companion","with-companion","attack","blade","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table",...hunterModes,"horde","dread","dread-surge","stalker","distant","distant-surge","sudden","frenzy","giant-killer","soul-vengeance","slayer-counter","retaliation"].flatMap(id => {
+  return ["companion","with-companion","attack","blade","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table",...hunterModes,"horde","ua-scout","ua-surge","ua-flurry","dread","dread-surge","stalker","distant","distant-surge","sudden","frenzy","giant-killer","soul-vengeance","slayer-counter","retaliation"].flatMap(id => {
     const plan = monkAttackPlan(item,turnState,attack,id,false,targetItem?.id,targetItem);
     return plan.reason ? [] : [{id,label:plan.label}];
   });
