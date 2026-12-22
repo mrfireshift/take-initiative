@@ -141,6 +141,15 @@ export function phbCoverage(f) {
   if (id.endsWith("-aumento-dei-punteggi-di-caratteristica")) {
     return {kind:"Meccanica",notes:"Soglie della classe e calcolo dei modificatori in Modifica → Statistiche.",files:["classProgression.js","warlockChecks.js"]};
   }
+  if (id==="paladino-giuramento-di-devozione-purezza-di-spirito") return {kind:"Meccanica",
+    notes:"Contro aberrazioni, celestiali, elementali, folletti, immondi e non morti la console indica lo svantaggio ai loro attacchi. La scheda protegge da fascino, paura e possessione e ricorda il vantaggio al nuovo TS. Verifica le fonti senza tipo.",
+    files:["paladinWard.js","pcAttackCore.js","effectsMutationCore.js","effectSaveReminderCore.js"]};
+  if (id==="paladino-giuramento-di-devozione-incanalare-divinita-arma-consacrata") return {kind:"Meccanica",
+    notes:"Scegli l’arma prima di attivare. Se smetti di portarla, termina l’effetto. Luce intensa per 6 m e fioca per altri 6 m.",
+    files:["sacredWeapon.js","classFeatureRuntime.js","pcAttackCore.js","pc-attack.js","effectsMutations.js"]};
+  if (["paladino-aura-di-protezione","paladino-aura-di-coraggio","paladino-giuramento-di-devozione-aura-di-devozione"].includes(id)) return {kind:"Meccanica",
+    notes:id==="paladino-aura-di-protezione"?"Attiva l’aura sulla mappa. I TS includono il bonus più alto con Carisma noto.":"Attiva l’aura sulla mappa. Sospende le condizioni coperte senza cancellarne la durata.",
+    files:["paladinAura.js","classFeatureAuraCore.js","conditionRulesCore.js","pcAttackCore.js"]};
   if (id==="paladino-punizione-divina") return {kind:"Meccanica",
     notes:"Dopo un colpo in mischia con arma scegli la riserva e il livello dello slot in Attacchi. Se il tipo è ignoto conferma il dado extra per non morti e immondi.",
     files:["paladinSmite.js","pcAttackRiderCatalog.js","pcAttackExecution.js","pc-attack.js"]};

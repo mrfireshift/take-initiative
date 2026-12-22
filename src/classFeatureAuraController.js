@@ -24,6 +24,7 @@ import {
   mergeClassFeatureAuraReminderMetadata,
   planClassFeatureAuraReminder,
 } from "./classFeatureAuraReminderCore.js";
+import { NIMBUS } from "./paladinAura.js";
 import { nimbusVisuals } from "./partySecondary.js";
 import { subscribeSceneItemChanges } from "./sceneItemEvents.js";
 import { reconcileOwnedSceneItems } from "./sceneItemReconcileCore.js";
@@ -472,6 +473,8 @@ async function reconcileClassFeatureAuras({ reason = "event", force = false } = 
       initiativeState: sceneMetadata?.[STATE_KEY] || {},
       itemsById: byId,
       areaPosition: center,
+      priorNimbusTargets: aura.featureId===NIMBUS ? newTriggerNotices
+        .filter(n=>n.spellId===NIMBUS).flatMap(n=>n.targets.map(t=>t.id)) : [],
     });
     newTriggerNotices.push(...reminderUpdate.notices);
     desiredVisuals.push({

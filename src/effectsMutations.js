@@ -4,6 +4,7 @@ import { etherealReturns } from "./rangerHorizon.js";
 import { camouflageChanges } from "./rangerCamouflage.js";
 import { panacheBreaks, panachePairs } from "./roguePanache.js";
 import { presencePairs } from "./berserker.js";
+import { hasPurity, wardSource } from "./paladinWard.js";
 import { SACRED_WEAPON } from "./sacredWeapon.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { checkRageActivity, rageActivityFields, rageEnds } from "./barbarianRage.js";
@@ -833,6 +834,8 @@ function normalizedSceneItem(item) {
     conditions,
     // The species' and class features' condition immunities (a yuan-ti, a monk of 10th level: never poisoned): read only, by
     // the immunity check.
+    ...(hasPurity(meta.initiativeCard) ? {purity:true} : {}),
+    ...(wardSource(meta) ? {wardSource:true} : {}),
     ...(diseaseImmune(meta.initiativeCard) ? {diseaseImmune:true} : {}),
     ...(creatureConditionImmunities(meta.initiativeCard).length
       ? { conditionImmunities: creatureConditionImmunities(meta.initiativeCard) } : {}),

@@ -36813,11 +36813,11 @@
         "kind": "aura",
         "conditionName": "Nube Sacra",
         "radiusMeters": 9,
-        "detail": "Per 10 round il Paladino emana luce intensa entro 9 m e luce fioca per ulteriori 9 m. Ottiene vantaggio ai tiri salvezza contro incantesimi lanciati da immondi e non morti. Ogni nemico che inizia il proprio turno nella luce intensa riceve un reminder di 10 danni radianti; applica il danno manualmente dopo immunità, resistenza o vulnerabilità. Non viene creata una seconda aura per la luce fioca.",
+        "detail": "Per 10 round il Paladino emana luce intensa entro 9 m e luce fioca per ulteriori 9 m. Ottiene vantaggio ai tiri salvezza contro incantesimi lanciati da immondi e non morti. Per ogni nemico che inizia il turno nella luce intensa, conferma i 10 danni radianti nel pannello delle difese. Non viene creata una seconda aura per la luce fioca.",
         "targetEffect": {
           "conditionName": "Nella luce intensa di Nube Sacra",
           "effectKind": "debuff",
-          "detail": "A inizio turno applica manualmente 10 danni radianti dopo aver valutato immunità, resistenza o vulnerabilità.",
+          "detail": "A inizio turno conferma 10 danni radianti con le difese del bersaglio.",
           "targeting": {
             "filter": "hostile",
             "includeCaster": false
@@ -36830,8 +36830,15 @@
               "event": "turn-start",
               "targetMode": "actor",
               "frequency": "once-per-turn",
-              "resolution": "informational",
-              "label": "Nube Sacra: questa creatura nemica subisce 10 danni radianti. Applicali manualmente con il controllo HP."
+              "resolution": "manual-effect",
+              "resolutionData": {
+                "damage": {
+                  "dice": "10",
+                  "type": "radiosi"
+                },
+                "suggestedAmount": 10
+              },
+              "label": "Nube Sacra · 10 danni radianti a inizio turno. Conferma le difese del bersaglio."
             }
           ]
         }

@@ -1,3 +1,4 @@
+export const NIMBUS="paladino-giuramento-di-devozione-nube-sacra";
 const PROTECTION="paladino-aura-di-protezione";
 const DEVOTION="paladino-giuramento-di-devozione-aura-di-devozione";
 const COURAGE="paladino-aura-di-coraggio";

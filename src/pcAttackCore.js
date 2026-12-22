@@ -74,6 +74,8 @@ import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.
 import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { chargeBlocker,withPrimalCharge } from "./rangerPrimalCharge.js";
 import { companionSave, companionStrike } from "./rangerCompanion.js";
+import { hasPurity, wardNote, wardBlocks, wardSource } from "./paladinWard.js";
+import { turnedActionBlock } from "./paladinTurning.js";
 import { sacredWeaponBenefit } from "./sacredWeapon.js";
 import { protectedSave, auraImmunities } from "./paladinAura.js";
 import { frostBonus } from "./runeKnight.js";
@@ -145,7 +147,9 @@ export function pcAttackTargetSaveBonus(item, ability) {
 
 // The conditions of a monster's action a target is immune to (its monster card's immunities, D3), and those of its species
 // and class features (a monk of 10th level is never poisoned), as the effects engine reads them.
-export function pcAttackTargetConditionImmune(item, condition) {
+export function pcAttackTargetConditionImmune(item, condition, sourceItem=null) {
+  const meta=item?.metadata?.[META_KEY];
+  if (sourceItem && wardBlocks(hasPurity(meta?.initiativeCard),meta?.conditions,wardSource(sourceItem.metadata?.[META_KEY]),condition)) return true;
   const card = item?.metadata?.[META_KEY]?.initiativeCard;
   const monster = card?.[MONSTER_PROFILE_FIELD]?.conditionImmunities;
   // Trasformazioni, lotto W3b (G27): a form's immunities join the creature's own.
@@ -241,7 +245,7 @@ export function pcAttackHitEffectPlan({ attack, outcome = "", hitEffect = null, 
   const onFail = saveOutcome === "failed" ? save.onFail : null;
   if (onFail) {
     const pseudo = { monster: { onFail }, save: save.ability, saveDC: save.dc };
-    for (const name of [onFail.condition, ...(onFail.also || [])].filter((entry) => !pcAttackTargetConditionImmune(targetItem, entry))) {
+    for (const name of [onFail.condition, ...(onFail.also || [])].filter((entry) => !pcAttackTargetConditionImmune(targetItem, entry, sourceItem))) {
       const timing = pcAttackMonsterConditionTiming(pseudo, { sourceId, targetId });
       operations.push(condition(name, { manualRemoval: timing.manualRemoval, expiry: timing.expiry,
         ...(timing.saveReminder ? { saveReminder: { ...timing.saveReminder, label: `Se supera il TS, termina ${name}.` } } : {}) }));
@@ -257,7 +261,7 @@ export function pcAttackHitEffectPlan({ attack, outcome = "", hitEffect = null, 
   // A condition the hit gives by itself (fase 3, lotto 6), with its duration; never on a creature immune to it.
   if (onHit.apply) {
     const pseudo = { monster: { onFail: onHit.apply }, save: "", saveDC: null };
-    for (const name of [onHit.apply.condition, ...(onHit.apply.also || [])].filter((entry) => !pcAttackTargetConditionImmune(targetItem, entry))) {
+    for (const name of [onHit.apply.condition, ...(onHit.apply.also || [])].filter((entry) => !pcAttackTargetConditionImmune(targetItem, entry, sourceItem))) {
       const timing = pcAttackMonsterConditionTiming(pseudo, { sourceId, targetId });
       operations.push(condition(name, { manualRemoval: timing.manualRemoval, expiry: timing.expiry }));
     }
@@ -399,6 +403,8 @@ export function totemAttackNotes(source,target,range,items=[],{includeElusive=tr
   const wolf=path+"-spirito-totemico-lupo", bear=path+"-sintonia-totemica-orso";
   const on=(item,id)=>conditionInstancesOf(item).filter(c=>c?.active!==false && c?.effectId===id+":area" && c.sourceId);
   const notes=[];
+  const ward=wardNote(target,source);
+  if (ward) notes.push(ward);
   const blocked=elusive(target);
   if (blocked && includeElusive) notes.push(ELUSIVE_NOTE);
   if (!blocked && conditionInstancesOf(source).some(c=>c.active!==false && c.effectId===ZEALOUS)) notes.push("Vantaggio · Presenza Zelante");
@@ -1657,7 +1663,7 @@ export function pcAttackPreview({
   const invalidCharge=chargeBlocker(primalCharge,sourceItem,targetItem,turnState,baseAttack,outcome,amounts);
   if (invalidCharge) return {ready:false,blocker:invalidCharge,defenses:[],profileDefenses:{},total:0,hp:null};
   const attack = withPrimalCharge(monkStrike(baseAttack,sourceItem?.metadata?.[META_KEY]?.initiativeCard || {},monkAbility),primalCharge);
-  const castingBlock = (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem?.metadata?.[META_KEY]);
+  const castingBlock = turnedActionBlock(sourceItem,turnState) || (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem?.metadata?.[META_KEY]);
   if (castingBlock) return {ready:false,blocker:castingBlock,defenses:[],profileDefenses:{},total:0,hp:null};
   // Stroke of Luck only follows a miss, including after a failed Homing Strike.
   const focusOutcome=stroke?"miss":outcome;
@@ -1924,7 +1930,7 @@ export function buildPcAttackMutation({
   const invalidCharge=chargeBlocker(primalCharge,sourceItem,targetItem,turnState,baseAttack,outcome,componentAmounts);
   if (invalidCharge) throw new Error(invalidCharge);
   const attack = withPrimalCharge(monkStrike(baseAttack, sourceItem.metadata?.[META_KEY]?.initiativeCard || {}, monkAbility),primalCharge);
-  const castingBlock = (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem.metadata?.[META_KEY]);
+  const castingBlock = turnedActionBlock(sourceItem,turnState) || (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem.metadata?.[META_KEY]);
   if (castingBlock) throw new Error(castingBlock);
   if (monkAbility && attack === baseAttack) throw new Error("Arti Marziali non disponibili. Verifica equipaggiamento e modificatori.");
   const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, (useReaction && !["retaliation","giant-killer","slayer-counter"].includes(monkMode)) || vigilant || weaponCantrip || attackMode,targetItem.id,targetItem);
@@ -2939,7 +2945,7 @@ export function pcAttackAreaPreview({
 } = {}) {
   const raw = pcAttackResolvedAction(action, spellId, attackMode);
   const attack = pcAttackMagicArrow(raw,sourceItem?.metadata?.[META_KEY]?.initiativeCard) ? {...raw,magical:true} : raw;
-  const castingBlock = attack?.cantrip && rageCastingBlock(sourceItem?.metadata?.[META_KEY]);
+  const castingBlock = turnedActionBlock(sourceItem,turnState) || attack?.cantrip && rageCastingBlock(sourceItem?.metadata?.[META_KEY]);
   if (castingBlock) return {ready:false,blocker:castingBlock,rows:[],total:0};
   if (!attack?.area) return { ready: false, blocker: "Non è un attacco ad area.", rows: [], total: 0 };
   const card = sourceItem?.metadata?.[META_KEY]?.initiativeCard || {};
@@ -2965,7 +2971,7 @@ export function pcAttackAreaPreview({
       ? bossDefendedDamage(components, inputs, factor === "half" ? "passed" : "hit", memberDefenses, magicTypes, false, false, memberReactions) : 0;
     const hp = Number.isFinite(meta.hp) && Number.isFinite(meta.hpMax)
       ? { before: meta.hp, after: calculateQuickHPChange({ value: total, hp: meta.hp, hpMax: meta.hpMax, tempHp: meta.tempHp }).afterHP, hpMax: meta.hpMax } : null;
-    const conditionImmune = attack.monster?.onFail ? pcAttackTargetConditionImmune(member.item, attack.monster.onFail.condition) : false;
+    const conditionImmune = attack.monster?.onFail ? pcAttackTargetConditionImmune(member.item, attack.monster.onFail.condition, sourceItem) : false;
     // Its row says what it takes and why (pcAttackAreaRowDamage), once its outcome and the damage are known.
     const defenseCounts = member.outcome && factor !== "zero" && amountsReady
       ? markNonmagicalDefenses(bossDefenseCounts(components, inputs, factor === "half" ? "passed" : "hit", memberDefenses, magicTypes), meta.initiativeCard)
@@ -3017,7 +3023,7 @@ export function buildPcAttackAreaMutation({
   if (!pcAttackAction(action)) throw new Error("Azione rapida di attacco non valida.");
   const raw = pcAttackResolvedAction(action, spellId, attackMode);
   const attack = pcAttackMagicArrow(raw,sourceItem.metadata?.[META_KEY]?.initiativeCard) ? {...raw,magical:true} : raw;
-  const castingBlock = attack?.cantrip && rageCastingBlock(sourceItem.metadata?.[META_KEY]);
+  const castingBlock = turnedActionBlock(sourceItem,turnState) || attack?.cantrip && rageCastingBlock(sourceItem.metadata?.[META_KEY]);
   if (castingBlock) throw new Error(castingBlock);
   if (!attack?.area) throw new Error("Non è un attacco ad area: riapri l'attacco.");
   const list = Array.isArray(members) ? members : [];
@@ -3079,7 +3085,7 @@ export function buildPcAttackAreaMutation({
     const reactionRecords = memberReactions.length
       ? adjustForDamageReactions({ components, inputs, factor, reactions: memberReactions }).records.map((record) => ({ id: member.item.id, ...record })) : [];
     return { item: member.item, meta, outcome: member.outcome, factor, damageComponents, evasion, reactionRecords,
-      conditionImmune: attack.monster?.onFail ? pcAttackTargetConditionImmune(member.item, attack.monster.onFail.condition) : false,
+      conditionImmune: attack.monster?.onFail ? pcAttackTargetConditionImmune(member.item, attack.monster.onFail.condition, sourceItem) : false,
       change: calculateQuickHPChange({ value: requested, hp: meta.hp, hpMax: meta.hpMax, tempHp: meta.tempHp, deathSaveDamage: takesDeathSaveDamage(meta) }) };
   });
   const newUses = [
@@ -3154,7 +3160,7 @@ export function buildPcAttackAreaMutation({
   // Never on a creature immune to the condition (its monster card's immunities, fase 5, lotto 2).
   const conditionOperations = !onFail ? [] : attack.monster
     ? rows.filter((row) => row.outcome === "failed").flatMap((row) => [onFail.condition, ...(onFail.also || [])]
-      .filter((name) => !pcAttackTargetConditionImmune(row.item, name)).map((name) => {
+      .filter((name) => !pcAttackTargetConditionImmune(row.item, name, sourceItem)).map((name) => {
         const timing = pcAttackMonsterConditionTiming(attack, { sourceId: sourceItem.id, targetId: row.item.id });
         const reminder = timing.saveReminder ? { ...timing.saveReminder,
           label: `Se supera il TS, termina ${name}${immunityOptions ? ` e diventa immune per ${attack.immuneHours} ore` : ""}.`,

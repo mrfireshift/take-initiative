@@ -26,7 +26,7 @@ La [prova dei giuramenti](../../test/paladinProgression.test.js) verifica 70 con
 | P2 | Completato | Stili PHB, Attacco Extra, Punizione Divina e migliorata. Controllare colpo, critico, bersaglio, slot del Patto, limiti e danni. |
 | P3 | Completato | Incantesimi, preparazione, progressione, multiclasse, Incanalare Divinità condiviso e recupero. |
 | P4 | Completato | Aure di Protezione e Coraggio. Verificare sovrapposizioni, coscienza della fonte, alleati, distanze e ampliamento al 18°. |
-| P5 | P5a completato | Devozione. Verificare Arma Consacrata, scacciare, aura, Purezza di Spirito e Nube Sacra. |
+| P5 | Completato | Devozione. Verificare Arma Consacrata, scacciare, aura, Purezza di Spirito e Nube Sacra. |
 | P6 | Aperto | Antichi e Vendetta. Verificare i due usi di ogni giuramento, resistenze, reazioni, sopravvivenza e trasformazioni finali. |
 | P7 | Aperto | Conquista e Redenzione. Collegare attacchi, paura, danni, protezione, guarigione e stati per bersaglio. |
 | P8 | Aperto | Opzioni di Tasha con adesione esplicita. Incantesimi aggiuntivi, stili, recupero slot e versatilità. |
@@ -100,3 +100,19 @@ Il Paladino sceglie l’arma in scheda o registra un’arma usata al tavolo. Per
 L’aura impedisce Affascinato e ne sospende gli effetti già presenti finché la creatura è protetta. [Prove dell’arma](../../test/paladinWeapon.test.js) e [dell’aura](../../test/paladinAura.test.js). In Chrome sul VTT il Paladino di 5° sceglie la spada, passa da +6 a +8 al tiro, conserva 1d8+3 danni e vede l’arma magica. La riserva scende a zero e la console segnala l’azione già usata.
 
 Entrambe le build riuscite. Su 8204 test, Owlbear ne supera 8195 e ne salta 9, VTT ne supera 8203 e ne salta uno.
+
+## P5b · Purezza di Spirito
+
+Dal 15° livello la protezione passiva usa il tipo della fonte per lo svantaggio agli attacchi, la prevenzione di fascino, paura e possessione e il vantaggio ai nuovi tiri salvezza contro effetti già presenti. [Prove della protezione](../../test/paladinWard.test.js).
+
+## P5c · Scacciare
+
+[Devozione](https://dnd5e.wikidot.com/paladin:devotion), [Antichi](https://dnd5e.wikidot.com/paladin:ancients) e [Sentinelle](https://dnd5e.wikidot.com/paladin:watchers) condividono la selezione entro 9 m con filtri specifici per tipo, vista e udito. Anche quando tutti superano il TS si consumano azione e uso. Il tracker limita attacchi e azioni, lascia le reazioni alle creature colpite dalle Sentinelle e libera ogni bersaglio quando subisce danni. [Prove e annullamento](../../test/paladinTurning.test.js).
+
+## P5d · Nube Sacra
+
+Al 20° l’azione spende la carica per riposo lungo e attiva dieci round di luce. All’inizio del turno di ciascun nemico entro 9 m il tracker propone 10 danni radiosi, evitando duplicati e applicando le difese alla conferma. In Chrome sul VTT un nemico resistente passa da 20 a 15 PF senza avvisi residui. Vantaggio ai TS contro incantesimi di immondi e non morti riconosciuti. [Prove](../../test/paladinDevotionFeatureRuntime.test.js).
+
+Su Windows [il comando dei test locali](../../scripts/test-local-store.mjs) suddivide gli elenchi troppo lunghi per il processo e conserva gli errori dei gruppi precedenti.
+
+Entrambe le build riuscite. Su 8222 test, Owlbear ne supera 8213 e ne salta 9, VTT ne supera 8221 e ne salta uno.

@@ -58,7 +58,8 @@ export function readiedSpellHold(conditions, spells = []) {
 }
 
 export function reactionBlocked(conditions) {
-  return conditionInstancesNamed(conditions, "Niente reazioni").length > 0;
+  return conditionInstancesNamed(conditions, "Niente reazioni").length > 0 ||
+    conditionInstancesNamed(conditions,"Scacciato").some(c=>c.mechanics?.noReactions===true);
 }
 
 export function hasReactionUsed(conditions) {

@@ -1,4 +1,4 @@
-import { paladinAuraEffect } from "./paladinAura.js";
+import { NIMBUS, paladinAuraEffect } from "./paladinAura.js";
 import { WILD_SURGE } from "./barbarianWild.js";
 import { ID } from "./constants.js";
 import {
@@ -175,7 +175,7 @@ export function classFeatureAuraTargetIds({
     centreHeight,
     multiplier,
   });
-  if (aura.featureId===WILD_SURGE) {
+  if (aura.featureId===WILD_SURGE || aura.featureId===NIMBUS) {
     // Neutral creatures have no declared alliance or hostility.
     const known=new Set(candidates.filter(({item})=>["pc","ally","enemy"].includes(item?.metadata?.[metaKey]?.attitude))
       .map(({item})=>item.id));

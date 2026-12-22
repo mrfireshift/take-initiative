@@ -186,6 +186,7 @@ import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { primalForms } from "./rangerPrimalBeast.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
+import { turningNote } from "./paladinTurning.js";
 import { TABLE_WEAPON, sacredWeaponOptions } from "./sacredWeapon.js";
 import { protectedSave } from "./paladinAura.js";
 import { COLOSSUS, STORM, STONE, FROST, GIANT, FIRE, runeActive, frostBonus } from "./runeKnight.js";
@@ -3241,7 +3242,7 @@ function buildTurnCreaturesControls(feature, { legacyTurnUndead = false } = {}) 
   const note = document.createElement("small");
   note.textContent = legacyTurnUndead
     ? "Dopo aver risolto al tavolo i TS Saggezza e Distruggere Non Morti, seleziona soltanto i fallimenti non distrutti. Tipo, vista, udito, GS e danni restano manuali."
-    : "Dopo aver risolto al tavolo i TS Saggezza, seleziona soltanto le creature che hanno fallito. Tipo, vista, udito e danni restano manuali.";
+    : turningNote(feature.id,profile) || "Seleziona le creature che hanno fallito il TS Saggezza.";
 
   const failedTargets = classFeatureButton(
     legacyTurnUndead ? "Marca fallimenti" : "Applica ai fallimenti selezionati",

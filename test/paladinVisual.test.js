@@ -210,7 +210,8 @@ test("the shield stands on the creature defended, towards the attacker; the woun
 test("from the sheet: each feature starts and ends with its clips", async () => {
   assert.equal(await historyOwner.mountHistoryOwner(), true);
   assert.equal(await effects.mountEffectsMutationCoordinatorService(), true);
-  for (const [sourceId, featureId, targetIds, more, first] of [["ancients", FAITHLESS, ["ogre", "wolf"], {}, "f-abjure-A"], ["watchers", EXTRAPLANAR, ["ogre"], {}, "f-abjure-A"],
+  let round=1;
+  for (const [sourceId, featureId, targetIds, more, first] of [["ancients", FAITHLESS, ["ogre", "wolf"], {mode:"failed-targets"}, "f-abjure-A"], ["watchers", EXTRAPLANAR, ["ogre"], {mode:"failed-targets"}, "f-abjure-A"],
     ["devotion", UNHOLY, ["ogre", "wolf"], { mode: "failed-targets" }, "f-abjure-A"], ["ancients", VINES, ["ogre"], {}, "f-vines-A"], ["ancients", ELDER, ["ancients"], {}, "f-antlers-A"],
     ["watchers", WATCH, ["watchers", "ally"], {}, "f-watch-A"], ["watchers", BULWARK, ["watchers"], {}, "f-bulwark-A"], ["conquest", PRESENCE, ["ogre", "wolf"], {}, "f-gauntlet-A"],
     ["conquest", CONQUEROR, ["conquest"], {}, "f-conqueror-A"], ["devotion", HALLOW, ["devotion"], {choiceId:"sword"}, "f-hallow-A"], ["devotion", NIMBUS, ["devotion"], {}, "f-nimbus-A"],
@@ -218,7 +219,7 @@ test("from the sheet: each feature starts and ends with its clips", async () => 
     ["vengeance", WINGS, ["vengeance"], {}, "f-wings-A"]]) {
     events.length = 0; rested(sourceId);
     const previous=scene.metadata[`${ID}/state`];
-    scene.metadata[`${ID}/state`]={order:[sourceId,"ogre"],current:0,round:previous.round+1};
+    scene.metadata[`${ID}/state`]={order:[sourceId,"ogre"],current:0,round:++round};
     await activateClassFeature({ sourceId, featureId, targetIds, ...more });
     scene.metadata[`${ID}/state`]=previous;
     await until(() => events.length === 1, featureId);
@@ -229,7 +230,10 @@ test("from the sheet: each feature starts and ends with its clips", async () => 
     assert.deepEqual([events[1].mode, events[1].lifecycleId, clips(events[1])], ["end", instance.instanceId, []], featureId);
   }
   events.length = 0; rested("devotion");
+  const before=scene.metadata[`${ID}/state`];
+  scene.metadata[`${ID}/state`]={order:["devotion","ogre"],current:0,round:++round};
   await activateClassFeature({ sourceId: "devotion", featureId: UNHOLY, mode: "no-targets" });
+  scene.metadata[`${ID}/state`]=before;
   await until(() => events.length === 1);
   assert.deepEqual(clips(events[0]), ["f-abjure-A"], "every save passed: the sign alone");
 });

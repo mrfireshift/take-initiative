@@ -1,4 +1,5 @@
 import { COUNTER_CHANNEL, counterButton, counterTarget } from "./rangerCounter.js";
+import { nimbusSaveNote } from "./paladinWard.js";
 import { preySaveNote } from "./rangerSlayerDefense.js";
 import { askGame } from "./gameQuestion.js";
 import OBR from "@owlbear-rodeo/sdk";
@@ -1612,7 +1613,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       for(const item of presentation.targets) {
         const member=draft.area.members[item.id];
         if(!member?.on || member.outcome) continue;
-        if(pcAttackTargetActionImmune(item,attack,sourceId) || (!attack.components.length && condition && pcAttackTargetConditionImmune(item,condition)))
+        if(pcAttackTargetActionImmune(item,attack,sourceId) || (!attack.components.length && condition && pcAttackTargetConditionImmune(item,condition,presentation?.item)))
           member.outcome="immune";
       }
     }
@@ -3950,12 +3951,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const damage=pcAttackAreaRowDamage(view.rows.find(entry=>entry.id===item.id));
       row.querySelector('[data-area-field="amount"]').textContent=damage?.amount || "";
       // Shield Master (lot F8-1): on a Dexterity save of a damage, no damage with its reaction if it succeeds.
-      const hint=[pcAttackSave(attack) && preySaveNote(item,sourceId),classSaveNote(item,pcAttackSave(attack)),fearHint(item,attack.monster?.onFail)].filter(Boolean).join(" · ");
+      const hint=[(attack.cantrip || attack.spell) && nimbusSaveNote(item,presentation.item),pcAttackSave(attack) && preySaveNote(item,sourceId),classSaveNote(item,pcAttackSave(attack)),fearHint(item,attack.monster?.onFail)].filter(Boolean).join(" · ");
       const notes=[...(hint?[hint]:[]),...(dodgeSaveAdvantage(item,pcAttackSave(attack))?[DODGE_SAVE_NOTE]:[]),
         ...((attack.cantrip || attack.spell) && ambushSources(item).includes(presentation.item.id)?[AMBUSH_NOTE]:[]),
         ...(attack.cantrip && eldritchMarks(item).some(i=>i.sourceId===presentation.item.id)?[STRIKE_NOTE]:[]),
         ...(attack.components.length && shieldMasterDexSave(item,pcAttackSave(attack))?[SHIELD_MASTER_SAVE_NOTE]:[]),...(pcAttackTargetEvasion(attack,item)?["Elusione"]:[]),
-        ...(condition && pcAttackTargetConditionImmune(item,condition)?[`immune a ${condition.toLowerCase()}`]:[]),
+        ...(condition && pcAttackTargetConditionImmune(item,condition,presentation?.item)?[`immune a ${condition.toLowerCase()}`]:[]),
         ...(pcAttackTargetActionImmune(item,attack,sourceId)?[`immune a ${attack.label}`]:[]),...(damage?.reason?[damage.reason]:[])];
       const line=row.querySelector('[data-area-field="damage"]');
       line.hidden=!notes.length;

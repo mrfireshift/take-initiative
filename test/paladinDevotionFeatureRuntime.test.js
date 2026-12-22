@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import fs from "node:fs";
+import {buildReminderResolutionPlan} from "../src/reminderResolutionCore.js";
+import {phbCoverage} from "../src/phbCoverage.js";
 import { buildCircleArea } from "../src/aoeGeometryCore.js";
 import { ID } from "../src/constants.js";
 import {
@@ -288,8 +290,9 @@ test("Aura di Devozione scala da 3 a 9 metri, include il Paladino e gli alleati 
   assert.equal(addition.conditionName, "Immunità ad Affascinato");
 });
 
-test("Purezza di Spirito resta un riferimento passivo senza effetto, durata o risorse", () => {
+test("Purezza di Spirito applica la difesa passiva senza un comando, durata o risorse", () => {
   const value = feature(PURITY);
+  assert.equal(phbCoverage(value).kind,"Meccanica");
   assert.equal(value.runtimeSupport.status, "not-automated");
   assert.equal(value.automationLevel, "riferimento");
   assert.equal(value.effectPlan, null);
@@ -300,7 +303,7 @@ test("Purezza di Spirito resta un riferimento passivo senza effetto, durata o ri
   assert.equal(JSON.stringify(value).includes("spellSlots"), false);
 });
 
-test("Nube Sacra usa una sola risorsa a riposo lungo, un'aura ostile da 9 metri e un reminder informativo senza HP", () => {
+test("Nube Sacra usa una sola risorsa a riposo lungo, un'aura ostile da 9 metri e danni radianti con conferma delle difese", () => {
   const value = feature(SACRED_CLOUD);
   const pool = CLASS_FEATURE_RESOURCE_POOL_BY_ID.get(SACRED_CLOUD_POOL);
   assert.ok(pool);
@@ -320,8 +323,9 @@ test("Nube Sacra usa una sola risorsa a riposo lungo, un'aura ostile da 9 metri 
     event: "turn-start",
     targetMode: "actor",
     frequency: "once-per-turn",
-    resolution: "informational",
-    label: "Nube Sacra: questa creatura nemica subisce 10 danni radianti. Applicali manualmente con il controllo HP.",
+    resolution:"manual-effect",
+    resolutionData:{damage:{dice:"10",type:"radiosi"},suggestedAmount:10},
+    label:"Nube Sacra · 10 danni radianti a inizio turno. Conferma le difese del bersaglio.",
   });
 
   const fixture = auraFixture(value, 20);
@@ -331,7 +335,7 @@ test("Nube Sacra usa una sola risorsa a riposo lungo, un'aura ostile da 9 metri 
     candidates: fixture.candidates,
     metaKey: META_KEY,
   });
-  assert.deepEqual(desired, ["neutral", "enemy"]);
+  assert.deepEqual(desired, ["enemy"]);
   const before = structuredClone(fixture.items);
   const initial = planClassFeatureAuraReminder({
     aura: fixture.aura,
@@ -359,7 +363,28 @@ test("Nube Sacra usa una sola risorsa a riposo lungo, un'aura ostile da 9 metri 
   });
   assert.equal(turnStart.notices.length, 1);
   assert.equal(turnStart.notices[0].label, value.effectPlan.triggerPolicy.triggers[0].label);
-  assert.equal(turnStart.newActivations[0].resolution, "informational");
+  const duplicate=planClassFeatureAuraReminder({aura:fixture.aura,priorNimbusTargets:["enemy"],
+    auraItem:{id:"other-aura",metadata:{[CLASS_FEATURE_AURA_META_KEY]:{triggerRuntime:initial.runtime}}},
+    desiredTargetIds:desired,initiativeState:{order:["paladin","enemy"],current:1,round:1},
+    itemsById:new Map(fixture.items.map(t=>[t.id,t])),areaPosition:{x:0,y:0},now:2});
+  assert.equal(duplicate.notices.length,0);
+  assert.equal(duplicate.newActivations.length,0);
+  assert.equal(turnStart.newActivations[0].resolution, "manual-effect");
+  const [notice]=turnStart.notices;
+  assert.equal(notice.resolution.mode,"manual-damage");
+  assert.equal(notice.resolution.activation.resolutionData.suggestedAmount,10);
+  const zone={id:"sacred-cloud-aura",metadata:{[CLASS_FEATURE_AURA_META_KEY]:{triggerRuntime:turnStart.runtime}}};
+  for (const [defense,hp] of [["resistances",25],["immunities",30],["vulnerabilities",10],["",20]]) {
+    const target=token("enemy","enemy");
+    Object.assign(target.metadata[META_KEY],{hp:30,hpMax:30,initiativeCard:{damageDefenses:defense?{[defense]:["radiant"]}:{}}});
+    const resolve=()=>buildReminderResolutionPlan({notice,items:[zone,target,fixture.items[0]],outcome:"confirmed",damageRoll:10});
+    const result=resolve();
+    assert.equal(result.status,"ready");
+    assert.equal(result.hpChange?.after ?? 30,hp);
+    assert.ok(result.sideEffects.some(op=>op.type==="reminder:consume-zone-activation"));
+    const consumed=buildReminderResolutionPlan({notice,items:[target,fixture.items[0]],outcome:"confirmed",damageRoll:10});
+    assert.equal(consumed.status,"stale");
+  }
   assert.deepEqual(fixture.items, before);
 });
 
@@ -579,4 +604,17 @@ test("CF-B01D: Tocco Purificatore 0 / 1 / 2+ selection model and modal contract 
   assert.ok(!choosePurifyingSpellCode.includes("window.prompt"), "Purifying Touch workflow must not use window.prompt");
   assert.ok(!choosePurifyingSpellCode.includes("prompt("), "Purifying Touch workflow must not use prompt()");
   assert.ok(choosePurifyingSpellCode.includes("showPurifyingSpellSelectionModal"), "Purifying Touch must use custom modal overlay");
+});
+
+test("P5d · Nube Sacra dà vantaggio ai TS contro la magia di immondi e non morti",async()=>{
+  const {nimbusSaveNote}=await import("../src/paladinWard.js");
+  const fixture=auraFixture(feature(SACRED_CLOUD),20);
+  const [paladin,other,,source]=fixture.items;
+  for (const type of ["fiend","non morto"]) {
+    source.metadata[META_KEY].creatureType=type;
+    assert.match(nimbusSaveNote(paladin,source),/Vantaggio/);
+    assert.equal(nimbusSaveNote(other,source),"");
+  }
+  source.metadata[META_KEY].creatureType="fey";
+  assert.equal(nimbusSaveNote(paladin,source),"");
 });

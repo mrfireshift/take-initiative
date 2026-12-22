@@ -46,6 +46,7 @@ import { CRUSHER_CRITICAL_CONDITION, FEATS_FIELD, SLASHER_CRITICAL_CONDITION, sa
 import { getSpellDefinition } from "./spells-srd.js";
 import { spellCanBeReadied } from "./spellCastPhaseCore.js";
 import { buildSpellApplicationIntent, buildSpellApplicationPlan } from "./spellApplicationPlanCore.js";
+import { turnedActionBlock } from "./paladinTurning.js";
 import { planSpellCastCost } from "./spellSlotSpendCore.js";
 import { buildSpellCausality } from "./combatLogCausalityCore.js";
 import { withSpellCastCost } from "./spellCastRecordCore.js";
@@ -170,6 +171,8 @@ export function pcTurnActionTurnBlocker({ sourceItem = null, turnState = null } 
 export function pcTurnActionBlocker({ commanderId = "", kind = "", sourceItem = null, turnState = null, targetItem = null, mode = "", stealth = null, camouflage = false,
   fortitude = null } = {}) {
   if (!LABELS[kind]) return "Azione non valida.";
+  const turned=turnedActionBlock(sourceItem,turnState,kind);
+  if (turned) return turned;
   const turn = pcTurnActionTurnBlocker({ sourceItem, turnState });
   const bond=commanderId && companionOf(sourceItem?.metadata?.[META_KEY]);
   if (turn && !(bond && (["dash","disengage","help"].includes(kind) ||

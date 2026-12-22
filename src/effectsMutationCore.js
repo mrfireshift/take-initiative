@@ -1,3 +1,4 @@
+import { wardBlocks } from "./paladinWard.js";
 import { STORM } from "./runeKnight.js";
 import { astralForm } from "./monkOptions.js";
 import {
@@ -99,7 +100,8 @@ function magicalConditionApplication(options = {}) {
     || type === "spell-effect";
 }
 
-function conditionBlockedByImmunity(state, conditionName, options = {}) {
+function conditionBlockedByImmunity(state, conditionName, options = {}, states) {
+  if (wardBlocks(state.purity,state.conditions,states?.get(options.sourceId)?.wardSource,conditionName)) return true;
   if (state.diseaseImmune && isDiseaseInstance(options)) return true;
   const name = conditionKey(conditionName);
   if (!name) return false;
@@ -135,6 +137,8 @@ function normalizeState(item) {
       ? clone(item.concentrations)
       : {},
     conditions: Array.isArray(item?.conditions) ? clone(item.conditions) : [],
+    ...(item?.purity ? {purity:true} : {}),
+    ...(item?.wardSource ? {wardSource:true} : {}),
     ...(item?.diseaseImmune ? { diseaseImmune:true } : {}),
     ...(Array.isArray(item?.conditionImmunities) && item.conditionImmunities.length
       ? { conditionImmunities: clone(item.conditionImmunities) } : {}),
@@ -401,11 +405,11 @@ function conditionInstance(operation, targetId, instanceId, conditionName, overr
   return instance;
 }
 
-function appendCondition(state, operation, targetId) {
+function appendCondition(state, operation, targetId, states) {
   if (conditionBlockedByImmunity(
     state,
     operation?.conditionName,
-    operation?.options || {},
+    operation?.options || {}, states,
   )) return;
   const instanceId = String(operation?.instanceIds?.[targetId] || "").trim();
   const instance = conditionInstance(operation, targetId, instanceId, operation.conditionName);
@@ -1896,7 +1900,7 @@ function applyOperation(states, operation, options = {}, context = {}) {
     case "condition:add":
       for (const targetId of targetIds) {
         const state = states.get(targetId);
-        if (state) appendCondition(state, operation, targetId);
+        if (state) appendCondition(state, operation, targetId, states);
       }
       break;
     case "condition:add-instances": {
@@ -1913,7 +1917,7 @@ function applyOperation(states, operation, options = {}, context = {}) {
           if (conditionBlockedByImmunity(
             state,
             instance?.condition || instance?.name,
-            instance,
+            instance, states,
           )) continue;
           state.conditions.push(clone(instance));
           known.add(id);
@@ -1971,7 +1975,7 @@ function applyOperation(states, operation, options = {}, context = {}) {
         if (customIndexes.length >= maxCustom) {
           state.conditions.splice(customIndexes[customIndexes.length - 1], 1);
         }
-        appendCondition(state, customOperation, targetId);
+        appendCondition(state, customOperation, targetId, states);
       }
       break;
     }
@@ -1987,7 +1991,7 @@ function applyOperation(states, operation, options = {}, context = {}) {
             conditionKey(instance) !== conditionKey(operation.conditionName)
           );
         } else {
-          appendCondition(state, operation, targetId);
+          appendCondition(state, operation, targetId, states);
         }
       }
       break;

@@ -2,6 +2,8 @@ import { renewalState, pushAway } from "./warlockCombat.js";
 import { warlockPact } from "./warlockPact.js";
 import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
+import { NIMBUS } from "./paladinAura.js";
+import { turnsCreatures, checkTurnedTargets } from "./paladinTurning.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
 import { layOnHandsRemovals } from "./paladinCleanse.js";
 import { DIVINE_SENSE, divinePresence, paladinTargetType } from "./paladinSense.js";
@@ -486,6 +488,7 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
   if (feature.id===ZEALOUS && validItems.some(item=>conditionInstancesForMeta(item.metadata?.[META_KEY])
     .some(c=>c.active!==false && c.condition==="Assordato")))
     throw new Error("Escludi chi è Assordato e chi non può sentirti.");
+  checkTurnedTargets(feature.id,validItems);
   const valid = validItems.map((entry) => entry.id);
   if (!valid.length) throw classFeatureError("target-required");
   if (targeting.maxTargets !== null && valid.length > targeting.maxTargets) {
@@ -3494,7 +3497,7 @@ export async function activateClassFeature({
     const meta=sourceItem.metadata[META_KEY];
     if (!Number.isFinite(meta.hp) || !(meta.hpMax>0)) throw new Error("Inserisci i PF del Ranger.");
   }
-  if (presence || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -3522,7 +3525,7 @@ export async function activateClassFeature({
       return {mutation};
     }
     const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
-    if (pcAttackTargetConditionImmune(target,"Spaventato")) throw new Error("Bersaglio immune alla paura.");
+    if (pcAttackTargetConditionImmune(target,"Spaventato",sourceItem)) throw new Error("Bersaglio immune alla paura.");
   }
   if (feature.id===PROTECTORS && turnState.turnKey) {
     if (initiativeTurnCreatureId(turnState.state)!==sourceId) throw new Error("Protettori solo nel tuo turno.");
@@ -3540,7 +3543,7 @@ export async function activateClassFeature({
     }
     const [target]=await OBR.scene.items.getItems(resolvedTargetIds);
     const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
-    resistedTwist=twistSave==="passed" || pcAttackTargetConditionImmune(target,choiceId==="spaventato"?"Spaventato":"Affascinato");
+    resistedTwist=twistSave==="passed" || pcAttackTargetConditionImmune(target,choiceId==="spaventato"?"Spaventato":"Affascinato",sourceItem);
     if (resistedTwist) {
       feature={...feature,choiceOptions:[],effectPlan:null,trackingMode:"instant",duration:{rounds:null}};
       choiceId="";
@@ -3559,7 +3562,7 @@ export async function activateClassFeature({
     }
     if (!panacheFailed && choiceId==="non-ostile") {
       const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
-      panacheFailed=pcAttackTargetConditionImmune(target,"Affascinato");
+      panacheFailed=pcAttackTargetConditionImmune(target,"Affascinato",sourceItem);
     }
     if (panacheFailed) {
       feature={...feature,choiceOptions:[],effectPlan:null,trackingMode:"instant",duration:{rounds:null}};

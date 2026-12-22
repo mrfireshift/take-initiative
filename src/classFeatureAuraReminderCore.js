@@ -75,6 +75,7 @@ export function planClassFeatureAuraReminder({
   aura = null,
   auraItem = null,
   desiredTargetIds = [],
+  priorNimbusTargets = [],
   initiativeState = null,
   itemsById = new Map(),
   areaPosition = null,
@@ -109,6 +110,7 @@ export function planClassFeatureAuraReminder({
     candidateIds: uniqueIds([...desiredTargetIds, ...previousRuntime.memberIds]),
     reactionUsed,
   });
+  if (priorNimbusTargets.length) suppressedTargetIdsByTrigger["nube-sacra-danni-inizio-turno"]=priorNimbusTargets;
   const triggerPlan = planSpellZoneTriggers({
     rule: {
       triggerPolicy,
