@@ -1347,3 +1347,29 @@ for(const species of ["lucertoloide","lucertoloide-multiverso"]) for(const outco
     assert.equal(meta("ghoul").hp,outcome==="miss"?30:24);
   });
 }
+
+for(const skip of [true,false]) test("D2 · due spinte, una sola spesa e scelta dopo il movimento · "+(skip?"rinuncia":"conferma"),async()=>{
+  const {PSI,POWER,STRIKE,ADEPT,DICE}=await import("../src/psiWarrior.js");
+  Object.assign(meta("aria").initiativeCard,{characterBuild:[{classId:"guerriero",level:8,subclassId:PSI}],
+    abilityModifiers:{int:3,str:3,dex:2},classFeaturesConfigured:true,enabledClassFeatureIds:[POWER,STRIKE,ADEPT],
+    feats:[{id:"adepto-marziale",choice:{optionIds:["attacco-con-spinta","attacco-preciso"]}}]});
+  sceneItems[1].position={x:100,y:0};
+  const attackInstanceId="combined-"+skip;
+  const request={attackInstanceId,activations:[
+    {id:STRIKE,type:"force",amount:4,choice:"push",saveOutcome:"failed"},
+    {id:"talento-adepto-marziale-attacco-con-spinta",amount:3,type:"slashing",saveOutcome:"failed",pushMeters:3}]};
+  const result=await attack(request);
+  assert.equal(result.secondPush,true);
+  const position=()=>sceneItems.find(i=>i.id==="ghoul").position;
+  const complete=point=>runtime.completePcPush({sourceId:"aria",attackInstanceId,position:point});
+  const destination={x:500,y:0};
+  assert.equal(position().x,300);
+  await assert.rejects(complete({x:600,y:0}),/3 m/);
+  await complete(skip?null:destination);
+  assert.equal(position().x,skip?300:500);
+  await assert.rejects(complete(destination));
+  assert.equal((await attack(request)).duplicate,true);
+  assert.equal(meta("ghoul").hp,6);
+  assert.equal(meta("aria").classFeatureState.resources[DICE].current,5);
+  assert.equal(posted.length,1);
+});

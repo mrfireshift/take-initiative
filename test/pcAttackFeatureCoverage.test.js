@@ -652,3 +652,19 @@ test("D1 · sei destinazioni, conferma delle ombre e passeggero di primavera",()
     }
   }
 });
+
+test("D2 · portata del dado e Dispersione già pagata o risolta al tavolo",()=>{
+  const psychic=choiceCase("D2",0);
+  assert.equal(psychic.form.kind,"choice");
+  for(const value of [0,13,1.5]) assert.ok(psychic.send({value}).error);
+  assert.equal(psychic.send({value:4}).cell.meters,12);
+  const external=choiceCase("D2",1);
+  assert.ok(external.send().error);
+  assert.equal(external.send({external:true}).params.externalDispersal,true);
+  const pending={id:"paid",effectId:external.feature.id};
+  const paid=choiceCase("D2",1,{meta:{conditions:{instances:[pending]}},reaction:{used:true,inCombat:true}});
+  assert.equal(paid.send().params.expectedDispersal,"paid");
+  assert.equal(paid.send().params.externalDispersal,false);
+  for(const {card,feature} of [psychic,paid])
+    assert.equal(pcAttackFeatureEntries(card).find(e=>e.featureId===feature.id)?.mode,"activate");
+});

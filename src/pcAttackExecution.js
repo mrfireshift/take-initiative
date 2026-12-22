@@ -329,6 +329,38 @@ export function createPcAttackRuntime({
     }
     if(spiritContext) appendVengeance(plan,scope.item,reactors,attack);
   }
+  // The first push and the hit have already committed. Only the matching live draft may move again.
+  async function completePcPush({sourceId,attackInstanceId,position}) {
+    const draft=drafts.get(attackInstanceId),pending=draft?.plan.secondPush;
+    if(!pending || pending.sourceId!==sourceId || !draft.result?.secondPush || busy.has(sourceId))
+      throw new Error("Seconda spinta non disponibile.");
+    if(!position) {delete draft.result.secondPush;return;}
+    busy.add(sourceId);
+    try {
+      const scope=await session(sourceId);
+      const {targetId,origin,turn}=pending;
+      const [[target],dpi,scale]=await Promise.all([api.scene.items.getItems([targetId]),api.scene.grid.getDpi(),api.scene.grid.getScale()]);
+      if(!scope.isCurrent() || scope.epoch!==draft.options.sceneEpoch || scope.scene.sceneIdentity!==draft.options.sceneIdentity ||
+        currentInitiativeTurnKey(scope.turnState)!==turn || !isBossActionCreature(target) ||
+        target.position?.x!==origin.x || target.position?.y!==origin.y)
+        throw new Error("Turno o posizione cambiati. Seconda spinta annullata.");
+      const cells=spellAreaGridCells({value:3,unit:"m"},scale.parsed);
+      if(![position.x,position.y].every(Number.isFinite) ||
+        !classFeatureTargetWithinRange({position:target.position,size:1},{position,size:1},cells,dpi))
+        throw new Error("Spinta Telecinetica fino a 3 m.");
+      const commandId=attackInstanceId+":thrust",label="Adepto Telecinetico · seconda spinta";
+      const result=await runMutation([],{
+        commandId,correlationId:attackInstanceId,sourceId,targetIds:[targetId],kind:"class-feature",label,
+        sceneIdentity:scope.scene.sceneIdentity,sceneEpoch:scope.epoch,
+        ...(turn?{sceneMetadataPreconditions:["round","current"].map(field=>({key:ID+"/state",field,value:scope.turnState[field]}))}:{}),
+        sideEffects:[{type:"token:teleport",targetId,position,skipAnimation:true,operationId:commandId}],
+        history:{kind:"class-feature",label,payload:{attackInstanceId}}
+      });
+      requireApplied(result);
+      delete draft.result.secondPush;
+    } finally {busy.delete(sourceId);}
+  }
+
   async function executePcAttack(request={}) {
     const {sourceId,actionId,targetId}=request;
     if(busy.has(sourceId)) throw new Error("Registrazione già in corso.");
@@ -454,14 +486,12 @@ export function createPcAttackRuntime({
           if (!scope.isCurrent()) throw new Error("Scena cambiata. Riapri l’attacco.");
           const distance=reactionDistanceFunction({dpi,scale})(scope.item,targetItem);
           if (!Number.isFinite(distance) || distance>9) throw new Error("Colpo Psionico richiede un bersaglio entro 9 m.");
-          if (strike.choice==="push" && strike.saveOutcome==="failed") {
+          if (strike.choice==="push" && strike.saveOutcome==="failed" && !request.activations.some(a=>a.pushMeters)) {
             const {x,y}=strike.position||{};
             const cells=spellAreaGridCells({value:3,unit:"m"},scale.parsed);
             if (![x,y].every(Number.isFinite) || !classFeatureTargetWithinRange(
               {position:targetItem.position,size:1},{position:{x,y},size:1},cells,dpi))
               throw new Error("Spinta Telecinetica fino a 3 m.");
-            if (request.activations.some(a=>a.pushMeters))
-              throw new Error("Per due spinte sullo stesso colpo, esegui la seconda dalla scheda.");
             plan.options.sideEffects=[...(plan.options.sideEffects||[]),{type:"token:teleport",targetId,
               position:{x,y},skipAnimation:true,operationId:attackInstanceId}];
           }
@@ -473,7 +503,12 @@ export function createPcAttackRuntime({
           if(!scope.isCurrent()) throw new Error("Scena cambiata. Riapri l’attacco.");
           const move=hand ? pushAway({source:scope.item,target:targetItem,meters,dpi,scale},4.5)
             : repellingMove({source:scope.item,target:targetItem,meters,dpi,scale,activations:plan.causality.activations});
-          if(move) plan.options.sideEffects=[...(plan.options.sideEffects || []),{...move,operationId:attackInstanceId}];
+          if(move) {
+            plan.options.sideEffects=[...(plan.options.sideEffects || []),{...move,operationId:attackInstanceId}];
+            if(strike?.choice==="push" && strike.saveOutcome==="failed") {
+              plan.secondPush={sourceId,targetId,origin:move.position,turn:currentInitiativeTurnKey(scope.turnState)};
+            }
+          }
         }
         spendSmiteSlots(scope.item,plan,request.castWithoutSlot===true);
         spendSpellCastSlot(scope.item,plan,request.castWithoutSlot===true);
@@ -659,6 +694,7 @@ export function createPcAttackRuntime({
         catch(error) {warnings.push(String(error?.message || error));}
       }
       draft.result={...result,attackInstanceId,outcome:request.outcome,damageComponents:plan.damageComponents,warnings,
+        ...(plan.secondPush && !result.duplicate?{secondPush:true}:{}),
         riders:structuredClone(plan.causality.riders || []),extras:structuredClone(plan.causality.extras || []),
         activations:structuredClone(plan.causality.activations || []),
         ...(plan.causality.vampiricBite?{vampiricBite:{...plan.causality.vampiricBite}}:{}),
@@ -1062,7 +1098,7 @@ export function createPcAttackRuntime({
       return {magical:magical===true};
     } finally {busy.delete(sourceId);}
   }
-  return {getPcAttackPresentation,executePcAttack,endQuiveringPalm,executePcAttackArea,getPcAttackNearby,executePcManeuver,executePcTurnAction,endPcGrapple,pinPcGrapple,
+  return {getPcAttackPresentation,executePcAttack,completePcPush,endQuiveringPalm,executePcAttackArea,getPcAttackNearby,executePcManeuver,executePcTurnAction,endPcGrapple,pinPcGrapple,
     executePcAttackSpellTeleport,setPcAttackActionMagical,executePcReadiedSpell,executePcNoOpportunity};
 }
 const runtime=createPcAttackRuntime();

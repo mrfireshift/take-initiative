@@ -895,7 +895,8 @@ export const placeTargetIds = async (sourceId, featureId) => {
 // A feature used at a point chosen on the map (place). The leap moves the token there, the swarm carries a creature (push) or
 // the Ranger (step), in one command that Undo puts back; the spirit waits there until it bursts (burstPlacedFeature). mark and
 // cube only show their clips: at that point, or across the cube drawn there (area: the area tool's preview).
-export async function placeClassFeatureVisual({ sourceId, featureId, position, area = null, targetIds = [], manualSpeed, trackOnly=false, prone=false, externalDispersal=false } = {}) {
+export async function placeClassFeatureVisual({ sourceId, featureId, position, area = null, targetIds = [], manualSpeed, trackOnly=false, prone=false, externalDispersal=false, sceneEpoch:requestedEpoch, expectedDispersal, expectedTurn } = {}) {
+  if (requestedEpoch!==undefined && !isCurrentSceneEpoch(requestedEpoch)) throw new Error("Scena cambiata.");
   const score = directionFor(featureId);
   if (!score?.place) throw new Error("Questa capacità non ha un punto da scegliere.");
   const cube = score.place === "cube" ? cubePreview(area || {}) : null;
@@ -957,6 +958,9 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
     if (!getEnabledClassFeatures(meta.initiativeCard || {}).some(f=>f.id===featureId))
       throw new Error("Dispersione Brulicante non disponibile.");
     const pending=pills.find(c=>c.effectId===featureId && c.active!==false);
+    if ((expectedTurn!==undefined && turn.turnKey!==expectedTurn)
+      || (expectedDispersal!==undefined && expectedDispersal!==(pending?.id || "")))
+      throw new Error("Reazione cambiata. Verifica la Dispersione.");
     if (hasEffectiveCondition(pills,"Accecato") || astralState(sourceItem).blocked)
       throw new Error("Devi poter vedere la destinazione e agire.");
     const cells=spellAreaGridCells({value:9,unit:"m"},scale.parsed);
@@ -3139,6 +3143,7 @@ export async function activateClassFeature({
   renewInstanceId = "",
   weaponId = "",
   requireInactive = false,
+  expectedTurn,
   expectedSamurai,
   expectedWhisperCost,
   checkTotal,
@@ -3332,7 +3337,7 @@ export async function activateClassFeature({
   if (feature.id===PSI_TELEPORT) feature={...feature,speciesTeleport:psychicDestination(profile,value)};
   // A species teleport: its destination is picked on the map first (the card), whoever calls.
   if (feature.speciesTeleport) {
-    return applySpeciesTeleportResolved({ feature, sourceItem, profile, targetIds, position, sceneEpoch: originEpoch });
+    return applySpeciesTeleportResolved({ feature, sourceItem, profile, targetIds, position, sceneEpoch: originEpoch, expectedTurn });
   }
   // A species trait that changes hit points (Shifting excepted: its pill goes on below, with its temporary HP).
   if (feature.hpTrait && feature.hpTrait.kind !== SPECIES_HP_TRAIT_KINDS.SHIFT) {

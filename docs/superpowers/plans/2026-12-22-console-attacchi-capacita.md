@@ -454,9 +454,11 @@ Per verificare anche Collera della Natura, Abiurare Nemico, Scacciare gli Infede
 
 **Prove** `rogueSoulknife.test.js`, `rangerSwarm.test.js`.
 
-- [ ] **Prima della modifica** — Teletrasporto Psichico richiede il dado prima della scelta. Per Dispersione Brulicante verificare sia la reazione sospesa sia una reazione già completata.
-- [ ] **Intervento** — Calcolare la portata con psychicDestination. Riutilizzare il selettore di D1. Per il Ranger collegare la destinazione alla reazione esistente distinguendo ciò che è già stato pagato.
-- [ ] **Verifica e commit D2** — Rifiutare dado fuori intervallo e destinazione scaduta. Annullare la sola scelta non restituisce né ripaga una reazione già applicata. Il completamento non riduce di nuovo il danno. Includere la prova delle due spinte descritta nella [chiusura](#chiusura).
+- [x] **Prima della modifica** — Teletrasporto Psichico richiede il dado prima della scelta. Per Dispersione Brulicante verificare sia la reazione sospesa sia una reazione già completata.
+- [x] **Intervento** — Calcolare la portata con psychicDestination. Riutilizzare il selettore di D1. Per il Ranger collegare la destinazione alla reazione esistente distinguendo ciò che è già stato pagato.
+- [x] **Verifica e commit D2** — Rifiutare dado fuori intervallo e destinazione scaduta. Annullare la sola scelta non restituisce né ripaga una reazione già applicata. Il completamento non riduce di nuovo il danno. Includere la prova delle due spinte descritta nella [chiusura](#chiusura).
+
+**Esito** — 433 test mirati per versione. Destinazione vincolata al dado e all’istanza della reazione, con prova delle due spinte sullo stesso colpo. La seconda spinta ha un comando separato dopo il movimento e può essere annullata senza ripetere il danno. Suite complete su Owlbear e VTT (8458 e 8466 superati). Entrambe le build riuscite.
 
 ### D3 · Recuperare prove e mancati del Ladro · 2 voci
 

@@ -53,6 +53,7 @@ const sdkStub = {
   room: { id: "damage-reaction-room", getMetadata: async () => ({}) },
   scene: {
     isReady: async () => sceneState.ready,
+    grid:{getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})},
     onReadyChange(listener) {
       readyListeners.add(listener);
       return () => readyListeners.delete(listener);
@@ -62,6 +63,7 @@ const sdkStub = {
       sceneState.metadata = { ...sceneState.metadata, ...clone(update) };
     },
     items: {
+      getItemBounds:async()=>null,
       getItems: async (predicateOrIds) => {
         if (!predicateOrIds) return currentItems();
         if (Array.isArray(predicateOrIds)) return currentItems(predicateOrIds);
@@ -509,4 +511,22 @@ for(const species of ["goliath","goliath-multiverso","hadozee"]) test("C5 · "+s
   await undoLast();
   assert.equal(meta("vex").hp,30);
   assert.deepEqual(pills("vex"),[]);
+});
+
+test("D2 · completamento della sola Dispersione sospesa senza secondo danno o spesa",async()=>{
+  const {placeClassFeatureVisual}=await import("../src/classFeatureRuntime.js");
+  const subclassId="ranger-custode-degli-sciami",featureId=subclassId+"-dispersione-brulicante",pool=featureId+"-usi";
+  await resetScene([token("goblin",7,7,{attitude:"enemy",initiativeCard:goblinCard}),token("r",30,30,{attitude:"pc",
+    initiativeCard:{characterBuild:[{classId:"ranger",level:15,subclassId}]}})]);
+  await attack("r",11,[{reactionId:"swarming-dispersal",reactorId:"r",reactorName:"r",featureId}]);
+  const move=expectedDispersal=>placeClassFeatureVisual({sourceId:"r",featureId,position:{x:200,y:0},expectedDispersal});
+  const pending=meta("r").conditions.instances.find(c=>c.effectId===featureId);
+  const uses=()=>meta("r").classFeatureState.resources[pool].current;
+  const before=uses();
+  await assert.rejects(move("old"),/cambiata/);
+  await move(pending.id);
+  await assert.rejects(move(pending.id));
+  assert.deepEqual(pills("r"),["Reazione usata"]);
+  assert.equal(uses(),before);
+  assert.equal(meta("r").hp,25);
 });

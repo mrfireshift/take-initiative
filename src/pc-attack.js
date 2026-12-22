@@ -2319,7 +2319,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(drawing || !current()) return null;
     const requestId=createSpellAreaPlacementRequestId();
     drawing=requestId;renderMinimized();
-    setStatus("Scegli una casella libera e visibile entro "+cell.meters+" m. Esc annulla.");
+    setStatus(cell.prompt || "Scegli una casella libera e visibile entro "+cell.meters+" m. Esc annulla.");
     const height=await foldConsole(true);
     try {
       if(!current() || drawing!==requestId) return null;
@@ -4663,7 +4663,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       }
     }
     const thrust=request.activations?.find(a=>a.id===STRIKE && a.choice==="push" && a.saveOutcome==="failed");
-    if (thrust) {
+    if (thrust && !request.activations.some(a=>a.pushMeters)) {
       const requestId=createSpellAreaPlacementRequestId();
       drawing=requestId;renderMinimized();
       setStatus("Spinta Telecinetica · scegli la destinazione entro 3 m. Esc annulla l’attacco.");
@@ -4684,6 +4684,18 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const missVisual=draft.missVisual;
     const result=await runtime.executePcAttack(request);
     if(!lifecycle.isCurrent(operation)) return;
+    if(result.secondPush && !result.duplicate) {
+      let note;
+      try {
+        const point=await chooseFeatureCell(request.targetId,{ruleId:speciesTeleportRuleId({speciesTeleport:{rangeFeet:10}}),meters:3,
+          prompt:"Adepto Telecinetico · seconda spinta entro 3 m. Esc conserva il colpo e la prima spinta."},()=>lifecycle.isCurrent(operation));
+        if(!lifecycle.isCurrent(operation)) return;
+        await runtime.completePcPush({sourceId:request.sourceId,attackInstanceId:request.attackInstanceId,position:point});
+        note=point?"Seconda spinta registrata.":"Seconda spinta annullata.";
+      } catch(error) { note="Colpo registrato. "+error.message; }
+      if(!lifecycle.isCurrent(operation)) return;
+      result.followUps=[...(result.followUps || []),note];
+    }
     if(counter && result.counterSave) {
       await api.broadcast.sendMessage(COUNTER_CHANNEL,{...counter,result:result.counterSave},{destination:"LOCAL"});
       closeConsole(false);

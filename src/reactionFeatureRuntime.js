@@ -175,7 +175,7 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
     const appliedAt=reactionAppliedAt(initiativeState);
     operations.push({type:"condition:add",targetIds:[id],conditionName:"Dispersione Brulicante",
       instanceIds:{[id]:opId+":step"},options:{type:"automatic",effectId:DISPERSE,sourceId:id,sourceName:name,
-        manualRemoval:true,appliedAt,effectDetail:"Scegli subito una casella libera visibile entro 9 m dalla scheda del Ranger.",
+        manualRemoval:true,appliedAt,effectDetail:"Scegli subito una casella libera visibile entro 9 m da Capacità in Attacchi o dalla scheda del Ranger.",
         expiry:appliedAt.actorId?{mode:"turn-end",actorId:appliedAt.actorId,actor:"source",remaining:1}:{mode:"manual"}}});
   }
   if (Number.isInteger(entry.effect?.perSlotLevel)) {
