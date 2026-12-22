@@ -2074,7 +2074,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   let inspection=null;
   const featureForm=entry=>pcAttackFeatureForm(getClassFeatureDefinition(entry.featureId),presentation?.featureState || {},
     {sourceId,inspection,values:featureValues.get(entry.featureId) || {},turnState:presentation?.turnState,
-      creatures:presentation?.targets,meta:presentation?.item?.metadata?.[META_KEY],selectedItems,
+      item:presentation?.item,creatures:presentation?.targets,meta:presentation?.item?.metadata?.[META_KEY],selectedItems,
       grantSpell:featureValues.get(entry.featureId)?.grantSpell,card:presentation?.item?.metadata?.[META_KEY]?.initiativeCard,
       resources:presentation?.item?.metadata?.[META_KEY]?.classFeatureState?.resources,
       canCamouflage:canCamouflage(presentation?.item),characterBuild:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild || [],

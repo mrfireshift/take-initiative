@@ -396,3 +396,37 @@ for(const [index,row] of audit.filter(r=>r.lot==="B3").entries()) test("B3 · "+
   assert.ok(pcAttackFeatureForm(ready,{resources:{[row.featureId]:[{current:0}]}},{card}).disabledReason);
   if(!index) assert.match(form.note,/distrutti/);
 });
+
+test("B4 · Potenza offre Enorme solo con Colosso Runico e termina l’istanza attiva",async()=>{
+  const {GIANT,COLOSSUS}=await import("../src/runeKnight.js");
+  const base=choiceCase("B4",1);
+  assert.ok(base.send({choiceId:"huge"}).error);
+  assert.equal(base.send({choiceId:"large"}).params.choiceId,"large");
+  assert.equal(choiceCase("B4",1,{}, {enabledIds:[COLOSSUS]}).send({choiceId:"huge"}).params.choiceId,"huge");
+  assert.deepEqual(choiceCase("B4",1,{}, {active:{[GIANT]:[{instanceId:"g"}]}}).send().args,["pg","g"]);
+});
+
+test("B4 · attivazione, Presagio su sé o un singolo soggetto e reazione consumata",async()=>{
+  const {STORM}=await import("../src/runeKnight.js");
+  const active={active:{[STORM]:[{instanceId:"r"}]}};
+  assert.equal(choiceCase("B4",0).send().fn,"activateClassFeature");
+  const {send}=choiceCase("B4",0,{},active);
+  assert.ok(send().error);
+  assert.ok(send({omen:"vantaggio"},["a","b"]).error);
+  assert.deepEqual(send({omen:"vantaggio"},[]).args,["pg","pg","vantaggio"]);
+  assert.deepEqual(send({omen:"svantaggio"}).args,["pg","t","svantaggio"]);
+  assert.ok(choiceCase("B4",0,{reaction:{used:true,inCombat:true}},active).send({omen:"vantaggio"}).error);
+});
+
+test("B4 · luce dello Scudo distinta dal danno di reazione",async()=>{
+  const {LIGHT_OFF}=await import("../src/monkOptions.js");
+  const reaction={used:true,inCombat:true};
+  const {send}=choiceCase("B4",2,{reaction});
+  assert.equal(send({shield:"light"}).fn,"toggleSunShield");
+  assert.ok(send({shield:"react"}).error);
+  assert.deepEqual(choiceCase("B4",2,{reaction:{inCombat:true}}).send({shield:"react"}).args,["pg","t"]);
+  const item={metadata:{"com.thebigpicture.initiative/meta":{conditions:[{name:LIGHT_OFF}]}}};
+  const off=choiceCase("B4",2,{item});
+  assert.ok(off.send({shield:"react"}).error);
+  assert.match(off.form.fields[0].options[1].label,/Riaccendi/);
+});

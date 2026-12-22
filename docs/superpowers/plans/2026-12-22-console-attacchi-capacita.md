@@ -256,9 +256,11 @@ Build Owlbear e VTT riuscite, con avvisi di Vite sugli import e sulle dimensioni
 
 **Prove** `runeKnight.test.js`, `monkSun.test.js`.
 
-- [ ] **Prima della modifica** — Potenza del Gigante offre Enorme solo con Colosso Runico. Runa delle Tempeste attiva permette Presagio. Scudo Solare richiede una modalità luce distinta dalla reazione.
-- [ ] **Intervento** — Inviare choiceId large o huge, useStormOmen per soggetto e segno, toggleSunShield per Spegni o Riaccendi. Preservare il comando di attivazione della runa.
-- [ ] **Verifica e commit B4** — Verificare spazio ridotto, selezione multipla vietata per Presagio e cambio della luce senza consumo della reazione.
+- [x] **Prima della modifica** — Potenza del Gigante offre Enorme solo con Colosso Runico. Runa delle Tempeste attiva permette Presagio. Scudo Solare richiede una modalità luce distinta dalla reazione.
+- [x] **Intervento** — Inviare choiceId large o huge, useStormOmen per soggetto e segno, toggleSunShield per Spegni o Riaccendi. Preservare il comando di attivazione della runa.
+- [x] **Verifica e commit B4** — Verificare spazio ridotto, selezione multipla vietata per Presagio e cambio della luce senza consumo della reazione.
+
+**Esito** — 177 prove mirate per host, compresi spazio ridotto, selezione singola per Presagio, reazione già usata e alternanza della luce. Suite complete senza errori (8.358 su Owlbear, 8.366 su VTT) e build riuscite.
 
 ### B5 · Frusta d’Acqua e Pugno dell’Aria Inviolabile · 2 voci
 
