@@ -228,3 +228,13 @@ test("L10 · dopo Colpi Guidati falliti, Colpo di Fortuna conserva il dado anche
     }
   }
 });
+
+test("B9 · niente addebito se un destinatario è sparito o il primo uso risulta già speso",async()=>{
+  await scene(3);
+  await assert.rejects(link(["t","uscito"],3),/bersagl|destinatar/i);
+  assert.equal(current(whispers+"-usi"),1);
+  await scene(3,[],{[whispers+"-usi"]:{current:0}});
+  await assert.rejects(runtime.activateClassFeature({sourceId:"r",featureId:whispers,targetIds:["t"],value:3,
+    expectedWhisperCost:0}),/costo/i);
+  assert.equal(current(),4);
+});

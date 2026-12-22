@@ -492,6 +492,8 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
     throw classFeatureError("target-too-many", "", targeting.maxTargets);
   }
 
+  if((feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
+    && resolvedIds.some(id=>!valid.includes(id))) throw new Error("Un bersaglio non è più disponibile. Ricontrolla la selezione.");
   if (targeting.rangeMeters) {
     const [dpiValue, scale, sourceBounds, targetBounds] = await Promise.all([
       OBR.scene.grid.getDpi().catch(() => 1),
@@ -2903,6 +2905,7 @@ export async function useMercy(request) {
     if(!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
   }
   const {amount,removals,ki,next} = mercyPlan(source,target,turn,request);
+  if(request.expectedKi!==undefined && ki!==request.expectedKi) throw new Error("Il costo della cura è cambiato. Controlla la Raffica.");
   const feature = getClassFeatureDefinition(featureId);
   const eventId = classFeatureStateOperationId("mercy");
   const operations = [];
@@ -2942,9 +2945,10 @@ async function sunShieldContext(sourceId,targetId) {
   return {source,target,turn,options:{sceneEpoch,kind:"class-feature",label:"Scudo Solare",targetIds:ids}};
 }
 
-export async function toggleSunShield(sourceId) {
+export async function toggleSunShield(sourceId,{expectedOff}={}) {
   const {source,turn,options} = await sunShieldContext(sourceId);
   const off = sunShieldOff(source);
+  if(expectedOff!==undefined && !!off!==expectedOff) throw new Error("La luce è già cambiata. Controlla lo Scudo Solare.");
   const bonus = monkBonusPlan(source,turn,SHIELD);
   if (bonus?.reason) throw new Error(bonus.reason);
   const meta = source.metadata[META_KEY];
@@ -3105,6 +3109,7 @@ export async function activateClassFeature({
   renewInstanceId = "",
   weaponId = "",
   requireInactive = false,
+  expectedWhisperCost,
   checkTotal,
   armorRecipient,
   sourceId,
@@ -3183,6 +3188,10 @@ export async function activateClassFeature({
     const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
     if (feature.id===PSYCHIC_WHISPERS && hasEffectiveCondition(conditionInstancesForMeta(sourceItem.metadata?.[META_KEY]),"Accecato"))
       throw new Error("Devi poter vedere i destinatari.");
+    if(feature.id===PSYCHIC_WHISPERS && expectedWhisperCost!==undefined) {
+      const cost=getClassFeatureState(sourceItem).resources?.[feature.id+"-usi"]?.current===0?1:0;
+      if(expectedWhisperCost!==cost) throw new Error("Il costo dei Sussurri è cambiato. Controlla la riserva.");
+    }
     feature=soulPowerUse(feature,profile,getClassFeatureState(sourceItem),value,
       proficiencyBonusForLevel(totalCharacterLevel(profile.characterBuild)));
   }
@@ -3475,7 +3484,7 @@ export async function activateClassFeature({
     if (!["failed","damage"].includes(backlash.trigger)) throw new Error("Conferma un danno subito o un TS fallito.");
     renewInstanceId=old.instanceId;
   }
-  // The console offers activation or ending. Only the sheet can explicitly replace a sharpened weapon.
+  // A stale confirmation from the console must not restart an effect or pay for it twice.
   if (requireInactive && activeClassFeatureInstances(getClassFeatureState(sourceItem),round).some(i=>i.featureId===feature.id))
     throw new Error("Capacità già attiva. Termina prima l’effetto in corso.");
   if (feature.id===FORM || feature.id===HUNT || (feature.id===WILD_SURGE && !backlash)) {

@@ -128,6 +128,17 @@ test("presentation lists the attack and the tracked creatures, never the attacke
   assert.deepEqual(presentation.picker.map((entry) => entry.key), ["holy-sword"]);
 });
 
+test("B2 · Scambio include anche le creature fuori iniziativa, escludendo allegati e oggetti",async()=>{
+  const {TWIST}=await import("../src/rangerHunterDefense.js");
+  meta("aria").initiativeCard={characterBuild:[{classId:"ranger",subclassId:"ranger-viandante-fatato",level:8}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[TWIST],quickActions:[sword]};
+  sceneItems.push({id:"ally",name:"Alleato",layer:"CHARACTER",type:"IMAGE",metadata:{}},
+    {id:"bar",attachedTo:"ally",layer:"CHARACTER",type:"IMAGE",metadata:{}});
+  const presentation=await runtime.getPcAttackPresentation("aria","holy-sword");
+  assert.deepEqual(presentation.targets.map(t=>t.id),["ghoul"]);
+  assert.deepEqual(presentation.twistSubjects.map(t=>t.id),["ghoul","ally"]);
+});
+
 test("presentation carries the Capacità tab's features: uses left and active state, as the tracker card reads them", async () => {
   meta("aria").initiativeCard = { characterBuild: [{ classId: "barbaro", level: 3 }], quickActions: [sword] };
   const presentation = await runtime.getPcAttackPresentation("aria", "holy-sword");

@@ -5,6 +5,7 @@ import { getPcAttackCantrip } from "./pcAttackCantripCatalog.js";
 import { getPcAttackSpell } from "./pcAttackSpellCatalog.js";
 import { spellbookAttackAction, spellbookAttackWaitsForCast, spellbookCantripAttackAction, spellbookGroupsForProfile, spellbookSpellAttackAction } from "./spellbookCatalog.js";
 import { classFeatureDisplayNameWithParent, getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { powerClass } from "./pcAttackPowerChoices.js";
 import { TOUCH } from "./monkOptions.js";
 import { pcAttackWeaponHint, pcAttackFeatureReactable, pcAttackFeatureSpendable, pcAttackFeatureUsable } from "./pcAttackFeatureFormCore.js";
 import { isManualFeatureVisual } from "./featureScores.js";
@@ -141,8 +142,9 @@ export function pcAttackFeatureEntries(profile) {
     // count as usable too.
     const usable = feature.id!==TOUCH && !pcAttackWeaponHint(feature,profile?.quickActions) && (pcAttackFeatureUsable(feature) || pcAttackFeatureSpendable(feature) || pcAttackFeatureReactable(feature)
       || isManualFeatureVisual(feature.id));
+    const owner=powerClass(feature.id);
     return { key: `feature::${feature.id}`, tab: "features", actionId: "", spellId: "", featureId: feature.id,
-      label: classFeatureDisplayNameWithParent(feature), mode: usable ? "activate" : "reference", group: usable ? "usable" : "other",
+      label: classFeatureDisplayNameWithParent(feature)+(owner?" · "+owner:""), mode: usable ? "activate" : "reference", group: usable ? "usable" : "other",
       activation: activationLabel(feature.activation?.primary), species: !!(feature.speciesId || feature.giftId),
       level: null, concentration: false, ritual: false, recordOnly: false, pinned: false };
   });

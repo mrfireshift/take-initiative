@@ -1,4 +1,4 @@
-import { COLOSSUS, GIANT, STORM, runeActive } from "./runeKnight.js";
+import { COLOSSUS, GIANT, STONE, STORM, runeActive } from "./runeKnight.js";
 import { SHIELD } from "./monkOptions.js";
 import { sunShieldOff } from "./monkDefenseCore.js";
 import { monkBonusPlan } from "./monkTurn.js";
@@ -6,18 +6,16 @@ import { TIRELESS } from "./rangerOptions.js";
 import { PRIMEVAL } from "./rangerAwareness.js";
 import { HUNTER_SENSE } from "./rangerHunterSense.js";
 import { rangerTrainingView, terrains } from "./rangerTraining.js";
-import { totalField } from "./pcAttackChoiceFields.js";
-import { abilitySaveDC } from "./abilityModifiersCore.js";
+import { totalField, choiceForm, endForm, invalid, oneTarget, reactionBlock, selectChoice, spentPool } from "./pcAttackChoiceFields.js";
+import { abilitySaveDC, classSpellDC } from "./abilityModifiersCore.js";
 import { initiativeTurnCreatureId } from "./reactionTrackerCore.js";
-import { STONE } from "./runeKnight.js";
-import { TWIST } from "./rangerHunterDefense.js";
+import { TWIST, rangerSpellDC } from "./rangerHunterDefense.js";
+import { powerChoices } from "./pcAttackPowerChoices.js";
+import { monkChoices } from "./pcAttackMonkChoices.js";
 
 // These IDs also exist in catalogs that predate the Paladin's dedicated controls.
 const VINES="paladino-giuramento-degli-antichi-incanalare-divinita-collera-della-natura";
 const ABJURE="paladino-giuramento-di-vendetta-incanalare-divinita-abiurare-nemico";
-
-import { choiceForm, endForm, invalid, oneTarget, reactionBlock, selectChoice, spentPool } from "./pcAttackChoiceFields.js";
-import { monkChoices } from "./pcAttackMonkChoices.js";
 
 const turning=new Map([
   ["chierico-incanalare-divinita-scacciare-non-morti","Escludi i non morti già distrutti. Verifica vista o udito."],
@@ -31,6 +29,8 @@ const save=id=>selectChoice(id,"Esito del TS",[["failed","Fallito"],["passed","S
 export function featureChoices(feature,state,context) {
   const {sourceId,card,turnState,creatures=[],reaction,inspection}=context;
   const id=feature.id;
+  const power=powerChoices(id,state,context);
+  if(power) return power;
   const monk=monkChoices(id,state,context);
   if(monk) return monk;
   const active=state.active?.[id]?.[0];
@@ -97,7 +97,7 @@ export function featureChoices(feature,state,context) {
     return choiceForm(react?"Usa reazione":light,[selectChoice("shield","Scudo Solare",options)],
       "Luce intensa 9 m e fioca per altri 9 m. Per la reazione seleziona chi ti ha colpito in mischia.",
       ({shield},actor,ids)=>{
-        if(shield==="light") return {fn:"toggleSunShield",args:[actor],done:off?"Scudo Solare acceso.":"Scudo Solare spento."};
+        if(shield==="light") return {fn:"toggleSunShield",args:[actor,{expectedOff:!!off}],done:off?"Scudo Solare acceso.":"Scudo Solare spento."};
         if(blocked) return invalid(blocked);
         return ids.length!==1 ? invalid(oneTarget) : {fn:"sunShieldReaction",args:[actor,ids[0]]};
       },{selectionTargets:react,targetLabel:react?"Attaccante":"Su di sé",disabledReason:react?blocked:bonus || ""});
@@ -116,29 +116,45 @@ export function featureChoices(feature,state,context) {
         return activate(actor,{mode,targetIds});
       },{selectionTargets:!none,targetLabel:none?"Nessun bersaglio":"Fallimenti selezionati",disabledReason:remaining});
   }
-  if([STONE,VINES,TWIST,ABJURE].includes(id) && active) return endForm(active);
+  if([VINES,ABJURE].includes(id) && active) return endForm(active);
+  // A new reaction can affect a different creature while the earlier effect is running.
+  const effects=[];
+  if(active && [TWIST,STONE].includes(id)) {
+    const instances=state.active[id];
+    const options=instances.map((instance,i)=>{
+      const ids=instance.targetIds || [];
+      const names=ids.map(target=>creatures.find(c=>c.id===target)?.name || target);
+      return [instance.instanceId,"Termina · "+(names.join(", ") || "effetto "+(i+1))];
+    });
+    const effect=selectChoice("effect","Azione",[["new","Nuova reazione"],...options]);
+    effects.push(effect);
+    const chosen=instances.find(i=>i.instanceId===context.values?.effect);
+    if(chosen) return choiceForm("Termina",effects,"Termina solo l’effetto selezionato.",
+      (_,actor)=>({fn:"deactivateClassFeature",args:[actor,chosen.instanceId]}));
+  }
   if(id===STONE) {
     const target=initiativeTurnCreatureId(turnState);
     const name=creatures.find(c=>c.id===target)?.name || target;
-    return choiceForm("Usa reazione",[save("runeSave")],
+    return choiceForm("Usa reazione",[...effects,save("runeSave")],
       "A fine turno della creatura attiva"+(name?" ("+name+")":"")+". Conferma visibilità e TS Saggezza CD "+dc("con")+".",
       ({runeSave},actor)=>activate(actor,{runeSave,targetIds:[target]}),
-      {disabledReason:remaining || reactionBlock(reaction) || (!target || target===sourceId ? "Serve il turno di un’altra creatura." : "")});
+      {resetOnTurn:["runeSave"],disabledReason:remaining || reactionBlock(reaction) || (!target || target===sourceId ? "Serve il turno di un’altra creatura." : "")});
   }
   if(id===VINES) return choiceForm("Conferma TS",[save("vineSave")],
-    "Creatura visibile entro 3 m. TS Forza o Destrezza CD "+dc("cha")+". Ripete a fine turno.",
+    "Creatura visibile entro 3 m. TS Forza o Destrezza CD "+(classSpellDC(card,"cha") ?? "da verificare")+". Ripete a fine turno.",
     ({vineSave},actor,targetIds)=>targetIds.length!==1 ? invalid(oneTarget)
       : {...activate(actor,{vineSave,targetIds}),needsVines:true},
-    {selectionTargets:true,disabledReason:remaining});
+    {selectionTargets:true,resetOnTarget:["vineSave"],disabledReason:remaining});
   if(id===TWIST) {
-    const subjects=[[sourceId,"Sé"],...creatures.filter(c=>c.id!==sourceId).map(c=>[c.id,c.name || c.id])];
-    return choiceForm("Usa reazione",[selectChoice("passedById","Chi ha superato il primo TS",subjects),
-      selectChoice("choiceId","Condizione",[["affascinato","Affascinato"],["spaventato","Spaventato"]]),save("twistSave")],
-      "Seleziona un’altra creatura per il secondo TS Saggezza CD "+dc("wis")+". Entrambe visibili entro 36 m.",
+    const subjects=[[sourceId,"Sé"],...(context.twistSubjects || creatures).filter(c=>c.id!==sourceId).map(c=>[c.id,c.name || c.id])];
+    return choiceForm("Usa reazione",[...effects,
+      {...selectChoice("passedById","Chi ha superato il primo TS",subjects),reset:["twistSave"]},
+      {...selectChoice("choiceId","Condizione",[["affascinato","Affascinato"],["spaventato","Spaventato"]]),reset:["twistSave"]},save("twistSave")],
+      "Seleziona un’altra creatura per il secondo TS Saggezza CD "+(rangerSpellDC(card) ?? "da verificare")+". Entrambe visibili entro 36 m.",
       ({passedById,choiceId,twistSave},actor,targetIds)=>targetIds.length!==1 ? invalid(oneTarget)
         : targetIds.includes(passedById) ? invalid("Il secondo bersaglio deve essere diverso dal primo.")
         : activate(actor,{passedById,choiceId,twistSave,targetIds}),
-      {selectionTargets:true,disabledReason:reactionBlock(reaction)});
+      {selectionTargets:true,resetOnTarget:["twistSave"],resetOnTurn:["twistSave"],disabledReason:reactionBlock(reaction)});
   }
   if(id===ABJURE) {
     const choices=inspection?.immune ? [] : [["failed","TS fallito"],["succeeded","TS superato"]];

@@ -11,7 +11,7 @@ function discipline(id,monk,values) {
   const dice=ki>=2 && ki<=monk?.current ? ki+1 : 3;
   const costs=Array.from({length:Math.max(0,(monk?.current || 0)-1)},(_,i)=>[i+2,(i+2)+" ki · "+(i+3)+"d10"]);
   const fields=[
-    selectChoice("ki","Punti ki",costs),
+    {...selectChoice("ki","Punti ki",costs),reset:["roll"]},
     totalField("roll",ki?"Totale "+dice+"d10":"Totale danni",dice,dice*10),
     {...selectChoice("outcome",water?"TS Destrezza":"TS Forza",[["failed","Fallito"],["passed","Superato"]]),reset:["meters","prone"]}
   ];
@@ -29,7 +29,7 @@ function discipline(id,monk,values) {
         return invalid("Conseguenze incompatibili con il TS o la disciplina.");
       return {fn:"applyMonkDiscipline",params:{sourceId:actor,featureId:id,targetId:ids[0],
         ki:Number(v.ki),roll:Number(v.roll),outcome:v.outcome,meters,prone}};
-    },{selectionTargets:true,targetLabel:"Un bersaglio",disabledReason:!monk?.dc?"Completa livello e Saggezza.":monk.current<2?"Servono almeno 2 ki.":""});
+    },{selectionTargets:true,resetOnTarget:["outcome","prone","meters"],targetLabel:"Un bersaglio",disabledReason:!monk?.dc?"Completa livello e Saggezza.":monk.current<2?"Servono almeno 2 ki.":""});
 }
 
 function astral(id,state,context,monk) {
@@ -103,6 +103,6 @@ function mercy(id,state,{item,creatures=[],selectedItems=[],values={},turnState}
       const removeId=!revive && v.removeId && v.removeId!=="none"?v.removeId:"";
       if(removeId && !fields.some(f=>f.id==="removeId")) return invalid("Condizione non più presente.");
       return {fn:"useMercy",params:{sourceId:actor,featureId:id,targetId,requireTouch:true,roll:Number(v.roll),
-        flurry:v.healing==="flurry",withinDay:revive && v.withinDay===true,removeId}};
+        flurry:v.healing==="flurry",expectedKi:cost,withinDay:revive && v.withinDay===true,removeId}};
     },{selectionTargets:true,includeSource:true,resetOnTarget:["withinDay","removeId"],selfFallback:!revive,targetLabel:"A contatto",disabledReason});
 }

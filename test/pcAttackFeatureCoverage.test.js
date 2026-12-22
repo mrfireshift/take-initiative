@@ -543,3 +543,78 @@ test("B8 · Percezione richiede visibilità confermata, passa la protezione e un
     assert.deepEqual(params.targetIds,["t"]);
   }
 });
+
+test("B9 · riserve distinte per Guerriero e Ladro multiclasse, blocco a riserva piena o recupero esaurito",async()=>{
+  const {POWER,DICE,RECOVER}=await import("../src/psiWarrior.js");
+  const {SOUL_POWER,SOUL_DICE,SOUL_RECOVER}=await import("../src/soulknife.js");
+  const card={characterBuild:[...profile(getClassFeatureDefinition(POWER),10).characterBuild,
+    ...profile(getClassFeatureDefinition(SOUL_POWER),10).characterBuild],classFeaturesConfigured:true,enabledClassFeatureIds:[POWER,SOUL_POWER]};
+  const entries=pcAttackFeatureEntries(card).filter(e=>[POWER,SOUL_POWER].includes(e.featureId));
+  assert.equal(entries.length,2);
+  assert.notEqual(entries[0].label,entries[1].label);
+  for(const [index,id,dice,recovery] of [[0,POWER,DICE,RECOVER],[1,SOUL_POWER,SOUL_DICE,SOUL_RECOVER]]) {
+    assert.equal(entries.find(e=>e.featureId===id).mode,"activate");
+    const power=(current,uses)=>choiceCase("B9",index,{card},{resources:{[id]:[
+      {poolId:recovery,current:uses,maximum:1},{poolId:dice,current,maximum:12}]}});
+    assert.ok(power(12,1).send().error);
+    assert.ok(power(1,0).send().error);
+    assert.deepEqual(power(0,1).send().args,["pg",id]);
+  }
+});
+
+test("B9 · Sussurri distingue il primo uso dal successivo, valida durata e destinatari e verifica i legami",async()=>{
+  const {SOUL_DICE,PSYCHIC_WHISPERS:id}=await import("../src/soulknife.js");
+  const first=choiceCase("B9",2);
+  assert.ok(first.send().error);
+  assert.ok(first.send({value:13}).error);
+  assert.ok(first.send({value:1},["pg"]).error);
+  assert.ok(first.send({value:1},["a","b","c","d","e","f","g"]).error);
+  assert.match(first.form.label,/gratuito/);
+  const repeat=choiceCase("B9",2,{resources:{[id+"-usi"]:{current:0},[SOUL_DICE]:{current:1}}});
+  assert.match(repeat.form.label,/dado/);
+  assert.equal(repeat.send({value:"8"}).params.value,8);
+  assert.ok(choiceCase("B9",2,{resources:{[SOUL_DICE]:{current:0}}}).send({value:4}).error);
+  const running=choiceCase("B9",2,{},{active:{[id]:[{instanceId:"live"}]}});
+  assert.equal(running.send({linkAction:"check"}).whispers,"live");
+  assert.deepEqual(running.send({linkAction:"end"}).args,["pg","live"]);
+});
+
+test("B9 · Maestro dell’Occulto richiede il minuto e almeno uno slot del Patto mancante",()=>{
+  const master=current=>choiceCase("B9",3,{spellSlots:[{pact:true,current,maximum:4}]});
+  assert.ok(master(4).send({minute:true}).error);
+  assert.ok(master(1).send().error);
+  assert.deepEqual(master(1).send({minute:true}).args,["pg"]);
+});
+
+test("B · il registro copre 28 ID distinti e ogni voce eseguibile ha un comando dedicato",()=>{
+  const rows=audit.filter(r=>/^B[1-9]$/.test(r.lot));
+  assert.equal(new Set(rows.map(r=>r.featureId)).size,28);
+  for(const [index,row] of rows.entries()){
+    if(index<2) continue;
+    const feature=getClassFeatureDefinition(row.featureId),card=profile(feature);
+    const form=pcAttackFeatureForm(feature,{}, {card});
+    if(form.kind==="reference"){
+      assert.match(row.featureId,/tocco-del-medico|scacciare-gli-infedeli|abiurare-creature-extraplanari/);
+    } else {
+      assert.equal(form.kind,"choice",row.featureId);
+      assert.equal(pcAttackFeatureEntries(card).find(e=>e.featureId===row.featureId)?.mode,"activate",row.featureId);
+    }
+  }
+});
+
+test("B2 · le CD seguono la scheda e Scambio si può usare ancora mentre un altro effetto è attivo",()=>{
+  for(const index of [1,3]){
+    const {card,feature}=choiceCase("B2",index);
+    const {form}=choiceCase("B2",index,{card:{...card,spellSaveDC:18}});
+    assert.match(form.note,/CD 18/);
+    if(index===3){
+      const state={active:{[feature.id]:[{instanceId:"old",targetIds:["a"]}]}};
+      const next=choiceCase("B2",3,{card,creatures:[{id:"a"},{id:"t"}]},state);
+      const request=next.send({effect:"new",passedById:"pg",choiceId:"affascinato",twistSave:"failed"});
+      assert.equal(request.fn,"activateClassFeature");
+      assert.deepEqual(request.params.targetIds,["t"]);
+      const end=choiceCase("B2",3,{card,values:{effect:"old"}},state);
+      assert.deepEqual(end.send({effect:"old"}).args,["pg","old"]);
+    }
+  }
+});

@@ -117,3 +117,10 @@ export function weaponAttackBonusFromDamage(profile, attack, archery = hasArcher
   if (!ability) return null;
   return flat + proficiency + (ranged && archery ? 2 : 0);
 }
+
+// A single-class caster may override the spell DC directly on the card.
+export function classSpellDC(profile,ability) {
+  if(profile?.characterBuild?.length===1 && Number.isInteger(profile.spellSaveDC)) return profile.spellSaveDC;
+  const dc=abilitySaveDC(profile,ability);
+  return dc===null ? null : dc+(profile.otherBonuses?.spellSaveDC || 0);
+}

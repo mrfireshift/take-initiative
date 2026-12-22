@@ -31,6 +31,4 @@ export function choiceRequest(form,values,sourceId,targetIds=[]) {
 export const reactionBlock=reaction=>reaction?.inCombat && reaction.used ? "Reazione già usata in questo round." : "";
 export const spentPool=(state,id)=>state.resources?.[id]?.some(p=>!p.unlimited && p.current===0) ? "Nessun uso rimasto." : "";
 export const endForm=instance=>({kind:"end",label:"Termina",fields:[],instanceId:instance.instanceId});
-
-
 export const totalField=(id,label,min,max)=>({id,label,min,max,type:"number",required:true});

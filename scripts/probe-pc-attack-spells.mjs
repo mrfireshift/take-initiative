@@ -40,7 +40,10 @@ metadata:{[meta]:{inInitiative:true,hp:30,hpMax:30,attitude:'pc',initiative:10,i
 image:{width:256,height:256,mime:"image/svg+xml",url:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><circle cx="128" cy="128" r="118" fill="green"/></svg>')},grid:{dpi:256,offset:{x:128,y:128}},text:{type:"PLAIN",plainText:"Zar",style:{}},textItemType:"LABEL"}])`);
 await run("sdk.scene.setMetadata({[TI+'/state']:{order:['pg'],current:0,round:1}})");
 await delay(1300);
-if (process.argv.includes("--weapons")) {
+if (process.argv.includes("--choices")) {
+  const {probeChoices}=await import("./probe-pc-attack-choices.mjs");
+  await probeChoices({run,until});
+} else if (process.argv.includes("--weapons")) {
   const {probeWeapons} = await import("./probe-pc-attack-weapons.mjs");
   await probeWeapons({run,until,page});
 } else {

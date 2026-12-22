@@ -1,4 +1,6 @@
 import { pcAttackFeatureSpellForm } from "./pcAttackFeatureSpellCore.js";
+import { STILLNESS, TOUCH } from "./monkOptions.js";
+import { powerClass } from "./pcAttackPowerChoices.js";
 import { featureChoices } from "./pcAttackFeatureChoices.js";
 import { choiceRequest, missingChoice } from "./pcAttackChoiceFields.js";
 import { weaponForm } from "./pcAttackFeatureWeaponCore.js";
@@ -12,7 +14,7 @@ import { STUDY, studyContest } from "./rogueInquisitive.js";
 import { theftNote } from "./spellTheft.js";
 import { SECOND_WIND } from "./classProgression.js";
 import { SACRED_WEAPON } from "./sacredWeapon.js";
-import { QUICK_HEAL, PARRY, SHARPEN, STILLNESS, TOUCH } from "./monkOptions.js";
+import { QUICK_HEAL, PARRY, SHARPEN } from "./monkOptions.js";
 import { CLASS_FEATURE_BY_ID, CLASS_FEATURE_RESOURCE_POOL_BY_ID } from "./classFeatureCatalog.js";
 import {
   activeClassFeatureInstances,
@@ -42,7 +44,8 @@ import { PC_HELP_MODES, PC_HELP_MODE_LABELS, pcTurnActionLabel } from "./pcAttac
 
 // A class feature or species trait in the attack console's Capacità tab: what the GM fills in and which runtime call it
 // makes, the same inputs the character sheet asks (initiative-card-modal.js, renderClassFeatures). The console runs the
-// call itself (classFeatureRuntime.js), as the sheet does.
+// call itself (classFeatureRuntime.js), as the sheet does. A "choice" form validates its required fields
+// and builds a specific command with the current source, targets and selections (pcAttackFeatureChoices.js).
 // kind: "activate" (Attiva / Usa), "toggle" (an aura: Attiva / Disattiva), "end" (active: Termina), "spend" (a cost the
 // console does not automate: Spendi, the effect resolved at the table), "sheet" (its own controls live only in the
 // sheet: Apri nella scheda), "reaction" (used with a reaction and nothing to spend: Usa reazione marks only the
@@ -122,7 +125,7 @@ const adapterOf = (feature) => String(feature?.runtimeSupport?.adapter || "").tr
 // Whether the console's Capacità tab lists it among the usable ones: the sheet's rule (not reference only, automated);
 // a feature that grants an action of the Azioni tab too (lot T4a), which the console does itself.
 export function pcAttackFeatureUsable(feature) {
-  if(feature?.id===STILLNESS) return true;
+  if(feature?.id===STILLNESS || powerClass(feature?.id)) return true;
   if(feature?.id===TOUCH) return false;
   if (pcTurnActionViaKinds(feature?.id).length) return true;
   // Lot T4b: a feature that lets a creature move without opportunity attacks (Swiftstride keeps its own rule: the sheet).
@@ -187,7 +190,8 @@ export function pcAttackFeatureState(profile, stateValue, features, currentRound
     enabledIds: list.map((feature) => feature.id),
     active: Object.fromEntries(list.map((feature) => [feature.id, active
       .filter((instance) => instance.featureId === feature.id)
-      .map((instance) => ({ instanceId: instance.instanceId, remainingRounds: classFeatureRemainingRounds(instance, currentRound) }))])
+      .map((instance) => ({ instanceId: instance.instanceId, remainingRounds: classFeatureRemainingRounds(instance, currentRound),
+        ...(instance.targetIds?.length?{targetIds:instance.targetIds}:{}) }))])
       .filter(([, instances]) => instances.length)),
     activeFeatureIds: [...new Set(active.map((instance) => instance.featureId))],
     resources: Object.fromEntries(list.map((feature) => [feature.id, classFeatureResourceEntries(stateValue, [feature],

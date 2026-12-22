@@ -2871,3 +2871,80 @@ test("B8 · il responso del Ranger rimane nella console e la conferma segue il b
   assert.deepEqual(uses[0].targetIds,["imp"]);
   assert.match(textOf(f.$("pc-attack-launch")),/Resistenze · Fuoco/);
 });
+
+async function chooseInCombat(id,extra=[],featureRuntime) {
+  const {getClassFeatureDefinition}=await import("../src/classFeatureCatalog.js");
+  const feature=getClassFeatureDefinition(id);
+  const card={characterBuild:[{classId:feature.classId,subclassId:feature.subclassId,level:20}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[id,feature.grantedByFeatureId,feature.parentFeatureId,...extra].filter(Boolean),
+    abilityModifiers:{wis:3,cha:3,con:3},quickActions:[sword]};
+  const f=fixture({card,featureRuntime,attacker:{initiativeCard:card},turnState:{order:["ghoul","imp","aria"],current:0,round:1}});
+  await f.controller.ready; await tick(); await openFeatures(f); await pickFeatureRow(f,feature.name.split(": ").at(-1));
+  const fields=()=>f.$("pc-attack-launch").querySelectorAll("select");
+  const choose=async(index,value)=>{const control=fields()[index];control.value=value;await control.emit("change");await tick();};
+  return {f,fields,choose,button:f.$("pc-attack-launch-button")};
+}
+
+test("B2 · la Runa della Pietra non trasferisce il TS al turno successivo",async()=>{
+  const {STONE}=await import("../src/runeKnight.js");
+  const {f,fields,choose,button}=await chooseInCombat(STONE);
+  await choose(0,"failed");
+  assert.equal(button.disabled,false);
+  await f.turn({order:["ghoul","imp","aria"],current:1,round:1});
+  assert.equal(fields()[0].value,"");
+  assert.equal(button.disabled,true);
+});
+
+test("B2 · cambiando una delle due creature di Scambio serve un nuovo TS",async()=>{
+  const {TWIST}=await import("../src/rangerHunterDefense.js");
+  const {f,fields,choose,button}=await chooseInCombat(TWIST);
+  await f.select(["ghoul"]);
+  await choose(0,"aria");await choose(1,"affascinato");await choose(2,"passed");
+  assert.equal(button.disabled,false);
+  await choose(0,"imp");
+  assert.equal(fields()[2].value,"");
+  assert.equal(button.disabled,true);
+  await choose(2,"failed");
+  await f.select(["imp"]);
+  assert.equal(fields()[2].value,"");
+  assert.equal(button.disabled,true);
+});
+
+test("B5 · un altro bersaglio conserva i ki scelti ma richiede un nuovo TS",async()=>{
+  const {WHIP}=await import("../src/monkOptions.js");
+  const {f,fields,choose}=await chooseInCombat(WHIP,["monaco-ki"]);
+  await f.select(["ghoul"]);
+  await choose(0,"2");await choose(1,"failed");await choose(2,"3");
+  await f.select(["imp"]);
+  assert.equal(fields()[0].value,"2");
+  assert.equal(fields()[1].value,"");
+  assert.equal(fields().length,2);
+});
+
+test("B8 · il responso tardivo della prima creatura non compare sotto la seconda",async()=>{
+  const {HUNTER_SENSE}=await import("../src/rangerHunterSense.js");
+  let reply;
+  const {button,f}=await chooseInCombat(HUNTER_SENSE,[],{activateClassFeature:()=>new Promise(resolve=>{reply=resolve;})});
+  await f.select(["ghoul"]);
+  const field=f.$("pc-attack-launch").querySelectorAll("input")[0];
+  field.checked=true;await field.emit("change");await tick();
+  const click=button.click();await tick();
+  await f.select(["imp"]);
+  reply({rangerReport:"Vulnerabilità · Freddo"});
+  await click; await tick();
+  assert.doesNotMatch(textOf(f.$("pc-attack-launch")),/Vulnerabilità · Freddo/);
+  assert.doesNotMatch(f.$("pc-attack-status").textContent,/Vulnerabilità · Freddo/);
+});
+
+test("B5 · se cambia il numero di dadi occorre reinserire il totale",async()=>{
+  const {AIR_FIST}=await import("../src/monkOptions.js");
+  const {f,choose,button}=await chooseInCombat(AIR_FIST,["monaco-ki"]);
+  await f.select(["ghoul"]);
+  await choose(0,"2");await choose(1,"passed");
+  const roll=()=>f.$("pc-attack-launch").querySelectorAll("input")[0];
+  roll().value="14";await roll().emit("input");await tick();
+  assert.equal(button.disabled,false);
+  await choose(0,"3");
+  assert.equal(roll().value,"");
+  assert.equal(button.disabled,true);
+});

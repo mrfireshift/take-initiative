@@ -1,6 +1,6 @@
 import { ID } from "./constants.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
-import { abilitySaveDC } from "./abilityModifiersCore.js";
+import { classSpellDC } from "./abilityModifiersCore.js";
 
 const key=ID+"/meta";
 const HUNTER="ranger-cacciatore";
@@ -13,9 +13,7 @@ export const steelWill=meta=>hasTactic(meta?.initiativeCard,STEEL);
 export const steelNote="Volontà di Acciaio · vantaggio al TS contro Spaventato.";
 
 export function rangerSpellDC(profile) {
-  if (profile?.characterBuild?.length===1 && Number.isInteger(profile.spellSaveDC)) return profile.spellSaveDC;
-  const dc=abilitySaveDC(profile,"wis");
-  return dc===null ? null : dc+(profile.otherBonuses?.spellSaveDC || 0);
+  return classSpellDC(profile,"wis");
 }
 export const TWIST="ranger-viandante-fatato-scambio-seducente";
 export function beguiling(meta) {

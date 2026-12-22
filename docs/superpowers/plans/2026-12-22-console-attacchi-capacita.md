@@ -226,7 +226,7 @@ Build Owlbear e VTT riuscite, con avvisi di Vite sugli import e sulle dimensioni
 
 ### B2 · Tiri salvezza con più esiti · 4 voci
 
-**Dipendenze verificate alla chiusura di B1** — Nel ramo derivato da `3eed34b8` mancano `paladinAncients.js` e `paladinVengeance.js`. Le regole di Collera della Natura e Abiurare Nemico sono in sviluppo nella copia principale del plugin. Prima di collegare queste due voci, verificare la disponibilità dei comandi del Paladino e riusarli.
+**Dipendenze del Paladino** — Le regole di Collera della Natura e Abiurare Nemico sono disponibili nella copia di sviluppo del plugin. Il collaudo descritto in fondo alla fase verifica la console con queste regole in una copia isolata.
 
 **File** `pcAttackFeatureFormCore.js`, `classFeatureRuntime.js`, `runeKnight.js`, `paladinAncients.js`, `paladinVengeance.js`, `rangerHunterDefense.js`.
 
@@ -316,9 +316,29 @@ Build Owlbear e VTT riuscite, con avvisi di Vite sugli import e sulle dimensioni
 
 **Prove** `psiWarrior.test.js`, `rogueSoulknife.test.js`, `warlockBase.test.js`.
 
-- [ ] **Prima della modifica** — Distinguere i due Poteri Psionici anche in multiclasse. Verificare Sussurri Psichici senza tiro di durata e recupero del Patto con slot già pieni.
-- [ ] **Intervento** — Usare usePsiPower per la riserva corretta, value e destinatari per Sussurri con verifica dei collegamenti, applyEldritchMaster dopo conferma del minuto trascorso.
-- [ ] **Verifica e commit B9** — Provare primo uso gratuito e successivo, limite per riposo, destinatario non valido e Patto ripristinato. Nessun recupero duplicato.
+- [x] **Prima della modifica** — Distinguere i due Poteri Psionici anche in multiclasse. Verificare Sussurri Psichici senza tiro di durata e recupero del Patto con slot già pieni.
+- [x] **Intervento** — Usare usePsiPower per la riserva corretta, value e destinatari per Sussurri con verifica dei collegamenti, applyEldritchMaster dopo conferma del minuto trascorso.
+- [x] **Verifica e commit B9** — Provare primo uso gratuito e successivo, limite per riposo, destinatario non valido e Patto ripristinato. Nessun recupero duplicato.
+
+**Esito** — Poteri Psionici distinti per classe, costo dei Sussurri ricontrollato e recupero del Patto solo dopo conferma. La revisione finale ha aggiunto le prove di selezione e turno cambiati, CD della scheda, costi obsoleti, Annulla di gruppo e selettori con nomi lunghi. Suite complete di 8.422 test senza errori su entrambi gli host (Owlbear 8.387 superati e 35 saltati, VTT 8.395 superati e 27 saltati), build riuscite. Sul ramo isolato Chrome ha verificato B1 e 21 percorsi B2–B9. Per le quattro integrazioni del Paladino vedere il collaudo seguente.
+
+### Collaudo della fase B
+
+**Copertura** — 28 ID distinti del registro in nove lotti. I comandi sono condivisi fra Owlbear e VTT. Tocco del Medico resta collegato a Mano Guaritrice e Mano del Dolore. La voce di consultazione ne indica le opzioni.
+
+**Riproduzione nel VTT** — Con client del VTT e plugin già compilati, eseguire dalla radice del plugin i seguenti comandi. Se il VTT non è nella cartella sorella impostare `VTT_DIR` sul suo percorso.
+
+```powershell
+node scripts/probe-pc-attack-spells.mjs --weapons
+node scripts/probe-pc-attack-spells.mjs --choices
+node scripts/probe-pc-attack-spells.mjs
+```
+
+Per verificare anche Collera della Natura, Abiurare Nemico, Scacciare gli Infedeli e Abiurare Creature Extraplanari usare `--choices --paladin` sulla versione che contiene le regole dei giuramenti. Il ramo di partenza `3eed34b8` non le include tutte. La console evita di registrare il fallimento di un TS superato quando manca la regola di Collera. La verifica di Abiurare richiede `inspectAbjuration` e i due comandi di gruppo richiedono `turn-creatures`.
+
+**Prova di integrazione** — In una copia isolata del plugin con le modifiche locali dei giuramenti, 520 test mirati superati per ciascuna piattaforma, entrambe le build riuscite. In Chrome su server VTT locale, il collaudo ha esercitato i due potenziamenti delle armi e 25 percorsi di B2–B9. In Mano Guaritrice ha verificato anche la rimozione di Avvelenato tramite Tocco del Medico. Ripetuto il giro degli incantesimi della fase A. La prova in stanza su Owlbear rimane quella prevista prima della pubblicazione.
+
+**Verifiche trasversali** — `pcAttackChoiceFields.js` valida i campi obbligatori. `pcAttackFeatureChoices.js`, `pcAttackMonkChoices.js` e `pcAttackPowerChoices.js` costruiscono le richieste. `pcAttackExecution.js` include anche i possibili soggetti di Scambio fuori iniziativa. `pc-attack.js` vincola gli esiti al turno o alla selezione e scarta risposte obsolete. `pc-attack.html` limita la larghezza dei selettori nella console da 380 × 560. `classFeatureRuntime.js` verifica prima della spesa i destinatari, i costi confermati e la portata delle cure. Le regressioni sono in `pcAttackFeatureCoverage.test.js`, `pcAttackPopover.test.js`, `pcAttackFeatureGroup.test.js`, `pcAttackExecutionIntegration.test.js` e nelle prove delle singole classi.
 
 <a id="fase-c"></a>
 ## C · PF e risoluzione del danno

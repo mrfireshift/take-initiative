@@ -145,3 +145,11 @@ test("B7 · cura da console, bersaglio allontanato e sostituzione di Raffica gi�
   assert.equal(meta("a").hp,4);
   assert.equal(balance(),16);
 });
+
+test("B7 · la conferma di una Raffica già pagata non può iniziarne una nuova a pagamento",async()=>{
+  await scene();
+  await apply(attack("attack"));
+  await assert.rejects(heal({flurry:true,expectedKi:0}),/costo/i);
+  assert.equal(balance(),17);
+  assert.equal(meta("a").hp,4);
+});

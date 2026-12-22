@@ -1,3 +1,4 @@
+import { TWIST } from "./rangerHunterDefense.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { classFeatureTargetWithinRange } from "./classFeatureCore.js";
 import { spellAreaGridCells } from "./spellAreaPlacementCore.js";
@@ -304,7 +305,11 @@ export function createPcAttackRuntime({
     const featureState=picker.some(entry=>entry.featureId)
       ?pcAttackFeatureState(card,scope.item?.metadata?.[`${ID}/meta`]?.[CLASS_FEATURE_STATE_FIELD],getEnabledClassFeatures(card),Number.isFinite(round)?round:null)
       :null;
-    return {item:scope.item,action,actionId:action?.id || "",...(chosen?.spellId?{spellId:chosen.spellId}:{}),picker,featureState,
+    // The trigger for Beguiling Twist may be an ally outside initiative, not an attack target.
+    const twistSubjects=featureState?.enabledIds.includes(TWIST)
+      ? items.filter(i=>i.id!==scope.item.id && i.layer==="CHARACTER" && !i.attachedTo).map(({id,name})=>({id,name}))
+      : undefined;
+    return {item:scope.item,action,actionId:action?.id || "",...(chosen?.spellId?{spellId:chosen.spellId}:{}),picker,featureState,twistSubjects,
       targets,turnState:scope.turnState,sceneIdentity:scope.scene.sceneIdentity};
   }
   // Lot R3b: the operations of the creatures that react to the damage (reactionFeatureRuntime.js).

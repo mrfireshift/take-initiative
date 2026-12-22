@@ -82,6 +82,8 @@ import { FOE } from "./rangerOptions.js";
 import { foeView } from "./rangerFoe.js";
 import { slayerPlan, slayerView } from "./rangerSlayer.js";
 import { canCamouflage, camouflageLabel } from "./rangerCamouflage.js";
+import { activeClassFeatureInstances } from "./classFeatureCore.js";
+import { whisperPartners } from "./soulknife.js";
 import { weaponTurnBlocker } from "./pcAttackFeatureWeaponCore.js";
 import { missingFeatureChoice, pcAttackFeatureForm, pcAttackFeatureRequest } from "./pcAttackFeatureFormCore.js";
 import { transformationFormField } from "./pcAttackTransformationField.js";
@@ -2075,7 +2077,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   let inspection=null, choiceReport=null, visibilityOverride="";
   const featureForm=entry=>pcAttackFeatureForm(getClassFeatureDefinition(entry.featureId),presentation?.featureState || {},
     {sourceId,inspection,values:featureValues.get(entry.featureId) || {},turnState:presentation?.turnState,
-      item:presentation?.item,creatures:presentation?.targets,meta:presentation?.item?.metadata?.[META_KEY],selectedItems,
+      item:presentation?.item,creatures:presentation?.targets,twistSubjects:presentation?.twistSubjects,meta:presentation?.item?.metadata?.[META_KEY],selectedItems,
       grantSpell:featureValues.get(entry.featureId)?.grantSpell,card:presentation?.item?.metadata?.[META_KEY]?.initiativeCard,
       resources:presentation?.item?.metadata?.[META_KEY]?.classFeatureState?.resources,
       canCamouflage:canCamouflage(presentation?.item),characterBuild:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild || [],
@@ -2162,7 +2164,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function featureFields(entry,form,blocked=false) {
     const values=featureValues.get(entry.featureId) || {};
     featureValues.set(entry.featureId,values);
-    if(form.kind==="choice") transientDrafts.set(values,form.resetOnTarget || []);
+    if(form.kind==="choice") transientDrafts.set(values,{target:form.resetOnTarget || [],turn:form.resetOnTurn || []});
     const rows=[];
     // A field shown only for one value of another (a confirmation for a slot spent, for a stolen spell).
     const syncShown=()=>{for(const row of rows) if(row.__showWhen) row.hidden=values[row.__showWhen.field]!==row.__showWhen.value;};
@@ -2216,7 +2218,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         control.value=values[field.id];
         control.addEventListener("change",()=>{
           values[field.id]=control.value;
-          for(const reset of field.reset || []) delete values[reset];
+          for(const reset of field.reset || []) {delete values[reset];launchSignature="";}
           if(field.id==="grantSpell"){launchSignature="";renderLaunch();}
           else if(field.required) renderLaunch();
           else syncShown();
@@ -2272,6 +2274,16 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(!current()) return;
       const request=pcAttackFeatureRequest(definition,form,values,{sourceId:actor,targetIds});
       if(request.error) throw new Error(request.error);
+      if(request.whispers) {
+        const state=item.metadata[META_KEY].classFeatureState;
+        const link=activeClassFeatureInstances(state,presentation.turnState?.round).find(i=>
+          i.instanceId===request.whispers && i.sourceId===actor && i.featureId===entry.featureId);
+        if(!link) throw new Error("Collegamento terminato.");
+        const [items,grid]=await Promise.all([api.scene.items.getItems([actor,...link.targetIds]),readReactionGrid(api)]);
+        if(!current()) return;
+        const text=whisperPartners(link,items,reactionDistanceFunction(grid)).join(" · ");
+        choiceReport={key:entry.key,text};setStatus(text,"ok");return;
+      }
       if(request.params?.visibleTarget && hasCapability("spatialQueries")) {
         const id=targetIds[0];
         if(spatial.canSee(actor,id)?.sees==="no" && visibilityOverride!==id) {
@@ -2295,6 +2307,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(turn!==currentInitiativeTurnKey(presentation.turnState)) throw new Error("Turno cambiato. Ricontrolla la capacità.");
       const result=await (request.args?runtime[request.fn](...request.args):runtime[request.fn](request.params));
       if(!current()) return;
+      if(form.selectionTargets && JSON.stringify(filter(selectedItems.map(i=>i.id)))!==JSON.stringify(shown)) return;
       inspection=null;featureValues.delete(entry.featureId);
       const report=request.fn==="primevalReport"
         ? (result.join(", ") || "Nessun tipo rilevato")+". Verifica i tipi mancanti e le creature fuori mappa."
@@ -4194,6 +4207,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const switched=!!presentation && loaded.actionId!==undefined && loaded.actionId!==presentation.actionId;
     if(loaded.actionId) actionId=loaded.actionId;
     // An actor without attacks: only its spells, no attack form.
+    if(currentInitiativeTurnKey(presentation?.turnState)!==currentInitiativeTurnKey(loaded.turnState)) {
+      for(const values of featureValues.values()) for(const key of transientDrafts.get(values)?.turn || []) {
+        delete values[key];launchSignature="";
+      }
+    }
     if(!loaded.action){presentation=loaded;draft=null;requestedSpellId="";render();return;}
     // A changed definition (components edited in the card) starts a new attack; ✦ Magica alone keeps it (lotto M5).
     const definition=action=>{const {magical:_magical,...rest}=action || {};return JSON.stringify(rest);};
@@ -4251,8 +4269,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       selectedItems=(Array.isArray(items)?items:[]).filter(item=>item?.id);
       if(selectedItems.length!==selectedBefore.length || selectedItems.some(i=>!selectedBefore.includes(i.id))) {
         visibilityOverride="";
-        if(choiceReport?.targeted) choiceReport=null;
-        for(const values of featureValues.values()) for(const key of transientDrafts.get(values) || []) {
+        if(choiceReport?.targeted) {
+          if(status.textContent===choiceReport.text) setStatus("");
+          choiceReport=null;
+        }
+        for(const values of featureValues.values()) for(const key of transientDrafts.get(values)?.target || []) {
           delete values[key];
           launchSignature="";
         }
