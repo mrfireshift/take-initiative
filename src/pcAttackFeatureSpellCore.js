@@ -6,7 +6,8 @@ import { spellbookSpell } from "./spellbookCatalog.js";
 
 // The grant is identified by its feature, even when the book contains the same spell.
 function supportsSpell(feature) {
-  return !!feature?.innateSpell && (feature.speciesId || feature.id === TELEKINETIC_MASTER || feature.innateSpell.rangerFreeCast || feature.innateSpell.elemental);
+  return !!feature?.innateSpell && (feature.speciesId || feature.id === TELEKINETIC_MASTER || feature.innateSpell.rangerFreeCast || feature.innateSpell.elemental
+    || (feature.classId==="warlock" && !feature.innateSpell.pact));
 }
 
 export function pcAttackFeatureSpellRequest({sourceId, featureId, spellId, card, resources} = {}) {

@@ -149,9 +149,11 @@ node --conditions=vtt --experimental-test-module-mocks --test $prove
 
 **Prove** `warlockInvocations.test.js`, `warlockLinks.test.js`, `warlockSpells.test.js`.
 
-- [ ] **Prima della modifica** — Separare 14 voci senza addebito di riserva e 3 con uso dedicato. Per Catene di Carceri e Scrittura Lontana coprire i vincoli speciali anche senza addebito.
-- [ ] **Intervento** — Abilitare le suppliche senza pact. Lasciare nel pannello la verifica del bersaglio, della firma e della ripetibilità. Per le voci a uso limitato mostrare il residuo.
-- [ ] **Verifica e commit A5** — Lanciare due volte una supplica a volontà. Esaurire Dono delle Profondità. Verificare il rifiuto del bersaglio non idoneo e l’assenza di addebiti agli slot.
+- [x] **Prima della modifica** — Separare 14 voci senza addebito di riserva e 3 con uso dedicato. Per Catene di Carceri e Scrittura Lontana coprire i vincoli speciali anche senza addebito.
+- [x] **Intervento** — Abilitare le suppliche senza pact. Lasciare nel pannello la verifica del bersaglio, della firma e della ripetibilità. Per le voci a uso limitato mostrare il residuo.
+- [x] **Verifica e commit A5** — Lanciare due volte una supplica a volontà. Esaurire Dono delle Profondità. Verificare il rifiuto del bersaglio non idoneo e l’assenza di addebiti agli slot.
+
+**Esito** — 153 test mirati e build riusciti nelle due versioni. Coperte 14 suppliche senza addebito e 3 con uso proprio. Le verifiche su firma e bersaglio restano nel pannello.
 
 ### A6 · Suppliche con doppio costo · 7 voci
 

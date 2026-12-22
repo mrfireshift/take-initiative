@@ -126,3 +126,21 @@ for (const row of monkRows) test("A4 · "+row.featureId, () => {
   assert.equal(atLevel(highest.slotLevel+1),null);
   assert.equal(planSpeciesSpellCost({cast:boosted,card,resources:short}).exhausted,true);
 });
+
+const invocations = audit.filter(row=>row.lot==="A5");
+assert.equal(invocations.length,17);
+assert.equal(invocations.filter(row=>getClassFeatureDefinition(row.featureId).resourceCosts?.length).length,3);
+for (const row of invocations) test("A5 · "+row.featureId, () => {
+  const card = profile(getClassFeatureDefinition(row.featureId));
+  const {cast, cost, request, form} = verify(row,card);
+  assert.equal(request.slotSource,"none");
+  assert.equal(cost.slotOperation,undefined);
+  if (cost.operation) {
+    assert.match(form.note,/1\/1/);
+    blocked(row,card,{[cast.uses.pool.id]:{current:0}});
+  } else {
+    assert.match(form.note,/senza slot/);
+    assert.equal(verify(row,card).cost.operation,null);
+  }
+  blocked(row,{...card,enabledClassFeatureIds:[]});
+});
