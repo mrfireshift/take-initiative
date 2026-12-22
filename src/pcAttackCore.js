@@ -6,6 +6,8 @@
 // Phase 3A adds the activations on a hit (pcAttackActivationCatalog.js): the class feature's resource, its die,
 // its save and its pill, committed with the attack.
 import { ZEALOUS, DIVINE_FURY, ZEALOT, divineRider, divineRollBlocker } from "./zealot.js";
+import { buildPcNoOpportunityMutation } from "./pcAttackTurnActionViaCore.js";
+import { ANGEL, AVENGER, swornEnemy } from "./paladinVengeance.js";
 import { aimReady } from "./rogueAim.js";
 import { studiedDice } from "./rogueInquisitive.js";
 import { isBlade, SOUL_DICE, REND, rendCost, soulAttackCost } from "./soulknife.js";
@@ -71,7 +73,7 @@ import { featFeaturesForProfile, featSpellcastingAbility } from "./featCatalog.j
 import { speciesNaturalWeaponActionId } from "./speciesNaturalWeaponCore.js";
 import { spellTargetRangeMeters } from "./spellAreaCatalog.js";
 import { consumedAdvantagePills, hiddenPills } from "./attackAdvantagePillsCore.js";
-import { isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
+import { hasReadiedAction, isOffTurn, planReactionSpend, readiedSpellHold } from "./reactionTrackerCore.js";
 import { chargeBlocker,withPrimalCharge } from "./rangerPrimalCharge.js";
 import { companionSave, companionStrike } from "./rangerCompanion.js";
 import { hasPurity, wardNote, wardBlocks, wardSource } from "./paladinWard.js";
@@ -407,6 +409,9 @@ export function totemAttackNotes(source,target,range,items=[],{includeElusive=tr
   if (ward) notes.push(ward);
   const blocked=elusive(target);
   if (blocked && includeElusive) notes.push(ELUSIVE_NOTE);
+  if (!blocked && conditionInstancesOf(target).some(c=>c?.active!==false && c.effectId===ANGEL+":fear")
+    && hasEffectiveCondition(conditionInstancesOf(target),"Spaventato")) notes.push("Vantaggio · Angelo Vendicatore");
+  if (!blocked && swornEnemy(source,target)) notes.push("Vantaggio · Giuramento di Inimicizia");
   if (!blocked && conditionInstancesOf(source).some(c=>c.active!==false && c.effectId===ZEALOUS)) notes.push("Vantaggio · Presenza Zelante");
   if (protectedByAncestors(source,target,META_KEY)) notes.push("Protettori Ancestrali · svantaggio al tiro, bersaglio resistente ai danni dell’attacco");
   if (!blocked && range==="melee" && on(target,wolf).some(c=>{
@@ -1904,7 +1909,7 @@ function carryTurn(meta, turn, next = null) {
 }
 
 export function buildPcAttackMutation({
-  volleyCenter = null, primalCharge = null, favoredFoe = null, foeSlayer = null, assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null, useReaction = false, vigilant = false,
+  volleyCenter = null, primalCharge = null, favoredFoe = null, foeSlayer = null, assassin = null, stroke = null, duelist = null, monkMode = "", monkAbility = "", focus = null, drunkLuck = false, parryId = "", accuracy = false, shotRoll = null, commandRoll = null, useReaction = false, vigilant = false, avenger = false,
   action, sourceItem, targetItem, outcome = "", componentAmounts = {}, attackInstanceId,
   ignoredDefenses = [], expectedDefenses, turnState = null, riders = [], extras = [], spellId = "",
   weaponCantrip = null, secondaryItem = null, expectedSecondaryDefenses, activations = [], tempHpItems = [],
@@ -1933,7 +1938,7 @@ export function buildPcAttackMutation({
   const castingBlock = turnedActionBlock(sourceItem,turnState) || (attack.cantrip || weaponCantrip) && rageCastingBlock(sourceItem.metadata?.[META_KEY]);
   if (castingBlock) throw new Error(castingBlock);
   if (monkAbility && attack === baseAttack) throw new Error("Arti Marziali non disponibili. Verifica equipaggiamento e modificatori.");
-  const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, (useReaction && !["retaliation","giant-killer","slayer-counter"].includes(monkMode)) || vigilant || weaponCantrip || attackMode,targetItem.id,targetItem);
+  const monk = monkAttackPlan(sourceItem, turnState, attack, monkMode, (useReaction && !["retaliation","giant-killer","soul-vengeance","slayer-counter"].includes(monkMode)) || vigilant || weaponCantrip || attackMode,targetItem.id,targetItem);
   if (monk.reason) throw new Error(monk.reason);
   if (monkMode==="volley" || monkMode==="volley-surge") {
     const group=monk.next[multiKey(monkMode)];
@@ -2354,9 +2359,19 @@ export function buildPcAttackMutation({
   });
   const spellSave = (attack.cantrip || (attack.spell && !attack.spell.fromActiveSpell)) && pcAttackSave(attack)
     && (outcome==="passed" || outcome==="failed");
-  const opportunity=cavalierOpportunity({sourceItem,targetItem,attack,outcome,turnState,vigilant,useReaction,
-    otherReaction:!!readiedHold || !!weaponCantrip || activationPlan.chosen.some(a=>getPcAttackActivation(a.id)?.requires?.reaction)});
+  const otherReaction=!!readiedHold || !!weaponCantrip || activationPlan.chosen.some(a=>getPcAttackActivation(a.id)?.requires?.reaction);
+  const opportunity=cavalierOpportunity({sourceItem,targetItem,attack,outcome,turnState,vigilant,useReaction,otherReaction});
   if (opportunity.length) causality.cavalier=opportunity.map(op=>op.options.effectId);
+  if (avenger) {
+    const reaction=planReactionSpend({casterId:sourceItem.id,conditions:sourceMeta.conditions,initiativeState:turnState});
+    if (!useReaction || vigilant || otherReaction || hasReadiedAction(sourceMeta.conditions) || reaction.alreadyUsed ||
+      !isOffTurn(turnState,sourceItem.id) || attack.range!=="melee" || attack.cantrip || attack.spell || attack.spellAttack ||
+      !["hit","critical"].includes(outcome) || !getEnabledClassFeatureIds(sourceMeta.initiativeCard || {}).has(AVENGER))
+      throw new Error("Vendicatore Implacabile richiede un attacco di opportunità a segno.");
+    const move=buildPcNoOpportunityMutation({featureId:AVENGER,sourceItem,turnState,attackInstanceId});
+    opportunity.push(...move.operations);
+    causality.avenger=move.causality.turnAction;
+  }
   const markReady=markTrigger(sourceItem,causality.targets.filter(t=>t.requestedDamage>0).map(t=>t.id),turnState);
   if (monk.markBonus) causality.markAttack={added:miss?0:monk.markBonus,confirmed:!monk.spentMark};
   const strikeRemoval = mark || spellSave ? spendEldritchMark(targetItem,sourceItem.id) : [];
@@ -2459,7 +2474,7 @@ export function buildPcAttackMutation({
       { attack, outcome, targetDown: !!change && targetMeta.hp > 0 && change.afterHP === 0 }), ...activationPlan.notes],
     // Temporary hit points (Inspiring Smite): their own projections after the commit (no concentration warnings).
     tempHpChanges: activationPlan.tempHp.filter((row) => row.change.changed).map((row) => ({ item: row.item, change: row.change })),
-    labelTargetIds: [...new Set([...pillTargetIds,...(canStrike?[targetItem.id]:[]),...(markReady.length?[sourceItem.id]:[]),...(monk.spentMark?[targetItem.id]:[]),...opportunity.flatMap(op=>op.targetIds), ...(activationConditions.length || mark || strikeRemoval.length ? [targetItem.id] : []),
+    labelTargetIds: [...new Set([...pillTargetIds,...(canStrike?[targetItem.id]:[]),...(markReady.length?[sourceItem.id]:[]),...(monk.spentMark?[targetItem.id]:[]),...opportunity.flatMap(op=>op.targetIds || []), ...(activationConditions.length || mark || strikeRemoval.length ? [targetItem.id] : []),
       ...(command.instanceId || biteBonusOperations.length || readiedHold || noOpportunity ? [sourceItem.id] : []), ...(allyPlan ? [ally.item.id] : []),
       ...hitPlan.labelTargetIds])],
     ...(secondaryItemUsed ? { secondaryChange, secondaryItem: secondaryItemUsed } : {}),
@@ -2514,7 +2529,7 @@ export function buildPcAttackMutation({
     ...(readiedHold ? [{ type: "concentration:break", casterIds: [sourceItem.id], reference: readiedHold.instanceId, reason: "readied-release" }] : [])],
     options: {
       commandId: attackInstanceId, correlationId: attackInstanceId, sourceId: sourceItem.id,
-      targetIds: [...new Set([targetItem.id, ...(markReady.length?[sourceItem.id]:[]), ...opportunity.flatMap(op=>op.targetIds), ...(secondaryItemUsed ? [secondaryItemUsed.id] : []), ...pillTargetIds,
+      targetIds: [...new Set([targetItem.id, ...(markReady.length?[sourceItem.id]:[]), ...opportunity.flatMap(op=>op.targetIds || []), ...(secondaryItemUsed ? [secondaryItemUsed.id] : []), ...pillTargetIds,
         ...burstRows.map((row) => row.item.id), ...(command.instanceId || casterHealChange?.changed || biteBonusOperations.length || readiedHold || noOpportunity
           ? [sourceItem.id] : []), ...(allyPlan ? [ally.item.id] : [])])],
       kind: PC_ATTACK_HISTORY_KIND, label,
@@ -2543,7 +2558,7 @@ export function buildPcAttackMutation({
         ...burstRows.filter((row) => row.change.changed && row.item.id !== sourceItem.id).map((row) => targetProfileAssert(row.item)),
       ],
       // A use counted per turn belongs to the turn the GM saw: a turn change before the commit refuses it.
-      ...((planar || foe.marking) && turn || newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || monk.markBonus || ((naturalAttack(attack.id) || isBlade(attack.id)) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" || hunterModes.includes(monkMode) || monkMode==="horde" || monkMode==="giant-killer" || monkMode==="slayer-counter" || monkMode==="companion" || monkMode==="with-companion" || distantMode(monkMode) || monk.next?.distant || monk.next?.distantSurge || dreadMode(monkMode) || monkMode==="stalker" || slayer.record ? { sceneMetadataPreconditions: [
+      ...((planar || foe.marking) && turn || newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || monk.markBonus || ((naturalAttack(attack.id) || isBlade(attack.id)) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" || hunterModes.includes(monkMode) || monkMode==="horde" || monkMode==="giant-killer" || monkMode==="soul-vengeance" || monkMode==="slayer-counter" || monkMode==="companion" || monkMode==="with-companion" || distantMode(monkMode) || monk.next?.distant || monk.next?.distantSurge || dreadMode(monkMode) || monkMode==="stalker" || slayer.record ? { sceneMetadataPreconditions: [
         { key: STATE_KEY, field: "round", value: turnState?.round },
         { key: STATE_KEY, field: "current", value: turnState?.current },
       ] } : {}),

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { ID } from "../src/constants.js";
 import { CLASS_FEATURE_AURA_META_KEY } from "../src/classFeatureAuraCore.js";
 import { CLASS_FEATURE_CATALOG } from "../src/classFeatureCatalog.js";
-import { planClassFeatureAuraReminder } from "../src/classFeatureAuraReminderCore.js";
+import { mergeClassFeatureAuraReminderMetadata, planClassFeatureAuraReminder } from "../src/classFeatureAuraReminderCore.js";
 
 const META_KEY = `${ID}/meta`;
 const feature = CLASS_FEATURE_CATALOG.features.find(
@@ -69,6 +69,17 @@ test("Angelo Vendicatore ricorda il primo ingresso del nemico con un popup", () 
   assert.equal(entered.notices[0].label, "TS Saggezza da risolvere");
   assert.equal(entered.notices[0].dc, 18);
   assert.match(entered.notices[0].failureEffect, /Spaventato/);
+  const resolution=entered.notices[0].resolution;
+  assert.equal(resolution?.save.ability,"wis");
+  assert.equal(resolution?.save.dc,18);
+  assert.deepEqual(resolution.outcomes.passed.actions,[]);
+  const [fear]=resolution.outcomes.failed.actions;
+  assert.equal(fear.name,"Spaventato");
+  assert.equal(fear.options.sourceId,"paladin");
+  assert.equal(fear.options.effectId,aura.featureId+":fear");
+  assert.equal(fear.options.parentEffectId,"");
+  assert.deepEqual(fear.options.expiry,{mode:"rounds",remaining:10});
+  assert.equal(fear.options.mechanics.endsOnDamage,true);
 });
 
 test("Angelo Vendicatore usa lo stesso gruppo once tra ingresso e inizio turno", () => {
@@ -119,4 +130,27 @@ test("Angelo Vendicatore usa lo stesso gruppo once tra ingresso e inizio turno",
   assert.equal(turnStart.newActivations.length, 1);
   assert.equal(turnStart.newActivations[0].event, "turn-start");
   assert.deepEqual(afterEntry.newActivations, []);
+});
+
+test("P6i · una sola prova per battaglia anche se la trasformazione sopravvive all’ordine di iniziativa",()=>{
+  let metadata={};
+  function advance(current,desiredTargetIds) {
+    const update=planClassFeatureAuraReminder({aura,itemsById,desiredTargetIds,
+      auraItem:{id:"zone",metadata:{[CLASS_FEATURE_AURA_META_KEY]:metadata}},
+      initiativeState:current,areaPosition:{x:0,y:0}});
+    metadata=mergeClassFeatureAuraReminderMetadata(metadata,update);
+    return update;
+  }
+  advance(state(0),[]);
+  const first=advance(state(0),["enemy"]);
+  assert.equal(first.notices.length,1);
+  assert.equal(advance(state(1),["enemy"]).notices.length,0);
+  advance({order:[]},[]);
+  assert.equal(metadata.triggerRuntime.handledKeys.length,0);
+  assert.equal(metadata.triggerRuntime.pending.length,0);
+  assert.equal(advance({order:[]},["enemy"]).notices.length,0);
+  advance(state(0),[]);
+  const second=advance(state(0),["enemy"]);
+  assert.equal(second.notices.length,1);
+  assert.notEqual(first.notices[0].activationId,second.notices[0].activationId);
 });

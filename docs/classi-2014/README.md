@@ -4,7 +4,7 @@
 
 I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il codice corrente eseguire `npm run audit:phb` dalla radice. Per l’esportazione completa usare `node scripts/audit-phb2014.mjs --json`. Il programma termina con un errore se trova discrepanze. I conteggi per gruppo in `groups` misurano le opzioni contemporaneamente conservabili anche in deroga, non il numero di opzioni permesse dalle regole.
 
-## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10, BA1–BA10, L0–L10, R0–R12 e P0–P6d
+## Risultato dopo C0–C2, W1–W11, M0–M10, G1–G10, BA1–BA10, L0–L10, R0–R12 e P0–P6
 
 | Perimetro PHB 2014 | Voci | Meccanica | Ausilio | Scelta | Solo scheda |
 |---|---:|---:|---:|---:|---:|
@@ -20,9 +20,9 @@ I documenti e i dati iniziali fotografano il commit `6e7a4464`. Per misurare il 
 
 Una meccanica può coprire solo parte della regola. Per esempio il pannello può registrare un lancio e spendere le risorse mentre il GM risolve gli effetti. Le 54 voci del Warlock nel PHB e le 54 suppliche disponibili sommando i tre manuali sono due conteggi diversi. Le suppliche sono 32 del PHB, 14 di Xanathar e 8 di Tasha.
 
-### Paladino · P0–P6d completati
+### Paladino · P0–P6 completati
 
-Il [piano del Paladino](Completamento-Paladino.md) comprende sette giuramenti e 70 concessioni di incantesimi. P1a collega Percezione del Divino a un rapporto riservato al GM. P1b–P1d gestiscono le cure, l’immunità alle malattie e la rimozione selettiva degli effetti. P2 collega punizioni, slot del Patto, stili e conteggio degli attacchi. P3a unifica gli usi di Incanalare Divinità per Paladino e Chierico. P3b propone gli incantesimi preparabili al livello da Paladino. P3c separa i limiti e i rituali nei libri condivisi. P4 applica le aure ai tiri salvezza e alla paura. P5a collega Arma Consacrata agli attacchi e Aura di Devozione al fascino. P5b–P5d completano Devozione, compresa la gestione dei bersagli scacciati. P6a–P6d coprono il Giuramento degli Antichi. Segue il Giuramento di Vendetta.
+Il [piano del Paladino](Completamento-Paladino.md) comprende sette giuramenti e 70 concessioni di incantesimi. P1a collega Percezione del Divino a un rapporto riservato al GM. P1b–P1d gestiscono le cure, l’immunità alle malattie e la rimozione selettiva degli effetti. P2 collega punizioni, slot del Patto, stili e conteggio degli attacchi. P3a unifica gli usi di Incanalare Divinità per Paladino e Chierico. P3b propone gli incantesimi preparabili al livello da Paladino. P3c separa i limiti e i rituali nei libri condivisi. P4 applica le aure ai tiri salvezza e alla paura. P5a collega Arma Consacrata agli attacchi e Aura di Devozione al fascino. P5b–P5d completano Devozione, compresa la gestione dei bersagli scacciati. P6a–P6d coprono il Giuramento degli Antichi. P6e–P6i completano Vendetta. Seguono Conquista e Redenzione.
 
 ### Ranger · R0–R12 completati
 

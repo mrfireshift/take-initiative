@@ -1,3 +1,4 @@
+import { ANGEL, angelSave } from "./paladinVengeance.js";
 import { CLASS_FEATURE_AURA_META_KEY } from "./classFeatureAuraCore.js";
 import { characterClassLevel } from "./classFeatureCore.js";
 import { ID } from "./constants.js";
@@ -43,6 +44,10 @@ function auraTriggerPolicyForSource({ aura, itemsById, candidateIds, reactionUse
   const suppressedTargetIdsByTrigger = {};
   let changed = false;
   const nextTriggers = triggers.map((trigger) => {
+    if (aura.featureId===ANGEL) {
+      changed=true;
+      return angelSave(trigger);
+    }
     const data = trigger?.resolutionData && typeof trigger.resolutionData === "object" ? trigger.resolutionData : null;
     if (!data) return trigger;
     const triggerId = String(trigger?.id || "").trim();
@@ -85,6 +90,12 @@ export function planClassFeatureAuraReminder({
   const previousRuntime = normalizeSpellZoneTriggerRuntime(
     auraMetadata.triggerRuntime,
   );
+  // A single transformation can cover several battles. Do not reuse the previous battle's save ids.
+  if (aura?.featureId===ANGEL && Array.isArray(initiativeState?.order) && !initiativeState.order.length) {
+    const runtime=normalizeSpellZoneTriggerRuntime({sequence:previousRuntime.sequence});
+    return {changed:JSON.stringify(runtime)!==JSON.stringify(previousRuntime),resetBattle:true,
+      baseRuntime:previousRuntime,runtime,newActivations:[],notices:[]};
+  }
   const sourceItemsById = itemsById instanceof Map
     ? itemsById
     : new Map(Object.entries(itemsById || {}));
@@ -158,6 +169,11 @@ export function mergeClassFeatureAuraReminderMetadata(
   update = null,
 ) {
   if (!update) return { ...(currentAuraMetadata || {}) };
+  if (update.resetBattle) {
+    const live=normalizeSpellZoneTriggerRuntime(currentAuraMetadata?.triggerRuntime);
+    return JSON.stringify(live)===JSON.stringify(update.baseRuntime)
+      ? {...currentAuraMetadata,triggerRuntime:update.runtime} : {...currentAuraMetadata};
+  }
   return {
     ...(currentAuraMetadata || {}),
     triggerRuntime: mergePlannedSpellZoneTriggerRuntime(

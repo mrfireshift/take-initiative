@@ -186,6 +186,7 @@ import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { primalForms } from "./rangerPrimalBeast.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
+import { ABJURE } from "./paladinVengeance.js";
 import { VINES } from "./paladinAncients.js";
 import { turningNote, paladinSpellDC } from "./paladinTurning.js";
 import { TABLE_WEAPON, sacredWeaponOptions } from "./sacredWeapon.js";
@@ -4634,6 +4635,32 @@ function renderClassFeatures() {
             appendFeatureControl(classFeatureButton("Conferisci","Seleziona un beneficiario a contatto oppure lascia vuoto per te.",
               ()=>activateClassFeature({sourceId:item.id,featureId:BOLSTER,...bolsterChoice(select.value,die.value)}),
               "Magia Corroborante applicata.",classFeatureResourceRemaining(feature)===0));
+          } else if (feature.id===ABJURE) {
+            const box=document.createElement("div"),note=document.createElement("small");
+            note.textContent="Scegli una creatura visibile entro 18 m.";
+            const scan=document.createElement("button");
+            scan.type="button";
+            scan.textContent="Verifica bersaglio";
+            scan.disabled=classFeatureMutating || classFeatureResourceRemaining(feature)===0;
+            scan.onclick=async()=>{
+              scan.disabled=true;
+              box.replaceChildren();
+              try {
+                const {inspectAbjuration}=await import("./classFeatureRuntime.js");
+                const check=await inspectAbjuration(item,profile,await classFeatureSelectionTargetIds(feature));
+                note.textContent=check.label;
+                for (const [label,choiceId] of [["TS fallito","failed"],["TS superato","succeeded"],["Immune · spendi uso","immune"]]) {
+                  if (check.immune && choiceId!=="immune") continue;
+                  box.append(classFeatureButton(label,"Conferma visibilità e usa Incanalare Divinità.",async()=>{
+                    const ids=await classFeatureSelectionTargetIds(feature);
+                    if (ids?.length!==1 || ids[0]!==check.id) throw new Error("Selezione cambiata. Ripeti la verifica.");
+                    await activateClassFeature({sourceId:item.id,featureId:ABJURE,targetIds:ids,choiceId});
+                  },"Abiurare Nemico · "+label));
+                }
+              } catch (error) {note.textContent=error.message;}
+              finally {scan.disabled=false;}
+            };
+            for (const control of [scan,note,box]) appendFeatureControl(control);
           } else if (feature.id===VINES) {
             const note=document.createElement("small");
             const dc=paladinSpellDC(profile);

@@ -250,7 +250,10 @@ test("Abjure Enemy: a passed save slows and shows nothing, not even to whoever r
   const withoutState = () => { const items = structuredClone(scene.items); delete items.find((entry) => entry.id === "vengeance").metadata[META_KEY].classFeatureState; return items; };
   for (const [choiceId, shown, found] of [["failed", 1, [["ogre"]]], ["succeeded", 0, []]]) {
     events.length = 0; rested("vengeance");
+    const previous=scene.metadata[`${ID}/state`];
+    scene.metadata[`${ID}/state`]={order:["vengeance","ogre"],current:0,round:shown?24:25};
     await activateClassFeature({ sourceId: "vengeance", featureId: ABJURE, targetIds: ["ogre"], choiceId });
+    scene.metadata[`${ID}/state`]=previous;
     await settle();
     assert.deepEqual([events.length, loops(scene.items), loops(withoutState())], [shown, found, found], choiceId);
     await deactivateClassFeature("vengeance", instances("vengeance")[0].instanceId);

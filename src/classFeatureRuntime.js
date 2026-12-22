@@ -2,6 +2,7 @@ import { renewalState, pushAway } from "./warlockCombat.js";
 import { warlockPact } from "./warlockPact.js";
 import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
+import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
 import { SENTINEL, VINES, ELDER } from "./paladinAncients.js";
 import { NIMBUS } from "./paladinAura.js";
 import { turnsCreatures, checkTurnedTargets, paladinSpellDC } from "./paladinTurning.js";
@@ -468,6 +469,15 @@ async function requireSwapMovement(turnKey) {
   const snapshot=await readTurnMovement(turnKey);
   if (snapshot?.available && (snapshot.blocked || snapshot.remainingMeters<1.5))
     throw new Error("Scambio richiede 1,5 m di movimento residuo.");
+}
+
+export async function inspectAbjuration(source,profile,ids) {
+  const valid=await resolveTargetIds(source.id,getClassFeatureDefinition(ABJURE),ids,profile?.characterBuild);
+  const [target]=await OBR.scene.items.getItems(valid);
+  if (!target) throw classFeatureError("target-required");
+  const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
+  const immune=pcAttackTargetConditionImmune(target,"Spaventato",source);
+  return {id:target.id,immune,label:(target.name || "Bersaglio")+" · "+(immune?"Immune alla paura":abjureNote(profile,target))};
 }
 
 async function resolveTargetIds(sourceId, feature, requestedTargetIds, characterBuild = []) {
@@ -3461,6 +3471,16 @@ export async function activateClassFeature({
     targetIds,
     profile.characterBuild,
   ));
+  const immuneAbjuration=feature.id===ABJURE && choiceId==="immune";
+  if (feature.id===ABJURE) {
+    if (immuneAbjuration) feature={...feature,name:feature.name+" · immune",effectPlan:null,
+      choiceOptions:[],trackingMode:"instant",duration:{rounds:null}};
+    else {
+      const [target]=await OBR.scene.items.getItems(resolvedTargetIds);
+      const {pcAttackTargetConditionImmune}=await import("./pcAttackCore.js");
+      if (pcAttackTargetConditionImmune(target,"Spaventato",sourceItem)) throw new Error("Bersaglio immune alla paura.");
+    }
+  }
   if (adapter === "bardic-inspiration") {
     await preflightBardicInspirationTarget(
       feature,
@@ -3504,7 +3524,7 @@ export async function activateClassFeature({
     const meta=sourceItem.metadata[META_KEY];
     if (!Number.isFinite(meta.hp) || !(meta.hpMax>0)) throw new Error("Inserisci i PF del Ranger.");
   }
-  if (presence || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -3928,7 +3948,7 @@ export async function activateClassFeature({
       [{itemId:sourceId,damage:Number(damage)}],{sceneEpoch:originEpoch,eventId:instanceId}
     ).catch(error=>console.warn("[samurai] concentrazione",error));
   }
-  if (!resistedTwist && !escapedVines && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
+  if (!resistedTwist && !escapedVines && !immuneAbjuration && isMatchedClassFeatureVisual(feature.id) && !isSilentFeatureChoice(feature.id, activation.instance?.choiceId || choiceId)) {
     void emitActivationVisual({
       featureId: feature.id,
       sourceId: sourceItem.id,

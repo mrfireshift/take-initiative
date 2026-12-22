@@ -19,6 +19,7 @@ import { beyondDeath } from "./zealot.js";
 import { astralState } from "./monkAstral.js";
 import { ID } from "./constants.js";
 import { escapeHorde } from "./rangerHunterDefense.js";
+import { swornEnemy } from "./paladinVengeance.js";
 import { giantSize } from "./rangerHunter.js";
 import { hasRagingSurge } from "./barbarianWild.js";
 import { rageCastingBlock } from "./barbarianRage.js";
@@ -214,6 +215,12 @@ function hasEnabledFeature(item, featureIds) {
 // The creatures of an attack the reactor protects with this entry (one candidate each).
 function protectedTargets(entry, reactor, attacker, targets, distance) {
   if (entry.id==="stand-against-the-tide" && (!attacker || !hostile(reactor,attacker))) return [];
+  if (entry.id==="soul-vengeance") {
+    if (!swornEnemy(reactor,attacker)) return [];
+    const weapons=metaOf(reactor).initiativeCard?.quickActions || [];
+    const reach=Math.max(5,...weapons.filter(w=>w?.kind==="attack" && w.range==="melee").map(w=>Number(w.reachFeet)||5));
+    return within(distance,reactor,attacker,reach*0.3)===false ? [] : targets.slice(0,1);
+  }
   if (entry.id==="giant-killer" && giantSize(attacker)===false) return [];
   if (entry.targetsHitCreature) return !attacker || reactor.id === attacker.id ? [] : targets.filter(target =>
     target.id !== reactor.id && within(distance, reactor, target, entry.rangeMeters) === true);

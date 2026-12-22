@@ -1295,3 +1295,22 @@ test("P2a · due punizioni nello stesso colpo scalano due slot del Patto o rifiu
   assert.equal(slots()["spell-slot-pact"].current,2);
   assert.equal(meta("ghoul").hp,30);
 });
+
+test("P6h · Anima di Vendetta ricontrolla marchio, portata e reazione, poi Annulla restituisce la reazione",async()=>{
+  const oath="paladino-giuramento-di-vendetta";
+  Object.assign(meta("aria").initiativeCard,{characterBuild:[{classId:"paladino",level:15,subclassId:oath}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[oath+"-anima-di-vendetta"]});
+  const counter=attackInstanceId=>attack({attackInstanceId,monkMode:"soul-vengeance"});
+  await assert.rejects(counter("no-mark"),/Giuramento/);
+  meta("ghoul").conditions={instances:[{id:"mark",condition:"Giuramento di Inimicizia",
+    effectId:oath+"-incanalare-divinita-giuramento-di-inimicizia",sourceId:"aria",active:true}]};
+  sceneItems[1].position.x=500;
+  await assert.rejects(counter("far"),/portata/);
+  sceneItems[1].position.x=40;
+  assert.ok((await counter("own")).reaction.spent);
+  assert.equal(meta("ghoul").hp,13);
+  await assert.rejects(counter("again"),/reazione/i);
+  await history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(reactionsOf("aria").length,0);
+  assert.equal(meta("ghoul").hp,30);
+});

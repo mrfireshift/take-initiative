@@ -6,6 +6,7 @@ import { askGame } from "./gameQuestion.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { hasCapability, spatial, words as platformWords } from "#platform";
 import { samuraiExtraTurn } from "./samuraiTurn.js";
+import { AVENGER } from "./paladinVengeance.js";
 import { markDisadvantage, vigilantAvailable } from "./cavalier.js";
 import { BEGUILE } from "./classProgression.js";
 import { eldritchMarks, STRIKE_NOTE } from "./eldritchStrike.js";
@@ -344,6 +345,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if (shell) shell.dataset.popoverId=popoverId;
   }
   let retaliationTarget=params.get("retaliation") || "";
+  let swornTarget=params.get("vengeance") || "";
   let giantTarget=params.get("giantKiller") || "";
   // The open console follows the turn (pcAttackTurnController.js): the actor changes in place.
   let sourceId=overrides.sourceId ?? params.get("source");
@@ -997,6 +999,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     }
     if (draft.monkMode===undefined && beast && choices.some(c=>c.id==="companion")) draft.monkMode="companion";
     if(counter && choices.some(c=>c.id==="slayer-counter")) draft.monkMode="slayer-counter";
+    if(swornTarget && draft.targetId===swornTarget && choices.some(c=>c.id==="soul-vengeance")) {
+      draft.monkMode="soul-vengeance";
+      swornTarget="";
+    }
     if(giantTarget && draft.targetId===giantTarget && choices.some(c=>c.id==="giant-killer")) {
       draft.monkMode="giant-killer";
       giantTarget="";
@@ -1038,6 +1044,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       draft.monkMode==="horde" && action.range==="ranged" && !action.rangeFeet?.normal ?
         "Conferma la gittata della stessa arma. La console controlla la distanza tra i due bersagli." :
       draft.monkMode==="slayer-counter" ? "Confermi che la preda ti impone un TS ancora da tirare. Se colpisci, lo superi." :
+      draft.monkMode==="soul-vengeance" ? "Confermi che il nemico marchiato ha appena attaccato, anche mancando." :
       draft.monkMode==="giant-killer" ? "Confermi che il bersaglio è Grande o più, lo vedi e ti ha appena attaccato, anche mancando." :
       draft.monkMode==="retaliation" ? "Confermi di aver appena subito danni dal bersaglio entro 1,5 m." :
         !progress && choices.some(c=>c.id==="attack") && "Seleziona Attacco per iniziare il conteggio.",
@@ -3298,7 +3305,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(busy || launchBusy) return;
     const attackerId=(candidate.targetIds || [])[0];
     if(attackerId) await Promise.resolve(api.player?.select?.([attackerId],true)).catch(()=>{});
-    switchActor(candidate.reactorId,candidate.reactorName,{offTurn:true,giantKiller:candidate.reactionId==="giant-killer"?attackerId:"",retaliation:candidate.reactionId==="berserker-retaliation"?attackerId:""});
+    switchActor(candidate.reactorId,candidate.reactorName,{offTurn:true,vengeance:candidate.reactionId==="soul-vengeance"?attackerId:"",giantKiller:candidate.reactionId==="giant-killer"?attackerId:"",retaliation:candidate.reactionId==="berserker-retaliation"?attackerId:""});
   }
   // Lot R3a: a class feature that changes the outcome (a bonus to the AC, a critical made a hit, the attacker's reroll):
   // its use and the reaction through the existing flows (reactionFeatureRuntime.js); the GM changes the outcome, except
@@ -3768,7 +3775,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // Off turn (another creature's turn, the Lair's, an Epic Action's) an attack is taken with the reaction: a checkbox
   // above Registra, on by default; with the reaction already used, a warning instead (the attack marks nothing).
   function attackReaction() {
-    if(["retaliation","giant-killer","slayer-counter","companion"].includes(draft?.monkMode)) return null;
+    if(["retaliation","giant-killer","soul-vengeance","slayer-counter","companion"].includes(draft?.monkMode)) return null;
     if(isMissileReturn(presentation?.action?.id) || samuraiExtraTurn(presentation?.item,presentation?.turnState)) return null;
     if(!presentation || !draft || launching() || isArea() || !isOffTurn(presentation.turnState,sourceId)) return null;
     const conditions=presentation.item?.metadata?.[META_KEY]?.conditions;
@@ -3785,11 +3792,16 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(!reaction?.used) reactionSpentBy="";
     const quiet=!!reaction?.used && reactionSpentBy===sourceId && (!draft?.outcome || !!draft.onlyOutcome);
     reactionRow.hidden=!reaction || quiet;
-    if(!reaction || quiet){if(draft) delete draft.vigilant;reactionSignature="";return;}
+    if(!reaction || quiet){if(draft) {delete draft.vigilant; delete draft.avenger;}reactionSignature="";return;}
     const special=vigilantAvailable(presentation.item,presentation.turnState,resolved());
     if (!special) delete draft.vigilant;
     const escape=!reaction.readied && escapeHorde(targetById(draft.targetId));
-    const signature=JSON.stringify([reaction.used,reaction.blocked,reaction.readied,useReaction,special,!!draft.vigilant,escape,busy]);
+    const weapon=resolved();
+    const avenger=useReaction && !reaction.used && !reaction.readied && !draft.vigilant && weapon?.range==="melee"
+      && !weapon.cantrip && !weapon.spell && !weapon.spellAttack && ["hit","critical"].includes(draft.outcome)
+      && getEnabledClassFeatures(attackerCard()).some(f=>f.id===AVENGER);
+    if (!avenger) delete draft.avenger;
+    const signature=JSON.stringify([reaction.used,reaction.blocked,reaction.readied,useReaction,special,!!draft.vigilant,escape,busy,avenger]);
     if(signature===reactionSignature) return;
     reactionSignature=signature;
     const extra=[];
@@ -3806,7 +3818,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     }
     const label=node("label","","reaction-toggle");
     const box=node("input");box.type="checkbox";box.checked=useReaction && !draft.vigilant;box.disabled=busy || invalidated || !!draft.vigilant;
-    box.addEventListener("change",()=>{useReaction=box.checked;reactionSignature="";});
+    box.addEventListener("change",()=>{useReaction=box.checked;reactionSignature="";renderReaction();});
+    if (avenger) {
+      const move=node("label","","reaction-toggle"),check=node("input");
+      check.type="checkbox"; check.checked=!!draft.avenger; check.disabled=busy || invalidated;
+      check.addEventListener("change",()=>{draft.avenger=check.checked;});
+      move.append(check,node("span","Vendicatore Implacabile · muoviti ora fino a metà velocità senza provocare AdO"));
+      extra.push(move);
+    }
     label.append(box,node("span",reaction.readied?"Usa la reazione (azione preparata)":"Usa la reazione (attacco di opportunità)"));
     if (escape) extra.push(node("span","Sfuggire all’Orda · svantaggio se attacco di opportunità.","damage-reaction-effect"));
     reactionRow.replaceChildren(label,...extra);
@@ -4389,6 +4408,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       ...(draft.attackMode?{attackMode:draft.attackMode,...(draft.modeAmount!==""?{modeAmount:Number(draft.modeAmount)}:{})}:{}),
       ...(chosenActivations(draft).some(activation=>activation.burstTargetIds?.length)?{expectedBurstDefenses:Object.fromEntries(
         chosenActivations(draft).flatMap(activation=>activation.burstTargetIds || []).map(id=>[id,damageDefensesForItem(creatureById(id),META_KEY)]))}:{}),
+      ...(draft.avenger?{avenger:true}:{}),
       ...(draft.vigilant?{vigilant:true}:useReaction && attackReaction()?.used===false?{useReaction:true}:{}),
       ...(activeDamageReactions().length?{damageReactions:activeDamageReactions().map(damageReactionRequest)}:{}),
       attackInstanceId:draft.attackInstanceId,sceneIdentity:presentation.sceneIdentity};
@@ -4538,7 +4558,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     pendingReady=true;renderFollow();
   }
   // A new actor in place: a fresh attack (no target, no undo of the previous actor's entry: History keeps it).
-  function switchActor(next,name="",{offTurn=false,retaliation="",giantKiller=""}={}) {
+  function switchActor(next,name="",{offTurn=false,retaliation="",giantKiller="",vengeance=""}={}) {
+    swornTarget=vengeance;
     giantTarget=giantKiller;
     retaliationTarget=retaliation;
     void setMinimized(false);

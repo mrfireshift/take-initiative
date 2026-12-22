@@ -1,3 +1,4 @@
+import { ENMITY, SOUL, swornEnemy } from "./paladinVengeance.js";
 import { AIM } from "./rogueAim.js";
 import { WOLF_TRIP, EAGLE_SPIRIT } from "./totemWarrior.js";
 import { POWER, ADEPT, BULWARK, TELEKINETIC_MASTER } from "./psiWarrior.js";
@@ -43,7 +44,7 @@ const FLURRY = "monaco-ki-raffica-di-colpi";
 import { ZEALOUS } from "./zealot.js";
 import { WILD_REPEAT } from "./barbarianWild.js";
 import { PULSE } from "./stormHerald.js";
-const BONUS = new Map([[TIDE,"tide"],[NATURES_VEIL,"veil"],[PLANAR,"planar"],[ETHEREAL,"ethereal"],[PREY,"prey"],[GHOST_WALK,"ghost"],[ELEGANT,"elegant"],[DETAILS,"details"],[STUDY,"study"],[HAND,"mageHand"],[TRICK,"distract"],["ladro-furfante-mani-veloci","hands"],["ladro-azione-scaltra","cunning"],["ranger-svanire","vanish"],["ladro-pianificatore-maestro-di-tattiche","tactics"],
+const BONUS = new Map([[ENMITY,"enmity"],[TIDE,"tide"],[NATURES_VEIL,"veil"],[PLANAR,"planar"],[ETHEREAL,"ethereal"],[PREY,"prey"],[GHOST_WALK,"ghost"],[ELEGANT,"elegant"],[DETAILS,"details"],[STUDY,"study"],[HAND,"mageHand"],[TRICK,"distract"],["ladro-furfante-mani-veloci","hands"],["ladro-azione-scaltra","cunning"],["ranger-svanire","vanish"],["ladro-pianificatore-maestro-di-tattiche","tactics"],
   [AIM,"aim"],[ZEALOUS,"zealous"],[PULSE,"stormAura"],[WILD_REPEAT,"wildSurge"],[WOLF_TRIP,"wolf"],[EAGLE_SPIRIT,"eagle"],["barbaro-ira","rage"],[BULWARK,"bulwark"],[ADEPT,"leap"],[POWER,"recover"],[SOUL_POWER,"recover"],[PSI_TELEPORT,"psiTeleport"],[GIANT,"giant"],[FROST,"frost"],[HILL,"hill"],[STORM,"storm"],[SPIRIT,"spirit"],[BOND,"bond"],[SECOND_WIND,"windHeal"],[ARMS,"astral"],[VISAGE,"astral"],[AWAKENED,"astral"],[ARC,"arc"],[SHIELD,"light"],[SHOT,"shot"],[SHARPEN,"sharpen"],[SHADOW_STEP,"shadow"],[FLURRY,"flurry"],["monaco-ki-passo-del-vento","wind"],["monaco-ki-difesa-paziente","patient"]]);
 const has = (card,id) => getEnabledClassFeatures(card).some(f => f.id === id);
 const martial = card => card.monkEquipment === "martial" && has(card,"monaco-arti-marziali");
@@ -302,6 +303,15 @@ export function monkAttackPlan(item, turnState, attack, mode, outside = false, t
     if (reactionBlocked(conditions) || hasReactionUsed(conditions)) return {reason:"Reazione non disponibile."};
     return {label:"Contrattacco dell’Uccisore · reazione",...(own && state.immediate?{next:{...state,immediate:false}}:{})};
   }
+  if (mode==="soul-vengeance") {
+    if (!state.turnKey || !has(card,SOUL) || targetId===item.id || !swornEnemy(item,targetItem))
+      return {reason:"Anima di Vendetta richiede il bersaglio del tuo Giuramento di Inimicizia."};
+    if (outside || attack.range!=="melee" || attack.spellAttack || attack.source || attack.save || attack.spell || attack.cantrip || attack.mode)
+      return {reason:"Anima di Vendetta richiede un attacco con arma in mischia."};
+    const conditions=Array.isArray(meta.conditions)?{instances:meta.conditions}:meta.conditions;
+    if (reactionBlocked(conditions) || hasReactionUsed(conditions)) return {reason:"Reazione non disponibile."};
+    return {label:"Anima di Vendetta · reazione",...(own && state.immediate?{next:{...state,immediate:false}}:{})};
+  }
   if (mode==="giant-killer") {
     if (!state.turnKey || !has(card,GIANT_KILLER) || !targetItem || targetId===item.id ||
         outside || attack.spellAttack || attack.source || attack.save || attack.spell || attack.cantrip || attack.mode)
@@ -465,7 +475,7 @@ export function spiritAdvantage(item,attack,mode) {
 }
 
 export function monkAttackChoices(item, turnState, attack, targetItem = null) {
-  return ["companion","with-companion","attack","blade","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table",...hunterModes,"horde","dread","dread-surge","stalker","distant","distant-surge","sudden","frenzy","giant-killer","slayer-counter","retaliation"].flatMap(id => {
+  return ["companion","with-companion","attack","blade","claws","surge","rapid","rapid-surge","rapid-extra","bonus","flurry","fueled","sun","war","war-table","telekinesis","curve","mark","mark-table",...hunterModes,"horde","dread","dread-surge","stalker","distant","distant-surge","sudden","frenzy","giant-killer","soul-vengeance","slayer-counter","retaliation"].flatMap(id => {
     const plan = monkAttackPlan(item,turnState,attack,id,false,targetItem?.id,targetItem);
     return plan.reason ? [] : [{id,label:plan.label}];
   });

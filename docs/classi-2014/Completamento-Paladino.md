@@ -27,7 +27,7 @@ La [prova dei giuramenti](../../test/paladinProgression.test.js) verifica 70 con
 | P3 | Completato | Incantesimi, preparazione, progressione, multiclasse, Incanalare Divinità condiviso e recupero. |
 | P4 | Completato | Aure di Protezione e Coraggio. Verificare sovrapposizioni, coscienza della fonte, alleati, distanze e ampliamento al 18°. |
 | P5 | Completato | Devozione. Verificare Arma Consacrata, scacciare, aura, Purezza di Spirito e Nube Sacra. |
-| P6 | P6a–P6d completati | Antichi e Vendetta. Verificare i due usi di ogni giuramento, resistenze, reazioni, sopravvivenza e trasformazioni finali. |
+| P6 | Completato | Antichi e Vendetta. Verificare i due usi di ogni giuramento, resistenze, reazioni, sopravvivenza e trasformazioni finali. |
 | P7 | Aperto | Conquista e Redenzione. Collegare attacchi, paura, danni, protezione, guarigione e stati per bersaglio. |
 | P8 | Aperto | Opzioni di Tasha con adesione esplicita. Incantesimi aggiuntivi, stili, recupero slot e versatilità. |
 | P9 | Aperto | Gloria e Sentinelle. Verificare PF temporanei, prove, velocità, iniziativa, TS, reazioni e forme finali. |
@@ -130,3 +130,17 @@ Una carica per riposo lungo e un’azione attivano dieci round di trasformazione
 Il pannello di lancio permette di usare l’azione bonus per un incantesimo da Paladino da un’azione. Alla conferma ricontrolla turno, trasformazione e disponibilità. Un’unica operazione registra lancio, slot, azione bonus ed effetti. Il pannello controlla le limitazioni agli altri lanci nello stesso turno. [Prove del giuramento](../../test/paladinAncients.test.js) e [del pannello](../../test/spellUnifiedPanelController.test.js).
 
 Entrambe le build riuscite. Su 8238 test, Owlbear ne supera 8229 e ne salta 9, VTT ne supera 8237 e ne salta uno.
+
+## P6e–P6f · [Giuramento di Vendetta](https://dnd5e.wikidot.com/paladin:vengeance)
+
+Abiurare Nemico controlla la selezione entro 18 m e segnala lo svantaggio di immondi e non morti al TS Saggezza. Contro un immune si registrano comunque azione e uso. Il danno libera il bersaglio sia dal rallentamento sia dalla paura con velocità zero. Voto di Inimicizia usa l’azione bonus entro 3 m, conferisce vantaggio al solo Paladino e termina a zero PF o alla perdita dei sensi.
+
+## P6g–P6h · Vendicatore Implacabile e Anima di Vendetta
+
+Dopo un attacco di opportunità a segno il Paladino può registrare il movimento senza provocare altri attacchi, senza spendere una seconda reazione. Il tavolo sposta il token fino a metà velocità. Le due console propongono la reazione contro il nemico marchiato quando attacca, anche se manca. La conferma ricontrolla marchio, portata e disponibilità. [Prove degli attacchi](../../test/pcAttackExecutionIntegration.test.js) e [delle reazioni](../../test/reactionCandidates.test.js).
+
+## P6i · Angelo Vendicatore
+
+L’azione consuma la carica per riposo lungo e concede volo a 18 m per 600 round. L’aura di 9 m chiede un TS Saggezza per nemico alla prima entrata o inizio turno di ogni battaglia. Il fallimento applica paura per dieci round e vantaggio agli attacchi contro il bersaglio finché l’effetto è attivo. Subire danni pone fine all’effetto. Il tracker azzera le prove effettuate quando si svuota l’ordine, anche se la trasformazione continua. [Prove](../../test/paladinVengeance.test.js) e [seconda battaglia](../../test/classFeatureAuraReminderCore.test.js).
+
+Entrambe le build riuscite. Su 8250 test, Owlbear ne supera 8215 e ne salta 35, VTT ne supera 8223 e ne salta 27. Fra i test saltati su ciascuna piattaforma, 26 richiedono i testi privati non disponibili.

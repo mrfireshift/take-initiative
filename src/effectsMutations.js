@@ -5,6 +5,7 @@ import { camouflageChanges } from "./rangerCamouflage.js";
 import { panacheBreaks, panachePairs } from "./roguePanache.js";
 import { presencePairs } from "./berserker.js";
 import { hasPurity, wardSource } from "./paladinWard.js";
+import { ENMITY } from "./paladinVengeance.js";
 import { SACRED_WEAPON } from "./sacredWeapon.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { checkRageActivity, rageActivityFields, rageEnds } from "./barbarianRage.js";
@@ -2377,17 +2378,25 @@ export async function prepareEffectsMutation(operations = [], {
     if (deaths.length) effectsOperations.push(prepareOperation({type:"condition:automate",subjectIds:deaths}));
     plan=buildEffectsMutationPlan(sceneItems.map(normalizedSceneItem),effectsOperations,planOptions);
   }
-  // A Sacred Weapon is lost on unconsciousness, including a fall deferred until another effect ended.
-  const lostWeapons=[];
+  // Enmity also ends on a drop to zero when the target can remain conscious.
+  const drops=new Set([...hpPatches,...metadataPatches].filter(p=>p.fields?.hp?.value===0).map(p=>p.id));
+  const endedOaths=[];
+  const affected=new Map();
+  for (const id of drops) affected.set(id,getConditionInstances(hpItemsById.get(id)?.metadata?.[META_KEY]?.conditions || {}));
   for (const change of plan.changes || []) {
-    if (!change.fields?.conditions) continue;
-    const pills=change.after.conditions;
-    const weapon=pills.find(c=>c.type==="class-feature" && c.effectId===SACRED_WEAPON);
-    if (weapon && (hasEffectiveCondition(pills,"Privo di sensi") || hasEffectiveCondition(pills,"Morto")))
-      lostWeapons.push({itemId:change.id,instanceId:weapon.id});
+    if (change.fields?.conditions) affected.set(change.id,change.after.conditions);
   }
-  if (lostWeapons.length) {
-    effectsOperations.push(prepareOperation({type:"condition:remove-instances",removals:lostWeapons}));
+  for (const [itemId,pills] of affected) {
+    if (!pills.some(c=>c.effectId===SACRED_WEAPON || c.effectId===ENMITY)) continue;
+    const unconscious=hasEffectiveCondition(pills,"Privo di sensi") || hasEffectiveCondition(pills,"Morto");
+    for (const c of pills) {
+      if (c.type!=="class-feature") continue;
+      if ((c.effectId===SACRED_WEAPON && unconscious) || (c.effectId===ENMITY && (unconscious || drops.has(itemId))))
+        endedOaths.push({itemId,instanceId:c.id});
+    }
+  }
+  if (endedOaths.length) {
+    effectsOperations.push(prepareOperation({type:"condition:remove-instances",removals:endedOaths}));
     plan=buildEffectsMutationPlan(sceneItems.map(normalizedSceneItem),effectsOperations,planOptions);
   }
   const patchedPlan = applyMetadataPatchesToPlan(

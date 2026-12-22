@@ -298,3 +298,17 @@ test("R5d · Sfuggire all’Orda segnala lo svantaggio solo con la tattica corre
   assert.doesNotMatch(text(6),/Svantaggio/);
   assert.match(text(7),/Svantaggio.*Sfuggire/);
 });
+
+test("P6h · Anima di Vendetta reagisce anche al mancato su terzi, entro portata, solo sul proprio nemico",()=>{
+  const oath="paladino-giuramento-di-vendetta";
+  const paladin=creature("p",sheet([{classId:"paladino",subclassId:oath,level:15}],[oath+"-anima-di-vendetta"],
+    {card:{quickActions:[{id:"glaive",kind:"attack",range:"melee",reachFeet:10}]}}));
+  const effectId=oath+"-incanalare-divinita-giuramento-di-inimicizia";
+  const react=(sourceId,range,target,trigger)=>run(hitOn(target,{trigger}),[paladin,creature("friend"),
+    creature("orc",{attitude:"enemy",conditions:{instances:[pill("Giuramento di Inimicizia",{sourceId,effectId})]}})],
+    {distance:()=>range}).candidates.filter(c=>c.reactionId==="soul-vengeance");
+  assert.deepEqual(react("p",3,"friend","miss").map(c=>c.targetIds),[["orc"]]);
+  assert.equal(react("p",1.5,"p","hit").length,1);
+  assert.equal(react("p",4.5,"p","hit").length,0);
+  assert.equal(react("other",1.5,"p","hit").length,0);
+});

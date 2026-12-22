@@ -383,7 +383,7 @@ export function createPcAttackRuntime({
         expectedBurstDefenses:request.expectedBurstDefenses ?? null,castWithoutSlot:request.castWithoutSlot===true,
         volleyCenter:request.volleyCenter ?? null,favoredFoe:request.favoredFoe ?? null,foeSlayer:request.foeSlayer ?? null,assassin:request.assassin ?? null,stroke:request.stroke ?? null,duelist:request.duelist ?? null,monkMode:request.monkMode || "",monkAbility:request.monkAbility || "",focus:request.focus ?? null,drunkLuck:request.drunkLuck===true,
         parryId:request.parryId || "",accuracy:request.accuracy===true,shotRoll:request.shotRoll ?? null,commandRoll:request.commandRoll ?? null,
-        vigilant:request.vigilant===true,useReaction:request.useReaction===true,damageReactions:request.damageReactions ?? null,
+        avenger:request.avenger===true,vigilant:request.vigilant===true,useReaction:request.useReaction===true,damageReactions:request.damageReactions ?? null,
         spellCast:request.spellCast ?? null,hitEffect:request.hitEffect ?? null,reappliedDefenses:request.reappliedDefenses ?? null});
       let draft=drafts.get(attackInstanceId);
       if(draft && (draft.decisionKey!==decisionKey || draft.options.sceneIdentity!==scope.scene.sceneIdentity))
@@ -392,7 +392,7 @@ export function createPcAttackRuntime({
       if(!draft) {
         const plan=buildPcAttackMutation({action,sourceItem:scope.item,targetItem,outcome:request.outcome,primalCharge:request.primalCharge,
           volleyCenter:request.volleyCenter ?? null,favoredFoe:request.favoredFoe ?? null,foeSlayer:request.foeSlayer ?? null,assassin:request.assassin ?? null,stroke:request.stroke ?? null,duelist:request.duelist ?? null,monkMode:request.monkMode,monkAbility:request.monkAbility,focus:request.focus,drunkLuck:request.drunkLuck===true,
-          parryId:request.parryId,accuracy:request.accuracy===true,shotRoll:request.shotRoll,commandRoll:request.commandRoll,vigilant:request.vigilant===true,useReaction:request.useReaction===true,
+          parryId:request.parryId,accuracy:request.accuracy===true,shotRoll:request.shotRoll,commandRoll:request.commandRoll,avenger:request.avenger===true,vigilant:request.vigilant===true,useReaction:request.useReaction===true,
           componentAmounts:request.componentAmounts || {},attackInstanceId,ignoredDefenses:request.ignoredDefenses || [],
           expectedDefenses:request.expectedDefenses,turnState:scope.turnState,riders:request.riders || [],extras:request.extras || [],
           spellId:request.spellId || "",weaponCantrip:request.weaponCantrip || null,secondaryItem:secondaryItem || null,
@@ -477,14 +477,15 @@ export function createPcAttackRuntime({
           return move?.group==="manovra" && move.requires?.reaction;
         });
         const counter=request.monkMode==="slayer-counter";
-        const retaliation=["retaliation","giant-killer"].includes(request.monkMode);
+        const vengeance=request.monkMode==="soul-vengeance";
+        const retaliation=vengeance || ["retaliation","giant-killer"].includes(request.monkMode);
         if (retaliation || counter) {
           const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
           if (!scope.isCurrent()) throw new Error("Scena cambiata. Riapri l’attacco.");
           const distance=reactionDistanceFunction({dpi,scale,squares:true})(scope.item,targetItem);
-          if (counter) {
+          if (counter || vengeance) {
             const feet=action.range==="melee" ? action.reachFeet || 5 : action.rangeFeet?.long || action.rangeFeet?.normal;
-            if (feet && (!Number.isFinite(distance) || distance>feet*0.3)) throw new Error("Preda fuori dalla portata dell’arma.");
+            if (feet && (!Number.isFinite(distance) || distance>feet*0.3)) throw new Error(vengeance?"Nemico fuori dalla portata dell’arma.":"Preda fuori dalla portata dell’arma.");
           } else if (!Number.isFinite(distance) || distance>1.5) throw new Error((request.monkMode==="giant-killer"?"Uccisore di Giganti":"Ritorsione")+" richiede un bersaglio entro 1,5 m.");
         }
         const reaction=spendAttackReaction(scope.item,plan,scope.turnState,forcedReaction || request.useReaction===true,retaliation || counter);
