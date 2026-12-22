@@ -32,7 +32,7 @@ import { speciesSpellOpenRequest, planSpeciesSpellCost, speciesSpellCast } from 
 const csv = new URL("../docs/superpowers/plans/2026-12-22-console-attacchi-capacita.csv", import.meta.url);
 const audit = readFileSync(csv, "utf8").trim().split(/\r?\n/).slice(1).map(line => {
   const columns = line.slice(1,-1).split('";"');
-  return {lot:columns[0], min:Number(columns[6]), featureId:columns.at(-2), spellId:columns.at(-1)};
+  return {lot:columns[0], original:columns[1], min:Number(columns[6]), featureId:columns.at(-2), spellId:columns.at(-1)};
 });
 function profile(f, level = 20) {
   return {
@@ -143,4 +143,47 @@ for (const row of invocations) test("A5 · "+row.featureId, () => {
     assert.equal(verify(row,card).cost.operation,null);
   }
   blocked(row,{...card,enabledClassFeatureIds:[]});
+});
+
+import { planClassFeatureStateMutations } from "../src/classFeatureStateMutationCore.js";
+
+function applyPair(resources, first, second) {
+  const item = {id:"pg",metadata:{key:{classFeatureState:{resources}}}};
+  return planClassFeatureStateMutations([item],[first,second],{metadataKey:"key"});
+}
+const pact = audit.filter(row=>row.lot==="A6");
+assert.equal(pact.length,7);
+for (const row of pact) test("A6 · "+row.featureId, () => {
+  const card = profile(getClassFeatureDefinition(row.featureId),17);
+  card.characterBuild.push({classId:"mago",level:3});
+  const {cast, cost, request, form} = verify(row,card);
+  assert.match(form.note,/Patto/);
+  assert.equal(request.slotSource,"pact");
+  assert.equal(request.slotLevel,5);
+  const uses = cast.uses.pool.id;
+  const slots = "spell-slot-pact";
+  const apply = resources => applyPair(resources,cost.operation,cost.slotOperation);
+  const before = {[uses]:{current:1},[slots]:{current:1}};
+  const patches = apply(before).patches;
+  assert.equal(patches.length,1);
+  const change = patches[0].fields.classFeatureState;
+  for (const id of [uses,slots]) {
+    assert.equal(change.value.resources[id].current,0);
+    assert.equal(change.expected.value.resources[id].current,1);
+    const empty = {...before,[id]:{current:0}};
+    blocked(row,card,empty);
+    assert.deepEqual(apply(empty).patches,[]);
+  }
+  blocked(row,card,{[uses]:{current:0},[slots]:{current:0}});
+});
+
+test("A6 · 144 lanci e 21 voci fuori dalla fase A fra i rinvii iniziali", () => {
+  const redirects = audit.filter(row=>row.original==="Rinvio");
+  assert.equal(redirects.length,165);
+  const left = redirects.filter(row=>{
+    const f = getClassFeatureDefinition(row.featureId);
+    return pcAttackFeatureForm(f,{}, {card:profile(f),sourceId:"pg"}).kind!=="feature-spell";
+  });
+  assert.equal(left.length,21);
+  assert.deepEqual(left.map(r=>r.featureId),redirects.filter(r=>!r.lot.startsWith("A")).map(r=>r.featureId));
 });

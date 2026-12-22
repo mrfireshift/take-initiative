@@ -204,7 +204,7 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
   });
   return {
     ...nothing,
-    ...(pact ? { slotOperation: pact.operation, slotLevel: pact.slotLevel } : {}),
+    ...(pact ? { slotOperation: { ...pact.operation, requireAvailable: true }, slotLevel: pact.slotLevel } : {}),
     ...(spell.arcanum ? { counterOperation: spend(cast.total.pool) } : {}),
     operation: spend(pool),
     spent: `uso di ${cast.feature.name}${!unlimited && current !== null ? ` (${current - 1}/${maximum})` : ""}${pact ? " + " + pact.spent : ""}`,

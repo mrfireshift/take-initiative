@@ -161,9 +161,11 @@ node --conditions=vtt --experimental-test-module-mocks --test $prove
 
 **Prove** `warlockSpells.test.js`, `warlockInvocations.test.js`, `classFeatureUndoIntegration.test.js`.
 
-- [ ] **Prima della modifica** — Per ciascuna delle sette suppliche combinare uso e slot disponibili o esauriti, inclusa perdita dell’ultimo slot prima della conferma.
-- [ ] **Intervento** — Abilitare pact e mantenere operation e slotOperation nello stesso comando. Usare il livello corrente del Patto anche su multiclasse. Eliminare i filtri provvisori per famiglia dove ormai basta la fonte abilitata.
-- [ ] **Verifica e commit A6** — Dopo conferma entrambi i contatori scendono di uno. Un solo Annulla li restituisce. Il riposo breve ripristina solo ciò che è previsto. Misurare 144 lanci diretti e 21 rinvii residui sui 165 ID iniziali.
+- [x] **Prima della modifica** — Per ciascuna delle sette suppliche combinare uso e slot disponibili o esauriti, inclusa perdita dell’ultimo slot prima della conferma.
+- [x] **Intervento** — Abilitare pact e mantenere operation e slotOperation nello stesso comando. Usare il livello corrente del Patto anche su multiclasse. Eliminare i filtri provvisori per famiglia dove ormai basta la fonte abilitata.
+- [x] **Verifica e commit A6** — Dopo conferma entrambi i contatori scendono di uno. Un solo Annulla li restituisce. Il riposo breve ripristina solo ciò che è previsto. Misurare 144 lanci diretti e 21 rinvii residui sui 165 ID iniziali.
+
+**Esito** — 173 test mirati e build riusciti nelle due versioni. Le 7 coppie uso + Patto vengono rifiutate per intero se si esaurisce uno dei contatori. Su 165 rinvii del registro ci sono 144 lanci e 21 voci fuori fase. Al commit base 933fec1d solo 19 di queste rinviano ancora alla scheda. Abiurare Creature Extraplanari e Scacciare gli Infedeli sono già attivabili.
 
 ### A7 · Magie alternative di Barbaro e Monaco · 3 voci
 
