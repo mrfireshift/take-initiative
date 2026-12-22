@@ -26,6 +26,8 @@ export function mindShieldBlocker(item,turn) {
   const data=meta(item),key=currentInitiativeTurnKey(turn);
   const state=data.pcAttackState,actions=state?.monkTurn;
   if(!key || initiativeTurnCreatureId(turn)!==item?.id || state?.mindShieldTurn===key ||
+    state?.lastAttack?.turnKey===key || state?.turnActions?.turnKey===key ||
+    (data.speedCheckMovement?.turnKey===key && data.speedCheckMovement.totalMeters>0) ||
     (actions?.turnKey===key && (actions.attacks || actions.bonus || actions.actionFeature || actions.surgeAttacks)))
     return "Solo a inizio del tuo turno, prima di agire.";
   const effects=stillnessChoices(item);

@@ -549,3 +549,16 @@ test("D4 · Investitura prima del danno, solo sul famiglio collegato e una volta
   assert.equal(meta("a").hp,30);
   assert.deepEqual(pills("w"),[]);
 });
+
+test("D4 · il Warlock caduto tra scelta e Registra non può più proteggere il famiglio",async()=>{
+  const {INVEST}=await import("../src/warlockLinks.js");
+  const {INVOCATIONS,PACT}=await import("../src/warlockOptions.js");
+  const {planReactionFeatureSpend}=await import("../src/reactionFeatureRuntime.js");
+  const initiativeCard={characterBuild:[{classId:"warlock",level:12}],classFeaturesConfigured:true,
+    enabledClassFeatureIds:[INVOCATIONS,INVEST,PACT,PACT+"-patto-della-catena"],
+    spellbook:{pact:{familiar:"Ada",links:[{field:"familiar",id:"a",name:"Ada"}]}}};
+  const reaction={reactionId:"chain-investment",featureId:INVEST,reactorId:"w",targetId:"a"};
+  const spend=hp=>planReactionFeatureSpend({reactorItem:token("w",hp,20,{initiativeCard}),reaction,initiativeState:{order:["w","a"]}});
+  assert.equal(spend(10).ok,true);
+  assert.equal(spend(0).ok,false);
+});

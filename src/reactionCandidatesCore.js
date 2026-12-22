@@ -26,6 +26,7 @@ import { theftCastingBlock } from "./spellTheft.js";
 import { vigilantAvailable } from "./cavalier.js";
 import { hasReactionUsed, reactionBlocked } from "./reactionTrackerCore.js";
 import { conditionKey, hasEffectiveCondition } from "./conditionRulesCore.js";
+import { soulTrinkets, trinketLimit } from "./phantom.js";
 import { warlockPact } from "./warlockPact.js";
 import { signed } from "./warlockLinks.js";
 import { ABSORB_ELEMENTS_CHOICES, creatureCastableSpellIds } from "./attackReactionsCore.js";
@@ -319,7 +320,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
   // Movement (lot R5): its own switch already says so, and the usual case is a monster's Opportunity Attack on a
   // character: the other creatures react even with their switch off.
   const movement = value.trigger.startsWith("move") || value.trigger === "turn-end-near";
-  const reactors = [...byId.values()].filter((item) => order.has(baseId(item.id)) && (baseId(item.id) !== origin || value.trigger==="hit")
+  const reactors = [...byId.values()].filter((item) => order.has(baseId(item.id)) && (baseId(item.id) !== origin || value.trigger==="hit" || event.confirmedDamage?.length)
     && (isPlayerCharacter(item) ? opts.actors.pcs : opts.actors.npcs || movement) && (creatureCanReact(item) || movement && vigilantAvailable(item,state) || event.confirmedDamage?.length));
 
   for (const entry of reactionTriggerEntriesFor(value.trigger)) {
@@ -327,7 +328,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
     if (["targeted", "hit", "damage", "miss"].includes(value.trigger) && !filtersMatch(entry, value)) continue;
     for (const reactor of reactors) {
       const isFury=entry.id==="raging-storm";
-      if (baseId(reactor.id)===origin && !isFury) continue;
+      if (baseId(reactor.id)===origin && !isFury && entry.flow!=="trinket") continue;
       if (!entry.opportunityAttack && entry.link!=="protected" && !creatureCanReact(reactor)) continue;
       if (entry.flow==="pact" && !event.attackInstanceId) continue;
       const actorKey = reactionActorKey(reactor);
@@ -341,7 +342,13 @@ export function reactionCandidates(event, { items = [], state = null, options = 
       if (entry.requiresAttackerCondition && !(attacker && hasCondition(attacker, entry.requiresAttackerCondition, reactor.id))) continue;
 
       let protectedList = [null],storm=null;
-      if (entry.link) {
+      if (entry.flow==="trinket") {
+        const meta=metaOf(reactor);
+        if(!meta.initiativeCard || !event.attackInstanceId || !event.confirmedDamage?.length || hasCondition(reactor,"Accecato") ||
+          soulTrinkets(meta).length>=trinketLimit(meta.initiativeCard)) continue;
+        protectedList=targets.filter(t=>t!==reactor && metaOf(t).hp===0 && event.confirmedDamage.includes(t.id)
+          && within(distance,reactor,t,9)===true);
+      } else if (entry.link) {
         const card=metaOf(reactor).initiativeCard;
         if(!card?.spellbook?.pact?.links?.length) continue;
         const {data,limit}=warlockPact(card);
@@ -422,7 +429,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
         result.candidates.push({
           key: `${baseId(reactor.id)}::${entry.id}${target ? `::${target.id}` : ""}`,
           reactionId: entry.id,
-          ...(entry.flow==="pact"?{attackInstanceId:event.attackInstanceId}:{}),
+          ...(["trinket","pact"].includes(entry.flow)?{attackInstanceId:event.attackInstanceId,attackerId:value.attackerId,expectedTurn:event.expectedTurn}:{}),
           label: monsterReaction && entry.effect?.kind === "other" ? monsterReaction.name : entry.label,
           source: entry.source,
           timing: entry.timing,

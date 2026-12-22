@@ -42,7 +42,7 @@ export const REACTION_TIMINGS = Object.freeze(["before", "after"]);
 // Guardian of the Gulthias): the monster takes the form its reaction names, one of its card's quick forms, keeping its
 // own hit points.
 export const REACTION_FLOWS = Object.freeze(["cast-spell", "spell-panel", "use-feature", "off-turn-attack", "counterspell", "note",
-  "modifier", "pact", "activate-feature", "feature-sheet", "monster-cast", "monster-form"]);
+  "modifier", "trinket", "pact", "activate-feature", "feature-sheet", "monster-cast", "monster-form"]);
 
 // The option switch of each trigger (reactionPromptOptions in reactionCandidatesCore.js).
 export const REACTION_TRIGGER_OPTION = Object.freeze({
@@ -189,6 +189,9 @@ export const REACTION_TRIGGER_CATALOG = Object.freeze([
     triggers: ["damage"], timing: "before", filters: { attackRoll: true }, lot: "R3b", flow: "modifier",
     effect: { kind: "resistance", instance: true }, short: "Resistenza a questo danno",
     rule: "Subisce danni da un attacco: resistenza a tutto il danno di questo attacco." }),
+  feature({id:"soul-trinket",label:"Pegni dei Defunti",featureIds:["ladro-fantasma-pegni-dei-defunti"],
+    triggers:["damage"],targetsHitCreature:true,timing:"after",flow:"trinket",lot:"R3c",effect:{kind:"other"},
+    short:"Conferma morte e visibilità",rule:"Se la creatura è morta entro 9 m, puoi creare un pegno con la reazione."}),
   feature({id:"chain-investment",label:"Investitura del Signore delle Catene",
     featureIds:["warlock-suppliche-occulte-investitura-del-signore-delle-catene"],link:"familiar",
     triggers:["damage"],timing:"before",flow:"modifier",lot:"R3b",effect:{kind:"resistance",instance:true},

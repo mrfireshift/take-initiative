@@ -75,3 +75,19 @@ test("D5 · Scudo Mentale solo per l’inizio del turno confermato, prima di agi
   await assert.rejects(runtime.usePsiPower(...q.args));
   assert.equal(meta("p").classFeatureState.resources[DICE].current,2);
 });
+
+test("D5 · lo Scudo non segue un mancato, uno scatto o un movimento già registrato",async()=>{
+  await scene(MIND,DICE,2);
+  const target=meta("p"),turnKey="2:0:p";
+  target.conditions={instances:[{id:"f",condition:"Affascinato",active:true}]};
+  const command=choice(MIND).send({start:true});
+  for(const key of ["lastAttack","turnActions"]) {
+    target.pcAttackState={[key]:{turnKey,outcome:"miss",dashes:1}};
+    assert.ok(!choice(MIND).form.offer);
+    await assert.rejects(runtime.usePsiPower(...command.args));
+  }
+  target.pcAttackState={};
+  target.speedCheckMovement={turnKey,totalMeters:1.5};
+  assert.ok(!choice(MIND).form.offer);
+  await assert.rejects(runtime.usePsiPower(...command.args));
+});

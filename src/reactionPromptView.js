@@ -259,7 +259,7 @@ export function createReactionPrompt(box, {
       const text = element("span", "", "reaction-prompt-text");
       text.append(element("strong", candidate.reactorName), ` · ${candidate.label}`);
       const effect = element("span", reactionPromptEffectText(candidate, shown.items), "reaction-prompt-effect");
-      const useButton = element("button", candidate.reactionId==="shadowy-dodge" ? "Confermo senza vantaggio" : "Usa", `${buttonClass} reaction-prompt-use`);
+      const useButton = element("button", candidate.flow==="trinket"?"Confermo morte · crea":candidate.reactionId==="shadowy-dodge" ? "Confermo senza vantaggio" : "Usa", `${buttonClass} reaction-prompt-use`);
       useButton.type = "button";
       useButton.disabled = busy;
       useButton.dataset.reactionPromptUse = candidate.key;
@@ -361,12 +361,18 @@ export function createReactionPrompt(box, {
     // notice of the attack registered before (the GM moved on).
     update(context = {}) {
       before = context?.event ? { ...context } : null;
-      if (before) after = null;
+      // A fresh draft retains the last target, so its initial "targeted" event is not a new outcome.
+      if (after?.followKey) {
+        const pristine=!before || (Array.isArray(before.event) && before.event.every(e=>e.trigger==="targeted"));
+        if (!pristine || context.followKey!==after.followKey) after=null;
+        else if(shown.phase==="after" && !isDismissed(shown.signature)) before=null;
+      } else if (before) after = null;
       render();
     },
     // Once Registra is applied: the event of the attack registered, with the items read again.
     showAfter(context = {}) {
       after = context?.event ? { ...context } : null;
+      if(after?.followKey) before=null;
       render();
     },
     // Registra pressed with the prompt open: it counts as Ignora.

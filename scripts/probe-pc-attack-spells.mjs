@@ -40,7 +40,10 @@ metadata:{[meta]:{inInitiative:true,hp:30,hpMax:30,attitude:'pc',initiative:10,i
 image:{width:256,height:256,mime:"image/svg+xml",url:'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><circle cx="128" cy="128" r="118" fill="green"/></svg>')},grid:{dpi:256,offset:{x:128,y:128}},text:{type:"PLAIN",plainText:"Zar",style:{}},textItemType:"LABEL"}])`);
 await run("sdk.scene.setMetadata({[TI+'/state']:{order:['pg'],current:0,round:1}})");
 await delay(1300);
-if (process.argv.includes("--hp")) {
+if (process.argv.includes("--map")) {
+  const {probeMap}=await import("./probe-pc-attack-map.mjs");
+  await probeMap({run,until,page});
+} else if (process.argv.includes("--hp")) {
   const {probeHp}=await import("./probe-pc-attack-hp.mjs");
   await probeHp({run,until,page});
 } else if (process.argv.includes("--choices")) {

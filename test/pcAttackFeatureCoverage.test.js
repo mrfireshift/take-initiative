@@ -710,3 +710,34 @@ test("D5 · cinque controlli subordinati all’evento e alla riserva",()=>{
     assert.ok(send().error);
   }
 });
+
+test("D6 · pegno identificato, Fine Cammino volontaria e inventario separato",()=>{
+  const tokens=[{id:"near",spirit:"Eco",carried:true},{id:"far",spirit:"Eco",carried:false}];
+  const info={meta:{phantomTrinkets:tokens}};
+  for(let i=0;i<2;i++) {
+    const {card,feature,form}=choiceCase("D6",i,info);
+    assert.equal(form.kind,"choice");
+    assert.equal(pcAttackFeatureEntries(card).find(e=>e.featureId===feature.id)?.mode,"activate",feature.id);
+  }
+  const {feature,send}=choiceCase("D6",0,info);
+  assert.equal(send().params.trinketId,"");
+  const spent={resources:{[feature.id]:[{current:0}]}};
+  const paid=choiceCase("D6",0,info,spent);
+  assert.ok(paid.send().error);
+  assert.ok(paid.send({trinketId:"gone"}).error);
+  assert.match(paid.form.fields[0].options[2].label,/distante/);
+  assert.equal(paid.send({trinketId:"far"}).params.trinketId,"far");
+  const end=choiceCase("D6",0,info,{...spent,active:{[feature.id]:[{instanceId:"active"}]}});
+  assert.deepEqual(end.send().args,["pg","active",{voluntary:true}]);
+  const capture=choiceCase("D6",1,info);
+  assert.ok(capture.send({action:"capture"}).error);
+  assert.equal(capture.send({action:"capture",death:true}).args[1].targetId,"t");
+  const ask=choiceCase("D6",1,{...info,values:{action:"ask:far"}});
+  assert.equal(ask.send({action:"ask:far"},[]).args[1].id,"far");
+});
+
+test("D · il registro conserva esattamente i venti ID aggiuntivi",()=>{
+  const rows=audit.filter(r=>/^D[1-6]$/.test(r.lot));
+  assert.equal(new Set(rows.map(r=>r.featureId)).size,20);
+  assert.deepEqual([1,2,3,4,5,6].map(i=>rows.filter(r=>r.lot==="D"+i).length),[6,2,2,3,5,2]);
+});

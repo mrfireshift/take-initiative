@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {reset,cleanup,token,meta,history,sdk} from "../test-support/sharedHpHarness.js";
+import {reset,cleanup,token,meta,history,sdk,items} from "../test-support/sharedHpHarness.js";
 import {currentSceneEpoch} from "../src/sceneEpoch.js";
 import {ID} from "../src/constants.js";
 const {changeTrinket,shortRestClassFeatureResources,resetClassFeatureResources,takeGroupRest}=await import("../src/classFeatureRuntime.js");
@@ -210,4 +210,24 @@ test("L9f · Solo gli spazi attraversati in forma spettrale alla stessa quota co
   other.image={width:200,height:200};
   other.grid={dpi:100};
   assert.equal(cost(),5);
+});
+
+test("D6 · cattura proposta a 0 PF, esclusi il limite e la reazione usata, conferma sulla creatura ancora a 0",async()=>{
+  const {reactionCandidates}=await import("../src/reactionCandidatesCore.js");
+  const offer=()=>reactionCandidates({trigger:"damage",attackerId:"r",targetIds:["t"],confirmedDamage:["t"],attackInstanceId:"hit"},
+    {items,state:turn,distance:()=>9}).candidates.find(c=>c.featureId===pegni);
+  await scene(9,300,Array.from({length:4},(_,i)=>({...one,id:String(i)})));
+  assert.equal(offer(),undefined);
+  await scene();
+  assert.equal(offer().protectedId,"t");
+  meta("t").hp=2;
+  meta("r").pcAttackState={version:1,lastAttack:{attackInstanceId:"hit",targetId:"t"}};
+  const accept=()=>changeTrinket("r",{action:"capture",targetId:"t",attackerId:"r",attackInstanceId:"hit"});
+  await assert.rejects(accept(),/0 PF/);
+  meta("t").hp=0;
+  await accept();
+  assert.equal(offer(),undefined);
+  assert.equal(trinkets().length,1);
+  await undo();
+  assert.deepEqual(trinkets(),[]);
 });

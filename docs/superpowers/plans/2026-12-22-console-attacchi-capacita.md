@@ -502,9 +502,26 @@ Per verificare anche Collera della Natura, Abiurare Nemico, Scacciare gli Infede
 
 **Prove** `roguePhantom.test.js`, `reactionCandidates.test.js`.
 
-- [ ] **Prima della modifica** — Provare cattura con limite o reazione esaurita, pegno portato o lasciato e pagamento alternativo quando manca l’uso gratuito.
-- [ ] **Intervento** — Usare changeTrinket per l’evento e identificare il pegno con trinketId nel comando di Cammino. Offrire Fine Cammino come bonus. L’inventario completo resta nella scheda.
-- [ ] **Verifica e commit D6** — Il pegno scelto deve esistere ancora alla conferma. Distruggerlo una sola volta. Interrompere il Cammino senza nuovo pagamento e verificare il ripristino.
+- [x] **Prima della modifica** — Provare cattura con limite o reazione esaurita, pegno portato o lasciato e pagamento alternativo quando manca l’uso gratuito.
+- [x] **Intervento** — Usare changeTrinket per l’evento e identificare il pegno con trinketId nel comando di Cammino. Offrire Fine Cammino come bonus. L’inventario completo resta nella scheda.
+- [x] **Verifica e commit D6** — Il pegno scelto deve esistere ancora alla conferma. Distruggerlo una sola volta. Interrompere il Cammino senza nuovo pagamento e verificare il ripristino.
+
+**Esito** — Verificati cattura entro 9 m previa conferma, limite e reazione, pegno portato o distante, pagamento alternativo per ID, Fine Cammino con azione bonus e ripristino. Inclusi i controlli emersi nella revisione finale D1–D6. Suite complete su Owlbear e VTT (8487 e 8495 superati). Entrambe le build riuscite.
+
+### Collaudo della fase D
+
+Le sei prove di lotto coprono i 20 ID del registro. In totale le fasi A–D coprono 215 ID distinti su 233, con 165 rinvii e 50 delle 68 osservazioni aggiuntive. Restano 10 voci in E e 8 in F.
+
+- **Mappa** — Il clic conferma la destinazione. Esc conserva la bozza. Cambio di scheda o di turno, incapacità, cecità, distanza e casella occupata sono controllati prima della spesa. Per Passo dell’Ombra il GM conferma la luce. Per Dispersione già pagata si completa il movimento della sola reazione ancora in attesa.
+- **Due spinte sullo stesso colpo** — La prima è nel comando del colpo. La seconda è facoltativa e usa la nuova posizione. Annullarla lascia invariati danni, costi e primo movimento. La prova combinata non aggiunge ID al registro.
+- **Prove del Ladro** — Il GM indica il totale fallito e la CD. Per Abilità Psicorinforzata conferma la competenza e immette il dado. Colpo di Fortuna sostituisce con 20 il valore del d20 già incluso nel totale. Per correggere un attacco si parte da Mancato.
+- **Patto e Pegni** — Investitura può prevenire danni prima di Registra o applicare il danno ancora da risolvere al tavolo. Dono richiede un firmatario vivo a 0 PF. Castigo prevede anche nessuna spinta. La cattura richiede la conferma della morte. Interrogare uno spirito e pagare Cammino usano l’ID del singolo pegno, anche distante. Fine Cammino consuma il bonus.
+- **Iniziativa** — L’inserimento esplicito nel tracker con riserva vuota propone il recupero. Il GM distingue un nuovo tiro da una correzione e può confermare un tiro eseguito al tavolo. Nessun recupero automatico ad apertura o cambio round. Per Scudo Mentale, il GM conferma l’inizio turno. La console controlla anche le azioni e i movimenti registrati.
+- **Revisione** — Aggiunte regressioni per PG senza scheda, bersaglio mantenuto al ridisegno, Annulla dalla console e dalla Cronologia, reazione non più disponibile, vista, occupazione, azione già compiuta e aggiornamento dei pegni dalla scheda.
+
+**Prova VTT** — Con il client VTT compilato e `VTT_DIR` impostato, eseguire `npm.cmd run build:vtt` e `node scripts/probe-pc-attack-spells.mjs --map`. Chrome headless ha verificato i sei lotti in una scena privata con console da 380 × 560 e 440 × 560, clic sulla mappa, Esc, conferma da tastiera, nome lungo e nessuna apertura della scheda. Nella copia di integrazione con le modifiche locali a Ranger e Paladino sono passati 724 test mirati per configurazione, le due build e i giri VTT di A–D.
+
+**Ambiente** — Per ogni lotto, suite complete e build su copie isolate. Su Windows si è usato il runner locale a gruppi esterno ai commit, con concorrenza di test limitata a 10 dopo il primo tentativo. Restano avvisi di build sugli import e sulle dimensioni dei pacchetti. Nessun aggiornamento di `ti.lock` o pubblicazione. Prima del rilascio Owlbear resta la prova in stanza.
 
 <a id="fase-e"></a>
 ## E · Azioni sulle capacità attive
@@ -605,7 +622,7 @@ Integrare questi controlli nell’ultimo commit della fase interessata e ripeter
 - [ ] **A6** — 99 origini di specie e 45 di classe aprono direttamente Incantesimi. La scheda non si apre lungo il percorso.
 - [ ] **A8** — I quattro casi A7–A8 mantengono le proprie alternative senza addebiti preliminari.
 - [ ] **B3 e C5** — Tutti i 165 ID originari hanno un percorso di gioco senza apertura obbligatoria della scheda quando i prerequisiti sono presenti. Incanalare con selezione vuota richiede una decisione esplicita. Le modifiche ai PF partono da un solo comando riconoscibile.
-- [ ] **D1–D2** — Coprire anche il limite combinato segnalato fuori dal CSV in `pcAttackExecution.js`. Per due spinte sullo stesso colpo, registrare il colpo una sola volta e offrire la seconda scelta di Adepto Telecinetico sulla mappa dopo la prima. Rileggere la posizione aggiornata. Consentire rinuncia alla seconda spinta senza ripetere attacco, costo o danni. Test in `test/pcAttackExecutionIntegration.test.js`. Contare questa prova come scenario combinato di D2, senza creare un altro ID.
+- [x] **D1–D2** — Coprire anche il limite combinato segnalato fuori dal CSV in `pcAttackExecution.js`. Per due spinte sullo stesso colpo, registrare il colpo una sola volta e offrire la seconda scelta di Adepto Telecinetico sulla mappa dopo la prima. Rileggere la posizione aggiornata. Consentire rinuncia alla seconda spinta senza ripetere attacco, costo o danni. Test in `test/pcAttackExecutionIntegration.test.js`. Contare questa prova come scenario combinato di D2, senza creare un altro ID.
 - [ ] **F2** — Le 68 osservazioni aggiuntive sono tutte provate. Verificare separatamente 2 rinvii testuali, 4 opzioni di lancio, 20 casi con dati specifici, 8 sulla mappa, 16 su evento, 10 azioni successive e 8 gestioni in scheda. Per queste ultime provare arrivo sulla voce esatta e ritorno senza perdita del contesto.
 - [ ] **T2** — Rendicontare a parte le 207 opzioni magiche e Guaritore. Provare le opzioni effettivamente selezionabili e indicare quelle escluse dal catalogo per prerequisiti. Non sommare i talenti ai 233 ID.
 - [ ] **Controllo finale** — Confrontare gli ID effettivi col registro, distinguendo eventuali nuove capacità. Aggiungere una prova che segnali ogni nuova voce che ricade su `kind: "sheet"` senza motivazione documentata. Controllare le azioni già dirette, i percorsi originali dalla scheda e dal tracker e il lancio delle magie dei mostri con ricarica. Nessun aggiornamento automatico della lista attesa.

@@ -2361,6 +2361,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(!current()) return;
       const request=pcAttackFeatureRequest(definition,form,values,{sourceId:actor,targetIds});
       if(request.error) throw new Error(request.error);
+      if(request.fn==="changeTrinket") Object.assign(request.args[1],{expectedTurn:turn,sceneEpoch:operation.epoch});
       if(request.fn==="resolvePactIntervention") Object.assign(request.params,{expectedTurn:turn,sceneEpoch:operation.epoch});
       if(request.cell) {
         const position=await chooseFeatureCell(actor,request.cell,current);
@@ -3449,26 +3450,33 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     return [...(hit?[{...base,trigger:"hit"}]:[]),{...base,trigger:"damage"}];
   }
   function reactionPromptContext() {
-    return {event:reactionPromptEvent(),items:[...(presentation?.targets || []),...(presentation?.item?[presentation.item]:[])],
+    return {event:reactionPromptEvent(),
+      followKey:JSON.stringify([sourceId,currentInitiativeTurnKey(presentation?.turnState),draft?.attackInstanceId,draft?.targetId,currentEntry()?.key,
+        presentation?.item?.metadata?.[META_KEY]?.pcAttackState?.lastAttack?.attackInstanceId]),
+      items:[...(presentation?.targets || []),...(presentation?.item?[presentation.item]:[])],
       state:presentation?.turnState || null,draftKey:draft?.attackInstanceId || "",distance:reactionDistance,
       skip:(draft?.damageReactions || []).map(row=>row.key),monsterReactions:reactionMonsters};
   }
   function showAttackEvents(context,result) {
-    const {items,state}=reactionPromptContext();
+    const {items,state,followKey}=reactionPromptContext();
+    const expectedTurn=currentInitiativeTurnKey(context.state);
+    if(expectedTurn!==currentInitiativeTurnKey(state)) return;
     const rows=result.rows || (result.hpChange?[{id:result.target?.id,...result.hpChange}]:[]);
     const confirmedDamage=rows.filter(row=>row.before>0 && row.after===0).map(row=>row.id);
-    const event=context.event?.map(entry=>result.duplicate?entry:{...entry,confirmedDamage,attackInstanceId:result.attackInstanceId});
-    reactionPrompt.showAfter({...context,event,items,state});
+    const event=context.event?.map(entry=>result.duplicate?entry:{...entry,confirmedDamage,attackInstanceId:result.attackInstanceId,expectedTurn});
+    reactionPrompt.showAfter({...context,event,items,state,followKey});
   }
   async function useReactionPrompt(candidate) {
-    if(candidate.flow==="pact") {
-      const operation=lifecycle.capture(),expectedTurn=currentInitiativeTurnKey(presentation?.turnState);
+    if(candidate.flow==="pact" || candidate.flow==="trinket") {
+      const operation=lifecycle.capture(),expectedTurn=candidate.expectedTurn;
       try {
         const runtime=overrides.featureRuntime || await import("./classFeatureRuntime.js");
         if(!lifecycle.isCurrent(operation)) return;
-        await runtime.resolvePactIntervention({sourceId:candidate.reactorId,featureId:candidate.featureId,
+        if(candidate.flow==="trinket") await runtime.changeTrinket(candidate.reactorId,{
+          action:"capture",targetId:candidate.protectedId,attackerId:candidate.attackerId,attackInstanceId:candidate.attackInstanceId,sceneEpoch:operation.epoch,expectedTurn});
+        else await runtime.resolvePactIntervention({sourceId:candidate.reactorId,featureId:candidate.featureId,
           targetId:candidate.targetIds[0],linkedId:candidate.protectedId,meters:candidate.meters,
-          attackInstanceId:candidate.attackInstanceId,sceneEpoch:operation.epoch,expectedTurn});
+          attackerId:candidate.attackerId,attackInstanceId:candidate.attackInstanceId,sceneEpoch:operation.epoch,expectedTurn});
         if(lifecycle.isCurrent(operation)) {setStatus(candidate.label+" · confermato.","ok");scheduleRefresh();}
       } catch(error) {
         if(lifecycle.isCurrent(operation)) setStatus(error.message,"error");
@@ -4381,6 +4389,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // The attacker's card, active features, pills and turn uses decide which riders apply; the targets'
     // HP, defenses and pills (Preda dell'Uccisore, Maledizione) too.
     return JSON.stringify([source.initiativeCard ?? null,source.classFeatureState ?? null,source.conditions ?? null,source.pcAttackState ?? null,
+      source.phantomTrinkets,source.speedCheckMovement?.turnKey,source.speedCheckMovement?.totalMeters,
       source.hp ?? null,source.tempHp,source.hpMax,source.rageSaveDC,source.deathSaves,source[`${ID}/concentration`] ?? null,
       companionOf(source)?.mechanics?.companion?.form==="land"?
         [source.speedCheckMovement?.landRun,items.find(i=>i.id===sourceId)?.position,items.find(i=>i.id===draft?.targetId)?.position]:null,
@@ -4791,6 +4800,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     return perform(async operation=>{
       const outcome=await undoEntry(entry.historyEntryId,{epoch:operation.epoch});
       if(!lifecycle.isCurrent(operation)) return;
+      if(outcome?.ok) reactionPrompt.showAfter({});
       showUndo(null);setStatus(outcome?.ok?entry.undoneText || "Ultimo attacco annullato.":outcome?.message || "Annullamento non applicato.",outcome?.ok?"ok":"error");
       await refresh(operation);
     });

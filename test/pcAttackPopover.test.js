@@ -53,8 +53,13 @@ const sword = sanitizeQuickAction({ id: "holy-sword", label: "Spada sacra", kind
   components: [{ type: "slashing", formula: "1d8+3" }, { type: "radiant", formula: "2d8" }] });
 
 // actions: the actor's quick actions, for the picker (the runtime then loads the one asked for, like pcAttackExecution).
-function fixture({ defenses = null, attacker = {}, turnState = null, action = sword, nearby = () => [], actions = null, card = null, featureState = null, featureRuntime, placeArea, actionId = "holy-sword", confirm, broadcast, autoOpenOption, autoOpenMonstersOption, metas = {}, openTracker, statblockText } = {}) {
+function fixture({ defenses = null, attacker = {}, turnState = null, action = sword, nearby = () => [], actions = null, card = null, featureState = null, featureRuntime, placeArea, withPrompt=false, actionId = "holy-sword", confirm, broadcast, autoOpenOption, autoOpenMonstersOption, metas = {}, openTracker, statblockText } = {}) {
   const documentRef = createDocument();
+  if(withPrompt) {
+    const prompt=documentRef.createElement("div");
+    prompt.id="pc-attack-reaction-prompt";
+    documentRef.root.appendChild(prompt);
+  }
   const creature = (id, name, hp, extra = {}) => ({ id, name, type: "IMAGE", layer: "CHARACTER", metadata: { [META]: { hp, hpMax: hp, inInitiative: true, ...extra } } });
   // metas: more metadata for the ghoul and the imp (their cards, for the off-turn actions).
   const items = [creature("aria", "Aria", 40, attacker), creature("ghoul", "Ghoul", 30, { ...(defenses ? { initiativeCard: { damageDefenses: defenses } } : {}), ...metas.ghoul }),
@@ -3074,4 +3079,58 @@ test("D5 · l’avviso di iniziativa porta alla conferma e si ritira quando camb
   await f.itemsChanged();
   assert.equal(box.hidden,true);
   assert.equal(apply.disabled,true);
+});
+
+test("D6 · il solo cambio di possesso del pegno aggiorna la scelta",async()=>{
+  const id="ladro-fantasma-cammino-fantasma";
+  const card={characterBuild:[{classId:"ladro",level:13,subclassId:"ladro-fantasma"}],quickActions:[sword]};
+  const f=fixture({card,attacker:{initiativeCard:card,phantomTrinkets:[{id:"one",spirit:"Eco",carried:true}],
+    classFeatureState:{resources:{[id+"-usi"]:{current:0}}}}});
+  await f.controller.ready;await tick();await openFeatures(f);await pickFeatureRow(f,"Cammino Fantasma");
+  await f.itemsChanged();
+  const text=()=>textOf(f.$("pc-attack-launch"));
+  assert.match(text(),/Eco/);
+  assert.doesNotMatch(text(),/Eco · distante/);
+  f.items[0].metadata[META].phantomTrinkets[0].carried=false;
+  await f.itemsChanged();
+  assert.match(text(),/Eco · distante/);
+});
+
+test("D4 · avviso dopo Registra, poi Annulla impedisce di intervenire sul colpo annullato",async()=>{
+  const {PROTECT}=await import("../src/warlockLinks.js");
+  const {INVOCATIONS,PACT}=await import("../src/warlockOptions.js");
+  const card={characterBuild:[{classId:"warlock",level:12}],classFeaturesConfigured:true,
+    enabledClassFeatureIds:[INVOCATIONS,PROTECT,PACT,PACT+"-patto-del-tomo"],
+    spellbook:{pact:{protected:["Ghoul"],links:[{field:"protected",name:"Ghoul",id:"ghoul"}]}}};
+  const f=fixture({withPrompt:true,metas:{imp:{attitude:"pc",initiativeCard:card}},turnState:{round:2,order:["aria","ghoul","imp"],current:0}});
+  const register=f.runtime.executePcAttack;
+  f.runtime.executePcAttack=async request=>{
+    const result=await register(request);
+    f.items[0].metadata[META].pcAttackState={lastAttack:{attackInstanceId:request.attackInstanceId,targetId:"ghoul"}};
+    f.items[1].metadata[META].hp=0;
+    return {...result,attackInstanceId:request.attackInstanceId,hpChange:{before:30,after:0,hpMax:30}};
+  };
+  await f.controller.ready;await f.select(["ghoul"]);
+  await f.outcome("hit").click();await typeAmounts(f,["15","15"]);
+  await f.$("pc-attack-apply").click();await tick();
+  const box=f.$("pc-attack-reaction-prompt");
+  assert.equal(f.calls.length,1);
+  assert.match(textOf(box),/Dono del Protettore/);
+  assert.equal(box.hidden,false);
+  await f.$("pc-attack-undo").click();await tick();
+  assert.equal(box.hidden,true);
+});
+
+test("D1 · una scheda sostituita durante la scelta non riceve il teletrasporto",async()=>{
+  const card={characterBuild:[{classId:"guerriero",level:5}],species:{id:"shadar-kai"},quickActions:[sword]};
+  let finish;
+  const calls=[];
+  const f=fixture({card,attacker:{initiativeCard:card},placeArea:()=>new Promise(resolve=>{finish=resolve;}),
+    featureRuntime:{applySpeciesTeleport:async p=>calls.push(p)}});
+  await f.controller.ready;await tick();await openFeatures(f);await pickFeatureRow(f,"Benedizione della Regina");
+  await f.$("pc-attack-launch-button").click();await tick();
+  f.items[0].metadata[META].initiativeCard={...card,actorProfileId:"another"};
+  finish({status:"confirmed",preview:{position:{x:25,y:100}}});await tick();
+  assert.equal(calls.length,0);
+  assert.match(textOf(f.$("pc-attack-status")),/Personaggio cambiato/);
 });

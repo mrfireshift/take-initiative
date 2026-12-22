@@ -327,3 +327,18 @@ test("L8e · stessa griglia per la portata in caselle dello Spadaccino e quella 
   assert.ok(reactionDistanceFunction(grid)(a,far)>3);
   assert.equal(reads,2);
 });
+
+test("D4/D6 · il bersaglio conservato dopo Registra non cancella la proposta sul colpo precedente",()=>{
+  const box=new FakeNode(createDocument(),"div");
+  const prompt=createReactionPrompt(box,{documentRef:box.ownerDocument,option:fakeOption(),onUse:async()=>{}});
+  const context={event:hitEvents("mage"),items,state,draftKey:"hit",followKey:"next"};
+  const next={event:[{...base,trigger:"targeted",targetIds:["mage"]}],items,state,draftKey:"fresh",followKey:"next"};
+  prompt.showAfter(context);
+  prompt.update(next);
+  assert.match(textOf(box),/Intimorire infernale/i);
+  prompt.update({...next,followKey:"changed",event:null});
+  assert.equal(box.hidden,true);
+  prompt.showAfter(context);
+  prompt.update({...next,event:hitEvents("mage")});
+  assert.doesNotMatch(textOf(box),/Intimorire infernale/i);
+});

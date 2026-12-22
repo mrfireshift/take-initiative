@@ -754,3 +754,12 @@ test("D1 · teletrasporto oltre 9 metri o selezione scomparsa, nessuna spesa",as
   assert.equal(metaOf("sk").classFeatureState,undefined);
   assert.equal(positionOf("sk").x,5000);
 });
+
+for(const blocker of ["Accecato","Stordito","occupata"]) test("D1 · destinazione rifiutata senza spesa · "+blocker,async()=>{
+  if(blocker==="occupata") scene.items.push(PC("occupied","Occupata",5300,10,10,{}));
+  else metaOf("sk").conditions.instances.push({id:"limit",condition:blocker,active:true});
+  await assert.rejects(classFeatureRuntime.applySpeciesTeleport({sourceId:"sk",
+    featureId:"specie-shadar-kai-benedizione-della-regina-corvo",position:{x:5300,y:0}}),/visibilità|occupata/);
+  assert.equal(metaOf("sk").classFeatureState,undefined);
+  assert.equal(positionOf("sk").x,5000);
+});

@@ -1,3 +1,4 @@
+import { GHOST_WALK, TRINKETS, soulTrinkets, trinketLimit, ghostPool } from "./phantom.js";
 import { initiativeChoice, initiativeFeature } from "./pcAttackInitiativeCore.js";
 import { warlockPact } from "./warlockPact.js";
 import { PROTECT, INVEST, REBUKE, signed } from "./warlockLinks.js";
@@ -35,6 +36,7 @@ function pactChoice({id},state,context) {
 }
 
 export function eventChoices(feature,state,context) {
+  if(feature.id===TRINKETS || feature.id===GHOST_WALK) return phantomChoice(feature.id,state,context);
   if(initiativeFeature(feature.id)) return initiativeChoice(feature.id,context.item,context.turnState);
   if(pactField(feature.id)) return pactChoice(feature,state,context);
   if(feature.id===KNACK || feature.id===STROKE) {
@@ -92,4 +94,30 @@ export function eventChoices(feature,state,context) {
     },{selectionTargets:!!spec,disabledReason:spentPool(state,feature.id)});
   }
   return null;
+}
+
+function phantomChoice(id,state,{card,meta,values={},reaction}) {
+  const tokens=soulTrinkets(meta),options=tokens.map((t,index)=>[t.id,(index+1)+". "+t.spirit+(t.carried?"":" · distante")]);
+  if(id===GHOST_WALK) {
+    const active=state.active?.[id]?.[0];
+    if(active) return choiceForm("Fine Cammino · bonus",[],"Termina il Cammino senza consumare un altro uso.",
+      (_,actor)=>({fn:"deactivateClassFeature",args:[actor,active.instanceId,{voluntary:true}]}));
+    const paid=meta?.classFeatureState?.resources?.[ghostPool.id]?.current===0 || !!spentPool(state,id);
+    return choiceForm(paid?"Distruggi e attiva":"Attiva Cammino",paid?[selectChoice("trinketId","Pegno da distruggere",options)]:[],
+      paid?"Azione bonus e un pegno, anche distante.":"Azione bonus e uso gratuito fino al riposo lungo.",
+      (v,sourceId)=>({fn:"activateClassFeature",params:{sourceId,featureId:id,requireInactive:true,trinketId:paid?v.trinketId:""}}),
+      {disabledReason:paid && !tokens.length?"Nessun pegno disponibile.":"",resetOnTurn:["trinketId"]});
+  }
+  const ask=values.action?.startsWith("ask:"),limit=trinketLimit(card);
+  const fields=[{...selectChoice("action","Evento",[["capture","Crea pegno · reazione"],
+    ...options.map(([key,text])=>["ask:"+key,"Interroga · "+text])]),reset:["death"]}];
+  if(!ask) fields.push({id:"death",type:"checkbox",required:true,label:"Confermo la morte della creatura visibile entro 9 m"});
+  return choiceForm(ask?"Distruggi e interroga":"Crea pegno",fields,
+    tokens.length+"/"+limit+" pegni. "+(ask?"Un’azione per rivolgere una domanda allo spirito.":"Seleziona sulla mappa la creatura morta."),
+    (v,actor,ids)=>{
+      if(ask) return {fn:"changeTrinket",args:[actor,{action:"ask",id:v.action.slice(4)}]};
+      if(ids.length!==1) return invalid(oneTarget);
+      return {fn:"changeTrinket",args:[actor,{action:"capture",targetId:ids[0]}]};
+    },{selectionTargets:!ask,resetOnTurn:["action","death"],resetOnTarget:["death"],
+      disabledReason:ask?"":reactionBlock(reaction) || (tokens.length>=limit?"Limite di pegni raggiunto.":"")});
 }

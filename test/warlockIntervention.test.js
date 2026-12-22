@@ -125,3 +125,20 @@ for(const [featureId,boon,field,targetId] of [[REBUKE,"del-talismano","wearer","
     assert.equal(items[2].position.x,300);
   });
 }
+
+test("D4 · una reazione proposta non è spendibile dal Warlock a 0 PF o se non vede l’attaccante",async()=>{
+  await scene(INVEST,"della-catena","familiar","a");
+  meta("w").hp=0;
+  await assert.rejects(trigger(INVEST,{damage:8}),/reazione/);
+  assert.equal(meta("a").hp,10);
+  await scene(REBUKE,"del-talismano","wearer","b");
+  meta("w").conditions={instances:[{id:"blind",condition:"Accecato",active:true}]};
+  await assert.rejects(trigger(REBUKE,{meters:0}),/vedere/);
+  assert.equal(meta("b").hp,9);
+});
+
+test("D4 · l’avviso del Castigo scade quando il colpo è stato annullato dalla Cronologia",async()=>{
+  await scene(REBUKE,"del-talismano","wearer","b");
+  await assert.rejects(trigger(REBUKE,{attackInstanceId:"old",attackerId:"b",targetId:"b",linkedId:"a",meters:0}),/colpo/i);
+  assert.equal(meta("b").hp,9);
+});

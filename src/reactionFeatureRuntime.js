@@ -129,7 +129,7 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
   const card = meta.initiativeCard || {};
   if(entry.id==="chain-investment") {
     const {data,limit}=warlockPact(card);
-    if(!signed(data,"familiar",reaction.targetId,limit) || reactions.filter(r=>r.reactorId===reactorItem.id).length>1)
+    if(!creatureCanReact(reactorItem) || !signed(data,"familiar",reaction.targetId,limit) || reactions.filter(r=>r.reactorId===reactorItem.id).length>1)
       return {ok:false,operations:[],message:"Verifica il famiglio collegato e la reazione del Warlock."};
   }
   if (entry.id==="spirit-shield") {

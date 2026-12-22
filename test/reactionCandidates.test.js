@@ -309,3 +309,9 @@ test("C5 · la reazione preventiva è proposta solo per i danni a chi reagisce",
     assert.deepEqual(choices("other"),[]);
   }
 });
+
+test("D6 · chi è senza scheda non interrompe le proposte dopo un colpo a 0 PF",()=>{
+  const victims=[orc,creature("hero"),creature("imp",{hp:0})];
+  const event={...damageOn("imp"),attackInstanceId:"hit",confirmedDamage:["imp"]};
+  assert.deepEqual(reactionCandidates(event,{items:victims,state:combat("hero","imp")}).candidates,[]);
+});
