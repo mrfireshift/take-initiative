@@ -2071,6 +2071,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // The values the GM entered, by feature: they survive a re-render (a live update, another entry and back).
   const draftsByActor=new Map();
   let featureValues=new Map();
+  const transientDrafts=new WeakSet();
   let inspection=null;
   const featureForm=entry=>pcAttackFeatureForm(getClassFeatureDefinition(entry.featureId),presentation?.featureState || {},
     {sourceId,inspection,values:featureValues.get(entry.featureId) || {},turnState:presentation?.turnState,
@@ -2104,7 +2105,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const picked=selectedItems.filter(item=>form.includeSource || item.id!==sourceId).map(fresh);
     if(picked.length) return {text:picked.map(item=>item.id===presentation?.item?.id?`${item.name || item.id} (sé)`:bossTargetLabel(item)).join(", "),warning:false};
     const targeting=classFeatureTargeting(definition,presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild || []);
-    return targeting.excludeSource?{text:"seleziona una creatura sulla mappa",warning:true}
+    return (form.kind==="choice"?!form.selfFallback:targeting.excludeSource)?{text:"seleziona sulla mappa",warning:true}
       :{text:`nessuna selezione: su ${presentation?.item?.name || "l'attore"}`,warning:false};
   }
   function featureCard(entry) {
@@ -2160,6 +2161,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function featureFields(entry,form,blocked=false) {
     const values=featureValues.get(entry.featureId) || {};
     featureValues.set(entry.featureId,values);
+    if(form.kind==="choice") transientDrafts.add(values);
     const rows=[];
     // A field shown only for one value of another (a confirmation for a slot spent, for a stolen spell).
     const syncShown=()=>{for(const row of rows) if(row.__showWhen) row.hidden=values[row.__showWhen.field]!==row.__showWhen.value;};
@@ -4622,6 +4624,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     void setMinimized(false);
     pendingFollow=null;pendingReady=false;renderFollow();
     inspection=null;
+    // Never restore a previous actor’s confirmed targets or damage rolls.
+    for(const id of featureValues.keys()) {
+      if(transientDrafts.has(featureValues.get(id))) featureValues.delete(id);
+    }
     draftsByActor.set(sourceId,featureValues);
     featureValues=draftsByActor.get(next) || new Map();
     sourceId=next;actionId="";requestedSpellId="";launchKey="";launchSignature="";

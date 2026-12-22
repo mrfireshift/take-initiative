@@ -53,7 +53,7 @@ export function featureChoices(feature,state,context) {
         if(omen==="end") return {fn:"deactivateClassFeature",args:[actor,active.instanceId]};
         if(blocked) return invalid(blocked);
         return ids.length>1 ? invalid(oneTarget) : {fn:"useStormOmen",args:[actor,ids[0] || actor,omen],done:"Presagio · "+omen+"."};
-      },{includeSource:true,selectionTargets:!end,targetLabel:end?"Su di sé":"Chi tira",disabledReason:end?"":blocked});
+      },{includeSource:true,selfFallback:true,selectionTargets:!end,targetLabel:end?"Su di sé":"Chi tira",disabledReason:end?"":blocked});
   }
   if(id===SHIELD) {
     const off=sunShieldOff(context.item);

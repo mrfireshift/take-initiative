@@ -452,3 +452,24 @@ for(const [index,row] of audit.filter(r=>r.lot==="B5").entries()) test("B5 · "+
   assert.deepEqual(action.params,{featureId:row.featureId,sourceId:"pg",targetId:"t",ki:2,roll:18,outcome:"failed",meters:max,prone:false});
   assert.equal(send({outcome:"passed"}).params.meters,0);
 });
+
+for(const [index,row] of audit.filter(r=>r.lot==="B6").entries()) test("B6 · "+row.featureId,async()=>{
+  const {ARMS,VISAGE,AWAKENED}=await import("../src/monkOptions.js");
+  const run=(params={},ids=[],active={},ki=5)=>{
+    const values={aspect:index?"awake":"arms",burstRoll:"none",...params};
+    return choiceCase("B6",index,{values,resources:{"monaco-punti-ki":{current:ki}}},
+      {enabledIds:[ARMS,VISAGE,AWAKENED],active}).send(values,ids);
+  };
+  assert.equal(run().params.burst,null);
+  assert.ok(run({},[],{},index?4:0).error);
+  assert.ok(run({burstRoll:"10"},["pg"]).error);
+  assert.ok(run({burstRoll:"21"},["a"]).error);
+  assert.deepEqual(run({burstRoll:"10"},["a","b","pg"]).params.burst,{roll:10,failedIds:["a","b"]});
+  assert.equal(run({},[],{[row.featureId]:[{instanceId:"on"}]}).fn,"deactivateClassFeature");
+  if(!index){
+    assert.ok(run({aspect:"both"},[],{},1).error);
+    assert.ok(run({aspect:"both"},[],{[VISAGE]:[{instanceId:"face"}]}).error);
+    assert.equal(run({aspect:"both"}).params.withVisage,true);
+    assert.ok(run({},[],{[AWAKENED]:[{instanceId:"awake"}]}).error);
+  }
+});

@@ -280,9 +280,11 @@ Build Owlbear e VTT riuscite, con avvisi di Vite sugli import e sulle dimensioni
 
 **Prove** `monkAstral.test.js`, `monkKi.test.js`.
 
-- [ ] **Prima della modifica** — Provare Braccia da sole, Braccia e Volto, Risveglio, Volto già attivo e bersagli che hanno superato il TS.
-- [ ] **Intervento** — Usare withVisage e burst facoltativo con failedIds e roll. Mostrare un costo totale di 1, 2 o 5 ki secondo la forma. Non ripetere l’evocazione se già attiva.
-- [ ] **Verifica e commit B6** — Senza danno attivare solo la forma. Con danno richiedere fallimenti validi e applicare una volta i danni e il costo. Cambiare PG azzera la selezione.
+- [x] **Prima della modifica** — Provare Braccia da sole, Braccia e Volto, Risveglio, Volto già attivo e bersagli che hanno superato il TS.
+- [x] **Intervento** — Usare withVisage e burst facoltativo con failedIds e roll. Mostrare un costo totale di 1, 2 o 5 ki secondo la forma. Non ripetere l’evocazione se già attiva.
+- [x] **Verifica e commit B6** — Senza danno attivare solo la forma. Con danno richiedere fallimenti validi e applicare una volta i danni e il costo. Cambiare PG azzera la selezione.
+
+**Esito** — 179 prove mirate per host. Verificati costi da 1, 2 e 5 ki, danni ai soli fallimenti, nessun danno, Volto già attivo e cambio del PG. Suite complete senza errori (8.363 su Owlbear, 8.371 su VTT) e build riuscite.
 
 ### B7 · Misericordia e Mente Lucida · 4 voci
 
