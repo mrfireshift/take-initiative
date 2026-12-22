@@ -2970,3 +2970,16 @@ test("C2 · Mani guaritrici mostra il destinatario e non cura una selezione camb
   await button.click(); await tick();
   assert.deepEqual(calls.map(p=>p.targetIds),[["imp"]]);
 });
+
+test("C3 · il Morso mantiene la dichiarazione anche su Mancato",async()=>{
+  const action={...sword,id:"species-weapon-specie-lucertoloide-morso",label:"Morso"};
+  const card={characterBuild:[{classId:"guerriero",level:5}],species:{id:"lucertoloide"},abilityModifiers:{con:2},quickActions:[action]};
+  const f=fixture({card,attacker:{initiativeCard:card},action,actionId:action.id,turnState:ownTurn});
+  await f.controller.ready; await f.select(["ghoul"]);
+  const id="specie-lucertoloide-fauci-fameliche";
+  const row=f.$("pc-attack-activations").querySelector('[data-activation-id="'+id+'"]');
+  const box=activationField(row,"on"); box.checked=true; await box.emit("change");
+  await f.outcome("miss").click();
+  await f.$("pc-attack-apply").click(); await tick();
+  assert.deepEqual(f.calls[0].activations,[{id}]);
+});

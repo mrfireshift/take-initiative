@@ -53,3 +53,15 @@ for(const feature of lot("C2")) test("C2 · "+feature.id,()=>{
   }
   assert.ok(sample(feature,{},{resources:{[feature.id]:[{current:0}]}}).send({value:8}).error);
 });
+
+for(const feature of lot("C3")) test("C3 · "+feature.id,()=>{
+  const {form,entry,send}=sample(feature);
+  assert.equal(entry.mode,"activate");
+  assert.equal(form.kind,"choice");
+  assert.ok(send().error);
+  for(const outcome of ["hit","miss"]){
+    const req=send({outcome});
+    assert.equal(req.fn,"applySpeciesHpTrait");
+    assert.deepEqual(req.params,{sourceId:"pg",featureId:feature.id,hit:outcome==="hit"});
+  }
+});

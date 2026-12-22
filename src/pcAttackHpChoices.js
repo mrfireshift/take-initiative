@@ -1,6 +1,6 @@
 import { speciesHpTraitAmount, speciesHealDice } from "./speciesHpTraitCore.js";
 import { pcNoOpportunitySpec } from "./pcAttackTurnActionViaCore.js";
-import { choiceForm, endForm, invalid, oneTarget, spentPool, totalField } from "./pcAttackChoiceFields.js";
+import { choiceForm, endForm, invalid, oneTarget, selectChoice, spentPool, totalField } from "./pcAttackChoiceFields.js";
 
 export function hpChoices(feature,state,context) {
   const {id,hpTrait:spec}=feature;
@@ -19,6 +19,12 @@ export function hpChoices(feature,state,context) {
           ...(dice?{value:Number(v.value)}:{})},done:"Cura applicata."},
       {selectionTargets:true,includeSource:true,selfFallback:true,targetLabel:"Destinatario",
         disabledReason:spent || (!ready?"Completa la scheda.":"")});
+  }
+  if(spec.kind==="temp" && spec.onHit){
+    return choiceForm("Registra morso",[selectChoice("outcome","Morso al tavolo",[["hit","Colpito"],["miss","Mancato"]])],
+      "In Attacchi dichiaralo sul Morso. Registra qui solo un morso esterno. Spendi un uso anche se manchi.",
+      (v,sourceId)=>({fn:"applySpeciesHpTrait",params:{sourceId,featureId:id,hit:v.outcome==="hit"},done:"Morso registrato."}),
+      {disabledReason:spent || (meta?.hp===0?"Servono PF positivi.":"")});
   }
   if(spec.kind==="shift"){
     // While shifted, Swiftstride still offers its movement on the same card.

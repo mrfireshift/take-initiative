@@ -1306,3 +1306,36 @@ test("P2a · due punizioni nello stesso colpo scalano due slot del Patto o rifiu
   assert.equal(slots()["spell-slot-pact"].current,2);
   assert.equal(meta("ghoul").hp,30);
 });
+
+for(const species of ["lucertoloide","lucertoloide-multiverso"]) for(const outcome of ["hit","miss"]){
+  test("C3 · "+species+" · "+outcome+" · dichiarazione, ripetizione e Annulla",async()=>{
+    const {getClassFeatureDefinition}=await import("../src/classFeatureCatalog.js");
+    const {speciesNaturalWeaponAction}=await import("../src/speciesNaturalWeaponCore.js");
+    const {pcAttackActivationOptions}=await import("../src/pcAttackCore.js");
+    const id="specie-"+species+"-fauci-fameliche";
+    const card=meta("aria").initiativeCard;
+    Object.assign(card,{species:{id:species},characterBuild:[{classId:"guerriero",level:5}],abilityModifiers:{con:2}});
+    const action=speciesNaturalWeaponAction(getClassFeatureDefinition("specie-"+species+"-morso"),card);
+    card.quickActions.push(action);
+    const offered=action=>pcAttackActivationOptions({action,sourceItem:sceneItems[0],targetItem:sceneItems[1],outcome,turnState:sceneMetadata["com.thebigpicture.initiative/state"]}).find(o=>o.id===id);
+    assert.ok(!offered(sword));
+    assert.ok(offered(action)?.available);
+    const p=await runtime.getPcAttackPresentation("aria",action.id);
+    const bite=(key,activations)=>runtime.executePcAttack({sourceId:"aria",actionId:action.id,targetId:"ghoul",sceneIdentity:p.sceneIdentity,
+      expectedAction:p.action,expectedDefenses:{},outcome,componentAmounts:outcome==="hit"?{c1:6}:{},attackInstanceId:key,activations});
+    const left=()=>meta("aria").classFeatureState?.resources?.[id+"-usi"]?.current;
+    await bite("plain",[]);
+    assert.equal(left(),undefined);
+    assert.equal(meta("aria").tempHp,undefined);
+    await assert.rejects(bite("twice",[{id},{id}]));
+    const first=await bite("hungry",[{id}]);
+    assert.equal((await bite("hungry",[{id}])).duplicate,true);
+    assert.equal(left(),species==="lucertoloide"?0:2);
+    assert.equal(meta("aria").tempHp??0,outcome==="miss"?0:species==="lucertoloide"?2:3);
+    assert.equal(meta("ghoul").hp,outcome==="miss"?30:18);
+    await history.undoHistoryThrough(first.historyEntryId,{sceneEpoch:currentSceneEpoch()});
+    assert.equal(left(),undefined);
+    assert.equal(meta("aria").tempHp,undefined);
+    assert.equal(meta("ghoul").hp,outcome==="miss"?30:24);
+  });
+}

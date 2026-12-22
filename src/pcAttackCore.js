@@ -53,6 +53,7 @@ import { DAMAGE_TYPES, attackDefensesFor, protectedByAncestors, actorHasEvasion,
 import { MONSTER_PROFILE_FIELD } from "./monsterProfileCore.js";
 import { hasEldritchSpear } from "./warlockChecks.js";
 import { CLASS_FEATURE_RESOURCE_POOL_BY_ID, getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { planSpeciesHpTrait } from "./speciesHpTraitCore.js";
 import {
   CLASS_FEATURE_STATE_FIELD, classFeatureConditionInstancesForActivation, classFeatureResourceEntries, normalizeClassFeatureState,
   planClassFeatureActivation, planClassFeatureDeactivation, planClassFeatureResourceAdjustment,
@@ -1180,7 +1181,8 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
   const uses = currentRiderUses(sourceMeta, turn?.turnKey);
   const state = sourceMeta[CLASS_FEATURE_STATE_FIELD];
   const weaponTypes = [...new Set(attack.components.map((component) => component.type))];
-  return pcAttackActivationsForCard(card).map((base) => {
+  return pcAttackActivationsForCard(card).filter(base=>!base.biteId ||
+    attack.id===speciesNaturalWeaponActionId(getClassFeatureDefinition(base.biteId))).map((base) => {
     const cost=rendCost(base.id,state);
     const activation = cost ? {...base,cost} : base.id===STRIKE && getEnabledClassFeatureIds(card).has(ADEPT) ? withThrust(base)
       : base.id===HARM ? mercyActivation(base,card,monkMode) : base;
@@ -2769,6 +2771,21 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
     result.chosen.push({ id: activation.id, option, applies, spent, save, effect, choice, saveOutcome: save ? request.saveOutcome : null,
       ...(option.types.length ? { type: request.type, amount: damageAmount(request.amount) } : {}),
       ...(option.tempHp ? { amount: damageAmount(request.amount), tempHp: result.tempHp } : {}) });
+  }
+  const jaws=result.chosen.find(a=>getPcAttackActivation(a.id)?.biteId);
+  if(jaws){
+    const trait=planSpeciesHpTrait({feature:getClassFeatureDefinition(jaws.id),card,targetMeta:sourceMeta,hit:ATTACK_HITS.has(outcome)});
+    if(!trait.ok) throw new Error(trait.blocker);
+    result.notes.push(jaws.option.label+" · "+(trait.warning || trait.detail));
+    if(trait.change){
+      const row={item:sourceItem,amount:trait.amount,change:trait.change};
+      jaws.tempHp=[row];
+      jaws.amount=trait.amount;
+      // Another activation can grant temporary HP to this same creature. Keep one update, the higher reserve.
+      const index=result.tempHp.findIndex(r=>r.item.id===sourceItem.id);
+      if(index<0) result.tempHp=[...result.tempHp,row];
+      else if(result.tempHp[index].amount<row.amount) result.tempHp=result.tempHp.map((r,i)=>i===index?row:r);
+    }
   }
   if (result.secondary && result.tempHp.some((row) => row.item.id === result.secondary.item.id))
     throw new Error("La seconda creatura dell'attacco non può ricevere i PF temporanei.");

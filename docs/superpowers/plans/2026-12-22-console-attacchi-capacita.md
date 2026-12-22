@@ -373,9 +373,11 @@ Per verificare anche Collera della Natura, Abiurare Nemico, Scacciare gli Infede
 
 **Prove** `speciesHpTraits.test.js`, `pcAttackExecutionIntegration.test.js`.
 
-- [ ] **Prima della modifica** — Per ciascun Lucertoloide simulare morso a segno e mancato. Un normale morso senza dichiarazione della capacità non consuma l’uso.
-- [ ] **Intervento** — Offrire la dichiarazione sul morso compatibile. Usare hit dall’esito confermato oppure Colpito e Mancato manuali se risolto al tavolo. Evitare due risoluzioni della stessa dichiarazione.
-- [ ] **Verifica e commit C3** — Controllare un consumo in entrambi gli esiti e PF temporanei solo sul colpo secondo l’edizione. Ripetere conferma, annullamento e ripristino senza doppio beneficio.
+- [x] **Prima della modifica** — Per ciascun Lucertoloide simulare morso a segno e mancato. Un normale morso senza dichiarazione della capacità non consuma l’uso.
+- [x] **Intervento** — Offrire la dichiarazione sul morso compatibile. Usare hit dall’esito confermato oppure Colpito e Mancato manuali se risolto al tavolo. Evitare due risoluzioni della stessa dichiarazione.
+- [x] **Verifica e commit C3** — Controllare un consumo in entrambi gli esiti e PF temporanei solo sul colpo secondo l’edizione. Ripetere conferma, annullamento e ripristino senza doppio beneficio.
+
+**Esito** — Verificate entrambe le edizioni, morso semplice, colpo e mancato dichiarati, nuova conferma della stessa operazione e Annulla. Dopo un timeout isolato in actorArchiveFile, prova e suite complete ripetute con esito positivo. Suite complete su Owlbear e VTT (8417 e 8425 superati). Entrambe le build riuscite.
 
 ### C4 · Tenacia implacabile e Ira Implacabile · 3 voci
 
