@@ -70,7 +70,7 @@ function fixture({ defenses = null, attacker = {}, turnState = null, action = sw
   const calls = [], undoCalls = [], nearbyCalls = [], loads = [], sources = [], closed = [];
   const api = {
     player: { getRole: async () => "GM", getSelection: async () => selection, onChange: (listener) => subscribe(listeners.player, listener) },
-    scene: { isReady: async () => true, onReadyChange: () => () => {}, onMetadataChange: (listener) => subscribe(listeners.metadata, listener),
+    scene: { getMetadata:async()=>({"com.thebigpicture.initiative/state":turnState}), isReady: async () => true, onReadyChange: () => () => {}, onMetadataChange: (listener) => subscribe(listeners.metadata, listener),
       items: { getItems: async (ids) => Array.isArray(ids) ? items.filter((item) => ids.includes(item.id)) : items, onChange: (listener) => subscribe(listeners.items, listener) } },
     popover: { close: async (id) => { closed.push(id); } },
     ...(broadcast ? { broadcast } : {}),
@@ -3133,4 +3133,27 @@ test("D1 · una scheda sostituita durante la scelta non riceve il teletrasporto"
   finish({status:"confirmed",preview:{position:{x:25,y:100}}});await tick();
   assert.equal(calls.length,0);
   assert.match(textOf(f.$("pc-attack-status")),/Personaggio cambiato/);
+});
+
+test("E3 · l’elenco non dipende dalla selezione sulla mappa, ma richiede lo stesso Impeto",async()=>{
+  const {WILD_SURGE:id}=await import("../src/barbarianWild.js");
+  const card={characterBuild:[{classId:"barbaro",level:10,subclassId:"barbaro-cammino-della-magia-selvaggia"}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[id,"barbaro-ira"],quickActions:[sword]};
+  const surge={featureId:id,instanceId:"live",choiceId:"8",sourceId:"aria",startedRound:1,startedTurnKey:"1:0:aria"};
+  const calls=[];
+  const f=fixture({card,attacker:{initiativeCard:card,classFeatureState:{instances:[{...surge}]}},turnState:ownTurn,
+    featureState:{active:{[id]:[surge]}},featureRuntime:{
+      wildSavePreview:async()=>({turnKey:"1:0:aria",choice:"8",initial:true,targets:[{id:"ghoul",name:"Ghoul"}]}),
+      resolveWildSave:async p=>calls.push(p)}});
+  await f.controller.ready;await tick();await openFeatures(f);await pickFeatureRow(f,"Impeto Selvaggio");
+  const button=f.$("pc-attack-launch-button");
+  const choose=async(i,v)=>{const s=f.$("pc-attack-launch").querySelectorAll("select")[i];s.value=v;await s.emit("change");await tick();};
+  await choose(0,"save:live");await button.click();await tick();
+  assert.equal(button.textContent,"Risolvi TS");
+  await choose(1,"passed");await f.select(["imp"]);
+  assert.equal(button.textContent,"Risolvi TS");
+  f.items[0].metadata[META].classFeatureState.instances[0].instanceId="other";
+  await button.click();await tick();
+  assert.equal(calls.length,0);
+  assert.match(textOf(f.$("pc-attack-status")),/sostituito/);
 });

@@ -151,6 +151,7 @@ test("BA9b4 · Viti Oscure una volta, danno comune, esiti distinti e Annulla",as
   assert.equal(preview.dc,15);
   assert.equal(preview.initial,true);
   const saves=[{id:"t",save:"failed"},{id:"a",save:"passed"}];
+  await assert.rejects(runtime.resolveWildSave({...request,saves,roll:11,choice:"8"}),/cambiato/);
   const apply=(roll=11)=>runtime.resolveWildSave({...request,saves,roll});
   await assert.rejects(apply(13),/d12/);
   await apply();

@@ -816,3 +816,42 @@ test("E2 · Tempesta Furibonda usa la reazione solo nel Deserto e nel Mare",()=>
     for(const save of ["failed","passed"]) assert.deepEqual(send({save}).args,["pg","t",choice,save,"a"]);
   }
 });
+
+test("E3 · l’esito 4 infonde una sola arma impugnata nell’istanza corrente",()=>{
+  const follow="infuse:a",rows=[{instanceId:"a",choiceId:"4",startedTurnKey:"2:0:pg"}];
+  const options={turnState:turnStateE,card:{quickActions:[{id:"sword",kind:"attack",label:"Spada",components:[{}]}]}};
+  const v={follow,weapon:"sword"};
+  const init=activeCase("E3",0,v,rows,options);
+  assert.equal(init.form.label,"Infondi");
+  assert.ok(init.send({follow}).error);
+  assert.deepEqual(init.send(v).params,{sourceId:"pg",instanceId:"a",weaponId:"sword"});
+  for(const delta of [{instanceId:"b"},{wildWeaponId:"other"},{wildResolved:true},{startedTurnKey:"1:0:pg"}]) {
+    const next=activeCase("E3",0,v,[{...rows[0],...delta}],options);
+    assert.notEqual(next.send(v).fn,"infuseWildWeapon");
+  }
+});
+
+test("E3 · un TS per bersaglio, dado solo su fallimento, nessuna ripetizione dell’Ira",()=>{
+  for(const choiceId of ["1","8"]) {
+    const follow="save:a",rows=[{instanceId:"a",choiceId,startedTurnKey:"2:0:pg"}];
+    const options={turnState:turnStateE};
+    assert.equal(activeCase("E3",0,{follow},rows,options).send({follow}).fn,"wildSavePreview");
+    const inspection=previewE(choiceId,{dc:17});
+    const save=(v,delta={})=>activeCase("E3",0,v,rows,{...options,inspection:{...inspection,...delta}}).send(v);
+    const v={follow,"save:t":"failed"};
+    assert.ok(save({follow}).error);
+    assert.ok(save(v).error);
+    assert.ok(save({...v,roll:13}).error);
+    const hit=save({...v,roll:6});
+    assert.equal(hit.fn,"resolveWildSave");
+    assert.deepEqual(hit.params.saves,[{id:"t",save:"failed"}]);
+    assert.equal(hit.params.roll,6);
+    assert.equal(save({...v,"save:t":"passed"}).fn,"resolveWildSave");
+    assert.equal(save(v,{id:"expired"}).fn,"wildSavePreview");
+    assert.equal(save(v,{choice:"4"}).fn,"wildSavePreview");
+  }
+  for(const choiceId of ["2","3","5","6","7"]) {
+    const q=activeCase("E3",0,{},[{instanceId:"a",choiceId}]);
+    assert.equal(q.form.kind,"end");
+  }
+});

@@ -4,6 +4,7 @@ import {setTimeout as delay} from "node:timers/promises";
 import {getClassFeatureDefinition} from "../src/classFeatureCatalog.js";
 import {PSI_TELEPORT,SOUL_POWER,KNACK,SOUL_DICE} from "../src/soulknife.js";
 import {STORM_AURA} from "../src/stormHerald.js";
+import {WILD_SURGE} from "../src/barbarianWild.js";
 import {GAZE} from "../src/warlockCombat.js";
 import {INVOCATIONS,PACT} from "../src/warlockOptions.js";
 import {PROTECT} from "../src/warlockLinks.js";
@@ -90,6 +91,17 @@ export async function probeMap({run,until,page}) {
       assert.equal(await run("snap().classFeatureState.instances.length"),2);
       await close();
       console.log("E2 · OK");
+      await begin(WILD_SURGE,"Scegli",{more:["barbaro-ira"],meta:active(rage,child(WILD_SURGE,"8"))});
+      const save="save:"+WILD_SURGE+"-live";
+      await confirm([save]);
+      await until("action().textContent==='Risolvi TS'");
+      await run("fill(1,'failed')");
+      assert.ok(await run("action().disabled"));
+      await run("fill(2,5);action().click()");
+      await until("ally().hp===15 && snap().classFeatureState.instances.some(i=>i.wildResolved)");
+      assert.equal(await run("snap().classFeatureState.instances.length"),2);
+      await close();
+      console.log("E3 · OK");
       return;
     }
     const id="specie-shadar-kai-benedizione-della-regina-corvo";

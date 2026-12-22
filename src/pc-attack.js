@@ -2143,7 +2143,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const transientDrafts=new WeakMap();
   let inspection=null, choiceReport=null, visibilityOverride="";
   const featureForm=entry=>pcAttackFeatureForm(getClassFeatureDefinition(entry.featureId),presentation?.featureState || {},
-    {sourceId,inspection,values:featureValues.get(entry.featureId) || {},turnState:presentation?.turnState,
+    {sourceId,inspection:featureValues.get(entry.featureId)?.effectPreview || inspection,values:featureValues.get(entry.featureId) || {},turnState:presentation?.turnState,
       damagePreview:damageCheck?.entryKey===entry.key?damageCheck.preview:null,
       item:presentation?.item,creatures:presentation?.targets,twistSubjects:presentation?.twistSubjects,meta:presentation?.item?.metadata?.[META_KEY],selectedItems,
       grantSpell:featureValues.get(entry.featureId)?.grantSpell,card:presentation?.item?.metadata?.[META_KEY]?.initiativeCard,
@@ -2242,7 +2242,6 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         const refresh=node("button",field.label,"inline-select");
         refresh.type="button";refresh.disabled=busy || launchBusy || invalidated;
         refresh.addEventListener("click",()=>{
-          inspection=null;
           featureValues.set(entry.featureId,{follow:values.follow});
           void runFeature(entry);
         });
@@ -2295,10 +2294,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         if(!(field.options || []).some(option=>option.value===values[field.id])) values[field.id]=field.options?.[0]?.value ?? "";
         control.value=values[field.id];
         control.addEventListener("change",()=>{
+          if(values[field.id]===control.value) return;
           values[field.id]=control.value;
           for(const reset of field.reset || []) {delete values[reset];launchSignature="";}
           if(field.id==="grantSpell"){launchSignature="";renderLaunch();}
-          else if(field.required) renderLaunch();
+          else if(field.required || field.live) renderLaunch();
           else syncShown();
         });
       }
@@ -2381,8 +2381,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         if(request.preview) {
           const preview=await runtime[request.fn](...request.args);
           if(!current()) return;
-          inspection={...preview,id:preview.id || form.activeId};
-          featureValues.set(entry.featureId,{follow:values.follow});return;
+          featureValues.set(entry.featureId,{follow:values.follow,effectPreview:{...preview,id:preview.id || form.activeId}});return;
         }
       }
       if(request.fn==="changeTrinket") Object.assign(request.args[1],{expectedTurn:turn,sceneEpoch:operation.epoch});
@@ -2440,7 +2439,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       setStatus(report || request.done || definition.name+" · confermato.","ok");
       rememberEntry(entry.key);
     } catch(error) {
-      if(current() && entry.featureId==="ranger-viandante-dell-orizzonte-passo-etereo") inspection=null;
+      if(current() && form.returnPending) featureValues.delete(entry.featureId);
       if(current() && !error?.cancelled) setStatus(String(error?.message || error),"error");
     } finally {
       if(definition.hpTrait?.kind==="reduce" && current() && damageCheck) damageCheck.key="";

@@ -1,5 +1,7 @@
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { STORM_AURA, STORM_FURY, stormFuryRule } from "./stormHerald.js";
+import { WILD_SURGE } from "./barbarianWild.js";
+import { wildWeapons } from "./wildWeapon.js";
 import { PRESENCE } from "./berserker.js";
 import { GAZE } from "./warlockCombat.js";
 import { ETHEREAL, RETURN } from "./rangerHorizon.js";
@@ -22,7 +24,7 @@ function followUp(instances,values,actions,build) {
     ?choiceForm(instance.featureId===ETHEREAL?"Rientra":"Termina",[],"Concludi solo questo effetto.",
       (_,sourceId)=>({fn:"deactivateClassFeature",args:[sourceId,instance.instanceId]}))
     :build(key,instance);
-  field.reset=form.fields.map(f=>f.id);
+  field.reset=["effectPreview",...form.fields.map(f=>f.id)];
   return {...form,fields:[field,...form.fields],activeId:instance.instanceId,resetOnTurn:["follow",...field.reset]};
 }
 
@@ -38,11 +40,12 @@ export function activeChoices({id},state,context) {
         "Rientro · "+inspection.feet+" piedi · "+2*inspection.feet+" danni da forza prima delle difese.":
         "Sposta il Ranger nello spazio libero più vicino, poi controlla la distanza del rientro.",
         (_,sourceId)=>ready?{fn:"resolveEtherealReturn",args:[sourceId,pending.id,inspection.feet]}:
-          {fn:"etherealReturnPreview",args:[sourceId,pending.id],preview:true});
+          {fn:"etherealReturnPreview",args:[sourceId,pending.id],preview:true},{returnPending:true,resetOnTurn:["effectPreview"]});
     }
   }
   if(id===STORM_FURY) return fury(state,context);
   if(!instances.length) return null;
+  if(id===WILD_SURGE) return wildFollowUp(instances,context);
   if(id===STORM_AURA) return followUp(instances,values,
     i=>[["pulse","Impulso · "+i.choiceId],["end","Disattiva"]],(_,i)=>pulse(i,context));
   if([PRESENCE,GAZE,ETHEREAL].includes(id)) {
@@ -94,4 +97,49 @@ function fury(state,{card,reaction}) {
     (v,sourceId,ids)=>ids.length===1?{fn:"resolveStormFury",args:[sourceId,ids[0],choice,v.save,aura.instanceId]}:invalid(oneTarget),
     {selectionTargets:true,includeSource:frost,activeId:aura.instanceId,activeFeatureId:STORM_AURA,
       disabledReason:frost?"":reactionBlock(reaction),noReaction:frost,resetOnTurn:["save"],resetOnTarget:["save"]});
+}
+
+function wildFollowUp(instances,context) {
+  const {values={},turnState,card}=context;
+  const actions=i=>{
+    const current=!i.wildResolved && i.startedTurnKey===currentInitiativeTurnKey(turnState);
+    const extra=i.choiceId==="4" && current && !i.wildWeaponId?["infuse","Infondi arma"]:
+      i.choiceId==="1" && current?["save","Viti Oscure"]:i.choiceId==="8"?["save","Dardo di Luce"]:null;
+    return [...(extra?[extra]:[]),["end","Termina"]];
+  };
+  if(!instances.some(i=>actions(i).length>1)) return null;
+  return followUp(instances,values,actions,(key,instance)=>{
+    if(key==="save") return wildSaves(instance,context);
+    const weapons=wildWeapons(card);
+    return choiceForm("Infondi",[selectChoice("weapon","Arma impugnata",weapons.map(w=>[w.id,w.label]))],
+      "Danni da forza, leggera, lancio 6/18 m. Torna in mano a fine turno.",
+      (v,sourceId)=>({fn:"infuseWildWeapon",params:{sourceId,instanceId:instance.instanceId,weaponId:v.weapon}}),
+      {disabledReason:weapons.length?"":"Nessuna arma disponibile in Attacchi."});
+  });
+}
+
+function wildSaves(instance,{inspection,turnState,values={}}) {
+  const {instanceId,choiceId}=instance;
+  const bolt=choiceId==="8";
+  const preview=(_,sourceId)=>({fn:"wildSavePreview",args:[{sourceId,instanceId}],preview:true});
+  if(!currentPreview(inspection,instance,turnState) || (inspection.initial && instance.wildResolved))
+    return choiceForm("Cerca bersagli",[],"Verifica le creature visibili entro 9 m.",preview);
+  const {initial,choice,dc,targets,turnKey}=inspection;
+  if(!targets.length && bolt) return choiceForm("Aggiorna",[],"Nessun bersaglio entro 9 m.",preview);
+  const fields=targets.map(t=>({...selectChoice("save:"+t.id,t.name,saveOptions),required:false,live:true}));
+  for(const field of fields) field.options[0].label="Escludi";
+  const die=bolt?6:12;
+  if(fields.some(f=>values[f.id]==="failed")) fields.push(totalField("roll","Danni · 1d"+die,1,die));
+  if(!bolt && !targets.some(t=>values["save:"+t.id])) fields.push({id:"none",type:"checkbox",required:true,label:"Nessun bersaglio"});
+  fields.push({id:"refresh",type:"refresh",label:"Aggiorna elenco"});
+  return choiceForm(initial?"Risolvi TS":"Usa azione bonus",fields,"TS Costituzione CD "+(dc??"da verificare")+
+    (bolt?" · una creatura visibile entro 9 m. Se fallisce è anche Accecata.":
+      " · creature visibili entro 9 m. PF temporanei già conteggiati."),(v,sourceId)=>{
+    const saves=targets.map(t=>({id:t.id,save:v["save:"+t.id]})).filter(s=>s.save);
+    if(bolt && saves.length!==1) return invalid("Scegli una sola creatura.");
+    const failed=saves.some(s=>s.save==="failed");
+    if(failed && !(Number.isInteger(Number(v.roll)) && v.roll>=1 && v.roll<=die))
+      return invalid("Indica il danno di 1d"+die+".");
+    return {fn:"resolveWildSave",params:{sourceId,instanceId,initial,choice,turnKey,saves,...(failed?{roll:Number(v.roll)}:{})}};
+  });
 }

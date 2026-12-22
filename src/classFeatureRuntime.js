@@ -2705,7 +2705,8 @@ export async function wildSavePreview(request) {
 export async function resolveWildSave(request) {
   const {sourceId,saves,roll}=request;
   const {initial,choice,dc,turnKey,targets,source,sceneEpoch,state,fields}=await wildSaveContext(request);
-  if (request.turnKey!==undefined && (turnKey!==request.turnKey || initial!==request.initial))
+  if ((request.choice!==undefined && request.choice!==choice) ||
+    (request.turnKey!==undefined && (turnKey!==request.turnKey || initial!==request.initial)))
     throw new Error("Turno o esito cambiato. Riapri Impeto Selvaggio.");
   const bolt=choice==="8",die=bolt?6:12;
   if (!Array.isArray(saves) || (bolt && saves.length!==1) || new Set(saves.map(s=>s.id)).size!==saves.length

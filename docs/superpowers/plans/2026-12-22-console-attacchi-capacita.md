@@ -556,9 +556,11 @@ Le sei prove di lotto coprono i 20 ID del registro. In totale le fasi A–D copr
 
 **Prove** `barbarianWild.test.js`, `barbarianChoiceRoll.test.js`.
 
-- [ ] **Prima della modifica** — Con esito 4 deve essere selezionabile un’arma. Con 1 e 8 sono disponibili i TS successivi applicabili. Gli altri esiti non devono offrire azioni incompatibili.
-- [ ] **Intervento** — Riprendere i controlli dell’istanza attiva della scheda e resolveWildSave. Conservare il tiro iniziale, eventuali esiti controllati e gestione dello spirito rimasto in scena.
-- [ ] **Verifica e commit E3** — Sostituire l’Impeto mentre il modulo è aperto invalida i comandi precedenti. Nessun nuovo tiro o ulteriore uso di Ira per queste azioni.
+- [x] **Prima della modifica** — Con esito 4 deve essere selezionabile un’arma. Con 1 e 8 sono disponibili i TS successivi applicabili. Gli altri esiti non devono offrire azioni incompatibili.
+- [x] **Intervento** — Riprendere i controlli dell’istanza attiva della scheda e resolveWildSave. Conservare il tiro iniziale, eventuali esiti controllati e gestione dello spirito rimasto in scena.
+- [x] **Verifica e commit E3** — Sostituire l’Impeto mentre il modulo è aperto invalida i comandi precedenti. Nessun nuovo tiro o ulteriore uso di Ira per queste azioni.
+
+**Esito** — 436 prove mirate per configurazione. Provati i risultati 1, 4 e 8, i comandi esclusi per gli altri esiti e la sostituzione mentre il modulo è aperto. In Chrome, Dardo di Luce con danni e stessa Ira. Suite complete su Owlbear e VTT (8494 e 8502 superati). Entrambe le build riuscite.
 
 ### E4 · Scansioni e responso al GM · 4 voci
 

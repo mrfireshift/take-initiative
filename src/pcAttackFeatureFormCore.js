@@ -197,6 +197,7 @@ export function pcAttackFeatureState(profile, stateValue, features, currentRound
     active: Object.fromEntries(list.map((feature) => [feature.id, active
       .filter((instance) => instance.featureId === feature.id)
       .map((instance) => ({ instanceId: instance.instanceId, remainingRounds: classFeatureRemainingRounds(instance, currentRound),
+        ...(instance.featureId===WILD_SURGE?{startedTurnKey:instance.startedTurnKey,wildResolved:instance.wildResolved,wildWeaponId:instance.wildWeaponId}:{}),
         ...(instance.choiceId?{choiceId:instance.choiceId}:{}),
         ...(instance.targetIds?.length?{targetIds:instance.targetIds}:{}) }))])
       .filter(([, instances]) => instances.length)),
