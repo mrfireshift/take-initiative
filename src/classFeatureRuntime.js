@@ -1,5 +1,6 @@
 import { renewalState, pushAway } from "./warlockCombat.js";
 import { warlockPact } from "./warlockPact.js";
+import { STROKE, strokeCheck } from "./rogueLuck.js";
 import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
 import { SACRED_WEAPON, consecrate } from "./sacredWeapon.js";
@@ -3180,6 +3181,7 @@ export async function activateClassFeature({
   position = null,
   trinketId = "",
   psiCheck = null,
+  luckCheck = null,
   // The Ranger made the triggering save unless the GM chose a different creature.
   passedById = "",
   twistSave = "failed",
@@ -3231,6 +3233,7 @@ export async function activateClassFeature({
     feature=soulPowerUse(feature,profile,getClassFeatureState(sourceItem),value,
       proficiencyBonusForLevel(totalCharacterLevel(profile.characterBuild)));
   }
+  if (feature.id===STROKE && luckCheck) strokeCheck(luckCheck);
   if (feature.id===KNACK) {
     if (!classFeatureResourceStatus(feature,profile,getClassFeatureState(sourceItem)).ready)
       throw new Error("Nessun dado psionico disponibile.");

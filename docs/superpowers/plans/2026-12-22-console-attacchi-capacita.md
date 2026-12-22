@@ -466,9 +466,11 @@ Per verificare anche Collera della Natura, Abiurare Nemico, Scacciare gli Infede
 
 **Prove** `rogueLuck.test.js`, `rogueSoulknife.test.js`, `rogueSkills.test.js`.
 
-- [ ] **Prima della modifica** — Provare Abilità Psicorinforzata su prova con e senza competenza, fallimento o successo dopo il dado, Colpo di Fortuna su prova fallita e su mancato.
-- [ ] **Intervento** — Rendere raggiungibile lo stesso calcolo di totale, CD e dado con psiCheck. Tenere separata la trasformazione di un mancato con Colpo di Fortuna. Non offrire un pagamento generico anticipato.
-- [ ] **Verifica e commit D3** — Consumare il dado psicorinforzato soltanto quando la prova riesce. Un rilancio della vista non riapplica la correzione.
+- [x] **Prima della modifica** — Provare Abilità Psicorinforzata su prova con e senza competenza, fallimento o successo dopo il dado, Colpo di Fortuna su prova fallita e su mancato.
+- [x] **Intervento** — Rendere raggiungibile lo stesso calcolo di totale, CD e dado con psiCheck. Tenere separata la trasformazione di un mancato con Colpo di Fortuna. Non offrire un pagamento generico anticipato.
+- [x] **Verifica e commit D3** — Consumare il dado psicorinforzato soltanto quando la prova riesce. Un rilancio della vista non riapplica la correzione.
+
+**Esito** — 208 test mirati per versione. Risultato, competenza e dado sono verificati prima del comando. Il mancato resta nel flusso di attacco. La correzione della prova usa il d20 già conteggiato nel totale. Suite complete su Owlbear e VTT (8460 e 8468 superati). Entrambe le build riuscite.
 
 ### D4 · Interventi del Patto · 3 voci
 

@@ -17,6 +17,7 @@ export function soulDie(card) {
 }
 
 export function psiBoost(card,check) {
+  if (check?.proficient===false) throw new Error("La prova richiede competenza.");
   const size=soulDie(card);
   const number=v=>v==null || String(v).trim()==="" ? NaN : Number(v);
   const total=number(check?.total),dc=number(check?.dc),roll=number(check?.roll);

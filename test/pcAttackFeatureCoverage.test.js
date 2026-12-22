@@ -668,3 +668,24 @@ test("D2 · portata del dado e Dispersione già pagata o risolta al tavolo",()=>
   for(const {card,feature} of [psychic,paid])
     assert.equal(pcAttackFeatureEntries(card).find(e=>e.featureId===feature.id)?.mode,"activate");
 });
+
+test("D3 · solo prove fallite, competenza obbligatoria per il dado e nessuna spesa anticipata",()=>{
+  const knack=choiceCase("D3",1),luck=choiceCase("D3",0);
+  for(const {card,feature,form,send} of [knack,luck]) {
+    assert.equal(form.kind,"choice",feature.id);
+    assert.ok(send().error);
+    assert.ok(send({total:14,dc:14,roll:2,proficient:true}).error);
+    assert.equal(pcAttackFeatureEntries(card).find(e=>e.featureId===feature.id)?.mode,"activate");
+  }
+  const check={total:10,dc:14,roll:5};
+  assert.ok(knack.send(check).error);
+  assert.match(knack.send({...check,proficient:true,roll:2}).error,/12.*conserva/);
+  const success=knack.send({...check,proficient:true});
+  assert.equal(success.fn,"activateClassFeature");
+  assert.deepEqual(success.params.psiCheck,{...check,proficient:true});
+  assert.match(success.done,/15/);
+  const change=luck.send(check);
+  assert.equal(change.params.featureId,luck.feature.id);
+  assert.match(change.done,/25/);
+  assert.match(luck.form.note,/Mancato/);
+});

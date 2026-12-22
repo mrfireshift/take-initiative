@@ -1,4 +1,5 @@
-import { PSI_TELEPORT, psychicDestination, soulDie } from "./soulknife.js";
+import { STROKE, strokeCheck } from "./rogueLuck.js";
+import { KNACK, psiBoost, PSI_TELEPORT, psychicDestination, soulDie } from "./soulknife.js";
 import { DISPERSE } from "./rangerSwarm.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { choiceForm, invalid, spentPool, totalField, reactionBlock } from "./pcAttackChoiceFields.js";
@@ -7,6 +8,29 @@ import { speciesTeleportInfo, speciesTeleportRuleId } from "./speciesTeleportCor
 const destination=feature=>({ruleId:speciesTeleportRuleId(feature),meters:feature.speciesTeleport.rangeFeet*0.3});
 
 export function eventChoices(feature,state,context) {
+  if(feature.id===KNACK || feature.id===STROKE) {
+    const psi=feature.id===KNACK,max=psi?soulDie(context.card):20;
+    const fields=[totalField("total","Totale fallito",-99,999),totalField("dc","CD",0,999),
+      totalField("roll",psi?"Dado psionico (d"+max+")":"Valore del d20 già conteggiato",1,max)];
+    if(psi) fields.unshift({id:"proficient",label:"Prova con competenza",type:"checkbox",required:true});
+    return choiceForm(psi?"Verifica e spendi se riesce":"Sostituisci con 20",fields,psi?
+      "Inserisci il totale prima del dado psionico. Se fallisci conservi il dado.":
+      "Solo per una prova fallita. Per un attacco scegli Mancato e poi Colpo di Fortuna in Attacchi.",
+      (v,sourceId)=>{
+        const check={total:Number(v.total),dc:Number(v.dc),roll:Number(v.roll)};
+        const params={sourceId,featureId:feature.id};
+        try {
+          if(psi) {
+            params.psiCheck={...check,proficient:v.proficient};
+            const result=psiBoost(context.card,params.psiCheck);
+            if(!result.success) return invalid("Totale "+result.total+" · fallimento, conserva il dado.");
+            return {fn:"activateClassFeature",params,done:"Successo · totale "+result.total};
+          }
+          params.luckCheck=check;
+          return {fn:"activateClassFeature",params,done:"Colpo di Fortuna · totale "+strokeCheck(check)};
+        } catch(error) {return invalid(error.message);}
+      },{resetOnTurn:fields.map(f=>f.id),disabledReason:spentPool(state,feature.id)});
+  }
   if(feature.id===PSI_TELEPORT) {
     const max=soulDie(context.card);
     return choiceForm("Scegli casella",[totalField("value","Dado psionico (d"+max+")",1,max)],

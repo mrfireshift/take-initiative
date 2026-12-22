@@ -34,3 +34,10 @@ export function spendStroke(item,state,featureId=STROKE) {
   return planClassFeatureResourceAdjustment(state ?? meta.classFeatureState,CLASS_FEATURE_RESOURCE_POOL_BY_ID.get(featureId+"-usi"),
     meta.initiativeCard.characterBuild,{delta:-1}).state;
 }
+
+// The value already counted for the d20 may include Reliable Talent. Keep every other bonus.
+export function strokeCheck({total,dc,roll}) {
+  if(![total,dc,roll].every(Number.isInteger) || total>=dc || roll<1 || roll>20)
+    throw new Error("Indica il totale della prova fallita, la CD e il valore del d20 conteggiato.");
+  return total+20-roll;
+}
