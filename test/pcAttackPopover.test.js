@@ -53,7 +53,7 @@ const sword = sanitizeQuickAction({ id: "holy-sword", label: "Spada sacra", kind
   components: [{ type: "slashing", formula: "1d8+3" }, { type: "radiant", formula: "2d8" }] });
 
 // actions: the actor's quick actions, for the picker (the runtime then loads the one asked for, like pcAttackExecution).
-function fixture({ defenses = null, attacker = {}, turnState = null, action = sword, nearby = () => [], actions = null, card = null, featureState = null, featureRuntime, actionId = "holy-sword", confirm, broadcast, autoOpenOption, autoOpenMonstersOption, metas = {}, openTracker, statblockText } = {}) {
+function fixture({ defenses = null, attacker = {}, turnState = null, action = sword, nearby = () => [], actions = null, card = null, featureState = null, featureRuntime, placeArea, actionId = "holy-sword", confirm, broadcast, autoOpenOption, autoOpenMonstersOption, metas = {}, openTracker, statblockText } = {}) {
   const documentRef = createDocument();
   const creature = (id, name, hp, extra = {}) => ({ id, name, type: "IMAGE", layer: "CHARACTER", metadata: { [META]: { hp, hpMax: hp, inInitiative: true, ...extra } } });
   // metas: more metadata for the ghoul and the imp (their cards, for the off-turn actions).
@@ -132,7 +132,7 @@ function fixture({ defenses = null, attacker = {}, turnState = null, action = sw
         damageComponents: [{ amount: 17 }], hpChange: { before: 30, after: 13, hpMax: 30 } };
     },
   };
-  const controller = bootPcAttack(documentRef, { api, runtime, sourceId: "aria", actionId, confirm, autoOpenOption, autoOpenMonstersOption, featureRuntime, openTracker, statblockText, launchAckTimeoutMs: 40, schedule: (callback) => setTimeout(callback, 0),
+  const controller = bootPcAttack(documentRef, { api, runtime, sourceId: "aria", actionId, confirm, autoOpenOption, autoOpenMonstersOption, featureRuntime, placeArea, openTracker, statblockText, launchAckTimeoutMs: 40, schedule: (callback) => setTimeout(callback, 0),
     undo: async (entryId) => { undoCalls.push(entryId); return { ok: true }; } });
   const $ = (id) => documentRef.getElementById(id);
   // keydown: a key pressed in the console, its target the element focused (or the one given).
@@ -3029,4 +3029,28 @@ test("C5 · il secondo danno invalida la bozza, si conferma solo la nuova antepr
   await fill("7");
   await button.click();await tick();
   assert.deepEqual(calls,[{sourceId:"aria",featureId:"specie-hadozee-schivata-hadozee",damage:4,value:7,expectedDamage:"d4"}]);
+});
+
+test("D1 · Esc conserva il privilegio, un cambio di turno scarta la casella, doppio clic esegue una volta",async()=>{
+  const card={characterBuild:[{classId:"guerriero",level:5}],species:{id:"shadar-kai"},quickActions:[sword]};
+  const calls=[],picks=[];
+  const f=fixture({card,attacker:{initiativeCard:card},turnState:{round:1,current:0,order:["aria","imp"]},
+    placeArea:p=>new Promise(resolve=>picks.push({p,resolve})),featureRuntime:{applySpeciesTeleport:async p=>calls.push(p)}});
+  await f.controller.ready; await tick(); await openFeatures(f); await pickFeatureRow(f,"Benedizione della Regina");
+  const button=f.$("pc-attack-launch-button");
+  const confirm={status:"confirmed",preview:{position:{x:100,y:50}}};
+  await button.click(); await tick();
+  assert.equal(picks.length,1);
+  assert.equal(picks[0].p.casterId,"aria");
+  picks[0].resolve({status:"cancelled"});await tick();
+  assert.equal(calls.length,0);
+  await button.click();await tick();
+  await f.turn({round:1,current:1,order:["aria","imp"]});
+  picks[1].resolve(confirm);await tick();
+  assert.equal(calls.length,0);
+  await button.click();await button.click();await tick();
+  picks[2].resolve(confirm);await tick();
+  assert.equal(calls.length,1);
+  assert.deepEqual(calls[0].position,confirm.preview.position);
+  assert.ok(Number.isInteger(calls[0].sceneEpoch));
 });

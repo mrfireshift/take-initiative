@@ -1549,7 +1549,7 @@ async function applySpeciesHpTraitResolved({
 
 // A species teleport (speciesTeleportCore.js): the move (token:teleport, the boss's teleport), the trait's use, the
 // pills of its season or of the shadar-kai's resistance and Summer's fire damage, in one command: one Undo.
-async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targetIds = [], position = null, sceneEpoch = null } = {}) {
+async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targetIds = [], position = null, sceneEpoch = null, expectedTurn } = {}) {
   const originEpoch = Number.isInteger(sceneEpoch) ? sceneEpoch : currentSceneEpoch();
   const selected = [...new Set((Array.isArray(targetIds) ? targetIds : []).map((id) => String(id || "").trim()).filter(Boolean))];
   const items = await OBR.scene.items.getItems([sourceItem.id, ...selected]);
@@ -1557,10 +1557,13 @@ async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targ
   const currentSource = byId.get(sourceItem.id);
   if (!currentSource) throw classFeatureError("source-not-found");
   const targets = selected.map((id) => byId.get(id)).filter((entry) => entry?.layer === "CHARACTER" && !entry.attachedTo);
+  if (targets.length!==selected.length) throw new Error("Selezione cambiata. Verifica le creature.");
+  if (!isCurrentSceneEpoch(originEpoch)) throw new Error("Scena cambiata.");
   const plan = planSpeciesTeleport({ feature, card: profile, sourceItem: currentSource, targets, position, metaKey: META_KEY,
     defensesFor: (entry) => damageDefensesForItem(entry, META_KEY) });
   if (!plan.ok) throw new Error(plan.blocker);
   const turnState = await currentTurnState();
+  if (expectedTurn!==undefined && turnState.turnKey!==expectedTurn) throw new Error("Turno cambiato.");
   const instanceId = createInstanceId();
   const sourceMeta = currentSource.metadata?.[META_KEY] || {};
   const beforeState = sourceMeta[CLASS_FEATURE_STATE_FIELD];
@@ -1584,11 +1587,12 @@ async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targ
       throw new Error("La destinazione è occupata.");
     profile=card;
   }
-  if (feature.speciesTeleport.shadow) {
+  if (feature.id!==PSI_TELEPORT) {
     const [dpi,scale] = await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
-    const cells = spellAreaGridCells({value:18,unit:"m"},scale.parsed);
+    const meters=feature.speciesTeleport.rangeFeet*0.3;
+    const cells = spellAreaGridCells({value:meters,unit:"m"},scale.parsed);
     if (!currentSource.position || !classFeatureTargetWithinRange(currentSource,{position},cells,dpi))
-      throw new Error("Scegli uno spazio libero e visibile entro 18 m.");
+      throw new Error("Scegli uno spazio libero e visibile entro "+meters+" m.");
   }
   const activation = planClassFeatureActivation({
     state: beforeState,
@@ -1652,11 +1656,11 @@ async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targ
     label,
     targetIds: itemIds,
     sceneEpoch: originEpoch,
-    ...(monk && feature.id===PSI_TELEPORT ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))} : {}),
+    ...(turnState.turnKey ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))} : {}),
     metadataPatches: [{
       id: sourceItem.id,
       fields: {
-        ...(feature.id===PSI_TELEPORT?{initiativeCard:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"initiativeCard")}}:{}),
+        initiativeCard:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"initiativeCard")},
         [CLASS_FEATURE_STATE_FIELD]: {
           mode: "set",
           value: activation.state,
@@ -1682,10 +1686,10 @@ async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targ
     damage: plan.damage.map((row) => ({ id: row.item.id, before: row.change.hp, after: row.change.afterHP })) };
 }
 
-export async function applySpeciesTeleport({ sourceId, featureId, targetIds = [], position = null, sceneEpoch = null } = {}) {
+export async function applySpeciesTeleport({ sourceId, featureId, targetIds = [], position = null, sceneEpoch = null, expectedTurn } = {}) {
   const feature = getClassFeatureDefinition(featureId);
   const { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
-  return applySpeciesTeleportResolved({ feature, sourceItem, profile, targetIds, position, sceneEpoch });
+  return applySpeciesTeleportResolved({ feature, sourceItem, profile, targetIds, position, sceneEpoch, expectedTurn });
 }
 
 export async function applySpeciesHpTrait({

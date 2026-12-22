@@ -745,3 +745,12 @@ test("C2 · Mani guaritrici richiede che la fonte possa agire, può curare un al
   await heal();
   assert.equal(metaOf("grom").hp,5);
 });
+
+test("D1 · teletrasporto oltre 9 metri o selezione scomparsa, nessuna spesa",async()=>{
+  const move={sourceId:"sk",featureId:"specie-shadar-kai-benedizione-della-regina-corvo",position:{x:6050,y:0}};
+  await assert.rejects(classFeatureRuntime.applySpeciesTeleport(move),/entro/);
+  await assert.rejects(classFeatureRuntime.applySpeciesTeleport({...move,sourceId:"ela",featureId:"specie-eladrin-passo-fatato",
+    targetIds:["missing"],position:{x:6300,y:0}}),/selezion/i);
+  assert.equal(metaOf("sk").classFeatureState,undefined);
+  assert.equal(positionOf("sk").x,5000);
+});

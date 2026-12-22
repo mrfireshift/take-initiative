@@ -442,9 +442,11 @@ Per verificare anche Collera della Natura, Abiurare Nemico, Scacciare gli Infede
 
 **Prove** `speciesTeleport.test.js`, `monkShadow.test.js`.
 
-- [ ] **Prima della modifica** — Verificare le due versioni di Eladrin e Shadar-kai, Elfo astrale e Passo dell’Ombra. Coprire casella fuori limite, annullamento e cambio PG.
-- [ ] **Intervento** — Usare speciesTeleportRuleId e la scelta casella già disponibile. Delegare ad applySpeciesTeleport con sourceId, featureId, targetIds, position e sceneEpoch. Conservare limiti, condizioni ambientali, eventuale passeggero e benefici collegati.
-- [ ] **Verifica e commit D1** — Esc ripristina la console con attore e scelta originali, senza costo. Confermare una sola volta e ripristinare posizione ed effetti con Annulla.
+- [x] **Prima della modifica** — Verificare le due versioni di Eladrin e Shadar-kai, Elfo astrale e Passo dell’Ombra. Coprire casella fuori limite, annullamento e cambio PG.
+- [x] **Intervento** — Usare speciesTeleportRuleId e la scelta casella già disponibile. Delegare ad applySpeciesTeleport con sourceId, featureId, targetIds, position e sceneEpoch. Conservare limiti, condizioni ambientali, eventuale passeggero e benefici collegati.
+- [x] **Verifica e commit D1** — Esc ripristina la console con attore e scelta originali, senza costo. Confermare una sola volta e ripristinare posizione ed effetti con Annulla.
+
+**Esito** — 388 prove mirate per versione. Verificati cambio turno, annullamento, portata, passeggero, resistenza, danni e Annulla. Il test di sincronizzazione archivio H1 è passato isolato e alla ripetizione completa con concorrenza 10. Suite complete su Owlbear e VTT (8454 e 8462 superati). Entrambe le build riuscite.
 
 ### D2 · Spostamenti dopo dado o reazione · 2 voci
 

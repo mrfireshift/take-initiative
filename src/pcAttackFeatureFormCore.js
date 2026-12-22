@@ -2,6 +2,7 @@ import { pcAttackFeatureSpellForm } from "./pcAttackFeatureSpellCore.js";
 import { STILLNESS, TOUCH } from "./monkOptions.js";
 import { powerClass } from "./pcAttackPowerChoices.js";
 import { featureChoices } from "./pcAttackFeatureChoices.js";
+import { eventChoices } from "./pcAttackEventChoices.js";
 import { hpChoices } from "./pcAttackHpChoices.js";
 import { choiceRequest, missingChoice } from "./pcAttackChoiceFields.js";
 import { weaponForm } from "./pcAttackFeatureWeaponCore.js";
@@ -228,7 +229,7 @@ const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
 // spellSlots: the actor's slots (spellSlotStatus's rows), for Font of Magic's conversions; without them every level is
 // offered, as before.
 export function pcAttackFeatureForm(feature, state = {}, options = {}) {
-  const choice=feature && (hpChoices(feature,state,options) || featureChoices(feature,state,options));
+  const choice=feature && (eventChoices(feature,state,options) || hpChoices(feature,state,options) || featureChoices(feature,state,options));
   if(choice) return choice;
   const spell = pcAttackFeatureSpellForm(feature, options);
   if (!spell) return baseFeatureForm(feature, state, options);

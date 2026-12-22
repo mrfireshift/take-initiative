@@ -631,3 +631,24 @@ test("C · le 19 capacità del registro hanno un comando diretto in console",()=
     assert.equal(pcAttackFeatureEntries(card).find(e=>e.featureId===featureId)?.mode,"activate",featureId);
   }
 });
+
+test("D1 · sei destinazioni, conferma delle ombre e passeggero di primavera",()=>{
+  assert.equal(audit.filter(r=>r.lot==="D1").length,6);
+  for(let i=0;i<6;i++) {
+    const {feature,card,form,send}=choiceCase("D1",i);
+    assert.equal(pcAttackFeatureEntries(card).find(e=>e.featureId===feature.id)?.mode,"activate",feature.id);
+    assert.equal(form.kind,"choice",feature.id);
+    if(!i) assert.ok(send().error);
+    const request=send({shadow:true});
+    assert.equal(request.fn,"applySpeciesTeleport");
+    assert.equal(request.cell.ruleId,"boss-action-area:teleport:"+(i?30:60)+"ft");
+    assert.equal(request.params.featureId,feature.id);
+    if(i===1 || i===2) {
+      card.species.ancestryId="primavera";
+      const spring=choiceCase("D1",i,{card});
+      assert.ok(spring.send({},[]).error);
+      assert.ok(spring.send({},["a","b"]).error);
+      assert.deepEqual(spring.send({},["pg","a"]).params.targetIds,["a"]);
+    }
+  }
+});

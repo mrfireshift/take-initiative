@@ -2315,6 +2315,25 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   // Usa / Attiva / Disattiva / Termina: the runtime call the sheet makes, with the targets selected on the map.
   // Bind the confirmation to the actor, turn and targets shown when the GM pressed the button.
+  async function chooseFeatureCell(actor,cell,current) {
+    if(drawing || !current()) return null;
+    const requestId=createSpellAreaPlacementRequestId();
+    drawing=requestId;renderMinimized();
+    setStatus("Scegli una casella libera e visibile entro "+cell.meters+" m. Esc annulla.");
+    const height=await foldConsole(true);
+    try {
+      if(!current() || drawing!==requestId) return null;
+      const picked=await placeArea({ruleId:cell.ruleId,casterId:actor,requestId,
+        context:{phase:"pc-attack",pointSelection:true,autoConfirmPoint:true,directPointSelection:true}});
+      if(!current() || drawing!==requestId) return null;
+      const point=picked?.status==="confirmed"?spellTeleportDestinationPosition(picked.preview):null;
+      if(!point) setStatus(picked?.error || "Scelta annullata.","warn");
+      return point;
+    } finally {
+      if(drawing===requestId) {drawing="";renderMinimized();await foldConsole(false,height);}
+    }
+  }
+
   async function runChoice(entry,definition,form) {
     const actor=sourceId, operation=lifecycle.capture(), turn=currentInitiativeTurnKey(presentation.turnState);
     const current=()=>lifecycle.isCurrent(operation) && actor===sourceId && currentEntry()?.key===entry.key && !invalidated;
@@ -2337,6 +2356,17 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if(!current()) return;
       const request=pcAttackFeatureRequest(definition,form,values,{sourceId:actor,targetIds});
       if(request.error) throw new Error(request.error);
+      if(request.cell) {
+        const position=await chooseFeatureCell(actor,request.cell,current);
+        if(!position || !current()) return;
+        const [latest]=await api.scene.items.getItems([actor]);
+        await readTargets();
+        if(!current()) return;
+        if(!latest || JSON.stringify(latest.metadata?.[META_KEY]?.initiativeCard)!==JSON.stringify(card)
+          || JSON.stringify(latest.position)!==JSON.stringify(item.position))
+          throw new Error("Personaggio cambiato. Scegli di nuovo la destinazione.");
+        Object.assign(request.params,{position,sceneEpoch:operation.epoch,expectedTurn:turn});
+      }
       if(request.whispers) {
         const state=item.metadata[META_KEY].classFeatureState;
         const link=activeClassFeatureInstances(state,presentation.turnState?.round).find(i=>
