@@ -2714,3 +2714,20 @@ test("A7 · Arti dell’Ombra senza ki permette di scegliere Illusione minore", 
   assert.deepEqual(bus.sent.find(s=>s.data.type==="launch").data.featureSpell,{featureId,spellId:"minor-illusion"});
   f.controller.destroy();
 });
+
+test("A8 · un Arcano ambiguo apre la configurazione della capacità sul PG",async()=>{
+  const featureId="warlock-arcanum-mistico";
+  const card={characterBuild:[{classId:"warlock",level:11}],classFeaturesConfigured:true,
+    enabledClassFeatureIds:[featureId],spellbook:{spellIds:["disintegrate","circle-of-death"]}};
+  const bus=launchBroadcast();
+  const f=fixture({card,attacker:{initiativeCard:card},broadcast:bus.broadcast});
+  await f.controller.ready; await tick();
+  await pickerTabs(f).find(b=>b.textContent==="Capacità").click(); await tick();
+  await pickFeatureRow(f,"Arcanum");
+  const button=f.$("pc-attack-launch-button");
+  assert.match(button.textContent,/Configura/);
+  await button.click(); await tick();
+  assert.equal(sheetOpened.at(-1).url,"/initiative-card-modal.html?source=aria&feature="+featureId);
+  assert.equal(bus.sent.some(s=>s.data.type==="launch"),false);
+  f.controller.destroy();
+});

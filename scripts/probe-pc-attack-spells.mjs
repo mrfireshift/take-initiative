@@ -72,5 +72,57 @@ assert.equal(await run("left()"),1);
 await run("Array.from(sp.querySelectorAll('button')).find(b=>b.innerText.trim()==='Annulla').click()");
 await until("(snap().classFeatureState?.resources?.['spell-slot-2']?.current??3)===3 && sp.body.innerText.includes('annullata')");
 console.log("A1 · Oscurità. Tratto 1 → 1 → 0 → 1. Grimorio 3 → 2 → 3.");
+const { getClassFeatureDefinition } = await import(pathToFileURL(path.join(root,"src/classFeatureCatalog.js")));
+const cases = [["A2","specie-githzerai-psionica-githzerai-scudo","shield"],
+  ["A3","guerriero-guerriero-psionico-maestro-della-telecinesi","telekinesis"],
+  ["A3","ranger-viandante-fatato-viandante-velato","misty-step"],
+  ["A4","monaco-via-dei-quattro-elementi-discipline-elementali-colpo-della-cenere-turbinante","burning-hands"],
+  ["A5","warlock-suppliche-occulte-armatura-delle-ombre","mage-armor"],
+  ["A6","warlock-suppliche-occulte-fardello-mentale","slow"],
+  ["A7","barbaro-cammino-del-guardiano-ancestrale-consultare-gli-spiriti","clairvoyance"],
+  ["A7","monaco-via-dell-ombra-arti-dell-ombra","silence"],
+  ["A7","monaco-corpo-vuoto","astral-projection"],
+  ["A8","warlock-arcanum-mistico","finger-of-death"]];
+for (const [lot,id,spell] of cases) {
+  const f = getClassFeatureDefinition(id);
+  const card = {
+    characterBuild:[{classId:f.classId || "mago",subclassId:f.subclassId,level:20}],
+    classFeaturesConfigured:true, enabledClassFeatureIds:[f.id,f.grantedByFeatureId,f.parentFeatureId].filter(Boolean),
+    abilityModifiers:{int:3,cha:2,con:3,wis:4,dex:2,str:1},
+    ...(f.speciesId?{species:{id:f.speciesId}}:{}),
+    ...(lot==="A8"?{spellbook:{spellIds:["circle-of-death","disintegrate","finger-of-death"],pact:{arcana:{6:"circle-of-death",7:"finger-of-death"}}}}:{})
+  };
+  await run("fr('spell-unified-panel.html')?.querySelector('#spell-unified-close')?.click()");
+  await until("!fr('spell-unified-panel.html')");
+  await run("sdk.popover.close(TI+'/pc-attack')");
+  await until("!fr('pc-attack.html')");
+  await run(`sdk.scene.items.updateItems(['pg'],items=>{items[0].metadata[meta].initiativeCard=${JSON.stringify(card)};delete items[0].metadata[meta].classFeatureState})`);
+  await run(`localStorage.setItem(TI+'/pc-attack-last-entry/pg','feature::${id}');openTool('pc-attack','/pc-attack.html?source=pg',380,560)`);
+  await until("fr('pc-attack.html')?.body?.innerText.includes('Capacità')");
+  await run("window.att=fr('pc-attack.html')");
+  await until("att.querySelector('#pc-attack-launch-button')?.offsetWidth");
+  if (lot==="A7" || lot==="A8") {
+    await until("!!att.querySelector('#pc-attack-launch select')");
+    await run(`window.choice=att.querySelector('#pc-attack-launch select');choice.value='${spell}';choice.dispatchEvent(new Event('change',{bubbles:true}))`);
+  }
+  await until("att.getElementById('pc-attack-launch-button')?.textContent==='Lancia'");
+  if (lot==="A4") {
+    await page.call("Emulation.setDeviceMetricsOverride",{width:1100,height:740,deviceScaleFactor:1,mobile:false});
+    await page.call("Page.bringToFront");
+    await delay(350);
+    await run("att.defaultView.focus();att.getElementById('pc-attack-launch-button').focus()");
+    await until("att.hasFocus() && att.activeElement?.id==='pc-attack-launch-button'");
+    for (const type of ["rawKeyDown","keyUp"]) await page.call("Input.dispatchKeyEvent",{
+      type,key:" ",code:"Space",windowsVirtualKeyCode:32,nativeVirtualKeyCode:32
+    });
+  } else await run("att.getElementById('pc-attack-launch-button').click()");
+  await until("fr('spell-unified-panel.html')?.body?.innerText.includes('SPENDI')");
+  const route = new URL(await run("fr('spell-unified-panel.html').location.href")).searchParams;
+  assert.equal(route.get("quickAction"),"species-spell:"+id);
+  assert.equal(route.get("spellId"),spell);
+  assert.equal(await run("snap().classFeatureState?.resources"),undefined);
+  assert.equal(route.get("slotSource"),lot==="A6"?"pact":"none");
+  console.log(lot,spell,route.get("slotSource"),route.get("slotLevel") || "base");
+}
 } catch(e){console.error(e.message,await page?.evaluate("typeof choices==='function'?choices():document.body.innerText.slice(0,320)"),errors.slice(-4));process.exitCode=1}
 finally{if(page){void page.call('Browser.close');await delay(400);page.close()}else proc.kill();await srv.close()}

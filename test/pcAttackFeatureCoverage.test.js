@@ -221,3 +221,52 @@ for (const row of audit.filter(r=>r.lot==="A7")) test("A7 · "+row.featureId, ()
   }
   blocked({...row,spellId:"fireball"},card);
 });
+
+const arcanumRow = audit.find(row=>row.lot==="A8");
+const arcanum = getClassFeatureDefinition(arcanumRow.featureId);
+const arcana = ["circle-of-death","finger-of-death","demiplane","true-polymorph"];
+const learned = level => ({...profile(arcanum,level),spellbook:{
+  spellIds:[...arcana,"disintegrate"],pact:{arcana:{6:arcana[0],7:arcana[1],8:arcana[2],9:arcana[3]}}
+}});
+for (const [index, spellId] of arcana.entries()) test("A8 · "+spellId, () => {
+  const card = learned(11+index*2);
+  const row = {...arcanumRow,spellId};
+  const {cast, cost, request, form} = verify(row,card);
+  assert.deepEqual(form.fields[0].options.map(o=>o.value),arcana.slice(0,index+1));
+  assert.equal(request.slotSource,"none");
+  assert.match(form.note,/1\/1/);
+  assert.match(form.note,/totale/i);
+  assert.equal(cost.slotOperation,undefined);
+  const individual = cast.uses.pool.id;
+  const total = cast.total.pool.id;
+  const apply = resources => applyPair(resources,cost.operation,cost.counterOperation);
+  const before = {[individual]:{current:1},[total]:{current:1},"spell-slot-pact":{current:3}};
+  const patches = apply(before).patches;
+  assert.equal(patches.length,1);
+  const after = patches[0].fields.classFeatureState.value.resources;
+  assert.equal(after["spell-slot-pact"].current,3);
+  for (const id of [individual,total]) {
+    assert.equal(after[id].current,0);
+    const empty = {...before,[id]:{current:0}};
+    blocked(row,card,empty);
+    assert.deepEqual(apply(empty).patches,[]);
+  }
+  blocked({...row,spellId:"disintegrate"},card);
+  blocked(row,learned(10+index*2));
+});
+
+test("A8 · una scelta assente o obsoleta non lancia un altro Arcano", () => {
+  const card = learned(11);
+  delete card.spellbook.pact;
+  const options = {sourceId:"pg",card};
+  const form = pcAttackFeatureForm(arcanum,{},options);
+  assert.equal(form.kind,"sheet");
+  assert.equal(form.configureFeatureId,arcanum.id);
+  assert.match(form.label,/Configura/);
+  const changed = learned(17);
+  changed.spellbook.pact.arcana[6]="disintegrate";
+  const stale = pcAttackFeatureForm(arcanum,{}, {...options,card:changed,grantSpell:arcana[0]});
+  assert.ok(pcAttackFeatureRequest(arcanum,stale).error);
+  assert.ok(pcAttackFeatureForm(arcanum,{}, {...options,card:changed,grantSpell:""}).disabledReason);
+  blocked({...arcanumRow,spellId:arcana[0]},changed);
+});

@@ -185,9 +185,11 @@ node --conditions=vtt --experimental-test-module-mocks --test $prove
 
 **Prove** `warlockArcana.test.js`, `warlockChoices.test.js`.
 
-- [ ] **Prima della modifica** — Costruire un Warlock con Arcani appresi e un altro incantesimo dello stesso livello in libro. Verificare che compaia solo la scelta valida per ogni livello accessibile.
-- [ ] **Intervento** — Riusare chosenArcanum e arcanumSpellFeature con il profilo completo. Mostrare uso per livello e totale. Se manca la scelta offrire la configurazione in scheda, senza inventare un Arcano.
-- [ ] **Verifica e commit A8** — Provare livelli 6–9, esaurimento del totale e del singolo livello separatamente. La conferma aggiorna entrambi, Annulla li restituisce, il Patto resta invariato.
+- [x] **Prima della modifica** — Costruire un Warlock con Arcani appresi e un altro incantesimo dello stesso livello in libro. Verificare che compaia solo la scelta valida per ogni livello accessibile.
+- [x] **Intervento** — Riusare chosenArcanum e arcanumSpellFeature con il profilo completo. Mostrare uso per livello e totale. Se manca la scelta offrire la configurazione in scheda, senza inventare un Arcano.
+- [x] **Verifica e commit A8** — Provare livelli 6–9, esaurimento del totale e del singolo livello separatamente. La conferma aggiorna entrambi, Annulla li restituisce, il Patto resta invariato.
+
+**Esito** — 8.372 test rilevati per ambiente, nessun errore. Entrambe le build superate. Verificati Arcani 6°–9°, scelte ambigue, riserva totale e individuale. Prova Chrome VTT superata per A1–A8, incluso lancio da tastiera dopo ridimensionamento. Il comando usa VTT_DIR se il VTT non è nella cartella accanto al plugin.
 
 <a id="fase-b"></a>
 ## B · Scelte da completare in console

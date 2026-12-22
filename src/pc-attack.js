@@ -2222,8 +2222,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     return fields;
   }
   // The character sheet, for the features whose controls only it hosts.
-  function openCharacterSheet() {
-    void openTrackedPopover({id:`${ID}/initiative-card-modal`,url:`/initiative-card-modal.html?source=${encodeURIComponent(sourceId)}`,
+  function openCharacterSheet(featureId) {
+    const featureQuery=featureId?"&feature="+encodeURIComponent(featureId):"";
+    void openTrackedPopover({id:`${ID}/initiative-card-modal`,url:`/initiative-card-modal.html?source=${encodeURIComponent(sourceId)}${featureQuery}`,
       width:440,height:560,anchorReference:"POSITION",anchorPosition:{left:80+PC_ATTACK_WIDTH+12,top:60},
       anchorOrigin:{horizontal:"LEFT",vertical:"TOP"},transformOrigin:{horizontal:"LEFT",vertical:"TOP"},disableClickAway:true,
       marginThreshold:12,hidePaper:true}).catch(error=>setStatus(String(error?.message || error),"error"));
@@ -2240,7 +2241,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(launchBusy || busy || invalidated || entry?.mode!=="activate") return;
     const definition=getClassFeatureDefinition(entry.featureId);
     const card=featureCard(entry),form=card.form;
-    if(form.kind==="sheet"){openCharacterSheet();setStatus(`${entry.label}: usala dalla scheda personaggio.`);return;}
+    if(form.kind==="sheet"){
+      openCharacterSheet(form.configureFeatureId);
+      setStatus(form.configureFeatureId?form.note:`${entry.label}: usala dalla scheda personaggio.`);
+      return;
+    }
     if(form.kind==="wild-magic"){openWildMagicSurge();setStatus(`${entry.label}: scrivi il d100 nel popup.`);return;}
     if(card.blocked) return;
     const values={...(featureValues.get(entry.featureId) || {})};
