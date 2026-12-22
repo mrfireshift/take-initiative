@@ -99,6 +99,7 @@ export function attackFocus(item,target,focus,outcome,rollsToHit,attack=null) {
 
 export function canCountAttacks(card) {
   return !!card?.characterBuild?.some(c=>["monaco","guerriero","paladino"].includes(c.classId)) || monkAttackLimit(card)>1
+    || has(card,"ranger-revised-conclave-della-bestia-attacco-coordinato")
     || suddenStrike(card) || has(card,BLADES) || has(card,PRIMAL_BEAST)
     || !!card?.characterBuild?.some(c=>c.subclassId===GLOOM) && (has(card,DREAD) || has(card,STALKER))
     || !!card?.characterBuild?.some(c=>c.subclassId===HUNTER && c.level>=3) && (has(card,HORDE) || has(card,GIANT_KILLER))
@@ -111,7 +112,9 @@ export function monkAttackLimit(card,item=null,attack=null,state={}) {
   const level = id => characterClassLevel(card.characterBuild,id);
   const fighter = level("guerriero");
   if (fighter >= 11) return fighter >= 20 ? 4 : 3;
-  return ["monaco","guerriero","barbaro","paladino","ranger","ranger-revised"].some(id => level(id) >= 5)
+  // UA 2016 grants Extra Attack through the conclave. The Beast's fifth-level
+  // feature uses the companion's reaction, never a second attack by the ranger.
+  return ["monaco","guerriero","barbaro","paladino","ranger"].some(id => level(id) >= 5)
     || getEnabledClassFeatures(card).some(f => f.id.endsWith("-attacco-extra")) ? 2 : 1;
 }
 
