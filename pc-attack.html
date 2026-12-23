@@ -36,9 +36,14 @@
     .feature-field.follow-direct { position: relative; }
     .segmented.mini.follow-actions { width: 100%; display: grid; grid-auto-columns: minmax(0, 1fr); }
     .segmented.mini.follow-actions button { width: 100%; }
-    .picker:not([hidden]) + .action-facts { margin-top: -6px; }
+    /* Compact weapon identity strip when there is a single attack (TIP-D1). */
+    .action-facts[data-weapon-strip="true"] { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 2px 2px 0; }
+    .weapon-strip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: var(--obrt-type-card-title); font-weight: var(--obrt-weight-bold); letter-spacing: var(--obrt-tracking-tight); }
+    .weapon-strip-meta { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: var(--obrt-type-body); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .weapon-strip-bonus { color: rgb(var(--obrt-accent-pale-rgb)); font-weight: var(--obrt-weight-bold); }
+    .picker:not([hidden]) + .action-facts:not([data-weapon-strip="true"]) { margin-top: -6px; }
     /* Under the menu it describes, level with its text: not in the labels' column. */
-    .picker:has(.picker-dropdown:not([hidden])) + .action-facts, .picker:has(.picker-dropdown:not([hidden])) ~ .caster-state { padding-left: calc(var(--form-label) + var(--obrt-space-md) + 11px); }
+    .picker:has(.picker-dropdown:not([hidden])) + .action-facts:not([data-weapon-strip="true"]), .picker:has(.picker-dropdown:not([hidden])) ~ .caster-state { padding-left: calc(var(--form-label) + var(--obrt-space-md) + 11px); }
     /* At the head of the attack's card (30/11): no longer pulled up under the attack selector. */
     #pc-attack-multiattack { line-height: 1.3; text-wrap: pretty; }
     /* Sections: the attack and the target are a form on the panel, what follows them is what gets filled in: in a box. */
@@ -50,8 +55,11 @@
     /* The target card: the same two columns; «Creature colpite», the area, the hint and Quivering Palm below, full width. */
     .target-card { grid-template-columns: var(--form-label) minmax(0, 1fr); align-items: center; column-gap: var(--obrt-space-md); }
     .target-card > :not(.form-label):not(.picker-dropdown):not(.target-select) { grid-column: 1 / -1; }
-    /* What the roll has to beat (docs/STUDIO_INFO_RAPIDE_PG.md): under the target, always in sight. */
-    .target-card > #pc-attack-target-facts { grid-column: 2 / -1; }
+    /* What the roll has to beat (docs/STUDIO_INFO_RAPIDE_PG.md) and contextual target notes: aligned under the target selector. */
+    .target-card > #pc-attack-target-facts,
+    .target-card > #pc-attack-target-hint,
+    .target-card > #pc-attack-target-note { grid-column: 2 / -1; padding-left: 10px; }
+    .target-card > #pc-attack-target-note { margin-top: -2px; }
     /* Hybrid detail mode (CA-D7): complex multi-field forms expand full height with a «← Elenco» return button, zero double scroll. */
     #pc-attack-form[data-detail-expanded="true"] #pc-attack-picker > :not(#pc-attack-picker-tabs) { display: none !important; }
     #pc-attack-form[data-detail-expanded="true"] #pc-attack-picker { flex: 0 0 auto; min-height: 0; }
@@ -84,10 +92,10 @@
        value in the text's colour and bold, what influences it in amber, the d20 in the accent blue. Optically under the
        selector's text (its 10px padding inside the border), close under it: the card's 8px row gap is taken back to 4px.
        The closed selector shows only name and hit points: the value is said once. */
-    .target-facts { margin: -4px 0 0; padding-left: 10px; color: var(--muted); font-size: var(--obrt-type-secondary); line-height: 1.35; font-variant-numeric: tabular-nums; text-wrap: pretty; }
+    .target-facts { margin: -4px 0 0; padding-left: 10px; color: var(--muted); font-size: var(--obrt-type-body); line-height: 1.35; font-variant-numeric: tabular-nums; text-wrap: pretty; }
     .target-fact { color: var(--text); font-weight: var(--obrt-weight-bold); white-space: nowrap; }
     .target-facts-line { display: block; }
-    .target-fact.influence { color: var(--warn-text); font-weight: var(--obrt-weight-medium); white-space: normal; }
+    .target-fact.influence { color: var(--warn-text); font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-medium); white-space: normal; }
     .target-fact.need { color: rgb(var(--obrt-accent-pale-rgb)); font-weight: var(--obrt-weight-semibold); white-space: normal; }
     .target-select { width: 100%; min-height: var(--obrt-h-control-md); padding: 0 10px; border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: var(--surface); }
     /* The picker: weapon attacks, cantrips and attack spells of the actor, one tab each, then the entry. */
@@ -105,10 +113,13 @@
        keeps its height: Dettagli stays in sight, whatever the list. */
     .launch:not(:has(> .spell-details[open])) { flex-shrink: 0; }
     .launch { gap: var(--obrt-space-md); overflow-y: auto; align-content: start; padding: var(--obrt-space-lg) var(--obrt-space-xl); border: 1px solid var(--line); border-radius: var(--obrt-radius-md); background: var(--surface-soft); }
-    /* Its title: the entry chosen, and what its words refer to. */
-    .launch-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-    .launch-title { font-size: var(--obrt-type-card-title); font-weight: var(--obrt-weight-semibold); }
+    /* Its title: the entry chosen, with optional family overline (TIP-D6) and status/target pill. */
+    .launch-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+    .launch-overline { flex: 1 1 100%; color: rgb(var(--obrt-accent-pale-rgb)); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-bold); letter-spacing: var(--obrt-tracking-wide); text-transform: uppercase; line-height: 1.2; }
+    .launch-title { font-size: var(--obrt-type-card-title); font-weight: var(--obrt-weight-bold); letter-spacing: var(--obrt-tracking-tight); }
     .launch-words { color: var(--muted); font-size: var(--obrt-type-secondary); }
+    .launch-status-pill { display: inline-flex; align-items: center; min-height: 18px; padding: 0 6px; border: 1px solid rgba(var(--obrt-accent-light-rgb), .38); border-radius: var(--obrt-radius-pill); background: rgba(var(--obrt-accent-rgb), .20); color: #fff; font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); white-space: nowrap; }
+    .launch-meta-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin: -4px 0 0; color: var(--muted); font-size: var(--obrt-type-secondary); font-variant-numeric: tabular-nums; line-height: 1.3; }
     /* A feature's form (the character sheet's inputs): a label over its select or number. */
     .feature-field { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 3px; }
     .feature-field .inline-select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
@@ -133,25 +144,32 @@
     .launch-note { overflow-wrap: anywhere; margin: 0; font-size: var(--obrt-type-secondary); line-height: 1.35; text-wrap: pretty; }
     .launch-note.warning { color: var(--warn-text); }
     .launch .apply { justify-self: end; }
-    /* The damage card: the cantrip or spell controls, the damage rows and extras, then the notes and Dettagli at the bottom
-       (the cantrip row's children join the card's grid to be ordered). */
+    /* The damage card (TIP-D2 Damage-First): primary damage first, then extras, then class modifiers & turn counter, then notes & details. */
     .cantrip-row { display: contents; }
-    #pc-attack-facts, #pc-attack-damage { order: 1; }
-    /* A monster's attack as its stat block writes it, under its bonus and reach: closed until the GM opens it. */
-    #pc-attack-statblock-text { order: 1; }
+    #pc-attack-multiattack, #pc-attack-cantrip, #pc-attack-spell-controls { order: 0; }
+    #pc-attack-facts, #pc-attack-statblock-text { order: 0; }
+    #pc-attack-damage-head, #pc-attack-damage, #pc-attack-damage-reactions { order: 1; }
     #pc-attack-statblock-text-body { margin: 0; font-size: var(--obrt-type-secondary); line-height: 1.4; white-space: pre-line; text-wrap: pretty; }
-    #pc-attack-extras-section { order: 2; }
+    #pc-attack-extras-section { order: 2; padding-top: 6px; border-top: 1px solid var(--line); }
+    #pc-attack-extras-section:has(#pc-attack-extras-caption[hidden]) { margin-top: 0; padding-top: 0; border-top: 0; }
     #pc-attack-cantrip-note { order: 4; }
     #pc-attack-spell-details { order: 5; }
     .cantrip-note { margin: 0; color: var(--muted); font-size: var(--obrt-type-secondary); line-height: 1.35; text-wrap: pretty; }
-    /* Class-specific modifiers inside the damage card: canonical spacing, controls and notes without order teleportation. */
-    .attack-modifiers { order: 1; display: flex; flex-direction: column; gap: 6px; }
+    /* Class-specific modifiers & turn counter inside the damage card: below damage by default, promoted above on miss-recovery. */
+    .attack-modifiers { order: 3; display: flex; flex-direction: column; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+    .attack-modifiers[data-priority="top"] { order: 0; padding-top: 0; padding-bottom: 6px; border-top: 0; border-bottom: 1px solid var(--line); }
     .attack-modifiers:not(:has(> :not([hidden]))) { display: none; }
     .class-mod-block { display: flex; flex-direction: column; gap: 5px; }
     .class-mod-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--obrt-type-secondary); color: var(--muted); }
     .class-mod-row .inline-select { flex: 1 1 120px; min-width: 0; }
-    .class-mod-check { font-size: var(--obrt-type-secondary); color: var(--text); align-items: flex-start; line-height: 1.3; }
-    .class-mod-check input { margin-top: 1px; flex: 0 0 auto; }
+    .option-check.class-mod-check { width: 100%; display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: start; gap: 1px 8px; font-size: var(--obrt-type-secondary); color: var(--text); line-height: 1.3; cursor: pointer; }
+    .class-mod-check input { margin-top: 2px; flex: 0 0 auto; }
+    .class-mod-body { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .class-mod-title { color: var(--text); font-size: var(--obrt-type-body); font-weight: var(--obrt-weight-semibold); line-height: 1.25; }
+    .class-mod-sub { color: var(--muted); font-size: var(--obrt-type-secondary); line-height: 1.25; }
+    .class-mod-uses { color: var(--text); font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-semibold); font-variant-numeric: tabular-nums; padding-top: 1px; white-space: nowrap; }
+    .monk-setup-note { color: var(--muted); font-size: var(--obrt-type-caption); line-height: 1.3; }
+    .damage-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 18px; }
     /* Expanded critical bar: compact inline strip above outcome buttons. */
     .crit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--obrt-type-secondary); color: var(--muted); }
     .crit-bar label { display: inline-flex; align-items: center; gap: 5px; }
@@ -178,11 +196,10 @@
     .component-lead input[type=checkbox] { width: 15px; height: 15px; margin: 0; accent-color: var(--obrt-accent); cursor: pointer; }
     .component-body { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
     .component-title { min-height: var(--obrt-hit-min); display: flex; align-items: center; font-weight: var(--obrt-weight-semibold); line-height: 1.2; overflow-wrap: anywhere; }
-    .component-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; color: var(--muted); font-size: var(--obrt-type-secondary); font-variant-numeric: tabular-nums; line-height: 1.25; }
-    /* ✦ Magica (lotto M5): on the line of the first damage row's dice; pressed, in the blue of a choice. Off, the feature
-       that may make the attack magical, in muted words on a line of its own under them. */
+    .component-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; color: rgba(255, 255, 255, .80); font-size: var(--obrt-type-body); font-variant-numeric: tabular-nums; line-height: 1.25; }
+    /* ✦ Magica (lotto M5): compact pill beside the dice; pressed, in the accent of a choice. */
     .magic-tools { display: contents; }
-    .magic-toggle { min-height: var(--obrt-hit-min); padding: 0 7px; border: 1px solid var(--line); border-radius: var(--obrt-radius-pill); background: transparent; color: var(--muted); font-size: var(--obrt-type-secondary); white-space: nowrap; cursor: pointer; }
+    .magic-toggle { min-height: 20px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--obrt-radius-pill); background: transparent; color: var(--muted); font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); white-space: nowrap; cursor: pointer; }
     .magic-toggle:hover:not(:disabled) { background: var(--obrt-hover); }
     .magic-toggle[aria-pressed="true"] { border-color: rgba(var(--obrt-accent-light-rgb), .55); background: rgba(var(--obrt-accent-rgb), .28); color: #fff; }
     .magic-toggle:disabled { opacity: .45; cursor: default; }
@@ -202,6 +219,11 @@
     .activation-chip[aria-pressed="true"] { border-color: rgba(var(--obrt-accent-light-rgb), .65); background: rgba(var(--obrt-accent-rgb), .32); color: #fff; font-weight: var(--obrt-weight-semibold); }
     .activation-chip:disabled { opacity: .45; cursor: default; }
     .component-row[data-chip-grouped="true"]:not([data-selected="true"]) { display: none; }
+    .component-row[data-chip-grouped="true"][data-selected="true"] { margin-top: 4px; padding: 7px 9px; border: 1px solid rgba(var(--obrt-accent-light-rgb), .35); border-radius: var(--obrt-radius-md); background: rgba(var(--obrt-accent-rgb), .10); }
+    .component-row[data-chip-grouped="true"][data-selected="true"] > .component-lead { display: none; }
+    .component-row[data-chip-grouped="true"][data-selected="true"] { grid-template-columns: minmax(0, 1fr) 72px; }
+    .component-row[data-chip-grouped="true"][data-selected="true"]:has(> .amount[hidden]) { grid-template-columns: minmax(0, 1fr); }
+    .subcaption-uses-pill { display: inline-flex; align-items: center; min-height: 18px; padding: 0 6px; border: 1px solid rgba(var(--obrt-accent-light-rgb), .38); border-radius: var(--obrt-radius-pill); background: rgba(var(--obrt-accent-rgb), .20); color: #fff; font-size: var(--obrt-type-caption); font-weight: var(--obrt-weight-semibold); font-variant-numeric: tabular-nums; }
     /* Collapsed drawer for weapon/attack-incompatible riders and activations. */
     .unavailable-extras { margin-top: 2px; }
     .unavailable-extras[hidden] { display: none; }
@@ -452,7 +474,7 @@
           </div>
           <div class="attack-modifiers" id="pc-attack-modifiers">
           <div class="class-mod-block" id="rogue-assassin" hidden>
-            <label class="option-check class-mod-check"><input type="checkbox" id="rogue-surprise"><span>Assassinare · bersaglio sorpreso, il colpo è critico</span></label>
+            <label class="option-check class-mod-check"><input type="checkbox" id="rogue-surprise"><span class="class-mod-body"><span class="class-mod-title">Assassinare</span><span class="class-mod-sub">Bersaglio sorpreso → colpo critico</span></span></label>
             <label class="class-mod-row" hidden><span id="rogue-death-dc" class="card-note"></span>
               <select id="rogue-death-save" class="inline-select" aria-label="Colpo Mortale">
                 <option value="">Esito del TS…</option>
@@ -475,9 +497,9 @@
             </label>
             <span class="card-note" id="ranger-slayer-note"></span>
           </div>
-          <label class="option-check class-mod-check" hidden><input type="checkbox" id="rogue-duelist"><span>Maestro Duellante · ritira con vantaggio e scegli il nuovo esito</span></label>
-          <label class="option-check class-mod-check" hidden><input type="checkbox" id="rogue-stroke"><span>Colpo di Fortuna · trasforma Mancato in Colpito e consuma un uso</span></label>
-          <label class="option-check class-mod-check" hidden><input type="checkbox" id="monk-luck"><span>Fortuna dell’Ubriacone · annulla lo svantaggio di questo tiro per 2 ki</span></label>
+          <label class="option-check class-mod-check" hidden><input type="checkbox" id="rogue-duelist"><span class="class-mod-body"><span class="class-mod-title">Maestro Duellante</span><span class="class-mod-sub">Ritira con vantaggio e scegli il nuovo esito</span></span></label>
+          <label class="option-check class-mod-check" hidden><input type="checkbox" id="rogue-stroke"><span class="class-mod-body"><span class="class-mod-title">Colpo di Fortuna</span><span class="class-mod-sub">Trasforma Mancato in Colpito · consuma 1 uso</span></span></label>
+          <label class="option-check class-mod-check" hidden><input type="checkbox" id="monk-luck"><span class="class-mod-body"><span class="class-mod-title">Fortuna dell’Ubriacone</span><span class="class-mod-sub">Annulla lo svantaggio · 2 ki</span></span></label>
           <div class="class-mod-block" id="monk-focus" hidden>
             <label class="class-mod-row"><span id="miss-correction-label">Mira focalizzata</span>
               <input class="amount" type="number" id="monk-missed" aria-label="Totale mancato" placeholder="Tot." min="-999" max="999">
@@ -499,24 +521,27 @@
           </div>
           <div class="class-mod-block" id="monk-options" hidden>
             <div class="class-mod-row">
+              <span class="form-label" id="monk-mode-label">Turno</span>
               <select class="inline-select" id="monk-mode" aria-label="Conteggio degli attacchi"></select>
               <select class="inline-select" id="monk-ability" aria-label="Arti Marziali"></select>
             </div>
-            <p class="card-note" id="monk-note"></p>
+            <p class="card-note" id="monk-note" hidden></p>
           </div>
           </div>
           <p class="action-facts" id="pc-attack-facts"></p>
           <details class="spell-details" id="pc-attack-statblock-text" hidden><summary>Testo dello statblock</summary><p class="spell-details-body" id="pc-attack-statblock-text-body"></p></details>
+          <div class="damage-head" id="pc-attack-damage-head"><span class="caption">Danno</span></div>
           <div class="component-list" id="pc-attack-damage"></div>
           <div class="damage-reactions" id="pc-attack-damage-reactions" hidden></div>
           <p class="monster-note" id="pc-attack-monster-note" hidden></p>
           <div class="extras-section" id="pc-attack-extras-section" hidden>
-            <div class="section-head"><span class="caption" id="pc-attack-extras-caption">Extra al colpo</span><button class="add-extra" id="pc-attack-add-extra" type="button">+ Danno extra</button></div>
+            <div class="section-head"><span class="caption" id="pc-attack-extras-caption">Extra al colpo</span><span class="subcaption-uses-pill" id="pc-attack-extras-uses" hidden></span><button class="add-extra" id="pc-attack-add-extra" type="button">+ Danno extra</button></div>
             <div class="component-list" id="pc-attack-woven"></div>
             <div class="component-list" id="pc-attack-riders"></div>
             <span class="subcaption" id="pc-attack-activations-caption" hidden>Attivazioni</span>
             <div class="component-list" id="pc-attack-activations"></div>
             <div class="component-list" id="pc-attack-extras"></div>
+            <details class="unavailable-extras" id="pc-attack-unavailable-extras" hidden><summary id="pc-attack-unavailable-summary">Non applicabili</summary><div class="unavailable-extras-body" id="pc-attack-unavailable-body"></div></details>
           </div>
         </section>
         </div>

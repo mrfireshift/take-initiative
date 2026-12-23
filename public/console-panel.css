@@ -150,11 +150,13 @@ body:not([data-minimized="true"]) #pc-attack-title {
 .picker-row-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* After the name: the cost from one left edge, the marks and the uses against the right, and on the menu's button the
    kind of attack first. An empty cell takes no room. */
+.picker-row-bonus { flex: 0 0 auto; color: rgb(var(--obrt-accent-pale-rgb)); font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-bold); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .picker-row-range, .picker-row-cost, .picker-row-marks { flex: 0 0 auto; color: var(--muted); font-size: var(--obrt-type-secondary); white-space: nowrap; }
-.picker-row-range:not(:empty), .picker-row-cost:not(:empty), .picker-row-marks:not(:empty) { padding-left: 10px; }
+.picker-row-bonus:not(:empty), .picker-row-range:not(:empty), .picker-row-cost:not(:empty), .picker-row-marks:not(:empty) { padding-left: 10px; }
 .picker-row-marks { justify-self: end; text-align: right; }
 /* On the menu's button the cells only follow each other, and leave all the room they can to the name. */
-.picker-dropdown-button .picker-row-range, .picker-dropdown-button .picker-row-cost, .picker-dropdown-button .picker-row-marks { padding-left: 0; }
+.picker-dropdown-button .picker-row-bonus, .picker-dropdown-button .picker-row-range, .picker-dropdown-button .picker-row-cost, .picker-dropdown-button .picker-row-marks { padding-left: 0; }
+.picker-dropdown-button .picker-row-name.placeholder { color: var(--muted); }
 .picker-dropdown-button > :empty:not(.picker-dropdown-caret) { display: none; }
 /* The spell's details: an accordion with its facts and its text; Lancia stays in the fixed row below. */
 .spell-details summary { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: var(--obrt-hit-min); list-style: none; cursor: pointer; color: var(--muted); font-size: var(--obrt-type-secondary); font-weight: var(--obrt-weight-semibold); user-select: none; }
@@ -201,8 +203,10 @@ body:not([data-minimized="true"]) #pc-attack-title {
 .apply-row:has(> .defense-chips:empty) .total { grid-row: 1 / span 2; }
 /* At most two lines beside the button, so the fixed row keeps its height. No basis: a long message stays beside the
    button instead of pushing it to a line of its own. */
-.total { flex: 1 1 0; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.total { flex: 1 1 0; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: var(--obrt-type-secondary); }
 .total[data-kind="warning"] { color: var(--warn-text); }
+.total-primary { display: block; color: var(--text); font-size: var(--obrt-type-body); font-weight: var(--obrt-weight-semibold); line-height: 1.25; }
+.total-secondary { display: block; color: var(--muted); font-size: var(--obrt-type-caption); line-height: 1.25; }
 .apply.primary:not(:disabled) { background: var(--obrt-btn-primary-bg); }
 .apply.primary:hover:not(:disabled) { background: var(--obrt-btn-primary-bg-hover); }
 .small { min-height: var(--obrt-hit-min); padding: 2px 9px; }

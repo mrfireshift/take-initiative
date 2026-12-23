@@ -164,7 +164,7 @@ test("the console shows the attack and asks for a target first", async () => {
   const f = fixture(); await f.controller.ready; await tick();
   assert.equal(f.$("pc-attack-form").hidden, false);
   assert.equal(f.$("pc-attack-title").textContent, "Aria");
-  assert.deepEqual([nameLine(f), facts(f)], ["Spada sacra", "Mischia"], "no menu: the name under the picker, the kind above the damage");
+  assert.deepEqual([textOf(f.$("pc-attack-subtitle")).trim(), facts(f)], ["Spada sacra Mischia", ""], "no menu: unified weapon identity strip with name and range");
   assert.match(textOf(f.$("pc-attack-damage")), /taglienti .*1d8\+3 .*radiosi .*2d8/i);
   assert.equal(f.$("pc-attack-apply").disabled, true);
   assert.equal(f.$("pc-attack-total").textContent, "Scegli il bersaglio.");
@@ -358,7 +358,7 @@ test("Improved Divine Smite ticks itself on a melee hit, leaves the target free 
   assert.equal(f.controller.getDraft().targetId, "imp", "not a decision: the map still drives the target");
   await f.outcome("hit").click();
   assert.equal(riderField(row(), "amount").hidden, false, "its amount to type");
-  assert.equal(riderField(row(), "amount").placeholder, "1d8");
+  assert.equal(riderField(row(), "amount").placeholder, "Tot.");
   const [first, second] = f.inputs(); first.value = "6"; await first.emit("input"); second.value = "7"; await second.emit("input");
   assert.match(textOf(f.$("pc-attack-total")), /Inserisci il danno di ogni extra/, "its damage is asked");
   await f.keydown("Enter", second);
@@ -542,12 +542,14 @@ test("activations on a hit: the maneuver's die, dice left and DC; one maneuver p
   const f = fixture({ attacker: battleMasterCard, turnState: ownTurn }); await f.controller.ready;
   await f.select(["ghoul"]);
   await f.outcome("hit").click();
-  assert.equal(f.$("pc-attack-activations-caption").hidden, false);
+  assert.equal(f.$("pc-attack-activations-caption").hidden, true, "fused into extras section head when maneuvers are the sole extra group");
   const menacing = activationRow(f, "attacco-minaccioso"), distracting = activationRow(f, "colpo-distraente");
   assert.equal(activationField(menacing, "meta").textContent, "1d10", "not ticked: its die alone");
-  assert.match(textOf(f.$("pc-attack-activations-caption")), /Manovre · Dadi di Superiorità 5\/5/, "the resource they share, once");
+  assert.match(textOf(f.$("pc-attack-extras-caption")), /Manovre · Dadi di Superiorità/, "the resource they share, fused in the header");
+  if (f.$("pc-attack-extras-uses")) assert.equal(f.$("pc-attack-extras-uses").textContent, "5/5");
+  else assert.match(textOf(f.$("pc-attack-extras-caption")), /5\/5/);
   assert.equal(activationField(menacing, "options").hidden, true, "options only once ticked");
-  assert.equal(activationField(menacing, "amount").placeholder, "1d10", "the die as the amount's placeholder");
+  assert.equal(activationField(menacing, "amount").placeholder, "Tot.", "formula shown beside title, neutral placeholder in box");
   const check = async (row) => { const box = activationField(row, "on"); box.checked = true; await box.emit("change"); };
   await check(distracting);
   await check(menacing);
@@ -1428,7 +1430,7 @@ test("the Capacità tab lists the features by group with their activation and us
   assert.equal(f.$("pc-attack-title").textContent, "Aria");
   assert.match(textOf(f.$("pc-attack-picker-list").querySelector('[aria-pressed="true"]')), /Ira/);
   assert.equal(nameLine(f), "");
-  assert.deepEqual([f.$("pc-attack-launch").querySelector(".launch-title").textContent, f.$("pc-attack-launch").querySelector(".launch-words").textContent], ["Ira", "Su di sé"], "the card says what its words refer to");
+  assert.deepEqual([f.$("pc-attack-launch").querySelector(".launch-title").textContent, f.$("pc-attack-launch").querySelector(".launch-status-pill").textContent], ["Ira", "Su di sé"], "the card says what its words refer to");
   assert.doesNotMatch(textOf(f.$("pc-attack-launch")), /Azione bonus/, "its cost is on its row: once");
   const firstRow = list.querySelectorAll("button")[0];
   assert.deepEqual([firstRow.querySelector(".picker-row-cost").querySelector("[data-cost]").dataset.cost, textOf(firstRow.querySelector(".picker-row-marks")).trim()], ["bonus", "2/3"], "the cost in its column, the uses in theirs");
@@ -1548,7 +1550,7 @@ test("the extras' title stands only over rows to title; the amount's box takes o
   const g = fixture({ action: maul }); await g.controller.ready; await tick();
   await g.select(["ghoul"]);
   await g.outcome("hit").click(); await tick();
-  assert.deepEqual(g.inputs().map((input) => input.placeholder), ["", "1d12+4"], "a longer formula stays beside the box, never cut");
+  assert.deepEqual(g.inputs().map((input) => input.placeholder), ["Tot.", "Tot."], "formula shown once beside type, neutral prompt in box");
   assert.match(textOf(g.$("pc-attack-damage")), /2d6\+1d8\+4/);
 });
 
@@ -1559,7 +1561,7 @@ test("the keyboard: the focus goes to the damage to type, Enter registers when r
   await f.outcome("hit").click(); await tick();
   const [first, second] = f.inputs();
   assert.equal(f.documentRef.activeElement, first, "Colpito: the first damage field");
-  assert.deepEqual([first.placeholder, second.placeholder], ["1d8+3", "2d8"], "the formula as placeholder");
+  assert.deepEqual([first.placeholder, second.placeholder], ["Tot.", "Tot."], "neutral placeholder in damage boxes");
   first.value = "9"; await first.emit("input");
   await f.keydown("Enter");
   assert.equal(f.calls.length, 0, "not ready: Enter does nothing");
@@ -2222,7 +2224,8 @@ const dragonCard = { spellSaveDC: 8, quickActions: [dragonBite, dragonBreath], m
 
 test("monster attack in the console: its bonus and reach under the picker, the Multiattack, the note under the damage", async () => {
   const f = fixture({ card: dragonCard, actionId: "bite", attacker: { initiativeCard: dragonCard } }); await f.controller.ready; await tick();
-  assert.deepEqual([nameLine(f), facts(f)], ["", "+14 al tiro · portata 3 m"], "what the button does not say, above the damage and not under the picker");
+  assert.deepEqual([nameLine(f), facts(f)], ["", "portata 3 m"], "bonus is shown in the dropdown button; reach stays above damage");
+  assert.equal(f.$("pc-attack-picker-dropdown-button").querySelector(".picker-row-bonus").textContent, "+14");
   assert.equal(f.$("pc-attack-picker-dropdown-button").querySelector(".picker-row-range").textContent, "Mischia");
   assert.equal(f.$("pc-attack-multiattack").hidden, false);
   assert.equal(f.$("pc-attack-multiattack").textContent, "Multiattacco: Un morso e due artigli.");
@@ -2423,7 +2426,7 @@ test("the Azioni tab: an action's card, Registra on the creature's own turn, ref
   const f = fixture({ actions: [sword], turnState: { round: 2, order: ["aria", "ghoul"], current: 0 } }); await f.controller.ready; await tick();
   await pickAction(f, "turn-action::dodge");
   assert.equal(f.$("pc-attack-attack-view").hidden, true, "no attack form");
-  assert.match(textOf(f.$("pc-attack-launch")), /Schivata/);
+  assert.match(textOf(f.$("pc-attack-launch")), /Effetto Azione/);
   assert.match(textOf(f.$("pc-attack-launch")), /svantaggio, se vede chi attacca/);
   assert.equal(f.$("pc-attack-launch-button").textContent, "Registra");
   assert.equal(f.$("pc-attack-launch-button").disabled, false);
@@ -2463,7 +2466,7 @@ test("Aiuto: the creature selected on the map, the mode from its side; Registra 
   await pickAction(f, "turn-action::help");
   assert.equal(f.$("pc-attack-turn-action").hidden, false);
   assert.deepEqual(["pc-attack-help-mode-row", "pc-attack-help-target-row", "pc-attack-hide-row"].map((id) => f.$(id).hidden), [false, false, true]);
-  assert.match(textOf(f.$("pc-attack-launch")), /Aiuto/);
+  assert.match(textOf(f.$("pc-attack-launch")), /Effetto Azione/);
   assert.deepEqual([...f.$("pc-attack-help-modes").querySelectorAll("button")].map((button) => button.textContent), ["Una prova", "Un attacco"]);
   assert.equal(f.$("pc-attack-launch-button").disabled, true);
   assert.equal(f.$("pc-attack-total").textContent, "Scegli se aiuta una prova o un attacco.");

@@ -92,18 +92,18 @@ export function naturalOutcome(die,{targetItem,attackBonus,critical=20,ignoreCov
 
 function attackNeed(ac, bonus, critical) {
   const need = ac - bonus;
-  if (need <= 2) return "Colpisce con qualsiasi tiro tranne 1";
-  if (critical<20 && need>=critical) return "Colpisce con "+critical+" o più";
-  if (need >= 20) return "Colpisce solo con 20";
-  return `Serve ${need} o più per colpire`;
+  if (need <= 2) return "Serve 2+";
+  if (critical<20 && need>=critical) return "Serve "+critical+"+";
+  if (need >= 20) return "Solo con 20";
+  return `Serve ${need}+`;
 }
 
 // The d20 a save needs: no automatic success or failure on a save.
 function saveNeed(dc, bonus) {
   const need = dc - bonus;
-  if (need <= 1) return "Lo supera sempre";
-  if (need > 20) return "Non può superarlo";
-  return `Lo supera con ${need} o più`;
+  if (need <= 1) return "Supera sempre";
+  if (need > 20) return "Non può superare";
+  return `Supera con ${need}+`;
 }
 
 /**

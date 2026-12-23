@@ -400,6 +400,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   const outcomes=$("pc-attack-outcomes"),damage=$("pc-attack-damage"),defensesBox=$("pc-attack-defenses");
   const total=$("pc-attack-total"),apply=$("pc-attack-apply"),undoButton=$("pc-attack-undo");
   const extrasSection=$("pc-attack-extras-section"),ridersBox=$("pc-attack-riders"),extrasBox=$("pc-attack-extras"),addExtra=$("pc-attack-add-extra");
+  const extrasUses=$("pc-attack-extras-uses"),unavailableDrawer=$("pc-attack-unavailable-extras"),unavailableSummary=$("pc-attack-unavailable-summary"),unavailableBody=$("pc-attack-unavailable-body");
+  const damageHead=$("pc-attack-damage-head"),modifiersBox=$("pc-attack-modifiers");
+  let extrasCaptionFused=false;
   const wovenBox=$("pc-attack-woven");
   const activationsBox=$("pc-attack-activations"),activationsCaption=$("pc-attack-activations-caption");
   const palmBox=$("pc-attack-palm"),palmNote=$("pc-attack-palm-note"),palmOutcomes=$("pc-attack-palm-outcomes"),palmAmount=$("pc-attack-palm-amount"),palmApply=$("pc-attack-palm-apply");
@@ -841,11 +844,12 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     chargeNote.textContent="Carica · "+(view.measured?"percorso rilevato":"conferma 6 m in linea retta verso il bersaglio")+
       " · +"+(draft.outcome==="critical"?"2d6":"1d6")+" taglienti e TS Forza CD "+view.dc+" per non cadere prono.";
   }
-  const foeBox=node("label","","option-check class-mod-check"),foeCheck=node("input"),foeNote=node("span");
+  const foeBox=node("label","","option-check class-mod-check"),foeCheck=node("input"),foeBody=node("span","","class-mod-body"),foeTitle=node("span","Avversario Prescelto","class-mod-title"),foeSub=node("span","","class-mod-sub"),foeUses=node("span","","class-mod-uses");
   foeCheck.type="checkbox";
   foeCheck.id="ranger-foe";
   foeBox.hidden=true;
-  foeBox.append(foeCheck,foeNote);
+  foeBody.append(foeTitle,foeSub);
+  foeBox.append(foeCheck,foeBody,foeUses);
   slayerBox?.parentNode?.insertBefore?.(foeBox,slayerBox);
   function currentFoe() {
     return draft && !isArea() && ["hit","critical"].includes(draft.outcome) && resolved() &&
@@ -869,8 +873,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if (foeBox.hidden) return;
     foeCheck.checked=!!view.marking;
     foeCheck.disabled=busy || invalidated || !view.choice;
-    foeNote.textContent="Avversario Prescelto · "+(view.reason ||
-      "Marca per 1 minuto ("+view.remaining+" usi) · "+(view.previous?"sostituisci la concentrazione su "+view.previous:"concentrazione"));
+    foeSub.textContent=view.reason || ("Marca 1 min · "+(view.previous?"sostituisce "+view.previous:"concentrazione"));
+    foeUses.textContent=!view.reason && Number.isFinite(view.remaining)?`${view.remaining}/${view.maximum ?? view.remaining}`:"";
+    foeUses.hidden=!foeUses.textContent;
   }
   function changeSlayer() {
     if (!draft || busy || invalidated) return;
@@ -1065,9 +1070,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     }
     list(monkMode,choices,isBlade(action.id)?"Scegli l’azione":"Attacco isolato",draft.monkMode);
     list(monkAbility,abilities,action.id===ARMS?"Braccia · Saggezza":"Usa i valori della scheda",draft.monkAbility);
+    const modeLabel=$("monk-mode-label");
+    if(modeLabel) modeLabel.hidden=monkMode.hidden;
     const record=item?.metadata?.[META_KEY]?.pcAttackState?.monkTurn;
     const progress=record?.turnKey===currentInitiativeTurnKey(turn) ? record : null;
-    $("monk-note").textContent=[
+    const operationalNotes=[
       beast ? "Ordine del Ranger · attacchi "+progress.attacks+"/"+progress.beastOrder.limit :
       progress?.actionFeature ? "Azione già usata"+(progress.bonus?" · bonus usato":"") : progress && "Attacco "+progress.attacks+"/"+monkAttackLimit(card,item,action,progress)+(progress.bonus?" · bonus usato":""),
       progress?.warSpell && !progress.bonus && "Magia da Guerra disponibile · "+(getSpellDefinition(progress.warSpell)?.displayName || progress.warSpell),
@@ -1083,13 +1090,19 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       draft.monkMode==="ua-coordinated" ? "Confermi che la bestia vede il Ranger mentre usa Attacco. Spendi la reazione della bestia." :
       draft.monkMode==="ua-storm" ? "Un tiro in mischia per bersaglio entro 1,5 m dalla bestia." :
       draft.monkMode==="giant-killer" ? "Confermi che il bersaglio è Grande o più, lo vedi e ti ha appena attaccato, anche mancando." :
-      draft.monkMode==="retaliation" ? "Confermi di aver appena subito danni dal bersaglio entro 1,5 m." :
-        !progress && choices.some(c=>c.id==="attack") && "Seleziona Attacco per iniziare il conteggio.",
+      draft.monkMode==="retaliation" ? "Confermi di aver appena subito danni dal bersaglio entro 1,5 m." : null,
       monk && progress?.attacks>0 && !progress.bonus && !progress.qualifies && "Il colpo bonus gratuito richiede un’arma da monaco o un colpo senz’armi.",
-      monk && !action.monkWeapon && !action.kenseiWeapon && "Indica arma da monaco o colpo senz’armi in scheda.",
-      monk && card.monkEquipment!=="martial" && "Verifica l’equipaggiamento in Statistiche per le Arti Marziali.",
       abilities.length && "For e Des usano i valori base, senza bonus magici.",
-    ].filter(Boolean).join(" ");
+    ].filter(Boolean);
+    const setupNotes=[
+      monk && !action.monkWeapon && !action.kenseiWeapon && "Configura arma da monaco in scheda.",
+      monk && card.monkEquipment!=="martial" && "Verifica Arti Marziali in Statistiche.",
+    ].filter(Boolean);
+    const monkNoteEl=$("monk-note");
+    monkNoteEl.textContent=[...operationalNotes,...setupNotes].join(" ");
+    monkNoteEl.className=operationalNotes.length?"card-note":"card-note monk-setup-note";
+    monkNoteEl.hidden=!monkNoteEl.textContent;
+    box.hidden=monkMode.hidden && monkAbility.hidden && monkNoteEl.hidden;
   }
   const characterLevel=()=>totalCharacterLevel(presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild);
   // Booming Blade and Green-Flame Blade are cast with a melee weapon attack: the cantrip console points there (or
@@ -1212,8 +1225,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const input=node("input","","amount");input.type="number";input.min="0";input.step="1";input.inputMode="numeric";input.value=value;
     input.setAttribute("aria-label",label);input.title="Il totale tirato";return input;
   };
-  // The dice to roll in the empty box, which holds six characters: a longer formula stays beside it, never cut.
-  const amountHint=formula=>{const text=String(formula || "");return text.length<=6?text:"";};
+  // The formula is already shown clearly beside the damage type (TIP-08): the empty input uses a quiet neutral prompt.
+  const amountHint=formula=>String(formula || "").trim()?"Tot.":"";
   // Every damage row shares one grid: lead (checkbox, remove or nothing), name with its dice, amount.
   const componentRow=(lead,body,amount)=>{
     const row=node("div","","component-row");
@@ -1283,26 +1296,32 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     }));
     updateRiders(options);
   }
-  function ensureUnavailableDrawer(box) {
-    let drawer=box.querySelector('[data-unavailable-extras="1"]');
-    if(!drawer) {
-      drawer=node("details","","unavailable-extras");drawer.dataset.unavailableExtras="1";drawer.hidden=true;
-      const summary=node("summary","Non applicabili","unavailable-extras-summary");summary.dataset.unavailableSummary="1";
-      const body=node("div","","unavailable-extras-body");body.dataset.unavailableBody="1";
-      drawer.append(summary,body);
-      box.append(drawer);
-    }
-    return {drawer,summary:drawer.querySelector('[data-unavailable-summary="1"]'),body:drawer.querySelector('[data-unavailable-body="1"]')};
+  // Unified single "Non applicabili (N)" drawer at the bottom of #pc-attack-extras-section (TIP-04).
+  const unavailableBuckets={riders:[],activations:[]};
+  function syncUnavailableExtras() {
+    if(!unavailableDrawer || !unavailableBody) return;
+    const all=[...unavailableBuckets.riders,...unavailableBuckets.activations];
+    unavailableDrawer.hidden=!all.length;
+    if(unavailableSummary) unavailableSummary.textContent=`Non applicabili (${all.length})`;
+    for(const row of all) if(row.parentNode!==unavailableBody) unavailableBody.append(row);
   }
+  const compactRiderReason=text=>{
+    const s=String(text || "").trim();
+    if(/Verifica l['’]arma accurata o a distanza\./u.test(s) && s.includes("Serve vantaggio o un altro nemico")) {
+      const m=s.match(/Vantaggio da verificare · ([^.]+)\./u);
+      return `Verifica arma accurata · ${m?`vantaggio (${m[1]})`:`vantaggio`} o alleato a 1,5 m`;
+    }
+    return s;
+  };
   function updateRiders(options=riderOptions()) {
     if (draft.riders?.[FOE] && !options.some(o=>o.id===FOE)) delete draft.riders[FOE];
     // Other riders, or a new draft after a commit: rebuild the rows (fresh fields) instead of patching them.
     if(ridersBox.dataset.riderIds!==options.map(option=>option.id).join("|") || options.some(option=>!draft.riders[option.id])) return renderRiders();
     ridersBox.hidden=!options.length;
-    const {drawer,summary,body:drawerBody}=ensureUnavailableDrawer(ridersBox);
     const mainRows=[],hiddenRows=[];
     for(const option of options) {
-      const row=ridersBox.querySelector(`[data-rider-id="${option.id}"]`);
+      const row=ridersBox.querySelector(`[data-rider-id="${option.id}"]`) || unavailableBody?.querySelector(`[data-rider-id="${option.id}"]`);
+      if(!row) continue;
       const state=draft.riders[option.id];
       // A rider that stops applying (another target, a new turn) is unticked; its amount stays.
       if(!option.available || (state.auto && !option.auto)) state.on=false;
@@ -1328,20 +1347,20 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       }
       const dice=option.slotLevels?(state.bonus?option.bonus.diceBySlot:option.diceBySlot)[state.slotLevel]:option.dice;
       field("dice").textContent=dice?(draft.outcome==="critical"?`${dice} · critico ${pcAttackCriticalDice(dice)}`:dice):"—";
-      field("amount").placeholder=option.rollBonus!=null?(draft.outcome==="critical"?"2d6":"1d6")
+      field("amount").placeholder=option.rollBonus!=null?"Tot."
         :amountHint(dice && (draft.outcome==="critical"?pcAttackCriticalDice(dice):dice));
       if(field("options")) field("options").hidden=!state.on;
       for(const name of ["slot","bonus","onHit"]) if(field(name)) field(name).disabled=busy || (name==="bonus" && state.knownBonus) || (name==="slot" && option.slotLevels.length===1);
-      field("reason").textContent=option.available?option.warning || "":option.reason;
+      const rawReason=option.available?option.warning || "":option.reason;
+      field("reason").textContent=compactRiderReason(rawReason);
+      field("reason").title=rawReason;
       row.dataset.unavailable=option.available?"false":"true";
       if(!option.available && isIncompatibleExtraReason(option.reason)) hiddenRows.push(row);
       else mainRows.push(row);
     }
-    drawer.hidden=!hiddenRows.length;
-    if(summary) summary.textContent=`Non applicabili (${hiddenRows.length})`;
+    unavailableBuckets.riders=hiddenRows;
     for(const row of mainRows) if(row.parentNode!==ridersBox) ridersBox.append(row);
-    for(const row of hiddenRows) if(row.parentNode!==drawerBody) drawerBody.append(row);
-    if(drawer.parentNode===ridersBox) ridersBox.append(drawer);
+    syncUnavailableExtras();
   }
   // One row per activation of this attacker (the same grid as the riders): its die and type, the resource left, the
   // save and its DC; ticked, the amount, the save outcome and the effect. Rebuilt only when the list changes.
@@ -1496,10 +1515,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const critical=dice=>draft.outcome==="critical" && dice?`${dice} · critico ${pcAttackCriticalDice(dice)}`:dice;
     let chipsHost=activationsBox.querySelector('[data-activation-chips="1"]');
     if(!chipsHost) {chipsHost=node("div","","activation-chips-host");chipsHost.dataset.activationChips="1";activationsBox.prepend(chipsHost);}
-    const {drawer,summary,body:drawerBody}=ensureUnavailableDrawer(activationsBox);
     const mainRows=[],hiddenRows=[],visibleByGroup=new Map();
     for(const option of options) {
-      const row=activationsBox.querySelector(`[data-activation-id="${option.id}"]`);
+      const row=activationsBox.querySelector(`[data-activation-id="${option.id}"]`) || unavailableBody?.querySelector(`[data-activation-id="${option.id}"]`);
+      if(!row) continue;
       const state=draft.activations[option.id];
       // An activation that stops applying (another target, a new turn, a rider unticked) is unticked; its amount stays.
       if(!option.available) state.on=false;
@@ -1589,13 +1608,20 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         }
       }
     }
+    // Shorten repeated "Attacco (con) " / "Colpo " prefix on maneuver chips only (TIP-D4); full label stays in tooltip & expanded card.
+    const shortChipLabel=option=>{
+      const raw=String(option.label || "");
+      if(option.group!=="manovra") return raw;
+      const trimmed=raw.replace(/^(?:Attacco\s+con\s+|Attacco\s+|Colpo\s+)/iu,"").trim();
+      return trimmed?trimmed.charAt(0).toUpperCase()+trimmed.slice(1):raw;
+    };
     const strips=[];
     for(const [,groupItems] of visibleByGroup.entries()) {
       if(groupItems.length<4) continue;
       const strip=node("div","","activation-chip-strip");
       for(const {option,row,state} of groupItems) {
         row.dataset.chipGrouped="true";
-        const chip=node("button",option.label,"activation-chip");chip.type="button";
+        const chip=node("button",shortChipLabel(option),"activation-chip");chip.type="button";
         chip.dataset.chipActivationId=option.id;
         chip.setAttribute("aria-pressed",String(!!state.on));
         chip.disabled=busy || !!option.automatic || !option.available;
@@ -1612,11 +1638,22 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       strips.push(strip);
     }
     chipsHost.replaceChildren(...strips);
-    drawer.hidden=!hiddenRows.length;
-    if(summary) summary.textContent=`Non applicabili (${hiddenRows.length})`;
+    unavailableBuckets.activations=hiddenRows;
     for(const row of mainRows) if(row.parentNode!==activationsBox) activationsBox.append(row);
-    for(const row of hiddenRows) if(row.parentNode!==drawerBody) drawerBody.append(row);
-    if(drawer.parentNode===activationsBox) activationsBox.append(drawer);
+    syncUnavailableExtras();
+    // Fuse double header when activations are the sole extra group (TIP-D4).
+    const fuseActivationHead=!!activationsCaption && !activationsCaption.hidden && !draft.extras.length && !riderOptions().length && !wovenOptions().length;
+    extrasCaptionFused=fuseActivationHead && !!extrasCaption;
+    if(extrasCaptionFused) {
+      const shared=common?options.find(option=>draft.outcome!=="miss" || option.preRoll)?.resources || []:[];
+      const names=shared.map(entry=>entry.name).join(" · "),numbers=shared.filter(counted).map(usesLeft).join(" · ");
+      const headLabel=[maneuvers?"Manovre":"",names].filter(Boolean).join(" · ") || "Extra al colpo";
+      extrasCaption.textContent=extrasUses?headLabel:[headLabel,numbers].filter(Boolean).join(" ");
+      if(extrasUses){extrasUses.textContent=numbers;extrasUses.hidden=!numbers;}
+      activationsCaption.hidden=true;
+    } else if(extrasUses) {
+      extrasUses.hidden=true;
+    }
   }
   // Inspiring Smite: the distribution follows the damage. Anyone in range may receive temporary HP.
   function updateTempHp(list,option,state) {
@@ -1894,6 +1931,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   let pickerNamesEntry=false;
   // The kind of attack beside the name, on the menu's button: the line above the damage then leaves it out.
   let pickerNamesRange=false;
+  let pickerNamesBonus=false;
   const entryRange=entry=>{
     if(entry?.mode==="maneuver") return RANGE_LABELS.melee;
     if(entry?.cantrip || (entry?.tab==="attacks" && entry?.spellId)) {
@@ -1903,6 +1941,15 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(entry?.tab!=="attacks") return "";
     const action=(attackerCard().quickActions || []).find(item=>item?.id===entry.actionId);
     return action && !action.area && !action.save?RANGE_LABELS[action.range] || "":"";
+  };
+  const entryBonus=entry=>{
+    if(entry?.tab!=="attacks" || entry?.mode!=="attack") return "";
+    const action=(attackerCard().quickActions || []).find(item=>item?.id===entry.actionId);
+    if(!action || action.area || action.save) return "";
+    const resolvedEntry=entry.actionId===actionId && draft?resolved():pcAttackResolvedAction(action,entry.spellId || "","");
+    if(!resolvedEntry || resolvedEntry.area || resolvedEntry.save || resolvedEntry.spell?.delivery==="auto") return "";
+    const bonus=pcAttackRollBonus(resolvedEntry,attackerCard());
+    return Number.isInteger(bonus)?`${bonus>=0?"+":"−"}${Math.abs(bonus)}`:"";
   };
   // The casting time at a glance: azione, azione bonus, reazione, or the time itself (1 minuto, 10 minuti…); "" until
   // the reference is loaded.
@@ -2002,13 +2049,16 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     picker.hidden=(entries.length<2 && !hasStatblock) || !current;
     pickerNamesEntry=false;
     pickerNamesRange=false;
+    pickerNamesBonus=false;
     if(picker.hidden){pickerSignature="";renderStatblock();return;}
     const tabs=[...pcAttackPickerTabs(entries),...(hasStatblock?[{id:"statblock",label:"Statblock"}]:[])],inTab=entries.filter(entry=>entry.tab===current.tab);
     // The spells and features tabs are lists (by level, by group); the other tabs keep the select.
     const asList=["spells","features"].includes(current.tab) && !!pickerList;
+    const quickActionKeys=new Set(["turn-action::dash","turn-action::disengage","turn-action::dodge"]);
+    const hasQuickBar=current.tab==="actions" && inTab.some(e=>quickActionKeys.has(e.key));
     // A row or the menu's button names the entry; a tab with a single entry has neither.
     pickerNamesEntry=asList || inTab.length>=2;
-    if(pickerCaption) pickerCaption.textContent=current.tab==="actions"?"Azione":"Attacco";
+    if(pickerCaption) pickerCaption.textContent=current.tab==="actions"?(hasQuickBar?"Altre":"Azione"):"Attacco";
     // A leveled spell cast left open (rays or darts still to register) says so in its entry.
     const inProgress=entry=>entry.mode==="attack" && entry.tab==="spells"
       && !!pcAttackOpenSpellCast({sourceItem:presentation.item,spellId:entry.spellId,turnState:presentation.turnState});
@@ -2050,9 +2100,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const legendaryCost=text=>{const cost=String(text || "").match(/^leggendaria(?: \((\d+)\))?$/u);return cost?(cost[1]?`costo ${cost[1]}`:""):text;};
     const rowCost=entry=>entry.featureId===STORM_FURY && presentation.featureState?.active?.[STORM_AURA]?.[0]?.choiceId==="tundra"
       ?"all’attivazione":(entry.featureId || entry.tab==="features")?legendaryCost(entry.activation):entry.tab==="attacks"?(entry.spellId?castingTimeLabel(entry.spellId):(entry.activation || "azione")):castingTimeLabel(entry.spellId);
-    const rowParts=entry=>(entry.featureId
+    const rowParts=(entry,{inActiveGroup=false}={})=>(entry.featureId
       ?[entry.spellSource?{text:entry.spellSource,title:`Fonte: ${entry.spellSource}`,source:true}:null,
-        featureActive(entry)?{text:"attiva",title:"Capacità attiva"}:null,
+        featureActive(entry) && !inActiveGroup?{text:"attiva",title:"Capacità attiva"}:null,
         ...featureUses(entry).map(row=>({text:`${row.current}/${row.maximum}`,title:row.name,uses:true,zero:row.current===0}))]
       :[favourite(entry)?{text:entry.level===0?"Trucchetto":`${entry.level}°`,title:entry.level===0?"Trucchetto":`Incantesimo di ${entry.level}° livello`}:null,
         entry.tab!=="attacks" && entry.mode==="attack"?{text:"Console",title:"Si risolve nella console"}:null,entry.concentration?{text:"Conc.",title:"Concentrazione"}:null,
@@ -2067,10 +2117,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       return {primary:full.slice(sep+2).trim(),sub:full.slice(0,sep).trim(),full};
     };
     // The cells after the name, in a protected right container so badges never collapse the name.
-    const rowCells=(entry,{wrapRight=false}={})=>{
+    const rowCells=(entry,{wrapRight=false,inActiveGroup=false}={})=>{
       const costBox=node("span","","picker-row-cost"),marks=node("span","","picker-row-marks"),cost=rowCost(entry);
       if(cost) costBox.append(costTag(cost));
-      rowParts(entry).forEach((part,index)=>{
+      rowParts(entry,{inActiveGroup}).forEach((part,index)=>{
         const span=node("span",part.text,part.uses?"uses-badge":part.source?"source-tag":"");
         if(part.title) span.title=part.title;
         if(part.zero) span.dataset.zero="true";
@@ -2086,23 +2136,28 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const usableFeatures=current.tab==="features"?inTab.filter(e=>e.group==="usable"):[];
     const splitFeatures=current.tab==="features" && (usableFeatures.length>4 || usableFeatures.some(featureActive));
     const isReactiveEntry=entry=>{const c=String(rowCost(entry) || "").toLowerCase();return c==="reazione" || c==="innesco" || c==="all’attivazione" || c==="con l'attacco";};
+    const isPassiveEntry=entry=>String(rowCost(entry) || "").toLowerCase()==="passiva";
+    const isUtilityEntry=entry=>{const c=String(rowCost(entry) || "").toLowerCase();return c.includes("riposo") || c.includes("minuto") || c.includes("ora");};
     const groupOf=entry=>{
       if(entry.tab==="features") {
         if(entry.group==="other" || entry.group!=="usable") return entry.group;
         if(!splitFeatures) return "usable";
         if(featureActive(entry)) return "active";
-        return isReactiveEntry(entry)?"reactive":"proactive";
+        if(isPassiveEntry(entry)) return "other";
+        if(isReactiveEntry(entry)) return "reactive";
+        if(isUtilityEntry(entry)) return "utility";
+        return "proactive";
       }
       if(entry.featureSpellGrant) return "granted";
       return favourite(entry)?"pinned":entry.level;
     };
     const groupTitle=group=>group==="pinned"?"★ Preferiti":group==="granted"?"Da specie, classe e talenti"
       :group==="active"?"Attive ora":group==="proactive"?"Azione e Bonus":group==="reactive"?"Reazioni e Eventi"
-      :group==="usable"?"Utilizzabili":group==="other"?"Altre capacità"
+      :group==="utility"?"Riposo e utilità":group==="usable"?"Utilizzabili":group==="other"?"Altre capacità"
       :group===0?"Trucchetti":Number.isInteger(group)?`${group}° livello`
       :PC_ATTACK_MONSTER_GROUP_TITLES[group] || TRANSFORMATION_FORM_GROUP_TITLES[group] || "Altri";
-    // Order: favourites first, then book levels (0..9), then granted spells; in features: active -> proactive -> reactive -> other.
-    const GROUP_ORDER=Object.freeze({pinned:-10,active:-4,proactive:-3,reactive:-2,usable:-2,granted:90,other:99});
+    // Order: favourites first, then book levels (0..9), then granted spells; in features: active -> proactive -> reactive -> utility -> other.
+    const GROUP_ORDER=Object.freeze({pinned:-10,active:-4,proactive:-3,reactive:-2,utility:-1,usable:-2,granted:90,other:99});
     const groupRank=group=>Object.hasOwn(GROUP_ORDER,group)?GROUP_ORDER[group]:Number.isInteger(group)?group:50;
     const groups=[...new Set(inTab.map(groupOf))].sort((left,right)=>groupRank(left)-groupRank(right));
     // A level header carries its slots (shown by the CSS from data-slots): "slot 2/3", the pact's "patto 1/2".
@@ -2164,7 +2219,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
           const main=node("span","","picker-row-main");
           main.append(node("span",`${entry.pinned && !favourite(entry)?"★ ":""}${parts.primary}`,"picker-row-name"));
           if(parts.sub) main.append(node("span",parts.sub,"picker-row-sub"));
-          row.append(main,...rowCells(entry,{wrapRight:true}));
+          row.append(main,...rowCells(entry,{wrapRight:true,inActiveGroup:group==="active"}));
           row.addEventListener("click",()=>chooseEntry((presentation?.picker || []).find(item=>item.key===entry.key)));
           return row;
         })])));
@@ -2204,9 +2259,20 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       pickerDropdown.hidden=!asDropdown;
       if(!asDropdown) setMenuOpen(false);
       else {
+        const isQuickSelected=hasQuickBar && quickActionKeys.has(current.key);
+        const bonusText=entryBonus(current);
         pickerNamesRange=!!entryRange(current);
-        dropdownButton.replaceChildren(node("span",`${current.pinned?"★ ":""}${entryName(current)}`,"picker-row-name"),node("span",entryRange(current),"picker-row-range"),...rowCells(current),node("span","","picker-dropdown-caret"));
-        dropdownButton.title=label(current);dropdownButton.disabled=busy;
+        pickerNamesBonus=!!bonusText;
+        if(isQuickSelected) {
+          dropdownButton.replaceChildren(node("span","Aiuto, Lotta, Nascondersi, Preparare…","picker-row-name placeholder"),node("span","","picker-dropdown-caret"));
+          dropdownButton.title="Altre azioni di turno e manovre";
+        } else {
+          dropdownButton.replaceChildren(node("span",`${current.pinned?"★ ":""}${entryName(current)}`,"picker-row-name"),
+            ...(bonusText?[node("span",bonusText,"picker-row-bonus")]:[]),
+            node("span",entryRange(current),"picker-row-range"),...rowCells(current),node("span","","picker-dropdown-caret"));
+          dropdownButton.title=label(current);
+        }
+        dropdownButton.disabled=busy;
         if(busy) setMenuOpen(false);
         for(const row of pickerMenu?.querySelectorAll("button") || []){row.setAttribute("aria-pressed",String(row.dataset.pickerKey===current.key));row.disabled=busy;}
       }
@@ -3016,10 +3082,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(fields.some(f=>f.type==="transformation-form")) return true;
     return fields.filter(f=>f.type!=="refresh").length>=2;
   };
-  const launchHead=(entry,words=[],{showExpand=false}={})=>{
+  const launchHead=(entry,words=[],{showExpand=false,pill=false}={})=>{
     const head=node("div","","launch-head");
-    head.append(node("strong",plainLabel(entry.label),"launch-title"));
-    if(words.length) head.append(node("span",words.join(" · "),"launch-words"));
+    const full=plainLabel(entry.label);
+    const sep=entry?.featureId?full.indexOf(": "):-1;
+    const hasFamily=sep>0 && sep<full.length-2;
+    if(hasFamily) head.append(node("span",full.slice(0,sep).trim(),"launch-overline"));
+    head.append(node("strong",hasFamily?full.slice(sep+2).trim():full,"launch-title"));
+    if(words.length) head.append(node("span",words.join(" · "),pill?"launch-status-pill":"launch-words"));
     if(showExpand) {
       const btn=node("button",detailExpanded?"← Elenco":"Espandi","launch-expand-btn");btn.type="button";
       btn.title=detailExpanded?"Torna all'elenco completo":"Espandi la scheda a tutta altezza";
@@ -3109,32 +3179,51 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     apply.hidden=true;
     if(launchButton) {
       launchButton.hidden=!canLaunch;
-      launchButton.textContent=isFeature?`${feature.form.label || "Usa"}${launchBusy?"…":""}`:(launchBusy?"Lancio…":"Lancia");
       const missing=isFeature && missingFeatureChoice(feature.form,featureValues.get(entry.featureId));
+      const isDirectFollowUnpicked=isFeature && missing && (feature.form.fields || []).some(f=>f.id==="follow" && (f.options || []).filter(o=>o.value).length<=3);
+      const rawLabel=isFeature?(isDirectFollowUnpicked && feature.form.label==="Scegli"?"Conferma":(feature.form.label || "Usa")):"Lancia";
+      launchButton.textContent=isFeature?`${rawLabel}${launchBusy?"…":""}`:(launchBusy?"Lancio…":"Lancia");
       launchButton.disabled=launchBusy || busy || invalidated || !!feature?.blocked || !!missing;
     }
-    // The casting time in short (Azione, Reazione, 1 minuto…) on one line; the full text in its tooltip.
+    // The fixed row: cost/slot at a glance for spells (TIP-D5), or blocker/prompt for features (TIP-D6/TIP-12).
+    const spellCheckLabel=!isFeature && entry?.spellId?pcAttackSpellCheckLabel(entry.spellId,meta.initiativeCard):"";
     if(canLaunch) {
       const cost=!isFeature && details?castingTimeLabel(entry.spellId):"";
       total.replaceChildren();
-      // A blocked feature says why beside its button, in place of what it costs.
+      const missing=isFeature && missingFeatureChoice(feature.form,featureValues.get(entry.featureId));
+      const isDirectFollowUnpicked=isFeature && missing && (feature.form.fields || []).some(f=>f.id==="follow" && (f.options || []).filter(o=>o.value).length<=3);
+      // A blocked feature says why beside its button (amber for rule/exhausted blockers, neutral for choice prompts).
       total.dataset.kind=isFeature && feature.blocked && feature.blockReason?"warning":"";
-      // The uses left are on its row, the cost too: here only why it is off, and the name of what it spends in the tooltip.
-      if(isFeature) total.textContent=feature.blocked && feature.blockReason?feature.blockReason:pickerNamesEntry?"":feature.detailText;
-      else if(!details) total.textContent="";
+      if(isFeature) {
+        total.textContent=feature.blocked && feature.blockReason?feature.blockReason
+          :isDirectFollowUnpicked?"Scegli Rinnova o Termina"
+          :pickerNamesEntry?"":feature.detailText;
+      } else if(!details) total.textContent="";
       else {
-        const shownCost=pickerNamesEntry?"":cost;
-        if(shownCost) total.append(costTag(shownCost));
-        if(details.range) total.append(node("span",`${shownCost?" · ":""}${details.range}`));
-        // 05/12: its save and DC, or its attack bonus, from the caster's sheet (pcAttackSpellCheckCore.js).
-        const check=pcAttackSpellCheckLabel(entry.spellId,meta.initiativeCard);
-        if(check) total.append(node("span",`${shownCost || details.range?" · ":""}${check}`));
+        const chosenLv=launchSlotLevel(entry);
+        const slotInfo=chosenLv?launchSlotChoices(entry).find(c=>c.level===chosenLv)
+          :level>0?slotRows.find(r=>r.level===level && r.current>0) || slotRows.find(r=>r.level>=level && r.current>0):null;
+        if(level===0) {
+          total.append(node("span","Trucchetto","total-primary"));
+          if(cost) total.append(node("span",capitalized(cost),"total-secondary"));
+        } else if(slotInfo) {
+          const primary=node("span",slotInfo.pact?`Slot Patto ${slotInfo.level}°`:`Slot ${slotInfo.level}°`,"total-primary");
+          total.append(primary);
+          const secParts=[Number.isFinite(slotInfo.current)?`${slotInfo.current}/${slotInfo.maximum} disponibili`:"",cost?capitalized(cost):""].filter(Boolean);
+          if(secParts.length) total.append(node("span",secParts.join(" · "),"total-secondary"));
+        } else if(cost) {
+          total.append(costTag(cost));
+        }
       }
-      total.title=isFeature?feature.detailText:details?[details.castingTime,details.range].filter(Boolean).join(" · "):"";
+      total.title=isFeature?feature.detailText:details?[details.castingTime,details.range,spellCheckLabel].filter(Boolean).join(" · "):"";
     }
     const tags=isFeature?feature.tags:entry?.ritual?[["Rituale",""]]:[];
-    // A feature keeps its tags and uses in view, its text in the accordion; a spell's details all go in the accordion.
+    // A feature keeps its tags and uses in view, its text in the accordion; a spell's quick metadata sits under its title (TIP-D5).
     const body=isFeature?featureDetailsNodes(entry):entry?.spellId?spellDetailsNodes(entry.spellId):[];
+    const durRaw=String(details?.duration || "").trim();
+    const durHasConc=/^concentrazione\b/iu.test(durRaw);
+    const durShort=durRaw.replace(/^concentrazione,\s*/iu,"").replace(/^fino a\s+/iu,"");
+    const spellMetaParts=!isFeature && details?[details.range,(entry?.concentration || durHasConc)?"Conc.":"",durShort && durShort!=="Istantanea"?durShort:"",spellCheckLabel].filter(Boolean):[];
     // A feature's form follows its state and, for Purifying Touch, the creature selected and its spells.
     const formSignature=isFeature?[feature.form.kind,feature.form.label,feature.form.beastId,feature.form.showAttacks,(feature.form.fields || []).map(field=>[field.id,field.label,field.min,field.max,field.required || field.id==="grantSpell" || field.id==="weaponId"?field.options:field.options?.length]),
       (feature.form.fields || []).some(field=>field.type==="target-spell")?(()=>{const {item,spells}=purifyTarget();return [item?.id,spells.map(spell=>spell.instanceId || spell.name)];})():null]:null;
@@ -3151,8 +3240,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(signature===launchSignature){syncTarget();return;}
     launchSignature=signature;
     const children=[];
-    // The card's title: the entry on screen, with what can be said of it in a word (on whom it acts, active, its species).
-    if(entry) children.push(launchHead(entry,tags.map(([text])=>text),{showExpand:inListTab && (detailExpanded || complexForm)}));
+    // The card's title: the entry on screen, with what can be said of it in a compact pill/word.
+    if(entry) children.push(launchHead(entry,tags.map(([text])=>text),{showExpand:inListTab && (detailExpanded || complexForm),pill:isFeature && tags.length>0}));
+    if(spellMetaParts.length) children.push(node("p",spellMetaParts.join(" · "),"launch-meta-strip"));
     if(isFeature && feature.target){const line=node("p","","feature-target");line.dataset.featureTarget="1";children.push(line);}
     // The uses left sit in the fixed row when the feature has a button; the reason it is off too.
     if(isFeature && feature.detailText && !canLaunch && !pickerNamesEntry) children.push(node("p",feature.detailText,"launch-details"));
@@ -3445,7 +3535,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     }
     const readyCost=readyChosen?(readyChosen.level?`slot di ${readySlotChoice(readyChosen).slotLevel ?? readyChosen.level}°${readySlotChoice(readyChosen).pact?" del Patto":""}`:"nessuno slot"):"";
     total.replaceChildren();
-    total.dataset.kind=blocker?"warning":"";
+    const isRuleBlocker=!!blocker && /turno|già usata|già registrat|nessun incantesimo/iu.test(blocker);
+    total.dataset.kind=isRuleBlocker?"warning":"";
     const targetName=target?.name || "La creatura";
     total.textContent=blocker || {dash:"Uno scatto in più nel riquadro Movimento.",
       disengage:"Disimpegno fino alla fine del turno: niente avvisi di attacco di opportunità.",
@@ -3522,10 +3613,13 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // A readied spell is released, not triggered: its own note (after lot T6e).
     const readySpellNote=kind==="ready" && turnActionDraft.readyMode==="spell";
     const stealthNote=kind==="hide"?sneakNote(presentation?.item,currentInitiativeTurnKey(presentation?.turnState)):"";
-    const signature=JSON.stringify(["turn-action",entry.key,readySpellNote,stealthNote]);
+    const signature=JSON.stringify(["turn-action",entry.key,readySpellNote,stealthNote,pickerNamesEntry]);
     if(signature===launchSignature) return;
     launchSignature=signature;
-    launchBox.replaceChildren(launchHead(entry,pickerNamesEntry?[]:["Azione"]),
+    const actionHead=pickerNamesEntry
+      ?(()=>{const h=node("div","","section-head");h.append(node("span","Effetto","caption"),costTag("azione"));return h;})()
+      :launchHead(entry,["Azione"]);
+    launchBox.replaceChildren(actionHead,
       node("p",readySpellNote?PC_READY_SPELL_NOTE:PC_TURN_ACTION_NOTES[kind] || "","launch-details"),
       ...(stealthNote?[node("p",stealthNote,"launch-details")]:[]));
   }
@@ -3722,19 +3816,37 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // A short part keeps its words together: the line wraps between parts, never in «TS Destrezza (CD 14)» or «Ricarica 5–6»,
     // and the dot stays at the end of the line, never at the start of the next.
     const line=parts=>presentation?parts.filter(Boolean).map(part=>part.length<=30?part.replace(/ /gu,"\u00a0"):part).join("\u00a0· "):"";
-    $("pc-attack-subtitle").textContent=pickerNamesEntry?"":line([named || action?.label,...(attack?.cantrip?["Trucchetto"]:[]),...(attack?.spell?[`Incantesimo di ${attack.spell.level}° livello`]:[])]);
-    // What the roll needs, right above the damage it leads to.
-    if(attackFacts) attackFacts.textContent=line([...(area.length?area:[saveLabel || (attack?.spell?.delivery==="auto"?"Senza tiro per colpire":pickerNamesRange?"":RANGE_LABELS[attack?.range]) || ""]),
+    const subtitleEl=$("pc-attack-subtitle");
+    const weaponRollBonus=!attack?.cantrip && !attack?.spell && !attack?.area && !saveLabel && pcAttackOutcomesFor(attack).includes("miss")
+      ? pcAttackRollBonus(attack,presentation?.item?.metadata?.[META_KEY]?.initiativeCard) : null;
+    const isSingleWeaponStrip=!pickerNamesEntry && !attack?.cantrip && !attack?.spell && !attack?.area && !!action;
+    if(isSingleWeaponStrip) {
+      subtitleEl.dataset.weaponStrip="true";
+      const meta=node("span","","weapon-strip-meta");
+      const rangeWord=RANGE_LABELS[attack?.range] || "";
+      if(rangeWord) meta.append(node("span",rangeWord));
+      if(Number.isInteger(weaponRollBonus)) {
+        if(rangeWord) meta.append(node("span","·"));
+        meta.append(node("span",`${weaponRollBonus>=0?"+":"−"}${Math.abs(weaponRollBonus)} al tiro`,"weapon-strip-bonus"));
+      }
+      subtitleEl.replaceChildren(node("span",plainLabel(action.label),"weapon-strip-name"),...(meta.children.length?[meta]:[]));
+    } else {
+      delete subtitleEl.dataset.weaponStrip;
+      subtitleEl.textContent=pickerNamesEntry?"":line([named || action?.label,...(attack?.cantrip?["Trucchetto"]:[]),...(attack?.spell?[`Incantesimo di ${attack.spell.level}° livello`]:[])]);
+    }
+    const hideWeaponBonusTag=isSingleWeaponStrip || pickerNamesBonus;
+    // What the roll needs, right above the damage it leads to (omitting range/bonus already shown in the weapon strip or selector).
+    if(attackFacts) attackFacts.textContent=line([...(area.length?area:[saveLabel || (attack?.spell?.delivery==="auto"?"Senza tiro per colpire":(pickerNamesRange || isSingleWeaponStrip)?"":RANGE_LABELS[attack?.range]) || ""]),
       ...(attack && pcAttackOutcomesFor(attack).includes("miss") && !elusive(targetById(draft?.targetId)) && aimReady(presentation?.item,currentInitiativeTurnKey(presentation?.turnState))
         ? ["Vantaggio · Mira Stabile"] : []),
       ...(attack?.range==="melee" && !saveLabel && !attack?.area && !elusive(targetById(draft?.targetId)) &&
         presentation?.item?.metadata?.[META_KEY]?.conditions?.instances?.some(c=>c.active!==false && c.effectId===SHADOW_STEP)
           ? ["Vantaggio · Passo dell’Ombra"] : []),
-      ...pcAttackSpellBonusTags(attack,presentation?.item?.metadata?.[META_KEY]?.initiativeCard),
-      ...pcAttackWeaponBonusTags(attack,presentation?.item?.metadata?.[META_KEY]?.initiativeCard),
+      ...(hideWeaponBonusTag?[]:pcAttackSpellBonusTags(attack,presentation?.item?.metadata?.[META_KEY]?.initiativeCard)),
+      ...(hideWeaponBonusTag?[]:pcAttackWeaponBonusTags(attack,presentation?.item?.metadata?.[META_KEY]?.initiativeCard)),
       // A monster's attack: its bonus, reach or range, recharge and uses, as its stat block prints them; the uses left and a
       // recharge already used from the actor's resources.
-      ...pcAttackMonsterTags(attack,presentation?.item?.metadata?.[META_KEY]?.classFeatureState?.resources || {})]);
+      ...pcAttackMonsterTags(attack,presentation?.item?.metadata?.[META_KEY]?.classFeatureState?.resources || {}).filter(tag=>!(hideWeaponBonusTag && /^[+−-]\d+\s+al tiro$/u.test(tag)))]);
     // A cantrip or a mode changed here can turn an attack roll into a save: the line under the target follows.
     renderTargetFacts();
   }
@@ -4190,9 +4302,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       save:ability?{ability,dc:pcAttackSaveDC(attack,attackerCard)}:null});
     targetFacts.hidden=!facts;
     if(!facts) return;
-    // Two lines (30/11): «CA 20. Serve 6 o più per colpire.», then «(Influenzata da Scudo della Fede, +2)».
+    // Compact single-line target facts (TIP-D3): «CA 15 · Serve 8+», then «(Influenzata da Scudo della Fede, +2)».
     const first=node("span","","target-facts-line");
-    first.append(node("span",facts.main,"target-fact"),...(facts.need?[documentRef.createTextNode(". "),node("span",`${facts.need}.`,"target-fact need")]:[]));
+    first.append(node("span",facts.main,"target-fact"),...(facts.need?[documentRef.createTextNode(" · "),node("span",facts.need,"target-fact need")]:[]));
     targetFacts.replaceChildren(first,...(facts.influence?[node("span",`(${facts.influence})`,"target-facts-line target-fact influence")]:[]));
     const pending=draft,id=draft.targetId;
     if (ability && !draft.outcome && counterTarget(targetById(id))===sourceId) {
@@ -4512,6 +4624,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     renderAssassin();
     renderAim();
     renderKensei();
+    if(modifiersBox) {
+      const missRecovery=draft?.outcome==="miss" && ((!aimBox?.hidden) || (!duelist?.parentElement?.hidden) || (!stroke?.parentElement?.hidden));
+      modifiersBox.dataset.priority=missRecovery?"top":"";
+    }
+    if(damageHead) damageHead.hidden=isArea() || !(typedAttack()?.components?.length);
     // As after a click on the outcome, once the fields can take it; only inside a panel already in use: opening on its own,
     // the console must not take the keyboard away from the map.
     if(focusOnlyOutcome && !busy){focusOnlyOutcome=false;if(documentRef.hasFocus?.())focusDamage();}
@@ -4535,7 +4652,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     updateActivations();
     // The title only over something to title: alone, «+ Danno extra» stays on the damage row (pc-attack.html).
     if(extrasCaption){
-      extrasCaption.textContent=preRollOnMiss?"Prima del tiro":resolved()?.cantrip?.save?"Extra al danno":"Extra al colpo";
+      if(!extrasCaptionFused) extrasCaption.textContent=preRollOnMiss?"Prima del tiro":resolved()?.cantrip?.save?"Extra al danno":"Extra al colpo";
       extrasCaption.hidden=!preRollOnMiss && !draft.extras.length && !riderOptions().length && !wovenOptions().length && !activationOptions().length;
     }
     const view=preview();

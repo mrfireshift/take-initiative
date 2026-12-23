@@ -11,14 +11,14 @@ const token = (meta, name = "Goblin") => ({ id: "t", name, metadata: { [META_KEY
 test("Console: tiro per colpire, CA del bersaglio e il d20 che serve con il bonus noto", () => {
   const target = token({ attitude: "enemy", initiativeCard: { armorClass: 15 } });
   assert.deepEqual(pcAttackTargetFacts({ targetItem: target, rollsToHit: true, attackBonus: 5 }),
-    { main: "CA 15", influence: "", need: "Serve 10 o più per colpire", effects: [],
-      title: "Goblin: CA 15 sulla scheda. Con +5 al tiro: serve 10 o più per colpire." });
+    { main: "CA 15", influence: "", need: "Serve 10+", effects: [],
+      title: "Goblin: CA 15 sulla scheda. Con +5 al tiro: serve 10+." });
   const unknown = pcAttackTargetFacts({ targetItem: target, rollsToHit: true, attackBonus: null });
   assert.equal(unknown.main, "CA 15");
   assert.equal(unknown.need, "", "no bonus known: only the AC");
   assert.match(unknown.title, /confronta il totale con la CA/);
-  assert.equal(pcAttackTargetFacts({ targetItem: target, rollsToHit: true, attackBonus: 14 }).need, "Colpisce con qualsiasi tiro tranne 1");
-  assert.equal(pcAttackTargetFacts({ targetItem: target, rollsToHit: true, attackBonus: -6 }).need, "Colpisce solo con 20");
+  assert.equal(pcAttackTargetFacts({ targetItem: target, rollsToHit: true, attackBonus: 14 }).need, "Serve 2+");
+  assert.equal(pcAttackTargetFacts({ targetItem: target, rollsToHit: true, attackBonus: -6 }).need, "Solo con 20");
   assert.equal(pcAttackTargetFacts({ targetItem: token({ initiativeCard: {} }), rollsToHit: true, attackBonus: 5 }).main, "CA —");
   assert.equal(pcAttackTargetFacts({ targetItem: null, rollsToHit: true }), null);
 });
@@ -39,7 +39,7 @@ test("Console: «CA 23. Serve 16 o più per colpire.» e «(Influenzata da …, 
   const facts = pcAttackTargetFacts({ targetItem: token(meta, "Dars"), rollsToHit: true, attackBonus: 7 });
   assert.equal(facts.main, "CA 23", "18 + 2 + 2 + 1");
   assert.equal(facts.influence, "Influenzata da Scudo della fede, +2; Velocità, +2; Vincolo di interdizione, +1");
-  assert.equal(facts.need, "Serve 16 o più per colpire");
+  assert.equal(facts.need, "Serve 16+");
   assert.deepEqual(facts.effects, ["Scudo della fede: CA +2", "Velocità: CA +2", "Vincolo di interdizione: CA +1"]);
   assert.match(facts.title, /CA 18 sulla scheda, 23 con gli effetti attivi/);
 });
@@ -50,17 +50,17 @@ test("Console: in una forma la CA è della forma", () => {
     active: true, mechanics: { transformation: { kind: "wild-shape", keepsMind: true, form } } }] } };
   const facts = pcAttackTargetFacts({ targetItem: token(meta, "Tara"), rollsToHit: true, attackBonus: 4 });
   assert.equal(facts.main, "CA 11");
-  assert.equal(facts.need, "Serve 7 o più per colpire");
+  assert.equal(facts.need, "Serve 7+");
   assert.match(facts.title, /forma: Orso bruno/);
 });
 
 test("Console: tiro salvezza, il bonus del bersaglio, la CD e il d20 che lo supera", () => {
   const target = token({ attitude: "enemy", initiativeCard: { savingThrows: { dex: 2 }, abilityModifiers: { dex: 2 }, monster: { source: "manual" } } });
   assert.deepEqual(pcAttackTargetFacts({ targetItem: target, save: { ability: "dex", dc: 15 } }),
-    { main: "TS Des +2 · CD 15", influence: "", need: "Lo supera con 13 o più", effects: [],
-      title: "Goblin: tiro salvezza su Des +2 contro CD 15. Goblin lo supera con 13 o più." });
-  assert.equal(pcAttackTargetFacts({ targetItem: target, save: { ability: "dex", dc: 3 } }).need, "Lo supera sempre");
-  assert.equal(pcAttackTargetFacts({ targetItem: target, save: { ability: "dex", dc: 25 } }).need, "Non può superarlo");
+    { main: "TS Des +2 · CD 15", influence: "", need: "Supera con 13+", effects: [],
+      title: "Goblin: tiro salvezza su Des +2 contro CD 15. Goblin supera con 13+." });
+  assert.equal(pcAttackTargetFacts({ targetItem: target, save: { ability: "dex", dc: 3 } }).need, "Supera sempre");
+  assert.equal(pcAttackTargetFacts({ targetItem: target, save: { ability: "dex", dc: 25 } }).need, "Non può superare");
   const noDc = pcAttackTargetFacts({ targetItem: target, save: { ability: "dex", dc: null } });
   assert.equal(noDc.main, "TS Des +2");
   assert.equal(noDc.need, "");
@@ -98,7 +98,7 @@ test("Console: il bonus di un'arma senza «Bonus al tiro», dal danno e dalla sc
   assert.deepEqual(pcAttackWeaponBonusTags(weapon("1d8+3"), nala), ["+5 al tiro"]);
   assert.deepEqual(pcAttackWeaponBonusTags({ ...weapon("1d8+3"), attackBonus: 9 }, nala), [], "già mostrato con i dati dell'attacco");
   const facts = pcAttackTargetFacts({ targetItem: token({ initiativeCard: { armorClass: 15 } }), rollsToHit: true, attackBonus: pcAttackRollBonus(weapon("1d8+3"), nala) });
-  assert.equal(facts.need, "Serve 10 o più per colpire");
+  assert.equal(facts.need, "Serve 10+");
 });
 
 test("Console: Pelle coriacea alza la CA al minimo, Armatura magica resta nominata ma non contata", async () => {
@@ -141,5 +141,5 @@ test("Console: l'effetto di un incantesimo rimanda alla sua voce con parentEffec
   const facts = pcAttackTargetFacts({ targetItem: token(meta, "Anyanca"), rollsToHit: true, attackBonus: 6 });
   assert.equal(facts.influence, "Influenzata da Scudo, +5; Benedizione, +1", "the spell's name, from the catalog or its entry");
   assert.equal(facts.main, "CA 16");
-  assert.equal(facts.need, "Serve 10 o più per colpire");
+  assert.equal(facts.need, "Serve 10+");
 });
