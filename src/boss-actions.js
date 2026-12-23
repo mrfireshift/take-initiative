@@ -41,6 +41,7 @@ import { BOSS_ACTIONS_CONSOLE_CHANNEL } from "./bossActionsLauncher.js";
 import { MIRROR_IMAGE_DESTROY_ACTION_ID, mirrorImageNotice, mirrorImageShortNotice, mirrorImageState } from "./mirrorImageCore.js";
 import { renderAttackReactions } from "./attackReactionsView.js";
 import { createReactionPrompt, reactionPromptEffectText, reactionVisualTargetIds } from "./reactionPromptView.js";
+import { offerGloryCounter } from "./gloriousDefense.js";
 import { reactionMissVisual, showMissVisual } from "./reactionMissVisual.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
 import { wardingInputs } from "./wardingManeuver.js";
@@ -1033,12 +1034,21 @@ export function bootBossActions(documentRef=document, overrides={}) {
       if (candidate.reactionId==="shadowy-dodge" && (!draft || draft.targetId!==candidate.reactorId || outcomeChoice()))
         throw new Error("Bersaglio cambiato o esito già noto.");
       const pendingAttack=draft;
+      const defense=candidate.reactionId==="glorious-defense";
+      if (defense && (draft?.targetId!==candidate.protectedId || outcomeChoice()!=="hit"))
+        throw new Error("Il bersaglio o l’esito di Difesa Gloriosa è cambiato.");
       const result=await useReactionFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
         monster:candidate.source==="monster",label:candidate.label,visualTargetIds:reactionVisualTargetIds(candidate,sourceId),
+        ...(defense?{glory:{protectedId:candidate.protectedId,attackerId:sourceId,total:candidate.attackTotal ?? null,
+          ignoreCover:candidate.ignoreCover===true}}:{}),
         tailRoll:candidate.tailRoll,tailTotal:outcomeChoice()==="critical"?null:candidate.tailTotal,
         stormChoice:candidate.stormChoice,stormSave:candidate.stormSave,
         violentDamage:candidate.violentDamage,violentSave:candidate.violentSave});
       if(!result.ok){setStatus(result.message,"error");return;}
+      if (defense && (draft!==pendingAttack || draft?.targetId!==candidate.protectedId || outcomeChoice()!=="hit")) {
+        setStatus(result.message+" · Bersaglio o esito cambiato. Verifica al tavolo.","warn");return;
+      }
+      if (defense) draft.gloryCounter=result.counter;
       if (candidate.tailRoll && (draft!==pendingAttack || draft?.targetId!==candidate.reactorId)) {
         setStatus(result.message+" · Bersaglio cambiato, verifica l’esito.","warn");return;
       }
@@ -1051,6 +1061,7 @@ export function bootBossActions(documentRef=document, overrides={}) {
       if(downgrade && draft){draft.critical=false;lockDraft();persistDraft();}
       targets=bossActionTargets(await api.scene.items.getItems(),sourceId);
       // After the damage or the miss (lot R3c): the rule, its dice and save are rolled at the table.
+      if (defense) {setStatus(candidate.reactorName+" · "+result.message,"ok");return;}
       const said=candidate.tailRoll || candidate.stormChoice || candidate.violentSave?result.message:downgrade?"Il critico diventa Colpito.":candidate.timing==="after"?candidate.rule
         :`${reactionPromptEffectText(candidate,[...targets,...(presentation?.item?[presentation.item]:[])])}.`;
       setStatus(`${candidate.reactorName} · ${candidate.label}: reazione segnata. ${said}`,"ok");
@@ -2325,6 +2336,8 @@ export function bootBossActions(documentRef=document, overrides={}) {
       showUndo(result);
       if(draft===active)closeDraft({persist:false});
       await refresh(operation);
+      if (lifecycle.isCurrent(operation)) offerGloryCounter(status,active.gloryCounter,{attackerId:sourceId,targetId:frozen.targetId,
+        outcome:frozen.outcome,duplicate:result.duplicate},documentRef,async claim=>(await import("./pcAttackLauncher.js")).openCounterAttack(claim));
       // The reactions after the damage (Hellish Rebuke), on the creatures read again.
       if(lifecycle.isCurrent(operation))bossReactionPrompt.showAfter({...promptContext,violentDamage:result.attackDamage,items:[...targets,...(presentation?.item?[presentation.item]:[])],state:turnState});
     });

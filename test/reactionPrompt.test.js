@@ -193,6 +193,19 @@ test("R3a: a bonus to the AC says which rolls miss; on an ally only within its m
   assert.deepEqual(reactionPromptCandidates({ event: hitEvents("ally"), items: scene, state: glory, distance: () => 6 }, "before"), [], "beyond 3 m");
   assert.deepEqual(reactionPromptCandidates({ event: hitEvents("ally"), items: scene, state: glory }, "before"), [], "no distance yet");
 
+  const attitude=ally.metadata[META].attitude;
+  paladin.metadata[META].initiativeCard.abilityModifiers.cha=0;
+  ally.metadata[META].attitude="neutral";
+  const event=hitEvents("ally").map(e=>({...e,attackTotal:14}));
+  const prompt=()=>reactionPromptCandidates({event,items:scene,state:glory,distance:()=>3},"before");
+  assert.match(reactionPromptEffectText(prompt()[0],scene),/CA 14 → 15/);
+  assert.equal(prompt()[0].attackTotal,14);
+  assert.equal(reactionPromptCandidates({event:event.map(e=>({...e,critical:true})),items:scene,state:glory,distance:()=>3},"before").length,0);
+  paladin.metadata[META].conditions={version:2,instances:[{id:"blind",condition:"Accecato"}]};
+  assert.equal(prompt().length,0);
+  assert.equal(reactionPromptCandidates({event:hitEvents("pal"),items:scene,state:glory},"before")[0].reactionId,"glorious-defense");
+  ally.metadata[META].attitude=attitude;
+
   const cleric = creature("cleric", { initiativeCard: { characterBuild: [{ classId: "chierico", level: 6, subclassId: "chierico-dominio-della-tomba" }],
     classFeaturesConfigured: true, enabledClassFeatureIds: ["chierico-dominio-della-tomba-sentinella-alla-porta-della-morte"] } }, "Ilse");
   const tomb = { round: 1, current: 0, order: ["orc", "cleric", "ally"] };

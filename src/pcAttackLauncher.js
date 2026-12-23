@@ -38,8 +38,8 @@ export async function openPcAttackConsoleOnEntry(sourceId, entryKey) {
     {destination:"LOCAL"})).catch(()=>{});
 }
 
-export async function openCounterAttack({sourceId,targetId,requestId,turn}) {
-  await openPcAttackQuery(new URLSearchParams({source:sourceId,counter:targetId,requestId,turn}),
+export async function openCounterAttack({sourceId,targetId,requestId,turn,glory=false,actionId=""}) {
+  await openPcAttackQuery(new URLSearchParams({source:sourceId,counter:targetId,requestId,turn,...(glory?{glory:"1",action:actionId}:{})}),
     PC_ATTACK_POPOVER_ID+"/"+requestId);
 }
 

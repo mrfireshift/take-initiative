@@ -2,7 +2,7 @@ import { renewalState, pushAway } from "./warlockCombat.js";
 import { warlockPact } from "./warlockPact.js";
 import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
-import { INSPIRING, ATHLETE } from "./paladinGlory.js";
+import { INSPIRING, ATHLETE, GLORIOUS } from "./paladinGlory.js";
 import { HARNESS, recoverableSlots } from "./paladinOptions.js";
 import { VIOLENT } from "./paladinRedemption.js";
 import { CONQUERING, CONQUEROR } from "./paladinConquest.js";
@@ -3820,6 +3820,11 @@ export async function activateClassFeature({
   }
   const reaction = classFeatureReactionSpend(backlash ? getClassFeatureDefinition(UNSTABLE) : feature,
     currentById.get(sourceItem.id) || sourceItem, turnState.state, spendReaction);
+  if (feature.id===GLORIOUS) {
+    const {creatureCanReact}=await import("./reactionCandidatesCore.js");
+    if (!spendReaction || reaction.alreadyUsed || !creatureCanReact(currentById.get(sourceId)))
+      throw new Error("Difesa Gloriosa richiede una reazione disponibile.");
+  }
   if (feature.id===TWIST) {
     const {creatureCanReact}=await import("./reactionCandidatesCore.js");
     if (!spendReaction || reaction.alreadyUsed || !creatureCanReact(currentById.get(sourceId)))
@@ -4498,6 +4503,12 @@ export async function adjustClassFeatureResource(
       || !getEnabledClassFeatures(profile).some(entry=>entry.id===SPELL_THIEF))
       throw new Error("Ladro di Incantesimi non disponibile.");
   }
+  const glorious=spentFor?.id===GLORIOUS && adjustment.delta<0;
+  if (glorious) {
+    const {creatureCanReact}=await import("./reactionCandidatesCore.js");
+    if (reaction.alreadyUsed || !creatureCanReact(sourceItem) || pool.id!==GLORIOUS+"-usi" ||
+      !getEnabledClassFeatures(profile).some(f=>f.id===GLORIOUS)) throw new Error("Difesa Gloriosa non disponibile.");
+  }
   const warding=spentFor?.id===WARD && adjustment.delta<0;
   const runic=[CLOUD,RUNIC_SHIELD].includes(spentFor?.id) && adjustment.delta<0;
   if (runic && (reaction.alreadyUsed || !getEnabledClassFeatures(profile).some(f=>f.id===featureId)
@@ -4512,7 +4523,7 @@ export async function adjustClassFeatureResource(
     characterBuild: profile.characterBuild,
     abilityModifiers: profile.abilityModifiers,
     adjustment,
-    ...(thief || warding || runic || spentFor?.id === SWAY && adjustment.delta < 0 ? {requireAvailable:true} : {}),
+    ...(thief || glorious || warding || runic || spentFor?.id === SWAY && adjustment.delta < 0 ? {requireAvailable:true} : {}),
   }, ...reaction.operations], {
     kind: "class-feature",
     label: `Risorsa: ${pool.name}`,
@@ -4816,6 +4827,36 @@ export async function bestialAdaptation(sourceId,mode,total=null) {
     ...(turnKey && total!==null?{sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:state[field]}))}:{})}));
   await refreshConditionLabels([sourceId]);
   return meters;
+}
+
+// The defense costs the reaction, even if the attack still lands. Its optional attack costs nothing more.
+export async function gloriousDefense(sourceId,{protectedId,attackerId,total=null,ignoreCover=false}) {
+  const sceneEpoch=currentSceneEpoch();
+  const [{resolveGloryDefense},{creatureCanReact},items,{state},dpi,scale]=await Promise.all([
+    import("./gloriousDefense.js"),import("./reactionCandidatesCore.js"),
+    OBR.scene.items.getItems([...new Set([sourceId,protectedId,attackerId])]),currentTurnState(),
+    OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
+  const source=items.find(i=>i.id===sourceId);
+  const target=items.find(i=>i.id===protectedId);
+  const attacker=items.find(i=>i.id===attackerId);
+  if (!source || !creatureCanReact(source)) throw new Error("Reazione non disponibile.");
+  const profile=getInitiativeCard(source);
+  const feature=getClassFeatureDefinition(GLORIOUS);
+  const reaction=classFeatureReactionSpend(feature,source,state);
+  if (!reaction.applies || reaction.alreadyUsed) throw new Error("Reazione non disponibile.");
+  const operationId=classFeatureStateOperationId("defense");
+  const result=resolveGloryDefense({source,target,attacker,
+    grid:{range:reactionDistanceFunction({dpi,scale}),melee:reactionDistanceFunction({dpi,scale,squares:true})},
+    turn:state,operationId,total,ignoreCover});
+  if (result.counter) reaction.operations[0].instanceIds={[sourceId]:result.counter.requestId};
+  const pool=getClassFeatureResourcePool(GLORIOUS+"-usi");
+  const mutation=await runEffectsMutation([{type:"class-feature:adjust-resource",operationId,sourceId,pool,
+    characterBuild:profile.characterBuild,abilityModifiers:profile.abilityModifiers,adjustment:{delta:-1},requireAvailable:true},
+    ...reaction.operations],{sceneEpoch,kind:"class-feature",label:result.message,targetIds:[sourceId],
+    sceneMetadataPreconditions:["round","current","order"].map(field=>({key:STATE_KEY,field,value:state[field]}))});
+  requireClassFeatureStateMutation(mutation,operationId);
+  await refreshConditionLabels([sourceId]);
+  return result;
 }
 
 export async function beastTailReaction(sourceId,attackerId,roll,total=null) {

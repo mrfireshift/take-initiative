@@ -86,7 +86,7 @@ export const REACTION_TRIGGER_CATALOG = Object.freeze([
   feature({ id: "glorious-defense", label: "Difesa Gloriosa", featureIds: ["paladino-giuramento-di-gloria-difesa-gloriosa"],
     triggers: ["hit"], timing: "before", protects: "self-or-ally", rangeMeters: 3, filters: { attackRoll: true }, lot: "R3a",
     effect: { kind: "ac-bonus", ability: "cha" }, short: "+ Car alla CA",
-    rule: "Lui o una creatura entro 3 m colpita: + modificatore di Carisma alla CA; se l'attacco manca, un attacco con arma contro l'attaccante." }),
+    rule: "Tu o una creatura visibile entro 3 m. Aggiungi Carisma alla CA contro il colpo, minimo +1. Se manca puoi attaccare con un’arma in portata." }),
   feature({ id:"interception",label:"Intercettazione",featureIds:["guerriero-stile-di-combattimento-interception","paladino-stile-di-combattimento-interception",
     "talento-rudimenti-da-guerriero-interception"],triggers:["hit"],timing:"before",rangeMeters:1.5,targetsHitCreature:true,
     filters:{attackRoll:true},lot:"R3b",flow:"modifier",effect:{kind:"reduce",dice:"1d10",proficiency:true},

@@ -5,6 +5,7 @@ import { WAILS, wailsInRange } from "./phantom.js";
 import { STRIKE } from "./psiWarrior.js";
 import { coordinated, storm, checkAnimalStrike } from "./revisedAnimalTurn.js";
 import { hordeDistance } from "./rangerHunter.js";
+import { checkGloryCounter } from "./gloriousDefense.js";
 import { INSPIRING } from "./paladinGlory.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import { beastAttack, naturalAttack } from "./beastForm.js";
@@ -32,7 +33,7 @@ import { pcAttackBreathAction, pcAttackResolvedAction, pcAttackOutcomesFor } fro
 import { PC_ATTACK_BREATH_PREFIX } from "./pcAttackBreathId.js";
 import { getInitiativeCard, saveInitiativeCard } from "./initiativeCards.js";
 import { findQuickAction } from "./quickActionsCore.js";
-import { isBossActionCreature } from "./bossActionExecutionCore.js";
+import { bossMetadataSnapshot, isBossActionCreature } from "./bossActionExecutionCore.js";
 import { bossActionTargets } from "./bossActionsViewCore.js";
 import { postBossDamage, quietReads } from "./bossActionExecution.js";
 import { buildPcAttackAreaMutation, buildPcAttackMutation, buildPcAttackQuiveringPalmMutation, pcAttackAction, pcAttackMagicToggleable, pcAttackNearbyIds,
@@ -390,7 +391,16 @@ export function createPcAttackRuntime({
       }
       if(!scope.isCurrent()) throw new Error("Scena cambiata: riapri l'attacco.");
       const attackInstanceId=request.attackInstanceId || newId();
-      const decisionKey=JSON.stringify({sourceId,actionId,targetId,outcome:request.outcome || "",
+      if (request.gloryCounter) {
+        const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
+        if (!scope.isCurrent()) throw new Error("Scena cambiata.");
+        if (request.monkMode || request.spellId || request.attackMode || request.useReaction || request.vigilant || request.weaponCantrip)
+          throw new Error("Difesa Gloriosa consente un solo attacco con arma.");
+        checkGloryCounter({source:scope.item,attacker:targetItem,action,
+          grid:{range:reactionDistanceFunction({dpi,scale}),melee:reactionDistanceFunction({dpi,scale,squares:true})},
+          turn:scope.turnState,counter:request.gloryCounter,attackInstanceId});
+      }
+      const decisionKey=JSON.stringify({sourceId,actionId,targetId,outcome:request.outcome || "",gloryCounter:request.gloryCounter,
         componentAmounts:Object.entries(request.componentAmounts || {}).sort(([a],[b])=>a.localeCompare(b)),
         ignoredDefenses:request.ignoredDefenses ?? null,expectedDefenses:request.expectedDefenses ?? null,
         riders:request.riders ?? null,extras:request.extras ?? null,spellId:request.spellId || "",
@@ -503,6 +513,12 @@ export function createPcAttackRuntime({
           const move=getPcAttackActivation(entry.id);
           return move?.group==="manovra" && move.requires?.reaction;
         });
+        if (request.gloryCounter) {
+          if (forcedReaction) throw new Error("La reazione è già stata usata per Difesa Gloriosa.");
+          const fields=plan.options.metadataPatches.find(p=>p.id===sourceId).fields;
+          fields.conditions ??= {mode:"assert",expected:bossMetadataSnapshot(scope.item.metadata[ID+"/meta"],"conditions")};
+          plan.options.sceneMetadataPreconditions=["round","current","order"].map(field=>({key:ID+"/state",field,value:scope.turnState[field]}));
+        }
         const counter=request.monkMode==="slayer-counter";
         const vengeance=request.monkMode==="soul-vengeance";
         const retaliation=vengeance || ["retaliation","giant-killer"].includes(request.monkMode);

@@ -193,3 +193,11 @@ Le [opzioni di classe 2014](https://dnd5e.wikidot.com/paladin) si scelgono separ
 - Aura di Alacrità aumenta sempre di 3 m la velocità a piedi del Paladino. Con l’aura attiva sulla mappa, l’alleato deve iniziare il turno entro 1,5 m, o 3 m dal 18°, da una fonte non incapacitata. Uscire non toglie il beneficio in corso. Entrare a turno iniziato non lo concede. Più aure omonime non si sommano.
 
 [Prove dei privilegi](../../test/paladinGlory.test.js) e [dell’attacco](../../test/pcAttackExecutionIntegration.test.js).
+
+## P9b · Difesa Gloriosa
+
+Dal 15° livello, [Difesa Gloriosa](https://dnd5e.wikidot.com/paladin:glory) protegge il Paladino o una creatura visibile entro 3 m, anche neutrale. L’avviso esclude il critico. Il bonus alla CA e gli usi per riposo lungo hanno minimo 1. La CA della scheda non cambia. Attacchi riusa il d20 già risolto. Con dadi fisici il GM può indicare il totale oppure scegliere l’esito. Se la CA non si può determinare, decide il tavolo.
+
+Dopo la registrazione di un mancato, Attacchi e Boss offrono l’attacco con un’arma in portata. L’apertura mantiene il bersaglio e la stessa reazione. Il comando verifica di nuovo turno, identità della reazione, arma e distanza. Senza gittata in una vecchia scheda, il tavolo controlla la portata. Se la difesa si risolve a voce si può registrare la sola spesa.
+
+[Avviso](../../test/reactionPrompt.test.js) e [sequenza completa con Annulla](../../test/pcAttackExecutionIntegration.test.js).

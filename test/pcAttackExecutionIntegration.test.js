@@ -566,6 +566,54 @@ test("Maneuvering Attack: the ally chosen gets «No AdO: <target>» and its reac
   assert.equal(meta("ghoul").hp, 30);
 });
 
+test("P9b · Difesa Gloriosa protegge anche una creatura neutrale, lega l’attacco alla reazione e supporta Annulla",async()=>{
+  const {gloriousDefense}=await import("../src/classFeatureRuntime.js");
+  const {GLORIOUS}=await import("../src/paladinGlory.js");
+  const state=sceneMetadata["com.thebigpicture.initiative/state"];
+  state.current=1;
+  Object.assign(meta("aria").initiativeCard,{characterBuild:[{classId:"paladino",level:15,subclassId:"paladino-giuramento-di-gloria"}],
+    abilityModifiers:{cha:-1},armorClass:18});
+  sceneItems.push({id:"third",type:"IMAGE",layer:"CHARACTER",name:"N",position:{x:300,y:0},
+    metadata:{[META_KEY]:{attitude:"neutral",hp:20,hpMax:20,initiativeCard:{armorClass:16}}}});
+  const defend=(total=16)=>gloriousDefense("aria",{protectedId:"third",attackerId:"ghoul",total});
+  await assert.rejects(defend(),/entro 3 m/);
+  sceneItems[2].position.x=200;
+  const {missed,counter,message}=await defend();
+  assert.equal(missed,true);
+  assert.match(message,/CA 16 → 17/);
+  assert.equal(meta("third").initiativeCard.armorClass,16);
+  assert.equal(meta("aria").classFeatureState.resources[GLORIOUS+"-usi"].current,0);
+  assert.equal(counter.targetId,"ghoul");
+  assert.equal(counter.actionId,sword.id);
+  assert.equal(meta("aria").conditions.instances.find(c=>c.condition==="Reazione usata")?.id,counter.requestId);
+  await assert.rejects(defend(),/Reazione/);
+  const strike=()=>attack({gloryCounter:counter,attackInstanceId:counter.requestId});
+  const old=sceneItems[1].position;
+  sceneItems[1].position={x:300,y:0};
+  await assert.rejects(strike(),/in portata/);
+  sceneItems[1].position=old;
+  await assert.rejects(attack({gloryCounter:counter,attackInstanceId:counter.requestId,targetId:"third"}),/più disponibile/);
+  const key="com.thebigpicture.initiative/state";
+  sceneMetadata[key]={...state,current:0};
+  await assert.rejects(strike(),/più disponibile/);
+  sceneMetadata[key]=state;
+  await strike();
+  assert.equal((await strike()).duplicate,true);
+  assert.equal(meta("ghoul").hp,13);
+  assert.equal(meta("aria").conditions.instances.filter(c=>c.condition==="Reazione usata").length,1);
+  assert.equal(meta("aria").classFeatureState.resources[GLORIOUS+"-usi"].current,0);
+  const undo=async()=>history.undoHistoryThrough((await history.getHistoryEntries()).at(-1).id,{sceneEpoch:currentSceneEpoch()});
+  await undo();
+  assert.equal(meta("ghoul").hp,30);
+  assert.equal(meta("aria").conditions.instances.length,1);
+  await undo();
+  assert.ok(!meta("aria").conditions?.instances?.length);
+  assert.ok(!meta("aria").classFeatureState?.resources?.[GLORIOUS+"-usi"]);
+  await assert.rejects(strike(),/più disponibile/);
+  const hit=await defend(17);
+  assert.ok(!hit.missed && !hit.counter);
+});
+
 test("P9a · danno prima dei PF temporanei, raggio e azione bonus di Punizione Ispiratrice",async()=>{
   runtime=createPcAttackRuntime({api:sdk,emitVisual:async()=>({sent:false}),postDamage:async()=>[],postTempHp:async()=>{}});
   const oath="paladino-giuramento-di-gloria";

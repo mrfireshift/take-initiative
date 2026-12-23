@@ -107,6 +107,7 @@ import { isEpicActionId, isLairId, splitParagonId } from "./initiativeSelectionP
 import { requestSpellAreaPlacement, cancelSpellAreaPlacementRequest, createSpellAreaPlacementRequestId } from "./spellAreaPlacementClient.js";
 import { MIRROR_IMAGE_DESTROY_ACTION_ID, mirrorImageNotice, mirrorImageShortNotice, mirrorImageState } from "./mirrorImageCore.js";
 import { renderAttackReactions } from "./attackReactionsView.js";
+import { offerGloryCounter } from "./gloriousDefense.js";
 import { reactionMissVisual, showMissVisual } from "./reactionMissVisual.js";
 import { REACTION_PROMPT_CONSOLE_HINT, createReactionPrompt, reactionPromptEffectText, reactionVisualTargetIds } from "./reactionPromptView.js";
 import { reactionTriggerEntry } from "./reactionTriggerCatalog.js";
@@ -339,7 +340,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   const params=new URLSearchParams(globalThis.location?.search || "");
   const counter=params.get("counter") && params.get("requestId") ? {
-    targetId:params.get("counter"),sourceId:params.get("source"),requestId:params.get("requestId"),turn:params.get("turn")
+    targetId:params.get("counter"),sourceId:params.get("source"),requestId:params.get("requestId"),turn:params.get("turn"),glory:params.get("glory")==="1"
   } : null;
   const popoverId=counter ? PC_ATTACK_POPOVER_ID+"/"+counter.requestId : PC_ATTACK_POPOVER_ID;
   if (counter) {
@@ -991,7 +992,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const card=attackerCard(), action=rawAttack(), item=presentation?.item, turn=presentation?.turnState;
     const order=item?.metadata?.[META_KEY]?.pcAttackState?.monkTurn;
     const beast=order?.turnKey===currentInitiativeTurnKey(turn) && order?.beastOrder?.kind==="attack";
-    box.hidden=!draft || !action || !!(action.source || action.save || action.mode || action.spell || action.cantrip)
+    box.hidden=!!counter?.glory || !draft || !action || !!(action.source || action.save || action.mode || action.spell || action.cantrip)
       || !(beast || canCountAttacks(card) || beastHas(item?.metadata?.[META_KEY],COORDINATED) || beastHas(item?.metadata?.[META_KEY],STORM_UA));
     if(box.hidden)return;
     const monk=card.characterBuild?.some(c=>c.classId==="monaco");
@@ -1000,7 +1001,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       draft.monkMode=choices.find(c=>["attack","distant","surge","distant-surge"].includes(c.id))?.id;
     }
     if (draft.monkMode===undefined && beast && choices.some(c=>c.id==="companion")) draft.monkMode="companion";
-    if(counter && choices.some(c=>c.id==="slayer-counter")) draft.monkMode="slayer-counter";
+    if(counter && !counter.glory && choices.some(c=>c.id==="slayer-counter")) draft.monkMode="slayer-counter";
     if(swornTarget && draft.targetId===swornTarget && choices.some(c=>c.id==="soul-vengeance")) {
       draft.monkMode="soul-vengeance";
       swornTarget="";
@@ -3249,6 +3250,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(!hit && outcome!=="failed" && outcome!=="passed" && outcome!=="miss") return null;
     const attack=resolved(),range=attack?.range==="melee"?"melee":attack?.range==="ranged"?"ranged":"";
     const base={attackerId:presentation.item?.id || sourceId,targetIds:[draft.targetId],range,reachFeet:attack?.reachFeet,weaponAttack:rangedWeapon(attack),attackRoll:pcAttackOutcomesFor(attack).includes("miss"),
+      ...(draft.naturalHit?.id===draft.targetId && draft.naturalHit.actionId===actionId?{attackTotal:draft.naturalHit.total}:{}),
+      ignoreCover:ignoresAttackCover(attack,presentation.item),
       critical:outcome==="critical",damageTypes:(typedAttack()?.components || []).map(component=>component.type)};
     // Lot R3c: a miss allows the reactions after it (Riposte), shown once Registra is applied.
     if(outcome==="miss") return [{...base,trigger:"miss"}];
@@ -3376,12 +3379,21 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       if (candidate.reactionId==="shadowy-dodge" && (!draft || draft.targetId!==candidate.reactorId || draft.outcome))
         throw new Error("Bersaglio cambiato o esito già noto.");
       const pendingAttack=draft;
+      const defense=candidate.reactionId==="glorious-defense";
+      if (defense && (draft?.targetId!==candidate.protectedId || draft?.outcome!=="hit"))
+        throw new Error("Il bersaglio o l’esito di Difesa Gloriosa è cambiato.");
       const result=await useReactionFeature({sourceId:candidate.reactorId,featureId:candidate.featureId,
         monster:candidate.source==="monster",label:candidate.label,visualTargetIds:reactionVisualTargetIds(candidate,sourceId),
+        ...(defense?{glory:{protectedId:candidate.protectedId,attackerId:sourceId,total:candidate.attackTotal ?? null,
+          ignoreCover:candidate.ignoreCover===true}}:{}),
         tailRoll:candidate.tailRoll,tailTotal:draft?.outcome==="critical"?null:candidate.tailTotal,
         stormChoice:candidate.stormChoice,stormSave:candidate.stormSave,
         violentDamage:candidate.violentDamage,violentSave:candidate.violentSave});
       if(!result.ok){setStatus(result.message,"error");return;}
+      if (defense && (draft!==pendingAttack || draft?.targetId!==candidate.protectedId || draft?.outcome!=="hit")) {
+        setStatus(result.message+" · Bersaglio o esito cambiato. Verifica al tavolo.","warn");return;
+      }
+      if (defense) draft.gloryCounter=result.counter;
       if (candidate.tailRoll && (draft!==pendingAttack || draft?.targetId!==candidate.reactorId)) {
         setStatus(result.message+" · Bersaglio cambiato, verifica l’esito.","warn");return;
       }
@@ -3393,6 +3405,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const downgrade=reactionTriggerEntry(candidate.reactionId)?.effect?.kind==="downgrade-critical" && draft?.outcome==="critical";
       if(downgrade){if(draft.assassin)draft.assassin.negated=true;draft.outcome="hit";renderOutcomes();renderDamage();updateWoven();updateRiders();updateActivations();renderState();}
       // After the damage or the miss (lot R3c): the rule, its dice and save are rolled at the table.
+      if (defense) {setStatus(candidate.reactorName+" · "+result.message,"ok");return;}
       const said=candidate.tailRoll || candidate.stormChoice || candidate.violentSave?result.message:downgrade?"Il critico diventa Colpito.":candidate.timing==="after"?candidate.rule:`${reactionPromptEffectText(candidate,reactionPromptContext().items)}.`;
       setStatus(`${candidate.reactorName} · ${candidate.label}: reazione segnata. ${said}`,"ok");
     } catch(error) {setStatus(String(error?.message || error),"error");}
@@ -3526,7 +3539,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   const natural=$("natural-roll");
   const extraDie=$("bolster-roll");
-  let dieDraft=null;
+  let dieDraft=null,applyingNatural=null;
   const hasBolster=()=>bolstered(presentation?.item?.metadata?.[META_KEY]?.conditions?.instances);
   const optionalDie=()=>hasBolster() ? extraDie?.value : "";
   extraDie?.addEventListener("input",()=>renderTargetFacts());
@@ -3544,7 +3557,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         ? "Verifica CA e bonus e scegli l’esito." : "Indica un d20 da 1 a 20.";
       return;
     }
-    outcomes.querySelector('[data-outcome="'+outcome+'"]')?.click();
+    const hit=outcome==="hit"?{id:draft.targetId,actionId,total:Number(natural.value)+bolsteredTotal(pcAttackRollBonus(resolved(),attackerCard()),optionalDie())}:null;
+    applyingNatural=hit;
+    try {outcomes.querySelector('[data-outcome="'+outcome+'"]')?.click();}
+    finally {applyingNatural=null;}
     natural.value="";
     if (extraDie) extraDie.value="";
     $("natural-note").textContent="";
@@ -3626,6 +3642,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const button=node("button",outcomeButtonLabel(outcome));button.type="button";button.dataset.outcome=outcome;
       button.setAttribute("aria-pressed",String(draft.outcome===outcome));button.disabled=busy;
       button.addEventListener("click",()=>{
+        draft.naturalHit=applyingNatural;
         if(outcome!==draft.outcome) delete draft.assassin;
         if(outcome==="critical") delete draft.focus;
         if(outcome!=="hit" && !draft.assassin) delete draft.stroke;
@@ -3783,6 +3800,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // Off turn (another creature's turn, the Lair's, an Epic Action's) an attack is taken with the reaction: a checkbox
   // above Registra, on by default; with the reaction already used, a warning instead (the attack marks nothing).
   function attackReaction() {
+    if (counter?.glory) return null;
     if(["ua-coordinated","retaliation","giant-killer","soul-vengeance","slayer-counter","companion"].includes(draft?.monkMode)) return null;
     if(isMissileReturn(presentation?.action?.id) || samuraiExtraTurn(presentation?.item,presentation?.turnState)) return null;
     if(!presentation || !draft || launching() || isArea() || !isOffTurn(presentation.turnState,sourceId)) return null;
@@ -4359,7 +4377,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     extrasBox.querySelector(`[data-extra-index="${draft.extras.length-1}"] select`)?.focus?.();
   });
   apply.addEventListener("click",()=>perform(async operation=>{
-    if(counter && (counter.sourceId!==sourceId || counter.targetId!==draft?.targetId || isArea() ||
+    if (counter?.glory && (counter.sourceId!==sourceId || counter.targetId!==draft?.targetId || isArea() ||
+        counter.turn!==currentInitiativeTurnKey(presentation?.turnState)))
+      throw new Error("Scegli un’arma e l’attaccante di Difesa Gloriosa nello stesso turno.");
+    if(counter && !counter.glory && (counter.sourceId!==sourceId || counter.targetId!==draft?.targetId || isArea() ||
         draft?.monkMode!=="slayer-counter" || counter.turn!==currentInitiativeTurnKey(presentation?.turnState)))
       throw new Error("Scegli un’arma e la preda che ha imposto il TS nello stesso turno.");
     if(isArea()) {
@@ -4420,7 +4441,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       ...(draft.avenger?{avenger:true}:{}),
       ...(draft.vigilant?{vigilant:true}:useReaction && attackReaction()?.used===false?{useReaction:true}:{}),
       ...(activeDamageReactions().length?{damageReactions:activeDamageReactions().map(damageReactionRequest)}:{}),
-      attackInstanceId:draft.attackInstanceId,sceneIdentity:presentation.sceneIdentity};
+      ...(counter?.glory?{gloryCounter:counter}:{}),
+      attackInstanceId:counter?.glory?counter.requestId:draft.attackInstanceId,sceneIdentity:presentation.sceneIdentity};
     // Lot R3b: a reduction without its amount (or Canzone di Difesa without its slot) is not registered.
     const missingReaction=activeDamageReactions().find(damageReactionMissing);
     if(missingReaction) throw new Error(`Scrivi ${Number.isInteger(reactionTriggerEntry(missingReaction.reactionId)?.effect?.perSlotLevel)?"lo slot":"la riduzione"} di ${missingReaction.label} (${missingReaction.reactorName}), o toglila.`);
@@ -4483,9 +4505,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         if (drawing===requestId) {drawing="";renderMinimized();await foldConsole(false,height);}
       }
     }
-    const missVisual=draft.missVisual;
+    const missVisual=draft.missVisual,gloryCounter=draft.gloryCounter;
     const result=await runtime.executePcAttack(request);
     if(!lifecycle.isCurrent(operation)) return;
+    if(counter?.glory) {closeConsole(false);return;}
     if(counter && result.counterSave) {
       await api.broadcast.sendMessage(COUNTER_CHANNEL,{...counter,result:result.counterSave},{destination:"LOCAL"});
       closeConsole(false);
@@ -4500,6 +4523,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       ...(result.reaction?.spent || result.reaction?.readied
       ?[result.reaction.readied?(result.reaction.spent?"Reazione segnata: azione preparata innescata.":"Azione preparata innescata."):"Reazione segnata."]:[]),
       ...(result.followUps || []),...(result.warnings || [])].join("\n"),"ok");
+    offerGloryCounter(status,gloryCounter,{attackerId:sourceId,targetId:request.targetId,
+      outcome:request.outcome,duplicate:result.duplicate},documentRef,async claim=>(await import("./pcAttackLauncher.js")).openCounterAttack(claim));
     if (result.forcedAttack) {
       const victim=result.forcedAttack;
       const button=node("button","Attacca con "+(victim.name || "il bersaglio")+" · mischia");

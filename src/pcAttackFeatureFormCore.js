@@ -33,6 +33,7 @@ import {
 import { activationVisualHint, featureVisualElements, featureVisualHint, isManualFeatureVisual } from "./featureScores.js";
 import { damageTypeLabel } from "./damageDefensesCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
+import { GLORIOUS } from "./paladinGlory.js";
 import { isReactionClassFeature } from "./reactionTrackerCore.js";
 import { transformationTemplateOf } from "./transformationFormsCore.js";
 import { PC_TURN_ACTION_VIAS, pcNoOpportunitySpec, pcTurnActionViaKinds, pcTurnActionViaNote } from "./pcAttackTurnActionViaCore.js";
@@ -296,6 +297,9 @@ export function pcAttackFeatureForm(feature, state = {}, { canCamouflage=false, 
   const targeting = classFeatureTargeting(feature, characterBuild);
   const selectionTargets = targeting.mode === "single-target";
 
+  if (feature.id===GLORIOUS) return {kind:"activate",label:"Registra uso al tavolo",fields:[],call:"activateClassFeature",
+    disabledReason:reaction.used || reaction.blocked?"Reazione non disponibile.":remaining===0?"Nessun uso rimasto.":"",
+    note:"Spendi la reazione e un uso di Difesa Gloriosa."};
   if (adapter === "wild-magic-surge") {
     return { kind: "wild-magic", fields: [], label: "Tira l'Impulso", note: "Scrivi il d100: il motore applica l'esito dove può." };
   }

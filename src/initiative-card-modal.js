@@ -189,7 +189,8 @@ import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { primalForms } from "./rangerPrimalBeast.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
 import { monkBonusPlan } from "./monkTurn.js";
-import { INSPIRING } from "./paladinGlory.js";
+import { creatureCanReact } from "./reactionCandidatesCore.js";
+import { INSPIRING, ALACRITY, ATHLETE, GLORIOUS } from "./paladinGlory.js";
 import { BLESSED, blessedCantrips, clericCantrips, HARNESS, recoverableSlots } from "./paladinOptions.js";
 import { CONQUERING } from "./paladinConquest.js";
 import { ABJURE } from "./paladinVengeance.js";
@@ -3109,6 +3110,11 @@ function buildTransformationConsoleControl(feature) {
 }
 
 function buildResourceOnlyControls(feature) {
+  if (feature.id===GLORIOUS) {
+    if (!creatureCanReact(item) || !(classFeatureResourceRemaining(feature)>0)) return null;
+    return classFeatureButton("Registra uso al tavolo","Spendi la reazione e un uso di Difesa Gloriosa.",
+      ()=>activateClassFeature({sourceId:item.id,featureId:GLORIOUS}),"Difesa Gloriosa registrata.");
+  }
   if (feature.id===HUNTER_SENSE) {
     const controls=document.createElement("div"),label=document.createElement("label");
     const shield=document.createElement("input");
@@ -4111,6 +4117,10 @@ function renderClassFeatures() {
         const intervention = [PROTECT, INVEST, REBUKE].includes(invocationRuleId(feature));
         // Keep rule text and the short operational hint in one place. Only live state belongs in the heading.
         const automaticOath = {
+          [ALACRITY]:"Velocità a piedi +3 m. Con l’aura attiva, anche gli alleati che iniziano il turno nell’area ottengono il beneficio fino a fine turno, salvo tua incapacità.",
+          [ATHLETE]:"Per 10 minuti hai vantaggio in Atletica e Acrobazia, raddoppi i pesi che puoi muovere e salti 3 m in più spendendo il normale movimento.",
+          [GLORIOUS]:"Contro un colpo su di te o su una creatura visibile entro 3 m, aggiungi Carisma alla CA, minimo +1. Se il colpo manca puoi attaccare con un’arma in portata."
+        }[feature.id] || {
           "inspiring-smite":"In Attacchi, dopo i danni di Punizione Divina, distribuisci 2d8 + livello da Paladino PF temporanei entro 9 m. Costa l’azione bonus e un uso di Incanalare Divinità.",
           emissary:"Resistenza ai danni delle altre creature. Chi ti colpisce subisce metà dei danni ricevuti come danni radiosi. Se attacchi, lanci un incantesimo su una creatura o le infliggi altri danni, perdi entrambi i benefici verso di lei fino al riposo lungo.",
           "protective-spirit":"A fine turno, sotto metà dei PF e senza incapacità, recuperi 1d6 + metà del livello da Paladino.",

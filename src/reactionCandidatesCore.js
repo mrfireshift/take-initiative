@@ -86,6 +86,8 @@ export function normalizeReactionEvent(event = {}) {
     attackRoll: event?.attackRoll === true,
     ...(event?.advantage===true ? {advantage:true} : {}),
     ...(event?.weaponAttack === false || event?.spellId ? { weaponAttack: false } : {}),
+    ...(Number.isInteger(event?.attackTotal)?{attackTotal:event.attackTotal}:{}),
+    ...(event?.ignoreCover?{ignoreCover:true}:{}),
     critical: event?.critical === true,
     damageTypes: Array.from(new Set((Array.isArray(event?.damageTypes) ? event.damageTypes : []).map((type) => text(type, 40)).filter(Boolean))),
     casterId: baseId(event?.casterId),
@@ -233,6 +235,8 @@ function protectedTargets(entry, reactor, attacker, targets, distance) {
     const level=metaOf(reactor).initiativeCard?.characterBuild?.find(c=>c.classId==="paladino")?.level;
     return targets.filter(t=>t.id!==reactor.id && within(distance,reactor,t,level>=18?9:3)===true);
   }
+  if (entry.id==="glorious-defense") return targets.filter(target=>target.id===reactor.id ||
+    (canSeeForDodge(reactor) && within(distance,reactor,target,3)===true));
   if (entry.id==="spirit-shield") return targets.filter(target=>target.id!==reactor.id && within(distance,reactor,target,9)===true);
   if (["cloud-rune","runic-shield","protective-field"].includes(entry.id))
     return targets.filter(target=>target.id===reactor.id ? entry.id!=="runic-shield"
@@ -345,6 +349,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
       if (isReactionPromptMuted(opts, actorKey, entry.id)) continue;
       if (entry.id==="unstable-backlash" && !hasRagingSurge(metaOf(reactor))) continue;
       if (entry.id==="deflect-energy" && !astralState(reactor,state?.round).body) continue;
+      if (entry.id==="glorious-defense" && value.critical) continue;
       if (entry.id==="uncanny-dodge" && !canSeeForDodge(reactor)) continue;
       if (entry.id==="spirit-shield" && hasCondition(reactor,"Accecato")) continue;
       if (entry.id === "sun-shield" && hasCondition(reactor,"Scudo Solare spento")) continue;
@@ -425,6 +430,7 @@ export function reactionCandidates(event, { items = [], state = null, options = 
         result.candidates.push({
           key: `${baseId(reactor.id)}::${entry.id}${target ? `::${target.id}` : ""}`,
           reactionId: entry.id,
+          ...(entry.id==="glorious-defense"?{attackerId:attacker?.id,attackTotal:value.attackTotal,ignoreCover:value.ignoreCover}:{}),
           label: monsterReaction && entry.effect?.kind === "other" ? monsterReaction.name : entry.label,
           source: entry.source,
           timing: entry.timing,

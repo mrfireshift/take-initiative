@@ -76,6 +76,10 @@ export const reactionVisualTargetIds = (candidate, attackerId = "") => (guardsFe
   ? [candidate.protectedId || candidate.reactorId, attackerId].filter(Boolean)
   : candidate?.targetIds?.length ? [...candidate.targetIds] : [candidate?.protectedId || candidate?.reactorId].filter(Boolean));
 
+import { gloryAC } from "./gloriousDefense.js";
+const defenseAC=(candidate,items)=>gloryAC(items.find(i=>i.id===candidate.reactorId),items.find(i=>i.id===candidate.protectedId),
+  candidate.attackerId,candidate.ignoreCover);
+
 export function reactionPromptEffectText(candidate, items = []) {
   const short = String(candidate?.short || "");
   // Absorb Elements: the type of this damage («fuoco», the spell's own choice id, is also its Italian label).
@@ -85,9 +89,10 @@ export function reactionPromptEffectText(candidate, items = []) {
   // On another creature (Glorious Defense, Warding Maneuver, Sentinel at Death's Door): whose AC it is.
   const onAlly = candidate?.protectedId && candidate.protectedId !== candidate.reactorId ? ` su ${candidate.protectedName}` : "";
   if (effect.kind === "ac-bonus") {
-    const ac = Math.floor(Number(cardOf(items, candidate.protectedId || candidate.reactorId).armorClass));
+    const glory=candidate.reactionId==="glorious-defense"?defenseAC(candidate,items):null;
+    const ac = glory?glory.ac:Math.floor(Number(cardOf(items, candidate.protectedId || candidate.reactorId).armorClass));
     // Defensive Duelist (lot F6-1 of docs/STUDIO_TALENTI.md): the reactor's proficiency bonus, from its level.
-    const fixed = Number.isInteger(effect.amount) ? effect.amount : Number.isInteger(candidate?.amount) ? candidate.amount
+    const fixed = glory?glory.bonus:Number.isInteger(effect.amount) ? effect.amount : Number.isInteger(candidate?.amount) ? candidate.amount
       : effect.proficiency ? proficiencyBonusForLevel(totalCharacterLevel(cardOf(items, candidate.reactorId).characterBuild))
         : effect.ability ? abilityModifier(cardOf(items, candidate.reactorId).abilityModifiers, effect.ability) : null;
     if (candidate.reactionId==="beast-tail") return "Attaccante visibile entro 3 m · d8 alla CA. Con il totale del tiro per colpire verifica anche l’esito.";
@@ -243,7 +248,7 @@ export function createReactionPrompt(box, {
     if (answersFor !== shown.signature) { answers.clear(); answersFor = shown.signature; }
     // The hint may follow the console's button (Registra, or Prepara for a readied spell): a function is read at each draw.
     const hint = typeof ignoreHint === "function" ? String(ignoreHint() || "") : String(ignoreHint || "");
-    const signature = JSON.stringify([shown.phase, shown.signature, shown.list.map((candidate) => [candidate.key, reactionPromptEffectText(candidate, shown.items),candidate.redirectTargets]), busy,
+    const signature = JSON.stringify([shown.phase, shown.signature, shown.list.map((candidate) => [candidate.key,reactionPromptEffectText(candidate,shown.items),candidate.redirectTargets,candidate.attackTotal]), busy,
       [...answers.values()].map((answer) => [answer.key, answer.choice]), hint]);
     if (signature === domSignature) return;
     domSignature = signature;
@@ -300,6 +305,12 @@ export function createReactionPrompt(box, {
         useButton.disabled=true;
         tail.addEventListener("change",()=>{useButton.disabled=busy || !tail.value;});
       }
+      const glory=candidate.reactionId==="glorious-defense";
+      if (glory && !Number.isInteger(candidate.attackTotal) && defenseAC(candidate,shown.items).ac) {
+        total=element("input");
+        total.type="number";total.placeholder="Totale per colpire (facoltativo)";
+        total.setAttribute?.("aria-label",total.placeholder);
+      }
       let stormSave=null;
       if (candidate.stormChoice || candidate.violentDamage) {
         stormSave=element("select");
@@ -313,6 +324,7 @@ export function createReactionPrompt(box, {
         stormSave.addEventListener("change",()=>{useButton.disabled=busy || !stormSave.value;});
       }
       useButton.addEventListener("click", () => { void use(tail ? {...candidate,tailRoll:Number(tail.value),tailTotal:total.value===""?null:Number(total.value)}
+        : glory ? {...candidate,attackTotal:total?.value?Number(total.value):candidate.attackTotal ?? null}
         : candidate.violentDamage ? {...candidate,violentSave:stormSave.value}
         : stormSave ? {...candidate,stormSave:stormSave.value}
         : redirect ? {...candidate,redirectId:redirect.value} : candidate); });
@@ -326,7 +338,13 @@ export function createReactionPrompt(box, {
       body.append(text, effect);
       if (redirect) body.append(redirect);
       if (stormSave) body.append(stormSave);
-      if (tail) body.append(tail,total);
+      if (tail) body.append(tail);
+      if (total && glory) {
+        const label=element("label","","damage-reaction");
+        total.placeholder="Totale";
+        label.append(element("span","Tiro per colpire (facoltativo)","reaction-prompt-effect"),total);
+        body.append(label);
+      } else if (total) body.append(total);
       // Lot R6: the player's answer from their screen (Online profile).
       const answer = answers.get(candidate.key);
       if (answer) {
