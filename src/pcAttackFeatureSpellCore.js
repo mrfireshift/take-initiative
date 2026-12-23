@@ -4,11 +4,13 @@ import { ARCANUM, arcanumLevels, chosenArcanum } from "./warlockOptions.js";
 import { spellSlotStatus } from "./spellSlotCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
 import { getSpeciesSpellFeature, speciesSpellActionId, speciesSpellCast, speciesSpellOpenRequest, planSpeciesSpellCost } from "./speciesInnateSpellCore.js";
+import { adeptWarnings } from "./classChoiceCore.js";
+import { featBorrowedWarnings } from "./classFeatureCatalog.js";
 import { spellbookSpell } from "./spellbookCatalog.js";
 
 // The grant is identified by its feature, even when the book contains the same spell.
 function supportsSpell(feature) {
-  return !!feature && !feature.featId && !!getSpeciesSpellFeature(feature.id);
+  return !!feature && !!getSpeciesSpellFeature(feature.id);
 }
 
 export function pcAttackFeatureSpellRequest({sourceId, featureId, spellId, card, resources} = {}) {
@@ -61,9 +63,12 @@ export function pcAttackFeatureSpellForm(feature, {sourceId, card, resources, gr
   const pact = spell.pact && spellSlotStatus(card?.characterBuild, resources).find(row=>row.pact);
   const cost = spell.pact ? "1 uso + slot del Patto"+(pact ? " ("+pact.current+"/"+pact.maximum+")" : "")
     : Number.isInteger(spell.ki) ? spell.ki+" ki"
+    : feature.featId ? (uses ? "Uso del talento" : "A volontà")
     : cast?.psiCost || (spell.rangerFreeCast ? "Uso gratuito" : "senza slot");
+  const adept=feature.featId==="adepto-occulto" && card?.feats?.find(entry=>entry.id===feature.featId);
+  const warnings=adept?[...featBorrowedWarnings(adept,card.characterBuild),...adeptWarnings(adept,card)]:[];
   const total = cast?.total ? "Totale "+cast.total.current+"/"+cast.total.maximum : "";
   const note = [spellbookSpell(spellId).label, cast?.slotLevel ? cast.slotLevel+"°" : "", cost, remaining, total,
-    cast?.abilityLabel, cast?.dc != null && "CD "+cast.dc, feature.id===ARC && "Subito dopo l’azione Attacco"].filter(Boolean).join(" · ");
+    cast?.abilityLabel, cast?.dc != null && "CD "+cast.dc, spell.slots && feature.featId && "Per usare uno slot apri Incantesimi.", ...warnings, feature.id===ARC && "Subito dopo l’azione Attacco"].filter(Boolean).join(" · ");
   return {kind:"feature-spell", label:"Lancia", fields, spellId, self:cast?.self, note, disabledReason:error};
 }

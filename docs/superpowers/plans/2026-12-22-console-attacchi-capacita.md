@@ -640,9 +640,11 @@ Questi due lotti estendono la soluzione alle opzioni collaterali dell’audit. R
 
 **Prove** `featSpells.test.js`, `featChosenSpells.test.js`, `featBorrowedOptions.test.js`.
 
-- [ ] **Prima della modifica** — Per le 207 opzioni individuare almeno un profilo ammesso o documentare perché l’opzione non è selezionabile. Provare lo stesso incantesimo da talento, specie e classe.
-- [ ] **Intervento** — Estendere il percorso di A1–A6 alla fonte talento con ID proprio, caratteristica scelta e costi effettivi. Per Adepto Occulto mantenere i controlli delle suppliche e la riserva corretta.
-- [ ] **Verifica e commit T1** — Le opzioni non scelte restano assenti. Verificare limiti, recupero, identità della fonte e Annulla. Tenere il risultato separato dai 144 lanci di classe e specie.
+- [x] **Prima della modifica** — Per le 207 opzioni individuare almeno un profilo ammesso o documentare perché l’opzione non è selezionabile. Provare lo stesso incantesimo da talento, specie e classe.
+- [x] **Intervento** — Estendere il percorso di A1–A6 alla fonte talento con ID proprio, caratteristica scelta e costi effettivi. Per Adepto Occulto mantenere i controlli delle suppliche e la riserva corretta.
+- [x] **Verifica e commit T1** — Le opzioni non scelte restano assenti. Verificare limiti, recupero, identità della fonte e Annulla. Tenere il risultato separato dai 144 lanci di classe e specie.
+
+**Esito** — Verificati 207 profili su 207 in dieci talenti, compreso lo stesso incantesimo da tre fonti. Nel VTT, chiusura senza addebiti, lancio e Annulla con ripristino dell’uso. Le verifiche di concorrenza emerse in revisione sono incluse nel collaudo di chiusura. Suite Owlbear 8730 superati e 35 saltati. Suite VTT 8738 superati e 27 saltati. Entrambe le build riuscite.
 
 ### T2 · Guaritore · 1 opzione
 

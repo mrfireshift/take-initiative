@@ -619,7 +619,7 @@ export function bootSpellUnifiedPanel(
       if (levels) {
         slot.options = levels.map(entry=>({value:String(entry.slotLevel),label:entry.slotLevel+"° · "+entry.ki+" ki"}));
         slot.value = String(speciesCast.slotLevel);
-      } else if (speciesCast.feature.speciesId || speciesCast.feature.innateSpell.rangerFreeCast || speciesCast.feature.id===CONSULT || speciesCast.psiCost || invocation || Number.isInteger(ki)) {
+      } else if (speciesCast.feature.speciesId || speciesCast.feature.featId || speciesCast.feature.innateSpell.rangerFreeCast || speciesCast.feature.id===CONSULT || speciesCast.psiCost || invocation || Number.isInteger(ki)) {
         slot.options = [{ value: String(speciesCast.slotLevel), label: `${speciesCast.slotLevel}°` }];
         slot.value = String(speciesCast.slotLevel);
       }
@@ -633,6 +633,7 @@ export function bootSpellUnifiedPanel(
           : speciesCast.feature.id===CONSULT ? "Consultare gli Spiriti · Saggezza · senza slot"+uses
           : invocation
           ? [cost + dc + uses, speciesCast.feature.innateSpell.note].filter(Boolean).join(" · ")
+          : speciesCast.feature.featId ? (uses ? "Uso del talento" : "Talento a volontà") + dc + uses
           : `Uso di specie${dc}${uses}` }],
       };
       return;
