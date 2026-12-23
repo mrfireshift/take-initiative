@@ -63,12 +63,12 @@ export function pcAttackFeatureSpellForm(feature, {sourceId, card, resources, gr
   const pact = spell.pact && spellSlotStatus(card?.characterBuild, resources).find(row=>row.pact);
   const cost = spell.pact ? "1 uso + slot del Patto"+(pact ? " ("+pact.current+"/"+pact.maximum+")" : "")
     : Number.isInteger(spell.ki) ? spell.ki+" ki"
-    : feature.featId ? (uses ? "Uso del talento" : "A volontà")
+    : feature.featId ? (uses ? "Uso del talento" : spell.note ? "Senza slot" : "A volontà")
     : cast?.psiCost || (spell.rangerFreeCast ? "Uso gratuito" : "senza slot");
   const adept=feature.featId==="adepto-occulto" && card?.feats?.find(entry=>entry.id===feature.featId);
   const warnings=adept?[...featBorrowedWarnings(adept,card.characterBuild),...adeptWarnings(adept,card)]:[];
   const total = cast?.total ? "Totale "+cast.total.current+"/"+cast.total.maximum : "";
   const note = [spellbookSpell(spellId).label, cast?.slotLevel ? cast.slotLevel+"°" : "", cost, remaining, total,
-    cast?.abilityLabel, cast?.dc != null && "CD "+cast.dc, spell.slots && feature.featId && "Per usare uno slot apri Incantesimi.", ...warnings, feature.id===ARC && "Subito dopo l’azione Attacco"].filter(Boolean).join(" · ");
+    cast?.abilityLabel, cast?.dc != null && "CD "+cast.dc, spell.slots && feature.featId && "Per usare uno slot apri Incantesimi.", adept && spell.note, ...warnings, feature.id===ARC && "Subito dopo l’azione Attacco"].filter(Boolean).join(" · ");
   return {kind:"feature-spell", label:"Lancia", fields, spellId, self:cast?.self, note, disabledReason:error};
 }

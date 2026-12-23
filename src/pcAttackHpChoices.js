@@ -1,4 +1,5 @@
-import { planSpeciesHpTrait, speciesHpTraitAmount, speciesHealDice, speciesReductionRange, speciesReductionHint, reductionBlocker, speciesActionBlocker } from "./speciesHpTraitCore.js";
+import { ID } from "./constants.js";
+import { speciesTargetHitDice, planSpeciesHpTrait, speciesHpTraitAmount, speciesHealDice, speciesReductionRange, speciesReductionHint, reductionBlocker, speciesActionBlocker } from "./speciesHpTraitCore.js";
 import { monkBonusPlan } from "./monkTurn.js";
 import { rageSavePending } from "./hpConditionRulesCore.js";
 import { canDelay, samuraiMarker } from "./samuraiTurn.js";
@@ -7,6 +8,31 @@ import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { RELENTLESS_RAGE_FEATURE_ID, rageSaveDC } from "./classFeatureReminderCore.js";
 import { pcNoOpportunitySpec } from "./pcAttackTurnActionViaCore.js";
 import { choiceForm, endForm, invalid, oneTarget, reactionBlock, selectChoice, spentPool, totalField } from "./pcAttackChoiceFields.js";
+
+// The same roll and target as the sheet. The kit and the per-rest limit stay at the table.
+function healerForm(feature,{item,meta,card,selectedItems=[],creatures=[],turnState}) {
+  const selected=selectedItems[0] || item;
+  const target=selected?.id===item?.id?item:creatures.find(i=>i.id===selected?.id) || selected;
+  const targetMeta=target?.metadata?.[ID+"/meta"] || {};
+  const count=speciesTargetHitDice(targetMeta);
+  const dice=speciesHealDice(feature.hpTrait,card);
+  const fields=[totalField("value","Risultato del "+dice.label,dice.min,dice.max)];
+  if (count===null) fields.push(totalField("hitDice","Dadi Vita massimi del bersaglio",1,40));
+  const check=planSpeciesHpTrait({feature,card,targetMeta,targetName:target?.name,value:dice.min,hitDice:1});
+  const disabledReason=speciesActionBlocker(meta) || (selectedItems.length>1 || !target || target.layer!=="CHARACTER" || target.attachedTo
+    ?oneTarget:check.blocker);
+  return choiceForm("Cura",fields,
+    dice.label+" + "+feature.hpTrait.plus+" + "+(count===null?"Dadi Vita":count+" Dadi Vita")+
+      ". A contatto. Senza selezione curi te stesso. Gestisci al tavolo la borsa e il limite per riposo.",
+    (v,actor,ids)=>{
+      const targetId=ids[0] || actor;
+      if (ids.length>1 || targetId!==target?.id) return invalid("Selezione cambiata. Ricontrolla il bersaglio.");
+      return {fn:"applySpeciesHpTrait",params:{sourceId:actor,featureId:feature.id,targetIds:[targetId],
+        value:Number(v.value),expectedHitDice:count,expectedTurn:currentInitiativeTurnKey(turnState),
+        ...(count===null?{hitDice:Number(v.hitDice)}:{})},done:"Cura applicata."};
+    },{selectionTargets:true,includeSource:true,selfFallback:true,targetLabel:"Destinatario",disabledReason,
+      resetOnTarget:["value","hitDice"],resetOnTurn:["value","hitDice"]});
+}
 
 export function hpChoices(feature,state,context) {
   const {id,hpTrait:spec}=feature;
@@ -37,6 +63,7 @@ export function hpChoices(feature,state,context) {
       (v,actor)=>({fn:"resolveRelentlessRage",args:[actor,v.save,dc],done:"Ira Implacabile risolta."}),
       {hpOffer:feature.name,resetOnTurn:["save"],disabledReason:rageSavePending(meta,pills)?"":"Serve un TS in sospeso a 0 PF durante l’Ira."});
   }
+  if(feature.featId==="guaritore" && spec?.kind==="heal" && spec.plusTargetHitDice) return healerForm(feature,context);
   if(!feature.speciesId || !spec) return null;
   const spent=spentPool(state,id);
   if(spec.kind==="relentless"){

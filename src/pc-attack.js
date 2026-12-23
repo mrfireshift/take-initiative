@@ -2475,6 +2475,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         }
       }
       if(turn!==currentInitiativeTurnKey(presentation.turnState)) throw new Error("Turno cambiato. Ricontrolla la capacità.");
+      if(request.params?.expectedHitDice!==undefined) {
+        await readTargets();
+        if(!current()) return;
+        request.params.sceneEpoch=operation.epoch;
+      }
       if(request.fn==="primevalReport") request.args.push(form.activeId);
       const result=request.portalIds
         ?await detectPortal(actor,api,async params=>{

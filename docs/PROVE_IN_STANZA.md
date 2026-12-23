@@ -2548,3 +2548,12 @@ Fonte: [SMOKE-CHECKLIST-MANUALE.md](audits/SMOKE-CHECKLIST-MANUALE.md), sezioni 
 ### Esito tecnico del VTT · LA-RL-2
 
 Il 07/12, Chrome headless in una stanza temporanea del VTT ha caricato la build del plugin e verificato la migrazione originale–WebP di un token in una scena inattiva. Dopo la conferma, il token conservava i PF correnti, la memoria dei PF e la fazione; l'immagine da ripristinare dopo una trasformazione puntava alla copia con larghezza, altezza, DPI e offset conservati. La versione per Owlbear non riceve la richiesta di sostituzione del VTT. [Piano della libreria](../../take-initiative-vtt/docs/PIANO_LIBRERIA_ASSET.md)
+
+<a id="prove-console-attacchi"></a>
+### Console Attacchi · Capacità e talenti
+
+[Registro e collaudo](superpowers/plans/2026-12-22-console-attacchi-capacita.md#collaudo-della-fase-t)
+
+- [x] **VTT locale, Chrome headless.** Undici percorsi in stanze temporanee, con lancio e annullamento, armi, scelte, cure, mappa, effetti attivi, apertura puntuale della scheda e compagni. Per i talenti provati lancio da fonte propria, annullamento senza spesa, ripristino dell’uso e Guaritore con Dadi Vita automatici o inseriti a mano. La copertura di tutte le 207 opzioni è automatica nei test del catalogo.
+- [ ] **Owlbear, prima della pubblicazione.** Ripetere i percorsi della console in stanza. Verificare che un lancio da un talento con la stessa magia di classe o specie consumi soltanto la fonte scelta. Controllare anche la chiusura senza spesa, lo slot del Patto quando richiesto e Annulla.
+- [ ] **Owlbear e VTT, due finestre.** Con GM e giocatore verificare la sincronizzazione delle barre dopo Guaritore e Annulla, anche con PF temporanei. Cambiare bersaglio prima di confermare e controllare che il tiro precedente non si applichi al nuovo destinatario.

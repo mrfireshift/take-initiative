@@ -58,6 +58,28 @@ export async function probeHp({run,until,page}){
     console.log(json(await run("[snap().hp,snap().tempHp||0,effects().map(c=>c.condition),snap().classFeatureState?.resources]")));
   }
   try{
+    if(process.argv.includes("--healer")){
+      await run(`sdk.scene.items.updateItems(["pg"],([pg])=>{
+        pg.metadata[meta].hp=12;
+        pg.metadata[meta].initiativeCard={characterBuild:[{classId:"guerriero",level:5}],feats:[{id:"guaritore"}]};
+      })`);
+      await run("sdk.player.select(['friend'])");
+      await open("talento-guaritore-cura","Cura");
+      await until("fields().length===2 && box().textContent.includes('Alleato')");
+      await run("fill(0,3);fill(1,8)");
+      await run("sdk.player.select([])");
+      await until("fields().length===1 && fields()[0].value==='' && action().disabled");
+      assert.equal(await run("snap().hp"),12);
+      await run("sdk.player.select(['friend'])");
+      await until("fields().length===2");
+      await apply([3,8],"tokens().find(t=>t.id==='friend').metadata[meta].hp===25 && snap().hp===12",true);
+      await run("sdk.player.select([])");
+      await until("fields().length===1 && box().textContent.includes('5 Dadi Vita')");
+      await apply([4],"snap().hp===25");
+      await close();
+      console.log("T2 · Dadi Vita manuali e automatici, cambio bersaglio e conferma da tastiera.");
+      return;
+    }
     await begin("specie-shifter-mutazione-pelle-bestiale","Attiva",{ancestryId:"pelle-bestiale"});
     await apply([4],"snap().tempHp===25 && balance('specie-shifter-mutazione-usi')===0",true);
     await close();

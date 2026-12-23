@@ -652,23 +652,34 @@ Questi due lotti estendono la soluzione alle opzioni collaterali dell’audit. R
 
 **Prove** `featHealer.test.js`, `speciesHpTraitsIntegration.test.js`.
 
-- [ ] **Prima della modifica** — Verificare bersaglio a contatto, tiro, Dadi Vita letti o richiesti, eventuale limite per bersaglio e uso del kit secondo le regole già presenti.
-- [ ] **Intervento** — Estendere il modulo di C2 con hitDice e il calcolo già definito per Guaritore. Mantenere separata l’azione Stabilizzare.
-- [ ] **Verifica e commit T2** — Confrontare con la scheda a parità di tiro e bersaglio. Controllare che selezione annullata e bersaglio non idoneo lascino PF e risorse invariati.
+- [x] **Prima della modifica** — Verificare bersaglio a contatto, tiro, Dadi Vita letti o richiesti, eventuale limite per bersaglio e uso del kit secondo le regole già presenti.
+- [x] **Intervento** — Estendere il modulo di C2 con hitDice e il calcolo già definito per Guaritore. Mantenere separata l’azione Stabilizzare.
+- [x] **Verifica e commit T2** — Confrontare con la scheda a parità di tiro e bersaglio. Controllare che selezione annullata e bersaglio non idoneo lascino PF e risorse invariati.
+
+**Esito** — Guaritore verificato su PG, mostro, autocura e bersaglio privo di Dadi Vita, con Annulla, bersaglio cambiato, fuori portata e PF temporanei concorrenti. Completati anche il controllo dei rinvii residui e le prove T1 dopo le conferme. Suite Owlbear 8738 superati e 35 saltati. Suite VTT 8746 superati e 27 saltati. Entrambe le build riuscite.
+
+### Collaudo della fase T
+
+- **T1.** Tutte le 207 opzioni hanno almeno un profilo selezionabile. Nessuna esclusa dal catalogo. Il test costruisce un PG per opzione, con il Patto della Catena o del Tomo dove pertinente. I prerequisiti segnalati da Adepto Occulto restano avvisi per il GM. Catene di Carceri e Scrittura Lontana indicano il vincolo sul bersaglio o sul firmatario.
+- **Fonte e costo.** Le opzioni non scelte restano assenti. La fonte di Individuazione del Magico distingue Firbolg, Warlock e Rudimenti da Artefice. Quando è consentito anche il lancio ordinario con slot, questo resta in Incantesimi. Dopo le conferme il pannello ricontrolla talento, CD e riserve. La prova con Scudo sostituito da Allarme durante la conferma della reazione non applica il lancio.
+- **T2.** Guaritore cura a contatto per 1d6 + 4 + Dadi Vita massimi del destinatario. Usa il livello del PG o la formula del mostro importato. Chiede i Dadi Vita solo se mancano. Senza selezione cura il PG stesso. Stabilizzare resta separato. Gli usi della borsa e il vincolo per riposo restano al tavolo come in scheda. Una cura conserva i PF temporanei ricevuti durante l’operazione, anche in autocura.
+- **Registro.** Le 233 voci sono tutte presenti e distinte. I 165 rinvii comprendono 99 origini di specie e 45 di classe per 86 magie distinte. Le 68 osservazioni aggiuntive, le 207 opzioni magiche dei talenti e Guaritore sono conteggi separati. Il test `pcAttackSheetFallback.test.js` confronta il catalogo con 11 rinvii motivati, otto gestioni in scheda e tre configurazioni mancanti di B1 e A8. Nessun aggiornamento automatico della lista.
+- **Integrazione.** Sulla copia locale basata su `b7682a27` il catalogo passa da 1.834 a 1.840 voci. Le sei nuove voci del Paladino sono fuori dal registro. La patch cumulativa combina Difesa Gloriosa con le reazioni e la seconda spinta, conserva il controllo del lancio del Paladino e richiede Punizione Divina solo per Punizione Ispiratrice, senza impedire il morso del Lucertoloide. Nella copia sono passati 921 test mirati per configurazione, le due build e 11 percorsi VTT. Il ramo principale e `ti.lock` non sono stati aggiornati.
+- **Riproduzione.** Nelle copie di prova su Windows le suite usano il lanciatore `test-local-store.mjs` del ramo di sviluppo per rispettare il limite di lunghezza dei comandi. Per la prova del VTT compilare con `npm run build:vtt`, impostare `VTT_DIR` sulla radice del VTT ed eseguire `node scripts/probe-pc-attack-spells.mjs --feats` e `node scripts/probe-pc-attack-spells.mjs --hp --healer`. Vedere anche [Prove in stanza](../../PROVE_IN_STANZA.md#prove-console-attacchi).
 
 <a id="chiusura"></a>
 ## Chiusura e criteri di accettazione
 
 Integrare questi controlli nell’ultimo commit della fase interessata e ripeterli alla chiusura del piano. Le conferme sullo stato finale sono distinte dai conteggi iniziali del registro.
 
-- [ ] **A6** — 99 origini di specie e 45 di classe aprono direttamente Incantesimi. La scheda non si apre lungo il percorso.
-- [ ] **A8** — I quattro casi A7–A8 mantengono le proprie alternative senza addebiti preliminari.
-- [ ] **B3 e C5** — Tutti i 165 ID originari hanno un percorso di gioco senza apertura obbligatoria della scheda quando i prerequisiti sono presenti. Incanalare con selezione vuota richiede una decisione esplicita. Le modifiche ai PF partono da un solo comando riconoscibile.
+- [x] **A6** — 99 origini di specie e 45 di classe aprono direttamente Incantesimi. La scheda non si apre lungo il percorso.
+- [x] **A8** — I quattro casi A7–A8 mantengono le proprie alternative senza addebiti preliminari.
+- [x] **B3 e C5** — Tutti i 165 ID originari hanno un percorso di gioco senza apertura obbligatoria della scheda quando i prerequisiti sono presenti. Incanalare con selezione vuota richiede una decisione esplicita. Le modifiche ai PF partono da un solo comando riconoscibile.
 - [x] **D1–D2** — Coprire anche il limite combinato segnalato fuori dal CSV in `pcAttackExecution.js`. Per due spinte sullo stesso colpo, registrare il colpo una sola volta e offrire la seconda scelta di Adepto Telecinetico sulla mappa dopo la prima. Rileggere la posizione aggiornata. Consentire rinuncia alla seconda spinta senza ripetere attacco, costo o danni. Test in `test/pcAttackExecutionIntegration.test.js`. Contare questa prova come scenario combinato di D2, senza creare un altro ID.
 - [x] **F2** — Le 68 osservazioni aggiuntive sono tutte provate. Verificare separatamente 2 rinvii testuali, 4 opzioni di lancio, 20 casi con dati specifici, 8 sulla mappa, 16 su evento, 10 azioni successive e 8 gestioni in scheda. Per queste ultime provare arrivo sulla voce esatta e ritorno senza perdita del contesto.
-- [ ] **T2** — Rendicontare a parte le 207 opzioni magiche e Guaritore. Provare le opzioni effettivamente selezionabili e indicare quelle escluse dal catalogo per prerequisiti. Non sommare i talenti ai 233 ID.
-- [ ] **Controllo finale** — Confrontare gli ID effettivi col registro, distinguendo eventuali nuove capacità. Aggiungere una prova che segnali ogni nuova voce che ricade su `kind: "sheet"` senza motivazione documentata. Controllare le azioni già dirette, i percorsi originali dalla scheda e dal tracker e il lancio delle magie dei mostri con ricarica. Nessun aggiornamento automatico della lista attesa.
-- [ ] **Rilascio** — Riportare gli esiti delle due suite, delle due build e della prova VTT. Annotare in `docs/PROVE_IN_STANZA.md` i percorsi verificati e quelli rimasti da provare nei due host. Nessuna pubblicazione implicita.
+- [x] **T2** — Rendicontare a parte le 207 opzioni magiche e Guaritore. Provare le opzioni effettivamente selezionabili e indicare quelle escluse dal catalogo per prerequisiti. Non sommare i talenti ai 233 ID.
+- [x] **Controllo finale** — Confrontare gli ID effettivi col registro, distinguendo eventuali nuove capacità. Aggiungere una prova che segnali ogni nuova voce che ricade su `kind: "sheet"` senza motivazione documentata. Controllare le azioni già dirette, i percorsi originali dalla scheda e dal tracker e il lancio delle magie dei mostri con ricarica. Nessun aggiornamento automatico della lista attesa.
+- [x] **Rilascio** — Riportare gli esiti delle due suite, delle due build e della prova VTT. Annotare in `docs/PROVE_IN_STANZA.md` i percorsi verificati e quelli rimasti da provare nei due host. Nessuna pubblicazione implicita.
 
 ### Controllo ripetibile del registro
 

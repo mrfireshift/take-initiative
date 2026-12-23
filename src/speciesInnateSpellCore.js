@@ -180,7 +180,7 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
   if (cast.feature.featId) {
     // A changed choice may reuse the same pool. Check the actual grant before charging it.
     const live=speciesSpellCast({actionId:speciesSpellActionId(cast.feature.id),spellId:cast.spellId,card,resources});
-    if (!live || live.ability!==cast.ability || live.slotLevel!==cast.slotLevel)
+    if (!live || live.ability!==cast.ability || live.dc!==cast.dc || live.slotLevel!==cast.slotLevel)
       return {...nothing,exhausted:true,message:"Talento cambiato. Riapri la capacità."};
     // Do not turn a depleted preview into a fresh use when the caller supplied only the cast.
     if (cast.uses?.current!==0) cast=live;

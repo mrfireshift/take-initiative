@@ -131,7 +131,7 @@ import {
 } from "./groupRestCore.js";
 import { spellbookPreparation } from "./spellbookCatalog.js";
 import { getHistoryEntries } from "./history.js";
-import { planSpeciesHpTrait, SPECIES_HP_TRAIT_KINDS, speciesHpTraitAmount, speciesDamageReview, speciesReductionRange, reductionBlocker, speciesActionBlocker } from "./speciesHpTraitCore.js";
+import { speciesTargetHitDice, planSpeciesHpTrait, SPECIES_HP_TRAIT_KINDS, speciesHpTraitAmount, speciesDamageReview, speciesReductionRange, reductionBlocker, speciesActionBlocker } from "./speciesHpTraitCore.js";
 import { planSpeciesTeleport } from "./speciesTeleportCore.js";
 import { normalizeEffectSaveReminders } from "./effectSaveReminderCore.js";
 import { linkCompanion } from "./rangerCompanionBond.js";
@@ -1423,7 +1423,7 @@ function speciesTraitSpent(feature, profile, beforeState, afterState) {
 // give back the damage just taken, read from the history when nothing changed the HP since (else entered by the GM).
 // Shifting gives its temporary hit points with its pill, in activateClassFeature.
 async function applySpeciesHpTraitResolved({
-  expectedDamage,
+  expectedDamage, expectedHitDice, expectedTurn,
   feature,
   sourceItem,
   profile,
@@ -1449,7 +1449,14 @@ async function applySpeciesHpTraitResolved({
   if (!currentSource || !targetItem) throw classFeatureError("target-required");
   const sourceMeta = currentSource.metadata?.[META_KEY] || {};
   const targetMeta = targetItem.metadata?.[META_KEY] || {};
-  if(feature.speciesId && (spec.kind==="heal" || spec.onHit)){
+  const healer=feature.featId==="guaritore" && spec.plusTargetHitDice;
+  if (healer) {
+    if (await OBR.player.getRole()!=="GM" || !getEnabledClassFeatures(getInitiativeCard(currentSource)).some(f=>f.id===feature.id))
+      throw new Error("Guaritore non disponibile.");
+    if (expectedHitDice!==undefined && expectedHitDice!==speciesTargetHitDice(targetMeta))
+      throw new Error("Dadi Vita cambiati. Ricontrolla il bersaglio.");
+  }
+  if(healer || feature.speciesId && (spec.kind==="heal" || spec.onHit)){
     const reason=speciesActionBlocker(sourceMeta);
     if(reason) throw new Error(reason);
   }
@@ -1483,6 +1490,7 @@ async function applySpeciesHpTraitResolved({
   });
   if (!plan.ok) throw new Error(plan.blocker);
   const turnState = await currentTurnState();
+  if (healer && expectedTurn!==undefined && expectedTurn!==turnState.turnKey) throw new Error("Turno cambiato. Ricontrolla la cura.");
   const instanceId = createInstanceId();
   const beforeState = sourceMeta[CLASS_FEATURE_STATE_FIELD];
   const activation = planClassFeatureActivation({
@@ -1527,7 +1535,7 @@ async function applySpeciesHpTraitResolved({
         itemId: targetId,
         hp: change.afterHP,
         hpMax: change.hpMax,
-        tempHp: change.afterTempHp,
+        ...(!healer ? {tempHp:change.afterTempHp} : {}),
         ...(review && targetMeta.tempHpSource?{tempHpSourceId:targetMeta.tempHpSource}:{}),
         hpIntent: { mode: plan.mode, amount: plan.amount, eventId: instanceId },
         expectedHP: metadataFieldExpectation(targetMeta, "hp"),
@@ -1539,10 +1547,15 @@ async function applySpeciesHpTraitResolved({
       label,
       targetIds: itemIds,
       sceneEpoch: originEpoch,
-      ...(jaws?{sceneMetadataPreconditions:["round","current","order"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
+      ...(jaws || healer && expectedTurn!==undefined?{sceneMetadataPreconditions:["round","current","order"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       metadataPatches: [{
         id: sourceItem.id,
         fields: {
+          ...(healer?{
+            initiativeCard:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"initiativeCard")},
+            conditions:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"conditions")},
+            ...(targetId!==sourceItem.id?{hp:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"hp")}}:{})
+          }:{}),
           ...(jaws?{pcAttackState:{mode:"set",expected:metadataFieldExpectation(sourceMeta,"pcAttackState"),
             value:{...sourceMeta.pcAttackState,version:1,monkTurn:jaws.next}}}:{}),
           ...(review?{tempHp:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"tempHp")},
@@ -1553,7 +1566,10 @@ async function applySpeciesHpTraitResolved({
             expected: metadataFieldExpectation(sourceMeta, CLASS_FEATURE_STATE_FIELD),
           },
         },
-      }],
+      }, ...(healer && targetId!==sourceItem.id?[{id:targetId,fields:{
+        initiativeCard:{mode:"assert",expected:metadataFieldExpectation(targetMeta,"initiativeCard")},
+        conditions:{mode:"assert",expected:metadataFieldExpectation(targetMeta,"conditions")}
+      }}]:[])],
       history: { kind, label, payload: { speciesTrait } },
     },
   );
@@ -1711,7 +1727,7 @@ export async function applySpeciesTeleport({ sourceId, featureId, targetIds = []
 }
 
 export async function applySpeciesHpTrait({
-  expectedDamage,
+  expectedDamage, expectedHitDice, expectedTurn,
   sourceId,
   featureId,
   targetIds,
@@ -1723,7 +1739,7 @@ export async function applySpeciesHpTrait({
 } = {}) {
   const feature = getClassFeatureDefinition(featureId);
   const { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
-  return applySpeciesHpTraitResolved({ feature, sourceItem, profile, targetIds, value, damage, hit, hitDice, sceneEpoch, expectedDamage });
+  return applySpeciesHpTraitResolved({ feature, sourceItem, profile, targetIds, value, damage, hit, hitDice, sceneEpoch, expectedDamage, expectedHitDice, expectedTurn });
 }
 
 // The damage a reduction trait would give back now (read from the history), for the card's controls. Reads only.

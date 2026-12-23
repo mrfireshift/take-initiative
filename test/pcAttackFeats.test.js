@@ -97,3 +97,12 @@ test("T1 · cambio di scelta dopo l’apertura non spende la riserva condivisa",
   assert.equal(cost.operation,null);
   assert.match(cost.message,/Talento cambiato/);
 });
+
+test("T1 · la console mostra i limiti di Catene di Carceri e Scrittura Lontana",()=>{
+  for(const slug of ["catene-di-carceri","scrittura-lontana"]){
+    const f=spells.find(entry=>entry.featOption?.slug===slug);
+    const form=pcAttackFeatureForm(f,{}, {card:profile(f),sourceId});
+    assert.ok(form.note.includes(f.innateSpell.note),form.note);
+    assert.doesNotMatch(form.note,/A volontà/);
+  }
+});

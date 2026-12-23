@@ -724,7 +724,7 @@ export function bootSpellUnifiedPanel(
       if (!sceneLifecycle.isCurrent(operation) || state.session.targetIds.length !== 1 || state.session.targetIds[0] !== target.id) return null;
       targetOperation = check.operation;
     }
-    const cost = speciesCast
+    let cost = speciesCast
       ? planSpeciesSpellCost({ cast: speciesCast, sourceId: caster?.id, card: meta.initiativeCard,
         resources: meta.classFeatureState?.resources, phase: state.session.phase })
       : planSpellCastCost({
@@ -773,6 +773,18 @@ export function bootSpellUnifiedPanel(
         if (!sceneLifecycle.isCurrent(operation) || offer!==sharedBond) return null;
       } catch (error) {
         if (sceneLifecycle.isCurrent(operation)) patchSession({ feedback:{state:"error",message:error.message} },{clearFeedback:false});
+        return null;
+      }
+    }
+    // A confirmation may have outlived the chosen feat, its DC or its available uses.
+    if (speciesCast?.feature.featId) {
+      const [current] = await OBR.scene.items.getItems([caster.id]).catch(() => []);
+      if (!sceneLifecycle.isCurrent(operation)) return null;
+      const latest = current?.metadata?.[`${ID}/meta`] || {};
+      cost = planSpeciesSpellCost({cast:speciesCast, sourceId:caster.id, card:latest.initiativeCard,
+        resources:latest.classFeatureState?.resources, phase:state.session.phase});
+      if (cost.exhausted) {
+        patchSession({ feedback: { state:"error", message:cost.message } }, { clearFeedback:false });
         return null;
       }
     }

@@ -1996,3 +1996,30 @@ test("R11d · solo il Viandante Velato può scegliere un passeggero per Passo Ve
     assert.equal(command.teleport.passengerSide,"s");
   }
 });
+
+test("T1 · la conferma di Reazione usata non addebita un talento cambiato nel frattempo",async t=>{
+  const provider=createProvider(),requests=[];
+  const [owner]=await provider.getCasters();
+  const old=sdkStub.scene.items.getItems,oldMeta=sdkStub.scene.getMetadata;
+  t.after(()=>{sdkStub.scene.items.getItems=old;sdkStub.scene.getMetadata=oldMeta;});
+  const feat={id:"iniziato-alla-magia",choice:{classId:"mago",spellIds:["shield"]}};
+  const card={characterBuild:[{classId:"mago",level:5}],abilityModifiers:{int:4},feats:[feat]};
+  Object.assign(owner.metadata[META_KEY],{attitude:"pc",initiativeCard:card,
+    conditions:{version:2,instances:[{id:"r1",condition:"Reazione usata",active:true}]}});
+  sdkStub.scene.getMetadata=async()=>({[ID+"/state"]:{round:2,order:[owner.id,"orc"],current:1}});
+  sdkStub.scene.items.getItems=async ids=>ids.includes(owner.id)?[structuredClone(owner)]:[];
+  const {speciesSpellActionId}=await import("../src/speciesInnateSpellCore.js");
+  let asked=0;
+  const {root,panel}=boot({provider,broadcast:new FakeBroadcast(),route:{status:"ready",spellId:"shield",
+    quickActionId:speciesSpellActionId("talento-iniziato-alla-magia-incantesimo-shield"),
+    session:{casterId:owner.id,slotLevel:1,targetIds:[owner.id]}},
+    askCast:()=>{asked++;feat.choice.spellIds=["alarm"];return true;},
+    lifecycleExecutor:async request=>{requests.push(request);return request.targetIds;}});
+  t.after(()=>panel.destroy());
+  await settle();
+  await requiredNode(root,'[data-primary-action="apply"]').click();
+  await settle(16);
+  assert.equal(asked,1,panel.state.session.feedback.message);
+  assert.equal(requests.length,0);
+  assert.match(panel.state.session.feedback.message,/Talento cambiato/);
+});
