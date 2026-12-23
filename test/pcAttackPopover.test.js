@@ -175,7 +175,7 @@ test("the console shows the attack and asks for a target first", async () => {
   assert.equal(f.$("pc-attack-target-hint").hidden, false);
 });
 
-test("map selection picks the target until a decision locks it", async () => {
+test("map selection updates the target even after choosing the outcome", async () => {
   const f = fixture(); await f.controller.ready;
   await f.select(["ghoul"]);
   assert.equal(f.$("pc-attack-target").value, "ghoul");
@@ -183,7 +183,47 @@ test("map selection picks the target until a decision locks it", async () => {
   assert.equal(f.controller.getDraft().targetId, "ghoul", "selecting the attacker never becomes the target");
   await f.outcome("hit").click();
   await f.select(["imp"]);
-  assert.equal(f.controller.getDraft().targetId, "ghoul", "a locked draft keeps its target");
+  assert.equal(f.controller.getDraft().targetId, "imp");
+  assert.equal(f.controller.getDraft().outcome, "hit");
+  await f.select(["ghoul","imp"]);
+  await f.select([]);
+  assert.equal(f.controller.getDraft().targetId, "imp", "a change requires a single eligible target");
+});
+
+test("cambiare bersaglio conserva i danni e ricalcola le difese prima di registrare", async () => {
+  const defenses = { resistances: ["slashing"], immunities: [], vulnerabilities: [] };
+  const f = fixture({ defenses, metas: { imp: { initiativeCard: { damageDefenses: defenses } } } });
+  await f.controller.ready;
+  await f.select(["ghoul"]);
+  await f.outcome("hit").click();
+  await typeAmounts(f, ["8", "2"]);
+  const field = f.inputs()[0];
+  await f.$("pc-attack-defenses").querySelector("button").click();
+  assert.match(textOf(f.$("pc-attack-total")), /10 danni · PF 30 → 20/);
+  await f.select(["imp"]);
+  assert.equal(f.$("pc-attack-target").value, "imp");
+  assert.equal(f.inputs()[0], field);
+  assert.match(textOf(f.$("pc-attack-total")), /6 danni · PF 10 → 4/);
+  await f.$("pc-attack-apply").click(); await tick();
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.calls[0].targetId, "imp");
+  assert.equal(f.calls[0].outcome, "hit");
+  assert.deepEqual(f.calls[0].componentAmounts, { c1: 8, c2: 2 });
+  assert.deepEqual(f.calls[0].ignoredDefenses, []);
+});
+
+test("rileggere la stessa selezione non annulla la scelta manuale del bersaglio", async () => {
+  const f = fixture(); await f.controller.ready;
+  await f.select(["ghoul"]);
+  await f.outcome("critical").click();
+  const target = f.$("pc-attack-target");
+  target.value = "imp"; await target.emit("change");
+  await f.select(["ghoul"]);
+  assert.equal(f.controller.getDraft().targetId, "imp");
+  await f.select([]);
+  await f.select(["ghoul"]);
+  assert.equal(f.controller.getDraft().targetId, "ghoul");
+  assert.equal(f.controller.getDraft().outcome, "critical");
 });
 
 test("selection updates never rebuild the outcome buttons or the amount fields (no lost click, no lost caret)", async () => {
@@ -976,21 +1016,23 @@ test("a spell that hits without a roll: its only outcome is already pressed, and
   assert.deepEqual(f.closed.length, 1);
 });
 
-test("a spell that hits without a roll: a typed amount locks the draft, and another spell gives its choice back", async () => {
+test("a spell that hits without a roll keeps the damage when the target changes", async () => {
   const f = fixture({ actions: [sword, noRollSpells], attacker: noRollCaster }); await f.controller.ready; await tick();
   await pickerTabs(f)[1].click(); await tick();
   await f.select(["ghoul"]);
   await typeAmounts(f, ["4"]);
   await f.select(["imp"]);
-  assert.equal(f.controller.getDraft().targetId, "ghoul", "an amount is a decision");
+  assert.equal(f.controller.getDraft().targetId, "imp");
+  assert.equal(f.inputs()[0].value, "4");
   await spellRow(f, "spells::guiding-bolt").click(); await tick();
   assert.equal(f.controller.getDraft().spellId, "guiding-bolt");
   assert.equal(f.controller.getDraft().outcome, "", "a roll to make: nothing is pressed for it");
   assert.deepEqual(pressedOutcomes(f), []);
   assert.deepEqual([f.$("pc-attack-outcomes").hidden, f.$("pc-attack-outcome-block").hidden], [false, false], "and its outcomes are back");
   await f.outcome("hit").click();
-  await f.select(["imp"]);
-  assert.equal(f.controller.getDraft().targetId, "ghoul", "an outcome chosen by hand locks it as ever");
+  await f.select(["ghoul"]);
+  assert.equal(f.controller.getDraft().targetId, "ghoul");
+  assert.equal(f.controller.getDraft().outcome, "hit");
   await spellRow(f, "spells::magic-missile").click(); await tick();
   assert.deepEqual(pressedOutcomes(f), ["hit"], "and back: pressed again");
   assert.equal(f.$("pc-attack-outcomes").hidden, true, "and out of sight");
@@ -2108,7 +2150,8 @@ test("Lotta: the target from the map, the contest's outcome, Registra; the next 
   assert.equal(f.$("pc-attack-maneuver-target").value, "imp");
   await maneuverButton(f, "pc-attack-maneuver-outcomes", "outcome", "success").click();
   await f.select(["ghoul"]);
-  assert.equal(f.$("pc-attack-maneuver-target").value, "imp", "an outcome chosen locks the target");
+  assert.equal(f.$("pc-attack-maneuver-target").value, "ghoul");
+  assert.equal(f.$("pc-attack-total").textContent, "Ghoul sarà Afferrato.");
 });
 
 test("Spinta: the effect is required; a push says the token is moved by hand", async () => {

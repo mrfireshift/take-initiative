@@ -77,7 +77,7 @@ import { pcAttackHasPotentCantrip } from "./pcAttackRiderCatalog.js";
 import { getPcAttackCantrip, pcAttackCantripBeams, PC_ATTACK_SAVE_LABELS } from "./pcAttackCantripCatalog.js";
 import { totalCharacterLevel } from "./abilityModifiersCore.js";
 import { pcAttackCriticalDice } from "./pcAttackRiderCatalog.js";
-import { bossActionTargets, bossSelectionTarget, reconcileBossDraftTarget, bossTargetLabel, bossTargetParts } from "./bossActionsViewCore.js";
+import { bossActionTargets, bossSelectionTarget, bossTargetLabel, bossTargetParts } from "./bossActionsViewCore.js";
 import { DAMAGE_TYPES, damageDefenseCount, damageTypeLabel, damageDefensesForItem, HEAVY_ARMOR_DEFENSE } from "./damageDefensesCore.js";
 import { PC_ATTACK_CONSOLE_CHANNEL, PC_ATTACK_HEIGHT, PC_ATTACK_POPOVER_ID, PC_ATTACK_SPELL_LAUNCH_CHANNEL, PC_ATTACK_WIDTH } from "./pcAttackLauncher.js";
 import { loadSpellbookSpellReference, spellbookGroupsForProfile, spellbookSpellDetails, spellbookSpellReferenceLoaded } from "./spellbookCatalog.js";
@@ -175,8 +175,8 @@ export function defaultCantripId(action,sourceItem,pickerEntries=[]) {
   const last=sourceItem?.metadata?.[`${ID}/meta`]?.pcAttackState?.lastAttack?.spellId;
   return choices.includes(last) ? last : choices[0] || "";
 }
-// The map selection drives the target until the GM has decided something for this attack. An outcome the console pressed
-// itself, because it is the only one, is no decision.
+// Protect unsaved decisions when leaving the attack. Changing its target keeps the draft.
+// An outcome the console pressed itself, because it is the only one, is no decision.
 const draftLocked=draft=>!!draft.duelist || !!draft.redirected || (!!draft.outcome && !draft.onlyOutcome) || Object.values(draft.amounts).some(value=>value!=="")
   || Object.values(draft.riders).some(rider=>rider.on && !rider.auto) || Object.values(draft.activations || {}).some(activation=>activation.on) || draft.extras.length>0
   // An area attack's saves (Immune is the console's own, not the GM's).
@@ -4576,6 +4576,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const list=Array.isArray(selected)?selected.filter(id=>typeof id==="string"):[];
       const items=list.length?await api.scene.items.getItems(list):[];
       if(!lifecycle.isCurrent(operation) || sequence!==selectionSequence || invalidated) return;
+      const previousTarget=selection.target?.id;
       selection=bossSelectionTarget(items,sourceId);
       const selectedBefore=selectedItems.map(i=>i.id);
       selectedItems=(Array.isArray(items)?items:[]).filter(item=>item?.id);
@@ -4594,14 +4595,15 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         const ids=selectedItems.filter(i=>i.id!==sourceId);
         if(ids.length!==1 || ids[0].id!==inspection.id) inspection=null;
       }
-      // Grapple and Shove follow the map selection like the attack, until the outcome is chosen.
-      if(launching() && currentEntry()?.mode==="maneuver" && !busy) {
-        const next=reconcileBossDraftTarget({targetId:maneuverDraft.targetId || null,locked:!!maneuverDraft.outcome},selection);
-        if(next.targetId && targetById(next.targetId)) maneuverDraft.targetId=next.targetId;
+      // Only a new map target overrides a manual choice. Pointer re-entry reads the same selection again.
+      const id=selection.target?.id;
+      if(!busy && id && id!==previousTarget && targetById(id)) {
+        if(launching() && currentEntry()?.mode==="maneuver") maneuverDraft.targetId=id;
+        if(draft && !counter && !draft.redirected && !isArea() && (!launching() || !draftLocked(draft)) && id!==draft.targetId) {
+          setAttackTarget(id);
+        }
       }
       if(draft && !busy) {
-        const next=reconcileBossDraftTarget({targetId:draft.targetId,locked:draftLocked(draft)},selection);
-        if(!counter && next.targetId && targetById(next.targetId)) draft.targetId=next.targetId;
         renderLive();
       } else if(launching()) renderLaunch();
       renderUseSelected();
@@ -4640,7 +4642,14 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     lifecycle.dispose();
   }
 
-  function chooseTarget() {delete draft.redirected;delete draft.missedTotal;draft.targetId=targetSelect.value || null;draft.ignored=[];draft.reapplied=[];renderLive();renderMirrorImage();}
+  function setAttackTarget(id) {
+    delete draft.redirected;
+    delete draft.missedTotal;
+    draft.targetId=id;
+    draft.ignored=[];
+    draft.reapplied=[];
+  }
+  function chooseTarget() {setAttackTarget(targetSelect.value || null);renderLive();renderMirrorImage();}
   targetSelect.addEventListener("change",chooseTarget);
   // Another cantrip: other damage (fresh amount), range and notes; the target, outcome and extras stay.
   function selectSpell(spellId) {
