@@ -566,6 +566,32 @@ test("Maneuvering Attack: the ally chosen gets «No AdO: <target>» and its reac
   assert.equal(meta("ghoul").hp, 30);
 });
 
+test("P9a · danno prima dei PF temporanei, raggio e azione bonus di Punizione Ispiratrice",async()=>{
+  runtime=createPcAttackRuntime({api:sdk,emitVisual:async()=>({sent:false}),postDamage:async()=>[],postTempHp:async()=>{}});
+  const oath="paladino-giuramento-di-gloria";
+  const id=oath+"-incanalare-divinita-punizione-ispiratrice";
+  Object.assign(meta("aria").initiativeCard,{characterBuild:[{classId:"paladino",level:7,subclassId:oath}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:["paladino-punizione-divina",id]});
+  meta("ghoul").tempHp=15;
+  const inspire=(attackInstanceId,targetId)=>attack({attackInstanceId,
+    expectedDefenses:meta("ghoul").initiativeCard?.damageDefenses ?? {},
+    riders:[{id:"paladino-punizione-divina",type:"radiant",amount:9,slotLevel:1}],
+    activations:[{id,amount:12,tempHp:[{targetId,amount:12}]}]});
+  sceneItems.push({id:"far",name:"Far",type:"IMAGE",layer:"CHARACTER",position:{x:800,y:0},metadata:{[META_KEY]:{hp:20,hpMax:20}}});
+  await assert.rejects(inspire("far","far"),/entro 9 m/);
+  meta("ghoul").initiativeCard={damageDefenses:{immunities:["radiant"]}};
+  await assert.rejects(inspire("immune","ghoul"),/danni inflitti/);
+  delete meta("ghoul").initiativeCard;
+  await inspire("same-target","ghoul");
+  assert.equal(meta("ghoul").hp,19);
+  assert.equal(meta("ghoul").tempHp,12);
+  assert.equal(meta("aria").pcAttackState.monkTurn.bonus,"inspiring");
+  await history.undoHistoryThrough((await attackEntry()).id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(meta("ghoul").hp,30);
+  assert.equal(meta("ghoul").tempHp,15);
+  assert.ok(!meta("aria").pcAttackState?.monkTurn?.bonus);
+});
+
 test("Inspiring Smite: damage and temporary hit points to the paladin and an ally in one entry, their own projections; one Undo restores them", async () => {
   const projected = [];
   runtime = createPcAttackRuntime({ api: sdk, emitVisual: async () => ({ sent: false }), postDamage: async () => [], postTempHp: async ({ rows }) => { projected.push(...rows.map((row) => row.item.id)); } });

@@ -63,6 +63,9 @@ test("an Oath of Glory paladin is reminded of Inspiring Smite after a Divine Smi
   const glory = paladin(3, { subclassId: "paladino-giuramento-di-gloria" });
   const result = plan(glory, [{ id: SMITE, type: "radiant", amount: 9, slotLevel: 1 }]);
   assert.match(result.followUps.join(" "), /Punizione Ispiratrice/);
+  glory.metadata[META].classFeatureState={version:1,resources:{"paladino-incanalare-divinita-usi":{current:0,maximum:1}},instances:[]};
+  const spent=plan(glory,[{id:SMITE,type:"radiant",amount:9,slotLevel:1}]);
+  assert.doesNotMatch(spent.followUps.join(" "), /Punizione Ispiratrice/);
   assert.doesNotMatch(plan(glory, []).followUps.join(" "), /Punizione Ispiratrice/, "no smite, no reminder");
 });
 

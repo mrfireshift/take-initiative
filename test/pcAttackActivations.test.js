@@ -317,7 +317,9 @@ test("Inspiring Smite: with a Divine Smite, the total shared as temporary hit po
     turnState: ownTurn, riders: [smite], activations: [activation], tempHpItems: items }).blocker;
   assert.equal(preview(request), "");
   assert.equal(preview({ ...request, amount: 10 }), "Punizione Ispiratrice: distribuiti 15 PF temporanei su 10.");
-  assert.equal(preview({ ...request, tempHp: [{ targetId: "ghoul", amount: 5 }] }), "Punizione Ispiratrice: le creature colpite dall'attacco non ricevono PF temporanei.");
+  assert.equal(preview({ ...request, tempHp: [{ targetId: "ghoul", amount: 5 }] }), "", "the actual target can receive temporary HP after damage");
+  assert.match(preview({...request,amount:24}),/2d8/);
+  assert.match(preview({...request,amount:8}),/2d8/);
   assert.equal(preview({ ...request, tempHp: [{ targetId: "mira", amount: 5 }, { targetId: "mira", amount: 5 }] }), "Punizione Ispiratrice: la stessa creatura è indicata due volte.");
   assert.equal(preview({ ...request, tempHp: [{ targetId: "", amount: 5 }] }), "Punizione Ispiratrice: scegli chi riceve i PF temporanei.");
   const result = plan(paladin, [request], { riders: [smite], tempHpItems: items });

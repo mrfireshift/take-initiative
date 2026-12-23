@@ -30,7 +30,7 @@ La [prova dei giuramenti](../../test/paladinProgression.test.js) verifica 70 con
 | P6 | Completato | Antichi e Vendetta. Verificare i due usi di ogni giuramento, resistenze, reazioni, sopravvivenza e trasformazioni finali. |
 | P7 | Completato | Conquista e Redenzione, comprese le esclusioni individuali di Emissario di Redenzione. |
 | P8 | Completato | Opzioni di Tasha con adesione esplicita. Incantesimi aggiuntivi, stili, recupero slot e versatilità. |
-| P9 | Aperto | Gloria e Sentinelle. Verificare PF temporanei, prove, velocità, iniziativa, TS, reazioni e forme finali. |
+| P9 | In corso | Gloria e Sentinelle. Verificare PF temporanei, prove, velocità, iniziativa, TS, reazioni e forme finali. |
 | P10 | Aperto | Audit esteso, profili, importazione, riposi, annullamento e dubbi residui nel registro comune. |
 
 ## P1a · Percezione del Divino
@@ -183,3 +183,13 @@ Le [opzioni di classe 2014](https://dnd5e.wikidot.com/paladin) si scelgono separ
 - Versatilità Marziale rimanda alla scelta di stile esistente al 4°, 8°, 12°, 16° e 19° livello. Il tavolo verifica quando avviene l’avanzamento. La scheda non tiene uno storico dei livelli.
 
 [Prove di P8](../../test/paladinOptions.test.js) con soglie, multiclasse, CD, cambio di stile, risorse, riposi e Annulla.
+
+## P9a · Gloria dal 3° al 7° livello
+
+[Giuramento di Gloria](https://dnd5e.wikidot.com/paladin:glory), Tasha.
+
+- Atleta Impareggiabile registra azione bonus, Incanalare Divinità e dieci minuti. Prove, carichi e salti si risolvono con la scheda del giocatore.
+- Punizione Ispiratrice richiede danni effettivi di Punizione Divina. Attacchi verifica il totale di 2d8 più il livello da Paladino e la distanza di 9 m anche alla conferma. Può ricevere PF temporanei anche il bersaglio del colpo. Si risolve prima il danno, poi si tiene il valore maggiore dei PF temporanei. Annulla ripristina insieme danno, PF temporanei, slot, azione bonus e carica. Chi risolve l’attacco con i dadi fisici può registrare la sola spesa.
+- Aura di Alacrità aumenta sempre di 3 m la velocità a piedi del Paladino. Con l’aura attiva sulla mappa, l’alleato deve iniziare il turno entro 1,5 m, o 3 m dal 18°, da una fonte non incapacitata. Uscire non toglie il beneficio in corso. Entrare a turno iniziato non lo concede. Più aure omonime non si sommano.
+
+[Prove dei privilegi](../../test/paladinGlory.test.js) e [dell’attacco](../../test/pcAttackExecutionIntegration.test.js).

@@ -383,7 +383,10 @@ test("uses registered by hand: the sentinel on the Paladin, the others on who is
   };
   assert.deepEqual(await spend("ancients", UNDYING, ["ogre"]), [[[[], ["f-undying-A"]]], [[[], ["f-undying-A"]]]], "never the creature selected");
   assert.deepEqual(await spend("redemption", REBUKE, ["ogre"]), [[[["ogre"], ["f-scorn-radiant-A"]]], [[["ogre"], ["f-scorn-radiant-A"]]]]);
+  const previous=scene.metadata[`${ID}/state`];
+  scene.metadata[`${ID}/state`]={order:["glory","ogre"],current:0,round:18};
   assert.deepEqual(await spend("glory", INSPIRE, ["ally", "far"]), [[[["ally"], ["f-heartened-A"]]], [[["ally"], ["f-heartened-A"]]]]);
+  scene.metadata[`${ID}/state`]=previous;
   for (const [sourceId, featureId] of [["redemption", REBUKE], ["glory", GLORY]]) {
     const shown = (await spend(sourceId, featureId, [])).flat().flatMap(([, list]) => list);
     assert.deepEqual(shown, [], featureId);

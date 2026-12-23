@@ -1,3 +1,4 @@
+import { ALACRITY } from "./paladinGlory.js";
 import { CONQUEST, conquestTrigger } from "./paladinConquest.js";
 import { ANGEL } from "./paladinVengeance.js";
 import { ELDER } from "./paladinAncients.js";
@@ -174,6 +175,8 @@ export function classFeatureAuraTargetIds({
 } = {}) {
   const hasTargetEffects = !!(aura?.targetEffects?.length || aura?.targetEffect);
   const hasTriggers = !!aura?.triggerPolicy?.triggers?.length;
+  // Alacrity is sampled at turn start. Clear legacy while-inside effects, keeping the circle.
+  if (aura?.featureId===ALACRITY) return [];
   if (!aura || !area || (!hasTargetEffects && !hasTriggers)) return [];
   const ids = areaMembershipTargetIds({
     sourceId: aura.sourceId,

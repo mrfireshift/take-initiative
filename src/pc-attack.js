@@ -1521,10 +1521,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       row.dataset.unavailable=option.available?"false":"true";
     }
   }
-  // Inspiring Smite's distribution: a creature picker and an amount per line (the attacker included, never the creatures
-  // the attack damages), rebuilt only when lines are added or removed so a typed amount keeps its caret.
+  // Inspiring Smite: the distribution follows the damage. Anyone in range may receive temporary HP.
   function updateTempHp(list,option,state) {
-    const recipients=[presentation.item,...presentation.targets].filter(item=>item.id!==draft.targetId && item.id!==secondaryTargetId());
+    const recipients=[presentation.item,...presentation.targets].filter(item=>item.id===presentation.item.id ||
+      !reactionDistance || (reactionDistance(presentation.item,item) ?? Infinity)<=9);
     for(const entry of state.tempHp) if(entry.targetId && !recipients.some(item=>item.id===entry.targetId)) entry.targetId="";
     const signature=`${state.tempHp.length}|${recipients.map(item=>item.id).join(",")}`;
     if(list.dataset.signature!==signature) {

@@ -2,6 +2,7 @@ import { renewalState, pushAway } from "./warlockCombat.js";
 import { warlockPact } from "./warlockPact.js";
 import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
+import { INSPIRING, ATHLETE } from "./paladinGlory.js";
 import { HARNESS, recoverableSlots } from "./paladinOptions.js";
 import { VIOLENT } from "./paladinRedemption.js";
 import { CONQUERING, CONQUEROR } from "./paladinConquest.js";
@@ -3341,6 +3342,11 @@ export async function activateClassFeature({
   const recoverSlot=feature.id===BOLSTER && choiceId==="recupero-slot";
   if (recoverSlot) feature={...feature,trackingMode:"instant"};
   const adapter = String(feature?.runtimeSupport?.adapter || "").trim();
+  if ([INSPIRING,ATHLETE].includes(feature.id)) {
+    const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
+    if (hasEffectiveCondition(conditionInstancesForMeta(sourceItem.metadata?.[META_KEY]),"Incapacitato"))
+      throw new Error("Un Paladino incapacitato non può usare l’azione bonus.");
+  }
   if (adapter==="emissary") throw new Error("Emissario di Redenzione si applica automaticamente ai danni da altre creature.");
   if (adapter==="hit-retaliation") throw new Error("La ritorsione si applica al colpo nelle console PG e Boss.");
   // Trasformazioni, lotto W2a: the form chosen in the console, on the pill, then the activation as usual. From the

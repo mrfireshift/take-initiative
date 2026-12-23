@@ -5,6 +5,7 @@ import { WAILS, wailsInRange } from "./phantom.js";
 import { STRIKE } from "./psiWarrior.js";
 import { coordinated, storm, checkAnimalStrike } from "./revisedAnimalTurn.js";
 import { hordeDistance } from "./rangerHunter.js";
+import { INSPIRING } from "./paladinGlory.js";
 import { reactionDistanceFunction } from "./reactionSceneContext.js";
 import { beastAttack, naturalAttack } from "./beastForm.js";
 import { isBlade } from "./soulknife.js";
@@ -355,6 +356,17 @@ export function createPcAttackRuntime({
         .flatMap(activation=>[...(Array.isArray(activation?.tempHp)?activation.tempHp.map(entry=>entry?.targetId):[]),
           ...(activation?.allyId?[activation.allyId]:[])]).filter(Boolean))];
       const tempHpItems=tempHpIds.length?await api.scene.items.getItems(tempHpIds):[];
+      const inspiration=request.activations?.find?.(entry=>entry?.id===INSPIRING);
+      if (inspiration?.tempHp?.length) {
+        const [dpi,scale]=await Promise.all([api.scene.grid.getDpi(),api.scene.grid.getScale()]);
+        if (!scope.isCurrent()) throw new Error("Scena cambiata.");
+        const distance=reactionDistanceFunction({dpi,scale});
+        for (const {targetId} of inspiration.tempHp) {
+          const recipient=tempHpItems.find(i=>i.id===targetId);
+          if (targetId!==scope.item.id && (!recipient || (distance(scope.item,recipient) ?? Infinity)>9))
+            throw new Error("Punizione Ispiratrice richiede creature entro 9 m dal Paladino.");
+        }
+      }
       // Bursting Arrow: the creatures around the target, read like the target.
       const burstIds=[...new Set((Array.isArray(request.activations)?request.activations:[])
         .flatMap(activation=>Array.isArray(activation?.burstTargetIds)?activation.burstTargetIds:[]).filter(Boolean))];

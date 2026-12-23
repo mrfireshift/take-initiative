@@ -1,3 +1,4 @@
+import { ALACRITY, alacritySpeed } from "./paladinGlory.js";
 import { BULWARK } from "./psiWarrior.js";
 import { BRAMBLES } from "./classProgression.js";
 import { gridRangeDistance } from "./distance3dCore.js";
@@ -110,6 +111,7 @@ export function classFeatureParentFeatureId(feature) {
 }
 
 export function classFeaturePassiveMovementMechanics(feature, profile = null, enabled = []) {
+  if (feature?.id===ALACRITY) return alacritySpeed;
   if (feature?.id === "barbaro-cammino-dell-araldo-della-tempesta-anima-tempestosa"
     && enabled.some(f=>f.id==="barbaro-cammino-dell-araldo-della-tempesta-aura-tempestosa-mare"))
     return {modes:{swim:{grantMeters:9}},label:"Anima Tempestosa · Mare"};

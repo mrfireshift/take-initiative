@@ -106,6 +106,7 @@ import { resolveSpeedCheckTurn } from "./speedCheckCore.js";
 import { NO_OPPORTUNITY_FROM_PREFIX, noOpportunityFromIds } from "./opportunityAttackCore.js";
 import { activeTransformation, transformedCardView } from "./transformationFormsCore.js";
 import { transformationPreviewReturn, transformationStashForMeta } from "./transformationHpCore.js";
+import { INSPIRING, inspiringHpUpdates } from "./paladinGlory.js";
 import { SMITE, IMPROVED_SMITE, smiteRollError, smiteTarget, thrownMeleeWeapon } from "./paladinSmite.js";
 import { spellSlotMaximums } from "./spellSlotCore.js";
 import { PC_ATTACK_RIDERS, PC_ATTACK_SPELL_RIDERS, getPcAttackRider, pcAttackHasPotentCantrip, pcAttackRiderDice, pcAttackRiderFeatureActive, pcAttackRidersForCard, pcAttackRiderSlotLevels } from "./pcAttackRiderCatalog.js";
@@ -1157,6 +1158,10 @@ function activationBlocker(activation, { attack, sourceItem, targetItem, turn, u
     return "Il primo colpo di questo combattimento è già stato registrato.";
   if (requires.activeFeatureId && !featureActive(sourceItem, requires.activeFeatureId, turnState?.round ?? null))
     return `${getClassFeatureDefinition(requires.activeFeatureId)?.name || "Il privilegio"} non è attiva.`;
+  if (activation.id===INSPIRING) {
+    const reason=monkBonusPlan(sourceItem,turnState,INSPIRING)?.reason;
+    if (reason) return reason;
+  }
   if (requires.riderId && !riderIds.includes(requires.riderId)) return `Solo insieme a ${getPcAttackRider(requires.riderId)?.label || "il suo extra"}.`;
   if (requires.damageType && !damageTypes.includes(requires.damageType)) return `Solo con danni da ${damageTypeLabel(requires.damageType)}.`;
   if (limit && turn && uses.some((use) => use.riderId === pcAttackActivationLimitKey(activation)))
@@ -1272,13 +1277,11 @@ const POLEARM_MASTER_FEATURE_ID = "talento-maestro-delle-armi-su-asta";
 // Lot F1 of docs/STUDIO_TALENTI.md, the feats' bonus attacks: Great Weapon Master after a critical or a creature dropped to
 // 0 HP with a melee weapon; Crossbow Expert after an attack with a weapon (one-handed: the table knows). Lot F6-3: Polearm
 // Master's other end after a melee attack.
-export function pcAttackFollowUps(card = {}, riders = [], activationIds = [], { attack = null, outcome = "", targetDown = false } = {}) {
+export function pcAttackFollowUps(card = {}, riders = [], activationIds = [], { attack = null, outcome = "", targetDown = false, canInspire = true } = {}) {
   const notes = riders.filter((rider) => rider.slotLevel)
     .map((rider) => `${rider.option?.label || rider.id}: slot${rider.pact?" del Patto":""} di ${rider.slotLevel}° livello speso.`);
   const enabled = getEnabledClassFeatureIds(card);
-  if (riders.some((rider) => rider.id === "paladino-punizione-divina")
-      && !activationIds.includes("paladino-giuramento-di-gloria-incanalare-divinita-punizione-ispiratrice")
-      && enabled.has("paladino-giuramento-di-gloria-incanalare-divinita-punizione-ispiratrice"))
+  if (canInspire && riders.some(rider=>rider.id===SMITE) && !activationIds.includes(INSPIRING) && enabled.has(INSPIRING))
     notes.push("Punizione Ispiratrice: puoi usare Incanalare Divinità come azione bonus (capacità di classe del paladino).");
   const weapon = !!attack && !attack.cantrip && !attack.spell && !attack.mode;
   if (weapon && attack.range === "melee" && (outcome === "critical" || targetDown) && enabled.has("talento-maestro-d-armi-possenti"))
@@ -1857,7 +1860,7 @@ export function pcAttackPreview({
     const choice = option.choices ? option.choices.find((entry) => entry.id === (activation.choice || (option.id===STRIKE?"solo":""))) : null;
     if (option.choices && !choice) return `${option.label}: scegli l'effetto.`;
     if (option.tempHp) {
-      const reason = tempHpBlocker(option, activation, { items: tempHpItems, targetItem, secondaryItem });
+      const reason = tempHpBlocker(option, activation, { items: tempHpItems, sourceItem });
       if (reason) return reason;
     }
     if (option.burst) {
@@ -2067,6 +2070,12 @@ export function buildPcAttackMutation({
     modeAmount, factor });
   const bonusManeuver=activationPlan.chosen.map(a=>getPcAttackActivation(a.id)).find(a=>a?.group==="manovra" && a.bonus);
   const wolfTrip=turn && activationPlan.chosen.some(a=>a.id===WOLF_TRIP);
+  if (turn && activationPlan.chosen.some(a=>a.id===INSPIRING)) {
+    if (bonusManeuver || wolfTrip || monk.next?.bonus) throw new Error("Azione bonus già usata.");
+    const inspired=monkBonusPlan(sourceItem,turnState,INSPIRING);
+    if (inspired?.reason) throw new Error(inspired.reason);
+    if (inspired) monk.next={...(monk.next || inspired.next),bonus:inspired.next.bonus,immediate:false};
+  }
   if (wolfTrip) {
     if (bonusManeuver || monk.next?.bonus) throw new Error("Azione bonus già usata.");
     const wolf=monkBonusPlan(sourceItem,turnState,WOLF_TRIP);
@@ -2164,6 +2173,9 @@ export function buildPcAttackMutation({
     ? adjustForDamageReactions({ components, inputs: defendedInputs, factor, reactions: reactionsOnTarget }).records
       .map((record) => ({ id: targetItem.id, ...record })) : [];
   const requestedDamage = guardianDamage(damageReactionRecords,targetItem.id,damageComponents.reduce((sum, component) => sum + component.amount, 0));
+  const smiteDamage=requestedDamage>0 && damageComponents.some(c=>c.id==="r:"+SMITE && c.amount>0);
+  if (activationPlan.tempHp.length && !smiteDamage)
+    throw new Error("Punizione Ispiratrice richiede danni inflitti da Punizione Divina.");
   if (!requestedDamage && chosenRiders.some(r=>r.id===HUNT)) throw new Error("Chiamata alla Caccia richiede danni.");
   const heavyArmorRecord = heavy?.reduction?.amount > 0 ? { name: HEAVY_ARMOR_MASTER_NAME, ...heavy.reduction }
     : heavy?.off ? { name: HEAVY_ARMOR_MASTER_NAME, off: true } : null;
@@ -2231,6 +2243,12 @@ export function buildPcAttackMutation({
     return { item, meta, components, change: calculateQuickHPChange({ value: components.reduce((sum, component) => sum + component.amount, 0),
       hp: meta.hp, hpMax: meta.hpMax, tempHp: meta.tempHp, deathSaveDamage: takesDeathSaveDamage(meta) }) };
   });
+  for (const row of activationPlan.tempHp) {
+    const prior=row.item.id===targetItem.id ? change : row.item.id===secondaryItemUsed?.id ? secondaryChange :
+      row.item.id===sourceItem.id ? casterHealChange : burstRows.find(b=>b.item.id===row.item.id)?.change;
+    if (prior?.changed) row.change=calculateQuickHPChange({mode:QUICK_HP_MODES.TEMP,value:row.amount,
+      hp:prior.afterHP,hpMax:prior.hpMax,tempHp:prior.afterTempHp});
+  }
   const sourceName = sourceItem.name || sourceItem.id;
   const targetName = targetItem.name || targetItem.id;
   // Only the uses of the current turn are kept: the field never grows past one turn.
@@ -2486,7 +2504,10 @@ export function buildPcAttackMutation({
     change, damageComponents, causality,
     ...(canStrike?{forcedAttack:{id:targetItem.id,name:targetItem.name}}:{}),
     followUps: [...pcAttackFollowUps(sourceMeta.initiativeCard, chosenRiders, activationPlan.chosen.map((activation) => activation.id),
-      { attack, outcome, targetDown: !!change && targetMeta.hp > 0 && change.afterHP === 0 }), ...activationPlan.notes],
+      { attack, outcome, targetDown: !!change && targetMeta.hp > 0 && change.afterHP === 0,
+        canInspire:smiteDamage && !monk.next?.bonus && !monkBonusPlan(sourceItem,turnState,INSPIRING)?.reason &&
+          activationResources(getPcAttackActivation(INSPIRING),sourceMeta.initiativeCard,
+            normalizeClassFeatureState(featureStateChanged?featureState:sourceMeta[CLASS_FEATURE_STATE_FIELD])).every(r=>r.unlimited || r.current>=r.amount) }), ...activationPlan.notes],
     // Temporary hit points (Inspiring Smite): their own projections after the commit (no concentration warnings).
     tempHpChanges: activationPlan.tempHp.filter((row) => row.change.changed).map((row) => ({ item: row.item, change: row.change })),
     labelTargetIds: [...new Set([...pillTargetIds,...(canStrike?[targetItem.id]:[]),...(markReady.length?[sourceItem.id]:[]),...(monk.spentMark?[targetItem.id]:[]),...opportunity.flatMap(op=>op.targetIds || []), ...(activationConditions.length || mark || strikeRemoval.length ? [targetItem.id] : []),
@@ -2498,7 +2519,7 @@ export function buildPcAttackMutation({
     // Vampiric Touch's healing of the caster: its own projection after the commit (no concentration warnings).
     ...(casterHealChange?.changed ? { casterHealChange: { item: sourceItem, change: casterHealChange } } : {}),
     operations: [...(change?.changed || secondaryChange?.changed || activationPlan.tempHp.some((row) => row.change.changed)
-      || burstRows.some((row) => row.change.changed) || casterHealChange?.changed ? [{ type: "hp:set", updates: [
+      || burstRows.some((row) => row.change.changed) || casterHealChange?.changed ? [{ type: "hp:set", updates: inspiringHpUpdates([
       ...(change?.changed ? [{
         itemId: targetItem.id, hp: change.afterHP, hpMax: change.hpMax, tempHp: change.afterTempHp,
         // A critical hit on a PC at 0 HP: two death save failures.
@@ -2528,7 +2549,7 @@ export function buildPcAttackMutation({
         hpIntent: { mode: QUICK_HP_MODES.HEAL, amount: casterHealChange.requested, eventId: attackInstanceId },
         expectedHP: bossMetadataSnapshot(sourceHpMeta, "hp"), expectedHPMax: bossMetadataSnapshot(sourceHpMeta, "hpMax"),
       }] : []),
-    ] }] : []), ...(canStrike?strike.operations:[]), ...opportunity, ...markReady, ...strikeRemoval, ...conditionOperations, ...hitPlan.operations,
+    ]) }] : []), ...(canStrike?strike.operations:[]), ...opportunity, ...markReady, ...strikeRemoval, ...conditionOperations, ...hitPlan.operations,
     ...(pcAttackOutcomesFor(attack).includes("miss") ? hunterDefenseOperations(sourceItem,targetItem,appliedAt,outcome,attackInstanceId) : []),
     ...(conditionOperations.length || hitPlan.operations.length ? [{ type: "condition:automate", subjectIds: [targetItem.id] }] : []), ...cantripOperations,
     ...(activationPlan.removals || []), ...activationPillOperations, ...biteBonusOperations, ...(noOpportunity ? [noOpportunity.operation] : []),
@@ -2724,7 +2745,7 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
         items: (request.burstTargetIds || []).map((id) => burstItems.find((item) => item.id === id)) };
     }
     if (option.tempHp) {
-      const reason = tempHpBlocker(option, request, { items: tempHpItems, targetItem, secondaryItem });
+      const reason = tempHpBlocker(option, request, { items: tempHpItems, sourceItem });
       if (reason) throw new Error(reason);
       result.tempHp = request.tempHp.map((entry) => {
         const item = tempHpItems.find((candidate) => candidate.id === entry.targetId);
@@ -2816,14 +2837,15 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
 }
 
 // Inspiring Smite's distribution: the total rolled, at least one creature, each once, a positive amount, the sum not over
-// the total; never a creature the attack damages (one HP write per creature in a command).
-function tempHpBlocker(option, request, { items = [], targetItem = null, secondaryItem = null } = {}) {
+// the total. If the recipient just took damage the gain is resolved afterwards in the same HP write.
+function tempHpBlocker(option, request, { items = [], sourceItem } = {}) {
   if (!validAmount(request.amount) || Number(request.amount) <= 0) return `Inserisci il totale di ${option.label}.`;
   const entries = Array.isArray(request.tempHp) ? request.tempHp : [];
   if (!entries.length || entries.some((entry) => !entry?.targetId)) return `${option.label}: scegli chi riceve i PF temporanei.`;
   if (new Set(entries.map((entry) => entry.targetId)).size !== entries.length) return `${option.label}: la stessa creatura è indicata due volte.`;
-  if (entries.some((entry) => entry.targetId === targetItem?.id || entry.targetId === secondaryItem?.id))
-    return `${option.label}: le creature colpite dall'attacco non ricevono PF temporanei.`;
+  const level=sourceItem.metadata[META_KEY].initiativeCard.characterBuild.find(row=>row.classId==="paladino")?.level;
+  if (Number(request.amount)<level+2 || Number(request.amount)>level+16)
+    return option.label+": inserisci 2d8 + "+level+" PF temporanei.";
   for (const entry of entries) {
     const item = items.find((candidate) => candidate.id === entry.targetId);
     const meta = item?.metadata?.[META_KEY] || {};

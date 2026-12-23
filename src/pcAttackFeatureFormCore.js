@@ -223,6 +223,8 @@ const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
 // offered, as before.
 export function pcAttackFeatureForm(feature, state = {}, { canCamouflage=false, characterBuild = [], abilityModifiers, quickActions = [], reaction = {}, spellSlots } = {}) {
   if (!feature) return { kind: "reference", fields: [], label: "" };
+  if (adapterOf(feature)==="inspiring-smite") return {kind:"activate",label:"Registra uso al tavolo",call:"activateClassFeature",
+    fields:[],note:"Dopo i danni di Punizione Divina. Spendi l’azione bonus e un uso di Incanalare Divinità."};
   if (feature.id===UNSTABLE) {
     const current=state.active?.[WILD_SURGE]?.[0];
     const enabled=state.enabledIds || [];

@@ -670,7 +670,7 @@ test("Inspiring Smite in the console: the total and its distribution among other
   const total = activationField(row, "amount"); total.value = "12"; await total.emit("input");
   const list = activationField(row, "temp-hp");
   const who = list.querySelector('[data-temp-hp-field="target"]');
-  assert.deepEqual(who.children.map((option) => option.value), ["", "aria", "imp"], "the paladin and the others, never the target");
+  assert.deepEqual(who.children.map((option) => option.value), ["", "aria", "ghoul", "imp"], "damage first, temporary HP after it, including on the target");
   who.value = "aria"; await who.emit("change");
   const amount = list.querySelector('[data-temp-hp-field="amount"]'); amount.value = "12"; await amount.emit("input");
   await f.$("pc-attack-apply").click(); await tick();

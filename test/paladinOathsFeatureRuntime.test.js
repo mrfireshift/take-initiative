@@ -61,7 +61,7 @@ const CHANNEL_OPTIONS = [
 
 const AURAS = {
   "paladino-giuramento-delle-sentinelle-aura-della-sentinella": [3, 9],
-  "paladino-giuramento-di-gloria-aura-di-alacrita": [1.5, 4.5],
+  "paladino-giuramento-di-gloria-aura-di-alacrita": [1.5, 3],
   "paladino-giuramento-degli-antichi-aura-di-interdizione": [3, 9],
 };
 

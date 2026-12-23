@@ -189,6 +189,7 @@ import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { primalForms } from "./rangerPrimalBeast.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
 import { monkBonusPlan } from "./monkTurn.js";
+import { INSPIRING } from "./paladinGlory.js";
 import { BLESSED, blessedCantrips, clericCantrips, HARNESS, recoverableSlots } from "./paladinOptions.js";
 import { CONQUERING } from "./paladinConquest.js";
 import { ABJURE } from "./paladinVengeance.js";
@@ -4110,6 +4111,7 @@ function renderClassFeatures() {
         const intervention = [PROTECT, INVEST, REBUKE].includes(invocationRuleId(feature));
         // Keep rule text and the short operational hint in one place. Only live state belongs in the heading.
         const automaticOath = {
+          "inspiring-smite":"In Attacchi, dopo i danni di Punizione Divina, distribuisci 2d8 + livello da Paladino PF temporanei entro 9 m. Costa l’azione bonus e un uso di Incanalare Divinità.",
           emissary:"Resistenza ai danni delle altre creature. Chi ti colpisce subisce metà dei danni ricevuti come danni radiosi. Se attacchi, lanci un incantesimo su una creatura o le infliggi altri danni, perdi entrambi i benefici verso di lei fino al riposo lungo.",
           "protective-spirit":"A fine turno, sotto metà dei PF e senza incapacità, recuperi 1d6 + metà del livello da Paladino.",
           guardian:"Quando una creatura nell’aura subisce danni, scegli la reazione per prendere i danni al suo posto.",
@@ -4591,6 +4593,12 @@ function renderClassFeatures() {
               appendFeatureControl(classFeatureButton("Cresci · "+label,"Se manca spazio cresci solo quanto possibile. Verifica le pareti al tavolo.",
                 ()=>activateClassFeature({sourceId:item.id,featureId:GIANT,choiceId}),
                 "Potenza del Gigante attiva.",blocked));
+            }
+          } else if (feature.id===INSPIRING) {
+            if (classFeatureResourceRemaining(feature,state)>0 && !monkBonusPlan(item,featureTurn,INSPIRING)?.reason &&
+                !hasEffectiveCondition(getConditionInstances(currentMeta?.conditions || {}),"Incapacitato")) {
+              appendFeatureControl(classFeatureButton("Registra uso al tavolo","Dopo i danni di Punizione Divina. Spendi l’azione bonus e un uso di Incanalare Divinità.",
+                ()=>activateClassFeature({sourceId:item.id,featureId:INSPIRING}),"Punizione Ispiratrice registrata."));
             }
           } else if (feature.id===HARNESS) {
             const slots=recoverableSlots(profile.characterBuild,state.resources);
@@ -8082,8 +8090,8 @@ function subscribeToSceneStateChanges() {
       Math.floor(Number(metadata?.[`${ID}/state`]?.round) || 1)
     );
     const next=metadata?.[`${ID}/state`] ?? null;
-    const bonusChanged=profile?.enabledClassFeatureIds?.includes(HARNESS) && item &&
-      monkBonusPlan(item,featureTurn,HARNESS)?.reason!==monkBonusPlan(item,next,HARNESS)?.reason;
+    const bonusChanged=item && profile?.characterBuild?.some(row=>row.classId==="paladino") &&
+      [HARNESS,INSPIRING].some(id=>monkBonusPlan(item,featureTurn,id)?.reason!==monkBonusPlan(item,next,id)?.reason);
     featureTurn=next;
     if (nextRound === currentRoundValue && !bonusChanged) return;
     currentRoundValue = nextRound;

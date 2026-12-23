@@ -1854,6 +1854,12 @@ export async function prepareEffectsMutation(operations = [], {
     const updates=survivorUpdates(sceneItems,tick.boundaries,tick.targetIds);
     updates.push(...protectiveSpiritUpdates(sceneItems,tick.boundaries,tick.targetIds));
     if (updates.length) operations=[tick,{type:"hp:set",updates}];
+    if (tick.boundaries.at(-1)?.phase==="start") {
+      const {alacrityAtStart}=await import("./alacrityTurn.js");
+      const boost=await alacrityAtStart(sceneItems,tick,OBR.scene.grid);
+      if (!canPrepare()) return {status:EFFECTS_MUTATION_STATUS.REJECTED,reason:"stale-after-read"};
+      if (boost) operations=[...operations,boost];
+    }
   }
   // A companion may be outside the tracker. Advance only its conditions,
   // without inserting a turn or ticking any of the Ranger’s effects twice.
