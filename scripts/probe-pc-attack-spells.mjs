@@ -75,7 +75,7 @@ await until("left()===1 && sp.body.innerText.includes('annullata')");
 if(await run('left()')!==1)throw Error('Annulla tratto');
 await run("sp.querySelector('#spell-unified-close').click()");
 await until("!fr('spell-unified-panel.html')");
-await run(`window.tabClick=label=>[...att.querySelectorAll('#pc-attack-picker-tabs button')].find(b=>b.textContent===label).click();tabClick('Incantesimi')`);
+await run(`window.tabClick=label=>[...att.querySelectorAll('#pc-attack-picker-tabs button')].find(b=>b.textContent===label).click();tabClick('Magia')`);
 await until("[...att.querySelectorAll('#pc-attack-picker-list button')].some(b=>b.innerText.includes('Oscurità'))");
 await run("[...att.querySelectorAll('#pc-attack-picker-list button')].find(b=>b.innerText.includes('Oscurità')).click()");
 await delay(350);
@@ -114,7 +114,7 @@ for (const [lot,id,spell] of cases) {
   await until("!fr('pc-attack.html')");
   await run(`sdk.scene.items.updateItems(['pg'],items=>{items[0].metadata[meta].initiativeCard=${JSON.stringify(card)};delete items[0].metadata[meta].classFeatureState})`);
   await run(`localStorage.setItem(TI+'/pc-attack-last-entry/pg','feature::${id}');openTool('pc-attack','/pc-attack.html?source=pg',380,560)`);
-  await until("fr('pc-attack.html')?.body?.innerText.includes('Capacità')");
+  await until("fr('pc-attack.html')?.querySelector('#pc-attack-picker-tabs')");
   await run("window.att=fr('pc-attack.html')");
   await until("att.querySelector('#pc-attack-launch-button')?.offsetWidth");
   if (lot==="A7" || lot==="A8") {

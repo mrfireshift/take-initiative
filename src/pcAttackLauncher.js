@@ -3,7 +3,7 @@ import { ID } from "./constants.js";
 import { openTrackedPopover } from "./popoverDragHost.js";
 
 export const PC_ATTACK_POPOVER_ID = `${ID}/pc-attack`;
-export const PC_ATTACK_WIDTH = 380;
+export const PC_ATTACK_WIDTH = 400;
 export const PC_ATTACK_HEIGHT = 560;
 // The console answers a ping on this channel while it is open (pcAttackTurnController.js never reloads an open one).
 export const PC_ATTACK_CONSOLE_CHANNEL = `${ID}/pc-attack-console`;

@@ -279,7 +279,7 @@ export function createReactionPrompt(box, {
       useButton.title = `${candidate.reactorName}: ${candidate.label}. ${candidate.rule}`;
       let redirect = null;
       if(candidate.reactionId==="talisman-rebuke") {
-        redirect=element("select");
+        redirect=element("select","","reaction-prompt-select");
         redirect.setAttribute?.("aria-label","Spinta dal portatore");
         for(const [id,label] of [["","Scegli spinta…"],["0","Nessuna"],["1.5","1,5 m"],["3","3 m"]]) {
           const option=element("option",label);option.value=id;redirect.append(option);
@@ -288,7 +288,7 @@ export function createReactionPrompt(box, {
         redirect.addEventListener("change",()=>{useButton.disabled=busy || !redirect.value;});
       }
       if (candidate.redirectTargets) {
-        redirect = element("select");
+        redirect = element("select","","reaction-prompt-select");
         const cover=candidate.reactionId==="misdirection",tide=candidate.reactionId==="stand-against-the-tide";
         redirect.setAttribute?.("aria-label",tide?"Nuovo bersaglio dell’attaccante":cover?"Creatura che offre copertura":"Bersaglio visibile della deviazione");
         for (const target of [{id:"",name:tide?"Bersaglio del nuovo tiro…":cover?"Conferma chi offre copertura…":"Bersaglio visibile…"},...candidate.redirectTargets]) {
@@ -301,14 +301,14 @@ export function createReactionPrompt(box, {
       }
       let tail=null,total=null;
       if (candidate.reactionId==="beast-tail") {
-        tail=element("select");
+        tail=element("select","","reaction-prompt-select");
         tail.setAttribute?.("aria-label","Dado Coda");
         for (let i=0;i<=8;i++) {
           const option=element("option",i?"+"+i+" CA":"d8…");
           option.value=i?String(i):"";
           tail.append(option);
         }
-        total=element("input");
+        total=element("input","","reaction-prompt-input");
         total.type="number";total.placeholder="Totale per colpire (facoltativo)";
         total.setAttribute?.("aria-label",total.placeholder);
         useButton.disabled=true;
@@ -316,13 +316,13 @@ export function createReactionPrompt(box, {
       }
       const glory=candidate.reactionId==="glorious-defense";
       if (glory && !Number.isInteger(candidate.attackTotal) && defenseAC(candidate,shown.items).ac) {
-        total=element("input");
+        total=element("input","","reaction-prompt-input");
         total.type="number";total.placeholder="Totale per colpire (facoltativo)";
         total.setAttribute?.("aria-label",total.placeholder);
       }
       let stormSave=null;
       if (candidate.stormChoice || candidate.violentDamage) {
-        stormSave=element("select");
+        stormSave=element("select","","reaction-prompt-select");
         stormSave.setAttribute?.("aria-label",candidate.violentDamage?"TS Intimorire i Violenti":"TS Tempesta Furibonda");
         for (const [value,name] of [["","TS…"],["failed","Fallito"],["passed","Superato"]]) {
           const option=element("option",name);

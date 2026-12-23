@@ -15,7 +15,7 @@ export function wardingArmor(item,die,attackerId="") {
 // so the GM can spend just the reaction and its use before recording the miss.
 export function wardingInputs(node,line,row,target,busy,onAvoided,attackerId="") {
   const die=node("input"),note=node("span","","damage-reaction-effect");
-  const avoid=node("button","Colpo evitato · spendi reazione");
+  const avoid=node("button","Colpo evitato · spendi reazione","mini-button");
   avoid.type="button";
   die.type="number";die.inputMode="numeric";die.min="1";die.max="8";die.placeholder="1d8";
   die.setAttribute("aria-label","Manovra Protettrice · d8 alla CA");

@@ -63,15 +63,15 @@ test("W3a: in forma la console mostra gli attacchi della forma, non le armi né 
   const card = druid().metadata[META].initiativeCard;
   const normal = pcAttackPickerEntries(card, { grantedActions: [] });
   assert.ok(normal.some((entry) => entry.label === "Scimitarra"));
-  assert.ok(normal.some((entry) => entry.tab === "cantrips"));
+  assert.ok(normal.some((entry) => entry.cantrip === true || entry.tab === "spells"));
   const shaped = pcAttackPickerEntries(card, { grantedActions: spellGrantedActionsForItem(druid()) });
   assert.deepEqual(shaped.filter((entry) => entry.tab === "attacks").map((entry) => entry.label), ["Bite"]);
-  assert.equal(shaped.some((entry) => entry.tab === "cantrips" || entry.tab === "spells"), false);
+  assert.equal(shaped.some((entry) => entry.cantrip === true || entry.tab === "spells"), false);
   assert.ok(shaped.some((entry) => entry.tab === "features"), "the features stay");
   const moon = pcAttackPickerEntries(card, { grantedActions: spellGrantedActionsForItem(druid({ level: 6, circle: "druido-circolo-della-luna" })) });
   assert.equal(moon.find((entry) => entry.label === "Bite").magical, true);
   const beastSpells = pcAttackPickerEntries(card, { grantedActions: spellGrantedActionsForItem(druid({ level: 18 })) });
-  assert.ok(beastSpells.some((entry) => entry.tab === "cantrips"), "Beast Spells: the spells come back");
+  assert.ok(beastSpells.some((entry) => entry.cantrip === true || entry.tab === "spells"), "Beast Spells: the spells come back");
   assert.equal(beastSpells.some((entry) => entry.label === "Scimitarra"), false, "the weapons do not");
 });
 

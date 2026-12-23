@@ -918,19 +918,18 @@ async function pickAction(f, value) {
   await pick(f, value);
 }
 
-test("the picker: one tab per kind, the entries of the current tab, the cantrip select gives way to it", async () => {
+test("the picker: four tabs (Attacco, Magia, Capacità, Azioni), attack cantrips join Attacco", async () => {
   const f = fixture({ actions: [sword, axe, knownCantrips, attackSpells] }); await f.controller.ready; await tick();
   assert.equal(f.$("pc-attack-picker").hidden, false);
   assert.deepEqual(pickerTabs(f).map((button) => [button.textContent, button.getAttribute("aria-pressed")]),
-    [["Attacchi", "true"], ["Trucchetti", "false"], ["Incantesimi", "false"], ["Azioni", "false"]]);
-  assert.deepEqual(pickerOptions(f), ["holy-sword", "axe"], "Lotta and Spinta are in the Azioni tab");
+    [["Attacco", "true"], ["Magia", "false"], ["Azioni", "false"]]);
+  assert.deepEqual(pickerOptions(f), ["holy-sword", "axe", "cantrip::fire-bolt", "cantrip::ray-of-frost"], "attack cantrips sit right beside weapons in Attacco");
   assert.equal(f.$("pc-attack-picker-select").value, "holy-sword");
-  await pickerTabs(f)[1].click(); await tick();
+  await pick(f, "cantrip::fire-bolt");
   assert.equal(f.$("pc-attack-title").textContent, "Aria");
   assert.deepEqual([nameLine(f), facts(f)], ["", ""], "no line: its name, its tab and its kind are on the menu's button");
   assert.equal(f.$("pc-attack-picker-dropdown-button").querySelector(".picker-row-range").textContent, "Distanza");
   assert.equal(f.$("pc-attack-picker-select").value, "cantrip::fire-bolt");
-  assert.deepEqual(pickerOptions(f), ["cantrip::fire-bolt", "cantrip::ray-of-frost"]);
   assert.equal(f.controller.getDraft().spellId, "fire-bolt");
   assert.equal(f.$("pc-attack-cantrip").hidden, true, "the picker replaces the cantrip select");
   assert.equal(f.$("pc-attack-cantrip-row").hidden, false, "the cantrip notes stay");
@@ -967,6 +966,12 @@ test("an attack with decisions asks before switching, and stays when the GM decl
   const f = fixture({ actions: [sword, axe], confirm: (message) => { asked.push(message); return answer; } }); await f.controller.ready;
   await f.select(["ghoul"]);
   await f.outcome("hit").click();
+  // Bare outcome click without typed data does not prompt (CA-D6).
+  await pick(f, "axe");
+  assert.equal(asked.length, 0);
+  await pick(f, "holy-sword");
+  await f.outcome("hit").click();
+  f.inputs()[0].value = "9"; await f.inputs()[0].emit("input");
   await pick(f, "axe");
   assert.equal(asked.length, 1);
   assert.equal(f.$("pc-attack-title").textContent, "Aria");
@@ -1059,14 +1064,14 @@ test("a spell that hits without a roll: dart after dart, type and Enter; the foc
 test("the attack spells tab and a single entry", async () => {
   const f = fixture({ actions: [sword, attackSpells] }); await f.controller.ready; await tick();
   await pickerTabs(f)[1].click(); await tick();
-  assert.equal(pickerTabs(f)[1].textContent, "Incantesimi");
+  assert.equal(pickerTabs(f)[1].textContent, "Magia");
   assert.equal(f.controller.getDraft().spellId, "guiding-bolt");
   assert.equal(f.$("pc-attack-picker-select").hidden, true, "one entry in the tab: no select");
-  // A single weapon still shows the picker: the Azioni tab beside Attacchi (Scatto, Disimpegno, Schivata, Lotta, Spinta).
+  // A single weapon still shows the picker: the Azioni tab beside Attacco (Scatto, Disimpegno, Schivata, Lotta, Spinta).
   const single = fixture({ actions: [sword] }); await single.controller.ready;
   assert.equal(single.$("pc-attack-picker").hidden, false);
   assert.deepEqual(pickerOptions(single), ["holy-sword"]);
-  assert.deepEqual(pickerTabs(single).map((button) => button.textContent), ["Attacchi", "Azioni"]);
+  assert.deepEqual(pickerTabs(single).map((button) => button.textContent), ["Attacco", "Azioni"]);
 });
 
 test("the console answers the turn controller's ping while it is open, and stops once closed", async () => {
@@ -1129,7 +1134,7 @@ test("A1 · la console riapre il tracker senza duplicare il lancio razziale", as
   const bus = launchBroadcast({online:()=>open});
   const f = fixture({card,attacker:{initiativeCard:card},broadcast:bus.broadcast,openTracker:async()=>open=true});
   await f.controller.ready; await tick();
-  await pickerTabs(f).find(b=>b.textContent==="Capacità").click(); await tick();
+  await pickerTabs(f).find(b=>b.textContent==="Magia").click(); await tick();
   await f.$("pc-attack-picker-list").querySelectorAll("button").find(b=>/Oscurità/.test(textOf(b))).click();
   await tick();
   const button=f.$("pc-attack-launch-button");
@@ -1168,7 +1173,7 @@ test("a spell's card shares the fixed row: the attack's defenses leave with the 
   await f.select(["ghoul"]);
   await f.outcome("hit").click();
   assert.ok(f.$("pc-attack-defenses").children.length > 0, "the attack shows them");
-  await pickerTabs(f)[2].click(); await tick();
+  await pickerTabs(f)[1].click(); await tick();
   assert.equal(f.$("pc-attack-launch-button").hidden, false);
   assert.equal(f.$("pc-attack-defenses").children.length, 0, "not under Lancia");
   await pickerTabs(f)[0].click(); await tick();
@@ -1181,12 +1186,19 @@ test("a spell the console does not resolve shows its card instead of the form; t
   await f.select(["ghoul"]);
   await f.outcome("hit").click();
   const tabs = pickerTabs(f).map((button) => button.textContent);
-  assert.deepEqual(tabs, ["Attacchi", "Trucchetti", "Incantesimi", "Capacità", "Azioni"], "a cleric has its features too");
-  await pickerTabs(f)[2].click(); await tick();
+  assert.deepEqual(tabs, ["Attacco", "Magia", "Capacità", "Azioni"], "a cleric has four tabs");
+  await pickerTabs(f)[1].click(); await tick();
   assert.equal(f.$("pc-attack-attack-view").hidden, true);
   assert.equal(f.$("pc-attack-launch").hidden, false);
   assert.equal(f.$("pc-attack-title").textContent, "Aria");
   assert.equal(nameLine(f), "", "the list's row names it, its group says the level");
+  const list = f.$("pc-attack-picker-list");
+  assert.deepEqual(list.querySelectorAll(".picker-level").map((header) => header.textContent), ["Trucchetti", "1° livello", "2° livello"], "non-attack cantrips and spells by level");
+  assert.deepEqual(list.querySelectorAll(".picker-level").filter((header) => header.dataset.slots).map((header) => header.dataset.slots), ["slot 1/4", "slot 2/2"], "the slots by level");
+  const rows = list.querySelectorAll("button");
+  assert.deepEqual(rows.map((row) => textOf(row).trim()), ["Luce Azione", "Benedizione Azione Conc.", "Scudo della fede Azione bonus Conc.", "Arma spirituale Azione bonus"],
+    "the casting time at a glance");
+  await rows[1].click(); await tick();
   assert.match(textOf(f.$("pc-attack-picker-list").querySelector('[aria-pressed="true"]')), /Benedizione/);
   assert.match(textOf(f.$("pc-attack-launch")), /Concentrazione/);
   assert.equal(f.$("pc-attack-launch-button").textContent, "Lancia");
@@ -1198,19 +1210,12 @@ test("a spell the console does not resolve shows its card instead of the form; t
   assert.ok(accordion.querySelectorAll(".spell-text").length > 0, "with the text of the spell");
   accordion.open = true; await accordion.emit("toggle");
   assert.equal(textOf(f.$("pc-attack-caster")).trim(), "Concentrazione: Benedizione", "only the concentration in progress");
-  const list = f.$("pc-attack-picker-list");
-  assert.deepEqual(list.querySelectorAll(".picker-level").map((header) => header.dataset.slots), ["slot 1/4", "slot 2/2"], "the slots by level");
   assert.equal(list.hidden, false);
   assert.equal(f.$("pc-attack-picker-select").hidden, true, "the spells tab is a list, not a select");
-  assert.deepEqual(list.querySelectorAll(".picker-level").map((header) => header.textContent), ["1° livello", "2° livello"], "the spells by level");
-  const rows = list.querySelectorAll("button");
-  assert.deepEqual(rows.map((row) => textOf(row).trim()), ["Benedizione Azione Conc.", "Scudo della fede Azione bonus Conc.", "Arma spirituale Azione bonus"],
-    "the casting time at a glance");
-  assert.equal(rows[0].getAttribute("aria-pressed"), "true");
-  await rows[1].click(); await tick();
+  await rows[2].click(); await tick();
   assert.equal(f.$("pc-attack-title").textContent, "Aria");
-  assert.match(textOf(list.querySelectorAll("button")[1]), /Scudo della fede/);
-  assert.equal(list.querySelectorAll("button")[1].getAttribute("aria-pressed"), "true");
+  assert.match(textOf(list.querySelectorAll("button")[2]), /Scudo della fede/);
+  assert.equal(list.querySelectorAll("button")[2].getAttribute("aria-pressed"), "true");
   assert.match(textOf(f.$("pc-attack-launch")), /Lanciandolo termina la concentrazione su Benedizione/);
   await pickerTabs(f)[0].click(); await tick();
   assert.equal(f.$("pc-attack-attack-view").hidden, false);
@@ -1221,7 +1226,8 @@ test("a spell the console does not resolve shows its card instead of the form; t
 test("Lancia casts a 1st-level spell with the slot the GM chooses, by default the first level with one left", async () => {
   const ok = launchBroadcast();
   const f = fixture({ card: clericCard, attacker: clericMeta, broadcast: ok.broadcast }); await f.controller.ready; await tick();
-  await pickerTabs(f)[2].click(); await tick();
+  await pickerTabs(f)[1].click(); await tick();
+  await f.$("pc-attack-picker-list").querySelectorAll("button")[1].click(); await tick();
   const select = f.$("pc-attack-launch").querySelector("select");
   assert.deepEqual([select.getAttribute("aria-label"), select.value], ["Slot del lancio", "1"]);
   assert.deepEqual(select.children.map((option) => option.textContent), ["1° · 1/4", "2° · 2/2"]);
@@ -1229,14 +1235,15 @@ test("Lancia casts a 1st-level spell with the slot the GM chooses, by default th
   await f.$("pc-attack-launch-button").click(); await tick(); await tick();
   assert.equal(ok.sent.find((message) => message.data.type === "launch").data.slotLevel, 2);
   // A 2nd-level spell has one level of slots to spend: nothing to choose.
-  await f.$("pc-attack-picker-list").querySelectorAll("button")[2].click(); await tick();
+  await f.$("pc-attack-picker-list").querySelectorAll("button")[3].click(); await tick();
   assert.equal(f.$("pc-attack-launch").querySelector("select"), null);
 });
 
 test("Lancia asks the tracker; its answer, or its silence, is the status", async () => {
   const ok = launchBroadcast();
   const f = fixture({ card: clericCard, attacker: clericMeta, broadcast: ok.broadcast }); await f.controller.ready; await tick();
-  await pickerTabs(f)[2].click(); await tick();
+  await pickerTabs(f)[1].click(); await tick();
+  await f.$("pc-attack-picker-list").querySelectorAll("button")[1].click(); await tick();
   await f.$("pc-attack-launch-button").click(); await tick(); await tick();
   const launch = ok.sent.find((message) => message.data.type === "launch");
   assert.equal(launch.channel, "com.thebigpicture.initiative/pc-attack-spell-launch");
@@ -1248,7 +1255,8 @@ test("Lancia asks the tracker; its answer, or its silence, is the status", async
   const g = fixture({ card: clericCard, attacker: clericMeta, broadcast: closed.broadcast,
     openTracker: async () => { opened += 1; setTimeout(() => { open = true; }, 60); } });
   await g.controller.ready; await tick();
-  await pickerTabs(g)[2].click(); await tick();
+  await pickerTabs(g)[1].click(); await tick();
+  await g.$("pc-attack-picker-list").querySelectorAll("button")[1].click(); await tick();
   await g.$("pc-attack-launch-button").click();
   await new Promise((resolve) => setTimeout(resolve, 300));
   assert.equal(opened, 1, "the tracker opened once");
@@ -1258,7 +1266,8 @@ test("Lancia asks the tracker; its answer, or its silence, is the status", async
   const dead = launchBroadcast({ online: () => false });
   const h = fixture({ card: clericCard, attacker: clericMeta, broadcast: dead.broadcast, openTracker: async () => { throw new Error("no"); } });
   await h.controller.ready; await tick();
-  await pickerTabs(h)[2].click(); await tick();
+  await pickerTabs(h)[1].click(); await tick();
+  await h.$("pc-attack-picker-list").querySelectorAll("button")[1].click(); await tick();
   await h.$("pc-attack-launch-button").click();
   await new Promise((resolve) => setTimeout(resolve, 150));
   assert.match(h.$("pc-attack-status").textContent, /Il tracker non risponde: lancia Benedizione dal suo menu 🪄\./);
@@ -1271,7 +1280,7 @@ test("an actor with spells and no attack opens on its spells", async () => {
   assert.equal(f.$("pc-attack-form").hidden, false);
   assert.equal(f.$("pc-attack-attack-view").hidden, true);
   assert.equal(f.$("pc-attack-title").textContent, "Aria");
-  assert.match(nameLine(f), /^Luce( · |$)/, "alone in its tab: no menu names it, this line does");
+  assert.match(textOf(f.$("pc-attack-picker-list").querySelector('[aria-pressed="true"]')), /Luce/);
 });
 
 test("a blade cantrip points to the weapon attack", async () => {
@@ -1279,7 +1288,7 @@ test("a blade cantrip points to the weapon attack", async () => {
   const f = fixture({ card, attacker: { initiativeCard: card } }); await f.controller.ready; await tick();
   await pickerTabs(f)[1].click(); await tick();
   assert.equal(f.$("pc-attack-title").textContent, "Aria");
-  assert.match(textOf(f.$("pc-attack-picker-dropdown-button")), /Lama Roboante/);
+  assert.match(textOf(f.$("pc-attack-picker-list").querySelector('[aria-pressed="true"]')), /Lama Roboante/);
   assert.match(textOf(f.$("pc-attack-launch")), /Si lancia con un attacco con arma da mischia/);
   assert.equal(f.$("pc-attack-launch-button").hidden, true, "no Lancia for a blade cantrip");
 });
@@ -1338,6 +1347,7 @@ test("a console holding decisions waits: the bar offers the move, after a confir
   const f = fixture({ broadcast: bus.broadcast, confirm: () => answer }); await f.controller.ready;
   await f.select(["ghoul"]);
   await f.outcome("hit").click();
+  f.inputs()[0].value = "9"; await f.inputs()[0].emit("input");
   await bus.follow("imp", "Imp");
   assert.equal(f.sources.includes("imp"), false);
   const bar = f.$("pc-attack-follow");
@@ -1376,6 +1386,7 @@ test("a turn back to the console's actor clears the bar; a clean console closes 
   const f = fixture({ broadcast: bus.broadcast }); await f.controller.ready;
   await f.select(["ghoul"]);
   await f.outcome("hit").click();
+  f.inputs()[0].value = "9"; await f.inputs()[0].emit("input");
   await bus.follow("imp", "Imp");
   assert.equal(f.$("pc-attack-follow").hidden, false);
   await bus.follow("aria", "Aria");
@@ -1408,7 +1419,7 @@ test("the Capacità tab lists the features by group with their activation and us
   const runtime = fakeFeatureRuntime();
   const f = fixture({ card: barbarianCard, attacker: { initiativeCard: barbarianCard }, featureState: rageStatus(), featureRuntime: runtime.runtime });
   await f.controller.ready; await tick();
-  assert.deepEqual(pickerTabs(f).map((button) => button.textContent), ["Attacchi", "Capacità", "Azioni"]);
+  assert.deepEqual(pickerTabs(f).map((button) => button.textContent), ["Attacco", "Capacità", "Azioni"]);
   await pickerTabs(f)[1].click(); await tick();
   const list = f.$("pc-attack-picker-list");
   assert.equal(list.hidden, false, "the features tab is a list");
@@ -1568,14 +1579,13 @@ test("the keyboard: the focus goes to the damage to type, Enter registers when r
 
 test("the lists: the favourites first, a search in long lists, the features to read folded", async () => {
   const f = fixture({ card: clericCard, attacker: clericMeta }); await f.controller.ready; await tick();
-  await pickerTabs(f).find((button) => button.textContent === "Trucchetti").click(); await tick();
-  assert.deepEqual(f.$("pc-attack-picker-select").children.map((option) => option.textContent), ["Fiamma sacra · Azione · Console", "Luce · Azione"],
-    "the cantrips in the select (the dropdown's fallback), their cost capitalised");
+  assert.deepEqual(f.$("pc-attack-picker-select").children.map((option) => option.textContent), ["Spada sacra", "Fiamma sacra · Azione"],
+    "weapons and attack cantrips share the Attacco selector");
   const book = Array.from({ length: 14 }, (_, index) => ["bless", "shield-of-faith", "cure-wounds", "command", "sanctuary", "guiding-bolt", "healing-word",
     "inflict-wounds", "detection-of-evil-and-good", "create-or-destroy-water", "purify-food-and-drink", "aid", "lesser-restoration", "spiritual-weapon"][index]);
   const longCard = { ...clericCard, spellbook: { spellIds: book, pinnedIds: ["aid"] } };
   const g = fixture({ card: longCard, attacker: { ...clericMeta, initiativeCard: longCard } }); await g.controller.ready; await tick();
-  await pickerTabs(g).find((button) => button.textContent === "Incantesimi").click(); await tick();
+  await pickerTabs(g).find((button) => button.textContent === "Magia").click(); await tick();
   const list = g.$("pc-attack-picker-list");
   assert.equal(list.querySelectorAll(".picker-level")[0].textContent, "★ Preferiti", "the favourites first");
   assert.match(textOf(list.querySelectorAll("button")[0]), /^ ?Aiuto .*2°/, "a favourite names its level");
@@ -1599,18 +1609,17 @@ test("the lists: the favourites first, a search in long lists, the features to r
   assert.equal(f.$("pc-attack-picker-list").dataset.short, String(lines() <= 5));
 });
 
-test("the attacks' and cantrips' dropdown: each entry with its cost on the right; Esc closes the menu, not the console", async () => {
+test("the attacks' dropdown: each entry with its cost on the right; Esc closes the menu, not the console", async () => {
   const f = fixture({ card: clericCard, attacker: clericMeta }); await f.controller.ready; await tick();
-  await pickerTabs(f).find((button) => button.textContent === "Trucchetti").click(); await tick();
   const button = f.$("pc-attack-picker-dropdown-button"), menu = f.$("pc-attack-picker-menu");
   assert.equal(f.$("pc-attack-picker-dropdown").hidden, false);
   assert.equal(f.$("pc-attack-picker-select").hidden, true, "the select stays behind it");
-  assert.match(textOf(button), /Fiamma sacra .*Azione/);
-  assert.equal(f.$("pc-attack-picker-caption").textContent, "Trucchetto");
+  assert.match(textOf(button), /Spada sacra .*Azione/);
+  assert.equal(f.$("pc-attack-picker-caption").textContent, "Attacco");
   await button.click(); await tick();
   assert.equal(menu.hidden, false);
   const rows = menu.querySelectorAll("button");
-  assert.deepEqual(rows.map((row) => textOf(row).trim()), ["Fiamma sacra Azione Console", "Luce Azione"], "the cost first on the right, coloured; «Console»: it resolves here");
+  assert.deepEqual(rows.map((row) => textOf(row).trim()), ["Spada sacra Azione", "Fiamma sacra Azione"], "the cost on the right, coloured");
   assert.equal(rows[0].querySelector("[data-cost]").dataset.cost, "action");
   await f.keydown("Escape", rows[0]);
   assert.equal(menu.hidden, true, "Esc closes the menu");
@@ -1618,7 +1627,7 @@ test("the attacks' and cantrips' dropdown: each entry with its cost on the right
   await button.click(); await tick();
   await menu.querySelectorAll("button")[1].click(); await tick();
   assert.equal(menu.hidden, true);
-  assert.match(textOf(f.$("pc-attack-picker-dropdown-button")), /Luce/, "the entry chosen");
+  assert.equal(f.controller.getDraft().spellId, "sacred-flame");
 });
 
 test("the target's menu: the name on the left, its hit points on the right; the select behind it holds the choice", async () => {
@@ -1722,7 +1731,8 @@ test("Riduci folds the console to its header and back; a creature selected offer
   assert.equal(f.documentRef.body.getAttribute("data-minimized"), "false");
   await f.select(["imp"]);
   assert.equal(f.$("pc-attack-use-selected-row").hidden, false);
-  assert.equal(f.$("pc-attack-use-selected").textContent, "⇄ Agisci con Imp");
+  assert.equal(f.$("pc-attack-use-selected").textContent, "⇄");
+  assert.equal(f.$("pc-attack-use-selected").getAttribute("aria-label"), "Agisci con Imp");
   await f.select([]);
   assert.equal(f.$("pc-attack-use-selected-row").hidden, true);
 });
@@ -1778,20 +1788,21 @@ test("Wild Magic Surge opens its d100 engine beside the console", async () => {
 
 test("the details accordion: its open state follows the GM from spell to spell; an attack cantrip has it in the form", async () => {
   const f = fixture({ card: clericCard, attacker: clericMeta }); await f.controller.ready; await tick();
-  await pickerTabs(f)[2].click(); await tick();
+  await pickerTabs(f)[1].click(); await tick();
   const first = f.$("pc-attack-launch").querySelector("details");
   assert.equal(first.open, false, "closed at first");
   first.open = true; await first.emit("toggle");
   await f.$("pc-attack-picker-list").querySelectorAll("button")[1].click(); await tick();
   assert.equal(f.$("pc-attack-launch").querySelector("details").open, true, "open stays open on another spell");
-  await pickerTabs(f)[1].click(); await tick();
+  await pickerTabs(f)[0].click(); await tick();
+  await pick(f, "cantrip::sacred-flame");
   const cantrip = f.controller.getDraft().spellId;
   assert.equal(cantrip, "sacred-flame");
   assert.equal(f.$("pc-attack-spell-details").hidden, false, "the attack form shows the cantrip's details");
   assert.equal(f.$("pc-attack-spell-details").open, true);
   assert.ok(f.$("pc-attack-spell-details-body").querySelectorAll(".spell-text").length > 0);
   assert.equal(f.$("pc-attack-launch-button").hidden, true, "the form keeps Registra");
-  await pickerTabs(f)[0].click(); await tick();
+  await pick(f, "holy-sword");
   assert.equal(f.$("pc-attack-spell-details").hidden, true, "a weapon attack has no spell details");
 });
 
@@ -1845,6 +1856,7 @@ test("⇄ moves the console to the creature selected on the map, after a confirm
   assert.equal(swap.hidden, false);
   assert.match(swap.title, /Passa a Imp/);
   await f.outcome("hit").click();
+  f.inputs()[0].value = "9"; await f.inputs()[0].emit("input");
   await swap.click(); await tick();
   assert.equal(f.sources.includes("imp"), false, "the GM declined: the attack stays");
   answer = true;
@@ -1862,8 +1874,9 @@ test("one button for one destination: the creature selected is the turn's, or th
   await f.select(["imp"]);
   assert.deepEqual([swap.hidden, row.hidden], [true, true], "the turn's creature selected: ⇄ Torna a Imp already leads there");
   await f.select(["ghoul"]);
-  assert.deepEqual([swap.hidden, swap.textContent], [false, "⇄ Agisci con Ghoul"]);
+  assert.deepEqual([swap.hidden, swap.textContent, swap.getAttribute("aria-label")], [false, "⇄", "Agisci con Ghoul"]);
   await f.outcome("hit").click();
+  f.inputs()[0].value = "9"; await f.inputs()[0].emit("input");
   await bus.follow("ghoul", "Ghoul");
   assert.equal(bar.querySelector("button").textContent, "Passa a Ghoul");
   assert.equal(swap.hidden, true, "the turn moved to the creature selected: Passa a Ghoul already leads there");
@@ -1877,6 +1890,7 @@ test("an attack registered while a turn change waits: the bar offers the move in
   const f = fixture({ broadcast: bus.broadcast }); await f.controller.ready;
   await f.select(["ghoul"]);
   await f.outcome("hit").click();
+  f.inputs()[0].value = "9"; await f.inputs()[0].emit("input");
   await bus.follow("imp", "Imp");
   const bar = f.$("pc-attack-follow");
   assert.equal(bar.querySelector("button").className, "small");
@@ -2056,7 +2070,8 @@ test("a cantrip action naming no spell opens on one the actor knows: the selecto
 
 test("a spell's details say «Ai livelli superiori» once", async () => {
   const f = fixture({ card: clericCard, attacker: clericMeta }); await f.controller.ready; await tick();
-  await pickerTabs(f)[2].click(); await tick();
+  await pickerTabs(f)[1].click(); await tick();
+  await f.$("pc-attack-picker-list").querySelectorAll("button")[1].click(); await tick();
   await tick(); await tick();
   const text = textOf(f.$("pc-attack-launch"));
   assert.match(text, /Ai livelli superiori\./, "the blessing has them");
@@ -2299,7 +2314,7 @@ test("a caster without slots on its sheet gets no warning about them; one that h
   const entryOf = async (card, meta = {}) => {
     const f = fixture({ card, attacker: { initiativeCard: card, ...meta } });
     await f.controller.ready; await tick();
-    await pickerTabs(f).find((tab) => tab.textContent === "Incantesimi").click(); await tick();
+    await pickerTabs(f).find((tab) => tab.textContent === "Magia").click(); await tick();
     return textOf(f.$("pc-attack-launch"));
   };
   const book = { spellIds: ["fireball"] };
@@ -2325,7 +2340,7 @@ const CONCENTRATION = "com.thebigpicture.initiative/concentration";
 test("Vampiric Touch just cast: the console goes from Lancia to its touch", async () => {
   const f = bookFixture({ quickActions: [sword], spellbook: { spellIds: ["vampiric-touch"] } });
   await f.controller.ready; await tick();
-  await pickerTabs(f).find((tab) => tab.textContent === "Incantesimi").click(); await tick();
+  await pickerTabs(f).find((tab) => tab.textContent === "Magia").click(); await tick();
   assert.equal(f.$("pc-attack-launch-button").hidden, false);
   assert.equal(f.$("pc-attack-launch-button").textContent, "Lancia");
   f.items[0].metadata[META][CONCENTRATION] = { tocco: { spellId: "vampiric-touch", instanceId: "vt", castContext: { slotLevel: 3 } } };
@@ -2342,7 +2357,8 @@ test("Vampiric Touch just cast, with an attack in progress behind it: the consol
   await f.controller.ready; await tick();
   await f.select(["ghoul"]);
   await f.outcome("hit").click();
-  await pickerTabs(f).find((tab) => tab.textContent === "Incantesimi").click(); await tick();
+  f.inputs()[0].value = "9"; await f.inputs()[0].emit("input");
+  await pickerTabs(f).find((tab) => tab.textContent === "Magia").click(); await tick();
   assert.equal(f.$("pc-attack-launch-button").textContent, "Lancia");
   globalThis.confirm = (message) => { asked.push(message); return true; };
   f.items[0].metadata[META][CONCENTRATION] = { tocco: { spellId: "vampiric-touch", instanceId: "vt", castContext: { slotLevel: 3 } } };
@@ -2375,7 +2391,7 @@ test("Vampiric Touch: the cast reaches the console before the tracker's answer, 
     return { item, action, actionId: action?.id || "", picker, featureState: null, targets: f.items.slice(1), turnState: null, sceneIdentity: "scene-A" };
   };
   await f.controller.ready; await tick();
-  await pickerTabs(f).find((tab) => tab.textContent === "Incantesimi").click(); await tick();
+  await pickerTabs(f).find((tab) => tab.textContent === "Magia").click(); await tick();
   await f.$("pc-attack-launch-button").click(); await tick();
   assert.equal(typeof pending, "function", "the tracker is working on the cast");
   f.items[0].metadata[META][CONCENTRATION] = { tocco: { spellId: "vampiric-touch", instanceId: "vt", castContext: { slotLevel: 3 } } };
@@ -2750,7 +2766,7 @@ test("A7 · Arti dell’Ombra senza ki permette di scegliere Illusione minore", 
   const resources={"monaco-punti-ki":{current:0}};
   const f=fixture({card,attacker:{initiativeCard:card,classFeatureState:{resources}},broadcast:bus.broadcast});
   await f.controller.ready; await tick();
-  await pickerTabs(f).find(b=>b.textContent==="Capacità").click(); await tick();
+  await pickerTabs(f).find(b=>b.textContent==="Magia").click(); await tick();
   await pickFeatureRow(f,"Arti dell");
   const button=f.$("pc-attack-launch-button");
   const [select]=f.$("pc-attack-launch").querySelectorAll("select");
@@ -2771,7 +2787,7 @@ test("A8 · un Arcano ambiguo apre la configurazione della capacità sul PG",asy
   const bus=launchBroadcast();
   const f=fixture({card,attacker:{initiativeCard:card},broadcast:bus.broadcast});
   await f.controller.ready; await tick();
-  await pickerTabs(f).find(b=>b.textContent==="Capacità").click(); await tick();
+  await pickerTabs(f).find(b=>b.textContent==="Magia").click(); await tick();
   await pickFeatureRow(f,"Arcanum");
   const button=f.$("pc-attack-launch-button");
   assert.match(button.textContent,/Configura/);
@@ -2789,7 +2805,7 @@ test("A · ogni Monaco conserva la sua scelta quando la console segue il turno",
   const f=fixture({card,attacker:{initiativeCard:card},broadcast:bus.broadcast});
   await f.controller.ready; await tick();
   const pick=async()=>{
-    await pickerTabs(f).find(b=>b.textContent==="Capacità").click(); await tick();
+    await pickerTabs(f).find(b=>b.textContent==="Magia").click(); await tick();
     await pickFeatureRow(f,"Arti dell");
     return f.$("pc-attack-launch").querySelectorAll("select")[0];
   };

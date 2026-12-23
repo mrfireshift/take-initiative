@@ -33,6 +33,7 @@ export async function startCounter({api,open,sourceId,targetId,current,pass}) {
 export function counterButton(documentRef,sourceId,targetId,current,pass) {
   const button=documentRef.createElement("button");
   button.type="button";
+  button.className="mini-button";
   button.textContent="Contrattacco";
   button.title="Prima del TS, attacca la preda con la tua reazione. Un colpo a segno supera il TS.";
   button.addEventListener("click",async event=>{

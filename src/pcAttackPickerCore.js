@@ -11,23 +11,18 @@ import { pcAttackWeaponHint, pcAttackFeatureReactable, pcAttackFeatureSpendable,
 import { isManualFeatureVisual } from "./featureScores.js";
 import { spellbookAttackActionId, spellbookQuickActionId } from "./spellbookCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
+import { getSpeciesSpellFeature } from "./speciesInnateSpellCore.js";
 
-// The attack console's picker: everything the actor can do with an attack or a spell on its turn, one entry each.
-// Attacchi: the weapon attacks and the breath weapons. Trucchetti and Incantesimi: the spells of the book the actor
-// can cast now (as the 🪄 menu lists them), or, without a book, the ones its attack actions offer. Capacità: the actor's
-// class and subclass features at its level and its species traits (the breath weapons stay in Attacchi). The ⚡ quick
-// actions stay on the ⚡ button and the character sheet, never in the console.
-// mode: "attack" resolves in the console (actionId: the attack action that records it, the first one offering it);
-// "launch" goes to the spell panel through the tracker, as the 🪄 menu does (actionId: the book's spell action);
-// "weapon" is woven into a melee weapon attack (Booming Blade); "manual" is not automated, the table resolves it;
-// "activate" is a feature the console runs itself, as the character sheet does (pcAttackFeatureFormCore.js); "reference"
-// is a feature to read (passive, triggered, reference only, not automated yet).
+// The attack console's picker: 4 tabs (CA-D1):
+// Attacco: weapon attacks, breath weapons, granted attack actions, and attack cantrips (mode === "attack").
+// Magia: spellbook spells (non-attack cantrips + leveled spells), innate recharge spells, and spell-granting features
+// from Species / Class / Feats (Phases A & T, keeping their exact "feature::<id>" keys and source identity).
+// Capacità: non-spell class/subclass features and species/feat traits (usable first, then reference).
+// Azioni: Dash, Disengage, Dodge, Help, Hide, Ready, Stabilize, Grapple, Shove, and companion orders.
 export const PC_ATTACK_PICKER_TABS = Object.freeze([
-  Object.freeze({ id: "attacks", label: "Attacchi" }),
-  Object.freeze({ id: "cantrips", label: "Trucchetti" }),
-  Object.freeze({ id: "spells", label: "Incantesimi" }),
+  Object.freeze({ id: "attacks", label: "Attacco" }),
+  Object.freeze({ id: "spells", label: "Magia" }),
   Object.freeze({ id: "features", label: "Capacità" }),
-  // The turn's actions every creature has: Dash, Disengage, Dodge, Grapple and Shove (docs/STUDIO_AZIONI_DI_TURNO.md, D1).
   Object.freeze({ id: "actions", label: "Azioni" }),
 ]);
 
@@ -52,7 +47,7 @@ export function pcAttackPickerEntries(card, { activeSpellIds = [], grantedAction
   const profile = Array.isArray(card) ? { quickActions: card } : (card && typeof card === "object" ? card : {});
   const quickActions = sanitizeQuickActions(profile.quickActions, { limit: 64, attackLimit: 64 });
   // actions: the turn's actions and Grapple and Shove, the same for every creature, which the console adds itself.
-  const entries = { attacks: [], cantrips: [], spells: [], features: [], actions: [] };
+  const entries = { attacks: [], spells: [], features: [], actions: [] };
   const seen = new Set();
   const add = (tab, actionId, spellId, label, extra = {}) => {
     const unique = spellId ? `${tab}::${spellId}` : pcAttackPickerKey(actionId);
@@ -66,7 +61,8 @@ export function pcAttackPickerEntries(card, { activeSpellIds = [], grantedAction
     if (explicitOnly && !action.source?.spellIds?.length) return;
     const cantrip = action.source?.kind === "cantrip";
     for (const spellId of cantrip ? pcAttackCantripIds(action) : pcAttackSpellIds(action)) {
-      add(cantrip ? "cantrips" : "spells", action.id, spellId, attackLabel(spellId), { level: cantrip ? 0 : getPcAttackSpell(spellId)?.level ?? null });
+      add(cantrip ? "attacks" : "spells", action.id, spellId, attackLabel(spellId),
+        { level: cantrip ? 0 : getPcAttackSpell(spellId)?.level ?? null, ...(cantrip ? { cantrip: true } : {}) });
     }
   };
   // Trasformazioni, lotto W3a (docs/PIANO_TRASFORMAZIONI.md): in a form (spellGrantedActionsForItem's transformation) its
@@ -85,7 +81,9 @@ export function pcAttackPickerEntries(card, { activeSpellIds = [], grantedAction
       ...(isSecondBlade(action.id) ? { activation: "azione bonus" } : {}),
     });
   }
-  entries.features = pcAttackFeatureEntries(profile);
+  const allFeatures = pcAttackFeatureEntries(profile);
+  const spellFeatures = allFeatures.filter((entry) => entry.tab === "spells");
+  entries.features = allFeatures.filter((entry) => entry.tab === "features");
   if (transformation && !transformation.canCast) return PC_ATTACK_PICKER_TABS.flatMap((tab) => entries[tab.id]);
   // A monster's innate spell with a recharge ("Entangling Plants (Recharge 5–6)", the Vine Blight): launched as the 🪄
   // menu does, with the card's own action, which spends the recharge (spellSlotSpendCore.js). Its other innate spells
@@ -93,7 +91,7 @@ export function pcAttackPickerEntries(card, { activeSpellIds = [], grantedAction
   for (const action of quickActions) {
     if (action.kind !== "spell" || !action.recharge) continue;
     const spell = getSpellDefinition(action.spellId);
-    add(spell?.level === 0 ? "cantrips" : "spells", action.id, action.spellId, action.label || spell?.displayName || action.spellId,
+    add("spells", action.id, action.spellId, action.label || spell?.displayName || action.spellId,
       { mode: "launch", level: (action.slotLevel || spell?.level) ?? null, concentration: spell?.concentration === true, recharge: action.recharge });
   }
   // Not the rituals of Ritual Caster's book (lot F3b-4 of docs/STUDIO_TALENTI.md): ten minutes longer, never a turn's cast
@@ -103,24 +101,28 @@ export function pcAttackPickerEntries(card, { activeSpellIds = [], grantedAction
     .flatMap((group) => group.spells.filter((spell) => spell.prepared && !spell.ritualOnly).sort((left, right) => Number(right.pinned) - Number(left.pinned)));
   if (!book.length) {
     for (const action of attackActions) if (["cantrip", "spell"].includes(action.source?.kind)) addOffered(action, false);
+    entries.spells.push(...spellFeatures);
     return PC_ATTACK_PICKER_TABS.flatMap((tab) => entries[tab.id]);
   }
   // A book's attack spell needs no action on the sheet: the console builds it from the book, once per kind.
   const builtCantrips = spellbookAttackAction(profile, spellbookAttackActionId("cantrip"));
   const builtSpells = spellbookAttackAction(profile, spellbookAttackActionId("spell"));
   for (const spell of book) {
-    const tab = spell.level === 0 ? "cantrips" : "spells";
     const details = { level: spell.level, concentration: spell.concentration, ritual: spell.ritual, recordOnly: spell.recordOnly, pinned: spell.pinned };
     const attack = spell.level === 0 ? spellbookCantripAttackAction(quickActions, spell.id) || builtCantrips
       : spellbookSpellAttackAction(quickActions, spell.id) || builtSpells;
     const offered = attack && (spell.level === 0 ? pcAttackCantripIds(attack) : pcAttackSpellIds(attack)).includes(spell.id);
-    if (offered && !spellbookAttackWaitsForCast(spell.id, activeSpellIds)) add(tab, attack.id, spell.id, attackLabel(spell.id), details);
-    else if (getPcAttackCantrip(spell.id)?.delivery === "weapon") add(tab, "", spell.id, spell.label, { ...details, mode: "weapon" });
-    else if (spell.launchable) add(tab, spellbookQuickActionId(spell.id), spell.id, spell.label, { ...details, mode: "launch" });
-    else add(tab, "", spell.id, spell.label, { ...details, mode: "manual" });
+    if (offered && !spellbookAttackWaitsForCast(spell.id, activeSpellIds)) {
+      add(spell.level === 0 ? "attacks" : "spells", attack.id, spell.id, attackLabel(spell.id),
+        { ...details, ...(spell.level === 0 ? { cantrip: true } : {}) });
+    } else if (getPcAttackCantrip(spell.id)?.delivery === "weapon") add("spells", "", spell.id, spell.label, { ...details, mode: "weapon" });
+    else if (spell.launchable) add("spells", spellbookQuickActionId(spell.id), spell.id, spell.label, { ...details, mode: "launch" });
+    else add("spells", "", spell.id, spell.label, { ...details, mode: "manual" });
   }
   // A list the attack action names itself (a species or feat cantrip) stays, even when the book does not hold it.
   for (const action of attackActions) if (["cantrip", "spell"].includes(action.source?.kind)) addOffered(action, true);
+  // Spell-granting features from Species / Class / Feats join Magia after the book spells, keeping their exact keys.
+  entries.spells.push(...spellFeatures);
   return PC_ATTACK_PICKER_TABS.flatMap((tab) => entries[tab.id]);
 }
 
@@ -142,13 +144,24 @@ export function pcAttackFeatureEntries(profile) {
     // count as usable too.
     const usable = feature.id!==TOUCH && !pcAttackWeaponHint(feature,profile?.quickActions) && (pcAttackFeatureUsable(feature) || pcAttackFeatureSpendable(feature) || pcAttackFeatureReactable(feature)
       || isManualFeatureVisual(feature.id));
+    const spellGrant = usable && !!getSpeciesSpellFeature(feature.id);
+    const spellSource = spellGrant
+      ? (feature.speciesId || feature.giftId ? "Specie" : feature.featId ? "Talento"
+        : feature.parentFeatureId === "warlock-suppliche-occulte" ? "Supplica" : "Classe")
+      : "";
     const owner=powerClass(feature.id);
-    return { key: `feature::${feature.id}`, tab: "features", actionId: "", spellId: "", featureId: feature.id,
-      label: classFeatureDisplayNameWithParent(feature)+(owner?" · "+owner:""), mode: usable ? "activate" : "reference", group: usable ? "usable" : "other",
+    return { key: `feature::${feature.id}`, tab: spellGrant ? "spells" : "features", actionId: "", spellId: "", featureId: feature.id,
+      label: classFeatureDisplayNameWithParent(feature)+(owner?" · "+owner:""), mode: usable ? "activate" : "reference",
+      group: spellGrant ? "granted" : usable ? "usable" : "other",
+      ...(spellGrant ? { featureSpellGrant: true, spellSource } : {}),
       activation: activationLabel(feature.activation?.primary), species: !!(feature.speciesId || feature.giftId),
       level: null, concentration: false, ritual: false, recordOnly: false, pinned: false };
   });
-  return [...entries.filter((entry) => entry.group === "usable"), ...entries.filter((entry) => entry.group === "other")];
+  return [
+    ...entries.filter((entry) => entry.tab === "spells"),
+    ...entries.filter((entry) => entry.tab === "features" && entry.group === "usable"),
+    ...entries.filter((entry) => entry.tab === "features" && entry.group === "other"),
+  ];
 }
 
 // The entry the console shows for this action and spell: the exact one, else the action's first entry.

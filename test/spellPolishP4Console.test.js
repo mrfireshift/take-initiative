@@ -70,7 +70,7 @@ test("un PG senza azioni: gli incantesimi d'attacco del libro si risolvono in co
   assert.deepEqual(modes(card), { "fire-bolt": "attack", "mage-hand": "launch", "xanathar-parola-radiosa": "attack",
     "magic-missile": "attack", "scorching-ray": "attack", fireball: "launch" });
   const bolt = entries.find((entry) => entry.spellId === "fire-bolt");
-  assert.deepEqual([bolt.actionId, bolt.tab, bolt.label], [CANTRIPS, "cantrips", "Dardo di fuoco"]);
+  assert.deepEqual([bolt.actionId, bolt.tab, bolt.label], [CANTRIPS, "attacks", "Dardo di fuoco"]);
   assert.equal(entries.find((entry) => entry.spellId === "magic-missile").actionId, SPELLS);
   assert.deepEqual(card.quickActions, undefined, "nothing is written on the card");
 });

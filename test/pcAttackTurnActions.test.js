@@ -41,7 +41,7 @@ test("the Azioni tab: Scatto, Disimpegno and Schivata first, then Lotta and Spin
     ["turn-action::ready", "actions", "turn-action", "Preparare"],
     ["turn-action::stabilize", "actions", "turn-action", "Stabilizzare"],
   ]);
-  assert.deepEqual(PC_ATTACK_PICKER_TABS.map((tab) => tab.label), ["Attacchi", "Trucchetti", "Incantesimi", "Capacità", "Azioni"]);
+  assert.deepEqual(PC_ATTACK_PICKER_TABS.map((tab) => tab.label), ["Attacco", "Magia", "Capacità", "Azioni"]);
   assert.ok(pcAttackManeuverEntries().every((entry) => entry.tab === "actions"), "Lotta and Spinta moved there (D1)");
   // The card's own entries never leave a hole for the tab the console fills itself.
   const own = pcAttackPickerEntries({ quickActions: [{ id: "sword", label: "Spada", kind: "attack", range: "melee", components: [{ type: "slashing" }] }] });

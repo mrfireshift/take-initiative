@@ -13,7 +13,7 @@ export async function probeFeats({run,until,page}) {
     await run(`sdk.scene.items.updateItems(["pg"],([p])=>{p.metadata[meta].initiativeCard=${JSON.stringify(card)};
       delete p.metadata[meta].classFeatureState})`);
     await run(`launchFeat("${id}",${width})`);
-    await until("action()?.offsetWidth && action().textContent==='Lancia' && !action().disabled && attDoc().body.innerText.includes('Capacità')");
+    await until("action()?.offsetWidth && action().textContent==='Lancia' && !action().disabled && attDoc().body.innerText.includes('Magia')");
     assert.ok(await run(`[attDoc().getElementById('pc-attack-launch')].every(el=>el.scrollWidth<=el.clientWidth+1)`));
   }
   async function cast(id,spell,source) {

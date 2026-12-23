@@ -8,11 +8,11 @@ const cantrips = { id: "cantrip", label: "Trucchetto", kind: "attack", source: {
 const spells = { id: "spells", label: "Incantesimi", kind: "attack", source: { kind: "spell", spellIds: ["guiding-bolt"] } };
 const heal = { id: "heal", label: "Cura", kind: "spell", spellId: "cure-wounds" };
 
-test("the picker lists weapons, then cantrips, then attack spells, one entry each", () => {
+test("the picker lists weapons and attack cantrips in Attacco, then spells in Magia, one entry each", () => {
   const entries = pcAttackPickerEntries([heal, spells, cantrips, sword, bow]);
   assert.deepEqual(entries.map((entry) => [entry.tab, entry.key]), [
     ["attacks", "sword"], ["attacks", "bow"],
-    ["cantrips", "cantrip::fire-bolt"], ["cantrips", "cantrip::ray-of-frost"],
+    ["attacks", "cantrip::fire-bolt"], ["attacks", "cantrip::ray-of-frost"],
     ["spells", "spells::guiding-bolt"],
   ], "a ⚡ quick action (a spell action of its own) stays out of the console");
   assert.equal(entries[0].label, "Spada lunga");
@@ -30,7 +30,7 @@ test("a cantrip offered by two actions points at the first one", () => {
 
 test("tabs appear only when they have entries", () => {
   assert.deepEqual(pcAttackPickerTabs(pcAttackPickerEntries([sword, bow])).map((tab) => tab.id), ["attacks"]);
-  assert.deepEqual(pcAttackPickerTabs(pcAttackPickerEntries([sword, cantrips, spells])).map((tab) => tab.label), ["Attacchi", "Trucchetti", "Incantesimi"]);
+  assert.deepEqual(pcAttackPickerTabs(pcAttackPickerEntries([sword, cantrips, spells])).map((tab) => tab.label), ["Attacco", "Magia"]);
   assert.deepEqual(pcAttackPickerTabs(pcAttackPickerEntries([heal])), [], "quick actions alone give no tab");
   assert.deepEqual(pcAttackPickerTabs(pcAttackPickerEntries([])), []);
 });
@@ -54,22 +54,22 @@ test("the default entry: the request, then the last attack, then the first weapo
 });
 
 test("within a tab the default stays in that tab", () => {
-  const entries = pcAttackPickerEntries([sword, bow, cantrips]);
-  assert.equal(pcAttackPickerDefault(entries, { tab: "cantrips", lastAttack: { quickActionId: "bow" } }).key, "cantrip::fire-bolt");
+  const entries = pcAttackPickerEntries([sword, bow, spells]);
+  assert.equal(pcAttackPickerDefault(entries, { tab: "spells", lastAttack: { quickActionId: "bow" } }).key, "spells::guiding-bolt");
   assert.equal(pcAttackPickerDefault(entries, { tab: "attacks", lastAttack: { quickActionId: "bow" } }).key, "bow");
 });
 
 const book = (spellIds, extra = {}) => ({ spellIds, ...extra });
 
-test("with a book the cantrips and spells tabs list the book: attacks in the console, the rest launched", () => {
+test("with a book attack cantrips join Attacco and non-attack cantrips + leveled spells join Magia", () => {
   const entries = pcAttackPickerEntries({ quickActions: [sword, { ...cantrips, source: { kind: "cantrip" } }, { ...spells, source: { kind: "spell" } }],
     spellbook: book(["fire-bolt", "mage-hand", "tasha-lama-roboante", "guiding-bolt", "bless", "fireball"], { pinnedIds: ["fireball"] }) });
   const view = entries.map((entry) => [entry.tab, entry.label, entry.mode]);
   assert.deepEqual(view, [
     ["attacks", "Spada lunga", "attack"],
-    ["cantrips", "Dardo di fuoco", "attack"],
-    ["cantrips", "Lama Roboante", "weapon"],
-    ["cantrips", "Mano magica", "launch"],
+    ["attacks", "Dardo di fuoco", "attack"],
+    ["spells", "Lama Roboante", "weapon"],
+    ["spells", "Mano magica", "launch"],
     ["spells", "Benedizione", "launch"],
     ["spells", "Dardo tracciante", "attack"],
     ["spells", "Palla di fuoco", "launch"],
@@ -90,7 +90,7 @@ test("an attack spell without its attack action is resolved in the console all t
 test("pinned spells come first in their level; a list named by the attack action stays beside the book", () => {
   const racial = { ...cantrips, id: "racial", source: { kind: "cantrip", spellIds: ["chill-touch"] } };
   const entries = pcAttackPickerEntries({ quickActions: [racial], spellbook: book(["light", "shield", "bless"], { pinnedIds: ["shield"] }) });
-  assert.deepEqual(entries.map((entry) => entry.spellId), ["light", "chill-touch", "shield", "bless"]);
+  assert.deepEqual(entries.map((entry) => entry.spellId), ["chill-touch", "light", "shield", "bless"]);
   assert.equal(entries.find((entry) => entry.spellId === "chill-touch").mode, "attack");
 });
 
