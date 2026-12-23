@@ -188,6 +188,8 @@ import { PRIMAL_BEAST } from "./rangerCompanionLink.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
 import { primalForms } from "./rangerPrimalBeast.js";
 import { companionSave, COMPANION as RANGER_COMPANION, TRAINING as BEAST_TRAINING, FURY as BEAST_FURY } from "./rangerCompanion.js";
+import { monkBonusPlan } from "./monkTurn.js";
+import { BLESSED, blessedCantrips, clericCantrips, HARNESS, recoverableSlots } from "./paladinOptions.js";
 import { CONQUERING } from "./paladinConquest.js";
 import { ABJURE } from "./paladinVengeance.js";
 import { VINES } from "./paladinAncients.js";
@@ -359,6 +361,8 @@ let exhaustionPending = null;
 let quickActionLaunching = false;
 let classFeatureMutating = false;
 let currentRoundValue = 1;
+let featureTurn = null;
+let draftBlessed=[];
 let rangerDraft=null;
 let summonDraft=null;
 let beastOrderDraft=null;
@@ -1873,6 +1877,7 @@ async function refreshClassFeatureItem() {
   ]);
   item = items[0] || item;
   profile = getInitiativeCard(item);
+  featureTurn=sceneMetadata?.[`${ID}/state`] ?? null;
   currentRoundValue = Math.max(
     1,
     Math.floor(Number(sceneMetadata?.[`${ID}/state`]?.round) || 1)
@@ -4587,6 +4592,22 @@ function renderClassFeatures() {
                 ()=>activateClassFeature({sourceId:item.id,featureId:GIANT,choiceId}),
                 "Potenza del Gigante attiva.",blocked));
             }
+          } else if (feature.id===HARNESS) {
+            const slots=recoverableSlots(profile.characterBuild,state.resources);
+            const pools=classFeatureResourceEntries(state,[feature],CLASS_FEATURE_RESOURCE_POOL_BY_ID,profile.characterBuild);
+            const available=feature.resourceCosts.every(cost=>pools.some(r=>r.pool.id===cost.poolId && r.current>0));
+            if (available && slots.length && !monkBonusPlan(item,featureTurn,HARNESS)?.reason &&
+                !hasEffectiveCondition(getConditionInstances(currentMeta?.conditions || {}),"Incapacitato")) {
+              const select=document.createElement("select");
+              select.setAttribute("aria-label","Slot da recuperare");
+              for (const slot of slots) select.add(new Option((slot.pact?"Patto":"Slot")+" · "+slot.level+"°",slot.poolId));
+              if (slots.length>1) appendFeatureControl(select);
+              const label=slots.length===1?"Recupera "+select.options[0].text.toLowerCase():"Recupera slot";
+              appendFeatureControl(classFeatureButton(label,"Spendi un uso di Incanalare Divinità",()=>{
+                const slot=slots.find(s=>s.poolId===select.value);
+                return activateClassFeature({sourceId:item.id,featureId:HARNESS,slotLevel:slot.level,slotPact:slot.pact});
+              },"Slot recuperato."));
+            }
           } else if (feature.id===BOLSTER) {
             const select=document.createElement("select");
             select.setAttribute("aria-label","Beneficio di Magia Corroborante");
@@ -6868,6 +6889,7 @@ function previewClassSpells() {
   renderWarlockIncreases({characterBuild:collectCharacterBuildEditor(),classFeaturesConfigured:true,enabledClassFeatureIds:[...draftEnabledFeatureIds]});
   renderSpellbookSubclassHelp({
     ...profile,
+    blessedCantrips:blessedCantrips(draftBlessed),
     rangerTraining:rangerDraft?.collect() ?? profile?.rangerTraining,
     characterBuild: collectCharacterBuildEditor(),
     classFeaturesConfigured: true,
@@ -6907,6 +6929,7 @@ function buildClassFeatureEditor() {
     return;
   }
 
+  let blessedMenu;
   const buildFeatureOption = (feature) => {
     const option = document.createElement("label");
     option.className = "class-feature-editor-option";
@@ -6948,6 +6971,7 @@ function buildClassFeatureEditor() {
       } else {
         draftEnabledFeatureIds.delete(feature.id);
       }
+      if (blessedMenu) blessedMenu.hidden=!draftEnabledFeatureIds.has(BLESSED);
       syncClassChoiceWarnings();
       if ([COURT,IRON_MIND].some(id=>feature.id===id || feature.parentFeatureId===id)) syncDerivedStats();
       previewClassSpells();
@@ -6974,6 +6998,30 @@ function buildClassFeatureEditor() {
       copy.append(menu);
     }
     option.append(checkbox, copy);
+    if (feature.id===BLESSED) {
+      blessedMenu=document.createElement("div");
+      blessedMenu.hidden=!checkbox.checked;
+      const menus=[0,1].map(i=>{
+        const menu=document.createElement("select");
+        menu.setAttribute("aria-label","Guerriero Benedetto · trucchetto "+(i+1));
+        menu.style.maxWidth="100%";
+        menu.add(new Option("Scegli un trucchetto",""));
+        for (const id of clericCantrips) menu.add(new Option(spellbookSpell(id)?.label || id,id));
+        menu.value=draftBlessed[i] || "";
+        menu.addEventListener("change",()=>{
+          draftBlessed[i]=menu.value;
+          syncMenus();
+          previewClassSpells();
+        });
+        return menu;
+      });
+      const syncMenus=()=>menus.forEach((menu,i)=>{
+        for (const entry of menu.options) entry.disabled=!!entry.value && entry.value===draftBlessed[1-i];
+      });
+      syncMenus();
+      blessedMenu.append(...menus);
+      copy.append(blessedMenu);
+    }
     return option;
   };
   const availableIds = new Set(available.map((feature) => feature.id));
@@ -7065,6 +7113,7 @@ function buildClassBuildEditorRow(entry = {}) {
 }
 
 function buildClassBuildEditor() {
+  draftBlessed=blessedCantrips(profile?.blessedCantrips);
   const build = sanitizeCharacterBuild(profile?.characterBuild);
   $("classBuildEditorList").replaceChildren(...(
     build.length
@@ -8032,7 +8081,11 @@ function subscribeToSceneStateChanges() {
       1,
       Math.floor(Number(metadata?.[`${ID}/state`]?.round) || 1)
     );
-    if (nextRound === currentRoundValue) return;
+    const next=metadata?.[`${ID}/state`] ?? null;
+    const bonusChanged=profile?.enabledClassFeatureIds?.includes(HARNESS) && item &&
+      monkBonusPlan(item,featureTurn,HARNESS)?.reason!==monkBonusPlan(item,next,HARNESS)?.reason;
+    featureTurn=next;
+    if (nextRound === currentRoundValue && !bonusChanged) return;
     currentRoundValue = nextRound;
     if (editing || classFeatureMutating || quickActionLaunching) return;
     renderView();
@@ -8078,6 +8131,7 @@ OBR.onReady(async () => {
     item = items[0] || null;
     isGM = role === "GM";
     viewerId = isGM ? "" : await OBR.player.getId();
+    featureTurn=sceneMetadata?.[`${ID}/state`] ?? null;
     currentRoundValue = Math.max(
       1,
       Math.floor(Number(sceneMetadata?.[`${ID}/state`]?.round) || 1)
@@ -8492,6 +8546,7 @@ function collectCardFields() {
     ...(!$("kensei-training").hidden || profile.monkKensei ? {monkKensei:collectKensei()} : {}),
     ...((!$("barbarianTraining").hidden && !$("barbarianScores").hidden && ($("score-str").value || $("score-con").value)) ||
         Object.hasOwn(profile,"barbarianScores") ? {barbarianScores:draftBarbarianScores()} : {}),
+    ...(draftBlessed.some(Boolean) || Object.hasOwn(profile,"blessedCantrips") ? {blessedCantrips:blessedCantrips(draftBlessed)} : {}),
     ...(Object.keys(rangerTraining).length || Object.hasOwn(profile,"rangerTraining") ? {rangerTraining} : {}),
     ...(Object.hasOwn(profile,"classExpertise") ? {classExpertise:profile.classExpertise} : {}),
     ...($("zealotDamage").value || Object.hasOwn(profile,"zealotDamage") ? {zealotDamage:$("zealotDamage").value} : {}),

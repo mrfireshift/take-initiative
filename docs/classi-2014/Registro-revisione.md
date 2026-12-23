@@ -18,7 +18,7 @@ Confrontare il catalogo con PHB 2014, Xanathar e Tasha distinguendo opzioni, ver
 | Barbaro | [BA0–BA10](Completamento-Barbaro.md) conclusi. Sette cammini, 76 voci e 140 profili verificati. |
 | Ladro | [L0–L10](Completamento-Ladro.md) conclusi. Nove archetipi e 180 profili verificati. |
 | Ranger | [R0–R12](Completamento-Ranger.md) conclusi. Verificati 7 archetipi, 84 voci e 140 profili. |
-| Paladino | [P0–P7](Completamento-Paladino.md) conclusi. Seguono le opzioni di Tasha. |
+| Paladino | [P0–P8](Completamento-Paladino.md) conclusi. Seguono Gloria e Sentinelle. |
 | Bardo | Maestria condivisa con il Ladro in L1. Verificare Ispirazione, Segreti Magici e fonti degli incantesimi. |
 | Chierico | Verificare domini, Incanalare Divinità, distruzione dei non morti e riposi. |
 | Druido | Verificare Forma Selvatica, circoli e recuperi. |
@@ -29,6 +29,7 @@ Le righe indicano da dove partire. Per ciascuna classe estendere il controllo a 
 
 ## Dubbi da risolvere insieme a fine revisione
 
+- **Paladino, Guerriero Benedetto e Versatilità Marziale** · Una modifica della scheda può essere un avanzamento o una correzione. Fra registrare ogni avanzamento e lasciare la sostituzione al tavolo, si raccomanda l’editor esistente. Applica le scelte al libro senza imporre uno storico. Sta al tavolo verificare la frequenza dei cambi.
 - **Paladino, Emissario di Redenzione** · I danni senza fonte e le azioni giocate solo con dadi fisici non identificano un bersaglio persistente. Fra aggiungere una lista manuale di eccezioni e usare solo gli eventi attribuiti, si raccomanda la seconda possibilità. Nessun controllo aggiuntivo. Se l’azione si svolge fuori dal plugin, il GM deve ricordare l’eccezione e correggere il danno. I mostri senza identità persistente vanno riconosciuti al tavolo se la pedina viene ricreata.
 
 - **Paladino, Aura di Conquista** · La distanza è nota, la copertura totale può dipendere da ostacoli dichiarati al tavolo. Fra applicare sempre i danni e chiedere la conferma sul turno interessato, si raccomanda la conferma con importo proposto. Evita i danni attraverso la copertura. Il GM deve verificare anche la velocità se la mappa non rappresenta una barriera.

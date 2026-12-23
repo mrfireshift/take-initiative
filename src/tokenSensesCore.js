@@ -102,6 +102,7 @@ const FEATURE_SENSES = Object.freeze({
   "warlock-suppliche-occulte-vista-del-diavolo": Object.freeze({ devilsSight: 36 }),
   // Blindsense: aware of the hidden and invisible within 10 ft, as a short blindsight on the map.
   "ladro-percezione-cieca": Object.freeze({ blindsight: 3 }),
+  "paladino-stile-di-combattimento-blind-fighting": Object.freeze({ blindsight: 3 }),
   "ranger-stile-di-combattimento-blind-fighting": Object.freeze({ blindsight: 3 }),
   "guerriero-stile-di-combattimento-blind-fighting": Object.freeze({ blindsight: 3 }),
 });

@@ -2,6 +2,7 @@ import { renewalState, pushAway } from "./warlockCombat.js";
 import { warlockPact } from "./warlockPact.js";
 import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
+import { HARNESS, recoverableSlots } from "./paladinOptions.js";
 import { VIOLENT } from "./paladinRedemption.js";
 import { CONQUERING, CONQUEROR } from "./paladinConquest.js";
 import { ABJURE, ANGEL, abjureNote } from "./paladinVengeance.js";
@@ -3891,6 +3892,14 @@ export async function activateClassFeature({
   }
   if (remainingTrinkets) Object.assign(metadataPatches[0].fields,trinketPatch(sourceItem,remainingTrinkets).fields);
   if (actionPatch) metadataPatches[0].fields.pcAttackState=actionPatch;
+  if (feature.id===HARNESS) {
+    if (astralState(sourceItem).blocked) throw new Error("Non puoi agire mentre sei incapacitato.");
+    const build=profile.characterBuild;
+    const slot=recoverableSlots(build,activation.state.resources).find(s=>s.level===Number(slotLevel) && s.pact===slotPact);
+    if (!slot) throw new Error("Scegli uno slot già speso entro metà del bonus di competenza, arrotondata per eccesso.");
+    metadataPatches[0].fields[CLASS_FEATURE_STATE_FIELD].value=
+      planClassFeatureResourceAdjustment(activation.state,getClassFeatureResourcePool(slot.poolId),build,{delta:1}).state;
+  }
   if (recoverSlot) {
     const target=currentById.get(resolvedTargetIds[0]);
     if (!target || resolvedTargetIds.length!==1) throw new Error("Scegli un solo beneficiario.");

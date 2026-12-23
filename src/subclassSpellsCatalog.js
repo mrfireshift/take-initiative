@@ -3,6 +3,7 @@
 // number of spells the character prepares or knows. A warlock's patron only widens the list the warlock chooses
 // from: its spells are suggestions, never added by themselves. Derived from the class build on every read: the
 // spellbook never stores them.
+import { BLESSED, blessedCantrips } from "./paladinOptions.js";
 import { DRUIDIC_WARRIOR, druidicChoices } from "./rangerOptions.js";
 import { getAdditionalSubclassSpellEntries, getEnabledClassFeatures } from "./classFeatureCatalog.js";
 import { warlockSpellOptions } from "./warlockOptions.js";
@@ -57,6 +58,10 @@ export function subclassGrantedSpells(profile) {
       if (!f.innateSpell?.rangerFreeCast || spells.some(s=>s.spellId===f.innateSpell.spellId)) continue;
       spells.push({spellId:f.innateSpell.spellId,classId:"ranger",source:f.innateSpell.rangerFreeCast,classLevel:f.minimumLevel});
     }
+  }
+  if (profile?.blessedCantrips?.length && getEnabledClassFeatures(profile).some(f=>f.id===BLESSED)) {
+    for (const spellId of blessedCantrips(profile.blessedCantrips))
+      if (!spells.some(s=>s.spellId===spellId)) spells.push({spellId,classId:"paladino",source:"Guerriero Benedetto",classLevel:2});
   }
   if (profile?.rangerTraining?.cantrips && getEnabledClassFeatures(profile).some(f=>f.id===DRUIDIC_WARRIOR)) {
     for (const spellId of druidicChoices(profile.rangerTraining))

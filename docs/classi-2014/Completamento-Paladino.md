@@ -29,7 +29,7 @@ La [prova dei giuramenti](../../test/paladinProgression.test.js) verifica 70 con
 | P5 | Completato | Devozione. Verificare Arma Consacrata, scacciare, aura, Purezza di Spirito e Nube Sacra. |
 | P6 | Completato | Antichi e Vendetta. Verificare i due usi di ogni giuramento, resistenze, reazioni, sopravvivenza e trasformazioni finali. |
 | P7 | Completato | Conquista e Redenzione, comprese le esclusioni individuali di Emissario di Redenzione. |
-| P8 | Aperto | Opzioni di Tasha con adesione esplicita. Incantesimi aggiuntivi, stili, recupero slot e versatilità. |
+| P8 | Completato | Opzioni di Tasha con adesione esplicita. Incantesimi aggiuntivi, stili, recupero slot e versatilità. |
 | P9 | Aperto | Gloria e Sentinelle. Verificare PF temporanei, prove, velocità, iniziativa, TS, reazioni e forme finali. |
 | P10 | Aperto | Audit esteso, profili, importazione, riposi, annullamento e dubbi residui nel registro comune. |
 
@@ -69,7 +69,7 @@ Entrambe le build riuscite. Su 8189 test, Owlbear ne supera 8180 e ne salta 9, V
 
 ## P3b · Lista e preparazione dal 2° al 20° livello
 
-In **Modifica → Incantesimi** il comando **Prepara da Paladino** propone i 45 incantesimi del PHB e i tre di Xanathar della [lista 2014](https://dnd5e.wikidot.com/spells:paladin). Le cinque aggiunte opzionali di Tasha sono riservate a P8. Il selettore esclude le voci già presenti, comprese le concessioni dei giuramenti. Le aggiunte fuori lista restano disponibili al GM.
+In **Modifica → Incantesimi** il comando **Prepara da Paladino** propone i 45 incantesimi del PHB e i tre di Xanathar della [lista 2014](https://dnd5e.wikidot.com/spells:paladin). Le cinque aggiunte opzionali di Tasha sono disponibili da P8. Il selettore esclude le voci già presenti, comprese le concessioni dei giuramenti. Le aggiunte fuori lista restano disponibili al GM.
 
 La [prova della lista](../../test/paladinSpells.test.js) verifica i 48 identificativi, i livelli massimi agli scatti 2, 5, 9, 13 e 17, la progressione separata dagli slot degli altri incantatori, Carisma e il minimo di un preparato. Gli incantesimi del giuramento sono sempre disponibili senza incidere sul limite.
 
@@ -168,6 +168,18 @@ Un attacco anche mancato, un incantesimo anche benefico o altri danni attribuiti
 
 Le prove coprono attacco mancato, colpo critico, danno riflesso resistito, PF temporanei, lancio amico, Palla di Fuoco, Dardo Tracciante, archivio e riposi. Se si correggono direttamente i PF senza fonte o si risolve tutto fuori dal plugin, il tavolo gestisce anche le conseguenze.
 
-### Verifica della scheda
+### Verifica della scheda di P7
 
 Confronto nel VTT con `b36b89fe` su due Paladini di livello 20 e una Ladra 11/Maga 9. Verificati i comandi dei fallimenti, i passivi, la larghezza della scheda e l’assenza di controlli dei giuramenti sulla multiclasse. Non servono nuove scelte di abilità.
+
+## P8 · Opzioni del Paladino di Tasha
+
+Le [opzioni di classe 2014](https://dnd5e.wikidot.com/paladin) si scelgono separatamente. Una scheda già salvata mantiene le sue scelte.
+
+- Dal 2° l’opzione degli incantesimi aggiuntivi estende la [lista da preparare](https://dnd5e.wikidot.com/spells:paladin) di tre magie di 2°, una di 3° e una di 5°. Si applicano i normali limiti del Paladino.
+- I tre stili condividono la scelta con quelli del PHB. Combattere alla Cieca alimenta i sensi entro 3 m. Intercettazione si risolve nella reazione al colpo. Equipaggiamento e visibilità sono verificati al tavolo.
+- Guerriero Benedetto mostra i due selettori solo nello stile scelto. I trucchetti della [lista del Chierico](https://dnd5e.wikidot.com/spells:cleric) dei tre manuali passano al libro come trucchetti del Paladino con Carisma. Al nuovo livello si può sostituirne uno. Il cambio di stile rimuove la concessione e conserva la selezione se si torna allo stile.
+- Dal 3° Sfruttare il Potere Divino usa l’azione bonus, una carica condivisa di Incanalare Divinità e un uso proprio. Il massimo giornaliero sale da uno a due al 7° e a tre al 15°. Il livello massimo recuperabile dipende dalla competenza complessiva. Il selettore distingue gli slot ordinari da quelli del Patto quando entrambi sono recuperabili. Con una sola possibilità resta il comando diretto. L’operazione si annulla in blocco.
+- Versatilità Marziale rimanda alla scelta di stile esistente al 4°, 8°, 12°, 16° e 19° livello. Il tavolo verifica quando avviene l’avanzamento. La scheda non tiene uno storico dei livelli.
+
+[Prove di P8](../../test/paladinOptions.test.js) con soglie, multiclasse, CD, cambio di stile, risorse, riposi e Annulla.

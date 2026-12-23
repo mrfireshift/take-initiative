@@ -4,24 +4,28 @@ import { spellbookGroupsForProfile } from "./spellbookCatalog.js";
 import { spellPreparationClasses } from "./spellPreparationCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
 
+import { EXTRA_PALADIN, extraPaladinSpells } from "./paladinOptions.js";
 import { paladinSpells } from "./paladinSpellIds.js";
 export { paladinSpells };
 
 export function paladinSpellStatus(profile) {
   const build=profile?.characterBuild || [];
   const paladin=build.find(row=>row.classId==="paladino" && row.level>=2);
-  if (!paladin || !getEnabledClassFeatures(profile).some(f=>f.id==="paladino-incantesimi")) return null;
+  if (!paladin) return null;
+  const enabled=getEnabledClassFeatures(profile);
+  if (!enabled.some(f=>f.id==="paladino-incantesimi")) return null;
+  const list=enabled.some(f=>f.id===EXTRA_PALADIN) ? [...paladinSpells,...extraPaladinSpells] : paladinSpells;
   const shared=build.some(row=>row!==paladin && (spellcastingProgression(row) || row.classId==="warlock"));
   const maximum=Object.keys(spellSlotMaximums([paladin]).slots).length;
   const [{limit}]=spellPreparationClasses([paladin],profile.abilityModifiers);
   const spells=spellbookGroupsForProfile(profile).flatMap(group=>group.spells);
   const present=new Set(spells.map(s=>s.id));
-  const choices=paladinSpells.filter(id=>!present.has(id) && getSpellDefinition(id)?.level<=maximum);
+  const choices=list.filter(id=>!present.has(id) && getSpellDefinition(id)?.level<=maximum);
   const ready=spells.filter(s=>s.level && s.prepared && !s.granted && !s.known);
   const pending=shared && ready.some(s=>!s.bookClass);
   const prepared=ready.filter(s=>!shared || s.bookClass==="paladino");
   const check=prepared.filter(s=>!s.manual);
-  const outside=check.filter(s=>!paladinSpells.includes(s.id)).map(s=>s.id);
+  const outside=check.filter(s=>!list.includes(s.id)).map(s=>s.id);
   const tooHigh=check.filter(s=>s.level>maximum).map(s=>s.id);
   const count=prepared.length;
   const warnings=[];

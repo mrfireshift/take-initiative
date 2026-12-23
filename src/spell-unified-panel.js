@@ -64,6 +64,7 @@ import { WRITING, signed } from "./warlockLinks.js";
 import { warlockPact } from "./warlockPact.js";
 import { CHAINS, chainsTarget } from "./warlockTargets.js";
 import { spellRangeForCaster } from "./warlockChecks.js";
+import { BLESSED, blessedCantrips } from "./paladinOptions.js";
 import { DRUIDIC_WARRIOR, druidicChoices } from "./rangerOptions.js";
 import { REINFORCEMENTS, MISTY_WANDERER } from "./rangerFeyMagic.js";
 import { getEnabledClassFeatures } from "./classFeatureCatalog.js";
@@ -571,7 +572,8 @@ export function bootSpellUnifiedPanel(
   // too) takes the feat's DC; null for any other spell, which keeps the card's.
   const featCastDC = (caster, spellId) => {
     const card = caster?.metadata?.[`${ID}/meta`]?.initiativeCard || {};
-    const ability = druidicChoices(card.rangerTraining).includes(spellId) && getEnabledClassFeatures(card).some(f=>f.id===DRUIDIC_WARRIOR)
+    const ability = blessedCantrips(card.blessedCantrips).includes(spellId) && getEnabledClassFeatures(card).some(f=>f.id===BLESSED)
+      ? "cha" : druidicChoices(card.rangerTraining).includes(spellId) && getEnabledClassFeatures(card).some(f=>f.id===DRUIDIC_WARRIOR)
       ? "wis" : featSpellcastingAbility(card, spellId);
     const dc = ability ? abilitySaveDC(card, ability) : null;
     return Number.isInteger(dc) ? dc : null;

@@ -1,4 +1,5 @@
 import OBR from "@owlbear-rodeo/sdk";
+import { blessedCantrips } from "./paladinOptions.js";
 import { sanitizeRangerTraining } from "./rangerTraining.js";
 import { sanitizeExpertise } from "./classExpertise.js";
 import { zealotDamage } from "./zealot.js";
@@ -154,6 +155,7 @@ export function sanitizeInitiativeCard(value) {
     normalized.monkKensei = {weapons:Array.isArray(weapons) ? weapons.slice(0,5).map(w=>shortText(w,60)) : [],
       brush:["painter","calligrapher"].includes(brush) ? brush : ""};
   }
+  if (Object.hasOwn(source,"blessedCantrips")) normalized.blessedCantrips=blessedCantrips(source.blessedCantrips);
   if (Object.hasOwn(source,"rangerTraining")) normalized.rangerTraining=sanitizeRangerTraining(source.rangerTraining);
   if (Object.hasOwn(source,"classExpertise")) normalized.classExpertise=sanitizeExpertise(source.classExpertise);
   if (Object.hasOwn(source,"zealotDamage")) normalized.zealotDamage=zealotDamage(source.zealotDamage);
@@ -256,6 +258,8 @@ function mergeProfile(base, value) {
   if (Object.hasOwn(value,"monkKensei") || Object.hasOwn(base || {},"monkKensei")) {
     merged.monkKensei = value.monkKensei !== undefined ? cleanValue.monkKensei : cleanBase.monkKensei;
   }
+  if (Object.hasOwn(value,"blessedCantrips") || Object.hasOwn(base || {},"blessedCantrips"))
+    merged.blessedCantrips=value.blessedCantrips!==undefined ? cleanValue.blessedCantrips : cleanBase.blessedCantrips;
   if (Object.hasOwn(value,"rangerTraining") || Object.hasOwn(base || {},"rangerTraining"))
     merged.rangerTraining=value.rangerTraining!==undefined ? cleanValue.rangerTraining : cleanBase.rangerTraining;
   if (Object.hasOwn(value,"classExpertise") || Object.hasOwn(base || {},"classExpertise"))
@@ -366,6 +370,7 @@ const INITIATIVE_CARD_KNOWN_FIELDS = new Set([
   FEATS_FIELD,
   TRANSFORMATION_FORMS_FIELD,
   OTHER_BONUSES_FIELD,
+  "blessedCantrips",
   "rangerTraining",
   "classExpertise",
   "zealotDamage",
