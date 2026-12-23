@@ -57,6 +57,7 @@ import { DAMAGE_TYPES, attackDefensesFor, protectedByAncestors, actorHasEvasion,
 import { MONSTER_PROFILE_FIELD } from "./monsterProfileCore.js";
 import { hasEldritchSpear } from "./warlockChecks.js";
 import { CLASS_FEATURE_RESOURCE_POOL_BY_ID, getClassFeatureDefinition, getClassFeatureResourcePool, getEnabledClassFeatures } from "./classFeatureCatalog.js";
+import { planSpeciesHpTrait } from "./speciesHpTraitCore.js";
 import {
   CLASS_FEATURE_STATE_FIELD, classFeatureConditionInstancesForActivation, classFeatureResourceEntries, normalizeClassFeatureState,
   planClassFeatureActivation, planClassFeatureDeactivation, planClassFeatureResourceAdjustment,
@@ -1203,13 +1204,16 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
   const uses = currentRiderUses(sourceMeta, turn?.turnKey);
   const state = sourceMeta[CLASS_FEATURE_STATE_FIELD];
   const weaponTypes = [...new Set(attack.components.map((component) => component.type))];
-  return pcAttackActivationsForCard(card).map((base) => {
+  return pcAttackActivationsForCard(card).filter(base=>!base.biteId ||
+    attack.id===speciesNaturalWeaponActionId(getClassFeatureDefinition(base.biteId))).map((base) => {
     const cost=rendCost(base.id,state);
     const activation = cost ? {...base,cost} : base.id===STRIKE && getEnabledClassFeatureIds(card).has(ADEPT) ? withThrust(base)
       : base.id===HARM ? mercyActivation(base,card,monkMode) : base;
     const effect = pcAttackActivationEffect(activation);
     const resources = activationResources(activation, card, state);
-    const reason = activation.id===INFECTION && (!naturalAttack(attack.id) || beastAttack(sourceItem,turnState?.round)?.id!==attack.id)
+    const jawsBlock=activation.biteId && (monkMode?"Scegli Attacco isolato per usare il morso come azione bonus."
+      :monkBonusPlan(sourceItem,turnState,activation.id)?.reason);
+    const reason = jawsBlock || (activation.id===INFECTION && (!naturalAttack(attack.id) || beastAttack(sourceItem,turnState?.round)?.id!==attack.id)
       ? "Serve un colpo con l’arma della Forma della Bestia."
       : activation.id===STRIKE && (attack.id===ARMS || attack.monkWeapon==="unarmed")
       ? "Il Colpo Psionico richiede un’arma."
@@ -1226,7 +1230,7 @@ function activationOptionsFor(attack, { monkMode = "", sourceItem, targetItem = 
       : (activation.id===WOLF_TRIP && (wolfSizeBlocker(targetItem) || monkBonusPlan(sourceItem,turnState,WOLF_TRIP)?.reason ||
         (attack.spellAttack && "Serve un attacco con arma in mischia."))) ||
         maneuverBlocker(activation,sourceItem,turnState,monkMode) || activationBlocker(activation, { attack, sourceItem, targetItem, turn, uses, turnState, riderIds,
-      damageTypes: [...weaponTypes, ...damageTypes], resources, card, state, effect, outcome });
+      damageTypes: [...weaponTypes, ...damageTypes], resources, card, state, effect, outcome }));
     // The die is rolled once: it damages the target (damage) and/or a second creature (secondary). Inspiring Smite's dice
     // are a total of temporary hit points, never damage. An activation chosen before the roll deals its damage only if the
     // attack hits (Great Weapon Master's +10): on a miss it keeps only its bonus to the roll.
@@ -2069,6 +2073,13 @@ export function buildPcAttackMutation({
     attackInstanceId, chosenRiders, chosenExtras, secondaryItem, wovenSecondary: !!woven?.secondary, tempHpItems, burstItems,
     modeAmount, factor });
   const bonusManeuver=activationPlan.chosen.map(a=>getPcAttackActivation(a.id)).find(a=>a?.group==="manovra" && a.bonus);
+  const jaws=turn && activationPlan.chosen.find(a=>getPcAttackActivation(a.id)?.biteId);
+  if(jaws){
+    if(bonusManeuver || monk.next?.bonus) throw new Error("Azione bonus già usata.");
+    const bonus=monkBonusPlan(sourceItem,turnState,jaws.id);
+    if(bonus?.reason) throw new Error(bonus.reason);
+    monk.next={...(monk.next || bonus.next),bonus:bonus.next.bonus,immediate:false};
+  }
   const wolfTrip=turn && activationPlan.chosen.some(a=>a.id===WOLF_TRIP);
   if (turn && activationPlan.chosen.some(a=>a.id===INSPIRING)) {
     if (bonusManeuver || wolfTrip || monk.next?.bonus) throw new Error("Azione bonus già usata.");
@@ -2174,7 +2185,7 @@ export function buildPcAttackMutation({
       .map((record) => ({ id: targetItem.id, ...record })) : [];
   const requestedDamage = guardianDamage(damageReactionRecords,targetItem.id,damageComponents.reduce((sum, component) => sum + component.amount, 0));
   const smiteDamage=requestedDamage>0 && damageComponents.some(c=>c.id==="r:"+SMITE && c.amount>0);
-  if (activationPlan.tempHp.length && !smiteDamage)
+  if (activationPlan.chosen.some(a=>a.id===INSPIRING) && !smiteDamage)
     throw new Error("Punizione Ispiratrice richiede danni inflitti da Punizione Divina.");
   if (!requestedDamage && chosenRiders.some(r=>r.id===HUNT)) throw new Error("Chiamata alla Caccia richiede danni.");
   const heavyArmorRecord = heavy?.reduction?.amount > 0 ? { name: HEAVY_ARMOR_MASTER_NAME, ...heavy.reduction }
@@ -2594,9 +2605,10 @@ export function buildPcAttackMutation({
         ...burstRows.filter((row) => row.change.changed && row.item.id !== sourceItem.id).map((row) => targetProfileAssert(row.item)),
       ],
       // A use counted per turn belongs to the turn the GM saw: a turn change before the commit refuses it.
-      ...((planar || foe.marking) && turn || newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || monk.markBonus || ((naturalAttack(attack.id) || isBlade(attack.id)) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" || hunterModes.includes(monkMode) || monkMode==="horde" || monkMode==="giant-killer" || monkMode==="soul-vengeance" || monkMode==="slayer-counter" || monkMode==="companion" || monkMode==="with-companion" || distantMode(monkMode) || monk.next?.distant || monk.next?.distantSurge || dreadMode(monkMode) || monkMode==="stalker" || monkMode?.startsWith("ua-") || slayer.record ? { sceneMetadataPreconditions: [
+      ...((planar || foe.marking) && turn || newUses.length || activationPlan.uses.length || activationPlan.chosen.some(a=>a.id===SCOUT_AMBUSH) || opportunity.length || wolfTrip || jaws || monk.markBonus || ((naturalAttack(attack.id) || isBlade(attack.id)) && turn) || monkMode?.startsWith("rapid") || monkMode==="sudden" || monkMode==="curve" || hunterModes.includes(monkMode) || monkMode==="horde" || monkMode==="giant-killer" || monkMode==="soul-vengeance" || monkMode==="slayer-counter" || monkMode==="companion" || monkMode==="with-companion" || distantMode(monkMode) || monk.next?.distant || monk.next?.distantSurge || dreadMode(monkMode) || monkMode==="stalker" || monkMode?.startsWith("ua-") || slayer.record ? { sceneMetadataPreconditions: [
         { key: STATE_KEY, field: "round", value: turnState?.round },
         { key: STATE_KEY, field: "current", value: turnState?.current },
+        ...(jaws?[{key:STATE_KEY,field:"order",value:turnState.order}]:[]),
       ] } : {}),
       history: { kind: PC_ATTACK_HISTORY_KIND, label, payload: { causality, damageComponents: structuredClone(damageComponents),
         ...(damageReactionRecords.length ? { damageReactions: structuredClone(damageReactionRecords) } : {}),
@@ -2826,6 +2838,21 @@ function planPcAttackActivations({ requests = [], monkMode = "", attack, outcome
     result.chosen.push({ id: activation.id, option, applies, spent, save, effect, choice, saveOutcome: save ? request.saveOutcome : null,
       ...(option.types.length ? { type: request.type, amount: damageAmount(request.amount) } : {}),
       ...(option.tempHp ? { amount: damageAmount(request.amount), tempHp: result.tempHp } : {}) });
+  }
+  const jaws=result.chosen.find(a=>getPcAttackActivation(a.id)?.biteId);
+  if(jaws){
+    const trait=planSpeciesHpTrait({feature:getClassFeatureDefinition(jaws.id),card,targetMeta:sourceMeta,hit:ATTACK_HITS.has(outcome)});
+    if(!trait.ok) throw new Error(trait.blocker);
+    result.notes.push(jaws.option.label+" · "+(trait.warning || trait.detail));
+    if(trait.change){
+      const row={item:sourceItem,amount:trait.amount,change:trait.change};
+      jaws.tempHp=[row];
+      jaws.amount=trait.amount;
+      // Another activation can grant temporary HP to this same creature. Keep one update, the higher reserve.
+      const index=result.tempHp.findIndex(r=>r.item.id===sourceItem.id);
+      if(index<0) result.tempHp=[...result.tempHp,row];
+      else if(result.tempHp[index].amount<row.amount) result.tempHp=result.tempHp.map((r,i)=>i===index?row:r);
+    }
   }
   if (result.secondary && result.tempHp.some((row) => row.item.id === result.secondary.item.id))
     throw new Error("La seconda creatura dell'attacco non può ricevere i PF temporanei.");

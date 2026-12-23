@@ -128,6 +128,17 @@ test("presentation lists the attack and the tracked creatures, never the attacke
   assert.deepEqual(presentation.picker.map((entry) => entry.key), ["holy-sword"]);
 });
 
+test("B2 · Scambio include anche le creature fuori iniziativa, escludendo allegati e oggetti",async()=>{
+  const {TWIST}=await import("../src/rangerHunterDefense.js");
+  meta("aria").initiativeCard={characterBuild:[{classId:"ranger",subclassId:"ranger-viandante-fatato",level:8}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[TWIST],quickActions:[sword]};
+  sceneItems.push({id:"ally",name:"Alleato",layer:"CHARACTER",type:"IMAGE",metadata:{}},
+    {id:"bar",attachedTo:"ally",layer:"CHARACTER",type:"IMAGE",metadata:{}});
+  const presentation=await runtime.getPcAttackPresentation("aria","holy-sword");
+  assert.deepEqual(presentation.targets.map(t=>t.id),["ghoul"]);
+  assert.deepEqual(presentation.twistSubjects.map(t=>t.id),["ghoul","ally"]);
+});
+
 test("presentation carries the Capacità tab's features: uses left and active state, as the tracker card reads them", async () => {
   meta("aria").initiativeCard = { characterBuild: [{ classId: "barbaro", level: 3 }], quickActions: [sword] };
   const presentation = await runtime.getPcAttackPresentation("aria", "holy-sword");
@@ -1368,6 +1379,73 @@ test("P2a · due punizioni nello stesso colpo scalano due slot del Patto o rifiu
   await history.undoHistoryThrough((await attackEntry()).id,{sceneEpoch:currentSceneEpoch()});
   assert.equal(slots()["spell-slot-pact"].current,2);
   assert.equal(meta("ghoul").hp,30);
+});
+
+for(const species of ["lucertoloide","lucertoloide-multiverso"]) for(const outcome of ["hit","miss"]){
+  test("C3 · "+species+" · "+outcome+" · dichiarazione, ripetizione e Annulla",async()=>{
+    const {getClassFeatureDefinition}=await import("../src/classFeatureCatalog.js");
+    const {speciesNaturalWeaponAction}=await import("../src/speciesNaturalWeaponCore.js");
+    const {pcAttackActivationOptions}=await import("../src/pcAttackCore.js");
+    const id="specie-"+species+"-fauci-fameliche";
+    const card=meta("aria").initiativeCard;
+    Object.assign(card,{species:{id:species},characterBuild:[{classId:"guerriero",level:5}],abilityModifiers:{con:2}});
+    const action=speciesNaturalWeaponAction(getClassFeatureDefinition("specie-"+species+"-morso"),card);
+    card.quickActions.push(action);
+    const offered=action=>pcAttackActivationOptions({action,sourceItem:sceneItems[0],targetItem:sceneItems[1],outcome,turnState:sceneMetadata["com.thebigpicture.initiative/state"]}).find(o=>o.id===id);
+    assert.ok(!offered(sword));
+    const turn=sceneMetadata["com.thebigpicture.initiative/state"];
+    turn.current=1;
+    assert.equal(offered(action)?.available,false);
+    turn.current=0;
+    assert.ok(offered(action)?.available);
+    const counted=pcAttackActivationOptions({action,sourceItem:sceneItems[0],targetItem:sceneItems[1],outcome,turnState:turn,monkMode:"attack"});
+    assert.equal(counted.find(o=>o.id===id).available,false);
+    const p=await runtime.getPcAttackPresentation("aria",action.id);
+    const bite=(key,activations)=>runtime.executePcAttack({sourceId:"aria",actionId:action.id,targetId:"ghoul",sceneIdentity:p.sceneIdentity,
+      expectedAction:p.action,expectedDefenses:{},outcome,componentAmounts:outcome==="hit"?{c1:6}:{},attackInstanceId:key,activations});
+    const left=()=>meta("aria").classFeatureState?.resources?.[id+"-usi"]?.current;
+    await bite("plain",[]);
+    assert.equal(left(),undefined);
+    assert.equal(meta("aria").tempHp,undefined);
+    await assert.rejects(bite("twice",[{id},{id}]));
+    const first=await bite("hungry",[{id}]);
+    assert.equal(meta("aria").pcAttackState.monkTurn.bonus,"jaws");
+    await assert.rejects(bite("again",[{id}]));
+    assert.equal((await bite("hungry",[{id}])).duplicate,true);
+    assert.equal(left(),species==="lucertoloide"?0:2);
+    assert.equal(meta("aria").tempHp??0,outcome==="miss"?0:species==="lucertoloide"?2:3);
+    assert.equal(meta("ghoul").hp,outcome==="miss"?30:18);
+    await history.undoHistoryThrough(first.historyEntryId,{sceneEpoch:currentSceneEpoch()});
+    assert.equal(left(),undefined);
+    assert.equal(meta("aria").tempHp,undefined);
+    assert.equal(meta("ghoul").hp,outcome==="miss"?30:24);
+  });
+}
+
+for(const skip of [true,false]) test("D2 · due spinte, una sola spesa e scelta dopo il movimento · "+(skip?"rinuncia":"conferma"),async()=>{
+  const {PSI,POWER,STRIKE,ADEPT,DICE}=await import("../src/psiWarrior.js");
+  Object.assign(meta("aria").initiativeCard,{characterBuild:[{classId:"guerriero",level:8,subclassId:PSI}],
+    abilityModifiers:{int:3,str:3,dex:2},classFeaturesConfigured:true,enabledClassFeatureIds:[POWER,STRIKE,ADEPT],
+    feats:[{id:"adepto-marziale",choice:{optionIds:["attacco-con-spinta","attacco-preciso"]}}]});
+  sceneItems[1].position={x:100,y:0};
+  const attackInstanceId="combined-"+skip;
+  const request={attackInstanceId,activations:[
+    {id:STRIKE,type:"force",amount:4,choice:"push",saveOutcome:"failed"},
+    {id:"talento-adepto-marziale-attacco-con-spinta",amount:3,type:"slashing",saveOutcome:"failed",pushMeters:3}]};
+  const result=await attack(request);
+  assert.equal(result.secondPush,true);
+  const position=()=>sceneItems.find(i=>i.id==="ghoul").position;
+  const complete=point=>runtime.completePcPush({sourceId:"aria",attackInstanceId,position:point});
+  const destination={x:500,y:0};
+  assert.equal(position().x,300);
+  await assert.rejects(complete({x:600,y:0}),/3 m/);
+  await complete(skip?null:destination);
+  assert.equal(position().x,skip?300:500);
+  await assert.rejects(complete(destination));
+  assert.equal((await attack(request)).duplicate,true);
+  assert.equal(meta("ghoul").hp,6);
+  assert.equal(meta("aria").classFeatureState.resources[DICE].current,5);
+  assert.equal(posted.length,1);
 });
 
 test("P6h · Anima di Vendetta ricontrolla marchio, portata e reazione, poi Annulla restituisce la reazione",async()=>{

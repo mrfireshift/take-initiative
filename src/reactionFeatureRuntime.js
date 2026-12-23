@@ -16,7 +16,10 @@ import { canSeeForDodge } from "./tokenSensesCore.js";
 import { creatureCanReact } from "./reactionCandidatesCore.js";
 import { psiDie } from "./psiWarrior.js";
 import { characterClassLevel } from "./classFeatureCore.js";
+import { speciesReductionRange } from "./speciesHpTraitCore.js";
 import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "./abilityModifiersCore.js";
+import { warlockPact } from "./warlockPact.js";
+import { signed } from "./warlockLinks.js";
 import { DISPERSE } from "./rangerSwarm.js";
 import { planReactionSpend, reactionAppliedAt } from "./reactionTrackerCore.js";
 import { spellSlotPoolId, spellSlotStatus } from "./spellSlotCore.js";
@@ -147,6 +150,11 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
       (damageRecords && !damageRecords.some(r=>r.id===target.id && r.reactionId===entry.id && r.reactorId===id && r.amount>0)))
       return {ok:false,operations:[],message:"Serve un danno effettivo e un solo Guardiano per bersaglio."};
   }
+  if(entry.id==="chain-investment") {
+    const {data,limit}=warlockPact(card);
+    if(!creatureCanReact(reactorItem) || !signed(data,"familiar",reaction.targetId,limit) || reactions.filter(r=>r.reactorId===reactorItem.id).length>1)
+      return {ok:false,operations:[],message:"Verifica il famiglio collegato e la reazione del Warlock."};
+  }
   if (entry.id==="spirit-shield") {
     if (reactions.filter(r=>r.reactorId===reactorItem.id).length>1) return {ok:false,operations:[],message:"Una sola reazione disponibile."};
     const message=spiritBlocker(meta,reactorItem.id,reaction,spiritContext,damageRecords);
@@ -172,6 +180,14 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
   }
   const spend = planReactionSpend({ casterId: reactorItem.id, casterName: name, conditions: meta.conditions, initiativeState });
   if (spend.alreadyUsed) return { ok: false, operations: [], message: `${name} ha già usato la reazione: togli la riga.` };
+  if(feature.hpTrait?.kind==="reduce"){
+    const range=speciesReductionRange(feature.hpTrait,card),amount=Number(reaction.amount);
+    if(!creatureCanReact(reactorItem) || (reaction.targetId && reaction.targetId!==reactorItem.id)
+      || (reaction.reactorId && reaction.reactorId!==reactorItem.id) || reactions.filter(r=>r.reactorId===reactorItem.id).length>1
+      || (damageRecords && !damageRecords.some(r=>r.id===reactorItem.id && r.reactorId===reactorItem.id && r.reactionId===entry.id))
+      || !Number.isInteger(amount) || !range || amount<range.min || amount>range.max)
+      return {ok:false,operations:[],message:"Verifica il bersaglio, il totale della riduzione e la reazione."};
+  }
   if (entry.id==="uncanny-dodge") {
     if (!creatureCanReact(reactorItem) || (reaction.targetId && reaction.targetId!==reactorItem.id)
       || (reaction.reactorId && reaction.reactorId!==reactorItem.id) || reactions.filter(r=>r.reactorId===reactorItem.id).length>1)
@@ -189,7 +205,7 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
     const appliedAt=reactionAppliedAt(initiativeState);
     operations.push({type:"condition:add",targetIds:[id],conditionName:"Dispersione Brulicante",
       instanceIds:{[id]:opId+":step"},options:{type:"automatic",effectId:DISPERSE,sourceId:id,sourceName:name,
-        manualRemoval:true,appliedAt,effectDetail:"Scegli subito una casella libera visibile entro 9 m dalla scheda del Ranger.",
+        manualRemoval:true,appliedAt,effectDetail:"Scegli subito una casella libera visibile entro 9 m da Capacità in Attacchi o dalla scheda del Ranger.",
         expiry:appliedAt.actorId?{mode:"turn-end",actorId:appliedAt.actorId,actor:"source",remaining:1}:{mode:"manual"}}});
   }
   if (Number.isInteger(entry.effect?.perSlotLevel)) {
@@ -210,7 +226,7 @@ export function planReactionFeatureSpend({ spiritContext=null, damageRecords=nul
     const amount = cost.variable === true ? 1 : Math.max(1, Math.floor(Number(cost.amount) || 1));
     operations.push({ type: "class-feature:adjust-resource", operationId: `${opId}:resource`, sourceId: reactorItem.id, pool,
       characterBuild: card.characterBuild, abilityModifiers: card.abilityModifiers || null, adjustment: { delta: -amount },
-      ...(["protective-field","magic-users-nemesis","swarming-dispersal","rebuke-the-violent"].includes(entry.id)?{requireAvailable:true}:{}) });
+      ...(["stone-endurance","hadozee-dodge","protective-field","magic-users-nemesis","swarming-dispersal","rebuke-the-violent"].includes(entry.id)?{requireAvailable:true}:{}) });
   }
   return { ok: true, operations, message: "" };
 }

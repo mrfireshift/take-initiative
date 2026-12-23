@@ -10,7 +10,7 @@ import {
   counterspellOutcome,
   counterspellSuggestedSpellIds,
 } from "./counterspellCore.js";
-import { castCounterspell, counterspellSlotOptions, loadCounterspellScene } from "./counterspellRuntime.js";
+import { castCounterspell, counteredFeatureCost, counterspellSlotOptions, loadCounterspellScene } from "./counterspellRuntime.js";
 import { COUNTERSPELL_POPOVER_ID, COUNTERSPELL_RESULT_CHANNEL } from "./counterspellLauncher.js";
 import "./popoverDrag.js";
 
@@ -25,6 +25,7 @@ const requestedSlotLevel = Number(params.get("slotLevel")) || null;
 const requestedSlotSource = params.get("slotSource") || "";
 // Avvisi di reazione, lot R2: opened from a reaction prompt, the cast that triggered it and who waits for the result.
 const requestedTargetId = params.get("target") || "";
+const targetFeatureId = params.get("targetFeature") || "";
 const requestedSpellId = params.get("spell") || "";
 const requestedSpellLevel = params.get("spellLevel") ?? "";
 const requestId = params.get("request") || "";
@@ -52,7 +53,7 @@ function setStatus(message, kind = "") {
 const levelLabel = (level) => (level === 0 ? "Trucchetto" : `${level}° liv.`);
 const selectedTarget = () => scene.candidates.find((entry) => entry.item.id === $("target").value) || null;
 const selectedSlot = () => slotOptions.find((option) => option.value === $("slot").value) || null;
-const selectedSpell = () => getSpellDefinition($("spell").value.trim());
+const selectedSpell = () => getSpellDefinition(targetFeatureId ? requestedSpellId : $("spell").value.trim());
 const selectedLevel = () => ($("spellLevel").value === "" ? null : Number($("spellLevel").value));
 
 function renderSpellList() {
@@ -109,6 +110,13 @@ function render() {
   const slots = targetSlotRows(target);
   $("targetSlotRow").hidden = !target || !slots.length || !(level >= 1) || outcome === COUNTERSPELL_OUTCOMES.FAILED;
   $("targetSlotText").textContent = `${target?.name || "Il lanciatore"} perde lo slot di ${level}° livello`;
+  if (targetFeatureId) {
+    const cost = counteredFeatureCost(target,targetFeatureId,requestedSpellId,level);
+    $("targetSlotRow").hidden = !target || outcome === COUNTERSPELL_OUTCOMES.FAILED;
+    $("targetSlot").hidden = true;
+    $("targetSlotText").textContent = cost.message || (cost.operation
+      ? `Se annullato, ${target?.name} spende ${cost.spent}.` : "Nessuno slot o uso da spendere per il bersaglio.");
+  }
   $("cast").disabled = busy || done || !entry || !$("spell").value.trim() || level === null || !outcome;
   // Beside the button: what is still missing, or what it spends.
   $("summary").textContent = !entry ? "Manca la creatura."
@@ -131,7 +139,7 @@ async function cast() {
       casterId, expectedTurn,
       quickActionId,
       slot: selectedSlot(),
-      targetId: $("target").value,
+      targetId: $("target").value, targetFeatureId,
       spell,
       spellName: $("spell").value.trim(),
       spellLevel: selectedLevel(),
@@ -224,5 +232,8 @@ OBR.onReady(async () => {
     $("spellLevel").value = requestedSpellLevel;
   }
   render();
-  $("spell").focus();
+  if (targetFeatureId) {
+    for (const id of ["target","spell","spellLevel"]) $(id).disabled = true;
+    $("slot").focus();
+  } else $("spell").focus();
 });

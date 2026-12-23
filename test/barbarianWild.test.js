@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { reset,cleanup,token,items,meta,history,sdk } from "../test-support/sharedHpHarness.js";
+import { reset,cleanup,token,items,meta,history,sdk,setRole } from "../test-support/sharedHpHarness.js";
 import { currentSceneEpoch } from "../src/sceneEpoch.js";
 import { ID } from "../src/constants.js";
 const runtime=await import("../src/classFeatureRuntime.js");
@@ -151,6 +151,7 @@ test("BA9b4 · Viti Oscure una volta, danno comune, esiti distinti e Annulla",as
   assert.equal(preview.dc,15);
   assert.equal(preview.initial,true);
   const saves=[{id:"t",save:"failed"},{id:"a",save:"passed"}];
+  await assert.rejects(runtime.resolveWildSave({...request,saves,roll:11,choice:"8"}),/cambiato/);
   const apply=(roll=11)=>runtime.resolveWildSave({...request,saves,roll});
   await assert.rejects(apply(13),/d12/);
   await apply();
@@ -441,4 +442,17 @@ test("BA9b11 · avviso dopo il danno e promemoria ai TS solo con Impeto collegat
   meta("b").classFeatureState.instances.find(i=>i.featureId===surge).parentInstanceId="scaduta";
   assert.equal(prompt(),undefined);
   assert.doesNotMatch(hint(),/Reazione Instabile/);
+});
+
+test("E4 · le scansioni richiedono il GM, l’istanza attuale e la griglia, anche senza risultati",async()=>{
+  await scene();await use();
+  const id=meta("b").classFeatureState.instances.find(i=>i.featureId===awareness).instanceId;
+  const scan=()=>runtime.magicSchoolsNearby("b",id);
+  await assert.rejects(runtime.magicSchoolsNearby("b","old"),/attiva/);
+  setRole("PLAYER");
+  try {await assert.rejects(scan(),/GM/);} finally {setRole("GM");}
+  assert.deepEqual(await scan(),await scan());
+  assert.equal(uses(awareness),1);
+  sdk.scene.grid.getDpi=async()=>0;
+  await assert.rejects(scan(),/scala/i);
 });

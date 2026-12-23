@@ -200,3 +200,36 @@ test("G8b · conteggi separati se il Samurai interrompe il suo turno",async()=>{
   await end();
   assert.equal(meta("f").pcAttackState.monkTurn.attacks,1);
 });
+
+test("C6 · rifiuta l’avvio su una diversa iniziativa e la conclusione di un’altra istanza",async()=>{
+  const {currentInitiativeTurnKey}=await import("../src/turnBoundaryCore.js");
+  const {samuraiMarker}=await import("../src/samuraiTurn.js");
+  const {finishSamuraiTurn}=await import("../src/classFeatureRuntime.js");
+  await samuraiAtRisk();
+  const turnKey=currentInitiativeTurnKey(off);
+  const begin=()=>activateClassFeature({sourceId:"f",featureId:last,damage:20,expectedSamurai:{turnKey,hp:18,tempHp:0}});
+  const moved={...off,order:["f","u","t"]};
+  await sdk.scene.setMetadata({[stateKey]:moved});
+  await assert.rejects(begin(),/cambiat/);
+  assert.equal(meta("f").hp,18);
+  await sdk.scene.setMetadata({[stateKey]:off});
+  await begin();
+  const marker=samuraiMarker(items[0]);
+  await assert.rejects(finishSamuraiTurn("f","altra",turnKey));
+  await sdk.scene.setMetadata({[stateKey]:moved});
+  await assert.rejects(finishSamuraiTurn("f",marker.id,turnKey));
+  assert.equal(samuraiMarker(items[0]).id,marker.id);
+  const close=()=>finishSamuraiTurn("f",marker.id,currentInitiativeTurnKey(moved));
+  const results=await Promise.allSettled([close(),close()]);
+  assert.equal(results.filter(r=>r.status==="fulfilled").length,1);
+  assert.ok(pill("Privo di sensi"));
+  assert.equal(meta("f").hp,0);
+  assert.deepEqual((await sdk.scene.getMetadata())[stateKey],moved);
+});
+
+test("C6 · dopo stabilizzazione o tiri contro morte non si apre un nuovo turno extra",async()=>{
+  for(const extra of [{deathSaves:{successes:1,failures:0}},{conditions:{version:2,instances:[{id:"s",condition:"Stabile",active:true}]}}]){
+    await samuraiAtRisk({hp:0,...extra});
+    await assert.rejects(start());
+  }
+});

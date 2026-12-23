@@ -225,9 +225,10 @@ test("Manto di Ispirazione: the pill on the creatures selected, up to the Charis
 
 test("Passo rapido: only while shifted, with the reaction", () => {
   assert.match(pcNoOpportunityBlocker({ featureId: SWIFTSTRIDE, sourceItem: shifter(), turnState: goblinTurn("rek") }), /solo mentre è attiva/u);
-  const shifted = shifter({ classFeatureState: { version: 1, resources: {}, instances: [
+  const shifted = shifter({ classFeatureState: { version: 1, resources: {"specie-shifter-multiverso-mutazione-usi":{current:0}}, instances: [
     { instanceId: "shift-1", featureId: SWIFTSTRIDE, sourceId: "rek", targetIds: ["rek"], startedRound: 2 }] } });
   const plan = move(shifted, SWIFTSTRIDE, { turnState: goblinTurn("rek") });
+  assert.ok(!plan.operations.some(o=>o.type==="class-feature:adjust-resource"));
   assert.ok(plan.operations.some((operation) => operation.conditionName === "Reazione usata"));
 });
 

@@ -60,7 +60,8 @@ test("the catalog: ids, triggers, timings and flows are known; features and spel
       for (const featureId of entry.featureIds) {
         const feature = getClassFeatureDefinition(featureId);
         assert.ok(feature, `${entry.id}: ${featureId} exists`);
-        assert.equal(feature.activation?.primary, "reazione", `${featureId} uses the reaction`);
+        const primary={"protector-gift":"innesco","chain-investment":"passiva"}[entry.id] || "reazione";
+        assert.equal(feature.activation?.primary,primary,featureId);
       }
     }
   }
@@ -297,6 +298,22 @@ test("R5d · Sfuggire all’Orda segnala lo svantaggio solo con la tattica corre
   const text=level=>run(move,[orc,mover(level)],{options:{triggers:{move:true},actors:{npcs:true}}}).candidates[0].short;
   assert.doesNotMatch(text(6),/Svantaggio/);
   assert.match(text(7),/Svantaggio.*Sfuggire/);
+});
+
+test("C5 · la reazione preventiva è proposta solo per i danni a chi reagisce",()=>{
+  for(const species of ["goliath","goliath-multiverso","hadozee"]){
+    const who=creature("who",{initiativeCard:{characterBuild:[{classId:"guerriero",level:5}],species:{id:species}}});
+    const id=species==="hadozee"?"hadozee-dodge":"stone-endurance";
+    const choices=target=>ids(run(damageOn(target),[orc,who,creature("other")]));
+    assert.deepEqual(choices("who"),["who:"+id]);
+    assert.deepEqual(choices("other"),[]);
+  }
+});
+
+test("D6 · chi è senza scheda non interrompe le proposte dopo un colpo a 0 PF",()=>{
+  const victims=[orc,creature("hero"),creature("imp",{hp:0})];
+  const event={...damageOn("imp"),attackInstanceId:"hit",confirmedDamage:["imp"]};
+  assert.deepEqual(reactionCandidates(event,{items:victims,state:combat("hero","imp")}).candidates,[]);
 });
 
 test("P6h · Anima di Vendetta reagisce anche al mancato su terzi, entro portata, solo sul proprio nemico",()=>{

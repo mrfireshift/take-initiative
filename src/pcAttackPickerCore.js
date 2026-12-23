@@ -5,7 +5,9 @@ import { getPcAttackCantrip } from "./pcAttackCantripCatalog.js";
 import { getPcAttackSpell } from "./pcAttackSpellCatalog.js";
 import { spellbookAttackAction, spellbookAttackWaitsForCast, spellbookCantripAttackAction, spellbookGroupsForProfile, spellbookSpellAttackAction } from "./spellbookCatalog.js";
 import { classFeatureDisplayNameWithParent, getEnabledClassFeatures } from "./classFeatureCatalog.js";
-import { pcAttackFeatureReactable, pcAttackFeatureSpendable, pcAttackFeatureUsable } from "./pcAttackFeatureFormCore.js";
+import { powerClass } from "./pcAttackPowerChoices.js";
+import { TOUCH } from "./monkOptions.js";
+import { pcAttackWeaponHint, pcAttackFeatureReactable, pcAttackFeatureSpendable, pcAttackFeatureUsable } from "./pcAttackFeatureFormCore.js";
 import { isManualFeatureVisual } from "./featureScores.js";
 import { spellbookAttackActionId, spellbookQuickActionId } from "./spellbookCore.js";
 import { getSpellDefinition } from "./spells-srd.js";
@@ -138,10 +140,11 @@ export function pcAttackFeatureEntries(profile) {
   const entries = getEnabledClassFeatures(profile).filter((feature) => !feature.breath).map((feature) => {
     // A cost the console spends by hand (Spendi), a reaction it marks (Usa reazione) or clips it shows (Mostra animazione)
     // count as usable too.
-    const usable = pcAttackFeatureUsable(feature) || pcAttackFeatureSpendable(feature) || pcAttackFeatureReactable(feature)
-      || isManualFeatureVisual(feature.id);
+    const usable = feature.id!==TOUCH && !pcAttackWeaponHint(feature,profile?.quickActions) && (pcAttackFeatureUsable(feature) || pcAttackFeatureSpendable(feature) || pcAttackFeatureReactable(feature)
+      || isManualFeatureVisual(feature.id));
+    const owner=powerClass(feature.id);
     return { key: `feature::${feature.id}`, tab: "features", actionId: "", spellId: "", featureId: feature.id,
-      label: classFeatureDisplayNameWithParent(feature), mode: usable ? "activate" : "reference", group: usable ? "usable" : "other",
+      label: classFeatureDisplayNameWithParent(feature)+(owner?" · "+owner:""), mode: usable ? "activate" : "reference", group: usable ? "usable" : "other",
       activation: activationLabel(feature.activation?.primary), species: !!(feature.speciesId || feature.giftId),
       level: null, concentration: false, ritual: false, recordOnly: false, pinned: false };
   });

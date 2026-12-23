@@ -579,3 +579,72 @@ test("R10e · mantenere il compagno o impartire un ordine chiude la scelta di fi
   await order();
   assert.ok(!meta("r").rangerCompanion.replacementReady);
 });
+
+async function consoleChoice(id,values={},targetIds=[]) {
+  const {getEnabledClassFeatures}=await import("../src/classFeatureCatalog.js");
+  const {pcAttackFeatureForm,pcAttackFeatureState,pcAttackFeatureRequest}=await import("../src/pcAttackFeatureFormCore.js");
+  const item=items.find(i=>i.id==="r"),owner=meta("r"),card=owner.initiativeCard;
+  const enabled=getEnabledClassFeatures(card);
+  const state=pcAttackFeatureState(card,owner.classFeatureState,enabled,turn.round);
+  const feature=enabled.find(f=>f.id===id);
+  const form=pcAttackFeatureForm(feature,state,{item,meta:owner,card,values,turnState:turn,companionItems:items});
+  return {form,request:pcAttackFeatureRequest(feature,form,values,{sourceId:"r",targetIds})};
+}
+
+test("F2 · scelta in console, ricambio dopo riposo, vecchia conferma e rianimazione",async()=>{
+  await scene();
+  assert.equal((await consoleChoice(primal)).form.kind,"sheet");
+  await summon();
+  const values={order:"attack",orderCost:"attack"};
+  const {request}=await consoleChoice(primal,values);
+  assert.equal(request.args[1].sacrifice,true);
+  await runtime.resetClassFeatureResources("r",{longRest:true});
+  assert.match((await consoleChoice(primal,values)).form.note,/sostituirla/);
+  await assert.rejects(runtime[request.fn](...request.args),/riposo/);
+  assert.ok(meta("r").rangerCompanion.replacementReady);
+  await summonPrimal({sourceId:"r",form:"sky",name:"Nube",makeImage,replaceId:bond().instanceId});
+  await assert.rejects(runtime[request.fn](...request.args),/legame/);
+  const pet=bond().targetIds[0];
+  assert.ok(!progress(pet));
+  meta(pet).hp=0;
+  const down=await consoleChoice(primal,values);
+  assert.equal(down.form.configureFeatureId,primal);
+  assert.match(down.form.disabledReason,/a terra/);
+  assert.ok(down.request.error);
+  meta(pet).hp=10;
+  meta("r").hp=0;
+  const free=await consoleChoice(primal,{order:"hide",stealth:17});
+  assert.equal(free.form.label,"Registra azione");
+  await runtime[free.request.fn](...free.request.args);
+  assert.ok(!progress("r").bonus);
+  assert.equal(progress(pet).beastOrder.kind,"hide");
+});
+
+test("F2 · richiama solo la bestia identificata sulla scena, senza duplicarla o curarla",async()=>{
+  await scene();await summon("sea");
+  const id=bond().targetIds[0];
+  meta(id).hp=3;
+  meta("r").classFeatureState.instances=[];
+  const {form,request}=await consoleChoice(primal);
+  assert.equal(form.label,"Richiama");
+  assert.equal(request.fn,"recallCompanion");
+  const duplicate=token("other",structuredClone(meta(id)));
+  items.push(duplicate);
+  assert.equal((await consoleChoice(primal)).form.kind,"sheet");
+  await assert.rejects(runtime[request.fn](...request.args),/Legame/);
+  items.pop();
+  await runtime[request.fn](...request.args);
+  assert.equal(bond().targetIds[0],id);
+  assert.equal(meta(id).hp,3);
+  assert.equal(items.length,3);
+  await assert.rejects(runtime[request.fn](...request.args),/Legame/);
+});
+
+test("F2 · Nascondersi accetta anche Furtività omessa, zero è un risultato",async()=>{
+  await scene();await summon();
+  for(const [stealth,want] of [["",null],["0",0],["60",60]]) {
+    const {request}=await consoleChoice(primal,{order:"hide",stealth});
+    assert.equal(request.args[1].stealth,want);
+  }
+  assert.ok((await consoleChoice(primal,{order:"hide",stealth:"61"})).request.error);
+});

@@ -122,3 +122,17 @@ test("the combat log names the trait, what it did and the use spent", () => {
   assert.ok(lines.includes("Speso: Resistenza della pietra 1 → 0"), lines.join(" | "));
   assert.ok(!lines.includes("Fonte: non tracciata"));
 });
+
+test("C5 · il calo del massimo non è danno, la parte oltre zero non si cura",()=>{
+  const changes=[{id:"grom",before:{hp:30,hpMax:30},after:{hp:20,hpMax:20}}];
+  assert.equal(speciesLastDamageTaken([{id:"hp",changes}],"grom",20),null);
+  const target={id:"grom",requestedDamage:12};
+  const hit=[{id:"a",payload:{causality:{targets:[target]}},changes:[{id:"grom",before:{hp:5},after:{hp:0}}]}];
+  const lastDamage=speciesLastDamageTaken(hit,"grom",0);
+  assert.equal(lastDamage.amount,12);
+  for(const [value,next] of [[4,0],[9,2],[13,5]]){
+    const plan=planSpeciesHpTrait({feature:feature("specie-goliath-resistenza-della-pietra"),
+      targetMeta:meta(0),lastDamage,value,damage:lastDamage.amount});
+    assert.equal(plan.change.afterHP,next);
+  }
+});

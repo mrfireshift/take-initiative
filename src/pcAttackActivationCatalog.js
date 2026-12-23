@@ -188,6 +188,11 @@ const BASE_ACTIVATIONS = Object.freeze([
       Object.freeze({ id: "cura", label: "Cura", effect: Object.freeze({ casterHeal: "piercing" }) }),
       Object.freeze({ id: "bonus", label: "Bonus", effect: Object.freeze({ selfBonus: "piercing" }) }),
     ]) }),
+  ...["lucertoloide","lucertoloide-multiverso"].map(species=>Object.freeze({
+    id:"specie-"+species+"-fauci-fameliche", biteId:"specie-"+species+"-morso", preRoll:true,
+    hint:"Azione bonus. Spendi un uso anche se manchi. PF temporanei solo se colpisci.",
+    requires:Object.freeze({range:"melee"}),
+  })),
   // Savage Attacks (half-orc, a passive trait: no use): on a critical hit in melee, one more die of the weapon, added to
   // the critical's extra dice and not doubled again.
   Object.freeze({ id: "specie-mezzorco-attacchi-selvaggi", dice: Object.freeze({ weaponDie: true }), type: "weapon", noCriticalDouble: true,

@@ -228,3 +228,27 @@ test("L10 · dopo Colpi Guidati falliti, Colpo di Fortuna conserva il dado anche
     }
   }
 });
+
+test("B9 · niente addebito se un destinatario è sparito o il primo uso risulta già speso",async()=>{
+  await scene(3);
+  await assert.rejects(link(["t","uscito"],3),/bersagl|destinatar/i);
+  assert.equal(current(whispers+"-usi"),1);
+  await scene(3,[],{[whispers+"-usi"]:{current:0}});
+  await assert.rejects(runtime.activateClassFeature({sourceId:"r",featureId:whispers,targetIds:["t"],value:3,
+    expectedWhisperCost:0}),/costo/i);
+  assert.equal(current(),4);
+});
+
+test("D3 · una prova senza competenza o già riuscita non consuma dadi o Colpo di Fortuna",async()=>{
+  await scene(20);
+  const bad={total:13,dc:15,roll:4,proficient:false};
+  const before=current();
+  await assert.rejects(runtime.activateClassFeature({sourceId:"r",featureId:knack,psiCheck:bad}),/competenza/);
+  assert.equal(current(),before);
+  const recover=luckCheck=>runtime.activateClassFeature({sourceId:"r",featureId:"ladro-colpo-di-fortuna",luckCheck});
+  await assert.rejects(recover({...bad,dc:11}),/fallita/);
+  await recover(bad);
+  await assert.rejects(recover(bad));
+  await undo();
+  await recover(bad);
+});

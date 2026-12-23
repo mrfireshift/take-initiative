@@ -5,6 +5,7 @@ import { openBossActionsPopover } from "./bossActionsLauncher.js";
 import { openPcAttackConsoleForActor, openPcAttackPopover, PC_ATTACK_SPELL_LAUNCH_CHANNEL } from "./pcAttackLauncher.js";
 import { pcAttackBreathActionId } from "./pcAttackBreathId.js";
 import { speciesSpellOpenRequest } from "./speciesInnateSpellCore.js";
+import { pcAttackFeatureSpellRequest } from "./pcAttackFeatureSpellCore.js";
 import { speciesHpTraitNeedsRoll } from "./speciesHpTraitCore.js";
 import {
   ID,
@@ -100,6 +101,7 @@ import {
   isInitiativeTurnTransition,
   turnNoticeForPlayers,
 } from "./turnNotice.js";
+import { initiativeInputPatch } from "./pcAttackInitiativeCore.js";
 import { shouldSuppressTurnNoticeBroadcast } from "./turnNoticeHostCore.js";
 import {
   effectSaveReminderNoticesForDamage,
@@ -7443,7 +7445,7 @@ function syncTrackerHPNow(itemId, hp, hpMax, tempHp = null) {
     await OBR.scene.items.updateItems([baseId], (items) => {
       for (const it of items) {
         const prevMeta = (it.metadata && it.metadata[META_KEY]) || {};
-        it.metadata = { ...(it.metadata || {}), [META_KEY]: { ...prevMeta, initiative: val, initTouched: true }  };
+        it.metadata = { ...(it.metadata || {}), [META_KEY]: { ...prevMeta, ...initiativeInputPatch(it,val), initiative: val, initTouched: true } };
       }
     });
   }
@@ -9819,9 +9821,10 @@ function __disabledTrackerQuickActionIds(sourceEntry, actions) {
     .map((action) => action.id);
 }
 
-// The attack console (pc-attack.js) launches a spell of the actor's book as the 🪄 menu does: the same routing,
-// for the book's spell actions only (never an attack, a feature or a condition: the console runs its features itself).
+// Book and recharge actions use the 🪄 route. A feature spell is rebuilt from the actor's current grant.
 function mountPcAttackSpellLaunchListener() {
+  // A retry after a lost acknowledgement must not close and reopen the same spell.
+  const grants = new Map();
   OBR.broadcast.onMessage(PC_ATTACK_SPELL_LAUNCH_CHANNEL, (event) => {
     const data = event?.data;
     if (!IS_GM || data?.type !== "launch" || !data.requestId) return;
@@ -9829,10 +9832,27 @@ function mountPcAttackSpellLaunchListener() {
       { requestId: data.requestId, ...message }, { destination: "LOCAL" }).catch(() => {});
     void reply({ type: "launch-accepted" });
     const sceneEpoch = currentSceneEpoch();
-    void (async () => {
+    const respond = outcome => reply({ type:"launch-result", ...outcome });
+    if (data.featureSpell && grants.has(data.requestId)) {
+      void grants.get(data.requestId).then(respond);
+      return;
+    }
+    const result = (async () => {
       const entries = await readEntries();
       if (!__isCurrentSceneOperation(sceneEpoch, "pc-attack-spell-launch")) return { ok: false, message: "Scena cambiata." };
       const sourceEntry = entries.find((entry) => entry.id === String(data.sourceId || ""));
+      if (data.featureSpell) {
+        if (!sourceEntry || data.actionId !== undefined) return {ok:false, message:"Richiesta di lancio non valida."};
+        const [actor] = await OBR.scene.items.getItems([sourceEntry.id]);
+        if (!__isCurrentSceneOperation(sceneEpoch, "pc-attack-spell-launch")) return {ok:false, message:"Scena cambiata."};
+        const meta = actor?.metadata?.[META_KEY];
+        const {featureId, spellId} = data.featureSpell;
+        const {request, error} = pcAttackFeatureSpellRequest({sourceId:sourceEntry.id, featureId, spellId,
+          card:meta?.initiativeCard, resources:meta?.classFeatureState?.resources});
+        if (!request) return {ok:false, message:error};
+        await openCardSpellsPopup(sourceEntry, {quickActionId:request.quickActionId, routeRequest:request});
+        return {ok:true, mode:"review"};
+      }
       const action = sanitizeQuickActions(sourceEntry?.quickActions, { limit: 64, attackLimit: 64 })
         // A monster's innate spell with a recharge is in the console too (its Incantesimi tab): the card's own action.
         .find((entry) => entry.id === String(data.actionId || "") && (isSpellbookQuickAction(entry) || (entry.kind === "spell" && entry.recharge)));
@@ -9844,8 +9864,12 @@ function mountPcAttackSpellLaunchListener() {
       const result = await __runTrackerQuickAction(sourceEntry, cast, { fromConsole: true });
       return { ok: true, mode: result?.mode || "", ...(result?.message ? { message: String(result.message) } : {}) };
     })()
-      .catch((error) => ({ ok: false, message: String(error?.message || error) }))
-      .then((outcome) => reply({ type: "launch-result", ...outcome }));
+      .catch((error) => ({ ok: false, message: String(error?.message || error) }));
+    if (data.featureSpell) {
+      grants.set(data.requestId, result);
+      if (grants.size > 64) grants.delete(grants.keys().next().value);
+    }
+    void result.then(respond);
   });
 }
 

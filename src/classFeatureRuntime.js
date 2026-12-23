@@ -1,6 +1,7 @@
-import { renewalState, pushAway } from "./warlockCombat.js";
+import { GAZE, renewalState, pushAway } from "./warlockCombat.js";
 import { warlockPact } from "./warlockPact.js";
-import { PROTECT, REBUKE, pactIntervention } from "./warlockLinks.js";
+import { STROKE, strokeCheck } from "./rogueLuck.js";
+import { PROTECT, INVEST, REBUKE, pactIntervention } from "./warlockLinks.js";
 import { camouflagePill } from "./rangerCamouflage.js";
 import { INSPIRING, ATHLETE, GLORIOUS } from "./paladinGlory.js";
 import { HARNESS, recoverableSlots } from "./paladinOptions.js";
@@ -22,6 +23,7 @@ import { sunShieldOff } from "./monkDefenseCore.js";
 import { renewMark } from "./cavalier.js";
 import { MARK, WARD, BRAMBLES } from "./classProgression.js";
 import { replaceBrambles } from "./arcaneArrow.js";
+import { mindShieldBlocker } from "./pcAttackInitiativeCore.js";
 import { maneuverTargeting, maneuverPlan, relentlessOperation } from "./battleMaster.js";
 import { psiCost, psiMove } from "./psiWarriorCore.js";
 import { BULWARK, POWER, MIND, DICE, RECOVER, LEAP, THRUST, MOVING } from "./psiWarrior.js";
@@ -137,7 +139,7 @@ import {
 } from "./groupRestCore.js";
 import { spellbookPreparation } from "./spellbookCatalog.js";
 import { getHistoryEntries } from "./history.js";
-import { planSpeciesHpTrait, SPECIES_HP_TRAIT_KINDS, speciesHpTraitAmount, speciesLastDamageTaken } from "./speciesHpTraitCore.js";
+import { speciesTargetHitDice, planSpeciesHpTrait, SPECIES_HP_TRAIT_KINDS, speciesHpTraitAmount, speciesDamageReview, speciesReductionRange, reductionBlocker, speciesActionBlocker } from "./speciesHpTraitCore.js";
 import { planSpeciesTeleport } from "./speciesTeleportCore.js";
 import { normalizeEffectSaveReminders } from "./effectSaveReminderCore.js";
 import { ANIMAL, BOND_UA, animalLink } from "./revisedBond.js";
@@ -383,14 +385,27 @@ function bolsterSlot(state,build,roll,level,pact) {
 }
 
 // The report is local to the GM. Never attach identities or counts to the shared effect.
-export async function divineSenseReport(sourceId) {
+export async function feralReport(sourceId) {
+  const epoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Rapporto riservato al GM.");
+  const [items,dpi,scale,{readAbsoluteElevation},{feralSenses,invisibleLocations}]=await Promise.all([
+    OBR.scene.items.getItems(),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),
+    import("./distance3d.js"),import("./rangerSenses.js")]);
+  if (!isCurrentSceneEpoch(epoch)) throw new Error("Scena cambiata.");
+  const source=items.find(i=>i.id===sourceId);
+  if (!source || !feralSenses(source)) throw new Error("Sensi Ferini non disponibili.");
+  if (!source.position || !(dpi>0 && scale?.parsed?.multiplier>0)) throw new Error("Verifica posizione e scala.");
+  return invisibleLocations(source,items,reactionDistanceFunction({dpi,scale}),dpi,readAbsoluteElevation);
+}
+
+export async function divineSenseReport(sourceId,instanceId) {
   const epoch=currentSceneEpoch();
   if (await OBR.player.getRole()!=="GM") throw new Error("Rapporto riservato al GM.");
   const [items,turn,dpi,scale,{readAbsoluteElevation}]=await Promise.all([OBR.scene.items.getItems(),currentTurnState(),
     OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),import("./distance3d.js")]);
   if (!isCurrentSceneEpoch(epoch)) throw new Error("Scena cambiata.");
   const source=items.find(i=>i.id===sourceId);
-  if (!source || !activeClassFeatureInstances(getClassFeatureState(source),turn.round).some(i=>i.featureId===DIVINE_SENSE)
+  if (!source || !activeClassFeatureInstances(getClassFeatureState(source),turn.round).some(i=>i.featureId===DIVINE_SENSE && (!instanceId || instanceId===i.instanceId))
     || !getEnabledClassFeatures(getInitiativeCard(source)).some(f=>f.id===DIVINE_SENSE))
     throw new Error("Percezione del Divino non attiva.");
   if (!source.position || !(dpi>0 && scale?.parsed?.multiplier>0)) throw new Error("Verifica posizione e scala.");
@@ -411,14 +426,14 @@ export async function revisedAwarenessReport(sourceId,mode,confirmed) {
     (selection || []).filter(id=>id!==sourceId));
 }
 
-export async function primevalReport(sourceId,terrain="") {
+export async function primevalReport(sourceId,terrain="",instanceId) {
   const epoch=currentSceneEpoch();
   if (await OBR.player.getRole()!=="GM") throw new Error("Rapporto riservato al GM.");
   const [items,turn,dpi,scale]=await Promise.all([OBR.scene.items.getItems(),currentTurnState(),
     OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
   if (!isCurrentSceneEpoch(epoch)) throw new Error("Scena cambiata.");
   const source=items.find(i=>i.id===sourceId);
-  if (!source || !activeClassFeatureInstances(getClassFeatureState(source),turn.round).some(i=>i.featureId===PRIMEVAL))
+  if (!source || !activeClassFeatureInstances(getClassFeatureState(source),turn.round).some(i=>i.featureId===PRIMEVAL && (!instanceId || instanceId===i.instanceId)))
     throw new Error("Consapevolezza Primordiale non attiva.");
   const card=getInitiativeCard(source),features=getEnabledClassFeatures(card);
   if (!features.some(f=>f.id===PRIMEVAL)) throw new Error("Consapevolezza Primordiale non disponibile.");
@@ -428,12 +443,17 @@ export async function primevalReport(sourceId,terrain="") {
 }
 
 // The GM checks total cover. Keep the report out of shared token metadata.
-export async function magicSchoolsNearby(sourceId) {
+export async function magicSchoolsNearby(sourceId,instanceId) {
   const epoch=currentSceneEpoch();
-  const items=await OBR.scene.items.getItems();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Rapporto riservato al GM.");
+  const [items,turn,dpi,scale]=await Promise.all([OBR.scene.items.getItems(),currentTurnState(),
+    OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
   const source=items.find(i=>i.id===sourceId);
-  if (!source || !getClassFeatureState(source).instances.some(i=>i.featureId===AWARENESS))
+  if (!source || !activeClassFeatureInstances(getClassFeatureState(source),turn.round)
+    .some(i=>i.featureId===AWARENESS && (!instanceId || instanceId===i.instanceId))
+    || !getEnabledClassFeatures(getInitiativeCard(source)).some(f=>f.id===AWARENESS))
     throw new Error("Consapevolezza Magica non attiva.");
+  if (!source.position || !(dpi>0 && scale?.parsed?.multiplier>0)) throw new Error("Verifica posizione e scala.");
   const candidates=items.filter(i=>getSpellsFromItem(i).length);
   const ids=await idsWithinMetersOf(sourceId,candidates.map(i=>i.id),18,true);
   if (!isCurrentSceneEpoch(epoch)) throw new Error("Scena cambiata.");
@@ -526,6 +546,8 @@ async function resolveTargetIds(sourceId, feature, requestedTargetIds, character
     throw classFeatureError("target-too-many", "", targeting.maxTargets);
   }
 
+  if((feature.id===PSYCHIC_WHISPERS || ["turn-undead","turn-creatures"].includes(feature.runtimeSupport?.adapter))
+    && resolvedIds.some(id=>!valid.includes(id))) throw new Error("Un bersaglio non è più disponibile. Ricontrolla la selezione.");
   if (targeting.rangeMeters) {
     const [dpiValue, scale, sourceBounds, targetBounds] = await Promise.all([
       OBR.scene.grid.getDpi().catch(() => 1),
@@ -927,7 +949,8 @@ export const placeTargetIds = async (sourceId, featureId) => {
 // A feature used at a point chosen on the map (place). The leap moves the token there, the swarm carries a creature (push) or
 // the Ranger (step), in one command that Undo puts back; the spirit waits there until it bursts (burstPlacedFeature). mark and
 // cube only show their clips: at that point, or across the cube drawn there (area: the area tool's preview).
-export async function placeClassFeatureVisual({ sourceId, featureId, position, area = null, targetIds = [], manualSpeed, trackOnly=false, prone=false, externalDispersal=false } = {}) {
+export async function placeClassFeatureVisual({ sourceId, featureId, position, area = null, targetIds = [], manualSpeed, trackOnly=false, prone=false, externalDispersal=false, sceneEpoch:requestedEpoch, expectedDispersal, expectedTurn } = {}) {
+  if (requestedEpoch!==undefined && !isCurrentSceneEpoch(requestedEpoch)) throw new Error("Scena cambiata.");
   const score = directionFor(featureId);
   if (!score?.place) throw new Error("Questa capacità non ha un punto da scegliere.");
   const cube = score.place === "cube" ? cubePreview(area || {}) : null;
@@ -989,6 +1012,9 @@ export async function placeClassFeatureVisual({ sourceId, featureId, position, a
     if (!getEnabledClassFeatures(meta.initiativeCard || {}).some(f=>f.id===featureId))
       throw new Error("Dispersione Brulicante non disponibile.");
     const pending=pills.find(c=>c.effectId===featureId && c.active!==false);
+    if ((expectedTurn!==undefined && turn.turnKey!==expectedTurn)
+      || (expectedDispersal!==undefined && expectedDispersal!==(pending?.id || "")))
+      throw new Error("Reazione cambiata. Verifica la Dispersione.");
     if (hasEffectiveCondition(pills,"Accecato") || astralState(sourceItem).blocked)
       throw new Error("Devi poter vedere la destinazione e agire.");
     const cells=spellAreaGridCells({value:9,unit:"m"},scale.parsed);
@@ -1431,6 +1457,7 @@ function speciesTraitSpent(feature, profile, beforeState, afterState) {
 // give back the damage just taken, read from the history when nothing changed the HP since (else entered by the GM).
 // Shifting gives its temporary hit points with its pill, in activateClassFeature.
 async function applySpeciesHpTraitResolved({
+  expectedDamage, expectedHitDice, expectedTurn,
   feature,
   sourceItem,
   profile,
@@ -1456,9 +1483,30 @@ async function applySpeciesHpTraitResolved({
   if (!currentSource || !targetItem) throw classFeatureError("target-required");
   const sourceMeta = currentSource.metadata?.[META_KEY] || {};
   const targetMeta = targetItem.metadata?.[META_KEY] || {};
-  const lastDamage = spec.kind === SPECIES_HP_TRAIT_KINDS.REDUCE
-    ? speciesLastDamageTaken(await getHistoryEntries().catch(() => []), targetId, Number(targetMeta.hp))
-    : null;
+  const healer=feature.featId==="guaritore" && spec.plusTargetHitDice;
+  if (healer) {
+    if (await OBR.player.getRole()!=="GM" || !getEnabledClassFeatures(getInitiativeCard(currentSource)).some(f=>f.id===feature.id))
+      throw new Error("Guaritore non disponibile.");
+    if (expectedHitDice!==undefined && expectedHitDice!==speciesTargetHitDice(targetMeta))
+      throw new Error("Dadi Vita cambiati. Ricontrolla il bersaglio.");
+  }
+  if(healer || feature.speciesId && (spec.kind==="heal" || spec.onHit)){
+    const reason=speciesActionBlocker(sourceMeta);
+    if(reason) throw new Error(reason);
+  }
+  const review = spec.kind === SPECIES_HP_TRAIT_KINDS.REDUCE
+    ? speciesDamageReview(await getHistoryEntries(),targetId,targetMeta) : null;
+  const lastDamage=review?.lastDamage;
+  if(review){
+    if(review.corrected) throw new Error("Riduzione già registrata su questo danno.");
+    if(expectedDamage!==undefined && expectedDamage!==review.revision)
+      throw new Error("Danno cambiato. Ricontrolla l’anteprima.");
+    const blocker=reductionBlocker(targetMeta,lastDamage);
+    if(blocker) throw new Error(blocker);
+    const range=speciesReductionRange(spec,profile);
+    if(range && (Number(value)<range.min || Number(value)>range.max))
+      throw new Error("Totale della riduzione fuori intervallo.");
+  }
   if (spec.kind === SPECIES_HP_TRAIT_KINDS.REDUCE && !lastDamage && Number(targetMeta.hp) <= 0) {
     throw new Error(`${feature.name}: a 0 PF, senza gli ultimi danni nella cronologia, correggi i PF a mano.`);
   }
@@ -1468,13 +1516,15 @@ async function applySpeciesHpTraitResolved({
     targetMeta,
     targetName: targetItem.name,
     value,
-    damage: lastDamage ? lastDamage.amount : damage,
+    damage: lastDamage && !lastDamage.needsTotal ? lastDamage.amount : damage,
+    lastDamage,
     hit,
     // Lot F5-2 of docs/STUDIO_TALENTI.md: the target's Hit Dice written by the GM (Healer's cure).
     hitDice,
   });
   if (!plan.ok) throw new Error(plan.blocker);
   const turnState = await currentTurnState();
+  if (healer && expectedTurn!==undefined && expectedTurn!==turnState.turnKey) throw new Error("Turno cambiato. Ricontrolla la cura.");
   const instanceId = createInstanceId();
   const beforeState = sourceMeta[CLASS_FEATURE_STATE_FIELD];
   const activation = planClassFeatureActivation({
@@ -1504,11 +1554,14 @@ async function applySpeciesHpTraitResolved({
     actor: { id: sourceItem.id, name: sourceName },
     target: { id: targetId, name: targetName },
     detail: plan.detail,
-    ...(lastDamage ? { damageFrom: "history" } : {}),
+    ...(lastDamage ? { damageFrom:"history",damageEntryId:lastDamage.entryId } : review?{damageFrom:"manual"}:{}),
     spent: speciesTraitSpent(feature, profile, beforeState, activation.state),
   };
   const kind = hpChanged ? SPECIES_HP_TRAIT_HISTORY_KIND : "class-feature";
+  const jaws=spec.onHit && monkBonusPlan(currentSource,turnState.state,feature.id);
+  if(jaws?.reason) throw new Error(jaws.reason);
   const reaction = classFeatureReactionSpend(feature, currentSource, turnState.state);
+  if(review && reaction.alreadyUsed) throw new Error("Reazione già usata in questo round.");
   const mutation = await runEffectsMutation(
     [...(hpChanged ? [{
       type: "hp:set",
@@ -1516,7 +1569,8 @@ async function applySpeciesHpTraitResolved({
         itemId: targetId,
         hp: change.afterHP,
         hpMax: change.hpMax,
-        tempHp: change.afterTempHp,
+        ...(!healer ? {tempHp:change.afterTempHp} : {}),
+        ...(review && targetMeta.tempHpSource?{tempHpSourceId:targetMeta.tempHpSource}:{}),
         hpIntent: { mode: plan.mode, amount: plan.amount, eventId: instanceId },
         expectedHP: metadataFieldExpectation(targetMeta, "hp"),
         expectedHPMax: metadataFieldExpectation(targetMeta, "hpMax"),
@@ -1527,16 +1581,29 @@ async function applySpeciesHpTraitResolved({
       label,
       targetIds: itemIds,
       sceneEpoch: originEpoch,
+      ...(jaws || healer && expectedTurn!==undefined?{sceneMetadataPreconditions:["round","current","order"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))}:{}),
       metadataPatches: [{
         id: sourceItem.id,
         fields: {
+          ...(healer?{
+            initiativeCard:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"initiativeCard")},
+            conditions:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"conditions")},
+            ...(targetId!==sourceItem.id?{hp:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"hp")}}:{})
+          }:{}),
+          ...(jaws?{pcAttackState:{mode:"set",expected:metadataFieldExpectation(sourceMeta,"pcAttackState"),
+            value:{...sourceMeta.pcAttackState,version:1,monkTurn:jaws.next}}}:{}),
+          ...(review?{tempHp:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"tempHp")},
+            conditions:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"conditions")}}:{}),
           [CLASS_FEATURE_STATE_FIELD]: {
             mode: "set",
             value: activation.state,
             expected: metadataFieldExpectation(sourceMeta, CLASS_FEATURE_STATE_FIELD),
           },
         },
-      }],
+      }, ...(healer && targetId!==sourceItem.id?[{id:targetId,fields:{
+        initiativeCard:{mode:"assert",expected:metadataFieldExpectation(targetMeta,"initiativeCard")},
+        conditions:{mode:"assert",expected:metadataFieldExpectation(targetMeta,"conditions")}
+      }}]:[])],
       history: { kind, label, payload: { speciesTrait } },
     },
   );
@@ -1558,7 +1625,7 @@ async function applySpeciesHpTraitResolved({
 
 // A species teleport (speciesTeleportCore.js): the move (token:teleport, the boss's teleport), the trait's use, the
 // pills of its season or of the shadar-kai's resistance and Summer's fire damage, in one command: one Undo.
-async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targetIds = [], position = null, sceneEpoch = null } = {}) {
+async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targetIds = [], position = null, sceneEpoch = null, expectedTurn } = {}) {
   const originEpoch = Number.isInteger(sceneEpoch) ? sceneEpoch : currentSceneEpoch();
   const selected = [...new Set((Array.isArray(targetIds) ? targetIds : []).map((id) => String(id || "").trim()).filter(Boolean))];
   const items = await OBR.scene.items.getItems([sourceItem.id, ...selected]);
@@ -1566,38 +1633,36 @@ async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targ
   const currentSource = byId.get(sourceItem.id);
   if (!currentSource) throw classFeatureError("source-not-found");
   const targets = selected.map((id) => byId.get(id)).filter((entry) => entry?.layer === "CHARACTER" && !entry.attachedTo);
+  if (targets.length!==selected.length) throw new Error("Selezione cambiata. Verifica le creature.");
+  if (!isCurrentSceneEpoch(originEpoch)) throw new Error("Scena cambiata.");
+  profile=getInitiativeCard(currentSource);
   const plan = planSpeciesTeleport({ feature, card: profile, sourceItem: currentSource, targets, position, metaKey: META_KEY,
     defensesFor: (entry) => damageDefensesForItem(entry, META_KEY) });
   if (!plan.ok) throw new Error(plan.blocker);
   const turnState = await currentTurnState();
+  if (expectedTurn!==undefined && turnState.turnKey!==expectedTurn) throw new Error("Turno cambiato.");
   const instanceId = createInstanceId();
   const sourceMeta = currentSource.metadata?.[META_KEY] || {};
   const beforeState = sourceMeta[CLASS_FEATURE_STATE_FIELD];
   const monk = monkBonusPlan(currentSource, turnState.state, feature.id);
   if (monk?.reason) throw new Error(monk.reason);
-  if (feature.id===PSI_TELEPORT) {
+  {
     const [{measureItems},{hasEffectiveCondition},dpi,scale,sceneItems]=await Promise.all([
       import("./distance3d.js"),import("./conditionRulesCore.js"),OBR.scene.grid.getDpi(),OBR.scene.grid.getScale(),OBR.scene.items.getItems()]);
     if (!isCurrentSceneEpoch(originEpoch)) throw new Error("Scena cambiata. Riapri la scheda.");
-    const card=getInitiativeCard(currentSource);
-    if (!getEnabledClassFeatures(card).some(f=>f.id===feature.id) || astralState(currentSource).blocked
+    if (!getEnabledClassFeatures(profile).some(f=>f.id===feature.id) || astralState(currentSource).blocked
       || hasEffectiveCondition(conditionInstancesForMeta(sourceMeta),"Accecato"))
       throw new Error("Verifica il privilegio e la visibilità dello spazio di arrivo.");
-    const meters=psychicDestination(card,feature.speciesTeleport.rangeFeet/10).rangeFeet*0.3;
+    const spec=feature.id===PSI_TELEPORT?psychicDestination(profile,feature.speciesTeleport.rangeFeet/10):feature.speciesTeleport;
+    const meters=spec.rangeFeet*0.3;
     const cells=spellAreaGridCells({value:meters,unit:"m"},scale.parsed);
     if (!currentSource.position || !classFeatureTargetWithinRange(currentSource,{position},cells,dpi))
       throw new Error("Scegli una casella entro "+meters+" m.");
-    const destination={...currentSource,position};
-    if (sceneItems.some(i=>i.id!==sourceItem.id && i.position && i.layer==="CHARACTER" && !i.attachedTo &&
+    const destination={...byId.get(plan.subjectId),position};
+    if (sceneItems.some(i=>i.id!==plan.subjectId && i.position && i.layer==="CHARACTER" && !i.attachedTo &&
       measureItems(destination,i,{dpi,multiplier:1}).spatial<0.9))
       throw new Error("La destinazione è occupata.");
-    profile=card;
-  }
-  if (feature.speciesTeleport.shadow) {
-    const [dpi,scale] = await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
-    const cells = spellAreaGridCells({value:18,unit:"m"},scale.parsed);
-    if (!currentSource.position || !classFeatureTargetWithinRange(currentSource,{position},cells,dpi))
-      throw new Error("Scegli uno spazio libero e visibile entro 18 m.");
+
   }
   const activation = planClassFeatureActivation({
     state: beforeState,
@@ -1661,11 +1726,12 @@ async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targ
     label,
     targetIds: itemIds,
     sceneEpoch: originEpoch,
-    ...(monk && feature.id===PSI_TELEPORT ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))} : {}),
+    ...(turnState.turnKey ? {sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turnState.state[field]}))} : {}),
     metadataPatches: [{
       id: sourceItem.id,
       fields: {
-        ...(feature.id===PSI_TELEPORT?{initiativeCard:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"initiativeCard")}}:{}),
+        initiativeCard:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"initiativeCard")},
+        conditions:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"conditions")},
         [CLASS_FEATURE_STATE_FIELD]: {
           mode: "set",
           value: activation.state,
@@ -1700,13 +1766,14 @@ async function applySpeciesTeleportResolved({ feature, sourceItem, profile, targ
     damage: plan.damage.map((row) => ({ id: row.item.id, before: row.change.hp, after: row.change.afterHP })) };
 }
 
-export async function applySpeciesTeleport({ sourceId, featureId, targetIds = [], position = null, sceneEpoch = null } = {}) {
+export async function applySpeciesTeleport({ sourceId, featureId, targetIds = [], position = null, sceneEpoch = null, expectedTurn } = {}) {
   const feature = getClassFeatureDefinition(featureId);
   const { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
-  return applySpeciesTeleportResolved({ feature, sourceItem, profile, targetIds, position, sceneEpoch });
+  return applySpeciesTeleportResolved({ feature, sourceItem, profile, targetIds, position, sceneEpoch, expectedTurn });
 }
 
 export async function applySpeciesHpTrait({
+  expectedDamage, expectedHitDice, expectedTurn,
   sourceId,
   featureId,
   targetIds,
@@ -1718,7 +1785,7 @@ export async function applySpeciesHpTrait({
 } = {}) {
   const feature = getClassFeatureDefinition(featureId);
   const { sourceItem, profile } = await loadEnabledClassFeatureSource(sourceId, feature);
-  return applySpeciesHpTraitResolved({ feature, sourceItem, profile, targetIds, value, damage, hit, hitDice, sceneEpoch });
+  return applySpeciesHpTraitResolved({ feature, sourceItem, profile, targetIds, value, damage, hit, hitDice, sceneEpoch, expectedDamage, expectedHitDice, expectedTurn });
 }
 
 // The damage a reduction trait would give back now (read from the history), for the card's controls. Reads only.
@@ -1726,8 +1793,8 @@ export async function previewSpeciesHpTrait({ sourceId, featureId } = {}) {
   const feature = getClassFeatureDefinition(featureId);
   if (feature?.hpTrait?.kind !== SPECIES_HP_TRAIT_KINDS.REDUCE) return { lastDamage: null };
   const [sourceItem] = await OBR.scene.items.getItems([sourceId]);
-  const hp = Number(sourceItem?.metadata?.[META_KEY]?.hp);
-  return { lastDamage: speciesLastDamageTaken(await getHistoryEntries().catch(() => []), sourceId, Number.isFinite(hp) ? hp : null) };
+  if(!sourceItem) throw new Error("Personaggio non disponibile.");
+  return speciesDamageReview(await getHistoryEntries(),sourceId,sourceItem.metadata?.[META_KEY]);
 }
 
 export async function purifyClassFeatureSpell({
@@ -2423,12 +2490,12 @@ export async function useStormOmen(sourceId,targetId,choice) {
     eventId:createInstanceId(),facts:{cue:"roll"}}).catch(error=>console.warn("[rune] presagio",error));
 }
 
-export async function finishSamuraiTurn(sourceId) {
+export async function finishSamuraiTurn(sourceId,expectedMarker,expectedTurn) {
   const sceneEpoch=currentSceneEpoch();
-  const [actor]=await OBR.scene.items.getItems([sourceId]);
-  const {operations,metadataPatches}=closeSamuraiTurn(actor);
+  const [[actor],turn]=await Promise.all([OBR.scene.items.getItems([sourceId]),currentTurnState()]);
+  const {operations,metadataPatches,sceneMetadataPreconditions}=closeSamuraiTurn(actor,turn.state,expectedMarker,expectedTurn);
   requireAppliedEffectsMutation(await runEffectsMutation(operations,{
-    kind:"class-feature",label:"Concluso turno extra del Samurai",targetIds:[sourceId],metadataPatches,sceneEpoch}));
+    kind:"class-feature",label:"Concluso turno extra del Samurai",targetIds:[sourceId],metadataPatches,sceneMetadataPreconditions,sceneEpoch}));
 }
 
 export async function syncRangerCompanion(sourceId,sceneEpoch=currentSceneEpoch(),animalEdit=null) {
@@ -2533,6 +2600,34 @@ export async function syncRangerCompanion(sourceId,sceneEpoch=currentSceneEpoch(
   return true;
 }
 
+export async function recallCompanion(sourceId,expected) {
+  const sceneEpoch=currentSceneEpoch();
+  if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
+  const [{recallableCompanion},items,turn]=await Promise.all([
+    import("./rangerCommands.js"),OBR.scene.items.getItems(),currentTurnState()]);
+  const ranger=items.find(i=>i.id===sourceId);
+  const {featureId,beastId,companionKey,previousId,expectedTurn}=expected;
+  if (!ranger || !beastId || ![PRIMAL_BEAST,RANGER_COMPANION].includes(featureId) ||
+      ranger.metadata[META_KEY]?.rangerCompanion?.key!==companionKey ||
+      recallableCompanion(ranger,items,featureId)?.id!==beastId)
+    throw new Error("Legame cambiato.");
+  const profile=getInitiativeCard(ranger);
+  const previous=getClassFeatureState(ranger).instances.find(i=>[PRIMAL_BEAST,RANGER_COMPANION].includes(i.featureId));
+  if (!getEnabledClassFeatures(profile).some(f=>f.id===featureId) ||
+      (previous?.instanceId || "")!==previousId || previous && (previous.featureId!==featureId ||
+      items.some(i=>previous.targetIds.includes(i.id)) || featureId===PRIMAL_BEAST && previousId!==companionKey))
+    throw new Error("Legame cambiato.");
+  if (!isCurrentSceneEpoch(sceneEpoch) || currentInitiativeTurnKey(turn.state)!==expectedTurn)
+    throw new Error("Scena o turno cambiato.");
+  if (featureId===PRIMAL_BEAST) {
+    const {restorePrimal}=await import("./rangerPrimalSummon.js");
+    if (!await restorePrimal(ranger,items.find(i=>i.id===beastId),previous,profile,sceneEpoch))
+      throw new Error("Impossibile ricollegare la bestia.");
+  } else {
+    await activateClassFeature({sourceId,featureId,targetIds:[beastId],restoreCompanionKey:companionKey,sceneEpoch});
+  }
+}
+
 export async function commandCompanion(sourceId,request) {
   const sceneEpoch=currentSceneEpoch();
   if (await OBR.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
@@ -2544,7 +2639,9 @@ export async function commandCompanion(sourceId,request) {
   const beast=items.find(i=>i.id===bond?.targetIds?.[0]);
   if (!beast || !bond || request.instanceId && request.instanceId!==bond.instanceId)
     throw new Error("Compagno non presente o legame cambiato.");
-  const target=items.find(i=>i.id===request.targetId && i.layer==="CHARACTER");
+  const target=items.find(i=>i.id===request.targetId && i.layer==="CHARACTER" && !i.attachedTo);
+  if (["help","stabilize"].includes(request.kind) && (!target || target.id===beast.id))
+    throw new Error("Seleziona un bersaglio valido per la bestia.");
   let distance;
   if (target && request.kind==="help" && request.mode==="attack" && OBR.scene.grid) {
     const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
@@ -2560,7 +2657,7 @@ export async function commandCompanion(sourceId,request) {
   return beast.id;
 }
 
-export async function usePsiPower(sourceId,id) {
+export async function usePsiPower(sourceId,id,expected) {
   const sceneEpoch=currentSceneEpoch();
   const {stillnessChoices}=await import("./monkDefenseCore.js");
   const [actor]=await OBR.scene.items.getItems([sourceId]);
@@ -2586,7 +2683,16 @@ export async function usePsiPower(sourceId,id) {
       expected:metadataFieldExpectation(meta,"pcAttackState"),value:{...meta.pcAttackState,version:1,monkTurn:bonus.next}}}}];
   } else {
     const removals=stillnessChoices(actor).map(c=>({itemId:sourceId,instanceId:c.id}));
-    if (!removals.length || initiativeTurnCreatureId(turn)!==sourceId) throw new Error("Serve un effetto valido a inizio turno.");
+    const turnKey=currentInitiativeTurnKey(turn);
+    const reason=mindShieldBlocker(actor,turn);
+    if(reason || (expected && expected.turn!==turnKey)) throw new Error(reason || "Turno cambiato.");
+    options.sceneMetadataPreconditions=["round","current"].map(field=>({key:STATE_KEY,field,value:turn[field]}));
+    options.metadataPatches=[{id:sourceId,fields:{
+      conditions:{mode:"assert",expected:metadataFieldExpectation(meta,"conditions")},
+      initiativeCard:{mode:"assert",expected:metadataFieldExpectation(meta,"initiativeCard")},
+      pcAttackState:{mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+        value:{...meta.pcAttackState,version:1,mindShieldTurn:turnKey}}
+    }}];
     adjust(DICE,-1);
     operations.push({type:"condition:remove-instances",targetIds:[sourceId],removals});
   }
@@ -2626,7 +2732,7 @@ export async function rebukeViolent(sourceId,targetId,damage,save) {
   return label;
 }
 
-export async function resolveStormFury(sourceId,targetId,choice,save) {
+export async function resolveStormFury(sourceId,targetId,choice,save,instanceId) {
   const sceneEpoch=currentSceneEpoch();
   const [{creatureCanReact},items,{round,turnKey,state}]=await Promise.all([
     import("./reactionCandidatesCore.js"),OBR.scene.items.getItems([...new Set([sourceId,targetId])]),currentTurnState()]);
@@ -2634,7 +2740,7 @@ export async function resolveStormFury(sourceId,targetId,choice,save) {
   const meta=source?.metadata?.[META_KEY] || {},card=meta.initiativeCard;
   const enabled=getEnabledClassFeatures(card || {});
   const active=source && activeClassFeatureInstances(getClassFeatureState(source),round);
-  const aura=active?.find(i=>i.featureId===STORM_AURA && i.choiceId===choice);
+  const aura=active?.find(i=>i.featureId===STORM_AURA && i.choiceId===choice && (!instanceId || i.instanceId===instanceId));
   if (!aura || !active.some(i=>i.featureId==="barbaro-ira" && aura.parentInstanceId===i.instanceId)
     || stormEnvironment(enabled)!==choice || !enabled.some(f=>f.id===STORM_FURY))
     throw new Error("Verifica l’ambiente e l’Ira attiva.");
@@ -2643,7 +2749,12 @@ export async function resolveStormFury(sourceId,targetId,choice,save) {
     || !(await idsWithinMetersOf(sourceId,[targetId],3,true)).length) throw new Error("Scegli una creatura nell’aura entro 3 m.");
   if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
   if (!["failed","passed"].includes(save)) throw new Error("Indica il risultato del TS.");
-  const operations=[],metadataPatches=[];
+  const fields={
+    classFeatureState:{mode:"assert",expected:metadataFieldExpectation(meta,"classFeatureState")},
+    conditions:{mode:"assert",expected:metadataFieldExpectation(meta,"conditions")},
+    initiativeCard:{mode:"assert",expected:metadataFieldExpectation(meta,"initiativeCard")},
+  };
+  const operations=[],metadataPatches=[{id:sourceId,fields}];
   if (frost) {
     const turn=meta.pcAttackState?.monkTurn;
     if (conditionInstancesForMeta(meta).some(c=>c.active!==false && c.condition==="Accecato"))
@@ -2651,8 +2762,8 @@ export async function resolveStormFury(sourceId,targetId,choice,save) {
     if (!turnKey || turn?.turnKey!==turnKey || turn.stormFreeze ||
       !(turn.bonus==="stormAura" || turn.bonus==="rage" && aura.startedTurnKey===turnKey))
       throw new Error("Attiva prima l’aura. Una sola creatura per attivazione.");
-    metadataPatches.push({id:sourceId,fields:{pcAttackState:{mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
-      value:{...meta.pcAttackState,monkTurn:{...turn,stormFreeze:true}}}}});
+    fields.pcAttackState={mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+      value:{...meta.pcAttackState,monkTurn:{...turn,stormFreeze:true}}};
   } else {
     const spend=planReactionSpend({casterId:sourceId,casterName:source.name,conditions:meta.conditions,initiativeState:state});
     if (!creatureCanReact(source) || !spend.applies || spend.alreadyUsed)
@@ -2771,7 +2882,8 @@ export async function wildSavePreview(request) {
 export async function resolveWildSave(request) {
   const {sourceId,saves,roll}=request;
   const {initial,choice,dc,turnKey,targets,source,sceneEpoch,state,fields}=await wildSaveContext(request);
-  if (request.turnKey!==undefined && (turnKey!==request.turnKey || initial!==request.initial))
+  if ((request.choice!==undefined && request.choice!==choice) ||
+    (request.turnKey!==undefined && (turnKey!==request.turnKey || initial!==request.initial)))
     throw new Error("Turno o esito cambiato. Riapri Impeto Selvaggio.");
   const bolt=choice==="8",die=bolt?6:12;
   if (!Array.isArray(saves) || (bolt && saves.length!==1) || new Set(saves.map(s=>s.id)).size!==saves.length
@@ -2801,7 +2913,7 @@ export async function resolveWildSave(request) {
   if (bolt) void emitMatchedClassFeatureVisual({featureId:WILD_SURGE+"-risultato-8",casterId:sourceId,targetIds:ids,eventId,sceneEpoch});
 }
 
-export async function resolveEtherealReturn(sourceId,instanceId) {
+async function etherealReturnContext(sourceId,instanceId) {
   const sceneEpoch=currentSceneEpoch();
   if (await OBR.player.getRole()!=="GM") throw new Error("Rientro riservato al GM.");
   const [items,dpi,scale,{endsInside},{readAbsoluteElevation},{gridPlanarDistance,gridScaleParts,spatialDistance}]=await Promise.all([
@@ -2821,6 +2933,17 @@ export async function resolveEtherealReturn(sourceId,instanceId) {
   // Italian grid convention: 1.5 m equals 5 feet. Imperial maps already measure in feet.
   const metric=[1,0.01,0.001,1000].includes(unitMeters);
   const feet=Math.round(distance*unitMeters/(metric ? 0.3 : 0.3048));
+  return {feet,actor,meta,sceneEpoch};
+}
+
+export async function etherealReturnPreview(sourceId,instanceId) {
+  const {feet}=await etherealReturnContext(sourceId,instanceId);
+  return {id:instanceId,feet};
+}
+
+export async function resolveEtherealReturn(sourceId,instanceId,expectedFeet) {
+  const {feet,actor,meta,sceneEpoch}=await etherealReturnContext(sourceId,instanceId);
+  if(expectedFeet!==undefined && feet!==expectedFeet) throw new Error("Distanza cambiata. Verifica di nuovo il rientro.");
   const updates=wildDamage(actor,2*feet,"force",classFeatureStateOperationId("ethereal"));
   const operations=[{type:"condition:remove-instances",removals:[{itemId:sourceId,instanceId}]}];
   if (updates.length) operations.push({type:"hp:set",updates});
@@ -2877,6 +3000,9 @@ export async function resolveStormPulse(request) {
   if (request.turnKey!==undefined && (request.turnKey!==turnKey || request.initial!==initial))
     throw new Error("Il turno è cambiato. Riapri l’aura.");
   const ids=[...new Set(request.targetIds || [])];
+  if(request.choice && request.choice!==stats.choice || request.candidates &&
+    (request.candidates.length!==targets.length || targets.some(t=>!request.candidates.includes(t.id))))
+    throw new Error("Ambiente o bersagli cambiati. Aggiorna l’elenco.");
   const chosen=targets.filter(t=>ids.includes(t.id));
   if (ids.length!==chosen.length) throw new Error("Scegli solo creature entro 3 m nell’aura.");
   const rows=stormPulseChanges(stats,chosen,request);
@@ -2944,32 +3070,53 @@ export async function resolveRelentlessRage(sourceId,choice,dc) {
   await refreshConditionLabels([sourceId]);
 }
 
-export async function regainSuperiority(sourceId,featureId) {
+async function initiativeRecoveryOptions(actor,expected) {
+  const meta=actor.metadata[META_KEY],state=meta.pcAttackState;
+  const event=state?.initiativeRecovery;
+  const {turnKey,state:turn}=await currentTurnState();
+  if(expected && ((event?.revision || "")!==expected.revision || turnKey!==expected.turn))
+    throw new Error("Iniziativa cambiata. Verifica il tiro.");
+  const revision=classFeatureStateOperationId("initiative");
+  return {
+    ...(turnKey?{sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turn[field]}))}:{}),
+    metadataPatches:[{id:actor.id,fields:{
+      initiativeCard:{mode:"assert",expected:metadataFieldExpectation(meta,"initiativeCard")},
+      initiative:{mode:"assert",expected:metadataFieldExpectation(meta,"initiative")},
+      pcAttackState:{mode:"set",expected:metadataFieldExpectation(meta,"pcAttackState"),
+        value:{...state,version:1,initiativeRecovery:{revision,eligible:[]}}}
+    }}]
+  };
+}
+
+export async function regainSuperiority(sourceId,featureId,expected) {
   const sceneEpoch=currentSceneEpoch();
   const [actor]=await OBR.scene.items.getItems([sourceId]);
   const operation=relentlessOperation(actor,featureId);
   if (!operation || !isCurrentSceneEpoch(sceneEpoch)) throw new Error("Servono il tiro di iniziativa e la riserva vuota.");
   requireAppliedEffectsMutation(await runEffectsMutation([operation],{
+    ...await initiativeRecoveryOptions(actor,expected),
     kind:"class-feature",label:featureId?getClassFeatureDefinition(featureId).name:"Implacabile",targetIds:[sourceId],sceneEpoch}));
 }
 
-export async function resolveMonkPrivilege(sourceId,featureId,instanceId) {
+export async function resolveMonkPrivilege(sourceId,featureId,instanceId,expected) {
   const sceneEpoch = currentSceneEpoch();
   const {monkHighLevelOperation} = await import("./monkDefenseCore.js");
   const [actor] = await OBR.scene.items.getItems([sourceId]);
   const operation = monkHighLevelOperation(actor,featureId,instanceId);
   if (!operation || !isCurrentSceneEpoch(sceneEpoch)) throw new Error("Verifica il privilegio, la condizione e il ki attuale.");
   const mutation = await runEffectsMutation([operation],{
+    ...(operation.requireEmpty?await initiativeRecoveryOptions(actor,expected):{}),
     kind:"class-feature",label:getClassFeatureDefinition(featureId).name,targetIds:[sourceId],sceneEpoch,
   });
   requireAppliedEffectsMutation(mutation);
   await refreshConditionLabels([sourceId]);
 }
 
-export async function applyMonkDiscipline({sourceId,featureId,ki,roll,outcome,prone,meters}={}) {
+export async function applyMonkDiscipline({sourceId,featureId,targetId,ki,roll,outcome,prone,meters}={}) {
   const sceneEpoch = currentSceneEpoch();
   const {planMonkDiscipline} = await import("./monkElementCore.js");
   const ids = await OBR.player.getSelection();
+  if (targetId && (ids?.length!==1 || ids[0]!==targetId)) throw new Error("Selezione cambiata. Conferma di nuovo il bersaglio.");
   if (ids?.length !== 1 || ids[0] === sourceId) throw new Error("Seleziona solo la creatura bersaglio.");
   const feature = getClassFeatureDefinition(featureId);
   const {sourceItem:source, profile} = await loadEnabledClassFeatureSource(sourceId,feature);
@@ -3003,7 +3150,13 @@ export async function useMercy(request) {
   if (!Number.isFinite(meta.hp) || !(meta.hpMax>0)) throw classFeatureError("hp-invalid");
   const turn = (await currentTurnState()).state;
   if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+  if(request.requireTouch && sourceId!==targetId) {
+    await resolveTargetIds(sourceId,{targeting:{mode:"single-target",rangeMeters:1.5,excludeSource:true}},
+      [targetId],card.characterBuild);
+    if(!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata.");
+  }
   const {amount,removals,ki,next} = mercyPlan(source,target,turn,request);
+  if(request.expectedKi!==undefined && ki!==request.expectedKi) throw new Error("Il costo della cura è cambiato. Controlla la Raffica.");
   const feature = getClassFeatureDefinition(featureId);
   const eventId = classFeatureStateOperationId("mercy");
   const operations = [];
@@ -3043,9 +3196,10 @@ async function sunShieldContext(sourceId,targetId) {
   return {source,target,turn,options:{sceneEpoch,kind:"class-feature",label:"Scudo Solare",targetIds:ids}};
 }
 
-export async function toggleSunShield(sourceId) {
+export async function toggleSunShield(sourceId,{expectedOff}={}) {
   const {source,turn,options} = await sunShieldContext(sourceId);
   const off = sunShieldOff(source);
+  if(expectedOff!==undefined && !!off!==expectedOff) throw new Error("La luce è già cambiata. Controlla lo Scudo Solare.");
   const bonus = monkBonusPlan(source,turn,SHIELD);
   if (bonus?.reason) throw new Error(bonus.reason);
   const meta = source.metadata[META_KEY];
@@ -3116,20 +3270,44 @@ export async function sunShieldReaction(sourceId,targetId) {
   return amount;
 }
 
-export async function resolvePactIntervention({ sourceId, featureId, damage, meters }) {
-  const sceneEpoch = currentSceneEpoch();
-  const ids = await OBR.player.getSelection();
-  if (ids?.length !== 1) throw new Error("Seleziona solo la creatura interessata.");
-  const targetId = ids[0];
+// A post-hit prompt is valid only for the attack that produced it, including after an Undo in another window.
+async function triggeringAttack(attackerId,attackInstanceId,targetId) {
+  if(!attackerId || !attackInstanceId) return [];
+  const [actor]=await OBR.scene.items.getItems([attackerId]);
+  const meta=actor?.metadata?.[META_KEY];
+  const last=meta?.pcAttackState?.lastAttack;
+  if(last?.attackInstanceId!==attackInstanceId || (last.targetId!==targetId && !last.targetIds?.includes(targetId)))
+    throw new Error("Il colpo è stato annullato o sostituito.");
+  return [{id:attackerId,fields:{pcAttackState:{mode:"assert",expected:metadataFieldExpectation(meta,"pcAttackState")}}}];
+}
+
+export async function resolvePactIntervention({ sourceId, featureId, damage, meters, targetId, linkedId, expectedTurn,attackerId,
+  sceneEpoch=currentSceneEpoch(), attackInstanceId }) {
+  if(!targetId) {
+    const ids = await OBR.player.getSelection();
+    if (ids?.length !== 1) throw new Error("Seleziona solo la creatura interessata.");
+    targetId=ids[0];
+  }
+  const turn=await currentTurnState();
+  if(expectedTurn!==undefined && turn.turnKey!==expectedTurn) throw new Error("Turno cambiato.");
   const itemIds = [...new Set([sourceId,targetId])];
   const items = await OBR.scene.items.getItems(itemIds);
   const target = items.find(t => t.id === targetId);
   const source = items.find(t => t.id === sourceId);
-  if (!source || target?.layer !== "CHARACTER") throw classFeatureError("target-required");
+  if (!source || target?.layer !== "CHARACTER" || target.attachedTo) throw classFeatureError("target-required");
   const profile = getInitiativeCard(source);
   const feature = getClassFeatureDefinition(featureId);
   if (!feature || !getEnabledClassFeatures(profile).some(f => invocationRuleId(f) === featureId)) {
     throw classFeatureError("feature-not-enabled");
+  }
+  if (featureId!==PROTECT) {
+    const {creatureCanReact}=await import("./reactionCandidatesCore.js");
+    if (!creatureCanReact(source)) throw new Error("Serve una reazione disponibile.");
+    if (featureId===REBUKE) {
+      const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
+      if (hasEffectiveCondition(conditionInstancesForMeta(source.metadata?.[META_KEY]),"Accecato"))
+        throw new Error("Devi poter vedere l’attaccante.");
+    }
   }
   const pact = warlockPact(profile);
   const meta = target.metadata?.[META_KEY] || {};
@@ -3146,22 +3324,28 @@ export async function resolvePactIntervention({ sourceId, featureId, damage, met
   if (featureId === REBUKE) {
     const wearerId = pact.data.links?.find(l => l.field === "wearer")?.id;
     const [wearer] = wearerId ? await OBR.scene.items.getItems([wearerId]) : [];
-    if (!wearer || wearerId === targetId || sourceId === targetId) throw new Error("Verifica portatore e attaccante nella scena.");
+    if ((linkedId && linkedId!==wearerId) || wearer?.layer!=="CHARACTER" || wearer.attachedTo || wearerId === targetId || sourceId === targetId) throw new Error("Verifica portatore e attaccante nella scena.");
     const [dpi,scale] = await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
     if (dpi > 0 && scale?.parsed?.multiplier > 0) distance = reactionDistanceFunction({ dpi,scale })(source,target);
     if (meters) move = pushAway({ source:wearer,target,meters,dpi,scale });
   }
   const { mode,amount } = pactIntervention({ featureId,pact,targetId,hp:meta.hp,damage,distance,
     defenses:featureId === REBUKE ? damageDefensesForItem(target,META_KEY) : undefined });
-  const eventId = classFeatureStateOperationId("pact");
+  const eventId = attackInstanceId ? [attackInstanceId,"pact",featureId,sourceId,targetId].join(":") : classFeatureStateOperationId("pact");
   const operations = [];
   if (featureId === PROTECT) {
     operations.push({ type:"class-feature:adjust-resource", sourceId, operationId:eventId,
       pool:CLASS_FEATURE_RESOURCE_POOL_BY_ID.get(feature.resourceCosts[0].poolId), characterBuild:profile.characterBuild,
       adjustment:{delta:-1}, requireAvailable:true });
+  } else if (featureId===INVEST && getEnabledClassFeatures(profile).some(f=>f.id===INVEST)) {
+    const {planReactionFeatureSpend}=await import("./reactionFeatureRuntime.js");
+    const spend=planReactionFeatureSpend({reactorItem:source,initiativeState:turn.state,operationId:eventId,
+      reaction:{featureId,reactionId:"chain-investment",reactorId:sourceId,targetId}});
+    if(!spend.ok) throw new Error(spend.message);
+    operations.push(...spend.operations);
   } else {
     const reaction = planReactionSpend({ casterId:sourceId, casterName:source.name,
-      conditions:source.metadata?.[META_KEY]?.conditions, initiativeState:(await currentTurnState()).state });
+      conditions:source.metadata?.[META_KEY]?.conditions, initiativeState:turn.state });
     if (reaction.alreadyUsed) throw new Error(reaction.message);
     operations.push(...reaction.operations);
   }
@@ -3175,7 +3359,13 @@ export async function resolvePactIntervention({ sourceId, featureId, damage, met
   if (!isCurrentSceneEpoch(sceneEpoch)) throw new Error("Scena cambiata. Riapri la scheda.");
   if (!operations.length && !move) return;
   const mutation = await runEffectsMutation(operations, {
-    kind:"class-feature", label:feature.name, targetIds:itemIds, sceneEpoch,
+    kind:"class-feature", label:feature.name, targetIds:itemIds, sceneEpoch, commandId:eventId,
+    metadataPatches:[{id:sourceId,fields:{
+      initiativeCard:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"initiativeCard")},
+      conditions:{mode:"assert",expected:metadataFieldExpectation(sourceMeta,"conditions")}}},
+      ...await triggeringAttack(attackerId,attackInstanceId,linkedId),
+      ...(amount?[{id:targetId,fields:{tempHp:{mode:"assert",expected:metadataFieldExpectation(meta,"tempHp")}}}]:[])],
+    ...(turn.turnKey?{sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:turn.state[field]}))}:{}),
     ...(move ? { sideEffects:[{...move,operationId:eventId}] } : {}),
   });
   requireAppliedEffectsMutation(mutation);
@@ -3207,6 +3397,10 @@ export async function activateClassFeature({
   burst = null,
   renewInstanceId = "",
   weaponId = "",
+  requireInactive = false,
+  expectedTurn,
+  expectedSamurai,
+  expectedWhisperCost,
   checkTotal,
   armorRecipient,
   sourceId,
@@ -3241,6 +3435,7 @@ export async function activateClassFeature({
   position = null,
   trinketId = "",
   psiCheck = null,
+  luckCheck = null,
   // The Ranger made the triggering save unless the GM chose a different creature.
   passedById = "",
   twistSave = "failed",
@@ -3285,9 +3480,14 @@ export async function activateClassFeature({
     const {hasEffectiveCondition}=await import("./conditionRulesCore.js");
     if (feature.id===PSYCHIC_WHISPERS && hasEffectiveCondition(conditionInstancesForMeta(sourceItem.metadata?.[META_KEY]),"Accecato"))
       throw new Error("Devi poter vedere i destinatari.");
+    if(feature.id===PSYCHIC_WHISPERS && expectedWhisperCost!==undefined) {
+      const cost=getClassFeatureState(sourceItem).resources?.[feature.id+"-usi"]?.current===0?1:0;
+      if(expectedWhisperCost!==cost) throw new Error("Il costo dei Sussurri è cambiato. Controlla la riserva.");
+    }
     feature=soulPowerUse(feature,profile,getClassFeatureState(sourceItem),value,
       proficiencyBonusForLevel(totalCharacterLevel(profile.characterBuild)));
   }
+  if (feature.id===STROKE && luckCheck) strokeCheck(luckCheck);
   if (feature.id===KNACK) {
     if (!classFeatureResourceStatus(feature,profile,getClassFeatureState(sourceItem)).ready)
       throw new Error("Nessun dado psionico disponibile.");
@@ -3404,7 +3604,7 @@ export async function activateClassFeature({
   if (feature.id===PSI_TELEPORT) feature={...feature,speciesTeleport:psychicDestination(profile,value)};
   // A species teleport: its destination is picked on the map first (the card), whoever calls.
   if (feature.speciesTeleport) {
-    return applySpeciesTeleportResolved({ feature, sourceItem, profile, targetIds, position, sceneEpoch: originEpoch });
+    return applySpeciesTeleportResolved({ feature, sourceItem, profile, targetIds, position, sceneEpoch: originEpoch, expectedTurn });
   }
   // A species trait that changes hit points (Shifting excepted: its pill goes on below, with its temporary HP).
   if (feature.hpTrait && feature.hpTrait.kind !== SPECIES_HP_TRAIT_KINDS.SHIFT) {
@@ -3546,7 +3746,7 @@ export async function activateClassFeature({
   }
 
   const presence=feature.id===PRESENCE;
-  const priorPresence=presence && getClassFeatureState(sourceItem).instances.find(i=>i.featureId===PRESENCE);
+  const priorPresence=presence && getClassFeatureState(sourceItem).instances.find(i=>i.featureId===PRESENCE && (!renewInstanceId || i.instanceId===renewInstanceId));
   if (presence) {
     if (presenceSave==="renew") {
       if (!renewInstanceId || priorPresence?.instanceId!==renewInstanceId) throw new Error("Presenza Intimidatoria già terminata.");
@@ -3596,6 +3796,8 @@ export async function activateClassFeature({
   }
   const turnState = await currentTurnState();
   const round = turnState.round;
+  if (renewInstanceId && (presence || feature.id===GAZE) && !activeClassFeatureInstances(getClassFeatureState(sourceItem),round)
+    .some(i=>i.featureId===feature.id && i.instanceId===renewInstanceId)) throw new Error("Effetto già terminato.");
   if (backlash) {
     const active=activeClassFeatureInstances(getClassFeatureState(sourceItem),round);
     const old=active.find(i=>i.featureId===WILD_SURGE && i.instanceId===backlash.instanceId);
@@ -3604,6 +3806,9 @@ export async function activateClassFeature({
     if (!["failed","damage"].includes(backlash.trigger)) throw new Error("Conferma un danno subito o un TS fallito.");
     renewInstanceId=old.instanceId;
   }
+  // A stale confirmation from the console must not restart an effect or pay for it twice.
+  if (requireInactive && activeClassFeatureInstances(getClassFeatureState(sourceItem),round).some(i=>i.featureId===feature.id))
+    throw new Error("Capacità già attiva. Termina prima l’effetto in corso.");
   if (feature.id===FORM || feature.id===HUNT || (feature.id===WILD_SURGE && !backlash)) {
     const active=activeClassFeatureInstances(getClassFeatureState(sourceItem),round);
     const parent=active.find(f=>f.featureId==="barbaro-ira");
@@ -3630,7 +3835,7 @@ export async function activateClassFeature({
     const meta=sourceItem.metadata[META_KEY];
     if (!Number.isFinite(meta.hp) || !(meta.hpMax>0)) throw new Error("Inserisci i PF del Ranger.");
   }
-  if (presence || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
+  if (presence || (feature.id===GAZE && renewInstanceId) || feature.id===CONQUERING || feature.id===CONQUEROR || feature.id===ANGEL || feature.id===ABJURE || feature.id===ELDER || feature.id===VINES || feature.id===NIMBUS || turnsCreatures(feature.id) || feature.id===SACRED_WEAPON || feature.id===DIVINE_SENSE || feature.id===TIRELESS || feature.id===HUNTER_SENSE || feature.id===PORTAL || feature.id===PRIMEVAL || feature.id===AWARENESS || feature.id===BOLSTER || feature.id===EYE || feature.id===PANACHE || feature.id===PSYCHIC_WHISPERS || feature.id===VEIL) {
     if (astralState(sourceItem).blocked && !presence) throw new Error("Non puoi agire mentre sei incapacitato.");
     const next=classActionTurn(sourceItem,turnState.state,feature.id);
     if (next) {
@@ -4043,7 +4248,7 @@ export async function activateClassFeature({
       casterIds: [sourceItem.id],
     });
   }
-  const lastStand=feature.id===LAST_STAND ? startSamuraiTurn(sourceItem,turnState.state,damage) : null;
+  const lastStand=feature.id===LAST_STAND ? startSamuraiTurn(sourceItem,turnState.state,damage,expectedSamurai) : null;
   if (lastStand) {
     if (!reaction.applies || reaction.alreadyUsed) throw new Error(reaction.message || "Serve la reazione del Samurai.");
     Object.assign(metadataPatches[0].fields,lastStand.fields);
@@ -4594,11 +4799,11 @@ function companionRest(item,profile,longRest) {
   return [trinketPatch(item,[{id:createInstanceId(),spirit:"Spirito del riposo",carried:true}])];
 }
 
-export async function changeTrinket(sourceId,{action,id,targetId,spirit}) {
-  const sceneEpoch=currentSceneEpoch();
+export async function changeTrinket(sourceId,{action,id,targetId,spirit,expectedTurn,attackInstanceId,attackerId,sceneEpoch=currentSceneEpoch()}) {
   const [items,{state}]=await Promise.all([
     OBR.scene.items.getItems(targetId?[sourceId,targetId]:[sourceId]),currentTurnState(),
   ]);
+  if(expectedTurn!==undefined && expectedTurn!==currentInitiativeTurnKey(state)) throw new Error("Turno cambiato.");
   const source=items.find(i=>i.id===sourceId);
   if (!source) throw classFeatureError("source-not-found");
   const card=getInitiativeCard(source),meta=source.metadata[META_KEY];
@@ -4613,6 +4818,7 @@ export async function changeTrinket(sourceId,{action,id,targetId,spirit}) {
     if (targetId) {
       const target=items.find(i=>i.id===targetId && i.id!==sourceId && i.layer==="CHARACTER" && !i.attachedTo);
       if (!target) throw new Error("Seleziona solo la creatura morta.");
+      if(attackInstanceId && target.metadata?.[META_KEY]?.hp!==0) throw new Error("La creatura non è più a 0 PF.");
       const [dpi,scale]=await Promise.all([OBR.scene.grid.getDpi(),OBR.scene.grid.getScale()]);
       const meters=reactionDistanceFunction({dpi,scale})(source,target);
       if (!Number.isFinite(meters) || meters>9) throw new Error("La creatura deve essere entro 9 m.");
@@ -4634,7 +4840,10 @@ export async function changeTrinket(sourceId,{action,id,targetId,spirit}) {
   const turnCost=next || operations.length;
   const mutation = await runEffectsMutation(operations,{
     kind:"class-feature",label:label+" · "+(action==="capture"?spirit:soulTrinkets(meta).find(t=>t.id===id).spirit),
-    metadataPatches:[patch],targetIds:[sourceId],sceneEpoch,
+    metadataPatches:[patch,...await triggeringAttack(attackerId,attackInstanceId,targetId),...(attackInstanceId?[{id:targetId,fields:{
+      hp:{mode:"assert",expected:metadataFieldExpectation(items.find(i=>i.id===targetId).metadata[META_KEY],"hp")}}}]:[])],
+    ...(attackInstanceId?{commandId:[attackInstanceId,"capture",sourceId,targetId].join(":")}:{ }),
+    targetIds:[sourceId],sceneEpoch,
     ...(turnCost?{sceneMetadataPreconditions:["round","current"].map(field=>({key:STATE_KEY,field,value:state[field]}))}:{}),
   });
   requireAppliedEffectsMutation(mutation);

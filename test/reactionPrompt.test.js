@@ -250,6 +250,9 @@ test("Counterspell's popup filled in from the prompt; the scene's feet in meters
   assert.deepEqual(Object.fromEntries(url.searchParams), { source: "wiz", target: "shaman", spell: "fireball", spellLevel: "3", request: "r1" });
   assert.equal(new URL(counterspellPopoverUrl({ sourceId: "wiz", spellLevel: 0 }), "http://x").searchParams.get("spellLevel"), "0", "a cantrip");
   assert.equal(new URL(counterspellPopoverUrl({ sourceId: "wiz" }), "http://x").search, "?source=wiz", "as before, without a prompt");
+  const grant = new URL(counterspellPopoverUrl({sourceId:"wiz",targetId:"pg",targetFeatureId:"trait",spellId:"darkness"}),"http://x");
+  assert.equal(grant.searchParams.get("targetFeature"),"trait");
+  assert.equal(grant.searchParams.has("quickAction"),false);
   assert.equal(sceneUnitToMeters("ft"), 0.3);
   assert.equal(sceneUnitToMeters("m"), 1);
 });
@@ -336,6 +339,21 @@ test("L8e · stessa griglia per la portata in caselle dello Spadaccino e quella 
   assert.equal(reactionDistanceFunction({...grid,squares:true})(a,far),3);
   assert.ok(reactionDistanceFunction(grid)(a,far)>3);
   assert.equal(reads,2);
+});
+
+test("D4/D6 · il bersaglio conservato dopo Registra non cancella la proposta sul colpo precedente",()=>{
+  const box=new FakeNode(createDocument(),"div");
+  const prompt=createReactionPrompt(box,{documentRef:box.ownerDocument,option:fakeOption(),onUse:async()=>{}});
+  const context={event:hitEvents("mage"),items,state,draftKey:"hit",followKey:"next"};
+  const next={event:[{...base,trigger:"targeted",targetIds:["mage"]}],items,state,draftKey:"fresh",followKey:"next"};
+  prompt.showAfter(context);
+  prompt.update(next);
+  assert.match(textOf(box),/Intimorire infernale/i);
+  prompt.update({...next,followKey:"changed",event:null});
+  assert.equal(box.hidden,true);
+  prompt.showAfter(context);
+  prompt.update({...next,event:hitEvents("mage")});
+  assert.doesNotMatch(textOf(box),/Intimorire infernale/i);
 });
 
 test("P7f · il GM sceglie l’esito di Intimorire i Violenti solo dopo il colpo",async()=>{

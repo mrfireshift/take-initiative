@@ -34,7 +34,8 @@ test("the 3A, 3B and 3C scope: every class with an on-hit activation", () => {
   // The species traits with an on-hit activation (speciesTraitCore.js): no class.
   assert.deepEqual(PC_ATTACK_ACTIVATIONS.filter((activation) => getClassFeatureDefinition(activation.id).speciesId).map((activation) => activation.id),
     ["specie-goblin-furia-dei-piccoli", "specie-goblin-multiverso-furia-dei-piccoli", "specie-giff-scintilla-astrale",
-    "specie-dhampir-morso-vampirico-potenziamento", "specie-mezzorco-attacchi-selvaggi"]);
+    "specie-dhampir-morso-vampirico-potenziamento", "specie-lucertoloide-fauci-fameliche",
+    "specie-lucertoloide-multiverso-fauci-fameliche", "specie-mezzorco-attacchi-selvaggi"]);
   // The Battle Master's twelve from PHB and three from Tasha, and the same for Superior Technique and Martial Adept's cards (lot F9-3 of docs/STUDIO_TALENTI.md).
   assert.equal(PC_ATTACK_ACTIVATIONS.filter((activation) => activation.group === "manovra").length, 15 + 15 + 15);
   assert.equal(PC_ATTACK_ACTIVATIONS.filter((activation) => activation.group === "tiro-arcano").length, 8);

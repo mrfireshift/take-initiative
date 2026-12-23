@@ -207,7 +207,10 @@ test("R8e · rientro nello spazio di una creatura, quota, danni da forza una sol
   assert.ok(id);
   await assert.rejects(runtime.resolveEtherealReturn("r",id),/libero/);
   items[0].position.x=100;
-  await runtime.resolveEtherealReturn("r",id);
+  assert.equal((await runtime.etherealReturnPreview("r",id)).feet,5);
+  await assert.rejects(runtime.resolveEtherealReturn("r",id,10),/distanza/i);
+  assert.equal(meta("r").hp,300);
+  await runtime.resolveEtherealReturn("r",id,5);
   assert.equal(meta("r").hp,290);
   assert.equal(shunt(),undefined);
   await assert.rejects(runtime.resolveEtherealReturn("r",id),/rientro/i);
@@ -334,4 +337,16 @@ test("R8h · Nemesi annulla solo il teletrasporto, rispetta la rinuncia, registr
   assert.equal((await plan([true,false])).operations.length,0);
   await undo();
   assert.ok((await plan([true,false])).blocked);
+});
+
+test("E4 · un portale cambiato durante la misurazione non consuma l’uso",async()=>{
+  await scene();
+  const {detectPortal}=await import("../src/rangerHorizon.js");
+  let reads=0;
+  sdk.player.getSelection=async()=>[++reads===1?"t":"u"];
+  await assert.rejects(detectPortal("r",sdk,runtime.activateClassFeature,["t"]),/selezione/i);
+  assert.equal(meta("r").classFeatureState?.resources?.[portal+"-usi"],undefined);
+  sdk.player.getSelection=async()=>["t"];
+  sdk.scene.grid.getDpi=async()=>0;
+  await assert.rejects(detectPortal("r",sdk,runtime.activateClassFeature,["t"]),/scala/);
 });

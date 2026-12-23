@@ -104,3 +104,10 @@ test("M9d · Scudo Solare, solo in mischia con luce accesa, resistenza e Annulla
   assert.equal(meta("t").hp,40);
   assert.equal(ready("melee"),true);
 });
+
+test("B4 · il cambio di luce già avvenuto non viene invertito da una conferma tardiva",async()=>{
+  await scene();
+  await assert.rejects(toggleSunShield("m",{expectedOff:true}),/luce.*cambiat/i);
+  await toggleSunShield("m",{expectedOff:false});
+  await assert.rejects(toggleSunShield("m",{expectedOff:false}),/luce.*cambiat/i);
+});

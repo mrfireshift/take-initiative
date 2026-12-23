@@ -1,9 +1,27 @@
+import { pcAttackFeatureSpellForm } from "./pcAttackFeatureSpellCore.js";
+import { STILLNESS, TOUCH } from "./monkOptions.js";
+import { powerClass } from "./pcAttackPowerChoices.js";
+import { companionChoices } from "./pcAttackCompanionChoices.js";
+import { companionFeature } from "./rangerCompanionLink.js";
+import { featureChoices } from "./pcAttackFeatureChoices.js";
+import { TRINKETS } from "./phantom.js";
+import { initiativeFeature } from "./pcAttackInitiativeCore.js";
+import { eventChoices, pactField } from "./pcAttackEventChoices.js";
+import { hpChoices } from "./pcAttackHpChoices.js";
+import { choiceRequest, missingChoice } from "./pcAttackChoiceFields.js";
+import { weaponForm } from "./pcAttackFeatureWeaponCore.js";
 import { ANIMAL } from "./revisedBond.js";
 import { camouflageLabel, revisedLabel } from "./rangerCamouflage.js";
 import { UNSTABLE, CONTROLLED, controlledError, WILD_SURGE, BOLSTER, bolsterChoice, bolsterOptions } from "./barbarianWild.js";
+import { FERAL } from "./rangerSenses.js";
+import { activeChoices } from "./pcAttackActiveChoices.js";
 import { PRESENCE, presenceNote } from "./berserker.js";
 import { BOND, bondedWeapons, UNARMED_STYLE } from "./classProgression.js";
-import { maneuverForm } from "./battleMaster.js";
+import { PRIMAL_CHAMPION } from "./characterDerivedStatsCore.js";
+import { SOUL } from "./beastForm.js";
+import { STORM_SOUL } from "./stormHerald.js";
+import { MANIPULATOR } from "./rogueOptions.js";
+import { KNOW, maneuverForm } from "./battleMaster.js";
 import { PANACHE, panacheContest } from "./roguePanache.js";
 import { STUDY, studyContest } from "./rogueInquisitive.js";
 import { theftNote } from "./spellTheft.js";
@@ -41,7 +59,8 @@ import { PC_HELP_MODES, PC_HELP_MODE_LABELS, pcTurnActionLabel } from "./pcAttac
 
 // A class feature or species trait in the attack console's Capacità tab: what the GM fills in and which runtime call it
 // makes, the same inputs the character sheet asks (initiative-card-modal.js, renderClassFeatures). The console runs the
-// call itself (classFeatureRuntime.js), as the sheet does.
+// call itself (classFeatureRuntime.js), as the sheet does. A "choice" form validates its required fields
+// and builds a specific command with the current source, targets and selections (pcAttackFeatureChoices.js).
 // kind: "activate" (Attiva / Usa), "toggle" (an aura: Attiva / Disattiva), "end" (active: Termina), "spend" (a cost the
 // console does not automate: Spendi, the effect resolved at the table), "sheet" (its own controls live only in the
 // sheet: Apri nella scheda), "reaction" (used with a reaction and nothing to spend: Usa reazione marks only the
@@ -124,6 +143,10 @@ export function pcAttackFeatureUsable(feature) {
   // Linking needs the sheet editor, and camouflage is a choice inside Hide.
   if (["harness","emissary","protective-spirit","hit-retaliation","guardian"].includes(adapterOf(feature))) return false;
   if (feature?.id===ANIMAL || feature?.id==="ranger-revised-nascondersi-in-piena-vista") return false;
+  if(companionFeature(feature?.id) || sheetFeatures.has(feature?.id)) return true;
+  if(feature?.id===FERAL || feature?.id===TRINKETS || initiativeFeature(feature?.id) || pactField(feature?.id)) return true;
+  if(feature?.id===STILLNESS || powerClass(feature?.id)) return true;
+  if(feature?.id===TOUCH) return false;
   if (pcTurnActionViaKinds(feature?.id).length) return true;
   // Lot T4b: a feature that lets a creature move without opportunity attacks (Swiftstride keeps its own rule: the sheet).
   if (pcNoOpportunitySpec(feature?.id) && !pcNoOpportunitySpec(feature?.id).whileActive) return true;
@@ -137,12 +160,12 @@ export function pcAttackFeatureUsable(feature) {
 function noOpportunityForm(feature, spec, state) {
   const pool = (Array.isArray(state.resources?.[feature.id]) ? state.resources[feature.id] : [])[0] || null;
   const amount = Math.max(1, Math.floor(Number(feature.resourceCosts?.[0]?.amount) || 1));
-  const spent = pool && !pool.unlimited && Number.isFinite(pool.current) && pool.current < amount;
+  const spent = !spec.whileActive && pool && !pool.unlimited && Number.isFinite(pool.current) && pool.current < amount;
   const who = spec.subject === "selection" ? "Le creature selezionate sulla mappa si muovono" : "Si muove";
   return {
     kind: "no-opportunity", label: "Usa", call: "no-opportunity", fields: [], selectionTargets: spec.subject === "selection",
     includeSource: spec.subject === "selection", ownTurn: !!spec.ownTurn, reaction: !!spec.reaction,
-    note: [`${who} senza provocare attacchi di opportunità fino alla fine del turno${pool && !pool.unlimited ? ` (${pool.name} −${amount})` : ""}${
+    note: [`${who} senza provocare attacchi di opportunità fino alla fine del turno${!spec.whileActive && pool && !pool.unlimited ? ` (${pool.name} −${amount})` : ""}${
       spec.reaction ? ", con la reazione" : ""}.`, spec.note, featureVisualHint(feature.id)].filter(Boolean).join(" "),
     disabledReason: spent ? `Nessun uso rimasto (${pool.name}).` : "",
   };
@@ -187,7 +210,11 @@ export function pcAttackFeatureState(profile, stateValue, features, currentRound
     enabledIds: list.map((feature) => feature.id),
     active: Object.fromEntries(list.map((feature) => [feature.id, active
       .filter((instance) => instance.featureId === feature.id)
-      .map((instance) => ({ instanceId: instance.instanceId, remainingRounds: classFeatureRemainingRounds(instance, currentRound) }))])
+      .map((instance) => ({ instanceId: instance.instanceId, remainingRounds: classFeatureRemainingRounds(instance, currentRound),
+        ...(companionFeature(instance.featureId)?{sourceId:instance.sourceId}:{}),
+        ...(instance.featureId===WILD_SURGE?{startedTurnKey:instance.startedTurnKey,wildResolved:instance.wildResolved,wildWeaponId:instance.wildWeaponId}:{}),
+        ...(instance.choiceId?{choiceId:instance.choiceId}:{}),
+        ...(instance.targetIds?.length?{targetIds:instance.targetIds}:{}) }))])
       .filter(([, instances]) => instances.length)),
     activeFeatureIds: [...new Set(active.map((instance) => instance.featureId))],
     resources: Object.fromEntries(list.map((feature) => [feature.id, classFeatureResourceEntries(stateValue, [feature],
@@ -222,7 +249,43 @@ const SORCERY_SLOT_MIN_LEVEL = Object.freeze({ 1: 2, 2: 3, 3: 5, 4: 7, 5: 9 });
 
 // spellSlots: the actor's slots (spellSlotStatus's rows), for Font of Magic's conversions; without them every level is
 // offered, as before.
-export function pcAttackFeatureForm(feature, state = {}, { canCamouflage=false, characterBuild = [], abilityModifiers, quickActions = [], reaction = {}, spellSlots } = {}) {
+const sheetFeatures=new Map([
+  [KNOW,["Confronta in scheda","Dopo un minuto di osservazione confronta due aspetti della creatura selezionata."]],
+  [MANIPULATOR,["Confronta in scheda","Dopo un minuto di osservazione confronta due aspetti mentali."]],
+  [SOUL,["Apri in scheda","Scegli l’adattamento dopo il riposo o estendi il salto con il totale di Atletica."]],
+  [STORM_SOUL,["Apri in scheda","Verifica l’ambiente scelto per l’aura e le interazioni disponibili."]],
+  [PRIMAL_CHAMPION,["Apri in scheda","Controlla la progressione e conferma in scheda eventuali modifiche ai PF massimi."]],
+  [BOND,["Configura in scheda","Segna fino a due armi vincolate in Modifica → Attacchi."]]
+]);
+
+function sheetFeature(feature,options) {
+  const link=sheetFeatures.get(feature.id);
+  if(!link || (feature.id===BOND && bondedWeapons(options.quickActions ?? options.card?.quickActions ?? []).length)) return null;
+  return {kind:"sheet",configureFeatureId:feature.id,label:link[0],note:link[1],fields:[]};
+}
+
+export function pcAttackFeatureForm(feature, state = {}, options = {}) {
+  const choice=feature && (sheetFeature(feature,options) || companionChoices(feature.id,state,options) || activeChoices(feature,state,options) || eventChoices(feature,state,options) || hpChoices(feature,state,options) || featureChoices(feature,state,options));
+  if(choice) return choice;
+  const spell = pcAttackFeatureSpellForm(feature, options);
+  if (!spell) return baseFeatureForm(feature, state, options);
+  if (spell.kind !== "effect") return spell;
+  // Empty Body keeps the existing activation and end commands alongside Astral Projection.
+  const effect = baseFeatureForm(feature, state, options);
+  return {...effect, fields:[...spell.fields, ...effect.fields]};
+}
+
+// Parry is picked during the unarmed strike.
+export function pcAttackWeaponHint(feature, quickActions) {
+  if (feature.id===PARRY) return "Scegli l’arma in Attacchi durante il colpo senz’armi.";
+  return "";
+}
+
+export function missingFeatureChoice(form, values = {}) {
+  return missingChoice(form,values);
+}
+
+function baseFeatureForm(feature, state, { canCamouflage=false, characterBuild = [], abilityModifiers, card, quickActions = card?.quickActions || [], reaction = {}, spellSlots }) {
   if (!feature) return { kind: "reference", fields: [], label: "" };
   if (adapterOf(feature)==="inspiring-smite") return {kind:"activate",label:"Registra uso al tavolo",call:"activateClassFeature",
     fields:[],note:"Dopo i danni di Punizione Divina. Spendi l’azione bonus e un uso di Incanalare Divinità."};
@@ -242,17 +305,16 @@ export function pcAttackFeatureForm(feature, state = {}, { canCamouflage=false, 
     fields:[{id:"benefit",type:"select",label:"Beneficio",options:bolsterOptions},
       {id:"value",type:"number",min:1,max:3,label:"1d3 · solo recupero slot",value:""}]};
   if (feature.id===PRESENCE) {
-    const active=state.active?.[PRESENCE]?.[0];
-    if (active) return {kind:"activate",label:"Rinnova",call:"activateClassFeature",instanceId:active.instanceId,
-      note:"Azione sullo stesso bersaglio, senza un nuovo tiro. Per terminarla usa la scheda.",fields:[]};
+
     return {kind:"activate",label:"Usa",call:"activateClassFeature",selectionTargets:true,
       note:presenceNote({characterBuild,abilityModifiers}),fields:[{id:"presenceSave",type:"select",label:"TS Saggezza",
         options:[{value:"",label:"Esito…"},{value:"failed",label:"Fallito"},{value:"passed",label:"Superato"}]}]};
   }
+  const hint = pcAttackWeaponHint(feature,quickActions);
+  if (hint) return {kind:"reference",fields:[],label:"",note:hint};
   if (feature.id===BOND) {
     const options=bondedWeapons(quickActions).map(a=>({value:a.id,label:a.label}));
-    if (!options.length) return {kind:"reference",fields:[],label:"",note:"Segna fino a due armi vincolate in Modifica → Attacchi."};
-    return {kind:"activate",label:"Richiama",call:"activateClassFeature",note:"Azione bonus · arma sullo stesso piano.",
+    return {kind:"activate",label:"Richiama",configureFeatureId:BOND,call:"activateClassFeature",note:"Azione bonus · arma sullo stesso piano.",
       fields:[{id:"weaponId",type:"select",label:"Arma vincolata",options}]};
   }
   if ((feature.sourceFeatureId || feature.id)===UNARMED_STYLE) return {kind:"activate",label:"Danno della presa",
@@ -267,16 +329,15 @@ export function pcAttackFeatureForm(feature, state = {}, { canCamouflage=false, 
       fields:[{id:"value",type:"number",label:"Risultato di 1d"+sides,min:1,max:sides,value:""}],
       note:feature.id===SECOND_WIND?"Si aggiunge il livello da Guerriero.":"Si aggiunge il bonus di competenza."};
   }
-  if (feature.id===SACRED_WEAPON && !(state.activeFeatureIds || []).includes(feature.id)) return {kind:"reference",fields:[],label:"",
-    note:"Scegli l’arma da consacrare nella scheda del personaggio, in Capacità."};
-  if (feature.id===PARRY || feature.id===SHARPEN) return {kind:"reference",fields:[],label:"",
-    note:feature.id===PARRY ? "Scegli l’arma in Attacchi durante il colpo senz’armi."
-      : "Scegli l’arma e il bonus nella scheda del personaggio, in Capacità."};
+  if (feature.id===SACRED_WEAPON || feature.id===SHARPEN) return weaponForm(feature,state,card,quickActions);
   const viaKinds = pcTurnActionViaKinds(feature.id);
   if (viaKinds.length) return turnActionViaForm(feature, viaKinds, state, canCamouflage, characterBuild.some(c=>c.classId==="ranger-revised"));
   const noOpportunity = pcNoOpportunitySpec(feature.id);
   if (noOpportunity && (!noOpportunity.whileActive || (state.activeFeatureIds || []).includes(feature.id))) {
-    return noOpportunityForm(feature, noOpportunity, state);
+    const move=noOpportunityForm(feature,noOpportunity,state);
+    if(noOpportunity.whileActive && noOpportunity.reaction && reaction.inCombat && reaction.used)
+      move.disabledReason="Reazione già usata in questo round.";
+    return move;
   }
   const runtime = classFeatureRuntimeSupport(feature);
   if (pcAttackFeatureSpendable(feature)) return spendForm(feature, state);
@@ -451,7 +512,17 @@ export function pcAttackFeatureForm(feature, state = {}, { canCamouflage=false, 
 // The runtime call for a form and the values the GM entered: { fn, params } for classFeatureRuntime.js, or an error
 // message. targetIds: the map selection (when the feature takes one); spell: the target's spell chosen.
 export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = "", targetIds } = {}) {
-  if (!feature || !form) return { error: "Capacità non disponibile." };
+  if (!feature || !form || ["reference","manual","sheet"].includes(form.kind)) return { error: "Capacità non disponibile." };
+  if (form.kind==="choice") return choiceRequest(form,values,sourceId,targetIds);
+  if (form.kind==="activate" && (feature.id===SHARPEN || feature.id===SACRED_WEAPON)) {
+    if (form.disabledReason) return {error:form.disabledReason};
+    const missing = missingFeatureChoice(form,values);
+    if (missing) return {error:missing.id==="value"?"Scegli quanti ki spendere.":"Scegli un’arma disponibile."};
+    const weapon = feature.id===SHARPEN ? {weaponId:values.weaponId,value:Number(values.value)} : {choiceId:values.choiceId};
+    return {fn:"activateClassFeature",params:{sourceId,featureId:feature.id,requireInactive:true,...weapon}};
+  }
+  if (form.kind === "feature-spell") return form.disabledReason ? {error:form.disabledReason}
+    : {featureSpell:{featureId:feature.id, spellId:form.spellId}};
   if (feature.id===UNSTABLE) {
     if (!values.trigger || !values.choice) return {error:"Indica l’innesco e il nuovo esito."};
     const wildDice=values.wildDie1 || values.wildDie2 ? [values.wildDie1,values.wildDie2] : null;
@@ -470,7 +541,7 @@ export function pcAttackFeatureRequest(feature, form, values = {}, { sourceId = 
   }
   if (feature.id===PRESENCE) {
     const params={sourceId,featureId:PRESENCE};
-    if (form.instanceId) return {fn:form.call,params:{...params,renewInstanceId:form.instanceId,presenceSave:"renew"}};
+
     const ids=(targetIds || []).filter(id=>id!==sourceId);
     if (ids.length!==1) return {error:"Scegli una creatura."};
     if (!["failed","passed"].includes(values.presenceSave)) return {error:"Indica l’esito del TS Saggezza."};

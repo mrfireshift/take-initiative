@@ -946,3 +946,29 @@ test("BA9a4 · Furia Contagiosa, TS Sag, danni psichici separati e reazione del 
     assert.ok(creatureCanReact(items[1]));
   }
 });
+
+test("C4 · Tenacia e Ira sullo stesso PG, una sola risalita e Annulla",async()=>{
+  const {relentlessEnduranceFeature}=await import("../src/classFeatureReminderCore.js");
+  for(const id of ["mezzorco","orco-multiverso"]){
+    await atZero();
+    meta("b").initiativeCard.species={id};
+    const feature=relentlessEnduranceFeature(items[0]);
+    assert.match(relentlessRageNotice({item:items[0],activationId:"hit"}).instruction,/Tenacia implacabile/);
+    const endure=()=>runtime.applySpeciesHpTrait({sourceId:"b",featureId:feature.id});
+    await endure();
+    assert.equal(meta("b").hp,1);
+    await assert.rejects(resolveRage("passed"));
+    await undo();
+    assert.equal(meta("b").hp,0);
+    await resolveRage("passed");
+    await assert.rejects(endure());
+    assert.equal(meta("b").hp,1);
+    await undo();
+    await resolveRage("failed");
+    assert.ok(zero());
+    await endure();
+    assert.equal(meta("b").hp,1);
+    assert.ok(!zero());
+    assert.match(rageDC(),/CD 15/);
+  }
+});

@@ -224,6 +224,7 @@ test("Shifting: the pill and the temporary hit points of Beasthide (level + Con 
 });
 
 test("Hungry Jaws: a missed bite spends the use and leaves the hit points", async () => {
+  scene.metadata[STATE_KEY].current=scene.metadata[STATE_KEY].order.indexOf("ssa");
   await classFeatureRuntime.applySpeciesHpTrait({ sourceId: "ssa", featureId: "specie-lucertoloide-fauci-fameliche", hit: false });
   assert.equal(metaOf("ssa").hp, 40);
   assert.equal(uses("ssa", "specie-lucertoloide-fauci-fameliche-usi"), 0);
@@ -401,6 +402,7 @@ test("BA7b1 · Deserto include alleati ed esclude il Barbaro e la copertura, un 
   await assert.rejects(()=>classFeatureRuntime.resolveStormPulse({...entry,...preview,targetIds:["near"]}),/turno/);
   scene.metadata[STATE_KEY].round--;
   assert.equal(metaOf("near").hp,20);
+  await assert.rejects(classFeatureRuntime.resolveStormPulse({...entry,...preview,targetIds:["near"],candidates:["near"]}),/bersagli/);
   const pulse=()=>classFeatureRuntime.resolveStormPulse({...entry,targetIds:["near"]});
   await pulse();
   assert.deepEqual([metaOf("herald").hp,metaOf("near").hp,metaOf("covered").hp],[30,18,20]);
@@ -498,6 +500,7 @@ test("BA7b3 · Deserto spende una reazione, dimezza per resistenza al fuoco e An
   await furious("deserto");
   metaOf("near").initiativeCard.damageDefenses={resistances:["fire"]};
   scene.metadata[STATE_KEY].current=1;
+  await assert.rejects(classFeatureRuntime.resolveStormFury("herald","near","deserto","failed","stale"),/ambiente/);
   const resolve=(save,target="near")=>classFeatureRuntime.resolveStormFury("herald",target,"deserto",save);
   await assert.rejects(()=>resolve("failed","grom"),/3 m/);
   await resolve("failed");
@@ -585,4 +588,200 @@ test("BA7c2 · Presenza Zelante considera udito, distanza, azione bonus, vantagg
   assert.deepEqual(conditionNames("near"),[]);
   await zeal("barbaro-ira");
   await assert.rejects(()=>zeal(zealId,["near"]),/bonus/);
+});
+
+for(const edition of ["shifter","shifter-multiverso"]) for(const variant of ["passo-rapido","pelle-bestiale","zanna-lunga","caccia-selvaggia"]){
+  test("C1 · "+edition+" "+variant+" · attivazione unica e Annulla",async()=>{
+    const meta=metaOf("tek");
+    meta.initiativeCard.species={id:edition,ancestryId:variant};
+    meta.tempHp=variant==="caccia-selvaggia"?20:2;
+    const params={sourceId:"tek",featureId:"specie-"+edition+"-mutazione-"+variant,requireInactive:true,
+      ...(variant==="pelle-bestiale"?{value:3}:{})};
+    await classFeatureRuntime.activateClassFeature(params);
+    await assert.rejects(classFeatureRuntime.activateClassFeature(params));
+    const [entry]=await waitForHistoryCount(1);
+    assert.equal(metaOf("tek").tempHp,Math.max(variant==="caccia-selvaggia"?20:2,(edition==="shifter"?7:6)+(params.value||0)));
+    assert.equal(metaOf("tek").classFeatureState.instances.length,1);
+    await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+    assert.equal(metaOf("tek").tempHp,variant==="caccia-selvaggia"?20:2);
+    assert.equal(metaOf("tek").classFeatureState,undefined);
+  });
+}
+
+for(const species of ["aasimar","aasimar-multiverso"]) for(const target of ["zar","grom"]){
+  test("C2 · "+species+" su "+target+" · limite, uso e Annulla",async()=>{
+    metaOf("zar").initiativeCard.species={id:species,ancestryId:species==="aasimar"?"protettore":"anima-radiosa"};
+    metaOf(target).hp=38;
+    const params={sourceId:"zar",featureId:"specie-"+species+"-mani-guaritrici",targetIds:[target],
+      ...(species==="aasimar"?{}:{value:7})};
+    await assert.rejects(classFeatureRuntime.applySpeciesHpTrait({...params,targetIds:["kael"]}));
+    assert.equal((await history.getHistoryEntries()).length,0);
+    await classFeatureRuntime.applySpeciesHpTrait(params);
+    const [entry]=await waitForHistoryCount(1);
+    assert.equal(metaOf(target).hp,40);
+    assert.equal(uses("zar",params.featureId+"-usi"),0);
+    await assert.rejects(classFeatureRuntime.applySpeciesHpTrait({...params,targetIds:[target==="zar"?"grom":"zar"]}));
+    await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+    assert.equal(metaOf(target).hp,38);
+    assert.equal(metaOf("zar").classFeatureState,undefined);
+  });
+}
+
+const speciesReducers=["goliath","goliath-multiverso","hadozee"];
+function reducer(species){
+  metaOf("kael").initiativeCard.species={id:species};
+  return {sourceId:"kael",featureId:"specie-"+species+(species==="hadozee"?"-schivata-hadozee":"-resistenza-della-pietra")};
+}
+for(const species of speciesReducers){
+  test("C5 · "+species+" · anteprima obsoleta, reazione e danno già corretto",async()=>{
+    const params=reducer(species);
+    await damage("kael",8);
+    await waitForHistoryCount(1);
+    const stale=await classFeatureRuntime.previewSpeciesHpTrait(params);
+    await damage("kael",6);
+    await waitForHistoryCount(2);
+    const correct=expectedDamage=>classFeatureRuntime.applySpeciesHpTrait({...params,damage:6,value:7,expectedDamage});
+    await assert.rejects(correct(stale.revision),/cambiat/);
+    const current=await classFeatureRuntime.previewSpeciesHpTrait(params);
+    await correct(current.revision);
+    const entries=await waitForHistoryCount(3);
+    assert.equal(metaOf("kael").hp,32);
+    assert.equal(entries.at(-1).payload.speciesTrait.damageEntryId,current.lastDamage.entryId);
+    assert.ok((await classFeatureRuntime.previewSpeciesHpTrait(params)).corrected);
+    await assert.rejects(correct(current.revision));
+    await history.undoHistoryThrough(entries.at(-1).id,{sceneEpoch:currentSceneEpoch()});
+    assert.equal(metaOf("kael").hp,26);
+    assert.equal((await classFeatureRuntime.previewSpeciesHpTrait(params)).lastDamage.amount,6);
+  });
+  test("C5 · "+species+" · manuale senza Cronologia",async()=>{
+    const params=reducer(species);
+    metaOf("kael").hp=19;
+    const context=await classFeatureRuntime.previewSpeciesHpTrait(params);
+    assert.equal(context.lastDamage,null);
+    await classFeatureRuntime.applySpeciesHpTrait({...params,damage:4,value:7,expectedDamage:context.revision});
+    await waitForHistoryCount(1);
+    assert.equal(metaOf("kael").hp,23);
+    await assert.rejects(classFeatureRuntime.applySpeciesHpTrait({...params,damage:4,value:7}));
+  });
+}
+for(const [hp,temp,amount,roll,expected] of [[19,2,3,7,[19,5]],[16,0,8,7,[19,4]]]){
+  test("C5 · "+amount+" danni con PF temporanei e ferite preesistenti",async()=>{
+    const params=reducer("hadozee");
+    const m=metaOf("kael");m.hp=19;m.tempHp=5;
+    effects.requireAppliedEffectsMutation(await effects.runEffectsMutation([{type:"hp:set",updates:[{
+      itemId:"kael",hp,hpMax:m.hpMax,tempHp:temp,hpIntent:{mode:"damage",amount,eventId:"attack"}}]}],
+      {kind:"hp",label:"riservato al GM",targetIds:["kael"]}));
+    await waitForHistoryCount(1);
+    const preview=await classFeatureRuntime.previewSpeciesHpTrait(params);
+    assert.equal(preview.lastDamage?.amount,amount);
+    assert.doesNotMatch(JSON.stringify(preview),/riservato/);
+    await classFeatureRuntime.applySpeciesHpTrait({...params,value:roll,damage:amount,expectedDamage:preview.revision});
+    const [,entry]=await waitForHistoryCount(2);
+    assert.deepEqual([metaOf("kael").hp,metaOf("kael").tempHp],expected);
+    await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+    assert.deepEqual([metaOf("kael").hp,metaOf("kael").tempHp??0],[hp,temp]);
+  });
+}
+
+test("C5 · reazione già spesa su un colpo precedente e conferma concorrente",async()=>{
+  const params=reducer("hadozee");
+  await damage("kael",6);
+  await waitForHistoryCount(1);
+  const review=await classFeatureRuntime.previewSpeciesHpTrait(params);
+  const apply=()=>classFeatureRuntime.applySpeciesHpTrait({...params,value:5,expectedDamage:review.revision});
+  const responses=await Promise.allSettled([apply(),apply()]);
+  assert.equal(responses.filter(r=>r.status==="fulfilled").length,1);
+  await waitForHistoryCount(2);
+  assert.equal(metaOf("kael").hp,39);
+  await damage("kael",5);
+  await waitForHistoryCount(3);
+  await assert.rejects(classFeatureRuntime.applySpeciesHpTrait({...params,value:5}),/Reazione già usata/);
+  assert.equal(metaOf("kael").hp,34);
+});
+
+test("C5 · a zero servono i danni effettivi anche oltre i PF residui",async()=>{
+  const params=reducer("hadozee");
+  metaOf("kael").hp=5;
+  await damage("kael",12);
+  await waitForHistoryCount(1);
+  const review=await classFeatureRuntime.previewSpeciesHpTrait(params);
+  assert.ok(review.lastDamage.needsTotal);
+  await assert.rejects(classFeatureRuntime.applySpeciesHpTrait({...params,value:4}));
+  await classFeatureRuntime.applySpeciesHpTrait({...params,damage:12,value:4});
+  assert.equal(metaOf("kael").hp,0);
+  assert.ok(conditionNames("kael").includes("Reazione usata"));
+});
+test("C5 · non si reagisce da storditi",async()=>{
+  const params=reducer("hadozee");
+  metaOf("kael").conditions.instances.push({id:"s",condition:"Stordito",active:true});
+  await assert.rejects(classFeatureRuntime.applySpeciesHpTrait({...params,damage:8,value:6}));
+});
+test("C5 · la riduzione conserva la fonte dei PF temporanei rimasti",async()=>{
+  const params=reducer("hadozee");
+  const m=metaOf("kael");m.tempHp=5;m.tempHpSource="pill";
+  effects.requireAppliedEffectsMutation(await effects.runEffectsMutation([{type:"hp:set",updates:[{
+    itemId:"kael",hp:m.hp,hpMax:m.hpMax,tempHp:2,hpIntent:{mode:"damage",amount:3,eventId:"attack"}}]}],
+    {kind:"hp",targetIds:["kael"]}));
+  await waitForHistoryCount(1);
+  await classFeatureRuntime.applySpeciesHpTrait({...params,value:6});
+  assert.equal(metaOf("kael").tempHpSource,"pill");
+});
+
+test("C3 · un solo morso manuale per azione bonus anche con usi residui",async()=>{
+  metaOf("ssa").initiativeCard.species={id:"lucertoloide-multiverso"};
+  const bite=()=>classFeatureRuntime.applySpeciesHpTrait({sourceId:"ssa",featureId:"specie-lucertoloide-multiverso-fauci-fameliche",hit:false});
+  await assert.rejects(bite(),/turno/);
+  scene.metadata[STATE_KEY].current=scene.metadata[STATE_KEY].order.indexOf("ssa");
+  await bite();
+  await assert.rejects(bite(),/bonus/);
+  const [entry]=await waitForHistoryCount(1);
+  await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+  await bite();
+});
+test("C2 · Mani guaritrici richiede che la fonte possa agire, può curare un alleato a zero",async()=>{
+  const heal=()=>classFeatureRuntime.applySpeciesHpTrait({sourceId:"zar",featureId:"specie-aasimar-mani-guaritrici",targetIds:["grom"]});
+  metaOf("zar").hp=0;
+  await assert.rejects(heal());
+  metaOf("zar").hp=12;
+  await damage("grom",6);
+  await heal();
+  assert.equal(metaOf("grom").hp,5);
+});
+
+test("D1 · teletrasporto oltre 9 metri o selezione scomparsa, nessuna spesa",async()=>{
+  const move={sourceId:"sk",featureId:"specie-shadar-kai-benedizione-della-regina-corvo",position:{x:6050,y:0}};
+  await assert.rejects(classFeatureRuntime.applySpeciesTeleport(move),/entro/);
+  await assert.rejects(classFeatureRuntime.applySpeciesTeleport({...move,sourceId:"ela",featureId:"specie-eladrin-passo-fatato",
+    targetIds:["missing"],position:{x:6300,y:0}}),/selezion/i);
+  assert.equal(metaOf("sk").classFeatureState,undefined);
+  assert.equal(positionOf("sk").x,5000);
+});
+
+for(const blocker of ["Accecato","Stordito","occupata"]) test("D1 · destinazione rifiutata senza spesa · "+blocker,async()=>{
+  if(blocker==="occupata") scene.items.push(PC("occupied","Occupata",5300,10,10,{}));
+  else metaOf("sk").conditions.instances.push({id:"limit",condition:blocker,active:true});
+  await assert.rejects(classFeatureRuntime.applySpeciesTeleport({sourceId:"sk",
+    featureId:"specie-shadar-kai-benedizione-della-regina-corvo",position:{x:5300,y:0}}),/visibilità|occupata/);
+  assert.equal(metaOf("sk").classFeatureState,undefined);
+  assert.equal(positionOf("sk").x,5000);
+});
+
+for(const changed of ["aura","conditions"]) test("E2 · annulla Tempesta Furibonda se cambia "+changed+" durante la misura",async()=>{
+  const entry=await furious("deserto");
+  const api=sdkStub.scene.items,read=api.getItemBounds;
+  let once=true;
+  api.getItemBounds=async ids=>{
+    if(once) {
+      once=false;
+      scene.items=clone(scene.items);
+      if(changed==="aura") metaOf("herald").classFeatureState.instances.find(i=>i.instanceId===entry.instanceId).instanceId="new";
+      else metaOf("herald").conditions.instances.push({id:"reazione",active:true,condition:"Reazione usata"});
+    }
+    return read(ids);
+  };
+  try {
+    await assert.rejects(classFeatureRuntime.resolveStormFury("herald","near","deserto","failed",entry.instanceId));
+    assert.equal(once,false);
+    assert.equal(metaOf("near").hp,20);
+  } finally {api.getItemBounds=read;}
 });

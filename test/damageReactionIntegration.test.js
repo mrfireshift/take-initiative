@@ -53,6 +53,7 @@ const sdkStub = {
   room: { id: "damage-reaction-room", getMetadata: async () => ({}) },
   scene: {
     isReady: async () => sceneState.ready,
+    grid:{getDpi:async()=>100,getScale:async()=>({parsed:{multiplier:5,unit:"ft"}})},
     onReadyChange(listener) {
       readyListeners.add(listener);
       return () => readyListeners.delete(listener);
@@ -62,6 +63,7 @@ const sdkStub = {
       sceneState.metadata = { ...sceneState.metadata, ...clone(update) };
     },
     items: {
+      getItemBounds:async()=>null,
       getItems: async (predicateOrIds) => {
         if (!predicateOrIds) return currentItems();
         if (Array.isArray(predicateOrIds)) return currentItems(predicateOrIds);
@@ -494,4 +496,69 @@ test("R11h · Dispersione Brulicante dimezza, spende un uso e lascia un solo tel
   assert.equal(meta("r").hp,30);
   assert.equal(meta("r").classFeatureState.resources[pool].current,2);
   assert.deepEqual(pills("r"),[]);
+});
+
+for(const species of ["goliath","goliath-multiverso","hadozee"]) test("C5 · "+species+" riduce prima del danno",async()=>{
+  const card={characterBuild:[{classId:"guerriero",level:5}],abilityModifiers:{con:2},species:{id:species}};
+  await resetScene([token("goblin",7,7,{attitude:"enemy",initiativeCard:goblinCard}),token("vex",30,30,{attitude:"pc",initiativeCard:card})]);
+  const featureId="specie-"+species+(species==="hadozee"?"-schivata-hadozee":"-resistenza-della-pietra");
+  const reaction={reactionId:species==="hadozee"?"hadozee-dodge":"stone-endurance",reactorId:"vex",reactorName:"Vex",featureId,amount:7};
+  await attack("vex",11,[reaction]);
+  assert.equal(meta("vex").hp,26);
+  assert.deepEqual(pills("vex"),["Reazione usata"]);
+  const {speciesDamageReview}=await import("../src/speciesHpTraitCore.js");
+  assert.ok(speciesDamageReview(await history.getHistoryEntries(),"vex",meta("vex")).corrected);
+  await undoLast();
+  assert.equal(meta("vex").hp,30);
+  assert.deepEqual(pills("vex"),[]);
+});
+
+test("D2 · completamento della sola Dispersione sospesa senza secondo danno o spesa",async()=>{
+  const {placeClassFeatureVisual}=await import("../src/classFeatureRuntime.js");
+  const subclassId="ranger-custode-degli-sciami",featureId=subclassId+"-dispersione-brulicante",pool=featureId+"-usi";
+  await resetScene([token("goblin",7,7,{attitude:"enemy",initiativeCard:goblinCard}),token("r",30,30,{attitude:"pc",
+    initiativeCard:{characterBuild:[{classId:"ranger",level:15,subclassId}]}})]);
+  await attack("r",11,[{reactionId:"swarming-dispersal",reactorId:"r",reactorName:"r",featureId}]);
+  const move=expectedDispersal=>placeClassFeatureVisual({sourceId:"r",featureId,position:{x:200,y:0},expectedDispersal});
+  const pending=meta("r").conditions.instances.find(c=>c.effectId===featureId);
+  const uses=()=>meta("r").classFeatureState.resources[pool].current;
+  const before=uses();
+  await assert.rejects(move("old"),/cambiata/);
+  await move(pending.id);
+  await assert.rejects(move(pending.id));
+  assert.deepEqual(pills("r"),["Reazione usata"]);
+  assert.equal(uses(),before);
+  assert.equal(meta("r").hp,25);
+});
+
+test("D4 · Investitura prima del danno, solo sul famiglio collegato e una volta",async()=>{
+  const {INVEST}=await import("../src/warlockLinks.js");
+  const {INVOCATIONS,PACT}=await import("../src/warlockOptions.js");
+  const card={characterBuild:[{classId:"warlock",level:12}],classFeaturesConfigured:true,
+    enabledClassFeatureIds:[INVOCATIONS,INVEST,PACT,PACT+"-patto-della-catena"],
+    spellbook:{pact:{familiar:"Ada",links:[{field:"familiar",id:"a",name:"Ada"}]}}};
+  await resetScene([token("goblin",7,7,{attitude:"enemy",initiativeCard:goblinCard}),
+    token("w",20,20,{attitude:"pc",initiativeCard:card}),token("a",30,30),token("b",30,30)]);
+  const hit=targetId=>attack(targetId,11,[{reactionId:"chain-investment",reactorId:"w",reactorName:"W",featureId:INVEST,targetId}]);
+  await assert.rejects(hit("b"));
+  await hit("a");
+  assert.equal(meta("a").hp,25);
+  assert.deepEqual(pills("w"),["Reazione usata"]);
+  await assert.rejects(hit("a"));
+  await undoLast();
+  assert.equal(meta("a").hp,30);
+  assert.deepEqual(pills("w"),[]);
+});
+
+test("D4 · il Warlock caduto tra scelta e Registra non può più proteggere il famiglio",async()=>{
+  const {INVEST}=await import("../src/warlockLinks.js");
+  const {INVOCATIONS,PACT}=await import("../src/warlockOptions.js");
+  const {planReactionFeatureSpend}=await import("../src/reactionFeatureRuntime.js");
+  const initiativeCard={characterBuild:[{classId:"warlock",level:12}],classFeaturesConfigured:true,
+    enabledClassFeatureIds:[INVOCATIONS,INVEST,PACT,PACT+"-patto-della-catena"],
+    spellbook:{pact:{familiar:"Ada",links:[{field:"familiar",id:"a",name:"Ada"}]}}};
+  const reaction={reactionId:"chain-investment",featureId:INVEST,reactorId:"w",targetId:"a"};
+  const spend=hp=>planReactionFeatureSpend({reactorItem:token("w",hp,20,{initiativeCard}),reaction,initiativeState:{order:["w","a"]}});
+  assert.equal(spend(10).ok,true);
+  assert.equal(spend(0).ok,false);
 });

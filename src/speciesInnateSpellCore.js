@@ -177,7 +177,15 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
       ...(cast.feature.id === ARC ? {kiBonus:ARC} : spell.elemental || cast.feature.id === SHADOW_ARTS ? {kiAction:true} : {})},
       spent:cast.feature.name + " · " + ki + " ki"};
   }
-  if (isWarlockSpell(cast.feature)) nothing.slotLevel = cast.slotLevel;
+  if (cast.feature.featId) {
+    // A changed choice may reuse the same pool. Check the actual grant before charging it.
+    const live=speciesSpellCast({actionId:speciesSpellActionId(cast.feature.id),spellId:cast.spellId,card,resources});
+    if (!live || live.ability!==cast.ability || live.dc!==cast.dc || live.slotLevel!==cast.slotLevel)
+      return {...nothing,exhausted:true,message:"Talento cambiato. Riapri la capacità."};
+    // Do not turn a depleted preview into a fresh use when the caller supplied only the cast.
+    if (cast.uses?.current!==0) cast=live;
+  }
+  if (cast.feature.speciesId || cast.feature.featId || isWarlockSpell(cast.feature)) nothing.slotLevel = cast.slotLevel;
   if (!cast.uses) return nothing;
   const { pool, current, maximum, unlimited } = cast.uses;
   if (spell.arcanum && (!cast.total || cast.total.current < 1)) {
@@ -190,7 +198,7 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
   const pact = spell.pact ? planSpellCastCost({ sourceId, source: "pact", characterBuild: card.characterBuild,
     resources, spellLevel: spell.slotLevel, phase }) : null;
   if (pact && !pact.operation) {
-    return { ...nothing, exhausted: true, message: pact.message || "Nessuno slot del Patto disponibile." };
+    return { ...nothing, exhausted: true, message: cast.feature.featId ? "Nessuno slot del Patto disponibile." : pact.message || "Nessuno slot del Patto disponibile." };
   }
   const spend = resource => ({
     type: "class-feature:adjust-resource",
@@ -200,10 +208,11 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
     characterBuild: card?.characterBuild,
     abilityModifiers: card?.abilityModifiers || null,
     adjustment: { delta: -1 },
+    requireAvailable: true,
   });
   return {
     ...nothing,
-    ...(pact ? { slotOperation: pact.operation, slotLevel: pact.slotLevel } : {}),
+    ...(pact ? { slotOperation: { ...pact.operation, requireAvailable: true }, slotLevel: pact.slotLevel } : {}),
     ...(spell.arcanum ? { counterOperation: spend(cast.total.pool) } : {}),
     operation: spend(pool),
     spent: `uso di ${cast.feature.name}${!unlimited && current !== null ? ` (${current - 1}/${maximum})` : ""}${pact ? " + " + pact.spent : ""}`,
@@ -213,7 +222,7 @@ export function planSpeciesSpellCost({ cast, sourceId = "", card = {}, resources
 // The request that opens the spell panel on the trait's spell (the tracker's panel channel, or openCardSpellsPopup):
 // no slot, the level it is cast at, the character as target of a spell cast on itself.
 function castingLevel(spell, card) {
-  return spell.pact ? spellSlotMaximums(card?.characterBuild).pact?.level || spell.slotLevel : spell.slotLevel;
+  return spell.pact ? spellSlotMaximums(card?.characterBuild).pact?.level || spell.slotLevel : spell.slotLevel ?? getSpellDefinition(spell.spellId)?.level;
 }
 
 export function speciesSpellOpenRequest(feature, sourceId = "", card = {}) {

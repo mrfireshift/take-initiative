@@ -422,3 +422,14 @@ test("P7g · Palla di Fuoco sul Guardiano e sull’alleato, due danni distinti e
     assert.deepEqual(pills("dars"),[]);
   }
 });
+
+for(const amount of [6,12]) test("C5 · Schivata su incantesimo, "+amount+" danni, traccia anche se azzerati",async()=>{
+  const card={characterBuild:[{classId:"guerriero",level:5}],species:{id:"hadozee"}};
+  await resetScene([token(CASTER,30,30),token("vex",30,30,{attitude:"pc",initiativeCard:card})]);
+  const reaction={reactionId:"hadozee-dodge",featureId:"specie-hadozee-schivata-hadozee",reactorId:"vex",
+    targetId:"vex",reactorName:"Vex",amount:6};
+  await cast("blight",4,{vex:"failed"},{amount,damageReactions:[reaction]});
+  assert.equal(meta("vex").hp,36-amount);
+  const {speciesDamageReview}=await import("../src/speciesHpTraitCore.js");
+  assert.ok(speciesDamageReview(await history.getHistoryEntries(),"vex",meta("vex")).corrected);
+});

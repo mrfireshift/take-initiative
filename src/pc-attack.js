@@ -5,7 +5,8 @@ import { preySaveNote } from "./rangerSlayerDefense.js";
 import { askGame } from "./gameQuestion.js";
 import OBR from "@owlbear-rodeo/sdk";
 import { hasCapability, spatial, words as platformWords } from "#platform";
-import { samuraiExtraTurn } from "./samuraiTurn.js";
+import { samuraiExtraTurn, samuraiMarker } from "./samuraiTurn.js";
+import { LAST_STAND } from "./classProgression.js";
 import { AVENGER } from "./paladinVengeance.js";
 import { markDisadvantage, vigilantAvailable } from "./cavalier.js";
 import { BEGUILE } from "./classProgression.js";
@@ -16,6 +17,7 @@ import { assassinView } from "./rogueAssassin.js";
 import { duelistAvailable, strokeAvailable } from "./rogueLuck.js";
 import { elusive } from "./rogueDefenses.js";
 import { ID } from "./constants.js";
+import { featureSheetDestination, sheetId } from "./featureSheetLink.js";
 import { theftProfile } from "./spellTheft.js";
 import { INFECTION } from "./beastOptions.js";
 import { GUIDED, SOUL_DICE, soulDie, isBlade, isSecondBlade } from "./soulknife.js";
@@ -26,13 +28,16 @@ import { classSaveNote, brutalDice } from "./barbarianCore.js";
 import { aimReady } from "./rogueAim.js";
 import { currentInitiativeTurnKey } from "./turnBoundaryCore.js";
 import { primalChargeView,withPrimalCharge } from "./rangerPrimalCharge.js";
-import { companionOf } from "./rangerCompanionLink.js";
+import { companionOf,companionFeature } from "./rangerCompanionLink.js";
+import { companionLinkValid } from "./rangerCommands.js";
 import { animalStats, beastHas, COORDINATED, STORM_UA } from "./revisedBond.js";
-import { companionChecks, companionStrike } from "./rangerCompanion.js";
+import { companionChecks, companionStrike, companionSceneItems } from "./rangerCompanion.js";
 import { fightingStyleDamage, greatWeaponDice, rollGreatWeapon } from "./fightingStyle.js";
 import { sacredWeaponBenefit } from "./sacredWeapon.js";
 import { accuracyAvailable, kenseiBonus, kenseiShot, parryWeapons } from "./monkKensei.js";
-import { PLANAR, planarComponents } from "./rangerHorizon.js";
+import { STORM_AURA, STORM_FURY } from "./stormHerald.js";
+import { featureReport } from "./pcAttackActiveChoices.js";
+import { PLANAR, planarComponents, detectPortal } from "./rangerHorizon.js";
 import { SCOUT, deepFeature, UMBRAL, gloomFeature } from "./rangerGloom.js";
 import { spiritAdvantage, canCountAttacks, luckAvailable, focusResult, monkAttackChoices, monkAttackLimit, monkStrike } from "./monkTurn.js";
 import { createSceneLifecycleAdapter } from "./sceneLifecycle.js";
@@ -49,6 +54,7 @@ import { PC_ATTACK_OUTCOME_LABELS, MAX_PC_ATTACK_EXTRAS, pcAttackPreview, pcAtta
   pcAttackMonsterAreaNote, pcAttackMonsterTags, pcAttackSpellBonusTags, pcAttackWeaponBonusTags, pcAttackMagicToggleable, pcAttackMagicHint, pcAttackPactHint, pcAttackPactWeapon, pcAttackMagicArrow, pcAttackKiWeapon, fireSnakeStrike, pcAttackDefenseText,
   pcAttackRollBonus, pcAttackSaveDC } from "./pcAttackCore.js";
 import { STRIKE } from "./psiWarrior.js";
+import { initiativeFeature } from "./pcAttackInitiativeCore.js";
 import { speciesTeleportRuleId } from "./speciesTeleportCore.js";
 import { commandStrike, pushingAttack, adjustedRoll } from "./battleMaster.js";
 import { weaponCritical } from "./fighterCore.js";
@@ -87,7 +93,10 @@ import { foeView } from "./rangerFoe.js";
 import { greaterSaveNote, revisedWeaponBonus } from "./rangerRevised.js";
 import { slayerPlan, slayerView } from "./rangerSlayer.js";
 import { canCamouflage, camouflageLabel, revisedHide, revisedLabel } from "./rangerCamouflage.js";
-import { pcAttackFeatureForm, pcAttackFeatureRequest } from "./pcAttackFeatureFormCore.js";
+import { activeClassFeatureInstances } from "./classFeatureCore.js";
+import { whisperPartners } from "./soulknife.js";
+import { weaponTurnBlocker } from "./pcAttackFeatureWeaponCore.js";
+import { missingFeatureChoice, pcAttackFeatureForm, pcAttackFeatureRequest } from "./pcAttackFeatureFormCore.js";
 import { transformationFormField } from "./pcAttackTransformationField.js";
 import { getSpellCatalog, getSpellDefinition } from "./spells-srd.js";
 import { spellCanBeReadied } from "./spellCastPhaseCore.js";
@@ -1469,7 +1478,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       field("reason").textContent=option.available?option.warning || "":option.reason;
       field("options").hidden=!state.on;
       // On a miss only the activations used on the roll itself are listed.
-      row.hidden=draft.outcome==="miss" && !option.preRoll;
+      row.hidden=(!draft.outcome || draft.outcome==="miss") && !option.preRoll;
       // Poisoner's potent poison (lot F7-1): no damage to write on a passed save.
       field("amount").hidden=!state.on || !(option.damage || option.secondary || option.tempHp)
         || (option.id===INFECTION && state.choice!=="psychic")
@@ -1837,7 +1846,43 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // The spell card replaces the form: a spell chosen in the picker, or an actor without attacks (spells only).
   const launching=()=>!!launchKey || !draft;
   let pickerSignature="";
+  // Offer only the actor's current alternatives. Opening one leaves the attack draft intact.
+  let hpOfferSignature="";
+  function renderHpOptions(){
+    const box=$("pc-attack-hp-options");
+    if(!box) return;
+    const offers=[];
+    const extra=samuraiMarker(presentation?.item);
+    if((extra || presentation?.item?.metadata?.[META_KEY]?.hp===0) && !counter){
+      for(const entry of presentation.picker || []){
+        if(entry.mode!=="activate") continue;
+        const def=getClassFeatureDefinition(entry.featureId);
+        if(def?.hpTrait?.kind!=="relentless" && def?.id!=="barbaro-ira-implacabile" && def?.id!==LAST_STAND) continue;
+        const option=featureForm(entry);
+        if(option.hpOffer && !option.disabledReason) offers.push([entry,option.hpOffer]);
+      }
+    }
+    const hpCount=offers.length;
+    if(!counter) for(const entry of presentation?.picker || []) {
+      if(initiativeFeature(entry.featureId) && featureForm(entry).offer) offers.push([entry,entry.label]);
+    }
+    const key=JSON.stringify([sourceId,hpCount,offers.map(([e,label])=>[e.key,label]),busy,launchBusy,invalidated]);
+    if(key===hpOfferSignature) return;
+    hpOfferSignature=key;
+    box.hidden=!offers.length;
+    box.replaceChildren();
+    if(!offers.length) return;
+    box.append(node("strong",hpCount?(extra?"Samurai":"0 PF"):"Iniziativa"));
+    for(const [entry,label] of offers){
+      const button=node("button",label,"small");
+      button.type="button";button.disabled=busy || launchBusy || invalidated;
+      button.addEventListener("click",()=>chooseEntry(entry));
+      box.append(button);
+    }
+  }
+
   function renderPicker() {
+    renderHpOptions();
     if(!picker) return;
     const entries=presentation?.picker || [];
     const current=currentEntry();
@@ -1886,7 +1931,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // listed apart, names its level. A legendary action says only a cost above 1: its group's title says the rest.
     const favourite=entry=>entry.tab==="spells" && entry.pinned;
     const legendaryCost=text=>{const cost=String(text || "").match(/^leggendaria(?: \((\d+)\))?$/u);return cost?(cost[1]?`costo ${cost[1]}`:""):text;};
-    const rowCost=entry=>entry.tab==="features"?legendaryCost(entry.activation):entry.tab==="attacks"?(entry.activation || "azione"):castingTimeLabel(entry.spellId);
+    const rowCost=entry=>entry.featureId===STORM_FURY && presentation.featureState?.active?.[STORM_AURA]?.[0]?.choiceId==="tundra"
+      ?"all’attivazione":entry.tab==="features"?legendaryCost(entry.activation):entry.tab==="attacks"?(entry.activation || "azione"):castingTimeLabel(entry.spellId);
     const rowParts=entry=>(entry.tab==="features"
       ?[featureActive(entry)?{text:"attiva",title:"Capacità attiva"}:null,
         ...featureUses(entry).map(row=>({text:`${row.current}/${row.maximum}`,title:row.name,uses:true,zero:row.current===0}))]
@@ -2028,7 +2074,11 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   async function chooseEntry(entry) {
     if(!entry || busy || invalidated || !presentation) return;
     if(counter && entry.mode!=="attack"){setStatus("Scegli un’arma per il Contrattacco.","warn");return;}
-    if(entry.mode!=="attack"){launchKey=entry.key;render();return;}
+    if(entry.mode!=="attack"){
+      if(damageCheck?.entryKey!==entry.key || damageCheck?.preview?.error) damageCheck=null;
+      launchKey=entry.key;render();return;
+    }
+    damageCheck=null;
     const previousLaunch=launchKey,fromLaunch=!!launchKey;
     launchKey="";
     if(draft && entry.actionId===actionId) {
@@ -2082,9 +2132,42 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   // console itself; its activation, target, uses left and whether it is active (presentation.featureState).
   const capitalized=text=>text?text.charAt(0).toUpperCase()+text.slice(1):"";
   // The values the GM entered, by feature: they survive a re-render (a live update, another entry and back).
-  const featureValues=new Map();
+  const draftsByActor=new Map();
+  let featureValues=new Map(),initiativeRevision="";
+  let damageCheck=null;
+  function refreshDamageReview(entry,meta){
+    if(getClassFeatureDefinition(entry.featureId)?.hpTrait?.kind!=="reduce") return;
+    const key=JSON.stringify([sourceId,entry.key,meta.hp,meta.hpMax,meta.tempHp,currentTurnKey()]);
+    if(damageCheck?.key===key) return;
+    const actor=sourceId,featureId=entry.featureId;
+    const check={key,entryKey:entry.key};
+    const previous=damageCheck?.preview;
+    damageCheck=check;
+    if(!previous) featureValues.delete(featureId);
+    const operation=lifecycle.capture();
+    void (async()=>{
+      try{
+        const runtime=overrides.featureRuntime || await import("./classFeatureRuntime.js");
+        check.preview=await runtime.previewSpeciesHpTrait({sourceId:actor,featureId});
+      }catch{
+        check.preview={error:"Cronologia non disponibile. Riapri la capacità."};
+      }
+      if(check===damageCheck && lifecycle.isCurrent(operation) && actor===sourceId &&
+         currentEntry()?.key===entry.key && !invalidated){
+        if(previous?.revision!==check.preview?.revision) featureValues.delete(featureId);
+        renderLaunch();
+      }
+    })();
+  }
+  const transientDrafts=new WeakMap();
+  let inspection=null, choiceReport=null, visibilityOverride="";
   const featureForm=entry=>pcAttackFeatureForm(getClassFeatureDefinition(entry.featureId),presentation?.featureState || {},
-    {canCamouflage:canCamouflage(presentation?.item),characterBuild:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild || [],
+    {sourceId,inspection:featureValues.get(entry.featureId)?.effectPreview || inspection,values:featureValues.get(entry.featureId) || {},turnState:presentation?.turnState,
+      damagePreview:damageCheck?.entryKey===entry.key?damageCheck.preview:null,
+      item:presentation?.item,creatures:presentation?.targets,companionItems:presentation?.companionItems,twistSubjects:presentation?.twistSubjects,meta:presentation?.item?.metadata?.[META_KEY],selectedItems,
+      grantSpell:featureValues.get(entry.featureId)?.grantSpell,card:presentation?.item?.metadata?.[META_KEY]?.initiativeCard,
+      resources:presentation?.item?.metadata?.[META_KEY]?.classFeatureState?.resources,
+      canCamouflage:canCamouflage(presentation?.item),characterBuild:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild || [],
       abilityModifiers:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.abilityModifiers,
       quickActions:presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.quickActions || [],
       spellSlots:spellSlotStatus(presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild,presentation?.item?.metadata?.[META_KEY]?.classFeatureState?.resources),
@@ -2111,7 +2194,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const picked=selectedItems.filter(item=>form.includeSource || item.id!==sourceId).map(fresh);
     if(picked.length) return {text:picked.map(item=>item.id===presentation?.item?.id?`${item.name || item.id} (sé)`:bossTargetLabel(item)).join(", "),warning:false};
     const targeting=classFeatureTargeting(definition,presentation?.item?.metadata?.[META_KEY]?.initiativeCard?.characterBuild || []);
-    return targeting.excludeSource?{text:"seleziona una creatura sulla mappa",warning:true}
+    return (form.kind==="choice"?!form.selfFallback:targeting.excludeSource)?{text:"seleziona sulla mappa",warning:true}
       :{text:`nessuna selezione: su ${presentation?.item?.name || "l'attore"}`,warning:false};
   }
   function featureCard(entry) {
@@ -2122,29 +2205,34 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const active=state.active?.[entry.featureId] || [];
     const definition=getClassFeatureDefinition(entry.featureId);
     const targeting=definition?.targeting?.mode;
-    const target=form.auraMeters?`Aura ${form.auraMeters} m`:targeting==="aura"?"Aura":targeting==="single-target"?"Su un bersaglio":entry.mode==="activate"?"Su di sé":"";
+    const target=form.targetLabel || (form.kind==="feature-spell"?(form.self?"Su di sé":""):
+      form.weapon?"Sull’arma":
+      form.auraMeters?`Aura ${form.auraMeters} m`:targeting==="aura"?"Aura":targeting==="single-target"?"Su un bersaglio":entry.mode==="activate"?"Su di sé":"");
     const remaining=active[0]?.remainingRounds;
     const firstPool=(state.resources?.[entry.featureId] || [])[0];
     const spent=["activate","toggle"].includes(form.kind) && !active.length && firstPool && !firstPool.unlimited && firstPool.current===0;
     // Lot T4a: an action of the Azioni tab granted by the feature, on the creature's own turn only, as Registra there.
     // Lot T4b: a movement without opportunity attacks, in combat; on the creature's own turn for an action or a bonus action.
     const disabledReason=form.disabledReason
+      || (form.weapon && weaponTurnBlocker(presentation.item,presentation.turnState,entry.featureId))
       || (form.kind==="turn-action" || (form.kind==="no-opportunity" && form.ownTurn)
         ?pcTurnActionTurnBlocker({sourceItem:presentation?.item,turnState:presentation?.turnState})
         :form.kind==="no-opportunity" && !(presentation?.turnState?.order || []).filter(Boolean).length?"Solo in combattimento, con un ordine di iniziativa.":"");
     return {
       form,
       // Its cost is on its row: the card says it only when there is no row.
-      tags:[...(entry.activation && !pickerNamesEntry?[[capitalized(entry.activation),""]]:[]),...(target?[[target,""]]:[]),
+      tags:[...(entry.activation && !form.noReaction && !pickerNamesEntry?[[capitalized(entry.activation),""]]:[]),...(target?[[target,""]]:[]),
         ...(active.length?[[Number.isFinite(remaining)?`Attiva · ${remaining} r`:"Attiva",""]]:[]),...(entry.species?[["Specie",""]]:[])],
-      detailText:resources.join(" · "),
+      detailText:form.kind==="feature-spell"?"":resources.join(" · "),
       notes:[...(form.note?[[form.note,""]]:[]),
+        ...(choiceReport?.key===entry.key && (!choiceReport.instanceId || choiceReport.instanceId===form.activeId)
+          ?[[choiceReport.text,""]]:[]),
         ...(form.kinds?.includes("spot") || entry.featureId==="ladro-indagatore-occhio-di-lince"
           ? [steadyEyeNote(presentation?.item,currentInitiativeTurnKey(presentation?.turnState))].filter(Boolean).map(note=>[note,""]) : []),
         ...(form.kinds?.includes("hide")?[sneakNote(presentation?.item,currentInitiativeTurnKey(presentation?.turnState))].filter(Boolean).map(note=>[note,""]):[]),
         ...(disabledReason?[[disabledReason,"warning"]]:[]),
         ...(spent && !disabledReason?[["Nessun uso rimasto.","warning"]]:[]),
-        ...(!["reference","reaction"].includes(form.kind) && reactionAlreadyUsed(definition)?[["Reazione già usata in questo round.","warning"]]:[])],
+        ...(!["reference","reaction"].includes(form.kind) && !form.disabledReason && !form.finishesTurn && !form.noReaction && reactionAlreadyUsed(definition)?[["Reazione già usata in questo round.","warning"]]:[])],
       blocked:!!disabledReason || spent,
       // Why Usa is off, beside it in the fixed row.
       blockReason:disabledReason || (spent?"Nessun uso rimasto.":""),
@@ -2164,11 +2252,21 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   function featureFields(entry,form,blocked=false) {
     const values=featureValues.get(entry.featureId) || {};
     featureValues.set(entry.featureId,values);
+    if(form.kind==="choice") transientDrafts.set(values,{target:form.resetOnTarget || [],turn:form.resetOnTurn || []});
     const rows=[];
     // A field shown only for one value of another (a confirmation for a slot spent, for a stolen spell).
     const syncShown=()=>{for(const row of rows) if(row.__showWhen) row.hidden=values[row.__showWhen.field]!==row.__showWhen.value;};
     const fields=(form.fields || []).map(field=>{
       // Trasformazioni, lotto W2a: the form of Wild Shape, a block of its own (pcAttackTransformationField.js).
+      if(field.type==="refresh") {
+        const refresh=node("button",field.label,"inline-select");
+        refresh.type="button";refresh.disabled=busy || launchBusy || invalidated;
+        refresh.addEventListener("click",()=>{
+          featureValues.set(entry.featureId,{follow:values.follow});
+          void runFeature(entry);
+        });
+        return refresh;
+      }
       if(field.type==="transformation-form") {
         const block=transformationFormField({documentRef,field,values,card:presentation?.item?.metadata?.[META_KEY]?.initiativeCard || {},
           item:presentation?.item || null,disabled:busy || launchBusy || invalidated || blocked,
@@ -2181,9 +2279,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       let control;
       if(field.type==="checkbox") {
         control=node("input");control.type="checkbox";
-        if(values[field.id]===undefined) values[field.id]=false;
+        if(values[field.id]===undefined) values[field.id]=field.checked===true;
         control.checked=values[field.id]===true;
-        control.addEventListener("change",()=>{values[field.id]=control.checked;});
+        control.addEventListener("change",()=>{values[field.id]=control.checked;if(form.kind==="choice") renderLaunch();});
         row.append(control,node("span",field.label,"feature-field-label"));
       } else if(field.type==="spell-text") {
         control=node("input","","field");control.type="text";control.autocomplete="off";control.spellcheck=false;
@@ -2198,7 +2296,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         if(Number.isFinite(field.max)) control.max=String(field.max);
         if(values[field.id]===undefined) values[field.id]=field.value ?? "";
         control.value=values[field.id];
-        control.addEventListener("input",()=>{values[field.id]=control.value.trim();});
+        control.addEventListener("input",()=>{values[field.id]=control.value.trim();if(field.required || field.live) renderLaunch();});
       } else if(field.type==="target-spell") {
         const {item,spells}=purifyTarget();
         control=node("select","","inline-select");
@@ -2215,9 +2313,16 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         control.replaceChildren(...(field.options || []).map(option=>{const element=node("option",option.label);element.value=option.value;return element;}));
         if(!(field.options || []).some(option=>option.value===values[field.id])) values[field.id]=field.options?.[0]?.value ?? "";
         control.value=values[field.id];
-        control.addEventListener("change",()=>{values[field.id]=control.value;syncShown();});
+        control.addEventListener("change",()=>{
+          if(values[field.id]===control.value) return;
+          values[field.id]=control.value;
+          for(const reset of field.reset || []) {delete values[reset];launchSignature="";}
+          if(field.id==="grantSpell"){launchSignature="";renderLaunch();}
+          else if(field.required || field.live) renderLaunch();
+          else syncShown();
+        });
       }
-      control.disabled=control.disabled || busy || launchBusy || invalidated || blocked;
+      control.disabled=control.disabled || busy || launchBusy || invalidated || (blocked && field.id!=="grantSpell" && form.kind!=="choice");
       // The number already there (Lay on Hands' 1) is replaced by typing.
       if(field.type==="number") control.addEventListener("focus",()=>{control.select?.();});
       if(field.type!=="checkbox") row.append(control);
@@ -2229,11 +2334,51 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     return fields;
   }
   // The character sheet, for the features whose controls only it hosts.
-  function openCharacterSheet() {
-    void openTrackedPopover({id:`${ID}/initiative-card-modal`,url:`/initiative-card-modal.html?source=${encodeURIComponent(sourceId)}`,
-      width:440,height:560,anchorReference:"POSITION",anchorPosition:{left:80+PC_ATTACK_WIDTH+12,top:60},
-      anchorOrigin:{horizontal:"LEFT",vertical:"TOP"},transformOrigin:{horizontal:"LEFT",vertical:"TOP"},disableClickAway:true,
-      marginThreshold:12,hidePaper:true}).catch(error=>setStatus(String(error?.message || error),"error"));
+  async function openBeast(entry,form) {
+    if (busy || launchBusy || invalidated) return;
+    const actor=sourceId,operation=lifecycle.capture();
+    try {
+      const items=await api.scene.items.getItems([actor,form.beastId]);
+      const owner=items.find(i=>i.id===actor),pet=items.find(i=>i.id===form.beastId);
+      const meta=owner?.metadata?.[META_KEY];
+      const bond=activeClassFeatureInstances(meta?.classFeatureState,presentation?.turnState?.round)
+        .find(i=>i.instanceId===form.activeId && i.featureId===entry.featureId);
+      if (await api.player.getRole()!=="GM" || !lifecycle.isCurrent(operation) || invalidated ||
+          actor!==sourceId || entry.key!==currentEntry()?.key || launchBusy || busy) return;
+      if (!bond || !companionLinkValid(owner,pet,bond) || !getEnabledClassFeatures(meta.initiativeCard).some(f=>f.id===entry.featureId))
+        throw new Error("Legame cambiato.");
+      if (draft && draftLocked(draft) || palmDraft.outcome || maneuverDraft.outcome) throw new Error("Concludi prima l’azione in corso.");
+      switchActor(pet.id,pet.name,{offTurn:true});
+    } catch (error) {if (actor===sourceId) setStatus(error.message,"error");}
+  }
+  async function openCharacterSheet(featureId) {
+    if(launchBusy || busy || invalidated) return;
+    const actor=sourceId, operation=lifecycle.capture(), key=currentEntry()?.key;
+    const current=()=>lifecycle.isCurrent(operation) && actor===sourceId && currentEntry()?.key===key && !invalidated;
+    launchBusy=true;
+    try {
+      let id=sheetId;
+      if(featureId) {
+        const [item]=await api.scene.items.getItems([actor]);
+        const card=item?.metadata?.[META_KEY]?.initiativeCard;
+        if(!card || !getEnabledClassFeatures(card).some(f=>f.id===featureId)) throw new Error("Capacità non più disponibile.");
+        if(await api.player.getRole()!=="GM") throw new Error("Solo il GM può aprire la scheda.");
+        if(!current()) return;
+        id=await featureSheetDestination(api,actor,featureId,current);
+      }
+      if(!id || !current()) return;
+      const featureQuery=featureId?"&feature="+encodeURIComponent(featureId):"";
+      const url="/initiative-card-modal.html?source="+encodeURIComponent(actor)+featureQuery+(id===sheetId?"":"&parallel=1");
+      await openTrackedPopover({id,url,
+        width:440,height:560,anchorReference:"POSITION",anchorPosition:{left:80+PC_ATTACK_WIDTH+12,top:60},
+        anchorOrigin:{horizontal:"LEFT",vertical:"TOP"},transformOrigin:{horizontal:"LEFT",vertical:"TOP"},disableClickAway:true,
+        marginThreshold:12,hidePaper:true});
+    } catch(error) {
+      if(current()) setStatus(String(error?.message || error),"error");
+    } finally {
+      launchBusy=false;
+      if(!invalidated && lifecycle.isCurrent(operation)){launchSignature="";renderLaunch();}
+    }
   }
   // Wild Magic Surge's d100 engine, beside the console.
   function openWildMagicSurge() {
@@ -2243,13 +2388,157 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       marginThreshold:12,hidePaper:true}).catch(error=>setStatus(String(error?.message || error),"error"));
   }
   // Usa / Attiva / Disattiva / Termina: the runtime call the sheet makes, with the targets selected on the map.
+  // Bind the confirmation to the actor, turn and targets shown when the GM pressed the button.
+  async function chooseFeatureCell(actor,cell,current) {
+    if(drawing || !current()) return null;
+    const requestId=createSpellAreaPlacementRequestId();
+    drawing=requestId;renderMinimized();
+    setStatus(cell.prompt || "Scegli una casella libera e visibile entro "+cell.meters+" m. Esc annulla.");
+    const height=await foldConsole(true);
+    try {
+      if(!current() || drawing!==requestId) return null;
+      const picked=await placeArea({ruleId:cell.ruleId,casterId:actor,requestId,
+        context:{phase:"pc-attack",pointSelection:true,autoConfirmPoint:true,directPointSelection:true}});
+      if(!current() || drawing!==requestId) return null;
+      const point=picked?.status==="confirmed"?spellTeleportDestinationPosition(picked.preview):null;
+      if(!point) setStatus(picked?.error || "Scelta annullata.","warn");
+      return point;
+    } finally {
+      if(drawing===requestId) {drawing="";renderMinimized();await foldConsole(false,height);}
+    }
+  }
+
+  async function runChoice(entry,definition,form) {
+    const actor=sourceId, operation=lifecycle.capture(), turn=currentInitiativeTurnKey(presentation.turnState);
+    const current=()=>lifecycle.isCurrent(operation) && actor===sourceId && currentEntry()?.key===entry.key && !invalidated;
+    const values={...featureValues.get(entry.featureId)};
+    const filter=ids=>[...new Set((ids || []).filter(id=>form.includeSource || id!==actor))].sort();
+    const shown=filter(selectedItems.map(item=>item.id));
+    const readTargets=async()=>{
+      if(!form.selectionTargets) return [];
+      const ids=filter(await api.player.getSelection());
+      if(JSON.stringify(ids)!==JSON.stringify(shown)) throw new Error("Selezione cambiata. Controlla i bersagli.");
+      return ids;
+    };
+    launchBusy=true;launchSignature="";renderLaunch();
+    try {
+      const runtime=overrides.featureRuntime || await import("./classFeatureRuntime.js");
+      const [item]=await api.scene.items.getItems([actor]);
+      const card=item?.metadata?.[META_KEY]?.initiativeCard;
+      if(!card || !getEnabledClassFeatures(card).some(f=>f.id===entry.featureId)) throw new Error("Capacità non più disponibile.");
+      const targetIds=await readTargets();
+      if(!current()) return;
+      const request=pcAttackFeatureRequest(definition,form,values,{sourceId:actor,targetIds});
+      if(request.error) throw new Error(request.error);
+      const scan=["feralReport","primevalReport","divineSenseReport","magicSchoolsNearby"].includes(request.fn);
+      if(form.activeId || request.fn==="recallCompanion" || scan || request.portalIds || request.preview || request.fn==="resolveEtherealReturn") {
+        if(await api.player.getRole()!=="GM") throw new Error("Comando riservato al GM.");
+        const live=(await api.scene.getMetadata())[STATE_KEY] || {};
+        if(!current()) return;
+        if(currentInitiativeTurnKey(live)!==turn) throw new Error("Turno cambiato. Ricontrolla la capacità.");
+        if(form.activeId && !activeClassFeatureInstances(item.metadata[META_KEY].classFeatureState,live.round)
+          .some(i=>i.featureId===(form.activeFeatureId || entry.featureId) && i.instanceId===form.activeId && i.sourceId===actor))
+          throw new Error("Effetto terminato o sostituito.");
+        if(request.preview) {
+          const preview=await runtime[request.fn](...request.args);
+          if(await api.player.getRole()!=="GM" || !current() || turn!==currentInitiativeTurnKey(presentation.turnState)) return;
+          featureValues.set(entry.featureId,{follow:values.follow,effectPreview:{...preview,id:preview.id || form.activeId}});return;
+        }
+      }
+      if(request.fn==="changeTrinket") Object.assign(request.args[1],{expectedTurn:turn,sceneEpoch:operation.epoch});
+      if(request.fn==="resolvePactIntervention") Object.assign(request.params,{expectedTurn:turn,sceneEpoch:operation.epoch});
+      if(request.cell) {
+        const position=await chooseFeatureCell(actor,request.cell,current);
+        if(!position || !current()) return;
+        const [latest]=await api.scene.items.getItems([actor]);
+        await readTargets();
+        if(!current()) return;
+        if(!latest || JSON.stringify(latest.metadata?.[META_KEY]?.initiativeCard)!==JSON.stringify(card)
+          || JSON.stringify(latest.position)!==JSON.stringify(item.position))
+          throw new Error("Personaggio cambiato. Scegli di nuovo la destinazione.");
+        Object.assign(request.params,{position,sceneEpoch:operation.epoch,expectedTurn:turn});
+      }
+      if(request.whispers) {
+        const state=item.metadata[META_KEY].classFeatureState;
+        const link=activeClassFeatureInstances(state,presentation.turnState?.round).find(i=>
+          i.instanceId===request.whispers && i.sourceId===actor && i.featureId===entry.featureId);
+        if(!link) throw new Error("Collegamento terminato.");
+        const [items,grid]=await Promise.all([api.scene.items.getItems([actor,...link.targetIds]),readReactionGrid(api)]);
+        if(!current()) return;
+        const text=whisperPartners(link,items,reactionDistanceFunction(grid)).join(" · ");
+        choiceReport={key:entry.key,text};setStatus(text,"ok");return;
+      }
+      if(request.params?.visibleTarget && hasCapability("spatialQueries")) {
+        const id=targetIds[0];
+        if(spatial.canSee(actor,id)?.sees==="no" && visibilityOverride!==id) {
+          visibilityOverride=id;
+          throw new Error("La mappa non indica visibilità. Conferma di nuovo solo se il Ranger vede la creatura.");
+        }
+        visibilityOverride="";
+      }
+      if(request.needsVines && request.params.vineSave==="passed" && definition.quickActionEligible!==false)
+        throw new Error("Questa versione del Paladino non gestisce ancora il TS superato.");
+      if(request.fn==="inspectAbjuration" || request.inspection) {
+        if(!runtime.inspectAbjuration) throw new Error("Verifica non disponibile in questa versione del Paladino.");
+        const check=await runtime.inspectAbjuration(item,card,targetIds);
+        await readTargets();
+        if(!current()) return;
+        if(!request.inspection || check.id!==request.inspection.id || check.immune!==request.inspection.immune) {
+          inspection=check;featureValues.delete(entry.featureId);
+          setStatus(check.label);return;
+        }
+      }
+      if(turn!==currentInitiativeTurnKey(presentation.turnState)) throw new Error("Turno cambiato. Ricontrolla la capacità.");
+      if(request.params?.expectedHitDice!==undefined) {
+        await readTargets();
+        if(!current()) return;
+        request.params.sceneEpoch=operation.epoch;
+      }
+      if(request.fn==="primevalReport") request.args.push(form.activeId);
+      const result=request.portalIds
+        ?await detectPortal(actor,api,async params=>{
+          if(!current() || turn!==currentInitiativeTurnKey(presentation.turnState)) throw new Error("Turno o personaggio cambiato.");
+          return runtime.activateClassFeature(params);
+        },request.portalIds)
+        :await (request.args?runtime[request.fn](...request.args):runtime[request.fn](request.params));
+      if(!current()) return;
+      if(scan || request.portalIds) {
+        const [latest]=await api.scene.items.getItems([actor]);
+        const live=(await api.scene.getMetadata())[STATE_KEY] || {};
+        const gm=await api.player.getRole()==="GM";
+        if(!current() || !gm || currentInitiativeTurnKey(live)!==turn) return;
+        const meta=latest?.metadata?.[META_KEY];
+        if(!meta?.initiativeCard || !getEnabledClassFeatures(meta.initiativeCard).some(f=>f.id===entry.featureId)
+          || (form.activeId && !activeClassFeatureInstances(meta.classFeatureState,live.round)
+            .some(i=>i.instanceId===form.activeId && i.featureId===entry.featureId))) return;
+      }
+      if(form.selectionTargets && JSON.stringify(filter(selectedItems.map(i=>i.id)))!==JSON.stringify(shown)) return;
+      inspection=null;
+      if(!scan) featureValues.delete(entry.featureId);
+      const report=featureReport(request.fn,result);
+      choiceReport=report?{key:entry.key,text:report,targeted:form.selectionTargets,instanceId:scan?form.activeId:null}:null;
+      setStatus(scan && request.fn!=="primevalReport"?"Ricerca completata.":report || request.done || definition.name+" · confermato.","ok");
+      rememberEntry(entry.key);
+    } catch(error) {
+      if(current() && form.returnPending) featureValues.delete(entry.featureId);
+      if(current() && !error?.cancelled) setStatus(String(error?.message || error),"error");
+    } finally {
+      if(definition.hpTrait?.kind==="reduce" && current() && damageCheck) damageCheck.key="";
+      launchBusy=false;launchSignature="";if(!invalidated) renderLaunch();
+    }
+  }
+
   async function runFeature(entry) {
     if(launchBusy || busy || invalidated || entry?.mode!=="activate") return;
     const definition=getClassFeatureDefinition(entry.featureId);
     const card=featureCard(entry),form=card.form;
-    if(form.kind==="sheet"){openCharacterSheet();setStatus(`${entry.label}: usala dalla scheda personaggio.`);return;}
+    if(form.kind==="sheet"){
+      setStatus(form.configureFeatureId?form.note:`${entry.label}: usala dalla scheda personaggio.`);
+      return openCharacterSheet(form.configureFeatureId);
+    }
     if(form.kind==="wild-magic"){openWildMagicSurge();setStatus(`${entry.label}: scrivi il d100 nel popup.`);return;}
     if(card.blocked) return;
+    if(form.kind==="choice") return runChoice(entry,definition,form);
     const values={...(featureValues.get(entry.featureId) || {})};
     let targetIds;
     if(form.call==="purifyClassFeatureSpell") {
@@ -2263,6 +2552,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     }
     const request=pcAttackFeatureRequest(definition,form,values,{sourceId,targetIds});
     if(request.error){setStatus(request.error,"error");return;}
+    if(request.featureSpell) return launchSpell({...entry,mode:"launch",featureSpell:request.featureSpell});
     // Lot T4a: a feature that grants an action of the Azioni tab does it with that tab's command.
     if(request.turnAction) return runTurnActionVia(entry,request.turnAction);
     // Lot T4b: a movement without opportunity attacks, the console's command too.
@@ -2276,6 +2566,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     try {
       const runtime=overrides.featureRuntime || await import("./classFeatureRuntime.js");
       const result=await (request.args?runtime[request.fn](...request.args):runtime[request.fn](request.params));
+      if(form.weapon && sourceId===request.params.sourceId) featureValues.delete(entry.featureId);
       // "Capacità" agrees with every verb, whatever the feature's gender (il Tocco, l'Aura).
       const done=result?.eyeReport || (result?.checkResult!=null?name+" · totale "+result.checkResult:request.done?request.done:request.fn==="deactivateClassFeature"?`Capacità ${form.kind==="toggle"?"disattivata":"terminata"}: ${name}.`
         :definition?.trackingMode==="instant" || form.label==="Usa"?`Capacità usata: ${name}.` :`Capacità attivata: ${name}.`);
@@ -2538,6 +2829,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const recharge=rechargeAction?quickActionRechargeState(rechargeAction,meta.classFeatureState?.resources || {}):null;
     const rechargeLabel=recharge?`Ricarica ${recharge.recharge===6?"6":`${recharge.recharge}–6`}`:"";
     const freeSlot=!!recharge || !level || !slotRows.length || slotRows.some(row=>row.level>=level && row.current>0);
+    if(isFeature) refreshDamageReview(entry,meta);
     const feature=isFeature?featureCard(entry):null;
     const notes=!entry?[["Nessun attacco, incantesimo o capacità da mostrare per questo attore.",""]]
       :isFeature?feature.notes
@@ -2550,7 +2842,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
           :[`${rechargeLabel} · usata: lancialo di nuovo quando il d6 al tavolo la ricarica.`,"warning"]]:[]),
         ...(!freeSlot?[[`Nessuno slot libero dal ${level}° livello in su.`,"warning"]]:[]),
         ...(entry.recordOnly?[["Il plugin registra il lancio e lo slot: gli effetti si risolvono al tavolo.",""]]:[])];
-    const canLaunch=entry?.mode==="launch" || (entry?.mode==="activate" && feature?.form.kind!=="manual");
+    const canLaunch=entry?.mode==="launch" || (entry?.mode==="activate" && !["manual","reference"].includes(feature?.form.kind));
     // The fixed row: what it costs at a glance, and the button.
     const details=entry?.spellId?spellbookSpellDetails(entry.spellId):null;
     if(applyRow) applyRow.hidden=!canLaunch;
@@ -2558,7 +2850,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(launchButton) {
       launchButton.hidden=!canLaunch;
       launchButton.textContent=isFeature?`${feature.form.label || "Usa"}${launchBusy?"…":""}`:(launchBusy?"Lancio…":"Lancia");
-      launchButton.disabled=launchBusy || busy || invalidated || !!feature?.blocked;
+      const missing=isFeature && missingFeatureChoice(feature.form,featureValues.get(entry.featureId));
+      launchButton.disabled=launchBusy || busy || invalidated || !!feature?.blocked || !!missing;
     }
     // The casting time in short (Azione, Reazione, 1 minuto…) on one line; the full text in its tooltip.
     if(canLaunch) {
@@ -2583,7 +2876,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // A feature keeps its tags and uses in view, its text in the accordion; a spell's details all go in the accordion.
     const body=isFeature?featureDetailsNodes(entry):entry?.spellId?spellDetailsNodes(entry.spellId):[];
     // A feature's form follows its state and, for Purifying Touch, the creature selected and its spells.
-    const formSignature=isFeature?[feature.form.kind,feature.form.label,(feature.form.fields || []).map(field=>[field.id,field.max,field.options?.length]),
+    const formSignature=isFeature?[feature.form.kind,feature.form.label,feature.form.beastId,feature.form.showAttacks,(feature.form.fields || []).map(field=>[field.id,field.label,field.min,field.max,field.required || field.id==="grantSpell" || field.id==="weaponId"?field.options:field.options?.length]),
       (feature.form.fields || []).some(field=>field.type==="target-spell")?(()=>{const {item,spells}=purifyTarget();return [item?.id,spells.map(spell=>spell.instanceId || spell.name)];})():null]:null;
     const slotChoices=launchSlotChoices(entry);
     const signature=JSON.stringify([entry?.key,slotChoices.map(choice=>choice.label),notes,isFeature?[tags,feature.detailText,!!feature.target]:null,formSignature,body.length,launchBusy,busy,
@@ -2604,6 +2897,18 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // The uses left sit in the fixed row when the feature has a button; the reason it is off too.
     if(isFeature && feature.detailText && !canLaunch && !pickerNamesEntry) children.push(node("p",feature.detailText,"launch-details"));
     if(isFeature && feature.form.fields?.length) children.push(...featureFields(entry,feature.form,feature.blocked));
+    if(isFeature && feature.form.showAttacks) {
+      const open=node("button","Attacchi della bestia","small");
+      open.type="button";open.disabled=launchBusy || busy || invalidated;
+      open.addEventListener("click",()=>openBeast(entry,feature.form));
+      children.push(open);
+    }
+    if(isFeature && feature.form.kind!=="sheet" && feature.form.configureFeatureId) {
+      const sheet=node("button","Configura in scheda","small");
+      sheet.type="button";sheet.disabled=launchBusy || busy || invalidated;
+      sheet.addEventListener("click",()=>openCharacterSheet(feature.form.configureFeatureId));
+      children.push(sheet);
+    }
     if(slotChoices.length) children.push(launchSlotRow(entry));
     const shownNotes=isFeature && canLaunch && feature.blocked?notes.filter(([text])=>text!==feature.blockReason):notes;
     children.push(...shownNotes.map(([text,kind])=>node("p",text,`launch-note${kind?" "+kind:""}`)));
@@ -3048,9 +3353,9 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     },{commit:true});
   }
   // Lancia: the tracker casts the spell as the 🪄 menu does (the spell panel, or the cast at once when nothing is asked).
-  function askTrackerToLaunch(entry,{ackTimeoutMs=overrides.launchAckTimeoutMs ?? LAUNCH_ACK_TIMEOUT_MS}={}) {
+  function askTrackerToLaunch(entry,{requestId=newLaunchId(),ackTimeoutMs=overrides.launchAckTimeoutMs ?? LAUNCH_ACK_TIMEOUT_MS}={}) {
     return new Promise(resolve=>{
-      const requestId=newLaunchId();
+
       let off=()=>{},timer=null;
       const finish=value=>{clearTimeout(timer);off();resolve(value);};
       const wait=()=>{clearTimeout(timer);timer=setTimeout(()=>finish(null),ackTimeoutMs);};
@@ -3062,18 +3367,24 @@ export function bootPcAttack(documentRef=document,overrides={}) {
         else if(data.type==="launch-result") finish(data);
       }) || (()=>{});
       wait();
-      Promise.resolve().then(()=>api.broadcast.sendMessage(PC_ATTACK_SPELL_LAUNCH_CHANNEL,
-        {type:"launch",requestId,sourceId,actionId:entry.actionId,...(launchSlotLevel(entry)?{slotLevel:launchSlotLevel(entry)}:{})},{destination:"LOCAL"})).catch(()=>finish(null));
+      Promise.resolve().then(()=>entry.featureSpell
+        ? api.broadcast.sendMessage(PC_ATTACK_SPELL_LAUNCH_CHANNEL,
+          {type:"launch",requestId,sourceId,featureSpell:entry.featureSpell},{destination:"LOCAL"})
+        : api.broadcast.sendMessage(PC_ATTACK_SPELL_LAUNCH_CHANNEL,
+          {type:"launch",requestId,sourceId,actionId:entry.actionId,...(launchSlotLevel(entry)?{slotLevel:launchSlotLevel(entry)}:{})},{destination:"LOCAL"})).catch(()=>finish(null));
     });
   }
   // The tracker hosts the 🪄 routing: no answer, it is closed. Open it and ask again while it loads; a request it never
   // received is lost, never run twice.
   async function launchThroughTracker(entry) {
-    let result=await askTrackerToLaunch(entry);
+    const actor=sourceId, options=entry.featureSpell?{requestId:newLaunchId()}:{};
+    let result=await askTrackerToLaunch(entry,options);
+    if(actor!==sourceId || invalidated) return null;
     if(!result) {
       setStatus(`Apro il tracker per lanciare ${entry.label}…`);
       if(await openTracker().then(()=>true,()=>false)) {
-        for(let attempt=0;attempt<TRACKER_OPEN_ATTEMPTS && !result && !invalidated;attempt+=1) result=await askTrackerToLaunch(entry);
+        for(let attempt=0;attempt<TRACKER_OPEN_ATTEMPTS && !result && !invalidated && actor===sourceId;attempt+=1)
+          result=await askTrackerToLaunch(entry,options);
       }
     }
     return result;
@@ -3091,7 +3402,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     if(typeof api.broadcast?.onMessage!=="function"){setStatus("Lancio non disponibile.","error");return;}
     launchBusy=true;renderLaunch();
     try {
-      const result=await launchThroughTracker(entry);
+      const actor=sourceId, result=await launchThroughTracker(entry);
+      if(invalidated || actor!==sourceId) return;
       setStatus(launchSummary(entry,result),!result?"warn":result.ok && ["review","executed"].includes(result.mode)?"ok":"error");
       if(result?.ok) rememberEntry(entry.key);
     } finally {
@@ -3258,11 +3570,40 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     return [...(hit?[{...base,trigger:"hit"}]:[]),{...base,trigger:"damage"}];
   }
   function reactionPromptContext() {
-    return {event:reactionPromptEvent(),items:[...(presentation?.targets || []),...(presentation?.item?[presentation.item]:[])],
+    return {event:reactionPromptEvent(),
+      followKey:JSON.stringify([sourceId,currentInitiativeTurnKey(presentation?.turnState),draft?.attackInstanceId,draft?.targetId,currentEntry()?.key,
+        presentation?.item?.metadata?.[META_KEY]?.pcAttackState?.lastAttack?.attackInstanceId]),
+      items:[...(presentation?.targets || []),...(presentation?.item?[presentation.item]:[])],
       state:presentation?.turnState || null,draftKey:draft?.attackInstanceId || "",distance:reactionDistance,
       skip:(draft?.damageReactions || []).map(row=>row.key),monsterReactions:reactionMonsters};
   }
+  function showAttackEvents(context,result) {
+    const {items,state,followKey}=reactionPromptContext();
+    const expectedTurn=currentInitiativeTurnKey(context.state);
+    if(expectedTurn!==currentInitiativeTurnKey(state)) return;
+    const rows=result.rows || (result.hpChange?[{id:result.target?.id,...result.hpChange}]:[]);
+    const confirmedDamage=rows.filter(row=>row.before>0 && row.after===0).map(row=>row.id);
+    const event=context.event?.map(entry=>result.duplicate?entry:{...entry,confirmedDamage,attackInstanceId:result.attackInstanceId,expectedTurn});
+    reactionPrompt.showAfter({...context,event,items,state,followKey});
+  }
   async function useReactionPrompt(candidate) {
+    if(candidate.flow==="pact" || candidate.flow==="trinket") {
+      const operation=lifecycle.capture(),expectedTurn=candidate.expectedTurn;
+      try {
+        const runtime=overrides.featureRuntime || await import("./classFeatureRuntime.js");
+        if(!lifecycle.isCurrent(operation)) return;
+        if(candidate.flow==="trinket") await runtime.changeTrinket(candidate.reactorId,{
+          action:"capture",targetId:candidate.protectedId,attackerId:candidate.attackerId,attackInstanceId:candidate.attackInstanceId,sceneEpoch:operation.epoch,expectedTurn});
+        else await runtime.resolvePactIntervention({sourceId:candidate.reactorId,featureId:candidate.featureId,
+          targetId:candidate.targetIds[0],linkedId:candidate.protectedId,meters:candidate.meters,
+          attackerId:candidate.attackerId,attackInstanceId:candidate.attackInstanceId,sceneEpoch:operation.epoch,expectedTurn});
+        if(lifecycle.isCurrent(operation)) {setStatus(candidate.label+" · confermato.","ok");scheduleRefresh();}
+      } catch(error) {
+        if(lifecycle.isCurrent(operation)) setStatus(error.message,"error");
+        throw error;
+      }
+      return;
+    }
     if(candidate.flow==="counterspell") return useHoldCounterspell(candidate);
     if(candidate.flow==="modifier") return addDamageReaction(candidate);
     if(candidate.flow==="activate-feature") return activateReactionFeature(candidate);
@@ -3925,7 +4266,8 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // On a miss the section stays only for the activations used on the roll (a bonus to hit); the extras need a hit,
     // or a passed save that still halves an arrow's damage.
     const damaging=hits(draft.outcome) || (!!resolved()?.saveHalf && draft.outcome==="passed");
-    const preRollOnMiss=draft.outcome==="miss" && activationOptions().some(option=>option.preRoll);
+    const preRollOnMiss=draft.outcome==="miss" ? activationOptions().some(option=>option.preRoll)
+      : !draft.outcome && activationOptions().some(option=>option.id.endsWith("-fauci-fameliche"));
     extrasSection.hidden=!damaging && !preRollOnMiss;
     if(!damaging) {if(wovenBox)wovenBox.hidden=true;ridersBox.hidden=true;}
     extrasBox.hidden=!damaging;addExtra.hidden=!damaging;
@@ -4146,11 +4488,39 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     monsterView=traits.view || null;
     // A monster's traits join the Capacità tab; Grapple and Shove: every creature can try them (never counted as
     // something to show by pcAttackPickerEntries).
-    loaded.picker=[...(loaded.picker || []),...traits,...pcAttackTurnActionEntries(),...pcAttackManeuverEntries()];
+    const orders=[];
+    for (const entry of loaded.picker || []) {
+      if (!companionFeature(entry.featureId)) continue;
+      const link=view=>view?.featureState?.active?.[entry.featureId]?.[0];
+      const identity=view=>[link(view)?.instanceId,link(view)?.targetIds?.[0],view?.item?.metadata?.[META_KEY]?.rangerCompanion?.key];
+      if (presentation && JSON.stringify(identity(loaded))!==JSON.stringify(identity(presentation))) {
+        featureValues.delete(entry.featureId);
+        launchSignature="";
+      }
+      if (link(loaded)) orders.push({...entry,key:"order::"+entry.featureId,tab:"actions",label:"Ordini al compagno"});
+    }
+    loaded.picker=[...(loaded.picker || []),...traits,...pcAttackTurnActionEntries(),...orders,...pcAttackManeuverEntries()];
     // Without an action asked for, the runtime picked one (the last attack, else the first weapon).
     const switched=!!presentation && loaded.actionId!==undefined && loaded.actionId!==presentation.actionId;
+    const beforeHp=presentation?.item?.metadata?.[META_KEY],afterHp=loaded.item?.metadata?.[META_KEY];
+    const revision=afterHp?.pcAttackState?.initiativeRecovery?.revision || "";
+    if(initiativeRevision!==revision) {
+      initiativeRevision=revision;
+      for(const id of featureValues.keys()) if(initiativeFeature(id)) featureValues.delete(id);
+      launchSignature="";
+    }
+    if(beforeHp?.hp!==afterHp?.hp || beforeHp?.tempHp!==afterHp?.tempHp) featureValues.delete(LAST_STAND);
+    if(beforeHp?.hp!==afterHp?.hp || beforeHp?.rageSaveDC!==afterHp?.rageSaveDC){
+      featureValues.delete("barbaro-ira-implacabile");
+      launchSignature="";
+    }
     if(loaded.actionId) actionId=loaded.actionId;
     // An actor without attacks: only its spells, no attack form.
+    if(currentInitiativeTurnKey(presentation?.turnState)!==currentInitiativeTurnKey(loaded.turnState)) {
+      for(const values of featureValues.values()) for(const key of transientDrafts.get(values)?.turn || []) {
+        delete values[key];launchSignature="";
+      }
+    }
     if(!loaded.action){presentation=loaded;draft=null;requestedSpellId="";render();return;}
     // A changed definition (components edited in the card) starts a new attack; ✦ Magica alone keeps it (lotto M5).
     const definition=action=>{const {magical:_magical,...rest}=action || {};return JSON.stringify(rest);};
@@ -4182,7 +4552,10 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     // The attacker's card, active features, pills and turn uses decide which riders apply; the targets'
     // HP, defenses and pills (Preda dell'Uccisore, Maledizione) too.
     return JSON.stringify([source.initiativeCard ?? null,source.classFeatureState ?? null,source.conditions ?? null,source.pcAttackState ?? null,
-      source.hp ?? null,source[`${ID}/concentration`] ?? null,
+      source.rangerCompanion,source.rangerCompanion?.key?companionSceneItems(items,source).filter(i=>i.id!==sourceId)
+        .map(i=>[i.id,i.name,i.layer,i.attachedTo,i.metadata?.[META_KEY]]):null,
+      source.phantomTrinkets,source.speedCheckMovement?.turnKey,source.speedCheckMovement?.totalMeters,
+      source.hp ?? null,source.tempHp,source.hpMax,source.rageSaveDC,source.deathSaves,source[`${ID}/concentration`] ?? null,
       companionOf(source)?.mechanics?.companion?.form==="land"?
         [source.speedCheckMovement?.landRun,items.find(i=>i.id===sourceId)?.position,items.find(i=>i.id===draft?.targetId)?.position]:null,
       source.initiativeCard?.characterBuild?.some(c=>c?.subclassId==="ladro-furfante" && c.level>=9)
@@ -4204,7 +4577,23 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       const items=list.length?await api.scene.items.getItems(list):[];
       if(!lifecycle.isCurrent(operation) || sequence!==selectionSequence || invalidated) return;
       selection=bossSelectionTarget(items,sourceId);
+      const selectedBefore=selectedItems.map(i=>i.id);
       selectedItems=(Array.isArray(items)?items:[]).filter(item=>item?.id);
+      if(selectedItems.length!==selectedBefore.length || selectedItems.some(i=>!selectedBefore.includes(i.id))) {
+        visibilityOverride="";
+        if(choiceReport?.targeted) {
+          if(status.textContent===choiceReport.text) setStatus("");
+          choiceReport=null;
+        }
+        for(const values of featureValues.values()) for(const key of transientDrafts.get(values)?.target || []) {
+          delete values[key];
+          launchSignature="";
+        }
+      }
+      if(inspection) {
+        const ids=selectedItems.filter(i=>i.id!==sourceId);
+        if(ids.length!==1 || ids[0].id!==inspection.id) inspection=null;
+      }
       // Grapple and Shove follow the map selection like the attack, until the outcome is chosen.
       if(launching() && currentEntry()?.mode==="maneuver" && !busy) {
         const next=reconcileBossDraftTarget({targetId:maneuverDraft.targetId || null,locked:!!maneuverDraft.outcome},selection);
@@ -4220,7 +4609,15 @@ export function bootPcAttack(documentRef=document,overrides={}) {
   }
   function mountLiveUpdates() {
     const add=unsubscribe=>{if(typeof unsubscribe==="function")unsubscribers.push(unsubscribe);};
-    if(typeof api.player?.onChange==="function")add(api.player.onChange(player=>{if(Array.isArray(player?.selection))void readSelection(player.selection);}));
+    if(typeof api.player?.onChange==="function")add(api.player.onChange(player=>{
+      if(player?.role && player.role!=="GM") {
+        invalidated=true;presentation=null;draft=null;
+        featureValues.clear();draftsByActor.clear();inspection=null;choiceReport=null;
+        launchBox?.replaceChildren();unmountLiveUpdates();render();showUndo(null);
+        setStatus("Console riservata al GM.","error");return;
+      }
+      if(Array.isArray(player?.selection)) void readSelection(player.selection);
+    }));
     if(typeof api.scene?.items?.onChange==="function")add(api.scene.items.onChange(items=>{
       const signature=computeLiveSignature(Array.isArray(items)?items:[]);
       if(signature!==liveSignature){liveSignature=signature;scheduleRefresh();}}));
@@ -4411,7 +4808,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       await refresh(operation);
       render();
       // The reactions after the damage (Hellish Rebuke), on the creatures read again.
-      if(lifecycle.isCurrent(operation)) reactionPrompt.showAfter({...areaPromptContext,items:reactionPromptContext().items,state:presentation?.turnState || null});
+      if(lifecycle.isCurrent(operation)) showAttackEvents(areaPromptContext,result);
       return;
     }
     const view=preview();
@@ -4487,7 +4884,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
       }
     }
     const thrust=request.activations?.find(a=>a.id===STRIKE && a.choice==="push" && a.saveOutcome==="failed");
-    if (thrust) {
+    if (thrust && !request.activations.some(a=>a.pushMeters)) {
       const requestId=createSpellAreaPlacementRequestId();
       drawing=requestId;renderMinimized();
       setStatus("Spinta Telecinetica · scegli la destinazione entro 3 m. Esc annulla l’attacco.");
@@ -4509,6 +4906,18 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     const result=await runtime.executePcAttack(request);
     if(!lifecycle.isCurrent(operation)) return;
     if(counter?.glory) {closeConsole(false);return;}
+    if(result.secondPush && !result.duplicate) {
+      let note;
+      try {
+        const point=await chooseFeatureCell(request.targetId,{ruleId:speciesTeleportRuleId({speciesTeleport:{rangeFeet:10}}),meters:3,
+          prompt:"Adepto Telecinetico · seconda spinta entro 3 m. Esc conserva il colpo e la prima spinta."},()=>lifecycle.isCurrent(operation));
+        if(!lifecycle.isCurrent(operation)) return;
+        await runtime.completePcPush({sourceId:request.sourceId,attackInstanceId:request.attackInstanceId,position:point});
+        note=point?"Seconda spinta registrata.":"Seconda spinta annullata.";
+      } catch(error) { note="Colpo registrato. "+error.message; }
+      if(!lifecycle.isCurrent(operation)) return;
+      result.followUps=[...(result.followUps || []),note];
+    }
     if(counter && result.counterSave) {
       await api.broadcast.sendMessage(COUNTER_CHANNEL,{...counter,result:result.counterSave},{destination:"LOCAL"});
       closeConsole(false);
@@ -4541,7 +4950,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     await refresh(operation);
     render();
     // The reactions after the damage (Hellish Rebuke), on the creatures read again.
-    if(lifecycle.isCurrent(operation)) reactionPrompt.showAfter({...promptContext,violentDamage:result.attackDamage,items:reactionPromptContext().items,state:presentation?.turnState || null});
+    if(lifecycle.isCurrent(operation)) showAttackEvents({...promptContext,violentDamage:result.attackDamage},result);
   },{commit:true}));
   function chooseManeuverTarget() {maneuverDraft.targetId=maneuverTarget.value;const entry=currentEntry();if(entry?.mode==="maneuver")renderManeuver(entry);}
   maneuverTarget?.addEventListener("change",chooseManeuverTarget);
@@ -4572,6 +4981,7 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     return perform(async operation=>{
       const outcome=await undoEntry(entry.historyEntryId,{epoch:operation.epoch});
       if(!lifecycle.isCurrent(operation)) return;
+      if(outcome?.ok) reactionPrompt.showAfter({});
       showUndo(null);setStatus(outcome?.ok?entry.undoneText || "Ultimo attacco annullato.":outcome?.message || "Annullamento non applicato.",outcome?.ok?"ok":"error");
       await refresh(operation);
     });
@@ -4598,6 +5008,15 @@ export function bootPcAttack(documentRef=document,overrides={}) {
     retaliationTarget=retaliation;
     void setMinimized(false);
     pendingFollow=null;pendingReady=false;renderFollow();
+    inspection=null;
+    choiceReport=null;visibilityOverride="";
+    // Never restore a previous actor’s confirmed targets or damage rolls.
+    for(const id of featureValues.keys()) {
+      if(transientDrafts.has(featureValues.get(id))) featureValues.delete(id);
+    }
+    draftsByActor.set(sourceId,featureValues);
+    featureValues=draftsByActor.get(next) || new Map();
+    damageCheck=null;
     sourceId=next;actionId="";requestedSpellId="";launchKey="";launchSignature="";
     presentation=null;draft=null;liveSignature="";useReaction=true;reactionSignature="";ownTurnSeen=false;reactionSpentBy="";
     beamTally={spellId:"",count:0};palmDraft={targetId:"",outcome:"",amount:"",id:newAttackId()};

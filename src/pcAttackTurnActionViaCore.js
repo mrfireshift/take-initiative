@@ -55,6 +55,8 @@ export function pcTurnActionViaNote(featureId) {
 
 // The feature's cost now, as the sheet reads it: the first pool it spends, with what is left (null: it spends nothing).
 function viaCost(feature, card, stateValue) {
+  // Swiftstride paid for the shift on activation. Each subsequent move costs only the reaction.
+  if (pcNoOpportunitySpec(feature.id)?.whileActive) return null;
   const status = classFeatureResourceStatus(feature, card, stateValue);
   const entry = status.entries.find((value) => value.poolId) || null;
   if (!entry) return null;

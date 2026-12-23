@@ -102,3 +102,16 @@ test("M9c · Precisione anche su arma da monaco ordinaria, una volta nel proprio
   await undo();
   assert.doesNotThrow(()=>attack(bow,{accuracy:true}));
 });
+
+test("B1 · una conferma tardiva della console non affila due volte fuori iniziativa",async()=>{
+  await scene(11);
+  await sdk.scene.setMetadata({"com.thebigpicture.initiative/state":{order:[],current:0,round:1}});
+  const command={sourceId:"m",featureId:SHARPEN,weaponId:"b",value:3,requireInactive:true};
+  await activateClassFeature(command);
+  assert.equal(balance(),8);
+  await assert.rejects(activateClassFeature(command),/già attiv/);
+  assert.equal(balance(),8);
+  assert.equal(kenseiBonus(items[0],blade),3);
+  await undo();
+  assert.equal(kenseiBonus(items[0],blade),0);
+});

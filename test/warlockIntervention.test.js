@@ -90,3 +90,81 @@ test("W11 · un raggio di Deflagrazione Respingente, movimento e danno annullabi
   await undo();
   assert.deepEqual([meta("b").hp,items[2].position.x],[9,300]);
 });
+
+import { reactionCandidates } from "../src/reactionCandidatesCore.js";
+import { pcAttackFeatureEntries } from "../src/pcAttackPickerCore.js";
+import { pcAttackFeatureForm,pcAttackFeatureRequest } from "../src/pcAttackFeatureFormCore.js";
+import { getClassFeatureDefinition } from "../src/classFeatureCatalog.js";
+
+for(const [featureId,boon,field,targetId] of [[REBUKE,"del-talismano","wearer","b"],
+  [INVEST,"della-catena","familiar","a"],[PROTECT,"del-tomo","protected","a"]]) {
+  test("D4 · avviso e azione diretta per il legame effettivo · "+field,async()=>{
+    await scene(featureId,boon,field,targetId,featureId===PROTECT?0:10);
+    const card=meta("w").initiativeCard,feature=getClassFeatureDefinition(featureId);
+    meta("w").attitude="pc";
+    items[2].name=items[1].name;
+    const event=target=>({attackerId:"b",targetIds:[target],trigger:featureId===REBUKE?"hit":"damage",
+      attackRoll:true,confirmedDamage:["a"],attackInstanceId:"hit"});
+    const offers=id=>reactionCandidates(event(id),{items,state:{round:1,current:0,order:["b","w","a"]},distance:()=>4.5})
+      .candidates.filter(c=>c.featureId===featureId);
+    assert.equal(offers("b").length,0);
+    assert.equal(offers("a").length,1);
+    assert.equal(pcAttackFeatureEntries(card).find(e=>e.featureId===featureId)?.mode,"activate");
+    const form=pcAttackFeatureForm(feature,{}, {card,sourceId:"w",creatures:items});
+    const send=(v,ids=[targetId])=>pcAttackFeatureRequest(feature,form,v,{sourceId:"w",targetIds:ids});
+    assert.ok(send({}).error);
+    const request=send({confirm:true,meters:"0",damage:9});
+    assert.equal(request.fn,"resolvePactIntervention");
+    assert.equal(request.params.targetId,targetId);
+    if(featureId!==REBUKE) assert.ok(send({confirm:true,damage:9},["b"]).error);
+    card.spellbook.pact.links[0].id="gone";
+    await assert.rejects(trigger(featureId,request.params));
+    card.spellbook.pact.links[0].id="a";
+    await trigger(featureId,request.params);
+    assert.equal(meta(targetId).hp,featureId===REBUKE?5:featureId===INVEST?6:1);
+    assert.equal(items[2].position.x,300);
+  });
+}
+
+test("D4 · una reazione proposta non è spendibile dal Warlock a 0 PF o se non vede l’attaccante",async()=>{
+  await scene(INVEST,"della-catena","familiar","a");
+  meta("w").hp=0;
+  await assert.rejects(trigger(INVEST,{damage:8}),/reazione/);
+  assert.equal(meta("a").hp,10);
+  await scene(REBUKE,"del-talismano","wearer","b");
+  meta("w").conditions={instances:[{id:"blind",condition:"Accecato",active:true}]};
+  await assert.rejects(trigger(REBUKE,{meters:0}),/vedere/);
+  assert.equal(meta("b").hp,9);
+});
+
+test("D4 · l’avviso del Castigo scade quando il colpo è stato annullato dalla Cronologia",async()=>{
+  await scene(REBUKE,"del-talismano","wearer","b");
+  await assert.rejects(trigger(REBUKE,{attackInstanceId:"old",attackerId:"b",targetId:"b",linkedId:"a",meters:0}),/colpo/i);
+  assert.equal(meta("b").hp,9);
+});
+
+test("E1 · il rinnovo dello Sguardo richiede l’azione e la stessa istanza ancora attiva",async()=>{
+  const {GAZE}=await import("../src/warlockCombat.js");
+  const {activateClassFeature}=await import("../src/classFeatureRuntime.js");
+  const initiativeCard={characterBuild:[{classId:"warlock",level:12}],classFeaturesConfigured:true,
+    enabledClassFeatureIds:[INVOCATIONS,GAZE]};
+  const prior={featureId:GAZE,instanceId:"g",sourceId:"w",targetIds:["w"],startedRound:1};
+  await reset([token("w",{initiativeCard,attitude:"pc",inInitiative:true,classFeatureState:{instances:[prior]}})]);
+  const turn=current=>sdk.scene.setMetadata({"com.thebigpicture.initiative/state":{order:["b","w"],current,round:2}});
+  const renew=()=>activateClassFeature({sourceId:"w",featureId:GAZE,renewInstanceId:"g"});
+  await turn(0);
+  await assert.rejects(renew(),/turno/);
+  await turn(1);
+  meta("w").classFeatureState.instances[0].expiresRound=1;
+  await assert.rejects(renew(),/terminato/);
+  delete meta("w").classFeatureState.instances[0].expiresRound;
+  meta("w").pcAttackState={version:1,monkTurn:{turnKey:"2:1:w",actionFeature:"other"}};
+  await assert.rejects(renew(),/già usata/);
+  delete meta("w").pcAttackState;
+  await renew();
+  assert.equal(meta("w").pcAttackState.monkTurn.actionFeature,GAZE);
+  assert.notEqual(meta("w").classFeatureState.instances[0].instanceId,"g");
+  await undo();
+  assert.equal(meta("w").classFeatureState.instances[0].instanceId,"g");
+  assert.ok(!meta("w").pcAttackState?.monkTurn?.actionFeature);
+});

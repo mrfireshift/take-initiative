@@ -8,6 +8,9 @@ import { abilityModifier, proficiencyBonusForLevel, totalCharacterLevel } from "
 import { calculateQuickHPChange, QUICK_HP_MODES, quickHPStateOf } from "./quickHpCore.js";
 import { DEATH_SAVE_DEAD_CONDITION, readDeathSaves } from "./deathSaveCore.js";
 import { MONSTER_PROFILE_FIELD } from "./monsterProfileCore.js";
+import { hasEffectiveCondition } from "./conditionRulesCore.js";
+import { reactionBlocked } from "./reactionTrackerCore.js";
+import { resolveZeroHPUnconsciousAction } from "./hpConditionRulesCore.js";
 
 export const SPECIES_HP_TRAIT_KINDS = Object.freeze({
   RELENTLESS: "relentless",
@@ -86,36 +89,80 @@ export function speciesReductionHint(spec, card = {}) {
   return bonus === 0 ? spec.die : `${spec.die} ${bonus > 0 ? "+" : "−"} ${Math.abs(bonus)}`;
 }
 
-function snapshotHp(change, side) {
-  for (const container of [change?.[side], change?.[`${side}Metadata`]]) {
-    if (!container || typeof container !== "object" || !Object.prototype.hasOwnProperty.call(container, "hp")) continue;
-    const raw = container.hp;
-    const value = raw && typeof raw === "object" && typeof raw.present === "boolean"
-      ? (raw.present ? raw.value : undefined)
-      : raw;
-    const number = Number(value);
-    return value === undefined || value === null || value === "" || !Number.isFinite(number) ? null : number;
+export function speciesActionBlocker(meta){
+  return meta?.hp===0 || hasEffectiveCondition(conditionInstances(meta),"Incapacitato")
+    ?"La creatura non può agire.":"";
+}
+
+export function reductionBlocker(meta,lastDamage){
+  if(lastDamage?.endedSource) return "L’effetto dei PF temporanei è terminato. Annulla il danno e riducilo prima di registrarlo.";
+  const pills=conditionInstances(meta);
+  // Only ignore the automatic unconsciousness caused by this very hit.
+  const ignored=lastDamage?.afterHP===0 && lastDamage.beforeHP>0
+    ?resolveZeroHPUnconsciousAction({...meta,hp:1},pills).removeInstanceIds:[];
+  if(reactionBlocked(meta.conditions) || hasEffectiveCondition(pills.filter(c=>!ignored.includes(c?.id)),"Incapacitato"))
+    return "La creatura non può reagire.";
+  return "";
+}
+
+export function speciesReductionRange(spec,card){
+  const bonus=spec.bonus==="pb"?cardProficiency(card):abilityModifier(card?.abilityModifiers,"con");
+  return bonus==null?null:{min:Math.max(1,1+bonus),max:Number(spec.die.slice(2))+bonus};
+}
+
+function snapshotHp(change, side, key="hp") {
+  for(const container of [change?.[side],change?.[side+"Metadata"]]){
+    if(!container || !Object.hasOwn(container,key)) continue;
+    const raw=container[key];
+    const value=typeof raw?.present==="boolean"?(raw.present?raw.value:key==="tempHp"?0:null):raw;
+    if(value!=null && value!=="" && Number.isFinite(Number(value))) return Number(value);
   }
   return null;
 }
 
-// The damage the token took last, read from the history (newest entry last): only when that entry is the token's last
-// HP change and nothing changed its HP since. Otherwise null, and the GM enters the damage by hand.
-export function speciesLastDamageTaken(entries = [], itemId = "", currentHp = null) {
-  const id = String(itemId || "").trim();
-  const list = Array.isArray(entries) ? entries : [];
-  if (!id) return null;
-  for (let index = list.length - 1; index >= 0; index -= 1) {
-    const change = (Array.isArray(list[index]?.changes) ? list[index].changes : [])
-      .find((entry) => String(entry?.id || "") === id && (snapshotHp(entry, "before") !== null || snapshotHp(entry, "after") !== null));
-    if (!change) continue;
-    const before = snapshotHp(change, "before");
-    const after = snapshotHp(change, "after");
-    if (before === null || after === null || after >= before) return null;
-    if (currentHp !== null && Number(currentHp) !== after) return null;
-    return { amount: before - after, beforeHP: before, afterHP: after, entryId: String(list[index]?.id || "") };
+// Project only the actor's amounts and the identity needed to check the confirmation.
+// A reduction is itself the latest relevant event, even when it prevented the entire hit.
+export function speciesDamageReview(entries,itemId,meta={}){
+  const hp=meta.hp??null,temp=meta.tempHp??0;
+  const result=(entry,lastDamage=null,corrected=false)=>({
+    lastDamage,corrected,revision:JSON.stringify([entry?.id || "",hp,temp,meta.hpMax,corrected,lastDamage?.amount]),
+  });
+  const list=Array.isArray(entries)?entries:[];
+  for(let i=list.length-1;i>=0;i--){
+    const entry=list[i],data=entry?.payload;
+    const trait=data?.speciesTrait;
+    const prevented=[data?.damageReactions,data?.reactions].some(rows=>rows?.some?.(r=>
+      r.reactorId===itemId && ["stone-endurance","hadozee-dodge"].includes(r.reactionId)));
+    const change=entry?.changes?.find?.(c=>c.id===itemId);
+    if(prevented || (trait?.damageFrom && trait.actor?.id===itemId)){
+      const after=snapshotHp(change,"after");
+      const afterTemp=snapshotHp(change,"after","tempHp");
+      return result(entry,null,(after==null || after===hp) && (afterTemp==null || afterTemp===temp));
+    }
+    if(!change) continue;
+    const oldMax=snapshotHp(change,"before","hpMax"),newMax=snapshotHp(change,"after","hpMax");
+    if(oldMax!==null && newMax!==null && oldMax!==newMax) return result(entry);
+    const before=snapshotHp(change,"before"),after=snapshotHp(change,"after");
+    const start=snapshotHp(change,"before","tempHp"),end=snapshotHp(change,"after","tempHp");
+    if(before===after && start===end) continue;
+    if((after!==null && hp!==null && after!==hp) || (end!==null && end!==temp)
+      || (before===null)!==(after===null) || (start===null)!==(end===null)) return result(entry);
+    const regular=(before??0)-(after??0),temporary=(start??0)-(end??0);
+    if(regular<0 || temporary<0 || (data?.tempHp?.some?.(r=>r.id===itemId && r.mode!=="absorbed") && temporary>0))
+      return result(entry);
+    const lost=regular+temporary;
+    const total=data?.causality?.targets?.find?.(t=>t.id===itemId)?.requestedDamage;
+    const known=Number.isInteger(total) && total>=lost;
+    return result(entry,{amount:after===0 && known?total:lost,beforeHP:before??hp,afterHP:after??hp,entryId:String(entry.id || ""),
+      ...(after===0 && !known?{needsTotal:true}:{}),
+      ...(temporary && change.beforeMetadata?.tempHpSource?.value && !meta.tempHpSource?{endedSource:true}:{}),
+      ...(temporary?{beforeTempHp:start,afterTempHp:end}:{})});
   }
-  return null;
+  return result(null);
+}
+
+export function speciesLastDamageTaken(entries = [], itemId = "", currentHp = null) {
+  return itemId?speciesDamageReview(entries,itemId,{hp:currentHp}).lastDamage:null;
 }
 
 function conditionInstances(meta = {}) {
@@ -146,7 +193,7 @@ function blocked(reason) {
 // or { ok: false, blocker }. A trait whose write changes nothing still spends its use (a missed bite). hitDice: the
 // target's Hit Dice written by the GM, for a cure that adds them when its sheet has none (lot F5-2: Healer).
 export function planSpeciesHpTrait({ feature, card = {}, targetMeta = {}, targetName = "", value = "", damage = "", hit = true,
-  hitDice = "" } = {}) {
+  hitDice = "", lastDamage = null } = {}) {
   const spec = feature?.hpTrait;
   const name = String(feature?.name || "Tratto");
   if (!spec) return blocked(`${name}: tratto senza effetto sui PF.`);
@@ -159,7 +206,8 @@ export function planSpeciesHpTrait({ feature, card = {}, targetMeta = {}, target
   if (spec.kind === SPECIES_HP_TRAIT_KINDS.RELENTLESS) {
     if (hp > 0) return blocked(`${name}: vale solo a 0 PF.`);
     const tally = readDeathSaves(targetMeta);
-    if (tally.successes || tally.failures) return blocked(`${name}: vale solo nel momento in cui scendi a 0 PF, non durante i tiri contro la morte.`);
+    if (tally.successes || tally.failures || hasEffectiveCondition(conditionInstances(targetMeta),"Stabile"))
+      return blocked(`${name}: vale solo nel momento in cui scendi a 0 PF, non durante i tiri contro la morte.`);
     const change = calculateQuickHPChange({ mode: QUICK_HP_MODES.HEAL, value: 1, hp, hpMax, tempHp: targetMeta?.tempHp });
     return { ok: true, mode: QUICK_HP_MODES.HEAL, amount: 1, change, detail: "Resta a 1 PF invece di scendere a 0" };
   }
@@ -219,10 +267,13 @@ export function planSpeciesHpTrait({ feature, card = {}, targetMeta = {}, target
     if (reduction === null) return blocked(`${name}: inserisci il totale tirato (${speciesReductionHint(spec, card)}).`);
     const taken = positiveInteger(damage);
     if (taken === null) return blocked(`${name}: inserisci i danni subiti.`);
-    const restored = Math.min(reduction, taken);
+    if(lastDamage?.needsTotal && taken<lastDamage.amount) return blocked("Il danno non può essere inferiore ai PF persi.");
+    const lost=lastDamage?lastDamage.beforeHP-lastDamage.afterHP+(lastDamage.beforeTempHp??0)-(lastDamage.afterTempHp??0):taken;
+    const restored = Math.max(0, lost-Math.max(0,taken-reduction));
     // The damage the temporary hit points took comes back to them: the HP up to hpMax, the rest temporary (CAP-TEMP).
     const state = quickHPStateOf({ hp, hpMax, tempHp: targetMeta?.tempHp });
-    const afterHP = Math.min(state.hpMax, state.hp + restored);
+    // Undo the ordinary HP loss first, then rebuild only the temporary buffer lost on that same hit.
+    const afterHP = Math.min(state.hpMax,lastDamage?.beforeHP ?? state.hpMax, state.hp + restored);
     const afterTempHp = state.tempHp + state.hp + restored - afterHP;
     const change = { mode: QUICK_HP_MODES.HEAL, factor: "full", hp: state.hp, hpMax: state.hpMax, tempHp: state.tempHp,
       requested: restored, afterHP, afterTempHp, delta: restored, changed: restored > 0 };

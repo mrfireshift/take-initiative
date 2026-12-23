@@ -1855,6 +1855,61 @@ test("R9d · lancio gratuito dal Ranger, annullato se cambiano gli usi o il priv
   assert.equal(requests[0].castContext.slotLevel,1);
 });
 
+test("A · la scomparsa del PG non trasferisce il tratto a un altro Tiefling",async t=>{
+  const provider=createProvider();
+  const [owner,other]=await provider.getCasters();
+  provider.getCasters=async()=>[other];
+  other.metadata[META_KEY].initiativeCard={species:{id:"tiefling"},characterBuild:[{classId:"mago",level:5}]};
+  const {panel}=boot({provider,broadcast:new FakeBroadcast(),route:{status:"ready",spellId:"darkness",
+    sourceId:owner.id,quickActionId:"species-spell:specie-tiefling-eredita-infernale-oscurita",
+    session:{casterId:owner.id,slotLevel:2}}});
+  t.after(()=>panel.destroy());
+  await settle();
+  assert.notEqual(panel.state.session.casterId,other.id);
+  assert.ok(panel.state.casters.some(c=>c.id===other.id),"gli altri PG restano fra i bersagli");
+});
+
+test("A · la nuova scena non eredita il lancio neppure a parità di ID del token",async t=>{
+  const provider=createProvider();
+  const [owner]=await provider.getCasters();
+  owner.metadata[META_KEY].initiativeCard={species:{id:"tiefling"},characterBuild:[{classId:"mago",level:5}]};
+  let notify;
+  const sceneLifecycle={mount:async()=>{},isReady:()=>true,capture:()=>({sceneEpoch:1}),isCurrent:()=>true,
+    registerSceneCleanup:()=>{},subscribe:callback=>{notify=callback;return ()=>{};}};
+  const {panel}=boot({provider,sceneLifecycle,broadcast:new FakeBroadcast(),route:{status:"ready",spellId:"darkness",
+    sourceId:owner.id,quickActionId:"species-spell:specie-tiefling-eredita-infernale-oscurita",
+    session:{casterId:owner.id,slotLevel:2}}});
+  t.after(()=>panel.destroy());
+  await settle();
+  assert.equal(panel.state.session.casterId,owner.id);
+  notify({phase:"unavailable"});
+  notify({phase:"ready",reason:"scene-switch"});
+  await settle();
+  assert.equal(panel.state.session.casterId,"");
+});
+
+test("A1 · la perdita del tratto dopo apertura non rende gratuito il lancio",async t=>{
+  const provider=createProvider(),requests=[];
+  const [owner]=await provider.getCasters();
+  const old=sdkStub.scene.items.getItems;
+  t.after(()=>{sdkStub.scene.items.getItems=old;});
+  const card={species:{id:"tiefling"},characterBuild:[{classId:"mago",level:5}],abilityModifiers:{cha:3}};
+  Object.assign(owner.metadata[META_KEY],{initiativeCard:card,classFeatureState:{resources:{}}});
+  sdkStub.scene.items.getItems=async()=>[owner];
+  const {root,panel}=boot({provider,broadcast:new FakeBroadcast(),route:{status:"ready",spellId:"darkness",
+    quickActionId:"species-spell:specie-tiefling-eredita-infernale-oscurita",slotSource:"none",
+    session:{casterId:owner.id,slotLevel:2,targetIds:[owner.id]}},
+    areaExecutor:async command=>{requests.push(command);return {status:"applied",changedIds:[owner.id]};}});
+  t.after(()=>panel.destroy());
+  await settle();
+  assert.deepEqual(panel.state.model.context.slot.options.map(o=>o.value),["2"]);
+  delete card.species;
+  await requiredNode(root,'[data-primary-action="apply"]').click();
+  await settle(14);
+  assert.match(panel.state.session.feedback.message,/non più disponibile/);
+  assert.equal(requests.length,0);
+});
+
 test("R11c · Rinforzi Fatati con e senza slot, verifica al lancio e concentrazione preservata",async t=>{
   const provider=createProvider(),requests=[];
   const [owner]=await provider.getCasters();
@@ -1979,4 +2034,31 @@ test("P6d · il pannello offre l’azione bonus, ricontrolla la trasformazione e
   assert.equal(requests.length,1,panel.state.session.feedback.message);
   assert.equal(requests[0].elderCast.patch.fields.pcAttackState.value.monkTurn.bonus,"elder");
   assert.match(requests[0].castCost,/azione bonus/);
+});
+
+test("T1 · la conferma di Reazione usata non addebita un talento cambiato nel frattempo",async t=>{
+  const provider=createProvider(),requests=[];
+  const [owner]=await provider.getCasters();
+  const old=sdkStub.scene.items.getItems,oldMeta=sdkStub.scene.getMetadata;
+  t.after(()=>{sdkStub.scene.items.getItems=old;sdkStub.scene.getMetadata=oldMeta;});
+  const feat={id:"iniziato-alla-magia",choice:{classId:"mago",spellIds:["shield"]}};
+  const card={characterBuild:[{classId:"mago",level:5}],abilityModifiers:{int:4},feats:[feat]};
+  Object.assign(owner.metadata[META_KEY],{attitude:"pc",initiativeCard:card,
+    conditions:{version:2,instances:[{id:"r1",condition:"Reazione usata",active:true}]}});
+  sdkStub.scene.getMetadata=async()=>({[ID+"/state"]:{round:2,order:[owner.id,"orc"],current:1}});
+  sdkStub.scene.items.getItems=async ids=>ids.includes(owner.id)?[structuredClone(owner)]:[];
+  const {speciesSpellActionId}=await import("../src/speciesInnateSpellCore.js");
+  let asked=0;
+  const {root,panel}=boot({provider,broadcast:new FakeBroadcast(),route:{status:"ready",spellId:"shield",
+    quickActionId:speciesSpellActionId("talento-iniziato-alla-magia-incantesimo-shield"),
+    session:{casterId:owner.id,slotLevel:1,targetIds:[owner.id]}},
+    askCast:()=>{asked++;feat.choice.spellIds=["alarm"];return true;},
+    lifecycleExecutor:async request=>{requests.push(request);return request.targetIds;}});
+  t.after(()=>panel.destroy());
+  await settle();
+  await requiredNode(root,'[data-primary-action="apply"]').click();
+  await settle(16);
+  assert.equal(asked,1,panel.state.session.feedback.message);
+  assert.equal(requests.length,0);
+  assert.match(panel.state.session.feedback.message,/Talento cambiato/);
 });

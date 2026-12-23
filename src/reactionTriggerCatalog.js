@@ -42,7 +42,7 @@ export const REACTION_TIMINGS = Object.freeze(["before", "after"]);
 // Guardian of the Gulthias): the monster takes the form its reaction names, one of its card's quick forms, keeping its
 // own hit points.
 export const REACTION_FLOWS = Object.freeze(["cast-spell", "spell-panel", "use-feature", "off-turn-attack", "counterspell", "note",
-  "modifier", "activate-feature", "feature-sheet", "monster-cast", "monster-form"]);
+  "modifier", "trinket", "pact", "activate-feature", "feature-sheet", "monster-cast", "monster-form"]);
 
 // The option switch of each trigger (reactionPromptOptions in reactionCandidatesCore.js).
 export const REACTION_TRIGGER_OPTION = Object.freeze({
@@ -146,6 +146,13 @@ export const REACTION_TRIGGER_CATALOG = Object.freeze([
   triggers: ["hit"], timing: "before", filters: { attackRoll: true }, lot: "R3b", flow: "modifier",
   effect: { kind: "halve" }, short: "Danno dimezzato",
   rule: "Colpito da un attaccante che vede: dimezza il danno di questo attacco." }),
+  feature({id:"stone-endurance",label:"Resistenza della pietra",
+    featureIds:["specie-goliath-resistenza-della-pietra","specie-goliath-multiverso-resistenza-della-pietra"],
+    triggers:["damage"],timing:"before",flow:"modifier",lot:"R3b",effect:{kind:"reduce",dice:"1d12",ability:"con"},
+    short:"− 1d12 + Cos",rule:"Riduci i danni di 1d12 + Costituzione prima di registrarli."}),
+  feature({id:"hadozee-dodge",label:"Schivata hadozee",featureIds:["specie-hadozee-schivata-hadozee"],
+    triggers:["damage"],timing:"before",flow:"modifier",lot:"R3b",effect:{kind:"reduce",dice:"1d6",proficiency:true},
+    short:"− 1d6 + competenza",rule:"Riduci i danni di 1d6 + competenza prima di registrarli."}),
   // Lot F9-3: Martial Adept's maneuver too (featCatalog.js), with the feat's die.
   feature({ id: "parry-maneuver", label: "Parata", featureIds: ["guerriero-maestro-di-battaglia-manovre-parata", "talento-adepto-marziale-parata","tecnica-superiore-parata"],
     triggers: ["damage"], timing: "before", filters: { range: "melee", attackRoll: true }, lot: "R3b", flow: "modifier",
@@ -188,6 +195,21 @@ export const REACTION_TRIGGER_CATALOG = Object.freeze([
     triggers: ["damage"], timing: "before", filters: { attackRoll: true }, lot: "R3b", flow: "modifier",
     effect: { kind: "resistance", instance: true }, short: "Resistenza a questo danno",
     rule: "Subisce danni da un attacco: resistenza a tutto il danno di questo attacco." }),
+  feature({id:"soul-trinket",label:"Pegni dei Defunti",featureIds:["ladro-fantasma-pegni-dei-defunti"],
+    triggers:["damage"],targetsHitCreature:true,timing:"after",flow:"trinket",lot:"R3c",effect:{kind:"other"},
+    short:"Conferma morte e visibilità",rule:"Se la creatura è morta entro 9 m, puoi creare un pegno con la reazione."}),
+  feature({id:"chain-investment",label:"Investitura del Signore delle Catene",
+    featureIds:["warlock-suppliche-occulte-investitura-del-signore-delle-catene"],link:"familiar",
+    triggers:["damage"],timing:"before",flow:"modifier",lot:"R3b",effect:{kind:"resistance",instance:true},
+    short:"Resistenza del famiglio",rule:"Il famiglio collegato ottiene resistenza a questo danno."}),
+  feature({id:"talisman-rebuke",label:"Castigo del Talismano",
+    featureIds:["warlock-suppliche-occulte-castigo-del-talismano"],link:"wearer",targetsAttacker:true,
+    triggers:["hit"],filters:{attackRoll:true},timing:"after",flow:"pact",lot:"R3c",effect:{kind:"retaliation"},
+    short:"Attaccante visibile entro 9 m",rule:"Danni psichici all’attaccante e spinta facoltativa dal portatore."}),
+  feature({id:"protector-gift",label:"Dono del Protettore",
+    featureIds:["warlock-suppliche-occulte-dono-del-protettore"],link:"protected",targetsHitCreature:true,
+    triggers:["damage"],timing:"after",flow:"pact",lot:"R3c",effect:{kind:"other"},
+    short:"Conferma che il firmatario è vivo · 1 PF",rule:"Una volta per riposo lungo. Non consuma reazione."}),
   feature({ id: "swarming-dispersal", label: "Dispersione Brulicante", featureIds: ["ranger-custode-degli-sciami-dispersione-brulicante"],
     triggers: ["damage"], timing: "before", lot: "R3b", flow: "modifier",
     effect: { kind: "resistance", instance: true, teleportMeters: 9 }, short: "Resistenza, poi 9 m",

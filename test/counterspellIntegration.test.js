@@ -198,3 +198,43 @@ test("UR-17b: a stale counter or a turn change during an already used reaction s
   assert.equal(result.message, "Reazione scaduta.");
   assert.equal((await history.getHistoryEntries()).length, 0);
 });
+
+test("A · Controincantesimo su Oscurità razziale addebita il tratto e Annulla lo restituisce",async()=>{
+  const featureId="specie-tiefling-eredita-infernale-oscurita";
+  const pool="specie-tiefling-oscurita-usi";
+  const target=meta("sera");
+  target.initiativeCard={...wizard(5),species:{id:"tiefling"}};
+  const selection={casterId:"mira",slot:counterspellSlotOptions(sceneItems[0])[0],targetId:"sera",
+    spell:getSpellDefinition("darkness"),spellLevel:2,targetFeatureId:featureId};
+  const result=await castCounterspell(selection);
+  assert.equal(result.status,"cast",result.message);
+  assert.equal(meta("sera").classFeatureState?.resources[pool]?.current,0);
+  assert.equal(slot("sera",2),undefined);
+  assert.equal((await castCounterspell(selection)).status,"invalid");
+  const [entry]=await history.getHistoryEntries();
+  const undone=await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(undone.status,"applied");
+  assert.equal(meta("sera").classFeatureState?.resources?.[pool]?.current??1,1);
+  assert.equal(slot("sera",2),undefined);
+  delete meta("sera").initiativeCard.species;
+  assert.equal((await castCounterspell(selection)).status,"invalid");
+});
+
+test("A · Controincantesimo su supplica, costo doppio solo se riesce",async()=>{
+  const targetFeatureId="warlock-suppliche-occulte-fardello-mentale";
+  meta("sera").initiativeCard={characterBuild:[{classId:"warlock",level:9}],classFeaturesConfigured:true,
+    enabledClassFeatureIds:[targetFeatureId]};
+  const selection={casterId:"mira",slot:counterspellSlotOptions(sceneItems[0])[0],targetId:"sera",
+    spell:getSpellDefinition("slow"),spellLevel:5,targetFeatureId};
+  const result=await castCounterspell({...selection,checkResult:"passed"});
+  assert.equal(result.status,"cast",result.message);
+  const resources=meta("sera").classFeatureState?.resources;
+  assert.equal(resources["spell-slot-pact"].current,1);
+  assert.equal(Object.values(resources).filter(r=>r.current===0).length,1);
+  const [entry]=await history.getHistoryEntries();
+  const undone=await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+  assert.equal(undone.status,"applied");
+  assert.deepEqual(meta("sera").classFeatureState?.resources??{},{});
+  assert.equal((await castCounterspell({...selection,checkResult:"failed"})).status,"cast");
+  assert.deepEqual(meta("sera").classFeatureState?.resources??{},{});
+});

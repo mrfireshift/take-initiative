@@ -1,5 +1,5 @@
 import { ID } from "./constants.js";
-import { COMPANION, companionOf, companionDodge, TRAINING, FURY } from "./rangerCompanion.js";
+import { COMPANION, companionOf, rememberedBeast, companionDodge, TRAINING, FURY } from "./rangerCompanion.js";
 import { PRIMAL_BEAST,keepPrimalField } from "./rangerCompanionLink.js";
 import { classActionTurn, monkAttackLimit } from "./monkTurn.js";
 import { hasEffectiveCondition } from "./conditionRulesCore.js";
@@ -27,6 +27,63 @@ function sacrificeAttack(old,ranger) {
   throw new Error("Non resta un attacco nell’azione Attacco.");
 }
 
+// The sheet and the attack console present the same orders. Validation stays in the mutation plan.
+export function companionOrdersFor(primal,fury) {
+  const orders=[["attack","Attacco"],["dash","Scatto"],["disengage","Disimpegno"],
+    ["help-check","Aiutare · prova"],["help-attack","Aiutare · attacco"]];
+  if (primal) orders.push(["hide","Nascondersi"],["ready","Preparare"],["stabilize-success","Stabilizzare · riuscita"],
+    ["stabilize-fail","Stabilizzare · fallita"],["stabilize-kit","Stabilizzare · kit"],["other","Altra azione al tavolo"]);
+  else if (fury) orders.push(["attack-multi","Multiattacco · come da scheda"]);
+  return orders;
+}
+
+export function recallableCompanion(ranger,items,id) {
+  const saved=meta(ranger).rangerCompanion,primal=id===PRIMAL_BEAST;
+  if (!saved?.key || !!saved.form!==primal || incapacitated(meta(ranger))) return null;
+  const beast=rememberedBeast(items,ranger);
+  if (!beast || incapacitated(meta(beast))) return null;
+  const pill=companionOf(meta(beast)),summon=meta(beast).rangerSummon;
+  if (primal && (!summon || summon.instanceId!==saved.key || summon.form!==saved.form ||
+      pill?.effectId!==id || pill.sourceId!==summon.sourceId || pill.parentEffectId!==saved.key ||
+      pill.mechanics?.companion?.form!==saved.form)) return null;
+  if (!primal && (summon || pill && pill.effectId!==id)) return null;
+  return beast;
+}
+
+export function orderCostBlock(item,turn,feature,cost) {
+  const prior=turnOf(meta(item),currentInitiativeTurnKey(turn));
+  try {
+    if (cost==="bonus" && prior.bonus) return "Azione bonus già usata.";
+    if (cost==="attack") sacrificeAttack(prior,item);
+    if (cost==="action") classActionTurn(item,turn,feature);
+    return "";
+  } catch (error) {return error.message;}
+}
+
+export function companionLinkValid(ranger,beast,bond) {
+  const saved=meta(ranger).rangerCompanion,pet=meta(beast),pill=companionOf(pet);
+  if (!beast || beast.id===ranger.id || beast.attachedTo || beast.layer!=="CHARACTER" || !pill ||
+      bond.sourceId!==ranger.id || bond.targetIds?.length!==1 || bond.targetIds[0]!==beast.id ||
+      pill.sourceId!==ranger.id || pill.parentEffectId!==bond.instanceId || pill.effectId!==bond.featureId ||
+      !saved?.key || saved.key!==pill.mechanics?.companion?.key) return false;
+  if (bond.featureId===COMPANION) return !saved.form;
+  const summon=pet.rangerSummon;
+  return bond.featureId===PRIMAL_BEAST && !!saved.form && saved.form===pill.mechanics.companion.form &&
+    saved.key===bond.instanceId && summon?.sourceId===ranger.id && summon.instanceId===saved.key && summon.form===saved.form;
+}
+
+export function companionOrderBlock(ranger,beast,turn,primal) {
+  const key=currentInitiativeTurnKey(turn);
+  if (incapacitated(meta(beast))) return "Compagno a terra o incapacitato.";
+  if (!primal && incapacitated(meta(ranger))) return "Ranger incapacitato. La bestia agisce da sola.";
+  if (!key || initiativeTurnCreatureId(turn)!==ranger.id) return "Serve il turno del Ranger.";
+  if (turnOf(meta(ranger),key).rangerOrder || turnOf(meta(beast),key).beastOrder)
+    return "La bestia ha già ricevuto un ordine.";
+  return "";
+}
+
+export const autonomousCompanion=(ranger,primal)=>primal && incapacitated(meta(ranger));
+
 export function companionCommandPlan({ranger,beast,target,turn,bond,enabled,request,eventId,distance}) {
   const {kind,bonus=false,sacrifice=false,mode=""}=request;
   const primal=bond.featureId===PRIMAL_BEAST;
@@ -34,17 +91,21 @@ export function companionCommandPlan({ranger,beast,target,turn,bond,enabled,requ
   const owner=meta(ranger),pet=meta(beast);
   const pill=companionOf(pet);
   const turnKey=currentInitiativeTurnKey(turn);
-  if (!pill || pill.sourceId!==ranger.id || pill.parentEffectId!==bond.instanceId || pill.effectId!==feature || !enabled.has(feature))
+  if (!companionLinkValid(ranger,beast,bond) || !enabled.has(feature) ||
+      request.featureId!==undefined && request.featureId!==feature ||
+      request.beastId!==undefined && request.beastId!==beast.id ||
+      request.companionKey!==undefined && request.companionKey!==owner.rangerCompanion.key)
     throw new Error("Verifica il legame con la bestia.");
-  if (!turnKey || initiativeTurnCreatureId(turn)!==ranger.id) throw new Error("Serve il turno del Ranger.");
+  if (request.expectedTurn!==undefined && request.expectedTurn!==turnKey) throw new Error("Turno cambiato.");
+  if (request.replacementReady!==undefined && request.replacementReady!==!!owner.rangerCompanion.replacementReady)
+    throw new Error("Scelta dopo il riposo cambiata. Ricontrolla il compagno.");
+  const blocked=companionOrderBlock(ranger,beast,turn,primal);
+  if (blocked) throw new Error(blocked);
   if (!["attack","dash","disengage","help"].includes(kind) && !(primal && ["hide","ready","stabilize","other"].includes(kind)))
     throw new Error("Ordine non valido.");
-  const autonomous=primal && incapacitated(owner);
-  if (incapacitated(pet) || !primal && incapacitated(owner))
-    throw new Error("Ranger o compagno incapacitato. Se il Ranger è assente o incapacitato la bestia agisce da sola.");
+  const autonomous=autonomousCompanion(ranger,primal);
   const old=turnOf(owner,turnKey);
   const petTurn=turnOf(pet,turnKey);
-  if (old.rangerOrder || petTurn.beastOrder) throw new Error("La bestia ha già ricevuto un ordine.");
   if (sacrifice && (!primal || kind!=="attack" || bonus)) throw new Error("Si può cedere un attacco solo per l’ordine di Attacco.");
   if (primal && autonomous===(bonus || sacrifice)) throw new Error(autonomous?
     "Il Ranger è incapacitato. Seleziona l’azione autonoma della bestia.":"Scegli azione bonus o cedi un attacco.");
@@ -74,8 +135,9 @@ export function companionCommandPlan({ranger,beast,target,turn,bond,enabled,requ
   const dash=patches.find(p=>p.id===beast.id)?.fields.pcAttackState?.value;
   const patch=(item,m,monkTurn,base)=>({id:item.id,fields:{
     hp:assertField(m,"hp"),initiativeCard:assertField(m,"initiativeCard"),conditions:assertField(m,"conditions"),
-    ...(item===ranger?{classFeatureState:assertField(m,"classFeatureState")}:{}),
-    ...(item===ranger && primal && m.rangerCompanion?.replacementReady?{rangerCompanion:keepPrimalField(m)}:{}),
+    ...(item===ranger?{classFeatureState:assertField(m,"classFeatureState"),
+      rangerCompanion:primal && m.rangerCompanion.replacementReady?keepPrimalField(m):assertField(m,"rangerCompanion")}
+      :primal?{rangerSummon:assertField(m,"rangerSummon")}:{}),
     pcAttackState:{mode:"set",expected:bossMetadataSnapshot(m,"pcAttackState"),
       value:{...(base || m.pcAttackState),version:1,monkTurn}}
   }});

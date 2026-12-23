@@ -24,6 +24,8 @@
     body[data-minimized="true"] .reaction-prompt { display: none !important; }
     /* An off-turn action with the creature selected on the map. */
     .use-selected-row { display: flex; min-width: 0; }
+    #pc-attack-hp-options:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:4px; color:var(--warn-text); }
+    #pc-attack-hp-options button { white-space: normal; max-width: 100%; }
     .use-selected { min-width: 0; overflow: hidden; border-color: rgba(var(--obrt-accent-light-rgb), .45); text-overflow: ellipsis; }
     .picker:not([hidden]) + .action-facts { margin-top: -6px; }
     /* Under the menu it describes, level with its text: not in the labels' column. */
@@ -91,7 +93,8 @@
     .launch-title { font-size: var(--obrt-type-card-title); font-weight: var(--obrt-weight-semibold); }
     .launch-words { color: var(--muted); font-size: var(--obrt-type-secondary); }
     /* A feature's form (the character sheet's inputs): a label over its select or number. */
-    .feature-field { display: grid; gap: 3px; }
+    .feature-field { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+    .feature-field .inline-select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
     .feature-field-label { color: var(--muted); font-size: var(--obrt-type-secondary); }
     .feature-field-hint { color: var(--muted); font-size: var(--obrt-type-secondary); }
     /* Who a feature acting on the map selection reaches ("Su:"), in yellow when a creature must be selected first. */
@@ -110,7 +113,7 @@
     .follow-bar.ready { border-color: rgba(var(--obrt-accent-light-rgb), .55); background: rgba(var(--obrt-accent-rgb), .22); color: var(--info-text); }
     .follow-bar .follow-ready { min-width: 0; min-height: var(--obrt-h-control-md); overflow: hidden; padding: 4px 12px; text-overflow: ellipsis; white-space: nowrap; }
     .launch-details { margin: 0; color: var(--muted); font-size: var(--obrt-type-secondary); line-height: 1.35; text-wrap: pretty; }
-    .launch-note { margin: 0; font-size: var(--obrt-type-secondary); line-height: 1.35; text-wrap: pretty; }
+    .launch-note { overflow-wrap: anywhere; margin: 0; font-size: var(--obrt-type-secondary); line-height: 1.35; text-wrap: pretty; }
     .launch-note.warning { color: var(--warn-text); }
     .launch .apply { justify-self: end; }
     /* The damage card: the cantrip or spell controls, the damage rows and extras, then the notes and Dettagli at the bottom
@@ -263,6 +266,7 @@
     </div>
     <main class="panel">
       <section class="view" id="pc-attack-form" aria-label="Attacco" hidden>
+        <div id="pc-attack-hp-options" aria-live="polite" hidden></div>
         <section class="picker" id="pc-attack-picker" aria-label="Scelta dell'attacco" hidden>
           <div class="segmented picker-tabs" id="pc-attack-picker-tabs" role="group" aria-label="Tipo di attacco"></div>
           <div class="form-row">

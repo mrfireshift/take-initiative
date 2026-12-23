@@ -200,3 +200,82 @@ test("a creature whose sheet has no Hit Dice needs the GM's; the healer with non
   await classFeatureRuntime.applySpeciesHpTrait({ sourceId: "doc", featureId: CURE, targetIds: [], value: "1" });
   assert.equal(metaOf("doc").hp, 30, "20 + 1 + 4 + 5");
 });
+
+import { pcAttackFeatureForm,pcAttackFeatureRequest } from "../src/pcAttackFeatureFormCore.js";
+import { pcAttackFeatureEntries } from "../src/pcAttackPickerCore.js";
+
+function healForm(ids,values={}) {
+  const item=scene.items.find(i=>i.id==="doc");
+  const meta=metaOf("doc"),card=meta.initiativeCard;
+  const form=pcAttackFeatureForm(cure(),{}, {sourceId:"doc",item,meta,card,values,turnState:scene.metadata[STATE_KEY],
+    selectedItems:scene.items.filter(i=>ids.includes(i.id))});
+  const send=(targets=ids)=>pcAttackFeatureRequest(cure(),form,values,{sourceId:"doc",targetIds:targets});
+  return {form,send};
+}
+
+test("T2 · Guaritore dalla console, PF e Annulla come in scheda",async()=>{
+  assert.equal(pcAttackFeatureEntries(metaOf("doc").initiativeCard).find(e=>e.featureId===CURE).mode,"activate");
+  for (const [id,dice] of [["brute",5],["ogre",7],["doc",5]]) {
+    const {form,send}=healForm(id==="doc"?[]:[id],{value:3});
+    assert.equal(form.kind,"choice");
+    assert.equal(form.label,"Cura");
+    assert.deepEqual(form.fields.map(f=>f.id),["value"]);
+    assert.ok(form.note.includes(dice+" Dadi Vita"));
+    assert.ok(send(["far"]).error);
+    const {fn,params}=send();
+    assert.equal(fn,"applySpeciesHpTrait");
+    assert.equal(params.expectedHitDice,dice);
+    await classFeatureRuntime[fn](params);
+    assert.equal(metaOf(id).hp,20+7+dice);
+    const [entry]=await waitForHistoryCount(1);
+    await history.undoHistoryThrough(entry.id,{sceneEpoch:currentSceneEpoch()});
+    assert.equal(metaOf(id).hp,20);
+  }
+});
+
+test("T2 · Dadi Vita manuali solo se mancanti, selezione annullata e bersaglio non idoneo",async()=>{
+  for (const values of [{},{value:3},{value:3,hitDice:0},{value:7,hitDice:1},{value:2,hitDice:41}])
+    assert.ok(healForm(["villager"],values).send().error);
+  assert.ok(healForm(["brute","ogre"],{value:2}).send().error);
+  const {form,send}=healForm(["villager"],{value:2,hitDice:1});
+  assert.deepEqual(form.fields.map(f=>f.id),["value","hitDice"]);
+  assert.ok(send([]).error);
+  const far=healForm(["far"],{value:2}).send();
+  await assert.rejects(classFeatureRuntime.applySpeciesHpTrait(far.params));
+  assert.equal(metaOf("far").hp,20);
+  assert.equal(metaOf("doc").hp,20);
+  const {params}=send();
+  assert.equal(params.hitDice,1);
+  await classFeatureRuntime.applySpeciesHpTrait(params);
+  assert.equal(metaOf("villager").hp,4);
+  assert.ok(healForm(["villager"],{value:2,hitDice:1}).send().error);
+});
+
+test("T2 · ricontrolla Dadi Vita, capacità di agire e turno prima di curare",async()=>{
+  const {params}=healForm(["villager"],{value:2,hitDice:3}).send();
+  assert.ok(params);
+  metaOf("villager").initiativeCard.characterBuild=[{classId:"mago",level:5}];
+  await assert.rejects(classFeatureRuntime.applySpeciesHpTrait(params),/Dadi Vita/);
+  const current=healForm(["brute"],{value:2}).send().params;
+  metaOf("doc").hp=0;
+  await assert.rejects(classFeatureRuntime.applySpeciesHpTrait(current),/agire/);
+  metaOf("doc").hp=20;
+  scene.metadata[STATE_KEY].round++;
+  await assert.rejects(classFeatureRuntime.applySpeciesHpTrait(current),/Turno/);
+  assert.equal(metaOf("brute").hp,20);
+  assert.equal(metaOf("villager").hp,1);
+});
+
+for(const id of ["brute","doc"]) test("T2 · i PF temporanei ricevuti durante la cura restano a "+id,async t=>{
+  const original=sdkStub.player.getRole;
+  t.after(()=>{sdkStub.player.getRole=original;});
+  const {params}=healForm(id==="doc"?[]:[id],{value:3}).send();
+  sdkStub.player.getRole=async()=>{
+    sdkStub.player.getRole=original;
+    metaOf(id).tempHp=11;
+    return "GM";
+  };
+  await classFeatureRuntime.applySpeciesHpTrait(params);
+  assert.equal(metaOf(id).tempHp,11);
+  assert.equal(metaOf(id).hp,32);
+});

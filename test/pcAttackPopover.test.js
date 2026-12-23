@@ -17,7 +17,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 const facts = (f) => f.$("pc-attack-facts").textContent.replaceAll("\u00a0", " ");
 const nameLine = (f) => f.$("pc-attack-subtitle").textContent.replaceAll("\u00a0", " ");
 
-const IDS = ["pc-attack-reaction", "pc-attack-turn", "pc-attack-picker-search", "pc-attack-minimize", "pc-attack-picker-dropdown", "pc-attack-picker-dropdown-button", "pc-attack-picker-menu", "pc-attack-use-selected-row", "pc-attack-title", "pc-attack-subtitle", "pc-attack-facts", "pc-attack-close", "pc-attack-form", "pc-attack-target", "pc-attack-target-hint", "pc-attack-target-note",
+const IDS = ["pc-attack-hp-options", "pc-attack-reaction", "pc-attack-turn", "pc-attack-picker-search", "pc-attack-minimize", "pc-attack-picker-dropdown", "pc-attack-picker-dropdown-button", "pc-attack-picker-menu", "pc-attack-use-selected-row", "pc-attack-title", "pc-attack-subtitle", "pc-attack-facts", "pc-attack-close", "pc-attack-form", "pc-attack-target", "pc-attack-target-hint", "pc-attack-target-note",
   "pc-attack-outcomes", "pc-attack-damage", "pc-attack-defenses", "pc-attack-total", "pc-attack-apply", "pc-attack-status", "pc-attack-undo",
   "pc-attack-extras-section", "pc-attack-riders", "pc-attack-extras", "pc-attack-add-extra", "pc-attack-cantrip-row", "pc-attack-cantrip",
   "pc-attack-cantrip-note", "pc-attack-extras-caption", "pc-attack-woven", "pc-attack-activations", "pc-attack-activations-caption",
@@ -53,8 +53,13 @@ const sword = sanitizeQuickAction({ id: "holy-sword", label: "Spada sacra", kind
   components: [{ type: "slashing", formula: "1d8+3" }, { type: "radiant", formula: "2d8" }] });
 
 // actions: the actor's quick actions, for the picker (the runtime then loads the one asked for, like pcAttackExecution).
-function fixture({ defenses = null, attacker = {}, turnState = null, action = sword, nearby = () => [], actions = null, card = null, featureState = null, featureRuntime, actionId = "holy-sword", confirm, broadcast, autoOpenOption, autoOpenMonstersOption, metas = {}, openTracker, statblockText } = {}) {
+function fixture({ defenses = null, attacker = {}, turnState = null, action = sword, nearby = () => [], actions = null, card = null, featureState = null, featureRuntime, placeArea, withPrompt=false, actionId = "holy-sword", confirm, broadcast, autoOpenOption, autoOpenMonstersOption, metas = {}, openTracker, statblockText } = {}) {
   const documentRef = createDocument();
+  if(withPrompt) {
+    const prompt=documentRef.createElement("div");
+    prompt.id="pc-attack-reaction-prompt";
+    documentRef.root.appendChild(prompt);
+  }
   const creature = (id, name, hp, extra = {}) => ({ id, name, type: "IMAGE", layer: "CHARACTER", metadata: { [META]: { hp, hpMax: hp, inInitiative: true, ...extra } } });
   // metas: more metadata for the ghoul and the imp (their cards, for the off-turn actions).
   const items = [creature("aria", "Aria", 40, attacker), creature("ghoul", "Ghoul", 30, { ...(defenses ? { initiativeCard: { damageDefenses: defenses } } : {}), ...metas.ghoul }),
@@ -65,7 +70,7 @@ function fixture({ defenses = null, attacker = {}, turnState = null, action = sw
   const calls = [], undoCalls = [], nearbyCalls = [], loads = [], sources = [], closed = [];
   const api = {
     player: { getRole: async () => "GM", getSelection: async () => selection, onChange: (listener) => subscribe(listeners.player, listener) },
-    scene: { isReady: async () => true, onReadyChange: () => () => {}, onMetadataChange: (listener) => subscribe(listeners.metadata, listener),
+    scene: { getMetadata:async()=>({"com.thebigpicture.initiative/state":turnState}), isReady: async () => true, onReadyChange: () => () => {}, onMetadataChange: (listener) => subscribe(listeners.metadata, listener),
       items: { getItems: async (ids) => Array.isArray(ids) ? items.filter((item) => ids.includes(item.id)) : items, onChange: (listener) => subscribe(listeners.items, listener) } },
     popover: { close: async (id) => { closed.push(id); } },
     ...(broadcast ? { broadcast } : {}),
@@ -132,7 +137,7 @@ function fixture({ defenses = null, attacker = {}, turnState = null, action = sw
         damageComponents: [{ amount: 17 }], hpChange: { before: 30, after: 13, hpMax: 30 } };
     },
   };
-  const controller = bootPcAttack(documentRef, { api, runtime, sourceId: "aria", actionId, confirm, autoOpenOption, autoOpenMonstersOption, featureRuntime, openTracker, statblockText, launchAckTimeoutMs: 40, schedule: (callback) => setTimeout(callback, 0),
+  const controller = bootPcAttack(documentRef, { api, runtime, sourceId: "aria", actionId, confirm, autoOpenOption, autoOpenMonstersOption, featureRuntime, placeArea, openTracker, statblockText, launchAckTimeoutMs: 40, schedule: (callback) => setTimeout(callback, 0),
     undo: async (entryId) => { undoCalls.push(entryId); return { ok: true }; } });
   const $ = (id) => documentRef.getElementById(id);
   // keydown: a key pressed in the console, its target the element focused (or the one given).
@@ -140,7 +145,7 @@ function fixture({ defenses = null, attacker = {}, turnState = null, action = sw
     for (const callback of documentRef.listeners.keydown || []) await callback({ key, target, preventDefault() {} });
     await tick();
   };
-  return { $, controller, calls, undoCalls, nearbyCalls, loads, sources, closed, runtime, items, documentRef, keydown,
+  return { $, controller, calls, undoCalls, nearbyCalls, loads, sources, closed, runtime, items, documentRef, keydown, api,
     // The turn moves on in the scene: the next presentation reads it.
     turn: async (next) => { turnState = next; for (const listener of listeners.metadata) listener({ "com.thebigpicture.initiative/state": next }); await tick(); await tick(); },
     select: async (ids) => { selection = ids; for (const listener of listeners.player) listener({ selection: ids }); await tick(); },
@@ -148,6 +153,7 @@ function fixture({ defenses = null, attacker = {}, turnState = null, action = sw
     itemsChanged: async () => { for (const listener of listeners.items) listener(items); await tick(); await tick(); await tick(); },
     outcome: (value) => $("pc-attack-outcomes").querySelector(`[data-outcome="${value}"]`),
     inputs: () => $("pc-attack-damage").querySelectorAll("input"),
+    demote: async()=>{for(const listener of listeners.player) listener({role:"PLAYER"});await tick();},
     listenerCount: () => listeners.player.size + listeners.items.size };
 }
 async function typeAmounts(f, values) {
@@ -1075,6 +1081,30 @@ const clericCard = { characterBuild: [{ classId: "chierico", level: 3 }], quickA
 const clericMeta = { initiativeCard: clericCard, classFeatureState: { resources: { "spell-slot-1": { current: 1 } } },
   "com.thebigpicture.initiative/concentration": { bless: { spellId: "bless", name: "Benedizione" } } };
 // online(): whether the tracker answers now (a closed tracker answers nothing; open it with goOnline).
+test("A1 · la console riapre il tracker senza duplicare il lancio razziale", async () => {
+  const card = {species:{id:"tiefling"},characterBuild:[{classId:"mago",level:5}],abilityModifiers:{cha:2}};
+  let open = false;
+  const bus = launchBroadcast({online:()=>open});
+  const f = fixture({card,attacker:{initiativeCard:card},broadcast:bus.broadcast,openTracker:async()=>open=true});
+  await f.controller.ready; await tick();
+  await pickerTabs(f).find(b=>b.textContent==="Capacità").click(); await tick();
+  await f.$("pc-attack-picker-list").querySelectorAll("button").find(b=>/Oscurità/.test(textOf(b))).click();
+  await tick();
+  const button=f.$("pc-attack-launch-button");
+  assert.equal(button.textContent,"Lancia");
+  assert.doesNotMatch(textOf(f.$("pc-attack-launch")),/Su di sé/);
+  const before=sheetOpened.length;
+  await Promise.all([button.click(),button.click()]);
+  await new Promise(resolve=>setTimeout(resolve,110));
+  const sent=bus.sent.filter(s=>s.data.type==="launch").map(s=>s.data);
+  assert.equal(sent.length,2);
+  assert.equal(new Set(sent.map(m=>m.requestId)).size,1);
+  assert.deepEqual(sent[0].featureSpell,{featureId:"specie-tiefling-eredita-infernale-oscurita",spellId:"darkness"});
+  assert.equal(sheetOpened.length,before);
+  assert.equal(button.disabled,false);
+  f.controller.destroy();
+});
+
 function launchBroadcast({ ack = true, result = { ok: true, mode: "review" }, online = () => true } = {}) {
   const listeners = new Set(), sent = [];
   return { sent, broadcast: {
@@ -2667,4 +2697,567 @@ test("P2b · il bonus sul bersaglio registrato è automatico e si azzera cambian
   await f.select(["imp"]);
   assert.ok(!riderField(row(),"bonus").checked && riderField(row(),"bonus").disabled);
   assert.equal(riderField(row(),"dice").textContent,"2d8");
+});
+
+test("A7 · Arti dell’Ombra senza ki permette di scegliere Illusione minore", async () => {
+  const featureId="monaco-via-dell-ombra-arti-dell-ombra";
+  const card={characterBuild:[{classId:"monaco",subclassId:"monaco-via-dell-ombra",level:8}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[featureId,"monaco-ki"],abilityModifiers:{wis:3}};
+  const bus=launchBroadcast();
+  const resources={"monaco-punti-ki":{current:0}};
+  const f=fixture({card,attacker:{initiativeCard:card,classFeatureState:{resources}},broadcast:bus.broadcast});
+  await f.controller.ready; await tick();
+  await pickerTabs(f).find(b=>b.textContent==="Capacità").click(); await tick();
+  await pickFeatureRow(f,"Arti dell");
+  const button=f.$("pc-attack-launch-button");
+  const [select]=f.$("pc-attack-launch").querySelectorAll("select");
+  assert.equal(button.disabled,true);
+  assert.equal(!!select.disabled,false);
+  select.value="minor-illusion"; await select.emit("change"); await tick();
+  assert.equal(bus.sent.some(s=>s.data.type==="launch"),false);
+  assert.equal(button.disabled,false);
+  await button.click(); await tick(); await tick();
+  assert.deepEqual(bus.sent.find(s=>s.data.type==="launch").data.featureSpell,{featureId,spellId:"minor-illusion"});
+  f.controller.destroy();
+});
+
+test("A8 · un Arcano ambiguo apre la configurazione della capacità sul PG",async()=>{
+  const featureId="warlock-arcanum-mistico";
+  const card={characterBuild:[{classId:"warlock",level:11}],classFeaturesConfigured:true,
+    enabledClassFeatureIds:[featureId],spellbook:{spellIds:["disintegrate","circle-of-death"]}};
+  const bus=launchBroadcast();
+  const f=fixture({card,attacker:{initiativeCard:card},broadcast:bus.broadcast});
+  await f.controller.ready; await tick();
+  await pickerTabs(f).find(b=>b.textContent==="Capacità").click(); await tick();
+  await pickFeatureRow(f,"Arcanum");
+  const button=f.$("pc-attack-launch-button");
+  assert.match(button.textContent,/Configura/);
+  await button.click(); await tick();
+  assert.equal(sheetOpened.at(-1).url,"/initiative-card-modal.html?source=aria&feature="+featureId);
+  assert.equal(bus.sent.some(s=>s.data.type==="launch"),false);
+  f.controller.destroy();
+});
+
+test("A · ogni Monaco conserva la sua scelta quando la console segue il turno",async()=>{
+  const featureId="monaco-via-dell-ombra-arti-dell-ombra";
+  const card={characterBuild:[{classId:"monaco",subclassId:"monaco-via-dell-ombra",level:8}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[featureId,"monaco-ki"],abilityModifiers:{wis:3}};
+  const bus=followBroadcast();
+  const f=fixture({card,attacker:{initiativeCard:card},broadcast:bus.broadcast});
+  await f.controller.ready; await tick();
+  const pick=async()=>{
+    await pickerTabs(f).find(b=>b.textContent==="Capacità").click(); await tick();
+    await pickFeatureRow(f,"Arti dell");
+    return f.$("pc-attack-launch").querySelectorAll("select")[0];
+  };
+  const select=await pick();
+  select.value="minor-illusion"; await select.emit("change"); await tick();
+  await bus.follow("imp","Imp");
+  assert.equal((await pick()).value,"darkness");
+  await bus.follow("aria","Aria");
+  assert.equal((await pick()).value,"minor-illusion");
+  f.controller.destroy();
+});
+
+test("B1 · Affila richiede arma e ki e non cambia arma dopo un aggiornamento",async()=>{
+  const {KENSEI,WEAPONS,PARRY,SHARPEN}=await import("../src/monkOptions.js");
+  const blade={...sword,kenseiWeapon:"Spada lunga"};
+  const card={characterBuild:[{classId:"monaco",subclassId:"monaco-via-del-kensei",level:11}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[KENSEI,WEAPONS,PARRY,SHARPEN,"monaco-ki"],
+    monkKensei:{weapons:["Spada lunga"]},quickActions:[blade,{...blade,id:"fixed",kenseiFixed:true}]};
+  const runtime=fakeFeatureRuntime();
+  const featureState={resources:{[SHARPEN]:[{poolId:"monaco-punti-ki",name:"Ki",current:2,maximum:11}]}};
+  const f=fixture({card,attacker:{initiativeCard:card},featureState,featureRuntime:runtime.runtime});
+  await f.controller.ready; await tick();
+  await pickerTabs(f).find(b=>b.textContent==="Capacità").click(); await tick();
+  await pickFeatureRow(f,"Affilare la Lama");
+  const button=f.$("pc-attack-launch-button");
+  const fields=()=>f.$("pc-attack-launch").querySelectorAll("select");
+  const choose=async(index,value)=>{const select=fields()[index];select.value=value;await select.emit("change");await tick();};
+  assert.equal(button.textContent,"Affila");
+  assert.equal(button.disabled,true);
+  await choose(0,blade.id);
+  assert.equal(button.disabled,true);
+  await choose(1,"2");
+  assert.equal(button.disabled,false);
+  await f.turn({order:["ghoul","aria"],current:0,round:1});
+  assert.equal(button.disabled,true,"fuori dal proprio turno");
+  await f.turn({order:["ghoul","aria"],current:1,round:1});
+  assert.equal(button.disabled,false);
+  card.quickActions[0]={...blade,id:"replacement",label:"Spada nuova"};
+  await f.itemsChanged();
+  assert.equal(fields()[0].value,"");
+  assert.equal(button.disabled,true);
+  assert.deepEqual(runtime.calls,[]);
+  await choose(0,"replacement");
+  await button.click(); await tick();
+  assert.deepEqual(runtime.calls,[["activateClassFeature",{sourceId:"aria",featureId:SHARPEN,weaponId:"replacement",value:2,requireInactive:true}]]);
+  assert.equal(button.disabled,true,"nessun secondo clic prima di itemsChanged");
+  await pickFeatureRow(f,"Parata Agile");
+  assert.equal(button.hidden,true);
+  f.controller.destroy();
+});
+
+test("B1 · Arma Consacrata senza armi apre la capacità corretta e conserva la risorsa",async()=>{
+  const {SACRED_WEAPON}=await import("../src/sacredWeapon.js");
+  const card={characterBuild:[{classId:"paladino",subclassId:"paladino-giuramento-di-devozione",level:5}]};
+  const runtime=fakeFeatureRuntime();
+  const f=fixture({card,attacker:{initiativeCard:card},featureRuntime:runtime.runtime});
+  await f.controller.ready; await tick();
+  await pickerTabs(f).find(b=>b.textContent==="Capacità").click(); await tick();
+  await pickFeatureRow(f,"Arma Consacrata");
+  const button=f.$("pc-attack-launch-button");
+  assert.equal(button.textContent,"Configura in scheda");
+  await button.click(); await tick();
+  assert.equal(sheetOpened.at(-1).url,"/initiative-card-modal.html?source=aria&feature="+SACRED_WEAPON);
+  assert.deepEqual(runtime.calls,[]);
+  f.controller.destroy();
+});
+
+test("B2 · la verifica di Abiurare è legata al bersaglio e non spende",async()=>{
+  const id="paladino-giuramento-di-vendetta-incanalare-divinita-abiurare-nemico";
+  const card={characterBuild:[{classId:"paladino",subclassId:"paladino-giuramento-di-vendetta",level:5}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[id],quickActions:[sword]};
+  const uses=[];
+  const featureRuntime={inspectAbjuration:async(item,profile,[id])=>({id,immune:true,label:"Immune"}),
+    activateClassFeature:async p=>{uses.push(p);}};
+  const f=fixture({card,attacker:{initiativeCard:card},featureRuntime});
+  await f.controller.ready; await tick(); await openFeatures(f); await pickFeatureRow(f,"Abiurare Nemico");
+  const button=f.$("pc-attack-launch-button");
+  await f.select(["ghoul"]);
+  await button.click(); await tick();
+  assert.equal(uses.length,0);
+  assert.equal(button.textContent,"Conferma e spendi");
+  await f.select(["imp"]);
+  assert.equal(button.textContent,"Verifica bersaglio");
+  await button.click(); await tick();
+  const field=f.$("pc-attack-launch").querySelectorAll("select")[0];
+  field.value="immune"; await field.emit("change"); await tick();
+  await button.click(); await tick();
+  assert.deepEqual(uses,[{sourceId:"aria",featureId:id,choiceId:"immune",targetIds:["imp"]}]);
+});
+
+test("B7 · la conferma di morte non si trasferisce a una seconda creatura",async()=>{
+  const {ULTIMATE}=await import("../src/monkOptions.js");
+  const card={characterBuild:[{classId:"monaco",subclassId:"monaco-via-della-misericordia",level:17}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[ULTIMATE,"monaco-ki"],abilityModifiers:{wis:3},quickActions:[sword]};
+  const f=fixture({card,attacker:{initiativeCard:card}});
+  await f.controller.ready; await tick(); await openFeatures(f); await pickFeatureRow(f,"Misericordia Suprema");
+  await f.select(["ghoul"]);
+  const fields=()=>f.$("pc-attack-launch").querySelectorAll("input");
+  const [roll,check]=fields();
+  roll.value="22"; await roll.emit("input");
+  check.checked=true; await check.emit("change"); await tick();
+  const button=f.$("pc-attack-launch-button");
+  assert.equal(button.disabled,false);
+  await f.select(["imp"]);
+  assert.equal(button.disabled,true);
+  assert.equal(fields()[1].checked,false);
+  assert.equal(fields()[0].value,"22");
+});
+
+test("B8 · il responso del Ranger rimane nella console e la conferma segue il bersaglio",async()=>{
+  const {HUNTER_SENSE}=await import("../src/rangerHunterSense.js");
+  const card={characterBuild:[{classId:"ranger",subclassId:"ranger-uccisore-di-mostri",level:7}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[HUNTER_SENSE],abilityModifiers:{wis:3},quickActions:[sword]};
+  const uses=[];
+  const featureRuntime={activateClassFeature:async p=>{uses.push(p);return {rangerReport:"Resistenze · Fuoco"};}};
+  const f=fixture({card,attacker:{initiativeCard:card},featureRuntime});
+  await f.controller.ready; await tick(); await openFeatures(f); await pickFeatureRow(f,"Percezione del Cacciatore");
+  const button=f.$("pc-attack-launch-button");
+  const visible=async()=>{const check=f.$("pc-attack-launch").querySelectorAll("input")[0];
+    check.checked=true; await check.emit("change"); await tick();};
+  await f.select(["ghoul"]);
+  await visible();
+  assert.equal(button.disabled,false);
+  await f.select(["imp"]);
+  assert.equal(button.disabled,true);
+  await visible();
+  await button.click(); await tick();
+  assert.deepEqual(uses[0].targetIds,["imp"]);
+  assert.match(textOf(f.$("pc-attack-launch")),/Resistenze · Fuoco/);
+});
+
+async function chooseInCombat(id,extra=[],featureRuntime) {
+  const {getClassFeatureDefinition}=await import("../src/classFeatureCatalog.js");
+  const feature=getClassFeatureDefinition(id);
+  const card={characterBuild:[{classId:feature.classId,subclassId:feature.subclassId,level:20}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[id,feature.grantedByFeatureId,feature.parentFeatureId,...extra].filter(Boolean),
+    abilityModifiers:{wis:3,cha:3,con:3},quickActions:[sword]};
+  const f=fixture({card,featureRuntime,attacker:{initiativeCard:card},turnState:{order:["ghoul","imp","aria"],current:0,round:1}});
+  await f.controller.ready; await tick(); await openFeatures(f); await pickFeatureRow(f,feature.name.split(": ").at(-1));
+  const fields=()=>f.$("pc-attack-launch").querySelectorAll("select");
+  const choose=async(index,value)=>{const control=fields()[index];control.value=value;await control.emit("change");await tick();};
+  return {f,fields,choose,button:f.$("pc-attack-launch-button")};
+}
+
+test("B2 · la Runa della Pietra non trasferisce il TS al turno successivo",async()=>{
+  const {STONE}=await import("../src/runeKnight.js");
+  const {f,fields,choose,button}=await chooseInCombat(STONE);
+  await choose(0,"failed");
+  assert.equal(button.disabled,false);
+  await f.turn({order:["ghoul","imp","aria"],current:1,round:1});
+  assert.equal(fields()[0].value,"");
+  assert.equal(button.disabled,true);
+});
+
+test("B2 · cambiando una delle due creature di Scambio serve un nuovo TS",async()=>{
+  const {TWIST}=await import("../src/rangerHunterDefense.js");
+  const {f,fields,choose,button}=await chooseInCombat(TWIST);
+  await f.select(["ghoul"]);
+  await choose(0,"aria");await choose(1,"affascinato");await choose(2,"passed");
+  assert.equal(button.disabled,false);
+  await choose(0,"imp");
+  assert.equal(fields()[2].value,"");
+  assert.equal(button.disabled,true);
+  await choose(2,"failed");
+  await f.select(["imp"]);
+  assert.equal(fields()[2].value,"");
+  assert.equal(button.disabled,true);
+});
+
+test("B5 · un altro bersaglio conserva i ki scelti ma richiede un nuovo TS",async()=>{
+  const {WHIP}=await import("../src/monkOptions.js");
+  const {f,fields,choose}=await chooseInCombat(WHIP,["monaco-ki"]);
+  await f.select(["ghoul"]);
+  await choose(0,"2");await choose(1,"failed");await choose(2,"3");
+  await f.select(["imp"]);
+  assert.equal(fields()[0].value,"2");
+  assert.equal(fields()[1].value,"");
+  assert.equal(fields().length,2);
+});
+
+test("B8 · il responso tardivo della prima creatura non compare sotto la seconda",async()=>{
+  const {HUNTER_SENSE}=await import("../src/rangerHunterSense.js");
+  let reply;
+  const {button,f}=await chooseInCombat(HUNTER_SENSE,[],{activateClassFeature:()=>new Promise(resolve=>{reply=resolve;})});
+  await f.select(["ghoul"]);
+  const field=f.$("pc-attack-launch").querySelectorAll("input")[0];
+  field.checked=true;await field.emit("change");await tick();
+  const click=button.click();await tick();
+  await f.select(["imp"]);
+  reply({rangerReport:"Vulnerabilità · Freddo"});
+  await click; await tick();
+  assert.doesNotMatch(textOf(f.$("pc-attack-launch")),/Vulnerabilità · Freddo/);
+  assert.doesNotMatch(f.$("pc-attack-status").textContent,/Vulnerabilità · Freddo/);
+});
+
+test("B5 · se cambia il numero di dadi occorre reinserire il totale",async()=>{
+  const {AIR_FIST}=await import("../src/monkOptions.js");
+  const {f,choose,button}=await chooseInCombat(AIR_FIST,["monaco-ki"]);
+  await f.select(["ghoul"]);
+  await choose(0,"2");await choose(1,"passed");
+  const roll=()=>f.$("pc-attack-launch").querySelectorAll("input")[0];
+  roll().value="14";await roll().emit("input");await tick();
+  assert.equal(button.disabled,false);
+  await choose(0,"3");
+  assert.equal(roll().value,"");
+  assert.equal(button.disabled,true);
+});
+
+test("C2 · Mani guaritrici mostra il destinatario e non cura una selezione cambiata",async()=>{
+  const card={characterBuild:[{classId:"guerriero",level:5}],species:{id:"aasimar",ancestryId:"protettore"},quickActions:[sword]};
+  const calls=[];
+  const f=fixture({card,attacker:{initiativeCard:card},featureRuntime:{applySpeciesHpTrait:async p=>{calls.push(p);return {};}}});
+  await f.controller.ready; await tick(); await openFeatures(f); await pickFeatureRow(f,"Mani guaritrici");
+  const button=f.$("pc-attack-launch-button");
+  const text=()=>textOf(f.$("pc-attack-launch"));
+  assert.match(text(),/su Aria/);
+  await f.select(["ghoul","imp"]);
+  await button.click(); await tick();
+  assert.equal(calls.length,0);
+  const ids=["ghoul"];
+  await f.select(ids);
+  assert.match(text(),/Ghoul/i);
+  ids[0]="imp";
+  await button.click(); await tick();
+  assert.equal(calls.length,0);
+  await f.select(["imp"]);
+  await button.click(); await tick();
+  assert.deepEqual(calls.map(p=>p.targetIds),[["imp"]]);
+});
+
+test("C3 · il Morso mantiene la dichiarazione anche su Mancato",async()=>{
+  const action={...sword,id:"species-weapon-specie-lucertoloide-morso",label:"Morso"};
+  const card={characterBuild:[{classId:"guerriero",level:5}],species:{id:"lucertoloide"},abilityModifiers:{con:2},quickActions:[action]};
+  const f=fixture({card,attacker:{initiativeCard:card},action,actionId:action.id,turnState:ownTurn});
+  await f.controller.ready; await f.select(["ghoul"]);
+  assert.equal(f.$("pc-attack-extras-section").hidden,false);
+  const id="specie-lucertoloide-fauci-fameliche";
+  const row=f.$("pc-attack-activations").querySelector('[data-activation-id="'+id+'"]');
+  const box=activationField(row,"on"); box.checked=true; await box.emit("change");
+  await f.outcome("miss").click();
+  await f.$("pc-attack-apply").click(); await tick();
+  assert.deepEqual(f.calls[0].activations,[{id}]);
+});
+
+test("C4 · a zero entrambe le alternative sono proposte senza spesa e spariscono al recupero",async()=>{
+  const card={characterBuild:[{classId:"barbaro",level:11}],species:{id:"mezzorco"},quickActions:[sword]};
+  const attacker={attitude:"pc",hp:0,initiativeCard:card,conditions:{version:2,instances:[{id:"r",condition:"Ira",type:"class-feature",effectId:"barbaro-ira"}]}};
+  const calls=[];
+  const f=fixture({card,attacker,featureRuntime:{applySpeciesHpTrait:async p=>{calls.push(p);}}});
+  await f.controller.ready; await tick();
+  const offer=f.$("pc-attack-hp-options");
+  assert.match(textOf(offer),/Ira Implacabile/);
+  assert.match(textOf(offer),/Tenacia implacabile/);
+  assert.equal(calls.length,0);
+  await offer.querySelectorAll("button").find(b=>/Tenacia/.test(b.textContent)).click();await tick();
+  assert.equal(calls.length,0);
+  await f.$("pc-attack-launch-button").click();await tick();
+  assert.equal(calls[0].featureId,"specie-mezzorco-tenacia-implacabile");
+  f.items[0].metadata[META].hp=1;
+  await f.itemsChanged();
+  assert.equal(offer.hidden,true);
+});
+
+test("C5 · il secondo danno invalida la bozza, si conferma solo la nuova anteprima",async()=>{
+  const card={characterBuild:[{classId:"guerriero",level:5}],species:{id:"hadozee"},quickActions:[sword]};
+  let amount=8;
+  const calls=[];
+  const featureRuntime={
+    previewSpeciesHpTrait:async()=>({revision:"d"+amount,lastDamage:{amount,entryId:"e"+amount,label:"Segreto GM"}}),
+    applySpeciesHpTrait:async params=>{calls.push(params);return {};},
+  };
+  const f=fixture({card,attacker:{initiativeCard:card,hp:32},featureRuntime,turnState:ownTurn});
+  await f.controller.ready; await tick(); await openFeatures(f); await pickFeatureRow(f,"Schivata hadozee");await tick();
+  const button=f.$("pc-attack-launch-button");
+  const area=f.$("pc-attack-launch");
+  const fill=async value=>{const input=area.querySelectorAll("input")[0];input.value=value;await input.emit("input");await tick();};
+  assert.match(textOf(area),/Cronologia.*8 danni/);
+  assert.doesNotMatch(textOf(area),/Segreto/);
+  await fill("6");assert.equal(button.disabled,false);
+  amount=4;
+  f.items[0].metadata[META].hp=28;
+  await f.itemsChanged();await tick();
+  assert.match(textOf(area),/Cronologia.*4 danni/);
+  assert.equal(button.disabled,true);
+  assert.equal(calls.length,0);
+  await fill("7");
+  await button.click();await tick();
+  assert.deepEqual(calls,[{sourceId:"aria",featureId:"specie-hadozee-schivata-hadozee",damage:4,value:7,expectedDamage:"d4"}]);
+});
+
+test("D1 · Esc conserva il privilegio, un cambio di turno scarta la casella, doppio clic esegue una volta",async()=>{
+  const card={characterBuild:[{classId:"guerriero",level:5}],species:{id:"shadar-kai"},quickActions:[sword]};
+  const calls=[],picks=[];
+  const f=fixture({card,attacker:{initiativeCard:card},turnState:{round:1,current:0,order:["aria","imp"]},
+    placeArea:p=>new Promise(resolve=>picks.push({p,resolve})),featureRuntime:{applySpeciesTeleport:async p=>calls.push(p)}});
+  await f.controller.ready; await tick(); await openFeatures(f); await pickFeatureRow(f,"Benedizione della Regina");
+  const button=f.$("pc-attack-launch-button");
+  const confirm={status:"confirmed",preview:{position:{x:100,y:50}}};
+  await button.click(); await tick();
+  assert.equal(picks.length,1);
+  assert.equal(picks[0].p.casterId,"aria");
+  picks[0].resolve({status:"cancelled"});await tick();
+  assert.equal(calls.length,0);
+  await button.click();await tick();
+  await f.turn({round:1,current:1,order:["aria","imp"]});
+  picks[1].resolve(confirm);await tick();
+  assert.equal(calls.length,0);
+  await button.click();await button.click();await tick();
+  picks[2].resolve(confirm);await tick();
+  assert.equal(calls.length,1);
+  assert.deepEqual(calls[0].position,confirm.preview.position);
+  assert.ok(Number.isInteger(calls[0].sceneEpoch));
+});
+
+test("D5 · l’avviso di iniziativa porta alla conferma e si ritira quando cambia il tiro",async()=>{
+  const id="guerriero-samurai-spirito-instancabile";
+  const card={characterBuild:[{classId:"guerriero",level:15,subclassId:"guerriero-samurai"}],quickActions:[sword]};
+  const f=fixture({card,attacker:{initiativeCard:card,initiative:12,
+    classFeatureState:{resources:{"guerriero-samurai-spirito-combattivo-usi":{current:0}}},
+    pcAttackState:{initiativeRecovery:{revision:"one",eligible:[id],value:12}}}});
+  await f.controller.ready;await tick();
+  const box=f.$("pc-attack-hp-options");
+  assert.match(textOf(box),/Spirito Instancabile/i);
+  await box.querySelectorAll("button")[0].click();await tick();
+  const apply=f.$("pc-attack-launch-button");
+  assert.equal(apply.disabled,true);
+  const check=f.$("pc-attack-launch").querySelectorAll("input")[0];
+  check.checked=true;await check.emit("change");await tick();
+  assert.equal(apply.disabled,false);
+  f.items[0].metadata[META].pcAttackState={initiativeRecovery:{revision:"two",eligible:[]}};
+  await f.itemsChanged();
+  assert.equal(box.hidden,true);
+  assert.equal(apply.disabled,true);
+});
+
+test("D6 · il solo cambio di possesso del pegno aggiorna la scelta",async()=>{
+  const id="ladro-fantasma-cammino-fantasma";
+  const card={characterBuild:[{classId:"ladro",level:13,subclassId:"ladro-fantasma"}],quickActions:[sword]};
+  const f=fixture({card,attacker:{initiativeCard:card,phantomTrinkets:[{id:"one",spirit:"Eco",carried:true}],
+    classFeatureState:{resources:{[id+"-usi"]:{current:0}}}}});
+  await f.controller.ready;await tick();await openFeatures(f);await pickFeatureRow(f,"Cammino Fantasma");
+  await f.itemsChanged();
+  const text=()=>textOf(f.$("pc-attack-launch"));
+  assert.match(text(),/Eco/);
+  assert.doesNotMatch(text(),/Eco · distante/);
+  f.items[0].metadata[META].phantomTrinkets[0].carried=false;
+  await f.itemsChanged();
+  assert.match(text(),/Eco · distante/);
+});
+
+test("D4 · avviso dopo Registra, poi Annulla impedisce di intervenire sul colpo annullato",async()=>{
+  const {PROTECT}=await import("../src/warlockLinks.js");
+  const {INVOCATIONS,PACT}=await import("../src/warlockOptions.js");
+  const card={characterBuild:[{classId:"warlock",level:12}],classFeaturesConfigured:true,
+    enabledClassFeatureIds:[INVOCATIONS,PROTECT,PACT,PACT+"-patto-del-tomo"],
+    spellbook:{pact:{protected:["Ghoul"],links:[{field:"protected",name:"Ghoul",id:"ghoul"}]}}};
+  const f=fixture({withPrompt:true,metas:{imp:{attitude:"pc",initiativeCard:card}},turnState:{round:2,order:["aria","ghoul","imp"],current:0}});
+  const register=f.runtime.executePcAttack;
+  f.runtime.executePcAttack=async request=>{
+    const result=await register(request);
+    f.items[0].metadata[META].pcAttackState={lastAttack:{attackInstanceId:request.attackInstanceId,targetId:"ghoul"}};
+    f.items[1].metadata[META].hp=0;
+    return {...result,attackInstanceId:request.attackInstanceId,hpChange:{before:30,after:0,hpMax:30}};
+  };
+  await f.controller.ready;await f.select(["ghoul"]);
+  await f.outcome("hit").click();await typeAmounts(f,["15","15"]);
+  await f.$("pc-attack-apply").click();await tick();
+  const box=f.$("pc-attack-reaction-prompt");
+  assert.equal(f.calls.length,1);
+  assert.match(textOf(box),/Dono del Protettore/);
+  assert.equal(box.hidden,false);
+  await f.$("pc-attack-undo").click();await tick();
+  assert.equal(box.hidden,true);
+});
+
+test("D1 · una scheda sostituita durante la scelta non riceve il teletrasporto",async()=>{
+  const card={characterBuild:[{classId:"guerriero",level:5}],species:{id:"shadar-kai"},quickActions:[sword]};
+  let finish;
+  const calls=[];
+  const f=fixture({card,attacker:{initiativeCard:card},placeArea:()=>new Promise(resolve=>{finish=resolve;}),
+    featureRuntime:{applySpeciesTeleport:async p=>calls.push(p)}});
+  await f.controller.ready;await tick();await openFeatures(f);await pickFeatureRow(f,"Benedizione della Regina");
+  await f.$("pc-attack-launch-button").click();await tick();
+  f.items[0].metadata[META].initiativeCard={...card,actorProfileId:"another"};
+  finish({status:"confirmed",preview:{position:{x:25,y:100}}});await tick();
+  assert.equal(calls.length,0);
+  assert.match(textOf(f.$("pc-attack-status")),/Personaggio cambiato/);
+});
+
+test("E3 · l’elenco non dipende dalla selezione sulla mappa, ma richiede lo stesso Impeto",async()=>{
+  const {WILD_SURGE:id}=await import("../src/barbarianWild.js");
+  const card={characterBuild:[{classId:"barbaro",level:10,subclassId:"barbaro-cammino-della-magia-selvaggia"}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[id,"barbaro-ira"],quickActions:[sword]};
+  const surge={featureId:id,instanceId:"live",choiceId:"8",sourceId:"aria",startedRound:1,startedTurnKey:"1:0:aria"};
+  const calls=[];
+  const f=fixture({card,attacker:{initiativeCard:card,classFeatureState:{instances:[{...surge}]}},turnState:ownTurn,
+    featureState:{active:{[id]:[surge]}},featureRuntime:{
+      wildSavePreview:async()=>({turnKey:"1:0:aria",choice:"8",initial:true,targets:[{id:"ghoul",name:"Ghoul"}]}),
+      resolveWildSave:async p=>calls.push(p)}});
+  await f.controller.ready;await tick();await openFeatures(f);await pickFeatureRow(f,"Impeto Selvaggio");
+  const button=f.$("pc-attack-launch-button");
+  const choose=async(i,v)=>{const s=f.$("pc-attack-launch").querySelectorAll("select")[i];s.value=v;await s.emit("change");await tick();};
+  await choose(0,"save:live");await button.click();await tick();
+  assert.equal(button.textContent,"Risolvi TS");
+  await choose(1,"passed");await f.select(["imp"]);
+  assert.equal(button.textContent,"Risolvi TS");
+  f.items[0].metadata[META].classFeatureState.instances[0].instanceId="other";
+  await button.click();await tick();
+  assert.equal(calls.length,0);
+  assert.match(textOf(f.$("pc-attack-status")),/sostituito/);
+});
+
+test("E4 · ripetere una scansione aggiorna solo il rapporto del GM",async()=>{
+  const id="paladino-percezione-del-divino";
+  const card={characterBuild:[{classId:"paladino",level:3}],abilityModifiers:{cha:2},quickActions:[sword]};
+  const active={featureId:id,instanceId:"live",sourceId:"aria",startedRound:1};
+  const calls=[];
+  const f=fixture({card,attacker:{initiativeCard:card,classFeatureState:{instances:[active]}},turnState:ownTurn,
+    featureState:{active:{[id]:[active]}},featureRuntime:{
+      divineSenseReport:async(...args)=>{calls.push(args);return calls.length===1?["immondo · 3 a destra"]:[];}}});
+  await f.controller.ready;await tick();await openFeatures(f);await pickFeatureRow(f,"Percezione del Divino");
+  const button=f.$("pc-attack-launch-button");
+  const row=()=>textOf(f.$("pc-attack-launch"));
+  const field=f.$("pc-attack-launch").querySelectorAll("select")[0];
+  field.value="scan:live";await field.emit("change");await tick();
+  await button.click();await tick();
+  assert.match(row(),/immondo/);
+  await button.click();await tick();
+  assert.match(row(),/Nessuna presenza/);
+  assert.doesNotMatch(row(),/immondo/);
+  assert.deepEqual(calls,[["aria","live"],["aria","live"]]);
+  assert.equal(f.calls.length,0);
+});
+
+test("E · perdere il ruolo GM ritira l’anteprima anche se arriva in ritardo",async()=>{
+  const {STORM_AURA:id}=await import("../src/stormHerald.js");
+  const card={characterBuild:[{classId:"barbaro",level:10,subclassId:"barbaro-cammino-dell-araldo-della-tempesta"}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[id,id+"-mare","barbaro-ira"],quickActions:[sword]};
+  const active={featureId:id,instanceId:"live",choiceId:"mare",sourceId:"aria",startedRound:1};
+  for(const late of [false,true]) {
+    let finish;
+    const f=fixture({card,attacker:{initiativeCard:card,classFeatureState:{instances:[active]}},turnState:ownTurn,
+      featureState:{active:{[id]:[active]}},featureRuntime:{
+        stormPulsePreview:()=>new Promise(resolve=>{finish=resolve;})}});
+    await f.controller.ready;await tick();await openFeatures(f);await pickFeatureRow(f,"Aura Tempestosa");
+    const box=f.$("pc-attack-launch"),field=box.querySelectorAll("select")[0];
+    field.value="pulse:live";await field.emit("change");await tick();
+    await f.$("pc-attack-launch-button").click();await tick();
+    if(late) await f.demote();
+    finish({turnKey:"1:0:aria",choice:"mare",initial:true,dice:1,targets:[{id:"ghoul",name:"Segreto"}]});
+    await tick();
+    if(!late) {
+      assert.match(textOf(box),/Segreto/);
+      await f.demote();
+    }
+    assert.doesNotMatch(textOf(box),/Segreto/);
+  }
+});
+
+test("E2 · la riga della Tundra non richiede una reazione",async()=>{
+  const {STORM_AURA:aura,STORM_FURY:id}=await import("../src/stormHerald.js");
+  const card={characterBuild:[{classId:"barbaro",level:15,subclassId:"barbaro-cammino-dell-araldo-della-tempesta"}],
+    classFeaturesConfigured:true,enabledClassFeatureIds:[id,aura,aura+"-tundra","barbaro-ira"],quickActions:[sword]};
+  const f=fixture({card,attacker:{initiativeCard:card},turnState:ownTurn,
+    featureState:{active:{[aura]:[{instanceId:"live",choiceId:"tundra"}]}}});
+  await f.controller.ready;await tick();await openFeatures(f);await pickFeatureRow(f,"Tempesta Furibonda");
+  const row=f.$("pc-attack-picker-list").querySelector('[aria-pressed="true"]');
+  assert.doesNotMatch(textOf(row),/Reazione/i);
+  assert.match(textOf(row),/attivazione/i);
+});
+
+test("F1 · se la capacità è sparita non apre una scheda e non cambia la selezione",async()=>{
+  const id="barbaro-campione-primordiale";
+  const card={characterBuild:[{classId:"barbaro",level:20}],quickActions:[sword]};
+  const f=fixture({card,attacker:{initiativeCard:card}});
+  await f.controller.ready;await tick();await openFeatures(f);await pickFeatureRow(f,"Campione Primordiale");
+  await f.select(["ghoul"]);
+  const before=sheetOpened.length;
+  f.items[0].metadata[META].initiativeCard={...card,characterBuild:[]};
+  await f.$("pc-attack-launch-button").click();await tick();
+  assert.equal(sheetOpened.length,before);
+  assert.match(textOf(f.$("pc-attack-status")),/non più disponibile/);
+  assert.equal(f.calls.length,0);
+  f.controller.destroy();
+});
+
+test("F1 · cambio voce mentre la scheda è in apertura, la nuova capacità resta utilizzabile",async()=>{
+  const card={characterBuild:[{classId:"barbaro",level:20}],quickActions:[sword]};
+  const f=fixture({card,attacker:{initiativeCard:card}});
+  await f.controller.ready;await tick();await openFeatures(f);await pickFeatureRow(f,"Campione Primordiale");
+  let release;
+  const read=f.api.scene.items.getItems;
+  f.api.scene.items.getItems=ids=>new Promise(resolve=>{release=()=>resolve(read(ids));});
+  const before=sheetOpened.length;
+  const click=f.$("pc-attack-launch-button").click();
+  await tick();await pickFeatureRow(f,"Ira");
+  release();await click;await tick();
+  assert.equal(sheetOpened.length,before);
+  assert.equal(f.$("pc-attack-launch-button").disabled,false);
+  f.controller.destroy();
+});
+
+test("F1 · cambiare l’unica arma vincolata aggiorna Richiama",async()=>{
+  const card={characterBuild:[{classId:"guerriero",level:3,subclassId:"guerriero-cavaliere-mistico"}],
+    quickActions:[{...sword,bondedWeapon:true}]};
+  const f=fixture({card,attacker:{initiativeCard:card}});
+  await f.controller.ready;await tick();await openFeatures(f);await pickFeatureRow(f,"Arma Vincolata");
+  const selected=()=>f.$("pc-attack-launch").querySelector("select").value;
+  assert.equal(selected(),sword.id);
+  f.items[0].metadata[META].initiativeCard.quickActions=[{...sword,id:"altra",label:"Pugnale",bondedWeapon:true}];
+  await f.itemsChanged();await tick();
+  assert.equal(selected(),"altra");
+  f.controller.destroy();
 });
