@@ -16,14 +16,14 @@ const HPTEXT_META_FLAG = `${ID}/hptext`;  // text item: { targetId }
 
 /* ========= Parametri estetici/posizionamento ========= */
 // Barra “mini”: sottile, centrata, sotto al bordo, con lieve sovrapposizione
-export const OVERLAP_FRAC     = 0.12; // quanto “entra” nel token (in % dell’altezza)
-export const GAP_FRAC         = 0.02; // piccolo distacco verso il basso
+export const OVERLAP_FRAC     = 0.18; // quanto “entra” nel token (in % dell’altezza)
+export const GAP_FRAC         = 0.015; // piccolo distacco verso il basso
 export const BAR_INSET        = 2;
 export const BAR_BG_COLOR     = "#0f172a";
 export const BAR_BG_OPACITY   = 0.82;
 export const BAR_BORDER_COLOR = "rgba(255,255,255,0.34)";
 export const BAR_FILL_OPACITY = 0.96;
-export const HP_TEXT_FONT_SIZE = 10;
+export const HP_TEXT_FONT_SIZE = 13;
 const HP_WIDGET_RECOVERY_DELAY_MS = 500;
 let   IS_GM            = false;
 
@@ -304,11 +304,11 @@ export function computeBarSizeByToken(bbox){
   const W = bbox.width;
   const H = bbox.height;
 
-  // Larghezza = 80% della larghezza del token
-  const barW = Math.round(W * 0.80);
+  // Larghezza = 92% della larghezza del token (copre le caselle del token)
+  const barW = Math.round(W * 0.92);
 
-  // Spessore compatto a pillola: clamp 14..20 px
-  const barH = Math.round(Math.max(14, Math.min(20, H * 0.095)));
+  // Altezza leggibile e proporzionata alla taglia del token (20..30 px)
+  const barH = Math.round(Math.max(20, Math.min(30, H * 0.135)));
 
   return { barW, barH };
 }
