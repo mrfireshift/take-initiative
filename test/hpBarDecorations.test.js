@@ -86,7 +86,7 @@ test("L6-6: the bar's look: its height and number times size, its opacities, abo
   const big = byId(hpBarDecorationsOf(token({ hp: 15, hpMax: 20, attitude: "pc" }), bounds, policy, { size: 1.5, opacity: 0.5, place: "above" }));
   assert.equal(big.bg.width, plain.bg.width, "as wide as the token, as before");
   assert.equal(big.bg.height, Math.round(plain.bg.height * 1.5));
-  assert.equal(big.text.fontSize, 18);
+  assert.equal(big.text.fontSize, Math.round(plain.text.fontSize * 1.5));
   assert.ok(big.bg.offset.y + big.bg.height < 0, "above the token's centre");
   // The recorder keeps the builders' values on top: the look's opacity lands in style (1 × 0.5).
   assert.equal(big.bg.style.fillOpacity, 0.5);

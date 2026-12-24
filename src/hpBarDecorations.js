@@ -103,7 +103,7 @@ export function hpBarDecorationsOf(token, bounds, policy, look = { size: 1, opac
     ...decoration(buildText()
       .plainText(text)
       .textType("PLAIN")
-      .fontFamily('"Helvetica Neue", Helvetica, Arial, sans-serif')
+      .fontFamily('"Figtree", "Segoe UI", system-ui, sans-serif')
       .fontSize(fontSize)
       .fontWeight(700)
       .lineHeight(1)
