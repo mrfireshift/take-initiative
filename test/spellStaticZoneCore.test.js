@@ -278,3 +278,41 @@ test("una zona target-scoped ignora le altre creature nella sagoma", () => {
     targetIds: ["target", "bystander"],
   }), ["target"]);
 });
+
+test("staticSpellZoneMetadata conserva il solido 3D quando presente", () => {
+  const column = staticSpellZoneMetadata({
+    instanceId: "moonbeam-1",
+    ruleId: "moonbeam:cast",
+    spellId: "moonbeam",
+    casterId: "caster",
+    solid: { kind: "column", squares: 8 },
+  });
+  assert.deepEqual(column.solid, { kind: "column", squares: 8 });
+
+  const sphere = staticSpellZoneMetadata({
+    instanceId: "darkness-1",
+    ruleId: "darkness:cast",
+    spellId: "darkness",
+    casterId: "caster",
+    solid: { kind: "sphere" },
+  });
+  assert.deepEqual(sphere.solid, { kind: "sphere" });
+
+  const cube = staticSpellZoneMetadata({
+    instanceId: "web-1",
+    ruleId: "web:cast",
+    spellId: "web",
+    casterId: "caster",
+    solid: { kind: "column", squares: null },
+  });
+  assert.deepEqual(cube.solid, { kind: "column", squares: null });
+
+  const flat = staticSpellZoneMetadata({
+    instanceId: "spike-1",
+    ruleId: "spike-growth:cast",
+    spellId: "spike-growth",
+    casterId: "caster",
+    solid: null,
+  });
+  assert.equal("solid" in flat, false);
+});

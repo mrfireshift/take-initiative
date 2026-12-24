@@ -155,6 +155,7 @@ export function staticSpellZoneMetadata({
   followCaster = false,
   casterOrigin = null,
   zoneOrigin = null,
+  solid = null,
 } = {}) {
   const metadata = {
     version: 1,
@@ -178,6 +179,17 @@ export function staticSpellZoneMetadata({
     if (normalizedCasterOrigin) metadata.casterOrigin = normalizedCasterOrigin;
     const normalizedZoneOrigin = point(zoneOrigin);
     if (normalizedZoneOrigin) metadata.zoneOrigin = normalizedZoneOrigin;
+  }
+  if (solid && typeof solid === "object") {
+    if (solid.kind === "sphere") {
+      metadata.solid = { kind: "sphere" };
+    } else if (solid.kind === "column") {
+      const squares = Number(solid.squares);
+      metadata.solid = {
+        kind: "column",
+        squares: Number.isFinite(squares) && squares > 0 ? squares : null,
+      };
+    }
   }
   return metadata;
 }

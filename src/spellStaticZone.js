@@ -41,7 +41,7 @@ import {
   translatedZoneArea,
   translatedZoneTriggerAreas,
 } from "./spellStaticZoneCore.js";
-import { areaCentreHeight } from "./areaHeightCore.js";
+import { areaCentreHeight, areaSolid } from "./areaHeightCore.js";
 import { readAbsoluteElevation } from "./distance3d.js";
 import { floorBaseOf } from "./floorHeightCore.js";
 import { floors, onFloorsChange, spatial } from "#platform";
@@ -935,6 +935,7 @@ export function buildStaticSpellZoneItems({
     followCaster,
     casterOrigin,
     ...(followCaster === true ? { zoneOrigin: { x: 0, y: 0 } } : {}),
+    solid: areaSolid({ rule, type }),
   });
   const rootAreaMetadata = {
     version: 2,
