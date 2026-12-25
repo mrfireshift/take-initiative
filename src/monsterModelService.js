@@ -88,6 +88,22 @@ export async function mountMonsterModelService() {
     provide("sheetLinks", async request => {
       if (!sheetLinks() || await OBR.player.getRole().catch(() => "") !== "GM") return null;
       try {
+        if (request?.type === "edit") {
+          const {mode,id,hit} = request;
+          if (!["new","edit","variant","book"].includes(mode)) return null;
+          if (mode === "book" && hit?.source !== "book") return null;
+          const row = mode === "new" ? null : mode === "book" ? await (await search()).resolveHit(hit) : await api.resolveModel(id);
+          if (!row && mode !== "new") return {status:mode === "book" ? "expired" : "missing"};
+          if (mode === "book") {
+            const previous = await store.getPersisted(row.key);
+            if (previous) {
+              const {modelVersion} = await import("./linkedMonsterModel.js");
+              return {status:"conflict",current:modelVersion(previous)};
+            }
+          }
+          const {editModel} = await import("./monsterModelEditor.js");
+          return await editModel({mode,row});
+        }
         if (request?.type === "search") {
           const index = await search();
           const page = await index.searchSheets(request.query,request.cursor,request.limit);

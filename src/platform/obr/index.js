@@ -351,3 +351,7 @@ export function monsterPlacementRequest() {
 export function monsterTokenImage() {
   return { url: new URL("/tokens/monster.svg", String(globalThis.location?.origin || "http://localhost")).href, width: 256, height: 256, mime: "image/svg+xml" };
 }
+
+// No host-initiated editor on Owlbear. It opens the local editor directly.
+export async function beginSheetEditor() { return null; }
+export function claimSheetEditor() { return null; }

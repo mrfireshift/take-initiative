@@ -602,6 +602,14 @@
           <button id="sheetImportApply" class="quick-action-add" type="button">Applica al modulo</button>
         </div>
       </section>
+      <section id="modelIdentity" class="sheet-import" hidden>
+        <label for="modelName" class="section-title">Nome del modello</label>
+        <input id="modelName" type="text" maxlength="120" placeholder="Es. Guardia del porto" />
+        <label for="modelHp" class="section-title">PF massimi di base</label>
+        <input id="modelHp" type="number" min="1" max="9999" step="1" placeholder="Facoltativi" />
+        <div id="modelDestination" role="status"></div>
+        <button id="modelVariant" class="quick-action-add" type="button" hidden>Crea variante…</button>
+      </section>
       <div id="statsEditPane" class="edit-pane">
         <div class="form-grid">
           <label>Classe Armatura<input id="armorClassInput" type="number" min="0" max="99" /></label>

@@ -789,3 +789,43 @@ export function monsterTokenImage(name = "") {
     + `<text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="96" font-weight="700" fill="#fff">${escaped}</text></svg>`;
   return { url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, width: 256, height: 256, mime: "image/svg+xml" };
 }
+
+// An editor ticket belongs only to this GM window. It never goes to the room,
+// server, extension messages, URL payloads or browser storage.
+const editorEvent = ticket => "take-initiative-vtt/editor/" + ticket;
+export async function beginSheetEditor(initial, open) {
+  if (!sheetLinks()) return null;
+  const ticket = crypto.randomUUID();
+  const target = window.top;
+  let finish;
+  const done = new Promise(resolve => {finish = resolve;});
+  let timer;
+  const claim = event => {
+    clearTimeout(timer);
+    event.detail.receive(structuredClone(initial),result => finish(structuredClone(result)));
+  };
+  const cancel = () => finish(null);
+  target.addEventListener(editorEvent(ticket),claim,{once:true});
+  window.addEventListener("pagehide",cancel,{once:true});
+  try {
+    timer = setTimeout(cancel,30000);
+    await open(ticket);
+    return await done;
+  } finally {
+    clearTimeout(timer);
+    target.removeEventListener(editorEvent(ticket),claim);
+    window.removeEventListener("pagehide",cancel);
+  }
+}
+
+export function claimSheetEditor(ticket) {
+  if (!sheetLinks() || !ticket) return null;
+  let session = null;
+  window.top.dispatchEvent(new CustomEvent(editorEvent(ticket),{detail:{
+    receive(initial,finish) {
+      session = {initial,finish};
+      window.addEventListener("pagehide",()=>finish(null),{once:true});
+    },
+  }}));
+  return session;
+}
