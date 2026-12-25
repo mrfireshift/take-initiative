@@ -63,11 +63,14 @@ const PREPARE_MS = 350;
 const HUSH_FADE_MS = 100;
 // VFX-D3 (a): brief clean fade when Undo removes a cast's visuals, without playing an end/outro clip.
 const UNDO_FADE_MS = 120;
+// Smooth fade-out when a spell or concentration ends without an explicit end/outro clip.
+const DEFAULT_END_FADE_MS = 400;
 const TRANSIENT_CLEANUP_MARGIN_MS = 120;
 const TRANSIENT_SWEEP_INTERVAL_MS = 1000;
 const renderedEvents = new Set();
 const pendingTimers = new Set();
 const activeLocalVideoIds = new Set();
+const fadingOutLocalIds = new Set();
 const bondSubscriptions = new Map();
 const transientVisualExpiries = new Map();
 const pendingLifecycleTimers = new Map();
@@ -97,6 +100,7 @@ function resetRendererStateForSceneUnload() {
   for (const stop of bondSubscriptions.values()) stop?.();
   bondSubscriptions.clear();
   activeLocalVideoIds.clear();
+  fadingOutLocalIds.clear();
   startedLifecycles.clear();
   endedLifecycles.clear();
   endedLifecycleTargets.clear();
@@ -324,6 +328,7 @@ async function deleteLocalItem(itemId, sceneEpoch = null) {
   );
   if (targetEpoch != null && !isCurrentSceneEpoch(targetEpoch)) {
     activeLocalVideoIds.delete(normalized);
+    fadingOutLocalIds.delete(normalized);
     transientVisualExpiries.delete(normalized);
     for (const [lifecycleId, entries] of activeLifecycleVisuals) {
       const remaining = entries.filter((entry) => entry.itemId !== normalized);
@@ -339,6 +344,7 @@ async function deleteLocalItem(itemId, sceneEpoch = null) {
     return false;
   }
   activeLocalVideoIds.delete(normalized);
+  fadingOutLocalIds.delete(normalized);
   transientVisualExpiries.delete(normalized);
   for (const [lifecycleId, entries] of activeLifecycleVisuals) {
     const remaining = entries.filter((entry) => entry.itemId !== normalized);
@@ -437,6 +443,10 @@ function reactTo(event, layer, plan, playAt, duration, loop) {
 
 // Without a host clock only the local overlay changes. Never edit a scene token.
 function fadeLocalField(itemId, duration, epoch, out = false) {
+  if (out) {
+    if (fadingOutLocalIds.has(itemId)) return;
+    fadingOutLocalIds.add(itemId);
+  }
   const start = Date.now();
   const step = async () => {
     if (!activeLocalVideoIds.has(itemId) || (epoch != null && !isCurrentSceneEpoch(epoch))) return;
@@ -628,12 +638,14 @@ async function renderEvent(event) {
       layers = layers.filter((layer) => burning.some((entry) => (layer.ember == null || entry.ember === layer.ember)
         && (layer.targetId ? entry.targetId === layer.targetId : entry.anchor === layer.anchor)));
     }
-    const clear = () => clearLifecycleVisuals(
+    const clear = (defaultFadeMs = 0) => clearLifecycleVisuals(
       lifecycleId,
       event.targetIds,
       event.partial === true,
       event.casterId,
       event.sceneEpoch,
+      null,
+      defaultFadeMs,
     );
     if (layers.length > 0) {
       // Keep the outgoing loop and the catalog outro on screen together for
@@ -643,13 +655,12 @@ async function renderEvent(event) {
       // On the host's clock a single loop fades under its end clip from the first frame: held longer, the two add up.
       const score = directionFor(event.spellId);
       const now = clockNow();
-      if ((score?.single || score?.endsUnder) && now !== null) scheduleIndependent(clear, event.startAt ? Math.max(0, event.startAt - now) : 0);
-      else scheduleIndependent(clear, OUTRO_CROSSFADE_MS);
+      if ((score?.single || score?.endsUnder) && now !== null) scheduleIndependent(() => clear(0), event.startAt ? Math.max(0, event.startAt - now) : 0);
+      else scheduleIndependent(() => clear(0), OUTRO_CROSSFADE_MS);
     } else {
-      // Match Embers semantics: persistent visuals without an explicit
-      // onDestroy/end visual simply disappear when their lifecycle ends.
-      // Do not synthesize a generic fallback outro.
-      await clear();
+      // Persistent visuals without an explicit end/outro clip fade out smoothly
+      // instead of disappearing abruptly (while respecting any per-clip fadeOutMs).
+      await clear(DEFAULT_END_FADE_MS);
     }
   } else {
     if (
@@ -794,8 +805,12 @@ function leave(entry, fadeMs = entry.fadeOutMs || 200) {
   if (entry.leaving) return;
   entry.leaving = true;
   const go = () => {
-    fadeLocalField(entry.itemId, fadeMs, entry.sceneEpoch, true);
-    scheduleIndependent(() => deleteLocalItem(entry.itemId, entry.sceneEpoch), fadeMs);
+    if (fadeMs > 0 && typeof OBR.scene.local?.updateItems === "function" && activeLocalVideoIds.has(entry.itemId)) {
+      fadeLocalField(entry.itemId, fadeMs, entry.sceneEpoch, true);
+      scheduleIndependent(() => deleteLocalItem(entry.itemId, entry.sceneEpoch), fadeMs);
+    } else {
+      void deleteLocalItem(entry.itemId, entry.sceneEpoch);
+    }
   };
   if (!entry.outro) return go();
   const now = clockNow(), lead = now === null ? 0 : PREPARE_MS;
@@ -846,6 +861,7 @@ async function clearLifecycleVisuals(
   casterId = "",
   sceneEpoch = null,
   fadeMs = null,
+  defaultFadeMs = 0,
 ) {
   const normalizedLifecycleId = String(lifecycleId || "").trim();
   if (!normalizedLifecycleId) return;
@@ -898,12 +914,16 @@ async function clearLifecycleVisuals(
     if (itemId && !gone.has(itemId)) remove.push(itemId);
   }
   const uniqueRemoveIds = [...new Set(remove)];
+  const canFade = typeof OBR.scene.local?.updateItems === "function";
   if (uniqueRemoveIds.length) {
     await Promise.all(uniqueRemoveIds.map(async itemId => {
-      const fade = fadeMs ?? entries.find(entry => entry.itemId === itemId)?.fadeOutMs;
-      if (fade && activeLocalVideoIds.has(itemId)) {
-        fadeLocalField(itemId, fade, sceneEpoch, true);
-        scheduleIndependent(() => deleteLocalItem(itemId, sceneEpoch), fade);
+      const entryFade = entries.find(entry => entry.itemId === itemId)?.fadeOutMs;
+      const fade = fadeMs ?? (entryFade > 0 ? entryFade : defaultFadeMs);
+      if (fade > 0 && canFade && activeLocalVideoIds.has(itemId)) {
+        if (!fadingOutLocalIds.has(itemId)) {
+          fadeLocalField(itemId, fade, sceneEpoch, true);
+          scheduleIndependent(() => deleteLocalItem(itemId, sceneEpoch), fade);
+        }
       } else await deleteLocalItem(itemId, sceneEpoch);
     }));
   }
@@ -1006,8 +1026,9 @@ function unlockRestoredLifecycle(lifecycleId, targetIds = [], partial = false) {
   }
   startedLifecycles.delete(normalizedLifecycleId);
   const rehydratePrefix = `embers-matched:rehydrate:${normalizedLifecycleId}:`;
+  const endPrefix = `embers-matched:${normalizedLifecycleId}:end`;
   for (const key of [...renderedEvents]) {
-    if (key.startsWith(rehydratePrefix)) renderedEvents.delete(key);
+    if (key.startsWith(rehydratePrefix) || key.startsWith(endPrefix)) renderedEvents.delete(key);
   }
 }
 
@@ -1037,7 +1058,18 @@ async function applyUndoVisualReconciliation(event) {
   for (const entry of restored) {
     unlockRestoredLifecycle(entry?.lifecycleId, entry?.targetIds, entry?.partial === true);
     const id = String(entry?.lifecycleId || "").trim();
-    if (id) pendingUndoRehydrations.set(id, Date.now() + PENDING_UNDO_REHYDRATION_TTL_MS);
+    if (id) {
+      pendingUndoRehydrations.set(id, Date.now() + PENDING_UNDO_REHYDRATION_TTL_MS);
+      // If Undo happened while the previous loop was still fading out, drop the dying item
+      // immediately so the restored loop rehydrates cleanly without overlap.
+      if (fadingOutLocalIds.size > 0) {
+        const dying = await OBR.scene.local.getItems((item) => (
+          fadingOutLocalIds.has(item?.id)
+          && String(item?.metadata?.[LOCAL_META]?.lifecycleId || "").trim() === id
+        )).catch(() => []);
+        for (const item of dying) await deleteLocalItem(item.id, event.sceneEpoch);
+      }
+    }
   }
   if (event.rehydrate || restored.length || removed.length) {
     undoRehydrationSeq += 1;
@@ -1737,7 +1769,8 @@ export async function rehydratePersistentVisuals() {
       OBR.scene.local.getItems((item) => !!item?.metadata?.[LOCAL_META]).catch(() => []),
     ]);
     if (!isCurrentSceneEpoch(sceneEpoch)) return { rendered: 0, reason: "stale-scene-epoch" };
-    const shownLifecycles = new Set(localItems
+    const liveLocalItems = localItems.filter((item) => !fadingOutLocalIds.has(item?.id));
+    const shownLifecycles = new Set(liveLocalItems
       .map((item) => String(item?.metadata?.[LOCAL_META]?.lifecycleId || "").trim())
       .filter(Boolean));
     const lifecycles = activeMatchedVisualLifecycles(items, {
@@ -1747,7 +1780,7 @@ export async function rehydratePersistentVisuals() {
       zoneMetaKey: SPELL_STATIC_ZONE_META_KEY,
     });
     const singleKey = (id, targetId) => directionFor(id)?.single ? `${id}:${targetId}` : "";
-    const shownSingles = new Set(localItems.map((item) => item.metadata[LOCAL_META])
+    const shownSingles = new Set(liveLocalItems.map((item) => item.metadata[LOCAL_META])
       .filter((data) => data.mode !== "end").map((data) => singleKey(data.spellId, data.targetId)).filter(Boolean));
     let rendered = 0;
     for (const lifecycle of lifecycles) {
@@ -1819,12 +1852,12 @@ function pruneDetachedLayers(items) {
         if (clockNow() === null) leave(entry);
         else if (!entry.thrown) { entry.thrown = true; scheduleIndependent(() => leave(entry), PREPARE_MS); }
       }
-      if (entry.lightOwner) {
+      if (entry.lightOwner && !entry.leaving) {
         const source = items.find(t => t.id === entry.lightOwner)?.metadata?.["com.thebigpicture.initiative/lightVisual"];
         const active = items.find(t => t.id === entry.lightOwner)?.metadata?.["com.thebigpicture.initiative/meta"]?.["com.thebigpicture.initiative/spells"];
         if (!active?.some(s => s.instanceId === entry.lightInstance) || source?.instanceId !== entry.lightInstance || source.covered || source.targetId !== entry.targetId
             || !items.some(t => t.id === entry.targetId && t.visible !== false)) {
-          void deleteLocalItem(entry.itemId, entry.sceneEpoch);
+          leave(entry, entry.fadeOutMs || DEFAULT_END_FADE_MS);
         }
       }
       if (entry.heldId && !entry.leaving && !activeHeld(items.find(t => t.id === entry.heldId), entry.held)) {
@@ -1838,7 +1871,7 @@ function pruneDetachedLayers(items) {
       }
       if ((entry.zoneId && !items.some(t => t.id === entry.zoneId && !t.metadata?.["com.thebigpicture.initiative/spellSource"]?.covered))
           || (entry.reductionId && !activeHarm(items.find(t => t.id === entry.reductionId)))) {
-        void deleteLocalItem(entry.itemId, entry.sceneEpoch);
+        leave(entry, entry.fadeOutMs || DEFAULT_END_FADE_MS);
       }
     }
   }

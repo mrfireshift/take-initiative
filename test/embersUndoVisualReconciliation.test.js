@@ -452,3 +452,96 @@ test("VFX-D3: Spirit Guardians -> break concentration -> Undo restores persisten
 
   await unmountEmbersMatchedVisualRenderer();
 });
+
+test("End without explicit outro fades opacity smoothly to 0 and Undo mid-fade still restores cleanly", async () => {
+  local.items = [];
+  local.added = [];
+  local.deleted = [];
+  local.broadcasts = [];
+  const opacitySteps = [];
+  sdkStub.scene.local.updateItems = async (ids, updater) => {
+    const idSet = new Set(ids);
+    const matched = local.items.filter((item) => idSet.has(item.id));
+    await updater(matched);
+    for (const item of matched) {
+      if (typeof item.opacity === "number") opacitySteps.push(item.opacity);
+    }
+  };
+  try {
+    const sgSpell = {
+      id: "sg-fade-entry",
+      name: "Guardiani Spirituali",
+      spellId: "spirit-guardians",
+      instanceId: "sg-fade-1",
+      casterId: "cleric",
+      conc: true,
+      castContext: { slotLevel: 3, choice: "radiant", mobileAura: true },
+    };
+    const sgConc = {
+      "guardiani spirituali": {
+        name: "Guardiani Spirituali",
+        spellId: "spirit-guardians",
+        instanceId: "sg-fade-1",
+        targets: ["cleric"],
+      },
+    };
+    sceneItems = [
+      { id: "cleric", name: "Gunter", visible: true, position: { x: 300, y: 300 }, metadata: { [META]: {
+        [`${ID}/spells`]: [sgSpell],
+        [`${ID}/concentration`]: sgConc,
+      } } },
+    ];
+
+    mountEmbersMatchedVisualRenderer();
+    await rehydratePersistentVisuals();
+    await sleep(40);
+    assert.equal(local.items.length, 1, "Spirit Guardians loop starts active");
+
+    // 1) Break concentration -> smooth fade-out (not abrupt deletion)
+    await emitMatchedSpellVisualEnd({
+      spellId: "spirit-guardians",
+      casterId: "cleric",
+      targetIds: ["cleric"],
+      lifecycleId: "sg-fade-1",
+    });
+    await sleep(160);
+    assert.equal(local.items.length, 1, "loop is still fading out at 160 ms");
+    assert.ok(opacitySteps.some((value) => value > 0.05 && value < 0.95),
+      `intermediate fade opacity recorded: ${JSON.stringify(opacitySteps)}`);
+    await sleep(320);
+    assert.equal(local.items.length, 0, "loop deleted once fade-out completes");
+
+    // 2) Restore via Undo, break again, and immediately Undo MID-FADE (~100 ms)
+    await emitMatchedVisualEndsFromMutation({
+      status: "applied",
+      commandId: "undo-sg-fade-restore-1",
+      changes: [{ id: "cleric", before: { spells: [], concentrations: {} }, after: { spells: [sgSpell], concentrations: sgConc } }],
+    }, { undo: true });
+    await sleep(60);
+    assert.equal(local.items.length, 1, "loop restored");
+    const beforeMidUndoId = local.items[0].id;
+
+    await emitMatchedSpellVisualEnd({
+      spellId: "spirit-guardians",
+      casterId: "cleric",
+      targetIds: ["cleric"],
+      lifecycleId: "sg-fade-1",
+    });
+    await sleep(100);
+    assert.equal(local.items.length, 1, "fading item still present mid-fade");
+
+    await emitMatchedVisualEndsFromMutation({
+      status: "applied",
+      commandId: "undo-sg-fade-restore-2",
+      changes: [{ id: "cleric", before: { spells: [], concentrations: {} }, after: { spells: [sgSpell], concentrations: sgConc } }],
+    }, { undo: true });
+    await sleep(60);
+    assert.equal(local.items.length, 1, "exactly one fresh loop active after Undo mid-fade");
+    assert.notEqual(local.items[0].id, beforeMidUndoId, "dying item replaced by fresh restored loop");
+    await sleep(420);
+    assert.equal(local.items.length, 1, "restored loop survives past the old fade-out timer");
+  } finally {
+    await unmountEmbersMatchedVisualRenderer();
+    delete sdkStub.scene.local.updateItems;
+  }
+});

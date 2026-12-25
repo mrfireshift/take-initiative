@@ -443,7 +443,7 @@ for (const [removed, remaining] of [["target-1", "caster-1"], ["caster-1", "targ
       assert.deepEqual(meta.map(m => [m.effectId, m.attachmentId]),
         [["blessIntro", remaining], ["blessLoop", remaining]]);
       await emitMatchedSpellVisualEnd(cast);
-      await sleep(80);
+      await sleep(480);
       assert.equal(localState.items.length, 0);
     } finally {
       await unmountEmbersMatchedVisualRenderer();
@@ -494,7 +494,8 @@ test("TEST 6 â€” same-scene normal behavior: transient, persistent, and exp
   await sleep(500);
   assert.equal(localCalls.deleteItems.length, 0, "Bless stays alive");
 
-  // End event removes persistent loop
+  // End event fades out persistent loop cleanly (no explicit outro) before deleting it
+  localCalls.updateItems = [];
   await emitMatchedSpellVisualEnd({
     spellId: "bless",
     casterId: "caster-1",
@@ -503,7 +504,9 @@ test("TEST 6 â€” same-scene normal behavior: transient, persistent, and exp
     sceneEpoch: epoch,
   });
 
-  await sleep(50);
+  await sleep(120);
+  assert.ok(localCalls.updateItems.length > 0, "Bless fades out before removal");
+  await sleep(380);
   assert.equal(localCalls.deleteItems.length, 1, "Bless removed on end");
   await unmountEmbersMatchedVisualRenderer();
 });
@@ -782,7 +785,7 @@ test("TEST 17 â€” Same-scene END when token was removed: locally owned life
   };
 
   await sdkStub.broadcast.sendMessage("com.thebigpicture.initiative/embers-matched-visual", endEvent);
-  await sleep(50);
+  await sleep(480);
 
   // Assert: persistent item was deleted safely because lifecycle was locally owned
   assert.equal(localCalls.deleteItems.length, 1, "Locally owned lifecycle was cleared despite missing token");

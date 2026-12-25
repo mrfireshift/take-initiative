@@ -9,14 +9,28 @@ import { EMBERS_MATCHED_VISUAL_UNDO_EVENT_TYPE } from "./embersUndoVisualCore.js
 
 const META_KEY = `${ID}/meta`;
 const SPELLS_FIELD = `${ID}/spells`;
+const CONC_FIELD = `${ID}/concentration`;
 
 export const INVISIBLE_CONDITION = "Invisibile";
 export const INVISIBLE_SPELL_IDS = Object.freeze(new Set([
   "invisibility",
   "greater-invisibility",
+  "mislead",
+  "sequester",
+  "etherealness",
+]));
+// Self-only invisibility spells that may be tracked on the caster's concentration map.
+export const SELF_INVISIBLE_CONC_SPELL_IDS = Object.freeze(new Set([
+  "mislead",
 ]));
 export const INVISIBLE_FEATURE_IDS = Object.freeze(new Set([
   "chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre",
+  "monaco-via-dell-ombra-manto-di-ombre",
+  "monaco-corpo-vuoto",
+  "warlock-il-signore-fatato-fuga-velata",
+  "warlock-suppliche-occulte-tutt-uno-con-le-ombre",
+  "ladro-lama-spirituale-velo-psichico",
+  "ranger-natures-veil",
 ]));
 
 // Default fade duration when no clip-specific sweep window is defined.
@@ -53,7 +67,16 @@ export function isInvisibleLookItem(item) {
       : [];
   if (hasEffectiveCondition(conditions, INVISIBLE_CONDITION)) return true;
   const spells = Array.isArray(meta[SPELLS_FIELD]) ? meta[SPELLS_FIELD] : [];
-  if (spells.some((spell) => INVISIBLE_SPELL_IDS.has(text(spell?.spellId)))) return true;
+  if (spells.some((spell) => {
+    const id = text(spell?.spellId);
+    if (INVISIBLE_SPELL_IDS.has(id)) return true;
+    if (id === "blink" && text(spell?.castContext?.blink?.plane).toLowerCase() === "ethereal") return true;
+    return false;
+  })) return true;
+  const concentrations = meta[CONC_FIELD] && typeof meta[CONC_FIELD] === "object"
+    ? Object.values(meta[CONC_FIELD])
+    : [];
+  if (concentrations.some((entry) => SELF_INVISIBLE_CONC_SPELL_IDS.has(text(entry?.spellId)))) return true;
   const features = Array.isArray(meta[CLASS_FEATURE_STATE_FIELD]?.instances)
     ? meta[CLASS_FEATURE_STATE_FIELD].instances
     : [];
@@ -104,16 +127,17 @@ export function visualTransitionCueFromEvent(event, now = Date.now()) {
     const normalized = text(id);
     if (normalized) targetSet.add(normalized);
   }
-  if (!targetSet.size && isInvisibleFeature && text(event.casterId)) {
+  if (!targetSet.size && (isInvisibleFeature || SELF_INVISIBLE_CONC_SPELL_IDS.has(spellId)) && text(event.casterId)) {
     targetSet.add(text(event.casterId));
   }
   const targetIds = [...targetSet];
   if (!targetIds.length) return null;
 
+  const isRevealCue = layers.some((entry) => text(entry?.effectId) === "f-shadows-open-A");
   return {
     type: "cue",
     kind: "invisible",
-    mode: event.mode === "end" ? "end" : "start",
+    mode: event.mode === "end" || isRevealCue ? "end" : "start",
     targetIds,
     at,
     durationMs,

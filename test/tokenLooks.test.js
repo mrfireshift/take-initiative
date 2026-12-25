@@ -15,23 +15,72 @@ import { EMBERS_MATCHED_VISUAL_CHANNEL, ownMatchedVisual } from "../src/embersMa
 const META = `${ID}/meta`;
 const SPELLS = `${ID}/spells`;
 
-test("VFX-D1: detects invisible look from spells, Cloak of Shadows, and Invisible condition", () => {
+test("VFX-D1: detects invisible look from all invisibility spells, ethereal plane, class features, and Invisible condition", () => {
+  const CONC = `${ID}/concentration`;
+  for (const spellId of ["invisibility", "greater-invisibility", "mislead", "sequester", "etherealness"]) {
+    assert.equal(tokenLookKindForItem({
+      id: `sp-${spellId}`, layer: "CHARACTER", metadata: { [META]: { [SPELLS]: [{ spellId }] } },
+    }), "invisible", `spell ${spellId} triggers invisible look`);
+  }
+  // Mislead tracked on caster's concentration map
   assert.equal(tokenLookKindForItem({
-    id: "t1", layer: "CHARACTER", metadata: { [META]: { [SPELLS]: [{ spellId: "invisibility" }] } },
+    id: "mislead-conc", layer: "CHARACTER", metadata: { [META]: {
+      [CONC]: { fuorviare: { instanceId: "m1", spellId: "mislead", targets: [] } },
+    } },
   }), "invisible");
+  // Blink triggers invisible look ONLY while on the Ethereal Plane
   assert.equal(tokenLookKindForItem({
-    id: "t2", layer: "CHARACTER", metadata: { [META]: { [SPELLS]: [{ spellId: "greater-invisibility" }] } },
+    id: "blink-mat", layer: "CHARACTER", metadata: { [META]: { [SPELLS]: [{ spellId: "blink", castContext: { blink: { plane: "material" } } }] } },
+  }), null);
+  assert.equal(tokenLookKindForItem({
+    id: "blink-eth", layer: "CHARACTER", metadata: { [META]: { [SPELLS]: [{ spellId: "blink", castContext: { blink: { plane: "ethereal" } } }] } },
   }), "invisible");
+  // Condition Invisibile
   assert.equal(tokenLookKindForItem({
     id: "t3", layer: "CHARACTER", metadata: { [META]: {
       conditions: { version: 2, instances: [{ id: "c1", condition: "Invisibile", active: true }] },
     } },
   }), "invisible");
-  assert.equal(tokenLookKindForItem({
-    id: "t4", layer: "CHARACTER", metadata: { [META]: {
-      classFeatureState: { instances: [{ instanceId: "f1", featureId: "chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre" }] },
-    } },
-  }), "invisible");
+  // All class features conferring invisibility
+  for (const featureId of [
+    "chierico-dominio-dell-inganno-incanalare-divinita-manto-di-ombre",
+    "monaco-via-dell-ombra-manto-di-ombre",
+    "monaco-corpo-vuoto",
+    "warlock-il-signore-fatato-fuga-velata",
+    "warlock-suppliche-occulte-tutt-uno-con-le-ombre",
+    "ladro-lama-spirituale-velo-psichico",
+    "ranger-natures-veil",
+  ]) {
+    assert.equal(tokenLookKindForItem({
+      id: `feat-${featureId}`, layer: "CHARACTER", metadata: { [META]: {
+        classFeatureState: { instances: [{ instanceId: "f1", featureId }] },
+      } },
+    }), "invisible", `feature ${featureId} triggers invisible look`);
+  }
+  // One with Shadows reveal cue maps to end transition
+  const revealCue = visualTransitionCueFromEvent({
+    type: "embers-matched",
+    mode: "start",
+    spellId: "warlock-suppliche-occulte-tutt-uno-con-le-ombre",
+    casterId: "w1",
+    targetIds: [],
+    startAt: 3000,
+    layers: [{ effectId: "f-shadows-open-A", delay: 0, effect: { accentMs: 233 } }],
+  }, 3000);
+  assert.equal(revealCue?.mode, "end");
+  assert.deepEqual(revealCue?.targetIds, ["w1"]);
+  // Mislead start cue falls back to casterId when targetIds is empty
+  const misleadCue = visualTransitionCueFromEvent({
+    type: "embers-matched",
+    mode: "start",
+    spellId: "mislead",
+    casterId: "m1",
+    targetIds: [],
+    startAt: 4000,
+    layers: [{ effectId: "ti-mislead-0", delay: 0, effect: { accentMs: 500 } }],
+  }, 4000);
+  assert.equal(misleadCue?.mode, "start");
+  assert.deepEqual(misleadCue?.targetIds, ["m1"]);
   // Attachments and non-character items never get a portrait look.
   assert.equal(tokenLookKindForItem({
     id: "att", layer: "ATTACHMENT", attachedTo: "t1", metadata: { [META]: { [SPELLS]: [{ spellId: "invisibility" }] } },
