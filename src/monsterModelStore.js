@@ -91,6 +91,14 @@ export function createMonsterModelStore({ indexedDB = recordDatabase() } = {}) {
   }
 
   return {
+    // A durable link must not resolve to a session fallback or hide a database error.
+    async getPersisted(ref) {
+      const key = monsterModelKey(ref);
+      if (!key) return null;
+      const db = await open();
+      const record = await requestResult(db.transaction([MODELS], "readonly").objectStore(MODELS).get(key));
+      return isMonsterModel(record) ? record : null;
+    },
     // The model of a reference, or null.
     async get(ref) {
       const key = monsterModelKey(ref);
